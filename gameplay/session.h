@@ -12,6 +12,7 @@
 #include "quests.h"
 #include "hospital.h"
 #include "story_quests.h"
+#include "loadouts.h"
 namespace ramen {
 // A fight is over when the final phase is beaten or every present player is down.
 inline bool fightOver(const Arena& a) {
@@ -23,6 +24,32 @@ inline bool fightOver(const Arena& a) {
 // Game flow: guided Market opening (arrival can be skipped) -> fight -> after the fight, the ramen counter loop.
 struct Session {
  MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests;
+ // Culinary Power Progression: per-player levels and Bowl Builder loadouts.
+ // The opening fight is level 1 with the starting loadout, so the baseline
+ // build (all 100s) is what a fresh Session fights with.
+ std::array<CharacterLevel,4> levels{};
+ std::array<PlayerLoadout,4> loadouts{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+ void applyBuilds() { for(unsigned i=0;i<4;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i]); }
+ // A boss win grants 100 XP to each present player; a repeat win (the same
+ // player has already beaten a boss) grants half. The first win levels a
+ // level-1 player to level 2. Called exactly once per victory: observe()
+ // only returns true on the Active -> Victory transition.
+ void awardVictoryXp(unsigned presence) {
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) {
+   auto& c=levels[i];
+   const bool repeat=c.bossWins>0;
+   addXp(c,100,repeat);
+   if(repeat) c.repeatWins=std::min(100000,c.repeatWins+1);
+   else c.bossWins=std::min(100000,c.bossWins+1);
+  }
+  applyBuilds();
+ }
+ // Restore helpers for the RTLEVEL / RTLOADOUT records. Loadouts validate
+ // against the current levels, so restore levels before loadouts.
+ void beginLevelRestore() { levels={}; }
+ void beginLoadoutRestore() { loadouts={startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()}; }
+ bool restoreLevels(const std::string& text) { std::array<CharacterLevel,4> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
+ bool restoreLoadouts(const std::string& text) { std::array<PlayerLoadout,4> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l; applyBuilds(); return true; }
  void beginProgressRestore() { progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
@@ -69,7 +96,7 @@ struct Session {
   storyObserveRain(quests,story.visits,weather.raining());
  } return true; }
  void storyChoiceFight(unsigned presence) { if(storyQuests.lastChoiceQuest==21 && storyQuests.lastChoiceOption==2) { storyQuests.lastChoiceQuest=-1; startHungryFight(presence); } }
- void startHungryFight(unsigned presence) { if(fortuneBlocking()) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); world.returnMarket(); arena=makeOpeningFight(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
+ void startHungryFight(unsigned presence) { if(fortuneBlocking()) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
  void restartFight(unsigned presence) { if(fortuneBlocking()) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
  void step(const std::array<Input,4>& in,unsigned presence,Profiler* profiler=nullptr) {
@@ -86,7 +113,7 @@ struct Session {
   if(progress.shopOpen) { progress.stepShop(in,presence,meal); if(!progress.shopOpen) meal.requireRelease(); return; }
   if(!opening.fightReady()) {
    // The opening's own fight is the unmodified standard fight: hunger never changes it.
-   if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); arena=makeOpeningFight(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); }
+   if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); }
    return;
   }
   if(world.exploring) {
@@ -129,9 +156,12 @@ struct Session {
   const bool active=!fightOver(arena);
   { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in); }
   if(active) meal.hungerTick(presence);
-  if(progress.observe(arena,presence) && progress.result==RunResult::Defeat) {
-   arena.boss.orbActive=false; arena.boss.impact=false; for(auto& egg:arena.eggs) egg.active=false;
-   for(int i=0;i<4;i++) arena.cancelActions(i);
+  if(progress.observe(arena,presence)) {
+   if(progress.result==RunResult::Victory) awardVictoryXp(presence);
+   else if(progress.result==RunResult::Defeat) {
+    arena.boss.orbActive=false; arena.boss.impact=false; for(auto& egg:arena.eggs) egg.active=false;
+    for(int i=0;i<4;i++) arena.cancelActions(i);
+   }
   }
   if(arena.poltriumphDefeated && !meal.fightRewarded) meal.reward(presence);
  }

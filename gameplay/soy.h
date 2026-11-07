@@ -3,7 +3,7 @@
 #include <array>
 #include <string>
 namespace ramen {
-inline constexpr int kMaxEggDamage=37; // Aged fully charged egg: floor(30*1.25).
+inline constexpr int kMaxEggDamage=400; // Aged fully charged egg was 37; a maxed level-50 build scales it (eggDamagePercent, Tare Reduction, Dark Tare, Grand Emulsion, Pressure Extraction) to ~234, so the checkpoint bound is 400.
 // Append-only: save records store soy ordinals. The 7 shop sauces are 0..6;
 // the 11 quest sauces are 7..17. Quest sauces are earned by completing their
 // quest, never bought: their price is 0 and `quest` names the quest that

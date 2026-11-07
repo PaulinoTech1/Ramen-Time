@@ -8,6 +8,7 @@
 #include "ingredients.h"
 #include "techniques.h"
 #include "synergies.h"
+#include "build_types.h"
 namespace ramen {
 // The per-player combat build: pure computation. The main agent wires this
 // into the arena; nothing here touches arena state, input, or saves.
@@ -33,30 +34,9 @@ namespace ramen {
 // (Smoked Inferno, Spicy Miso Burst, Thundering Shoyu, Midnight Tonkotsu,
 // Grand Emulsion's +25% next charged egg) are arena-side; this struct only
 // carries the percent/flag effects listed below.
+// BuildModifiers lives in gameplay/build_types.h so the arena can hold it
+// without an include cycle; computeBuild produces it, the arena reads it.
 // Resistance ceiling: bossDamagePercent floors at 30 (about 70% resistance).
-struct BuildModifiers {
- int maxHealth{100};
- int eggDamagePercent{100};
- int walkPercent{100};
- int dodgeCooldownPercent{100};
- int chargePercent{100};
- int stunPercent{100};
- int bossDamagePercent{100};
- int eggSpeedPercent{100};
- int synergyPercent{100};
- int pickupBonus{0};
- int healOnPickup{0};
- bool ricochet{false};
- bool pressureDouble{false};
- bool garlicMark{false};
- bool chiliBurn{false};
- bool dodgeCuresPoison{false};
- bool chargeShield{false};
- int chargeShieldPercent{25};
- bool tareReduction{false};
- bool miseEnPlace{false};
- bool equilibrium{false};
-};
 struct Loadout {
  const char* bowlId{"ordinary_ceramic"};
  std::vector<std::string> ingredientIds;
@@ -174,6 +154,7 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  m.pickupBonus=hasTech("kaedama")?1:0;
  m.healOnPickup=hasIng("ajitama")?2:0;
  m.ricochet=hasTech("noodle_fold");
+ m.wokHei=hasTech("wok_hei");
  m.pressureDouble=hasTech("pressure_extraction");
  m.garlicMark=hasIng("black_garlic_mayu");
  m.chiliBurn=hasIng("chili_oil");
@@ -181,6 +162,13 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  m.tareReduction=hasTech("tare_reduction");
  m.miseEnPlace=hasTech("mise_en_place");
  m.equilibrium=equilibrium;
+ // Impact-time synergy flags for the arena.
+ m.darkTare=hasSyn("dark_tare");
+ m.smokedInferno=hasSyn("smoked_inferno");
+ m.spicyMiso=hasSyn("spicy_miso_burst");
+ m.thunderingShoyu=hasSyn("thundering_shoyu");
+ m.midnightTonkotsu=hasSyn("midnight_tonkotsu");
+ m.grandEmulsion=hasSyn("grand_emulsion");
  // Charging shield: 25% from Broth Emulsification, 40% while Grand Emulsion
  // is active (the synergy grants the stronger shield even without the
  // technique), 0 otherwise.

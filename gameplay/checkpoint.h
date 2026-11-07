@@ -13,7 +13,7 @@ template<class Archive> void fields(Archive& ar, Player& p) {
  if(ar.version>=2) ar(p.poisonDoses,p.poisonTicks);
  if(ar.version>=3) ar(p.stunImmuneTicks);
 }
-template<class Archive> void fields(Archive& ar, ArenaEgg& e) { ar(e.x,e.z,e.vx,e.vz,e.age,e.owner,e.active,e.damage,e.targetHeight,e.travelTime); }
+template<class Archive> void fields(Archive& ar, ArenaEgg& e) { ar(e.x,e.z,e.vx,e.vz,e.age,e.owner,e.active,e.damage,e.targetHeight,e.travelTime); if(ar.version>=4) ar(e.bounced); }
 template<class Archive> void fields(Archive& ar, GoldenChicken& b) {
  ar(b.state,b.attack,b.x,b.z,b.directionX,b.directionZ,b.markX,b.markZ,b.height,b.flightX,b.flightZ,b.orbX,b.orbZ,b.orbVX,b.orbVZ,b.orbPreviousX,b.orbPreviousZ,b.orbActive,b.impact,b.timer,b.elapsed,b.target,b.orbLife,b.phase,b.hitMask,b.seed);
  if(ar.version>=2) ar(b.selfStunned,b.ordinary);
@@ -33,12 +33,13 @@ template<class Archive> void fields(Archive& ar, Arena& a) {
  ar(a.targetHealth,a.combat,a.finalPhase,a.ticks);
  if(ar.version>=2) ar(a.poltriumphDefeated,a.defeatTick);
  if(ar.version>=3) ar(a.phaseMaxHealth,a.scalingLatched,a.hazardCooldown[0],a.hazardCooldown[1],a.hazardCooldown[2],a.hazardCooldown[3]);
+ if(ar.version>=4) ar(a.garlicMarkTicks,a.garlicMarkCutsDamage,a.burnTicks,a.burnTick,a.burnDamage); // build modifiers are NOT stored here: they are derived from RTLEVEL/RTLOADOUT
  fields(ar,a.boss);
  for(auto& p:a.players) fields(ar,p);
  for(auto& e:a.eggs) fields(ar,e);
 }
 struct StateWriter {
- int version{3}; std::ostringstream stream;
+ int version{4}; std::ostringstream stream;
  StateWriter() { stream.imbue(std::locale::classic()); stream<<std::setprecision(std::numeric_limits<float>::max_digits10); }
  template<class T> void one(T& v) { if constexpr(std::is_enum_v<T>) stream<<static_cast<int>(v)<<' '; else stream<<v<<' '; }
  template<class... T> void operator()(T&... v) { (one(v),...); }
@@ -59,19 +60,20 @@ inline bool validState(const Arena& a) {
  if(b.transitionTo<0 || b.transitionTo>3 || !std::isfinite(b.velX) || !std::isfinite(b.velZ) || std::abs(b.velX)>.5f || std::abs(b.velZ)>.5f || b.rebounds<0 || b.rebounds>10 || b.wallCooldown<0 || b.wallCooldown>100 || b.lastTarget<-1 || b.lastTarget>3 || b.targetStreak<0 || b.targetStreak>1000 || b.comboCooldown<0 || b.comboCooldown>10 || b.chainCount<0 || b.chainCount>2 || b.telegraphBonus<0 || b.telegraphBonus>60 || b.orbitTimer<0 || b.orbitTimer>1000 || b.markCount<0 || b.markCount>4 || b.frenzyIndex<0 || b.frenzyIndex>3 || b.pinballRebounds<0 || b.pinballRebounds>10) return false;
  for(int i=0;i<4;++i) if(b.timesTargeted[i]<0 || b.timesTargeted[i]>10000 || b.closeTicks[i]<0 || b.closeTicks[i]>1000 || b.hazardTimer[i]<0 || b.hazardTimer[i]>1000 || a.hazardCooldown[i]<0 || a.hazardCooldown[i]>1000) return false;
  if(std::abs(b.x)>8 || std::abs(b.z)>6) return false;
- for(const auto& p:a.players) if(p.x< -7 || p.x>7 || p.z< -4.5f || p.z>5 || p.health<0 || p.health>100 || p.inventory<0 || p.inventory>(a.combat?24:8) || p.chargeTicks<0 || p.chargeTicks>60 || p.refillTicks<0 || p.refillTicks>60 || p.reviveTicks<0 || p.reviveTicks>=90 || p.reviveTarget< -1 || p.reviveTarget>3 || p.poisonDoses<0 || p.poisonDoses>2 || p.poisonTicks<0 || p.poisonTicks>=30 || p.stunTicks<0 || p.stunTicks>1000 || p.reviveProtectionTicks<0 || p.reviveProtectionTicks>1000 || p.stunImmuneTicks<0 || p.stunImmuneTicks>1000) return false;
+ if(a.garlicMarkTicks<0 || a.garlicMarkTicks>180 || a.burnTicks<0 || a.burnTicks>180 || a.burnTick<0 || a.burnTick>=30 || a.burnDamage<1 || a.burnDamage>2) return false;
+ for(const auto& p:a.players) if(p.x< -7 || p.x>7 || p.z< -4.5f || p.z>5 || p.health<0 || p.health>400 || p.inventory<0 || p.inventory>(a.combat?24:8) || p.chargeTicks<0 || p.chargeTicks>60 || p.refillTicks<0 || p.refillTicks>60 || p.reviveTicks<0 || p.reviveTicks>=90 || p.reviveTarget< -1 || p.reviveTarget>3 || p.poisonDoses<0 || p.poisonDoses>2 || p.poisonTicks<0 || p.poisonTicks>=30 || p.stunTicks<0 || p.stunTicks>1000 || p.reviveProtectionTicks<0 || p.reviveProtectionTicks>1000 || p.stunImmuneTicks<0 || p.stunImmuneTicks>1000) return false;
  for(const auto& e:a.eggs) if(e.owner<0 || e.owner>3 || e.age<0 || e.age>3 || e.damage<0 || e.damage>kMaxEggDamage || e.travelTime<=0 || e.travelTime>2 || std::abs(e.x)>100 || std::abs(e.z)>100 || std::abs(e.vx)>100 || std::abs(e.vz)>100 || e.targetHeight<0 || e.targetHeight>10) return false;
  return true;
 }
 inline std::string saveArenaState(const Arena& arena) {
  Arena copy=arena; StateWriter writer; fields(writer,copy); const auto payload=writer.stream.str();
- return "RTARENA 3 "+std::to_string(stateHash(payload))+"\n"+payload;
+ return "RTARENA 4 "+std::to_string(stateHash(payload))+"\n"+payload;
 }
 inline bool loadArenaState(const std::string& text,Arena& destination) {
  if(text.size()>65536) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream header(text.substr(0,newline)); std::string magic; int version{}; std::uint32_t hash{};
- if(!(header>>magic>>version>>hash) || magic!="RTARENA" || (version!=1 && version!=2 && version!=3)) return false;
+ if(!(header>>magic>>version>>hash) || magic!="RTARENA" || (version!=1 && version!=2 && version!=3 && version!=4)) return false;
  header>>std::ws; if(!header.eof()) return false;
  const auto payload=text.substr(newline+1); if(stateHash(payload)!=hash) return false;
  Arena candidate; StateReader reader(payload,version); fields(reader,candidate); reader.stream>>std::ws;

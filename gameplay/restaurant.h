@@ -83,9 +83,12 @@ struct Restaurant {
   if(fightRewarded) return; fightRewarded=true;
   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) diners[i].tickets=std::min(kMaxTickets,diners[i].tickets+kWinTickets);
  }
- // Applies hunger to a freshly built fight. Values stay inside checkpoint validation (HP<=100, eggs<=24).
+ // Applies hunger to a freshly built fight. The fight-start health scales
+ // with the player's build maxHealth (100 at level 1, up to 400 leveled);
+ // Starving starts at 90% of max, the other tiers at full max. Values stay
+ // inside checkpoint validation (HP<=400, eggs<=24).
  void applyHunger(Arena& a) const {
-  for(std::size_t i=0;i<4;i++) { const auto s=fightStartFor(tierOf(diners[i].fullness)); a.players[i].health=s.health; a.players[i].inventory=s.eggs; }
+  for(std::size_t i=0;i<4;i++) { const auto s=fightStartFor(tierOf(diners[i].fullness)); a.players[i].health=s.health*a.build[i].maxHealth/100; a.players[i].inventory=s.eggs; }
  }
  MealResult act(int player,int action,CounterAction& out) {
   auto& d=diners[static_cast<std::size_t>(player)];

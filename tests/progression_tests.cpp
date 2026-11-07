@@ -35,7 +35,7 @@ int main() {
  Arena aged(true);aged.setPresence(1);aged.soy[0]=Soy::Aged;aged.boss.state=BossState::Recovery;aged.boss.timer=1000;auto charge=idle();charge[0].charge=true;
  for(int t=0;t<60;t++) aged.step(charge);charge[0].charge=false;aged.step(charge);bool found=false;for(const auto& egg:aged.eggs) if(egg.active&&egg.damage==37) found=true;
  require(found,"actual charged aged projectile");require(loadArenaState(saveArenaState(aged),loaded),"charged aged projectile save roundtrip");
- aged.eggs[0].damage=38; require(!loadArenaState(saveArenaState(aged),loaded),"damage above new real bound still rejected");
+ aged.eggs[0].damage=401; require(!loadArenaState(saveArenaState(aged),loaded),"damage above new real bound still rejected");
  for(std::uint64_t t=0;t<1000;t++) { auto f=chickenFarewell(t);require(f.white>=0&&f.white<=1&&f.rise>=0&&f.rise<=1&&f.offset>=0&&f.offset<=11.71f,"bounded farewell");if(t<210) require(f.offset==0,"collapse whiten scream before departure"); }
  require(!chickenFarewell(119).scream&&chickenFarewell(120).scream&&!chickenFarewell(150).scream&&chickenFarewell(600).gone,"farewell stages");require(chickenFarewell(~std::uint64_t(0)).gone,"farewell saturation");
  CampaignProgress record; Arena won=makeOpeningFight();won.targetHealth=0;won.boss.phase=3;won.poltriumphDefeated=true;won.boss.defeat();require(record.observe(won,1)&&record.openingVictory&&record.victories==1,"opening victory acknowledged");for(int t=0;t<1000;t++)require(!record.observe(won,1)&&record.victories==1,"idempotent outcome");require(loadProgress(saveProgress(record),restored)&&!restored.observe(won,1),"no repeated victory on reload");
