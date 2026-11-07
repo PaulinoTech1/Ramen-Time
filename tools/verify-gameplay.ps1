@@ -28,7 +28,7 @@ $argsList=@(':app:assembleDebug',':app:assembleDebugAndroidTest',':app:testDebug
 if($RerunTasks) { $argsList+='--rerun-tasks' }
 $failed=0
 $code=Invoke-Logged '.\gradlew.bat' $argsList 'gradle'; if($code -ne 0) { $failed++ }
-foreach($runner in @('host','arena','boss','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant','narrative','cat','weather','world','profile','winter','fortune','dialogue','players','quests','story','culinary','progression-integration','bowl-builder','narrative-validation','cooperative-builds','mastery','noodle','bowl-builder-display','music-assets','walkin','progression','baseline','nightmare')) {
+foreach($runner in @('host','arena','boss','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant','narrative','cat','weather','world','profile','winter','fortune','dialogue','players','quests','story','culinary','progression-integration','bowl-builder','narrative-validation','cooperative-builds','mastery','noodle','bowl-builder-display','combat-validation','music-assets','walkin','progression','baseline','nightmare')) {
  $code=Invoke-Logged 'cmd.exe' @('/c',"tests\run-$runner.cmd") $runner
  if($code -ne 0) { $failed++ }
 }
