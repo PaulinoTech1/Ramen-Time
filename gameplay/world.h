@@ -69,6 +69,11 @@ inline constexpr float kTruffleHouseX=-5.f,kTruffleHouseZ=2.f;
 // the only commercial establishment that does not sell ramen.
 inline constexpr float kMissRamenX=-5.f,kMissRamenZ=-2.f;
 inline constexpr float kHurricaneBettysX=5.f,kHurricaneBettysZ=-2.f;
+// Totality (Art of Worcester M3): the mural on the exterior side wall of
+// George's Coney Island (in-game: George's Coney Ramen), 158 Southbridge
+// Street. Center of the street's north side, clear of Miss Ramen (west)
+// and Hurricane Betty's (east).
+inline constexpr float kTotalityWallX=0.f,kTotalityWallZ=-2.f;
 struct WorldLandmark { const char* name; const char* blurb; };
 inline constexpr std::array<WorldLandmark,7> kWorldLandmarks{{
  {"Great Bowl Valley","the valley neighborhood, where the broth runs deep"},
@@ -216,6 +221,13 @@ struct DistrictWorld {
   const float dx=p.x-kHurricaneBettysX,dz=p.z-kHurricaneBettysZ;
   return dx*dx+dz*dz<=4.f;
  }
+ // Totality wall: Southbridge Street only, radius 2.
+ bool nearTotalityWall(unsigned player) const {
+  if(player>=4 || area!=AreaId::SouthbridgeStreet) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kTotalityWallX,dz=p.z-kTotalityWallZ;
+  return dx*dx+dz*dz<=4.f;
+ }
  bool travel(unsigned player,unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring || player>=4 || (presence&(1u<<player))==0 || gateCooldown>0) return false;
   const int side=gateSide(player);
@@ -308,7 +320,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::PortlandStreet) { text+="Technocopia entrance (44 Portland Street): Square at the building to enter the lobby.\n"; text+="Dead City filmed on Portland and Franklin in 2024, and hordes returned in December 2025. Sometimes a hungry resident shuffles by here, asking for broth.\n"; text+=portlandLiberated?"Ledger office (west): quiet now. The Census Hen is beaten and this restaurant is liberated.\n":"Ledger office (west): the Census Hen audits every bowl here. Square to challenge it.\n"; }
   if(w.area==AreaId::KelleySquare) { text+="The Stuggle Brother wanders here on afternoons. Listen for the shout.\n"; text+=kelleyLiberated?"Pork house (west): quiet now. The Chashu Emperor is beaten and this pork house is liberated.\n":"Pork house (west): the Chashu Emperor rules the pork house here. Square to challenge it.\n"; }
   if(w.area==AreaId::WorcesterCommon) { text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n"; text+=commonLiberated?"Glass garden (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":"Glass garden (east): Glassbeak refracts the Common here. Square to challenge it.\n"; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Square to challenge it.\n"; }
-  if(w.area==AreaId::SouthbridgeStreet) { text+=missRamenEnterable?"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. The door stands open. Square to enter Miss Ramen.\n":"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Square to examine it.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME.\n"; }
+  if(w.area==AreaId::SouthbridgeStreet) { text+=missRamenEnterable?"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. The door stands open. Square to enter Miss Ramen.\n":"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Square to examine it.\n"; text+="Totality wall (center): geometric faces on the side wall of George's Coney Ramen. Square to examine the wall.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME.\n"; }
   if(w.area==AreaId::NorwichStreet) { text+="Norwich Street: Dead City filmed here in May 2024 (8 Norwich St, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.\n"; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Square to offer a bowl.\n"; }
  }
  text+="Left stick / lower-left touch: walk. Cross/R1 / right-half tap at gate: move whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nDetail: high1 / mid1 / low1 / unloaded5; two detail slots, no other area geometry resident.\nNearest fictional ramen shop: ";

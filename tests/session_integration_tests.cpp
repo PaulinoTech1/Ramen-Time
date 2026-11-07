@@ -128,6 +128,27 @@ int main() {
   require(s.missInterior.interactionsThisVisit==2,"a second interior press continues the sequence");
   require(s.ambientText.find("#812")!=std::string::npos,"the second interior beat names the house bowl #812");
  }
+ // --- Totality wall: the Southbridge art environment (Art M3) ---
+ {
+  Session s; exploreIn(s,AreaId::SouthbridgeStreet);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=0.f; s.world.walkers[0].z=-2.f; // stand at the wall
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.totalityWall.interactionsThisVisit==1,"examining the Totality wall registers a wall interaction");
+  require(s.missRamen.interactionsThisVisit==0 && s.missInterior.interactionsThisVisit==0,"the wall does not advance the diner sequences");
+  require(s.ambientText.find("faces")!=std::string::npos,"the first wall beat names the geometric faces");
+  // A second press (after the first finishes) shows the surreal detail.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto detail=idle(); detail[0].interact=true; s.step(detail,15);
+  require(s.totalityWall.interactionsThisVisit==2,"a second wall press continues the sequence");
+  require(s.ambientText.find("surreal")!=std::string::npos,"the second wall beat names the surreal detail");
+  // Standing at Miss Ramen does not examine the wall.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
+  auto diner=idle(); diner[0].interact=true; s.step(diner,15);
+  require(s.totalityWall.interactionsThisVisit==2,"examining from the diner does not advance the wall sequence");
+  require(s.missRamen.interactionsThisVisit==1,"the diner press examines the exterior");
+ }
  // --- Technocopia: discovery and rewards grant exactly once ---
  {
   Session s; exploreIn(s,AreaId::TechnocopiaResearch);
@@ -180,6 +201,10 @@ int main() {
   const auto mi=saveMissRamenInterior(s.missInterior);
   require(s.restoreMissInterior(mi),"RTMISSIN restores");
   require(!s.restoreMissInterior("RTMISSIN 2 0\n0"),"a wrong-version Miss Ramen interior record is rejected");
+  s.beginTotalityWallRestore(); require(s.totalityWall.totalInteractions==0,"beginTotalityWallRestore resets the Totality wall");
+  const auto tw=saveTotalityWall(s.totalityWall);
+  require(s.restoreTotalityWall(tw),"RTTOTALITY restores");
+  require(!s.restoreTotalityWall("RTTOTALITY 2 0\n0"),"a wrong-version Totality wall record is rejected");
   s.beginNpcRestore(); require(s.npcs.npcs[0].rel.familiarity==0,"beginNpcRestore resets the roster");
   const auto ns=saveNpcRoster(s.npcs);
   require(s.restoreNpcs(ns),"RTNPC restores");

@@ -42,6 +42,24 @@ proof that an artwork still exists unchanged in November 2026.
 New suite `tests/public_art_tests.cpp`: 38 checks. Regression 64/64 green
 with Historical Worcester M2 (before the Walls expansion below).
 
+## M3 (DONE 2026-11-07)
+
+- **Southbridge art environment (Totality wall)**: the first playable art
+  environment. Totality stands on the side wall of George's Coney Island
+  (in-game: George's Coney Ramen), 158 Southbridge Street, center of the
+  street's north side, clear of Miss Ramen (west) and Hurricane Betty's
+  (east). Square near the wall examines it, one verified fact per press:
+  geometric faces, surreal detail, Kai Griffiths and Ryan Gardell, 2017 /
+  Artifakt Studios, 158 Southbridge Street. LICENSE_PENDING is preserved:
+  the examine text describes verified facts only, never claims a license,
+  and no artwork pixels ship; rendering stays placeholder boxes until M4.
+  New module `gameplay/totality_wall.h` (RTTOTALITY 1 persistence, JNI
+  trio + GameActivity key totalityWall wired, UNVERIFIED on device) and
+  new suite `tests/totality_wall_tests.cpp` (54 checks, registry-tied).
+  Session integration covers the wall entry and the diner/wall
+  separation; world text names the wall on Southbridge Street.
+  Regression 69/69 green.
+
 ## Walls of Worcester roster (verified 2026-11-07, registry expansion DONE
 2026-11-07; registry now 19 entries)
 
@@ -85,8 +103,7 @@ garage environment (Phase 2) needs the downtown area build.
 
 ## Not yet built
 
-M3 Southbridge art environment (Totality wall), M4 large mural rendering,
-M5 Hanover Theatre area, M6 optical viewer, M7 anaglyph simulation,
+M4 large mural rendering, M5 Hanover Theatre area, M6 optical viewer, M7 anaglyph simulation,
 M8 accessibility, M9 Federal Plaza Garage, M10 Salem Street, M11 Mechanics
 Hall, M12 Palladium, M13 DCU Center, M14 WooBoxes, M15 additional
 neighborhoods, M16 art journal, M17 map integration, M18 NPC reactions,

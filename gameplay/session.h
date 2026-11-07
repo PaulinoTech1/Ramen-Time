@@ -21,6 +21,7 @@
 #include "turtle_boy.h"
 #include "miss_ramen_exterior.h"
 #include "miss_ramen_interior.h"
+#include "totality_wall.h"
 #include "broth_walkers.h"
 #include "worcester_npcs.h"
 #include "npc_memory.h"
@@ -121,6 +122,8 @@ struct Session {
  TurtleBoy turtle{};
  MissRamenExterior missRamen{};
  MissRamenInterior missInterior{};
+ // Totality wall (Art of Worcester M3): the Southbridge art environment.
+ TotalityWall totalityWall{};
  // Broth Walkers: the rare ambient Dead City filming-location encounter.
  // Steps with exploration; one shared event for the whole party.
  BrothWalkers brothWalkers{};
@@ -432,6 +435,8 @@ struct Session {
  bool restoreMissRamen(const std::string& text) { MissRamenExterior m; if(!loadMissRamenExterior(text,m)) return false; missRamen=m; return true; }
  void beginMissInteriorRestore() { missInterior=MissRamenInterior{}; }
  bool restoreMissInterior(const std::string& text) { MissRamenInterior m; if(!loadMissRamenInterior(text,m)) return false; missInterior=m; return true; }
+ void beginTotalityWallRestore() { totalityWall=TotalityWall{}; }
+ bool restoreTotalityWall(const std::string& text) { TotalityWall m; if(!loadTotalityWall(text,m)) return false; totalityWall=m; return true; }
  void beginBrothWalkersRestore() { brothWalkers=BrothWalkers{}; }
  bool restoreBrothWalkers(const std::string& text) { BrothWalkers b; if(!loadBrothWalkers(text,b)) return false; brothWalkers=b; return true; }
  void beginNpcRestore() { npcs=NpcRoster{}; }
@@ -717,6 +722,7 @@ struct Session {
    turtle.stepInteraction();
    missRamen.stepInteraction();
    missInterior.stepInteraction();
+   totalityWall.stepInteraction();
    // Broth Walkers step with exploration. Leaving the event district
    // resolves the encounter offscreen; entering an eligible district
    // rolls the rare spawn once per visit. Blocked during cinematics,
@@ -820,6 +826,14 @@ struct Session {
       missRamen.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=missRamen.text(presence); ambientTextTicks=240;
      }
+     world.requireRelease(); return;
+    }
+    // Totality wall (Art of Worcester M3): Square near the wall examines
+    // it, one verified fact per press. LICENSE_PENDING: a reference, not
+    // a reproduction; the examine describes facts, never claims a license.
+    if(world.area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i)) {
+     totalityWall.interact(static_cast<int>(i),world.visits[7],presence);
+     ambientText=totalityWall.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     // Broth Walkers (Dead City filming-location encounter): Square near

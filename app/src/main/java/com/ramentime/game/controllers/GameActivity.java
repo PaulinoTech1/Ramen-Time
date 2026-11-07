@@ -37,7 +37,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile byte[] restoredMeal,restoredStory,restoredCat,restoredWeather,restoredWorld,restoredWinter,restoredFortune,restoredChats,restoredQuests,restoredHospital;
  private volatile byte[] restoredProgress;
  private volatile byte[] restoredLevels,restoredLoadouts,restoredMastery;
- private volatile byte[] restoredClock,restoredStuggle,restoredTurtle,restoredMissRamen,restoredMissInterior,restoredBrothWalkers,restoredNpcs,restoredNpcMemory,restoredTechnocopia,restoredBoss,restoredDomain;
+ private volatile byte[] restoredClock,restoredStuggle,restoredTurtle,restoredMissRamen,restoredMissInterior,restoredTotalityWall,restoredBrothWalkers,restoredNpcs,restoredNpcMemory,restoredTechnocopia,restoredBoss,restoredDomain;
  private volatile boolean openSoyRequested,inSoy;
  private volatile boolean openBowlBuilderRequested,inBuilder,inChallenge;
  private native void beginProgressRestore();
@@ -68,6 +68,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void beginMissInteriorRestore();
  private native byte[] saveMissInterior();
  private native boolean restoreMissInterior(byte[] record);
+ private native void beginTotalityWallRestore();
+ private native byte[] saveTotalityWall();
+ private native boolean restoreTotalityWall(byte[] record);
  private native void beginBrothWalkersRestore();
  private native byte[] saveBrothWalkers();
  private native boolean restoreBrothWalkers(byte[] record);
@@ -210,6 +213,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(restoredMissRamen==null) { try { String record=checkpoint.getString("missRamen",null); if(record!=null) restoredMissRamen=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMissRamen=null; } }
   restoredMissInterior=saved!=null?saved.getByteArray("missInterior"):null;
   if(restoredMissInterior==null) { try { String record=checkpoint.getString("missInterior",null); if(record!=null) restoredMissInterior=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMissInterior=null; } }
+  restoredTotalityWall=saved!=null?saved.getByteArray("totalityWall"):null;
+  if(restoredTotalityWall==null) { try { String record=checkpoint.getString("totalityWall",null); if(record!=null) restoredTotalityWall=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTotalityWall=null; } }
   restoredBrothWalkers=saved!=null?saved.getByteArray("brothWalkers"):null;
   if(restoredBrothWalkers==null) { try { String record=checkpoint.getString("brothWalkers",null); if(record!=null) restoredBrothWalkers=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBrothWalkers=null; } }
   restoredNpcs=saved!=null?saved.getByteArray("npcs"):null;
@@ -538,6 +543,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    beginMissInteriorRestore();
    if(restoredMissInterior!=null && !restoreMissInterior(restoredMissInterior)) android.util.Log.w("RamenTime","Miss Ramen interior record rejected; using defaults");
    restoredMissInterior=null;
+   beginTotalityWallRestore();
+   if(restoredTotalityWall!=null && !restoreTotalityWall(restoredTotalityWall)) android.util.Log.w("RamenTime","Totality wall record rejected; using defaults");
+   restoredTotalityWall=null;
    beginBrothWalkersRestore();
    if(restoredBrothWalkers!=null && !restoreBrothWalkers(restoredBrothWalkers)) android.util.Log.w("RamenTime","Broth Walkers record rejected; using defaults");
    restoredBrothWalkers=null;
