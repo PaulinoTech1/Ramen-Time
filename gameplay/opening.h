@@ -1,0 +1,187 @@
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <locale>
+#include <iomanip>
+#include <limits>
+#include <sstream>
+#include <string>
+#include "arena.h"
+namespace ramen {
+// Phase 8 opening: Worcester Public Market ramen counter -> forced four-ajitama order ->
+// Golden Chicken entrance -> the existing three-phase Arena fight. Rendering independent.
+// Fictional game content: the counter, cook and menu are invented, not real business data.
+enum class OpeningStage { Dialogue, Entrance, Fight, OutsideMarket, InsideMarket };
+inline constexpr bool ajitamaEnforcement(int perBowl) { return perBowl>=4; }
+struct OpeningLine { const char* speaker; const char* text; int ajitama; int choices; };
+inline constexpr int kOpeningMinLineTicks=20;   // a held or mashed button cannot fly through the order
+inline constexpr int kOpeningEntranceTicks=240; // 4 s cinematic at 60 Hz; input cannot skip it
+inline constexpr int kOpeningLineCount=9;
+inline constexpr int kOpeningFirstChoiceLine=2,kOpeningSecondChoiceLine=5;
+inline constexpr std::array<OpeningLine,kOpeningLineCount> kOpeningScript{{
+ {"WORCESTER PUBLIC MARKET","Saturday lunch. Every storefront in the market is a ramen shop, and nobody here finds that strange.",0,0},
+ {"WORCESTER PUBLIC MARKET","Your party lines up at a ramen counter inside the market. Steam, shoyu and sesame hang in the air.",0,0},
+ {"COUNTER COOK","Welcome in! What are we having today?",0,4},
+ {"COUNTER COOK","",1,0}, // response to the first choice; every answer includes an ajitama
+ {"COUNTER COOK","You all look hungry. Make that two ajitama.",2,0},
+ {"COUNTER COOK","Anything else for you?",2,3},
+ {"COUNTER COOK","",3,0}, // response to the second choice; every answer adds one
+ {"COUNTER COOK","And one more for luck. FOUR AJITAMA!",4,0},
+ {"ORDER LOCKED","FOUR AJITAMA on ONE BOWL. There is no cancel button at a ramen counter.",4,0},
+}};
+inline constexpr std::array<const char*,4> kOpeningFirstOptions{{"Shoyu ramen","Miso ramen","Just water, thanks","Nothing, just looking"}};
+inline constexpr std::array<const char*,4> kOpeningFirstResponses{{"Shoyu ramen. That comes with an ajitama.","Miso ramen. That comes with an ajitama.","Water, with an ajitama on the side. House rule.","Just looking? You look hungry. One ajitama."}};
+inline constexpr std::array<const char*,3> kOpeningSecondOptions{{"No eggs, please","That's everything","Can I cancel?"}};
+inline constexpr std::array<const char*,3> kOpeningSecondResponses{{"No eggs? I heard 'more eggs'. Three ajitama.","Everything? Everything means three ajitama.","Cancel? Ha. Three ajitama, coming right up."}};
+
+// The fight the opening hands off to is the existing app Arena: all three phases, no special rules.
+inline Arena makeOpeningFight() { Arena a{true}; a.finalPhase=3; return a; }
+
+struct MarketOpening {
+ OpeningStage stage{OpeningStage::Dialogue};
+ int line{},selection{},firstChoice{-1},secondChoice{-1},ajitama{},lineTicks{},entranceTicks{};
+ std::array<bool,4> confirmHeld{},navHeld{};
+ struct Walker { float x{},z{3.5f}; };
+ std::array<Walker,4> walkers{{{-1.8f,3.5f},{-.6f,3.5f},{.6f,3.5f},{1.8f,3.5f}}};
+ int doorCooldown{};
+ static MarketOpening newGame() { MarketOpening o; o.stage=OpeningStage::OutsideMarket; o.requireRelease(); return o; }
+ bool walking() const { return stage==OpeningStage::OutsideMarket || stage==OpeningStage::InsideMarket; }
+ bool nearCounter(unsigned i) const { return i<4 && stage==OpeningStage::InsideMarket && std::abs(walkers[i].x)<2.5f && walkers[i].z< -1.5f; }
+ static bool blockedWalking(bool inside,float x,float z) {
+   if(!inside) return z< -3.2f && std::abs(x)>1.2f;
+   if(std::abs(x)<2.95f && z< -2.8f) return true;
+   for(float tx:{-4.f,4.f}) for(float tz:{-1.f,1.f}) if(std::abs(x-tx)<1.05f && std::abs(z-tz)<.8f) return true;
+   return false;
+ }
+ void moveWalker(unsigned i,float dx,float dz) {
+  auto& p=walkers[i]; const bool inside=stage==OpeningStage::InsideMarket;
+  auto blocked=[&](float x,float z) { return blockedWalking(inside,x,z); };
+  float nx=std::clamp(p.x+dx,-6.6f,6.6f),nz=std::clamp(p.z+dz,-4.5f,4.5f);
+  if(!blocked(nx,p.z)) p.x=nx;
+  if(!blocked(p.x,nz)) p.z=nz;
+ }
+ void stepWalking(const std::array<Input,4>& in,unsigned presence) {
+  doorCooldown=std::max(0,doorCooldown-1);
+  for(unsigned i=0;i<4;i++) {
+   const auto& input=in[i]; const bool active=(presence&(1u<<i))!=0 && input.connected && !input.cancel;
+   const bool pressed=active && (input.interact || input.fire),edge=pressed && !confirmHeld[i]; confirmHeld[i]=pressed;
+   if(!active) continue;
+   float x=Arena::safe(input.x),z=Arena::safe(input.z),length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
+   moveWalker(i,x*.05f,z*.05f);
+   if(doorCooldown==0 && std::abs(walkers[i].x)<1.2f && ((stage==OpeningStage::OutsideMarket && walkers[i].z< -3.3f) || (stage==OpeningStage::InsideMarket && walkers[i].z>4.3f))) {
+    const bool entering=stage==OpeningStage::OutsideMarket; stage=entering?OpeningStage::InsideMarket:OpeningStage::OutsideMarket;
+    for(unsigned j=0;j<4;j++) walkers[j]={-.9f+.6f*float(j),entering?3.5f:-2.3f};
+    doorCooldown=30; requireRelease(); return; // one whole-party transition per tick
+   }
+   if(edge && nearCounter(i)) { stage=OpeningStage::Dialogue; lineTicks=0; requireRelease(); return; }
+  }
+ }
+ bool skipEntrance() { if(stage!=OpeningStage::Entrance) return false; entranceTicks=kOpeningEntranceTicks-1; requireRelease(); return true; }
+ bool fightReady() const { return stage==OpeningStage::Fight; }
+ // Only for resuming a fight checkpoint written before the opening existed. The order is still recorded as four ajitama.
+ static MarketOpening afterOrder() { MarketOpening o; o.stage=OpeningStage::Fight; o.line=kOpeningLineCount; o.firstChoice=0; o.secondChoice=0; o.ajitama=4; o.entranceTicks=kOpeningEntranceTicks; return o; }
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
+ // Advances one 60 Hz tick. Returns true only on the tick the existing fight should begin.
+ bool step(const std::array<Input,4>& in,unsigned presence) {
+  if(stage==OpeningStage::Fight) return false;
+  if(walking()) { stepWalking(in,presence); return false; }
+  if(stage==OpeningStage::Entrance) { if(++entranceTicks>=kOpeningEntranceTicks) { entranceTicks=kOpeningEntranceTicks; stage=OpeningStage::Fight; return true; } return false; }
+  if(lineTicks<100000) ++lineTicks;
+  bool confirm=false; int nav=0;
+  for(unsigned i=0;i<4;i++) {
+   const bool active=(presence&(1u<<i))!=0 && in[i].connected;
+   const bool pressed=active && !in[i].cancel && (in[i].interact || in[i].fire);
+   if(pressed && !confirmHeld[i]) confirm=true;
+   confirmHeld[i]=pressed;
+   const float z=active?Arena::safe(in[i].z):0.f;
+   const int direction=z< -.5f?-1:z>.5f?1:0;
+   if(direction!=0 && !navHeld[i] && nav==0) nav=direction;
+   navHeld[i]=std::abs(z)>.3f;
+  }
+  const auto& current=kOpeningScript[static_cast<std::size_t>(line)];
+  if(current.choices>0 && nav!=0) selection=(selection+nav+current.choices)%current.choices;
+  if(!confirm || lineTicks<kOpeningMinLineTicks) return false;
+  if(line==kOpeningFirstChoiceLine) firstChoice=selection;
+  if(line==kOpeningSecondChoiceLine) secondChoice=selection;
+  ++line; lineTicks=0; selection=0;
+  if(line>=kOpeningLineCount) { line=kOpeningLineCount; ajitama=4; stage=ajitamaEnforcement(ajitama)?OpeningStage::Entrance:OpeningStage::Dialogue; entranceTicks=0; return false; }
+  ajitama=std::max(ajitama,kOpeningScript[static_cast<std::size_t>(line)].ajitama);
+  return false;
+ }
+ // Cinematic progress 0..1 for rendering.
+ float entranceProgress() const { return stage==OpeningStage::Dialogue?0.f:std::clamp(static_cast<float>(entranceTicks)/static_cast<float>(kOpeningEntranceTicks),0.f,1.f); }
+};
+
+inline std::string openingText(const MarketOpening& o) {
+ if(o.stage==OpeningStage::Fight) return "";
+ if(o.walking()) {
+  if(o.stage==OpeningStage::OutsideMarket) return "160 GREEN STREET | Walk through the lit center doorway.";
+  bool near=false; for(unsigned i=0;i<4;i++) near=near||o.nearCounter(i);
+  return near?"STEAM LANTERN RAMEN\nConfirm / Cross: order one bowl.":"Find the north ramen counter. South doorway: return outside.";
+ }
+ if(o.stage==OpeningStage::Entrance) {
+  if(o.entranceTicks<80) return "THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";
+  if(o.entranceTicks<160) return "SOMETHING GOLDEN DROPS IN: THE GOLDEN CHICKEN has smelled the ajitama.";
+  return "EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up. Fight!";
+ }
+ const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
+ std::string text=std::string(l.speaker)+": ";
+ if(o.line==kOpeningFirstChoiceLine+1) text+=kOpeningFirstResponses[static_cast<std::size_t>(std::clamp(o.firstChoice,0,3))];
+ else if(o.line==kOpeningSecondChoiceLine+1) text+=kOpeningSecondResponses[static_cast<std::size_t>(std::clamp(o.secondChoice,0,2))];
+ else text+=l.text;
+ for(int i=0;i<l.choices;i++) {
+  text+=std::string("\n")+(i==o.selection?" > ":"   ");
+  text+=o.line==kOpeningFirstChoiceLine?kOpeningFirstOptions[static_cast<std::size_t>(i)]:kOpeningSecondOptions[static_cast<std::size_t>(i)];
+ }
+ text+="\nOrder so far: "+std::to_string(o.ajitama)+" ajitama";
+ return text;
+}
+
+// Separate small versioned record so the arena checkpoint schema (RTARENA 2) is unchanged.
+inline std::uint32_t openingHash(const std::string& text) { std::uint32_t hash=2166136261u; for(unsigned char c:text) { hash^=c; hash*=16777619u; } return hash; }
+inline bool validOpening(const MarketOpening& o) {
+ if(o.doorCooldown<0 || o.doorCooldown>30) return false;
+ for(const auto& p:o.walkers) if(!std::isfinite(p.x) || !std::isfinite(p.z) || std::abs(p.x)>6.6f || p.z< -4.5f || p.z>4.5f) return false;
+ if(o.walking()) for(const auto& p:o.walkers) if(MarketOpening::blockedWalking(o.stage==OpeningStage::InsideMarket,p.x,p.z)) return false;
+ if(o.walking()) return o.line==0 && o.selection==0 && o.firstChoice==-1 && o.secondChoice==-1 && o.ajitama==0 && o.lineTicks==0 && o.entranceTicks==0;
+ if(o.lineTicks<0 || o.lineTicks>100000 || o.entranceTicks<0 || o.entranceTicks>kOpeningEntranceTicks) return false;
+ if(o.stage==OpeningStage::Dialogue) {
+  if(o.line<0 || o.line>=kOpeningLineCount || o.entranceTicks!=0) return false;
+  const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
+  if(o.selection<0 || o.selection>=std::max(1,l.choices) || o.ajitama!=l.ajitama) return false;
+  if(o.line<=kOpeningFirstChoiceLine?o.firstChoice!=-1:(o.firstChoice<0 || o.firstChoice>3)) return false;
+  if(o.line<=kOpeningSecondChoiceLine?o.secondChoice!=-1:(o.secondChoice<0 || o.secondChoice>2)) return false;
+  return true;
+ }
+ if(o.stage!=OpeningStage::Entrance && o.stage!=OpeningStage::Fight) return false;
+ if(o.line!=kOpeningLineCount || o.ajitama!=4 || o.selection!=0 || o.firstChoice<0 || o.firstChoice>3 || o.secondChoice<0 || o.secondChoice>2) return false;
+ return o.stage==OpeningStage::Fight?o.entranceTicks==kOpeningEntranceTicks:o.entranceTicks<kOpeningEntranceTicks;
+}
+inline std::string saveOpeningState(const MarketOpening& o) {
+ std::ostringstream s; s.imbue(std::locale::classic()); s<<std::setprecision(std::numeric_limits<float>::max_digits10);
+ s<<static_cast<int>(o.stage)<<' '<<o.line<<' '<<o.selection<<' '<<o.firstChoice<<' '<<o.secondChoice<<' '<<o.ajitama<<' '<<o.lineTicks<<' '<<o.entranceTicks;
+ s<<' '<<o.doorCooldown; for(const auto& p:o.walkers) s<<' '<<p.x<<' '<<p.z;
+ const auto payload=s.str();
+ return "RTOPEN 2 "+std::to_string(openingHash(payload))+"\n"+payload;
+}
+inline bool loadOpeningState(const std::string& text,MarketOpening& destination) {
+ if(text.size()>1024) return false;
+ const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
+ std::istringstream header(text.substr(0,newline)); header.imbue(std::locale::classic());
+ std::string magic; int version{}; std::uint32_t hash{};
+ if(!(header>>magic>>version>>hash) || magic!="RTOPEN" || (version!=1 && version!=2)) return false;
+ header>>std::ws; if(!header.eof()) return false;
+ const auto payload=text.substr(newline+1); if(openingHash(payload)!=hash) return false;
+ std::istringstream s(payload); s.imbue(std::locale::classic());
+ MarketOpening candidate; int stage{-1};
+ if(!(s>>stage>>candidate.line>>candidate.selection>>candidate.firstChoice>>candidate.secondChoice>>candidate.ajitama>>candidate.lineTicks>>candidate.entranceTicks)) return false;
+ if(version==2) { if(!(s>>candidate.doorCooldown)) return false; for(auto& p:candidate.walkers) if(!(s>>p.x>>p.z)) return false; }
+ s>>std::ws; if(!s.eof() || stage<0 || stage>(version==1?2:4)) return false;
+ candidate.stage=static_cast<OpeningStage>(stage);
+ if(!validOpening(candidate)) return false;
+ candidate.requireRelease(); // a button held across an Activity restart must not confirm a line
+ destination=candidate; return true;
+}
+}

@@ -1,0 +1,9 @@
+param([string]$Sdk = "$env:LOCALAPPDATA/Android/Sdk", [string]$Output = "$PSScriptRoot/../.tools/native-package/lib/arm64-v8a/libramentime.so")
+$ErrorActionPreference='Stop'
+$compiler=Join-Path $Sdk 'ndk/29.0.14206865/toolchains/llvm/prebuilt/windows-x86_64/bin/clang++.exe'
+if(!(Test-Path $compiler)) { throw 'Pinned NDK r29 missing' }
+New-Item -ItemType Directory -Force (Split-Path $Output -Parent) | Out-Null
+$root=Split-Path $PSScriptRoot -Parent
+& $compiler --target=aarch64-linux-android29 -std=c++20 -Wall -Wextra -Werror -g -fstack-protector-strong -fPIC -shared -static-libstdc++ '-Wl,-z,max-page-size=16384' '-Wl,-z,relro,-z,now' -I $root "$root/app/src/main/cpp/native.cpp" -lGLESv3 -llog -o $Output
+if($LASTEXITCODE -ne 0) { throw 'Native compile/link failed' }
+Write-Output "Built native ARM64 library: $Output"

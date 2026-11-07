@@ -1,0 +1,167 @@
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include "bosses/golden_chicken.h"
+#include "collision.h"
+#include "soy.h"
+namespace ramen {
+constexpr float kStep=1.f/60.f;
+struct Input { float x{},z{},aimX{},aimZ{}; bool fire{},connected{}; bool dodge{},charge{},cancel{},interact{},collect{}; };
+struct Player {
+ float x{},z{3.5f},facingX{},facingZ{-1},vx{},vz{};
+ int health{100},stunTicks{},poisonDoses{},poisonTicks{},inventory{},chargeTicks{},refillTicks{},reviveTicks{},reviveTarget{-1},reviveProtectionTicks{};
+ float pickupCooldown{},throwCooldown{};
+ float chargeTime{},dodgeTime{},dodgeCooldown{},dodgeX{},dodgeZ{};
+ bool charging{},chargeBlocked{};
+ bool present{},connected{},evading{};
+ unsigned events{}; // pickup=1, throw=2, impact=4, dodge=8, charge ready=16, damage=32, cluck=64, revived=128, reviver=256, scream=512, teleport hit=1024, phase change=2048, poison peck=4096, thrown=8192, cured=16384
+};
+struct ArenaEgg { float x{},z{},vx{},vz{},age{}; int owner{}; bool active{}; int damage{10}; float targetHeight{.65f},travelTime{1};
+ // Release-time assisted vertical aim, followed by gravity. Shared with renderer.
+ float heightAt(float time) const {
+  const float duration=std::max(.1f,travelTime);
+  const float vy=(targetHeight-.65f)/duration+4.9f*duration;
+  return .65f+vy*time-4.9f*time*time;
+ }
+};
+struct Arena {
+ std::array<Player,4> players{};
+ std::array<Soy,4> soy{};
+ std::array<ArenaEgg,64> eggs{};
+ int targetHealth{100};
+ bool combat{}; GoldenChicken boss; int finalPhase{1}; bool poltriumphDefeated{}; std::uint64_t defeatTick{}; // finalPhase: 1 legacy Phase I fixture, 2 adds Phoenix Flower, 3 adds Poltriumph
+ std::uint64_t ticks{};
+ explicit Arena(bool enableCombat=false):combat(enableCombat) { if(combat) targetHealth=600; for(int p=0;p<4;++p) { players[p].x=pad(p); if(combat) players[p].inventory=12; } }
+ static float pad(int p) { return -4.5f+3.f*static_cast<float>(p); }
+ static constexpr int kSupplyCount=8;
+ static float supplyX(int index) { return index<4?pad(index):(index%2==0?-5.f:5.f); }
+ static float supplyZ(int index) { return index<4?3.5f:index<6?0.f:-3.f; }
+ bool nearSupply(float x,float z) const { for(int i=0;i<kSupplyCount;i++) { float dx=x-supplyX(i),dz=z-supplyZ(i); if(dx*dx+dz*dz<1.5625f) return true; } return false; }
+ static float safe(float v) { return std::isfinite(v)?std::clamp(v,-1.f,1.f):0.f; }
+ void setPresence(unsigned mask) { for(unsigned i=0;i<4;++i) players[i].present=(mask&(1u<<i))!=0; }
+ void cancelActions(int i) { auto& p=players[i]; p.charging=false; p.chargeTime=0; p.chargeTicks=0; p.chargeBlocked=true; p.dodgeTime=0; p.evading=false; p.reviveTicks=0; p.reviveTarget=-1; p.vx=p.vz=0; }
+ void clearEvents() { for(auto& p:players) p.events=0; }
+ static bool hitTarget(float x,float z,float nx,float nz,float bx=0,float bz=-2) {
+  const float dx=nx-x,dz=nz-z,den=dx*dx+dz*dz;
+  const float t=den>0?std::clamp(((bx-x)*dx+(bz-z)*dz)/den,0.f,1.f):0.f;
+  const float hx=x+dx*t-bx,hz=z+dz*t-bz;
+  return hx*hx+hz*hz<=1.f;
+ }
+ void step(const std::array<Input,4>& inputs) {
+  ++ticks;
+  for(int i=0;i<4;++i) {
+   auto& p=players[i]; const auto& in=inputs[i]; p.connected=p.present&&in.connected&&p.health>0;
+   p.vx=p.vz=0;
+   if(!p.connected) { cancelActions(i); continue; }
+   if(p.stunTicks>0) { --p.stunTicks; cancelActions(i); continue; }
+   if(in.cancel) cancelActions(i);
+   float x=safe(in.x),z=safe(in.z),len=std::sqrt(x*x+z*z);
+   if(len>1) { x/=len; z/=len; }
+
+   float ax=safe(in.aimX),az=safe(in.aimZ),aimLen=std::sqrt(ax*ax+az*az);
+   if(aimLen>.15f) { p.facingX=ax/aimLen; p.facingZ=az/aimLen; }
+   else if(len>.15f) { const float n=std::sqrt(x*x+z*z); p.facingX=x/n; p.facingZ=z/n; }
+   p.dodgeCooldown=std::max(0.f,p.dodgeCooldown-kStep);
+   if(in.dodge && !in.cancel && p.dodgeTime<=0 && p.dodgeCooldown<=0) {
+    const float n=std::sqrt(x*x+z*z);
+    p.dodgeX=n>.15f?x/n:p.facingX; p.dodgeZ=n>.15f?z/n:p.facingZ;
+    p.dodgeTime=.18f; p.dodgeCooldown=soy[i]==Soy::Light?.55f:.65f; p.events|=8;
+    p.charging=false; p.chargeTime=0; p.chargeTicks=0; p.chargeBlocked=true;
+   }
+   p.vx=p.dodgeTime>0?p.dodgeX*10:x*(soy[i]==Soy::Light?4.6f:4.f); p.vz=p.dodgeTime>0?p.dodgeZ*10:z*(soy[i]==Soy::Light?4.6f:4.f);
+   p.x=std::clamp(p.x+p.vx*kStep,-7.f,7.f); p.z=std::clamp(p.z+p.vz*kStep,-4.5f,5.f);
+   p.evading=p.dodgeTime>0;
+   p.dodgeTime=std::max(0.f,p.dodgeTime-kStep);
+   if(!in.charge) p.chargeBlocked=false;
+   bool released=false; float power=0; int damage=10;
+   if(!p.chargeBlocked && p.dodgeTime<=0 && !in.cancel) {
+    if(in.charge && p.inventory>0) {
+     p.charging=true; int before=p.chargeTicks; p.chargeTicks=std::min(60,p.chargeTicks+1); p.chargeTime=static_cast<float>(p.chargeTicks)/60.f;
+     if(before<60 && p.chargeTicks==60) p.events|=16;
+    } else if(p.charging) { released=true; power=p.chargeTime; damage=10+p.chargeTicks/3; p.charging=false; p.chargeTime=0; p.chargeTicks=0; }
+   }
+   p.pickupCooldown=std::max(0.f,p.pickupCooldown-kStep);
+   p.throwCooldown=std::max(0.f,p.throwCooldown-kStep);
+   if(p.refillTicks>0) --p.refillTicks;
+   const float dx=p.x-pad(i),dz=p.z-3.5f;
+   if((!combat || (in.collect && !in.cancel)) && (combat?nearSupply(p.x,p.z):dx*dx+dz*dz<1.f) && (combat?p.refillTicks==0:p.pickupCooldown<=0) && p.inventory<(combat?24:8)) {
+    p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)); p.pickupCooldown=combat?.25f:1.f; p.refillTicks=combat?15:0; p.events|=1;
+   }
+   if((released || (in.fire && !p.charging)) && !in.cancel && p.dodgeTime<=0 && p.inventory>0 && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) {
+    const float speed=12+6*power;
+    e={p.x,p.z,p.facingX*speed,p.facingZ*speed,0,i,true,eggDamage(soy[i],damage)};
+    if(combat) { float targetDX=boss.x-p.x,targetDZ=boss.z-p.z; e.targetHeight=.9f+boss.height; e.travelTime=std::clamp(std::sqrt(targetDX*targetDX+targetDZ*targetDZ)/speed,.1f,2.f); }
+    --p.inventory; p.throwCooldown=.2f; p.events|=2; break;
+   }
+  }
+  if(combat) for(int pass=0;pass<12;++pass) {
+   for(int i=0;i<4;i++) {
+    auto& p=players[i]; if(!p.connected || p.evading) continue;
+    if(targetHealth>0 && boss.height<=.6f) separateBoss(p.x,p.z,boss.x,boss.z);
+    for(int j=i+1;j<4;j++) if(players[j].connected && !players[j].evading) separatePlayers(p.x,p.z,players[j].x,players[j].z);
+   }
+  }
+  for(auto& e:eggs) if(e.active) {
+   const float nx=e.x+e.vx*kStep,nz=e.z+e.vz*kStep;
+   const float nextHeight=e.heightAt(e.age+kStep);
+   if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},combat?boss.x:0,combat?boss.z:-2,combat?boss.height:0)) { targetHealth=std::max(0,targetHealth-e.damage); players[e.owner].events|=4; e.active=false; }
+   e.x=nx; e.z=nz; e.age+=kStep;
+   if(nextHeight<.15f || e.age>=2 || std::abs(e.x)>8 || std::abs(e.z)>6) e.active=false;
+  }
+  if(combat) {
+   if(targetHealth<=0 && boss.phase==2 && finalPhase>=3) { boss.enterPoltriumph(); targetHealth=600; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
+   if(targetHealth<=0 && boss.phase==1 && finalPhase>=2) { boss.enterPhoenix(); targetHealth=600; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
+   if(targetHealth<=0) { if(boss.state!=BossState::Defeated) defeatTick=ticks; if(boss.phase==3) poltriumphDefeated=true; boss.defeat(); for(auto& p:players) { p.poisonDoses=0; p.poisonTicks=0; } return; }
+   std::array<CombatantView,4> views{};
+   for(int i=0;i<4;++i) views[i]={players[i].x,players[i].z,players[i].connected};
+   boss.step(views);
+   for(int i=0;i<4;++i) { auto& p=players[i];
+    if(p.connected && !p.evading && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && boss.danger(p.x,p.z)) {
+     p.health=std::max(0,p.health-resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric)); p.events|=32; boss.hitMask|=1u<<i;
+     if(boss.attack==BossAttack::Cluck) p.events|=64;
+     if(boss.attack==BossAttack::Scream) p.events|=512;
+     if(boss.attack==BossAttack::Teleport) p.events|=1024;
+     cancelActions(i);
+     if(boss.stuns() && p.health>0) p.stunTicks=soy[i]==Soy::White?27:45;
+     if(boss.poisons() && p.health>0) { p.poisonDoses=std::min(2,p.poisonDoses+1); p.events|=4096; }
+     if(boss.grabs() && p.health>0) { // thrown 4 units away; a contagious thrown player infects teammates on landing
+      p.x=std::clamp(p.x+boss.directionX*4,-7.f,7.f); p.z=std::clamp(p.z+boss.directionZ*4,-4.5f,5.f); p.events|=8192;
+      if(p.poisonDoses>=2) for(int j=0;j<4;j++) if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=1.f) { players[j].poisonDoses=1; players[j].events|=4096; } }
+     }
+    }
+   }
+  }
+
+  for(auto& p:players) if(p.reviveProtectionTicks>0) --p.reviveProtectionTicks;
+  if(combat) for(int i=0;i<4;i++) { auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses
+   if(!p.present || p.health<=0 || p.poisonDoses==0) continue;
+   if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) p.health=std::max(0,p.health-p.poisonDoses); if(p.health==0) { p.poisonDoses=0; cancelActions(i); } }
+   if(p.poisonDoses>=2) for(int j=0;j<4;j++) if(j!=i && players[j].present && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } }
+  }
+  if(combat && targetHealth>0) for(int i=0;i<4;i++) {
+   auto& helper=players[i]; const auto& in=inputs[i]; int target=-1; float nearest=3.0625f;
+   if(helper.connected && helper.health>0 && helper.stunTicks==0 && in.interact && !in.fire && !in.charge && !in.dodge && !in.cancel && !helper.evading && std::abs(safe(in.x))<.1f && std::abs(safe(in.z))<.1f && (helper.events&(32|2))==0) {
+    for(int j=0;j<4;j++) if(i!=j && players[j].present && players[j].health==0) {
+     float dx=helper.x-players[j].x,dz=helper.z-players[j].z,d=dx*dx+dz*dz;
+     if(d<nearest) { nearest=d; target=j; }
+    }
+    if(target<0) for(int j=0;j<4;j++) if(i!=j && players[j].present && players[j].health>0 && players[j].poisonDoses>0) {
+     float dx=helper.x-players[j].x,dz=helper.z-players[j].z,d=dx*dx+dz*dz;
+     if(d<nearest) { nearest=d; target=j; }
+    }
+   }
+   if(target<0) { helper.reviveTicks=0; helper.reviveTarget=-1; continue; }
+   if(helper.reviveTarget!=target) { helper.reviveTarget=target; helper.reviveTicks=0; }
+   if(++helper.reviveTicks>=90) {
+    auto& revived=players[target];
+    if(revived.health>0) { revived.poisonDoses=0; revived.poisonTicks=0; revived.events|=16384; helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256; continue; }
+    revived.health=50; revived.connected=inputs[target].connected; revived.inventory=std::max(6,revived.inventory); cancelActions(target); revived.reviveProtectionTicks=60; revived.events|=128;
+    helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256;
+   }
+  }
+
+ }
+};
+}

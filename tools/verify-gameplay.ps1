@@ -1,0 +1,67 @@
+param([switch]$RerunTasks,[string]$Label='gameplay-final')
+# Android-only build and host verification. Never installs or cleans.
+$ErrorActionPreference='Continue'
+Set-Location (Split-Path $PSScriptRoot -Parent)
+$env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
+$step=Join-Path 'docs/evidence' ($Label+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss'))
+if(Test-Path $step) { throw 'Evidence directory exists; use a new run timestamp.' }
+New-Item -ItemType Directory $step | Out-Null
+$utf8=New-Object System.Text.UTF8Encoding($false)
+function Redact([string]$text) {
+ foreach($value in @($env:USERNAME,$env:COMPUTERNAME)) { if($value) { $text=$text -replace [regex]::Escape($value),'[REDACTED]' } }
+ return $text
+}
+function SourceFingerprint {
+ $paths=@('CMakeLists.txt','app/build.gradle.kts','controller-diagnostics/build.gradle.kts')
+ foreach($dir in @('app/src','gameplay','tests')) { $paths+=@(Get-ChildItem $dir -Recurse -File | ForEach-Object { $_.FullName }) }
+ return (($paths | Sort-Object | ForEach-Object { $hash=Get-FileHash -Algorithm SHA256 $_; (Redact $hash.Path)+' '+$hash.Hash }) -join "`n")
+}
+function Invoke-Logged([string]$command,[string[]]$arguments,[string]$name) {
+ & $command @arguments 2>&1 | ForEach-Object { Redact "$_" } | Tee-Object (Join-Path $step "$name.log") | Out-Host
+ $code=$LASTEXITCODE
+ [IO.File]::AppendAllText((Join-Path $PWD (Join-Path $step 'exit-codes.txt')), "$name=$code`n",$utf8)
+ return $code
+}
+$before=SourceFingerprint
+[IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'source-sha256.txt')),$before,$utf8)
+$argsList=@(':app:assembleDebug',':app:assembleDebugAndroidTest',':app:testDebugUnitTest',':app:lintDebug',':controller-diagnostics:assembleDebug','--console=plain')
+if($RerunTasks) { $argsList+='--rerun-tasks' }
+$failed=0
+$code=Invoke-Logged '.\gradlew.bat' $argsList 'gradle'; if($code -ne 0) { $failed++ }
+foreach($runner in @('host','arena','boss','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant','narrative','cat','weather','world','profile','winter','fortune','dialogue','music-assets','walkin','progression')) {
+ $code=Invoke-Logged 'cmd.exe' @('/c',"tests\run-$runner.cmd") $runner
+ if($code -ne 0) { $failed++ }
+}
+# Host-only benchmark and non-secret machine metadata; never device metrics.
+$cpu=Get-CimInstance Win32_Processor | Select-Object -First 1
+$os=Get-CimInstance Win32_OperatingSystem
+$environment="HOST ONLY; NOT PIXEL`nCPU: $($cpu.Name)`nCores: $($cpu.NumberOfCores); logical processors: $($cpu.NumberOfLogicalProcessors)`nOS: $($os.Caption), version $($os.Version), build $($os.BuildNumber), $($os.OSArchitecture)`nCompiler workload flags: MSVC x64 /std:c++20 /O2 /DNDEBUG /W4 /WX; profiler OFF in host benchmark`nClock: std::chrono::steady_clock wall time; 1000-update warmup; 5 repeats/workload; fixture setup+updates+digest; no correctness assertions, renderer or paired replay timed.`nNo GPU/display/FPS/thermal/power/TPU/device memory inference.`n"
+[IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'host-environment.txt')),$environment,$utf8)
+$code=Invoke-Logged 'cmd.exe' @('/c','tests\run-profile-bench.cmd') 'host-bench'; if($code -ne 0) { $failed++ }
+try {
+ $line=Get-Content (Join-Path $step 'profile.log') | Where-Object { $_.StartsWith('PROFILE_TEST_JSON=') } | Select-Object -Last 1
+ if(!$line) { throw 'Profile diagnostic JSON missing' }
+ $parsed=$line.Substring('PROFILE_TEST_JSON='.Length) | ConvertFrom-Json
+ if(!$parsed.synthetic_test_data -or $parsed.profile.persisted -or $parsed.profile.metrics.Count -ne 11) { throw 'Invalid profile diagnostic snapshot' }
+ [IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'profile-json-validation.txt')),'Synthetic host-test diagnostic JSON parsed successfully; 11 metrics; persisted=false; NOT device measurements.',$utf8)
+} catch { $failed++; [IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'profile-json-validation.txt')),"FAILED: $_",$utf8) }
+$total=0; $failures=0; $errors=0; $skipped=0
+foreach($f in @(Get-ChildItem 'app/build/test-results/testDebugUnitTest' -Filter '*.xml' -File)) {
+ [xml]$xml=[IO.File]::ReadAllText($f.FullName)
+ $total+=[int]$xml.testsuite.tests; $failures+=[int]$xml.testsuite.failures; $errors+=[int]$xml.testsuite.errors; $skipped+=[int]$xml.testsuite.skipped
+ [IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step $f.Name)),(Redact ([IO.File]::ReadAllText($f.FullName))),$utf8)
+}
+$lintPath='app/build/reports/lint-results-debug.txt'
+$lint='Lint report missing'
+if(Test-Path $lintPath) {
+ $text=Redact ([IO.File]::ReadAllText((Join-Path $PWD $lintPath)))
+ [IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'lint-results-debug.txt')),$text,$utf8)
+ $match=[regex]::Match($text,'\d+ errors?, \d+ warnings?'); if($match.Success) { $lint=$match.Value }
+}
+$stable=(SourceFingerprint) -eq $before
+$summary="Android verification $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') America/New_York`nCommand: .\gradlew.bat $($argsList -join ' ')`nFailed commands: $failed`nJUnit: $total tests, $failures failures, $errors errors, $skipped skipped`nLint: $lint`nSource unchanged during verification: $stable`nNative runners: host, arena, boss, cooperative, phoenix, poltriumph, checkpoint, pickup, collision3d, opening, restaurant, narrative, cat, weather, world, profile, winter, fortune, dialogue, music-assets, walkin, progression (see individual logs and exit-codes.txt)`nHost-only benchmark: host-bench.log and host-environment.txt; not Pixel/GPU/FPS measurements. Profile JSON parse validation retained. No device installation or hardware checks are performed by this script.`n"
+[IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'verification.md')),$summary,$utf8)
+Write-Output $summary
+Write-Output "EVIDENCE=$step"
+if($failed -gt 0 -or !$stable -or $total -eq 0 -or $failures -gt 0 -or $errors -gt 0) { exit 1 }
+exit 0

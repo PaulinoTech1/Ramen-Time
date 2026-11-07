@@ -1,0 +1,33 @@
+## Current restricted-session build (2026-11-07)
+
+```powershell
+$env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
+powershell -File tools/build-controller-diagnostics.ps1 -IncludeNative
+cmd /c tests\run-walkin.cmd
+```
+
+This successful bootstrap compiles current Java/C++ and packages ARM64, existing licensed assets/music and signature verification into .tools/diagnostics/controller-diagnostics-debug.apk. Package is com.ramentime.controllers. Installed tool versions used: NDK29.0.14206865, SDK platform37, build-tools36.0.0, JBR25/javac17 target, MSVC2022 host runners. CMake3.22.1 is installed; this session did not pass a Gradle/CMake build.
+
+Wrapper baseline failed writing ~/.gradle wrapper lock. Invoking installed Gradle9.6.0 with workspace GRADLE_USER_HOME and a local copy of cached dependencies still failed offline resolution of AGP9.5.0. Original versions/settings were preserved; logs retained. Historical Gradle success below does not override these current-session failures. No new dependencies downloaded or security changes made. Bootstrap -0 ogg is required for MediaPlayer asset file descriptors; the initially incorrect compression option failed and was corrected using aapt2 help.
+
+# Android build (current)
+
+Official Gradle/CMake succeeds with the existing toolchain; historical bootstrap failures are not current instructions. Preserve app/build.gradle.kts repairs. Android only; no clean or install is part of verification.
+
+```powershell
+$env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :controller-diagnostics:assembleDebug --console=plain
+foreach($t in 'host','arena','boss','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant'){ cmd /c "tests\run-$t.cmd" }
+# Or run the evidence-preserving wrapper (optional -RerunTasks):
+powershell -File tools/verify-gameplay.ps1 -Label restaurant
+```
+
+Toolchain: Gradle9.6/AGP9.5, Android Studio JBR25, SDK37, NDK29.0.14206865, CMake3.22.1; MSVC native host checks. Each verification gets a new docs/evidence directory with redacted logs, native exit codes, test XML, lint report and source hashes. Do not overwrite failure evidence. -RerunTasks forces execution without deleting build outputs.
+
+Latest merged verification: docs/evidence/gameplay-final-20261107-014759/. All nine native runners pass, JUnit3/0 failures, lint0errors/32warnings. Earlier full forced build: evidence/gameplay-final-20261107-014640/ (115/115 tasks,15seconds). Latest incremental build:115tasks/3executed/1second.
+
+App output: app/build/outputs/apk/debug/app-debug.apk (package com.ramentime.game; launcher com.ramentime.game.controllers.ControllerActivity). Current preserved copy: artifacts/ramen-time-merged-20261107-014929-debug.apk; SHA-256 in docs/evidence/gameplay-final-20261107-014759/app-debug-sha256.txt. Older ramen-time-gradle-poltriumph-debug.apk is stale relative to final integration. :controller-diagnostics is a separate diagnostics package, not the native game.
+
+Android test APK assembly is NOT instrumented test execution. No device installed or tested in this integration session. Check connection and follow approved device workflow before any future install/connectedAndroidTest; never uninstall or clear personal app data as a shortcut.
+Latest (2026-11-07 01:58 America/New_York): docs/evidence/opening-20261107-015812/ â€” ten native runners incl. opening, JUnit 3/0, lint 0/33. APK copy: artifacts/ramen-time-market-opening-20261107-015812-debug.apk.
+Latest (2026-11-07 02:09 America/New_York): docs/evidence/restaurant-20261107-020907/ - eleven native runners incl. opening and restaurant, Gradle 115 tasks, JUnit 3/0, lint 0/34. APK copy: artifacts/ramen-time-restaurant-20261107-020907-debug.apk (SHA-256 F48FB563484A457C0557E0169096A19D5A977190259A448ADA49FCA6354A4798).

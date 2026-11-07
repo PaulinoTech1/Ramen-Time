@@ -1,0 +1,82 @@
+#pragma once
+#include "restaurant.h"
+namespace ramen {
+enum class RunKind { Opening,Rematch,Legacy };
+enum class RunResult { Active,Defeat,Victory };
+struct CampaignProgress {
+ std::array<unsigned,4> owned{{1,1,1,1}};
+ std::array<Soy,4> equipped{};
+ RunKind kind{RunKind::Opening}; RunResult result{RunResult::Active};
+ int victories{},defeats{}; bool openingVictory{};
+ int revision{}; void changed() { revision=(revision+1)%1000000; }
+ bool shopOpen{}; std::array<int,4> cursor{},notice{}; std::array<bool,4> confirmHeld{},navHeld{};
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
+ void close() { shopOpen=false; requireRelease(); }
+ void beginRun(RunKind next) { kind=next; result=RunResult::Active; close(); changed(); }
+ bool observe(const Arena& a,unsigned presence) {
+  if(result!=RunResult::Active || !a.combat) return false;
+  if(a.poltriumphDefeated && a.boss.phase==3 && a.targetHealth==0) { result=RunResult::Victory; victories=std::min(100000,victories+1); if(kind==RunKind::Opening) openingVictory=true; requireRelease(); changed(); return true; }
+  bool any=false,living=false; for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) { any=true; living=living||a.players[i].health>0; }
+  if(any && !living) { result=RunResult::Defeat; defeats=std::min(100000,defeats+1); requireRelease(); changed(); return true; }
+  return false;
+ }
+ Soy combatSoy(unsigned player) const { return player<4 && kind!=RunKind::Opening?equipped[player]:Soy::None; }
+ bool select(unsigned player,int selection,Restaurant& meal) {
+  if(player>=4 || selection<0 || selection>=7) return false;
+  const unsigned bit=1u<<selection; auto& diner=meal.diners[player];
+  if(!(owned[player]&bit)) { int cost=kSoy[static_cast<std::size_t>(selection)].price; if(diner.tickets<cost) { notice[player]=1; return false; } diner.tickets-=cost; owned[player]|=bit; }
+  equipped[player]=static_cast<Soy>(selection); notice[player]=2; changed(); return true;
+ }
+ void open() { shopOpen=true; requireRelease(); notice.fill(0); for(unsigned i=0;i<4;i++) cursor[i]=static_cast<int>(equipped[i]); }
+ void stepShop(const std::array<Input,4>& in,unsigned presence,Restaurant& meal) {
+  for(unsigned i=0;i<4;i++) {
+   bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
+   if(active && in[i].dodge) { close(); return; }
+   bool down=active&&(in[i].interact||in[i].fire),edge=down&&!confirmHeld[i]; confirmHeld[i]=down;
+   float z=active?Arena::safe(in[i].z):0; int direction=z<-.5f?-1:z>.5f?1:0;
+   if(direction && !navHeld[i]) cursor[i]=(cursor[i]+direction+7)%7;
+   navHeld[i]=std::abs(z)>.3f;
+   if(edge) select(i,cursor[i],meal);
+  }
+ }
+};
+inline bool validProgress(const CampaignProgress& p) {
+ if(p.victories<0 || p.victories>100000 || p.defeats<0 || p.defeats>100000 || (p.openingVictory && p.victories==0)) return false;
+ if(static_cast<int>(p.kind)<0 || static_cast<int>(p.kind)>2 || static_cast<int>(p.result)<0 || static_cast<int>(p.result)>2) return false;
+ if(p.result==RunResult::Victory && p.victories==0) return false;
+ if(p.result==RunResult::Defeat && p.defeats==0) return false;
+ for(unsigned i=0;i<4;i++) if(!validSoy(p.equipped[i]) || !(p.owned[i]&1u) || p.owned[i]>127u || !(p.owned[i]&(1u<<static_cast<unsigned>(p.equipped[i])))) return false;
+ return true;
+}
+inline std::string saveProgress(const CampaignProgress& p) {
+ std::ostringstream s; s.imbue(std::locale::classic()); s<<static_cast<int>(p.kind)<<' '<<static_cast<int>(p.result)<<' '<<p.victories<<' '<<p.defeats<<' '<<p.openingVictory;
+ for(unsigned i=0;i<4;i++) s<<' '<<p.owned[i]<<' '<<static_cast<int>(p.equipped[i]);
+ const auto text=s.str(); return "RTPROGRESS 1 "+std::to_string(mealHash(text))+"\n"+text;
+}
+inline bool loadProgress(const std::string& text,CampaignProgress& destination) {
+ if(text.size()>512) return false; auto nl=text.find('\n'); if(nl==std::string::npos) return false;
+ std::istringstream header(text.substr(0,nl)); header.imbue(std::locale::classic()); std::string magic; int version{}; unsigned hash{};
+ if(!(header>>magic>>version>>hash) || magic!="RTPROGRESS" || version!=1) return false; header>>std::ws; if(!header.eof()) return false;
+ auto payload=text.substr(nl+1); if(mealHash(payload)!=hash) return false;
+ CampaignProgress candidate; int kind{},result{},opening{}; std::istringstream s(payload); s.imbue(std::locale::classic());
+ if(!(s>>kind>>result>>candidate.victories>>candidate.defeats>>opening) || kind<0 || kind>2 || result<0 || result>2 || opening<0 || opening>1) return false;
+ candidate.kind=static_cast<RunKind>(kind); candidate.result=static_cast<RunResult>(result); candidate.openingVictory=opening!=0;
+ for(unsigned i=0;i<4;i++) { int equipped{}; if(!(s>>candidate.owned[i]>>equipped) || equipped<0 || equipped>=7) return false; candidate.equipped[i]=static_cast<Soy>(equipped); }
+ s>>std::ws; if(!s.eof() || !validProgress(candidate)) return false; candidate.close(); destination=candidate; return true;
+}
+inline std::string progressText(const CampaignProgress& p,const Restaurant& meal,unsigned presence) {
+ std::string text=p.shopOpen?"SOY SAUCE CASE | Left stick: choose | Confirm: buy/equip | Circle: close\n":"";
+ if(p.shopOpen) for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) {
+  const auto& item=kSoy[static_cast<std::size_t>(p.cursor[i])]; text+="P"+std::to_string(i+1)+" | Tickets "+std::to_string(meal.diners[i].tickets)+" | "+item.name+" | "+item.effect;
+  text+=(p.owned[i]&(1u<<p.cursor[i]))?" | Owned":" | Cost "+std::to_string(item.price);
+  text+=" | Equipped: "+std::string(kSoy[static_cast<std::size_t>(p.equipped[i])].name);
+  if(p.notice[i]==1) text+=" | Not enough tickets"; if(p.notice[i]==2) text+=" | Equipped"; text+='\n';
+ }
+ if(!p.shopOpen) {
+  if(p.result==RunResult::Victory) text+=p.openingVictory&&p.kind==RunKind::Opening?"SECRET OPENING VICTORY | You won. Your victory is saved.\n":"VICTORY RECORDED | The chicken leaves.\n";
+  else if(p.result==RunResult::Defeat) text+="DEFEAT RECORDED | Progress is kept. Eat and equip soy before a rematch.\n";
+  if(p.result!=RunResult::Active) text+="Cross: retry | Square: ramen counter | Triangle: explore\n";
+ }
+ return text;
+}
+}

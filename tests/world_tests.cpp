@@ -1,0 +1,84 @@
+#include "gameplay/session.h"
+#include "gameplay/checkpoint.h"
+#include <cstdlib>
+#include <iostream>
+namespace {
+long checks=0;
+void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"world assertion failed: "<<message<<"\n"; std::exit(1); } }
+using Inputs=std::array<ramen::Input,4>;
+Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
+std::string record(const std::string& p) { return "RTWORLD 1 "+std::to_string(ramen::mealHash(p))+"\n"+p; }
+void rejects(const std::string& text) { ramen::DistrictWorld w; w.enter(15); const auto before=ramen::saveWorld(w); require(!ramen::loadWorld(text,w),"invalid world rejected"); require(ramen::saveWorld(w)==before,"reject transaction preserves world"); }
+void cache(const ramen::DistrictWorld& w) {
+ int high=0,mid=0,low=0,unloaded=0;
+ for(int id=0;id<8;id++) {
+  const auto l=w.lod[static_cast<std::size_t>(id)]; high+=l==ramen::WorldLod::High; mid+=l==ramen::WorldLod::Mid; low+=l==ramen::WorldLod::Low; unloaded+=l==ramen::WorldLod::Unloaded;
+  if(id/4!=static_cast<int>(w.area)) require(l==ramen::WorldLod::Unloaded,"other area detail is unloaded");
+ }
+ require(high==1 && mid==1 && low==1 && unloaded==5,"bounded high/mid/low/unloaded residency");
+ require(w.details[0].count==8 && w.details[1].count==2,"actual generated high versus reduced mid geometry");
+ require(w.details[0].chunk/4==static_cast<int>(w.area) && w.details[1].chunk/4==static_cast<int>(w.area),"no inactive area resource cached");
+}
+void settle(ramen::DistrictWorld& w,int ticks=31) { for(int t=0;t<ticks;t++) w.step(idle(),15); }
+void walkToGate(ramen::DistrictWorld& w,unsigned player=0) {
+ for(int t=0;t<500;t++) {
+  const auto& p=w.walkers[player]; const float dx=ramen::kAreas[static_cast<std::size_t>(w.area)].gateX-p.x;
+  if(std::abs(dx)<.01f && std::abs(p.z)<.01f) return;
+  auto in=idle(); in[player].x=std::clamp(dx/.04f,-1.f,1.f); in[player].z=std::clamp(-p.z/.04f,-1.f,1.f); w.step(in,15);
+ }
+ require(false,"gate reachable at walking speed");
+}
+void cross(ramen::DistrictWorld& w,unsigned player=0) { w.step(idle(),15); auto in=idle(); in[player].interact=true; w.step(in,15); w.step(idle(),15); }
+ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0; return s; }
+ramen::Narrative completed() { ramen::Narrative n; for(int i=0;i<6;i++) { n.emit(ramen::StoryEvent::CounterVisit); n.talk(); require(n.emit(ramen::StoryEvent::Acknowledge),"six original quest encounters complete"); } return n; }
+}
+int main() {
+ using namespace ramen;
+ require(validWorldDefinitions() && kAreas.size()==2 && kAreas[0].neighbour==AreaId::Canal && kAreas[1].neighbour==AreaId::Market,"both named areas exist and connect bidirectionally");
+ for(const auto* name:kWorldShops) require(std::string(name).find("Ramen")!=std::string::npos,"all commercial storefronts fictional ramen shops");
+ DistrictWorld w; require(validWorld(w) && !w.exploring && w.area==AreaId::Market,"old-save world defaults Market");
+ w.enter(15); cache(w); require(!w.travel(0,15),"no remote teleport without walking to gate");
+ const float x=w.walkers[2].x; auto in=idle(); in[2].x=1; for(int t=0;t<60;t++) w.step(in,15);
+ require(std::abs(w.walkers[2].x-x-2.4f)<.001f && w.walkers[0].x== -1.8f,"per-slot 2.4 units/sec walking only");
+ const auto before=w.walkers[1]; in=idle(); in[1].x=1; in[1].z=1; for(int t=0;t<60;t++) w.step(in,15);
+ const float dx=w.walkers[1].x-before.x,dz=w.walkers[1].z-before.z; require(std::abs(std::sqrt(dx*dx+dz*dz)-2.4f)<.001f,"normalized diagonal speed");
+ const auto stop=w.walkers[0]; in=idle(); in[0].x=1; in[0].connected=false; w.step(in,15); require(w.walkers[0].x==stop.x,"disconnect freezes walker");
+ in[0].connected=true; w.step(in,14); require(w.walkers[0].x==stop.x,"absent slot cannot walk"); in[0].cancel=true; w.step(in,15); require(w.walkers[0].x==stop.x,"cancelled slot cannot walk");
+ in=idle(); in[0].x=std::numeric_limits<float>::quiet_NaN(); in[0].z=std::numeric_limits<float>::infinity(); w.step(in,15); require(validWorld(w) && w.walkers[0].x==stop.x,"invalid input floats neutralized");
+ w.walkers[0]={0,-2.85f}; in=idle(); in[0].z=-1; for(int t=0;t<60;t++) w.step(in,15); require(w.walkers[0].z>=-2.9f,"Market counter collision blocker");
+ w.walkers[0]={0,0}; walkToGate(w); require(w.nearGate(0),"Market east gate reached by walking"); cross(w); require(w.area==AreaId::Canal && w.visited==3 && w.visits[1]==1,"input-driven travel to Canal with persistent visit"); cache(w);
+ require(worldText(w,15).find("BURIED canal")!=std::string::npos,"geography labels do not invent existing open canal");
+ walkToGate(w,3); cross(w,3); require(w.area==AreaId::Market && w.visits[0]==2,"fourth player returns party to Market"); cache(w);
+ // Held confirmation through a boundary/restore cannot bounce the group.
+ walkToGate(w); cross(w); w.walkers[0]={-6.5f,0}; in=idle(); in[0].interact=true; for(int t=0;t<100;t++) w.step(in,15); require(w.area==AreaId::Canal,"held travel button never retriggers"); cross(w); require(w.area==AreaId::Market,"release then confirm permits return");
+ const auto saved=saveWorld(w); DistrictWorld restored; require(loadWorld(saved,restored) && saveWorld(restored)==saved,"area positions visits roundtrip"); cache(restored);
+ const auto worldBefore=saveWorld(restored); restored.unload(); for(const auto& slot:restored.details) require(slot.chunk== -1 && slot.count==0,"detail payload actually evicted"); require(saveWorld(restored)==worldBefore,"eviction never deletes persistent records"); restored.refresh(15); cache(restored);
+ for(auto& p:restored.walkers) p={-6,-3}; restored.refresh(15); const int near=restored.details[0].chunk; for(auto& p:restored.walkers) p={6,3}; restored.refresh(15); require(restored.details[0].chunk!=near,"walking focus selects different high-detail chunk"); cache(restored);
+ rejects(""); rejects(std::string(1025,'x')); rejects("RTWORLD 2 0\n0");
+ for(const char* p:{"2 0 1 1 0 0 0 0 0 0 0 0 0","1 2 3 1 1 0 0 0 0 0 0 0 0","0 1 3 1 1 0 0 0 0 0 0 0 0","1 1 1 1 0 0 0 0 0 0 0 0 0","1 0 5 1 0 0 0 0 0 0 0 0 0","1 0 1 0 0 0 0 0 0 0 0 0 0","1 1 3 1 -1 0 0 0 0 0 0 0 0","1 1 3 1 100001 0 0 0 0 0 0 0 0","1 0 1 1 0 8 0 0 0 0 0 0 0","1 0 1 1 0 0 4 0 0 0 0 0 0","1 0 1 1 0 nan 0 0 0 0 0 0 0","1 0 1 1 0 0 0 0 0 0 0 0 0 trailing","1 0 1 1 0 0 0"}) rejects(record(p));
+ for(std::size_t i=0;i<saved.size();i++) { auto bad=saved; bad[i]=bad[i]=='8'?'7':'8'; rejects(bad); }
+ auto future=saved; future[8]='2'; rejects(future);
+ Session fresh; require(!fresh.beginExploration(15),"opening cannot be bypassed"); fresh.opening=MarketOpening::afterOrder(); require(!fresh.beginExploration(15),"live fight cannot be bypassed");
+ Session s=ready(); s.story=completed(); s.cat.relationships[1].trust=65; s.cat.customerShared=true; require(s.cat.adopt(1,s.story)==CatResult::Adopted,"adoption fixture"); s.meal.diners[2].tray[1]=1; s.weather.phase=WeatherPhase::Rain; s.weather.wetness=777;
+ s.story.talk(); require(!s.beginExploration(15),"cannot drop active customer dialogue"); s.story.close(); s.cat.menuOpen=true; require(!s.beginExploration(15),"cannot drop active cat menu"); s.cat.close();
+ require(s.beginExploration(15),"postfight walking opens"); const auto arena=saveArenaState(s.arena),story=saveNarrative(s.story),meal=saveMealState(s.meal),cat=saveCat(s.cat); Weather expected=s.weather;
+ auto cancelled=idle(); cancelled[0].cancel=true; s.prepareArenaFrame(cancelled,1); require(saveArenaState(s.arena)==arena,"world input/presence routing freezes encounter checkpoint even when controllers join/disconnect");
+ // Session ownership keeps persistent actors and checkpoint data out of disposable chunk caches.
+ for(int t=0;t<1200;t++) { auto input=idle(); input[0].x=t<600?1.f:-1.f; s.step(input,15); expected.step(); if(t%30==0) s.world.unload(); s.world.refresh(15); require(saveArenaState(s.arena)==arena,"unload retains complete three-phase fight checkpoint"); require(saveNarrative(s.story)==story && saveMealState(s.meal)==meal && saveCat(s.cat)==cat,"unload retains story food hunger cat trust/adoption"); require(saveWeather(s.weather)==saveWeather(expected),"weather continues once per walking tick"); }
+ s.world.walkers[0]={6.5f,0}; s.world.gateCooldown=0; s.step(idle(),15); in=idle(); in[0].interact=true; s.step(in,15); require(s.world.area==AreaId::Canal,"Session travel wired"); require(!s.openCounter() && !s.openCat(),"Market-only interactions blocked in Canal");
+ const auto worldSave=saveWorld(s.world); Session copy=ready(); require(loadArenaState(arena,copy.arena) && loadOpeningState(saveOpeningState(s.opening),copy.opening),"arena/opening records alongside world"); require(loadNarrative(story,copy.story) && loadMealState(meal,copy.meal) && loadCat(cat,copy.cat) && loadWeather(saveWeather(s.weather),copy.weather),"all prior records alongside world"); copy.beginWorldRestore(); require(copy.restoreWorldState(worldSave),"valid Canal world restore"); require(copy.world.area==AreaId::Canal && copy.cat.adopter==1 && copy.story.complete(),"restored unloaded Market still owns adopted cat/customer"); cache(copy.world);
+ Session bad=ready(); bad.opening=MarketOpening{}; require(!bad.restoreWorldState(worldSave),"cannot restore exploration over opening"); bad=Session{}; bad.opening=MarketOpening::afterOrder(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over combat"); bad=ready(); bad.openCounter(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over counter");
+ walkToGate(copy.world); cross(copy.world); require(copy.world.area==AreaId::Market && copy.openCounter() && !copy.world.exploring,"return reconnects Market restaurant"); require(copy.cat.adopter==1 && copy.story.complete() && copy.weather.raining() && copy.catWeather()==CatWeather::Calm,"Market indoor cat sheltered while weather record and quest stay linked");
+ require(copy.openCat() && catText(copy.cat,copy.story,15,copy.catWeather()).find(kCatSafetyNotice)!=std::string::npos,"exact feeding notice remains after reload"); copy.cat.close(); copy.meal.counterOpen=false; require(copy.beginExploration(15),"walk again"); copy.restartFight(15); require(!copy.world.exploring && copy.world.area==AreaId::Market && copy.cat.adopter==1,"explicit rematch unloads world without losing adoption");
+ // Long movement/residency/save soak, bounded persistent records and input fuzz.
+ DistrictWorld soak; soak.enter(15); std::uint32_t rng=531u;
+ for(int t=0;t<100000;t++) {
+  rng=rng*1664525u+1013904223u; auto input=idle();
+  for(unsigned i=0;i<4;i++) { input[i].x=(rng&(1u<<i))?1.f:-1.f; input[i].z=(rng&(16u<<i))?.7f:-.7f; }
+  if(t%700==0) { soak.walkers[0]={kAreas[static_cast<std::size_t>(soak.area)].gateX,0}; soak.gateCooldown=0; input[0].x=input[0].z=0; input[0].interact=true; }
+  soak.step(input,15); require(validWorld(soak),"soak persistent bounds"); cache(soak);
+  if(t%100==0) { DistrictWorld roundtrip; require(loadWorld(saveWorld(soak),roundtrip) && saveWorld(roundtrip)==saveWorld(soak),"soak exact restore and residency rebuild"); }
+ }
+ require(soak.visits[1]>50,"soak repeatedly traverses connected areas");
+ std::cout<<"world checks="<<checks<<" PASS; areas=2, detail slots=2, high props=8, mid props=2; no hardware/FPS measurement\n";
+}

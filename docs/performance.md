@@ -1,0 +1,71 @@
+## Walk-in continuation observations
+
+No new Pixel frame-time, GPU, memory, thermal, input or haptic latency measurement: screen was locked.240 decorative eggs use one geometry upload/draw, no rigid bodies,138240-byte shared VBO capacity. This is a bounded implementation choice, not a measured optimization. Profile exterior, interior, dialogue, entrance/scatter and full combat after unlocking, recording identical device/power conditions. Prior host/device observations below retain their original scopes.
+
+# Performance
+
+30FPS remains the initial sustained target. No Vulkan, SIMD, TPU, energy or comparative optimization advantage is claimed.
+
+The first bounded Pixel callback/submission, memory and thermal observations are recorded in [session-device-summary.md](session-device-summary.md), with raw evidence and workload limits. Ten retained600-callback windows had roughly60Hz callback cadence; this is not display-presentation or sustained multiplayer acceptance.
+
+Before optimization, record revision/APK hash, OS/driver/backend, resolution, power/charging/brightness, ambient conditions and hardware topology. Use representative cooperative gameplay after warmup over sustained thermal load. Capture CPU/GPU and presented frame timing, memory/allocation stalls and thermal state with Perfetto/AGI and supported APIs. Compare equivalent baseline runs without changing gameplay or protections. Historical pre-Phase14 JNI timing could not isolate simulation from driver wait; Phase14 below adds separately bounded simulation and CPU submission scopes, not GPU timing.
+
+Paused/unfocused rendering now uses GLSurfaceView on-demand mode; no energy reduction was measured. FrameTiming uses bounded600-element arrays, nearest-rank percentiles and preserves active stalls. Window reset excludes paused intervals. Its periodic copies/sorting/logging add overhead and must be accounted for in future measurements.
+
+## 2026-11-07
+No new device performance measurements this session (no install). Phase II/III add O(players^2) contagion checks per tick (4 players, negligible on host). The 30 FPS target is still unverified.
+
+## Phase 12 weather: structural budget, not device measurements
+No Pixel installation or new on-device timing/performance measurement was made for this phase. Earlier device observations above are historical and do not validate this weather APK. No sustained FPS, GPU time, CPU update time, memory/power/thermal/latency or battery advantage is claimed. The 30FPS sustained target remains unverified.
+
+Bounded implementation, established from code/tests (not profiling):96 analytic rain streaks maximum;192 vertices;4floats per vertex;3072-byte maximum upload. One rain GL_LINES draw per raining frame, none when Clear; one allocated rain VAO/VBO per GL context. CPU batch uses a fixed3072-byte stack array; no per-particle heap allocation. Exposed-floor panel and3 sheen boxes add at most4 box draws while wet; a single canopy box is added only when the quest cat is present. No new textures/shadow maps/reflections or blend-heavy full-screen passes. These bounds do NOT prove acceptable rendering cost on Tensor G5.
+
+Weather update uses bounded integer phase/wetness/particle clocks at the existing60Hz simulation rate. The configured30s/5s/30s/5s cycle is simulation time, not observed display cadence. Host test soak200000 ticks is correctness evidence, not a speed benchmark. Build elapsed seconds in evidence measure Gradle only, not game performance. Native frame remains55 floats; weather HUD strings follow existing periodic updates. Weather-only label changes preserve counter scroll position so rain ramps do not continually reset the safety notice; UI behavior still needs device acceptance.
+
+Next measurement protocol: approve a specific weather APK install, record its hash/config and the existing baseline, compare equivalent1/4-player Clear/Rain runs after warmup, capture Perfetto/AGI CPU/GPU/presented-frame timings, allocations/memory, thermals and power under matching brightness/charging/ambient/controller topology. Verify telegraph contrast and notice readability while rain is active. Do not infer FPS from host checks or callback/submission cadence. Environmental sound remains unmet until an audio subsystem is separately implemented.
+Phase12 build evidence: docs/evidence/weather-phase12-20261107-023121/gradle.log records BUILD SUCCESSFUL in5s,115tasks (24executed). This is a Windows build duration, not a game timing number. No CPU/GPU/frame-speed benchmark was run.
+
+## Phase 14: observational profiling facilities (2026-11-07 America/New_York)
+This is facilities + HOST-ONLY measurement, not Pixel performance acceptance. No Pixel install or new device observation was performed. Historical device observations above concern earlier builds and do not validate this APK. No FPS, GPU, power, thermal, TPU or device frame-time figure is claimed. No working gameplay system was optimized or rewritten on the basis of these microbenchmarks.
+
+### Reading the counters / exact scope
+PROFILE is a horizontally scrollable action-bar button, initially OFF. Tap to toggle and start a fresh diagnostic window; long-press to reset without changing enabled state. The existing scrollable HUD appends a PROFILE section without resetting customer/cat notice scroll for telemetry-only changes. JSON is emitted with logcat tag `RamenProfile` every600 eligible active callbacks (not every600 simulation ticks); JVM heap is sampled every120 eligible callbacks. Activity restore disables/resets diagnostics; GL surface-only recreation retains them. Pause/unfocus excludes callback intervals and heap samples; native input/render scopes may still record an on-demand draw. UI/lifecycle behavior remains device-unverified.
+
+| Requested facility | Recorded field and honest boundary |
+|---|---|
+| Frame Time | `frame_callback`: Java monotonic callback-to-callback interval in ns, NOT display presentation or FPS; existing FrameTiming remains separate. |
+| CPU Simulation Time | `cpu_simulation`: steady-clock wall span around Session.step; includes nested diagnostic overhead, not thread CPU utilization. |
+| GPU Rendering Time | `gpu_rendering`: UNAVAILABLE, no GPU timer query backend; count0 and null measurements. |
+| Input Processing Time | `input_native_packet`: native packet copy/decoding plus presence/cancel/event preparation; excludes controller transport, Android event queue and end-to-end latency. |
+| Memory Usage | `memory_jvm_heap`: Runtime.totalMemory-freeMemory in bytes, JVM used heap only, NOT native/RSS/GPU/total application footprint. |
+| Asset Streaming Time | `streaming_cache_refresh`: synchronous procedural world LOD refresh/rebuild only, NOT disk/network/texture I/O; explicit enter/restore paths without a profiler are not covered. |
+| NPC Update Time | `npc_counter_updates`: individual counter cat.tick and story.step calls; two samples possible per tick, no broad NPC world simulation. |
+| Physics Time | `physics_arena_inclusive`: whole Arena.step, including boss/combat; NOT isolated collision solver cost. |
+| Thermal State | `thermal`: UNAVAILABLE, no thermal backend, NOT a temperature or a measured zero state. |
+| Optional TPU Inference Time | `tpu_inference`: UNAVAILABLE, no inference engine/integration. |
+| Additional CPU rendering scope | `cpu_render_submission`: native GL draw/submission wall span, may include driver blocking, NOT GPU duration or present time. |
+
+Fixed11-counter arrays store uint64 count/sum/min/max/last with saturating overflow detection; saturated HUD means reset, no valid mean. Unsampled and unavailable JSON measurements are null, not measured zero; `available` describes a facility, not evidence that it ran on a device. CPU scope units in JSON are ns, memory is JVM bytes, thermal has state_unavailable unit. Nested scopes are NOT additive. No profiling save record, preference or gameplay feedback exists; diagnostic JSON is not a campaign restore format. Disabled spans do not read the clock. Enabled clock calls, HUD formatting, logging and synchronization add unmeasured overhead; no profiling overhead reduction is claimed.
+
+Scenario changes reset counters. Native priority: opening > market_canal_streaming > counter > golden_chicken_four (4 present players in a live encounter, all boss phases) > rain > four_player > courtyard. Tags are coarse and conditions can overlap; record weather/phase/player count separately for comparisons. `courtyard` is a fallback tag and does not by itself certify an empty scene. Logs may occur before the new scenario has accumulated a full600 callbacks. Synthetic profile test JSON is explicitly marked synthetic_test_data and is not runtime measurement.
+
+### Representative later device scenarios (not executed)
+Record exact APK hash, hardware/OS/driver, power/brightness/ambient conditions, player/controller topology, resolution, save/setup, boss phase, weather and actual duration. Obtain separate device-install approval. Warm up, reset PROFILE, record logs and Perfetto/AGI presentation/CPU/GPU data where supported; repeat an equivalent baseline with diagnostics OFF to quantify instrumentation cost. No new gameplay cheats or fixture selectors were added.
+1. Minimal courtyard: complete the mandatory opening/fight, leave menus closed, one player idle; note remaining decorative/NPC geometry and Clear weather. Not literally an empty renderer.
+2. Restaurant/counter: return to Market and open RAMEN COUNTER after a fight; record dialogue/cat menu state and NPC counters.
+3. Rain: allow the natural Clear/Gathering/Rain/Easing cycle; reset in a stable Rain window and record wetness/active rain.
+4. Four-player: four joined slots, postfight Clear courtyard; compare equal inputs and controller topology.
+5. Four-player Golden Chicken: four present slots during the normal three-phase encounter; record phase/attacks/revives and weather, do not bypass opening or combat.
+6. Market/Canal streaming: enter EXPLORE DISTRICT postfight, walk and cross both cyan gates repeatedly; record gate count and LOD changes. Streaming counters cover procedural refresh, not disk loading.
+These are setup instructions, not completed hardware tests. Sustained30FPS, thermals, power, GPU timing, input latency, native/GPU memory and Pixel process/surface restoration remain unmeasured for this APK.
+
+### Actual HOST-ONLY optimized microbenchmarks
+Authoritative evidence: `docs/evidence/profile-phase14-20261107-025035/host-bench.log` and `host-environment.txt`. AMD Ryzen9 5900X (12cores/24logical), Microsoft Windows11 Home64-bit version10.0.26200/build26200. MSVC x64 C++20 /O2 /DNDEBUG /W4 /WX, steady_clock wall timing, profiler OFF. Each workload warms up1000 updates then repeats5 times; timed region includes fixture setup, updates and final digest, not compilation, correctness assertions, paired replay or rendering. Final digests agree across repeats. Optimized host microbenchmarks are compiler/workload-specific, not Android game throughput or FPS.
+
+| Host workload | Updates/repeat | Min ms | Median ms | Max ms |
+|---|---:|---:|---:|---:|
+| Weather state only | 200000 | 0.552400 | 0.561400 | 0.573900 |
+| World four-walker traversal + forced gate every700 updates | 100000 | 6.334900 | 6.346500 | 6.404700 |
+| Cooperative Arena seeded inputs + reset every1200 updates | 60000 | 32.194200 | 32.210900 | 32.257900 |
+
+One host harness working-set sample after all workloads:3727360bytes, including harness/runtime, NOT Android/JVM/GPU memory. Host measurements cannot establish a Pixel advantage, full game frame budget, optimization target or sustained performance. No measured bottleneck was used to change gameplay.

@@ -1,0 +1,56 @@
+package com.ramentime.game.controllers;
+import android.os.*;
+import android.view.InputDevice;
+
+public final class AndroidFeedback implements Feedback {
+ private final Assignments assignments;
+ public final boolean[] enabled={true,true,true,true};
+ public final float[] intensity={.5f,.5f,.5f,.5f};
+ public float global=.5f;
+ public boolean globallyEnabled=true;
+ public boolean reduced=false;
+ public final String[] result={"UNVERIFIED","UNVERIFIED","UNVERIFIED","UNVERIFIED"};
+ public AndroidFeedback(Assignments a) { assignments=a; }
+ @SuppressWarnings("deprecation")
+ private Vibrator vibrator(int p) {
+  if(p<0 || p>=4 || assignments.devices[p]<0) return null;
+  InputDevice d=InputDevice.getDevice(assignments.devices[p]); if(d==null) return null;
+  if(Build.VERSION.SDK_INT>=31) {
+   VibratorManager m=d.getVibratorManager();
+   int[] ids=m.getVibratorIds();
+   for(int id:ids) { Vibrator v=m.getVibrator(id); if(v.hasVibrator()) return v; }
+   return null;
+  }
+  Vibrator v=d.getVibrator(); return v.hasVibrator()?v:null;
+ }
+ public boolean supportsRumble(int p) { try { return vibrator(p)!=null; } catch(RuntimeException e) { return false; } }
+ public void play(int p,Event event) {
+  if(p<0 || p>=4) return;
+  if(!globallyEnabled || !enabled[p] || global<=0 || intensity[p]<=0) return;
+  try {
+   Vibrator v=vibrator(p); if(v==null) { result[p]="UNSUPPORTED: no accessible controller vibrator"; return; }
+   long[] timings; int[] amplitudes;
+   switch(event) {
+    case Dodge: case ChargeReady: case EggPickup: timings=new long[]{25}; amplitudes=new int[]{70}; break;
+    case EggThrow: case EggImpact: case TeleportArrival: timings=new long[]{60}; amplitudes=new int[]{130}; break;
+    case ElectricExplosion: case PoisonWarning: timings=new long[]{50,60,50,60,50}; amplitudes=new int[]{180,0,180,0,180}; break;
+    case PoisonPeck: timings=new long[]{90,80,40,100,40}; amplitudes=new int[]{230,0,80,0,80}; break;
+    case FireDamage: timings=new long[]{300}; amplitudes=new int[]{90}; break;
+    case PlayerGrabbed: timings=new long[]{100,100,100}; amplitudes=new int[]{70,120,180}; break;
+    case Revived: case BossDefeated: timings=new long[]{90,80,90,80,180}; amplitudes=new int[]{140,0,180,0,220}; break;
+    case DomainExpansion: timings=new long[]{60,250,100,100,100,180}; amplitudes=new int[]{100,0,80,130,180,255}; break;
+    default: timings=new long[]{140}; amplitudes=new int[]{230};
+   }
+   float scale=Math.max(0,Math.min(1,global*intensity[p]*(reduced?.4f:1)));
+   for(int i=0;i<amplitudes.length;i++) if(amplitudes[i]>0) {
+    if(v.hasAmplitudeControl()) amplitudes[i]=Math.max(1,Math.round(amplitudes[i]*scale));
+    else { amplitudes[i]=VibrationEffect.DEFAULT_AMPLITUDE; timings[i]=Math.max(1,Math.round(timings[i]*scale)); }
+   }
+   v.cancel(); v.vibrate(VibrationEffect.createWaveform(timings,amplitudes,-1));
+   result[p]="UNVERIFIED: request accepted; confirm physical output";
+  } catch(RuntimeException e) { result[p]="UNVERIFIED: "+e.getClass().getSimpleName(); }
+ }
+ public void stop(int p) { if(p<0 || p>=4) return; try { Vibrator v=vibrator(p); if(v!=null) v.cancel(); } catch(RuntimeException ignored) { result[p]="UNVERIFIED: cancellation failed"; } }
+ public void stopAll() { for(int i=0;i<4;i++) stop(i); }
+}
+

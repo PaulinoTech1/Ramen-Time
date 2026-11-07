@@ -1,0 +1,534 @@
+package com.ramentime.game.controllers;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.opengl.*;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
+
+/** Native arena owner; input runs on UI thread, simulation and GL on render thread. */
+public final class GameActivity extends Activity implements GLSurfaceView.Renderer {
+ private Controllers controllers;
+ private GLSurfaceView surface;
+ private TextView hud;
+ private ScrollView hudScroll;
+ private HorizontalScrollView actionScroll;
+ private volatile boolean walkingScene;
+ private final Object inputLock=new Object();
+ private final float[] pending=new float[40], controls=new float[40], snapshot=new float[55];
+ private int presence,collectPending;
+ private final boolean[] interacting=new boolean[4];
+ private final boolean[] chargeButton=new boolean[4], chargeHeld=new boolean[4], triggerArmed={true,true,true,true};
+ private volatile boolean restartPractice;
+ private boolean touchPlayer;
+ private float touchX,touchZ;
+ private volatile boolean focused=true,paused=false;
+ private boolean ready;
+ private volatile boolean resetRequested=true;
+ private volatile byte[] restoredFight,restoredOpening;
+ private volatile boolean replayOpening,inOpening=true;
+ // Phase 9 ramen counter: food tray + hunger, separate RTMEAL 1 record (Bundle/prefs key "meal").
+ private volatile byte[] restoredMeal,restoredStory,restoredCat,restoredWeather,restoredWorld,restoredWinter,restoredFortune,restoredChats;
+ private volatile byte[] restoredProgress;
+ private volatile boolean openSoyRequested,inSoy;
+ private native void beginProgressRestore();
+ private native byte[] saveProgress();
+ private native boolean restoreProgress(byte[] record);
+ private native boolean openSoy();
+ private native int progressStatus();
+ private native String progressText(int players);
+ private int lastProgressRevision,lastRunResult;
+ private MusicController music;
+ private int lastMusicScene=-1;
+ private volatile boolean npcChatRequested;
+ private native void beginChatRestore();
+ private native byte[] saveChats();
+ private native boolean restoreChats(byte[] data);
+ private native boolean openNpcChat(int players);
+ private volatile boolean inFortune;
+ private native void prepareFortuneRestore();
+ private native byte[] mergeFortune(byte[] bundle,byte[] preference);
+ private native void beginFortuneRestore();
+ private native byte[] saveFortune();
+ private native boolean restoreFortune(byte[] data);
+ private native boolean fortuneActive();
+ private native String fortuneText();
+ private volatile boolean openWinterRequested;
+ private native byte[] saveWinter();
+ private native void beginWinterRestore();
+ private native boolean restoreWinter(byte[] data);
+ private native boolean openWinter(int players);
+ private volatile boolean openCatRequested,catRefused;
+ private volatile boolean profiling;
+ private int profileCallbacks;
+ private native void configureProfile(boolean enabled,boolean reset);
+ private native void recordProfileFrame(long interval,long memory);
+ private native String profileText();
+ private native String profileJson();
+ private String profileLabel(String label) { return profiling?label+profileText():label; }
+ private volatile boolean exploreRequested,exploreRefused,inWorld;
+ private native boolean beginExploration(int players);
+ private native String worldText(int players);
+ private native byte[] saveWorld();
+ private native void beginWorldRestore();
+ private native boolean restoreWorld(byte[] data);
+ private native byte[] saveWeather();
+ private native void beginWeatherRestore();
+ private native boolean restoreWeather(byte[] data);
+ private native String weatherText();
+ private native byte[] saveCat();
+ private native void beginCatRestore();
+ private native boolean restoreCat(byte[] data);
+ private native boolean openCat();
+ private native byte[] saveStory();
+ private native void beginStoryRestore();
+ private native boolean restoreStory(byte[] data);
+ private volatile boolean openCounterRequested,counterRefused,inCounter;
+ private native String restaurantText(int players);
+ private native byte[] saveMeal();
+ private native boolean restoreMeal(byte[] data);
+ private native boolean openCounter();
+ private native void restartFight(int players);
+ private native String openingText();
+ private native byte[] saveOpening();
+ private native boolean restoreOpening(byte[] data);
+ private native void startOpening(boolean afterOrder);
+ private native void skipArrival();
+ private native void newCampaign();
+ private String checkpointName="arena-checkpoint";
+ private native byte[] saveArena();
+ private native boolean restoreArena(byte[] data);
+ private long last;
+ private double accumulator;
+ private int frames;
+ private final FrameTiming frameTiming=new FrameTiming();
+ private volatile boolean hudDirty=true;
+ private String renderer="",lastCounterContent="",lastWorldContent="";
+ private native boolean initialize();
+ private native void resize(int w,int h);
+ private native void resetArena();
+ private native void frame(float[] input,int players,int collectMask,int steps,float[] output);
+ @Override public void onCreate(Bundle saved) {
+  super.onCreate(saved);
+  try { System.loadLibrary("ramentime"); }
+  catch(UnsatisfiedLinkError e) { TextView error=new TextView(this); error.setText("Native arena library is missing. Build the game APK with -IncludeNative. Diagnostics remain available via Back."); setContentView(error); return; }
+  checkpointName=getIntent().getBooleanExtra("campaign",false)?"market-campaign":"arena-checkpoint";
+  boolean fresh=saved==null && getIntent().getBooleanExtra("newGame",false);
+  if(fresh) {
+   if(!getSharedPreferences(checkpointName,MODE_PRIVATE).edit().clear().commit()) { TextView error=new TextView(this); error.setText("New Game save could not be initialized. Return to controllers and retry."); setContentView(error); return; }
+   newCampaign();
+  }
+  android.content.SharedPreferences checkpoint=getSharedPreferences(fresh?"new-game-empty":checkpointName,MODE_PRIVATE);
+  restoredProgress=saved!=null?saved.getByteArray("progress"):null;
+  if(restoredProgress==null) { try { String record=checkpoint.getString("progress",null); if(record!=null) restoredProgress=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProgress=null; } }
+  restoredFight=saved!=null?saved.getByteArray("fight"):null;
+  if(restoredFight==null) {
+   try { String text=checkpoint.getString("fight",null); if(text!=null) restoredFight=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredFight=null; }
+  }
+  restoredOpening=saved!=null?saved.getByteArray("opening"):null;
+  if(restoredOpening==null) {
+   try { String text=checkpoint.getString("opening",null); if(text!=null) restoredOpening=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredOpening=null; }
+  }
+  restoredMeal=saved!=null?saved.getByteArray("meal"):null;
+  if(restoredMeal==null) {
+   try { String text=checkpoint.getString("meal",null); if(text!=null) restoredMeal=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredMeal=null; }
+  }
+  restoredStory=saved!=null?saved.getByteArray("story"):null;
+  if(restoredStory==null) {
+   try { String text=checkpoint.getString("story",null); if(text!=null) restoredStory=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredStory=null; }
+  }
+  restoredCat=saved!=null?saved.getByteArray("cat"):null;
+  if(restoredCat==null) {
+   try { String text=checkpoint.getString("cat",null); if(text!=null) restoredCat=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredCat=null; }
+  }
+  restoredWeather=saved!=null?saved.getByteArray("weather"):null;
+  if(restoredWeather==null) {
+   try { String text=checkpoint.getString("weather",null); if(text!=null) restoredWeather=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredWeather=null; }
+  }
+  restoredWorld=saved!=null?saved.getByteArray("world"):null;
+  if(restoredWorld==null) {
+   try { String text=checkpoint.getString("world",null); if(text!=null) restoredWorld=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredWorld=null; }
+  }
+  restoredWinter=saved!=null?saved.getByteArray("winter"):null;
+  if(restoredWinter==null) {
+   try { String text=checkpoint.getString("winter",null); if(text!=null) restoredWinter=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredWinter=null; }
+  }
+  restoredFortune=saved!=null?saved.getByteArray("fortune"):null;
+  byte[] preferenceFortune=null;
+  try { String text=checkpoint.getString("fortune",null); if(text!=null) preferenceFortune=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+  catch(IllegalArgumentException ignored) { preferenceFortune=null; }
+  restoredFortune=mergeFortune(restoredFortune,preferenceFortune); // validated monotonic high-water ledger
+  restoredChats=saved!=null?saved.getByteArray("chats"):null;
+  if(restoredChats==null) {
+   try { String text=checkpoint.getString("chats",null); if(text!=null) restoredChats=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredChats=null; }
+  }
+  if(restoredFight!=null) Arrays.fill(triggerArmed,false);
+  paused=saved!=null?saved.getBoolean("paused"):checkpoint.getBoolean("paused",false);
+  touchPlayer=saved!=null?saved.getBoolean("touchPlayer"):checkpoint.getBoolean("touchPlayer",false);
+  try { music=new MusicController(this); music.scene(false); }
+  catch(RuntimeException error) { music=null; android.util.Log.w("RamenMusic","Music initialization unavailable; continuing silently"); }
+  controllers=new Controllers(this,this::publish);
+  Bundle source=saved!=null?saved:getIntent().getExtras();
+  if(source!=null) {
+   String[] identities=source.getStringArray("identities"); int[] ids=source.getIntArray("devices");
+   if(identities!=null && ids!=null && identities.length==4 && ids.length==4) for(int i=0;i<4;i++) {
+    controllers.assignments.identities[i]=identities[i]; InputDevice d=ids[i]>=0?InputDevice.getDevice(ids[i]):null;
+    controllers.assignments.devices[i]=d!=null && Controllers.identity(d).equals(identities[i])?ids[i]:-1;
+   }
+   ArrayList<String> ambiguous=source.getStringArrayList("ambiguous"); if(ambiguous!=null) controllers.ambiguous.addAll(ambiguous);
+   controllers.deadZone=source.getFloat("deadZone",.2f);
+   controllers.feedback.global=source.getFloat("global",.5f); controllers.feedback.globallyEnabled=source.getBoolean("globalEnabled",true); controllers.feedback.reduced=source.getBoolean("reduced");
+   boolean[] enabled=source.getBooleanArray("enabled"); float[] intensity=source.getFloatArray("intensity");
+   if(enabled!=null && enabled.length==4) System.arraycopy(enabled,0,controllers.feedback.enabled,0,4);
+   if(intensity!=null && intensity.length==4) System.arraycopy(intensity,0,controllers.feedback.intensity,0,4);
+  }
+  surface=new GLSurfaceView(this); surface.setEGLContextClientVersion(3); surface.setRenderer(this);
+  hud=new TextView(this); hud.setTextColor(0xffffffff); hud.setTextSize(12); hud.setPadding(20,10,10,10); hud.setBackgroundColor(0x99000000);
+  FrameLayout layout=new FrameLayout(this); layout.addView(surface); hudScroll=new ScrollView(this); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,getResources().getDisplayMetrics().heightPixels/2); layout.addView(hudScroll,hudLayout); layout.setOnApplyWindowInsetsListener((v,insets)->{
+   v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+   return insets;
+  });
+  LinearLayout actions=new LinearLayout(this);
+  String[] moveLabels={"LEFT","UP","DOWN","RIGHT"}; float[] mx={-1,0,0,1},mz={0,-1,1,0};
+  for(int direction=0;direction<4;direction++) { final int d=direction; Button move=new Button(this); move.setText(moveLabels[d]); move.setFocusable(false);
+   move.setOnTouchListener((v,e)->{ if(controllers.assignments.identities[0]!=null || paused || !focused) return false;
+    if(e.getActionMasked()==MotionEvent.ACTION_DOWN) { touchPlayer=true; touchX=mx[d]; touchZ=mz[d]; publish(); }
+    if(e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL) { touchX=touchZ=0; publish(); }
+    return true; }); actions.addView(move);
+  }
+  Button restart=new Button(this); restart.setText("RESTART FIGHT"); restart.setFocusable(false); restart.setOnClickListener(v->restartPractice()); actions.addView(restart);
+  Button collect=new Button(this); collect.setText("PICK UP EGGS"); collect.setFocusable(false); collect.setOnClickListener(v->{ if(!paused && focused) synchronized(inputLock) { if(touchPlayer && controllers.assignments.identities[0]==null) collectPending|=1; } }); actions.addView(collect);
+  Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnClickListener(v->{ if(!paused && focused) { touchPlayer=controllers.assignments.identities[0]==null; synchronized(inputLock) { if(touchPlayer) pending[4]=1; } publish(); } }); actions.addView(interact);
+  Button skip=new Button(this); skip.setText("SKIP ARRIVAL"); skip.setFocusable(false); skip.setOnClickListener(v->{ if(!paused && focused) { surface.queueEvent(()->skipArrival()); surface.requestRender(); } }); actions.addView(skip);
+  Button market=new Button(this); market.setText("MARKET OPENING"); market.setFocusable(false); market.setOnClickListener(v->replayOpening()); actions.addView(market);
+  Button counter=new Button(this); counter.setText("RAMEN COUNTER"); counter.setFocusable(false); counter.setOnClickListener(v->{ if(!paused && focused) { openCounterRequested=true; hudDirty=true; } }); actions.addView(counter);
+  Button sauces=new Button(this); sauces.setText("SOY SAUCES"); sauces.setFocusable(false); sauces.setOnClickListener(v->{ if(!paused&&focused) { openSoyRequested=true; hudDirty=true; } }); actions.addView(sauces);
+  Button cat=new Button(this); cat.setText("MARKET CAT"); cat.setFocusable(false); cat.setOnClickListener(v->{ if(!paused && focused) { openCatRequested=true; hudDirty=true; } }); actions.addView(cat);
+  Button explore=new Button(this); explore.setText("EXPLORE DISTRICT"); explore.setFocusable(false); explore.setOnClickListener(v->{ if(!paused && focused) { exploreRequested=true; hudDirty=true; } }); actions.addView(explore);
+  Button winter=new Button(this); winter.setText("CANAL MOMENT"); winter.setFocusable(false); winter.setOnClickListener(v->{ if(!paused && focused) { openWinterRequested=true; hudDirty=true; } }); actions.addView(winter);
+  Button chat=new Button(this); chat.setText("NPC CHAT"); chat.setFocusable(false); chat.setOnClickListener(v->{ if(!paused && focused) { npcChatRequested=true; hudDirty=true; } }); actions.addView(chat);
+  Button musicButton=new Button(this); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); musicButton.setFocusable(false);
+  musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); });
+  musicButton.setOnLongClickListener(v->{ new android.app.AlertDialog.Builder(this).setTitle("Music credits (CC0)").setMessage(MusicController.CREDITS).setPositiveButton("OK",null).show(); return true; }); actions.addView(musicButton);
+  Button profile=new Button(this); profile.setText("PROFILE OFF"); profile.setFocusable(false);
+  profile.setOnClickListener(v->{ profiling=!profiling; profile.setText(profiling?"PROFILE ON (hold: reset)":"PROFILE OFF"); final boolean enabled=profiling; surface.queueEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); surface.requestRender(); });
+  profile.setOnLongClickListener(v->{ final boolean enabled=profiling; surface.queueEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); surface.requestRender(); return true; }); actions.addView(profile);
+  Button pause=new Button(this); pause.setText("PAUSE / RESUME"); pause.setFocusable(false); pause.setOnClickListener(v->togglePause()); actions.addView(pause);
+  Button lobby=new Button(this); lobby.setText("CONTROLLERS"); lobby.setFocusable(false); lobby.setOnClickListener(v->finish()); actions.addView(lobby);
+  FrameLayout.LayoutParams actionLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL); actionScroll=new HorizontalScrollView(this); actionScroll.addView(actions); layout.addView(actionScroll,actionLayout);
+  setContentView(layout);
+  surface.setOnTouchListener((v,e)->{
+   if(e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL) { touchX=touchZ=0; }
+   else if(e.getActionMasked()==MotionEvent.ACTION_DOWN && e.getX()>v.getWidth()/2f && (touchPlayer || inOpening || inCounter || inWorld || inFortune) && controllers.assignments.identities[0]==null) { touchPlayer=true; synchronized(inputLock) { pending[4]=1; } }
+   else if(e.getX()<v.getWidth()/2f && controllers.assignments.identities[0]==null) {
+    touchPlayer=true;
+    touchX=Math.max(-1,Math.min(1,(e.getX()/v.getWidth()-.25f)*6));
+    touchZ=Math.max(-1,Math.min(1,(e.getY()/v.getHeight()-.6f)*4));
+   }
+   publish(); return true;
+  });
+  publish();
+ }
+ private void immersiveGame() {
+  if(android.os.Build.VERSION.SDK_INT>=30) { WindowInsetsController c=getWindow().getInsetsController(); if(c!=null) { c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); } }
+ }
+ private void showHud(String text) {
+  hud.setText(text);
+  int height=!inFortune && !inCounter && !inSoy && !inWorld && !paused?android.view.ViewGroup.LayoutParams.WRAP_CONTENT:getResources().getDisplayMetrics().heightPixels/2;
+  android.view.ViewGroup.LayoutParams params=hudScroll.getLayoutParams(); if(params.height!=height) { params.height=height; hudScroll.setLayoutParams(params); }
+  boolean assigned=false; for(int id:controllers.assignments.devices) assigned|=id>=0;
+  actionScroll.setVisibility(!assigned || paused?View.VISIBLE:View.GONE);
+ }
+ private void publish() {
+  if(controllers==null) return;
+  synchronized(inputLock) {
+   presence=0;
+   for(int p=0;p<4;p++) {
+    if(controllers.assignments.identities[p]!=null) presence|=1<<p;
+    int id=controllers.assignments.devices[p]; Map<Integer,Float> axes=controllers.axes.getOrDefault(id,Collections.emptyMap());
+    pending[p*10]=axes.getOrDefault(MotionEvent.AXIS_X,0f); pending[p*10+1]=axes.getOrDefault(MotionEvent.AXIS_Y,0f);
+    pending[p*10+2]=axes.getOrDefault(MotionEvent.AXIS_Z,0f); pending[p*10+3]=axes.getOrDefault(MotionEvent.AXIS_RZ,0f);
+    pending[p*10+5]=id>=0?1:0;
+    pending[p*10+9]=interacting[p]?1:0;
+    pending[p*10+7]=chargeHeld[p] && triggerArmed[p]?1:0;
+    if(id<0 && !(p==0 && touchPlayer)) { collectPending&=~(1<<p); pending[p*10+4]=pending[p*10+6]=pending[p*10+7]=pending[p*10+9]=0; chargeHeld[p]=chargeButton[p]=interacting[p]=false; pending[p*10+9]=0; if(controllers.assignments.identities[p]!=null) { triggerArmed[p]=false; pending[p*10+8]=1; } }
+   }
+   if(touchPlayer && controllers.assignments.identities[0]==null) { presence|=1; pending[0]=touchX; pending[1]=touchZ; pending[5]=1; }
+  }
+ }
+ private float triggerValue(int p) {
+  int id=controllers.assignments.devices[p]; InputDevice d=id>=0?InputDevice.getDevice(id):null;
+  if(d==null) return 0;
+  if(controllers.buttons.get("Charge")!=KeyEvent.KEYCODE_BUTTON_R2) return chargeButton[p]?1:0;
+  Map<Integer,Float> a=controllers.axes.getOrDefault(id,Collections.emptyMap());
+  if(d.getMotionRange(MotionEvent.AXIS_RTRIGGER,InputDevice.SOURCE_JOYSTICK)!=null) return a.getOrDefault(MotionEvent.AXIS_RTRIGGER,0f);
+  if(d.getMotionRange(MotionEvent.AXIS_GAS,InputDevice.SOURCE_JOYSTICK)!=null) return a.getOrDefault(MotionEvent.AXIS_GAS,0f);
+  return chargeButton[p]?1:0;
+ }
+ private void cancelControls() {
+  touchX=touchZ=0;
+  Arrays.fill(interacting,false); Arrays.fill(chargeHeld,false); Arrays.fill(chargeButton,false); Arrays.fill(triggerArmed,false);
+  synchronized(inputLock) { collectPending=0; for(int p=0;p<4;p++) { pending[p*10+4]=pending[p*10+6]=pending[p*10+7]=pending[p*10+9]=0; pending[p*10+8]=1; } }
+  controllers.feedback.stopAll(); controllers.clearInput();
+ }
+ private void updateRendering() {
+  if(surface==null) return;
+  boolean running=focused&&!paused; hudDirty=true; if(music!=null) music.active(running);
+  if(running) surface.queueEvent(()->{ last=0; accumulator=0; });
+  surface.setRenderMode(running?GLSurfaceView.RENDERMODE_CONTINUOUSLY:GLSurfaceView.RENDERMODE_WHEN_DIRTY); surface.requestRender();
+ }
+ private void togglePause() { paused=!paused; cancelControls(); updateRendering(); }
+ private void restartPractice() { cancelControls(); restartPractice=true; paused=false; updateRendering(); }
+ private void replayOpening() { cancelControls(); replayOpening=true; paused=false; updateRendering(); }
+ @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+  if(controllers!=null && controllers.motion(e)) {
+   int p=controllers.assignments.slot(e.getDeviceId());
+   if(p>=0) { float value=triggerValue(p); if(value<=.1f) { chargeHeld[p]=false; triggerArmed[p]=true; } else if(value>=.2f) chargeHeld[p]=true; publish(); }
+   return true;
+  }
+  return super.dispatchGenericMotionEvent(e);
+ }
+ @Override public boolean dispatchKeyEvent(KeyEvent e) {
+  if(controllers==null || !Controllers.gamepad(InputDevice.getDevice(e.getDeviceId()))) return super.dispatchKeyEvent(e);
+  controllers.key(e); int p=controllers.assignments.slot(e.getDeviceId());
+  if(p>=0) {
+   boolean down=e.getAction()==KeyEvent.ACTION_DOWN;
+   if(e.getKeyCode()==controllers.buttons.get("Confirm")) { interacting[p]=down; publish(); }
+   if(e.getKeyCode()==controllers.buttons.get("Charge")) {
+    chargeButton[p]=down;
+    if(!down) triggerArmed[p]=true;
+    chargeHeld[p]=triggerValue(p)>=.2f; publish();
+   }
+   if(down && e.getRepeatCount()==0) {
+    if(e.getKeyCode()==controllers.buttons.get("Pause")) togglePause();
+    else if(paused) {
+     if(e.getKeyCode()==controllers.buttons.get("Confirm")) togglePause();
+     else if(e.getKeyCode()==controllers.buttons.get("Collect")) restartPractice();
+     else if(e.getKeyCode()==controllers.buttons.get("Dodge")) finish();
+    } else if(focused) synchronized(inputLock) {
+     if(e.getKeyCode()==controllers.buttons.get("Guard")) { openSoyRequested=true; hudDirty=true; }
+     if(e.getKeyCode()==controllers.buttons.get("Soy sauce")) { exploreRequested=true; hudDirty=true; }
+     if(e.getKeyCode()==controllers.buttons.get("Collect")) collectPending|=1<<p;
+     if(e.getKeyCode()==controllers.buttons.get("Throw")) pending[p*10+4]=1;
+     if(e.getKeyCode()==controllers.buttons.get("Dodge")) { if(inSoy) pending[p*10+6]=1; else if(inCounter) { openCatRequested=true; hudDirty=true; } else pending[p*10+6]=1; }
+    }
+   }
+  }
+  return true;
+ }
+ @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
+  ready=initialize(); renderer=GLES30.glGetString(GLES30.GL_RENDERER); android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
+  if(resetRequested) {
+   prepareFortuneRestore(); // data restoration only, rearmed unconditionally below before rendering
+   profiling=false; profileCallbacks=0; configureProfile(false,true);
+   boolean fight=restoredFight!=null && restoreArena(restoredFight); if(!fight) resetArena();
+   // A fight checkpoint from before the opening existed resumes the fight; otherwise a new session starts at the market.
+   if(restoredOpening==null || !restoreOpening(restoredOpening)) startOpening(fight);
+   if(restoredMeal!=null && !restoreMeal(restoredMeal)) android.util.Log.w("RamenTime","Meal record rejected; using defaults");
+   beginProgressRestore();
+   if(restoredProgress!=null && !restoreProgress(restoredProgress)) android.util.Log.w("RamenTime","Progress record rejected; keeping safe defaults");
+   restoredProgress=null; int restoredStatus=progressStatus(); lastProgressRevision=restoredStatus/8; lastRunResult=restoredStatus&3;
+   beginStoryRestore();
+   if(restoredStory!=null && !restoreStory(restoredStory)) android.util.Log.w("RamenTime","Story record rejected; using defaults");
+   beginCatRestore();
+   if(restoredCat!=null && !restoreCat(restoredCat)) android.util.Log.w("RamenTime","Cat record rejected; using defaults");
+   beginWeatherRestore();
+   if(restoredWeather!=null && !restoreWeather(restoredWeather)) android.util.Log.w("RamenTime","Weather record rejected; using clear defaults");
+   beginWorldRestore();
+   if(restoredWorld!=null && !restoreWorld(restoredWorld)) android.util.Log.w("RamenTime","World record rejected; using Market defaults");
+   beginWinterRestore();
+   if(restoredWinter!=null && !restoreWinter(restoredWinter)) android.util.Log.w("RamenTime","Winter record rejected; using module defaults");
+   beginChatRestore();
+   if(restoredChats!=null && !restoreChats(restoredChats)) android.util.Log.w("RamenTime","Chat record rejected; using defaults");
+   restoredChats=null;
+   beginFortuneRestore(); // ALWAYS arm the main-story gate, including missing/corrupt/older records.
+   if(restoredFortune!=null && !restoreFortune(restoredFortune)) android.util.Log.w("RamenTime","Fortune record rejected; mandatory reading remains pending");
+   restoredFortune=null;
+   restoredFight=null; restoredOpening=null; restoredMeal=null; restoredStory=null; restoredCat=null; restoredWeather=null; restoredWorld=null; restoredWinter=null; resetRequested=false;
+  }
+  inFortune=fortuneActive();
+  if(!ready) runOnUiThread(()->hud.setText("Native renderer initialization FAILED"));
+ }
+ @Override public void onSurfaceChanged(GL10 gl,int w,int h) { resize(w,h); }
+ @Override public void onDrawFrame(GL10 gl) {
+  if(!ready) return;
+  long now=System.nanoTime(); long interval=last==0?0:now-last; if(last!=0 && focused && !paused) accumulator+=Math.min(.1,(now-last)/1e9); last=now;
+  int steps=focused && !paused?Math.min(6,(int)(accumulator*60)):0; accumulator-=steps/60.0;
+  if(restartPractice) { int players; synchronized(inputLock) { players=presence; } restartFight(players); restartPractice=false; }
+  if(exploreRequested) { int players; synchronized(inputLock) { players=presence; } exploreRefused=!beginExploration(players); exploreRequested=false; hudDirty=true; }
+  if(openSoyRequested) { openSoy(); openSoyRequested=false; hudDirty=true; }
+  if(openCounterRequested) { counterRefused=!openCounter(); openCounterRequested=false; hudDirty=true; }
+  if(npcChatRequested) { int players; synchronized(inputLock) { players=presence; } openNpcChat(players); npcChatRequested=false; hudDirty=true; }
+  if(openWinterRequested) { int players; synchronized(inputLock) { players=presence; } openWinter(players); openWinterRequested=false; hudDirty=true; }
+  if(openCatRequested) { catRefused=!openCat(); openCatRequested=false; hudDirty=true; }
+  if(replayOpening) { startOpening(false); resetArena(); replayOpening=false; }
+  int mask,collectMask;
+  synchronized(inputLock) { System.arraycopy(pending,0,controls,0,40); mask=presence; collectMask=steps>0?collectPending:0; if(steps>0) collectPending=0; for(int p=0;p<4;p++) { pending[p*10+8]=0; if(steps>0) pending[p*10+4]=pending[p*10+6]=0; } }
+  final boolean fortuneWasActive=inFortune;
+  long submissionStart=System.nanoTime(); frame(controls,mask,collectMask,steps,snapshot); long submission=System.nanoTime()-submissionStart;
+  inFortune=fortuneActive();
+  int progress=progressStatus(); inSoy=(progress&4)!=0;
+  if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<4;p++) if((participants&(1<<p))!=0) controllers.feedback.play(p,Feedback.Event.BossDefeated); }); }
+  lastRunResult=progress&3;
+  if(progress/8!=lastProgressRevision) { persistFight(); lastProgressRevision=progress/8; hudDirty=true; }
+  if(fortuneWasActive && !inFortune) persistFortuneNow();
+  if(profiling && focused && !paused && interval>0) {
+   profileCallbacks=(profileCallbacks+1)%600;
+   long memory=-1;
+   if(profileCallbacks%120==0) { Runtime runtime=Runtime.getRuntime(); memory=Math.max(0L,runtime.totalMemory()-runtime.freeMemory()); }
+   recordProfileFrame(interval,memory);
+   if(profileCallbacks==0) android.util.Log.i("RamenProfile",profileJson());
+  }
+  if(!focused || paused) frameTiming.reset();
+  else if(interval>0 && frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+" bossState="+(int)snapshot[42]+" players="+Integer.bitCount(mask)); frameTiming.reset(); }
+  for(int p=0;p<4;p++) { final int player=p,events=(int)snapshot[p*10+4]; if(events!=0) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,(events&8192)!=0?Feedback.Event.PlayerThrown:(events&4096)!=0?Feedback.Event.PoisonPeck:(events&512)!=0?Feedback.Event.PhoenixScream:(events&64)!=0?Feedback.Event.Cluck:(events&32)!=0?Feedback.Event.PlayerDamage:(events&4)!=0?Feedback.Event.EggImpact:(events&2)!=0?Feedback.Event.EggThrow:(events&(128|256))!=0?Feedback.Event.Revived:(events&8)!=0?Feedback.Event.Dodge:(events&16)!=0?Feedback.Event.ChargeReady:Feedback.Event.EggPickup); }); }
+  walkingScene=!inFortune && (int)snapshot[46]>=3; inOpening=(int)snapshot[46]!=2; inCounter=!inOpening && snapshot[50]>0; inWorld=!inOpening && snapshot[45]==3;
+  final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[46],inCounter,inWorld,(int)snapshot[45],snapshot[40]>0);
+  if(musicScene!=lastMusicScene) { lastMusicScene=musicScene; runOnUiThread(()->{ if(music!=null) { if(musicScene==2) music.silence(); else music.scene(musicScene==1); } }); }
+  if(inSoy) {
+   if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | SOY SAUCES\n"+progressText(mask); runOnUiThread(()->showHud(label)); }
+  }
+  else if(inFortune && (hudDirty || ++frames%10==0)) {
+   hudDirty=false; final String label=profileLabel("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED":"")+"\n"+fortuneText());
+   runOnUiThread(()->showHud(label));
+  }
+  else if(!inFortune && inWorld && (hudDirty || ++frames%10==0)) {
+   hudDirty=false;
+   final String worldContent=worldText(mask);
+   final String label=profileLabel("RAMEN TIME | WALKING DISTRICT"+(paused?" | PAUSED":"")+"\n"+weatherText()+"\n"+worldContent);
+   runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!worldContent.equals(lastWorldContent); showHud(label); if(changed) hudScroll.scrollTo(0,0); lastWorldContent=worldContent; } });
+  }
+  else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
+   hudDirty=false; counterRefused=false;
+   final String counterContent=restaurantText(mask);
+   StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Cross resume / Circle controllers":"")+"\n").append(weatherText()).append('\n').append(counterContent).append('\n');
+   text.append("Left stick: choose | Confirm: order/eat | L1: soy sauces | Square: customer | Circle: cat | Triangle: explore");
+   if(exploreRefused) text.append("\nExploration needs a completed fight and closed customer/cat dialogue.");
+   if(catRefused) text.append("\nCat interaction needs an open counter, the stray to have arrived, and customer dialogue closed.");
+   final String label=profileLabel(text.toString()); runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!counterContent.equals(lastCounterContent); showHud(label); if(changed) hudScroll.scrollTo(0,0); lastCounterContent=counterContent; } });
+  }
+  else if(!inFortune && !inWorld && !inCounter && inOpening && (hudDirty || ++frames%10==0)) {
+   hudDirty=false;
+   StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Cross resume / Circle controllers":"")+"\n").append(openingText()).append('\n');
+   if(!walkingScene || paused) text.append(snapshot[46]>=3?"Left stick: walk | Confirm: interact":snapshot[46]<1?"Cross or R1 (touch: tap right side): continue | Left stick up/down: choose":"Get to your egg piles! SKIP ARRIVAL is available.");
+   for(int p=0;p<4;p++) if((mask&(1<<p))!=0) text.append(p==0?"\n":" | ").append("P").append(p+1).append(controls[p*10+5]>0?" ready":" DISCONNECTED");
+   final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
+  }
+  else if(!inFortune && !inWorld && !inOpening && !inCounter && (hudDirty || ++frames%10==0)) {
+   hudDirty=false;
+   StringBuilder text=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Cross resume / Square restart / Circle controllers":(snapshot[44]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[44]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[40])+"\n");
+   text.append(weatherText()).append('\n');
+   String[] attacks={"CLUCK: leave ring or dodge at impact","FIRE: leave outlined cone","ELECTRIC EGG: sidestep path / dodge","DIVE: leave marked cross","BLACK-FLAME TELEPORT: leave the purple ring","SCREAM: get out of the big purple ring or dodge (stuns)","BURNT EGG: sidestep the brown path / dodge","PECK: leave the green ring (poison - teammate holds Cross to cure)","GRAB: leave the white ring or get thrown","CHARGE: step off the green line - it may crash into the wall"};
+   String[] stages={"APPROACH","WARNING","ATTACK","RECOVERY","DEFEATED","FLIGHT"};
+   int stage=Math.max(0,Math.min(5,(int)snapshot[42])),attack=Math.max(0,Math.min(9,(int)snapshot[43]));
+   if(snapshot[45]==1) text.append("POLTRIUMPH DEFEATED - the chicken becomes ordinary and leaves.\n");
+   else if(snapshot[45]==2) text.append("TEAM DOWN - restart fight.\n");
+   if(snapshot[45]==1 || snapshot[45]==2) text.append(progressText(mask));
+   else if(counterRefused) text.append("The ramen counter opens after the fight.\n");
+   else if(stage==5) text.append("FLIGHT - eggs still hit. Square: pick up at any of the eight piles.\n");
+   else if(stage==0) text.append("LANDING / APPROACH - keep throwing; Square picks up at any pile.\n");
+   else text.append(stages[stage]).append(" | ").append(attacks[attack]).append("\n");
+   if(snapshot[45]==1 || snapshot[45]==2) text.append("Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
+   if(exploreRefused) text.append("Exploration opens after a fight; finish opening/combat first.\n");
+   if(paused) text.append("Move: left stick | Aim: right stick | R1 throw | Circle dodge | Hold/release R2 charge | Square pickup at piles\n");
+   for(int p=0;p<4;p++) if((mask&(1<<p))!=0) {
+    text.append("P").append(p+1).append(snapshot[p*10+3]<=0?" DOWN":controls[p*10+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
+    if(snapshot[p*10+6]>0) text.append(" | Charge ").append((int)(snapshot[p*10+6]*100)).append('%');
+    if(snapshot[p*10+9]>0) text.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
+    text.append('\n');
+   }
+   if(paused) text.append(progressText(mask));
+
+   boolean down=false; for(int p=0;p<4;p++) if((mask&(1<<p))!=0 && snapshot[p*10+3]<=0) down=true;
+   if(down) text.append("\nHold Cross near a downed teammate to revive.");
+   final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
+  }
+ }
+ private byte[] captureFight() {
+  // Before the first surface, do not overwrite an existing checkpoint with global defaults.
+  return restoredFight!=null?restoredFight:saveArena();
+ }
+ private byte[] captureOpening() {
+  if(restoredOpening!=null) return restoredOpening;
+  return resetRequested?null:saveOpening(); // before the first surface the native opening is still unset
+ }
+ private byte[] captureMeal() {
+  if(restoredMeal!=null) return restoredMeal;
+  return resetRequested?null:saveMeal();
+ }
+ private byte[] captureStory() {
+  if(restoredStory!=null) return restoredStory;
+  return resetRequested?null:saveStory();
+ }
+ private byte[] captureCat() {
+  if(restoredCat!=null) return restoredCat;
+  return resetRequested?null:saveCat();
+ }
+ private byte[] captureWeather() {
+  if(restoredWeather!=null) return restoredWeather;
+  return resetRequested?null:saveWeather();
+ }
+ private byte[] captureWorld() {
+  if(restoredWorld!=null) return restoredWorld;
+  return resetRequested?null:saveWorld();
+ }
+ private byte[] captureWinter() {
+  if(restoredWinter!=null) return restoredWinter;
+  return resetRequested?null:saveWinter();
+ }
+ private byte[] captureChats() {
+  if(restoredChats!=null) return restoredChats;
+  return resetRequested?null:saveChats();
+ }
+ private byte[] captureFortune() {
+  if(restoredFortune!=null) return restoredFortune;
+  return resetRequested?null:saveFortune();
+ }
+ private void persistFortuneNow() {
+  byte[] record=saveFortune();
+  boolean stored=record!=null && getSharedPreferences(checkpointName,MODE_PRIVATE).edit().putString("fortune",android.util.Base64.encodeToString(record,android.util.Base64.NO_WRAP)).commit();
+  if(!stored) android.util.Log.w("RamenTime","One-shot completion write failed; lifecycle save will retry");
+ }
+ private void persistFight() {
+  byte[] state=captureFight(); if(state==null) return; byte[] market=captureOpening();
+  android.content.SharedPreferences.Editor editor=getSharedPreferences(checkpointName,MODE_PRIVATE).edit();
+  if(market!=null) editor.putString("opening",android.util.Base64.encodeToString(market,android.util.Base64.NO_WRAP));
+  byte[] food=captureMeal(); if(food!=null) editor.putString("meal",android.util.Base64.encodeToString(food,android.util.Base64.NO_WRAP));
+  byte[] story=captureStory(); if(story!=null) editor.putString("story",android.util.Base64.encodeToString(story,android.util.Base64.NO_WRAP));
+  byte[] cat=captureCat(); if(cat!=null) editor.putString("cat",android.util.Base64.encodeToString(cat,android.util.Base64.NO_WRAP));
+  byte[] weather=captureWeather(); if(weather!=null) editor.putString("weather",android.util.Base64.encodeToString(weather,android.util.Base64.NO_WRAP));
+  byte[] world=captureWorld(); if(world!=null) editor.putString("world",android.util.Base64.encodeToString(world,android.util.Base64.NO_WRAP));
+  byte[] winter=captureWinter(); if(winter!=null) editor.putString("winter",android.util.Base64.encodeToString(winter,android.util.Base64.NO_WRAP));
+  byte[] chats=captureChats(); if(chats!=null) editor.putString("chats",android.util.Base64.encodeToString(chats,android.util.Base64.NO_WRAP));
+  byte[] fortune=captureFortune(); if(fortune!=null) editor.putString("fortune",android.util.Base64.encodeToString(fortune,android.util.Base64.NO_WRAP));
+  byte[] progression=restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress(); if(progression!=null) editor.putString("progress",android.util.Base64.encodeToString(progression,android.util.Base64.NO_WRAP));
+  boolean stored=editor
+   .putString("fight",android.util.Base64.encodeToString(state,android.util.Base64.NO_WRAP))
+   .putBoolean("paused",paused).putBoolean("touchPlayer",touchPlayer).commit();
+  if(!stored) android.util.Log.w("RamenTime","Fight checkpoint could not be persisted");
+ }
+ @Override public void finish() {
+  if(controllers!=null) {
+   Intent result=new Intent(); result.putExtra("identities",controllers.assignments.identities.clone()); result.putExtra("devices",controllers.assignments.devices.clone()); result.putStringArrayListExtra("ambiguous",new ArrayList<>(controllers.ambiguous)); setResult(RESULT_OK,result);
+  }
+  super.finish();
+ }
+ @Override protected void onResume() { super.onResume(); if(controllers!=null) { controllers.start(); surface.queueEvent(()->{ last=0; accumulator=0; }); surface.onResume(); } }
+ @Override protected void onPause() { if(music!=null) music.active(false); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); persistFight(); } super.onPause(); }
+ @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
+ @Override protected void onDestroy() { if(music!=null) music.close(); super.onDestroy(); }
+ @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
+}

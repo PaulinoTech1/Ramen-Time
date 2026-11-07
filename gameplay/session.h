@@ -1,0 +1,113 @@
+#pragma once
+#include "opening.h"
+#include "restaurant.h"
+#include "narrative.h"
+#include "cats.h"
+#include "weather.h"
+#include "world.h"
+#include "winter_romance.h"
+#include "fortune.h"
+#include "conversations.h"
+#include "progression.h"
+namespace ramen {
+// A fight is over when the final phase is beaten or every present player is down.
+inline bool fightOver(const Arena& a) {
+ if(!a.combat) return false;
+ if(a.targetHealth==0) return true;
+ bool any=false,living=false; for(const auto& p:a.players) if(p.present) { any=true; living=living||p.health>0; }
+ return any && !living;
+}
+// Game flow: guided Market opening (arrival can be skipped) -> fight -> after the fight, the ramen counter loop.
+struct Session {
+ MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress;
+ void beginProgressRestore() { progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
+ bool openSoy() {
+  if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
+  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen) return false;
+  progress.open(); return true;
+ }
+ bool fortuneBlocking() const { return fortune.blocking() && opening.stage!=OpeningStage::OutsideMarket; }
+ // The counter is never reachable during the opening or while a fight is still in progress.
+ void prepareFortuneRestore() { fortune.campaign=false; } // restore transaction only; no gameplay frame runs here
+ void beginFortuneRestore() { fortune=FortuneEncounter::mainStory(); }
+ void beginChatRestore() { chats=NpcChats{}; chats.close(); }
+ bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.progress.active) return false; return chats.request(world,presence&15u,winter.progress.stage>0,fortune.complete()); }
+ bool encounterEnded() const { return fightOver(arena) || progress.result!=RunResult::Active; }
+ bool counterAllowed() const { return opening.fightReady() && encounterEnded(); }
+ // Once per Activity restore, before loading RTSTORY. Missing/invalid story records keep safe defaults.
+ void beginStoryRestore() { story=Narrative{}; if(meal.counterOpen && counterAllowed()) story.emit(StoryEvent::CounterVisit); }
+ bool outdoors() const { return !meal.counterOpen && !fortuneBlocking() && (opening.stage==OpeningStage::OutsideMarket || world.exploring); }
+ Weather localWeather() const { return outdoors()?weather:Weather{}; }
+ CatWeather catWeather() const { return localWeather().raining()?CatWeather::Inclement:CatWeather::Calm; }
+ void prepareArenaFrame(const std::array<Input,4>& in,unsigned presence) { if(fortuneBlocking() || world.exploring) return; for(int i=0;i<4;i++) if(in[static_cast<std::size_t>(i)].cancel) arena.cancelActions(i); arena.setPresence(presence&15u); }
+ bool beginExploration(unsigned presence) { if(progress.shopOpen || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || winter.progress.active || chats.active()) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); world.enter(presence); } return true; }
+ bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen)) return false; world=candidate; return true; }
+ void beginWinterRestore() { winter=WinterRomance{}; }
+ bool openWinter(unsigned presence) { if(progress.shopOpen || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); return winter.open(world,presence&15u); }
+ void beginWorldRestore() { world=DistrictWorld{}; }
+ void beginWeatherRestore() { weather=Weather{}; }
+ void beginCatRestore() { cat=MarketCat{}; }
+ bool openCat() { if(progress.shopOpen || fortuneBlocking() || chats.active() || !meal.counterOpen || !counterAllowed()) return false; if(cat.menuOpen) { cat.close(); meal.requireRelease(); story.requireRelease(); return true; } return cat.open(story); }
+ bool openCounter() { if(progress.shopOpen || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit); } return true; }
+ void startHungryFight(unsigned presence) { if(fortuneBlocking()) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); world.returnMarket(); arena=makeOpeningFight(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
+ // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
+ void restartFight(unsigned presence) { if(fortuneBlocking()) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
+ void step(const std::array<Input,4>& in,unsigned presence,Profiler* profiler=nullptr) {
+  ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
+  presence&=15u;
+  weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
+  if(fortuneBlocking()) {
+   if(fortune.step(in,presence)) {
+    opening.requireRelease(); meal.requireRelease(); story.requireRelease(); cat.requireRelease();
+    world.requireRelease(); winter.progress.requireRelease();
+   }
+   return; // No ordering/combat/economy/story/care/travel can run through the mandatory encounter.
+  }
+  if(progress.shopOpen) { progress.stepShop(in,presence,meal); if(!progress.shopOpen) meal.requireRelease(); return; }
+  if(!opening.fightReady()) {
+   // The opening's own fight is the unmodified standard fight: hunger never changes it.
+   if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); arena=makeOpeningFight(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); }
+   return;
+  }
+  if(world.exploring) {
+   if(chats.active()) { chats.step(in,presence); if(!chats.active()) world.requireRelease(); return; }
+   if(!winter.progress.active && chats.route(in,presence,world,winter.progress.stage>0,fortune.complete())) { world.requireRelease(); return; }
+   if(world.area==AreaId::Canal) {
+    winter.arrive(world.visits[1]); const bool wasWinter=winter.progress.active;
+    winter.step(in,presence,world); // covered by CPU Simulation; preserve original counter-only NPC metric scope
+    if(wasWinter || winter.progress.active) { world.requireRelease(); return; }
+   }
+   bool counter=false; for(unsigned i=0;i<4;i++) if(world.area==AreaId::Market && (presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) counter=true;
+   if(counter) openCounter(); else world.step(in,presence,profiler);
+   if(world.exploring && world.area==AreaId::Canal) winter.arrive(world.visits[1]); return;
+  }
+  if(meal.counterOpen) {
+   { ProfileSpan npc(profiler,ProfileMetric::Npc); cat.tick(story); }
+   if(cat.menuOpen) { cat.stepMenu(in,presence,story,meal); meal.requireRelease(); story.requireRelease(); return; }
+   const bool wasStory=story.active;
+   { ProfileSpan npc(profiler,ProfileMetric::Npc); story.step(in,presence); }
+   if(wasStory || story.active) { meal.requireRelease(); return; }
+   const auto action=meal.step(in,presence);
+   if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
+   if(action==CounterAction::FightAgain) startHungryFight(presence);
+   return;
+  }
+  if(encounterEnded()) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].collect && !in[i].cancel) { openCounter(); return; }
+  if(encounterEnded() && progress.result!=RunResult::Active) {
+   for(unsigned i=0;i<4;i++) { bool down=(presence&(1u<<i)) && in[i].connected && !in[i].cancel && in[i].interact; bool edge=down&&!progress.confirmHeld[i]; progress.confirmHeld[i]=down;
+    if(edge) { startHungryFight(presence); return; }
+   }
+  }
+  if(progress.result==RunResult::Defeat) return; // Joining cannot silently resume a resolved encounter.
+  for(unsigned i=0;i<4;i++) arena.soy[i]=progress.combatSoy(i);
+  const bool active=!fightOver(arena);
+  { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in); }
+  if(active) meal.hungerTick(presence);
+  if(progress.observe(arena,presence) && progress.result==RunResult::Defeat) {
+   arena.boss.orbActive=false; arena.boss.impact=false; for(auto& egg:arena.eggs) egg.active=false;
+   for(int i=0;i<4;i++) arena.cancelActions(i);
+  }
+  if(arena.poltriumphDefeated && !meal.fightRewarded) meal.reward(presence);
+ }
+};
+}

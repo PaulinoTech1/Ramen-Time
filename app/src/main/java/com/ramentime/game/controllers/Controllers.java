@@ -1,0 +1,97 @@
+package com.ramentime.game.controllers;
+
+import android.content.*;
+import android.hardware.input.InputManager;
+import android.view.*;
+import java.util.*;
+
+/** Event-driven; all methods called on the Activity main thread. */
+public final class Controllers implements InputManager.InputDeviceListener {
+ public final Assignments assignments=new Assignments();
+ public final AndroidFeedback feedback=new AndroidFeedback(assignments);
+ public final Map<Integer,InputDevice> connected=new TreeMap<>();
+ public final Map<Integer,Map<Integer,Float>> axes=new HashMap<>();
+ public final Set<String> ambiguous=new HashSet<>();
+ public final String[] latest={"No input","No input","No input","No input"};
+ public final Map<String,Integer> buttons=new LinkedHashMap<>();
+ public float deadZone=.2f;
+ public int reclaim=-1;
+ public String binding=null;
+ public String notice="Press Cross (Android BUTTON_A default) to join. Mapping is unverified.";
+ private final InputManager input;
+ private final Runnable changed;
+ private final SharedPreferences prefs;
+ public Controllers(Context c,Runnable changed) {
+  this.changed=changed; input=c.getSystemService(InputManager.class); prefs=c.getSharedPreferences("controllers",0);
+  String[] names={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Pause","Map","Charge"};
+  int[] keys={KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_BUTTON_B,KeyEvent.KEYCODE_BUTTON_X,KeyEvent.KEYCODE_BUTTON_Y,KeyEvent.KEYCODE_BUTTON_R1,KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_BUTTON_START,KeyEvent.KEYCODE_BUTTON_1,KeyEvent.KEYCODE_BUTTON_R2};
+  for(int i=0;i<names.length;i++) buttons.put(names[i],prefs.getInt(names[i],keys[i]));
+  loadSettings();
+ }
+ private static float bounded(float value,float fallback) { return Float.isFinite(value)?Math.max(0,Math.min(1,value)):fallback; }
+ public void loadSettings() {
+  deadZone=Math.min(.9f,bounded(prefs.getFloat("v1.deadZone",.2f),.2f));
+  feedback.global=bounded(prefs.getFloat("v1.global",.5f),.5f); feedback.globallyEnabled=prefs.getBoolean("v1.globalEnabled",true); feedback.reduced=prefs.getBoolean("v1.reduced",false);
+  for(int p=0;p<4;p++) { feedback.enabled[p]=prefs.getBoolean("v1.enabled"+p,true); feedback.intensity[p]=bounded(prefs.getFloat("v1.intensity"+p,.5f),.5f); }
+ }
+ public void saveSettings() {
+  SharedPreferences.Editor edit=prefs.edit().putFloat("v1.deadZone",deadZone).putFloat("v1.global",feedback.global).putBoolean("v1.globalEnabled",feedback.globallyEnabled).putBoolean("v1.reduced",feedback.reduced);
+  for(int p=0;p<4;p++) edit.putBoolean("v1.enabled"+p,feedback.enabled[p]).putFloat("v1.intensity"+p,feedback.intensity[p]); edit.apply();
+ }
+ public static boolean gamepad(InputDevice d) { return d!=null && !d.isVirtual() && (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK)); }
+ public static String identity(InputDevice d) { return d.getVendorId()+":"+d.getProductId()+":"+d.getDescriptor(); }
+ public void start() { input.registerInputDeviceListener(this,null); refresh(); }
+ public void close() { saveSettings(); feedback.stopAll(); input.unregisterInputDeviceListener(this); clearInput(); }
+ public void clearInput() { axes.clear(); Arrays.fill(latest,"Input cleared (focus/pause/disconnect)"); changed.run(); }
+ private void refresh() {
+  for(int p=0;p<4;p++) {
+   int id=assignments.devices[p]; InputDevice d=InputDevice.getDevice(id);
+   if(id>=0 && (d==null || !identity(d).equals(assignments.identities[p]))) {
+    feedback.stop(p); assignments.disconnect(id); axes.remove(id); latest[p]="Disconnected; reserved";
+   }
+  }
+  Set<Integer> ids=new HashSet<>();
+  for(int id:InputDevice.getDeviceIds()) { InputDevice d=InputDevice.getDevice(id); if(gamepad(d)) { ids.add(id); connected.put(id,d); } }
+  for(int id:new ArrayList<>(connected.keySet())) if(!ids.contains(id)) { int p=assignments.slot(id); if(p>=0) { feedback.stop(p); latest[p]="DISCONNECTED — controls disabled"; } assignments.disconnect(id); axes.remove(id); connected.remove(id); }
+  Map<String,Integer> counts=new HashMap<>();
+  for(InputDevice d:connected.values()) counts.merge(identity(d),1,Integer::sum);
+  counts.forEach((key,count)->{ if(count>1) ambiguous.add(key); });
+  changed.run();
+ }
+ @Override public void onInputDeviceAdded(int id) { refresh(); }
+ @Override public void onInputDeviceChanged(int id) { int p=assignments.slot(id); if(p>=0) feedback.stop(p); axes.remove(id); refresh(); }
+ @Override public void onInputDeviceRemoved(int id) { refresh(); }
+ public boolean key(KeyEvent e) {
+  InputDevice d=InputDevice.getDevice(e.getDeviceId()); if(!gamepad(d)) return false;
+  connected.put(d.getId(),d);
+  int p=assignments.slot(d.getId());
+  if(e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0) {
+   if(binding!=null) { buttons.put(binding,e.getKeyCode()); prefs.edit().putInt(binding,e.getKeyCode()).apply(); notice="Bound "+binding+" to "+KeyEvent.keyCodeToString(e.getKeyCode()); binding=null; }
+   else if(e.getKeyCode()==buttons.get("Confirm") && p<0) {
+    if(reclaim>=0) { notice=assignments.reclaim(reclaim,d.getId(),identity(d))?"Slot reclaimed":"Reclaim rejected: identity mismatch or slot occupied"; reclaim=-1; }
+    else { p=assignments.join(d.getId(),identity(d),!ambiguous.contains(identity(d))); notice=p<0?"All four slots reserved; release a slot explicitly":"Player "+(p+1)+" joined"; }
+   }
+  }
+  p=assignments.slot(d.getId());
+  if(p>=0) latest[p]=KeyEvent.keyCodeToString(e.getKeyCode())+" scan="+e.getScanCode()+" "+(e.getAction()==KeyEvent.ACTION_DOWN?"DOWN":"UP");
+  changed.run(); return true;
+ }
+ public boolean motion(MotionEvent e) {
+  if(!e.isFromSource(InputDevice.SOURCE_JOYSTICK)) return false;
+  InputDevice d=InputDevice.getDevice(e.getDeviceId()); if(!gamepad(d)) return false;
+  Map<Integer,Float> values=new TreeMap<>();
+  for(InputDevice.MotionRange range:d.getMotionRanges()) if((range.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK)!=0) {
+   float raw=e.getAxisValue(range.getAxis());
+   if(!Float.isFinite(raw)) raw=0;
+   float value;
+   boolean trigger=range.getAxis()==MotionEvent.AXIS_LTRIGGER || range.getAxis()==MotionEvent.AXIS_RTRIGGER || range.getAxis()==MotionEvent.AXIS_BRAKE || range.getAxis()==MotionEvent.AXIS_GAS;
+   if(trigger) value=range.getRange()>0?(raw-range.getMin())/range.getRange():0;
+   else { float extent=Math.max(Math.abs(range.getMin()),Math.abs(range.getMax())); value=extent>0?raw/extent:0; float dz=Math.max(deadZone,extent>0?range.getFlat()/extent:0); value=Math.abs(value)<=dz?0:Math.copySign((Math.abs(value)-dz)/Math.max(.001f,1-dz),value); }
+   values.put(range.getAxis(),Math.max(trigger?0:-1,Math.min(1,value)));
+  }
+  axes.put(d.getId(),values);
+  int p=assignments.slot(d.getId()); if(p>=0) latest[p]="Motion event received; normalized axes below";
+  changed.run(); return true;
+ }
+}
+
