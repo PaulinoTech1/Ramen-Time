@@ -12,13 +12,12 @@ using namespace ramen;
 bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
 } // namespace
 int main() {
- // --- The entry list: seven functional entries, no World Map (M12) ---
+ // --- The entry list: eight functional entries, including the World Map (M12) ---
  {
-  require(kPauseMenuEntryCount==7,"the pause menu has seven entries");
+  require(kPauseMenuEntryCount==8,"the pause menu has eight entries");
   require(std::string(kPauseMenuEntries[0])=="Resume","the first entry is Resume");
-  require(std::string(kPauseMenuEntries[6])=="Return to Main Menu","the last entry is Return to Main Menu");
-  bool hasMap=false; for(const auto* e:kPauseMenuEntries) if(std::string(e)=="World Map") hasMap=true;
-  require(!hasMap,"the World Map entry is omitted until the map exists (M12)");
+  require(std::string(kPauseMenuEntries[4])=="World Map","the World Map entry sits after the Quest Journal");
+  require(std::string(kPauseMenuEntries[7])=="Return to Main Menu","the last entry is Return to Main Menu");
  }
  // --- The Character sheet: four players, levels, attributes, bowl, techniques ---
  {

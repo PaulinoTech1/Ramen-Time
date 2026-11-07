@@ -16,9 +16,9 @@
 #include "quests.h"
 #include "techniques.h"
 namespace ramen {
-inline constexpr std::array<const char*,7> kPauseMenuEntries{{
- "Resume","Character","Bowl Builder","Quest Journal","Settings","Controller Options","Return to Main Menu"}};
-inline constexpr int kPauseMenuEntryCount=7;
+inline constexpr std::array<const char*,8> kPauseMenuEntries{{
+ "Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu"}};
+inline constexpr int kPauseMenuEntryCount=8;
 // A read-only character sheet for all four players: level, XP, unspent
 // points, the seven attributes, the equipped bowl, the equipped
 // techniques with their mastery tiers. The soy is a per-run choice (set

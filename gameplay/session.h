@@ -24,6 +24,7 @@
 #include "boss_progress.h"
 #include "boss_encounter.h"
 #include "camera.h"
+#include "world_map.h"
 #include "cinematic.h"
 #include <optional>
 #include <variant>
@@ -92,6 +93,9 @@ struct Session {
  // Settings toggle to change it is M11).
  CinematicCamera camera{};
  bool reducedMotion{};
+ // The world map (M12-M14): transient, never saved. One player opens
+ // it and owns it; only the owner's Map press (or Dodge) closes it.
+ MapState map{};
  // The Fourth Egg triggers when the chicken has arrived (entrance text
  // beat "SOMETHING GOLDEN DROPS IN", ticks 80-160) and raises its wing.
  static constexpr int kFourthEggTriggerTick=135;

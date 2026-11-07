@@ -1,0 +1,76 @@
+// World map (Cinematic Combat and Visual Overhaul, M12-M14): the
+// single-owner rule, the graph and route planning, discovery, and the
+// text map.
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include "gameplay/world_map.h"
+namespace {
+long checks=0;
+void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"world map assertion failed: "<<what<<"\n"; std::exit(1); } }
+using namespace ramen;
+bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
+} // namespace
+int main() {
+ // --- The single-owner rule: one player opens it, only the owner closes it ---
+ {
+  MapState m;
+  require(!m.open && m.owner==-1,"the map starts closed with no owner");
+  require(openMap(m,1) && m.open && m.owner==1,"player 2 opens the map and owns it");
+  require(!openMap(m,0),"a second player cannot open an already-open map");
+  require(!closeMap(m,0),"a non-owner cannot close the map");
+  require(closeMap(m,1) && !m.open && m.owner==-1,"the owner closes the map");
+  require(toggleMap(m,3) && m.open && m.owner==3,"toggle opens the map for player 4");
+  require(toggleMap(m,3) && !m.open,"the owner's toggle closes it");
+  require(!openMap(m,4),"player 5 does not exist");
+ }
+ // --- The graph: the outdoor chain plus the Technocopia links ---
+ {
+  float d=0;
+  require(mapEdge(AreaId::Market,AreaId::Canal,d) && near(d,13),"Market and Canal are joined by an outdoor edge (13 units)");
+  require(mapEdge(AreaId::PortlandStreet,AreaId::TechnocopiaLobby,d) && near(d,2),"Portland Street and the Technocopia lobby are joined by an interior edge (2 units)");
+  require(mapEdge(AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch,d) && near(d,2),"the lobby and Floor 6 are joined by the elevator (2 units)");
+  require(!mapEdge(AreaId::Market,AreaId::KelleySquare,d),"Market and Kelley Square are not directly joined");
+  require(!mapEdge(AreaId::Market,AreaId::Market,d),"an area is not joined to itself");
+ }
+ // --- Route planning: BFS, walk vs scooter times ---
+ {
+  const auto r=mapRoute(AreaId::Market,AreaId::KelleySquare);
+  require(r.path.size()==3 && r.path[0]==AreaId::Market && r.path[1]==AreaId::Canal && r.path[2]==AreaId::KelleySquare,"the Market-to-Kelley route goes via the Canal");
+  require(near(r.distance,26),"the Market-to-Kelley route is 26 units");
+  require(near(r.walkSeconds,26/2.4f,0.01f),"walking 26 units takes 26/2.4 seconds");
+  require(near(r.scooterSeconds,26/4.8f,0.01f),"a scooter takes half the walking time (2x speed)");
+  const auto t=mapRoute(AreaId::Market,AreaId::TechnocopiaResearch);
+  require(t.path.size()==4 && t.path[1]==AreaId::PortlandStreet && t.path[2]==AreaId::TechnocopiaLobby,"the Market-to-Floor-6 route goes via Portland Street and the lobby");
+  require(near(t.distance,13+2+2),"the Market-to-Floor-6 route is 17 units");
+  const auto same=mapRoute(AreaId::Canal,AreaId::Canal);
+  require(same.path.size()==1 && near(same.distance,0),"a route to the current area is empty");
+ }
+ // --- Discovery: unvisited areas hide their names; undiscovered bosses hide entirely; Susano hides ---
+ {
+  DistrictWorld w; w.enter(15); w.area=AreaId::Market; // Market visited by default
+  BossProgress p;
+  const auto fresh=mapText(w,p);
+  require(fresh.find("Worcester Public Ramen Market")!=std::string::npos,"a visited area shows its name");
+  require(fresh.find("??? (unvisited)")!=std::string::npos,"an unvisited area hides its name");
+  require(fresh.find("Kettle Warden")==std::string::npos,"an undiscovered boss is hidden entirely (the map never leaks that one is there)");
+  require(fresh.find("Susano")==std::string::npos,"Susano is hidden until legitimately discovered");
+  p.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
+  w.visited|=(1u<<static_cast<unsigned>(AreaId::Canal)); // the Warden's area must be visited for its marker to show
+  const auto found=mapText(w,p);
+  require(found.find("The Kettle Warden (challenge)")!=std::string::npos,"a discovered boss shows as a challenge");
+  p.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
+  const auto beaten=mapText(w,p);
+  require(beaten.find("The Kettle Warden (beaten)")!=std::string::npos,"a defeated boss shows as beaten");
+  p.susanoDiscovered=true;
+  const auto susano=mapText(w,p);
+  require(susano.find("The Susano Chicken")!=std::string::npos,"a discovered Susano appears");
+  // The route to a destination is shown with walk and scooter times.
+  const auto routed=mapText(w,p,AreaId::KelleySquare);
+  require(routed.find("Route to Kelley Square")!=std::string::npos,"the map shows the route to the destination");
+  require(routed.find("walk 11s")!=std::string::npos,"the route shows the walking time (26 units / 2.4 = 11s)");
+  require(routed.find("scooter 5s")!=std::string::npos,"the route shows the scooter time (26 units / 4.8 = 5s)");
+ }
+ std::cout<<"world map tests: "<<checks<<" checks passed\n";
+}

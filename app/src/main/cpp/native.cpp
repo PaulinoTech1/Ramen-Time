@@ -214,6 +214,19 @@ void drawCounter(const ramen::Restaurant& r,unsigned presence) {
 }
 }
 namespace {
+void drawMap() { // the world map schematic (M12): a row of area boxes, west to east, plus the Technocopia interiors below
+ const auto& world=session.world; const auto& progress=session.bossProgress;
+ static constexpr ramen::AreaId order[7]={ramen::AreaId::WorcesterCommon,ramen::AreaId::PortlandStreet,ramen::AreaId::Market,ramen::AreaId::Canal,ramen::AreaId::KelleySquare,ramen::AreaId::TechnocopiaLobby,ramen::AreaId::TechnocopiaResearch};
+ box(0,-.22f,0,8,.2f,6,.25f,.27f,.29f);
+ for(int i=0;i<7;i++) {
+  const auto id=order[i]; const float x=-6.6f+2.2f*static_cast<float>(i); const float z=id==ramen::AreaId::TechnocopiaLobby||id==ramen::AreaId::TechnocopiaResearch?2.5f:-1.f;
+  const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0; const bool current=world.area==id; const bool dest=session.map.destination==id;
+  box(x,current?.5f:.25f,z,1,.5f,1,visited?.2f:.08f,visited?.68f:.1f,visited?.95f:.12f); // visited areas are blue, unvisited are dark
+  if(current) box(x,1.1f,z,.3f,.3f,.3f,1,1,1); // the player is a white marker above the current area
+  if(dest) box(x,.9f,z,.5f,.15f,.5f,1,.8f,.2f); // the destination is a gold marker
+  for(int bidx=0;bidx<ramen::kBossCount;bidx++) { const auto bid=static_cast<ramen::BossId>(bidx); if(ramen::bossMapArea(bid)!=id) continue; const auto& rec=progress.bosses[static_cast<std::size_t>(bidx)]; if(!rec.discovered) continue; box(x+.6f,.6f,z,.2f,.2f,.2f,rec.defeated?.3f:.9f,rec.defeated?.9f:.17f,.3f); } // a discovered boss is a marker (green beaten, red challenge)
+ }
+}
 void drawDistrict(unsigned presence) {
  const auto& world=session.world;
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
@@ -345,7 +358,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
  glClearColor(.025f,.035f,.055f,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
- if(session.fortuneBlocking()) drawFortune();
+ if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
+ else if(session.fortuneBlocking()) drawFortune();
  else if(session.world.exploring) drawDistrict(static_cast<unsigned>(presence)&15u);
  else if(!opening.fightReady()) drawOpening(opening,static_cast<unsigned>(presence)&15u);
  else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&15u);
@@ -477,6 +491,11 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::questJournalText(session.quests); }
  return env->NewStringUTF(text.c_str());
 }
+// World map (M12-M14): toggle (single owner), open state, text, destination.
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapToggle(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); return ramen::toggleMap(session.map,static_cast<int>(player)); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapOpen(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.map.open; }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::mapText(session.world,session.bossProgress,session.map.destination); } return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_mapDestination(JNIEnv*,jobject,jint area) { std::lock_guard<std::mutex> lock(arenaMutex); if(area>=0 && area<=7) session.map.destination=static_cast<ramen::AreaId>(area); // 7 = Count (clear the destination) }
 // Reduced-motion setting for the cinematic camera (M5): when set, the
 // camera never leaves the gameplay frame and no shake is applied.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setReducedMotion(JNIEnv* env,jobject,jboolean reduced) { (void)env; std::lock_guard<std::mutex> lock(arenaMutex); session.reducedMotion=reduced; }

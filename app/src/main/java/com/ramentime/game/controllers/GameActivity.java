@@ -28,6 +28,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private float touchX,touchZ;
  private volatile boolean focused=true,paused=false;
  private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-6; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers
+ private int mapDest=-1; // the map destination (an AreaId ordinal, or -1 for none)
  private boolean ready;
  private volatile boolean resetRequested=true;
  private volatile byte[] restoredFight,restoredOpening;
@@ -145,6 +146,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String cinematicText();
  private native String characterText();
  private native String questJournalText();
+ private native boolean mapToggle(int player);
+ private native boolean mapOpen();
+ private native String mapText();
+ private native void mapDestination(int area);
  private native void setReducedMotion(boolean reduced);
  private native byte[] saveOpening();
  private native boolean restoreOpening(byte[] data);
@@ -333,6 +338,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void showHud(CharSequence text) {
   if(paused) text=text+"\n"+pauseMenuText();
+  if(!paused && mapOpen()) text=text+"\n"+mapText();
   // Speech bubbles: a conversation line carries a [TONE] tag and a #RRGGBB speaker
   // color in its header (both from the C++ bubble model). Style that one line:
   // color per speaker, bigger + bold for shouts, smaller + italic for whispers.
@@ -403,7 +409,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void togglePause() { paused=!paused; cancelControls(); updateRendering(); }
  private String pauseMenuText() { // the pause menu: entries with > on the selection, plus the open panel
-  String[] entries={"Resume","Character","Bowl Builder","Quest Journal","Settings","Controller Options","Return to Main Menu"};
+  String[] entries={"Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu"};
   StringBuilder m=new StringBuilder("PAUSE MENU (D-pad: move | Cross: select | Circle: back)\n");
   if(pausePanel==0) for(int i=0;i<entries.length;i++) m.append(i==pauseSelection?"> ":"  ").append(entries[i]).append('\n');
   else if(pausePanel==1) m.append(characterText());
@@ -418,9 +424,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    case 1: pausePanel=1; hudDirty=true; break;
    case 2: openBowlBuilderRequested=true; togglePause(); break;
    case 3: pausePanel=2; hudDirty=true; break;
-   case 4: pausePanel=3; hudDirty=true; break;
-   case 5: startActivity(new android.content.Intent(this,ControllerActivity.class)); break;
-   case 6: finish(); break;
+   case 4: mapToggle(0); mapDest=-1; togglePause(); break; // the World Map opens for player 1 and unpauses
+   case 5: pausePanel=3; hudDirty=true; break;
+   case 6: startActivity(new android.content.Intent(this,ControllerActivity.class)); break;
+   case 7: finish(); break;
   }
  }
  private void toggleReducedMotion() { controllers.reducedMotion=!controllers.reducedMotion; controllers.saveSettings(); setReducedMotion(controllers.reducedMotion); hudDirty=true; }
@@ -446,13 +453,20 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     chargeHeld[p]=triggerValue(p)>=.2f; publish();
    }
    if(down && e.getRepeatCount()==0) {
-    if(e.getKeyCode()==controllers.buttons.get("Pause")) togglePause();
+    if(e.getKeyCode()==controllers.buttons.get("Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(7); } }
+    else if(mapOpen()) { // the map is open: D-pad left/right cycles the destination, Dodge or Map closes it (owner only)
+     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT) { mapDest=(mapDest+6)%7; mapDestination(mapDest); hudDirty=true; }
+     else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT) { mapDest=(mapDest+1)%7; mapDestination(mapDest); hudDirty=true; }
+     else if(e.getKeyCode()==controllers.buttons.get("Dodge")) { if(mapToggle(p)) { mapDest=-1; mapDestination(7); hudDirty=true; } }
+     else if(e.getKeyCode()==controllers.buttons.get("Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(7); hudDirty=true; } }
+    }
+    else if(e.getKeyCode()==controllers.buttons.get("Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(7); hudDirty=true; } }
     else if(paused) {
      if(pausePanel!=0) { // a panel is open: Cross acts (Settings toggles), Circle closes it
       if(e.getKeyCode()==controllers.buttons.get("Confirm")) { if(pausePanel==3) toggleReducedMotion(); else { pausePanel=0; hudDirty=true; } }
       else if(e.getKeyCode()==controllers.buttons.get("Dodge")) { pausePanel=0; hudDirty=true; }
-     } else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP) { pauseSelection=(pauseSelection+6)%7; hudDirty=true; }
-     else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN) { pauseSelection=(pauseSelection+1)%7; hudDirty=true; }
+     } else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP) { pauseSelection=(pauseSelection+7)%8; hudDirty=true; }
+     else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN) { pauseSelection=(pauseSelection+1)%8; hudDirty=true; }
      else if(e.getKeyCode()==controllers.buttons.get("Confirm")) activatePauseEntry();
      else if(e.getKeyCode()==controllers.buttons.get("Collect")) restartPractice();
      else if(e.getKeyCode()==controllers.buttons.get("Dodge")) finish();

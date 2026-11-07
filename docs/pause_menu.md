@@ -15,9 +15,9 @@ Functional entries only: every entry works, or it is omitted.
 | Controller Options | The current button mapping (from the configured controller buttons) and a note that rebinding happens in the controller lobby (the main menu). The entry also opens the controller lobby activity, where rebinding lives. |
 | Return to Main Menu | Finishes the activity (back to the app's main menu / launcher). |
 
-The **World Map** entry is OMITTED until the map exists (M12-M14 add it).
-The directive's rule is that entries must be functional or omitted, and
-a map entry with no map behind it would be a dead button.
+The **World Map** entry is included from M12 (the map exists now); M11
+deliberately omitted it until then. It opens the map for player 1 and
+unpauses.
 
 ## Navigation
 
