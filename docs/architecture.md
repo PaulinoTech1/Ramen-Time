@@ -47,3 +47,13 @@ Original placeholder boxes and one shared oblique camera; existing96-line/3072-b
 ## Geography / attribution
 All coordinates, geometry, street ribbons, fictional storefront names and interpretive markers are hand-authored original schematic game content. No OpenStreetMap/MassGIS data, map tiles, imagery, logos, business menus/hours/prices or building footprints were imported; no ODbL/MassGIS dataset attribution obligation was introduced. Do not treat this scene as a navigation or accessibility map.
 Fact-check references consulted2026-11-07: https://www.worcesterpublicmarket.org/place (Market on Green Street at Kelley Square; Blackstone Canal buried beneath Harding Street), https://thecanaldistrict.com/the-history/ (district street/canal history, via search excerpt; direct fetch returned500). Only geographic facts informed the original layout; no page prose or maps copied. The blue line is interpretive paving for the BURIED historical canal, not a claim of an existing open canal. Every commercial storefront is a fictional ramen shop, with no real-world business claims.
+
+## NPC memory
+
+Selective persistent NPC memory lives in `gameplay/npc_memory.h` and is
+documented in `docs/narrative/npc_memory.md`. RTNPCMEM 1 is a versioned
+bounded record (18 subjects x 7 numbers, under 2 KiB, cap 4096, hash
+header, transactional load); an absent record migrates to an empty store.
+Authoritative story state is never duplicated: WinterRomance, Narrative,
+HospitalVisitor, NpcRoster, Technocopia, and BossProgress stay the owners
+of their facts, and memory reads them through a snapshot at talk time.

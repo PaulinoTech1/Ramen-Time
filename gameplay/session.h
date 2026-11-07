@@ -22,6 +22,7 @@
 #include "miss_ramen_exterior.h"
 #include "broth_walkers.h"
 #include "worcester_npcs.h"
+#include "npc_memory.h"
 #include "technocopia.h"
 #include "boss_progress.h"
 #include "boss_encounter.h"
@@ -122,6 +123,13 @@ struct Session {
  // Steps with exploration; one shared event for the whole party.
  BrothWalkers brothWalkers{};
  NpcRoster npcs{};
+ // NPC memory (The People Remember): supplementary facts only. Authoritative
+ // story state stays in its own modules; see gameplay/npc_memory.h.
+ NpcMemoryStore npcMemory{};
+ // Transient Stuggle follow-up state (not saved): whether this visit's shout
+ // is a repeat encounter, and whether its memory follow-up already showed.
+ bool stuggleRepeatFollowUp{};
+ bool stuggleRepeatShown{};
  Technocopia technocopia{};
  BossProgress bossProgress{};
  DomainState domain{};
@@ -424,6 +432,86 @@ struct Session {
  bool restoreBrothWalkers(const std::string& text) { BrothWalkers b; if(!loadBrothWalkers(text,b)) return false; brothWalkers=b; return true; }
  void beginNpcRestore() { npcs=NpcRoster{}; }
  bool restoreNpcs(const std::string& text) { NpcRoster r; if(!loadNpcRoster(text,r)) return false; npcs=r; return true; }
+ void beginNpcMemoryRestore() { npcMemory=NpcMemoryStore{}; }
+ bool restoreNpcMemory(const std::string& text) { NpcMemoryStore m; if(!loadNpcMemory(text,m)) return false; npcMemory=m; return true; }
+ // --- NPC memory helpers (The People Remember) ---
+ NpcDialogueSnapshot memorySnapshot() const {
+  NpcDialogueSnapshot s; s.goldenVictory=progress.openingVictory; s.ownerEvidence=npcs.ownerExploitationEstablished(); s.ramenExeStage=technocopia.ramenExeStage; s.coupleMidConversation=winter.modalActive(); return s;
+ }
+ static MemorySubject memorySubjectForNpc(NpcId id) {
+  switch(id) {
+   case NpcId::KindEmployee: return MemorySubject::Mara;
+   case NpcId::UnfriendlyChef: return MemorySubject::Okafor;
+   case NpcId::TiredEmployee: return MemorySubject::Dev;
+   case NpcId::StubbornRegular: return MemorySubject::Abernathy;
+   case NpcId::ExploitativeOwner: return MemorySubject::Vance;
+   case NpcId::RecipeBroker: return MemorySubject::Silas;
+   case NpcId::EstablishedCouple: return MemorySubject::AnaBen;
+   case NpcId::ConditionalFriend: return MemorySubject::Priya;
+   default: return MemorySubject::Count;
+  }
+ }
+ void acknowledgeMemoryLine(MemorySubject subject,const NpcDialogueLine& line) {
+  if(line.factUsed!=NpcFact::None) acknowledgeFact(npcMemory,subject,line.factUsed);
+  if(line.variantToNote!=0) noteMemoryVariant(npcMemory,subject,line.variantToNote);
+ }
+ // Talking to a roster NPC: per-player introduction, party-wide MetBefore,
+ // and the first gameplay evidence path (Dev looks exhausted, so talking to
+ // him records what the player saw about Vance). When the full three-fact
+ // chain is established, the supplementary ExposedDeception fact is set.
+ void recordNpcTalkMemory(NpcId near,int player) {
+  const auto subject=memorySubjectForNpc(near);
+  recordFact(npcMemory,subject,NpcFact::Introduced,NpcKnowledgeSource::Direct,player,clock.day);
+  recordFact(npcMemory,subject,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,clock.day);
+  if(near==NpcId::TiredEmployee) npcs.recordEvent(NpcId::ExploitativeOwner,NpcEvent::SawExhaustion);
+  if(npcs.ownerExploitationEstablished() && !knowsFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception))
+   recordFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,player,clock.day);
+ }
+ // A chat opened (cook, Mira, or Eli): record the introduction and, for the
+ // cook, the memory-selected line. The opening victory means the party
+ // ordered four ajitama at his counter, so he knows the usual order.
+ void applyChatMemory() {
+  if(!chats.active()) return;
+  const int initiator=chats.initiator;
+  if(chats.speaker==0) {
+   recordFact(npcMemory,MemorySubject::Cook,NpcFact::Introduced,NpcKnowledgeSource::Direct,initiator,clock.day);
+   recordFact(npcMemory,MemorySubject::Cook,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,clock.day);
+   if(progress.openingVictory) {
+    recordFact(npcMemory,MemorySubject::Cook,NpcFact::SawGoldenVictory,NpcKnowledgeSource::Witnessed,initiator,clock.day);
+    recordFact(npcMemory,MemorySubject::Cook,NpcFact::KnowsUsualOrder,NpcKnowledgeSource::Direct,initiator,clock.day);
+   }
+   const auto line=memoryDialogue(npcMemory,MemorySubject::Cook,memorySnapshot());
+   if(line.line!=nullptr) { chats.cookOverride=line.line; acknowledgeMemoryLine(MemorySubject::Cook,line); }
+  } else if(chats.speaker==1) {
+   recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,initiator,clock.day);
+  } else if(chats.speaker==2) {
+   recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,initiator,clock.day);
+  }
+ }
+ // The Stuggle Brother's Susano recognition is his own bool; mirror it into
+ // memory once so other systems can read it without duplicating the check.
+ void syncStuggleMemory() {
+  if(stuggle.susanoRecognized && !knowsFact(npcMemory,MemorySubject::Stuggle,NpcFact::SusanoRecognized))
+   recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::SusanoRecognized,NpcKnowledgeSource::Public,-1,clock.day);
+ }
+ // Researcher memory is read from Technocopia stages (authoritative). When a
+ // quest completes, the supplementary fact is set once; the dialogue query
+ // reads it. The engineer line surfaces as ambient text on the research
+ // floor until the Technocopia modal UI exists (known gap).
+ void syncTechnocopiaMemory() {
+  if(technocopia.overfittedStage==3 || technocopia.overfittedStage==4)
+   recordFact(npcMemory,MemorySubject::BrothOptimizer,NpcFact::HelpedResearch,NpcKnowledgeSource::Quest,-1,clock.day);
+  if(technocopia.phHappinessStage>=2 && technocopia.phHappinessStage<=4)
+   recordFact(npcMemory,MemorySubject::Chemist,NpcFact::HelpedResearch,NpcKnowledgeSource::Quest,-1,clock.day);
+  if(technocopia.ramenExeStage>=3 && technocopia.ramenExeStage<=5) {
+   recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedResearch,NpcKnowledgeSource::Quest,-1,clock.day);
+   recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::QuestCompleted,NpcKnowledgeSource::Quest,-1,clock.day);
+  }
+ }
+ void showEngineerMemoryLine() {
+  const auto line=memoryDialogue(npcMemory,MemorySubject::EmbeddedEngineer,memorySnapshot());
+  if(line.line!=nullptr) { ambientText=std::string(kTechnocopiaNpcs[2].name)+": "+line.line; ambientTextTicks=240; acknowledgeMemoryLine(MemorySubject::EmbeddedEngineer,line); }
+ }
  void beginTechnocopiaRestore() { technocopia=Technocopia{}; }
  bool restoreTechnocopia(const std::string& text) { Technocopia t; if(!loadTechnocopia(text,t)) return false; technocopia=t; return true; }
  void beginBossRestore() { bossProgress=BossProgress{}; }
@@ -456,7 +544,7 @@ struct Session {
  void beginQuestRestore() { quests=QuestLog{}; }
  void beginHospitalRestore() { hospital=HospitalVisitor{}; }
  void beginChatRestore() { chats=NpcChats{}; chats.close(); }
- bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; return chats.request(world,presence&15u,winter.progress.stage>0,fortune.complete()); }
+ bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; const bool opened=chats.request(world,presence&15u,winter.progress.stage>0,fortune.complete()); if(opened) applyChatMemory(); return opened; }
  bool encounterEnded() const { return fightOver(arena) || progress.result!=RunResult::Active; }
  bool counterAllowed() const { return opening.fightReady() && encounterEnded(); }
  // Once per Activity restore, before loading RTSTORY. Missing/invalid story records keep safe defaults.
@@ -468,7 +556,7 @@ struct Session {
  bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen)) return false; world=candidate; return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
- bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); return winter.open(world,presence&15u); }
+ bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&15u); if(opened) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } return opened; }
  void beginWorldRestore() { world=DistrictWorld{}; }
  void beginWeatherRestore() { weather=Weather{}; }
  void beginCatRestore() { cat=MarketCat{}; }
@@ -555,6 +643,7 @@ struct Session {
   if(technocopia.overfittedXpDue()) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) addXp(levels[i],50,false); technocopia.markOverfittedXpGranted(); changed=true; }
   if(technocopia.ramenExeXpDue()) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) addXp(levels[i],50,false); technocopia.markRamenExeXpGranted(); changed=true; }
   if(changed) applyBuilds();
+  syncTechnocopiaMemory();
  }
  // The maximum player level (for the Stuggle Brother's high-level line and
  // other level-gated ambient content).
@@ -569,6 +658,7 @@ struct Session {
   camera.update(cinematicDef,cinematic,reducedMotion);
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
+  advanceMemoryDay(npcMemory,clock.day); // NPC memory recency: a new day re-arms acknowledged lines.
   if(fortuneBlocking()) {
    if(fortune.step(in,presence)) {
     opening.requireRelease(); meal.requireRelease(); story.requireRelease(); cat.requireRelease();
@@ -608,7 +698,7 @@ struct Session {
   }
   if(world.exploring) {
    if(chats.active()) { chats.step(in,presence); if(!chats.active()) world.requireRelease(); return; }
-   if(!winter.modalActive() && chats.route(in,presence,world,winter.progress.stage>0,fortune.complete())) { world.requireRelease(); return; }
+   if(!winter.modalActive() && chats.route(in,presence,world,winter.progress.stage>0,fortune.complete())) { applyChatMemory(); world.requireRelease(); return; }
    if(world.area==AreaId::Canal) {
     winter.arrive(world.visits[1]); const bool wasWinter=winter.modalActive();
     winter.step(in,presence,world); // covered by CPU Simulation; preserve original counter-only NPC metric scope
@@ -634,10 +724,28 @@ struct Session {
    if(world.area==AreaId::KelleySquare) {
     StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
     stuggle.step(world.walkers,presence,clock,sctx);
-    if(stuggle.tryVibeCheck(world.walkers,presence,sctx,clock)) { ambientText=stuggle.currentText(); ambientTextTicks=150; }
-    else if(!stuggle.currentText().empty() && stuggle.activity!=StuggleActivity::ShoutVibeCheck) { ambientText=stuggle.currentText(); ambientTextTicks=60; }
+    syncStuggleMemory();
+    if(stuggle.currentDialogue!=-3) stuggleRepeatShown=false;
+    const bool stuggleKnewBefore=knowsFact(npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore);
+    if(stuggle.tryVibeCheck(world.walkers,presence,sctx,clock)) {
+     recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,clock.day);
+     for(unsigned p=0;p<4;p++) if((presence&(1u<<p))!=0) { const float dx=world.walkers[p].x-stuggle.x,dz=world.walkers[p].z-stuggle.z; if(dx*dx+dz*dz<=16.f) recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(p),clock.day); }
+     stuggleRepeatFollowUp=stuggleKnewBefore;
+     ambientText=stuggle.currentText(); ambientTextTicks=150;
+    }
+    // A repeat encounter's follow-up, from memory: the mandatory VIBE CHECK
+    // still fires first, then the repeat line replaces the generic
+    // follow-up once. The generic follow-up must not overwrite it while
+    // the -3 dialogue is showing.
+    else if(stuggle.currentDialogue==-3 && stuggleRepeatFollowUp) {
+     const auto line=memoryDialogue(npcMemory,MemorySubject::Stuggle,memorySnapshot());
+     if(line.line!=nullptr) { ambientText=std::string("STUGGLE BROTHER: \"")+line.line+"\""; ambientTextTicks=240; acknowledgeMemoryLine(MemorySubject::Stuggle,line); stuggleRepeatShown=true; }
+     else { ambientText=stuggle.currentText(); ambientTextTicks=60; }
+     stuggleRepeatFollowUp=false;
+    }
+    else if(!stuggle.currentText().empty() && stuggle.activity!=StuggleActivity::ShoutVibeCheck && !(stuggle.currentDialogue==-3 && stuggleRepeatShown)) { ambientText=stuggle.currentText(); ambientTextTicks=60; }
    }
-   if(world.area==AreaId::TechnocopiaResearch) technocopia.discover();
+   if(world.area==AreaId::TechnocopiaResearch) { technocopia.discover(); showEngineerMemoryLine(); }
    grantTechnocopiaRewards(presence);
    // Interaction routing (interact button, edge-triggered via the world's
    // confirmHeld): Turtle Boy first, then the nearest present NPC, then
@@ -712,12 +820,17 @@ struct Session {
     }
     const NpcId near=npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
     if(near!=NpcId::Count && !world.nearGate(i)) { // a player standing at a gate travels; the gate is not a chat spot (Silas stands 1.5 from Market's east gate and used to eat every travel press from 10:00 to 16:00, stranding the party)
+     recordNpcTalkMemory(near,static_cast<int>(i));
+     const auto subject=memorySubjectForNpc(near);
+     const auto line=memoryDialogue(npcMemory,subject,memorySnapshot());
+     if(line.line!=nullptr) { ambientText=std::string(npcDef(near).name)+": "+line.line; ambientTextTicks=240; acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
      ambientText=std::string(npcDef(near).name)+": "+npcs.talk(near); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
      StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
      stuggle.interact(sctx);
+     syncStuggleMemory();
      ambientText=stuggle.currentText(); ambientTextTicks=240;
      world.requireRelease(); return;
     }

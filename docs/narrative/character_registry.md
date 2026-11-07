@@ -70,3 +70,16 @@ Notes:
   extend, do not rewrite.
 - A character's story is not a reward dispenser: witnessing grief, poverty,
   or loss grants no combat power.
+
+## NPC memory tiers (The People Remember)
+
+Every authored NPC has a memory tier in `gameplay/npc_memory.h`; see
+`docs/narrative/npc_memory.md` for the full system. Tier 3 (Mira, Eli)
+derives continuity from WinterRomance and is never duplicated. Tier 2
+(Okafor, Vance, Silas, Ana and Ben, the Technocopia engineer, broth
+optimizer, and chemist) keeps bounded event facts. Tier 1 (the Steam
+Lantern cook, Mara, Dev, Abernathy, Priya, the Stuggle Brother, and the
+remaining Technocopia researchers) keeps only introductions and one or two
+meaningful facts. Tier 0 background pedestrians have no subject and no
+record. A character's tier is fixed by authorship; repeated talk never
+promotes anyone.
