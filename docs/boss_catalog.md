@@ -279,7 +279,7 @@ A truffle baron judging every bowl by aroma alone. Approach walk
 - tests/campaign_tests.cpp: 114 checks (seal milestones, next-seal order,
   Convergence gating, the Susano secret gate, Domain-day sync and
   rest-at-counter, save/load roundtrip of the gate).
-- Full regression: 62/62 green, HOST_BENCH_CHECKSUM=2740.
+- Full regression: 64/64 green, HOST_BENCH_CHECKSUM=2739.
 
 ## M7: seals campaign structure (gameplay/campaign.h)
 

@@ -145,7 +145,7 @@ int main() {
  for(int t=0;t<20000;t++) {
   auto in=idle(); seed=seed*1664525u+1013904223u;
   for(unsigned i=0;i<4;i++) { in[i].x=(seed&(1u<<i))?1.f:-1.f; in[i].z=(seed&(16u<<i))?.7f:-.7f; }
-  if(t%700==0) { for(auto* s:{&a,&b}) { const auto& def=kAreas[static_cast<std::size_t>(s->world.area)]; const float gx=def.east!=AreaId::Count?def.eastGateX:def.westGateX; s->world.walkers[0]={gx,0}; s->world.gateCooldown=0; } in[0].x=in[0].z=0; in[0].interact=true; }
+  if(t%700==0) { for(auto* s:{&a,&b}) { const auto& def=kAreas[static_cast<std::size_t>(s->world.area)]; const bool goEast=s->world.area==AreaId::Market || s->world.area==AreaId::PortlandStreet || s->world.area==AreaId::WorcesterCommon; const float gx=goEast?(def.east!=AreaId::Count?def.eastGateX:def.westGateX):(def.west!=AreaId::Count?def.westGateX:def.eastGateX); s->world.walkers[0]={gx,0}; s->world.gateCooldown=0; } in[0].x=in[0].z=0; in[0].interact=true; } // direction by area (same endpoint trap as the world soak: always-east strands the party in a Kelley/Southbridge loop and Canal visits stall)
   a.step(in,15,&profiler); b.step(in,15);
   require(validWinter(a.winter) && validWorld(a.world),"soak stays bounded/corrupt-rejectable");
   if(t%100==0) { require(records(a)==records(b),"profiling cannot affect any of eight gameplay records"); const auto before=saveWinter(a.winter); a.world.unload(); require(saveWinter(a.winter)==before,"soak residency eviction preserves module"); a.world.refresh(15); WinterRomance copy; require(loadWinter(before,copy) && saveWinter(copy)==before,"soak module exact roundtrip"); }

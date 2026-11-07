@@ -1,0 +1,84 @@
+# Historical Worcester Expansion
+
+Boss directive pasted 2026-11-07 ~16:26 EST. Make real Worcester history,
+landmarks, and cultural identity central to the game, inside the existing
+rules: no cars, every commercial storefront sells ramen except Hurricane
+Betty's, geographically condensed Worcester, stylized (not photoreal) art.
+
+## Fact registry
+
+`gameplay/historical_landmarks.h` holds one structured record per real-world
+reference: real name, fictional name, location, period, verified fact,
+fictional changes, verification status, source. Fact and fiction are
+separate fields; no fact asserts a current operating status (the registry
+validation rejects facts containing "currently operating" / "open now").
+
+Facts verified by web search 2026-11-07:
+
+- Miss Worcester Diner, 302 Southbridge Street: built 1948 by the Worcester
+  Lunch Car Company as diner #812, delivered June 14, 1948; National
+  Register of Historic Places 2003 (ref 03001178); the company used it as a
+  showroom diner across from its factory. Cream exterior, blue pillar,
+  striped blue-and-white awning, elevated Providence & Worcester Railroad
+  tracks nearby.
+- Hurricane Betty's, 350 Southbridge Street: address confirmed via public
+  business listing.
+
+## Hurricane Betty's status warning (developer note, NOT in-game content)
+
+The real Hurricane Betty's lost its liquor and entertainment licenses on
+Nov 5, 2026 (Worcester License Commission, unanimous vote) after a fatal
+shooting outside the club on Oct 11, 2026. Per the directive's own rules
+(Parts XXIX and XXXI), the game keeps the venue strictly as an
+alternate-universe fictionalized representation, asserts NO current
+operating status, and makes NO reference to the real recent events in any
+dialogue, signage, or documentation the player sees. This paragraph is the
+only place the event is recorded, so future work does not accidentally
+import it into the game.
+
+## Milestones
+
+- M1 (repo inspection + regression) DONE 2026-11-07. Systems read: world.h
+  (7 areas, RTWORLD 3), world_map.h (graph + routes + discovery),
+  native.cpp drawMap/drawDistrict, persistence (RTWORLD migration chain
+  v1/v2/v3). Baseline: 62/62 green at 07fc5ced (Susano M7 run), checksum
+  2740. Fact verification above done in M1.
+- M2 (Southbridge Street) DONE 2026-11-07. New area SouthbridgeStreet
+  (index 7), east of Kelley Square: chain is now Worcester Common <->
+  Portland Street <-> Market <-> Canal <-> Kelley Square <->
+  Southbridge Street. kWorldAreas 7->8, kWorldChunks 28->32, visits[8],
+  visited mask 255. Miss Ramen at (-5,-2), Hurricane Betty's at (5,-2),
+  with nearMissRamen/nearHurricaneBettys helpers (radius 2). worldText
+  names both establishments and prints the exact slogan SAVING THE WORLD
+  ONE BOWL AT A TIME. RTWORLD is now version 4; v2/v3 records migrate with
+  Southbridge Street unvisited. Map: route Market->Southbridge is 39
+  units (walk ~16s, scooter ~8s); drawMap shows 8 markers. New suite
+  tests/historical_landmarks_tests.cpp. Regression: the first full run went
+  61/63 red (world SEGFAULT + winter visits assertion), both fixed: a
+  pre-existing latent out-of-bounds read in worldText (kWorldShops has 8
+  entries but chunk ids run 0-31; fixed with a bounds guard + chunk%8) and
+  the winter soak's always-east direction stranding the party in a
+  Kelley/Southbridge loop, which exposed a real game bug (Silas stands 1.5
+  from Market's east gate and NPC talk outranked gate travel, so every
+  travel press 10:00-16:00 talked to him; fixed in session.h: a player at
+  a gate travels). Rerun 64/64 green (63 + the new public_art suite),
+  checksum 2739 (was 2740: the 8-area world changes the bench's traversal
+  digest; determinism holds, repeats agree, verified across extra runs).
+
+## Not yet built
+
+M3 Miss Ramen exterior, M4 Miss Ramen interior (the "Square to enter"
+interaction is NOT wired yet; M2 only names the spot), M5 Hurricane
+Betty's exterior/interior, M6 local NPCs, M7 historical Easter eggs,
+M8 street connectivity, M9 Worcester Common, M10 Union Station,
+M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,
+M14 additional history, M15 historical map, M16 NPC integration,
+M17 Android build (blocked: no toolchain on this VM, Boss's hand),
+M18 regression, M19 visual validation, M20 local recognition testing
+(Boss's hand).
+
+## Verification levels
+
+Host C++ tests only, as with all prior milestones. JNI/Java/GL wiring is
+UNVERIFIED on device until Boss builds on the Pixel. The drawMap change
+(8 markers, 1.9 spacing) is host-checked by brace/paren balance only.

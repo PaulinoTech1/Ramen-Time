@@ -676,7 +676,7 @@ struct Session {
      world.requireRelease(); return;
     }
     const NpcId near=npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
-    if(near!=NpcId::Count) {
+    if(near!=NpcId::Count && !world.nearGate(i)) { // a player standing at a gate travels; the gate is not a chat spot (Silas stands 1.5 from Market's east gate and used to eat every travel press from 10:00 to 16:00, stranding the party)
      ambientText=std::string(npcDef(near).name)+": "+npcs.talk(near); ambientTextTicks=240;
      world.requireRelease(); return;
     }

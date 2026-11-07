@@ -1,21 +1,23 @@
 #include "gameplay/session.h"
 #include "gameplay/checkpoint.h"
+#include "gameplay/historical_landmarks.h"
 #include <cstdlib>
 #include <iostream>
+#include <sstream>
 namespace {
 long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"world assertion failed: "<<message<<"\n"; std::exit(1); } }
 using Inputs=std::array<ramen::Input,4>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
-std::string record(const std::string& p) { return "RTWORLD 3 "+std::to_string(ramen::mealHash(p))+"\n"+p; }
+std::string record(const std::string& p) { return "RTWORLD 4 "+std::to_string(ramen::mealHash(p))+"\n"+p; }
 void rejects(const std::string& text) { ramen::DistrictWorld w; w.enter(15); const auto before=ramen::saveWorld(w); require(!ramen::loadWorld(text,w),"invalid world rejected"); require(ramen::saveWorld(w)==before,"reject transaction preserves world"); }
 void cache(const ramen::DistrictWorld& w) {
  int high=0,mid=0,low=0,unloaded=0;
- for(int id=0;id<28;id++) {
+ for(int id=0;id<32;id++) {
   const auto l=w.lod[static_cast<std::size_t>(id)]; high+=l==ramen::WorldLod::High; mid+=l==ramen::WorldLod::Mid; low+=l==ramen::WorldLod::Low; unloaded+=l==ramen::WorldLod::Unloaded;
   if(id/4!=static_cast<int>(w.area)) require(l==ramen::WorldLod::Unloaded,"other area detail is unloaded");
  }
- require(high==1 && mid==1 && low==1 && unloaded==25,"bounded high/mid/low/unloaded residency");
+ require(high==1 && mid==1 && low==1 && unloaded==29,"bounded high/mid/low/unloaded residency");
  require(w.details[0].count==8 && w.details[1].count==2,"actual generated high versus reduced mid geometry");
  require(w.details[0].chunk/4==static_cast<int>(w.area) && w.details[1].chunk/4==static_cast<int>(w.area),"no inactive area resource cached");
 }
@@ -36,7 +38,7 @@ ramen::Narrative completed() { ramen::Narrative n; for(int i=0;i<6;i++) { n.emit
 }
 int main() {
  using namespace ramen;
- require(validWorldDefinitions() && kAreas.size()==7 && kAreas[0].east==AreaId::Canal && kAreas[1].west==AreaId::Market && kAreas[1].east==AreaId::KelleySquare && kAreas[2].west==AreaId::Canal && kAreas[4].west==AreaId::WorcesterCommon && kAreas[3].east==AreaId::PortlandStreet && kAreas[5].west==AreaId::Count && kAreas[6].east==AreaId::Count,"seven named areas: the outdoor chain is bidirectional and the Technocopia interiors have no street gates");
+ require(validWorldDefinitions() && kAreas.size()==8 && kAreas[0].east==AreaId::Canal && kAreas[1].west==AreaId::Market && kAreas[1].east==AreaId::KelleySquare && kAreas[2].west==AreaId::Canal && kAreas[2].east==AreaId::SouthbridgeStreet && kAreas[7].west==AreaId::KelleySquare && kAreas[7].east==AreaId::Count && kAreas[4].west==AreaId::WorcesterCommon && kAreas[3].east==AreaId::PortlandStreet && kAreas[5].west==AreaId::Count && kAreas[6].east==AreaId::Count,"eight named areas: the outdoor chain is bidirectional and the Technocopia interiors have no street gates");
  for(const auto* name:kWorldShops) require(std::string(name).find("Ramen")!=std::string::npos,"all commercial storefronts fictional ramen shops");
  bool bayState=false; for(const auto* name:kWorldShops) if(std::string(name)=="Bay State Ramen and Soup Room") bayState=true;
  require(bayState,"Boss's example shop is on the street");
@@ -64,13 +66,35 @@ int main() {
  walkToGate(w,3,-1); cross(w,3); require(w.area==AreaId::Market && w.visits[0]==2,"fourth player returns party to Market"); cache(w);
  // Held confirmation through a boundary/restore cannot bounce the group.
  walkToGate(w); cross(w); w.walkers[0]={-6.5f,0}; in=idle(); in[0].interact=true; for(int t=0;t<100;t++) w.step(in,15); require(w.area==AreaId::Canal,"held travel button never retriggers"); cross(w); require(w.area==AreaId::Market,"release then confirm permits return");
+ // Southbridge Street (Historical Worcester M2): east of Kelley Square.
+ walkToGate(w); cross(w); require(w.area==AreaId::Canal,"Market to Canal again");
+ walkToGate(w); cross(w); require(w.area==AreaId::KelleySquare,"Canal to Kelley Square");
+ walkToGate(w); cross(w); require(w.area==AreaId::SouthbridgeStreet && w.visited==135 && w.visits[7]==1,"Kelley Square to Southbridge Street with persistent visit");
+ const auto southText=worldText(w,15);
+ require(southText.find("Miss Ramen")!=std::string::npos && southText.find("Hurricane Betty's")!=std::string::npos,"Southbridge text names both establishments");
+ require(southText.find(kHurricaneBettysSlogan)!=std::string::npos,"the Betty's slogan is exact on the street");
+ w.walkers[0]={-5.f,-2.f}; require(w.nearMissRamen(0) && !w.nearHurricaneBettys(0),"Miss Ramen spot is the west side");
+ w.walkers[0]={5.f,-2.f}; require(w.nearHurricaneBettys(0) && !w.nearMissRamen(0),"Hurricane Betty's spot is the east side");
+ w.walkers[0]={0,0}; require(!w.nearMissRamen(0) && !w.nearHurricaneBettys(0),"mid-street is neither establishment");
+ walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::KelleySquare,"Southbridge Street returns west to Kelley Square");
+ walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::Canal,"Kelley Square returns west to Canal");
+ walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::Market,"Canal returns west to Market");
+ // A v3 record (seven visit counts) migrates: Southbridge starts unvisited.
+ {
+  std::ostringstream v3p; v3p.imbue(std::locale::classic()); v3p<<std::setprecision(std::numeric_limits<float>::max_digits10);
+  v3p<<"1 1 3 1 1 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(const auto& p:old.walkers) v3p<<' '<<p.x<<' '<<p.z; for(int i=0;i<4;i++) v3p<<" 1";
+  const auto v3="RTWORLD 3 "+std::to_string(mealHash(v3p.str()))+"\n"+v3p.str();
+  DistrictWorld migrated; require(loadWorld(v3,migrated),"a v3 world record still loads");
+  require(migrated.area==AreaId::Canal && migrated.visits[7]==0 && (migrated.visited&128u)==0,"v3 migration leaves Southbridge Street unvisited");
+  require(saveWorld(migrated).rfind("RTWORLD 4 ",0)==0,"a migrated world re-saves as version 4");
+ }
  const auto saved=saveWorld(w); DistrictWorld restored; require(loadWorld(saved,restored) && saveWorld(restored)==saved,"area positions visits roundtrip"); cache(restored);
  const auto worldBefore=saveWorld(restored); restored.unload(); for(const auto& slot:restored.details) require(slot.chunk== -1 && slot.count==0,"detail payload actually evicted"); require(saveWorld(restored)==worldBefore,"eviction never deletes persistent records"); restored.refresh(15); cache(restored);
  for(auto& p:restored.walkers) p={-6,-3}; restored.refresh(15); const int near=restored.details[0].chunk; for(auto& p:restored.walkers) p={6,3}; restored.refresh(15); require(restored.details[0].chunk!=near,"walking focus selects different high-detail chunk"); cache(restored);
- rejects(""); rejects(std::string(1025,'x')); rejects("RTWORLD 4 0\n0");
- for(const char* p:{"2 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","0 1 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 5 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 -1 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 100001 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 8 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 4 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 nan 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 trailing","1 0 1 1 0 0 0"}) rejects(record(p));
+ rejects(""); rejects(std::string(1025,'x')); rejects("RTWORLD 5 0\n0");
+ for(const char* p:{"2 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","0 1 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 5 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 -1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 100001 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 8 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 4 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 nan 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 trailing","1 0 1 1 0 0 0"}) rejects(record(p));
  for(std::size_t i=0;i<saved.size();i++) { auto bad=saved; bad[i]=bad[i]=='8'?'7':'8'; rejects(bad); }
- auto future=saved; future[8]='4'; rejects(future);
+ auto future=saved; future[8]='5'; rejects(future);
  Session fresh; require(!fresh.beginExploration(15),"opening cannot be bypassed"); fresh.opening=MarketOpening::afterOrder(); require(!fresh.beginExploration(15),"live fight cannot be bypassed");
  Session s=ready(); s.story=completed(); s.cat.relationships[1].trust=65; s.cat.customerShared=true; require(s.cat.adopt(1,s.story)==CatResult::Adopted,"adoption fixture"); s.meal.diners[2].tray[1]=1; s.weather.phase=WeatherPhase::Rain; s.weather.wetness=777;
  s.story.talk(); require(!s.beginExploration(15),"cannot drop active customer dialogue"); s.story.close(); s.cat.menuOpen=true; require(!s.beginExploration(15),"cannot drop active cat menu"); s.cat.close();
@@ -96,10 +120,13 @@ int main() {
  for(int t=0;t<100000;t++) {
   rng=rng*1664525u+1013904223u; auto input=idle();
   for(unsigned i=0;i<4;i++) { input[i].x=(rng&(1u<<i))?1.f:-1.f; input[i].z=(rng&(16u<<i))?.7f:-.7f; }
-  if(t%700==0) { const auto& def=kAreas[static_cast<std::size_t>(soak.area)]; const float gx=def.east!=AreaId::Count?def.eastGateX:def.westGateX; soak.walkers[0]={gx,0}; soak.gateCooldown=0; input[0].x=input[0].z=0; input[0].interact=true; }
+  // The soak oscillates Market <-> Canal (direction by area, so the new
+  // Southbridge endpoint cannot strand it in a Kelley/Southbridge loop);
+  // full-chain traversal is covered by the dedicated travel test above.
+  if(t%700==0) { const auto& def=kAreas[static_cast<std::size_t>(soak.area)]; const bool goEast=soak.area==AreaId::Market || soak.area==AreaId::PortlandStreet || soak.area==AreaId::WorcesterCommon; float gx=0; if(goEast && def.east!=AreaId::Count) gx=def.eastGateX; else if(!goEast && def.west!=AreaId::Count) gx=def.westGateX; else gx=def.east!=AreaId::Count?def.eastGateX:def.westGateX; soak.walkers[0]={gx,0}; soak.gateCooldown=0; input[0].x=input[0].z=0; input[0].interact=true; }
   soak.step(input,15); require(validWorld(soak),"soak persistent bounds"); cache(soak);
   if(t%100==0) { DistrictWorld roundtrip; require(loadWorld(saveWorld(soak),roundtrip) && saveWorld(roundtrip)==saveWorld(soak),"soak exact restore and residency rebuild"); }
  }
  require(soak.visits[1]>50,"soak repeatedly traverses connected areas");
- std::cout<<"world checks="<<checks<<" PASS; areas=7, detail slots=2, high props=8, mid props=2; no hardware/FPS measurement\n";
+ std::cout<<"world checks="<<checks<<" PASS; areas=8, detail slots=2, high props=8, mid props=2; no hardware/FPS measurement\n";
 }

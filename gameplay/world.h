@@ -9,23 +9,24 @@ namespace ramen {
 // Extended (comedy directive): Kelley Square south of the Canal, Worcester Common
 // and Portland Street north of the Market, and the Technocopia interiors (lobby
 // and research floor), entered by interaction rather than by a street gate.
-enum class AreaId { Market, Canal, KelleySquare, WorcesterCommon, PortlandStreet, TechnocopiaLobby, TechnocopiaResearch, Count };
+enum class AreaId { Market, Canal, KelleySquare, WorcesterCommon, PortlandStreet, TechnocopiaLobby, TechnocopiaResearch, SouthbridgeStreet, Count };
 enum class WorldLod { Unloaded, Low, Mid, High };
-inline constexpr int kWorldAreas=7,kChunksPerArea=4,kWorldChunks=28,kDetailSlots=2;
+inline constexpr int kWorldAreas=8,kChunksPerArea=4,kWorldChunks=32,kDetailSlots=2;
 // Outdoor chain (west to east): Worcester Common <-> Portland Street <-> Market
-// <-> Canal <-> Kelley Square. Each outdoor area has a west and an east gate;
+// <-> Canal <-> Kelley Square <-> Southbridge Street. Each outdoor area has a west and an east gate;
 // an endpoint has AreaId::Count on that side. The Technocopia interiors have
 // no street gates: the lobby is entered from Portland Street and the research
 // floor is reached by the elevator from the lobby.
 struct AreaDefinition { AreaId id; const char* name; AreaId west; AreaId east; float westGateX; float eastGateX; };
-inline constexpr std::array<AreaDefinition,7> kAreas{{
+inline constexpr std::array<AreaDefinition,8> kAreas{{
  {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.5f,6.5f},
  {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.5f,6.5f},
- {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::Count,-6.5f,0.f},
+ {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::SouthbridgeStreet,-6.5f,6.5f},
  {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::Count,AreaId::PortlandStreet,0.f,6.5f},
  {AreaId::PortlandStreet,"Portland Street - Union Station link, Technocopia",AreaId::WorcesterCommon,AreaId::Market,-6.5f,6.5f},
  {AreaId::TechnocopiaLobby,"Technocopia Lobby - 44 Portland Street, ground floor",AreaId::Count,AreaId::Count,0.f,0.f},
- {AreaId::TechnocopiaResearch,"Technocopia Ramen Research - Floor 6",AreaId::Count,AreaId::Count,0.f,0.f}
+ {AreaId::TechnocopiaResearch,"Technocopia Ramen Research - Floor 6",AreaId::Count,AreaId::Count,0.f,0.f},
+ {AreaId::SouthbridgeStreet,"Southbridge Street - Miss Ramen and Hurricane Betty's",AreaId::KelleySquare,AreaId::Count,-6.5f,0.f}
 }};
 inline constexpr std::array<const char*,8> kWorldShops{{
  "Worcester Public Ramen Market","Kuru Kuru Ramen","BirchTree Ramen Broth Company","George's Coney Ramen",
@@ -57,6 +58,11 @@ inline constexpr float kGlassGardenX=5.f,kGlassGardenZ=2.f;
 inline constexpr float kPorkHouseX=-5.f,kPorkHouseZ=-2.f;
 inline constexpr float kBrothLabX=-5.f,kBrothLabZ=-2.f;
 inline constexpr float kTruffleHouseX=-5.f,kTruffleHouseZ=2.f;
+// Miss Ramen (Historical Worcester M2): west side of Southbridge Street,
+// the 1948 Worcester Lunch Car #812 homage. Hurricane Betty's: east side,
+// the only commercial establishment that does not sell ramen.
+inline constexpr float kMissRamenX=-5.f,kMissRamenZ=-2.f;
+inline constexpr float kHurricaneBettysX=5.f,kHurricaneBettysZ=-2.f;
 struct WorldLandmark { const char* name; const char* blurb; };
 inline constexpr std::array<WorldLandmark,7> kWorldLandmarks{{
  {"Great Bowl Valley","the valley neighborhood, where the broth runs deep"},
@@ -70,9 +76,9 @@ inline constexpr std::array<WorldLandmark,7> kWorldLandmarks{{
 // gameplay hook, not a mechanic yet. The Chashu Collective was named once; the duplicate
 // in the request was the same entry twice.
 inline bool validWorldDefinitions() {
- for(int i=0;i<7;i++) { const auto& a=kAreas[static_cast<std::size_t>(i)]; if(static_cast<int>(a.id)!=i || !a.name || !*a.name) return false; }
+ for(int i=0;i<8;i++) { const auto& a=kAreas[static_cast<std::size_t>(i)]; if(static_cast<int>(a.id)!=i || !a.name || !*a.name) return false; }
  // The outdoor chain is bidirectional: every west/east link is reciprocated.
- for(int i=0;i<7;i++) { const auto& a=kAreas[static_cast<std::size_t>(i)];
+ for(int i=0;i<8;i++) { const auto& a=kAreas[static_cast<std::size_t>(i)];
   if(a.west!=AreaId::Count) { const auto& w=kAreas[static_cast<std::size_t>(a.west)]; if(w.east!=a.id || a.westGateX>=0) return false; }
   if(a.east!=AreaId::Count) { const auto& e=kAreas[static_cast<std::size_t>(a.east)]; if(e.west!=a.id || a.eastGateX<=0) return false; }
   if(a.west==AreaId::Count && a.westGateX!=0.f) return false;
@@ -87,7 +93,7 @@ struct WorldProp { float x{},y{},z{},sx{},sy{},sz{},r{},g{},b{}; };
 struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; std::array<WorldProp,8> props{}; };
 struct DistrictWorld {
  bool exploring{}; AreaId area{AreaId::Market}; unsigned visited{1};
- std::array<int,7> visits{{1,0,0,0,0,0,0}};
+ std::array<int,8> visits{{1,0,0,0,0,0,0,0}};
  std::array<WorldWalker,4> walkers{};
  // Scooters (one per player, owned from the opening). No cars exist in
  // Ramen Time; scooters are the fast travel. See gameplay/scooter.h.
@@ -189,6 +195,21 @@ struct DistrictWorld {
   const float dx=p.x-kTruffleHouseX,dz=p.z-kTruffleHouseZ;
   return dx*dx+dz*dz<=4.f;
  }
+ // Miss Ramen: Southbridge Street only, radius 2. The interior arrives in
+ // Historical Worcester M4; M2 only names the spot on the street.
+ bool nearMissRamen(unsigned player) const {
+  if(player>=4 || area!=AreaId::SouthbridgeStreet) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kMissRamenX,dz=p.z-kMissRamenZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // Hurricane Betty's: Southbridge Street only, radius 2.
+ bool nearHurricaneBettys(unsigned player) const {
+  if(player>=4 || area!=AreaId::SouthbridgeStreet) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kHurricaneBettysX,dz=p.z-kHurricaneBettysZ;
+  return dx*dx+dz*dz<=4.f;
+ }
  bool travel(unsigned player,unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring || player>=4 || (presence&(1u<<player))==0 || gateCooldown>0) return false;
   const int side=gateSide(player);
@@ -260,8 +281,8 @@ struct DistrictWorld {
 };
 inline bool validWorld(const DistrictWorld& w) {
  const int area=static_cast<int>(w.area);
- if(area<0 || area>=7 || (w.visited&~127u)!=0 || (w.visited&1u)==0 || (w.visited&(1u<<static_cast<unsigned>(area)))==0 || (!w.exploring && area!=0)) return false;
- for(int i=0;i<7;i++) if(w.visits[static_cast<std::size_t>(i)]<0 || w.visits[static_cast<std::size_t>(i)]>100000 || (((w.visited&(1u<<static_cast<unsigned>(i)))!=0)!=(w.visits[static_cast<std::size_t>(i)]>0))) return false;
+ if(area<0 || area>=8 || (w.visited&~255u)!=0 || (w.visited&1u)==0 || (w.visited&(1u<<static_cast<unsigned>(area)))==0 || (!w.exploring && area!=0)) return false;
+ for(int i=0;i<8;i++) if(w.visits[static_cast<std::size_t>(i)]<0 || w.visits[static_cast<std::size_t>(i)]>100000 || (((w.visited&(1u<<static_cast<unsigned>(i)))!=0)!=(w.visits[static_cast<std::size_t>(i)]>0))) return false;
  for(const auto& p:w.walkers) if(!std::isfinite(p.x) || !std::isfinite(p.z) || std::abs(p.x)>7.f || std::abs(p.z)>3.8f) return false;
  for(const auto& s:w.scooters) if(!validScooter(s)) return false;
  if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding) return false;
@@ -269,7 +290,7 @@ inline bool validWorld(const DistrictWorld& w) {
 }
 inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false,bool portlandLiberated=false,bool commonLiberated=false,bool titanLiberated=false,bool truffleLiberated=false,bool kelleyLiberated=false) {
  if(!w.exploring) return "Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk after a fight; opening/combat cannot be skipped.";
- std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\nHand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\nLandmarks:\n";
+ std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\nHand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\nLandmarks:\n";
  for(const auto& l:kWorldLandmarks) text+=std::string(" ")+l.name+" - "+l.blurb+"\n";
  const auto& def=kAreas[static_cast<std::size_t>(w.area)];
  if(w.inTechnocopia()) text+=w.area==AreaId::TechnocopiaLobby?"Lobby: reception, directory, elevator (right). Exit to Portland Street (left).\n":"Floor 6 research: programming, chemistry, electronics, fabrication, tasting. Elevator (right) returns to the lobby.\n";
@@ -281,37 +302,42 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::PortlandStreet) { text+="Technocopia entrance (44 Portland Street): Square at the building to enter the lobby.\n"; text+=portlandLiberated?"Ledger office (west): quiet now. The Census Hen is beaten and this restaurant is liberated.\n":"Ledger office (west): the Census Hen audits every bowl here. Square to challenge it.\n"; }
   if(w.area==AreaId::KelleySquare) { text+="The Stuggle Brother wanders here on afternoons. Listen for the shout.\n"; text+=kelleyLiberated?"Pork house (west): quiet now. The Chashu Emperor is beaten and this pork house is liberated.\n":"Pork house (west): the Chashu Emperor rules the pork house here. Square to challenge it.\n"; }
   if(w.area==AreaId::WorcesterCommon) { text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n"; text+=commonLiberated?"Glass garden (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":"Glass garden (east): Glassbeak refracts the Common here. Square to challenge it.\n"; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Square to challenge it.\n"; }
+  if(w.area==AreaId::SouthbridgeStreet) { text+="Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME.\n"; }
  }
  text+="Left stick / lower-left touch: walk. Cross/R1 / right-half tap at gate: move whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nDetail: high1 / mid1 / low1 / unloaded5; two detail slots, no other area geometry resident.\nNearest fictional ramen shop: ";
- for(const auto& slot:w.details) if(slot.lod==WorldLod::High) text+=kWorldShops[static_cast<std::size_t>(slot.chunk)];
+ for(const auto& slot:w.details) if(slot.lod==WorldLod::High && slot.chunk>=0 && slot.chunk<kWorldChunks) text+=kWorldShops[static_cast<std::size_t>(slot.chunk%8)]; // the 8 shops cycle across the 32 chunks; Market/Canal keep their original mapping. (A pre-existing latent OOB: chunk ids run to 31 but the shop list has 8 entries. It only fired once a worldText call happened outside Market/Canal, which Historical Worcester M2 did first.)
  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) text+="\n"+playerLabel(i)+(w.nearGate(i)?" AT GATE - Cross to travel":" walking");
  return text;
 }
 inline std::string saveWorld(const DistrictWorld& w) {
  std::ostringstream s; s.imbue(std::locale::classic()); s<<std::setprecision(std::numeric_limits<float>::max_digits10);
- s<<(w.exploring?1:0)<<' '<<static_cast<int>(w.area)<<' '<<w.visited; for(int i=0;i<7;i++) s<<' '<<w.visits[static_cast<std::size_t>(i)]; for(const auto& p:w.walkers) s<<' '<<p.x<<' '<<p.z;
+ s<<(w.exploring?1:0)<<' '<<static_cast<int>(w.area)<<' '<<w.visited; for(int i=0;i<8;i++) s<<' '<<w.visits[static_cast<std::size_t>(i)]; for(const auto& p:w.walkers) s<<' '<<p.x<<' '<<p.z;
  for(int i=0;i<4;i++) s<<' '<<(w.scooters[static_cast<std::size_t>(i)].owned?1:0);
- const auto payload=s.str(); return "RTWORLD 3 "+std::to_string(mealHash(payload))+"\n"+payload;
+ const auto payload=s.str(); return "RTWORLD 4 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadWorld(const std::string& text,DistrictWorld& destination) {
  if(text.size()>1024) return false; const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream h(text.substr(0,newline)); h.imbue(std::locale::classic()); std::string magic; int version{}; std::uint32_t hash{};
- if(!(h>>magic>>version>>hash) || magic!="RTWORLD" || (version!=1 && version!=2 && version!=3)) return false; h>>std::ws; if(!h.eof()) return false;
+ if(!(h>>magic>>version>>hash) || magic!="RTWORLD" || (version!=1 && version!=2 && version!=3 && version!=4)) return false; h>>std::ws; if(!h.eof()) return false;
  const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic()); DistrictWorld w; int exploring{-1},area{-1};
- if(!(s>>exploring>>area>>w.visited) || exploring<0 || exploring>1 || area<0 || area>6) return false;
+ if(!(s>>exploring>>area>>w.visited) || exploring<0 || exploring>1 || area<0 || area>7) return false;
  w.exploring=exploring==1; w.area=static_cast<AreaId>(area);
  if(version==1) {
   // v1 had two areas (Market, Canal) and two visit counts; the new areas
   // start unvisited. Area ids 0/1 are unchanged.
   if(area>1) return false;
   if(!(s>>w.visits[0]>>w.visits[1])) return false;
-  for(int i=2;i<7;i++) w.visits[static_cast<std::size_t>(i)]=0;
- } else {
+  for(int i=2;i<8;i++) w.visits[static_cast<std::size_t>(i)]=0;
+ } else if(version==2 || version==3) {
+  // v2/v3 had seven areas; Southbridge Street (index 7) starts unvisited.
   for(int i=0;i<7;i++) if(!(s>>w.visits[static_cast<std::size_t>(i)])) return false;
+  w.visits[7]=0;
+ } else {
+  for(int i=0;i<8;i++) if(!(s>>w.visits[static_cast<std::size_t>(i)])) return false;
  }
  for(auto& p:w.walkers) if(!(s>>p.x>>p.z)) return false;
- if(version==3) {
+ if(version>=3) {
   // Scooter ownership persists; riding and velocity are transient (a load
   // always starts dismounted, which is the safe default).
   for(int i=0;i<4;i++) { int owned{-1}; if(!(s>>owned) || owned<0 || owned>1) return false; w.scooters[static_cast<std::size_t>(i)].owned=owned==1; w.scooters[static_cast<std::size_t>(i)].riding=false; w.scooters[static_cast<std::size_t>(i)].vx=0; w.scooters[static_cast<std::size_t>(i)].vz=0; }

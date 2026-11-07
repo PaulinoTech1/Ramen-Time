@@ -88,16 +88,16 @@ int main() {
   w.returnMarket();
   require(!w.scooters[1].riding && !w.exploring,"returning to the counter dismounts");
  }
- // --- RTWORLD 3: scooter ownership persists, riding does not ---
+ // --- RTWORLD 4: scooter ownership persists, riding does not ---
  {
   DistrictWorld w; w.enter(15);
   w.step(idle(),15); // clear the post-enter input hold so the press is an edge
   auto in=idle(); in[0].dodge=true; w.step(in,15);
   require(w.scooters[0].riding,"riding before save");
   const auto saved=saveWorld(w);
-  require(saved.rfind("RTWORLD 3 ",0)==0,"the world record is version 3");
+  require(saved.rfind("RTWORLD 4 ",0)==0,"the world record is version 4");
   DistrictWorld restored;
-  require(loadWorld(saved,restored) && saveWorld(restored)==saved,"RTWORLD 3 roundtrip is exact");
+  require(loadWorld(saved,restored) && saveWorld(restored)==saved,"RTWORLD 4 roundtrip is exact");
   require(restored.scooters[0].owned && !restored.scooters[0].riding,"ownership persists, riding resets on load");
   require(validWorld(restored),"the restored world with scooters is valid");
   // A v2 record (no scooter flags) migrates with scooters owned.

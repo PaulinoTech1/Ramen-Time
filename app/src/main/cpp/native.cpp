@@ -216,10 +216,10 @@ void drawCounter(const ramen::Restaurant& r,unsigned presence) {
 namespace {
 void drawMap() { // the world map schematic (M12): a row of area boxes, west to east, plus the Technocopia interiors below
  const auto& world=session.world; const auto& progress=session.bossProgress;
- static constexpr ramen::AreaId order[7]={ramen::AreaId::WorcesterCommon,ramen::AreaId::PortlandStreet,ramen::AreaId::Market,ramen::AreaId::Canal,ramen::AreaId::KelleySquare,ramen::AreaId::TechnocopiaLobby,ramen::AreaId::TechnocopiaResearch};
+ static constexpr ramen::AreaId order[8]={ramen::AreaId::WorcesterCommon,ramen::AreaId::PortlandStreet,ramen::AreaId::Market,ramen::AreaId::Canal,ramen::AreaId::KelleySquare,ramen::AreaId::SouthbridgeStreet,ramen::AreaId::TechnocopiaLobby,ramen::AreaId::TechnocopiaResearch};
  box(0,-.22f,0,8,.2f,6,.25f,.27f,.29f);
- for(int i=0;i<7;i++) {
-  const auto id=order[i]; const float x=-6.6f+2.2f*static_cast<float>(i); const float z=id==ramen::AreaId::TechnocopiaLobby||id==ramen::AreaId::TechnocopiaResearch?2.5f:-1.f;
+ for(int i=0;i<8;i++) {
+  const auto id=order[i]; const float x=-6.6f+1.9f*static_cast<float>(i); const float z=id==ramen::AreaId::TechnocopiaLobby||id==ramen::AreaId::TechnocopiaResearch?2.5f:-1.f;
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0; const bool current=world.area==id; const bool dest=session.map.destination==id;
   box(x,current?.5f:.25f,z,1,.5f,1,visited?.2f:.08f,visited?.68f:.1f,visited?.95f:.12f); // visited areas are blue, unvisited are dark
   if(current) box(x,1.1f,z,.3f,.3f,.3f,1,1,1); // the player is a white marker above the current area

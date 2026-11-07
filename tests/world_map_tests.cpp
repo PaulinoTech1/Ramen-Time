@@ -46,6 +46,15 @@ int main() {
   require(near(t.distance,13+2+2),"the Market-to-Floor-6 route is 17 units");
   const auto same=mapRoute(AreaId::Canal,AreaId::Canal);
   require(same.path.size()==1 && near(same.distance,0),"a route to the current area is empty");
+  // Southbridge Street (Historical Worcester M2): east of Kelley Square.
+  float e=0;
+  require(mapEdge(AreaId::KelleySquare,AreaId::SouthbridgeStreet,e) && near(e,13),"Kelley Square and Southbridge Street are joined by an outdoor edge (13 units)");
+  require(!mapEdge(AreaId::Market,AreaId::SouthbridgeStreet,e),"Market and Southbridge Street are not directly joined");
+  const auto s=mapRoute(AreaId::Market,AreaId::SouthbridgeStreet);
+  require(s.path.size()==4 && s.path[1]==AreaId::Canal && s.path[2]==AreaId::KelleySquare && s.path[3]==AreaId::SouthbridgeStreet,"the Market-to-Southbridge route goes via the Canal and Kelley Square");
+  require(near(s.distance,39),"the Market-to-Southbridge route is 39 units");
+  require(near(s.walkSeconds,39/2.4f,0.01f),"walking 39 units takes 39/2.4 seconds");
+  require(near(s.scooterSeconds,39/4.8f,0.01f),"a scooter halves the Southbridge walk");
  }
  // --- Discovery: unvisited areas hide their names; undiscovered bosses hide entirely; Susano hides ---
  {
