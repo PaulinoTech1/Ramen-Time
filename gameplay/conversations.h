@@ -4,12 +4,49 @@ namespace ramen {
 enum class NpcSpeaker { Cook, Mira, Eli, Tess, Bram, EmptyReading, Count };
 inline constexpr int kChatSpeakers=6;
 inline constexpr std::array<const char*,6> kChatNames{{"Steam Lantern cook","Mira","Eli","Tess - bowl runner","Bram - noodle porter","The clean floor panel"}};
+// Speech bubbles: every speaker has a distinct visual voice (glyph + color) and a
+// distinct noise cue (blip pitch + length), so a conversation is recognizable by
+// sight and by sound before a word is read. Tones describe how the line is
+// delivered; the Android HUD styles the bubble from the tone tag.
+enum class BubbleTone { Neutral, Excited, Shout, Whisper, Laugh, Thoughtful };
+struct BubbleStyle { const char* glyph; const char* colorHex; float r,g,b; int cueHz; int cueMs; };
+inline constexpr std::array<BubbleStyle,6> kChatBubbleStyles{{
+ {"🍜","#FFD24A",1.f,.82f,.29f,660,90},  // Cook: warm gold, mid blip
+ {"✨","#7FD4FF",.5f,.83f,1.f,880,70},   // Mira: bright blue, high quick blip
+ {"📖","#B8E986",.72f,.91f,.52f,520,80}, // Eli: green, low blip
+ {"🏃","#FF9E6B",1.f,.62f,.42f,740,60},  // Tess: orange, fastest blip
+ {"🥾","#C9A0FF",.79f,.63f,1.f,440,100}, // Bram: purple, low slow blip
+ {"🌫","#9AA5B1",.6f,.65f,.7f,330,120},  // Empty panel: grey, lowest blip
+}};
+// NPC profiles: who they are when nobody is talking to them. Home, routine,
+// and one quirk each, so no two NPCs are interchangeable. The renderer draws
+// each conversation actor in their bubble color (see native.cpp).
+struct NpcProfile { const char* home; const char* schedule; const char* quirk; };
+inline constexpr std::array<NpcProfile,6> kNpcProfiles{{
+ {"Steam Lantern counter","first pot at dawn, every morning","judges broth by steam posture"},
+ {"Canal table","winter evenings, after the plant watering","remembers books she never finished"},
+ {"Canal table","winter evenings, after the plant watering","rehearses greetings, then says hello"},
+ {"Market, bowl route","lunch rush, 508 to the door","labels even the empty bowls"},
+ {"Canal towpath","morning route, Kelley Square to Polar Park","counts noodles; they refuse the census"},
+ {"the clean floor panel","after the fortune teller leaves","nobody is here"},
+}};
+inline constexpr std::array<std::array<BubbleTone,3>,6> kChatTones{{
+ {{BubbleTone::Neutral,BubbleTone::Laugh,BubbleTone::Thoughtful}},
+ {{BubbleTone::Thoughtful,BubbleTone::Excited,BubbleTone::Neutral}},
+ {{BubbleTone::Laugh,BubbleTone::Neutral,BubbleTone::Thoughtful}},
+ {{BubbleTone::Excited,BubbleTone::Laugh,BubbleTone::Neutral}},
+ {{BubbleTone::Thoughtful,BubbleTone::Laugh,BubbleTone::Excited}},
+ {{BubbleTone::Whisper,BubbleTone::Whisper,BubbleTone::Whisper}},
+}};
+inline const char* bubbleToneName(BubbleTone t) {
+ switch(t) { case BubbleTone::Excited: return "EXCITED"; case BubbleTone::Shout: return "SHOUT"; case BubbleTone::Whisper: return "WHISPER"; case BubbleTone::Laugh: return "LAUGH"; case BubbleTone::Thoughtful: return "THOUGHTFUL"; default: return "NEUTRAL"; }
+}
 inline constexpr std::array<std::array<const char*,3>,6> kChatLines{{
- {{"COOK: Every shop sells ramen. Competition is mostly about whose steam has the best posture.","COOK: Take your time with a warm bowl. The chicken never does, which explains a great deal.","COOK: A separate bowl means separate ingredients. The animal menu is make-believe, not our human broth."}},
- {{"MIRA: Eli remembered the book I couldn't finish. Then he admitted he couldn't finish it either.","MIRA: We can share a table without agreeing about every topping. A useful discovery.","MIRA: Some evenings are just washing up and making room. I like those too."}},
+ {{"COOK: Every shop in Woostah sells ramen. Competition is mostly about whose steam has the best posture.","COOK: Take your time with a warm bowl. The chicken never does, which explains a great deal.","COOK: A separate bowl means separate ingredients. The animal menu is make-believe, not our human broth."}},
+ {{"MIRA: Eli remembered the book I couldn't finish. Then he admitted he couldn't finish it either.","MIRA: We can share a table on Shrewsbury Ramen Street without agreeing about every topping. A useful discovery.","MIRA: Some evenings are just washing up and making room. I like those too."}},
  {{"ELI: I used to rehearse clever greetings. Hello turned out to work surprisingly well.","ELI: The plant is doing better. We stopped giving it advice and moved it toward the window.","ELI: Two people can carry a conversation. Neither needs to win it."}},
- {{"TESS: Bowl delivery. Fragile cargo, powerful soup opinions.","TESS: I label the empty bowls too. Otherwise somebody asks what flavor the silence is.","TESS: If you need a quiet minute, the courtyard has room. I can carry these myself."}},
- {{"BRAM: The canal is buried, the ramen is everywhere, and my route is mostly remembering which way I came.","BRAM: I tried counting noodle lengths. The noodles refused to hold still for the census.","BRAM: Some days a familiar street and a warm meal are enough of a plan."}},
+ {{"TESS: Bowl delivery across Woostah. Fragile cargo, powerful soup opinions.","TESS: I label the empty bowls too. Otherwise somebody asks what flavor the silence is.","TESS: If you need a quiet minute, the courtyard has room. I can carry these myself. The 508 lunch rush starts at noon, so take it now."}},
+ {{"BRAM: The canal is buried, the ramen is everywhere, and my route is mostly remembering which way I came. Kelley Ramen Square to Polar Ramen Park and back.","BRAM: I tried counting noodle lengths. The noodles refused to hold still for the census.","BRAM: Some days a familiar street and a warm meal are enough of a plan."}},
  {{"The woman has moved on. The floor panel is clean again.","There is nobody here offering another reading.","Only an empty floor panel remains. The street carries on."}}
 }};
 // Repeatable ambient lines use Narrative's existing one-page talk/acknowledgement input protocol.
@@ -63,9 +100,36 @@ struct NpcChats {
   turn.step(neutral,presence);
  }
 };
+inline BubbleTone chatTone(int speaker,int variant) {
+ if(speaker<0 || speaker>=6 || variant<0 || variant>=3) return BubbleTone::Neutral;
+ return kChatTones[static_cast<std::size_t>(speaker)][static_cast<std::size_t>(variant)];
+}
+inline int chatCueHz(const NpcChats& c) {
+ if(!c.active() || c.speaker<0 || c.speaker>=6) return 0;
+ return kChatBubbleStyles[static_cast<std::size_t>(c.speaker)].cueHz;
+}
+inline int chatCueMs(const NpcChats& c) {
+ if(!c.active() || c.speaker<0 || c.speaker>=6) return 0;
+ return kChatBubbleStyles[static_cast<std::size_t>(c.speaker)].cueMs;
+}
+// One profile line per distinct NPC standing near any present player, so the
+// district text names who is actually there instead of a generic crowd.
+inline std::string nearbyProfiles(const NpcChats& c,const DistrictWorld& w,unsigned presence,bool romanceMet,bool alreadyRead) {
+ std::string out; bool seen[6]{};
+ for(unsigned i=0;i<4;i++) {
+  if((presence&(1u<<i))==0) continue;
+  const int id=c.nearby(w,i,romanceMet);
+  if(id<0 || id>=6 || seen[id] || (id==5 && !alreadyRead)) continue;
+  seen[id]=true;
+  const auto& p=kNpcProfiles[static_cast<std::size_t>(id)];
+  out+=std::string("Nearby: ")+kChatNames[static_cast<std::size_t>(id)]+" | "+p.home+" | "+p.schedule+" | "+p.quirk+"\n";
+ }
+ return out;
+}
 inline std::string chatText(const NpcChats& c) {
  if(!c.active()) return "";
- std::string text=std::string("CONVERSATION | ")+kChatNames[static_cast<std::size_t>(c.speaker)]+" | started by P"+std::to_string(c.initiator+1)+"\n"+kChatLines[static_cast<std::size_t>(c.speaker)][static_cast<std::size_t>(c.variant)]+"\nCross/R1/right-half tap: continue. Any connected player may continue.";
+ const auto& style=kChatBubbleStyles[static_cast<std::size_t>(c.speaker)];
+ std::string text=std::string("CONVERSATION | ")+kChatNames[static_cast<std::size_t>(c.speaker)]+" | "+style.colorHex+" | started by P"+std::to_string(c.initiator+1)+"\n["+bubbleToneName(chatTone(c.speaker,c.variant))+"] "+style.glyph+" "+kChatLines[static_cast<std::size_t>(c.speaker)][static_cast<std::size_t>(c.variant)]+"\nCross/R1/right-half tap: continue. Any connected player may continue.";
  if(c.speaker==0 && c.variant==2) text+=std::string("\n")+kCatSafetyNotice; return text;
 }
 inline std::string saveChats(const NpcChats& c) {

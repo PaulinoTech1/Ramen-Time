@@ -9,6 +9,8 @@
 #include "fortune.h"
 #include "conversations.h"
 #include "progression.h"
+#include "quests.h"
+#include "hospital.h"
 namespace ramen {
 // A fight is over when the final phase is beaten or every present player is down.
 inline bool fightOver(const Arena& a) {
@@ -19,7 +21,7 @@ inline bool fightOver(const Arena& a) {
 }
 // Game flow: guided Market opening (arrival can be skipped) -> fight -> after the fight, the ramen counter loop.
 struct Session {
- MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress;
+ MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital;
  void beginProgressRestore() { progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
@@ -30,6 +32,8 @@ struct Session {
  // The counter is never reachable during the opening or while a fight is still in progress.
  void prepareFortuneRestore() { fortune.campaign=false; } // restore transaction only; no gameplay frame runs here
  void beginFortuneRestore() { fortune=FortuneEncounter::mainStory(); }
+ void beginQuestRestore() { quests=QuestLog{}; }
+ void beginHospitalRestore() { hospital=HospitalVisitor{}; }
  void beginChatRestore() { chats=NpcChats{}; chats.close(); }
  bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.progress.active) return false; return chats.request(world,presence&15u,winter.progress.stage>0,fortune.complete()); }
  bool encounterEnded() const { return fightOver(arena) || progress.result!=RunResult::Active; }
@@ -48,7 +52,15 @@ struct Session {
  void beginWeatherRestore() { weather=Weather{}; }
  void beginCatRestore() { cat=MarketCat{}; }
  bool openCat() { if(progress.shopOpen || fortuneBlocking() || chats.active() || !meal.counterOpen || !counterAllowed()) return false; if(cat.menuOpen) { cat.close(); meal.requireRelease(); story.requireRelease(); return true; } return cat.open(story); }
- bool openCounter() { if(progress.shopOpen || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit); } return true; }
+ bool openCounter() { if(progress.shopOpen || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit);
+  // Solo Bowl (Quest 01): each counter opening is one observed day. The quest
+  // log mirrors the visitor's stage; the achievement unlocks exactly once,
+  // on the visit the order changes, with no combat reward attached.
+  const bool changed=hospital.observeCounterVisit();
+  if(hospital.observations>0) quests.discover(0);
+  if(hospital.stage==HospitalStage::Routine) quests.activate(0);
+  if(changed) { quests.unlockAchievement(0); quests.complete(0,3); }
+ } return true; }
  void startHungryFight(unsigned presence) { if(fortuneBlocking()) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); world.returnMarket(); arena=makeOpeningFight(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
  void restartFight(unsigned presence) { if(fortuneBlocking()) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }

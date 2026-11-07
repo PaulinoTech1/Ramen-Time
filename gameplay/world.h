@@ -10,13 +10,27 @@ enum class WorldLod { Unloaded, Low, Mid, High };
 inline constexpr int kWorldAreas=2,kChunksPerArea=4,kWorldChunks=8,kDetailSlots=2;
 struct AreaDefinition { AreaId id; const char* name; AreaId neighbour; float gateX; };
 inline constexpr std::array<AreaDefinition,2> kAreas{{
- {AreaId::Market,"Worcester Public Market",AreaId::Canal,6.5f},
- {AreaId::Canal,"Canal District - Green / Harding link",AreaId::Market,-6.5f}
+ {AreaId::Market,"Worcester Public Ramen Market",AreaId::Canal,6.5f},
+ {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,-6.5f}
 }};
 inline constexpr std::array<const char*,8> kWorldShops{{
- "Steam Lantern Ramen","Market Cloud Ramen","Ajitama Alley Ramen","Tile Hearth Ramen",
- "Towpath Noodle Ramen","Bridge Lantern Ramen","Copper Spoon Ramen","Canal Steam Ramen"
-}}; // invented game storefronts, no actual business names/hours/prices
+ "Worcester Public Ramen Market","Kuru Kuru Ramen","BirchTree Ramen Broth Company","George's Coney Ramen",
+ "Bay State Ramen and Soup Room","Armsby Ramen Abbey","Polar Ramen Park","Union Ramen Station"
+}}; // Real Worcester businesses and places, renamed to sell ramen (Bay State Brewery Tap and Room
+// becomes Bay State Ramen and Soup Room; Kuru Kuru and Chashu already sell ramen). No real
+// hours, prices, or menus. Flying Rhino (closed) and O'Connor's (closure unconfirmed) are left out.
+struct WorldLandmark { const char* name; const char* blurb; };
+inline constexpr std::array<WorldLandmark,7> kWorldLandmarks{{
+ {"Great Bowl Valley","the valley neighborhood, where the broth runs deep"},
+ {"Worcester Broth Center","downtown, where every deal closes over noodles"},
+ {"The Scroll & Bowl Library","traditional ramen shop aesthetics mixed with an archival theme"},
+ {"Venture Slurp","the tech hub, where everyone aggressively slurps noodles while coding"},
+ {"The Chashu Collective","melt-in-your-mouth braised pork belly (chashu); rare bowls, antique chopsticks, vintage ramen merch"},
+ {"Bocado Tare Bar","mix and match small, modular flavor shots for your ramen bowls"},
+ {"Wachusett Stock Yard","cooking stock and live livestock, the same word twice"},
+}}; // Real Worcester places, ramen-ified. Bocado Tare Bar's flavor-shot mixing is a future
+// gameplay hook, not a mechanic yet. The Chashu Collective was named once; the duplicate
+// in the request was the same entry twice.
 inline bool validWorldDefinitions() {
  for(int i=0;i<2;i++) { const auto& a=kAreas[static_cast<std::size_t>(i)]; if(static_cast<int>(a.id)!=i || static_cast<int>(a.neighbour)!=1-i || !a.name || !*a.name) return false; }
  return kAreas[0].gateX>0 && kAreas[1].gateX<0;
@@ -105,11 +119,12 @@ inline bool validWorld(const DistrictWorld& w) {
 }
 inline std::string worldText(const DistrictWorld& w,unsigned presence) {
  if(!w.exploring) return "Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk after a fight; opening/combat cannot be skipped.";
- std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\nHand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south. Not a navigation map.\n";
+ std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\nHand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\nLandmarks:\n";
+ for(const auto& l:kWorldLandmarks) text+=std::string(" ")+l.name+" - "+l.blurb+"\n";
  text+=w.area==AreaId::Market?"Market gate: east/right (cyan). Square / RAMEN COUNTER: return to restaurant.\n":"Return gate: west/left (cyan). Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.\n";
  text+="Left stick / lower-left touch: walk. Cross/R1 / right-half tap at gate: move whole party.\nDetail: high1 / mid1 / low1 / unloaded5; two detail slots, no other area geometry resident.\nNearest fictional ramen shop: ";
  for(const auto& slot:w.details) if(slot.lod==WorldLod::High) text+=kWorldShops[static_cast<std::size_t>(slot.chunk)];
- for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) text+="\nP"+std::to_string(i+1)+(w.nearGate(i)?" AT GATE - Cross to travel":" walking");
+ for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) text+="\n"+playerLabel(i)+(w.nearGate(i)?" AT GATE - Cross to travel":" walking");
  return text;
 }
 inline std::string saveWorld(const DistrictWorld& w) {

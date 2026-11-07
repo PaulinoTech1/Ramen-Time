@@ -1,0 +1,64 @@
+package com.ramentime.game.controllers;
+import android.media.*;
+import android.os.*;
+/**
+ * Synthesized short sound cues, no audio assets: each NPC has a distinct blip
+ * (pitch + length come from the C++ bubble model via GameActivity.chatCue()),
+ * plus a bubble pop and an eating slurp. Everything is generated PCM, so the
+ * game stays offline and asset-free. Errors yield silence, like the music
+ * controller: gameplay never depends on a cue playing.
+ */
+final class CuePlayer {
+ private static final int RATE=22050;
+ private final Handler handler=new Handler(Looper.getMainLooper());
+ private boolean closed;
+
+ /** Pop + the speaker's blip, played when a conversation bubble opens. */
+ void playChatCue(int hz,int ms) {
+  if(hz<=0 || ms<=0) return;
+  play(concat(pop(),tone(hz,ms)));
+ }
+ /** Descending sweep for eating a bowl at the counter. */
+ void playSlurp() { play(sweep(800,300,250)); }
+ /** Single short pop, e.g. a bubble closing. */
+ void playPop() { play(pop()); }
+
+ private short[] pop() { return tone(1200,30); }
+ private short[] tone(int hz,int ms) {
+  int n=Math.max(1,ms*RATE/1000); short[] out=new short[n];
+  for(int i=0;i<n;i++) {
+   double t=(double)i/RATE;
+   double env=Math.min(1.0,i/(0.005*RATE))*(1.0-(double)i/n); // 5ms attack, linear decay
+   out[i]=(short)(Math.sin(2*Math.PI*hz*t)*env*0.4*Short.MAX_VALUE);
+  }
+  return out;
+ }
+ private short[] sweep(int fromHz,int toHz,int ms) {
+  int n=Math.max(1,ms*RATE/1000); short[] out=new short[n]; double phase=0;
+  for(int i=0;i<n;i++) {
+   double frac=(double)i/n, hz=fromHz+(toHz-fromHz)*frac;
+   phase+=2*Math.PI*hz/RATE;
+   double env=Math.min(1.0,i/(0.01*RATE))*(1.0-frac*0.7);
+   out[i]=(short)(Math.sin(phase)*env*0.4*Short.MAX_VALUE);
+  }
+  return out;
+ }
+ private short[] concat(short[] a,short[] b) {
+  short[] out=new short[a.length+b.length];
+  System.arraycopy(a,0,out,0,a.length); System.arraycopy(b,0,out,a.length,b.length);
+  return out;
+ }
+ private void play(short[] pcm) {
+  if(closed || pcm==null || pcm.length==0) return;
+  try {
+   AudioTrack track=new AudioTrack.Builder()
+    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+    .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+    .setBufferSizeInBytes(pcm.length*2).setTransferMode(AudioTrack.MODE_STATIC).build();
+   track.write(pcm,0,pcm.length);
+   track.play();
+   handler.postDelayed(() -> { try { track.stop(); track.release(); } catch(RuntimeException ignored) {} }, pcm.length*1000/RATE+50);
+  } catch(RuntimeException ignored) { /* silence */ }
+ }
+ void close() { closed=true; }
+}

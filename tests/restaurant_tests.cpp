@@ -27,6 +27,7 @@ int main() {
   require(text.find("(fictional)")!=std::string::npos && text.find("noodle tickets")!=std::string::npos,"menu marked fictional with invented currency");
   for(const auto& f:ramen::kMenu) require(text.find(f.name)!=std::string::npos,"menu lists every item");
   require(text.find("$")==std::string::npos,"no real-world prices");
+  require(text.find("Woostah")!=std::string::npos && text.find("508")!=std::string::npos,"counter header names Woostah and the 508");
   for(int a=0;a<ramen::kCounterActions;a++) require(!ramen::actionLabel(r.diners[0],a).empty(),"every action has a label");
  }
  { // Inventory: ordering deducts tickets and adds to the tray; failures change nothing.
@@ -60,7 +61,7 @@ int main() {
   auto a=ramen::makeOpeningFight(); r.applyHunger(a);
   require(a.players[0].health==90 && a.players[0].inventory==9 && a.players[1].health==100 && a.players[1].inventory==12 && a.players[2].inventory==14 && a.players[3].inventory==16,"per-player hunger applied");
   require(ramen::validState(a),"hungry fight passes checkpoint validation");
-  ramen::Arena copy; require(ramen::loadArenaState(ramen::saveArenaState(a),copy) && copy.players[0].health==90 && copy.players[3].inventory==16,"hungry fight checkpoint roundtrip (RTARENA 2 unchanged)");
+  ramen::Arena copy; require(ramen::loadArenaState(ramen::saveArenaState(a),copy) && copy.players[0].health==90 && copy.players[3].inventory==16,"hungry fight checkpoint roundtrip (RTARENA 3)");
  }
  { // Hunger decay: 1 per 600 active ticks, only present players, floored at 0.
   ramen::Restaurant r; r.diners[2].fullness=1;
@@ -108,7 +109,7 @@ int main() {
   { auto a=idle(); a[3].interact=true; tick(s,a,0b0111); tick(s,idle(),0b0111); auto dc=idle(); dc[2].connected=false; dc[2].interact=true; tick(s,dc); tick(s,idle()); auto c=idle(); c[2].cancel=true; c[2].interact=true; tick(s,c); tick(s,idle());
     require(s.meal.counterOpen && s.meal.diners[3].trayCount()==0,"absent/disconnected/cancel inputs ignored"); }
   moveCursor(s,0,ramen::kActionFightAgain); press(s,0);
-  require(!s.meal.counterOpen && !ramen::fightOver(s.arena) && s.arena.boss.phase==1 && s.arena.targetHealth==600 && !s.meal.fightRewarded,"Fight again starts a fresh three-phase fight");
+  require(!s.meal.counterOpen && !ramen::fightOver(s.arena) && s.arena.boss.phase==1 && s.arena.targetHealth==s.arena.phaseMaxHealth && !s.meal.fightRewarded,"Fight again starts a fresh three-phase fight");
   require(s.arena.players[1].inventory==14 && s.arena.players[0].inventory==12 && s.arena.players[0].health==100,"hunger buff applied to the new fight");
   require(!s.openCounter(),"counter closed again while fighting");
   // Leave returns to the finished fight; Square reopens.

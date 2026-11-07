@@ -9,15 +9,17 @@ int main() {
  std::array<Input,4> in{}; in[0].connected=true;
  // Legacy fixture (finalPhase=1) still ends at Phase I.
  { Arena a(true); a.setPresence(1); a.targetHealth=0; a.step(in); check(a.boss.state==BossState::Defeated && a.boss.phase==1); }
- // Phase transition: HP refills to 600, grounded, eggs cleared, event flagged.
- Arena a(true); a.finalPhase=2; a.setPresence(1); a.players[0].x=6; a.players[0].z=4.5f;
+ { // Phase transition: explicit 90-tick transformation; HP refills to the phase max, grounded, eggs cleared, event flagged.
+  Arena a(true); a.finalPhase=2; a.setPresence(1); a.players[0].x=6; a.players[0].z=4.5f;
  a.targetHealth=10; a.eggs[0]={0,-1.9f,0,-12,0,0,true,10}; a.eggs[5]={6,4,0,1,0,0,true,10};
  a.step(in);
- check(a.boss.phase==2 && a.targetHealth==600 && a.boss.height==0 && a.boss.state==BossState::Approach);
+ check(a.boss.state==BossState::Transition && a.boss.phase==2 && a.targetHealth==600 && a.boss.height==0);
  check((a.players[0].events&2048)!=0);
  for(const auto& e:a.eggs) check(!e.active);
+ for(int t=0;t<90;t++) a.step(in);
+ check(a.boss.phase==2 && a.boss.state==BossState::Approach);
  // Phase II defeat ends the fight.
- a.targetHealth=0; a.step(in); check(a.boss.state==BossState::Defeated);
+ a.targetHealth=0; a.step(in); check(a.boss.state==BossState::Defeated); }
  // Danger geometry.
  GoldenChicken b; b.phase=2; b.state=BossState::Execute; b.impact=true; b.x=0; b.z=0;
  b.attack=BossAttack::Scream; check(b.danger(3.9f,0) && !b.danger(4.1f,0) && b.stuns());
@@ -51,8 +53,9 @@ int main() {
      check(s.state!=BossState::Flight && s.height==0);
      if(s.state==BossState::Telegraph) { check(s.attack!=BossAttack::Cluck && s.attack!=BossAttack::Electric && s.attack!=BossAttack::Dive); seen|=1u<<static_cast<unsigned>(s.attack); }
      check(s.x>=-6.5f && s.x<=6.5f && s.z>=-4 && s.z<=4.5f); }
-   check(seen==((1u<<1)|(1u<<4)|(1u<<5)|(1u<<6))); }
- // Winnability sanity: 4 players x 24 eggs x 10 dmg = 960 >= 600 per phase, and refills are unlimited.
- check(4*24*10>=600);
+   check(seen==((1u<<1)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<14))); // + False Phoenix feint
+ }
+ // Winnability sanity: three inventory cycles cover the 4-player scaled phase max (1950); refills are unlimited.
+ check(4*24*10*3>=600+450*3);
  std::cout<<"Phoenix Flower: transition, legacy fixture, scream stun/dodge, telegraphed teleport, burnt egg, seeded 20000-tick determinism/bounds/attack set PASS ("<<checks<<" checks)\n";
 }

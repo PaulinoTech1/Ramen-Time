@@ -36,6 +36,17 @@ int main() {
  using namespace ramen;
  require(validWorldDefinitions() && kAreas.size()==2 && kAreas[0].neighbour==AreaId::Canal && kAreas[1].neighbour==AreaId::Market,"both named areas exist and connect bidirectionally");
  for(const auto* name:kWorldShops) require(std::string(name).find("Ramen")!=std::string::npos,"all commercial storefronts fictional ramen shops");
+ bool bayState=false; for(const auto* name:kWorldShops) if(std::string(name)=="Bay State Ramen and Soup Room") bayState=true;
+ require(bayState,"Boss's example shop is on the street");
+ DistrictWorld probe; probe.enter(15); const auto probeText=worldText(probe,15);
+ require(probeText.find("Woostah")!=std::string::npos && probeText.find("508")!=std::string::npos,"district signage names Woostah and the 508");
+ require(probeText.find("Worcester Public Ramen Market")!=std::string::npos,"Market area carries its ramen name");
+ require(probeText.find("city of 7 Bowls")!=std::string::npos,"Woostah is the city of 7 Bowls, not Seven Hills");
+ for(const auto& l:kWorldLandmarks) {
+  require(l.name!=nullptr && *l.name && l.blurb!=nullptr && *l.blurb,"every landmark has a name and a blurb");
+  require(probeText.find(l.name)!=std::string::npos,"district text lists every landmark");
+ }
+ require(probeText.find("Bocado Tare Bar")!=std::string::npos && probeText.find("Chashu Collective")!=std::string::npos && probeText.find("Wachusett Stock Yard")!=std::string::npos,"tare bar, chashu collective and stock yard are on the map");
  DistrictWorld w; require(validWorld(w) && !w.exploring && w.area==AreaId::Market,"old-save world defaults Market");
  w.enter(15); cache(w); require(!w.travel(0,15),"no remote teleport without walking to gate");
  const float x=w.walkers[2].x; auto in=idle(); in[2].x=1; for(int t=0;t<60;t++) w.step(in,15);

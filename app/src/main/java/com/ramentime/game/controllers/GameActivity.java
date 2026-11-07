@@ -32,7 +32,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile byte[] restoredFight,restoredOpening;
  private volatile boolean replayOpening,inOpening=true;
  // Phase 9 ramen counter: food tray + hunger, separate RTMEAL 1 record (Bundle/prefs key "meal").
- private volatile byte[] restoredMeal,restoredStory,restoredCat,restoredWeather,restoredWorld,restoredWinter,restoredFortune,restoredChats;
+ private volatile byte[] restoredMeal,restoredStory,restoredCat,restoredWeather,restoredWorld,restoredWinter,restoredFortune,restoredChats,restoredQuests,restoredHospital;
  private volatile byte[] restoredProgress;
  private volatile boolean openSoyRequested,inSoy;
  private native void beginProgressRestore();
@@ -43,11 +43,18 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String progressText(int players);
  private int lastProgressRevision,lastRunResult;
  private MusicController music;
+ private CuePlayer cues;
  private int lastMusicScene=-1;
  private volatile boolean npcChatRequested;
  private native void beginChatRestore();
  private native byte[] saveChats();
  private native boolean restoreChats(byte[] data);
+ private native void beginQuestRestore();
+ private native byte[] saveQuests();
+ private native boolean restoreQuests(byte[] data);
+ private native void beginHospitalRestore();
+ private native byte[] saveHospital();
+ private native boolean restoreHospital(byte[] data);
  private native boolean openNpcChat(int players);
  private volatile boolean inFortune;
  private native void prepareFortuneRestore();
@@ -73,6 +80,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile boolean exploreRequested,exploreRefused,inWorld;
  private native boolean beginExploration(int players);
  private native String worldText(int players);
+ private native int chatCue();
+ private native String playerName(int slot);
  private native byte[] saveWorld();
  private native void beginWorldRestore();
  private native boolean restoreWorld(byte[] data);
@@ -174,12 +183,18 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(restoredChats==null) {
    try { String text=checkpoint.getString("chats",null); if(text!=null) restoredChats=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
    catch(IllegalArgumentException ignored) { restoredChats=null; }
+   try { String text=checkpoint.getString("quests",null); if(text!=null) restoredQuests=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredQuests=null; }
+   try { String text=checkpoint.getString("hospital",null); if(text!=null) restoredHospital=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredHospital=null; }
   }
   if(restoredFight!=null) Arrays.fill(triggerArmed,false);
   paused=saved!=null?saved.getBoolean("paused"):checkpoint.getBoolean("paused",false);
   touchPlayer=saved!=null?saved.getBoolean("touchPlayer"):checkpoint.getBoolean("touchPlayer",false);
   try { music=new MusicController(this); music.scene(false); }
   catch(RuntimeException error) { music=null; android.util.Log.w("RamenMusic","Music initialization unavailable; continuing silently"); }
+  try { cues=new CuePlayer(); }
+  catch(RuntimeException error) { cues=null; }
   controllers=new Controllers(this,this::publish);
   Bundle source=saved!=null?saved:getIntent().getExtras();
   if(source!=null) {
@@ -245,8 +260,32 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void immersiveGame() {
   if(android.os.Build.VERSION.SDK_INT>=30) { WindowInsetsController c=getWindow().getInsetsController(); if(c!=null) { c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); } }
  }
- private void showHud(String text) {
-  hud.setText(text);
+ private void showHud(CharSequence text) {
+  // Speech bubbles: a conversation line carries a [TONE] tag and a #RRGGBB speaker
+  // color in its header (both from the C++ bubble model). Style that one line:
+  // color per speaker, bigger + bold for shouts, smaller + italic for whispers.
+  CharSequence styled=text;
+  try {
+   String s=text==null?"":text.toString();
+   int convo=s.indexOf("CONVERSATION | ");
+   if(convo>=0) {
+    int color=0, hash=s.indexOf('#',convo);
+    if(hash>=0 && hash+7<=s.length()) { try { color=android.graphics.Color.parseColor(s.substring(hash,hash+7)); } catch(IllegalArgumentException ignored) {} }
+    String[] tones={"SHOUT","EXCITED","WHISPER","LAUGH","THOUGHTFUL","NEUTRAL"};
+    for(String tone:tones) {
+     int tag=s.indexOf("["+tone+"]",convo); if(tag<0) continue;
+     int lineEnd=s.indexOf('\n',tag); if(lineEnd<0) lineEnd=s.length();
+     android.text.SpannableStringBuilder b=new android.text.SpannableStringBuilder(s);
+     if(color!=0) b.setSpan(new android.text.style.ForegroundColorSpan(color),tag,lineEnd,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+     if(tone.equals("SHOUT")) { b.setSpan(new android.text.style.RelativeSizeSpan(1.25f),tag,lineEnd,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),tag,lineEnd,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); }
+     else if(tone.equals("WHISPER")) { b.setSpan(new android.text.style.RelativeSizeSpan(0.85f),tag,lineEnd,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.ITALIC),tag,lineEnd,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); }
+     else if(tone.equals("EXCITED")||tone.equals("LAUGH")) b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),tag,lineEnd,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+     else if(tone.equals("THOUGHTFUL")) b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.ITALIC),tag,lineEnd,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+     styled=b; break;
+    }
+   }
+  } catch(RuntimeException ignored) { styled=text; }
+  hud.setText(styled);
   int height=!inFortune && !inCounter && !inSoy && !inWorld && !paused?android.view.ViewGroup.LayoutParams.WRAP_CONTENT:getResources().getDisplayMetrics().heightPixels/2;
   android.view.ViewGroup.LayoutParams params=hudScroll.getLayoutParams(); if(params.height!=height) { params.height=height; hudScroll.setLayoutParams(params); }
   boolean assigned=false; for(int id:controllers.assignments.devices) assigned|=id>=0;
@@ -353,6 +392,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(restoredWinter!=null && !restoreWinter(restoredWinter)) android.util.Log.w("RamenTime","Winter record rejected; using module defaults");
    beginChatRestore();
    if(restoredChats!=null && !restoreChats(restoredChats)) android.util.Log.w("RamenTime","Chat record rejected; using defaults");
+   if(restoredQuests!=null && !restoreQuests(restoredQuests)) android.util.Log.w("RamenTime","Quest record rejected; using defaults");
+   if(restoredHospital!=null && !restoreHospital(restoredHospital)) android.util.Log.w("RamenTime","Hospital record rejected; using defaults");
    restoredChats=null;
    beginFortuneRestore(); // ALWAYS arm the main-story gate, including missing/corrupt/older records.
    if(restoredFortune!=null && !restoreFortune(restoredFortune)) android.util.Log.w("RamenTime","Fortune record rejected; mandatory reading remains pending");
@@ -409,7 +450,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    hudDirty=false;
    final String worldContent=worldText(mask);
    final String label=profileLabel("RAMEN TIME | WALKING DISTRICT"+(paused?" | PAUSED":"")+"\n"+weatherText()+"\n"+worldContent);
-   runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!worldContent.equals(lastWorldContent); showHud(label); if(changed) hudScroll.scrollTo(0,0); lastWorldContent=worldContent; } });
+   runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!worldContent.equals(lastWorldContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } } lastWorldContent=worldContent; } });
   }
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false; counterRefused=false;
@@ -418,34 +459,35 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    text.append("Left stick: choose | Confirm: order/eat | L1: soy sauces | Square: customer | Circle: cat | Triangle: explore");
    if(exploreRefused) text.append("\nExploration needs a completed fight and closed customer/cat dialogue.");
    if(catRefused) text.append("\nCat interaction needs an open counter, the stray to have arrived, and customer dialogue closed.");
-   final String label=profileLabel(text.toString()); runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!counterContent.equals(lastCounterContent); showHud(label); if(changed) hudScroll.scrollTo(0,0); lastCounterContent=counterContent; } });
+   final String label=profileLabel(text.toString()); runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!counterContent.equals(lastCounterContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(counterContent.contains("Ate ") && cues!=null) cues.playSlurp(); } lastCounterContent=counterContent; } });
   }
   else if(!inFortune && !inWorld && !inCounter && inOpening && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
    StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Cross resume / Circle controllers":"")+"\n").append(openingText()).append('\n');
    if(!walkingScene || paused) text.append(snapshot[46]>=3?"Left stick: walk | Confirm: interact":snapshot[46]<1?"Cross or R1 (touch: tap right side): continue | Left stick up/down: choose":"Get to your egg piles! SKIP ARRIVAL is available.");
-   for(int p=0;p<4;p++) if((mask&(1<<p))!=0) text.append(p==0?"\n":" | ").append("P").append(p+1).append(controls[p*10+5]>0?" ready":" DISCONNECTED");
+   for(int p=0;p<4;p++) if((mask&(1<<p))!=0) text.append(p==0?"\n":" | ").append("P").append(p+1).append(" ").append(playerName(p)).append(controls[p*10+5]>0?" ready":" DISCONNECTED");
    final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
   }
   else if(!inFortune && !inWorld && !inOpening && !inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
    StringBuilder text=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Cross resume / Square restart / Circle controllers":(snapshot[44]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[44]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[40])+"\n");
    text.append(weatherText()).append('\n');
-   String[] attacks={"CLUCK: leave ring or dodge at impact","FIRE: leave outlined cone","ELECTRIC EGG: sidestep path / dodge","DIVE: leave marked cross","BLACK-FLAME TELEPORT: leave the purple ring","SCREAM: get out of the big purple ring or dodge (stuns)","BURNT EGG: sidestep the brown path / dodge","PECK: leave the green ring (poison - teammate holds Cross to cure)","GRAB: leave the white ring or get thrown","CHARGE: step off the green line - it may crash into the wall"};
-   String[] stages={"APPROACH","WARNING","ATTACK","RECOVERY","DEFEATED","FLIGHT"};
-   int stage=Math.max(0,Math.min(5,(int)snapshot[42])),attack=Math.max(0,Math.min(9,(int)snapshot[43]));
+   String[] attacks={"CLUCK: leave ring or dodge at impact","FIRE: leave outlined cone","ELECTRIC EGG: sidestep path / dodge","DIVE: leave marked cross","BLACK-FLAME TELEPORT: leave the purple ring","SCREAM: get out of the big purple ring or dodge (stuns)","BURNT EGG: sidestep the brown path / dodge","PECK: leave the green ring (poison - teammate holds Cross to cure)","GRAB: leave the white ring or get thrown","CHARGE: step off the green line - it may crash into the wall","GOLDEN EGG ORBIT: the gold eggs block your throws - wait for the gap","THUNDERCLAP: leave the gold ring, then the second pulse","SCRAMBLE: leave the four marked crosses","ROYAL PECK: it only strikes players who linger close - keep moving","FALSE PHOENIX: the silhouettes lie - watch the real chicken","FLOOR FRENZY: the rings march in sequence - stay off the lit one","SPIRAL PECK: the peck circles - step out of its path","TERRIBLE GEOMETRY: it ricochets off walls - do not stand in its path","PINBALL PECK: it rebounds off the walls, then strikes - watch the bounce"};
+   String[] stages={"APPROACH","WARNING","ATTACK","RECOVERY","DEFEATED","FLIGHT","TRANSITION"};
+   int stage=Math.max(0,Math.min(6,(int)snapshot[42])),attack=Math.max(0,Math.min(18,(int)snapshot[43]));
    if(snapshot[45]==1) text.append("POLTRIUMPH DEFEATED - the chicken becomes ordinary and leaves.\n");
    else if(snapshot[45]==2) text.append("TEAM DOWN - restart fight.\n");
    if(snapshot[45]==1 || snapshot[45]==2) text.append(progressText(mask));
    else if(counterRefused) text.append("The ramen counter opens after the fight.\n");
    else if(stage==5) text.append("FLIGHT - eggs still hit. Square: pick up at any of the eight piles.\n");
    else if(stage==0) text.append("LANDING / APPROACH - keep throwing; Square picks up at any pile.\n");
+   else if(stage==6) text.append("TRANSITION | The chicken is changing. Leave the ring when it bursts.\n");
    else text.append(stages[stage]).append(" | ").append(attacks[attack]).append("\n");
    if(snapshot[45]==1 || snapshot[45]==2) text.append("Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
    if(exploreRefused) text.append("Exploration opens after a fight; finish opening/combat first.\n");
    if(paused) text.append("Move: left stick | Aim: right stick | R1 throw | Circle dodge | Hold/release R2 charge | Square pickup at piles\n");
    for(int p=0;p<4;p++) if((mask&(1<<p))!=0) {
-    text.append("P").append(p+1).append(snapshot[p*10+3]<=0?" DOWN":controls[p*10+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
+    text.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*10+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
     if(snapshot[p*10+6]>0) text.append(" | Charge ").append((int)(snapshot[p*10+6]*100)).append('%');
     if(snapshot[p*10+9]>0) text.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
     text.append('\n');
@@ -493,6 +535,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(restoredChats!=null) return restoredChats;
   return resetRequested?null:saveChats();
  }
+ private byte[] captureQuests() {
+  if(restoredQuests!=null) return restoredQuests;
+  return resetRequested?null:saveQuests();
+ }
+ private byte[] captureHospital() {
+  if(restoredHospital!=null) return restoredHospital;
+  return resetRequested?null:saveHospital();
+ }
  private byte[] captureFortune() {
   if(restoredFortune!=null) return restoredFortune;
   return resetRequested?null:saveFortune();
@@ -513,6 +563,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   byte[] world=captureWorld(); if(world!=null) editor.putString("world",android.util.Base64.encodeToString(world,android.util.Base64.NO_WRAP));
   byte[] winter=captureWinter(); if(winter!=null) editor.putString("winter",android.util.Base64.encodeToString(winter,android.util.Base64.NO_WRAP));
   byte[] chats=captureChats(); if(chats!=null) editor.putString("chats",android.util.Base64.encodeToString(chats,android.util.Base64.NO_WRAP));
+  byte[] quests=captureQuests(); if(quests!=null) editor.putString("quests",android.util.Base64.encodeToString(quests,android.util.Base64.NO_WRAP));
+  byte[] hospital=captureHospital(); if(hospital!=null) editor.putString("hospital",android.util.Base64.encodeToString(hospital,android.util.Base64.NO_WRAP));
   byte[] fortune=captureFortune(); if(fortune!=null) editor.putString("fortune",android.util.Base64.encodeToString(fortune,android.util.Base64.NO_WRAP));
   byte[] progression=restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress(); if(progression!=null) editor.putString("progress",android.util.Base64.encodeToString(progression,android.util.Base64.NO_WRAP));
   boolean stored=editor

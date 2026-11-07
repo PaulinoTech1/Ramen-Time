@@ -11,7 +11,7 @@ constexpr float kStep=1.f/60.f;
 struct Input { float x{},z{},aimX{},aimZ{}; bool fire{},connected{}; bool dodge{},charge{},cancel{},interact{},collect{}; };
 struct Player {
  float x{},z{3.5f},facingX{},facingZ{-1},vx{},vz{};
- int health{100},stunTicks{},poisonDoses{},poisonTicks{},inventory{},chargeTicks{},refillTicks{},reviveTicks{},reviveTarget{-1},reviveProtectionTicks{};
+ int health{100},stunTicks{},poisonDoses{},poisonTicks{},inventory{},chargeTicks{},refillTicks{},reviveTicks{},reviveTarget{-1},reviveProtectionTicks{},stunImmuneTicks{};
  float pickupCooldown{},throwCooldown{};
  float chargeTime{},dodgeTime{},dodgeCooldown{},dodgeX{},dodgeZ{};
  bool charging{},chargeBlocked{};
@@ -32,6 +32,9 @@ struct Arena {
  std::array<ArenaEgg,64> eggs{};
  int targetHealth{100};
  bool combat{}; GoldenChicken boss; int finalPhase{1}; bool poltriumphDefeated{}; std::uint64_t defeatTick{}; // finalPhase: 1 legacy Phase I fixture, 2 adds Phoenix Flower, 3 adds Poltriumph
+ // Multiplayer scaling (latched at fight start): 600 solo, +450 per extra player.
+ int phaseMaxHealth{600}; bool scalingLatched{};
+ int hazardCooldown[4]{}; // per-player ticks until the next ash-hazard damage tick
  std::uint64_t ticks{};
  explicit Arena(bool enableCombat=false):combat(enableCombat) { if(combat) targetHealth=600; for(int p=0;p<4;++p) { players[p].x=pad(p); if(combat) players[p].inventory=12; } }
  static float pad(int p) { return -4.5f+3.f*static_cast<float>(p); }
@@ -51,8 +54,17 @@ struct Arena {
  }
  void step(const std::array<Input,4>& inputs) {
   ++ticks;
+  if(combat && !scalingLatched) {
+   scalingLatched=true;
+   int n=0; for(auto& p:players) if(p.present) ++n;
+   // Latch only a pristine fight (constructor HP 600). Fixtures and loaded
+   // saves that preset targetHealth keep their value; the boss HP then stays
+   // at whatever the fixture or record says.
+   if(targetHealth==600 && n>0) { phaseMaxHealth=600+450*(n-1); targetHealth=phaseMaxHealth; }
+  }
   for(int i=0;i<4;++i) {
    auto& p=players[i]; const auto& in=inputs[i]; p.connected=p.present&&in.connected&&p.health>0;
+   if(p.stunImmuneTicks>0) --p.stunImmuneTicks;
    p.vx=p.vz=0;
    if(!p.connected) { cancelActions(i); continue; }
    if(p.stunTicks>0) { --p.stunTicks; cancelActions(i); continue; }
@@ -106,16 +118,20 @@ struct Arena {
   for(auto& e:eggs) if(e.active) {
    const float nx=e.x+e.vx*kStep,nz=e.z+e.vz*kStep;
    const float nextHeight=e.heightAt(e.age+kStep);
+   if(combat && boss.orbitBlocks(nx,nz)) { e.active=false; ++boss.telemetry.eggsBlocked; continue; } // Golden Egg Orbit intercepts the throw
    if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},combat?boss.x:0,combat?boss.z:-2,combat?boss.height:0)) { targetHealth=std::max(0,targetHealth-e.damage); players[e.owner].events|=4; e.active=false; }
    e.x=nx; e.z=nz; e.age+=kStep;
    if(nextHeight<.15f || e.age>=2 || std::abs(e.x)>8 || std::abs(e.z)>6) e.active=false;
   }
   if(combat) {
-   if(targetHealth<=0 && boss.phase==2 && finalPhase>=3) { boss.enterPoltriumph(); targetHealth=600; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
-   if(targetHealth<=0 && boss.phase==1 && finalPhase>=2) { boss.enterPhoenix(); targetHealth=600; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
-   if(targetHealth<=0) { if(boss.state!=BossState::Defeated) defeatTick=ticks; if(boss.phase==3) poltriumphDefeated=true; boss.defeat(); for(auto& p:players) { p.poisonDoses=0; p.poisonTicks=0; } return; }
+   if(targetHealth<=0 && boss.state!=BossState::Transition && boss.state!=BossState::Defeated) {
+    if(boss.phase==1 && finalPhase>=2) { boss.beginTransition(2); targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
+    else if(boss.phase==2 && finalPhase>=3) { boss.beginTransition(3); targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
+    else { if(boss.state!=BossState::Defeated) defeatTick=ticks; if(boss.phase==3) poltriumphDefeated=true; boss.defeat(); for(auto& p:players) { p.poisonDoses=0; p.poisonTicks=0; } return; }
+   }
+   boss.enraged=targetHealth<=phaseMaxHealth/4; // final scream / terrible geometry
    std::array<CombatantView,4> views{};
-   for(int i=0;i<4;++i) views[i]={players[i].x,players[i].z,players[i].connected};
+   for(int i=0;i<4;++i) views[i]={players[i].x,players[i].z,players[i].connected,players[i].evading,players[i].health};
    boss.step(views);
    for(int i=0;i<4;++i) { auto& p=players[i];
     if(p.connected && !p.evading && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && boss.danger(p.x,p.z)) {
@@ -124,7 +140,7 @@ struct Arena {
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
      cancelActions(i);
-     if(boss.stuns() && p.health>0) p.stunTicks=soy[i]==Soy::White?27:45;
+     if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=soy[i]==Soy::White?27:45; p.stunImmuneTicks=150; }
      if(boss.poisons() && p.health>0) { p.poisonDoses=std::min(2,p.poisonDoses+1); p.events|=4096; }
      if(boss.grabs() && p.health>0) { // thrown 4 units away; a contagious thrown player infects teammates on landing
       p.x=std::clamp(p.x+boss.directionX*4,-7.f,7.f); p.z=std::clamp(p.z+boss.directionZ*4,-4.5f,5.f); p.events|=8192;
@@ -134,6 +150,13 @@ struct Arena {
    }
   }
 
+  if(combat) for(int i=0;i<4;++i) { auto& p=players[i]; // ash hazards: 8 damage per 30 ticks standing in flame
+   if(!p.connected || p.health<=0) continue;
+   if(hazardCooldown[i]>0) --hazardCooldown[i];
+   bool inHazard=false;
+   for(int h=0;h<4;++h) if(boss.hazardActive[h]) { float dx=p.x-boss.hazardX[h],dz=p.z-boss.hazardZ[h]; if(dx*dx+dz*dz<=1.44f) { inHazard=true; break; } }
+   if(inHazard && hazardCooldown[i]<=0) { p.health=std::max(0,p.health-8); p.events|=32; hazardCooldown[i]=30; if(p.health==0) { p.poisonDoses=0; cancelActions(i); } }
+  }
   for(auto& p:players) if(p.reviveProtectionTicks>0) --p.reviveProtectionTicks;
   if(combat) for(int i=0;i<4;i++) { auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses
    if(!p.present || p.health<=0 || p.poisonDoses==0) continue;

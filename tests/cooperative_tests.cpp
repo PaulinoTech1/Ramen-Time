@@ -43,7 +43,7 @@ int main() {
   for(auto& i:in) { seed=seed*1664525u+1013904223u; i={}; i.connected=(seed%19)!=0; i.x=float(int((seed>>8)%3)-1); i.z=float(int((seed>>12)%3)-1); i.aimX=float(int((seed>>16)%3)-1); i.aimZ=float(int((seed>>20)%3)-1); i.fire=(seed%5)==0; i.dodge=(seed%31)==0; i.charge=(seed%7)<3; i.interact=(seed%3)==0; i.collect=(seed%11)==0; }
   soak.clearEvents(); repeat.clearEvents(); soak.step(in); repeat.step(in);
   for(int p=0;p<4;p++) { const auto& s=soak.players[p]; REQUIRE(std::isfinite(s.x) && s.x>=-7 && s.x<=7 && s.z>=-4.5f && s.z<=5); REQUIRE(s.inventory>=0 && s.inventory<=24 && s.health>=0 && s.health<=100 && s.reviveTicks<90); REQUIRE(s.x==repeat.players[p].x && s.health==repeat.players[p].health && s.inventory==repeat.players[p].inventory); }
-  REQUIRE(soak.targetHealth>=0 && soak.targetHealth<=600 && soak.boss.height>=0 && soak.boss.height<=2.2f);
+  REQUIRE(soak.targetHealth>=0 && soak.targetHealth<=soak.phaseMaxHealth && soak.boss.height>=0 && soak.boss.height<=2.2f);
  }
  std::cout<<"Revive timing/interruption/damage/range/two helpers/no self-rescue/protection, wall/coincident collision and 60000-tick 4-player repeatable soak PASS\n";
 }

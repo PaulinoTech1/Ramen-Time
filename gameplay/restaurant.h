@@ -7,6 +7,7 @@
 #include <sstream>
 #include <string>
 #include "arena.h"
+#include "players.h"
 namespace ramen {
 // Phase 9: first restaurant loop at a fictional market ramen counter.
 // Menu -> order into a per-player tray (inventory) -> eat to raise fullness (ramen hunger) ->
@@ -136,16 +137,16 @@ inline std::string resultText(const Diner& d) {
 inline std::string cookGreeting(const Restaurant& r,unsigned presence) {
  bool starving=false,allFull=true,any=false;
  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { any=true; const auto t=tierOf(r.diners[i].fullness); starving=starving||t==HungerTier::Starving; allFull=allFull&&t==HungerTier::Full; }
- if(any && starving) return "COUNTER COOK: You look starving. Nobody fights a chicken on an empty stomach. Eat something.";
+ if(any && starving) return "COUNTER COOK: You look starving. Nobody fights a chicken on an empty stomach in Woostah. Eat something.";
  if(any && allFull) return "COUNTER COOK: Nobody's hungry? Then go settle things with that chicken.";
- return "COUNTER COOK: Back again! Look at the menu board and tell me what you want.";
+ return "COUNTER COOK: Back again! Look at the menu board and tell me what you want. The 508 special is on today.";
 }
 inline std::string restaurantText(const Restaurant& r,unsigned presence) {
- std::string text=std::string(kCounterName)+" (fictional) - prices in noodle tickets\n"+cookGreeting(r,presence)+"\nMENU:";
+ std::string text=std::string(kCounterName)+" (fictional) - prices in noodle tickets | Woostah, MA 01610 | 508-555-RAMN\n"+cookGreeting(r,presence)+"\nMENU:";
  for(const auto& f:kMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
  for(unsigned i=0;i<4;i++) {
   if((presence&(1u<<i))==0) continue; const auto& d=r.diners[i];
-  text+="\nP"+std::to_string(i+1)+" Fullness "+std::to_string(d.fullness)+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(d.tickets)+" | Tray "+std::to_string(d.trayCount())+"/"+std::to_string(kTrayCapacity)+":";
+  text+="\n"+playerLabel(i)+" Fullness "+std::to_string(d.fullness)+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(d.tickets)+" | Tray "+std::to_string(d.trayCount())+"/"+std::to_string(kTrayCapacity)+":";
   bool empty=true; for(int k=0;k<kFoodCount;k++) if(d.tray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.tray[static_cast<std::size_t>(k)]); }
   if(empty) text+=" empty";
   text+="\n  > "+actionLabel(d,d.cursor);

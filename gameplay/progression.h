@@ -67,7 +67,7 @@ inline bool loadProgress(const std::string& text,CampaignProgress& destination) 
 inline std::string progressText(const CampaignProgress& p,const Restaurant& meal,unsigned presence) {
  std::string text=p.shopOpen?"SOY SAUCE CASE | Left stick: choose | Confirm: buy/equip | Circle: close\n":"";
  if(p.shopOpen) for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) {
-  const auto& item=kSoy[static_cast<std::size_t>(p.cursor[i])]; text+="P"+std::to_string(i+1)+" | Tickets "+std::to_string(meal.diners[i].tickets)+" | "+item.name+" | "+item.effect;
+  const auto& item=kSoy[static_cast<std::size_t>(p.cursor[i])]; text+=playerLabel(i)+" | Tickets "+std::to_string(meal.diners[i].tickets)+" | "+item.name+" | "+item.effect;
   text+=(p.owned[i]&(1u<<p.cursor[i]))?" | Owned":" | Cost "+std::to_string(item.price);
   text+=" | Equipped: "+std::string(kSoy[static_cast<std::size_t>(p.equipped[i])].name);
   if(p.notice[i]==1) text+=" | Not enough tickets"; if(p.notice[i]==2) text+=" | Equipped"; text+='\n';

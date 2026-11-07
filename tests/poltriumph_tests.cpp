@@ -13,11 +13,13 @@ int main() {
  std::array<Input,4> in{}; for(auto& i:in) i.connected=true;
  // Full chain: I -> II -> III -> defeat, white ordinary chicken flag.
  { Arena a(true); a.finalPhase=3; a.setPresence(1);
-   a.targetHealth=0; a.step(in); check(a.boss.phase==2 && a.targetHealth==600);
-   a.targetHealth=0; a.step(in); check(a.boss.phase==3 && a.targetHealth==600 && a.boss.state==BossState::Approach);
+   a.targetHealth=0; a.step(in); check(a.boss.state==BossState::Transition && a.boss.phase==2 && a.targetHealth==600);
+   for(int t=0;t<90;t++) a.step(in); check(a.boss.phase==2 && a.boss.state==BossState::Approach);
+   a.targetHealth=0; a.step(in); check(a.boss.state==BossState::Transition && a.boss.phase==3 && a.targetHealth==600);
+   for(int t=0;t<90;t++) a.step(in); check(a.boss.phase==3 && a.boss.state==BossState::Approach);
    a.targetHealth=0; a.step(in); check(a.boss.state==BossState::Defeated && a.boss.ordinary && a.poltriumphDefeated); }
  // Phase II-only config still ends at Phoenix Flower without the white chicken.
- { Arena a(true); a.finalPhase=2; a.setPresence(1); a.targetHealth=0; a.step(in); a.targetHealth=0; a.step(in); check(a.boss.state==BossState::Defeated && !a.boss.ordinary && !a.poltriumphDefeated); }
+ { Arena a(true); a.finalPhase=2; a.setPresence(1); a.targetHealth=0; a.step(in); for(int t=0;t<90;t++) a.step(in); check(a.boss.phase==2 && a.boss.state==BossState::Approach); a.targetHealth=0; a.step(in); check(a.boss.state==BossState::Defeated && !a.boss.ordinary && !a.poltriumphDefeated); }
  // One poisonous peck eventually kills an unprotected player without intervention.
  { Arena a(true); a.finalPhase=3; a.setPresence(1); a.players[0].x=1; a.players[0].z=0;
    hit(a,BossAttack::Peck,0,0,1,0); a.step(in);
@@ -55,12 +57,13 @@ int main() {
    std::array<CombatantView,4> v{}; v[0]={-5,0,true}; int t=0;
    while(g.state==BossState::Execute && t<100) { g.step(v); ++t; }
    check(g.state==BossState::Recovery && g.selfStunned && g.timer==150 && g.x<=6); }
- // Seeded Phase III: deterministic, only peck/grab/charge, grounded, in bounds, all three appear.
+ // Seeded Phase III: deterministic, only Phase III physical attacks, grounded, in bounds, all seven appear.
  { GoldenChicken s,r; s.enterPoltriumph(); r.enterPoltriumph(); std::array<CombatantView,4> v{}; v[0]={0,2,true}; v[2]={4,-2,true}; unsigned seen=0;
    for(int t=0;t<30000;t++) { s.step(v); r.step(v);
      check(s.x==r.x && s.z==r.z && s.state==r.state && s.attack==r.attack && s.height==0 && s.state!=BossState::Flight);
      if(s.state==BossState::Telegraph) { check(static_cast<unsigned>(s.attack)>=7); seen|=1u<<static_cast<unsigned>(s.attack); }
      check(s.x>=-6 && s.x<=6 && s.z>=-4 && s.z<=4.5f); }
-   check(seen==((1u<<7)|(1u<<8)|(1u<<9))); }
+   check(seen==((1u<<7)|(1u<<8)|(1u<<9)|(1u<<15)|(1u<<16)|(1u<<17)|(1u<<18))); // Peck/Grab/Charge + FloorFrenzy/SpiralPeck/TerribleGeometry/PinballPeck
+ }
  std::cout<<"Poltriumph: I->II->III chain, white ordinary chicken, poison lethality/contagion/cure, grab throw infection, dodge, wall self-stun, seeded 30000-tick determinism PASS ("<<checks<<" checks)\n";
 }

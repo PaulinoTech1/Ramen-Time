@@ -29,5 +29,21 @@ int main() {
  s.world.area=AreaId::Market; s.world.walkers[0]={-5,2}; require(s.openNpcChat(1) && s.chats.speaker==5 && chatText(s.chats).find("woman has moved on")!=std::string::npos,"already-met interaction is an empty-place observation, not returning woman"); require(s.fortune.complete() && fortuneText(s.fortune).empty(),"fortune still exactly once after repeatable interaction");
  s.chats.close(); s.world.area=AreaId::Canal; s.world.walkers[3]={3,2}; s.step(idle(),15); in=idle(); in[3].collect=true; s.step(in,15); require(s.chats.active() && s.chats.speaker==4 && s.chats.initiator==3,"P4 can initiate Bram via actual Session route");
  auto blocked=ready(); blocked.beginFortuneRestore(); require(!blocked.openNpcChat(15),"ambient cannot bypass forced fortune");
+ // Speech bubbles: every speaker has a distinct visual voice and noise cue.
+ for(int speaker=0;speaker<6;speaker++) {
+  const auto& style=kChatBubbleStyles[static_cast<std::size_t>(speaker)];
+  require(style.glyph!=nullptr && *style.glyph && style.colorHex!=nullptr && std::string(style.colorHex).size()==7 && style.colorHex[0]=='#',"bubble style has glyph and #RRGGBB color");
+  require(style.cueHz>=300 && style.cueHz<=900 && style.cueMs>=60 && style.cueMs<=120,"bubble cue is a short blip");
+  for(int other=speaker+1;other<6;other++) require(style.cueHz!=kChatBubbleStyles[static_cast<std::size_t>(other)].cueHz,"each speaker's blip pitch is distinct");
+  require(chats.open(speaker,0),"bubble variant opens");
+  const auto text=chatText(chats);
+  require(text.find('[')!=std::string::npos && text.find(style.colorHex)!=std::string::npos,"bubble carries tone tag and speaker color");
+  require(chatCueHz(chats)==style.cueHz && chatCueMs(chats)==style.cueMs,"bubble cue matches the speaker's blip");
+  finish(chats,3);
+ }
+ // Worcester flavor: Woostah and the 508 appear in the spoken lines.
+ bool woostah=false,fiveOhEight=false;
+ for(const auto& lines:kChatLines) for(const auto* line:lines) { if(std::string(line).find("Woostah")!=std::string::npos) woostah=true; if(std::string(line).find("508")!=std::string::npos) fiveOhEight=true; }
+ require(woostah && fiveOhEight,"NPC lines name Woostah and the 508");
  std::cout<<"dialogue checks="<<checks<<" PASS; six repeatable contexts, four-player initiation/shared continuation, RTCHAT1, absence-only fortune response, preserved canon\n";
 }
