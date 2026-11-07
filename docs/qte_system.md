@@ -101,6 +101,56 @@ is a legal window. `QteSequence::begin` rejects out-of-range windows.
   never applies damage itself; the caller applies the consequence exactly
   once from the outcome (`failed()`, `rescueSucceeded`,
   `disconnectTimeout`).
+- Per-player failure record (M15): `everFailed[i]` is set when a player
+  fails any prompt in the sequence (recorded at the end of each prompt's
+  ResultAnimation, from that prompt's `results[]`). It exists because
+  `results[]` alone only holds the LAST prompt, and the Phoenix ring
+  exemption needs to know whether a player failed ANY prompt: a player
+  who fails the Dodge but succeeds the Confirm is still caught by the
+  ring. `everFailed` is sequence state (cleared by `reset()`/`begin()`),
+  unlike the named rescuer.
+
+## Phase-transition cinematics (M15/M16)
+
+When the Golden Chicken's health hits zero in phase 1 or 2, the Session
+starts the phase cinematic BEFORE the Arena transitions, and freezes the
+Arena until the QTE resolves (the Fourth Egg pattern, applied to
+transitions). The transition itself is unchanged: a 90-tick Transition
+state ending in a ring hazard (radius 3.0, damage 25, one tick, via the
+Arena's ordinary boss-damage path). The QTE gates the ring, it does not
+duplicate it.
+
+- The ring-dodge mask (`GoldenChicken::ringDodgeMask`, a per-player
+  bitmask): the Session sets it from the QTE outcome, before the Arena
+  steps into the transition. The Arena's boss-damage block skips a player
+  who is in the mask while the ring is the damage source
+  (`boss.ringImpact`). The mask survives the 90 Transition ticks and is
+  spent on the tick after the ring fires (`GoldenChicken::step` clears it
+  when it sees the ring was active last tick); `defeat()` clears it too.
+  `beginTransition` deliberately does NOT clear it (the Session sets it
+  after the QTE resolves and before the Arena transitions).
+- Phoenix (group): every present player resolves independently, and a
+  player must succeed EVERY prompt to dodge the ring (`!everFailed[i]`).
+  A player who fails any prompt takes the ring damage normally.
+- Poltriumph (targeted): only the ricochet target can dodge the ring,
+  either by succeeding the Dodge prompt or by being rescued after failing
+  it (`!everFailed[target] || rescueSucceeded`). The other players take
+  the ring damage normally: the ring is a party-wide hazard and the QTE
+  only gives the prompted player a way to avoid it. The target is the
+  nearest living player at trigger time; the rescuer is a living player
+  who is not the target. With no living player there is no one to prompt
+  and the transition proceeds without a cinematic.
+- The ring shake: the Session calls `camera.shake(20, 0.3f)` on the tick
+  the ring fires (`arena.boss.ringImpact` after the Arena step), so the
+  transition ring shakes the camera once (disabled under reduced motion).
+- A legacy single-phase fixture (`finalPhase=1`) has no transition and
+  runs no phase cinematic; the boss is defeated directly.
+- Trigger-time staleness: the Arena's per-player `connected` flag is only
+  refreshed when the Arena steps, so it is stale at trigger time (false
+  before the first Arena step). The target/rescuer selection therefore
+  uses presence + `present` + living health only, never `connected`. The
+  QTE reads the live inputs each tick and suspends the prompt if the
+  target is actually disconnected.
 
 ## Save / resume boundary (Section 37)
 
@@ -117,7 +167,7 @@ disk re-arms it.
 |---|---|---|---|
 | fourth_egg | opening_entrance | Dodge, group, 60 | no (tutorial) |
 | phoenix_awakening | phase_1_to_2 | Dodge 72, Confirm 57 | yes (second prompt, advanced) |
-| poltriumph | phase_2_to_3 | Dodge 60, runtime target | yes (higher difficulty) |
+| poltriumph | phase_2_to_3 | Dodge 60, runtime target; Confirm 45, rescueOnly | yes (higher difficulty) |
 
 No Susano cinematic exists yet (M18): only when the corresponding boss
 stages exist. The framework already runs five-prompt sequences (proven

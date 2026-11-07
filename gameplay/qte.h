@@ -83,6 +83,7 @@ struct QteSequence {
  bool anyFailure{};
  bool disconnectTimeout{};
  bool finished{};
+ std::array<bool,4> everFailed{}; // per-player: failed any prompt in this sequence (a rescue prompt's rescuer is recorded too; the caller decides what it exempts)
  // M4 cooperative rescue: the player who may attempt a rescue if a
  // targeted prompt fails. Set with setRescuePlayer before begin(), or
  // while the sequence runs before the rescue prompt starts. -1 clears
@@ -198,6 +199,11 @@ struct QteSequence {
      // Did the just-finished prompt fail? results[] still holds it.
      // A rescue prompt that just succeeded mitigates the earlier failure.
      const bool justFailed=promptFailed(current);
+     // Record per-player failures across the whole sequence, so a caller
+     // can tell which players failed any prompt (the Phoenix ring
+     // exemption uses this: a player must succeed every prompt to dodge
+     // the ring; results[] alone only holds the last prompt).
+     for(unsigned i=0;i<4;i++) if(isTarget(static_cast<int>(i),prompts[static_cast<std::size_t>(current)],lastPresence) && !results[i].success) everFailed[i]=true;
      if(prompts[static_cast<std::size_t>(current)].rescueOnly && !justFailed) rescueSucceeded=true;
      // Advance past rescue-only prompts that should not run. A rescue
      // runs only when the just-finished prompt was a targeted prompt

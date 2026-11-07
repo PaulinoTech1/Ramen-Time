@@ -85,6 +85,9 @@ struct Session {
  QteSequence cinematic{};
  const CinematicDef* cinematicDef{};
  bool cinematicDoneThisEntrance{}; // the Fourth Egg ran once for this entrance
+ bool phoenixCinematicDone{}; // the Phoenix awakening ran once for the phase 1 to 2 transition
+ bool poltriumphCinematicDone{}; // the Poltriumph rebound ran once for the phase 2 to 3 transition
+ int phaseCinematicTarget{-1}; // the runtime-targeted player of the active phase cinematic (-1 for group prompts)
  bool cinematicActive() const { return cinematicDef!=nullptr && cinematic.active(); }
  // The cinematic camera (M5): follows the active cinematic's timeline,
  // blends back to the gameplay frame over 30 ticks when it ends, and
@@ -212,6 +215,77 @@ struct Session {
     auto& p=arena.players[i]; p.health=std::max(1,p.health-20);
    }
   }
+  cinematicDef=nullptr; cinematic.reset();
+ }
+ // Phase-transition cinematics (Cinematic M15/M16): when the Golden Chicken's
+ // health hits zero in phase 1 or 2, the Arena would normally start the
+ // transition immediately. Instead the Session starts the phase cinematic
+ // first and freezes the Arena until the QTE resolves, so the cinematic
+ // always completes inside the phase that triggered it (the Fourth Egg
+ // pattern, applied to transitions). Returns true when a cinematic started.
+ bool startPhaseCinematic(unsigned presence) {
+  if(cinematicDef!=nullptr) return false;
+  if(arena.targetHealth>0) return false;
+  if(arena.boss.state==BossState::Transition || arena.boss.state==BossState::Defeated) return false;
+  if(arena.boss.phase==1 && arena.finalPhase>=2 && !phoenixCinematicDone) {
+   const auto* def=cinematicDefById("phoenix_awakening");
+   if(def==nullptr) return false;
+   phoenixCinematicDone=true; phaseCinematicTarget=-1;
+   cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,false);
+   return true;
+  }
+  if(arena.boss.phase==2 && arena.finalPhase>=3 && !poltriumphCinematicDone) {
+   const auto* def=cinematicDefById("poltriumph");
+   if(def==nullptr) return false;
+   // The ricochet target is the nearest living player; the rescuer is a
+   // living player who is not the target. With no living player there is
+   // no one to prompt, so the transition proceeds without a cinematic.
+   // (connected is not checked here: the Arena's per-player connected
+   // flag is only refreshed when the Arena steps, so it is stale at
+   // trigger time. The QTE reads the live inputs each tick and suspends
+   // the prompt if the target is actually disconnected.)
+   int target=-1; float nearest=1e9f;
+   for(int i=0;i<4;i++) if((presence&(1u<<i))!=0 && arena.players[i].present && arena.players[i].health>0) {
+    float dx=arena.players[i].x-arena.boss.x,dz=arena.players[i].z-arena.boss.z,d=dx*dx+dz*dz;
+    if(d<nearest) { nearest=d; target=i; }
+   }
+   if(target<0) return false;
+   int rescuer=-1;
+   for(int i=0;i<4;i++) if(i!=target && (presence&(1u<<i))!=0 && arena.players[i].present && arena.players[i].health>0) { rescuer=i; break; }
+   QtePrompt prompts[5]{}; for(int i=0;i<def->promptCount;i++) prompts[i]=def->prompts[i];
+   prompts[0].targetPlayer=target; // the def carries -1 here: the runtime target is set at trigger time
+   poltriumphCinematicDone=true; phaseCinematicTarget=target;
+   cinematicDef=def; cinematic.setRescuePlayer(rescuer); cinematic.begin(prompts,def->promptCount,false);
+   return true;
+  }
+  return false;
+ }
+ // The phase-cinematic outcome, applied exactly once when the QTE finishes.
+ // Success exempts that player from the transition ring (the ring-dodge
+ // mask on the Golden Chicken); a successful rescue mitigates the target's
+ // failure the same way. Anyone else takes the ring damage normally: the
+ // ring is a party-wide hazard and the QTE only gives the prompted players
+ // a way to avoid it (everyone is prompted for the Phoenix; only the
+ // ricochet target is prompted for the Poltriumph). A disconnected player
+ // takes no damage, as always. Called once; the cinematic is consumed here.
+ void applyPhaseCinematicOutcome(unsigned presence) {
+  if(cinematicDef==nullptr) return;
+  const std::string id(cinematicDef->id);
+  if(id!="phoenix_awakening" && id!="poltriumph") return;
+  unsigned mask=0;
+  if(id=="phoenix_awakening") {
+   // Group prompts: every present player resolves independently, and a
+   // player must succeed every prompt to dodge the ring (everFailed
+   // records failures across the whole sequence; results[] alone only
+   // holds the last prompt).
+   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && !cinematic.everFailed[i]) mask|=1u<<i;
+  } else if(id=="poltriumph") {
+   // Targeted prompt: only the ricochet target can dodge the ring, either
+   // by succeeding the Dodge prompt or by being rescued after failing it.
+   if(phaseCinematicTarget>=0 && (!cinematic.everFailed[static_cast<unsigned>(phaseCinematicTarget)] || cinematic.rescueSucceeded)) mask|=1u<<static_cast<unsigned>(phaseCinematicTarget);
+  }
+  arena.boss.ringDodgeMask=mask;
+  phaseCinematicTarget=-1;
   cinematicDef=nullptr; cinematic.reset();
  }
  // The last ambient dialogue shown (Stuggle Brother, Turtle Boy, or an NPC),
@@ -596,9 +670,20 @@ struct Session {
    }
   }
   if(progress.result==RunResult::Defeat) return; // Joining cannot silently resume a resolved encounter.
+  // Phase-transition cinematics freeze the Arena until the QTE resolves.
+  // The def stays set until the outcome is applied, so this catches the
+  // finished-but-unconsumed state too (QteSequence::active() is false once
+  // the QTE finishes; cinematicDef is the consumption flag).
+  if(cinematicDef!=nullptr && (std::string(cinematicDef->id)=="phoenix_awakening" || std::string(cinematicDef->id)=="poltriumph")) {
+   if(!cinematic.finished) stepCinematic(in,presence);
+   if(cinematic.finished) applyPhaseCinematicOutcome(presence);
+   return;
+  }
+  if(startPhaseCinematic(presence)) { stepCinematic(in,presence); return; }
   for(unsigned i=0;i<4;i++) arena.soy[i]=progress.combatSoy(i);
   const bool active=!fightOver(arena);
   { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in); }
+  if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)
   drainMasteryXp(); // Move the arena's accumulated mastery XP into the Session.
   if(active) meal.hungerTick(presence);
   if(progress.observe(arena,presence)) {

@@ -27,7 +27,7 @@ struct GoldenChicken {
  float flightX{3},flightZ{-1};
  float orbX{},orbZ{},orbVX{},orbVZ{},orbPreviousX{},orbPreviousZ{};
  bool orbActive{},impact{}; bool ringImpact{};
- int timer{120},elapsed{},target{},orbLife{},phase{1}; unsigned hitMask{}; bool selfStunned{},ordinary{};
+ int timer{120},elapsed{},target{},orbLife{},phase{1}; unsigned hitMask{},ringDodgeMask{}; bool selfStunned{},ordinary{};
  std::uint32_t seed{0x52414d45u};
  // Phase transitions (explicit state, not an instant swap).
  int transitionTo{0};
@@ -113,7 +113,7 @@ struct GoldenChicken {
  bool stuns() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Scream; }
  bool poisons() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Peck || attack==BossAttack::RoyalPeck || attack==BossAttack::SpiralPeck || attack==BossAttack::PinballPeck || attack==BossAttack::TerribleGeometry; }
  bool grabs() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Grab; }
- void defeat() { if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; height=0; }
+ void defeat() { if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; ringDodgeMask=0; height=0; }
  bool danger(float px,float pz) const {
   if(ringImpact) return distance2(px,pz,x,z)<=9; // transition ring, radius 3.0
   if(state!=BossState::Execute) return false;
@@ -341,7 +341,9 @@ inline void GoldenChicken::ricochetMove(float speed, float steerX, float steerZ)
  x = nx; z = nz;
 }
 inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
+ const bool ringWasActive = ringImpact; // the ring fired last tick: the dodge mask is spent
  impact = false; ringImpact = false;
+ if(ringWasActive) ringDodgeMask = 0;
  if(state == BossState::Defeated) return;
  std::array<int,4> alive{}; int count = 0;
  for(int i = 0; i < 4; ++i) if(players[i].active) alive[count++] = i;

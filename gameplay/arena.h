@@ -179,7 +179,7 @@ struct Arena {
    for(int i=0;i<4;++i) views[i]={players[i].x,players[i].z,players[i].connected,players[i].evading,players[i].health};
    boss.step(views);
    for(int i=0;i<4;++i) { auto& p=players[i];
-    if(p.connected && !p.evading && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && boss.danger(p.x,p.z)) {
+    if(p.connected && !p.evading && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && !(boss.ringImpact && (boss.ringDodgeMask&(1u<<i))!=0) && boss.danger(p.x,p.z)) {
      int bossDmg=resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric,boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck); bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
