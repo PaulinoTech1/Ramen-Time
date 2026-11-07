@@ -39,6 +39,12 @@ struct Arena {
  int burnTicks{}; // boss chili-burn countdown (3s = 180 ticks)
  int burnTick{}; // ticks since the last burn damage tick (every 30 ticks)
  int burnDamage{1}; // burn damage per tick (2 with Smoked Inferno)
+ // Limitless Ajitama (Susano M8): while true, egg throws and charging
+ // ignore inventory for the rest of this fight. Set by Session when the
+ // party spends its daily Domain charge in a regional fight; the main
+ // arena never sets it (the final Golden rematch arrives in M9). The
+ // charge itself lives in DomainState (RTDOMAIN 1), never here.
+ bool domainActive{};
  // Technique mastery XP: accumulated grants per player per technique
  // (13 kTech* indices), drained by Session::drainMasteryXp after each
  // arena step. masteryCooldown is the anti-farm gate: after a technique
@@ -120,7 +126,7 @@ struct Arena {
    if(!in.charge) p.chargeBlocked=false;
    bool released=false,fullCharge=false; float power=0; int damage=10;
    if(!p.chargeBlocked && p.dodgeTime<=0 && !in.cancel) {
-    if(in.charge && p.inventory>0) {
+    if(in.charge && (p.inventory>0 || domainActive)) {
      p.charging=true; const int beforeEff=std::min(60,p.chargeTicks*build[i].chargePercent/100); p.chargeTicks=std::min(60,p.chargeTicks+((soy[i]==Soy::Convection&&(ticks%2u)==0)?2:1)); p.chargeTime=static_cast<float>(p.chargeTicks)/60.f;
      if(beforeEff<60 && std::min(60,p.chargeTicks*build[i].chargePercent/100)==60) p.events|=16;
     } else if(p.charging) { released=true; const int effCharge=std::min(60,p.chargeTicks*build[i].chargePercent/100); power=static_cast<float>(effCharge)/60.f; damage=10+effCharge/3; fullCharge=effCharge>=60; p.charging=false; p.chargeTime=0; p.chargeTicks=0; }
@@ -133,13 +139,13 @@ struct Arena {
     p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
     if(build[i].healOnPickup>0) p.health=std::min(build[i].maxHealth,p.health+build[i].healOnPickup);
    }
-   if((released || (in.fire && !p.charging)) && !in.cancel && p.dodgeTime<=0 && p.inventory>0 && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) {
+   if((released || (in.fire && !p.charging)) && !in.cancel && p.dodgeTime<=0 && (p.inventory>0 || domainActive) && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) {
     const float speed=(12+6*power)*static_cast<float>(build[i].eggSpeedPercent)/100.f;
     int dmg=eggDamage(soy[i],damage)*build[i].eggDamagePercent/100;
     if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].masteryChargedDamage>0) dmg=dmg*(100+build[i].masteryChargedDamage)/100; if(build[i].darkTare) dmg=dmg*115/100; if(build[i].grandEmulsion) dmg=dmg*125/100; if(build[i].heavyNoodle) dmg=dmg*115/100; if(build[i].heavyMiso) dmg=dmg*115/100; if(build[i].pressureDouble) dmg*=2; }
     e={p.x,p.z,p.facingX*speed,p.facingZ*speed,0,i,true,dmg}; e.fullCharge=fullCharge;
     if(combat) { float targetDX=boss.x-p.x,targetDZ=boss.z-p.z; e.targetHeight=.9f+boss.height; e.travelTime=std::clamp(std::sqrt(targetDX*targetDX+targetDZ*targetDZ)/speed,.1f,2.f); }
-    --p.inventory; if(fullCharge && build[i].pressureDouble && p.inventory>0) --p.inventory; p.throwCooldown=.2f; p.events|=2; break;
+    if(!domainActive) { --p.inventory; if(fullCharge && build[i].pressureDouble && p.inventory>0) --p.inventory; } p.throwCooldown=.2f; p.events|=2; break;
    }
   }
   if(combat) for(int pass=0;pass<12;++pass) {

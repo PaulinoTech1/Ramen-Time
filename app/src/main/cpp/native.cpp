@@ -546,6 +546,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  return true;
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openCounter(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); if(session.fortuneBlocking()) return false; if(meal.counterOpen) { if(session.cat.menuOpen) return true; if(!session.story.active) session.story.talk(); return true; } return session.openCounter(); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restUntilMorning(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.restUntilMorning(); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_restartFight(JNIEnv*,jobject,jint presence) { std::lock_guard<std::mutex> lock(arenaMutex); session.restartFight(static_cast<unsigned>(presence)&15u); }
 // Phase 10: separate story record; older saves need no migration of the existing records.
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveStory(JNIEnv* env,jobject) {

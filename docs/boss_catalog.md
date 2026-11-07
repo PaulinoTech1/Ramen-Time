@@ -313,12 +313,42 @@ A truffle baron judging every bowl by aroma alone. Approach walk
 - No new save record: the campaign is derived from RTBOSS 1 +
   RTDOMAIN 1, and the gate survives a save/load roundtrip.
 
+## M8: Domain charge wiring into Session
+
+- **The rest path.** `syncDomainDay(domain, clock)` runs in
+  `Session::step` right after `clock.step()`: the Domain day follows the
+  WorldClock, so a day rolling past midnight restores the charge when
+  unlocked (one per day, never stacked). `Session::restUntilMorning()`
+  is the player-triggered rest: it calls `restAtCounter` with the
+  Session's own guards (at the counter, not in a boss encounter, no
+  modal open). On any guard failure nothing moves. Wired end to end:
+  JNI `restUntilMorning` in native.cpp, a REST UNTIL MORNING button in
+  GameActivity (same requested-flag pattern as the counter button),
+  UNVERIFIED on device.
+- **The regional-fight Domain use.** Limitless Ajitama: spending the
+  party's daily Domain charge in a regional fight makes egg throws and
+  charging ignore inventory for the rest of that fight. The Arena
+  carries a `domainActive` flag (default false; the main arena never
+  sets it); the throw gate, the charge gate, and the inventory decrement
+  all honor it. In `Session::stepRegionalFight`, Square (interact)
+  spends the charge on a fresh press after a release. Interact is free
+  in regional fights: the Arena revive is gated on combat arenas, and
+  the regional arena is non-combat. The edge requires a release first
+  (`domainUseHeld` starts true when the fight starts), so the Square
+  press that challenged the boss cannot spend the charge by accident.
+  The charge is party-wide and once per day; a second press spends
+  nothing. The spend announces itself
+  ("LIMITLESS AJITAMA: eggs without limit for this fight.").
+- **What M8 does NOT do.** It does not unlock the Domain (the unlock
+  call site stays gated to the Ramen Convergence, M10). It does not
+  record `domainActivatedOnFinalGolden`: that only happens when the
+  Domain defeats the final Golden Chicken, and the rematch arrives in
+  M9. No new save record: everything persists through RTDOMAIN 1.
+- New suite `tests/domain_wiring_tests.cpp`: 44 checks (Arena
+  domainActive behavior, Session day sync, rest guards, regional spend
+  + limitless throws, locked-Domain no-op). Regression 70/70 green.
+
 ## Not yet built
 
-Ramen Convergence (M10), Domain charge wiring into Session (the
-Session-level rest path and the regional-fight Domain use), final Golden
-Chicken rematch, the Susano choice and its five stages, full campaign
-regression, Android optimization. Session already holds BossProgress and
-DomainState with RTBOSS/RTDOMAIN JNI persistence (Living Worcester
-integration); what is missing is the gameplay wiring that starts regional
-encounters for bosses beyond the six playable ones and the Convergence unlock.
+Ramen Convergence (M10), final Golden Chicken rematch, the Susano choice
+and its five stages, full campaign regression, Android optimization.

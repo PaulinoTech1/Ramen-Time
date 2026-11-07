@@ -28,6 +28,7 @@
 #include "technocopia.h"
 #include "boss_progress.h"
 #include "boss_encounter.h"
+#include "campaign.h"
 #include "camera.h"
 #include "world_map.h"
 #include "cinematic.h"
@@ -145,6 +146,11 @@ struct Session {
  // each have a world trigger. The encounter holds its own Arena, so the
  // main arena is untouched while a regional fight runs.
  std::optional<RegionalFight> regional{};
+ // Limitless Ajitama edge (Susano M8): true while any present player's
+ // interact button is held. Starts true when a regional fight starts,
+ // so the Square press that challenged the boss cannot spend the Domain
+ // charge by accident; only a fresh press after a release spends it.
+ bool domainUseHeld{true};
  bool regionalActive() const { return regional.has_value(); }
  // Start a regional boss fight from its world trigger. The party spawns
  // south of the boss with the session's current builds and soy. Marks the
@@ -155,6 +161,7 @@ struct Session {
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
   regionalCinematicDoneThisFight=false; // this fight gets its entrance cinematic
+  domainUseHeld=true; // the Square press that challenged the boss must be released first
   applyBuilds();
   if(id==BossId::KettleWarden) regional.emplace(KettleWardenEncounter{id,400,300,presence});
   else if(id==BossId::CensusHen) regional.emplace(CensusHenEncounter{id,450,350,presence});
@@ -214,6 +221,24 @@ struct Session {
    return;
   }
   if(startRegionalIntro(presence)) { stepCinematic(in,presence); return; }
+  // Limitless Ajitama (Susano M8): Square (interact) spends the party's
+  // daily Domain charge for the rest of this fight. Interact is free in
+  // regional fights (the Arena revive is gated on combat arenas, and the
+  // regional arena is non-combat), so it cannot clash with a revive.
+  // The charge is party-wide and once per day; a second press does
+  // nothing until a new day restores it.
+  {
+   bool anyInteract=false;
+   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].interact) anyInteract=true;
+   const bool domainEdge=anyInteract && !domainUseHeld;
+   domainUseHeld=anyInteract;
+   if(domainEdge && canUseDomain(domain)) {
+    spendDomainCharge(domain);
+    regional->arena().domainActive=true;
+    ambientText="LIMITLESS AJITAMA: eggs without limit for this fight. The charge is spent until a new day.";
+    ambientTextTicks=240;
+   }
+  }
   regional->step(in);
   drainRegionalMasteryXp();
   if(regional->defeated()) {
@@ -570,6 +595,16 @@ struct Session {
  void beginWeatherRestore() { weather=Weather{}; }
  void beginCatRestore() { cat=MarketCat{}; }
  bool openCat() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !meal.counterOpen || !counterAllowed()) return false; if(cat.menuOpen) { cat.close(); meal.requireRelease(); story.requireRelease(); return true; } return cat.open(story); }
+ // Rest until morning (Susano M8): the Session-level rest path. Only at
+ // the ramen counter, never during a boss encounter, never with a modal
+ // open. Advances the Domain day and the WorldClock together by exactly
+ // one day (campaign.h restAtCounter); a new day restores the Domain
+ // charge when unlocked. On any guard failure nothing moves.
+ bool restUntilMorning() {
+  const bool modalOpen=progress.shopOpen || builder.open || challenge.open || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
+  const bool inBossEncounter=regional.has_value() || !encounterEnded();
+  return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
+ }
  bool openCounter() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit);
   // Tasting: each counter visit, every player tastes one new ingredient
   // (in catalog order) they do not own yet. After eight visits the tasting
@@ -667,6 +702,7 @@ struct Session {
   camera.update(cinematicDef,cinematic,reducedMotion);
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
+  syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.
   advanceMemoryDay(npcMemory,clock.day); // NPC memory recency: a new day re-arms acknowledged lines.
   if(fortuneBlocking()) {
    if(fortune.step(in,presence)) {

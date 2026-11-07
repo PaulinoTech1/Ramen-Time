@@ -152,10 +152,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void beginStoryRestore();
  private native boolean restoreStory(byte[] data);
  private volatile boolean openCounterRequested,counterRefused,inCounter;
+ private volatile boolean restRequested,restRefused;
  private native String restaurantText(int players);
  private native byte[] saveMeal();
  private native boolean restoreMeal(byte[] data);
  private native boolean openCounter();
+ private native boolean restUntilMorning();
  private native void restartFight(int players);
  private native String openingText();
  private native String cinematicText();
@@ -323,6 +325,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button skip=new Button(this); skip.setText("SKIP ARRIVAL"); skip.setFocusable(false); skip.setOnClickListener(v->{ if(!paused && focused) { surface.queueEvent(()->skipArrival()); surface.requestRender(); } }); actions.addView(skip);
   Button market=new Button(this); market.setText("MARKET OPENING"); market.setFocusable(false); market.setOnClickListener(v->replayOpening()); actions.addView(market);
   Button counter=new Button(this); counter.setText("RAMEN COUNTER"); counter.setFocusable(false); counter.setOnClickListener(v->{ if(!paused && focused) { openCounterRequested=true; hudDirty=true; } }); actions.addView(counter);
+  Button rest=new Button(this); rest.setText("REST UNTIL MORNING"); rest.setFocusable(false); rest.setOnClickListener(v->{ if(!paused && focused) { restRequested=true; hudDirty=true; } }); actions.addView(rest);
   Button sauces=new Button(this); sauces.setText("SOY SAUCES"); sauces.setFocusable(false); sauces.setOnClickListener(v->{ if(!paused&&focused) { openSoyRequested=true; hudDirty=true; } }); actions.addView(sauces);
   Button builder=new Button(this); builder.setText("BOWL BUILDER"); builder.setFocusable(false); builder.setOnClickListener(v->{ if(!paused&&focused) { openBowlBuilderRequested=true; hudDirty=true; } }); actions.addView(builder);
   Button cat=new Button(this); cat.setText("MARKET CAT"); cat.setFocusable(false); cat.setOnClickListener(v->{ if(!paused && focused) { openCatRequested=true; hudDirty=true; } }); actions.addView(cat);
@@ -634,6 +637,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(openSoyRequested) { openSoy(); openSoyRequested=false; hudDirty=true; }
   if(openBowlBuilderRequested) { openBowlBuilder(); openBowlBuilderRequested=false; hudDirty=true; }
   if(openCounterRequested) { counterRefused=!openCounter(); openCounterRequested=false; hudDirty=true; }
+  if(restRequested) { restRefused=!restUntilMorning(); restRequested=false; hudDirty=true; }
   if(npcChatRequested) { int players; synchronized(inputLock) { players=presence; } openNpcChat(players); npcChatRequested=false; hudDirty=true; }
   if(openWinterRequested) { int players; synchronized(inputLock) { players=presence; } openWinter(players); openWinterRequested=false; hudDirty=true; }
   if(openCatRequested) { catRefused=!openCat(); openCatRequested=false; hudDirty=true; }
