@@ -38,6 +38,10 @@ inline constexpr std::array<SynergyDef,19> kSynergies{{
 // Ids of every synergy whose required ingredients are all present, in
 // kSynergies order. Exact id match; a synergy with 2 requirements needs
 // both; duplicates in the equipped list count once.
+inline const SynergyDef* synergyById(const std::string& id) {
+ for(const auto& s:kSynergies) if(id==s.id) return &s;
+ return nullptr;
+}
 inline std::vector<std::string> activeSynergies(const std::vector<std::string>& equippedIngredientIds) {
  std::vector<std::string> out;
  for(const auto& s:kSynergies) {

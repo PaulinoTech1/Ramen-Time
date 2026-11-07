@@ -107,7 +107,7 @@ struct BowlBuilder {
   }
  }
 };
-inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,4>& levels,const std::array<PlayerLoadout,4>& loadouts,unsigned presence) {
+inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,4>& levels,const std::array<PlayerLoadout,4>& loadouts,unsigned presence,const std::array<TechniqueMastery,4>* mastery=nullptr) {
  std::string text=b.open?"BOWL BUILDER | Left/Right: section | Up/Down: choose | Confirm: equip/spend point | Circle: close\n":"";
  if(!b.open) return text;
  for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) {
@@ -120,7 +120,7 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
    const int item=list[static_cast<std::size_t>(b.cursor[i]%static_cast<int>(list.size()))];
    if(b.section[i]==0) { const auto& d=kBowls[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.specialization+" | Slots "+std::to_string(d.slots)+" | Capacity "+std::to_string(d.capacity); }
    else if(b.section[i]==1) { const auto& d=kIngredients[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Cost "+std::to_string(d.capacityCost); }
-   else if(b.section[i]==2) { const auto& d=kTechniques[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Min level "+std::to_string(d.minLevel); }
+   else if(b.section[i]==2) { const auto& d=kTechniques[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Min level "+std::to_string(d.minLevel); if(mastery) text+=" | Mastery "+std::string(masteryName(masteryTier((*mastery)[i].xp[static_cast<std::size_t>(item)]))); }
    else { text+=std::string(kBuilderAttributeNames[static_cast<std::size_t>(item)])+" | "+kBuilderAttributeEffects[static_cast<std::size_t>(item)]+" | "+std::to_string(level.attributes[static_cast<std::size_t>(item)])+"/"+std::to_string(kMaxAttribute)+" | Unspent "+std::to_string(attributePoints(level)); }
    bool equipped=false;
    if(b.section[i]==0) equipped=l.bowl==item;
@@ -130,16 +130,36 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
   }
   text+='\n';
   const int bowl=l.bowl>=0 && l.bowl<static_cast<int>(kBowls.size())?l.bowl:0;
-  text+=playerLabel(i)+" | Loadout: "+kBowls[static_cast<std::size_t>(bowl)].name+" | ";
+  const auto& bowlDef=kBowls[static_cast<std::size_t>(bowl)];
+  // Ingredient slots and capacity used, so the player can see why an item
+  // cannot be equipped (no free slot vs over capacity) before trying.
+  int usedSlots=0,usedCapacity=0;
+  for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]>=0) { ++usedSlots; usedCapacity+=kIngredients[static_cast<std::size_t>(l.ingredients[static_cast<std::size_t>(s)])].capacityCost; }
+  text+=playerLabel(i)+" | Loadout: "+bowlDef.name+" | Slots "+std::to_string(usedSlots)+"/"+std::to_string(bowlDef.slots)+" | Capacity "+std::to_string(usedCapacity)+"/"+std::to_string(bowlDef.capacity)+" | ";
   bool first=true;
   for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]>=0) { if(!first) text+=", "; first=false; text+=kIngredients[static_cast<std::size_t>(l.ingredients[static_cast<std::size_t>(s)])].name; }
   if(first) text+="no ingredients";
   text+=" | ";
   first=true;
-  for(int s=0;s<5;s++) if(l.techniques[static_cast<std::size_t>(s)]>=0) { if(!first) text+=", "; first=false; text+=kTechniques[static_cast<std::size_t>(l.techniques[static_cast<std::size_t>(s)])].name; }
+  for(int s=0;s<5;s++) if(l.techniques[static_cast<std::size_t>(s)]>=0) {
+   if(!first) text+=", "; first=false;
+   text+=kTechniques[static_cast<std::size_t>(l.techniques[static_cast<std::size_t>(s)])].name;
+   if(mastery) text+=" ("+std::string(masteryName(masteryTier((*mastery)[i].xp[static_cast<std::size_t>(l.techniques[static_cast<std::size_t>(s)])])))+")";
+  }
   if(first) text+="no techniques";
-  const auto build=computePlayerBuild(level,l);
+  // Active synergies, so the player can see which combinations are live.
+  const auto build=computePlayerBuild(level,l,mastery?&(*mastery)[i]:nullptr);
+  std::vector<std::string> ingIds;
+  for(int s=0;s<8;s++) if(l.ingredients[static_cast<std::size_t>(s)]>=0) ingIds.emplace_back(kIngredients[static_cast<std::size_t>(l.ingredients[static_cast<std::size_t>(s)])].id);
+  const auto syns=activeSynergies(ingIds);
+  text+="\n"+playerLabel(i)+" | Synergies: ";
+  if(syns.empty()) text+="none";
+  else { first=true; for(const auto& s:syns) { const auto* d=synergyById(s); if(!first) text+=", "; first=false; text+=d?d->name:s; } }
+  // Derived combat stats plus the attribute values, so the player can see
+  // how much stronger the character becomes and what is left to spend.
   text+="\n"+playerLabel(i)+" | Level "+std::to_string(level.level)+" | Unspent "+std::to_string(attributePoints(level))+" | HP "+std::to_string(build.maxHealth)+" | Egg +"+std::to_string(build.eggDamagePercent-100)+"% | Egg speed +"+std::to_string(build.eggSpeedPercent-100)+"% | Walk +"+std::to_string(build.walkPercent-100)+"% | Dodge cd "+std::to_string(build.dodgeCooldownPercent-100)+"% | Boss dmg "+std::to_string(build.bossDamagePercent-100)+"%";
+  text+="\n"+playerLabel(i)+" | Attributes: ";
+  for(int a=0;a<kAttributeCount;a++) { if(a) text+=", "; text+=std::string(kBuilderAttributeNames[static_cast<std::size_t>(a)])+" "+std::to_string(level.attributes[static_cast<std::size_t>(a)]); }
   if(b.notice[i]==1) text+=" | Equipped";
   if(b.notice[i]==2) text+=" | Cannot equip (not owned or below the level)";
   if(b.notice[i]==3) text+=" | Unequipped";
