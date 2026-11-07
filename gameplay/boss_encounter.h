@@ -30,6 +30,9 @@
 #include "bosses/kettle_warden.h"
 #include "bosses/census_hen.h"
 #include "bosses/glassbeak.h"
+#include "bosses/chashu_emperor.h"
+#include "bosses/tonkotsu_titan.h"
+#include "bosses/truffle_tyrant.h"
 #include "collision.h"
 namespace ramen {
 template<typename Boss>
@@ -132,4 +135,10 @@ using KettleWardenEncounter=RegionalBossEncounter<KettleWarden>;
 // The Glassbeak encounter: solo base 500 HP, +350 per extra player.
 using CensusHenEncounter=RegionalBossEncounter<CensusHen>;
 using GlassbeakEncounter=RegionalBossEncounter<Glassbeak>;
+// The Chashu Emperor encounter: solo base 550 HP, +350 per extra player.
+// The Tonkotsu Titan encounter: solo base 600 HP, +350 per extra player.
+// The Truffle Tyrant encounter: solo base 650 HP, +350 per extra player.
+using ChashuEmperorEncounter=RegionalBossEncounter<ChashuEmperor>;
+using TonkotsuTitanEncounter=RegionalBossEncounter<TonkotsuTitan>;
+using TruffleTyrantEncounter=RegionalBossEncounter<TruffleTyrant>;
 } // namespace ramen

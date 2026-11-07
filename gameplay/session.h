@@ -36,16 +36,20 @@ inline bool fightOver(const Arena& a) {
  return any && !living;
 }
 // Game flow: guided Market opening (arrival can be skipped) -> fight -> after the fight, the ramen counter loop.
-// Susano M5: one active regional fight, whichever regional boss it is.
-// The encounter type varies (Kettle Warden, Census Hen, Glassbeak), so
-// the holder is a variant over the three encounter instantiations; the
+// Susano M5/M6: one active regional fight, whichever regional boss it is.
+// The encounter type varies (Kettle Warden, Census Hen, Glassbeak, and
+// the three pigs: Chashu Emperor, Tonkotsu Titan, Truffle Tyrant), so
+// the holder is a variant over the six encounter instantiations; the
 // accessors below are what Session and the tests use, so no caller
 // switches on the boss type. The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
+ RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
+ RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
+ RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
  BossId id() const { return std::visit([](const auto& e){ return e.id; },enc); }
  bool defeated() const { return std::visit([](const auto& e){ return e.defeated; },enc); }
  int bossHealth() const { return std::visit([](const auto& e){ return e.bossHealth; },enc); }
@@ -107,16 +111,19 @@ struct Session {
  Technocopia technocopia{};
  BossProgress bossProgress{};
  DomainState domain{};
- // Susano M4/M5: a regional boss encounter launched from the world. The
- // Kettle Warden (Canal), Census Hen (Portland Street), and Glassbeak
- // (Worcester Common) each have a world trigger. The encounter holds its
- // own Arena, so the main arena is untouched while a regional fight runs.
+ // Susano M4/M5/M6: a regional boss encounter launched from the world. The
+ // Kettle Warden (Canal), Census Hen (Portland Street), Glassbeak
+ // (Worcester Common), Chashu Emperor (Kelley Square), Tonkotsu Titan
+ // (Canal broth lab), and Truffle Tyrant (Worcester Common truffle house)
+ // each have a world trigger. The encounter holds its own Arena, so the
+ // main arena is untouched while a regional fight runs.
  std::optional<RegionalFight> regional{};
  bool regionalActive() const { return regional.has_value(); }
  // Start a regional boss fight from its world trigger. The party spawns
  // south of the boss with the session's current builds and soy. Marks the
  // boss discovered and encountered in BossProgress. HP by boss: Kettle
- // Warden 400+300/player, Census Hen 450+350/player, Glassbeak 500+350.
+ // Warden 400+300/player, Census Hen 450+350/player, Glassbeak 500+350,
+ // Chashu Emperor 550+350, Tonkotsu Titan 600+350, Truffle Tyrant 650+350.
  bool startRegionalFight(BossId id,unsigned presence) {
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
@@ -124,6 +131,9 @@ struct Session {
   if(id==BossId::KettleWarden) regional.emplace(KettleWardenEncounter{id,400,300,presence});
   else if(id==BossId::CensusHen) regional.emplace(CensusHenEncounter{id,450,350,presence});
   else if(id==BossId::Glassbeak) regional.emplace(GlassbeakEncounter{id,500,350,presence});
+  else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
+  else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
+  else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
   else return false;
   regional->applyBuilds(arena.build);
   std::array<Soy,4> soy; for(unsigned i=0;i<4;i++) soy[i]=progress.combatSoy(i);
@@ -149,8 +159,9 @@ struct Session {
   if(tierUp) { applyBuilds(); regional->applyBuilds(arena.build); }
  }
  // Record a regional victory: defeat, restaurant liberation, the seal
- // (counted from defeated regional chickens), the reward claim, and the
- // standard 100 XP per present player. Called exactly once per victory.
+ // (counted from defeated regional chickens; pigs grant no seal), the
+ // reward claim, and the standard 100 XP per present player. Called
+ // exactly once per victory.
  void recordRegionalVictory(BossId id,unsigned presence) {
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true;
@@ -513,6 +524,27 @@ struct Session {
     if(world.area==AreaId::WorcesterCommon && world.nearGlassGarden(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].defeated) {
      if(startRegionalFight(BossId::Glassbeak,presence)) {
       ambientText="Glassbeak refracts the Common. The glass garden glints.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.area==AreaId::KelleySquare && world.nearPorkHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChashuEmperor)].defeated) {
+     if(startRegionalFight(BossId::ChashuEmperor,presence)) {
+      ambientText="The Chashu Emperor rules the pork house. The roast is rolling.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.area==AreaId::Canal && world.nearBrothLab(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated) {
+     if(startRegionalFight(BossId::TonkotsuTitan,presence)) {
+      ambientText="The Tonkotsu Titan stirs the underground laboratory. The broth is tense.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].defeated) {
+     if(startRegionalFight(BossId::TruffleTyrant,presence)) {
+      ambientText="The Truffle Tyrant holds court in the truffle house. The critics are watching.";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

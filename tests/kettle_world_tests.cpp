@@ -42,7 +42,13 @@ int main() {
   require(before.find("Square to challenge it")!=std::string::npos,"the Canal tells the player how to challenge it");
   const auto after=worldText(w,15,true);
   require(after.find("liberated")!=std::string::npos,"a liberated Canal says so");
-  require(after.find("Square to challenge it")==std::string::npos,"a liberated Canal offers no challenge");
+  // Liberating the Kettle Warden removes only its challenge. The Canal
+  // also holds the Tonkotsu Titan (Susano M6, a separate unliberated
+  // challenge), so the area still offers a challenge until that is beaten.
+  require(after.find("Kettle Warden enforces the three-ajitama rule here. Square to challenge it.")==std::string::npos,"a liberated Canal offers no Kettle Warden challenge");
+  require(after.find("Tonkotsu Titan stirs the underground laboratory here. Square to challenge it.")!=std::string::npos,"the Tonkotsu Titan challenge remains until it is liberated");
+  const auto both=worldText(w,15,true,false,false,true);
+  require(both.find("Square to challenge it")==std::string::npos,"a fully liberated Canal offers no challenge");
  }
  // --- Interact at the pressure house starts the fight (solo) ---
  {

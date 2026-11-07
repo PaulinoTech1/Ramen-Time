@@ -1,7 +1,7 @@
 # Boss Catalog (branch: codex/attribute-points-bowl-builder)
 
-Status: Milestones 2, 3, 4, and 5 of the Fifteen Chickens / Susano directive are
-implemented and host-tested. Milestones 6+ are not yet built. Nothing here
+Status: Milestones 2, 3, 4, 5, and 6 of the Fifteen Chickens / Susano directive are
+implemented and host-tested. Milestones 7+ are not yet built. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -165,6 +165,93 @@ Registry timings: horizon 60/90/45, prism 45/60/30, shattered 60/90/45.
   Glassbeak defeated states, so each street names its challenge until
   liberation, then the quiet spot.
 
+## M6: the three pigs (gameplay/bosses/chashu_emperor.h, tonkotsu_titan.h, truffle_tyrant.h)
+
+Optional bosses, no seals, not campaign-required. Each is a
+deterministic timer state machine on the Golden Chicken pattern
+(Approach 60 ticks -> Telegraph -> Execute -> Recovery -> Approach),
+with weighted contextual attack selection (near: first attack 5; far:
+third attack 5, second attack 4) and no immediate repeat. Registry
+timings: Chashu braised 60/60/60, fat 45/120/45, rolling 60/90/45;
+Titan cage 60/90/45, tension 45/120/45, emulsion 60/120/45; Truffle
+aroma 45/120/45, plate 60/90/45, critics 45/120/30. HP scales by
+presence: Chashu 550+350/player (duo 900, quad 1600), Titan 600+350
+(duo 950, quad 1650), Truffle 650+350 (duo 1000, quad 1700). Pigs run
+in the same `RegionalBossEncounter` wrapper and `RegionalFight`
+variant holder as the regional chickens; `startRegionalFight` starts
+any of the six, and victory records defeat + liberation + the reward
+claim + 100 XP per present player with no seal (`sealCount` counts
+regional tier only). Rewards are the registry headline ids
+(emperors_chashu, titan_paitan, truffle_mayu), recorded by the claim
+flag in BossProgress.
+
+### Chashu Emperor (Kelley Square pork house)
+
+A slow, heavy, braised pork-belly sovereign. Approach walk 0.03/tick.
+
+- Braised Impact: a circle (radius 2.0) is marked on the target at
+  Telegraph. At Execute tick 30 it bursts (30 damage, one tick).
+  Counterplay: leave the marked circle.
+- Fat Render: a grease slick widens around the Emperor during the
+  120-tick execution (radius 1.0 growing to 3.0). Anyone inside is hit
+  once (10 damage). Counterplay: step out of the slick.
+- Rolling Roast: the Emperor rolls toward the target's marked spot at
+  0.12/tick during the 90-tick execution. Contact hits once per player
+  per roll (25 damage). Counterplay: stay off the roll line.
+
+### Tonkotsu Titan (Canal broth lab)
+
+A colossal pork-broth titan stirring the laboratory's vats. Approach
+walk 0.03/tick.
+
+- Collagen Cage: a cage (radius 2.5) is marked on the target at
+  Telegraph. During the 90-tick execution anyone inside is stunned (0
+  damage). Counterplay: leave the marked cage.
+- Broth Tension: the broth surface tenses around the Titan. At Execute
+  tick 60 a ring bursts (radius 3.0, 12 damage, one tick).
+  Counterplay: step back from the Titan.
+- Emulsion Failure: two oil slicks appear at the target's line
+  (offsets +1.5 / -1.5 in z). At Execute tick 60 they burst (15
+  damage, radius 1.5 each, one tick). Counterplay: step off the slicks.
+
+### Truffle Tyrant (Worcester Common truffle house)
+
+A truffle baron judging every bowl by aroma alone. Approach walk
+0.04/tick.
+
+- Aromatic Overload: a fragrance cloud (radius 3.5) fills the arena
+  around the Tyrant during the 120-tick execution. Anyone inside is
+  poisoned (one dose, 0 direct damage). Counterplay: keep clear of the
+  cloud.
+- Perfect Plate: a plate (radius 1.5) is marked on the target at
+  Telegraph. At Execute tick 45 it is served (15 damage, one tick).
+  Counterplay: leave the marked plate.
+- Critics' Rejection: the critics reject the bowl. During the 120-tick
+  execution anyone within 3.0 of the Tyrant is shoved 4 units along the
+  Tyrant-to-target line (0 damage, once per player per rejection).
+  Counterplay: do not stand between the Tyrant and the wall.
+
+## M6: world integration (gameplay/world.h, gameplay/session.h)
+
+- The pork house is at (-5, -2) in Kelley Square
+  (`kPorkHouseX/Z`, `DistrictWorld::nearPorkHouse`, radius 2,
+  Kelley-only); the broth lab is at (-5, -2) in the Canal District
+  (`kBrothLabX/Z`, `DistrictWorld::nearBrothLab`, radius 2,
+  Canal-only, opposite the pressure house at (5, -2)); the truffle
+  house is at (-5, 2) on Worcester Common (`kTruffleHouseX/Z`,
+  `DistrictWorld::nearTruffleHouse`, radius 2, Common-only, opposite
+  the glass garden at (5, 2) and clear of the Turtle Boy statue at the
+  center). Square at any spot starts the fight from the exploration
+  interact routing (checked before Turtle Boy and NPC talk; the
+  Stuggle Brother is afternoons-only, so no ordering conflict in the
+  morning).
+- `worldText` takes three more optional liberation flags (Titan,
+  Truffle, Kelley); the JNI call in native.cpp passes all six defeated
+  states, so each street names its pig challenge until liberation,
+  then the quiet spot, independently of its chicken challenge.
+- The `RegionalFight` variant now holds six encounter instantiations;
+  its accessors are unchanged, so no caller switches on the boss type.
+
 ## Verification (host only)
 
 - tests/boss_registry_tests.cpp: 139 checks (registry, RTBOSS, RTDOMAIN, charge
@@ -182,11 +269,18 @@ Registry timings: horizon 60/90/45, prism 45/60/30, shattered 60/90/45.
   glass-garden triggers, fight starts, killing-egg victories with liberation
   + seals + XP, two seals in one session, RTBOSS roundtrip, no re-challenge
   after defeat, party wipe with re-challenge).
-- Full regression: 48/48 green, HOST_BENCH_CHECKSUM=2740.
+- tests/pigs_tests.cpp: 142 checks (all three pig state machines, all nine
+  attacks, encounter scaling, egg damage, burst/slick/cage/cloud/shove
+  damage, defeat, no seal from pig victories, registry still valid).
+- tests/pigs_world_tests.cpp: 75 checks (pork-house, broth-lab, and
+  truffle-house triggers, fight starts, killing-egg victories with
+  liberation + reward + XP and no seal, three pigs in one session, RTBOSS
+  roundtrip, no re-challenge after defeat, party wipe with re-challenge).
+- Full regression: 54/54 green, HOST_BENCH_CHECKSUM=2740.
 
 ## Not yet built
 
-M6+ pigs, seals campaign structure, Ramen
+M7+ seals campaign structure, Ramen
 Convergence, Domain charge wiring into Session (RTDOMAIN worldDay is not yet
 synced from the WorldClock; no rest-for-new-day path exists yet), final Golden
 Chicken rematch, the Susano choice and its five stages, full campaign

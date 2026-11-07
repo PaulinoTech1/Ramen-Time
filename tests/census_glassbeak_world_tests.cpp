@@ -79,7 +79,13 @@ int main() {
   require(cBefore.find("Square to challenge it")!=std::string::npos,"the Common tells the player how to challenge it");
   const auto cAfter=worldText(w,15,false,false,true);
   require(cAfter.find("liberated")!=std::string::npos,"a liberated Common says so");
-  require(cAfter.find("Square to challenge it")==std::string::npos,"a liberated Common offers no challenge");
+  // Liberating Glassbeak removes only the Glassbeak challenge. The Common
+  // also holds the Truffle Tyrant (Susano M6, a separate unliberated
+  // challenge), so the area still offers a challenge until that is beaten.
+  require(cAfter.find("Glassbeak refracts the Common here. Square to challenge it.")==std::string::npos,"a liberated Common offers no Glassbeak challenge");
+  require(cAfter.find("Truffle Tyrant holds court in the truffle house here. Square to challenge it.")!=std::string::npos,"the Truffle Tyrant challenge remains until it is liberated");
+  const auto cBoth=worldText(w,15,false,false,true,false,true);
+  require(cBoth.find("Square to challenge it")==std::string::npos,"a fully liberated Common offers no challenge");
  }
  // --- Interact at the ledger office starts the Census Hen fight (solo) ---
  {

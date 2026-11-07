@@ -10,6 +10,8 @@
 #include "gameplay/session.h"
 #include "gameplay/egg_scatter.h"
 #include "gameplay/farewell.h"
+#include "gameplay/mesh.h"
+#include "gameplay/models.h"
 namespace {
 ramen::Simulation simulation;
 ramen::Arena makeArena() { return ramen::makeOpeningFight(); }
@@ -61,6 +63,32 @@ ramen::CameraFrame currentCameraFrame{ramen::gameplayCameraFrame()};
  }
  glUniform3f(tint,r,g,b); glBufferSubData(GL_ARRAY_BUFFER,0,sizeof(vertices),vertices.data()); glDrawArrays(GL_TRIANGLES,0,36);
 }
+// Procedural mesh drawing (M6): a Mesh is projected through the same
+// oblique projection and camera frame as box(), in chunks that fit the
+// VBO (34,560 floats). The mesh is in world space; the model builders
+// bake the entity's position into it with transformMesh.
+void drawMesh(const ramen::Mesh& mesh,float r,float g,float bl) {
+ if(mesh.vertices.empty()) return;
+ const float halfZ=std::max(6.4f,9.f/aspect)/currentCameraFrame.zoom;
+ constexpr std::size_t kChunkVertices=1024;
+ std::array<float,kChunkVertices*4> scratch{};
+ std::size_t at=0;
+ auto flush=[&](std::size_t count) {
+  if(count==0) return;
+  glUniform3f(tint,r,g,bl); glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(count*4*sizeof(float)),scratch.data()); glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(count));
+ };
+ for(const auto& v:mesh.vertices) {
+  const std::size_t j=(at%kChunkVertices)*4;
+  scratch[j]=(v.x-currentCameraFrame.panX)/(halfZ*aspect);
+  scratch[j+1]=(v.y*currentCameraFrame.tiltY-(v.z-currentCameraFrame.panZ)*currentCameraFrame.tiltZ+currentCameraFrame.offsetY)/halfZ;
+  scratch[j+2]=(-(v.z-currentCameraFrame.panZ)*currentCameraFrame.tiltY-v.y*currentCameraFrame.tiltZ)/20;
+  scratch[j+3]=v.shade;
+  ++at;
+  if(at%kChunkVertices==0) flush(kChunkVertices);
+ }
+ flush(at%kChunkVertices);
+}
+void drawModel(const ramen::Model& model) { for(const auto& part:model.parts) drawMesh(part.mesh,part.r,part.g,part.b); }
 // One bounded geometry batch; decorative eggs never enter physics or inventory pools.
 std::array<float,ramen::kDecorativeEggs*144> eggVertices{};
 void drawEggScatter(float progress) {
@@ -357,45 +385,16 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  for(int i=0;i<4;++i) {
   const auto& p=arena.players[i]; const auto& c=colors[i];
   box(ramen::Arena::pad(i),.03f,3.5f,.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
-
   if(!p.present) continue;
-  if(p.health<=0) { box(p.x,.2f,p.z,.5f,.2f,.25f,c[0]*.4f,c[1]*.4f,c[2]*.4f); box(p.x,.43f,p.z,.3f,.02f,.05f,1,1,1); box(p.x,.43f,p.z,.05f,.02f,.3f,1,1,1); continue; }
-  float dim=p.connected?1.f:.35f;
-  box(p.x,.65f,p.z,.27f,.5f,.25f,c[0]*dim,c[1]*dim,c[2]*dim);
-  box(p.x,1.3f,p.z,.23f,.22f,.23f,.85f,.72f,.56f);
-  box(p.x-.16f,.18f,p.z,.1f,.18f,.18f,.1f,.13f,.18f);
-  box(p.x+.16f,.18f,p.z,.1f,.18f,.18f,.1f,.13f,.18f);
-  box(p.x+p.facingX*.6f,.35f,p.z+p.facingZ*.6f,.08f,.08f,.08f,1,1,1);
-  if(p.poisonDoses>0) box(p.x,2.4f,p.z,.12f*float(p.poisonDoses),.08f,.12f,.3f,.9f,.2f);
-  if(p.reviveTicks>0) box(p.x,2.15f,p.z,.4f*float(p.reviveTicks)/90,.035f,.06f,.8f,1,.8f);
-  if(p.charging) box(p.x,2.15f,p.z,.35f*p.chargeTime,.035f,.06f,1,1,1);
-  if(p.dodgeTime>0) box(p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,.2f,.3f,.2f,c[0]*.45f,c[1]*.45f,c[2]*.45f);
-  box(p.x,1.57f,p.z,.38f,.035f,.05f,.12f,.12f,.12f);
-  box(p.x,1.58f,p.z+.01f,.38f*float(p.health)/100.f,.025f,.05f,p.health<35?1.f:.3f,p.health<35?.3f:.9f,.3f);
-  // Number of white markers identifies each player independently of color.
-  for(int n=0;n<=i;n++) box(p.x+(float(n)-float(i)/2)*.15f,1.85f,p.z,.045f,.07f,.045f,1,1,1);
+  drawModel(ramen::buildPlayerModel(i,p,arena.ticks)); // M7: the player model (body, spherical head, feet, egg, status, health, markers)
  }
  const auto& boss=arena.boss;
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
   for(int i=0;i<32;i++) { const float angle=float(i)*6.2831853f/32; box(x+std::cos(angle)*radius,.08f,z+std::sin(angle)*radius,.075f,.04f,.075f,r,g,b); }
  };
  if(arena.targetHealth>0) {
+  drawModel(ramen::buildChickenModel(boss,arena.targetHealth,arena.ticks)); // M8: the chicken model (spherical body/head, cone crest, wings, flames, stars, wind-up)
   const float x=boss.x,z=boss.z,h=boss.height;
-  const bool phoenix=boss.phase==2;
-  if(phoenix) for(int f=0;f<6;f++) { float a=float(f)*1.047f+float(arena.ticks%60u)*.105f; box(x+std::cos(a)*.95f,1.1f+.35f*std::sin(float(arena.ticks%40u)*.157f+float(f)),z+std::sin(a)*.85f,.14f,.32f,.14f,.05f,.02f,.06f); }
-  const bool polt=boss.phase==3;
-  box(x,1+h,z,.72f,.8f,.65f,polt?.3f:phoenix?.35f:.85f,polt?.75f:phoenix?.18f:.56f,polt?.2f:phoenix?.08f:.12f);
-  if(boss.selfStunned) for(int s=0;s<3;s++) { float a=float(arena.ticks%90u)*.07f+float(s)*2.09f; box(x+std::cos(a)*.5f,3.3f,z+std::sin(a)*.5f,.1f,.1f,.1f,1,1,.3f); }
-  box(x,2+h,z+.2f,.37f,.45f,.37f,polt?.25f:1.f,polt?.8f:.78f,polt?.16f:.23f);
-  box(x,1.9f+h,z+.75f,.2f,.13f,.3f,1,.32f,.1f);
-  box(x-.24f,2.18f+h,z+.57f,.065f,.075f,.06f,.03f,.03f,.03f);
-  box(x+.24f,2.18f+h,z+.57f,.065f,.075f,.06f,.03f,.03f,.03f);
-  box(x,2.55f+h,z+.2f,.1f,.16f,.23f,.8f,.1f,.07f);
-  float flap=polt?0.f:std::sin(float(arena.ticks%120u)*.55f)*(h>.1f?.4f:.05f);
-  box(x-.85f,1.2f+h,z,.22f,.12f,.5f,polt?.2f:.65f,polt?.6f:.38f,polt?.12f:.07f); box(x+.85f,1.2f+h,z,.22f,.12f,.5f,polt?.2f:.65f,polt?.6f:.38f,polt?.12f:.07f);
-  box(x-1.25f,1.2f+h+flap,z,.3f,.1f,.4f,polt?.32f:.95f,polt?.78f:.68f,polt?.18f:.2f); box(x+1.25f,1.2f+h+flap,z,.3f,.1f,.4f,polt?.32f:.95f,polt?.78f:.68f,polt?.18f:.2f);
-  box(x,3+h,z,1,.08f,.08f,.15f,.12f,.1f);
-  box(x,3.01f+h,z+.02f,float(arena.targetHealth)/600,.09f,.09f,.9f,.17f,.12f);
   if(h>.05f) { ring(x,z,.9f,.07f,.07f,.08f); box(x,.06f,z,.55f,.02f,.4f,.1f,.1f,.11f); }
  } else if(boss.ordinary) { // white ordinary chicken walks away after Poltriumph
   const auto farewell=ramen::chickenFarewell(arena.ticks>=arena.defeatTick?arena.ticks-arena.defeatTick:0);
@@ -611,7 +610,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::lock_guard<std::mutex> lock(arenaMutex); return session.beginExploration(static_cast<unsigned>(presence)&15u);
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_worldText(JNIEnv* env,jobject,jint presence) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.chats.active()?ramen::chatText(session.chats):(session.winter.modalActive()?std::string{}:ramen::worldText(session.world,static_cast<unsigned>(presence)&15u,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::KettleWarden)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::CensusHen)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::Glassbeak)].defeated)+"\n"+ramen::nearbyProfiles(session.chats,session.world,static_cast<unsigned>(presence)&15u,session.winter.progress.stage>0,session.fortune.complete()))+ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&15u)+(session.world.area==ramen::AreaId::Market?ramen::storyText(session.quests,session.world.visits[0],ramen::StoryTrigger::Market,session.weather.raining(),session.storyQuests.selection):std::string{})+"\nSquare: nearby cook/Tess/Bram/empty panel; Circle or NPC CHAT: nearby conversation (Mira/Eli too)."; if(!session.ambientText.empty()) text+="\n"+session.ambientText; }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.chats.active()?ramen::chatText(session.chats):(session.winter.modalActive()?std::string{}:ramen::worldText(session.world,static_cast<unsigned>(presence)&15u,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::KettleWarden)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::CensusHen)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::Glassbeak)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::TonkotsuTitan)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::TruffleTyrant)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::ChashuEmperor)].defeated)+"\n"+ramen::nearbyProfiles(session.chats,session.world,static_cast<unsigned>(presence)&15u,session.winter.progress.stage>0,session.fortune.complete()))+ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&15u)+(session.world.area==ramen::AreaId::Market?ramen::storyText(session.quests,session.world.visits[0],ramen::StoryTrigger::Market,session.weather.raining(),session.storyQuests.selection):std::string{})+"\nSquare: nearby cook/Tess/Bram/empty panel; Circle or NPC CHAT: nearby conversation (Mira/Eli too)."; if(!session.ambientText.empty()) text+="\n"+session.ambientText; }
  return env->NewStringUTF(text.c_str());
 }
 // Fixed player identity: the four players are named people, not customizable slots.

@@ -1,0 +1,174 @@
+// Procedural mesh pipeline (Cinematic Combat and Visual Overhaul, M6,
+// Sections 17-20). This is a DOCUMENTED PLACEHOLDER for the art pass,
+// not a finished art pass: every mesh is generated in code from
+// primitives (box, sphere, cylinder, cone), never loaded from an asset,
+// so the game stays offline-first and ~5 MB. The renderer (native.cpp)
+// draws a Mesh through the same oblique projection and camera frame as
+// box(); a boxMesh drawn via drawMesh looks identical to box().
+// A vertex carries a normal (for the M10 lighting model) and a shade.
+// M6 sets the shade per face, matching the current fixed box() shades,
+// so existing geometry is unchanged; M10 replaces the shade with a
+// light-model computation from the normal.
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <vector>
+namespace ramen {
+struct MeshVertex {
+ float x{}, y{}, z{}; // position in model space
+ float nx{}, ny{}, nz{}; // unit normal (for lighting, M10)
+ float shade{1.f}; // per-vertex brightness multiplier (M6: per face; M10: from the light)
+};
+struct Mesh {
+ std::vector<MeshVertex> vertices{}; // triangle list: 3 vertices per triangle
+};
+struct MeshBounds { float minX{}, minY{}, minZ{}, maxX{}, maxY{}, maxZ{}; };
+inline MeshBounds meshBounds(const Mesh& m) {
+ MeshBounds b;
+ if(m.vertices.empty()) return b;
+ b.minX=b.maxX=m.vertices[0].x; b.minY=b.maxY=m.vertices[0].y; b.minZ=b.maxZ=m.vertices[0].z;
+ for(const auto& v:m.vertices) {
+  b.minX=std::min(b.minX,v.x); b.maxX=std::max(b.maxX,v.x);
+  b.minY=std::min(b.minY,v.y); b.maxY=std::max(b.maxY,v.y);
+  b.minZ=std::min(b.minZ,v.z); b.maxZ=std::max(b.maxZ,v.z);
+ }
+ return b;
+}
+inline bool validMesh(const Mesh& m) {
+ if(m.vertices.size()%3!=0) return false;
+ for(const auto& v:m.vertices) {
+  const float len=std::sqrt(v.nx*v.nx+v.ny*v.ny+v.nz*v.nz);
+  if(!(len>0.99f && len<1.01f)) return false; // normals are unit length
+  if(!(v.shade>=0.f && v.shade<=1.f)) return false;
+  if(!std::isfinite(v.x) || !std::isfinite(v.y) || !std::isfinite(v.z)) return false;
+ }
+ return true;
+}
+// The current box() face shades, in the faces[] order native.cpp uses
+// (top, bottom, front, back, left, right pairs). A boxMesh reproduces
+// them, so swapping box() for drawMesh changes nothing visually.
+inline constexpr std::array<float,6> kBoxFaceShades{{0.7f,0.85f,0.6f,1.f,0.75f,0.65f}};
+// A unit box centred at the origin, half-size hs per axis. 36 vertices
+// (12 triangles), face normals, per-face shades matching box().
+inline Mesh boxMesh(float hx,float hy,float hz) {
+ static constexpr int faces[]={0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4};
+ static constexpr float corners[8][3]={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
+ // Face normals for the 6 faces in the faces[] order: -z, +z, -y, +y,
+ // +x, -x (verified against the corner coordinates: face 0 is all z=-1,
+ // face 1 all z=+1, face 2 all y=-1, face 3 all y=+1, face 4 all x=+1,
+ // face 5 all x=-1).
+ static constexpr float normals[6][3]={{0,0,-1},{0,0,1},{0,-1,0},{0,1,0},{1,0,0},{-1,0,0}};
+ Mesh m;
+ for(int i=0;i<36;i++) {
+  const auto& c=corners[faces[i]];
+  const int face=i/6;
+  m.vertices.push_back(MeshVertex{c[0]*hx,c[1]*hy,c[2]*hz,normals[face][0],normals[face][1],normals[face][2],kBoxFaceShades[static_cast<std::size_t>(face)]});
+ }
+ return m;
+}
+// A UV sphere (lat/long), radius r, latSegments x lonSegments quads.
+// Vertex count = latSegments * lonSegments * 6. Normals are the radial
+// direction; the shade is flat 1 (M10 shades it from the normal).
+inline Mesh sphereMesh(float r,int latSegments=8,int lonSegments=12) {
+ Mesh m;
+ const float pi=3.14159265f;
+ for(int la=0;la<latSegments;la++) {
+  for(int lo=0;lo<lonSegments;lo++) {
+   const float t0=pi*static_cast<float>(la)/static_cast<float>(latSegments);
+   const float t1=pi*static_cast<float>(la+1)/static_cast<float>(latSegments);
+   const float p0=2.f*pi*static_cast<float>(lo)/static_cast<float>(lonSegments);
+   const float p1=2.f*pi*static_cast<float>(lo+1)/static_cast<float>(lonSegments);
+   auto pt=[&](float t,float p) {
+    const float x=std::sin(t)*std::cos(p), y=std::cos(t), z=std::sin(t)*std::sin(p);
+    return MeshVertex{x*r,y*r,z*r,x,y,z,1.f};
+   };
+   const auto a=pt(t0,p0), b=pt(t0,p1), c=pt(t1,p0), d=pt(t1,p1);
+   m.vertices.insert(m.vertices.end(),{a,b,c,b,d,c});
+  }
+ }
+ return m;
+}
+// A cylinder along Y, radius r, height h, segments sides. Caps included.
+// Vertex count = segments * 12 (2 side triangles + 1 top cap + 1 bottom
+// cap = 4 triangles = 12 vertices per segment).
+inline Mesh cylinderMesh(float r,float h,int segments=12) {
+ Mesh m;
+ const float pi=3.14159265f;
+ for(int i=0;i<segments;i++) {
+  const float a0=2.f*pi*static_cast<float>(i)/static_cast<float>(segments);
+  const float a1=2.f*pi*static_cast<float>(i+1)/static_cast<float>(segments);
+  const float x0=std::cos(a0)*r, z0=std::sin(a0)*r, x1=std::cos(a1)*r, z1=std::sin(a1)*r;
+  const float nx0=std::cos(a0), nz0=std::sin(a0), nx1=std::cos(a1), nz1=std::sin(a1);
+  const float y0=-h/2, y1=h/2;
+  // Side (two triangles), normals radial.
+  m.vertices.insert(m.vertices.end(),{
+   MeshVertex{x0,y0,z0,nx0,0,nz0,0.8f},MeshVertex{x1,y0,z1,nx1,0,nz1,0.8f},MeshVertex{x0,y1,z0,nx0,0,nz0,0.8f},
+   MeshVertex{x1,y0,z1,nx1,0,nz1,0.8f},MeshVertex{x1,y1,z1,nx1,0,nz1,0.8f},MeshVertex{x0,y1,z0,nx0,0,nz0,0.8f},
+   // Top cap (normal +y), bottom cap (normal -y).
+   MeshVertex{0,y1,0,0,1,0,1.f},MeshVertex{x0,y1,z0,0,1,0,1.f},MeshVertex{x1,y1,z1,0,1,0,1.f},
+   MeshVertex{0,y0,0,0,-1,0,0.6f},MeshVertex{x1,y0,z1,0,-1,0,0.6f},MeshVertex{x0,y0,z0,0,-1,0,0.6f}});
+ }
+ return m;
+}
+// A cone along Y, base radius r, height h, apex at +h/2. Segments sides.
+// Vertex count = segments * 6 (1 side triangle + 1 base triangle = 2
+// triangles = 6 vertices per segment).
+inline Mesh coneMesh(float r,float h,int segments=12) {
+ Mesh m;
+ const float pi=3.14159265f;
+ const float slope=r/h; // the side normal tilts outward by atan(slope)
+ const float inv=1.f/std::sqrt(1.f+slope*slope);
+ for(int i=0;i<segments;i++) {
+  const float a0=2.f*pi*static_cast<float>(i)/static_cast<float>(segments);
+  const float a1=2.f*pi*static_cast<float>(i+1)/static_cast<float>(segments);
+  const float x0=std::cos(a0)*r, z0=std::sin(a0)*r, x1=std::cos(a1)*r, z1=std::sin(a1)*r;
+  const float nx0=std::cos(a0)*inv, nz0=std::sin(a0)*inv, ny=slope*inv;
+  const float nx1=std::cos(a1)*inv, nz1=std::sin(a1)*inv;
+  const float y0=-h/2, y1=h/2;
+  m.vertices.insert(m.vertices.end(),{
+   MeshVertex{x0,y0,z0,nx0,ny,nz0,0.8f},MeshVertex{x1,y0,z1,nx1,ny,nz1,0.8f},MeshVertex{0,y1,0,0,1,0,0.8f},
+   MeshVertex{0,y0,0,0,-1,0,0.6f},MeshVertex{x1,y0,z1,0,-1,0,0.6f},MeshVertex{x0,y0,z0,0,-1,0,0.6f}});
+ }
+ return m;
+}
+// Translate, rotate about Y (radians), then scale (uniform). Rotation is
+// applied before translation; the normal rotates with the mesh.
+inline Mesh transformMesh(const Mesh& m,float tx,float ty,float tz,float rotY,float scale=1.f) {
+ Mesh out=m;
+ const float c=std::cos(rotY), s=std::sin(rotY);
+ for(auto& v:out.vertices) {
+  const float x=v.x*scale, y=v.y*scale, z=v.z*scale;
+  v.x=x*c+z*s+tx; v.y=y+ty; v.z=-x*s+z*c+tz;
+  const float nx=v.nx*c+v.nz*s, nz=-v.nx*s+v.nz*c;
+  v.nx=nx; v.nz=nz;
+ }
+ return out;
+}
+inline Mesh mergeMeshes(const Mesh& a,const Mesh& b) {
+ Mesh out=a;
+ out.vertices.insert(out.vertices.end(),b.vertices.begin(),b.vertices.end());
+ return out;
+}
+// A Model is a list of mesh parts, each with its own colour. The renderer
+// draws the parts in order with drawModel.
+struct ModelPart { Mesh mesh; float r{}, g{}, b{}; };
+struct Model { std::vector<ModelPart> parts{}; };
+inline Model mergeModels(const Model& a,const Model& b) {
+ Model out=a;
+ out.parts.insert(out.parts.end(),b.parts.begin(),b.parts.end());
+ return out;
+}
+inline MeshBounds modelBounds(const Model& m) {
+ MeshBounds b; bool first=true;
+ for(const auto& p:m.parts) {
+  const auto pb=meshBounds(p.mesh);
+  if(p.mesh.vertices.empty()) continue;
+  if(first) { b=pb; first=false; continue; }
+  b.minX=std::min(b.minX,pb.minX); b.maxX=std::max(b.maxX,pb.maxX);
+  b.minY=std::min(b.minY,pb.minY); b.maxY=std::max(b.maxY,pb.maxY);
+  b.minZ=std::min(b.minZ,pb.minZ); b.maxZ=std::max(b.maxZ,pb.maxZ);
+ }
+ return b;
+}
+} // namespace ramen
