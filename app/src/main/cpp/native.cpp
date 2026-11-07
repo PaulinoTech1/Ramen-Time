@@ -763,3 +763,10 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_progressText(JNIEnv* env,jobject,jint presence) {
  std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::progressText(session.progress,meal,static_cast<unsigned>(presence)&15u); return env->NewStringUTF(text.c_str());
 }
+// Bowl Builder (UNVERIFIED on device: the JNI methods exist, but no Java
+// call site has run on the Pixel yet; the C++ modal is host-verified).
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openBowlBuilder(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.openBowlBuilder(); }
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.builder.open?1:0; }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderText(JNIEnv* env,jobject,jint presence) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&15u); return env->NewStringUTF(text.c_str());
+}

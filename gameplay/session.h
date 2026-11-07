@@ -13,6 +13,7 @@
 #include "hospital.h"
 #include "story_quests.h"
 #include "loadouts.h"
+#include "bowl_builder.h"
 namespace ramen {
 // A fight is over when the final phase is beaten or every present player is down.
 inline bool fightOver(const Arena& a) {
@@ -29,6 +30,9 @@ struct Session {
  // build (all 100s) is what a fresh Session fights with.
  std::array<CharacterLevel,4> levels{};
  std::array<PlayerLoadout,4> loadouts{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+ // The Bowl Builder modal: opened from the counter, edits a player's
+ // loadout. Mutually exclusive with the soy shop.
+ BowlBuilder builder{};
  void applyBuilds() { for(unsigned i=0;i<4;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i]); }
  // A boss win grants 100 XP to each present player; a repeat win (the same
  // player has already beaten a boss) grants half. The first win levels a
@@ -38,11 +42,24 @@ struct Session {
   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) {
    auto& c=levels[i];
    const bool repeat=c.bossWins>0;
+   const int before=c.level;
    addXp(c,100,repeat);
    if(repeat) c.repeatWins=std::min(100000,c.repeatWins+1);
    else c.bossWins=std::min(100000,c.bossWins+1);
+   if(!repeat) grantBowl(loadouts[i],"reinforced_street"); // Early progression: first boss win.
+   if(c.level>before) grantLevelRewards(static_cast<unsigned>(i),c.level);
   }
   applyBuilds();
+ }
+ // Level-up rewards: every technique whose minLevel the player has reached
+ // is learned (the "Learned from a chef" set plus the level-gated ones), and
+ // reaching level 20 grants the Advanced culinary challenge set (Double Soup
+ // ingredient and Master Chef Bowl). Grants are idempotent (owned bitmasks),
+ // so re-granting on a later victory is a no-op.
+ void grantLevelRewards(unsigned player,int level) {
+  auto& l=loadouts[player];
+  for(const auto& t:kTechniques) if(level>=t.minLevel) grantTechnique(l,t.id);
+  if(level>=20) { grantIngredient(l,"double_soup"); grantBowl(l,"master_chef"); }
  }
  // Restore helpers for the RTLEVEL / RTLOADOUT records. Loadouts validate
  // against the current levels, so restore levels before loadouts.
@@ -52,9 +69,19 @@ struct Session {
  bool restoreLoadouts(const std::string& text) { std::array<PlayerLoadout,4> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l; applyBuilds(); return true; }
  void beginProgressRestore() { progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
+  if(builder.open) return false;
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
   if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen) return false;
   progress.open(); return true;
+ }
+ // The Bowl Builder opens from the counter, like the soy shop, and is
+ // mutually exclusive with it. It only edits loadouts; the arena build is
+ // re-applied when the modal closes (and again before every fight).
+ bool openBowlBuilder() {
+  if(progress.shopOpen) return false;
+  if(builder.open) { builder.close(); meal.requireRelease(); return true; }
+  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen) return false;
+  builder.openBuilder(); return true;
  }
  bool fortuneBlocking() const { return fortune.blocking() && opening.stage!=OpeningStage::OutsideMarket; }
  // The counter is never reachable during the opening or while a fight is still in progress.
@@ -72,15 +99,20 @@ struct Session {
  Weather localWeather() const { return outdoors()?weather:Weather{}; }
  CatWeather catWeather() const { return localWeather().raining()?CatWeather::Inclement:CatWeather::Calm; }
  void prepareArenaFrame(const std::array<Input,4>& in,unsigned presence) { if(fortuneBlocking() || world.exploring) return; for(int i=0;i<4;i++) if(in[static_cast<std::size_t>(i)].cancel) arena.cancelActions(i); arena.setPresence(presence&15u); }
- bool beginExploration(unsigned presence) { if(progress.shopOpen || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || winter.progress.active || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); world.enter(presence); } return true; }
+ bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || winter.progress.active || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen)) return false; world=candidate; return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
- bool openWinter(unsigned presence) { if(progress.shopOpen || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); return winter.open(world,presence&15u); }
+ bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); return winter.open(world,presence&15u); }
  void beginWorldRestore() { world=DistrictWorld{}; }
  void beginWeatherRestore() { weather=Weather{}; }
  void beginCatRestore() { cat=MarketCat{}; }
- bool openCat() { if(progress.shopOpen || fortuneBlocking() || chats.active() || !meal.counterOpen || !counterAllowed()) return false; if(cat.menuOpen) { cat.close(); meal.requireRelease(); story.requireRelease(); return true; } return cat.open(story); }
- bool openCounter() { if(progress.shopOpen || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit);
+ bool openCat() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !meal.counterOpen || !counterAllowed()) return false; if(cat.menuOpen) { cat.close(); meal.requireRelease(); story.requireRelease(); return true; } return cat.open(story); }
+ bool openCounter() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit);
+  // Tasting: each counter visit, every player tastes one new ingredient
+  // (in catalog order) they do not own yet. After eight visits the tasting
+  // set is complete; the counter is where tasting happens.
+  static const char* kTastingOrder[]={"shio_tare","chicken_fat_oil","scallion_oil","sesame_oil","menma","ajitama","narutomaki","wood_ear"};
+  for(auto& l:loadouts) for(const char* id:kTastingOrder) { const int idx=ingredientIndex(id); if(idx>=0 && !(l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))) { grantIngredient(l,id); break; } }
   // Solo Bowl (Quest 01): each counter opening is one observed day. The quest
   // log mirrors the visitor's stage; the achievement unlocks exactly once,
   // on the visit the order changes, with no combat reward attached.
@@ -95,7 +127,41 @@ struct Session {
   storySync(quests,story.visits,StoryTrigger::Counter);
   storyObserveRain(quests,story.visits,weather.raining());
  } return true; }
- void storyChoiceFight(unsigned presence) { if(storyQuests.lastChoiceQuest==21 && storyQuests.lastChoiceOption==2) { storyQuests.lastChoiceQuest=-1; startHungryFight(presence); } }
+ // Quest rewards for the Bowl Builder: completing a story quest grants the
+ // bowls, techniques, and ingredients its data promises, to all four
+ // players (matching the soy grant, which goes to every player). The mapping
+ // follows the catalog's unlock strings: the Perfect Pressure quest is the
+ // engineering quest (Pressure Extraction + Forged Iron Bowl); the restaurant
+ // owner's quest is the black-garlic restaurant quest (Artisan Bowl + Black
+ // Garlic Mayu); the lab researcher studies ingredients (Kombu); the
+ // struggling restaurant's topping is Chashu; the activists are fiery
+ // (Chili Oil); the delivery riders' hearty tare is Miso; the Last Bowl is
+ // the major late-game quest (Imperial Bowl); and completing all 20 story
+ // quests is the legendary questline (Legendary Worcester Bowl).
+ void grantStoryLoadoutRewards(int quest) {
+  for(auto& l:loadouts) {
+   if(quest==7) { grantTechnique(l,"pressure_extraction"); grantBowl(l,"forged_iron"); }
+   if(quest==8) { grantBowl(l,"artisan"); grantIngredient(l,"black_garlic_mayu"); }
+   if(quest==9) grantIngredient(l,"kombu");
+   if(quest==15) grantIngredient(l,"chashu");
+   if(quest==11) grantIngredient(l,"chili_oil");
+   if(quest==17) grantIngredient(l,"miso_tare");
+   if(quest==23) grantBowl(l,"imperial");
+  }
+  // Completing the full 20-quest line is the legendary questline.
+  if(allStoryQuestsComplete()) for(auto& l:loadouts) grantBowl(l,"legendary_worcester");
+ }
+ bool allStoryQuestsComplete() const {
+  for(const auto& def:kStoryQuests) if(quests.stages[static_cast<std::size_t>(def.quest)]!=3) return false;
+  return true;
+ }
+ void storyChoiceFight(unsigned presence) {
+  if(storyQuests.lastChoiceQuest==-1) return;
+  const int quest=storyQuests.lastChoiceQuest, option=storyQuests.lastChoiceOption;
+  storyQuests.lastChoiceQuest=-1;
+  grantStoryLoadoutRewards(quest);
+  if(quest==21 && option==2) startHungryFight(presence);
+ }
  void startHungryFight(unsigned presence) { if(fortuneBlocking()) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
  void restartFight(unsigned presence) { if(fortuneBlocking()) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
@@ -111,6 +177,7 @@ struct Session {
    return; // No ordering/combat/economy/story/care/travel can run through the mandatory encounter.
   }
   if(progress.shopOpen) { progress.stepShop(in,presence,meal); if(!progress.shopOpen) meal.requireRelease(); return; }
+  if(builder.open) { builder.step(in,presence,levels,loadouts); if(!builder.open) { applyBuilds(); meal.requireRelease(); } return; }
   if(!opening.fightReady()) {
    // The opening's own fight is the unmodified standard fight: hunger never changes it.
    if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); }

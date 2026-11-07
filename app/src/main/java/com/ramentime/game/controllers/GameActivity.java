@@ -34,11 +34,22 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // Phase 9 ramen counter: food tray + hunger, separate RTMEAL 1 record (Bundle/prefs key "meal").
  private volatile byte[] restoredMeal,restoredStory,restoredCat,restoredWeather,restoredWorld,restoredWinter,restoredFortune,restoredChats,restoredQuests,restoredHospital;
  private volatile byte[] restoredProgress;
+ private volatile byte[] restoredLevels,restoredLoadouts;
  private volatile boolean openSoyRequested,inSoy;
+ private volatile boolean openBowlBuilderRequested,inBuilder;
  private native void beginProgressRestore();
  private native byte[] saveProgress();
  private native boolean restoreProgress(byte[] record);
  private native boolean openSoy();
+ private native void beginLevelRestore();
+ private native byte[] saveLevels();
+ private native boolean restoreLevels(byte[] record);
+ private native void beginLoadoutRestore();
+ private native byte[] saveLoadouts();
+ private native boolean restoreLoadouts(byte[] record);
+ private native boolean openBowlBuilder();
+ private native int bowlBuilderStatus();
+ private native String bowlBuilderText(int players);
  private native int progressStatus();
  private native String progressText(int players);
  private int lastProgressRevision,lastRunResult;
@@ -134,6 +145,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   android.content.SharedPreferences checkpoint=getSharedPreferences(fresh?"new-game-empty":checkpointName,MODE_PRIVATE);
   restoredProgress=saved!=null?saved.getByteArray("progress"):null;
   if(restoredProgress==null) { try { String record=checkpoint.getString("progress",null); if(record!=null) restoredProgress=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProgress=null; } }
+  restoredLevels=saved!=null?saved.getByteArray("levels"):null;
+  if(restoredLevels==null) { try { String record=checkpoint.getString("levels",null); if(record!=null) restoredLevels=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLevels=null; } }
+  restoredLoadouts=saved!=null?saved.getByteArray("loadouts"):null;
+  if(restoredLoadouts==null) { try { String record=checkpoint.getString("loadouts",null); if(record!=null) restoredLoadouts=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLoadouts=null; } }
   restoredFight=saved!=null?saved.getByteArray("fight"):null;
   if(restoredFight==null) {
    try { String text=checkpoint.getString("fight",null); if(text!=null) restoredFight=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
@@ -231,6 +246,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button market=new Button(this); market.setText("MARKET OPENING"); market.setFocusable(false); market.setOnClickListener(v->replayOpening()); actions.addView(market);
   Button counter=new Button(this); counter.setText("RAMEN COUNTER"); counter.setFocusable(false); counter.setOnClickListener(v->{ if(!paused && focused) { openCounterRequested=true; hudDirty=true; } }); actions.addView(counter);
   Button sauces=new Button(this); sauces.setText("SOY SAUCES"); sauces.setFocusable(false); sauces.setOnClickListener(v->{ if(!paused&&focused) { openSoyRequested=true; hudDirty=true; } }); actions.addView(sauces);
+  Button builder=new Button(this); builder.setText("BOWL BUILDER"); builder.setFocusable(false); builder.setOnClickListener(v->{ if(!paused&&focused) { openBowlBuilderRequested=true; hudDirty=true; } }); actions.addView(builder);
   Button cat=new Button(this); cat.setText("MARKET CAT"); cat.setFocusable(false); cat.setOnClickListener(v->{ if(!paused && focused) { openCatRequested=true; hudDirty=true; } }); actions.addView(cat);
   Button explore=new Button(this); explore.setText("EXPLORE DISTRICT"); explore.setFocusable(false); explore.setOnClickListener(v->{ if(!paused && focused) { exploreRequested=true; hudDirty=true; } }); actions.addView(explore);
   Button winter=new Button(this); winter.setText("CANAL MOMENT"); winter.setFocusable(false); winter.setOnClickListener(v->{ if(!paused && focused) { openWinterRequested=true; hudDirty=true; } }); actions.addView(winter);
@@ -380,6 +396,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    beginProgressRestore();
    if(restoredProgress!=null && !restoreProgress(restoredProgress)) android.util.Log.w("RamenTime","Progress record rejected; keeping safe defaults");
    restoredProgress=null; int restoredStatus=progressStatus(); lastProgressRevision=restoredStatus/8; lastRunResult=restoredStatus&3;
+   beginLevelRestore();
+   if(restoredLevels!=null && !restoreLevels(restoredLevels)) android.util.Log.w("RamenTime","Levels record rejected; using defaults");
+   restoredLevels=null;
+   beginLoadoutRestore();
+   if(restoredLoadouts!=null && !restoreLoadouts(restoredLoadouts)) android.util.Log.w("RamenTime","Loadouts record rejected; using defaults");
+   restoredLoadouts=null;
    beginStoryRestore();
    if(restoredStory!=null && !restoreStory(restoredStory)) android.util.Log.w("RamenTime","Story record rejected; using defaults");
    beginCatRestore();
@@ -411,6 +433,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(restartPractice) { int players; synchronized(inputLock) { players=presence; } restartFight(players); restartPractice=false; }
   if(exploreRequested) { int players; synchronized(inputLock) { players=presence; } exploreRefused=!beginExploration(players); exploreRequested=false; hudDirty=true; }
   if(openSoyRequested) { openSoy(); openSoyRequested=false; hudDirty=true; }
+  if(openBowlBuilderRequested) { openBowlBuilder(); openBowlBuilderRequested=false; hudDirty=true; }
   if(openCounterRequested) { counterRefused=!openCounter(); openCounterRequested=false; hudDirty=true; }
   if(npcChatRequested) { int players; synchronized(inputLock) { players=presence; } openNpcChat(players); npcChatRequested=false; hudDirty=true; }
   if(openWinterRequested) { int players; synchronized(inputLock) { players=presence; } openWinter(players); openWinterRequested=false; hudDirty=true; }
@@ -422,6 +445,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   long submissionStart=System.nanoTime(); frame(controls,mask,collectMask,steps,snapshot); long submission=System.nanoTime()-submissionStart;
   inFortune=fortuneActive();
   int progress=progressStatus(); inSoy=(progress&4)!=0;
+  inBuilder=bowlBuilderStatus()!=0;
   if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<4;p++) if((participants&(1<<p))!=0) controllers.feedback.play(p,Feedback.Event.BossDefeated); }); }
   lastRunResult=progress&3;
   if(progress/8!=lastProgressRevision) { persistFight(); lastProgressRevision=progress/8; hudDirty=true; }
@@ -439,7 +463,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   walkingScene=!inFortune && (int)snapshot[46]>=3; inOpening=(int)snapshot[46]!=2; inCounter=!inOpening && snapshot[50]>0; inWorld=!inOpening && snapshot[45]==3;
   final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[46],inCounter,inWorld,(int)snapshot[45],snapshot[40]>0);
   if(musicScene!=lastMusicScene) { lastMusicScene=musicScene; runOnUiThread(()->{ if(music!=null) { if(musicScene==2) music.silence(); else music.scene(musicScene==1); } }); }
-  if(inSoy) {
+  if(inBuilder) {
+   if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | BOWL BUILDER\n"+bowlBuilderText(mask); runOnUiThread(()->showHud(label)); }
+  }
+  else if(inSoy) {
    if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | SOY SAUCES\n"+progressText(mask); runOnUiThread(()->showHud(label)); }
   }
   else if(inFortune && (hudDirty || ++frames%10==0)) {
@@ -567,6 +594,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   byte[] hospital=captureHospital(); if(hospital!=null) editor.putString("hospital",android.util.Base64.encodeToString(hospital,android.util.Base64.NO_WRAP));
   byte[] fortune=captureFortune(); if(fortune!=null) editor.putString("fortune",android.util.Base64.encodeToString(fortune,android.util.Base64.NO_WRAP));
   byte[] progression=restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress(); if(progression!=null) editor.putString("progress",android.util.Base64.encodeToString(progression,android.util.Base64.NO_WRAP));
+  byte[] levels=restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels(); if(levels!=null) editor.putString("levels",android.util.Base64.encodeToString(levels,android.util.Base64.NO_WRAP));
+  byte[] loadouts=restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts(); if(loadouts!=null) editor.putString("loadouts",android.util.Base64.encodeToString(loadouts,android.util.Base64.NO_WRAP));
   boolean stored=editor
    .putString("fight",android.util.Base64.encodeToString(state,android.util.Base64.NO_WRAP))
    .putBoolean("paused",paused).putBoolean("touchPlayer",touchPlayer).commit();
@@ -582,5 +611,5 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override protected void onPause() { if(music!=null) music.active(false); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); persistFight(); } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(music!=null) music.close(); super.onDestroy(); }
- @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
+ @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels()); out.putByteArray("loadouts",restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
 }

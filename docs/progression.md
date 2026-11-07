@@ -103,18 +103,45 @@ loadouts, applies builds before every fight, and grants 100 XP per boss
 win (half for repeats, exactly once per victory). Fight-start health scales
 with build maxHealth (100 at level 1, up to 400). The arena save is
 RTARENA 4 (garlic-mark/burn/ricochet fields, 400 HP cap; v3 records still
-load). JNI save/restore for RTLEVEL and RTLOADOUT exists; the Java call
-sites are unverified on device. Boss balancing, host-verified: a level-1
-fully charged egg deals 33, a level-50 one deals 126 (2x+); the opening
-fight is unchanged at level 1.
+load). JNI save/restore for RTLEVEL and RTLOADOUT exists and is wired into
+GameActivity (restored before loadouts, since the loadout restore validates
+against the party levels; saved on persist and on rotation). Boss balancing,
+host-verified: a level-1 fully charged egg deals 33, a level-50 one deals
+126 (2x+); the opening fight is unchanged at level 1.
+
+## Bowl Builder UI and quest rewards
+
+The Bowl Builder (`gameplay/bowl_builder.h`) is a per-player modal opened
+from the ramen counter (a BOWL BUILDER button, like the SOY SAUCES button;
+mutually exclusive with the soy shop). Left/right switches the section
+(Bowl, Ingredients, Techniques), up/down moves the cursor within the
+section's owned list, confirm equips (or unequips an already-equipped
+item), dodge closes. Only owned items can be equipped, and the bowl's
+slots/capacity and the level's technique slots are enforced in the modal,
+so it never produces a loadout computeBuild would trim. The text shows the
+item at the cursor, the current loadout, and the computed build (HP, egg
+damage/speed, walk, dodge cooldown, boss damage). JNI: openBowlBuilder,
+bowlBuilderStatus, bowlBuilderText; Java shows it in the HUD. The C++
+modal and its reward wiring are host-verified (84 checks); the Java
+button, HUD, and the RTLEVEL/RTLOADOUT persistence are UNVERIFIED on
+device until the Pixel build runs.
+
+Rewards feed progression from three sources. Quest rewards (all four
+players, matching the soy grant): Perfect Pressure (q7) grants Pressure
+Extraction and the Forged Iron Bowl; Restaurant Owner (q8) grants the
+Artisan Bowl and Black Garlic Mayu; Lab Researcher (q9) grants Kombu;
+Struggling Restaurant (q15) grants Chashu; Activists (q11) grant Chili
+Oil; Delivery Riders (q17) grant Miso Tare; Last Bowl (q23) grants the
+Imperial Bowl; completing all 20 story quests grants the Legendary
+Worcester Bowl. Level rewards: the first boss win grants the Reinforced
+Street Bowl, and leveling up learns every technique whose minLevel is met
+plus, at level 20, the Double Soup ingredient and Master Chef Bowl. Tasting:
+each counter visit, every player tastes one new ingredient in catalog
+order (Shio Tare first, Wood Ear last); eight visits complete the set.
 
 ## What is NOT built
 
-No Bowl Builder UI modal (the in-game editor for a player's loadout). No
-quest-reward wiring for specific bowls/techniques/ingredients granted by
-story quests. No technique mastery levels (Apprentice to Master is a future
-layer; the base technique only is defined). No Noodle-category ingredient
-yet (the catalog reserves the category).
+No technique mastery levels (Apprentice to Master is a future layer; the base technique only is defined). No Noodle-category ingredient yet (the catalog reserves the category).
 
 ## Test
 
