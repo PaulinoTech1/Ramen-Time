@@ -24,6 +24,7 @@
 #include "boss_progress.h"
 #include "boss_encounter.h"
 #include <optional>
+#include <variant>
 namespace ramen {
 // A fight is over when the final phase is beaten or every present player is down.
 inline bool fightOver(const Arena& a) {
@@ -33,6 +34,30 @@ inline bool fightOver(const Arena& a) {
  return any && !living;
 }
 // Game flow: guided Market opening (arrival can be skipped) -> fight -> after the fight, the ramen counter loop.
+// Susano M5: one active regional fight, whichever regional boss it is.
+// The encounter type varies (Kettle Warden, Census Hen, Glassbeak), so
+// the holder is a variant over the three encounter instantiations; the
+// accessors below are what Session and the tests use, so no caller
+// switches on the boss type. The boss id is the encounter's own id.
+struct RegionalFight {
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter> enc;
+ RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
+ RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
+ RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
+ BossId id() const { return std::visit([](const auto& e){ return e.id; },enc); }
+ bool defeated() const { return std::visit([](const auto& e){ return e.defeated; },enc); }
+ int bossHealth() const { return std::visit([](const auto& e){ return e.bossHealth; },enc); }
+ void setBossHealth(int hp) { std::visit([hp](auto& e){ e.bossHealth=hp; },enc); }
+ int bossMaxHealth() const { return std::visit([](const auto& e){ return e.bossMaxHealth; },enc); }
+ Arena& arena() { return std::visit([](auto& e) -> Arena& { return e.arena; },enc); }
+ const Arena& arena() const { return std::visit([](const auto& e) -> const Arena& { return e.arena; },enc); }
+ float bossX() const { return std::visit([](const auto& e){ return e.boss.x; },enc); }
+ float bossZ() const { return std::visit([](const auto& e){ return e.boss.z; },enc); }
+ void setBossPos(float x,float z) { std::visit([x,z](auto& e){ e.boss.x=x; e.boss.z=z; },enc); }
+ void step(const std::array<Input,4>& in) { std::visit([&](auto& e){ e.step(in); },enc); }
+ void applyBuilds(const std::array<BuildModifiers,4>& builds) { std::visit([&](auto& e){ e.applyBuilds(builds); },enc); }
+ void applySoy(const std::array<Soy,4>& soy) { std::visit([&](auto& e){ e.applySoy(soy); },enc); }
+};
 struct Session {
  MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests;
  // Culinary Power Progression: per-player levels and Bowl Builder loadouts.
@@ -61,27 +86,34 @@ struct Session {
  Technocopia technocopia{};
  BossProgress bossProgress{};
  DomainState domain{};
- // Susano M4: a regional boss encounter launched from the world. Only the
- // Kettle Warden has a world trigger so far. The encounter holds its own
- // Arena, so the main arena is untouched while a regional fight runs.
- std::optional<KettleWardenEncounter> regional{};
+ // Susano M4/M5: a regional boss encounter launched from the world. The
+ // Kettle Warden (Canal), Census Hen (Portland Street), and Glassbeak
+ // (Worcester Common) each have a world trigger. The encounter holds its
+ // own Arena, so the main arena is untouched while a regional fight runs.
+ std::optional<RegionalFight> regional{};
  bool regionalActive() const { return regional.has_value(); }
- // Start the Kettle Warden fight from the Canal pressure house. The party
- // spawns south of the boss with the session's current builds and soy.
- // Marks the Warden discovered and encountered in BossProgress.
- bool startKettleFight(unsigned presence) {
+ // Start a regional boss fight from its world trigger. The party spawns
+ // south of the boss with the session's current builds and soy. Marks the
+ // boss discovered and encountered in BossProgress. HP by boss: Kettle
+ // Warden 400+300/player, Census Hen 450+350/player, Glassbeak 500+350.
+ bool startRegionalFight(BossId id,unsigned presence) {
   if(regional.has_value()) return false;
-  if(bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated) return false;
+  if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
   applyBuilds();
-  regional.emplace(BossId::KettleWarden,400,300,presence);
+  if(id==BossId::KettleWarden) regional.emplace(KettleWardenEncounter{id,400,300,presence});
+  else if(id==BossId::CensusHen) regional.emplace(CensusHenEncounter{id,450,350,presence});
+  else if(id==BossId::Glassbeak) regional.emplace(GlassbeakEncounter{id,500,350,presence});
+  else return false;
   regional->applyBuilds(arena.build);
   std::array<Soy,4> soy; for(unsigned i=0;i<4;i++) soy[i]=progress.combatSoy(i);
   regional->applySoy(soy);
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena.players[i]; p.x=-1.5f+static_cast<float>(i); p.z=3.f; }
-  auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)];
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i); p.z=3.f; }
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   r.discovered=true; r.encountered=true;
   return true;
  }
+ // Start the Kettle Warden fight from the Canal pressure house.
+ bool startKettleFight(unsigned presence) { return startRegionalFight(BossId::KettleWarden,presence); }
  // Drain the regional arena's accumulated mastery XP into this Session's
  // mastery state (same rule as drainMasteryXp). A tier-up re-applies
  // builds to both arenas.
@@ -89,9 +121,9 @@ struct Session {
   if(!regional.has_value()) return;
   bool tierUp=false;
   for(unsigned p=0;p<4;p++) for(int t=0;t<13;t++) {
-   const int xp=regional->arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
+   const int xp=regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
    if(xp>0 && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
-   regional->arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
+   regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
   }
   if(tierUp) { applyBuilds(); regional->applyBuilds(arena.build); }
  }
@@ -114,14 +146,14 @@ struct Session {
   if(!regional.has_value()) return;
   regional->step(in);
   drainRegionalMasteryXp();
-  if(regional->defeated) {
-   recordRegionalVictory(BossId::KettleWarden,presence);
+  if(regional->defeated()) {
+   recordRegionalVictory(regional->id(),presence);
    regional.reset();
    world.requireRelease();
    return;
   }
   bool any=false,living=false;
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { any=true; living=living||regional->arena.players[i].health>0; }
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { any=true; living=living||regional->arena().players[i].health>0; }
   if(any && !living) { regional.reset(); world.requireRelease(); }
  }
  // The last ambient dialogue shown (Stuggle Brother, Turtle Boy, or an NPC),
@@ -409,6 +441,20 @@ struct Session {
     if(world.area==AreaId::Canal && world.nearPressureHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated) {
      if(startKettleFight(presence)) {
       ambientText="The Kettle Warden seals the vents. The pressure house hums.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.area==AreaId::PortlandStreet && world.nearLedgerOffice(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].defeated) {
+     if(startRegionalFight(BossId::CensusHen,presence)) {
+      ambientText="The Census Hen audits the ledger office. Every bowl must be counted.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.area==AreaId::WorcesterCommon && world.nearGlassGarden(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].defeated) {
+     if(startRegionalFight(BossId::Glassbeak,presence)) {
+      ambientText="Glassbeak refracts the Common. The glass garden glints.";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

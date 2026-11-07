@@ -1,7 +1,7 @@
 # Boss Catalog (branch: codex/attribute-points-bowl-builder)
 
-Status: Milestones 2, 3, and 4 of the Fifteen Chickens / Susano directive are
-implemented and host-tested. Milestones 5+ are not yet built. Nothing here
+Status: Milestones 2, 3, 4, and 5 of the Fifteen Chickens / Susano directive are
+implemented and host-tested. Milestones 6+ are not yet built. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -84,7 +84,8 @@ in regional boss fights (the Arena revive is gated on the practice target).
   starts the Kettle Warden fight from the exploration interact routing
   (checked before NPC talk; Turtle Boy is a different district, so no
   ordering conflict). A defeated Warden cannot be challenged again.
-- `Session::regional` holds the active `KettleWardenEncounter`; the fight
+- `Session::regional` held the active `KettleWardenEncounter` (M5 generalized
+  it to the `RegionalFight` variant holder; see below); the fight
   consumes the frame in `Session::step` (weather and clock still advance).
   The party spawns south of the boss with the session's current builds and
   soy; the Warden is marked discovered and encountered on fight start.
@@ -98,6 +99,72 @@ in regional boss fights (the Arena revive is gated on the practice target).
   in-game rendering and HUD are a follow-up, not part of M4. The fight logic
   itself is host-verified end to end.
 
+## Census Hen (gameplay/bosses/census_hen.h, gameplay/boss_encounter.h)
+
+Second regional boss, Portland Street ledger office. A meticulous chicken
+auditor with a ledger, a stamp, and an unshakeable belief that every bowl
+must be counted. State machine: Approach (60 ticks) -> Telegraph ->
+Execute -> Recovery -> Approach. Attack selection is weighted and
+contextual (near: Temporary Audit 5; far: Unpaid Balance 5, Red Tape 4)
+with no immediate repeat. Registry timings: audit 30/180/30, balance
+45/60/30, tape 45/90/45.
+
+- Temporary Audit: a circular audit zone (radius 2.0) is marked on the
+  target at Telegraph. During the 180-tick execution anyone inside is
+  stunned (0 damage). Counterplay: leave the marked circle.
+- Unpaid Balance: a debt orb appears on the target. If it is still unpaid
+  at execute tick 30 it detonates (damage 10, radius 2.0). Counterplay:
+  throw an egg at the orb to pay the balance; the paying egg is consumed
+  and never reaches the boss (the encounter's ventPanelAt hook).
+- Red Tape: two tape bands (half-width 0.6) are laid across the target's
+  line. During the 90-tick execution anyone inside a band is poisoned
+  (one dose, 0 direct damage). Counterplay: step out of the bands.
+
+## Glassbeak (gameplay/bosses/glassbeak.h, gameplay/boss_encounter.h)
+
+Third regional boss, Worcester Common glass garden. A chicken made of
+living glass, refracting the Common's light into sharp lines. State
+machine: Approach (60 ticks) -> Telegraph -> Execute -> Recovery ->
+Approach. Attack selection is weighted and contextual (near: Prism Walk
+5; far: Shattered Path 5, Fractured Horizon 4) with no immediate repeat.
+Registry timings: horizon 60/90/45, prism 45/60/30, shattered 60/90/45.
+
+- Fractured Horizon: a fracture line sweeps across the arena from z=-4
+  to z=4.5 over the 90-tick execution (15 damage, band half-width 0.75).
+  Counterplay: stay ahead of or behind the moving line; the encounter's
+  hit mask limits it to one hit per player per sweep.
+- Prism Walk: the Glassbeak blinks between three prism points
+  ((-4,-2), (0,2), (4,-2)) at execute ticks 1, 21, 41, flashing as it
+  lands (0 damage, stuns within 2.0 for that tick only). Counterplay:
+  keep clear of the prism points while it walks.
+- Shattered Path: five glass shards erupt along the line from the boss
+  toward the target (1.5 apart). At execute tick 45 they shatter
+  (18 damage, radius 1.0 each). Counterplay: step off the line.
+
+## M5: world integration (gameplay/world.h, gameplay/session.h)
+
+- The ledger office is at (-5, 2) on Portland Street
+  (`kLedgerOfficeX/Z`, `DistrictWorld::nearLedgerOffice`, radius 2,
+  Portland-only); the glass garden is at (5, 2) on Worcester Common
+  (`kGlassGardenX/Z`, `DistrictWorld::nearGlassGarden`, radius 2,
+  Common-only, clear of the Turtle Boy statue at the center and of the
+  east gate). Square at either spot starts the fight from the exploration
+  interact routing (checked before Turtle Boy and NPC talk).
+- `Session::regional` is now a `RegionalFight` holder: a variant over
+  the three encounter instantiations, with boss-agnostic accessors
+  (`id()`, `defeated()`, `bossHealth()`, `arena()`, `step()`, ...), so no
+  caller switches on the boss type. `startRegionalFight(BossId,
+  presence)` starts any of the three (Kettle Warden 400+300/player,
+  Census Hen 450+350, Glassbeak 500+350); `startKettleFight` is a thin
+  wrapper kept for the existing call sites. Victory, wipe, and mastery
+  drain are boss-agnostic: victory records defeat + restaurant
+  liberation + reward + the seal + 100 XP per present player for
+  whichever boss was fought.
+- `worldText` takes two more optional liberation flags (Portland,
+  Common); the JNI call in native.cpp passes the Census Hen and
+  Glassbeak defeated states, so each street names its challenge until
+  liberation, then the quiet spot.
+
 ## Verification (host only)
 
 - tests/boss_registry_tests.cpp: 139 checks (registry, RTBOSS, RTDOMAIN, charge
@@ -108,11 +175,18 @@ in regional boss fights (the Arena revive is gated on the practice target).
 - tests/kettle_world_tests.cpp: 32 checks (pressure-house trigger, fight start,
   killing-egg victory with liberation + seal + XP, RTBOSS roundtrip,
   no re-challenge after defeat, party wipe with re-challenge).
-- Full regression: 46/46 green, HOST_BENCH_CHECKSUM=2740.
+- tests/census_glassbeak_tests.cpp: 108 checks (both state machines, all six
+  attacks, encounter scaling, egg damage, detonation/audit/shatter damage,
+  egg-paid balance, once-per-sweep line, defeat, both seals).
+- tests/census_glassbeak_world_tests.cpp: 53 checks (ledger-office and
+  glass-garden triggers, fight starts, killing-egg victories with liberation
+  + seals + XP, two seals in one session, RTBOSS roundtrip, no re-challenge
+  after defeat, party wipe with re-challenge).
+- Full regression: 48/48 green, HOST_BENCH_CHECKSUM=2740.
 
 ## Not yet built
 
-M5 Census Hen + Glassbeak, M6+ pigs, seals campaign structure, Ramen
+M6+ pigs, seals campaign structure, Ramen
 Convergence, Domain charge wiring into Session (RTDOMAIN worldDay is not yet
 synced from the WorldClock; no rest-for-new-day path exists yet), final Golden
 Chicken rematch, the Susano choice and its five stages, full campaign

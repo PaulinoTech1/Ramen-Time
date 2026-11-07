@@ -53,7 +53,7 @@ int main() {
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
   require(s.regionalActive(),"interact at the pressure house starts the Kettle Warden fight");
-  require(s.regional->bossHealth==400,"solo Kettle Warden has 400 HP");
+  require(s.regional->bossHealth()==400,"solo Kettle Warden has 400 HP");
   require(kettle(s).discovered && kettle(s).encountered,"the Warden is discovered and encountered on fight start");
   require(!kettle(s).defeated,"the Warden is not defeated on fight start");
   require(s.ambientText.find("Kettle Warden")!=std::string::npos,"the fight start announces the Warden");
@@ -77,10 +77,10 @@ int main() {
   auto press=idle(); press[0].interact=true; s.step(press,1);
   require(s.regionalActive(),"the fight starts");
   // Pin the boss in front of player 0 and weaken it to one egg.
-  s.regional->bossHealth=5;
-  auto& p0=s.regional->arena.players[0];
+  s.regional->setBossHealth(5);
+  auto& p0=s.regional->arena().players[0];
   p0.x=0; p0.z=1; p0.facingX=0; p0.facingZ=-1;
-  s.regional->boss.x=0; s.regional->boss.z=-2;
+  s.regional->setBossPos(0,-2);
   auto fire=idle(); fire[0].fire=true;
   s.step(fire,1);
   for(int i=0;i<60 && s.regionalActive();i++) s.step(idle(),1); // the egg needs ~15 ticks to arrive
@@ -113,7 +113,7 @@ int main() {
   s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
   auto press=idle(); press[0].interact=true; s.step(press,15);
   require(s.regionalActive(),"the fight starts");
-  for(unsigned i=0;i<4;i++) s.regional->arena.players[i].health=0;
+  for(unsigned i=0;i<4;i++) s.regional->arena().players[i].health=0;
   s.step(idle(),15);
   require(!s.regionalActive(),"the fight ends on a party wipe");
   require(!kettle(s).defeated && kettle(s).victoryCount==0,"a wipe records no defeat and no victory");

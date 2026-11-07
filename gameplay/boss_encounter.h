@@ -14,7 +14,8 @@
 //   step(views), danger(px,pz), damage(), stuns(), poisons(), grabs(),
 //   defeat(), x, z, height, state, hitMask
 //   ventPanelAt(x,z) -> bool (egg consumed by a boss mechanic; the
-//     Kettle Warden vents a pressure panel; other bosses return false)
+//     Kettle Warden vents a pressure panel and the Census Hen settles a
+//     debt orb; bosses without such a mechanic return false)
 //   suctionActive(), suctionX, suctionZ (egg-pulling zone; the Kettle
 //     Warden's Vacuum Snap; other bosses report inactive)
 // The Golden Chicken keeps its own Arena path (combat=true); this
@@ -27,6 +28,8 @@
 #include "arena.h"
 #include "boss_registry.h"
 #include "bosses/kettle_warden.h"
+#include "bosses/census_hen.h"
+#include "bosses/glassbeak.h"
 #include "collision.h"
 namespace ramen {
 template<typename Boss>
@@ -125,4 +128,8 @@ struct RegionalBossEncounter {
 // The Kettle Warden encounter: solo base 400 HP, +300 per extra player.
 // (Early regional boss; the Golden Chicken opening is 600 + 450/player.)
 using KettleWardenEncounter=RegionalBossEncounter<KettleWarden>;
+// The Census Hen encounter: solo base 450 HP, +350 per extra player.
+// The Glassbeak encounter: solo base 500 HP, +350 per extra player.
+using CensusHenEncounter=RegionalBossEncounter<CensusHen>;
+using GlassbeakEncounter=RegionalBossEncounter<Glassbeak>;
 } // namespace ramen

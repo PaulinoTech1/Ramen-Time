@@ -37,6 +37,15 @@ inline constexpr std::array<const char*,8> kWorldShops{{
 // District. Square here challenges the Warden; the fight is the route to
 // the Canal restaurant's liberation.
 inline constexpr float kPressureHouseX=5.f,kPressureHouseZ=-2.f;
+// The Census Hen's ledger office (Susano M5): west side of Portland
+// Street, downtown. Square here challenges the Hen; the fight is the
+// route to the downtown restaurant's liberation.
+// The Glassbeak's glass garden (Susano M5): east side of Worcester
+// Common, clear of the Turtle Boy statue at the center. Square here
+// challenges Glassbeak; the fight is the route to the Common
+// restaurant's liberation.
+inline constexpr float kLedgerOfficeX=-5.f,kLedgerOfficeZ=2.f;
+inline constexpr float kGlassGardenX=5.f,kGlassGardenZ=2.f;
 struct WorldLandmark { const char* name; const char* blurb; };
 inline constexpr std::array<WorldLandmark,7> kWorldLandmarks{{
  {"Great Bowl Valley","the valley neighborhood, where the broth runs deep"},
@@ -134,6 +143,20 @@ struct DistrictWorld {
   const float dx=p.x-kPressureHouseX,dz=p.z-kPressureHouseZ;
   return dx*dx+dz*dz<=4.f;
  }
+ // The Census Hen's ledger office: Portland Street only, radius 2.
+ bool nearLedgerOffice(unsigned player) const {
+  if(player>=4 || area!=AreaId::PortlandStreet) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kLedgerOfficeX,dz=p.z-kLedgerOfficeZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // The Glassbeak's glass garden: Worcester Common only, radius 2.
+ bool nearGlassGarden(unsigned player) const {
+  if(player>=4 || area!=AreaId::WorcesterCommon) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kGlassGardenX,dz=p.z-kGlassGardenZ;
+  return dx*dx+dz*dz<=4.f;
+ }
  bool travel(unsigned player,unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring || player>=4 || (presence&(1u<<player))==0 || gateCooldown>0) return false;
   const int side=gateSide(player);
@@ -212,7 +235,7 @@ inline bool validWorld(const DistrictWorld& w) {
  if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding) return false;
  return true;
 }
-inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false) {
+inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false,bool portlandLiberated=false,bool commonLiberated=false) {
  if(!w.exploring) return "Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk after a fight; opening/combat cannot be skipped.";
  std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\nHand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\nLandmarks:\n";
  for(const auto& l:kWorldLandmarks) text+=std::string(" ")+l.name+" - "+l.blurb+"\n";
@@ -223,9 +246,9 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(def.east!=AreaId::Count) text+=std::string("East gate (right, cyan): ")+kAreas[static_cast<std::size_t>(def.east)].name+".\n";
   if(w.area==AreaId::Market) text+="Square / RAMEN COUNTER: return to restaurant.\n";
   if(w.area==AreaId::Canal) { text+="Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.\n"; text+=canalLiberated?"Pressure house (east): quiet now. The Kettle Warden is beaten and this restaurant is liberated.\n":"Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Square to challenge it.\n"; }
-  if(w.area==AreaId::PortlandStreet) text+="Technocopia entrance (44 Portland Street): Square at the building to enter the lobby.\n";
+  if(w.area==AreaId::PortlandStreet) { text+="Technocopia entrance (44 Portland Street): Square at the building to enter the lobby.\n"; text+=portlandLiberated?"Ledger office (west): quiet now. The Census Hen is beaten and this restaurant is liberated.\n":"Ledger office (west): the Census Hen audits every bowl here. Square to challenge it.\n"; }
   if(w.area==AreaId::KelleySquare) text+="The Stuggle Brother wanders here on afternoons. Listen for the shout.\n";
-  if(w.area==AreaId::WorcesterCommon) text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n";
+  if(w.area==AreaId::WorcesterCommon) { text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n"; text+=commonLiberated?"Glass garden (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":"Glass garden (east): Glassbeak refracts the Common here. Square to challenge it.\n"; }
  }
  text+="Left stick / lower-left touch: walk. Cross/R1 / right-half tap at gate: move whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nDetail: high1 / mid1 / low1 / unloaded5; two detail slots, no other area geometry resident.\nNearest fictional ramen shop: ";
  for(const auto& slot:w.details) if(slot.lod==WorldLod::High) text+=kWorldShops[static_cast<std::size_t>(slot.chunk)];
