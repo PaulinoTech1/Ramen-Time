@@ -1,7 +1,7 @@
 # Boss Catalog (branch: codex/attribute-points-bowl-builder)
 
-Status: Milestones 2, 3, 4, 5, and 6 of the Fifteen Chickens / Susano directive are
-implemented and host-tested. Milestones 7+ are not yet built. Nothing here
+Status: Milestones 2, 3, 4, 5, 6, and 7 of the Fifteen Chickens / Susano directive are
+implemented and host-tested. Milestones 8+ are not yet built. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -276,15 +276,49 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   truffle-house triggers, fight starts, killing-egg victories with
   liberation + reward + XP and no seal, three pigs in one session, RTBOSS
   roundtrip, no re-challenge after defeat, party wipe with re-challenge).
-- Full regression: 56/56 green, HOST_BENCH_CHECKSUM=2740.
+- tests/campaign_tests.cpp: 114 checks (seal milestones, next-seal order,
+  Convergence gating, the Susano secret gate, Domain-day sync and
+  rest-at-counter, save/load roundtrip of the gate).
+- Full regression: 62/62 green, HOST_BENCH_CHECKSUM=2740.
+
+## M7: seals campaign structure (gameplay/campaign.h)
+
+- The fourteen seals are the campaign's spine. `nextSealBoss` is the
+  first undefeated regional chicken in registry order (Kettle Warden
+  first, Lantern Fowl last), or `BossId::Count` when all fourteen seals
+  are collected. `campaignStatus` reports the seal count, the next seal
+  holder, and which endgame gates are open (for the HUD / world map).
+- Milestones, all derived from `BossProgress` + `DomainState`, never
+  stored separately: first seal, seven seals (half), all fourteen seals.
+- The final Golden Chicken rematch opens at all fourteen seals
+  (`goldenRematchAvailable`). The Ramen Convergence (M10) is available
+  once the campaign is complete through the final Golden Chicken and
+  the Domain is still locked (`convergenceAvailable`); the Convergence
+  itself performs the unlock via `unlockDomain` -- this predicate only
+  says the party earned the right to attempt it.
+- The Susano secret gate (`susanoGateOpen`): fourteen seals, the
+  Convergence done (Domain unlocked), the Domain used on the final
+  Golden Chicken (`domainActivatedOnFinalGolden`), and the charge spent
+  on that defeat (`domainLastSpentDay > 0`). The gate is a historical
+  achievement, not a transient charge state: resting to a new day
+  restores the charge but does not close the gate.
+- World-day sync: `syncDomainDay` advances RTDOMAIN's `worldDay` to
+  the WorldClock's day when the clock is ahead (a new world day
+  restores the charge when unlocked, one per day, never stacked) and
+  never rewinds. `restAtCounter` advances the Domain day and the clock
+  together by exactly one day (sync first, then `restForNewDay`, then
+  the clock to 08:00 next morning); on any guard failure (not at the
+  counter, in a boss encounter, modal open, day cap) neither day moves,
+  so a failed rest can never split them apart.
+- No new save record: the campaign is derived from RTBOSS 1 +
+  RTDOMAIN 1, and the gate survives a save/load roundtrip.
 
 ## Not yet built
 
-M7+ seals campaign structure, Ramen
-Convergence, Domain charge wiring into Session (RTDOMAIN worldDay is not yet
-synced from the WorldClock; no rest-for-new-day path exists yet), final Golden
+Ramen Convergence (M10), Domain charge wiring into Session (the
+Session-level rest path and the regional-fight Domain use), final Golden
 Chicken rematch, the Susano choice and its five stages, full campaign
 regression, Android optimization. Session already holds BossProgress and
 DomainState with RTBOSS/RTDOMAIN JNI persistence (Living Worcester
 integration); what is missing is the gameplay wiring that starts regional
-encounters for bosses beyond the Warden and the Convergence unlock.
+encounters for bosses beyond the six playable ones and the Convergence unlock.
