@@ -41,15 +41,21 @@ GLuint shader(GLenum type,const char* source) {
 }
 // Fixed oblique camera: world units in a bounded 16 by 12 metre arena.
 void box(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b) {
+// The camera frame (M5): the renderer's oblique projection, parameterized.
+// At the gameplay frame this reproduces the original constants exactly
+// (pan 0, tilt .8/.55, offset -1.6, zoom 1); a cinematic frame pans,
+// zooms, and tilts around that baseline. Set once per rendered frame
+// from session.camera.frame().
+ramen::CameraFrame currentCameraFrame{ramen::gameplayCameraFrame()};
  constexpr int faces[]={0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4};
  const float corners[8][3]={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
  std::array<float,144> vertices{};
  for(int i=0;i<36;++i) {
   const auto& c=corners[faces[i]];
   float wx=x+c[0]*sx,wy=y+c[1]*sy,wz=z+c[2]*sz;
-  const float halfZ=std::max(6.4f,9.f/aspect);
-  vertices[i*4]=wx/(halfZ*aspect); vertices[i*4+1]=(wy*.8f-wz*.55f-1.6f)/halfZ;
-  vertices[i*4+2]=(-wz*.8f-wy*.55f)/20;
+  const float halfZ=std::max(6.4f,9.f/aspect)/currentCameraFrame.zoom;
+  vertices[i*4]=(wx-currentCameraFrame.panX)/(halfZ*aspect); vertices[i*4+1]=(wy*currentCameraFrame.tiltY-(wz-currentCameraFrame.panZ)*currentCameraFrame.tiltZ+currentCameraFrame.offsetY)/halfZ;
+  vertices[i*4+2]=(-(wz-currentCameraFrame.panZ)*currentCameraFrame.tiltY-wy*currentCameraFrame.tiltZ)/20;
   constexpr float shades[]={.7f,.85f,.6f,1.f,.75f,.65f};
   vertices[i*4+3]=shades[i/6];
  }
@@ -334,6 +340,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   for(auto& input:inputs) { input.fire=false; input.dodge=false; input.cancel=false; input.collect=false; }
  }
  const auto renderStart=profiler.start();
+ currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
  glClearColor(.025f,.035f,.055f,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
  if(session.fortuneBlocking()) drawFortune();
@@ -488,6 +495,9 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); }
  return env->NewStringUTF(text.c_str());
 }
+// Reduced-motion setting for the cinematic camera (M5): when set, the
+// camera never leaves the gameplay frame and no shake is applied.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setReducedMotion(JNIEnv* env,jobject,jboolean reduced) { (void)env; std::lock_guard<std::mutex> lock(arenaMutex); session.reducedMotion=reduced; }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveOpening(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::saveOpeningState(opening); }
  auto result=env->NewByteArray(static_cast<jsize>(text.size()));

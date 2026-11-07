@@ -23,6 +23,7 @@
 #include "technocopia.h"
 #include "boss_progress.h"
 #include "boss_encounter.h"
+#include "camera.h"
 #include "cinematic.h"
 #include <optional>
 #include <variant>
@@ -80,6 +81,13 @@ struct Session {
  const CinematicDef* cinematicDef{};
  bool cinematicDoneThisEntrance{}; // the Fourth Egg ran once for this entrance
  bool cinematicActive() const { return cinematicDef!=nullptr && cinematic.active(); }
+ // The cinematic camera (M5): follows the active cinematic's timeline,
+ // blends back to the gameplay frame over 30 ticks when it ends, and
+ // stays at the gameplay frame under reduced motion. Set from Java via
+ // setReducedMotion (the "v1.reducedMotion" controller preference; the
+ // Settings toggle to change it is M11).
+ CinematicCamera camera{};
+ bool reducedMotion{};
  // The Fourth Egg triggers when the chicken has arrived (entrance text
  // beat "SOMETHING GOLDEN DROPS IN", ticks 80-160) and raises its wing.
  static constexpr int kFourthEggTriggerTick=135;
@@ -184,6 +192,7 @@ struct Session {
  void applyFourthEggOutcome(unsigned presence) {
   if(cinematicDef==nullptr || std::string(cinematicDef->id)!="fourth_egg") return;
   if(cinematic.failed()) {
+   camera.shake(20,0.3f); // the strike lands: a short camera shake (disabled under reduced motion)
    for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected) {
     auto& p=arena.players[i]; p.health=std::max(1,p.health-20);
    }
@@ -411,6 +420,11 @@ struct Session {
  void step(const std::array<Input,4>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=15u;
+  // The camera runs first, from last tick's cinematic state (one tick of
+  // lag is invisible at 60 Hz); this placement also guarantees the return
+  // blend and the shake countdown advance on every tick, including the
+  // early-return branches below.
+  camera.update(cinematicDef,cinematic,reducedMotion);
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
   if(fortuneBlocking()) {

@@ -142,6 +142,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void restartFight(int players);
  private native String openingText();
  private native String cinematicText();
+ private native void setReducedMotion(boolean reduced);
  private native byte[] saveOpening();
  private native boolean restoreOpening(byte[] data);
  private native void startOpening(boolean afterOrder);
@@ -430,6 +431,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
   ready=initialize(); renderer=GLES30.glGetString(GLES30.GL_RENDERER); android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
+  setReducedMotion(controllers.reducedMotion); // cinematic camera reduced motion (M5)
   if(resetRequested) {
    prepareFortuneRestore(); // data restoration only, rearmed unconditionally below before rendering
    profiling=false; profileCallbacks=0; configureProfile(false,true);

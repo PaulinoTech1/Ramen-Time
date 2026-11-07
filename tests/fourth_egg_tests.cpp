@@ -104,6 +104,33 @@ int main() {
   require(s.cinematicDoneThisEntrance,"the Fourth Egg ran for this entrance");
   require(s.arena.players[0].health==80,"the failure damage applied once");
  }
+ // --- The camera follows the Fourth Egg in a real Session (M5) ---
+ {
+  Session s; enterEntrance(s);
+  auto in=idle();
+  require(s.camera.frame().zoom==1.f,"the camera starts at the gameplay frame");
+  for(int i=0;i<135;i++) s.step(in,1);
+  s.step(in,1); // trigger fires
+  require(s.cinematicActive(),"the Fourth Egg is active for the camera test");
+  bool moved=false;
+  for(int i=0;i<250 && !s.opening.fightReady();i++) { s.step(in,1); if(s.camera.frame().zoom!=1.f) moved=true; } // the QTE (105) plus the entrance's remaining ticks (104)
+  require(moved,"the camera moves off the gameplay frame during the Fourth Egg in Session");
+  require(s.opening.fightReady(),"the fight begins after the Fourth Egg");
+  // Failure shakes the camera (the strike lands); the shake ends.
+  require(s.camera.shakeTicks>0,"the Fourth Egg failure shakes the camera");
+  for(int i=0;i<30;i++) s.step(in,1);
+  require(s.camera.shakeTicks==0,"the strike shake ends");
+ }
+ // --- Reduced motion pins the Session camera during the Fourth Egg (M5) ---
+ {
+  Session s; s.reducedMotion=true; enterEntrance(s);
+  auto in=idle();
+  for(int i=0;i<135;i++) s.step(in,1);
+  s.step(in,1);
+  for(int i=0;i<250 && !s.opening.fightReady();i++) s.step(in,1); // the QTE (105) plus the entrance's remaining ticks (104)
+  s.step(in,1); // one more tick: the strike shake set at fight start is cleared by the reduced-motion update
+  require(s.camera.frame().zoom==1.f && s.camera.shakeTicks==0,"reduced motion keeps the Session camera at the gameplay frame, shake included");
+ }
  std::cout<<"fourth_egg tests: "<<checks<<" checks passed\n";
  return 0;
 }
