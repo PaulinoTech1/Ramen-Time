@@ -1,0 +1,150 @@
+// Data-driven story quests (Living Worcester Phases C-G): beat gating,
+// branch choices, per-option rewards, the Topology of Rain log, the
+// Fourth Egg victory gate, and Session integration (counter + Market).
+#include <iostream>
+#include <string>
+#include "../gameplay/session.h"
+#include "../gameplay/story_quests.h"
+static int checks{};
+static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
+static bool has(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
+// A fresh log synced straight to a late visit has every earlier branch
+// pending at once; the modal serves them in table order, so resolve each
+// earlier branch with its first option that needs no victory, stopping
+// when the wanted quest is the pending one. This mirrors the real flow,
+// where the player resolves each branch as it appears.
+static void drainUntil(ramen::QuestLog& log,ramen::CampaignProgress& progress,int clock,ramen::StoryTrigger trigger,int want) {
+ for(int i=0;i<24;i++) {
+  const auto* def=ramen::storyPending(log,clock,trigger);
+  if(!def) { require(false,"drain ran out of pending branches"); return; }
+  if(def->quest==want) return;
+  bool done=false;
+  for(int o=0;o<ramen::storyOptionCount(*def);o++) {
+   if(def->options[static_cast<std::size_t>(o)].needsVictory) continue;
+   if(ramen::storyChoose(log,progress,*def,o,clock,false)) { done=true; break; }
+  }
+  require(done,"drain resolves an earlier branch");
+ }
+ require(false,"drain did not reach the wanted branch");
+}
+static ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0; s.fortune.campaign=true; s.fortune.page=3; s.beginExploration(15); return s; }
+static void leaveCounter(ramen::Session& s) { s.meal.counterOpen=false; }
+static std::array<ramen::Input,4> inputWith(bool interact) { std::array<ramen::Input,4> in{}; in[0].connected=true; in[0].interact=interact; return in; }
+int main() {
+ using namespace ramen;
+ require(validQuestDefs() && validStoryQuests(),"story quest defs valid (20 quests, >=2 options, branch after first beat)");
+ // --- Beat gating is a pure function of the clock ---
+ QuestLog log; CampaignProgress progress;
+ storySync(log,1,StoryTrigger::Counter);
+ require(log.stages[7]==2 && log.stages[6]==0,"visit 1: Perfect Pressure active, Debate undiscovered");
+ require(has(storyText(log,1,StoryTrigger::Counter,false,0),"OPTIMAL RAMEN"),"visit 1: Perfect Pressure beat 1");
+ require(!has(storyText(log,1,StoryTrigger::Counter,false,0),"Great Ramen Debate"),"visit 1: Debate not shown yet");
+ require(has(storyText(log,2,StoryTrigger::Counter,false,0),"parameterized"),"visit 2: Perfect Pressure beat 2");
+ require(has(storyText(log,3,StoryTrigger::Counter,false,0),"spreadsheet"),"visit 3: Perfect Pressure beat 3");
+ require(!has(storyText(log,3,StoryTrigger::Counter,false,0),"Choose"),"visit 3: no branch yet");
+ const std::string branch=storyText(log,4,StoryTrigger::Counter,false,0);
+ require(has(branch,"Choose") && has(branch,"Add tasting data") && has(branch,"Ask a chef"),"visit 4: Perfect Pressure branch shows all options");
+ require(storyPending(log,4,StoryTrigger::Counter)!=nullptr && storyPending(log,4,StoryTrigger::Counter)->quest==7,"visit 4: Perfect Pressure is pending");
+ // --- Choice + reward (Convection Shoyu) ---
+ StoryQuestRuntime runtime;
+ require(storyStep(runtime,inputWith(false),1,log,progress,4,StoryTrigger::Counter,false),"story modal consumes the frame while a choice is pending");
+ require(storyStep(runtime,inputWith(true),1,log,progress,4,StoryTrigger::Counter,false),"confirming the choice succeeds");
+ require(log.stages[7]==3 && log.endings[7]==1,"Perfect Pressure completes Happy");
+ require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Convection)))!=0,"Convection Shoyu granted to every player");
+ require(has(storyText(log,5,StoryTrigger::Counter,false,0),"column for taste"),"visit 5: the result shows once");
+ require(!has(storyText(log,6,StoryTrigger::Counter,false,0),"column for taste"),"visit 6: the result is gone");
+ require(!storyChoose(log,progress,*storyDef(7),0,6,false),"a completed quest cannot be chosen again");
+ // --- Debate: the reasoned victory grants Dialectic, the stalemate does not ---
+ QuestLog debate; CampaignProgress debateProgress;
+ storySync(debate,7,StoryTrigger::Counter);
+ // A fresh log synced straight to visit 7 still has Perfect Pressure
+ // pending (branch clock 4, never chosen); resolve it first, then the
+ // Debate is the pending branch.
+ require(storyPending(debate,7,StoryTrigger::Counter)!=nullptr && storyPending(debate,7,StoryTrigger::Counter)->quest==7,"visit 7: Perfect Pressure is pending first");
+ require(storyChoose(debate,debateProgress,*storyDef(7),0,7,false),"Perfect Pressure resolved before the Debate");
+ require(storyPending(debate,7,StoryTrigger::Counter)!=nullptr && storyPending(debate,7,StoryTrigger::Counter)->quest==6,"visit 7: the Debate is pending");
+ StoryQuestRuntime debateRuntime;
+ require(storyStep(debateRuntime,inputWith(false),1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate modal opens");
+ debateRuntime.selection=1;
+ require(storyStep(debateRuntime,inputWith(true),1,debate,debateProgress,7,StoryTrigger::Counter,false),"stalemate chosen");
+ require(debate.stages[6]==3 && debate.endings[6]==3,"stalemate completes Ambiguous");
+ require((debateProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"stalemate grants no Dialectic Shoyu");
+ QuestLog debateWin; CampaignProgress debateWinProgress; StoryQuestRuntime debateWinRuntime;
+ storySync(debateWin,7,StoryTrigger::Counter);
+ require(storyChoose(debateWin,debateWinProgress,*storyDef(7),0,7,false),"Perfect Pressure resolved before the reasoned victory");
+ require(storyStep(debateWinRuntime,inputWith(false),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory modal opens");
+ require(storyStep(debateWinRuntime,inputWith(true),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory chosen");
+ require(debateWin.endings[6]==1 && (debateWinProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"reasoned victory grants Dialectic Shoyu");
+ // --- Fourth Egg: liberation needs a victory over the Golden Chicken ---
+ QuestLog egg; CampaignProgress eggProgress;
+ storySync(egg,15,StoryTrigger::Counter);
+ drainUntil(egg,eggProgress,15,StoryTrigger::Counter,11);
+ require(storyPending(egg,15,StoryTrigger::Counter)!=nullptr && storyPending(egg,15,StoryTrigger::Counter)->quest==11,"visit 15: Fourth Egg is pending");
+ require(!storyChoose(egg,eggProgress,*storyDef(11),0,15,false),"liberation rejected without a victory");
+ require(egg.stages[11]==2 && egg.choices[11]==0,"rejected choice leaves the quest active");
+ require(storyChoose(egg,eggProgress,*storyDef(11),0,15,true),"liberation accepted with a victory");
+ require((eggProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Static)))!=0,"liberation grants Static Shoyu");
+ // --- Topology of Rain: the log is the lesson ---
+ QuestLog rain; CampaignProgress rainProgress;
+ storySync(rain,4,StoryTrigger::Counter);
+ require(rain.stages[4]==2,"visit 4: Topology of Rain active");
+ storyObserveRain(rain,4,true); storyObserveRain(rain,5,false); storyObserveRain(rain,6,true);
+ require(rain.marks[4]==2,"two of three predictions rained");
+ require(has(storyText(rain,6,StoryTrigger::Counter,false,0),"Predicted rain 3 times. It rained 2 times."),"branch shows the prediction log");
+ require(storyChoose(rain,rainProgress,*storyDef(4),0,6,false),"show him the log");
+ require(rain.endings[4]==3 && (rain.achievements&(1u<<2))!=0,"show-him-the-log completes Ambiguous and unlocks Base Rate");
+ // --- Last Bowl: five options, any ending grants Harmony ---
+ QuestLog bowl; CampaignProgress bowlProgress;
+ storySync(bowl,34,StoryTrigger::Counter);
+ drainUntil(bowl,bowlProgress,34,StoryTrigger::Counter,23);
+ require(storyPending(bowl,34,StoryTrigger::Counter)!=nullptr && storyPending(bowl,34,StoryTrigger::Counter)->quest==23 && storyOptionCount(*storyDef(23))==5,"visit 34: Last Bowl pending with five options");
+ require(storyChoose(bowl,bowlProgress,*storyDef(23),4,34,false),"your bowl earns the highest praise");
+ require(bowl.endings[23]==1 && (bowlProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Harmony)))!=0,"highest praise grants Harmony Shoyu");
+ // --- Chicken sit-in: the combat option grants Shellguard ---
+ QuestLog sitin; CampaignProgress sitinProgress;
+ storySync(sitin,6,StoryTrigger::Market);
+ drainUntil(sitin,sitinProgress,6,StoryTrigger::Market,21);
+ require(storyPending(sitin,6,StoryTrigger::Market)!=nullptr && storyPending(sitin,6,StoryTrigger::Market)->quest==21,"Market visit 6: the sit-in is pending");
+ require(storyChoose(sitin,sitinProgress,*storyDef(21),2,6,false),"order four ajitama");
+ require(sitin.endings[21]==4 && (sitinProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Shellguard)))!=0,"ordering four ajitama grants Shellguard Shoyu");
+ // --- RTQUEST v2 roundtrip, corruption, v1 migration ---
+ QuestLog saved; saved.discover(7); saved.activate(7); saved.choices[7]=1; saved.marks[4]=2; saved.chosenAt[7]=4; saved.unlockAchievement(2);
+ const std::string record=saveQuests(saved);
+ QuestLog restored; require(loadQuests(record,restored) && restored.choices[7]==1 && restored.marks[4]==2 && restored.chosenAt[7]==4 && (restored.achievements&(1u<<2))!=0,"RTQUEST 2 roundtrip keeps choices, marks, chosenAt, achievements");
+ std::string corrupt=record; corrupt[corrupt.size()-1]=corrupt.back()=='0'?'1':'0';
+ require(!loadQuests(corrupt,restored),"corrupted RTQUEST 2 rejected transactionally");
+ require(!loadQuests("RTQUEST 3 0\n0",restored),"wrong-version quest records rejected");
+ { std::ostringstream payload; for(int i=0;i<24;i++) payload<<"0 "; for(int i=0;i<24;i++) payload<<"0 "; payload<<"0";
+   const std::string v1="RTQUEST 1 "+std::to_string(mealHash(payload.str()))+"\n"+payload.str();
+   QuestLog migrated; require(loadQuests(v1,migrated) && migrated.choices[7]==0 && migrated.marks[4]==0 && migrated.chosenAt[7]==0,"RTQUEST 1 migrates with choices/marks/chosenAt zeroed"); }
+ QuestLog invalid; invalid.choices[7]=6; require(!validQuestLog(invalid),"choice 6 rejected by validation");
+ // --- Session integration: counter visits drive the story; the choice is a modal ---
+ Session s=ready();
+ require(s.openCounter(),"first counter opening");
+ require(s.story.visits==1 && s.quests.stages[7]==2,"visit 1: Perfect Pressure active in the Session");
+ leaveCounter(s); require(s.openCounter() && s.story.visits==2,"second opening");
+ leaveCounter(s); require(s.openCounter() && s.story.visits==3,"third opening");
+ leaveCounter(s); require(s.openCounter() && s.story.visits==4,"fourth opening");
+ require(storyPending(s.quests,4,StoryTrigger::Counter)!=nullptr,"visit 4: the branch is pending in the Session");
+ s.step(inputWith(false),15);
+ s.step(inputWith(true),15);
+ require(s.quests.stages[7]==3 && (s.progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Convection)))!=0,"Session step chooses the branch and grants Convection");
+ require(has(storyText(s.quests,5,StoryTrigger::Counter,false,0),"column for taste"),"Session: the result shows on the next visit");
+ // --- Session integration: the Market sit-in starts a fight ---
+ Session m=ready();
+ m.world.visits[0]=6; m.storyQuests.lastMarketVisit=5;
+ m.step(inputWith(false),15);
+ // The earlier Market branches (the cat, the 2:13 shop) are pending first;
+ // resolve them so the sit-in is the pending branch.
+ drainUntil(m.quests,m.progress,6,StoryTrigger::Market,21);
+ require(storyPending(m.quests,6,StoryTrigger::Market)!=nullptr && storyPending(m.quests,6,StoryTrigger::Market)->quest==21,"Market visit 6: the sit-in is pending in the Session");
+ // Drive the choice through the Session step (the modal consumes the frame):
+ // open the sit-in modal, move to "Order four ajitama" (option 2), confirm.
+ m.step(inputWith(false),15);
+ auto nav=inputWith(false); nav[0].z=-1.f; m.step(nav,15);
+ m.step(inputWith(false),15);
+ m.step(inputWith(true),15);
+ require(m.quests.stages[21]==3 && m.storyQuests.lastChoiceQuest==-1,"sit-in chosen; the choice marker is cleared by the fight trigger");
+ require(m.progress.kind==RunKind::Rematch && m.arena.combat,"ordering four ajitama starts a rematch fight");
+ std::cout<<"story checks="<<checks<<" PASS\n"; return 0;
+}

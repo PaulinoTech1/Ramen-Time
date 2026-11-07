@@ -58,6 +58,15 @@ struct QuestLog {
  std::array<std::uint8_t,kQuestCount> stages{};
  std::array<std::uint8_t,kQuestCount> endings{};
  unsigned achievements{};
+ // Data-driven story quests (story_quests.h) keep their per-quest state
+ // here, so one RTQUEST record persists every quest. choices[q] is the
+ // branch option picked (0 = none, 1..5). marks[q] is a quest-specific
+ // counter (e.g. the Topology of Rain's correct predictions). chosenAt[q]
+ // is the story clock value when the branch choice was made; the result
+ // text shows on the next visit after it.
+ std::array<std::uint8_t,kQuestCount> choices{};
+ std::array<std::uint8_t,kQuestCount> marks{};
+ std::array<std::uint8_t,kQuestCount> chosenAt{};
  bool hasAchievement(int id) const { return id>=0 && id<kAchievementCount && (achievements&(1u<<static_cast<unsigned>(id)))!=0; }
  bool unlockAchievement(int id) { // idempotent: true only on the first unlock
   if(id<0 || id>=kAchievementCount || hasAchievement(id)) return false;
@@ -102,6 +111,7 @@ inline bool validQuestLog(const QuestLog& q) {
   if(s==3 && e==0) return false; // a completed quest records its ending
   if(s<3 && e!=0) return false;
   if(s==0 && e!=0) return false;
+  if(q.choices[static_cast<std::size_t>(i)]>5) return false;
  }
  return true;
 }
@@ -109,21 +119,29 @@ inline std::string saveQuests(const QuestLog& q) {
  std::ostringstream s; s.imbue(std::locale::classic());
  for(int i=0;i<kQuestCount;i++) s<<static_cast<int>(q.stages[static_cast<std::size_t>(i)])<<' ';
  for(int i=0;i<kQuestCount;i++) s<<static_cast<int>(q.endings[static_cast<std::size_t>(i)])<<' ';
- s<<q.achievements;
- const auto payload=s.str(); return "RTQUEST 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+ s<<q.achievements<<' ';
+ for(int i=0;i<kQuestCount;i++) s<<static_cast<int>(q.choices[static_cast<std::size_t>(i)])<<' ';
+ for(int i=0;i<kQuestCount;i++) s<<static_cast<int>(q.marks[static_cast<std::size_t>(i)])<<' ';
+ for(int i=0;i<kQuestCount;i++) s<<static_cast<int>(q.chosenAt[static_cast<std::size_t>(i)])<<' ';
+ const auto payload=s.str(); return "RTQUEST 2 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadQuests(const std::string& text,QuestLog& destination) {
- if(text.size()>1024) return false;
+ if(text.size()>2048) return false;
  const auto nl=text.find('\n'); if(nl==std::string::npos) return false;
  std::istringstream h(text.substr(0,nl)); h.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(h>>magic>>version>>hash) || magic!="RTQUEST" || version!=1) return false;
+ if(!(h>>magic>>version>>hash) || magic!="RTQUEST" || version<1 || version>2) return false;
  h>>std::ws; if(!h.eof()) return false;
  const auto payload=text.substr(nl+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic()); QuestLog q;
  for(int i=0;i<kQuestCount;i++) { int v{}; if(!(s>>v)) return false; q.stages[static_cast<std::size_t>(i)]=static_cast<std::uint8_t>(v); }
  for(int i=0;i<kQuestCount;i++) { int v{}; if(!(s>>v)) return false; q.endings[static_cast<std::size_t>(i)]=static_cast<std::uint8_t>(v); }
  if(!(s>>q.achievements)) return false;
+ if(version==2) {
+  for(int i=0;i<kQuestCount;i++) { int v{}; if(!(s>>v)) return false; q.choices[static_cast<std::size_t>(i)]=static_cast<std::uint8_t>(v); }
+  for(int i=0;i<kQuestCount;i++) { int v{}; if(!(s>>v)) return false; q.marks[static_cast<std::size_t>(i)]=static_cast<std::uint8_t>(v); }
+  for(int i=0;i<kQuestCount;i++) { int v{}; if(!(s>>v)) return false; q.chosenAt[static_cast<std::size_t>(i)]=static_cast<std::uint8_t>(v); }
+ }
  s>>std::ws; if(!s.eof() || !validQuestLog(q)) return false;
  destination=q; return true;
 }

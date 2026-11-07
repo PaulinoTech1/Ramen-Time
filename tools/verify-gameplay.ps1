@@ -28,7 +28,7 @@ $argsList=@(':app:assembleDebug',':app:assembleDebugAndroidTest',':app:testDebug
 if($RerunTasks) { $argsList+='--rerun-tasks' }
 $failed=0
 $code=Invoke-Logged '.\gradlew.bat' $argsList 'gradle'; if($code -ne 0) { $failed++ }
-foreach($runner in @('host','arena','boss','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant','narrative','cat','weather','world','profile','winter','fortune','dialogue','players','quests','music-assets','walkin','progression','baseline','nightmare')) {
+foreach($runner in @('host','arena','boss','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant','narrative','cat','weather','world','profile','winter','fortune','dialogue','players','quests','story','music-assets','walkin','progression','baseline','nightmare')) {
  $code=Invoke-Logged 'cmd.exe' @('/c',"tests\run-$runner.cmd") $runner
  if($code -ne 0) { $failed++ }
 }
@@ -59,7 +59,7 @@ if(Test-Path $lintPath) {
  $match=[regex]::Match($text,'\d+ errors?, \d+ warnings?'); if($match.Success) { $lint=$match.Value }
 }
 $stable=(SourceFingerprint) -eq $before
-$summary="Android verification $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') America/New_York`nCommand: .\gradlew.bat $($argsList -join ' ')`nFailed commands: $failed`nJUnit: $total tests, $failures failures, $errors errors, $skipped skipped`nLint: $lint`nSource unchanged during verification: $stable`nNative runners: host, arena, boss, cooperative, phoenix, poltriumph, checkpoint, pickup, collision3d, opening, restaurant, narrative, cat, weather, world, profile, winter, fortune, dialogue, players, quests, music-assets, walkin, progression, baseline, nightmare (see individual logs and exit-codes.txt)`nHost-only benchmark: host-bench.log and host-environment.txt; not Pixel/GPU/FPS measurements. Profile JSON parse validation retained. No device installation or hardware checks are performed by this script.`n"
+$summary="Android verification $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') America/New_York`nCommand: .\gradlew.bat $($argsList -join ' ')`nFailed commands: $failed`nJUnit: $total tests, $failures failures, $errors errors, $skipped skipped`nLint: $lint`nSource unchanged during verification: $stable`nNative runners: host, arena, boss, cooperative, phoenix, poltriumph, checkpoint, pickup, collision3d, opening, restaurant, narrative, cat, weather, world, profile, winter, fortune, dialogue, players, quests, story, music-assets, walkin, progression, baseline, nightmare (see individual logs and exit-codes.txt)`nHost-only benchmark: host-bench.log and host-environment.txt; not Pixel/GPU/FPS measurements. Profile JSON parse validation retained. No device installation or hardware checks are performed by this script.`n"
 [IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'verification.md')),$summary,$utf8)
 Write-Output $summary
 Write-Output "EVIDENCE=$step"

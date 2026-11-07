@@ -101,6 +101,16 @@ int main() {
    if(scene==0 && branch==1) { in=idle(); in[2].z=1; s.step(in,15); s.step(idle(),15); }
    in=idle(); in[2].interact=true; s.step(in,15); s.step(idle(),15);
    require(s.story.stage==scene+1,"integrated stage advance");
+   // A pending data-driven story branch (Perfect Pressure at visit 4,
+   // Topology of Rain at visit 6) holds the counter until the player
+   // chooses; resolve it with the default option before leaving.
+   for(int drain=0; drain<5 && storyPending(s.quests,s.story.visits,StoryTrigger::Counter)!=nullptr; drain++) {
+    s.step(idle(),15);
+    auto choose=idle(); choose[0].interact=true; s.step(choose,15);
+   }
+   // The modal steps re-hold the meal's confirm, so release once more
+   // before the Leave press, or the held interact is not a fresh edge.
+   s.step(idle(),15);
    // Leave using the preserved meal action, not a test-only story mutation.
    s.meal.diners[2].cursor=kActionLeave; s.step(in,15); s.step(idle(),15);
    require(!s.meal.counterOpen,"leave via restaurant controller input");

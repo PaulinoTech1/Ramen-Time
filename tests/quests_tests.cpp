@@ -32,7 +32,7 @@ int main() {
  const auto saved=saveQuests(q); QuestLog restored;
  require(loadQuests(saved,restored) && saveQuests(restored)==saved && restored.hasAchievement(0) && restored.stages[0]==3,"quest log restores exactly");
  for(std::size_t i=0;i<saved.size();i++) { auto bad=saved; bad[i]=bad[i]=='8'?'7':'8'; QuestLog keep; require(!loadQuests(bad,keep) && saveQuests(keep)==saveQuests(QuestLog{}),"corrupt quest record rejected without mutation"); }
- require(!loadQuests("",restored) && !loadQuests("RTQUEST 2 0\n0",restored),"empty and wrong-version quest records rejected");
+ require(!loadQuests("",restored) && !loadQuests("RTQUEST 3 0\n0",restored),"empty and wrong-version quest records rejected");
  // Solo Bowl (Quest 01): the two-bowl routine, then "Just one today."
  HospitalVisitor h;
  require(h.stage==HospitalStage::Unseen && h.observations==0,"visitor starts unseen");

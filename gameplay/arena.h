@@ -18,7 +18,7 @@ struct Player {
  bool present{},connected{},evading{};
  unsigned events{}; // pickup=1, throw=2, impact=4, dodge=8, charge ready=16, damage=32, cluck=64, revived=128, reviver=256, scream=512, teleport hit=1024, phase change=2048, poison peck=4096, thrown=8192, cured=16384
 };
-struct ArenaEgg { float x{},z{},vx{},vz{},age{}; int owner{}; bool active{}; int damage{10}; float targetHeight{.65f},travelTime{1};
+struct ArenaEgg { float x{},z{},vx{},vz{},age{}; int owner{}; bool active{}; int damage{10}; float targetHeight{.65f},travelTime{1}; bool fullCharge{};
  // Release-time assisted vertical aim, followed by gravity. Shared with renderer.
  float heightAt(float time) const {
   const float duration=std::max(.1f,travelTime);
@@ -67,7 +67,7 @@ struct Arena {
    if(p.stunImmuneTicks>0) --p.stunImmuneTicks;
    p.vx=p.vz=0;
    if(!p.connected) { cancelActions(i); continue; }
-   if(p.stunTicks>0) { --p.stunTicks; cancelActions(i); continue; }
+   if(p.stunTicks>0) { --p.stunTicks; if(soy[i]==Soy::Dialectic) --p.stunTicks; cancelActions(i); continue; }
    if(in.cancel) cancelActions(i);
    float x=safe(in.x),z=safe(in.z),len=std::sqrt(x*x+z*z);
    if(len>1) { x/=len; z/=len; }
@@ -79,20 +79,20 @@ struct Arena {
    if(in.dodge && !in.cancel && p.dodgeTime<=0 && p.dodgeCooldown<=0) {
     const float n=std::sqrt(x*x+z*z);
     p.dodgeX=n>.15f?x/n:p.facingX; p.dodgeZ=n>.15f?z/n:p.facingZ;
-    p.dodgeTime=.18f; p.dodgeCooldown=soy[i]==Soy::Light?.55f:.65f; p.events|=8;
-    p.charging=false; p.chargeTime=0; p.chargeTicks=0; p.chargeBlocked=true;
+    p.dodgeTime=soy[i]==Soy::Midnight?.25f:.18f; p.dodgeCooldown=soy[i]==Soy::Light?.55f:.65f; p.events|=8;
+    if(soy[i]!=Soy::Harmony) { p.charging=false; p.chargeTime=0; p.chargeTicks=0; } p.chargeBlocked=true;
    }
-   p.vx=p.dodgeTime>0?p.dodgeX*10:x*(soy[i]==Soy::Light?4.6f:4.f); p.vz=p.dodgeTime>0?p.dodgeZ*10:z*(soy[i]==Soy::Light?4.6f:4.f);
+   p.vx=p.dodgeTime>0?p.dodgeX*10:x*(soy[i]==Soy::Light?4.6f:soy[i]==Soy::Hearth?3.6f:4.f); p.vz=p.dodgeTime>0?p.dodgeZ*10:z*(soy[i]==Soy::Light?4.6f:soy[i]==Soy::Hearth?3.6f:4.f);
    p.x=std::clamp(p.x+p.vx*kStep,-7.f,7.f); p.z=std::clamp(p.z+p.vz*kStep,-4.5f,5.f);
    p.evading=p.dodgeTime>0;
    p.dodgeTime=std::max(0.f,p.dodgeTime-kStep);
    if(!in.charge) p.chargeBlocked=false;
-   bool released=false; float power=0; int damage=10;
+   bool released=false,fullCharge=false; float power=0; int damage=10;
    if(!p.chargeBlocked && p.dodgeTime<=0 && !in.cancel) {
     if(in.charge && p.inventory>0) {
-     p.charging=true; int before=p.chargeTicks; p.chargeTicks=std::min(60,p.chargeTicks+1); p.chargeTime=static_cast<float>(p.chargeTicks)/60.f;
+     p.charging=true; int before=p.chargeTicks; p.chargeTicks=std::min(60,p.chargeTicks+((soy[i]==Soy::Convection&&(ticks%2u)==0)?2:1)); p.chargeTime=static_cast<float>(p.chargeTicks)/60.f;
      if(before<60 && p.chargeTicks==60) p.events|=16;
-    } else if(p.charging) { released=true; power=p.chargeTime; damage=10+p.chargeTicks/3; p.charging=false; p.chargeTime=0; p.chargeTicks=0; }
+    } else if(p.charging) { released=true; power=p.chargeTime; damage=10+p.chargeTicks/3; fullCharge=p.chargeTicks>=60; p.charging=false; p.chargeTime=0; p.chargeTicks=0; }
    }
    p.pickupCooldown=std::max(0.f,p.pickupCooldown-kStep);
    p.throwCooldown=std::max(0.f,p.throwCooldown-kStep);
@@ -103,7 +103,7 @@ struct Arena {
    }
    if((released || (in.fire && !p.charging)) && !in.cancel && p.dodgeTime<=0 && p.inventory>0 && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) {
     const float speed=12+6*power;
-    e={p.x,p.z,p.facingX*speed,p.facingZ*speed,0,i,true,eggDamage(soy[i],damage)};
+    e={p.x,p.z,p.facingX*speed,p.facingZ*speed,0,i,true,eggDamage(soy[i],damage)}; e.fullCharge=fullCharge;
     if(combat) { float targetDX=boss.x-p.x,targetDZ=boss.z-p.z; e.targetHeight=.9f+boss.height; e.travelTime=std::clamp(std::sqrt(targetDX*targetDX+targetDZ*targetDZ)/speed,.1f,2.f); }
     --p.inventory; p.throwCooldown=.2f; p.events|=2; break;
    }
@@ -119,7 +119,7 @@ struct Arena {
    const float nx=e.x+e.vx*kStep,nz=e.z+e.vz*kStep;
    const float nextHeight=e.heightAt(e.age+kStep);
    if(combat && boss.orbitBlocks(nx,nz)) { e.active=false; ++boss.telemetry.eggsBlocked; continue; } // Golden Egg Orbit intercepts the throw
-   if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},combat?boss.x:0,combat?boss.z:-2,combat?boss.height:0)) { targetHealth=std::max(0,targetHealth-e.damage); players[e.owner].events|=4; e.active=false; }
+   if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},combat?boss.x:0,combat?boss.z:-2,combat?boss.height:0)) { targetHealth=std::max(0,targetHealth-e.damage); if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); players[e.owner].events|=4; e.active=false; }
    e.x=nx; e.z=nz; e.age+=kStep;
    if(nextHeight<.15f || e.age>=2 || std::abs(e.x)>8 || std::abs(e.z)>6) e.active=false;
   }
@@ -135,15 +135,16 @@ struct Arena {
    boss.step(views);
    for(int i=0;i<4;++i) { auto& p=players[i];
     if(p.connected && !p.evading && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && boss.danger(p.x,p.z)) {
-     p.health=std::max(0,p.health-resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric)); p.events|=32; boss.hitMask|=1u<<i;
+     p.health=std::max(0,p.health-resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric,boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck)); p.events|=32; boss.hitMask|=1u<<i;
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
      cancelActions(i);
-     if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=soy[i]==Soy::White?27:45; p.stunImmuneTicks=150; }
-     if(boss.poisons() && p.health>0) { p.poisonDoses=std::min(2,p.poisonDoses+1); p.events|=4096; }
+     if(boss.attack==BossAttack::Electric && soy[i]==Soy::Static) { p.chargeTicks=60; p.chargeTime=1.f; }
+     if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=soy[i]==Soy::White?27:45; p.stunImmuneTicks=soy[i]==Soy::Resonant?300:150; }
+     if(boss.poisons() && p.health>0) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; }
      if(boss.grabs() && p.health>0) { // thrown 4 units away; a contagious thrown player infects teammates on landing
-      p.x=std::clamp(p.x+boss.directionX*4,-7.f,7.f); p.z=std::clamp(p.z+boss.directionZ*4,-4.5f,5.f); p.events|=8192;
+      const float grabThrow=soy[i]==Soy::Storm?2.f:4.f; p.x=std::clamp(p.x+boss.directionX*grabThrow,-7.f,7.f); p.z=std::clamp(p.z+boss.directionZ*grabThrow,-4.5f,5.f); p.events|=8192;
       if(p.poisonDoses>=2) for(int j=0;j<4;j++) if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=1.f) { players[j].poisonDoses=1; players[j].events|=4096; } }
      }
     }
@@ -155,7 +156,7 @@ struct Arena {
    if(hazardCooldown[i]>0) --hazardCooldown[i];
    bool inHazard=false;
    for(int h=0;h<4;++h) if(boss.hazardActive[h]) { float dx=p.x-boss.hazardX[h],dz=p.z-boss.hazardZ[h]; if(dx*dx+dz*dz<=1.44f) { inHazard=true; break; } }
-   if(inHazard && hazardCooldown[i]<=0) { p.health=std::max(0,p.health-8); p.events|=32; hazardCooldown[i]=30; if(p.health==0) { p.poisonDoses=0; cancelActions(i); } }
+   if(inHazard && hazardCooldown[i]<=0) { p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); p.events|=32; hazardCooldown[i]=30; if(p.health==0) { p.poisonDoses=0; cancelActions(i); } }
   }
   for(auto& p:players) if(p.reviveProtectionTicks>0) --p.reviveProtectionTicks;
   if(combat) for(int i=0;i<4;i++) { auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses

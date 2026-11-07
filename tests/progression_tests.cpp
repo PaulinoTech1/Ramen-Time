@@ -9,7 +9,7 @@ std::array<Input,4> idle() { std::array<Input,4> in{}; for(auto& i:in)i.connecte
 int main() {
  CampaignProgress p; Restaurant meal;
  for(int i=0;i<7;i++) require(validSoy(static_cast<Soy>(i)),"all initial soy types");
- require(!validSoy(static_cast<Soy>(-1))&&!validSoy(static_cast<Soy>(7)),"invalid soy rejected");
+ require(!validSoy(static_cast<Soy>(-1))&&!validSoy(static_cast<Soy>(18)),"invalid soy rejected");
  require(!p.select(4,1,meal)&&!p.select(0,7,meal),"purchase bounds");
  require(p.select(0,1,meal)&&meal.diners[0].tickets==4 && p.equipped[0]==Soy::Light,"first purchase charges once");
  require(p.select(0,1,meal)&&meal.diners[0].tickets==4,"owned equip free");

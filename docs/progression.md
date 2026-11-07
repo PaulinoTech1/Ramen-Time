@@ -1,37 +1,104 @@
-# Soy sauce and encounter progression
+# Culinary Power Progression
 
-Current Android development build adds a postfight counter shop and recorded outcomes. The owner requested development without interactive test prompts; this build is packaged for a later playtest and does not replace the last physically accepted two-player build.
+New, self-contained gameplay headers. Nothing here touches the arena, the
+shop, saves, input, or Java: the main agent owns integration, the Bowl
+Builder UI, and JNI. The opening Golden Chicken stays beatable at level 1
+with no upgrades; progression makes later fights easier, never gates the
+first. Domain Expansion stays locked; no ordinary leveling grants it.
 
-## Play loop
+## Systems built
 
-The guided opening still starts an unupgraded three-phase fight. A defeat preserves campaign facts and offers Cross retry, Square ramen counter, Triangle district exploration. At the counter, L1 (configured Guard binding) opens the soy case; the touch SOY SAUCES action does the same. Close with Circle or that action. Shop input is independent per player: left-stick up/down selects, Confirm/Cross or Throw/R1 buys/equips. One player can close the shared menu. Food, quests and cat menus cannot open through the shop.
+- `gameplay/levels.h` — Character leveling, max level 50 (`kMaxLevel`).
+  XP curve `100*level` per level (1->2 costs 100, 49->50 costs 4900, 122500
+  total to 50). One discretionary attribute point per level, per-attribute
+  cap 20. Repeat boss wins grant half XP (integer halved, minimum 1).
+  Save format `RTLEVEL 1` (magic + version + mealHash header, then one
+  record per player; transactional load, corrupt input rejected untouched).
+- `gameplay/bowls.h` — 7 bowl tiers, data only. Slots cap ingredient count,
+  capacity caps total capacityCost. Ordinary Ceramic 2/3 through Legendary
+  Worcester 8/17.
+- `gameplay/ingredients.h` — 16-ingredient catalog, data only (tare, aroma
+  oils, toppings, broth; no Noodle-category ingredient yet).
+- `gameplay/techniques.h` — 13 techniques, data only. Slots: 2 at level 1,
+  3 at 13, 4 at 25, 5 at 37-50.
+- `gameplay/synergies.h` — 15 synergies, data plus pure computation.
+  `activeSynergies()` returns activated ids in registry order; duplicates
+  count once, no synergy activates twice.
+- `gameplay/build.h` — `computeBuild()` folds level, bowl, ingredients,
+  techniques, and synergies into `BuildModifiers`. Pure function, total for
+  any input (see validation rules below).
 
-Each player owns a separate sauce collection, loadout and noodle-ticket balance. Equipment costs once and can be re-equipped free. No sauce can be used before purchase. No-sauce is always free. Food and sauce use the same existing per-player tickets; a complete boss victory awards the existing six tickets once, capped99. Victory/defeat counters saturate100000. Late joining cannot silently revive a resolved defeat. Square takes priority over simultaneous retry input; held confirmation cannot leak from a menu into retry.
+## Effect semantics (one line each)
 
-| Sauce | Price | Implemented effect |
-|---|---:|---|
-| None |0|Original fight tuning|
-| Light Shoyu |4|Walking4.0->4.6 units/s; dodge cooldown0.65->0.55s; dodge burst unchanged|
-| Dark Shoyu |6|Fire/burnt-egg damage ceil(base*0.65), minimum1|
-| Tamari |6|Electric-egg damage ceil(base*0.65), minimum1|
-| White Shoyu |5|Scream stun45->27 ticks|
-| Aged Shoyu |6|Egg damage floor(base*1.25): quick10->12, full charge30->37|
-| Black Garlic Shoyu |6|Poison damage on alternating30-tick checks, roughly twice survival time; dose/contagion and cure rules unchanged|
+Ingredients: Shoyu Tare +10% egg damage. Shio Tare +10% egg speed. Miso
+Tare -10% stun duration. Black Garlic Mayu: charged eggs mark the boss; a
+second hit within 3s deals +3. Chili Oil: egg impacts burn 1 damage per 30
+ticks for 3s. Chicken Fat Oil -10% dodge cooldown. Scallion Oil +5% walk
+speed. Sesame Oil -10% stun duration. Chashu -10% boss damage. Menma -10%
+stun duration. Nori -10% dodge cooldown. Ajitama +2 HP on every egg pickup.
+Narutomaki +10% egg speed. Wood Ear Mushrooms +5% walk speed. Kombu +25%
+synergy effectiveness. Double Soup +25% synergy effectiveness.
 
-Only one sauce is equipped per player. All six are functional, not placeholders. Smoked/Legendary and broader district discovery are future work. No claims about physical properties of real soy sauce.
+Techniques: Mise en Place: egg pickups 25% faster. Tare Reduction: a fully
+charged egg deals +25% damage. Broth Emulsification: while charging, take
+25% less damage. Chintan Clarification +10% egg speed. Pressure
+Extraction: a fully charged egg deals double damage and consumes an extra
+egg. Wok Hei: dodge covers 25% more ground. Noodle Fold: a thrown egg
+ricochets once off a wall. Chashu Braise -15% boss damage. Blanch and
+Shock: dodging while poisoned removes one poison dose. Double Soup
+(technique): synergy effects 25% stronger. Kaedama +1 egg per pickup.
+Noodle Hydration Control -15% dodge cooldown. Ajitama Equilibrium: all
+equipped ingredient effects 25% stronger.
 
-## Fairness and victory
+Synergies: Dark Tare +15% charged egg damage. Smoked Inferno: burn damage
+doubled, garlic mark applies on burn ticks. Braised Fortress -10% boss
+damage and -10% stun duration. Swift Garnish -10% dodge cooldown and +5%
+walk speed. Umami Concentration +15% egg damage. Spicy Miso Burst +5 damage
+on close-range egg impacts. Featherlight Bowl -15% dodge cooldown. Crystal
+Broth +15% egg speed. Rich Foundation +10 max health. Layered Umami +25%
+synergy effectiveness. Midnight Tonkotsu: the garlic mark also reduces boss
+damage by 10% while marked. Thundering Shoyu: a fully charged hit deals +5
+electric damage. Iron Chef +15 max health and -10% boss damage. Grand
+Emulsion: charging damage reduction becomes 40% and the next charged egg
+deals +25%. The Perfect Bowl: +2 to all attributes while the loadout is
+complete.
 
-The opening/replayed original sequence forces no-sauce, regardless of owned equipment; rematches use selected gear and existing hunger rules. No artificial boss health floor or opening loss script was introduced. Full three-phase victory records a real result. An opening victory records a persistent secret-win fact, with a provisional alternate route; no complete alternate ending or Domain grant is claimed. Legacy saves without progress records do not invent an opening victory.
+Attributes: Vitality +4 max health per point. Strength +2% egg damage.
+Agility +2% walk speed and -2% dodge cooldown. Technique +2% charge speed.
+Endurance -2% stun duration. Precision +2% egg speed. Culinary Mastery +2%
+synergy effectiveness. Boss damage taken floors at 30% (about 70%
+resistance ceiling); dodge cooldown and stun duration floor at 50%;
+synergy effectiveness caps at 200%. Dark Tare is charged-egg only and is
+NOT folded into eggDamagePercent; the arena applies it at impact from
+`activeSynergies()`, as with the other impact-time synergies.
 
-The ordinary chicken presentation derives from the existing defeat tick: collapse, green-to-white transition, scream ring, stand, walk, then disappear. It never dies. The battle music ends; deliberate arrival/farewell silence is selected by the pure music policy. Actual scream/impact sound effects are still missing. Poltriumph feather parts are green and no longer flap; body/phase mechanics are preserved. Native health bars and a shorter combat HUD retain readable health/egg/charge/help state.
+## Loadout validation rules (inside computeBuild)
 
-## Persistence and ownership
+Unknown ingredient/technique ids are ignored; an unknown bowl id falls back
+to Ordinary Ceramic. Only the first N ingredients by loadout order count (N
+= bowl slots); a repeated ingredient keeps only its first slot. Ingredients
+whose total capacityCost exceeds the bowl's capacity are dropped from the
+end until it fits. Technique-slot enforcement is the loadout editor's job,
+not computeBuild's. Equilibrium scales only the ingredient/synergy part of
+each percent by 1.25 (integer math, truncating); bowl and technique parts
+are never scaled. Grand Emulsion grants the 40% charging shield even
+without Broth Emulsification equipped.
 
-Session owns CampaignProgress; Arena owns a four-slot derived Soy array. RPG progression is RTPROGRESS1 (512-byte input limit), checksum/version/range/ownership checks and transactional decode. Shop/cursor/held inputs are ephemeral and close on restore. Existing save records remain separate. Java writes progress, meal and encounter records together in the existing SharedPreferences editor when a purchase/run/outcome revision changes, plus lifecycle saving. Autosave uses apply(), not a confirmed synchronous disk flush; crash-durability acceptance is pending. No recurring per-frame disk save.
+## What is NOT built
 
-RTARENA2 field layout remains unchanged and old saves still load. Its projectile damage bound expands30->37 to admit the real upgraded egg;38+ remains rejected. Older APKs may reject a save containing an active upgraded projectile: backward loading is supported, downgrade compatibility is not guaranteed. Derived gear is reapplied by Session, not duplicated in the fight record. Counter revisions are bounded and excluded from persistence.
+No Bowl Builder UI modal (main agent owns UI wiring). No arena integration
+(main agent owns it; `computeBuild` is pure and ready to wire in). No
+Java/JNI (main agent owns it). No technique mastery levels (Apprentice to
+Master is a future layer; the base technique only is defined). No
+Noodle-category ingredient yet (the catalog reserves the category). No
+changes to any existing file: these headers are additive only.
 
-## Verification
+## Test
 
-New progression suite covers purchases/costs, isolation, held inputs, actual modifier pipelines, contagion, save bounds/corruption/roundtrip, upgraded projectiles, outcome idempotence/reload/saturation, legacy migration, menu/late-join boundaries and a12000-tick upgraded four-player soak. The full native regression set and JVM music policy tests pass. These are software results, not new hardware/FPS/rumble acceptance. Exact local evidence and the staged APK are recorded in docs/latest_codex_delivery.md on the development workstation; raw diagnostics and APKs are excluded from source control.
+The main agent wires the suite into CMake; for now it compiles standalone:
+
+```
+g++ -std=c++20 -I. tests/culinary_tests.cpp -o build/culinary_tests && ./build/culinary_tests
+```
+
+Expected: `culinary checks=164 PASS`.

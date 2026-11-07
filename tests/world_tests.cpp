@@ -80,7 +80,15 @@ int main() {
  const auto worldSave=saveWorld(s.world); Session copy=ready(); require(loadArenaState(arena,copy.arena) && loadOpeningState(saveOpeningState(s.opening),copy.opening),"arena/opening records alongside world"); require(loadNarrative(story,copy.story) && loadMealState(meal,copy.meal) && loadCat(cat,copy.cat) && loadWeather(saveWeather(s.weather),copy.weather),"all prior records alongside world"); copy.beginWorldRestore(); require(copy.restoreWorldState(worldSave),"valid Canal world restore"); require(copy.world.area==AreaId::Canal && copy.cat.adopter==1 && copy.story.complete(),"restored unloaded Market still owns adopted cat/customer"); cache(copy.world);
  Session bad=ready(); bad.opening=MarketOpening{}; require(!bad.restoreWorldState(worldSave),"cannot restore exploration over opening"); bad=Session{}; bad.opening=MarketOpening::afterOrder(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over combat"); bad=ready(); bad.openCounter(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over counter");
  walkToGate(copy.world); cross(copy.world); require(copy.world.area==AreaId::Market && copy.openCounter() && !copy.world.exploring,"return reconnects Market restaurant"); require(copy.cat.adopter==1 && copy.story.complete() && copy.weather.raining() && copy.catWeather()==CatWeather::Calm,"Market indoor cat sheltered while weather record and quest stay linked");
- require(copy.openCat() && catText(copy.cat,copy.story,15,copy.catWeather()).find(kCatSafetyNotice)!=std::string::npos,"exact feeding notice remains after reload"); copy.cat.close(); copy.meal.counterOpen=false; require(copy.beginExploration(15),"walk again"); copy.restartFight(15); require(!copy.world.exploring && copy.world.area==AreaId::Market && copy.cat.adopter==1,"explicit rematch unloads world without losing adoption");
+ require(copy.openCat() && catText(copy.cat,copy.story,15,copy.catWeather()).find(kCatSafetyNotice)!=std::string::npos,"exact feeding notice remains after reload"); copy.cat.close();
+ // The restored counter visit activates story quests; a pending branch
+ // (Perfect Pressure, the Debate, Topology of Rain at visit 7) holds the
+ // counter until the player chooses, so resolve them before walking away.
+ for(int drain=0; drain<5 && storyPending(copy.quests,copy.story.visits,StoryTrigger::Counter)!=nullptr; drain++) {
+  copy.step(idle(),15);
+  auto choose=idle(); choose[0].interact=true; copy.step(choose,15);
+ }
+ copy.meal.counterOpen=false; require(copy.beginExploration(15),"walk again"); copy.restartFight(15); require(!copy.world.exploring && copy.world.area==AreaId::Market && copy.cat.adopter==1,"explicit rematch unloads world without losing adoption");
  // Long movement/residency/save soak, bounded persistent records and input fuzz.
  DistrictWorld soak; soak.enter(15); std::uint32_t rng=531u;
  for(int t=0;t<100000;t++) {
