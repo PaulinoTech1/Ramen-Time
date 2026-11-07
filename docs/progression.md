@@ -141,7 +141,17 @@ order (Shio Tare first, Wood Ear last); eight visits complete the set.
 
 ## What is NOT built
 
-No technique mastery levels (Apprentice to Master is a future layer; the base technique only is defined). No Noodle-category ingredient yet (the catalog reserves the category). Attribute spending was added to the Bowl Builder's fourth section on branch `codex/attribute-points-bowl-builder`. Existing `RTLEVEL 1` records persist the allocated points without a migration. The new integration tests are committed but have not yet run through host or Android compilation in this environment. The prior sprint report describes the state of `main` before this follow-up.
+Technique mastery, noodle-category ingredients, and the Perfect Pressure challenge are now built on branch `codex/attribute-points-bowl-builder` (host-verified, 37/37 suites green; see below). Attribute spending was added to the Bowl Builder's fourth section on the same branch and is host-verified. Existing `RTLEVEL 1` records persist the allocated points without a migration. What remains unverified: the Android APK build and all device testing (no Java, Gradle, Android SDK, NDK, or adb on the host used for this sprint; the Pixel build stays the owner's step). The prior sprint report describes the state of `main` before this follow-up.
+
+## Built on branch `codex/attribute-points-bowl-builder` (host-verified)
+
+- **Attribute allocation**: fourth Bowl Builder section (Attributes), one point per level, per-attribute cap 20, anti-mash on confirm, per-player independence, persists in `RTLEVEL 1`.
+- **Technique mastery**: five tiers (Apprentice to Master), XP thresholds {0, 10, 30, 70, 150}, earned only by meaningful combat events (1 XP per event, 5s cooldown per technique), per-player, persisted as `RTMASTERY 1`. Mastery bonuses feed `computeBuild` (charge speed, shield, ricochet damage, dodge speed, pickup cooldown, poison immunity, and more).
+- **Noodle ingredients**: four noodle-category ingredients (Thin Alkaline, Thick Wavy, High-Hydration, Firm Low-Hydration, catalog indices 16-19, granted at levels 10/15/20/25) and four synergies (Precision Broth, Heavy Miso, Noodle Flow, Iron Texture). Catalog is 20 ingredients, 19 synergies.
+- **Bowl Builder presentation**: slots/capacity used, active synergies, mastery tier per technique, attribute values with derived combat stats.
+- **Combat validation**: dedicated arena integration tests for defense, stun, charged damage, charge shield, garlic mark, chili burn, and synergy rules.
+- **Perfect Pressure challenge**: the q7 engineers quest now opens a cooking-engineering modal (pressure 1-3 atm, duration 5-20 min, power 1-5, broth 2-6 cups; quality 0-100, success at 70+). The Pressure Extraction technique and Forged Iron Bowl are earned by completing the challenge, not by the dialogue choice; the Convection Shoyu narrative reward still comes from the choice. Dodging closes the modal without rewards; the challenge reopens on the next counter visit.
+- **JNI/Java**: `pressureChallengeStatus` / `pressureChallengeText` added alongside the existing Bowl Builder JNI; the challenge renders in the HUD as "RAMEN TIME | PERFECT PRESSURE". All JNI/Java for mastery and the challenge is host-checked by signature cross-check only (78/78 declarations matched) and is UNVERIFIED on device.
 
 ## Reports (progression spec, Sections 31 and 42)
 

@@ -14,6 +14,7 @@
 #include "story_quests.h"
 #include "loadouts.h"
 #include "mastery.h"
+#include "pressure_challenge.h"
 #include "bowl_builder.h"
 namespace ramen {
 // A fight is over when the final phase is beaten or every present player is down.
@@ -39,6 +40,21 @@ struct Session {
  // The Bowl Builder modal: opened from the counter, edits a player's
  // loadout. Mutually exclusive with the soy shop.
  BowlBuilder builder{};
+ // The Perfect Pressure cooking-engineering challenge modal: opened when
+ // the q7 engineers quest choice is made. It gates the Pressure Extraction
+ // technique and Forged Iron Bowl rewards (the Convection Shoyu narrative
+ // reward is granted by the dialogue choice itself). Dodge does not close
+ // it; the player completes the challenge to earn the rewards.
+ PressureChallenge challenge{};
+ // Set when the q7 choice is made and the challenge is opened. Cleared on
+ // success. If the player closes the challenge without succeeding (only
+ // possible if the modal is dismissed another way), the challenge reopens
+ // on the next counter visit.
+ bool pressureChallengePending{};
+ // Set when the player closes a pending challenge with dodge while still
+ // at the counter, so it does not reopen on the very next frame. Cleared
+ // when the player leaves the counter; returning to the counter reopens it.
+ bool pressureChallengeClosedAtCounter{};
  void applyBuilds() { for(unsigned i=0;i<4;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); }
  // Drain the arena's accumulated mastery XP grants into this Session's
  // mastery state, then re-apply builds if any tier changed (a tier-up
@@ -186,7 +202,20 @@ struct Session {
   if(storyQuests.lastChoiceQuest==-1) return;
   const int quest=storyQuests.lastChoiceQuest, option=storyQuests.lastChoiceOption;
   storyQuests.lastChoiceQuest=-1;
-  grantStoryLoadoutRewards(quest);
+  if(quest==7) {
+   // Perfect Pressure: the engineers' loadout rewards (Pressure Extraction
+   // technique + Forged Iron Bowl) are earned through the cooking-engineering
+   // challenge, not granted by the dialogue choice. The Convection Shoyu
+   // narrative reward was already granted by storyChoose. Open the challenge
+   // modal; the loadout rewards are granted on success. The legendary-bowl
+   // questline check still runs here (completing all 20 story quests is
+   // independent of the challenge).
+   pressureChallengePending=true;
+   challenge.openChallenge();
+   if(allStoryQuestsComplete()) for(auto& l:loadouts) grantBowl(l,"legendary_worcester");
+  } else {
+   grantStoryLoadoutRewards(quest);
+  }
   if(quest==21 && option==2) startHungryFight(presence);
  }
  void startHungryFight(unsigned presence) { if(fortuneBlocking()) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
@@ -205,6 +234,18 @@ struct Session {
   }
   if(progress.shopOpen) { progress.stepShop(in,presence,meal); if(!progress.shopOpen) meal.requireRelease(); return; }
   if(builder.open) { builder.step(in,presence,levels,loadouts); if(!builder.open) { applyBuilds(); meal.requireRelease(); } return; }
+  if(challenge.open) {
+   // Perfect Pressure modal: consumes the frame like the Bowl Builder.
+   // Success grants the engineers' loadout rewards (Pressure Extraction +
+   // Forged Iron Bowl) and clears the pending flag. Closing with dodge
+   // grants nothing; the challenge reopens on the next counter visit.
+   const bool success=challenge.step(in,presence);
+   if(success) { grantStoryLoadoutRewards(7); pressureChallengePending=false; pressureChallengeClosedAtCounter=false; applyBuilds(); meal.requireRelease(); }
+   else if(!challenge.open) { pressureChallengeClosedAtCounter=true; meal.requireRelease(); }
+   return;
+  }
+  if(!meal.counterOpen) pressureChallengeClosedAtCounter=false; // leaving the counter re-arms the reopen
+  if(pressureChallengePending && meal.counterOpen && !pressureChallengeClosedAtCounter) { challenge.openChallenge(); return; }
   if(!opening.fightReady()) {
    // The opening's own fight is the unmodified standard fight: hunger never changes it.
    if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); }

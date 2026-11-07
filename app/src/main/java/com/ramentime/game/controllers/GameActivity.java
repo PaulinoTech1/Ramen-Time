@@ -36,7 +36,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile byte[] restoredProgress;
  private volatile byte[] restoredLevels,restoredLoadouts,restoredMastery;
  private volatile boolean openSoyRequested,inSoy;
- private volatile boolean openBowlBuilderRequested,inBuilder;
+ private volatile boolean openBowlBuilderRequested,inBuilder,inChallenge;
  private native void beginProgressRestore();
  private native byte[] saveProgress();
  private native boolean restoreProgress(byte[] record);
@@ -53,6 +53,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean openBowlBuilder();
  private native int bowlBuilderStatus();
  private native String bowlBuilderText(int players);
+ private native int pressureChallengeStatus();
+ private native String pressureChallengeText();
  private native int progressStatus();
  private native String progressText(int players);
  private int lastProgressRevision,lastRunResult;
@@ -454,6 +456,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   inFortune=fortuneActive();
   int progress=progressStatus(); inSoy=(progress&4)!=0;
   inBuilder=bowlBuilderStatus()!=0;
+  inChallenge=pressureChallengeStatus()!=0;
   if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<4;p++) if((participants&(1<<p))!=0) controllers.feedback.play(p,Feedback.Event.BossDefeated); }); }
   lastRunResult=progress&3;
   if(progress/8!=lastProgressRevision) { persistFight(); lastProgressRevision=progress/8; hudDirty=true; }
@@ -471,7 +474,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   walkingScene=!inFortune && (int)snapshot[46]>=3; inOpening=(int)snapshot[46]!=2; inCounter=!inOpening && snapshot[50]>0; inWorld=!inOpening && snapshot[45]==3;
   final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[46],inCounter,inWorld,(int)snapshot[45],snapshot[40]>0);
   if(musicScene!=lastMusicScene) { lastMusicScene=musicScene; runOnUiThread(()->{ if(music!=null) { if(musicScene==2) music.silence(); else music.scene(musicScene==1); } }); }
-  if(inBuilder) {
+  if(inChallenge) {
+   if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | PERFECT PRESSURE\n"+pressureChallengeText(); runOnUiThread(()->showHud(label)); }
+  }
+  else if(inBuilder) {
    if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | BOWL BUILDER\n"+bowlBuilderText(mask); runOnUiThread(()->showHud(label)); }
   }
   else if(inSoy) {
