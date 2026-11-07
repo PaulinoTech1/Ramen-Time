@@ -72,12 +72,17 @@ struct Session {
  // Level-up rewards: every technique whose minLevel the player has reached
  // is learned (the "Learned from a chef" set plus the level-gated ones), and
  // reaching level 20 grants the Advanced culinary challenge set (Double Soup
- // ingredient and Master Chef Bowl). Grants are idempotent (owned bitmasks),
- // so re-granting on a later victory is a no-op.
+ // ingredient and Master Chef Bowl). Noodle ingredients are learned by level
+ // (Thin Alkaline 10, Thick Wavy 15, High-Hydration 20, Firm 25). Grants
+ // are idempotent (owned bitmasks), so re-granting on a later victory is a
+ // no-op.
  void grantLevelRewards(unsigned player,int level) {
   auto& l=loadouts[player];
   for(const auto& t:kTechniques) if(level>=t.minLevel) grantTechnique(l,t.id);
-  if(level>=20) { grantIngredient(l,"double_soup"); grantBowl(l,"master_chef"); }
+  if(level>=10) grantIngredient(l,"thin_alkaline_noodles");
+  if(level>=15) grantIngredient(l,"thick_wavy_noodles");
+  if(level>=20) { grantIngredient(l,"double_soup"); grantBowl(l,"master_chef"); grantIngredient(l,"high_hydration_noodles"); }
+  if(level>=25) grantIngredient(l,"firm_low_hydration_noodles");
  }
  // Restore helpers for the RTLEVEL / RTLOADOUT / RTMASTERY records. Loadouts
  // validate against the current levels, so restore levels before loadouts.

@@ -53,5 +53,9 @@ struct BuildModifiers {
  bool midnightTonkotsu{false}; // the garlic mark also cuts boss damage 10%
  bool grandEmulsion{false}; // fully charged eggs deal +25% (the "next
  // charged egg" bonus; every fully charged egg qualifies while equipped)
+ // Noodle effects (Thick Wavy Noodles and the Heavy Miso synergy): fully
+ // charged eggs deal +15% each, stacking to +30% when both are active.
+ bool heavyNoodle{false}; // Thick Wavy Noodles equipped
+ bool heavyMiso{false}; // Heavy Miso synergy active (Thick Wavy + Miso Tare)
 };
 }

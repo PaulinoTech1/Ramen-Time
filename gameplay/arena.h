@@ -136,7 +136,7 @@ struct Arena {
    if((released || (in.fire && !p.charging)) && !in.cancel && p.dodgeTime<=0 && p.inventory>0 && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) {
     const float speed=(12+6*power)*static_cast<float>(build[i].eggSpeedPercent)/100.f;
     int dmg=eggDamage(soy[i],damage)*build[i].eggDamagePercent/100;
-    if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].masteryChargedDamage>0) dmg=dmg*(100+build[i].masteryChargedDamage)/100; if(build[i].darkTare) dmg=dmg*115/100; if(build[i].grandEmulsion) dmg=dmg*125/100; if(build[i].pressureDouble) dmg*=2; }
+    if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].masteryChargedDamage>0) dmg=dmg*(100+build[i].masteryChargedDamage)/100; if(build[i].darkTare) dmg=dmg*115/100; if(build[i].grandEmulsion) dmg=dmg*125/100; if(build[i].heavyNoodle) dmg=dmg*115/100; if(build[i].heavyMiso) dmg=dmg*115/100; if(build[i].pressureDouble) dmg*=2; }
     e={p.x,p.z,p.facingX*speed,p.facingZ*speed,0,i,true,dmg}; e.fullCharge=fullCharge;
     if(combat) { float targetDX=boss.x-p.x,targetDZ=boss.z-p.z; e.targetHeight=.9f+boss.height; e.travelTime=std::clamp(std::sqrt(targetDX*targetDX+targetDZ*targetDZ)/speed,.1f,2.f); }
     --p.inventory; if(fullCharge && build[i].pressureDouble && p.inventory>0) --p.inventory; p.throwCooldown=.2f; p.events|=2; break;

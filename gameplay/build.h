@@ -107,10 +107,13 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  if(bowlId=="imperial") bowlEgg+=5;
  m.eggDamagePercent=100+2*at(Attribute::Strength)+bowlEgg+scaled(ingEgg);
  // Walk speed: +2% per Agility; oils and Swift Garnish are ingredient-derived.
+ // High-Hydration Noodles add +5%; the Noodle Flow synergy adds +10%.
  int ingWalk=0;
  if(hasIng("scallion_oil")) ingWalk+=5;
  if(hasIng("wood_ear")) ingWalk+=5;
+ if(hasIng("high_hydration_noodles")) ingWalk+=5;
  if(hasSyn("swift_garnish")) ingWalk+=5;
+ if(hasSyn("noodle_flow")) ingWalk+=10;
  m.walkPercent=100+2*at(Attribute::Agility)+scaled(ingWalk);
  // Dodge cooldown: -2% per Agility; ingredient/synergy reductions scale,
  // the Noodle Hydration technique reduction does not. Floor 50.
@@ -125,11 +128,14 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  // faster (+5% per tier above Apprentice).
  m.chargePercent=100+2*at(Attribute::Technique)+(hasTech("pressure_extraction")?masteryBonus("pressure_extraction",masteryTierFor("pressure_extraction")):0);
  // Stun duration: -2% per Endurance; ingredient/synergy reductions scale. Floor 50.
+ // Firm Low-Hydration Noodles add -10%; the Iron Texture synergy adds -10%.
  int ingStun=0;
  if(hasIng("miso_tare")) ingStun+=10;
  if(hasIng("sesame_oil")) ingStun+=10;
  if(hasIng("menma")) ingStun+=10;
+ if(hasIng("firm_low_hydration_noodles")) ingStun+=10;
  if(hasSyn("braised_fortress")) ingStun+=10;
+ if(hasSyn("iron_texture")) ingStun+=10;
  m.stunPercent=std::max(50,100-2*at(Attribute::Endurance)-scaled(ingStun));
  // Boss damage taken: ingredient/synergy reductions scale; the Forged Iron
  // bowl and Chashu Braise technique do not. Floor 30 (~70% resistance ceiling).
@@ -142,10 +148,13 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  m.bossDamagePercent=std::max(30,100-scaled(ingBoss)-bowlBoss-techBoss);
  // Egg speed: +2% per Precision; ingredient/synergy parts scale, the
  // Chintan Clarification technique does not (its mastery adds +2%/tier).
+ // Thin Alkaline Noodles add +10%; the Precision Broth synergy adds +10%.
  int ingSpeed=0;
  if(hasIng("shio_tare")) ingSpeed+=10;
  if(hasIng("narutomaki")) ingSpeed+=10;
+ if(hasIng("thin_alkaline_noodles")) ingSpeed+=10;
  if(hasSyn("crystal_broth")) ingSpeed+=15;
+ if(hasSyn("precision_broth")) ingSpeed+=10;
  const int techSpeed=hasTech("chintan_clarification")?10+masteryBonus("chintan_clarification",masteryTierFor("chintan_clarification")):0;
  m.eggSpeedPercent=100+2*at(Attribute::Precision)+scaled(ingSpeed)+techSpeed;
  // Synergy effectiveness: +2% per Culinary Mastery; Kombu, Double Soup and
@@ -193,6 +202,10 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  m.thunderingShoyu=hasSyn("thundering_shoyu");
  m.midnightTonkotsu=hasSyn("midnight_tonkotsu");
  m.grandEmulsion=hasSyn("grand_emulsion");
+ // Noodle charged-damage flags: Thick Wavy Noodles (+15%) and the Heavy
+ // Miso synergy (+15%) stack at the arena impact.
+ m.heavyNoodle=hasIng("thick_wavy_noodles");
+ m.heavyMiso=hasSyn("heavy_miso");
  // Charging shield: 25% from Broth Emulsification (+5% per mastery tier,
  // up to 45%), 40% while Grand Emulsion is active (the synergy grants the
  // stronger shield even without the technique), 0 otherwise.
