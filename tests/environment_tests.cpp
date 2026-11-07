@@ -1,0 +1,64 @@
+// Environment models (Cinematic Combat and Visual Overhaul, M9): the
+// market hall and the ramen counter, reproduced part for part from the
+// current box() compositions.
+#include <array>
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include "gameplay/environment.h"
+namespace {
+long checks=0;
+void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"environment assertion failed: "<<what<<"\n"; std::exit(1); } }
+using namespace ramen;
+bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
+} // namespace
+int main() {
+ // --- The tile list is the 24 loop tiles, in loop order ---
+ {
+  require(kMarketHallTiles.size()==24,"the market hall has 24 checker tiles");
+  require(kMarketHallTiles[0][0]==-7 && kMarketHallTiles[0][1]==-5,"the first tile is (-7,-5)");
+  require(kMarketHallTiles[23][0]==7 && kMarketHallTiles[23][1]==5,"the last tile is (7,5)");
+  for(const auto& t:kMarketHallTiles) require(((t[0]+t[1])/2)%2==0,"every listed tile satisfies the loop's parity rule");
+ }
+ // --- The market hall: dry and wet part counts, bounds, stalls ---
+ {
+  std::array<float,24> dry{}; dry.fill(0);
+  const auto m=buildMarketHallModel(0,dry);
+  // floor + 24 tiles + back wall + 4 stalls x 4 parts = 42.
+  require(m.parts.size()==42,"a dry market hall has 42 parts");
+  const auto b=modelBounds(m);
+  require(near(b.minX,-8) && near(b.maxX,8) && near(b.minZ,-6) && near(b.maxZ,6),"the market hall floor spans the arena");
+  // The four stalls sit at x = -6, -2, 2, 6.
+  int stalls=0; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near(pb.minY,0) && near(pb.maxY,1.3f,0.05f) && near(pb.minZ,-5.6f,0.05f)) stalls++; }
+  require(stalls==4,"the market hall has four stall counters");
+  // Wet: +1 sheen + 3 puddles = 46 parts, and the sheen darkens with wetness.
+  const auto w=buildMarketHallModel(0.5f,dry);
+  require(w.parts.size()==46,"a wet market hall adds the sheen and three puddles");
+  require(w.parts[1].r<0.25f,"the wet sheen is darker than the dry floor");
+  // A wet tile is darker than a dry one.
+  std::array<float,24> wetTiles{}; wetTiles.fill(0); wetTiles[0]=1;
+  const auto wt=buildMarketHallModel(0,wetTiles);
+  require(wt.parts[1].r<0.31f,"a wet tile is darker than a dry tile");
+ }
+ // --- The counter: no diners, then a full party ---
+ {
+  Restaurant r;
+  const auto empty=buildCounterModel(r,0);
+  // counter body + top + menu board + 5 menu items + ticket machine x3 = 11.
+  require(empty.parts.size()==11,"an empty counter has 11 parts");
+  const auto full=buildCounterModel(r,15);
+  // 11 + diners (7+i parts each: body, head, 2 feet, i+1 markers,
+  // fullness backdrop + fill) = 11 + 7+8+9+10 = 45.
+  require(full.parts.size()==45,"a full counter has 45 parts");
+  // The fullness fill narrows with fullness (diner 0's fill is part 11+6).
+  auto hungry=r; hungry.diners[0].fullness=50;
+  const auto h=buildCounterModel(hungry,1);
+  const auto hb=meshBounds(h.parts[11+6].mesh);
+  require(near(hb.maxX-hb.minX,.4f,0.05f),"a half-full diner's fullness fill is half width");
+  // A tray item appears on the counter when the diner has one.
+  auto fed=r; fed.diners[0].tray[0]=1;
+  const auto f=buildCounterModel(fed,1);
+  require(f.parts.size()==11+7+1,"a tray item adds a part");
+ }
+ std::cout<<"environment tests: "<<checks<<" checks passed\n";
+}

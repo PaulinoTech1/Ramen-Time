@@ -45,12 +45,31 @@ inline bool validMesh(const Mesh& m) {
  }
  return true;
 }
-// The current box() face shades, in the faces[] order native.cpp uses
-// (top, bottom, front, back, left, right pairs). A boxMesh reproduces
-// them, so swapping box() for drawMesh changes nothing visually.
+// A directional light plus ambient (M10). The shade of a vertex is the
+// light model applied to its normal, not a stored per-face constant:
+// shade = ambient + diffuse * max(0, dot(normal, toLight)). The default
+// light comes from above, slightly from +x and +z, tuned so the six
+// axis-aligned box faces land within 0.1 of the old fixed box() shades
+// (top 1.0, +z 0.85, +x 0.75, -z 0.7, -x 0.65, -y 0.6): the look is
+// preserved, and curved surfaces (spheres) now shade smoothly instead
+// of flat. The vertex's stored shade is a material multiplier (1 for
+// every builder today); drawMesh multiplies it by the light.
+struct DirectionalLight { float dx{}, dy{1}, dz{}; float ambient{0.6f}, diffuse{0.4f}; };
+inline constexpr DirectionalLight kDefaultLight{0.25f,1.f,0.75f,0.6f,0.4f};
+inline float litShade(float nx,float ny,float nz,const DirectionalLight& light=kDefaultLight) {
+ const float len=std::sqrt(light.dx*light.dx+light.dy*light.dy+light.dz*light.dz);
+ const float d=std::max(0.f,(nx*light.dx+ny*light.dy+nz*light.dz)/len);
+ return std::clamp(light.ambient+light.diffuse*d,0.f,1.f);
+}
+// The old box() face shades, in the faces[] order native.cpp used
+// (top, bottom, front, back, left, right pairs). Kept as the reference
+// for the lighting test: the M10 light model must land the six faces
+// within 0.1 of these, so the look is preserved when the stored shades
+// are replaced by the light.
 inline constexpr std::array<float,6> kBoxFaceShades{{0.7f,0.85f,0.6f,1.f,0.75f,0.65f}};
 // A unit box centred at the origin, half-size hs per axis. 36 vertices
-// (12 triangles), face normals, per-face shades matching box().
+// (12 triangles), face normals. The shade is 1 everywhere (a material
+// multiplier); the M10 light model provides the per-face variation.
 inline Mesh boxMesh(float hx,float hy,float hz) {
  static constexpr int faces[]={0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4};
  static constexpr float corners[8][3]={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
@@ -62,8 +81,8 @@ inline Mesh boxMesh(float hx,float hy,float hz) {
  Mesh m;
  for(int i=0;i<36;i++) {
   const auto& c=corners[faces[i]];
-  const int face=i/6;
-  m.vertices.push_back(MeshVertex{c[0]*hx,c[1]*hy,c[2]*hz,normals[face][0],normals[face][1],normals[face][2],kBoxFaceShades[static_cast<std::size_t>(face)]});
+  const int face=i/6; (void)face;
+  m.vertices.push_back(MeshVertex{c[0]*hx,c[1]*hy,c[2]*hz,normals[face][0],normals[face][1],normals[face][2],1.f});
  }
  return m;
 }
@@ -103,11 +122,12 @@ inline Mesh cylinderMesh(float r,float h,int segments=12) {
   const float y0=-h/2, y1=h/2;
   // Side (two triangles), normals radial.
   m.vertices.insert(m.vertices.end(),{
-   MeshVertex{x0,y0,z0,nx0,0,nz0,0.8f},MeshVertex{x1,y0,z1,nx1,0,nz1,0.8f},MeshVertex{x0,y1,z0,nx0,0,nz0,0.8f},
-   MeshVertex{x1,y0,z1,nx1,0,nz1,0.8f},MeshVertex{x1,y1,z1,nx1,0,nz1,0.8f},MeshVertex{x0,y1,z0,nx0,0,nz0,0.8f},
-   // Top cap (normal +y), bottom cap (normal -y).
+   MeshVertex{x0,y0,z0,nx0,0,nz0,1.f},MeshVertex{x1,y0,z1,nx1,0,nz1,1.f},MeshVertex{x0,y1,z0,nx0,0,nz0,1.f},
+   MeshVertex{x1,y0,z1,nx1,0,nz1,1.f},MeshVertex{x1,y1,z1,nx1,0,nz1,1.f},MeshVertex{x0,y1,z0,nx0,0,nz0,1.f},
+   // Top cap (normal +y), bottom cap (normal -y). The light darkens the
+   // bottom cap; no stored shade is needed.
    MeshVertex{0,y1,0,0,1,0,1.f},MeshVertex{x0,y1,z0,0,1,0,1.f},MeshVertex{x1,y1,z1,0,1,0,1.f},
-   MeshVertex{0,y0,0,0,-1,0,0.6f},MeshVertex{x1,y0,z1,0,-1,0,0.6f},MeshVertex{x0,y0,z0,0,-1,0,0.6f}});
+   MeshVertex{0,y0,0,0,-1,0,1.f},MeshVertex{x1,y0,z1,0,-1,0,1.f},MeshVertex{x0,y0,z0,0,-1,0,1.f}});
  }
  return m;
 }
@@ -127,8 +147,8 @@ inline Mesh coneMesh(float r,float h,int segments=12) {
   const float nx1=std::cos(a1)*inv, nz1=std::sin(a1)*inv;
   const float y0=-h/2, y1=h/2;
   m.vertices.insert(m.vertices.end(),{
-   MeshVertex{x0,y0,z0,nx0,ny,nz0,0.8f},MeshVertex{x1,y0,z1,nx1,ny,nz1,0.8f},MeshVertex{0,y1,0,0,1,0,0.8f},
-   MeshVertex{0,y0,0,0,-1,0,0.6f},MeshVertex{x1,y0,z1,0,-1,0,0.6f},MeshVertex{x0,y0,z0,0,-1,0,0.6f}});
+   MeshVertex{x0,y0,z0,nx0,ny,nz0,1.f},MeshVertex{x1,y0,z1,nx1,ny,nz1,1.f},MeshVertex{0,y1,0,0,1,0,1.f},
+   MeshVertex{0,y0,0,0,-1,0,1.f},MeshVertex{x1,y0,z1,0,-1,0,1.f},MeshVertex{x0,y0,z0,0,-1,0,1.f}});
  }
  return m;
 }

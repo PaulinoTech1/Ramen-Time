@@ -276,7 +276,7 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   truffle-house triggers, fight starts, killing-egg victories with
   liberation + reward + XP and no seal, three pigs in one session, RTBOSS
   roundtrip, no re-challenge after defeat, party wipe with re-challenge).
-- Full regression: 54/54 green, HOST_BENCH_CHECKSUM=2740.
+- Full regression: 56/56 green, HOST_BENCH_CHECKSUM=2740.
 
 ## Not yet built
 

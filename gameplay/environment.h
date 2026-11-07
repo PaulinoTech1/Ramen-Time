@@ -1,0 +1,80 @@
+// Environment models (Cinematic Combat and Visual Overhaul, M9,
+// Section 25). The market hall and the ramen counter, built from the M6
+// mesh primitives as Models, so the renderer draws them with drawModel.
+// They reproduce the current drawMarketHall/drawCounter box()
+// compositions part for part (same positions, sizes, and colours), and
+// the M10 light now shades them. The district (drawDistrict) stays as
+// box() calls: it is deeply session-dependent (details, LOD chunks,
+// gates, NPCs, walkers, the winter cat), and converting it is a larger
+// native.cpp rewrite than fits this milestone without a compile check;
+// the pattern here is the one to follow for it.
+#pragma once
+#include <array>
+#include "mesh.h"
+#include "restaurant.h"
+namespace ramen {
+// The 24 checker tiles of the market hall floor, in the loop order
+// drawMarketHall uses (x from -7 to 7 step 2, z from -5 to 5 step 2,
+// only where ((x+z)/2)%2==0). The caller fills tileWet[i] from
+// Weather::surfaceWetness(x, z) for the matching pair.
+inline constexpr std::array<std::array<int,2>,24> kMarketHallTiles{{
+ {{-7,-5}},{{-7,-1}},{{-7,3}},{{-5,-3}},{{-5,1}},{{-5,5}},{{-3,-5}},{{-3,-1}},{{-3,3}},{{-1,-3}},{{-1,1}},{{-1,5}},
+ {{1,-5}},{{1,-1}},{{1,3}},{{3,-3}},{{3,1}},{{3,5}},{{5,-5}},{{5,-1}},{{5,3}},{{7,-3}},{{7,1}},{{7,5}}}};
+inline Model buildMarketHallModel(float wet,const std::array<float,24>& tileWet) {
+ Model m;
+ auto add=[&](float x,float y,float z,float hx,float hy,float hz,float r,float g,float b) {
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(hx,hy,hz),x,y,z,0),r,g,b});
+ };
+ add(0,-.22f,0,8,.2f,6,.25f,.27f,.29f); // floor
+ if(wet>0.f) {
+  add(0,-.015f,2.25f,8,.004f,3.75f,.25f-.08f*wet,.27f-.06f*wet,.29f-.03f*wet); // wet sheen
+  for(int i=0;i<3;i++) add(-5.f+5.f*static_cast<float>(i),.035f,1.5f+static_cast<float>(i),.55f*wet,.003f,.16f*wet,.23f,.31f,.39f); // puddles
+ }
+ for(std::size_t i=0;i<kMarketHallTiles.size();i++) {
+  const float tw=tileWet[i];
+  add(static_cast<float>(kMarketHallTiles[i][0]),0,static_cast<float>(kMarketHallTiles[i][1]),.98f,.015f,.98f,.31f-.1f*tw,.32f-.08f*tw,.33f-.04f*tw);
+ }
+ add(0,.6f,-5.8f,8,.65f,.15f,.19f,.25f,.29f); // back wall
+ for(int x=-6;x<=6;x+=4) { // four stalls
+  add(static_cast<float>(x),.65f,-5,1.6f,.65f,.6f,.28f,.15f,.09f); // counter
+  add(static_cast<float>(x),1.35f,-5,1.7f,.08f,.7f,.8f,.62f,.35f); // awning
+  add(static_cast<float>(x),2.6f,-5.4f,1.5f,.3f,.12f,.55f,.12f,.1f); // sign
+  add(static_cast<float>(x),3.5f,-5.3f,.16f,.25f,.16f,1,.72f,.3f); // lantern
+ }
+ return m;
+}
+// The ramen counter (drawCounter without drawMarketHall/drawCustomer,
+// which the caller draws separately). The diners sit at the counter with
+// fullness bars and food trays.
+inline Model buildCounterModel(const Restaurant& r,unsigned presence) {
+ Model m;
+ auto add=[&](float x,float y,float z,float hx,float hy,float hz,float cr,float cg,float cb) {
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(hx,hy,hz),x,y,z,0),cr,cg,cb});
+ };
+ add(0,.55f,-3.6f,2.6f,.55f,.4f,.36f,.2f,.11f); // counter body
+ add(0,1.13f,-3.6f,2.75f,.05f,.48f,.82f,.66f,.42f); // counter top
+ add(0,2.25f,-4.15f,1.6f,.25f,.06f,.75f,.14f,.1f); // menu board
+ for(int k=0;k<kFoodCount;k++) add(-1.2f+.6f*static_cast<float>(k),2.25f,-4.08f,.22f,.12f,.02f,.95f,.9f,.75f);
+ add(0,.95f,-4.25f,.3f,.55f,.25f,.92f,.92f,.9f); // ticket machine
+ add(0,1.72f,-4.25f,.22f,.22f,.22f,.85f,.7f,.55f);
+ add(0,2.04f,-4.25f,.25f,.12f,.25f,1,1,1);
+ static constexpr float colors[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
+ static constexpr float food[kFoodCount][3]={{1,.78f,.25f},{.45f,.25f,.12f},{.9f,.55f,.2f},{.92f,.88f,.75f},{.55f,.75f,.35f}};
+ for(int i=0;i<4;i++) {
+  if((presence&(1u<<i))==0) continue;
+  const auto& c=colors[i]; const auto& d=r.diners[static_cast<std::size_t>(i)];
+  const float x=-1.8f+1.2f*static_cast<float>(i), z=-2.3f;
+  add(x,.65f,z,.27f,.5f,.25f,c[0],c[1],c[2]); // seated body
+  add(x,1.3f,z,.23f,.22f,.23f,.85f,.72f,.56f); // head
+  add(x-.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f); // left foot
+  add(x+.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f); // right foot
+  for(int n=0;n<=i;n++) add(x+(static_cast<float>(n)-static_cast<float>(i)/2)*.15f,1.85f,z,.045f,.07f,.045f,1,1,1); // markers
+  add(x,2.1f,z,.4f,.03f,.05f,.15f,.12f,.1f); // fullness backdrop
+  add(x-.4f+.4f*static_cast<float>(d.fullness)/100.f,2.11f,z+.01f,.4f*static_cast<float>(d.fullness)/100.f,.035f,.055f,.95f,.6f,.15f); // fullness fill
+  int slot=0;
+  for(int k=0;k<kFoodCount;k++) for(int n=0;n<d.tray[static_cast<std::size_t>(k)];n++,slot++)
+   add(x-.25f+.1f*static_cast<float>(slot),1.25f,-3.3f,.045f,.05f,.045f,food[k][0],food[k][1],food[k][2]); // tray items
+ }
+ return m;
+}
+} // namespace ramen

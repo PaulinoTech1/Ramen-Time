@@ -20,8 +20,11 @@ int main() {
   require(validMesh(m),"a box mesh is valid (triangle count, unit normals, shade range)");
   const auto b=meshBounds(m);
   require(near(b.minX,-1) && near(b.maxX,1) && near(b.minY,-1) && near(b.maxY,1) && near(b.minZ,-1) && near(b.maxZ,1),"a unit box mesh spans -1..1 on every axis");
-  // The shades match box() face for face (face i/6, shades .7/.85/.6/1/.75/.65).
-  require(near(m.vertices[0].shade,0.7f) && near(m.vertices[6].shade,0.85f) && near(m.vertices[12].shade,0.6f) && near(m.vertices[18].shade,1.f) && near(m.vertices[24].shade,0.75f) && near(m.vertices[30].shade,0.65f),"a box mesh reproduces the current box() face shades");
+  // The stored shade is 1 everywhere (a material multiplier); the M10
+  // light model provides the per-face variation, and it must land the six
+  // faces within 0.1 of the old fixed box() shades.
+  require(m.vertices[0].shade==1.f && m.vertices[18].shade==1.f,"a box mesh stores shade 1 (the light provides the variation)");
+  require(near(litShade(0,0,-1),kBoxFaceShades[0],0.1f) && near(litShade(0,0,1),kBoxFaceShades[1],0.1f) && near(litShade(0,-1,0),kBoxFaceShades[2],0.1f) && near(litShade(0,1,0),kBoxFaceShades[3],0.1f) && near(litShade(1,0,0),kBoxFaceShades[4],0.1f) && near(litShade(-1,0,0),kBoxFaceShades[5],0.1f),"the light model lands the six box faces within 0.1 of the old fixed shades");
   // The normals match the faces (face 0 is all z=-1, face 1 all z=+1,
   // face 2 all y=-1, face 3 all y=+1, face 4 all x=+1, face 5 all x=-1).
   require(near(m.vertices[0].nz,-1) && near(m.vertices[6].nz,1) && near(m.vertices[12].ny,-1) && near(m.vertices[18].ny,1) && near(m.vertices[24].nx,1) && near(m.vertices[30].nx,-1),"a box mesh has the correct face normals");
@@ -79,6 +82,16 @@ int main() {
   model.parts.push_back(ModelPart{transformMesh(boxMesh(1,1,1),5,0,0,0,1),0,1,0});
   const auto b=modelBounds(model);
   require(near(b.minX,-1) && near(b.maxX,6),"a model's bounds cover all its parts");
+ }
+ // --- The light model: smooth shading on a sphere, bounded ---
+ {
+  // The top of a sphere is brighter than its side (the light comes from above).
+  require(litShade(0,1,0)>litShade(1,0,0),"the light shades a sphere's top brighter than its side");
+  require(litShade(0,1,0)>litShade(0,-1,0),"the light shades a sphere's top brighter than its bottom");
+  require(near(litShade(0,0,0),0.6f),"a zero normal shades at ambient (degenerate, never produced by a builder)");
+  // The shade is always in [0,1].
+  require(litShade(1,1,1)>=0.f && litShade(1,1,1)<=1.f,"the light shade is bounded");
+  require(litShade(0,1,0)<=1.f,"the brightest face never exceeds 1");
  }
  std::cout<<"mesh tests: "<<checks<<" checks passed\n";
 }

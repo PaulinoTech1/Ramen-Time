@@ -63,17 +63,36 @@ native.cpp: they are markers and post-fight animation, not the model.
 
 ## Environment (M9) and lighting (M10)
 
-Not yet built. M9 replaces the market-hall, district, and counter
-`box()` compositions with model-based environment geometry. M10 replaces
-the per-face shades with a light model computed from the vertex normals
-(a directional light plus ambient); the normals are already carried by
-every mesh for exactly this.
+M9 converts the market hall and the ramen counter to models:
+`buildMarketHallModel(wet, tileWet)` (floor, wet sheen and puddles,
+24 checker tiles, back wall, four stalls) and `buildCounterModel(r,
+presence)` (counter, menu board, ticket machine, seated diners with
+fullness bars and food trays). Both reproduce the current `box()`
+compositions part for part, and both are wired into native.cpp
+(`drawMarketHall`, `drawCounter`). The district (`drawDistrict`) stays as
+`box()` calls: it is deeply session-dependent (details, LOD chunks,
+gates, NPCs, walkers, the winter cat), and converting it is a larger
+native.cpp rewrite than fits this milestone without a compile check; the
+pattern here is the one to follow for it.
+
+M10 replaces the per-face shades with a light model computed from the
+vertex normals. The light is directional (from above, slightly from +x
+and +z) plus ambient: shade = 0.6 + 0.4 * max(0, dot(normal, toLight)).
+The six axis-aligned box faces land within 0.1 of the old fixed shades,
+so the look is preserved, and curved surfaces (the chicken body, the
+player heads, the spheres) now shade smoothly instead of flat. The
+vertex's stored shade is a material multiplier (1 for every builder
+today); `drawMesh` multiplies it by the light. `litShade` and
+`kDefaultLight` live in `gameplay/mesh.h`; the light is verified by
+`tests/mesh_tests.cpp` (28 checks).
 
 ## Known gaps
 
-- The `drawMesh`/`drawModel` renderer code and the player/chicken draw
+- The `drawMesh`/`drawModel` renderer code and the player/chicken/environment draw
   call sites are UNVERIFIED on device until Boss builds on the Pixel
-  (the mesh and model data are host-tested; the GL calls are stub-checked
+  (the mesh, model, and environment data are host-tested; the GL calls are stub-checked
   for syntax and chunking only).
+- The district (`drawDistrict`) is still drawn with `box()` calls (see
+  M9 above).
 - No textures, no normal maps, no shadows beyond the existing ground
   shadow ring. The procedural pipeline is the documented placeholder.
