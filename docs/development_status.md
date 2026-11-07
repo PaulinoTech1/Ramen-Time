@@ -142,3 +142,12 @@ Full regression 45/45 green, HOST_BENCH_CHECKSUM=2740. See docs/living_worcester
 - Technocopia: 6 researchers, 5 programmer dialogues, 7 signs, pH mini-game, ratio mini-game, Overfitted Broth / Ph of Happiness / Ramen.exe quests. RTTECHNO 1. Two new ingredients (Calibrated Tare 20, Precision Tare Blueprint 21).
 - Session integration: clock, brother, Turtle Boy, NPCs, Technocopia, boss/domain state all step and persist; JNI + GameActivity wired for 7 new records (21 methods, name cross-checked). UNVERIFIED on device.
 - Domain Expansion stays LOCKED pending Boss explicit override. Susano M4+ not started.
+
+## Cinematic Combat and Visual Overhaul M1-M3 (branch codex/attribute-points-bowl-builder, 2026-11-07)
+
+Full regression 51/51 green, HOST_BENCH_CHECKSUM=2740. See docs/qte_system.md for the complete record.
+
+- M1: repository validation. Baseline 48/48 at 11a69359. Map action exists (Controllers, default BUTTON_1) but is unwired; Pause (START) already freezes the 60 Hz simulation; the entrance is a 240-tick cinematic; phase transitions are a 90-tick Transition state ending in a ring hazard (damage 25).
+- M2: QTE foundation. gameplay/qte.h (state machine, fairness rules, disconnect suspend, pause freeze, group/targeted prompts, HoldRelease on R2) + gameplay/cinematic.h (3 Golden Chicken defs, camera timelines, HUD display). qte 69 checks, cinematic 37 checks.
+- M3: The Fourth Egg. Session hook at entrance tick 135 (prelude skipped, entrance clock frozen during the QTE); success no damage, failure 20 damage floored at 1 HP, disconnected players take none. JNI cinematicText + GameActivity HUD with the configured button label. fourth_egg 28 checks.
+- Not yet built: M4 four-player rescue, M5 camera rendering, M6-M10 mesh/visuals/lighting, M11 pause menu, M12-M14 map, M15 Phoenix, M16 Poltriumph, M17-M20 Susano framework/performance/final regression. All JNI/Java UNVERIFIED on device.

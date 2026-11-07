@@ -23,6 +23,7 @@
 #include "technocopia.h"
 #include "boss_progress.h"
 #include "boss_encounter.h"
+#include "cinematic.h"
 #include <optional>
 #include <variant>
 namespace ramen {
@@ -70,6 +71,18 @@ struct Session {
  // them here after each arena step). Mastery feeds computeBuild via
  // applyBuilds, so the arena always fights with the current mastery.
  std::array<TechniqueMastery,4> mastery{};
+ // Interactive boss cinematics (Cinematic Combat and Visual Overhaul):
+ // the active QTE sequence and its definition. QTE state is TRANSIENT
+ // and is never persisted: on a restore from disk the cinematic is gone
+ // and its trigger re-arms (the entrance re-triggers at the trigger tick,
+ // a phase transition re-arms). That is the save/resume boundary.
+ QteSequence cinematic{};
+ const CinematicDef* cinematicDef{};
+ bool cinematicDoneThisEntrance{}; // the Fourth Egg ran once for this entrance
+ bool cinematicActive() const { return cinematicDef!=nullptr && cinematic.active(); }
+ // The Fourth Egg triggers when the chicken has arrived (entrance text
+ // beat "SOMETHING GOLDEN DROPS IN", ticks 80-160) and raises its wing.
+ static constexpr int kFourthEggTriggerTick=135;
  // The Bowl Builder modal: opened from the counter, edits a player's
  // loadout. Mutually exclusive with the soy shop.
  BowlBuilder builder{};
@@ -155,6 +168,27 @@ struct Session {
   bool any=false,living=false;
   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { any=true; living=living||regional->arena().players[i].health>0; }
   if(any && !living) { regional.reset(); world.requireRelease(); }
+ }
+ // Interactive boss cinematics: the QTE sequence runs while the entrance
+ // (or transition) clock is frozen, so the cinematic always completes
+ // inside the stage that triggered it. The entrance's SKIP ARRIVAL is
+ // deferred, not lost: it sets entranceTicks to 239 and the entrance
+ // ends on the first step after the QTE resolves.
+ void stepCinematic(const std::array<Input,4>& in,unsigned presence) { if(cinematicDef!=nullptr) cinematic.step(in,presence); }
+ // The Fourth Egg outcome, applied exactly once when the opening fight
+ // begins. Each present player resolves independently: success takes no
+ // damage, failure takes 20 (substantial but never lethal: the tutorial
+ // rule, floored at 1 HP). A player disconnected when the prompt ended
+ // takes no damage (a disconnect is never punished). Called once; the
+ // cinematic is consumed here.
+ void applyFourthEggOutcome(unsigned presence) {
+  if(cinematicDef==nullptr || std::string(cinematicDef->id)!="fourth_egg") return;
+  if(cinematic.failed()) {
+   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected) {
+    auto& p=arena.players[i]; p.health=std::max(1,p.health-20);
+   }
+  }
+  cinematicDef=nullptr; cinematic.reset();
  }
  // The last ambient dialogue shown (Stuggle Brother, Turtle Boy, or an NPC),
  // for the renderer. Cleared when the player leaves the area or the text
@@ -402,8 +436,18 @@ struct Session {
   if(!meal.counterOpen) pressureChallengeClosedAtCounter=false; // leaving the counter re-arms the reopen
   if(pressureChallengePending && meal.counterOpen && !pressureChallengeClosedAtCounter) { challenge.openChallenge(); return; }
   if(!opening.fightReady()) {
+   // THE FOURTH EGG (Section 6): the opening entrance's interactive
+   // cinematic. The entrance clock freezes while the QTE runs, so the
+   // QTE always completes inside the entrance stage.
+   if(opening.stage!=OpeningStage::Entrance) cinematicDoneThisEntrance=false;
+   if(cinematicActive()) { stepCinematic(in,presence); return; }
+   if(opening.stage==OpeningStage::Entrance && opening.entranceTicks>=kFourthEggTriggerTick && !cinematicDoneThisEntrance) {
+    cinematicDoneThisEntrance=true;
+    const auto* def=cinematicDefById("fourth_egg");
+    if(def!=nullptr) { cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,true); }
+   }
    // The opening's own fight is the unmodified standard fight: hunger never changes it.
-   if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); }
+   if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); applyFourthEggOutcome(presence); }
    return;
   }
   if(world.exploring) {

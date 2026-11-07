@@ -1,0 +1,153 @@
+// Cinematic definitions: the data-driven registry of interactive boss
+// cutscenes (Cinematic Combat and Visual Overhaul, Sections 6-10).
+// A cinematic is a named sequence of QTE prompts with a camera timeline
+// and success/failure/completion events. The registry is plain C++ data
+// (no YAML parser: the game already represents data this way, e.g.
+// kBossDefs). The runner is QteSequence (gameplay/qte.h); this file only
+// defines WHAT plays, never how input resolves.
+// Only the Golden Chicken's three cinematics are runnable today. Susano
+// cinematics are NOT in the registry: the directive orders them only
+// when the corresponding boss stages exist (M18), and no Susano stage
+// exists yet. The framework already supports five-prompt sequences
+// (proven by qte_tests), so the five Susano stages need data, not a new
+// runner, when they arrive.
+#pragma once
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include "qte.h"
+namespace ramen {
+// A camera pose: position, look target, and zoom. The renderer (M5/M6)
+// turns poses into the actual view; the timeline math here is pure and
+// host-testable. The default pose is calibrated against native.cpp's
+// fixed oblique camera in M5; until then it is the neutral gameplay view.
+struct CameraPose { float x{}, y{8.f}, z{12.f}, tx{}, ty{}, tz{}, zoom{1.f}; };
+struct CameraKeyframe { CameraPose pose; int durationTicks{60}; };
+struct CameraTimeline { const char* id; CameraKeyframe keys[4]{}; int keyCount{}; }; // plain C array: the boss registry's table pattern
+inline const CameraTimeline* cameraTimelineById(const CameraTimeline* timelines,int count,const char* id) {
+ for(int i=0;i<count;i++) if(std::strcmp(timelines[static_cast<std::size_t>(i)].id,id)==0) return &timelines[static_cast<std::size_t>(i)];
+ return nullptr;
+}
+// Interpolate a timeline at a tick: linear blend between the surrounding
+// keyframes, clamped to the timeline's end. A one-key timeline holds its
+// pose; an empty timeline returns the neutral gameplay pose.
+inline CameraPose cameraAt(const CameraTimeline& tl,int tick) {
+ if(tl.keyCount<=0) return CameraPose{};
+ if(tl.keyCount==1 || tick<=0) return tl.keys[0].pose;
+ int t=tick;
+ for(int i=0;i<tl.keyCount-1;i++) {
+  const int d=tl.keys[static_cast<std::size_t>(i)].durationTicks;
+  if(t<d) {
+   const float f=static_cast<float>(t)/static_cast<float>(d);
+   const auto& a=tl.keys[static_cast<std::size_t>(i)].pose;
+   const auto& b=tl.keys[static_cast<std::size_t>(i+1)].pose;
+   return CameraPose{a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f,a.z+(b.z-a.z)*f,a.tx+(b.tx-a.tx)*f,a.ty+(b.ty-a.ty)*f,a.tz+(b.tz-a.tz)*f,a.zoom+(b.zoom-a.zoom)*f};
+  }
+  t-=d;
+ }
+ return tl.keys[static_cast<std::size_t>(tl.keyCount-1)].pose;
+}
+inline int cameraTimelineTotalTicks(const CameraTimeline& tl) {
+ int total=0; for(int i=0;i<tl.keyCount;i++) total+=tl.keys[static_cast<std::size_t>(i)].durationTicks; return total;
+}
+struct CinematicDef {
+ const char* id;
+ const char* bossId; // "golden_chicken" (only runnable boss today)
+ const char* trigger; // "opening_entrance", "phase_1_to_2", "phase_2_to_3"
+ const char* cameraTimeline;
+ QtePrompt prompts[5]{}; // plain C array: the boss registry's table pattern
+ int promptCount{};
+ const char* successEvent;
+ const char* failureEvent;
+ const char* completionEvent;
+ bool lethalOnFailure{}; // failure can kill (false for the tutorial Fourth Egg)
+};
+// Camera timelines for the three Golden Chicken cinematics. Poses are
+// relative to the arena: the chicken starts at (0,-2), players south.
+inline constexpr std::array<CameraTimeline,3> kCameraTimelines{{
+ {"fourth_egg_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{0,5,6,0,1,-2,1.4f},60},{CameraPose{0,6,9,0,0,-1,1.1f},60}},3},
+ {"phoenix_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{6,4,4,0,1,-2,1.3f},60},{CameraPose{-6,4,4,0,1,-2,1.3f},60},{CameraPose{0,8,12,0,0,0,1},60}},4},
+ {"poltriumph_rebound",{{CameraPose{0,8,12,0,0,0,1},45},{CameraPose{0,3,2,0,2,-2,1.6f},45},{CameraPose{0,8,12,0,0,0,1},45}},3},
+}};
+inline constexpr std::array<CinematicDef,3> kCinematicDefs{{
+ // THE FOURTH EGG (Section 6): the opening entrance. Every present
+ // player dodges independently; failure is 20 damage, never lethal (the
+ // tutorial rule). Window 60 ticks (1.0 s, Standard).
+ {"fourth_egg","golden_chicken","opening_entrance","fourth_egg_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "fourth_egg_escape","fourth_egg_strike","begin_opening_combat",false},
+ // THE PHOENIX AWAKENS (Section 7): phase 1 -> 2. Two sequential
+ // prompts: dodge the expanding ring (72 ticks, 1.2 s), then confirm
+ // against the follow-up strike (57 ticks, 0.95 s). The second failure
+ // may be lethal at advanced difficulty: the ring itself is the existing
+ // transition-ring mechanic (damage 25), and the QTE gates it rather
+ // than duplicating it (M15 wires the ring exemption).
+ {"phoenix_awakening","golden_chicken","phase_1_to_2","phoenix_reveal",
+  {{QteAction::Dodge,-1,72,0,false},{QteAction::Confirm,-1,57,0,false}},2,
+  "phoenix_escape","phoenix_strike","begin_phoenix_combat",true},
+ // SOMETHING HAS GONE VERY WRONG (Section 8): phase 2 -> 3. Poltriumph
+ // ricochets toward one player; that player dodges. The target is
+ // chosen at runtime (the ricochet target), so the prompt carries
+ // runtimeTarget and the caller sets targetPlayer before begin().
+ // Failure can defeat an unprotected character at higher difficulty.
+ {"poltriumph","golden_chicken","phase_2_to_3","poltriumph_rebound",
+  {{QteAction::Dodge,-1,60,0,true}},1,
+  "poltriumph_crash","poltriumph_impact","begin_poltriumph_combat",true},
+}};
+inline const CinematicDef* cinematicDefById(const char* id) {
+ for(const auto& d:kCinematicDefs) if(std::strcmp(d.id,id)==0) return &d;
+ return nullptr;
+}
+// Display text for the active cinematic, for the Java HUD (Section 4).
+// Three lines: TITLE / ACTION / SECONDS. The ACTION is the QTE action
+// name; the Java HUD maps it to the player's configured button label, so
+// a remapped controller shows its own button. During PromptPreparation
+// the seconds show the full window (the deadline has not started yet);
+// during AwaitingInput they count down; during ResultAnimation the third
+// line names the outcome instead. Empty when no cinematic prompt is
+// visible.
+inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def) {
+ if(!q.active() || !q.promptVisible()) return "";
+ const char* title="THE GOLDEN CHICKEN IS ABOUT TO STRIKE";
+ if(std::strcmp(def.id,"phoenix_awakening")==0) title="PHOENIX FLOWER";
+ else if(std::strcmp(def.id,"poltriumph")==0) title="POLTRIUMPH";
+ std::string s=title;
+ s+="\n";
+ if(q.state==QteState::ResultAnimation) {
+  s+=q.anyFailure?"STRUCK!":"DODGED!";
+  return s;
+ }
+ s+=QteSequence::promptText(q.activePrompt().action);
+ s+="\n";
+ const int ticks=q.state==QteState::AwaitingInput?q.deadlineRemaining():q.activePrompt().windowTicks;
+ char buf[16];
+ std::snprintf(buf,sizeof(buf),"%d.%d",ticks/60,(ticks%60)/6);
+ s+=buf;
+ return s;
+}
+inline bool validCinematicRegistry() {
+ for(int i=0;i<static_cast<int>(kCinematicDefs.size());i++) {
+  const auto& d=kCinematicDefs[static_cast<std::size_t>(i)];
+  if(!d.id || !*d.id || !d.bossId || !d.trigger || !d.cameraTimeline) return false;
+  if(std::strcmp(d.bossId,"golden_chicken")!=0) return false; // only the Golden Chicken is runnable today; no Susano defs yet
+  for(int j=0;j<i;j++) if(std::strcmp(kCinematicDefs[static_cast<std::size_t>(j)].id,d.id)==0) return false; // unique ids
+  if(std::strcmp(d.trigger,"opening_entrance")!=0 && std::strcmp(d.trigger,"phase_1_to_2")!=0 && std::strcmp(d.trigger,"phase_2_to_3")!=0) return false;
+  if(cameraTimelineById(kCameraTimelines.data(),static_cast<int>(kCameraTimelines.size()),d.cameraTimeline)==nullptr) return false;
+  if(d.promptCount<1 || d.promptCount>5) return false;
+  for(int p=0;p<d.promptCount;p++) {
+   const auto& pr=d.prompts[static_cast<std::size_t>(p)];
+   if(pr.windowTicks<kQteMinWindowTicks || pr.windowTicks>kQteMaxWindowTicks) return false;
+   if(pr.action==QteAction::HoldRelease && pr.holdTicks>=pr.windowTicks) return false;
+  }
+  // The tutorial cinematic (opening entrance) is never lethal.
+  if(std::strcmp(d.trigger,"opening_entrance")==0 && d.lethalOnFailure) return false;
+  if(!d.successEvent || !d.failureEvent || !d.completionEvent) return false;
+ }
+ for(const auto& tl:kCameraTimelines) {
+  if(!tl.id || !*tl.id || tl.keyCount<1 || tl.keyCount>4) return false;
+  for(int k=0;k<tl.keyCount;k++) if(tl.keys[static_cast<std::size_t>(k)].durationTicks<=0) return false;
+ }
+ return true;
+}
+} // namespace ramen

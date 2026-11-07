@@ -35,7 +35,7 @@ int main() {
  const auto done=saveFortune(s.fortune); require(s.opening.line==0 && s.opening.ajitama==0,"original forced ordering still untouched");
  for(int line=0;line<kOpeningLineCount;line++) acknowledge(s);
  require(s.opening.stage==OpeningStage::Entrance && s.opening.ajitama==4,"all answers still force four ajitama");
- for(int t=0;t<kOpeningEntranceTicks;t++) { auto in=idle(); in[0].interact=true; s.step(in,15); }
+ for(int t=0;t<500 && !s.opening.fightReady();t++) { auto in=idle(); in[0].interact=true; s.step(in,15); } // the entrance runs 240 ticks plus the Fourth Egg QTE (up to 106)
  require(s.opening.fightReady() && s.arena.finalPhase==3 && s.fortune.complete(),"unskippable entrance hands to same three-phase fight after prelude");
  for(int reload=0;reload<1000;reload++) { FortuneEncounter copy; require(loadFortune(done,copy) && copy.complete() && !copy.blocking() && fortuneText(copy).empty(),"completed save never presents woman or prediction again"); copy.step(input,15); require(saveFortune(copy)==done,"completed ledger cannot advance/reopen"); }
  for(int t=0;t<60000;t++) { s.step(idle(),15); require(s.fortune.page==3 && fortuneText(s.fortune).empty(),"60k-tick normal simulation cannot return to prophecy"); }

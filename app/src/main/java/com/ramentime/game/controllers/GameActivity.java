@@ -141,6 +141,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean openCounter();
  private native void restartFight(int players);
  private native String openingText();
+ private native String cinematicText();
  private native byte[] saveOpening();
  private native boolean restoreOpening(byte[] data);
  private native void startOpening(boolean afterOrder);
@@ -493,6 +494,43 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(!ready) runOnUiThread(()->hud.setText("Native renderer initialization FAILED"));
  }
  @Override public void onSurfaceChanged(GL10 gl,int w,int h) { resize(w,h); }
+ // Cinematic prompt: the C++ side emits TITLE / ACTION / SECONDS. The
+ // ACTION is mapped here to the player's configured button label, so a
+ // remapped controller shows its own button (Section 4).
+ private String buttonLabel(int keycode) {
+  switch(keycode) {
+   case KeyEvent.KEYCODE_BUTTON_A: return "Cross";
+   case KeyEvent.KEYCODE_BUTTON_B: return "Circle";
+   case KeyEvent.KEYCODE_BUTTON_X: return "Square";
+   case KeyEvent.KEYCODE_BUTTON_Y: return "Triangle";
+   case KeyEvent.KEYCODE_BUTTON_START: return "Start";
+   case KeyEvent.KEYCODE_BUTTON_SELECT: return "Select";
+   case KeyEvent.KEYCODE_BUTTON_L1: return "L1";
+   case KeyEvent.KEYCODE_BUTTON_R1: return "R1";
+   case KeyEvent.KEYCODE_BUTTON_L2: return "L2";
+   case KeyEvent.KEYCODE_BUTTON_R2: return "R2";
+   case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
+   case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";
+   case KeyEvent.KEYCODE_BUTTON_1: return "Button 1";
+   case KeyEvent.KEYCODE_BUTTON_2: return "Button 2";
+   default: return KeyEvent.keyCodeToString(keycode);
+  }
+ }
+ private String cineHud(String raw) {
+  String[] parts=raw.split("\n",-1);
+  if(parts.length<2) return raw;
+  String action=parts[1];
+  String button="";
+  if(action.equals("DODGE!")) button=buttonLabel(controllers.buttons.get("Dodge"));
+  else if(action.equals("PRESS CONFIRM!")) button=buttonLabel(controllers.buttons.get("Confirm"));
+  else if(action.equals("DODGE LEFT!")) button="Left stick left";
+  else if(action.equals("DODGE RIGHT!")) button="Left stick right";
+  else if(action.equals("HOLD, THEN RELEASE!")) button=buttonLabel(controllers.buttons.get("Charge"))+" (hold, then release)";
+  StringBuilder out=new StringBuilder(parts[0]).append('\n').append(action);
+  if(!button.isEmpty()) out.append(" [").append(button).append(']');
+  if(parts.length>2 && !parts[2].isEmpty()) out.append('\n').append(parts[2]).append(" SECONDS");
+  return out.toString();
+ }
  @Override public void onDrawFrame(GL10 gl) {
   if(!ready) return;
   long now=System.nanoTime(); long interval=last==0?0:now-last; if(last!=0 && focused && !paused) accumulator+=Math.min(.1,(now-last)/1e9); last=now;
@@ -562,6 +600,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(!inFortune && !inWorld && !inCounter && inOpening && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
    StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Cross resume / Circle controllers":"")+"\n").append(openingText()).append('\n');
+   String cine=cinematicText(); if(!cine.isEmpty()) text.append(cineHud(cine)).append('\n');
    if(!walkingScene || paused) text.append(snapshot[46]>=3?"Left stick: walk | Confirm: interact":snapshot[46]<1?"Cross or R1 (touch: tap right side): continue | Left stick up/down: choose":"Get to your egg piles! SKIP ARRIVAL is available.");
    for(int p=0;p<4;p++) if((mask&(1<<p))!=0) text.append(p==0?"\n":" | ").append("P").append(p+1).append(" ").append(playerName(p)).append(controls[p*10+5]>0?" ready":" DISCONNECTED");
    final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
