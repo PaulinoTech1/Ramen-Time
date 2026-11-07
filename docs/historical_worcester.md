@@ -64,11 +64,25 @@ import it into the game.
   a gate travels). Rerun 64/64 green (63 + the new public_art suite),
   checksum 2739 (was 2740: the 8-area world changes the bench's traversal
   digest; determinism holds, repeats agree, verified across extra runs).
+- M3 (Miss Ramen exterior) DONE 2026-11-07. The diner is now examinable
+  from the street: gameplay/miss_ramen_exterior.h holds the five verified
+  exterior features (1948 Lunch Car #812 cream body, blue pillar, striped
+  blue-and-white awning, elevated Providence & Worcester Railroad tracks,
+  showroom history + National Register 2003), one per Square examine
+  during a visit, Turtle Boy pattern (5 steps, multiplayer companion line,
+  240-tick interaction, per-visit reset). Session routes the press on
+  Southbridge Street near (-5,-2) before NPC talk; worldText adds "Square
+  to examine it." Persistence is RTMISSRAMEN 1, wired through JNI and
+  GameActivity like RTTURTLE (UNVERIFIED on device). The examine never
+  wires entry and never promises it; the final step notes the door stands
+  open and the counter waits inside, and stops there. New suite
+  tests/miss_ramen_exterior_tests.cpp; Session integration covers the
+  routing, the sequence, the Betty's-side non-trigger, and the RTMISSRAMEN
+  round-trip. Regression 65/65 green, checksum 2739.
 
 ## Not yet built
 
-M3 Miss Ramen exterior, M4 Miss Ramen interior (the "Square to enter"
-interaction is NOT wired yet; M2 only names the spot), M5 Hurricane
+M4 Miss Ramen interior (the "Square to enter" interaction is NOT wired yet; M3 only examines the outside), M5 Hurricane
 Betty's exterior/interior, M6 local NPCs, M7 historical Easter eggs,
 M8 street connectivity, M9 Worcester Common, M10 Union Station,
 M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,

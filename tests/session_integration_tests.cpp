@@ -80,6 +80,27 @@ int main() {
   require(s.turtle.interactionsThisVisit==2,"a second examine continues the sequence");
   require(s.ambientText.find("Still a pretty nice turtle")!=std::string::npos,"the second Turtle Boy line is shown");
  }
+ // --- Miss Ramen exterior examines on Southbridge Street ---
+ {
+  Session s; exploreIn(s,AreaId::SouthbridgeStreet);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the diner
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.missRamen.interactionsThisVisit==1,"examining Miss Ramen registers an interaction");
+  require(s.ambientText.find("1948")!=std::string::npos,"the first Miss Ramen line names 1948");
+  require(s.ambientText.find("Square to enter")==std::string::npos,"the exterior never promises entry");
+  // A second examine (after the first interaction finishes and the button
+  // is released) continues the sequence to the blue pillar.
+  for(int i=0;i<250;i++) s.step(idle(),15); // let the first interaction finish
+  auto talk2=idle(); talk2[0].interact=true; s.step(talk2,15);
+  require(s.missRamen.interactionsThisVisit==2,"a second examine continues the sequence");
+  require(s.ambientText.find("blue pillar")!=std::string::npos,"the second Miss Ramen line names the blue pillar");
+  // Standing at Hurricane Betty's does not examine the diner.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
+  auto talk3=idle(); talk3[0].interact=true; s.step(talk3,15);
+  require(s.missRamen.interactionsThisVisit==2,"examining from Betty's side does not advance the diner sequence");
+ }
  // --- Technocopia: discovery and rewards grant exactly once ---
  {
   Session s; exploreIn(s,AreaId::TechnocopiaResearch);
@@ -124,6 +145,10 @@ int main() {
   s.beginTurtleRestore(); require(s.turtle.totalInteractions==0,"beginTurtleRestore resets Turtle Boy");
   const auto ts=saveTurtleBoy(s.turtle);
   require(s.restoreTurtle(ts),"RTTURTLE restores");
+  s.beginMissRamenRestore(); require(s.missRamen.totalInteractions==0,"beginMissRamenRestore resets Miss Ramen");
+  const auto ms=saveMissRamenExterior(s.missRamen);
+  require(s.restoreMissRamen(ms),"RTMISSRAMEN restores");
+  require(!s.restoreMissRamen("RTMISSRAMEN 2 0\n0"),"a wrong-version Miss Ramen record is rejected");
   s.beginNpcRestore(); require(s.npcs.npcs[0].rel.familiarity==0,"beginNpcRestore resets the roster");
   const auto ns=saveNpcRoster(s.npcs);
   require(s.restoreNpcs(ns),"RTNPC restores");

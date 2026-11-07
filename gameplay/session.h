@@ -19,6 +19,7 @@
 #include "world_clock.h"
 #include "stuggle_brother.h"
 #include "turtle_boy.h"
+#include "miss_ramen_exterior.h"
 #include "worcester_npcs.h"
 #include "technocopia.h"
 #include "boss_progress.h"
@@ -108,13 +109,14 @@ struct Session {
  BowlBuilder builder{};
  // Living Worcester: the persistent world clock (in-game days and time of
  // day; distinct from the winter romance visit counter and the counter-visit
- // count), the Stuggle Brother, Turtle Boy, the authored NPC roster, the
- // Technocopia research state, and the boss/domain progression. The clock
- // advances once per 60 game ticks in step(); the brother, NPCs, and Turtle
- // Boy step in the exploring branch.
+ // count), the Stuggle Brother, Turtle Boy, Miss Ramen's exterior, the
+ // authored NPC roster, the Technocopia research state, and the boss/domain
+ // progression. The clock advances once per 60 game ticks in step(); the
+ // brother, NPCs, Turtle Boy, and Miss Ramen step in the exploring branch.
  WorldClock clock{};
  StuggleBrother stuggle{};
  TurtleBoy turtle{};
+ MissRamenExterior missRamen{};
  NpcRoster npcs{};
  Technocopia technocopia{};
  BossProgress bossProgress{};
@@ -412,6 +414,8 @@ struct Session {
  bool restoreStuggle(const std::string& text) { StuggleBrother b; if(!loadStuggle(text,b)) return false; stuggle=b; return true; }
  void beginTurtleRestore() { turtle=TurtleBoy{}; }
  bool restoreTurtle(const std::string& text) { TurtleBoy t; if(!loadTurtleBoy(text,t)) return false; turtle=t; return true; }
+ void beginMissRamenRestore() { missRamen=MissRamenExterior{}; }
+ bool restoreMissRamen(const std::string& text) { MissRamenExterior m; if(!loadMissRamenExterior(text,m)) return false; missRamen=m; return true; }
  void beginNpcRestore() { npcs=NpcRoster{}; }
  bool restoreNpcs(const std::string& text) { NpcRoster r; if(!loadNpcRoster(text,r)) return false; npcs=r; return true; }
  void beginTechnocopiaRestore() { technocopia=Technocopia{}; }
@@ -611,6 +615,7 @@ struct Session {
    // the top of step(); these systems read it.
    npcs.step(clock,world.area);
    turtle.stepInteraction();
+   missRamen.stepInteraction();
    if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
    if(world.area==AreaId::KelleySquare) {
     StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
@@ -673,6 +678,14 @@ struct Session {
     if(world.area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) {
      turtle.interact(static_cast<int>(i),world.visits[3],presence);
      ambientText=turtle.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Miss Ramen exterior (Historical Worcester M3): Square near the diner
+    // examines the outside, one verified feature per examine. The interior
+    // is not wired here; entering arrives in M4.
+    if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i)) {
+     missRamen.interact(static_cast<int>(i),world.visits[7],presence);
+     ambientText=missRamen.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     const NpcId near=npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
