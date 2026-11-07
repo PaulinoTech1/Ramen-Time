@@ -22,6 +22,8 @@
 #include "worcester_npcs.h"
 #include "technocopia.h"
 #include "boss_progress.h"
+#include "boss_encounter.h"
+#include <optional>
 namespace ramen {
 // A fight is over when the final phase is beaten or every present player is down.
 inline bool fightOver(const Arena& a) {
@@ -59,6 +61,69 @@ struct Session {
  Technocopia technocopia{};
  BossProgress bossProgress{};
  DomainState domain{};
+ // Susano M4: a regional boss encounter launched from the world. Only the
+ // Kettle Warden has a world trigger so far. The encounter holds its own
+ // Arena, so the main arena is untouched while a regional fight runs.
+ std::optional<KettleWardenEncounter> regional{};
+ bool regionalActive() const { return regional.has_value(); }
+ // Start the Kettle Warden fight from the Canal pressure house. The party
+ // spawns south of the boss with the session's current builds and soy.
+ // Marks the Warden discovered and encountered in BossProgress.
+ bool startKettleFight(unsigned presence) {
+  if(regional.has_value()) return false;
+  if(bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated) return false;
+  applyBuilds();
+  regional.emplace(BossId::KettleWarden,400,300,presence);
+  regional->applyBuilds(arena.build);
+  std::array<Soy,4> soy; for(unsigned i=0;i<4;i++) soy[i]=progress.combatSoy(i);
+  regional->applySoy(soy);
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena.players[i]; p.x=-1.5f+static_cast<float>(i); p.z=3.f; }
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)];
+  r.discovered=true; r.encountered=true;
+  return true;
+ }
+ // Drain the regional arena's accumulated mastery XP into this Session's
+ // mastery state (same rule as drainMasteryXp). A tier-up re-applies
+ // builds to both arenas.
+ void drainRegionalMasteryXp() {
+  if(!regional.has_value()) return;
+  bool tierUp=false;
+  for(unsigned p=0;p<4;p++) for(int t=0;t<13;t++) {
+   const int xp=regional->arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
+   if(xp>0 && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   regional->arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
+  }
+  if(tierUp) { applyBuilds(); regional->applyBuilds(arena.build); }
+ }
+ // Record a regional victory: defeat, restaurant liberation, the seal
+ // (counted from defeated regional chickens), the reward claim, and the
+ // standard 100 XP per present player. Called exactly once per victory.
+ void recordRegionalVictory(BossId id,unsigned presence) {
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
+  r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true;
+  r.victoryCount=std::min(100000,r.victoryCount+1);
+  r.bestPhase=std::max(r.bestPhase,1);
+  awardVictoryXp(presence);
+ }
+ // Step an active regional fight. On victory the progress is recorded and
+ // the party returns to exploration where the fight started. On a party
+ // wipe the fight ends with no progress lost; the boss resets and can be
+ // challenged again. A downed player stays down in regional fights (no
+ // teammate revive yet: the Arena's revive is gated on combat arenas).
+ void stepRegionalFight(const std::array<Input,4>& in,unsigned presence) {
+  if(!regional.has_value()) return;
+  regional->step(in);
+  drainRegionalMasteryXp();
+  if(regional->defeated) {
+   recordRegionalVictory(BossId::KettleWarden,presence);
+   regional.reset();
+   world.requireRelease();
+   return;
+  }
+  bool any=false,living=false;
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { any=true; living=living||regional->arena.players[i].health>0; }
+  if(any && !living) { regional.reset(); world.requireRelease(); }
+ }
  // The last ambient dialogue shown (Stuggle Brother, Turtle Boy, or an NPC),
  // for the renderer. Cleared when the player leaves the area or the text
  // expires; never a quest or a modal.
@@ -301,6 +366,7 @@ struct Session {
    else if(!challenge.open) { pressureChallengeClosedAtCounter=true; meal.requireRelease(); }
    return;
   }
+  if(regional.has_value()) { stepRegionalFight(in,presence); return; } // a regional boss fight consumes the frame
   if(!meal.counterOpen) pressureChallengeClosedAtCounter=false; // leaving the counter re-arms the reopen
   if(pressureChallengePending && meal.counterOpen && !pressureChallengeClosedAtCounter) { challenge.openChallenge(); return; }
   if(!opening.fightReady()) {
@@ -340,6 +406,13 @@ struct Session {
     if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel || !in[i].interact) continue;
     const bool down=true,edge=down && !world.confirmHeld[i];
     if(!edge) continue;
+    if(world.area==AreaId::Canal && world.nearPressureHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated) {
+     if(startKettleFight(presence)) {
+      ambientText="The Kettle Warden seals the vents. The pressure house hums.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
     if(world.area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) {
      turtle.interact(static_cast<int>(i),world.visits[3],presence);
      ambientText=turtle.text(presence); ambientTextTicks=240;

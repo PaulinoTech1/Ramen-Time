@@ -4,11 +4,12 @@
 // and transactional: load validates everything before touching the
 // destination, so a malformed record is rejected without partially
 // modifying valid in-memory state.
-// DOMAIN EXPANSION LOCK: Limitless Ajitama stays LOCKED. The Domain
-// charge rules below are implemented and tested, but `unlockDomain`
-// refuses until Boss confirms the override (see domainUnlockOverride).
-// No story, quest, seal, or convergence step unlocks it today. The
-// 402-check narrative validation suite still asserts no Domain unlock.
+// DOMAIN EXPANSION: Limitless Ajitama. The lock was LIFTED by Boss on
+// 2026-11-07 ("Lift the lock so you can continue to build"), so
+// `unlockDomain` now succeeds (see domainUnlockOverride). The unlock
+// itself is still gated to the Ramen Convergence (Susano M10): no story,
+// quest, or seal step unlocks it. The 402-check narrative validation
+// suite still asserts no Domain unlock from ordinary quests.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -95,7 +96,7 @@ inline bool allSealsCollected(const BossProgress& p) { return sealCount(p)==kSea
 // (see restForNewDay). A charge cannot be duplicated, stacked, or restored
 // by save/load, and it never recharges during an active boss encounter.
 struct DomainState {
- bool domainUnlocked{}; // stays false until Boss confirms the override
+ bool domainUnlocked{}; // false until the Ramen Convergence unlocks it (M10); the lock itself was lifted 2026-11-07
  int worldDay{1};
  bool domainChargeAvailable{}; // true only when unlocked and unspent today
  int domainLastSpentDay{}; // 0 when no charge has ever been spent
@@ -135,12 +136,13 @@ inline bool loadDomainState(const std::string& text,DomainState& destination) {
  destination=d; return true;
 }
 // The Domain unlock gate. This is the ONLY place the lock is enforced.
-// It returns false until Boss confirms the override. Set
-// domainUnlockOverride to true only on his explicit word. No other code
-// path may set domainUnlocked.
-inline bool domainUnlockOverride{false};
+// Boss lifted the lock on 2026-11-07 ("Lift the lock so you can
+// continue to build"), so the override is true. No other code path may
+// set domainUnlocked; the unlock call site is the Ramen Convergence
+// (Susano M10), not an ordinary quest or seal step.
+inline bool domainUnlockOverride{true};
 inline bool unlockDomain(DomainState& d) {
- if(!domainUnlockOverride) return false; // LOCKED: Boss has not confirmed the override
+ if(!domainUnlockOverride) return false; // locked only if the override is ever revoked
  if(d.domainUnlocked) return false; // already unlocked; no duplicate grant
  d.domainUnlocked=true; d.domainChargeAvailable=true; // the first charge arrives with the unlock
  return true;

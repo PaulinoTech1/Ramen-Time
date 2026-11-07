@@ -1,7 +1,7 @@
 # Boss Catalog (branch: codex/attribute-points-bowl-builder)
 
-Status: Milestones 2 and 3 of the Fifteen Chickens / Susano directive are
-implemented and host-tested. Milestones 4+ are not yet built. Nothing here
+Status: Milestones 2, 3, and 4 of the Fifteen Chickens / Susano directive are
+implemented and host-tested. Milestones 5+ are not yet built. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -39,12 +39,12 @@ is device-tested; the APK build and Pixel playtest remain Boss's step.
   boolean, never stacked; spending persists across save/load; a new day is gained
   only by `restForNewDay` at the counter with no boss encounter and no modal open;
   the day counter is in-game, never the device wall clock.
-- **THE LOCK: `domainUnlockOverride` defaults to false, and `unlockDomain`
-  returns false while it is false. Domain Expansion (Limitless Ajitama) is NOT
-  implemented as an unlockable ability on this branch. The charge rules above
-  exist and are tested, but the unlock itself is gated pending Boss's explicit
-  one-word override confirmation. The narrative validation suite still asserts
-  no Domain unlock from ordinary quests.**
+- **THE LOCK IS LIFTED: Boss confirmed the override on 2026-11-07 ("Lift the
+  lock so you can continue to build"), so `domainUnlockOverride` defaults to
+  true and `unlockDomain` now succeeds. The unlock call site is still gated
+  to the Ramen Convergence (Susano M10): no story, quest, or seal step
+  unlocks it. The narrative validation suite still asserts no Domain unlock
+  from ordinary quests.**
 
 ## Kettle Warden (gameplay/bosses/kettle_warden.h, gameplay/boss_encounter.h)
 
@@ -77,19 +77,46 @@ Pressure Seal, recorded in BossProgress.
 Known gap: the encounter has no teammate revive yet; a downed player stays down
 in regional boss fights (the Arena revive is gated on the practice target).
 
+## M4: world integration (gameplay/world.h, gameplay/session.h)
+
+- The pressure house is at (5,-2) in the Canal District (`kPressureHouseX/Z`,
+  `DistrictWorld::nearPressureHouse`, radius 2, Canal-only). Square there
+  starts the Kettle Warden fight from the exploration interact routing
+  (checked before NPC talk; Turtle Boy is a different district, so no
+  ordering conflict). A defeated Warden cannot be challenged again.
+- `Session::regional` holds the active `KettleWardenEncounter`; the fight
+  consumes the frame in `Session::step` (weather and clock still advance).
+  The party spawns south of the boss with the session's current builds and
+  soy; the Warden is marked discovered and encountered on fight start.
+- Victory records defeat + restaurantLiberated + rewardClaimed + victoryCount
+  + bestPhase 1 in BossProgress, counts the Pressure Seal (`sealCount`), and
+  grants the standard 100 XP per present player. A party wipe ends the fight
+  with no progress lost; the Warden can be challenged again. The world text
+  names the challenge until liberation, then the quiet house.
+- Known gap: the Pixel render path still draws the main arena during a
+  regional fight (native.cpp binds `session.arena`); the Warden's
+  in-game rendering and HUD are a follow-up, not part of M4. The fight logic
+  itself is host-verified end to end.
+
 ## Verification (host only)
 
 - tests/boss_registry_tests.cpp: 139 checks (registry, RTBOSS, RTDOMAIN, charge
-  lifecycle under a simulated override that is restored to false afterwards).
+  lifecycle; the override gate is tested by setting it false explicitly, and
+  the unlock simulation restores it to its saved value afterwards).
 - tests/kettle_warden_tests.cpp: 54 checks (state machine, all three attacks,
   encounter scaling, egg damage, burst damage, defeat, seal).
-- Full regression: 39/39 green, HOST_BENCH_CHECKSUM=7102485.
+- tests/kettle_world_tests.cpp: 32 checks (pressure-house trigger, fight start,
+  killing-egg victory with liberation + seal + XP, RTBOSS roundtrip,
+  no re-challenge after defeat, party wipe with re-challenge).
+- Full regression: 46/46 green, HOST_BENCH_CHECKSUM=2740.
 
 ## Not yet built
 
-M4 world integration (Canal District route, restaurant liberation), M5 Census Hen
-+ Glassbeak, M6+ pigs, seals campaign structure, Ramen Convergence, Domain charge
-wiring into Session, final Golden Chicken rematch, the Susano choice and its five
-stages, full campaign regression, Android optimization. Session has no
-BossProgress/DomainState members and no RTBOSS/RTDOMAIN JNI yet; that integration
-belongs with M4/M8.
+M5 Census Hen + Glassbeak, M6+ pigs, seals campaign structure, Ramen
+Convergence, Domain charge wiring into Session (RTDOMAIN worldDay is not yet
+synced from the WorldClock; no rest-for-new-day path exists yet), final Golden
+Chicken rematch, the Susano choice and its five stages, full campaign
+regression, Android optimization. Session already holds BossProgress and
+DomainState with RTBOSS/RTDOMAIN JNI persistence (Living Worcester
+integration); what is missing is the gameplay wiring that starts regional
+encounters for bosses beyond the Warden and the Convergence unlock.

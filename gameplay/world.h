@@ -33,6 +33,10 @@ inline constexpr std::array<const char*,8> kWorldShops{{
 }}; // Real Worcester businesses and places, renamed to sell ramen (Bay State Brewery Tap and Room
 // becomes Bay State Ramen and Soup Room; Kuru Kuru and Chashu already sell ramen). No real
 // hours, prices, or menus. Flying Rhino (closed) and O'Connor's (closure unconfirmed) are left out.
+// The Kettle Warden's pressure house (Susano M4): east side of the Canal
+// District. Square here challenges the Warden; the fight is the route to
+// the Canal restaurant's liberation.
+inline constexpr float kPressureHouseX=5.f,kPressureHouseZ=-2.f;
 struct WorldLandmark { const char* name; const char* blurb; };
 inline constexpr std::array<WorldLandmark,7> kWorldLandmarks{{
  {"Great Bowl Valley","the valley neighborhood, where the broth runs deep"},
@@ -123,6 +127,13 @@ struct DistrictWorld {
   return 0;
  }
  bool nearGate(unsigned player) const { return gateSide(player)!=0; }
+ // The Kettle Warden's pressure house: Canal only, radius 2.
+ bool nearPressureHouse(unsigned player) const {
+  if(player>=4 || area!=AreaId::Canal) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kPressureHouseX,dz=p.z-kPressureHouseZ;
+  return dx*dx+dz*dz<=4.f;
+ }
  bool travel(unsigned player,unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring || player>=4 || (presence&(1u<<player))==0 || gateCooldown>0) return false;
   const int side=gateSide(player);
@@ -201,7 +212,7 @@ inline bool validWorld(const DistrictWorld& w) {
  if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding) return false;
  return true;
 }
-inline std::string worldText(const DistrictWorld& w,unsigned presence) {
+inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false) {
  if(!w.exploring) return "Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk after a fight; opening/combat cannot be skipped.";
  std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\nHand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\nLandmarks:\n";
  for(const auto& l:kWorldLandmarks) text+=std::string(" ")+l.name+" - "+l.blurb+"\n";
@@ -211,7 +222,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence) {
   if(def.west!=AreaId::Count) text+=std::string("West gate (left, cyan): ")+kAreas[static_cast<std::size_t>(def.west)].name+".\n";
   if(def.east!=AreaId::Count) text+=std::string("East gate (right, cyan): ")+kAreas[static_cast<std::size_t>(def.east)].name+".\n";
   if(w.area==AreaId::Market) text+="Square / RAMEN COUNTER: return to restaurant.\n";
-  if(w.area==AreaId::Canal) text+="Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.\n";
+  if(w.area==AreaId::Canal) { text+="Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.\n"; text+=canalLiberated?"Pressure house (east): quiet now. The Kettle Warden is beaten and this restaurant is liberated.\n":"Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Square to challenge it.\n"; }
   if(w.area==AreaId::PortlandStreet) text+="Technocopia entrance (44 Portland Street): Square at the building to enter the lobby.\n";
   if(w.area==AreaId::KelleySquare) text+="The Stuggle Brother wanders here on afternoons. Listen for the shout.\n";
   if(w.area==AreaId::WorcesterCommon) text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n";

@@ -82,7 +82,9 @@ int main() {
   require(d.worldDay==1 && !d.domainUnlocked && !d.domainChargeAvailable,"fresh domain state: day 1, locked, no charge");
   require(!canUseDomain(d),"cannot use the Domain while locked");
   require(!spendDomainCharge(d),"spending fails while locked");
-  require(!unlockDomain(d),"unlockDomain refuses while the override is false (LOCKED)");
+  { const bool saved=domainUnlockOverride; domainUnlockOverride=false;
+   require(!unlockDomain(d),"unlockDomain refuses while the override is false (LOCKED)");
+   domainUnlockOverride=saved; }
   const std::string record=saveDomainState(d);
   DomainState restored;
   require(loadDomainState(record,restored) && restored.worldDay==1 && !restored.domainUnlocked,"RTDOMAIN 1 roundtrip loads");
@@ -117,7 +119,7 @@ int main() {
   recordDomainOnFinalGolden(d);
   require(d.domainActivatedOnFinalGolden,"Domain activation on the final Golden Chicken is recorded");
   domainUnlockOverride=savedOverride;
-  require(!domainUnlockOverride,"the override flag is restored to locked after the simulation");
+  require(domainUnlockOverride==savedOverride,"the override flag is restored after the simulation");
   require(validDomainState(d),"the exercised domain state is valid");
   // Invalid domain states are rejected.
   DomainState bad; bad.worldDay=0;
