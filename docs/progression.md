@@ -141,7 +141,12 @@ order (Shio Tare first, Wood Ear last); eight visits complete the set.
 
 ## What is NOT built
 
-No technique mastery levels (Apprentice to Master is a future layer; the base technique only is defined). No Noodle-category ingredient yet (the catalog reserves the category).
+No technique mastery levels (Apprentice to Master is a future layer; the base technique only is defined). No Noodle-category ingredient yet (the catalog reserves the category). No attribute-allocation UI: `allocate()` exists and is host-tested, but no Session method or Bowl Builder path calls it, so a player who levels up earns points they cannot spend in-game (see docs/progression-report.md, Known issues).
+
+## Reports (progression spec, Sections 31 and 42)
+
+- Section 31 (four-player cooperative builds): docs/progression-cooperative-builds.md. The four example party builds are valid and mechanically distinct; per-player builds are independent; the solo level-1 path is intact.
+- Section 42 (required report): docs/progression-report.md. What was inspected, modified, and implemented; test and build results; performance; known issues; next priorities.
 
 ## Test
 
