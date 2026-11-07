@@ -27,6 +27,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private boolean touchPlayer;
  private float touchX,touchZ;
  private volatile boolean focused=true,paused=false;
+ private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-6; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers
  private boolean ready;
  private volatile boolean resetRequested=true;
  private volatile byte[] restoredFight,restoredOpening;
@@ -142,6 +143,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void restartFight(int players);
  private native String openingText();
  private native String cinematicText();
+ private native String characterText();
+ private native String questJournalText();
  private native void setReducedMotion(boolean reduced);
  private native byte[] saveOpening();
  private native boolean restoreOpening(byte[] data);
@@ -303,6 +306,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   profile.setOnClickListener(v->{ profiling=!profiling; profile.setText(profiling?"PROFILE ON (hold: reset)":"PROFILE OFF"); final boolean enabled=profiling; surface.queueEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); surface.requestRender(); });
   profile.setOnLongClickListener(v->{ final boolean enabled=profiling; surface.queueEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); surface.requestRender(); return true; }); actions.addView(profile);
   Button pause=new Button(this); pause.setText("PAUSE / RESUME"); pause.setFocusable(false); pause.setOnClickListener(v->togglePause()); actions.addView(pause);
+  Button resume=new Button(this); resume.setText("MENU: RESUME"); resume.setFocusable(false); resume.setOnClickListener(v->{ if(paused) togglePause(); }); actions.addView(resume);
+  Button character=new Button(this); character.setText("MENU: CHARACTER"); character.setFocusable(false); character.setOnClickListener(v->{ if(paused) { pausePanel=1; hudDirty=true; } }); actions.addView(character);
+  Button menuBuilder=new Button(this); menuBuilder.setText("MENU: BOWL BUILDER"); menuBuilder.setFocusable(false); menuBuilder.setOnClickListener(v->{ if(paused) { openBowlBuilderRequested=true; togglePause(); } }); actions.addView(menuBuilder);
+  Button quests=new Button(this); quests.setText("MENU: QUESTS"); quests.setFocusable(false); quests.setOnClickListener(v->{ if(paused) { pausePanel=2; hudDirty=true; } }); actions.addView(quests);
+  Button settings=new Button(this); settings.setText("MENU: SETTINGS"); settings.setFocusable(false); settings.setOnClickListener(v->{ if(paused) { pausePanel=3; hudDirty=true; } }); actions.addView(settings);
+  Button menuControllers=new Button(this); menuControllers.setText("MENU: CONTROLLERS"); menuControllers.setFocusable(false); menuControllers.setOnClickListener(v->{ if(paused) startActivity(new android.content.Intent(this,ControllerActivity.class)); }); actions.addView(menuControllers);
+  Button exit=new Button(this); exit.setText("MENU: EXIT TO MAIN MENU"); exit.setFocusable(false); exit.setOnClickListener(v->{ if(paused) finish(); }); actions.addView(exit);
   Button lobby=new Button(this); lobby.setText("CONTROLLERS"); lobby.setFocusable(false); lobby.setOnClickListener(v->finish()); actions.addView(lobby);
   FrameLayout.LayoutParams actionLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL); actionScroll=new HorizontalScrollView(this); actionScroll.addView(actions); layout.addView(actionScroll,actionLayout);
   setContentView(layout);
@@ -322,6 +332,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(android.os.Build.VERSION.SDK_INT>=30) { WindowInsetsController c=getWindow().getInsetsController(); if(c!=null) { c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); } }
  }
  private void showHud(CharSequence text) {
+  if(paused) text=text+"\n"+pauseMenuText();
   // Speech bubbles: a conversation line carries a [TONE] tag and a #RRGGBB speaker
   // color in its header (both from the C++ bubble model). Style that one line:
   // color per speaker, bigger + bold for shouts, smaller + italic for whispers.
@@ -391,6 +402,28 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   surface.setRenderMode(running?GLSurfaceView.RENDERMODE_CONTINUOUSLY:GLSurfaceView.RENDERMODE_WHEN_DIRTY); surface.requestRender();
  }
  private void togglePause() { paused=!paused; cancelControls(); updateRendering(); }
+ private String pauseMenuText() { // the pause menu: entries with > on the selection, plus the open panel
+  String[] entries={"Resume","Character","Bowl Builder","Quest Journal","Settings","Controller Options","Return to Main Menu"};
+  StringBuilder m=new StringBuilder("PAUSE MENU (D-pad: move | Cross: select | Circle: back)\n");
+  if(pausePanel==0) for(int i=0;i<entries.length;i++) m.append(i==pauseSelection?"> ":"  ").append(entries[i]).append('\n');
+  else if(pausePanel==1) m.append(characterText());
+  else if(pausePanel==2) m.append(questJournalText());
+  else if(pausePanel==3) m.append("SETTINGS\nReduced motion: ").append(controllers.reducedMotion?"ON":"OFF").append(" (Cross toggles)\n");
+  else if(pausePanel==4) { m.append("CONTROLLER OPTIONS\n"); for(java.util.Map.Entry<String,Integer> e:controllers.buttons.entrySet()) m.append(e.getKey()).append(": ").append(buttonLabel(e.getValue())).append('\n'); m.append("Rebind from the controller lobby (main menu).\n"); }
+  return m.toString();
+ }
+ private void activatePauseEntry() { // the selected menu entry acts; the World Map entry is omitted until the map exists (M12)
+  switch(pauseSelection) {
+   case 0: togglePause(); break;
+   case 1: pausePanel=1; hudDirty=true; break;
+   case 2: openBowlBuilderRequested=true; togglePause(); break;
+   case 3: pausePanel=2; hudDirty=true; break;
+   case 4: pausePanel=3; hudDirty=true; break;
+   case 5: startActivity(new android.content.Intent(this,ControllerActivity.class)); break;
+   case 6: finish(); break;
+  }
+ }
+ private void toggleReducedMotion() { controllers.reducedMotion=!controllers.reducedMotion; controllers.saveSettings(); setReducedMotion(controllers.reducedMotion); hudDirty=true; }
  private void restartPractice() { cancelControls(); restartPractice=true; paused=false; updateRendering(); }
  private void replayOpening() { cancelControls(); replayOpening=true; paused=false; updateRendering(); }
  @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
@@ -415,7 +448,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(down && e.getRepeatCount()==0) {
     if(e.getKeyCode()==controllers.buttons.get("Pause")) togglePause();
     else if(paused) {
-     if(e.getKeyCode()==controllers.buttons.get("Confirm")) togglePause();
+     if(pausePanel!=0) { // a panel is open: Cross acts (Settings toggles), Circle closes it
+      if(e.getKeyCode()==controllers.buttons.get("Confirm")) { if(pausePanel==3) toggleReducedMotion(); else { pausePanel=0; hudDirty=true; } }
+      else if(e.getKeyCode()==controllers.buttons.get("Dodge")) { pausePanel=0; hudDirty=true; }
+     } else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP) { pauseSelection=(pauseSelection+6)%7; hudDirty=true; }
+     else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN) { pauseSelection=(pauseSelection+1)%7; hudDirty=true; }
+     else if(e.getKeyCode()==controllers.buttons.get("Confirm")) activatePauseEntry();
      else if(e.getKeyCode()==controllers.buttons.get("Collect")) restartPractice();
      else if(e.getKeyCode()==controllers.buttons.get("Dodge")) finish();
     } else if(focused) synchronized(inputLock) {

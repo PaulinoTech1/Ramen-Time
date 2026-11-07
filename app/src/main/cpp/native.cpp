@@ -13,6 +13,7 @@
 #include "gameplay/mesh.h"
 #include "gameplay/models.h"
 #include "gameplay/environment.h"
+#include "gameplay/pause_menu.h"
 namespace {
 ramen::Simulation simulation;
 ramen::Arena makeArena() { return ramen::makeOpeningFight(); }
@@ -465,6 +466,15 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 // Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cinematicText(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); }
+ return env->NewStringUTF(text.c_str());
+}
+// Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_characterText(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::characterText(session.levels,session.loadouts,session.mastery); }
+ return env->NewStringUTF(text.c_str());
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_questJournalText(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::questJournalText(session.quests); }
  return env->NewStringUTF(text.c_str());
 }
 // Reduced-motion setting for the cinematic camera (M5): when set, the
