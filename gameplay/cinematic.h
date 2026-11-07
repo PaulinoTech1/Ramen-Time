@@ -5,17 +5,18 @@
 // (no YAML parser: the game already represents data this way, e.g.
 // kBossDefs). The runner is QteSequence (gameplay/qte.h); this file only
 // defines WHAT plays, never how input resolves.
-// Only the Golden Chicken's three cinematics are runnable today. Susano
-// cinematics are NOT in the registry: the directive orders them only
-// when the corresponding boss stages exist (M18), and no Susano stage
-// exists yet. The framework already supports five-prompt sequences
-// (proven by qte_tests), so the five Susano stages need data, not a new
-// runner, when they arrive.
+// Only the Golden Chicken's three cinematics and the six regional-boss
+// intros are runnable today. Susano cinematics are NOT in the registry:
+// the directive orders them only when the corresponding boss stages exist
+// (M18), and no Susano stage exists yet. The framework already supports
+// five-prompt sequences (proven by qte_tests), so the five Susano stages
+// need data, not a new runner, when they arrive.
 #pragma once
 #include <array>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include "boss_registry.h"
 #include "qte.h"
 namespace ramen {
 // A camera pose: position, look target, and zoom. The renderer (M5/M6)
@@ -53,24 +54,26 @@ inline int cameraTimelineTotalTicks(const CameraTimeline& tl) {
 }
 struct CinematicDef {
  const char* id;
- const char* bossId; // "golden_chicken" (only runnable boss today)
- const char* trigger; // "opening_entrance", "phase_1_to_2", "phase_2_to_3"
+ const char* bossId; // a stable boss id from the boss registry (e.g. "golden_chicken", "kettle_warden")
+ const char* trigger; // "opening_entrance", "phase_1_to_2", "phase_2_to_3", "regional_entrance"
  const char* cameraTimeline;
  QtePrompt prompts[5]{}; // plain C array: the boss registry's table pattern
  int promptCount{};
  const char* successEvent;
  const char* failureEvent;
  const char* completionEvent;
- bool lethalOnFailure{}; // failure can kill (false for the tutorial Fourth Egg)
+ bool lethalOnFailure{}; // failure can kill (false for the tutorial Fourth Egg and for regional intros)
 };
-// Camera timelines for the three Golden Chicken cinematics. Poses are
-// relative to the arena: the chicken starts at (0,-2), players south.
-inline constexpr std::array<CameraTimeline,3> kCameraTimelines{{
+// Camera timelines for the Golden Chicken cinematics and the shared
+// regional-boss intro reveal. Poses are relative to the arena: the boss
+// starts at (0,-2), players south.
+inline constexpr std::array<CameraTimeline,4> kCameraTimelines{{
  {"fourth_egg_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{0,5,6,0,1,-2,1.4f},60},{CameraPose{0,6,9,0,0,-1,1.1f},60}},3},
  {"phoenix_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{6,4,4,0,1,-2,1.3f},60},{CameraPose{-6,4,4,0,1,-2,1.3f},60},{CameraPose{0,8,12,0,0,0,1},60}},4},
  {"poltriumph_rebound",{{CameraPose{0,8,12,0,0,0,1},45},{CameraPose{0,3,2,0,2,-2,1.6f},45},{CameraPose{0,8,12,0,0,0,1},45}},3},
+ {"regional_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{0,5,6,0,1,-2,1.4f},60},{CameraPose{0,6,9,0,0,-1,1.1f},60}},3},
 }};
-inline constexpr std::array<CinematicDef,3> kCinematicDefs{{
+inline constexpr std::array<CinematicDef,9> kCinematicDefs{{
  // THE FOURTH EGG (Section 6): the opening entrance. Every present
  // player dodges independently; failure is 20 damage, never lethal (the
  // tutorial rule). Window 60 ticks (1.0 s, Standard).
@@ -97,10 +100,43 @@ inline constexpr std::array<CinematicDef,3> kCinematicDefs{{
  {"poltriumph","golden_chicken","phase_2_to_3","poltriumph_rebound",
   {{QteAction::Dodge,-1,60,0,true},{QteAction::Confirm,-1,45,0,false,true}},2,
   "poltriumph_crash","poltriumph_impact","begin_poltriumph_combat",true},
+ // REGIONAL INTROS (M17): one entrance cinematic per playable regional
+ // boss. Every present player dodges independently (group Dodge, 60
+ // ticks, Standard); failure is 20 damage, never lethal (the tutorial
+ // rule, same as the Fourth Egg). The bossId is the boss registry id, so
+ // the Session can look the def up by the boss it is fighting. All six
+ // share the regional_reveal timeline.
+ {"kettle_warden_intro","kettle_warden","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "kettle_warden_escape","kettle_warden_strike","begin_kettle_warden_combat",false},
+ {"census_hen_intro","census_hen","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "census_hen_escape","census_hen_strike","begin_census_hen_combat",false},
+ {"glassbeak_intro","glassbeak","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "glassbeak_escape","glassbeak_strike","begin_glassbeak_combat",false},
+ {"chashu_emperor_intro","chashu_emperor","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "chashu_emperor_escape","chashu_emperor_strike","begin_chashu_emperor_combat",false},
+ {"tonkotsu_titan_intro","tonkotsu_titan","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "tonkotsu_titan_escape","tonkotsu_titan_strike","begin_tonkotsu_titan_combat",false},
+ {"truffle_tyrant_intro","truffle_tyrant","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "truffle_tyrant_escape","truffle_tyrant_strike","begin_truffle_tyrant_combat",false},
 }};
 inline const CinematicDef* cinematicDefById(const char* id) {
  for(const auto& d:kCinematicDefs) if(std::strcmp(d.id,id)==0) return &d;
  return nullptr;
+}
+// The entrance-intro def for a regional boss (e.g. "kettle_warden_intro"),
+// or nullptr when that boss has no intro (the Golden Chicken and Susano
+// have no regional_entrance def).
+inline const CinematicDef* regionalIntroDef(BossId id) {
+ const auto* b=bossDef(id);
+ if(b==nullptr) return nullptr;
+ const std::string introId=std::string(b->idStr)+"_intro";
+ return cinematicDefById(introId.c_str());
 }
 // Display text for the active cinematic, for the Java HUD (Section 4).
 // Three lines: TITLE / ACTION / SECONDS. The ACTION is the QTE action
@@ -115,6 +151,12 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  const char* title="THE GOLDEN CHICKEN IS ABOUT TO STRIKE";
  if(std::strcmp(def.id,"phoenix_awakening")==0) title="PHOENIX FLOWER";
  else if(std::strcmp(def.id,"poltriumph")==0) title="POLTRIUMPH";
+ else if(std::strcmp(def.id,"kettle_warden_intro")==0) title="THE KETTLE WARDEN STIRS";
+ else if(std::strcmp(def.id,"census_hen_intro")==0) title="THE CENSUS HEN AUDITS";
+ else if(std::strcmp(def.id,"glassbeak_intro")==0) title="GLASSBEAK REFRACTS";
+ else if(std::strcmp(def.id,"chashu_emperor_intro")==0) title="THE CHASHU EMPEROR BRAISES";
+ else if(std::strcmp(def.id,"tonkotsu_titan_intro")==0) title="THE TONKOTSU TITAN STIRS";
+ else if(std::strcmp(def.id,"truffle_tyrant_intro")==0) title="THE TRUFFLE TYRANT HOLDS COURT";
  std::string s=title;
  s+="\n";
  if(q.state==QteState::ResultAnimation) {
@@ -133,9 +175,9 @@ inline bool validCinematicRegistry() {
  for(int i=0;i<static_cast<int>(kCinematicDefs.size());i++) {
   const auto& d=kCinematicDefs[static_cast<std::size_t>(i)];
   if(!d.id || !*d.id || !d.bossId || !d.trigger || !d.cameraTimeline) return false;
-  if(std::strcmp(d.bossId,"golden_chicken")!=0) return false; // only the Golden Chicken is runnable today; no Susano defs yet
+  if(bossDefByIdStr(d.bossId)==nullptr) return false; // the boss must exist in the boss registry (Golden Chicken, regional bosses, and later Susano)
   for(int j=0;j<i;j++) if(std::strcmp(kCinematicDefs[static_cast<std::size_t>(j)].id,d.id)==0) return false; // unique ids
-  if(std::strcmp(d.trigger,"opening_entrance")!=0 && std::strcmp(d.trigger,"phase_1_to_2")!=0 && std::strcmp(d.trigger,"phase_2_to_3")!=0) return false;
+  if(std::strcmp(d.trigger,"opening_entrance")!=0 && std::strcmp(d.trigger,"phase_1_to_2")!=0 && std::strcmp(d.trigger,"phase_2_to_3")!=0 && std::strcmp(d.trigger,"regional_entrance")!=0) return false;
   if(cameraTimelineById(kCameraTimelines.data(),static_cast<int>(kCameraTimelines.size()),d.cameraTimeline)==nullptr) return false;
   if(d.promptCount<1 || d.promptCount>5) return false;
   for(int p=0;p<d.promptCount;p++) {
@@ -145,8 +187,9 @@ inline bool validCinematicRegistry() {
    if(pr.rescueOnly && p==0) return false; // a rescue needs a previous prompt to rescue from
    if(pr.rescueOnly && pr.targetPlayer!=-1) return false; // the def leaves the rescuer as the -1 placeholder; the caller names them
   }
-  // The tutorial cinematic (opening entrance) is never lethal.
-  if(std::strcmp(d.trigger,"opening_entrance")==0 && d.lethalOnFailure) return false;
+  // The tutorial cinematic (opening entrance) and the regional intros
+  // are never lethal: a failed intro costs 20 damage, floored at 1 HP.
+  if((std::strcmp(d.trigger,"opening_entrance")==0 || std::strcmp(d.trigger,"regional_entrance")==0) && d.lethalOnFailure) return false;
   if(!d.successEvent || !d.failureEvent || !d.completionEvent) return false;
  }
  for(const auto& tl:kCameraTimelines) {

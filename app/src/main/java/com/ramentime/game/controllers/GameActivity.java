@@ -674,6 +674,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    else if(stage==0) text.append("LANDING / APPROACH - keep throwing; Square picks up at any pile.\n");
    else if(stage==6) text.append("TRANSITION | The chicken is changing. Leave the ring when it bursts.\n");
    else text.append(stages[stage]).append(" | ").append(attacks[attack]).append("\n");
+   String cine=cinematicText(); if(!cine.isEmpty()) text.append(cineHud(cine)).append("\n"); // phase cinematics (M15/M16) and regional intros (M17) show their prompt here; the opening branch has its own copy
    if(snapshot[45]==1 || snapshot[45]==2) text.append("Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
    if(exploreRefused) text.append("Exploration opens after a fight; finish opening/combat first.\n");
    if(paused) text.append("Move: left stick | Aim: right stick | R1 throw | Circle dodge | Hold/release R2 charge | Square pickup at piles\n");

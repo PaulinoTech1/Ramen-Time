@@ -85,6 +85,7 @@ struct Session {
  QteSequence cinematic{};
  const CinematicDef* cinematicDef{};
  bool cinematicDoneThisEntrance{}; // the Fourth Egg ran once for this entrance
+ bool regionalCinematicDoneThisFight{}; // the regional intro ran once for this regional fight
  bool phoenixCinematicDone{}; // the Phoenix awakening ran once for the phase 1 to 2 transition
  bool poltriumphCinematicDone{}; // the Poltriumph rebound ran once for the phase 2 to 3 transition
  int phaseCinematicTarget{-1}; // the runtime-targeted player of the active phase cinematic (-1 for group prompts)
@@ -134,6 +135,7 @@ struct Session {
  bool startRegionalFight(BossId id,unsigned presence) {
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
+  regionalCinematicDoneThisFight=false; // this fight gets its entrance cinematic
   applyBuilds();
   if(id==BossId::KettleWarden) regional.emplace(KettleWardenEncounter{id,400,300,presence});
   else if(id==BossId::CensusHen) regional.emplace(CensusHenEncounter{id,450,350,presence});
@@ -183,6 +185,16 @@ struct Session {
  // teammate revive yet: the Arena's revive is gated on combat arenas).
  void stepRegionalFight(const std::array<Input,4>& in,unsigned presence) {
   if(!regional.has_value()) return;
+  // A regional entrance cinematic freezes the encounter until the QTE
+  // resolves (the Fourth Egg pattern, applied to regional fights). The
+  // def stays set until the outcome is applied, so this catches the
+  // finished-but-unconsumed state too.
+  if(cinematicDef!=nullptr && std::string(cinematicDef->trigger)=="regional_entrance") {
+   if(!cinematic.finished) stepCinematic(in,presence);
+   if(cinematic.finished) applyRegionalIntroOutcome(presence);
+   return;
+  }
+  if(startRegionalIntro(presence)) { stepCinematic(in,presence); return; }
   regional->step(in);
   drainRegionalMasteryXp();
   if(regional->defeated()) {
@@ -286,6 +298,37 @@ struct Session {
   }
   arena.boss.ringDodgeMask=mask;
   phaseCinematicTarget=-1;
+  cinematicDef=nullptr; cinematic.reset();
+ }
+ // Regional entrance cinematics (Cinematic M17): when a regional fight
+ // starts, the boss's intro QTE runs first and the encounter is frozen
+ // until it resolves (the Fourth Egg pattern, applied to regional
+ // fights). Returns true when a cinematic started.
+ bool startRegionalIntro(unsigned presence) {
+  if(!regional.has_value()) return false;
+  if(cinematicDef!=nullptr) return false;
+  if(regionalCinematicDoneThisFight) return false;
+  const auto* def=regionalIntroDef(regional->id());
+  if(def==nullptr) return false;
+  regionalCinematicDoneThisFight=true;
+  cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,false);
+  return true;
+ }
+ // The regional-intro outcome, applied exactly once when the QTE
+ // finishes. Each present player resolves independently: success takes no
+ // damage, failure takes 20 (substantial but never lethal, the tutorial
+ // rule, floored at 1 HP). A player disconnected when the prompt ended
+ // takes no damage (a disconnect is never punished). Called once; the
+ // cinematic is consumed here.
+ void applyRegionalIntroOutcome(unsigned presence) {
+  if(cinematicDef==nullptr || !regional.has_value()) return;
+  if(std::string(cinematicDef->trigger)!="regional_entrance") return;
+  if(cinematic.failed()) {
+   camera.shake(20,0.3f); // the strike lands: a short camera shake (disabled under reduced motion)
+   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected) {
+    auto& p=regional->arena().players[i]; p.health=std::max(1,p.health-20);
+   }
+  }
   cinematicDef=nullptr; cinematic.reset();
  }
  // The last ambient dialogue shown (Stuggle Brother, Turtle Boy, or an NPC),

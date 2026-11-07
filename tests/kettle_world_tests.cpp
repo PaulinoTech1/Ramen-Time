@@ -20,6 +20,16 @@ static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
  s.world.area=area;
 }
 static const BossRecord& kettle(const Session& s) { return s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)]; }
+// Resolve the regional entrance cinematic the way a player would: wait
+// for the prompt, dodge, wait for the QTE to finish. The encounter is
+// frozen until the intro resolves.
+static void resolveIntro(Session& s,unsigned presence) {
+ int qt=0; for(;qt<500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
+ require(s.cinematic.state==QteState::AwaitingInput,"the intro prompt opens");
+ auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,presence);
+ qt=0; for(;qt<1000 && s.cinematicDef!=nullptr;qt++) s.step(idle(),presence);
+ require(s.cinematicDef==nullptr,"the intro finishes");
+}
 int main() {
  // --- The pressure house is in the Canal District ---
  {
@@ -82,6 +92,7 @@ int main() {
   s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
   auto press=idle(); press[0].interact=true; s.step(press,1);
   require(s.regionalActive(),"the fight starts");
+  resolveIntro(s,1); // the entrance cinematic runs before combat: the killing egg must wait for it
   // Pin the boss in front of player 0 and weaken it to one egg.
   s.regional->setBossHealth(5);
   auto& p0=s.regional->arena().players[0];
@@ -119,9 +130,11 @@ int main() {
   s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
   auto press=idle(); press[0].interact=true; s.step(press,15);
   require(s.regionalActive(),"the fight starts");
+  resolveIntro(s,15); // the entrance cinematic runs before combat
   for(unsigned i=0;i<4;i++) s.regional->arena().players[i].health=0;
   s.step(idle(),15);
   require(!s.regionalActive(),"the fight ends on a party wipe");
+  require(!kettle(s).defeated && kettle(s).victoryCount==0,"a wipe records no defeat and no victory");
   require(!kettle(s).defeated && kettle(s).victoryCount==0,"a wipe records no defeat and no victory");
   require(kettle(s).encountered,"the wipe still counts as an encounter");
   // The Warden can be challenged again after a wipe.

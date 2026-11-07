@@ -168,6 +168,35 @@ disk re-arms it.
 | fourth_egg | opening_entrance | Dodge, group, 60 | no (tutorial) |
 | phoenix_awakening | phase_1_to_2 | Dodge 72, Confirm 57 | yes (second prompt, advanced) |
 | poltriumph | phase_2_to_3 | Dodge 60, runtime target; Confirm 45, rescueOnly | yes (higher difficulty) |
+| kettle_warden_intro | regional_entrance | Dodge, group, 60 | no (intro) |
+| census_hen_intro | regional_entrance | Dodge, group, 60 | no (intro) |
+| glassbeak_intro | regional_entrance | Dodge, group, 60 | no (intro) |
+| chashu_emperor_intro | regional_entrance | Dodge, group, 60 | no (intro) |
+| tonkotsu_titan_intro | regional_entrance | Dodge, group, 60 | no (intro) |
+| truffle_tyrant_intro | regional_entrance | Dodge, group, 60 | no (intro) |
+
+## Regional entrance cinematics (M17)
+
+When a regional fight starts, the boss's intro QTE runs first and the
+encounter is frozen until it resolves (the Fourth Egg pattern, applied
+to regional fights). Each intro is one group Dodge prompt (60 ticks,
+Standard) on the shared `regional_reveal` timeline; failure is 20
+damage, never lethal (floored at 1 HP), per failing player, with a
+camera shake. A disconnected player takes no damage. The intro runs
+once per fight (a per-fight flag, reset by `startRegionalFight`, so a
+re-challenge after a wipe gets its intro again).
+
+- The def is looked up by boss: `regionalIntroDef(BossId)` builds
+  `<bossIdStr>_intro` (e.g. `kettle_warden_intro`) and finds it in the
+  registry. The Golden Chicken and Susano have no regional intro.
+- Registry validation now requires the def's `bossId` to be a valid boss
+  registry id (not just `golden_chicken`), and `regional_entrance` defs
+  must be nonlethal, like the opening tutorial. This is the same
+  validation a future Susano def (M18) will pass through.
+- HUD: the prompt shows in the combat HUD branch (GameActivity appends
+  `cinematicText()` there). That branch previously had no cinematic
+  text, so the M15/M16 phase cinematics were invisible on device too;
+  the same one-line fix serves both.
 
 No Susano cinematic exists yet (M18): only when the corresponding boss
 stages exist. The framework already runs five-prompt sequences (proven

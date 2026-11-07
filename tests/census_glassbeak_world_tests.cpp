@@ -32,7 +32,18 @@ static bool interactAt(Session& s,float x,float z,unsigned presence) {
  return s.regionalActive();
 }
 // Weaken the active boss to one egg and pin it in front of player 0.
+// Resolve the regional entrance cinematic the way a player would: wait
+// for the prompt, dodge, wait for the QTE to finish. The encounter is
+// frozen until the intro resolves.
+static void resolveIntro(Session& s,unsigned presence) {
+ int qt=0; for(;qt<500 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(idle(),presence);
+ require(s.cinematic.state==QteState::AwaitingInput,"the intro prompt opens");
+ auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,presence);
+ qt=0; for(;qt<1000 && s.cinematicDef!=nullptr;qt++) s.step(idle(),presence);
+ require(s.cinematicDef==nullptr,"the intro finishes");
+}
 static void weakenAndPin(Session& s) {
+ resolveIntro(s,1); // the entrance cinematic runs before combat: the killing egg must wait for it
  s.regional->setBossHealth(5);
  auto& p0=s.regional->arena().players[0];
  p0.x=0; p0.z=1; p0.facingX=0; p0.facingZ=-1;
@@ -164,6 +175,7 @@ int main() {
  {
   Session s; exploreIn(s,AreaId::PortlandStreet);
   require(interactAt(s,-5.f,2.f,15),"the fight starts");
+  resolveIntro(s,15); // the entrance cinematic runs before combat
   for(unsigned i=0;i<4;i++) s.regional->arena().players[i].health=0;
   s.step(idle(),15);
   require(!s.regionalActive(),"the fight ends on a party wipe");
