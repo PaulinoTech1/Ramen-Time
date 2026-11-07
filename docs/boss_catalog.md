@@ -1,0 +1,95 @@
+# Boss Catalog (branch: codex/attribute-points-bowl-builder)
+
+Status: Milestones 2 and 3 of the Fifteen Chickens / Susano directive are
+implemented and host-tested. Milestones 4+ are not yet built. Nothing here
+is device-tested; the APK build and Pixel playtest remain Boss's step.
+
+## Registry (gameplay/boss_registry.h)
+
+- 19 bosses: 14 regional chickens (ids 0-13), Golden Chicken (14), 3 optional
+  pigs (15-17), Susano Chicken (18). `kBossCount=19`, `kRegionalChickenCount=14`.
+- 14 seals, one per regional chicken, in boss order: pressure, ledger, prism,
+  transit, brine, axiom, lattice, winter, harvest, soot, resonance, archive,
+  broker, lantern.
+- 81 signature attacks, each with a unique id, an owner boss, a phase, and
+  bounded timings (telegraph/execution/recovery <= 300 ticks, cooldown <= 3600)
+  and base damage 0-100. Regional attacks are phase 0; Golden Chicken phases
+  1-3; Susano stages 1-5. `validBossRegistry()` enforces uniqueness, ownership,
+  seal uniqueness, and the timing/damage bounds. It is asserted by the test suite.
+- Golden Chicken lists its 10 established attacks unchanged; pigs list 9;
+  Susano lists 20 (5 stages x 4). No boss shares a signature attack id.
+
+## Boss progression (gameplay/boss_progress.h)
+
+- RTBOSS 1: one record per boss (discovered, encountered, defeated,
+  restaurantLiberated, rewardClaimed, bestPhase 0-5, defeatCount, victoryCount,
+  counters saturate at 100000) plus Susano fields (discovered, challengeUnlocked,
+  defeated, rewardClaimed, bestStage 0-5, attemptCount, domainUsedThisAttempt).
+  Transactional load: a malformed, wrong-version, or bad-hash record is rejected
+  without touching the destination. A defeated boss must have been encountered
+  with bestPhase >= 1; rewardClaimed requires defeated.
+- `sealCount(p)` counts defeated regional chickens; `allSealsCollected(p)` is
+  true at 14.
+
+## Domain charge (same header, RTDOMAIN 1)
+
+- Fields: domainUnlocked, worldDay (starts 1, cap 100000), domainChargeAvailable,
+  domainLastSpentDay, domainActivatedOnFinalGolden. Transactional load, 1024-byte cap.
+- Rules (all host-tested): one party-wide charge per in-game day; the charge is a
+  boolean, never stacked; spending persists across save/load; a new day is gained
+  only by `restForNewDay` at the counter with no boss encounter and no modal open;
+  the day counter is in-game, never the device wall clock.
+- **THE LOCK: `domainUnlockOverride` defaults to false, and `unlockDomain`
+  returns false while it is false. Domain Expansion (Limitless Ajitama) is NOT
+  implemented as an unlockable ability on this branch. The charge rules above
+  exist and are tested, but the unlock itself is gated pending Boss's explicit
+  one-word override confirmation. The narrative validation suite still asserts
+  no Domain unlock from ordinary quests.**
+
+## Kettle Warden (gameplay/bosses/kettle_warden.h, gameplay/boss_encounter.h)
+
+First regional boss, Canal District. A grounded, slow, heavy chicken (starts at
+(0,-2), walks 0.03/tick toward the nearest player when farther than 2.5).
+State machine: Approach (60 ticks) -> Telegraph -> Execute -> Recovery (60) ->
+Approach. Attack selection is weighted and contextual (near: Pressure Debt 5;
+far: Vacuum Snap 5, Boiler Fatigue 4) with no immediate repeat.
+
+- Pressure Debt: 3 floor panels around the target (offsets 0, +2.5, -2.5, clamped
+  to the arena). At Execute tick 60 the unvented panels burst (damage 20, radius
+  1.5, one tick). An egg passing within radius 1.0 of a panel vents it; a vented
+  panel does not burst. Panel spacing 2.5 exceeds the burst radius 1.5, so a
+  vented panel is a safe spot.
+- Vacuum Snap: a suction zone at the target's position pulls loose eggs within
+  4.0 toward it (0.5/tick). At Execute tick 45 a cone burst fires toward the
+  nearest living player (range 6, damage 15, one tick).
+- Boiler Fatigue: a vessel at (0,-3.5) takes strikes at Execute ticks 20, 40,
+  and 60; the third ruptures it (damage 25, radius 3, one tick).
+- No stun, no poison, no grab. Telemetry: attacksInitiated, attacksHit, damageDealt.
+
+`RegionalBossEncounter<Boss>` wraps a boss in a non-combat Arena (target disabled
+so eggs are not consumed). HP scales by presence: solo 400, +300 per extra player
+(duo 700, quad 1300). Egg hits use the full Arena damage formula (soy, build
+percent, garlic mark, chili burn, mastery grants). Boss-to-player damage mirrors
+the Arena formula (resistantDamage, bossDamagePercent, charge shield, stun rule,
+poison, grab). Defeat clears poison and sets the boss Defeated. Reward: the
+Pressure Seal, recorded in BossProgress.
+
+Known gap: the encounter has no teammate revive yet; a downed player stays down
+in regional boss fights (the Arena revive is gated on the practice target).
+
+## Verification (host only)
+
+- tests/boss_registry_tests.cpp: 139 checks (registry, RTBOSS, RTDOMAIN, charge
+  lifecycle under a simulated override that is restored to false afterwards).
+- tests/kettle_warden_tests.cpp: 54 checks (state machine, all three attacks,
+  encounter scaling, egg damage, burst damage, defeat, seal).
+- Full regression: 39/39 green, HOST_BENCH_CHECKSUM=7102485.
+
+## Not yet built
+
+M4 world integration (Canal District route, restaurant liberation), M5 Census Hen
++ Glassbeak, M6+ pigs, seals campaign structure, Ramen Convergence, Domain charge
+wiring into Session, final Golden Chicken rematch, the Susano choice and its five
+stages, full campaign regression, Android optimization. Session has no
+BossProgress/DomainState members and no RTBOSS/RTDOMAIN JNI yet; that integration
+belongs with M4/M8.

@@ -1,0 +1,128 @@
+// Regional boss encounter: runs a non-Golden-Chicken boss inside an Arena.
+// The Fifteen Chickens / Susano Challenge expansion. The Arena is the
+// shared player/egg physics (movement, charging, throwing, pickup,
+// ricochet, supply); the boss is a self-contained state machine that
+// exposes the Arena's boss interface (step, danger, damage, stuns,
+// poisons, grabs, defeat, x/z/height, state, hitMask). The encounter
+// wires them together: it steps the Arena (non-combat, so the practice
+// target is disabled via targetHealth=0), steps the boss, resolves
+// egg-boss hits (the same hitsChicken3D the Arena uses), resolves
+// boss-player damage (the same resistantDamage + build-modifier formula
+// the Arena uses), and handles boss-specific egg hooks (venting,
+// suction) through the boss's own methods.
+// Boss concept (all required unless noted):
+//   step(views), danger(px,pz), damage(), stuns(), poisons(), grabs(),
+//   defeat(), x, z, height, state, hitMask
+//   ventPanelAt(x,z) -> bool (egg consumed by a boss mechanic; the
+//     Kettle Warden vents a pressure panel; other bosses return false)
+//   suctionActive(), suctionX, suctionZ (egg-pulling zone; the Kettle
+//     Warden's Vacuum Snap; other bosses report inactive)
+// The Golden Chicken keeps its own Arena path (combat=true); this
+// wrapper is for regional bosses, pigs, and (later) Susano.
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include "arena.h"
+#include "boss_registry.h"
+#include "bosses/kettle_warden.h"
+#include "collision.h"
+namespace ramen {
+template<typename Boss>
+struct RegionalBossEncounter {
+ Arena arena; // non-combat: player/egg physics only
+ Boss boss{};
+ BossId id;
+ int bossHealth{}, bossMaxHealth{};
+ bool defeated{}, rewardClaimed{};
+ std::uint64_t ticks{};
+ // baseHealth is the solo HP; each extra present player adds perPlayer.
+ RegionalBossEncounter(BossId bossId,int baseHealth,int perPlayer,unsigned presenceMask=15) : id(bossId) {
+  arena=Arena(false);
+  arena.targetHealth=0; // disable the practice target: eggs must hit the boss
+  arena.setPresence(presenceMask);
+  int n=0; for(unsigned i=0;i<4;i++) if((presenceMask&(1u<<i))!=0) ++n;
+  bossMaxHealth=baseHealth+perPlayer*std::max(0,n-1);
+  bossHealth=bossMaxHealth;
+  for(int p=0;p<4;p++) { arena.players[static_cast<std::size_t>(p)].inventory=12; arena.players[static_cast<std::size_t>(p)].health=100; }
+ }
+ void applyBuilds(const std::array<BuildModifiers,4>& builds) { arena.build=builds; }
+ void applySoy(const std::array<Soy,4>& soy) { arena.soy=soy; }
+ void step(const std::array<Input,4>& inputs) {
+  ++ticks;
+  if(defeated) return;
+  arena.step(inputs);
+  std::array<CombatantView,4> views{};
+  for(int i=0;i<4;++i) views[static_cast<std::size_t>(i)]={arena.players[static_cast<std::size_t>(i)].x,arena.players[static_cast<std::size_t>(i)].z,arena.players[static_cast<std::size_t>(i)].connected,arena.players[static_cast<std::size_t>(i)].evading,arena.players[static_cast<std::size_t>(i)].health};
+  boss.step(views);
+  // Suction (Vacuum Snap): pull active eggs toward the suction zone.
+  // The velocity change takes effect on the next arena tick.
+  if(boss.suctionActive()) {
+   for(auto& e:arena.eggs) if(e.active) {
+    float dx=boss.suctionX-e.x,dz=boss.suctionZ-e.z,d=std::sqrt(dx*dx+dz*dz);
+    if(d<4.f && d>.01f) { float pull=.5f; e.vx+=(dx/d)*pull; e.vz+=(dz/d)*pull; }
+   }
+  }
+  // Egg interactions: venting (a boss mechanic consumes the egg) and
+  // boss hits (the same swept-box test the Arena uses for the Golden
+  // Chicken). The previous position is reconstructed from the velocity
+  // (the arena moved the egg by vx*kStep this tick).
+  for(auto& e:arena.eggs) if(e.active) {
+   if(boss.ventPanelAt(e.x,e.z)) { e.active=false; continue; }
+   if(bossHealth<=0) continue;
+   float px=e.x-e.vx*kStep,pz=e.z-e.vz*kStep;
+   float prevH=e.heightAt(e.age-kStep),curH=e.heightAt(e.age);
+   if(hitsChicken3D({px,prevH,pz},{e.x,curH,e.z},boss.x,boss.z,boss.height)) {
+    bossHealth=std::max(0,bossHealth-e.damage);
+    const auto& ob=arena.build[static_cast<std::size_t>(e.owner)];
+    if(e.fullCharge && arena.soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) bossHealth=std::max(0,bossHealth-5);
+    if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) bossHealth=std::max(0,bossHealth-5); }
+    if(e.fullCharge && ob.thunderingShoyu) bossHealth=std::max(0,bossHealth-5);
+    if(e.fullCharge && ob.garlicMark) { if(arena.garlicMarkTicks>0) bossHealth=std::max(0,bossHealth-3); arena.garlicMarkTicks=180; arena.garlicMarkCutsDamage=ob.midnightTonkotsu; }
+    if(ob.chiliBurn) { arena.burnTicks=180; arena.burnTick=0; arena.burnDamage=ob.smokedInferno?2:1; }
+    if(e.fullCharge) { arena.grantMastery(e.owner,kTechPressureExtraction); arena.grantMastery(e.owner,kTechTareReduction); }
+    arena.grantMastery(e.owner,kTechChintanClarification);
+    if(e.bounced) arena.grantMastery(e.owner,kTechNoodleFold);
+    arena.players[static_cast<std::size_t>(e.owner)].events|=4;
+    e.active=false;
+   }
+  }
+  // Boss-player damage: the same formula the Arena uses for the Golden
+  // Chicken (resistantDamage, bossDamagePercent, garlic mark, charge
+  // shield), plus the boss's stun/poison/grab properties.
+  for(int i=0;i<4;++i) {
+   auto& p=arena.players[static_cast<std::size_t>(i)];
+   if(!p.connected || p.evading || p.reviveProtectionTicks!=0) continue;
+   if((boss.hitMask&(1u<<i))!=0) continue;
+   if(!boss.danger(p.x,p.z)) continue;
+   int bossDmg=resistantDamage(arena.soy[static_cast<std::size_t>(i)],boss.damage(),false,false,false);
+   bossDmg=bossDmg*arena.build[static_cast<std::size_t>(i)].bossDamagePercent/100;
+   if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage) bossDmg=bossDmg*90/100;
+   if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) bossDmg=bossDmg*(100-arena.build[static_cast<std::size_t>(i)].chargeShieldPercent)/100;
+   p.health=std::max(0,p.health-bossDmg);
+   p.events|=32;
+   boss.hitMask|=1u<<i;
+   boss.damageDealt+=bossDmg;
+   if(p.charging && arena.build[static_cast<std::size_t>(i)].chargeShield) arena.grantMastery(i,kTechBrothEmulsification);
+   arena.grantMastery(i,kTechChashuBraise);
+   if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=(arena.soy[static_cast<std::size_t>(i)]==Soy::White?27:45)*arena.build[static_cast<std::size_t>(i)].stunPercent/100; p.stunImmuneTicks=150; }
+   if(boss.poisons() && p.health>0 && p.poisonImmuneTicks==0) { p.poisonDoses=std::min(1,p.poisonDoses+1); p.events|=4096; }
+   if(boss.grabs() && p.health>0) { p.x=std::clamp(p.x+boss.directionX*4.f,-7.f,7.f); p.z=std::clamp(p.z+boss.directionZ*4.f,-4.5f,5.f); p.events|=8192; }
+   if(p.health==0) { p.poisonDoses=0; arena.cancelActions(i); }
+  }
+  // Garlic mark and chili burn tick down (same as the Arena).
+  if(arena.garlicMarkTicks>0) { --arena.garlicMarkTicks; if(arena.garlicMarkTicks==0) arena.garlicMarkCutsDamage=false; }
+  if(arena.burnTicks>0) { --arena.burnTicks; if(++arena.burnTick>=30) { arena.burnTick=0; if(bossHealth>0) bossHealth=std::max(0,bossHealth-arena.burnDamage); } }
+  // Defeat.
+  if(bossHealth<=0 && boss.state!=BossState::Defeated) {
+   boss.defeat();
+   defeated=true;
+   for(auto& p:arena.players) { p.poisonDoses=0; p.poisonTicks=0; }
+  }
+ }
+};
+// The Kettle Warden encounter: solo base 400 HP, +300 per extra player.
+// (Early regional boss; the Golden Chicken opening is 600 + 450/player.)
+using KettleWardenEncounter=RegionalBossEncounter<KettleWarden>;
+} // namespace ramen
