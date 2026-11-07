@@ -758,6 +758,17 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreLoadouts(JNIEnv* env,jobject,jbyteArray data) {
  if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreLoadouts(text);
 }
+// Technique mastery (RTMASTERY 1) is an independent bounded record; an
+// older save without it keeps the all-Apprentice default. UNVERIFIED on
+// device: the C++ save/load is host-tested, but the Java call sites that
+// invoke these have not been built or run on the Pixel yet.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginMasteryRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginMasteryRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveMastery(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveMastery(session.mastery); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreMastery(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreMastery(text);
+}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openSoy(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.openSoy(); }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_progressStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.progress.revision*8+(session.progress.shopOpen?4:0)+static_cast<int>(session.progress.result); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_progressText(JNIEnv* env,jobject,jint presence) {

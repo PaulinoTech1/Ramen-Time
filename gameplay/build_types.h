@@ -32,6 +32,18 @@ struct BuildModifiers {
  bool miseEnPlace{false};
  bool equilibrium{false};
  bool wokHei{false}; // dodge covers 25% more ground
+ // Mastery bonuses (technique mastery tiers; 0 when no mastery is equipped
+ // or the technique is at Apprentice). Bounded by the mastery table; none
+ // removes a cooldown, grants invulnerability, or creates an infinite loop.
+ int masteryChargedDamage{0}; // extra % on fully charged eggs (Tare Reduction)
+ int masteryDodgeSpeed{0}; // extra % dodge speed (Wok Hei)
+ int masteryRicochetDamage{0}; // extra % on bounced (ricochet) eggs (Noodle Fold)
+ int masteryPickupCooldown{0}; // extra % pickup cooldown reduction (Mise en Place)
+ int masteryPoisonImmunity{0}; // ticks of poison immunity after a dodge-cure (Blanch and Shock)
+ // Bitmask of equipped technique indices (kTech* constants, 13 bits). The
+ // arena reads this to decide which techniques earn mastery XP from an
+ // event; the mastery system reads it through computeBuild.
+ int techMask{0};
  // Impact-time synergy flags (the arena reads these at egg impact; the
  // percent/flag effects above are folded into the modifiers directly).
  bool darkTare{false}; // +15% charged egg damage

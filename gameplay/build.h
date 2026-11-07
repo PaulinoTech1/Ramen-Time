@@ -8,6 +8,7 @@
 #include "ingredients.h"
 #include "techniques.h"
 #include "synergies.h"
+#include "mastery.h"
 #include "build_types.h"
 namespace ramen {
 // The per-player combat build: pure computation. The main agent wires this
@@ -42,8 +43,16 @@ struct Loadout {
  std::vector<std::string> ingredientIds;
  std::vector<std::string> techniqueIds;
 };
-inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& loadout) {
+inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& loadout,const TechniqueMastery* mastery=nullptr) {
  BuildModifiers m;
+ // Mastery tier for an equipped technique (0 = Apprentice when no mastery
+ // record is supplied or the technique is not mastered yet).
+ auto masteryTierFor=[&](const char* techId) {
+  if(!mastery) return 0;
+  const int idx=masteryIndex(techId);
+  if(idx<0) return 0;
+  return masteryTier(mastery->xp[static_cast<std::size_t>(idx)]);
+ };
  // Bowl: unknown ids fall back to the starting bowl.
  const BowlDef* bowl=loadout.bowlId?bowlById(loadout.bowlId):nullptr;
  if(!bowl) bowl=bowlById("ordinary_ceramic");
@@ -110,11 +119,11 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  if(hasIng("chicken_fat_oil")) ingDodge+=10;
  if(hasSyn("featherlight_bowl")) ingDodge+=15;
  if(hasSyn("swift_garnish")) ingDodge+=10;
- const int techDodge=hasTech("noodle_hydration")?15:0;
+ const int techDodge=hasTech("noodle_hydration")?15+masteryBonus("noodle_hydration",masteryTierFor("noodle_hydration")):0;
  m.dodgeCooldownPercent=std::max(50,100-2*at(Attribute::Agility)-scaled(ingDodge)-techDodge);
- // Charge speed: +2% per Technique. (Convection Shoyu is applied by the
- // arena separately; it is not part of this percent.)
- m.chargePercent=100+2*at(Attribute::Technique);
+ // Charge speed: +2% per Technique; Pressure Extraction mastery charges
+ // faster (+5% per tier above Apprentice).
+ m.chargePercent=100+2*at(Attribute::Technique)+(hasTech("pressure_extraction")?masteryBonus("pressure_extraction",masteryTierFor("pressure_extraction")):0);
  // Stun duration: -2% per Endurance; ingredient/synergy reductions scale. Floor 50.
  int ingStun=0;
  if(hasIng("miso_tare")) ingStun+=10;
@@ -129,18 +138,19 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  if(hasSyn("braised_fortress")) ingBoss+=10;
  if(hasSyn("iron_chef")) ingBoss+=10;
  const int bowlBoss=bowlId=="forged_iron"?10:0;
- const int techBoss=hasTech("chashu_braise")?15:0;
+ const int techBoss=hasTech("chashu_braise")?15+masteryBonus("chashu_braise",masteryTierFor("chashu_braise")):0;
  m.bossDamagePercent=std::max(30,100-scaled(ingBoss)-bowlBoss-techBoss);
  // Egg speed: +2% per Precision; ingredient/synergy parts scale, the
- // Chintan Clarification technique does not.
+ // Chintan Clarification technique does not (its mastery adds +2%/tier).
  int ingSpeed=0;
  if(hasIng("shio_tare")) ingSpeed+=10;
  if(hasIng("narutomaki")) ingSpeed+=10;
  if(hasSyn("crystal_broth")) ingSpeed+=15;
- const int techSpeed=hasTech("chintan_clarification")?10:0;
+ const int techSpeed=hasTech("chintan_clarification")?10+masteryBonus("chintan_clarification",masteryTierFor("chintan_clarification")):0;
  m.eggSpeedPercent=100+2*at(Attribute::Precision)+scaled(ingSpeed)+techSpeed;
  // Synergy effectiveness: +2% per Culinary Mastery; Kombu, Double Soup and
  // Layered Umami scale; bowl and Double Soup technique parts do not. Cap 200.
+ // Ajitama Equilibrium mastery adds +5% per tier.
  int ingSyn=0;
  if(hasIng("kombu")) ingSyn+=25;
  if(hasIng("double_soup")) ingSyn+=25;
@@ -148,10 +158,11 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  int bowlSyn=0;
  if(bowlId=="master_chef") bowlSyn+=10;
  if(bowlId=="legendary_worcester") bowlSyn+=10;
- const int techSyn=hasTech("double_soup_tech")?25:0;
- m.synergyPercent=std::min(200,100+2*at(Attribute::CulinaryMastery)+scaled(ingSyn)+bowlSyn+techSyn);
+ const int techSyn=hasTech("double_soup_tech")?25+masteryBonus("double_soup_tech",masteryTierFor("double_soup_tech")):0;
+ const int eqMastery=equilibrium?masteryBonus("ajitama_equilibrium",masteryTierFor("ajitama_equilibrium")):0;
+ m.synergyPercent=std::min(200,100+2*at(Attribute::CulinaryMastery)+scaled(ingSyn)+bowlSyn+techSyn+eqMastery);
  // Flat bonuses and flags.
- m.pickupBonus=hasTech("kaedama")?1:0;
+ m.pickupBonus=hasTech("kaedama")?1+masteryBonus("kaedama",masteryTierFor("kaedama")):0;
  m.healOnPickup=hasIng("ajitama")?2:0;
  m.ricochet=hasTech("noodle_fold");
  m.wokHei=hasTech("wok_hei");
@@ -162,6 +173,19 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  m.tareReduction=hasTech("tare_reduction");
  m.miseEnPlace=hasTech("mise_en_place");
  m.equilibrium=equilibrium;
+ // Equipped-technique bitmask (kTech* indices) for the arena's mastery-XP
+ // events and for any consumer that needs the technique set without the
+ // loadout. Bit i is set when kTechniques[i] is equipped.
+ m.techMask=0;
+ for(int i=0;i<13;i++) if(hasTech(kTechniques[static_cast<std::size_t>(i)].id)) m.techMask|=(1<<i);
+ // Mastery bonuses that the arena reads directly (not folded into the
+ // percents above): charged-egg damage, dodge speed, ricochet damage,
+ // pickup cooldown, and post-cure poison immunity.
+ m.masteryChargedDamage=hasTech("tare_reduction")?masteryBonus("tare_reduction",masteryTierFor("tare_reduction")):0;
+ m.masteryDodgeSpeed=hasTech("wok_hei")?masteryBonus("wok_hei",masteryTierFor("wok_hei")):0;
+ m.masteryRicochetDamage=hasTech("noodle_fold")?masteryBonus("noodle_fold",masteryTierFor("noodle_fold")):0;
+ m.masteryPickupCooldown=hasTech("mise_en_place")?masteryBonus("mise_en_place",masteryTierFor("mise_en_place")):0;
+ m.masteryPoisonImmunity=hasTech("blanch_and_shock")?masteryBonus("blanch_and_shock",masteryTierFor("blanch_and_shock")):0;
  // Impact-time synergy flags for the arena.
  m.darkTare=hasSyn("dark_tare");
  m.smokedInferno=hasSyn("smoked_inferno");
@@ -169,12 +193,13 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  m.thunderingShoyu=hasSyn("thundering_shoyu");
  m.midnightTonkotsu=hasSyn("midnight_tonkotsu");
  m.grandEmulsion=hasSyn("grand_emulsion");
- // Charging shield: 25% from Broth Emulsification, 40% while Grand Emulsion
- // is active (the synergy grants the stronger shield even without the
- // technique), 0 otherwise.
+ // Charging shield: 25% from Broth Emulsification (+5% per mastery tier,
+ // up to 45%), 40% while Grand Emulsion is active (the synergy grants the
+ // stronger shield even without the technique), 0 otherwise.
  const bool grand=hasSyn("grand_emulsion");
  m.chargeShield=hasTech("broth_emulsification") || grand;
- m.chargeShieldPercent=grand?40:(m.chargeShield?25:0);
+ const int brothShield=hasTech("broth_emulsification")?25+masteryBonus("broth_emulsification",masteryTierFor("broth_emulsification")):0;
+ m.chargeShieldPercent=std::max(grand?40:0,brothShield);
  return m;
 }
 inline bool validBuild(const BuildModifiers& m) {
@@ -184,8 +209,13 @@ inline bool validBuild(const BuildModifiers& m) {
  const int percents[]={m.eggDamagePercent,m.walkPercent,m.dodgeCooldownPercent,m.chargePercent,
   m.stunPercent,m.bossDamagePercent,m.eggSpeedPercent,m.synergyPercent};
  for(int p:percents) if(p<30 || p>300) return false;
- if(m.pickupBonus<0 || m.pickupBonus>2) return false;
+ if(m.pickupBonus<0 || m.pickupBonus>3) return false; // Kaedama Master adds +2
  if(m.healOnPickup<0 || m.healOnPickup>5) return false;
+ if(m.masteryChargedDamage<0 || m.masteryChargedDamage>20) return false;
+ if(m.masteryDodgeSpeed<0 || m.masteryDodgeSpeed>20) return false;
+ if(m.masteryRicochetDamage<0 || m.masteryRicochetDamage>20) return false;
+ if(m.masteryPickupCooldown<0 || m.masteryPickupCooldown>20) return false;
+ if(m.masteryPoisonImmunity<0 || m.masteryPoisonImmunity>240) return false;
  return true;
 }
 }

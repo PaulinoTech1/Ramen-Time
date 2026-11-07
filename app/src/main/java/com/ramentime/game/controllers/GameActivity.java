@@ -34,7 +34,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // Phase 9 ramen counter: food tray + hunger, separate RTMEAL 1 record (Bundle/prefs key "meal").
  private volatile byte[] restoredMeal,restoredStory,restoredCat,restoredWeather,restoredWorld,restoredWinter,restoredFortune,restoredChats,restoredQuests,restoredHospital;
  private volatile byte[] restoredProgress;
- private volatile byte[] restoredLevels,restoredLoadouts;
+ private volatile byte[] restoredLevels,restoredLoadouts,restoredMastery;
  private volatile boolean openSoyRequested,inSoy;
  private volatile boolean openBowlBuilderRequested,inBuilder;
  private native void beginProgressRestore();
@@ -47,6 +47,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void beginLoadoutRestore();
  private native byte[] saveLoadouts();
  private native boolean restoreLoadouts(byte[] record);
+ private native void beginMasteryRestore();
+ private native byte[] saveMastery();
+ private native boolean restoreMastery(byte[] record);
  private native boolean openBowlBuilder();
  private native int bowlBuilderStatus();
  private native String bowlBuilderText(int players);
@@ -149,6 +152,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(restoredLevels==null) { try { String record=checkpoint.getString("levels",null); if(record!=null) restoredLevels=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLevels=null; } }
   restoredLoadouts=saved!=null?saved.getByteArray("loadouts"):null;
   if(restoredLoadouts==null) { try { String record=checkpoint.getString("loadouts",null); if(record!=null) restoredLoadouts=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLoadouts=null; } }
+  restoredMastery=saved!=null?saved.getByteArray("mastery"):null;
+  if(restoredMastery==null) { try { String record=checkpoint.getString("mastery",null); if(record!=null) restoredMastery=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMastery=null; } }
   restoredFight=saved!=null?saved.getByteArray("fight"):null;
   if(restoredFight==null) {
    try { String text=checkpoint.getString("fight",null); if(text!=null) restoredFight=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
@@ -402,6 +407,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    beginLoadoutRestore();
    if(restoredLoadouts!=null && !restoreLoadouts(restoredLoadouts)) android.util.Log.w("RamenTime","Loadouts record rejected; using defaults");
    restoredLoadouts=null;
+   beginMasteryRestore();
+   if(restoredMastery!=null && !restoreMastery(restoredMastery)) android.util.Log.w("RamenTime","Mastery record rejected; using defaults");
+   restoredMastery=null;
    beginStoryRestore();
    if(restoredStory!=null && !restoreStory(restoredStory)) android.util.Log.w("RamenTime","Story record rejected; using defaults");
    beginCatRestore();
@@ -596,6 +604,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   byte[] progression=restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress(); if(progression!=null) editor.putString("progress",android.util.Base64.encodeToString(progression,android.util.Base64.NO_WRAP));
   byte[] levels=restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels(); if(levels!=null) editor.putString("levels",android.util.Base64.encodeToString(levels,android.util.Base64.NO_WRAP));
   byte[] loadouts=restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts(); if(loadouts!=null) editor.putString("loadouts",android.util.Base64.encodeToString(loadouts,android.util.Base64.NO_WRAP));
+  byte[] mastery=restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery(); if(mastery!=null) editor.putString("mastery",android.util.Base64.encodeToString(mastery,android.util.Base64.NO_WRAP));
   boolean stored=editor
    .putString("fight",android.util.Base64.encodeToString(state,android.util.Base64.NO_WRAP))
    .putBoolean("paused",paused).putBoolean("touchPlayer",touchPlayer).commit();
@@ -611,5 +620,5 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override protected void onPause() { if(music!=null) music.active(false); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); persistFight(); } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(music!=null) music.close(); super.onDestroy(); }
- @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels()); out.putByteArray("loadouts",restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
+ @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels()); out.putByteArray("loadouts",restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts()); out.putByteArray("mastery",restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
 }

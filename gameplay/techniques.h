@@ -24,6 +24,21 @@ inline constexpr std::array<TechniqueDef,13> kTechniques{{
  {"noodle_hydration","Noodle Hydration Control","-15% dodge cooldown","Learned from a chef",25},
  {"ajitama_equilibrium","Ajitama Equilibrium","All equipped ingredient effects are 25% stronger","Level 50",50},
 }};
+// Technique indices (kTechniques order). Shared by the mastery system and
+// the arena's mastery-XP events; the mastery XP array is indexed by these.
+inline constexpr int kTechMiseEnPlace{0};
+inline constexpr int kTechTareReduction{1};
+inline constexpr int kTechBrothEmulsification{2};
+inline constexpr int kTechChintanClarification{3};
+inline constexpr int kTechPressureExtraction{4};
+inline constexpr int kTechWokHei{5};
+inline constexpr int kTechNoodleFold{6};
+inline constexpr int kTechChashuBraise{7};
+inline constexpr int kTechBlanchAndShock{8};
+inline constexpr int kTechDoubleSoup{9};
+inline constexpr int kTechKaedama{10};
+inline constexpr int kTechNoodleHydration{11};
+inline constexpr int kTechAjitamaEquilibrium{12};
 inline const TechniqueDef* techniqueById(const std::string& id) {
  for(const auto& t:kTechniques) if(id==t.id) return &t;
  return nullptr;

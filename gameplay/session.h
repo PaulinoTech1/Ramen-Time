@@ -13,6 +13,7 @@
 #include "hospital.h"
 #include "story_quests.h"
 #include "loadouts.h"
+#include "mastery.h"
 #include "bowl_builder.h"
 namespace ramen {
 // A fight is over when the final phase is beaten or every present player is down.
@@ -30,10 +31,27 @@ struct Session {
  // build (all 100s) is what a fresh Session fights with.
  std::array<CharacterLevel,4> levels{};
  std::array<PlayerLoadout,4> loadouts{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+ // Technique mastery: per-player XP per technique, earned by using the
+ // technique in combat (the arena accumulates grants; drainMasteryXp moves
+ // them here after each arena step). Mastery feeds computeBuild via
+ // applyBuilds, so the arena always fights with the current mastery.
+ std::array<TechniqueMastery,4> mastery{};
  // The Bowl Builder modal: opened from the counter, edits a player's
  // loadout. Mutually exclusive with the soy shop.
  BowlBuilder builder{};
- void applyBuilds() { for(unsigned i=0;i<4;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i]); }
+ void applyBuilds() { for(unsigned i=0;i<4;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); }
+ // Drain the arena's accumulated mastery XP grants into this Session's
+ // mastery state, then re-apply builds if any tier changed (a tier-up
+ // changes combat modifiers immediately).
+ void drainMasteryXp() {
+  bool tierUp=false;
+  for(unsigned p=0;p<4;p++) for(int t=0;t<13;t++) {
+   const int xp=arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
+   if(xp>0 && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
+  }
+  if(tierUp) applyBuilds();
+ }
  // A boss win grants 100 XP to each present player; a repeat win (the same
  // player has already beaten a boss) grants half. The first win levels a
  // level-1 player to level 2. Called exactly once per victory: observe()
@@ -61,12 +79,16 @@ struct Session {
   for(const auto& t:kTechniques) if(level>=t.minLevel) grantTechnique(l,t.id);
   if(level>=20) { grantIngredient(l,"double_soup"); grantBowl(l,"master_chef"); }
  }
- // Restore helpers for the RTLEVEL / RTLOADOUT records. Loadouts validate
- // against the current levels, so restore levels before loadouts.
+ // Restore helpers for the RTLEVEL / RTLOADOUT / RTMASTERY records. Loadouts
+ // validate against the current levels, so restore levels before loadouts.
+ // Mastery is independent of levels/loadouts; an older save without mastery
+ // keeps the all-Apprentice default.
  void beginLevelRestore() { levels={}; }
  void beginLoadoutRestore() { loadouts={startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()}; }
+ void beginMasteryRestore() { mastery={}; }
  bool restoreLevels(const std::string& text) { std::array<CharacterLevel,4> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
  bool restoreLoadouts(const std::string& text) { std::array<PlayerLoadout,4> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l; applyBuilds(); return true; }
+ bool restoreMastery(const std::string& text) { std::array<TechniqueMastery,4> m; if(!loadMastery(text,m)) return false; mastery=m; applyBuilds(); return true; }
  void beginProgressRestore() { progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;
@@ -222,6 +244,7 @@ struct Session {
   for(unsigned i=0;i<4;i++) arena.soy[i]=progress.combatSoy(i);
   const bool active=!fightOver(arena);
   { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in); }
+  drainMasteryXp(); // Move the arena's accumulated mastery XP into the Session.
   if(active) meal.hungerTick(presence);
   if(progress.observe(arena,presence)) {
    if(progress.result==RunResult::Victory) awardVictoryXp(presence);

@@ -48,7 +48,7 @@ inline Loadout toLoadout(const PlayerLoadout& l) {
  for(int t:l.techniques) if(t>=0 && t<static_cast<int>(kTechniques.size())) out.techniqueIds.emplace_back(kTechniques[static_cast<std::size_t>(t)].id);
  return out;
 }
-inline BuildModifiers computePlayerBuild(const CharacterLevel& level,const PlayerLoadout& loadout) { return computeBuild(level,toLoadout(loadout)); }
+inline BuildModifiers computePlayerBuild(const CharacterLevel& level,const PlayerLoadout& loadout,const TechniqueMastery* mastery=nullptr) { return computeBuild(level,toLoadout(loadout),mastery); }
 inline void grantBowl(PlayerLoadout& l,const char* id) { const int i=bowlIndex(id); if(i>=0) l.ownedBowls|=1u<<static_cast<unsigned>(i); }
 inline void grantIngredient(PlayerLoadout& l,const char* id) { const int i=ingredientIndex(id); if(i>=0) l.ownedIngredients|=1u<<static_cast<unsigned>(i); }
 inline void grantTechnique(PlayerLoadout& l,const char* id) { const int i=techniqueIndex(id); if(i>=0) l.ownedTechniques|=1u<<static_cast<unsigned>(i); }

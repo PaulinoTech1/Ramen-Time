@@ -6,13 +6,15 @@
 #include "bosses/golden_chicken.h"
 #include "build_types.h"
 #include "collision.h"
+#include "mastery.h"
 #include "soy.h"
+#include "techniques.h"
 namespace ramen {
 constexpr float kStep=1.f/60.f;
 struct Input { float x{},z{},aimX{},aimZ{}; bool fire{},connected{}; bool dodge{},charge{},cancel{},interact{},collect{}; };
 struct Player {
  float x{},z{3.5f},facingX{},facingZ{-1},vx{},vz{};
- int health{100},stunTicks{},poisonDoses{},poisonTicks{},inventory{},chargeTicks{},refillTicks{},reviveTicks{},reviveTarget{-1},reviveProtectionTicks{},stunImmuneTicks{};
+ int health{100},stunTicks{},poisonDoses{},poisonTicks{},inventory{},chargeTicks{},refillTicks{},reviveTicks{},reviveTarget{-1},reviveProtectionTicks{},stunImmuneTicks{},poisonImmuneTicks{};
  float pickupCooldown{},throwCooldown{};
  float chargeTime{},dodgeTime{},dodgeCooldown{},dodgeX{},dodgeZ{};
  bool charging{},chargeBlocked{};
@@ -37,6 +39,24 @@ struct Arena {
  int burnTicks{}; // boss chili-burn countdown (3s = 180 ticks)
  int burnTick{}; // ticks since the last burn damage tick (every 30 ticks)
  int burnDamage{1}; // burn damage per tick (2 with Smoked Inferno)
+ // Technique mastery XP: accumulated grants per player per technique
+ // (13 kTech* indices), drained by Session::drainMasteryXp after each
+ // arena step. masteryCooldown is the anti-farm gate: after a technique
+ // earns 1 XP it cannot earn again for kMasteryXpCooldownTicks (5s).
+ std::array<std::array<int,13>,4> masteryXp{};
+ std::array<std::array<int,13>,4> masteryCooldown{};
+ // Grant 1 mastery XP to a player for a technique, if the technique is
+ // equipped (techMask) and its cooldown has expired. Returns true when
+ // XP was granted. Deterministic; never frame-rate dependent.
+ bool grantMastery(int player,int techIndex) {
+  if(player<0 || player>=4 || techIndex<0 || techIndex>=13) return false;
+  const auto& b=build[static_cast<std::size_t>(player)];
+  if((b.techMask&(1<<techIndex))==0) return false;
+  if(masteryCooldown[static_cast<std::size_t>(player)][static_cast<std::size_t>(techIndex)]>0) return false;
+  ++masteryXp[static_cast<std::size_t>(player)][static_cast<std::size_t>(techIndex)];
+  masteryCooldown[static_cast<std::size_t>(player)][static_cast<std::size_t>(techIndex)]=kMasteryXpCooldownTicks;
+  return true;
+ }
  int targetHealth{100};
  bool combat{}; GoldenChicken boss; int finalPhase{1}; bool poltriumphDefeated{}; std::uint64_t defeatTick{}; // finalPhase: 1 legacy Phase I fixture, 2 adds Phoenix Flower, 3 adds Poltriumph
  // Multiplayer scaling (latched at fight start): 600 solo, +450 per extra player.
@@ -88,10 +108,11 @@ struct Arena {
     p.dodgeX=n>.15f?x/n:p.facingX; p.dodgeZ=n>.15f?z/n:p.facingZ;
     p.dodgeTime=soy[i]==Soy::Midnight?.25f:.18f; p.dodgeCooldown=(soy[i]==Soy::Light?.55f:.65f)*static_cast<float>(build[i].dodgeCooldownPercent)/100.f; p.events|=8;
     if(soy[i]!=Soy::Harmony) { p.charging=false; p.chargeTime=0; p.chargeTicks=0; } p.chargeBlocked=true;
-    if(build[i].dodgeCuresPoison && p.poisonDoses>0) { --p.poisonDoses; p.events|=16384; }
+    if(build[i].dodgeCuresPoison && p.poisonDoses>0) { --p.poisonDoses; p.events|=16384; grantMastery(i,kTechBlanchAndShock); if(build[i].masteryPoisonImmunity>0) p.poisonImmuneTicks=build[i].masteryPoisonImmunity; }
+    grantMastery(i,kTechWokHei); grantMastery(i,kTechNoodleHydration);
    }
    const float walkSpeed=(soy[i]==Soy::Light?4.6f:soy[i]==Soy::Hearth?3.6f:4.f)*static_cast<float>(build[i].walkPercent)/100.f;
-   const float dodgeSpeed=10.f*(build[i].wokHei?1.25f:1.f);
+   const float dodgeSpeed=10.f*(build[i].wokHei?1.25f:1.f)*(1.f+static_cast<float>(build[i].masteryDodgeSpeed)/100.f);
    p.vx=p.dodgeTime>0?p.dodgeX*dodgeSpeed:x*walkSpeed; p.vz=p.dodgeTime>0?p.dodgeZ*dodgeSpeed:z*walkSpeed;
    p.x=std::clamp(p.x+p.vx*kStep,-7.f,7.f); p.z=std::clamp(p.z+p.vz*kStep,-4.5f,5.f);
    p.evading=p.dodgeTime>0;
@@ -109,13 +130,13 @@ struct Arena {
    if(p.refillTicks>0) --p.refillTicks;
    const float dx=p.x-pad(i),dz=p.z-3.5f;
    if((!combat || (in.collect && !in.cancel)) && (combat?nearSupply(p.x,p.z):dx*dx+dz*dz<1.f) && (combat?p.refillTicks==0:p.pickupCooldown<=0) && p.inventory<(combat?24:8)) {
-    p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f); p.refillTicks=combat?15:0; p.events|=1;
+    p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
     if(build[i].healOnPickup>0) p.health=std::min(build[i].maxHealth,p.health+build[i].healOnPickup);
    }
    if((released || (in.fire && !p.charging)) && !in.cancel && p.dodgeTime<=0 && p.inventory>0 && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) {
     const float speed=(12+6*power)*static_cast<float>(build[i].eggSpeedPercent)/100.f;
     int dmg=eggDamage(soy[i],damage)*build[i].eggDamagePercent/100;
-    if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].darkTare) dmg=dmg*115/100; if(build[i].grandEmulsion) dmg=dmg*125/100; if(build[i].pressureDouble) dmg*=2; }
+    if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].masteryChargedDamage>0) dmg=dmg*(100+build[i].masteryChargedDamage)/100; if(build[i].darkTare) dmg=dmg*115/100; if(build[i].grandEmulsion) dmg=dmg*125/100; if(build[i].pressureDouble) dmg*=2; }
     e={p.x,p.z,p.facingX*speed,p.facingZ*speed,0,i,true,dmg}; e.fullCharge=fullCharge;
     if(combat) { float targetDX=boss.x-p.x,targetDZ=boss.z-p.z; e.targetHeight=.9f+boss.height; e.travelTime=std::clamp(std::sqrt(targetDX*targetDX+targetDZ*targetDZ)/speed,.1f,2.f); }
     --p.inventory; if(fullCharge && build[i].pressureDouble && p.inventory>0) --p.inventory; p.throwCooldown=.2f; p.events|=2; break;
@@ -132,10 +153,20 @@ struct Arena {
    const float nx=e.x+e.vx*kStep,nz=e.z+e.vz*kStep;
    const float nextHeight=e.heightAt(e.age+kStep);
    if(combat && boss.orbitBlocks(nx,nz)) { e.active=false; ++boss.telemetry.eggsBlocked; continue; } // Golden Egg Orbit intercepts the throw
-   if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},combat?boss.x:0,combat?boss.z:-2,combat?boss.height:0)) { targetHealth=std::max(0,targetHealth-e.damage); if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-5); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-5); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?2:1; } } players[e.owner].events|=4; e.active=false; }
+   if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},combat?boss.x:0,combat?boss.z:-2,combat?boss.height:0)) { targetHealth=std::max(0,targetHealth-e.damage); if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-5); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-5); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?2:1; } }
+    // Mastery XP: a hit on a valid target (the boss) is a meaningful use.
+    // Charged hits train Pressure Extraction and Tare Reduction; any hit
+    // trains Chintan Clarification; a bounced hit trains Noodle Fold; a hit
+    // with an active synergy trains Double Soup and Ajitama Equilibrium.
+    // Charging against empty space earns nothing (no impact, no grant).
+    if(e.fullCharge) { grantMastery(e.owner,kTechPressureExtraction); grantMastery(e.owner,kTechTareReduction); }
+    grantMastery(e.owner,kTechChintanClarification);
+    if(e.bounced) grantMastery(e.owner,kTechNoodleFold);
+    if(ob.darkTare || ob.spicyMiso || ob.thunderingShoyu || ob.grandEmulsion || ob.midnightTonkotsu || ob.smokedInferno) { grantMastery(e.owner,kTechDoubleSoup); grantMastery(e.owner,kTechAjitamaEquilibrium); }
+    players[e.owner].events|=4; e.active=false; }
    e.x=nx; e.z=nz; e.age+=kStep;
    if(nextHeight<.15f || e.age>=2) e.active=false;
-   else if(std::abs(e.x)>8 || std::abs(e.z)>6) { const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(ob.ricochet && !e.bounced) { if(std::abs(e.x)>8) e.vx=-e.vx; if(std::abs(e.z)>6) e.vz=-e.vz; e.bounced=true; e.x=std::clamp(e.x,-8.f,8.f); e.z=std::clamp(e.z,-6.f,6.f); } else e.active=false; }
+   else if(std::abs(e.x)>8 || std::abs(e.z)>6) { const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(ob.ricochet && !e.bounced) { if(std::abs(e.x)>8) e.vx=-e.vx; if(std::abs(e.z)>6) e.vz=-e.vz; e.bounced=true; if(ob.masteryRicochetDamage>0) e.damage=e.damage*(100+ob.masteryRicochetDamage)/100; e.x=std::clamp(e.x,-8.f,8.f); e.z=std::clamp(e.z,-6.f,6.f); } else e.active=false; }
   }
   if(combat) {
    if(targetHealth<=0 && boss.state!=BossState::Transition && boss.state!=BossState::Defeated) {
@@ -149,14 +180,14 @@ struct Arena {
    boss.step(views);
    for(int i=0;i<4;++i) { auto& p=players[i];
     if(p.connected && !p.evading && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && boss.danger(p.x,p.z)) {
-     int bossDmg=resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric,boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck); bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i;
+     int bossDmg=resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric,boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck); bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
      cancelActions(i);
      if(boss.attack==BossAttack::Electric && soy[i]==Soy::Static) { p.chargeTicks=60; p.chargeTime=1.f; }
      if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=(soy[i]==Soy::White?27:45)*build[i].stunPercent/100; p.stunImmuneTicks=soy[i]==Soy::Resonant?300:150; }
-     if(boss.poisons() && p.health>0) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; }
+     if(boss.poisons() && p.health>0 && p.poisonImmuneTicks==0) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; }
      if(boss.grabs() && p.health>0) { // thrown 4 units away; a contagious thrown player infects teammates on landing
       const float grabThrow=soy[i]==Soy::Storm?2.f:4.f; p.x=std::clamp(p.x+boss.directionX*grabThrow,-7.f,7.f); p.z=std::clamp(p.z+boss.directionZ*grabThrow,-4.5f,5.f); p.events|=8192;
       if(p.poisonDoses>=2) for(int j=0;j<4;j++) if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=1.f) { players[j].poisonDoses=1; players[j].events|=4096; } }
@@ -172,6 +203,8 @@ struct Arena {
   if(combat) for(int i=0;i<4;++i) { auto& p=players[i]; // ash hazards: 8 damage per 30 ticks standing in flame
    if(!p.connected || p.health<=0) continue;
    if(hazardCooldown[i]>0) --hazardCooldown[i];
+   if(p.poisonImmuneTicks>0) --p.poisonImmuneTicks;
+   for(int t=0;t<13;t++) if(masteryCooldown[static_cast<std::size_t>(i)][static_cast<std::size_t>(t)]>0) --masteryCooldown[static_cast<std::size_t>(i)][static_cast<std::size_t>(t)];
    bool inHazard=false;
    for(int h=0;h<4;++h) if(boss.hazardActive[h]) { float dx=p.x-boss.hazardX[h],dz=p.z-boss.hazardZ[h]; if(dx*dx+dz*dz<=1.44f) { inHazard=true; break; } }
    if(inHazard && hazardCooldown[i]<=0) { p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); p.events|=32; hazardCooldown[i]=30; if(p.health==0) { p.poisonDoses=0; cancelActions(i); } }
