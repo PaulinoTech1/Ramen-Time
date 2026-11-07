@@ -51,6 +51,71 @@ int main() {
  }
  require(r.progress.complete() && r.householdAdopted && r.moments[5]==13 && romanceYear(r.moments[5])>romanceYear(r.moments[4]),"positive following-winter epilogue completes all six moments");
  require(std::string(kWinterStory[5].text).find("positive ending")!=std::string::npos,"complete story does not force tragedy");
+ // Phase D: a second story year appends six more moments on the same shared
+ // calendar (Summer, Autumn, Winter, Spring, Autumn, Winter). The first arc
+ // is byte-identical; Year Two starts only after it completes.
+ {
+  auto observeYearTwo=[&](ramen::WinterRomance& w,const ramen::DistrictWorld& world) {
+   require(w.open(world,1),"nearby eligible Year Two moment opens via existing Narrative");
+   for(int t=0;t<ramen::kCounterMinTicks;t++) w.step(idle(),1,world);
+   auto in=idle(); in[0].interact=true; w.step(in,1,world);
+   require(!w.continuation.active && ramen::validWinter(w),"Year Two acknowledgement closes valid modular moment");
+  };
+  require(r.continuation.stage==0 && r.moments2==std::array<int,6>{},"Year Two starts empty when the first arc completes");
+  require(!r.eligibleYearTwo(),"Year Two is not eligible in the epilogue's winter (it needs summer)");
+  for(int serial=14;serial<=37;serial++) {
+   world=canal(serial); r.arrive(serial);
+   const int before=r.continuation.stage;
+   if(r.eligibleYearTwo()) observeYearTwo(r,world);
+   else {
+    // Wrong season: opening shows the first arc's epilogue reread, not a Year Two moment.
+    require(r.open(world,1),"epilogue reread still opens when Year Two is not eligible");
+    require(r.progress.active && !r.continuation.active,"the reread is the first arc's epilogue, not Year Two");
+    require(r.continuation.stage==before,"no Year Two moment advances out of season");
+    r.progress.close();
+   }
+   require(r.continuation.stage<=before+1 && validWinter(r),"one gradual Year Two moment maximum per distinct visit");
+   WinterRomance copy; require(loadWinter(saveWinter(r),copy) && saveWinter(copy)==saveWinter(r),"each Year Two stage persists/restores exactly");
+   if(serial==19) require(r.continuation.stage==1 && romanceSeason(serial)==RomanceSeason::Summer,"second summer opens Year Two after the epilogue");
+   if(serial==22) require(r.continuation.stage==2 && romanceSeason(serial)==RomanceSeason::Autumn,"the shelf, again, follows in autumn");
+   if(serial==25) require(r.continuation.stage==3 && romanceSeason(serial)==RomanceSeason::Winter,"a quiet anniversary follows in winter");
+   if(serial==28) require(r.continuation.stage==4 && romanceSeason(serial)==RomanceSeason::Spring,"spring, again, follows in the third year");
+   if(serial==34) require(r.continuation.stage==5 && romanceSeason(serial)==RomanceSeason::Autumn,"Pip's second home follows in autumn");
+  }
+  require(r.continuation.complete() && r.moments2[5]==37 && romanceYear(r.moments2[5])>romanceYear(r.moments2[4]),"another winter's bowls completes Year Two in a later winter");
+  require(std::string(kWinterYearTwo[5].text).find("positive ending")!=std::string::npos,"Year Two ends ordinary and positive, not tragic");
+  const auto yearTwoSave=saveWinter(r);
+  WinterRomance restored2; require(loadWinter(yearTwoSave,restored2) && restored2.continuation.complete() && restored2.moments2==r.moments2,"completed Year Two survives reload");
+  // RTWINTER 1 migration: an old record loads with an empty Year Two arc
+  // on the shared calendar.
+  {
+   std::ostringstream old; old.imbue(std::locale::classic()); old<<r.lastCanalVisit<<' '<<(r.householdAdopted?1:0);
+   for(int date:r.moments) old<<' '<<date;
+   WinterRomance base; base.arrive(1); // a first-arc-only record to migrate from
+   // Build a genuine v1 payload from the first arc's own state.
+   WinterRomance v1; for(int s2=1;s2<=13;s2++) { world=canal(s2); v1.arrive(s2); if(v1.eligible()) observe(v1,world); }
+   const std::string v1payload=[&]{
+    std::ostringstream o; o.imbue(std::locale::classic()); o<<v1.lastCanalVisit<<' '<<(v1.householdAdopted?1:0);
+    for(int date:v1.moments) o<<' '<<date;
+    Narrative durable=v1.progress; durable.close();
+    o<<' '<<std::quoted(saveNarrative(durable))<<' '<<std::quoted(saveCat(v1.stray));
+    return o.str();
+   }();
+   const std::string v1record="RTWINTER 1 "+std::to_string(mealHash(v1payload))+"\n"+v1payload;
+   WinterRomance migrated; require(loadWinter(v1record,migrated) && migrated.progress.complete() && migrated.continuation.stage==0 && migrated.continuation.visits==migrated.progress.visits && migrated.moments2==std::array<int,6>{},"RTWINTER 1 migrates: first arc intact, Year Two empty on the shared calendar");
+   require(saveWinter(migrated).rfind("RTWINTER 2 ",0)==0,"a migrated record re-saves as RTWINTER 2");
+  }
+  // The Year Two epilogue can be reread after completion, like the first.
+  r.continuation.talk(); const auto y2text=winterText(r,world,1);
+  require(y2text.find("Another winter's bowls")!=std::string::npos && y2text.find("Year Two")!=std::string::npos,"Year Two epilogue rereads with its own header");
+  r.continuation.close();
+  // Rejects: a Year Two ledger that claims a moment before the first arc ends, or out of season.
+  {
+   auto bad=r; bad.moments2[0]=5; require(![&]{ WinterRomance c; return loadWinter(saveWinter(bad),c); }(),"Year Two moment dated before the first arc ends is rejected");
+   bad=r; bad.moments2[0]=16; require(![&]{ WinterRomance c; return loadWinter(saveWinter(bad),c); }(),"Year Two moment in the wrong season is rejected");
+   bad=r; bad.continuation.visits=1; require(![&]{ WinterRomance c; return loadWinter(saveWinter(bad),c); }(),"Year Two visit count diverging from the shared calendar is rejected");
+  }
+ }
  const auto adopted=saveWinter(r); WinterRomance restored; require(loadWinter(adopted,restored) && restored.householdAdopted && restored.progress.complete(),"completed household/adoption survives reload");
  const auto safeBefore=saveCat(r.stray); require(r.offerFood(CatFood::OrdinaryRamen)==CatResult::Unsafe && saveCat(r.stray)==safeBefore,"ordinary human ramen impossible even through story cat API");
  WinterRomance food; food.arrive(1); food.stray.hunger=55; require(food.offerFood(CatFood::FictionalSafe)==CatResult::Fed && food.stray.hunger==25,"NPC bowl uses existing safe-only cat feed behavior");
@@ -87,5 +152,5 @@ int main() {
  }
  require(a.winter.progress.visits>5 && a.winter.progress.stage==0,"seasons advance across visits even without watching; no forced plot acknowledgement");
  require(!Profiler{}.enabled,"profiler stays opt-in/default OFF");
- std::cout<<"winter checks="<<checks<<" PASS; six existing-engine moments, seasonal Canal conditions, NPC household cat-safe adoption, RTWINTER1 persistence/corrupt rejection; no device tests\n";
+ std::cout<<"winter checks="<<checks<<" PASS; six existing-engine moments plus six Year Two moments, seasonal Canal conditions, NPC household cat-safe adoption, RTWINTER2 persistence/corrupt rejection with RTWINTER1 migration; no device tests\n";
 }

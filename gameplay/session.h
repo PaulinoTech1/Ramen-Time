@@ -90,7 +90,7 @@ struct Session {
  void beginQuestRestore() { quests=QuestLog{}; }
  void beginHospitalRestore() { hospital=HospitalVisitor{}; }
  void beginChatRestore() { chats=NpcChats{}; chats.close(); }
- bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.progress.active) return false; return chats.request(world,presence&15u,winter.progress.stage>0,fortune.complete()); }
+ bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; return chats.request(world,presence&15u,winter.progress.stage>0,fortune.complete()); }
  bool encounterEnded() const { return fightOver(arena) || progress.result!=RunResult::Active; }
  bool counterAllowed() const { return opening.fightReady() && encounterEnded(); }
  // Once per Activity restore, before loading RTSTORY. Missing/invalid story records keep safe defaults.
@@ -99,7 +99,7 @@ struct Session {
  Weather localWeather() const { return outdoors()?weather:Weather{}; }
  CatWeather catWeather() const { return localWeather().raining()?CatWeather::Inclement:CatWeather::Calm; }
  void prepareArenaFrame(const std::array<Input,4>& in,unsigned presence) { if(fortuneBlocking() || world.exploring) return; for(int i=0;i<4;i++) if(in[static_cast<std::size_t>(i)].cancel) arena.cancelActions(i); arena.setPresence(presence&15u); }
- bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || winter.progress.active || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); world.enter(presence); } return true; }
+ bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen)) return false; world=candidate; return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
  bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); return winter.open(world,presence&15u); }
@@ -162,7 +162,7 @@ struct Session {
   grantStoryLoadoutRewards(quest);
   if(quest==21 && option==2) startHungryFight(presence);
  }
- void startHungryFight(unsigned presence) { if(fortuneBlocking()) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
+ void startHungryFight(unsigned presence) { if(fortuneBlocking()) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
  void restartFight(unsigned presence) { if(fortuneBlocking()) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
  void step(const std::array<Input,4>& in,unsigned presence,Profiler* profiler=nullptr) {
@@ -172,7 +172,7 @@ struct Session {
   if(fortuneBlocking()) {
    if(fortune.step(in,presence)) {
     opening.requireRelease(); meal.requireRelease(); story.requireRelease(); cat.requireRelease();
-    world.requireRelease(); winter.progress.requireRelease();
+    world.requireRelease(); winter.progress.requireRelease(); winter.continuation.requireRelease();
    }
    return; // No ordering/combat/economy/story/care/travel can run through the mandatory encounter.
   }
@@ -185,11 +185,11 @@ struct Session {
   }
   if(world.exploring) {
    if(chats.active()) { chats.step(in,presence); if(!chats.active()) world.requireRelease(); return; }
-   if(!winter.progress.active && chats.route(in,presence,world,winter.progress.stage>0,fortune.complete())) { world.requireRelease(); return; }
+   if(!winter.modalActive() && chats.route(in,presence,world,winter.progress.stage>0,fortune.complete())) { world.requireRelease(); return; }
    if(world.area==AreaId::Canal) {
-    winter.arrive(world.visits[1]); const bool wasWinter=winter.progress.active;
+    winter.arrive(world.visits[1]); const bool wasWinter=winter.modalActive();
     winter.step(in,presence,world); // covered by CPU Simulation; preserve original counter-only NPC metric scope
-    if(wasWinter || winter.progress.active) { world.requireRelease(); return; }
+    if(wasWinter || winter.modalActive()) { world.requireRelease(); return; }
    }
    if(world.area==AreaId::Market && world.visits[0]!=storyQuests.lastMarketVisit) { storyQuests.lastMarketVisit=world.visits[0]; storySync(quests,world.visits[0],StoryTrigger::Market); }
    if(storyPending(quests,world.visits[0],StoryTrigger::Market)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory)) { storyChoiceFight(presence); world.requireRelease(); return; }

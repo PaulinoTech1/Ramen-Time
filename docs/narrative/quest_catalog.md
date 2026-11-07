@@ -92,7 +92,7 @@ Alley, Technically Ramen, Quiet Kindness, The Fourth Chair. Unlocked in
   night scene are existing/partial.
 - C: one complete branching quest. Recommended: The Perfect Pressure
   (Convection Shoyu). Not started.
-- D: romance (Two Bowls in Winter is existing; extend, do not rewrite).
+- D: romance (Two Bowls in Winter is existing; extend, do not rewrite). Done 2026-11-07: a second story year, "Two Bowls, Another Winter" (six more moments on the same shared story calendar, RTWINTER 2, RTWINTER 1 migrates). The first six moments are byte-identical.
 - E: academic quests (Debate, Topology of Rain, Last Noodle).
 - F: culinary quests (Stolen Broth, Saved Restaurant, Last Bowl).
-- G: remaining world stories. H: narrative validation.
+- G: remaining world stories. H: narrative validation. Done 2026-11-07: `tests/narrative_validation_tests.cpp` (402 checks) validates the registry, story quests, winter romance Year One + Year Two, and Bowl Builder quest rewards for internal consistency (every referenced quest, soy, achievement, bowl, ingredient, and technique exists; every quest sauce and achievement is obtainable; no Domain unlock).
