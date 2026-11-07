@@ -76,7 +76,7 @@ int main() {
   navX(s,0,-1.f,1);
   require(s.builder.section[0]==1,"left moves back to Ingredients");
   navX(s,0,-1.f,1); navX(s,0,-1.f,1);
-  require(s.builder.section[0]==2,"section wraps from Bowl left to Techniques");
+  require(s.builder.section[0]==3,"section wraps from Bowl left to Attributes");
  }
  // --- Ingredient toggle, slot limit, and capacity limit ---
  {
