@@ -128,3 +128,17 @@ Market forced four ajitama + unskippable 240 ticks; standard opening fight; Phas
 ## Historical Phase 10 unverified / next
 No device installation or hardware test. Need approved Pixel smoke of reading/scrolling and touch/controller branching, four-player counter HUD, process recreation/restore, then existing combat/rumble checks. No new FPS/thermal/power/memory/latency measurements. Story has no voice/slurp audio, animation polish, walkable market, or broad cat system. Prototype repeat-visit pacing is intentional; balance/readability await hardware acceptance. Other stories were not implemented.
 Phase 11 build history: first official run also passed at docs/evidence/cats-phase11-20261107-022250/ (6s, 115 tasks / 24 executed, cat181282). Final run adds real menu navigation/feed/adopt coverage: cats-final-20261107-022502/ (1s, 115 tasks / 3 executed, cat181293). Both APKs retained, byte-identical; no failed official Gradle build.
+
+## Living Worcester + Comedy expansion (branch codex/attribute-points-bowl-builder, 2026-11-07)
+
+Full regression 45/45 green, HOST_BENCH_CHECKSUM=2740. See docs/living_worcester.md for the complete record.
+
+- World: 7 areas (Market, Canal, Kelley Square, Worcester Common, Portland Street, Technocopia Lobby + Research Floor 6), bidirectional chain, RTWORLD 3.
+- Scooters: 2x walking speed with momentum, mount/dismount on dodge, auto-dismount indoors. No cars, permanent canon.
+- World clock: RTCLOCK 1, 1 in-game minute per 60 ticks, day 1 08:00 start.
+- Stuggle Brother: 27 dialogue lines incl. the humanizing returned-item moment. RTSTUGGLE 1.
+- Turtle Boy: 5-step sequence, exact exit line. RTTURTLE 1.
+- NPC cast: 8 authored NPCs with schedules, positions, dialogue, bounded relationships. RTNPC 1. The Exploitative Owner needs all 3 evidence facts.
+- Technocopia: 6 researchers, 5 programmer dialogues, 7 signs, pH mini-game, ratio mini-game, Overfitted Broth / Ph of Happiness / Ramen.exe quests. RTTECHNO 1. Two new ingredients (Calibrated Tare 20, Precision Tare Blueprint 21).
+- Session integration: clock, brother, Turtle Boy, NPCs, Technocopia, boss/domain state all step and persist; JNI + GameActivity wired for 7 new records (21 methods, name cross-checked). UNVERIFIED on device.
+- Domain Expansion stays LOCKED pending Boss explicit override. Susano M4+ not started.

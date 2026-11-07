@@ -1,0 +1,47 @@
+#pragma once
+#include "restaurant.h"
+namespace ramen {
+// A minimal persistent in-game clock. One in-game minute per 60 game ticks
+// (one real second), so a full day is 24 real minutes and the 12:00-17:00
+// afternoon window is 5 real minutes. The day counter is the world's day;
+// it is NOT the winter romance visit counter and NOT the restaurant counter
+// visit count, which are separate concepts. The Domain charge system (RTDOMAIN)
+// has its own worldDay field; when that system is wired into Session, its
+// day is synced from this clock. Until then the two are independent.
+struct WorldClock {
+ int day{1};
+ int minuteOfDay{480}; // 08:00 at the start of a new game.
+ int tickInMinute{};
+ int hour() const { return minuteOfDay/60; }
+ int minute() const { return minuteOfDay%60; }
+ void step() {
+  if(++tickInMinute>=60) { tickInMinute=0; minuteOfDay++; if(minuteOfDay>=1440) { minuteOfDay=0; day=std::min(100000,day+1); } }
+ }
+ bool isAfternoon() const { const int h=hour(); return h>=12 && h<17; }
+};
+// Deterministic per-day variation in [-30, 30] minutes, so the Stuggle
+// Brother's arrival/departure times vary slightly between valid days and
+// reproduce exactly in tests. salt separates arrival from departure.
+inline int dayVariation(int day,int salt) {
+ unsigned v=static_cast<unsigned>(day)*1103515245u+12345u+static_cast<unsigned>(salt)*40503u;
+ return static_cast<int>((v>>16)%61u)-30;
+}
+inline bool validWorldClock(const WorldClock& c) { return c.day>=1 && c.day<=100000 && c.minuteOfDay>=0 && c.minuteOfDay<1440 && c.tickInMinute>=0 && c.tickInMinute<60; }
+inline std::string saveWorldClock(const WorldClock& c) {
+ const auto payload=std::to_string(c.day)+" "+std::to_string(c.minuteOfDay)+" "+std::to_string(c.tickInMinute);
+ return "RTCLOCK 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+}
+inline bool loadWorldClock(const std::string& text,WorldClock& destination) {
+ if(text.size()>1024) return false;
+ const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
+ std::istringstream h(text.substr(0,newline)); h.imbue(std::locale::classic());
+ std::string magic; int version{}; std::uint32_t hash{};
+ if(!(h>>magic>>version>>hash) || magic!="RTCLOCK" || version!=1) return false;
+ h>>std::ws; if(!h.eof()) return false;
+ const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
+ std::istringstream s(payload); s.imbue(std::locale::classic());
+ WorldClock c; if(!(s>>c.day>>c.minuteOfDay>>c.tickInMinute)) return false;
+ s>>std::ws; if(!s.eof() || !validWorldClock(c)) return false;
+ destination=c; return true;
+}
+}

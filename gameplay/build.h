@@ -125,8 +125,9 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  const int techDodge=hasTech("noodle_hydration")?15+masteryBonus("noodle_hydration",masteryTierFor("noodle_hydration")):0;
  m.dodgeCooldownPercent=std::max(50,100-2*at(Attribute::Agility)-scaled(ingDodge)-techDodge);
  // Charge speed: +2% per Technique; Pressure Extraction mastery charges
- // faster (+5% per tier above Apprentice).
- m.chargePercent=100+2*at(Attribute::Technique)+(hasTech("pressure_extraction")?masteryBonus("pressure_extraction",masteryTierFor("pressure_extraction")):0);
+ // faster (+5% per tier above Apprentice). The Precision Tare Blueprint
+ // (Technocopia) adds +5%.
+ m.chargePercent=100+2*at(Attribute::Technique)+(hasTech("pressure_extraction")?masteryBonus("pressure_extraction",masteryTierFor("pressure_extraction")):0)+(hasIng("precision_tare_blueprint")?5:0);
  // Stun duration: -2% per Endurance; ingredient/synergy reductions scale. Floor 50.
  // Firm Low-Hydration Noodles add -10%; the Iron Texture synergy adds -10%.
  int ingStun=0;
@@ -153,6 +154,7 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  if(hasIng("shio_tare")) ingSpeed+=10;
  if(hasIng("narutomaki")) ingSpeed+=10;
  if(hasIng("thin_alkaline_noodles")) ingSpeed+=10;
+ if(hasIng("calibrated_tare")) ingSpeed+=5;
  if(hasSyn("crystal_broth")) ingSpeed+=15;
  if(hasSyn("precision_broth")) ingSpeed+=10;
  const int techSpeed=hasTech("chintan_clarification")?10+masteryBonus("chintan_clarification",masteryTierFor("chintan_clarification")):0;

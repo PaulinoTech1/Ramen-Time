@@ -29,7 +29,7 @@ static PlayerLoadout withIngsBig(std::vector<std::string> ids) {
 }
 int main() {
  // --- The four noodles exist, in the Noodle category, append-only ---
- require(kIngredients.size()==20,"the catalog has 20 ingredients (16 + 4 noodles)");
+ require(kIngredients.size()==22,"the catalog has 22 ingredients (16 + 4 noodles + 2 Technocopia)");
  require(ingredientIndex("thin_alkaline_noodles")==16,"Thin Alkaline is index 16");
  require(ingredientIndex("thick_wavy_noodles")==17,"Thick Wavy is index 17");
  require(ingredientIndex("high_hydration_noodles")==18,"High-Hydration is index 18");
@@ -40,6 +40,20 @@ int main() {
  }
  // Existing indices are unchanged (append-only).
  require(ingredientIndex("shoyu_tare")==0 && ingredientIndex("double_soup")==15,"existing ingredient indices are unchanged");
+ // --- The two Technocopia research rewards (append-only, indices 20-21) ---
+ require(ingredientIndex("calibrated_tare")==20,"Calibrated Tare is index 20");
+ require(ingredientIndex("precision_tare_blueprint")==21,"Precision Tare Blueprint is index 21");
+ require(ingredientById("calibrated_tare")->category==IngredientCategory::Tare,"Calibrated Tare is a tare");
+ require(ingredientById("precision_tare_blueprint")->category==IngredientCategory::Tare,"Precision Tare Blueprint is a tare");
+ {
+  auto lvl=atLevel(1);
+  auto base=computePlayerBuild(lvl,startingLoadout());
+  auto cal=computePlayerBuild(lvl,withIngs({"calibrated_tare"}));
+  require(cal.eggSpeedPercent==base.eggSpeedPercent+5,"Calibrated Tare adds +5% egg speed");
+  auto prec=computePlayerBuild(lvl,withIngs({"precision_tare_blueprint"}));
+  require(prec.chargePercent==base.chargePercent+5,"Precision Tare Blueprint adds +5% charge speed");
+  require(cal.chargePercent==base.chargePercent && prec.eggSpeedPercent==base.eggSpeedPercent,"each Technocopia reward affects only its own stat");
+ }
  require(validIngredients(),"the ingredient catalog validates");
  // --- The four noodle synergies exist and activate ---
  require(kSynergies.size()==19,"the synergy catalog has 19 synergies (15 + 4 noodle)");

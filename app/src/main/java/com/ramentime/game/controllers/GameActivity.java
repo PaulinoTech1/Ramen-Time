@@ -35,6 +35,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile byte[] restoredMeal,restoredStory,restoredCat,restoredWeather,restoredWorld,restoredWinter,restoredFortune,restoredChats,restoredQuests,restoredHospital;
  private volatile byte[] restoredProgress;
  private volatile byte[] restoredLevels,restoredLoadouts,restoredMastery;
+ private volatile byte[] restoredClock,restoredStuggle,restoredTurtle,restoredNpcs,restoredTechnocopia,restoredBoss,restoredDomain;
  private volatile boolean openSoyRequested,inSoy;
  private volatile boolean openBowlBuilderRequested,inBuilder,inChallenge;
  private native void beginProgressRestore();
@@ -50,6 +51,27 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void beginMasteryRestore();
  private native byte[] saveMastery();
  private native boolean restoreMastery(byte[] record);
+ private native void beginClockRestore();
+ private native byte[] saveClock();
+ private native boolean restoreClock(byte[] record);
+ private native void beginStuggleRestore();
+ private native byte[] saveStuggle();
+ private native boolean restoreStuggle(byte[] record);
+ private native void beginTurtleRestore();
+ private native byte[] saveTurtle();
+ private native boolean restoreTurtle(byte[] record);
+ private native void beginNpcRestore();
+ private native byte[] saveNpcs();
+ private native boolean restoreNpcs(byte[] record);
+ private native void beginTechnocopiaRestore();
+ private native byte[] saveTechnocopia();
+ private native boolean restoreTechnocopia(byte[] record);
+ private native void beginBossRestore();
+ private native byte[] saveBossProgress();
+ private native boolean restoreBossProgress(byte[] record);
+ private native void beginDomainRestore();
+ private native byte[] saveDomain();
+ private native boolean restoreDomain(byte[] record);
  private native boolean openBowlBuilder();
  private native int bowlBuilderStatus();
  private native String bowlBuilderText(int players);
@@ -156,6 +178,20 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(restoredLoadouts==null) { try { String record=checkpoint.getString("loadouts",null); if(record!=null) restoredLoadouts=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredLoadouts=null; } }
   restoredMastery=saved!=null?saved.getByteArray("mastery"):null;
   if(restoredMastery==null) { try { String record=checkpoint.getString("mastery",null); if(record!=null) restoredMastery=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMastery=null; } }
+  restoredClock=saved!=null?saved.getByteArray("clock"):null;
+  if(restoredClock==null) { try { String record=checkpoint.getString("clock",null); if(record!=null) restoredClock=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredClock=null; } }
+  restoredStuggle=saved!=null?saved.getByteArray("stuggle"):null;
+  if(restoredStuggle==null) { try { String record=checkpoint.getString("stuggle",null); if(record!=null) restoredStuggle=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredStuggle=null; } }
+  restoredTurtle=saved!=null?saved.getByteArray("turtle"):null;
+  if(restoredTurtle==null) { try { String record=checkpoint.getString("turtle",null); if(record!=null) restoredTurtle=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTurtle=null; } }
+  restoredNpcs=saved!=null?saved.getByteArray("npcs"):null;
+  if(restoredNpcs==null) { try { String record=checkpoint.getString("npcs",null); if(record!=null) restoredNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredNpcs=null; } }
+  restoredTechnocopia=saved!=null?saved.getByteArray("technocopia"):null;
+  if(restoredTechnocopia==null) { try { String record=checkpoint.getString("technocopia",null); if(record!=null) restoredTechnocopia=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTechnocopia=null; } }
+  restoredBoss=saved!=null?saved.getByteArray("boss"):null;
+  if(restoredBoss==null) { try { String record=checkpoint.getString("boss",null); if(record!=null) restoredBoss=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBoss=null; } }
+  restoredDomain=saved!=null?saved.getByteArray("domain"):null;
+  if(restoredDomain==null) { try { String record=checkpoint.getString("domain",null); if(record!=null) restoredDomain=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredDomain=null; } }
   restoredFight=saved!=null?saved.getByteArray("fight"):null;
   if(restoredFight==null) {
    try { String text=checkpoint.getString("fight",null); if(text!=null) restoredFight=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
@@ -412,6 +448,27 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    beginMasteryRestore();
    if(restoredMastery!=null && !restoreMastery(restoredMastery)) android.util.Log.w("RamenTime","Mastery record rejected; using defaults");
    restoredMastery=null;
+   beginClockRestore();
+   if(restoredClock!=null && !restoreClock(restoredClock)) android.util.Log.w("RamenTime","Clock record rejected; using defaults");
+   restoredClock=null;
+   beginStuggleRestore();
+   if(restoredStuggle!=null && !restoreStuggle(restoredStuggle)) android.util.Log.w("RamenTime","Stuggle record rejected; using defaults");
+   restoredStuggle=null;
+   beginTurtleRestore();
+   if(restoredTurtle!=null && !restoreTurtle(restoredTurtle)) android.util.Log.w("RamenTime","Turtle record rejected; using defaults");
+   restoredTurtle=null;
+   beginNpcRestore();
+   if(restoredNpcs!=null && !restoreNpcs(restoredNpcs)) android.util.Log.w("RamenTime","NPC record rejected; using defaults");
+   restoredNpcs=null;
+   beginTechnocopiaRestore();
+   if(restoredTechnocopia!=null && !restoreTechnocopia(restoredTechnocopia)) android.util.Log.w("RamenTime","Technocopia record rejected; using defaults");
+   restoredTechnocopia=null;
+   beginBossRestore();
+   if(restoredBoss!=null && !restoreBossProgress(restoredBoss)) android.util.Log.w("RamenTime","Boss record rejected; using defaults");
+   restoredBoss=null;
+   beginDomainRestore();
+   if(restoredDomain!=null && !restoreDomain(restoredDomain)) android.util.Log.w("RamenTime","Domain record rejected; using defaults");
+   restoredDomain=null;
    beginStoryRestore();
    if(restoredStory!=null && !restoreStory(restoredStory)) android.util.Log.w("RamenTime","Story record rejected; using defaults");
    beginCatRestore();
@@ -611,6 +668,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   byte[] levels=restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels(); if(levels!=null) editor.putString("levels",android.util.Base64.encodeToString(levels,android.util.Base64.NO_WRAP));
   byte[] loadouts=restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts(); if(loadouts!=null) editor.putString("loadouts",android.util.Base64.encodeToString(loadouts,android.util.Base64.NO_WRAP));
   byte[] mastery=restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery(); if(mastery!=null) editor.putString("mastery",android.util.Base64.encodeToString(mastery,android.util.Base64.NO_WRAP));
+  byte[] clock=restoredClock!=null?restoredClock:resetRequested?null:saveClock(); if(clock!=null) editor.putString("clock",android.util.Base64.encodeToString(clock,android.util.Base64.NO_WRAP));
+  byte[] stuggle=restoredStuggle!=null?restoredStuggle:resetRequested?null:saveStuggle(); if(stuggle!=null) editor.putString("stuggle",android.util.Base64.encodeToString(stuggle,android.util.Base64.NO_WRAP));
+  byte[] turtle=restoredTurtle!=null?restoredTurtle:resetRequested?null:saveTurtle(); if(turtle!=null) editor.putString("turtle",android.util.Base64.encodeToString(turtle,android.util.Base64.NO_WRAP));
+  byte[] npcs=restoredNpcs!=null?restoredNpcs:resetRequested?null:saveNpcs(); if(npcs!=null) editor.putString("npcs",android.util.Base64.encodeToString(npcs,android.util.Base64.NO_WRAP));
+  byte[] technocopia=restoredTechnocopia!=null?restoredTechnocopia:resetRequested?null:saveTechnocopia(); if(technocopia!=null) editor.putString("technocopia",android.util.Base64.encodeToString(technocopia,android.util.Base64.NO_WRAP));
+  byte[] boss=restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress(); if(boss!=null) editor.putString("boss",android.util.Base64.encodeToString(boss,android.util.Base64.NO_WRAP));
+  byte[] domain=restoredDomain!=null?restoredDomain:resetRequested?null:saveDomain(); if(domain!=null) editor.putString("domain",android.util.Base64.encodeToString(domain,android.util.Base64.NO_WRAP));
   boolean stored=editor
    .putString("fight",android.util.Base64.encodeToString(state,android.util.Base64.NO_WRAP))
    .putBoolean("paused",paused).putBoolean("touchPlayer",touchPlayer).commit();
@@ -626,5 +690,5 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override protected void onPause() { if(music!=null) music.active(false); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); persistFight(); } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(music!=null) music.close(); super.onDestroy(); }
- @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels()); out.putByteArray("loadouts",restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts()); out.putByteArray("mastery",restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
+ @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels()); out.putByteArray("loadouts",restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts()); out.putByteArray("mastery",restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery()); out.putByteArray("clock",restoredClock!=null?restoredClock:resetRequested?null:saveClock()); out.putByteArray("stuggle",restoredStuggle!=null?restoredStuggle:resetRequested?null:saveStuggle()); out.putByteArray("turtle",restoredTurtle!=null?restoredTurtle:resetRequested?null:saveTurtle()); out.putByteArray("npcs",restoredNpcs!=null?restoredNpcs:resetRequested?null:saveNpcs()); out.putByteArray("technocopia",restoredTechnocopia!=null?restoredTechnocopia:resetRequested?null:saveTechnocopia()); out.putByteArray("boss",restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress()); out.putByteArray("domain",restoredDomain!=null?restoredDomain:resetRequested?null:saveDomain()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
 }

@@ -16,6 +16,12 @@
 #include "mastery.h"
 #include "pressure_challenge.h"
 #include "bowl_builder.h"
+#include "world_clock.h"
+#include "stuggle_brother.h"
+#include "turtle_boy.h"
+#include "worcester_npcs.h"
+#include "technocopia.h"
+#include "boss_progress.h"
 namespace ramen {
 // A fight is over when the final phase is beaten or every present player is down.
 inline bool fightOver(const Arena& a) {
@@ -40,6 +46,24 @@ struct Session {
  // The Bowl Builder modal: opened from the counter, edits a player's
  // loadout. Mutually exclusive with the soy shop.
  BowlBuilder builder{};
+ // Living Worcester: the persistent world clock (in-game days and time of
+ // day; distinct from the winter romance visit counter and the counter-visit
+ // count), the Stuggle Brother, Turtle Boy, the authored NPC roster, the
+ // Technocopia research state, and the boss/domain progression. The clock
+ // advances once per 60 game ticks in step(); the brother, NPCs, and Turtle
+ // Boy step in the exploring branch.
+ WorldClock clock{};
+ StuggleBrother stuggle{};
+ TurtleBoy turtle{};
+ NpcRoster npcs{};
+ Technocopia technocopia{};
+ BossProgress bossProgress{};
+ DomainState domain{};
+ // The last ambient dialogue shown (Stuggle Brother, Turtle Boy, or an NPC),
+ // for the renderer. Cleared when the player leaves the area or the text
+ // expires; never a quest or a modal.
+ std::string ambientText{};
+ int ambientTextTicks{};
  // The Perfect Pressure cooking-engineering challenge modal: opened when
  // the q7 engineers quest choice is made. It gates the Pressure Extraction
  // technique and Forged Iron Bowl rewards (the Convection Shoyu narrative
@@ -107,6 +131,23 @@ struct Session {
  void beginLevelRestore() { levels={}; }
  void beginLoadoutRestore() { loadouts={startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()}; }
  void beginMasteryRestore() { mastery={}; }
+ // Living Worcester / boss restores. Each follows the begin*/restore*
+ // pattern: the begin resets to defaults, the restore is transactional
+ // (a rejected record keeps the defaults, never partial state).
+ void beginClockRestore() { clock=WorldClock{}; }
+ bool restoreClock(const std::string& text) { WorldClock c; if(!loadWorldClock(text,c)) return false; clock=c; return true; }
+ void beginStuggleRestore() { stuggle=StuggleBrother{}; }
+ bool restoreStuggle(const std::string& text) { StuggleBrother b; if(!loadStuggle(text,b)) return false; stuggle=b; return true; }
+ void beginTurtleRestore() { turtle=TurtleBoy{}; }
+ bool restoreTurtle(const std::string& text) { TurtleBoy t; if(!loadTurtleBoy(text,t)) return false; turtle=t; return true; }
+ void beginNpcRestore() { npcs=NpcRoster{}; }
+ bool restoreNpcs(const std::string& text) { NpcRoster r; if(!loadNpcRoster(text,r)) return false; npcs=r; return true; }
+ void beginTechnocopiaRestore() { technocopia=Technocopia{}; }
+ bool restoreTechnocopia(const std::string& text) { Technocopia t; if(!loadTechnocopia(text,t)) return false; technocopia=t; return true; }
+ void beginBossRestore() { bossProgress=BossProgress{}; }
+ bool restoreBossProgress(const std::string& text) { BossProgress p; if(!loadBossProgress(text,p)) return false; bossProgress=p; return true; }
+ void beginDomainRestore() { domain=DomainState{}; }
+ bool restoreDomain(const std::string& text) { DomainState d; if(!loadDomainState(text,d)) return false; domain=d; return true; }
  bool restoreLevels(const std::string& text) { std::array<CharacterLevel,4> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
  bool restoreLoadouts(const std::string& text) { std::array<PlayerLoadout,4> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l; applyBuilds(); return true; }
  bool restoreMastery(const std::string& text) { std::array<TechniqueMastery,4> m; if(!loadMastery(text,m)) return false; mastery=m; applyBuilds(); return true; }
@@ -221,10 +262,26 @@ struct Session {
  void startHungryFight(unsigned presence) { if(fortuneBlocking()) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
  void restartFight(unsigned presence) { if(fortuneBlocking()) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
+ // Technocopia rewards: granted exactly once when the quest flags say they
+ // are due. Ingredients go to all four players (matching the story-quest
+ // reward rule); XP goes to each present player. Called from step() so a
+ // reward granted by a quest completion lands on the next frame.
+ void grantTechnocopiaRewards(unsigned presence) {
+  bool changed=false;
+  if(technocopia.calibratedTareDue()) { for(auto& l:loadouts) grantIngredient(l,"calibrated_tare"); technocopia.markCalibratedTareGranted(); changed=true; }
+  if(technocopia.precisionTareDue()) { for(auto& l:loadouts) grantIngredient(l,"precision_tare_blueprint"); technocopia.markPrecisionTareGranted(); changed=true; }
+  if(technocopia.overfittedXpDue()) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) addXp(levels[i],50,false); technocopia.markOverfittedXpGranted(); changed=true; }
+  if(technocopia.ramenExeXpDue()) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) addXp(levels[i],50,false); technocopia.markRamenExeXpGranted(); changed=true; }
+  if(changed) applyBuilds();
+ }
+ // The maximum player level (for the Stuggle Brother's high-level line and
+ // other level-gated ambient content).
+ int maxPlayerLevel() const { int m=1; for(const auto& c:levels) m=std::max(m,c.level); return m; }
  void step(const std::array<Input,4>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=15u;
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
+  clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
   if(fortuneBlocking()) {
    if(fortune.step(in,presence)) {
     opening.requireRelease(); meal.requireRelease(); story.requireRelease(); cat.requireRelease();
@@ -261,6 +318,45 @@ struct Session {
    }
    if(world.area==AreaId::Market && world.visits[0]!=storyQuests.lastMarketVisit) { storyQuests.lastMarketVisit=world.visits[0]; storySync(quests,world.visits[0],StoryTrigger::Market); }
    if(storyPending(quests,world.visits[0],StoryTrigger::Market)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory)) { storyChoiceFight(presence); world.requireRelease(); return; }
+   // Living Worcester: schedules, the Stuggle Brother, Turtle Boy, and
+   // Technocopia all step with exploration. The clock already advanced at
+   // the top of step(); these systems read it.
+   npcs.step(clock,world.area);
+   turtle.stepInteraction();
+   if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+   if(world.area==AreaId::KelleySquare) {
+    StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
+    stuggle.step(world.walkers,presence,clock,sctx);
+    if(stuggle.tryVibeCheck(world.walkers,presence,sctx,clock)) { ambientText=stuggle.currentText(); ambientTextTicks=150; }
+    else if(!stuggle.currentText().empty() && stuggle.activity!=StuggleActivity::ShoutVibeCheck) { ambientText=stuggle.currentText(); ambientTextTicks=60; }
+   }
+   if(world.area==AreaId::TechnocopiaResearch) technocopia.discover();
+   grantTechnocopiaRewards(presence);
+   // Interaction routing (interact button, edge-triggered via the world's
+   // confirmHeld): Turtle Boy first, then the nearest present NPC, then
+   // the Stuggle Brother. A handled interaction consumes the frame so the
+   // same press does not also trigger gate travel.
+   for(unsigned i=0;i<4;i++) {
+    if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel || !in[i].interact) continue;
+    const bool down=true,edge=down && !world.confirmHeld[i];
+    if(!edge) continue;
+    if(world.area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) {
+     turtle.interact(static_cast<int>(i),world.visits[3],presence);
+     ambientText=turtle.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    const NpcId near=npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
+    if(near!=NpcId::Count) {
+     ambientText=std::string(npcDef(near).name)+": "+npcs.talk(near); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
+     StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
+     stuggle.interact(sctx);
+     ambientText=stuggle.currentText(); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+   }
    bool counter=false; for(unsigned i=0;i<4;i++) if(world.area==AreaId::Market && (presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) counter=true;
    if(counter) openCounter(); else world.step(in,presence,profiler);
    if(world.exploring && world.area==AreaId::Canal) winter.arrive(world.visits[1]); return;

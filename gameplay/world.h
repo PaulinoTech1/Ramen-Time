@@ -1,17 +1,31 @@
 #pragma once
 #include "restaurant.h"
 #include "profiler.h"
+#include "scooter.h"
 #include <iomanip>
 #include <limits>
 namespace ramen {
 // Two hand-authored subareas of the Canal District, not all Worcester or a surveyed map.
-enum class AreaId { Market, Canal };
+// Extended (comedy directive): Kelley Square south of the Canal, Worcester Common
+// and Portland Street north of the Market, and the Technocopia interiors (lobby
+// and research floor), entered by interaction rather than by a street gate.
+enum class AreaId { Market, Canal, KelleySquare, WorcesterCommon, PortlandStreet, TechnocopiaLobby, TechnocopiaResearch, Count };
 enum class WorldLod { Unloaded, Low, Mid, High };
-inline constexpr int kWorldAreas=2,kChunksPerArea=4,kWorldChunks=8,kDetailSlots=2;
-struct AreaDefinition { AreaId id; const char* name; AreaId neighbour; float gateX; };
-inline constexpr std::array<AreaDefinition,2> kAreas{{
- {AreaId::Market,"Worcester Public Ramen Market",AreaId::Canal,6.5f},
- {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,-6.5f}
+inline constexpr int kWorldAreas=7,kChunksPerArea=4,kWorldChunks=28,kDetailSlots=2;
+// Outdoor chain (west to east): Worcester Common <-> Portland Street <-> Market
+// <-> Canal <-> Kelley Square. Each outdoor area has a west and an east gate;
+// an endpoint has AreaId::Count on that side. The Technocopia interiors have
+// no street gates: the lobby is entered from Portland Street and the research
+// floor is reached by the elevator from the lobby.
+struct AreaDefinition { AreaId id; const char* name; AreaId west; AreaId east; float westGateX; float eastGateX; };
+inline constexpr std::array<AreaDefinition,7> kAreas{{
+ {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.5f,6.5f},
+ {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.5f,6.5f},
+ {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::Count,-6.5f,0.f},
+ {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::Count,AreaId::PortlandStreet,0.f,6.5f},
+ {AreaId::PortlandStreet,"Portland Street - Union Station link, Technocopia",AreaId::WorcesterCommon,AreaId::Market,-6.5f,6.5f},
+ {AreaId::TechnocopiaLobby,"Technocopia Lobby - 44 Portland Street, ground floor",AreaId::Count,AreaId::Count,0.f,0.f},
+ {AreaId::TechnocopiaResearch,"Technocopia Ramen Research - Floor 6",AreaId::Count,AreaId::Count,0.f,0.f}
 }};
 inline constexpr std::array<const char*,8> kWorldShops{{
  "Worcester Public Ramen Market","Kuru Kuru Ramen","BirchTree Ramen Broth Company","George's Coney Ramen",
@@ -32,16 +46,29 @@ inline constexpr std::array<WorldLandmark,7> kWorldLandmarks{{
 // gameplay hook, not a mechanic yet. The Chashu Collective was named once; the duplicate
 // in the request was the same entry twice.
 inline bool validWorldDefinitions() {
- for(int i=0;i<2;i++) { const auto& a=kAreas[static_cast<std::size_t>(i)]; if(static_cast<int>(a.id)!=i || static_cast<int>(a.neighbour)!=1-i || !a.name || !*a.name) return false; }
- return kAreas[0].gateX>0 && kAreas[1].gateX<0;
+ for(int i=0;i<7;i++) { const auto& a=kAreas[static_cast<std::size_t>(i)]; if(static_cast<int>(a.id)!=i || !a.name || !*a.name) return false; }
+ // The outdoor chain is bidirectional: every west/east link is reciprocated.
+ for(int i=0;i<7;i++) { const auto& a=kAreas[static_cast<std::size_t>(i)];
+  if(a.west!=AreaId::Count) { const auto& w=kAreas[static_cast<std::size_t>(a.west)]; if(w.east!=a.id || a.westGateX>=0) return false; }
+  if(a.east!=AreaId::Count) { const auto& e=kAreas[static_cast<std::size_t>(a.east)]; if(e.west!=a.id || a.eastGateX<=0) return false; }
+  if(a.west==AreaId::Count && a.westGateX!=0.f) return false;
+  if(a.east==AreaId::Count && a.eastGateX!=0.f) return false;
+ }
+ // Interiors have no street gates.
+ for(int i=5;i<7;i++) if(kAreas[static_cast<std::size_t>(i)].west!=AreaId::Count || kAreas[static_cast<std::size_t>(i)].east!=AreaId::Count) return false;
+ return true;
 }
 struct WorldWalker { float x{},z{1.5f}; };
 struct WorldProp { float x{},y{},z{},sx{},sy{},sz{},r{},g{},b{}; };
 struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; std::array<WorldProp,8> props{}; };
 struct DistrictWorld {
  bool exploring{}; AreaId area{AreaId::Market}; unsigned visited{1};
- std::array<int,2> visits{{1,0}};
+ std::array<int,7> visits{{1,0,0,0,0,0,0}};
  std::array<WorldWalker,4> walkers{};
+ // Scooters (one per player, owned from the opening). No cars exist in
+ // Ramen Time; scooters are the fast travel. See gameplay/scooter.h.
+ std::array<Scooter,4> scooters{};
+ std::array<bool,4> scooterHeld{};
  // Residency is disposable. Persistent campaign facts live in Session, never in a chunk.
  std::array<WorldLod,kWorldChunks> lod{};
  std::array<ChunkDetail,kDetailSlots> details{};
@@ -49,7 +76,7 @@ struct DistrictWorld {
  int gateCooldown{};
  DistrictWorld() { for(int i=0;i<4;i++) walkers[static_cast<std::size_t>(i)].x=-1.8f+1.2f*static_cast<float>(i); }
  void unload() { lod.fill(WorldLod::Unloaded); for(auto& slot:details) slot=ChunkDetail{}; }
- void requireRelease() { confirmHeld.fill(true); }
+ void requireRelease() { confirmHeld.fill(true); scooterHeld.fill(true); }
  static float chunkX(int id) { return (id%2)==0?-4.f:4.f; }
  static float chunkZ(int id) { return (id%4)<2?-3.f:3.f; }
  static float buildingZ(int id) { return (id%4)<2?-4.8f:4.8f; }
@@ -82,17 +109,63 @@ struct DistrictWorld {
   // Exactly one high + one mid procedural detail resource resident. Replaced in-place.
   for(int i=0;i<2;i++) { auto& slot=details[static_cast<std::size_t>(i)]; const int id=order[static_cast<std::size_t>(i)]; const auto level=lod[static_cast<std::size_t>(id)]; if(slot.chunk!=id || slot.lod!=level) build(slot,id,level); }
  }
+ void dismountAll() { for(auto& s:scooters) s.dismount(); }
  void enter(unsigned presence) { exploring=true; gateCooldown=20; requireRelease(); refresh(presence); }
- void returnMarket() { exploring=false; area=AreaId::Market; unload(); gateCooldown=20; requireRelease(); }
- bool nearGate(unsigned player) const { if(player>=4) return false; const auto& p=walkers[player]; const float dx=p.x-kAreas[static_cast<std::size_t>(area)].gateX; return dx*dx+p.z*p.z<=1.f; }
+ void returnMarket() { dismountAll(); exploring=false; area=AreaId::Market; unload(); gateCooldown=20; requireRelease(); }
+ // Which street gate a player stands at: -1 west, +1 east, 0 none. Interiors
+ // have no street gates, so this is always 0 there.
+ int gateSide(unsigned player) const {
+  if(player>=4) return 0;
+  const auto& p=walkers[player];
+  const auto& def=kAreas[static_cast<std::size_t>(area)];
+  if(def.west!=AreaId::Count) { const float dx=p.x-def.westGateX; if(dx*dx+p.z*p.z<=1.f) return -1; }
+  if(def.east!=AreaId::Count) { const float dx=p.x-def.eastGateX; if(dx*dx+p.z*p.z<=1.f) return 1; }
+  return 0;
+ }
+ bool nearGate(unsigned player) const { return gateSide(player)!=0; }
  bool travel(unsigned player,unsigned presence,Profiler* profiler=nullptr) {
-  if(!exploring || player>=4 || (presence&(1u<<player))==0 || gateCooldown>0 || !nearGate(player)) return false;
-  area=kAreas[static_cast<std::size_t>(area)].neighbour;
+  if(!exploring || player>=4 || (presence&(1u<<player))==0 || gateCooldown>0) return false;
+  const int side=gateSide(player);
+  if(side==0) return false;
+  const auto& def=kAreas[static_cast<std::size_t>(area)];
+  area=side<0?def.west:def.east;
   const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
-  const float gate=kAreas[index].gateX;
+  // Arrive just inside the gate the party came through: the gate back is
+  // on the opposite side of the new area.
+  const auto& arrived=kAreas[index];
+  const float gate=side<0?arrived.eastGateX:arrived.westGateX;
   for(int i=0;i<4;i++) walkers[static_cast<std::size_t>(i)]={gate+(gate<0?1.5f:-1.5f),-.6f+.4f*static_cast<float>(i)};
   gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
  }
+ // Technocopia interiors are entered by interaction, not by a street gate.
+ // The lobby is entered from Portland Street; the research floor by the
+ // elevator from the lobby; the lobby exits back to Portland Street.
+ bool enterTechnocopiaLobby(unsigned presence,Profiler* profiler=nullptr) {
+  if(!exploring || area!=AreaId::PortlandStreet) return false;
+  dismountAll(); // scooters cannot be ridden indoors; they are parked outside.
+  area=AreaId::TechnocopiaLobby;
+  const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
+  for(int i=0;i<4;i++) walkers[static_cast<std::size_t>(i)]={-5.f,-.6f+.4f*static_cast<float>(i)};
+  gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
+ }
+ bool takeElevator(unsigned presence,Profiler* profiler=nullptr) {
+  if(!exploring) return false;
+  dismountAll(); // no scooters in the elevator or on the research floor.
+  if(area==AreaId::TechnocopiaLobby) area=AreaId::TechnocopiaResearch;
+  else if(area==AreaId::TechnocopiaResearch) area=AreaId::TechnocopiaLobby;
+  else return false;
+  const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
+  for(int i=0;i<4;i++) walkers[static_cast<std::size_t>(i)]={5.f,-.6f+.4f*static_cast<float>(i)};
+  gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
+ }
+ bool exitTechnocopia(unsigned presence,Profiler* profiler=nullptr) {
+  if(!exploring || area!=AreaId::TechnocopiaLobby) return false;
+  area=AreaId::PortlandStreet;
+  const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
+  for(int i=0;i<4;i++) walkers[static_cast<std::size_t>(i)]={5.f,-.6f+.4f*static_cast<float>(i)};
+  gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
+ }
+ bool inTechnocopia() const { return area==AreaId::TechnocopiaLobby || area==AreaId::TechnocopiaResearch; }
  void step(const std::array<Input,4>& in,unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring) return;
   gateCooldown=std::max(0,gateCooldown-1);
@@ -101,8 +174,17 @@ struct DistrictWorld {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    const bool down=active && (in[i].interact || in[i].fire),edge=down && !confirmHeld[i]; confirmHeld[i]=down;
    if(!active) continue;
+   // Scooter mount/dismount on the dodge button (free in exploration).
+   // Edge-triggered so holding the button does not toggle repeatedly.
+   const bool scooterDown=in[i].dodge, scooterEdge=scooterDown && !scooterHeld[i]; scooterHeld[i]=scooterDown;
+   if(scooterEdge) {
+    if(scooters[i].riding) scooters[i].dismount();
+    else scooters[i].mount(!inTechnocopia());
+   }
    float x=Arena::safe(in[i].x),z=Arena::safe(in[i].z); const float length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
-   float nx=std::clamp(walkers[i].x+x*.04f,-7.f,7.f),nz=std::clamp(walkers[i].z+z*.04f,-3.8f,3.8f);
+   // Walking is direct; the scooter accelerates and coasts (momentum).
+   scooters[i].step(x,z);
+   float nx=std::clamp(walkers[i].x+scooters[i].displacementX(),-7.f,7.f),nz=std::clamp(walkers[i].z+scooters[i].displacementZ(),-3.8f,3.8f);
    if(area==AreaId::Market && std::abs(nx)<2.95f && nz< -2.9f) { if(walkers[i].z< -2.9f) nx=walkers[i].x; else nz=-2.9f; } // simple counter AABB; buildings are outside walk bounds
    walkers[i].x=nx; walkers[i].z=nz;
    if(edge && travel(i,presence,profiler)) { travelled=true; break; } // party travels together, at most once/tick
@@ -112,34 +194,65 @@ struct DistrictWorld {
 };
 inline bool validWorld(const DistrictWorld& w) {
  const int area=static_cast<int>(w.area);
- if(area<0 || area>=2 || (w.visited&~3u)!=0 || (w.visited&1u)==0 || (w.visited&(1u<<static_cast<unsigned>(area)))==0 || (!w.exploring && area!=0)) return false;
- for(int i=0;i<2;i++) if(w.visits[static_cast<std::size_t>(i)]<0 || w.visits[static_cast<std::size_t>(i)]>100000 || (((w.visited&(1u<<static_cast<unsigned>(i)))!=0)!=(w.visits[static_cast<std::size_t>(i)]>0))) return false;
+ if(area<0 || area>=7 || (w.visited&~127u)!=0 || (w.visited&1u)==0 || (w.visited&(1u<<static_cast<unsigned>(area)))==0 || (!w.exploring && area!=0)) return false;
+ for(int i=0;i<7;i++) if(w.visits[static_cast<std::size_t>(i)]<0 || w.visits[static_cast<std::size_t>(i)]>100000 || (((w.visited&(1u<<static_cast<unsigned>(i)))!=0)!=(w.visits[static_cast<std::size_t>(i)]>0))) return false;
  for(const auto& p:w.walkers) if(!std::isfinite(p.x) || !std::isfinite(p.z) || std::abs(p.x)>7.f || std::abs(p.z)>3.8f) return false;
+ for(const auto& s:w.scooters) if(!validScooter(s)) return false;
+ if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding) return false;
  return true;
 }
 inline std::string worldText(const DistrictWorld& w,unsigned presence) {
  if(!w.exploring) return "Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk after a fight; opening/combat cannot be skipped.";
  std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\nHand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\nLandmarks:\n";
  for(const auto& l:kWorldLandmarks) text+=std::string(" ")+l.name+" - "+l.blurb+"\n";
- text+=w.area==AreaId::Market?"Market gate: east/right (cyan). Square / RAMEN COUNTER: return to restaurant.\n":"Return gate: west/left (cyan). Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.\n";
- text+="Left stick / lower-left touch: walk. Cross/R1 / right-half tap at gate: move whole party.\nDetail: high1 / mid1 / low1 / unloaded5; two detail slots, no other area geometry resident.\nNearest fictional ramen shop: ";
+ const auto& def=kAreas[static_cast<std::size_t>(w.area)];
+ if(w.inTechnocopia()) text+=w.area==AreaId::TechnocopiaLobby?"Lobby: reception, directory, elevator (right). Exit to Portland Street (left).\n":"Floor 6 research: programming, chemistry, electronics, fabrication, tasting. Elevator (right) returns to the lobby.\n";
+ else {
+  if(def.west!=AreaId::Count) text+=std::string("West gate (left, cyan): ")+kAreas[static_cast<std::size_t>(def.west)].name+".\n";
+  if(def.east!=AreaId::Count) text+=std::string("East gate (right, cyan): ")+kAreas[static_cast<std::size_t>(def.east)].name+".\n";
+  if(w.area==AreaId::Market) text+="Square / RAMEN COUNTER: return to restaurant.\n";
+  if(w.area==AreaId::Canal) text+="Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.\n";
+  if(w.area==AreaId::PortlandStreet) text+="Technocopia entrance (44 Portland Street): Square at the building to enter the lobby.\n";
+  if(w.area==AreaId::KelleySquare) text+="The Stuggle Brother wanders here on afternoons. Listen for the shout.\n";
+  if(w.area==AreaId::WorcesterCommon) text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n";
+ }
+ text+="Left stick / lower-left touch: walk. Cross/R1 / right-half tap at gate: move whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nDetail: high1 / mid1 / low1 / unloaded5; two detail slots, no other area geometry resident.\nNearest fictional ramen shop: ";
  for(const auto& slot:w.details) if(slot.lod==WorldLod::High) text+=kWorldShops[static_cast<std::size_t>(slot.chunk)];
  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) text+="\n"+playerLabel(i)+(w.nearGate(i)?" AT GATE - Cross to travel":" walking");
  return text;
 }
 inline std::string saveWorld(const DistrictWorld& w) {
  std::ostringstream s; s.imbue(std::locale::classic()); s<<std::setprecision(std::numeric_limits<float>::max_digits10);
- s<<(w.exploring?1:0)<<' '<<static_cast<int>(w.area)<<' '<<w.visited<<' '<<w.visits[0]<<' '<<w.visits[1]; for(const auto& p:w.walkers) s<<' '<<p.x<<' '<<p.z;
- const auto payload=s.str(); return "RTWORLD 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+ s<<(w.exploring?1:0)<<' '<<static_cast<int>(w.area)<<' '<<w.visited; for(int i=0;i<7;i++) s<<' '<<w.visits[static_cast<std::size_t>(i)]; for(const auto& p:w.walkers) s<<' '<<p.x<<' '<<p.z;
+ for(int i=0;i<4;i++) s<<' '<<(w.scooters[static_cast<std::size_t>(i)].owned?1:0);
+ const auto payload=s.str(); return "RTWORLD 3 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadWorld(const std::string& text,DistrictWorld& destination) {
  if(text.size()>1024) return false; const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream h(text.substr(0,newline)); h.imbue(std::locale::classic()); std::string magic; int version{}; std::uint32_t hash{};
- if(!(h>>magic>>version>>hash) || magic!="RTWORLD" || version!=1) return false; h>>std::ws; if(!h.eof()) return false;
+ if(!(h>>magic>>version>>hash) || magic!="RTWORLD" || (version!=1 && version!=2 && version!=3)) return false; h>>std::ws; if(!h.eof()) return false;
  const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic()); DistrictWorld w; int exploring{-1},area{-1};
- if(!(s>>exploring>>area>>w.visited>>w.visits[0]>>w.visits[1]) || exploring<0 || exploring>1 || area<0 || area>1) return false;
- w.exploring=exploring==1; w.area=static_cast<AreaId>(area); for(auto& p:w.walkers) if(!(s>>p.x>>p.z)) return false;
+ if(!(s>>exploring>>area>>w.visited) || exploring<0 || exploring>1 || area<0 || area>6) return false;
+ w.exploring=exploring==1; w.area=static_cast<AreaId>(area);
+ if(version==1) {
+  // v1 had two areas (Market, Canal) and two visit counts; the new areas
+  // start unvisited. Area ids 0/1 are unchanged.
+  if(area>1) return false;
+  if(!(s>>w.visits[0]>>w.visits[1])) return false;
+  for(int i=2;i<7;i++) w.visits[static_cast<std::size_t>(i)]=0;
+ } else {
+  for(int i=0;i<7;i++) if(!(s>>w.visits[static_cast<std::size_t>(i)])) return false;
+ }
+ for(auto& p:w.walkers) if(!(s>>p.x>>p.z)) return false;
+ if(version==3) {
+  // Scooter ownership persists; riding and velocity are transient (a load
+  // always starts dismounted, which is the safe default).
+  for(int i=0;i<4;i++) { int owned{-1}; if(!(s>>owned) || owned<0 || owned>1) return false; w.scooters[static_cast<std::size_t>(i)].owned=owned==1; w.scooters[static_cast<std::size_t>(i)].riding=false; w.scooters[static_cast<std::size_t>(i)].vx=0; w.scooters[static_cast<std::size_t>(i)].vz=0; }
+ } else {
+  // v1/v2 saves predate scooters; scooters are owned from the opening.
+  for(int i=0;i<4;i++) w.scooters[static_cast<std::size_t>(i)].owned=true;
+ }
  s>>std::ws; if(!s.eof() || !validWorld(w)) return false; w.gateCooldown=30; w.requireRelease(); w.refresh(); destination=w; return true;
 }
 }
