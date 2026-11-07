@@ -39,10 +39,11 @@ proof that an artwork still exists unchanged in November 2026.
   the artist's page as cited by Street Art Utopia; the registry records 2018
   with the dispute noted.
 
-New suite `tests/public_art_tests.cpp`: 23 checks. Regression 64/64 green
-with Historical Worcester M2.
+New suite `tests/public_art_tests.cpp`: 38 checks. Regression 64/64 green
+with Historical Worcester M2 (before the Walls expansion below).
 
-## Walls of Worcester roster (verified 2026-11-07, registry expansion pending)
+## Walls of Worcester roster (verified 2026-11-07, registry expansion DONE
+2026-11-07; registry now 19 entries)
 
 - **Marka27 family portrait**: Victor "Marka27" Quiñonez, 2016, Federal
   Plaza Garage, 570 Main St. The three most important women in his life:
@@ -60,14 +61,18 @@ with Historical Worcester M2.
   painted QR code at the Franklin Street end. Replaced Mother Maiden Crone
   (Travieso's first public work, on the wall 10 years); never render both on
   the same wall. Sources: Telegram Oct 24 2026, YWCA.
-- Further roster (registry expansion): Morgan Blair (Mechanics Hall,
-  321 Main), OG Slick + Arlin Graff Bird #6 (Palladium, 261 Main), Askew One
-  + Sydney James (YWCA, 1 Salem), Greg Mike (3 Salem), WRDSMTH (library),
-  Tavar Zawacki (DCU Center, 50 Foster), Ben Johnston (832 Main), TomBob
-  (Jacob Hiatt School, 772 Main), Max Sansing (Chandler Elementary,
-  114 Chandler; Major Taylor tribute), Austin TX (Salem/Franklin, artist
-  attribution to verify: do NOT invent it), The Block Player (Main/Chatham,
-  artist to verify: do NOT invent it). Newer works: You Belong Here (Rinna,
+- Further roster (all registered in the expansion, all unplaced until the
+  downtown geography exists; year 0 means unverified, never invented):
+  Morgan Blair (Mechanics Hall, 321 Main), OG Slick + Arlin Graff Bird #6
+  (Palladium, 261 Main), Askew One + Sydney James (YWCA, 1 Salem; the 2016
+  YWCA works may have been painted over, current state needs
+  reverification), Greg Mike (3 Salem), WRDSMTH (library), Tavar Zawacki
+  (DCU Center, 50 Foster), Ben Johnston (832 Main), TomBob (Jacob Hiatt
+  School, 772 Main), Max Sansing (Chandler Elementary, 114 Chandler; Major
+  Taylor tribute, Historical interaction), Austin TX (Salem/Franklin,
+  artistCount 0: the Jason Eatherly suggestion is NOT recorded as fact),
+  The Block Player (Main/Chatham, artistCount 0, never attributed to
+  POW! WOW! without evidence). Newer works: You Belong Here (Rinna,
   library, 2024); The More I Wonder, The More I Love (Worcester Art Museum,
   2025, interior only: do not place it on a public exterior wall).
 
