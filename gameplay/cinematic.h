@@ -91,8 +91,11 @@ inline constexpr std::array<CinematicDef,3> kCinematicDefs{{
  // chosen at runtime (the ricochet target), so the prompt carries
  // runtimeTarget and the caller sets targetPlayer before begin().
  // Failure can defeat an unprotected character at higher difficulty.
+ // M4 rescue: if the target fails, a second present player (named by the
+ // caller via setRescuePlayer) gets a 45-tick Confirm prompt to interrupt
+ // the boss; a successful rescue mitigates the failure to non-lethal.
  {"poltriumph","golden_chicken","phase_2_to_3","poltriumph_rebound",
-  {{QteAction::Dodge,-1,60,0,true}},1,
+  {{QteAction::Dodge,-1,60,0,true},{QteAction::Confirm,-1,45,0,false,true}},2,
   "poltriumph_crash","poltriumph_impact","begin_poltriumph_combat",true},
 }};
 inline const CinematicDef* cinematicDefById(const char* id) {
@@ -139,6 +142,8 @@ inline bool validCinematicRegistry() {
    const auto& pr=d.prompts[static_cast<std::size_t>(p)];
    if(pr.windowTicks<kQteMinWindowTicks || pr.windowTicks>kQteMaxWindowTicks) return false;
    if(pr.action==QteAction::HoldRelease && pr.holdTicks>=pr.windowTicks) return false;
+   if(pr.rescueOnly && p==0) return false; // a rescue needs a previous prompt to rescue from
+   if(pr.rescueOnly && pr.targetPlayer!=-1) return false; // the def leaves the rescuer as the -1 placeholder; the caller names them
   }
   // The tutorial cinematic (opening entrance) is never lethal.
   if(std::strcmp(d.trigger,"opening_entrance")==0 && d.lethalOnFailure) return false;

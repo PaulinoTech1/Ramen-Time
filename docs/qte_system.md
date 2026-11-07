@@ -16,8 +16,8 @@ the consequence exactly once from that outcome.
 - `app/src/main/java/com/ramentime/game/controllers/GameActivity.java` —
   the HUD prompt with the configured button label (`cineHud`,
   `buttonLabel`).
-- Tests: `tests/qte_tests.cpp` (69 checks), `tests/cinematic_tests.cpp`
-  (37 checks), `tests/fourth_egg_tests.cpp` (28 checks).
+- Tests: `tests/qte_tests.cpp` (101 checks), `tests/cinematic_tests.cpp`
+  (38 checks), `tests/fourth_egg_tests.cpp` (28 checks).
 
 ## State machine (Section 11)
 
@@ -83,10 +83,24 @@ is a legal window. `QteSequence::begin` rejects out-of-range windows.
 - Group prompt (`targetPlayer` -1): every present player resolves
   independently; the prompt waits for all of them or the deadline.
   Per-player results are kept (`results[i]`).
-- Rescue: not yet implemented (M4). The definitions carry the data;
-  the runner support lands with M4.
+- Rescue (M4): a prompt marked `rescueOnly` runs only after the previous
+  TARGETED prompt failed, only when a rescuer is named with
+  `setRescuePlayer` (a living present player other than the target; the
+  caller picks, since Session knows positions and health), never after a
+  disconnect timeout, and never for a group failure. The rescue prompt is
+  an ordinary prompt (fresh-press, disconnect, and pause rules apply) and
+  its target is the rescuer only. A rescue that succeeds MITIGATES the
+  failure: the caller applies the non-lethal outcome, but the failure is
+  not erased (`anyFailure` stays true, `succeeded()` stays false).
+  The named rescuer survives `begin()` (it is caller configuration, not
+  sequence state). The Poltriumph cinematic carries the first rescue
+  prompt (a 45-tick Confirm for a second player after the ricochet dodge).
 - Defeat handling: a failed QTE never kills the party; consequences are
-  per-player (M3: 20 damage to the failing player only).
+  per-player (M3: 20 damage to the failing player only), and a successful
+  rescue converts a lethal failure to the mitigated outcome. The QTE
+  never applies damage itself; the caller applies the consequence exactly
+  once from the outcome (`failed()`, `rescueSucceeded`,
+  `disconnectTimeout`).
 
 ## Save / resume boundary (Section 37)
 

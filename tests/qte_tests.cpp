@@ -209,6 +209,87 @@ int main() {
   int steps=0; while(!q.finished && steps<qteMaxTicks(q)+10) { q.step(idle(),1); ++steps; }
   require(q.finished && steps<=qteMaxTicks(q),"an unanswered five-prompt sequence terminates within its bound");
  }
+ // --- Cooperative rescue (M4, Section 12) ---
+ // A targeted Dodge for Player 2, then a rescue Confirm for Player 3.
+ {
+  QteSequence q; QtePrompt ps[2]={{QteAction::Dodge,1,60,0,false,false},{QteAction::Confirm,-1,45,0,false,true}};
+  q.setRescuePlayer(2);
+  require(q.begin(ps,2),"a sequence with a rescue prompt begins");
+  runTo(q,QteState::AwaitingInput,15);
+  runToFinish(q,15); // no input: the target fails at the deadline
+  require(q.failed() && q.rescueAttempted,"a targeted failure triggers the rescue prompt");
+  require(q.rescueSucceeded==false,"an unanswered rescue does not succeed");
+  // The rescue ran and failed: the original failure stands.
+  require(q.anyFailure,"the target's failure stands after a failed rescue");
+ }
+ {
+  // The rescuer succeeds: the failure is mitigated, not erased.
+  QteSequence q; QtePrompt ps[2]={{QteAction::Dodge,1,60,0,false,false},{QteAction::Confirm,-1,45,0,false,true}};
+  q.setRescuePlayer(2);
+  q.begin(ps,2); runTo(q,QteState::AwaitingInput,15);
+  for(int i=0;i<60;i++) q.step(idle(),15); // the target fails at the deadline
+  require(q.state==QteState::ResultAnimation,"the failed prompt shows its result");
+  runTo(q,QteState::AwaitingInput,15); // the rescue prompt opens for Player 3
+  require(q.current==1 && q.activePrompt().targetPlayer==2,"the rescue prompt targets the named rescuer");
+  auto c=idle(); c[2].interact=true; q.step(c,15);
+  require(q.results[2].success,"the rescuer's Confirm press succeeds");
+  runToFinish(q,15);
+  require(q.rescueSucceeded && q.anyFailure && !q.succeeded(),"a successful rescue mitigates the failure without erasing it");
+ }
+ {
+  // The rescue is skipped when the target succeeds.
+  QteSequence q; QtePrompt ps[2]={{QteAction::Dodge,1,60,0,false,false},{QteAction::Confirm,-1,45,0,false,true}};
+  q.setRescuePlayer(2);
+  q.begin(ps,2); runTo(q,QteState::AwaitingInput,15);
+  auto d=idle(); d[1].dodge=true; q.step(d,15);
+  runToFinish(q,15);
+  require(q.succeeded() && !q.rescueAttempted,"a successful target skips the rescue entirely");
+ }
+ {
+  // The rescue is skipped when no rescuer is named.
+  QteSequence q; QtePrompt ps[2]={{QteAction::Dodge,1,60,0,false,false},{QteAction::Confirm,-1,45,0,false,true}};
+  q.begin(ps,2); runTo(q,QteState::AwaitingInput,15);
+  runToFinish(q,15);
+  require(q.failed() && !q.rescueAttempted,"a targeted failure with no named rescuer skips the rescue");
+ }
+ {
+  // A group failure never triggers a rescue.
+  QteSequence q; QtePrompt ps[2]={{QteAction::Dodge,-1,60,0,false,false},{QteAction::Confirm,-1,45,0,false,true}};
+  q.setRescuePlayer(2);
+  q.begin(ps,2); runTo(q,QteState::AwaitingInput,3);
+  auto d0=idle(); d0[0].dodge=true; q.step(d0,3); // Player 1 dodges, Player 2 does not
+  runToFinish(q,3);
+  require(q.failed() && !q.rescueAttempted,"a group failure never triggers a rescue");
+ }
+ {
+  // No rescue after a disconnect timeout (that failure is already non-lethal).
+  QteSequence q; QtePrompt ps[2]={{QteAction::Dodge,1,60,0,false,false},{QteAction::Confirm,-1,45,0,false,true}};
+  q.setRescuePlayer(2);
+  q.begin(ps,2); runTo(q,QteState::AwaitingInput,15);
+  auto gone=idle(); gone[1].connected=false;
+  for(int i=0;i<kQteDisconnectTimeoutTicks+5;i++) q.step(gone,15);
+  runToFinish(q,15);
+  require(q.disconnectTimeout && !q.rescueAttempted,"a disconnect timeout never triggers a rescue");
+ }
+ {
+  // The failed target's input is ignored during the rescue prompt.
+  QteSequence q; QtePrompt ps[2]={{QteAction::Dodge,1,60,0,false,false},{QteAction::Confirm,-1,45,0,false,true}};
+  q.setRescuePlayer(2);
+  q.begin(ps,2); runTo(q,QteState::AwaitingInput,15);
+  for(int i=0;i<60;i++) q.step(idle(),15); // the target fails
+  runTo(q,QteState::AwaitingInput,15); // the rescue prompt opens
+  auto targetPress=idle(); targetPress[1].interact=true; q.step(targetPress,15);
+  require(!q.results[1].responded,"the failed target cannot resolve the rescue prompt");
+  auto rescuePress=idle(); rescuePress[2].interact=true; q.step(rescuePress,15);
+  require(q.results[2].success,"the rescuer resolves the rescue prompt");
+  runToFinish(q,15);
+  require(q.rescueSucceeded,"the rescue succeeds after the target's ignored press");
+ }
+ {
+  // begin() rejects a rescue-only first prompt.
+  QteSequence q; QtePrompt bad{QteAction::Confirm,-1,45,0,false,true};
+  require(!q.begin(&bad,1),"a rescue-only first prompt is rejected");
+ }
  std::cout<<"qte tests: "<<checks<<" checks passed\n";
  return 0;
 }

@@ -38,7 +38,8 @@ int main() {
   const auto* d=cinematicDefById("poltriumph");
   require(d!=nullptr,"the Poltriumph cinematic exists");
   require(std::string(d->trigger)=="phase_2_to_3","the Poltriumph cinematic triggers on phase 2 -> 3");
-  require(d->promptCount==1 && d->prompts[0].runtimeTarget,"the Poltriumph prompt targets the ricochet victim at runtime");
+  require(d->promptCount==2 && d->prompts[0].runtimeTarget,"the Poltriumph prompt targets the ricochet victim at runtime");
+  require(d->prompts[1].rescueOnly && d->prompts[1].action==QteAction::Confirm && d->prompts[1].windowTicks==45,"the Poltriumph cinematic has a 45-tick rescue Confirm for a second player (M4)");
   require(d->lethalOnFailure,"the Poltriumph impact can defeat an unprotected character");
  }
  // --- No Susano cinematic exists yet ---

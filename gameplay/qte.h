@@ -19,6 +19,13 @@
 //   - Pause freezes everything: step() with paused=true advances nothing.
 //   - A sequence always terminates: every prompt ends at its deadline,
 //     and the state machine always reaches ReturnToGameplay.
+// Cooperative rescue (M4, Section 12): a prompt marked rescueOnly runs
+// only after the previous TARGETED prompt failed, only when a rescuer is
+// named (setRescuePlayer), never after a disconnect timeout, and never
+// for a group failure. A rescue that succeeds MITIGATES the failure (the
+// caller applies the non-lethal outcome); it does not erase it:
+// anyFailure stays true and succeeded() stays false. The rescue prompt
+// is an ordinary prompt (fresh-press, disconnect, and pause rules apply).
 // QTE state is TRANSIENT and is never persisted. If the game is saved
 // mid-cinematic, the cinematic restarts from its trigger boundary on
 // load (a phase transition re-arms; the opening entrance re-triggers).
@@ -50,6 +57,7 @@ struct QtePrompt {
  int windowTicks{60}; // deadline once the prompt is visible
  int holdTicks{0}; // HoldRelease: ticks the hold must be maintained before release
  bool runtimeTarget{}; // the caller sets targetPlayer at trigger time (e.g. Poltriumph's ricochet target)
+ bool rescueOnly{}; // M4: this prompt only runs as a rescue after the previous targeted prompt failed (see QteSequence)
 };
 struct QtePlayerResult {
  bool responded{}; // this player resolved the active prompt (success or failure)
@@ -75,6 +83,22 @@ struct QteSequence {
  bool anyFailure{};
  bool disconnectTimeout{};
  bool finished{};
+ // M4 cooperative rescue: the player who may attempt a rescue if a
+ // targeted prompt fails. Set with setRescuePlayer before begin(), or
+ // while the sequence runs before the rescue prompt starts. -1 clears
+ // (no rescue). The rescuer must be a living present player other than
+ // the target; the caller picks (Session knows positions and health).
+ // A rescue that succeeds MITIGATES the failure (the caller applies the
+ // non-lethal outcome); it does not erase it: anyFailure stays true and
+ // succeeded() stays false. The rescue never runs after a disconnect
+ // timeout (that failure is already non-lethal) and never runs for a
+ // group prompt failure (each player resolves independently).
+ int rescuePlayer{-1};
+ bool rescueAttempted{};
+ bool rescueSucceeded{};
+ unsigned lastPresence{}; // presence mask from the latest step()
+ // The player who may attempt a rescue (0-3); -1 clears.
+ void setRescuePlayer(int player) { rescuePlayer=(player>=0 && player<4)?player:-1; }
  void reset() { *this=QteSequence{}; }
  bool active() const { return state!=QteState::Inactive && !finished; }
  const QtePrompt& activePrompt() const { return prompts[static_cast<std::size_t>(current)]; }
@@ -97,6 +121,7 @@ struct QteSequence {
  // cinematic prelude (the market goes quiet, the chicken arrives).
  bool begin(const QtePrompt* ps,int n,bool skipPrelude=false) {
   if(n<1 || n>5 || ps==nullptr) return false;
+  if(ps[0].rescueOnly) return false; // a rescue needs a previous prompt to rescue from
   for(int i=0;i<n;i++) {
    if(ps[static_cast<std::size_t>(i)].windowTicks<kQteMinWindowTicks || ps[static_cast<std::size_t>(i)].windowTicks>kQteMaxWindowTicks) return false;
    if(ps[static_cast<std::size_t>(i)].action==QteAction::HoldRelease && ps[static_cast<std::size_t>(i)].holdTicks>=ps[static_cast<std::size_t>(i)].windowTicks) return false;
@@ -104,7 +129,11 @@ struct QteSequence {
    if(!ps[static_cast<std::size_t>(i)].runtimeTarget && ps[static_cast<std::size_t>(i)].targetPlayer<-1) return false;
    if(ps[static_cast<std::size_t>(i)].targetPlayer>3) return false;
   }
+  // The named rescuer is caller configuration (set with setRescuePlayer),
+  // not sequence state, so it survives the reset that begin() performs.
+  const int namedRescue=rescuePlayer;
   reset();
+  rescuePlayer=namedRescue;
   for(int i=0;i<n;i++) prompts[static_cast<std::size_t>(i)]=ps[static_cast<std::size_t>(i)];
   promptCount=n;
   state=skipPrelude?QteState::PromptPreparation:QteState::CinematicStart;
@@ -113,6 +142,7 @@ struct QteSequence {
  void step(const std::array<Input,4>& in,unsigned presence,bool paused=false) {
   if(state==QteState::Inactive || finished || paused) return;
   presence&=15u;
+  lastPresence=presence;
   ++stateTicks;
   switch(state) {
    case QteState::CinematicStart:
@@ -165,10 +195,27 @@ struct QteSequence {
    }
    case QteState::ResultAnimation:
     if(stateTicks>=kQteResultAnimationTicks) {
-     if(current+1<promptCount) {
-      ++current; state=QteState::PromptPreparation; stateTicks=0; // the camera is already placed; next prompt follows directly
-     } else {
+     // Did the just-finished prompt fail? results[] still holds it.
+     // A rescue prompt that just succeeded mitigates the earlier failure.
+     const bool justFailed=promptFailed(current);
+     if(prompts[static_cast<std::size_t>(current)].rescueOnly && !justFailed) rescueSucceeded=true;
+     // Advance past rescue-only prompts that should not run. A rescue
+     // runs only when the just-finished prompt was a targeted prompt
+     // that failed (not a group failure, not a disconnect timeout, not
+     // a rescue prompt itself failing) and a rescuer is named.
+     const bool justTargeted=prompts[static_cast<std::size_t>(current)].targetPlayer>=0;
+     const bool justWasRescue=prompts[static_cast<std::size_t>(current)].rescueOnly;
+     int next=current+1;
+     while(next<promptCount && prompts[static_cast<std::size_t>(next)].rescueOnly) {
+      if(justFailed && justTargeted && !justWasRescue && !disconnectTimeout && rescuePlayer>=0) break; // the rescue runs
+      ++next; // skip this rescue prompt
+     }
+     if(next>=promptCount) {
       state=QteState::ReturnToGameplay; stateTicks=0;
+     } else {
+      current=next;
+      if(prompts[static_cast<std::size_t>(current)].rescueOnly) { prompts[static_cast<std::size_t>(current)].targetPlayer=rescuePlayer; rescueAttempted=true; }
+      state=QteState::PromptPreparation; stateTicks=0; // the camera is already placed; next prompt follows directly
      }
     }
     return;
@@ -198,6 +245,14 @@ struct QteSequence {
  static bool isTarget(int player,const QtePrompt& pr,unsigned presence) {
   if((presence&(1u<<static_cast<unsigned>(player)))==0) return false;
   return pr.targetPlayer<0 || pr.targetPlayer==player;
+ }
+ // Whether the prompt at idx failed, from its recorded per-player
+ // results (results[] still holds the just-finished prompt when the
+ // ResultAnimation transition runs). Uses the latest presence mask.
+ bool promptFailed(int idx) const {
+  const auto& pr=prompts[static_cast<std::size_t>(idx)];
+  for(unsigned i=0;i<4;i++) if(isTarget(static_cast<int>(i),pr,lastPresence) && !results[i].success) return true;
+  return false;
  }
  // One player's input for one tick of the active prompt. A fresh press of
  // the required action succeeds; a fresh press of any other prompt action
