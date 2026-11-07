@@ -101,6 +101,33 @@ int main() {
   auto talk3=idle(); talk3[0].interact=true; s.step(talk3,15);
   require(s.missRamen.interactionsThisVisit==2,"examining from Betty's side does not advance the diner sequence");
  }
+ // --- Miss Ramen interior: the open door admits the party (M4) ---
+ {
+  Session s; exploreIn(s,AreaId::SouthbridgeStreet);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the diner
+  // Before the exterior sequence is complete, Square examines, not enters.
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.missRamen.interactionsThisVisit==1 && s.missInterior.interactionsThisVisit==0,"an unfinished exterior examines instead of entering");
+  require(s.ambientText.find("1948")!=std::string::npos,"the first press still shows the exterior");
+  // Finish the exterior sequence (four more examines).
+  for(int e=0;e<4;e++) {
+   for(int i=0;i<250;i++) s.step(idle(),15);
+   auto t=idle(); t[0].interact=true; s.step(t,15);
+  }
+  require(s.missRamen.sequenceComplete,"five examines complete the exterior sequence");
+  // The next Square press steps inside: beat 0, the counter.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto enter=idle(); enter[0].interact=true; s.step(enter,15);
+  require(s.missInterior.interactionsThisVisit==1,"entering Miss Ramen registers an interior interaction");
+  require(s.missRamen.interactionsThisVisit==5,"entering does not advance the exterior sequence");
+  require(s.ambientText.find("counter")!=std::string::npos,"the first interior beat names the counter");
+  // A second interior press (after the first finishes) shows the menu.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto menu=idle(); menu[0].interact=true; s.step(menu,15);
+  require(s.missInterior.interactionsThisVisit==2,"a second interior press continues the sequence");
+  require(s.ambientText.find("#812")!=std::string::npos,"the second interior beat names the house bowl #812");
+ }
  // --- Technocopia: discovery and rewards grant exactly once ---
  {
   Session s; exploreIn(s,AreaId::TechnocopiaResearch);
@@ -149,6 +176,10 @@ int main() {
   const auto ms=saveMissRamenExterior(s.missRamen);
   require(s.restoreMissRamen(ms),"RTMISSRAMEN restores");
   require(!s.restoreMissRamen("RTMISSRAMEN 2 0\n0"),"a wrong-version Miss Ramen record is rejected");
+  s.beginMissInteriorRestore(); require(s.missInterior.totalInteractions==0,"beginMissInteriorRestore resets the Miss Ramen interior");
+  const auto mi=saveMissRamenInterior(s.missInterior);
+  require(s.restoreMissInterior(mi),"RTMISSIN restores");
+  require(!s.restoreMissInterior("RTMISSIN 2 0\n0"),"a wrong-version Miss Ramen interior record is rejected");
   s.beginNpcRestore(); require(s.npcs.npcs[0].rel.familiarity==0,"beginNpcRestore resets the roster");
   const auto ns=saveNpcRoster(s.npcs);
   require(s.restoreNpcs(ns),"RTNPC restores");

@@ -20,6 +20,7 @@
 #include "stuggle_brother.h"
 #include "turtle_boy.h"
 #include "miss_ramen_exterior.h"
+#include "miss_ramen_interior.h"
 #include "broth_walkers.h"
 #include "worcester_npcs.h"
 #include "npc_memory.h"
@@ -119,6 +120,7 @@ struct Session {
  StuggleBrother stuggle{};
  TurtleBoy turtle{};
  MissRamenExterior missRamen{};
+ MissRamenInterior missInterior{};
  // Broth Walkers: the rare ambient Dead City filming-location encounter.
  // Steps with exploration; one shared event for the whole party.
  BrothWalkers brothWalkers{};
@@ -428,6 +430,8 @@ struct Session {
  bool restoreTurtle(const std::string& text) { TurtleBoy t; if(!loadTurtleBoy(text,t)) return false; turtle=t; return true; }
  void beginMissRamenRestore() { missRamen=MissRamenExterior{}; }
  bool restoreMissRamen(const std::string& text) { MissRamenExterior m; if(!loadMissRamenExterior(text,m)) return false; missRamen=m; return true; }
+ void beginMissInteriorRestore() { missInterior=MissRamenInterior{}; }
+ bool restoreMissInterior(const std::string& text) { MissRamenInterior m; if(!loadMissRamenInterior(text,m)) return false; missInterior=m; return true; }
  void beginBrothWalkersRestore() { brothWalkers=BrothWalkers{}; }
  bool restoreBrothWalkers(const std::string& text) { BrothWalkers b; if(!loadBrothWalkers(text,b)) return false; brothWalkers=b; return true; }
  void beginNpcRestore() { npcs=NpcRoster{}; }
@@ -712,6 +716,7 @@ struct Session {
    npcs.step(clock,world.area);
    turtle.stepInteraction();
    missRamen.stepInteraction();
+   missInterior.stepInteraction();
    // Broth Walkers step with exploration. Leaving the event district
    // resolves the encounter offscreen; entering an eligible district
    // rolls the rare spawn once per visit. Blocked during cinematics,
@@ -802,12 +807,19 @@ struct Session {
      ambientText=turtle.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;
     }
-    // Miss Ramen exterior (Historical Worcester M3): Square near the diner
-    // examines the outside, one verified feature per examine. The interior
-    // is not wired here; entering arrives in M4.
+    // Miss Ramen (Historical Worcester M3/M4): Square near the diner
+    // examines the outside until the exterior sequence is complete; the
+    // open door then admits the party to the interior, one beat per
+    // press. The interior is game fiction (counter, stools, menu, cook);
+    // only the car itself is a verified fact.
     if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i)) {
-     missRamen.interact(static_cast<int>(i),world.visits[7],presence);
-     ambientText=missRamen.text(presence); ambientTextTicks=240;
+     if(missRamen.sequenceComplete) {
+      missInterior.interact(static_cast<int>(i),world.visits[7],presence);
+      ambientText=missInterior.text(presence); ambientTextTicks=240;
+     } else {
+      missRamen.interact(static_cast<int>(i),world.visits[7],presence);
+      ambientText=missRamen.text(presence); ambientTextTicks=240;
+     }
      world.requireRelease(); return;
     }
     // Broth Walkers (Dead City filming-location encounter): Square near

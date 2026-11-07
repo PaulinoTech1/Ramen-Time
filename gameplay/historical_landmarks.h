@@ -31,7 +31,7 @@ struct HistoricalLandmark {
 inline constexpr std::array<HistoricalLandmark,2> kHistoricalLandmarks{{
  {"miss_worcester_diner","Miss Worcester Diner","Miss Ramen","302 Southbridge Street, Worcester, Massachusetts","mid_20th_century",
   "Built in 1948 by the Worcester Lunch Car Company as diner #812, delivered June 14, 1948; listed on the National Register of Historic Places in 2003; the company used it as a showroom diner across the street from its factory.",
-  {"serves ramen","fictional staff and menu","in-game name Miss Ramen"},3,
+  {"serves ramen","fictional staff and menu","fictional interior layout","in-game name Miss Ramen"},4,
   HistoricalVerification::SourceVerified,
   "U.S. National Register of Historic Places ref 03001178; Miss Worcester Diner (Wikipedia). Verified 2026-11-07."},
  {"hurricane_bettys","Hurricane Betty's","Hurricane Betty's","350 Southbridge Street, Worcester, Massachusetts","contemporary",

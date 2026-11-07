@@ -79,10 +79,30 @@ import it into the game.
   tests/miss_ramen_exterior_tests.cpp; Session integration covers the
   routing, the sequence, the Betty's-side non-trigger, and the RTMISSRAMEN
   round-trip. Regression 65/65 green, checksum 2739.
+- M4 (Miss Ramen interior) DONE 2026-11-07. The door now opens: once the
+  exterior sequence is complete, Square near the diner steps inside for
+  one interior beat per press during a visit, same Turtle Boy pattern (5
+  steps, multiplayer companion line at step 2, 240-tick interaction,
+  per-visit reset). gameplay/miss_ramen_interior.h holds the beats (step
+  inside to the counter, the menu board with the house bowl #812, take a
+  stool, order the house bowl, finish and step back outside). The interior
+  is GAME FICTION (counter, stools, menu, cook, house bowls); only the car
+  itself is a verified fact, and the registry now lists "fictional
+  interior layout" among the Miss Ramen fictional changes. No reward, no
+  achievement, no quest; no invented dated historical claim (the cook's
+  bowl "tastes like the car has been serving it for decades", not "since
+  1948"). Entry is gated in Session on missRamen.sequenceComplete; before
+  that, Square still examines the exterior. worldText says "Square to
+  enter Miss Ramen." once the exterior is complete and "Square to examine
+  it." before. Persistence is RTMISSIN 1, wired through JNI and
+  GameActivity like RTMISSRAMEN (UNVERIFIED on device). New suite
+  tests/miss_ramen_interior_tests.cpp; Session integration covers the
+  gate, the entry, the first two beats, and the RTMISSIN round-trip.
+  Regression 68/68 green, checksum 2739.
 
 ## Not yet built
 
-M4 Miss Ramen interior (the "Square to enter" interaction is NOT wired yet; M3 only examines the outside), M5 Hurricane
+M5 Hurricane
 Betty's exterior/interior, M6 local NPCs, M7 historical Easter eggs,
 M8 street connectivity, M9 Worcester Common, M10 Union Station,
 M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,
