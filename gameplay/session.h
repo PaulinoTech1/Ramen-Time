@@ -20,6 +20,7 @@
 #include "stuggle_brother.h"
 #include "turtle_boy.h"
 #include "miss_ramen_exterior.h"
+#include "broth_walkers.h"
 #include "worcester_npcs.h"
 #include "technocopia.h"
 #include "boss_progress.h"
@@ -117,6 +118,9 @@ struct Session {
  StuggleBrother stuggle{};
  TurtleBoy turtle{};
  MissRamenExterior missRamen{};
+ // Broth Walkers: the rare ambient Dead City filming-location encounter.
+ // Steps with exploration; one shared event for the whole party.
+ BrothWalkers brothWalkers{};
  NpcRoster npcs{};
  Technocopia technocopia{};
  BossProgress bossProgress{};
@@ -416,6 +420,8 @@ struct Session {
  bool restoreTurtle(const std::string& text) { TurtleBoy t; if(!loadTurtleBoy(text,t)) return false; turtle=t; return true; }
  void beginMissRamenRestore() { missRamen=MissRamenExterior{}; }
  bool restoreMissRamen(const std::string& text) { MissRamenExterior m; if(!loadMissRamenExterior(text,m)) return false; missRamen=m; return true; }
+ void beginBrothWalkersRestore() { brothWalkers=BrothWalkers{}; }
+ bool restoreBrothWalkers(const std::string& text) { BrothWalkers b; if(!loadBrothWalkers(text,b)) return false; brothWalkers=b; return true; }
  void beginNpcRestore() { npcs=NpcRoster{}; }
  bool restoreNpcs(const std::string& text) { NpcRoster r; if(!loadNpcRoster(text,r)) return false; npcs=r; return true; }
  void beginTechnocopiaRestore() { technocopia=Technocopia{}; }
@@ -616,6 +622,14 @@ struct Session {
    npcs.step(clock,world.area);
    turtle.stepInteraction();
    missRamen.stepInteraction();
+   // Broth Walkers step with exploration. Leaving the event district
+   // resolves the encounter offscreen; entering an eligible district
+   // rolls the rare spawn once per visit. Blocked during cinematics,
+   // regional fights, chats, and the winter modal.
+   if(brothWalkers.active() && world.area!=brothWalkers.district) brothWalkers.leaveDistrict();
+   brothWalkers.step(world.walkers,presence);
+   brothWalkers.stepInteraction();
+   if(brothWalkers.maybeSpawn(world.area,clock.day,world.visits[static_cast<std::size_t>(world.area)],cinematicDef!=nullptr || regional.has_value() || chats.active() || winter.modalActive())) { ambientText=brothWalkers.text(presence); ambientTextTicks=240; }
    if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
    if(world.area==AreaId::KelleySquare) {
     StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
@@ -686,6 +700,14 @@ struct Session {
     if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i)) {
      missRamen.interact(static_cast<int>(i),world.visits[7],presence);
      ambientText=missRamen.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Broth Walkers (Dead City filming-location encounter): Square near
+    // a shuffling walker starts the interaction. Boss triggers stay
+    // first; the walker never interrupts a fight.
+    if(brothWalkers.nearWalker(world.walkers,i)) {
+     brothWalkers.interact(static_cast<int>(i),presence);
+     ambientText=brothWalkers.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     const NpcId near=npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);

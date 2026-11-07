@@ -55,6 +55,14 @@ int main() {
   require(near(s.distance,39),"the Market-to-Southbridge route is 39 units");
   require(near(s.walkSeconds,39/2.4f,0.01f),"walking 39 units takes 39/2.4 seconds");
   require(near(s.scooterSeconds,39/4.8f,0.01f),"a scooter halves the Southbridge walk");
+  // Norwich Street (Broth Walkers): west of Worcester Common.
+  require(mapEdge(AreaId::WorcesterCommon,AreaId::NorwichStreet,e) && near(e,13),"Worcester Common and Norwich Street are joined by an outdoor edge (13 units)");
+  require(!mapEdge(AreaId::Market,AreaId::NorwichStreet,e),"Market and Norwich Street are not directly joined");
+  const auto n=mapRoute(AreaId::Market,AreaId::NorwichStreet);
+  require(n.path.size()==4 && n.path[1]==AreaId::PortlandStreet && n.path[2]==AreaId::WorcesterCommon && n.path[3]==AreaId::NorwichStreet,"the Market-to-Norwich route goes via Portland Street and the Common");
+  require(near(n.distance,39),"the Market-to-Norwich route is 39 units");
+  const auto ns=mapRoute(AreaId::NorwichStreet,AreaId::SouthbridgeStreet);
+  require(ns.path.size()==7 && near(ns.distance,78),"the Norwich-to-Southbridge route crosses the whole chain: 78 units");
  }
  // --- Discovery: unvisited areas hide their names; undiscovered bosses hide entirely; Susano hides ---
  {

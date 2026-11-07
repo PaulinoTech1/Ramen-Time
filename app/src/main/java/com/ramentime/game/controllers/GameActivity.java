@@ -37,7 +37,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile byte[] restoredMeal,restoredStory,restoredCat,restoredWeather,restoredWorld,restoredWinter,restoredFortune,restoredChats,restoredQuests,restoredHospital;
  private volatile byte[] restoredProgress;
  private volatile byte[] restoredLevels,restoredLoadouts,restoredMastery;
- private volatile byte[] restoredClock,restoredStuggle,restoredTurtle,restoredMissRamen,restoredNpcs,restoredTechnocopia,restoredBoss,restoredDomain;
+ private volatile byte[] restoredClock,restoredStuggle,restoredTurtle,restoredMissRamen,restoredBrothWalkers,restoredNpcs,restoredTechnocopia,restoredBoss,restoredDomain;
  private volatile boolean openSoyRequested,inSoy;
  private volatile boolean openBowlBuilderRequested,inBuilder,inChallenge;
  private native void beginProgressRestore();
@@ -65,6 +65,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void beginMissRamenRestore();
  private native byte[] saveMissRamen();
  private native boolean restoreMissRamen(byte[] record);
+ private native void beginBrothWalkersRestore();
+ private native byte[] saveBrothWalkers();
+ private native boolean restoreBrothWalkers(byte[] record);
  private native void beginNpcRestore();
  private native byte[] saveNpcs();
  private native boolean restoreNpcs(byte[] record);
@@ -199,6 +202,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(restoredTurtle==null) { try { String record=checkpoint.getString("turtle",null); if(record!=null) restoredTurtle=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredTurtle=null; } }
   restoredMissRamen=saved!=null?saved.getByteArray("missRamen"):null;
   if(restoredMissRamen==null) { try { String record=checkpoint.getString("missRamen",null); if(record!=null) restoredMissRamen=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredMissRamen=null; } }
+  restoredBrothWalkers=saved!=null?saved.getByteArray("brothWalkers"):null;
+  if(restoredBrothWalkers==null) { try { String record=checkpoint.getString("brothWalkers",null); if(record!=null) restoredBrothWalkers=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredBrothWalkers=null; } }
   restoredNpcs=saved!=null?saved.getByteArray("npcs"):null;
   if(restoredNpcs==null) { try { String record=checkpoint.getString("npcs",null); if(record!=null) restoredNpcs=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredNpcs=null; } }
   restoredTechnocopia=saved!=null?saved.getByteArray("technocopia"):null;
@@ -458,14 +463,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     chargeHeld[p]=triggerValue(p)>=.2f; publish();
    }
    if(down && e.getRepeatCount()==0) {
-    if(e.getKeyCode()==controllers.buttons.get("Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(7); } }
+    if(e.getKeyCode()==controllers.buttons.get("Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(9); } }
     else if(mapOpen()) { // the map is open: D-pad left/right cycles the destination, Dodge or Map closes it (owner only)
-     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT) { mapDest=(mapDest+6)%7; mapDestination(mapDest); hudDirty=true; }
-     else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT) { mapDest=(mapDest+1)%7; mapDestination(mapDest); hudDirty=true; }
-     else if(e.getKeyCode()==controllers.buttons.get("Dodge")) { if(mapToggle(p)) { mapDest=-1; mapDestination(7); hudDirty=true; } }
-     else if(e.getKeyCode()==controllers.buttons.get("Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(7); hudDirty=true; } }
+     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT) { mapDest=(mapDest+8)%9; mapDestination(mapDest); hudDirty=true; }
+     else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT) { mapDest=(mapDest+1)%9; mapDestination(mapDest); hudDirty=true; }
+     else if(e.getKeyCode()==controllers.buttons.get("Dodge")) { if(mapToggle(p)) { mapDest=-1; mapDestination(9); hudDirty=true; } }
+     else if(e.getKeyCode()==controllers.buttons.get("Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(9); hudDirty=true; } }
     }
-    else if(e.getKeyCode()==controllers.buttons.get("Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(7); hudDirty=true; } }
+    else if(e.getKeyCode()==controllers.buttons.get("Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(9); hudDirty=true; } }
     else if(paused) {
      if(pausePanel!=0) { // a panel is open: Cross acts (Settings toggles), Circle closes it
       if(e.getKeyCode()==controllers.buttons.get("Confirm")) { if(pausePanel==3) toggleReducedMotion(); else { pausePanel=0; hudDirty=true; } }
@@ -520,6 +525,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    beginMissRamenRestore();
    if(restoredMissRamen!=null && !restoreMissRamen(restoredMissRamen)) android.util.Log.w("RamenTime","Miss Ramen record rejected; using defaults");
    restoredMissRamen=null;
+   beginBrothWalkersRestore();
+   if(restoredBrothWalkers!=null && !restoreBrothWalkers(restoredBrothWalkers)) android.util.Log.w("RamenTime","Broth Walkers record rejected; using defaults");
+   restoredBrothWalkers=null;
    beginNpcRestore();
    if(restoredNpcs!=null && !restoreNpcs(restoredNpcs)) android.util.Log.w("RamenTime","NPC record rejected; using defaults");
    restoredNpcs=null;
@@ -773,7 +781,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   byte[] clock=restoredClock!=null?restoredClock:resetRequested?null:saveClock(); if(clock!=null) editor.putString("clock",android.util.Base64.encodeToString(clock,android.util.Base64.NO_WRAP));
   byte[] stuggle=restoredStuggle!=null?restoredStuggle:resetRequested?null:saveStuggle(); if(stuggle!=null) editor.putString("stuggle",android.util.Base64.encodeToString(stuggle,android.util.Base64.NO_WRAP));
   byte[] turtle=restoredTurtle!=null?restoredTurtle:resetRequested?null:saveTurtle(); if(turtle!=null) editor.putString("turtle",android.util.Base64.encodeToString(turtle,android.util.Base64.NO_WRAP));
-  byte[] missRamen=restoredMissRamen!=null?restoredMissRamen:resetRequested?null:saveMissRamen(); if(missRamen!=null) editor.putString("missRamen",android.util.Base64.encodeToString(missRamen,android.util.Base64.NO_WRAP));
+  byte[] missRamen=restoredMissRamen!=null?restoredMissRamen:resetRequested?null:saveMissRamen(); if(missRamen!=null) editor.putString("missRamen",android.util.Base64.encodeToString(missRamen,android.util.Base64.NO_WRAP)); byte[] brothWalkers=restoredBrothWalkers!=null?restoredBrothWalkers:resetRequested?null:saveBrothWalkers(); if(brothWalkers!=null) editor.putString("brothWalkers",android.util.Base64.encodeToString(brothWalkers,android.util.Base64.NO_WRAP));
   byte[] npcs=restoredNpcs!=null?restoredNpcs:resetRequested?null:saveNpcs(); if(npcs!=null) editor.putString("npcs",android.util.Base64.encodeToString(npcs,android.util.Base64.NO_WRAP));
   byte[] technocopia=restoredTechnocopia!=null?restoredTechnocopia:resetRequested?null:saveTechnocopia(); if(technocopia!=null) editor.putString("technocopia",android.util.Base64.encodeToString(technocopia,android.util.Base64.NO_WRAP));
   byte[] boss=restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress(); if(boss!=null) editor.putString("boss",android.util.Base64.encodeToString(boss,android.util.Base64.NO_WRAP));
@@ -793,5 +801,5 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override protected void onPause() { if(music!=null) music.active(false); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); persistFight(); } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(music!=null) music.close(); super.onDestroy(); }
- @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels()); out.putByteArray("loadouts",restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts()); out.putByteArray("mastery",restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery()); out.putByteArray("clock",restoredClock!=null?restoredClock:resetRequested?null:saveClock()); out.putByteArray("stuggle",restoredStuggle!=null?restoredStuggle:resetRequested?null:saveStuggle()); out.putByteArray("turtle",restoredTurtle!=null?restoredTurtle:resetRequested?null:saveTurtle()); out.putByteArray("missRamen",restoredMissRamen!=null?restoredMissRamen:resetRequested?null:saveMissRamen()); out.putByteArray("npcs",restoredNpcs!=null?restoredNpcs:resetRequested?null:saveNpcs()); out.putByteArray("technocopia",restoredTechnocopia!=null?restoredTechnocopia:resetRequested?null:saveTechnocopia()); out.putByteArray("boss",restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress()); out.putByteArray("domain",restoredDomain!=null?restoredDomain:resetRequested?null:saveDomain()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
+ @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels()); out.putByteArray("loadouts",restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts()); out.putByteArray("mastery",restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery()); out.putByteArray("clock",restoredClock!=null?restoredClock:resetRequested?null:saveClock()); out.putByteArray("stuggle",restoredStuggle!=null?restoredStuggle:resetRequested?null:saveStuggle()); out.putByteArray("turtle",restoredTurtle!=null?restoredTurtle:resetRequested?null:saveTurtle()); out.putByteArray("missRamen",restoredMissRamen!=null?restoredMissRamen:resetRequested?null:saveMissRamen()); out.putByteArray("brothWalkers",restoredBrothWalkers!=null?restoredBrothWalkers:resetRequested?null:saveBrothWalkers()); out.putByteArray("npcs",restoredNpcs!=null?restoredNpcs:resetRequested?null:saveNpcs()); out.putByteArray("technocopia",restoredTechnocopia!=null?restoredTechnocopia:resetRequested?null:saveTechnocopia()); out.putByteArray("boss",restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress()); out.putByteArray("domain",restoredDomain!=null?restoredDomain:resetRequested?null:saveDomain()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
 }

@@ -51,12 +51,12 @@ inline MapRoute mapRoute(AreaId from,AreaId to) {
  MapRoute route;
  if(from==AreaId::Count || to==AreaId::Count) return route;
  if(from==to) { route.path.push_back(from); return route; }
- std::array<int,8> prev{}; prev.fill(-1);
- std::array<float,8> dist{}; dist.fill(0);
+ std::array<int,9> prev{}; prev.fill(-1);
+ std::array<float,9> dist{}; dist.fill(0);
  std::queue<AreaId> q; q.push(from); prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
  while(!q.empty()) {
   const auto cur=q.front(); q.pop();
-  for(int i=0;i<8;i++) {
+  for(int i=0;i<9;i++) {
    const auto next=static_cast<AreaId>(i);
    if(prev[static_cast<std::size_t>(next)]>=0) continue;
    float d=0; if(!mapEdge(cur,next,d)) continue;
@@ -98,7 +98,7 @@ inline AreaId bossMapArea(BossId id) {
 inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count) {
  std::string out="WORLD MAP (no fast travel; walk or scooter)\n";
  // The outdoor chain west to east, then the Technocopia interiors.
- static constexpr AreaId order[8]={AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
+ static constexpr AreaId order[9]={AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
  for(const auto id:order) {
   const auto& def=kAreas[static_cast<std::size_t>(id)];
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0;
@@ -113,6 +113,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    const auto& bdef=bossDef(bid);
    out+=std::string("    ") + bdef->displayName + (rec.defeated?" (beaten)":" (challenge)") + "\n";
   }
+  if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024). Broth Walkers may shuffle here.\n";
   if(id==AreaId::PortlandStreet) out+="    Technocopia: lobby + Floor 6 (enter from Portland Street)\n";
  }
  if(progress.susanoDiscovered) out+="    The Susano Chicken (hidden arena; discovered)\n";
