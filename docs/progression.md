@@ -141,7 +141,7 @@ order (Shio Tare first, Wood Ear last); eight visits complete the set.
 
 ## What is NOT built
 
-No technique mastery levels (Apprentice to Master is a future layer; the base technique only is defined). No Noodle-category ingredient yet (the catalog reserves the category). No attribute-allocation UI: `allocate()` exists and is host-tested, but no Session method or Bowl Builder path calls it, so a player who levels up earns points they cannot spend in-game (see docs/progression-report.md, Known issues).
+No technique mastery levels (Apprentice to Master is a future layer; the base technique only is defined). No Noodle-category ingredient yet (the catalog reserves the category). Attribute spending was added to the Bowl Builder's fourth section on branch `codex/attribute-points-bowl-builder`. Existing `RTLEVEL 1` records persist the allocated points without a migration. The new integration tests are committed but have not yet run through host or Android compilation in this environment. The prior sprint report describes the state of `main` before this follow-up.
 
 ## Reports (progression spec, Sections 31 and 42)
 
