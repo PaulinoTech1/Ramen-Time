@@ -14,19 +14,30 @@ lifecycle, audio, haptics, UI.
 |---|---|---|
 | XP + quest completion + save | HOST_TESTED | qf_xp_integrity (two bosses, Technocopia level-up, save/reload) |
 | Controller disconnect + charge + pause | HOST_TESTED | qf_input_race (cancel, disconnect, release, pause sequence) |
+| Guard + charge + cancel | HOST_TESTED | qf_input_cancel (deferred release, guard cancel, revive interrupted by cancel) |
 | Save corruption + restore | HOST_TESTED | qf_save_fuzz (RTLEVEL/RTBOSS/RTDOMAIN/RTARENA) |
+| Save migration + restore | HOST_TESTED | qf_cross_system (v1/v5/v6 RTWORLD loads, new areas unvisited, bad versions rejected) |
 | Golden Chicken Phase 2 + performance | HOST_ONLY | qf_perf_checkpoint PERF-04; device BLOCKED |
-| Bowl Builder + text scale + controller nav | HOST_TESTED + OPEN FINDING | qf_accessibility (content passes; 16sp fixed, no scaling = P2) |
+| Bowl Builder + text scale + controller nav | HOST_TESTED | qf_accessibility (content passes; P2 closed in code by D11, device verification owed) |
+| Attack registry + presentation descriptions | HOST_TESTED | qf_attack_coverage (validBossRegistry, enum density 0..19, category/damage bounds); Java attacks[] pinned by the regional_presentation tripwire; C++-authoritative-descriptions refactor queued (MAKE IT WORK section 20) |
+| Map navigation + tenth area | HOST_TESTED | qf_map_navigation (gate chain Market to lake, destination routing, shallows trigger, quiet shallows after victory) |
+| Regional boss + HUD data | HOST_TESTED | qf_cross_system (end-to-end Rail fight: intro, live HUD fields, victory, seal) |
+| Late join + XP | HOST_TESTED | qf_cross_system (presence masks decide who is paid) |
+| Domain + revive | HOST_TESTED | rail_conductor_tests (one press never both revives and spends) + qf_cross_system (a fresh press after the revive spends) |
+| Regional fight + recreation | HOST_TESTED | qf_cross_system (D4 ruling: the fight is not in the save, the attempt restarts, committed progression survives) |
+| Victory + save, no duplicate | HOST_TESTED | qf_cross_system (restoring twice grants nothing twice; defeated bosses refuse) |
+| Level-up + ingredient unlock + equip | HOST_TESTED | qf_cross_system (Ramen.exe to 10 grants Thin Alkaline Noodles; equipping raises egg speed) |
+| Pig mechanics + presentation | HOST_TESTED | qf_cross_system (heat/emulsion advance through Session-driven fights; HUD fields track) + chashu_heat_tests + tonkotsu_emulsion_tests |
+| NPC memory + story progression + restore | HOST_TESTED | qf_cross_system (HelpedRepair recorded by grantTechnocopiaRewards survives save/load) |
+| Susano victory + achievement + world continuation | HOST_TESTED | qf_cross_system (THE FIFTH BOWL, crownless bowl grants all 22 ingredients, exploration continues) |
+| Resize + HUD | HOST_TESTED (host leg) | display_scaling_tests + qf_cross_system scale independence (full arena visible at every quality); the 55-float native snapshot layout is IMPLEMENTED_UNVERIFIED, Pixel only |
 | Combat + multiplayer + cinematics | NOT_STARTED | needs QTE + 4-player cinematic fixtures |
 | Equipment + synergy + boss damage | NOT_STARTED | covered in part by progression/combat suites |
 | Weather + district transition + rendering | NOT_STARTED | indoor rule covered by environment/weather suites; transition FPS is device work |
-| NPC memory + story progression + restore | NOT_STARTED | npc_memory suite covers memory; cross-system restore test owed |
-| Domain Expansion + revival + boss transition | BLOCKED | revival in regionals does not exist yet (Phase 3); Domain/revive share one input |
-| Broth ingredients + technique mastery + level-up | HOST_TESTED (part) | qf_xp_integrity Technocopia leg; full ingredient/mastery matrix owed |
 | Historical discovery + map + save | NOT_STARTED | historical suites cover discovery; cross-system save leg owed |
-| Susano victory + achievement + world continuation | NOT_STARTED | secret_ending suite covers the banner; continuation leg owed |
 | Menu input + controller reassignment + Android resume | NOT_STARTED | device work; host part is qf_input_race |
-| GL context loss + asset reload + world streaming | NOT_STARTED | device work |
+| Casting interruption + local game | BLOCKED | BLOCKED_DEVICE_UNAVAILABLE: no casting infrastructure; DM-09..DM-14 not built |
+| GL context loss + asset reload + world streaming | BLOCKED | BLOCKED_DEVICE_UNAVAILABLE: surface lifecycle is Android-only |
 
 ## Invariants (nonnegotiable)
 
@@ -46,8 +57,10 @@ no progression bypass (gates are record-checked, not flag-checked)
 
 ## State-machine transitions under test
 
-COMBAT -> VICTORY (qf_xp_integrity), COMBAT -> PARTY WIPE (existing boss
-suites), EXPLORATION -> BOSS ENCOUNTER (regional world tests), SAVE ->
-RESTORE (qf_save_fuzz), LEVEL UP -> REWARD GRANT (qf_xp_integrity),
-BOSS DEFEATED -> SEAL AWARDED (qf_xp_integrity). PAUSED -> BACKGROUND ->
-RESUME and GL CONTEXT LOSS are device work, BLOCKED_DEVICE_UNAVAILABLE.
+COMBAT -> VICTORY (qf_xp_integrity, qf_cross_system), COMBAT -> PARTY WIPE
+(existing boss suites), EXPLORATION -> BOSS ENCOUNTER (regional world tests,
+qf_map_navigation), SAVE -> RESTORE (qf_save_fuzz, qf_cross_system migration),
+LEVEL UP -> REWARD GRANT (qf_xp_integrity, qf_cross_system equip leg),
+BOSS DEFEATED -> SEAL AWARDED (qf_xp_integrity, qf_cross_system). PAUSED ->
+BACKGROUND -> RESUME and GL CONTEXT LOSS are device work,
+BLOCKED_DEVICE_UNAVAILABLE.

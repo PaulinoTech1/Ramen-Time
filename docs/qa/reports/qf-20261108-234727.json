@@ -1,0 +1,209 @@
+{
+  "schema_version": 2,
+  "framework": "RAMEN TIME QUALITY FORTRESS",
+  "generated_utc": "2026-11-08T23:47:18.292488+00:00",
+  "build": {
+    "commit": "20d8c1c52a656584942020bcf75355d100fe3790",
+    "commit_source": "sync-file",
+    "dirty": null,
+    "commit_note": "no local .git; base_commit is the last pushed commit and dirty status is unavailable, not assumed clean",
+    "host": "HOST_ONLY"
+  },
+  "environment": {
+    "device": "BLOCKED_DEVICE_UNAVAILABLE",
+    "device_reason": "no adb or Pixel attached to this VM; hardware checkpoints are not run, not passed"
+  },
+  "host_tests": [
+    {
+      "suite": "qf_xp_integrity",
+      "status": "PASS",
+      "open_findings": [
+        {
+          "suite": "qf_xp_integrity",
+          "severity": "P1",
+          "text": "player 1 personal first Kettle clear paid halved 50 XP (level 1, xp 50) (per-character first-clear ledger missing)"
+        }
+      ],
+      "output_tail": [
+        "\tqf_xp_integrity",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_input_race",
+      "status": "PASS",
+      "open_findings": [],
+      "output_tail": [
+        "\tqf_input_race",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_save_fuzz",
+      "status": "PASS",
+      "open_findings": [],
+      "output_tail": [
+        "\tqf_save_fuzz",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_perf_checkpoint",
+      "status": "PASS",
+      "open_findings": [],
+      "output_tail": [
+        "\tqf_perf_checkpoint",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_accessibility",
+      "status": "PASS",
+      "open_findings": [],
+      "output_tail": [
+        "\tqf_accessibility",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_input_cancel",
+      "status": "PASS",
+      "open_findings": [],
+      "output_tail": [
+        "\tqf_input_cancel",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_attack_coverage",
+      "status": "PASS",
+      "open_findings": [],
+      "output_tail": [
+        "\tqf_attack_coverage",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_map_navigation",
+      "status": "PASS",
+      "open_findings": [],
+      "output_tail": [
+        "\tqf_map_navigation",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_cross_system",
+      "status": "PASS",
+      "open_findings": [],
+      "output_tail": [
+        "\tqf_cross_system",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    }
+  ],
+  "static_audits": [
+    {
+      "id": "a11y-pause-marker",
+      "description": "pause menu selection has a non-color marker",
+      "file": "app/src/main/java/com/ramentime/game/controllers/GameActivity.java",
+      "severity": "P2",
+      "status": "PASS"
+    },
+    {
+      "id": "a11y-hud-16sp",
+      "description": "HUD text size comes from the UI-scale function (default 16sp)",
+      "file": "app/src/main/java/com/ramentime/game/controllers/GameActivity.java",
+      "severity": "P2",
+      "status": "PASS"
+    },
+    {
+      "id": "a11y-text-scaling",
+      "description": "a user text-scaling control exists",
+      "file": "app/src/main/java/com/ramentime/game/controllers/GameActivity.java",
+      "severity": "P2",
+      "status": "PASS"
+    },
+    {
+      "id": "race-cancel-on-pause",
+      "description": "pause cancels held controls",
+      "file": "app/src/main/java/com/ramentime/game/controllers/GameActivity.java",
+      "severity": "P1",
+      "status": "PASS"
+    },
+    {
+      "id": "race-cancel-on-focus-loss",
+      "description": "focus loss cancels held controls",
+      "file": "app/src/main/java/com/ramentime/game/controllers/GameActivity.java",
+      "severity": "P1",
+      "status": "PASS"
+    },
+    {
+      "id": "save-blackhole-bound",
+      "description": "RTARENA validator accepts BlackHole (attack 19)",
+      "file": "gameplay/checkpoint.h",
+      "severity": "P0",
+      "status": "PASS"
+    }
+  ],
+  "open_findings": [
+    {
+      "suite": "qf_xp_integrity",
+      "severity": "P1",
+      "text": "player 1 personal first Kettle clear paid halved 50 XP (level 1, xp 50) (per-character first-clear ledger missing)"
+    }
+  ],
+  "blocked": [
+    {
+      "suite": "qf_cross_system",
+      "text": "casting interruption + local game (BLOCKED_DEVICE_UNAVAILABLE: no casting infrastructure exists; DM-09..DM-14 not built)"
+    },
+    {
+      "suite": "qf_cross_system",
+      "text": "GL context loss + asset reload (BLOCKED_DEVICE_UNAVAILABLE: surface lifecycle is Android-only)"
+    }
+  ],
+  "full_regression": {
+    "status": "PASS",
+    "output_tail": [
+      "HOST_ONLY,world_traversal_100k,repeat=5,ticks=100000,elapsed_ms=12.139297,us_per_tick=0.121393,digest=104968",
+      "HOST_ONLY_SUMMARY,world_traversal_100k,ticks=100000,repeats=5,min_ms=12.139297,median_ms=12.246719,max_ms=12.466318",
+      "HOST_ONLY,cooperative_arena_60k,repeat=1,ticks=60000,elapsed_ms=68.801050,us_per_tick=1.146684,digest=3308",
+      "HOST_ONLY,cooperative_arena_60k,repeat=2,ticks=60000,elapsed_ms=77.615858,us_per_tick=1.293598,digest=3308",
+      "HOST_ONLY,cooperative_arena_60k,repeat=3,ticks=60000,elapsed_ms=65.611774,us_per_tick=1.093530,digest=3308",
+      "HOST_ONLY,cooperative_arena_60k,repeat=4,ticks=60000,elapsed_ms=64.097811,us_per_tick=1.068297,digest=3308",
+      "HOST_ONLY,cooperative_arena_60k,repeat=5,ticks=60000,elapsed_ms=63.950080,us_per_tick=1.065835,digest=3308",
+      "HOST_ONLY_SUMMARY,cooperative_arena_60k,ticks=60000,repeats=5,min_ms=63.950080,median_ms=65.611774,max_ms=77.615858",
+      "HOST_BENCH_CHECKSUM=2731; no optimization decision or device advantage inferred",
+      "build-and-test: ALL GREEN"
+    ]
+  },
+  "overall": "PASS_WITH_FINDINGS"
+}

@@ -1,5 +1,4 @@
 // Quality Fortress vertical slice, TEST 5: accessibility audit (host part).
-// DRAFT (staged outside the repo while the hourly run owns the tree).
 // Host-verifiable checks on the Bowl Builder text (bowlBuilderText) plus the
 // pause-menu selection marker, which the Java HUD renders from the same strings:
 //   - state is carried by WORDS, not color alone: Equipped / Cannot equip /
@@ -8,13 +7,18 @@
 //     all present as text
 //   - the pause menu marks its selection with ">> " in the source (batch 1:
 //     bold yellow PLUS the marker; the marker is the non-color channel)
-// Known FAIL, recorded honestly: the HUD renders at a fixed 16sp with no user
-// text-scaling setting (GameActivity hud.setTextSize(16); no font-scale option
-// found). The runner's static audit re-checks the source so the finding stays
-// live if the UI changes. Touch-target sizes and on-device readability are
-// BLOCKED_DEVICE, not asserted here.
+//   - reduced motion pins the camera to the gameplay frame and clears shake
+//     (CinematicCamera::update with reducedMotion=true)
+// The P2 finding (fixed 16sp HUD, no text-scaling setting) was CLOSED IN
+// CODE by the DM-01 defect fixes (D11: UI scale setting 14/16/20sp in
+// GameActivity, persisted in the "display" prefs). It is recorded below as
+// a closed finding, not an open one; device verification of the setting is
+// still owed (IMPLEMENTED_UNVERIFIED). Touch-target sizes and on-device
+// readability are BLOCKED_DEVICE, not asserted here.
 #include <iostream>
 #include <string>
+#include "gameplay/camera.h"
+#include "gameplay/cinematic.h"
 #include "gameplay/session.h"
 using namespace ramen;
 static int failures=0;
@@ -69,12 +73,39 @@ int main() {
                                             blocked.loadouts,1,&blocked.mastery);
   require(contains(capText,"Would exceed the bowl's capacity"),
     "a capacity refusal names the capacity limit in words");
-  // OPEN FINDING (P2): no text-scaling control exists on the device. Recorded
-  // as a finding, not a hard failure: the fix is UI work (a scaling setting
-  // in GameActivity), not a QA-slice repair. The host checks above verify the
-  // text content is label-based; the scaling gap stays tracked in
-  // docs/qa/accessibility.md and the QF report.
-  std::cout<<"OPEN FINDING P2: HUD text is fixed 16sp with no user text-scaling setting (see docs/qa/accessibility.md)\n";
+  // Reduced motion is behavioral, not a string audit: with reduced motion
+  // the camera pins to the gameplay frame and any shake is cleared; without
+  // it a close-up hold keeps its zoom on the next tick.
+  {
+    auto isGameplayFrame=[](const CameraFrame& f) {
+      const auto g=gameplayCameraFrame();
+      return f.panX==g.panX && f.panZ==g.panZ && f.tiltY==g.tiltY &&
+             f.tiltZ==g.tiltZ && f.offsetY==g.offsetY && f.zoom==g.zoom;
+    };
+    QteSequence q{};
+    CinematicCamera reduced;
+    reduced.holdCloseUp(2.f,1.f,1.6f);
+    require(reduced.frame().zoom==1.6f,"a close-up hold zooms to 1.6");
+    reduced.update(nullptr,q,true);
+    require(isGameplayFrame(reduced.frame()),
+      "reduced motion returns the camera to the gameplay frame after a close-up");
+    CinematicCamera shaken;
+    shaken.shake(30,0.5f);
+    shaken.update(nullptr,q,true);
+    require(isGameplayFrame(shaken.frame()),
+      "reduced motion clears a shake and pins the gameplay frame");
+    CinematicCamera motion;
+    motion.holdCloseUp(2.f,1.f,1.6f);
+    motion.update(nullptr,q,false);
+    require(motion.frame().zoom>1.5f,
+      "without reduced motion the close-up keeps its zoom (control)");
+  }
+  // CLOSED FINDING P2 (fixed in code by the DM-01 defect fixes, D11): the
+  // HUD text size now comes from a user setting (GameActivity uiScale,
+  // 14/16/20sp, persisted in the "display" prefs; the runner's static
+  // audit tracks the uiScaleTextSize/cycleUiScale implementation). Device
+  // verification of the setting is still owed (IMPLEMENTED_UNVERIFIED).
+  std::cout<<"CLOSED FINDING P2: HUD text scaling exists in code (D11 UI scale 14/16/20sp); device verification owed\n";
   if(failures==0) std::cout<<"qf_accessibility checks="<<checks<<" PASS\n";
   else std::cout<<"qf_accessibility checks="<<checks<<" FAILED: "<<failures<<" failures\n";
   return failures==0?0:1;

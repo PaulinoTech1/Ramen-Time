@@ -335,6 +335,12 @@ Victory: the lake is still and the broth is balanced, for now.
   107/107 green, HOST_BENCH_CHECKSUM=2731 unchanged (new suites:
   guard 28, display_scaling 13, regional_presentation 49,
   world_map extended to 67).
+- Phase 2 verification (MAKE IT WORK Phase 2, later push): full regression
+  111/111 green, HOST_BENCH_CHECKSUM=2731 unchanged (new suites:
+  qf_input_cancel 18, qf_attack_coverage 32, qf_map_navigation 29,
+  qf_cross_system 75; qf_accessibility extended to 12 with reduced-motion
+  behavior; QF overall PASS_WITH_FINDINGS, the P1 per-character ledger
+  finding now surfaced instead of hidden inside PASS).
 
 ## M6: the three pigs (gameplay/bosses/chashu_emperor.h, tonkotsu_titan.h, truffle_tyrant.h)
 

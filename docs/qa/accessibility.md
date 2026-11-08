@@ -18,10 +18,14 @@ Accessibility is a functional requirement, tested rather than assumed.
 
 ## Open findings
 
-- **P2, text scaling:** the HUD renders at a fixed 16sp
-  (`hud.setTextSize(16)`) with no user text-scaling setting. A player who
-  needs larger text has no control for it. Recorded by qf_accessibility as
-  an open finding. Fix: a scaling setting in GameActivity (Phase 2 UI work).
+- **P2, text scaling: CLOSED IN CODE (DM-01 defect fixes, D11).** The HUD
+  text size now comes from a user setting (GameActivity `uiScale`,
+  14/16/20sp, persisted in the "display" prefs, cycled from the Display
+  settings panel). The runner's static audit tracks the
+  `uiScaleTextSize()` / `cycleUiScale()` implementation, and
+  qf_accessibility verifies reduced-motion camera behavior behaviorally.
+  Device verification of the setting is still owed
+  (IMPLEMENTED_UNVERIFIED).
 - **Device-only (BLOCKED):** touch-target sizes (aim 48dp, larger for
   critical combat controls), 2-player and 4-player HUD legibility, long
   dialogue scrolling, reduced-motion behavior during boss attacks / camera
