@@ -476,7 +476,7 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   secret gate stands open, the convergence circle on Worcester Common
   (5,-2) becomes the entrance to the hidden arena. Square at the circle
   offers the choice: face the Susano Chicken through its five stages for
-  the crownless bowl, or turn back. A second Square within 240 ticks
+  the crownless bowl: every item in the game to carry, or turn back. A second Square within 240 ticks
   accepts it and the fight starts; letting the offer lapse turns back
   with nothing recorded but the discovery. Accepting records the unlock
   and starts an attempt. A party wipe restarts the fight at stage 1; the
@@ -510,8 +510,18 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   (stage 2) grabs; the boss never poisons, vents, or pulls eggs; stage 5
   fights enraged. Victory records defeat, the crownless bowl reward,
   best stage 5, and the standard 100 XP per present player; the hidden
-  arena has no restaurant to liberate and no seal. Spending the daily
-  Domain charge in the fight records `susanoDomainUsedThisAttempt`.
+  arena has no restaurant to liberate and no seal. The crownless bowl IS
+  the carry-all: the victors carry every item in the game (7 bowls, 22
+  ingredients, 13 techniques, all 18 soy sauces), granted to the present
+  players' loadouts (RTLOADOUT owned bits) and soy ownership (RTPROGRESS
+  owned bits). Equipped slots do not change: the bowl's slots/capacity
+  and the technique level slots still gate what is equipped (computeBuild
+  is the authority). The grant persists in the saves (no save-format
+  change); restoreLoadouts re-applies it when `susanoRewardClaimed` is
+  set, so catalog additions stay covered. Soy has no restore re-grant
+  (its restore is a direct loadProgress call; the soy catalog is a fixed
+  enum). Spending the daily Domain charge in the fight records
+  `susanoDomainUsedThisAttempt`.
 - **No entrance cinematic:** `regionalIntroDef(SusanoChicken)` returns
   null (no `susano_chicken_intro` def exists; the cinematic registry
   already anticipates this), so the fight starts directly. A dedicated

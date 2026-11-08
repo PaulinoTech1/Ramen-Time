@@ -18,6 +18,7 @@
 #include "../gameplay/session.h"
 #include "../gameplay/bosses/susano_chicken.h"
 #include "../gameplay/susano_choice.h"
+#include "../gameplay/bowl_builder.h"
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
@@ -175,6 +176,7 @@ int main() {
   require(c.active && c.dialogueTicks==240,"the offer stands for 240 ticks");
   require(c.offerText(15).find("Five stages")!=std::string::npos,"the offer names the five stages");
   require(c.offerText(15).find("crownless bowl")!=std::string::npos,"the offer names the crownless bowl");
+  require(c.offerText(15).find("every item in the game to carry")!=std::string::npos,"the offer names the carry-all reward");
   require(c.offerText(15).find("stage 1")!=std::string::npos,"the offer warns that a wipe restarts at stage 1");
   require(!c.offer(1),"a second offer does not replace the first");
   require(c.confirm(),"the choice accepts while the offer stands");
@@ -239,6 +241,8 @@ int main() {
   require(r.defeated && r.rewardClaimed && r.bestPhase==5 && r.victoryCount==1,"the Susano record shows defeat, reward, best phase 5, one victory");
   require(!r.restaurantLiberated,"the hidden arena has no restaurant to liberate");
   require(s.levels[0].level==level0+1 && s.levels[0].xp==0 && s.levels[0].bossWins==1,"victory awards 100 XP per present player: player 0 levels up and banks the win");
+  for(unsigned i=0;i<4;i++) require(ownsAllItems(s.loadouts[i]),"victory grants every bowl, ingredient, and technique to the present players");
+  for(unsigned i=0;i<4;i++) require(s.progress.owned[i]==262143u,"victory grants all eighteen soy sauces to the present players");
   require(validBossProgress(s.bossProgress),"the victory state still validates in RTBOSS");
   // Victory is the endgame: the circle offers no rematch.
   s.step(idle(),15); // clear the post-fight hold
@@ -289,6 +293,53 @@ int main() {
   require(s.bossProgress.susanoDomainUsedThisAttempt,"spending the Domain charge in the Susano fight records it");
   require(s.regional->arena().domainActive,"the arena runs with Limitless Ajitama for the fight");
  }
+ // --- grantAllItems: the Susano reward owns the full catalog ---
+ {
+  PlayerLoadout l=startingLoadout();
+  require(!ownsAllItems(l),"a starting loadout does not own everything");
+  grantAllItems(l);
+  require(ownsAllItems(l),"grantAllItems sets every owned bit");
+  require(l.ownedBowls==127u && l.ownedIngredients==(1u<<22)-1u && l.ownedTechniques==(1u<<13)-1u,"all 7 bowls, 22 ingredients, 13 techniques owned");
+  CharacterLevel lvl; require(validLoadout(lvl,l),"a fully-owned loadout still validates");
+  require(ownedBowlList(l).size()==7 && ownedIngredientList(l).size()==22 && ownedTechniqueList(l).size()==13,"the Bowl Builder lists the full catalog after the grant");
+  require(l.ingredients[0]==ingredientIndex("shoyu_tare") && l.bowl==0,"the grant changes ownership, not the equipped slots");
+ }
+ // --- grantAllSoy: all eighteen soy sauces ---
+ {
+  CampaignProgress p;
+  require(p.owned[0]==1u && p.owned[1]==1u,"a fresh campaign owns only the None soy");
+  p.grantAllSoy(1);
+  require(p.owned[0]==262143u && p.owned[1]==1u,"grantAllSoy covers the present players only");
+  require(validProgress(p),"a fully-owned soy catalog still validates");
+  p.grantAllSoy(15);
+  require(p.owned[1]==262143u && p.owned[2]==262143u && p.owned[3]==262143u,"grantAllSoy(15) covers the whole party");
+ }
+ // --- Session: the grant covers the present players only ---
+ {
+  Session s; exploreIn(s,AreaId::WorcesterCommon,1); openGate(s); atCircle(s);
+  s.step(idle(),1);
+  s.step(press(0),1);
+  s.step(idle(),1);
+  s.step(press(0),1);
+  require(s.regional.has_value(),"the solo fight starts");
+  s.regional->setBossHealth(0);
+  s.step(idle(),1);
+  require(!s.regional.has_value(),"the solo fight ends on victory");
+  require(ownsAllItems(s.loadouts[0]),"the present player carries every item after victory");
+  require(!ownsAllItems(s.loadouts[1]) && s.loadouts[1].ownedBowls==1u,"the absent player keeps the starting loadout");
+  require(s.progress.owned[0]==262143u && s.progress.owned[1]==1u,"the absent player keeps only the None soy");
+ }
+ // --- Session: restore re-applies the grant to a victor ---
+ {
+  Session s;
+  const std::string text=saveLoadouts(s.loadouts);
+  s.bossProgress.susanoRewardClaimed=true;
+  require(s.restoreLoadouts(text),"the starting loadouts restore");
+  require(ownsAllItems(s.loadouts[0]) && ownsAllItems(s.loadouts[3]),"a victor's restored loadouts own every item, including catalog additions");
+  Session t;
+  require(t.restoreLoadouts(text),"the starting loadouts restore without the flag");
+  require(!ownsAllItems(t.loadouts[0]),"without the flag, restore leaves ownership as saved");
+ }
  // --- World text: the gate lines at the convergence circle ---
  {
   DistrictWorld w; w.area=AreaId::WorcesterCommon;
@@ -296,7 +347,7 @@ int main() {
   const std::string open=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,true,false);
   require(open.find("secret gate stands open")!=std::string::npos,"the Common text names the open secret gate");
   const std::string done=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,true);
-  require(done.find("Susano Chicken has fallen")!=std::string::npos && done.find("crownless bowl is claimed")!=std::string::npos,"the Common text names the fallen Susano Chicken and the claimed crownless bowl");
+  require(done.find("Susano Chicken has fallen")!=std::string::npos && done.find("crownless bowl is claimed")!=std::string::npos && done.find("every item in the game is yours to carry")!=std::string::npos,"the Common text names the fallen Susano Chicken, the claimed crownless bowl, and the carry-all reward");
   const std::string shut=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,true,false,0,false,false);
   require(shut.find("fourteen seals rest here now")!=std::string::npos && shut.find("secret gate")==std::string::npos,"with the gate shut, the Convergence line stands alone");
  }

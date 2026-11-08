@@ -52,6 +52,21 @@ inline BuildModifiers computePlayerBuild(const CharacterLevel& level,const Playe
 inline void grantBowl(PlayerLoadout& l,const char* id) { const int i=bowlIndex(id); if(i>=0) l.ownedBowls|=1u<<static_cast<unsigned>(i); }
 inline void grantIngredient(PlayerLoadout& l,const char* id) { const int i=ingredientIndex(id); if(i>=0) l.ownedIngredients|=1u<<static_cast<unsigned>(i); }
 inline void grantTechnique(PlayerLoadout& l,const char* id) { const int i=techniqueIndex(id); if(i>=0) l.ownedTechniques|=1u<<static_cast<unsigned>(i); }
+// The Susano reward (the crownless bowl): carry every item in the game.
+// Sets every owned bit for the current catalogs (7 bowls, 22 ingredients,
+// 13 techniques), derived from the catalog sizes so a future append is
+// covered the next time it is applied. Equipped slots do not change: the
+// bowl's slots/capacity and the technique level slots still gate what is
+// equipped at combat time (computeBuild is the authority there). Owning
+// everything means the Bowl Builder lists the full catalog.
+inline void grantAllItems(PlayerLoadout& l) {
+ l.ownedBowls=(kBowls.size()>=32)?~0u:((1u<<kBowls.size())-1u);
+ l.ownedIngredients=(kIngredients.size()>=32)?~0u:((1u<<kIngredients.size())-1u);
+ l.ownedTechniques=(kTechniques.size()>=32)?~0u:((1u<<kTechniques.size())-1u);
+}
+inline bool ownsAllItems(const PlayerLoadout& l) {
+ return l.ownedBowls==((1u<<kBowls.size())-1u) && l.ownedIngredients==((1u<<kIngredients.size())-1u) && l.ownedTechniques==((1u<<kTechniques.size())-1u);
+}
 inline bool equipBowl(PlayerLoadout& l,int bowl) {
  if(bowl<0 || bowl>=static_cast<int>(kBowls.size())) return false;
  if(!(l.ownedBowls&(1u<<static_cast<unsigned>(bowl)))) return false;

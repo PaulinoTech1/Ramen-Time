@@ -288,6 +288,14 @@ struct Session {
   r.victoryCount=std::min(100000,r.victoryCount+1);
   r.bestPhase=5;
   bossProgress.susanoDefeated=true; bossProgress.susanoRewardClaimed=true; bossProgress.susanoBestStage=5;
+  // The Susano reward (the crownless bowl): the victors carry every item
+  // in the game. All owned bits for the present players' loadouts (bowls,
+  // ingredients, techniques) and all eighteen soy sauces. The equipped
+  // slots do not change: the bowl's slots/capacity and the technique
+  // level slots still gate what is equipped (computeBuild is the
+  // authority). The bits persist in RTLOADOUT and RTPROGRESS.
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) grantAllItems(loadouts[i]);
+  progress.grantAllSoy(presence);
   awardVictoryXp(presence);
  }
  // Record the best Susano stage reached (a wipe or a victory): the
@@ -724,7 +732,14 @@ struct Session {
  void beginDomainRestore() { domain=DomainState{}; }
  bool restoreDomain(const std::string& text) { DomainState d; if(!loadDomainState(text,d)) return false; domain=d; return true; }
  bool restoreLevels(const std::string& text) { std::array<CharacterLevel,4> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
- bool restoreLoadouts(const std::string& text) { std::array<PlayerLoadout,4> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l; applyBuilds(); return true; }
+ bool restoreLoadouts(const std::string& text) {
+  std::array<PlayerLoadout,4> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l;
+  // The Susano reward is durable: a victor carries every item, including
+  // items appended to the catalogs after the victory. Re-apply the grant
+  // on restore so the owned bits never fall behind the catalog.
+  if(bossProgress.susanoRewardClaimed) for(auto& pl:loadouts) grantAllItems(pl);
+  applyBuilds(); return true;
+ }
  bool restoreMastery(const std::string& text) { std::array<TechniqueMastery,4> m; if(!loadMastery(text,m)) return false; mastery=m; applyBuilds(); return true; }
  void beginProgressRestore() { progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {

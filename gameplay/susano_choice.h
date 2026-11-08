@@ -48,8 +48,8 @@ struct SusanoChoice {
   if(!active) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
-  if(multiplayer) return p+": \"The gate stands open. Five stages. The Skeletal Oath, the Armored Court, the Examiner, the City, the Unbroken Fifth.\"\nThe secret gate stands open at the convergence circle. Beyond it waits the Susano Chicken: five stages, twenty attacks, one crownless bowl. A wipe restarts the fight at stage 1. Square again to enter the hidden arena, or walk away.\nPLAYER 2: \"Five stages. We have come this far.\"";
-  return p+": \"The gate stands open. Five stages. The Skeletal Oath, the Armored Court, the Examiner, the City, the Unbroken Fifth.\"\nThe secret gate stands open at the convergence circle. Beyond it waits the Susano Chicken: five stages, twenty attacks, one crownless bowl. A wipe restarts the fight at stage 1. Square again to enter the hidden arena, or walk away.";
+  if(multiplayer) return p+": \"The gate stands open. Five stages. The Skeletal Oath, the Armored Court, the Examiner, the City, the Unbroken Fifth.\"\nThe secret gate stands open at the convergence circle. Beyond it waits the Susano Chicken: five stages, twenty attacks, the crownless bowl: every item in the game to carry. A wipe restarts the fight at stage 1. Square again to enter the hidden arena, or walk away.\nPLAYER 2: \"Five stages. We have come this far.\"";
+  return p+": \"The gate stands open. Five stages. The Skeletal Oath, the Armored Court, the Examiner, the City, the Unbroken Fifth.\"\nThe secret gate stands open at the convergence circle. Beyond it waits the Susano Chicken: five stages, twenty attacks, the crownless bowl: every item in the game to carry. A wipe restarts the fight at stage 1. Square again to enter the hidden arena, or walk away.";
  }
 };
 inline bool validSusanoChoice(const SusanoChoice& c) {
