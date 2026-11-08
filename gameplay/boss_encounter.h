@@ -36,6 +36,7 @@
 #include "bosses/census_hen.h"
 #include "bosses/glassbeak.h"
 #include "bosses/rail_conductor.h"
+#include "bosses/brine_matriarch.h"
 #include "bosses/chashu_emperor.h"
 #include "bosses/tonkotsu_titan.h"
 #include "bosses/truffle_tyrant.h"
@@ -166,6 +167,10 @@ using GlassbeakEncounter=RegionalBossEncounter<Glassbeak>;
 // The ladder continues (400/450/500/550); the Conductor is the fourth
 // regional in campaign order, fought at Union Station.
 using RailConductorEncounter=RegionalBossEncounter<RailConductor>;
+// The Brine Matriarch encounter: solo base 600 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/600); the Matriarch is the fifth
+// regional in campaign order, fought in the Quinsigamond Lake shallows.
+using BrineMatriarchEncounter=RegionalBossEncounter<BrineMatriarch>;
 // The Chashu Emperor encounter: solo base 550 HP, +350 per extra player.
 // The Tonkotsu Titan encounter: solo base 600 HP, +350 per extra player.
 // The Truffle Tyrant encounter: solo base 650 HP, +350 per extra player.

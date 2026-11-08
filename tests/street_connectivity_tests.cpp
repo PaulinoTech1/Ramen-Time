@@ -35,7 +35,7 @@ ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::after
 } // namespace
 int main() {
  // --- The two links exist, are reciprocal, and are named ---
- require(validWorldDefinitions(),"the nine area definitions are valid with the cross-street links");
+ require(validWorldDefinitions(),"the ten area definitions are valid with the cross-street links");
  require(kAreas[static_cast<std::size_t>(AreaId::WorcesterCommon)].south==AreaId::KelleySquare,"the Common's south gate goes to Kelley Square");
  require(std::string(kAreas[static_cast<std::size_t>(AreaId::WorcesterCommon)].southStreet)=="Main Street","the Common-to-Kelley link is Main Street");
  require(kAreas[static_cast<std::size_t>(AreaId::KelleySquare)].north==AreaId::WorcesterCommon,"Kelley Square's north gate goes to the Common");
@@ -44,7 +44,7 @@ int main() {
  require(std::string(kAreas[static_cast<std::size_t>(AreaId::SouthbridgeStreet)].northStreet)=="Green Street and Franklin Street","the Southbridge-to-Portland link is Green Street and Franklin Street");
  require(kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)].south==AreaId::SouthbridgeStreet,"Portland Street's south gate goes to Southbridge Street");
  require(std::string(kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)].southStreet)=="Green Street and Franklin Street","the Portland-to-Southbridge link is Green Street and Franklin Street");
- for(int i=0;i<9;i++) {
+ for(int i=0;i<10;i++) {
   const auto& a=kAreas[static_cast<std::size_t>(i)];
   if(a.id==AreaId::WorcesterCommon || a.id==AreaId::KelleySquare || a.id==AreaId::SouthbridgeStreet || a.id==AreaId::PortlandStreet) continue;
   require(a.south==AreaId::Count && a.north==AreaId::Count,"only the four linked areas have cross-street gates");
@@ -91,7 +91,7 @@ int main() {
   require(w.area==AreaId::WorcesterCommon && (w.visited&8u)!=0 && w.visits[3]==1,"Kelley Square north to the Common via Main Street");
   walkToCrossGate(w,0,-2); cross(w);
   require(w.area==AreaId::KelleySquare && w.visits[2]==3,"the Common south returns to Kelley Square via Main Street");
-  require(saveWorld(w).rfind("RTWORLD 5 ",0)==0,"cross-street travel needs no save-format change (still RTWORLD 5)");
+  require(saveWorld(w).rfind("RTWORLD 6 ",0)==0,"cross-street travel needs no save-format change (still RTWORLD 6)");
   DistrictWorld restored; require(loadWorld(saveWorld(w),restored) && saveWorld(restored)==saveWorld(w),"cross-street world round-trips");
  }
  // --- Route planning uses the cross-streets ---

@@ -69,6 +69,16 @@ int main() {
   const auto ns=mapRoute(AreaId::NorwichStreet,AreaId::SouthbridgeStreet);
   require(ns.path.size()==4 && ns.path[1]==AreaId::WorcesterCommon && ns.path[2]==AreaId::KelleySquare && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route goes via the Common and Kelley Square (M8 Main Street)");
   require(near(ns.distance,39),"the Norwich-to-Southbridge route is 39 units via Main Street, not 78 round the chain");
+  // Quinsigamond Lake (Fourteen Seals M2): east of Southbridge Street,
+  // the east end of the chain.
+  require(mapEdge(AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,e) && near(e,13),"Southbridge Street and Quinsigamond Lake are joined by an outdoor edge (13 units)");
+  require(!mapEdge(AreaId::Market,AreaId::QuinsigamondLake,e),"Market and the lake are not directly joined");
+  const auto l=mapRoute(AreaId::Market,AreaId::QuinsigamondLake);
+  require(l.path.size()==4 && l.path[1]==AreaId::PortlandStreet && l.path[2]==AreaId::SouthbridgeStreet && l.path[3]==AreaId::QuinsigamondLake,"the Market-to-lake route goes via Portland Street and the cross-street");
+  require(near(l.distance,39),"the Market-to-lake route is 39 units");
+  const auto nl=mapRoute(AreaId::NorwichStreet,AreaId::QuinsigamondLake);
+  require(nl.path.size()==5 && nl.path[1]==AreaId::WorcesterCommon && nl.path[2]==AreaId::KelleySquare && nl.path[3]==AreaId::SouthbridgeStreet && nl.path[4]==AreaId::QuinsigamondLake,"the Norwich-to-lake route goes via the Common, Kelley Square, and Main Street");
+  require(near(nl.distance,52),"the Norwich-to-lake route is 52 units");
  }
  // --- Discovery: unvisited areas hide their names; undiscovered bosses hide entirely; Susano hides ---
  {

@@ -58,18 +58,19 @@ inline bool fightOver(const Arena& a) {
  return any && !living;
 }
 // Game flow: guided Market opening (arrival can be skipped) -> fight -> after the fight, the ramen counter loop.
-// Susano M5/M6/M9: one active regional fight, whichever regional boss it
-// is. The encounter type varies (Kettle Warden, Census Hen, Glassbeak, the
-// three pigs, and the final Golden Chicken rematch), so the holder is a
-// variant over the seven encounter instantiations; the accessors below are
+// Susano M5/M6/M9, Fourteen Seals M1/M2: one active regional fight, whichever regional boss it
+// is. The encounter type varies (Kettle Warden, Census Hen, Glassbeak, Rail Conductor, Brine Matriarch,
+// the three pigs, and the final Golden Chicken rematch), so the holder is a
+// variant over the ten encounter instantiations; the accessors below are
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
  RegionalFight(RailConductorEncounter e) : enc(std::move(e)) {}
+ RegionalFight(BrineMatriarchEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -249,9 +250,10 @@ struct Session {
  Technocopia technocopia{};
  BossProgress bossProgress{};
  DomainState domain{};
- // Susano M4/M5/M6/M9: a regional boss encounter launched from the world. The
+ // Susano M4/M5/M6/M9, Fourteen Seals M1/M2: a regional boss encounter launched from the world. The
  // Kettle Warden (Canal), Census Hen (Portland Street), Glassbeak
- // (Worcester Common), Chashu Emperor (Kelley Square), Tonkotsu Titan
+ // (Worcester Common), Rail Conductor (Portland platform), Brine Matriarch
+ // (Quinsigamond Lake shallows), Chashu Emperor (Kelley Square), Tonkotsu Titan
  // (Canal broth lab), Truffle Tyrant (Worcester Common truffle house), and
  // the final Golden Chicken rematch (Market, all fourteen seals) each have
  // a world trigger. The encounter holds its own Arena, so the main arena
@@ -267,7 +269,7 @@ struct Session {
  // south of the boss with the session's current builds and soy. Marks the
  // boss discovered and encountered in BossProgress. HP by boss: Kettle
  // Warden 400+300/player, Census Hen 450+350/player, Glassbeak 500+350,
- // Rail Conductor 550+350, Chashu Emperor 550+350, Tonkotsu Titan 600+350, Truffle Tyrant 650+350.
+ // Rail Conductor 550+350, Brine Matriarch 600+350, Chashu Emperor 550+350, Tonkotsu Titan 600+350, Truffle Tyrant 650+350.
  bool startRegionalFight(BossId id,unsigned presence) {
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
@@ -278,6 +280,7 @@ struct Session {
   else if(id==BossId::CensusHen) regional.emplace(CensusHenEncounter{id,450,350,presence});
   else if(id==BossId::Glassbeak) regional.emplace(GlassbeakEncounter{id,500,350,presence});
   else if(id==BossId::RailConductor) regional.emplace(RailConductorEncounter{id,550,350,presence});
+  else if(id==BossId::BrineMatriarch) regional.emplace(BrineMatriarchEncounter{id,600,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -1195,6 +1198,18 @@ struct Session {
     if(world.area==AreaId::PortlandStreet && world.nearRailPlatform(i) && !world.nearGate(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].defeated) {
      if(startRegionalFight(BossId::RailConductor,presence)) {
       ambientText="The Rail Conductor checks the timetable. You are seven minutes behind schedule.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Brine Matriarch (Fourteen Seals M2): Square in the Quinsigamond
+    // Lake shallows (east side south) challenges the Matriarch. The lake
+    // holds no other landmark, egg, or fixed NPC, and the west gate
+    // (-6.5,0) sits 11.5 away, so no gate guard is needed. After the
+    // Matriarch is beaten the shallows are quiet.
+    if(world.area==AreaId::QuinsigamondLake && world.nearLakeShallows(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].defeated) {
+     if(startRegionalFight(BossId::BrineMatriarch,presence)) {
+      ambientText="The Brine Matriarch tests the broth. Your salinity is 0.3 percent under.";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

@@ -9,15 +9,15 @@ long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"world assertion failed: "<<message<<"\n"; std::exit(1); } }
 using Inputs=std::array<ramen::Input,4>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
-std::string record(const std::string& p) { return "RTWORLD 5 "+std::to_string(ramen::mealHash(p))+"\n"+p; }
+std::string record(const std::string& p) { return "RTWORLD 6 "+std::to_string(ramen::mealHash(p))+"\n"+p; }
 void rejects(const std::string& text) { ramen::DistrictWorld w; w.enter(15); const auto before=ramen::saveWorld(w); require(!ramen::loadWorld(text,w),"invalid world rejected"); require(ramen::saveWorld(w)==before,"reject transaction preserves world"); }
 void cache(const ramen::DistrictWorld& w) {
  int high=0,mid=0,low=0,unloaded=0;
- for(int id=0;id<36;id++) {
+ for(int id=0;id<40;id++) {
   const auto l=w.lod[static_cast<std::size_t>(id)]; high+=l==ramen::WorldLod::High; mid+=l==ramen::WorldLod::Mid; low+=l==ramen::WorldLod::Low; unloaded+=l==ramen::WorldLod::Unloaded;
   if(id/4!=static_cast<int>(w.area)) require(l==ramen::WorldLod::Unloaded,"other area detail is unloaded");
  }
- require(high==1 && mid==1 && low==1 && unloaded==33,"bounded high/mid/low/unloaded residency");
+ require(high==1 && mid==1 && low==1 && unloaded==37,"bounded high/mid/low/unloaded residency");
  require(w.details[0].count==8 && w.details[1].count==2,"actual generated high versus reduced mid geometry");
  require(w.details[0].chunk/4==static_cast<int>(w.area) && w.details[1].chunk/4==static_cast<int>(w.area),"no inactive area resource cached");
 }
@@ -38,7 +38,7 @@ ramen::Narrative completed() { ramen::Narrative n; for(int i=0;i<6;i++) { n.emit
 }
 int main() {
  using namespace ramen;
- require(validWorldDefinitions() && kAreas.size()==9 && kAreas[0].east==AreaId::Canal && kAreas[1].west==AreaId::Market && kAreas[1].east==AreaId::KelleySquare && kAreas[2].west==AreaId::Canal && kAreas[2].east==AreaId::SouthbridgeStreet && kAreas[7].west==AreaId::KelleySquare && kAreas[7].east==AreaId::Count && kAreas[4].west==AreaId::WorcesterCommon && kAreas[3].east==AreaId::PortlandStreet && kAreas[3].west==AreaId::NorwichStreet && kAreas[8].east==AreaId::WorcesterCommon && kAreas[8].west==AreaId::Count && kAreas[5].west==AreaId::Count && kAreas[6].east==AreaId::Count && kAreas[3].south==AreaId::KelleySquare && kAreas[2].north==AreaId::WorcesterCommon && kAreas[7].north==AreaId::PortlandStreet && kAreas[4].south==AreaId::SouthbridgeStreet,"nine named areas: the outdoor chain is bidirectional and the Technocopia interiors have no street gates");
+ require(validWorldDefinitions() && kAreas.size()==10 && kAreas[0].east==AreaId::Canal && kAreas[1].west==AreaId::Market && kAreas[1].east==AreaId::KelleySquare && kAreas[2].west==AreaId::Canal && kAreas[2].east==AreaId::SouthbridgeStreet && kAreas[7].west==AreaId::KelleySquare && kAreas[7].east==AreaId::QuinsigamondLake && kAreas[9].west==AreaId::SouthbridgeStreet && kAreas[9].east==AreaId::Count && kAreas[4].west==AreaId::WorcesterCommon && kAreas[3].east==AreaId::PortlandStreet && kAreas[3].west==AreaId::NorwichStreet && kAreas[8].east==AreaId::WorcesterCommon && kAreas[8].west==AreaId::Count && kAreas[5].west==AreaId::Count && kAreas[6].east==AreaId::Count && kAreas[3].south==AreaId::KelleySquare && kAreas[2].north==AreaId::WorcesterCommon && kAreas[7].north==AreaId::PortlandStreet && kAreas[4].south==AreaId::SouthbridgeStreet,"ten named areas: the outdoor chain is bidirectional and the Technocopia interiors have no street gates");
  for(const auto* name:kWorldShops) require(std::string(name).find("Ramen")!=std::string::npos,"all commercial storefronts fictional ramen shops");
  bool bayState=false; for(const auto* name:kWorldShops) if(std::string(name)=="Bay State Ramen and Soup Room") bayState=true;
  require(bayState,"Boss's example shop is on the street");
@@ -184,8 +184,8 @@ int main() {
   v3p<<"1 1 3 1 1 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(const auto& p:old.walkers) v3p<<' '<<p.x<<' '<<p.z; for(int i=0;i<4;i++) v3p<<" 1";
   const auto v3="RTWORLD 3 "+std::to_string(mealHash(v3p.str()))+"\n"+v3p.str();
   DistrictWorld migrated; require(loadWorld(v3,migrated),"a v3 world record still loads");
-  require(migrated.area==AreaId::Canal && migrated.visits[7]==0 && (migrated.visited&128u)==0 && migrated.visits[8]==0 && (migrated.visited&256u)==0,"v3 migration leaves Southbridge and Norwich Streets unvisited");
-  require(saveWorld(migrated).rfind("RTWORLD 5 ",0)==0,"a migrated world re-saves as version 5");
+  require(migrated.area==AreaId::Canal && migrated.visits[7]==0 && (migrated.visited&128u)==0 && migrated.visits[8]==0 && (migrated.visited&256u)==0 && migrated.visits[9]==0 && (migrated.visited&512u)==0,"v3 migration leaves Southbridge and Norwich Streets and Quinsigamond Lake unvisited");
+  require(saveWorld(migrated).rfind("RTWORLD 6 ",0)==0,"a migrated world re-saves as version 6");
  }
  // A v4 record (eight visit counts) migrates: Norwich Street starts unvisited.
  {
@@ -193,16 +193,25 @@ int main() {
   v4p<<"1 1 3 1 1 0 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(const auto& p:old.walkers) v4p<<' '<<p.x<<' '<<p.z; for(int i=0;i<4;i++) v4p<<" 1";
   const auto v4="RTWORLD 4 "+std::to_string(mealHash(v4p.str()))+"\n"+v4p.str();
   DistrictWorld migrated; require(loadWorld(v4,migrated),"a v4 world record still loads");
-  require(migrated.area==AreaId::Canal && migrated.visits[8]==0 && (migrated.visited&256u)==0,"v4 migration leaves Norwich Street unvisited");
-  require(saveWorld(migrated).rfind("RTWORLD 5 ",0)==0,"a v4-migrated world re-saves as version 5");
+  require(migrated.area==AreaId::Canal && migrated.visits[8]==0 && (migrated.visited&256u)==0 && migrated.visits[9]==0 && (migrated.visited&512u)==0,"v4 migration leaves Norwich Street and Quinsigamond Lake unvisited");
+  require(saveWorld(migrated).rfind("RTWORLD 6 ",0)==0,"a v4-migrated world re-saves as version 6");
+ }
+ // A v5 record (nine visit counts) migrates: Quinsigamond Lake starts unvisited.
+ {
+  std::ostringstream v5p; v5p.imbue(std::locale::classic()); v5p<<std::setprecision(std::numeric_limits<float>::max_digits10);
+  v5p<<"1 1 3 1 1 0 0 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(const auto& p:old.walkers) v5p<<' '<<p.x<<' '<<p.z; for(int i=0;i<4;i++) v5p<<" 1";
+  const auto v5="RTWORLD 5 "+std::to_string(mealHash(v5p.str()))+"\n"+v5p.str();
+  DistrictWorld migrated; require(loadWorld(v5,migrated),"a v5 world record still loads");
+  require(migrated.area==AreaId::Canal && migrated.visits[9]==0 && (migrated.visited&512u)==0,"v5 migration leaves Quinsigamond Lake unvisited");
+  require(saveWorld(migrated).rfind("RTWORLD 6 ",0)==0,"a v5-migrated world re-saves as version 6");
  }
  const auto saved=saveWorld(w); DistrictWorld restored; require(loadWorld(saved,restored) && saveWorld(restored)==saved,"area positions visits roundtrip"); cache(restored);
  const auto worldBefore=saveWorld(restored); restored.unload(); for(const auto& slot:restored.details) require(slot.chunk== -1 && slot.count==0,"detail payload actually evicted"); require(saveWorld(restored)==worldBefore,"eviction never deletes persistent records"); restored.refresh(15); cache(restored);
  for(auto& p:restored.walkers) p={-6,-3}; restored.refresh(15); const int near=restored.details[0].chunk; for(auto& p:restored.walkers) p={6,3}; restored.refresh(15); require(restored.details[0].chunk!=near,"walking focus selects different high-detail chunk"); cache(restored);
- rejects(""); rejects(std::string(1025,'x')); rejects("RTWORLD 6 0\n0");
+ rejects(""); rejects(std::string(1025,'x')); rejects("RTWORLD 7 0\n0");
  for(const char* p:{"2 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","0 1 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 5 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 -1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 100001 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 8 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 4 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 nan 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 trailing","1 0 1 1 0 0 0"}) rejects(record(p));
  for(std::size_t i=0;i<saved.size();i++) { auto bad=saved; bad[i]=bad[i]=='8'?'7':'8'; rejects(bad); }
- auto future=saved; future[8]='6'; rejects(future);
+ auto future=saved; future[8]='7'; rejects(future);
  Session fresh; require(!fresh.beginExploration(15),"opening cannot be bypassed"); fresh.opening=MarketOpening::afterOrder(); require(!fresh.beginExploration(15),"live fight cannot be bypassed");
  Session s=ready(); s.story=completed(); s.cat.relationships[1].trust=65; s.cat.customerShared=true; require(s.cat.adopt(1,s.story)==CatResult::Adopted,"adoption fixture"); s.meal.diners[2].tray[1]=1; s.weather.phase=WeatherPhase::Rain; s.weather.wetness=777;
  s.story.talk(); require(!s.beginExploration(15),"cannot drop active customer dialogue"); s.story.close(); s.cat.menuOpen=true; require(!s.beginExploration(15),"cannot drop active cat menu"); s.cat.close();
@@ -236,5 +245,5 @@ int main() {
   if(t%100==0) { DistrictWorld roundtrip; require(loadWorld(saveWorld(soak),roundtrip) && saveWorld(roundtrip)==saveWorld(soak),"soak exact restore and residency rebuild"); }
  }
  require(soak.visits[1]>50,"soak repeatedly traverses connected areas");
- std::cout<<"world checks="<<checks<<" PASS; areas=8, detail slots=2, high props=8, mid props=2; no hardware/FPS measurement\n";
+ std::cout<<"world checks="<<checks<<" PASS; areas=10, detail slots=2, high props=8, mid props=2; no hardware/FPS measurement\n";
 }

@@ -58,12 +58,12 @@ inline MapRoute mapRoute(AreaId from,AreaId to) {
  MapRoute route;
  if(from==AreaId::Count || to==AreaId::Count) return route;
  if(from==to) { route.path.push_back(from); return route; }
- std::array<int,9> prev{}; prev.fill(-1);
- std::array<float,9> dist{}; dist.fill(0);
+ std::array<int,10> prev{}; prev.fill(-1);
+ std::array<float,10> dist{}; dist.fill(0);
  std::queue<AreaId> q; q.push(from); prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
  while(!q.empty()) {
   const auto cur=q.front(); q.pop();
-  for(int i=0;i<9;i++) {
+  for(int i=0;i<10;i++) {
    const auto next=static_cast<AreaId>(i);
    if(prev[static_cast<std::size_t>(next)]>=0) continue;
    float d=0; if(!mapEdge(cur,next,d)) continue;
@@ -82,9 +82,9 @@ inline MapRoute mapRoute(AreaId from,AreaId to) {
  route.scooterSeconds=route.distance/4.8f;
  return route;
 }
-// Which area a boss's arena is in (M13). Only the six built bosses have
-// a map area; the other regional chickens' districts (Downtown, and the
-// rest) are not in the 7-area world yet, so they are undiscovered on the
+// Which area a boss's arena is in (M13). Only the seven built bosses have
+// a map area; the other regional chickens' districts (Clark, WPI, and the
+// rest) are not in the 10-area world yet, so they are undiscovered on the
 // map until their areas exist. The pigs are in the areas their worldText
 // names (Canal broth lab, Kelley pork house, Common truffle house).
 inline AreaId bossMapArea(BossId id) {
@@ -93,6 +93,7 @@ inline AreaId bossMapArea(BossId id) {
   case BossId::CensusHen: return AreaId::PortlandStreet;
   case BossId::Glassbeak: return AreaId::WorcesterCommon;
   case BossId::RailConductor: return AreaId::PortlandStreet;
+  case BossId::BrineMatriarch: return AreaId::QuinsigamondLake;
   case BossId::ChashuEmperor: return AreaId::KelleySquare;
   case BossId::TonkotsuTitan: return AreaId::Canal;
   case BossId::TruffleTyrant: return AreaId::WorcesterCommon;
@@ -109,7 +110,7 @@ inline AreaId bossMapArea(BossId id) {
 inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr) {
  std::string out="WORLD MAP (no fast travel; walk or scooter)\n";
  // The outdoor chain west to east, then the Technocopia interiors.
- static constexpr AreaId order[9]={AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
+ static constexpr AreaId order[10]={AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
  for(const auto id:order) {
   const auto& def=kAreas[static_cast<std::size_t>(id)];
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0;

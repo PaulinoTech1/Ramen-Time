@@ -1,7 +1,9 @@
-# Boss Catalog (branch: codex/attribute-points-bowl-builder)
+# Boss Catalog (branch: main)
 
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
-implemented and host-tested. Milestones 11+ are not yet built. Nothing here
+implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
+M1 (Rail Conductor) and M2 (Brine Matriarch) are implemented and host-tested;
+M3+ are registry-only. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -203,6 +205,78 @@ seven minutes late to being early." / "FOUR EGGS? THAT REQUIRES AN
 EXPRESS TRANSFER." Victory: "You have disrupted the entire regional
 timetable." ... "Actually, we're ahead of schedule."
 
+## The Brine Matriarch (Fourteen Seals M2; gameplay/bosses/brine_matriarch.h, gameplay/boss_encounter.h)
+
+Fifth regional boss, Quinsigamond Lake shallows. A kappa elder in a
+wide-brimmed hat, standing knee-deep in the shallows with a broth bowl
+balanced on her head, testing every bowl's salinity against a moral
+theory of brine. State machine: Approach (60 ticks, walks toward the
+nearest player at 0.03/tick) -> Telegraph -> Execute -> Recovery ->
+Approach. Attack selection is weighted and contextual (near: Salinity
+Front 5; far: Undertow Spoon 5, Floating Islands 4) with no immediate
+repeat. Registry timings: salinity 60/120/45, undertow 45/90/45,
+islands 60/90/45. HP 600 solo, +350 per extra player (the ladder
+continues 400/450/500/550/600).
+
+- Salinity Front: a front line sweeps across the arena in x from -6 to
+  +6 over the 120-tick execution (12 damage, band half-width 0.75, once
+  per player per sweep via the encounter hit mask). Counterplay: stay
+  ahead of or behind the moving front.
+- Undertow Spoon: a whirlpool (radius 2.5) is marked at the target's
+  position at Telegraph. During the 90-tick execution the undertow drags
+  loose eggs toward the whirlpool (the encounter's suction hook, 0.5/tick
+  within 4.0). At execute tick 45 the spoon scoops the whirlpool's center
+  (18 damage, radius 2.0, one tick). Counterplay: leave the marked
+  whirlpool; do not let the undertow eat your eggs.
+- Floating Islands: three islands (radius 1.2) appear on the target's
+  line at Telegraph and drift +x at 0.02/tick during the 90-tick
+  execution. Anyone standing on an island is stunned (0 damage, one stun
+  per player per attack via the encounter hit mask). Counterplay: step
+  off the islands. The islands are cucumber garnish and tofu rafts, never
+  solid ground.
+
+Folklore: kappa, the river beings of Japanese folklore, recognizable by
+the bowl of water on their heads (the sara): spill it and they lose
+their strength. They love cucumbers and sumo, and in some regions people
+still offer them cucumbers at rivers. The Matriarch's head-dish is a bowl
+of broth: a kappa whose dish must stay full maps directly onto broth
+discipline. The game keeps her a regulator, not a deity (the suijin
+water-deity worship is regional and real), and uses none of the drowning
+or child material and none of the shirikodama. Intro line: "The Brine
+Matriarch tests the broth. Your salinity is 0.3 percent under."
+Victory: the lake is still and the broth is balanced, for now.
+
+## M2 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Quinsigamond Lake is the tenth area (AreaId::QuinsigamondLake, index
+  9), the east end of the outdoor chain: Southbridge Street's east gate
+  leads to it, and it has no east gate. The real lake is four miles long
+  between eastern Worcester and western Shrewsbury, rowed since 1857 with
+  a 2,000-meter course at Regatta Point (Mass.gov, City of Worcester
+  Lakes and Ponds Program); the game uses the four miles, the 1857
+  rowing, and the 2,000-meter course, and asserts no acreage (sources
+  disagree: 475 vs 772 vs 800). RTWORLD 6 with v5 migration (the lake
+  starts unvisited; v1-v4 migrations extended the same way).
+- The shallows are at (5, 2) on the lake's east side south
+  (`kLakeShallowsX/Z`, `DistrictWorld::nearLakeShallows`, radius 2,
+  lake-only), 11.5 from the west gate, so no gate guard is needed. Square
+  there starts the fight; the branch routes in the exploration interact
+  loop. After the Matriarch is beaten the shallows are quiet and the
+  trigger does not re-arm.
+- `worldText` takes an optional `brineLiberated` flag; the JNI call in
+  native.cpp passes the Brine Matriarch defeated state, so the lake names
+  the shallows challenge until liberation. `bossMapArea` maps the
+  Matriarch to Quinsigamond Lake. The intro def is
+  `brine_matriarch_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE BRINE MATRIARCH TESTS THE BROTH").
+  The map's drawMap row in native.cpp now holds ten boxes (spacing 1.7
+  from -7.65, so the row still fits the panel); UNVERIFIED on device.
+- The encounter is the standard regional wrapper (600+350/player);
+  victory records defeat + lake liberation + reward + the brine seal +
+  100 XP per present player, and the regional revive and Domain/revive
+  input priority from M1 apply unchanged (the capabilities are
+  per-encounter and the Matriarch allows revive, cure, and Domain).
+
 ## M1 (Fourteen Seals): world integration, revive, and the Domain/revive input priority
 
 - The platform is at (5, 2) on Portland Street (`kRailPlatformX/Z`,
@@ -364,7 +438,15 @@ A truffle baron judging every bowl by aroma alone. Approach walk
 - tests/campaign_tests.cpp: 114 checks (seal milestones, next-seal order,
   Convergence gating, the Susano secret gate, Domain-day sync and
   rest-at-counter, save/load roundtrip of the gate).
-- Full regression: 64/64 green, HOST_BENCH_CHECKSUM=2739.
+- tests/brine_matriarch_tests.cpp: 86 checks (registry + timings
+  cross-check, all three attacks, encounter scaling, egg damage, suction
+  pull, scoop damage, island stun, defeat, the lake area + Southbridge
+  gate travel + RTWORLD 6 roundtrip, shallows trigger + world text,
+  killing-egg victory with liberation + brine seal + XP, RTBOSS roundtrip,
+  no re-challenge, intro cinematic + title).
+- Full regression: 101/101 green, HOST_BENCH_CHECKSUM=2731 (was 2794; the
+  tenth area changes the world-traversal digest 105033 -> 104968;
+  determinism holds, repeats agree).
 
 ## M7: seals campaign structure (gameplay/campaign.h)
 
@@ -539,8 +621,8 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   spent day opens `susanoGateOpen`. The gate is a historical achievement:
   resting to a new day restores the charge but does not close it.
 - **Honest scope note.** The Convergence gate needs all fourteen seals,
-  and eleven of the fourteen regional chickens are still registry-only
-  (Rail Conductor onward have no playable fight yet). The ritual is
+  and nine of the fourteen regional chickens are still registry-only
+  (Chalk Comb onward have no playable fight yet). The ritual is
   host-tested by constructing the completed campaign state, the same way
   M9's rematch gate is tested; it becomes reachable in play once those
   regional milestones land.
@@ -613,7 +695,7 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   entrance is Cinematic M18 territory, now unblocked.
 - **Host-tested via constructed campaign state** (all fourteen seals, the
   final Golden Chicken beaten, the Domain unlocked and used on the final
-  Golden), because eleven of the fourteen regional chickens are still
+  Golden), because nine of the fourteen regional chickens are still
   registry-only and the gate is not reachable in live play yet. New suite
   `tests/susano_tests.cpp` (registry, boss unit, danger/damage, stage
   sync, full attack cycle, encounter HP, choice offer/accept/lapse,

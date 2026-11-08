@@ -28,12 +28,13 @@ int main() {
  // --- The registry: nine defs, four timelines, every regional boss has an intro ---
  {
   require(validCinematicRegistry(),"the cinematic registry validates with the regional intros");
-  require(kCinematicDefs.size()==11,"the registry holds eleven cinematics");
+  require(kCinematicDefs.size()==12,"the registry holds twelve cinematics");
   require(kCameraTimelines.size()==4,"the registry holds four camera timelines");
   require(regionalIntroDef(BossId::KettleWarden)!=nullptr && std::string(regionalIntroDef(BossId::KettleWarden)->id)=="kettle_warden_intro","the Kettle Warden has an intro def");
   require(regionalIntroDef(BossId::CensusHen)!=nullptr && std::string(regionalIntroDef(BossId::CensusHen)->id)=="census_hen_intro","the Census Hen has an intro def");
   require(regionalIntroDef(BossId::Glassbeak)!=nullptr && std::string(regionalIntroDef(BossId::Glassbeak)->id)=="glassbeak_intro","Glassbeak has an intro def");
   require(regionalIntroDef(BossId::RailConductor)!=nullptr && std::string(regionalIntroDef(BossId::RailConductor)->id)=="rail_conductor_intro","the Rail Conductor has an intro def");
+  require(regionalIntroDef(BossId::BrineMatriarch)!=nullptr && std::string(regionalIntroDef(BossId::BrineMatriarch)->id)=="brine_matriarch_intro","the Brine Matriarch has an intro def");
   require(regionalIntroDef(BossId::ChashuEmperor)!=nullptr && std::string(regionalIntroDef(BossId::ChashuEmperor)->id)=="chashu_emperor_intro","the Chashu Emperor has an intro def");
   require(regionalIntroDef(BossId::TonkotsuTitan)!=nullptr && std::string(regionalIntroDef(BossId::TonkotsuTitan)->id)=="tonkotsu_titan_intro","the Tonkotsu Titan has an intro def");
   require(regionalIntroDef(BossId::TruffleTyrant)!=nullptr && std::string(regionalIntroDef(BossId::TruffleTyrant)->id)=="truffle_tyrant_intro","the Truffle Tyrant has an intro def");
