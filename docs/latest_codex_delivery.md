@@ -1,9 +1,10 @@
-# Latest development package (not installed)
+# Current Pixel installation
 
-Workstation APK: `artifacts/ramen-time-progression-20261107-051048-debug.apk`
-SHA256: `c9d245f8658fe9914b2a85eff4d3d85c3f180b1220e02f019db97ea0a96ff7a2`
-Local evidence: `docs/evidence/progression-20261107-044750`. APKs/raw diagnostics are deliberately excluded from Git; build from source to reproduce.
+Installed: `artifacts/ramen-time-d189698-installed-20261108-054018-debug.apk`
+Base: GitHub main d189698 plus build and legacy-winter migration fixes included in this update.
 
-New: recorded outcomes, six soy upgrades, independent shop/loadouts, unupgraded original opening, rematch progression, save batches and expanded departure. [Rules/limits](progression.md).
+Native GameActivity visibly rendered on the unlocked Pixel and is left paused. Existing app storage was not cleared. Six targeted suites plus21258-check winter suite and155 JNI exports pass. No controllers were connected during this check; full gameplay/performance acceptance remains pending.
 
-Prior sheltered-market APK remains installed, with owner-confirmed two-player movement. New features await a later test run; no installation or playtest prompt is required now.
+Local report/evidence: `docs/evidence/pixel-build-20261108-052726/report.md`. APKs/raw diagnostics are not tracked in Git.
+
+Installed APK SHA256: `db807fc806c76bd3f5733cd3ffeed3a3a7b0e0c7bad4bb1802ead457d7a2b2ba`. Installation and native scene rendering were verified on 2026-11-08; this is not complete gameplay acceptance.

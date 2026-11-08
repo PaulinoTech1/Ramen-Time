@@ -246,7 +246,7 @@ inline bool storyChoose(QuestLog& log,CampaignProgress& progress,const StoryQues
  }
  return true;
 }
-inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool raining,int selection) {
+inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection) {
  std::string text;
  for(const auto& def:kStoryQuests) {
   if(def.trigger!=trigger) continue;

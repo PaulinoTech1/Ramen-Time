@@ -162,9 +162,9 @@ inline void Glassbeak::step(const std::array<CombatantView,4>& players) {
     // Five shards along the boss-to-target line, 1.5 apart from 1.5 out.
     shardBurst=false;
     for(int i=0;i<5;i++) {
-     const float d=1.5f+1.5f*static_cast<float>(i);
-     shardX[i]=std::clamp(x+directionX*d,kMinX,kMaxX);
-     shardZ[i]=std::clamp(z+directionZ*d,kMinZ,kMaxZ);
+     const float shardDistance=1.5f+1.5f*static_cast<float>(i);
+     shardX[i]=std::clamp(x+directionX*shardDistance,kMinX,kMaxX);
+     shardZ[i]=std::clamp(z+directionZ*shardDistance,kMinZ,kMaxZ);
     }
    }
   }

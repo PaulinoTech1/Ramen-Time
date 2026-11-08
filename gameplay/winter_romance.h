@@ -223,7 +223,7 @@ inline bool loadWinter(const std::string& text,WinterRomance& destination) {
   if(!(s>>std::quoted(narrative)>>std::quoted(cat))) return false; s>>std::ws; if(!s.eof()) return false;
   if(!loadNarrative(narrative,w.progress) || w.progress.active || !loadCat(cat,w.stray)) return false;
   w.continuation.visits=w.progress.visits;
-  w.continuation.ready=!w.continuation.complete();
+  w.continuation.ready=w.continuation.visits>0 && !w.continuation.complete();
  }
  w.householdAdopted=adopted==1;
  if(!validWinter(w)) return false;

@@ -502,7 +502,7 @@ struct Session {
  // starts, the boss's intro QTE runs first and the encounter is frozen
  // until it resolves (the Fourth Egg pattern, applied to regional
  // fights). Returns true when a cinematic started.
- bool startRegionalIntro(unsigned presence) {
+ bool startRegionalIntro(unsigned /*presence*/) {
   if(!regional.has_value()) return false;
   if(cinematicDef!=nullptr) return false;
   if(regionalCinematicDoneThisFight) return false;

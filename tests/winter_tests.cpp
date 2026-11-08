@@ -21,6 +21,16 @@ std::array<std::string,8> records(const ramen::Session& s) { return {{ramen::sav
 }
 int main() {
  using namespace ramen;
+ { // Empty RTWINTER1 records precede the player's first Canal visit.
+  WinterRomance legacyFresh; std::ostringstream oldPayload; oldPayload.imbue(std::locale::classic());
+  oldPayload<<legacyFresh.lastCanalVisit<<' '<<0;
+  for(int date:legacyFresh.moments) oldPayload<<' '<<date;
+  oldPayload<<' '<<std::quoted(saveNarrative(legacyFresh.progress))<<' '<<std::quoted(saveCat(legacyFresh.stray));
+  WinterRomance migratedFresh;
+  require(loadWinter(signedPayload(oldPayload.str()),migratedFresh),"empty RTWINTER1 migrates before first Canal visit");
+  require(validWinter(migratedFresh) && migratedFresh.progress.visits==0 && !migratedFresh.continuation.ready,"migration cannot mark an unvisited Year Two story ready");
+ }
+
  require(validateStoryDefinitions(kWinterStory,kCustomerTransitions),"module reuses existing six-node Narrative protocol");
  WinterRomance autumn;
  WinterRomance r; require(validWinter(r) && RomanceCat::id!=MarketCat::id && r.stray.adopter==-1,"old-save module defaults and distinct NPC stray identity");

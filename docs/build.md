@@ -1,3 +1,7 @@
+## Pixel installation verified - 2026-11-08
+
+Built synced d189698 with local compile/JNI/camera repairs and legacy-empty RTWINTER1 migration fix. Installed APK `artifacts/ramen-time-d189698-installed-20261108-054018-debug.apk` over existing com.ramentime.controllers; native game rendered and remains paused. Seven targeted suites passed (winter21258 checks),155 native bindings verified. No controllers currently detected; no full gameplay/performance acceptance. Exact local logs, source backups, patch and report: `docs/evidence/pixel-build-20261108-052726` (ignored/private). These source repairs and the Pixel installation record are included in this update. Preserve them when reconciling future repository changes.
+
 ## Current restricted-session build (2026-11-07)
 
 ```powershell

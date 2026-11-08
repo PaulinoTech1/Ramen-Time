@@ -120,7 +120,7 @@ struct StuggleBrother {
   const int idx=static_cast<int>(nextRandom()%8u);
   waypointX=kWaypoints[idx][0]; waypointZ=kWaypoints[idx][1];
  }
- void step(const std::array<WorldWalker,4>& walkers,unsigned presence,const WorldClock& clock,const StuggleContext& ctx) {
+ void step(const std::array<WorldWalker,4>& /*walkers*/,unsigned /*presence*/,const WorldClock& clock,const StuggleContext& ctx) {
   cooldownTicks=std::max(0,cooldownTicks-1);
   if(dialogueTicks>0) { dialogueTicks--; if(dialogueTicks==0 && currentDialogue!=-2) currentDialogue=-1; }
   const bool onSchedule=scheduled(clock);
