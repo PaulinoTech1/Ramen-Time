@@ -28,7 +28,7 @@ struct HistoricalLandmark {
  HistoricalVerification verification;
  const char* source;
 };
-inline constexpr std::array<HistoricalLandmark,13> kHistoricalLandmarks{{
+inline constexpr std::array<HistoricalLandmark,14> kHistoricalLandmarks{{
  {"miss_worcester_diner","Miss Worcester Diner","Miss Ramen","302 Southbridge Street, Worcester, Massachusetts","mid_20th_century",
   "Built in 1948 by the Worcester Lunch Car Company as diner #812, delivered June 14, 1948; listed on the National Register of Historic Places in 2003; the company used it as a showroom diner across the street from its factory.",
   {"serves ramen","fictional staff and menu","fictional interior layout","in-game name Miss Ramen"},4,
@@ -123,9 +123,23 @@ inline constexpr std::array<HistoricalLandmark,13> kHistoricalLandmarks{{
   "Mechanics Hall was dedicated March 19, 1857, built by the Worcester County Mechanics Association, founded in 1842; ground was broken in July 1855 and the cornerstone laid September 3, 1855. Designed by architect Elbridge Boyden in Renaissance Revival style, its Great Hall sits on the third floor, its acoustics so clear that audiences heard speakers and music distinctly without amplification; architectural historians have judged it the nation's finest pre-Civil War concert hall. The Hook Organ, built in 1864 by E. & G.G. Hook of Boston, has 52 stops and 3,504 pipes and is the oldest unaltered four-keyboard organ in the Western Hemisphere still at its installation site. The hall drew speakers from Charles Dickens to Susan B. Anthony and performers from Enrico Caruso to Ella Fitzgerald, and has been home to the Worcester Music Festival since 1859, the nation's oldest music festival. It stands at 321 Main Street, was restored in 1977 and reopened December 4, 1977, and is listed on the National Register of Historic Places.",
   {"condensed placement on a Worcester Common examine","in-game examine text paraphrases the verified fact"},2,
   HistoricalVerification::SourceVerified,
-  "National Park Service (Teaching with Historic Places); Mechanics Hall (mechanicshall.org); Wikipedia (Mechanics Hall, Worcester, Massachusetts); Worcester Telegram & Gazette. Verified 2026-11-08."}
+  "National Park Service (Teaching with Historic Places); Mechanics Hall (mechanicshall.org); Wikipedia (Mechanics Hall, Worcester, Massachusetts); Worcester Telegram & Gazette. Verified 2026-11-08."},
+ // Bancroft Tower (Historical Worcester M13): the 1900 stone memorial
+ // tower, examined from Worcester Common's west side center. Every fact below was
+ // verified by web search 2026-11-08; the in-game examine text
+ // paraphrases the fact. Stephen Salisbury III's death year is
+ // deliberately not asserted: sources disagree (1905 vs 1907). The
+ // tower is usually closed and opens only for occasional tours, so no
+ // current operating status is asserted and the examine is exterior
+ // only; no entry is offered. The plaque line in beat 0 is the tower's
+ // own public inscription as reproduced in the registry sources.
+ {"bancroft_tower","Bancroft Tower","Bancroft Tower","Salisbury Park, Worcester, Massachusetts","early_20th_century",
+  "Bancroft Tower was built in 1900 to honor the memory of George Bancroft (1800-1891), historian and statesman, born at the foot of the hill on Salisbury Street; the plaque reads THIS TOWER WAS BUILT IN 1900 TO HONOR THE MEMORY OF GEORGE BANCROFT. It was built by Stephen Salisbury III, a Worcester benefactor, as a memorial to Bancroft, who had been a childhood friend of Salisbury's father; designed by Worcester architects Stephen C. Earle and Clellan W. Fisher (Earle and Fisher) at a cost of about $15,000. The tower stands 56 feet high, built of boulders, cobblestones, and rock-faced granite, looking like a miniature feudal castle. It stands in Salisbury Park atop Prospect Hill on the northwest end of the city, with some of the best views in Worcester; it was one of three stone observation towers built in the city's parks in the late 19th century and is the only one remaining. When Salisbury died the tower was bequeathed to the Worcester Art Museum, which deeded it to the Parks Department in 1912. It was listed on the National Register of Historic Places on March 5, 1980. Bancroft was Secretary of the Navy and founded the U.S. Naval Academy at Annapolis.",
+  {"condensed placement on a Worcester Common examine","in-game examine text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "City of Worcester (Salisbury Park); Wikipedia (Bancroft Tower); Worcester Magazine. Verified 2026-11-08."}
 }};
-inline constexpr int kHistoricalLandmarkCount=13;
+inline constexpr int kHistoricalLandmarkCount=14;
 // The ramen rule (Part II): every commercial storefront sells ramen
 // except Hurricane Betty's, the sole exempt establishment.
 inline bool landmarkExemptFromRamenRule(const char* id) {

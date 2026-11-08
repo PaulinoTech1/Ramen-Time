@@ -387,12 +387,64 @@ import it into the game.
   (no-enter: gate line absent; after enter: present). The fix is one
   line in their test (w.enter(15) before the worldText gate calls),
   but the Susano choice is the main chat's claimed work, so this run
-  did not edit their test. Push M12 once the tree is green and the
-  main chat's Susano files are settled or pushed.
+  did not edit their test. The main chat applied the one-line fix and
+  pushed M12 together with the Susano choice as commit 844a5185 on
+  2026-11-08 (21 paths; remote HEAD verified live == 844a5185).
+  Regression 82/82 green, HOST_BENCH_CHECKSUM=2739.
+
+- M13 (Bancroft Tower) DONE 2026-11-08. The 1900 stone memorial tower
+  is examinable from Worcester Common's west side center (-4,0), the
+  condensed-map stand-in for Salisbury Park, on the Totality Wall
+  pattern: five beats, one verified fact per press, 240-tick
+  interaction, per-visit reset, multiplayer companion line, no reward, no
+  achievement, no quest. The beats: built in 1900 to honor George
+  Bancroft (1800-1891), historian and statesman, born at the foot of the
+  hill on Salisbury Street, the plaque reading THIS TOWER WAS BUILT IN
+  1900 TO HONOR THE MEMORY OF GEORGE BANCROFT; built by Stephen
+  Salisbury III as a memorial to his father's childhood friend and
+  designed by Worcester architects Stephen C. Earle and Clellan W.
+  Fisher (Earle and Fisher) at a cost of about $15,000; 56 feet high,
+  boulders, cobblestones, and rock-faced granite, looking like a
+  miniature feudal castle; Salisbury Park atop Prospect Hill on the
+  northwest end of the city, one of three stone observation towers built
+  in Worcester's parks and the only one remaining; bequeathed to the
+  Worcester Art Museum, deeded to the Parks Department in 1912, listed
+  on the National Register of Historic Places on March 5, 1980, Bancroft
+  having been Secretary of the Navy and founder of the U.S. Naval
+  Academy. All five facts are verified in the registry (new entry
+  "bancroft_tower", registry now 14 entries; sources: City of Worcester,
+  Wikipedia, Worcester Magazine; verified 2026-11-08). One fact is
+  deliberately under-claimed: Stephen Salisbury III's death year is not
+  asserted, because sources disagree (1905 vs 1907). No current
+  operating status is asserted either: the real tower is usually closed
+  and opens only for occasional tours, so the examine is exterior only
+  and no entry is offered. The tower sits 2.24 from the truffle house,
+  so the boss trigger routes first; 2.24 from the Worcester Common
+  examine, which routes before this branch; 2.83 from the Elm Park
+  marker and the 1850 convention marker, so the fixed landmarks route
+  before the eggs; 4.0 from Turtle Boy, which routes first at the
+  statue; the west gate (-6.5,0) sits 2.5 away, so the gate's radius-1
+  zone and the tower's radius-2 zone overlap, and Session guards the
+  branch with the M2 gate rule. The tower was first placed at (-5,2)
+  west side south; the first full run went 81/83 with world and
+  session_integration failing because that spot is the Truffle Tyrant's
+  truffle house, so a press there challenges the boss and the tower was
+  unreachable. The tower moved to (-4,0) and the rerun went green.
+  (The first draft of the header comment also called the gate "inside
+  the radius-2 trigger"; 2.5 is outside radius 2, and the guard is
+  needed because the zones overlap, corrected before the push.) No NPC stands
+  on the Common and the Broth Walkers spawn only on Norwich and
+  Portland, so no roster conflict exists. Persistence RTBANCROFT 1, JNI
+  trio + GameActivity key bancroftTower wired in both persist paths
+  (UNVERIFIED on device; CRLF preserved via byte-level edit script
+  /tmp/bancroft_jni_edit.py). New suite tests/bancroft_tower_tests.cpp
+  (65 checks); Session integration covers the first two beats, the Elm
+  Park marker precedence, the west-gate travel guard, and the
+  RTBANCROFT round-trip; world_tests covers the tower spot and the
+  street text. Regression 83/83 green, checksum 2739.
 
 ## Not yet built
 
-M13 Bancroft Tower,
 M14 additional history, M15 historical map, M16 NPC integration,
 M17 Android build (blocked: no toolchain on this VM, Boss's hand),
 M18 regression, M19 visual validation, M20 local recognition testing

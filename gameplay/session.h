@@ -28,6 +28,7 @@
 #include "union_station.h"
 #include "mechanics_hall.h"
 #include "blackstone_canal.h"
+#include "bancroft_tower.h"
 #include "historical_easter_eggs.h"
 #include "southbridge_npcs.h"
 #include "broth_walkers.h"
@@ -157,6 +158,9 @@ struct Session {
  // examined from the Harding Street trace on the Canal District's east
  // side south, where blue paving marks the canal bed.
  BlackstoneCanal blackstoneCanal{};
+ // Bancroft Tower (Historical Worcester M13): the 1900 stone memorial
+ // tower, examined from Worcester Common's west side south.
+ BancroftTower bancroftTower{};
  // Historical Easter eggs (Historical Worcester M7): eight plaques and
  // markers in the existing districts, each carrying one verified fact.
  // Discovery persists (RTHISTEGG 1); rereads say so.
@@ -605,6 +609,8 @@ struct Session {
  bool restoreMechanicsHall(const std::string& text) { MechanicsHall m; if(!loadMechanicsHall(text,m)) return false; mechanicsHall=m; return true; }
  void beginBlackstoneCanalRestore() { blackstoneCanal=BlackstoneCanal{}; }
  bool restoreBlackstoneCanal(const std::string& text) { BlackstoneCanal c; if(!loadBlackstoneCanal(text,c)) return false; blackstoneCanal=c; return true; }
+ void beginBancroftTowerRestore() { bancroftTower=BancroftTower{}; }
+ bool restoreBancroftTower(const std::string& text) { BancroftTower m; if(!loadBancroftTower(text,m)) return false; bancroftTower=m; return true; }
  void beginHistoricalEasterEggsRestore() { easterEggs=HistoricalEasterEggs{}; }
  bool restoreHistoricalEasterEggs(const std::string& text) { HistoricalEasterEggs m; if(!loadHistoricalEasterEggs(text,m)) return false; easterEggs=m; return true; }
  void beginBettysExteriorRestore() { bettysExterior=HurricaneBettysExterior{}; }
@@ -929,6 +935,7 @@ struct Session {
    unionStation.stepInteraction();
    mechanicsHall.stepInteraction();
    blackstoneCanal.stepInteraction();
+   bancroftTower.stepInteraction();
    easterEggs.stepInteraction();
    bettysExterior.stepInteraction();
    bettysInterior.stepInteraction();
@@ -1106,6 +1113,22 @@ struct Session {
     if(world.area==AreaId::WorcesterCommon && world.nearMechanicsHall(i) && !world.nearGate(i)) {
      mechanicsHall.interact(static_cast<int>(i),world.visits[3],presence);
      ambientText=mechanicsHall.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Bancroft Tower (Historical Worcester M13): Square on Worcester
+    // Common's west side center examines the 1900 stone memorial tower,
+    // one verified fact per press. The truffle house sits 2.24 away
+    // and its boss trigger routes first; the Worcester Common examine
+    // sits 2.24 away and routes before this branch; the Elm Park marker
+    // and the 1850 convention marker sit 2.83 away and the fixed
+    // landmarks route before the eggs; Turtle Boy sits 4.0 away and
+    // routes first at the statue. The west gate (-6.5,0) sits 2.5 away,
+    // so the gate's radius-1 zone and the tower's radius-2 zone
+    // overlap, and the M2 gate rule guards this branch exactly as the
+    // Common, the station, and the canal do.
+    if(world.area==AreaId::WorcesterCommon && world.nearBancroftTower(i) && !world.nearGate(i)) {
+     bancroftTower.interact(static_cast<int>(i),world.visits[3],presence);
+     ambientText=bancroftTower.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     // Miss Ramen (Historical Worcester M3/M4): Square near the diner

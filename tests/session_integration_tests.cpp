@@ -267,6 +267,35 @@ int main() {
   require(g.world.area==AreaId::Market,"a press at the canal west gate travels to Market");
   require(g.blackstoneCanal.interactionsThisVisit==0,"the gate press did not examine the canal");
  }
+ // --- Bancroft Tower: the 1900 stone memorial tower (Historical M13) ---
+ {
+  Session s; exploreIn(s,AreaId::WorcesterCommon);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=-4.f; s.world.walkers[0].z=0.f; // stand at the tower
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.bancroftTower.interactionsThisVisit==1,"examining the tower registers a Bancroft Tower interaction");
+  require(s.easterEggs.foundCount()==0,"the tower examine does not read a plaque");
+  require(s.ambientText.find("1900")!=std::string::npos && s.ambientText.find("George Bancroft")!=std::string::npos,"the first tower beat names the 1900 plaque for George Bancroft");
+  // A second press (after the first finishes) names Stephen Salisbury III.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto salisbury=idle(); salisbury[0].interact=true; s.step(salisbury,15);
+  require(s.bancroftTower.interactionsThisVisit==2,"a second tower press continues the sequence");
+  require(s.ambientText.find("Salisbury")!=std::string::npos && s.ambientText.find("$15,000")!=std::string::npos,"the second tower beat names Salisbury and the $15,000 cost");
+  // Standing at the Elm Park marker reads the plaque, not the tower.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=-2.f; s.world.walkers[0].z=2.f;
+  auto marker=idle(); marker[0].interact=true; s.step(marker,15);
+  require(s.bancroftTower.interactionsThisVisit==2,"a press at the Elm Park marker does not examine the tower");
+  require(s.easterEggs.foundCount()==1,"the marker press reads the Elm Park plaque");
+  // A press at the west gate travels west instead of examining the tower:
+  // the gate (-6.5,0) sits 2.5 from the tower, so the zones overlap.
+  Session g; exploreIn(g,AreaId::WorcesterCommon);
+  auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
+  g.world.walkers[0].x=-5.5f; g.world.walkers[0].z=0.f; g.world.gateCooldown=0;
+  auto gate=idle(); gate[0].interact=true; g.step(gate,15);
+  require(g.world.area==AreaId::NorwichStreet,"a press at the tower west gate travels to Norwich Street");
+  require(g.bancroftTower.interactionsThisVisit==0,"the gate press did not examine the tower");
+ }
  // --- Historical Easter eggs: plaques in the existing districts (Historical M7) ---
  {
   Session s; exploreIn(s,AreaId::Market);
@@ -421,6 +450,10 @@ int main() {
   const auto bc=saveBlackstoneCanal(s.blackstoneCanal);
   require(s.restoreBlackstoneCanal(bc),"RTBLACKSTONE restores");
   require(!s.restoreBlackstoneCanal("RTBLACKSTONE 2 0\n0"),"a wrong-version canal record is rejected");
+  s.beginBancroftTowerRestore(); require(s.bancroftTower.totalInteractions==0,"beginBancroftTowerRestore resets the tower");
+  const auto bt=saveBancroftTower(s.bancroftTower);
+  require(s.restoreBancroftTower(bt),"RTBANCROFT restores");
+  require(!s.restoreBancroftTower("RTBANCROFT 2 0\n0"),"a wrong-version tower record is rejected");
   s.beginHistoricalEasterEggsRestore(); require(s.easterEggs.foundCount()==0,"beginHistoricalEasterEggsRestore resets the field guide");
   const auto eg=saveHistoricalEasterEggs(s.easterEggs);
   require(s.restoreHistoricalEasterEggs(eg),"RTHISTEGG restores");

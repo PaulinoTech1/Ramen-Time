@@ -146,6 +146,15 @@ int main() {
  w.walkers[0]={-2.f,-2.f}; require(!w.nearMechanicsHall(0),"the convention marker is not the hall examine");
  w.walkers[0]={2.f,1.f}; require(!w.nearMechanicsHall(0),"the Burnside plaque is not the hall examine");
  w.walkers[0]={0.f,0.f}; require(!w.nearMechanicsHall(0),"Turtle Boy at the center is not the hall examine");
+ // Bancroft Tower (M13): examined from the Common's west side center,
+ // clear of Turtle Boy, the Elm Park marker, the Common examine, and
+ // the truffle house.
+ require(commonText.find("Bancroft Tower (west)")!=std::string::npos && commonText.find("built 1900")!=std::string::npos,"Common text names Bancroft Tower and the 1900 tower");
+ w.walkers[0]={-4.f,0.f}; require(w.nearBancroftTower(0) && !w.nearWorcesterCommon(0) && !w.nearTruffleHouse(0),"the tower side is the Bancroft Tower examine spot");
+ w.walkers[0]={-2.f,2.f}; require(!w.nearBancroftTower(0),"the Elm Park marker is not the tower examine");
+ w.walkers[0]={0.f,0.f}; require(!w.nearBancroftTower(0),"Turtle Boy at the center is not the tower examine");
+ w.walkers[0]={-5.f,-2.f}; require(!w.nearBancroftTower(0),"the Common examine is not the tower examine");
+ w.walkers[0]={-5.f,2.f}; require(!w.nearBancroftTower(0),"the truffle house is not the tower examine");
  walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::NorwichStreet && w.visited==415 && w.visits[8]==1,"Common returns west to Norwich Street with persistent visit");
  const auto norwichText=worldText(w,15);
  require(norwichText.find("Norwich Street")!=std::string::npos && norwichText.find("Dead City")!=std::string::npos,"Norwich text names the street and the filming history");
