@@ -179,6 +179,36 @@ int main() {
   require(g.world.area==AreaId::NorwichStreet,"a press at the Common west gate travels to Norwich Street");
   require(g.worcesterCommon.interactionsThisVisit==0,"the gate press did not examine the Common");
  }
+ // --- Union Station: the 1911 railroad station (Historical M10) ---
+ {
+  Session s; exploreIn(s,AreaId::PortlandStreet);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f; // stand at the station
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.unionStation.interactionsThisVisit==1,"examining the station registers a Union Station interaction");
+  require(!s.regional.has_value(),"the station examine does not start the Census Hen fight");
+  require(s.easterEggs.foundCount()==0,"the station examine does not read a plaque");
+  require(s.ambientText.find("June 4, 1911")!=std::string::npos,"the first station beat names the June 4, 1911 opening");
+  // A second press (after the first finishes) names Watson & Huckel.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto watson=idle(); watson[0].interact=true; s.step(watson,15);
+  require(s.unionStation.interactionsThisVisit==2,"a second station press continues the sequence");
+  require(s.ambientText.find("Watson")!=std::string::npos && s.ambientText.find("French Renaissance")!=std::string::npos,"the second station beat names Watson & Huckel and the French Renaissance style");
+  // Standing at the ledger office challenges the Census Hen, not the station.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=2.f;
+  auto ledger=idle(); ledger[0].interact=true; s.step(ledger,15);
+  require(s.unionStation.interactionsThisVisit==2,"a press at the ledger office does not examine the station");
+  require(s.regional.has_value(),"the ledger press starts the Census Hen fight");
+  // A press at the east gate travels east instead of examining the station:
+  // the gate (6.5,0) sits 2.5 from the station, inside the trigger's reach.
+  Session g; exploreIn(g,AreaId::PortlandStreet);
+  auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
+  g.world.walkers[0].x=6.f; g.world.walkers[0].z=-0.5f; g.world.gateCooldown=0;
+  auto gate=idle(); gate[0].interact=true; g.step(gate,15);
+  require(g.world.area==AreaId::Market,"a press at the station east gate travels to Market");
+  require(g.unionStation.interactionsThisVisit==0,"the gate press did not examine the station");
+ }
  // --- Historical Easter eggs: plaques in the existing districts (Historical M7) ---
  {
   Session s; exploreIn(s,AreaId::Market);
@@ -321,6 +351,10 @@ int main() {
   const auto wc=saveWorcesterCommon(s.worcesterCommon);
   require(s.restoreWorcesterCommon(wc),"RTCOMMON restores");
   require(!s.restoreWorcesterCommon("RTCOMMON 2 0\n0"),"a wrong-version Common record is rejected");
+  s.beginUnionStationRestore(); require(s.unionStation.totalInteractions==0,"beginUnionStationRestore resets the station");
+  const auto us=saveUnionStation(s.unionStation);
+  require(s.restoreUnionStation(us),"RTUNION restores");
+  require(!s.restoreUnionStation("RTUNION 2 0\n0"),"a wrong-version station record is rejected");
   s.beginHistoricalEasterEggsRestore(); require(s.easterEggs.foundCount()==0,"beginHistoricalEasterEggsRestore resets the field guide");
   const auto eg=saveHistoricalEasterEggs(s.easterEggs);
   require(s.restoreHistoricalEasterEggs(eg),"RTHISTEGG restores");

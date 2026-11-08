@@ -254,9 +254,45 @@ import it into the game.
   RTCOMMON round-trip; world_tests covers the steps spot and the street
   text. Regression 78/78 green, checksum 2739.
 
+- M10 (Union Station) DONE 2026-11-08. The 1911 station is examinable
+  from Portland Street's east side north (5,-2), on the Totality Wall
+  pattern: five beats, one verified fact per press, 240-tick
+  interaction, per-visit reset, multiplayer companion line, no reward, no
+  achievement, no quest. The beats: opened June 4, 1911, replacing the
+  1875 station known for its 212-foot clock tower; Watson & Huckel,
+  French Renaissance Revival, built for the Boston and Albany Railroad,
+  also serving the New York, New Haven and Hartford and Boston and Maine
+  railroads, whose names are engraved in marble above the entrance;
+  twin 175-foot towers, removed in 1926 after train vibration weakened
+  them and rebuilt in the restoration in steel sheathed in fiberglass;
+  abandoned in the 1970s, listed on the National Register of Historic
+  Places in 1980, restored for $32 million by the Worcester
+  Redevelopment Authority and reopened to passengers in July 2000; the
+  Grand Hall, elliptical stained-glass ceiling, marble floor and
+  columns, mahogany trim, called the most beautiful building in
+  Massachusetts when completed. All five facts are verified in the
+  registry (new entry "union_station", registry now 12 entries; sources:
+  Great American Stations, SAH Archipedia, Wikipedia, Lost New England;
+  verified 2026-11-08). Two facts are deliberately under-claimed: the
+  street number is not asserted (sources give 2 Washington Square and 34
+  Washington Square) and the closure year is not asserted (sources
+  disagree: boarded up 1972, closed 1974, abandoned in the 1970s), so
+  the fact says "abandoned in the 1970s". The station sits 3.0 from the
+  Salisbury Mansion marker, so the fixed landmarks route before the
+  eggs; the east gate (6.5,0) sits 2.5 away, so Session guards the
+  branch with the M2 gate rule exactly as the Totality wall and the
+  Common do. Persistence RTUNION 1, JNI trio + GameActivity key
+  unionStation wired in both persist paths (UNVERIFIED on device; CRLF
+  preserved via byte-level edit script /tmp/union_jni_edit.py). New
+  suite tests/union_station_tests.cpp (56 checks); Session integration
+  covers the first two beats, the Census Hen precedence, the east-gate
+  travel guard, and the RTUNION round-trip; world_tests covers the
+  station spot and the street text. Regression 79/79 green, checksum
+  2739.
+
 ## Not yet built
 
-M10 Union Station,
+M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,
 M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,
 M14 additional history, M15 historical map, M16 NPC integration,
 M17 Android build (blocked: no toolchain on this VM, Boss's hand),

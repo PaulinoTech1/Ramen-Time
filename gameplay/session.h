@@ -25,6 +25,7 @@
 #include "hurricane_bettys_interior.h"
 #include "totality_wall.h"
 #include "worcester_common.h"
+#include "union_station.h"
 #include "historical_easter_eggs.h"
 #include "southbridge_npcs.h"
 #include "broth_walkers.h"
@@ -140,6 +141,9 @@ struct Session {
  // Worcester Common (Historical Worcester M9): the city's oldest public
  // green, examined from the City Hall steps on the west side of the Common.
  WorcesterCommon worcesterCommon{};
+ // Union Station (Historical Worcester M10): the 1911 railroad station,
+ // examined from Portland Street's east side north.
+ UnionStation unionStation{};
  // Historical Easter eggs (Historical Worcester M7): eight plaques and
  // markers in the existing districts, each carrying one verified fact.
  // Discovery persists (RTHISTEGG 1); rereads say so.
@@ -522,6 +526,8 @@ struct Session {
  bool restoreTotalityWall(const std::string& text) { TotalityWall m; if(!loadTotalityWall(text,m)) return false; totalityWall=m; return true; }
  void beginWorcesterCommonRestore() { worcesterCommon=WorcesterCommon{}; }
  bool restoreWorcesterCommon(const std::string& text) { WorcesterCommon m; if(!loadWorcesterCommon(text,m)) return false; worcesterCommon=m; return true; }
+ void beginUnionStationRestore() { unionStation=UnionStation{}; }
+ bool restoreUnionStation(const std::string& text) { UnionStation m; if(!loadUnionStation(text,m)) return false; unionStation=m; return true; }
  void beginHistoricalEasterEggsRestore() { easterEggs=HistoricalEasterEggs{}; }
  bool restoreHistoricalEasterEggs(const std::string& text) { HistoricalEasterEggs m; if(!loadHistoricalEasterEggs(text,m)) return false; easterEggs=m; return true; }
  void beginBettysExteriorRestore() { bettysExterior=HurricaneBettysExterior{}; }
@@ -843,6 +849,7 @@ struct Session {
    missInterior.stepInteraction();
    totalityWall.stepInteraction();
    worcesterCommon.stepInteraction();
+   unionStation.stepInteraction();
    easterEggs.stepInteraction();
    bettysExterior.stepInteraction();
    bettysInterior.stepInteraction();
@@ -903,6 +910,17 @@ struct Session {
       ambientTextTicks=240;
       world.requireRelease(); return;
      }
+    }
+    // Union Station (Historical Worcester M10): Square on Portland
+    // Street's east side north examines the 1911 station, one verified
+    // fact per press. The Census Hen routes first; the Salisbury
+    // Mansion marker sits 3.0 away and the fixed landmarks route before
+    // the eggs; the east gate (6.5,0) sits 2.5 away, so the M2 gate rule
+    // guards this branch exactly as the Totality wall and the Common do.
+    if(world.area==AreaId::PortlandStreet && world.nearUnionStation(i) && !world.nearGate(i)) {
+     unionStation.interact(static_cast<int>(i),world.visits[4],presence);
+     ambientText=unionStation.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
     }
     if(world.area==AreaId::WorcesterCommon && world.nearGlassGarden(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].defeated) {
      if(startRegionalFight(BossId::Glassbeak,presence)) {

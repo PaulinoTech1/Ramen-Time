@@ -28,7 +28,7 @@ struct HistoricalLandmark {
  HistoricalVerification verification;
  const char* source;
 };
-inline constexpr std::array<HistoricalLandmark,11> kHistoricalLandmarks{{
+inline constexpr std::array<HistoricalLandmark,12> kHistoricalLandmarks{{
  {"miss_worcester_diner","Miss Worcester Diner","Miss Ramen","302 Southbridge Street, Worcester, Massachusetts","mid_20th_century",
   "Built in 1948 by the Worcester Lunch Car Company as diner #812, delivered June 14, 1948; listed on the National Register of Historic Places in 2003; the company used it as a showroom diner across the street from its factory.",
   {"serves ramen","fictional staff and menu","fictional interior layout","in-game name Miss Ramen"},4,
@@ -95,9 +95,24 @@ inline constexpr std::array<HistoricalLandmark,11> kHistoricalLandmarks{{
   "Worcester Common was established in 1669 as a common open space; originally 20 acres, 4.4 acres remain today, the city's oldest publicly accessible green space, listed on the National Register of Historic Places. On July 14, 1776, Isaiah Thomas read the Declaration of Independence here, the first public reading in New England; a brass star on the sidewalk in front of City Hall marks the spot. City Hall stands on the western end, its cornerstone laid in 1896, on the site of the meeting house built in 1719 where the first town meeting was held in 1722. The reflecting pool along the park's northern boundary was removed and replaced by the Worcester Common Oval, 12,000 square feet of ice first skated on November 30, 2012. The Common holds the Soldiers' Memorial, the World War II Memorial, and the Southeast Asia War Memorial, the most memorials per acre of any Worcester park; the Southwest Asia War Memorial designated in 1993 is the official State monument for the veterans of that war.",
   {"condensed placement on the City Hall steps","in-game examine text paraphrases the verified fact"},2,
   HistoricalVerification::SourceVerified,
-  "City of Worcester (City Hall Common); Park Spirit Worcester; Athletic Business. Verified 2026-11-08."}
+  "City of Worcester (City Hall Common); Park Spirit Worcester; Athletic Business. Verified 2026-11-08."},
+ // Union Station (Historical Worcester M10): the 1911 railroad station,
+ // examined from Portland Street's east side north. Every fact below was
+ // verified by web search 2026-11-08; the in-game examine text paraphrases
+ // the fact. The street number is deliberately not asserted: sources give
+ // 2 Washington Square and 34 Washington Square. The station is listed
+ // on the National Register of Historic Places; the entry records the
+ // building and its history, not a current operating status. The closure
+ // year is deliberately not asserted either: sources disagree (boarded
+ // up 1972, closed 1974, abandoned in the 1970s), so the fact says
+ // "abandoned in the 1970s".
+ {"union_station","Union Station","Union Station","Washington Square, Worcester, Massachusetts","early_20th_century",
+  "Union Station opened June 4, 1911, replacing an 1875 station known for its 212-foot clock tower; designed by Philadelphia architects Watson & Huckel in French Renaissance Revival style for the Boston and Albany Railroad, also serving the New York, New Haven and Hartford and Boston and Maine railroads, whose names are engraved in marble above the entrance. Its twin 175-foot towers were removed in 1926 after train vibration weakened them and were rebuilt during the restoration in steel sheathed in fiberglass. The station was abandoned in the 1970s, listed on the National Register of Historic Places in 1980, and restored for $32 million by the Worcester Redevelopment Authority, reopening to passengers in July 2000. The Grand Hall keeps its elliptical stained-glass ceiling, marble floor and columns, and mahogany trim; when completed the station was called the most beautiful building in Massachusetts.",
+  {"condensed placement on a Portland Street examine","in-game examine text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "Great American Stations; SAH Archipedia; Wikipedia (Union Station, Worcester, Massachusetts); Lost New England. Verified 2026-11-08."}
 }};
-inline constexpr int kHistoricalLandmarkCount=11;
+inline constexpr int kHistoricalLandmarkCount=12;
 // The ramen rule (Part II): every commercial storefront sells ramen
 // except Hurricane Betty's, the sole exempt establishment.
 inline bool landmarkExemptFromRamenRule(const char* id) {

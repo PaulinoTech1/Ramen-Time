@@ -107,6 +107,14 @@ int main() {
  // Mansion marker until it is found (eggsFound bit 4).
  require(worldText(w,15).find("Salisbury Mansion marker")!=std::string::npos,"Portland Street text names the Salisbury Mansion marker");
  require(worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,16).find("Salisbury Mansion marker")==std::string::npos,"a found mansion marker leaves the street text");
+ // Union Station (Historical Worcester M10): examined from Portland
+ // Street's east side north, clear of the ledger office, the Salisbury
+ // marker, and the east gate.
+ require(worldText(w,15).find("Union Station (east)")!=std::string::npos && worldText(w,15).find("opened 1911")!=std::string::npos,"Portland Street text names Union Station and the 1911 opening");
+ w.walkers[0]={5.f,-2.f}; require(w.nearUnionStation(0) && !w.nearLedgerOffice(0),"the station side is the Union Station examine spot");
+ w.walkers[0]={2.f,-2.f}; require(!w.nearUnionStation(0),"the Salisbury Mansion marker is not the station examine");
+ w.walkers[0]={-5.f,2.f}; require(w.nearLedgerOffice(0) && !w.nearUnionStation(0),"the ledger office side is not the station examine");
+ w.walkers[0]={0.f,0.f}; require(!w.nearUnionStation(0),"the street center is not the station examine");
  walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::WorcesterCommon,"Portland Street returns west to the Common");
  // Historical Easter eggs (M7): the Common names its three markers until
  // they are found (eggsFound bits 2 convention, 3 fountain plaque, 7 Elm Park).
