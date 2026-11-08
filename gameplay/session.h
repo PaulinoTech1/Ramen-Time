@@ -29,6 +29,7 @@
 #include "boss_progress.h"
 #include "boss_encounter.h"
 #include "campaign.h"
+#include "convergence.h"
 #include "camera.h"
 #include "world_map.h"
 #include "cinematic.h"
@@ -126,6 +127,10 @@ struct Session {
  MissRamenInterior missInterior{};
  // Totality wall (Art of Worcester M3): the Southbridge art environment.
  TotalityWall totalityWall{};
+ // The Ramen Convergence (Susano M10): the seven-bowl ritual on
+ // Worcester Common that unlocks Limitless Ajitama. The only Domain
+ // unlock call site in the game.
+ Convergence convergence{};
  // Broth Walkers: the rare ambient Dead City filming-location encounter.
  // Steps with exploration; one shared event for the whole party.
  BrothWalkers brothWalkers{};
@@ -494,6 +499,8 @@ struct Session {
  bool restoreMissInterior(const std::string& text) { MissRamenInterior m; if(!loadMissRamenInterior(text,m)) return false; missInterior=m; return true; }
  void beginTotalityWallRestore() { totalityWall=TotalityWall{}; }
  bool restoreTotalityWall(const std::string& text) { TotalityWall m; if(!loadTotalityWall(text,m)) return false; totalityWall=m; return true; }
+ void beginConvergenceRestore() { convergence=Convergence{}; }
+ bool restoreConvergence(const std::string& text) { Convergence c; if(!loadConvergence(text,c)) return false; convergence=c; return true; }
  void beginBrothWalkersRestore() { brothWalkers=BrothWalkers{}; }
  bool restoreBrothWalkers(const std::string& text) { BrothWalkers b; if(!loadBrothWalkers(text,b)) return false; brothWalkers=b; return true; }
  void beginNpcRestore() { npcs=NpcRoster{}; }
@@ -791,6 +798,7 @@ struct Session {
    missRamen.stepInteraction();
    missInterior.stepInteraction();
    totalityWall.stepInteraction();
+   convergence.stepInteraction();
    // Broth Walkers step with exploration. Leaving the event district
    // resolves the encounter offscreen; entering an eligible district
    // rolls the rare spawn once per visit. Blocked during cinematics,
@@ -875,6 +883,16 @@ struct Session {
       ambientTextTicks=240;
       world.requireRelease(); return;
      }
+    }
+    // The Ramen Convergence (Susano M10): Square at the convergence
+    // circle on Worcester Common once all fourteen seals are collected
+    // and the Golden Chicken is beaten. Seven bowls, two seals each;
+    // the seventh bowl unlocks Limitless Ajitama. The only Domain
+    // unlock call site in the game.
+    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceAvailable(bossProgress,domain) && !convergence.complete) {
+     convergence.interact(static_cast<int>(i),presence,bossProgress,domain);
+     ambientText=convergence.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
     }
     // The final Golden Chicken rematch (Susano M9): Square at the west
     // side of the Market once all fourteen seals are collected. The

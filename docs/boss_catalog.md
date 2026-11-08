@@ -1,7 +1,7 @@
 # Boss Catalog (branch: codex/attribute-points-bowl-builder)
 
-Status: Milestones 2, 3, 4, 5, 6, 7, 8, and 9 of the Fifteen Chickens / Susano directive are
-implemented and host-tested. Milestones 10+ are not yet built. Nothing here
+Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
+implemented and host-tested. Milestones 11+ are not yet built. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -416,7 +416,55 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   roundtrip, repeatability, wipe + re-challenge, Domain victory +
   RTDOMAIN roundtrip, unspent-Domain negative). Regression 71/71 green.
 
+## M10: the Ramen Convergence (the only Domain unlock)
+
+- **The gate.** `convergenceAvailable` is all fourteen seals, the final
+  Golden Chicken defeated, and the Domain still locked. The Convergence
+  is the unlock: nothing else in the game calls `unlockDomain`, and the
+  narrative validation suite still asserts no ordinary quest unlocks it.
+- **The ritual.** Seven bowls, two seals each, in registry order (Kettle
+  Warden + Census Hen, Glassbeak + Rail Conductor, Brine Matriarch +
+  Chalk Comb, Lattice Bantam + Blizzard Broody, Orchard Hen + Chimney
+  Rooster, Bellringer + Archivist Chick, Broth Broker + Lantern Fowl),
+  one Square press per bowl at the convergence circle on Worcester
+  Common (5,-2), east side, north of the glass garden, clear of Turtle
+  Boy at (0,0) and the east gate. Each beat names its two seal holders;
+  the fourth bowl carries the multiplayer companion line ("Halfway. The
+  bowls are getting heavier."). The seventh bowl calls `unlockDomain`:
+  Limitless Ajitama wakes with its first daily charge, and the ritual
+  completes. No combat, no RNG, no reward beyond the unlock itself.
+- **Persistence.** RTCONVERGE 1 (stepsDone 0-7, complete): the ritual is
+  a campaign milestone, so a party that walks away mid-ritual resumes
+  where it left off; the transient 240-tick beat display does not
+  persist. A completed record roundtrips; complete-without-seven-bowls,
+  eight bowls, and out-of-bounds circles are all rejected by load.
+- **World + Session wiring.** `world.nearConvergenceCircle` (Common-only,
+  radius 2); `worldText` names the circle only once earned ("Square to
+  begin the Ramen Convergence.") and says the Domain is awake after
+  ("fourteen seals rest here now. Limitless Ajitama is awake."). Session
+  routes the press after the Truffle Tyrant check and before Turtle Boy;
+  `native.cpp` passes the two new worldText arguments; JNI trio +
+  GameActivity key `convergence` wired (UNVERIFIED on device). Drive-by
+  fix in the same files: Totality Wall was restored but never persisted
+  (no `saveTotalityWall` call in `persistFight` or
+  `onSaveInstanceState`); both persist paths now save it.
+- **The secret gate, now reachable.** With the Convergence done, the
+  party returns to the Market rematch, spends the daily charge, and wins
+  with Limitless Ajitama active: `domainActivatedOnFinalGolden` plus the
+  spent day opens `susanoGateOpen`. The gate is a historical achievement:
+  resting to a new day restores the charge but does not close it.
+- **Honest scope note.** The Convergence gate needs all fourteen seals,
+  and eleven of the fourteen regional chickens are still registry-only
+  (Rail Conductor onward have no playable fight yet). The ritual is
+  host-tested by constructing the completed campaign state, the same way
+  M9's rematch gate is tested; it becomes reachable in play once those
+  regional milestones land.
+- New suite `tests/convergence_tests.cpp`: 160 checks (defaults, all
+  seven beats registry-tied, the gate negatives, the seven-bowl flow +
+  unlock, press-during-beat refusal, RTCONVERGE roundtrip + malformed
+  rejection, circle placement, world text, Session ritual + unearned
+  refusal, secret-gate opening). Regression 72/72 green.
+
 ## Not yet built
 
-Ramen Convergence (M10), the Susano choice and its five stages, full
-campaign regression, Android optimization.
+The Susano choice and its five stages, full campaign regression, Android optimization.
