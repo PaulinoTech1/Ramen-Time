@@ -506,9 +506,46 @@ import it into the game.
   both round-trips; world_tests covers both spots and the street
   text. Regression 86/86 green, checksum 2739.
 
+## M15 historical map
+
+DONE and PUSHED by the hourly run (Sun 2026-11-08 ~07:00 EST).
+Regression 88/88 green, HOST_BENCH_CHECKSUM=2794 (unchanged from the
+Pixel feedback batch; the map adds no simulated combat). Baseline
+verified first: clean 87/87 green at acbaf5d8 before any edit. The
+historical layer of the world map: eighteen mappable sites (eight
+Easter egg plaques + nine examinable landmarks + the Totality wall),
+grouped by district in the map text, with a one-line verified fact per
+discovered site. A site appears only once its examine sequence is
+complete (landmarks, wall) or its plaque has been read for the first
+time; until then the map counts the undiscovered sites in a visited
+district but never names or locates one, and unvisited districts show
+nothing at all. Discovery persists (RTHISTMAP 1, 18-bit mask) and is
+also re-derived every exploration frame by Session::syncHistoricalMap,
+so a save made before this record existed heals itself on load (a
+wall/eggs-only restore fills the map back in on the first frame). The
+map text is a section of the world map (mapText takes an optional
+HistoricalMap; callers without one are unchanged) and the schematic
+gains one amber marker per area with a discovered site. JNI trio +
+GameActivity key historicalMap wired in both persist paths
+(UNVERIFIED on device; CRLF preserved via byte-level edit script).
+New suite tests/historical_map_tests.cpp (89 checks): registry
+cross-check (every site id unique, every registry id resolves, every
+position matches the egg defs or the world.h constants), discovery
+(idempotent, bounded, per-area counts), the listing (visited districts
+only, undiscovered counted never named), the world-map section, the
+RTHISTMAP 1 round-trip + tamper/version/range rejection, and Session
+integration (five wall examines discover Totality, one plaque read
+discovers Smiley, the record round-trips, the pre-record save
+self-heals). Two test-side fixes during the run, no game code changed:
+the tamper flipped a mask digit that was already 9, and the wall text
+assertion needed the visited bit that real travel sets. One frame of
+latency by design: the map sync runs before the press is routed in
+step(), so a completing press lands on the map on the next frame.
+Docs: this M15 record. Next: Historical M16 (NPC integration).
+
 ## Not yet built
 
-M15 historical map, M16 NPC integration,
+M16 NPC integration,
 M17 Android build (blocked: no toolchain on this VM, Boss's hand),
 M18 regression, M19 visual validation, M20 local recognition testing
 (Boss's hand).

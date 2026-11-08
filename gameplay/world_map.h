@@ -12,6 +12,7 @@
 #include <vector>
 #include "boss_progress.h"
 #include "boss_registry.h"
+#include "historical_map.h"
 #include "world.h"
 namespace ramen {
 // The map's single-interaction-owner rule (co-op): one player opens the
@@ -101,7 +102,10 @@ inline AreaId bossMapArea(BossId id) {
 // the boss markers per area (a boss shows as its name once discovered,
 // as "???" before, and as "beaten" once defeated), and the route to the
 // destination when one is set. Susano never appears unless discovered.
-inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count) {
+// The historical section (Historical Worcester M15) lists discovered
+// historical sites per visited district when a HistoricalMap is passed;
+// callers without one get the map without it.
+inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr) {
  std::string out="WORLD MAP (no fast travel; walk or scooter)\n";
  // The outdoor chain west to east, then the Technocopia interiors.
  static constexpr AreaId order[9]={AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
@@ -125,6 +129,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
   if(def.north!=AreaId::Count) out+=std::string("    Cross-street: ")+def.northStreet+" to "+kAreas[static_cast<std::size_t>(def.north)].name+".\n";
  }
  if(progress.susanoDiscovered) out+="    The Susano Chicken (hidden arena; discovered)\n";
+ if(hist!=nullptr) out+=historicalMapText(*hist,world);
  if(destination!=AreaId::Count && destination!=world.area) {
   const auto route=mapRoute(world.area,destination);
   if(!route.path.empty()) {

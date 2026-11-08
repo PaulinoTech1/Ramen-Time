@@ -32,6 +32,7 @@
 #include "green_hill_park.h"
 #include "antiquarian_society.h"
 #include "historical_easter_eggs.h"
+#include "historical_map.h"
 #include "southbridge_npcs.h"
 #include "broth_walkers.h"
 #include "worcester_npcs.h"
@@ -173,6 +174,13 @@ struct Session {
  // markers in the existing districts, each carrying one verified fact.
  // Discovery persists (RTHISTEGG 1); rereads say so.
  HistoricalEasterEggs easterEggs{};
+ // Historical map (Historical Worcester M15): the eighteen mappable
+ // sites (eight plaques + ten examinable landmarks and the Totality
+ // wall), discovered from the sequences and the field guide. Discovery
+ // persists (RTHISTMAP 1); syncHistoricalMap re-derives it every
+ // exploration frame, so a save made before this record existed heals
+ // itself on load.
+ HistoricalMap historicalMap{};
  // Southbridge Street locals (Historical Worcester M6): June, Rosa,
  // Tomas, Eddie. Roster state only; the evidence facts they wire live
  // on the main NpcRoster (see recordSouthbridgeTalkMemory).
@@ -640,6 +648,26 @@ struct Session {
  bool restoreAntiquarianSociety(const std::string& text) { AntiquarianSociety m; if(!loadAntiquarianSociety(text,m)) return false; antiquarianSociety=m; return true; }
  void beginHistoricalEasterEggsRestore() { easterEggs=HistoricalEasterEggs{}; }
  bool restoreHistoricalEasterEggs(const std::string& text) { HistoricalEasterEggs m; if(!loadHistoricalEasterEggs(text,m)) return false; easterEggs=m; return true; }
+ void beginHistoricalMapRestore() { historicalMap=HistoricalMap{}; }
+ bool restoreHistoricalMap(const std::string& text) { HistoricalMap m; if(!loadHistoricalMap(text,m)) return false; historicalMap=m; return true; }
+ // Historical map (Historical Worcester M15): discovery is derived from
+ // the landmark sequences and the field guide, polled once per
+ // exploration frame. Polling (not event hooks) also self-heals saves
+ // made before RTHISTMAP existed: restoring the landmarks and the eggs
+ // without a map record fills the map back in on the first frame.
+ void syncHistoricalMap() {
+  for(int i=0;i<kHistoricalEasterEggCount;i++) if(easterEggs.found[static_cast<std::size_t>(i)]) historicalMap.discover(kHistoricalEasterEggs[static_cast<std::size_t>(i)].eggId);
+  if(missRamen.sequenceComplete) historicalMap.discover("miss_ramen");
+  if(bettysExterior.sequenceComplete) historicalMap.discover("bettys");
+  if(totalityWall.sequenceComplete) historicalMap.discover("totality");
+  if(worcesterCommon.sequenceComplete) historicalMap.discover("worcester_common");
+  if(unionStation.sequenceComplete) historicalMap.discover("union_station");
+  if(mechanicsHall.sequenceComplete) historicalMap.discover("mechanics_hall");
+  if(blackstoneCanal.sequenceComplete) historicalMap.discover("blackstone_canal");
+  if(bancroftTower.sequenceComplete) historicalMap.discover("bancroft_tower");
+  if(greenHillPark.sequenceComplete) historicalMap.discover("green_hill_park");
+  if(antiquarianSociety.sequenceComplete) historicalMap.discover("antiquarian");
+ }
  void beginBettysExteriorRestore() { bettysExterior=HurricaneBettysExterior{}; }
  bool restoreBettysExterior(const std::string& text) { HurricaneBettysExterior m; if(!loadHurricaneBettysExterior(text,m)) return false; bettysExterior=m; return true; }
  void beginBettysInteriorRestore() { bettysInterior=HurricaneBettysInterior{}; }
@@ -981,6 +1009,7 @@ struct Session {
    bettysExterior.stepInteraction();
    bettysInterior.stepInteraction();
    convergence.stepInteraction();
+   syncHistoricalMap(); // The historical map fills in from completed examines and first reads (M15).
    susanoChoice.stepChoice();
    // Broth Walkers step with exploration. Leaving the event district
    // resolves the encounter offscreen; entering an eligible district
