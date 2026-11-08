@@ -15,7 +15,7 @@ std::uint64_t world(int ticks) {
  ramen::DistrictWorld w; w.enter(15); std::uint32_t seed=531u;
  for(int t=0;t<ticks;t++) { seed=seed*1664525u+1013904223u; Inputs in{};
   for(unsigned i=0;i<4;i++) { in[i].connected=true; in[i].x=(seed&(1u<<i))?1.f:-1.f; in[i].z=(seed&(16u<<i))?.7f:-.7f; }
-  if(t%700==0) { w.walkers[0]={ramen::kAreas[static_cast<std::size_t>(w.area)].gateX,0}; w.gateCooldown=0; in[0].x=in[0].z=0; in[0].interact=true; }
+  if(t%700==0) { const auto& def=ramen::kAreas[static_cast<std::size_t>(w.area)]; const float gx=def.east!=ramen::AreaId::Count?def.eastGateX:def.westGateX; w.walkers[0]={gx,0}; w.gateCooldown=0; in[0].x=in[0].z=0; in[0].interact=true; }
   w.step(in,15);
  }
  return static_cast<std::uint64_t>(w.visits[0])*100000u+static_cast<std::uint64_t>(w.visits[1])+static_cast<std::uint64_t>(std::abs(w.walkers[0].x)*1000.f);

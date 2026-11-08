@@ -1,28 +1,32 @@
 #include "gameplay/session.h"
 #include "gameplay/checkpoint.h"
+#include "gameplay/historical_landmarks.h"
 #include <cstdlib>
 #include <iostream>
+#include <sstream>
 namespace {
 long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"world assertion failed: "<<message<<"\n"; std::exit(1); } }
 using Inputs=std::array<ramen::Input,4>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
-std::string record(const std::string& p) { return "RTWORLD 1 "+std::to_string(ramen::mealHash(p))+"\n"+p; }
+std::string record(const std::string& p) { return "RTWORLD 5 "+std::to_string(ramen::mealHash(p))+"\n"+p; }
 void rejects(const std::string& text) { ramen::DistrictWorld w; w.enter(15); const auto before=ramen::saveWorld(w); require(!ramen::loadWorld(text,w),"invalid world rejected"); require(ramen::saveWorld(w)==before,"reject transaction preserves world"); }
 void cache(const ramen::DistrictWorld& w) {
  int high=0,mid=0,low=0,unloaded=0;
- for(int id=0;id<8;id++) {
+ for(int id=0;id<36;id++) {
   const auto l=w.lod[static_cast<std::size_t>(id)]; high+=l==ramen::WorldLod::High; mid+=l==ramen::WorldLod::Mid; low+=l==ramen::WorldLod::Low; unloaded+=l==ramen::WorldLod::Unloaded;
   if(id/4!=static_cast<int>(w.area)) require(l==ramen::WorldLod::Unloaded,"other area detail is unloaded");
  }
- require(high==1 && mid==1 && low==1 && unloaded==5,"bounded high/mid/low/unloaded residency");
+ require(high==1 && mid==1 && low==1 && unloaded==33,"bounded high/mid/low/unloaded residency");
  require(w.details[0].count==8 && w.details[1].count==2,"actual generated high versus reduced mid geometry");
  require(w.details[0].chunk/4==static_cast<int>(w.area) && w.details[1].chunk/4==static_cast<int>(w.area),"no inactive area resource cached");
 }
 void settle(ramen::DistrictWorld& w,int ticks=31) { for(int t=0;t<ticks;t++) w.step(idle(),15); }
-void walkToGate(ramen::DistrictWorld& w,unsigned player=0) {
+void walkToGate(ramen::DistrictWorld& w,unsigned player=0,int side=1) {
  for(int t=0;t<500;t++) {
-  const auto& p=w.walkers[player]; const float dx=ramen::kAreas[static_cast<std::size_t>(w.area)].gateX-p.x;
+  const auto& def=ramen::kAreas[static_cast<std::size_t>(w.area)];
+  const float gx=side<0?def.westGateX:def.eastGateX;
+  const auto& p=w.walkers[player]; const float dx=gx-p.x;
   if(std::abs(dx)<.01f && std::abs(p.z)<.01f) return;
   auto in=idle(); in[player].x=std::clamp(dx/.04f,-1.f,1.f); in[player].z=std::clamp(-p.z/.04f,-1.f,1.f); w.step(in,15);
  }
@@ -34,12 +38,17 @@ ramen::Narrative completed() { ramen::Narrative n; for(int i=0;i<6;i++) { n.emit
 }
 int main() {
  using namespace ramen;
- require(validWorldDefinitions() && kAreas.size()==2 && kAreas[0].neighbour==AreaId::Canal && kAreas[1].neighbour==AreaId::Market,"both named areas exist and connect bidirectionally");
+ require(validWorldDefinitions() && kAreas.size()==9 && kAreas[0].east==AreaId::Canal && kAreas[1].west==AreaId::Market && kAreas[1].east==AreaId::KelleySquare && kAreas[2].west==AreaId::Canal && kAreas[2].east==AreaId::SouthbridgeStreet && kAreas[7].west==AreaId::KelleySquare && kAreas[7].east==AreaId::Count && kAreas[4].west==AreaId::WorcesterCommon && kAreas[3].east==AreaId::PortlandStreet && kAreas[3].west==AreaId::NorwichStreet && kAreas[8].east==AreaId::WorcesterCommon && kAreas[8].west==AreaId::Count && kAreas[5].west==AreaId::Count && kAreas[6].east==AreaId::Count && kAreas[3].south==AreaId::KelleySquare && kAreas[2].north==AreaId::WorcesterCommon && kAreas[7].north==AreaId::PortlandStreet && kAreas[4].south==AreaId::SouthbridgeStreet,"nine named areas: the outdoor chain is bidirectional and the Technocopia interiors have no street gates");
  for(const auto* name:kWorldShops) require(std::string(name).find("Ramen")!=std::string::npos,"all commercial storefronts fictional ramen shops");
  bool bayState=false; for(const auto* name:kWorldShops) if(std::string(name)=="Bay State Ramen and Soup Room") bayState=true;
  require(bayState,"Boss's example shop is on the street");
  DistrictWorld probe; probe.enter(15); const auto probeText=worldText(probe,15);
  require(probeText.find("Woostah")!=std::string::npos && probeText.find("508")!=std::string::npos,"district signage names Woostah and the 508");
+ // Historical Easter eggs (M7): the Market names its two plaques until
+ // they are in the field guide (eggsFound bits 0 smiley, 1 valentines).
+ require(probeText.find("Smiley plaque")!=std::string::npos && probeText.find("Valentine plaque")!=std::string::npos,"Market text names the smiley and valentine plaques");
+ const auto marketEggsFound=worldText(probe,15,false,false,false,false,false,false,false,false,false,false,false,false,false,3);
+ require(marketEggsFound.find("Smiley plaque")==std::string::npos && marketEggsFound.find("in the field guide")!=std::string::npos,"found plaques leave the street text");
  require(probeText.find("Worcester Public Ramen Market")!=std::string::npos,"Market area carries its ramen name");
  require(probeText.find("city of 7 Bowls")!=std::string::npos,"Woostah is the city of 7 Bowls, not Seven Hills");
  for(const auto& l:kWorldLandmarks) {
@@ -59,16 +68,124 @@ int main() {
  w.walkers[0]={0,-2.85f}; in=idle(); in[0].z=-1; for(int t=0;t<60;t++) w.step(in,15); require(w.walkers[0].z>=-2.9f,"Market counter collision blocker");
  w.walkers[0]={0,0}; walkToGate(w); require(w.nearGate(0),"Market east gate reached by walking"); cross(w); require(w.area==AreaId::Canal && w.visited==3 && w.visits[1]==1,"input-driven travel to Canal with persistent visit"); cache(w);
  require(worldText(w,15).find("BURIED canal")!=std::string::npos,"geography labels do not invent existing open canal");
- walkToGate(w,3); cross(w,3); require(w.area==AreaId::Market && w.visits[0]==2,"fourth player returns party to Market"); cache(w);
+ // Historical Easter eggs (M7): the Canal names the buried-canal marker
+ // until it is found (eggsFound bit 5).
+ require(worldText(w,15).find("Blackstone Canal marker")!=std::string::npos,"Canal text names the Blackstone Canal marker");
+ require(worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,32).find("Blackstone Canal marker")==std::string::npos,"a found canal marker leaves the street text");
+ // Blackstone Canal (Historical M12): the Harding Street trace names
+ // the buried canal and is the canal examine spot.
+ require(worldText(w,15).find("Blackstone Canal trace")!=std::string::npos,"Canal text names the Blackstone Canal trace");
+ w.walkers[0]={-5.f,2.f}; require(w.nearBlackstoneCanal(0) && !w.nearBrothLab(0) && !w.nearPressureHouse(0),"the Harding Street trace is the canal examine spot");
+ w.walkers[0]={-5.f,-2.f}; require(!w.nearBlackstoneCanal(0),"the broth lab is not the canal examine");
+ w.walkers[0]={3.f,2.f}; require(!w.nearBlackstoneCanal(0),"Vance is not the canal examine");
+ w.walkers[0]={0.f,2.f}; require(!w.nearBlackstoneCanal(0),"Priya is not the canal examine");
+ w.walkers[0]={0.f,-2.f}; require(!w.nearBlackstoneCanal(0),"the canal marker is not the canal examine");
+ walkToGate(w,3,-1); cross(w,3); require(w.area==AreaId::Market && w.visits[0]==2,"fourth player returns party to Market"); cache(w);
  // Held confirmation through a boundary/restore cannot bounce the group.
  walkToGate(w); cross(w); w.walkers[0]={-6.5f,0}; in=idle(); in[0].interact=true; for(int t=0;t<100;t++) w.step(in,15); require(w.area==AreaId::Canal,"held travel button never retriggers"); cross(w); require(w.area==AreaId::Market,"release then confirm permits return");
+ // Southbridge Street (Historical Worcester M2): east of Kelley Square.
+ walkToGate(w); cross(w); require(w.area==AreaId::Canal,"Market to Canal again");
+ walkToGate(w); cross(w); require(w.area==AreaId::KelleySquare,"Canal to Kelley Square");
+ // Historical Easter eggs (M7): Kelley Square names the three-decker row
+ // until it is found (eggsFound bit 6).
+ require(worldText(w,15).find("Three-decker row")!=std::string::npos,"Kelley Square text names the three-decker row");
+ require(worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,64).find("Three-decker row")==std::string::npos,"a found three-decker row leaves the street text");
+ walkToGate(w); cross(w); require(w.area==AreaId::SouthbridgeStreet && w.visited==135 && w.visits[7]==1,"Kelley Square to Southbridge Street with persistent visit");
+ const auto southText=worldText(w,15);
+ require(southText.find("Miss Ramen")!=std::string::npos && southText.find("Hurricane Betty's")!=std::string::npos,"Southbridge text names both establishments");
+ require(southText.find(kHurricaneBettysSlogan)!=std::string::npos,"the Betty's slogan is exact on the street");
+ require(southText.find("Square to examine it.")!=std::string::npos,"Southbridge text offers the exterior examine by default");
+ require(southText.find("Totality wall")!=std::string::npos && southText.find("Square to examine the wall.")!=std::string::npos,"Southbridge text names the Totality wall (M3)");
+ const auto southEnterable=worldText(w,15,false,false,false,false,false,false,false,true);
+ require(southEnterable.find("Square to enter Miss Ramen.")!=std::string::npos && southEnterable.find("door stands open")!=std::string::npos,"once the exterior is complete the street offers entry (M4)");
+ const auto southBettys=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,true);
+ require(southBettys.find("Square to step inside.")!=std::string::npos && southBettys.find("Hurricane Betty's")!=std::string::npos,"once the Betty's exterior is complete the street offers entry (M5)");
+ w.walkers[0]={-5.f,-2.f}; require(w.nearMissRamen(0) && !w.nearHurricaneBettys(0),"Miss Ramen spot is the west side");
+ w.walkers[0]={5.f,-2.f}; require(w.nearHurricaneBettys(0) && !w.nearMissRamen(0),"Hurricane Betty's spot is the east side");
+ w.walkers[0]={0,0}; require(!w.nearMissRamen(0) && !w.nearHurricaneBettys(0),"mid-street is neither establishment");
+ w.walkers[0]={0.f,-2.f}; require(w.nearTotalityWall(0) && !w.nearMissRamen(0) && !w.nearHurricaneBettys(0),"Totality wall spot is the center");
+ w.walkers[0]={0.f,2.f}; require(!w.nearTotalityWall(0),"four units south is not near the wall");
+ walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::KelleySquare,"Southbridge Street returns west to Kelley Square");
+ walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::Canal,"Kelley Square returns west to Canal");
+ // Norwich Street (Broth Walkers): west of Worcester Common, the west end
+ // of the chain. Market -> Portland -> Common -> Norwich, then back east.
+ walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::Market,"Canal returns west to Market");
+ walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::PortlandStreet,"Market returns west to Portland Street");
+ // Historical Easter eggs (M7): Portland Street names the Salisbury
+ // Mansion marker until it is found (eggsFound bit 4).
+ require(worldText(w,15).find("Salisbury Mansion marker")!=std::string::npos,"Portland Street text names the Salisbury Mansion marker");
+ require(worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,16).find("Salisbury Mansion marker")==std::string::npos,"a found mansion marker leaves the street text");
+ // Union Station (Historical Worcester M10): examined from Portland
+ // Street's east side north, clear of the ledger office, the Salisbury
+ // marker, and the east gate.
+ require(worldText(w,15).find("Union Station (east)")!=std::string::npos && worldText(w,15).find("opened 1911")!=std::string::npos,"Portland Street text names Union Station and the 1911 opening");
+ w.walkers[0]={5.f,-2.f}; require(w.nearUnionStation(0) && !w.nearLedgerOffice(0),"the station side is the Union Station examine spot");
+ w.walkers[0]={2.f,-2.f}; require(!w.nearUnionStation(0),"the Salisbury Mansion marker is not the station examine");
+ w.walkers[0]={-5.f,2.f}; require(w.nearLedgerOffice(0) && !w.nearUnionStation(0),"the ledger office side is not the station examine");
+ w.walkers[0]={0.f,0.f}; require(!w.nearUnionStation(0),"the street center is not the station examine");
+ walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::WorcesterCommon,"Portland Street returns west to the Common");
+ // Historical Easter eggs (M7): the Common names its three markers until
+ // they are found (eggsFound bits 2 convention, 3 fountain plaque, 7 Elm Park).
+ const auto commonText=worldText(w,15);
+ require(commonText.find("1850 convention marker")!=std::string::npos && commonText.find("Burnside Fountain plaque")!=std::string::npos && commonText.find("Elm Park marker")!=std::string::npos,"Common text names the convention, fountain, and Elm Park markers");
+ const auto commonEggsFound=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,140);
+ require(commonEggsFound.find("1850 convention marker")==std::string::npos && commonEggsFound.find("Burnside Fountain plaque")==std::string::npos && commonEggsFound.find("Elm Park marker")==std::string::npos && commonEggsFound.find("in the field guide")!=std::string::npos,"found Common markers leave the street text");
+ // Worcester Common itself (M9): examined from the City Hall steps on
+ // the west side north, clear of Turtle Boy, the glass garden, the
+ // truffle house, and the Convergence circle.
+ require(commonText.find("City Hall steps")!=std::string::npos && commonText.find("since 1669")!=std::string::npos && commonText.find("Square to examine it.")!=std::string::npos,"Common text names the City Hall steps and the 1669 green");
+ w.walkers[0]={-5.f,-2.f}; require(w.nearWorcesterCommon(0) && !w.nearTruffleHouse(0) && !w.nearConvergenceCircle(0),"the City Hall steps are the Common examine spot");
+ w.walkers[0]={-5.f,2.f}; require(w.nearTruffleHouse(0) && !w.nearWorcesterCommon(0),"the truffle house side is not the Common examine");
+ w.walkers[0]={5.f,-2.f}; require(w.nearConvergenceCircle(0) && !w.nearWorcesterCommon(0),"the Convergence circle side is not the Common examine");
+ w.walkers[0]={0.f,0.f}; require(!w.nearWorcesterCommon(0),"Turtle Boy at the center is not the Common examine");
+ // Mechanics Hall (M11): examined from the Common's north-center-east,
+ // clear of Turtle Boy, the Convention marker, the Burnside plaque, and
+ // the Convergence circle.
+ require(commonText.find("Mechanics Hall (east)")!=std::string::npos && commonText.find("built 1857")!=std::string::npos,"Common text names Mechanics Hall and the 1857 hall");
+ w.walkers[0]={2.f,-2.f}; require(w.nearMechanicsHall(0) && !w.nearWorcesterCommon(0) && !w.nearConvergenceCircle(0),"the hall side is the Mechanics Hall examine spot");
+ w.walkers[0]={-2.f,-2.f}; require(!w.nearMechanicsHall(0),"the convention marker is not the hall examine");
+ w.walkers[0]={2.f,1.f}; require(!w.nearMechanicsHall(0),"the Burnside plaque is not the hall examine");
+ w.walkers[0]={0.f,0.f}; require(!w.nearMechanicsHall(0),"Turtle Boy at the center is not the hall examine");
+ // Bancroft Tower (M13): examined from the Common's west side center,
+ // clear of Turtle Boy, the Elm Park marker, the Common examine, and
+ // the truffle house.
+ require(commonText.find("Bancroft Tower (west)")!=std::string::npos && commonText.find("built 1900")!=std::string::npos,"Common text names Bancroft Tower and the 1900 tower");
+ w.walkers[0]={-4.f,0.f}; require(w.nearBancroftTower(0) && !w.nearWorcesterCommon(0) && !w.nearTruffleHouse(0),"the tower side is the Bancroft Tower examine spot");
+ w.walkers[0]={-2.f,2.f}; require(!w.nearBancroftTower(0),"the Elm Park marker is not the tower examine");
+ w.walkers[0]={0.f,0.f}; require(!w.nearBancroftTower(0),"Turtle Boy at the center is not the tower examine");
+ w.walkers[0]={-5.f,-2.f}; require(!w.nearBancroftTower(0),"the Common examine is not the tower examine");
+ w.walkers[0]={-5.f,2.f}; require(!w.nearBancroftTower(0),"the truffle house is not the tower examine");
+ walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::NorwichStreet && w.visited==415 && w.visits[8]==1,"Common returns west to Norwich Street with persistent visit");
+ const auto norwichText=worldText(w,15);
+ require(norwichText.find("Norwich Street")!=std::string::npos && norwichText.find("Dead City")!=std::string::npos,"Norwich text names the street and the filming history");
+ walkToGate(w); cross(w); require(w.area==AreaId::WorcesterCommon,"Norwich Street returns east to the Common");
+ walkToGate(w); cross(w); require(w.area==AreaId::PortlandStreet,"Common returns east to Portland Street");
+ walkToGate(w); cross(w); require(w.area==AreaId::Market,"Portland Street returns east to Market");
+ // A v3 record (seven visit counts) migrates: Southbridge starts unvisited.
+ {
+  std::ostringstream v3p; v3p.imbue(std::locale::classic()); v3p<<std::setprecision(std::numeric_limits<float>::max_digits10);
+  v3p<<"1 1 3 1 1 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(const auto& p:old.walkers) v3p<<' '<<p.x<<' '<<p.z; for(int i=0;i<4;i++) v3p<<" 1";
+  const auto v3="RTWORLD 3 "+std::to_string(mealHash(v3p.str()))+"\n"+v3p.str();
+  DistrictWorld migrated; require(loadWorld(v3,migrated),"a v3 world record still loads");
+  require(migrated.area==AreaId::Canal && migrated.visits[7]==0 && (migrated.visited&128u)==0 && migrated.visits[8]==0 && (migrated.visited&256u)==0,"v3 migration leaves Southbridge and Norwich Streets unvisited");
+  require(saveWorld(migrated).rfind("RTWORLD 5 ",0)==0,"a migrated world re-saves as version 5");
+ }
+ // A v4 record (eight visit counts) migrates: Norwich Street starts unvisited.
+ {
+  std::ostringstream v4p; v4p.imbue(std::locale::classic()); v4p<<std::setprecision(std::numeric_limits<float>::max_digits10);
+  v4p<<"1 1 3 1 1 0 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(const auto& p:old.walkers) v4p<<' '<<p.x<<' '<<p.z; for(int i=0;i<4;i++) v4p<<" 1";
+  const auto v4="RTWORLD 4 "+std::to_string(mealHash(v4p.str()))+"\n"+v4p.str();
+  DistrictWorld migrated; require(loadWorld(v4,migrated),"a v4 world record still loads");
+  require(migrated.area==AreaId::Canal && migrated.visits[8]==0 && (migrated.visited&256u)==0,"v4 migration leaves Norwich Street unvisited");
+  require(saveWorld(migrated).rfind("RTWORLD 5 ",0)==0,"a v4-migrated world re-saves as version 5");
+ }
  const auto saved=saveWorld(w); DistrictWorld restored; require(loadWorld(saved,restored) && saveWorld(restored)==saved,"area positions visits roundtrip"); cache(restored);
  const auto worldBefore=saveWorld(restored); restored.unload(); for(const auto& slot:restored.details) require(slot.chunk== -1 && slot.count==0,"detail payload actually evicted"); require(saveWorld(restored)==worldBefore,"eviction never deletes persistent records"); restored.refresh(15); cache(restored);
  for(auto& p:restored.walkers) p={-6,-3}; restored.refresh(15); const int near=restored.details[0].chunk; for(auto& p:restored.walkers) p={6,3}; restored.refresh(15); require(restored.details[0].chunk!=near,"walking focus selects different high-detail chunk"); cache(restored);
- rejects(""); rejects(std::string(1025,'x')); rejects("RTWORLD 2 0\n0");
- for(const char* p:{"2 0 1 1 0 0 0 0 0 0 0 0 0","1 2 3 1 1 0 0 0 0 0 0 0 0","0 1 3 1 1 0 0 0 0 0 0 0 0","1 1 1 1 0 0 0 0 0 0 0 0 0","1 0 5 1 0 0 0 0 0 0 0 0 0","1 0 1 0 0 0 0 0 0 0 0 0 0","1 1 3 1 -1 0 0 0 0 0 0 0 0","1 1 3 1 100001 0 0 0 0 0 0 0 0","1 0 1 1 0 8 0 0 0 0 0 0 0","1 0 1 1 0 0 4 0 0 0 0 0 0","1 0 1 1 0 nan 0 0 0 0 0 0 0","1 0 1 1 0 0 0 0 0 0 0 0 0 trailing","1 0 1 1 0 0 0"}) rejects(record(p));
+ rejects(""); rejects(std::string(1025,'x')); rejects("RTWORLD 6 0\n0");
+ for(const char* p:{"2 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","0 1 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 5 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 -1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 100001 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 8 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 4 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 nan 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 trailing","1 0 1 1 0 0 0"}) rejects(record(p));
  for(std::size_t i=0;i<saved.size();i++) { auto bad=saved; bad[i]=bad[i]=='8'?'7':'8'; rejects(bad); }
- auto future=saved; future[8]='2'; rejects(future);
+ auto future=saved; future[8]='6'; rejects(future);
  Session fresh; require(!fresh.beginExploration(15),"opening cannot be bypassed"); fresh.opening=MarketOpening::afterOrder(); require(!fresh.beginExploration(15),"live fight cannot be bypassed");
  Session s=ready(); s.story=completed(); s.cat.relationships[1].trust=65; s.cat.customerShared=true; require(s.cat.adopt(1,s.story)==CatResult::Adopted,"adoption fixture"); s.meal.diners[2].tray[1]=1; s.weather.phase=WeatherPhase::Rain; s.weather.wetness=777;
  s.story.talk(); require(!s.beginExploration(15),"cannot drop active customer dialogue"); s.story.close(); s.cat.menuOpen=true; require(!s.beginExploration(15),"cannot drop active cat menu"); s.cat.close();
@@ -79,7 +196,7 @@ int main() {
  s.world.walkers[0]={6.5f,0}; s.world.gateCooldown=0; s.step(idle(),15); in=idle(); in[0].interact=true; s.step(in,15); require(s.world.area==AreaId::Canal,"Session travel wired"); require(!s.openCounter() && !s.openCat(),"Market-only interactions blocked in Canal");
  const auto worldSave=saveWorld(s.world); Session copy=ready(); require(loadArenaState(arena,copy.arena) && loadOpeningState(saveOpeningState(s.opening),copy.opening),"arena/opening records alongside world"); require(loadNarrative(story,copy.story) && loadMealState(meal,copy.meal) && loadCat(cat,copy.cat) && loadWeather(saveWeather(s.weather),copy.weather),"all prior records alongside world"); copy.beginWorldRestore(); require(copy.restoreWorldState(worldSave),"valid Canal world restore"); require(copy.world.area==AreaId::Canal && copy.cat.adopter==1 && copy.story.complete(),"restored unloaded Market still owns adopted cat/customer"); cache(copy.world);
  Session bad=ready(); bad.opening=MarketOpening{}; require(!bad.restoreWorldState(worldSave),"cannot restore exploration over opening"); bad=Session{}; bad.opening=MarketOpening::afterOrder(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over combat"); bad=ready(); bad.openCounter(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over counter");
- walkToGate(copy.world); cross(copy.world); require(copy.world.area==AreaId::Market && copy.openCounter() && !copy.world.exploring,"return reconnects Market restaurant"); require(copy.cat.adopter==1 && copy.story.complete() && copy.weather.raining() && copy.catWeather()==CatWeather::Calm,"Market indoor cat sheltered while weather record and quest stay linked");
+ walkToGate(copy.world,0,-1); cross(copy.world); require(copy.world.area==AreaId::Market && copy.openCounter() && !copy.world.exploring,"return reconnects Market restaurant"); require(copy.cat.adopter==1 && copy.story.complete() && copy.weather.raining() && copy.catWeather()==CatWeather::Calm,"Market indoor cat sheltered while weather record and quest stay linked");
  require(copy.openCat() && catText(copy.cat,copy.story,15,copy.catWeather()).find(kCatSafetyNotice)!=std::string::npos,"exact feeding notice remains after reload"); copy.cat.close();
  // The restored counter visit activates story quests; a pending branch
  // (Perfect Pressure, the Debate, Topology of Rain at visit 7) holds the
@@ -94,10 +211,13 @@ int main() {
  for(int t=0;t<100000;t++) {
   rng=rng*1664525u+1013904223u; auto input=idle();
   for(unsigned i=0;i<4;i++) { input[i].x=(rng&(1u<<i))?1.f:-1.f; input[i].z=(rng&(16u<<i))?.7f:-.7f; }
-  if(t%700==0) { soak.walkers[0]={kAreas[static_cast<std::size_t>(soak.area)].gateX,0}; soak.gateCooldown=0; input[0].x=input[0].z=0; input[0].interact=true; }
+  // The soak oscillates Market <-> Canal (direction by area, so the new
+  // Southbridge endpoint cannot strand it in a Kelley/Southbridge loop);
+  // full-chain traversal is covered by the dedicated travel test above.
+  if(t%700==0) { const auto& def=kAreas[static_cast<std::size_t>(soak.area)]; const bool goEast=soak.area==AreaId::Market || soak.area==AreaId::PortlandStreet || soak.area==AreaId::WorcesterCommon || soak.area==AreaId::NorwichStreet; float gx=0; if(goEast && def.east!=AreaId::Count) gx=def.eastGateX; else if(!goEast && def.west!=AreaId::Count) gx=def.westGateX; else gx=def.east!=AreaId::Count?def.eastGateX:def.westGateX; soak.walkers[0]={gx,0}; soak.gateCooldown=0; input[0].x=input[0].z=0; input[0].interact=true; }
   soak.step(input,15); require(validWorld(soak),"soak persistent bounds"); cache(soak);
   if(t%100==0) { DistrictWorld roundtrip; require(loadWorld(saveWorld(soak),roundtrip) && saveWorld(roundtrip)==saveWorld(soak),"soak exact restore and residency rebuild"); }
  }
  require(soak.visits[1]>50,"soak repeatedly traverses connected areas");
- std::cout<<"world checks="<<checks<<" PASS; areas=2, detail slots=2, high props=8, mid props=2; no hardware/FPS measurement\n";
+ std::cout<<"world checks="<<checks<<" PASS; areas=8, detail slots=2, high props=8, mid props=2; no hardware/FPS measurement\n";
 }

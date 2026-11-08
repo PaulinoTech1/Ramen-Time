@@ -1,0 +1,138 @@
+// World map (Cinematic Combat and Visual Overhaul, M12-M14, Sections
+// 30-32). The map is derived from the existing world, boss, and quest
+// state; it is never a separate data source. Susano is hidden until
+// legitimately discovered. There is no fast travel: the map is a view,
+// and the route planner reports walking vs scooter times for the walk
+// the player still has to make.
+#pragma once
+#include <array>
+#include <cmath>
+#include <queue>
+#include <string>
+#include <vector>
+#include "boss_progress.h"
+#include "boss_registry.h"
+#include "world.h"
+namespace ramen {
+// The map's single-interaction-owner rule (co-op): one player opens the
+// map and owns it; only the owner's Map press (or Dodge) closes it.
+// Other players' Map presses are ignored while it is open.
+struct MapState { bool open{}; int owner{-1}; AreaId destination{AreaId::Count}; };
+inline bool openMap(MapState& m,int player) {
+ if(m.open || player<0 || player>3) return false;
+ m.open=true; m.owner=player; return true;
+}
+inline bool closeMap(MapState& m,int player) {
+ if(!m.open || m.owner!=player) return false;
+ m.open=false; m.owner=-1; return true;
+}
+inline bool toggleMap(MapState& m,int player) {
+ if(m.open) return closeMap(m,player);
+ return openMap(m,player);
+}
+// The map graph: the outdoor chain plus the cross-streets (Historical
+// Worcester M8: Main Street between Kelley Square and the Common, Green
+// Street and Franklin Street between Southbridge Street and Portland
+// Street) plus the Technocopia links (the lobby and research floor have
+// no west/east gates; they are reached from Portland Street). Edge
+// distances are in world units: 13 for a gate-to-gate outdoor edge
+// (-6.5 to +6.5), 2 for the lobby/elevator. A cross-street edge is also
+// 13: it is one street-length walk between districts, the same
+// abstraction as a gate-to-gate edge.
+inline constexpr float kMapEdgeOutdoor=13.f, kMapEdgeInterior=2.f;
+inline bool mapEdge(AreaId a,AreaId b,float& distance) {
+ if(a==b) return false;
+ const auto& def=kAreas[static_cast<std::size_t>(a)];
+ if(def.west==b || def.east==b) { distance=kMapEdgeOutdoor; return true; }
+ if(def.south==b || def.north==b) { distance=kMapEdgeOutdoor; return true; }
+ if((a==AreaId::PortlandStreet && b==AreaId::TechnocopiaLobby) || (a==AreaId::TechnocopiaLobby && b==AreaId::PortlandStreet)) { distance=kMapEdgeInterior; return true; }
+ if((a==AreaId::TechnocopiaLobby && b==AreaId::TechnocopiaResearch) || (a==AreaId::TechnocopiaResearch && b==AreaId::TechnocopiaLobby)) { distance=kMapEdgeInterior; return true; }
+ return false;
+}
+// Route planning (M14): BFS over the map graph. Walking is 0.04
+// units/tick (2.4/s), a scooter is 0.08 (4.8/s, exactly 2x). The times
+// are the walk the player still has to make; the map never teleports.
+struct MapRoute { std::vector<AreaId> path{}; float distance{}; float walkSeconds{}; float scooterSeconds{}; };
+inline MapRoute mapRoute(AreaId from,AreaId to) {
+ MapRoute route;
+ if(from==AreaId::Count || to==AreaId::Count) return route;
+ if(from==to) { route.path.push_back(from); return route; }
+ std::array<int,9> prev{}; prev.fill(-1);
+ std::array<float,9> dist{}; dist.fill(0);
+ std::queue<AreaId> q; q.push(from); prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
+ while(!q.empty()) {
+  const auto cur=q.front(); q.pop();
+  for(int i=0;i<9;i++) {
+   const auto next=static_cast<AreaId>(i);
+   if(prev[static_cast<std::size_t>(next)]>=0) continue;
+   float d=0; if(!mapEdge(cur,next,d)) continue;
+   prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
+   dist[static_cast<std::size_t>(next)]=dist[static_cast<std::size_t>(cur)]+d;
+   q.push(next);
+  }
+ }
+ if(prev[static_cast<std::size_t>(to)]<0) return route; // unreachable
+ for(AreaId cur=to;;cur=static_cast<AreaId>(prev[static_cast<std::size_t>(cur)])) {
+  route.path.insert(route.path.begin(),cur);
+  if(cur==from) break;
+ }
+ route.distance=dist[static_cast<std::size_t>(to)];
+ route.walkSeconds=route.distance/2.4f;
+ route.scooterSeconds=route.distance/4.8f;
+ return route;
+}
+// Which area a boss's arena is in (M13). Only the six built bosses have
+// a map area; the other regional chickens' districts (Downtown, and the
+// rest) are not in the 7-area world yet, so they are undiscovered on the
+// map until their areas exist. The pigs are in the areas their worldText
+// names (Canal broth lab, Kelley pork house, Common truffle house).
+inline AreaId bossMapArea(BossId id) {
+ switch(id) {
+  case BossId::KettleWarden: return AreaId::Canal;
+  case BossId::CensusHen: return AreaId::PortlandStreet;
+  case BossId::Glassbeak: return AreaId::WorcesterCommon;
+  case BossId::ChashuEmperor: return AreaId::KelleySquare;
+  case BossId::TonkotsuTitan: return AreaId::Canal;
+  case BossId::TruffleTyrant: return AreaId::WorcesterCommon;
+  default: return AreaId::Count;
+ }
+}
+// The text map (M12): the areas west-to-east, the player's current area,
+// the boss markers per area (a boss shows as its name once discovered,
+// as "???" before, and as "beaten" once defeated), and the route to the
+// destination when one is set. Susano never appears unless discovered.
+inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count) {
+ std::string out="WORLD MAP (no fast travel; walk or scooter)\n";
+ // The outdoor chain west to east, then the Technocopia interiors.
+ static constexpr AreaId order[9]={AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
+ for(const auto id:order) {
+  const auto& def=kAreas[static_cast<std::size_t>(id)];
+  const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0;
+  const bool current=world.area==id;
+  out+=std::string(current?"> ":"  ") + (visited?def.name:"??? (unvisited)") + "\n";
+  if(!visited) continue;
+  for(int b=0;b<kBossCount;b++) {
+   const auto bid=static_cast<BossId>(b);
+   if(bossMapArea(bid)!=id) continue;
+   const auto& rec=progress.bosses[static_cast<std::size_t>(b)];
+   if(!rec.discovered) continue; // an undiscovered boss is hidden entirely; the map never leaks that one is there
+   const auto& bdef=bossDef(bid);
+   out+=std::string("    ") + bdef->displayName + (rec.defeated?" (beaten)":" (challenge)") + "\n";
+  }
+  if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024). Broth Walkers may shuffle here.\n";
+  if(id==AreaId::PortlandStreet) out+="    Technocopia: lobby + Floor 6 (enter from Portland Street)\n";
+  if(def.south!=AreaId::Count) out+=std::string("    Cross-street: ")+def.southStreet+" to "+kAreas[static_cast<std::size_t>(def.south)].name+".\n";
+  if(def.north!=AreaId::Count) out+=std::string("    Cross-street: ")+def.northStreet+" to "+kAreas[static_cast<std::size_t>(def.north)].name+".\n";
+ }
+ if(progress.susanoDiscovered) out+="    The Susano Chicken (hidden arena; discovered)\n";
+ if(destination!=AreaId::Count && destination!=world.area) {
+  const auto route=mapRoute(world.area,destination);
+  if(!route.path.empty()) {
+   out+="Route to " + std::string(kAreas[static_cast<std::size_t>(destination)].name) + ": ";
+   for(std::size_t i=0;i<route.path.size();i++) { if(i>0) out+=" -> "; out+=kAreas[static_cast<std::size_t>(route.path[i])].name; }
+   out+=std::string(" | walk ") + std::to_string(static_cast<int>(std::round(route.walkSeconds))) + "s | scooter " + std::to_string(static_cast<int>(std::round(route.scooterSeconds))) + "s\n";
+  }
+ }
+ return out;
+}
+} // namespace ramen

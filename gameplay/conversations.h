@@ -56,9 +56,10 @@ struct NpcChats {
  std::array<unsigned,6> heard{};
  Narrative turn;
  int speaker{-1},initiator{-1},variant{};
+ const char* cookOverride{nullptr}; // NPC-memory line for the Steam Lantern cook, set by Session when memory selects one; null means use the rotating line
  std::array<bool,4> talkHeld{};
  bool active() const { return turn.active; }
- void close() { turn.close(); talkHeld.fill(true); }
+ void close() { turn.close(); talkHeld.fill(true); cookOverride=nullptr; }
  static bool within(const DistrictWorld& w,unsigned player,float x,float z) {
   if(player>=4) return false; const auto& p=w.walkers[player]; const float dx=p.x-x,dz=p.z-z; return dx*dx+dz*dz<=1.44f;
  }
@@ -129,8 +130,9 @@ inline std::string nearbyProfiles(const NpcChats& c,const DistrictWorld& w,unsig
 inline std::string chatText(const NpcChats& c) {
  if(!c.active()) return "";
  const auto& style=kChatBubbleStyles[static_cast<std::size_t>(c.speaker)];
- std::string text=std::string("CONVERSATION | ")+kChatNames[static_cast<std::size_t>(c.speaker)]+" | "+style.colorHex+" | started by P"+std::to_string(c.initiator+1)+"\n["+bubbleToneName(chatTone(c.speaker,c.variant))+"] "+style.glyph+" "+kChatLines[static_cast<std::size_t>(c.speaker)][static_cast<std::size_t>(c.variant)]+"\nCross/R1/right-half tap: continue. Any connected player may continue.";
- if(c.speaker==0 && c.variant==2) text+=std::string("\n")+kCatSafetyNotice; return text;
+ const char* line=(c.speaker==0 && c.cookOverride!=nullptr)?c.cookOverride:kChatLines[static_cast<std::size_t>(c.speaker)][static_cast<std::size_t>(c.variant)];
+ std::string text=std::string("CONVERSATION | ")+kChatNames[static_cast<std::size_t>(c.speaker)]+" | "+style.colorHex+" | started by P"+std::to_string(c.initiator+1)+"\n["+bubbleToneName(chatTone(c.speaker,c.variant))+"] "+style.glyph+" "+line+"\nCross/R1/right-half tap: continue. Any connected player may continue.";
+ if(c.speaker==0 && c.variant==2 && c.cookOverride==nullptr) text+=std::string("\n")+kCatSafetyNotice; return text;
 }
 inline std::string saveChats(const NpcChats& c) {
  std::ostringstream out; out.imbue(std::locale::classic()); for(int i=0;i<6;i++) out<<c.talks[static_cast<std::size_t>(i)]<<' '<<c.heard[static_cast<std::size_t>(i)]<<' ';

@@ -14,7 +14,7 @@ namespace ramen {
 // Emulsion's +25% next charged egg). The percent-based ones are folded into
 // gameplay/build.h's computeBuild().
 struct SynergyDef { const char* id; const char* name; std::array<const char*,4> required; int requiredCount; const char* effect; };
-inline constexpr std::array<SynergyDef,15> kSynergies{{
+inline constexpr std::array<SynergyDef,19> kSynergies{{
  {"dark_tare","Dark Tare",{"shoyu_tare","black_garlic_mayu",nullptr,nullptr},2,"+15% charged egg damage"},
  {"smoked_inferno","Smoked Inferno",{"black_garlic_mayu","chili_oil",nullptr,nullptr},2,"Burn damage is doubled and the garlic mark applies on burn ticks"},
  {"braised_fortress","Braised Fortress",{"chashu","menma",nullptr,nullptr},2,"-10% boss damage and -10% stun duration"},
@@ -30,10 +30,18 @@ inline constexpr std::array<SynergyDef,15> kSynergies{{
  {"iron_chef","Iron Chef",{"chashu","menma","miso_tare",nullptr},3,"+15 max health and -10% boss damage"},
  {"grand_emulsion","Grand Emulsion",{"double_soup","black_garlic_mayu","chicken_fat_oil","kombu"},4,"Charging damage reduction becomes 40% and the next charged egg deals +25%"},
  {"perfect_bowl","The Perfect Bowl",{"double_soup","shoyu_tare","black_garlic_mayu","chashu"},4,"+2 to all attributes while this loadout is complete"},
+ {"precision_broth","Precision Broth",{"thin_alkaline_noodles","shio_tare",nullptr,nullptr},2,"+10% egg speed"},
+ {"heavy_miso","Heavy Miso",{"thick_wavy_noodles","miso_tare",nullptr,nullptr},2,"Fully charged eggs deal +15% more damage"},
+ {"noodle_flow","Noodle Flow",{"high_hydration_noodles","scallion_oil",nullptr,nullptr},2,"+10% walk speed"},
+ {"iron_texture","Iron Texture",{"firm_low_hydration_noodles","chashu",nullptr,nullptr},2,"-10% stun duration"},
 }};
 // Ids of every synergy whose required ingredients are all present, in
 // kSynergies order. Exact id match; a synergy with 2 requirements needs
 // both; duplicates in the equipped list count once.
+inline const SynergyDef* synergyById(const std::string& id) {
+ for(const auto& s:kSynergies) if(id==s.id) return &s;
+ return nullptr;
+}
 inline std::vector<std::string> activeSynergies(const std::vector<std::string>& equippedIngredientIds) {
  std::vector<std::string> out;
  for(const auto& s:kSynergies) {

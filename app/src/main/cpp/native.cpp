@@ -10,6 +10,10 @@
 #include "gameplay/session.h"
 #include "gameplay/egg_scatter.h"
 #include "gameplay/farewell.h"
+#include "gameplay/mesh.h"
+#include "gameplay/models.h"
+#include "gameplay/environment.h"
+#include "gameplay/pause_menu.h"
 namespace {
 ramen::Simulation simulation;
 ramen::Arena makeArena() { return ramen::makeOpeningFight(); }
@@ -41,20 +45,52 @@ GLuint shader(GLenum type,const char* source) {
 }
 // Fixed oblique camera: world units in a bounded 16 by 12 metre arena.
 void box(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b) {
+// The camera frame (M5): the renderer's oblique projection, parameterized.
+// At the gameplay frame this reproduces the original constants exactly
+// (pan 0, tilt .8/.55, offset -1.6, zoom 1); a cinematic frame pans,
+// zooms, and tilts around that baseline. Set once per rendered frame
+// from session.camera.frame().
+ramen::CameraFrame currentCameraFrame{ramen::gameplayCameraFrame()};
  constexpr int faces[]={0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4};
  const float corners[8][3]={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
  std::array<float,144> vertices{};
  for(int i=0;i<36;++i) {
   const auto& c=corners[faces[i]];
   float wx=x+c[0]*sx,wy=y+c[1]*sy,wz=z+c[2]*sz;
-  const float halfZ=std::max(6.4f,9.f/aspect);
-  vertices[i*4]=wx/(halfZ*aspect); vertices[i*4+1]=(wy*.8f-wz*.55f-1.6f)/halfZ;
-  vertices[i*4+2]=(-wz*.8f-wy*.55f)/20;
+  const float halfZ=std::max(6.4f,9.f/aspect)/currentCameraFrame.zoom;
+  vertices[i*4]=(wx-currentCameraFrame.panX)/(halfZ*aspect); vertices[i*4+1]=(wy*currentCameraFrame.tiltY-(wz-currentCameraFrame.panZ)*currentCameraFrame.tiltZ+currentCameraFrame.offsetY)/halfZ;
+  vertices[i*4+2]=(-(wz-currentCameraFrame.panZ)*currentCameraFrame.tiltY-wy*currentCameraFrame.tiltZ)/20;
   constexpr float shades[]={.7f,.85f,.6f,1.f,.75f,.65f};
   vertices[i*4+3]=shades[i/6];
  }
  glUniform3f(tint,r,g,b); glBufferSubData(GL_ARRAY_BUFFER,0,sizeof(vertices),vertices.data()); glDrawArrays(GL_TRIANGLES,0,36);
 }
+// Procedural mesh drawing (M6): a Mesh is projected through the same
+// oblique projection and camera frame as box(), in chunks that fit the
+// VBO (34,560 floats). The mesh is in world space; the model builders
+// bake the entity's position into it with transformMesh.
+void drawMesh(const ramen::Mesh& mesh,float r,float g,float bl) {
+ if(mesh.vertices.empty()) return;
+ const float halfZ=std::max(6.4f,9.f/aspect)/currentCameraFrame.zoom;
+ constexpr std::size_t kChunkVertices=1024;
+ std::array<float,kChunkVertices*4> scratch{};
+ std::size_t at=0;
+ auto flush=[&](std::size_t count) {
+  if(count==0) return;
+  glUniform3f(tint,r,g,bl); glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(count*4*sizeof(float)),scratch.data()); glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(count));
+ };
+ for(const auto& v:mesh.vertices) {
+  const std::size_t j=(at%kChunkVertices)*4;
+  scratch[j]=(v.x-currentCameraFrame.panX)/(halfZ*aspect);
+  scratch[j+1]=(v.y*currentCameraFrame.tiltY-(v.z-currentCameraFrame.panZ)*currentCameraFrame.tiltZ+currentCameraFrame.offsetY)/halfZ;
+  scratch[j+2]=(-(v.z-currentCameraFrame.panZ)*currentCameraFrame.tiltY-v.y*currentCameraFrame.tiltZ)/20;
+  scratch[j+3]=v.shade*ramen::litShade(v.nx,v.ny,v.nz); // M10: the light model shades the vertex from its normal
+  ++at;
+  if(at%kChunkVertices==0) flush(kChunkVertices);
+ }
+ flush(at%kChunkVertices);
+}
+void drawModel(const ramen::Model& model) { for(const auto& part:model.parts) drawMesh(part.mesh,part.r,part.g,part.b); }
 // One bounded geometry batch; decorative eggs never enter physics or inventory pools.
 std::array<float,ramen::kDecorativeEggs*144> eggVertices{};
 void drawEggScatter(float progress) {
@@ -71,24 +107,10 @@ void drawEggScatter(float progress) {
 }
 // Original placeholder market geometry; not a reconstruction of the real market.
 void drawMarketHall() {
- box(0,-.22f,0,8,.2f,6,.25f,.27f,.29f);
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
- if(wet>0.f) {
-  // Exposed courtyard darkens and retains simple sheen while drying; no reflections.
-  box(0,-.015f,2.25f,8,.004f,3.75f,.25f-.08f*wet,.27f-.06f*wet,.29f-.03f*wet);
-  for(int i=0;i<3;i++) box(-5.f+5.f*float(i),.035f,1.5f+float(i),.55f*wet,.003f,.16f*wet,.23f,.31f,.39f);
- }
- for(int x=-7;x<8;x+=2) for(int z=-5;z<6;z+=2) if(((x+z)/2)%2==0) {
-  const float tileWet=session.localWeather().surfaceWetness(float(x),float(z));
-  box(float(x),0,float(z),.98f,.015f,.98f,.31f-.1f*tileWet,.32f-.08f*tileWet,.33f-.04f*tileWet);
- }
- box(0,.6f,-5.8f,8,.65f,.15f,.19f,.25f,.29f);
- for(int x=-6;x<=6;x+=4) {
-  box(float(x),.65f,-5,1.6f,.65f,.6f,.28f,.15f,.09f);
-  box(float(x),1.35f,-5,1.7f,.08f,.7f,.8f,.62f,.35f);
-  box(float(x),2.6f,-5.4f,1.5f,.3f,.12f,.55f,.12f,.1f);
-  box(float(x),3.5f,-5.3f,.16f,.25f,.16f,1,.72f,.3f);
- }
+ std::array<float,24> tileWet{};
+ for(std::size_t i=0;i<ramen::kMarketHallTiles.size();i++) tileWet[i]=session.localWeather().surfaceWetness(float(ramen::kMarketHallTiles[i][0]),float(ramen::kMarketHallTiles[i][1]));
+ drawModel(ramen::buildMarketHallModel(wet,tileWet)); // M9: the market hall model (floor, sheen, tiles, wall, stalls)
 }
 // The woman and fallen ramen exist only during this one main-story encounter.
 void drawFortune() {
@@ -188,24 +210,23 @@ void drawCustomer() {
 }
 void drawCounter(const ramen::Restaurant& r,unsigned presence) {
  drawMarketHall(); drawCustomer();
- box(0,.55f,-3.6f,2.6f,.55f,.4f,.36f,.2f,.11f); box(0,1.13f,-3.6f,2.75f,.05f,.48f,.82f,.66f,.42f);
- box(0,2.25f,-4.15f,1.6f,.25f,.06f,.75f,.14f,.1f);
- for(int k=0;k<ramen::kFoodCount;k++) box(-1.2f+.6f*float(k),2.25f,-4.08f,.22f,.12f,.02f,.95f,.9f,.75f); // menu board
- box(0,.95f,-4.25f,.3f,.55f,.25f,.92f,.92f,.9f); box(0,1.72f,-4.25f,.22f,.22f,.22f,.85f,.7f,.55f); box(0,2.04f,-4.25f,.25f,.12f,.25f,1,1,1);
- constexpr float colors[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
- constexpr float food[ramen::kFoodCount][3]={{1,.78f,.25f},{.45f,.25f,.12f},{.9f,.55f,.2f},{.92f,.88f,.75f},{.55f,.75f,.35f}};
- for(int i=0;i<4;i++) {
-  if((presence&(1u<<i))==0) continue;
-  const auto& c=colors[i]; const auto& d=r.diners[static_cast<std::size_t>(i)]; const float x=-1.8f+1.2f*float(i),z=-2.3f;
-  box(x,.65f,z,.27f,.5f,.25f,c[0],c[1],c[2]); box(x,1.3f,z,.23f,.22f,.23f,.85f,.72f,.56f);
-  box(x-.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f); box(x+.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f);
-  for(int n=0;n<=i;n++) box(x+(float(n)-float(i)/2)*.15f,1.85f,z,.045f,.07f,.045f,1,1,1);
-  box(x,2.1f,z,.4f,.03f,.05f,.15f,.12f,.1f); box(x-.4f+.4f*float(d.fullness)/100.f,2.11f,z+.01f,.4f*float(d.fullness)/100.f,.035f,.055f,.95f,.6f,.15f);
-  int slot=0; for(int k=0;k<ramen::kFoodCount;k++) for(int n=0;n<d.tray[static_cast<std::size_t>(k)];n++,slot++) box(x-.25f+.1f*float(slot),1.25f,-3.3f,.045f,.05f,.045f,food[k][0],food[k][1],food[k][2]);
- }
+ drawModel(ramen::buildCounterModel(r,presence)); // M9: the counter model (counter, menu, diners, fullness, trays)
 }
 }
 namespace {
+void drawMap() { // the world map schematic (M12): a row of area boxes, west to east, plus the Technocopia interiors below
+ const auto& world=session.world; const auto& progress=session.bossProgress;
+ static constexpr ramen::AreaId order[9]={ramen::AreaId::NorwichStreet,ramen::AreaId::WorcesterCommon,ramen::AreaId::PortlandStreet,ramen::AreaId::Market,ramen::AreaId::Canal,ramen::AreaId::KelleySquare,ramen::AreaId::SouthbridgeStreet,ramen::AreaId::TechnocopiaLobby,ramen::AreaId::TechnocopiaResearch};
+ box(0,-.22f,0,8,.2f,6,.25f,.27f,.29f);
+ for(int i=0;i<9;i++) {
+  const auto id=order[i]; const float x=-7.6f+1.9f*static_cast<float>(i); const float z=id==ramen::AreaId::TechnocopiaLobby||id==ramen::AreaId::TechnocopiaResearch?2.5f:-1.f;
+  const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0; const bool current=world.area==id; const bool dest=session.map.destination==id;
+  box(x,current?.5f:.25f,z,1,.5f,1,visited?.2f:.08f,visited?.68f:.1f,visited?.95f:.12f); // visited areas are blue, unvisited are dark
+  if(current) box(x,1.1f,z,.3f,.3f,.3f,1,1,1); // the player is a white marker above the current area
+  if(dest) box(x,.9f,z,.5f,.15f,.5f,1,.8f,.2f); // the destination is a gold marker
+  for(int bidx=0;bidx<ramen::kBossCount;bidx++) { const auto bid=static_cast<ramen::BossId>(bidx); if(ramen::bossMapArea(bid)!=id) continue; const auto& rec=progress.bosses[static_cast<std::size_t>(bidx)]; if(!rec.discovered) continue; box(x+.6f,.6f,z,.2f,.2f,.2f,rec.defeated?.3f:.9f,rec.defeated?.9f:.17f,.3f); } // a discovered boss is a marker (green beaten, red challenge)
+ }
+}
 void drawDistrict(unsigned presence) {
  const auto& world=session.world;
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
@@ -243,9 +264,13 @@ void drawDistrict(unsigned presence) {
   const auto& p=slot.props[static_cast<std::size_t>(i)]; box(p.x,p.y,p.z,p.sx,p.sy,p.sz,p.r,p.g,p.b);
  }
  for(int id=0;id<ramen::kWorldChunks;id++) if(world.lod[static_cast<std::size_t>(id)]==ramen::WorldLod::Low) box(ramen::DistrictWorld::chunkX(id),.9f,ramen::DistrictWorld::buildingZ(id),2.1f,.9f,.7f,.35f,.26f,.22f);
- const float gate=ramen::kAreas[static_cast<std::size_t>(world.area)].gateX;
- box(gate,.025f,0,.5f,.025f,.8f,.2f,.75f,.8f);
- box(gate,.8f,-.9f,.08f,.8f,.08f,.2f,.75f,.8f); box(gate,.8f,.9f,.08f,.8f,.08f,.2f,.75f,.8f);
+ // Both street gates (west/east) when they exist; interiors have none.
+ const auto& areaDef=ramen::kAreas[static_cast<std::size_t>(world.area)];
+ const float gates[2]={areaDef.westGateX,areaDef.eastGateX};
+ for(int gi=0;gi<2;gi++) { const auto side=gi==0?areaDef.west:areaDef.east; if(side==ramen::AreaId::Count) continue; const float gate=gates[gi]; box(gate,.025f,0,.5f,.025f,.8f,.2f,.75f,.8f); box(gate,.8f,-.9f,.08f,.8f,.08f,.2f,.75f,.8f); box(gate,.8f,.9f,.08f,.8f,.08f,.2f,.75f,.8f); }
+ // Cross-street gates (Historical Worcester M8): north/south, amber, when they exist. Same plate-and-posts shape, rotated: the plate is wide in x and shallow in z, the posts flank along x.
+ if(areaDef.south!=ramen::AreaId::Count) { const float gate=areaDef.southGateZ; box(0,.025f,gate,.8f,.025f,.5f,.8f,.6f,.2f); box(-.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); box(.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); }
+ if(areaDef.north!=ramen::AreaId::Count) { const float gate=areaDef.northGateZ; box(0,.025f,gate,.8f,.025f,.5f,.8f,.6f,.2f); box(-.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); box(.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); }
  // Only the active area's small conversation actors are drawn.
  const bool market=world.area==ramen::AreaId::Market;
  const float npcX=market?5.f:3.f;
@@ -333,9 +358,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   for(auto& input:inputs) { input.fire=false; input.dodge=false; input.cancel=false; input.collect=false; }
  }
  const auto renderStart=profiler.start();
+ currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
  glClearColor(.025f,.035f,.055f,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
- if(session.fortuneBlocking()) drawFortune();
+ if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
+ else if(session.fortuneBlocking()) drawFortune();
  else if(session.world.exploring) drawDistrict(static_cast<unsigned>(presence)&15u);
  else if(!opening.fightReady()) drawOpening(opening,static_cast<unsigned>(presence)&15u);
  else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&15u);
@@ -349,45 +376,16 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  for(int i=0;i<4;++i) {
   const auto& p=arena.players[i]; const auto& c=colors[i];
   box(ramen::Arena::pad(i),.03f,3.5f,.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
-
   if(!p.present) continue;
-  if(p.health<=0) { box(p.x,.2f,p.z,.5f,.2f,.25f,c[0]*.4f,c[1]*.4f,c[2]*.4f); box(p.x,.43f,p.z,.3f,.02f,.05f,1,1,1); box(p.x,.43f,p.z,.05f,.02f,.3f,1,1,1); continue; }
-  float dim=p.connected?1.f:.35f;
-  box(p.x,.65f,p.z,.27f,.5f,.25f,c[0]*dim,c[1]*dim,c[2]*dim);
-  box(p.x,1.3f,p.z,.23f,.22f,.23f,.85f,.72f,.56f);
-  box(p.x-.16f,.18f,p.z,.1f,.18f,.18f,.1f,.13f,.18f);
-  box(p.x+.16f,.18f,p.z,.1f,.18f,.18f,.1f,.13f,.18f);
-  box(p.x+p.facingX*.6f,.35f,p.z+p.facingZ*.6f,.08f,.08f,.08f,1,1,1);
-  if(p.poisonDoses>0) box(p.x,2.4f,p.z,.12f*float(p.poisonDoses),.08f,.12f,.3f,.9f,.2f);
-  if(p.reviveTicks>0) box(p.x,2.15f,p.z,.4f*float(p.reviveTicks)/90,.035f,.06f,.8f,1,.8f);
-  if(p.charging) box(p.x,2.15f,p.z,.35f*p.chargeTime,.035f,.06f,1,1,1);
-  if(p.dodgeTime>0) box(p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,.2f,.3f,.2f,c[0]*.45f,c[1]*.45f,c[2]*.45f);
-  box(p.x,1.57f,p.z,.38f,.035f,.05f,.12f,.12f,.12f);
-  box(p.x,1.58f,p.z+.01f,.38f*float(p.health)/100.f,.025f,.05f,p.health<35?1.f:.3f,p.health<35?.3f:.9f,.3f);
-  // Number of white markers identifies each player independently of color.
-  for(int n=0;n<=i;n++) box(p.x+(float(n)-float(i)/2)*.15f,1.85f,p.z,.045f,.07f,.045f,1,1,1);
+  drawModel(ramen::buildPlayerModel(i,p,arena.ticks)); // M7: the player model (body, spherical head, feet, egg, status, health, markers)
  }
  const auto& boss=arena.boss;
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
   for(int i=0;i<32;i++) { const float angle=float(i)*6.2831853f/32; box(x+std::cos(angle)*radius,.08f,z+std::sin(angle)*radius,.075f,.04f,.075f,r,g,b); }
  };
  if(arena.targetHealth>0) {
+  drawModel(ramen::buildChickenModel(boss,arena.targetHealth,arena.ticks)); // M8: the chicken model (spherical body/head, cone crest, wings, flames, stars, wind-up)
   const float x=boss.x,z=boss.z,h=boss.height;
-  const bool phoenix=boss.phase==2;
-  if(phoenix) for(int f=0;f<6;f++) { float a=float(f)*1.047f+float(arena.ticks%60u)*.105f; box(x+std::cos(a)*.95f,1.1f+.35f*std::sin(float(arena.ticks%40u)*.157f+float(f)),z+std::sin(a)*.85f,.14f,.32f,.14f,.05f,.02f,.06f); }
-  const bool polt=boss.phase==3;
-  box(x,1+h,z,.72f,.8f,.65f,polt?.3f:phoenix?.35f:.85f,polt?.75f:phoenix?.18f:.56f,polt?.2f:phoenix?.08f:.12f);
-  if(boss.selfStunned) for(int s=0;s<3;s++) { float a=float(arena.ticks%90u)*.07f+float(s)*2.09f; box(x+std::cos(a)*.5f,3.3f,z+std::sin(a)*.5f,.1f,.1f,.1f,1,1,.3f); }
-  box(x,2+h,z+.2f,.37f,.45f,.37f,polt?.25f:1.f,polt?.8f:.78f,polt?.16f:.23f);
-  box(x,1.9f+h,z+.75f,.2f,.13f,.3f,1,.32f,.1f);
-  box(x-.24f,2.18f+h,z+.57f,.065f,.075f,.06f,.03f,.03f,.03f);
-  box(x+.24f,2.18f+h,z+.57f,.065f,.075f,.06f,.03f,.03f,.03f);
-  box(x,2.55f+h,z+.2f,.1f,.16f,.23f,.8f,.1f,.07f);
-  float flap=polt?0.f:std::sin(float(arena.ticks%120u)*.55f)*(h>.1f?.4f:.05f);
-  box(x-.85f,1.2f+h,z,.22f,.12f,.5f,polt?.2f:.65f,polt?.6f:.38f,polt?.12f:.07f); box(x+.85f,1.2f+h,z,.22f,.12f,.5f,polt?.2f:.65f,polt?.6f:.38f,polt?.12f:.07f);
-  box(x-1.25f,1.2f+h+flap,z,.3f,.1f,.4f,polt?.32f:.95f,polt?.78f:.68f,polt?.18f:.2f); box(x+1.25f,1.2f+h+flap,z,.3f,.1f,.4f,polt?.32f:.95f,polt?.78f:.68f,polt?.18f:.2f);
-  box(x,3+h,z,1,.08f,.08f,.15f,.12f,.1f);
-  box(x,3.01f+h,z+.02f,float(arena.targetHealth)/600,.09f,.09f,.9f,.17f,.12f);
   if(h>.05f) { ring(x,z,.9f,.07f,.07f,.08f); box(x,.06f,z,.55f,.02f,.4f,.1f,.1f,.11f); }
  } else if(boss.ordinary) { // white ordinary chicken walks away after Poltriumph
   const auto farewell=ramen::chickenFarewell(arena.ticks>=arena.defeatTick?arena.ticks-arena.defeatTick:0);
@@ -482,6 +480,28 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::openingText(opening); }
  return env->NewStringUTF(text.c_str());
 }
+// Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cinematicText(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); }
+ return env->NewStringUTF(text.c_str());
+}
+// Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_characterText(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::characterText(session.levels,session.loadouts,session.mastery); }
+ return env->NewStringUTF(text.c_str());
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_questJournalText(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::questJournalText(session.quests); }
+ return env->NewStringUTF(text.c_str());
+}
+// World map (M12-M14): toggle (single owner), open state, text, destination.
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapToggle(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); return ramen::toggleMap(session.map,static_cast<int>(player)); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapOpen(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.map.open; }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::mapText(session.world,session.bossProgress,session.map.destination); } return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_mapDestination(JNIEnv*,jobject,jint area) { std::lock_guard<std::mutex> lock(arenaMutex); if(area>=0 && area<=9) session.map.destination=static_cast<ramen::AreaId>(area); // 9 = Count (clear the destination) }
+// Reduced-motion setting for the cinematic camera (M5): when set, the
+// camera never leaves the gameplay frame and no shake is applied.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setReducedMotion(JNIEnv* env,jobject,jboolean reduced) { (void)env; std::lock_guard<std::mutex> lock(arenaMutex); session.reducedMotion=reduced; }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveOpening(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::saveOpeningState(opening); }
  auto result=env->NewByteArray(static_cast<jsize>(text.size()));
@@ -529,6 +549,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  return true;
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openCounter(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); if(session.fortuneBlocking()) return false; if(meal.counterOpen) { if(session.cat.menuOpen) return true; if(!session.story.active) session.story.talk(); return true; } return session.openCounter(); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restUntilMorning(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.restUntilMorning(); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_restartFight(JNIEnv*,jobject,jint presence) { std::lock_guard<std::mutex> lock(arenaMutex); session.restartFight(static_cast<unsigned>(presence)&15u); }
 // Phase 10: separate story record; older saves need no migration of the existing records.
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveStory(JNIEnv* env,jobject) {
@@ -595,7 +616,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::lock_guard<std::mutex> lock(arenaMutex); return session.beginExploration(static_cast<unsigned>(presence)&15u);
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_worldText(JNIEnv* env,jobject,jint presence) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.chats.active()?ramen::chatText(session.chats):(session.winter.modalActive()?std::string{}:ramen::worldText(session.world,static_cast<unsigned>(presence)&15u)+"\n"+ramen::nearbyProfiles(session.chats,session.world,static_cast<unsigned>(presence)&15u,session.winter.progress.stage>0,session.fortune.complete()))+ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&15u)+(session.world.area==ramen::AreaId::Market?ramen::storyText(session.quests,session.world.visits[0],ramen::StoryTrigger::Market,session.weather.raining(),session.storyQuests.selection):std::string{})+"\nSquare: nearby cook/Tess/Bram/empty panel; Circle or NPC CHAT: nearby conversation (Mira/Eli too)."; }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.chats.active()?ramen::chatText(session.chats):(session.winter.modalActive()?std::string{}:ramen::worldText(session.world,static_cast<unsigned>(presence)&15u,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::KettleWarden)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::CensusHen)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::Glassbeak)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::TonkotsuTitan)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::TruffleTyrant)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::ChashuEmperor)].defeated,session.brothWalkers.active(),session.missRamen.sequenceComplete,ramen::goldenRematchAvailable(session.bossProgress),session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::GoldenChicken)].defeated,ramen::convergenceAvailable(session.bossProgress,session.domain),session.convergence.complete,session.bettysExterior.sequenceComplete,session.easterEggs.foundMask(),ramen::susanoGateOpen(session.bossProgress,session.domain),session.bossProgress.susanoDefeated)+"\n"+ramen::nearbyProfiles(session.chats,session.world,static_cast<unsigned>(presence)&15u,session.winter.progress.stage>0,session.fortune.complete()))+ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&15u)+(session.world.area==ramen::AreaId::Market?ramen::storyText(session.quests,session.world.visits[0],ramen::StoryTrigger::Market,session.weather.raining(),session.storyQuests.selection):std::string{})+"\nSquare: nearby cook/Tess/Bram/empty panel; Circle or NPC CHAT: nearby conversation (Mira/Eli too)."; if(!session.ambientText.empty()) text+="\n"+session.ambientText; }
  return env->NewStringUTF(text.c_str());
 }
 // Fixed player identity: the four players are named people, not customizable slots.
@@ -758,6 +779,178 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreLoadouts(JNIEnv* env,jobject,jbyteArray data) {
  if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreLoadouts(text);
 }
+// Technique mastery (RTMASTERY 1) is an independent bounded record; an
+// older save without it keeps the all-Apprentice default. UNVERIFIED on
+// device: the C++ save/load is host-tested, but the Java call sites that
+// invoke these have not been built or run on the Pixel yet.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginMasteryRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginMasteryRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveMastery(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveMastery(session.mastery); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreMastery(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreMastery(text);
+}
+// Living Worcester / boss records (RTCLOCK, RTSTUGGLE, RTTURTLE, RTMISSRAMEN, RTMISSIN, RTNPC,
+// RTTECHNO, RTBOSS, RTDOMAIN). Independent bounded records; an older save
+// without any of them keeps the defaults. UNVERIFIED on device: the C++
+// save/load is host-tested, but the Java call sites have not been built or
+// run on the Pixel yet. Restore order: clock before NPCs (schedules read
+// it); levels before loadouts (already established); boss before domain
+// (the secret gate reads boss state).
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginClockRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginClockRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveClock(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveWorldClock(session.clock); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreClock(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreClock(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginStuggleRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginStuggleRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveStuggle(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveStuggle(session.stuggle); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreStuggle(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreStuggle(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginTurtleRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginTurtleRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveTurtle(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveTurtleBoy(session.turtle); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreTurtle(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreTurtle(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginMissRamenRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginMissRamenRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveMissRamen(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveMissRamenExterior(session.missRamen); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreMissRamen(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreMissRamen(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginMissInteriorRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginMissInteriorRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveMissInterior(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveMissRamenInterior(session.missInterior); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreMissInterior(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreMissInterior(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginTotalityWallRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginTotalityWallRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveTotalityWall(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveTotalityWall(session.totalityWall); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreTotalityWall(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreTotalityWall(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginWorcesterCommonRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginWorcesterCommonRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveWorcesterCommon(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveWorcesterCommon(session.worcesterCommon); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreWorcesterCommon(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreWorcesterCommon(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginUnionStationRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginUnionStationRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveUnionStation(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveUnionStation(session.unionStation); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreUnionStation(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreUnionStation(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginMechanicsHallRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginMechanicsHallRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveMechanicsHall(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveMechanicsHall(session.mechanicsHall); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreMechanicsHall(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreMechanicsHall(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginBlackstoneCanalRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginBlackstoneCanalRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveBlackstoneCanal(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveBlackstoneCanal(session.blackstoneCanal); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreBlackstoneCanal(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreBlackstoneCanal(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginBancroftTowerRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginBancroftTowerRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveBancroftTower(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveBancroftTower(session.bancroftTower); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreBancroftTower(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreBancroftTower(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginHistoricalEasterEggsRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginHistoricalEasterEggsRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveHistoricalEasterEggs(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveHistoricalEasterEggs(session.easterEggs); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreHistoricalEasterEggs(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreHistoricalEasterEggs(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginBettysExteriorRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginBettysExteriorRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveBettysExterior(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveHurricaneBettysExterior(session.bettysExterior); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreBettysExterior(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreBettysExterior(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginBettysInteriorRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginBettysInteriorRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveBettysInterior(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveHurricaneBettysInterior(session.bettysInterior); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreBettysInterior(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreBettysInterior(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginConvergenceRestoreextern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginSouthbridgeNpcsRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginSouthbridgeNpcsRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveSouthbridgeNpcs(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveSouthbridgeNpcs(session.southbridgeNpcs); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreSouthbridgeNpcs(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreSouthbridgeNpcs(text);
+}
+(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginConvergenceRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveConvergence(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveConvergence(session.convergence); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreConvergence(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreConvergence(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginBrothWalkersRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginBrothWalkersRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveBrothWalkers(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveBrothWalkers(session.brothWalkers); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreBrothWalkers(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreBrothWalkers(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginNpcRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginNpcRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveNpcs(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveNpcRoster(session.npcs); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreNpcs(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreNpcs(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginNpcMemoryRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginNpcMemoryRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveNpcMemory(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveNpcMemory(session.npcMemory); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreNpcMemory(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreNpcMemory(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginTechnocopiaRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginTechnocopiaRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveTechnocopia(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveTechnocopia(session.technocopia); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreTechnocopia(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreTechnocopia(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginBossRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginBossRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveBossProgress(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveBossProgress(session.bossProgress); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreBossProgress(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>4096) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreBossProgress(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginDomainRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginDomainRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveDomain(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveDomainState(session.domain); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreDomain(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreDomain(text);
+}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openSoy(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.openSoy(); }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_progressStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.progress.revision*8+(session.progress.shopOpen?4:0)+static_cast<int>(session.progress.result); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_progressText(JNIEnv* env,jobject,jint presence) {
@@ -768,5 +961,11 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openBowlBuilder(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.openBowlBuilder(); }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.builder.open?1:0; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderText(JNIEnv* env,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&15u); return env->NewStringUTF(text.c_str());
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&15u,&session.mastery); return env->NewStringUTF(text.c_str());
+}
+// Perfect Pressure challenge (UNVERIFIED on device: JNI methods exist, but
+// no Java call site has run on the Pixel yet; the C++ modal is host-verified).
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_pressureChallengeStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.challenge.open?1:0; }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_pressureChallengeText(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::pressureChallengeText(session.challenge); return env->NewStringUTF(text.c_str());
 }

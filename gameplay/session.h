@@ -13,7 +13,38 @@
 #include "hospital.h"
 #include "story_quests.h"
 #include "loadouts.h"
+#include "mastery.h"
+#include "pressure_challenge.h"
 #include "bowl_builder.h"
+#include "world_clock.h"
+#include "stuggle_brother.h"
+#include "turtle_boy.h"
+#include "miss_ramen_exterior.h"
+#include "miss_ramen_interior.h"
+#include "hurricane_bettys_exterior.h"
+#include "hurricane_bettys_interior.h"
+#include "totality_wall.h"
+#include "worcester_common.h"
+#include "union_station.h"
+#include "mechanics_hall.h"
+#include "blackstone_canal.h"
+#include "bancroft_tower.h"
+#include "historical_easter_eggs.h"
+#include "southbridge_npcs.h"
+#include "broth_walkers.h"
+#include "worcester_npcs.h"
+#include "npc_memory.h"
+#include "technocopia.h"
+#include "boss_progress.h"
+#include "boss_encounter.h"
+#include "campaign.h"
+#include "convergence.h"
+#include "susano_choice.h"
+#include "camera.h"
+#include "world_map.h"
+#include "cinematic.h"
+#include <optional>
+#include <variant>
 namespace ramen {
 // A fight is over when the final phase is beaten or every present player is down.
 inline bool fightOver(const Arena& a) {
@@ -23,6 +54,38 @@ inline bool fightOver(const Arena& a) {
  return any && !living;
 }
 // Game flow: guided Market opening (arrival can be skipped) -> fight -> after the fight, the ramen counter loop.
+// Susano M5/M6/M9: one active regional fight, whichever regional boss it
+// is. The encounter type varies (Kettle Warden, Census Hen, Glassbeak, the
+// three pigs, and the final Golden Chicken rematch), so the holder is a
+// variant over the seven encounter instantiations; the accessors below are
+// what Session and the tests use, so no caller switches on the boss type.
+// The boss id is the encounter's own id.
+struct RegionalFight {
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
+ RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
+ RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
+ RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
+ RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
+ RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
+ RegionalFight(GoldenChickenEncounter e) : enc(std::move(e)) {}
+ RegionalFight(SusanoChickenEncounter e) : enc(std::move(e)) {}
+ // The Susano stage reached in this fight (0 for any other boss).
+ int susanoStage() const { if(std::holds_alternative<SusanoChickenEncounter>(enc)) return std::get<SusanoChickenEncounter>(enc).boss.stage; return 0; }
+ BossId id() const { return std::visit([](const auto& e){ return e.id; },enc); }
+ bool defeated() const { return std::visit([](const auto& e){ return e.defeated; },enc); }
+ int bossHealth() const { return std::visit([](const auto& e){ return e.bossHealth; },enc); }
+ void setBossHealth(int hp) { std::visit([hp](auto& e){ e.bossHealth=hp; },enc); }
+ int bossMaxHealth() const { return std::visit([](const auto& e){ return e.bossMaxHealth; },enc); }
+ Arena& arena() { return std::visit([](auto& e) -> Arena& { return e.arena; },enc); }
+ const Arena& arena() const { return std::visit([](const auto& e) -> const Arena& { return e.arena; },enc); }
+ float bossX() const { return std::visit([](const auto& e){ return e.boss.x; },enc); }
+ float bossZ() const { return std::visit([](const auto& e){ return e.boss.z; },enc); }
+ void setBossPos(float x,float z) { std::visit([x,z](auto& e){ e.boss.x=x; e.boss.z=z; },enc); }
+ void step(const std::array<Input,4>& in) { std::visit([&](auto& e){ e.step(in); },enc); }
+ void applyBuilds(const std::array<BuildModifiers,4>& builds) { std::visit([&](auto& e){ e.applyBuilds(builds); },enc); }
+ void applySoy(const std::array<Soy,4>& soy) { std::visit([&](auto& e){ e.applySoy(soy); },enc); }
+};
 struct Session {
  MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests;
  // Culinary Power Progression: per-player levels and Bowl Builder loadouts.
@@ -30,10 +93,468 @@ struct Session {
  // build (all 100s) is what a fresh Session fights with.
  std::array<CharacterLevel,4> levels{};
  std::array<PlayerLoadout,4> loadouts{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+ // Technique mastery: per-player XP per technique, earned by using the
+ // technique in combat (the arena accumulates grants; drainMasteryXp moves
+ // them here after each arena step). Mastery feeds computeBuild via
+ // applyBuilds, so the arena always fights with the current mastery.
+ std::array<TechniqueMastery,4> mastery{};
+ // Interactive boss cinematics (Cinematic Combat and Visual Overhaul):
+ // the active QTE sequence and its definition. QTE state is TRANSIENT
+ // and is never persisted: on a restore from disk the cinematic is gone
+ // and its trigger re-arms (the entrance re-triggers at the trigger tick,
+ // a phase transition re-arms). That is the save/resume boundary.
+ QteSequence cinematic{};
+ const CinematicDef* cinematicDef{};
+ bool cinematicDoneThisEntrance{}; // the Fourth Egg ran once for this entrance
+ bool regionalCinematicDoneThisFight{}; // the regional intro ran once for this regional fight
+ bool phoenixCinematicDone{}; // the Phoenix awakening ran once for the phase 1 to 2 transition
+ bool poltriumphCinematicDone{}; // the Poltriumph rebound ran once for the phase 2 to 3 transition
+ int phaseCinematicTarget{-1}; // the runtime-targeted player of the active phase cinematic (-1 for group prompts)
+ bool cinematicActive() const { return cinematicDef!=nullptr && cinematic.active(); }
+ // The cinematic camera (M5): follows the active cinematic's timeline,
+ // blends back to the gameplay frame over 30 ticks when it ends, and
+ // stays at the gameplay frame under reduced motion. Set from Java via
+ // setReducedMotion (the "v1.reducedMotion" controller preference; the
+ // Settings toggle to change it is M11).
+ CinematicCamera camera{};
+ bool reducedMotion{};
+ // The world map (M12-M14): transient, never saved. One player opens
+ // it and owns it; only the owner's Map press (or Dodge) closes it.
+ MapState map{};
+ // The Fourth Egg triggers when the chicken has arrived (entrance text
+ // beat "SOMETHING GOLDEN DROPS IN", ticks 80-160) and raises its wing.
+ static constexpr int kFourthEggTriggerTick=135;
  // The Bowl Builder modal: opened from the counter, edits a player's
  // loadout. Mutually exclusive with the soy shop.
  BowlBuilder builder{};
- void applyBuilds() { for(unsigned i=0;i<4;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i]); }
+ // Living Worcester: the persistent world clock (in-game days and time of
+ // day; distinct from the winter romance visit counter and the counter-visit
+ // count), the Stuggle Brother, Turtle Boy, Miss Ramen's exterior, the
+ // authored NPC roster, the Technocopia research state, and the boss/domain
+ // progression. The clock advances once per 60 game ticks in step(); the
+ // brother, NPCs, Turtle Boy, and Miss Ramen step in the exploring branch.
+ WorldClock clock{};
+ StuggleBrother stuggle{};
+ TurtleBoy turtle{};
+ MissRamenExterior missRamen{};
+ MissRamenInterior missInterior{};
+ // Hurricane Betty's (Historical Worcester M5): the sole non-ramen
+ // storefront on Southbridge Street. Exterior examines until the
+ // sequence is complete; the open door then admits the party inside.
+ HurricaneBettysExterior bettysExterior{};
+ HurricaneBettysInterior bettysInterior{};
+ // Totality wall (Art of Worcester M3): the Southbridge art environment.
+ TotalityWall totalityWall{};
+ // Worcester Common (Historical Worcester M9): the city's oldest public
+ // green, examined from the City Hall steps on the west side of the Common.
+ WorcesterCommon worcesterCommon{};
+ // Union Station (Historical Worcester M10): the 1911 railroad station,
+ // examined from Portland Street's east side north.
+ UnionStation unionStation{};
+ // Mechanics Hall (Historical Worcester M11): the 1857 concert hall,
+ // examined from Worcester Common's north-center-east.
+ MechanicsHall mechanicsHall{};
+ // Blackstone Canal (Historical Worcester M12): the buried canal,
+ // examined from the Harding Street trace on the Canal District's east
+ // side south, where blue paving marks the canal bed.
+ BlackstoneCanal blackstoneCanal{};
+ // Bancroft Tower (Historical Worcester M13): the 1900 stone memorial
+ // tower, examined from Worcester Common's west side south.
+ BancroftTower bancroftTower{};
+ // Historical Easter eggs (Historical Worcester M7): eight plaques and
+ // markers in the existing districts, each carrying one verified fact.
+ // Discovery persists (RTHISTEGG 1); rereads say so.
+ HistoricalEasterEggs easterEggs{};
+ // Southbridge Street locals (Historical Worcester M6): June, Rosa,
+ // Tomas, Eddie. Roster state only; the evidence facts they wire live
+ // on the main NpcRoster (see recordSouthbridgeTalkMemory).
+ SouthbridgeNpcs southbridgeNpcs{};
+ // The Ramen Convergence (Susano M10): the seven-bowl ritual on
+ // Worcester Common that unlocks Limitless Ajitama. The only Domain
+ // unlock call site in the game.
+ Convergence convergence{};
+ // The Susano choice (Susano M11): the gate-entry decision at the open
+ // secret gate. Transient offer state only; the decision itself is
+ // recorded in RTBOSS (susanoDiscovered / susanoChallengeUnlocked).
+ SusanoChoice susanoChoice{};
+ // Broth Walkers: the rare ambient Dead City filming-location encounter.
+ // Steps with exploration; one shared event for the whole party.
+ BrothWalkers brothWalkers{};
+ NpcRoster npcs{};
+ // NPC memory (The People Remember): supplementary facts only. Authoritative
+ // story state stays in its own modules; see gameplay/npc_memory.h.
+ NpcMemoryStore npcMemory{};
+ // Transient Stuggle follow-up state (not saved): whether this visit's shout
+ // is a repeat encounter, and whether its memory follow-up already showed.
+ bool stuggleRepeatFollowUp{};
+ bool stuggleRepeatShown{};
+ Technocopia technocopia{};
+ BossProgress bossProgress{};
+ DomainState domain{};
+ // Susano M4/M5/M6/M9: a regional boss encounter launched from the world. The
+ // Kettle Warden (Canal), Census Hen (Portland Street), Glassbeak
+ // (Worcester Common), Chashu Emperor (Kelley Square), Tonkotsu Titan
+ // (Canal broth lab), Truffle Tyrant (Worcester Common truffle house), and
+ // the final Golden Chicken rematch (Market, all fourteen seals) each have
+ // a world trigger. The encounter holds its own Arena, so the main arena
+ // is untouched while a regional fight runs.
+ std::optional<RegionalFight> regional{};
+ // Limitless Ajitama edge (Susano M8): true while any present player's
+ // interact button is held. Starts true when a regional fight starts,
+ // so the Square press that challenged the boss cannot spend the Domain
+ // charge by accident; only a fresh press after a release spends it.
+ bool domainUseHeld{true};
+ bool regionalActive() const { return regional.has_value(); }
+ // Start a regional boss fight from its world trigger. The party spawns
+ // south of the boss with the session's current builds and soy. Marks the
+ // boss discovered and encountered in BossProgress. HP by boss: Kettle
+ // Warden 400+300/player, Census Hen 450+350/player, Glassbeak 500+350,
+ // Chashu Emperor 550+350, Tonkotsu Titan 600+350, Truffle Tyrant 650+350.
+ bool startRegionalFight(BossId id,unsigned presence) {
+  if(regional.has_value()) return false;
+  if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
+  regionalCinematicDoneThisFight=false; // this fight gets its entrance cinematic
+  domainUseHeld=true; // the Square press that challenged the boss must be released first
+  applyBuilds();
+  if(id==BossId::KettleWarden) regional.emplace(KettleWardenEncounter{id,400,300,presence});
+  else if(id==BossId::CensusHen) regional.emplace(CensusHenEncounter{id,450,350,presence});
+  else if(id==BossId::Glassbeak) regional.emplace(GlassbeakEncounter{id,500,350,presence});
+  else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
+  else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
+  else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
+  else return false;
+  regional->applyBuilds(arena.build);
+  std::array<Soy,4> soy; for(unsigned i=0;i<4;i++) soy[i]=progress.combatSoy(i);
+  regional->applySoy(soy);
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i); p.z=3.f; }
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
+  r.discovered=true; r.encountered=true;
+  return true;
+ }
+ // Start the Kettle Warden fight from the Canal pressure house.
+ bool startKettleFight(unsigned presence) { return startRegionalFight(BossId::KettleWarden,presence); }
+ // Start the final Golden Chicken rematch from the Market (Susano M9).
+ // Gated on all fourteen seals; unlike a regional boss, the rematch is
+ // repeatable after defeat, so the party can return with the Domain (after
+ // the Convergence, M10) to earn the secret-gate condition. HP: 1200 solo,
+ // +600 per extra player. Returns false when a fight is already active or
+ // the seals are incomplete.
+ bool startGoldenRematch(unsigned presence) {
+  if(regional.has_value()) return false;
+  if(!goldenRematchAvailable(bossProgress)) return false;
+  regionalCinematicDoneThisFight=false; // this fight gets its entrance cinematic
+  domainUseHeld=true; // the Square press that challenged the boss must be released first
+  applyBuilds();
+  regional.emplace(GoldenChickenEncounter{BossId::GoldenChicken,1200,600,presence});
+  regional->applyBuilds(arena.build);
+  std::array<Soy,4> soy; for(unsigned i=0;i<4;i++) soy[i]=progress.combatSoy(i);
+  regional->applySoy(soy);
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i); p.z=3.f; }
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
+  r.discovered=true; r.encountered=true;
+  return true;
+ }
+ // Start the Susano Chicken fight from the hidden arena (Susano M11).
+ // Gated on the open secret gate (fourteen seals, the Convergence done,
+ // the Domain used on the final Golden Chicken, the charge spent) and on
+ // the Susano Chicken being unbeaten: victory is the endgame, so there
+ // is no rematch. HP: 2000 solo, +500 per extra player. Each attempt
+ // counts, and the Domain flag resets for the new attempt.
+ bool startSusanoFight(unsigned presence) {
+  if(regional.has_value()) return false;
+  if(!susanoGateOpen(bossProgress,domain)) return false;
+  if(bossProgress.susanoDefeated) return false;
+  regionalCinematicDoneThisFight=false; // no intro def exists for Susano (see regionalIntroDef); the fight starts directly
+  domainUseHeld=true; // the Square press that accepted the choice must be released first
+  applyBuilds();
+  regional.emplace(SusanoChickenEncounter{BossId::SusanoChicken,2000,500,presence});
+  regional->applyBuilds(arena.build);
+  std::array<Soy,4> soy; for(unsigned i=0;i<4;i++) soy[i]=progress.combatSoy(i);
+  regional->applySoy(soy);
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i); p.z=3.f; }
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
+  r.discovered=true; r.encountered=true;
+  bossProgress.susanoAttemptCount=std::min(100000,bossProgress.susanoAttemptCount+1);
+  bossProgress.susanoDomainUsedThisAttempt=false;
+  return true;
+ }
+ // Record a Susano victory: defeat, the crownless bowl reward, best
+ // stage 5, and the standard 100 XP per present player. Unlike a
+ // regional victory there is no restaurant to liberate (the hidden arena
+ // is not a restaurant) and no seal. Called exactly once per victory.
+ void recordSusanoVictory(unsigned presence) {
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
+  r.encountered=true; r.defeated=true; r.rewardClaimed=true;
+  r.victoryCount=std::min(100000,r.victoryCount+1);
+  r.bestPhase=5;
+  bossProgress.susanoDefeated=true; bossProgress.susanoRewardClaimed=true; bossProgress.susanoBestStage=5;
+  // The Susano reward (the crownless bowl): the victors carry every item
+  // in the game. All owned bits for the present players' loadouts (bowls,
+  // ingredients, techniques) and all eighteen soy sauces. The equipped
+  // slots do not change: the bowl's slots/capacity and the technique
+  // level slots still gate what is equipped (computeBuild is the
+  // authority). The bits persist in RTLOADOUT and RTPROGRESS.
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) grantAllItems(loadouts[i]);
+  progress.grantAllSoy(presence);
+  awardVictoryXp(presence);
+ }
+ // Record the best Susano stage reached (a wipe or a victory): the
+ // Susano gate fields and the per-boss record both keep the max.
+ void recordSusanoBestStage(int stage) {
+  if(stage<1 || stage>5) return;
+  bossProgress.susanoBestStage=std::max(bossProgress.susanoBestStage,stage);
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
+  r.bestPhase=std::max(r.bestPhase,stage);
+ }
+ // Drain the regional arena's accumulated mastery XP into this Session's
+ // mastery state (same rule as drainMasteryXp). A tier-up re-applies
+ // builds to both arenas.
+ void drainRegionalMasteryXp() {
+  if(!regional.has_value()) return;
+  bool tierUp=false;
+  for(unsigned p=0;p<4;p++) for(int t=0;t<13;t++) {
+   const int xp=regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
+   if(xp>0 && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
+  }
+  if(tierUp) { applyBuilds(); regional->applyBuilds(arena.build); }
+ }
+ // Record a regional victory: defeat, restaurant liberation, the seal
+ // (counted from defeated regional chickens; pigs grant no seal), the
+ // reward claim, and the standard 100 XP per present player. The final
+ // Golden Chicken rematch records bestPhase 3 (all three phases fought)
+ // and no seal (the Golden Chicken is tier "golden", not regional).
+ // Called exactly once per victory.
+ void recordRegionalVictory(BossId id,unsigned presence) {
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
+  r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true;
+  r.victoryCount=std::min(100000,r.victoryCount+1);
+  r.bestPhase=std::max(r.bestPhase,id==BossId::GoldenChicken?3:1);
+  awardVictoryXp(presence);
+ }
+ // Step an active regional fight. On victory the progress is recorded and
+ // the party returns to exploration where the fight started. On a party
+ // wipe the fight ends with no progress lost; the boss resets and can be
+ // challenged again. A downed player stays down in regional fights (no
+ // teammate revive yet: the Arena's revive is gated on combat arenas).
+ void stepRegionalFight(const std::array<Input,4>& in,unsigned presence) {
+  if(!regional.has_value()) return;
+  // A regional entrance cinematic freezes the encounter until the QTE
+  // resolves (the Fourth Egg pattern, applied to regional fights). The
+  // def stays set until the outcome is applied, so this catches the
+  // finished-but-unconsumed state too.
+  if(cinematicDef!=nullptr && std::string(cinematicDef->trigger)=="regional_entrance") {
+   if(!cinematic.finished) stepCinematic(in,presence);
+   if(cinematic.finished) applyRegionalIntroOutcome(presence);
+   return;
+  }
+  if(startRegionalIntro(presence)) { stepCinematic(in,presence); return; }
+  // Limitless Ajitama (Susano M8): Square (interact) spends the party's
+  // daily Domain charge for the rest of this fight. Interact is free in
+  // regional fights (the Arena revive is gated on combat arenas, and the
+  // regional arena is non-combat), so it cannot clash with a revive.
+  // The charge is party-wide and once per day; a second press does
+  // nothing until a new day restores it.
+  {
+   bool anyInteract=false;
+   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].interact) anyInteract=true;
+   const bool domainEdge=anyInteract && !domainUseHeld;
+   domainUseHeld=anyInteract;
+   if(domainEdge && canUseDomain(domain)) {
+    spendDomainCharge(domain);
+    regional->arena().domainActive=true;
+    if(regional->id()==BossId::SusanoChicken) bossProgress.susanoDomainUsedThisAttempt=true;
+    ambientText="LIMITLESS AJITAMA: eggs without limit for this fight. The charge is spent until a new day.";
+    ambientTextTicks=240;
+   }
+  }
+  regional->step(in);
+  drainRegionalMasteryXp();
+  if(regional->defeated()) {
+   // The secret-gate condition (Susano M10+): the Domain defeated the
+   // final Golden Chicken. domainActive is only set when the party spent
+   // its daily charge in this fight, so a Domain victory is exactly a
+   // victory with the charge spent. A victory without the Domain leaves
+   // the flag clear; the rematch can be fought again. A Susano victory
+   // records through its own path (no restaurant to liberate, best stage
+   // 5, the crownless bowl).
+   if(regional->id()==BossId::SusanoChicken) {
+    recordSusanoVictory(presence);
+   } else {
+    const bool domainWon=regional->id()==BossId::GoldenChicken && regional->arena().domainActive;
+    recordRegionalVictory(regional->id(),presence);
+    if(domainWon) recordDomainOnFinalGolden(domain);
+   }
+   regional.reset();
+   world.requireRelease();
+   return;
+  }
+  bool any=false,living=false;
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { any=true; living=living||regional->arena().players[i].health>0; }
+  if(any && !living) {
+   // A wipe records the best stage reached, then resets to stage 1 for
+   // the next attempt; no campaign progress is lost.
+   if(regional->id()==BossId::SusanoChicken) recordSusanoBestStage(regional->susanoStage());
+   regional.reset(); world.requireRelease();
+  }
+ }
+ // Interactive boss cinematics: the QTE sequence runs while the entrance
+ // (or transition) clock is frozen, so the cinematic always completes
+ // inside the stage that triggered it. The entrance's SKIP ARRIVAL is
+ // deferred, not lost: it sets entranceTicks to 239 and the entrance
+ // ends on the first step after the QTE resolves.
+ void stepCinematic(const std::array<Input,4>& in,unsigned presence) { if(cinematicDef!=nullptr) cinematic.step(in,presence); }
+ // The Fourth Egg outcome, applied exactly once when the opening fight
+ // begins. Each present player resolves independently: success takes no
+ // damage, failure takes 20 (substantial but never lethal: the tutorial
+ // rule, floored at 1 HP). A player disconnected when the prompt ended
+ // takes no damage (a disconnect is never punished). Called once; the
+ // cinematic is consumed here.
+ void applyFourthEggOutcome(unsigned presence) {
+  if(cinematicDef==nullptr || std::string(cinematicDef->id)!="fourth_egg") return;
+  if(cinematic.failed()) {
+   camera.shake(20,0.3f); // the strike lands: a short camera shake (disabled under reduced motion)
+   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected) {
+    auto& p=arena.players[i]; p.health=std::max(1,p.health-20);
+   }
+  }
+  cinematicDef=nullptr; cinematic.reset();
+ }
+ // Phase-transition cinematics (Cinematic M15/M16): when the Golden Chicken's
+ // health hits zero in phase 1 or 2, the Arena would normally start the
+ // transition immediately. Instead the Session starts the phase cinematic
+ // first and freezes the Arena until the QTE resolves, so the cinematic
+ // always completes inside the phase that triggered it (the Fourth Egg
+ // pattern, applied to transitions). Returns true when a cinematic started.
+ bool startPhaseCinematic(unsigned presence) {
+  if(cinematicDef!=nullptr) return false;
+  if(arena.targetHealth>0) return false;
+  if(arena.boss.state==BossState::Transition || arena.boss.state==BossState::Defeated) return false;
+  if(arena.boss.phase==1 && arena.finalPhase>=2 && !phoenixCinematicDone) {
+   const auto* def=cinematicDefById("phoenix_awakening");
+   if(def==nullptr) return false;
+   phoenixCinematicDone=true; phaseCinematicTarget=-1;
+   cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,false);
+   return true;
+  }
+  if(arena.boss.phase==2 && arena.finalPhase>=3 && !poltriumphCinematicDone) {
+   const auto* def=cinematicDefById("poltriumph");
+   if(def==nullptr) return false;
+   // The ricochet target is the nearest living player; the rescuer is a
+   // living player who is not the target. With no living player there is
+   // no one to prompt, so the transition proceeds without a cinematic.
+   // (connected is not checked here: the Arena's per-player connected
+   // flag is only refreshed when the Arena steps, so it is stale at
+   // trigger time. The QTE reads the live inputs each tick and suspends
+   // the prompt if the target is actually disconnected.)
+   int target=-1; float nearest=1e9f;
+   for(int i=0;i<4;i++) if((presence&(1u<<i))!=0 && arena.players[i].present && arena.players[i].health>0) {
+    float dx=arena.players[i].x-arena.boss.x,dz=arena.players[i].z-arena.boss.z,d=dx*dx+dz*dz;
+    if(d<nearest) { nearest=d; target=i; }
+   }
+   if(target<0) return false;
+   int rescuer=-1;
+   for(int i=0;i<4;i++) if(i!=target && (presence&(1u<<i))!=0 && arena.players[i].present && arena.players[i].health>0) { rescuer=i; break; }
+   QtePrompt prompts[5]{}; for(int i=0;i<def->promptCount;i++) prompts[i]=def->prompts[i];
+   prompts[0].targetPlayer=target; // the def carries -1 here: the runtime target is set at trigger time
+   poltriumphCinematicDone=true; phaseCinematicTarget=target;
+   cinematicDef=def; cinematic.setRescuePlayer(rescuer); cinematic.begin(prompts,def->promptCount,false);
+   return true;
+  }
+  return false;
+ }
+ // The phase-cinematic outcome, applied exactly once when the QTE finishes.
+ // Success exempts that player from the transition ring (the ring-dodge
+ // mask on the Golden Chicken); a successful rescue mitigates the target's
+ // failure the same way. Anyone else takes the ring damage normally: the
+ // ring is a party-wide hazard and the QTE only gives the prompted players
+ // a way to avoid it (everyone is prompted for the Phoenix; only the
+ // ricochet target is prompted for the Poltriumph). A disconnected player
+ // takes no damage, as always. Called once; the cinematic is consumed here.
+ void applyPhaseCinematicOutcome(unsigned presence) {
+  if(cinematicDef==nullptr) return;
+  const std::string id(cinematicDef->id);
+  if(id!="phoenix_awakening" && id!="poltriumph") return;
+  unsigned mask=0;
+  if(id=="phoenix_awakening") {
+   // Group prompts: every present player resolves independently, and a
+   // player must succeed every prompt to dodge the ring (everFailed
+   // records failures across the whole sequence; results[] alone only
+   // holds the last prompt).
+   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && !cinematic.everFailed[i]) mask|=1u<<i;
+  } else if(id=="poltriumph") {
+   // Targeted prompt: only the ricochet target can dodge the ring, either
+   // by succeeding the Dodge prompt or by being rescued after failing it.
+   if(phaseCinematicTarget>=0 && (!cinematic.everFailed[static_cast<unsigned>(phaseCinematicTarget)] || cinematic.rescueSucceeded)) mask|=1u<<static_cast<unsigned>(phaseCinematicTarget);
+  }
+  arena.boss.ringDodgeMask=mask;
+  phaseCinematicTarget=-1;
+  cinematicDef=nullptr; cinematic.reset();
+ }
+ // Regional entrance cinematics (Cinematic M17): when a regional fight
+ // starts, the boss's intro QTE runs first and the encounter is frozen
+ // until it resolves (the Fourth Egg pattern, applied to regional
+ // fights). Returns true when a cinematic started.
+ bool startRegionalIntro(unsigned presence) {
+  if(!regional.has_value()) return false;
+  if(cinematicDef!=nullptr) return false;
+  if(regionalCinematicDoneThisFight) return false;
+  const auto* def=regionalIntroDef(regional->id());
+  if(def==nullptr) return false;
+  regionalCinematicDoneThisFight=true;
+  cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,false);
+  return true;
+ }
+ // The regional-intro outcome, applied exactly once when the QTE
+ // finishes. Each present player resolves independently: success takes no
+ // damage, failure takes 20 (substantial but never lethal, the tutorial
+ // rule, floored at 1 HP). A player disconnected when the prompt ended
+ // takes no damage (a disconnect is never punished). Called once; the
+ // cinematic is consumed here.
+ void applyRegionalIntroOutcome(unsigned presence) {
+  if(cinematicDef==nullptr || !regional.has_value()) return;
+  if(std::string(cinematicDef->trigger)!="regional_entrance") return;
+  if(cinematic.failed()) {
+   camera.shake(20,0.3f); // the strike lands: a short camera shake (disabled under reduced motion)
+   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected) {
+    auto& p=regional->arena().players[i]; p.health=std::max(1,p.health-20);
+   }
+  }
+  cinematicDef=nullptr; cinematic.reset();
+ }
+ // The last ambient dialogue shown (Stuggle Brother, Turtle Boy, or an NPC),
+ // for the renderer. Cleared when the player leaves the area or the text
+ // expires; never a quest or a modal.
+ std::string ambientText{};
+ int ambientTextTicks{};
+ // The Perfect Pressure cooking-engineering challenge modal: opened when
+ // the q7 engineers quest choice is made. It gates the Pressure Extraction
+ // technique and Forged Iron Bowl rewards (the Convection Shoyu narrative
+ // reward is granted by the dialogue choice itself). Dodge does not close
+ // it; the player completes the challenge to earn the rewards.
+ PressureChallenge challenge{};
+ // Set when the q7 choice is made and the challenge is opened. Cleared on
+ // success. If the player closes the challenge without succeeding (only
+ // possible if the modal is dismissed another way), the challenge reopens
+ // on the next counter visit.
+ bool pressureChallengePending{};
+ // Set when the player closes a pending challenge with dodge while still
+ // at the counter, so it does not reopen on the very next frame. Cleared
+ // when the player leaves the counter; returning to the counter reopens it.
+ bool pressureChallengeClosedAtCounter{};
+ void applyBuilds() { for(unsigned i=0;i<4;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); }
+ // Drain the arena's accumulated mastery XP grants into this Session's
+ // mastery state, then re-apply builds if any tier changed (a tier-up
+ // changes combat modifiers immediately).
+ void drainMasteryXp() {
+  bool tierUp=false;
+  for(unsigned p=0;p<4;p++) for(int t=0;t<13;t++) {
+   const int xp=arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
+   if(xp>0 && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
+  }
+  if(tierUp) applyBuilds();
+ }
  // A boss win grants 100 XP to each present player; a repeat win (the same
  // player has already beaten a boss) grants half. The first win levels a
  // level-1 player to level 2. Called exactly once per victory: observe()
@@ -54,19 +575,172 @@ struct Session {
  // Level-up rewards: every technique whose minLevel the player has reached
  // is learned (the "Learned from a chef" set plus the level-gated ones), and
  // reaching level 20 grants the Advanced culinary challenge set (Double Soup
- // ingredient and Master Chef Bowl). Grants are idempotent (owned bitmasks),
- // so re-granting on a later victory is a no-op.
+ // ingredient and Master Chef Bowl). Noodle ingredients are learned by level
+ // (Thin Alkaline 10, Thick Wavy 15, High-Hydration 20, Firm 25). Grants
+ // are idempotent (owned bitmasks), so re-granting on a later victory is a
+ // no-op.
  void grantLevelRewards(unsigned player,int level) {
   auto& l=loadouts[player];
   for(const auto& t:kTechniques) if(level>=t.minLevel) grantTechnique(l,t.id);
-  if(level>=20) { grantIngredient(l,"double_soup"); grantBowl(l,"master_chef"); }
+  if(level>=10) grantIngredient(l,"thin_alkaline_noodles");
+  if(level>=15) grantIngredient(l,"thick_wavy_noodles");
+  if(level>=20) { grantIngredient(l,"double_soup"); grantBowl(l,"master_chef"); grantIngredient(l,"high_hydration_noodles"); }
+  if(level>=25) grantIngredient(l,"firm_low_hydration_noodles");
  }
- // Restore helpers for the RTLEVEL / RTLOADOUT records. Loadouts validate
- // against the current levels, so restore levels before loadouts.
+ // Restore helpers for the RTLEVEL / RTLOADOUT / RTMASTERY records. Loadouts
+ // validate against the current levels, so restore levels before loadouts.
+ // Mastery is independent of levels/loadouts; an older save without mastery
+ // keeps the all-Apprentice default.
  void beginLevelRestore() { levels={}; }
  void beginLoadoutRestore() { loadouts={startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()}; }
+ void beginMasteryRestore() { mastery={}; }
+ // Living Worcester / boss restores. Each follows the begin*/restore*
+ // pattern: the begin resets to defaults, the restore is transactional
+ // (a rejected record keeps the defaults, never partial state).
+ void beginClockRestore() { clock=WorldClock{}; }
+ bool restoreClock(const std::string& text) { WorldClock c; if(!loadWorldClock(text,c)) return false; clock=c; return true; }
+ void beginStuggleRestore() { stuggle=StuggleBrother{}; }
+ bool restoreStuggle(const std::string& text) { StuggleBrother b; if(!loadStuggle(text,b)) return false; stuggle=b; return true; }
+ void beginTurtleRestore() { turtle=TurtleBoy{}; }
+ bool restoreTurtle(const std::string& text) { TurtleBoy t; if(!loadTurtleBoy(text,t)) return false; turtle=t; return true; }
+ void beginMissRamenRestore() { missRamen=MissRamenExterior{}; }
+ bool restoreMissRamen(const std::string& text) { MissRamenExterior m; if(!loadMissRamenExterior(text,m)) return false; missRamen=m; return true; }
+ void beginMissInteriorRestore() { missInterior=MissRamenInterior{}; }
+ bool restoreMissInterior(const std::string& text) { MissRamenInterior m; if(!loadMissRamenInterior(text,m)) return false; missInterior=m; return true; }
+ void beginTotalityWallRestore() { totalityWall=TotalityWall{}; }
+ bool restoreTotalityWall(const std::string& text) { TotalityWall m; if(!loadTotalityWall(text,m)) return false; totalityWall=m; return true; }
+ void beginWorcesterCommonRestore() { worcesterCommon=WorcesterCommon{}; }
+ bool restoreWorcesterCommon(const std::string& text) { WorcesterCommon m; if(!loadWorcesterCommon(text,m)) return false; worcesterCommon=m; return true; }
+ void beginUnionStationRestore() { unionStation=UnionStation{}; }
+ bool restoreUnionStation(const std::string& text) { UnionStation m; if(!loadUnionStation(text,m)) return false; unionStation=m; return true; }
+ void beginMechanicsHallRestore() { mechanicsHall=MechanicsHall{}; }
+ bool restoreMechanicsHall(const std::string& text) { MechanicsHall m; if(!loadMechanicsHall(text,m)) return false; mechanicsHall=m; return true; }
+ void beginBlackstoneCanalRestore() { blackstoneCanal=BlackstoneCanal{}; }
+ bool restoreBlackstoneCanal(const std::string& text) { BlackstoneCanal c; if(!loadBlackstoneCanal(text,c)) return false; blackstoneCanal=c; return true; }
+ void beginBancroftTowerRestore() { bancroftTower=BancroftTower{}; }
+ bool restoreBancroftTower(const std::string& text) { BancroftTower m; if(!loadBancroftTower(text,m)) return false; bancroftTower=m; return true; }
+ void beginHistoricalEasterEggsRestore() { easterEggs=HistoricalEasterEggs{}; }
+ bool restoreHistoricalEasterEggs(const std::string& text) { HistoricalEasterEggs m; if(!loadHistoricalEasterEggs(text,m)) return false; easterEggs=m; return true; }
+ void beginBettysExteriorRestore() { bettysExterior=HurricaneBettysExterior{}; }
+ bool restoreBettysExterior(const std::string& text) { HurricaneBettysExterior m; if(!loadHurricaneBettysExterior(text,m)) return false; bettysExterior=m; return true; }
+ void beginBettysInteriorRestore() { bettysInterior=HurricaneBettysInterior{}; }
+ bool restoreBettysInterior(const std::string& text) { HurricaneBettysInterior m; if(!loadHurricaneBettysInterior(text,m)) return false; bettysInterior=m; return true; }
+ void beginSouthbridgeNpcsRestore() { southbridgeNpcs=SouthbridgeNpcs{}; }
+ bool restoreSouthbridgeNpcs(const std::string& text) { SouthbridgeNpcs m; if(!loadSouthbridgeNpcs(text,m)) return false; southbridgeNpcs=m; return true; }
+ void beginConvergenceRestore() { convergence=Convergence{}; }
+ bool restoreConvergence(const std::string& text) { Convergence c; if(!loadConvergence(text,c)) return false; convergence=c; return true; }
+ void beginBrothWalkersRestore() { brothWalkers=BrothWalkers{}; }
+ bool restoreBrothWalkers(const std::string& text) { BrothWalkers b; if(!loadBrothWalkers(text,b)) return false; brothWalkers=b; return true; }
+ void beginNpcRestore() { npcs=NpcRoster{}; }
+ bool restoreNpcs(const std::string& text) { NpcRoster r; if(!loadNpcRoster(text,r)) return false; npcs=r; return true; }
+ void beginNpcMemoryRestore() { npcMemory=NpcMemoryStore{}; }
+ bool restoreNpcMemory(const std::string& text) { NpcMemoryStore m; if(!loadNpcMemory(text,m)) return false; npcMemory=m; return true; }
+ // --- NPC memory helpers (The People Remember) ---
+ NpcDialogueSnapshot memorySnapshot() const {
+  NpcDialogueSnapshot s; s.goldenVictory=progress.openingVictory; s.ownerEvidence=npcs.ownerExploitationEstablished(); s.ramenExeStage=technocopia.ramenExeStage; s.coupleMidConversation=winter.modalActive(); return s;
+ }
+ static MemorySubject memorySubjectForNpc(NpcId id) {
+  switch(id) {
+   case NpcId::KindEmployee: return MemorySubject::Mara;
+   case NpcId::UnfriendlyChef: return MemorySubject::Okafor;
+   case NpcId::TiredEmployee: return MemorySubject::Dev;
+   case NpcId::StubbornRegular: return MemorySubject::Abernathy;
+   case NpcId::ExploitativeOwner: return MemorySubject::Vance;
+   case NpcId::RecipeBroker: return MemorySubject::Silas;
+   case NpcId::EstablishedCouple: return MemorySubject::AnaBen;
+   case NpcId::ConditionalFriend: return MemorySubject::Priya;
+   default: return MemorySubject::Count;
+  }
+ }
+ void acknowledgeMemoryLine(MemorySubject subject,const NpcDialogueLine& line) {
+  if(line.factUsed!=NpcFact::None) acknowledgeFact(npcMemory,subject,line.factUsed);
+  if(line.variantToNote!=0) noteMemoryVariant(npcMemory,subject,line.variantToNote);
+ }
+ // Talking to a roster NPC: per-player introduction, party-wide MetBefore,
+ // and the first gameplay evidence path (Dev looks exhausted, so talking to
+ // him records what the player saw about Vance). When the full three-fact
+ // chain is established, the supplementary ExposedDeception fact is set.
+ void recordNpcTalkMemory(NpcId near,int player) {
+  const auto subject=memorySubjectForNpc(near);
+  recordFact(npcMemory,subject,NpcFact::Introduced,NpcKnowledgeSource::Direct,player,clock.day);
+  recordFact(npcMemory,subject,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,clock.day);
+  if(near==NpcId::TiredEmployee) npcs.recordEvent(NpcId::ExploitativeOwner,NpcEvent::SawExhaustion);
+  if(npcs.ownerExploitationEstablished() && !knowsFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception))
+   recordFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,player,clock.day);
+ }
+ // Talking to a Southbridge local: Rosa's account wires the former-
+ // employee evidence fact, Tomas's lunch-break deflection wires the
+ // schedule evidence fact, and the same three-fact chain check runs, so
+ // the exploitation chain can complete in live play for the first time.
+ // The locals themselves are not memory subjects; the Vance
+ // ExposedDeception fact is the memory-visible outcome.
+ void recordSouthbridgeTalkMemory(SouthbridgeNpcId id,int player) {
+  if(id==SouthbridgeNpcId::RosaFormer) npcs.recordEvent(NpcId::ExploitativeOwner,NpcEvent::HeardFormerEmployee);
+  if(id==SouthbridgeNpcId::TomasLineCook) npcs.recordEvent(NpcId::ExploitativeOwner,NpcEvent::HeardScheduling);
+  if(npcs.ownerExploitationEstablished() && !knowsFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception))
+   recordFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,player,clock.day);
+ }
+ // A chat opened (cook, Mira, or Eli): record the introduction and, for the
+ // cook, the memory-selected line. The opening victory means the party
+ // ordered four ajitama at his counter, so he knows the usual order.
+ void applyChatMemory() {
+  if(!chats.active()) return;
+  const int initiator=chats.initiator;
+  if(chats.speaker==0) {
+   recordFact(npcMemory,MemorySubject::Cook,NpcFact::Introduced,NpcKnowledgeSource::Direct,initiator,clock.day);
+   recordFact(npcMemory,MemorySubject::Cook,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,clock.day);
+   if(progress.openingVictory) {
+    recordFact(npcMemory,MemorySubject::Cook,NpcFact::SawGoldenVictory,NpcKnowledgeSource::Witnessed,initiator,clock.day);
+    recordFact(npcMemory,MemorySubject::Cook,NpcFact::KnowsUsualOrder,NpcKnowledgeSource::Direct,initiator,clock.day);
+   }
+   const auto line=memoryDialogue(npcMemory,MemorySubject::Cook,memorySnapshot());
+   if(line.line!=nullptr) { chats.cookOverride=line.line; acknowledgeMemoryLine(MemorySubject::Cook,line); }
+  } else if(chats.speaker==1) {
+   recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,initiator,clock.day);
+  } else if(chats.speaker==2) {
+   recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,initiator,clock.day);
+  }
+ }
+ // The Stuggle Brother's Susano recognition is his own bool; mirror it into
+ // memory once so other systems can read it without duplicating the check.
+ void syncStuggleMemory() {
+  if(stuggle.susanoRecognized && !knowsFact(npcMemory,MemorySubject::Stuggle,NpcFact::SusanoRecognized))
+   recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::SusanoRecognized,NpcKnowledgeSource::Public,-1,clock.day);
+ }
+ // Researcher memory is read from Technocopia stages (authoritative). When a
+ // quest completes, the supplementary fact is set once; the dialogue query
+ // reads it. The engineer line surfaces as ambient text on the research
+ // floor until the Technocopia modal UI exists (known gap).
+ void syncTechnocopiaMemory() {
+  if(technocopia.overfittedStage==3 || technocopia.overfittedStage==4)
+   recordFact(npcMemory,MemorySubject::BrothOptimizer,NpcFact::HelpedResearch,NpcKnowledgeSource::Quest,-1,clock.day);
+  if(technocopia.phHappinessStage>=2 && technocopia.phHappinessStage<=4)
+   recordFact(npcMemory,MemorySubject::Chemist,NpcFact::HelpedResearch,NpcKnowledgeSource::Quest,-1,clock.day);
+  if(technocopia.ramenExeStage>=3 && technocopia.ramenExeStage<=5) {
+   recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedResearch,NpcKnowledgeSource::Quest,-1,clock.day);
+   recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::QuestCompleted,NpcKnowledgeSource::Quest,-1,clock.day);
+  }
+ }
+ void showEngineerMemoryLine() {
+  const auto line=memoryDialogue(npcMemory,MemorySubject::EmbeddedEngineer,memorySnapshot());
+  if(line.line!=nullptr) { ambientText=std::string(kTechnocopiaNpcs[2].name)+": "+line.line; ambientTextTicks=240; acknowledgeMemoryLine(MemorySubject::EmbeddedEngineer,line); }
+ }
+ void beginTechnocopiaRestore() { technocopia=Technocopia{}; }
+ bool restoreTechnocopia(const std::string& text) { Technocopia t; if(!loadTechnocopia(text,t)) return false; technocopia=t; return true; }
+ void beginBossRestore() { bossProgress=BossProgress{}; }
+ bool restoreBossProgress(const std::string& text) { BossProgress p; if(!loadBossProgress(text,p)) return false; bossProgress=p; return true; }
+ void beginDomainRestore() { domain=DomainState{}; }
+ bool restoreDomain(const std::string& text) { DomainState d; if(!loadDomainState(text,d)) return false; domain=d; return true; }
  bool restoreLevels(const std::string& text) { std::array<CharacterLevel,4> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
- bool restoreLoadouts(const std::string& text) { std::array<PlayerLoadout,4> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l; applyBuilds(); return true; }
+ bool restoreLoadouts(const std::string& text) {
+  std::array<PlayerLoadout,4> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l;
+  // The Susano reward is durable: a victor carries every item, including
+  // items appended to the catalogs after the victory. Re-apply the grant
+  // on restore so the owned bits never fall behind the catalog.
+  if(bossProgress.susanoRewardClaimed) for(auto& pl:loadouts) grantAllItems(pl);
+  applyBuilds(); return true;
+ }
+ bool restoreMastery(const std::string& text) { std::array<TechniqueMastery,4> m; if(!loadMastery(text,m)) return false; mastery=m; applyBuilds(); return true; }
  void beginProgressRestore() { progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;
@@ -90,7 +764,7 @@ struct Session {
  void beginQuestRestore() { quests=QuestLog{}; }
  void beginHospitalRestore() { hospital=HospitalVisitor{}; }
  void beginChatRestore() { chats=NpcChats{}; chats.close(); }
- bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; return chats.request(world,presence&15u,winter.progress.stage>0,fortune.complete()); }
+ bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; const bool opened=chats.request(world,presence&15u,winter.progress.stage>0,fortune.complete()); if(opened) applyChatMemory(); return opened; }
  bool encounterEnded() const { return fightOver(arena) || progress.result!=RunResult::Active; }
  bool counterAllowed() const { return opening.fightReady() && encounterEnded(); }
  // Once per Activity restore, before loading RTSTORY. Missing/invalid story records keep safe defaults.
@@ -102,11 +776,21 @@ struct Session {
  bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen)) return false; world=candidate; return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
- bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); return winter.open(world,presence&15u); }
+ bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&15u); if(opened) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } return opened; }
  void beginWorldRestore() { world=DistrictWorld{}; }
  void beginWeatherRestore() { weather=Weather{}; }
  void beginCatRestore() { cat=MarketCat{}; }
  bool openCat() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !meal.counterOpen || !counterAllowed()) return false; if(cat.menuOpen) { cat.close(); meal.requireRelease(); story.requireRelease(); return true; } return cat.open(story); }
+ // Rest until morning (Susano M8): the Session-level rest path. Only at
+ // the ramen counter, never during a boss encounter, never with a modal
+ // open. Advances the Domain day and the WorldClock together by exactly
+ // one day (campaign.h restAtCounter); a new day restores the Domain
+ // charge when unlocked. On any guard failure nothing moves.
+ bool restUntilMorning() {
+  const bool modalOpen=progress.shopOpen || builder.open || challenge.open || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
+  const bool inBossEncounter=regional.has_value() || !encounterEnded();
+  return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
+ }
  bool openCounter() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit);
   // Tasting: each counter visit, every player tastes one new ingredient
   // (in catalog order) they do not own yet. After eight visits the tasting
@@ -159,16 +843,53 @@ struct Session {
   if(storyQuests.lastChoiceQuest==-1) return;
   const int quest=storyQuests.lastChoiceQuest, option=storyQuests.lastChoiceOption;
   storyQuests.lastChoiceQuest=-1;
-  grantStoryLoadoutRewards(quest);
+  if(quest==7) {
+   // Perfect Pressure: the engineers' loadout rewards (Pressure Extraction
+   // technique + Forged Iron Bowl) are earned through the cooking-engineering
+   // challenge, not granted by the dialogue choice. The Convection Shoyu
+   // narrative reward was already granted by storyChoose. Open the challenge
+   // modal; the loadout rewards are granted on success. The legendary-bowl
+   // questline check still runs here (completing all 20 story quests is
+   // independent of the challenge).
+   pressureChallengePending=true;
+   challenge.openChallenge();
+   if(allStoryQuestsComplete()) for(auto& l:loadouts) grantBowl(l,"legendary_worcester");
+  } else {
+   grantStoryLoadoutRewards(quest);
+  }
   if(quest==21 && option==2) startHungryFight(presence);
  }
  void startHungryFight(unsigned presence) { if(fortuneBlocking()) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
  void restartFight(unsigned presence) { if(fortuneBlocking()) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
+ // Technocopia rewards: granted exactly once when the quest flags say they
+ // are due. Ingredients go to all four players (matching the story-quest
+ // reward rule); XP goes to each present player. Called from step() so a
+ // reward granted by a quest completion lands on the next frame.
+ void grantTechnocopiaRewards(unsigned presence) {
+  bool changed=false;
+  if(technocopia.calibratedTareDue()) { for(auto& l:loadouts) grantIngredient(l,"calibrated_tare"); technocopia.markCalibratedTareGranted(); changed=true; }
+  if(technocopia.precisionTareDue()) { for(auto& l:loadouts) grantIngredient(l,"precision_tare_blueprint"); technocopia.markPrecisionTareGranted(); changed=true; }
+  if(technocopia.overfittedXpDue()) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) addXp(levels[i],50,false); technocopia.markOverfittedXpGranted(); changed=true; }
+  if(technocopia.ramenExeXpDue()) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) addXp(levels[i],50,false); technocopia.markRamenExeXpGranted(); changed=true; }
+  if(changed) applyBuilds();
+  syncTechnocopiaMemory();
+ }
+ // The maximum player level (for the Stuggle Brother's high-level line and
+ // other level-gated ambient content).
+ int maxPlayerLevel() const { int m=1; for(const auto& c:levels) m=std::max(m,c.level); return m; }
  void step(const std::array<Input,4>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=15u;
+  // The camera runs first, from last tick's cinematic state (one tick of
+  // lag is invisible at 60 Hz); this placement also guarantees the return
+  // blend and the shake countdown advance on every tick, including the
+  // early-return branches below.
+  camera.update(cinematicDef,cinematic,reducedMotion);
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
+  clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
+  syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.
+  advanceMemoryDay(npcMemory,clock.day); // NPC memory recency: a new day re-arms acknowledged lines.
   if(fortuneBlocking()) {
    if(fortune.step(in,presence)) {
     opening.requireRelease(); meal.requireRelease(); story.requireRelease(); cat.requireRelease();
@@ -178,14 +899,37 @@ struct Session {
   }
   if(progress.shopOpen) { progress.stepShop(in,presence,meal); if(!progress.shopOpen) meal.requireRelease(); return; }
   if(builder.open) { builder.step(in,presence,levels,loadouts); if(!builder.open) { applyBuilds(); meal.requireRelease(); } return; }
+  if(challenge.open) {
+   // Perfect Pressure modal: consumes the frame like the Bowl Builder.
+   // Success grants the engineers' loadout rewards (Pressure Extraction +
+   // Forged Iron Bowl) and clears the pending flag. Closing with dodge
+   // grants nothing; the challenge reopens on the next counter visit.
+   const bool success=challenge.step(in,presence);
+   if(success) { grantStoryLoadoutRewards(7); pressureChallengePending=false; pressureChallengeClosedAtCounter=false; applyBuilds(); meal.requireRelease(); }
+   else if(!challenge.open) { pressureChallengeClosedAtCounter=true; meal.requireRelease(); }
+   return;
+  }
+  if(regional.has_value()) { stepRegionalFight(in,presence); return; } // a regional boss fight consumes the frame
+  if(!meal.counterOpen) pressureChallengeClosedAtCounter=false; // leaving the counter re-arms the reopen
+  if(pressureChallengePending && meal.counterOpen && !pressureChallengeClosedAtCounter) { challenge.openChallenge(); return; }
   if(!opening.fightReady()) {
+   // THE FOURTH EGG (Section 6): the opening entrance's interactive
+   // cinematic. The entrance clock freezes while the QTE runs, so the
+   // QTE always completes inside the entrance stage.
+   if(opening.stage!=OpeningStage::Entrance) cinematicDoneThisEntrance=false;
+   if(cinematicActive()) { stepCinematic(in,presence); return; }
+   if(opening.stage==OpeningStage::Entrance && opening.entranceTicks>=kFourthEggTriggerTick && !cinematicDoneThisEntrance) {
+    cinematicDoneThisEntrance=true;
+    const auto* def=cinematicDefById("fourth_egg");
+    if(def!=nullptr) { cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,true); }
+   }
    // The opening's own fight is the unmodified standard fight: hunger never changes it.
-   if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); }
+   if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); applyFourthEggOutcome(presence); }
    return;
   }
   if(world.exploring) {
    if(chats.active()) { chats.step(in,presence); if(!chats.active()) world.requireRelease(); return; }
-   if(!winter.modalActive() && chats.route(in,presence,world,winter.progress.stage>0,fortune.complete())) { world.requireRelease(); return; }
+   if(!winter.modalActive() && chats.route(in,presence,world,winter.progress.stage>0,fortune.complete())) { applyChatMemory(); world.requireRelease(); return; }
    if(world.area==AreaId::Canal) {
     winter.arrive(world.visits[1]); const bool wasWinter=winter.modalActive();
     winter.step(in,presence,world); // covered by CPU Simulation; preserve original counter-only NPC metric scope
@@ -193,6 +937,324 @@ struct Session {
    }
    if(world.area==AreaId::Market && world.visits[0]!=storyQuests.lastMarketVisit) { storyQuests.lastMarketVisit=world.visits[0]; storySync(quests,world.visits[0],StoryTrigger::Market); }
    if(storyPending(quests,world.visits[0],StoryTrigger::Market)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory)) { storyChoiceFight(presence); world.requireRelease(); return; }
+   // Living Worcester: schedules, the Stuggle Brother, Turtle Boy, and
+   // Technocopia all step with exploration. The clock already advanced at
+   // the top of step(); these systems read it.
+   npcs.step(clock,world.area);
+   southbridgeNpcs.step(clock,world.area);
+   turtle.stepInteraction();
+   missRamen.stepInteraction();
+   missInterior.stepInteraction();
+   totalityWall.stepInteraction();
+   worcesterCommon.stepInteraction();
+   unionStation.stepInteraction();
+   mechanicsHall.stepInteraction();
+   blackstoneCanal.stepInteraction();
+   bancroftTower.stepInteraction();
+   easterEggs.stepInteraction();
+   bettysExterior.stepInteraction();
+   bettysInterior.stepInteraction();
+   convergence.stepInteraction();
+   susanoChoice.stepChoice();
+   // Broth Walkers step with exploration. Leaving the event district
+   // resolves the encounter offscreen; entering an eligible district
+   // rolls the rare spawn once per visit. Blocked during cinematics,
+   // regional fights, chats, and the winter modal.
+   if(brothWalkers.active() && world.area!=brothWalkers.district) brothWalkers.leaveDistrict();
+   brothWalkers.step(world.walkers,presence);
+   brothWalkers.stepInteraction();
+   if(brothWalkers.maybeSpawn(world.area,clock.day,world.visits[static_cast<std::size_t>(world.area)],cinematicDef!=nullptr || regional.has_value() || chats.active() || winter.modalActive())) { ambientText=brothWalkers.text(presence); ambientTextTicks=240; }
+   if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+   if(world.area==AreaId::KelleySquare) {
+    StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
+    stuggle.step(world.walkers,presence,clock,sctx);
+    syncStuggleMemory();
+    if(stuggle.currentDialogue!=-3) stuggleRepeatShown=false;
+    const bool stuggleKnewBefore=knowsFact(npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore);
+    if(stuggle.tryVibeCheck(world.walkers,presence,sctx,clock)) {
+     recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,clock.day);
+     for(unsigned p=0;p<4;p++) if((presence&(1u<<p))!=0) { const float dx=world.walkers[p].x-stuggle.x,dz=world.walkers[p].z-stuggle.z; if(dx*dx+dz*dz<=16.f) recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(p),clock.day); }
+     stuggleRepeatFollowUp=stuggleKnewBefore;
+     ambientText=stuggle.currentText(); ambientTextTicks=150;
+    }
+    // A repeat encounter's follow-up, from memory: the mandatory VIBE CHECK
+    // still fires first, then the repeat line replaces the generic
+    // follow-up once. The generic follow-up must not overwrite it while
+    // the -3 dialogue is showing.
+    else if(stuggle.currentDialogue==-3 && stuggleRepeatFollowUp) {
+     const auto line=memoryDialogue(npcMemory,MemorySubject::Stuggle,memorySnapshot());
+     if(line.line!=nullptr) { ambientText=std::string("STUGGLE BROTHER: \"")+line.line+"\""; ambientTextTicks=240; acknowledgeMemoryLine(MemorySubject::Stuggle,line); stuggleRepeatShown=true; }
+     else { ambientText=stuggle.currentText(); ambientTextTicks=60; }
+     stuggleRepeatFollowUp=false;
+    }
+    else if(!stuggle.currentText().empty() && stuggle.activity!=StuggleActivity::ShoutVibeCheck && !(stuggle.currentDialogue==-3 && stuggleRepeatShown)) { ambientText=stuggle.currentText(); ambientTextTicks=60; }
+   }
+   if(world.area==AreaId::TechnocopiaResearch) { technocopia.discover(); showEngineerMemoryLine(); }
+   grantTechnocopiaRewards(presence);
+   // Interaction routing (interact button, edge-triggered via the world's
+   // confirmHeld): Turtle Boy first, then the nearest present NPC, then
+   // the Stuggle Brother. A handled interaction consumes the frame so the
+   // same press does not also trigger gate travel.
+   for(unsigned i=0;i<4;i++) {
+    if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel || !in[i].interact) continue;
+    const bool down=true,edge=down && !world.confirmHeld[i];
+    if(!edge) continue;
+    if(world.area==AreaId::Canal && world.nearPressureHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated) {
+     if(startKettleFight(presence)) {
+      ambientText="The Kettle Warden seals the vents. The pressure house hums.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.area==AreaId::PortlandStreet && world.nearLedgerOffice(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].defeated) {
+     if(startRegionalFight(BossId::CensusHen,presence)) {
+      ambientText="The Census Hen audits the ledger office. Every bowl must be counted.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // Union Station (Historical Worcester M10): Square on Portland
+    // Street's east side north examines the 1911 station, one verified
+    // fact per press. The Census Hen routes first; the Salisbury
+    // Mansion marker sits 3.0 away and the fixed landmarks route before
+    // the eggs; the east gate (6.5,0) sits 2.5 away, so the M2 gate rule
+    // guards this branch exactly as the Totality wall and the Common do.
+    if(world.area==AreaId::PortlandStreet && world.nearUnionStation(i) && !world.nearGate(i)) {
+     unionStation.interact(static_cast<int>(i),world.visits[4],presence);
+     ambientText=unionStation.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    if(world.area==AreaId::WorcesterCommon && world.nearGlassGarden(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].defeated) {
+     if(startRegionalFight(BossId::Glassbeak,presence)) {
+      ambientText="Glassbeak refracts the Common. The glass garden glints.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.area==AreaId::KelleySquare && world.nearPorkHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChashuEmperor)].defeated) {
+     if(startRegionalFight(BossId::ChashuEmperor,presence)) {
+      ambientText="The Chashu Emperor rules the pork house. The roast is rolling.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.area==AreaId::Canal && world.nearBrothLab(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated) {
+     if(startRegionalFight(BossId::TonkotsuTitan,presence)) {
+      ambientText="The Tonkotsu Titan stirs the underground laboratory. The broth is tense.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].defeated) {
+     if(startRegionalFight(BossId::TruffleTyrant,presence)) {
+      ambientText="The Truffle Tyrant holds court in the truffle house. The critics are watching.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Ramen Convergence (Susano M10): Square at the convergence
+    // circle on Worcester Common once all fourteen seals are collected
+    // and the Golden Chicken is beaten. Seven bowls, two seals each;
+    // the seventh bowl unlocks Limitless Ajitama. The only Domain
+    // unlock call site in the game.
+    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceAvailable(bossProgress,domain) && !convergence.complete) {
+     convergence.interact(static_cast<int>(i),presence,bossProgress,domain);
+     ambientText=convergence.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // The Susano choice (Susano M11): Square at the convergence circle
+    // once the secret gate stands open. The first press offers the
+    // choice (the five stages, the crownless bowl, the warning that a
+    // wipe restarts at stage 1); a second press within 240 ticks accepts
+    // it and the Susano Chicken wakes. Letting the offer lapse turns back
+    // with nothing recorded but the discovery. The choice is offered only
+    // while the Susano Chicken is unbeaten: victory is the endgame, so
+    // there is no rematch. The accept path starts the fight first and
+    // consumes the offer only on success, so a failed start leaves the
+    // offer standing.
+    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated) {
+     if(!susanoChoice.active) {
+      susanoChoice.offer(static_cast<int>(i));
+      bossProgress.susanoDiscovered=true;
+      ambientText=susanoChoice.offerText(presence); ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+     if(startSusanoFight(presence)) {
+      susanoChoice.confirm();
+      bossProgress.susanoChallengeUnlocked=true;
+      ambientText="The Susano Chicken wakes in the hidden arena. Five stages stand between the party and the crownless bowl.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The final Golden Chicken rematch (Susano M9): Square at the west
+    // side of the Market once all fourteen seals are collected. The
+    // rematch stays open after defeat (no defeated check here): the party
+    // returns with the Domain after the Convergence to earn the secret
+    // gate, and a rematch is always worth another bowl.
+    if(world.area==AreaId::Market && world.nearGoldenRematch(i) && goldenRematchAvailable(bossProgress)) {
+     if(startGoldenRematch(presence)) {
+      ambientText="The Golden Chicken has returned to the Market. Fourteen seals, one final rematch.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) {
+     turtle.interact(static_cast<int>(i),world.visits[3],presence);
+     ambientText=turtle.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Worcester Common (Historical Worcester M9): Square at the City Hall
+    // steps examines the Common, one verified fact per press. Boss
+    // triggers and the Convergence route first, so a press at the (-5,0)
+    // midpoint challenges the Truffle Tyrant; the west gate (-6.5,0) sits
+    // 2.5 from the steps, so the M2 gate rule guards this branch exactly
+    // as the Totality wall does.
+    if(world.area==AreaId::WorcesterCommon && worcesterCommon.nearCommon(world.walkers,i) && !world.nearGate(i)) {
+     worcesterCommon.interact(static_cast<int>(i),world.visits[3],presence);
+     ambientText=worcesterCommon.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Mechanics Hall (Historical Worcester M11): Square on Worcester
+    // Common's north-center-east examines the 1857 concert hall, one
+    // verified fact per press. The Convergence circle sits 3.0 away and
+    // routes before the landmarks; the 1850 convention marker sits 4.0
+    // away and the Burnside plaque 3.0 away, so the fixed landmarks
+    // route before the eggs; Turtle Boy sits 2.83 away and routes first
+    // at the statue. The Common has no north gate and the nearest gate,
+    // east (6.5,0), sits 4.92 away, well outside the trigger, so no
+    // gate conflict exists; the M2 gate guard is kept for consistency
+    // with the other landmarks.
+    if(world.area==AreaId::WorcesterCommon && world.nearMechanicsHall(i) && !world.nearGate(i)) {
+     mechanicsHall.interact(static_cast<int>(i),world.visits[3],presence);
+     ambientText=mechanicsHall.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Bancroft Tower (Historical Worcester M13): Square on Worcester
+    // Common's west side center examines the 1900 stone memorial tower,
+    // one verified fact per press. The truffle house sits 2.24 away
+    // and its boss trigger routes first; the Worcester Common examine
+    // sits 2.24 away and routes before this branch; the Elm Park marker
+    // and the 1850 convention marker sit 2.83 away and the fixed
+    // landmarks route before the eggs; Turtle Boy sits 4.0 away and
+    // routes first at the statue. The west gate (-6.5,0) sits 2.5 away,
+    // so the gate's radius-1 zone and the tower's radius-2 zone
+    // overlap, and the M2 gate rule guards this branch exactly as the
+    // Common, the station, and the canal do.
+    if(world.area==AreaId::WorcesterCommon && world.nearBancroftTower(i) && !world.nearGate(i)) {
+     bancroftTower.interact(static_cast<int>(i),world.visits[3],presence);
+     ambientText=bancroftTower.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Miss Ramen (Historical Worcester M3/M4): Square near the diner
+    // examines the outside until the exterior sequence is complete; the
+    // open door then admits the party to the interior, one beat per
+    // press. The interior is game fiction (counter, stools, menu, cook);
+    // only the car itself is a verified fact.
+    if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i)) {
+     if(missRamen.sequenceComplete) {
+      missInterior.interact(static_cast<int>(i),world.visits[7],presence);
+      ambientText=missInterior.text(presence); ambientTextTicks=240;
+     } else {
+      missRamen.interact(static_cast<int>(i),world.visits[7],presence);
+      ambientText=missRamen.text(presence); ambientTextTicks=240;
+     }
+     world.requireRelease(); return;
+    }
+    // Totality wall (Art of Worcester M3): Square near the wall examines
+    // it, one verified fact per press. LICENSE_PENDING: a reference, not
+    // a reproduction; the examine describes facts, never claims a license.
+    // A player standing at a gate travels (the NPC rule from M2): the
+    // Southbridge north cross-street gate (0,-3.8) sits 1.8 from the wall
+    // at (0,-2), inside its radius-2 trigger, so without this guard a
+    // north-gate press would examine the wall instead of traveling.
+    if(world.area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i) && !world.nearGate(i)) {
+     totalityWall.interact(static_cast<int>(i),world.visits[7],presence);
+     ambientText=totalityWall.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Hurricane Betty's (Historical Worcester M5): Square near the
+    // storefront examines the outside until the exterior sequence is
+    // complete; the open door then admits the party to the interior,
+    // one beat per press. The interior is game fiction (counter,
+    // stools, chalkboard, cook, the one house bowl); only the address
+    // and the slogan are verified facts. The house bowl is not ramen.
+    if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i)) {
+     if(bettysExterior.sequenceComplete) {
+      bettysInterior.interact(static_cast<int>(i),world.visits[7],presence);
+      ambientText=bettysInterior.text(presence); ambientTextTicks=240;
+     } else {
+      bettysExterior.interact(static_cast<int>(i),world.visits[7],presence);
+      ambientText=bettysExterior.text(presence); ambientTextTicks=240;
+     }
+     world.requireRelease(); return;
+    }
+    // Blackstone Canal (Historical Worcester M12): Square at the
+    // Harding Street trace examines the buried canal, one verified fact
+    // per press. The Tonkotsu Titan's broth lab sits 4.0 away and
+    // its boss trigger routes first, so a press at the (-5,0) midpoint
+    // challenges the Titan; the canal marker sits 6.4 away and the
+    // fixed landmarks route before the eggs; Priya stands 5.0 away,
+    // Dev 2.83 away, and the landmarks route before NPC talk. The
+    // west gate (-6.5,0) sits 2.5 away, inside the trigger's reach
+    // for a player standing at the gate, so the M2 gate rule guards
+    // this branch exactly as Union Station does.
+    if(world.area==AreaId::Canal && world.nearBlackstoneCanal(i) && !world.nearGate(i)) {
+     blackstoneCanal.interact(static_cast<int>(i),world.visits[1],presence);
+     ambientText=blackstoneCanal.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Historical Easter eggs (Historical Worcester M7): Square near a
+    // plaque reads it, one verified fact per plaque. Discovery persists
+    // (RTHISTEGG 1); a reread says so. Boss triggers and the fixed
+    // landmarks stay first; the eggs route before NPC talk, the Stuggle
+    // Brother, and the Broth Walkers, so a wandering Stuggle Brother or
+    // a shuffling walker never steals the plaque press.
+    {
+     const int egg=easterEggs.nearestEgg(world.walkers[i].x,world.walkers[i].z,world.area);
+     if(egg>=0) {
+      easterEggs.interact(static_cast<int>(i),egg,presence);
+      ambientText=easterEggs.text(presence); ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // Southbridge Street locals (Historical Worcester M6): Square near
+    // a present local talks to them. Landmarks are checked first, so a
+    // player standing by the diner, the wall, or Betty's still examines
+    // the landmark; the locals stand clear of those triggers.
+    if(world.area==AreaId::SouthbridgeStreet) {
+     const auto nearSb=southbridgeNpcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
+     if(nearSb!=SouthbridgeNpcId::Count && !world.nearGate(i)) {
+      recordSouthbridgeTalkMemory(nearSb,static_cast<int>(i));
+      ambientText=std::string(southbridgeNpcDef(nearSb).name)+": "+southbridgeNpcs.talk(nearSb); ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // Broth Walkers (Dead City filming-location encounter): Square near
+    // a shuffling walker starts the interaction. Boss triggers stay
+    // first; the walker never interrupts a fight.
+    if(brothWalkers.nearWalker(world.walkers,i)) {
+     brothWalkers.interact(static_cast<int>(i),presence);
+     ambientText=brothWalkers.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    const NpcId near=npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
+    if(near!=NpcId::Count && !world.nearGate(i)) { // a player standing at a gate travels; the gate is not a chat spot (Silas stands 1.5 from Market's east gate and used to eat every travel press from 10:00 to 16:00, stranding the party)
+     recordNpcTalkMemory(near,static_cast<int>(i));
+     const auto subject=memorySubjectForNpc(near);
+     const auto line=memoryDialogue(npcMemory,subject,memorySnapshot());
+     if(line.line!=nullptr) { ambientText=std::string(npcDef(near).name)+": "+line.line; ambientTextTicks=240; acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
+     ambientText=std::string(npcDef(near).name)+": "+npcs.talk(near); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
+     StuggleContext sctx; sctx.raining=weather.raining(); sctx.liberatedRestaurants=sealCount(bossProgress); sctx.maxPlayerLevel=maxPlayerLevel(); sctx.susanoDefeated=bossProgress.susanoDefeated; sctx.chickenNearby=false; sctx.kelleyVisits=world.visits[2];
+     stuggle.interact(sctx);
+     syncStuggleMemory();
+     ambientText=stuggle.currentText(); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+   }
    bool counter=false; for(unsigned i=0;i<4;i++) if(world.area==AreaId::Market && (presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) counter=true;
    if(counter) openCounter(); else world.step(in,presence,profiler);
    if(world.exploring && world.area==AreaId::Canal) winter.arrive(world.visits[1]); return;
@@ -219,9 +1281,21 @@ struct Session {
    }
   }
   if(progress.result==RunResult::Defeat) return; // Joining cannot silently resume a resolved encounter.
+  // Phase-transition cinematics freeze the Arena until the QTE resolves.
+  // The def stays set until the outcome is applied, so this catches the
+  // finished-but-unconsumed state too (QteSequence::active() is false once
+  // the QTE finishes; cinematicDef is the consumption flag).
+  if(cinematicDef!=nullptr && (std::string(cinematicDef->id)=="phoenix_awakening" || std::string(cinematicDef->id)=="poltriumph")) {
+   if(!cinematic.finished) stepCinematic(in,presence);
+   if(cinematic.finished) applyPhaseCinematicOutcome(presence);
+   return;
+  }
+  if(startPhaseCinematic(presence)) { stepCinematic(in,presence); return; }
   for(unsigned i=0;i<4;i++) arena.soy[i]=progress.combatSoy(i);
   const bool active=!fightOver(arena);
   { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in); }
+  if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)
+  drainMasteryXp(); // Move the arena's accumulated mastery XP into the Session.
   if(active) meal.hungerTick(presence);
   if(progress.observe(arena,presence)) {
    if(progress.result==RunResult::Victory) awardVictoryXp(presence);

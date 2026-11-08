@@ -28,6 +28,7 @@ struct CampaignProgress {
   equipped[player]=static_cast<Soy>(selection); notice[player]=2; changed(); return true;
  }
  void grantSoy(Soy s) { if(!validSoy(s) || s==Soy::None) return; for(auto& o:owned) o|=1u<<static_cast<unsigned>(s); changed(); }
+ void grantAllSoy(unsigned presence=15) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) owned[i]=(1u<<kSoy.size())-1u; changed(); }
  void open() { shopOpen=true; requireRelease(); notice.fill(0); for(unsigned i=0;i<4;i++) cursor[i]=static_cast<int>(equipped[i]); }
  void stepShop(const std::array<Input,4>& in,unsigned presence,Restaurant& meal) {
   for(unsigned i=0;i<4;i++) {

@@ -120,12 +120,16 @@ New files created this sprint: `gameplay/levels.h`, `gameplay/bowls.h`,
 - Level-up rewards: leveling learns every technique whose minimum level
   is met; at level 20 the Double Soup ingredient and Master Chef Bowl are
   granted.
-- Technique mastery (Apprentice to Master) is NOT built; the base
-  technique only is defined. See Next priorities.
+- Technique mastery (Apprentice to Master) is built on branch
+  `codex/attribute-points-bowl-builder`: five tiers, XP from meaningful
+  combat events, `RTMASTERY 1` persistence; see the branch note in
+  docs/progression.md.
 
 ## Synergies implemented
 
-- Fifteen synergies in `synergies.h`, with six impact-time flags computed
+- Nineteen synergies in `synergies.h` (fifteen original plus four
+  noodle synergies: Precision Broth, Heavy Miso, Noodle Flow, Iron
+  Texture), with six impact-time flags computed
   in `computeBuild` (Dark Tare, Smoked Inferno, Spicy Miso, Thundering
   Shoyu, Midnight Tonkotsu, Grand Emulsion) and Wok Hei.
 - Grand Emulsion simplification: every fully-charged egg gets +25% (the
@@ -148,7 +152,10 @@ New files created this sprint: `gameplay/levels.h`, `gameplay/bowls.h`,
   and HUD in GameActivity.
 - RTLEVEL/RTLOADOUT persistence wired into GameActivity (levels restored
   before loadouts; saved on persist and rotation).
-- No attribute-allocation UI yet (see Known issues).
+- Attribute allocation UI built on branch
+  `codex/attribute-points-bowl-builder`: a fourth Bowl Builder section
+  (Attributes) spends earned points; see the branch note in
+  docs/progression.md.
 
 ## Test results
 
@@ -201,14 +208,23 @@ The Golden Chicken opening encounter remains beatable without upgrades.
 - **Attribute allocation has no in-game UI.** `allocate()` exists and is
   host-tested, but no Session method or Bowl Builder path calls it, so a
   player who levels up earns points they cannot spend in-game. Top next
-  priority.
+  priority. **RESOLVED on branch `codex/attribute-points-bowl-builder`:**
+  the fourth Bowl Builder section (Attributes) spends points with
+  anti-mash and cap enforcement; host-verified (37/37 suites green).
 - **JNI/Java are unverified on device.** The Bowl Builder button/HUD and
   the RTLEVEL/RTLOADOUT persistence have no Pixel build yet. All Android
-  work in this sprint is host-verified C++ only.
+  work in this sprint is host-verified C++ only. (Still true; the
+  mastery `RTMASTERY` and Perfect Pressure JNI/Java are likewise
+  UNVERIFIED on device.)
 - **Technique mastery is not built.** Apprentice-to-Master levels are a
-  future layer; only the base technique is defined.
+  future layer; only the base technique is defined. **RESOLVED on
+  branch `codex/attribute-points-bowl-builder`:** five tiers, XP from
+  meaningful combat events, `RTMASTERY 1` persistence, bonuses wired
+  into `computeBuild`; host-verified.
 - **No Noodle-category ingredient yet.** The catalog reserves the
-  category.
+  category. **RESOLVED on branch `codex/attribute-points-bowl-builder`:**
+  four noodle ingredients (indices 16-19) and four synergies;
+  host-verified.
 - **Grand Emulsion simplification.** Every fully-charged egg gets +25%
   (the spec said "next charged egg"); documented in build_types.h.
 - **Domain Expansion stays LOCKED.** Limitless Ajitama is not
@@ -218,17 +234,21 @@ The Golden Chicken opening encounter remains beatable without upgrades.
   list but has no code; if bundled it would dominate the APK size.
 - **Boss damage, stun, and charge shield** are applied in the arena
   boss-hit path but verified only by code review and computeBuild tests,
-  not by a dedicated arena test.
+  not by a dedicated arena test. **RESOLVED on branch
+  `codex/attribute-points-bowl-builder`:** `tests/combat_validation_tests.cpp`
+  exercises the real arena step for defense, stun, charged damage, charge
+  shield, garlic mark, chili burn, and synergy rules; host-verified.
+- **Perfect Pressure (q7) grants its loadout rewards by dialogue.**
+  **RESOLVED on branch `codex/attribute-points-bowl-builder`:** the q7
+  choice now opens the Perfect Pressure cooking-engineering challenge;
+  Pressure Extraction + Forged Iron Bowl are earned by completing it
+  (quality 70+), while Convection Shoyu still comes from the choice.
+  Dodging closes the modal without rewards; it reopens next counter visit.
 
 ## Next implementation priorities
 
-1. Attribute allocation UI (the top gap): let the player spend earned
-   attribute points in the Bowl Builder or a dedicated modal, with the
-   same anti-mash and level-cap enforcement as the rest of the modal.
-2. Technique mastery levels (Apprentice to Master).
-3. A Noodle-category ingredient.
-4. Stockfish 15 integration (chess opponent) or an explicit deferral.
-5. Pixel playtest of the Bowl Builder, the RTLEVEL/RTLOADOUT persistence,
+1. Pixel playtest of the Bowl Builder, the RTLEVEL/RTLOADOUT persistence,
+   the mastery `RTMASTERY` persistence, the Perfect Pressure challenge,
    and the Year Two romance (all JNI/Java in this sprint).
-6. A dedicated arena test for boss damage, stun, and charge shield.
-7. Domain Expansion, only on Boss's explicit override.
+2. Stockfish 15 integration (chess opponent) or an explicit deferral.
+3. Domain Expansion, only on Boss's explicit override.

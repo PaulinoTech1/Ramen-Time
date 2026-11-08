@@ -27,7 +27,7 @@ struct GoldenChicken {
  float flightX{3},flightZ{-1};
  float orbX{},orbZ{},orbVX{},orbVZ{},orbPreviousX{},orbPreviousZ{};
  bool orbActive{},impact{}; bool ringImpact{};
- int timer{120},elapsed{},target{},orbLife{},phase{1}; unsigned hitMask{}; bool selfStunned{},ordinary{};
+ int timer{120},elapsed{},target{},orbLife{},phase{1}; unsigned hitMask{},ringDodgeMask{}; bool selfStunned{},ordinary{};
  std::uint32_t seed{0x52414d45u};
  // Phase transitions (explicit state, not an instant swap).
  int transitionTo{0};
@@ -53,6 +53,27 @@ struct GoldenChicken {
  float spiralCX{},spiralCZ{},spiralAngle{},spiralPX{},spiralPZ{};
  bool pinballArmed{}; int pinballRebounds{};
  BossTelemetry telemetry{};
+ // Regional-encounter concept members (Susano M9): the final rematch runs
+ // the Golden Chicken inside RegionalBossEncounter, so it exposes the same
+ // interface as the regional bosses. The rematch has no vent or suction
+ // mechanic; damageDealt is the wrapper's damage tally (telemetry's copy
+ // is the Arena-side counter and stays unused).
+ long damageDealt{};
+ bool ventPanelAt(float,float) { return false; }
+ bool suctionActive() const { return false; }
+ float suctionX{}, suctionZ{};
+ // Phase sync for the rematch: the regional wrapper holds one HP pool, so
+ // phase changes fire at HP thresholds (2/3 -> Phoenix Flower, 1/3 ->
+ // Poltriumph), mirroring the Arena's per-phase targetHealth resets. The
+ // phase-2 threshold is checked first so one massive hit cannot skip
+ // Phoenix Flower. Never transitions while already transitioning or
+ // defeated; enraged follows the Arena rule (HP at or below a quarter).
+ void syncPhaseToHealth(int health,int maxHealth) {
+  if(state==BossState::Defeated || state==BossState::Transition) return;
+  enraged=health<=maxHealth/4;
+  if(phase<2 && health<=2*maxHealth/3) beginTransition(2);
+  else if(phase<3 && health<=maxHealth/3) beginTransition(3);
+ }
  std::uint32_t random() { seed=seed*1664525u+1013904223u; return seed; }
  static float distance2(float x,float z,float bx,float bz) { float dx=x-bx,dz=z-bz; return dx*dx+dz*dz; }
  static constexpr float kMinX{-6.f},kMaxX{6.f},kMinZ{-4.f},kMaxZ{4.5f};
@@ -113,7 +134,7 @@ struct GoldenChicken {
  bool stuns() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Scream; }
  bool poisons() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Peck || attack==BossAttack::RoyalPeck || attack==BossAttack::SpiralPeck || attack==BossAttack::PinballPeck || attack==BossAttack::TerribleGeometry; }
  bool grabs() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Grab; }
- void defeat() { if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; height=0; }
+ void defeat() { if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; ringDodgeMask=0; height=0; }
  bool danger(float px,float pz) const {
   if(ringImpact) return distance2(px,pz,x,z)<=9; // transition ring, radius 3.0
   if(state!=BossState::Execute) return false;
@@ -341,7 +362,9 @@ inline void GoldenChicken::ricochetMove(float speed, float steerX, float steerZ)
  x = nx; z = nz;
 }
 inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
+ const bool ringWasActive = ringImpact; // the ring fired last tick: the dodge mask is spent
  impact = false; ringImpact = false;
+ if(ringWasActive) ringDodgeMask = 0;
  if(state == BossState::Defeated) return;
  std::array<int,4> alive{}; int count = 0;
  for(int i = 0; i < 4; ++i) if(players[i].active) alive[count++] = i;

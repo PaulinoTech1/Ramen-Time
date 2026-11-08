@@ -1,0 +1,99 @@
+// World map (Cinematic Combat and Visual Overhaul, M12-M14): the
+// single-owner rule, the graph and route planning, discovery, and the
+// text map.
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include "gameplay/world_map.h"
+namespace {
+long checks=0;
+void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"world map assertion failed: "<<what<<"\n"; std::exit(1); } }
+using namespace ramen;
+bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
+} // namespace
+int main() {
+ // --- The single-owner rule: one player opens it, only the owner closes it ---
+ {
+  MapState m;
+  require(!m.open && m.owner==-1,"the map starts closed with no owner");
+  require(openMap(m,1) && m.open && m.owner==1,"player 2 opens the map and owns it");
+  require(!openMap(m,0),"a second player cannot open an already-open map");
+  require(!closeMap(m,0),"a non-owner cannot close the map");
+  require(closeMap(m,1) && !m.open && m.owner==-1,"the owner closes the map");
+  require(toggleMap(m,3) && m.open && m.owner==3,"toggle opens the map for player 4");
+  require(toggleMap(m,3) && !m.open,"the owner's toggle closes it");
+  require(!openMap(m,4),"player 5 does not exist");
+ }
+ // --- The graph: the outdoor chain plus the Technocopia links ---
+ {
+  float d=0;
+  require(mapEdge(AreaId::Market,AreaId::Canal,d) && near(d,13),"Market and Canal are joined by an outdoor edge (13 units)");
+  require(mapEdge(AreaId::PortlandStreet,AreaId::TechnocopiaLobby,d) && near(d,2),"Portland Street and the Technocopia lobby are joined by an interior edge (2 units)");
+  require(mapEdge(AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch,d) && near(d,2),"the lobby and Floor 6 are joined by the elevator (2 units)");
+  require(!mapEdge(AreaId::Market,AreaId::KelleySquare,d),"Market and Kelley Square are not directly joined");
+  require(!mapEdge(AreaId::Market,AreaId::Market,d),"an area is not joined to itself");
+ }
+ // --- Route planning: BFS, walk vs scooter times ---
+ {
+  const auto r=mapRoute(AreaId::Market,AreaId::KelleySquare);
+  require(r.path.size()==3 && r.path[0]==AreaId::Market && r.path[1]==AreaId::Canal && r.path[2]==AreaId::KelleySquare,"the Market-to-Kelley route goes via the Canal");
+  require(near(r.distance,26),"the Market-to-Kelley route is 26 units");
+  require(near(r.walkSeconds,26/2.4f,0.01f),"walking 26 units takes 26/2.4 seconds");
+  require(near(r.scooterSeconds,26/4.8f,0.01f),"a scooter takes half the walking time (2x speed)");
+  const auto t=mapRoute(AreaId::Market,AreaId::TechnocopiaResearch);
+  require(t.path.size()==4 && t.path[1]==AreaId::PortlandStreet && t.path[2]==AreaId::TechnocopiaLobby,"the Market-to-Floor-6 route goes via Portland Street and the lobby");
+  require(near(t.distance,13+2+2),"the Market-to-Floor-6 route is 17 units");
+  const auto same=mapRoute(AreaId::Canal,AreaId::Canal);
+  require(same.path.size()==1 && near(same.distance,0),"a route to the current area is empty");
+  // Southbridge Street (Historical Worcester M2): east of Kelley Square.
+  float e=0;
+  require(mapEdge(AreaId::KelleySquare,AreaId::SouthbridgeStreet,e) && near(e,13),"Kelley Square and Southbridge Street are joined by an outdoor edge (13 units)");
+  // Cross-streets (Historical Worcester M8): Main Street between Kelley
+  // Square and the Common, Green Street and Franklin Street between
+  // Southbridge Street and Portland Street.
+  require(mapEdge(AreaId::KelleySquare,AreaId::WorcesterCommon,e) && near(e,13),"Kelley Square and the Common are joined by Main Street (13 units)");
+  require(mapEdge(AreaId::SouthbridgeStreet,AreaId::PortlandStreet,e) && near(e,13),"Southbridge Street and Portland Street are joined by Green Street and Franklin Street (13 units)");
+  require(!mapEdge(AreaId::Market,AreaId::SouthbridgeStreet,e),"Market and Southbridge Street are not directly joined");
+  const auto s=mapRoute(AreaId::Market,AreaId::SouthbridgeStreet);
+  require(s.path.size()==3 && s.path[1]==AreaId::PortlandStreet && s.path[2]==AreaId::SouthbridgeStreet,"the Market-to-Southbridge route goes via Portland Street and the cross-street (M8)");
+  require(near(s.distance,26),"the Market-to-Southbridge route is 26 units");
+  require(near(s.walkSeconds,26/2.4f,0.01f),"walking 26 units takes 26/2.4 seconds");
+  require(near(s.scooterSeconds,26/4.8f,0.01f),"a scooter halves the Southbridge walk");
+  // Norwich Street (Broth Walkers): west of Worcester Common.
+  require(mapEdge(AreaId::WorcesterCommon,AreaId::NorwichStreet,e) && near(e,13),"Worcester Common and Norwich Street are joined by an outdoor edge (13 units)");
+  require(!mapEdge(AreaId::Market,AreaId::NorwichStreet,e),"Market and Norwich Street are not directly joined");
+  const auto n=mapRoute(AreaId::Market,AreaId::NorwichStreet);
+  require(n.path.size()==4 && n.path[1]==AreaId::PortlandStreet && n.path[2]==AreaId::WorcesterCommon && n.path[3]==AreaId::NorwichStreet,"the Market-to-Norwich route goes via Portland Street and the Common");
+  require(near(n.distance,39),"the Market-to-Norwich route is 39 units");
+  const auto ns=mapRoute(AreaId::NorwichStreet,AreaId::SouthbridgeStreet);
+  require(ns.path.size()==4 && ns.path[1]==AreaId::WorcesterCommon && ns.path[2]==AreaId::KelleySquare && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route goes via the Common and Kelley Square (M8 Main Street)");
+  require(near(ns.distance,39),"the Norwich-to-Southbridge route is 39 units via Main Street, not 78 round the chain");
+ }
+ // --- Discovery: unvisited areas hide their names; undiscovered bosses hide entirely; Susano hides ---
+ {
+  DistrictWorld w; w.enter(15); w.area=AreaId::Market; // Market visited by default
+  BossProgress p;
+  const auto fresh=mapText(w,p);
+  require(fresh.find("Worcester Public Ramen Market")!=std::string::npos,"a visited area shows its name");
+  require(fresh.find("??? (unvisited)")!=std::string::npos,"an unvisited area hides its name");
+  require(fresh.find("Kettle Warden")==std::string::npos,"an undiscovered boss is hidden entirely (the map never leaks that one is there)");
+  require(fresh.find("Susano")==std::string::npos,"Susano is hidden until legitimately discovered");
+  p.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
+  w.visited|=(1u<<static_cast<unsigned>(AreaId::Canal)); // the Warden's area must be visited for its marker to show
+  const auto found=mapText(w,p);
+  require(found.find("The Kettle Warden (challenge)")!=std::string::npos,"a discovered boss shows as a challenge");
+  p.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
+  const auto beaten=mapText(w,p);
+  require(beaten.find("The Kettle Warden (beaten)")!=std::string::npos,"a defeated boss shows as beaten");
+  p.susanoDiscovered=true;
+  const auto susano=mapText(w,p);
+  require(susano.find("The Susano Chicken")!=std::string::npos,"a discovered Susano appears");
+  // The route to a destination is shown with walk and scooter times.
+  const auto routed=mapText(w,p,AreaId::KelleySquare);
+  require(routed.find("Route to Kelley Square")!=std::string::npos,"the map shows the route to the destination");
+  require(routed.find("walk 11s")!=std::string::npos,"the route shows the walking time (26 units / 2.4 = 11s)");
+  require(routed.find("scooter 5s")!=std::string::npos,"the route shows the scooter time (26 units / 4.8 = 5s)");
+ }
+ std::cout<<"world map tests: "<<checks<<" checks passed\n";
+}

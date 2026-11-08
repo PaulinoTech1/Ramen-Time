@@ -111,6 +111,13 @@ int main() {
    // The modal steps re-hold the meal's confirm, so release once more
    // before the Leave press, or the held interact is not a fresh edge.
    s.step(idle(),15);
+   // The Perfect Pressure choice opens the cooking challenge modal, which
+   // consumes the frame until completed; finish it (optimal parameters
+   // succeed on confirm) before leaving the counter.
+   if(s.challenge.open) {
+    auto confirm=idle(); confirm[0].interact=true; s.step(confirm,15); s.step(idle(),15);
+    require(!s.challenge.open,"challenge completes before leaving");
+   }
    // Leave using the preserved meal action, not a test-only story mutation.
    s.meal.diners[2].cursor=kActionLeave; s.step(in,15); s.step(idle(),15);
    require(!s.meal.counterOpen,"leave via restaurant controller input");

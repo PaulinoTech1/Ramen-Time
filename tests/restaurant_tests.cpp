@@ -83,11 +83,14 @@ int main() {
   require(s.opening.line==0 && s.opening.stage==ramen::OpeningStage::Dialogue,"collect/dodge cannot skip the opening");
   int confirms=0; while(s.opening.stage==ramen::OpeningStage::Dialogue) { auto in=idle(); for(int t=0;t<ramen::kOpeningMinLineTicks;t++) tick(s,in); in[static_cast<std::size_t>(confirms%4)].interact=true; tick(s,in); tick(s,idle()); confirms++; require(!s.openCounter(),"no counter mid-order"); }
   require(confirms==ramen::kOpeningLineCount && s.opening.ajitama==4,"still forces four ajitama");
-  int entrance=0; while(!s.opening.fightReady()) { tick(s,mash); entrance++; require(!s.openCounter(),"no counter during entrance"); require(entrance<=ramen::kOpeningEntranceTicks,"entrance bounded"); }
+  int entrance=0; while(!s.opening.fightReady()) { tick(s,mash); entrance++; require(!s.openCounter(),"no counter during entrance"); require(entrance<=ramen::kOpeningEntranceTicks+ramen::kQtePromptPreparationTicks+ramen::kQteMaxWindowTicks+ramen::kQteResultAnimationTicks+1,"entrance bounded (240 ticks plus the Fourth Egg QTE at most)"); }
   require(entrance>=ramen::kOpeningEntranceTicks-2,"entrance not shortened by mashing");
   const auto standard=ramen::makeOpeningFight();
   require(s.arena.combat && s.arena.finalPhase==3 && s.arena.boss.phase==1 && s.arena.targetHealth==600,"opening starts the three-phase fight");
-  for(std::size_t i=0;i<4;i++) require(s.arena.players[i].health==standard.players[i].health && s.arena.players[i].inventory==standard.players[i].inventory,"opening fight ignores hunger");
+  // The mash holds Dodge through the entrance, so the held Dodge is stale
+  // and the Fourth Egg fails: 20 damage, never lethal. Hunger still does
+  // not touch the fight (inventory unchanged, health is exactly 100-20).
+  for(std::size_t i=0;i<4;i++) require(s.arena.players[i].health==standard.players[i].health-20 && s.arena.players[i].inventory==standard.players[i].inventory,"opening fight ignores hunger (health is 100-20 from the failed Fourth Egg, not hunger)");
   require(!s.openCounter(),"no counter while the fight is active");
   auto in=idle(); in[0].collect=true; tick(s,in); require(!s.meal.counterOpen,"Square during the active fight picks up, never opens the counter");
   // Active fight drives hunger.

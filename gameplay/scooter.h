@@ -1,0 +1,47 @@
+#pragma once
+#include <algorithm>
+#include <cmath>
+namespace ramen {
+// SCOOTERS. Permanent world canon: there are no cars in Ramen Time. No
+// drivable cars, no parked cars, no car traffic, no car assets. People travel
+// on foot or by scooter. The scooter is the faster form: approximately twice
+// walking speed, with acceleration/deceleration (momentum) and a wider turning
+// feel than walking. Scooters cannot be ridden indoors (Technocopia,
+// restaurant counter, elevators); entering an interior auto-dismounts and
+// parks the scooter, and ownership is never lost by leaving a district.
+// Each player owns and rides independently. The scooter is the player's from
+// the opening (parked at the Market); there is no boss gate or grind to obtain
+// basic mobility.
+inline constexpr float kWalkSpeedPerTick=0.04f; // 2.4 world units/sec at 60 ticks/sec.
+inline constexpr float kScooterSpeedPerTick=0.08f; // 4.8 units/sec: 2.0x walking.
+inline constexpr float kScooterAccel=0.15f; // per-tick approach toward target velocity.
+inline constexpr float kScooterBrake=0.85f; // per-tick velocity retention with no input.
+struct Scooter {
+ bool owned{true};
+ bool riding{};
+ float vx{},vz{};
+ float speedPerTick() const { return riding?kScooterSpeedPerTick:kWalkSpeedPerTick; }
+ // Mount only outdoors (never inside Technocopia or another interior).
+ bool mount(bool outdoors) { if(!owned || !outdoors || riding) return false; riding=true; vx=0; vz=0; return true; }
+ bool dismount() { if(!riding) return false; riding=false; vx=0; vz=0; return true; }
+ // Advance one tick. Input (x,z) is already normalized to length <= 1.
+ // Walking is direct and responsive; the scooter accelerates toward its
+ // target velocity and coasts down when the input is released, which gives
+ // it momentum and a wider turning radius than walking.
+ void step(float x,float z) {
+  if(!riding) { vx=x*kWalkSpeedPerTick; vz=z*kWalkSpeedPerTick; return; }
+  const float tx=x*kScooterSpeedPerTick,tz=z*kScooterSpeedPerTick;
+  if(x==0.f && z==0.f) { vx*=kScooterBrake; vz*=kScooterBrake; if(std::abs(vx)<0.0005f) vx=0; if(std::abs(vz)<0.0005f) vz=0; }
+  else { vx+=(tx-vx)*kScooterAccel; vz+=(tz-vz)*kScooterAccel; }
+ }
+ float displacementX() const { return vx; }
+ float displacementZ() const { return vz; }
+ float speed() const { return std::sqrt(vx*vx+vz*vz); }
+};
+inline bool validScooter(const Scooter& s) {
+ if(!std::isfinite(s.vx) || !std::isfinite(s.vz)) return false;
+ if(std::abs(s.vx)>kScooterSpeedPerTick*1.5f || std::abs(s.vz)>kScooterSpeedPerTick*1.5f) return false;
+ if(s.riding && !s.owned) return false;
+ return true;
+}
+}

@@ -1,0 +1,540 @@
+# Boss Catalog (branch: codex/attribute-points-bowl-builder)
+
+Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
+implemented and host-tested. Milestones 11+ are not yet built. Nothing here
+is device-tested; the APK build and Pixel playtest remain Boss's step.
+
+## Registry (gameplay/boss_registry.h)
+
+- 19 bosses: 14 regional chickens (ids 0-13), Golden Chicken (14), 3 optional
+  pigs (15-17), Susano Chicken (18). `kBossCount=19`, `kRegionalChickenCount=14`.
+- 14 seals, one per regional chicken, in boss order: pressure, ledger, prism,
+  transit, brine, axiom, lattice, winter, harvest, soot, resonance, archive,
+  broker, lantern.
+- 81 signature attacks, each with a unique id, an owner boss, a phase, and
+  bounded timings (telegraph/execution/recovery <= 300 ticks, cooldown <= 3600)
+  and base damage 0-100. Regional attacks are phase 0; Golden Chicken phases
+  1-3; Susano stages 1-5. `validBossRegistry()` enforces uniqueness, ownership,
+  seal uniqueness, and the timing/damage bounds. It is asserted by the test suite.
+- Golden Chicken lists its 10 established attacks unchanged; pigs list 9;
+  Susano lists 20 (5 stages x 4). No boss shares a signature attack id.
+
+## Boss progression (gameplay/boss_progress.h)
+
+- RTBOSS 1: one record per boss (discovered, encountered, defeated,
+  restaurantLiberated, rewardClaimed, bestPhase 0-5, defeatCount, victoryCount,
+  counters saturate at 100000) plus Susano fields (discovered, challengeUnlocked,
+  defeated, rewardClaimed, bestStage 0-5, attemptCount, domainUsedThisAttempt).
+  Transactional load: a malformed, wrong-version, or bad-hash record is rejected
+  without touching the destination. A defeated boss must have been encountered
+  with bestPhase >= 1; rewardClaimed requires defeated.
+- `sealCount(p)` counts defeated regional chickens; `allSealsCollected(p)` is
+  true at 14.
+
+## Domain charge (same header, RTDOMAIN 1)
+
+- Fields: domainUnlocked, worldDay (starts 1, cap 100000), domainChargeAvailable,
+  domainLastSpentDay, domainActivatedOnFinalGolden. Transactional load, 1024-byte cap.
+- Rules (all host-tested): one party-wide charge per in-game day; the charge is a
+  boolean, never stacked; spending persists across save/load; a new day is gained
+  only by `restForNewDay` at the counter with no boss encounter and no modal open;
+  the day counter is in-game, never the device wall clock.
+- **THE LOCK IS LIFTED: Boss confirmed the override on 2026-11-07 ("Lift the
+  lock so you can continue to build"), so `domainUnlockOverride` defaults to
+  true and `unlockDomain` now succeeds. The unlock call site is still gated
+  to the Ramen Convergence (Susano M10): no story, quest, or seal step
+  unlocks it. The narrative validation suite still asserts no Domain unlock
+  from ordinary quests.**
+
+## Kettle Warden (gameplay/bosses/kettle_warden.h, gameplay/boss_encounter.h)
+
+First regional boss, Canal District. A grounded, slow, heavy chicken (starts at
+(0,-2), walks 0.03/tick toward the nearest player when farther than 2.5).
+State machine: Approach (60 ticks) -> Telegraph -> Execute -> Recovery (60) ->
+Approach. Attack selection is weighted and contextual (near: Pressure Debt 5;
+far: Vacuum Snap 5, Boiler Fatigue 4) with no immediate repeat.
+
+- Pressure Debt: 3 floor panels around the target (offsets 0, +2.5, -2.5, clamped
+  to the arena). At Execute tick 60 the unvented panels burst (damage 20, radius
+  1.5, one tick). An egg passing within radius 1.0 of a panel vents it; a vented
+  panel does not burst. Panel spacing 2.5 exceeds the burst radius 1.5, so a
+  vented panel is a safe spot.
+- Vacuum Snap: a suction zone at the target's position pulls loose eggs within
+  4.0 toward it (0.5/tick). At Execute tick 45 a cone burst fires toward the
+  nearest living player (range 6, damage 15, one tick).
+- Boiler Fatigue: a vessel at (0,-3.5) takes strikes at Execute ticks 20, 40,
+  and 60; the third ruptures it (damage 25, radius 3, one tick).
+- No stun, no poison, no grab. Telemetry: attacksInitiated, attacksHit, damageDealt.
+
+`RegionalBossEncounter<Boss>` wraps a boss in a non-combat Arena (target disabled
+so eggs are not consumed). HP scales by presence: solo 400, +300 per extra player
+(duo 700, quad 1300). Egg hits use the full Arena damage formula (soy, build
+percent, garlic mark, chili burn, mastery grants). Boss-to-player damage mirrors
+the Arena formula (resistantDamage, bossDamagePercent, charge shield, stun rule,
+poison, grab). Defeat clears poison and sets the boss Defeated. Reward: the
+Pressure Seal, recorded in BossProgress.
+
+Known gap: the encounter has no teammate revive yet; a downed player stays down
+in regional boss fights (the Arena revive is gated on the practice target).
+
+## M4: world integration (gameplay/world.h, gameplay/session.h)
+
+- The pressure house is at (5,-2) in the Canal District (`kPressureHouseX/Z`,
+  `DistrictWorld::nearPressureHouse`, radius 2, Canal-only). Square there
+  starts the Kettle Warden fight from the exploration interact routing
+  (checked before NPC talk; Turtle Boy is a different district, so no
+  ordering conflict). A defeated Warden cannot be challenged again.
+- `Session::regional` held the active `KettleWardenEncounter` (M5 generalized
+  it to the `RegionalFight` variant holder; see below); the fight
+  consumes the frame in `Session::step` (weather and clock still advance).
+  The party spawns south of the boss with the session's current builds and
+  soy; the Warden is marked discovered and encountered on fight start.
+- Victory records defeat + restaurantLiberated + rewardClaimed + victoryCount
+  + bestPhase 1 in BossProgress, counts the Pressure Seal (`sealCount`), and
+  grants the standard 100 XP per present player. A party wipe ends the fight
+  with no progress lost; the Warden can be challenged again. The world text
+  names the challenge until liberation, then the quiet house.
+- Known gap: the Pixel render path still draws the main arena during a
+  regional fight (native.cpp binds `session.arena`); the Warden's
+  in-game rendering and HUD are a follow-up, not part of M4. The fight logic
+  itself is host-verified end to end.
+
+## Census Hen (gameplay/bosses/census_hen.h, gameplay/boss_encounter.h)
+
+Second regional boss, Portland Street ledger office. A meticulous chicken
+auditor with a ledger, a stamp, and an unshakeable belief that every bowl
+must be counted. State machine: Approach (60 ticks) -> Telegraph ->
+Execute -> Recovery -> Approach. Attack selection is weighted and
+contextual (near: Temporary Audit 5; far: Unpaid Balance 5, Red Tape 4)
+with no immediate repeat. Registry timings: audit 30/180/30, balance
+45/60/30, tape 45/90/45.
+
+- Temporary Audit: a circular audit zone (radius 2.0) is marked on the
+  target at Telegraph. During the 180-tick execution anyone inside is
+  stunned (0 damage). Counterplay: leave the marked circle.
+- Unpaid Balance: a debt orb appears on the target. If it is still unpaid
+  at execute tick 30 it detonates (damage 10, radius 2.0). Counterplay:
+  throw an egg at the orb to pay the balance; the paying egg is consumed
+  and never reaches the boss (the encounter's ventPanelAt hook).
+- Red Tape: two tape bands (half-width 0.6) are laid across the target's
+  line. During the 90-tick execution anyone inside a band is poisoned
+  (one dose, 0 direct damage). Counterplay: step out of the bands.
+
+## Glassbeak (gameplay/bosses/glassbeak.h, gameplay/boss_encounter.h)
+
+Third regional boss, Worcester Common glass garden. A chicken made of
+living glass, refracting the Common's light into sharp lines. State
+machine: Approach (60 ticks) -> Telegraph -> Execute -> Recovery ->
+Approach. Attack selection is weighted and contextual (near: Prism Walk
+5; far: Shattered Path 5, Fractured Horizon 4) with no immediate repeat.
+Registry timings: horizon 60/90/45, prism 45/60/30, shattered 60/90/45.
+
+- Fractured Horizon: a fracture line sweeps across the arena from z=-4
+  to z=4.5 over the 90-tick execution (15 damage, band half-width 0.75).
+  Counterplay: stay ahead of or behind the moving line; the encounter's
+  hit mask limits it to one hit per player per sweep.
+- Prism Walk: the Glassbeak blinks between three prism points
+  ((-4,-2), (0,2), (4,-2)) at execute ticks 1, 21, 41, flashing as it
+  lands (0 damage, stuns within 2.0 for that tick only). Counterplay:
+  keep clear of the prism points while it walks.
+- Shattered Path: five glass shards erupt along the line from the boss
+  toward the target (1.5 apart). At execute tick 45 they shatter
+  (18 damage, radius 1.0 each). Counterplay: step off the line.
+
+## M5: world integration (gameplay/world.h, gameplay/session.h)
+
+- The ledger office is at (-5, 2) on Portland Street
+  (`kLedgerOfficeX/Z`, `DistrictWorld::nearLedgerOffice`, radius 2,
+  Portland-only); the glass garden is at (5, 2) on Worcester Common
+  (`kGlassGardenX/Z`, `DistrictWorld::nearGlassGarden`, radius 2,
+  Common-only, clear of the Turtle Boy statue at the center and of the
+  east gate). Square at either spot starts the fight from the exploration
+  interact routing (checked before Turtle Boy and NPC talk).
+- `Session::regional` is now a `RegionalFight` holder: a variant over
+  the three encounter instantiations, with boss-agnostic accessors
+  (`id()`, `defeated()`, `bossHealth()`, `arena()`, `step()`, ...), so no
+  caller switches on the boss type. `startRegionalFight(BossId,
+  presence)` starts any of the three (Kettle Warden 400+300/player,
+  Census Hen 450+350, Glassbeak 500+350); `startKettleFight` is a thin
+  wrapper kept for the existing call sites. Victory, wipe, and mastery
+  drain are boss-agnostic: victory records defeat + restaurant
+  liberation + reward + the seal + 100 XP per present player for
+  whichever boss was fought.
+- `worldText` takes two more optional liberation flags (Portland,
+  Common); the JNI call in native.cpp passes the Census Hen and
+  Glassbeak defeated states, so each street names its challenge until
+  liberation, then the quiet spot.
+
+## M6: the three pigs (gameplay/bosses/chashu_emperor.h, tonkotsu_titan.h, truffle_tyrant.h)
+
+Optional bosses, no seals, not campaign-required. Each is a
+deterministic timer state machine on the Golden Chicken pattern
+(Approach 60 ticks -> Telegraph -> Execute -> Recovery -> Approach),
+with weighted contextual attack selection (near: first attack 5; far:
+third attack 5, second attack 4) and no immediate repeat. Registry
+timings: Chashu braised 60/60/60, fat 45/120/45, rolling 60/90/45;
+Titan cage 60/90/45, tension 45/120/45, emulsion 60/120/45; Truffle
+aroma 45/120/45, plate 60/90/45, critics 45/120/30. HP scales by
+presence: Chashu 550+350/player (duo 900, quad 1600), Titan 600+350
+(duo 950, quad 1650), Truffle 650+350 (duo 1000, quad 1700). Pigs run
+in the same `RegionalBossEncounter` wrapper and `RegionalFight`
+variant holder as the regional chickens; `startRegionalFight` starts
+any of the six, and victory records defeat + liberation + the reward
+claim + 100 XP per present player with no seal (`sealCount` counts
+regional tier only). Rewards are the registry headline ids
+(emperors_chashu, titan_paitan, truffle_mayu), recorded by the claim
+flag in BossProgress.
+
+### Chashu Emperor (Kelley Square pork house)
+
+A slow, heavy, braised pork-belly sovereign. Approach walk 0.03/tick.
+
+- Braised Impact: a circle (radius 2.0) is marked on the target at
+  Telegraph. At Execute tick 30 it bursts (30 damage, one tick).
+  Counterplay: leave the marked circle.
+- Fat Render: a grease slick widens around the Emperor during the
+  120-tick execution (radius 1.0 growing to 3.0). Anyone inside is hit
+  once (10 damage). Counterplay: step out of the slick.
+- Rolling Roast: the Emperor rolls toward the target's marked spot at
+  0.12/tick during the 90-tick execution. Contact hits once per player
+  per roll (25 damage). Counterplay: stay off the roll line.
+
+### Tonkotsu Titan (Canal broth lab)
+
+A colossal pork-broth titan stirring the laboratory's vats. Approach
+walk 0.03/tick.
+
+- Collagen Cage: a cage (radius 2.5) is marked on the target at
+  Telegraph. During the 90-tick execution anyone inside is stunned (0
+  damage). Counterplay: leave the marked cage.
+- Broth Tension: the broth surface tenses around the Titan. At Execute
+  tick 60 a ring bursts (radius 3.0, 12 damage, one tick).
+  Counterplay: step back from the Titan.
+- Emulsion Failure: two oil slicks appear at the target's line
+  (offsets +1.5 / -1.5 in z). At Execute tick 60 they burst (15
+  damage, radius 1.5 each, one tick). Counterplay: step off the slicks.
+
+### Truffle Tyrant (Worcester Common truffle house)
+
+A truffle baron judging every bowl by aroma alone. Approach walk
+0.04/tick.
+
+- Aromatic Overload: a fragrance cloud (radius 3.5) fills the arena
+  around the Tyrant during the 120-tick execution. Anyone inside is
+  poisoned (one dose, 0 direct damage). Counterplay: keep clear of the
+  cloud.
+- Perfect Plate: a plate (radius 1.5) is marked on the target at
+  Telegraph. At Execute tick 45 it is served (15 damage, one tick).
+  Counterplay: leave the marked plate.
+- Critics' Rejection: the critics reject the bowl. During the 120-tick
+  execution anyone within 3.0 of the Tyrant is shoved 4 units along the
+  Tyrant-to-target line (0 damage, once per player per rejection).
+  Counterplay: do not stand between the Tyrant and the wall.
+
+## M6: world integration (gameplay/world.h, gameplay/session.h)
+
+- The pork house is at (-5, -2) in Kelley Square
+  (`kPorkHouseX/Z`, `DistrictWorld::nearPorkHouse`, radius 2,
+  Kelley-only); the broth lab is at (-5, -2) in the Canal District
+  (`kBrothLabX/Z`, `DistrictWorld::nearBrothLab`, radius 2,
+  Canal-only, opposite the pressure house at (5, -2)); the truffle
+  house is at (-5, 2) on Worcester Common (`kTruffleHouseX/Z`,
+  `DistrictWorld::nearTruffleHouse`, radius 2, Common-only, opposite
+  the glass garden at (5, 2) and clear of the Turtle Boy statue at the
+  center). Square at any spot starts the fight from the exploration
+  interact routing (checked before Turtle Boy and NPC talk; the
+  Stuggle Brother is afternoons-only, so no ordering conflict in the
+  morning).
+- `worldText` takes three more optional liberation flags (Titan,
+  Truffle, Kelley); the JNI call in native.cpp passes all six defeated
+  states, so each street names its pig challenge until liberation,
+  then the quiet spot, independently of its chicken challenge.
+- The `RegionalFight` variant now holds six encounter instantiations;
+  its accessors are unchanged, so no caller switches on the boss type.
+
+## Verification (host only)
+
+- tests/boss_registry_tests.cpp: 139 checks (registry, RTBOSS, RTDOMAIN, charge
+  lifecycle; the override gate is tested by setting it false explicitly, and
+  the unlock simulation restores it to its saved value afterwards).
+- tests/kettle_warden_tests.cpp: 54 checks (state machine, all three attacks,
+  encounter scaling, egg damage, burst damage, defeat, seal).
+- tests/kettle_world_tests.cpp: 32 checks (pressure-house trigger, fight start,
+  killing-egg victory with liberation + seal + XP, RTBOSS roundtrip,
+  no re-challenge after defeat, party wipe with re-challenge).
+- tests/census_glassbeak_tests.cpp: 108 checks (both state machines, all six
+  attacks, encounter scaling, egg damage, detonation/audit/shatter damage,
+  egg-paid balance, once-per-sweep line, defeat, both seals).
+- tests/census_glassbeak_world_tests.cpp: 53 checks (ledger-office and
+  glass-garden triggers, fight starts, killing-egg victories with liberation
+  + seals + XP, two seals in one session, RTBOSS roundtrip, no re-challenge
+  after defeat, party wipe with re-challenge).
+- tests/pigs_tests.cpp: 142 checks (all three pig state machines, all nine
+  attacks, encounter scaling, egg damage, burst/slick/cage/cloud/shove
+  damage, defeat, no seal from pig victories, registry still valid).
+- tests/pigs_world_tests.cpp: 75 checks (pork-house, broth-lab, and
+  truffle-house triggers, fight starts, killing-egg victories with
+  liberation + reward + XP and no seal, three pigs in one session, RTBOSS
+  roundtrip, no re-challenge after defeat, party wipe with re-challenge).
+- tests/campaign_tests.cpp: 114 checks (seal milestones, next-seal order,
+  Convergence gating, the Susano secret gate, Domain-day sync and
+  rest-at-counter, save/load roundtrip of the gate).
+- Full regression: 64/64 green, HOST_BENCH_CHECKSUM=2739.
+
+## M7: seals campaign structure (gameplay/campaign.h)
+
+- The fourteen seals are the campaign's spine. `nextSealBoss` is the
+  first undefeated regional chicken in registry order (Kettle Warden
+  first, Lantern Fowl last), or `BossId::Count` when all fourteen seals
+  are collected. `campaignStatus` reports the seal count, the next seal
+  holder, and which endgame gates are open (for the HUD / world map).
+- Milestones, all derived from `BossProgress` + `DomainState`, never
+  stored separately: first seal, seven seals (half), all fourteen seals.
+- The final Golden Chicken rematch opens at all fourteen seals
+  (`goldenRematchAvailable`). The Ramen Convergence (M10) is available
+  once the campaign is complete through the final Golden Chicken and
+  the Domain is still locked (`convergenceAvailable`); the Convergence
+  itself performs the unlock via `unlockDomain` -- this predicate only
+  says the party earned the right to attempt it.
+- The Susano secret gate (`susanoGateOpen`): fourteen seals, the
+  Convergence done (Domain unlocked), the Domain used on the final
+  Golden Chicken (`domainActivatedOnFinalGolden`), and the charge spent
+  on that defeat (`domainLastSpentDay > 0`). The gate is a historical
+  achievement, not a transient charge state: resting to a new day
+  restores the charge but does not close the gate.
+- World-day sync: `syncDomainDay` advances RTDOMAIN's `worldDay` to
+  the WorldClock's day when the clock is ahead (a new world day
+  restores the charge when unlocked, one per day, never stacked) and
+  never rewinds. `restAtCounter` advances the Domain day and the clock
+  together by exactly one day (sync first, then `restForNewDay`, then
+  the clock to 08:00 next morning); on any guard failure (not at the
+  counter, in a boss encounter, modal open, day cap) neither day moves,
+  so a failed rest can never split them apart.
+- No new save record: the campaign is derived from RTBOSS 1 +
+  RTDOMAIN 1, and the gate survives a save/load roundtrip.
+
+## M8: Domain charge wiring into Session
+
+- **The rest path.** `syncDomainDay(domain, clock)` runs in
+  `Session::step` right after `clock.step()`: the Domain day follows the
+  WorldClock, so a day rolling past midnight restores the charge when
+  unlocked (one per day, never stacked). `Session::restUntilMorning()`
+  is the player-triggered rest: it calls `restAtCounter` with the
+  Session's own guards (at the counter, not in a boss encounter, no
+  modal open). On any guard failure nothing moves. Wired end to end:
+  JNI `restUntilMorning` in native.cpp, a REST UNTIL MORNING button in
+  GameActivity (same requested-flag pattern as the counter button),
+  UNVERIFIED on device.
+- **The regional-fight Domain use.** Limitless Ajitama: spending the
+  party's daily Domain charge in a regional fight makes egg throws and
+  charging ignore inventory for the rest of that fight. The Arena
+  carries a `domainActive` flag (default false; the main arena never
+  sets it); the throw gate, the charge gate, and the inventory decrement
+  all honor it. In `Session::stepRegionalFight`, Square (interact)
+  spends the charge on a fresh press after a release. Interact is free
+  in regional fights: the Arena revive is gated on combat arenas, and
+  the regional arena is non-combat. The edge requires a release first
+  (`domainUseHeld` starts true when the fight starts), so the Square
+  press that challenged the boss cannot spend the charge by accident.
+  The charge is party-wide and once per day; a second press spends
+  nothing. The spend announces itself
+  ("LIMITLESS AJITAMA: eggs without limit for this fight.").
+- **What M8 does NOT do.** It does not unlock the Domain (the unlock
+  call site stays gated to the Ramen Convergence, M10). It does not
+  record `domainActivatedOnFinalGolden`: that only happens when the
+  Domain defeats the final Golden Chicken, and the rematch arrives in
+  M9. No new save record: everything persists through RTDOMAIN 1.
+- New suite `tests/domain_wiring_tests.cpp`: 44 checks (Arena
+  domainActive behavior, Session day sync, rest guards, regional spend
+  + limitless throws, locked-Domain no-op). Regression 70/70 green.
+
+## M9: the final Golden Chicken rematch
+
+- **The gate.** `goldenRematchAvailable` is all fourteen seals. The rematch
+  is the fight that earns the Golden Chicken's defeat record, which the
+  Ramen Convergence (M10) requires (`convergenceAvailable` is 14 seals +
+  Golden defeated + Domain locked).
+- **The encounter.** `GoldenChickenEncounter` is the Golden Chicken inside
+  the regional wrapper (`RegionalBossEncounter<GoldenChicken>`), so the
+  rematch shares the regional fight rules: one HP pool, no teammate
+  revive, party wipe ends the fight with no progress lost and the boss
+  re-challengeable. HP: 1200 solo, +600 per extra player (duo 1800, trio
+  2400, quad 3000). The party reaches fourteen seals around level 5-7
+  (about 1400 XP from the seals plus the opening), so the bar sits above
+  the strongest regional boss (650) and the opening's single-phase bar
+  (600), without matching the opening's three-phase total (1800, with a
+  full heal per phase).
+- **Three phases, one pool.** The wrapper holds one HP pool (unlike the
+  main Arena, which resets `targetHealth` per phase), so phase changes
+  fire at HP thresholds through `syncPhaseToHealth`: 2/3 HP (800) opens
+  Phoenix Flower, 1/3 HP (400) opens Poltriumph, all ten established
+  attacks across the three phases. The phase-2 threshold is checked
+  first, so one massive hit cannot skip Phoenix Flower. `enraged`
+  follows the Arena rule (HP at or below a quarter). A killing blow
+  defeats at once, unless it lands mid-transition: then the defeat waits
+  for the transition to finish and its ring to fire (the Arena rule).
+  The six single-phase bosses ignore the hook (`syncPhaseToHealth` is a
+  no-op for them).
+- **The trigger.** West side of the Market (-5,-2), the floor where the
+  opening fight was won; `world.nearGoldenRematch`, Market-only, radius
+  2. Clear of the Market NPCs (Mara (0,-2), Okafor (3,-2), Abernathy
+  (-4,2), Silas (5,0)) and of the west gate. `worldText` names the
+  challenge once the seals are collected ("All fourteen seals are
+  collected. Square to challenge it for the final rematch.") and offers
+  the rematch again after the defeat. `native.cpp` passes the two new
+  worldText arguments (rematch available, Golden defeated); JNI/Java
+  UNVERIFIED on device.
+- **Repeatable.** Unlike a regional boss, the rematch stays open after
+  defeat: `startGoldenRematch` has no defeated check, and the world
+  trigger has none either. This is what makes the secret gate reachable:
+  the Domain is still locked when the rematch first opens (the unlock is
+  M10), so the party must come back after the Convergence and win the
+  rematch with the charge spent.
+- **Victory.** `recordRegionalVictory` records defeat, restaurant
+  liberation (the Market arena), the reward claim, `bestPhase` 3, and
+  the standard 100 XP per present player. No seal: the Golden Chicken is
+  tier "golden", so `sealCount` stays 14. A repeat victory counts again
+  (`victoryCount` 2, half XP through the usual repeat rule).
+- **The secret-gate condition.** When the rematch is won with Limitless
+  Ajitama active in the fight arena (`domainActive`, set only by spending
+  the daily charge), `recordDomainOnFinalGolden` sets
+  `domainActivatedOnFinalGolden` in RTDOMAIN 1. A victory with the Domain
+  unlocked but unspent leaves the flag clear; a victory with the Domain
+  locked cannot set it (the charge cannot be spent). Together with the
+  fourteen seals, the Convergence, and the spent day, the flag opens the
+  Susano secret gate (`susanoGateOpen`). No new save record: everything
+  persists through RTBOSS 1 + RTDOMAIN 1.
+- **Entrance cinematic.** `golden_chicken_intro` is a regional-entrance
+  def on the shared `regional_reveal` timeline (group Dodge, 60 ticks,
+  failure 20 damage, never lethal), so the rematch opens with the same
+  intro QTE as the other regional bosses. The HUD title is
+  "THE GOLDEN CHICKEN RETURNS".
+- New suite `tests/golden_rematch_tests.cpp`: 112 checks (registry,
+  campaign gates, HP scaling, phase thresholds + no-skip + enraged,
+  mid-transition kill deferral, intro cinematic + title, rematch spot +
+  world text, Session trigger + gate, killing-egg victory + RTBOSS
+  roundtrip, repeatability, wipe + re-challenge, Domain victory +
+  RTDOMAIN roundtrip, unspent-Domain negative). Regression 71/71 green.
+
+## M10: the Ramen Convergence (the only Domain unlock)
+
+- **The gate.** `convergenceAvailable` is all fourteen seals, the final
+  Golden Chicken defeated, and the Domain still locked. The Convergence
+  is the unlock: nothing else in the game calls `unlockDomain`, and the
+  narrative validation suite still asserts no ordinary quest unlocks it.
+- **The ritual.** Seven bowls, two seals each, in registry order (Kettle
+  Warden + Census Hen, Glassbeak + Rail Conductor, Brine Matriarch +
+  Chalk Comb, Lattice Bantam + Blizzard Broody, Orchard Hen + Chimney
+  Rooster, Bellringer + Archivist Chick, Broth Broker + Lantern Fowl),
+  one Square press per bowl at the convergence circle on Worcester
+  Common (5,-2), east side, north of the glass garden, clear of Turtle
+  Boy at (0,0) and the east gate. Each beat names its two seal holders;
+  the fourth bowl carries the multiplayer companion line ("Halfway. The
+  bowls are getting heavier."). The seventh bowl calls `unlockDomain`:
+  Limitless Ajitama wakes with its first daily charge, and the ritual
+  completes. No combat, no RNG, no reward beyond the unlock itself.
+- **Persistence.** RTCONVERGE 1 (stepsDone 0-7, complete): the ritual is
+  a campaign milestone, so a party that walks away mid-ritual resumes
+  where it left off; the transient 240-tick beat display does not
+  persist. A completed record roundtrips; complete-without-seven-bowls,
+  eight bowls, and out-of-bounds circles are all rejected by load.
+- **World + Session wiring.** `world.nearConvergenceCircle` (Common-only,
+  radius 2); `worldText` names the circle only once earned ("Square to
+  begin the Ramen Convergence.") and says the Domain is awake after
+  ("fourteen seals rest here now. Limitless Ajitama is awake."). Session
+  routes the press after the Truffle Tyrant check and before Turtle Boy;
+  `native.cpp` passes the two new worldText arguments; JNI trio +
+  GameActivity key `convergence` wired (UNVERIFIED on device). Drive-by
+  fix in the same files: Totality Wall was restored but never persisted
+  (no `saveTotalityWall` call in `persistFight` or
+  `onSaveInstanceState`); both persist paths now save it.
+- **The secret gate, now reachable.** With the Convergence done, the
+  party returns to the Market rematch, spends the daily charge, and wins
+  with Limitless Ajitama active: `domainActivatedOnFinalGolden` plus the
+  spent day opens `susanoGateOpen`. The gate is a historical achievement:
+  resting to a new day restores the charge but does not close it.
+- **Honest scope note.** The Convergence gate needs all fourteen seals,
+  and eleven of the fourteen regional chickens are still registry-only
+  (Rail Conductor onward have no playable fight yet). The ritual is
+  host-tested by constructing the completed campaign state, the same way
+  M9's rematch gate is tested; it becomes reachable in play once those
+  regional milestones land.
+- New suite `tests/convergence_tests.cpp`: 160 checks (defaults, all
+  seven beats registry-tied, the gate negatives, the seven-bowl flow +
+  unlock, press-during-beat refusal, RTCONVERGE roundtrip + malformed
+  rejection, circle placement, world text, Session ritual + unearned
+  refusal, secret-gate opening). Regression 72/72 green.
+
+## The Susano finale: the choice and the five stages (Susano M11)
+
+- **The choice is a design call, not a Boss-written design.** No written
+  design for the Susano choice exists anywhere in the repo, the docs, or
+  the conversation record: only the `boss_catalog.md` "Not yet built"
+  line and a passing mention in `living_worcester.md`. What follows is
+  the shape chosen for this milestone, and Boss's word is the only thing
+  that can change it. The choice is the gate-entry decision. Once the
+  secret gate stands open, the convergence circle on Worcester Common
+  (5,-2) becomes the entrance to the hidden arena. Square at the circle
+  offers the choice: face the Susano Chicken through its five stages for
+  the crownless bowl: every item in the game to carry, or turn back. A second Square within 240 ticks
+  accepts it and the fight starts; letting the offer lapse turns back
+  with nothing recorded but the discovery. Accepting records the unlock
+  and starts an attempt. A party wipe restarts the fight at stage 1; the
+  best stage reached is recorded, and the choice can be accepted again.
+  Victory is the endgame: the Susano Chicken offers no rematch (unlike
+  the final Golden Chicken), so the choice is offered only while it is
+  unbeaten. The choice state itself is transient (an offer that lapses
+  in 240 ticks, never persisted); its outcome lives in RTBOSS
+  (`susanoDiscovered` / `susanoChallengeUnlocked` / `susanoDefeated` /
+  `susanoRewardClaimed` / `susanoBestStage` / `susanoAttemptCount` /
+  `susanoDomainUsedThisAttempt`), which already persisted those fields.
+  **There is no RTSUSANO record: the choice needs no record of its own.**
+- **The five stages** (registry names, `gameplay/boss_registry.h`):
+  1. The Skeletal Oath, 2. The Armored Court, 3. The Examiner, 4. The
+  City Inside the Armor, 5. The Unbroken Fifth. Four registry attacks
+  per stage, twenty in total, timings and damage authoritative in the
+  registry (`gameplay/bosses/susano_chicken.h` reads them, never
+  duplicates them). Stage thresholds at 4/5, 3/5, 2/5, and 1/5 of max
+  health, one stage per sync call, 90-tick transition rings. The boss is
+  a deterministic timer state machine on the Golden Chicken pattern
+  (Approach / Telegraph / Execute / Recovery / Transition / Defeated),
+  fixed LCG seed `0x53555341` ("SUSA"), running inside
+  `RegionalBossEncounter<SusanoChicken>` like the other regional bosses.
+- **Design calls with no registry source:** one HP pool, 2000 solo +
+  500 per extra player (duo 2500, quad 3500); marked circles radius 2.0
+  in stages 1-3 and 3.0 in stages 4-5, plus sweeping lines for
+  `cross_sheathe`, `district_fold`, and `crown_wall`; the impact lands
+  at the midpoint of the Execute window; approach 0.03 + 0.005 per stage
+  (60 ticks in stages 1-2, 50 in 3-4, 45 in 5); recovery 60 in stages
+  1-2, 50 in 3-5; the Examiner (stage 3) stuns and the Armored Court
+  (stage 2) grabs; the boss never poisons, vents, or pulls eggs; stage 5
+  fights enraged. Victory records defeat, the crownless bowl reward,
+  best stage 5, and the standard 100 XP per present player; the hidden
+  arena has no restaurant to liberate and no seal. The crownless bowl IS
+  the carry-all: the victors carry every item in the game (7 bowls, 22
+  ingredients, 13 techniques, all 18 soy sauces), granted to the present
+  players' loadouts (RTLOADOUT owned bits) and soy ownership (RTPROGRESS
+  owned bits). Equipped slots do not change: the bowl's slots/capacity
+  and the technique level slots still gate what is equipped (computeBuild
+  is the authority). The grant persists in the saves (no save-format
+  change); restoreLoadouts re-applies it when `susanoRewardClaimed` is
+  set, so catalog additions stay covered. Soy has no restore re-grant
+  (its restore is a direct loadProgress call; the soy catalog is a fixed
+  enum). Spending the daily Domain charge in the fight records
+  `susanoDomainUsedThisAttempt`.
+- **No entrance cinematic:** `regionalIntroDef(SusanoChicken)` returns
+  null (no `susano_chicken_intro` def exists; the cinematic registry
+  already anticipates this), so the fight starts directly. A dedicated
+  entrance is Cinematic M18 territory, now unblocked.
+- **Host-tested via constructed campaign state** (all fourteen seals, the
+  final Golden Chicken beaten, the Domain unlocked and used on the final
+  Golden), because eleven of the fourteen regional chickens are still
+  registry-only and the gate is not reachable in live play yet. New suite
+  `tests/susano_tests.cpp` (registry, boss unit, danger/damage, stage
+  sync, full attack cycle, encounter HP, choice offer/accept/lapse,
+  Session gate-closed negative, offer + accept, lapse, victory, wipe
+  best stage, Domain spend, world text). Regression 81/81 green.
+
+## Not yet built
+
+Full campaign regression, Android optimization.

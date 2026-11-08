@@ -2,14 +2,19 @@
 #include <array>
 #include <string>
 namespace ramen {
-// Ingredient catalog: 16 ingredients, data only. Ingredients are slotted
+// Ingredient catalog: 20 ingredients, data only. Ingredients are slotted
 // into a bowl (slots) and cost capacity (capacityCost); their effects are
 // applied by gameplay/build.h, never here. Ingredient ids are append-only.
 // The four-ajitama-per-single-bowl rule is untouched by this catalog: the
 // Ajitama ingredient below is a topping choice, not a fourth egg.
+// Noodle category (indices 16-19): real noodle types with distinct
+// gameplay roles. Thin Alkaline is speed/precision, Thick Wavy is heavy
+// charged attacks, High-Hydration is mobility, Firm Low-Hydration is
+// stability. These are fictional gameplay interpretations of real noodle
+// characteristics, not literal powers of eating noodles.
 enum class IngredientCategory { Tare, AromaOil, Topping, Broth, Noodle };
 struct IngredientDef { const char* id; const char* name; IngredientCategory category; int capacityCost; const char* effect; const char* unlock; };
-inline constexpr std::array<IngredientDef,16> kIngredients{{
+inline constexpr std::array<IngredientDef,22> kIngredients{{
  {"shoyu_tare","Shoyu Tare",IngredientCategory::Tare,1,"+10% egg damage","Starting ingredient"},
  {"shio_tare","Shio Tare",IngredientCategory::Tare,1,"+10% egg speed","Tasting"},
  {"miso_tare","Miso Tare",IngredientCategory::Tare,2,"-10% stun duration","Restaurant quest"},
@@ -26,6 +31,15 @@ inline constexpr std::array<IngredientDef,16> kIngredients{{
  {"wood_ear","Wood Ear Mushrooms",IngredientCategory::Topping,1,"+5% walk speed","Tasting"},
  {"kombu","Kombu",IngredientCategory::Topping,2,"+25% synergy effectiveness","Restaurant quest"},
  {"double_soup","Double Soup",IngredientCategory::Broth,3,"+25% synergy effectiveness","Advanced culinary challenge"},
+ {"thin_alkaline_noodles","Thin Alkaline Noodles",IngredientCategory::Noodle,1,"+10% egg speed","Level 10"},
+ {"thick_wavy_noodles","Thick Wavy Noodles",IngredientCategory::Noodle,2,"Fully charged eggs deal +15% damage","Level 15"},
+ {"high_hydration_noodles","High-Hydration Noodles",IngredientCategory::Noodle,1,"+5% walk speed","Level 20"},
+ {"firm_low_hydration_noodles","Firm Low-Hydration Noodles",IngredientCategory::Noodle,2,"-10% stun duration","Level 25"},
+ // Technocopia research rewards (earned by completing research quests, not
+ // by leveling; the quest is the gate). Indices 20-21; existing indices
+ // are unchanged so save bitmasks stay valid.
+ {"calibrated_tare","Calibrated Tare",IngredientCategory::Tare,1,"+5% egg speed","Technocopia pH analysis"},
+ {"precision_tare_blueprint","Precision Tare Blueprint",IngredientCategory::Tare,1,"+5% charge speed","Technocopia pH of Happiness"},
 }};
 inline const IngredientDef* ingredientById(const std::string& id) {
  for(const auto& d:kIngredients) if(id==d.id) return &d;
