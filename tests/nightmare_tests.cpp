@@ -71,7 +71,7 @@ int main() {
    auto in = idle();
    a.step(in);
    for(int t = 0; t < 90; ++t) a.step(in);
-   check(a.players[0].health == 75 && (a.players[0].events & 32) != 0);
+   check(a.players[0].health == 70 && (a.players[0].events & 32) != 0);
  }
  // Ash hazards: Burnt Egg arms two flame zones that expire after 180 ticks and burn 8 per 30 ticks.
  { Arena a(true); a.finalPhase = 2; a.setPresence(1);

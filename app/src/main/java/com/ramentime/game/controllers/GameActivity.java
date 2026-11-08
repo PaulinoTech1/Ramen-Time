@@ -28,6 +28,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private float touchX,touchZ;
  private volatile boolean focused=true,paused=false;
  private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-6; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers
+ private static final String[] pauseEntries={"Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu"};
  private int mapDest=-1; // the map destination (an AreaId ordinal, or -1 for none)
  private boolean ready;
  private volatile boolean resetRequested=true;
@@ -366,7 +367,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(intensity!=null && intensity.length==4) System.arraycopy(intensity,0,controllers.feedback.intensity,0,4);
   }
   surface=new GLSurfaceView(this); surface.setEGLContextClientVersion(3); surface.setRenderer(this);
-  hud=new TextView(this); hud.setTextColor(0xffffffff); hud.setTextSize(12); hud.setPadding(20,10,10,10); hud.setBackgroundColor(0x99000000);
+  hud=new TextView(this); hud.setTextColor(0xffffffff); hud.setTextSize(16); hud.setPadding(20,10,10,10); hud.setBackgroundColor(0x99000000);
   FrameLayout layout=new FrameLayout(this); layout.addView(surface); hudScroll=new ScrollView(this); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,getResources().getDisplayMetrics().heightPixels/2); layout.addView(hudScroll,hudLayout); layout.setOnApplyWindowInsetsListener((v,insets)->{
    v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
    return insets;
@@ -451,6 +452,21 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     }
    }
   } catch(RuntimeException ignored) { styled=text; }
+  // Pause menu: the selected entry is bold + yellow so the selection is
+  // unmistakable (the old ">" prefix alone was easy to miss on the Pixel).
+  if(paused && pausePanel==0) {
+   try {
+    String s=text==null?"":text.toString();
+    String sel=">> "+pauseEntries[pauseSelection];
+    int at=s.indexOf(sel);
+    if(at>=0) {
+     android.text.SpannableStringBuilder b=styled instanceof android.text.SpannableStringBuilder?(android.text.SpannableStringBuilder)styled:new android.text.SpannableStringBuilder(s);
+     b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),at,at+sel.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+     b.setSpan(new android.text.style.ForegroundColorSpan(0xffffff00),at,at+sel.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+     styled=b;
+    }
+   } catch(RuntimeException ignored) {}
+  }
   hud.setText(styled);
   int height=!inFortune && !inCounter && !inSoy && !inWorld && !paused?android.view.ViewGroup.LayoutParams.WRAP_CONTENT:getResources().getDisplayMetrics().heightPixels/2;
   android.view.ViewGroup.LayoutParams params=hudScroll.getLayoutParams(); if(params.height!=height) { params.height=height; hudScroll.setLayoutParams(params); }
@@ -496,10 +512,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   surface.setRenderMode(running?GLSurfaceView.RENDERMODE_CONTINUOUSLY:GLSurfaceView.RENDERMODE_WHEN_DIRTY); surface.requestRender();
  }
  private void togglePause() { paused=!paused; cancelControls(); updateRendering(); }
- private String pauseMenuText() { // the pause menu: entries with > on the selection, plus the open panel
-  String[] entries={"Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu"};
+ private String pauseMenuText() { // the pause menu: entries with >> on the selection, plus the open panel
   StringBuilder m=new StringBuilder("PAUSE MENU (D-pad: move | Cross: select | Circle: back)\n");
-  if(pausePanel==0) for(int i=0;i<entries.length;i++) m.append(i==pauseSelection?"> ":"  ").append(entries[i]).append('\n');
+  if(pausePanel==0) for(int i=0;i<pauseEntries.length;i++) m.append(i==pauseSelection?">> ":"   ").append(pauseEntries[i]).append('\n');
   else if(pausePanel==1) m.append(characterText());
   else if(pausePanel==2) m.append(questJournalText());
   else if(pausePanel==3) m.append("SETTINGS\nReduced motion: ").append(controllers.reducedMotion?"ON":"OFF").append(" (Cross toggles)\n");

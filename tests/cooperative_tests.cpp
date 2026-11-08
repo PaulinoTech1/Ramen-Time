@@ -20,7 +20,7 @@ int main() {
  interrupted.players[0].x=-5; interrupted.step(in); REQUIRE(interrupted.players[0].reviveTicks==0);
  auto damage=scenario(); for(int t=0;t<40;t++) damage.step(in);
  damage.boss.state=ramen::BossState::Execute; damage.boss.attack=ramen::BossAttack::Fire; damage.boss.timer=30; damage.boss.x=0; damage.boss.z=-2;
- damage.step(in); REQUIRE(damage.players[0].health==75 && damage.players[0].reviveTicks==0);
+ damage.step(in); REQUIRE(damage.players[0].health==70 && damage.players[0].reviveTicks==0);
  auto both=scenario(); both.players[2].x=1; both.players[2].z=1; in[2].interact=true;
  for(int t=0;t<90;t++) both.step(in);
  REQUIRE(both.players[1].health==50 && both.players[1].inventory<=24);
@@ -28,7 +28,7 @@ int main() {
  auto protectedPlayer=scenario(); protectedPlayer.players[0].reviveProtectionTicks=60; protectedPlayer.boss.x=0; protectedPlayer.boss.z=-2;
  protectedPlayer.boss.state=ramen::BossState::Execute; protectedPlayer.boss.attack=ramen::BossAttack::Fire; protectedPlayer.boss.timer=1000;
  for(int t=0;t<60;t++) { protectedPlayer.clearEvents(); protectedPlayer.step(in); }
- REQUIRE(protectedPlayer.players[0].health==100); protectedPlayer.step(in); REQUIRE(protectedPlayer.players[0].health==75);
+ REQUIRE(protectedPlayer.players[0].health==100); protectedPlayer.step(in); REQUIRE(protectedPlayer.players[0].health==70);
  // Coincident players, including a wall case, remain finite and separated.
  ramen::Arena collisions(true); collisions.setPresence(15); collisions.boss.height=2.2f; collisions.boss.state=ramen::BossState::Flight; collisions.boss.timer=10000;
  for(auto& p:collisions.players) { p.x=-7; p.z=5; }

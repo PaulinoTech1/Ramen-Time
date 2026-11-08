@@ -78,24 +78,25 @@ struct GoldenChicken {
  static float distance2(float x,float z,float bx,float bz) { float dx=x-bx,dz=z-bz; return dx*dx+dz*dz; }
  static constexpr float kMinX{-6.f},kMaxX{6.f},kMinZ{-4.f},kMaxZ{4.5f};
  static constexpr float kMarkMinX{-6.5f},kMarkMaxX{6.5f};
- // Per-phase tuning. Approach speed: P1 1.5x, P2 2x, P3 2.5x the old 0.03.
- static float approachSpeed(int ph) { return ph==1?0.045f:ph==2?0.06f:0.075f; }
+ // Per-phase tuning. Approach speed: P1 1.7x, P2 2.3x, P3 2.9x the old 0.03
+ // (harder, Pixel feedback 2026-11-08).
+ static float approachSpeed(int ph) { return ph==1?0.052f:ph==2?0.069f:0.086f; }
  static int approachTicks(int ph) { return ph==1?60:ph==2?50:45; }
  static int recoveryTicks(int ph) { return ph==1?75:60; } // P1 breathes longer; P2/P3 keep pressure but allow a throw window
  static int telegraphTicks(BossAttack a) {
   switch(a) {
-   case BossAttack::Dive: return 60;
-   case BossAttack::Teleport: return 60;
-   case BossAttack::Scream: return 45;
-   case BossAttack::Peck: return 25;
-   case BossAttack::Grab: return 30;
-   case BossAttack::Charge: return 35;
-   case BossAttack::RoyalPeck: return 45;
-   case BossAttack::FloorFrenzy: return 45;
-   case BossAttack::SpiralPeck: return 45;
-   case BossAttack::PinballPeck: return 45;
-   case BossAttack::TerribleGeometry: return 30;
-   default: return 54; // Cluck/Fire/Electric/BurntEgg/Orbit/Thunderclap/Scramble/Feint
+   case BossAttack::Dive: return 51;
+   case BossAttack::Teleport: return 51;
+   case BossAttack::Scream: return 38;
+   case BossAttack::Peck: return 21;
+   case BossAttack::Grab: return 26;
+   case BossAttack::Charge: return 30;
+   case BossAttack::RoyalPeck: return 38;
+   case BossAttack::FloorFrenzy: return 38;
+   case BossAttack::SpiralPeck: return 38;
+   case BossAttack::PinballPeck: return 38;
+   case BossAttack::TerribleGeometry: return 26;
+   default: return 46; // Cluck/Fire/Electric/BurntEgg/Orbit/Thunderclap/Scramble/Feint
   }
  }
  static int executeTicks(BossAttack a) {
@@ -164,25 +165,25 @@ struct GoldenChicken {
   return distance2(px,pz,orbPreviousX+dx*t,orbPreviousZ+dz*t)<=.36f;
  }
  int damage() const {
-  if(ringImpact) return 25;
+  if(ringImpact) return 30;
   switch(attack) {
-   case BossAttack::Cluck: return 34;
-   case BossAttack::Thunderclap: return elapsed>=30?16:28;
-   case BossAttack::Fire: return 25;
-   case BossAttack::Dive: return 40;
-   case BossAttack::Electric: return 22;
-   case BossAttack::Teleport: return 30;
-   case BossAttack::Scream: return 20;
-   case BossAttack::BurntEgg: return 18;
-   case BossAttack::Peck: return 15;
-   case BossAttack::RoyalPeck: return 22;
-   case BossAttack::Grab: return 20;
-   case BossAttack::Charge: return 25;
-   case BossAttack::Scramble: return 16;
-   case BossAttack::FloorFrenzy: return 10;
-   case BossAttack::SpiralPeck: return 12;
-   case BossAttack::TerribleGeometry: return 12;
-   case BossAttack::PinballPeck: return pinballArmed?22:12;
+   case BossAttack::Cluck: return 41;
+   case BossAttack::Thunderclap: return elapsed>=30?19:34;
+   case BossAttack::Fire: return 30;
+   case BossAttack::Dive: return 48;
+   case BossAttack::Electric: return 26;
+   case BossAttack::Teleport: return 36;
+   case BossAttack::Scream: return 24;
+   case BossAttack::BurntEgg: return 22;
+   case BossAttack::Peck: return 18;
+   case BossAttack::RoyalPeck: return 26;
+   case BossAttack::Grab: return 24;
+   case BossAttack::Charge: return 30;
+   case BossAttack::Scramble: return 19;
+   case BossAttack::FloorFrenzy: return 12;
+   case BossAttack::SpiralPeck: return 14;
+   case BossAttack::TerribleGeometry: return 14;
+   case BossAttack::PinballPeck: return pinballArmed?26:14;
    default: return 0; // Orbit/Feint deal no damage
   }
  }

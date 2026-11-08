@@ -1,7 +1,7 @@
 // Phase-transition cinematics (Cinematic M15/M16): the Phoenix awakening
 // and Poltriumph rebound QTEs, driven through Session. The Arena freezes
 // while the QTE runs; success exempts the player from the transition ring
-// (25 damage, radius 3.0); a successful rescue mitigates the target's
+// (30 damage, radius 3.0); a successful rescue mitigates the target's
 // failure; the ring shake fires on the ring tick.
 #include <iostream>
 #include <string>
@@ -103,7 +103,7 @@ int main() {
   require(s.arena.boss.ringDodgeMask==1u,"only the successful player is exempt from the ring");
   awaitPhaseApproach(s,7,2);
   require(s.arena.players[0].health==100,"the successful player takes no ring damage");
-  require(s.arena.players[1].health==75 && s.arena.players[2].health==75,"each failing player takes exactly 25 ring damage");
+  require(s.arena.players[1].health==70 && s.arena.players[2].health==70,"each failing player takes exactly 30 ring damage");
  }
  // --- Phoenix: a player who fails the Dodge but succeeds the Confirm is still caught by the ring ---
  // (everFailed records failures across the whole sequence; results[] alone
@@ -121,7 +121,7 @@ int main() {
   awaitFinish(s,1);
   require(s.arena.boss.ringDodgeMask==0u,"a player who fails any Phoenix prompt is not exempt, even after succeeding the last one");
   awaitPhaseApproach(s,1,2);
-  require(s.arena.players[0].health==75,"a player who fails any Phoenix prompt takes the ring damage");
+  require(s.arena.players[0].health==70,"a player who fails any Phoenix prompt takes the ring damage");
  }
  // --- Poltriumph: the runtime target is the nearest living player; success exempts only the target ---
  {
@@ -142,7 +142,7 @@ int main() {
   require(s.arena.boss.ringDodgeMask==1u,"a Poltriumph success exempts only the ricochet target");
   awaitPhaseApproach(s,7,3);
   require(s.arena.players[0].health==100,"the ricochet target takes no ring damage");
-  require(s.arena.players[1].health==75 && s.arena.players[2].health==75,"the other players take the ring damage normally");
+  require(s.arena.players[1].health==70 && s.arena.players[2].health==70,"the other players take the ring damage normally");
  }
  // --- Poltriumph rescue: the target fails, the rescuer confirms, the target is exempt ---
  {
@@ -168,7 +168,7 @@ int main() {
   require(s.arena.boss.ringDodgeMask==1u,"a successful rescue exempts the ricochet target");
   awaitPhaseApproach(s,7,3);
   require(s.arena.players[0].health==100,"the rescued target takes no ring damage");
-  require(s.arena.players[1].health==75 && s.arena.players[2].health==75,"the rescuer and the bystander take the ring damage normally");
+  require(s.arena.players[1].health==70 && s.arena.players[2].health==70,"the rescuer and the bystander take the ring damage normally");
  }
  // --- Poltriumph solo: no rescuer, the target fails and takes the ring ---
  {
@@ -182,7 +182,7 @@ int main() {
   awaitFinish(s,1);
   require(!s.cinematic.rescueSucceeded && s.arena.boss.ringDodgeMask==0u,"with no rescuer a failed target is not exempt");
   awaitPhaseApproach(s,1,3);
-  require(s.arena.players[0].health==75,"a failed solo target takes the ring damage");
+  require(s.arena.players[0].health==70,"a failed solo target takes the ring damage");
  }
  // --- No cinematic when the fight is a legacy single-phase fixture ---
  {

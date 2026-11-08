@@ -530,5 +530,25 @@ int main() {
   require(s.restoreDomain(ds),"RTDOMAIN restores");
   require(!s.domain.domainUnlocked,"the Domain stays locked after restore (no override)");
  }
+ { // Weather stays outdoors: interiors never see rain (Pixel feedback, 2026-11-08).
+  Session s; exploreIn(s,AreaId::Market);
+  require(s.outdoors(),"outdoors on a street area (Market)");
+  exploreIn(s,AreaId::TechnocopiaLobby);
+  require(!s.outdoors(),"no outdoors in the Technocopia lobby");
+  require(s.localWeather().particleCount()==0,"no rain inside the Technocopia lobby");
+  exploreIn(s,AreaId::TechnocopiaResearch);
+  require(!s.outdoors(),"no outdoors on the Technocopia research floor");
+  require(s.localWeather().particleCount()==0,"no rain on the research floor");
+  Session m; exploreIn(m,AreaId::SouthbridgeStreet);
+  require(m.outdoors(),"outdoors on Southbridge Street");
+  m.missInterior.active=true;
+  require(!m.outdoors(),"no outdoors inside Miss Ramen");
+  require(m.localWeather().particleCount()==0,"no rain inside Miss Ramen");
+  m.missInterior.active=false; m.bettysInterior.active=true;
+  require(!m.outdoors(),"no outdoors inside Hurricane Betty's");
+  require(m.localWeather().particleCount()==0,"no rain inside Hurricane Betty's");
+  m.bettysInterior.active=false;
+  require(m.outdoors(),"outdoors again after leaving the interior");
+ }
  std::cout<<"session_integration checks="<<checks<<" PASS\n"; return 0;
 }

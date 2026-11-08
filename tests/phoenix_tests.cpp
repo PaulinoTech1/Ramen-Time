@@ -26,7 +26,7 @@ int main() {
  b.attack=BossAttack::Teleport; b.markX=3; b.markZ=2; check(b.danger(3,2) && !b.danger(0,0) && !b.stuns());
  b.impact=false; check(!b.danger(3,2));
  b.attack=BossAttack::BurntEgg; b.orbActive=true; b.orbPreviousX=-1; b.orbPreviousZ=0; b.orbX=1; b.orbZ=0; check(b.danger(0,0) && !b.danger(0,1));
- check(b.damage()==18); b.attack=BossAttack::Teleport; check(b.damage()==30); b.attack=BossAttack::Scream; check(b.damage()==20);
+ check(b.damage()==22); b.attack=BossAttack::Teleport; check(b.damage()==36); b.attack=BossAttack::Scream; check(b.damage()==24);
  // Teleport is telegraphed for 75 ticks, then boss appears at the mark on the first execute tick.
  { GoldenChicken t; t.phase=2; t.state=BossState::Telegraph; t.attack=BossAttack::Teleport; t.timer=75; t.markX=-4; t.markZ=3;
    std::array<CombatantView,4> v{}; v[0]={-4,3,true}; int ticks=0;
@@ -37,7 +37,7 @@ int main() {
    s.boss.phase=2; s.boss.x=0; s.boss.z=0; s.players[0].x=1; s.players[0].z=0; s.players[1].x=6; s.players[1].z=4.5f;
    s.boss.state=BossState::Execute; s.boss.attack=BossAttack::Scream; s.boss.timer=1; s.boss.elapsed=0; s.boss.hitMask=0;
    s.step(si);
-   check(s.players[0].health==80 && s.players[0].stunTicks==45 && (s.players[0].events&512)!=0 && s.players[1].health==100);
+   check(s.players[0].health==76 && s.players[0].stunTicks==45 && (s.players[0].events&512)!=0 && s.players[1].health==100);
    float x0=s.players[0].x; int inv=s.players[0].inventory; si[0].x=1; si[0].fire=true;
    for(int t=0;t<45;t++) { s.clearEvents(); s.step(si); }
    check(s.players[0].x==x0 && s.players[0].inventory==inv && s.players[0].stunTicks==0);

@@ -23,11 +23,11 @@ int main() {
  // One poisonous peck eventually kills an unprotected player without intervention.
  { Arena a(true); a.finalPhase=3; a.setPresence(1); a.players[0].x=1; a.players[0].z=0;
    hit(a,BossAttack::Peck,0,0,1,0); a.step(in);
-   check(a.players[0].health==85 && a.players[0].poisonDoses==1 && (a.players[0].events&4096)!=0);
+   check(a.players[0].health==82 && a.players[0].poisonDoses==1 && (a.players[0].events&4096)!=0);
    a.boss.state=BossState::Recovery; a.boss.timer=1000000; a.boss.phase=3;
    int t=0; std::array<Input,4> idle{}; idle[0].connected=true;
    while(a.players[0].health>0 && t<100000) { a.clearEvents(); a.step(idle); ++t; }
-   check(a.players[0].health==0 && t>=85*30-30 && t<=85*30+30); }
+   check(a.players[0].health==0 && t>=82*30-30 && t<=82*30+30); }
  // Two pecks -> contagious: standing next to a teammate infects them with one dose.
  { Arena a(true); a.finalPhase=3; a.setPresence(3); a.players[0].x=1; a.players[0].z=0; a.players[1].x=6; a.players[1].z=4.5f;
    hit(a,BossAttack::Peck,0,0,1,0); a.step(in); hit(a,BossAttack::Peck,0,0,1,0); a.step(in);

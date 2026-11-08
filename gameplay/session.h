@@ -788,7 +788,12 @@ struct Session {
  bool counterAllowed() const { return opening.fightReady() && encounterEnded(); }
  // Once per Activity restore, before loading RTSTORY. Missing/invalid story records keep safe defaults.
  void beginStoryRestore() { story=Narrative{}; if(meal.counterOpen && counterAllowed()) story.emit(StoryEvent::CounterVisit); }
- bool outdoors() const { return !meal.counterOpen && !fortuneBlocking() && (opening.stage==OpeningStage::OutsideMarket || world.exploring); }
+ // Interiors have no weather: the Technocopia lobby/research floor and the
+ // restaurant interiors (Miss Ramen, Hurricane Betty's) are entered from the
+ // world while world.exploring stays true, so outdoors() must exclude them
+ // or rain draws inside. (Pixel feedback, 2026-11-08.)
+ bool inInterior() const { return world.area==AreaId::TechnocopiaLobby || world.area==AreaId::TechnocopiaResearch || missInterior.active || bettysInterior.active; }
+ bool outdoors() const { return !meal.counterOpen && !fortuneBlocking() && !inInterior() && (opening.stage==OpeningStage::OutsideMarket || world.exploring); }
  Weather localWeather() const { return outdoors()?weather:Weather{}; }
  CatWeather catWeather() const { return localWeather().raining()?CatWeather::Inclement:CatWeather::Calm; }
  void prepareArenaFrame(const std::array<Input,4>& in,unsigned presence) { if(fortuneBlocking() || world.exploring) return; for(int i=0;i<4;i++) if(in[static_cast<std::size_t>(i)].cancel) arena.cancelActions(i); arena.setPresence(presence&15u); }

@@ -27,7 +27,7 @@ int main() {
  require(eggDamage(Soy::Aged,10)==12&&eggDamage(Soy::Aged,30)==37&&eggDamage(Soy::None,30)==30,"aged damage bounded");
  require(resistantDamage(Soy::Dark,25,true,false)==17&&resistantDamage(Soy::Tamari,22,false,true)==15&&resistantDamage(Soy::Dark,34,false,false)==34,"specific elemental resistance");
  auto attack=[&](Soy soy,BossAttack type) { Arena a(true);a.setPresence(1);a.players[0].x=0;a.players[0].z=0;a.soy[0]=soy;a.boss.x=0;a.boss.z=-2;a.boss.directionZ=1;a.boss.height=0;a.boss.attack=type;a.boss.state=BossState::Execute;a.boss.timer=100;a.step(idle());return a; };
- require(attack(Soy::None,BossAttack::Fire).players[0].health==75&&attack(Soy::Dark,BossAttack::Fire).players[0].health==83,"actual fire pipeline");
+ require(attack(Soy::None,BossAttack::Fire).players[0].health==70&&attack(Soy::Dark,BossAttack::Fire).players[0].health==80,"actual fire pipeline");
  require(attack(Soy::White,BossAttack::Scream).players[0].stunTicks==27&&attack(Soy::None,BossAttack::Scream).players[0].stunTicks==45,"actual stun pipeline");
  Arena poison(true),garlic(true);poison.setPresence(1);garlic.setPresence(1);poison.players[0].poisonDoses=1;garlic.players[0].poisonDoses=1;garlic.soy[0]=Soy::Garlic;poison.boss.state=garlic.boss.state=BossState::Recovery;poison.boss.timer=garlic.boss.timer=10000;
  for(int t=0;t<120;t++){poison.step(idle());garlic.step(idle());require(garlic.players[0].poisonTicks<30,"old checkpoint poison bound");}require(poison.players[0].health==96&&garlic.players[0].health==98,"garlic alternate poison ticks");Arena loaded;require(loadArenaState(saveArenaState(garlic),loaded),"buffed fight checkpoint compatible");

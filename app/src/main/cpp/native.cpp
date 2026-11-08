@@ -12,6 +12,7 @@
 #include "gameplay/farewell.h"
 #include "gameplay/mesh.h"
 #include "gameplay/models.h"
+#include "gameplay/box_batch.h"
 #include "gameplay/environment.h"
 #include "gameplay/pause_menu.h"
 namespace {
@@ -45,31 +46,28 @@ GLuint shader(GLenum type,const char* source) {
  return s;
 }
 // Fixed oblique camera: world units in a bounded 16 by 12 metre arena.
+// Box batching (Pixel lag fix): boxes accumulate by color and flush as one
+// upload + one draw, instead of one draw call per box. The batch flushes on
+// a color change, when full (240 boxes = the VBO capacity), or on demand
+// before a drawMesh/drawEggScatter/drawRain call (shared VBO) and at the end
+// of the frame.
+void flushBoxBatch(const float* vertices,std::size_t vertexCount,float r,float g,float b,void*) {
+ glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
+ glUniform3f(tint,r,g,b);
+ glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(vertexCount*4*sizeof(float)),vertices);
+ glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(vertexCount));
+}
+ramen::BoxBatch<> boxBatch(flushBoxBatch,nullptr);
+void flushBoxes() { boxBatch.flush(); }
 void box(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b) {
-// The camera frame (M5): the renderer's oblique projection, parameterized.
-// At the gameplay frame this reproduces the original constants exactly
-// (pan 0, tilt .8/.55, offset -1.6, zoom 1); a cinematic frame pans,
-// zooms, and tilts around that baseline. Set once per rendered frame
-// from session.camera.frame().
- constexpr int faces[]={0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4};
- const float corners[8][3]={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
- std::array<float,144> vertices{};
- for(int i=0;i<36;++i) {
-  const auto& c=corners[faces[i]];
-  float wx=x+c[0]*sx,wy=y+c[1]*sy,wz=z+c[2]*sz;
-  const float halfZ=std::max(6.4f,9.f/aspect)/currentCameraFrame.zoom;
-  vertices[i*4]=(wx-currentCameraFrame.panX)/(halfZ*aspect); vertices[i*4+1]=(wy*currentCameraFrame.tiltY-(wz-currentCameraFrame.panZ)*currentCameraFrame.tiltZ+currentCameraFrame.offsetY)/halfZ;
-  vertices[i*4+2]=(-(wz-currentCameraFrame.panZ)*currentCameraFrame.tiltY-wy*currentCameraFrame.tiltZ)/20;
-  constexpr float shades[]={.7f,.85f,.6f,1.f,.75f,.65f};
-  vertices[i*4+3]=shades[i/6];
- }
- glUniform3f(tint,r,g,b); glBufferSubData(GL_ARRAY_BUFFER,0,sizeof(vertices),vertices.data()); glDrawArrays(GL_TRIANGLES,0,36);
+ boxBatch.addBox(x,y,z,sx,sy,sz,r,g,b,currentCameraFrame,aspect);
 }
 // Procedural mesh drawing (M6): a Mesh is projected through the same
 // oblique projection and camera frame as box(), in chunks that fit the
 // VBO (34,560 floats). The mesh is in world space; the model builders
 // bake the entity's position into it with transformMesh.
 void drawMesh(const ramen::Mesh& mesh,float r,float g,float bl) {
+ flushBoxes();
  if(mesh.vertices.empty()) return;
  const float halfZ=std::max(6.4f,9.f/aspect)/currentCameraFrame.zoom;
  constexpr std::size_t kChunkVertices=1024;
@@ -94,6 +92,7 @@ void drawModel(const ramen::Model& model) { for(const auto& part:model.parts) dr
 // One bounded geometry batch; decorative eggs never enter physics or inventory pools.
 std::array<float,ramen::kDecorativeEggs*144> eggVertices{};
 void drawEggScatter(float progress) {
+ flushBoxes();
  constexpr int faces[]={0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4};
  constexpr float corners[8][3]={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
  const float halfZ=std::max(6.4f,9.f/aspect);
@@ -291,6 +290,7 @@ void drawDistrict(unsigned presence) {
 }
 void drawRain() {
  if(!session.outdoors() || session.weather.particleCount()==0) return;
+ flushBoxes();
  const auto batch=ramen::rainBatch(session.weather,aspect);
  glBindVertexArray(rainVao); glBindBuffer(GL_ARRAY_BUFFER,rainVbo);
  glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(batch.count*4*sizeof(float)),batch.vertices.data());
@@ -441,6 +441,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  }
  }
  drawRain();
+ flushBoxes();
  profiler.finish(ramen::ProfileMetric::CpuRendering,renderStart);
  std::array<float,55> snapshot{};
  for(int i=0;i<4;++i) { const auto& p=arena.players[i]; snapshot[i*10]=p.x; snapshot[i*10+1]=p.z; snapshot[i*10+2]=float(p.inventory); snapshot[i*10+3]=float(p.health); snapshot[i*10+4]=float(p.events); snapshot[i*10+5]=p.connected?1.f:0.f; snapshot[i*10+6]=p.chargeTime; snapshot[i*10+7]=p.dodgeCooldown; snapshot[i*10+8]=p.dodgeTime; snapshot[i*10+9]=float(p.reviveTicks)/90.f; }

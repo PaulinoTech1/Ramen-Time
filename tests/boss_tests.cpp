@@ -22,7 +22,7 @@ int main() {
  dodge.boss.state=ramen::BossState::Execute; dodge.boss.attack=ramen::BossAttack::Cluck; dodge.boss.timer=1; input[0]={}; input[0].connected=true; input[0].dodge=true; dodge.step(input); check(dodge.players[0].health==100);
  ramen::Arena once(true); once.setPresence(1); once.players[0].x=0; once.players[0].z=0;
  once.boss.state=ramen::BossState::Execute; once.boss.attack=ramen::BossAttack::Fire; once.boss.timer=30; input[0].dodge=false;
- for(int i=0;i<25;i++) once.step(input); check(once.players[0].health==75);
+ for(int i=0;i<25;i++) once.step(input); check(once.players[0].health==70);
  std::array<ramen::CombatantView,4> views{}; views[0]={0,2,true}; unsigned attacks=0;
  ramen::GoldenChicken seeded,repeat;
  for(int t=0;t<15000;t++) { seeded.step(views); repeat.step(views); check(seeded.x==repeat.x && seeded.z==repeat.z && seeded.state==repeat.state && seeded.attack==repeat.attack); if(seeded.state==ramen::BossState::Telegraph) attacks|=1u<<static_cast<unsigned>(seeded.attack); check(seeded.x>=-6 && seeded.x<=6 && seeded.z>=-4 && seeded.z<=4.5f && seeded.height>=0 && seeded.height<=2.2f); check(seeded.markX>=-6.5f && seeded.markX<=6.5f && seeded.markZ>=-4 && seeded.markZ<=4.5f); }

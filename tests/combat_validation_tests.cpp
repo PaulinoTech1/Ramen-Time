@@ -67,13 +67,13 @@ static int throwChargedEgg(const BuildModifiers& build) {
 }
 int main() {
  CharacterLevel lvl=atLevel(1);
- // --- Physical defense (Cluck base damage is 34) ---
- require(cluckHit(computePlayerBuild(lvl,startingLoadout()))==34,"baseline Cluck deals 34");
- require(cluckHit(computePlayerBuild(lvl,withIngs({"chashu"})))==30,"Chashu reduces Cluck to 30 (34 * 90%)");
+ // --- Physical defense (Cluck base damage is 41) ---
+ require(cluckHit(computePlayerBuild(lvl,startingLoadout()))==41,"baseline Cluck deals 41");
+ require(cluckHit(computePlayerBuild(lvl,withIngs({"chashu"})))==36,"Chashu reduces Cluck to 36 (41 * 90%)");
  {
   PlayerLoadout forged=startingLoadout();
   grantBowl(forged,"forged_iron"); forged.bowl=bowlIndex("forged_iron");
-  require(cluckHit(computePlayerBuild(lvl,forged))==30,"Forged Iron Bowl reduces Cluck to 30");
+  require(cluckHit(computePlayerBuild(lvl,forged))==36,"Forged Iron Bowl reduces Cluck to 36");
  }
  {
   // Chashu + Forged Iron + Chashu Braise: 100 - 10 - 10 - 15 = 65%.
@@ -83,7 +83,7 @@ int main() {
   grantTechnique(fort,"chashu_braise"); fort.techniques[0]=techniqueIndex("chashu_braise");
   auto b=computePlayerBuild(lvl,fort);
   require(b.bossDamagePercent==65,"combined defense is 65%");
-  require(cluckHit(b)==22,"combined defense reduces Cluck to 22 (34 * 65%)");
+  require(cluckHit(b)==26,"combined defense reduces Cluck to 26 (41 * 65%)");
  }
  {
   // Defense floor: bossDamagePercent never goes below 30.
@@ -96,7 +96,7 @@ int main() {
   grantTechnique(fortress,"chashu_braise"); fortress.techniques[0]=techniqueIndex("chashu_braise");
   auto b=computePlayerBuild(maxed,fortress);
   require(b.bossDamagePercent>=30,"boss damage never goes below the 30% floor");
-  require(cluckHit(b)==34*b.bossDamagePercent/100,"the floored defense applies in the arena");
+  require(cluckHit(b)==41*b.bossDamagePercent/100,"the floored defense applies in the arena");
  }
  // --- Stun resistance (Scream base stun is 45 ticks) ---
  require(screamStun(computePlayerBuild(lvl,startingLoadout()))==45,"baseline Scream stuns for 45 ticks");
@@ -142,12 +142,12 @@ int main() {
   std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
   in[0].charge=true; // charging when the hit lands
   a.step(in);
-  require(a.players[0].health==100-25,"the charge shield reduces Cluck to 25 while charging (34 * 75%)");
+  require(a.players[0].health==100-30,"the charge shield reduces Cluck to 30 while charging (41 * 75%)");
   // The shield ends when the charge ends: release, then take another hit.
   a.boss.hitMask=0; a.boss.timer=1; a.boss.elapsed=0;
   in[0].charge=false;
   a.step(in);
-  require(a.players[0].health==100-25-34,"after the charge ends the next Cluck deals the full 34");
+  require(a.players[0].health==100-30-41,"after the charge ends the next Cluck deals the full 41");
  }
  {
   // Without the technique, charging gives no shield.
@@ -160,7 +160,7 @@ int main() {
   std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
   in[0].charge=true;
   a.step(in);
-  require(a.players[0].health==100-34,"charging without Broth Emulsification gives no shield");
+  require(a.players[0].health==100-41,"charging without Broth Emulsification gives no shield");
  }
  // --- Black Garlic Mayu: mark, follow-up bonus, expiry ---
  {
