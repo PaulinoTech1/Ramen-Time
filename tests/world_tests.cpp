@@ -77,6 +77,8 @@ int main() {
  require(southText.find("Totality wall")!=std::string::npos && southText.find("Square to examine the wall.")!=std::string::npos,"Southbridge text names the Totality wall (M3)");
  const auto southEnterable=worldText(w,15,false,false,false,false,false,false,false,true);
  require(southEnterable.find("Square to enter Miss Ramen.")!=std::string::npos && southEnterable.find("door stands open")!=std::string::npos,"once the exterior is complete the street offers entry (M4)");
+ const auto southBettys=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,true);
+ require(southBettys.find("Square to step inside.")!=std::string::npos && southBettys.find("Hurricane Betty's")!=std::string::npos,"once the Betty's exterior is complete the street offers entry (M5)");
  w.walkers[0]={-5.f,-2.f}; require(w.nearMissRamen(0) && !w.nearHurricaneBettys(0),"Miss Ramen spot is the west side");
  w.walkers[0]={5.f,-2.f}; require(w.nearHurricaneBettys(0) && !w.nearMissRamen(0),"Hurricane Betty's spot is the east side");
  w.walkers[0]={0,0}; require(!w.nearMissRamen(0) && !w.nearHurricaneBettys(0),"mid-street is neither establishment");

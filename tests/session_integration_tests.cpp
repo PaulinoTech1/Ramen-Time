@@ -149,6 +149,46 @@ int main() {
   require(s.totalityWall.interactionsThisVisit==2,"examining from the diner does not advance the wall sequence");
   require(s.missRamen.interactionsThisVisit==1,"the diner press examines the exterior");
  }
+ // --- Hurricane Betty's: the sole non-ramen storefront (Historical M5) ---
+ {
+  Session s; exploreIn(s,AreaId::SouthbridgeStreet);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f; // stand at Betty's
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.bettysExterior.interactionsThisVisit==1,"examining Hurricane Betty's registers an interaction");
+  require(s.ambientText.find("SAVING THE WORLD ONE BOWL AT A TIME")!=std::string::npos,"the first Betty's line carries the exact slogan");
+  require(s.ambientText.find("Square to step inside")==std::string::npos,"the exterior never promises entry");
+  // A second examine (after the first interaction finishes and the button
+  // is released) continues the sequence to the address.
+  for(int i=0;i<250;i++) s.step(idle(),15); // let the first interaction finish
+  auto talk2=idle(); talk2[0].interact=true; s.step(talk2,15);
+  require(s.bettysExterior.interactionsThisVisit==2,"a second examine continues the sequence");
+  require(s.ambientText.find("350 Southbridge")!=std::string::npos,"the second Betty's line names the address");
+  // Standing at Miss Ramen does not examine Betty's.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
+  auto talk3=idle(); talk3[0].interact=true; s.step(talk3,15);
+  require(s.bettysExterior.interactionsThisVisit==2,"examining from the diner does not advance the Betty's sequence");
+  // Back at Betty's: finish the exterior sequence (three more examines).
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
+  for(int e=0;e<3;e++) {
+   for(int i=0;i<250;i++) s.step(idle(),15);
+   auto t=idle(); t[0].interact=true; s.step(t,15);
+  }
+  require(s.bettysExterior.sequenceComplete,"five examines complete the Betty's exterior sequence");
+  // The next Square press steps inside: beat 0, the counter.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto enter=idle(); enter[0].interact=true; s.step(enter,15);
+  require(s.bettysInterior.interactionsThisVisit==1,"entering Betty's registers an interior interaction");
+  require(s.bettysExterior.interactionsThisVisit==5,"entering does not advance the exterior sequence");
+  require(s.ambientText.find("counter")!=std::string::npos,"the first interior beat names the counter");
+  // A second interior press (after the first finishes) shows the one bowl.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto menu=idle(); menu[0].interact=true; s.step(menu,15);
+  require(s.bettysInterior.interactionsThisVisit==2,"a second interior press continues the sequence");
+  require(s.ambientText.find("not ramen")!=std::string::npos,"the second interior beat names the non-ramen bowl");
+ }
  // --- Technocopia: discovery and rewards grant exactly once ---
  {
   Session s; exploreIn(s,AreaId::TechnocopiaResearch);
@@ -205,6 +245,14 @@ int main() {
   const auto tw=saveTotalityWall(s.totalityWall);
   require(s.restoreTotalityWall(tw),"RTTOTALITY restores");
   require(!s.restoreTotalityWall("RTTOTALITY 2 0\n0"),"a wrong-version Totality wall record is rejected");
+  s.beginBettysExteriorRestore(); require(s.bettysExterior.totalInteractions==0,"beginBettysExteriorRestore resets Hurricane Betty's");
+  const auto be=saveHurricaneBettysExterior(s.bettysExterior);
+  require(s.restoreBettysExterior(be),"RTBETTYS restores");
+  require(!s.restoreBettysExterior("RTBETTYS 2 0\n0"),"a wrong-version Betty's exterior record is rejected");
+  s.beginBettysInteriorRestore(); require(s.bettysInterior.totalInteractions==0,"beginBettysInteriorRestore resets the Betty's interior");
+  const auto bi=saveHurricaneBettysInterior(s.bettysInterior);
+  require(s.restoreBettysInterior(bi),"RTBETTIN restores");
+  require(!s.restoreBettysInterior("RTBETTIN 2 0\n0"),"a wrong-version Betty's interior record is rejected");
   s.beginNpcRestore(); require(s.npcs.npcs[0].rel.familiarity==0,"beginNpcRestore resets the roster");
   const auto ns=saveNpcRoster(s.npcs);
   require(s.restoreNpcs(ns),"RTNPC restores");

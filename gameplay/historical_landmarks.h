@@ -36,7 +36,7 @@ inline constexpr std::array<HistoricalLandmark,2> kHistoricalLandmarks{{
   "U.S. National Register of Historic Places ref 03001178; Miss Worcester Diner (Wikipedia). Verified 2026-11-07."},
  {"hurricane_bettys","Hurricane Betty's","Hurricane Betty's","350 Southbridge Street, Worcester, Massachusetts","contemporary",
   "Adult entertainment establishment at 350 Southbridge Street. The game's representation is an alternate-universe fictionalization; no current operating status is asserted and no real recent events are referenced.",
-  {"fictional slogan SAVING THE WORLD ONE BOWL AT A TIME","unexplained exemption from the ramen rule","fictional staff; no real employees depicted"},3,
+  {"fictional slogan SAVING THE WORLD ONE BOWL AT A TIME","unexplained exemption from the ramen rule","fictional staff; no real employees depicted","fictional exterior and interior layout"},4,
   HistoricalVerification::Fictionalized,
   "Address verified via public business listing, 2026-11-07. Operating status deliberately NOT asserted; see docs/historical_worcester.md."}
 }};

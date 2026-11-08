@@ -99,11 +99,41 @@ import it into the game.
   tests/miss_ramen_interior_tests.cpp; Session integration covers the
   gate, the entry, the first two beats, and the RTMISSIN round-trip.
   Regression 68/68 green, checksum 2739.
+- M5 (Hurricane Betty's exterior/interior) DONE 2026-11-07. The sole
+  non-ramen storefront is now examinable and enterable, on the Miss
+  Ramen M3/M4 pattern. gameplay/hurricane_bettys_exterior.h holds the
+  five exterior beats (the sign with the exact slogan SAVING THE WORLD
+  ONE BOWL AT A TIME, the 350 Southbridge Street address, the wide door,
+  the chalkboard in the window reading ONE BOWL, the door standing open),
+  one per Square examine during a visit, Turtle Boy pattern (5 steps,
+  multiplayer companion line at step 2, 240-tick interaction, per-visit
+  reset). gameplay/hurricane_bettys_interior.h holds the five interior
+  beats (step inside to the counter and chalkboard, the one-bowl menu
+  board, take a stool, order the one bowl, finish and step back
+  outside), same pattern. Entry is gated in Session on
+  bettysExterior.sequenceComplete; before that, Square still examines
+  the exterior. worldText says "Square to step inside." once the
+  exterior is complete and "Square to examine it." before. Only the
+  address and the slogan are verified facts; every other exterior and
+  interior detail is GAME FICTION, and the registry now lists
+  "fictional exterior and interior layout" among the Betty's fictional
+  changes. The house bowl is deliberately not ramen: Betty's is the one
+  place in Worcester where a bowl is something else. No reward, no
+  achievement, no quest; no current operating status asserted; no
+  reference to any real recent events, in game text or docs outside the
+  developer note at the top of this file. Persistence is RTBETTYS 1
+  (exterior) and RTBETTIN 1 (interior), wired through JNI and
+  GameActivity like RTMISSRAMEN (UNVERIFIED on device). New suites
+  tests/hurricane_bettys_exterior_tests.cpp (50 checks) and
+  tests/hurricane_bettys_interior_tests.cpp (48 checks); Session
+  integration covers the routing, the sequence, the diner-side
+  non-trigger, the gate, the entry, the first two interior beats, and
+  both RTBETTYS/RTBETTIN round-trips; world_tests covers the enterable
+  street text. Regression 74/74 green, checksum 2739.
 
 ## Not yet built
 
-M5 Hurricane
-Betty's exterior/interior, M6 local NPCs, M7 historical Easter eggs,
+M6 local NPCs, M7 historical Easter eggs,
 M8 street connectivity, M9 Worcester Common, M10 Union Station,
 M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,
 M14 additional history, M15 historical map, M16 NPC integration,

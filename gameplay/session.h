@@ -21,6 +21,8 @@
 #include "turtle_boy.h"
 #include "miss_ramen_exterior.h"
 #include "miss_ramen_interior.h"
+#include "hurricane_bettys_exterior.h"
+#include "hurricane_bettys_interior.h"
 #include "totality_wall.h"
 #include "broth_walkers.h"
 #include "worcester_npcs.h"
@@ -125,6 +127,11 @@ struct Session {
  TurtleBoy turtle{};
  MissRamenExterior missRamen{};
  MissRamenInterior missInterior{};
+ // Hurricane Betty's (Historical Worcester M5): the sole non-ramen
+ // storefront on Southbridge Street. Exterior examines until the
+ // sequence is complete; the open door then admits the party inside.
+ HurricaneBettysExterior bettysExterior{};
+ HurricaneBettysInterior bettysInterior{};
  // Totality wall (Art of Worcester M3): the Southbridge art environment.
  TotalityWall totalityWall{};
  // The Ramen Convergence (Susano M10): the seven-bowl ritual on
@@ -499,6 +506,10 @@ struct Session {
  bool restoreMissInterior(const std::string& text) { MissRamenInterior m; if(!loadMissRamenInterior(text,m)) return false; missInterior=m; return true; }
  void beginTotalityWallRestore() { totalityWall=TotalityWall{}; }
  bool restoreTotalityWall(const std::string& text) { TotalityWall m; if(!loadTotalityWall(text,m)) return false; totalityWall=m; return true; }
+ void beginBettysExteriorRestore() { bettysExterior=HurricaneBettysExterior{}; }
+ bool restoreBettysExterior(const std::string& text) { HurricaneBettysExterior m; if(!loadHurricaneBettysExterior(text,m)) return false; bettysExterior=m; return true; }
+ void beginBettysInteriorRestore() { bettysInterior=HurricaneBettysInterior{}; }
+ bool restoreBettysInterior(const std::string& text) { HurricaneBettysInterior m; if(!loadHurricaneBettysInterior(text,m)) return false; bettysInterior=m; return true; }
  void beginConvergenceRestore() { convergence=Convergence{}; }
  bool restoreConvergence(const std::string& text) { Convergence c; if(!loadConvergence(text,c)) return false; convergence=c; return true; }
  void beginBrothWalkersRestore() { brothWalkers=BrothWalkers{}; }
@@ -798,6 +809,8 @@ struct Session {
    missRamen.stepInteraction();
    missInterior.stepInteraction();
    totalityWall.stepInteraction();
+   bettysExterior.stepInteraction();
+   bettysInterior.stepInteraction();
    convergence.stepInteraction();
    // Broth Walkers step with exploration. Leaving the event district
    // resolves the encounter offscreen; entering an eligible district
@@ -932,6 +945,22 @@ struct Session {
     if(world.area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i)) {
      totalityWall.interact(static_cast<int>(i),world.visits[7],presence);
      ambientText=totalityWall.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Hurricane Betty's (Historical Worcester M5): Square near the
+    // storefront examines the outside until the exterior sequence is
+    // complete; the open door then admits the party to the interior,
+    // one beat per press. The interior is game fiction (counter,
+    // stools, chalkboard, cook, the one house bowl); only the address
+    // and the slogan are verified facts. The house bowl is not ramen.
+    if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i)) {
+     if(bettysExterior.sequenceComplete) {
+      bettysInterior.interact(static_cast<int>(i),world.visits[7],presence);
+      ambientText=bettysInterior.text(presence); ambientTextTicks=240;
+     } else {
+      bettysExterior.interact(static_cast<int>(i),world.visits[7],presence);
+      ambientText=bettysExterior.text(presence); ambientTextTicks=240;
+     }
      world.requireRelease(); return;
     }
     // Broth Walkers (Dead City filming-location encounter): Square near
