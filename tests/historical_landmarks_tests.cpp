@@ -8,7 +8,7 @@ void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"histor
 int main() {
  using namespace ramen;
  require(validHistoricalRegistry(),"the historical fact registry is valid");
- require(kHistoricalLandmarkCount==12,"twelve historical landmarks are registered (Miss Ramen, Hurricane Betty's, eight M7 eggs, Worcester Common, Union Station)");
+ require(kHistoricalLandmarkCount==13,"thirteen historical landmarks are registered (Miss Ramen, Hurricane Betty's, eight M7 eggs, Worcester Common, Union Station, Mechanics Hall)");
  const auto* diner=historicalLandmarkById("miss_worcester_diner");
  require(diner!=nullptr,"Miss Ramen is in the registry");
  require(std::string(diner->realName)=="Miss Worcester Diner" && std::string(diner->fictionalName)=="Miss Ramen","the diner keeps its real name in the fact record and Miss Ramen in the game");

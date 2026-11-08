@@ -26,6 +26,7 @@
 #include "totality_wall.h"
 #include "worcester_common.h"
 #include "union_station.h"
+#include "mechanics_hall.h"
 #include "historical_easter_eggs.h"
 #include "southbridge_npcs.h"
 #include "broth_walkers.h"
@@ -144,6 +145,9 @@ struct Session {
  // Union Station (Historical Worcester M10): the 1911 railroad station,
  // examined from Portland Street's east side north.
  UnionStation unionStation{};
+ // Mechanics Hall (Historical Worcester M11): the 1857 concert hall,
+ // examined from Worcester Common's north-center-east.
+ MechanicsHall mechanicsHall{};
  // Historical Easter eggs (Historical Worcester M7): eight plaques and
  // markers in the existing districts, each carrying one verified fact.
  // Discovery persists (RTHISTEGG 1); rereads say so.
@@ -528,6 +532,8 @@ struct Session {
  bool restoreWorcesterCommon(const std::string& text) { WorcesterCommon m; if(!loadWorcesterCommon(text,m)) return false; worcesterCommon=m; return true; }
  void beginUnionStationRestore() { unionStation=UnionStation{}; }
  bool restoreUnionStation(const std::string& text) { UnionStation m; if(!loadUnionStation(text,m)) return false; unionStation=m; return true; }
+ void beginMechanicsHallRestore() { mechanicsHall=MechanicsHall{}; }
+ bool restoreMechanicsHall(const std::string& text) { MechanicsHall m; if(!loadMechanicsHall(text,m)) return false; mechanicsHall=m; return true; }
  void beginHistoricalEasterEggsRestore() { easterEggs=HistoricalEasterEggs{}; }
  bool restoreHistoricalEasterEggs(const std::string& text) { HistoricalEasterEggs m; if(!loadHistoricalEasterEggs(text,m)) return false; easterEggs=m; return true; }
  void beginBettysExteriorRestore() { bettysExterior=HurricaneBettysExterior{}; }
@@ -850,6 +856,7 @@ struct Session {
    totalityWall.stepInteraction();
    worcesterCommon.stepInteraction();
    unionStation.stepInteraction();
+   mechanicsHall.stepInteraction();
    easterEggs.stepInteraction();
    bettysExterior.stepInteraction();
    bettysInterior.stepInteraction();
@@ -986,6 +993,21 @@ struct Session {
     if(world.area==AreaId::WorcesterCommon && worcesterCommon.nearCommon(world.walkers,i) && !world.nearGate(i)) {
      worcesterCommon.interact(static_cast<int>(i),world.visits[3],presence);
      ambientText=worcesterCommon.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Mechanics Hall (Historical Worcester M11): Square on Worcester
+    // Common's north-center-east examines the 1857 concert hall, one
+    // verified fact per press. The Convergence circle sits 3.0 away and
+    // routes before the landmarks; the 1850 convention marker sits 4.0
+    // away and the Burnside plaque 3.0 away, so the fixed landmarks
+    // route before the eggs; Turtle Boy sits 2.83 away and routes first
+    // at the statue. The Common has no north gate and the nearest gate,
+    // east (6.5,0), sits 4.92 away, well outside the trigger, so no
+    // gate conflict exists; the M2 gate guard is kept for consistency
+    // with the other landmarks.
+    if(world.area==AreaId::WorcesterCommon && world.nearMechanicsHall(i) && !world.nearGate(i)) {
+     mechanicsHall.interact(static_cast<int>(i),world.visits[3],presence);
+     ambientText=mechanicsHall.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     // Miss Ramen (Historical Worcester M3/M4): Square near the diner

@@ -28,7 +28,7 @@ struct HistoricalLandmark {
  HistoricalVerification verification;
  const char* source;
 };
-inline constexpr std::array<HistoricalLandmark,12> kHistoricalLandmarks{{
+inline constexpr std::array<HistoricalLandmark,13> kHistoricalLandmarks{{
  {"miss_worcester_diner","Miss Worcester Diner","Miss Ramen","302 Southbridge Street, Worcester, Massachusetts","mid_20th_century",
   "Built in 1948 by the Worcester Lunch Car Company as diner #812, delivered June 14, 1948; listed on the National Register of Historic Places in 2003; the company used it as a showroom diner across the street from its factory.",
   {"serves ramen","fictional staff and menu","fictional interior layout","in-game name Miss Ramen"},4,
@@ -110,9 +110,22 @@ inline constexpr std::array<HistoricalLandmark,12> kHistoricalLandmarks{{
   "Union Station opened June 4, 1911, replacing an 1875 station known for its 212-foot clock tower; designed by Philadelphia architects Watson & Huckel in French Renaissance Revival style for the Boston and Albany Railroad, also serving the New York, New Haven and Hartford and Boston and Maine railroads, whose names are engraved in marble above the entrance. Its twin 175-foot towers were removed in 1926 after train vibration weakened them and were rebuilt during the restoration in steel sheathed in fiberglass. The station was abandoned in the 1970s, listed on the National Register of Historic Places in 1980, and restored for $32 million by the Worcester Redevelopment Authority, reopening to passengers in July 2000. The Grand Hall keeps its elliptical stained-glass ceiling, marble floor and columns, and mahogany trim; when completed the station was called the most beautiful building in Massachusetts.",
   {"condensed placement on a Portland Street examine","in-game examine text paraphrases the verified fact"},2,
   HistoricalVerification::SourceVerified,
-  "Great American Stations; SAH Archipedia; Wikipedia (Union Station, Worcester, Massachusetts); Lost New England. Verified 2026-11-08."}
+  "Great American Stations; SAH Archipedia; Wikipedia (Union Station, Worcester, Massachusetts); Lost New England. Verified 2026-11-08."},
+ // Mechanics Hall (Historical Worcester M11): the 1857 concert hall,
+ // examined from Worcester Common's north-center-east. Every fact below
+ // was verified by web search 2026-11-08; the in-game examine text
+ // paraphrases the fact. The year of the National Register listing is
+ // deliberately not asserted: sources confirm the listing but the year
+ // was not verified for this run. The hall is listed on the National
+ // Register of Historic Places; the entry records the building and its
+ // history, not a current operating status.
+ {"mechanics_hall","Mechanics Hall","Mechanics Hall","321 Main Street, Worcester, Massachusetts","antebellum",
+  "Mechanics Hall was dedicated March 19, 1857, built by the Worcester County Mechanics Association, founded in 1842; ground was broken in July 1855 and the cornerstone laid September 3, 1855. Designed by architect Elbridge Boyden in Renaissance Revival style, its Great Hall sits on the third floor, its acoustics so clear that audiences heard speakers and music distinctly without amplification; architectural historians have judged it the nation's finest pre-Civil War concert hall. The Hook Organ, built in 1864 by E. & G.G. Hook of Boston, has 52 stops and 3,504 pipes and is the oldest unaltered four-keyboard organ in the Western Hemisphere still at its installation site. The hall drew speakers from Charles Dickens to Susan B. Anthony and performers from Enrico Caruso to Ella Fitzgerald, and has been home to the Worcester Music Festival since 1859, the nation's oldest music festival. It stands at 321 Main Street, was restored in 1977 and reopened December 4, 1977, and is listed on the National Register of Historic Places.",
+  {"condensed placement on a Worcester Common examine","in-game examine text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "National Park Service (Teaching with Historic Places); Mechanics Hall (mechanicshall.org); Wikipedia (Mechanics Hall, Worcester, Massachusetts); Worcester Telegram & Gazette. Verified 2026-11-08."}
 }};
-inline constexpr int kHistoricalLandmarkCount=12;
+inline constexpr int kHistoricalLandmarkCount=13;
 // The ramen rule (Part II): every commercial storefront sells ramen
 // except Hurricane Betty's, the sole exempt establishment.
 inline bool landmarkExemptFromRamenRule(const char* id) {

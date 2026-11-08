@@ -290,10 +290,52 @@ import it into the game.
   station spot and the street text. Regression 79/79 green, checksum
   2739.
 
+- M11 (Mechanics Hall) DONE 2026-11-08. The 1857 concert hall is
+  examinable from Worcester Common's north-center-east (2,-2), on the
+  Main Street side of the Common next to City Hall, on the Totality
+  Wall pattern: five beats, one verified fact per press, 240-tick
+  interaction, per-visit reset, multiplayer companion line, no reward, no
+  achievement, no quest. The beats: dedicated March 19, 1857, built by
+  the Worcester County Mechanics Association (founded 1842), ground
+  broken July 1855, cornerstone laid September 3, 1855; designed by
+  Elbridge Boyden in Renaissance Revival style, its Great Hall on the
+  third floor with acoustics so clear that audiences heard speakers and
+  music distinctly without amplification, judged the nation's finest
+  pre-Civil War concert hall; the Hook Organ, built in 1864 by E. & G.G.
+  Hook of Boston, 52 stops and 3,504 pipes, the oldest unaltered
+  four-keyboard organ in the Western Hemisphere still at its installation
+  site; speakers from Charles Dickens to Susan B. Anthony and performers
+  from Enrico Caruso to Ella Fitzgerald, and home to the Worcester Music
+  Festival since 1859, the nation's oldest music festival; 321 Main
+  Street, restored in 1977 and reopened December 4, 1977, listed on the
+  National Register of Historic Places. All five facts are verified in
+  the registry (new entry "mechanics_hall", registry now 13 entries;
+  sources: National Park Service, mechanicshall.org, Wikipedia, Worcester
+  Telegram & Gazette; verified 2026-11-08). One fact is deliberately
+  under-claimed: the year of the National Register listing is not
+  asserted, because sources confirm the listing but the year was not
+  verified for this run. The hall sits 4.0 from the 1850 convention
+  marker and 3.0 from the Burnside Fountain plaque, so the fixed
+  landmarks route before the eggs; Turtle Boy sits 2.83 away and routes
+  first at the statue; the Convergence circle sits 3.0 away and routes
+  before the landmarks. The Common has no north gate and the nearest
+  gate, east (6.5,0), sits 4.92 away, well outside the trigger, so no
+  gate conflict exists; the M2 gate guard is kept for consistency with
+  the other landmarks. (An earlier draft of this entry wrongly placed a
+  north cross gate at (0,-3.8) on the Common; that gate belongs to Kelley
+  Square's north edge, not the Common. The error was caught by reading
+  the area definitions before the push.) Persistence RTMECH 1, JNI trio
+  + GameActivity key mechanicsHall wired in both persist paths
+  (UNVERIFIED on device; CRLF preserved via byte-level edit script
+  /tmp/mech_jni_edit.py). New suite tests/mechanics_hall_tests.cpp
+  (60 checks); Session integration covers the first two beats, the
+  Convention marker precedence, the Turtle Boy precedence, and the
+  RTMECH round-trip; world_tests covers the hall spot and the street
+  text. Regression 80/80 green, checksum 2739.
+
 ## Not yet built
 
-M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,
-M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,
+M12 Blackstone Canal, M13 Bancroft Tower,
 M14 additional history, M15 historical map, M16 NPC integration,
 M17 Android build (blocked: no toolchain on this VM, Boss's hand),
 M18 regression, M19 visual validation, M20 local recognition testing

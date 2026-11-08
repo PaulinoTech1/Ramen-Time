@@ -209,6 +209,35 @@ int main() {
   require(g.world.area==AreaId::Market,"a press at the station east gate travels to Market");
   require(g.unionStation.interactionsThisVisit==0,"the gate press did not examine the station");
  }
+ // --- Mechanics Hall: the 1857 concert hall (Historical M11) ---
+ {
+  Session s; exploreIn(s,AreaId::WorcesterCommon);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=2.f; s.world.walkers[0].z=-2.f; // stand at the hall
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.mechanicsHall.interactionsThisVisit==1,"examining the hall registers a Mechanics Hall interaction");
+  require(s.easterEggs.foundCount()==0,"the hall examine does not read a plaque");
+  require(s.ambientText.find("March 19, 1857")!=std::string::npos,"the first hall beat names the March 19, 1857 dedication");
+  // A second press (after the first finishes) names Elbridge Boyden.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto boyden=idle(); boyden[0].interact=true; s.step(boyden,15);
+  require(s.mechanicsHall.interactionsThisVisit==2,"a second hall press continues the sequence");
+  require(s.ambientText.find("Boyden")!=std::string::npos && s.ambientText.find("Renaissance")!=std::string::npos,"the second hall beat names Boyden and the Renaissance style");
+  // Standing at the Convention marker reads the plaque, not the hall.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=-2.f; s.world.walkers[0].z=-2.f;
+  auto marker=idle(); marker[0].interact=true; s.step(marker,15);
+  require(s.mechanicsHall.interactionsThisVisit==2,"a press at the convention marker does not examine the hall");
+  require(s.easterEggs.foundCount()==1,"the marker press reads the 1850 convention plaque");
+  // A press between Turtle Boy and the hall examines Turtle Boy first:
+  // the statue (0,0) sits 2.83 from the hall and routes first.
+  Session t; exploreIn(t,AreaId::WorcesterCommon);
+  auto ti=idle(); t.step(ti,15); // clear the post-enter input hold
+  t.world.walkers[0].x=1.f; t.world.walkers[0].z=-1.f;
+  auto statue=idle(); statue[0].interact=true; t.step(statue,15);
+  require(t.mechanicsHall.interactionsThisVisit==0,"a press at Turtle Boy does not examine the hall");
+  require(t.turtle.interactionsThisVisit==1,"the statue press examines Turtle Boy");
+ }
  // --- Historical Easter eggs: plaques in the existing districts (Historical M7) ---
  {
   Session s; exploreIn(s,AreaId::Market);
@@ -355,6 +384,10 @@ int main() {
   const auto us=saveUnionStation(s.unionStation);
   require(s.restoreUnionStation(us),"RTUNION restores");
   require(!s.restoreUnionStation("RTUNION 2 0\n0"),"a wrong-version station record is rejected");
+  s.beginMechanicsHallRestore(); require(s.mechanicsHall.totalInteractions==0,"beginMechanicsHallRestore resets the hall");
+  const auto mh=saveMechanicsHall(s.mechanicsHall);
+  require(s.restoreMechanicsHall(mh),"RTMECH restores");
+  require(!s.restoreMechanicsHall("RTMECH 2 0\n0"),"a wrong-version hall record is rejected");
   s.beginHistoricalEasterEggsRestore(); require(s.easterEggs.foundCount()==0,"beginHistoricalEasterEggsRestore resets the field guide");
   const auto eg=saveHistoricalEasterEggs(s.easterEggs);
   require(s.restoreHistoricalEasterEggs(eg),"RTHISTEGG restores");
