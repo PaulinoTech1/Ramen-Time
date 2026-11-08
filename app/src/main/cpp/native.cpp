@@ -839,6 +839,13 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreTotalityWall(JNIEnv* env,jobject,jbyteArray data) {
  if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreTotalityWall(text);
 }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginWorcesterCommonRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginWorcesterCommonRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveWorcesterCommon(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveWorcesterCommon(session.worcesterCommon); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreWorcesterCommon(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreWorcesterCommon(text);
+}
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginHistoricalEasterEggsRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginHistoricalEasterEggsRestore(); }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveHistoricalEasterEggs(JNIEnv* env,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveHistoricalEasterEggs(session.easterEggs); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;

@@ -24,6 +24,7 @@
 #include "hurricane_bettys_exterior.h"
 #include "hurricane_bettys_interior.h"
 #include "totality_wall.h"
+#include "worcester_common.h"
 #include "historical_easter_eggs.h"
 #include "southbridge_npcs.h"
 #include "broth_walkers.h"
@@ -136,6 +137,9 @@ struct Session {
  HurricaneBettysInterior bettysInterior{};
  // Totality wall (Art of Worcester M3): the Southbridge art environment.
  TotalityWall totalityWall{};
+ // Worcester Common (Historical Worcester M9): the city's oldest public
+ // green, examined from the City Hall steps on the west side of the Common.
+ WorcesterCommon worcesterCommon{};
  // Historical Easter eggs (Historical Worcester M7): eight plaques and
  // markers in the existing districts, each carrying one verified fact.
  // Discovery persists (RTHISTEGG 1); rereads say so.
@@ -516,6 +520,8 @@ struct Session {
  bool restoreMissInterior(const std::string& text) { MissRamenInterior m; if(!loadMissRamenInterior(text,m)) return false; missInterior=m; return true; }
  void beginTotalityWallRestore() { totalityWall=TotalityWall{}; }
  bool restoreTotalityWall(const std::string& text) { TotalityWall m; if(!loadTotalityWall(text,m)) return false; totalityWall=m; return true; }
+ void beginWorcesterCommonRestore() { worcesterCommon=WorcesterCommon{}; }
+ bool restoreWorcesterCommon(const std::string& text) { WorcesterCommon m; if(!loadWorcesterCommon(text,m)) return false; worcesterCommon=m; return true; }
  void beginHistoricalEasterEggsRestore() { easterEggs=HistoricalEasterEggs{}; }
  bool restoreHistoricalEasterEggs(const std::string& text) { HistoricalEasterEggs m; if(!loadHistoricalEasterEggs(text,m)) return false; easterEggs=m; return true; }
  void beginBettysExteriorRestore() { bettysExterior=HurricaneBettysExterior{}; }
@@ -836,6 +842,7 @@ struct Session {
    missRamen.stepInteraction();
    missInterior.stepInteraction();
    totalityWall.stepInteraction();
+   worcesterCommon.stepInteraction();
    easterEggs.stepInteraction();
    bettysExterior.stepInteraction();
    bettysInterior.stepInteraction();
@@ -950,6 +957,17 @@ struct Session {
     if(world.area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) {
      turtle.interact(static_cast<int>(i),world.visits[3],presence);
      ambientText=turtle.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Worcester Common (Historical Worcester M9): Square at the City Hall
+    // steps examines the Common, one verified fact per press. Boss
+    // triggers and the Convergence route first, so a press at the (-5,0)
+    // midpoint challenges the Truffle Tyrant; the west gate (-6.5,0) sits
+    // 2.5 from the steps, so the M2 gate rule guards this branch exactly
+    // as the Totality wall does.
+    if(world.area==AreaId::WorcesterCommon && worcesterCommon.nearCommon(world.walkers,i) && !world.nearGate(i)) {
+     worcesterCommon.interact(static_cast<int>(i),world.visits[3],presence);
+     ambientText=worcesterCommon.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     // Miss Ramen (Historical Worcester M3/M4): Square near the diner

@@ -24,11 +24,14 @@ struct EasterEggDef {
 // The eight eggs, in field-guide order. Positions are clear of the
 // fixed radius-2 triggers in their area (boss houses, Turtle Boy, Miss
 // Ramen, Betty's, the Totality wall, the Convergence circle, the Golden
-// rematch) and of the fixed roster NPCs: the closest approaches are the
-// fountain plaque 2.24 from Turtle Boy, the valentine plaque 2.83 from
-// Silas, and the three-decker marker 2.83 from Ana and Ben. The Canal
-// marker sits at (0,-2) because Priya stands at (0,2). The Stuggle
-// Brother wanders Kelley Square, so the egg routes before him.
+// rematch, the Common examine) and of the fixed roster NPCs: the closest
+// approaches are the fountain plaque 2.24 from Turtle Boy, the valentine
+// plaque 2.83 from Silas, and the three-decker marker 2.83 from Ana and
+// Ben. The Canal marker sits at (0,-2) because Priya stands at (0,2).
+// The 1850 convention marker sits 3.0 from the Common examine at (-5,-2);
+// the fixed landmarks route before the eggs, so a press between them
+// examines the Common. The Stuggle Brother wanders Kelley Square, so the
+// egg routes before him.
 inline constexpr std::array<EasterEggDef,8> kHistoricalEasterEggs{{
  {EasterEggId::Smiley,"smiley","smiley_face",AreaId::Market,0.f,2.f,"Smiley face plaque"},
  {EasterEggId::Valentines,"valentines","howland_valentines",AreaId::Market,3.f,2.f,"Valentine card plaque"},

@@ -114,6 +114,14 @@ int main() {
  require(commonText.find("1850 convention marker")!=std::string::npos && commonText.find("Burnside Fountain plaque")!=std::string::npos && commonText.find("Elm Park marker")!=std::string::npos,"Common text names the convention, fountain, and Elm Park markers");
  const auto commonEggsFound=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,140);
  require(commonEggsFound.find("1850 convention marker")==std::string::npos && commonEggsFound.find("Burnside Fountain plaque")==std::string::npos && commonEggsFound.find("Elm Park marker")==std::string::npos && commonEggsFound.find("in the field guide")!=std::string::npos,"found Common markers leave the street text");
+ // Worcester Common itself (M9): examined from the City Hall steps on
+ // the west side north, clear of Turtle Boy, the glass garden, the
+ // truffle house, and the Convergence circle.
+ require(commonText.find("City Hall steps")!=std::string::npos && commonText.find("since 1669")!=std::string::npos && commonText.find("Square to examine it.")!=std::string::npos,"Common text names the City Hall steps and the 1669 green");
+ w.walkers[0]={-5.f,-2.f}; require(w.nearWorcesterCommon(0) && !w.nearTruffleHouse(0) && !w.nearConvergenceCircle(0),"the City Hall steps are the Common examine spot");
+ w.walkers[0]={-5.f,2.f}; require(w.nearTruffleHouse(0) && !w.nearWorcesterCommon(0),"the truffle house side is not the Common examine");
+ w.walkers[0]={5.f,-2.f}; require(w.nearConvergenceCircle(0) && !w.nearWorcesterCommon(0),"the Convergence circle side is not the Common examine");
+ w.walkers[0]={0.f,0.f}; require(!w.nearWorcesterCommon(0),"Turtle Boy at the center is not the Common examine");
  walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::NorwichStreet && w.visited==415 && w.visits[8]==1,"Common returns west to Norwich Street with persistent visit");
  const auto norwichText=worldText(w,15);
  require(norwichText.find("Norwich Street")!=std::string::npos && norwichText.find("Dead City")!=std::string::npos,"Norwich text names the street and the filming history");

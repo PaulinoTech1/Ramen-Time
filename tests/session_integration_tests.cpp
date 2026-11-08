@@ -149,6 +149,36 @@ int main() {
   require(s.totalityWall.interactionsThisVisit==2,"examining from the diner does not advance the wall sequence");
   require(s.missRamen.interactionsThisVisit==1,"the diner press examines the exterior");
  }
+ // --- Worcester Common: the city's oldest public green (Historical M9) ---
+ {
+  Session s; exploreIn(s,AreaId::WorcesterCommon);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the City Hall steps
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.worcesterCommon.interactionsThisVisit==1,"examining the Common registers a Common interaction");
+  require(s.turtle.totalInteractions==0,"the Common examine does not advance Turtle Boy");
+  require(s.easterEggs.foundCount()==0,"the Common examine does not read a plaque");
+  require(s.ambientText.find("1669")!=std::string::npos,"the first Common beat names 1669");
+  // A second press (after the first finishes) names the brass-star reading.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto star=idle(); star[0].interact=true; s.step(star,15);
+  require(s.worcesterCommon.interactionsThisVisit==2,"a second Common press continues the sequence");
+  require(s.ambientText.find("July 14, 1776")!=std::string::npos && s.ambientText.find("Isaiah Thomas")!=std::string::npos,"the second Common beat names the brass-star reading");
+  // Standing at the truffle house challenges the Tyrant, not the Common.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=2.f;
+  auto truffle=idle(); truffle[0].interact=true; s.step(truffle,15);
+  require(s.worcesterCommon.interactionsThisVisit==2,"a press at the truffle house does not examine the Common");
+  require(s.regional.has_value(),"the truffle press starts the Tyrant fight");
+  // A press at the west gate travels west instead of examining the Common:
+  // the gate (-6.5,0) sits 2.5 from the steps, inside the trigger's reach.
+  Session g; exploreIn(g,AreaId::WorcesterCommon);
+  auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
+  g.world.walkers[0].x=-6.f; g.world.walkers[0].z=-0.5f; g.world.gateCooldown=0;
+  auto gate=idle(); gate[0].interact=true; g.step(gate,15);
+  require(g.world.area==AreaId::NorwichStreet,"a press at the Common west gate travels to Norwich Street");
+  require(g.worcesterCommon.interactionsThisVisit==0,"the gate press did not examine the Common");
+ }
  // --- Historical Easter eggs: plaques in the existing districts (Historical M7) ---
  {
   Session s; exploreIn(s,AreaId::Market);
@@ -287,6 +317,10 @@ int main() {
   const auto tw=saveTotalityWall(s.totalityWall);
   require(s.restoreTotalityWall(tw),"RTTOTALITY restores");
   require(!s.restoreTotalityWall("RTTOTALITY 2 0\n0"),"a wrong-version Totality wall record is rejected");
+  s.beginWorcesterCommonRestore(); require(s.worcesterCommon.totalInteractions==0,"beginWorcesterCommonRestore resets the Common");
+  const auto wc=saveWorcesterCommon(s.worcesterCommon);
+  require(s.restoreWorcesterCommon(wc),"RTCOMMON restores");
+  require(!s.restoreWorcesterCommon("RTCOMMON 2 0\n0"),"a wrong-version Common record is rejected");
   s.beginHistoricalEasterEggsRestore(); require(s.easterEggs.foundCount()==0,"beginHistoricalEasterEggsRestore resets the field guide");
   const auto eg=saveHistoricalEasterEggs(s.easterEggs);
   require(s.restoreHistoricalEasterEggs(eg),"RTHISTEGG restores");

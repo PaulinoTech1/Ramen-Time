@@ -8,7 +8,7 @@ void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"histor
 int main() {
  using namespace ramen;
  require(validHistoricalRegistry(),"the historical fact registry is valid");
- require(kHistoricalLandmarkCount==10,"ten historical landmarks are registered (Miss Ramen, Hurricane Betty's, eight M7 eggs)");
+ require(kHistoricalLandmarkCount==11,"eleven historical landmarks are registered (Miss Ramen, Hurricane Betty's, eight M7 eggs, Worcester Common)");
  const auto* diner=historicalLandmarkById("miss_worcester_diner");
  require(diner!=nullptr,"Miss Ramen is in the registry");
  require(std::string(diner->realName)=="Miss Worcester Diner" && std::string(diner->fictionalName)=="Miss Ramen","the diner keeps its real name in the fact record and Miss Ramen in the game");
@@ -38,6 +38,14 @@ int main() {
   require(std::string(egg->fact).find(ef.needle)!=std::string::npos,"every M7 egg fact carries its dated detail");
   require(!landmarkExemptFromRamenRule(ef.id),"no egg is exempt from the ramen rule");
  }
+ // Worcester Common itself (M9): one entry for the green, source-verified,
+ // carrying every dated fact the examine sequence paraphrases.
+ const auto* common=historicalLandmarkById("worcester_common");
+ require(common!=nullptr,"Worcester Common is in the registry");
+ require(common->verification==HistoricalVerification::SourceVerified,"the Common facts are source-verified");
+ require(std::string(common->fact).find("1669")!=std::string::npos && std::string(common->fact).find("July 14, 1776")!=std::string::npos && std::string(common->fact).find("Isaiah Thomas")!=std::string::npos,"the Common fact carries 1669 and the July 14, 1776 reading");
+ require(std::string(common->fact).find("1896")!=std::string::npos && std::string(common->fact).find("November 30, 2012")!=std::string::npos,"the Common fact carries City Hall 1896 and the Oval's first skate");
+ require(!landmarkExemptFromRamenRule("worcester_common"),"the Common is not exempt from the ramen rule");
  for(const auto& l:kHistoricalLandmarks) {
   require(std::string(l.fact).find("currently operating")==std::string::npos && std::string(l.fact).find("open now")==std::string::npos,"no fact asserts a current operating status");
   require(l.fictionalChangeCount>0,"every landmark records what the game changed");

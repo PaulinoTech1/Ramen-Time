@@ -28,7 +28,7 @@ struct HistoricalLandmark {
  HistoricalVerification verification;
  const char* source;
 };
-inline constexpr std::array<HistoricalLandmark,10> kHistoricalLandmarks{{
+inline constexpr std::array<HistoricalLandmark,11> kHistoricalLandmarks{{
  {"miss_worcester_diner","Miss Worcester Diner","Miss Ramen","302 Southbridge Street, Worcester, Massachusetts","mid_20th_century",
   "Built in 1948 by the Worcester Lunch Car Company as diner #812, delivered June 14, 1948; listed on the National Register of Historic Places in 2003; the company used it as a showroom diner across the street from its factory.",
   {"serves ramen","fictional staff and menu","fictional interior layout","in-game name Miss Ramen"},4,
@@ -84,9 +84,20 @@ inline constexpr std::array<HistoricalLandmark,10> kHistoricalLandmarks{{
   "Elm Park's original 27 acres were deeded to the City of Worcester on March 17 and 20, 1854, by Levi Lincoln and John Hammond for $11,257, one of the first purchases of land for a public park in the United States. The park was added to the National Register of Historic Places in 1970.",
   {"condensed placement on a Common marker","in-game marker text paraphrases the verified fact"},2,
   HistoricalVerification::SourceVerified,
-  "City of Worcester; Wikipedia (Elm Park). Verified 2026-11-07."}
+  "City of Worcester; Wikipedia (Elm Park). Verified 2026-11-07."},
+ // Worcester Common itself (Historical Worcester M9): the city's oldest
+ // public green, examined from the City Hall steps. Every fact below was
+ // verified by web search 2026-11-08; the in-game examine text paraphrases
+ // the fact. The Common is listed on the National Register of Historic
+ // Places; the entry records the green and its civic buildings, not a
+ // current operating status.
+ {"worcester_common","Worcester Common (City Hall Common)","Worcester Common","Worcester Common, Worcester, Massachusetts","colonial",
+  "Worcester Common was established in 1669 as a common open space; originally 20 acres, 4.4 acres remain today, the city's oldest publicly accessible green space, listed on the National Register of Historic Places. On July 14, 1776, Isaiah Thomas read the Declaration of Independence here, the first public reading in New England; a brass star on the sidewalk in front of City Hall marks the spot. City Hall stands on the western end, its cornerstone laid in 1896, on the site of the meeting house built in 1719 where the first town meeting was held in 1722. The reflecting pool along the park's northern boundary was removed and replaced by the Worcester Common Oval, 12,000 square feet of ice first skated on November 30, 2012. The Common holds the Soldiers' Memorial, the World War II Memorial, and the Southeast Asia War Memorial, the most memorials per acre of any Worcester park; the Southwest Asia War Memorial designated in 1993 is the official State monument for the veterans of that war.",
+  {"condensed placement on the City Hall steps","in-game examine text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "City of Worcester (City Hall Common); Park Spirit Worcester; Athletic Business. Verified 2026-11-08."}
 }};
-inline constexpr int kHistoricalLandmarkCount=10;
+inline constexpr int kHistoricalLandmarkCount=11;
 // The ramen rule (Part II): every commercial storefront sells ramen
 // except Hurricane Betty's, the sole exempt establishment.
 inline bool landmarkExemptFromRamenRule(const char* id) {

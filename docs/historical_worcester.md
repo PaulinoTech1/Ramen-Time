@@ -223,9 +223,40 @@ import it into the game.
   routes updated to the shorter paths. Regression 77/77 green,
   checksum 2739 (unchanged).
 
+- M9 (Worcester Common) DONE 2026-11-08. The Common itself is examinable
+  from the City Hall steps on the west side north (-5,-2), on the
+  Totality Wall pattern: five beats, one verified fact per press, 240-tick
+  interaction, per-visit reset, multiplayer companion line, no reward, no
+  achievement, no quest. The beats: the green established 1669, 20 acres
+  then and 4.4 now; the brass star, July 14, 1776, Isaiah Thomas reading
+  the Declaration of Independence, the first public reading in New
+  England; City Hall, cornerstone 1896 on the western end, on the site of
+  the 1719 meeting house where the first town meeting was held in 1722;
+  the Oval, the reflecting pool removed and replaced by 12,000 square
+  feet of ice first skated November 30, 2012; three war memorials, the
+  most per acre of any Worcester park, plus the Southwest Asia War
+  Memorial designated in 1993, the official State monument for the
+  veterans of that war. All five facts are verified in the registry (new
+  entry "worcester_common", registry now 11 entries; sources: City of
+  Worcester City Hall Common page, Park Spirit Worcester, Athletic
+  Business; verified 2026-11-08). The steps sit 4.0 from the truffle
+  house (-5,2), so the boss trigger routes first and a press at the
+  (-5,0) midpoint challenges the Tyrant; the west gate (-6.5,0) sits 2.5
+  away, so Session guards the branch with the M2 gate rule exactly as
+  the Totality wall does. The 1850 convention marker sits 3.0 from the
+  steps; the fixed landmarks route before the eggs, so a press between
+  them examines the Common. Persistence RTCOMMON 1, JNI trio +
+  GameActivity key worcesterCommon wired in both persist paths
+  (UNVERIFIED on device; CRLF preserved via byte-level edit script
+  /tmp/common_jni_edit.py). New suite tests/worcester_common_tests.cpp
+  (56 checks); Session integration covers the first two beats, the
+  Truffle Tyrant precedence, the west-gate travel guard, and the
+  RTCOMMON round-trip; world_tests covers the steps spot and the street
+  text. Regression 78/78 green, checksum 2739.
+
 ## Not yet built
 
-M9 Worcester Common, M10 Union Station,
+M10 Union Station,
 M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,
 M14 additional history, M15 historical map, M16 NPC integration,
 M17 Android build (blocked: no toolchain on this VM, Boss's hand),
