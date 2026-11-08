@@ -97,6 +97,10 @@ struct BrineMatriarch {
  }
  bool ventPanelAt(float,float) { return false; }
  bool suctionActive() const { return state==BossState::Execute && attack==BrineAttack::UndertowSpoon; }
+ // Egg hooks (PIG-01): this boss takes no egg modifiers and
+ // ignores egg hits; only the Chashu Emperor uses them.
+ int eggDamageTaken(int d,bool) const { return d; }
+ void onEggHit(bool) {}
  void defeat() { state=BossState::Defeated; impact=false; scoopArmed=false; }
  bool stuns() const { return state==BossState::Execute && attack==BrineAttack::FloatingIslands; }
  bool poisons() const { return false; }

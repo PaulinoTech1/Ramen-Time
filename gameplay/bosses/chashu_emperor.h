@@ -12,6 +12,23 @@
 //   ROLLING ROAST: the Emperor rolls toward the target's marked spot
 //     at 0.12/tick during the 90-tick execution. Contact hits once
 //     (25 damage). Counterplay: stay off the roll line.
+// PIG-01 (Three Boars of the Zodiac): the Fire Boar, 丁亥 hinoto-i,
+// Yin Fire Boar, the 24th combination of the sixty-year cycle (2007).
+// The combination is verified tradition; the Emperor himself and his
+// fire powers are original invention (see docs/three_boars.md). His
+// difficulty is mechanics-first: a HEAT gauge (0-3) with four states,
+// Simmer / Warm / Boil / Overheat. Heat rises by 1 every time an attack
+// completes, and only a fully-charged egg cools him (1 heat per charged
+// hit; uncharged eggs never cool). As the heat rises his attacks come
+// faster: the Impact bursts earlier (30 -> 25 -> 20 -> 15), the Render
+// widens sooner (120 -> 90 -> 60 -> 30 ticks to full width), the Roast
+// rolls faster (0.12 -> 0.15 -> 0.18 -> 0.21). At Overheat he vents:
+// eggs deal +50% damage, the payoff for letting him run hot (or for
+// surviving the fastest attacks). Damage numbers never change with
+// heat, the solo HP stays 550, and he still never stuns, poisons, or
+// grabs: no one-shot, no stun chain, no long invulnerability. The
+// player controls the pace: charge eggs to keep him cool and safe, or
+// let him overheat and burn him down in the vent window.
 // The boss is a deterministic timer state machine on the Golden Chicken
 // pattern (Approach / Telegraph / Execute / Recovery / Defeated), with a
 // fixed LCG seed so host tests can replay exact encounters. Timings come
@@ -26,6 +43,8 @@
 #include "golden_chicken.h" // BossState, CombatantView
 namespace ramen {
 enum class ChashuAttack { BraisedImpact, FatRender, RollingRoast };
+// Heat states (PIG-01). The value IS the heat level (0-3).
+enum class ChashuHeat { Simmer=0, Warm=1, Boil=2, Overheat=3 };
 struct ChashuEmperor {
  BossState state{BossState::Approach};
  ChashuAttack attack{ChashuAttack::BraisedImpact};
@@ -34,6 +53,9 @@ struct ChashuEmperor {
  unsigned hitMask{};
  bool impact{};
  std::uint32_t seed{0x43484153u}; // "CHAS"
+ // Heat gauge (PIG-01): 0 Simmer, 1 Warm, 2 Boil, 3 Overheat. Rises by
+ // 1 when an attack completes, falls by 1 per charged-egg hit.
+ int heat{};
  // Braised Impact: the marked circle (radius 2.0) around the target.
  float impactX{}, impactZ{};
  bool impactMarked{};
@@ -71,18 +93,37 @@ struct ChashuEmperor {
   }
   return 45;
  }
+ // --- Heat effects (PIG-01). All take the CURRENT heat; heat 0 is the
+ // pre-PIG-01 behavior exactly, so the M6 suites still pass unchanged.
+ ChashuHeat heatState() const { return static_cast<ChashuHeat>(std::clamp(heat,0,3)); }
+ // Braised Impact bursts at execute tick 30 - 5*heat (30/25/20/15).
+ int impactBurstTick() const { return 30-5*std::clamp(heat,0,3); }
+ // Fat Render reaches full width over 120 - 30*heat ticks (120/90/60/30).
+ int renderDurationTicks() const { return 120-30*std::clamp(heat,0,3); }
+ // Rolling Roast speed: 0.12 + 0.03*heat per tick.
+ float rollSpeed() const { return .12f+.03f*static_cast<float>(std::clamp(heat,0,3)); }
+ // Overheat vent: eggs deal +50% while the Emperor is overheated.
+ // The multiplier is read before the hit cools him (see onEggHit), so
+ // the cooling egg still gets the vent bonus.
+ int eggDamageTaken(int baseDamage,bool) const {
+  if(heatState()==ChashuHeat::Overheat) return baseDamage*3/2;
+  return baseDamage;
+ }
+ // Only a fully-charged egg cools him: a full ladle of cold broth.
+ // Uncharged eggs never cool. Called by the encounter after the hit.
+ void onEggHit(bool fullCharge) { if(fullCharge) heat=std::max(0,heat-1); }
  // The grease slick radius during Fat Render: 1.0 at execute tick 0,
- // widening to 3.0 at the end of the 120-tick execution.
+ // widening to 3.0 at the end of the (heat-shortened) execution.
  float renderRadius() const {
   if(attack!=ChashuAttack::FatRender) return 0;
-  return 1.f+2.f*std::clamp(static_cast<float>(elapsed)/120.f,0.f,1.f);
+  return 1.f+2.f*std::clamp(static_cast<float>(elapsed)/static_cast<float>(renderDurationTicks()),0.f,1.f);
  }
  bool ventPanelAt(float,float) { return false; }
  bool suctionActive() const { return false; }
  // Single-phase boss: no HP-threshold phase change (the Golden Chicken's
  // syncPhaseToHealth drives its Phoenix/Poltriumph transitions; Susano M9).
  void syncPhaseToHealth(int,int) {}
- void defeat() { state=BossState::Defeated; impact=false; impactMarked=false; }
+ void defeat() { state=BossState::Defeated; impact=false; impactMarked=false; heat=0; }
  bool stuns() const { return false; }
  bool poisons() const { return false; }
  bool grabs() const { return false; }
@@ -167,10 +208,11 @@ inline void ChashuEmperor::step(const std::array<CombatantView,4>& players) {
  } else if(state==BossState::Execute) {
   ++elapsed;
   if(attack==ChashuAttack::BraisedImpact) {
-   // At execute tick 30 the marked circle bursts (radius 2.0, one tick).
-   // (Mid-execution: the final execute tick already transitions to
-   // Recovery, which would clear the burst before the encounter reads it.)
-   if(elapsed==30) { impact=true; hitMask=0; }
+   // At the heat-adjusted execute tick the marked circle bursts
+   // (radius 2.0, one tick). (Mid-execution: the final execute tick
+   // already transitions to Recovery, which would clear the burst
+   // before the encounter reads it.)
+   if(elapsed==impactBurstTick()) { impact=true; hitMask=0; }
    else impact=false;
   } else if(attack==ChashuAttack::FatRender) {
    // The grease slick is live for the whole execution; the hit mask
@@ -178,12 +220,19 @@ inline void ChashuEmperor::step(const std::array<CombatantView,4>& players) {
    impact=true;
   } else { // RollingRoast
    // The Emperor rolls toward the marked spot; contact hits once per
-   // player per roll (the hit mask). He stops when he arrives.
+   // player per roll (the hit mask). He stops when he arrives. The
+   // roll speed follows the heat (PIG-01).
    impact=true;
    float dx=rollX-x,dz=rollZ-z,d=std::sqrt(dx*dx+dz*dz);
-   if(d>.12f) { x=std::clamp(x+dx/d*.12f,kMinX,kMaxX); z=std::clamp(z+dz/d*.12f,kMinZ,kMaxZ); }
+   const float speed=rollSpeed();
+   if(d>speed) { x=std::clamp(x+dx/d*speed,kMinX,kMaxX); z=std::clamp(z+dz/d*speed,kMinZ,kMaxZ); }
   }
-  if(--timer<=0) { state=BossState::Recovery; timer=recoveryTicks(attack); impact=false; impactMarked=false; }
+  if(--timer<=0) {
+   // The attack completes: the Emperor runs hotter (PIG-01), capped
+   // at Overheat. Charged eggs are the only way back down.
+   heat=std::min(3,heat+1);
+   state=BossState::Recovery; timer=recoveryTicks(attack); impact=false; impactMarked=false;
+  }
  } else { // Recovery
   if(--timer<=0) { state=BossState::Approach; timer=60; }
  }

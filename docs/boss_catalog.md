@@ -358,6 +358,28 @@ A slow, heavy, braised pork-belly sovereign. Approach walk 0.03/tick.
   0.12/tick during the 90-tick execution. Contact hits once per player
   per roll (25 damage). Counterplay: stay off the roll line.
 
+### PIG-01: the Chashu Emperor, reworked (Three Boars)
+
+The Fire Boar, 丁亥 hinoto-i, Yin Fire Boar, the 24th combination of
+the sixty-year cycle (2007). The combination is verified tradition;
+the Emperor and his fire powers are original invention (see
+docs/three_boars.md). Heat-control states: a heat gauge (0-3),
+Simmer / Warm / Boil / Overheat. Heat rises by 1 every time an attack
+completes (capped at Overheat); only a fully-charged egg cools him (1
+heat per charged hit; uncharged eggs never cool). As heat rises his
+attacks come faster: Braised Impact bursts at execute tick 30 / 25 /
+20 / 15, Fat Render reaches full width over 120 / 90 / 60 / 30 ticks,
+Rolling Roast rolls at 0.12 / 0.15 / 0.18 / 0.21 per tick. At Overheat
+he vents: eggs deal +50% (an uncharged egg 11 -> 16, a charged egg
+33 -> 49), the payoff for letting him run hot. Damage numbers never
+change with heat, the solo HP stays 550, he still never stuns,
+poisons, or grabs. The encounter applies the vent through the new
+eggDamageTaken / onEggHit boss hooks (the other nine bosses implement
+them as identity / no-op). Tests: tests/chashu_heat_tests.cpp (106
+checks) + the PIG-04 comparative suite tests/pig_difficulty_tests.cpp
+(18 checks: max hit 25 < 30 < 35, mean cycle rate ~0.098 < ~0.114 <
+~0.239, HP ladder 400 < 550 < 600).
+
 ### Tonkotsu Titan (Canal broth lab)
 
 A colossal pork-broth titan stirring the laboratory's vats. Approach
@@ -431,6 +453,13 @@ A truffle baron judging every bowl by aroma alone. Approach walk
 - tests/pigs_tests.cpp: 142 checks (all three pig state machines, all nine
   attacks, encounter scaling, egg damage, burst/slick/cage/cloud/shove
   damage, defeat, no seal from pig victories, registry still valid).
+- tests/chashu_heat_tests.cpp: 106 checks (PIG-01: heat rise + cap,
+  burst/render/roll tables by heat, charged-only cooling + floor,
+  Overheat vent 11->16 / 33->49, defeat resets heat, no one-shot, no
+  stun/poison/grab, encounter integration at Simmer and Overheat).
+- tests/pig_difficulty_tests.cpp: 18 checks (PIG-04: max single hit
+  25 < 30 < 35, mean cycle rate ~0.098 < ~0.114 < ~0.239, HP ladder
+  400 < 550 < 600, no one-shot on the ladder).
 - tests/pigs_world_tests.cpp: 75 checks (pork-house, broth-lab, and
   truffle-house triggers, fight starts, killing-egg victories with
   liberation + reward + XP and no seal, three pigs in one session, RTBOSS
@@ -444,8 +473,8 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   gate travel + RTWORLD 6 roundtrip, shallows trigger + world text,
   killing-egg victory with liberation + brine seal + XP, RTBOSS roundtrip,
   no re-challenge, intro cinematic + title).
-- Full regression: 101/101 green, HOST_BENCH_CHECKSUM=2731 (was 2794; the
-  tenth area changes the world-traversal digest 105033 -> 104968;
+- Full regression: 103/103 green, HOST_BENCH_CHECKSUM=2731 (unchanged;
+  the tenth area changes the world-traversal digest 105033 -> 104968;
   determinism holds, repeats agree).
 
 ## M7: seals campaign structure (gameplay/campaign.h)

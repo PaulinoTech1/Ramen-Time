@@ -18,6 +18,12 @@
 //     debt orb; bosses without such a mechanic return false)
 //   suctionActive(), suctionX, suctionZ (egg-pulling zone; the Kettle
 //     Warden's Vacuum Snap; other bosses report inactive)
+//   eggDamageTaken(baseDamage, fullCharge) -> int (egg damage after the
+//     boss's own modifiers; the Chashu Emperor takes +50% while
+//     overheated, every other boss returns the base damage unchanged)
+//   onEggHit(fullCharge) (the boss reacts to an egg hit; the Chashu
+//     Emperor cools by 1 heat on a fully-charged hit, every other boss
+//     ignores it)
 //   syncPhaseToHealth(health,maxHealth) (HP-threshold phase changes; the
 //     Golden Chicken transitions at 2/3 and 1/3 HP, single-phase bosses
 //     ignore it)
@@ -101,7 +107,11 @@ struct RegionalBossEncounter {
    float px=e.x-e.vx*kStep,pz=e.z-e.vz*kStep;
    float prevH=e.heightAt(e.age-kStep),curH=e.heightAt(e.age);
    if(hitsChicken3D({px,prevH,pz},{e.x,curH,e.z},boss.x,boss.z,boss.height)) {
-    bossHealth=std::max(0,bossHealth-e.damage);
+    // The boss's own egg modifiers apply to the base egg damage (the
+    // Chashu Emperor's Overheat vent, PIG-01); the build/soy bonuses
+    // below are unchanged. The hit is reported after the damage lands,
+    // so a cooling egg still earns the vent bonus on the hit that cools.
+    bossHealth=std::max(0,bossHealth-boss.eggDamageTaken(e.damage,e.fullCharge));
     const auto& ob=arena.build[static_cast<std::size_t>(e.owner)];
     if(e.fullCharge && arena.soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) bossHealth=std::max(0,bossHealth-5);
     if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) bossHealth=std::max(0,bossHealth-5); }
@@ -112,6 +122,7 @@ struct RegionalBossEncounter {
     arena.grantMastery(e.owner,kTechChintanClarification);
     if(e.bounced) arena.grantMastery(e.owner,kTechNoodleFold);
     arena.players[static_cast<std::size_t>(e.owner)].events|=4;
+    boss.onEggHit(e.fullCharge);
     e.active=false;
    }
   }

@@ -97,6 +97,10 @@ struct SusanoChicken {
  // is never active.
  bool ventPanelAt(float,float) { return false; }
  bool suctionActive() const { return false; }
+ // Egg hooks (PIG-01): this boss takes no egg modifiers and
+ // ignores egg hits; only the Chashu Emperor uses them.
+ int eggDamageTaken(int d,bool) const { return d; }
+ void onEggHit(bool) {}
  float suctionX{}, suctionZ{};
  // Stage transitions, on the Golden Chicken pattern: the stage changes
  // when the transition STARTS, and the transition ring runs 90 ticks

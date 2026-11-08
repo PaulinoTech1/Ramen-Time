@@ -67,6 +67,10 @@ struct GoldenChicken {
  long damageDealt{};
  bool ventPanelAt(float,float) { return false; }
  bool suctionActive() const { return false; }
+ // Egg hooks (PIG-01): this boss takes no egg modifiers and
+ // ignores egg hits; only the Chashu Emperor uses them.
+ int eggDamageTaken(int d,bool) const { return d; }
+ void onEggHit(bool) {}
  float suctionX{}, suctionZ{};
  // Phase sync for the rematch: the regional wrapper holds one HP pool, so
  // phase changes fire at HP thresholds (2/3 -> Phoenix Flower, 1/3 ->

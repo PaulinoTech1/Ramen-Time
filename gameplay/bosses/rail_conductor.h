@@ -89,6 +89,10 @@ struct RailConductor {
  }
  bool ventPanelAt(float,float) { return false; }
  bool suctionActive() const { return false; }
+ // Egg hooks (PIG-01): this boss takes no egg modifiers and
+ // ignores egg hits; only the Chashu Emperor uses them.
+ int eggDamageTaken(int d,bool) const { return d; }
+ void onEggHit(bool) {}
  void defeat() { state=BossState::Defeated; impact=false; }
  bool stuns() const { return false; }
  bool poisons() const { return false; }

@@ -83,6 +83,10 @@ struct CensusHen {
   return false;
  }
  bool suctionActive() const { return false; }
+ // Egg hooks (PIG-01): this boss takes no egg modifiers and
+ // ignores egg hits; only the Chashu Emperor uses them.
+ int eggDamageTaken(int d,bool) const { return d; }
+ void onEggHit(bool) {}
  // Single-phase boss: no HP-threshold phase change (the Golden Chicken's
  // syncPhaseToHealth drives its Phoenix/Poltriumph transitions; Susano M9).
  void syncPhaseToHealth(int,int) {}
