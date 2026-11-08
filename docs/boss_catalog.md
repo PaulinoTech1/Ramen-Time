@@ -387,13 +387,37 @@ walk 0.03/tick.
 
 - Collagen Cage: a cage (radius 2.5) is marked on the target at
   Telegraph. During the 90-tick execution anyone inside is stunned (0
-  damage). Counterplay: leave the marked cage.
+  damage). Counterplay: leave the marked cage, or stand in its weak
+  opening (PIG-02).
 - Broth Tension: the broth surface tenses around the Titan. At Execute
   tick 60 a ring bursts (radius 3.0, 12 damage, one tick).
   Counterplay: step back from the Titan.
 - Emulsion Failure: two oil slicks appear at the target's line
   (offsets +1.5 / -1.5 in z). At Execute tick 60 they burst (15
   damage, radius 1.5 each, one tick). Counterplay: step off the slicks.
+
+### PIG-02: the Tonkotsu Titan, reworked (Three Boars)
+
+The Water Boar, 癸亥 mizunoto-i, Yin Water Boar, the 60th and final
+combination of the sixty-year cycle (1983). The combination is verified
+tradition; the Titan and his water powers are original invention (see
+docs/three_boars.md). Emulsion cycle: Mixing / Stable / Unstable /
+Separating. The cycle advances one step every time an attack completes
+(Mixing -> Stable -> Unstable -> Mixing); only a fully-charged egg,
+landed while the emulsion is Unstable, forces a controlled separation
+(240 ticks), and while the broth is separated eggs deal +50% (an
+uncharged egg 11 -> 16, a charged egg 33 -> 49). Each attack snapshots
+the emulsion at Telegraph, so a separation forced mid-attack opens the
+damage window without cancelling the attack in flight. In Unstable the
+attacks grow more complex: the cage widens (radius 2.5 -> 3.0), the
+ring bursts a second time (execute tick 90), and a third slick appears
+at the target's feet. The cage always has a weak opening: a 90-degree
+sector, fixed at Telegraph, where a player standing off the exact
+center is not stunned. Damage numbers never change with the emulsion,
+the solo HP stays 600, he still never poisons or grabs. Tests:
+tests/tonkotsu_emulsion_tests.cpp (86 checks) + tests/pigs_tests.cpp
+(142 checks) passes UNCHANGED + the PIG-04 suite (18 checks) passes
+unchanged: no registry change.
 
 ### Truffle Tyrant (Worcester Common truffle house)
 
@@ -460,6 +484,12 @@ A truffle baron judging every bowl by aroma alone. Approach walk
 - tests/pig_difficulty_tests.cpp: 18 checks (PIG-04: max single hit
   25 < 30 < 35, mean cycle rate ~0.098 < ~0.114 < ~0.239, HP ladder
   400 < 550 < 600, no one-shot on the ladder).
+- tests/tonkotsu_emulsion_tests.cpp: 86 checks (PIG-02: cycle advance
+  + wrap + snapshot, charged-only separation + floor, 240-tick window,
+  no advance while Separating, weak opening at every angle + center
+  apex, cage radius by state, second burst by state, third slick by
+  state, mid-attack separation keeps the attack's twists, defeat
+  resets, no one-shot, no poison/grab, encounter integration).
 - tests/pigs_world_tests.cpp: 75 checks (pork-house, broth-lab, and
   truffle-house triggers, fight starts, killing-egg victories with
   liberation + reward + XP and no seal, three pigs in one session, RTBOSS
@@ -473,7 +503,7 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   gate travel + RTWORLD 6 roundtrip, shallows trigger + world text,
   killing-egg victory with liberation + brine seal + XP, RTBOSS roundtrip,
   no re-challenge, intro cinematic + title).
-- Full regression: 103/103 green, HOST_BENCH_CHECKSUM=2731 (unchanged;
+- Full regression: 104/104 green, HOST_BENCH_CHECKSUM=2731 (unchanged;
   the tenth area changes the world-traversal digest 105033 -> 104968;
   determinism holds, repeats agree).
 
