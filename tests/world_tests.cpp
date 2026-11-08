@@ -51,6 +51,15 @@ int main() {
  require(marketEggsFound.find("Smiley plaque")==std::string::npos && marketEggsFound.find("in the field guide")!=std::string::npos,"found plaques leave the street text");
  require(probeText.find("Worcester Public Ramen Market")!=std::string::npos,"Market area carries its ramen name");
  require(probeText.find("city of 7 Bowls")!=std::string::npos,"Woostah is the city of 7 Bowls, not Seven Hills");
+ // Green Hill Park (M14): examined from the Market's center-east,
+ // clear of Mara, Okafor, Silas, the Golden rematch, and both plaques.
+ require(probeText.find("Green Hill Park (east)")!=std::string::npos && probeText.find("almost 500 acres")!=std::string::npos,"Market text names Green Hill Park and the almost-500 acres");
+ probe.walkers[0]={2.f,0.f}; require(probe.nearGreenHillPark(0) && !probe.nearGoldenRematch(0),"the park green is the Green Hill Park examine spot");
+ probe.walkers[0]={0.f,-2.f}; require(!probe.nearGreenHillPark(0),"Mara's spot is not the park examine");
+ probe.walkers[0]={3.f,-2.f}; require(!probe.nearGreenHillPark(0),"Okafor's spot is not the park examine");
+ probe.walkers[0]={5.f,0.f}; require(!probe.nearGreenHillPark(0),"Silas's spot is not the park examine");
+ probe.walkers[0]={0.f,2.f}; require(!probe.nearGreenHillPark(0),"the Smiley plaque is not the park examine");
+ probe.walkers[0]={-5.f,-2.f}; require(!probe.nearGreenHillPark(0),"the Golden rematch spot is not the park examine");
  for(const auto& l:kWorldLandmarks) {
   require(l.name!=nullptr && *l.name && l.blurb!=nullptr && *l.blurb,"every landmark has a name and a blurb");
   require(probeText.find(l.name)!=std::string::npos,"district text lists every landmark");
@@ -158,6 +167,14 @@ int main() {
  walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::NorwichStreet && w.visited==415 && w.visits[8]==1,"Common returns west to Norwich Street with persistent visit");
  const auto norwichText=worldText(w,15);
  require(norwichText.find("Norwich Street")!=std::string::npos && norwichText.find("Dead City")!=std::string::npos,"Norwich text names the street and the filming history");
+ // American Antiquarian Society (M14): examined from Norwich Street's
+ // north-center, clear of the east gate. A separate probe world: the
+ // main walker must keep walking from its arrival spot, because the
+ // arrival gate cooldown only expires over the full walk to the gate.
+ require(norwichText.find("American Antiquarian Society (north)")!=std::string::npos && norwichText.find("1812")!=std::string::npos,"Norwich text names the Antiquarian Society and 1812");
+ DistrictWorld hallProbe; hallProbe.enter(15); hallProbe.area=AreaId::NorwichStreet;
+ hallProbe.walkers[0]={0.f,-2.f}; require(hallProbe.nearAntiquarianSociety(0),"the hall side is the Antiquarian Society examine spot");
+ hallProbe.walkers[0]={6.5f,0.f}; require(!hallProbe.nearAntiquarianSociety(0),"the east gate is not the hall examine");
  walkToGate(w); cross(w); require(w.area==AreaId::WorcesterCommon,"Norwich Street returns east to the Common");
  walkToGate(w); cross(w); require(w.area==AreaId::PortlandStreet,"Common returns east to Portland Street");
  walkToGate(w); cross(w); require(w.area==AreaId::Market,"Portland Street returns east to Market");

@@ -149,6 +149,27 @@ inline constexpr float kBlackstoneCanalX=-5.f,kBlackstoneCanalZ=2.f;
 // radius-2 zone overlap, so Session guards this branch with the M2
 // gate rule exactly as the Common, the station, and the canal do.
 inline constexpr float kBancroftTowerX=-4.f,kBancroftTowerZ=0.f;
+// Green Hill Park (Historical Worcester M14): Worcester's largest
+// park, examined from the Market's center-east (2,0), the
+// condensed-map stand-in for its east-side grounds; the real park
+// sits in eastern Worcester. Clearances: Mara (0,-2) sits 2.83 away
+// and Okafor (3,-2) 2.24 away, both outside the NPC talk radius of 2;
+// Silas (5,0) sits 3.0 away; the Golden Chicken rematch (-5,-2)
+// sits 7.28 away and its boss trigger routes first; the Smiley
+// plaque (0,2) sits 2.83 away and the Valentines plaque (3,2) 2.24
+// away, both outside the egg radius of 1.5. The east gate (6.5,0)
+// sits 4.5 away, well outside the trigger, so no gate conflict
+// exists; Session still guards the branch with the M2 gate rule for
+// consistency with the other landmarks.
+inline constexpr float kGreenHillParkX=2.f,kGreenHillParkZ=0.f;
+// American Antiquarian Society (Historical Worcester M14): the 1812
+// learned society, examined from Norwich Street's north-center
+// (0,-2), the condensed-map stand-in for 185 Salisbury Street.
+// Norwich Street holds no other landmark, no Easter egg, no boss
+// trigger, and no fixed NPC, so nothing overlaps the radius-2
+// trigger; the east gate (6.5,0) sits 6.5 away. Session still guards
+// the branch with the M2 gate rule for consistency.
+inline constexpr float kAntiquarianX=0.f,kAntiquarianZ=-2.f;
 struct WorldLandmark { const char* name; const char* blurb; };
 inline constexpr std::array<WorldLandmark,7> kWorldLandmarks{{
  {"Great Bowl Valley","the valley neighborhood, where the broth runs deep"},
@@ -379,6 +400,28 @@ struct DistrictWorld {
   const float dx=p.x-kBancroftTowerX,dz=p.z-kBancroftTowerZ;
   return dx*dx+dz*dz<=4.f;
  }
+ // Green Hill Park (Historical Worcester M14): Market only, radius 2.
+ // Mara sits 2.83 away and Okafor 2.24 away, both outside the NPC
+ // talk radius; the Smiley plaque sits 2.83 away and the Valentines
+ // plaque 2.24 away, both outside the egg radius; the Golden rematch
+ // sits 7.28 away and its boss trigger routes first; the east gate
+ // sits 4.5 away, so no gate conflict exists.
+ bool nearGreenHillPark(unsigned player) const {
+  if(player>=4 || area!=AreaId::Market) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kGreenHillParkX,dz=p.z-kGreenHillParkZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // American Antiquarian Society (Historical Worcester M14): Norwich
+ // Street only, radius 2. Norwich Street holds no other landmark, no
+ // Easter egg, no boss trigger, and no fixed NPC; the east gate sits
+ // 6.5 away, so no gate conflict exists.
+ bool nearAntiquarianSociety(unsigned player) const {
+  if(player>=4 || area!=AreaId::NorwichStreet) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kAntiquarianX,dz=p.z-kAntiquarianZ;
+  return dx*dx+dz*dz<=4.f;
+ }
  bool travel(unsigned player,unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring || player>=4 || (presence&(1u<<player))==0 || gateCooldown>0) return false;
   const int side=gateSide(player);
@@ -478,6 +521,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::Market) {
    if(goldenDefeated) text+="The Golden Chicken is beaten, but it returns for a rematch. Square to challenge it again.\n";
    else if(goldenRematchAvailable) text+="The Golden Chicken has returned to the Market. All fourteen seals are collected. Square to challenge it for the final rematch.\n";
+   text+="Green Hill Park (east): Worcester's largest park, almost 500 acres, Green family estate since 1754. Square to examine it.\n";
    // Historical Easter eggs (M7): bitmask follows kHistoricalEasterEggs
    // order (see gameplay/historical_easter_eggs.h): bit 0 smiley, 1 valentines.
    if((eggsFound&3u)==3u) text+="Plaques: the smiley and the valentine are in the field guide.\n";
@@ -491,7 +535,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::KelleySquare) { text+="The Stuggle Brother wanders here on afternoons. Listen for the shout.\n"; text+=kelleyLiberated?"Pork house (west): quiet now. The Chashu Emperor is beaten and this pork house is liberated.\n":"Pork house (west): the Chashu Emperor rules the pork house here. Square to challenge it.\n"; text+=((eggsFound&64u)!=0)?"Plaques: the three-decker row is in the field guide.\n":"Three-decker row: Worcester's invention, 6,000 built. Square to read it.\n"; }
   if(w.area==AreaId::WorcesterCommon) { text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n"; text+="City Hall steps (west): the Common has stood since 1669. Square to examine it.\n"; text+="Mechanics Hall (east): built 1857, home of the Hook Organ. Square to examine it.\n"; text+="Bancroft Tower (west): built 1900, a stone memorial to George Bancroft. Square to examine it.\n"; text+=commonLiberated?"Glass garden (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":"Glass garden (east): Glassbeak refracts the Common here. Square to challenge it.\n"; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Square to challenge it.\n"; if(susanoDefeated) text+="Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed: every item in the game is yours to carry.\n"; else if(susanoGateOpen) text+="Convergence circle (east): the secret gate stands open where no gate was. Square to face the choice.\n"; else if(convergenceComplete) text+="Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.\n"; else if(convergenceAvailable) text+="Convergence circle (east): fourteen seals, one bowl. Square to begin the Ramen Convergence.\n"; if((eggsFound&140u)==140u) text+="Plaques: every marker on the Common is in the field guide.\n"; else { if((eggsFound&4u)==0) text+="1850 convention marker: the first National Women's Rights Convention met in Brinley Hall. Square to read it.\n"; if((eggsFound&8u)==0) text+="Burnside Fountain plaque: installed 1912, basin by Henry Bacon. Square to read it.\n"; if((eggsFound&128u)==0) text+="Elm Park marker: 27 acres bought for a public park in 1854. Square to read it.\n"; } }
   if(w.area==AreaId::SouthbridgeStreet) { text+=missRamenEnterable?"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. The door stands open. Square to enter Miss Ramen.\n":"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Square to examine it.\n"; text+="Totality wall (center): geometric faces on the side wall of George's Coney Ramen. Square to examine the wall.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME."; text+=bettysEnterable?" The door stands open. Square to step inside.\n":" Square to examine it.\n"; text+="Locals: June cooks at Miss Ramen, Rosa and Tomas know Vance's kitchen, Eddie holds court at Betty's. Square to talk.\n"; }
-  if(w.area==AreaId::NorwichStreet) { text+="Norwich Street: Dead City filmed here in May 2024 (8 Norwich St, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.\n"; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Square to offer a bowl.\n"; }
+  if(w.area==AreaId::NorwichStreet) { text+="Norwich Street: Dead City filmed here in May 2024 (8 Norwich St, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the nation's oldest historical society with a national focus. Square to examine it.\n"; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Square to offer a bowl.\n"; }
  }
  text+="Left stick / lower-left touch: walk. Cross/R1 / right-half tap at gate: move whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nDetail: high1 / mid1 / low1 / unloaded5; two detail slots, no other area geometry resident.\nNearest fictional ramen shop: ";
  for(const auto& slot:w.details) if(slot.lod==WorldLod::High && slot.chunk>=0 && slot.chunk<kWorldChunks) text+=kWorldShops[static_cast<std::size_t>(slot.chunk%8)]; // the 8 shops cycle across the 32 chunks; Market/Canal keep their original mapping. (A pre-existing latent OOB: chunk ids run to 31 but the shop list has 8 entries. It only fired once a worldText call happened outside Market/Canal, which Historical Worcester M2 did first.)

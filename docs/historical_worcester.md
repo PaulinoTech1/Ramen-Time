@@ -443,9 +443,72 @@ import it into the game.
   RTBANCROFT round-trip; world_tests covers the tower spot and the
   street text. Regression 83/83 green, checksum 2739.
 
+- M14 (additional history: Green Hill Park + American Antiquarian
+  Society) DONE 2026-11-08. Two more verified-history examinable
+  landmarks on the Totality Wall pattern: five beats, one verified
+  fact per press, 240-tick interaction, per-visit reset, multiplayer
+  companion line, no reward, no achievement, no quest. Green Hill
+  Park is examinable from the Market's center-east (2,0), the
+  condensed-map stand-in for the park's east-side grounds; the real
+  park sits in eastern Worcester. The beats: Worcester's largest
+  municipal park, almost 500 acres, atop one of the city's seven
+  hills, holding the Massachusetts Vietnam Veterans' Memorial
+  (dedicated June 2002); the Green family estate from 1754, when Dr.
+  Thomas Green bought about 180 acres and his son built the first
+  homestead in 1757; Andrew Green, given the land in 1848, who
+  enlarged and landscaped it and became Commissioner of Central Park
+  in 1857; Andrew's death in 1903, the sale to the City of Worcester
+  for $104,900 with $50,000 contributed by the family, the land
+  officially becoming Green Hill Park on December 27, 1905; Green
+  Hill Pond, a 30-acre artificial pond made by damming a brook, and
+  the Green Hill Park Shelter built in 1910-11. The American
+  Antiquarian Society is examinable from Norwich Street's
+  north-center (0,-2), the condensed-map stand-in for 185 Salisbury
+  Street. The beats: founded October 24, 1812 by Isaiah Thomas,
+  Revolutionary War patriot and printer, the third historical society
+  in America and the first national in scope; Thomas's gift of about
+  8,000 books and a $20,000 endowment, Worcester chosen as an inland
+  town safe from the British fleet in the War of 1812; the first
+  library building in 1820 downtown and the second in 1853 on
+  Highland Street, this hall the third home; Antiquarian Hall at 185
+  Salisbury Street, Georgian Revival by Winslow, Bigelow &
+  Wadsworth, completed in 1910, made possible by Stephen Salisbury's
+  $200,000 bequest, a National Historic Landmark; the collection of
+  more than four million items printed through 1876, including more
+  than half of all books and pamphlets published in America before
+  1821, the largest collection of Esther Howland's valentine cards,
+  and the National Humanities Medal in 2013. All ten facts are
+  verified in the registry (new entries "green_hill_park" and
+  "antiquarian_society", registry now 16 entries; sources: City of
+  Worcester, Park Spirit Worcester, Wikipedia, Fifty Plus Advocate,
+  National Park Service NRHP nomination, American Antiquarian
+  Society; verified 2026-11-08). One fact is deliberately
+  under-claimed: the park acreage is "almost 500" because sources
+  give 470, 480, and 482.4 acres for the park today and 549 acres
+  for the estate at Andrew Green's death. No current operating status
+  is asserted for either site and both examines are exterior only;
+  no entry is offered. The park sits 2.83 from Mara and 2.24 from
+  Okafor, both outside the NPC talk radius, and 2.83 from the Smiley
+  plaque and 2.24 from the Valentines plaque, both outside the egg
+  radius; the Golden rematch sits 7.28 away and its boss trigger
+  routes first; the east gate sits 4.5 away, so no gate conflict
+  exists. Norwich Street holds no other landmark, no Easter egg, no
+  boss trigger, and no fixed NPC, so nothing overlaps the hall
+  trigger; the east gate sits 6.5 away. Session guards both branches
+  with the M2 gate rule for consistency. Persistence RTGREENHILL 1 +
+  RTANTIQUARIAN 1, JNI trios + GameActivity keys greenHillPark /
+  antiquarianSociety wired in both persist paths (UNVERIFIED on
+  device; CRLF preserved via byte-level edit script). New suites
+  tests/green_hill_park_tests.cpp (65 checks) +
+  tests/antiquarian_society_tests.cpp (67 checks); Session
+  integration covers the first two beats of each, the Smiley plaque
+  precedence for the park, the Norwich east-gate travel guard, and
+  both round-trips; world_tests covers both spots and the street
+  text. Regression 86/86 green, checksum 2739.
+
 ## Not yet built
 
-M14 additional history, M15 historical map, M16 NPC integration,
+M15 historical map, M16 NPC integration,
 M17 Android build (blocked: no toolchain on this VM, Boss's hand),
 M18 regression, M19 visual validation, M20 local recognition testing
 (Boss's hand).

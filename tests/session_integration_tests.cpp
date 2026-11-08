@@ -296,6 +296,48 @@ int main() {
   require(g.world.area==AreaId::NorwichStreet,"a press at the tower west gate travels to Norwich Street");
   require(g.bancroftTower.interactionsThisVisit==0,"the gate press did not examine the tower");
  }
+ // --- Green Hill Park: Worcester's largest park (Historical M14) ---
+ {
+  Session s; exploreIn(s,AreaId::Market);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=2.f; s.world.walkers[0].z=0.f; // stand at the park
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.greenHillPark.interactionsThisVisit==1,"examining the park registers a Green Hill Park interaction");
+  require(s.easterEggs.foundCount()==0,"the park examine does not read a plaque");
+  require(s.ambientText.find("largest")!=std::string::npos && s.ambientText.find("seven hills")!=std::string::npos,"the first park beat names the largest park on one of the seven hills");
+  // A second press (after the first finishes) names 1754 and the 180 acres.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto estate=idle(); estate[0].interact=true; s.step(estate,15);
+  require(s.greenHillPark.interactionsThisVisit==2,"a second park press continues the sequence");
+  require(s.ambientText.find("1754")!=std::string::npos && s.ambientText.find("180 acres")!=std::string::npos,"the second park beat names 1754 and the 180 acres");
+  // Standing at the Smiley plaque reads the plaque, not the park.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=0.f; s.world.walkers[0].z=2.f;
+  auto marker=idle(); marker[0].interact=true; s.step(marker,15);
+  require(s.greenHillPark.interactionsThisVisit==2,"a press at the Smiley plaque does not examine the park");
+  require(s.easterEggs.foundCount()==1,"the marker press reads the Smiley plaque");
+ }
+ // --- American Antiquarian Society: the 1812 learned society (Historical M14) ---
+ {
+  Session s; exploreIn(s,AreaId::NorwichStreet);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=0.f; s.world.walkers[0].z=-2.f; // stand at the hall
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.antiquarianSociety.interactionsThisVisit==1,"examining the hall registers an Antiquarian Society interaction");
+  require(s.ambientText.find("1812")!=std::string::npos && s.ambientText.find("Isaiah Thomas")!=std::string::npos,"the first hall beat names the 1812 founding by Isaiah Thomas");
+  // A second press (after the first finishes) names the 8,000 books and the British fleet.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto gift=idle(); gift[0].interact=true; s.step(gift,15);
+  require(s.antiquarianSociety.interactionsThisVisit==2,"a second hall press continues the sequence");
+  require(s.ambientText.find("8,000")!=std::string::npos && s.ambientText.find("British fleet")!=std::string::npos,"the second hall beat names the 8,000 books and the British fleet");
+  // A press at the east gate travels east instead of examining the hall.
+  Session g; exploreIn(g,AreaId::NorwichStreet);
+  auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
+  g.world.walkers[0].x=6.5f; g.world.walkers[0].z=0.f; g.world.gateCooldown=0;
+  auto gate=idle(); gate[0].interact=true; g.step(gate,15);
+  require(g.world.area==AreaId::WorcesterCommon,"a press at the Norwich east gate travels to Worcester Common");
+  require(g.antiquarianSociety.interactionsThisVisit==0,"the gate press did not examine the hall");
+ }
  // --- Historical Easter eggs: plaques in the existing districts (Historical M7) ---
  {
   Session s; exploreIn(s,AreaId::Market);
@@ -454,6 +496,14 @@ int main() {
   const auto bt=saveBancroftTower(s.bancroftTower);
   require(s.restoreBancroftTower(bt),"RTBANCROFT restores");
   require(!s.restoreBancroftTower("RTBANCROFT 2 0\n0"),"a wrong-version tower record is rejected");
+  s.beginGreenHillParkRestore(); require(s.greenHillPark.totalInteractions==0,"beginGreenHillParkRestore resets the park");
+  const auto gh=saveGreenHillPark(s.greenHillPark);
+  require(s.restoreGreenHillPark(gh),"RTGREENHILL restores");
+  require(!s.restoreGreenHillPark("RTGREENHILL 2 0\n0"),"a wrong-version park record is rejected");
+  s.beginAntiquarianSocietyRestore(); require(s.antiquarianSociety.totalInteractions==0,"beginAntiquarianSocietyRestore resets the hall");
+  const auto ah=saveAntiquarianSociety(s.antiquarianSociety);
+  require(s.restoreAntiquarianSociety(ah),"RTANTIQUARIAN restores");
+  require(!s.restoreAntiquarianSociety("RTANTIQUARIAN 2 0\n0"),"a wrong-version hall record is rejected");
   s.beginHistoricalEasterEggsRestore(); require(s.easterEggs.foundCount()==0,"beginHistoricalEasterEggsRestore resets the field guide");
   const auto eg=saveHistoricalEasterEggs(s.easterEggs);
   require(s.restoreHistoricalEasterEggs(eg),"RTHISTEGG restores");

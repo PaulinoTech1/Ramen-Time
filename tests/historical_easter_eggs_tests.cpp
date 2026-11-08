@@ -18,7 +18,7 @@ int main() {
  // The registry grew to ten entries; every egg links to a source-verified
  // fact, and the plaque text carries the same key facts as the registry.
  require(validHistoricalRegistry(),"the historical fact registry is valid");
- require(kHistoricalLandmarkCount==14,"fourteen historical landmarks are registered (diner, Betty's, eight eggs, Worcester Common, Union Station, Mechanics Hall, Bancroft Tower)");
+ require(kHistoricalLandmarkCount==16,"sixteen historical landmarks are registered (diner, Betty's, eight eggs, Worcester Common, Union Station, Mechanics Hall, Bancroft Tower, Green Hill Park, American Antiquarian Society)");
  require(kHistoricalEasterEggCount==8,"eight Easter eggs are placed");
  for(int i=0;i<kHistoricalEasterEggCount;i++) {
   const auto& e=kHistoricalEasterEggs[static_cast<std::size_t>(i)];

@@ -29,6 +29,8 @@
 #include "mechanics_hall.h"
 #include "blackstone_canal.h"
 #include "bancroft_tower.h"
+#include "green_hill_park.h"
+#include "antiquarian_society.h"
 #include "historical_easter_eggs.h"
 #include "southbridge_npcs.h"
 #include "broth_walkers.h"
@@ -161,6 +163,12 @@ struct Session {
  // Bancroft Tower (Historical Worcester M13): the 1900 stone memorial
  // tower, examined from Worcester Common's west side south.
  BancroftTower bancroftTower{};
+ // Green Hill Park (Historical Worcester M14): Worcester's largest
+ // park, examined from the Market's center-east.
+ GreenHillPark greenHillPark{};
+ // American Antiquarian Society (Historical Worcester M14): the 1812
+ // learned society, examined from Norwich Street's north-center.
+ AntiquarianSociety antiquarianSociety{};
  // Historical Easter eggs (Historical Worcester M7): eight plaques and
  // markers in the existing districts, each carrying one verified fact.
  // Discovery persists (RTHISTEGG 1); rereads say so.
@@ -626,6 +634,10 @@ struct Session {
  bool restoreBlackstoneCanal(const std::string& text) { BlackstoneCanal c; if(!loadBlackstoneCanal(text,c)) return false; blackstoneCanal=c; return true; }
  void beginBancroftTowerRestore() { bancroftTower=BancroftTower{}; }
  bool restoreBancroftTower(const std::string& text) { BancroftTower m; if(!loadBancroftTower(text,m)) return false; bancroftTower=m; return true; }
+ void beginGreenHillParkRestore() { greenHillPark=GreenHillPark{}; }
+ bool restoreGreenHillPark(const std::string& text) { GreenHillPark m; if(!loadGreenHillPark(text,m)) return false; greenHillPark=m; return true; }
+ void beginAntiquarianSocietyRestore() { antiquarianSociety=AntiquarianSociety{}; }
+ bool restoreAntiquarianSociety(const std::string& text) { AntiquarianSociety m; if(!loadAntiquarianSociety(text,m)) return false; antiquarianSociety=m; return true; }
  void beginHistoricalEasterEggsRestore() { easterEggs=HistoricalEasterEggs{}; }
  bool restoreHistoricalEasterEggs(const std::string& text) { HistoricalEasterEggs m; if(!loadHistoricalEasterEggs(text,m)) return false; easterEggs=m; return true; }
  void beginBettysExteriorRestore() { bettysExterior=HurricaneBettysExterior{}; }
@@ -958,6 +970,8 @@ struct Session {
    mechanicsHall.stepInteraction();
    blackstoneCanal.stepInteraction();
    bancroftTower.stepInteraction();
+   greenHillPark.stepInteraction();
+   antiquarianSociety.stepInteraction();
    easterEggs.stepInteraction();
    bettysExterior.stepInteraction();
    bettysInterior.stepInteraction();
@@ -1106,6 +1120,21 @@ struct Session {
       world.requireRelease(); return;
      }
     }
+    // Green Hill Park (Historical Worcester M14): Square at the
+    // Market's center-east examines Worcester's largest park, one
+    // verified fact per press. The Golden rematch sits 7.28 away
+    // and its boss trigger routes first; Mara sits 2.83 away and
+    // Okafor 2.24 away, both outside the NPC talk radius, and the
+    // fixed landmarks route before NPC talk; the Smiley and
+    // Valentines plaques sit outside the egg radius and the fixed
+    // landmarks route before the eggs. The east gate sits 4.5 away,
+    // well outside the trigger, so no gate conflict exists; the M2
+    // gate guard is kept for consistency with the other landmarks.
+    if(world.area==AreaId::Market && world.nearGreenHillPark(i) && !world.nearGate(i)) {
+     greenHillPark.interact(static_cast<int>(i),world.visits[0],presence);
+     ambientText=greenHillPark.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
     if(world.area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) {
      turtle.interact(static_cast<int>(i),world.visits[3],presence);
      ambientText=turtle.text(presence); ambientTextTicks=240;
@@ -1209,6 +1238,19 @@ struct Session {
     if(world.area==AreaId::Canal && world.nearBlackstoneCanal(i) && !world.nearGate(i)) {
      blackstoneCanal.interact(static_cast<int>(i),world.visits[1],presence);
      ambientText=blackstoneCanal.text(presence); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // American Antiquarian Society (Historical Worcester M14):
+    // Square at Norwich Street's north-center examines the 1812
+    // learned society, one verified fact per press. Norwich Street
+    // holds no other landmark, no Easter egg, no boss trigger, and
+    // no fixed NPC, so nothing overlaps the trigger; the east gate
+    // sits 6.5 away, so no gate conflict exists. The Broth Walkers
+    // spawn here, but the fixed landmarks route before them. The M2
+    // gate guard is kept for consistency with the other landmarks.
+    if(world.area==AreaId::NorwichStreet && world.nearAntiquarianSociety(i) && !world.nearGate(i)) {
+     antiquarianSociety.interact(static_cast<int>(i),world.visits[8],presence);
+     ambientText=antiquarianSociety.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     // Historical Easter eggs (Historical Worcester M7): Square near a

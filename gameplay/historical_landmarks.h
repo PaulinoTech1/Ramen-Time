@@ -28,7 +28,7 @@ struct HistoricalLandmark {
  HistoricalVerification verification;
  const char* source;
 };
-inline constexpr std::array<HistoricalLandmark,14> kHistoricalLandmarks{{
+inline constexpr std::array<HistoricalLandmark,16> kHistoricalLandmarks{{
  {"miss_worcester_diner","Miss Worcester Diner","Miss Ramen","302 Southbridge Street, Worcester, Massachusetts","mid_20th_century",
   "Built in 1948 by the Worcester Lunch Car Company as diner #812, delivered June 14, 1948; listed on the National Register of Historic Places in 2003; the company used it as a showroom diner across the street from its factory.",
   {"serves ramen","fictional staff and menu","fictional interior layout","in-game name Miss Ramen"},4,
@@ -137,9 +137,36 @@ inline constexpr std::array<HistoricalLandmark,14> kHistoricalLandmarks{{
   "Bancroft Tower was built in 1900 to honor the memory of George Bancroft (1800-1891), historian and statesman, born at the foot of the hill on Salisbury Street; the plaque reads THIS TOWER WAS BUILT IN 1900 TO HONOR THE MEMORY OF GEORGE BANCROFT. It was built by Stephen Salisbury III, a Worcester benefactor, as a memorial to Bancroft, who had been a childhood friend of Salisbury's father; designed by Worcester architects Stephen C. Earle and Clellan W. Fisher (Earle and Fisher) at a cost of about $15,000. The tower stands 56 feet high, built of boulders, cobblestones, and rock-faced granite, looking like a miniature feudal castle. It stands in Salisbury Park atop Prospect Hill on the northwest end of the city, with some of the best views in Worcester; it was one of three stone observation towers built in the city's parks in the late 19th century and is the only one remaining. When Salisbury died the tower was bequeathed to the Worcester Art Museum, which deeded it to the Parks Department in 1912. It was listed on the National Register of Historic Places on March 5, 1980. Bancroft was Secretary of the Navy and founded the U.S. Naval Academy at Annapolis.",
   {"condensed placement on a Worcester Common examine","in-game examine text paraphrases the verified fact"},2,
   HistoricalVerification::SourceVerified,
-  "City of Worcester (Salisbury Park); Wikipedia (Bancroft Tower); Worcester Magazine. Verified 2026-11-08."}
+  "City of Worcester (Salisbury Park); Wikipedia (Bancroft Tower); Worcester Magazine. Verified 2026-11-08."},
+ // Green Hill Park (Historical Worcester M14): Worcester's largest
+ // park, examined from the Market's center-east. Every fact below was
+ // verified by web search 2026-11-08; the in-game examine text
+ // paraphrases the fact. The acreage is deliberately under-claimed as
+ // "almost 500": sources give 470 acres (City of Worcester), 480 acres
+ // (Wikipedia), and 482.4 acres (Park Spirit) for the park today, and
+ // 549 acres for the estate at Andrew Green's death, so no single
+ // number is asserted. No current operating status is asserted and the
+ // examine is exterior only; no entry is offered.
+ {"green_hill_park","Green Hill Park","Green Hill Park","Green Hill Park, eastern Worcester, Massachusetts","early_20th_century",
+  "Green Hill Park is Worcester's largest municipal park, almost 500 acres of upland in eastern Worcester, atop one of the city's seven main hills. The land was the Green family estate from 1754, when Dr. Thomas Green bought about 180 acres from Thomas Adams; his son Dr. John Green inherited it and built the first family homestead in 1757. Andrew Green was given the land in 1848 and enlarged it into a landscaped estate; in 1857 he became Commissioner of Central Park in New York City. Andrew died in 1903 and left the estate to five nieces and nephews, who sold the parkland to the City of Worcester for $104,900, contributing $50,000 of the price; the land officially became Green Hill Park on December 27, 1905. Green Hill Pond is a 30-acre artificial pond made by damming a brook; the Green Hill Park Shelter, designed by George H. Clemence, was built in 1910-11. The park holds the Massachusetts Vietnam Veterans' Memorial, dedicated in June 2002.",
+  {"condensed placement on the Market green","in-game examine text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "City of Worcester (Green Hill Park); Park Spirit Worcester; Wikipedia (Green Hill Park Shelter); Fifty Plus Advocate. Verified 2026-11-08."},
+ // American Antiquarian Society (Historical Worcester M14): the 1812
+ // learned society and national research library, examined from
+ // Norwich Street's north-center. Every fact below was verified by web
+ // search 2026-11-08; the in-game examine text paraphrases the fact.
+ // The mission line in beat 0 paraphrases the Society's own stated
+ // mission as recorded in the registry sources. No current operating
+ // status is asserted and the examine is exterior only; no entry is
+ // offered.
+ {"antiquarian_society","American Antiquarian Society","American Antiquarian Society","185 Salisbury Street, Worcester, Massachusetts","early_19th_century",
+  "The American Antiquarian Society was founded October 24, 1812, on the initiative of Isaiah Thomas, a Revolutionary War patriot and Worcester printer; it was the third historical society established in America and the first national in scope. Thomas started the collection with about 8,000 books from his own library and a $20,000 endowment. Worcester was chosen as the Society's permanent home because it was an inland town, safe from attack by the British fleet, then raiding the American coast in the War of 1812. The first library building was erected in 1820 in downtown Worcester; in 1853 the Society moved to a larger building at the corner of Highland Street. The present building, Antiquarian Hall, stands at 185 Salisbury Street on the corner of Park Avenue; designed by Winslow, Bigelow & Wadsworth in Georgian Revival style, it was begun in October 1909 and completed late in 1910, made possible by a $200,000 bequest from Stephen Salisbury, and is a U.S. National Historic Landmark. The library holds more than four million books, pamphlets, newspapers, broadsides, and manuscripts printed through 1876, including more than half of all books and pamphlets published in America before 1821. The Society holds the largest collection of Esther Howland's valentine cards and was awarded the National Humanities Medal in 2013 for safeguarding the American story.",
+  {"condensed placement on Norwich Street","in-game examine text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "Wikipedia (American Antiquarian Society); National Park Service NRHP nomination; American Antiquarian Society. Verified 2026-11-08."}
 }};
-inline constexpr int kHistoricalLandmarkCount=14;
+inline constexpr int kHistoricalLandmarkCount=16;
 // The ramen rule (Part II): every commercial storefront sells ramen
 // except Hurricane Betty's, the sole exempt establishment.
 inline bool landmarkExemptFromRamenRule(const char* id) {
