@@ -8,7 +8,7 @@ void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"histor
 int main() {
  using namespace ramen;
  require(validHistoricalRegistry(),"the historical fact registry is valid");
- require(kHistoricalLandmarkCount==2,"two historical landmarks are registered (Miss Ramen, Hurricane Betty's)");
+ require(kHistoricalLandmarkCount==10,"ten historical landmarks are registered (Miss Ramen, Hurricane Betty's, eight M7 eggs)");
  const auto* diner=historicalLandmarkById("miss_worcester_diner");
  require(diner!=nullptr,"Miss Ramen is in the registry");
  require(std::string(diner->realName)=="Miss Worcester Diner" && std::string(diner->fictionalName)=="Miss Ramen","the diner keeps its real name in the fact record and Miss Ramen in the game");
@@ -25,6 +25,19 @@ int main() {
  require(!landmarkExemptFromRamenRule("miss_worcester_diner"),"Miss Ramen is not exempt: it serves ramen");
  require(!landmarkExemptFromRamenRule("unknown") && !landmarkExemptFromRamenRule(nullptr),"nothing else is exempt from the ramen rule");
  require(historicalLandmarkById("unknown")==nullptr && historicalLandmarkById(nullptr)==nullptr,"unknown landmark ids resolve to nothing");
+ // Historical Easter eggs (M7): eight more entries, all source-verified,
+ // each carrying one dated fact. The Elm Park entry under-claims on
+ // purpose: "one of the first", not "the first" (Hartford's Bushnell
+ // Park bought its land earlier the same year).
+ struct EggFact { const char* id; const char* needle; };
+ const EggFact eggFacts[8]={{"smiley_face","1963"},{"howland_valentines","1849"},{"womens_rights_1850","October 23-24, 1850"},{"burnside_fountain","1912"},{"salisbury_mansion","1772"},{"blackstone_canal","49 granite locks"},{"triple_deckers","6,000"},{"elm_park","one of the first"}};
+ for(const auto& ef:eggFacts) {
+  const auto* egg=historicalLandmarkById(ef.id);
+  require(egg!=nullptr,"every M7 egg is in the registry");
+  require(egg->verification==HistoricalVerification::SourceVerified,"every M7 egg fact is source-verified");
+  require(std::string(egg->fact).find(ef.needle)!=std::string::npos,"every M7 egg fact carries its dated detail");
+  require(!landmarkExemptFromRamenRule(ef.id),"no egg is exempt from the ramen rule");
+ }
  for(const auto& l:kHistoricalLandmarks) {
   require(std::string(l.fact).find("currently operating")==std::string::npos && std::string(l.fact).find("open now")==std::string::npos,"no fact asserts a current operating status");
   require(l.fictionalChangeCount>0,"every landmark records what the game changed");

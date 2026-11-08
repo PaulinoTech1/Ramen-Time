@@ -149,6 +149,48 @@ int main() {
   require(s.totalityWall.interactionsThisVisit==2,"examining from the diner does not advance the wall sequence");
   require(s.missRamen.interactionsThisVisit==1,"the diner press examines the exterior");
  }
+ // --- Historical Easter eggs: plaques in the existing districts (Historical M7) ---
+ {
+  Session s; exploreIn(s,AreaId::Market);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=0.f; s.world.walkers[0].z=2.f; // stand at the smiley plaque
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.easterEggs.foundCount()==1,"reading the smiley plaque discovers it");
+  require(s.easterEggs.found[0],"the smiley bit is set in the field guide");
+  require(s.ambientText.find("Harvey Ball")!=std::string::npos,"the smiley plaque names Harvey Ball");
+  // A second press (after the first finishes) rereads the plaque.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto reread=idle(); reread[0].interact=true; s.step(reread,15);
+  require(s.easterEggs.foundCount()==1,"a reread does not discover a second plaque");
+  require(s.ambientText.find("field guide")!=std::string::npos,"the reread says the plaque is already in the field guide");
+  // Standing by Mara does not read a plaque: the smiley is 4 units from her.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=0.f; s.world.walkers[0].z=-2.f;
+  auto mara=idle(); mara[0].interact=true; s.step(mara,15);
+  require(s.easterEggs.foundCount()==1,"talking to Mara does not read a plaque");
+  require(s.npcs.npcs[0].rel.familiarity==1,"the Mara press talks to Mara");
+  // The valentine plaque, east side of the Market.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=3.f; s.world.walkers[0].z=2.f;
+  auto val=idle(); val[0].interact=true; s.step(val,15);
+  require(s.easterEggs.foundCount()==2,"reading the valentine plaque discovers a second plaque");
+  require(s.ambientText.find("Esther Howland")!=std::string::npos,"the valentine plaque names Esther Howland");
+ }
+ // The fountain plaque: Turtle Boy routes first at the statue, the plaque
+ // reads from its own spot.
+ {
+  Session s; exploreIn(s,AreaId::WorcesterCommon);
+  auto in=idle(); s.step(in,15);
+  s.world.walkers[0].x=0.f; s.world.walkers[0].z=0.f; // at Turtle Boy
+  auto tb=idle(); tb[0].interact=true; s.step(tb,15);
+  require(s.turtle.interactionsThisVisit==1,"standing at the statue examines Turtle Boy");
+  require(s.easterEggs.foundCount()==0,"the statue press does not read a plaque");
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=2.f; s.world.walkers[0].z=1.f; // at the fountain plaque
+  auto pl=idle(); pl[0].interact=true; s.step(pl,15);
+  require(s.easterEggs.foundCount()==1,"the fountain plaque reads from its own spot");
+  require(s.ambientText.find("Henry Bacon")!=std::string::npos,"the fountain plaque names Henry Bacon");
+ }
  // --- Hurricane Betty's: the sole non-ramen storefront (Historical M5) ---
  {
   Session s; exploreIn(s,AreaId::SouthbridgeStreet);
@@ -245,6 +287,10 @@ int main() {
   const auto tw=saveTotalityWall(s.totalityWall);
   require(s.restoreTotalityWall(tw),"RTTOTALITY restores");
   require(!s.restoreTotalityWall("RTTOTALITY 2 0\n0"),"a wrong-version Totality wall record is rejected");
+  s.beginHistoricalEasterEggsRestore(); require(s.easterEggs.foundCount()==0,"beginHistoricalEasterEggsRestore resets the field guide");
+  const auto eg=saveHistoricalEasterEggs(s.easterEggs);
+  require(s.restoreHistoricalEasterEggs(eg),"RTHISTEGG restores");
+  require(!s.restoreHistoricalEasterEggs("RTHISTEGG 2 0\n0"),"a wrong-version Easter eggs record is rejected");
   s.beginBettysExteriorRestore(); require(s.bettysExterior.totalInteractions==0,"beginBettysExteriorRestore resets Hurricane Betty's");
   const auto be=saveHurricaneBettysExterior(s.bettysExterior);
   require(s.restoreBettysExterior(be),"RTBETTYS restores");

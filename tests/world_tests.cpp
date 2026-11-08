@@ -44,6 +44,11 @@ int main() {
  require(bayState,"Boss's example shop is on the street");
  DistrictWorld probe; probe.enter(15); const auto probeText=worldText(probe,15);
  require(probeText.find("Woostah")!=std::string::npos && probeText.find("508")!=std::string::npos,"district signage names Woostah and the 508");
+ // Historical Easter eggs (M7): the Market names its two plaques until
+ // they are in the field guide (eggsFound bits 0 smiley, 1 valentines).
+ require(probeText.find("Smiley plaque")!=std::string::npos && probeText.find("Valentine plaque")!=std::string::npos,"Market text names the smiley and valentine plaques");
+ const auto marketEggsFound=worldText(probe,15,false,false,false,false,false,false,false,false,false,false,false,false,false,3);
+ require(marketEggsFound.find("Smiley plaque")==std::string::npos && marketEggsFound.find("in the field guide")!=std::string::npos,"found plaques leave the street text");
  require(probeText.find("Worcester Public Ramen Market")!=std::string::npos,"Market area carries its ramen name");
  require(probeText.find("city of 7 Bowls")!=std::string::npos,"Woostah is the city of 7 Bowls, not Seven Hills");
  for(const auto& l:kWorldLandmarks) {
@@ -63,12 +68,20 @@ int main() {
  w.walkers[0]={0,-2.85f}; in=idle(); in[0].z=-1; for(int t=0;t<60;t++) w.step(in,15); require(w.walkers[0].z>=-2.9f,"Market counter collision blocker");
  w.walkers[0]={0,0}; walkToGate(w); require(w.nearGate(0),"Market east gate reached by walking"); cross(w); require(w.area==AreaId::Canal && w.visited==3 && w.visits[1]==1,"input-driven travel to Canal with persistent visit"); cache(w);
  require(worldText(w,15).find("BURIED canal")!=std::string::npos,"geography labels do not invent existing open canal");
+ // Historical Easter eggs (M7): the Canal names the buried-canal marker
+ // until it is found (eggsFound bit 5).
+ require(worldText(w,15).find("Blackstone Canal marker")!=std::string::npos,"Canal text names the Blackstone Canal marker");
+ require(worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,32).find("Blackstone Canal marker")==std::string::npos,"a found canal marker leaves the street text");
  walkToGate(w,3,-1); cross(w,3); require(w.area==AreaId::Market && w.visits[0]==2,"fourth player returns party to Market"); cache(w);
  // Held confirmation through a boundary/restore cannot bounce the group.
  walkToGate(w); cross(w); w.walkers[0]={-6.5f,0}; in=idle(); in[0].interact=true; for(int t=0;t<100;t++) w.step(in,15); require(w.area==AreaId::Canal,"held travel button never retriggers"); cross(w); require(w.area==AreaId::Market,"release then confirm permits return");
  // Southbridge Street (Historical Worcester M2): east of Kelley Square.
  walkToGate(w); cross(w); require(w.area==AreaId::Canal,"Market to Canal again");
  walkToGate(w); cross(w); require(w.area==AreaId::KelleySquare,"Canal to Kelley Square");
+ // Historical Easter eggs (M7): Kelley Square names the three-decker row
+ // until it is found (eggsFound bit 6).
+ require(worldText(w,15).find("Three-decker row")!=std::string::npos,"Kelley Square text names the three-decker row");
+ require(worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,64).find("Three-decker row")==std::string::npos,"a found three-decker row leaves the street text");
  walkToGate(w); cross(w); require(w.area==AreaId::SouthbridgeStreet && w.visited==135 && w.visits[7]==1,"Kelley Square to Southbridge Street with persistent visit");
  const auto southText=worldText(w,15);
  require(southText.find("Miss Ramen")!=std::string::npos && southText.find("Hurricane Betty's")!=std::string::npos,"Southbridge text names both establishments");
@@ -90,7 +103,17 @@ int main() {
  // of the chain. Market -> Portland -> Common -> Norwich, then back east.
  walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::Market,"Canal returns west to Market");
  walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::PortlandStreet,"Market returns west to Portland Street");
+ // Historical Easter eggs (M7): Portland Street names the Salisbury
+ // Mansion marker until it is found (eggsFound bit 4).
+ require(worldText(w,15).find("Salisbury Mansion marker")!=std::string::npos,"Portland Street text names the Salisbury Mansion marker");
+ require(worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,16).find("Salisbury Mansion marker")==std::string::npos,"a found mansion marker leaves the street text");
  walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::WorcesterCommon,"Portland Street returns west to the Common");
+ // Historical Easter eggs (M7): the Common names its three markers until
+ // they are found (eggsFound bits 2 convention, 3 fountain plaque, 7 Elm Park).
+ const auto commonText=worldText(w,15);
+ require(commonText.find("1850 convention marker")!=std::string::npos && commonText.find("Burnside Fountain plaque")!=std::string::npos && commonText.find("Elm Park marker")!=std::string::npos,"Common text names the convention, fountain, and Elm Park markers");
+ const auto commonEggsFound=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,140);
+ require(commonEggsFound.find("1850 convention marker")==std::string::npos && commonEggsFound.find("Burnside Fountain plaque")==std::string::npos && commonEggsFound.find("Elm Park marker")==std::string::npos && commonEggsFound.find("in the field guide")!=std::string::npos,"found Common markers leave the street text");
  walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::NorwichStreet && w.visited==415 && w.visits[8]==1,"Common returns west to Norwich Street with persistent visit");
  const auto norwichText=worldText(w,15);
  require(norwichText.find("Norwich Street")!=std::string::npos && norwichText.find("Dead City")!=std::string::npos,"Norwich text names the street and the filming history");

@@ -151,10 +151,45 @@ import it into the game.
   integration covers all four talks, landmark precedence, the RTSBNPC
   round-trip, the street text, and the full three-fact chain. Regression
   75/75 green, checksum 2739.
+- M7 (historical Easter eggs) DONE 2026-11-07. Eight plaques and markers
+  in the existing districts, each carrying one verified fact from the
+  fact registry (now 10 entries): the smiley face (Harvey Ball, 1963,
+  $45, Market center), Esther Howland's valentines (1847/1849, Mother of
+  the American Valentine, Market east), the 1850 Women's Rights
+  Convention marker (Brinley Hall, October 23-24, 1850, Common), the
+  Burnside Fountain plaque (1912, Henry Bacon, Sherry Edmundson Fry,
+  Common), Salisbury Mansion (1772, moved to 40 Highland Street in
+  1929, Portland Street), the Blackstone Canal marker (45 miles, 49
+  locks, last toll 1848, Canal), the three-decker row (Worcester's
+  likely invention, 6,000 built, Kelley Square), and Elm Park (27 acres,
+  March 1854, Levi Lincoln and John Hammond, Common). Square near a
+  plaque reads it; the first read discovers it into the field guide
+  (RTHISTEGG 1, one bit per egg), a reread says so. No reward, no
+  achievement, no quest; no operating status asserted; no invented
+  quotation or date. The Elm Park fact under-claims on purpose ("one of
+  the first", not "the first": Hartford's Bushnell Park bought its land
+  earlier the same year), and the plaque text says so. Positions are
+  clear of the fixed radius-2 triggers and roster NPCs in each area
+  (closest: fountain plaque 2.24 from Turtle Boy, valentine plaque 2.83
+  from Silas, three-decker row 2.83 from Ana and Ben); the Canal marker
+  sits at (0,-2) because Priya stands at (0,2). Session routes the eggs
+  after the fixed landmarks and boss triggers and before NPC talk, the
+  Stuggle Brother, and the Broth Walkers, so a wandering Stuggle Brother
+  or a shuffling walker never steals the plaque press; Turtle Boy still
+  routes first at the statue. worldText names each area's unfound
+  plaques and drops them from the street text once found (new
+  `eggsFound` bitmask parameter, bits in field-guide order). JNI trio +
+  GameActivity key historicalEasterEggs wired in both persist paths
+  (UNVERIFIED on device; CRLF preserved via byte-level edit script
+  /tmp/eggs_jni_edit.py). New suite tests/historical_easter_eggs_tests.cpp
+  (255 checks); Session integration covers the Market reads, the
+  reread, Mara precedence, and the Turtle Boy / fountain plaque
+  separation, plus the RTHISTEGG round-trip; world_tests covers every
+  area's street text and the found-mask lines. Regression 76/76 green,
+  checksum 2739.
 
 ## Not yet built
 
-M7 historical Easter eggs,
 M8 street connectivity, M9 Worcester Common, M10 Union Station,
 M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,
 M14 additional history, M15 historical map, M16 NPC integration,

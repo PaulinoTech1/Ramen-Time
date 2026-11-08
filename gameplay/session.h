@@ -24,6 +24,7 @@
 #include "hurricane_bettys_exterior.h"
 #include "hurricane_bettys_interior.h"
 #include "totality_wall.h"
+#include "historical_easter_eggs.h"
 #include "southbridge_npcs.h"
 #include "broth_walkers.h"
 #include "worcester_npcs.h"
@@ -135,6 +136,10 @@ struct Session {
  HurricaneBettysInterior bettysInterior{};
  // Totality wall (Art of Worcester M3): the Southbridge art environment.
  TotalityWall totalityWall{};
+ // Historical Easter eggs (Historical Worcester M7): eight plaques and
+ // markers in the existing districts, each carrying one verified fact.
+ // Discovery persists (RTHISTEGG 1); rereads say so.
+ HistoricalEasterEggs easterEggs{};
  // Southbridge Street locals (Historical Worcester M6): June, Rosa,
  // Tomas, Eddie. Roster state only; the evidence facts they wire live
  // on the main NpcRoster (see recordSouthbridgeTalkMemory).
@@ -511,6 +516,8 @@ struct Session {
  bool restoreMissInterior(const std::string& text) { MissRamenInterior m; if(!loadMissRamenInterior(text,m)) return false; missInterior=m; return true; }
  void beginTotalityWallRestore() { totalityWall=TotalityWall{}; }
  bool restoreTotalityWall(const std::string& text) { TotalityWall m; if(!loadTotalityWall(text,m)) return false; totalityWall=m; return true; }
+ void beginHistoricalEasterEggsRestore() { easterEggs=HistoricalEasterEggs{}; }
+ bool restoreHistoricalEasterEggs(const std::string& text) { HistoricalEasterEggs m; if(!loadHistoricalEasterEggs(text,m)) return false; easterEggs=m; return true; }
  void beginBettysExteriorRestore() { bettysExterior=HurricaneBettysExterior{}; }
  bool restoreBettysExterior(const std::string& text) { HurricaneBettysExterior m; if(!loadHurricaneBettysExterior(text,m)) return false; bettysExterior=m; return true; }
  void beginBettysInteriorRestore() { bettysInterior=HurricaneBettysInterior{}; }
@@ -829,6 +836,7 @@ struct Session {
    missRamen.stepInteraction();
    missInterior.stepInteraction();
    totalityWall.stepInteraction();
+   easterEggs.stepInteraction();
    bettysExterior.stepInteraction();
    bettysInterior.stepInteraction();
    convergence.stepInteraction();
@@ -982,6 +990,20 @@ struct Session {
       ambientText=bettysExterior.text(presence); ambientTextTicks=240;
      }
      world.requireRelease(); return;
+    }
+    // Historical Easter eggs (Historical Worcester M7): Square near a
+    // plaque reads it, one verified fact per plaque. Discovery persists
+    // (RTHISTEGG 1); a reread says so. Boss triggers and the fixed
+    // landmarks stay first; the eggs route before NPC talk, the Stuggle
+    // Brother, and the Broth Walkers, so a wandering Stuggle Brother or
+    // a shuffling walker never steals the plaque press.
+    {
+     const int egg=easterEggs.nearestEgg(world.walkers[i].x,world.walkers[i].z,world.area);
+     if(egg>=0) {
+      easterEggs.interact(static_cast<int>(i),egg,presence);
+      ambientText=easterEggs.text(presence); ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
     }
     // Southbridge Street locals (Historical Worcester M6): Square near
     // a present local talks to them. Landmarks are checked first, so a

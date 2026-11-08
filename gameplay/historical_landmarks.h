@@ -28,7 +28,7 @@ struct HistoricalLandmark {
  HistoricalVerification verification;
  const char* source;
 };
-inline constexpr std::array<HistoricalLandmark,2> kHistoricalLandmarks{{
+inline constexpr std::array<HistoricalLandmark,10> kHistoricalLandmarks{{
  {"miss_worcester_diner","Miss Worcester Diner","Miss Ramen","302 Southbridge Street, Worcester, Massachusetts","mid_20th_century",
   "Built in 1948 by the Worcester Lunch Car Company as diner #812, delivered June 14, 1948; listed on the National Register of Historic Places in 2003; the company used it as a showroom diner across the street from its factory.",
   {"serves ramen","fictional staff and menu","fictional interior layout","in-game name Miss Ramen"},4,
@@ -38,9 +38,55 @@ inline constexpr std::array<HistoricalLandmark,2> kHistoricalLandmarks{{
   "Adult entertainment establishment at 350 Southbridge Street. The game's representation is an alternate-universe fictionalization; no current operating status is asserted and no real recent events are referenced.",
   {"fictional slogan SAVING THE WORLD ONE BOWL AT A TIME","unexplained exemption from the ramen rule","fictional staff; no real employees depicted","fictional exterior and interior layout"},4,
   HistoricalVerification::Fictionalized,
-  "Address verified via public business listing, 2026-11-07. Operating status deliberately NOT asserted; see docs/historical_worcester.md."}
+  "Address verified via public business listing, 2026-11-07. Operating status deliberately NOT asserted; see docs/historical_worcester.md."},
+ // Historical Easter eggs (Historical Worcester M7): small plaques and
+ // markers in the existing districts. Every fact below was verified by
+ // web search 2026-11-07; the in-game plaque text paraphrases the fact.
+ // The Elm Park plaque's own wording claims the first purchase; the
+ // honest record is "one of the first" (Hartford's Bushnell Park bought
+ // its land earlier the same year), and the fact says so.
+ {"smiley_face","Harvey Ball smiley face","Smiley plaque","Worcester, Massachusetts","mid_20th_century",
+  "Worcester artist Harvey Ball drew the smiley face in 1963 for the State Mutual Life Assurance Company, to lift staff morale after a merger. The drawing took about ten minutes and he was paid $45; neither Ball nor the company trademarked it.",
+  {"condensed placement on a Market plaque","in-game plaque text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "Smithsonian Magazine; Wikipedia (Harvey Ball, Smiley). Verified 2026-11-07."},
+ {"howland_valentines","Esther Howland valentines","Valentine plaque","Worcester, Massachusetts","mid_19th_century",
+  "Esther Howland of Worcester began making valentines in 1847 after receiving an English valentine; by 1849 she was selling the first commercially produced American valentine cards, earning the title Mother of the American Valentine. Her New England Valentine Company ran until 1881; the American Antiquarian Society in Worcester holds the largest collection of her cards.",
+  {"condensed placement on a Market plaque","in-game plaque text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "HISTORY/MediaVillage; American Antiquarian Society. Verified 2026-11-07."},
+ {"womens_rights_1850","First National Women's Rights Convention","Convention marker","Brinley Hall, Worcester, Massachusetts","mid_19th_century",
+  "The first National Women's Rights Convention met in Brinley Hall, Worcester, on October 23-24, 1850, presided over by Paulina Wright Davis; over 900 people attended the first session. Brinley Hall was torn down in 1895; the site is now the Commerce Building at 340 Main Street.",
+  {"condensed placement on a Common marker","in-game marker text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "Massachusetts Historical Society; Wikipedia (National Women's Rights Convention). Verified 2026-11-07."},
+ {"burnside_fountain","Burnside Fountain (Turtle Boy)","Fountain plaque","Worcester Common, Worcester, Massachusetts","early_20th_century",
+  "The Burnside Fountain, officially Boy with a Turtle and known locally as Turtle Boy, was installed in 1912 from a $5,000 bequest by Harriet F. Burnside in memory of her father Samuel Burnside. The basin was designed by Henry Bacon, later architect of the Lincoln Memorial; the figure was begun by Charles Y. Harvey and finished by Sherry Edmundson Fry. It stood in Central Square until it was moved to Worcester Common in 1969.",
+  {"condensed placement beside the statue","in-game plaque text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "Wikipedia (Burnside Fountain). Verified 2026-11-07."},
+ {"salisbury_mansion","Salisbury Mansion","Mansion marker","40 Highland Street, Worcester, Massachusetts","colonial",
+  "Salisbury Mansion was built in 1772 by merchant Stephen Salisbury as a store and dwelling. Moved from Lincoln Square to 40 Highland Street in 1929 to save it from demolition, it was listed on the National Register of Historic Places in 1975 and opened in 1984 as Worcester's first historic house museum.",
+  {"condensed placement on a Portland Street marker","in-game marker text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "Worcester Historical Museum; Wikipedia (Salisbury Mansion and Store). Verified 2026-11-07."},
+ {"blackstone_canal","Blackstone Canal","Canal marker","Canal District, Worcester, Massachusetts","early_19th_century",
+  "The Blackstone Canal ran 45 miles from Worcester to Providence, built 1824-1828 with 49 granite locks. It collected its last toll in 1848, one year after the Providence and Worcester Railroad opened; the Massachusetts section was sold to the railroad in 1845 and the waterway was filled in where roads crossed it. The buried route still runs under the Canal District.",
+  {"condensed placement on a Canal District marker","in-game marker text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "National Park Service NRHP nomination; Rhode Island Historical Society. Verified 2026-11-07."},
+ {"triple_deckers","Worcester three-deckers","Three-decker row","Worcester, Massachusetts","late_19th_century",
+  "Worcester is the likely origin of the three-decker: three floors of flats on a narrow lot, built 1870-1920 to house immigrant factory workers. Over 6,000 were built in the city and about 4,000 remain; between 1890 and 1900 they were half of all building construction in Worcester.",
+  {"condensed placement on a Kelley Square marker","in-game marker text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "Wikipedia (Three-decker); MassLandlords; New England Historical Society. Verified 2026-11-07."},
+ {"elm_park","Elm Park","Elm Park marker","Elm Park, Worcester, Massachusetts","mid_19th_century",
+  "Elm Park's original 27 acres were deeded to the City of Worcester on March 17 and 20, 1854, by Levi Lincoln and John Hammond for $11,257, one of the first purchases of land for a public park in the United States. The park was added to the National Register of Historic Places in 1970.",
+  {"condensed placement on a Common marker","in-game marker text paraphrases the verified fact"},2,
+  HistoricalVerification::SourceVerified,
+  "City of Worcester; Wikipedia (Elm Park). Verified 2026-11-07."}
 }};
-inline constexpr int kHistoricalLandmarkCount=2;
+inline constexpr int kHistoricalLandmarkCount=10;
 // The ramen rule (Part II): every commercial storefront sells ramen
 // except Hurricane Betty's, the sole exempt establishment.
 inline bool landmarkExemptFromRamenRule(const char* id) {
