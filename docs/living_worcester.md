@@ -260,9 +260,11 @@ HOST_BENCH_CHECKSUM=2740 (unchanged from the comedy M1 world baseline).
 ## Not yet built
 
 - Susano M4+: world integration for the Kettle Warden (navigable route,
-  restaurant liberation), Census Hen, Glassbeak, pigs, seals, Convergence,
-  Domain charge wiring into Session, final Golden Chicken, the choice, Susano
-  stages 1-5, secret ending, campaign regression, Android optimization.
+  restaurant liberation), Census Hen, Glassbeak, pigs, seals, secret
+  ending, campaign regression, Android optimization. The Convergence,
+  the Domain charge wiring into Session, the final Golden Chicken, the
+  Susano choice, and Susano stages 1-5 are built (boss_catalog.md, the
+  Susano finale); the secret ending is still unbuilt.
 - The Exploitative Owner quest (accountability endings) is designed, not
   implemented.
 - Technocopia narrative hooks (Perfect Pressure review, mathematician visit)

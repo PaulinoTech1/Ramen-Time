@@ -120,6 +120,22 @@ inline constexpr float kUnionStationX=5.f,kUnionStationZ=-2.f;
 // exists. Session still guards the branch with the M2 gate rule for
 // consistency with the other landmarks.
 inline constexpr float kMechanicsHallX=2.f,kMechanicsHallZ=-2.f;
+// Blackstone Canal (Historical Worcester M12): the buried canal,
+// examined from the Harding Street trace on the Canal District's west
+// side south (-5,2), where blue paving marks the canal bed. The trace
+// moved here from the east side south (5,2): Mr. Vance stands at (3,2),
+// exactly 2.0 from the east spot, inside the radius-2 trigger, so a
+// press at Vance examined the canal instead of talking to him and broke
+// the npc_memory suite. Clearances at the west spot: the Tonkotsu
+// Titan's broth lab (-5,-2) sits 4.0 away and its boss trigger routes
+// first; the Kettle Warden's pressure house (5,-2) sits 10.8 away; the
+// canal marker egg (0,-2) sits 6.4 away and the fixed landmarks route
+// before the eggs; Priya stands at (0,2), 5.0 away, Dev at (-3,0), 2.83
+// away, and the landmarks route before NPC talk. The west gate (-6.5,0)
+// sits 2.5 away, inside the trigger's reach for a player standing at
+// the gate, so Session guards this branch with the M2 gate rule exactly
+// as Union Station does.
+inline constexpr float kBlackstoneCanalX=-5.f,kBlackstoneCanalZ=2.f;
 struct WorldLandmark { const char* name; const char* blurb; };
 inline constexpr std::array<WorldLandmark,7> kWorldLandmarks{{
  {"Great Bowl Valley","the valley neighborhood, where the broth runs deep"},
@@ -327,6 +343,18 @@ struct DistrictWorld {
   const float dx=p.x-kMechanicsHallX,dz=p.z-kMechanicsHallZ;
   return dx*dx+dz*dz<=4.f;
  }
+ // Blackstone Canal (Historical Worcester M12): Canal District only,
+ // radius 2. The broth lab sits 4.0 away and its boss trigger routes
+ // first; the canal marker sits 6.4 away and the fixed landmarks route
+ // before the eggs; Priya stands 5.0 away, Dev 2.83 away, and the
+ // landmarks route before NPC talk; the west gate sits 2.5 away, so
+ // Session guards this branch with the M2 gate rule.
+ bool nearBlackstoneCanal(unsigned player) const {
+  if(player>=4 || area!=AreaId::Canal) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kBlackstoneCanalX,dz=p.z-kBlackstoneCanalZ;
+  return dx*dx+dz*dz<=4.f;
+ }
  bool travel(unsigned player,unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring || player>=4 || (presence&(1u<<player))==0 || gateCooldown>0) return false;
   const int side=gateSide(player);
@@ -411,7 +439,7 @@ inline bool validWorld(const DistrictWorld& w) {
  if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding) return false;
  return true;
 }
-inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false,bool portlandLiberated=false,bool commonLiberated=false,bool titanLiberated=false,bool truffleLiberated=false,bool kelleyLiberated=false,bool brothWalkerActive=false,bool missRamenEnterable=false,bool goldenRematchAvailable=false,bool goldenDefeated=false,bool convergenceAvailable=false,bool convergenceComplete=false,bool bettysEnterable=false,unsigned eggsFound=0) {
+inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false,bool portlandLiberated=false,bool commonLiberated=false,bool titanLiberated=false,bool truffleLiberated=false,bool kelleyLiberated=false,bool brothWalkerActive=false,bool missRamenEnterable=false,bool goldenRematchAvailable=false,bool goldenDefeated=false,bool convergenceAvailable=false,bool convergenceComplete=false,bool bettysEnterable=false,unsigned eggsFound=0,bool susanoGateOpen=false,bool susanoDefeated=false) {
  if(!w.exploring) return "Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk after a fight; opening/combat cannot be skipped.";
  std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\nHand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\nLandmarks:\n";
  for(const auto& l:kWorldLandmarks) text+=std::string(" ")+l.name+" - "+l.blurb+"\n";
@@ -434,10 +462,10 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
     if((eggsFound&2u)==0) text+="Valentine plaque (east): Esther Howland's first American valentine cards, 1849. Square to read it.\n";
    }
   }
-  if(w.area==AreaId::Canal) { text+="Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.\n"; text+=canalLiberated?"Pressure house (east): quiet now. The Kettle Warden is beaten and this restaurant is liberated.\n":"Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Square to challenge it.\n"; text+=titanLiberated?"Broth lab (west): quiet now. The Tonkotsu Titan is beaten and this laboratory is liberated.\n":"Broth lab (west): the Tonkotsu Titan stirs the underground laboratory here. Square to challenge it.\n"; text+=((eggsFound&32u)!=0)?"Plaques: the canal marker is in the field guide.\n":"Blackstone Canal marker: 45 miles, 49 locks, last toll 1848. Square to read it.\n"; }
+  if(w.area==AreaId::Canal) { text+="Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.\n"; text+="Blackstone Canal trace (west): blue paving marks the buried canal, 1828-1848. Square to examine it.\n"; text+=canalLiberated?"Pressure house (east): quiet now. The Kettle Warden is beaten and this restaurant is liberated.\n":"Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Square to challenge it.\n"; text+=titanLiberated?"Broth lab (west): quiet now. The Tonkotsu Titan is beaten and this laboratory is liberated.\n":"Broth lab (west): the Tonkotsu Titan stirs the underground laboratory here. Square to challenge it.\n"; text+=((eggsFound&32u)!=0)?"Plaques: the canal marker is in the field guide.\n":"Blackstone Canal marker: 45 miles, 49 locks, last toll 1848. Square to read it.\n"; }
   if(w.area==AreaId::PortlandStreet) { text+="Technocopia entrance (44 Portland Street): Square at the building to enter the lobby.\n"; text+="Union Station (east): opened 1911, Watson & Huckel. Square to examine it.\n"; text+="Dead City filmed on Portland and Franklin in 2024, and hordes returned in December 2025. Sometimes a hungry resident shuffles by here, asking for broth.\n"; text+=portlandLiberated?"Ledger office (west): quiet now. The Census Hen is beaten and this restaurant is liberated.\n":"Ledger office (west): the Census Hen audits every bowl here. Square to challenge it.\n"; text+=((eggsFound&16u)!=0)?"Plaques: the mansion marker is in the field guide.\n":"Salisbury Mansion marker: built 1772, moved to 40 Highland Street in 1929. Square to read it.\n"; }
   if(w.area==AreaId::KelleySquare) { text+="The Stuggle Brother wanders here on afternoons. Listen for the shout.\n"; text+=kelleyLiberated?"Pork house (west): quiet now. The Chashu Emperor is beaten and this pork house is liberated.\n":"Pork house (west): the Chashu Emperor rules the pork house here. Square to challenge it.\n"; text+=((eggsFound&64u)!=0)?"Plaques: the three-decker row is in the field guide.\n":"Three-decker row: Worcester's invention, 6,000 built. Square to read it.\n"; }
-  if(w.area==AreaId::WorcesterCommon) { text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n"; text+="City Hall steps (west): the Common has stood since 1669. Square to examine it.\n"; text+="Mechanics Hall (east): built 1857, home of the Hook Organ. Square to examine it.\n"; text+=commonLiberated?"Glass garden (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":"Glass garden (east): Glassbeak refracts the Common here. Square to challenge it.\n"; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Square to challenge it.\n"; if(convergenceComplete) text+="Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.\n"; else if(convergenceAvailable) text+="Convergence circle (east): fourteen seals, one bowl. Square to begin the Ramen Convergence.\n"; if((eggsFound&140u)==140u) text+="Plaques: every marker on the Common is in the field guide.\n"; else { if((eggsFound&4u)==0) text+="1850 convention marker: the first National Women's Rights Convention met in Brinley Hall. Square to read it.\n"; if((eggsFound&8u)==0) text+="Burnside Fountain plaque: installed 1912, basin by Henry Bacon. Square to read it.\n"; if((eggsFound&128u)==0) text+="Elm Park marker: 27 acres bought for a public park in 1854. Square to read it.\n"; } }
+  if(w.area==AreaId::WorcesterCommon) { text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n"; text+="City Hall steps (west): the Common has stood since 1669. Square to examine it.\n"; text+="Mechanics Hall (east): built 1857, home of the Hook Organ. Square to examine it.\n"; text+=commonLiberated?"Glass garden (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":"Glass garden (east): Glassbeak refracts the Common here. Square to challenge it.\n"; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Square to challenge it.\n"; if(susanoDefeated) text+="Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed.\n"; else if(susanoGateOpen) text+="Convergence circle (east): the secret gate stands open where no gate was. Square to face the choice.\n"; else if(convergenceComplete) text+="Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.\n"; else if(convergenceAvailable) text+="Convergence circle (east): fourteen seals, one bowl. Square to begin the Ramen Convergence.\n"; if((eggsFound&140u)==140u) text+="Plaques: every marker on the Common is in the field guide.\n"; else { if((eggsFound&4u)==0) text+="1850 convention marker: the first National Women's Rights Convention met in Brinley Hall. Square to read it.\n"; if((eggsFound&8u)==0) text+="Burnside Fountain plaque: installed 1912, basin by Henry Bacon. Square to read it.\n"; if((eggsFound&128u)==0) text+="Elm Park marker: 27 acres bought for a public park in 1854. Square to read it.\n"; } }
   if(w.area==AreaId::SouthbridgeStreet) { text+=missRamenEnterable?"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. The door stands open. Square to enter Miss Ramen.\n":"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Square to examine it.\n"; text+="Totality wall (center): geometric faces on the side wall of George's Coney Ramen. Square to examine the wall.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME."; text+=bettysEnterable?" The door stands open. Square to step inside.\n":" Square to examine it.\n"; text+="Locals: June cooks at Miss Ramen, Rosa and Tomas know Vance's kitchen, Eddie holds court at Betty's. Square to talk.\n"; }
   if(w.area==AreaId::NorwichStreet) { text+="Norwich Street: Dead City filmed here in May 2024 (8 Norwich St, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.\n"; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Square to offer a bowl.\n"; }
  }

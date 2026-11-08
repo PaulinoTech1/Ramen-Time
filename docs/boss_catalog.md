@@ -465,6 +465,66 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   rejection, circle placement, world text, Session ritual + unearned
   refusal, secret-gate opening). Regression 72/72 green.
 
+## The Susano finale: the choice and the five stages (Susano M11)
+
+- **The choice is a design call, not a Boss-written design.** No written
+  design for the Susano choice exists anywhere in the repo, the docs, or
+  the conversation record: only the `boss_catalog.md` "Not yet built"
+  line and a passing mention in `living_worcester.md`. What follows is
+  the shape chosen for this milestone, and Boss's word is the only thing
+  that can change it. The choice is the gate-entry decision. Once the
+  secret gate stands open, the convergence circle on Worcester Common
+  (5,-2) becomes the entrance to the hidden arena. Square at the circle
+  offers the choice: face the Susano Chicken through its five stages for
+  the crownless bowl, or turn back. A second Square within 240 ticks
+  accepts it and the fight starts; letting the offer lapse turns back
+  with nothing recorded but the discovery. Accepting records the unlock
+  and starts an attempt. A party wipe restarts the fight at stage 1; the
+  best stage reached is recorded, and the choice can be accepted again.
+  Victory is the endgame: the Susano Chicken offers no rematch (unlike
+  the final Golden Chicken), so the choice is offered only while it is
+  unbeaten. The choice state itself is transient (an offer that lapses
+  in 240 ticks, never persisted); its outcome lives in RTBOSS
+  (`susanoDiscovered` / `susanoChallengeUnlocked` / `susanoDefeated` /
+  `susanoRewardClaimed` / `susanoBestStage` / `susanoAttemptCount` /
+  `susanoDomainUsedThisAttempt`), which already persisted those fields.
+  **There is no RTSUSANO record: the choice needs no record of its own.**
+- **The five stages** (registry names, `gameplay/boss_registry.h`):
+  1. The Skeletal Oath, 2. The Armored Court, 3. The Examiner, 4. The
+  City Inside the Armor, 5. The Unbroken Fifth. Four registry attacks
+  per stage, twenty in total, timings and damage authoritative in the
+  registry (`gameplay/bosses/susano_chicken.h` reads them, never
+  duplicates them). Stage thresholds at 4/5, 3/5, 2/5, and 1/5 of max
+  health, one stage per sync call, 90-tick transition rings. The boss is
+  a deterministic timer state machine on the Golden Chicken pattern
+  (Approach / Telegraph / Execute / Recovery / Transition / Defeated),
+  fixed LCG seed `0x53555341` ("SUSA"), running inside
+  `RegionalBossEncounter<SusanoChicken>` like the other regional bosses.
+- **Design calls with no registry source:** one HP pool, 2000 solo +
+  500 per extra player (duo 2500, quad 3500); marked circles radius 2.0
+  in stages 1-3 and 3.0 in stages 4-5, plus sweeping lines for
+  `cross_sheathe`, `district_fold`, and `crown_wall`; the impact lands
+  at the midpoint of the Execute window; approach 0.03 + 0.005 per stage
+  (60 ticks in stages 1-2, 50 in 3-4, 45 in 5); recovery 60 in stages
+  1-2, 50 in 3-5; the Examiner (stage 3) stuns and the Armored Court
+  (stage 2) grabs; the boss never poisons, vents, or pulls eggs; stage 5
+  fights enraged. Victory records defeat, the crownless bowl reward,
+  best stage 5, and the standard 100 XP per present player; the hidden
+  arena has no restaurant to liberate and no seal. Spending the daily
+  Domain charge in the fight records `susanoDomainUsedThisAttempt`.
+- **No entrance cinematic:** `regionalIntroDef(SusanoChicken)` returns
+  null (no `susano_chicken_intro` def exists; the cinematic registry
+  already anticipates this), so the fight starts directly. A dedicated
+  entrance is Cinematic M18 territory, now unblocked.
+- **Host-tested via constructed campaign state** (all fourteen seals, the
+  final Golden Chicken beaten, the Domain unlocked and used on the final
+  Golden), because eleven of the fourteen regional chickens are still
+  registry-only and the gate is not reachable in live play yet. New suite
+  `tests/susano_tests.cpp` (registry, boss unit, danger/damage, stage
+  sync, full attack cycle, encounter HP, choice offer/accept/lapse,
+  Session gate-closed negative, offer + accept, lapse, victory, wipe
+  best stage, Domain spend, world text). Regression 81/81 green.
+
 ## Not yet built
 
-The Susano choice and its five stages, full campaign regression, Android optimization.
+Full campaign regression, Android optimization.

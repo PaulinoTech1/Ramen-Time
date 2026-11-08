@@ -238,6 +238,35 @@ int main() {
   require(t.mechanicsHall.interactionsThisVisit==0,"a press at Turtle Boy does not examine the hall");
   require(t.turtle.interactionsThisVisit==1,"the statue press examines Turtle Boy");
  }
+ // --- Blackstone Canal: the buried canal (Historical M12) ---
+ {
+  Session s; exploreIn(s,AreaId::Canal);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=2.f; // stand at the trace
+  auto talk=idle(); talk[0].interact=true; s.step(talk,15);
+  require(s.blackstoneCanal.interactionsThisVisit==1,"examining the canal registers a Blackstone Canal interaction");
+  require(s.easterEggs.foundCount()==0,"the canal examine does not read a plaque");
+  require(s.ambientText.find("October 7, 1828")!=std::string::npos,"the first canal beat names the October 7, 1828 opening");
+  // A second press (after the first finishes) names Benjamin Wright.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto wright=idle(); wright[0].interact=true; s.step(wright,15);
+  require(s.blackstoneCanal.interactionsThisVisit==2,"a second canal press continues the sequence");
+  require(s.ambientText.find("Benjamin Wright")!=std::string::npos && s.ambientText.find("451")!=std::string::npos,"the second canal beat names Benjamin Wright and the 451-foot rise");
+  // Standing at the broth lab challenges the Tonkotsu Titan, not the canal.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
+  auto lab=idle(); lab[0].interact=true; s.step(lab,15);
+  require(s.blackstoneCanal.interactionsThisVisit==2,"a press at the broth lab does not examine the canal");
+  require(s.regional.has_value(),"the broth-lab press starts the Tonkotsu Titan fight");
+  // A press at the west gate travels west instead of examining the canal:
+  // the gate (-6.5,0) sits 2.5 from the trace, inside the trigger's reach.
+  Session g; exploreIn(g,AreaId::Canal);
+  auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
+  g.world.walkers[0].x=-6.f; g.world.walkers[0].z=0.5f; g.world.gateCooldown=0;
+  auto gate=idle(); gate[0].interact=true; g.step(gate,15);
+  require(g.world.area==AreaId::Market,"a press at the canal west gate travels to Market");
+  require(g.blackstoneCanal.interactionsThisVisit==0,"the gate press did not examine the canal");
+ }
  // --- Historical Easter eggs: plaques in the existing districts (Historical M7) ---
  {
   Session s; exploreIn(s,AreaId::Market);
@@ -388,6 +417,10 @@ int main() {
   const auto mh=saveMechanicsHall(s.mechanicsHall);
   require(s.restoreMechanicsHall(mh),"RTMECH restores");
   require(!s.restoreMechanicsHall("RTMECH 2 0\n0"),"a wrong-version hall record is rejected");
+  s.beginBlackstoneCanalRestore(); require(s.blackstoneCanal.totalInteractions==0,"beginBlackstoneCanalRestore resets the canal");
+  const auto bc=saveBlackstoneCanal(s.blackstoneCanal);
+  require(s.restoreBlackstoneCanal(bc),"RTBLACKSTONE restores");
+  require(!s.restoreBlackstoneCanal("RTBLACKSTONE 2 0\n0"),"a wrong-version canal record is rejected");
   s.beginHistoricalEasterEggsRestore(); require(s.easterEggs.foundCount()==0,"beginHistoricalEasterEggsRestore resets the field guide");
   const auto eg=saveHistoricalEasterEggs(s.easterEggs);
   require(s.restoreHistoricalEasterEggs(eg),"RTHISTEGG restores");

@@ -72,6 +72,14 @@ int main() {
  // until it is found (eggsFound bit 5).
  require(worldText(w,15).find("Blackstone Canal marker")!=std::string::npos,"Canal text names the Blackstone Canal marker");
  require(worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,32).find("Blackstone Canal marker")==std::string::npos,"a found canal marker leaves the street text");
+ // Blackstone Canal (Historical M12): the Harding Street trace names
+ // the buried canal and is the canal examine spot.
+ require(worldText(w,15).find("Blackstone Canal trace")!=std::string::npos,"Canal text names the Blackstone Canal trace");
+ w.walkers[0]={-5.f,2.f}; require(w.nearBlackstoneCanal(0) && !w.nearBrothLab(0) && !w.nearPressureHouse(0),"the Harding Street trace is the canal examine spot");
+ w.walkers[0]={-5.f,-2.f}; require(!w.nearBlackstoneCanal(0),"the broth lab is not the canal examine");
+ w.walkers[0]={3.f,2.f}; require(!w.nearBlackstoneCanal(0),"Vance is not the canal examine");
+ w.walkers[0]={0.f,2.f}; require(!w.nearBlackstoneCanal(0),"Priya is not the canal examine");
+ w.walkers[0]={0.f,-2.f}; require(!w.nearBlackstoneCanal(0),"the canal marker is not the canal examine");
  walkToGate(w,3,-1); cross(w,3); require(w.area==AreaId::Market && w.visits[0]==2,"fourth player returns party to Market"); cache(w);
  // Held confirmation through a boundary/restore cannot bounce the group.
  walkToGate(w); cross(w); w.walkers[0]={-6.5f,0}; in=idle(); in[0].interact=true; for(int t=0;t<100;t++) w.step(in,15); require(w.area==AreaId::Canal,"held travel button never retriggers"); cross(w); require(w.area==AreaId::Market,"release then confirm permits return");

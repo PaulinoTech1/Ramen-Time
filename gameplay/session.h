@@ -27,6 +27,7 @@
 #include "worcester_common.h"
 #include "union_station.h"
 #include "mechanics_hall.h"
+#include "blackstone_canal.h"
 #include "historical_easter_eggs.h"
 #include "southbridge_npcs.h"
 #include "broth_walkers.h"
@@ -37,6 +38,7 @@
 #include "boss_encounter.h"
 #include "campaign.h"
 #include "convergence.h"
+#include "susano_choice.h"
 #include "camera.h"
 #include "world_map.h"
 #include "cinematic.h"
@@ -58,7 +60,7 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
@@ -66,6 +68,9 @@ struct RegionalFight {
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
  RegionalFight(GoldenChickenEncounter e) : enc(std::move(e)) {}
+ RegionalFight(SusanoChickenEncounter e) : enc(std::move(e)) {}
+ // The Susano stage reached in this fight (0 for any other boss).
+ int susanoStage() const { if(std::holds_alternative<SusanoChickenEncounter>(enc)) return std::get<SusanoChickenEncounter>(enc).boss.stage; return 0; }
  BossId id() const { return std::visit([](const auto& e){ return e.id; },enc); }
  bool defeated() const { return std::visit([](const auto& e){ return e.defeated; },enc); }
  int bossHealth() const { return std::visit([](const auto& e){ return e.bossHealth; },enc); }
@@ -148,6 +153,10 @@ struct Session {
  // Mechanics Hall (Historical Worcester M11): the 1857 concert hall,
  // examined from Worcester Common's north-center-east.
  MechanicsHall mechanicsHall{};
+ // Blackstone Canal (Historical Worcester M12): the buried canal,
+ // examined from the Harding Street trace on the Canal District's east
+ // side south, where blue paving marks the canal bed.
+ BlackstoneCanal blackstoneCanal{};
  // Historical Easter eggs (Historical Worcester M7): eight plaques and
  // markers in the existing districts, each carrying one verified fact.
  // Discovery persists (RTHISTEGG 1); rereads say so.
@@ -160,6 +169,10 @@ struct Session {
  // Worcester Common that unlocks Limitless Ajitama. The only Domain
  // unlock call site in the game.
  Convergence convergence{};
+ // The Susano choice (Susano M11): the gate-entry decision at the open
+ // secret gate. Transient offer state only; the decision itself is
+ // recorded in RTBOSS (susanoDiscovered / susanoChallengeUnlocked).
+ SusanoChoice susanoChoice{};
  // Broth Walkers: the rare ambient Dead City filming-location encounter.
  // Steps with exploration; one shared event for the whole party.
  BrothWalkers brothWalkers{};
@@ -237,6 +250,50 @@ struct Session {
   r.discovered=true; r.encountered=true;
   return true;
  }
+ // Start the Susano Chicken fight from the hidden arena (Susano M11).
+ // Gated on the open secret gate (fourteen seals, the Convergence done,
+ // the Domain used on the final Golden Chicken, the charge spent) and on
+ // the Susano Chicken being unbeaten: victory is the endgame, so there
+ // is no rematch. HP: 2000 solo, +500 per extra player. Each attempt
+ // counts, and the Domain flag resets for the new attempt.
+ bool startSusanoFight(unsigned presence) {
+  if(regional.has_value()) return false;
+  if(!susanoGateOpen(bossProgress,domain)) return false;
+  if(bossProgress.susanoDefeated) return false;
+  regionalCinematicDoneThisFight=false; // no intro def exists for Susano (see regionalIntroDef); the fight starts directly
+  domainUseHeld=true; // the Square press that accepted the choice must be released first
+  applyBuilds();
+  regional.emplace(SusanoChickenEncounter{BossId::SusanoChicken,2000,500,presence});
+  regional->applyBuilds(arena.build);
+  std::array<Soy,4> soy; for(unsigned i=0;i<4;i++) soy[i]=progress.combatSoy(i);
+  regional->applySoy(soy);
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i); p.z=3.f; }
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
+  r.discovered=true; r.encountered=true;
+  bossProgress.susanoAttemptCount=std::min(100000,bossProgress.susanoAttemptCount+1);
+  bossProgress.susanoDomainUsedThisAttempt=false;
+  return true;
+ }
+ // Record a Susano victory: defeat, the crownless bowl reward, best
+ // stage 5, and the standard 100 XP per present player. Unlike a
+ // regional victory there is no restaurant to liberate (the hidden arena
+ // is not a restaurant) and no seal. Called exactly once per victory.
+ void recordSusanoVictory(unsigned presence) {
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
+  r.encountered=true; r.defeated=true; r.rewardClaimed=true;
+  r.victoryCount=std::min(100000,r.victoryCount+1);
+  r.bestPhase=5;
+  bossProgress.susanoDefeated=true; bossProgress.susanoRewardClaimed=true; bossProgress.susanoBestStage=5;
+  awardVictoryXp(presence);
+ }
+ // Record the best Susano stage reached (a wipe or a victory): the
+ // Susano gate fields and the per-boss record both keep the max.
+ void recordSusanoBestStage(int stage) {
+  if(stage<1 || stage>5) return;
+  bossProgress.susanoBestStage=std::max(bossProgress.susanoBestStage,stage);
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
+  r.bestPhase=std::max(r.bestPhase,stage);
+ }
  // Drain the regional arena's accumulated mastery XP into this Session's
  // mastery state (same rule as drainMasteryXp). A tier-up re-applies
  // builds to both arenas.
@@ -294,6 +351,7 @@ struct Session {
    if(domainEdge && canUseDomain(domain)) {
     spendDomainCharge(domain);
     regional->arena().domainActive=true;
+    if(regional->id()==BossId::SusanoChicken) bossProgress.susanoDomainUsedThisAttempt=true;
     ambientText="LIMITLESS AJITAMA: eggs without limit for this fight. The charge is spent until a new day.";
     ambientTextTicks=240;
    }
@@ -305,17 +363,28 @@ struct Session {
    // final Golden Chicken. domainActive is only set when the party spent
    // its daily charge in this fight, so a Domain victory is exactly a
    // victory with the charge spent. A victory without the Domain leaves
-   // the flag clear; the rematch can be fought again.
-   const bool domainWon=regional->id()==BossId::GoldenChicken && regional->arena().domainActive;
-   recordRegionalVictory(regional->id(),presence);
-   if(domainWon) recordDomainOnFinalGolden(domain);
+   // the flag clear; the rematch can be fought again. A Susano victory
+   // records through its own path (no restaurant to liberate, best stage
+   // 5, the crownless bowl).
+   if(regional->id()==BossId::SusanoChicken) {
+    recordSusanoVictory(presence);
+   } else {
+    const bool domainWon=regional->id()==BossId::GoldenChicken && regional->arena().domainActive;
+    recordRegionalVictory(regional->id(),presence);
+    if(domainWon) recordDomainOnFinalGolden(domain);
+   }
    regional.reset();
    world.requireRelease();
    return;
   }
   bool any=false,living=false;
   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { any=true; living=living||regional->arena().players[i].health>0; }
-  if(any && !living) { regional.reset(); world.requireRelease(); }
+  if(any && !living) {
+   // A wipe records the best stage reached, then resets to stage 1 for
+   // the next attempt; no campaign progress is lost.
+   if(regional->id()==BossId::SusanoChicken) recordSusanoBestStage(regional->susanoStage());
+   regional.reset(); world.requireRelease();
+  }
  }
  // Interactive boss cinematics: the QTE sequence runs while the entrance
  // (or transition) clock is frozen, so the cinematic always completes
@@ -534,6 +603,8 @@ struct Session {
  bool restoreUnionStation(const std::string& text) { UnionStation m; if(!loadUnionStation(text,m)) return false; unionStation=m; return true; }
  void beginMechanicsHallRestore() { mechanicsHall=MechanicsHall{}; }
  bool restoreMechanicsHall(const std::string& text) { MechanicsHall m; if(!loadMechanicsHall(text,m)) return false; mechanicsHall=m; return true; }
+ void beginBlackstoneCanalRestore() { blackstoneCanal=BlackstoneCanal{}; }
+ bool restoreBlackstoneCanal(const std::string& text) { BlackstoneCanal c; if(!loadBlackstoneCanal(text,c)) return false; blackstoneCanal=c; return true; }
  void beginHistoricalEasterEggsRestore() { easterEggs=HistoricalEasterEggs{}; }
  bool restoreHistoricalEasterEggs(const std::string& text) { HistoricalEasterEggs m; if(!loadHistoricalEasterEggs(text,m)) return false; easterEggs=m; return true; }
  void beginBettysExteriorRestore() { bettysExterior=HurricaneBettysExterior{}; }
@@ -857,10 +928,12 @@ struct Session {
    worcesterCommon.stepInteraction();
    unionStation.stepInteraction();
    mechanicsHall.stepInteraction();
+   blackstoneCanal.stepInteraction();
    easterEggs.stepInteraction();
    bettysExterior.stepInteraction();
    bettysInterior.stepInteraction();
    convergence.stepInteraction();
+   susanoChoice.stepChoice();
    // Broth Walkers step with exploration. Leaving the event district
    // resolves the encounter offscreen; entering an eligible district
    // rolls the rare spawn once per visit. Blocked during cinematics,
@@ -967,6 +1040,31 @@ struct Session {
      ambientText=convergence.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;
     }
+    // The Susano choice (Susano M11): Square at the convergence circle
+    // once the secret gate stands open. The first press offers the
+    // choice (the five stages, the crownless bowl, the warning that a
+    // wipe restarts at stage 1); a second press within 240 ticks accepts
+    // it and the Susano Chicken wakes. Letting the offer lapse turns back
+    // with nothing recorded but the discovery. The choice is offered only
+    // while the Susano Chicken is unbeaten: victory is the endgame, so
+    // there is no rematch. The accept path starts the fight first and
+    // consumes the offer only on success, so a failed start leaves the
+    // offer standing.
+    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated) {
+     if(!susanoChoice.active) {
+      susanoChoice.offer(static_cast<int>(i));
+      bossProgress.susanoDiscovered=true;
+      ambientText=susanoChoice.offerText(presence); ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+     if(startSusanoFight(presence)) {
+      susanoChoice.confirm();
+      bossProgress.susanoChallengeUnlocked=true;
+      ambientText="The Susano Chicken wakes in the hidden arena. Five stages stand between the party and the crownless bowl.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
     // The final Golden Chicken rematch (Susano M9): Square at the west
     // side of the Market once all fourteen seals are collected. The
     // rematch stays open after defeat (no defeated check here): the party
@@ -1051,6 +1149,21 @@ struct Session {
       bettysExterior.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=bettysExterior.text(presence); ambientTextTicks=240;
      }
+     world.requireRelease(); return;
+    }
+    // Blackstone Canal (Historical Worcester M12): Square at the
+    // Harding Street trace examines the buried canal, one verified fact
+    // per press. The Tonkotsu Titan's broth lab sits 4.0 away and
+    // its boss trigger routes first, so a press at the (-5,0) midpoint
+    // challenges the Titan; the canal marker sits 6.4 away and the
+    // fixed landmarks route before the eggs; Priya stands 5.0 away,
+    // Dev 2.83 away, and the landmarks route before NPC talk. The
+    // west gate (-6.5,0) sits 2.5 away, inside the trigger's reach
+    // for a player standing at the gate, so the M2 gate rule guards
+    // this branch exactly as Union Station does.
+    if(world.area==AreaId::Canal && world.nearBlackstoneCanal(i) && !world.nearGate(i)) {
+     blackstoneCanal.interact(static_cast<int>(i),world.visits[1],presence);
+     ambientText=blackstoneCanal.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     // Historical Easter eggs (Historical Worcester M7): Square near a

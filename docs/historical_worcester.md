@@ -333,9 +333,66 @@ import it into the game.
   RTMECH round-trip; world_tests covers the hall spot and the street
   text. Regression 80/80 green, checksum 2739.
 
+- M12 (Blackstone Canal) BUILT 2026-11-08, NOT YET PUSHED. The buried
+  canal is examinable from the Harding Street trace on the Canal
+  District's west side south (-5,2), on the Totality Wall pattern: five
+  beats, one verified fact per press, 240-tick interaction, per-visit
+  reset, multiplayer companion line, no reward, no achievement, no quest.
+  The beats: opened October 7, 1828, the packet boat Lady Carrington
+  arriving in Worcester first, cost $750,000; 45 miles, 49 granite
+  locks, a 451-foot rise, Benjamin Wright and Holmes Hutchinson; the
+  Worcester route, Thomas Street through downtown, past Union Station,
+  down Harding Street, Mill Brook, The Island at Crompton Park; the
+  working canal, two-day trips in 72-foot barges, built by Irish
+  immigrant labor; the end and the burial, Providence and Worcester
+  Railroad 1847, last toll 1848, used as a sewer, arched over in the
+  1890s, a portion still flowing beneath Harding Street, no open
+  waterway. All five facts are verified in the registry (the
+  blackstone_canal entry, already registered for the M7 marker, is
+  extended with the new details; registry stays 13 entries; sources:
+  Wikipedia, National Park Service NRHP nomination, Worcester Business
+  Journal Harding Green, Historical Marker Database, Clio; verified
+  2026-11-08). Two facts are deliberately under-claimed: the
+  construction start is not restated (the nomination dates the work
+  1824-1828, contemporary reporting says construction began in 1825),
+  and one modern retelling's 1827 opening and 48 locks are not used
+  (the nomination and contemporary reporting agree on October 7, 1828
+  and 49 locks). The trace sits 4.0 from the Tonkotsu Titan's broth lab,
+  so the boss trigger routes first; 6.4 from the canal marker, so the
+  fixed landmarks route before the eggs; 5.0 from Priya and 2.83 from
+  Dev, so the landmarks route before NPC talk; the west gate (-6.5,0)
+  sits 2.5 away, so Session guards the branch with the M2 gate rule.
+  The trace was first placed at (5,2) east side south; the first full
+  run went 80/82 with npc_memory failing because Mr. Vance stands at
+  (3,2), exactly 2.0 from that spot, inside the radius-2 trigger, so a
+  press at Vance examined the canal instead of talking to him. The
+  trace moved to (-5,2) and the rerun went 81/82 (see the push hold
+  below). The first draft of the header comment also misstated two
+  clearances (broth lab 10.0, marker 7.07); the true distances are
+  10.8 and 6.4, corrected in the same fix. Persistence RTBLACKSTONE 1,
+  JNI trio + GameActivity key blackstoneCanal wired in both persist
+  paths (UNVERIFIED on device; CRLF preserved via byte-level edit
+  script /tmp/canal_jni_edit.py). New suite
+  tests/blackstone_canal_tests.cpp (63 checks, 63/63 standalone);
+  Session integration covers the first two beats, the Tonkotsu Titan
+  precedence, the west-gate travel guard, and the RTBLACKSTONE
+  round-trip; world_tests covers the trace spot and the street text.
+  Regression 81/82 green, HOST_BENCH_CHECKSUM=2739 (verified by a
+  direct profile_bench run; the full script stops at the failing ctest
+  suite before the bench). PUSH HELD: the one red suite is susano,
+  the main chat's in-progress Susano choice suite, failing on "the
+  Common text names the open secret gate" because its worldText gate
+  block builds a DistrictWorld without calling enter(), so worldText
+  returns the EXPLORE DISTRICT string; verified by a probe program
+  (no-enter: gate line absent; after enter: present). The fix is one
+  line in their test (w.enter(15) before the worldText gate calls),
+  but the Susano choice is the main chat's claimed work, so this run
+  did not edit their test. Push M12 once the tree is green and the
+  main chat's Susano files are settled or pushed.
+
 ## Not yet built
 
-M12 Blackstone Canal, M13 Bancroft Tower,
+M13 Bancroft Tower,
 M14 additional history, M15 historical map, M16 NPC integration,
 M17 Android build (blocked: no toolchain on this VM, Boss's hand),
 M18 regression, M19 visual validation, M20 local recognition testing

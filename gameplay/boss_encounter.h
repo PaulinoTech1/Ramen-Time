@@ -38,6 +38,7 @@
 #include "bosses/chashu_emperor.h"
 #include "bosses/tonkotsu_titan.h"
 #include "bosses/truffle_tyrant.h"
+#include "bosses/susano_chicken.h"
 #include "collision.h"
 namespace ramen {
 template<typename Boss>
@@ -160,4 +161,11 @@ using TruffleTyrantEncounter=RegionalBossEncounter<TruffleTyrant>;
 // (1800, with a full heal per phase): one HP pool, phases at the 2/3 and
 // 1/3 thresholds, all ten established attacks across the three phases.
 using GoldenChickenEncounter=RegionalBossEncounter<GoldenChicken>;
+// The Susano Chicken (Susano M11): solo base 2000 HP, +500 per extra
+// player. The endgame superboss: one HP pool, five stages at the 4/5,
+// 3/5, 2/5, and 1/5 thresholds, all twenty registry attacks across the
+// five stages. The bar sits above the final rematch (1200) without
+// matching the opening's three-phase total; the party reaches it with the
+// Domain awake, which is the intended counterweight.
+using SusanoChickenEncounter=RegionalBossEncounter<SusanoChicken>;
 } // namespace ramen
