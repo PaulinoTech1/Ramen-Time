@@ -54,7 +54,7 @@ Firmware, controllers and hub models are unknown. Audio output routing and displ
 - `docs/controller-sdk-build.log`: successful final packaging/signature evidence.
 - `docs/controller-install.log`: `adb install -r` Success.
 - `docs/controller-launch.log`: final launch status. Lock screen can prevent visible interaction even when Activity launch succeeds.
-- `docs/controller-assignment-tests.log`: 18 pure Java assignment checks passed; these are simulated policy checks, not A–L hardware acceptance.
+- `docs/controller-assignment-tests.log`: 18 pure Java assignment checks passed; these are simulated policy checks, not Aâ€“L hardware acceptance.
 - No Git repository exists, so a Git diff was unavailable. Changes were restricted to this project.
 
 Rebuild:
@@ -86,7 +86,7 @@ Raw HID backend intentionally remains unimplemented until standard vibration tes
 
 ## Next gate
 
-Reordered roadmap: 0 toolchain/device validation; 1 native launch; 2 four wired gamepads independently detected; 3 assignment and four-player movement; 4 per-controller rumble tests; 5 four-player eggs; 6 chicken prototype. Diagnostic build is now usable; native launch remains blocked by native toolchain/dependencies. Before expanding gameplay, run A–L with the exact powered hub, cables, four controllers and optional external display, recording firmware and actual mappings.
+Reordered roadmap: 0 toolchain/device validation; 1 native launch; 2 four wired gamepads independently detected; 3 assignment and four-player movement; 4 per-controller rumble tests; 5 four-player eggs; 6 chicken prototype. Diagnostic build is now usable; native launch remains blocked by native toolchain/dependencies. Before expanding gameplay, run Aâ€“L with the exact powered hub, cables, four controllers and optional external display, recording firmware and actual mappings.
 
 ## Files changed in this delivery
 

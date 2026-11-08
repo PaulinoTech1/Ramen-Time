@@ -25,12 +25,17 @@ It is not a design, and it promises nothing that has not been tested.
 
 ## Known defects that gate desktop mode
 
-- D1: HUD height uses global display metrics, not window metrics
-  (`GameActivity.java:382,482`).
-- D2: immersive mode forcibly hides system bars on every focus gain,
-  including in a desktop window.
-- D3: regional fights render the stale opening scene.
-- D4: no save/restore path for a live regional fight.
+- D1 FIXED: HUD height now uses the current window height
+  (`windowHeightPx()`, WindowMetrics on API 30+); the insets listener
+  uses `getInsets(systemBars())` on API 30+ with the deprecated calls
+  as fallback. Device verification of real window sizes still owed.
+- D2 FIXED: `immersiveGame()` keeps system bars in multi-window
+  mode and hides them only in phone fullscreen. Device verification
+  still owed.
+- D3 FIXED in code (regional fight draws its own arena, snapshot,
+  and boss header); per-attack telegraph geometry is the remaining
+  follow-up. Device verification still owed.
+- D4 WAIVED by Boss (no saving during a fight is intended behavior).
 
 ## What is still unknown (needs a monitor)
 

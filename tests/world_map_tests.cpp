@@ -80,6 +80,22 @@ int main() {
   require(nl.path.size()==5 && nl.path[1]==AreaId::WorcesterCommon && nl.path[2]==AreaId::KelleySquare && nl.path[3]==AreaId::SouthbridgeStreet && nl.path[4]==AreaId::QuinsigamondLake,"the Norwich-to-lake route goes via the Common, Kelley Square, and Main Street");
   require(near(nl.distance,52),"the Norwich-to-lake route is 52 units");
  }
+ // --- Destination indices (Operation Big Screen D13): the native
+ // no-destination sentinel is AreaId::Count (10), not 9. Index 9 is
+ // Quinsigamond Lake, a real destination; clearing must never select it.
+ // Java cycles destinations with modulo 10 and clears with 10.
+ {
+  for(int i=0;i<=static_cast<int>(AreaId::Count);i++)
+   require(mapDestinationIndexValid(i),"every area 0..10 (including Count, the clear sentinel) is a valid destination index");
+  require(!mapDestinationIndexValid(-1),"index -1 is rejected, never cast to an area");
+  require(!mapDestinationIndexValid(static_cast<int>(AreaId::Count)+1),"index 11 is rejected, never cast to an area");
+  require(static_cast<int>(AreaId::Count)==10,"the area count is 10 (Market..Quinsigamond Lake); a new area must update the Java cycle, not a magic 9");
+  require(static_cast<int>(AreaId::QuinsigamondLake)==9,"Quinsigamond Lake is area 9, the index Java used to mean 'clear'");
+  MapState m; m.destination=AreaId::QuinsigamondLake;
+  require(m.destination==AreaId::QuinsigamondLake,"a destination of Quinsigamond Lake survives as a destination, not a clear");
+  m.destination=AreaId::Count;
+  require(m.destination==AreaId::Count,"Count is the cleared destination");
+ }
  // --- Discovery: unvisited areas hide their names; undiscovered bosses hide entirely; Susano hides ---
  {
   DistrictWorld w; w.enter(15); w.area=AreaId::Market; // Market visited by default

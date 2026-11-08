@@ -312,17 +312,29 @@ Victory: the lake is still and the broth is balanced, for now.
   suppresses the Domain edge for that tick; the hold still updates
   domainUseHeld, so release Square and press it again to spend the
   charge. One press never both revives and spends.
-- Android presentation is the remaining M1 item (IMPLEMENTED_UNVERIFIED
-  on the host, not yet built): native.cpp draws `session.arena` (the
-  opening arena) and the 55-float snapshot carries the opening arena's
-  boss fields, so a regional fight currently renders the stale opening
-  scene on the Pixel and the HUD header still says THE GOLDEN CHICKEN.
-  The fix is a regional branch in the frame function (draw the regional
-  arena's players and eggs, a boss box with telegraph rings and a health
-  bar from `RegionalFight` accessors, and feed the snapshot from the
-  regional arena when active) plus a Java header that names the active
-  boss. Host tests cover the mechanics, the trigger, the revive, and
-  the priority; the Pixel rendering is Boss's validation.
+- Android presentation (the former M1 remaining item) is now
+  implemented in code, HOST_TESTED for its data path, and
+  IMPLEMENTED_UNVERIFIED on the device: native.cpp draws the regional
+  fight first (`drawRegionalFight()`: regional arena players and eggs,
+  a fixed 1.8-tall boss box with Telegraph/Execute state rings and a
+  health bar from `RegionalFight` accessors), the 55-float snapshot is
+  fed from the regional arena when active, and the Java header names
+  the active boss from the registry (`regionalBossName()`). Host suite
+  `tests/regional_presentation_tests.cpp` (49 checks) covers the
+  accessors and the registry names. Follow-up: per-attack telegraph
+  geometry is not drawn yet; the ring marks the boss's state, not the
+  exact damage region. Pixel rendering is Boss's validation.
+- Guard (L1) is a held native input, not a soy-menu shortcut:
+  `Input.guard` (slot 10 of the 44-float packet) braces the player.
+  Direct boss damage is halved in the opening arena and in regional
+  encounters, no egg leaves a guarding hand, a charged release is
+  deferred until Guard lifts, movement is unchanged, poison is never
+  reduced, and cancel, disconnect, and stun all clear the guard.
+  Host suite `tests/guard_tests.cpp` (28 checks).
+- Defect-fix verification (DM-01 fixes, this push): full regression
+  107/107 green, HOST_BENCH_CHECKSUM=2731 unchanged (new suites:
+  guard 28, display_scaling 13, regional_presentation 49,
+  world_map extended to 67).
 
 ## M6: the three pigs (gameplay/bosses/chashu_emperor.h, tonkotsu_titan.h, truffle_tyrant.h)
 

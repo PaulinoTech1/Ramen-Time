@@ -24,8 +24,8 @@ public final class Controllers implements InputManager.InputDeviceListener {
  private final SharedPreferences prefs;
  public Controllers(Context c,Runnable changed) {
   this.changed=changed; input=c.getSystemService(InputManager.class); prefs=c.getSharedPreferences("controllers",0);
-  String[] names={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Pause","Map","Charge"};
-  int[] keys={KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_BUTTON_B,KeyEvent.KEYCODE_BUTTON_X,KeyEvent.KEYCODE_BUTTON_Y,KeyEvent.KEYCODE_BUTTON_R1,KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_BUTTON_START,KeyEvent.KEYCODE_BUTTON_1,KeyEvent.KEYCODE_BUTTON_R2};
+  String[] names={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Explore","Pause","Map","Charge"};
+  int[] keys={KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_BUTTON_B,KeyEvent.KEYCODE_BUTTON_X,KeyEvent.KEYCODE_BUTTON_Y,KeyEvent.KEYCODE_BUTTON_R1,KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_BUTTON_L2,KeyEvent.KEYCODE_BUTTON_START,KeyEvent.KEYCODE_BUTTON_1,KeyEvent.KEYCODE_BUTTON_R2};
   for(int i=0;i<names.length;i++) buttons.put(names[i],prefs.getInt(names[i],keys[i]));
   loadSettings();
  }

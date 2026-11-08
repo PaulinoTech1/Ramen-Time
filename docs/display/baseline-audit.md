@@ -267,3 +267,101 @@ passing test.
 
 No test is marked passing. A missing device is never reported as a
 passing test.
+
+## Defect-fix status (after the DM-01 audit)
+
+Fixed in the push after `f6fa0858` (this section records the fix; the
+audit above is the DM-01 record and is not rewritten). Boss's rulings
+of 2026-11-08: D4 is intended behavior (no saving during a fight),
+D5 is permanently out of scope (PS5 controllers only, no
+keyboard/mouse). All other defects below are fixed in code; the C++
+mechanics are HOST_TESTED, the Java/GL/JNI sides are
+IMPLEMENTED_UNVERIFIED until Boss validates on the Pixel.
+
+- D1 FIXED: `windowHeightPx()` returns the current window height
+  (WindowMetrics on API 30+, display fallback below); both HUD height
+  sites use it, and the insets listener uses `getInsets(systemBars())`
+  on API 30+ with the deprecated calls kept as the fallback.
+- D2 FIXED: `immersiveGame()` shows the system bars and returns in
+  multi-window mode; phone fullscreen still hides them with
+  transient-by-swipe.
+- D3 FIXED (with a follow-up): the frame function draws the regional
+  fight first (`drawRegionalFight()` reuses the camera, box batch,
+  player models, egg scatter/piles, and in-flight eggs); the snapshot
+  is fed from the regional arena when active; `regionalActive()` and
+  `regionalBossName()` (registry displayName, Susano gets its stage)
+  feed the Java header. One defect found while writing the host tests
+  is also fixed here: the boss box was sized by `boss.height`, which
+  is 0 on the ground, so the boss was invisible; the box is now a
+  fixed 1.8 tall with its base at the flight height and the health
+  bar above it. FOLLOW-UP (not done): per-attack telegraph geometry.
+  The state ring marks the boss's state (Telegraph amber, Execute
+  red), not the exact damage region; lanes, corridors, and circles
+  still need their own drawn geometry.
+- D4 WAIVED by Boss: "saving should not able allowed during a fight".
+  No mid-fight save is the intended behavior. A recreation
+  mid-regional-fight loses the attempt; committed progression (seals,
+  victories, XP) is preserved and the boss can be re-triggered. U8
+  stays open as the device side of that accepted fallback.
+- D5 WAIVED by Boss: "there is no play for keyboard and mouse
+  support so that is fine this game is intended for gaming with ps5
+  controller". Keyboard/mouse is permanently out of scope. U9 is
+  closed as not applicable.
+- D6 FIXED: `Input.guard` exists (12th field); the packet is 44
+  floats, 11 per player, guard in slot 10 (held, never cleared as a
+  one-shot); L1 is Guard, Triangle opens soy sauces, and a new
+  "Explore" binding (L2, default) explores. Guard halves direct boss
+  damage (opening arena and regional encounters), blocks egg throws,
+  defers a charged release until Guard lifts, does not block movement,
+  does not reduce poison, and clears on cancel, disconnect, and stun.
+  Binding names are unchanged, so saved rebind prefs still load.
+  Host suite `tests/guard_tests.cpp` (28 checks). One regression
+  found by that suite and fixed in the same push: appending the
+  Guard line to the single-line opening damage statement put the
+  health/event/hitMask assignments after a `//` comment, so the
+  opening boss could no longer hurt the player at all. The damage
+  block is now split into real statements; the regional block was
+  already multi-line and unaffected.
+- D7 FIXED: the attacks array has the 20th entry (BLACK HOLE, index
+  19) and the clamp is 19. An out-of-range attack index now shows
+  "UNKNOWN ATTACK (id N)" instead of silently inheriting another
+  attack's guidance. Host tripwire:
+  `tests/regional_presentation_tests.cpp` asserts Cluck 0,
+  PinballPeck 18, BlackHole 19.
+- D8 FIXED: the pause Settings panel is now a Display settings panel
+  (UI Scale, Render Quality, Reduced motion, Cast Gameplay),
+  controller-navigable (D-pad moves, Cross changes), persisted in a
+  "display" prefs file.
+- D9 DM-08 SLICE DONE: no capture/encoder/receiver code exists yet.
+  What exists is the documented system screen-mirroring workflow
+  (see `docs/display/casting.md`) plus the Cast Gameplay row in the
+  Display settings panel, which states it and warns it mirrors the
+  whole screen including notifications. DM-09 through DM-14 (capture,
+  encoding, receiver, pairing, audio, casting UI, performance,
+  stress) remain NOT_STARTED.
+- D10 FIXED: `gameplay/display_scaling.h` computes the internal
+  render target (Performance 720p, Balanced 1080p, Automatic =
+  Balanced until DM-15 measurements exist); native renders into an
+  FBO and blits only when the target is smaller than the window, and
+  fails closed to direct rendering. On the Pixel surface Balanced is
+  a no-op (target equals window); Performance renders at 1731x720.
+  Host suite `tests/display_scaling_tests.cpp` (13 checks). Still no
+  device measurements.
+- D11 FIXED: UI Scale (Small 14sp, Normal 16sp, Large 20sp) in the
+  Display settings panel; the HUD size follows it on creation and on
+  surface recreation. This closes the Quality Fortress P2 open
+  finding (fixed HUD text). The controller lobby text is not scaled
+  (limitation, noted).
+- D12 FIXED: the two cp1252 en-dash bytes in `docs/controllers.md`
+  ("A-L" in two places) are now UTF-8 en dashes; the file decodes
+  clean.
+- D13 FIXED: `mapDestinationIndexValid()` accepts 0..10 (Count is
+  the clear sentinel); the JNI accepts it; Java clears with 10 and
+  cycles `% 10`, so Quinsigamond Lake (9) is selectable and clearing
+  never selects it. Host checks added to `tests/world_map_tests.cpp`.
+- Packet note: the input packet grew from 40 to 44 floats. Java
+  `publish()`, `cancelControls()`, the Throw/Dodge dispatch, and the
+  `onDrawFrame` copy all use the 11-float stride now; the 55-float
+  snapshot keeps its 10-float stride (a mismatch found and fixed
+  during this work: Java was still writing stride 10 while native
+  read stride 11, which would have shifted every player past P1).

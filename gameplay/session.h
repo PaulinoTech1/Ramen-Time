@@ -87,6 +87,15 @@ struct RegionalFight {
  const Arena& arena() const { return std::visit([](const auto& e) -> const Arena& { return e.arena; },enc); }
  float bossX() const { return std::visit([](const auto& e){ return e.boss.x; },enc); }
  float bossZ() const { return std::visit([](const auto& e){ return e.boss.z; },enc); }
+ // Regional presentation (Operation Big Screen D3): what the Pixel
+ // needs to draw the fight and name the boss. bossState is the shared
+ // BossState enum (Approach/Telegraph/Execute/Recovery/Defeated/Flight/
+ // Transition) every boss carries; bossHeight is the boss's draw height;
+ // bossPhase is the Golden Chicken's phase (1-3) and 0 for single-phase
+ // bosses (the Susano stage comes from susanoStage(), not a phase field).
+ int bossState() const { return std::visit([](const auto& e){ return static_cast<int>(e.boss.state); },enc); }
+ float bossHeight() const { return std::visit([](const auto& e){ return e.boss.height; },enc); }
+ int bossPhase() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.phase; }) return e.boss.phase; else return 0; },enc); }
  void setBossPos(float x,float z) { std::visit([x,z](auto& e){ e.boss.x=x; e.boss.z=z; },enc); }
  void step(const std::array<Input,4>& in) { std::visit([&](auto& e){ e.step(in); },enc); }
  void applyBuilds(const std::array<BuildModifiers,4>& builds) { std::visit([&](auto& e){ e.applyBuilds(builds); },enc); }

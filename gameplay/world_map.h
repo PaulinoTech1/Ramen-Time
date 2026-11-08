@@ -19,6 +19,13 @@ namespace ramen {
 // map and owns it; only the owner's Map press (or Dodge) closes it.
 // Other players' Map presses are ignored while it is open.
 struct MapState { bool open{}; int owner{-1}; AreaId destination{AreaId::Count}; };
+// A map destination index from Java: 0..9 are the ten areas, 10 is
+// AreaId::Count (clear the destination). The JNI used to accept only
+// 0..9, so "clear" (9) set the destination to Quinsigamond Lake after
+// M2 made the lake AreaId 9, and the D-pad cycled %9 so the lake could
+// never be chosen (Operation Big Screen D13). Out-of-range indices are
+// invalid and are ignored by the caller, never clamped to an area.
+inline bool mapDestinationIndexValid(int area) { return area>=0 && area<=(int)AreaId::Count; }
 inline bool openMap(MapState& m,int player) {
  if(m.open || player<0 || player>3) return false;
  m.open=true; m.owner=player; return true;

@@ -3,6 +3,8 @@
 #include <android/log.h>
 #include "gameplay/simulation.h"
 #include "gameplay/arena.h"
+#include "gameplay/boss_registry.h"
+#include "gameplay/display_scaling.h"
 #include <array>
 #include <mutex>
 #include "gameplay/checkpoint.h"
@@ -38,6 +40,44 @@ ramen::ProfileScenario profileScenario(unsigned presence) {
 GLuint program{},vao{},vbo{},rainVao{},rainVbo{};
 GLint tint{};
 float aspect=1;
+// Render scaling (DM-06 / D10): the window size, the quality preset
+// (0 Performance, 1 Balanced, 2 Automatic), and the offscreen
+// framebuffer used when the internal target is smaller than the
+// window. The blit program presents the framebuffer to the screen.
+// All of these are GL-context resources: initialize() rebuilds the
+// programs and resets the framebuffer handles on every surface
+// creation (a lost context reclaims the old objects with the EGL
+// context). A missing blit program or an incomplete framebuffer falls
+// back to direct rendering; the setting then has no effect.
+int windowW{1},windowH{1};
+int renderQuality{1};
+GLuint blitProgram{},blitVao{},blitVbo{};
+GLuint fbo{},fboTexture{},fboDepth{};
+int fboW{},fboH{};
+// Create (or reuse) the offscreen framebuffer at w x h, with a depth
+// renderbuffer (the scene uses GL_DEPTH_TEST). Returns false when the
+// framebuffer cannot be completed; the caller then renders directly.
+bool ensureFbo(int w,int h) {
+ if(w<=0 || h<=0) return false;
+ if(fbo!=0 && fboW==w && fboH==h) return true;
+ if(fbo!=0) { glDeleteFramebuffers(1,&fbo); fbo=0; }
+ if(fboTexture!=0) { glDeleteTextures(1,&fboTexture); fboTexture=0; }
+ if(fboDepth!=0) { glDeleteRenderbuffers(1,&fboDepth); fboDepth=0; }
+ glGenFramebuffers(1,&fbo); glBindFramebuffer(GL_FRAMEBUFFER,fbo);
+ glGenTextures(1,&fboTexture); glBindTexture(GL_TEXTURE_2D,fboTexture);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,fboTexture,0);
+ glGenRenderbuffers(1,&fboDepth); glBindRenderbuffer(GL_RENDERBUFFER,fboDepth);
+ glRenderbufferStorage(GL_RENDERBUFFER,GL_DEPTH_COMPONENT24,w,h);
+ glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_RENDERBUFFER,fboDepth);
+ const bool ok=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+ if(!ok) { glDeleteFramebuffers(1,&fbo); fbo=0; glDeleteTextures(1,&fboTexture); fboTexture=0; glDeleteRenderbuffers(1,&fboDepth); fboDepth=0; glBindFramebuffer(GL_FRAMEBUFFER,0); return false; }
+ fboW=w; fboH=h; return true;
+}
 ramen::CameraFrame currentCameraFrame{ramen::gameplayCameraFrame()};
 GLuint shader(GLenum type,const char* source) {
  GLuint s=glCreateShader(type); glShaderSource(s,1,&source,nullptr); glCompileShader(s);
@@ -317,10 +357,32 @@ void drawRain() {
  glBufferData(GL_ARRAY_BUFFER,ramen::kRainMax*8*sizeof(float),nullptr,GL_DYNAMIC_DRAW);
  glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,4*sizeof(float),nullptr); glEnableVertexAttribArray(0);
  glVertexAttribPointer(1,1,GL_FLOAT,GL_FALSE,4*sizeof(float),reinterpret_cast<const void*>(3*sizeof(float))); glEnableVertexAttribArray(1);
+ // The present blit (render scaling): a fullscreen triangle sampling
+ // the offscreen framebuffer. A failure here is not fatal: the frame
+ // function renders directly when blitProgram is 0.
+ fbo=0; fboTexture=0; fboDepth=0; fboW=0; fboH=0; // a lost context reclaimed the old framebuffer
+ {
+  const char* bvs="#version 300 es\nlayout(location=0) in vec2 p; layout(location=1) in vec2 uv; out vec2 vUv; void main(){vUv=uv; gl_Position=vec4(p,0.0,1.0);}";
+  const char* bfs="#version 300 es\nprecision mediump float; uniform sampler2D tex; in vec2 vUv; out vec4 color; void main(){color=texture(tex,vUv);}";
+  GLuint bv=shader(GL_VERTEX_SHADER,bvs),bf=shader(GL_FRAGMENT_SHADER,bfs);
+  if(bv && bf) {
+   blitProgram=glCreateProgram(); glAttachShader(blitProgram,bv); glAttachShader(blitProgram,bf); glLinkProgram(blitProgram); glDeleteShader(bv); glDeleteShader(bf);
+   GLint ok=0; glGetProgramiv(blitProgram,GL_LINK_STATUS,&ok);
+   if(!ok) { glDeleteProgram(blitProgram); blitProgram=0; }
+   else {
+    glUseProgram(blitProgram); glUniform1i(glGetUniformLocation(blitProgram,"tex"),0);
+    static const float tri[]={-1,-1,0,0, 3,-1,2,0, -1,3,0,2};
+    glGenVertexArrays(1,&blitVao); glBindVertexArray(blitVao); glGenBuffers(1,&blitVbo); glBindBuffer(GL_ARRAY_BUFFER,blitVbo);
+    glBufferData(GL_ARRAY_BUFFER,sizeof(tri),tri,GL_STATIC_DRAW);
+    glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,4*sizeof(float),nullptr); glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,4*sizeof(float),reinterpret_cast<const void*>(2*sizeof(float))); glEnableVertexAttribArray(1);
+   }
+  } else { if(bv) glDeleteShader(bv); if(bf) glDeleteShader(bf); blitProgram=0; }
+ }
  glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
  return glGetError()==GL_NO_ERROR;
 }
-extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_MainActivity_resize(JNIEnv*,jobject,jint w,jint h) { glViewport(0,0,w,h); aspect=h>0?float(w)/float(h):1; }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_MainActivity_resize(JNIEnv*,jobject,jint w,jint h) { glViewport(0,0,w,h); aspect=h>0?float(w)/float(h):1; windowW=w>0?w:1; windowH=h>0?h:1; }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_MainActivity_frame(JNIEnv*,jobject,jfloat x,jfloat z,jboolean fire,jint steps) {
  for(int i=0;i<std::clamp(int(steps),0,6);++i) simulation.step(x,z,fire && i==0);
  glClearColor(.04f,.07f,.1f,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT); glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
@@ -343,15 +405,60 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  Java_com_ramentime_game_MainActivity_resize(env,object,w,h);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_resetArena(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); if(!session.fortuneBlocking()) arena=makeArena(); }
+// Regional fight presentation (Operation Big Screen D3): the Pixel
+// used to render the stale opening scene during a regional fight (the
+// frame function only drew session.arena). This draws the regional
+// arena instead: the party's player models, the in-flight eggs, the
+// supply piles, a boss box with a state ring and a health bar. The
+// boss box is generic (one box, not a per-boss model) and the ring
+// marks the boss's state, not the exact danger zone: the per-attack
+// telegraph geometry (lanes, corridors, circles) is not drawn yet and
+// is the remaining presentation follow-up. The HUD (GameActivity)
+// names the boss and its state in text, so the state is never
+// color-only. Called only when session.regionalActive().
+void drawRegionalFight() {
+ const auto& rf=*session.regional;
+ const auto& ra=rf.arena();
+ drawEggScatter(1);
+ drawEggPiles(1);
+ for(int i=0;i<4;++i) {
+  const auto& p=ra.players[i]; if(!p.present) continue;
+  drawModel(ramen::buildPlayerModel(i,p,ra.ticks));
+ }
+ const float bx=rf.bossX(),bz=rf.bossZ(),bh=rf.bossHeight();
+ const int state=rf.bossState();
+ auto ring=[](float x,float z,float radius,float r,float g,float b) {
+  for(int i=0;i<32;i++) { const float angle=float(i)*6.2831853f/32; box(x+std::cos(angle)*radius,.08f,z+std::sin(angle)*radius,.075f,.04f,.075f,r,g,b); }
+ };
+ if(rf.bossHealth()>0 && state!=(int)ramen::BossState::Defeated) {
+  // Boss box: amber while telegraphing, red while executing, the
+  // chicken gold otherwise. The box is a fixed 1.8 tall with its base
+  // at the boss flight height: boss.height is 0 on the ground, so a
+  // box sized by height would be invisible.
+  const bool tele=state==(int)ramen::BossState::Telegraph, exec=state==(int)ramen::BossState::Execute;
+  box(bx,bh+.9f,bz,.9f,1.8f,.9f,tele?1.f:.85f,tele?.55f:.56f,exec?.1f:.12f);
+  if(tele || exec) ring(bx,bz,1.5f,tele?1.f:.9f,tele?.8f:.2f,tele?.1f:.1f);
+  // Health bar above the boss: dark backing, green fill by HP.
+  const float frac=rf.bossMaxHealth()>0?float(rf.bossHealth())/float(rf.bossMaxHealth()):0.f;
+  box(bx,bh+2.1f,bz,2.f,.08f,.1f,.12f,.12f,.12f);
+  if(frac>0) box(bx-(1.f-frac),bh+2.1f,bz,2.f*frac,.08f,.1f,.2f,.8f,.3f);
+ }
+ for(const auto& e:ra.eggs) if(e.active) {
+  float y=e.heightAt(e.age);
+  box(e.x,y,e.z,.11f,.15f,.11f,.98f,.92f,.76f);
+ }
+}
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_frame(JNIEnv* env,jobject,jfloatArray controls,jint presence,jint collectMask,jint steps,jfloatArray output) {
  std::lock_guard<std::mutex> lock(arenaMutex);
- if(env->GetArrayLength(controls)!=40 || env->GetArrayLength(output)!=55) return;
+ if(env->GetArrayLength(controls)!=44 || env->GetArrayLength(output)!=55) return;
  profiler.setScenario(profileScenario(static_cast<unsigned>(presence)&15u));
  const auto inputStart=profiler.start();
- std::array<float,40> raw{}; env->GetFloatArrayRegion(controls,0,40,raw.data());
+ // 11 floats per player: x,z,aimX,aimZ,fire,connected,dodge,charge,
+ // cancel,interact,guard; collect rides in collectMask.
+ std::array<float,44> raw{}; env->GetFloatArrayRegion(controls,0,44,raw.data());
  if(env->ExceptionCheck()) return;
  std::array<ramen::Input,4> inputs{};
- for(int i=0;i<4;++i) inputs[i]={raw[i*10],raw[i*10+1],raw[i*10+2],raw[i*10+3],raw[i*10+4]>.5f,raw[i*10+5]>.5f,raw[i*10+6]>.5f,raw[i*10+7]>.5f,raw[i*10+8]>.5f,raw[i*10+9]>.5f,(collectMask&(1<<i))!=0};
+ for(int i=0;i<4;++i) inputs[i]={raw[i*11],raw[i*11+1],raw[i*11+2],raw[i*11+3],raw[i*11+4]>.5f,raw[i*11+5]>.5f,raw[i*11+6]>.5f,raw[i*11+7]>.5f,raw[i*11+8]>.5f,raw[i*11+9]>.5f,(collectMask&(1<<i))!=0,raw[i*11+10]>.5f};
  session.prepareArenaFrame(inputs,static_cast<unsigned>(presence)&15u); arena.clearEvents();
  profiler.finish(ramen::ProfileMetric::Input,inputStart);
  for(int tick=0;tick<std::clamp(int(steps),0,6);++tick) {
@@ -360,6 +467,15 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  }
  const auto renderStart=profiler.start();
  currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
+ // Render scaling (D10): when the internal target is smaller than the
+ // window, render into the offscreen framebuffer and blit it up.
+ // Otherwise render directly (no extra pass for no gain). An
+ // incomplete framebuffer or a missing blit program falls back to
+ // direct rendering.
+ const auto target=ramen::renderTargetSize(windowW,windowH,renderQuality);
+ const bool useFbo=blitProgram!=0 && (target.w!=windowW || target.h!=windowH) && ensureFbo(target.w,target.h);
+ if(useFbo) glBindFramebuffer(GL_FRAMEBUFFER,fbo);
+ glViewport(0,0,useFbo?target.w:windowW,useFbo?target.h:windowH);
  glClearColor(.025f,.035f,.055f,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
  { // Use the side space (Pixel feedback): on a wide screen the projection
@@ -374,7 +490,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   box(cx,-.25f,0,halfW+1.f,.05f,10.f,.10f,.11f,.14f);
   box(cx,4.f,-8.f,halfW+1.f,6.f,.1f,.14f,.18f,.26f);
  }
- if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
+ if(session.regionalActive()) drawRegionalFight(); // the regional fight draws its own arena (D3); it takes precedence over the map, fortune, and world
+ else if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
  else if(session.fortuneBlocking()) drawFortune();
  else if(session.world.exploring) drawDistrict(static_cast<unsigned>(presence)&15u);
  else if(!opening.fightReady()) drawOpening(opening,static_cast<unsigned>(presence)&15u);
@@ -459,14 +576,26 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  }
  drawRain();
  flushBoxes();
+ if(useFbo) { // present the offscreen render to the window
+  glBindFramebuffer(GL_FRAMEBUFFER,0); glViewport(0,0,windowW,windowH);
+  glUseProgram(blitProgram); glBindVertexArray(blitVao); glBindTexture(GL_TEXTURE_2D,fboTexture);
+  glDrawArrays(GL_TRIANGLES,0,3);
+ }
  profiler.finish(ramen::ProfileMetric::CpuRendering,renderStart);
  std::array<float,55> snapshot{};
- for(int i=0;i<4;++i) { const auto& p=arena.players[i]; snapshot[i*10]=p.x; snapshot[i*10+1]=p.z; snapshot[i*10+2]=float(p.inventory); snapshot[i*10+3]=float(p.health); snapshot[i*10+4]=float(p.events); snapshot[i*10+5]=p.connected?1.f:0.f; snapshot[i*10+6]=p.chargeTime; snapshot[i*10+7]=p.dodgeCooldown; snapshot[i*10+8]=p.dodgeTime; snapshot[i*10+9]=float(p.reviveTicks)/90.f; }
- snapshot[40]=float(arena.targetHealth); snapshot[41]=float(arena.ticks%1000000u);
- snapshot[42]=static_cast<float>(arena.boss.state); snapshot[43]=static_cast<float>(arena.boss.attack); snapshot[44]=float(arena.boss.phase);
+ // Regional fights (D3): the snapshot carries the regional arena's
+ // players and the regional boss, not the idle opening arena. The
+ // boss attack slot is 0 for a regional fight (regional attacks are
+ // per-boss enums, not BossAttack; the Java HUD names the boss and
+ // its state instead of looking up a Golden attack hint).
+ const bool inRegional=session.regionalActive();
+ const ramen::Arena& snapArena=inRegional?session.regional->arena():arena;
+ for(int i=0;i<4;++i) { const auto& p=snapArena.players[i]; snapshot[i*10]=p.x; snapshot[i*10+1]=p.z; snapshot[i*10+2]=float(p.inventory); snapshot[i*10+3]=float(p.health); snapshot[i*10+4]=float(p.events); snapshot[i*10+5]=p.connected?1.f:0.f; snapshot[i*10+6]=p.chargeTime; snapshot[i*10+7]=p.dodgeCooldown; snapshot[i*10+8]=p.dodgeTime; snapshot[i*10+9]=float(p.reviveTicks)/90.f; }
+ snapshot[40]=inRegional?float(session.regional->bossHealth()):float(arena.targetHealth); snapshot[41]=float(snapArena.ticks%1000000u);
+ snapshot[42]=inRegional?float(session.regional->bossState()):static_cast<float>(arena.boss.state); snapshot[43]=inRegional?0.f:static_cast<float>(arena.boss.attack); snapshot[44]=inRegional?float(session.regional->susanoStage()>0?session.regional->susanoStage():session.regional->bossPhase()):float(arena.boss.phase);
  snapshot[46]=static_cast<float>(opening.stage); snapshot[47]=float(opening.line); snapshot[48]=float(opening.selection); snapshot[49]=float(opening.ajitama);
- bool any=false,living=false; for(const auto& p:arena.players) if(p.present) { any=true; living=living||p.health>0; }
- snapshot[45]=session.world.exploring?3.f:!opening.fightReady()?0.f:session.progress.result==ramen::RunResult::Defeat?2.f:arena.targetHealth==0?1.f:any&&!living?2.f:0.f;
+ bool any=false,living=false; for(const auto& p:snapArena.players) if(p.present) { any=true; living=living||p.health>0; }
+ snapshot[45]=inRegional?(any&&!living?2.f:0.f):session.world.exploring?3.f:!opening.fightReady()?0.f:session.progress.result==ramen::RunResult::Defeat?2.f:arena.targetHealth==0?1.f:any&&!living?2.f:0.f;
  snapshot[50]=meal.counterOpen?1.f:0.f; for(int i=0;i<4;i++) snapshot[51+i]=float(meal.diners[static_cast<std::size_t>(i)].fullness);
  env->SetFloatArrayRegion(output,0,55,snapshot.data());
 }
@@ -516,8 +645,19 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapToggle(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); return ramen::toggleMap(session.map,static_cast<int>(player)); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapOpen(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.map.open; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::mapText(session.world,session.bossProgress,session.map.destination,&session.historicalMap); } return env->NewStringUTF(text.c_str()); }
-extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_mapDestination(JNIEnv*,jobject,jint area) { std::lock_guard<std::mutex> lock(arenaMutex); if(area>=0 && area<=9) session.map.destination=static_cast<ramen::AreaId>(area);
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_mapDestination(JNIEnv*,jobject,jint area) { std::lock_guard<std::mutex> lock(arenaMutex); if(ramen::mapDestinationIndexValid(area)) session.map.destination=static_cast<ramen::AreaId>(area); // 0..9 are the areas, 10 is Count (clear); out-of-range is ignored
 }
+// Regional presentation (D3): whether a regional fight is active and
+// the active boss's display name, for the Java HUD header. The name
+// comes from the boss registry; the Susano fight appends its stage.
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_regionalActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.regionalActive(); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_regionalBossName(JNIEnv* env,jobject) {
+ std::string name; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.regionalActive()) { const auto* def=ramen::bossDef(session.regional->id()); name=def!=nullptr?def->displayName:""; if(session.regional->id()==ramen::BossId::SusanoChicken && session.regional->susanoStage()>0) name+=" - STAGE "+std::to_string(session.regional->susanoStage()); } }
+ return env->NewStringUTF(name.c_str());
+}
+// Render quality (D10): 0 Performance, 1 Balanced, 2 Automatic. The
+// next frame recreates the offscreen framebuffer at the new target.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setRenderQuality(JNIEnv*,jobject,jint quality) { std::lock_guard<std::mutex> lock(arenaMutex); renderQuality=quality>=0 && quality<=2?quality:1; }
 // Reduced-motion setting for the cinematic camera (M5): when set, the
 // camera never leaves the gameplay frame and no shake is applied.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setReducedMotion(JNIEnv* env,jobject,jboolean reduced) { (void)env; std::lock_guard<std::mutex> lock(arenaMutex); session.reducedMotion=reduced; }

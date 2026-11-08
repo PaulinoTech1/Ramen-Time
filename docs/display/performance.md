@@ -20,10 +20,14 @@ display performance measurement exists.
   16.6-16.7 ms, JNI submission p50 about 15.2 ms. Those are callback
   cadence and submission wall time, not presented FPS, and they say
   nothing about a monitor or a receiver.
-- Rendering is direct at the surface size (`glViewport` plus aspect).
-  There is no internal render resolution and no quality preset, so
-  there is currently no knob to trade resolution for frame time on a
-  large monitor.
+- Rendering is direct at the surface size (`glViewport` plus aspect)
+  by default. The internal render-resolution knob now exists (D10):
+  `gameplay/display_scaling.h` (Performance 720p, Balanced 1080p,
+  Automatic = Balanced) with an FBO present pass that runs only when
+  the target is smaller than the window and fails closed to direct
+  rendering. Host-tested (`tests/display_scaling_tests.cpp`, 13
+  checks). On the Pixel surface Balanced is a no-op; Performance
+  renders at 1731x720. No device frame-time measurement exists yet.
 - Host microbenchmarks (Ryzen 9 5900X, Windows) exist in
   `docs/performance.md` and are state-only measurements, not Android
   game throughput or FPS. They cannot establish a Pixel advantage.

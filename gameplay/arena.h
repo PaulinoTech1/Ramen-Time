@@ -11,13 +11,26 @@
 #include "techniques.h"
 namespace ramen {
 constexpr float kStep=1.f/60.f;
-struct Input { float x{},z{},aimX{},aimZ{}; bool fire{},connected{}; bool dodge{},charge{},cancel{},interact{},collect{}; };
+// Guard (L1, DualSense; Operation Big Screen D6 fix): holding Guard
+// braces the player. While guarding, direct boss damage is halved
+// (rounded down, after the garlic-mark and charge-shield reductions),
+// no egg leaves the hand (a fire press does nothing and a charge
+// release is deferred until Guard is released, so a full charge is
+// never lost to a guarded release), and movement is unchanged. Guard
+// does not reduce poison, burn, or hazard damage, does not block the
+// BlackHole pull, and does not revive or cure. The flag is a held
+// input, not one-shot: the Arena sets Player::guarding from it every
+// tick, and cancelActions clears it on disconnect, stun, or cancel.
+// Touch players have no Guard input (the touch bar has no dodge
+// button either); Guard is controller-only.
+struct Input { float x{},z{},aimX{},aimZ{}; bool fire{},connected{}; bool dodge{},charge{},cancel{},interact{},collect{}; bool guard{}; };
 struct Player {
  float x{},z{3.5f},facingX{},facingZ{-1},vx{},vz{};
  int health{100},stunTicks{},poisonDoses{},poisonTicks{},inventory{},chargeTicks{},refillTicks{},reviveTicks{},reviveTarget{-1},reviveProtectionTicks{},stunImmuneTicks{},poisonImmuneTicks{};
  float pickupCooldown{},throwCooldown{};
  float chargeTime{},dodgeTime{},dodgeCooldown{},dodgeX{},dodgeZ{};
  bool charging{},chargeBlocked{};
+ bool guarding{}; // set from Input::guard every tick; halves boss damage, blocks egg throws
  bool present{},connected{},evading{};
  unsigned events{}; // pickup=1, throw=2, impact=4, dodge=8, charge ready=16, damage=32, cluck=64, revived=128, reviver=256, scream=512, teleport hit=1024, phase change=2048, poison peck=4096, thrown=8192, cured=16384
 };
@@ -83,7 +96,7 @@ struct Arena {
  bool nearSupply(float x,float z) const { for(int i=0;i<kSupplyCount;i++) { float dx=x-supplyX(i),dz=z-supplyZ(i); if(dx*dx+dz*dz<1.5625f) return true; } return false; }
  static float safe(float v) { return std::isfinite(v)?std::clamp(v,-1.f,1.f):0.f; }
  void setPresence(unsigned mask) { for(unsigned i=0;i<4;++i) players[i].present=(mask&(1u<<i))!=0; }
- void cancelActions(int i) { auto& p=players[i]; p.charging=false; p.chargeTime=0; p.chargeTicks=0; p.chargeBlocked=true; p.dodgeTime=0; p.evading=false; p.reviveTicks=0; p.reviveTarget=-1; p.vx=p.vz=0; }
+ void cancelActions(int i) { auto& p=players[i]; p.charging=false; p.chargeTime=0; p.chargeTicks=0; p.chargeBlocked=true; p.dodgeTime=0; p.evading=false; p.reviveTicks=0; p.reviveTarget=-1; p.vx=p.vz=0; p.guarding=false; }
  void clearEvents() { for(auto& p:players) p.events=0; }
  static bool hitTarget(float x,float z,float nx,float nz,float bx=0,float bz=-2) {
   const float dx=nx-x,dz=nz-z,den=dx*dx+dz*dz;
@@ -108,6 +121,7 @@ struct Arena {
    if(!p.connected) { cancelActions(i); continue; }
    if(p.stunTicks>0) { --p.stunTicks; if(soy[i]==Soy::Dialectic) --p.stunTicks; cancelActions(i); continue; }
    if(in.cancel) cancelActions(i);
+   p.guarding=in.guard && !in.cancel; // held input: braced this tick unless cancelled
    float x=safe(in.x),z=safe(in.z),len=std::sqrt(x*x+z*z);
    if(len>1) { x/=len; z/=len; }
 
@@ -135,7 +149,7 @@ struct Arena {
     if(in.charge && (p.inventory>0 || domainActive)) {
      p.charging=true; const int beforeEff=std::min(60,p.chargeTicks*build[i].chargePercent/100); p.chargeTicks=std::min(60,p.chargeTicks+((soy[i]==Soy::Convection&&(ticks%2u)==0)?2:1)); p.chargeTime=static_cast<float>(p.chargeTicks)/60.f;
      if(beforeEff<60 && std::min(60,p.chargeTicks*build[i].chargePercent/100)==60) p.events|=16;
-    } else if(p.charging) { released=true; const int effCharge=std::min(60,p.chargeTicks*build[i].chargePercent/100); power=static_cast<float>(effCharge)/60.f; damage=10+effCharge/3; fullCharge=effCharge>=60; p.charging=false; p.chargeTime=0; p.chargeTicks=0; }
+    } else if(p.charging && !p.guarding) { released=true; const int effCharge=std::min(60,p.chargeTicks*build[i].chargePercent/100); power=static_cast<float>(effCharge)/60.f; damage=10+effCharge/3; fullCharge=effCharge>=60; p.charging=false; p.chargeTime=0; p.chargeTicks=0; } // a guarded release is deferred: the charge is kept until Guard lifts
    }
    p.pickupCooldown=std::max(0.f,p.pickupCooldown-kStep);
    p.throwCooldown=std::max(0.f,p.throwCooldown-kStep);
@@ -145,7 +159,7 @@ struct Arena {
     p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
     if(build[i].healOnPickup>0) p.health=std::min(build[i].maxHealth,p.health+build[i].healOnPickup);
    }
-   if((released || (in.fire && !p.charging)) && !in.cancel && p.dodgeTime<=0 && (p.inventory>0 || domainActive) && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) {
+   if((released || (in.fire && !p.charging)) && !in.cancel && !p.guarding && p.dodgeTime<=0 && (p.inventory>0 || domainActive) && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) { // no egg leaves a guarding hand
     const float speed=(12+6*power)*static_cast<float>(build[i].eggSpeedPercent)/100.f;
     int dmg=eggDamage(soy[i],damage)*build[i].eggDamagePercent/100;
     if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].masteryChargedDamage>0) dmg=dmg*(100+build[i].masteryChargedDamage)/100; if(build[i].darkTare) dmg=dmg*115/100; if(build[i].grandEmulsion) dmg=dmg*125/100; if(build[i].heavyNoodle) dmg=dmg*115/100; if(build[i].heavyMiso) dmg=dmg*115/100; if(build[i].pressureDouble) dmg*=2; }
@@ -194,7 +208,14 @@ struct Arena {
    if(ringLanded || (boss.attack==BossAttack::Dive && boss.state==BossState::Execute && boss.elapsed==30)) for(int i=0;i<4;++i) if(players[i].present) players[i].events|=32768; // ground slam: rumble on the chicken hitting the ground
    for(int i=0;i<4;++i) { auto& p=players[i];
     if(p.connected && !p.evading && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && !(boss.ringImpact && (boss.ringDodgeMask&(1u<<i))!=0) && boss.danger(p.x,p.z)) {
-     int bossDmg=resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric,boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck); bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
+     int bossDmg=resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric,boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck);
+     bossDmg=bossDmg*build[i].bossDamagePercent/100;
+     if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100;
+     if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100;
+     // Guard halves direct boss damage (rounded down); poison, burn, and hazards are unaffected.
+     if(p.guarding) bossDmg/=2;
+     p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i;
+     if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
