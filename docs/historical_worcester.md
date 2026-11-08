@@ -130,10 +130,31 @@ import it into the game.
   non-trigger, the gate, the entry, the first two interior beats, and
   both RTBETTYS/RTBETTIN round-trips; world_tests covers the enterable
   street text. Regression 74/74 green, checksum 2739.
+- M6 (Southbridge Street locals) DONE 2026-11-07. Four fictional locals
+  on the Worcester NPC roster pattern, with fixed positions, presence
+  windows by in-game hour, rotating dialogue, and familiarity bounded
+  0-10: June, the Miss Ramen cook (-2.5,-2, 07:00-19:00, house bowl #812
+  and the railroad); Rosa, a former Vance's cook (2.5,-2, 10:00-18:00);
+  Tomas, a Vance's line cook on his lunch break (-4,1, 11:00-14:00);
+  Eddie, a Betty's regular (4,1, 12:00-20:00, the one bowl). Every local
+  stands clear of the landmark triggers (2.5 from the nearest), and
+  Session routes landmarks first, so Square at the diner, the wall, or
+  Betty's still examines the landmark. Rosa's account wires
+  HeardFormerEmployee and Tomas's deflection wires HeardScheduling on
+  the main roster, so the three-fact exploitation chain (Dev's
+  SawExhaustion plus these two) now completes in live play and sets the
+  Vance ExposedDeception memory fact; the locals themselves are not
+  memory subjects. No reward, no achievement, no quest; all four are
+  game fiction and no real person is depicted. Persistence is RTSBNPC 1,
+  wired through JNI and GameActivity like RTNPC (UNVERIFIED on device).
+  New suite tests/southbridge_npcs_tests.cpp (93 checks); Session
+  integration covers all four talks, landmark precedence, the RTSBNPC
+  round-trip, the street text, and the full three-fact chain. Regression
+  75/75 green, checksum 2739.
 
 ## Not yet built
 
-M6 local NPCs, M7 historical Easter eggs,
+M7 historical Easter eggs,
 M8 street connectivity, M9 Worcester Common, M10 Union Station,
 M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,
 M14 additional history, M15 historical map, M16 NPC integration,

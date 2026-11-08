@@ -24,6 +24,7 @@
 #include "hurricane_bettys_exterior.h"
 #include "hurricane_bettys_interior.h"
 #include "totality_wall.h"
+#include "southbridge_npcs.h"
 #include "broth_walkers.h"
 #include "worcester_npcs.h"
 #include "npc_memory.h"
@@ -134,6 +135,10 @@ struct Session {
  HurricaneBettysInterior bettysInterior{};
  // Totality wall (Art of Worcester M3): the Southbridge art environment.
  TotalityWall totalityWall{};
+ // Southbridge Street locals (Historical Worcester M6): June, Rosa,
+ // Tomas, Eddie. Roster state only; the evidence facts they wire live
+ // on the main NpcRoster (see recordSouthbridgeTalkMemory).
+ SouthbridgeNpcs southbridgeNpcs{};
  // The Ramen Convergence (Susano M10): the seven-bowl ritual on
  // Worcester Common that unlocks Limitless Ajitama. The only Domain
  // unlock call site in the game.
@@ -510,6 +515,8 @@ struct Session {
  bool restoreBettysExterior(const std::string& text) { HurricaneBettysExterior m; if(!loadHurricaneBettysExterior(text,m)) return false; bettysExterior=m; return true; }
  void beginBettysInteriorRestore() { bettysInterior=HurricaneBettysInterior{}; }
  bool restoreBettysInterior(const std::string& text) { HurricaneBettysInterior m; if(!loadHurricaneBettysInterior(text,m)) return false; bettysInterior=m; return true; }
+ void beginSouthbridgeNpcsRestore() { southbridgeNpcs=SouthbridgeNpcs{}; }
+ bool restoreSouthbridgeNpcs(const std::string& text) { SouthbridgeNpcs m; if(!loadSouthbridgeNpcs(text,m)) return false; southbridgeNpcs=m; return true; }
  void beginConvergenceRestore() { convergence=Convergence{}; }
  bool restoreConvergence(const std::string& text) { Convergence c; if(!loadConvergence(text,c)) return false; convergence=c; return true; }
  void beginBrothWalkersRestore() { brothWalkers=BrothWalkers{}; }
@@ -548,6 +555,18 @@ struct Session {
   recordFact(npcMemory,subject,NpcFact::Introduced,NpcKnowledgeSource::Direct,player,clock.day);
   recordFact(npcMemory,subject,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,clock.day);
   if(near==NpcId::TiredEmployee) npcs.recordEvent(NpcId::ExploitativeOwner,NpcEvent::SawExhaustion);
+  if(npcs.ownerExploitationEstablished() && !knowsFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception))
+   recordFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,player,clock.day);
+ }
+ // Talking to a Southbridge local: Rosa's account wires the former-
+ // employee evidence fact, Tomas's lunch-break deflection wires the
+ // schedule evidence fact, and the same three-fact chain check runs, so
+ // the exploitation chain can complete in live play for the first time.
+ // The locals themselves are not memory subjects; the Vance
+ // ExposedDeception fact is the memory-visible outcome.
+ void recordSouthbridgeTalkMemory(SouthbridgeNpcId id,int player) {
+  if(id==SouthbridgeNpcId::RosaFormer) npcs.recordEvent(NpcId::ExploitativeOwner,NpcEvent::HeardFormerEmployee);
+  if(id==SouthbridgeNpcId::TomasLineCook) npcs.recordEvent(NpcId::ExploitativeOwner,NpcEvent::HeardScheduling);
   if(npcs.ownerExploitationEstablished() && !knowsFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception))
    recordFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,player,clock.day);
  }
@@ -805,6 +824,7 @@ struct Session {
    // Technocopia all step with exploration. The clock already advanced at
    // the top of step(); these systems read it.
    npcs.step(clock,world.area);
+   southbridgeNpcs.step(clock,world.area);
    turtle.stepInteraction();
    missRamen.stepInteraction();
    missInterior.stepInteraction();
@@ -962,6 +982,18 @@ struct Session {
       ambientText=bettysExterior.text(presence); ambientTextTicks=240;
      }
      world.requireRelease(); return;
+    }
+    // Southbridge Street locals (Historical Worcester M6): Square near
+    // a present local talks to them. Landmarks are checked first, so a
+    // player standing by the diner, the wall, or Betty's still examines
+    // the landmark; the locals stand clear of those triggers.
+    if(world.area==AreaId::SouthbridgeStreet) {
+     const auto nearSb=southbridgeNpcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
+     if(nearSb!=SouthbridgeNpcId::Count && !world.nearGate(i)) {
+      recordSouthbridgeTalkMemory(nearSb,static_cast<int>(i));
+      ambientText=std::string(southbridgeNpcDef(nearSb).name)+": "+southbridgeNpcs.talk(nearSb); ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
     }
     // Broth Walkers (Dead City filming-location encounter): Square near
     // a shuffling walker starts the interaction. Boss triggers stay

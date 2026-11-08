@@ -198,10 +198,12 @@ host).
 
 - The engineer's memory line surfaces as ambient text; there is still no
   Technocopia modal UI driving its mini-games in GameActivity.
-- Vance's HeardScheduling and HeardFormerEmployee evidence facts have no
-  gameplay trigger yet. The chain is test-proven through the roster, but it
-  cannot complete in live play until Historical M6 adds the
-  former-employee and schedule sources. Talking to Dev wires SawExhaustion.
+- Vance's HeardScheduling and HeardFormerEmployee evidence facts are
+  wired by Historical M6: Rosa (former Vance's cook) wires
+  HeardFormerEmployee and Tomas (Vance's line cook on break) wires
+  HeardScheduling, so the three-fact chain completes in live play and
+  sets the Vance ExposedDeception memory fact. Talking to Dev wires
+  SawExhaustion.
 - Facts defined but not yet recorded by any gameplay event:
   AttendedPerformance, RecognizedMural, SharedRamen, SupportedChef,
   HelpedRepair, BrokePromise. They arrive with their quests and venues.
