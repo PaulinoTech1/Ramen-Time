@@ -535,6 +535,34 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   Session gate-closed negative, offer + accept, lapse, victory, wipe
   best stage, Domain spend, world text). Regression 81/81 green.
 
+## The secret ending: THE FIFTH BOWL (Susano M12)
+
+- Defeating the Susano Chicken, the chicken that was not supposed to
+  lose, unlocks the ninth achievement, **THE FIFTH BOWL**, and shows the
+  ending line: "YOU HAVE DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO
+  LOSE." The achievement is registry index 8 (`kAchievementFifthBowl`),
+  appended so the eight existing achievement ids never move; it is not a
+  quest reward, so no QuestDef or story option names it.
+- `Session::recordSusanoVictory` unlocks it and sets the line as a
+  240-tick ambient banner, the same channel as the Limitless Ajitama
+  announcement (the banner is appended to the world text by native.cpp,
+  so it shows on the Pixel path with no Java change). A wipe awards
+  nothing; a retry victory still unlocks it. Victory is still the
+  endgame with no rematch, so the unlock can happen exactly once.
+- Persistence: the achievement lives in RTQUEST (bit 8). The save format
+  is unchanged (the same RTQUEST 2 record); `validQuestLog` now allows
+  bits 0..8 (bound 256 -> 512), so old saves (all eight bits) still load
+  and new saves with the ninth bit restore exactly. No new save record:
+  the Susano outcome still lives in RTBOSS and the achievement in
+  RTQUEST.
+- The narrative validation suite counts the Susano victory as the grant
+  source for The Fifth Bowl (story options and quest registry cover the
+  other eight); the unlock itself is verified behaviorally in the new
+  suite `tests/secret_ending_tests.cpp` (registry, QuestLog bit + bounds
+  + save round-trip, Session victory unlock + verbatim line + 240 ticks +
+  banner fade with the achievement kept, wipe awards nothing, retry
+  victory unlocks). Regression 84/84 green, HOST_BENCH_CHECKSUM=2739.
+
 ## Not yet built
 
 Full campaign regression, Android optimization.

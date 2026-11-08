@@ -282,12 +282,19 @@ struct Session {
  // stage 5, and the standard 100 XP per present player. Unlike a
  // regional victory there is no restaurant to liberate (the hidden arena
  // is not a restaurant) and no seal. Called exactly once per victory.
+ // The secret ending: victory unlocks THE FIFTH BOWL achievement and
+ // shows the ending line. The achievement persists in RTQUEST (bit 8);
+ // the line is a 240-tick ambient banner, the same channel as the
+ // Limitless Ajitama announcement.
  void recordSusanoVictory(unsigned presence) {
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
   r.encountered=true; r.defeated=true; r.rewardClaimed=true;
   r.victoryCount=std::min(100000,r.victoryCount+1);
   r.bestPhase=5;
   bossProgress.susanoDefeated=true; bossProgress.susanoRewardClaimed=true; bossProgress.susanoBestStage=5;
+  quests.unlockAchievement(kAchievementFifthBowl);
+  ambientText="THE FIFTH BOWL\nYOU HAVE DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO LOSE.";
+  ambientTextTicks=240;
   // The Susano reward (the crownless bowl): the victors carry every item
   // in the game. All owned bits for the present players' loadouts (bowls,
   // ingredients, techniques) and all eighteen soy sauces. The equipped

@@ -39,14 +39,14 @@ int main() {
   }
  }
  // 3. Registry rewards are real: a soyReward is one of the 11 quest sauces
- // and a valid soy; an achievement is one of the 8 achievements.
+ // and a valid soy; an achievement is one of the 9 achievements.
  for(int i=0;i<kQuestCount;i++) {
   const auto& q=kQuestRegistry[static_cast<std::size_t>(i)];
   if(q.soyReward && *q.soyReward) {
    require(isQuestSoy(q.soyReward) && isSoy(q.soyReward),"registry soy reward is a quest sauce and a real soy");
   }
   if(q.achievement && *q.achievement) {
-   require(isAchievement(q.achievement),"registry achievement reward is one of the eight achievements");
+   require(isAchievement(q.achievement),"registry achievement reward is one of the nine achievements");
   }
  }
  // 4. Every story quest option reward is real: empty, a valid soy, or a valid achievement.
@@ -88,12 +88,16 @@ int main() {
    if(reg.soyReward && *reg.soyReward) require(granted.count(reg.soyReward)==1,"a registry soy reward is granted by the story engine for that quest");
   }
  }
- // 7. Every one of the 8 achievements is obtainable: from a story option or
- // from a registry quest (the hand-built quests unlock theirs directly).
+ // 7. Every one of the 9 achievements is obtainable: from a story option,
+ // from a registry quest (the hand-built quests unlock theirs directly),
+ // or from the Susano victory (THE FIFTH BOWL: Session::recordSusanoVictory
+ // unlocks kAchievementFifthBowl; the unlock itself is verified
+ // behaviorally in secret_ending_tests, here it is counted as a source).
  {
   std::set<std::string> granted;
   for(const auto& def:kStoryQuests) for(const auto& opt:def.options) if(opt.reward && *opt.reward && isAchievement(opt.reward)) granted.insert(opt.reward);
   for(int i=0;i<kQuestCount;i++) { const auto& q=kQuestRegistry[static_cast<std::size_t>(i)]; if(q.achievement && *q.achievement) granted.insert(q.achievement); }
+  granted.insert("The Fifth Bowl");
   for(const auto* a:kAchievementNames) require(granted.count(a)==1,"every achievement is obtainable");
  }
  // 8. The winter romance is the two_bowls_winter quest (index 3) and its

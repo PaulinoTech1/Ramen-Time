@@ -48,9 +48,15 @@ inline constexpr std::array<const char*,11> kQuestSoyNames{{
  "Dialectic Shoyu","Convection Shoyu","Open Broth Shoyu","Antivenom Shoyu","Static Shoyu",
  "Midnight Shoyu","Hearth Shoyu","Storm Shoyu","Resonant Shoyu","Shellguard Shoyu","Harmony Shoyu"
 }};
-inline constexpr int kAchievementCount=8;
+inline constexpr int kAchievementCount=9;
+// The ninth achievement is the secret ending: defeating the Susano
+// Chicken, the chicken that was not supposed to lose. It is not a quest
+// reward (no QuestDef or story option names it); Session::recordSusanoVictory
+// unlocks it, and the narrative validation suite counts that victory as
+// its grant source. It is appended so the eight existing ids never move.
+inline constexpr int kAchievementFifthBowl=8;
 inline constexpr std::array<const char*,kAchievementCount> kAchievementNames{{
- "Solo Bowl","Warmth for Two","Base Rate","The Last Noodle","Chairman of the Alley","Technically Ramen","Quiet Kindness","The Fourth Chair"
+ "Solo Bowl","Warmth for Two","Base Rate","The Last Noodle","Chairman of the Alley","Technically Ramen","Quiet Kindness","The Fourth Chair","The Fifth Bowl"
 }};
 // Ending codes: 0 none, 1 Happy, 2 Sad, 3 Ambiguous, 4 Crazy, 5 Romantic.
 enum class QuestStage : std::uint8_t { Undiscovered=0, Discovered=1, Active=2, Completed=3 };
@@ -104,7 +110,7 @@ inline bool validQuestDefs() {
  return true;
 }
 inline bool validQuestLog(const QuestLog& q) {
- if(!validQuestDefs() || q.achievements>=256u) return false;
+ if(!validQuestDefs() || q.achievements>=512u) return false; // nine achievements: bits 0..8
  for(int i=0;i<kQuestCount;i++) {
   const auto s=q.stages[static_cast<std::size_t>(i)],e=q.endings[static_cast<std::size_t>(i)];
   if(s>3 || e>5) return false;

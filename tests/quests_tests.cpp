@@ -23,11 +23,11 @@ int main() {
  require(!q.complete(0,0) && !q.complete(0,6),"completion requires a real ending code");
  require(q.complete(0,3) && q.stages[0]==3 && q.endings[0]==3,"completion records the witnessed ending");
  require(!q.discover(0) && !q.activate(0) && !q.complete(0,1),"a completed quest never regresses");
- // Achievements: idempotent, exactly eight, no bit beyond the set.
+ // Achievements: idempotent, exactly nine, no bit beyond the set.
  require(!q.hasAchievement(0) && q.unlockAchievement(0) && q.hasAchievement(0),"achievement unlocks once");
  require(!q.unlockAchievement(0),"re-unlocking the same achievement is a no-op");
- require(!q.unlockAchievement(-1) && !q.unlockAchievement(8),"achievement ids are bounded");
- require(kAchievementCount==8 && std::string(kAchievementNames[0])=="Solo Bowl","eight named achievements, Solo Bowl first");
+ require(!q.unlockAchievement(-1) && !q.unlockAchievement(9),"achievement ids are bounded");
+ require(kAchievementCount==9 && std::string(kAchievementNames[0])=="Solo Bowl" && std::string(kAchievementNames[8])=="The Fifth Bowl","nine named achievements, Solo Bowl first, The Fifth Bowl last");
  // Quest log persistence: roundtrip, and corruption rejected transactionally.
  const auto saved=saveQuests(q); QuestLog restored;
  require(loadQuests(saved,restored) && saveQuests(restored)==saved && restored.hasAchievement(0) && restored.stages[0]==3,"quest log restores exactly");
