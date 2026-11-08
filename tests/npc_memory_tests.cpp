@@ -232,6 +232,8 @@ int main() {
  en.step(idle(),15);
  require(en.ambientText.find("It's fixed")!=std::string::npos,"the engineer remembers the repaired controller on the research floor");
  require(knowsFact(en.npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::QuestCompleted),"the completed research is recorded in NPC memory");
+ require(knowsFact(en.npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedRepair),"the repair itself is recorded as HelpedRepair");
+ require(en.npcMemory.records[static_cast<std::size_t>(MemorySubject::EmbeddedEngineer)].helpedMask==15,"every present player is credited with the repair");
  Session wn=ready(); wn.world.area=AreaId::Canal; wn.world.visits[1]=1; wn.world.walkers[2]={-3,2.4f};
  wn.winter.progress.stage=1; wn.winter.progress.events=1; wn.winter.progress.flags=kAskedSpecials; wn.winter.progress.visits=1; wn.winter.moments[0]=1; wn.winter.lastCanalVisit=1;
  require(wn.openWinter(15),"the winter modal opens for Mira and Eli");

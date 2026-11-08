@@ -783,6 +783,11 @@ struct Session {
   if(technocopia.ramenExeStage>=3 && technocopia.ramenExeStage<=5) {
    recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedResearch,NpcKnowledgeSource::Quest,-1,clock.day);
    recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::QuestCompleted,NpcKnowledgeSource::Quest,-1,clock.day);
+   // The Ramen.exe quest IS the temperature-controller repair (Part XVII):
+   // the player fixed the equipment, so the repair fact is recorded too.
+   // Direct source only (HelpedRepair's mask); party-wide here so an
+   // existing save that already finished Ramen.exe heals on the next sync.
+   recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedRepair,NpcKnowledgeSource::Direct,-1,clock.day);
   }
  }
  void showEngineerMemoryLine() {
@@ -955,7 +960,7 @@ struct Session {
   if(technocopia.calibratedTareDue()) { for(auto& l:loadouts) grantIngredient(l,"calibrated_tare"); technocopia.markCalibratedTareGranted(); changed=true; }
   if(technocopia.precisionTareDue()) { for(auto& l:loadouts) grantIngredient(l,"precision_tare_blueprint"); technocopia.markPrecisionTareGranted(); changed=true; }
   if(technocopia.overfittedXpDue()) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) addXp(levels[i],50,false); technocopia.markOverfittedXpGranted(); changed=true; }
-  if(technocopia.ramenExeXpDue()) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) addXp(levels[i],50,false); technocopia.markRamenExeXpGranted(); changed=true; }
+  if(technocopia.ramenExeXpDue()) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { addXp(levels[i],50,false); recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedRepair,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } technocopia.markRamenExeXpGranted(); changed=true; }
   if(changed) applyBuilds();
   syncTechnocopiaMemory();
  }

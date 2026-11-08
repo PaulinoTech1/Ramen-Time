@@ -208,9 +208,18 @@ host).
   (or the cook, in the counter chat) after the player completes the
   Totality wall examine records it (Direct source), and the mural
   dialogue line fires once, below every subject-specific line.
+- HelpedRepair is wired (2026-11-08): the Ramen.exe quest IS the
+  temperature-controller repair, so completing it records HelpedRepair
+  for the EmbeddedEngineer (Direct source). The authoritative completion
+  event (the XP grant in grantTechnocopiaRewards) records it per-player
+  for each present player (the helpedMask); syncTechnocopiaMemory also
+  records it party-wide, so an existing save that already finished
+  Ramen.exe heals on the next sync. The repair dialogue ("It's fixed.
+  Still working." / "We need a better recipe.") is driven by
+  QuestCompleted, which was already recorded.
 - Facts defined but not yet recorded by any gameplay event:
   AttendedPerformance, SharedRamen, SupportedChef,
-  HelpedRepair, BrokePromise. They arrive with their quests and venues.
+  BrokePromise. They arrive with their quests and venues.
 - The Super Bowl public event does not exist yet, so no NPC records
   attendance or a winner. When it lands, the event system must own the
   winner; memory reads it, never stores a second one.
