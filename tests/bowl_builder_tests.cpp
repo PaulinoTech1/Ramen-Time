@@ -169,10 +169,10 @@ int main() {
   require(ownsTechnique(s,0,"ajitama_equilibrium"),"level 50 learns Ajitama Equilibrium");
   Session win;
   require(!ownsBowl(win,0,"reinforced_street"),"Reinforced Street is not owned before the first win");
-  win.awardVictoryXp(1);
+  win.awardVictoryXp(1,false);
   require(win.levels[0].level==2 && win.levels[0].bossWins==1,"first win grants 100 XP and levels to 2");
   require(ownsBowl(win,0,"reinforced_street"),"first boss win grants the Reinforced Street Bowl (Early progression)");
-  win.awardVictoryXp(1);
+  win.awardVictoryXp(1,true);
   require(win.levels[0].xp==50 && win.levels[0].repeatWins==1,"repeat win grants half XP");
  }
  // --- Tasting: one new ingredient per counter visit, in catalog order ---

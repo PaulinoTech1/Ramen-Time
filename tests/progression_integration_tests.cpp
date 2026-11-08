@@ -85,10 +85,11 @@ int main() {
  four.levels[3].attributes[attrIndex(Attribute::Vitality)]=15;
  four.applyBuilds();
  require(four.arena.build[0].maxHealth==100 && four.arena.build[1].maxHealth==120 && four.arena.build[2].maxHealth==140 && four.arena.build[3].maxHealth==160,"four players with different Vitality compute different max health");
- four.awardVictoryXp(1);
+ four.awardVictoryXp(1,false);
  require(four.levels[0].level==2 && four.levels[1].level==6 && four.levels[2].level==11 && four.levels[3].level==16,"XP with presence 1 levels only player 0");
- four.awardVictoryXp(15);
- require(four.levels[0].xp==50 && four.levels[1].xp==100 && four.levels[2].xp==100 && four.levels[3].xp==100,"XP with presence 15 reaches all four present players (player 0's repeat is half)");
+ four.awardVictoryXp(15,true);
+ require(four.levels[0].xp==50 && four.levels[1].xp==50 && four.levels[2].xp==50 && four.levels[3].xp==50,"a repeat win against the same boss grants half XP (50) to every present player, including players 1-3 who fight this boss for the first time: the repeat is a property of the boss fight, not the player");
+ require(four.levels[1].bossWins==0 && four.levels[1].repeatWins==1,"a first-timer in a repeat fight banks a repeat win, not a first win");
  // --- Loadout save/load roundtrip, corruption, level gate ---
  Session l; l.opening=MarketOpening::afterOrder();
  l.levels[0]=atLevel(50);

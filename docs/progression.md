@@ -18,8 +18,11 @@ first. Domain Expansion stays locked; no ordinary leveling grants it.
 - `gameplay/levels.h` — Character leveling, max level 50 (`kMaxLevel`).
   XP curve `100*level` per level (1->2 costs 100, 49->50 costs 4900, 122500
   total to 50). One discretionary attribute point per level, per-attribute
-  cap 20. Repeat boss wins grant half XP (integer halved, minimum 1).
-  Save format `RTLEVEL 1` (magic + version + mealHash header, then one
+  cap 20. Repeat boss wins grant half XP (integer halved, minimum 1);
+  repeat is per boss, from the boss record: a first win against a new
+  boss always grants the full 100, even after other bosses were beaten.
+  All XP grants flow through `Session::awardXp` (the single entry point),
+  so quest XP grants level-up rewards too. Save format `RTLEVEL 1` (magic + version + mealHash header, then one
   record per player; transactional load, corrupt input rejected untouched).
 - `gameplay/bowls.h` — 7 bowl tiers, data only. Slots cap ingredient count,
   capacity caps total capacityCost. Ordinary Ceramic 2/3 through Legendary
@@ -100,7 +103,10 @@ without Broth Emulsification equipped.
 
 Arena integration is done: the Session holds per-player levels and
 loadouts, applies builds before every fight, and grants 100 XP per boss
-win (half for repeats, exactly once per victory). Fight-start health scales
+win (half for a repeat win against the same boss, exactly once per
+victory). The opening / hungry-rematch victories count toward the Golden
+Chicken win count for the repeat rule but do not mark the boss defeated
+or liberate the Market; the final rematch owns those. Fight-start health scales
 with build maxHealth (100 at level 1, up to 400). The arena save is
 RTARENA 4 (garlic-mark/burn/ricochet fields, 400 HP cap; v3 records still
 load). JNI save/restore for RTLEVEL and RTLOADOUT exists and is wired into

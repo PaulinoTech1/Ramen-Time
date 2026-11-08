@@ -310,6 +310,7 @@ struct Session {
  // Limitless Ajitama announcement.
  void recordSusanoVictory(unsigned presence) {
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
+  const bool repeat=r.victoryCount>0; // Repeat is per boss: the same boss defeated again.
   r.encountered=true; r.defeated=true; r.rewardClaimed=true;
   r.victoryCount=std::min(100000,r.victoryCount+1);
   r.bestPhase=5;
@@ -325,7 +326,7 @@ struct Session {
   // authority). The bits persist in RTLOADOUT and RTPROGRESS.
   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) grantAllItems(loadouts[i]);
   progress.grantAllSoy(presence);
-  awardVictoryXp(presence);
+  awardVictoryXp(presence,repeat);
  }
  // Record the best Susano stage reached (a wipe or a victory): the
  // Susano gate fields and the per-boss record both keep the max.
@@ -356,10 +357,25 @@ struct Session {
  // Called exactly once per victory.
  void recordRegionalVictory(BossId id,unsigned presence) {
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
+  const bool repeat=r.victoryCount>0; // Repeat is per boss: the same boss defeated again.
   r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true;
   r.victoryCount=std::min(100000,r.victoryCount+1);
   r.bestPhase=std::max(r.bestPhase,id==BossId::GoldenChicken?3:1);
-  awardVictoryXp(presence);
+  awardVictoryXp(presence,repeat);
+ }
+ // Record an opening / hungry-rematch victory against the Golden Chicken.
+ // The opening fight IS the Golden Chicken, so its wins count toward the
+ // per-boss repeat rule (victoryCount), exactly like a regional win. The
+ // record deliberately does NOT mark the boss defeated, liberate the
+ // Market, or claim a reward: the final Golden Chicken rematch owns
+ // those, and convergenceAvailable keys on defeated. A rematch is a
+ // repeat of the same boss, so the second and later wins grant half XP.
+ void recordOpeningVictory(unsigned presence) {
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
+  const bool repeat=r.victoryCount>0;
+  r.encountered=true;
+  r.victoryCount=std::min(100000,r.victoryCount+1);
+  awardVictoryXp(presence,repeat);
  }
  // Step an active regional fight. On victory the progress is recorded and
  // the party returns to exploration where the fight started. On a party
@@ -585,22 +601,36 @@ struct Session {
   }
   if(tierUp) applyBuilds();
  }
- // A boss win grants 100 XP to each present player; a repeat win (the same
- // player has already beaten a boss) grants half. The first win levels a
- // level-1 player to level 2. Called exactly once per victory: observe()
- // only returns true on the Active -> Victory transition.
- void awardVictoryXp(unsigned presence) {
+ // The single XP entry point: every XP grant in the game flows through
+ // here (boss wins, Technocopia quest grants). Loops the present players,
+ // banks XP via addXp, grants level-up rewards on any level-up, and
+ // re-applies builds once. `isRepeat` halves the amount (integer-halved,
+ // minimum 1) for a repeat boss win. Amounts of 0 or less are a no-op.
+ void awardXp(unsigned presence,int amount,bool isRepeat) {
+  if(amount<=0) return;
   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) {
    auto& c=levels[i];
-   const bool repeat=c.bossWins>0;
-   const int before=c.level;
-   addXp(c,100,repeat);
-   if(repeat) c.repeatWins=std::min(100000,c.repeatWins+1);
-   else c.bossWins=std::min(100000,c.bossWins+1);
-   if(!repeat) grantBowl(loadouts[i],"reinforced_street"); // Early progression: first boss win.
-   if(c.level>before) grantLevelRewards(static_cast<unsigned>(i),c.level);
+   if(addXp(c,amount,isRepeat)) grantLevelRewards(i,c.level);
   }
   applyBuilds();
+ }
+ // A boss win grants 100 XP to each present player; a repeat win against
+ // the SAME boss grants half. Repeat is per boss, from the boss record:
+ // beating a new boss for the first time always grants the full 100,
+ // even after other bosses were beaten. (Before this change the rule was
+ // per player: any prior boss win halved every later first win, so a
+ // first win against a new boss paid 50.) bossWins now counts distinct
+ // first-time boss wins and repeatWins counts repeat wins; both are
+ // counters only, the repeat decision comes from the boss record.
+ // The first-time win also grants the Reinforced Street Bowl. Called
+ // exactly once per victory.
+ void awardVictoryXp(unsigned presence,bool repeat) {
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) {
+   auto& c=levels[i];
+   if(repeat) c.repeatWins=std::min(100000,c.repeatWins+1);
+   else { c.bossWins=std::min(100000,c.bossWins+1); grantBowl(loadouts[i],"reinforced_street"); }
+  }
+  awardXp(presence,100,repeat);
  }
  // Level-up rewards: every technique whose minLevel the player has reached
  // is learned (the "Learned from a chef" set plus the level-gated ones), and
@@ -959,8 +989,8 @@ struct Session {
   bool changed=false;
   if(technocopia.calibratedTareDue()) { for(auto& l:loadouts) grantIngredient(l,"calibrated_tare"); technocopia.markCalibratedTareGranted(); changed=true; }
   if(technocopia.precisionTareDue()) { for(auto& l:loadouts) grantIngredient(l,"precision_tare_blueprint"); technocopia.markPrecisionTareGranted(); changed=true; }
-  if(technocopia.overfittedXpDue()) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) addXp(levels[i],50,false); technocopia.markOverfittedXpGranted(); changed=true; }
-  if(technocopia.ramenExeXpDue()) { for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { addXp(levels[i],50,false); recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedRepair,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } technocopia.markRamenExeXpGranted(); changed=true; }
+  if(technocopia.overfittedXpDue()) { awardXp(presence,50,false); technocopia.markOverfittedXpGranted(); changed=true; }
+  if(technocopia.ramenExeXpDue()) { awardXp(presence,50,false); for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedRepair,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } technocopia.markRamenExeXpGranted(); changed=true; }
   if(changed) applyBuilds();
   syncTechnocopiaMemory();
  }
@@ -1433,7 +1463,7 @@ struct Session {
   drainMasteryXp(); // Move the arena's accumulated mastery XP into the Session.
   if(active) meal.hungerTick(presence);
   if(progress.observe(arena,presence)) {
-   if(progress.result==RunResult::Victory) awardVictoryXp(presence);
+   if(progress.result==RunResult::Victory) recordOpeningVictory(presence);
    else if(progress.result==RunResult::Defeat) {
     arena.boss.orbActive=false; arena.boss.impact=false; for(auto& egg:arena.eggs) egg.active=false;
     for(int i=0;i<4;i++) arena.cancelActions(i);
