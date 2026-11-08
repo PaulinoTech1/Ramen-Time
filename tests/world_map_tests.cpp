@@ -49,12 +49,17 @@ int main() {
   // Southbridge Street (Historical Worcester M2): east of Kelley Square.
   float e=0;
   require(mapEdge(AreaId::KelleySquare,AreaId::SouthbridgeStreet,e) && near(e,13),"Kelley Square and Southbridge Street are joined by an outdoor edge (13 units)");
+  // Cross-streets (Historical Worcester M8): Main Street between Kelley
+  // Square and the Common, Green Street and Franklin Street between
+  // Southbridge Street and Portland Street.
+  require(mapEdge(AreaId::KelleySquare,AreaId::WorcesterCommon,e) && near(e,13),"Kelley Square and the Common are joined by Main Street (13 units)");
+  require(mapEdge(AreaId::SouthbridgeStreet,AreaId::PortlandStreet,e) && near(e,13),"Southbridge Street and Portland Street are joined by Green Street and Franklin Street (13 units)");
   require(!mapEdge(AreaId::Market,AreaId::SouthbridgeStreet,e),"Market and Southbridge Street are not directly joined");
   const auto s=mapRoute(AreaId::Market,AreaId::SouthbridgeStreet);
-  require(s.path.size()==4 && s.path[1]==AreaId::Canal && s.path[2]==AreaId::KelleySquare && s.path[3]==AreaId::SouthbridgeStreet,"the Market-to-Southbridge route goes via the Canal and Kelley Square");
-  require(near(s.distance,39),"the Market-to-Southbridge route is 39 units");
-  require(near(s.walkSeconds,39/2.4f,0.01f),"walking 39 units takes 39/2.4 seconds");
-  require(near(s.scooterSeconds,39/4.8f,0.01f),"a scooter halves the Southbridge walk");
+  require(s.path.size()==3 && s.path[1]==AreaId::PortlandStreet && s.path[2]==AreaId::SouthbridgeStreet,"the Market-to-Southbridge route goes via Portland Street and the cross-street (M8)");
+  require(near(s.distance,26),"the Market-to-Southbridge route is 26 units");
+  require(near(s.walkSeconds,26/2.4f,0.01f),"walking 26 units takes 26/2.4 seconds");
+  require(near(s.scooterSeconds,26/4.8f,0.01f),"a scooter halves the Southbridge walk");
   // Norwich Street (Broth Walkers): west of Worcester Common.
   require(mapEdge(AreaId::WorcesterCommon,AreaId::NorwichStreet,e) && near(e,13),"Worcester Common and Norwich Street are joined by an outdoor edge (13 units)");
   require(!mapEdge(AreaId::Market,AreaId::NorwichStreet,e),"Market and Norwich Street are not directly joined");
@@ -62,7 +67,8 @@ int main() {
   require(n.path.size()==4 && n.path[1]==AreaId::PortlandStreet && n.path[2]==AreaId::WorcesterCommon && n.path[3]==AreaId::NorwichStreet,"the Market-to-Norwich route goes via Portland Street and the Common");
   require(near(n.distance,39),"the Market-to-Norwich route is 39 units");
   const auto ns=mapRoute(AreaId::NorwichStreet,AreaId::SouthbridgeStreet);
-  require(ns.path.size()==7 && near(ns.distance,78),"the Norwich-to-Southbridge route crosses the whole chain: 78 units");
+  require(ns.path.size()==4 && ns.path[1]==AreaId::WorcesterCommon && ns.path[2]==AreaId::KelleySquare && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route goes via the Common and Kelley Square (M8 Main Street)");
+  require(near(ns.distance,39),"the Norwich-to-Southbridge route is 39 units via Main Street, not 78 round the chain");
  }
  // --- Discovery: unvisited areas hide their names; undiscovered bosses hide entirely; Susano hides ---
  {

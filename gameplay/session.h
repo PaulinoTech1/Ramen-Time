@@ -970,7 +970,11 @@ struct Session {
     // Totality wall (Art of Worcester M3): Square near the wall examines
     // it, one verified fact per press. LICENSE_PENDING: a reference, not
     // a reproduction; the examine describes facts, never claims a license.
-    if(world.area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i)) {
+    // A player standing at a gate travels (the NPC rule from M2): the
+    // Southbridge north cross-street gate (0,-3.8) sits 1.8 from the wall
+    // at (0,-2), inside its radius-2 trigger, so without this guard a
+    // north-gate press would examine the wall instead of traveling.
+    if(world.area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i) && !world.nearGate(i)) {
      totalityWall.interact(static_cast<int>(i),world.visits[7],presence);
      ambientText=totalityWall.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;

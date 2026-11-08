@@ -30,15 +30,21 @@ inline bool toggleMap(MapState& m,int player) {
  if(m.open) return closeMap(m,player);
  return openMap(m,player);
 }
-// The map graph: the outdoor chain plus the Technocopia links (the
-// lobby and research floor have no west/east gates; they are reached
-// from Portland Street). Edge distances are in world units: 13 for a
-// gate-to-gate outdoor edge (-6.5 to +6.5), 2 for the lobby/elevator.
+// The map graph: the outdoor chain plus the cross-streets (Historical
+// Worcester M8: Main Street between Kelley Square and the Common, Green
+// Street and Franklin Street between Southbridge Street and Portland
+// Street) plus the Technocopia links (the lobby and research floor have
+// no west/east gates; they are reached from Portland Street). Edge
+// distances are in world units: 13 for a gate-to-gate outdoor edge
+// (-6.5 to +6.5), 2 for the lobby/elevator. A cross-street edge is also
+// 13: it is one street-length walk between districts, the same
+// abstraction as a gate-to-gate edge.
 inline constexpr float kMapEdgeOutdoor=13.f, kMapEdgeInterior=2.f;
 inline bool mapEdge(AreaId a,AreaId b,float& distance) {
  if(a==b) return false;
  const auto& def=kAreas[static_cast<std::size_t>(a)];
  if(def.west==b || def.east==b) { distance=kMapEdgeOutdoor; return true; }
+ if(def.south==b || def.north==b) { distance=kMapEdgeOutdoor; return true; }
  if((a==AreaId::PortlandStreet && b==AreaId::TechnocopiaLobby) || (a==AreaId::TechnocopiaLobby && b==AreaId::PortlandStreet)) { distance=kMapEdgeInterior; return true; }
  if((a==AreaId::TechnocopiaLobby && b==AreaId::TechnocopiaResearch) || (a==AreaId::TechnocopiaResearch && b==AreaId::TechnocopiaLobby)) { distance=kMapEdgeInterior; return true; }
  return false;
@@ -115,6 +121,8 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
   }
   if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024). Broth Walkers may shuffle here.\n";
   if(id==AreaId::PortlandStreet) out+="    Technocopia: lobby + Floor 6 (enter from Portland Street)\n";
+  if(def.south!=AreaId::Count) out+=std::string("    Cross-street: ")+def.southStreet+" to "+kAreas[static_cast<std::size_t>(def.south)].name+".\n";
+  if(def.north!=AreaId::Count) out+=std::string("    Cross-street: ")+def.northStreet+" to "+kAreas[static_cast<std::size_t>(def.north)].name+".\n";
  }
  if(progress.susanoDiscovered) out+="    The Susano Chicken (hidden arena; discovered)\n";
  if(destination!=AreaId::Count && destination!=world.area) {

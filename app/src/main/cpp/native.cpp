@@ -268,6 +268,9 @@ void drawDistrict(unsigned presence) {
  const auto& areaDef=ramen::kAreas[static_cast<std::size_t>(world.area)];
  const float gates[2]={areaDef.westGateX,areaDef.eastGateX};
  for(int gi=0;gi<2;gi++) { const auto side=gi==0?areaDef.west:areaDef.east; if(side==ramen::AreaId::Count) continue; const float gate=gates[gi]; box(gate,.025f,0,.5f,.025f,.8f,.2f,.75f,.8f); box(gate,.8f,-.9f,.08f,.8f,.08f,.2f,.75f,.8f); box(gate,.8f,.9f,.08f,.8f,.08f,.2f,.75f,.8f); }
+ // Cross-street gates (Historical Worcester M8): north/south, amber, when they exist. Same plate-and-posts shape, rotated: the plate is wide in x and shallow in z, the posts flank along x.
+ if(areaDef.south!=ramen::AreaId::Count) { const float gate=areaDef.southGateZ; box(0,.025f,gate,.8f,.025f,.5f,.8f,.6f,.2f); box(-.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); box(.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); }
+ if(areaDef.north!=ramen::AreaId::Count) { const float gate=areaDef.northGateZ; box(0,.025f,gate,.8f,.025f,.5f,.8f,.6f,.2f); box(-.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); box(.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); }
  // Only the active area's small conversation actors are drawn.
  const bool market=world.area==ramen::AreaId::Market;
  const float npcX=market?5.f:3.f;

@@ -187,10 +187,45 @@ import it into the game.
   separation, plus the RTHISTEGG round-trip; world_tests covers every
   area's street text and the found-mask lines. Regression 76/76 green,
   checksum 2739.
+- M8 (street connectivity) DONE 2026-11-07. The chain is no longer the
+  only way across town: two verified cross-street links join it into
+  loops, as north/south gates (north z=-3.8, south z=+3.8, both at x=0,
+  radius 1, gateSide -2 south / +2 north). Main Street links Kelley
+  Square north to Worcester Common south: Main Street runs from Madison
+  Street at Kelley Square north past the Common (City Hall and the Common
+  sit east of Main between Front and Franklin Streets). Green Street and
+  Franklin Street link Southbridge Street north to Portland Street south:
+  Green Street enters Kelley Square at its north side and runs to
+  Franklin Street, which faces the Common and meets Portland Street
+  (Main and Franklin Streets Historic District, bounded by Main,
+  Franklin, Federal, Portland, and Salem Streets). The Green Street link
+  is drawn from Southbridge Street's north edge as a condensed-map
+  shortcut: Green Street proper starts at Kelley Square, one area north
+  of where the game draws it; the code and this doc say so. Every
+  cross-street gate carries its street name in the area definition and
+  validWorldDefinitions requires reciprocity plus a name. Routes shorten:
+  Market to Southbridge Street is now 26 units via Portland Street
+  (was 39 round the chain) and Norwich Street to Southbridge Street is
+  39 via the Common and Kelley Square (was 78). worldText names the
+  gates ("North gate (top, amber): ... via Main Street.") and the map
+  lists the cross-streets for visited areas; the route planner treats a
+  cross-street edge as 13 units, one street-length walk. The Southbridge
+  north gate sits 1.8 from the Totality wall, inside its radius-2
+  trigger, so Session now guards that branch with the M2 gate rule (a
+  player at a gate travels); the other landmarks and eggs are clear of
+  every cross gate (closest: Elm Park marker 2.69 from the Common south
+  gate). native.cpp draws the cross gates amber, plate-and-posts rotated
+  (UNVERIFIED on device; host-checked by brace/paren balance only, and
+  the naive count's pre-existing +1 is unchanged by the edit). No save
+  format change: the graph is code, not save data, so RTWORLD stays 5
+  and v3/v4/v5 records still load. New suite
+  tests/street_connectivity_tests.cpp (61 checks); world_map_tests
+  routes updated to the shorter paths. Regression 77/77 green,
+  checksum 2739 (unchanged).
 
 ## Not yet built
 
-M8 street connectivity, M9 Worcester Common, M10 Union Station,
+M9 Worcester Common, M10 Union Station,
 M11 Mechanics Hall, M12 Blackstone Canal, M13 Bancroft Tower,
 M14 additional history, M15 historical map, M16 NPC integration,
 M17 Android build (blocked: no toolchain on this VM, Boss's hand),
