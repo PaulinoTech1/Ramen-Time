@@ -34,6 +34,7 @@
 #include "historical_easter_eggs.h"
 #include "historical_map.h"
 #include "southbridge_npcs.h"
+#include "historical_npcs.h"
 #include "broth_walkers.h"
 #include "worcester_npcs.h"
 #include "npc_memory.h"
@@ -185,6 +186,11 @@ struct Session {
  // Tomas, Eddie. Roster state only; the evidence facts they wire live
  // on the main NpcRoster (see recordSouthbridgeTalkMemory).
  SouthbridgeNpcs southbridgeNpcs{};
+ // Historical NPCs (Historical Worcester M16): the locals know their
+ // street. Talking to a local appends one history remark (a comment
+ // for a discovered site, told once, else a hint for an undiscovered
+ // one). Which comments have been told persists (RTHISTNPC 1).
+ HistoricalNpcs historicalNpcs{};
  // The Ramen Convergence (Susano M10): the seven-bowl ritual on
  // Worcester Common that unlocks Limitless Ajitama. The only Domain
  // unlock call site in the game.
@@ -675,6 +681,8 @@ struct Session {
  bool restoreBettysInterior(const std::string& text) { HurricaneBettysInterior m; if(!loadHurricaneBettysInterior(text,m)) return false; bettysInterior=m; return true; }
  void beginSouthbridgeNpcsRestore() { southbridgeNpcs=SouthbridgeNpcs{}; }
  bool restoreSouthbridgeNpcs(const std::string& text) { SouthbridgeNpcs m; if(!loadSouthbridgeNpcs(text,m)) return false; southbridgeNpcs=m; return true; }
+ void beginHistoricalNpcsRestore() { historicalNpcs=HistoricalNpcs{}; }
+ bool restoreHistoricalNpcs(const std::string& text) { HistoricalNpcs m; if(!loadHistoricalNpcs(text,m)) return false; historicalNpcs=m; return true; }
  void beginConvergenceRestore() { convergence=Convergence{}; }
  bool restoreConvergence(const std::string& text) { Convergence c; if(!loadConvergence(text,c)) return false; convergence=c; return true; }
  void beginBrothWalkersRestore() { brothWalkers=BrothWalkers{}; }
@@ -712,6 +720,10 @@ struct Session {
   const auto subject=memorySubjectForNpc(near);
   recordFact(npcMemory,subject,NpcFact::Introduced,NpcKnowledgeSource::Direct,player,clock.day);
   recordFact(npcMemory,subject,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,clock.day);
+  // RecognizedMural (Historical Worcester M16): the player has examined
+  // the Totality wall, so talking to a roster NPC about it means the
+  // NPC recognizes the mural. Direct source: the player told them.
+  if(totalityWall.sequenceComplete) recordFact(npcMemory,subject,NpcFact::RecognizedMural,NpcKnowledgeSource::Direct,player,clock.day);
   if(near==NpcId::TiredEmployee) npcs.recordEvent(NpcId::ExploitativeOwner,NpcEvent::SawExhaustion);
   if(npcs.ownerExploitationEstablished() && !knowsFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception))
    recordFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,player,clock.day);
@@ -741,6 +753,10 @@ struct Session {
     recordFact(npcMemory,MemorySubject::Cook,NpcFact::SawGoldenVictory,NpcKnowledgeSource::Witnessed,initiator,clock.day);
     recordFact(npcMemory,MemorySubject::Cook,NpcFact::KnowsUsualOrder,NpcKnowledgeSource::Direct,initiator,clock.day);
    }
+   // RecognizedMural (Historical Worcester M16): the player has examined
+   // the Totality wall, so the cook recognizes the mural the player
+   // describes. Same Direct-source rule as the world-talk path.
+   if(totalityWall.sequenceComplete) recordFact(npcMemory,MemorySubject::Cook,NpcFact::RecognizedMural,NpcKnowledgeSource::Direct,initiator,clock.day);
    const auto line=memoryDialogue(npcMemory,MemorySubject::Cook,memorySnapshot());
    if(line.line!=nullptr) { chats.cookOverride=line.line; acknowledgeMemoryLine(MemorySubject::Cook,line); }
   } else if(chats.speaker==1) {
@@ -1330,7 +1346,11 @@ struct Session {
      const auto nearSb=southbridgeNpcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
      if(nearSb!=SouthbridgeNpcId::Count && !world.nearGate(i)) {
       recordSouthbridgeTalkMemory(nearSb,static_cast<int>(i));
-      ambientText=std::string(southbridgeNpcDef(nearSb).name)+": "+southbridgeNpcs.talk(nearSb); ambientTextTicks=240;
+      // Historical NPCs (M16): the local's rotating line, then one
+      // history remark when they know something about this street.
+      std::string talkText=std::string(southbridgeNpcDef(nearSb).name)+": "+southbridgeNpcs.talk(nearSb);
+      if(const char* remark=historicalNpcs.remarkFor(nearSb,historicalMap)) { talkText+="\n"; talkText+=remark; }
+      ambientText=talkText; ambientTextTicks=240;
       world.requireRelease(); return;
      }
     }

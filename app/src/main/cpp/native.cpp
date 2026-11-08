@@ -947,6 +947,13 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreSouthbridgeNpcs(JNIEnv* env,jobject,jbyteArray data) {
  if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreSouthbridgeNpcs(text);
 }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginHistoricalNpcsRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginHistoricalNpcsRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveHistoricalNpcs(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveHistoricalNpcs(session.historicalNpcs); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreHistoricalNpcs(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreHistoricalNpcs(text);
+}
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginConvergenceRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginConvergenceRestore(); }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveConvergence(JNIEnv* env,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveConvergence(session.convergence); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;

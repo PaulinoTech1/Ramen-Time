@@ -243,6 +243,7 @@ inline constexpr const char* kEngineerRecipeLine="You know what the problem is n
 inline constexpr const char* kCookVictoryLine="Four ajitama again? After the chicken, I thought you'd want something quieter.";
 inline constexpr const char* kCookUsualLine="Four ajitama again?";
 inline constexpr const char* kStuggleRepeatLine="YOU AGAIN. THE NOODLES HAVE FILED AN APPEAL!";
+inline constexpr const char* kMuralLine="You saw the faces on Southbridge Street? Totality. Hard to miss once you've seen it.";
 inline NpcDialogueLine memoryDialogue(const NpcMemoryStore& store,MemorySubject subject,const NpcDialogueSnapshot& snap) {
  const NpcDialogueLine none{DialoguePriority::Ambient,nullptr,false,NpcFact::None,0};
  if(subject>=MemorySubject::Count) return none;
@@ -256,28 +257,37 @@ inline NpcDialogueLine memoryDialogue(const NpcMemoryStore& store,MemorySubject 
   case MemorySubject::Vance:
    if((knowsFact(store,subject,NpcFact::ExposedDeception) || snap.ownerEvidence) && !acknowledgedFact(store,subject,NpcFact::ExposedDeception))
     return {DialoguePriority::Unresolved,kVanceEvidenceLine,false,NpcFact::ExposedDeception,0};
-   return none;
+   break;
   case MemorySubject::EmbeddedEngineer:
    if((knowsFact(store,subject,NpcFact::QuestCompleted) || snap.ramenExeStage>=3) && !acknowledgedFact(store,subject,NpcFact::QuestCompleted)) {
-    if(rec.lastVariant>=2) return none; // the event is background now; ambient resumes
+    if(rec.lastVariant>=2) break; // the event is background now; ambient resumes
     if(rec.lastVariant==1) return {DialoguePriority::QuestOutcome,kEngineerRecipeLine,false,NpcFact::QuestCompleted,2};
     return {DialoguePriority::QuestOutcome,kEngineerFixedLine,false,NpcFact::QuestCompleted,1};
    }
-   return none;
+   break;
   case MemorySubject::Cook:
    if((knowsFact(store,subject,NpcFact::SawGoldenVictory) || snap.goldenVictory) && !acknowledgedFact(store,subject,NpcFact::SawGoldenVictory))
     return {DialoguePriority::QuestOutcome,kCookVictoryLine,false,NpcFact::SawGoldenVictory,0};
    if(knowsFact(store,subject,NpcFact::KnowsUsualOrder) && knowsFact(store,subject,NpcFact::MetBefore) && !acknowledgedFact(store,subject,NpcFact::KnowsUsualOrder))
     return {DialoguePriority::Recent,kCookUsualLine,false,NpcFact::KnowsUsualOrder,0};
-   return none;
+   break;
   case MemorySubject::Stuggle:
    // The mandatory VIBE CHECK lives in StuggleBrother and is untouched;
    // this is only the player-initiated repeat talk.
    if(knowsFact(store,subject,NpcFact::MetBefore) && !acknowledgedFact(store,subject,NpcFact::MetBefore))
     return {DialoguePriority::Recent,kStuggleRepeatLine,false,NpcFact::MetBefore,0};
-   return none;
-  default: return none;
+   break;
+  default: break;
  }
+ // RecognizedMural (Historical Worcester M16): a roster NPC the player
+ // told about the Totality wall recognizes it. Recent priority, below
+ // every subject-specific line above: those return directly, so this
+ // only fires when no subject line applies. Fires once per day (an
+ // acknowledged fact re-arms on a new day). Mira and Eli never reach
+ // here: their case returns above, so the winter silence stays intact.
+ if(knowsFact(store,subject,NpcFact::RecognizedMural) && !acknowledgedFact(store,subject,NpcFact::RecognizedMural))
+  return {DialoguePriority::Recent,kMuralLine,false,NpcFact::RecognizedMural,0};
+ return none;
 }
 // RTNPCMEM 1: versioned, bounded, transactional. Seven numbers per subject
 // in fixed order; no pointers, no strings, no unbounded growth. An absent

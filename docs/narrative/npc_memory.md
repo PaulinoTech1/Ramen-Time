@@ -204,8 +204,12 @@ host).
   HeardScheduling, so the three-fact chain completes in live play and
   sets the Vance ExposedDeception memory fact. Talking to Dev wires
   SawExhaustion.
+- RecognizedMural is wired by Historical M16: talking to a roster NPC
+  (or the cook, in the counter chat) after the player completes the
+  Totality wall examine records it (Direct source), and the mural
+  dialogue line fires once, below every subject-specific line.
 - Facts defined but not yet recorded by any gameplay event:
-  AttendedPerformance, RecognizedMural, SharedRamen, SupportedChef,
+  AttendedPerformance, SharedRamen, SupportedChef,
   HelpedRepair, BrokePromise. They arrive with their quests and venues.
 - The Super Bowl public event does not exist yet, so no NPC records
   attendance or a winner. When it lands, the event system must own the

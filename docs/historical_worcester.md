@@ -541,11 +541,54 @@ the tamper flipped a mask digit that was already 9, and the wall text
 assertion needed the visited bit that real travel sets. One frame of
 latency by design: the map sync runs before the press is routed in
 step(), so a completing press lands on the map on the next frame.
-Docs: this M15 record. Next: Historical M16 (NPC integration).
+## M16 NPC integration
+
+DONE and PUSHED by the hourly run (Sun 2026-11-08 ~08:00 EST).
+Regression 93/93 green, HOST_BENCH_CHECKSUM=2794 (unchanged).
+Baseline verified first: clean 92/92 green at 04c832a8 before any edit.
+The Southbridge Street locals now know their street, and the roster
+NPCs remember the Totality wall. New gameplay/historical_npcs.h: a
+knowledge table of eight (local, site) pairs, two sites per local,
+covering all three Southbridge sites (June: diner + wall; Rosa:
+diner + Betty's; Tomas: diner + wall; Eddie: Betty's + wall). Talking
+to a local appends one history remark to the usual rotating line: a
+comment for a known site the player has discovered but the local has
+not commented on yet (told once, one verified fact per comment:
+1948 / diner #812, 2017 / Kai Griffiths and Ryan Gardell, 350
+Southbridge Street), else a hint for a known site not yet discovered
+(a nudge toward the site, never the fact, never a position). The
+street text already names all three sites and tells the player to
+examine them, so naming the site in a hint is consistent with the
+in-world text; the stricter never-name rule belongs to the historical
+map listing (M15), not to NPC chatter. Which comments have been told
+persists (RTHISTNPC 1, one told bit per table entry). Talking to a
+roster NPC after completing the Totality examine records
+RecognizedMural (Direct source) for that subject, and the cook chat
+does the same for the Cook; the memory dialogue selection gains a
+Recent-priority mural line ("You saw the faces on Southbridge
+Street? Totality. Hard to miss once you've seen it.") that fires
+once, below every subject-specific line (Vance evidence, cook
+victory/usual, engineer quest, Stuggle repeat all still win; Mira
+and Eli never get it, so the winter silence stays intact). JNI trio
++ GameActivity key historicalNpcs wired in both persist paths
+(UNVERIFIED on device; CRLF preserved via byte-level edit script
+/tmp/histnpcs_jni_edit.py; native.cpp is LF-only, GameActivity.java
+is CRLF). New suite tests/historical_npcs_tests.cpp (104 checks):
+table validation (every site resolves, every comment carries its
+fact anchor, no hint gives the fact away), the remark state machine
+(comments first, told once, hints repeat, per-local independence),
+the RTHISTNPC 1 round-trip + tamper/version/bounds rejection, the
+dialogue priority (mural below Vance/cook/engineer/Stuggle, never
+for Mira/Eli), and Session integration (June hints then comments,
+Mara records the fact and shows the line once, nothing without the
+wall first, the cook chat shows it third after victory and usual).
+Docs: this M16 record; docs/narrative/npc_memory.md now lists
+RecognizedMural as recorded. Next: M17 Android build (Boss's hand),
+M18 regression, M19 visual validation, M20 local recognition
+testing (Boss's hand).
 
 ## Not yet built
 
-M16 NPC integration,
 M17 Android build (blocked: no toolchain on this VM, Boss's hand),
 M18 regression, M19 visual validation, M20 local recognition testing
 (Boss's hand).
