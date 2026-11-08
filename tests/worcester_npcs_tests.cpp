@@ -13,7 +13,7 @@ using namespace ramen;
 static WorldClock clockAt(int hour) { WorldClock c; c.day=1; c.minuteOfDay=hour*60; c.tickInMinute=0; return c; }
 int main() {
  // --- Roster: 8 NPCs, stable ids, distinct areas and hours ---
- require(kNpcCount==8,"eight authored NPCs in the vertical slice");
+ require(kNpcCount==9,"nine authored NPCs in the vertical slice (Geno joined)");
  require(std::string(npcDef(NpcId::KindEmployee).name).find("Mara")!=std::string::npos,"the Kind Employee is Mara");
  require(std::string(npcDef(NpcId::UnfriendlyChef).name).find("Okafor")!=std::string::npos,"the Unfriendly Chef is Chef Okafor");
  require(std::string(npcDef(NpcId::ExploitativeOwner).name).find("Vance")!=std::string::npos,"the Exploitative Owner is Mr. Vance");
@@ -24,7 +24,7 @@ int main() {
  require(npcDef(NpcId::ExploitativeOwner).area==AreaId::Canal,"Vance's restaurant is in the Canal District");
  // No moral labels in the definitions: the personality field is guidance,
  // and no line announces GOOD or EVIL.
- for(int i=0;i<8;i++) { const auto& def=kNpcDefs[static_cast<std::size_t>(i)]; require(def.idStr!=nullptr && *def.idStr,"every NPC has a stable id"); require(def.personality!=nullptr && *def.personality,"every NPC has writing guidance"); for(int l=0;l<4;l++) { require(def.lines[l]!=nullptr && *def.lines[l],"every NPC has four dialogue lines"); require(std::string(def.lines[l]).find("GOOD") == std::string::npos && std::string(def.lines[l]).find("EVIL") == std::string::npos,"no moral labels in dialogue"); } }
+ for(int i=0;i<kNpcCount;i++) { const auto& def=kNpcDefs[static_cast<std::size_t>(i)]; require(def.idStr!=nullptr && *def.idStr,"every NPC has a stable id"); require(def.personality!=nullptr && *def.personality,"every NPC has writing guidance"); for(int l=0;l<4;l++) { require(def.lines[l]!=nullptr && *def.lines[l],"every NPC has four dialogue lines"); require(std::string(def.lines[l]).find("GOOD") == std::string::npos && std::string(def.lines[l]).find("EVIL") == std::string::npos,"no moral labels in dialogue"); } }
  // --- Schedules: presence follows the clock and the player's area ---
  {
   NpcRoster r;
@@ -98,7 +98,7 @@ int main() {
   r.recordEvent(NpcId::ExploitativeOwner,NpcEvent::SawExhaustion);
   r.recordEvent(NpcId::RecipeBroker,NpcEvent::CaughtBrokerLie);
   const auto saved=saveNpcRoster(r);
-  require(saved.rfind("RTNPC 1 ",0)==0,"the roster record is version 1");
+  require(saved.rfind("RTNPC 2 ",0)==0,"the roster record is version 2 (Geno joined)");
   NpcRoster restored;
   require(loadNpcRoster(saved,restored) && saveNpcRoster(restored)==saved,"RTNPC roundtrip is exact");
   require(restored.npcs[0].rel.familiarity==2 && restored.knows(NpcId::KindEmployee,NpcEvent::Talked),"restored familiarity and Talked");
@@ -108,7 +108,12 @@ int main() {
   NpcRoster keep=restored;
   require(!loadNpcRoster(bad,restored),"corrupt RTNPC rejected");
   require(saveNpcRoster(restored)==saveNpcRoster(keep),"rejected load preserves state");
-  require(!loadNpcRoster("",restored) && !loadNpcRoster("RTNPC 2 0\n0",restored),"empty and wrong-version records rejected");
+  require(!loadNpcRoster("",restored) && !loadNpcRoster("RTNPC 3 0\n0",restored),"empty and wrong-version records rejected");
+  // Version 1 (8 entries, before Geno) still loads, with Geno defaulted.
+  std::string payload; for(int i=0;i<8;i++) payload+="0 0 0 0 0 0 ";
+  std::string v1="RTNPC 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+  NpcRoster old; require(loadNpcRoster(v1,old),"a version 1 roster still loads");
+  require(old.npcs[8].rel.familiarity==0 && old.npcs[8].lineIndex==0,"Geno defaults on a version 1 load");
  }
  std::cout<<"worcester_npcs checks="<<checks<<" PASS\n"; return 0;
 }

@@ -7,7 +7,7 @@ struct CampaignProgress {
  std::array<unsigned,4> owned{{1,1,1,1}};
  std::array<Soy,4> equipped{};
  RunKind kind{RunKind::Opening}; RunResult result{RunResult::Active};
- int victories{},defeats{}; bool openingVictory{};
+ int victories{},defeats{}; bool openingVictory{}; bool genoGreeted{}; // Chef Geno's post-defeat greeting has fired (once)
  int revision{}; void changed() { revision=(revision+1)%1000000; }
  bool shopOpen{}; std::array<int,4> cursor{},notice{}; std::array<bool,4> confirmHeld{},navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
@@ -51,18 +51,19 @@ inline bool validProgress(const CampaignProgress& p) {
  return true;
 }
 inline std::string saveProgress(const CampaignProgress& p) {
- std::ostringstream s; s.imbue(std::locale::classic()); s<<static_cast<int>(p.kind)<<' '<<static_cast<int>(p.result)<<' '<<p.victories<<' '<<p.defeats<<' '<<p.openingVictory;
+ std::ostringstream s; s.imbue(std::locale::classic()); s<<static_cast<int>(p.kind)<<' '<<static_cast<int>(p.result)<<' '<<p.victories<<' '<<p.defeats<<' '<<p.openingVictory<<' '<<(p.genoGreeted?1:0);
  for(unsigned i=0;i<4;i++) s<<' '<<p.owned[i]<<' '<<static_cast<int>(p.equipped[i]);
- const auto text=s.str(); return "RTPROGRESS 2 "+std::to_string(mealHash(text))+"\n"+text;
+ const auto text=s.str(); return "RTPROGRESS 3 "+std::to_string(mealHash(text))+"\n"+text;
 }
 inline bool loadProgress(const std::string& text,CampaignProgress& destination) {
  if(text.size()>512) return false; auto nl=text.find('\n'); if(nl==std::string::npos) return false;
  std::istringstream header(text.substr(0,nl)); header.imbue(std::locale::classic()); std::string magic; int version{}; unsigned hash{};
- if(!(header>>magic>>version>>hash) || magic!="RTPROGRESS" || version<1 || version>2) return false; header>>std::ws; if(!header.eof()) return false;
+ if(!(header>>magic>>version>>hash) || magic!="RTPROGRESS" || version<1 || version>3) return false; header>>std::ws; if(!header.eof()) return false;
  auto payload=text.substr(nl+1); if(mealHash(payload)!=hash) return false;
- CampaignProgress candidate; int kind{},result{},opening{}; std::istringstream s(payload); s.imbue(std::locale::classic());
+ CampaignProgress candidate; int kind{},result{},opening{},geno{}; std::istringstream s(payload); s.imbue(std::locale::classic());
  if(!(s>>kind>>result>>candidate.victories>>candidate.defeats>>opening) || kind<0 || kind>2 || result<0 || result>2 || opening<0 || opening>1) return false;
- candidate.kind=static_cast<RunKind>(kind); candidate.result=static_cast<RunResult>(result); candidate.openingVictory=opening!=0;
+ if(version>=3) { if(!(s>>geno) || geno<0 || geno>1) return false; }
+ candidate.kind=static_cast<RunKind>(kind); candidate.result=static_cast<RunResult>(result); candidate.openingVictory=opening!=0; candidate.genoGreeted=geno!=0;
  for(unsigned i=0;i<4;i++) { int equipped{}; if(!(s>>candidate.owned[i]>>equipped) || equipped<0 || equipped>=(version==1?7:18) || (version==1 && candidate.owned[i]>127u)) return false; candidate.equipped[i]=static_cast<Soy>(equipped); }
  s>>std::ws; if(!s.eof() || !validProgress(candidate)) return false; candidate.close(); destination=candidate; return true;
 }

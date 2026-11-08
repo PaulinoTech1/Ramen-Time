@@ -174,6 +174,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private String profileLabel(String label) { return profiling?label+profileText():label; }
  private volatile boolean exploreRequested,exploreRefused,inWorld;
  private native boolean beginExploration(int players);
+ private native String exploreRefusalText();
  private native String worldText(int players);
  private native int chatCue();
  private native String playerName(int slot);
@@ -782,7 +783,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   if(!focused || paused) frameTiming.reset();
   else if(interval>0 && frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+" bossState="+(int)snapshot[42]+" players="+Integer.bitCount(mask)); frameTiming.reset(); }
-  for(int p=0;p<4;p++) { final int player=p,events=(int)snapshot[p*10+4]; if(events!=0) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,(events&8192)!=0?Feedback.Event.PlayerThrown:(events&4096)!=0?Feedback.Event.PoisonPeck:(events&512)!=0?Feedback.Event.PhoenixScream:(events&64)!=0?Feedback.Event.Cluck:(events&32)!=0?Feedback.Event.PlayerDamage:(events&4)!=0?Feedback.Event.EggImpact:(events&2)!=0?Feedback.Event.EggThrow:(events&(128|256))!=0?Feedback.Event.Revived:(events&8)!=0?Feedback.Event.Dodge:(events&16)!=0?Feedback.Event.ChargeReady:Feedback.Event.EggPickup); }); }
+  for(int p=0;p<4;p++) { final int player=p,events=(int)snapshot[p*10+4]; if(events!=0) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,(events&32768)!=0?Feedback.Event.GroundSlam:(events&8192)!=0?Feedback.Event.PlayerThrown:(events&4096)!=0?Feedback.Event.PoisonPeck:(events&512)!=0?Feedback.Event.PhoenixScream:(events&64)!=0?Feedback.Event.Cluck:(events&32)!=0?Feedback.Event.PlayerDamage:(events&4)!=0?Feedback.Event.EggImpact:(events&2)!=0?Feedback.Event.EggThrow:(events&(128|256))!=0?Feedback.Event.Revived:(events&8)!=0?Feedback.Event.Dodge:(events&16)!=0?Feedback.Event.ChargeReady:Feedback.Event.EggPickup); }); }
   walkingScene=!inFortune && (int)snapshot[46]>=3; inOpening=(int)snapshot[46]!=2; inCounter=!inOpening && snapshot[50]>0; inWorld=!inOpening && snapshot[45]==3;
   final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[46],inCounter,inWorld,(int)snapshot[45],snapshot[40]>0);
   if(musicScene!=lastMusicScene) { lastMusicScene=musicScene; runOnUiThread(()->{ if(music!=null) { if(musicScene==2) music.silence(); else music.scene(musicScene==1); } }); }
@@ -810,7 +811,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    final String counterContent=restaurantText(mask);
    StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Cross resume / Circle controllers":"")+"\n").append(weatherText()).append('\n').append(counterContent).append('\n');
    text.append("Left stick: choose | Confirm: order/eat | L1: soy sauces | Square: customer | Circle: cat | Triangle: explore");
-   if(exploreRefused) text.append("\nExploration needs a completed fight and closed customer/cat dialogue.");
+   String exploreReason=exploreRefusalText();
+   if(exploreRefused && !exploreReason.isEmpty()) text.append("\n").append(exploreReason);
+   else if(exploreReason.isEmpty()) text.append("\nPress Triangle to leave the market.");
    if(catRefused) text.append("\nCat interaction needs an open counter, the stray to have arrived, and customer dialogue closed.");
    final String label=profileLabel(text.toString()); runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!counterContent.equals(lastCounterContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(counterContent.contains("Ate ") && cues!=null) cues.playSlurp(); } lastCounterContent=counterContent; } });
   }
@@ -839,7 +842,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    else text.append(stages[stage]).append(" | ").append(attacks[attack]).append("\n");
    String cine=cinematicText(); if(!cine.isEmpty()) text.append(cineHud(cine)).append("\n"); // phase cinematics (M15/M16) and regional intros (M17) show their prompt here; the opening branch has its own copy
    if(snapshot[45]==1 || snapshot[45]==2) text.append("Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
-   if(exploreRefused) text.append("Exploration opens after a fight; finish opening/combat first.\n");
+   if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) text.append(reason).append("\n"); }
    if(paused) text.append("Move: left stick | Aim: right stick | R1 throw | Circle dodge | Hold/release R2 charge | Square pickup at piles\n");
    for(int p=0;p<4;p++) if((mask&(1<<p))!=0) {
     text.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*10+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);

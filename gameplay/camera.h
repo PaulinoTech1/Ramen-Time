@@ -39,6 +39,11 @@ struct CameraFrame {
  float zoom{1.0f}; // >1 = closer (the renderer's halfZ is divided by zoom)
 };
 inline CameraFrame gameplayCameraFrame() { return CameraFrame{}; }
+// The projection's visible half-width in world units (the screen's left
+// and right edges, at the camera's pan). The arena is 14 wide (x [-7,7]),
+// so on a wide screen halfW exceeds 7 and the sides show empty world
+// unless the environment fills them (the backdrop in native.cpp).
+inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.f/aspect)/std::max(0.5f,zoom)*aspect; }
 inline constexpr int kCameraReturnTicks=30; // smooth return to gameplay after a cinematic
 inline constexpr float kCameraPanXMax=8.f; // the arena is 16 wide
 inline constexpr float kCameraPanZMax=6.f; // the arena is 12 deep
@@ -112,6 +117,16 @@ struct CinematicCamera {
    current.panX=std::clamp(current.panX+ox*shakeMagnitude,-kCameraPanXMax,kCameraPanXMax);
    current.panZ=std::clamp(current.panZ+oz*shakeMagnitude,-kCameraPanZMax,kCameraPanZMax);
   }
+ }
+ // Hold a close-up on a point (a phase-transition cutscene): pan to the
+ // point and zoom in. The return blend is re-armed each tick, so when the
+ // hold ends the camera glides back to the gameplay frame over 30 ticks.
+ void holdCloseUp(float x,float z,float zoom) {
+  current=gameplayCameraFrame();
+  current.panX=std::clamp(x,-kCameraPanXMax,kCameraPanXMax);
+  current.panZ=std::clamp(z,-kCameraPanZMax,kCameraPanZMax);
+  current.zoom=std::clamp(zoom,kCameraZoomMin,kCameraZoomMax);
+  returnFrom=current; returnTicks=kCameraReturnTicks; wasActive=false;
  }
  // Trigger a shake (an impact: the Fourth Egg strike, the transition
  // ring). Ticks and magnitude are in world units of pan offset.

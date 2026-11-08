@@ -37,6 +37,7 @@ struct Arena {
  int garlicMarkTicks{}; // boss garlic-mark countdown (3s = 180 ticks), set by a charged egg from a garlic-mark build
  bool garlicMarkCutsDamage{}; // the mark was set by a Midnight Tonkotsu build: the boss deals 10% less while marked
  int burnTicks{}; // boss chili-burn countdown (3s = 180 ticks)
+ bool prevRingImpact{}; // rising-edge detector for the transition-ring landing rumble
  int burnTick{}; // ticks since the last burn damage tick (every 30 ticks)
  int burnDamage{1}; // burn damage per tick (2 with Smoked Inferno)
  // Limitless Ajitama (Susano M8): while true, egg throws and charging
@@ -184,6 +185,8 @@ struct Arena {
    std::array<CombatantView,4> views{};
    for(int i=0;i<4;++i) views[i]={players[i].x,players[i].z,players[i].connected,players[i].evading,players[i].health};
    boss.step(views);
+   bool ringLanded=boss.ringImpact && !prevRingImpact; prevRingImpact=boss.ringImpact;
+   if(ringLanded || (boss.attack==BossAttack::Dive && boss.state==BossState::Execute && boss.elapsed==30)) for(int i=0;i<4;++i) if(players[i].present) players[i].events|=32768; // ground slam: rumble on the chicken hitting the ground
    for(int i=0;i<4;++i) { auto& p=players[i];
     if(p.connected && !p.evading && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && !(boss.ringImpact && (boss.ringDodgeMask&(1u<<i))!=0) && boss.danger(p.x,p.z)) {
      int bossDmg=resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric,boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck); bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
@@ -202,6 +205,11 @@ struct Arena {
    }
   }
 
+  if(combat) for(int i=0;i<4;++i) { auto& p=players[i]; // black hole: a small gravity well (Phase 2) pulls players toward it; dodge twice to escape
+   if(!p.connected || p.health<=0 || !boss.blackHoleActive) continue;
+   float dx=boss.blackHoleX-p.x,dz=boss.blackHoleZ-p.z,d2=dx*dx+dz*dz;
+   if(d2<=GoldenChicken::kBlackHoleRadius*GoldenChicken::kBlackHoleRadius && d2>0.0001f) { float dd=std::sqrt(d2); p.x=std::clamp(p.x+dx/dd*GoldenChicken::kBlackHolePull,-7.f,7.f); p.z=std::clamp(p.z+dz/dd*GoldenChicken::kBlackHolePull,-4.5f,5.f); }
+  }
   if(combat) { // garlic mark and chili burn tick down; the burn deals damage every 30 ticks
    if(garlicMarkTicks>0) { --garlicMarkTicks; if(garlicMarkTicks==0) garlicMarkCutsDamage=false; }
    if(burnTicks>0) { --burnTicks; if(++burnTick>=30) { burnTick=0; if(targetHealth>0) targetHealth=std::max(0,targetHealth-burnDamage); } }
@@ -211,9 +219,11 @@ struct Arena {
    if(hazardCooldown[i]>0) --hazardCooldown[i];
    if(p.poisonImmuneTicks>0) --p.poisonImmuneTicks;
    for(int t=0;t<13;t++) if(masteryCooldown[static_cast<std::size_t>(i)][static_cast<std::size_t>(t)]>0) --masteryCooldown[static_cast<std::size_t>(i)][static_cast<std::size_t>(t)];
-   bool inHazard=false;
-   for(int h=0;h<4;++h) if(boss.hazardActive[h]) { float dx=p.x-boss.hazardX[h],dz=p.z-boss.hazardZ[h]; if(dx*dx+dz*dz<=1.44f) { inHazard=true; break; } }
-   if(inHazard && hazardCooldown[i]<=0) { p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); p.events|=32; hazardCooldown[i]=30; if(p.health==0) { p.poisonDoses=0; cancelActions(i); } }
+   bool inHazard=false,inPoison=false,inNonFresh=false;
+   for(int h=0;h<4;++h) if(boss.hazardActive[h]) { float dx=p.x-boss.hazardX[h],dz=p.z-boss.hazardZ[h]; if(dx*dx+dz*dz<=1.44f) { inHazard=true; if(boss.hazardPoison[h]) inPoison=true; if(!boss.hazardFresh[h]) inNonFresh=true; } }
+   // A pool does not damage on the tick it is planted (the Peck that
+   // plants it already dealt its damage); the player gets a tick to step out.
+   if(inHazard && inNonFresh && hazardCooldown[i]<=0) { if(inPoison) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; p.health=std::max(0,p.health-4); } else p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); p.events|=32; hazardCooldown[i]=30; if(p.health==0) { p.poisonDoses=0; cancelActions(i); } }
   }
   for(auto& p:players) if(p.reviveProtectionTicks>0) --p.reviveProtectionTicks;
   if(combat) for(int i=0;i<4;i++) { auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses

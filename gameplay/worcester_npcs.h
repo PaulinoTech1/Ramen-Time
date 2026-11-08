@@ -11,8 +11,8 @@ namespace ramen {
 // Market vertical slice; the existing named characters (Mira and Eli, the
 // Right Ramen man, the Solo Bowl visitor, the mathematician, the Stuggle
 // Brother) live in their own modules and are not duplicated here.
-enum class NpcId { KindEmployee, UnfriendlyChef, TiredEmployee, StubbornRegular, ExploitativeOwner, RecipeBroker, EstablishedCouple, ConditionalFriend, Count };
-inline constexpr int kNpcCount=8;
+enum class NpcId { KindEmployee, UnfriendlyChef, TiredEmployee, StubbornRegular, ExploitativeOwner, RecipeBroker, EstablishedCouple, ConditionalFriend, Geno, Count };
+inline constexpr int kNpcCount=9;
 // Relationship facts, bounded 0-10. Familiarity grows with interaction;
 // trust, respect, and resentment move only on meaningful events, never
 // randomly every frame.
@@ -31,29 +31,31 @@ enum class NpcEvent : std::uint32_t {
  SharedMeal=1u<<7,       // the player shared a meal or ramen with them
 };
 struct NpcDef {
- NpcId id; const char* idStr; const char* name; AreaId area;
+ NpcId id; const char* idStr; const char* name; const char* title; AreaId area;
  float x{},z{}; // fixed position in their area (interaction radius 2)
  int startHour; int endHour; // in-game hours present (start inclusive, end exclusive)
  const char* personality; // internal writing guidance only, never displayed
  const char* lines[4]; // dialogue, in ordinary language
 };
-inline constexpr std::array<NpcDef,8> kNpcDefs{{
- {NpcId::KindEmployee,"kind_employee","Mara (Kind Employee)",AreaId::Market,0.f,-2.f,8,16,"Thoughtful, occasionally impatient. Remembers regulars.",
+inline constexpr std::array<NpcDef,9> kNpcDefs{{
+ {NpcId::KindEmployee,"kind_employee","Mara (Kind Employee)",nullptr,AreaId::Market,0.f,-2.f,8,16,"Thoughtful, occasionally impatient. Remembers regulars.",
   {"\"The usual.\"","\"Extra scallions?\"","\"You've been here every Thursday for three years.\"","\"Give me a minute, we're slammed. I'll get to you.\""}},
- {NpcId::UnfriendlyChef,"unfriendly_chef","Chef Okafor (Unfriendly Chef)",AreaId::Market,3.f,-2.f,10,18,"Abrasive, generous. Criticizes directly, then teaches.",
+ {NpcId::UnfriendlyChef,"unfriendly_chef","Chef Okafor (Unfriendly Chef)",nullptr,AreaId::Market,3.f,-2.f,10,18,"Abrasive, generous. Criticizes directly, then teaches.",
   {"\"Those are terrible.\"","\"Come here.\"","\"Now do it again.\"","\"I don't have time to be nice. I have time to show you once.\""}},
- {NpcId::TiredEmployee,"tired_employee","Dev (Tired Employee)",AreaId::Canal,-3.f,0.f,9,17,"Reserved, weary. Ordinary happiness and boredom.",
+ {NpcId::TiredEmployee,"tired_employee","Dev (Tired Employee)",nullptr,AreaId::Canal,-3.f,0.f,9,17,"Reserved, weary. Ordinary happiness and boredom.",
   {"\"Long.\"","\"No. That's what's making it long.\"","\"Pretty good, actually.\"","\"Nope.\""}},
- {NpcId::StubbornRegular,"stubborn_regular","Mr. Abernathy (Stubborn Regular)",AreaId::Market,-4.f,2.f,7,12,"Difficult, consistent. No redemption arc; still has friends.",
+ {NpcId::StubbornRegular,"stubborn_regular","Mr. Abernathy (Stubborn Regular)",nullptr,AreaId::Market,-4.f,2.f,7,12,"Difficult, consistent. No redemption arc; still has friends.",
   {"\"The noodles used to be better.\"","\"We've used the same recipe for twelve years.\"","\"Exactly.\"","\"Don't change the menu on my account. You'll do it anyway.\""}},
- {NpcId::ExploitativeOwner,"exploitative_owner","Mr. Vance (Restaurant Owner)",AreaId::Canal,3.f,2.f,9,18,"Charming, deliberately cruel. Polite to customers, exploits employees.",
+ {NpcId::ExploitativeOwner,"exploitative_owner","Mr. Vance (Restaurant Owner)",nullptr,AreaId::Canal,3.f,2.f,9,18,"Charming, deliberately cruel. Polite to customers, exploits employees.",
   {"\"We're a family here.\"","\"I take care of my people. Ask anyone.\"","\"Overtime? We don't really do overtime. We're flexible.\"","\"I sponsor the neighborhood festival every year.\""}},
- {NpcId::RecipeBroker,"recipe_broker","Silas (Recipe Broker)",AreaId::Market,5.f,0.f,10,16,"Persuasive, dishonest. Sometimes tells the truth; lies by omission.",
+ {NpcId::RecipeBroker,"recipe_broker","Silas (Recipe Broker)",nullptr,AreaId::Market,5.f,0.f,10,16,"Persuasive, dishonest. Sometimes tells the truth; lies by omission.",
   {"\"You have an exceptional palate. I knew that immediately.\"","\"Two exceptional palates in one afternoon. What are the odds?\"","\"This recipe is exclusive. Nobody else in Worcester has it.\"","\"I never said it was mine. I said it was available.\""}},
- {NpcId::EstablishedCouple,"established_couple","Ana and Ben (Established Couple)",AreaId::KelleySquare,0.f,0.f,12,18,"Affectionate, imperfect. Ordinary romance, already established.",
+ {NpcId::EstablishedCouple,"established_couple","Ana and Ben (Established Couple)",nullptr,AreaId::KelleySquare,0.f,0.f,12,18,"Affectionate, imperfect. Ordinary romance, already established.",
   {"\"You said you weren't hungry.\"","\"I wasn't.\"","\"You're eating my noodles.\"","\"I changed my mind.\""}},
- {NpcId::ConditionalFriend,"conditional_friend","Priya (Conditional Friend)",AreaId::Canal,0.f,2.f,11,17,"Helpful when it costs little; hesitant when it threatens her success.",
+ {NpcId::ConditionalFriend,"conditional_friend","Priya (Conditional Friend)",nullptr,AreaId::Canal,0.f,2.f,11,17,"Helpful when it costs little; hesitant when it threatens her success.",
   {"\"I can lend you the kombu, sure.\"","\"Actually, I need it for my own batch this week.\"","\"I want to help. I just can't this time.\"","\"Ask me again next week. Maybe.\""}},
+ {NpcId::Geno,"geno","Chef Geno","Tenka Manmen no Hasha · Ajitama Musō no Shinsen",AreaId::Market,-3.f,4.f,8,18,"Gruff, exacting. A master who teaches by telling you to get good.",
+  {"\"So, the chicken beat you. Get good.\"","\"Visit the other ramen shops, Kuru Kuru, BirchTree, George's, Bay State, Armsby, Polar, Union, and level up.\"","\"Eat. Train. Come back when you're stronger. The chicken will still be here.\"","\"Tenka Manmen no Hasha. Ajitama Musō no Shinsen. That is the way.\""}},
 }};
 inline const NpcDef& npcDef(NpcId id) { return kNpcDefs[static_cast<std::size_t>(id)]; }
 // The Exploitative Owner's evidence chain: three facts that, together,
@@ -72,19 +74,19 @@ struct NpcState {
  int lineIndex{};
 };
 struct NpcRoster {
- std::array<NpcState,8> npcs{};
+ std::array<NpcState,kNpcCount> npcs{};
  // Presence follows the schedule and the player's area: an NPC is present
  // when the clock hour is in their window and the player is in their area.
  void step(const WorldClock& clock,AreaId playerArea) {
   const int h=clock.hour();
-  for(int i=0;i<8;i++) { const auto& def=kNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(h>=def.startHour && h<def.endHour && playerArea==def.area); }
+  for(int i=0;i<kNpcCount;i++) { const auto& def=kNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(h>=def.startHour && h<def.endHour && playerArea==def.area); }
  }
  bool present(NpcId id) const { return npcs[static_cast<std::size_t>(id)].present; }
  // The nearest present NPC within radius 2 of a walker, or Count if none.
  // Used for interaction routing: the player talks to the NPC they stand by.
  NpcId nearestNpc(float x,float z) const {
   NpcId best=NpcId::Count; float bestD=4.f;
-  for(int i=0;i<8;i++) {
+  for(int i=0;i<kNpcCount;i++) {
    if(!npcs[static_cast<std::size_t>(i)].present) continue;
    const auto& def=kNpcDefs[static_cast<std::size_t>(i)];
    const float dx=x-def.x,dz=z-def.z,d=dx*dx+dz*dz;
@@ -131,20 +133,21 @@ inline bool validNpcRoster(const NpcRoster& r) {
 }
 inline std::string saveNpcRoster(const NpcRoster& r) {
  std::ostringstream s; s.imbue(std::locale::classic());
- for(int i=0;i<8;i++) { const auto& st=r.npcs[static_cast<std::size_t>(i)]; s<<st.rel.familiarity<<' '<<st.rel.trust<<' '<<st.rel.respect<<' '<<st.rel.resentment<<' '<<st.knownEvents<<' '<<st.lineIndex<<' '; }
- const auto payload=s.str(); return "RTNPC 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+ for(int i=0;i<kNpcCount;i++) { const auto& st=r.npcs[static_cast<std::size_t>(i)]; s<<st.rel.familiarity<<' '<<st.rel.trust<<' '<<st.rel.respect<<' '<<st.rel.resentment<<' '<<st.knownEvents<<' '<<st.lineIndex<<' '; }
+ const auto payload=s.str(); return "RTNPC 2 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadNpcRoster(const std::string& text,NpcRoster& destination) {
  if(text.size()>2048) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream h(text.substr(0,newline)); h.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(h>>magic>>version>>hash) || magic!="RTNPC" || version!=1) return false;
+ if(!(h>>magic>>version>>hash) || magic!="RTNPC" || version<1 || version>2) return false;
  h>>std::ws; if(!h.eof()) return false;
  const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic());
  NpcRoster r;
- for(int i=0;i<8;i++) { auto& st=r.npcs[static_cast<std::size_t>(i)]; if(!(s>>st.rel.familiarity>>st.rel.trust>>st.rel.respect>>st.rel.resentment>>st.knownEvents>>st.lineIndex)) return false; st.present=false; st.mood=0; }
+ const int count=version==1?8:kNpcCount;
+ for(int i=0;i<count;i++) { auto& st=r.npcs[static_cast<std::size_t>(i)]; if(!(s>>st.rel.familiarity>>st.rel.trust>>st.rel.respect>>st.rel.resentment>>st.knownEvents>>st.lineIndex)) return false; st.present=false; st.mood=0; }
  s>>std::ws; if(!s.eof() || !validNpcRoster(r)) return false;
  destination=r; return true;
 }

@@ -549,6 +549,7 @@ struct Session {
  // for the renderer. Cleared when the player leaves the area or the text
  // expires; never a quest or a modal.
  std::string ambientText{};
+ bool genoGreetingPending{}; // Chef Geno's greeting is owed (set on an opening defeat, cleared when it fires)
  int ambientTextTicks{};
  // The Perfect Pressure cooking-engineering challenge modal: opened when
  // the q7 engineers quest choice is made. It gates the Pressure Extraction
@@ -825,6 +826,21 @@ struct Session {
  Weather localWeather() const { return outdoors()?weather:Weather{}; }
  CatWeather catWeather() const { return localWeather().raining()?CatWeather::Inclement:CatWeather::Calm; }
  void prepareArenaFrame(const std::array<Input,4>& in,unsigned presence) { if(fortuneBlocking() || world.exploring) return; for(int i=0;i<4;i++) if(in[static_cast<std::size_t>(i)].cancel) arena.cancelActions(i); arena.setPresence(presence&15u); }
+ // The specific reason exploration is refused, for the HUD (Pixel feedback:
+ // the old generic line never named the actual blocker). Empty when
+ // exploration is allowed. The order matches beginExploration's checks.
+ std::string exploreRefusalReason() const {
+  if(progress.shopOpen) return "Close the soy shop first.";
+  if(builder.open) return "Close the Bowl Builder first.";
+  if(fortuneBlocking()) return "Finish the fortune encounter first.";
+  if(!counterAllowed()) return "Finish the fight first.";
+  if(story.active) return "Close the story dialogue first.";
+  if(cat.menuOpen) return "Close the cat menu first.";
+  if(winter.modalActive()) return "Close the winter event first.";
+  if(chats.active()) return "Close the chat first.";
+  if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return "A story moment is waiting at the counter.";
+  return "";
+ }
  bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen)) return false; world=candidate; return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
@@ -938,6 +954,11 @@ struct Session {
   // blend and the shake countdown advance on every tick, including the
   // early-return branches below.
   camera.update(cinematicDef,cinematic,reducedMotion);
+  // Phase-transition cutscene: while the chicken transforms, hold a camera
+  // close-up on it (the QTE cinematic has already resolved, so the camera
+  // would otherwise drop back to the gameplay frame). Reduced motion pins
+  // the camera to the gameplay frame instead.
+  if(arena.boss.state==ramen::BossState::Transition && !reducedMotion) camera.holdCloseUp(arena.boss.x,arena.boss.z,1.6f);
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
   syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.
@@ -1326,8 +1347,9 @@ struct Session {
      recordNpcTalkMemory(near,static_cast<int>(i));
      const auto subject=memorySubjectForNpc(near);
      const auto line=memoryDialogue(npcMemory,subject,memorySnapshot());
-     if(line.line!=nullptr) { ambientText=std::string(npcDef(near).name)+": "+line.line; ambientTextTicks=240; acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
-     ambientText=std::string(npcDef(near).name)+": "+npcs.talk(near); ambientTextTicks=240;
+     const auto& def=npcDef(near); std::string displayName=def.name; if(def.title!=nullptr && *def.title) { displayName+=" ("; displayName+=def.title; displayName+=")"; }
+     if(line.line!=nullptr) { ambientText=displayName+": "+line.line; ambientTextTicks=240; acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
+     ambientText=displayName+": "+npcs.talk(near); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
@@ -1340,6 +1362,11 @@ struct Session {
    }
    bool counter=false; for(unsigned i=0;i<4;i++) if(world.area==AreaId::Market && (presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) counter=true;
    if(counter) openCounter(); else world.step(in,presence,profiler);
+   if(genoGreetingPending && world.exploring && world.area==AreaId::Market) {
+    genoGreetingPending=false; progress.genoGreeted=true;
+    ambientText="Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen):\nSo, the chicken beat you. Get good. Visit the other ramen shops and level up, then come back.";
+    ambientTextTicks=600;
+   }
    if(world.exploring && world.area==AreaId::Canal) winter.arrive(world.visits[1]); return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:
@@ -1385,6 +1412,16 @@ struct Session {
    else if(progress.result==RunResult::Defeat) {
     arena.boss.orbActive=false; arena.boss.impact=false; for(auto& egg:arena.eggs) egg.active=false;
     for(int i=0;i<4;i++) arena.cancelActions(i);
+    // The opening defeat sends the player outside (Pixel feedback): no
+    // immediate retry at the counter. Chef Geno greets them outside the
+    // Market and tells them to level up at the other ramen shops. The
+    // retry stays available later, from the Market counter. The greeting
+    // fires once (progress.genoGreeted persists); later defeats still
+    // force the player outside but do not repeat it.
+    if(progress.kind==RunKind::Opening) {
+     if(!progress.genoGreeted) genoGreetingPending=true;
+     beginExploration(presence);
+    }
    }
   }
   if(arena.poltriumphDefeated && !meal.fightRewarded) meal.reward(presence);

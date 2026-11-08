@@ -39,6 +39,7 @@ public final class AndroidFeedback implements Feedback {
     case PlayerGrabbed: timings=new long[]{100,100,100}; amplitudes=new int[]{70,120,180}; break;
     case Revived: case BossDefeated: timings=new long[]{90,80,90,80,180}; amplitudes=new int[]{140,0,180,0,220}; break;
     case DomainExpansion: timings=new long[]{60,250,100,100,100,180}; amplitudes=new int[]{100,0,80,130,180,255}; break;
+    case GroundSlam: timings=new long[]{140}; amplitudes=new int[]{255}; break; // a heavy ground hit: one strong thud
     default: timings=new long[]{140}; amplitudes=new int[]{230};
    }
    float scale=Math.max(0,Math.min(1,global*intensity[p]*(reduced?.4f:1)));

@@ -362,6 +362,18 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
  glClearColor(.025f,.035f,.055f,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
+ { // Use the side space (Pixel feedback): on a wide screen the projection
+  // shows more world than the arena covers, so the sides were empty dark
+  // clear color. A wide floor and a backdrop wall fill the visible width
+  // with environment, sized from the live camera frame and aspect so they
+  // adapt to any screen. The floor sits just below the arena floor (so it
+  // only shows where the scene does not) and the wall stands far behind
+  // the play area; the scene draws over them.
+  const float halfW=ramen::visibleHalfWidth(aspect,currentCameraFrame.zoom);
+  const float cx=currentCameraFrame.panX;
+  box(cx,-.25f,0,halfW+1.f,.05f,10.f,.10f,.11f,.14f);
+  box(cx,4.f,-8.f,halfW+1.f,6.f,.1f,.14f,.18f,.26f);
+ }
  if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
  else if(session.fortuneBlocking()) drawFortune();
  else if(session.world.exploring) drawDistrict(static_cast<unsigned>(presence)&15u);
@@ -428,12 +440,16 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   if(boss.attack==ramen::BossAttack::Thunderclap) { ring(boss.x,boss.z,3.f,1,.8f,.1f); if(boss.state==ramen::BossState::Execute) ring(boss.x,boss.z,4.5f,.9f,.3f,.05f); }
   if(boss.attack==ramen::BossAttack::Scramble) for(int i=0;i<4;i++) { box(boss.mark2X[i],.1f,boss.mark2Z[i],.8f,.04f,.07f,1,1,1); box(boss.mark2X[i],.1f,boss.mark2Z[i],.07f,.04f,.8f,1,1,1); }
   if(boss.attack==ramen::BossAttack::RoyalPeck) ring(boss.x+boss.directionX*1.4f,boss.z+boss.directionZ*1.4f,1.8f,.9f,.75f,.2f);
+  if(boss.attack==ramen::BossAttack::BlackHole) { // Phase 2 black hole: a dark well that pulls players in
+   if(boss.state==ramen::BossState::Telegraph) ring(boss.x,boss.z,3,.05f,.02f,.1f); // telegraph: where the well will form
+   else if(boss.blackHoleActive) { box(boss.blackHoleX,.05f,boss.blackHoleZ,3.f,.02f,3.f,.02f,.02f,.05f); ring(boss.blackHoleX,boss.blackHoleZ,3,.12f,.05f,.2f); }
+  }
   if(boss.attack==ramen::BossAttack::Feint && boss.state==ramen::BossState::Telegraph) for(int i=0;i<2;i++) box(boss.feintX[i],.4f,boss.feintZ[i],.5f,.5f,.5f,.08f,.02f,.1f);
   if(boss.attack==ramen::BossAttack::FloorFrenzy && boss.state==ramen::BossState::Execute) ring(boss.frenzyX,boss.frenzyZ,1.f,1,.4f,.1f);
   if(boss.attack==ramen::BossAttack::SpiralPeck && boss.state==ramen::BossState::Execute) ring(boss.spiralPX,boss.spiralPZ,1.f,.9f,.75f,.2f);
   if(boss.attack==ramen::BossAttack::PinballPeck) { if(boss.state==ramen::BossState::Telegraph) for(int i=1;i<=12;i++) box(boss.x+boss.directionX*float(i)*.5f,.1f,boss.z+boss.directionZ*float(i)*.5f,.12f,.05f,.12f,.9f,.75f,.2f); else if(boss.pinballArmed) ring(boss.x+boss.directionX,boss.z+boss.directionZ,1.2f,.9f,.75f,.2f); }
  }
- for(int h=0;h<4;h++) if(boss.hazardActive[h]) { box(boss.hazardX[h],.1f,boss.hazardZ[h],.5f,.05f,.5f,.15f,.05f,.02f); ring(boss.hazardX[h],boss.hazardZ[h],1.2f,.3f,.15f,.05f); }
+ for(int h=0;h<4;h++) if(boss.hazardActive[h]) { if(boss.hazardPoison[h]) { box(boss.hazardX[h],.1f,boss.hazardZ[h],.5f,.05f,.5f,.05f,.35f,.1f); ring(boss.hazardX[h],boss.hazardZ[h],1.2f,.1f,.7f,.2f); } else { box(boss.hazardX[h],.1f,boss.hazardZ[h],.5f,.05f,.5f,.15f,.05f,.02f); ring(boss.hazardX[h],boss.hazardZ[h],1.2f,.3f,.15f,.05f); } }
  if(boss.orbActive && boss.attack==ramen::BossAttack::BurntEgg) { box(boss.orbX,.65f,boss.orbZ,.25f,.3f,.25f,.2f,.1f,.05f); ring(boss.orbX,boss.orbZ,.6f,.4f,.2f,.1f); }
  else if(boss.orbActive && boss.attack==ramen::BossAttack::Electric) { box(boss.orbX,.65f,boss.orbZ,.25f,.3f,.25f,.6f,.85f,1); ring(boss.orbX,boss.orbZ,.6f,.7f,.9f,1); }
  for(const auto& e:arena.eggs) if(e.active) {
@@ -484,7 +500,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 // Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cinematicText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
  return env->NewStringUTF(text.c_str());
 }
 // Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.
@@ -618,6 +634,10 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_beginExploration(JNIEnv*,jobject,jint presence) {
  std::lock_guard<std::mutex> lock(arenaMutex); return session.beginExploration(static_cast<unsigned>(presence)&15u);
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_exploreRefusalText(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.exploreRefusalReason(); }
+ return env->NewStringUTF(text.c_str());
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_worldText(JNIEnv* env,jobject,jint presence) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.chats.active()?ramen::chatText(session.chats):(session.winter.modalActive()?std::string{}:ramen::worldText(session.world,static_cast<unsigned>(presence)&15u,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::KettleWarden)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::CensusHen)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::Glassbeak)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::TonkotsuTitan)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::TruffleTyrant)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::ChashuEmperor)].defeated,session.brothWalkers.active(),session.missRamen.sequenceComplete,ramen::goldenRematchAvailable(session.bossProgress),session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::GoldenChicken)].defeated,ramen::convergenceAvailable(session.bossProgress,session.domain),session.convergence.complete,session.bettysExterior.sequenceComplete,session.easterEggs.foundMask(),ramen::susanoGateOpen(session.bossProgress,session.domain),session.bossProgress.susanoDefeated)+"\n"+ramen::nearbyProfiles(session.chats,session.world,static_cast<unsigned>(presence)&15u,session.winter.progress.stage>0,session.fortune.complete()))+ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&15u)+(session.world.area==ramen::AreaId::Market?ramen::storyText(session.quests,session.world.visits[0],ramen::StoryTrigger::Market,session.weather.raining(),session.storyQuests.selection):std::string{})+"\nSquare: nearby cook/Tess/Bram/empty panel; Circle or NPC CHAT: nearby conversation (Mira/Eli too)."; if(!session.ambientText.empty()) text+="\n"+session.ambientText; }

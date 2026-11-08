@@ -15,7 +15,7 @@ namespace ramen {
 struct CombatantView { float x{},z{}; bool active{}; bool evading{}; int health{100}; };
 enum class BossState { Approach,Telegraph,Execute,Recovery,Defeated,Flight,Transition };
 enum class BossAttack { Cluck,Fire,Electric,Dive,Teleport,Scream,BurntEgg,Peck,Grab,Charge,
-  Orbit,Thunderclap,Scramble,RoyalPeck,Feint,FloorFrenzy,SpiralPeck,TerribleGeometry,PinballPeck };
+  Orbit,Thunderclap,Scramble,RoyalPeck,Feint,FloorFrenzy,SpiralPeck,TerribleGeometry,PinballPeck,BlackHole };
 struct BossTelemetry {
  long attacksInitiated{},attacksHit{},damageDealt{},eggsBlocked{},dodgesSeen{};
  long transitions{},rebounds{},wallStuns{},selfStuns{},combos{},chains{};
@@ -27,6 +27,11 @@ struct GoldenChicken {
  float flightX{3},flightZ{-1};
  float orbX{},orbZ{},orbVX{},orbVZ{},orbPreviousX{},orbPreviousZ{};
  bool orbActive{},impact{}; bool ringImpact{};
+ bool blackHoleActive{}; float blackHoleX{},blackHoleZ{};
+ // Black hole (Phase 2): a small gravity well. Radius 3.0; pull 0.05/tick
+ // (3.0 units/sec at 60Hz). Walk speed is 4.0/sec, a dodge is 10/sec for
+ // 0.18s, so walking alone only slowly escapes and dodging twice clears it.
+ static constexpr float kBlackHoleRadius{3.f},kBlackHolePull{0.05f},kBlackHoleTicks{180.f};
  int timer{120},elapsed{},target{},orbLife{},phase{1}; unsigned hitMask{},ringDodgeMask{}; bool selfStunned{},ordinary{};
  std::uint32_t seed{0x52414d45u};
  // Phase transitions (explicit state, not an instant swap).
@@ -45,7 +50,8 @@ struct GoldenChicken {
  // Divine Scramble (Phase I): four marked impact zones.
  float mark2X[4]{},mark2Z[4]{}; int markCount{};
  // Ashen hazards (Phase II BurntEgg): expiring flame zones.
- float hazardX[4]{},hazardZ[4]{}; int hazardTimer[4]{}; bool hazardActive[4]{};
+ float hazardX[4]{},hazardZ[4]{}; int hazardTimer[4]{}; bool hazardActive[4]{}; bool hazardPoison[4]{}; bool hazardFresh[4]{};
+ bool poisonPoolPlanted{}; // one poison pool per peck attack, Phase 3 only
  // False Phoenix (Phase II): two silhouette feints.
  float feintX[2]{},feintZ[2]{};
  // Floor Frenzy / Spiral Peck / Terrible Geometry / Pinball Peck (Phase III).
@@ -96,6 +102,7 @@ struct GoldenChicken {
    case BossAttack::SpiralPeck: return 38;
    case BossAttack::PinballPeck: return 38;
    case BossAttack::TerribleGeometry: return 26;
+   case BossAttack::BlackHole: return 45;
    default: return 46; // Cluck/Fire/Electric/BurntEgg/Orbit/Thunderclap/Scramble/Feint
   }
  }
@@ -111,14 +118,15 @@ struct GoldenChicken {
    case BossAttack::SpiralPeck: return 90;
    case BossAttack::TerribleGeometry: return 150;
    case BossAttack::PinballPeck: return 90;
+   case BossAttack::BlackHole: return 180; // the well pulls for 3s
    case BossAttack::Fire: case BossAttack::Dive: return 30;
    default: return 1; // Cluck/Scream/Teleport/Peck/Grab/RoyalPeck/Feint
   }
  }
  // Phase II (Phoenix Flower): grounded, black-flame teleport replaces flight.
- void enterPhoenix() { phase=2; state=BossState::Approach; timer=approachTicks(2); height=0; orbActive=false; impact=false; ringImpact=false; hitMask=0; }
+ void enterPhoenix() { phase=2; state=BossState::Approach; timer=approachTicks(2); height=0; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; clearHazards(); hitMask=0; }
  // Phase III (Poltriumph): green, erratic, no elemental attacks; peck/grab/charge only.
- void enterPoltriumph() { phase=3; state=BossState::Approach; timer=approachTicks(3); height=0; orbActive=false; impact=false; ringImpact=false; hitMask=0; }
+ void enterPoltriumph() { phase=3; state=BossState::Approach; timer=approachTicks(3); height=0; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; clearHazards(); hitMask=0; }
  // Begin an explicit phase transition: 90 ticks of visible transformation with
  // a telegraphed ring hazard at the end. The boss stays damageable throughout;
  // there is no invulnerability window, hidden or otherwise.
@@ -135,7 +143,16 @@ struct GoldenChicken {
  bool stuns() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Scream; }
  bool poisons() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Peck || attack==BossAttack::RoyalPeck || attack==BossAttack::SpiralPeck || attack==BossAttack::PinballPeck || attack==BossAttack::TerribleGeometry; }
  bool grabs() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Grab; }
- void defeat() { if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; ringDodgeMask=0; height=0; }
+ void defeat() { if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; ringDodgeMask=0; height=0; clearHazards(); }
+ // Phase 3 poison pool (Pixel feedback): a peck that lands leaves a toxic pool.
+ void placePoisonPool(float px,float pz) {
+  int slot=-1;
+  for(int h=0;h<4;++h) if(!hazardActive[h]) { slot=h; break; }
+  if(slot<0) { slot=0; for(int h=1;h<4;++h) if(hazardTimer[h]<hazardTimer[slot]) slot=h; }
+  hazardActive[slot]=true; hazardPoison[slot]=true; hazardFresh[slot]=true; hazardTimer[slot]=180;
+  hazardX[slot]=std::clamp(px,kMinX,kMaxX); hazardZ[slot]=std::clamp(pz,kMinZ,kMaxZ);
+ }
+ void clearHazards() { for(int h=0;h<4;++h) { hazardActive[h]=false; hazardPoison[h]=false; hazardFresh[h]=false; hazardTimer[h]=0; } }
  bool danger(float px,float pz) const {
   if(ringImpact) return distance2(px,pz,x,z)<=9; // transition ring, radius 3.0
   if(state!=BossState::Execute) return false;
@@ -184,6 +201,7 @@ struct GoldenChicken {
    case BossAttack::SpiralPeck: return 14;
    case BossAttack::TerribleGeometry: return 14;
    case BossAttack::PinballPeck: return pinballArmed?26:14;
+   case BossAttack::BlackHole: return 0; // pull-only, no damage
    default: return 0; // Orbit/Feint deal no damage
   }
  }
@@ -241,6 +259,7 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,4>&
   add(BossAttack::Teleport, far ? 5 : 3);
   add(BossAttack::Scream, near ? 5 : 3);
   add(BossAttack::BurntEgg, far ? 5 : 3);
+  add(BossAttack::BlackHole, 3);
   add(BossAttack::Feint, 2);
  } else {
   add(BossAttack::Peck, near ? 5 : 3);
@@ -343,7 +362,7 @@ inline void GoldenChicken::maybeArmCombo() {
  if(has && (random() & 1u) == 0) { comboPending = true; comboNext = follow; ++telemetry.combos; }
 }
 inline void GoldenChicken::enterRecovery() {
- state = BossState::Recovery; timer = recoveryTicks(phase); height = 0; orbActive = false; impact = false;
+ state = BossState::Recovery; timer = recoveryTicks(phase); height = 0; orbActive = false; impact = false; blackHoleActive = false;
 }
 inline void GoldenChicken::ricochetMove(float speed, float steerX, float steerZ) {
  // Axis-aligned walls: v' = v - 2(v.n)n is exactly negating the hit component.
@@ -376,7 +395,7 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
   if(!players[i].active) { closeTicks[i] = 0; continue; }
   if(distance2(x, z, players[i].x, players[i].z) < 4.f) closeTicks[i] = std::min(1000, closeTicks[i] + 1); else closeTicks[i] = 0;
  }
- for(int i = 0; i < 4; ++i) if(hazardActive[i] && --hazardTimer[i] <= 0) hazardActive[i] = false;
+ for(int i = 0; i < 4; ++i) { hazardFresh[i]=false; if(hazardActive[i] && --hazardTimer[i] <= 0) { hazardActive[i] = false; hazardPoison[i] = false; } }
  if(state == BossState::Transition) {
   height = 0;
   if(--timer <= 0) { completeTransition(); ringImpact = true; }
@@ -415,10 +434,11 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
   for(int i = 0; i < 4; ++i) if(players[i].active && players[i].evading) { dodgedLast[i] = true; ++telemetry.dodgesSeen; }
   if(attack == BossAttack::Dive) height = 1.8f;
   if(--timer <= 0) {
-   state = BossState::Execute; elapsed = 0; timer = executeTicks(attack);
+   state = BossState::Execute; elapsed = 0; timer = executeTicks(attack); poisonPoolPlanted = false;
    if(attack == BossAttack::BurntEgg) { orbActive = true; orbLife = 110; orbX = orbPreviousX = x; orbZ = orbPreviousZ = z; orbVX = directionX * .08f; orbVZ = directionZ * .08f; }
    if(attack == BossAttack::Electric) { orbActive = true; orbLife = 90; orbX = orbPreviousX = x; orbZ = orbPreviousZ = z; orbVX = directionX * .1f; orbVZ = directionZ * .1f; }
    if(attack == BossAttack::Orbit) { orbActive = true; orbLife = 180; }
+   if(attack == BossAttack::BlackHole) { blackHoleActive = true; blackHoleX = x; blackHoleZ = z; }
    if(attack == BossAttack::BurntEgg) {
     // Ashen hazards: two marked flame zones that expire after 180 ticks.
     int placed = 0;
@@ -512,6 +532,16 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
    if(--orbLife <= 0 || std::abs(orbX) > 8 || std::abs(orbZ) > 6) orbActive = false;
   }
   // Keep the final execution tick visible to damage resolution.
+  if(phase == 3 && poisons() && impact && !poisonPoolPlanted) {
+   poisonPoolPlanted = true;
+   float px,pz;
+   if(attack == BossAttack::Peck) { px = x + directionX; pz = z + directionZ; }
+   else if(attack == BossAttack::RoyalPeck) { px = x + directionX * 1.4f; pz = z + directionZ * 1.4f; }
+   else if(attack == BossAttack::SpiralPeck) { px = spiralPX; pz = spiralPZ; }
+   else if(attack == BossAttack::PinballPeck) { if(pinballArmed) { px = x + directionX; pz = z + directionZ; } else { px = x; pz = z; } }
+   else { px = x; pz = z; } // TerribleGeometry
+   placePoisonPool(px, pz);
+  }
   if(--timer < 0) {
    // Phoenix Flower chains a second teleport before recovering.
    if(attack == BossAttack::Teleport && phase == 2 && chainCount < 2 && (random() & 1u) == 0) {

@@ -25,6 +25,7 @@ int main() {
    hit(a,BossAttack::Peck,0,0,1,0); a.step(in);
    check(a.players[0].health==82 && a.players[0].poisonDoses==1 && (a.players[0].events&4096)!=0);
    a.boss.state=BossState::Recovery; a.boss.timer=1000000; a.boss.phase=3;
+   a.players[0].x=5; a.players[0].z=0; // step out of the poison pool: the DOT alone must kill them (the pool is tested separately)
    int t=0; std::array<Input,4> idle{}; idle[0].connected=true;
    while(a.players[0].health>0 && t<100000) { a.clearEvents(); a.step(idle); ++t; }
    check(a.players[0].health==0 && t>=82*30-30 && t<=82*30+30); }

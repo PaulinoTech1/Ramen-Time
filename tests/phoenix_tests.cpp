@@ -53,7 +53,7 @@ int main() {
      check(s.state!=BossState::Flight && s.height==0);
      if(s.state==BossState::Telegraph) { check(s.attack!=BossAttack::Cluck && s.attack!=BossAttack::Electric && s.attack!=BossAttack::Dive); seen|=1u<<static_cast<unsigned>(s.attack); }
      check(s.x>=-6.5f && s.x<=6.5f && s.z>=-4 && s.z<=4.5f); }
-   check(seen==((1u<<1)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<14))); // + False Phoenix feint
+   check(seen==((1u<<1)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<14)|(1u<<19))); // + False Phoenix feint, + BlackHole (Phase 2 gravity well)
  }
  // Winnability sanity: three inventory cycles cover the 4-player scaled phase max (1950); refills are unlimited.
  check(4*24*10*3>=600+450*3);
