@@ -43,20 +43,21 @@ inline bool fightOver(const Arena& a) {
  return any && !living;
 }
 // Game flow: guided Market opening (arrival can be skipped) -> fight -> after the fight, the ramen counter loop.
-// Susano M5/M6: one active regional fight, whichever regional boss it is.
-// The encounter type varies (Kettle Warden, Census Hen, Glassbeak, and
-// the three pigs: Chashu Emperor, Tonkotsu Titan, Truffle Tyrant), so
-// the holder is a variant over the six encounter instantiations; the
-// accessors below are what Session and the tests use, so no caller
-// switches on the boss type. The boss id is the encounter's own id.
+// Susano M5/M6/M9: one active regional fight, whichever regional boss it
+// is. The encounter type varies (Kettle Warden, Census Hen, Glassbeak, the
+// three pigs, and the final Golden Chicken rematch), so the holder is a
+// variant over the seven encounter instantiations; the accessors below are
+// what Session and the tests use, so no caller switches on the boss type.
+// The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
+ RegionalFight(GoldenChickenEncounter e) : enc(std::move(e)) {}
  BossId id() const { return std::visit([](const auto& e){ return e.id; },enc); }
  bool defeated() const { return std::visit([](const auto& e){ return e.defeated; },enc); }
  int bossHealth() const { return std::visit([](const auto& e){ return e.bossHealth; },enc); }
@@ -139,12 +140,13 @@ struct Session {
  Technocopia technocopia{};
  BossProgress bossProgress{};
  DomainState domain{};
- // Susano M4/M5/M6: a regional boss encounter launched from the world. The
+ // Susano M4/M5/M6/M9: a regional boss encounter launched from the world. The
  // Kettle Warden (Canal), Census Hen (Portland Street), Glassbeak
  // (Worcester Common), Chashu Emperor (Kelley Square), Tonkotsu Titan
- // (Canal broth lab), and Truffle Tyrant (Worcester Common truffle house)
- // each have a world trigger. The encounter holds its own Arena, so the
- // main arena is untouched while a regional fight runs.
+ // (Canal broth lab), Truffle Tyrant (Worcester Common truffle house), and
+ // the final Golden Chicken rematch (Market, all fourteen seals) each have
+ // a world trigger. The encounter holds its own Arena, so the main arena
+ // is untouched while a regional fight runs.
  std::optional<RegionalFight> regional{};
  // Limitless Ajitama edge (Susano M8): true while any present player's
  // interact button is held. Starts true when a regional fight starts,
@@ -180,6 +182,27 @@ struct Session {
  }
  // Start the Kettle Warden fight from the Canal pressure house.
  bool startKettleFight(unsigned presence) { return startRegionalFight(BossId::KettleWarden,presence); }
+ // Start the final Golden Chicken rematch from the Market (Susano M9).
+ // Gated on all fourteen seals; unlike a regional boss, the rematch is
+ // repeatable after defeat, so the party can return with the Domain (after
+ // the Convergence, M10) to earn the secret-gate condition. HP: 1200 solo,
+ // +600 per extra player. Returns false when a fight is already active or
+ // the seals are incomplete.
+ bool startGoldenRematch(unsigned presence) {
+  if(regional.has_value()) return false;
+  if(!goldenRematchAvailable(bossProgress)) return false;
+  regionalCinematicDoneThisFight=false; // this fight gets its entrance cinematic
+  domainUseHeld=true; // the Square press that challenged the boss must be released first
+  applyBuilds();
+  regional.emplace(GoldenChickenEncounter{BossId::GoldenChicken,1200,600,presence});
+  regional->applyBuilds(arena.build);
+  std::array<Soy,4> soy; for(unsigned i=0;i<4;i++) soy[i]=progress.combatSoy(i);
+  regional->applySoy(soy);
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i); p.z=3.f; }
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
+  r.discovered=true; r.encountered=true;
+  return true;
+ }
  // Drain the regional arena's accumulated mastery XP into this Session's
  // mastery state (same rule as drainMasteryXp). A tier-up re-applies
  // builds to both arenas.
@@ -195,13 +218,15 @@ struct Session {
  }
  // Record a regional victory: defeat, restaurant liberation, the seal
  // (counted from defeated regional chickens; pigs grant no seal), the
- // reward claim, and the standard 100 XP per present player. Called
- // exactly once per victory.
+ // reward claim, and the standard 100 XP per present player. The final
+ // Golden Chicken rematch records bestPhase 3 (all three phases fought)
+ // and no seal (the Golden Chicken is tier "golden", not regional).
+ // Called exactly once per victory.
  void recordRegionalVictory(BossId id,unsigned presence) {
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true;
   r.victoryCount=std::min(100000,r.victoryCount+1);
-  r.bestPhase=std::max(r.bestPhase,1);
+  r.bestPhase=std::max(r.bestPhase,id==BossId::GoldenChicken?3:1);
   awardVictoryXp(presence);
  }
  // Step an active regional fight. On victory the progress is recorded and
@@ -242,7 +267,14 @@ struct Session {
   regional->step(in);
   drainRegionalMasteryXp();
   if(regional->defeated()) {
+   // The secret-gate condition (Susano M10+): the Domain defeated the
+   // final Golden Chicken. domainActive is only set when the party spent
+   // its daily charge in this fight, so a Domain victory is exactly a
+   // victory with the charge spent. A victory without the Domain leaves
+   // the flag clear; the rematch can be fought again.
+   const bool domainWon=regional->id()==BossId::GoldenChicken && regional->arena().domainActive;
    recordRegionalVictory(regional->id(),presence);
+   if(domainWon) recordDomainOnFinalGolden(domain);
    regional.reset();
    world.requireRelease();
    return;
@@ -840,6 +872,18 @@ struct Session {
     if(world.area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].defeated) {
      if(startRegionalFight(BossId::TruffleTyrant,presence)) {
       ambientText="The Truffle Tyrant holds court in the truffle house. The critics are watching.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The final Golden Chicken rematch (Susano M9): Square at the west
+    // side of the Market once all fourteen seals are collected. The
+    // rematch stays open after defeat (no defeated check here): the party
+    // returns with the Domain after the Convergence to earn the secret
+    // gate, and a rematch is always worth another bowl.
+    if(world.area==AreaId::Market && world.nearGoldenRematch(i) && goldenRematchAvailable(bossProgress)) {
+     if(startGoldenRematch(presence)) {
+      ambientText="The Golden Chicken has returned to the Market. Fourteen seals, one final rematch.";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

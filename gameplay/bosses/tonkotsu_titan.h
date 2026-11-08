@@ -75,6 +75,9 @@ struct TonkotsuTitan {
  }
  bool ventPanelAt(float,float) { return false; }
  bool suctionActive() const { return false; }
+ // Single-phase boss: no HP-threshold phase change (the Golden Chicken's
+ // syncPhaseToHealth drives its Phoenix/Poltriumph transitions; Susano M9).
+ void syncPhaseToHealth(int,int) {}
  void defeat() { state=BossState::Defeated; impact=false; cageActive=false; slickActive=false; }
  bool stuns() const { return state==BossState::Execute && attack==TonkotsuAttack::CollagenCage; }
  bool poisons() const { return false; }

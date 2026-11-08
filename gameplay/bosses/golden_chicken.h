@@ -53,6 +53,27 @@ struct GoldenChicken {
  float spiralCX{},spiralCZ{},spiralAngle{},spiralPX{},spiralPZ{};
  bool pinballArmed{}; int pinballRebounds{};
  BossTelemetry telemetry{};
+ // Regional-encounter concept members (Susano M9): the final rematch runs
+ // the Golden Chicken inside RegionalBossEncounter, so it exposes the same
+ // interface as the regional bosses. The rematch has no vent or suction
+ // mechanic; damageDealt is the wrapper's damage tally (telemetry's copy
+ // is the Arena-side counter and stays unused).
+ long damageDealt{};
+ bool ventPanelAt(float,float) { return false; }
+ bool suctionActive() const { return false; }
+ float suctionX{}, suctionZ{};
+ // Phase sync for the rematch: the regional wrapper holds one HP pool, so
+ // phase changes fire at HP thresholds (2/3 -> Phoenix Flower, 1/3 ->
+ // Poltriumph), mirroring the Arena's per-phase targetHealth resets. The
+ // phase-2 threshold is checked first so one massive hit cannot skip
+ // Phoenix Flower. Never transitions while already transitioning or
+ // defeated; enraged follows the Arena rule (HP at or below a quarter).
+ void syncPhaseToHealth(int health,int maxHealth) {
+  if(state==BossState::Defeated || state==BossState::Transition) return;
+  enraged=health<=maxHealth/4;
+  if(phase<2 && health<=2*maxHealth/3) beginTransition(2);
+  else if(phase<3 && health<=maxHealth/3) beginTransition(3);
+ }
  std::uint32_t random() { seed=seed*1664525u+1013904223u; return seed; }
  static float distance2(float x,float z,float bx,float bz) { float dx=x-bx,dz=z-bz; return dx*dx+dz*dz; }
  static constexpr float kMinX{-6.f},kMaxX{6.f},kMinZ{-4.f},kMaxZ{4.5f};

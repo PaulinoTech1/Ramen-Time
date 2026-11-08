@@ -1,7 +1,7 @@
 # Boss Catalog (branch: codex/attribute-points-bowl-builder)
 
-Status: Milestones 2, 3, 4, 5, 6, and 7 of the Fifteen Chickens / Susano directive are
-implemented and host-tested. Milestones 8+ are not yet built. Nothing here
+Status: Milestones 2, 3, 4, 5, 6, 7, 8, and 9 of the Fifteen Chickens / Susano directive are
+implemented and host-tested. Milestones 10+ are not yet built. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -348,7 +348,75 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   domainActive behavior, Session day sync, rest guards, regional spend
   + limitless throws, locked-Domain no-op). Regression 70/70 green.
 
+## M9: the final Golden Chicken rematch
+
+- **The gate.** `goldenRematchAvailable` is all fourteen seals. The rematch
+  is the fight that earns the Golden Chicken's defeat record, which the
+  Ramen Convergence (M10) requires (`convergenceAvailable` is 14 seals +
+  Golden defeated + Domain locked).
+- **The encounter.** `GoldenChickenEncounter` is the Golden Chicken inside
+  the regional wrapper (`RegionalBossEncounter<GoldenChicken>`), so the
+  rematch shares the regional fight rules: one HP pool, no teammate
+  revive, party wipe ends the fight with no progress lost and the boss
+  re-challengeable. HP: 1200 solo, +600 per extra player (duo 1800, trio
+  2400, quad 3000). The party reaches fourteen seals around level 5-7
+  (about 1400 XP from the seals plus the opening), so the bar sits above
+  the strongest regional boss (650) and the opening's single-phase bar
+  (600), without matching the opening's three-phase total (1800, with a
+  full heal per phase).
+- **Three phases, one pool.** The wrapper holds one HP pool (unlike the
+  main Arena, which resets `targetHealth` per phase), so phase changes
+  fire at HP thresholds through `syncPhaseToHealth`: 2/3 HP (800) opens
+  Phoenix Flower, 1/3 HP (400) opens Poltriumph, all ten established
+  attacks across the three phases. The phase-2 threshold is checked
+  first, so one massive hit cannot skip Phoenix Flower. `enraged`
+  follows the Arena rule (HP at or below a quarter). A killing blow
+  defeats at once, unless it lands mid-transition: then the defeat waits
+  for the transition to finish and its ring to fire (the Arena rule).
+  The six single-phase bosses ignore the hook (`syncPhaseToHealth` is a
+  no-op for them).
+- **The trigger.** West side of the Market (-5,-2), the floor where the
+  opening fight was won; `world.nearGoldenRematch`, Market-only, radius
+  2. Clear of the Market NPCs (Mara (0,-2), Okafor (3,-2), Abernathy
+  (-4,2), Silas (5,0)) and of the west gate. `worldText` names the
+  challenge once the seals are collected ("All fourteen seals are
+  collected. Square to challenge it for the final rematch.") and offers
+  the rematch again after the defeat. `native.cpp` passes the two new
+  worldText arguments (rematch available, Golden defeated); JNI/Java
+  UNVERIFIED on device.
+- **Repeatable.** Unlike a regional boss, the rematch stays open after
+  defeat: `startGoldenRematch` has no defeated check, and the world
+  trigger has none either. This is what makes the secret gate reachable:
+  the Domain is still locked when the rematch first opens (the unlock is
+  M10), so the party must come back after the Convergence and win the
+  rematch with the charge spent.
+- **Victory.** `recordRegionalVictory` records defeat, restaurant
+  liberation (the Market arena), the reward claim, `bestPhase` 3, and
+  the standard 100 XP per present player. No seal: the Golden Chicken is
+  tier "golden", so `sealCount` stays 14. A repeat victory counts again
+  (`victoryCount` 2, half XP through the usual repeat rule).
+- **The secret-gate condition.** When the rematch is won with Limitless
+  Ajitama active in the fight arena (`domainActive`, set only by spending
+  the daily charge), `recordDomainOnFinalGolden` sets
+  `domainActivatedOnFinalGolden` in RTDOMAIN 1. A victory with the Domain
+  unlocked but unspent leaves the flag clear; a victory with the Domain
+  locked cannot set it (the charge cannot be spent). Together with the
+  fourteen seals, the Convergence, and the spent day, the flag opens the
+  Susano secret gate (`susanoGateOpen`). No new save record: everything
+  persists through RTBOSS 1 + RTDOMAIN 1.
+- **Entrance cinematic.** `golden_chicken_intro` is a regional-entrance
+  def on the shared `regional_reveal` timeline (group Dodge, 60 ticks,
+  failure 20 damage, never lethal), so the rematch opens with the same
+  intro QTE as the other regional bosses. The HUD title is
+  "THE GOLDEN CHICKEN RETURNS".
+- New suite `tests/golden_rematch_tests.cpp`: 112 checks (registry,
+  campaign gates, HP scaling, phase thresholds + no-skip + enraged,
+  mid-transition kill deferral, intro cinematic + title, rematch spot +
+  world text, Session trigger + gate, killing-egg victory + RTBOSS
+  roundtrip, repeatability, wipe + re-challenge, Domain victory +
+  RTDOMAIN roundtrip, unspent-Domain negative). Regression 71/71 green.
+
 ## Not yet built
 
-Ramen Convergence (M10), final Golden Chicken rematch, the Susano choice
-and its five stages, full campaign regression, Android optimization.
+Ramen Convergence (M10), the Susano choice and its five stages, full
+campaign regression, Android optimization.

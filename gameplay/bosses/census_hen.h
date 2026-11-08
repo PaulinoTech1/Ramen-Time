@@ -83,6 +83,9 @@ struct CensusHen {
   return false;
  }
  bool suctionActive() const { return false; }
+ // Single-phase boss: no HP-threshold phase change (the Golden Chicken's
+ // syncPhaseToHealth drives its Phoenix/Poltriumph transitions; Susano M9).
+ void syncPhaseToHealth(int,int) {}
  void defeat() { state=BossState::Defeated; impact=false; auditActive=false; tapeActive=false; }
  bool stuns() const { return state==BossState::Execute && attack==CensusAttack::TemporaryAudit; }
  bool poisons() const { return state==BossState::Execute && attack==CensusAttack::RedTape; }

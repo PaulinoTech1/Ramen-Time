@@ -18,8 +18,13 @@
 //     debt orb; bosses without such a mechanic return false)
 //   suctionActive(), suctionX, suctionZ (egg-pulling zone; the Kettle
 //     Warden's Vacuum Snap; other bosses report inactive)
-// The Golden Chicken keeps its own Arena path (combat=true); this
-// wrapper is for regional bosses, pigs, and (later) Susano.
+//   syncPhaseToHealth(health,maxHealth) (HP-threshold phase changes; the
+//     Golden Chicken transitions at 2/3 and 1/3 HP, single-phase bosses
+//     ignore it)
+// The Golden Chicken keeps its own Arena path (combat=true) for the
+// opening fight; the final rematch (Susano M9) runs it through this
+// wrapper instead, so the rematch shares the regional fight rules
+// (single HP pool, no teammate revive, re-challenge after a wipe).
 #pragma once
 #include <algorithm>
 #include <array>
@@ -120,8 +125,15 @@ struct RegionalBossEncounter {
   // Garlic mark and chili burn tick down (same as the Arena).
   if(arena.garlicMarkTicks>0) { --arena.garlicMarkTicks; if(arena.garlicMarkTicks==0) arena.garlicMarkCutsDamage=false; }
   if(arena.burnTicks>0) { --arena.burnTicks; if(++arena.burnTick>=30) { arena.burnTick=0; if(bossHealth>0) bossHealth=std::max(0,bossHealth-arena.burnDamage); } }
-  // Defeat.
-  if(bossHealth<=0 && boss.state!=BossState::Defeated) {
+  // Phase sync (Susano M9): the Golden Chicken changes phase at HP
+  // thresholds; single-phase bosses ignore the call. Skipped at zero HP:
+  // a killing blow defeats the boss outright instead of starting a
+  // transition on a dead boss.
+  if(bossHealth>0) boss.syncPhaseToHealth(bossHealth,bossMaxHealth);
+  // Defeat. A kill that lands mid-transition waits for the transition to
+  // finish (the Arena rule: the transition ring still fires), so the
+  // state guard mirrors the Arena's targetHealth check.
+  if(bossHealth<=0 && boss.state!=BossState::Defeated && boss.state!=BossState::Transition) {
    boss.defeat();
    defeated=true;
    for(auto& p:arena.players) { p.poisonDoses=0; p.poisonTicks=0; }
@@ -141,4 +153,11 @@ using GlassbeakEncounter=RegionalBossEncounter<Glassbeak>;
 using ChashuEmperorEncounter=RegionalBossEncounter<ChashuEmperor>;
 using TonkotsuTitanEncounter=RegionalBossEncounter<TonkotsuTitan>;
 using TruffleTyrantEncounter=RegionalBossEncounter<TruffleTyrant>;
+// The final Golden Chicken rematch (Susano M9): solo base 1200 HP, +600
+// per extra player. The party reaches fourteen seals around level 5-7, so
+// the bar sits above the strongest regional boss (650) and the opening's
+// single-phase bar (600), without matching the opening's three-phase total
+// (1800, with a full heal per phase): one HP pool, phases at the 2/3 and
+// 1/3 thresholds, all ten established attacks across the three phases.
+using GoldenChickenEncounter=RegionalBossEncounter<GoldenChicken>;
 } // namespace ramen

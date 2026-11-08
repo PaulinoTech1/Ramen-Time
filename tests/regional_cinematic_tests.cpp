@@ -28,7 +28,7 @@ int main() {
  // --- The registry: nine defs, four timelines, every regional boss has an intro ---
  {
   require(validCinematicRegistry(),"the cinematic registry validates with the regional intros");
-  require(kCinematicDefs.size()==9,"the registry holds nine cinematics");
+  require(kCinematicDefs.size()==10,"the registry holds ten cinematics");
   require(kCameraTimelines.size()==4,"the registry holds four camera timelines");
   require(regionalIntroDef(BossId::KettleWarden)!=nullptr && std::string(regionalIntroDef(BossId::KettleWarden)->id)=="kettle_warden_intro","the Kettle Warden has an intro def");
   require(regionalIntroDef(BossId::CensusHen)!=nullptr && std::string(regionalIntroDef(BossId::CensusHen)->id)=="census_hen_intro","the Census Hen has an intro def");
@@ -36,7 +36,7 @@ int main() {
   require(regionalIntroDef(BossId::ChashuEmperor)!=nullptr && std::string(regionalIntroDef(BossId::ChashuEmperor)->id)=="chashu_emperor_intro","the Chashu Emperor has an intro def");
   require(regionalIntroDef(BossId::TonkotsuTitan)!=nullptr && std::string(regionalIntroDef(BossId::TonkotsuTitan)->id)=="tonkotsu_titan_intro","the Tonkotsu Titan has an intro def");
   require(regionalIntroDef(BossId::TruffleTyrant)!=nullptr && std::string(regionalIntroDef(BossId::TruffleTyrant)->id)=="truffle_tyrant_intro","the Truffle Tyrant has an intro def");
-  require(regionalIntroDef(BossId::GoldenChicken)==nullptr,"the Golden Chicken has no regional intro");
+  require(regionalIntroDef(BossId::GoldenChicken)!=nullptr && std::string(regionalIntroDef(BossId::GoldenChicken)->id)=="golden_chicken_intro","the Golden Chicken has a rematch intro def (Susano M9)");
   require(regionalIntroDef(BossId::SusanoChicken)==nullptr,"Susano has no regional intro (M18, stages do not exist yet)");
   QteSequence q;
   require(cinematicDisplay(q,*regionalIntroDef(BossId::KettleWarden)).empty(),"no display text when no prompt is visible");

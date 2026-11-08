@@ -73,7 +73,7 @@ inline constexpr std::array<CameraTimeline,4> kCameraTimelines{{
  {"poltriumph_rebound",{{CameraPose{0,8,12,0,0,0,1},45},{CameraPose{0,3,2,0,2,-2,1.6f},45},{CameraPose{0,8,12,0,0,0,1},45}},3},
  {"regional_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{0,5,6,0,1,-2,1.4f},60},{CameraPose{0,6,9,0,0,-1,1.1f},60}},3},
 }};
-inline constexpr std::array<CinematicDef,9> kCinematicDefs{{
+inline constexpr std::array<CinematicDef,10> kCinematicDefs{{
  // THE FOURTH EGG (Section 6): the opening entrance. Every present
  // player dodges independently; failure is 20 damage, never lethal (the
  // tutorial rule). Window 60 ticks (1.0 s, Standard).
@@ -124,14 +124,20 @@ inline constexpr std::array<CinematicDef,9> kCinematicDefs{{
  {"truffle_tyrant_intro","truffle_tyrant","regional_entrance","regional_reveal",
   {{QteAction::Dodge,-1,60,0,false}},1,
   "truffle_tyrant_escape","truffle_tyrant_strike","begin_truffle_tyrant_combat",false},
+ // The final Golden Chicken rematch (Susano M9): the same regional
+ // entrance as the other regional bosses, so the rematch opens with the
+ // intro QTE and the tutorial damage rule (20, never lethal).
+ {"golden_chicken_intro","golden_chicken","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "golden_chicken_escape","golden_chicken_strike","begin_golden_chicken_combat",false},
 }};
 inline const CinematicDef* cinematicDefById(const char* id) {
  for(const auto& d:kCinematicDefs) if(std::strcmp(d.id,id)==0) return &d;
  return nullptr;
 }
 // The entrance-intro def for a regional boss (e.g. "kettle_warden_intro"),
-// or nullptr when that boss has no intro (the Golden Chicken and Susano
-// have no regional_entrance def).
+// or nullptr when that boss has no intro (Susano has no regional_entrance
+// def; the Golden Chicken's intro is its final-rematch entrance).
 inline const CinematicDef* regionalIntroDef(BossId id) {
  const auto* b=bossDef(id);
  if(b==nullptr) return nullptr;
@@ -157,6 +163,7 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  else if(std::strcmp(def.id,"chashu_emperor_intro")==0) title="THE CHASHU EMPEROR BRAISES";
  else if(std::strcmp(def.id,"tonkotsu_titan_intro")==0) title="THE TONKOTSU TITAN STIRS";
  else if(std::strcmp(def.id,"truffle_tyrant_intro")==0) title="THE TRUFFLE TYRANT HOLDS COURT";
+ else if(std::strcmp(def.id,"golden_chicken_intro")==0) title="THE GOLDEN CHICKEN RETURNS";
  std::string s=title;
  s+="\n";
  if(q.state==QteState::ResultAnimation) {

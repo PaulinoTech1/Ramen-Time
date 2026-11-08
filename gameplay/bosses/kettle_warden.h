@@ -110,6 +110,9 @@ struct KettleWarden {
  // The suction zone pulls loose eggs. The encounter calls this each tick
  // during a Vacuum Snap Execute to redirect egg velocities toward the zone.
  bool suctionActive() const { return state==BossState::Execute && attack==KettleAttack::VacuumSnap && !burstFired; }
+ // Single-phase boss: no HP-threshold phase change (the Golden Chicken's
+ // syncPhaseToHealth drives its Phoenix/Poltriumph transitions; Susano M9).
+ void syncPhaseToHealth(int,int) {}
  void step(const std::array<CombatantView,4>& players);
 };
 inline KettleAttack kettleSelectAttack(KettleWarden& w,const std::array<CombatantView,4>& players,int tgt,KettleAttack last) {
