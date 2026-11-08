@@ -65,10 +65,11 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
+ RegionalFight(RailConductorEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -89,6 +90,41 @@ struct RegionalFight {
  void step(const std::array<Input,4>& in) { std::visit([&](auto& e){ e.step(in); },enc); }
  void applyBuilds(const std::array<BuildModifiers,4>& builds) { std::visit([&](auto& e){ e.applyBuilds(builds); },enc); }
  void applySoy(const std::array<Soy,4>& soy) { std::visit([&](auto& e){ e.applySoy(soy); },enc); }
+ // Domain/revive input priority (Fourteen Seals M1): Square (interact)
+ // spends the daily Domain charge in a regional fight, and the same press
+ // starts a teammate revive or poison cure when a downed or poisoned
+ // teammate is within revive range (1.75 units) of the interacting
+ // player. One press must never do both, so a revive in progress (or a
+ // fresh in-range revive/cure target for a held interact) suppresses the
+ // Domain edge for that tick. The Domain edge is party-wide and
+ // edge-triggered, so while any revive is being attempted no Domain edge
+ // fires; release Square and press it again to spend the charge. The
+ // Arena applies its own stricter guards when it steps (no damage or
+ // throw event this tick), so this check is a deliberate superset: in the
+ // worst case a rejected revive costs one Domain edge, never a charge.
+ bool reviveTargetInRange(const std::array<Input,4>& in,unsigned presence) const {
+  return std::visit([&](const auto& e) {
+   const auto& a=e.arena;
+   for(unsigned i=0;i<4;i++) {
+    if((presence&(1u<<i))==0) continue;
+    const auto& helper=a.players[i];
+    if(!helper.connected || helper.health<=0 || helper.stunTicks!=0) continue;
+    if(helper.reviveTarget>=0) return true;
+    const auto& input=in[i];
+    if(!input.interact || input.fire || input.charge || input.dodge || input.cancel || helper.evading) continue;
+    if(std::abs(input.x)>=.1f || std::abs(input.z)>=.1f) continue;
+    for(unsigned j=0;j<4;j++) if(j!=i) {
+     const auto& mate=a.players[j];
+     if(!mate.present) continue;
+     if(mate.health==0 || mate.poisonDoses>0) {
+      float dx=helper.x-mate.x,dz=helper.z-mate.z;
+      if(dx*dx+dz*dz<3.0625f) return true;
+     }
+    }
+   }
+   return false;
+  },enc);
+ }
 };
 struct Session {
  MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests;
@@ -231,7 +267,7 @@ struct Session {
  // south of the boss with the session's current builds and soy. Marks the
  // boss discovered and encountered in BossProgress. HP by boss: Kettle
  // Warden 400+300/player, Census Hen 450+350/player, Glassbeak 500+350,
- // Chashu Emperor 550+350, Tonkotsu Titan 600+350, Truffle Tyrant 650+350.
+ // Rail Conductor 550+350, Chashu Emperor 550+350, Tonkotsu Titan 600+350, Truffle Tyrant 650+350.
  bool startRegionalFight(BossId id,unsigned presence) {
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
@@ -241,6 +277,7 @@ struct Session {
   if(id==BossId::KettleWarden) regional.emplace(KettleWardenEncounter{id,400,300,presence});
   else if(id==BossId::CensusHen) regional.emplace(CensusHenEncounter{id,450,350,presence});
   else if(id==BossId::Glassbeak) regional.emplace(GlassbeakEncounter{id,500,350,presence});
+  else if(id==BossId::RailConductor) regional.emplace(RailConductorEncounter{id,550,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -395,15 +432,17 @@ struct Session {
   }
   if(startRegionalIntro(presence)) { stepCinematic(in,presence); return; }
   // Limitless Ajitama (Susano M8): Square (interact) spends the party's
-  // daily Domain charge for the rest of this fight. Interact is free in
-  // regional fights (the Arena revive is gated on combat arenas, and the
-  // regional arena is non-combat), so it cannot clash with a revive.
-  // The charge is party-wide and once per day; a second press does
-  // nothing until a new day restores it.
+  // daily Domain charge for the rest of this fight. A revive or poison
+  // cure in progress (or in range for a held interact) suppresses the
+  // spend for that tick (RegionalFight::reviveTargetInRange): one press
+  // never both revives a teammate and spends the charge. The charge is
+  // party-wide and once per day; a second press does nothing until a new
+  // day restores it. The encounter's capabilities gate the spend as well
+  // (allowDomain); all regional encounters allow it today.
   {
    bool anyInteract=false;
    for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].interact) anyInteract=true;
-   const bool domainEdge=anyInteract && !domainUseHeld;
+   const bool domainEdge=anyInteract && !domainUseHeld && !regional->reviveTargetInRange(in,presence);
    domainUseHeld=anyInteract;
    if(domainEdge && canUseDomain(domain)) {
     spendDomainCharge(domain);
@@ -413,6 +452,13 @@ struct Session {
     ambientTextTicks=240;
    }
   }
+  // The regional arena's events are cleared once per tick here. The main
+  // arena gets clearEvents() once per frame from native.cpp, but no caller
+  // clears the regional arena's events, so without this the revive guard's
+  // (events&(32|2))==0 check would latch forever after the helper's first
+  // egg throw or damage taken. The Java side reads events only from the
+  // main arena today (the regional presentation gap), so nothing is lost.
+  regional->arena().clearEvents();
   regional->step(in);
   drainRegionalMasteryXp();
   if(regional->defeated()) {
@@ -1136,6 +1182,19 @@ struct Session {
     if(world.area==AreaId::PortlandStreet && world.nearLedgerOffice(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].defeated) {
      if(startRegionalFight(BossId::CensusHen,presence)) {
       ambientText="The Census Hen audits the ledger office. Every bowl must be counted.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Rail Conductor (Fourteen Seals M1): Square at the Union Station
+    // platform (Portland Street east side south) challenges the Conductor.
+    // Routes before the Union Station examine: the platform sits 4.0 from
+    // the station marker, and the east gate (6.5,0) sits 2.5 away, so the
+    // M2 gate rule guards the branch. After the Conductor is beaten the
+    // platform is quiet and the examine works.
+    if(world.area==AreaId::PortlandStreet && world.nearRailPlatform(i) && !world.nearGate(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].defeated) {
+     if(startRegionalFight(BossId::RailConductor,presence)) {
+      ambientText="The Rail Conductor checks the timetable. You are seven minutes behind schedule.";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

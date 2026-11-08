@@ -35,17 +35,30 @@
 #include "bosses/kettle_warden.h"
 #include "bosses/census_hen.h"
 #include "bosses/glassbeak.h"
+#include "bosses/rail_conductor.h"
 #include "bosses/chashu_emperor.h"
 #include "bosses/tonkotsu_titan.h"
 #include "bosses/truffle_tyrant.h"
 #include "bosses/susano_chicken.h"
 #include "collision.h"
 namespace ramen {
+// What a regional encounter allows (Fourteen Seals M1). Revive and poison
+// cure share one hold in the Arena (a living player holds Square near a
+// downed or poisoned teammate for 90 ticks), so allowPoisonCure rides with
+// allowRevive in the Arena block; the flags stay separate here so a future
+// boss can disable one without the other. allowDomain gates the daily
+// Domain charge spend in Session::stepRegionalFight.
+struct EncounterCapabilities {
+ bool allowRevive{true};
+ bool allowPoisonCure{true};
+ bool allowDomain{true};
+};
 template<typename Boss>
 struct RegionalBossEncounter {
  Arena arena; // non-combat: player/egg physics only
  Boss boss{};
  BossId id;
+ EncounterCapabilities capabilities{};
  int bossHealth{}, bossMaxHealth{};
  bool defeated{}, rewardClaimed{};
  std::uint64_t ticks{};
@@ -54,6 +67,7 @@ struct RegionalBossEncounter {
   arena=Arena(false);
   arena.targetHealth=0; // disable the practice target: eggs must hit the boss
   arena.setPresence(presenceMask);
+  arena.allowRevive=capabilities.allowRevive;
   int n=0; for(unsigned i=0;i<4;i++) if((presenceMask&(1u<<i))!=0) ++n;
   bossMaxHealth=baseHealth+perPlayer*std::max(0,n-1);
   bossHealth=bossMaxHealth;
@@ -148,6 +162,10 @@ using KettleWardenEncounter=RegionalBossEncounter<KettleWarden>;
 // The Glassbeak encounter: solo base 500 HP, +350 per extra player.
 using CensusHenEncounter=RegionalBossEncounter<CensusHen>;
 using GlassbeakEncounter=RegionalBossEncounter<Glassbeak>;
+// The Rail Conductor encounter: solo base 550 HP, +350 per extra player.
+// The ladder continues (400/450/500/550); the Conductor is the fourth
+// regional in campaign order, fought at Union Station.
+using RailConductorEncounter=RegionalBossEncounter<RailConductor>;
 // The Chashu Emperor encounter: solo base 550 HP, +350 per extra player.
 // The Tonkotsu Titan encounter: solo base 600 HP, +350 per extra player.
 // The Truffle Tyrant encounter: solo base 650 HP, +350 per extra player.

@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "framework": "RAMEN TIME QUALITY FORTRESS",
+  "generated_utc": "2026-11-08T14:42:26.572777+00:00",
+  "build": {
+    "commit": "36119929b80c899d873e48ac6240ee57dfbfcf08",
+    "host": "HOST_ONLY"
+  },
+  "environment": {
+    "device": "BLOCKED_DEVICE_UNAVAILABLE",
+    "device_reason": "no adb or Pixel attached to this VM; hardware checkpoints are not run, not passed"
+  },
+  "host_tests": [
+    {
+      "suite": "qf_xp_integrity",
+      "status": "PASS",
+      "open_findings": [
+        "96: OPEN FINDING P1: player 1 personal first Kettle clear paid halved 50 XP (level 1, xp 50) (per-character first-clear ledger missing)"
+      ],
+      "output_tail": [
+        "\tqf_xp_integrity",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_input_race",
+      "status": "PASS",
+      "open_findings": [],
+      "output_tail": [
+        "\tqf_input_race",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_save_fuzz",
+      "status": "PASS",
+      "open_findings": [],
+      "output_tail": [
+        "\tqf_save_fuzz",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_perf_checkpoint",
+      "status": "PASS",
+      "open_findings": [],
+      "output_tail": [
+        "\tqf_perf_checkpoint",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    },
+    {
+      "suite": "qf_accessibility",
+      "status": "PASS",
+      "open_findings": [
+        "100: OPEN FINDING P2: HUD text is fixed 16sp with no user text-scaling setting (see docs/qa/accessibility.md)"
+      ],
+      "output_tail": [
+        "\tqf_accessibility",
+        "",
+        "100% tests passed, 0 tests failed out of 1",
+        "",
+        "Total Test time (real) =   0.01 sec"
+      ]
+    }
+  ],
+  "static_audits": [
+    {
+      "id": "a11y-pause-marker",
+      "description": "pause menu selection has a non-color marker",
+      "file": "app/src/main/java/com/ramentime/game/controllers/GameActivity.java",
+      "status": "PASS"
+    },
+    {
+      "id": "a11y-hud-16sp",
+      "description": "HUD renders at 16sp or larger",
+      "file": "app/src/main/java/com/ramentime/game/controllers/GameActivity.java",
+      "status": "PASS"
+    },
+    {
+      "id": "a11y-text-scaling",
+      "description": "a user text-scaling setting exists",
+      "file": "app/src/main/java/com/ramentime/game/controllers/GameActivity.java",
+      "status": "OPEN"
+    },
+    {
+      "id": "race-cancel-on-pause",
+      "description": "pause cancels held controls",
+      "file": "app/src/main/java/com/ramentime/game/controllers/GameActivity.java",
+      "status": "PASS"
+    },
+    {
+      "id": "race-cancel-on-focus-loss",
+      "description": "focus loss cancels held controls",
+      "file": "app/src/main/java/com/ramentime/game/controllers/GameActivity.java",
+      "status": "PASS"
+    },
+    {
+      "id": "save-blackhole-bound",
+      "description": "RTARENA validator accepts BlackHole (attack 19)",
+      "file": "gameplay/checkpoint.h",
+      "status": "PASS"
+    }
+  ],
+  "open_findings": [
+    {
+      "suite": "qf_xp_integrity",
+      "text": "96: OPEN FINDING P1: player 1 personal first Kettle clear paid halved 50 XP (level 1, xp 50) (per-character first-clear ledger missing)"
+    },
+    {
+      "suite": "qf_accessibility",
+      "text": "100: OPEN FINDING P2: HUD text is fixed 16sp with no user text-scaling setting (see docs/qa/accessibility.md)"
+    },
+    {
+      "suite": "static-audit",
+      "text": "OPEN FINDING: a11y-text-scaling: a user text-scaling setting exists (app/src/main/java/com/ramentime/game/controllers/GameActivity.java)"
+    }
+  ],
+  "full_regression": {
+    "status": "PASS",
+    "output_tail": [
+      "HOST_ONLY,world_traversal_100k,repeat=5,ticks=100000,elapsed_ms=18.741948,us_per_tick=0.187419,digest=105033",
+      "HOST_ONLY_SUMMARY,world_traversal_100k,ticks=100000,repeats=5,min_ms=11.445574,median_ms=11.690210,max_ms=18.741948",
+      "HOST_ONLY,cooperative_arena_60k,repeat=1,ticks=60000,elapsed_ms=60.825710,us_per_tick=1.013762,digest=3308",
+      "HOST_ONLY,cooperative_arena_60k,repeat=2,ticks=60000,elapsed_ms=62.393513,us_per_tick=1.039892,digest=3308",
+      "HOST_ONLY,cooperative_arena_60k,repeat=3,ticks=60000,elapsed_ms=71.026714,us_per_tick=1.183779,digest=3308",
+      "HOST_ONLY,cooperative_arena_60k,repeat=4,ticks=60000,elapsed_ms=64.506776,us_per_tick=1.075113,digest=3308",
+      "HOST_ONLY,cooperative_arena_60k,repeat=5,ticks=60000,elapsed_ms=60.840061,us_per_tick=1.014001,digest=3308",
+      "HOST_ONLY_SUMMARY,cooperative_arena_60k,ticks=60000,repeats=5,min_ms=60.825710,median_ms=62.393513,max_ms=71.026714",
+      "HOST_BENCH_CHECKSUM=2794; no optimization decision or device advantage inferred",
+      "build-and-test: ALL GREEN"
+    ]
+  },
+  "overall": "PASS"
+}

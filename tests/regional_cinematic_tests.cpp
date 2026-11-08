@@ -28,11 +28,12 @@ int main() {
  // --- The registry: nine defs, four timelines, every regional boss has an intro ---
  {
   require(validCinematicRegistry(),"the cinematic registry validates with the regional intros");
-  require(kCinematicDefs.size()==10,"the registry holds ten cinematics");
+  require(kCinematicDefs.size()==11,"the registry holds eleven cinematics");
   require(kCameraTimelines.size()==4,"the registry holds four camera timelines");
   require(regionalIntroDef(BossId::KettleWarden)!=nullptr && std::string(regionalIntroDef(BossId::KettleWarden)->id)=="kettle_warden_intro","the Kettle Warden has an intro def");
   require(regionalIntroDef(BossId::CensusHen)!=nullptr && std::string(regionalIntroDef(BossId::CensusHen)->id)=="census_hen_intro","the Census Hen has an intro def");
   require(regionalIntroDef(BossId::Glassbeak)!=nullptr && std::string(regionalIntroDef(BossId::Glassbeak)->id)=="glassbeak_intro","Glassbeak has an intro def");
+  require(regionalIntroDef(BossId::RailConductor)!=nullptr && std::string(regionalIntroDef(BossId::RailConductor)->id)=="rail_conductor_intro","the Rail Conductor has an intro def");
   require(regionalIntroDef(BossId::ChashuEmperor)!=nullptr && std::string(regionalIntroDef(BossId::ChashuEmperor)->id)=="chashu_emperor_intro","the Chashu Emperor has an intro def");
   require(regionalIntroDef(BossId::TonkotsuTitan)!=nullptr && std::string(regionalIntroDef(BossId::TonkotsuTitan)->id)=="tonkotsu_titan_intro","the Tonkotsu Titan has an intro def");
   require(regionalIntroDef(BossId::TruffleTyrant)!=nullptr && std::string(regionalIntroDef(BossId::TruffleTyrant)->id)=="truffle_tyrant_intro","the Truffle Tyrant has an intro def");
@@ -96,9 +97,9 @@ int main() {
  }
  // --- Every regional boss opens with its own intro (pig bosses included) ---
  {
-  const BossId ids[6]={BossId::KettleWarden,BossId::CensusHen,BossId::Glassbeak,BossId::ChashuEmperor,BossId::TonkotsuTitan,BossId::TruffleTyrant};
-  const char* want[6]={"kettle_warden_intro","census_hen_intro","glassbeak_intro","chashu_emperor_intro","tonkotsu_titan_intro","truffle_tyrant_intro"};
-  for(int b=0;b<6;b++) {
+  const BossId ids[7]={BossId::KettleWarden,BossId::CensusHen,BossId::Glassbeak,BossId::RailConductor,BossId::ChashuEmperor,BossId::TonkotsuTitan,BossId::TruffleTyrant};
+  const char* want[7]={"kettle_warden_intro","census_hen_intro","glassbeak_intro","rail_conductor_intro","chashu_emperor_intro","tonkotsu_titan_intro","truffle_tyrant_intro"};
+  for(int b=0;b<7;b++) {
    Session s;
    require(s.startRegionalFight(ids[static_cast<std::size_t>(b)],1),"a regional fight starts");
    s.step(idle(),1);

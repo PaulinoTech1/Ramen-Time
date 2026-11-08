@@ -11,7 +11,7 @@ static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"
 using namespace ramen;
 int main() {
  require(validCinematicRegistry(),"the cinematic registry is valid");
- require(kCinematicDefs.size()==10,"ten cinematics are defined (the Golden Chicken's three plus six regional intros plus the final-rematch intro)");
+ require(kCinematicDefs.size()==11,"eleven cinematics are defined (the Golden Chicken's three plus seven regional intros plus the final-rematch intro)");
  // --- The Fourth Egg (Section 6) ---
  {
   const auto* d=cinematicDefById("fourth_egg");

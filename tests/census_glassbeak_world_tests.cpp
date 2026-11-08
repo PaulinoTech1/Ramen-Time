@@ -83,7 +83,19 @@ int main() {
   require(before.find("Square to challenge it")!=std::string::npos,"Portland Street tells the player how to challenge it");
   const auto after=worldText(w,15,false,true);
   require(after.find("liberated")!=std::string::npos,"a liberated Portland Street says so");
-  require(after.find("Square to challenge it")==std::string::npos,"a liberated Portland Street offers no challenge");
+  // Liberating the Census Hen removes only the ledger challenge. Portland
+  // Street also holds the Rail Conductor (Fourteen Seals M1, a separate
+  // unliberated challenge), so the street still offers a challenge until
+  // that is beaten too.
+  require(after.find("Census Hen audits every bowl here. Square to challenge it.")==std::string::npos,"a liberated Portland Street offers no ledger challenge");
+  require(after.find("Rail Conductor runs the timetable here. Square to challenge it.")!=std::string::npos,"the Rail Conductor challenge remains until it is liberated");
+  // Both liberated: no challenge remains on Portland Street. (Positional:
+  // canal, portland, common, titan, truffle, kelley, brothWalker,
+  // missRamen, goldenRematch, goldenDefeated, convergenceAvailable,
+  // convergenceComplete, bettys, eggsFound, susanoGate, susanoDefeated,
+  // railLiberated.)
+  const auto both=worldText(w,15,false,true,false,false,false,false,false,false,false,false,false,false,false,0,false,false,true);
+  require(both.find("Square to challenge it")==std::string::npos,"a fully liberated Portland Street offers no challenge");
   w.area=AreaId::WorcesterCommon;
   const auto cBefore=worldText(w,15);
   require(cBefore.find("Glassbeak")!=std::string::npos,"the Common names the Glassbeak challenge");

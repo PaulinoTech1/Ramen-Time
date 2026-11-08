@@ -46,6 +46,11 @@ struct Arena {
  // arena never sets it (the final Golden rematch arrives in M9). The
  // charge itself lives in DomainState (RTDOMAIN 1), never here.
  bool domainActive{};
+ // Teammate revive in regional fights (Fourteen Seals M1): the Arena's
+ // revive/cure block is gated on combat arenas, so a regional (non-combat)
+ // arena never ran it. The encounter sets this true; the opening and
+ // practice arenas leave it false, so their behavior is unchanged.
+ bool allowRevive{};
  // Technique mastery XP: accumulated grants per player per technique
  // (13 kTech* indices), drained by Session::drainMasteryXp after each
  // arena step. masteryCooldown is the anti-farm gate: after a technique
@@ -231,7 +236,7 @@ struct Arena {
    if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) p.health=std::max(0,p.health-p.poisonDoses); if(p.health==0) { p.poisonDoses=0; cancelActions(i); } }
    if(p.poisonDoses>=2) for(int j=0;j<4;j++) if(j!=i && players[j].present && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } }
   }
-  if(combat && targetHealth>0) for(int i=0;i<4;i++) {
+  if((combat && targetHealth>0) || allowRevive) for(int i=0;i<4;i++) {
    auto& helper=players[i]; const auto& in=inputs[i]; int target=-1; float nearest=3.0625f;
    if(helper.connected && helper.health>0 && helper.stunTicks==0 && in.interact && !in.fire && !in.charge && !in.dodge && !in.cancel && !helper.evading && std::abs(safe(in.x))<.1f && std::abs(safe(in.z))<.1f && (helper.events&(32|2))==0) {
     for(int j=0;j<4;j++) if(i!=j && players[j].present && players[j].health==0) {

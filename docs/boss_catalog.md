@@ -165,6 +165,91 @@ Registry timings: horizon 60/90/45, prism 45/60/30, shattered 60/90/45.
   Glassbeak defeated states, so each street names its challenge until
   liberation, then the quiet spot.
 
+## The Rail Conductor (Fourteen Seals M1; gameplay/bosses/rail_conductor.h, gameplay/boss_encounter.h)
+
+Fourth regional boss, Union Station platform. An enormous chicken in a
+conductor's cap, obsessed with timetables, platforms, and the sacred
+schedule. State machine: Approach (60 ticks, walks toward the nearest
+player at 0.03/tick) -> Telegraph -> Execute -> Recovery -> Approach.
+Attack selection is weighted and contextual (Departure Window 4,
+Platform Transfer 3-4, Missed Connection 3-4) with no immediate repeat.
+Registry timings: departure 60/120/45, transfer 45/90/45, missed
+60/90/60. HP 550 solo, +350 per extra player (the ladder continues
+400/450/500/550).
+
+- Departure Window: three lanes (one on the target player, two offset
+  by 3, clamped to the arena) are marked during the telegraph. At
+  execute tick 60 the lanes discharge (20 damage, lane half-width 0.6).
+  Counterplay: stand between the lanes.
+- Platform Transfer: two safe corridors (half-width 1.0) wait at the
+  arena edges during the telegraph and shift to the marked center
+  positions (-1.5, +1.5) at execute entry. During the 90-tick execute,
+  being outside both corridors is dangerous (10 damage, once per attack
+  via the encounter hit mask). Counterplay: move into a marked corridor
+  during the 45-tick telegraph.
+- Missed Connection: the Conductor records its departure point, then
+  hurries toward the target player (0.12/tick). At execute tick 45 a
+  delayed strike lands at the departure point (22 damage, radius 2).
+  Counterplay: do not stand where the Conductor was standing when the
+  attack began.
+
+Folklore: karakasa-obake, the one-eyed hopping paper umbrella of
+Edo-period picture books and card games. The tradition is visual, not a
+folktale: there are almost no legends behind it, and no classical text
+calls the umbrella a tsukumogami (modern books often do), so the
+in-game note says "often called a tsukumogami". Intro joke: "You are
+seven minutes behind schedule." / "We just got here." / "Then you are
+seven minutes late to being early." / "FOUR EGGS? THAT REQUIRES AN
+EXPRESS TRANSFER." Victory: "You have disrupted the entire regional
+timetable." ... "Actually, we're ahead of schedule."
+
+## M1 (Fourteen Seals): world integration, revive, and the Domain/revive input priority
+
+- The platform is at (5, 2) on Portland Street (`kRailPlatformX/Z`,
+  `DistrictWorld::nearRailPlatform`, radius 2, Portland-only), 4.0 from
+  the Union Station examine (5, -2) and 2.5 from the east gate (6.5,
+  0). Square there starts the fight; the branch routes before the Union
+  Station examine and is guarded by the M2 gate rule. After the
+  Conductor is beaten the platform is quiet and the examine works.
+- `worldText` takes an optional `railLiberated` flag; the JNI call in
+  native.cpp passes the Rail Conductor defeated state, so Portland
+  Street names the platform challenge until liberation. `bossMapArea`
+  maps the Conductor to Portland Street. The intro def is
+  `rail_conductor_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE RAIL CONDUCTOR CHECKS THE TIMETABLE").
+- Regional revive: `Arena::allowRevive` (default false) enables the
+  revive/cure block in a regional (non-combat) arena; the encounter sets
+  it via `EncounterCapabilities { allowRevive, allowPoisonCure,
+  allowDomain }` (revive and cure share one 90-tick Square hold, so the
+  cure flag rides with revive in the Arena block). A downed teammate
+  revives to 50 HP with 60 protection ticks.
+- The regional arena's events are cleared once per tick in
+  `Session::stepRegionalFight`: the main arena gets clearEvents() once
+  per frame from native.cpp, but no caller cleared the regional arena's
+  events, so without this the revive guard's (events&(32|2))==0 check
+  would latch forever after the helper's first egg throw or damage
+  taken. The Java side reads events only from the main arena today, so
+  nothing is lost.
+- Domain/revive input priority: Square spends the daily Domain charge
+  in a regional fight, and the same press starts a revive or cure when
+  a downed or poisoned teammate is within revive range (1.75 units) of
+  the interacting player. `RegionalFight::reviveTargetInRange` (a revive
+  already in progress, or a fresh in-range target for a held interact)
+  suppresses the Domain edge for that tick; the hold still updates
+  domainUseHeld, so release Square and press it again to spend the
+  charge. One press never both revives and spends.
+- Android presentation is the remaining M1 item (IMPLEMENTED_UNVERIFIED
+  on the host, not yet built): native.cpp draws `session.arena` (the
+  opening arena) and the 55-float snapshot carries the opening arena's
+  boss fields, so a regional fight currently renders the stale opening
+  scene on the Pixel and the HUD header still says THE GOLDEN CHICKEN.
+  The fix is a regional branch in the frame function (draw the regional
+  arena's players and eggs, a boss box with telegraph rings and a health
+  bar from `RegionalFight` accessors, and feed the snapshot from the
+  regional arena when active) plus a Java header that names the active
+  boss. Host tests cover the mechanics, the trigger, the revive, and
+  the priority; the Pixel rendering is Boss's validation.
+
 ## M6: the three pigs (gameplay/bosses/chashu_emperor.h, tonkotsu_titan.h, truffle_tyrant.h)
 
 Optional bosses, no seals, not campaign-required. Each is a
