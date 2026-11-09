@@ -107,7 +107,7 @@ int main() {
   press(s,0); require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==13 && s.meal.diners[0].last==MealResult::Ordered,"P1 orders ajitama via Cross");
   moveCursor(s,1,1); auto fire=idle(); fire[1].fire=true; tick(s,fire); tick(s,idle()); require(s.meal.diners[1].tray[1]==1 && s.meal.diners[1].tickets==10,"P2 orders shoyu via R1");
   moveCursor(s,1,ramen::kFoodCount+1); press(s,1); require(s.meal.diners[1].fullness==75 && s.meal.diners[1].tray[1]==0,"P2 eats shoyu");
-  nav(s,2,-1.f); require(s.meal.diners[2].cursor==ramen::kActionTalk,"cursor wraps upward to Talk (the last counter action)");
+  nav(s,2,-1.f); require(s.meal.diners[2].cursor==ramen::kActionFestival,"cursor wraps upward to Festival (the last counter action)");
   // Absent, disconnected and cancelling players cannot act.
   { auto a=idle(); a[3].interact=true; tick(s,a,0b0111); tick(s,idle(),0b0111); auto dc=idle(); dc[2].connected=false; dc[2].interact=true; tick(s,dc); tick(s,idle()); auto c=idle(); c[2].cancel=true; c[2].interact=true; tick(s,c); tick(s,idle());
     require(s.meal.counterOpen && s.meal.diners[3].trayCount()==0,"absent/disconnected/cancel inputs ignored"); }

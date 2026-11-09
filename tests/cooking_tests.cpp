@@ -44,7 +44,7 @@ static void driveHeat(Cooking& c,unsigned presence=1) {
 }
 int main() {
  // --- Broth foundations: append-only indices 22-26, Broth category ---
- require(kIngredients.size()==28,"the catalog has 28 ingredients with the five broth foundations plus the pressure broth");
+ require(kIngredients.size()==29,"the catalog has 29 ingredients with the five broth foundations plus the pressure broth and the emperor chashu");
  require(ingredientIndex("chintan_broth")==22,"Chintan is index 22");
  require(ingredientIndex("paitan_broth")==23,"Paitan is index 23");
  require(ingredientIndex("tonkotsu_broth")==24,"Tonkotsu is index 24");
@@ -55,7 +55,7 @@ int main() {
   require(d.category==IngredientCategory::Broth,"every foundation is a Broth");
   require(d.capacityCost==2,"every foundation costs 2 capacity");
  }
- require(validIngredients(),"the 28-ingredient catalog validates");
+ require(validIngredients(),"the 29-ingredient catalog validates");
  // --- Build effects: one broth, one effect, no stacking surprises ---
  {
   CharacterLevel one=atLevel(1);

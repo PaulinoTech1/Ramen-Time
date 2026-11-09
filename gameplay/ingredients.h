@@ -2,7 +2,7 @@
 #include <array>
 #include <string>
 namespace ramen {
-// Ingredient catalog: 28 ingredients, data only. Ingredients are slotted
+// Ingredient catalog: 29 ingredients, data only. Ingredients are slotted
 // into a bowl (slots) and cost capacity (capacityCost); their effects are
 // applied by gameplay/build.h, never here. Ingredient ids are append-only.
 // The four-ajitama-per-single-bowl rule is untouched by this catalog: the
@@ -14,7 +14,7 @@ namespace ramen {
 // characteristics, not literal powers of eating noodles.
 enum class IngredientCategory { Tare, AromaOil, Topping, Broth, Noodle };
 struct IngredientDef { const char* id; const char* name; IngredientCategory category; int capacityCost; const char* effect; const char* unlock; };
-inline constexpr std::array<IngredientDef,28> kIngredients{{
+inline constexpr std::array<IngredientDef,29> kIngredients{{
  {"shoyu_tare","Shoyu Tare",IngredientCategory::Tare,1,"+10% egg damage","Starting ingredient"},
  {"shio_tare","Shio Tare",IngredientCategory::Tare,1,"+10% egg speed","Tasting"},
  {"miso_tare","Miso Tare",IngredientCategory::Tare,2,"-10% stun duration","Restaurant quest"},
@@ -59,6 +59,11 @@ inline constexpr std::array<IngredientDef,28> kIngredients{{
  // (75-97 instead of 80-95). It has no combat build effect: it is a
  // culinary ingredient, not a stat. Granted on challenge success.
  {"pressure_broth","Pressure Broth",IngredientCategory::Broth,2,"Wider heat band when cooking (75-97)","Perfect Pressure challenge"},
+ // Phase 9 (Part XXII, cross-system rewards): combat provides a culinary
+ // opportunity. Defeating the Chashu Emperor unlocks a specialized chashu
+ // preparation, the emperor's own cut, braised slow. It is a culinary
+ // trophy, not a stat: it has no combat build effect. Granted on victory.
+ {"emperor_chashu","Emperor Chashu",IngredientCategory::Topping,2,"The emperor's own cut, braised slow","Defeat the Chashu Emperor"},
 }};
 inline const IngredientDef* ingredientById(const std::string& id) {
  for(const auto& d:kIngredients) if(id==d.id) return &d;

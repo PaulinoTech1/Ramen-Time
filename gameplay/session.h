@@ -17,6 +17,7 @@
 #include "pressure_challenge.h"
 #include "cooking.h"
 #include "customer.h"
+#include "festival.h"
 #include "bowl_builder.h"
 #include "world_clock.h"
 #include "stuggle_brother.h"
@@ -149,7 +150,7 @@ struct RegionalFight {
  }
 };
 struct Session {
- MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests;
+ MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests; FestivalModal festival;
  // Culinary Power Progression: per-player levels and Bowl Builder loadouts.
  // The opening fight is level 1 with the starting loadout, so the baseline
  // build (all 100s) is what a fresh Session fights with.
@@ -422,6 +423,13 @@ struct Session {
   r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true;
   r.victoryCount=std::min(100000,r.victoryCount+1);
   r.bestPhase=std::max(r.bestPhase,id==BossId::GoldenChicken?3:1);
+  // Phase 9 (Part XXII, cross-system rewards): combat provides a culinary
+  // opportunity. Defeating the Chashu Emperor unlocks a specialized chashu
+  // preparation for every present player's loadout. The grant is
+  // idempotent (grantIngredient only sets the owned bit), so a rematch
+  // does not double-grant. Cooking stays optional for combat: the
+  // preparation is a topping, not a combat stat.
+  if(id==BossId::ChashuEmperor) for(auto& l:loadouts) grantIngredient(l,"emperor_chashu");
   awardVictoryXp(presence,repeat);
  }
  // Record an opening / hungry-rematch victory against the Golden Chicken.
@@ -928,7 +936,7 @@ struct Session {
  bool openSoy() {
   if(builder.open) return false;
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
-  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open) return false;
+  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open || festival.open()) return false;
   progress.open(); return true;
  }
  // The Bowl Builder opens from the counter, like the soy shop, and is
@@ -937,7 +945,7 @@ struct Session {
  bool openBowlBuilder() {
   if(progress.shopOpen) return false;
   if(builder.open) { builder.close(); meal.requireRelease(); return true; }
-  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open) return false;
+  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open || festival.open()) return false;
   builder.openBuilder(); return true;
  }
  bool fortuneBlocking() const { return fortune.blocking() && opening.stage!=OpeningStage::OutsideMarket; }
@@ -1037,7 +1045,7 @@ struct Session {
   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return "A story moment is waiting at the counter.";
   return "";
  }
- bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
+ bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || festival.open() || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
  bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&15u); if(opened) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } return opened; }
@@ -1051,7 +1059,7 @@ struct Session {
  // one day (campaign.h restAtCounter); a new day restores the Domain
  // charge when unlocked. On any guard failure nothing moves.
  bool restUntilMorning() {
-  const bool modalOpen=progress.shopOpen || builder.open || challenge.open || cooking.open || customer.open || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
+  const bool modalOpen=progress.shopOpen || builder.open || challenge.open || cooking.open || customer.open || festival.open() || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
   const bool inBossEncounter=regional.has_value() || !encounterEnded();
   return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
  }
@@ -1169,6 +1177,18 @@ struct Session {
  // (match + grade), persists the outcome in RTCUST, pays the one-time
  // first-service XP, and opens the verdict modal. A mismatch or a rough
  // bowl leaves the order open for another try.
+ // Phase 9: grant the next unowned festival tasting ingredient to every
+ // loadout that lacks it. Returns the first id granted (for display), or
+ // empty when the pool is owned. Naturally bounded by the pool itself, so
+ // the festival competition and tasting cannot farm ingredients.
+ std::string grantFestivalTasting() {
+  std::string granted;
+  for(auto& l:loadouts) for(const char* id:kFestivalTastingOrder) {
+   const int idx=ingredientIndex(id);
+   if(idx>=0 && !(l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))) { grantIngredient(l,id); if(granted.empty()) granted=id; break; }
+  }
+  return granted;
+ }
  void serveCustomerBowl(unsigned presence) {
   const auto verdict=evaluateServe(lastCookedBroth,lastCookedTare,cooking.evaluation.overall,customer.orderState==2);
   customer.served=std::min(100000,customer.served+1);
@@ -1227,11 +1247,16 @@ struct Session {
    // cooking rewards clear the completed fields, because the serve path
    // reads the bowl's broth and tare.
    const auto outcome=cooking.step(in,presence);
-   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); if(cooking.restaurantEntry) { storyQuests.restaurant.pendingOverall=cooking.evaluation.overall; cooking.restaurantEntry=false; } if(cooking.competitionEntry) { storyQuests.competition.pending=judgeCompetitionBowl(cooking.evaluation); storyQuests.competition.hasPending=true; cooking.competitionEntry=false; } applyBuilds(); meal.requireRelease(); }
+   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); if(cooking.restaurantEntry) { storyQuests.restaurant.pendingOverall=cooking.evaluation.overall; cooking.restaurantEntry=false; } if(cooking.competitionEntry) { storyQuests.competition.pending=judgeCompetitionBowl(cooking.evaluation); storyQuests.competition.hasPending=true; cooking.competitionEntry=false; } if(cooking.festivalEntry) { festival.pending=judgeCompetitionBowl(cooking.evaluation); festival.hasPending=true; if(festival.pending.remember) { const std::string won=grantFestivalTasting(); festival.lastReward=won; festival.lastRewardName=won.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(won.c_str()))].name; } else { festival.lastReward.clear(); festival.lastRewardName.clear(); } cooking.festivalEntry=false; } if(cooking.lateNightEntry) { lateNightSetCooked(quests); cooking.lateNightEntry=false; } applyBuilds(); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Served) { serveCustomerBowl(presence); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Closed) { meal.requireRelease(); }
    return;
   }
+  // Phase 9: after the cooking modal closes, reopen the festival at the
+  // competition result if a festival bowl was just judged. The festival
+  // reopens here (not in the cooking block) because the cooking modal is
+  // still open on the Done screen when the bowl is judged.
+  if(!cooking.open && festival.hasPending && !festival.open()) { festival.begin(FestivalStage::CompetitionResult); meal.requireRelease(); return; }
   if(customer.open) {
    // Phase 3: the customer talk modal consumes the frame like the story
    // dialogue. It opens from the counter Talk action and from a serve.
@@ -1240,6 +1265,25 @@ struct Session {
    if(customer.orderState!=oldOrder) progress.changed();
    meal.requireRelease(); story.requireRelease();
    if(meal.openTicks<100000) ++meal.openTicks;
+   return;
+  }
+  if(festival.open()) {
+   // Phase 9: the festival hub consumes the frame. Tasted grants the
+   // next unowned tasting ingredient; CookRequested opens the cooking
+   // modal flagged as the festival entry; Closed leaves the festival.
+   const auto outcome=festival.step(in,presence);
+   if(outcome==FestivalOutcome::Tasted) {
+    const std::string tasted=grantFestivalTasting();
+    festival.lastTasted=tasted;
+    festival.lastTastedName=tasted.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(tasted.c_str()))].name;
+    meal.requireRelease();
+   } else if(outcome==FestivalOutcome::CookRequested) {
+    cooking.festivalEntry=true; cooking.serveOffered=false; cooking.orderHint.clear();
+    cooking.openCooking(loadouts,presence,meal.lastActor);
+    meal.requireRelease();
+   } else if(outcome==FestivalOutcome::Closed) {
+    meal.requireRelease();
+   }
    return;
   }
   if(regional.has_value()) { stepRegionalFight(in,presence); return; } // a regional boss fight consumes the frame
@@ -1269,7 +1313,19 @@ struct Session {
     if(wasWinter || winter.modalActive()) { world.requireRelease(); return; }
    }
    if(world.area==AreaId::Market && world.visits[0]!=storyQuests.lastMarketVisit) { storyQuests.lastMarketVisit=world.visits[0]; storySync(quests,world.visits[0],StoryTrigger::Market); }
-   if(storyPending(quests,world.visits[0],StoryTrigger::Market)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory)) { storyChoiceFight(presence); world.requireRelease(); return; }
+   if(storyPending(quests,world.visits[0],StoryTrigger::Market)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay)) { storyChoiceFight(presence); world.requireRelease(); return; }
+   // Phase 9: the shop at 2:13 AM asked for a bowl for the chef. Open
+   // the cooking modal flagged as the late-night entry (never a Mabel
+   // serve); the bowl is recorded as cooked on completion. The Market is
+   // the location (not the counter), so this check lives here, after the
+   // Market story check. The head cook defaults to the lowest present
+   // slot (no counter lastActor at the Market).
+   if(storyQuests.lateNight.openCooking) {
+    storyQuests.lateNight.openCooking=false;
+    cooking.lateNightEntry=true; cooking.serveOffered=false; cooking.orderHint.clear();
+    cooking.openCooking(loadouts,presence);
+    world.requireRelease(); return;
+   }
    // Living Worcester: schedules, the Stuggle Brother, Turtle Boy, and
    // Technocopia all step with exploration. The clock already advanced at
    // the top of step(); these systems read it.
@@ -1671,7 +1727,7 @@ struct Session {
    const bool wasStory=story.active;
    { ProfileSpan npc(profiler,ProfileMetric::Npc); story.step(in,presence); }
    if(wasStory || story.active) { meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
-   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory)) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
+   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory,clock.minuteOfDay)) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
    // Phase 6: the restaurant chain asked for a signature bowl. Open the
    // cooking modal flagged as the competition entry (never a Mabel serve);
    // the bowl's overall is recorded on completion below.
@@ -1694,6 +1750,7 @@ struct Session {
    if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
    if(action==CounterAction::FightAgain) startHungryFight(presence);
    if(action==CounterAction::Talk) customer.openTalk();
+   if(action==CounterAction::Festival) { festival.begin(FestivalStage::Hub); meal.requireRelease(); }
    if(action==CounterAction::Cook) {
     // Phase 3: the cooking modal shows the active order and offers to
     // serve the finished bowl. The hint is fixed at open: the Talk

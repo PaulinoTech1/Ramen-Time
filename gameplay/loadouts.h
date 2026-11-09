@@ -53,7 +53,7 @@ inline void grantBowl(PlayerLoadout& l,const char* id) { const int i=bowlIndex(i
 inline void grantIngredient(PlayerLoadout& l,const char* id) { const int i=ingredientIndex(id); if(i>=0) l.ownedIngredients|=1u<<static_cast<unsigned>(i); }
 inline void grantTechnique(PlayerLoadout& l,const char* id) { const int i=techniqueIndex(id); if(i>=0) l.ownedTechniques|=1u<<static_cast<unsigned>(i); }
 // The Susano reward (the crownless bowl): carry every item in the game.
-// Sets every owned bit for the current catalogs (7 bowls, 28 ingredients,
+// Sets every owned bit for the current catalogs (7 bowls, 29 ingredients,
 // 13 techniques), derived from the catalog sizes so a future append is
 // covered the next time it is applied. Equipped slots do not change: the
 // bowl's slots/capacity and the technique level slots still gate what is
