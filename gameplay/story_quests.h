@@ -18,6 +18,7 @@
 #include <array>
 #include <string>
 #include "arena.h"
+#include "debate.h"
 #include "progression.h"
 #include "quests.h"
 #include "soy.h"
@@ -246,7 +247,7 @@ inline bool storyChoose(QuestLog& log,CampaignProgress& progress,const StoryQues
  }
  return true;
 }
-inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection) {
+inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr) {
  std::string text;
  for(const auto& def:kStoryQuests) {
   if(def.trigger!=trigger) continue;
@@ -259,6 +260,18 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
   }
   if(log.stages[q]!=2) continue;
   if(storyAtBranch(def,clock,log)) {
+   if(def.quest==6 && debate) {
+    // While the modal is open (including the collapse notice) show the
+    // debate text. After it is dismissed this visit, show the deferral;
+    // before it opens, show the entry menu.
+    if(!debate->open() && debate->closedAt==clock) {
+     text+="\n["+std::string(reg.title)+"] The debate continues. Come back on another visit.";
+    } else {
+     const std::array<const char*,3> positions{{def.options[0].text,def.options[1].text,def.options[2].text}};
+     text+="\n"+debate->text(positions);
+    }
+    continue;
+   }
    text+="\n["+std::string(reg.title)+"] "+std::string(def.npc)+" asks. Choose what happens next:";
    if(def.quest==4) {
     const int predicted=std::max(0,clock-3),correct=log.marks[q];
@@ -280,11 +293,34 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
 struct StoryQuestRuntime {
  int selection{}; std::array<bool,4> confirmHeld{}, navHeld{};
  int lastMarketVisit{}; int lastPending{-1}; int lastChoiceQuest{-1}; int lastChoiceOption{};
+ Debate debate; // quest 6 (the Great Ramen Debate) runs its own modal; the rest use selection
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
 };
+// Quest 6's branch is the debate modal: position, then the evidence that
+// supports it. Only a sound argument reaches storyChoose (which still
+// guards the reward against a second grant). A collapsed argument leaves
+// the branch open and is not re-offered until the next visit.
+inline bool debateStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
+ auto& debate=runtime.debate;
+ // A dismissed collapse is not re-offered until the next visit. While the
+ // modal is open (including the collapse notice) the step still runs.
+ if(!debate.open() && debate.closedAt==clock) return false;
+ if(!debate.open()) debate.begin();
+ const auto outcome=debate.step(in,presence,clock);
+ if(outcome==DebateOutcome::Resolved) {
+  if(storyChoose(log,progress,def,debate.position,clock,canLiberate)) {
+   runtime.lastChoiceQuest=def.quest; runtime.lastChoiceOption=debate.position;
+   debate.close(); runtime.lastPending=-1; return true;
+  }
+  return true; // choice failed at branch (should not happen): stay on the modal
+ }
+ if(outcome==DebateOutcome::Closed) { runtime.lastPending=-1; return false; }
+ return true; // Open or Collapsed: the modal consumes the frame
+}
 inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int clock,StoryTrigger trigger,bool canLiberate) {
  const auto* def=storyPending(log,clock,trigger);
  if(!def) { runtime.lastPending=-1; return false; }
+ if(def->quest==6) return debateStep(runtime,in,presence,log,progress,*def,clock,canLiberate);
  if(runtime.lastPending!=def->quest) { runtime.selection=0; runtime.requireRelease(); runtime.lastPending=def->quest; }
  bool confirm=false; int nav=0;
  for(unsigned i=0;i<4;i++) {

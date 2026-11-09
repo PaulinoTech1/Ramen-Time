@@ -65,7 +65,10 @@ int main() {
  require(storyPending(debate,7,StoryTrigger::Counter)!=nullptr && storyPending(debate,7,StoryTrigger::Counter)->quest==6,"visit 7: the Debate is pending");
  StoryQuestRuntime debateRuntime;
  require(storyStep(debateRuntime,inputWith(false),1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate modal opens");
- debateRuntime.selection=1;
+ { auto nav=inputWith(false); nav[0].z=1.f; require(storyStep(debateRuntime,nav,1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate position moves to the reasonable case"); }
+ require(storyStep(debateRuntime,inputWith(true),1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate position argued");
+ require(storyStep(debateRuntime,inputWith(false),1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate support release");
+ { auto nav=inputWith(false); nav[0].z=1.f; require(storyStep(debateRuntime,nav,1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate support moves to the need count"); }
  require(storyStep(debateRuntime,inputWith(true),1,debate,debateProgress,7,StoryTrigger::Counter,false),"stalemate chosen");
  require(debate.stages[6]==3 && debate.endings[6]==3,"stalemate completes Ambiguous");
  require((debateProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"stalemate grants no Dialectic Shoyu");
@@ -73,6 +76,8 @@ int main() {
  storySync(debateWin,7,StoryTrigger::Counter);
  require(storyChoose(debateWin,debateWinProgress,*storyDef(7),0,7,false),"Perfect Pressure resolved before the reasoned victory");
  require(storyStep(debateWinRuntime,inputWith(false),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory modal opens");
+ require(storyStep(debateWinRuntime,inputWith(true),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory position argued");
+ require(storyStep(debateWinRuntime,inputWith(false),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory support release");
  require(storyStep(debateWinRuntime,inputWith(true),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory chosen");
  require(debateWin.endings[6]==1 && (debateWinProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"reasoned victory grants Dialectic Shoyu");
  // --- Fourth Egg: liberation needs a victory over the Golden Chicken ---

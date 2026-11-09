@@ -33,6 +33,7 @@ lifecycle, audio, haptics, UI.
 | Cooking + counter + save | HOST_TESTED | cooking_tests (first bowl, heat boundaries, RTCOOK, no double XP; Phase 2 roles, input isolation, shared heat, disconnect handoff, no duplicate XP) |
 | Perfect Pressure + pressure broth | HOST_TESTED | pressure_challenge_tests (quality model, modal, Session challenge success/retry/dodge; Phase 4 broth grant, wider heat band, pressure-bowl cook, 6-bit RTCOOK mask) |
 | First customer quest + RTCUST | HOST_TESTED | customer_tests (order, clarification, serve evaluation, RTCUST, Session Talk/cook/serve flow, no duplicate service XP) |
+| Great Ramen Debate (Phase 5) | HOST_TESTED | debate_tests (76 checks: modal nav/position/support, correct-support bijection, collapse + deferral + retry, all three endings, Dialectic granted once, Session 7-visit flow) |
 | Phase-one fireballs + checkpoint save | HOST_TESTED | fireball_tests (10014 checks: weighted target choice, steering at ages 20/40, 120-tick life, swept collision, RTARENA roundtrip) |
 | Counter menu input + shortcuts | HOST_TESTED | counter_input_tests (17 checks: counter panel navigation, shortcuts, Session counter flow) |
 | Wide market arena geometry | HOST_TESTED | market_space_tests (38 checks: market half-widths, bounds, checkpoint roundtrip) |
