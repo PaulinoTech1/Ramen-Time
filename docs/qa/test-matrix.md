@@ -28,7 +28,7 @@ lifecycle, audio, haptics, UI.
 | Victory + save, no duplicate | HOST_TESTED | qf_cross_system (restoring twice grants nothing twice; defeated bosses refuse) |
 | Level-up + ingredient unlock + equip | HOST_TESTED | qf_cross_system (Ramen.exe to 10 grants Thin Alkaline Noodles; equipping raises egg speed) |
 | Pig mechanics + presentation | HOST_TESTED | qf_cross_system (heat/emulsion advance through Session-driven fights; HUD fields track) + chashu_heat_tests + tonkotsu_emulsion_tests |
-| NPC memory + story progression + restore | HOST_TESTED | qf_cross_system (HelpedRepair recorded by grantTechnocopiaRewards survives save/load) |
+| NPC memory + story progression + restore | HOST_TESTED | qf_cross_system (HelpedRepair recorded by grantTechnocopiaRewards survives save/load); npc_memory_tests (651 checks: AttendedPerformance wired to the Stuggle VIBE CHECK, performance line before the repeat line) |
 | Susano victory + achievement + world continuation | HOST_TESTED | qf_cross_system (THE FIFTH BOWL, crownless bowl grants all 28 ingredients, exploration continues) |
 | Cooking + counter + save | HOST_TESTED | cooking_tests (first bowl, heat boundaries, RTCOOK, no double XP; Phase 2 roles, input isolation, shared heat, disconnect handoff, no duplicate XP) |
 | Perfect Pressure + pressure broth | HOST_TESTED | pressure_challenge_tests (quality model, modal, Session challenge success/retry/dodge; Phase 4 broth grant, wider heat band, pressure-bowl cook, 6-bit RTCOOK mask) |

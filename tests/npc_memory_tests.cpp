@@ -116,6 +116,19 @@ int main() {
  require(stLine.line!=nullptr && std::string(stLine.line)==kStuggleRepeatLine,"the Stuggle repeat line fires on a later encounter");
  require(acknowledgeFact(st,MemorySubject::Stuggle,NpcFact::MetBefore),"acknowledge the repeat line");
  require(memoryDialogue(st,MemorySubject::Stuggle,noSnap).line==nullptr,"the acknowledged repeat line falls through");
+ // Phase 7: AttendedPerformance is witnessed, never direct, and its line
+ // fires before the repeat line (the more specific memory first).
+ NpcMemoryStore perf;
+ require(!recordFact(perf,MemorySubject::Stuggle,NpcFact::AttendedPerformance,NpcKnowledgeSource::Direct,-1,1),"attending is witnessed, not direct");
+ require(recordFact(perf,MemorySubject::Stuggle,NpcFact::AttendedPerformance,NpcKnowledgeSource::Witnessed,-1,1),"record attending the VIBE CHECK");
+ require(recordFact(perf,MemorySubject::Stuggle,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,1),"record the meeting");
+ const auto perfLine=memoryDialogue(perf,MemorySubject::Stuggle,noSnap);
+ require(perfLine.line!=nullptr && std::string(perfLine.line)==kStugglePerformanceLine && perfLine.priority==DialoguePriority::Recent && perfLine.factUsed==NpcFact::AttendedPerformance,"the performance line fires before the repeat line");
+ require(acknowledgeFact(perf,MemorySubject::Stuggle,NpcFact::AttendedPerformance),"acknowledge the performance line");
+ const auto perfLine2=memoryDialogue(perf,MemorySubject::Stuggle,noSnap);
+ require(perfLine2.line!=nullptr && std::string(perfLine2.line)==kStuggleRepeatLine,"the repeat line follows the performance line");
+ require(acknowledgeFact(perf,MemorySubject::Stuggle,NpcFact::MetBefore),"acknowledge the repeat line");
+ require(memoryDialogue(perf,MemorySubject::Stuggle,noSnap).line==nullptr,"both Stuggle lines acknowledged, the ordinary rotation resumes");
  require(memoryDialogue(d,MemorySubject::Mara,noSnap).line==nullptr,"Mara's roster rotation stands; no memory override");
  require(memoryDialogue(d,MemorySubject::Okafor,noSnap).line==nullptr,"Okafor has no memory override");
  require(memoryDialogue(d,MemorySubject::Priya,noSnap).line==nullptr,"Priya has no memory override");
@@ -244,6 +257,7 @@ int main() {
  sg.step(idle(),15);
  require(sg.ambientText.find("VIBE CHECK")!=std::string::npos,"the mandatory VIBE CHECK still fires on the first encounter");
  require(knowsFact(sg.npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore),"the first VIBE CHECK records the meeting");
+ require(knowsFact(sg.npcMemory,MemorySubject::Stuggle,NpcFact::AttendedPerformance),"Phase 7: the first VIBE CHECK records attending the performance");
  for(int t=0;t<150;t++) sg.step(idle(),15);
  require(sg.ambientText.find("software update")!=std::string::npos,"the first follow-up is the generic line");
  sg.world.visits[2]++; sg.stuggle.cooldownTicks=0;
@@ -251,7 +265,14 @@ int main() {
  sg.step(idle(),15);
  require(sg.ambientText.find("VIBE CHECK")!=std::string::npos,"the mandatory VIBE CHECK still fires on a repeat encounter");
  for(int t=0;t<150;t++) sg.step(idle(),15);
- require(sg.ambientText.find("YOU AGAIN")!=std::string::npos,"the repeat follow-up remembers the player");
+ require(sg.ambientText.find("soup index noticed")!=std::string::npos,"Phase 7: the second follow-up is the performance line, before the repeat line");
+ require(acknowledgedFact(sg.npcMemory,MemorySubject::Stuggle,NpcFact::AttendedPerformance),"the performance line is acknowledged once shown");
+ sg.world.visits[2]++; sg.stuggle.cooldownTicks=0;
+ sg.world.walkers[0]={sg.stuggle.x,sg.stuggle.z};
+ sg.step(idle(),15);
+ require(sg.ambientText.find("VIBE CHECK")!=std::string::npos,"the mandatory VIBE CHECK still fires on a third encounter");
+ for(int t=0;t<150;t++) sg.step(idle(),15);
+ require(sg.ambientText.find("YOU AGAIN")!=std::string::npos,"the third follow-up is the repeat line");
  require(acknowledgedFact(sg.npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore),"the repeat line is acknowledged once shown");
  std::cout<<"npc_memory checks="<<checks<<" PASS; four tiers, stable ids, fact sources, rumors, dialogue priority, recency, party vs character memory, RTNPCMEM 1, canon continuity, Session slice\n";
 }

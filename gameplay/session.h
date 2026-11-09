@@ -1309,6 +1309,10 @@ struct Session {
     const bool stuggleKnewBefore=knowsFact(npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore);
     if(stuggle.tryVibeCheck(world.walkers,presence,sctx,clock)) {
      recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,clock.day);
+     // Phase 7: the VIBE CHECK is the brother's performance, and the player
+     // is present for it. Attending is witnessed, not direct: the player
+     // watches his act, they do not perform it with him.
+     recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::AttendedPerformance,NpcKnowledgeSource::Witnessed,-1,clock.day);
      for(unsigned p=0;p<4;p++) if((presence&(1u<<p))!=0) { const float dx=world.walkers[p].x-stuggle.x,dz=world.walkers[p].z-stuggle.z; if(dx*dx+dz*dz<=16.f) recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(p),clock.day); }
      stuggleRepeatFollowUp=stuggleKnewBefore;
      ambientText=stuggle.currentText(); ambientTextTicks=150;
