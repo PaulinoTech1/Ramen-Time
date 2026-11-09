@@ -28,7 +28,9 @@ int main() {
   r=d.step(inputWith(false),1,7); require(r==DebateOutcome::Open && d.selection==1,"release holds the cursor");
   r=d.step(inputWith(false,-1.f),1,7); require(r==DebateOutcome::Open && d.selection==0,"nav up returns to position 0");
   r=d.step(inputWith(false),1,7);
-  r=d.step(inputWith(false,-1.f),1,7); require(r==DebateOutcome::Open && d.selection==2,"nav up from 0 wraps to position 2");
+  r=d.step(inputWith(false,-1.f),1,7); require(r==DebateOutcome::Open && d.selection==3,"nav up from 0 wraps to Not now (the fourth Position option)");
+  r=d.step(inputWith(false),1,7);
+  r=d.step(inputWith(false,-1.f),1,7); require(r==DebateOutcome::Open && d.selection==2,"nav up from Not now wraps to position 2");
   r=d.step(inputWith(false),1,7);
   r=d.step(inputWith(true),1,7); require(r==DebateOutcome::Open && d.stage==DebateStage::Support && d.position==2 && d.selection==0,"confirming a position opens Support with selection 0");
   r=d.step(inputWith(false),1,7);
@@ -37,9 +39,17 @@ int main() {
   r=d.step(inputWith(true),1,7); require(r==DebateOutcome::Closed && !d.open(),"confirming the collapse notice closes the modal");
   Debate t; t.begin();
   const std::array<const char*,3> positions{{"The restriction is unjustified: no harm was established","The restriction is reasonable: almost nobody needs four","The chickens are the problem"}};
-  require(has(t.text(positions),"Make your argument") && has(t.text(positions),"unjustified"),"Position menu shows the authored options");
+  require(has(t.text(positions),"Make your argument") && has(t.text(positions),"unjustified") && has(t.text(positions),"Not now"),"Position menu shows the authored options and Not now");
   t.step(inputWith(false),1,7); t.step(inputWith(true),1,7);
   require(has(t.text(positions),"Support your argument") && has(t.text(positions),"one example of harm"),"Support menu shows the three evidence items");
+  // Phase 10: Not now defers cleanly without collapsing.
+  Debate n; n.begin();
+  require(has(n.text(positions),"Not now"),"Position menu offers Not now");
+  auto nr=n.step(inputWith(false),1,7);
+  for(int i=0;i<3;i++) { auto nav=inputWith(false,1.f); nr=n.step(nav,1,7); nr=n.step(inputWith(false),1,7); }
+  require(n.selection==3,"nav down three times reaches Not now");
+  nr=n.step(inputWith(false),1,7);
+  nr=n.step(inputWith(true),1,7); require(nr==DebateOutcome::Closed && !n.open() && n.closedAt==7 && n.position==-1,"Not now closes the modal, marks the visit, and records no position");
  }
  // --- Integration: reasoned victory (position 0 + support 0) ---
  {
@@ -79,7 +89,8 @@ int main() {
   storySync(log,7,StoryTrigger::Counter);
   require(storyChoose(log,progress,*storyDef(7),0,7,false),"C: Perfect Pressure resolved first");
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"C: debate modal opens");
-  { auto nav=inputWith(false,-1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"C: position wraps up to the chickens"); }
+  // Nav up twice: 0 wraps to Not now (3), then to the chickens (2).
+  for(int i=0;i<2;i++) { auto nav=inputWith(false,-1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"C: position wraps up"); require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"C: position release"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"C: position 2 argued");
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"C: support release");
   { auto nav=inputWith(false,-1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"C: support wraps up to the exhibit"); }
@@ -109,6 +120,24 @@ int main() {
   require(storyStep(runtime,inputWith(false),1,log,progress,8,StoryTrigger::Counter,false),"D: retry support release");
   require(storyStep(runtime,inputWith(true),1,log,progress,8,StoryTrigger::Counter,false),"D: retry support 0 presented");
   require(log.stages[6]==3 && log.endings[6]==1 && (progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"D: the retry resolves and grants Dialectic once");
+ }
+ // --- Integration (Phase 10): Not now defers cleanly, no collapse, reopens next visit ---
+ {
+  QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
+  storySync(log,7,StoryTrigger::Counter);
+  require(storyChoose(log,progress,*storyDef(7),0,7,false),"E: Perfect Pressure resolved first");
+  require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"E: debate modal opens");
+  require(has(storyText(log,7,StoryTrigger::Counter,false,0,&runtime.debate),"Not now"),"E: the Position menu offers Not now");
+  for(int i=0;i<3;i++) { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"E: nav to Not now"); require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"E: nav release"); }
+  require(!storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"E: Not now closes the modal for this visit");
+  require(log.stages[6]==2 && log.choices[6]==0,"E: Not now records no choice");
+  require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"E: Not now grants no Dialectic Shoyu");
+  require(has(storyText(log,7,StoryTrigger::Counter,false,0,&runtime.debate),"Come back on another visit"),"E: the deferral notice shows this visit");
+  require(storyStep(runtime,inputWith(false),1,log,progress,8,StoryTrigger::Counter,false),"E: the debate reopens next visit");
+  require(storyStep(runtime,inputWith(true),1,log,progress,8,StoryTrigger::Counter,false),"E: retry position 0 argued");
+  require(storyStep(runtime,inputWith(false),1,log,progress,8,StoryTrigger::Counter,false),"E: retry support release");
+  require(storyStep(runtime,inputWith(true),1,log,progress,8,StoryTrigger::Counter,false),"E: retry support 0 presented");
+  require(log.stages[6]==3 && log.endings[6]==1 && (progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"E: the retry resolves and grants Dialectic once");
  }
  // --- Session integration: seven counter visits reach the debate; the modal resolves it ---
  {

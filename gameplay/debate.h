@@ -9,7 +9,9 @@
 // argument: no choice is recorded, no reward is granted, and the debate
 // reopens on the next counter visit (the player is never forced into an
 // outcome they argued badly for). The modal is blocking while open, like
-// the story modal it replaces for quest 6; the collapse is the deferral.
+// the story modal it replaces for quest 6. The collapse is a deferral,
+// and since Phase 10 the Position stage also offers Not now, a clean
+// deferral that does not require a deliberate wrong answer.
 // The Debate is transient modal state, never persisted. The choice and
 // the reward live in the QuestLog / CampaignProgress via storyChoose,
 // which still guards against a second grant.
@@ -60,10 +62,15 @@ struct Debate {
    return DebateOutcome::Open;
   }
   if(stage==DebateStage::Closed) return DebateOutcome::Closed;
-  const int count=3;
+  // Phase 10 (polish): the Position stage has a fourth option, Not now,
+  // so the player can defer the debate cleanly without collapsing (the
+  // collapse was the only exit, and it required a deliberate wrong
+  // answer). The Support stage keeps three evidence options.
+  const int count=stage==DebateStage::Position?4:3;
   if(nav!=0) selection=(selection+nav+count)%count;
   if(!confirm) return DebateOutcome::Open;
   if(stage==DebateStage::Position) {
+   if(selection==3) { closedAt=clock; close(); return DebateOutcome::Closed; }
    position=selection; selection=0; stage=DebateStage::Support; requireRelease(); return DebateOutcome::Open;
   }
   support=selection;
@@ -87,6 +94,7 @@ struct Debate {
   }
   out+="The debate teams ask. Make your argument:\n";
   for(int i=0;i<3;i++) out+=std::string(i==selection?"> ":"  ")+positions[static_cast<std::size_t>(i)]+"\n";
+  out+=std::string(selection==3?"> ":"  ")+"Not now\n";
   out+="Left stick up/down: choose | Cross/R1: argue it.";
   return out;
  }

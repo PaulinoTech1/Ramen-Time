@@ -114,8 +114,10 @@ int main() {
  require(sitin.endings[21]==4 && (sitinProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Shellguard)))!=0,"ordering four ajitama grants Shellguard Shoyu");
  // --- RTQUEST v2 roundtrip, corruption, v1 migration ---
  QuestLog saved; saved.discover(7); saved.activate(7); saved.choices[7]=1; saved.marks[4]=2; saved.chosenAt[7]=4; saved.unlockAchievement(2);
+ // Phase 10 (save persistence): the Phase 6/8/9 chain bytes round-trip too.
+ saved.marks[13]=2; saved.marks[15]=3; saved.marks[23]=6;
  const std::string record=saveQuests(saved);
- QuestLog restored; require(loadQuests(record,restored) && restored.choices[7]==1 && restored.marks[4]==2 && restored.chosenAt[7]==4 && (restored.achievements&(1u<<2))!=0,"RTQUEST 2 roundtrip keeps choices, marks, chosenAt, achievements");
+ QuestLog restored; require(loadQuests(record,restored) && restored.choices[7]==1 && restored.marks[4]==2 && restored.chosenAt[7]==4 && (restored.achievements&(1u<<2))!=0 && restored.marks[13]==2 && restored.marks[15]==3 && restored.marks[23]==6,"RTQUEST 2 roundtrip keeps choices, marks (incl. the 2:13 AM, restaurant, and competition chains), chosenAt, achievements");
  std::string corrupt=record; corrupt[corrupt.size()-1]=corrupt.back()=='0'?'1':'0';
  require(!loadQuests(corrupt,restored),"corrupted RTQUEST 2 rejected transactionally");
  require(!loadQuests("RTQUEST 3 0\n0",restored),"wrong-version quest records rejected");

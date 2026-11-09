@@ -33,11 +33,12 @@ lifecycle, audio, haptics, UI.
 | Cooking + counter + save | HOST_TESTED | cooking_tests (first bowl, heat boundaries, RTCOOK, no double XP; Phase 2 roles, input isolation, shared heat, disconnect handoff, no duplicate XP) |
 | Perfect Pressure + pressure broth | HOST_TESTED | pressure_challenge_tests (quality model, modal, Session challenge success/retry/dodge; Phase 4 broth grant, wider heat band, pressure-bowl cook, 6-bit RTCOOK mask) |
 | First customer quest + RTCUST | HOST_TESTED | customer_tests (order, clarification, serve evaluation, RTCUST, Session Talk/cook/serve flow, no duplicate service XP) |
-| Great Ramen Debate (Phase 5) | HOST_TESTED | debate_tests (76 checks: modal nav/position/support, correct-support bijection, collapse + deferral + retry, all three endings, Dialectic granted once, Session 7-visit flow) |
+| Great Ramen Debate (Phase 5) | HOST_TESTED | debate_tests (101 checks: modal nav/position/support, correct-support bijection, collapse + deferral + retry, all three endings, Dialectic granted once, Session 7-visit flow; Phase 10 adds Not now as a fourth Position option, a clean deferral) |
 | The Ramen That Saved the Restaurant (Phase 6) | HOST_TESTED | restaurant_quest_tests (102 checks: modal chain, Recovery gate, Closure, deferral, event-gating, Session cooking-records-entry flow) |
 | First competition, the Last Bowl (Phase 8) | HOST_TESTED | competition_tests (162 checks: judging math, engineer bowl loses, modal chain, praise gate, re-cook, event-gating, Session cooking-judges-entry flow) |
 | Super Bowl Ramen Festival (Phase 9) | HOST_TESTED | festival_tests (59 checks: hub, tasting, chicken and director, amateur competition, Session cooking-judges-entry flow) |
-| The shop at 2:13 AM (Phase 9, Part XVIII) | HOST_TESTED | late_night_tests (72 checks: clock gate 133-180, modal chain, wrong-hour not-here, storyStep integration, event-gating, Session clock-shop-bowl-branch flow) |
+| The shop at 2:13 AM (Phase 9, Part XVIII) | HOST_TESTED | late_night_tests (74 checks: clock gate 133-180, modal chain, wrong-hour not-here (the not-here confirm leaves), storyStep integration, event-gating, Session clock-shop-bowl-branch flow) |
+| Phase 10 validation (Polish) | HOST_TESTED | debate_tests + story_tests (debate Not now +25 checks; RTQUEST marks[13]/[15]/[23] round-trip); audit doc docs/qa/phase10-validation.md |
 | Cross-system rewards (Phase 9, Part XXII) | HOST_TESTED | festival_tests (Chashu Emperor defeat grants emperor_chashu, ingredient 28, idempotent; Tonkotsu Titan does not grant it) |
 | Phase-one fireballs + checkpoint save | HOST_TESTED | fireball_tests (10014 checks: weighted target choice, steering at ages 20/40, 120-tick life, swept collision, RTARENA roundtrip) |
 | Counter menu input + shortcuts | HOST_TESTED | counter_input_tests (17 checks: counter panel navigation, shortcuts, Session counter flow) |
