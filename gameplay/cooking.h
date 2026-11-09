@@ -115,7 +115,7 @@ inline BowlEvaluation evaluateBowl(const std::string& broth,const std::string& n
  return e;
 }
 enum class CookingStage { Broth=0, Noodles=1, Heat=2, Tare=3, Assembly=4, Done=5 };
-enum class CookingOutcome { None=0, Completed=1, Closed=2 };
+enum class CookingOutcome { None=0, Completed=1, Closed=2, Served=3 };
 struct Cooking {
  bool open{};
  CookingStage stage{CookingStage::Broth};
@@ -136,7 +136,10 @@ struct Cooking {
  // Completion (transient): read once by the Session when step() returns
  // Completed, then the modal shows the evaluation until it is closed.
  int completedBroth{-1}; // ingredient index of the finished bowl's broth
+ int completedTare{-1}; // ingredient index of the finished bowl's tare (Phase 3: the serve path reads it)
  bool completedWasHouseLesson{};
+ bool serveOffered{}; // Phase 3: an order is active, so the Done screen offers to serve the bowl
+ std::string orderHint{}; // Phase 3: the active order, shown at the top of the modal (set at openCooking)
  BowlEvaluation evaluation{};
  // Choices, recorded as each stage is left: the cursor is shared across
  // stages, so the finished bowl reads these, never the live cursor.
@@ -180,11 +183,11 @@ struct Cooking {
   else for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { headCook=static_cast<int>(i); break; }
   stage=CookingStage::Broth; cursor=0; oilCursor=0; textureTarget=1;
   temperature=80; doneness=0; scorch=0; peakScorch=0; inBandTicks=0; heatTicks=0; heatParity=0;
-  notice=0; completedBroth=-1; completedWasHouseLesson=false; evaluation=BowlEvaluation{};
+  notice=0; completedBroth=-1; completedTare=-1; completedWasHouseLesson=false; evaluation=BowlEvaluation{};
   chosenBroth=-1; chosenNoodle=-1; chosenTare=-1;
   open=true; requireRelease();
  }
- void close() { open=false; requireRelease(); }
+ void close() { open=false; serveOffered=false; orderHint.clear(); requireRelease(); }
  int selectedBroth() const { return brothOptions.empty()?-1:brothOptions[static_cast<std::size_t>(cursor%static_cast<int>(brothOptions.size()))]; }
  int selectedTare() const { return tareOptions.empty()?-1:tareOptions[static_cast<std::size_t>(cursor%static_cast<int>(tareOptions.size()))]; }
  int selectedTopping() const { return toppingOptions.empty()?-1:toppingOptions[static_cast<std::size_t>(cursor%static_cast<int>(toppingOptions.size()))]; }
@@ -212,6 +215,7 @@ struct Cooking {
   const int broth=chosenBroth;
   const int noodle=chosenNoodle;
   completedBroth=broth;
+  completedTare=chosenTare;
   completedWasHouseLesson=houseLesson && broth==22;
   const auto& brothDef=kIngredients[static_cast<std::size_t>(broth)];
   const auto& noodleDef=kIngredients[static_cast<std::size_t>(noodle)];
@@ -280,7 +284,13 @@ struct Cooking {
    if(isHead && zDirection!=0 && !navHeld[i] && listSize>0) { cursor=(cursor+zDirection+static_cast<int>(listSize))%static_cast<int>(listSize); notice=0; }
    navHeld[i]=std::abs(z)>.3f;
    if(edge) {
-    if(stage==CookingStage::Done) { close(); return CookingOutcome::Closed; }
+    if(stage==CookingStage::Done) {
+     // Phase 3: with an order active, Confirm serves the bowl to the
+     // customer (the Session evaluates it); Dodge keeps it and closes.
+     // Without an order, Confirm just closes, as before.
+     if(serveOffered) { close(); return CookingOutcome::Served; }
+     close(); return CookingOutcome::Closed;
+    }
     if(stage==CookingStage::Heat) continue; // Confirm is the heat hold here, not an advance
     if(!isHead) continue; // selection advances belong to the head cook
     if(stage==CookingStage::Assembly) {
@@ -325,6 +335,7 @@ inline bool loadCooking(const std::string& text,Cooking& destination) {
 inline std::string cookingText(const Cooking& c,unsigned presence) {
  if(!c.open) return "";
  std::string text="COOKING AT THE STEAM LANTERN COUNTER | The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.\n";
+ if(!c.orderHint.empty()) text+="ORDER: "+c.orderHint+"\n";
  if(c.headCook>=0 && c.headCook<4) text+="Head cook: "+playerLabel(static_cast<unsigned>(c.headCook))+" drives the choices. Everyone present holds Confirm to heat the pot.\n";
  if(c.notice==3 && c.headCook>=0 && c.headCook<4) text+="Handoff: "+playerLabel(static_cast<unsigned>(c.headCook))+" takes over the pot.\n";
  auto listLine=[&](const std::vector<int>& options,int cursorIndex,const char* noneLabel=nullptr) {
@@ -369,7 +380,8 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
   text+="YOUR BOWL | "+std::string(e.grade)+" | Overall "+std::to_string(e.overall)+"/100\n";
   text+="Texture "+std::to_string(e.texture)+" | Balance "+std::to_string(e.balance)+" | Temperature "+std::to_string(e.temperature)+" | Composition "+std::to_string(e.composition)+" | Technique "+std::to_string(e.technique)+"\n";
   text+="Bowls cooked: "+std::to_string(c.bowlsCooked)+" | Best score: "+(c.bestScore<0?"none":std::to_string(c.bestScore))+"\n";
-  text+="The cook tastes it, nods once, and writes nothing down. That is high praise here.\nConfirm or Circle: back to the counter.\n";
+  text+="The cook tastes it, nods once, and writes nothing down. That is high praise here.\n";
+  text+=c.serveOffered?"Confirm: serve it to Mabel | Circle: keep it, back to the counter.\n":"Confirm or Circle: back to the counter.\n";
  }
  (void)presence;
  return text;

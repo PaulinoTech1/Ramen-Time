@@ -16,6 +16,7 @@
 #include "mastery.h"
 #include "pressure_challenge.h"
 #include "cooking.h"
+#include "customer.h"
 #include "bowl_builder.h"
 #include "world_clock.h"
 #include "stuggle_brother.h"
@@ -662,6 +663,8 @@ struct Session {
  // Builder and the pressure challenge; its persistent state is the
  // RTCOOK record (see grantCookingRewards).
  Cooking cooking{};
+ Customer customer{}; // Phase 3: Mabel, the morning regular (RTCUST 1)
+ int lastCookedBroth{-1}, lastCookedTare{-1}; // Phase 3: snapshot of the last finished bowl, taken on Completed before grantCookingRewards clears it; the serve path reads it
  void applyBuilds() { for(unsigned i=0;i<4;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); }
  // Drain the arena's accumulated mastery XP grants into this Session's
  // mastery state, then re-apply builds if any tier changed (a tier-up
@@ -920,7 +923,7 @@ struct Session {
  bool openSoy() {
   if(builder.open) return false;
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
-  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen) return false;
+  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open) return false;
   progress.open(); return true;
  }
  // The Bowl Builder opens from the counter, like the soy shop, and is
@@ -929,7 +932,7 @@ struct Session {
  bool openBowlBuilder() {
   if(progress.shopOpen) return false;
   if(builder.open) { builder.close(); meal.requireRelease(); return true; }
-  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen) return false;
+  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open) return false;
   builder.openBuilder(); return true;
  }
  bool fortuneBlocking() const { return fortune.blocking() && opening.stage!=OpeningStage::OutsideMarket; }
@@ -963,26 +966,27 @@ struct Session {
   if(!counterAllowed()) return "Finish the fight first.";
   if(story.active) return "Close the story dialogue first.";
   if(cat.menuOpen) return "Close the cat menu first.";
+  if(customer.open) return "Close the customer chat first.";
   if(winter.modalActive()) return "Close the winter event first.";
   if(chats.active()) return "Close the chat first.";
   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return "A story moment is waiting at the counter.";
   return "";
  }
- bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); world.enter(presence); } return true; }
- bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen)) return false; world=candidate; return true; }
+ bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
+ bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
  bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&15u); if(opened) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } return opened; }
  void beginWorldRestore() { world=DistrictWorld{}; }
  void beginWeatherRestore() { weather=Weather{}; }
  void beginCatRestore() { cat=MarketCat{}; }
- bool openCat() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !meal.counterOpen || !counterAllowed()) return false; if(cat.menuOpen) { cat.close(); meal.requireRelease(); story.requireRelease(); return true; } return cat.open(story); }
+ bool openCat() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || customer.open || !meal.counterOpen || !counterAllowed()) return false; if(cat.menuOpen) { cat.close(); meal.requireRelease(); story.requireRelease(); return true; } return cat.open(story); }
  // Rest until morning (Susano M8): the Session-level rest path. Only at
  // the ramen counter, never during a boss encounter, never with a modal
  // open. Advances the Domain day and the WorldClock together by exactly
  // one day (campaign.h restAtCounter); a new day restores the Domain
  // charge when unlocked. On any guard failure nothing moves.
  bool restUntilMorning() {
-  const bool modalOpen=progress.shopOpen || builder.open || challenge.open || cooking.open || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
+  const bool modalOpen=progress.shopOpen || builder.open || challenge.open || cooking.open || customer.open || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
   const bool inBossEncounter=regional.has_value() || !encounterEnded();
   return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
  }
@@ -1088,10 +1092,25 @@ struct Session {
   cooking.bowlsCooked=std::min(100000,cooking.bowlsCooked+1);
   cooking.bestScore=std::max(cooking.bestScore,cooking.evaluation.overall);
   if(firstForBroth) awardXp(presence,kCookingFirstBowlXp,false);
-  cooking.completedBroth=-1; cooking.completedWasHouseLesson=false;
+  cooking.completedBroth=-1; cooking.completedTare=-1; cooking.completedWasHouseLesson=false;
  }
  void beginCookingRestore() { cooking=Cooking{}; }
  bool restoreCooking(const std::string& text) { Cooking c; if(!loadCooking(text,c)) return false; cooking=c; return true; }
+ void beginCustomerRestore() { customer=Customer{}; }
+ bool restoreCustomer(const std::string& text) { Customer c; if(!loadCustomer(text,c)) return false; customer=c; return true; }
+ // Phase 3: serve the last finished bowl to Mabel. The cooking rewards
+ // were already granted on Completed; this path only evaluates the serve
+ // (match + grade), persists the outcome in RTCUST, pays the one-time
+ // first-service XP, and opens the verdict modal. A mismatch or a rough
+ // bowl leaves the order open for another try.
+ void serveCustomerBowl(unsigned presence) {
+  const auto verdict=evaluateServe(lastCookedBroth,lastCookedTare,cooking.evaluation.overall,customer.orderState==2);
+  customer.served=std::min(100000,customer.served+1);
+  const bool firstSatisfied=verdict.satisfied && customer.orderState!=3;
+  if(verdict.satisfied) customer.orderState=3;
+  if(firstSatisfied) awardXp(presence,kCustomerFirstServiceXp,false);
+  customer.verdict=verdict.line; customer.showVerdict=true; customer.openTalk();
+ }
  // The maximum player level (for the Stuggle Brother's high-level line and
  // other level-gated ambient content).
  int maxPlayerLevel() const { int m=1; for(const auto& c:levels) m=std::max(m,c.level); return m; }
@@ -1136,9 +1155,22 @@ struct Session {
    // frame like the Bowl Builder. Completing a bowl grants the one-time
    // first-bowl rewards; closing with dodge abandons the bowl and grants
    // nothing. The counter stays open underneath.
+   // Phase 3: serving (Done-screen Confirm with an order active) hands
+   // the finished bowl to Mabel; the snapshot below is taken before the
+   // cooking rewards clear the completed fields, because the serve path
+   // reads the bowl's broth and tare.
    const auto outcome=cooking.step(in,presence);
-   if(outcome==CookingOutcome::Completed) { grantCookingRewards(presence); applyBuilds(); meal.requireRelease(); }
+   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); applyBuilds(); meal.requireRelease(); }
+   else if(outcome==CookingOutcome::Served) { serveCustomerBowl(presence); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Closed) { meal.requireRelease(); }
+   return;
+  }
+  if(customer.open) {
+   // Phase 3: the customer talk modal consumes the frame like the story
+   // dialogue. It opens from the counter Talk action and from a serve.
+   customer.step(in,presence);
+   meal.requireRelease(); story.requireRelease();
+   if(meal.openTicks<100000) ++meal.openTicks;
    return;
   }
   if(regional.has_value()) { stepRegionalFight(in,presence); return; } // a regional boss fight consumes the frame
@@ -1570,7 +1602,15 @@ struct Session {
    const auto action=meal.step(in,presence);
    if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
    if(action==CounterAction::FightAgain) startHungryFight(presence);
-   if(action==CounterAction::Cook) cooking.openCooking(loadouts,presence,meal.lastActor);
+   if(action==CounterAction::Talk) customer.openTalk();
+   if(action==CounterAction::Cook) {
+    // Phase 3: the cooking modal shows the active order and offers to
+    // serve the finished bowl. The hint is fixed at open: the Talk
+    // action is unreachable while the modal is open.
+    cooking.serveOffered=customer.orderActive();
+    cooking.orderHint=customer.orderHint();
+    cooking.openCooking(loadouts,presence,meal.lastActor);
+   }
    return;
   }
   if(encounterEnded()) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].collect && !in[i].cancel) { openCounter(); return; }

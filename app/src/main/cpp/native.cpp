@@ -722,7 +722,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 }
 // Phase 9 ramen counter. Separate RTMEAL 1 record: RTARENA 2 and RTOPEN 1 are unchanged.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_restaurantText(JNIEnv* env,jobject,jint presence) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=meal.counterOpen?(session.cat.menuOpen?ramen::catText(session.cat,session.story,static_cast<unsigned>(presence)&15u,session.catWeather()):session.story.active?ramen::narrativeText(session.story):ramen::restaurantText(meal,static_cast<unsigned>(presence)&15u)+"\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,static_cast<unsigned>(presence)&15u,session.catWeather())):""; if(meal.counterOpen && !session.cat.menuOpen) { text+="\n"+ramen::hospitalText(session.hospital); text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection); }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=meal.counterOpen?(session.cat.menuOpen?ramen::catText(session.cat,session.story,static_cast<unsigned>(presence)&15u,session.catWeather()):session.customer.open?ramen::customerText(session.customer):session.story.active?ramen::narrativeText(session.story):ramen::restaurantText(meal,static_cast<unsigned>(presence)&15u)+"\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,static_cast<unsigned>(presence)&15u,session.catWeather())):""; if(meal.counterOpen && !session.cat.menuOpen) { text+="\n"+ramen::hospitalText(session.hospital); text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection); }
  }
  return env->NewStringUTF(text.c_str());
 }
@@ -1219,4 +1219,24 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::string text(static_cast<std::size_t>(size),'\0'); env->GetByteArrayRegion(data,0,size,reinterpret_cast<jbyte*>(text.data()));
  if(env->ExceptionCheck()) return false;
  std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreCooking(text);
+}
+// Phase 3 (MAKE WORCESTER PLAYABLE): separate RTCUST 1 record for Mabel's
+// order. No openCustomer JNI: the talk modal opens from the counter's Talk
+// action, and its text rides the counter text (restaurantText branch).
+// IMPLEMENTED_UNVERIFIED: not compiled or run on the Pixel yet.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginCustomerRestore(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); session.beginCustomerRestore();
+}
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveCustomer(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::saveCustomer(session.customer); }
+ jbyteArray data=env->NewByteArray(static_cast<jsize>(text.size()));
+ if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data()));
+ return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreCustomer(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data) return false;
+ const jsize size=env->GetArrayLength(data); if(size<=0 || size>1024) return false;
+ std::string text(static_cast<std::size_t>(size),'\0'); env->GetByteArrayRegion(data,0,size,reinterpret_cast<jbyte*>(text.data()));
+ if(env->ExceptionCheck()) return false;
+ std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreCustomer(text);
 }
