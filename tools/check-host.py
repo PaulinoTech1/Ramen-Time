@@ -36,6 +36,7 @@ def run(suite):
     command = ['cl', '/nologo', '/std:c++20', '/EHsc', '/W4', '/WX', '/O2',
                '/I', str(root), str(root / targets[target]),
                '/Fe:' + str(exe), '/Fo:' + str(build / (name + '.obj'))]
+    if target in ("stream_tests","gl_state_tests"): command[1:1]=["/I", str(root / "tests/fake")]
     try:
         compile_result = subprocess.run(command, cwd=root, capture_output=True, timeout=120)
         log = compile_result.stdout + compile_result.stderr

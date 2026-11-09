@@ -1,0 +1,104 @@
+#pragma once
+#include <GLES3/gl3.h>
+#include <array>
+#include <cstring>
+#include <stdexcept>
+namespace ramen {
+// Three bounded stores. Poll ownership fences once with timeout zero; if the
+// driver is still reading every store, orphan one rather than wait on the CPU.
+struct VertexStream {
+  static constexpr GLsizeiptr capacity = 4 * 1024 * 1024;
+  std::array<GLuint, 3> buffers{};
+  std::array<GLsync, 3> fences{};
+  unsigned current{}, orphans{}, wraps{};
+  GLintptr cursor{};
+  bool enabled{};
+  struct Command {
+    void (*run)(void *, const Command &);
+    void *owner;
+    GLintptr offset;
+    GLsizei count;
+    int kind;
+    float r{}, g{}, b{}, a{}, d{};
+  };
+  std::array<Command, 2048> commands{};
+  size_t commandCount{};
+  std::array<unsigned char, capacity> staging{};
+  void queue(void (*run)(void *, const Command &), void *owner, GLintptr offset, GLsizei count,
+             int kind, float r = 0, float g = 0, float b = 0, float a = 0, float d = 0) {
+    if (commandCount == commands.size())
+      drain();
+    commands[commandCount++] = {run, owner, offset, count, kind, r, g, b, a, d};
+  }
+  void initialize() {
+    buffers = {};
+    fences = {};
+    current = 0;
+    cursor = 0;
+    commandCount = 0;
+    orphans = wraps = 0;
+    glGenBuffers(3, buffers.data());
+    for (auto b : buffers) {
+      glBindBuffer(GL_ARRAY_BUFFER, b);
+      glBufferData(GL_ARRAY_BUFFER, capacity, nullptr, GL_STREAM_DRAW);
+    }
+  }
+  void begin() {
+    unsigned selected = (current + 1) % 3;
+    bool found = false;
+    for (unsigned n = 0; n < 3; n++) {
+      unsigned i = (selected + n) % 3;
+      auto result = fences[i] ? glClientWaitSync(fences[i], 0, 0) : GL_ALREADY_SIGNALED;
+      if (result == GL_WAIT_FAILED)
+        throw std::runtime_error("GL stream fence poll failed");
+      if (result == GL_ALREADY_SIGNALED || result == GL_CONDITION_SATISFIED) {
+        selected = i;
+        found = true;
+        break;
+      }
+    }
+    current = selected;
+    glBindBuffer(GL_ARRAY_BUFFER, buffers[current]);
+    if (!found) {
+      glBufferData(GL_ARRAY_BUFFER, capacity, nullptr, GL_STREAM_DRAW);
+      ++orphans;
+    }
+    if (fences[current]) {
+      glDeleteSync(fences[current]);
+      fences[current] = nullptr;
+    }
+    cursor = 0;
+    commandCount = 0;
+  }
+  GLintptr upload(const void *data, GLsizeiptr bytes) {
+    if (bytes < 0 || bytes > capacity)
+      throw std::runtime_error("GL upload exceeds bounded stream");
+    if (commandCount == commands.size() || cursor + bytes > capacity)
+      drain();
+    const auto offset = cursor;
+    std::memcpy(staging.data() + cursor, data, bytes);
+    cursor = (cursor + bytes + 15) & ~GLintptr(15);
+    return offset;
+  }
+  void draw() {
+    glBindBuffer(GL_ARRAY_BUFFER, buffers[current]);
+    if (cursor)
+      glBufferSubData(GL_ARRAY_BUFFER, 0, cursor, staging.data());
+    for (size_t i = 0; i < commandCount; i++)
+      commands[i].run(commands[i].owner, commands[i]);
+    commandCount = 0;
+  }
+  void drain() {
+    draw();
+    glBindBuffer(GL_ARRAY_BUFFER, buffers[current]);
+    glBufferData(GL_ARRAY_BUFFER, capacity, nullptr, GL_STREAM_DRAW);
+    cursor = 0;
+    ++wraps;
+  }
+  void end() {
+    fences[current] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fences[current])
+      throw std::runtime_error("GL stream fence allocation failed");
+  }
+};
+} // namespace ramen

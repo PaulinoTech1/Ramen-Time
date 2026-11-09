@@ -1,0 +1,2745 @@
+{
+  "schema": 1,
+  "captured_utc": "2026-11-09T10:03:37.453022Z",
+  "scope": "Connected stock Pixel; ordinary-app queries and short triangle smoke tests. No game optimization enabled.",
+  "device": {
+    "model": "Pixel 10 Pro XL",
+    "soc": "Tensor G5",
+    "android": "17",
+    "sdk": 37,
+    "fingerprint": "google/mustang/mustang:17/CP3A.261005.005/16271449:user/release-keys",
+    "kernel": "6.6.127-android15-8-g91d825611104-ab16252310-4k"
+  },
+  "vulkan": {
+    "name": "PowerVR D-Series DXT-48-1536 MC1",
+    "api": "1.4.317",
+    "driver_raw": 6908880,
+    "driver_name": "PowerVR D-Series Vulkan Driver",
+    "driver_info": "25.3@6908880",
+    "vendor_id": 4112,
+    "device_id": 1896223250,
+    "limits": {
+      "maxImageDimension1D": 32768,
+      "maxImageDimension2D": 32768,
+      "maxImageDimension3D": 2048,
+      "maxImageDimensionCube": 32768,
+      "maxImageArrayLayers": 2048,
+      "maxTexelBufferElements": 65536,
+      "maxUniformBufferRange": 134217728,
+      "maxStorageBufferRange": 134217728,
+      "maxPushConstantsSize": 256,
+      "maxMemoryAllocationCount": 4294967295,
+      "maxSamplerAllocationCount": 4294967295,
+      "bufferImageGranularity": 1,
+      "sparseAddressSpaceSize": 137438953472,
+      "maxBoundDescriptorSets": 32,
+      "maxPerStageDescriptorSamplers": 4294967295,
+      "maxPerStageDescriptorUniformBuffers": 4294967295,
+      "maxPerStageDescriptorStorageBuffers": 4294967295,
+      "maxPerStageDescriptorSampledImages": 4294967295,
+      "maxPerStageDescriptorStorageImages": 4294967295,
+      "maxPerStageDescriptorInputAttachments": 4294967295,
+      "maxPerStageResources": 4294967295,
+      "maxDescriptorSetSamplers": 4294967295,
+      "maxDescriptorSetUniformBuffers": 4294967295,
+      "maxDescriptorSetUniformBuffersDynamic": 4294967295,
+      "maxDescriptorSetStorageBuffers": 4294967295,
+      "maxDescriptorSetStorageBuffersDynamic": 4294967295,
+      "maxDescriptorSetSampledImages": 4294967295,
+      "maxDescriptorSetStorageImages": 4294967295,
+      "maxDescriptorSetInputAttachments": 4294967295,
+      "maxVertexInputAttributes": 16,
+      "maxVertexInputBindings": 16,
+      "maxVertexInputAttributeOffset": 65535,
+      "maxVertexInputBindingStride": 2147483648,
+      "maxVertexOutputComponents": 128,
+      "maxTessellationGenerationLevel": 64,
+      "maxTessellationPatchSize": 32,
+      "maxTessellationControlPerVertexInputComponents": 128,
+      "maxTessellationControlPerVertexOutputComponents": 128,
+      "maxTessellationControlPerPatchOutputComponents": 120,
+      "maxTessellationControlTotalOutputComponents": 4096,
+      "maxTessellationEvaluationInputComponents": 128,
+      "maxTessellationEvaluationOutputComponents": 128,
+      "maxGeometryShaderInvocations": 32,
+      "maxGeometryInputComponents": 128,
+      "maxGeometryOutputComponents": 128,
+      "maxGeometryOutputVertices": 256,
+      "maxGeometryTotalOutputComponents": 1024,
+      "maxFragmentInputComponents": 128,
+      "maxFragmentOutputAttachments": 8,
+      "maxFragmentDualSrcAttachments": 8,
+      "maxFragmentCombinedOutputResources": 4294967295,
+      "maxComputeSharedMemorySize": 32768,
+      "maxComputeWorkGroupCount_0": 65536,
+      "maxComputeWorkGroupCount_1": 65536,
+      "maxComputeWorkGroupCount_2": 65536,
+      "maxComputeWorkGroupInvocations": 1024,
+      "maxComputeWorkGroupSize_0": 1024,
+      "maxComputeWorkGroupSize_1": 1024,
+      "maxComputeWorkGroupSize_2": 64,
+      "subPixelPrecisionBits": 8,
+      "subTexelPrecisionBits": 8,
+      "mipmapPrecisionBits": 8,
+      "maxDrawIndexedIndexValue": 4294967295,
+      "maxDrawIndirectCount": 2147483648,
+      "maxSamplerLodBias": 15,
+      "maxSamplerAnisotropy": 16,
+      "maxViewports": 16,
+      "maxViewportDimensions_0": 32768,
+      "maxViewportDimensions_1": 32768,
+      "viewportBoundsRange_0": -65536,
+      "viewportBoundsRange_1": 65536,
+      "viewportSubPixelBits": 0,
+      "minMemoryMapAlignment": 4096,
+      "minTexelBufferOffsetAlignment": 16,
+      "minUniformBufferOffsetAlignment": 4,
+      "minStorageBufferOffsetAlignment": 4,
+      "minTexelOffset": -8,
+      "maxTexelOffset": 7,
+      "minTexelGatherOffset": -8,
+      "maxTexelGatherOffset": 7,
+      "minInterpolationOffset": -0.5,
+      "maxInterpolationOffset": 0.5,
+      "subPixelInterpolationOffsetBits": 4,
+      "maxFramebufferWidth": 32768,
+      "maxFramebufferHeight": 32768,
+      "maxFramebufferLayers": 256,
+      "framebufferColorSampleCounts": 15,
+      "framebufferDepthSampleCounts": 15,
+      "framebufferStencilSampleCounts": 15,
+      "framebufferNoAttachmentsSampleCounts": 15,
+      "maxColorAttachments": 8,
+      "sampledImageColorSampleCounts": 15,
+      "sampledImageIntegerSampleCounts": 15,
+      "sampledImageDepthSampleCounts": 15,
+      "sampledImageStencilSampleCounts": 15,
+      "storageImageSampleCounts": 15,
+      "maxSampleMaskWords": 1,
+      "timestampComputeAndGraphics": 1,
+      "timestampPeriod": 26.0416660309,
+      "maxClipDistances": 8,
+      "maxCullDistances": 8,
+      "maxCombinedClipAndCullDistances": 8,
+      "discreteQueuePriorities": 2,
+      "pointSizeRange_0": 1,
+      "pointSizeRange_1": 511,
+      "lineWidthRange_0": 0.0625,
+      "lineWidthRange_1": 16,
+      "pointSizeGranularity": 0.0625,
+      "lineWidthGranularity": 0.0625,
+      "strictLines": 1,
+      "standardSampleLocations": 1,
+      "optimalBufferCopyOffsetAlignment": 4,
+      "optimalBufferCopyRowPitchAlignment": 4,
+      "nonCoherentAtomSize": 1
+    },
+    "queues": [
+      {
+        "flags": 31,
+        "count": 2,
+        "timestamp_bits": 64
+      }
+    ],
+    "memory_heaps": [
+      {
+        "bytes": 15819546624,
+        "flags": 1
+      },
+      {
+        "bytes": 524288000,
+        "flags": 1
+      }
+    ],
+    "memory_types": [
+      {
+        "heap": 0,
+        "flags": 1
+      },
+      {
+        "heap": 0,
+        "flags": 7
+      },
+      {
+        "heap": 0,
+        "flags": 11
+      },
+      {
+        "heap": 0,
+        "flags": 17
+      },
+      {
+        "heap": 1,
+        "flags": 33
+      }
+    ]
+  },
+  "extensions": [
+    "VK_ANDROID_external_format_resolve",
+    "VK_ANDROID_external_memory_android_hardware_buffer",
+    "VK_EXT_4444_formats",
+    "VK_EXT_attachment_feedback_loop_dynamic_state",
+    "VK_EXT_attachment_feedback_loop_layout",
+    "VK_EXT_blend_operation_advanced",
+    "VK_EXT_border_color_swizzle",
+    "VK_EXT_buffer_device_address",
+    "VK_EXT_calibrated_timestamps",
+    "VK_EXT_color_write_enable",
+    "VK_EXT_conditional_rendering",
+    "VK_EXT_custom_border_color",
+    "VK_EXT_debug_marker",
+    "VK_EXT_depth_clamp_zero_one",
+    "VK_EXT_depth_clip_control",
+    "VK_EXT_depth_clip_enable",
+    "VK_EXT_descriptor_buffer",
+    "VK_EXT_descriptor_indexing",
+    "VK_EXT_device_address_binding_report",
+    "VK_EXT_device_memory_report",
+    "VK_EXT_extended_dynamic_state",
+    "VK_EXT_extended_dynamic_state2",
+    "VK_EXT_extended_dynamic_state3",
+    "VK_EXT_external_memory_acquire_unmodified",
+    "VK_EXT_external_memory_dma_buf",
+    "VK_EXT_frame_boundary",
+    "VK_EXT_global_priority",
+    "VK_EXT_global_priority_query",
+    "VK_EXT_graphics_pipeline_library",
+    "VK_EXT_hdr_metadata",
+    "VK_EXT_host_image_copy",
+    "VK_EXT_host_query_reset",
+    "VK_EXT_image_2d_view_of_3d",
+    "VK_EXT_image_compression_control",
+    "VK_EXT_image_compression_control_swapchain",
+    "VK_EXT_image_drm_format_modifier",
+    "VK_EXT_image_robustness",
+    "VK_EXT_index_type_uint8",
+    "VK_EXT_inline_uniform_block",
+    "VK_EXT_legacy_dithering",
+    "VK_EXT_line_rasterization",
+    "VK_EXT_load_store_op_none",
+    "VK_EXT_multisampled_render_to_single_sampled",
+    "VK_EXT_non_seamless_cube_map",
+    "VK_EXT_physical_device_drm",
+    "VK_EXT_pipeline_creation_cache_control",
+    "VK_EXT_pipeline_creation_feedback",
+    "VK_EXT_pipeline_protected_access",
+    "VK_EXT_pipeline_robustness",
+    "VK_EXT_present_mode_fifo_latest_ready",
+    "VK_EXT_present_timing",
+    "VK_EXT_primitive_topology_list_restart",
+    "VK_EXT_primitives_generated_query",
+    "VK_EXT_private_data",
+    "VK_EXT_provoking_vertex",
+    "VK_EXT_queue_family_foreign",
+    "VK_EXT_robustness2",
+    "VK_EXT_scalar_block_layout",
+    "VK_EXT_separate_stencil_usage",
+    "VK_EXT_shader_demote_to_helper_invocation",
+    "VK_EXT_shader_image_atomic_int64",
+    "VK_EXT_shader_replicated_composites",
+    "VK_EXT_shader_subgroup_vote",
+    "VK_EXT_shader_tile_image",
+    "VK_EXT_subgroup_size_control",
+    "VK_EXT_subpass_merge_feedback",
+    "VK_EXT_swapchain_maintenance1",
+    "VK_EXT_texel_buffer_alignment",
+    "VK_EXT_texture_compression_astc_hdr",
+    "VK_EXT_tooling_info",
+    "VK_EXT_transform_feedback",
+    "VK_EXT_vertex_attribute_divisor",
+    "VK_EXT_vertex_input_dynamic_state",
+    "VK_GOOGLE_display_timing",
+    "VK_IMG_relaxed_line_rasterization",
+    "VK_KHR_16bit_storage",
+    "VK_KHR_8bit_storage",
+    "VK_KHR_bind_memory2",
+    "VK_KHR_buffer_device_address",
+    "VK_KHR_calibrated_timestamps",
+    "VK_KHR_compute_shader_derivatives",
+    "VK_KHR_cooperative_matrix",
+    "VK_KHR_copy_commands2",
+    "VK_KHR_create_renderpass2",
+    "VK_KHR_dedicated_allocation",
+    "VK_KHR_depth_clamp_zero_one",
+    "VK_KHR_depth_stencil_resolve",
+    "VK_KHR_descriptor_update_template",
+    "VK_KHR_device_group",
+    "VK_KHR_draw_indirect_count",
+    "VK_KHR_driver_properties",
+    "VK_KHR_dynamic_rendering",
+    "VK_KHR_dynamic_rendering_local_read",
+    "VK_KHR_external_fence",
+    "VK_KHR_external_fence_fd",
+    "VK_KHR_external_memory",
+    "VK_KHR_external_memory_fd",
+    "VK_KHR_external_semaphore",
+    "VK_KHR_external_semaphore_fd",
+    "VK_KHR_format_feature_flags2",
+    "VK_KHR_fragment_shading_rate",
+    "VK_KHR_get_memory_requirements2",
+    "VK_KHR_global_priority",
+    "VK_KHR_image_format_list",
+    "VK_KHR_imageless_framebuffer",
+    "VK_KHR_incremental_present",
+    "VK_KHR_index_type_uint8",
+    "VK_KHR_line_rasterization",
+    "VK_KHR_load_store_op_none",
+    "VK_KHR_maintenance1",
+    "VK_KHR_maintenance2",
+    "VK_KHR_maintenance3",
+    "VK_KHR_maintenance4",
+    "VK_KHR_maintenance5",
+    "VK_KHR_maintenance6",
+    "VK_KHR_maintenance7",
+    "VK_KHR_maintenance8",
+    "VK_KHR_maintenance9",
+    "VK_KHR_map_memory2",
+    "VK_KHR_multiview",
+    "VK_KHR_pipeline_binary",
+    "VK_KHR_pipeline_library",
+    "VK_KHR_present_id",
+    "VK_KHR_present_id2",
+    "VK_KHR_present_wait2",
+    "VK_KHR_push_descriptor",
+    "VK_KHR_relaxed_block_layout",
+    "VK_KHR_robustness2",
+    "VK_KHR_sampler_mirror_clamp_to_edge",
+    "VK_KHR_sampler_ycbcr_conversion",
+    "VK_KHR_separate_depth_stencil_layouts",
+    "VK_KHR_shader_atomic_int64",
+    "VK_KHR_shader_clock",
+    "VK_KHR_shader_draw_parameters",
+    "VK_KHR_shader_expect_assume",
+    "VK_KHR_shader_float16_int8",
+    "VK_KHR_shader_float_controls",
+    "VK_KHR_shader_float_controls2",
+    "VK_KHR_shader_integer_dot_product",
+    "VK_KHR_shader_maximal_reconvergence",
+    "VK_KHR_shader_non_semantic_info",
+    "VK_KHR_shader_quad_control",
+    "VK_KHR_shader_relaxed_extended_instruction",
+    "VK_KHR_shader_subgroup_extended_types",
+    "VK_KHR_shader_subgroup_rotate",
+    "VK_KHR_shader_subgroup_uniform_control_flow",
+    "VK_KHR_shader_terminate_invocation",
+    "VK_KHR_shared_presentable_image",
+    "VK_KHR_spirv_1_4",
+    "VK_KHR_storage_buffer_storage_class",
+    "VK_KHR_swapchain",
+    "VK_KHR_swapchain_maintenance1",
+    "VK_KHR_swapchain_mutable_format",
+    "VK_KHR_synchronization2",
+    "VK_KHR_timeline_semaphore",
+    "VK_KHR_uniform_buffer_standard_layout",
+    "VK_KHR_variable_pointers",
+    "VK_KHR_vertex_attribute_divisor",
+    "VK_KHR_vulkan_memory_model",
+    "VK_KHR_workgroup_memory_explicit_layout",
+    "VK_KHR_zero_initialize_workgroup_memory"
+  ],
+  "features": {
+    "shaderFloat16": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "shaderInt8": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "drawIndirectCount": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "descriptorIndexing": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "bufferDeviceAddress": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "timelineSemaphore": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "synchronization2": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "dynamicRendering": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "dynamicRenderingLocalRead": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "pipelineStatisticsQuery": {
+      "classification": "Unsupported by the current driver",
+      "reported_support": false,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "sparseBinding": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "multiDrawIndirect": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "fragment_shading_rate_pipeline": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "fragment_shading_rate_primitive": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "fragment_shading_rate_attachment": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "subpass_merge_feedback": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "GPU_timestamp_render_pass": {
+      "classification": "Verified and functional",
+      "reported_support": true,
+      "evidence": "120 offscreen draws with VkQueryPool timestamps and pixel readback"
+    },
+    "FIFO_presentation": {
+      "classification": "Verified and functional",
+      "reported_support": true,
+      "evidence": "onscreen swapchain submissions and captured triangle"
+    },
+    "GOOGLE_display_timing": {
+      "classification": "Verified and functional",
+      "reported_support": true,
+      "evidence": "vkGetPastPresentationTimingGOOGLE returned actual presentation timestamps"
+    },
+    "ASTC_4x4_sampled_image": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "ASTC_6x6_sampled_image": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "ASTC_8x8_sampled_image": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "lazy_memory_type": {
+      "classification": "Advertised but not tested",
+      "reported_support": true,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "memory_budget_extension": {
+      "classification": "Unsupported by the current driver",
+      "reported_support": false,
+      "evidence": "ordinary-app Vulkan physical-device query"
+    },
+    "TPU_inference": {
+      "classification": "Unknown pending investigation",
+      "reported_support": null,
+      "evidence": "No LiteRT-LM runtime or model execution in this diagnostic"
+    },
+    "thermal_status": {
+      "classification": "Verified and functional",
+      "reported_support": true,
+      "evidence": "Android PowerManager current status and listener"
+    },
+    "thermal_headroom": {
+      "classification": "Verified and functional",
+      "reported_support": true,
+      "evidence": "Android PowerManager, rate limited to one query per 10 seconds"
+    },
+    "performance_hint_session": {
+      "classification": "Unknown pending investigation",
+      "service_present": true,
+      "evidence": "Service lookup only; no hint session performance experiment"
+    },
+    "CPU_cache_sysfs": {
+      "classification": "Unknown pending investigation",
+      "evidence": "Paths unavailable to app; errors retained in raw report. Not proof privileged access would expose them."
+    }
+  },
+  "core_feature_inventory": {
+    "base": {
+      "robustBufferAccess": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "fullDrawIndexUint32": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "imageCubeArray": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "independentBlend": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "geometryShader": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "tessellationShader": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "sampleRateShading": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "dualSrcBlend": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "logicOp": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "multiDrawIndirect": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "drawIndirectFirstInstance": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "depthClamp": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "depthBiasClamp": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "fillModeNonSolid": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "depthBounds": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "wideLines": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "largePoints": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "alphaToOne": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "multiViewport": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "samplerAnisotropy": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "textureCompressionETC2": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "textureCompressionASTC_LDR": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "textureCompressionBC": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "occlusionQueryPrecise": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "pipelineStatisticsQuery": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "vertexPipelineStoresAndAtomics": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "fragmentStoresAndAtomics": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderTessellationAndGeometryPointSize": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderImageGatherExtended": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderStorageImageExtendedFormats": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderStorageImageMultisample": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderStorageImageReadWithoutFormat": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderStorageImageWriteWithoutFormat": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderUniformBufferArrayDynamicIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderSampledImageArrayDynamicIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderStorageBufferArrayDynamicIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderStorageImageArrayDynamicIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderClipDistance": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderCullDistance": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderFloat64": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "shaderInt64": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderInt16": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderResourceResidency": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "shaderResourceMinLod": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "sparseBinding": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "sparseResidencyBuffer": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "sparseResidencyImage2D": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "sparseResidencyImage3D": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "sparseResidency2Samples": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "sparseResidency4Samples": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "sparseResidency8Samples": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "sparseResidency16Samples": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "sparseResidencyAliased": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "variableMultisampleRate": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "inheritedQueries": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      }
+    },
+    "core11": {
+      "storageBuffer16BitAccess": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "uniformAndStorageBuffer16BitAccess": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "storagePushConstant16": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "storageInputOutput16": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "multiview": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "multiviewGeometryShader": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "multiviewTessellationShader": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "variablePointersStorageBuffer": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "variablePointers": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "protectedMemory": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "samplerYcbcrConversion": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderDrawParameters": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      }
+    },
+    "core12": {
+      "samplerMirrorClampToEdge": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "drawIndirectCount": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "storageBuffer8BitAccess": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "uniformAndStorageBuffer8BitAccess": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "storagePushConstant8": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderBufferInt64Atomics": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderSharedInt64Atomics": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderFloat16": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderInt8": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "descriptorIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderInputAttachmentArrayDynamicIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderUniformTexelBufferArrayDynamicIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderStorageTexelBufferArrayDynamicIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderUniformBufferArrayNonUniformIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderSampledImageArrayNonUniformIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderStorageBufferArrayNonUniformIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderStorageImageArrayNonUniformIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderInputAttachmentArrayNonUniformIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderUniformTexelBufferArrayNonUniformIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderStorageTexelBufferArrayNonUniformIndexing": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "descriptorBindingUniformBufferUpdateAfterBind": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "descriptorBindingSampledImageUpdateAfterBind": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "descriptorBindingStorageImageUpdateAfterBind": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "descriptorBindingStorageBufferUpdateAfterBind": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "descriptorBindingUniformTexelBufferUpdateAfterBind": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "descriptorBindingStorageTexelBufferUpdateAfterBind": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "descriptorBindingUpdateUnusedWhilePending": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "descriptorBindingPartiallyBound": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "descriptorBindingVariableDescriptorCount": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "runtimeDescriptorArray": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "samplerFilterMinmax": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "scalarBlockLayout": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "imagelessFramebuffer": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "uniformBufferStandardLayout": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderSubgroupExtendedTypes": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "separateDepthStencilLayouts": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "hostQueryReset": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "timelineSemaphore": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "bufferDeviceAddress": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "bufferDeviceAddressCaptureReplay": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "bufferDeviceAddressMultiDevice": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "vulkanMemoryModel": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "vulkanMemoryModelDeviceScope": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "vulkanMemoryModelAvailabilityVisibilityChains": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderOutputViewportIndex": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "shaderOutputLayer": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "subgroupBroadcastDynamicId": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      }
+    },
+    "core13": {
+      "robustImageAccess": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "inlineUniformBlock": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "descriptorBindingInlineUniformBlockUpdateAfterBind": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "pipelineCreationCacheControl": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "privateData": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderDemoteToHelperInvocation": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderTerminateInvocation": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "subgroupSizeControl": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "computeFullSubgroups": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "synchronization2": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "textureCompressionASTC_HDR": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderZeroInitializeWorkgroupMemory": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "dynamicRendering": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderIntegerDotProduct": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "maintenance4": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      }
+    },
+    "core14": {
+      "globalPriorityQuery": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderSubgroupRotate": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderSubgroupRotateClustered": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderFloatControls2": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "shaderExpectAssume": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "rectangularLines": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "bresenhamLines": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "smoothLines": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "stippledRectangularLines": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "stippledBresenhamLines": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "stippledSmoothLines": {
+        "supported": false,
+        "classification": "Unsupported by the current driver"
+      },
+      "vertexAttributeInstanceRateDivisor": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "vertexAttributeInstanceRateZeroDivisor": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "indexTypeUint8": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "dynamicRenderingLocalRead": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "maintenance5": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "maintenance6": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "pipelineProtectedAccess": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "pipelineRobustness": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "hostImageCopy": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "pushDescriptor": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      }
+    },
+    "fragment_shading_rate": {
+      "pipeline": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "primitive": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      },
+      "attachment": {
+        "supported": true,
+        "classification": "Advertised but not tested"
+      }
+    }
+  },
+  "format_inventory": [
+    {
+      "name": "VK_FORMAT_R4G4B4A4_UNORM_PACK16",
+      "id": 2,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_B4G4R4A4_UNORM_PACK16",
+      "id": 3,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R5G6B5_UNORM_PACK16",
+      "id": 4,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_B5G6R5_UNORM_PACK16",
+      "id": 5,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R5G5B5A1_UNORM_PACK16",
+      "id": 6,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_B5G5R5A1_UNORM_PACK16",
+      "id": 7,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A1R5G5B5_UNORM_PACK16",
+      "id": 8,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8_UNORM",
+      "id": 9,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8_SNORM",
+      "id": 10,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8_USCALED",
+      "id": 11,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8_SSCALED",
+      "id": 12,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8_UINT",
+      "id": 13,
+      "linear": 1073794177,
+      "optimal": 3221277827,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8_SINT",
+      "id": 14,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8_SRGB",
+      "id": 15,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8G8_UNORM",
+      "id": 16,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8G8_SNORM",
+      "id": 17,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8G8_USCALED",
+      "id": 18,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8G8_SSCALED",
+      "id": 19,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8G8_UINT",
+      "id": 20,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8G8_SINT",
+      "id": 21,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8G8_SRGB",
+      "id": 22,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8_UNORM",
+      "id": 23,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8_SNORM",
+      "id": 24,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8_USCALED",
+      "id": 25,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8_SSCALED",
+      "id": 26,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8_UINT",
+      "id": 27,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8_SINT",
+      "id": 28,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_B8G8R8_UNORM",
+      "id": 30,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_B8G8R8_USCALED",
+      "id": 32,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_B8G8R8_UINT",
+      "id": 34,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_B8G8R8_SINT",
+      "id": 35,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8A8_UNORM",
+      "id": 37,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8A8_SNORM",
+      "id": 38,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8A8_USCALED",
+      "id": 39,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8A8_SSCALED",
+      "id": 40,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8A8_UINT",
+      "id": 41,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8A8_SINT",
+      "id": 42,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R8G8B8A8_SRGB",
+      "id": 43,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_B8G8R8A8_UNORM",
+      "id": 44,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 72,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_B8G8R8A8_SNORM",
+      "id": 45,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 72,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_B8G8R8A8_USCALED",
+      "id": 46,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_B8G8R8A8_SSCALED",
+      "id": 47,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_B8G8R8A8_UINT",
+      "id": 48,
+      "linear": 52353,
+      "optimal": 52353,
+      "buffer": 72,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_B8G8R8A8_SINT",
+      "id": 49,
+      "linear": 52353,
+      "optimal": 52353,
+      "buffer": 72,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_B8G8R8A8_SRGB",
+      "id": 50,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A8B8G8R8_UNORM_PACK32",
+      "id": 51,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A8B8G8R8_SNORM_PACK32",
+      "id": 52,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A8B8G8R8_USCALED_PACK32",
+      "id": 53,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_A8B8G8R8_SSCALED_PACK32",
+      "id": 54,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_A8B8G8R8_UINT_PACK32",
+      "id": 55,
+      "linear": 52353,
+      "optimal": 52353,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A8B8G8R8_SINT_PACK32",
+      "id": 56,
+      "linear": 52353,
+      "optimal": 52353,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A8B8G8R8_SRGB_PACK32",
+      "id": 57,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A2R10G10B10_UNORM_PACK32",
+      "id": 58,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 72,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A2R10G10B10_SNORM_PACK32",
+      "id": 59,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_A2R10G10B10_USCALED_PACK32",
+      "id": 60,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_A2R10G10B10_SSCALED_PACK32",
+      "id": 61,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_A2R10G10B10_UINT_PACK32",
+      "id": 62,
+      "linear": 52353,
+      "optimal": 52353,
+      "buffer": 72,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A2B10G10R10_UNORM_PACK32",
+      "id": 64,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A2B10G10R10_SNORM_PACK32",
+      "id": 65,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_A2B10G10R10_USCALED_PACK32",
+      "id": 66,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_A2B10G10R10_SSCALED_PACK32",
+      "id": 67,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_A2B10G10R10_UINT_PACK32",
+      "id": 68,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16_UNORM",
+      "id": 70,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16_SNORM",
+      "id": 71,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16_USCALED",
+      "id": 72,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R16_SSCALED",
+      "id": 73,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R16_UINT",
+      "id": 74,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16_SINT",
+      "id": 75,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16_SFLOAT",
+      "id": 76,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16_UNORM",
+      "id": 77,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16_SNORM",
+      "id": 78,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 536871000,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16_USCALED",
+      "id": 79,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R16G16_SSCALED",
+      "id": 80,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R16G16_UINT",
+      "id": 81,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16_SINT",
+      "id": 82,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16_SFLOAT",
+      "id": 83,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 536871000,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16_UNORM",
+      "id": 84,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16_SNORM",
+      "id": 85,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 536870976,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16_USCALED",
+      "id": 86,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16_SSCALED",
+      "id": 87,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16_UINT",
+      "id": 88,
+      "linear": 52353,
+      "optimal": 52353,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16_SINT",
+      "id": 89,
+      "linear": 52353,
+      "optimal": 52353,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16_SFLOAT",
+      "id": 90,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 536870976,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16A16_UNORM",
+      "id": 91,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16A16_SNORM",
+      "id": 92,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 536871000,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16A16_USCALED",
+      "id": 93,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16A16_SSCALED",
+      "id": 94,
+      "linear": 0,
+      "optimal": 0,
+      "buffer": 64,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16A16_UINT",
+      "id": 95,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16A16_SINT",
+      "id": 96,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R16G16B16A16_SFLOAT",
+      "id": 97,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 2684354648,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32_UINT",
+      "id": 98,
+      "linear": 52353,
+      "optimal": 2147536007,
+      "buffer": 2147483768,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32_SINT",
+      "id": 99,
+      "linear": 52353,
+      "optimal": 2147536007,
+      "buffer": 2147483768,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32_SFLOAT",
+      "id": 100,
+      "linear": 52609,
+      "optimal": 2147536263,
+      "buffer": 2147483768,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32G32_UINT",
+      "id": 101,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32G32_SINT",
+      "id": 102,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32G32_SFLOAT",
+      "id": 103,
+      "linear": 52609,
+      "optimal": 2147536259,
+      "buffer": 2684354648,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32G32B32_UINT",
+      "id": 104,
+      "linear": 52353,
+      "optimal": 52353,
+      "buffer": 72,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32G32B32_SINT",
+      "id": 105,
+      "linear": 52353,
+      "optimal": 52353,
+      "buffer": 72,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32G32B32_SFLOAT",
+      "id": 106,
+      "linear": 52609,
+      "optimal": 52609,
+      "buffer": 536870984,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32G32B32A32_UINT",
+      "id": 107,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32G32B32A32_SINT",
+      "id": 108,
+      "linear": 52353,
+      "optimal": 2147536003,
+      "buffer": 2147483736,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R32G32B32A32_SFLOAT",
+      "id": 109,
+      "linear": 52609,
+      "optimal": 2147536259,
+      "buffer": 2684354648,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_R64_UINT",
+      "id": 110,
+      "linear": 49158,
+      "optimal": 49158,
+      "buffer": 0,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_R64_SINT",
+      "id": 111,
+      "linear": 49158,
+      "optimal": 49158,
+      "buffer": 0,
+      "sampled_optimal_classification": "Unsupported by the current driver"
+    },
+    {
+      "name": "VK_FORMAT_B10G11R11_UFLOAT_PACK32",
+      "id": 122,
+      "linear": 52609,
+      "optimal": 2147540355,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_E5B9G9R9_UFLOAT_PACK32",
+      "id": 123,
+      "linear": 50177,
+      "optimal": 54273,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_D16_UNORM",
+      "id": 124,
+      "linear": 52737,
+      "optimal": 56833,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_X8_D24_UNORM_PACK32",
+      "id": 125,
+      "linear": 52737,
+      "optimal": 52737,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_D32_SFLOAT",
+      "id": 126,
+      "linear": 52737,
+      "optimal": 52737,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_S8_UINT",
+      "id": 127,
+      "linear": 52737,
+      "optimal": 52737,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_D24_UNORM_S8_UINT",
+      "id": 129,
+      "linear": 52737,
+      "optimal": 52737,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_D32_SFLOAT_S8_UINT",
+      "id": 130,
+      "linear": 52737,
+      "optimal": 52737,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC1_RGB_UNORM_BLOCK",
+      "id": 131,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC1_RGB_SRGB_BLOCK",
+      "id": 132,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC1_RGBA_UNORM_BLOCK",
+      "id": 133,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC1_RGBA_SRGB_BLOCK",
+      "id": 134,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC2_UNORM_BLOCK",
+      "id": 135,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC2_SRGB_BLOCK",
+      "id": 136,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC3_UNORM_BLOCK",
+      "id": 137,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC3_SRGB_BLOCK",
+      "id": 138,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC4_UNORM_BLOCK",
+      "id": 139,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC4_SNORM_BLOCK",
+      "id": 140,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC5_UNORM_BLOCK",
+      "id": 141,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_BC5_SNORM_BLOCK",
+      "id": 142,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK",
+      "id": 147,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK",
+      "id": 148,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ETC2_R8G8B8A1_UNORM_BLOCK",
+      "id": 149,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ETC2_R8G8B8A1_SRGB_BLOCK",
+      "id": 150,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK",
+      "id": 151,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ETC2_R8G8B8A8_SRGB_BLOCK",
+      "id": 152,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_EAC_R11_UNORM_BLOCK",
+      "id": 153,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_EAC_R11_SNORM_BLOCK",
+      "id": 154,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_EAC_R11G11_UNORM_BLOCK",
+      "id": 155,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_EAC_R11G11_SNORM_BLOCK",
+      "id": 156,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_4x4_UNORM_BLOCK",
+      "id": 157,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_4x4_SRGB_BLOCK",
+      "id": 158,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_5x4_UNORM_BLOCK",
+      "id": 159,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_5x4_SRGB_BLOCK",
+      "id": 160,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_5x5_UNORM_BLOCK",
+      "id": 161,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_5x5_SRGB_BLOCK",
+      "id": 162,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_6x5_UNORM_BLOCK",
+      "id": 163,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_6x5_SRGB_BLOCK",
+      "id": 164,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_6x6_UNORM_BLOCK",
+      "id": 165,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_6x6_SRGB_BLOCK",
+      "id": 166,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_8x5_UNORM_BLOCK",
+      "id": 167,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_8x5_SRGB_BLOCK",
+      "id": 168,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_8x6_UNORM_BLOCK",
+      "id": 169,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_8x6_SRGB_BLOCK",
+      "id": 170,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_8x8_UNORM_BLOCK",
+      "id": 171,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_8x8_SRGB_BLOCK",
+      "id": 172,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x5_UNORM_BLOCK",
+      "id": 173,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x5_SRGB_BLOCK",
+      "id": 174,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x6_UNORM_BLOCK",
+      "id": 175,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x6_SRGB_BLOCK",
+      "id": 176,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x8_UNORM_BLOCK",
+      "id": 177,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x8_SRGB_BLOCK",
+      "id": 178,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x10_UNORM_BLOCK",
+      "id": 179,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x10_SRGB_BLOCK",
+      "id": 180,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_12x10_UNORM_BLOCK",
+      "id": 181,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_12x10_SRGB_BLOCK",
+      "id": 182,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_12x12_UNORM_BLOCK",
+      "id": 183,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_12x12_SRGB_BLOCK",
+      "id": 184,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM",
+      "id": 1000156002,
+      "linear": 16433153,
+      "optimal": 16437249,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_G8_B8R8_2PLANE_420_UNORM",
+      "id": 1000156003,
+      "linear": 16433153,
+      "optimal": 16437249,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_G8_B8R8_2PLANE_422_UNORM",
+      "id": 1000156005,
+      "linear": 16433153,
+      "optimal": 16437249,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_G8_B8_R8_3PLANE_444_UNORM",
+      "id": 1000156006,
+      "linear": 16433153,
+      "optimal": 16437249,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16",
+      "id": 1000156013,
+      "linear": 16433153,
+      "optimal": 16437249,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_G8_B8R8_2PLANE_444_UNORM",
+      "id": 1000330000,
+      "linear": 16433153,
+      "optimal": 16437249,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A4R4G4B4_UNORM_PACK16",
+      "id": 1000340000,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A4B4G4R4_UNORM_PACK16",
+      "id": 1000340001,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_4x4_SFLOAT_BLOCK",
+      "id": 1000066000,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_5x4_SFLOAT_BLOCK",
+      "id": 1000066001,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_5x5_SFLOAT_BLOCK",
+      "id": 1000066002,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_6x5_SFLOAT_BLOCK",
+      "id": 1000066003,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_6x6_SFLOAT_BLOCK",
+      "id": 1000066004,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_8x5_SFLOAT_BLOCK",
+      "id": 1000066005,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_8x6_SFLOAT_BLOCK",
+      "id": 1000066006,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_8x8_SFLOAT_BLOCK",
+      "id": 1000066007,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x5_SFLOAT_BLOCK",
+      "id": 1000066008,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x6_SFLOAT_BLOCK",
+      "id": 1000066009,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x8_SFLOAT_BLOCK",
+      "id": 1000066010,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_10x10_SFLOAT_BLOCK",
+      "id": 1000066011,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_12x10_SFLOAT_BLOCK",
+      "id": 1000066012,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_ASTC_12x12_SFLOAT_BLOCK",
+      "id": 1000066013,
+      "linear": 49152,
+      "optimal": 54273,
+      "buffer": 0,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A1B5G5R5_UNORM_PACK16",
+      "id": 1000470000,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 64,
+      "sampled_optimal_classification": "Advertised but not tested"
+    },
+    {
+      "name": "VK_FORMAT_A8_UNORM",
+      "id": 1000470001,
+      "linear": 52609,
+      "optimal": 56705,
+      "buffer": 88,
+      "sampled_optimal_classification": "Advertised but not tested"
+    }
+  ],
+  "cpu_snapshots": [
+    {
+      "cpu": 0,
+      "cpuinfo_max_freq": "2246000",
+      "scaling_cur_freq": "2246000",
+      "capacity": "207",
+      "related_cpus": "0 1"
+    },
+    {
+      "cpu": 1,
+      "cpuinfo_max_freq": "2246000",
+      "scaling_cur_freq": "2246000",
+      "capacity": "207",
+      "related_cpus": "0 1"
+    },
+    {
+      "cpu": 2,
+      "cpuinfo_max_freq": "3052000",
+      "scaling_cur_freq": "3052000",
+      "capacity": "824",
+      "related_cpus": "2 3 4"
+    },
+    {
+      "cpu": 3,
+      "cpuinfo_max_freq": "3052000",
+      "scaling_cur_freq": "3052000",
+      "capacity": "824",
+      "related_cpus": "2 3 4"
+    },
+    {
+      "cpu": 4,
+      "cpuinfo_max_freq": "3052000",
+      "scaling_cur_freq": "3052000",
+      "capacity": "824",
+      "related_cpus": "2 3 4"
+    },
+    {
+      "cpu": 5,
+      "cpuinfo_max_freq": "3052000",
+      "scaling_cur_freq": "1862000",
+      "capacity": "825",
+      "related_cpus": "5 6"
+    },
+    {
+      "cpu": 6,
+      "cpuinfo_max_freq": "3052000",
+      "scaling_cur_freq": "1939000",
+      "capacity": "825",
+      "related_cpus": "5 6"
+    },
+    {
+      "cpu": 7,
+      "cpuinfo_max_freq": "3782000",
+      "scaling_cur_freq": "2592000",
+      "capacity": "1024",
+      "related_cpus": "7"
+    }
+  ],
+  "display_modes": [
+    {
+      "id": 1,
+      "width": 1344,
+      "height": 2992,
+      "refresh_hz": 120.00000762939453
+    },
+    {
+      "id": 2,
+      "width": 1080,
+      "height": 2404,
+      "refresh_hz": 120.00000762939453
+    },
+    {
+      "id": 3,
+      "width": 1344,
+      "height": 2992,
+      "refresh_hz": 60
+    },
+    {
+      "id": 4,
+      "width": 1080,
+      "height": 2404,
+      "refresh_hz": 60
+    }
+  ],
+  "active_display_mode": 2,
+  "memory_snapshot": {
+    "total_bytes": 15819546624,
+    "available_bytes": 4757495808,
+    "low_threshold_bytes": 226492416,
+    "low": false,
+    "java_memory_class_mb": 256,
+    "java_max_bytes": 268435456,
+    "process_pss_kib": 14123
+  },
+  "thermal_status": 0,
+  "offscreen_gpu_ms": {
+    "samples": 110,
+    "mean_ms": 0.4524535874386182,
+    "median_ms": 0.402838531832,
+    "p95_ms": 0.825624979843,
+    "p99_ms": 1.43916663153,
+    "max_ms": 1.56820308671
+  },
+  "onscreen_gpu_ms": {
+    "samples": 290,
+    "mean_ms": 0.8334904609729931,
+    "median_ms": 0.824856750695,
+    "p95_ms": 1.08479164018,
+    "p99_ms": 1.21729163695,
+    "max_ms": 1.76479162358
+  },
+  "onscreen_presentation": {
+    "samples": 297,
+    "mean_ms": 16.668079505050503,
+    "median_ms": 16.668177,
+    "p95_ms": 16.934948,
+    "p99_ms": 17.278177,
+    "max_ms": 17.46573,
+    "missing_id_gaps": 0,
+    "average_fps": 59.9949142129419,
+    "one_percent_low_fps": 57.66207280620896,
+    "jank_over_25ms_percent": 0.0,
+    "definitions": "Nearest-rank P95/P99; 1% low = 1000 / mean slowest ceil(1%) intervals; jank = intervals >25ms; only consecutive IDs."
+  },
+  "ray_tracing": {
+    "enabled": false,
+    "reason": "Removed from project scope by user; no RT implementation planned"
+  },
+  "sustained_60fps_verified": false,
+  "tpu_execution_verified": false,
+  "measurement_limits": [
+    "Five-second triangle only; no improvement comparison.",
+    "GPU timestamp includes queue wait at acquire semaphore in onscreen test; it is not isolated shader time.",
+    "No GPU bandwidth/utilization or energy counter collected.",
+    "Ambient temperature and case state unknown; charging device.",
+    "No 5/15/30/60-minute representative Vulkan workload.",
+    "Process PSS sampled before rendering is not peak usage.",
+    "Memory heaps share system resources and are not an app allocation entitlement."
+  ],
+  "evidence_sha256": {
+    "app.json": "4c521032017707434daefc715a221e44ca2fc7935ad1119b69f1fe24540d50ca",
+    "screen.json": "4a04bb3725e7951fb9b549f89da7f778863e15790223979bd7cb1792f6e841e3"
+  }
+}

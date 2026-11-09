@@ -1,8 +1,8 @@
 // Chef Geno (Pixel feedback, Boss 2026-11-08): losing the opening fight
 // forces the player outside the Market, where Chef Geno greets them
 // (title "Tenka Manmen no Hasha · Ajitama Musō no Shinsen") and tells them
-// to get good by visiting the other ramen shops. The greeting fires once;
-// later defeats still force the player outside but do not repeat it. The
+// to get good by visiting the other ramen shops. The first greeting is saved;
+// later defeats still force the player outside and repeat the guidance. The
 // retry stays available later, from the Market counter.
 #include <iostream>
 #include <string>
@@ -44,10 +44,36 @@ int main() {
   require(s.world.area==AreaId::Market,"the player is outside in the Market");
   require(s.progress.genoGreeted,"the greeting fired");
   require(s.ambientText.find("Chef Geno")!=std::string::npos,"the greeting names Chef Geno");
+  require(s.ambientText.starts_with("You're cooked\n"),"defeat message precedes Geno's guidance");
+  require(s.ambientText.find("explore Worcester")!=std::string::npos && s.ambientText.find("sovereignty over the Sacred Ajitama")!=std::string::npos,"Geno explains exploration, leveling and the Sacred Ajitama");
   require(s.ambientText.find("Tenka Manmen no Hasha")!=std::string::npos,"the greeting shows Geno's title");
   require(s.ambientText.find("Get good")!=std::string::npos,"the greeting tells the player to get good");
  }
- // The greeting fires once: a second opening defeat does not repeat it.
+ // Exploration is usable immediately, even with a counter story queued.
+ {
+  Session s; startOpening(s);
+  s.story.emit(StoryEvent::CounterVisit);
+  const int visits=s.story.visits;
+  loseFight(s);
+  require(s.world.exploring && !s.meal.counterOpen,"defeat handoff cannot be blocked at the counter");
+  require(s.story.visits==visits,"defeat does not consume a queued customer story");
+  const float before=s.world.walkers[0].x;
+  auto in=idle(); in[0].x=1; s.step(in,1);
+  require(s.world.walkers[0].x>before,"a downed combat player can walk in Worcester after defeat");
+  s.world.walkers[0]={kAreas[static_cast<std::size_t>(AreaId::Market)].eastGateX,0};
+  s.world.gateCooldown=0; s.step(idle(),1);
+  in=idle(); in[0].interact=true; s.step(in,1);
+  require(s.world.area!=AreaId::Market,"the defeated party can travel to the rest of Worcester");
+  CampaignProgress restored;
+  require(loadProgress(saveProgress(s.progress),restored) && restored.genoGreeted,"Geno acknowledgement persists without changing the save format");
+ }
+ // An older exploration save that missed the greeting receives it on Continue.
+ {
+  Session s; startOpening(s); s.progress.result=RunResult::Defeat; s.progress.defeats=1;
+  s.world.enter(1); s.step(idle(),1);
+  require(s.progress.genoGreeted && s.ambientText.starts_with("You're cooked\n"),"recover an owed greeting from a restored defeat");
+ }
+ // Defeat guidance remains available on a second attempt.
  {
   Session s; startOpening(s);
   loseFight(s);
@@ -57,7 +83,15 @@ int main() {
   startOpening(s);
   loseFight(s);
   require(s.world.exploring,"the second defeat still forces the player outside");
-  require(s.ambientText.find("Chef Geno")==std::string::npos,"the greeting does not repeat on a second defeat");
+  require(s.ambientText.find("Chef Geno")!=std::string::npos,"Geno repeats the guidance after another loss");
+ }
+ // Existing saves and retries must not require a new campaign to use the handoff.
+ for(const auto kind:{RunKind::Legacy,RunKind::Rematch}) {
+  Session s; startOpening(s); s.progress.kind=kind; s.progress.genoGreeted=true;
+  for(auto& player:s.arena.players) player.health=0;
+  s.step(idle(),1);
+  require(s.world.exploring && s.ambientText.starts_with("You're cooked\n"),"unfinished legacy and retry fights enter Worcester on defeat");
+  require(s.ambientText.find("Sacred Ajitama")!=std::string::npos,"existing saves receive updated Geno guidance");
  }
  // The retry stays available later, from the Market counter.
  {

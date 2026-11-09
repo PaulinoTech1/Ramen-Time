@@ -4,7 +4,7 @@
 namespace ramen {
 inline constexpr const char* kFortunePrediction="You will find a soft soul. One you should befriend.";
 inline constexpr std::array<StoryNode,3> kFortuneScene{{
- {0,"Ramen divination","At the Worcester Public Market entrance, a fictional woman throws ramen onto a washable floor panel. She practices ramen divination, studying the arrangement of noodles.",false},
+ {0,"Ramen divination","At the Worcester Public Market entrance, a woman throws ramen onto a washable floor panel. She practices ramen divination, studying the arrangement of noodles.",false},
  {1,"FORTUNE TELLER",kFortunePrediction,false},
  {2,"A quiet departure","She gathers her bowl and walks away, without explaining the words.",false}
 }};

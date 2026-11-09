@@ -55,7 +55,7 @@ int main() {
   if(serial==10) {
    require(r.progress.stage==5 && r.householdAdopted && r.stray.befriended(0),"autumn adoption belongs to NPC household, not player/Market cat");
    r.progress.talk(); const auto text=winterText(r,world,1);
-   require(text.find(kCatSafetyNotice)!=std::string::npos && text.find("fictional cat-safe ramen")!=std::string::npos && text.find("never their human broth")!=std::string::npos,"adoption scene displays exact safety notice and safe fictional bowl");
+   require(text.find(kCatSafetyNotice)!=std::string::npos && text.find("cat-safe ramen")!=std::string::npos && text.find("never their human broth")!=std::string::npos,"adoption scene displays exact safety notice and safe fictional bowl");
    r.progress.close(); autumn=r;
   }
  }

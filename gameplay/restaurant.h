@@ -156,7 +156,7 @@ inline std::string cookGreeting(const Restaurant& r,unsigned presence) {
  return "COUNTER COOK: Back again! Look at the menu board and tell me what you want. The 508 special is on today.";
 }
 inline std::string restaurantText(const Restaurant& r,unsigned presence) {
- std::string text=std::string(kCounterName)+" (fictional) - prices in noodle tickets | Woostah, MA 01610 | 508-555-RAMN\n"+cookGreeting(r,presence)+"\nMENU:";
+ std::string text=std::string(kCounterName)+" - prices in noodle tickets | Woostah, MA 01610 | 508-555-RAMN\n"+cookGreeting(r,presence)+"\nMENU:";
  for(const auto& f:kMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
  for(unsigned i=0;i<4;i++) {
   if((presence&(1u<<i))==0) continue; const auto& d=r.diners[i];
