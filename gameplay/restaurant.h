@@ -70,9 +70,10 @@ struct Restaurant {
  std::array<Diner,4> diners{};
  bool counterOpen{},fightRewarded{};
  int openTicks{};
+ int lastActor{-1}; // UI only, not persisted: slot of the player whose confirm fired the last counter action (Phase 2: the Cook opener becomes the cooking head cook)
  std::array<bool,4> confirmHeld{},navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
- void open() { counterOpen=true; openTicks=0; requireRelease(); for(auto& d:diners) { d.cursor=0; d.last=MealResult::None; d.lastItem=-1; } }
+ void open() { counterOpen=true; openTicks=0; lastActor=-1; requireRelease(); for(auto& d:diners) { d.cursor=0; d.last=MealResult::None; d.lastItem=-1; } }
  void beginFight() { counterOpen=false; fightRewarded=false; }
  // Called once per active-fight tick (fight not yet won or lost).
  void hungerTick(unsigned presence) {
@@ -112,7 +113,7 @@ struct Restaurant {
    auto& d=diners[i];
    if(direction!=0 && !navHeld[i]) d.cursor=(d.cursor+direction+kCounterActions)%kCounterActions;
    navHeld[i]=std::abs(z)>.3f;
-   if(edge && openTicks>=kCounterMinTicks && result==CounterAction::None) { CounterAction a=CounterAction::None; act(static_cast<int>(i),d.cursor,a); result=a; }
+   if(edge && openTicks>=kCounterMinTicks && result==CounterAction::None) { CounterAction a=CounterAction::None; act(static_cast<int>(i),d.cursor,a); result=a; lastActor=static_cast<int>(i); }
   }
   // Leave and Fight Again close the counter. Cook does not: the cooking
   // modal sits on top of the open counter, like the customer story and

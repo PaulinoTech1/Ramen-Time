@@ -1570,7 +1570,7 @@ struct Session {
    const auto action=meal.step(in,presence);
    if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
    if(action==CounterAction::FightAgain) startHungryFight(presence);
-   if(action==CounterAction::Cook) cooking.openCooking(loadouts,presence);
+   if(action==CounterAction::Cook) cooking.openCooking(loadouts,presence,meal.lastActor);
    return;
   }
   if(encounterEnded()) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].collect && !in[i].cancel) { openCounter(); return; }

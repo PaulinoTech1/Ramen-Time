@@ -140,6 +140,91 @@ int main() {
   require(c.step(dodge,1)==CookingOutcome::Closed,"dodge closes the modal");
   require(!c.open,"the modal is closed");
  }
+ // --- Phase 2: roles, input isolation, shared heat, explicit handoff ---
+ {
+  std::array<PlayerLoadout,4> loads{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+  // Roles: the Cook opener drives; the other player's navigation and confirms are ignored.
+  Cooking c; c.openCooking(loads,3,1); // P2 opened Cook
+  require(c.open && c.headCook==1,"the Cook opener becomes the head cook");
+  require(cookingText(c,3).find("P2 (Theo)")!=std::string::npos,"the modal names the head cook");
+  Cooking fallback; fallback.openCooking(loads,3,3); // opener outside the party
+  require(fallback.headCook==0,"an opener outside the party falls back to the lowest present player");
+  c.step(withDown(0,3),3); c.step(idle(3),3);
+  require(c.cursor==0 && c.stage==CookingStage::Broth,"a non-head-cook cannot move the cursor");
+  c.step(withConfirm(0,3),3); c.step(idle(3),3);
+  require(c.stage==CookingStage::Broth,"a non-head-cook cannot advance a stage");
+  c.step(withConfirm(1,3),3); c.step(idle(3),3);
+  require(c.stage==CookingStage::Noodles && c.chosenBroth==22,"the head cook advances to the noodles");
+  // Simultaneous opposite inputs: P1 down, P2 up, both confirm on one tick.
+  // The cursor follows the head cook only, and the stage advances exactly once.
+  auto clash=idle(3); clash[0].z=1.f; clash[1].z=-1.f; clash[0].interact=true; clash[1].interact=true;
+  c.step(clash,3); c.step(idle(3),3);
+  require(c.cursor==3,"simultaneous navigation follows the head cook only (up from 0 wraps to 3)");
+  require(c.stage==CookingStage::Heat && c.chosenNoodle==19,"simultaneous confirms advance exactly one stage, the head cook's choice");
+  // Shared heat: a helper holding cooks the pot; two holders cook no faster than one.
+  const int before=c.doneness;
+  for(int i=0;i<20;i++) { auto h=idle(3); h[0].interact=true; c.step(h,3); }
+  require(c.doneness==before+20,"a helper holding heat cooks the pot at the same rate");
+  Cooking d; d.openCooking(loads,3,0);
+  pressConfirm(d,3); // broth (release, press, release: the open requireRelease swallows the first press)
+  pressConfirm(d,3); // noodles -> heat
+  require(d.stage==CookingStage::Heat,"the second modal reaches heat");
+  const int dBefore=d.doneness;
+  for(int i=0;i<20;i++) { auto h=idle(3); h[0].interact=true; h[1].interact=true; d.step(h,3); }
+  require(d.doneness==dBefore+20,"two holders heat no faster than one: heating is binary, more controllers never cook better ramen");
+  // Explicit handoff: the head cook disconnects mid-heat, the role passes with a notice.
+  Cooking e; e.openCooking(loads,3,0);
+  pressConfirm(e,3); // broth
+  pressConfirm(e,3); // noodles -> heat
+  require(e.stage==CookingStage::Heat && e.headCook==0,"the handoff modal reaches heat with P1 as head cook");
+  auto gone=idle(2); // P1 gone, P2 present
+  e.step(gone,2);
+  require(e.headCook==1 && e.notice==3,"the head cook disconnecting hands the role to the next present player");
+  require(cookingText(e,2).find("takes over the pot")!=std::string::npos,"the handoff is announced in the modal text");
+  int guard=0;
+  while(e.stage==CookingStage::Heat && guard++<2000) { auto h=idle(2); if(e.temperature<88) h[1].interact=true; e.step(h,2); }
+  require(e.stage==CookingStage::Tare,"the new head cook finishes the heat");
+  e.step(idle(2),2); e.step(withConfirm(1,2),2); e.step(idle(2),2); // tare
+  require(e.stage==CookingStage::Assembly,"the new head cook advances to assembly");
+  e.step(idle(2),2); e.step(withConfirm(1,2),2); e.step(idle(2),2); // finish
+  require(e.stage==CookingStage::Done && e.completedBroth==22,"the handed-off bowl finishes");
+  // A helper disconnecting changes nothing: the head cook keeps the role.
+  Cooking f; f.openCooking(loads,3,0);
+  pressConfirm(f,3); // broth
+  auto helperGone=idle(1); // only P1 present now
+  f.step(helperGone,1);
+  require(f.headCook==0 && f.notice!=3,"a helper disconnecting leaves the head cook in place");
+  f.step(withConfirm(0,1),1); f.step(idle(1),1); // noodles -> heat
+  require(f.stage==CookingStage::Heat,"the solo head cook continues after a helper leaves");
+  // Everyone disconnects: the modal waits, reconnecting resumes it, no softlock.
+  Cooking g; g.openCooking(loads,3,0);
+  pressConfirm(g,3); // broth
+  pressConfirm(g,3); // noodles -> heat
+  for(int i=0;i<10;i++) g.step(idle(0),0);
+  require(g.open && g.stage==CookingStage::Heat,"with nobody present the modal waits instead of softlocking");
+  driveHeat(g,1); // P1 reconnects and finishes the heat alone
+  require(g.stage==CookingStage::Tare,"reconnecting resumes the cook");
+  // Four players: the opener drives, the other three can only heat.
+  Cooking four; four.openCooking(loads,15,2); // P3 opened Cook
+  require(four.headCook==2,"with four players the opener still becomes the head cook");
+  four.step(withConfirm(0,15),15); four.step(idle(15),15);
+  require(four.stage==CookingStage::Broth,"with four players a non-head-cook still cannot advance");
+  four.step(withConfirm(2,15),15); four.step(idle(15),15);
+  require(four.stage==CookingStage::Noodles,"with four players the head cook advances");
+ }
+ // --- Phase 2: no duplicate rewards with two players (Session level) ---
+ {
+  Session s;
+  s.cooking.completedBroth=22; s.cooking.completedWasHouseLesson=true; s.cooking.evaluation.overall=90;
+  s.grantCookingRewards(3);
+  require(s.levels[0].xp==25 && s.levels[1].xp==25,"one first bowl pays both present players once");
+  require(s.levels[2].xp==0 && s.levels[3].xp==0,"absent players earn nothing");
+  require(s.cooking.bowlsCooked==1 && s.cooking.firstCookedMask==1 && s.cooking.bestScore==90,"the first bowl is recorded once");
+  s.cooking.completedBroth=22; s.cooking.completedWasHouseLesson=false; s.cooking.evaluation.overall=80;
+  s.grantCookingRewards(3);
+  require(s.levels[0].xp==25 && s.levels[1].xp==25,"the second bowl with the same broth pays nobody");
+  require(s.cooking.bowlsCooked==2 && s.cooking.bestScore==90,"the second bowl counts but does not beat the best score");
+ }
  // --- Heat boundaries: no doneness below the band, scorch recovers, ruin restarts ---
  {
   std::array<PlayerLoadout,4> loads{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};

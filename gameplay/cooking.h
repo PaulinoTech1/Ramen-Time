@@ -10,6 +10,7 @@
 #include "arena.h"
 #include "ingredients.h"
 #include "loadouts.h"
+#include "players.h"
 namespace ramen {
 // MAKE WORCESTER PLAYABLE Phase 1: the first playable ramen recipe.
 //
@@ -50,8 +51,14 @@ namespace ramen {
 // and no tickets; the counter pantry supplies the pot.
 //
 // The modal consumes the frame like the Bowl Builder and the Perfect
-// Pressure challenge. Any present, connected player can drive it (first
-// confirm edge wins a tick); Phase 2 divides the work between players.
+// Pressure challenge. Phase 2 roles: the player who confirmed Cook at
+// the counter is the head cook and drives selection (cursor + confirm
+// advances); everyone present holds Confirm to heat the pot. Heating is
+// binary, so more controllers never heat faster or cook better ramen.
+// If the head cook leaves the party or disconnects, the role passes
+// explicitly to the lowest present, connected player and the modal says
+// so (notice 3). Any player can still dodge out: leaving is not
+// selection, and that matches the Bowl Builder and Pressure modals.
 // Interrupted cooking is a safe restart: only the four persistent
 // RTCOOK fields are saved, the modal itself is never persisted, and an
 // abandoned bowl grants nothing.
@@ -124,7 +131,8 @@ struct Cooking {
  // the noodles go in, so the band is reachable immediately and the
  // technique score measures control, not the ramp from cold.
  int temperature{80},doneness{},scorch{},peakScorch{},inBandTicks{},heatTicks{},heatParity{};
- int notice{}; // 0 none, 1 noodles ready, 2 bowl ruined (scorched), start over at the noodles
+ int notice{}; // 0 none, 1 noodles ready, 2 bowl ruined (scorched), start over at the noodles, 3 head-cook handoff (Phase 2)
+ int headCook{-1}; // Phase 2: slot driving selection + confirm advances; everyone present holds Confirm to heat
  // Completion (transient): read once by the Session when step() returns
  // Completed, then the modal shows the evaluation until it is closed.
  int completedBroth{-1}; // ingredient index of the finished bowl's broth
@@ -140,7 +148,7 @@ struct Cooking {
  int bowlsCooked{};
  int bestScore{-1};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); xHeld.fill(true); }
- void openCooking(const std::array<PlayerLoadout,4>& loadouts,unsigned presence) {
+ void openCooking(const std::array<PlayerLoadout,4>& loadouts,unsigned presence,int opener=-1) {
   brothOptions.clear(); tareOptions.clear(); oilOptions.clear(); toppingOptions.clear();
   auto owns=[&](int idx) {
    for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && (loadouts[i].ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0) return true;
@@ -163,6 +171,13 @@ struct Cooking {
   // always holds at least the house Chintan. Guard anyway: a modal with an
   // empty list cannot advance, so refuse to open instead of softlocking.
   if(brothOptions.empty() || tareOptions.empty() || toppingOptions.empty()) { open=false; return; }
+  // Phase 2 roles: the player who confirmed Cook at the counter drives
+  // selection; anyone present can heat. Fall back to the lowest present
+  // slot when the opener is not in the party (defensive; the counter
+  // only fires Cook from a present player).
+  headCook=-1;
+  if(opener>=0 && opener<4 && (presence&(1u<<static_cast<unsigned>(opener)))!=0) headCook=opener;
+  else for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { headCook=static_cast<int>(i); break; }
   stage=CookingStage::Broth; cursor=0; oilCursor=0; textureTarget=1;
   temperature=80; doneness=0; scorch=0; peakScorch=0; inBandTicks=0; heatTicks=0; heatParity=0;
   notice=0; completedBroth=-1; completedWasHouseLesson=false; evaluation=BowlEvaluation{};
@@ -204,12 +219,29 @@ struct Cooking {
   evaluation=evaluateBowl(brothDef.id,noodleDef.id,textureTarget,tareDef.id,selectedOil()>=0,selectedTopping()>=0,peakScorch,inBandTicks,heatTicks);
   stage=CookingStage::Done;
  }
- // Step the modal. Confirm edges advance stages; in the Heat stage
- // Confirm is a hold (heat), not an edge. Dodge closes (abandons the
- // bowl, grants nothing). The first confirm edge wins the tick, so two
- // players pressing at once never skip a stage.
+ // Step the modal. The head cook's confirm edges advance stages; in the
+ // Heat stage Confirm is a hold (heat), not an edge, and anyone present
+ // can hold it. Dodge closes (abandons the bowl, grants nothing) for any
+ // player. Other players' navigation and confirms are ignored, so two
+ // players pressing at once never fight over one cursor; the head cook's
+ // edge is the only advance in a tick. If the head cook disconnects, the
+ // role passes to the lowest present, connected player (notice 3).
  CookingOutcome step(const std::array<Input,4>& in,unsigned presence) {
   if(!open) return CookingOutcome::None;
+  // Phase 2 explicit handoff: the head cook drives selection. If the head
+  // cook is gone (left the party or disconnected), the role passes to the
+  // lowest present, connected player and the modal says so (notice 3).
+  // Nobody is unseated for holding cancel: cancel only gates input.
+  // Nobody present and connected means the modal waits; reconnecting
+  // resumes it. There is no softlock here: the role is recomputed every
+  // tick from presence + connected, never from a stale assignment.
+  const bool headActive=headCook>=0 && headCook<4 && (presence&(1u<<static_cast<unsigned>(headCook)))!=0 && in[static_cast<std::size_t>(headCook)].connected;
+  if(!headActive) {
+   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected) {
+    if(static_cast<int>(i)!=headCook) { headCook=static_cast<int>(i); notice=3; }
+    break;
+   }
+  }
   bool heating=false;
   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && (in[i].interact || in[i].fire)) heating=true;
   const auto stageBeforeHeat=stage;
@@ -225,9 +257,14 @@ struct Cooking {
    if(active && in[i].dodge) { close(); return CookingOutcome::Closed; }
    const bool down=active && (in[i].interact || in[i].fire), edge=down && !confirmHeld[i];
    confirmHeld[i]=down;
+   // Phase 2 input isolation: only the head cook moves the cursor or
+   // advances stages. Everyone's held state is still tracked, so an
+   // edge is never manufactured by a later handoff. Dodge above stays
+   // open to every player: leaving is not selection.
+   const bool isHead=static_cast<int>(i)==headCook;
    const float x=active?Arena::safe(in[i].x):0.f;
    const int xDirection=x<-.5f?-1:x>.5f?1:0;
-   if(xDirection!=0 && !xHeld[i]) {
+   if(isHead && xDirection!=0 && !xHeld[i]) {
     if(stage==CookingStage::Noodles) textureTarget=(textureTarget+xDirection+3)%3;
     else if(stage==CookingStage::Tare && !oilOptions.empty()) oilCursor=(oilCursor+xDirection+static_cast<int>(oilOptions.size()))%static_cast<int>(oilOptions.size());
     notice=0;
@@ -240,11 +277,12 @@ struct Cooking {
    else if(stage==CookingStage::Noodles) listSize=4;
    else if(stage==CookingStage::Tare) listSize=tareOptions.size();
    else if(stage==CookingStage::Assembly) listSize=toppingOptions.size();
-   if(zDirection!=0 && !navHeld[i] && listSize>0) { cursor=(cursor+zDirection+static_cast<int>(listSize))%static_cast<int>(listSize); notice=0; }
+   if(isHead && zDirection!=0 && !navHeld[i] && listSize>0) { cursor=(cursor+zDirection+static_cast<int>(listSize))%static_cast<int>(listSize); notice=0; }
    navHeld[i]=std::abs(z)>.3f;
    if(edge) {
     if(stage==CookingStage::Done) { close(); return CookingOutcome::Closed; }
     if(stage==CookingStage::Heat) continue; // Confirm is the heat hold here, not an advance
+    if(!isHead) continue; // selection advances belong to the head cook
     if(stage==CookingStage::Assembly) {
      finishBowl();
      return CookingOutcome::Completed;
@@ -287,6 +325,8 @@ inline bool loadCooking(const std::string& text,Cooking& destination) {
 inline std::string cookingText(const Cooking& c,unsigned presence) {
  if(!c.open) return "";
  std::string text="COOKING AT THE STEAM LANTERN COUNTER | The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.\n";
+ if(c.headCook>=0 && c.headCook<4) text+="Head cook: "+playerLabel(static_cast<unsigned>(c.headCook))+" drives the choices. Everyone present holds Confirm to heat the pot.\n";
+ if(c.notice==3 && c.headCook>=0 && c.headCook<4) text+="Handoff: "+playerLabel(static_cast<unsigned>(c.headCook))+" takes over the pot.\n";
  auto listLine=[&](const std::vector<int>& options,int cursorIndex,const char* noneLabel=nullptr) {
   std::string out;
   for(std::size_t i=0;i<options.size();i++) {

@@ -30,7 +30,7 @@ lifecycle, audio, haptics, UI.
 | Pig mechanics + presentation | HOST_TESTED | qf_cross_system (heat/emulsion advance through Session-driven fights; HUD fields track) + chashu_heat_tests + tonkotsu_emulsion_tests |
 | NPC memory + story progression + restore | HOST_TESTED | qf_cross_system (HelpedRepair recorded by grantTechnocopiaRewards survives save/load) |
 | Susano victory + achievement + world continuation | HOST_TESTED | qf_cross_system (THE FIFTH BOWL, crownless bowl grants all 27 ingredients, exploration continues) |
-| Cooking + counter + save | HOST_TESTED | cooking_tests (first bowl, heat boundaries, RTCOOK, no double XP) |
+| Cooking + counter + save | HOST_TESTED | cooking_tests (first bowl, heat boundaries, RTCOOK, no double XP; Phase 2 roles, input isolation, shared heat, disconnect handoff, no duplicate XP) |
 | Resize + HUD | HOST_TESTED (host leg) | display_scaling_tests + qf_cross_system scale independence (full arena visible at every quality); the 59-float native snapshot layout is IMPLEMENTED_UNVERIFIED, Pixel only |
 | Combat + multiplayer + cinematics | NOT_STARTED | needs QTE + 4-player cinematic fixtures |
 | Equipment + synergy + boss damage | NOT_STARTED | covered in part by progression/combat suites |
