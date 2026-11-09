@@ -19,7 +19,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private HorizontalScrollView actionScroll;
  private volatile boolean walkingScene;
  private final Object inputLock=new Object();
- private final float[] pending=new float[44], controls=new float[44], snapshot=new float[55];
+ private final float[] pending=new float[44], controls=new float[44], snapshot=new float[59];
  private int presence,collectPending;
  private final boolean[] interacting=new boolean[4];
  private final boolean[] chargeButton=new boolean[4], chargeHeld=new boolean[4], triggerArmed={true,true,true,true};
@@ -896,6 +896,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    else if(regional && stage==3) text.append("RECOVERY - the boss is open. Keep throwing.\n");
    else if(regional && stage==5) text.append("FLIGHT - eggs still hit. Square: pick up at any of the eight piles.\n");
    else if(regional) text.append(stages[stage]).append("\n");
+   if(regional && snapshot[55]==1) text.append("PALATE TRIAL - three plates. The steaming plate is the true one. Throw an egg at it: right spoils the next attack, wrong hurries it.\n");
+   else if(regional && snapshot[55]==2 && snapshot[58]==1) text.append("PALATE TRIAL judged right - the next attack is spoiled.\n");
+   else if(regional && snapshot[55]==2) text.append("PALATE TRIAL judged wrong - the next attack comes sooner.\n");
+   if(regional && (stage==1 || stage==2) && snapshot[56]==1) text.append("THE CRITICS REVISE - the shove pulls toward the Tyrant.\n");
+   else if(regional && (stage==1 || stage==2) && snapshot[56]==2) text.append("THE CRITICS APPROVE - no shove. Eggs deal half again while they applaud.\n");
+   if(regional && snapshot[57]==1) text.append("THE FRAGRANCE THICKENS - the cloud still poisons.\n");
+   else if(regional && snapshot[57]==2) text.append("THE FRAGRANCE FADES - the cloud no longer poisons. Step in.\n");
    else if(snapshot[45]==1) text.append("POLTRIUMPH DEFEATED - the chicken becomes ordinary and leaves.\n");
    else if(snapshot[45]==2) text.append("TEAM DOWN - restart fight.\n");
    if(snapshot[45]==1 || snapshot[45]==2) text.append(progressText(mask));

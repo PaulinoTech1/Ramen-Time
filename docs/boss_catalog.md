@@ -341,6 +341,10 @@ Victory: the lake is still and the broth is balanced, for now.
   qf_cross_system 75; qf_accessibility extended to 12 with reduced-motion
   behavior; QF overall PASS_WITH_FINDINGS, the P1 per-character ledger
   finding now surfaced instead of hidden inside PASS).
+- PIG-03 verification (Truffle Tyrant rework, later push): full regression
+  112/112 green, HOST_BENCH_CHECKSUM=2731 unchanged (new suite
+  truffle_trial 109; regional_presentation extended to 58 with the four
+  PIG-03 accessors; pigs 142 and pig_difficulty 18 pass unchanged).
 
 ## M6: the three pigs (gameplay/bosses/chashu_emperor.h, tonkotsu_titan.h, truffle_tyrant.h)
 
@@ -445,14 +449,27 @@ A truffle baron judging every bowl by aroma alone. Approach walk
 - Aromatic Overload: a fragrance cloud (radius 3.5) fills the arena
   around the Tyrant during the 120-tick execution. Anyone inside is
   poisoned (one dose, 0 direct damage). Counterplay: keep clear of the
-  cloud.
+  cloud. PIG-03: the cloud has three states by execute thirds (Fresh /
+  Concentrated / Dissipating); while Dissipating it is spent (no
+  poison, no boundary), so the last third is safe to enter.
 - Perfect Plate: a plate (radius 1.5) is marked on the target at
   Telegraph. At Execute tick 45 it is served (15 damage, one tick).
-  Counterplay: leave the marked plate.
+  Counterplay: leave the marked plate. PIG-03: the plate is one of
+  three in the Palate Trial; the other two are decoys and are never
+  dangerous. Only the real plate steams.
 - Critics' Rejection: the critics reject the bowl. During the 120-tick
   execution anyone within 3.0 of the Tyrant is shoved 4 units along the
   Tyrant-to-target line (0 damage, once per player per rejection).
-  Counterplay: do not stand between the Tyrant and the wall.
+  Counterplay: do not stand between the Tyrant and the wall. PIG-03:
+  each Rejection announces one of three judgments: Rejection shoves
+  away, Revision reverses the shove, Approval opens the Tyrant instead
+  of shoving (eggs deal half again).
+- Palate Trial (PIG-03): an egg flown at least 0.25 s that lands on a
+  plate judges the trial. Correct spoils the next attack (15-tick
+  telegraph, then it fizzles); wrong hurries it (telegraph 15 ticks
+  shorter). One judgment per trial. The trial, judgment, aroma, and
+  trial outcome travel the Pixel path (snapshot slots [55..58]; the
+  native draw renders the plates and the cloud; the HUD names them).
 
 ## M6: world integration (gameplay/world.h, gameplay/session.h)
 

@@ -87,6 +87,8 @@ struct CensusHen {
  // ignores egg hits; only the Chashu Emperor uses them.
  int eggDamageTaken(int d,bool) const { return d; }
  void onEggHit(bool) {}
+ // Palate Trial (PIG-03): only the Truffle Tyrant presents trial plates.
+ bool tryPlateHit(float,float,float) { return false; }
  // Single-phase boss: no HP-threshold phase change (the Golden Chicken's
  // syncPhaseToHealth drives its Phoenix/Poltriumph transitions; Susano M9).
  void syncPhaseToHealth(int,int) {}

@@ -96,6 +96,16 @@ struct RegionalFight {
  int bossState() const { return std::visit([](const auto& e){ return static_cast<int>(e.boss.state); },enc); }
  float bossHeight() const { return std::visit([](const auto& e){ return e.boss.height; },enc); }
  int bossPhase() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.phase; }) return e.boss.phase; else return 0; },enc); }
+ // PIG-03 presentation: the Truffle Tyrant's trial (0 Idle / 1
+ // Presented / 2 Judged), critics judgment (0 Rejection / 1 Revision /
+ // 2 Approval), and aroma state (0 Fresh / 1 Concentrated /
+ // 2 Dissipating). Other bosses carry none of these and report 0.
+ int bossTrial() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.trialState(); }) return static_cast<int>(e.boss.trialState()); else return 0; },enc); }
+ int bossJudgment() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.judgmentState(); }) return static_cast<int>(e.boss.judgmentState()); else return 0; },enc); }
+ int bossAroma() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.aromaState(); }) return static_cast<int>(e.boss.aromaState()); else return 0; },enc); }
+ // Whether the judged trial was correct (1) or wrong (0). Only the
+ // Tyrant judges trials; other bosses report 0.
+ int bossTrialCorrect() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.trialCorrect; }) return e.boss.trialCorrect?1:0; else return 0; },enc); }
  void setBossPos(float x,float z) { std::visit([x,z](auto& e){ e.boss.x=x; e.boss.z=z; },enc); }
  void step(const std::array<Input,4>& in) { std::visit([&](auto& e){ e.step(in); },enc); }
  void applyBuilds(const std::array<BuildModifiers,4>& builds) { std::visit([&](auto& e){ e.applyBuilds(builds); },enc); }

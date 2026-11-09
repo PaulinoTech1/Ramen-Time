@@ -112,6 +112,8 @@ struct ChashuEmperor {
  // Only a fully-charged egg cools him: a full ladle of cold broth.
  // Uncharged eggs never cool. Called by the encounter after the hit.
  void onEggHit(bool fullCharge) { if(fullCharge) heat=std::max(0,heat-1); }
+ // Palate Trial (PIG-03): only the Truffle Tyrant presents trial plates.
+ bool tryPlateHit(float,float,float) { return false; }
  // The grease slick radius during Fat Render: 1.0 at execute tick 0,
  // widening to 3.0 at the end of the (heat-shortened) execution.
  float renderRadius() const {

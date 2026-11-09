@@ -129,10 +129,58 @@ assertions probe the center and the outside, never the weak sector.
 tests/pig_difficulty_tests.cpp (PIG-04, 18 checks) passes unchanged:
 no registry change.
 
-## PIG-03: Truffle Tyrant, the Earth Boar (pending)
+## PIG-03: Truffle Tyrant, the Earth Boar (DONE)
 
-Palate Trial judgment clues. Mechanics only, HP ceiling 650, attack
-IDs aromatic_overload / perfect_plate / critics_rejection preserved.
+Palate Trial judgment clues. The Tyrant carries a trial that runs
+alongside the fight: every Perfect Plate attack presents three plates
+in a row across the target, the real one at the target's feet and two
+decoys 2.5 units to either side; only the real plate steams, and the
+steam never moves after the trial is presented. An egg that has flown
+at least 0.25 s (about 3 units, so an egg thrown from atop a plate
+cannot judge it on the way out) and lands on a plate judges the
+trial: the correct plate spoils the NEXT attack (a 15-tick telegraph,
+then it fizzles without executing), a decoy hurries it (its telegraph
+is 15 ticks shorter). One judgment per trial; an unjudged trial
+expires when the attack ends, and the correct answer never changes
+after commitment. The fragrance cloud has three states by execute
+thirds (Fresh / Concentrated / Dissipating); while Dissipating the
+fragrance is spent (no poison, no boundary), so the last third is
+safe to enter. Each Critics' Rejection announces one of three
+judgments, fixed at Telegraph: Rejection shoves away (the old
+behavior), Revision reverses the shove (the safe side flips), Approval
+opens the Tyrant instead of shoving (no shove; eggs deal half again,
+11 -> 16 / 33 -> 49). Damage numbers never change (0 / 15 / 0), the
+solo HP stays 650, he still never stuns. The player controls the
+fight: read the steam and spoil his patterns, or fight him plain and
+take the full telegraphs.
+
+Implementation: gameplay/bosses/truffle_tyrant.h (trial, aroma
+states, judgments, eggDamageTaken/onEggHit/tryPlateHit hooks);
+gameplay/boss_encounter.h (the encounter checks tryPlateHit before
+the boss hit, so a judging egg is consumed by the plate; the other
+nine bosses return false); gameplay/session.h (RegionalFight
+bossTrial/bossJudgment/bossAroma/bossTrialCorrect accessors, 0 for
+other bosses); app/src/main/cpp/native.cpp (the snapshot grows 55 ->
+59 floats, slots [55..58] carry trial/judgment/aroma/trial-correct;
+drawRegionalFight draws the trial plates and the aroma cloud);
+app/src/main/java/com/ramentime/game/controllers/GameActivity.java
+(HUD lines for the trial, the Revision/Approval announcements, and
+the aroma states). Registry rows, attack IDs, reward, and the
+optional/no-seal status are unchanged. No world or session flow
+changes: the fight, trigger, and intro are untouched.
+
+Tests: tests/truffle_trial_tests.cpp (109 checks: trial presentation
+through the real transition, steam fixed, decoys never dangerous,
+arming, correct/wrong/one-judgment-only, spoiled and hurried next
+attacks through boss and encounter, unjudged expiry, aroma thirds,
+judgment invariants through the real transition, defeat reset,
+encounter egg judgments with real thrown eggs, Dissipating stops
+poisoning, Approval no-shove + 16, Revision shoves toward the
+Tyrant). tests/regional_presentation_tests.cpp extended to 58 (the
+four PIG-03 accessors). tests/pigs_tests.cpp (142 checks) and
+tests/pig_difficulty_tests.cpp (18 checks) pass UNCHANGED: the
+default judgment is Rejection and the Fresh/Concentrated cloud is
+the pre-PIG-03 behavior exactly.
 
 ## PIG-04: comparative difficulty suite (DONE with PIG-01)
 
@@ -142,10 +190,15 @@ later timing change that breaks the ladder fails loudly.
 
 ## PIG-05: Android validation (Boss's hand)
 
-Heat and emulsion states render on the Pixel path; the vent window and
-the separation window both need a visual read (the Emperor's
-color/steam at Overheat and the Titan's broth state are not yet drawn).
-No JDK/Android SDK on this VM; nothing here is device-verified.
+The Tyrant's trial, judgment, and aroma states now travel the Pixel
+path: the snapshot carries them (slots [55..58]), the native draw
+renders the trial plates and the aroma cloud, and the HUD names the
+trial, the Revision/Approval announcements, and the aroma states in
+text. The heat and emulsion states (PIG-01/PIG-02) still have no
+Pixel visual: the vent window and the separation window both need a
+visual read (the Emperor's color/steam at Overheat and the Titan's
+broth state are not yet drawn). No JDK/Android SDK on this VM;
+nothing here is device-verified.
 
 ## PIG-06: integration (pending)
 

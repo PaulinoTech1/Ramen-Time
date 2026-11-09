@@ -443,6 +443,33 @@ void drawRegionalFight() {
   box(bx,bh+2.1f,bz,2.f,.08f,.1f,.12f,.12f,.12f);
   if(frac>0) box(bx-(1.f-frac),bh+2.1f,bz,2.f*frac,.08f,.1f,.2f,.8f,.3f);
  }
+ // PIG-03: the Truffle Tyrant's trial plates and aroma cloud. Only the
+ // Tyrant presents a trial; every other boss skips this block. The
+ // plates are flat boxes on the floor: the steaming plate (the true
+ // one) is gold with a steam wisp above it, decoys are plain gray, so
+ // the clue is shape and brightness, never color alone. The real plate
+ // is drawn whenever it is marked (the danger zone stays visible
+ // after the trial is judged); decoys only while the trial is
+ // presented. The cloud is a ring at the boss's feet while Aromatic
+ // Overload executes: full radius while fresh or concentrated, a
+ // smaller ring while dissipating, when the poison has stopped.
+ if(const auto* ty=std::get_if<ramen::TruffleTyrantEncounter>(&rf.enc)) {
+  const auto& w=ty->boss;
+  if(w.plateMarked) {
+   const bool presented=w.trialState()==ramen::TrialState::Presented;
+   for(int i=0;i<3;i++) {
+    const bool real=w.trialSteam[static_cast<std::size_t>(i)];
+    if(!presented && !real) continue;
+    box(w.trialX[static_cast<std::size_t>(i)],.06f,w.trialZ[static_cast<std::size_t>(i)],1.5f,.05f,1.5f,real?1.f:.55f,real?.8f:.55f,real?.1f:.5f);
+    if(real && presented) box(w.trialX[static_cast<std::size_t>(i)],.35f,w.trialZ[static_cast<std::size_t>(i)],.15f,.3f,.15f,.95f,.95f,.9f);
+   }
+  }
+  if(w.state==ramen::BossState::Execute && w.attack==ramen::TruffleAttack::AromaticOverload) {
+   const float r=w.aromaState()==ramen::AromaState::Dissipating?2.f:3.5f;
+   ring(w.x,w.z,r,.7f,.55f,.75f);
+   ring(w.x,w.z,r*.66f,.7f,.55f,.75f);
+  }
+ }
  for(const auto& e:ra.eggs) if(e.active) {
   float y=e.heightAt(e.age);
   box(e.x,y,e.z,.11f,.15f,.11f,.98f,.92f,.76f);
@@ -450,7 +477,7 @@ void drawRegionalFight() {
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_frame(JNIEnv* env,jobject,jfloatArray controls,jint presence,jint collectMask,jint steps,jfloatArray output) {
  std::lock_guard<std::mutex> lock(arenaMutex);
- if(env->GetArrayLength(controls)!=44 || env->GetArrayLength(output)!=55) return;
+ if(env->GetArrayLength(controls)!=44 || env->GetArrayLength(output)!=59) return;
  profiler.setScenario(profileScenario(static_cast<unsigned>(presence)&15u));
  const auto inputStart=profiler.start();
  // 11 floats per player: x,z,aimX,aimZ,fire,connected,dodge,charge,
@@ -582,7 +609,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   glDrawArrays(GL_TRIANGLES,0,3);
  }
  profiler.finish(ramen::ProfileMetric::CpuRendering,renderStart);
- std::array<float,55> snapshot{};
+ std::array<float,59> snapshot{};
  // Regional fights (D3): the snapshot carries the regional arena's
  // players and the regional boss, not the idle opening arena. The
  // boss attack slot is 0 for a regional fight (regional attacks are
@@ -597,7 +624,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  bool any=false,living=false; for(const auto& p:snapArena.players) if(p.present) { any=true; living=living||p.health>0; }
  snapshot[45]=inRegional?(any&&!living?2.f:0.f):session.world.exploring?3.f:!opening.fightReady()?0.f:session.progress.result==ramen::RunResult::Defeat?2.f:arena.targetHealth==0?1.f:any&&!living?2.f:0.f;
  snapshot[50]=meal.counterOpen?1.f:0.f; for(int i=0;i<4;i++) snapshot[51+i]=float(meal.diners[static_cast<std::size_t>(i)].fullness);
- env->SetFloatArrayRegion(output,0,55,snapshot.data());
+ // PIG-03: the Truffle Tyrant's presentation state, 0 for any other
+ // fight (the boss attack slot [43] stays 0 for regionals). [55] the
+ // Palate Trial (0 Idle / 1 Presented / 2 Judged), [56] the critics
+ // judgment (0 Rejection / 1 Revision / 2 Approval), [57] the aroma
+ // state (0 Fresh / 1 Concentrated / 2 Dissipating), [58] whether the
+ // judged trial was correct (1) or wrong (0).
+ snapshot[55]=inRegional?float(session.regional->bossTrial()):0.f; snapshot[56]=inRegional?float(session.regional->bossJudgment()):0.f; snapshot[57]=inRegional?float(session.regional->bossAroma()):0.f; snapshot[58]=inRegional?float(session.regional->bossTrialCorrect()):0.f;
+ env->SetFloatArrayRegion(output,0,59,snapshot.data());
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveArena(JNIEnv* env,jobject) {

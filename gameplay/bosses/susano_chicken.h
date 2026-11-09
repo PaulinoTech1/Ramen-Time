@@ -101,6 +101,8 @@ struct SusanoChicken {
  // ignores egg hits; only the Chashu Emperor uses them.
  int eggDamageTaken(int d,bool) const { return d; }
  void onEggHit(bool) {}
+ // Palate Trial (PIG-03): only the Truffle Tyrant presents trial plates.
+ bool tryPlateHit(float,float,float) { return false; }
  float suctionX{}, suctionZ{};
  // Stage transitions, on the Golden Chicken pattern: the stage changes
  // when the transition STARTS, and the transition ring runs 90 ticks

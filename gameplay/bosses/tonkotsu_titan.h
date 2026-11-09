@@ -150,6 +150,8 @@ struct TonkotsuTitan {
    emulsion=EmulsionState::Separating; separatingTicks=240; ++separationsForced;
   }
  }
+ // Palate Trial (PIG-03): only the Truffle Tyrant presents trial plates.
+ bool tryPlateHit(float,float,float) { return false; }
  bool ventPanelAt(float,float) { return false; }
  bool suctionActive() const { return false; }
  // Single-phase boss: no HP-threshold phase change (the Golden Chicken's

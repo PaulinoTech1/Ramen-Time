@@ -74,6 +74,28 @@ int main() {
   require(std::string(bossDef(BossId::BrineMatriarch)->displayName)=="The Brine Matriarch","the registry names the Brine Matriarch");
   require(bossDef(static_cast<BossId>(99))==nullptr,"an out-of-range boss id has no registry row");
  }
+ // --- PIG-03 presentation: the Tyrant's trial, judgment, aroma, and
+ // trial outcome read through the accessors; every other boss reports
+ // 0 for all four (the snapshot slots [55..58] carry these values) ---
+ {
+  RegionalFight tyrant{TruffleTyrantEncounter{BossId::TruffleTyrant,650,350,1}};
+  require(tyrant.bossTrial()==0,"a fresh Tyrant fight reports trial Idle");
+  require(tyrant.bossJudgment()==0,"a fresh Tyrant fight reports judgment Rejection");
+  require(tyrant.bossAroma()==0,"a fresh Tyrant fight reports aroma Fresh");
+  require(tyrant.bossTrialCorrect()==0,"a fresh Tyrant fight reports no correct trial");
+  RegionalFight kettle{KettleWardenEncounter{BossId::KettleWarden,400,300,1}};
+  require(kettle.bossTrial()==0 && kettle.bossJudgment()==0 && kettle.bossAroma()==0 && kettle.bossTrialCorrect()==0,"a boss without the Tyrant's mechanics reports 0 for all four");
+  TruffleTyrantEncounter e{BossId::TruffleTyrant,650,350,1};
+  e.boss.trial=TrialState::Presented; e.boss.trialReal=1; e.boss.trialSteam[1]=true;
+  e.boss.judgment=CriticsJudgment::Revision; e.boss.state=BossState::Execute; e.boss.attack=TruffleAttack::AromaticOverload; e.boss.elapsed=50;
+  RegionalFight rf{std::move(e)};
+  require(rf.bossTrial()==1,"a Presented trial reports 1");
+  require(rf.bossJudgment()==1,"a Revision judgment reports 1");
+  require(rf.bossAroma()==1,"a Concentrated aroma reports 1");
+  auto& moved=std::get<TruffleTyrantEncounter>(rf.enc).boss;
+  moved.trial=TrialState::Judged; moved.trialCorrect=true;
+  require(rf.bossTrial()==2 && rf.bossTrialCorrect()==1,"a Judged correct trial reports 2 and 1");
+ }
  // --- Attack-index coverage (D7 tripwire): the Java HUD carries one hint
  // per Golden attack, Cluck 0 through BlackHole 19. If a new attack is
  // added here, the Java attacks[] array and the UNKNOWN ATTACK fallback

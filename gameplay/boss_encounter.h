@@ -24,6 +24,10 @@
 //   onEggHit(fullCharge) (the boss reacts to an egg hit; the Chashu
 //     Emperor cools by 1 heat on a fully-charged hit, every other boss
 //     ignores it)
+//   tryPlateHit(x,z,age) -> bool (Palate Trial, PIG-03: an armed egg
+//     that lands on a presented trial plate judges the trial and is
+//     consumed; only the Truffle Tyrant presents plates, every other
+//     boss returns false)
 //   syncPhaseToHealth(health,maxHealth) (HP-threshold phase changes; the
 //     Golden Chicken transitions at 2/3 and 1/3 HP, single-phase bosses
 //     ignore it)
@@ -103,6 +107,10 @@ struct RegionalBossEncounter {
   // (the arena moved the egg by vx*kStep this tick).
   for(auto& e:arena.eggs) if(e.active) {
    if(boss.ventPanelAt(e.x,e.z)) { e.active=false; continue; }
+   // Palate Trial (PIG-03): an armed egg that lands on a trial plate
+   // is judged by the plate, not the boss. The egg is consumed by
+   // the judgment either way.
+   if(boss.tryPlateHit(e.x,e.z,e.age)) { e.active=false; continue; }
    if(bossHealth<=0) continue;
    float px=e.x-e.vx*kStep,pz=e.z-e.vz*kStep;
    float prevH=e.heightAt(e.age-kStep),curH=e.heightAt(e.age);
