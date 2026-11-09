@@ -68,13 +68,14 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
  RegionalFight(RailConductorEncounter e) : enc(std::move(e)) {}
  RegionalFight(BrineMatriarchEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChalkCombEncounter e) : enc(std::move(e)) {}
+ RegionalFight(LatticeBantamEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -305,6 +306,7 @@ struct Session {
   else if(id==BossId::RailConductor) regional.emplace(RailConductorEncounter{id,550,350,presence});
   else if(id==BossId::BrineMatriarch) regional.emplace(BrineMatriarchEncounter{id,600,350,presence});
   else if(id==BossId::ChalkComb) regional.emplace(ChalkCombEncounter{id,550,350,presence});
+  else if(id==BossId::LatticeBantam) regional.emplace(LatticeBantamEncounter{id,600,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -1449,6 +1451,22 @@ struct Session {
     if(world.area==AreaId::WorcesterCommon && world.nearGeometryHall(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated) {
      if(startRegionalFight(BossId::ChalkComb,presence)) {
       ambientText="The Chalk Comb looks up from its proof. \"You divided by zero. THAT STEP WAS LEFT AS AN EXERCISE.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Lattice Bantam (Fourteen Seals M4): Square at the machine shop
+    // on Norwich Street's south-east side (3,3) challenges the Bantam.
+    // The shop is a machine shop at Worcester Polytechnic Institute, a
+    // short walk from Norwich Street; WPI itself is not a modeled area,
+    // so the trigger sits on Norwich Street to make that walk legible.
+    // The American Antiquarian Society sits 5.83 away and the east gate
+    // to Worcester Common 4.61 away, so no landmark or gate conflict
+    // exists and no gate guard is needed. After the Bantam is beaten the
+    // shop is quiet.
+    if(world.area==AreaId::NorwichStreet && world.nearMachineShop(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::LatticeBantam)].defeated) {
+     if(startRegionalFight(BossId::LatticeBantam,presence)) {
+      ambientText="The Lattice Bantam does not look up from its lattice. \"Your bowl has a load-bearing error. I have marked it.\"";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

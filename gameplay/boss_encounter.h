@@ -48,6 +48,7 @@
 #include "bosses/rail_conductor.h"
 #include "bosses/brine_matriarch.h"
 #include "bosses/chalk_comb.h"
+#include "bosses/lattice_bantam.h"
 #include "bosses/chashu_emperor.h"
 #include "bosses/tonkotsu_titan.h"
 #include "bosses/truffle_tyrant.h"
@@ -198,6 +199,11 @@ using BrineMatriarchEncounter=RegionalBossEncounter<BrineMatriarch>;
 // regional in campaign order, fought at the geometry hall on Worcester
 // Common, a short walk down Main Street from Clark University.
 using ChalkCombEncounter=RegionalBossEncounter<ChalkComb>;
+// The Lattice Bantam encounter: solo base 600 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600); the Bantam is the
+// seventh regional in campaign order, fought at the machine shop on
+// Norwich Street, a short walk from Worcester Polytechnic Institute.
+using LatticeBantamEncounter=RegionalBossEncounter<LatticeBantam>;
 // The Chashu Emperor encounter: solo base 550 HP, +350 per extra player.
 // The Tonkotsu Titan encounter: solo base 600 HP, +350 per extra player.
 // The Truffle Tyrant encounter: solo base 650 HP, +350 per extra player.

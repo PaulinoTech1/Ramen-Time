@@ -2,8 +2,8 @@
 
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
-M1 (Rail Conductor), M2 (Brine Matriarch), and M3 (Chalk Comb) are implemented and host-tested;
-M4+ are registry-only. Nothing here
+M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), and M4 (Lattice Bantam) are implemented and host-tested;
+M5+ are registry-only. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -348,6 +348,75 @@ Victory: the hall is quiet and the proof is finished, for now.
   "THE CHALK COMB DIVIDES BY ZERO"). kCinematicDefs grows 12 to 13.
 - The encounter is the standard regional wrapper (550+350/player);
   victory records defeat + hall liberation + reward + the axiom seal +
+  100 XP per present player, and the regional revive and Domain/revive
+  input priority from M1 apply unchanged.
+
+## The Lattice Bantam (Fourteen Seals M4; gameplay/bosses/lattice_bantam.h, gameplay/boss_encounter.h)
+
+Seventh regional boss, the machine shop on Norwich Street's south-east
+side, a short walk from Worcester Polytechnic Institute. A chicken
+engineer in a machine-shop apron, obsessed with finite elements, load
+paths, and tolerance stack-up. Its "web" is noodle lattice: it builds
+bridges out of noodles and demands a structural analysis of every bowl.
+State machine: Approach (60 ticks, walks toward the nearest player at
+0.03/tick) -> Telegraph -> Execute -> Recovery -> Approach. Attack
+selection is weighted and contextual (near: Load-Bearing Error 4; far:
+Kinematic Chain 4, Tolerance Stack 3) with no immediate repeat. Registry
+timings: load 75/90/60, chain 60/120/45, tolerance 60/90/45. HP 600
+solo, +350 per extra player (the ladder continues
+400/450/500/550/550/600/600).
+
+- Load-Bearing Error: the Bantam lays three noodle beams (lanes, width
+  1.2) across the target's line. One beam is the load-bearing member: it
+  sags visibly (a shape tell, never color-only) and is chosen
+  deterministically by the LCG seed. At execute tick 60 the load-bearing
+  beam collapses (25 damage, once). The other two beams hold.
+  Counterplay: do not stand on the sagging beam. The beams are fixed for
+  the attack.
+- Kinematic Chain: the Bantam extends a chain of three linked joints
+  (circles, radius 1.2) that sweeps across the arena in x from -6 to +6
+  over the 120-tick execution (0.1/tick). Anyone in the chain's path
+  takes 18 damage, once per player per sweep via the encounter hit mask.
+  Counterplay: stay ahead of or behind the moving chain, or step out of
+  its row.
+- Tolerance Stack: the Bantam marks three tolerance zones (circles,
+  radius 1.5) on the target's line. Each zone alone is within spec and
+  safe. Where two or more zones overlap, the errors stack and the
+  tolerance is exceeded: that overlap is dangerous. At execute tick 45
+  the stack-up zone discharges (15 damage, once). Counterplay: stand
+  where at most one zone covers you, or off the zones entirely.
+
+Folklore: jorogumo, the spider of Edo-period tales that, after four
+hundred years, takes a woman's form and binds its victims in silk, first
+recorded in the 1677 collection Tonoigusa and fixed in print by Toriyama
+Sekien in 1776. Ramen Time keeps only the silk and the patience: its
+Bantam builds noodle bridges and demands a structural analysis of every
+bowl. The seductive-woman lure is fenced off entirely (no lure, no older
+kanji meaning as a joke); the Bantam is a chicken engineer, and its web
+is noodle lattice. Intro line: "The Lattice Bantam does not look up from
+its lattice. \"Your bowl has a load-bearing error. I have marked it.\""
+Victory: the shop is quiet and the lattice holds, for now.
+
+## M4 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Worcester Polytechnic Institute is not a modeled area. The machine shop
+  is a shop at WPI, reached by a short walk from Norwich Street, so the
+  trigger sits on Norwich Street's south-east side at (3, 3)
+  (`kMachineShopX/Z`, `DistrictWorld::nearMachineShop`, radius 2,
+  Norwich-only), toward WPI. The American Antiquarian Society sits 5.83
+  away and the east gate to Worcester Common 4.61 away, so no landmark or
+  gate conflict exists and no gate guard is needed. Square there starts
+  the fight; the branch routes in the exploration interact loop. After the
+  Bantam is beaten the shop is quiet and the trigger does not re-arm.
+- `worldText` takes an optional `latticeLiberated` flag; the JNI call in
+  native.cpp passes the Lattice Bantam defeated state, so Norwich Street
+  names the machine shop challenge until liberation. `bossMapArea` maps
+  the Bantam to Norwich Street. The intro def is
+  `lattice_bantam_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE LATTICE BANTAM CHECKS THE LOAD PATH").
+  kCinematicDefs grows 13 to 14.
+- The encounter is the standard regional wrapper (600+350/player);
+  victory records defeat + shop liberation + reward + the lattice seal +
   100 XP per present player, and the regional revive and Domain/revive
   input priority from M1 apply unchanged.
 

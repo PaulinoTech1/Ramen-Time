@@ -183,6 +183,9 @@ inline constexpr float kLakeShallowsX=5.f,kLakeShallowsZ=2.f;
 // The Chalk Comb's geometry hall: Worcester Common south side (0,3),
 // toward Main Street and Clark University.
 inline constexpr float kGeometryHallX=0.f,kGeometryHallZ=3.f;
+// The Lattice Bantam's machine shop: Norwich Street (3,3), toward
+// Worcester Polytechnic Institute.
+inline constexpr float kMachineShopX=3.f,kMachineShopZ=3.f;
 // American Antiquarian Society (Historical Worcester M14): the 1812
 // learned society, examined from Norwich Street's north-center
 // (0,-2), the condensed-map stand-in for 185 Salisbury Street.
@@ -456,6 +459,22 @@ struct DistrictWorld {
   const float dx=p.x-kGeometryHallX,dz=p.z-kGeometryHallZ;
   return dx*dx+dz*dz<=4.f;
  }
+ // The Lattice Bantam's machine shop (Fourteen Seals M4): Norwich
+ // Street only, radius 2, at (3,3) on the street's south-east side,
+ // toward Worcester Polytechnic Institute. The American Antiquarian
+ // Society sits 5.83 away and the east gate to Worcester Common 4.61
+ // away, so no landmark or gate conflict exists and no gate guard is
+ // needed. WPI itself is not a modeled area; the shop is a machine shop
+ // at WPI, reached by a short walk from Norwich Street, and the trigger
+ // sits on Norwich Street to make that walk legible. The broth walker is
+ // dynamic and can wander near, but the boss trigger routes first in
+ // Session, so it never swallows a boss challenge.
+ bool nearMachineShop(unsigned player) const {
+  if(player>=4 || area!=AreaId::NorwichStreet) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kMachineShopX,dz=p.z-kMachineShopZ;
+  return dx*dx+dz*dz<=4.f;
+ }
  // The Brine Matriarch's lake shallows: Quinsigamond Lake only, radius 2.
  bool nearLakeShallows(unsigned player) const {
   if(player>=4 || area!=AreaId::QuinsigamondLake) return false;
@@ -557,7 +576,7 @@ inline bool validWorld(const DistrictWorld& w) {
  if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding) return false;
  return true;
 }
-inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false,bool portlandLiberated=false,bool commonLiberated=false,bool titanLiberated=false,bool truffleLiberated=false,bool kelleyLiberated=false,bool brothWalkerActive=false,bool missRamenEnterable=false,bool goldenRematchAvailable=false,bool goldenDefeated=false,bool convergenceAvailable=false,bool convergenceComplete=false,bool bettysEnterable=false,unsigned eggsFound=0,bool susanoGateOpen=false,bool susanoDefeated=false,bool railLiberated=false,bool brineLiberated=false,bool chalkLiberated=false) {
+inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false,bool portlandLiberated=false,bool commonLiberated=false,bool titanLiberated=false,bool truffleLiberated=false,bool kelleyLiberated=false,bool brothWalkerActive=false,bool missRamenEnterable=false,bool goldenRematchAvailable=false,bool goldenDefeated=false,bool convergenceAvailable=false,bool convergenceComplete=false,bool bettysEnterable=false,unsigned eggsFound=0,bool susanoGateOpen=false,bool susanoDefeated=false,bool railLiberated=false,bool brineLiberated=false,bool chalkLiberated=false,bool latticeLiberated=false) {
  if(!w.exploring) return "Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk after a fight; opening/combat cannot be skipped.";
  std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\nHand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\nLandmarks:\n";
  for(const auto& l:kWorldLandmarks) text+=std::string(" ")+l.name+" - "+l.blurb+"\n";
@@ -586,7 +605,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::KelleySquare) { text+="The Stuggle Brother wanders here on afternoons. Listen for the shout.\n"; text+=kelleyLiberated?"Pork house (west): quiet now. The Chashu Emperor is beaten and this pork house is liberated.\n":"Pork house (west): the Chashu Emperor rules the pork house here. Square to challenge it.\n"; text+=((eggsFound&64u)!=0)?"Plaques: the three-decker row is in the field guide.\n":"Three-decker row: Worcester's invention, 6,000 built. Square to read it.\n"; }
   if(w.area==AreaId::WorcesterCommon) { text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n"; text+="City Hall steps (west): the Common has stood since 1669. Square to examine it.\n"; text+="Mechanics Hall (east): built 1857, home of the Hook Organ. Square to examine it.\n"; text+="Bancroft Tower (west): built 1900, a stone memorial to George Bancroft. Square to examine it.\n"; text+=commonLiberated?"Glass garden (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":"Glass garden (east): Glassbeak refracts the Common here. Square to challenge it.\n"; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Square to challenge it.\n"; text+=chalkLiberated?"Geometry hall (south): quiet now. The Chalk Comb is beaten and this lecture hall is liberated.\n":"Geometry hall (south): the Chalk Comb divides by zero in the geometry hall here. Square to challenge it.\n"; if(susanoDefeated) text+="Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed: every item in the game is yours to carry.\n"; else if(susanoGateOpen) text+="Convergence circle (east): the secret gate stands open where no gate was. Square to face the choice.\n"; else if(convergenceComplete) text+="Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.\n"; else if(convergenceAvailable) text+="Convergence circle (east): fourteen seals, one bowl. Square to begin the Ramen Convergence.\n"; if((eggsFound&140u)==140u) text+="Plaques: every marker on the Common is in the field guide.\n"; else { if((eggsFound&4u)==0) text+="1850 convention marker: the first National Women's Rights Convention met in Brinley Hall. Square to read it.\n"; if((eggsFound&8u)==0) text+="Burnside Fountain plaque: installed 1912, basin by Henry Bacon. Square to read it.\n"; if((eggsFound&128u)==0) text+="Elm Park marker: 27 acres bought for a public park in 1854. Square to read it.\n"; } }
   if(w.area==AreaId::SouthbridgeStreet) { text+=missRamenEnterable?"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. The door stands open. Square to enter Miss Ramen.\n":"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Square to examine it.\n"; text+="Totality wall (center): geometric faces on the side wall of George's Coney Ramen. Square to examine the wall.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME."; text+=bettysEnterable?" The door stands open. Square to step inside.\n":" Square to examine it.\n"; text+="Locals: June cooks at Miss Ramen, Rosa and Tomas know Vance's kitchen, Eddie holds court at Betty's. Square to talk.\n"; }
-  if(w.area==AreaId::NorwichStreet) { text+="Norwich Street: Dead City filmed here in May 2024 (8 Norwich St, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the nation's oldest historical society with a national focus. Square to examine it.\n"; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Square to offer a bowl.\n"; }
+  if(w.area==AreaId::NorwichStreet) { text+="Norwich Street: Dead City filmed here in May 2024 (8 Norwich St, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the nation's oldest historical society with a national focus. Square to examine it.\n"; text+=latticeLiberated?"Machine shop (south-east): quiet now. The Lattice Bantam is beaten and this machine shop is liberated.\n":"Machine shop (south-east): the Lattice Bantam checks the load path in the machine shop here. Square to challenge it.\n"; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Square to offer a bowl.\n"; }
   if(w.area==AreaId::QuinsigamondLake) { text+="Quinsigamond Lake: four miles of still water between Worcester and Shrewsbury, rowed since 1857, a 2,000-meter course at Regatta Point. The shallows are the Matriarch's broth-testing platform.\n"; text+=brineLiberated?"Lake shallows (east): quiet now. The Brine Matriarch is beaten and the broth is balanced.\n":"Lake shallows (east): the Brine Matriarch tests every bowl's salinity here. Square to challenge it.\n"; }
  }
  text+="Left stick / lower-left touch: walk. Cross/R1 / right-half tap at gate: move whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nDetail: high1 / mid1 / low1 / unloaded5; two detail slots, no other area geometry resident.\nNearest fictional ramen shop: ";
