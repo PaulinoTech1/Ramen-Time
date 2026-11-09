@@ -25,7 +25,7 @@ int main() {
  for(int i=0;i<25;i++) once.step(input); check(once.players[0].health==70);
  std::array<ramen::CombatantView,4> views{}; views[0]={0,2,true}; unsigned attacks=0;
  ramen::GoldenChicken seeded,repeat;
- for(int t=0;t<15000;t++) { seeded.step(views); repeat.step(views); check(seeded.x==repeat.x && seeded.z==repeat.z && seeded.state==repeat.state && seeded.attack==repeat.attack); if(seeded.state==ramen::BossState::Telegraph) attacks|=1u<<static_cast<unsigned>(seeded.attack); check(seeded.x>=-6 && seeded.x<=6 && seeded.z>=-4 && seeded.z<=4.5f && seeded.height>=0 && seeded.height<=2.2f); check(seeded.markX>=-6.5f && seeded.markX<=6.5f && seeded.markZ>=-4 && seeded.markZ<=4.5f); }
+ for(int t=0;t<15000;t++) { seeded.step(views); repeat.step(views); check(seeded.x==repeat.x && seeded.z==repeat.z && seeded.state==repeat.state && seeded.attack==repeat.attack); if(seeded.state==ramen::BossState::Telegraph) attacks|=1u<<static_cast<unsigned>(seeded.attack); check(seeded.x>=ramen::GoldenChicken::kMinX && seeded.x<=ramen::GoldenChicken::kMaxX && seeded.z>=-4 && seeded.z<=4.5f && seeded.height>=0 && seeded.height<=2.2f); check(seeded.markX>=ramen::GoldenChicken::kMarkMinX && seeded.markX<=ramen::GoldenChicken::kMarkMaxX && seeded.markZ>=-4 && seeded.markZ<=4.5f); }
  check(attacks==15375); // P1 pool: Cluck/Fire/Electric/Dive + Orbit/Thunderclap/Scramble/RoyalPeck
  seeded.defeat(); check(!seeded.orbActive && !seeded.danger(0,0));
  // Finishing egg cancels an attack before player damage in the same tick.
@@ -41,9 +41,9 @@ int main() {
  ammo.players[0].x=5; ammo.players[0].z=-3; ammo.players[0].inventory=23; ammo.players[0].pickupCooldown=0; ammo.players[0].refillTicks=0;
  ammo.step(refill); check(ammo.players[0].inventory==24);
  ramen::GoldenChicken flying; float startX=flying.x;
- for(int t=0;t<100;t++) flying.step(views);
+ for(int t=0;t<55;t++) flying.step(views);
  check(flying.state==ramen::BossState::Flight && flying.height>2 && flying.x!=startX);
- for(int t=0;t<80;t++) flying.step(views);
+ for(int t=0;t<60 && flying.height>0;t++) flying.step(views);
  check(flying.height==0);
  ramen::Arena airHit(true); airHit.setPresence(1); airHit.boss.x=airHit.boss.flightX=4; airHit.boss.z=airHit.boss.flightZ=0; airHit.boss.height=2.2f;
  airHit.players[0].x=4; airHit.players[0].z=2; airHit.players[0].inventory=2;

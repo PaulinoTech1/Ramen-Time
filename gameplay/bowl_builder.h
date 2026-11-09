@@ -89,10 +89,12 @@ struct BowlBuilder {
   if(slot<0) { notice[player]=4; return; }
   if(equipTechnique(l,item,slot,level)) notice[player]=1; else notice[player]=2;
  }
- void step(const std::array<Input,4>& in,unsigned presence,std::array<CharacterLevel,4>& levels,std::array<PlayerLoadout,4>& loadouts) {
+ // Report accepted edits to the Session's existing autosave revision.
+ bool step(const std::array<Input,4>& in,unsigned presence,std::array<CharacterLevel,4>& levels,std::array<PlayerLoadout,4>& loadouts) {
+  bool changed=false;
   for(unsigned i=0;i<4;i++) {
    bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
-   if(active && in[i].dodge) { close(); return; }
+   if(active && in[i].dodge) { close(); return changed; }
    bool down=active && (in[i].interact || in[i].fire), edge=down && !confirmHeld[i]; confirmHeld[i]=down;
    const float x=active?Arena::safe(in[i].x):0.f;
    const int xDirection=x<-.5f?-1:x>.5f?1:0;
@@ -103,8 +105,12 @@ struct BowlBuilder {
    const int zDirection=z<-.5f?-1:z>.5f?1:0;
    if(zDirection!=0 && !navHeld[i] && !list.empty()) cursor[i]=(cursor[i]+zDirection+static_cast<int>(list.size()))%static_cast<int>(list.size());
    navHeld[i]=std::abs(z)>.3f;
-   if(edge && !list.empty()) select(i,list[static_cast<std::size_t>(cursor[i])],levels[i],loadouts[i]);
+   if(edge && !list.empty()) {
+    select(i,list[static_cast<std::size_t>(cursor[i])],levels[i],loadouts[i]);
+    changed=changed || notice[i]==1 || notice[i]==3 || notice[i]==6;
+   }
   }
+  return changed;
  }
 };
 inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,4>& levels,const std::array<PlayerLoadout,4>& loadouts,unsigned presence,const std::array<TechniqueMastery,4>* mastery=nullptr) {

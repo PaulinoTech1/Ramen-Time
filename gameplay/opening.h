@@ -52,13 +52,14 @@ struct MarketOpening {
  static bool blockedWalking(bool inside,float x,float z) {
    if(!inside) return z< -3.2f && std::abs(x)>1.2f;
    if(std::abs(x)<2.95f && z< -2.8f) return true;
-   for(float tx:{-4.f,4.f}) for(float tz:{-1.f,1.f}) if(std::abs(x-tx)<1.05f && std::abs(z-tz)<.8f) return true;
+   for(float tx:{-8.f,-4.f,4.f,8.f}) for(float tz:{-1.f,1.f}) if(std::abs(x-tx)<1.05f && std::abs(z-tz)<.8f) return true;
    return false;
  }
  void moveWalker(unsigned i,float dx,float dz) {
   auto& p=walkers[i]; const bool inside=stage==OpeningStage::InsideMarket;
   auto blocked=[&](float x,float z) { return blockedWalking(inside,x,z); };
-  float nx=std::clamp(p.x+dx,-6.6f,6.6f),nz=std::clamp(p.z+dz,-4.5f,4.5f);
+  const float halfWidth=inside?kMarketPlayerHalfWidth:6.6f;
+  float nx=std::clamp(p.x+dx,-halfWidth,halfWidth),nz=std::clamp(p.z+dz,-4.5f,4.5f);
   if(!blocked(nx,p.z)) p.x=nx;
   if(!blocked(p.x,nz)) p.z=nz;
  }
@@ -143,7 +144,7 @@ inline std::string openingText(const MarketOpening& o) {
 inline std::uint32_t openingHash(const std::string& text) { std::uint32_t hash=2166136261u; for(unsigned char c:text) { hash^=c; hash*=16777619u; } return hash; }
 inline bool validOpening(const MarketOpening& o) {
  if(o.doorCooldown<0 || o.doorCooldown>30) return false;
- for(const auto& p:o.walkers) if(!std::isfinite(p.x) || !std::isfinite(p.z) || std::abs(p.x)>6.6f || p.z< -4.5f || p.z>4.5f) return false;
+ for(const auto& p:o.walkers) if(!std::isfinite(p.x) || !std::isfinite(p.z) || std::abs(p.x)>(o.stage==OpeningStage::OutsideMarket?6.6f:kMarketPlayerHalfWidth) || p.z< -4.5f || p.z>4.5f) return false;
  if(o.walking()) for(const auto& p:o.walkers) if(MarketOpening::blockedWalking(o.stage==OpeningStage::InsideMarket,p.x,p.z)) return false;
  if(o.walking()) return o.line==0 && o.selection==0 && o.firstChoice==-1 && o.secondChoice==-1 && o.ajitama==0 && o.lineTicks==0 && o.entranceTicks==0;
  if(o.lineTicks<0 || o.lineTicks>100000 || o.entranceTicks<0 || o.entranceTicks>kOpeningEntranceTicks) return false;
@@ -164,22 +165,23 @@ inline std::string saveOpeningState(const MarketOpening& o) {
  s<<static_cast<int>(o.stage)<<' '<<o.line<<' '<<o.selection<<' '<<o.firstChoice<<' '<<o.secondChoice<<' '<<o.ajitama<<' '<<o.lineTicks<<' '<<o.entranceTicks;
  s<<' '<<o.doorCooldown; for(const auto& p:o.walkers) s<<' '<<p.x<<' '<<p.z;
  const auto payload=s.str();
- return "RTOPEN 2 "+std::to_string(openingHash(payload))+"\n"+payload;
+ return "RTOPEN 3 "+std::to_string(openingHash(payload))+"\n"+payload;
 }
 inline bool loadOpeningState(const std::string& text,MarketOpening& destination) {
  if(text.size()>1024) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream header(text.substr(0,newline)); header.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(header>>magic>>version>>hash) || magic!="RTOPEN" || (version!=1 && version!=2)) return false;
+ if(!(header>>magic>>version>>hash) || magic!="RTOPEN" || version<1 || version>3) return false;
  header>>std::ws; if(!header.eof()) return false;
  const auto payload=text.substr(newline+1); if(openingHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic());
  MarketOpening candidate; int stage{-1};
  if(!(s>>stage>>candidate.line>>candidate.selection>>candidate.firstChoice>>candidate.secondChoice>>candidate.ajitama>>candidate.lineTicks>>candidate.entranceTicks)) return false;
- if(version==2) { if(!(s>>candidate.doorCooldown)) return false; for(auto& p:candidate.walkers) if(!(s>>p.x>>p.z)) return false; }
+ if(version>=2) { if(!(s>>candidate.doorCooldown)) return false; for(auto& p:candidate.walkers) if(!(s>>p.x>>p.z)) return false; }
  s>>std::ws; if(!s.eof() || stage<0 || stage>(version==1?2:4)) return false;
  candidate.stage=static_cast<OpeningStage>(stage);
+ if(version<3) for(const auto& p:candidate.walkers) if(std::abs(p.x)>6.6f) return false;
  if(!validOpening(candidate)) return false;
  candidate.requireRelease(); // a button held across an Activity restart must not confirm a line
  destination=candidate; return true;

@@ -17,6 +17,8 @@
 #include "gameplay/box_batch.h"
 #include "gameplay/environment.h"
 #include "gameplay/pause_menu.h"
+#include "gameplay/telegraph_ring.h"
+#include "gfx.h"
 namespace {
 ramen::Simulation simulation;
 ramen::Arena makeArena() { return ramen::makeOpeningFight(); }
@@ -39,6 +41,8 @@ ramen::ProfileScenario profileScenario(unsigned presence) {
 }
 GLuint program{},vao{},vbo{},rainVao{},rainVbo{};
 GLint tint{};
+ramen::GpuScene gpu;
+void legacyState() { glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo); }
 float aspect=1;
 // Render scaling (DM-06 / D10): the window size, the quality preset
 // (0 Performance, 1 Balanced, 2 Automatic), and the offscreen
@@ -51,6 +55,8 @@ float aspect=1;
 // back to direct rendering; the setting then has no effect.
 int windowW{1},windowH{1};
 int renderQuality{1};
+int graphicsHeightCap{900};
+int graphicsProbeScene{};
 GLuint blitProgram{},blitVao{},blitVbo{};
 GLuint fbo{},fboTexture{},fboDepth{};
 int fboW{},fboH{};
@@ -79,6 +85,11 @@ bool ensureFbo(int w,int h) {
  fboW=w; fboH=h; return true;
 }
 ramen::CameraFrame currentCameraFrame{ramen::gameplayCameraFrame()};
+bool marketProjection=false;
+float viewHalfHeight() {
+ const float base=marketProjection?ramen::marketViewHalfHeight(aspect):std::max(6.4f,9.f/aspect);
+ return base/currentCameraFrame.zoom;
+}
 GLuint shader(GLenum type,const char* source) {
  GLuint s=glCreateShader(type); glShaderSource(s,1,&source,nullptr); glCompileShader(s);
  GLint ok=0; glGetShaderiv(s,GL_COMPILE_STATUS,&ok);
@@ -92,6 +103,7 @@ GLuint shader(GLenum type,const char* source) {
 // before a drawMesh/drawEggScatter/drawRain call (shared VBO) and at the end
 // of the frame.
 void flushBoxBatch(const float* vertices,std::size_t vertexCount,float r,float g,float b,void*) {
+ glUseProgram(program);
  glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
  glUniform3f(tint,r,g,b);
  glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(vertexCount*4*sizeof(float)),vertices);
@@ -100,56 +112,41 @@ void flushBoxBatch(const float* vertices,std::size_t vertexCount,float r,float g
 ramen::BoxBatch<> boxBatch(flushBoxBatch,nullptr);
 void flushBoxes() { boxBatch.flush(); }
 void box(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b) {
- boxBatch.addBox(x,y,z,sx,sy,sz,r,g,b,currentCameraFrame,aspect);
+ boxBatch.addBox(x,y,z,sx,sy,sz,r,g,b,currentCameraFrame,aspect,viewHalfHeight());
+}
+// One flat trajectory guide; extra co-op lanes do not add dozens of boxes.
+void guide(float x,float z,float tx,float tz,float r,float g,float b) {
+ const float dx=tx-x,dz=tz-z,length=std::hypot(dx,dz); if(length<.001f) return;
+ const float sx=-dz/length*.06f,sz=dx/length*.06f;
+ const float corners[4][2]={{x+sx,z+sz},{x-sx,z-sz},{tx-sx,tz-sz},{tx+sx,tz+sz}};
+ constexpr int indices[]={0,1,2,0,2,3}; std::array<float,24> data{};
+ const float halfZ=viewHalfHeight();
+ for(int i=0;i<6;i++) {
+  const float wx=corners[indices[i]][0],wz=corners[indices[i]][1],wy=.1f;
+  data[i*4]=(wx-currentCameraFrame.panX)/(halfZ*aspect);
+  data[i*4+1]=(wy*currentCameraFrame.tiltY-(wz-currentCameraFrame.panZ)*currentCameraFrame.tiltZ+currentCameraFrame.offsetY)/halfZ;
+  data[i*4+2]=(-(wz-currentCameraFrame.panZ)*currentCameraFrame.tiltY-wy*currentCameraFrame.tiltZ)/20; data[i*4+3]=1.f;
+ }
+ flushBoxes(); glUniform3f(tint,r,g,b); glBufferSubData(GL_ARRAY_BUFFER,0,sizeof(data),data.data()); glDrawArrays(GL_TRIANGLES,0,6);
 }
 // Procedural mesh drawing (M6): a Mesh is projected through the same
 // oblique projection and camera frame as box(), in chunks that fit the
 // VBO (34,560 floats). The mesh is in world space; the model builders
 // bake the entity's position into it with transformMesh.
-void drawMesh(const ramen::Mesh& mesh,float r,float g,float bl) {
- flushBoxes();
- if(mesh.vertices.empty()) return;
- const float halfZ=std::max(6.4f,9.f/aspect)/currentCameraFrame.zoom;
- constexpr std::size_t kChunkVertices=1024;
- std::array<float,kChunkVertices*4> scratch{};
- std::size_t at=0;
- auto flush=[&](std::size_t count) {
-  if(count==0) return;
-  glUniform3f(tint,r,g,bl); glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(count*4*sizeof(float)),scratch.data()); glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(count));
- };
- for(const auto& v:mesh.vertices) {
-  const std::size_t j=(at%kChunkVertices)*4;
-  scratch[j]=(v.x-currentCameraFrame.panX)/(halfZ*aspect);
-  scratch[j+1]=(v.y*currentCameraFrame.tiltY-(v.z-currentCameraFrame.panZ)*currentCameraFrame.tiltZ+currentCameraFrame.offsetY)/halfZ;
-  scratch[j+2]=(-(v.z-currentCameraFrame.panZ)*currentCameraFrame.tiltY-v.y*currentCameraFrame.tiltZ)/20;
-  scratch[j+3]=v.shade*ramen::litShade(v.nx,v.ny,v.nz); // M10: the light model shades the vertex from its normal
-  ++at;
-  if(at%kChunkVertices==0) flush(kChunkVertices);
- }
- flush(at%kChunkVertices);
-}
-void drawModel(const ramen::Model& model) { for(const auto& part:model.parts) drawMesh(part.mesh,part.r,part.g,part.b); }
-// One bounded geometry batch; decorative eggs never enter physics or inventory pools.
-std::array<float,ramen::kDecorativeEggs*144> eggVertices{};
-void drawEggScatter(float progress) {
- flushBoxes();
- constexpr int faces[]={0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4};
- constexpr float corners[8][3]={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
- const float halfZ=std::max(6.4f,9.f/aspect);
- for(int egg=0;egg<ramen::kDecorativeEggs;egg++) {
-  const auto e=ramen::scatterEgg(egg,progress);
-  for(int v=0;v<36;v++) { const auto& c=corners[faces[v]]; const float x=e.x+c[0]*.07f,y=e.y+c[1]*.11f,z=e.z+c[2]*.07f;
-   const int j=egg*144+v*4; eggVertices[j]=x/(halfZ*aspect); eggVertices[j+1]=(y*.8f-z*.55f-1.6f)/halfZ; eggVertices[j+2]=(-z*.8f-y*.55f)/20; eggVertices[j+3]=v<12?.85f:.7f;
-  }
- }
- glUniform3f(tint,.98f,.91f,.74f); glBufferSubData(GL_ARRAY_BUFFER,0,sizeof(eggVertices),eggVertices.data()); glDrawArrays(GL_TRIANGLES,0,ramen::kDecorativeEggs*36);
-}
+void drawModel(const ramen::Model& model) { flushBoxes(); gpu.model(model); legacyState(); }
+void contactShadow(float x,float z,float rx,float rz,float opacity=.22f) { flushBoxes(); gpu.shadow(x,z,rx,rz,opacity); legacyState(); }
+void drawEggScatter(float progress) { flushBoxes(); gpu.scatter(progress); legacyState(); }
 // Original placeholder market geometry; not a reconstruction of the real market.
 void drawMarketHall() {
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
- std::array<float,24> tileWet{};
+ std::array<float,ramen::kMarketHallTiles.size()> tileWet{};
  for(std::size_t i=0;i<ramen::kMarketHallTiles.size();i++) tileWet[i]=session.localWeather().surfaceWetness(float(ramen::kMarketHallTiles[i][0]),float(ramen::kMarketHallTiles[i][1]));
- drawModel(ramen::buildMarketHallModel(wet,tileWet)); // M9: the market hall model (floor, sheen, tiles, wall, stalls)
+ static const auto dryHall=[] {
+  auto hall=ramen::buildMarketHallModel(0,{}); auto dress=ramen::marketDress();
+  for(auto& part:dress.parts) hall.parts.push_back(std::move(part)); return hall;
+ }();
+ if(wet==0 && std::all_of(tileWet.begin(),tileWet.end(),[](float value){ return value==0; })) { flushBoxes(); gpu.hall(dryHall); legacyState(); }
+ else drawModel(ramen::buildMarketHallModel(wet,tileWet));
 }
 // The woman and fallen ramen exist only during this one main-story encounter.
 void drawFortune() {
@@ -187,7 +184,7 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
   if(inside) {
    box(0,.55f,-3.6f,2.6f,.55f,.4f,.36f,.2f,.11f); box(0,1.13f,-3.6f,2.75f,.05f,.48f,.82f,.66f,.42f);
    box(0,1.5f,-4.2f,.24f,.6f,.2f,.92f,.87f,.75f);
-   for(float tx:{-4.f,4.f}) for(float tz:{-1.f,1.f}) { box(tx,.5f,tz,.75f,.08f,.5f,.62f,.4f,.22f); box(tx,.22f,tz,.12f,.22f,.12f,.3f,.22f,.15f); }
+   for(float tx:{-8.f,-4.f,4.f,8.f}) for(float tz:{-1.f,1.f}) { box(tx,.5f,tz,.75f,.08f,.5f,.62f,.4f,.22f); box(tx,.22f,tz,.12f,.22f,.12f,.3f,.22f,.15f); }
    box(0,.04f,4.4f,1.2f,.025f,.2f,.3f,.78f,.8f);
   }
   constexpr float c[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
@@ -248,7 +245,9 @@ void drawCustomer() {
  }
 }
 void drawCounter(const ramen::Restaurant& r,unsigned presence) {
- drawMarketHall(); drawCustomer();
+ drawMarketHall();
+ for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) contactShadow(-1.8f+1.2f*float(i),-2.3f,.5f,.36f);
+ drawCustomer();
  drawModel(ramen::buildCounterModel(r,presence)); // M9: the counter model (counter, menu, diners, fullness, trays)
 }
 }
@@ -357,6 +356,7 @@ void drawRain() {
  glBufferData(GL_ARRAY_BUFFER,ramen::kRainMax*8*sizeof(float),nullptr,GL_DYNAMIC_DRAW);
  glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,4*sizeof(float),nullptr); glEnableVertexAttribArray(0);
  glVertexAttribPointer(1,1,GL_FLOAT,GL_FALSE,4*sizeof(float),reinterpret_cast<const void*>(3*sizeof(float))); glEnableVertexAttribArray(1);
+ if(!gpu.initialize(shader)) return false;
  // The present blit (render scaling): a fullscreen triangle sampling
  // the offscreen framebuffer. A failure here is not fatal: the frame
  // function renders directly when blitProgram is 0.
@@ -379,11 +379,13 @@ void drawRain() {
    }
   } else { if(bv) glDeleteShader(bv); if(bf) glDeleteShader(bf); blitProgram=0; }
  }
- glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
+ legacyState();
+ __android_log_print(ANDROID_LOG_INFO,"RamenGfx","GPU %s | %s | %s; ES3 instancing and vertex lighting active",glGetString(GL_VENDOR),glGetString(GL_RENDERER),glGetString(GL_VERSION));
  return glGetError()==GL_NO_ERROR;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_MainActivity_resize(JNIEnv*,jobject,jint w,jint h) { glViewport(0,0,w,h); aspect=h>0?float(w)/float(h):1; windowW=w>0?w:1; windowH=h>0?h:1; }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_MainActivity_frame(JNIEnv*,jobject,jfloat x,jfloat z,jboolean fire,jint steps) {
+ marketProjection=false;
  for(int i=0;i<std::clamp(int(steps),0,6);++i) simulation.step(x,z,fire && i==0);
  glClearColor(.04f,.07f,.1f,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT); glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
  box(0,-.2f,0,8,.2f,6,.22f,.25f,.28f);
@@ -494,12 +496,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  }
  const auto renderStart=profiler.start();
  currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
+ marketProjection=!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket;
+ gpu.camera=currentCameraFrame; gpu.aspect=aspect; gpu.halfHeight=viewHalfHeight(); gpu.indoor=!session.outdoors(); gpu.draws=0; gpu.uploadBytes=0;
  // Render scaling (D10): when the internal target is smaller than the
  // window, render into the offscreen framebuffer and blit it up.
  // Otherwise render directly (no extra pass for no gain). An
  // incomplete framebuffer or a missing blit program falls back to
  // direct rendering.
- const auto target=ramen::renderTargetSize(windowW,windowH,renderQuality);
+ const auto target=ramen::renderTargetSize(windowW,windowH,renderQuality,graphicsHeightCap);
  const bool useFbo=blitProgram!=0 && (target.w!=windowW || target.h!=windowH) && ensureFbo(target.w,target.h);
  if(useFbo) glBindFramebuffer(GL_FRAMEBUFFER,fbo);
  glViewport(0,0,useFbo?target.w:windowW,useFbo?target.h:windowH);
@@ -534,13 +538,26 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   const auto& p=arena.players[i]; const auto& c=colors[i];
   box(ramen::Arena::pad(i),.03f,3.5f,.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
   if(!p.present) continue;
+  contactShadow(p.x,p.z,.48f,.32f);
   drawModel(ramen::buildPlayerModel(i,p,arena.ticks)); // M7: the player model (body, spherical head, feet, egg, status, health, markers)
  }
  const auto& boss=arena.boss;
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
-  for(int i=0;i<32;i++) { const float angle=float(i)*6.2831853f/32; box(x+std::cos(angle)*radius,.08f,z+std::sin(angle)*radius,.075f,.04f,.075f,r,g,b); }
+  const auto mesh=ramen::telegraphRing(x,z,radius);
+  std::array<float,ramen::kRingSegments*6*4> vertices{};
+  const float halfZ=viewHalfHeight();
+  for(std::size_t i=0;i<mesh.size();i++) {
+   const auto& v=mesh[i];
+   vertices[i*4]=(v.x-currentCameraFrame.panX)/(halfZ*aspect);
+   vertices[i*4+1]=(v.y*currentCameraFrame.tiltY-(v.z-currentCameraFrame.panZ)*currentCameraFrame.tiltZ+currentCameraFrame.offsetY)/halfZ;
+   vertices[i*4+2]=(-(v.z-currentCameraFrame.panZ)*currentCameraFrame.tiltY-v.y*currentCameraFrame.tiltZ)/20;
+   vertices[i*4+3]=1.f;
+  }
+  flushBoxes(); glUniform3f(tint,r,g,b); glBufferSubData(GL_ARRAY_BUFFER,0,sizeof(vertices),vertices.data());
+  glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(mesh.size()));
  };
  if(arena.targetHealth>0) {
+  contactShadow(boss.x,boss.z,1.1f, .7f,.28f/(1.f+boss.height));
   drawModel(ramen::buildChickenModel(boss,arena.targetHealth,arena.ticks)); // M8: the chicken model (spherical body/head, cone crest, wings, flames, stars, wind-up)
   const float x=boss.x,z=boss.z,h=boss.height;
   if(h>.05f) { ring(x,z,.9f,.07f,.07f,.08f); box(x,.06f,z,.55f,.02f,.4f,.1f,.1f,.11f); }
@@ -567,7 +584,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    ring(boss.markX,boss.markZ,1.6f,.08f,.02f,.1f); ring(boss.markX,boss.markZ,1.2f,.6f,.1f,.9f);
    for(int f=0;f<4;f++) box(boss.markX+(f%2?.6f:-.6f),.4f,boss.markZ+(f<2?.6f:-.6f),.12f,.4f,.12f,.05f,.02f,.06f);
   }
-  if(boss.attack==ramen::BossAttack::BurntEgg) for(int i=1;i<=18;i++) box(boss.x+boss.directionX*float(i)*.5f,.1f,boss.z+boss.directionZ*float(i)*.5f,.045f,.05f,.16f,.3f,.15f,.05f);
+  if(boss.attack==ramen::BossAttack::BurntEgg || boss.attack==ramen::BossAttack::Electric) {
+   const bool electric=boss.attack==ramen::BossAttack::Electric;
+   const float r=electric?.5f:1.f,g=electric?.85f:.45f,b=electric?1.f:.08f;
+   guide(boss.x,boss.z,boss.x+boss.directionX*12,boss.z+boss.directionZ*12,r,g,b);
+   for(int i=0;i<4;i++) if(boss.volleyTargets&(1u<<i)) guide(boss.x,boss.z,boss.mark2X[i],boss.mark2Z[i],r,g,b);
+  }
   if(boss.attack==ramen::BossAttack::Peck) ring(boss.x+boss.directionX,boss.z+boss.directionZ,1.2f,.4f,1,.3f);
   if(boss.attack==ramen::BossAttack::Grab) ring(boss.x+boss.directionX,boss.z+boss.directionZ,1.5f,1,.9f,.9f);
   if(boss.attack==ramen::BossAttack::Charge && boss.state==ramen::BossState::Telegraph) for(int i=1;i<=24;i++) box(boss.x+boss.directionX*float(i)*.5f,.1f,boss.z+boss.directionZ*float(i)*.5f,.12f,.05f,.12f,.4f,1,.3f);
@@ -579,7 +601,6 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    float d=float(i)*.5f;
    for(float side:{-1.f,1.f}) box(boss.x+(boss.directionX*.825f-boss.directionZ*.565f*side)*d,.09f,boss.z+(boss.directionZ*.825f+boss.directionX*.565f*side)*d,.08f,.04f,.08f,1,.45f,.1f);
   }
-  if(boss.attack==ramen::BossAttack::Electric) for(int i=1;i<=18;i++) box(boss.x+boss.directionX*float(i)*.5f,.1f,boss.z+boss.directionZ*float(i)*.5f,.045f,.05f,.16f,.6f,.85f,1);
   if(boss.attack==ramen::BossAttack::Orbit) for(int i=0;i<4;i++) { const float a=boss.orbitAngle[i]; box(boss.x+std::cos(a)*1.2f,.3f,boss.z+std::sin(a)*1.2f,.25f,.25f,.25f,.9f,.75f,.2f); }
   if(boss.attack==ramen::BossAttack::Thunderclap) { ring(boss.x,boss.z,3.f,1,.8f,.1f); if(boss.state==ramen::BossState::Execute) ring(boss.x,boss.z,4.5f,.9f,.3f,.05f); }
   if(boss.attack==ramen::BossAttack::Scramble) for(int i=0;i<4;i++) { box(boss.mark2X[i],.1f,boss.mark2Z[i],.8f,.04f,.07f,1,1,1); box(boss.mark2X[i],.1f,boss.mark2Z[i],.07f,.04f,.8f,1,1,1); }
@@ -594,20 +615,43 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   if(boss.attack==ramen::BossAttack::PinballPeck) { if(boss.state==ramen::BossState::Telegraph) for(int i=1;i<=12;i++) box(boss.x+boss.directionX*float(i)*.5f,.1f,boss.z+boss.directionZ*float(i)*.5f,.12f,.05f,.12f,.9f,.75f,.2f); else if(boss.pinballArmed) ring(boss.x+boss.directionX,boss.z+boss.directionZ,1.2f,.9f,.75f,.2f); }
  }
  for(int h=0;h<4;h++) if(boss.hazardActive[h]) { if(boss.hazardPoison[h]) { box(boss.hazardX[h],.1f,boss.hazardZ[h],.5f,.05f,.5f,.05f,.35f,.1f); ring(boss.hazardX[h],boss.hazardZ[h],1.2f,.1f,.7f,.2f); } else { box(boss.hazardX[h],.1f,boss.hazardZ[h],.5f,.05f,.5f,.15f,.05f,.02f); ring(boss.hazardX[h],boss.hazardZ[h],1.2f,.3f,.15f,.05f); } }
- if(boss.orbActive && boss.attack==ramen::BossAttack::BurntEgg) { box(boss.orbX,.65f,boss.orbZ,.25f,.3f,.25f,.2f,.1f,.05f); ring(boss.orbX,boss.orbZ,.6f,.4f,.2f,.1f); }
+ for(const auto& f:boss.fireballs) if(f.active) {
+  box(f.x,.7f,f.z,.24f,.24f,.24f,1.f,.3f,.03f);
+  ring(f.x,f.z,.45f,1.f,.65f,.12f);
+ }
+ for(const auto& egg:boss.volley) if(egg.active) {
+  const bool electric=boss.attack==ramen::BossAttack::Electric;
+  box(egg.x,.65f,egg.z,.25f,.3f,.25f,electric?.6f:.3f,electric?.85f:.12f,electric?1.f:.05f);
+  ring(egg.x,egg.z,.6f,electric?.7f:1.f,electric?.9f:.45f,electric?1.f:.08f);
+ }
+ if(boss.orbActive && boss.attack==ramen::BossAttack::BurntEgg) { box(boss.orbX,.65f,boss.orbZ,.25f,.3f,.25f,.2f,.1f,.05f); ring(boss.orbX,boss.orbZ,.6f,1.f,.45f,.08f); }
  else if(boss.orbActive && boss.attack==ramen::BossAttack::Electric) { box(boss.orbX,.65f,boss.orbZ,.25f,.3f,.25f,.6f,.85f,1); ring(boss.orbX,boss.orbZ,.6f,.7f,.9f,1); }
  for(const auto& e:arena.eggs) if(e.active) {
   float y=e.heightAt(e.age);
   box(e.x,y,e.z,.11f,.15f,.11f,.98f,.92f,.76f);
  }
  }
+ if(graphicsProbeScene==1) { // render-only fixture; never steps or saves campaign state
+  drawEggScatter(1);
+  for(int i=0;i<4;i++) { ramen::Player p; p.present=p.connected=true; p.x=2.f+float(i)*1.4f; p.z=2.f;
+   contactShadow(p.x,p.z,.48f,.32f); drawModel(ramen::buildPlayerModel(i,p,0)); }
+  ramen::GoldenChicken visual; visual.phase=2; visual.x=6.f; visual.z=0;
+  visual.state=ramen::BossState::Execute; visual.attack=ramen::BossAttack::Scream;
+  drawModel(ramen::buildChickenModel(visual,600,0));
+ }
  drawRain();
  flushBoxes();
- if(useFbo) { // present the offscreen render to the window
+ if(useFbo) { // no later pass reads depth; avoid writing it out of tile memory
+  const GLenum discard=GL_DEPTH_ATTACHMENT; glInvalidateFramebuffer(GL_FRAMEBUFFER,1,&discard);
   glBindFramebuffer(GL_FRAMEBUFFER,0); glViewport(0,0,windowW,windowH);
+  glDisable(GL_DEPTH_TEST); glDepthMask(GL_FALSE);
   glUseProgram(blitProgram); glBindVertexArray(blitVao); glBindTexture(GL_TEXTURE_2D,fboTexture);
-  glDrawArrays(GL_TRIANGLES,0,3);
+  glDrawArrays(GL_TRIANGLES,0,3); glDepthMask(GL_TRUE); glEnable(GL_DEPTH_TEST);
  }
+ if(profiler.enabled) { static unsigned logFrames=0; if(++logFrames%120==0) {
+  const auto error=glGetError();
+  __android_log_print(error==GL_NO_ERROR?ANDROID_LOG_INFO:ANDROID_LOG_ERROR,"RamenGfx","scene_draws=%zu dynamic_upload_bytes=%zu target=%dx%d gl_error=%u",gpu.draws,gpu.uploadBytes,target.w,target.h,error);
+ } }
  profiler.finish(ramen::ProfileMetric::CpuRendering,renderStart);
  std::array<float,59> snapshot{};
  // Regional fights (D3): the snapshot carries the regional arena's
@@ -668,7 +712,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 // Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_characterText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::characterText(session.levels,session.loadouts,session.mastery); }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::characterText(session.levels,session.loadouts,session.mastery,session.bowlBuilderKnown()); }
  return env->NewStringUTF(text.c_str());
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_questJournalText(JNIEnv* env,jobject) {
@@ -676,10 +720,11 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
  return env->NewStringUTF(text.c_str());
 }
 // World map (M12-M14): toggle (single owner), open state, text, destination.
-extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapToggle(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); return ramen::toggleMap(session.map,static_cast<int>(player)); }
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_knownPauseFeatures(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return static_cast<jint>(session.knownPauseFeatures()); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapToggle(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); if(!session.map.open && !(session.knownPauseFeatures()&(1u<<4))) return false; return ramen::toggleMap(session.map,static_cast<int>(player)); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapOpen(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.map.open; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::mapText(session.world,session.bossProgress,session.map.destination,&session.historicalMap); } return env->NewStringUTF(text.c_str()); }
-extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_mapDestination(JNIEnv*,jobject,jint area) { std::lock_guard<std::mutex> lock(arenaMutex); if(ramen::mapDestinationIndexValid(area)) session.map.destination=static_cast<ramen::AreaId>(area); // 0..9 are the areas, 10 is Count (clear); out-of-range is ignored
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_mapDestination(JNIEnv*,jobject,jint area) { std::lock_guard<std::mutex> lock(arenaMutex); if(ramen::mapDestinationIndexValid(area) && (area==10 || (session.world.visited&(1u<<static_cast<unsigned>(area))))) session.map.destination=static_cast<ramen::AreaId>(area); // 0..9 are the areas, 10 is Count (clear); out-of-range is ignored
 }
 // Regional presentation (D3): whether a regional fight is active and
 // the active boss's display name, for the Java HUD header. The name
@@ -1186,6 +1231,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 // call site has run on the Pixel yet; the C++ modal is host-verified).
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openBowlBuilder(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.openBowlBuilder(); }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.builder.open?1:0; }
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_fightMaxHealth(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.regionalActive()?session.regional->bossMaxHealth():arena.phaseMaxHealth; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderText(JNIEnv* env,jobject,jint presence) {
  std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&15u,&session.mastery); return env->NewStringUTF(text.c_str());
 }
@@ -1240,3 +1286,13 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  if(env->ExceptionCheck()) return false;
  std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreCustomer(text);
 }
+
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setGraphicsBudget(JNIEnv*,jobject,jint height) { std::lock_guard<std::mutex> lock(arenaMutex); graphicsHeightCap=std::clamp(int(height),360,1080); }
+
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setGraphicsProbeScene(JNIEnv*,jobject,jint scene) { std::lock_guard<std::mutex> lock(arenaMutex); graphicsProbeScene=scene==1?1:0; }
+
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_counterPanel(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.counterPanel(); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_backToCounter(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.backToCounter(); }
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_focusCounterAction(JNIEnv*,jobject,jint player,jint shortcut) { std::lock_guard<std::mutex> lock(arenaMutex); return player>=0 && player<4 && session.focusCounterAction(static_cast<unsigned>(player),shortcut); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_counterMenuHint(JNIEnv* env,jobject,jint player) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(player>=0 && player<4) text=session.counterMenuHint(static_cast<unsigned>(player)); } return env->NewStringUTF(text.c_str()); }

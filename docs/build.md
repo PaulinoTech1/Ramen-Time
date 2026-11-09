@@ -1,3 +1,7 @@
+# Existing Pixel game update path
+
+Use tools/prepare-pixel-update.ps1 with the device serial and existing signing key. See [current integration report](pixel-update-integration.md). This targets com.ramentime.controllers; the ordinary app Gradle APK has a different identity and would create a second app. Older build records below are historical.
+
 ## Pixel installation verified - 2026-11-08
 
 Built synced d189698 with local compile/JNI/camera repairs and legacy-empty RTWINTER1 migration fix. Installed APK `artifacts/ramen-time-d189698-installed-20261108-054018-debug.apk` over existing com.ramentime.controllers; native game rendered and remains paused. Seven targeted suites passed (winter21258 checks),155 native bindings verified. No controllers currently detected; no full gameplay/performance acceptance. Exact local logs, source backups, patch and report: `docs/evidence/pixel-build-20261108-052726` (ignored/private). These source repairs and the Pixel installation record are included in this update. Preserve them when reconciling future repository changes.
@@ -33,5 +37,5 @@ Latest merged verification: docs/evidence/gameplay-final-20261107-014759/. All n
 App output: app/build/outputs/apk/debug/app-debug.apk (package com.ramentime.game; launcher com.ramentime.game.controllers.ControllerActivity). Current preserved copy: artifacts/ramen-time-merged-20261107-014929-debug.apk; SHA-256 in docs/evidence/gameplay-final-20261107-014759/app-debug-sha256.txt. Older ramen-time-gradle-poltriumph-debug.apk is stale relative to final integration. :controller-diagnostics is a separate diagnostics package, not the native game.
 
 Android test APK assembly is NOT instrumented test execution. No device installed or tested in this integration session. Check connection and follow approved device workflow before any future install/connectedAndroidTest; never uninstall or clear personal app data as a shortcut.
-Latest (2026-11-07 01:58 America/New_York): docs/evidence/opening-20261107-015812/ â€” ten native runners incl. opening, JUnit 3/0, lint 0/33. APK copy: artifacts/ramen-time-market-opening-20261107-015812-debug.apk.
+Latest (2026-11-07 01:58 America/New_York): docs/evidence/opening-20261107-015812/ Ã¢â‚¬â€ ten native runners incl. opening, JUnit 3/0, lint 0/33. APK copy: artifacts/ramen-time-market-opening-20261107-015812-debug.apk.
 Latest (2026-11-07 02:09 America/New_York): docs/evidence/restaurant-20261107-020907/ - eleven native runners incl. opening and restaurant, Gradle 115 tasks, JUnit 3/0, lint 0/34. APK copy: artifacts/ramen-time-restaurant-20261107-020907-debug.apk (SHA-256 F48FB563484A457C0557E0169096A19D5A977190259A448ADA49FCA6354A4798).

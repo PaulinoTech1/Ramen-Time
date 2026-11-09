@@ -1,3 +1,20 @@
+# Current Pixel counter repair - 0.1.7
+
+The counter now exposes the selected action, tray/fullness guidance, touch menu controls, D-pad navigation and explicit food/fight shortcuts. Saved food and tickets were preserved. See [counter repair and verification](counter.md). The 0.1.6 graphics and earlier repository/local integration are retained. Older delivery entries below are historical.
+
+# Current Pixel graphics update - 0.1.6
+
+GPU model projection/lighting, cached market geometry, instanced eggs, market detail and thermal-aware render limits are installed in the existing app. The prior combined repository/local fixes are retained. Continue restored the saved paused scene in normal mode. See [graphics changes and measured limits](gfx.md); older delivery records below are historical.
+
+# Current combined Pixel update - 0.1.5
+
+The pinned GitHub feature set and the local audio, pause/discovery, autosave, QTE, haptic, readable-HUD and wider-arena work have been reconciled. The existing com.ramentime.controllers app is updated; Continue restored the paused counter scene. See [repair and verification report](fixes.md) for failures, checks, artifact identity and remaining limitations. All delivery entries below are historical.
+
+# Current Pixel build: boss, audio and game text — 0.1.2
+
+Installed the complete local-source update into the existing com.ramentime.controllers game. Fixed music asset ZIP paths, real-hit phase QTE interception and impact feedback; retuned aggression/evasion without adding HP; reduced ring rendering work and replaced the terminal-style HUD with game cards and short cues. Pixel music playback, save continuation and final paused UI verified. Twelve native suites, 30 Java presentation checks, 156 JNI bindings and full Session win witnesses pass. Physical feedback/audio acceptance, human difficulty and phase-II FPS remain unverified.
+
+See [boss/audio/HUD report](boss-audio-hud-update.md). Final APK: artifacts/ramen-time-update-20261108-222635-065.apk. Earlier delivery entries below are historical.
 ## Pixel installation verified - 2026-11-08
 
 Built synced d189698 with local compile/JNI/camera repairs and legacy-empty RTWINTER1 migration fix. Installed APK `artifacts/ramen-time-d189698-installed-20261108-054018-debug.apk` over existing com.ramentime.controllers; native game rendered and remains paused. Seven targeted suites passed (winter21258 checks),155 native bindings verified. No controllers currently detected; no full gameplay/performance acceptance. Exact local logs, source backups, patch and report: `docs/evidence/pixel-build-20261108-052726` (ignored/private). These source repairs and the Pixel installation record are included in this update. Preserve them when reconciling future repository changes.

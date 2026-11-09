@@ -17,7 +17,6 @@ static void tick(Session& s,const Inputs& in,unsigned presence=15) { s.arena.set
 static void press(Session& s,int p,unsigned presence=15) { auto in=idle(); in[static_cast<std::size_t>(p)].interact=true; tick(s,in,presence); tick(s,idle(),presence); }
 static void dodge(Session& s,int p,unsigned presence=15) { auto in=idle(); in[static_cast<std::size_t>(p)].dodge=true; tick(s,in,presence); tick(s,idle(),presence); }
 static void navZ(Session& s,int p,float z,unsigned presence=15) { auto in=idle(); in[static_cast<std::size_t>(p)].z=z; tick(s,in,presence); tick(s,idle(),presence); }
-static void navX(Session& s,int p,float x,unsigned presence=15) { auto in=idle(); in[static_cast<std::size_t>(p)].x=x; tick(s,in,presence); tick(s,idle(),presence); }
 static bool ownsBowl(const Session& s,int p,const char* id) { const int i=bowlIndex(id); return i>=0 && (s.loadouts[static_cast<std::size_t>(p)].ownedBowls&(1u<<static_cast<unsigned>(i)))!=0; }
 static bool ownsTechnique(const Session& s,int p,const char* id) { const int i=techniqueIndex(id); return i>=0 && (s.loadouts[static_cast<std::size_t>(p)].ownedTechniques&(1u<<static_cast<unsigned>(i)))!=0; }
 // Drive the q7 choice through the Session (the story_tests pattern):

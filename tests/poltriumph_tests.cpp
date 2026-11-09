@@ -54,16 +54,16 @@ int main() {
  { Arena a(true); a.finalPhase=3; a.setPresence(1); a.players[0].x=1; a.players[0].z=0; std::array<Input,4> d{}; d[0].connected=true; d[0].dodge=true;
    hit(a,BossAttack::Peck,0,0,1,0); a.step(d); check(a.players[0].health==100 && a.players[0].poisonDoses==0); }
  // Charge into the wall self-stuns the boss (150 tick recovery).
- { GoldenChicken g; g.enterPoltriumph(); g.x=5.5f; g.z=0; g.directionX=1; g.directionZ=0; g.state=BossState::Execute; g.attack=BossAttack::Charge; g.timer=60; g.elapsed=0;
+ { GoldenChicken g; g.enterPoltriumph(); g.x=GoldenChicken::kMaxX-.5f; g.z=0; g.directionX=1; g.directionZ=0; g.state=BossState::Execute; g.attack=BossAttack::Charge; g.timer=60; g.elapsed=0;
    std::array<CombatantView,4> v{}; v[0]={-5,0,true}; int t=0;
    while(g.state==BossState::Execute && t<100) { g.step(v); ++t; }
-   check(g.state==BossState::Recovery && g.selfStunned && g.timer==150 && g.x<=6); }
+   check(g.state==BossState::Recovery && g.selfStunned && g.timer==150 && g.x<=GoldenChicken::kMaxX); }
  // Seeded Phase III: deterministic, only Phase III physical attacks, grounded, in bounds, all seven appear.
  { GoldenChicken s,r; s.enterPoltriumph(); r.enterPoltriumph(); std::array<CombatantView,4> v{}; v[0]={0,2,true}; v[2]={4,-2,true}; unsigned seen=0;
    for(int t=0;t<30000;t++) { s.step(v); r.step(v);
      check(s.x==r.x && s.z==r.z && s.state==r.state && s.attack==r.attack && s.height==0 && s.state!=BossState::Flight);
      if(s.state==BossState::Telegraph) { check(static_cast<unsigned>(s.attack)>=7); seen|=1u<<static_cast<unsigned>(s.attack); }
-     check(s.x>=-6 && s.x<=6 && s.z>=-4 && s.z<=4.5f); }
+     check(s.x>=GoldenChicken::kMinX && s.x<=GoldenChicken::kMaxX && s.z>=-4 && s.z<=4.5f); }
    check(seen==((1u<<7)|(1u<<8)|(1u<<9)|(1u<<15)|(1u<<16)|(1u<<17)|(1u<<18))); // Peck/Grab/Charge + FloorFrenzy/SpiralPeck/TerribleGeometry/PinballPeck
  }
  std::cout<<"Poltriumph: I->II->III chain, white ordinary chicken, poison lethality/contagion/cure, grab throw infection, dodge, wall self-stun, seeded 30000-tick determinism PASS ("<<checks<<" checks)\n";

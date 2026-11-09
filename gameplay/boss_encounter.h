@@ -76,6 +76,7 @@ struct RegionalBossEncounter {
  // baseHealth is the solo HP; each extra present player adds perPlayer.
  RegionalBossEncounter(BossId bossId,int baseHealth,int perPlayer,unsigned presenceMask=15) : id(bossId) {
   arena=Arena(false);
+  arena.wideArena=bossId==BossId::GoldenChicken; // Same chicken geometry in its later rematch.
   arena.targetHealth=0; // disable the practice target: eggs must hit the boss
   arena.setPresence(presenceMask);
   arena.allowRevive=capabilities.allowRevive;

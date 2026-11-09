@@ -5,16 +5,17 @@
 #include "gameplay/checkpoint.h"
 #include <cstdlib>
 #include <iostream>
+#include <source_location>
 namespace {
 long checks = 0;
-void check(bool v) { ++checks; if(!v) { std::cerr << "nightmare check " << checks << " failed\n"; std::abort(); } }
+void check(bool v,const std::source_location where=std::source_location::current()) { ++checks; if(!v) { std::cerr << "nightmare check " << checks << " failed at line " << where.line() << '\n'; std::exit(1); } }
 using namespace ramen;
 using Inputs = std::array<Input,4>;
 Inputs idle() { Inputs in{}; for(auto& i : in) i.connected = true; return in; }
 }
 int main() {
  // Ricochet: glancing Charge reflects and keeps charging; head-on still stuns.
- { GoldenChicken g; g.enterPoltriumph(); g.x = 5.5f; g.z = 0; g.directionX = .8f; g.directionZ = .6f;
+ { GoldenChicken g; g.enterPoltriumph(); g.x = GoldenChicken::kMaxX-.5f; g.z = 0; g.directionX = .8f; g.directionZ = .6f;
    g.state = BossState::Execute; g.attack = BossAttack::Charge; g.timer = 1000; g.elapsed = 0;
    std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
    for(int t = 0; t < 10; ++t) g.step(v);
@@ -23,14 +24,14 @@ int main() {
    for(int t = 0; t < 500 && g.state == BossState::Execute; ++t) g.step(v);
    check(g.state == BossState::Recovery && g.rebounds == 4);
  }
- { GoldenChicken g; g.enterPoltriumph(); g.x = 5.5f; g.z = 0; g.directionX = .9f; g.directionZ = .4359f;
+ { GoldenChicken g; g.enterPoltriumph(); g.x = GoldenChicken::kMaxX-.5f; g.z = 0; g.directionX = .9f; g.directionZ = .4359f;
    g.state = BossState::Execute; g.attack = BossAttack::Charge; g.timer = 60; g.elapsed = 0;
    std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
    for(int t = 0; t < 10 && g.state == BossState::Execute; ++t) g.step(v);
    check(g.state == BossState::Recovery && g.selfStunned && g.timer == 150); // near head-on: classic self-stun
  }
  { // Corner: both components reflect at once and the boss escapes instead of stalling.
-   GoldenChicken g; g.enterPoltriumph(); g.x = 5.9f; g.z = 4.4f; g.velX = .2f; g.velZ = .2f;
+   GoldenChicken g; g.enterPoltriumph(); g.x = GoldenChicken::kMaxX-.1f; g.z = 4.4f; g.velX = .2f; g.velZ = .2f;
    g.state = BossState::Execute; g.attack = BossAttack::TerribleGeometry; g.timer = 150; g.elapsed = 0;
    std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
    g.step(v);
@@ -173,9 +174,9 @@ int main() {
    b.enraged = false; b.startTelegraph(BossAttack::Scream, v, 0);
    check(!b.screamSecond);
    b.enraged = true; b.state = BossState::Recovery; b.timer = 1; b.step(v);
-   check(b.state == BossState::Approach && b.timer == 40);
+   check(b.state == BossState::Approach && b.timer == std::max(12,GoldenChicken::approachTicks(2)-10));
    b.state = BossState::Recovery; b.timer = 1; b.enraged = false; b.step(v);
-   check(b.state == BossState::Approach && b.timer == 50);
+   check(b.state == BossState::Approach && b.timer == GoldenChicken::approachTicks(2));
  }
  // False Phoenix: the silhouettes chain into a real Phase II attack from the true spot.
  { GoldenChicken b; b.enterPhoenix(); b.state = BossState::Telegraph; b.attack = BossAttack::Feint; b.timer = 1; b.target = 0;

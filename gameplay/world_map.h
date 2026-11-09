@@ -61,7 +61,7 @@ inline bool mapEdge(AreaId a,AreaId b,float& distance) {
 // units/tick (2.4/s), a scooter is 0.08 (4.8/s, exactly 2x). The times
 // are the walk the player still has to make; the map never teleports.
 struct MapRoute { std::vector<AreaId> path{}; float distance{}; float walkSeconds{}; float scooterSeconds{}; };
-inline MapRoute mapRoute(AreaId from,AreaId to) {
+inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u) {
  MapRoute route;
  if(from==AreaId::Count || to==AreaId::Count) return route;
  if(from==to) { route.path.push_back(from); return route; }
@@ -72,6 +72,7 @@ inline MapRoute mapRoute(AreaId from,AreaId to) {
   const auto cur=q.front(); q.pop();
   for(int i=0;i<10;i++) {
    const auto next=static_cast<AreaId>(i);
+   if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
    if(prev[static_cast<std::size_t>(next)]>=0) continue;
    float d=0; if(!mapEdge(cur,next,d)) continue;
    prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);
@@ -132,15 +133,14 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    const auto& bdef=bossDef(bid);
    out+=std::string("    ") + bdef->displayName + (rec.defeated?" (beaten)":" (challenge)") + "\n";
   }
-  if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024). Broth Walkers may shuffle here.\n";
-  if(id==AreaId::PortlandStreet) out+="    Technocopia: lobby + Floor 6 (enter from Portland Street)\n";
-  if(def.south!=AreaId::Count) out+=std::string("    Cross-street: ")+def.southStreet+" to "+kAreas[static_cast<std::size_t>(def.south)].name+".\n";
-  if(def.north!=AreaId::Count) out+=std::string("    Cross-street: ")+def.northStreet+" to "+kAreas[static_cast<std::size_t>(def.north)].name+".\n";
+  if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024).\n";
+  if(def.south!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.south)))) out+=std::string("    Cross-street: ")+def.southStreet+" to "+kAreas[static_cast<std::size_t>(def.south)].name+".\n";
+  if(def.north!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.north)))) out+=std::string("    Cross-street: ")+def.northStreet+" to "+kAreas[static_cast<std::size_t>(def.north)].name+".\n";
  }
  if(progress.susanoDiscovered) out+="    The Susano Chicken (hidden arena; discovered)\n";
  if(hist!=nullptr) out+=historicalMapText(*hist,world);
  if(destination!=AreaId::Count && destination!=world.area) {
-  const auto route=mapRoute(world.area,destination);
+  const auto route=mapRoute(world.area,destination,world.visited);
   if(!route.path.empty()) {
    out+="Route to " + std::string(kAreas[static_cast<std::size_t>(destination)].name) + ": ";
    for(std::size_t i=0;i<route.path.size();i++) { if(i>0) out+=" -> "; out+=kAreas[static_cast<std::size_t>(route.path[i])].name; }

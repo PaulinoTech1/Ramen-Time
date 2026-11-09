@@ -39,6 +39,12 @@ void stepN(BrothWalkers& b,int n,const std::array<WorldWalker,4>& w=walkersAt(0,
 }
 }
 int main() {
+ { // Nine-area builds used 9 as their no-area sentinel.
+  const std::string payload="0 9 0 0 0 0 0 0.000000 0.000000 0.010000 1 1 0 0 9 -1";
+  BrothWalkers old;
+  require(loadBrothWalkers("RTBROTH 1 "+std::to_string(mealHash(payload))+"\n"+payload,old),"legacy nine-area inactive record migrates");
+  require(old.district==AreaId::Count && old.lastRollArea==AreaId::Count,"legacy no-area values remain no-area, never the lake");
+ }
  // --- Dialogue: six variations, all broth, none brains ---
  {
   require(std::string(brothWalkerLine(0))=="Brooooooth...","the signature line is exact");
@@ -173,7 +179,7 @@ int main() {
   BrothWalkers b; forceSpawn(b,AreaId::NorwichStreet);
   b.interact(0,15);
   const auto saved=saveBrothWalkers(b);
-  require(saved.rfind("RTBROTH 1 ",0)==0,"the record is version 1");
+  require(saved.rfind("RTBROTH 2 ",0)==0,"the record is version 2 with stable no-area sentinels");
   BrothWalkers restored;
   require(loadBrothWalkers(saved,restored) && saveBrothWalkers(restored)==saved,"RTBROTH roundtrip is exact");
   require(restored.stage==BrothWalkerStage::PlayerInteraction && restored.activePlayer==0,"an open interaction restores with PLAYER 1 resuming it");

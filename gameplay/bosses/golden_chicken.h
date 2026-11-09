@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include "../market_space.h"
 namespace ramen {
 // Nightmare difficulty overhaul (2026-11-07). The Golden Chicken is now an
 // extraordinarily difficult but mechanically fair opening boss. Design rules:
@@ -22,6 +23,47 @@ struct BossTelemetry {
  long phaseTicks[4]{};
 };
 struct GoldenChicken {
+ struct VolleyEgg { float x{},z{},previousX{},previousZ{},vx{},vz{}; int life{}; bool active{}; };
+ std::array<VolleyEgg,3> volley{};
+ struct Fireball { float x{},z{},previousX{},previousZ{},vx{},vz{}; int target{},age{},turns{},life{}; bool active{}; };
+ std::array<Fireball,3> fireballs{};
+ unsigned volleyTargets{};
+ int fireTarget(const std::array<CombatantView,4>& players) {
+  int weights[4]{},total=0;
+  for(int i=0;i<4;i++) if(players[i].active && players[i].health>0) {
+   weights[i]=std::max(1,static_cast<int>(100.f/(1.f+std::sqrt(distance2(x,z,players[i].x,players[i].z))))); total+=weights[i];
+  }
+  if(total==0) return -1;
+  unsigned roll=(random()>>8)%static_cast<unsigned>(total);
+  for(int i=0;i<4;i++) { if(roll<static_cast<unsigned>(weights[i])) return i; roll-=static_cast<unsigned>(weights[i]); }
+  return -1;
+ }
+ void launchFireball(const std::array<CombatantView,4>& players) {
+  int slot=-1; for(int i=0;i<3;i++) if(!fireballs[i].active) { slot=i; break; }
+  if(slot<0) return;
+  int chosen=fireTarget(players); if(chosen<0) return;
+  float dx=players[chosen].x-x,dz=players[chosen].z-z,d=std::sqrt(dx*dx+dz*dz);
+  if(d<.001f) { dx=0; dz=1; d=1; }
+  fireballs[slot]={x,z,x,z,dx/d*.12f,dz/d*.12f,chosen,0,0,120,true};
+ }
+ void stepFireballs(const std::array<CombatantView,4>& players) {
+  for(auto& f:fireballs) if(f.active) {
+   f.previousX=f.x; f.previousZ=f.z; ++f.age;
+   // Exactly two steering opportunities. A lost target is never replaced.
+   if((f.age==20 || f.age==40) && f.turns<2) {
+    ++f.turns; const auto& p=players[f.target];
+    if(p.active && p.health>0) {
+     float current=std::atan2(f.vz,f.vx),desired=std::atan2(p.z-f.z,p.x-f.x);
+     float delta=std::atan2(std::sin(desired-current),std::cos(desired-current));
+     float angle=current+std::clamp(delta,-.9f,.9f);
+     f.vx=std::cos(angle)*.12f; f.vz=std::sin(angle)*.12f;
+    }
+   }
+   f.x+=f.vx; f.z+=f.vz;
+   if(--f.life<=0 || std::abs(f.x)>kMarketProjectileHalfWidth || std::abs(f.z)>6.f) f.active=false;
+  }
+ }
+ void clearVolley() { volley={}; volleyTargets=0; }
  BossState state{BossState::Flight}; BossAttack attack{BossAttack::Cluck};
  float x{},z{-2},directionX{},directionZ{1},markX{},markZ{},height{};
  float flightX{3},flightZ{-1};
@@ -32,7 +74,7 @@ struct GoldenChicken {
  // (3.0 units/sec at 60Hz). Walk speed is 4.0/sec, a dodge is 10/sec for
  // 0.18s, so walking alone only slowly escapes and dodging twice clears it.
  static constexpr float kBlackHoleRadius{3.f},kBlackHolePull{0.05f},kBlackHoleTicks{180.f};
- int timer{120},elapsed{},target{},orbLife{},phase{1}; unsigned hitMask{},ringDodgeMask{}; bool selfStunned{},ordinary{};
+ int timer{60},elapsed{},target{},orbLife{},phase{1}; unsigned hitMask{},ringDodgeMask{}; bool selfStunned{},ordinary{};
  std::uint32_t seed{0x52414d45u};
  // Phase transitions (explicit state, not an instant swap).
  int transitionTo{0};
@@ -88,13 +130,13 @@ struct GoldenChicken {
  }
  std::uint32_t random() { seed=seed*1664525u+1013904223u; return seed; }
  static float distance2(float x,float z,float bx,float bz) { float dx=x-bx,dz=z-bz; return dx*dx+dz*dz; }
- static constexpr float kMinX{-6.f},kMaxX{6.f},kMinZ{-4.f},kMaxZ{4.5f};
- static constexpr float kMarkMinX{-6.5f},kMarkMaxX{6.5f};
- // Per-phase tuning. Approach speed: P1 1.7x, P2 2.3x, P3 2.9x the old 0.03
- // (harder, Pixel feedback 2026-11-08).
- static float approachSpeed(int ph) { return ph==1?0.052f:ph==2?0.069f:0.086f; }
- static int approachTicks(int ph) { return ph==1?60:ph==2?50:45; }
- static int recoveryTicks(int ph) { return ph==1?75:60; } // P1 breathes longer; P2/P3 keep pressure but allow a throw window
+ static constexpr float kMinX{-kMarketBossHalfWidth},kMaxX{kMarketBossHalfWidth},kMinZ{-4.f},kMaxZ{4.5f};
+ static constexpr float kMarkMinX{-kMarketMarkHalfWidth},kMarkMaxX{kMarketMarkHalfWidth};
+ static constexpr float kElectricStep=.4f,kBurntStep=.36f;
+ // Per-phase tuning. Approach speed: P1 1.5x, P2 2x, P3 2.5x the old 0.03.
+ static float approachSpeed(int ph) { return ph==1?0.07f:ph==2?0.09f:0.075f; }
+ static int approachTicks(int ph) { return ph==1?24:ph==2?22:20; }
+ static int recoveryTicks(int ph) { return ph==1?24:20; } // Short, guaranteed punish windows; no invulnerability.
  static int telegraphTicks(BossAttack a) {
   switch(a) {
    case BossAttack::Dive: return 51;
@@ -114,11 +156,12 @@ struct GoldenChicken {
  }
  static int executeTicks(BossAttack a) {
   switch(a) {
-   case BossAttack::Electric: return 90;
-   case BossAttack::BurntEgg: return 110;
+   case BossAttack::Electric: return 60;
+   case BossAttack::BurntEgg: return 60;
    case BossAttack::Charge: return 60;
    case BossAttack::Orbit: return 120; // shorter DPS blackout: the orbiters block eggs for 2s, not 3s
    case BossAttack::Thunderclap: return 45;
+   case BossAttack::Scream: return 31; // Enraged second pulse at tick 30 must be reachable.
    case BossAttack::Scramble: return 45;
    case BossAttack::FloorFrenzy: return 60;
    case BossAttack::SpiralPeck: return 90;
@@ -130,13 +173,15 @@ struct GoldenChicken {
   }
  }
  // Phase II (Phoenix Flower): grounded, black-flame teleport replaces flight.
- void enterPhoenix() { phase=2; state=BossState::Approach; timer=approachTicks(2); height=0; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; clearHazards(); hitMask=0; }
+ void enterPhoenix() { clearVolley(); fireballs={}; phase=2; state=BossState::Approach; timer=approachTicks(2); height=0; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; clearHazards(); hitMask=0; }
  // Phase III (Poltriumph): green, erratic, no elemental attacks; peck/grab/charge only.
- void enterPoltriumph() { phase=3; state=BossState::Approach; timer=approachTicks(3); height=0; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; clearHazards(); hitMask=0; }
+ void enterPoltriumph() { clearVolley(); fireballs={}; phase=3; state=BossState::Approach; timer=approachTicks(3); height=0; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; clearHazards(); hitMask=0; }
  // Begin an explicit phase transition: 90 ticks of visible transformation with
  // a telegraphed ring hazard at the end. The boss stays damageable throughout;
  // there is no invulnerability window, hidden or otherwise.
  void beginTransition(int toPhase) {
+  clearVolley();
+  fireballs={}; blackHoleActive=false; clearHazards();
   transitionTo=toPhase; phase=toPhase; state=BossState::Transition; timer=90;
   height=0; orbActive=false; impact=false; ringImpact=false; hitMask=0;
   ++telemetry.transitions;
@@ -149,7 +194,7 @@ struct GoldenChicken {
  bool stuns() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Scream; }
  bool poisons() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Peck || attack==BossAttack::RoyalPeck || attack==BossAttack::SpiralPeck || attack==BossAttack::PinballPeck || attack==BossAttack::TerribleGeometry; }
  bool grabs() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Grab; }
- void defeat() { if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; ringDodgeMask=0; height=0; clearHazards(); }
+ void defeat() { fireballs={}; clearVolley(); if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; ringDodgeMask=0; height=0; clearHazards(); }
  // Phase 3 poison pool (Pixel feedback): a peck that lands leaves a toxic pool.
  void placePoisonPool(float px,float pz) {
   int slot=-1;
@@ -181,6 +226,11 @@ struct GoldenChicken {
   if(attack==BossAttack::Fire) {
    float dx=px-x,dz=pz-z,d2=dx*dx+dz*dz,dot=dx*directionX+dz*directionZ;
    return d2<=25 && dot>=0 && dot*dot>=.68f*d2;
+  }
+  for(const auto& egg:volley) if(egg.active) {
+   const float vx=egg.x-egg.previousX,vz=egg.z-egg.previousZ,den=vx*vx+vz*vz;
+   const float t=den>0?std::clamp(((px-egg.previousX)*vx+(pz-egg.previousZ)*vz)/den,0.f,1.f):0;
+   if(distance2(px,pz,egg.previousX+vx*t,egg.previousZ+vz*t)<=.36f) return true;
   }
   if(!orbActive) return false;
   float dx=orbX-orbPreviousX,dz=orbZ-orbPreviousZ,den=dx*dx+dz*dz;
@@ -258,7 +308,7 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,4>&
   add(BossAttack::Dive, far ? 5 : 3);
   add(BossAttack::Orbit, 2);
   add(BossAttack::Thunderclap, near ? 3 : 2);
-  add(BossAttack::Scramble, far ? 3 : 2);
+  add(BossAttack::Scramble, count>1?8:far?3:2); // Spread pressure across a party, not just its nearest player.
   add(BossAttack::RoyalPeck, closeTicks[tgt] >= 120 ? 3 : 0);
  } else if(phase == 2) {
   add(BossAttack::Fire, far ? 5 : 3);
@@ -272,7 +322,7 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,4>&
   add(BossAttack::Grab, near ? 3 : 2);
   add(BossAttack::Charge, 3);
   add(BossAttack::PinballPeck, 2);
-  add(BossAttack::FloorFrenzy, near ? 3 : 2);
+  add(BossAttack::FloorFrenzy, count>1?7:near?3:2);
   add(BossAttack::SpiralPeck, near ? 3 : 2);
   add(BossAttack::TerribleGeometry, enraged ? 4 : 1);
  }
@@ -293,6 +343,7 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,4>&
  return chosen;
 }
 inline void GoldenChicken::startTelegraph(BossAttack a, const std::array<CombatantView,4>& players, int tgt) {
+ clearVolley();
  attack = a; target = tgt; state = BossState::Telegraph; elapsed = 0; hitMask = 0;
  timer = telegraphTicks(a) + telegraphBonus; telegraphBonus = 0;
  rebounds = 0; wallCooldown = 0; // ricochet counts are per attack, never carried over
@@ -300,6 +351,9 @@ inline void GoldenChicken::startTelegraph(BossAttack a, const std::array<Combata
  float dx = players[tgt].x - x, dz = players[tgt].z - z, d = std::sqrt(dx * dx + dz * dz);
  directionX = d > .001f ? dx / d : 0; directionZ = d > .001f ? dz / d : 1;
  markX = std::clamp(players[tgt].x, kMarkMinX, kMarkMaxX); markZ = std::clamp(players[tgt].z, kMinZ, kMaxZ);
+ if(a==BossAttack::Electric || a==BossAttack::BurntEgg) for(int i=0;i<4;i++) if(i!=tgt && players[i].active) {
+  volleyTargets|=1u<<i; mark2X[i]=players[i].x; mark2Z[i]=players[i].z;
+ }
  if(a == BossAttack::Dive || a == BossAttack::Teleport) { /* mark already set */ }
  if(a == BossAttack::Orbit) {
   float base = static_cast<float>((random() >> 16) % 628u) / 100.f;
@@ -312,6 +366,11 @@ inline void GoldenChicken::startTelegraph(BossAttack a, const std::array<Combata
   for(int i = 0; i < 4; ++i) {
    mark2X[i] = std::clamp(players[tgt].x + off[i][0], kMarkMinX, kMarkMaxX);
    mark2Z[i] = std::clamp(players[tgt].z + off[i][1], kMinZ, kMaxZ);
+  }
+  int activeCount=0; for(const auto& p:players) if(p.active) ++activeCount;
+  if(activeCount>1) {
+   int mark=0;
+   for(const auto& p:players) if(p.active) { mark2X[mark]=std::clamp(p.x,kMarkMinX,kMarkMaxX); mark2Z[mark]=std::clamp(p.z,kMinZ,kMaxZ); ++mark; }
   }
   frenzyIndex = 0; frenzyX = mark2X[0]; frenzyZ = mark2Z[0];
  }
@@ -365,9 +424,10 @@ inline void GoldenChicken::maybeArmCombo() {
    default: break;
   }
  }
- if(has && (random() & 1u) == 0) { comboPending = true; comboNext = follow; ++telemetry.combos; }
+ if(has) { comboPending = true; comboNext = follow; ++telemetry.combos; }
 }
 inline void GoldenChicken::enterRecovery() {
+ clearVolley();
  state = BossState::Recovery; timer = recoveryTicks(phase); height = 0; orbActive = false; impact = false; blackHoleActive = false;
 }
 inline void GoldenChicken::ricochetMove(float speed, float steerX, float steerZ) {
@@ -394,7 +454,8 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
  if(state == BossState::Defeated) return;
  std::array<int,4> alive{}; int count = 0;
  for(int i = 0; i < 4; ++i) if(players[i].active) alive[count++] = i;
- if(count == 0) { orbActive = false; return; }
+ if(count == 0) { fireballs={}; blackHoleActive=false; orbActive = false; clearVolley(); return; }
+ stepFireballs(players);
  if(phase >= 1 && phase <= 3) ++telemetry.phaseTicks[phase];
  // Close-range tracking (Royal Peck trigger) and hazard expiry run every tick.
  for(int i = 0; i < 4; ++i) {
@@ -413,7 +474,7 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
   if(d > .05f) { x = std::clamp(x + dx / d * .075f, kMinX, kMaxX); z = std::clamp(z + dz / d * .075f, kMinZ, kMaxZ); }
   if(--timer <= 0) { state = BossState::Approach; timer = approachTicks(1); }
  } else if(state == BossState::Approach) {
-  height = std::max(0.f, height - .05f);
+  height = std::max(0.f, height - .12f); // Land before the shortened approach ends.
   int nearest = alive[0];
   for(int i = 1; i < count; i++) if(distance2(x, z, players[alive[i]].x, players[alive[i]].z) < distance2(x, z, players[nearest].x, players[nearest].z)) nearest = alive[i];
   float dx = players[nearest].x - x, dz = players[nearest].z - z, d = std::sqrt(dx * dx + dz * dz);
@@ -436,13 +497,31 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
    startTelegraph(chosen, players, tgt);
   }
  } else if(state == BossState::Telegraph) {
+  // The fire cone visibly follows its target during windup, then locks
+  // for the final 30 ticks. Bait it, then sidestep; never track on impact.
+  if((attack==BossAttack::Fire || attack==BossAttack::Electric || attack==BossAttack::BurntEgg) && timer>30 && players[target].active) {
+   const float dx=players[target].x-x,dz=players[target].z-z,d=std::sqrt(dx*dx+dz*dz);
+   if(d>.001f) { directionX=dx/d; directionZ=dz/d; }
+   for(int i=0;i<4;i++) if(volleyTargets&(1u<<i)) {
+    if(!players[i].active) { volleyTargets&=~(1u<<i); continue; }
+    mark2X[i]=players[i].x; mark2Z[i]=players[i].z;
+   }
+  }
   // A player observed dodging during the windup teaches the boss to vary timing.
   for(int i = 0; i < 4; ++i) if(players[i].active && players[i].evading) { dodgedLast[i] = true; ++telemetry.dodgesSeen; }
   if(attack == BossAttack::Dive) height = 1.8f;
   if(--timer <= 0) {
-   state = BossState::Execute; elapsed = 0; timer = executeTicks(attack); poisonPoolPlanted = false;
-   if(attack == BossAttack::BurntEgg) { orbActive = true; orbLife = 110; orbX = orbPreviousX = x; orbZ = orbPreviousZ = z; orbVX = directionX * .08f; orbVZ = directionZ * .08f; }
-   if(attack == BossAttack::Electric) { orbActive = true; orbLife = 90; orbX = orbPreviousX = x; orbZ = orbPreviousZ = z; orbVX = directionX * .1f; orbVZ = directionZ * .1f; }
+   state = BossState::Execute; elapsed = 0; timer = executeTicks(attack); poisonPoolPlanted=false;
+   if(attack == BossAttack::BurntEgg) { orbActive = true; orbLife = 60; orbX = orbPreviousX = x; orbZ = orbPreviousZ = z; orbVX = directionX * kBurntStep; orbVZ = directionZ * kBurntStep; }
+   if(attack == BossAttack::Electric) { orbActive = true; orbLife = 60; orbX = orbPreviousX = x; orbZ = orbPreviousZ = z; orbVX = directionX * kElectricStep; orbVZ = directionZ * kElectricStep; }
+   if(attack==BossAttack::Electric || attack==BossAttack::BurntEgg) {
+    int index=0; const float speed=attack==BossAttack::Electric?kElectricStep:kBurntStep;
+    for(int i=0;i<4;i++) if((volleyTargets&(1u<<i)) && players[i].active) {
+     const float dx=mark2X[i]-x,dz=mark2Z[i]-z,d=std::sqrt(dx*dx+dz*dz);
+     if(d>.001f && index<3) volley[static_cast<std::size_t>(index++)]={x,z,x,z,dx/d*speed,dz/d*speed,60,true};
+    }
+   }
+   if(attack==BossAttack::Fire && phase==1) launchFireball(players);
    if(attack == BossAttack::Orbit) { orbActive = true; orbLife = 180; }
    if(attack == BossAttack::BlackHole) { blackHoleActive = true; blackHoleX = x; blackHoleZ = z; }
    if(attack == BossAttack::BurntEgg) {
@@ -535,7 +614,11 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
   if(attack == BossAttack::Dive) { x += (markX - x) * .2f; z += (markZ - z) * .2f; height = 1.8f * (1 - static_cast<float>(elapsed) / 30); if(elapsed == 30) { x = markX; z = markZ; impact = true; } }
   if((attack == BossAttack::Electric || attack == BossAttack::BurntEgg) && orbActive) {
    orbPreviousX = orbX; orbPreviousZ = orbZ; orbX += orbVX; orbZ += orbVZ;
-   if(--orbLife <= 0 || std::abs(orbX) > 8 || std::abs(orbZ) > 6) orbActive = false;
+   if(--orbLife <= 0 || std::abs(orbX) > kMarketProjectileHalfWidth || std::abs(orbZ) > 6) orbActive = false;
+  }
+  for(auto& egg:volley) if(egg.active) {
+   egg.previousX=egg.x; egg.previousZ=egg.z; egg.x+=egg.vx; egg.z+=egg.vz;
+   if(--egg.life<=0 || std::abs(egg.x)>kMarketProjectileHalfWidth || std::abs(egg.z)>6.f) egg.active=false;
   }
   // Keep the final execution tick visible to damage resolution.
   if(phase == 3 && poisons() && impact && !poisonPoolPlanted) {
@@ -575,11 +658,11 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
     startTelegraph(comboNext, players, target);
     return;
    }
-   if(phase >= 2) { state = BossState::Approach; timer = approachTicks(phase); if(enraged) timer = std::max(30, timer - 10); }
+   if(phase >= 2) { state = BossState::Approach; timer = approachTicks(phase); if(enraged) timer = std::max(12, timer - 10); }
    else {
     constexpr float waypoints[8][2] = {{-5, -3}, {0, -3}, {5, -3}, {5, 1}, {3, 3.5f}, {-3, 3.5f}, {-5, 1}, {0, 0}};
     unsigned waypoint = (random() >> 16) % 8u; flightX = waypoints[waypoint][0]; flightZ = waypoints[waypoint][1];
-    state = BossState::Flight; timer = 90; // longer airborne phase: the boss is a moving target up there, and the player must keep throwing while it repositions
+    state = BossState::Flight; timer = 30; // Reposition promptly, then attack; no long idle flight.
    }
   }
  }

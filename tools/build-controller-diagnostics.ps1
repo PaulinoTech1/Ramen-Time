@@ -1,41 +1,58 @@
-param([string]$Sdk = "$env:LOCALAPPDATA/Android/Sdk", [switch]$IncludeNative)
+param([string]$Sdk = "$env:LOCALAPPDATA/Android/Sdk", [switch]$IncludeNative,
+ [string]$SigningKeystore, [string]$BuildDirectory)
 $ErrorActionPreference='Stop'
 $build = Join-Path $PSScriptRoot '../.tools/diagnostics'
+if($BuildDirectory) { $build=[IO.Path]::GetFullPath($BuildDirectory) }
+if($SigningKeystore -and !(Test-Path -LiteralPath $SigningKeystore -PathType Leaf)) { throw 'Existing signing keystore missing; refusing to generate a replacement.' }
 New-Item -ItemType Directory -Force "$build/classes","$build/dex" | Out-Null
 $bt = Join-Path $Sdk 'build-tools/36.0.0'
 $android = Join-Path $Sdk 'platforms/android-37.0/android.jar'
 $java = Join-Path $env:JAVA_HOME 'bin'
-function Check { if($LASTEXITCODE -ne 0) { throw "Tool failed: exit $LASTEXITCODE" } }
+function Invoke-Tool {
+ param([scriptblock]$Command)
+ $ErrorActionPreference='Continue' # Native stderr may contain successful compiler notes.
+ & $Command
+ if($LASTEXITCODE -ne 0) { throw "Tool failed: $Command, exit $LASTEXITCODE" }
+}
 $sources = Get-ChildItem "$PSScriptRoot/../app/src/main/java/com/ramentime/game/controllers/*.java" | Select-Object -ExpandProperty FullName
-& "$java/javac.exe" --release 17 -encoding UTF-8 -classpath $android -d "$build/classes" $sources
-Check
-& "$java/jar.exe" --create --file "$build/classes.jar" -C "$build/classes" .
-Check
-& "$bt/d8.bat" --min-api 29 --lib $android --output "$build/dex" "$build/classes.jar"
-Check
+Invoke-Tool { & "$java/javac.exe" --release 17 -encoding UTF-8 -classpath $android -d "$build/classes" $sources
+ }
+Invoke-Tool { & "$java/jar.exe" --create --file "$build/classes.jar" -C "$build/classes" .
+ }
+Invoke-Tool { & "$bt/d8.bat" --min-api 29 --lib $android --output "$build/dex" "$build/classes.jar"
+ }
 $manifest = Get-Content "$PSScriptRoot/../controller-diagnostics/src/main/AndroidManifest.xml" -Raw
-$manifest = $manifest.Replace('<manifest ', '<manifest package="com.ramentime.controllers" ')
+$manifest = $manifest.Replace('<manifest ', '<manifest package="com.ramentime.controllers" android:versionCode="7" android:versionName="0.1.7" ')
 $manifest = $manifest.Replace('<application ', '<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37"/><application ')
 [IO.File]::WriteAllText("$build/AndroidManifest.xml",$manifest)
-& "$bt/aapt2.exe" link -A "$PSScriptRoot/../app/src/main/assets" -0 ogg -I $android --manifest "$build/AndroidManifest.xml" -o "$build/unsigned.apk"
-Check
-& "$java/jar.exe" --update --file "$build/unsigned.apk" -C "$build/dex" classes.dex
-Check
+Invoke-Tool { & "$bt/aapt2.exe" link -A "$PSScriptRoot/../app/src/main/assets" -0 ogg -I $android --manifest "$build/AndroidManifest.xml" -o "$build/unsigned.apk"
+ }
+# Windows aapt2 can emit backslashes in asset ZIP names. Extract and
+# rebuild with jar's portable names and ZIP_STORED entries: Android openFd
+# requires method 0, not merely deflate with a zero compression level.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$assetStage=Join-Path $build ('r-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
+[IO.Compression.ZipFile]::ExtractToDirectory("$build/unsigned.apk",$assetStage)
+Invoke-Tool { & "$java/jar.exe" --create --file "$build/resource-normalized.apk" --no-manifest --no-compress -C $assetStage . }
+Copy-Item -LiteralPath "$build/resource-normalized.apk" -Destination "$build/unsigned.apk"
+Invoke-Tool { & "$java/jar.exe" --update --file "$build/unsigned.apk" -C "$build/dex" classes.dex
+ }
 if($IncludeNative) {
  & "$PSScriptRoot/build-native-direct.ps1" -Sdk $Sdk
- & "$java/jar.exe" --update --file "$build/unsigned.apk" -C "$PSScriptRoot/../.tools/native-package" lib
- Check
+ Invoke-Tool { & "$java/jar.exe" --update --file "$build/unsigned.apk" -C "$PSScriptRoot/../.tools/native-package" lib
+ }
 }
-& "$bt/zipalign.exe" -f 4 "$build/unsigned.apk" "$build/aligned.apk"
-Check
-if(!(Test-Path "$build/debug.keystore")) {
- & "$java/keytool.exe" -genkeypair -keystore "$build/debug.keystore" -storepass android -keypass android -alias androiddebugkey -dname 'CN=Android Debug' -keyalg RSA -keysize 2048 -validity 3650
- Check
+Invoke-Tool { & "$bt/zipalign.exe" -f 4 "$build/unsigned.apk" "$build/aligned.apk"
+ }
+$key = if($SigningKeystore) { [IO.Path]::GetFullPath($SigningKeystore) } else { "$build/debug.keystore" }
+if(!(Test-Path -LiteralPath $key)) {
+ Invoke-Tool { & "$java/keytool.exe" -genkeypair -keystore $key -storepass android -keypass android -alias androiddebugkey -dname 'CN=Android Debug' -keyalg RSA -keysize 2048 -validity 3650
+ }
 }
-& "$bt/apksigner.bat" sign --ks "$build/debug.keystore" --ks-pass pass:android --key-pass pass:android --out "$build/controller-diagnostics-debug.apk" "$build/aligned.apk"
-Check
-& "$bt/apksigner.bat" verify --verbose "$build/controller-diagnostics-debug.apk"
-Check
+Invoke-Tool { & "$bt/apksigner.bat" sign --ks $key --ks-pass pass:android --key-pass pass:android --out "$build/controller-diagnostics-debug.apk" "$build/aligned.apk"
+ }
+Invoke-Tool { & "$bt/apksigner.bat" verify --verbose "$build/controller-diagnostics-debug.apk"
+ }
 Write-Output "Built $build/controller-diagnostics-debug.apk (debug only)"
 
 exit 0

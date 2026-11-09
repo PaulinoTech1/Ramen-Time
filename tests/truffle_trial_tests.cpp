@@ -299,7 +299,7 @@ int main() {
   require(driveEncounterToTrial(enc),"a trial is Presented within 1500 ticks");
   const int real=enc.boss.trialReal;
   const float rx=enc.boss.trialX[static_cast<std::size_t>(real)],rz=enc.boss.trialZ[static_cast<std::size_t>(real)];
-  require(enc.boss.trialX[static_cast<std::size_t>(real)]==enc.boss.plateX,"the real plate is the marked plate in the encounter");
+  require(rx==enc.boss.plateX && rz==enc.boss.plateZ,"the real plate is the marked plate in the encounter");
   // P1 throws from (4.5, 3.5) along the plate row: the egg passes the
   // near decoy while unarmed, arms, and strikes the real plate.
   auto& p1=enc.arena.players[1];

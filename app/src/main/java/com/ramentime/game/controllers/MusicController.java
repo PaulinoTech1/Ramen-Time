@@ -57,7 +57,7 @@ final class MusicController implements AudioManager.OnAudioFocusChangeListener {
     next.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength()); next.setLooping(true); next.setVolume(.25f,.25f);
     next.setOnPreparedListener(p->{ if(player==p && !closed) { prepared=true; refresh(); } });
     next.setOnErrorListener((p,what,extra)->{ if(player==p) unavailable(); return true; }); next.prepareAsync();
-   } catch(IOException | RuntimeException error) { unavailable(); }
+   } catch(IOException | RuntimeException error) { Log.w("RamenMusic","Cannot open music asset "+selected+": "+error.getClass().getSimpleName()); unavailable(); }
   }
   if(MusicPolicy.shouldPlay(active,muted,focusGranted,prepared) && player!=null) { try { if(!player.isPlaying()) player.start(); } catch(RuntimeException error) { unavailable(); } }
  }

@@ -26,7 +26,7 @@ class MainActivity : Activity() {
  external fun frame(x:Float,z:Float,fire:Boolean,steps:Int): Int
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  status=TextView(this).apply { text="RAMEN TIME\nInitializing native engine…"; setTextColor(-1); textSize=16f; setPadding(24,24,24,24); setBackgroundColor(0x99000000.toInt()) }
+  status=TextView(this).apply { text="RAMEN TIME\nInitializing native engineâ€¦"; setTextColor(-1); textSize=16f; setPadding(24,24,24,24); setBackgroundColor(0x99000000.toInt()) }
   view=GLSurfaceView(this).apply {
    setEGLContextClientVersion(3)
    setRenderer(object: GLSurfaceView.Renderer {
@@ -34,7 +34,7 @@ class MainActivity : Activity() {
      check(initialize()) { "Native renderer initialization failed" }
      val renderer=GLES30.glGetString(GLES30.GL_RENDERER)
      last=0; accumulator=0.0
-     runOnUiThread { status.text="RAMEN TIME\nENGINE INITIALIZATION SUCCESSFUL\nPlatform: Android\nArchitecture: ${android.os.Build.SUPPORTED_ABIS.first()}\nRenderer: OpenGL ES 3 — $renderer\nInput Devices: ${controllerCount()}\nLeft half: drag to move • Right half: throw\nEgg supply: marked pad • Face target to aim" }
+     runOnUiThread { status.text="RAMEN TIME\nENGINE INITIALIZATION SUCCESSFUL\nPlatform: Android\nArchitecture: ${android.os.Build.SUPPORTED_ABIS.first()}\nRenderer: OpenGL ES 3 â€” $renderer\nInput Devices: ${controllerCount()}\nLeft half: drag to move â€¢ Right half: throw\nEgg supply: marked pad â€¢ Face target to aim" }
     }
     override fun onSurfaceChanged(gl:GL10?,w:Int,h:Int) { resize(w,h) }
     override fun onDrawFrame(gl:GL10?) {
@@ -46,7 +46,7 @@ class MainActivity : Activity() {
      val shot=fire && steps>0
      if(shot) fire=false
      val state=frame(mx,mz,shot,steps)
-     if(++frames%30==0) runOnUiThread { title="Ramen Time — Eggs: ${state/1000} Target HP: ${state%1000}" }
+     if(++frames%30==0) runOnUiThread { title="Ramen Time â€” Eggs: ${state/1000} Target HP: ${state%1000}" }
     }
    })
   }

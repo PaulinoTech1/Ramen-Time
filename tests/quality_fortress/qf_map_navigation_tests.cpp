@@ -70,6 +70,9 @@ int main() {
   {
     DistrictWorld w; w.enter(1);
     BossProgress progress{};
+    require(mapText(w,progress,AreaId::QuinsigamondLake).find("Route to Quinsigamond Lake")==std::string::npos,
+      "the map hides a route to the undiscovered lake");
+    w.visited=(1u<<static_cast<unsigned>(AreaId::Count))-1u;
     const std::string text=mapText(w,progress,AreaId::QuinsigamondLake);
     require(text.find("Route to Quinsigamond Lake")!=std::string::npos,
       "the map shows a route to the lake destination from the Market");

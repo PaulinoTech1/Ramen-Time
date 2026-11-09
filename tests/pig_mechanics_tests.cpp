@@ -23,6 +23,15 @@
 #include "../gameplay/session.h"
 using namespace ramen;
 using Inputs=std::array<Input,4>;
+static bool pigDebugEnabled() {
+#ifdef _MSC_VER
+ char* value=nullptr; std::size_t length=0;
+ if(_dupenv_s(&value,&length,"PIG_DEBUG")!=0) return false;
+ const bool enabled=value!=nullptr; std::free(value); return enabled;
+#else
+ return std::getenv("PIG_DEBUG")!=nullptr;
+#endif
+}
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
@@ -232,7 +241,7 @@ template<typename Boss> FightResult runFight(Policy policy) {
   in[0].x=mx; in[0].z=mz; in[0].aimX=aimX; in[0].aimZ=aimZ;
   in[0].fire=fire; in[0].charge=charge; in[0].dodge=wantDodge; in[0].collect=wantCollect;
   enc.step(in);
-  if(std::getenv("PIG_DEBUG") && t%120==0) {
+  if(pigDebugEnabled() && t%120==0) {
    const char* pig="Tyrant";
    if constexpr (std::is_same_v<Boss,ChashuEmperor>) pig="Chashu";
    else if constexpr (std::is_same_v<Boss,TonkotsuTitan>) pig="Titan";

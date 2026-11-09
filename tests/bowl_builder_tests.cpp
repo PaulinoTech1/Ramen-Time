@@ -26,6 +26,33 @@ bool ownsIngredient(const Session& s,int p,const char* id) { const int i=ingredi
 bool ownsTechnique(const Session& s,int p,const char* id) { const int i=techniqueIndex(id); return i>=0 && (s.loadouts[static_cast<std::size_t>(p)].ownedTechniques&(1u<<static_cast<unsigned>(i)))!=0; }
 }
 int main() {
+ // Accepted edits must signal Java's revision-triggered save immediately.
+ {
+  Session s=atCounter();
+  require(s.openBowlBuilder(),"builder opens for autosave regression");
+  tick(s,idle(),1);
+  const int initial=s.progress.revision;
+  navX(s,0,1.f,1); // ingredients
+  require(s.progress.revision==initial,"navigation does not request a save");
+  auto held=idle(); held[0].interact=true;
+  tick(s,held,1); // unequip the starting Shoyu Tare
+  require(s.progress.revision==initial+1,"loadout edit signals autosave before closing");
+  const auto savedLoadouts=saveLoadouts(s.loadouts);
+  tick(s,held,1);
+  require(s.progress.revision==initial+1,"held confirm does not cause recurring saves");
+  tick(s,idle(),1);
+  navX(s,0,1.f,1); navX(s,0,1.f,1); // attributes
+  press(s,0,1);
+  require(s.progress.revision==initial+1,"rejected attribute spend does not request a save");
+  s.levels[0].level=2;
+  press(s,0,1);
+  require(s.progress.revision==initial+2,"attribute edit signals autosave before closing");
+  Session restored;
+  require(loadLevels(saveLevels(s.levels),restored.levels),"edited level record restores");
+  require(loadLoadouts(savedLoadouts,restored.levels,restored.loadouts),"edited loadout record restores");
+  require(restored.levels[0].attributes[0]==1 && restored.levels[1].attributes[0]==0,"allocated point restores independently per player");
+  require(restored.loadouts[0].ingredients[0]==-1,"unequipped ingredient remains unequipped after restore");
+ }
  // --- The builder only opens from the counter, and is exclusive with the shop ---
  {
   Session fresh;

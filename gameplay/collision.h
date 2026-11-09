@@ -27,30 +27,30 @@ inline bool hitsChicken3D(Vec3 from,Vec3 to,float x,float z,float height) {
         sweptBox3D(from,to,eggHalf,{x-.37f,height+1.55f,z-.17f},{x+.37f,height+2.45f,z+.57f});
 }
 // Bounded XZ collision for the prototype: players radius .32, grounded boss .8.
-inline void clampPlayer(float& x,float& z) { x=std::clamp(x,-7.f,7.f); z=std::clamp(z,-4.5f,5.f); }
-inline void separatePlayers(float& ax,float& az,float& bx,float& bz) {
+inline void clampPlayer(float& x,float& z,float halfWidth=7.f) { x=std::clamp(x,-halfWidth,halfWidth); z=std::clamp(z,-4.5f,5.f); }
+inline void separatePlayers(float& ax,float& az,float& bx,float& bz,float halfWidth=7.f) {
  float dx=bx-ax,dz=bz-az,d2=dx*dx+dz*dz;
  if(d2>=.4096f) return;
  float distance=std::sqrt(d2);
  if(distance<.00001f) { dx=1; dz=0; distance=0; } else { dx/=distance; dz/=distance; }
  float push=(.64f-distance)*.5f;
  ax-=dx*push; az-=dz*push; bx+=dx*push; bz+=dz*push;
- clampPlayer(ax,az); clampPlayer(bx,bz);
+ clampPlayer(ax,az,halfWidth); clampPlayer(bx,bz,halfWidth);
 }
-inline void separateBoss(float& x,float& z,float bossX,float bossZ) {
+inline void separateBoss(float& x,float& z,float bossX,float bossZ,float halfWidth=7.f) {
  constexpr float radius=1.12f;
  float dx=x-bossX,dz=z-bossZ,d2=dx*dx+dz*dz;
  if(d2>=radius*radius) return;
  const float oldX=x,oldZ=z;
  float d=std::sqrt(d2); if(d<.00001f) { dx=0; dz=1; } else { dx/=d; dz/=d; }
- x=bossX+dx*radius; z=bossZ+dz*radius; clampPlayer(x,z);
+ x=bossX+dx*radius; z=bossZ+dz*radius; clampPlayer(x,z,halfWidth);
  dx=x-bossX; dz=z-bossZ;
  if(dx*dx+dz*dz>=radius*radius-.0001f) return;
  // A radial push can be blocked by an arena wall; choose the nearest valid lateral exit.
  float best=10000;
  const float choices[4][2]={{bossX+radius,oldZ},{bossX-radius,oldZ},{oldX,bossZ+radius},{oldX,bossZ-radius}};
  for(const auto& choice:choices) {
-  float cx=choice[0],cz=choice[1]; clampPlayer(cx,cz);
+  float cx=choice[0],cz=choice[1]; clampPlayer(cx,cz,halfWidth);
   float ex=cx-bossX,ez=cz-bossZ,travel=(cx-oldX)*(cx-oldX)+(cz-oldZ)*(cz-oldZ);
   if(ex*ex+ez*ez>=radius*radius-.0001f && travel<best) { x=cx; z=cz; best=travel; }
  }

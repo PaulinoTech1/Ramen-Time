@@ -116,6 +116,8 @@ int main() {
   const auto susano=mapText(w,p);
   require(susano.find("The Susano Chicken")!=std::string::npos,"a discovered Susano appears");
   // The route to a destination is shown with walk and scooter times.
+  require(mapText(w,p,AreaId::KelleySquare).find("Route to Kelley Square")==std::string::npos,"route planner cannot reveal an unvisited destination");
+  w.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare));
   const auto routed=mapText(w,p,AreaId::KelleySquare);
   require(routed.find("Route to Kelley Square")!=std::string::npos,"the map shows the route to the destination");
   require(routed.find("walk 11s")!=std::string::npos,"the route shows the walking time (26 units / 2.4 = 11s)");

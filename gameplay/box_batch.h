@@ -33,14 +33,14 @@ struct BoxBatch {
  std::size_t pendingVertices() const { return count; }
  // Append one box (identical vertex math to the old box() in native.cpp).
  // Flushes first when the color changes or the box would overflow.
- void addBox(float x,float y,float z,float sx,float sy,float sz,float cr,float cg,float cb,const CameraFrame& frame,float aspect) {
+ void addBox(float x,float y,float z,float sx,float sy,float sz,float cr,float cg,float cb,const CameraFrame& frame,float aspect,float viewHalfHeight=0) {
   if(hasColor && (cr!=r || cg!=g || cb!=b)) flush();
   if(count+36>MaxVertices) flush();
   if(!hasColor) { r=cr; g=cg; b=cb; hasColor=true; }
   constexpr int faces[]={0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4};
   constexpr float corners[8][3]={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
   constexpr float shades[]={.7f,.85f,.6f,1.f,.75f,.65f};
-  const float halfZ=std::max(6.4f,9.f/aspect)/frame.zoom;
+  const float halfZ=viewHalfHeight>0?viewHalfHeight:std::max(6.4f,9.f/aspect)/frame.zoom;
   for(int i=0;i<36;++i) {
    const auto& c=corners[faces[i]];
    const float wx=x+c[0]*sx,wy=y+c[1]*sy,wz=z+c[2]*sz;

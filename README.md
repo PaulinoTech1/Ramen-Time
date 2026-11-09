@@ -1,5 +1,7 @@
 # Ramen Time
 
+Current Pixel update: **0.1.7** - counter ordering/input repair. See [counter fixes](docs/counter.md), [graphics](docs/gfx.md) and [repository reconciliation](docs/fixes.md). Older prototype descriptions below are historical.
+
 Offline-first native ARM64 Android cooperative RPG set in fictional Worcester, Massachusetts, where every commercial storefront sells ramen. Target: Google Pixel10 Pro XL. Two wired DualSense controllers have owner-confirmed independent movement; four software slots are retained.
 
 The current prototype has a walkable outside/inside Public Market opening, guided four-ajitama single-bowl order, chicken arrival with240 batched decorative eggs, pooled throwable ammunition and three boss phases. Food/hunger, narratives, cats, weather and a small two-area exploration loop are implemented. Indoor environments ignore weather.

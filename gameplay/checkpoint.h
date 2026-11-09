@@ -15,6 +15,11 @@ template<class Archive> void fields(Archive& ar, Player& p) {
 }
 template<class Archive> void fields(Archive& ar, ArenaEgg& e) { ar(e.x,e.z,e.vx,e.vz,e.age,e.owner,e.active,e.damage,e.targetHeight,e.travelTime); if(ar.version>=4) ar(e.bounced); }
 template<class Archive> void fields(Archive& ar, GoldenChicken& b) {
+ if(ar.version>=5) {
+  ar(b.blackHoleActive,b.blackHoleX,b.blackHoleZ,b.poisonPoolPlanted);
+  for(int i=0;i<4;i++) ar(b.hazardPoison[i],b.hazardFresh[i]);
+  for(auto& f:b.fireballs) ar(f.x,f.z,f.previousX,f.previousZ,f.vx,f.vz,f.target,f.age,f.turns,f.life,f.active);
+  ar(b.volleyTargets); for(auto& e:b.volley) ar(e.x,e.z,e.previousX,e.previousZ,e.vx,e.vz,e.life,e.active); }
  ar(b.state,b.attack,b.x,b.z,b.directionX,b.directionZ,b.markX,b.markZ,b.height,b.flightX,b.flightZ,b.orbX,b.orbZ,b.orbVX,b.orbVZ,b.orbPreviousX,b.orbPreviousZ,b.orbActive,b.impact,b.timer,b.elapsed,b.target,b.orbLife,b.phase,b.hitMask,b.seed);
  if(ar.version>=2) ar(b.selfStunned,b.ordinary);
  if(ar.version>=3) {
@@ -34,12 +39,13 @@ template<class Archive> void fields(Archive& ar, Arena& a) {
  if(ar.version>=2) ar(a.poltriumphDefeated,a.defeatTick);
  if(ar.version>=3) ar(a.phaseMaxHealth,a.scalingLatched,a.hazardCooldown[0],a.hazardCooldown[1],a.hazardCooldown[2],a.hazardCooldown[3]);
  if(ar.version>=4) ar(a.garlicMarkTicks,a.garlicMarkCutsDamage,a.burnTicks,a.burnTick,a.burnDamage); // build modifiers are NOT stored here: they are derived from RTLEVEL/RTLOADOUT
+ if(ar.version>=5) ar(a.wideArena,a.encounterPartySize);
  fields(ar,a.boss);
  for(auto& p:a.players) fields(ar,p);
  for(auto& e:a.eggs) fields(ar,e);
 }
 struct StateWriter {
- int version{4}; std::ostringstream stream;
+ int version{5}; std::ostringstream stream;
  StateWriter() { stream.imbue(std::locale::classic()); stream<<std::setprecision(std::numeric_limits<float>::max_digits10); }
  template<class T> void one(T& v) { if constexpr(std::is_enum_v<T>) stream<<static_cast<int>(v)<<' '; else stream<<v<<' '; }
  template<class... T> void operator()(T&... v) { (one(v),...); }
@@ -56,27 +62,47 @@ struct StateReader {
 inline std::uint32_t stateHash(const std::string& text) { std::uint32_t hash=2166136261u; for(unsigned char c:text) { hash^=c; hash*=16777619u; } return hash; }
 inline bool validState(const Arena& a) {
  const auto& b=a.boss;
+ if(a.encounterPartySize<1 || a.encounterPartySize>4) return false;
+ if(!std::isfinite(b.blackHoleX) || !std::isfinite(b.blackHoleZ) || std::abs(b.blackHoleX)>11 || std::abs(b.blackHoleZ)>6) return false;
+ if(b.blackHoleActive && (b.phase!=2 || b.state!=BossState::Execute || b.attack!=BossAttack::BlackHole)) return false;
+ for(const auto& f:b.fireballs) {
+  if(f.target<0 || f.target>3 || f.age<0 || f.age>120 || f.turns<0 || f.turns>2 || f.life<0 || f.life>120) return false;
+  if(!std::isfinite(f.x) || !std::isfinite(f.z) || !std::isfinite(f.previousX) || !std::isfinite(f.previousZ) || !std::isfinite(f.vx) || !std::isfinite(f.vz) || std::abs(f.x)>12 || std::abs(f.z)>7 || std::abs(f.previousX)>12 || std::abs(f.previousZ)>7 || std::abs(f.vx)>.13f || std::abs(f.vz)>.13f) return false;
+  if(f.active && (f.life==0 || b.phase!=1 || b.state==BossState::Transition || b.state==BossState::Defeated)) return false;
+ }
+ if(b.volleyTargets>15) return false;
+ for(const auto& e:b.volley) {
+  if(e.life<0 || e.life>60 || !std::isfinite(e.x) || !std::isfinite(e.z) || !std::isfinite(e.vx) || !std::isfinite(e.vz) || std::abs(e.x)>100 || std::abs(e.z)>100 || std::abs(e.vx)>.5f || std::abs(e.vz)>.5f) return false;
+  if(e.active && (e.life==0 || b.state!=BossState::Execute || (b.attack!=BossAttack::Electric && b.attack!=BossAttack::BurntEgg))) return false;
+ }
  if(a.targetHealth<0 || a.targetHealth>a.phaseMaxHealth || a.phaseMaxHealth<600 || a.phaseMaxHealth>1950 || a.finalPhase<1 || a.finalPhase>3 || b.phase<1 || b.phase>3 || static_cast<int>(b.state)<0 || static_cast<int>(b.state)>6 || static_cast<int>(b.attack)<0 || static_cast<int>(b.attack)>19 || b.target<0 || b.target>3 || b.height<0 || b.height>2.2f || b.hitMask>15 || b.timer< -1 || b.timer>100000 || b.elapsed<0 || b.elapsed>100000) return false;
  if(b.transitionTo<0 || b.transitionTo>3 || !std::isfinite(b.velX) || !std::isfinite(b.velZ) || std::abs(b.velX)>.5f || std::abs(b.velZ)>.5f || b.rebounds<0 || b.rebounds>10 || b.wallCooldown<0 || b.wallCooldown>100 || b.lastTarget<-1 || b.lastTarget>3 || b.targetStreak<0 || b.targetStreak>1000 || b.comboCooldown<0 || b.comboCooldown>10 || b.chainCount<0 || b.chainCount>2 || b.telegraphBonus<0 || b.telegraphBonus>60 || b.orbitTimer<0 || b.orbitTimer>1000 || b.markCount<0 || b.markCount>4 || b.frenzyIndex<0 || b.frenzyIndex>3 || b.pinballRebounds<0 || b.pinballRebounds>10) return false;
  for(int i=0;i<4;++i) if(b.timesTargeted[i]<0 || b.timesTargeted[i]>10000 || b.closeTicks[i]<0 || b.closeTicks[i]>1000 || b.hazardTimer[i]<0 || b.hazardTimer[i]>1000 || a.hazardCooldown[i]<0 || a.hazardCooldown[i]>1000) return false;
- if(std::abs(b.x)>8 || std::abs(b.z)>6) return false;
+ if(std::abs(b.x)>a.projectileHalfWidth() || std::abs(b.z)>6) return false;
  if(a.garlicMarkTicks<0 || a.garlicMarkTicks>180 || a.burnTicks<0 || a.burnTicks>180 || a.burnTick<0 || a.burnTick>=30 || a.burnDamage<1 || a.burnDamage>2) return false;
- for(const auto& p:a.players) if(p.x< -7 || p.x>7 || p.z< -4.5f || p.z>5 || p.health<0 || p.health>400 || p.inventory<0 || p.inventory>(a.combat?24:8) || p.chargeTicks<0 || p.chargeTicks>60 || p.refillTicks<0 || p.refillTicks>60 || p.reviveTicks<0 || p.reviveTicks>=90 || p.reviveTarget< -1 || p.reviveTarget>3 || p.poisonDoses<0 || p.poisonDoses>2 || p.poisonTicks<0 || p.poisonTicks>=30 || p.stunTicks<0 || p.stunTicks>1000 || p.reviveProtectionTicks<0 || p.reviveProtectionTicks>1000 || p.stunImmuneTicks<0 || p.stunImmuneTicks>1000) return false;
+ for(const auto& p:a.players) if(p.x< -a.playerHalfWidth() || p.x>a.playerHalfWidth() || p.z< -4.5f || p.z>5 || p.health<0 || p.health>400 || p.inventory<0 || p.inventory>(a.combat?24:8) || p.chargeTicks<0 || p.chargeTicks>60 || p.refillTicks<0 || p.refillTicks>60 || p.reviveTicks<0 || p.reviveTicks>=90 || p.reviveTarget< -1 || p.reviveTarget>3 || p.poisonDoses<0 || p.poisonDoses>2 || p.poisonTicks<0 || p.poisonTicks>=30 || p.stunTicks<0 || p.stunTicks>1000 || p.reviveProtectionTicks<0 || p.reviveProtectionTicks>1000 || p.stunImmuneTicks<0 || p.stunImmuneTicks>1000) return false;
  for(const auto& e:a.eggs) if(e.owner<0 || e.owner>3 || e.age<0 || e.age>3 || e.damage<0 || e.damage>kMaxEggDamage || e.travelTime<=0 || e.travelTime>2 || std::abs(e.x)>100 || std::abs(e.z)>100 || std::abs(e.vx)>100 || std::abs(e.vz)>100 || e.targetHeight<0 || e.targetHeight>10) return false;
  return true;
 }
 inline std::string saveArenaState(const Arena& arena) {
  Arena copy=arena; StateWriter writer; fields(writer,copy); const auto payload=writer.stream.str();
- return "RTARENA 4 "+std::to_string(stateHash(payload))+"\n"+payload;
+ return "RTARENA 5 "+std::to_string(stateHash(payload))+"\n"+payload;
 }
 inline bool loadArenaState(const std::string& text,Arena& destination) {
  if(text.size()>65536) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream header(text.substr(0,newline)); std::string magic; int version{}; std::uint32_t hash{};
- if(!(header>>magic>>version>>hash) || magic!="RTARENA" || (version!=1 && version!=2 && version!=3 && version!=4)) return false;
+ if(!(header>>magic>>version>>hash) || magic!="RTARENA" || version<1 || version>5) return false;
  header>>std::ws; if(!header.eof()) return false;
  const auto payload=text.substr(newline+1); if(stateHash(payload)!=hash) return false;
  Arena candidate; StateReader reader(payload,version); fields(reader,candidate); reader.stream>>std::ws;
+ if(version<5) {
+  // First validate the old coordinate contract, then migrate the room size.
+  if(std::abs(candidate.boss.x)>8.f) return false;
+  for(const auto& p:candidate.players) if(std::abs(p.x)>7.f) return false;
+  candidate.wideArena=candidate.combat;
+  candidate.encounterPartySize=std::clamp(1+(candidate.phaseMaxHealth-600)/450,1,4);
+ }
  if(!reader.valid || !reader.stream.eof() || !validState(candidate)) return false;
  destination=candidate; return true;
 }

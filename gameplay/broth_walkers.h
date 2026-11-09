@@ -247,20 +247,30 @@ inline bool validBrothWalkers(const BrothWalkers& b) {
  return true;
 }
 inline std::string saveBrothWalkers(const BrothWalkers& b) {
- const auto payload=std::to_string(static_cast<int>(b.stage))+" "+std::to_string(static_cast<int>(b.district))+" "+std::to_string(b.spawnSeed)+" "+std::to_string(b.lastEventDay)+" "+std::to_string(b.totalEvents)+" "+std::to_string(b.fedCount)+" "+std::to_string(b.resolved?1:0)+" "+std::to_string(b.walker.x)+" "+std::to_string(b.walker.z)+" "+std::to_string(b.walker.speed)+" "+std::to_string(b.walker.hunched?1:0)+" "+std::to_string(b.walker.armsRaised?1:0)+" "+std::to_string(b.walker.dialogueId)+" "+std::to_string(b.stageTicks)+" "+std::to_string(static_cast<int>(b.lastRollArea))+" "+std::to_string(b.lastRollVisit);
- return "RTBROTH 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+ const auto payload=std::to_string(static_cast<int>(b.stage))+" "+std::to_string(b.district==AreaId::Count?-1:static_cast<int>(b.district))+" "+std::to_string(b.spawnSeed)+" "+std::to_string(b.lastEventDay)+" "+std::to_string(b.totalEvents)+" "+std::to_string(b.fedCount)+" "+std::to_string(b.resolved?1:0)+" "+std::to_string(b.walker.x)+" "+std::to_string(b.walker.z)+" "+std::to_string(b.walker.speed)+" "+std::to_string(b.walker.hunched?1:0)+" "+std::to_string(b.walker.armsRaised?1:0)+" "+std::to_string(b.walker.dialogueId)+" "+std::to_string(b.stageTicks)+" "+std::to_string(b.lastRollArea==AreaId::Count?-1:static_cast<int>(b.lastRollArea))+" "+std::to_string(b.lastRollVisit);
+ return "RTBROTH 2 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadBrothWalkers(const std::string& text,BrothWalkers& destination) {
  if(text.size()>1024) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream h(text.substr(0,newline)); h.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(h>>magic>>version>>hash) || magic!="RTBROTH" || version!=1) return false;
+ if(!(h>>magic>>version>>hash) || magic!="RTBROTH" || (version!=1 && version!=2)) return false;
  h>>std::ws; if(!h.eof()) return false;
  const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic());
  BrothWalkers b; int stage{-1},district{-1},resolved{-1},hunched{-1},arms{-1},rollArea{-1};
  if(!(s>>stage>>district>>b.spawnSeed>>b.lastEventDay>>b.totalEvents>>b.fedCount>>resolved>>b.walker.x>>b.walker.z>>b.walker.speed>>hunched>>arms>>b.walker.dialogueId>>b.stageTicks>>rollArea>>b.lastRollVisit)) return false;
+ // Version 1 encoded the moving AreaId::Count value. In nine-area
+ // builds 9 meant no area; walkers cannot inhabit the new lake (9).
+ // Only migrate the unambiguous inactive sentinel and untouched roll.
+ if(version==1) {
+  if(district==9 && (stage==static_cast<int>(BrothWalkerStage::Inactive) || stage==static_cast<int>(BrothWalkerStage::Despawn))) district=static_cast<int>(AreaId::Count);
+  if(rollArea==9 && b.lastRollVisit==-1) rollArea=static_cast<int>(AreaId::Count);
+ } else {
+  if(district==-1) district=static_cast<int>(AreaId::Count);
+  if(rollArea==-1) rollArea=static_cast<int>(AreaId::Count);
+ }
  if(stage<0 || stage>static_cast<int>(BrothWalkerStage::Despawn)) return false;
  if(district<0 || district>static_cast<int>(AreaId::Count)) return false;
  if(resolved<0 || resolved>1 || hunched<0 || hunched>1 || arms<0 || arms>1) return false;

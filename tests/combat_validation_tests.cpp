@@ -167,6 +167,8 @@ int main() {
   Arena a{true}; a.setPresence(1); a.targetHealth=600; a.phaseMaxHealth=600;
   a.players[0].connected=true; a.players[0].present=true;
   a.build[0]=computePlayerBuild(lvl,withIngs({"black_garlic_mayu"}));
+  // This fixture tests mark expiry, independently of flight-height changes.
+  a.boss.state=BossState::Recovery; a.boss.timer=1000; a.boss.height=0;
   std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
   // First charged hit: 10 damage + sets the mark.
   a.eggs[0]={0.f,-2.f,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f; a.eggs[0].fullCharge=true;

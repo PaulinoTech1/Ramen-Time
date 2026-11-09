@@ -12,6 +12,7 @@ import java.util.*;
 public final class ControllerActivity extends Activity {
  private Controllers controllers;
  private LinearLayout root;
+ private LinearLayout diagnostics;
  private TextView heading,inventory;
  private final TextView[] rows=new TextView[4];
  private final Handler handler=new Handler(Looper.getMainLooper());
@@ -34,9 +35,14 @@ public final class ControllerActivity extends Activity {
    if(ambiguous!=null) controllers.ambiguous.addAll(ambiguous);
   }
   ScrollView scroll=new ScrollView(this); root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(20,20,20,20); scroll.addView(root); setContentView(scroll);
-  heading=text("RAMEN TIME\nCONNECT YOUR CONTROLLERS\nCONTROLLER DIAGNOSTICS\nPress X (Cross) to Join");
-  button("NEW GAME",()->startArena(true));
-  button("CONTINUE GAME",this::startArena);
+  root.setBackgroundColor(0xff191b22);
+  TextView gameTitle=text("Ramen Time"); gameTitle.setTextSize(32); gameTitle.setTextColor(0xffffd27d); gameTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+  heading=text("Gather your party");
+  button("Continue game",this::startArena);
+  button("New game",()->startArena(true));
+  button("Controller settings",()->diagnostics.setVisibility(diagnostics.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+  LinearLayout menu=root;
+  diagnostics=new LinearLayout(this); diagnostics.setOrientation(LinearLayout.VERTICAL); diagnostics.setVisibility(View.GONE); menu.addView(diagnostics); root=diagnostics;
   button("EXPERIMENTAL L2/R2 TRIGGER TEST",()->startActivity(new Intent(this,TriggerActivity.class)));
   inventory=text("");
   text("Native arena: movement, renewable eggs and target practice.\nStandard vibration supported when available. Adaptive triggers remain experimental.");
@@ -59,11 +65,14 @@ public final class ControllerActivity extends Activity {
    new AlertDialog.Builder(this).setItems(actions,(d,w)->{ controllers.binding=actions[w]; controllers.notice="Press desired controller button for "+actions[w]; schedule(); }).show();
   });
   button("STOP ALL FEEDBACK",()->controllers.feedback.stopAll());
+  root=menu;
   refresh();
  }
  private void startArena() { startArena(false); }
  private void startArena(boolean newGame) {
   Intent intent=new Intent(this,GameActivity.class);
+  intent.putExtra("gfxProbe",getIntent().getBooleanExtra("gfxProbe",false));
+  intent.putExtra("gfxProbeScene",getIntent().getIntExtra("gfxProbeScene",0));
   intent.putExtra("newGame",newGame); intent.putExtra("campaign",newGame || getSharedPreferences("market-campaign",MODE_PRIVATE).contains("opening"));
   intent.putExtra("identities",controllers.assignments.identities.clone());
   intent.putExtra("devices",controllers.assignments.devices.clone());
@@ -76,14 +85,14 @@ public final class ControllerActivity extends Activity {
   intent.putExtra("intensity",controllers.feedback.intensity.clone());
   startActivityForResult(intent,701);
  }
- private TextView text(String value) { TextView t=new TextView(this); t.setText(value); t.setTextSize(16); t.setPadding(0,12,0,12); root.addView(t); return t; }
- private void button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setFocusable(false); b.setOnClickListener(v->action.run()); root.addView(b); }
+ private TextView text(String value) { TextView t=new TextView(this); t.setText(value); t.setTextColor(0xfffff5df); t.setTextSize(16); t.setLineSpacing(6,1.05f); t.setPadding(0,12,0,12); root.addView(t); return t; }
+ private void button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(16); b.setFocusable(false); b.setOnClickListener(v->action.run()); root.addView(b); }
  private void slider(int initial,java.util.function.IntConsumer change) { SeekBar s=new SeekBar(this); s.setMax(100); s.setProgress(initial); root.addView(s); s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b,int n,boolean user){ if(user) change.accept(n); } public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){} }); }
  private void refresh() {
   if(controllers==null || heading==null) return;
   StringBuilder slots=new StringBuilder();
   for(int p=0;p<4;p++) slots.append("\nPLAYER ").append(p+1).append(": ").append(controllers.assignments.identities[p]==null?"Waiting...":controllers.assignments.devices[p]<0?"Disconnected (reserved)":"Joined");
-  heading.setText("RAMEN TIME\nCONNECT YOUR CONTROLLERS\nCONTROLLER DIAGNOSTICS\n"+(session?"INPUT SESSION ACTIVE":"Press Cross to join; Options to continue")+slots+"\n"+controllers.notice);
+  heading.setText("Gather your party\nCross: join  ·  Options: continue\n"+slots.toString().replace("PLAYER ","Player ").replace("Waiting...","Press Cross to join").replace("Joined","Ready").replace("Disconnected (reserved)","Reconnect your controller"));
   UsbManager usb=getSystemService(UsbManager.class);
   StringBuilder list=new StringBuilder("Detected gamepads: "+controllers.connected.size()+" (maximum assigned: 4)\n");
   for(InputDevice d:controllers.connected.values()) list.append("id=").append(d.getId()).append(" ").append(d.getName()).append(" VID/PID=").append(d.getVendorId()).append("/").append(d.getProductId()).append("\n");
@@ -129,4 +138,3 @@ public final class ControllerActivity extends Activity {
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if(!focus && controllers!=null) { controllers.feedback.stopAll(); controllers.clearInput(); } }
  @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); super.onDestroy(); }
 }
-
