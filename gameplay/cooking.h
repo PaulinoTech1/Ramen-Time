@@ -62,9 +62,15 @@ namespace ramen {
 // Interrupted cooking is a safe restart: only the four persistent
 // RTCOOK fields are saved, the modal itself is never persisted, and an
 // abandoned bowl grants nothing.
-inline constexpr int kCookingBrothCount=5;
-inline constexpr const char* kCookingBrothIds[kCookingBrothCount]={"chintan_broth","paitan_broth","tonkotsu_broth","chicken_broth","vegetable_broth"};
+inline constexpr int kCookingBrothCount=6;
+inline constexpr const char* kCookingBrothIds[kCookingBrothCount]={"chintan_broth","paitan_broth","tonkotsu_broth","chicken_broth","vegetable_broth","pressure_broth"};
 inline constexpr int kCookingHeatBandMin=80,kCookingHeatBandMax=95;
+// Phase 4: the pressure broth is consistent, so the heat band is wider
+// when cooking with it (75-97). The band is a property of the chosen
+// broth, not a global: every other broth keeps 80-95. The wider band is
+// forgiving but not risk-free: above 97 the pot still scorches.
+inline int cookingHeatBandMin(int broth) { return broth==27?75:kCookingHeatBandMin; }
+inline int cookingHeatBandMax(int broth) { return broth==27?97:kCookingHeatBandMax; }
 inline constexpr int kCookingDonenessTarget=100;
 inline constexpr int kCookingFirstBowlXp=25;
 inline int cookingBrothBit(const std::string& id) {
@@ -79,6 +85,7 @@ inline bool cookingHarmonious(const std::string& broth,const std::string& tare) 
  if(broth=="tonkotsu_broth") return tare=="shoyu_tare" || tare=="miso_tare";
  if(broth=="chicken_broth") return tare=="shio_tare" || tare=="shoyu_tare";
  if(broth=="vegetable_broth") return tare=="shio_tare" || tare=="miso_tare";
+ if(broth=="pressure_broth") return tare=="shoyu_tare" || tare=="shio_tare"; // the clean, consistent broth pairs with the clean tares
  return false;
 }
 // Noodle ideal texture (game rules, not culinary claims): 0 firm,
@@ -199,8 +206,8 @@ struct Cooking {
   heatTicks++;
   heatParity=(heatParity+1)%2;
   if(heatParity==0) temperature=std::clamp(temperature+(heating?1:-1),0,100);
-  if(temperature>=kCookingHeatBandMin && temperature<=kCookingHeatBandMax) { inBandTicks++; doneness++; }
-  else if(temperature>kCookingHeatBandMax) { scorch++; peakScorch=std::max(peakScorch,scorch); }
+  if(temperature>=cookingHeatBandMin(chosenBroth) && temperature<=cookingHeatBandMax(chosenBroth)) { inBandTicks++; doneness++; }
+  else if(temperature>cookingHeatBandMax(chosenBroth)) { scorch++; peakScorch=std::max(peakScorch,scorch); }
   else if(scorch>0) scorch--; // the pot recovers when it cools back down
   if(doneness>=kCookingDonenessTarget) { stage=CookingStage::Tare; cursor=0; notice=1; return true; }
   if(scorch>=100) {
@@ -308,7 +315,7 @@ struct Cooking {
  }
 };
 inline bool validCooking(const Cooking& c) {
- return c.firstCookedMask>=0 && c.firstCookedMask<32 && c.bowlsCooked>=0 && c.bowlsCooked<=100000 && c.bestScore>=-1 && c.bestScore<=100;
+ return c.firstCookedMask>=0 && c.firstCookedMask<64 && c.bowlsCooked>=0 && c.bowlsCooked<=100000 && c.bestScore>=-1 && c.bestScore<=100;
 }
 inline std::string saveCooking(const Cooking& c) {
  std::ostringstream s; s.imbue(std::locale::classic());
@@ -363,7 +370,7 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
  } else if(c.stage==CookingStage::Heat) {
   std::string bar; for(int i=0;i<20;i++) bar+=c.temperature>=i*5+5?'#':'-';
   text+="STAGE 3 OF 5: HEAT | Hold Confirm to heat, release to cool | Circle: leave\nKeep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).\n";
-  text+="Heat ["+bar+"] "+std::to_string(c.temperature)+" | Band "+std::to_string(kCookingHeatBandMin)+"-"+std::to_string(kCookingHeatBandMax)+" | Doneness "+std::to_string(c.doneness)+"% | Scorch "+std::to_string(c.scorch)+"%\n";
+  text+="Heat ["+bar+"] "+std::to_string(c.temperature)+" | Band "+std::to_string(cookingHeatBandMin(c.chosenBroth))+"-"+std::to_string(cookingHeatBandMax(c.chosenBroth))+" | Doneness "+std::to_string(c.doneness)+"% | Scorch "+std::to_string(c.scorch)+"%\n";
  } else if(c.stage==CookingStage::Tare) {
   text+="STAGE 4 OF 5: TARE AND SEASONING | Up/Down: tare | Left/Right: aromatic oil | Confirm: next | Circle: leave\nPick the tare. Left/Right picks an oil from your pantry, or none.\n";
   text+=listLine(c.tareOptions,c.cursor)+"\nOil: ";

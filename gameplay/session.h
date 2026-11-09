@@ -1213,7 +1213,7 @@ struct Session {
    // Forged Iron Bowl) and clears the pending flag. Closing with dodge
    // grants nothing; the challenge reopens on the next counter visit.
    const bool success=challenge.step(in,presence);
-   if(success) { grantStoryLoadoutRewards(7); pressureChallengePending=false; pressureChallengeClosedAtCounter=false; applyBuilds(); meal.requireRelease(); }
+   if(success) { grantStoryLoadoutRewards(7); for(auto& l:loadouts) grantIngredient(l,"pressure_broth"); pressureChallengePending=false; pressureChallengeClosedAtCounter=false; applyBuilds(); meal.requireRelease(); }
    else if(!challenge.open) { pressureChallengeClosedAtCounter=true; meal.requireRelease(); }
    return;
   }
