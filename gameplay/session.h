@@ -68,7 +68,7 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChimneyRoosterEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChimneyRoosterEncounter,BellringerEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
@@ -79,6 +79,7 @@ struct RegionalFight {
  RegionalFight(BlizzardBroodyEncounter e) : enc(std::move(e)) {}
  RegionalFight(OrchardHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChimneyRoosterEncounter e) : enc(std::move(e)) {}
+ RegionalFight(BellringerEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -313,6 +314,7 @@ struct Session {
   else if(id==BossId::BlizzardBroody) regional.emplace(BlizzardBroodyEncounter{id,650,350,presence});
   else if(id==BossId::OrchardHen) regional.emplace(OrchardHenEncounter{id,650,350,presence});
   else if(id==BossId::ChimneyRooster) regional.emplace(ChimneyRoosterEncounter{id,700,350,presence});
+  else if(id==BossId::Bellringer) regional.emplace(BellringerEncounter{id,750,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -1520,6 +1522,23 @@ struct Session {
     if(world.area==AreaId::SouthbridgeStreet && world.nearChimneyworks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChimneyRooster)].defeated) {
      if(startRegionalFight(BossId::ChimneyRooster,presence)) {
       ambientText="The Chimney Rooster fans the soot with one wing. \"Your flue is reversed. I have marked it.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Bellringer (Fourteen Seals M8): Square at the bell tower on
+    // Worcester Common's south-west side (-4,4.5) challenges the
+    // Bellringer. The bell tower is a bell tower at the College of the
+    // Holy Cross, a short walk west from the Common; Holy Cross itself
+    // is not a modeled area, so the trigger sits on the Common's
+    // south-west side to make that walk legible. The Truffle House sits
+    // 2.69 away, the Elm Park marker egg 3.20 away, the geometry hall
+    // 4.27 away, and the south gate to Kelley Square 4.06 away, so no
+    // landmark, plaque, or gate conflict exists. After the Bellringer is
+    // beaten the echo is still.
+    if(world.area==AreaId::WorcesterCommon && world.nearBellTower(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].defeated) {
+     if(startRegionalFight(BossId::Bellringer,presence)) {
+      ambientText="The Bellringer shrugs. \"You rang. The echo is coming back.\"";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

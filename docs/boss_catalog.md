@@ -2,8 +2,8 @@
 
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
-M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), and M7 (Chimney Rooster) are implemented and host-tested;
-M8+ are registry-only. Nothing here
+M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), M7 (Chimney Rooster), and M8 (Bellringer) are implemented and host-tested;
+M9+ are registry-only. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -621,6 +621,82 @@ straight, for now.
   victory records defeat + chimneyworks liberation + reward + the soot
   seal + 100 XP per present player, and the regional revive and
   Domain/revive input priority from M1 apply unchanged.
+
+## The Bellringer (Fourteen Seals M8; gameplay/bosses/bellringer.h, gameplay/boss_encounter.h)
+
+Eleventh regional boss, the Holy Cross bell tower on Worcester Common's
+south-west side, a short walk west to the College of the Holy Cross. A
+yamabiko of a chicken: the small mountain spirit blamed for echoes,
+heard far more often than seen, and drawn by Toriyama Sekien in 1776 as
+a shrugging, simian creature on a peak. It causes confusion, not harm.
+Ramen Time makes the echo visible: its bell-rings come back as waves on
+the floor, so no player needs to hear them to survive them. ALL
+critical information is visual (the ring, the silence zone, the floor
+pattern are shapes, not sounds). The Bellringer is a small, harmless,
+mocking voice, not a god of echoes; no backstory is invented or
+presented as traditional. State machine: Approach (60 ticks, walks
+toward the nearest player at 0.03/tick) -> Telegraph -> Execute ->
+Recovery -> Approach. Attack selection is weighted and contextual (near:
+Bell Interference 4; far: Tolling Silence 4, Resonant Floor 3) with no
+immediate repeat. Registry timings: bell 60/90/45, toll 45/60/30, floor
+60/90/45. HP 750 solo, +350 per extra player (the ladder continues
+400/450/500/550/550/600/600/650/650/700/750).
+
+- Bell Interference: the Bellringer rings a bell, and the echo returns
+  as a wave. A ring (an annulus) expands from the boss, radius 0 to 6
+  over the 90-tick execution (0.067/tick). Anyone on the ring
+  (|distance from the boss - wave radius| <= 0.6) takes 18 damage, once
+  per player per ring via the encounter hit mask. Counterplay: step out
+  of the ring's path (the player is safe inside it before it arrives,
+  or outside it after it passes).
+- Tolling Silence: the Bellringer tolls, and then there is silence. A
+  silence zone (a circle, radius 2.5) at the target's position
+  discharges at execute tick 45 (0 damage) and shoves anyone inside
+  along the Bellringer's direction by 4 (the encounter's grab). The
+  player takes no damage but is displaced. Counterplay: step out of the
+  silence zone.
+- Resonant Floor: the Bellringer makes the floor resonate. A large
+  resonant zone (a circle, radius 3) at the target's position discharges
+  at execute tick 45 (15 damage, once). Counterplay: step out of the
+  large zone.
+
+Folklore: the yamabiko is the small mountain spirit blamed for echoes
+(heard, not seen; relatively harmless; causes confusion, not injury).
+Sekien gave it illustrated form in Gazu Hyakki Yagyo (1776) as a small
+simian creature (dog-monkey hybrid, gray fur, peach belly, arms
+outstretched as if shrugging), and it appears in the c. 1660 Bakemono
+no e scroll. Before the Edo period, mountain echoes were attributed to
+natural causes (e.g., birds) rather than a spirit. The tradition is
+thin (no story cycle, no named tale, no canonical behavior beyond
+answering shouts), so the game invents freely around the one solid
+motif (sound returned, altered). Intro line: "The Bellringer shrugs.
+\"You rang. The echo is coming back.\"" Victory: the echo is still and
+the bell is quiet, for now.
+
+## M8 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- The College of the Holy Cross is not a modeled area. The bell tower
+  is a bell tower at Holy Cross, reached by a short walk west from the
+  Common, so the trigger sits on Worcester Common's south-west side at
+  (-4, 4.5) (`kBellTowerX/Z`, `DistrictWorld::nearBellTower`, radius 2,
+  Common-only), toward Holy Cross. The Truffle House sits 2.69 away,
+  the Elm Park marker egg 3.20 away, the geometry hall 4.27 away, and
+  the south gate to Kelley Square 4.06 away, so no landmark, plaque, or
+  gate conflict exists and no gate guard is needed. Square there starts
+  the fight; the branch routes in the exploration interact loop. After
+  the Bellringer is beaten the echo is still and the trigger does not
+  re-arm.
+- `worldText` takes an optional `bellLiberated` flag; the JNI call in
+  native.cpp passes the Bellringer defeated state, so Worcester Common
+  names the bell tower challenge until liberation. `bossMapArea` maps
+  the Bellringer to Worcester Common. The intro def is
+  `bellringer_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE BELLRINGER RETURNS THE ECHO").
+  kCinematicDefs grows 17 to 18.
+- The encounter is the standard regional wrapper (750+350/player);
+  victory records defeat + bell tower liberation + reward + the
+  resonance seal + 100 XP per present player, and the regional revive
+  and Domain/revive input priority from M1 apply unchanged.
 
 ## M1 (Fourteen Seals): world integration, revive, and the Domain/revive input priority
 

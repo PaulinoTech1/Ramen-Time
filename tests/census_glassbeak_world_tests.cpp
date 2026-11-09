@@ -110,7 +110,7 @@ int main() {
   // A fully liberated Common also has the Chalk Comb beaten (M3) and the
   // Blizzard Broody beaten (M5), or the geometry hall / snowfield still
   // offers its challenge.
-  const auto cBoth=worldText(w,15,false,false,true,false,true,false,false,false,false,false,false,false,false,0,false,false,false,false,true,false,true);
+  const auto cBoth=worldText(w,15,false,false,true,false,true,false,false,false,false,false,false,false,false,0,false,false,false,false,true,false,true,false,false,true);
   require(cBoth.find("Square to challenge it")==std::string::npos,"a fully liberated Common offers no challenge");
  }
  // --- Interact at the ledger office starts the Census Hen fight (solo) ---
