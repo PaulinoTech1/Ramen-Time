@@ -122,7 +122,7 @@ int main() {
  v.startHungryFight(1);
  require(v.arena.players[0].health==180,"v4: a leveled fight starts at 180 HP");
  const std::string v4=saveArenaState(v.arena);
- require(v4.rfind("RTARENA 4 ",0)==0,"the arena record is version 4");
+ require(v4.rfind("RTARENA 5 ",0)==0,"the arena record is version 5");
  Arena v4restored; require(loadArenaState(v4,v4restored),"v4 roundtrip loads");
  require(v4restored.players[0].health==180,"v4 roundtrip keeps the 180 HP");
  Session v2; v2.opening=MarketOpening::afterOrder(); v2.levels[0]=atLevel(50); v2.levels[0].attributes[attrIndex(Attribute::Vitality)]=20;
@@ -134,11 +134,11 @@ int main() {
  require(migrated.garlicMarkTicks==0 && migrated.burnTicks==0 && migrated.burnDamage==1,"v3 migration defaults the mark/burn fields");
  // --- Ricochet: an egg bounces once off a wall instead of deactivating ---
  Arena ric{true}; ric.setPresence(1); ric.build[0].ricochet=true;
- ric.eggs[0]={7.9f,0.f,12.f,0.f,0.f,0,true,10}; ric.eggs[0].targetHeight=.65f; ric.eggs[0].travelTime=1.f;
+ ric.eggs[0]={ric.projectileHalfWidth()-.1f,0.f,12.f,0.f,0.f,0,true,10}; ric.eggs[0].targetHeight=.65f; ric.eggs[0].travelTime=1.f;
  ric.step(idle());
  require(ric.eggs[0].active && ric.eggs[0].bounced && ric.eggs[0].vx<0,"a ricochet egg bounces off the wall and stays active with reversed velocity");
  Arena plain{true}; plain.setPresence(1);
- plain.eggs[0]={7.9f,0.f,12.f,0.f,0.f,0,true,10}; plain.eggs[0].targetHeight=.65f; plain.eggs[0].travelTime=1.f;
+ plain.eggs[0]={plain.projectileHalfWidth()-.1f,0.f,12.f,0.f,0.f,0,true,10}; plain.eggs[0].targetHeight=.65f; plain.eggs[0].travelTime=1.f;
  plain.step(idle());
  require(!plain.eggs[0].active,"without ricochet the same egg deactivates at the wall");
  // --- Garlic mark and chili burn at egg impact ---

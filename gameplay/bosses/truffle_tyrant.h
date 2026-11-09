@@ -158,12 +158,12 @@ struct TruffleTyrant {
  // plate's spot by the arena wall can never steal a correct judgment.
  // One judgment per trial: after Judged, no plate answers. Returns
  // true when the egg struck a plate (the encounter consumes it).
- bool tryPlateHit(float x,float z,float age) {
+ bool tryPlateHit(float hitX,float hitZ,float age) {
   if(trial!=TrialState::Presented || age<0.25f) return false;
   const int order[3]={trialReal,(trialReal+1)%3,(trialReal+2)%3};
   for(int k=0;k<3;k++) {
    const int i=order[static_cast<std::size_t>(k)];
-   if(distance2(x,z,trialX[static_cast<std::size_t>(i)],trialZ[static_cast<std::size_t>(i)])<=2.25f) {
+   if(distance2(hitX,hitZ,trialX[static_cast<std::size_t>(i)],trialZ[static_cast<std::size_t>(i)])<=2.25f) {
     trial=TrialState::Judged;
     if(i==trialReal) { trialCorrect=true; nextAttackSpoiled=true; ++trialsJudgedCorrect; }
     else { nextAttackHastened=true; ++trialsJudgedWrong; }

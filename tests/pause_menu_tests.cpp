@@ -5,6 +5,7 @@
 #include <iostream>
 #include <string>
 #include "gameplay/pause_menu.h"
+#include "gameplay/session.h"
 namespace {
 long checks=0;
 void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"pause menu assertion failed: "<<what<<"\n"; std::exit(1); } }
@@ -12,6 +13,23 @@ using namespace ramen;
 bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
 } // namespace
 int main() {
+ {
+  Session fresh;
+  require((fresh.knownPauseFeatures()&(1u<<2))==0,"fresh campaign hides Bowl Builder");
+  require((fresh.knownPauseFeatures()&((1u<<3)|(1u<<4)))==0,"fresh campaign hides undiscovered journal and map");
+  const auto basic=characterText(fresh.levels,fresh.loadouts,fresh.mastery,fresh.bowlBuilderKnown());
+  require(basic.find("Bowl:")==std::string::npos && basic.find("Techniques:")==std::string::npos,"character panel cannot leak hidden build systems");
+  fresh.opening=MarketOpening::afterOrder(); fresh.progress.result=RunResult::Defeat; fresh.fortune.page=3;
+  require(!fresh.bowlBuilderKnown(),"finishing a fight alone does not reveal the counter's builder");
+  require(fresh.openCounter(),"first counter visit is reachable after the fight");
+  require(fresh.bowlBuilderKnown() && (fresh.knownPauseFeatures()&(1u<<2)),"first counter visit reveals Bowl Builder");
+  fresh.meal.counterOpen=false;
+  require(fresh.bowlBuilderKnown(),"leaving the counter does not forget discovery");
+  Session restored;
+  require(loadNarrative(saveNarrative(fresh.story),restored.story),"counter discovery survives an existing save record roundtrip");
+  require(restored.bowlBuilderKnown(),"restored counter visit reveals the known feature");
+  require(!Session{}.bowlBuilderKnown(),"a fresh campaign does not inherit the other campaign's discovery");
+ }
  // --- The entry list: eight functional entries, including the World Map (M12) ---
  {
   require(kPauseMenuEntryCount==8,"the pause menu has eight entries");
@@ -40,12 +58,12 @@ int main() {
   QuestLog log;
   const auto empty=questJournalText(log);
   require(empty.find("QUEST JOURNAL")!=std::string::npos,"the journal has a title");
-  require(empty.find("Complete: 0/24")!=std::string::npos,"an empty journal shows 0/24");
-  require(empty.find("Solo Bowl")!=std::string::npos,"the journal lists the hand-built quests");
+  require(empty.find("Solo Bowl")==std::string::npos,"an undiscovered quest title is hidden");
+  require(empty.find("/24")==std::string::npos,"the hidden quest catalog size is not revealed");
   log.discover(0); log.activate(0); log.complete(0,3);
   const auto one=questJournalText(log);
-  require(one.find("[X] Solo Bowl (ending 3)")!=std::string::npos,"a completed quest shows its ending");
-  require(one.find("Complete: 1/24")!=std::string::npos,"the journal counts the completed quest");
+  require(one.find("Solo Bowl (complete)")!=std::string::npos,"a known completed quest is shown without internal ending IDs");
+  require(one.find("Complete: 1/1")!=std::string::npos,"completion counts only discovered quests");
   log.discover(7); log.activate(7);
   const auto two=questJournalText(log);
   require(two.find("[*]")!=std::string::npos,"an active quest is marked");

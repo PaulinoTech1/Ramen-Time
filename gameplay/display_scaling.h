@@ -12,9 +12,10 @@
 #pragma once
 namespace ramen {
 struct RenderTarget { int w{}; int h{}; };
-inline RenderTarget renderTargetSize(int windowW,int windowH,int quality) {
+inline RenderTarget renderTargetSize(int windowW,int windowH,int quality,int budgetCap=1080) {
  if(windowW<=0 || windowH<=0) return {0,0};
- const int capH=quality==0?720:1080; // Automatic (2) is Balanced for now
+ const int preset=quality==0?720:1080;
+ const int capH=budgetCap>0 && budgetCap<preset?budgetCap:preset; // Automatic (2) is Balanced for now
  const int h=windowH<capH?windowH:capH;
  int w=static_cast<int>(static_cast<float>(h)*static_cast<float>(windowW)/static_cast<float>(windowH)+0.5f);
  if(w<=0) w=1;

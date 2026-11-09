@@ -95,7 +95,7 @@ int main() {
   auto arena=ramen::makeOpeningFight(); arena.setPresence(15);
   require(arena.combat && arena.finalPhase==3 && arena.targetHealth==600 && arena.boss.phase==1,"existing three-phase fight");
   for(const auto& p:arena.players) require(p.inventory==12,"starting eggs");
-  require(ramen::saveArenaState(arena).rfind("RTARENA 4 ",0)==0,"arena checkpoint schema is v4 (progression: mark/burn/ricochet fields, 400 HP cap)");
+  require(ramen::saveArenaState(arena).rfind("RTARENA 5 ",0)==0,"arena checkpoint schema is v5 (progression: mark/burn/ricochet fields, 400 HP cap)");
   int lastPhase=1; bool damaged[4]{}; std::uint64_t phaseTick[4]{}; Inputs in=idle();
   for(int t=0;t<600000 && !arena.poltriumphDefeated;t++) {
    for(int i=0;i<4;i++) {

@@ -6,6 +6,7 @@
 #include <iostream>
 #include <string>
 #include "../gameplay/session.h"
+#include "../gameplay/checkpoint.h"
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
@@ -57,6 +58,22 @@ static void press(Session& s,unsigned presence,const char* action) {
  s.step(in,presence);
 }
 int main() {
+ // Real damage resolves inside Arena::step, not before Session::step.
+ for(int phase=1;phase<=2;phase++) {
+  Session s; s.opening=MarketOpening::afterOrder(); s.fortune.page=3;
+  s.arena.setPresence(1); s.arena.boss.phase=phase;
+  s.arena.boss.state=BossState::Recovery; s.arena.boss.timer=60;
+  s.arena.boss.height=0; s.arena.targetHealth=1;
+  auto& egg=s.arena.eggs[0]; egg.active=true; egg.x=s.arena.boss.x;
+  egg.z=s.arena.boss.z; egg.owner=0; egg.damage=10;
+  s.step(idle(),1);
+  require(!egg.active,"a real projectile depletes the phase health");
+  s.step(idle(),1);
+  require(s.cinematicActive(),"projectile-triggered transition starts its QTE");
+  const auto state=saveArenaState(s.arena);
+  s.step(idle(),1);
+  require(saveArenaState(s.arena)==state,"Arena stays frozen throughout the transition QTE");
+ }
  // --- Phoenix: the QTE starts when phase-1 health hits zero; the Arena freezes ---
  {
   Session s; enterEntrance(s); runToFight(s,idle(),1); stageRing(s,1);
@@ -103,7 +120,7 @@ int main() {
   require(s.arena.boss.ringDodgeMask==1u,"only the successful player is exempt from the ring");
   awaitPhaseApproach(s,7,2);
   require(s.arena.players[0].health==100,"the successful player takes no ring damage");
-  require(s.arena.players[1].health==70 && s.arena.players[2].health==70,"each failing player takes exactly 30 ring damage");
+  require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"each failing player takes 49 ring damage in a three-player encounter");
  }
  // --- Phoenix: a player who fails the Dodge but succeeds the Confirm is still caught by the ring ---
  // (everFailed records failures across the whole sequence; results[] alone
@@ -142,7 +159,7 @@ int main() {
   require(s.arena.boss.ringDodgeMask==1u,"a Poltriumph success exempts only the ricochet target");
   awaitPhaseApproach(s,7,3);
   require(s.arena.players[0].health==100,"the ricochet target takes no ring damage");
-  require(s.arena.players[1].health==70 && s.arena.players[2].health==70,"the other players take the ring damage normally");
+  require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"the other players take the ring damage normally");
  }
  // --- Poltriumph rescue: the target fails, the rescuer confirms, the target is exempt ---
  {
@@ -168,7 +185,7 @@ int main() {
   require(s.arena.boss.ringDodgeMask==1u,"a successful rescue exempts the ricochet target");
   awaitPhaseApproach(s,7,3);
   require(s.arena.players[0].health==100,"the rescued target takes no ring damage");
-  require(s.arena.players[1].health==70 && s.arena.players[2].health==70,"the rescuer and the bystander take the ring damage normally");
+  require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"the rescuer and the bystander take the ring damage normally");
  }
  // --- Poltriumph solo: no rescuer, the target fails and takes the ring ---
  {

@@ -23,14 +23,16 @@ inline constexpr int kPauseMenuEntryCount=8;
 // points, the seven attributes, the equipped bowl, the equipped
 // techniques with their mastery tiers. The soy is a per-run choice (set
 // at the counter), not a loadout, so it is not shown here.
-inline std::string characterText(const std::array<CharacterLevel,4>& levels,const std::array<PlayerLoadout,4>& loadouts,const std::array<TechniqueMastery,4>& mastery) {
+inline std::string characterText(const std::array<CharacterLevel,4>& levels,const std::array<PlayerLoadout,4>& loadouts,const std::array<TechniqueMastery,4>& mastery,bool buildsKnown=true) {
  static constexpr const char* names[4]={"June","Theo","Wren","Sol"};
  static constexpr const char* attrs[7]={"Vitality","Strength","Agility","Technique","Endurance","Precision","Culinary"};
  std::string out="CHARACTER\n";
  for(int p=0;p<4;p++) {
   const auto& lv=levels[static_cast<std::size_t>(p)];
   const auto& lo=loadouts[static_cast<std::size_t>(p)];
-  out+=std::string("P") + std::to_string(p+1) + " " + names[p] + " | Lv " + std::to_string(lv.level) + " | XP " + std::to_string(lv.xp) + " | Points " + std::to_string(attributePoints(lv)) + "\n";
+  out+=std::string("P") + std::to_string(p+1) + " " + names[p] + " | Lv " + std::to_string(lv.level) + " | XP " + std::to_string(lv.xp);
+  if(!buildsKnown) { out+="\n"; continue; }
+  out+=" | Points " + std::to_string(attributePoints(lv)) + "\n";
   out+="  Attributes:";
   for(int a=0;a<kAttributeCount;a++) out+=std::string(" ") + attrs[a] + " " + std::to_string(lv.attributes[static_cast<std::size_t>(a)]);
   out+="\n";
@@ -55,18 +57,21 @@ inline std::string characterText(const std::array<CharacterLevel,4>& levels,cons
 // (0-3) and the twenty story quests (4-23) share one registry.
 inline std::string questJournalText(const QuestLog& log) {
  std::string out="QUEST JOURNAL\n";
- int done=0;
+ int done=0,known=0;
  for(int q=0;q<kQuestCount;q++) {
   const auto& def=kQuestRegistry[static_cast<std::size_t>(q)];
   const int stage=log.stages[static_cast<std::size_t>(q)];
+  if(stage==0) continue;
+  ++known;
   if(stage==3) done++;
   out+=std::string(" [") + (stage==3?"X":stage==2?"*":stage==1?"?":" ") + "] " + def.title;
-  if(stage==3) out+=std::string(" (ending ") + std::to_string(log.endings[static_cast<std::size_t>(q)]) + ")";
+  if(stage==3) out+=" (complete)";
   else if(stage==2) out+=" (active)";
   else if(stage==1) out+=" (discovered)";
   out+="\n";
  }
- out+=std::string("Complete: ") + std::to_string(done) + "/" + std::to_string(kQuestCount) + "\n";
+ if(known==0) out+="No quests discovered yet.\n";
+ else out+=std::string("Complete: ") + std::to_string(done) + "/" + std::to_string(known) + "\n";
  return out;
 }
 } // namespace ramen

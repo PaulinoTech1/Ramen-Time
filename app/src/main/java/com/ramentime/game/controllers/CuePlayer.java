@@ -12,6 +12,8 @@ final class CuePlayer {
  private static final int RATE=22050;
  private final Handler handler=new Handler(Looper.getMainLooper());
  private boolean closed;
+ private long damageAt;
+ void playDamage() { long now=SystemClock.uptimeMillis(); if(now-damageAt<100) return; damageAt=now; play(sweep(420,90,120)); }
 
  /** Pop + the speaker's blip, played when a conversation bubble opens. */
  void playChatCue(int hz,int ms) {
@@ -22,6 +24,8 @@ final class CuePlayer {
  void playSlurp() { play(sweep(800,300,250)); }
  /** Single short pop, e.g. a bubble closing. */
  void playPop() { play(pop()); }
+ /** A single low impact cue for the shared landing, not one per player. */
+ void playGroundImpact() { play(sweep(100,35,180)); }
 
  private short[] pop() { return tone(1200,30); }
  private short[] tone(int hz,int ms) {

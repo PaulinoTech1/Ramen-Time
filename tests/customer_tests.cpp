@@ -13,8 +13,6 @@ using Inputs=std::array<Input,4>;
 static Inputs idle(unsigned presence=15) { Inputs in{}; for(unsigned i=0;i<4;i++) in[i].connected=(presence&(1u<<i))!=0; return in; }
 static Inputs withConfirm(unsigned player,unsigned presence=15) { auto in=idle(presence); in[player].interact=true; return in; }
 static Inputs withDown(unsigned player,unsigned presence=15) { auto in=idle(presence); in[player].z=1.f; return in; }
-static Inputs withUp(unsigned player,unsigned presence=15) { auto in=idle(presence); in[player].z=-1.f; return in; }
-static Inputs withLeft(unsigned player,unsigned presence=15) { auto in=idle(presence); in[player].x=-1.f; return in; }
 // One confirm press: release, press, release.
 static void press(Customer& c,unsigned presence=1) {
  c.step(idle(presence),presence);

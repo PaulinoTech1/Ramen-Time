@@ -1,0 +1,122 @@
+package com.ramentime.game.controllers;
+import android.content.Context;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.content.res.ColorStateList;
+import android.text.*;
+import android.text.style.*;
+import android.view.View;
+import android.widget.*;
+import java.util.regex.*;
+/** Native game card: hierarchy, a boss bar and individual party readouts. */
+final class GameHudView extends LinearLayout {
+ private final TextView title,body,bossStatus;
+ private final LinearLayout counterBar;
+ private final TextView counterHint;
+ void counterControls(boolean shown,String hint) { counterBar.setVisibility(shown?VISIBLE:GONE); counterHint.setText(hint); counterHint.setVisibility(shown?VISIBLE:GONE); }
+ private final LinearLayout menuBar;
+ private final TextView menuActor;
+ private final Button menuBack;
+ private java.util.function.IntConsumer menuAction=command->{};
+ void menuAction(java.util.function.IntConsumer action) { menuAction=action; }
+ void menuControls(boolean shown,boolean back,String actor) { menuBar.setVisibility(shown?VISIBLE:GONE); menuActor.setText(actor); menuActor.setVisibility(shown?VISIBLE:GONE); menuBack.setVisibility(back?VISIBLE:GONE); }
+ private final ProgressBar bossBar;
+ private final LinearLayout party;
+ private final Button pauseControl;
+ private CharSequence source="";
+ private final TextView damageLabel;
+ private long damageUntil;
+ void damage(int mask,boolean reducedMotion) {
+  StringBuilder names=new StringBuilder(); for(int i=0;i<4;i++) if((mask&(1<<i))!=0) { if(names.length()>0) names.append(" / "); names.append("P").append(i+1); }
+  damageLabel.setText(names+" hit!"); damageLabel.setVisibility(VISIBLE); damageUntil=android.os.SystemClock.uptimeMillis()+350;
+  postDelayed(()->{ if(android.os.SystemClock.uptimeMillis()>=damageUntil) damageLabel.setVisibility(GONE); },360);
+ }
+ private int maximum=600;
+ private float textScale=1;
+ void setTextSize(float sp) { textScale=sp/16f; setText(source); }
+ private static final int GOLD=0xffffd27d,CREAM=0xfffff5df;
+ GameHudView(Context context) {
+  super(context); setOrientation(VERTICAL); setPadding(dp(14),dp(10),dp(14),dp(12));
+  GradientDrawable panel=new GradientDrawable(); panel.setColor(0xed191b22); panel.setCornerRadius(dp(12)); panel.setStroke(dp(1),0x997f6a49); setBackground(panel);
+  LinearLayout heading=new LinearLayout(context); heading.setGravity(android.view.Gravity.CENTER_VERTICAL); addView(heading);
+  title=label(18,GOLD); title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  pauseControl=new Button(context); pauseControl.setAllCaps(false); pauseControl.setTextSize(11); pauseControl.setFocusable(false); pauseControl.setMinWidth(0); pauseControl.setMinimumWidth(0); heading.addView(pauseControl,new LinearLayout.LayoutParams(dp(76),dp(42)));
+  bossStatus=label(11,0xffd8d0c0); addView(bossStatus);
+  bossBar=new ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal); bossBar.setProgressTintList(ColorStateList.valueOf(0xffeaa04c)); bossBar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff47404a));
+  LayoutParams bar=new LayoutParams(-1,dp(7)); bar.topMargin=dp(5); bar.bottomMargin=dp(9); addView(bossBar,bar);
+  body=label(14,CREAM); body.setLineSpacing(dp(3),1.1f); addView(body);
+  damageLabel=label(14,0xffffaa99); damageLabel.setTypeface(Typeface.DEFAULT_BOLD); damageLabel.setVisibility(GONE); addView(damageLabel);
+  party=new LinearLayout(context); party.setOrientation(VERTICAL); LayoutParams players=new LayoutParams(-1,-2); players.topMargin=dp(8); addView(party,players);
+  menuActor=label(11,CREAM); menuActor.setVisibility(GONE); addView(menuActor);
+  menuBar=new LinearLayout(context); menuBar.setVisibility(GONE); addView(menuBar);
+  String[] labels={"Up","Select","Down","Back to counter"}; int[] commands={-1,0,1,2};
+  Button back=null;
+  for(int i=0;i<labels.length;i++) { final int command=commands[i]; Button button=new Button(context); button.setText(labels[i]); button.setAllCaps(false); button.setTextSize(11); button.setFocusable(false); button.setMinWidth(0); button.setMinimumWidth(0); button.setPadding(dp(3),0,dp(3),0); button.setOnClickListener(v->menuAction.accept(command)); menuBar.addView(button,new LayoutParams(0,dp(48),1)); if(command==2) back=button; }
+  counterHint=label(13,GOLD); counterHint.setVisibility(GONE); addView(counterHint);
+  counterBar=new LinearLayout(context); counterBar.setVisibility(GONE); addView(counterBar);
+  String[] shortcuts={"Choose food","Fight option"};
+  for(int i=0;i<2;i++) { final int command=i+3; Button button=new Button(context); button.setText(shortcuts[i]); button.setAllCaps(false); button.setTextSize(12); button.setFocusable(false); button.setOnClickListener(v->menuAction.accept(command)); counterBar.addView(button,new LayoutParams(0,dp(48),1)); }
+  removeView(counterHint); removeView(counterBar); addView(counterHint,1); addView(counterBar,2);
+  menuBack=back;
+  removeView(menuActor); removeView(menuBar); addView(menuActor,1); addView(menuBar,2);
+  setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+ }
+ private int dp(int value) { return Math.round(value*getResources().getDisplayMetrics().density); }
+ private TextView label(int sp,int color) { TextView v=new TextView(getContext()); v.setTextSize(sp); v.setTextColor(color); v.setFontFeatureSettings("tnum"); return v; }
+ void bossMaximum(int value) { maximum=Math.max(1,value); }
+ void pauseAction(Runnable action) { pauseControl.setOnClickListener(v->action.run()); }
+ CharSequence getText() { return source; }
+ void setText(CharSequence value) {
+  source=value==null?"":value; String raw=source.toString();
+  title.setText(HudText.title(raw));
+  pauseControl.setText(raw.startsWith("Paused")?"Resume":"Pause");
+  Matcher health=Pattern.compile("(?:PHASE (I{1,3}) )?HP (\\d+)").matcher(raw.split("\n",2)[0]);
+  boolean combat=health.find(); bossBar.setVisibility(combat?VISIBLE:GONE); bossStatus.setVisibility(combat?VISIBLE:GONE);
+  title.setTextSize((combat?14:18)*textScale); body.setTextSize((combat?13:14)*textScale); bossStatus.setTextSize((combat?10:11)*textScale);
+  setPadding(dp(combat?10:14),dp(combat?5:10),dp(combat?10:14),dp(combat?6:12));
+  LinearLayout.LayoutParams pauseSize=(LinearLayout.LayoutParams)pauseControl.getLayoutParams();
+  int pauseHeight=dp(combat?32:42),pauseWidth=dp(combat?64:76);
+  if(pauseSize.height!=pauseHeight || pauseSize.width!=pauseWidth) { pauseSize.height=pauseHeight; pauseSize.width=pauseWidth; pauseControl.setLayoutParams(pauseSize); }
+  pauseControl.setMinHeight(0); pauseControl.setMinimumHeight(0); pauseControl.setPadding(dp(4),0,dp(4),0);
+  LinearLayout.LayoutParams barSize=(LinearLayout.LayoutParams)bossBar.getLayoutParams();
+  barSize.height=dp(combat?4:7); barSize.topMargin=dp(combat?2:5); barSize.bottomMargin=dp(combat?4:9); bossBar.setLayoutParams(barSize);
+  if(combat) { int hp=Integer.parseInt(health.group(2)); bossStatus.setText((health.group(1)==null?"Boss":("Phase "+health.group(1)))+"     "+hp+" / "+maximum); bossBar.setMax(maximum); bossBar.setProgress(hp); }
+  party.removeAllViews(); StringBuilder content=new StringBuilder();
+  String[] lines=raw.split("\n");
+  for(int i=1;i<lines.length;i++) {
+   String line=lines[i];
+   if(HudText.partyLine(line)) {
+    TextView player=label(12,CREAM); player.setPadding(dp(8),dp(5),dp(8),dp(5)); player.setBackgroundColor(0xff2c303a);
+    Matcher stats=Pattern.compile("^(P[1-4] .*?) \\| HP (\\d+) \\| Eggs (\\d+)(.*)$").matcher(line);
+    if(stats.matches()) {
+     player.setText(stats.group(1)+(combat?"   ·   ":"\n")+stats.group(2)+" HP   ·   "+stats.group(3)+" eggs"+HudText.readable(stats.group(4)));
+     player.setTextSize((combat?11:12)*textScale);
+     if(Integer.parseInt(stats.group(2))==0) player.setTextColor(0xffff9b88);
+    } else player.setText(HudText.readable(line));
+    LayoutParams slot=new LayoutParams(-1,-2); slot.topMargin=dp(3); party.addView(player,slot);
+   } else {
+    if(content.length()>0) content.append('\n');
+    content.append(HudText.readable(line));
+   }
+  }
+  SpannableStringBuilder styled=new SpannableStringBuilder(content.toString().trim());
+  Matcher section=Pattern.compile("(?m)^(Cook|Menu|Steam Lantern Ramen)$").matcher(styled);
+  while(section.find()) {
+   styled.setSpan(new ForegroundColorSpan(GOLD),section.start(),section.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new StyleSpan(Typeface.BOLD),section.start(),section.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  }
+  Matcher selection=Pattern.compile("(?m)^› .+$").matcher(styled);
+  while(selection.find()) {
+   styled.setSpan(new ForegroundColorSpan(GOLD),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new StyleSpan(Typeface.BOLD),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new RelativeSizeSpan(1.15f),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  }
+  Matcher prompt=Pattern.compile("(?m)^.*(?:DODGE!|DODGE LEFT!|DODGE RIGHT!|PRESS CONFIRM!|HOLD, THEN RELEASE!|DODGED!|STRUCK!).*$").matcher(styled);
+  while(prompt.find()) {
+   styled.setSpan(new ForegroundColorSpan(GOLD),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new RelativeSizeSpan(1.35f),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new StyleSpan(Typeface.BOLD),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  }
+  body.setText(styled); body.setVisibility(styled.length()==0?GONE:VISIBLE); party.setVisibility(party.getChildCount()==0?GONE:VISIBLE);
+ }
+}

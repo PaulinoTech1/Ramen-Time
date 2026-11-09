@@ -37,7 +37,7 @@ int main() {
    s.boss.phase=2; s.boss.x=0; s.boss.z=0; s.players[0].x=1; s.players[0].z=0; s.players[1].x=6; s.players[1].z=4.5f;
    s.boss.state=BossState::Execute; s.boss.attack=BossAttack::Scream; s.boss.timer=1; s.boss.elapsed=0; s.boss.hitMask=0;
    s.step(si);
-   check(s.players[0].health==76 && s.players[0].stunTicks==45 && (s.players[0].events&512)!=0 && s.players[1].health==100);
+   check(s.players[0].health==100-24*(100+100*(s.encounterPartySize-1)/3)/100 && s.players[0].stunTicks==45 && (s.players[0].events&512)!=0 && s.players[1].health==100);
    float x0=s.players[0].x; int inv=s.players[0].inventory; si[0].x=1; si[0].fire=true;
    for(int t=0;t<45;t++) { s.clearEvents(); s.step(si); }
    check(s.players[0].x==x0 && s.players[0].inventory==inv && s.players[0].stunTicks==0);
@@ -52,8 +52,8 @@ int main() {
      check(s.x==r.x && s.z==r.z && s.state==r.state && s.attack==r.attack);
      check(s.state!=BossState::Flight && s.height==0);
      if(s.state==BossState::Telegraph) { check(s.attack!=BossAttack::Cluck && s.attack!=BossAttack::Electric && s.attack!=BossAttack::Dive); seen|=1u<<static_cast<unsigned>(s.attack); }
-     check(s.x>=-6.5f && s.x<=6.5f && s.z>=-4 && s.z<=4.5f); }
-   check(seen==((1u<<1)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<14)|(1u<<19))); // + False Phoenix feint, + BlackHole (Phase 2 gravity well)
+     check(s.x>=GoldenChicken::kMarkMinX && s.x<=GoldenChicken::kMarkMaxX && s.z>=-4 && s.z<=4.5f); }
+   check(seen==((1u<<1)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<14)|(1u<<19))); // + False Phoenix feint
  }
  // Winnability sanity: three inventory cycles cover the 4-player scaled phase max (1950); refills are unlimited.
  check(4*24*10*3>=600+450*3);

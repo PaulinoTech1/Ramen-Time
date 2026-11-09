@@ -9,6 +9,7 @@
 // native.cpp rewrite than fits this milestone without a compile check;
 // the pattern here is the one to follow for it.
 #pragma once
+#include "market_space.h"
 #include <array>
 #include "mesh.h"
 #include "restaurant.h"
@@ -17,25 +18,28 @@ namespace ramen {
 // drawMarketHall uses (x from -7 to 7 step 2, z from -5 to 5 step 2,
 // only where ((x+z)/2)%2==0). The caller fills tileWet[i] from
 // Weather::surfaceWetness(x, z) for the matching pair.
-inline constexpr std::array<std::array<int,2>,24> kMarketHallTiles{{
- {{-7,-5}},{{-7,-1}},{{-7,3}},{{-5,-3}},{{-5,1}},{{-5,5}},{{-3,-5}},{{-3,-1}},{{-3,3}},{{-1,-3}},{{-1,1}},{{-1,5}},
- {{1,-5}},{{1,-1}},{{1,3}},{{3,-3}},{{3,1}},{{3,5}},{{5,-5}},{{5,-1}},{{5,3}},{{7,-3}},{{7,1}},{{7,5}}}};
-inline Model buildMarketHallModel(float wet,const std::array<float,24>& tileWet) {
+inline constexpr auto kMarketHallTiles=[] {
+ std::array<std::array<int,2>,33> tiles{}; std::size_t at=0;
+ for(int ix=0;ix<11;ix++) for(int iz=0;iz<6;iz++) if((ix+iz)%2==0) tiles[at++]={-10+ix*2,-5+iz*2};
+ return tiles;
+}();
+inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTiles.size()>& tileWet) {
  Model m;
  auto add=[&](float x,float y,float z,float hx,float hy,float hz,float r,float g,float b) {
   m.parts.push_back(ModelPart{transformMesh(boxMesh(hx,hy,hz),x,y,z,0),r,g,b});
  };
- add(0,-.22f,0,8,.2f,6,.25f,.27f,.29f); // floor
+ add(0,-.22f,0,kMarketFloorHalfWidth,.2f,6,.25f,.27f,.29f); // floor
  if(wet>0.f) {
-  add(0,-.015f,2.25f,8,.004f,3.75f,.25f-.08f*wet,.27f-.06f*wet,.29f-.03f*wet); // wet sheen
+  add(0,-.015f,2.25f,kMarketFloorHalfWidth,.004f,3.75f,.25f-.08f*wet,.27f-.06f*wet,.29f-.03f*wet); // wet sheen
   for(int i=0;i<3;i++) add(-5.f+5.f*static_cast<float>(i),.035f,1.5f+static_cast<float>(i),.55f*wet,.003f,.16f*wet,.23f,.31f,.39f); // puddles
  }
  for(std::size_t i=0;i<kMarketHallTiles.size();i++) {
   const float tw=tileWet[i];
   add(static_cast<float>(kMarketHallTiles[i][0]),0,static_cast<float>(kMarketHallTiles[i][1]),.98f,.015f,.98f,.31f-.1f*tw,.32f-.08f*tw,.33f-.04f*tw);
  }
- add(0,.6f,-5.8f,8,.65f,.15f,.19f,.25f,.29f); // back wall
- for(int x=-6;x<=6;x+=4) { // four stalls
+ add(0,.6f,-5.8f,kMarketFloorHalfWidth,.65f,.15f,.19f,.25f,.29f); // back wall
+ for(float side:{-1.f,1.f}) add(side*kMarketFloorHalfWidth,.6f,0,.15f,.65f,6,.19f,.25f,.29f);
+ for(int x=-8;x<=8;x+=4) { // five stalls
   add(static_cast<float>(x),.65f,-5,1.6f,.65f,.6f,.28f,.15f,.09f); // counter
   add(static_cast<float>(x),1.35f,-5,1.7f,.08f,.7f,.8f,.62f,.35f); // awning
   add(static_cast<float>(x),2.6f,-5.4f,1.5f,.3f,.12f,.55f,.12f,.1f); // sign

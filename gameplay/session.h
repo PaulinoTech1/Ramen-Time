@@ -543,16 +543,20 @@ struct Session {
  // pattern, applied to transitions). Returns true when a cinematic started.
  bool startPhaseCinematic(unsigned presence) {
   if(cinematicDef!=nullptr) return false;
-  if(arena.targetHealth>0) return false;
-  if(arena.boss.state==BossState::Transition || arena.boss.state==BossState::Defeated) return false;
-  if(arena.boss.phase==1 && arena.finalPhase>=2 && !phoenixCinematicDone) {
+  // Projectile damage can start the transition inside Arena::step before
+  // Session sees zero HP. Freeze that already-started transition as well.
+  const bool transitioning=arena.boss.state==BossState::Transition;
+  if(arena.targetHealth>0 && !transitioning) return false;
+  if(arena.boss.state==BossState::Defeated) return false;
+  const int completedPhase=transitioning?arena.boss.transitionTo-1:arena.boss.phase;
+  if(completedPhase==1 && arena.finalPhase>=2 && !phoenixCinematicDone) {
    const auto* def=cinematicDefById("phoenix_awakening");
    if(def==nullptr) return false;
    phoenixCinematicDone=true; phaseCinematicTarget=-1;
    cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,false);
    return true;
   }
-  if(arena.boss.phase==2 && arena.finalPhase>=3 && !poltriumphCinematicDone) {
+  if(completedPhase==2 && arena.finalPhase>=3 && !poltriumphCinematicDone) {
    const auto* def=cinematicDefById("poltriumph");
    if(def==nullptr) return false;
    // The ricochet target is the nearest living player; the rescuer is a
@@ -690,6 +694,7 @@ struct Session {
    if(addXp(c,amount,isRepeat)) grantLevelRewards(i,c.level);
   }
   applyBuilds();
+  if(presence&15u) progress.changed(); // XP awards must reach the Android autosave trigger.
  }
  // A boss win grants 100 XP to each present player; a repeat win against
  // the SAME boss grants half. Repeat is per boss, from the boss record:
@@ -945,6 +950,66 @@ struct Session {
  bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; const bool opened=chats.request(world,presence&15u,winter.progress.stage>0,fortune.complete()); if(opened) applyChatMemory(); return opened; }
  bool encounterEnded() const { return fightOver(arena) || progress.result!=RunResult::Active; }
  bool counterAllowed() const { return opening.fightReady() && encounterEnded(); }
+ int counterPanel() const {
+  if(!meal.counterOpen) return 0;
+  if(cat.menuOpen) return 2;
+  if(story.active) return 3;
+  if(customer.open) return 4;
+  if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return 5;
+  return 1;
+ }
+ bool backToCounter() {
+  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen) return false;
+  if(cat.menuOpen) cat.close();
+  else if(customer.open) customer.close();
+  else if(story.active) story.close();
+  else return false;
+  meal.requireRelease(); story.requireRelease(); return true;
+ }
+ bool focusCounterAction(unsigned player,int shortcut) {
+  if(player>=4 || !counterAllowed() || fortuneBlocking() || counterPanel()!=1) return false;
+  auto& diner=meal.diners[player];
+  if(shortcut==4) diner.cursor=kActionFightAgain;
+  else if(shortcut==3) {
+   int food=-1; for(int i=0;i<kFoodCount;i++) if(diner.tray[static_cast<std::size_t>(i)]>0) { food=i; break; }
+   if(food<0) return false;
+   diner.cursor=kFoodCount+food;
+  } else return false;
+  meal.confirmHeld[player]=true; meal.navHeld[player]=true; return true;
+ }
+ std::string counterMenuHint(unsigned player) const {
+  if(player>=4 || counterPanel()!=1) return "";
+  const auto& diner=meal.diners[player];
+  std::string selected="Selected: ";
+  if(diner.cursor<kFoodCount) {
+   const auto& item=kMenu[static_cast<std::size_t>(diner.cursor)];
+   selected+="Order "+std::string(item.name)+" ("+std::to_string(item.cost)+" ticket"+(item.cost==1?"":"s")+")";
+  } else if(diner.cursor<2*kFoodCount) {
+   const int food=diner.cursor-kFoodCount;
+   selected+="Eat "+std::string(kMenu[static_cast<std::size_t>(food)].name)+" ("+std::to_string(diner.tray[static_cast<std::size_t>(food)])+" in tray)";
+  } else if(diner.cursor==kActionFightAgain) selected+="Challenge the Golden Chicken";
+  else if(diner.cursor==kActionLeave) selected+="Leave counter";
+  else if(diner.cursor==kActionCook) selected+="Cook a bowl";
+  else selected+="Talk to Mabel";
+  selected+="\n";
+  if(diner.fullness>=kTooFullToEat) return selected+"You're full. Fight option selects the chicken challenge.";
+  if(diner.trayCount()>=kTrayCapacity) return selected+"Your tray is full (6/6). Eat to free a slot.";
+  if(diner.trayCount()>0) return selected+"Food is on your tray. Choose food selects an Eat action.";
+  return selected+"Order food to fill your tray. Fight option selects the chicken challenge.";
+ }
+ // Discovery follows existing durable campaign facts, never app-global UI
+ // preferences. New campaigns start hidden; restored counter visits stay known.
+ bool bowlBuilderKnown() const { return story.visits>0 || hospital.observations>0 || (meal.counterOpen && counterAllowed()); }
+ unsigned knownPauseFeatures() const {
+  unsigned known=(1u<<0)|(1u<<1)|(1u<<5)|(1u<<6)|(1u<<7);
+  if(bowlBuilderKnown()) known|=1u<<2;
+  for(int stage:quests.stages) if(stage>0) { known|=1u<<3; break; }
+  if(bowlBuilderKnown() || world.exploring || (world.visited&~1u)!=0) known|=1u<<4;
+  if(story.catPresent()) known|=1u<<8;
+  if(world.visited&(1u<<static_cast<unsigned>(AreaId::Canal))) known|=1u<<9;
+  if(counterAllowed()) known|=1u<<10;
+  return known;
+ }
  // Once per Activity restore, before loading RTSTORY. Missing/invalid story records keep safe defaults.
  void beginStoryRestore() { story=Narrative{}; if(meal.counterOpen && counterAllowed()) story.emit(StoryEvent::CounterVisit); }
  // Interiors have no weather: the Technocopia lobby/research floor and the
@@ -1091,6 +1156,7 @@ struct Session {
   if(cooking.completedWasHouseLesson) for(auto& l:loadouts) grantIngredient(l,"chintan_broth");
   cooking.bowlsCooked=std::min(100000,cooking.bowlsCooked+1);
   cooking.bestScore=std::max(cooking.bestScore,cooking.evaluation.overall);
+  progress.changed(); // Repeat bowls still change durable cooking statistics.
   if(firstForBroth) awardXp(presence,kCookingFirstBowlXp,false);
   cooking.completedBroth=-1; cooking.completedTare=-1; cooking.completedWasHouseLesson=false;
  }
@@ -1106,6 +1172,7 @@ struct Session {
  void serveCustomerBowl(unsigned presence) {
   const auto verdict=evaluateServe(lastCookedBroth,lastCookedTare,cooking.evaluation.overall,customer.orderState==2);
   customer.served=std::min(100000,customer.served+1);
+  progress.changed();
   const bool firstSatisfied=verdict.satisfied && customer.orderState!=3;
   if(verdict.satisfied) customer.orderState=3;
   if(firstSatisfied) awardXp(presence,kCustomerFirstServiceXp,false);
@@ -1139,7 +1206,7 @@ struct Session {
    return; // No ordering/combat/economy/story/care/travel can run through the mandatory encounter.
   }
   if(progress.shopOpen) { progress.stepShop(in,presence,meal); if(!progress.shopOpen) meal.requireRelease(); return; }
-  if(builder.open) { builder.step(in,presence,levels,loadouts); if(!builder.open) { applyBuilds(); meal.requireRelease(); } return; }
+  if(builder.open) { if(builder.step(in,presence,levels,loadouts)) progress.changed(); if(!builder.open) { applyBuilds(); meal.requireRelease(); } return; }
   if(challenge.open) {
    // Perfect Pressure modal: consumes the frame like the Bowl Builder.
    // Success grants the engineers' loadout rewards (Pressure Extraction +
@@ -1168,7 +1235,9 @@ struct Session {
   if(customer.open) {
    // Phase 3: the customer talk modal consumes the frame like the story
    // dialogue. It opens from the counter Talk action and from a serve.
+   const int oldOrder=customer.orderState;
    customer.step(in,presence);
+   if(customer.orderState!=oldOrder) progress.changed();
    meal.requireRelease(); story.requireRelease();
    if(meal.openTicks<100000) ++meal.openTicks;
    return;
@@ -1639,7 +1708,7 @@ struct Session {
   if(progress.observe(arena,presence)) {
    if(progress.result==RunResult::Victory) recordOpeningVictory(presence);
    else if(progress.result==RunResult::Defeat) {
-    arena.boss.orbActive=false; arena.boss.impact=false; for(auto& egg:arena.eggs) egg.active=false;
+    arena.boss.orbActive=false; arena.boss.clearVolley(); arena.boss.impact=false; for(auto& egg:arena.eggs) egg.active=false;
     for(int i=0;i<4;i++) arena.cancelActions(i);
     // The opening defeat sends the player outside (Pixel feedback): no
     // immediate retry at the counter. Chef Geno greets them outside the

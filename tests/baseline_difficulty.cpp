@@ -4,6 +4,9 @@
 // Bots are NOT human players. A bot win proves the mechanics allow a win with
 // that policy; it says nothing about human win rates. No device/FPS claim.
 #include "gameplay/arena.h"
+#ifdef RAMEN_SESSION_WITNESS
+#include "gameplay/session.h"
+#endif
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -28,7 +31,7 @@ struct Metrics {
  long phaseTicks[4] = {0, 0, 0, 0}; // index by phase 1..3
  long phaseAttacks[4] = {0, 0, 0, 0};
  long phaseDamage[4] = {0, 0, 0, 0};
- long stateTicks[6] = {0, 0, 0, 0, 0, 0}; // index by BossState
+ long stateTicks[7] = {}; // Includes Transition; index by BossState.
  long eggsThrown = 0, eggsHit = 0, dodges = 0, poisoned = 0, deaths = 0;
  long damageTaken = 0;
  long eggsBlocked = 0, combos = 0, chains = 0, transitions = 0, dodgesSeen = 0; // boss telemetry, read at the end of the run
@@ -100,12 +103,14 @@ void skilledInput(Arena& a, int slot, Bot& bot, Input& in) {
  }
 
  // Orb evasion during Execute: sidestep perpendicular to orb travel.
- if (b.state == BossState::Execute && (b.attack == BossAttack::Electric || b.attack == BossAttack::BurntEgg) && b.orbActive) {
-  float odx = b.orbX - p.x, odz = b.orbZ - p.z;
-  if (odx * odx + odz * odz < 9.f) {
-   float ol = std::sqrt(b.orbVX * b.orbVX + b.orbVZ * b.orbVZ);
-   if (ol > .001f) { mx = -b.orbVZ / ol * bot.strafeDir; mz = b.orbVX / ol * bot.strafeDir; }
-  }
+ if (b.state == BossState::Execute && (b.attack == BossAttack::Electric || b.attack == BossAttack::BurntEgg)) {
+  float nearest=9.f;
+  auto avoid=[&](float x,float z,float vx,float vz) {
+   float odx=x-p.x,odz=z-p.z,d2=odx*odx+odz*odz;
+   if(d2<nearest) { float speed=std::hypot(vx,vz); if(speed>.001f) { nearest=d2; mx=-vz/speed*bot.strafeDir; mz=vx/speed*bot.strafeDir; } }
+  };
+  if(b.orbActive) avoid(b.orbX,b.orbZ,b.orbVX,b.orbVZ);
+  for(const auto& egg:b.volley) if(egg.active) avoid(egg.x,egg.z,egg.vx,egg.vz);
  }
  // Dodge decision: exactly one trigger per telegraph, 12 ticks before execute.
  if (b.state == BossState::Telegraph && b.timer == 12 && !bot.dodgedTelegraph && p.dodgeCooldown <= 0 && p.dodgeTime <= 0) {
@@ -192,7 +197,7 @@ void skilledInput(Arena& a, int slot, Bot& bot, Input& in) {
    mx = bx; mz = bz; // too far: close in for reliable egg hits
   } else {
    mx = -bz * bot.strafeDir; mz = bx * bot.strafeDir; // strafe in the band
-   if (p.x < -6.5f || p.x > 6.5f || p.z < -4.f || p.z > 4.5f) bot.strafeDir = -bot.strafeDir;
+   if (p.x < -a.playerHalfWidth()+.5f || p.x > a.playerHalfWidth()-.5f || p.z < -4.f || p.z > 4.5f) bot.strafeDir = -bot.strafeDir;
   }
  }
  in.x = mx; in.z = mz;
@@ -214,8 +219,14 @@ void passiveInput(Arena& a, int slot, Bot& bot, Input& in) {
  bot.lastBossX = a.boss.x; bot.lastBossZ = a.boss.z; bot.haveLastBoss = true;
 }
 
-Metrics run(const char* policy, int presence, bool skilled, long capTicks = 36000) {
+Metrics run(const char* policy, int presence, bool skilled, long capTicks = 36000, std::uint32_t seed = 0x52414d45u) {
+#ifdef RAMEN_SESSION_WITNESS
+ Session scene; scene.opening=MarketOpening::afterOrder(); scene.fortune.page=3;
+ scene.applyBuilds(); Arena& a=scene.arena;
+#else
  Arena a(true);
+#endif
+ a.boss.seed=seed;
  a.finalPhase = 3;
  a.setPresence(static_cast<unsigned>(presence));
  std::array<Bot, 4> bots{};
@@ -233,7 +244,22 @@ Metrics run(const char* policy, int presence, bool skilled, long capTicks = 3600
    }
   int phaseBefore = a.boss.phase;
   BossState stateBefore = a.boss.state;
+#ifdef RAMEN_SESSION_WITNESS
+  if(scene.cinematicActive()) {
+   // Obey the displayed prompt with a fresh input; no QTE bypass.
+   for(int i=0;i<4;i++) {
+    in[i]={}; in[i].connected=(presence&(1<<i))!=0;
+    if(scene.cinematic.state==QteState::AwaitingInput) {
+     const auto action=scene.cinematic.activePrompt().action;
+     if(action==QteAction::Dodge) in[i].dodge=true;
+     if(action==QteAction::Confirm) in[i].interact=true;
+    }
+   }
+  }
+  scene.step(in,static_cast<unsigned>(presence));
+#else
   a.step(in);
+#endif
   ++m.ticks;
   if (a.boss.phase >= 1 && a.boss.phase <= 3) {
    ++m.phaseTicks[a.boss.phase];
@@ -257,10 +283,15 @@ Metrics run(const char* policy, int presence, bool skilled, long capTicks = 3600
   // Invariants: the boss and players never leave the arena or go non-finite.
   // Note: Dive/Teleport marks clamp to x in [-6.5, 6.5], 0.5 beyond the boss's
   // normal movement clamp of [-6, 6]; the invariant uses the wider bound.
-  require(a.boss.x >= -6.5f && a.boss.x <= 6.5f && a.boss.z >= -4.f && a.boss.z <= 4.5f, "boss stays in arena");
+  require(a.boss.x >= GoldenChicken::kMarkMinX && a.boss.x <= GoldenChicken::kMarkMaxX && a.boss.z >= -4.f && a.boss.z <= 4.5f, "boss stays in arena");
   require(std::isfinite(a.boss.x) && std::isfinite(a.boss.z) && std::isfinite(a.boss.height), "boss position finite");
   for (int i = 0; i < 4; ++i) require(std::isfinite(a.players[i].x) && std::isfinite(a.players[i].z), "player position finite");
-  if (a.boss.phase == 3 && a.boss.state == BossState::Defeated) { m.outcome = "victory"; break; }
+  if (a.boss.phase == 3 && a.boss.state == BossState::Defeated) {
+#ifdef RAMEN_SESSION_WITNESS
+   require(scene.phoenixCinematicDone && scene.poltriumphCinematicDone,"Session victory witnesses both transition QTEs");
+#endif
+   m.outcome = "victory"; break;
+  }
   bool anyAlive = false;
   for (int i = 0; i < 4; ++i)
    if ((presence & (1 << i)) != 0 && a.players[i].health > 0) anyAlive = true;
@@ -296,7 +327,22 @@ void print(const Metrics& m) {
  std::printf("  boss telemetry: eggsBlocked=%ld combos=%ld chains=%ld transitions=%ld dodgesSeen=%ld\n", m.eggsBlocked, m.combos, m.chains, m.transitions, m.dodgesSeen);
 }
 } // namespace
-int main() {
+int main(int argc,char** argv) {
+#ifdef RAMEN_SESSION_WITNESS
+ std::cout<<"FULL SESSION: starting loadout, no manual upgrades, live QTE inputs; host simulation only\n";
+#endif
+ if(argc>1 && (std::string(argv[1])=="--seeds" || std::string(argv[1])=="--seeds-4p")) {
+  const int presence=std::string(argv[1])=="--seeds-4p"?15:1;
+  int wins=0;
+  for(unsigned i=0;i<12;i++) {
+   const auto seed=0x52414d45u+i*7919u;
+   const auto result=run(presence==15?"skilled-party-seed":"skilled-solo-seed",presence,true,36000,seed);
+   std::cout<<"SEED "<<seed<<" "; print(result);
+   if(std::string(result.outcome)=="victory") ++wins;
+  }
+  std::cout<<"SEED_SWEEP players="<<(presence==15?4:1)<<" wins="<<wins<<" attempts=12; scripted policy, not human acceptance\n";
+  return 0;
+ }
  print(run("skilled-solo", 1, true));
  print(run("passive-solo", 1, false));
  print(run("skilled-4p", 15, true));
