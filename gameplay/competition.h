@@ -1,0 +1,160 @@
+#pragma once
+// The Last Bowl competition (story quest 23): register, cook, judged.
+// The elderly chef has announced a competition: the last bowl of Worcester.
+// The player registers, cooks an entry, and the entry is judged against
+// transparent criteria by three judges with different priorities. The
+// engineer score is Technique, and it is NOT objectively superior: no judge
+// weights it above 30, and its average weight across the judges is below
+// 17, so a technique-maximizing bowl does not win on its own. A balanced
+// bowl, and one made for a person, scores with the chef and the Cook.
+//
+// Chain state lives in QuestLog.marks[23] (the per-quest scratch byte,
+// persisted in RTQUEST): bits 0-1 the step (0 Announced, 1 Registered,
+// 2 Judged), bit 2 the entry earned the highest praise (the chef's card
+// says 'remember'). The judging itself is transient: the judges' scores
+// are shown in the modal when the bowl is cooked, and only the praise flag
+// persists. The choice and the Harmony Shoyu reward flow through
+// storyChoose, which still guards against a second grant.
+#include <array>
+#include <string>
+#include "arena.h"
+#include "cooking.h"
+#include "quests.h"
+namespace ramen {
+// Chain state (QuestLog.marks[23]).
+inline constexpr int kCompetitionStepMask=3;
+inline constexpr int kCompetitionRemember=4;
+inline constexpr int kCompetitionRememberThreshold=75; // a Good bowl or better earns the highest praise
+inline int competitionChainStep(const QuestLog& log) { return static_cast<int>(log.marks[23]) & kCompetitionStepMask; }
+inline bool competitionEarnedPraise(const QuestLog& log) { return (static_cast<int>(log.marks[23]) & kCompetitionRemember)!=0; }
+inline void competitionSetRegistered(QuestLog& log) { log.marks[23]=1; }
+inline void competitionSetJudged(QuestLog& log,bool remember) { log.marks[23]=static_cast<std::uint8_t>(2 | (remember?kCompetitionRemember:0)); }
+// The judges. Weights sum to 100 per judge and are shown to the player
+// before cooking, so the criteria are transparent. Technique (the engineer
+// score) is 10 / 30 / 10: the craft judge values it, the other two do not
+// let it decide the bowl.
+struct CompetitionJudge { const char* name; const char* priority; int wTexture,wBalance,wTemperature,wComposition,wTechnique; };
+inline constexpr std::array<CompetitionJudge,3> kCompetitionJudges{{
+ {"The elderly chef","the bowl as a whole, made for a person",15,30,15,30,10},
+ {"Chef Okafor","craft and execution",30,15,10,15,30},
+ {"The Cook","a hot, satisfying bowl for a regular",15,25,30,20,10},
+}};
+struct CompetitionJudging { int scores[3]{}; int overall{}; bool remember{}; };
+inline int competitionJudgeScore(const CompetitionJudge& j,const BowlEvaluation& e) {
+ return (j.wTexture*e.texture + j.wBalance*e.balance + j.wTemperature*e.temperature + j.wComposition*e.composition + j.wTechnique*e.technique)/100;
+}
+inline CompetitionJudging judgeCompetitionBowl(const BowlEvaluation& e) {
+ CompetitionJudging r; int total=0;
+ for(int i=0;i<3;i++) { r.scores[static_cast<std::size_t>(i)]=competitionJudgeScore(kCompetitionJudges[static_cast<std::size_t>(i)],e); total+=r.scores[static_cast<std::size_t>(i)]; }
+ r.overall=total/3; r.remember=r.overall>=kCompetitionRememberThreshold; return r;
+}
+inline bool validCompetition() {
+ for(const auto& j:kCompetitionJudges) if(j.wTexture+j.wBalance+j.wTemperature+j.wComposition+j.wTechnique!=100) return false;
+ // Technique is never the deciding criterion for the panel as a whole.
+ const int avgTechnique=(kCompetitionJudges[0].wTechnique+kCompetitionJudges[1].wTechnique+kCompetitionJudges[2].wTechnique)/3;
+ return avgTechnique<17 && kCompetitionRememberThreshold==75;
+}
+enum class CompetitionStage { Closed, Register, Cook, Judged, Branch };
+enum class CompetitionOutcome { Open, CookRequested, Resolved, Closed };
+struct CompetitionModal {
+ CompetitionStage stage{CompetitionStage::Closed};
+ int selection{};
+ int option{-1}; // branch option picked (for Resolved)
+ CompetitionJudging pending{}; // the judging for the bowl just cooked (set by the Session)
+ bool hasPending{false}; // a bowl was cooked and judged, awaiting the Judged stage
+ int deferredAt{-1}; // visit the player deferred on; not re-offered until the next visit
+ bool openCooking{false}; // the player chose to cook; the caller opens the cooking modal
+ std::array<bool,4> confirmHeld{}, navHeld{};
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
+ bool open() const { return stage!=CompetitionStage::Closed; }
+ void begin(CompetitionStage s) { stage=s; selection=0; option=-1; openCooking=false; requireRelease(); }
+ void close() { stage=CompetitionStage::Closed; openCooking=false; requireRelease(); }
+ // One tick of the modal. Register advances the chain (marks step 1);
+ // Cook requests the cooking modal (CookRequested); Judged records the
+ // entry (marks step 2 + praise flag); Branch resolves to the chosen
+ // option (Resolved). The caller records the choice via storyChoose.
+ // "Not now" defers to the next visit.
+ CompetitionOutcome step(const std::array<Input,4>& in,unsigned presence,int clock,QuestLog& log) {
+  bool confirm=false; int nav=0;
+  for(unsigned i=0;i<4;i++) {
+   const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
+   const bool down=connected && (in[i].interact || in[i].fire);
+   confirm=confirm || (down && !confirmHeld[i]); confirmHeld[i]=down;
+   const float z=connected?Arena::safe(in[i].z):0.f;
+   const int direction=z<-.5f?-1:z>.5f?1:0;
+   if(direction!=0 && !navHeld[i] && nav==0) nav=direction;
+   navHeld[i]=std::abs(z)>.3f;
+  }
+  if(stage==CompetitionStage::Closed) return CompetitionOutcome::Closed;
+  const int count=stage==CompetitionStage::Branch?5:2;
+  const bool praise=competitionEarnedPraise(log);
+  if(nav!=0) {
+   int next=selection;
+   // Move, skipping the highest-praise option when it is unavailable (the
+   // entry did not earn it).
+   do { next=(next+nav+count)%count; } while(stage==CompetitionStage::Branch && next==4 && !praise);
+   selection=next;
+  }
+  if(!confirm) return CompetitionOutcome::Open;
+  if(stage==CompetitionStage::Register) {
+   if(selection==0) { competitionSetRegistered(log); stage=CompetitionStage::Cook; selection=0; requireRelease(); return CompetitionOutcome::Open; }
+   close(); deferredAt=clock; return CompetitionOutcome::Closed;
+  }
+  if(stage==CompetitionStage::Cook) {
+   // Set openCooking after close(): close() clears it.
+   if(selection==0) { close(); openCooking=true; return CompetitionOutcome::CookRequested; }
+   close(); deferredAt=clock; return CompetitionOutcome::Closed;
+  }
+  if(stage==CompetitionStage::Judged) {
+   if(selection==0) { competitionSetJudged(log,pending.remember); hasPending=false; stage=CompetitionStage::Branch; selection=0; requireRelease(); return CompetitionOutcome::Open; }
+   hasPending=false; close(); openCooking=true; return CompetitionOutcome::CookRequested;
+  }
+  // Branch: the highest-praise option (4) is unavailable without the praise flag.
+  if(selection==4 && !praise) return CompetitionOutcome::Open;
+  option=selection; return CompetitionOutcome::Resolved;
+ }
+ // Modal text. beats are the four authored beats, options the five authored
+ // branch options. A Closed modal renders the entry (Register) menu, so the
+ // text is the modal text from the first frame the chain is pending, before
+ // begin(). The Cook stage lists the judges and their priorities, so the
+ // criteria are transparent before the player cooks.
+ std::string text(const std::array<const char*,4>& beats,const std::array<const char*,5>& options,bool praise) const {
+  std::string out="[The Last Bowl] ";
+  if(stage==CompetitionStage::Cook) {
+   out+=std::string(beats[1])+"\n";
+   out+="The judges, and what each values:\n";
+   for(const auto& j:kCompetitionJudges) out+=std::string(" - ")+j.name+": "+j.priority+".\n";
+   out+=std::string(selection==0?"> ":"  ")+"Cook your competition entry\n";
+   out+=std::string(selection==1?"> ":"  ")+"Not now\n";
+   out+="Left stick up/down: choose | Cross/R1: decide.";
+   return out;
+  }
+  if(stage==CompetitionStage::Judged) {
+   out+=std::string(beats[2])+"\n";
+   out+="The chef tastes every bowl. The judges score yours:\n";
+   for(int i=0;i<3;i++) out+=std::string(" - ")+kCompetitionJudges[static_cast<std::size_t>(i)].name+": "+std::to_string(pending.scores[static_cast<std::size_t>(i)])+"\n";
+   out+="Overall: "+std::to_string(pending.overall)+". The chef's card says '"+std::string(pending.remember?"remember":"close")+"'.\n";
+   out+=std::string(selection==0?"> ":"  ")+"See the results\n";
+   out+=std::string(selection==1?"> ":"  ")+"Cook another entry\n";
+   out+="Left stick up/down: choose | Cross/R1: decide.";
+   return out;
+  }
+  if(stage==CompetitionStage::Branch) {
+   out+=std::string(beats[3])+"\n";
+   for(int i=0;i<5;i++) {
+    out+=std::string(i==selection?"> ":"  ")+options[static_cast<std::size_t>(i)];
+    if(i==4 && !praise) out+=" (the card did not say 'remember')";
+    out+="\n";
+   }
+   out+="Left stick up/down: choose | Cross/R1: decide.";
+   return out;
+  }
+  // Register (or Closed, the entry menu).
+  out+=std::string(beats[0])+"\n";
+  out+=std::string(selection==0?"> ":"  ")+"Register for the competition\n";
+  out+=std::string(selection==1?"> ":"  ")+"Not now\n";
+  out+="Left stick up/down: choose | Cross/R1: decide.";
+  return out;
+ }
+};
+}

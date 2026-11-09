@@ -1227,7 +1227,7 @@ struct Session {
    // cooking rewards clear the completed fields, because the serve path
    // reads the bowl's broth and tare.
    const auto outcome=cooking.step(in,presence);
-   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); if(cooking.restaurantEntry) { storyQuests.restaurant.pendingOverall=cooking.evaluation.overall; cooking.restaurantEntry=false; } applyBuilds(); meal.requireRelease(); }
+   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); if(cooking.restaurantEntry) { storyQuests.restaurant.pendingOverall=cooking.evaluation.overall; cooking.restaurantEntry=false; } if(cooking.competitionEntry) { storyQuests.competition.pending=judgeCompetitionBowl(cooking.evaluation); storyQuests.competition.hasPending=true; cooking.competitionEntry=false; } applyBuilds(); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Served) { serveCustomerBowl(presence); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Closed) { meal.requireRelease(); }
    return;
@@ -1678,6 +1678,15 @@ struct Session {
    if(storyQuests.restaurant.openCooking) {
     storyQuests.restaurant.openCooking=false;
     cooking.restaurantEntry=true; cooking.serveOffered=false; cooking.orderHint.clear();
+    cooking.openCooking(loadouts,presence,meal.lastActor);
+    meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return;
+   }
+   // Phase 8: the Last Bowl competition asked for an entry. Open the
+   // cooking modal flagged as the competition entry (never a Mabel serve);
+   // the bowl is judged on completion below.
+   if(storyQuests.competition.openCooking) {
+    storyQuests.competition.openCooking=false;
+    cooking.competitionEntry=true; cooking.serveOffered=false; cooking.orderHint.clear();
     cooking.openCooking(loadouts,presence,meal.lastActor);
     meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return;
    }

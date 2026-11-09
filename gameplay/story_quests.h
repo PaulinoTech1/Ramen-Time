@@ -18,6 +18,7 @@
 #include <array>
 #include <string>
 #include "arena.h"
+#include "competition.h"
 #include "debate.h"
 #include "progression.h"
 #include "quests.h"
@@ -216,6 +217,9 @@ inline bool storyAtBranch(const StoryQuestDef& def,int clock,const QuestLog& log
  // its chain is pending whenever it is active and unchosen, however many
  // visits have passed. Every other quest is visit-gated on its branch clock.
  if(def.quest==15) return log.stages[15]==2 && log.choices[15]==0;
+ // Quest 23 (the Last Bowl competition) is event-gated the same way: its
+ // chain is pending whenever it is active and unchosen.
+ if(def.quest==23) return log.stages[23]==2 && log.choices[23]==0;
  return log.stages[static_cast<std::size_t>(def.quest)]==2 && log.choices[static_cast<std::size_t>(def.quest)]==0 && clock>=storyBranchClock(def);
 }
 inline const StoryQuestDef* storyPending(const QuestLog& log,int clock,StoryTrigger trigger) {
@@ -252,7 +256,7 @@ inline bool storyChoose(QuestLog& log,CampaignProgress& progress,const StoryQues
  }
  return true;
 }
-inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr) {
+inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr) {
  std::string text;
  for(const auto& def:kStoryQuests) {
   if(def.trigger!=trigger) continue;
@@ -291,6 +295,20 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
     }
     continue;
    }
+   if(def.quest==23 && competition) {
+    // The competition renders its beats inside the modal, never in the
+    // generic beat loop. While the modal is open show its text; after a
+    // deferral this visit, show the deferral; before it opens, the entry
+    // (Register) menu.
+    if(!competition->open() && competition->deferredAt==clock) {
+     text+="\n["+std::string(reg.title)+"] The competition waits. Come back on another visit.";
+    } else {
+     const std::array<const char*,4> beats{{def.beats[0].text,def.beats[1].text,def.beats[2].text,def.beats[3].text}};
+     const std::array<const char*,5> options{{def.options[0].text,def.options[1].text,def.options[2].text,def.options[3].text,def.options[4].text}};
+     text+="\n"+competition->text(beats,options,competitionEarnedPraise(log));
+    }
+    continue;
+   }
    text+="\n["+std::string(reg.title)+"] "+std::string(def.npc)+" asks. Choose what happens next:";
    if(def.quest==4) {
     const int predicted=std::max(0,clock-3),correct=log.marks[q];
@@ -305,8 +323,9 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
    text+="\nLeft stick up/down: choose | Cross/R1: decide.";
    continue;
   }
-  // Quest 15 renders its beats inside the restaurant modal, never here.
-  if(def.quest!=15) for(const auto& beat:def.beats) if(beat.text[0]!=0 && clock==beat.minVisits) text+="\n["+std::string(reg.title)+"] "+beat.text;
+  // Quest 15 renders its beats inside the restaurant modal, and quest 23
+  // inside the competition modal; neither renders them here.
+  if(def.quest!=15 && def.quest!=23) for(const auto& beat:def.beats) if(beat.text[0]!=0 && clock==beat.minVisits) text+="\n["+std::string(reg.title)+"] "+beat.text;
  }
  return text;
 }
@@ -315,8 +334,34 @@ struct StoryQuestRuntime {
  int lastMarketVisit{}; int lastPending{-1}; int lastChoiceQuest{-1}; int lastChoiceOption{};
  Debate debate; // quest 6 (the Great Ramen Debate) runs its own modal; the rest use selection
  RestaurantModal restaurant; // quest 15 (the struggling restaurant) runs its own modal chain
+ CompetitionModal competition; // quest 23 (the Last Bowl competition) runs its own modal chain
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
 };
+// Quest 23's chain is event-gated: register, cook an entry, see the
+// judging. The modal opens at the stage matching the chain step (and a
+// pending judging). CookRequested closes the story modal so the Session can
+// open the cooking modal; the bowl's judging is recorded by the Session
+// and the modal reopens at Judged. Only a judged entry reaches storyChoose.
+inline bool competitionStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
+ auto& modal=runtime.competition;
+ if(!modal.open() && modal.deferredAt==clock) return false;
+ if(!modal.open()) {
+  if(competitionChainStep(log)==0) modal.begin(CompetitionStage::Register);
+  else if(competitionChainStep(log)==1) modal.begin(modal.hasPending?CompetitionStage::Judged:CompetitionStage::Cook);
+  else modal.begin(CompetitionStage::Branch);
+ }
+ const auto outcome=modal.step(in,presence,clock,log);
+ if(outcome==CompetitionOutcome::CookRequested) { runtime.lastPending=-1; return false; }
+ if(outcome==CompetitionOutcome::Resolved) {
+  if(storyChoose(log,progress,def,modal.option,clock,canLiberate)) {
+   runtime.lastChoiceQuest=def.quest; runtime.lastChoiceOption=modal.option;
+   modal.close(); runtime.lastPending=-1; return true;
+  }
+  return true; // choice failed at branch (should not happen): stay on the modal
+ }
+ if(outcome==CompetitionOutcome::Closed) { runtime.lastPending=-1; return false; }
+ return true; // Open: the modal consumes the frame
+}
 // Quest 15's chain is event-gated: taste, cook a signature bowl, enter the
 // competition. The modal opens at the stage matching the chain step (and a
 // pending bowl). CookRequested closes the story modal so the Session can
@@ -368,6 +413,7 @@ inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,u
  if(!def) { runtime.lastPending=-1; return false; }
  if(def->quest==6) return debateStep(runtime,in,presence,log,progress,*def,clock,canLiberate);
  if(def->quest==15) return restaurantStep(runtime,in,presence,log,progress,*def,clock,canLiberate);
+ if(def->quest==23) return competitionStep(runtime,in,presence,log,progress,*def,clock,canLiberate);
  if(runtime.lastPending!=def->quest) { runtime.selection=0; runtime.requireRelease(); runtime.lastPending=def->quest; }
  bool confirm=false; int nav=0;
  for(unsigned i=0;i<4;i++) {
