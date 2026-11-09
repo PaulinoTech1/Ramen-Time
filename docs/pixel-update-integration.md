@@ -2,7 +2,7 @@
 
 Assessment (High confidence): the complete current local Java/C++/asset tree was built and installed over the existing `com.ramentime.controllers` game. Continue Game restored the paused fight (P1 June, HP 35, eggs 14); a screenshot confirms native rendering. No New Game, uninstall, clear-data, reset or alternate package installation was performed. The app remains paused.
 
-Source was copied from `C:\Users\PS5Killer\AndroidStudioProjects\Ramen Time` into this workspace, preserving the original directory and this workspace's existing `.idea`. Generated caches, APKs, private evidence and signing keys were excluded. This is a local source copy, not a verified GitHub clone or synchronization; network cloning failed earlier. No Git repository was initialized and nothing was pushed.
+Source was copied from `<checkout>` into this workspace, preserving the original directory and this workspace's existing `.idea`. Generated caches, APKs, private evidence and signing keys were excluded. This is a local source copy, not a verified GitHub clone or synchronization; network cloning failed earlier. No Git repository was initialized and nothing was pushed.
 
 ## Contract and assumptions
 

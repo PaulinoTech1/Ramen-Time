@@ -14,13 +14,20 @@ root = pathlib.Path(__file__).resolve().parent.parent
 out = root / 'docs/evidence/merge/host'
 out.mkdir(parents=True, exist_ok=True)
 build = root / '.tools/h'
-build.mkdir(exist_ok=True)
+build.mkdir(parents=True, exist_ok=True)
 cmake = (root / 'CMakeLists.txt').read_text()
 targets = dict(re.findall(r'add_executable\((\w+)\s+(tests/[\w/]+\.cpp)\)', cmake))
 suites = re.findall(r'add_test\(NAME\s+(\w+)\s+COMMAND\s+(\w+)\)', cmake)
 if len(sys.argv) > 1:
     selected = set(sys.argv[1:])
     suites = [(s, t) for s, t in suites if s in selected]
+    if not suites:
+        print('No suites match the selection:', ' '.join(sys.argv[1:]), file=sys.stderr)
+        sys.exit(2)
+missing = sorted({t for _, t in suites if t not in targets})
+if missing:
+    print('No CMake target for:', ', '.join(missing), file=sys.stderr)
+    sys.exit(2)
 
 
 def run(suite):

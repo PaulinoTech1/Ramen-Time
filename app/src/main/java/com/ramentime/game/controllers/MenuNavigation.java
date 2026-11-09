@@ -4,6 +4,9 @@ import java.util.HashMap;
 final class MenuNavigation {
  private static final class State { int key,axis,held; }
  private final HashMap<Integer,State> devices=new HashMap<>();
+ // Global (cross-device) 100 ms step throttle. Correct for pause-only use
+ // (a single actor), but if this is ever reused for a multi-player menu the
+ // throttle must become per-device, or one player's input will eat another's.
  private long lastStep=-1;
  void reset() { devices.clear(); lastStep=-1; }
  int axis(int device,float hat,float stick,long now) {

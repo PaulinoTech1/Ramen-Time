@@ -33,6 +33,12 @@ lifecycle, audio, haptics, UI.
 | Cooking + counter + save | HOST_TESTED | cooking_tests (first bowl, heat boundaries, RTCOOK, no double XP; Phase 2 roles, input isolation, shared heat, disconnect handoff, no duplicate XP) |
 | Perfect Pressure + pressure broth | HOST_TESTED | pressure_challenge_tests (quality model, modal, Session challenge success/retry/dodge; Phase 4 broth grant, wider heat band, pressure-bowl cook, 6-bit RTCOOK mask) |
 | First customer quest + RTCUST | HOST_TESTED | customer_tests (order, clarification, serve evaluation, RTCUST, Session Talk/cook/serve flow, no duplicate service XP) |
+| Phase-one fireballs + checkpoint save | HOST_TESTED | fireball_tests (10014 checks: weighted target choice, steering at ages 20/40, 120-tick life, swept collision, RTARENA roundtrip) |
+| Counter menu input + shortcuts | HOST_TESTED | counter_input_tests (17 checks: counter panel navigation, shortcuts, Session counter flow) |
+| Wide market arena geometry | HOST_TESTED | market_space_tests (38 checks: market half-widths, bounds, checkpoint roundtrip) |
+| Visuals + display scaling | HOST_TESTED | visuals_tests (8841 checks: decorative geometry bounds, vertex layout, preset/aspect behavior) |
+| Reward grants + autosave signal | HOST_TESTED | reward_save_tests (8 checks: grant paths signal CampaignProgress revision) |
+| Boss feedback + telegraph rings | HOST_TESTED | boss_feedback_tests (204 checks: telegraph rings, ground-impact cues, combat text) |
 | Resize + HUD | HOST_TESTED (host leg) | display_scaling_tests + qf_cross_system scale independence (full arena visible at every quality); the 59-float native snapshot layout is IMPLEMENTED_UNVERIFIED, Pixel only |
 | Combat + multiplayer + cinematics | NOT_STARTED | needs QTE + 4-player cinematic fixtures |
 | Equipment + synergy + boss damage | NOT_STARTED | covered in part by progression/combat suites |

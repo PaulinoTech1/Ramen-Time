@@ -23,11 +23,17 @@ Native Arena (gameplay/arena.h) runs at 60Hz with four player slots, 64 pooled e
 
 | Phase | Attacks | Counterplay |
 |---|---|---|
-| I Golden Chicken | Cluck34, Fire25, Electric22, Dive40; flight | ring/cone/path/cross telegraphs, dodge |
-| II Phoenix Flower | Teleport30 (75tick warning), Scream20 +45tick stun, Burnt Egg18, Fire25; grounded | leave purple rings/path or dodge |
-| III Poltriumph | Poison Peck15, Grab20 +4unit throw, Charge25; erratic | leave green/white rings or charge line; wall impact self-stuns150ticks |
+| I Golden Chicken | Cluck41, Fire30, Electric26, Dive48; flight | ring/cone/path/cross telegraphs, dodge |
+| II Phoenix Flower | Teleport36 (51tick telegraph), Scream24 +45tick stun, Burnt Egg22, Fire30; grounded | leave purple rings/path or dodge |
+| III Poltriumph | Poison Peck18, Grab24 +4unit throw, Charge30; erratic | leave green/white rings or charge line; wall impact self-stuns150ticks |
 
-Poison: 1HP/dose/30ticks; max2doses, contagious at2. Cross cure clears it. Final defeat sets poltriumphDefeated and ordinary white-chicken walk-off state. Scream is HUD text, not audio; Domain not implemented.
+Poison: 1HP/dose/30ticks; max2doses, contagious at2. Cross cure clears it. Final defeat sets poltriumphDefeated and ordinary white-chicken walk-off state. Scream is HUD text, not audio; Domain not implemented. The phase-transition ring hits for 30 (`damage()` returns 30 while `ringImpact`).
+
+## Phase-one fireballs, party scaling, wide arena
+
+- Fireballs (phase one only): entering Execute on a Fire attack launches one fireball into a fixed 3-slot pool (`GoldenChicken::fireballs`); a full pool means no launch. Each fireball locks one living target at launch, chosen by inverse-distance weighting (`fireTarget`: weight `max(1, 100/(1+distance))` over active players with HP left; no living target means no launch). Speed 0.12 units/tick, fixed 120-tick life, deactivates out of bounds. Steering happens exactly twice, at ages 20 and 40, at most 0.9 radians per steer, and only while the locked target is still active with HP left; a lost target is never replaced. Collision is swept: the segment from the previous to the current position, radius 0.6 (distance2 <= 0.36). A hit deals 30 base fire damage with the same party multiplier and gear/guard/garlic/charge-shield mitigation as boss attacks (no separate cap; 30 x 2.00 = 60 at four players); dodging (evading) and revive protection avoid it. Fireballs clear on phase transition and defeat.
+- Party-damage scaling: `Arena` latches `encounterPartySize` (present players, clamped 1-4) on the first combat tick; losing a teammate mid-fight does not lower it. Boss-attack damage is `min(80, base*(100+100*(n-1)/3)/100)`, i.e. x1.00 / x1.33 / x1.66 / x2.00 for 1-4 players, before gear/guard/garlic/charge-shield mitigation. Boss HP per phase is `600+450*(n-1)` (600/1050/1500/1950), latched only for a pristine fight (constructor HP 600).
+- Wide arena: combat arenas use the market geometry in `gameplay/market_space.h`: floor half-width 11, player half-width 10.5 (was 7), boss half-width 9.5 (was 8), projectile half-width 10.8 (was 8), mark half-width 10.2. Non-combat arenas keep the narrow bounds. `RTARENA 5` stores `wideArena` and `encounterPartySize`.
 
 ## 3D eggs
 ArenaEgg::heightAt provides release-assisted vertical velocity plus gravity, used by both renderer and collision. Each60Hz step sweeps the projectile box through XYZ against rendered body/head AABBs using collision.h. Same XZ below a flying chicken misses; elevated/vertical/high-speed crossings can hit. Ground/age/bounds retire eggs. Cosmetic wings/beak are excluded; this is not a general rigid-body engine.

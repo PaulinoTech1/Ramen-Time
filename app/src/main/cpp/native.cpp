@@ -100,7 +100,7 @@ GLuint shader(GLenum type,const char* source) {
 // Box batching (Pixel lag fix): boxes accumulate by color and flush as one
 // upload + one draw, instead of one draw call per box. The batch flushes on
 // a color change, when full (240 boxes = the VBO capacity), or on demand
-// before a drawMesh/drawEggScatter/drawRain call (shared VBO) and at the end
+// before a drawModel/drawEggScatter/drawRain call (shared VBO) and at the end
 // of the frame.
 void flushBoxBatch(const float* vertices,std::size_t vertexCount,float r,float g,float b,void*) {
  glUseProgram(program);
@@ -397,6 +397,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_MainActivity_frame(JNI
   box(0,3,-2,float(simulation.health)/100,.08f,.08f,.8f,.1f,.1f);
  }
  for(const auto& e:simulation.eggs) if(e.active) box(e.x,.5f+2*e.age-2*e.age*e.age,e.z,.12f,.16f,.12f,.95f,.9f,.75f);
+ flushBoxes(); // The last color group would otherwise render one frame late.
  return simulation.inventory*1000+simulation.health;
 }
 

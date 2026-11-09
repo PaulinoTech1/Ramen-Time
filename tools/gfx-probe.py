@@ -12,13 +12,16 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+if len(sys.argv) < 3:
+    raise SystemExit('Usage: gfx-probe.py <serial> <label> [duration-seconds 10..600] [scene]')
 serial, label = sys.argv[1:3]
 duration = int(sys.argv[3]) if len(sys.argv) > 3 else 120
 scene = int(sys.argv[4]) if len(sys.argv) > 4 else 0
 if not 10 <= duration <= 600 or not re.fullmatch(r'[a-z0-9-]+', label):
     raise SystemExit('Use a short label and a duration of 10..600 seconds')
 adb = str(pathlib.Path.home() / 'AppData/Local/Android/Sdk/platform-tools/adb.exe')
-out = pathlib.Path('docs/evidence/gfx') / label
+root = pathlib.Path(__file__).resolve().parent.parent
+out = root / 'docs/evidence/gfx' / label
 out.mkdir(parents=True, exist_ok=True)
 
 
@@ -36,9 +39,11 @@ try:
          '--ez', 'gfxProbe', 'true', '--ei', 'gfxProbeScene', str(scene))
     call('shell', 'uiautomator', 'dump', '/sdcard/rt.xml')
     root = ET.fromstring(call('exec-out', 'cat', '/sdcard/rt.xml'))
-    button = next(n for n in root.iter('node')
-                  if n.get('package') == 'com.ramentime.controllers'
-                  and n.get('text') == 'Continue game')
+    button = next((n for n in root.iter('node')
+                   if n.get('package') == 'com.ramentime.controllers'
+                   and n.get('text') == 'Continue game'), None)
+    if button is None:
+        raise RuntimeError('Continue game button not found in UI dump; the game may not be at the Continue screen')
     x1, y1, x2, y2 = map(int, re.findall(r'\d+', button.get('bounds')))
     call('shell', 'input', 'tap', str((x1+x2)//2), str((y1+y2)//2))
     started = time.monotonic()

@@ -5,7 +5,7 @@
 // upload + one draw) per color group, so a 32-box ring costs one draw call
 // instead of 32. The shader keeps a single `tint` uniform, so the batch
 // is grouped by color and flushes on a color change, when full, or on
-// demand (before a drawMesh/drawEggScatter/drawRain call, which share the
+// demand (before a drawModel/drawEggScatter/drawRain call, which share the
 // VBO and change the uniform, and at the end of the frame).
 // Pure C++ (no GL): the flush is a caller-supplied C callback that
 // receives the vertices (4 floats each: x, y, z, shade) and the color.

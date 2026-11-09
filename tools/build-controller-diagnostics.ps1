@@ -22,6 +22,12 @@ Invoke-Tool { & "$java/jar.exe" --create --file "$build/classes.jar" -C "$build/
 Invoke-Tool { & "$bt/d8.bat" --min-api 29 --lib $android --output "$build/dex" "$build/classes.jar"
  }
 $manifest = Get-Content "$PSScriptRoot/../controller-diagnostics/src/main/AndroidManifest.xml" -Raw
+# Single version source for the installed game package (com.ramentime.controllers):
+# app/build.gradle.kts is the :app module (com.ramentime.game, version 1 / 0.1.0)
+# and controller-diagnostics/build.gradle.kts is unused here, so neither sets
+# this. Bump code and name here together, and keep the docs that record the
+# current install in step: docs/counter.md, docs/agent_handoff.md,
+# docs/latest_codex_delivery.md. (docs/fixes.md records the earlier 0.1.5 install.)
 $manifest = $manifest.Replace('<manifest ', '<manifest package="com.ramentime.controllers" android:versionCode="7" android:versionName="0.1.7" ')
 $manifest = $manifest.Replace('<application ', '<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37"/><application ')
 [IO.File]::WriteAllText("$build/AndroidManifest.xml",$manifest)

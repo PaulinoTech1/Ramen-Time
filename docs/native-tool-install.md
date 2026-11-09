@@ -2,7 +2,7 @@
 
 Installed through Android Studio SDK Manager at the owner's explicit request, using the computer-use skill. Only selected NDK 29.0.14206865 and CMake 3.22.1. SDK Manager reported both installations complete/finished. Filesystem package metadata and executable version commands subsequently verified:
 
-- SDK root: C:/Users/PS5Killer/AppData/Local/Android/Sdk
+- SDK root: <Android SDK root>
 - NDK r29, Pkg.Revision 29.0.14206865
 - Android Clang 21.0.0, build 13989888
 - CMake 3.22.1-g37088a8-dirty (package version 3.22.1)

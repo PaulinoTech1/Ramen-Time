@@ -1,4 +1,9 @@
 param([Parameter(Mandatory=$true)][string[]]$Suites,[Parameter(Mandatory=$true)][string]$EvidenceDirectory)
+# Resolve the evidence path against the caller's directory first, then work
+# from the repo root so the relative .tools/, tests/ and /I . paths below work
+# no matter where this script is invoked from.
+$EvidenceDirectory=[IO.Path]::GetFullPath($EvidenceDirectory)
+Set-Location (Split-Path $PSScriptRoot -Parent)
 $ErrorActionPreference='Stop'
 New-Item -ItemType Directory -Force $EvidenceDirectory,'.tools' | Out-Null
 $results=@()
