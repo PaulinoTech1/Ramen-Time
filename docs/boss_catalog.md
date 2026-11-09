@@ -3,7 +3,7 @@
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
 M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), M7 (Chimney Rooster), M8 (Bellringer), M9 (Archivist Chick), M10 (Broth Broker), and M11 (Lantern Fowl) are implemented and host-tested;
-M12+ are registry-only. Nothing here
+M12 (Integration) is host-tested (see the M12 section below). Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -928,6 +928,29 @@ quiet, for now.
   victory records defeat + lantern house liberation + reward + the
   lantern seal + 100 XP per present player, and the regional revive and
   Domain/revive input priority from M1 apply unchanged.
+
+## M12 (Fourteen Seals): integration — all regional bosses work together (tests/fourteen_seals_integration_tests.cpp)
+
+One Session defeats all fourteen regional chickens in registry order
+(Kettle Warden first, Lantern Fowl last), through their world triggers,
+and the campaign layer tracks the sweep: the seal count grows 1 to 14,
+nextSealBoss advances to the next unbeaten regional after each victory
+(BossId::Count after the fourteenth), the campaign milestones flip at
+the right counts (first seal at 1, half the seals at 7, all seals at
+14), the final Golden Chicken rematch opens only at 14 seals, the
+Ramen Convergence does not open until the Golden rematch is won, the
+Susano secret gate does not open until the Convergence is done and the
+Domain is spent on the final Golden, a beaten boss cannot be
+challenged again even in the same Session, and RTBOSS round-trips the
+full fourteen-seal record. The world text goes quiet everywhere when
+all fourteen seals are won: the Market (Broth Broker), Portland Street
+(Census Hen, Rail Conductor, Lantern Fowl), Worcester Common
+(Glassbeak, Truffle Tyrant, Chalk Comb, Blizzard Broody, Bellringer),
+and Kelley Square (Chashu Emperor, Archivist Chick) all offer no
+challenge when fully liberated. No boss's trigger swallows another
+boss's trigger: each trigger starts its own fight, and the sweep
+itself is the proof (fourteen triggers in one Session, no misfire).
+The integration suite is 246 checks.
 
 ## M1 (Fourteen Seals): world integration, revive, and the Domain/revive input priority
 
