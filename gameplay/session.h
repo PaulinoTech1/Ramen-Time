@@ -68,7 +68,7 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChimneyRoosterEncounter,BellringerEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChimneyRoosterEncounter,BellringerEncounter,ArchivistChickEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
@@ -80,6 +80,7 @@ struct RegionalFight {
  RegionalFight(OrchardHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChimneyRoosterEncounter e) : enc(std::move(e)) {}
  RegionalFight(BellringerEncounter e) : enc(std::move(e)) {}
+ RegionalFight(ArchivistChickEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -315,6 +316,7 @@ struct Session {
   else if(id==BossId::OrchardHen) regional.emplace(OrchardHenEncounter{id,650,350,presence});
   else if(id==BossId::ChimneyRooster) regional.emplace(ChimneyRoosterEncounter{id,700,350,presence});
   else if(id==BossId::Bellringer) regional.emplace(BellringerEncounter{id,750,350,presence});
+  else if(id==BossId::ArchivistChick) regional.emplace(ArchivistChickEncounter{id,800,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -1539,6 +1541,23 @@ struct Session {
     if(world.area==AreaId::WorcesterCommon && world.nearBellTower(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].defeated) {
      if(startRegionalFight(BossId::Bellringer,presence)) {
       ambientText="The Bellringer shrugs. \"You rang. The echo is coming back.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Archivist Chick (Fourteen Seals M9): Square at the library
+    // stacks on Kelley Square's north-east side (3,-3) challenges the
+    // Archivist. The stacks are library stacks at the downtown library,
+    // a short walk north from Kelley Square; the library itself is not
+    // a modeled area, so the trigger sits on the square's north-east
+    // side to make that walk legible. The pork house sits 8.06 away,
+    // the west gate to Canal 9.96 away, the east gate to Southbridge
+    // Street 4.61 away, and the north gate to Worcester Common 3.10
+    // away, so no landmark, plaque, or gate conflict exists. After the
+    // Archivist is beaten the record is closed.
+    if(world.area==AreaId::KelleySquare && world.nearLibraryStacks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].defeated) {
+     if(startRegionalFight(BossId::ArchivistChick,presence)) {
+      ambientText="The Archivist Chick does not look up. \"I have read your last three moves. Change your pattern.\"";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

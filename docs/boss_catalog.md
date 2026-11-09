@@ -2,8 +2,8 @@
 
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
-M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), M7 (Chimney Rooster), and M8 (Bellringer) are implemented and host-tested;
-M9+ are registry-only. Nothing here
+M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), M7 (Chimney Rooster), M8 (Bellringer), and M9 (Archivist Chick) are implemented and host-tested;
+M10+ are registry-only. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -697,6 +697,80 @@ the bell is quiet, for now.
   victory records defeat + bell tower liberation + reward + the
   resonance seal + 100 XP per present player, and the regional revive
   and Domain/revive input priority from M1 apply unchanged.
+
+## The Archivist Chick (Fourteen Seals M9; gameplay/bosses/archivist_chick.h, gameplay/boss_encounter.h)
+
+Twelfth regional boss, the downtown library stacks on Kelley Square's
+north-east side, a short walk north to the downtown library. A satori
+of a chicken: a mountain yōkai of Hida and Mino that reads a
+traveller's mind and speaks their thoughts aloud before they can, then
+flees from anything truly unexpected. Toriyama Sekien named it in 1779,
+from satoru, to perceive. Ramen Time's Archivist does the same with
+your last few moves: change your pattern, and its model breaks. The
+satori is harmless (Sekien stresses it does not purposefully harm
+people, and flees from the genuinely unexpected); it is not evil, and
+the game never reads the player's real thoughts. Fairness: the
+Archivist inspects only observed recent movement and positioning, never
+future inputs or private controller events. State machine: Approach (60
+ticks, walks toward the nearest player at 0.03/tick) -> Telegraph ->
+Execute -> Recovery -> Approach. Attack selection is weighted and
+contextual (near: Recorded Footsteps 4; far: Margin Note 4, Revised
+Edition 3) with no immediate repeat. Registry timings: footsteps
+60/90/45, note 45/60/30, revised 45/120/45. HP 800 solo, +350 per
+extra player (the ladder continues
+400/450/500/550/550/600/600/650/650/700/750/800).
+
+- Recorded Footsteps: the Archivist records where the target stood at
+  the telegraph (a footstep zone, a circle, radius 2, fixed at the
+  telegraph position). At execute tick 45 the recorded footsteps
+  discharge (18 damage, once). The zone does NOT follow the target; it
+  is where the target WAS. Counterplay: step out of the recorded zone
+  (do not stand where you were at the telegraph).
+- Margin Note: the Archivist writes a margin note (a note zone, a
+  circle, radius 2.5) at the target's position. At execute tick 45 the
+  note discharges (0 damage) and shoves anyone inside along the
+  Archivist's direction by 4 (the encounter's grab). The player takes no
+  damage but is displaced. Counterplay: step out of the note zone.
+- Revised Edition: the Archivist issues a revised edition (a zone, a
+  circle, radius 2) at the target's position. At execute tick 30 the
+  edition is REVISED: the zone moves to the target's CURRENT position.
+  At execute tick 45 the revised zone discharges (12 damage, once).
+  Counterplay: keep moving (do not stand where you were at tick 30).
+
+Folklore: the satori is a mountain yōkai of Hida and Mino that reads a
+traveller's mind and speaks their thoughts aloud before they can, then
+flees from anything truly unexpected. Toriyama Sekien named it in 1779,
+from satoru, to perceive. The yōkai's name uses 覚 (perceive), not 悟り,
+the Buddhist term for enlightenment; do not conflate them. The
+"sudden, unexpected attack" counter is documented in the tradition.
+Intro line: "The Archivist Chick does not look up. \"I have read your
+last three moves. Change your pattern.\"" Victory: the record is
+closed and the stacks are quiet, for now.
+
+## M9 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- The downtown library is not a modeled area. The stacks are library
+  stacks at the downtown library, reached by a short walk north from
+  Kelley Square, so the trigger sits on Kelley Square's north-east side
+  at (3, -3) (`kLibraryStacksX/Z`, `DistrictWorld::nearLibraryStacks`,
+  radius 2, Square-only), toward the downtown library. The pork house
+  sits 8.06 away, the west gate to Canal 9.96 away, the east gate to
+  Southbridge Street 4.61 away, and the north gate to Worcester Common
+  3.10 away, so no landmark, plaque, or gate conflict exists and no gate
+  guard is needed. Square there starts the fight; the branch routes in
+  the exploration interact loop. After the Archivist is beaten the
+  record is closed and the trigger does not re-arm.
+- `worldText` takes an optional `archiveLiberated` flag; the JNI call in
+  native.cpp passes the Archivist Chick defeated state, so Kelley Square
+  names the library stacks challenge until liberation. `bossMapArea`
+  maps the Archivist to Kelley Square. The intro def is
+  `archivist_chick_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE ARCHIVIST CHICK READS THE RECORD").
+  kCinematicDefs grows 18 to 19.
+- The encounter is the standard regional wrapper (800+350/player);
+  victory records defeat + library stacks liberation + reward + the
+  archive seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
 
 ## M1 (Fourteen Seals): world integration, revive, and the Domain/revive input priority
 

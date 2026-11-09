@@ -53,6 +53,7 @@
 #include "bosses/orchard_hen.h"
 #include "bosses/chimney_rooster.h"
 #include "bosses/bellringer.h"
+#include "bosses/archivist_chick.h"
 #include "bosses/chashu_emperor.h"
 #include "bosses/tonkotsu_titan.h"
 #include "bosses/truffle_tyrant.h"
@@ -230,6 +231,12 @@ using ChimneyRoosterEncounter=RegionalBossEncounter<ChimneyRooster>;
 // the bell tower on Worcester Common's south-west side, a short walk
 // west to the College of the Holy Cross.
 using BellringerEncounter=RegionalBossEncounter<Bellringer>;
+// The Archivist Chick encounter: solo base 800 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650/650/700/750/800);
+// the Archivist is the twelfth regional in campaign order, fought at
+// the library stacks on Kelley Square's north-east side, a short walk
+// north to the downtown library.
+using ArchivistChickEncounter=RegionalBossEncounter<ArchivistChick>;
 // The Chashu Emperor encounter: solo base 550 HP, +350 per extra player.
 // The Tonkotsu Titan encounter: solo base 600 HP, +350 per extra player.
 // The Truffle Tyrant encounter: solo base 650 HP, +350 per extra player.
