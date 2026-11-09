@@ -55,6 +55,7 @@
 #include "bosses/bellringer.h"
 #include "bosses/archivist_chick.h"
 #include "bosses/broth_broker.h"
+#include "bosses/lantern_fowl.h"
 #include "bosses/chashu_emperor.h"
 #include "bosses/tonkotsu_titan.h"
 #include "bosses/truffle_tyrant.h"
@@ -244,6 +245,12 @@ using ArchivistChickEncounter=RegionalBossEncounter<ArchivistChick>;
 // the trading floor on the Market's south-east side, a short walk east
 // to Shrewsbury Street.
 using BrothBrokerEncounter=RegionalBossEncounter<BrothBroker>;
+// The Lantern Fowl encounter: solo base 900 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650/650/700/750/800/850/900);
+// the Fowl is the fourteenth regional in campaign order, fought at
+// the lantern house on Portland Street's west side, a short walk north
+// to Lincoln Square.
+using LanternFowlEncounter=RegionalBossEncounter<LanternFowl>;
 // The Chashu Emperor encounter: solo base 550 HP, +350 per extra player.
 // The Tonkotsu Titan encounter: solo base 600 HP, +350 per extra player.
 // The Truffle Tyrant encounter: solo base 650 HP, +350 per extra player.

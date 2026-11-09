@@ -2,8 +2,8 @@
 
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
-M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), M7 (Chimney Rooster), M8 (Bellringer), M9 (Archivist Chick), and M10 (Broth Broker) are implemented and host-tested;
-M11+ are registry-only. Nothing here
+M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), M7 (Chimney Rooster), M8 (Bellringer), M9 (Archivist Chick), M10 (Broth Broker), and M11 (Lantern Fowl) are implemented and host-tested;
+M12+ are registry-only. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -847,6 +847,86 @@ the trading floor is quiet, for now.
 - The encounter is the standard regional wrapper (850+350/player);
   victory records defeat + trading floor liberation + reward + the
   broker seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
+
+## The Lantern Fowl (Fourteen Seals M11; gameplay/bosses/lantern_fowl.h, gameplay/boss_encounter.h)
+
+Fourteenth regional boss, the Lincoln Square lantern house on Portland
+Street's west side, a short walk north to Lincoln Square. A
+chōchin-obake of a chicken: an old, torn, abandoned paper lantern
+(chōchin, bamboo ribs and oiled washi) whose paper splits to reveal an
+enormous eye, a long tongue, sometimes arms; generally mischievous
+rather than dangerous, its trick is startling people. It is primarily
+a visual tradition (Sekien's bestiaries and later prints) rather than
+a folktale with a story cycle. The general tsukumogami doctrine
+(objects receive souls after ~100 years) comes from the Muromachi
+Tsukumogami-ki, which never names a lantern; the lantern is often
+called a tsukumogami, not documented as one. The tradition's own moral
+is mundane (respect neglected things), which fits the game's comedy
+better than any invented rite. The Fowl takes that one joke seriously:
+the lighting is perfect, and the flavor is none of its business. State
+machine: Approach (60 ticks, walks toward the nearest player at
+0.03/tick) -> Telegraph -> Execute -> Recovery -> Approach. Attack
+selection is weighted and contextual (near: Lantern Judgment 4; far:
+Extinguished Path 4, Final Illumination 3) with no immediate repeat.
+Registry timings: judgment 60/90/45, path 45/90/45, illumination
+75/120/60. HP 900 solo, +350 per extra player (the ladder continues
+400/450/500/550/550/600/600/650/650/700/750/800/850/900).
+
+- Lantern Judgment: the Fowl opens its great eye and marks a judgment
+  zone (a circle, radius 2) at the target's position. At execute tick
+  45 the judgment discharges (20 damage, once). Counterplay: step out
+  of the judgment zone (do not stand in the eye's gaze). The judgment
+  zone is a shape, not a color.
+- Extinguished Path: the Fowl extinguishes the path (a dark line, a
+  line from the Fowl through the target in the Fowl's facing direction,
+  half-width 0.6). At execute tick 45 the extinguished path discharges
+  (10 damage, once). Counterplay: step off the line. The extinguished
+  path is a shape (a line), not a color.
+- Final Illumination: the Fowl's final illumination (the great reveal,
+  "Behold") marks a large illumination zone (a circle, radius 3.5) at
+  the target's position. At execute tick 45 the illumination discharges
+  (25 damage, once). Counterplay: step out of the large zone. The
+  illumination zone is a shape, not a color.
+
+Folklore: the chōchin-obake is a haunted paper lantern: an old, torn
+lantern whose split paper opens into a great eye and a long tongue. It
+belongs to the tsukumogami (often called a tsukumogami, not documented
+as one), everyday objects said to wake after a century of use, more
+prankster than monster. The 100-year rule is not presented as the
+lantern's documented personal history. No "sacred lantern ritual" is
+invented; chōchin are everyday objects. Do not use the Oiwa claim
+(Hokusai's Hyaku Monogatari featuring a woman named Oiwa becoming a
+chōchin-obake is unverified; Oiwa is the vengeful ghost of Tōkaidō
+Yotsuya Kaidan, and her face appearing in a lantern is a kabuki stage
+effect, not a transformation into a lantern yōkai). Intro line: "The
+Lantern Fowl opens its great eye. \"Behold. The lighting is
+perfect.\"" Victory: the lantern is dark and the lantern house is
+quiet, for now.
+
+## M11 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Lincoln Square is not a modeled area. The lantern house is a lantern
+  house at Lincoln Square, reached by a short walk north from Portland
+  Street, so the trigger sits on Portland Street's west side at (-5,
+  -2) (`kLanternHouseX/Z`, `DistrictWorld::nearLanternHouse`, radius 2,
+  Square-only), toward Lincoln Square. The ledger office sits 4.00
+  away, Union Station 10.00 away, the rail platform 10.77 away, the
+  Salisbury Mansion marker 7.00 away, and the west gate to Worcester
+  Common 2.50 away, so no landmark, plaque, or gate conflict exists and
+  no gate guard is needed. Square there starts the fight; the branch
+  routes in the exploration interact loop. After the Fowl is beaten the
+  lantern is dark and the trigger does not re-arm.
+- `worldText` takes an optional `lanternLiberated` flag; the JNI call
+  in native.cpp passes the Lantern Fowl defeated state, so Portland
+  Street names the lantern house challenge until liberation.
+  `bossMapArea` maps the Fowl to Portland Street. The intro def is
+  `lantern_fowl_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE LANTERN FOWL OPENS ITS EYE").
+  kCinematicDefs grows 20 to 21.
+- The encounter is the standard regional wrapper (900+350/player);
+  victory records defeat + lantern house liberation + reward + the
+  lantern seal + 100 XP per present player, and the regional revive and
   Domain/revive input priority from M1 apply unchanged.
 
 ## M1 (Fourteen Seals): world integration, revive, and the Domain/revive input priority

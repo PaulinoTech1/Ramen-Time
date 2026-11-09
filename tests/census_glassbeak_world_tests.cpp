@@ -94,7 +94,7 @@ int main() {
   // missRamen, goldenRematch, goldenDefeated, convergenceAvailable,
   // convergenceComplete, bettys, eggsFound, susanoGate, susanoDefeated,
   // railLiberated.)
-  const auto both=worldText(w,15,false,true,false,false,false,false,false,false,false,false,false,false,false,0,false,false,true);
+  const auto both=worldText(w,15,false,true,false,false,false,false,false,false,false,false,false,false,false,0,false,false,true,false,false,false,false,false,false,false,false,false,true);
   require(both.find("Square to challenge it")==std::string::npos,"a fully liberated Portland Street offers no challenge");
   w.area=AreaId::WorcesterCommon;
   const auto cBefore=worldText(w,15);

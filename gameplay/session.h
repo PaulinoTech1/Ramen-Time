@@ -68,7 +68,7 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChimneyRoosterEncounter,BellringerEncounter,ArchivistChickEncounter,BrothBrokerEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChimneyRoosterEncounter,BellringerEncounter,ArchivistChickEncounter,BrothBrokerEncounter,LanternFowlEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
@@ -82,6 +82,7 @@ struct RegionalFight {
  RegionalFight(BellringerEncounter e) : enc(std::move(e)) {}
  RegionalFight(ArchivistChickEncounter e) : enc(std::move(e)) {}
  RegionalFight(BrothBrokerEncounter e) : enc(std::move(e)) {}
+ RegionalFight(LanternFowlEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -319,6 +320,7 @@ struct Session {
   else if(id==BossId::Bellringer) regional.emplace(BellringerEncounter{id,750,350,presence});
   else if(id==BossId::ArchivistChick) regional.emplace(ArchivistChickEncounter{id,800,350,presence});
   else if(id==BossId::BrothBroker) regional.emplace(BrothBrokerEncounter{id,850,350,presence});
+  else if(id==BossId::LanternFowl) regional.emplace(LanternFowlEncounter{id,900,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -1576,6 +1578,23 @@ struct Session {
     if(world.area==AreaId::Market && world.nearTradingFloor(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) {
      if(startRegionalFight(BossId::BrothBroker,presence)) {
       ambientText="The Broth Broker drums his belly. \"Broth futures, priced on nothing. A temporary correction, I assure you.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Lantern Fowl (Fourteen Seals M11): Square at the lantern
+    // house on Portland Street's west side (-5,-2) challenges the
+    // Fowl. The lantern house is a lantern house at Lincoln Square, a
+    // short walk north from Portland Street; Lincoln Square itself is
+    // not a modeled area, so the trigger sits on the street's west side
+    // to make that walk legible. The ledger office sits 4.00 away,
+    // Union Station 10.00 away, the rail platform 10.77 away, the
+    // Salisbury Mansion marker 7.00 away, and the west gate to
+    // Worcester Common 2.50 away, so no landmark, plaque, or gate
+    // conflict exists. After the Fowl is beaten the lantern is dark.
+    if(world.area==AreaId::PortlandStreet && world.nearLanternHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].defeated) {
+     if(startRegionalFight(BossId::LanternFowl,presence)) {
+      ambientText="The Lantern Fowl opens its great eye. \"Behold. The lighting is perfect.\"";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }
