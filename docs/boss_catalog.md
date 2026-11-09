@@ -3,7 +3,7 @@
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
 M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), M7 (Chimney Rooster), M8 (Bellringer), M9 (Archivist Chick), M10 (Broth Broker), and M11 (Lantern Fowl) are implemented and host-tested;
-M12 (Integration) is host-tested (see the M12 section below). Nothing here
+M12 (Integration) and M13 (Campaign) are host-tested (see the M12 and M13 sections below). Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -951,6 +951,29 @@ challenge when fully liberated. No boss's trigger swallows another
 boss's trigger: each trigger starts its own fight, and the sweep
 itself is the proof (fourteen triggers in one Session, no misfire).
 The integration suite is 246 checks.
+
+## M13 (Fourteen Seals): campaign — complete the fourteen-seal playthrough (tests/fourteen_seals_campaign_tests.cpp)
+
+One Session plays the whole endgame chain through the real triggers
+and fights, not constructed state: the fourteen seals (through their
+world triggers, the M12 sweep abbreviated here), the final Golden
+Chicken rematch (first win, through the Market trigger at the west
+side (-5,-2)), the Ramen Convergence (seven bowls, through the Common
+trigger at the convergence circle (5,-2), the only Domain unlock), the
+final Golden Chicken rematch again with the Domain spent (through the
+Market trigger, the secret-gate condition), the Susano choice (offer
+then accept, through the Common trigger), and the Susano Chicken fight
+(victory unlocks THE FIFTH BOWL and shows the ending line "YOU HAVE
+DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO LOSE."). The rematch
+stays open after defeat, so the party returns with the Domain after
+the Convergence to earn the secret gate. The Domain edge fires only
+inside the fight, not during the entrance cinematic, so the test
+resolves the intro before spending the Domain (a test-side ordering
+fix, not a game change). Save round-trip: RTBOSS, RTQUEST, RTCONVERGE,
+and RTDOMAIN carry the full playthrough state (fourteen seals, Golden
+defeated, Convergence complete, Domain unlocked and used on the final
+Golden, Susano defeated, THE FIFTH BOWL), and the loaded records keep
+the secret gate open. The campaign suite is 145 checks.
 
 ## M1 (Fourteen Seals): world integration, revive, and the Domain/revive input priority
 
