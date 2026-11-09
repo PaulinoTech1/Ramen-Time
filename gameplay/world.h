@@ -201,6 +201,9 @@ inline constexpr float kBellTowerX=-4.f,kBellTowerZ=4.5f;
 // The Archivist Chick's downtown library stacks: Kelley Square (3,-3),
 // toward the downtown library.
 inline constexpr float kLibraryStacksX=3.f,kLibraryStacksZ=-3.f;
+// The Broth Broker's Shrewsbury Street trading floor: Market (5,3),
+// toward Shrewsbury Street.
+inline constexpr float kTradingFloorX=5.f,kTradingFloorZ=3.f;
 // American Antiquarian Society (Historical Worcester M14): the 1812
 // learned society, examined from Norwich Street's north-center
 // (0,-2), the condensed-map stand-in for 185 Salisbury Street.
@@ -555,6 +558,22 @@ struct DistrictWorld {
   const float dx=p.x-kBellTowerX,dz=p.z-kBellTowerZ;
   return dx*dx+dz*dz<=4.f;
  }
+ // The Broth Broker's Shrewsbury Street trading floor (Fourteen Seals
+ // M10): Market only, radius 2, at (5,3) on the Market's south-east
+ // side, toward Shrewsbury Street. Shrewsbury Street itself is not a
+ // modeled area; the trading floor is a trading floor on Shrewsbury
+ // Street, reached by a short walk east from the Market, and the
+ // trigger sits on the Market's south-east side to make that walk
+ // legible. The counter sits 7.77 away, the east gate to Canal 3.35
+ // away, and the west gate to Portland Street 11.40 away, so no
+ // landmark, plaque, or gate conflict exists and no gate guard is
+ // needed.
+ bool nearTradingFloor(unsigned player) const {
+  if(player>=4 || area!=AreaId::Market) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kTradingFloorX,dz=p.z-kTradingFloorZ;
+  return dx*dx+dz*dz<=4.f;
+ }
  // The Archivist Chick's downtown library stacks (Fourteen Seals M9):
  // Kelley Square only, radius 2, at (3,-3) on the square's north-east
  // side, toward the downtown library. The library itself is not a
@@ -672,7 +691,7 @@ inline bool validWorld(const DistrictWorld& w) {
  if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding) return false;
  return true;
 }
-inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false,bool portlandLiberated=false,bool commonLiberated=false,bool titanLiberated=false,bool truffleLiberated=false,bool kelleyLiberated=false,bool brothWalkerActive=false,bool missRamenEnterable=false,bool goldenRematchAvailable=false,bool goldenDefeated=false,bool convergenceAvailable=false,bool convergenceComplete=false,bool bettysEnterable=false,unsigned eggsFound=0,bool susanoGateOpen=false,bool susanoDefeated=false,bool railLiberated=false,bool brineLiberated=false,bool chalkLiberated=false,bool latticeLiberated=false,bool blizzardLiberated=false,bool orchardLiberated=false,bool chimneyLiberated=false,bool bellLiberated=false,bool archiveLiberated=false) {
+inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false,bool portlandLiberated=false,bool commonLiberated=false,bool titanLiberated=false,bool truffleLiberated=false,bool kelleyLiberated=false,bool brothWalkerActive=false,bool missRamenEnterable=false,bool goldenRematchAvailable=false,bool goldenDefeated=false,bool convergenceAvailable=false,bool convergenceComplete=false,bool bettysEnterable=false,unsigned eggsFound=0,bool susanoGateOpen=false,bool susanoDefeated=false,bool railLiberated=false,bool brineLiberated=false,bool chalkLiberated=false,bool latticeLiberated=false,bool blizzardLiberated=false,bool orchardLiberated=false,bool chimneyLiberated=false,bool bellLiberated=false,bool archiveLiberated=false,bool brokerLiberated=false) {
  if(!w.exploring) return "Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk after a fight; opening/combat cannot be skipped.";
  std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\nHand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\nLandmarks:\n";
  for(const auto& l:kWorldLandmarks) text+=std::string(" ")+l.name+" - "+l.blurb+"\n";
@@ -683,7 +702,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(def.east!=AreaId::Count) text+=std::string("East gate (right, cyan): ")+kAreas[static_cast<std::size_t>(def.east)].name+".\n";
   if(def.south!=AreaId::Count) text+=std::string("South gate (bottom, amber): ")+kAreas[static_cast<std::size_t>(def.south)].name+" via "+def.southStreet+".\n";
   if(def.north!=AreaId::Count) text+=std::string("North gate (top, amber): ")+kAreas[static_cast<std::size_t>(def.north)].name+" via "+def.northStreet+".\n";
-  if(w.area==AreaId::Market) text+="Square / RAMEN COUNTER: return to restaurant.\n";
+  if(w.area==AreaId::Market) { text+="Square / RAMEN COUNTER: return to restaurant.\n"; text+=brokerLiberated?"Trading floor (south-east): quiet now. The Broth Broker is beaten and the chart is still.\n":"Trading floor (south-east): the Broth Broker sells broth futures on the trading floor here. Square to challenge it.\n"; }
   if(w.area==AreaId::Market) {
    if(goldenDefeated) text+="The Golden Chicken is beaten, but it returns for a rematch. Square to challenge it again.\n";
    else if(goldenRematchAvailable) text+="The Golden Chicken has returned to the Market. All fourteen seals are collected. Square to challenge it for the final rematch.\n";

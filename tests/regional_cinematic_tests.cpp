@@ -28,7 +28,7 @@ int main() {
  // --- The registry: nine defs, four timelines, every regional boss has an intro ---
  {
   require(validCinematicRegistry(),"the cinematic registry validates with the regional intros");
-  require(kCinematicDefs.size()==19,"the registry holds nineteen cinematics");
+  require(kCinematicDefs.size()==20,"the registry holds twenty cinematics");
   require(kCameraTimelines.size()==4,"the registry holds four camera timelines");
   require(regionalIntroDef(BossId::KettleWarden)!=nullptr && std::string(regionalIntroDef(BossId::KettleWarden)->id)=="kettle_warden_intro","the Kettle Warden has an intro def");
   require(regionalIntroDef(BossId::CensusHen)!=nullptr && std::string(regionalIntroDef(BossId::CensusHen)->id)=="census_hen_intro","the Census Hen has an intro def");

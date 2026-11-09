@@ -68,7 +68,7 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChimneyRoosterEncounter,BellringerEncounter,ArchivistChickEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChimneyRoosterEncounter,BellringerEncounter,ArchivistChickEncounter,BrothBrokerEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
@@ -81,6 +81,7 @@ struct RegionalFight {
  RegionalFight(ChimneyRoosterEncounter e) : enc(std::move(e)) {}
  RegionalFight(BellringerEncounter e) : enc(std::move(e)) {}
  RegionalFight(ArchivistChickEncounter e) : enc(std::move(e)) {}
+ RegionalFight(BrothBrokerEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -317,6 +318,7 @@ struct Session {
   else if(id==BossId::ChimneyRooster) regional.emplace(ChimneyRoosterEncounter{id,700,350,presence});
   else if(id==BossId::Bellringer) regional.emplace(BellringerEncounter{id,750,350,presence});
   else if(id==BossId::ArchivistChick) regional.emplace(ArchivistChickEncounter{id,800,350,presence});
+  else if(id==BossId::BrothBroker) regional.emplace(BrothBrokerEncounter{id,850,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -1558,6 +1560,22 @@ struct Session {
     if(world.area==AreaId::KelleySquare && world.nearLibraryStacks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].defeated) {
      if(startRegionalFight(BossId::ArchivistChick,presence)) {
       ambientText="The Archivist Chick does not look up. \"I have read your last three moves. Change your pattern.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Broth Broker (Fourteen Seals M10): Square at the trading
+    // floor on the Market's south-east side (5,3) challenges the
+    // Broker. The trading floor is a trading floor on Shrewsbury
+    // Street, a short walk east from the Market; Shrewsbury Street
+    // itself is not a modeled area, so the trigger sits on the Market's
+    // south-east side to make that walk legible. The counter sits 7.77
+    // away, the east gate to Canal 3.35 away, and the west gate to
+    // Portland Street 11.40 away, so no landmark, plaque, or gate
+    // conflict exists. After the Broker is beaten the chart is still.
+    if(world.area==AreaId::Market && world.nearTradingFloor(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) {
+     if(startRegionalFight(BossId::BrothBroker,presence)) {
+      ambientText="The Broth Broker drums his belly. \"Broth futures, priced on nothing. A temporary correction, I assure you.\"";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

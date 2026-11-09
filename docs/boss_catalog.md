@@ -2,8 +2,8 @@
 
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
-M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), M7 (Chimney Rooster), M8 (Bellringer), and M9 (Archivist Chick) are implemented and host-tested;
-M10+ are registry-only. Nothing here
+M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), M7 (Chimney Rooster), M8 (Bellringer), M9 (Archivist Chick), and M10 (Broth Broker) are implemented and host-tested;
+M11+ are registry-only. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -770,6 +770,83 @@ closed and the stacks are quiet, for now.
 - The encounter is the standard regional wrapper (800+350/player);
   victory records defeat + library stacks liberation + reward + the
   archive seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
+
+## The Broth Broker (Fourteen Seals M10; gameplay/bosses/broth_broker.h, gameplay/boss_encounter.h)
+
+Thirteenth regional boss, the Shrewsbury Street trading floor on the
+Market's south-east side, a short walk east to Shrewsbury Street. A
+bake-danuki of a chicken: the supernatural form of the tanuki, Japan's
+raccoon dog (a canid, not a raccoon or a badger), a shapeshifter
+recorded as early as the 8th-century Nihon Shoki, famous for disguises,
+belly-drumming, and tricks played purely for amusement. One grateful
+tanuki even became a magic tea kettle. Ramen Time's Broker sells the
+same trick at scale: broth futures, priced on nothing. The market
+manipulation is a performance (the Broker's crashing chart is a tanuki
+illusion); the belly-drum is a telegraph sound; the "temporary
+correction" line is classic tanuki bluster. The dishonesty belongs to
+this one fictional chicken, not to Japanese people or businesses
+(tanuki are individuals with local names and cults, not a people). The
+Broker NEVER permanently steals equipment: no attack removes a bowl, a
+technique, or an ingredient. State machine: Approach (60 ticks, walks
+toward the nearest player at 0.03/tick) -> Telegraph -> Execute ->
+Recovery -> Approach. Attack selection is weighted and contextual
+(near: Margin Call 4; far: Volatility Halt 4, Liquidity Crisis 3) with
+no immediate repeat. Registry timings: margin 45/120/45, halt 30/120/30,
+crisis 60/120/45. HP 850 solo, +350 per extra player (the ladder
+continues 400/450/500/550/550/600/600/650/650/700/750/800/850).
+
+- Margin Call: the Broker calls in a margin (a margin zone, a circle,
+  radius 2) at the target's position. At execute tick 45 the margin
+  call discharges (15 damage, once). Counterplay: step out of the
+  margin zone (pay the margin by moving).
+- Volatility Halt: the Broker halts trading (a halt zone, a circle,
+  radius 2.5) at the target's position. At execute tick 45 the halt
+  discharges (0 damage) and STUNS anyone inside (the encounter's stun;
+  the player cannot act for 27 or 45 ticks, scaled by their build).
+  The player takes no damage but is halted. Counterplay: step out of
+  the halt zone.
+- Liquidity Crisis: the Broker faces a liquidity crisis (a crisis zone,
+  a circle, radius 3) at the target's position. At execute tick 45 the
+  crisis discharges (0 damage) and shoves anyone inside along the
+  Broker's direction by 4 (the encounter's grab). The player takes no
+  damage but is liquidated (displaced). Counterplay: step out of the
+  crisis zone.
+
+Folklore: the bake-danuki is the supernatural form of the tanuki,
+Japan's raccoon dog (a canid, not a raccoon or badger), a shapeshifter
+recorded as early as the 8th-century Nihon Shoki, famous for disguises,
+belly-drumming, and tricks played purely for amusement. One grateful
+tanuki even became a magic tea kettle. The "eight disguises" saying is
+folk wisdom, not a count. The oversized-scrotum imagery is Edo-period
+art with a goldsmithing origin (pelts used to hammer gold leaf); it is
+left entirely out of the game. Kachi-kachi Yama's cruelty is not
+imported. Do not call tanuki raccoons or badgers. Intro line: "The
+Broth Broker drums his belly. \"Broth futures, priced on nothing. A
+temporary correction, I assure you.\"" Victory: the chart is still and
+the trading floor is quiet, for now.
+
+## M10 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Shrewsbury Street is not a modeled area. The trading floor is a
+  trading floor on Shrewsbury Street, reached by a short walk east from
+  the Market, so the trigger sits on the Market's south-east side at
+  (5, 3) (`kTradingFloorX/Z`, `DistrictWorld::nearTradingFloor`,
+  radius 2, Square-only), toward Shrewsbury Street. The counter sits
+  7.77 away, the east gate to Canal 3.35 away, and the west gate to
+  Portland Street 11.40 away, so no landmark, plaque, or gate conflict
+  exists and no gate guard is needed. Square there starts the fight; the
+  branch routes in the exploration interact loop. After the Broker is
+  beaten the chart is still and the trigger does not re-arm.
+- `worldText` takes an optional `brokerLiberated` flag; the JNI call in
+  native.cpp passes the Broth Broker defeated state, so the Market names
+  the trading floor challenge until liberation. `bossMapArea` maps the
+  Broker to the Market. The intro def is `broth_broker_intro`
+  (regional entrance, group Dodge 60 ticks, non-lethal, display title
+  "THE BROTH BROKER SELLS THE FUTURE"). kCinematicDefs grows 19 to 20.
+- The encounter is the standard regional wrapper (850+350/player);
+  victory records defeat + trading floor liberation + reward + the
+  broker seal + 100 XP per present player, and the regional revive and
   Domain/revive input priority from M1 apply unchanged.
 
 ## M1 (Fourteen Seals): world integration, revive, and the Domain/revive input priority
