@@ -77,7 +77,8 @@ the header wins and this doc is stale.
   not Tamari/Dark duplicates.
 - **Chicken rule:** no side quest invents new enforcement. Chickens enforce
   four or more ajitama on a single bowl, nothing else. No duplicate Golden
-  Chickens. Domain Expansion stays LOCKED (see DECISION-LOG / directive).
+  Chickens. Domain Expansion was unlocked by Boss on 2026-11-07 via Ramen
+  Convergence (M10), the only Domain unlock call site.
 
 ## Achievements (8)
 

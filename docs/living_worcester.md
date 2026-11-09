@@ -271,6 +271,6 @@ HOST_BENCH_CHECKSUM=2740 (unchanged from the comedy M1 world baseline).
   are documented, not implemented.
 - A RegionalBossEncounter has no teammate revive yet.
 - Stockfish 15 is still not implemented.
-- Domain Expansion stays LOCKED pending Boss's explicit override
-  confirmation. The charge rules are implemented and tested; the unlock is
-  gated off in code.
+- Domain Expansion was UNLOCKED by Boss on 2026-11-07. The unlock proceeds
+  via Ramen Convergence (M10), the only Domain unlock call site; the
+  charge rules are implemented and tested.

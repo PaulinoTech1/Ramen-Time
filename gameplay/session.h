@@ -15,6 +15,7 @@
 #include "loadouts.h"
 #include "mastery.h"
 #include "pressure_challenge.h"
+#include "cooking.h"
 #include "bowl_builder.h"
 #include "world_clock.h"
 #include "stuggle_brother.h"
@@ -656,6 +657,11 @@ struct Session {
  // at the counter, so it does not reopen on the very next frame. Cleared
  // when the player leaves the counter; returning to the counter reopens it.
  bool pressureChallengeClosedAtCounter{};
+ // MAKE WORCESTER PLAYABLE Phase 1: the cooking modal, opened from the
+ // counter's Cook action. The modal consumes the frame like the Bowl
+ // Builder and the pressure challenge; its persistent state is the
+ // RTCOOK record (see grantCookingRewards).
+ Cooking cooking{};
  void applyBuilds() { for(unsigned i=0;i<4;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); }
  // Drain the arena's accumulated mastery XP grants into this Session's
  // mastery state, then re-apply builds if any tier changed (a tier-up
@@ -704,16 +710,18 @@ struct Session {
  // is learned (the "Learned from a chef" set plus the level-gated ones), and
  // reaching level 20 grants the Advanced culinary challenge set (Double Soup
  // ingredient and Master Chef Bowl). Noodle ingredients are learned by level
- // (Thin Alkaline 10, Thick Wavy 15, High-Hydration 20, Firm 25). Grants
- // are idempotent (owned bitmasks), so re-granting on a later victory is a
- // no-op.
+ // (Thin Alkaline 10, Thick Wavy 15, High-Hydration 20, Firm 25), and so
+ // are four of the five broth foundations (Paitan 10, Tonkotsu 15, Chicken
+ // 20, Vegetable 25); Chintan is the cooking lesson at the counter, not a
+ // level grant. Grants are idempotent (owned bitmasks), so re-granting on a
+ // later victory is a no-op.
  void grantLevelRewards(unsigned player,int level) {
   auto& l=loadouts[player];
   for(const auto& t:kTechniques) if(level>=t.minLevel) grantTechnique(l,t.id);
-  if(level>=10) grantIngredient(l,"thin_alkaline_noodles");
-  if(level>=15) grantIngredient(l,"thick_wavy_noodles");
-  if(level>=20) { grantIngredient(l,"double_soup"); grantBowl(l,"master_chef"); grantIngredient(l,"high_hydration_noodles"); }
-  if(level>=25) grantIngredient(l,"firm_low_hydration_noodles");
+  if(level>=10) { grantIngredient(l,"thin_alkaline_noodles"); grantIngredient(l,"paitan_broth"); }
+  if(level>=15) { grantIngredient(l,"thick_wavy_noodles"); grantIngredient(l,"tonkotsu_broth"); }
+  if(level>=20) { grantIngredient(l,"double_soup"); grantBowl(l,"master_chef"); grantIngredient(l,"high_hydration_noodles"); grantIngredient(l,"chicken_broth"); }
+  if(level>=25) { grantIngredient(l,"firm_low_hydration_noodles"); grantIngredient(l,"vegetable_broth"); }
  }
  // Restore helpers for the RTLEVEL / RTLOADOUT / RTMASTERY records. Loadouts
  // validate against the current levels, so restore levels before loadouts.
@@ -974,7 +982,7 @@ struct Session {
  // one day (campaign.h restAtCounter); a new day restores the Domain
  // charge when unlocked. On any guard failure nothing moves.
  bool restUntilMorning() {
-  const bool modalOpen=progress.shopOpen || builder.open || challenge.open || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
+  const bool modalOpen=progress.shopOpen || builder.open || challenge.open || cooking.open || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
   const bool inBossEncounter=regional.has_value() || !encounterEnded();
   return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
  }
@@ -1062,6 +1070,28 @@ struct Session {
   if(changed) applyBuilds();
   syncTechnocopiaMemory();
  }
+ // Cooking rewards (MAKE WORCESTER PLAYABLE Phase 1): called exactly once
+ // per finished bowl, on the frame step() returns Completed. The first
+ // bowl with a broth foundation pays 25 XP once per broth (the RTCOOK
+ // mask makes the grant idempotent across saves and restores); a bowl
+ // finished with the house Chintan lesson grants Chintan to all four
+ // loadouts. Bowls cooked and the best score persist in RTCOOK.
+ void grantCookingRewards(unsigned presence) {
+  const int broth=cooking.completedBroth;
+  if(broth<0 || broth>=static_cast<int>(kIngredients.size())) return;
+  const std::string id=kIngredients[static_cast<std::size_t>(broth)].id;
+  const int bit=cookingBrothBit(id);
+  bool firstForBroth=false;
+  if(bit>=0 && (cooking.firstCookedMask&(1<<bit))==0) { cooking.firstCookedMask|=(1<<bit); firstForBroth=true; }
+  if(!cooking.firstBowlDone) cooking.firstBowlDone=true;
+  if(cooking.completedWasHouseLesson) for(auto& l:loadouts) grantIngredient(l,"chintan_broth");
+  cooking.bowlsCooked=std::min(100000,cooking.bowlsCooked+1);
+  cooking.bestScore=std::max(cooking.bestScore,cooking.evaluation.overall);
+  if(firstForBroth) awardXp(presence,kCookingFirstBowlXp,false);
+  cooking.completedBroth=-1; cooking.completedWasHouseLesson=false;
+ }
+ void beginCookingRestore() { cooking=Cooking{}; }
+ bool restoreCooking(const std::string& text) { Cooking c; if(!loadCooking(text,c)) return false; cooking=c; return true; }
  // The maximum player level (for the Stuggle Brother's high-level line and
  // other level-gated ambient content).
  int maxPlayerLevel() const { int m=1; for(const auto& c:levels) m=std::max(m,c.level); return m; }
@@ -1099,6 +1129,16 @@ struct Session {
    const bool success=challenge.step(in,presence);
    if(success) { grantStoryLoadoutRewards(7); pressureChallengePending=false; pressureChallengeClosedAtCounter=false; applyBuilds(); meal.requireRelease(); }
    else if(!challenge.open) { pressureChallengeClosedAtCounter=true; meal.requireRelease(); }
+   return;
+  }
+  if(cooking.open) {
+   // MAKE WORCESTER PLAYABLE Phase 1: the cooking modal consumes the
+   // frame like the Bowl Builder. Completing a bowl grants the one-time
+   // first-bowl rewards; closing with dodge abandons the bowl and grants
+   // nothing. The counter stays open underneath.
+   const auto outcome=cooking.step(in,presence);
+   if(outcome==CookingOutcome::Completed) { grantCookingRewards(presence); applyBuilds(); meal.requireRelease(); }
+   else if(outcome==CookingOutcome::Closed) { meal.requireRelease(); }
    return;
   }
   if(regional.has_value()) { stepRegionalFight(in,presence); return; } // a regional boss fight consumes the frame
@@ -1530,6 +1570,7 @@ struct Session {
    const auto action=meal.step(in,presence);
    if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
    if(action==CounterAction::FightAgain) startHungryFight(presence);
+   if(action==CounterAction::Cook) cooking.openCooking(loadouts,presence);
    return;
   }
   if(encounterEnded()) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].collect && !in[i].cancel) { openCounter(); return; }

@@ -89,7 +89,11 @@ int main() {
  require(activeSynergies({"shoyu_tare"}).empty(),"a single ingredient activates no synergy");
  require(activeSynergies({"shoyu_tare","black_garlic_mayu","chili_oil"})==std::vector<std::string>({"dark_tare","smoked_inferno"}),"three ingredients activate Dark Tare and Smoked Inferno in registry order");
  require(activeSynergies({"shoyu_tare","shoyu_tare","black_garlic_mayu"}).size()==1,"duplicate ingredients count once: Dark Tare activates once");
- require(activeSynergies({"double_soup","shoyu_tare","black_garlic_mayu","chashu"})==std::vector<std::string>({"dark_tare","rich_foundation","midnight_tonkotsu","perfect_bowl"}),"the four Perfect Bowl ingredients also activate Dark Tare, Rich Foundation, and Midnight Tonkotsu");
+ require(activeSynergies({"double_soup","shoyu_tare","black_garlic_mayu","chashu"})==std::vector<std::string>({"dark_tare","midnight_tonkotsu","perfect_bowl"}),"the four Perfect Bowl ingredients activate Dark Tare and Midnight Tonkotsu, but Rich Foundation now needs Paitan, not Double Soup");
+ require(activeSynergies({"shio_tare","double_soup"}).empty(),"Shio Tare + Double Soup no longer activates Crystal Broth: it needs Chintan");
+ require(activeSynergies({"shio_tare","chintan_broth"})==std::vector<std::string>{"crystal_broth"},"Shio Tare + Chintan Broth activates Crystal Broth");
+ require(activeSynergies({"paitan_broth","chashu"})==std::vector<std::string>{"rich_foundation"},"Paitan Broth + Chashu activates Rich Foundation");
+ require(activeSynergies({"shoyu_tare","scallion_oil"})==std::vector<std::string>{"thundering_shoyu"},"Shoyu Tare + Scallion Oil activates Thundering Shoyu without Double Soup");
  // computeBuild: the level-1 baseline.
  CharacterLevel one=atLevel(1);
  BuildModifiers base=computeBuild(one,Loadout{});
@@ -143,7 +147,7 @@ int main() {
  Loadout noPerfect{"legendary_worcester",{"double_soup","shoyu_tare","black_garlic_mayu","nori"},{}};
  BuildModifiers withPerfect=computeBuild(one,perfect);
  BuildModifiers withoutPerfect=computeBuild(one,noPerfect);
- require(withPerfect.maxHealth==128,"Perfect Bowl: +2 Vitality (108) + Legendary bowl (10) + Rich Foundation (10) = 128");
+ require(withPerfect.maxHealth==118,"Perfect Bowl: +2 Vitality (108) + Legendary bowl (10) = 118; Rich Foundation needs Paitan Broth + Chashu, so it does not fire on Double Soup");
  require(withoutPerfect.maxHealth==110,"without the fourth Perfect Bowl ingredient, max health is 100 + Legendary 10");
  require(withPerfect.eggDamagePercent==114,"Perfect Bowl: +2 Strength (+4%) and Shoyu Tare (+10%) = 114%");
  require(withoutPerfect.eggDamagePercent==110,"without Perfect Bowl, egg damage is 100 + Shoyu Tare 10%");
@@ -238,7 +242,7 @@ int main() {
  require(leg.eggSpeedPercent==114,"all 8 legendary-bowl ingredients count: +2 Precision from Perfect Bowl (+4%) and Narutomaki (+10%)");
  require(leg.walkPercent==109,"all 8 legendary-bowl ingredients count: +2 Agility from Perfect Bowl (+4%) and Wood Ear Mushrooms (+5%)");
  require(leg.dodgeCooldownPercent==86,"all 8 legendary-bowl ingredients count: +2 Agility from Perfect Bowl (-4%) and Nori (-10%)");
- require(leg.maxHealth==128,"the level-50 legendary loadout with Perfect Bowl has 128 max health at Vitality 0");
+ require(leg.maxHealth==118,"the level-50 legendary loadout with Perfect Bowl has 118 max health at Vitality 0 (+2 Vitality from Perfect Bowl, +10 Legendary bowl; Rich Foundation needs Paitan Broth)");
  std::cout<<"culinary checks="<<checks<<" PASS\n";
  return 0;
 }

@@ -107,7 +107,7 @@ int main() {
   press(s,0); require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==13 && s.meal.diners[0].last==MealResult::Ordered,"P1 orders ajitama via Cross");
   moveCursor(s,1,1); auto fire=idle(); fire[1].fire=true; tick(s,fire); tick(s,idle()); require(s.meal.diners[1].tray[1]==1 && s.meal.diners[1].tickets==10,"P2 orders shoyu via R1");
   moveCursor(s,1,ramen::kFoodCount+1); press(s,1); require(s.meal.diners[1].fullness==75 && s.meal.diners[1].tray[1]==0,"P2 eats shoyu");
-  nav(s,2,-1.f); require(s.meal.diners[2].cursor==ramen::kActionLeave,"cursor wraps upward to Leave");
+  nav(s,2,-1.f); require(s.meal.diners[2].cursor==ramen::kActionCook,"cursor wraps upward to Cook (the last counter action)");
   // Absent, disconnected and cancelling players cannot act.
   { auto a=idle(); a[3].interact=true; tick(s,a,0b0111); tick(s,idle(),0b0111); auto dc=idle(); dc[2].connected=false; dc[2].interact=true; tick(s,dc); tick(s,idle()); auto c=idle(); c[2].cancel=true; c[2].interact=true; tick(s,c); tick(s,idle());
     require(s.meal.counterOpen && s.meal.diners[3].trayCount()==0,"absent/disconnected/cancel inputs ignored"); }
@@ -148,7 +148,7 @@ int main() {
   std::uint32_t seed=987654321u; auto next=[&seed]() { seed=seed*1664525u+1013904223u; return seed>>8; };
   ramen::Session s; finishOpening(s); int opens=0,fights=0,orders=0,eats=0;
   for(int t=0;t<200000;t++) {
-   Inputs in{}; for(auto& i:in) { const auto r=next(); i.connected=(r&1)!=0; i.interact=(r&6)==6; i.fire=(r&24)==24; i.cancel=(r&224)==224; i.collect=(r&768)==768; i.z=static_cast<float>(static_cast<int>(r>>10)%3-1); i.x=static_cast<float>(static_cast<int>(r>>12)%3-1); }
+   Inputs in{}; for(auto& i:in) { const auto r=next(); i.connected=(r&1)!=0; i.interact=(r&6)==6; i.fire=(r&24)==24; i.cancel=(r&224)==224; i.collect=(r&768)==768; i.dodge=(r&114688)==114688; i.z=static_cast<float>(static_cast<int>(r>>10)%3-1); i.x=static_cast<float>(static_cast<int>(r>>12)%3-1); }
    const auto presence=next()&15u; const bool wasOpen=s.meal.counterOpen; int trays=0; for(const auto& d:s.meal.diners) trays+=d.trayCount();
    if(t%3000==0 && !s.meal.counterOpen) { s.arena.targetHealth=0; s.arena.poltriumphDefeated=true; s.arena.boss.defeat(); }
    tick(s,in,presence);

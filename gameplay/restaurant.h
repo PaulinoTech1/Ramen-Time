@@ -32,11 +32,11 @@ inline constexpr std::array<FoodItem,kFoodCount> kMenu{{
  {"Barley Tea","cold roasted barley tea",1,3},
 }};
 inline constexpr const char* kCounterName="STEAM LANTERN RAMEN COUNTER"; // invented game restaurant
-// Cursor actions per player: 0..4 order item, 5..9 eat item, 10 fight again, 11 leave.
-inline constexpr int kCounterActions=2*kFoodCount+2;
-inline constexpr int kActionFightAgain=2*kFoodCount,kActionLeave=2*kFoodCount+1;
+// Cursor actions per player: 0..4 order item, 5..9 eat item, 10 fight again, 11 leave, 12 cook a bowl.
+inline constexpr int kCounterActions=2*kFoodCount+3;
+inline constexpr int kActionFightAgain=2*kFoodCount,kActionLeave=2*kFoodCount+1,kActionCook=2*kFoodCount+2;
 enum class MealResult { None, Ordered, NoTickets, TrayFull, Ate, TooFull, NothingToEat, BadItem };
-enum class CounterAction { None, Leave, FightAgain };
+enum class CounterAction { None, Leave, FightAgain, Cook };
 enum class HungerTier { Starving, Peckish, Satisfied, Full };
 struct FightStart { int health; int eggs; };
 
@@ -94,6 +94,7 @@ struct Restaurant {
   auto& d=diners[static_cast<std::size_t>(player)];
   if(action==kActionFightAgain) { out=CounterAction::FightAgain; return MealResult::None; }
   if(action==kActionLeave) { out=CounterAction::Leave; return MealResult::None; }
+  if(action==kActionCook) { out=CounterAction::Cook; return MealResult::None; }
   const int item=action%kFoodCount; d.lastItem=item;
   d.last=action<kFoodCount?order(d,item):eat(d,item); return d.last;
  }
@@ -113,7 +114,10 @@ struct Restaurant {
    navHeld[i]=std::abs(z)>.3f;
    if(edge && openTicks>=kCounterMinTicks && result==CounterAction::None) { CounterAction a=CounterAction::None; act(static_cast<int>(i),d.cursor,a); result=a; }
   }
-  if(result!=CounterAction::None) counterOpen=false;
+  // Leave and Fight Again close the counter. Cook does not: the cooking
+  // modal sits on top of the open counter, like the customer story and
+  // the cat menu, and the counter is still there when it closes.
+  if(result==CounterAction::Leave || result==CounterAction::FightAgain) counterOpen=false;
   return result;
  }
 };
@@ -121,6 +125,7 @@ struct Restaurant {
 inline std::string actionLabel(const Diner& d,int action) {
  if(action==kActionFightAgain) return "Challenge the Golden Chicken again (hunger sets your start)";
  if(action==kActionLeave) return "Leave the counter";
+ if(action==kActionCook) return "Cook a bowl at the counter (the cook shows you how)";
  const auto& f=kMenu[static_cast<std::size_t>(action%kFoodCount)];
  if(action<kFoodCount) return std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")";
  return std::string("Eat ")+f.name+" (have "+std::to_string(d.tray[static_cast<std::size_t>(action%kFoodCount)])+")";

@@ -1195,3 +1195,28 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_pressureChallengeText(JNIEnv* env,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::pressureChallengeText(session.challenge); return env->NewStringUTF(text.c_str());
 }
+// Cooking at the Steam Lantern counter (MAKE WORCESTER PLAYABLE Phase 1;
+// UNVERIFIED on device: JNI methods exist, but no Java call site has run
+// on the Pixel yet; the C++ modal is host-verified). The modal opens from
+// the counter's Cook action, not from a Java button, so there is no
+// openCooking JNI: the counter step opens it.
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_cookingStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.cooking.open?1:0; }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cookingText(JNIEnv* env,jobject,jint presence) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::cookingText(session.cooking,static_cast<unsigned>(presence)&15u); return env->NewStringUTF(text.c_str());
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginCookingRestore(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); session.beginCookingRestore();
+}
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveCooking(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::saveCooking(session.cooking); }
+ jbyteArray data=env->NewByteArray(static_cast<jsize>(text.size()));
+ if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data()));
+ return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreCooking(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data) return false;
+ const jsize size=env->GetArrayLength(data); if(size<=0 || size>1024) return false;
+ std::string text(static_cast<std::size_t>(size),'\0'); env->GetByteArrayRegion(data,0,size,reinterpret_cast<jbyte*>(text.data()));
+ if(env->ExceptionCheck()) return false;
+ std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreCooking(text);
+}

@@ -38,12 +38,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile byte[] restoredFight,restoredOpening;
  private volatile boolean replayOpening,inOpening=true;
  // Phase 9 ramen counter: food tray + hunger, separate RTMEAL 1 record (Bundle/prefs key "meal").
- private volatile byte[] restoredMeal,restoredStory,restoredCat,restoredWeather,restoredWorld,restoredWinter,restoredFortune,restoredChats,restoredQuests,restoredHospital;
+ private volatile byte[] restoredMeal,restoredStory,restoredCat,restoredWeather,restoredCooking,restoredWorld,restoredWinter,restoredFortune,restoredChats,restoredQuests,restoredHospital;
  private volatile byte[] restoredProgress;
  private volatile byte[] restoredLevels,restoredLoadouts,restoredMastery;
  private volatile byte[] restoredClock,restoredStuggle,restoredTurtle,restoredMissRamen,restoredMissInterior,restoredTotalityWall,restoredWorcesterCommon,restoredUnionStation,restoredMechanicsHall,restoredHistoricalEasterEggs,restoredHistoricalMap,restoredBlackstoneCanal,restoredBancroftTower,restoredGreenHillPark,restoredAntiquarianSociety,restoredBettysExterior,restoredBettysInterior,restoredConvergence,restoredSouthbridgeNpcs,restoredHistoricalNpcs,restoredBrothWalkers,restoredNpcs,restoredNpcMemory,restoredTechnocopia,restoredBoss,restoredDomain;
  private volatile boolean openSoyRequested,inSoy;
- private volatile boolean openBowlBuilderRequested,inBuilder,inChallenge;
+ private volatile boolean openBowlBuilderRequested,inBuilder,inChallenge,inCooking;
  private native void beginProgressRestore();
  private native byte[] saveProgress();
  private native boolean restoreProgress(byte[] record);
@@ -140,6 +140,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String bowlBuilderText(int players);
  private native int pressureChallengeStatus();
  private native String pressureChallengeText();
+ private native int cookingStatus();
+ private native String cookingText(int players);
+ private native byte[] saveCooking();
+ private native void beginCookingRestore();
+ private native boolean restoreCooking(byte[] data);
  private native int progressStatus();
  private native String progressText(int players);
  private int lastProgressRevision,lastRunResult;
@@ -336,6 +341,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(restoredWeather==null) {
    try { String text=checkpoint.getString("weather",null); if(text!=null) restoredWeather=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
    catch(IllegalArgumentException ignored) { restoredWeather=null; }
+  }
+  restoredCooking=saved!=null?saved.getByteArray("cooking"):null;
+  if(restoredCooking==null) {
+   try { String text=checkpoint.getString("cooking",null); if(text!=null) restoredCooking=android.util.Base64.decode(text,android.util.Base64.NO_WRAP); }
+   catch(IllegalArgumentException ignored) { restoredCooking=null; }
   }
   restoredWorld=saved!=null?saved.getByteArray("world"):null;
   if(restoredWorld==null) {
@@ -749,6 +759,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(restoredCat!=null && !restoreCat(restoredCat)) android.util.Log.w("RamenTime","Cat record rejected; using defaults");
    beginWeatherRestore();
    if(restoredWeather!=null && !restoreWeather(restoredWeather)) android.util.Log.w("RamenTime","Weather record rejected; using clear defaults");
+   beginCookingRestore();
+   if(restoredCooking!=null && !restoreCooking(restoredCooking)) android.util.Log.w("RamenTime","Cooking record rejected; using defaults");
    beginWorldRestore();
    if(restoredWorld!=null && !restoreWorld(restoredWorld)) android.util.Log.w("RamenTime","World record rejected; using Market defaults");
    beginWinterRestore();
@@ -761,7 +773,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    beginFortuneRestore(); // ALWAYS arm the main-story gate, including missing/corrupt/older records.
    if(restoredFortune!=null && !restoreFortune(restoredFortune)) android.util.Log.w("RamenTime","Fortune record rejected; mandatory reading remains pending");
    restoredFortune=null;
-   restoredFight=null; restoredOpening=null; restoredMeal=null; restoredStory=null; restoredCat=null; restoredWeather=null; restoredWorld=null; restoredWinter=null; resetRequested=false;
+   restoredFight=null; restoredOpening=null; restoredMeal=null; restoredStory=null; restoredCat=null; restoredWeather=null; restoredCooking=null; restoredWorld=null; restoredWinter=null; resetRequested=false;
   }
   inFortune=fortuneActive();
   if(!ready) runOnUiThread(()->hud.setText("Native renderer initialization FAILED"));
@@ -826,6 +838,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int progress=progressStatus(); inSoy=(progress&4)!=0;
   inBuilder=bowlBuilderStatus()!=0;
   inChallenge=pressureChallengeStatus()!=0;
+  inCooking=cookingStatus()!=0;
   if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<4;p++) if((participants&(1<<p))!=0) controllers.feedback.play(p,Feedback.Event.BossDefeated); }); }
   lastRunResult=progress&3;
   if(progress/8!=lastProgressRevision) { persistFight(); lastProgressRevision=progress/8; hudDirty=true; }
@@ -845,6 +858,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(musicScene!=lastMusicScene) { lastMusicScene=musicScene; runOnUiThread(()->{ if(music!=null) { if(musicScene==2) music.silence(); else music.scene(musicScene==1); } }); }
   if(inChallenge) {
    if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | PERFECT PRESSURE\n"+pressureChallengeText(); runOnUiThread(()->showHud(label)); }
+  }
+  else if(inCooking) {
+   if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | COOKING\n"+cookingText(mask); runOnUiThread(()->showHud(label)); }
   }
   else if(inBuilder) {
    if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | BOWL BUILDER\n"+bowlBuilderText(mask); runOnUiThread(()->showHud(label)); }
@@ -952,6 +968,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(restoredWeather!=null) return restoredWeather;
   return resetRequested?null:saveWeather();
  }
+ private byte[] captureCooking() {
+  if(restoredCooking!=null) return restoredCooking;
+  return resetRequested?null:saveCooking();
+ }
  private byte[] captureWorld() {
   if(restoredWorld!=null) return restoredWorld;
   return resetRequested?null:saveWorld();
@@ -989,6 +1009,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   byte[] story=captureStory(); if(story!=null) editor.putString("story",android.util.Base64.encodeToString(story,android.util.Base64.NO_WRAP));
   byte[] cat=captureCat(); if(cat!=null) editor.putString("cat",android.util.Base64.encodeToString(cat,android.util.Base64.NO_WRAP));
   byte[] weather=captureWeather(); if(weather!=null) editor.putString("weather",android.util.Base64.encodeToString(weather,android.util.Base64.NO_WRAP));
+  byte[] cooking=captureCooking(); if(cooking!=null) editor.putString("cooking",android.util.Base64.encodeToString(cooking,android.util.Base64.NO_WRAP));
   byte[] world=captureWorld(); if(world!=null) editor.putString("world",android.util.Base64.encodeToString(world,android.util.Base64.NO_WRAP));
   byte[] winter=captureWinter(); if(winter!=null) editor.putString("winter",android.util.Base64.encodeToString(winter,android.util.Base64.NO_WRAP));
   byte[] chats=captureChats(); if(chats!=null) editor.putString("chats",android.util.Base64.encodeToString(chats,android.util.Base64.NO_WRAP));
@@ -1023,5 +1044,5 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override protected void onPause() { if(music!=null) music.active(false); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); persistFight(); } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(music!=null) music.close(); super.onDestroy(); }
- @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels()); out.putByteArray("loadouts",restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts()); out.putByteArray("mastery",restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery()); out.putByteArray("clock",restoredClock!=null?restoredClock:resetRequested?null:saveClock()); out.putByteArray("stuggle",restoredStuggle!=null?restoredStuggle:resetRequested?null:saveStuggle()); out.putByteArray("turtle",restoredTurtle!=null?restoredTurtle:resetRequested?null:saveTurtle()); out.putByteArray("missRamen",restoredMissRamen!=null?restoredMissRamen:resetRequested?null:saveMissRamen()); out.putByteArray("missInterior",restoredMissInterior!=null?restoredMissInterior:resetRequested?null:saveMissInterior()); out.putByteArray("brothWalkers",restoredBrothWalkers!=null?restoredBrothWalkers:resetRequested?null:saveBrothWalkers()); out.putByteArray("npcs",restoredNpcs!=null?restoredNpcs:resetRequested?null:saveNpcs()); out.putByteArray("npcMemory",restoredNpcMemory!=null?restoredNpcMemory:resetRequested?null:saveNpcMemory()); out.putByteArray("technocopia",restoredTechnocopia!=null?restoredTechnocopia:resetRequested?null:saveTechnocopia()); out.putByteArray("boss",restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress()); out.putByteArray("domain",restoredDomain!=null?restoredDomain:resetRequested?null:saveDomain()); out.putByteArray("totalityWall",restoredTotalityWall!=null?restoredTotalityWall:resetRequested?null:saveTotalityWall()); out.putByteArray("worcesterCommon",restoredWorcesterCommon!=null?restoredWorcesterCommon:resetRequested?null:saveWorcesterCommon()); out.putByteArray("unionStation",restoredUnionStation!=null?restoredUnionStation:resetRequested?null:saveUnionStation()); out.putByteArray("mechanicsHall",restoredMechanicsHall!=null?restoredMechanicsHall:resetRequested?null:saveMechanicsHall()); out.putByteArray("blackstoneCanal",restoredBlackstoneCanal!=null?restoredBlackstoneCanal:resetRequested?null:saveBlackstoneCanal()); out.putByteArray("bancroftTower",restoredBancroftTower!=null?restoredBancroftTower:resetRequested?null:saveBancroftTower()); out.putByteArray("greenHillPark",restoredGreenHillPark!=null?restoredGreenHillPark:resetRequested?null:saveGreenHillPark()); out.putByteArray("antiquarianSociety",restoredAntiquarianSociety!=null?restoredAntiquarianSociety:resetRequested?null:saveAntiquarianSociety()); out.putByteArray("historicalEasterEggs",restoredHistoricalEasterEggs!=null?restoredHistoricalEasterEggs:resetRequested?null:saveHistoricalEasterEggs()); out.putByteArray("historicalMap",restoredHistoricalMap!=null?restoredHistoricalMap:resetRequested?null:saveHistoricalMap()); out.putByteArray("bettysExterior",restoredBettysExterior!=null?restoredBettysExterior:resetRequested?null:saveBettysExterior()); out.putByteArray("bettysInterior",restoredBettysInterior!=null?restoredBettysInterior:resetRequested?null:saveBettysInterior()); out.putByteArray("southbridgeNpcs",restoredSouthbridgeNpcs!=null?restoredSouthbridgeNpcs:resetRequested?null:saveSouthbridgeNpcs()); out.putByteArray("historicalNpcs",restoredHistoricalNpcs!=null?restoredHistoricalNpcs:resetRequested?null:saveHistoricalNpcs()); out.putByteArray("convergence",restoredConvergence!=null?restoredConvergence:resetRequested?null:saveConvergence()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
+ @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels()); out.putByteArray("loadouts",restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts()); out.putByteArray("mastery",restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery()); out.putByteArray("clock",restoredClock!=null?restoredClock:resetRequested?null:saveClock()); out.putByteArray("stuggle",restoredStuggle!=null?restoredStuggle:resetRequested?null:saveStuggle()); out.putByteArray("turtle",restoredTurtle!=null?restoredTurtle:resetRequested?null:saveTurtle()); out.putByteArray("missRamen",restoredMissRamen!=null?restoredMissRamen:resetRequested?null:saveMissRamen()); out.putByteArray("missInterior",restoredMissInterior!=null?restoredMissInterior:resetRequested?null:saveMissInterior()); out.putByteArray("brothWalkers",restoredBrothWalkers!=null?restoredBrothWalkers:resetRequested?null:saveBrothWalkers()); out.putByteArray("npcs",restoredNpcs!=null?restoredNpcs:resetRequested?null:saveNpcs()); out.putByteArray("npcMemory",restoredNpcMemory!=null?restoredNpcMemory:resetRequested?null:saveNpcMemory()); out.putByteArray("technocopia",restoredTechnocopia!=null?restoredTechnocopia:resetRequested?null:saveTechnocopia()); out.putByteArray("boss",restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress()); out.putByteArray("domain",restoredDomain!=null?restoredDomain:resetRequested?null:saveDomain()); out.putByteArray("totalityWall",restoredTotalityWall!=null?restoredTotalityWall:resetRequested?null:saveTotalityWall()); out.putByteArray("worcesterCommon",restoredWorcesterCommon!=null?restoredWorcesterCommon:resetRequested?null:saveWorcesterCommon()); out.putByteArray("unionStation",restoredUnionStation!=null?restoredUnionStation:resetRequested?null:saveUnionStation()); out.putByteArray("mechanicsHall",restoredMechanicsHall!=null?restoredMechanicsHall:resetRequested?null:saveMechanicsHall()); out.putByteArray("blackstoneCanal",restoredBlackstoneCanal!=null?restoredBlackstoneCanal:resetRequested?null:saveBlackstoneCanal()); out.putByteArray("bancroftTower",restoredBancroftTower!=null?restoredBancroftTower:resetRequested?null:saveBancroftTower()); out.putByteArray("greenHillPark",restoredGreenHillPark!=null?restoredGreenHillPark:resetRequested?null:saveGreenHillPark()); out.putByteArray("antiquarianSociety",restoredAntiquarianSociety!=null?restoredAntiquarianSociety:resetRequested?null:saveAntiquarianSociety()); out.putByteArray("historicalEasterEggs",restoredHistoricalEasterEggs!=null?restoredHistoricalEasterEggs:resetRequested?null:saveHistoricalEasterEggs()); out.putByteArray("historicalMap",restoredHistoricalMap!=null?restoredHistoricalMap:resetRequested?null:saveHistoricalMap()); out.putByteArray("bettysExterior",restoredBettysExterior!=null?restoredBettysExterior:resetRequested?null:saveBettysExterior()); out.putByteArray("bettysInterior",restoredBettysInterior!=null?restoredBettysInterior:resetRequested?null:saveBettysInterior()); out.putByteArray("southbridgeNpcs",restoredSouthbridgeNpcs!=null?restoredSouthbridgeNpcs:resetRequested?null:saveSouthbridgeNpcs()); out.putByteArray("historicalNpcs",restoredHistoricalNpcs!=null?restoredHistoricalNpcs:resetRequested?null:saveHistoricalNpcs()); out.putByteArray("convergence",restoredConvergence!=null?restoredConvergence:resetRequested?null:saveConvergence()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("cooking",captureCooking()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
 }

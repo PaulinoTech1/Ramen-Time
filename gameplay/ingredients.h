@@ -2,7 +2,7 @@
 #include <array>
 #include <string>
 namespace ramen {
-// Ingredient catalog: 20 ingredients, data only. Ingredients are slotted
+// Ingredient catalog: 27 ingredients, data only. Ingredients are slotted
 // into a bowl (slots) and cost capacity (capacityCost); their effects are
 // applied by gameplay/build.h, never here. Ingredient ids are append-only.
 // The four-ajitama-per-single-bowl rule is untouched by this catalog: the
@@ -14,7 +14,7 @@ namespace ramen {
 // characteristics, not literal powers of eating noodles.
 enum class IngredientCategory { Tare, AromaOil, Topping, Broth, Noodle };
 struct IngredientDef { const char* id; const char* name; IngredientCategory category; int capacityCost; const char* effect; const char* unlock; };
-inline constexpr std::array<IngredientDef,22> kIngredients{{
+inline constexpr std::array<IngredientDef,27> kIngredients{{
  {"shoyu_tare","Shoyu Tare",IngredientCategory::Tare,1,"+10% egg damage","Starting ingredient"},
  {"shio_tare","Shio Tare",IngredientCategory::Tare,1,"+10% egg speed","Tasting"},
  {"miso_tare","Miso Tare",IngredientCategory::Tare,2,"-10% stun duration","Restaurant quest"},
@@ -40,6 +40,17 @@ inline constexpr std::array<IngredientDef,22> kIngredients{{
  // are unchanged so save bitmasks stay valid.
  {"calibrated_tare","Calibrated Tare",IngredientCategory::Tare,1,"+5% egg speed","Technocopia pH analysis"},
  {"precision_tare_blueprint","Precision Tare Blueprint",IngredientCategory::Tare,1,"+5% charge speed","Technocopia pH of Happiness"},
+ // Broth foundations (MAKE WORCESTER PLAYABLE Phase 1; Refinement Phase 2
+ // spec). Indices 22-26, append-only. Chintan is the cook's lesson at the
+ // Steam Lantern counter (the first bowl grants it); the other four are
+ // level grants (Paitan 10, Tonkotsu 15, Chicken 20, Vegetable 25), so
+ // every foundation has a reachable acquisition method and no broth is
+ // locked behind a quest that does not exist yet.
+ {"chintan_broth","Chintan Broth",IngredientCategory::Broth,2,"+10% egg speed","First bowl at the Steam Lantern counter"},
+ {"paitan_broth","Paitan Broth",IngredientCategory::Broth,2,"+5 max health","Level 10"},
+ {"tonkotsu_broth","Tonkotsu Broth",IngredientCategory::Broth,2,"-5% boss damage","Level 15"},
+ {"chicken_broth","Chicken Broth",IngredientCategory::Broth,2,"+5% charge speed","Level 20"},
+ {"vegetable_broth","Vegetable Broth",IngredientCategory::Broth,2,"+5% walk speed","Level 25"},
 }};
 inline const IngredientDef* ingredientById(const std::string& id) {
  for(const auto& d:kIngredients) if(id==d.id) return &d;

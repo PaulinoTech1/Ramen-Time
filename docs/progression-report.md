@@ -227,9 +227,9 @@ The Golden Chicken opening encounter remains beatable without upgrades.
   host-verified.
 - **Grand Emulsion simplification.** Every fully-charged egg gets +25%
   (the spec said "next charged egg"); documented in build_types.h.
-- **Domain Expansion stays LOCKED.** Limitless Ajitama is not
-  implemented and no story or quest unlocks it. The ultimate ability is
-  out of scope until Boss confirms the override.
+- **Domain Expansion was UNLOCKED by Boss on 2026-11-07.** Limitless
+  Ajitama unlocks via Ramen Convergence (M10), the only Domain unlock
+  call site in the game.
 - **Stockfish 15 is not in the repo.** It is in the complete-game feature
   list but has no code; if bundled it would dominate the APK size.
 - **Boss damage, stun, and charge shield** are applied in the arena

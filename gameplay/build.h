@@ -91,7 +91,9 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  // Scale only the ingredient/synergy part of a percent bonus by 1.25.
  auto scaled=[&](int ingredientPart) { return equilibrium?ingredientPart*125/100:ingredientPart; };
  // maxHealth: 100 + 4 per Vitality, bowl bonuses, synergy bonuses.
+ // Paitan Broth adds +5 (its Rich Foundation synergy with Chashu adds +10 more).
  int health=100+4*at(Attribute::Vitality);
+ if(hasIng("paitan_broth")) health+=5;
  if(bowlId=="reinforced_street") health+=5;
  if(bowlId=="imperial" || bowlId=="legendary_worcester") health+=10;
  if(hasSyn("rich_foundation")) health+=10;
@@ -108,10 +110,12 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  m.eggDamagePercent=100+2*at(Attribute::Strength)+bowlEgg+scaled(ingEgg);
  // Walk speed: +2% per Agility; oils and Swift Garnish are ingredient-derived.
  // High-Hydration Noodles add +5%; the Noodle Flow synergy adds +10%.
+ // Vegetable Broth adds +5%.
  int ingWalk=0;
  if(hasIng("scallion_oil")) ingWalk+=5;
  if(hasIng("wood_ear")) ingWalk+=5;
  if(hasIng("high_hydration_noodles")) ingWalk+=5;
+ if(hasIng("vegetable_broth")) ingWalk+=5;
  if(hasSyn("swift_garnish")) ingWalk+=5;
  if(hasSyn("noodle_flow")) ingWalk+=10;
  m.walkPercent=100+2*at(Attribute::Agility)+scaled(ingWalk);
@@ -126,8 +130,8 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  m.dodgeCooldownPercent=std::max(50,100-2*at(Attribute::Agility)-scaled(ingDodge)-techDodge);
  // Charge speed: +2% per Technique; Pressure Extraction mastery charges
  // faster (+5% per tier above Apprentice). The Precision Tare Blueprint
- // (Technocopia) adds +5%.
- m.chargePercent=100+2*at(Attribute::Technique)+(hasTech("pressure_extraction")?masteryBonus("pressure_extraction",masteryTierFor("pressure_extraction")):0)+(hasIng("precision_tare_blueprint")?5:0);
+ // (Technocopia) adds +5%; Chicken Broth adds +5%.
+ m.chargePercent=100+2*at(Attribute::Technique)+(hasTech("pressure_extraction")?masteryBonus("pressure_extraction",masteryTierFor("pressure_extraction")):0)+(hasIng("precision_tare_blueprint")?5:0)+(hasIng("chicken_broth")?5:0);
  // Stun duration: -2% per Endurance; ingredient/synergy reductions scale. Floor 50.
  // Firm Low-Hydration Noodles add -10%; the Iron Texture synergy adds -10%.
  int ingStun=0;
@@ -140,8 +144,10 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  m.stunPercent=std::max(50,100-2*at(Attribute::Endurance)-scaled(ingStun));
  // Boss damage taken: ingredient/synergy reductions scale; the Forged Iron
  // bowl and Chashu Braise technique do not. Floor 30 (~70% resistance ceiling).
+ // Tonkotsu Broth adds -5%.
  int ingBoss=0;
  if(hasIng("chashu")) ingBoss+=10;
+ if(hasIng("tonkotsu_broth")) ingBoss+=5;
  if(hasSyn("braised_fortress")) ingBoss+=10;
  if(hasSyn("iron_chef")) ingBoss+=10;
  const int bowlBoss=bowlId=="forged_iron"?10:0;
@@ -150,11 +156,13 @@ inline BuildModifiers computeBuild(const CharacterLevel& level,const Loadout& lo
  // Egg speed: +2% per Precision; ingredient/synergy parts scale, the
  // Chintan Clarification technique does not (its mastery adds +2%/tier).
  // Thin Alkaline Noodles add +10%; the Precision Broth synergy adds +10%.
+ // Chintan Broth adds +10% (the broth, not the technique of the same name).
  int ingSpeed=0;
  if(hasIng("shio_tare")) ingSpeed+=10;
  if(hasIng("narutomaki")) ingSpeed+=10;
  if(hasIng("thin_alkaline_noodles")) ingSpeed+=10;
  if(hasIng("calibrated_tare")) ingSpeed+=5;
+ if(hasIng("chintan_broth")) ingSpeed+=10;
  if(hasSyn("crystal_broth")) ingSpeed+=15;
  if(hasSyn("precision_broth")) ingSpeed+=10;
  const int techSpeed=hasTech("chintan_clarification")?10+masteryBonus("chintan_clarification",masteryTierFor("chintan_clarification")):0;
