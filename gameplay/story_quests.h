@@ -21,6 +21,7 @@
 #include "debate.h"
 #include "progression.h"
 #include "quests.h"
+#include "restaurant_quest.h"
 #include "soy.h"
 namespace ramen {
 enum class StoryTrigger { Counter, Market };
@@ -211,6 +212,10 @@ inline const StoryQuestDef* storyDef(int quest) { for(const auto& d:kStoryQuests
 inline int storyBranchClock(const StoryQuestDef& def) { int last=0; for(const auto& b:def.beats) if(b.text[0]!=0) last=b.minVisits; return last+1; }
 inline int storyOptionCount(const StoryQuestDef& def) { int n=0; for(const auto& o:def.options) if(o.text[0]!=0) n++; return n; }
 inline bool storyAtBranch(const StoryQuestDef& def,int clock,const QuestLog& log) {
+ // Quest 15 (the struggling restaurant) is event-gated, not visit-gated:
+ // its chain is pending whenever it is active and unchosen, however many
+ // visits have passed. Every other quest is visit-gated on its branch clock.
+ if(def.quest==15) return log.stages[15]==2 && log.choices[15]==0;
  return log.stages[static_cast<std::size_t>(def.quest)]==2 && log.choices[static_cast<std::size_t>(def.quest)]==0 && clock>=storyBranchClock(def);
 }
 inline const StoryQuestDef* storyPending(const QuestLog& log,int clock,StoryTrigger trigger) {
@@ -247,7 +252,7 @@ inline bool storyChoose(QuestLog& log,CampaignProgress& progress,const StoryQues
  }
  return true;
 }
-inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr) {
+inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr) {
  std::string text;
  for(const auto& def:kStoryQuests) {
   if(def.trigger!=trigger) continue;
@@ -272,6 +277,20 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
     }
     continue;
    }
+   if(def.quest==15 && restaurant) {
+    // The restaurant chain renders its beats inside the modal, never in
+    // the generic beat loop. While the modal is open show its text; after
+    // a deferral this visit, show the deferral; before it opens, the entry
+    // (Taste) menu.
+    if(!restaurant->open() && restaurant->deferredAt==clock) {
+     text+="\n["+std::string(reg.title)+"] The struggling restaurant waits. Come back on another visit.";
+    } else {
+     const std::array<const char*,3> beats{{def.beats[0].text,def.beats[1].text,def.beats[2].text}};
+     const std::array<const char*,4> options{{def.options[0].text,def.options[1].text,def.options[2].text,def.options[3].text}};
+     text+="\n"+restaurant->text(beats,options,restaurantEntrySolid(log));
+    }
+    continue;
+   }
    text+="\n["+std::string(reg.title)+"] "+std::string(def.npc)+" asks. Choose what happens next:";
    if(def.quest==4) {
     const int predicted=std::max(0,clock-3),correct=log.marks[q];
@@ -286,7 +305,8 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
    text+="\nLeft stick up/down: choose | Cross/R1: decide.";
    continue;
   }
-  for(const auto& beat:def.beats) if(beat.text[0]!=0 && clock==beat.minVisits) text+="\n["+std::string(reg.title)+"] "+beat.text;
+  // Quest 15 renders its beats inside the restaurant modal, never here.
+  if(def.quest!=15) for(const auto& beat:def.beats) if(beat.text[0]!=0 && clock==beat.minVisits) text+="\n["+std::string(reg.title)+"] "+beat.text;
  }
  return text;
 }
@@ -294,8 +314,34 @@ struct StoryQuestRuntime {
  int selection{}; std::array<bool,4> confirmHeld{}, navHeld{};
  int lastMarketVisit{}; int lastPending{-1}; int lastChoiceQuest{-1}; int lastChoiceOption{};
  Debate debate; // quest 6 (the Great Ramen Debate) runs its own modal; the rest use selection
+ RestaurantModal restaurant; // quest 15 (the struggling restaurant) runs its own modal chain
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
 };
+// Quest 15's chain is event-gated: taste, cook a signature bowl, enter the
+// competition. The modal opens at the stage matching the chain step (and a
+// pending bowl). CookRequested closes the story modal so the Session can
+// open the cooking modal; the bowl's overall is recorded by the Session
+// and the modal reopens at Enter. Only a sound entry reaches storyChoose.
+inline bool restaurantStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
+ auto& modal=runtime.restaurant;
+ if(!modal.open() && modal.deferredAt==clock) return false;
+ if(!modal.open()) {
+  if(restaurantChainStep(log)==0) modal.begin(RestaurantStage::Taste);
+  else if(restaurantChainStep(log)==1) modal.begin(modal.pendingOverall>=0?RestaurantStage::Enter:RestaurantStage::Help);
+  else modal.begin(RestaurantStage::Branch);
+ }
+ const auto outcome=modal.step(in,presence,clock,log);
+ if(outcome==RestaurantOutcome::CookRequested) { runtime.lastPending=-1; return false; }
+ if(outcome==RestaurantOutcome::Resolved) {
+  if(storyChoose(log,progress,def,modal.option,clock,canLiberate)) {
+   runtime.lastChoiceQuest=def.quest; runtime.lastChoiceOption=modal.option;
+   modal.close(); runtime.lastPending=-1; return true;
+  }
+  return true; // choice failed at branch (should not happen): stay on the modal
+ }
+ if(outcome==RestaurantOutcome::Closed) { runtime.lastPending=-1; return false; }
+ return true; // Open: the modal consumes the frame
+}
 // Quest 6's branch is the debate modal: position, then the evidence that
 // supports it. Only a sound argument reaches storyChoose (which still
 // guards the reward against a second grant). A collapsed argument leaves
@@ -321,6 +367,7 @@ inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,u
  const auto* def=storyPending(log,clock,trigger);
  if(!def) { runtime.lastPending=-1; return false; }
  if(def->quest==6) return debateStep(runtime,in,presence,log,progress,*def,clock,canLiberate);
+ if(def->quest==15) return restaurantStep(runtime,in,presence,log,progress,*def,clock,canLiberate);
  if(runtime.lastPending!=def->quest) { runtime.selection=0; runtime.requireRelease(); runtime.lastPending=def->quest; }
  bool confirm=false; int nav=0;
  for(unsigned i=0;i<4;i++) {

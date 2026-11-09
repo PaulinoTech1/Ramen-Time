@@ -1227,7 +1227,7 @@ struct Session {
    // cooking rewards clear the completed fields, because the serve path
    // reads the bowl's broth and tare.
    const auto outcome=cooking.step(in,presence);
-   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); applyBuilds(); meal.requireRelease(); }
+   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); if(cooking.restaurantEntry) { storyQuests.restaurant.pendingOverall=cooking.evaluation.overall; cooking.restaurantEntry=false; } applyBuilds(); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Served) { serveCustomerBowl(presence); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Closed) { meal.requireRelease(); }
    return;
@@ -1668,6 +1668,15 @@ struct Session {
    { ProfileSpan npc(profiler,ProfileMetric::Npc); story.step(in,presence); }
    if(wasStory || story.active) { meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
    if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory)) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
+   // Phase 6: the restaurant chain asked for a signature bowl. Open the
+   // cooking modal flagged as the competition entry (never a Mabel serve);
+   // the bowl's overall is recorded on completion below.
+   if(storyQuests.restaurant.openCooking) {
+    storyQuests.restaurant.openCooking=false;
+    cooking.restaurantEntry=true; cooking.serveOffered=false; cooking.orderHint.clear();
+    cooking.openCooking(loadouts,presence,meal.lastActor);
+    meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return;
+   }
    const auto action=meal.step(in,presence);
    if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
    if(action==CounterAction::FightAgain) startHungryFight(presence);

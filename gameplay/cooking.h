@@ -147,6 +147,7 @@ struct Cooking {
  bool completedWasHouseLesson{};
  bool serveOffered{}; // Phase 3: an order is active, so the Done screen offers to serve the bowl
  std::string orderHint{}; // Phase 3: the active order, shown at the top of the modal (set at openCooking)
+ bool restaurantEntry{}; // Phase 6: this bowl is the struggling restaurant's competition entry; the Session records its overall on completion
  BowlEvaluation evaluation{};
  // Choices, recorded as each stage is left: the cursor is shared across
  // stages, so the finished bowl reads these, never the live cursor.
@@ -194,7 +195,7 @@ struct Cooking {
   chosenBroth=-1; chosenNoodle=-1; chosenTare=-1;
   open=true; requireRelease();
  }
- void close() { open=false; serveOffered=false; orderHint.clear(); requireRelease(); }
+ void close() { open=false; serveOffered=false; orderHint.clear(); restaurantEntry=false; requireRelease(); }
  int selectedBroth() const { return brothOptions.empty()?-1:brothOptions[static_cast<std::size_t>(cursor%static_cast<int>(brothOptions.size()))]; }
  int selectedTare() const { return tareOptions.empty()?-1:tareOptions[static_cast<std::size_t>(cursor%static_cast<int>(tareOptions.size()))]; }
  int selectedTopping() const { return toppingOptions.empty()?-1:toppingOptions[static_cast<std::size_t>(cursor%static_cast<int>(toppingOptions.size()))]; }
@@ -343,6 +344,7 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
  if(!c.open) return "";
  std::string text="COOKING AT THE STEAM LANTERN COUNTER | The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.\n";
  if(!c.orderHint.empty()) text+="ORDER: "+c.orderHint+"\n";
+ if(c.restaurantEntry) text+="Signature bowl for the struggling restaurant's competition entry.\n";
  if(c.headCook>=0 && c.headCook<4) text+="Head cook: "+playerLabel(static_cast<unsigned>(c.headCook))+" drives the choices. Everyone present holds Confirm to heat the pot.\n";
  if(c.notice==3 && c.headCook>=0 && c.headCook<4) text+="Handoff: "+playerLabel(static_cast<unsigned>(c.headCook))+" takes over the pot.\n";
  auto listLine=[&](const std::vector<int>& options,int cursorIndex,const char* noneLabel=nullptr) {
