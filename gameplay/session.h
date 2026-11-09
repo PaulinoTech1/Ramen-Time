@@ -645,7 +645,6 @@ struct Session {
  // for the renderer. Cleared when the player leaves the area or the text
  // expires; never a quest or a modal.
  std::string ambientText{};
- bool genoGreetingPending{}; // Chef Geno's greeting is owed (set on an opening defeat, cleared when it fires)
  int ambientTextTicks{};
  // The Perfect Pressure cooking-engineering challenge modal: opened when
  // the q7 engineers quest choice is made. It gates the Pressure Extraction
@@ -1037,6 +1036,18 @@ struct Session {
   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return "A story moment is waiting at the counter.";
   return "";
  }
+ // The defeat handoff is a story event, not a voluntary menu action.
+ // It must not be blocked by a queued counter story; that story remains pending.
+ void openingDefeatGuidance() {
+  ambientText="You're cooked\n";
+  {
+   const auto& geno=npcDef(NpcId::Geno);
+   ambientText+=std::string("\n")+geno.name+" ("+geno.title+"):\n";
+   ambientText+="Get good. Go explore Worcester. Visit the other ramen shops, level up, and gain sovereignty over the Sacred Ajitama. Eat. Train. Come back when you're stronger. The chicken will still be here.";
+   progress.genoGreeted=true; progress.changed();
+  }
+  ambientTextTicks=1200;
+ }
  bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
@@ -1261,6 +1272,7 @@ struct Session {
    return;
   }
   if(world.exploring) {
+   if(!progress.openingVictory && progress.result==RunResult::Defeat && !progress.genoGreeted) openingDefeatGuidance();
    if(chats.active()) { chats.step(in,presence); if(!chats.active()) world.requireRelease(); return; }
    if(!winter.modalActive() && chats.route(in,presence,world,winter.progress.stage>0,fortune.complete())) { applyChatMemory(); world.requireRelease(); return; }
    if(world.area==AreaId::Canal) {
@@ -1651,11 +1663,6 @@ struct Session {
    }
    bool counter=false; for(unsigned i=0;i<4;i++) if(world.area==AreaId::Market && (presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) counter=true;
    if(counter) openCounter(); else world.step(in,presence,profiler);
-   if(genoGreetingPending && world.exploring && world.area==AreaId::Market) {
-    genoGreetingPending=false; progress.genoGreeted=true;
-    ambientText="Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen):\nSo, the chicken beat you. Get good. Visit the other ramen shops and level up, then come back.";
-    ambientTextTicks=600;
-   }
    if(world.exploring && world.area==AreaId::Canal) winter.arrive(world.visits[1]); return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:
@@ -1714,11 +1721,12 @@ struct Session {
     // immediate retry at the counter. Chef Geno greets them outside the
     // Market and tells them to level up at the other ramen shops. The
     // retry stays available later, from the Market counter. The greeting
-    // fires once (progress.genoGreeted persists); later defeats still
-    // force the player outside but do not repeat it.
-    if(progress.kind==RunKind::Opening) {
-     if(!progress.genoGreeted) genoGreetingPending=true;
-     beginExploration(presence);
+    // covers unfinished opening fights, retries and older imported saves.
+    // Geno repeats the guidance on each loss until the chicken is beaten.
+    if(!progress.openingVictory) {
+     meal.counterOpen=false; story.close(); cat.close(); customer.close();
+     world.enter(presence);
+     openingDefeatGuidance();
     }
    }
   }

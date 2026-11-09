@@ -22,7 +22,7 @@ Invoke-Tool { & "$java/jar.exe" --create --file "$build/classes.jar" -C "$build/
 Invoke-Tool { & "$bt/d8.bat" --min-api 29 --lib $android --output "$build/dex" "$build/classes.jar"
  }
 $manifest = Get-Content "$PSScriptRoot/../controller-diagnostics/src/main/AndroidManifest.xml" -Raw
-$manifest = $manifest.Replace('<manifest ', '<manifest package="com.ramentime.controllers" android:versionCode="7" android:versionName="0.1.7" ')
+$manifest = $manifest.Replace('<manifest ', '<manifest package="com.ramentime.controllers" android:versionCode="13" android:versionName="0.1.13" ')
 $manifest = $manifest.Replace('<application ', '<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37"/><application ')
 [IO.File]::WriteAllText("$build/AndroidManifest.xml",$manifest)
 Invoke-Tool { & "$bt/aapt2.exe" link -A "$PSScriptRoot/../app/src/main/assets" -0 ogg -I $android --manifest "$build/AndroidManifest.xml" -o "$build/unsigned.apk"
@@ -37,6 +37,14 @@ Invoke-Tool { & "$java/jar.exe" --create --file "$build/resource-normalized.apk"
 Copy-Item -LiteralPath "$build/resource-normalized.apk" -Destination "$build/unsigned.apk"
 Invoke-Tool { & "$java/jar.exe" --update --file "$build/unsigned.apk" -C "$build/dex" classes.dex
  }
+# Embed the exact dirty-source snapshot used for this package. This contains
+# source hashes/toolchain identifiers only, never keys or device/save data.
+$sourceFiles=@(Get-ChildItem "$PSScriptRoot/../app/src/main/cpp","$PSScriptRoot/../gameplay","$PSScriptRoot/../app/src/main/java/com/ramentime/game/controllers" -File -Recurse | Sort-Object FullName)
+$sourceRoot=[IO.Path]::GetFullPath("$PSScriptRoot/..")
+$sourceHashes=@{}
+foreach($sourceFile in $sourceFiles) { $relative=$sourceFile.FullName.Substring($sourceRoot.Length+1).Replace('\','/'); $sourceHashes[$relative]=(Get-FileHash -LiteralPath $sourceFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+@{schema=1;backend='OpenGL ES 3';compiler='NDK 29.0.14206865 C++20 O2 Wall Wextra Werror';files=$sourceHashes} | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 "$build/rt-build.json"
+Invoke-Tool { & "$java/jar.exe" --update --file "$build/unsigned.apk" -C $build rt-build.json }
 if($IncludeNative) {
  & "$PSScriptRoot/build-native-direct.ps1" -Sdk $Sdk
  Invoke-Tool { & "$java/jar.exe" --update --file "$build/unsigned.apk" -C "$PSScriptRoot/../.tools/native-package" lib

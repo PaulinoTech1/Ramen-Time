@@ -34,6 +34,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hudDirty=true;
  }
  private boolean graphicsProbe;
+ private volatile boolean renderFallback;
+ private void rendererFailed(String reason) {
+  android.util.Log.e("RamenGfx","Optimized renderer failed: "+reason);
+  ready=false;
+  if(!renderFallback) {renderFallback=true;runOnUiThread(()->{android.widget.Toast.makeText(this,"Renderer recovery: using the original OpenGL path",android.widget.Toast.LENGTH_LONG).show();surface.onPause();surface.onResume();});}
+  else runOnUiThread(()->hud.setText("Renderer could not recover. Return to the lobby and Continue.\n"+reason));
+ }
  private final RenderBudget renderBudget=new RenderBudget();
  private boolean framePump;
  private long thermalSampleAt=-10000;
@@ -68,6 +75,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private native void setGraphicsBudget(int height);
  private native void setGraphicsProbeScene(int scene);
+ private native void setGraphicsMode(int mode);
  private Controllers controllers;
  private GLSurfaceView surface;
  private GameHudView hud;
@@ -742,6 +750,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return true;
  }
  @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
+  setGraphicsMode(renderFallback?0:graphicsProbe?getIntent().getIntExtra("gfxMode",2):2);
   ready=initialize(); renderer=GLES30.glGetString(GLES30.GL_RENDERER); android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
   setReducedMotion(controllers.reducedMotion); // cinematic camera reduced motion (M5)
   setRenderQuality(renderQuality); applyUiScale(); // display settings (D8/D11)
@@ -869,7 +878,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   setGraphicsProbeScene(graphicsProbe?getIntent().getIntExtra("gfxProbeScene",0):0);
   if(graphicsProbe) configureProfile(true,true);
   inFortune=fortuneActive();
-  if(!ready) runOnUiThread(()->hud.setText("Native renderer initialization FAILED"));
+  if(!ready) rendererFailed("initialization failed");
  }
  @Override public void onSurfaceChanged(GL10 gl,int w,int h) { resize(w,h); }
  // Cinematic prompt: the C++ side emits TITLE / ACTION / SECONDS. The
@@ -932,7 +941,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   final boolean fortuneWasActive=inFortune;
   if(graphicsProbe && ++profileCallbacks%120==0) android.util.Log.i("RamenProbe",profileJson());
-  long submissionStart=System.nanoTime(); frame(controls,mask,collectMask,steps,snapshot); long submission=System.nanoTime()-submissionStart;
+  long submissionStart=System.nanoTime();try {frame(controls,mask,collectMask,steps,snapshot);} catch(RuntimeException failure) {rendererFailed(failure.toString());return;} long submission=System.nanoTime()-submissionStart;
   inFortune=fortuneActive();
   int progress=progressStatus(); inSoy=(progress&4)!=0;
   inBuilder=bowlBuilderStatus()!=0;
@@ -1010,7 +1019,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(snapshot[45]==1 || snapshot[45]==2) {
     String result=progressText(mask); int firstLine=result.indexOf('\n');
     text.setLength(0);
-    text.append(snapshot[45]==1?"Victory!\nThe chicken returns to normal and leaves.\n\n":"Try again\nYour campaign progress is safe.\n\n");
+    text.append(snapshot[45]==1?"Victory!\nThe chicken returns to normal and leaves.\n\n":"You're cooked\nYour campaign progress is safe.\n\n");
     text.append(firstLine>=0?result.substring(firstLine+1):result);
    }
 
@@ -1087,6 +1096,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return resetRequested?null:saveFortune();
  }
  private void persistFortuneNow() {
+  if(graphicsProbe) return;
   byte[] record=saveFortune();
   boolean stored=record!=null && getSharedPreferences(checkpointName,MODE_PRIVATE).edit().putString("fortune",android.util.Base64.encodeToString(record,android.util.Base64.NO_WRAP)).commit();
   if(!stored) android.util.Log.w("RamenTime","One-shot completion write failed; lifecycle save will retry");

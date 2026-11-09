@@ -9,6 +9,8 @@ local.properties
 *.jks
 .env
 .env.*
+__pycache__/
+*.pyc
 artifacts/
 *.apk
 *.aab

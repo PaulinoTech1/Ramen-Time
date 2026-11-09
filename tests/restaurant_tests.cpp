@@ -24,7 +24,7 @@ int main() {
   require(std::string(ramen::kCounterName).find("RAMEN")!=std::string::npos,"counter is a ramen shop");
   for(const auto& f:ramen::kMenu) require(f.cost>0 && f.cost<=ramen::kStartTickets && f.fullness>0 && f.fullness<=ramen::kMaxFullness,"menu values sane");
   ramen::Restaurant r; const auto text=ramen::restaurantText(r,1);
-  require(text.find("(fictional)")!=std::string::npos && text.find("noodle tickets")!=std::string::npos,"menu marked fictional with invented currency");
+  require(text.find("(fictional)")==std::string::npos && text.find("noodle tickets")!=std::string::npos,"menu stays in world with noodle ticket currency");
   for(const auto& f:ramen::kMenu) require(text.find(f.name)!=std::string::npos,"menu lists every item");
   require(text.find("$")==std::string::npos,"no real-world prices");
   require(text.find("Woostah")!=std::string::npos && text.find("508")!=std::string::npos,"counter header names Woostah and the 508");

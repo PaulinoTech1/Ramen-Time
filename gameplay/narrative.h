@@ -6,15 +6,15 @@ namespace ramen {
 enum class StoryEvent { CounterVisit, Acknowledge };
 inline constexpr unsigned kAskedSpecials=1u,kWatchedQuietly=2u,kChoiceFlags=3u;
 inline constexpr int kCustomerScenes=6;
-inline constexpr const char* kCatFood="fictional cat-safe ramen";
+inline constexpr const char* kCatFood="cat-safe ramen";
 inline constexpr const char* kCatSafetyNotice="Fiction only: this game's cat-safe ramen is not a real-world feeding recommendation. Ordinary ramen can contain too much sodium, onion, garlic, and other unsuitable ingredients. Do not feed ordinary ramen to cats.";
 struct StoryNode { int id; const char* title; const char* text; bool catPresent; };
 inline constexpr std::array<StoryNode,kCustomerScenes> kCustomerStory{{
  {0,"The right ramen","A customer checks the specials board twice, then compares the small cup with the next bowl. CUSTOMER: Which portion comes with the special? No extra toppings. I'm finding the right ramen. Not sure I even like ramen. Cats? Not for me.",false},
  {1,"An empty bowl?","The same customer counts the toppings on the specials board, then orders the smallest portion without extras. A stray cat noses toward his bowl. CUSTOMER: Sorry, it's all gone.\nHe immediately slurps loudly. The cat looks at the decidedly unempty bowl, then at him.",true},
  {2,"Room by the stool","Again he compares portions before choosing the special. The stray returns. He starts to shoo it away, then moves his foot so it can sit beside the stool. CUSTOMER: That's the warm tile. Just don't trip anyone.",true},
- {3,"A separate bowl","He reads the specials, smooths two creased noodle tickets, and puts the topping slip back. The cat waits beside his stool. CUSTOMER: The usual little one. And what is that separate cat bowl on the board?\nCOOK: Fictional cat-safe ramen. Not our human broth. It belongs only in this game's make-believe menu.",true},
- {4,"The last portion","He searches each pocket, sets his last creased ticket down and declines the extras again. CUSTOMER: The little cat bowl today. That's the right ramen.\nHis last ramen is a portion of fictional cat-safe ramen, prepared separately by the cook, never human broth. He slides it between himself and the stray, leaving the whole portion within its reach. The cat eats; his own spoon stays dry. Nothing else in his pockets has changed.",true},
+ {3,"A separate bowl","He reads the specials, smooths two creased noodle tickets, and puts the topping slip back. The cat waits beside his stool. CUSTOMER: The usual little one. And what is that separate cat bowl on the board?\nCOOK: A separate cat-safe bowl. Prepared for the cat, never from our human broth.",true},
+ {4,"The last portion","He searches each pocket, sets his last creased ticket down and declines the extras again. CUSTOMER: The little cat bowl today. That's the right ramen.\nHis last ramen is a portion of cat-safe ramen, prepared separately by the cook, never human broth. He slides it between himself and the stray, leaving the whole portion within its reach. The cat eats; his own spoon stays dry. Nothing else in his pockets has changed.",true},
  {5,"A familiar place","On another visit he still checks every special and compares the portions. The stray settles by his stool without being called. CUSTOMER: Leave that space, would you? Someone sits there.\nHe folds the topping slip away and makes room. No windfall, no reward, just a familiar place beside him.",true},
 }};
 struct StoryTransition { int from,to; StoryEvent event; unsigned anyFlags; int minVisits; };

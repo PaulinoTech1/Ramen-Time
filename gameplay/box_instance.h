@@ -1,0 +1,50 @@
+#pragma once
+#include "camera.h"
+#include <array>
+#include <cmath>
+namespace ramen {
+struct BoxInstance {
+  float x, y, z, sx, sy, sz, r, g, b;
+};
+// Exact legacy box corner order and face brightness, now a resident indexed cube.
+inline constexpr int kCubeFaces[] = {0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1,
+                                     3, 2, 6, 3, 6, 7, 1, 5, 6, 1, 6, 2, 0, 3, 7, 0, 7, 4};
+inline constexpr float kCubeCorners[8][3] = {{-1, -1, -1}, {1, -1, -1}, {1, 1, -1}, {-1, 1, -1},
+                                             {-1, -1, 1},  {1, -1, 1},  {1, 1, 1},  {-1, 1, 1}};
+inline constexpr float kCubeShade[] = {.7f, .85f, .6f, 1.f, .75f, .65f};
+struct CubeData {
+  std::array<float, 24 * 4> vertices{};
+  std::array<unsigned char, 36> indices{};
+};
+inline constexpr CubeData indexedCube() {
+  CubeData out;
+  for (int face = 0; face < 6; face++) {
+    std::array<int, 4> unique{};
+    int n = 0;
+    for (int j = 0; j < 6; j++) {
+      int corner = kCubeFaces[face * 6 + j], at = 0;
+      for (; at < n; at++)
+        if (unique[at] == corner)
+          break;
+      if (at == n) {
+        unique[n++] = corner;
+        for (int axis = 0; axis < 3; axis++)
+          out.vertices[(face * 4 + at) * 4 + axis] = kCubeCorners[corner][axis];
+        out.vertices[(face * 4 + at) * 4 + 3] = kCubeShade[face];
+      }
+      out.indices[face * 6 + j] = static_cast<unsigned char>(face * 4 + at);
+    }
+  }
+  return out;
+}
+inline bool boxVisible(const BoxInstance &b, const CameraFrame &c, float aspect, float half) {
+  const float x = (b.x - c.panX) / (half * aspect), ex = std::abs(b.sx) / (half * aspect);
+  const float y = (b.y * c.tiltY - (b.z - c.panZ) * c.tiltZ + c.offsetY) / half;
+  const float ey = (std::abs(b.sy * c.tiltY) + std::abs(b.sz * c.tiltZ)) / half;
+  const float z = (-(b.z - c.panZ) * c.tiltY - b.y * c.tiltZ) / 20;
+  const float ez = (std::abs(b.sz * c.tiltY) + std::abs(b.sy * c.tiltZ)) / 20;
+  constexpr float margin = .00001f;
+  return !(x + ex < -1 - margin || x - ex > 1 + margin || y + ey < -1 - margin ||
+           y - ey > 1 + margin || z + ez < -1 - margin || z - ez > 1 + margin);
+}
+} // namespace ramen

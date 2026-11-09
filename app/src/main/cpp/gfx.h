@@ -5,19 +5,25 @@
 #include <limits>
 #include <string>
 #include "gameplay/visuals.h"
+#include "stream.h"
+#include "gameplay/actor_pose.h"
 #include "gameplay/camera.h"
 #include "gameplay/egg_scatter.h"
 namespace ramen {
 // ES 3.0 core only. No compute/NN dependency, shadow map or screen-space pass.
 struct GpuScene {
  static constexpr std::size_t capacity=8190; // whole triangles, ~320 KiB
+ VertexStream* stream{};bool residentActors{};
  GLuint lit{},eggs{},vao{},vbo{},hallVao{},hallVbo{},eggVao{},eggMeshVbo{},eggInstances{};
- struct Locations { GLint cam,projection,indoor,shadow; };
+ struct Locations { GLint cam,projection,indoor,shadow,actor,facing; };
  Locations locations[2]{};
  GLsizei hallCount{},eggCount{};
  float lastEggProgress=std::numeric_limits<float>::quiet_NaN();
  std::array<LitVertex,capacity> scratch{};
  std::size_t draws{},uploadBytes{};
+ struct StaticSlot {GLuint vao{},vbo{};GLsizei count{};unsigned long long revision{};bool valid{},queued{};};
+ std::array<StaticSlot,6> caches{};bool eggQueued{};
+ void beginFrame() {for(auto& cache:caches) cache.queued=false;eggQueued=false;}
  CameraFrame camera{}; float aspect{1},halfHeight{6.4f}; bool indoor{};
  using Compiler=GLuint(*)(GLenum,const char*);
  static void attributes() {
@@ -28,6 +34,7 @@ struct GpuScene {
  }
  bool initialize(Compiler shader) {
   // Handles are context-owned; a fresh context never reuses old numeric IDs.
+  caches={};
   hallCount=0; lastEggProgress=std::numeric_limits<float>::quiet_NaN();
   const std::string body=R"GLSL(
 layout(location=0) in vec3 p;
@@ -41,12 +48,24 @@ uniform vec4 cam; // pan x/z, tilt y/z
 uniform vec3 projection; // offset y, reciprocal half width/height
 uniform float indoor;
 uniform float shadow;
+#ifdef RESIDENT_ACTORS
+uniform vec3 actor;
+uniform vec2 facing;
+#endif
 out vec3 litColor;
 out vec3 world;
 out float floorMask;
 out float alpha;
 void main() {
  vec3 pos=p, normal=n, albedo=base;
+ #ifdef RESIDENT_ACTORS
+ pos.xz+=actor.xy;
+ if(shade<=-1. && shade>=-2.) pos.y+=actor.z;
+ if(shade<=-3.) pos.xz+=facing*.6;
+ float materialShade = shade <= -3.0 ? -shade - 3.0 : (shade <= -1.0 ? -shade - 1.0 : shade);
+ #else
+ float materialShade=shade;
+ #endif
 #ifdef EGGS
  pos=p*vec3(.075,.11,.075)+instancePosition;
  normal=normalize(n/vec3(.075,.11,.075));
@@ -66,7 +85,7 @@ void main() {
  }
  float rim=1.-max(0.,dot(normal,normalize(vec3(0.,.6,.8))));
  light+=vec3(.035,.045,.065)*rim*rim;
- litColor=albedo*light*shade;
+ litColor=albedo*light*materialShade;
  floorMask=step(.9,normal.y)*step(-.05,pos.y)*step(pos.y,.06);
  alpha=1.;
  if(shadow>.5) { litColor=vec3(.045,.035,.03); alpha=shade; floorMask=0.; }
@@ -84,14 +103,14 @@ void main() {
  color=vec4(clamp(litColor*(1.-.16*grout),0.,1.),alpha);
 })GLSL";
   for(int kind=0;kind<2;kind++) {
-   std::string vs="#version 300 es\n"; if(kind) vs+="#define EGGS\n"; vs+=body;
+   std::string vs="#version 300 es\n"; if(kind) vs+="#define EGGS\n"; if(residentActors) vs+="#define RESIDENT_ACTORS\n"; vs+=body;
    GLuint v=shader(GL_VERTEX_SHADER,vs.c_str()),f=shader(GL_FRAGMENT_SHADER,fs);
    if(!v || !f) { if(v) glDeleteShader(v); if(f) glDeleteShader(f); return false; }
    GLuint prog=glCreateProgram(); glAttachShader(prog,v); glAttachShader(prog,f); glLinkProgram(prog); glDeleteShader(v); glDeleteShader(f);
    GLint ok=0; glGetProgramiv(prog,GL_LINK_STATUS,&ok);
    if(!ok) { char msg[1024]; glGetProgramInfoLog(prog,1024,nullptr,msg); __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","%s",msg); glDeleteProgram(prog); return false; }
    if(kind) eggs=prog; else lit=prog;
-   locations[kind]={glGetUniformLocation(prog,"cam"),glGetUniformLocation(prog,"projection"),glGetUniformLocation(prog,"indoor"),glGetUniformLocation(prog,"shadow")};
+   locations[kind]={glGetUniformLocation(prog,"cam"),glGetUniformLocation(prog,"projection"),glGetUniformLocation(prog,"indoor"),glGetUniformLocation(prog,"shadow"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing")};
   }
   glGenVertexArrays(1,&vao); glBindVertexArray(vao); glGenBuffers(1,&vbo); glBindBuffer(GL_ARRAY_BUFFER,vbo);
   glBufferData(GL_ARRAY_BUFFER,sizeof(scratch),nullptr,GL_DYNAMIC_DRAW); attributes();
@@ -113,7 +132,7 @@ void main() {
   scratch[0]={-20,-20,0,0,1,0,1,1,1,1};
   scratch[1]={20,-20,0,0,1,0,1,1,1,1};
   scratch[2]={0,20,0,0,1,0,1,1,1,1};
-  dynamicDraw(3); dynamicDraw(3,true);
+  auto savedStream=stream;stream=nullptr;dynamicDraw(3);dynamicDraw(3,true);stream=savedStream;
   const float origin[3]={0,0,0}; uniforms(eggs);
   glBindVertexArray(eggVao); glBindBuffer(GL_ARRAY_BUFFER,eggInstances);
   glBufferSubData(GL_ARRAY_BUFFER,0,sizeof(origin),origin);
@@ -129,11 +148,16 @@ void main() {
   glUniform3f(loc.projection,camera.offsetY,1.f/(halfHeight*aspect),1.f/halfHeight);
   glUniform1f(loc.indoor,indoor?1.f:0.f);
   glUniform1f(loc.shadow,shadow?1.f:0.f);
+  glUniform3f(loc.actor,0,0,0);glUniform2f(loc.facing,0,0);
  }
  void dynamicDraw(std::size_t count,bool shadow=false) {
   if(!count) return;
-  uniforms(lit,shadow); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
-  glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(count*sizeof(LitVertex)),scratch.data());
+  glStats.group=shadow?Shadows:Models;
+  if(!stream) {uniforms(lit,shadow); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);}
+  if(stream) {
+   auto offset=stream->upload(scratch.data(),static_cast<GLsizeiptr>(count*sizeof(LitVertex)));
+   stream->queue(issue,this,offset,static_cast<GLsizei>(count),shadow?1:0);++draws;uploadBytes+=count*sizeof(LitVertex);return;
+  } else glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(count*sizeof(LitVertex)),scratch.data());
   glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(count)); ++draws; uploadBytes+=count*sizeof(LitVertex);
  }
  void model(const Model& m) {
@@ -152,17 +176,53 @@ void main() {
    glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(packed.size()*sizeof(LitVertex)),packed.data(),GL_STATIC_DRAW); attributes();
    hallCount=static_cast<GLsizei>(packed.size()); uploadBytes+=packed.size()*sizeof(LitVertex);
   }
-  uniforms(lit); glBindVertexArray(hallVao); glDrawArrays(GL_TRIANGLES,0,hallCount); ++draws;
+  glStats.group=StaticWorld;
+  if(stream) stream->queue(issue,this,0,hallCount,2); else {uniforms(lit); glBindVertexArray(hallVao); glDrawArrays(GL_TRIANGLES,0,hallCount);} ++draws;
+ }
+ void cached(const Model& m,unsigned index,unsigned long long revision,float x=0,float z=0,float bob=0,float fx=0,float fz=0,bool living=false) {
+  auto& cache=caches.at(index);
+  if(!cache.valid || cache.revision!=revision) {
+   if(stream&&cache.queued) stream->drain();cache.queued=false;
+   std::vector<LitVertex> packed;
+   for(size_t pi=0;pi<m.parts.size();pi++) {const auto& part=m.parts[pi];for(const auto& v:part.mesh.vertices) {
+    if(packed.size()>=65536) throw std::runtime_error("Static model exceeds bounded cache");
+    auto vertex=litVertex(v,part.r,part.g,part.b);if(index>=2) {int tag=actorPartTag(pi,living);vertex.shade=actorShade(vertex.shade,tag);} packed.push_back(vertex);
+   }}
+   if(!cache.vao) {glGenVertexArrays(1,&cache.vao);glGenBuffers(1,&cache.vbo);}
+   glBindVertexArray(cache.vao);glBindBuffer(GL_ARRAY_BUFFER,cache.vbo);
+   glBufferData(GL_ARRAY_BUFFER,packed.size()*sizeof(LitVertex),packed.data(),GL_STATIC_DRAW);attributes();
+   if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Static GPU model upload failed");
+   cache.count=static_cast<GLsizei>(packed.size());cache.revision=revision;cache.valid=true;
+   uploadBytes+=packed.size()*sizeof(LitVertex);
+  }
+  glStats.group=index<2?StaticWorld:Models;
+  if(stream) {stream->queue(issue,this,0,cache.count,3+int(index),x,z,bob,fx,fz);cache.queued=true;}else {uniforms(lit);glBindVertexArray(cache.vao);glDrawArrays(GL_TRIANGLES,0,cache.count);} ++draws;
  }
  void scatter(float progress) {
   uniforms(eggs); glBindVertexArray(eggVao);
   if(progress!=lastEggProgress) {
+   if(stream&&eggQueued) stream->drain();eggQueued=false;
    std::array<float,kDecorativeEggs*3> positions{};
    for(int i=0;i<kDecorativeEggs;i++) { const auto p=scatterEgg(i,progress); positions[i*3]=p.x; positions[i*3+1]=p.y; positions[i*3+2]=p.z; }
    glBindBuffer(GL_ARRAY_BUFFER,eggInstances); glBufferSubData(GL_ARRAY_BUFFER,0,sizeof(positions),positions.data());
    uploadBytes+=sizeof(positions); lastEggProgress=progress;
   }
-  glDrawArraysInstanced(GL_TRIANGLES,0,eggCount,kDecorativeEggs); ++draws;
+  glStats.group=Eggs;
+  if(stream) {stream->queue(issue,this,0,eggCount,9);eggQueued=true;}else glDrawArraysInstanced(GL_TRIANGLES,0,eggCount,kDecorativeEggs); ++draws;
+ }
+ static void issue(void* owner,const VertexStream::Command& c) {
+  auto& g=*static_cast<GpuScene*>(owner);
+  glStats.group=c.kind==9?Eggs:c.kind==1?Shadows:c.kind>=2&&c.kind<=4?StaticWorld:Models;
+  glDisable(GL_BLEND);glDepthMask(GL_TRUE);
+  if(c.kind==9) {g.uniforms(g.eggs);glBindVertexArray(g.eggVao);glDrawArraysInstanced(GL_TRIANGLES,0,c.count,kDecorativeEggs);return;}
+  g.uniforms(g.lit,c.kind==1);
+  if(c.kind>=5&&c.kind<=8) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d);}
+  if(c.kind==0||c.kind==1) {
+   glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
+   for(GLuint i=0;i<4;i++) glVertexAttribPointer(i,i==3?1:3,GL_FLOAT,GL_FALSE,sizeof(LitVertex),reinterpret_cast<void*>(c.offset+(i==3?9:i*3)*sizeof(float)));
+   if(c.kind==1) {glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);}
+  } else glBindVertexArray(c.kind==2?g.hallVao:g.caches[size_t(c.kind-3)].vao);
+  glDrawArrays(GL_TRIANGLES,0,c.count);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
  }
  void shadow(float x,float z,float rx,float rz,float opacity=.22f) {
   constexpr int segments=20;
@@ -172,9 +232,9 @@ void main() {
    scratch[i*3+1]={x+std::cos(a)*rx,.035f,z+std::sin(a)*rz,0,1,0,1,1,1,0};
    scratch[i*3+2]={x+std::cos(b)*rx,.035f,z+std::sin(b)*rz,0,1,0,1,1,1,0};
   }
-  glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_FALSE);
+  if(!stream) {glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_FALSE);}
   dynamicDraw(segments*3,true);
-  glDepthMask(GL_TRUE); glDisable(GL_BLEND);
+  if(!stream) {glDepthMask(GL_TRUE); glDisable(GL_BLEND);}
  }
 };
 } // namespace ramen
