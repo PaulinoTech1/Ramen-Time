@@ -51,6 +51,7 @@
 #include "bosses/lattice_bantam.h"
 #include "bosses/blizzard_broody.h"
 #include "bosses/orchard_hen.h"
+#include "bosses/chimney_rooster.h"
 #include "bosses/chashu_emperor.h"
 #include "bosses/tonkotsu_titan.h"
 #include "bosses/truffle_tyrant.h"
@@ -216,6 +217,12 @@ using BlizzardBroodyEncounter=RegionalBossEncounter<BlizzardBroody>;
 // the ninth regional in campaign order, fought at the orchard on
 // Quinsigamond Lake's north side, a short walk north to Green Hill Park.
 using OrchardHenEncounter=RegionalBossEncounter<OrchardHen>;
+// The Chimney Rooster encounter: solo base 700 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650/650/700); the
+// Rooster is the tenth regional in campaign order, fought at the
+// chimneyworks on Southbridge Street's south side, a short walk south to
+// Vernon Hill.
+using ChimneyRoosterEncounter=RegionalBossEncounter<ChimneyRooster>;
 // The Chashu Emperor encounter: solo base 550 HP, +350 per extra player.
 // The Tonkotsu Titan encounter: solo base 600 HP, +350 per extra player.
 // The Truffle Tyrant encounter: solo base 650 HP, +350 per extra player.

@@ -68,7 +68,7 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChimneyRoosterEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
@@ -78,6 +78,7 @@ struct RegionalFight {
  RegionalFight(LatticeBantamEncounter e) : enc(std::move(e)) {}
  RegionalFight(BlizzardBroodyEncounter e) : enc(std::move(e)) {}
  RegionalFight(OrchardHenEncounter e) : enc(std::move(e)) {}
+ RegionalFight(ChimneyRoosterEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -311,6 +312,7 @@ struct Session {
   else if(id==BossId::LatticeBantam) regional.emplace(LatticeBantamEncounter{id,600,350,presence});
   else if(id==BossId::BlizzardBroody) regional.emplace(BlizzardBroodyEncounter{id,650,350,presence});
   else if(id==BossId::OrchardHen) regional.emplace(OrchardHenEncounter{id,650,350,presence});
+  else if(id==BossId::ChimneyRooster) regional.emplace(ChimneyRoosterEncounter{id,700,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -1502,6 +1504,22 @@ struct Session {
     if(world.area==AreaId::QuinsigamondLake && world.nearOrchard(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::OrchardHen)].defeated) {
      if(startRegionalFight(BossId::OrchardHen,presence)) {
       ambientText="The Orchard Hen answers before you speak. \"The scallions were taken without asking. I have kept the ledger.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Chimney Rooster (Fourteen Seals M7): Square at the chimneyworks
+    // on Southbridge Street's south side (0,3) challenges the Rooster.
+    // The chimneyworks is a chimney works on Vernon Hill, a short walk
+    // south from Southbridge Street; Vernon Hill itself is not a modeled
+    // area, so the trigger sits on the street's south side to make that
+    // walk legible. Miss Ramen sits 7.07 away, Hurricane Betty's 7.07
+    // away, the Totality wall 5.0 away, and the north gate to Portland
+    // Street 6.8 away, so no landmark, plaque, or gate conflict exists.
+    // After the Rooster is beaten the flue is clear.
+    if(world.area==AreaId::SouthbridgeStreet && world.nearChimneyworks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChimneyRooster)].defeated) {
+     if(startRegionalFight(BossId::ChimneyRooster,presence)) {
+      ambientText="The Chimney Rooster fans the soot with one wing. \"Your flue is reversed. I have marked it.\"";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

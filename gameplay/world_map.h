@@ -106,6 +106,7 @@ inline AreaId bossMapArea(BossId id) {
   case BossId::LatticeBantam: return AreaId::NorwichStreet;
   case BossId::BlizzardBroody: return AreaId::WorcesterCommon;
   case BossId::OrchardHen: return AreaId::QuinsigamondLake;
+  case BossId::ChimneyRooster: return AreaId::SouthbridgeStreet;
   case BossId::ChashuEmperor: return AreaId::KelleySquare;
   case BossId::TonkotsuTitan: return AreaId::Canal;
   case BossId::TruffleTyrant: return AreaId::WorcesterCommon;

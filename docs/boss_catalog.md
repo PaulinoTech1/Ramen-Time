@@ -2,8 +2,8 @@
 
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
-M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), and M6 (Orchard Hen) are implemented and host-tested;
-M7+ are registry-only. Nothing here
+M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), and M7 (Chimney Rooster) are implemented and host-tested;
+M8+ are registry-only. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -551,6 +551,74 @@ Victory: the orchard is quiet and the scallions are safe, for now.
   "THE ORCHARD HEN KEEPS THE LEDGER"). kCinematicDefs grows 15 to 16.
 - The encounter is the standard regional wrapper (650+350/player);
   victory records defeat + orchard liberation + reward + the harvest
+  seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
+
+## The Chimney Rooster (Fourteen Seals M7; gameplay/bosses/chimney_rooster.h, gameplay/boss_encounter.h)
+
+Tenth regional boss, the Vernon Hill chimneyworks on Southbridge
+Street's south side, a short walk south to Vernon Hill. A tengu of a
+chicken: crow-like, long-nosed, mountain-ascetic dress, a feather fan,
+and an obsession with ventilation. It keeps the fan, the flight, and
+the pride, and aims them all at steam. The yamabushi robes are a
+respectful visual reference (the dress of a living religious practice);
+the joke is in the Rooster's ventilation obsession, not in the religion.
+It is an arrogant teacher, not a demon; the tradition is more layered
+than that. State machine: Approach (60 ticks, walks toward the nearest
+player at 0.03/tick) -> Telegraph -> Execute -> Recovery -> Approach.
+Attack selection is weighted and contextual (near: Soot Curtain 4; far:
+Chimney Draft 4, Flue Reversal 3) with no immediate repeat. Registry
+timings: soot 45/90/45, draft 60/90/45, flue 60/90/45. HP 700 solo,
++350 per extra player (the ladder continues
+400/450/500/550/550/600/600/650/650/700).
+
+- Soot Curtain: the Rooster fans a curtain of soot (a wall, width 1.2)
+  that sweeps across the arena in x from -6 to +6 over the 90-tick
+  execution (0.133/tick). Anyone on the curtain takes 10 damage, once
+  per player per sweep via the encounter hit mask. Counterplay: stay
+  ahead of or behind the moving curtain, or step out of its row.
+- Chimney Draft: the Rooster raises a draft (a column of air, a circle,
+  radius 2) at the target's position. At execute tick 45 the draft
+  discharges (12 damage, once) and shoves anyone inside along the
+  Rooster's direction by 4 (the encounter's grab). Counterplay: step
+  out of the draft zone.
+- Flue Reversal: the Rooster marks a flue (a circle, radius 2.5) at the
+  target's position. At execute tick 45 the flue reverses: it discharges
+  (18 damage, once) to anyone OUTSIDE the flue, and the safe spot is
+  INSIDE it. The usual rule (step out of the marked zone) is flipped.
+  Counterplay: step INTO the flue zone.
+
+Folklore: tengu are mountain beings of Japanese tradition, first
+recorded in the 8th-century Nihon Shoki and long pictured as crow-like
+or long-nosed figures in mountain-ascetic dress, carrying a feather
+fan. Legend says one trained the young warrior Minamoto no Yoshitsune
+in swordsmanship on Mt. Kurama. Ramen Time's Rooster keeps the fan, the
+flight, and the pride, and aims them all at steam. Intro line: "The
+Chimney Rooster fans the soot with one wing. \"Your flue is reversed. I
+have marked it.\"" Victory: the flue is clear and the steam rises
+straight, for now.
+
+## M7 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Vernon Hill is not a modeled area. The chimneyworks is a chimney
+  works on Vernon Hill, reached by a short walk south from Southbridge
+  Street, so the trigger sits on Southbridge Street's south side at (0,
+  3) (`kChimneyworksX/Z`, `DistrictWorld::nearChimneyworks`, radius 2,
+  Street-only), toward Vernon Hill. Miss Ramen sits 7.07 away, Hurricane
+  Betty's 7.07 away, the Totality wall 5.0 away, and the north gate to
+  Portland Street 6.8 away, so no landmark, plaque, or gate conflict
+  exists and no gate guard is needed. Square there starts the fight; the
+  branch routes in the exploration interact loop. After the Rooster is
+  beaten the flue is clear and the trigger does not re-arm.
+- `worldText` takes an optional `chimneyLiberated` flag; the JNI call in
+  native.cpp passes the Chimney Rooster defeated state, so Southbridge
+  Street names the chimneyworks challenge until liberation.
+  `bossMapArea` maps the Rooster to Southbridge Street. The intro def is
+  `chimney_rooster_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE CHIMNEY ROOSTER FANS THE SOOT").
+  kCinematicDefs grows 16 to 17.
+- The encounter is the standard regional wrapper (700+350/player);
+  victory records defeat + chimneyworks liberation + reward + the soot
   seal + 100 XP per present player, and the regional revive and
   Domain/revive input priority from M1 apply unchanged.
 
