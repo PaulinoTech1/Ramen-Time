@@ -47,6 +47,7 @@
 #include "bosses/glassbeak.h"
 #include "bosses/rail_conductor.h"
 #include "bosses/brine_matriarch.h"
+#include "bosses/chalk_comb.h"
 #include "bosses/chashu_emperor.h"
 #include "bosses/tonkotsu_titan.h"
 #include "bosses/truffle_tyrant.h"
@@ -192,6 +193,11 @@ using RailConductorEncounter=RegionalBossEncounter<RailConductor>;
 // The ladder continues (400/450/500/550/600); the Matriarch is the fifth
 // regional in campaign order, fought in the Quinsigamond Lake shallows.
 using BrineMatriarchEncounter=RegionalBossEncounter<BrineMatriarch>;
+// The Chalk Comb encounter: solo base 550 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600); the Comb is the sixth
+// regional in campaign order, fought at the geometry hall on Worcester
+// Common, a short walk down Main Street from Clark University.
+using ChalkCombEncounter=RegionalBossEncounter<ChalkComb>;
 // The Chashu Emperor encounter: solo base 550 HP, +350 per extra player.
 // The Tonkotsu Titan encounter: solo base 600 HP, +350 per extra player.
 // The Truffle Tyrant encounter: solo base 650 HP, +350 per extra player.

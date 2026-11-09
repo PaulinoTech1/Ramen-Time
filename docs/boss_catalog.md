@@ -2,8 +2,8 @@
 
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
-M1 (Rail Conductor) and M2 (Brine Matriarch) are implemented and host-tested;
-M3+ are registry-only. Nothing here
+M1 (Rail Conductor), M2 (Brine Matriarch), and M3 (Chalk Comb) are implemented and host-tested;
+M4+ are registry-only. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -276,6 +276,80 @@ Victory: the lake is still and the broth is balanced, for now.
   100 XP per present player, and the regional revive and Domain/revive
   input priority from M1 apply unchanged (the capabilities are
   per-encounter and the Matriarch allows revive, cure, and Domain).
+
+## The Chalk Comb (Fourteen Seals M3; gameplay/bosses/chalk_comb.h, gameplay/boss_encounter.h)
+
+Sixth regional boss, the geometry hall on Worcester Common's south side,
+a short walk down Main Street from Clark University. A kitsune trickster
+in a chalk-dusted academic gown, armed with a piece of chalk and a proof
+nobody asked for. State machine: Approach (60 ticks, walks toward the
+nearest player at 0.03/tick) -> Telegraph -> Execute -> Recovery ->
+Approach. Attack selection is weighted and contextual (near: Triangle
+Inequality 4; far: Non-Euclidean Detour 4, Proof by Contradiction 3) with
+no immediate repeat. Registry timings: triangle 75/90/45, detour 45/60/30,
+proof 60/60/45. HP 550 solo, +350 per extra player (the ladder continues
+400/450/500/550/550/600).
+
+- Triangle Inequality: the fox draws a triangle (itself, the target, and a
+  third vertex perpendicular to that line, 3 units off) and marks the
+  shortcut, the direct side from itself to the target, as a lane (width
+  1.2). At execute tick 60 the shortcut discharges (22 damage, once).
+  The triangle inequality says the direct path is shortest; the fox's
+  chalk says otherwise, and the chalk is a lie. Counterplay: do not stand
+  on the direct line between the fox and the target. The lane is fixed for
+  the attack.
+- Non-Euclidean Detour: the fox draws a chalk loop (a circle, radius 2.5)
+  at the target's position. During the 60-tick execution anyone inside
+  the loop is led astray: the fox grabs them and shoves them along its
+  direction by 4 (0 damage, once per player per attack via the encounter
+  hit mask). The classic kitsune trick, leading travellers astray, as a
+  displacement. Counterplay: step out of the loop. No control inversion:
+  the player's inputs are never remapped or reversed.
+- Proof by Contradiction: the fox marks three steps (chalk circles,
+  radius 1.5) on the target's line and claims a proof. One step is false:
+  its chalk is broken (a gap in the circle, a shape tell, never
+  color-only). The false step is chosen deterministically by the LCG seed.
+  At execute tick 30 the true steps discharge (15 damage, radius 1.5,
+  once) and the false step is safe, because the proof breaks there.
+  Counterplay: read the chalk, stand on the broken circle.
+
+Folklore: kitsune, the fox spirits of Japanese folklore, famed for
+shapeshifting and for leading travellers astray with illusions, a trick
+recorded in tales from the 9th-century Nihon Ryoki onward. The wild
+trickster foxes (yako / nogitsune) are the ones who enjoy the joke; the
+good foxes (zenko) serve the kami Inari as messengers. The Chalk Comb is
+firmly the second kind. No shrine imagery, no fox statues as messengers,
+no sacred language, no femme-fatale seductress framing, no possession
+(kitsunetsuki) as a mechanic, and no claim that foxes are Inari. The
+"divided by zero" joke works because it makes the fox's own logic the
+punchline, not the tradition. Intro line: "The Chalk Comb looks up from
+its proof. \"You divided by zero. THAT STEP WAS LEFT AS AN EXERCISE.\""
+Victory: the hall is quiet and the proof is finished, for now.
+
+## M3 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Clark University is not a modeled area. The geometry hall is a lecture
+  hall at Clark, reached by a short walk down Main Street from the Common,
+  so the trigger sits on Worcester Common's south side at (0, 3)
+  (`kGeometryHallX/Z`, `DistrictWorld::nearGeometryHall`, radius 2,
+  Common-only), toward Main Street and Clark. The Truffle House sits 5.10
+  away, the Convergence circle 7.07 away, Mechanics Hall 5.39 away,
+  Turtle Boy 3.0 away, the Burnside plaque 2.83 away (outside the trigger
+  radius, so the plaque still reads from its own spot), and the east gate
+  7.16 away, so no landmark, plaque, or gate conflict exists and no gate
+  guard is needed. Square there starts the fight; the branch routes in
+  the exploration interact loop. After the Comb is beaten the hall is
+  quiet and the trigger does not re-arm.
+- `worldText` takes an optional `chalkLiberated` flag; the JNI call in
+  native.cpp passes the Chalk Comb defeated state, so the Common names
+  the geometry hall challenge until liberation. `bossMapArea` maps the
+  Comb to Worcester Common. The intro def is `chalk_comb_intro`
+  (regional entrance, group Dodge 60 ticks, non-lethal, display title
+  "THE CHALK COMB DIVIDES BY ZERO"). kCinematicDefs grows 12 to 13.
+- The encounter is the standard regional wrapper (550+350/player);
+  victory records defeat + hall liberation + reward + the axiom seal +
+  100 XP per present player, and the regional revive and Domain/revive
+  input priority from M1 apply unchanged.
 
 ## M1 (Fourteen Seals): world integration, revive, and the Domain/revive input priority
 

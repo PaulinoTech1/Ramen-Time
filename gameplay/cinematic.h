@@ -73,7 +73,7 @@ inline constexpr std::array<CameraTimeline,4> kCameraTimelines{{
  {"poltriumph_rebound",{{CameraPose{0,8,12,0,0,0,1},45},{CameraPose{0,3,2,0,2,-2,1.6f},45},{CameraPose{0,8,12,0,0,0,1},45}},3},
  {"regional_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{0,5,6,0,1,-2,1.4f},60},{CameraPose{0,6,9,0,0,-1,1.1f},60}},3},
 }};
-inline constexpr std::array<CinematicDef,12> kCinematicDefs{{
+inline constexpr std::array<CinematicDef,13> kCinematicDefs{{
  // THE FOURTH EGG (Section 6): the opening entrance. Every present
  // player dodges independently; failure is 20 damage, never lethal (the
  // tutorial rule). Window 60 ticks (1.0 s, Standard).
@@ -121,6 +121,9 @@ inline constexpr std::array<CinematicDef,12> kCinematicDefs{{
  {"brine_matriarch_intro","brine_matriarch","regional_entrance","regional_reveal",
   {{QteAction::Dodge,-1,60,0,false}},1,
   "brine_matriarch_escape","brine_matriarch_strike","begin_brine_matriarch_combat",false},
+ {"chalk_comb_intro","chalk_comb","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "chalk_comb_escape","chalk_comb_strike","begin_chalk_comb_combat",false},
  {"chashu_emperor_intro","chashu_emperor","regional_entrance","regional_reveal",
   {{QteAction::Dodge,-1,60,0,false}},1,
   "chashu_emperor_escape","chashu_emperor_strike","begin_chashu_emperor_combat",false},
@@ -168,6 +171,7 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  else if(std::strcmp(def.id,"glassbeak_intro")==0) title="GLASSBEAK REFRACTS";
  else if(std::strcmp(def.id,"rail_conductor_intro")==0) title="THE RAIL CONDUCTOR CHECKS THE TIMETABLE";
  else if(std::strcmp(def.id,"brine_matriarch_intro")==0) title="THE BRINE MATRIARCH TESTS THE BROTH";
+ else if(std::strcmp(def.id,"chalk_comb_intro")==0) title="THE CHALK COMB DIVIDES BY ZERO";
  else if(std::strcmp(def.id,"chashu_emperor_intro")==0) title="THE CHASHU EMPEROR BRAISES";
  else if(std::strcmp(def.id,"tonkotsu_titan_intro")==0) title="THE TONKOTSU TITAN STIRS";
  else if(std::strcmp(def.id,"truffle_tyrant_intro")==0) title="THE TRUFFLE TYRANT HOLDS COURT";

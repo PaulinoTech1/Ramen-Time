@@ -68,12 +68,13 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
  RegionalFight(RailConductorEncounter e) : enc(std::move(e)) {}
  RegionalFight(BrineMatriarchEncounter e) : enc(std::move(e)) {}
+ RegionalFight(ChalkCombEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -303,6 +304,7 @@ struct Session {
   else if(id==BossId::Glassbeak) regional.emplace(GlassbeakEncounter{id,500,350,presence});
   else if(id==BossId::RailConductor) regional.emplace(RailConductorEncounter{id,550,350,presence});
   else if(id==BossId::BrineMatriarch) regional.emplace(BrineMatriarchEncounter{id,600,350,presence});
+  else if(id==BossId::ChalkComb) regional.emplace(ChalkCombEncounter{id,550,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -1430,6 +1432,23 @@ struct Session {
     if(world.area==AreaId::QuinsigamondLake && world.nearLakeShallows(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].defeated) {
      if(startRegionalFight(BossId::BrineMatriarch,presence)) {
       ambientText="The Brine Matriarch tests the broth. Your salinity is 0.3 percent under.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Chalk Comb (Fourteen Seals M3): Square at the geometry hall on
+    // Worcester Common's south side (0,3) challenges the Comb. The hall is
+    // a lecture hall at Clark University, a short walk down Main Street
+    // from the Common; Clark itself is not a modeled area, so the trigger
+    // sits on the Common's south side to make that walk legible. The
+    // Truffle House sits 5.10 away, the Convergence circle 7.07 away,
+    // Mechanics Hall 5.39 away, Turtle Boy 3.0 away, the Burnside plaque
+    // 2.83 away (outside the trigger radius, so the plaque still reads),
+    // and the east gate 7.16 away, so no landmark, plaque, or gate
+    // conflict exists. After the Comb is beaten the hall is quiet.
+    if(world.area==AreaId::WorcesterCommon && world.nearGeometryHall(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated) {
+     if(startRegionalFight(BossId::ChalkComb,presence)) {
+      ambientText="The Chalk Comb looks up from its proof. \"You divided by zero. THAT STEP WAS LEFT AS AN EXERCISE.\"";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }
