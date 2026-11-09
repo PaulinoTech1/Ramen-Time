@@ -68,7 +68,7 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
@@ -77,6 +77,7 @@ struct RegionalFight {
  RegionalFight(ChalkCombEncounter e) : enc(std::move(e)) {}
  RegionalFight(LatticeBantamEncounter e) : enc(std::move(e)) {}
  RegionalFight(BlizzardBroodyEncounter e) : enc(std::move(e)) {}
+ RegionalFight(OrchardHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -309,6 +310,7 @@ struct Session {
   else if(id==BossId::ChalkComb) regional.emplace(ChalkCombEncounter{id,550,350,presence});
   else if(id==BossId::LatticeBantam) regional.emplace(LatticeBantamEncounter{id,600,350,presence});
   else if(id==BossId::BlizzardBroody) regional.emplace(BlizzardBroodyEncounter{id,650,350,presence});
+  else if(id==BossId::OrchardHen) regional.emplace(OrchardHenEncounter{id,650,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -1485,6 +1487,21 @@ struct Session {
     if(world.area==AreaId::WorcesterCommon && world.nearElmPark(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated) {
      if(startRegionalFight(BossId::BlizzardBroody,presence)) {
       ambientText="The Blizzard Broody does not turn. \"Still warm. ... You've done well. For once, a chicken does not insult the player.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Orchard Hen (Fourteen Seals M6): Square at the orchard on
+    // Quinsigamond Lake's north-east side (3,-3) challenges the Hen. The
+    // orchard is an orchard at Green Hill Park, a short walk north from
+    // the lake; Green Hill Park itself is not a modeled area, so the
+    // trigger sits on the lake's north side to make that walk legible.
+    // The lake shallows sit 5.39 away and the west gate to Southbridge
+    // Street 9.96 away, so no landmark, plaque, or gate conflict exists.
+    // After the Hen is beaten the orchard is quiet.
+    if(world.area==AreaId::QuinsigamondLake && world.nearOrchard(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::OrchardHen)].defeated) {
+     if(startRegionalFight(BossId::OrchardHen,presence)) {
+      ambientText="The Orchard Hen answers before you speak. \"The scallions were taken without asking. I have kept the ledger.\"";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

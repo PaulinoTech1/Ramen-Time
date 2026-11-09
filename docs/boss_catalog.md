@@ -2,8 +2,8 @@
 
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
-M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), and M5 (Blizzard Broody) are implemented and host-tested;
-M6+ are registry-only. Nothing here
+M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), and M6 (Orchard Hen) are implemented and host-tested;
+M7+ are registry-only. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -487,6 +487,70 @@ lifts, for now.
   kCinematicDefs grows 14 to 15.
 - The encounter is the standard regional wrapper (650+350/player);
   victory records defeat + snowfield liberation + reward + the winter
+  seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
+
+## The Orchard Hen (Fourteen Seals M6; gameplay/bosses/orchard_hen.h, gameplay/boss_encounter.h)
+
+Ninth regional boss, the Green Hill Park orchard on Quinsigamond Lake's
+north-east side, a short walk north to Green Hill Park. A kodama's
+gardener: she keeps the records, tends the scallions, and does not
+forgive a harvest taken without asking. She is not a monster to be slain
+for a tree; she is a guardian, and the fight is about the scallions
+already taken, not about destroying trees. The felling curse is her
+grievance, not a kill objective. She answers before you speak (the
+kodama's echo). State machine: Approach (60 ticks, walks toward the
+nearest player at 0.03/tick) -> Telegraph -> Execute -> Recovery ->
+Approach. Attack selection is weighted and contextual (near: Root Claim
+4; far: Harvest Cycle 4, Seed Exchange 3) with no immediate repeat.
+Registry timings: root 60/90/45, harvest 75/90/45, seed 45/90/45. HP
+650 solo, +350 per extra player (the ladder continues
+400/450/500/550/550/600/600/650/650).
+
+- Root Claim: the Hen claims the ground. Three root zones (circles,
+  radius 1.5) rise on the target's line: the target, 3 left, 3 right.
+  At execute tick 45 the roots rise (15 damage, once). The zones touch
+  on the line (centers 3 apart, radius 1.5), so there is no gap on the
+  line; the counterplay is to step off the line.
+- Harvest Cycle: the Hen marks a harvest zone (a circle) at the target's
+  position. The zone ripens during the execute, growing from radius 1
+  to radius 2.5. At execute tick 45 the harvest discharges (18 damage,
+  once). Counterplay: step out as it grows; the growth is the tell.
+- Seed Exchange: the Hen sows three seeds (small circles, radius 1) at
+  LCG-chosen positions in the arena. At execute tick 45 the seeds
+  sprout (12 damage, once). Counterplay: avoid the three small zones.
+
+Folklore: kodama are tree spirits of Japanese belief, recorded as tree
+gods as early as the 8th-century Kojiki; cutting down their tree was
+said to bring a curse, and sacred trees are still marked with rope
+today. Ramen Time's Orchard Hen is their gardener: she keeps the
+records, tends the scallions, and does not forgive a harvest taken
+without asking. The small white rattling kodama are not folklore; they
+are Hayao Miyazaki's 1997 design for Princess Mononoke, and they do not
+appear here. Intro line: "The Orchard Hen answers before you speak.
+\"The scallions were taken without asking. I have kept the ledger.\""
+Victory: the orchard is quiet and the scallions are safe, for now.
+
+## M6 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Green Hill Park is not a modeled area. The orchard is an orchard at
+  Green Hill Park, reached by a short walk north from the lake, so the
+  trigger sits on Quinsigamond Lake's north-east side at (3, -3)
+  (`kOrchardX/Z`, `DistrictWorld::nearOrchard`, radius 2, Lake-only),
+  toward Green Hill Park. The lake shallows sit 5.39 away and the west
+  gate to Southbridge Street 9.96 away, so no landmark, plaque, or gate
+  conflict exists and no gate guard is needed. The lake holds no other
+  landmark, egg, or fixed NPC. Square there starts the fight; the branch
+  routes in the exploration interact loop. After the Hen is beaten the
+  orchard is quiet and the trigger does not re-arm.
+- `worldText` takes an optional `orchardLiberated` flag; the JNI call in
+  native.cpp passes the Orchard Hen defeated state, so Quinsigamond Lake
+  names the orchard challenge until liberation. `bossMapArea` maps the
+  Hen to Quinsigamond Lake. The intro def is `orchard_hen_intro`
+  (regional entrance, group Dodge 60 ticks, non-lethal, display title
+  "THE ORCHARD HEN KEEPS THE LEDGER"). kCinematicDefs grows 15 to 16.
+- The encounter is the standard regional wrapper (650+350/player);
+  victory records defeat + orchard liberation + reward + the harvest
   seal + 100 XP per present player, and the regional revive and
   Domain/revive input priority from M1 apply unchanged.
 

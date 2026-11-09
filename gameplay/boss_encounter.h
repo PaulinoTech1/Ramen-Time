@@ -50,6 +50,7 @@
 #include "bosses/chalk_comb.h"
 #include "bosses/lattice_bantam.h"
 #include "bosses/blizzard_broody.h"
+#include "bosses/orchard_hen.h"
 #include "bosses/chashu_emperor.h"
 #include "bosses/tonkotsu_titan.h"
 #include "bosses/truffle_tyrant.h"
@@ -210,6 +211,11 @@ using LatticeBantamEncounter=RegionalBossEncounter<LatticeBantam>;
 // the eighth regional in campaign order, fought at Elm Park on Worcester
 // Common's north side, a short walk west along Highland Street.
 using BlizzardBroodyEncounter=RegionalBossEncounter<BlizzardBroody>;
+// The Orchard Hen encounter: solo base 650 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650/650); the Hen is
+// the ninth regional in campaign order, fought at the orchard on
+// Quinsigamond Lake's north side, a short walk north to Green Hill Park.
+using OrchardHenEncounter=RegionalBossEncounter<OrchardHen>;
 // The Chashu Emperor encounter: solo base 550 HP, +350 per extra player.
 // The Tonkotsu Titan encounter: solo base 600 HP, +350 per extra player.
 // The Truffle Tyrant encounter: solo base 650 HP, +350 per extra player.
