@@ -49,6 +49,7 @@
 #include "bosses/brine_matriarch.h"
 #include "bosses/chalk_comb.h"
 #include "bosses/lattice_bantam.h"
+#include "bosses/blizzard_broody.h"
 #include "bosses/chashu_emperor.h"
 #include "bosses/tonkotsu_titan.h"
 #include "bosses/truffle_tyrant.h"
@@ -204,6 +205,11 @@ using ChalkCombEncounter=RegionalBossEncounter<ChalkComb>;
 // seventh regional in campaign order, fought at the machine shop on
 // Norwich Street, a short walk from Worcester Polytechnic Institute.
 using LatticeBantamEncounter=RegionalBossEncounter<LatticeBantam>;
+// The Blizzard Broody encounter: solo base 650 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650); the Broody is
+// the eighth regional in campaign order, fought at Elm Park on Worcester
+// Common's north side, a short walk west along Highland Street.
+using BlizzardBroodyEncounter=RegionalBossEncounter<BlizzardBroody>;
 // The Chashu Emperor encounter: solo base 550 HP, +350 per extra player.
 // The Tonkotsu Titan encounter: solo base 600 HP, +350 per extra player.
 // The Truffle Tyrant encounter: solo base 650 HP, +350 per extra player.

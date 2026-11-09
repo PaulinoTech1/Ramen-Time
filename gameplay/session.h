@@ -68,7 +68,7 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
@@ -76,6 +76,7 @@ struct RegionalFight {
  RegionalFight(BrineMatriarchEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChalkCombEncounter e) : enc(std::move(e)) {}
  RegionalFight(LatticeBantamEncounter e) : enc(std::move(e)) {}
+ RegionalFight(BlizzardBroodyEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -307,6 +308,7 @@ struct Session {
   else if(id==BossId::BrineMatriarch) regional.emplace(BrineMatriarchEncounter{id,600,350,presence});
   else if(id==BossId::ChalkComb) regional.emplace(ChalkCombEncounter{id,550,350,presence});
   else if(id==BossId::LatticeBantam) regional.emplace(LatticeBantamEncounter{id,600,350,presence});
+  else if(id==BossId::BlizzardBroody) regional.emplace(BlizzardBroodyEncounter{id,650,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -1467,6 +1469,22 @@ struct Session {
     if(world.area==AreaId::NorwichStreet && world.nearMachineShop(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::LatticeBantam)].defeated) {
      if(startRegionalFight(BossId::LatticeBantam,presence)) {
       ambientText="The Lattice Bantam does not look up from its lattice. \"Your bowl has a load-bearing error. I have marked it.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Blizzard Broody (Fourteen Seals M5): Square at the Elm Park
+    // snowfield on Worcester Common's north side (0,-3.5) challenges the
+    // Broody. The snowfield is a snowfield at Elm Park, a short walk west
+    // along Highland Street from the Common; Elm Park itself is not a
+    // modeled area, so the trigger sits on the Common's north side to make
+    // that walk legible. The 1850 convention marker and Mechanics Hall
+    // both sit 2.5 away, Turtle Boy 3.5 away, and the geometry hall 6.5
+    // away, so no landmark, plaque, or gate conflict exists. After the
+    // Broody is beaten the snowfield is quiet.
+    if(world.area==AreaId::WorcesterCommon && world.nearElmPark(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated) {
+     if(startRegionalFight(BossId::BlizzardBroody,presence)) {
+      ambientText="The Blizzard Broody does not turn. \"Still warm. ... You've done well. For once, a chicken does not insult the player.\"";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

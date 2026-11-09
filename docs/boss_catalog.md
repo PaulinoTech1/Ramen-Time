@@ -2,8 +2,8 @@
 
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
-M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), and M4 (Lattice Bantam) are implemented and host-tested;
-M5+ are registry-only. Nothing here
+M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), and M5 (Blizzard Broody) are implemented and host-tested;
+M6+ are registry-only. Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -419,6 +419,76 @@ Victory: the shop is quiet and the lattice holds, for now.
   victory records defeat + shop liberation + reward + the lattice seal +
   100 XP per present player, and the regional revive and Domain/revive
   input priority from M1 apply unchanged.
+
+## The Blizzard Broody (Fourteen Seals M5; gameplay/bosses/blizzard_broody.h, gameplay/boss_encounter.h)
+
+Eighth regional boss, the Elm Park snowfield on Worcester Common's
+north side, a short walk west along Highland Street. A yuki-onna of a
+chicken: tall, white, quiet, dignified, and cold. It does not shriek or
+gloat. It freezes travellers with its breath and leads them astray in
+the whiteout, and it spares the ones who are warm. State machine:
+Approach (60 ticks, walks toward the nearest player at 0.03/tick) ->
+Telegraph -> Execute -> Recovery -> Approach. Attack selection is
+weighted and contextual (near: Snowpack 4; far: Whiteout Pursuit 4, Ice
+Shear 3) with no immediate repeat. Registry timings: snowpack 60/120/45,
+whiteout 45/90/45, ice shear 60/90/45. HP 650 solo, +350 per extra
+player (the ladder continues 400/450/500/550/550/600/600/650).
+
+- Snowpack: the Broody lays a deep snowpack (a circle, radius 2) at the
+  target's position. At execute tick 60 the snowpack discharges (10
+  damage, once). Counterplay: step out of the snowpack. The snowpack is
+  fixed for the attack.
+- Whiteout Pursuit: the Broody raises a whiteout (a blinding snowstorm,
+  a circle, radius 2.5) that pursues the target player, moving toward
+  them at 0.05/tick during the 90-tick execution. At execute tick 45 the
+  whiteout discharges (15 damage, once). The counterplay is the warm
+  zones: two steaming bowls on the ground at (-4,2) and (4,-2) (radius
+  1). If the target reaches a warm zone, the whiteout melts and the
+  pursuit ends with no damage. Counterplay: run to a warm zone.
+- Ice Shear: the Broody draws a shear line (a line, width 1.2) across
+  the whole arena through the target, in the direction of the boss's
+  facing. At execute tick 45 the shear line discharges (20 damage,
+  once). Counterplay: step off the line (move perpendicular to it).
+
+Folklore: yuki-onna, the snow woman, has haunted Japan's snow country
+since at least the 15th century, appearing as a tall figure in white who
+freezes travellers with her breath. The best-known tale, retold by
+Lafcadio Hearn in 1904, ends not in murder but in mercy: she spares a
+man for his children's sake and melts away. Ramen Time's Broody keeps
+the cold, the quiet, and the mercy. No sexualized "ghost bride" framing,
+and Hearn's tale is not presented as the ancient original; it is a 1904
+retelling of a village legend. Intro line: "The Blizzard Broody does
+not turn. \"Still warm. ... You've done well. For once, a chicken does
+not insult the player.\"" Victory: the snowfield is quiet and the cold
+lifts, for now.
+
+## M5 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Elm Park is not a modeled area. The snowfield is a snowfield at Elm
+  Park, reached by a short walk west along Highland Street from the
+  Common, so the trigger sits on Worcester Common's north side at (0,
+  -3.5) (`kElmParkX/Z`, `DistrictWorld::nearElmPark`, radius 2,
+  Common-only), toward Highland Street and Elm Park. The first spot
+  tried was (-2,-3), but it sat 1.0 from the 1850 convention marker
+  (-2,-2), inside the trigger radius, so it would have swallowed the
+  marker read (the M3 placement bug). At (0,-3.5) the 1850 convention
+  marker and Mechanics Hall both sit 2.5 away, Turtle Boy 3.5 away, the
+  Burnside plaque 4.92 away, the Elm Park marker 5.85 away, and the
+  geometry hall 6.5 away, so no landmark, plaque, or gate conflict
+  exists and no gate guard is needed. Square there starts the fight; the
+  branch routes in the exploration interact loop. After the Broody is
+  beaten the snowfield is quiet and the trigger does not re-arm.
+- `worldText` takes an optional `blizzardLiberated` flag; the JNI call in
+  native.cpp passes the Blizzard Broody defeated state, so Worcester
+  Common names the Elm Park snowfield challenge until liberation.
+  `bossMapArea` maps the Broody to Worcester Common. The intro def is
+  `blizzard_broody_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE BLIZZARD BROODY BRINGS THE WHITEOUT").
+  kCinematicDefs grows 14 to 15.
+- The encounter is the standard regional wrapper (650+350/player);
+  victory records defeat + snowfield liberation + reward + the winter
+  seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
 
 ## M1 (Fourteen Seals): world integration, revive, and the Domain/revive input priority
 

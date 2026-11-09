@@ -107,9 +107,10 @@ int main() {
   // challenge), so the area still offers a challenge until that is beaten.
   require(cAfter.find("Glassbeak refracts the Common here. Square to challenge it.")==std::string::npos,"a liberated Common offers no Glassbeak challenge");
   require(cAfter.find("Truffle Tyrant holds court in the truffle house here. Square to challenge it.")!=std::string::npos,"the Truffle Tyrant challenge remains until it is liberated");
-  // A fully liberated Common also has the Chalk Comb beaten (M3), or the
-  // geometry hall still offers its challenge.
-  const auto cBoth=worldText(w,15,false,false,true,false,true,false,false,false,false,false,false,false,false,0,false,false,false,false,true);
+  // A fully liberated Common also has the Chalk Comb beaten (M3) and the
+  // Blizzard Broody beaten (M5), or the geometry hall / snowfield still
+  // offers its challenge.
+  const auto cBoth=worldText(w,15,false,false,true,false,true,false,false,false,false,false,false,false,false,0,false,false,false,false,true,false,true);
   require(cBoth.find("Square to challenge it")==std::string::npos,"a fully liberated Common offers no challenge");
  }
  // --- Interact at the ledger office starts the Census Hen fight (solo) ---
