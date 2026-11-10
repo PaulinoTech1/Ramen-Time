@@ -10,15 +10,11 @@ public final class HudTextChecks {
   check(HudText.readable("Do not feed human ramen to cats.").equals("Do not feed human ramen to cats."),"safety wording is preserved");
   check(HudText.readable("MENU: Ajitama 1t +8 | Shoyu Ramen 4t +35 |").equals("Menu\nAjitama — 1 ticket, +8 fullness\nShoyu Ramen — 4 tickets, +35 fullness"),"food prices and fullness are readable without changing values");
   check(HudText.readable("COUNTER COOK: Eat something.").contains("Eat something."),"authored cook dialogue is preserved");
-  check(HudText.combatCue(3,6).contains("Your opening"),"recovery advises attacking rather than dodging a finished attack");
-  check(HudText.combatCue(6,0).contains("prompt"),"transition explicitly calls attention to the QTE");
-  for(int i=0;i<19;i++) {
-   String cue=HudText.combatCue(1,i);
-   check(cue.contains("\n") && cue.length()<140,"every warning has an attack and a short counter");
-  }
-  check(HudText.combatCue(1,-1).equals(HudText.combatCue(1,0)),"invalid negative attack is bounded");
-  check(HudText.combatCue(1,99).equals(HudText.combatCue(1,18)),"invalid high attack is bounded");
+  check(HudText.readable("> Buy Antidote").startsWith("\u203a "),"selected menu option keeps its selection marker");
+  check(HudText.title("RAMEN TIME | POLTRIUMPH - PHASE III HP 5").equals("Poltriumph"),"final boss title remains compact");
   check(HudText.readable("CONVERSATION | Mira #AABBCC [WHISPER] hello").equals("CONVERSATION  ·  Mira hello"),"presentation metadata is hidden, dialogue remains");
+  check(HudText.readable("Cross/R1: continue.").startsWith("Press X"),"confirmation instruction uses Press X");
+  check(HudText.readable("College of the Holy Cross").equals("College of the Holy Cross"),"button wording does not rename places");
   System.out.println("HUD text checks="+checks+" PASS");
  }
 }

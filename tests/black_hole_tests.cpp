@@ -35,11 +35,12 @@ int main() {
   startAttack(a,BossAttack::BlackHole);
   auto in=idle(); a.step(in); // enter Execute, plant the well
   a.players[0].x=2; a.players[0].z=0; // 2.0 from the well
+  a.boss.x=6;a.boss.z=4; // Isolate well damage from the separately tested body flames.
   float d0=dist(a.players[0].x,a.players[0].z,0,0);
   for(int t=0;t<30;t++) a.step(in);
   float d1=dist(a.players[0].x,a.players[0].z,0,0);
   require(d1<d0,"a stationary player is pulled toward the well");
-  require(d1<1.2f,"the pull drags the player to the boss's body (separateBoss stops them at ~1.07)");
+  require(d1<1.2f,"the pull drags the player toward the well center");
   require(a.players[0].health==100,"the well deals no damage");
  }
  // Two dodges escape: a player at the well who dodges twice (stick held away

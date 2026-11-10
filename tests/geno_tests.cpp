@@ -24,7 +24,9 @@ static void startOpening(Session& s,unsigned presence=1) {
 static void loseFight(Session& s) {
  for(int i=0;i<4;i++) if(s.arena.players[i].present) s.arena.players[i].health=0;
  auto in=idle();
- for(int t=0;t<15 && !(s.progress.result==RunResult::Defeat && s.world.exploring && s.progress.genoGreeted);t++) s.step(in,1);
+ for(int t=0;t<15 && !s.genoScene.active;t++) s.step(in,1);
+ for(int t=0;t<390;t++)s.step(in,1);
+ auto confirm=in;confirm[0].interact=true;s.step(confirm,1);s.step(in,1);
 }
 int main() {
  // Geno is a roster NPC in the Market with the exact title.
@@ -45,9 +47,10 @@ int main() {
   require(s.progress.genoGreeted,"the greeting fired");
   require(s.ambientText.find("Chef Geno")!=std::string::npos,"the greeting names Chef Geno");
   require(s.ambientText.starts_with("You're cooked\n"),"defeat message precedes Geno's guidance");
-  require(s.ambientText.find("explore Worcester")!=std::string::npos && s.ambientText.find("sovereignty over the Sacred Ajitama")!=std::string::npos,"Geno explains exploration, leveling and the Sacred Ajitama");
+  require(s.ambientText.find("Canal District")!=std::string::npos && s.ambientText.find("sovereignty over the Sacred Ajitama")!=std::string::npos,"Geno explains exploration, leveling and the Sacred Ajitama");
   require(s.ambientText.find("Tenka Manmen no Hasha")!=std::string::npos,"the greeting shows Geno's title");
-  require(s.ambientText.find("Get good")!=std::string::npos,"the greeting tells the player to get good");
+  require(s.ambientText.find("east gate")!=std::string::npos,"the greeting gives a concrete next step");
+  require(s.ambientText.find("pressure house")!=std::string::npos && s.ambientText.find("Kettle Warden")!=std::string::npos,"the greeting names where the first level comes from");
  }
  // Talking to Geno in the Market shows his full title, not just his name.
  {
@@ -98,7 +101,7 @@ int main() {
  {
   Session s; startOpening(s); s.progress.result=RunResult::Defeat; s.progress.defeats=1;
   s.world.enter(1); s.step(idle(),1);
-  require(s.progress.genoGreeted && s.ambientText.starts_with("You're cooked\n"),"recover an owed greeting from a restored defeat");
+  require(s.genoScene.active && !s.progress.genoGreeted && s.ambientText.starts_with("You're cooked\n"),"recover an owed greeting from a restored defeat");
  }
  // Defeat guidance remains available on a second attempt.
  {

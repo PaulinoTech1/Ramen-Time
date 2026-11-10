@@ -138,7 +138,7 @@ struct Arena {
     p.dodgeX=n>.15f?x/n:p.facingX; p.dodgeZ=n>.15f?z/n:p.facingZ;
     p.dodgeTime=soy[i]==Soy::Midnight?.25f:.18f; p.dodgeCooldown=(soy[i]==Soy::Light?.55f:.65f)*static_cast<float>(build[i].dodgeCooldownPercent)/100.f; p.events|=8;
     if(soy[i]!=Soy::Harmony) { p.charging=false; p.chargeTime=0; p.chargeTicks=0; } p.chargeBlocked=true;
-    if(build[i].dodgeCuresPoison && p.poisonDoses>0) { --p.poisonDoses; p.events|=16384; grantMastery(i,kTechBlanchAndShock); if(build[i].masteryPoisonImmunity>0) p.poisonImmuneTicks=build[i].masteryPoisonImmunity; }
+    if(build[i].dodgeCuresPoison && !(combat && boss.phase==3) && p.poisonDoses>0) { --p.poisonDoses; p.events|=16384; grantMastery(i,kTechBlanchAndShock); if(build[i].masteryPoisonImmunity>0) p.poisonImmuneTicks=build[i].masteryPoisonImmunity; }
     grantMastery(i,kTechWokHei); grantMastery(i,kTechNoodleHydration);
    }
    const float walkSpeed=(soy[i]==Soy::Light?4.6f:soy[i]==Soy::Hearth?3.6f:4.f)*static_cast<float>(build[i].walkPercent)/100.f;
@@ -219,7 +219,7 @@ struct Arena {
    if(targetHealth<=0 && boss.state!=BossState::Transition && boss.state!=BossState::Defeated) {
     if(boss.phase==1 && finalPhase>=2) { boss.beginTransition(2); targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
     else if(boss.phase==2 && finalPhase>=3) { boss.beginTransition(3); targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
-    else { if(boss.state!=BossState::Defeated) defeatTick=ticks; if(boss.phase==3) poltriumphDefeated=true; boss.defeat(); for(auto& p:players) { p.poisonDoses=0; p.poisonTicks=0; } return; }
+    else { if(boss.state!=BossState::Defeated) defeatTick=ticks; if(boss.phase==3) poltriumphDefeated=true; boss.defeat(); for(auto& p:players) { if(boss.phase!=3) { p.poisonDoses=0; p.poisonTicks=0; } } return; }
    }
    boss.enraged=targetHealth<=phaseMaxHealth/4; // final scream / terrible geometry
    std::array<CombatantView,4> views{};
@@ -244,7 +244,7 @@ struct Arena {
      cancelActions(i);
      if(boss.attack==BossAttack::Electric && soy[i]==Soy::Static) { p.chargeTicks=60; p.chargeTime=1.f; }
      if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=(soy[i]==Soy::White?27:45)*build[i].stunPercent/100; p.stunImmuneTicks=soy[i]==Soy::Resonant?300:150; }
-     if(boss.poisons() && p.health>0 && p.poisonImmuneTicks==0) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; }
+     if(boss.poisons() && (p.health>0 || boss.phase==3) && (p.poisonImmuneTicks==0 || boss.phase==3)) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; }
      if(boss.grabs() && p.health>0) { // thrown 4 units away; a contagious thrown player infects teammates on landing
       const float grabThrow=soy[i]==Soy::Storm?2.f:4.f; p.x=std::clamp(p.x+boss.directionX*grabThrow,-playerHalfWidth(),playerHalfWidth()); p.z=std::clamp(p.z+boss.directionZ*grabThrow,-4.5f,5.f); p.events|=8192;
       if(p.poisonDoses>=2) for(int j=0;j<4;j++) if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=1.f) { players[j].poisonDoses=1; players[j].events|=4096; } }
@@ -282,16 +282,25 @@ struct Arena {
    if(hazardCooldown[i]>0) --hazardCooldown[i];
    if(p.poisonImmuneTicks>0) --p.poisonImmuneTicks;
    for(int t=0;t<13;t++) if(masteryCooldown[static_cast<std::size_t>(i)][static_cast<std::size_t>(t)]>0) --masteryCooldown[static_cast<std::size_t>(i)][static_cast<std::size_t>(t)];
-   bool inHazard=false,inPoison=false,inNonFresh=false;
+   const bool flame=boss.flameContact(p.x,p.z,ticks) && !p.evading && p.reviveProtectionTicks==0;
+   bool inHazard=flame,inPoison=false,inNonFresh=flame;
    for(int h=0;h<4;++h) if(boss.hazardActive[h]) { float dx=p.x-boss.hazardX[h],dz=p.z-boss.hazardZ[h]; if(dx*dx+dz*dz<=1.44f) { inHazard=true; if(boss.hazardPoison[h]) inPoison=true; if(!boss.hazardFresh[h]) inNonFresh=true; } }
    // A pool does not damage on the tick it is planted (the Peck that
    // plants it already dealt its damage); the player gets a tick to step out.
-   if(inHazard && inNonFresh && hazardCooldown[i]<=0) { if(inPoison) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; p.health=std::max(0,p.health-4); } else p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); p.events|=32; hazardCooldown[i]=30; if(p.health==0) { p.poisonDoses=0; cancelActions(i); } }
+   if(inHazard && inNonFresh && hazardCooldown[i]<=0) { if(flame) {
+    int damage=resistantDamage(soy[i],12,true,false,false);
+    damage=damage*(100+100*(encounterPartySize-1)/3)/100;
+    damage=damage*build[i].bossDamagePercent/100;
+    if(garlicMarkTicks>0 && garlicMarkCutsDamage)damage=damage*90/100;
+    if(p.charging && build[i].chargeShield)damage=damage*(100-build[i].chargeShieldPercent)/100;
+    if(p.guarding)damage/=2;
+    p.health=std::max(0,p.health-damage);cancelActions(i);
+   } else if(inPoison) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; p.health=std::max(0,p.health-4); } else { p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); if(boss.phase==3) {p.poisonDoses=std::min(2,p.poisonDoses+1);p.events|=4096;} } p.events|=32; hazardCooldown[i]=30; if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
   }
   for(auto& p:players) if(p.reviveProtectionTicks>0) --p.reviveProtectionTicks;
   if(combat) for(int i=0;i<4;i++) { auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses
    if(!p.present || p.health<=0 || p.poisonDoses==0) continue;
-   if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) { p.health=std::max(0,p.health-p.poisonDoses); p.events|=32; } if(p.health==0) { p.poisonDoses=0; cancelActions(i); } }
+   if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) { p.health=std::max(0,p.health-p.poisonDoses); p.events|=32; } if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
    if(p.poisonDoses>=2) for(int j=0;j<4;j++) if(j!=i && players[j].present && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } }
   }
   if((combat && targetHealth>0) || allowRevive) for(int i=0;i<4;i++) {
@@ -301,7 +310,7 @@ struct Arena {
      float dx=helper.x-players[j].x,dz=helper.z-players[j].z,d=dx*dx+dz*dz;
      if(d<nearest) { nearest=d; target=j; }
     }
-    if(target<0) for(int j=0;j<4;j++) if(i!=j && players[j].present && players[j].health>0 && players[j].poisonDoses>0) {
+    if(target<0 && !(combat && boss.phase==3)) for(int j=0;j<4;j++) if(i!=j && players[j].present && players[j].health>0 && players[j].poisonDoses>0) {
      float dx=helper.x-players[j].x,dz=helper.z-players[j].z,d=dx*dx+dz*dz;
      if(d<nearest) { nearest=d; target=j; }
     }

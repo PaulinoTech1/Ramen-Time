@@ -28,7 +28,7 @@ $manifest = Get-Content "$PSScriptRoot/../controller-diagnostics/src/main/Androi
 # this. Bump code and name here together, and keep the docs that record the
 # current install in step: docs/counter.md, docs/agent_handoff.md,
 # docs/latest_codex_delivery.md. (docs/fixes.md records the earlier 0.1.5 install.)
-$manifest = $manifest.Replace('<manifest ', '<manifest package="com.ramentime.controllers" android:versionCode="14" android:versionName="0.1.14" ')
+$manifest = $manifest.Replace('<manifest ', '<manifest package="com.ramentime.controllers" android:versionCode="17" android:versionName="0.1.17" ')
 # Single version source for the installed game package (com.ramentime.controllers):
 # app/build.gradle.kts is the :app module (com.ramentime.game, version 1 / 0.1.0)
 # and controller-diagnostics/build.gradle.kts is unused here, so neither sets

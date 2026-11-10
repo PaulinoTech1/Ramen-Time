@@ -31,7 +31,7 @@ int main() {
  check(s.counterPanel()==4 && s.backToCounter() && s.customer.orderState==2);
  s.story.active=true; const int chapter=s.story.stage;
  check(s.counterPanel()==3 && s.backToCounter() && s.story.stage==chapter);
- s.cat.menuOpen=true; s.fortune=FortuneEncounter::mainStory();
+ s.cat.menuOpen=true; s.fortune=FortuneEncounter::mainStory();s.fortune.page=1; // An already-started later encounter still gates menus.
  check(!s.backToCounter() && s.cat.menuOpen); // mandatory gate remains enforced
  Session full; full.fortune.page=3; full.opening=MarketOpening::afterOrder();
  full.progress.result=RunResult::Victory; full.arena.targetHealth=0; full.meal.open();

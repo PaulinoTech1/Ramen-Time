@@ -18,6 +18,7 @@ int main() {
  require(std::string(kFortunePrediction)=="You will find a soft soul. One you should befriend.","exact gentle ambiguous prediction");
  for(const auto& node:kFortuneScene) { std::string text=std::string(node.title)+" "+node.text; for(auto& c:text) c=static_cast<char>(std::tolower(static_cast<unsigned char>(c))); require(text.find("cat")==std::string::npos && text.find("kitten")==std::string::npos && text.find("feline")==std::string::npos,"no forbidden animal words anywhere in her scene"); }
  Session s; require(!s.fortune.campaign,"component fixtures do not implicitly become app campaign"); s.beginFortuneRestore(); require(s.fortune.blocking() && !s.fortune.complete(),"Android campaign entry always arms mandatory prelude");
+ s.world.enter(15);s.world.visited=7;s.progress.genoGreeted=true; // The world is established before the encounter can gate input.
  const auto old=frozen(s); auto input=idle(); input[0].interact=true;
  for(int t=0;t<100;t++) { s.step(input,15); require(s.fortune.page==0 && frozen(s)==old,"held input cannot skip scene or advance old gameplay"); }
  require(!s.openCounter() && !s.openCat() && !s.beginExploration(15) && !s.openWinter(15),"all noncombat/story interaction entry points gated");
@@ -32,7 +33,7 @@ int main() {
   acknowledge(s,static_cast<unsigned>(page));
  }
  require(predictionEntries==1 && s.fortune.complete() && fortuneText(s.fortune).empty(),"one prediction then no later explanation or return text");
- const auto done=saveFortune(s.fortune); require(s.opening.line==0 && s.opening.ajitama==0,"original forced ordering still untouched");
+ const auto done=saveFortune(s.fortune);s.world.returnMarket(); require(s.opening.line==0 && s.opening.ajitama==0,"original forced ordering still untouched");
  for(int line=0;line<kOpeningLineCount;line++) acknowledge(s);
  require(s.opening.stage==OpeningStage::Entrance && s.opening.ajitama==4,"all answers still force four ajitama");
  for(int t=0;t<500 && !s.opening.fightReady();t++) { auto in=idle(); in[0].interact=true; s.step(in,15); } // the entrance runs 240 ticks plus the Fourth Egg QTE (up to 106)
@@ -55,7 +56,7 @@ int main() {
  WinterRomance winter; auto world=DistrictWorld{}; world.exploring=true; world.area=AreaId::Canal; world.visited=3; world.walkers[0]={-3,2.4f};
  for(int serial=1;serial<=13;serial++) { world.visits[1]=serial; winter.arrive(serial); if(winter.eligible()) { require(winter.open(world,1),"romance available"); for(int t=0;t<kCounterMinTicks;t++) winter.step(idle(),1,world); auto in=idle(); in[0].interact=true; winter.step(in,1,world); } }
  require(winter.progress.complete() && winter.householdAdopted && saveFortune(s.fortune)==done,"Mira/Eli/Pip can complete with no prophecy explanation or return");
- Session legacy; legacy.opening=MarketOpening::afterOrder(); legacy.arena.players[0].present=true; legacy.arena.players[0].health=0; legacy.openCounter(); legacy.beginFortuneRestore(); const auto keep=frozen(legacy); for(int t=0;t<60;t++) legacy.step(idle(),15); require(frozen(legacy)==keep,"missing older record catches up once without erasing saved stories/menu/fight");
- for(int p=0;p<3;p++) acknowledge(legacy); require(legacy.meal.counterOpen && legacy.fortune.complete(),"legacy menu resumes after one-time prelude");
+ Session legacy; legacy.opening=MarketOpening::afterOrder(); legacy.arena.players[0].present=true; legacy.arena.players[0].health=0; legacy.openCounter(); legacy.beginFortuneRestore();require(!legacy.fortuneBlocking(),"legacy counter is not interrupted before world exploration");legacy.meal.counterOpen=false;legacy.world.enter(15);legacy.world.visited=7;legacy.progress.genoGreeted=true; const auto keep=frozen(legacy); for(int t=0;t<60;t++) legacy.step(idle(),15); require(frozen(legacy)==keep,"missing older record catches up once without erasing saved stories/menu/fight");
+ for(int p=0;p<3;p++) acknowledge(legacy); require(legacy.world.exploring && legacy.fortune.complete(),"legacy exploration resumes after the later one-time encounter");
  std::cout<<"fortune checks="<<checks<<" PASS; forced campaign prelude once/save, no animal words/explanation, original stories/fight preserved, RTFORTUNE1 corruption rejection\n";
 }

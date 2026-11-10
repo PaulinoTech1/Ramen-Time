@@ -143,7 +143,9 @@ int main() {
   a.step(in);
   require(a.masteryXp[0][kTechPressureExtraction]==1,"the cooldown blocks a second grant within 5 seconds");
   // After the cooldown expires, a hit grants again (aim at the boss's current position).
+  a.boss.state=BossState::Recovery;a.boss.timer=10000; // Isolate XP cooldown from the harder projectile attack pattern.
   for(int t=0;t<300;t++) a.step(in);
+  require(a.players[0].health>0,"mastery cooldown fixture remains alive");
   a.eggs[0]={a.boss.x,a.boss.z,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f; a.eggs[0].fullCharge=true;
   a.step(in);
   require(a.masteryXp[0][kTechPressureExtraction]==2,"a hit after the cooldown grants again");

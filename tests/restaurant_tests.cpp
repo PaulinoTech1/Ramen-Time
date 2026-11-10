@@ -17,7 +17,14 @@ void finishOpening(ramen::Session& s) {
  while(!s.opening.fightReady() && guard++<100000) { auto in=idle(); for(int t=0;t<ramen::kOpeningMinLineTicks;t++) tick(s,in); in[0].interact=true; tick(s,in); tick(s,idle()); }
 }
 void winFight(ramen::Session& s) { s.arena.targetHealth=0; s.arena.boss.phase=3; s.arena.poltriumphDefeated=true; s.arena.boss.defeat(); s.arena.boss.ordinary=true; tick(s,idle()); }
-void openCounter(ramen::Session& s,int p=0) { auto in=idle(); in[static_cast<std::size_t>(p)].collect=true; tick(s,in); for(int t=0;t<ramen::kCounterMinTicks;t++) tick(s,idle()); }
+
+void acknowledgeGeno(ramen::Session& s,unsigned mask=15) {
+ if(!s.genoScene.active)return;
+ std::array<ramen::Input,4> input{};for(auto& p:input)p.connected=true;
+ for(int t=0;t<390;t++)s.step(input,mask);
+ input[0].interact=true;s.step(input,mask);input[0].interact=false;s.step(input,mask);
+}
+void openCounter(ramen::Session& s,int p=0) { acknowledgeGeno(s); auto in=idle(); in[static_cast<std::size_t>(p)].collect=true; tick(s,in); for(int t=0;t<ramen::kCounterMinTicks;t++) tick(s,idle()); }
 }
 int main() {
  { // Menu is fictional and examinable; every item has a positive cost and fullness.
@@ -107,7 +114,7 @@ int main() {
   press(s,0); require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==13 && s.meal.diners[0].last==MealResult::Ordered,"P1 orders ajitama via Cross");
   moveCursor(s,1,1); auto fire=idle(); fire[1].fire=true; tick(s,fire); tick(s,idle()); require(s.meal.diners[1].tray[1]==1 && s.meal.diners[1].tickets==10,"P2 orders shoyu via R1");
   moveCursor(s,1,ramen::kFoodCount+1); press(s,1); require(s.meal.diners[1].fullness==75 && s.meal.diners[1].tray[1]==0,"P2 eats shoyu");
-  nav(s,2,-1.f); require(s.meal.diners[2].cursor==ramen::kActionFestival,"cursor wraps upward to Festival (the last counter action)");
+  nav(s,2,-1.f); require(s.meal.diners[2].cursor==ramen::kActionAntidote,"cursor wraps upward to Antidote (the last counter action)");
   // Absent, disconnected and cancelling players cannot act.
   { auto a=idle(); a[3].interact=true; tick(s,a,0b0111); tick(s,idle(),0b0111); auto dc=idle(); dc[2].connected=false; dc[2].interact=true; tick(s,dc); tick(s,idle()); auto c=idle(); c[2].cancel=true; c[2].interact=true; tick(s,c); tick(s,idle());
     require(s.meal.counterOpen && s.meal.diners[3].trayCount()==0,"absent/disconnected/cancel inputs ignored"); }
@@ -126,7 +133,7 @@ int main() {
  }
  { // RTMEAL 1 save: roundtrip, transactional rejection, bounds.
   ramen::Restaurant r; r.diners[0].tray={2,1,0,0,3}; r.diners[1].tickets=99; r.diners[2].fullness=0; r.diners[3].decayTicks=599; r.fightRewarded=true; r.open();
-  const auto text=ramen::saveMealState(r); require(text.rfind("RTMEAL 1 ",0)==0,"versioned header");
+  const auto text=ramen::saveMealState(r); require(text.rfind("RTMEAL 2 ",0)==0,"versioned header");
   ramen::Restaurant copy; require(ramen::loadMealState(text,copy) && ramen::saveMealState(copy)==text && copy.counterOpen && copy.fightRewarded,"roundtrip");
   auto in=idle(); in[0].interact=true; for(int t=0;t<100;t++) copy.step(in,15); require(copy.counterOpen && copy.diners[0].trayCount()==6,"held button across restore does not act");
   ramen::Restaurant untouched; auto corrupt=text; corrupt.back()=corrupt.back()=='1'?'2':'1';
@@ -148,7 +155,7 @@ int main() {
   std::uint32_t seed=987654321u; auto next=[&seed]() { seed=seed*1664525u+1013904223u; return seed>>8; };
   ramen::Session s; finishOpening(s); int opens=0,fights=0,orders=0,eats=0;
   for(int t=0;t<200000;t++) {
-   Inputs in{}; for(auto& i:in) { const auto r=next(); i.connected=(r&1)!=0; i.interact=(r&6)==6; i.fire=(r&24)==24; i.cancel=(r&224)==224; i.collect=(r&768)==768; i.dodge=(r&114688)==114688; i.z=static_cast<float>(static_cast<int>(r>>10)%3-1); i.x=static_cast<float>(static_cast<int>(r>>12)%3-1); }
+   acknowledgeGeno(s); Inputs in{}; for(auto& i:in) { const auto r=next(); i.connected=(r&1)!=0; i.interact=(r&6)==6; i.fire=(r&24)==24; i.cancel=(r&224)==224; i.collect=(r&768)==768; i.dodge=(r&114688)==114688; i.z=static_cast<float>(static_cast<int>(r>>10)%3-1); i.x=static_cast<float>(static_cast<int>(r>>12)%3-1); }
    const auto presence=next()&15u; const bool wasOpen=s.meal.counterOpen; int trays=0; for(const auto& d:s.meal.diners) trays+=d.trayCount();
    if(t%3000==0 && !s.meal.counterOpen) { s.arena.targetHealth=0; s.arena.poltriumphDefeated=true; s.arena.boss.defeat(); }
    tick(s,in,presence);

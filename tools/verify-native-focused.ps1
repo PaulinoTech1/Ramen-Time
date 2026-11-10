@@ -26,7 +26,7 @@ foreach($suite in $Suites) {
   # Run directly: a batch loop can lose a signed Windows crash exit code.
   & ".tools/focused_$suite.exe" >> $log 2>&1
   $runCode=$LASTEXITCODE
-  $marker=([IO.File]::ReadAllText((Join-Path $PWD $log)) -match 'PASS|passed|ALL GREEN')
+  $marker=([IO.File]::ReadAllText($log) -match 'PASS|passed|ALL GREEN')
  }
  $ErrorActionPreference='Stop'
  $passed=$compileCode -eq 0 -and $runCode -eq 0 -and $marker

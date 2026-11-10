@@ -38,13 +38,14 @@ struct GoldenChicken {
   for(int i=0;i<4;i++) { if(roll<static_cast<unsigned>(weights[i])) return i; roll-=static_cast<unsigned>(weights[i]); }
   return -1;
  }
- void launchFireball(const std::array<CombatantView,4>& players) {
+ void launchFireball(const std::array<CombatantView,4>& players,float spread=0) {
   int slot=-1; for(int i=0;i<3;i++) if(!fireballs[i].active) { slot=i; break; }
   if(slot<0) return;
   int chosen=fireTarget(players); if(chosen<0) return;
   float dx=players[chosen].x-x,dz=players[chosen].z-z,d=std::sqrt(dx*dx+dz*dz);
   if(d<.001f) { dx=0; dz=1; d=1; }
-  fireballs[slot]={x,z,x,z,dx/d*.12f,dz/d*.12f,chosen,0,0,120,true};
+  const float angle=std::atan2(dz,dx)+spread;
+  fireballs[slot]={x,z,x,z,std::cos(angle)*.12f,std::sin(angle)*.12f,chosen,0,0,120,true};
  }
  void stepFireballs(const std::array<CombatantView,4>& players) {
   for(auto& f:fireballs) if(f.active) {
@@ -134,9 +135,9 @@ struct GoldenChicken {
  static constexpr float kMarkMinX{-kMarketMarkHalfWidth},kMarkMaxX{kMarketMarkHalfWidth};
  static constexpr float kElectricStep=.4f,kBurntStep=.36f;
  // Per-phase tuning. Approach speed: P1 1.5x, P2 2x, P3 2.5x the old 0.03.
- static float approachSpeed(int ph) { return ph==1?0.07f:ph==2?0.09f:0.075f; }
- static int approachTicks(int ph) { return ph==1?24:ph==2?22:20; }
- static int recoveryTicks(int ph) { return ph==1?24:20; } // Short, guaranteed punish windows; no invulnerability.
+ static float approachSpeed(int ph) { return ph==1?0.085f:ph==2?0.10f:0.085f; }
+ static int approachTicks(int ph) { return ph==1?18:ph==2?18:16; }
+ static int recoveryTicks(int ph) { return ph==1?18:16; } // Short, guaranteed punish windows; no invulnerability.
  static int telegraphTicks(BossAttack a) {
   switch(a) {
    case BossAttack::Dive: return 51;
@@ -192,7 +193,7 @@ struct GoldenChicken {
   transitionTo=0;
  }
  bool stuns() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Scream; }
- bool poisons() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Peck || attack==BossAttack::RoyalPeck || attack==BossAttack::SpiralPeck || attack==BossAttack::PinballPeck || attack==BossAttack::TerribleGeometry; }
+ bool poisons() const { if(phase==3 && (state==BossState::Execute || ringImpact)) return true; if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Peck || attack==BossAttack::RoyalPeck || attack==BossAttack::SpiralPeck || attack==BossAttack::PinballPeck || attack==BossAttack::TerribleGeometry; }
  bool grabs() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Grab; }
  void defeat() { fireballs={}; clearVolley(); if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; ringDodgeMask=0; height=0; clearHazards(); }
  // Phase 3 poison pool (Pixel feedback): a peck that lands leaves a toxic pool.
@@ -204,6 +205,13 @@ struct GoldenChicken {
   hazardX[slot]=std::clamp(px,kMinX,kMaxX); hazardZ[slot]=std::clamp(pz,kMinZ,kMaxZ);
  }
  void clearHazards() { for(int h=0;h<4;++h) { hazardActive[h]=false; hazardPoison[h]=false; hazardFresh[h]=false; hazardTimer[h]=0; } }
+ static float flameX(int f,std::uint64_t ticks) {return std::cos(float(f)*1.047f+float(ticks%60)*.105f)*.95f;}
+ static float flameZ(int f,std::uint64_t ticks) {return std::sin(float(f)*1.047f+float(ticks%60)*.105f)*.85f;}
+ bool flameContact(float px,float pz,std::uint64_t ticks) const {
+  if(phase!=2 || ringImpact || state==BossState::Transition || state==BossState::Defeated || height>.5f)return false;
+  for(int f=0;f<6;f++)if(distance2(px,pz,x+flameX(f,ticks),z+flameZ(f,ticks))<=.25f)return true;
+  return false;
+ }
  bool danger(float px,float pz) const {
   if(ringImpact) return distance2(px,pz,x,z)<=9; // transition ring, radius 3.0
   if(state!=BossState::Execute) return false;
@@ -405,6 +413,8 @@ inline void GoldenChicken::maybeArmCombo() {
    case BossAttack::Fire: follow = BossAttack::Dive; has = true; break;
    case BossAttack::Cluck: follow = BossAttack::RoyalPeck; has = true; break;
    case BossAttack::Electric: follow = BossAttack::Dive; has = true; break;
+   case BossAttack::Dive: follow = BossAttack::Electric; has = true; break;
+   case BossAttack::Scramble: follow = BossAttack::Fire; has = true; break;
    default: break;
   }
  } else if(phase == 2) {
@@ -474,7 +484,7 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
   if(d > .05f) { x = std::clamp(x + dx / d * .075f, kMinX, kMaxX); z = std::clamp(z + dz / d * .075f, kMinZ, kMaxZ); }
   if(--timer <= 0) { state = BossState::Approach; timer = approachTicks(1); }
  } else if(state == BossState::Approach) {
-  height = std::max(0.f, height - .12f); // Land before the shortened approach ends.
+  height = std::max(0.f, height - .16f); // Land before the shortened approach ends.
   int nearest = alive[0];
   for(int i = 1; i < count; i++) if(distance2(x, z, players[alive[i]].x, players[alive[i]].z) < distance2(x, z, players[nearest].x, players[nearest].z)) nearest = alive[i];
   float dx = players[nearest].x - x, dz = players[nearest].z - z, d = std::sqrt(dx * dx + dz * dz);
@@ -521,7 +531,7 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
      if(d>.001f && index<3) volley[static_cast<std::size_t>(index++)]={x,z,x,z,dx/d*speed,dz/d*speed,60,true};
     }
    }
-   if(attack==BossAttack::Fire && phase==1) launchFireball(players);
+   if(attack==BossAttack::Fire && phase==1) for(int i=0;i<3;i++) launchFireball(players,float(i-1)*.32f);
    if(attack == BossAttack::Orbit) { orbActive = true; orbLife = 180; }
    if(attack == BossAttack::BlackHole) { blackHoleActive = true; blackHoleX = x; blackHoleZ = z; }
    if(attack == BossAttack::BurntEgg) {
@@ -654,7 +664,7 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
   if(--timer <= 0) {
    if(comboPending) {
     // Combination follow-up: no idle approach, the next attack starts at once.
-    comboPending = false; comboCooldown = 2;
+    comboPending = false; comboCooldown = 1;
     startTelegraph(comboNext, players, target);
     return;
    }
@@ -662,7 +672,7 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
    else {
     constexpr float waypoints[8][2] = {{-5, -3}, {0, -3}, {5, -3}, {5, 1}, {3, 3.5f}, {-3, 3.5f}, {-5, 1}, {0, 0}};
     unsigned waypoint = (random() >> 16) % 8u; flightX = waypoints[waypoint][0]; flightZ = waypoints[waypoint][1];
-    state = BossState::Flight; timer = 30; // Reposition promptly, then attack; no long idle flight.
+    state = BossState::Flight; timer = 20; // Reposition promptly, then attack; no long idle flight.
    }
   }
  }

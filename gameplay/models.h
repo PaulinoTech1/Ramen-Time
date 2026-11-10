@@ -73,8 +73,7 @@ inline Model buildChickenModel(const GoldenChicken& boss,int targetHealth,int ti
  const float headDip=boss.state==BossState::Telegraph?-0.15f:0.f;
  // Phoenix flames: six dark boxes orbiting the body.
  if(phoenix) for(int f=0;f<6;f++) {
-  const float a=static_cast<float>(f)*1.047f+static_cast<float>(ticks%60)*.105f;
-  m.parts.push_back(ModelPart{transformMesh(boxMesh(.14f,.32f,.14f),x+std::cos(a)*.95f,1.1f+.35f*std::sin(static_cast<float>(ticks%40)*.157f+static_cast<float>(f)),z+std::sin(a)*.85f,0),.05f,.02f,.06f});
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(.14f,.32f,.14f),x+GoldenChicken::flameX(f,ticks),1.1f+.35f*std::sin(static_cast<float>(ticks%40)*.157f+static_cast<float>(f)),z+GoldenChicken::flameZ(f,ticks),0),.05f,.02f,.06f});
  }
  // Body (a sphere, not a box) and head.
  m.parts.push_back(ModelPart{transformMesh(sphereMesh(.72f,8,12),x,1+h,z,0),r,g,bl});

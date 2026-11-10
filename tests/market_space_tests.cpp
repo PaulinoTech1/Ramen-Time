@@ -51,9 +51,14 @@ int main() {
  }
  {
   MarketOpening old=MarketOpening::newGame(); old.stage=OpeningStage::InsideMarket; old.walkers[0]={6.f,2.5f};
-  std::string legacy=saveOpeningState(old); legacy.replace(0,8,"RTOPEN 2"); MarketOpening restored;
+  auto version2=[](const MarketOpening& state) {
+   auto current=saveOpeningState(state);auto payload=current.substr(current.find('\n')+1);
+   payload.resize(payload.rfind(' ')); // RTOPEN 2 predates the arrival-page field.
+   return "RTOPEN 2 "+std::to_string(openingHash(payload))+"\n"+payload;
+  };
+  std::string legacy=version2(old); MarketOpening restored;
   require(loadOpeningState(legacy,restored) && restored.walkers[0].x==6.f,"v2 opening position is retained");
-  old.walkers[0].x=9.f; legacy=saveOpeningState(old); legacy.replace(0,8,"RTOPEN 2");
+  old.walkers[0].x=9.f; legacy=version2(old);
   require(!loadOpeningState(legacy,restored),"new side coordinates cannot masquerade as a legacy opening");
  }
  {
@@ -87,7 +92,7 @@ int main() {
   require(party.phaseMaxHealth==1950,"party health scaling remains unchanged");
   party= Arena(true); party.setPresence(15); party.encounterPartySize=4; party.phaseMaxHealth=1950; party.targetHealth=400;
   party.boss.phase=2; party.boss.x=party.boss.z=0; party.boss.state=BossState::Execute; party.boss.attack=BossAttack::Scream; party.boss.timer=31; party.boss.screamSecond=true;
-  party.players[0].x=1; party.players[0].z=0;
+  party.players[0].x=2; party.players[0].z=0;
   for(int i=1;i<4;i++) { party.players[i].x=6; party.players[i].z=4; }
   party.step(idle()); require(party.players[0].health==52,"four-player scream uses scaled damage");
   for(int t=0;t<29;t++) party.step(idle());

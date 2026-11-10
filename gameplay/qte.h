@@ -81,6 +81,7 @@ struct QteSequence {
  std::array<bool,4> holdArmed{}; // HoldRelease: the hold started after the prompt (no stale hold)
  std::array<int,4> holdTicksHeld{}; // HoldRelease: ticks held so far, per player
  bool anyFailure{};
+ bool stopOnMiss{}; // Opt-in encounter rule: one miss ends the event; no rescue.
  bool disconnectTimeout{};
  bool finished{};
  std::array<bool,4> everFailed{}; // per-player: failed any prompt in this sequence (a rescue prompt's rescuer is recorded too; the caller decides what it exempts)
@@ -186,6 +187,7 @@ struct QteSequence {
      }
      return; // the deadline does not advance while suspended
     }
+    if(stopOnMiss && pr.targetPlayer>=0 && anyFailure) {state=QteState::ResultAnimation;stateTicks=0;return;}
     ++ticksInPrompt;
     if(allResponded) { state=QteState::ResultAnimation; stateTicks=0; return; }
     if(ticksInPrompt>=pr.windowTicks) {
@@ -203,7 +205,7 @@ struct QteSequence {
      // can tell which players failed any prompt (the Phoenix ring
      // exemption uses this: a player must succeed every prompt to dodge
      // the ring; results[] alone only holds the last prompt).
-     for(unsigned i=0;i<4;i++) if(isTarget(static_cast<int>(i),prompts[static_cast<std::size_t>(current)],lastPresence) && !results[i].success) everFailed[i]=true;
+     for(unsigned i=0;i<4;i++) if(isTarget(static_cast<int>(i),prompts[static_cast<std::size_t>(current)],lastPresence) && (!stopOnMiss || results[i].responded) && !results[i].success) everFailed[i]=true;
      if(prompts[static_cast<std::size_t>(current)].rescueOnly && !justFailed) rescueSucceeded=true;
      // Advance past rescue-only prompts that should not run. A rescue
      // runs only when the just-finished prompt was a targeted prompt
@@ -211,6 +213,9 @@ struct QteSequence {
      // a rescue prompt itself failing) and a rescuer is named.
      const bool justTargeted=prompts[static_cast<std::size_t>(current)].targetPlayer>=0;
      const bool justWasRescue=prompts[static_cast<std::size_t>(current)].rescueOnly;
+     bool survivor=false;
+     for(unsigned i=0;i<4;i++)if((lastPresence&(1u<<i)) && !everFailed[i])survivor=true;
+     if(stopOnMiss && ((justFailed && justTargeted) || !survivor)) {state=QteState::ReturnToGameplay;stateTicks=0;return;}
      int next=current+1;
      while(next<promptCount && prompts[static_cast<std::size_t>(next)].rescueOnly) {
       if(justFailed && justTargeted && !justWasRescue && !disconnectTimeout && rescuePlayer>=0) break; // the rescue runs
@@ -248,7 +253,8 @@ struct QteSequence {
   return "";
  }
  private:
- static bool isTarget(int player,const QtePrompt& pr,unsigned presence) {
+ bool isTarget(int player,const QtePrompt& pr,unsigned presence) const {
+  if(stopOnMiss && everFailed[static_cast<unsigned>(player)])return false;
   if((presence&(1u<<static_cast<unsigned>(player)))==0) return false;
   return pr.targetPlayer<0 || pr.targetPlayer==player;
  }

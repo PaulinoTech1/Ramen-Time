@@ -10,6 +10,7 @@ namespace ramen {
 // and Portland Street north of the Market, and the Technocopia interiors (lobby
 // and research floor), entered by interaction rather than by a street gate.
 enum class AreaId { Market, Canal, KelleySquare, WorcesterCommon, PortlandStreet, TechnocopiaLobby, TechnocopiaResearch, SouthbridgeStreet, NorwichStreet, QuinsigamondLake, Count };
+#include "district_look.h"
 enum class WorldLod { Unloaded, Low, Mid, High };
 inline constexpr int kWorldAreas=10,kChunksPerArea=4,kWorldChunks=40,kDetailSlots=2;
 // Outdoor chain (west to east): Norwich Street <-> Worcester Common <->
@@ -271,8 +272,8 @@ struct DistrictWorld {
  void build(ChunkDetail& slot,int id,WorldLod level) {
   slot=ChunkDetail{}; slot.chunk=id; slot.lod=level;
   const float x=chunkX(id),z=buildingZ(id),front=z<0?z+.75f:z-.75f;
-  const float red=id<4?.38f:.48f;
-  slot.props[0]={x,1.2f,z,2.1f,1.2f,.7f,red,.25f,.19f};
+  const auto fronts=districtLook(static_cast<AreaId>(id/4));
+  slot.props[0]={x,1.2f,z,2.1f,1.2f,.7f,fronts.facadeR,fronts.facadeG,fronts.facadeB};
   slot.props[1]={x,1.7f,front,1.7f,.17f,.08f,.65f,.17f,.12f};
   slot.count=2;
   if(level==WorldLod::High) {

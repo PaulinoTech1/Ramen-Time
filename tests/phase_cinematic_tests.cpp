@@ -108,21 +108,20 @@ int main() {
   Session s; enterEntrance(s); runToFight(s,idle(),7); stageRing(s,7);
   s.arena.targetHealth=0; s.step(idle(),1);
   awaitPrompt(s,7);
-  press(s,1,"dodge"); // only player 0 dodges; players 1 and 2 let the deadline expire
+  auto oneDodger=idle();oneDodger[0].dodge=true;s.step(oneDodger,7); // all players remain present; only player 0 dodges
   int qt=0; for(;qt<200 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),7);
   require(s.cinematic.state==QteState::ResultAnimation,"the Phoenix Dodge prompt resolves on its deadline");
   require(s.cinematic.results[0].success && !s.cinematic.results[1].success && !s.cinematic.results[2].success,"only the dodger succeeds the Phoenix Dodge prompt");
   awaitPrompt(s,7);
-  press(s,1,"confirm"); // only player 0 confirms
-  qt=0; for(;qt<200 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),7);
-  require(s.cinematic.state==QteState::ResultAnimation,"the Phoenix Confirm prompt resolves on its deadline");
+  require(s.cinematic.everFailed[1] && s.cinematic.everFailed[2],"failed players have exhausted their attempt before the next prompt");
+  auto survivor=idle();survivor[0].interact=true;s.step(survivor,7);
   awaitFinish(s,7);
   require(s.arena.boss.ringDodgeMask==1u,"only the successful player is exempt from the ring");
   awaitPhaseApproach(s,7,2);
   require(s.arena.players[0].health==100,"the successful player takes no ring damage");
   require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"each failing player takes 49 ring damage in a three-player encounter");
  }
- // --- Phoenix: a player who fails the Dodge but succeeds the Confirm is still caught by the ring ---
+ // --- Phoenix: the first miss ends the sequence and lands one ring hit ---
  // (everFailed records failures across the whole sequence; results[] alone
  // only holds the last prompt, which this player succeeded, so this case
  // is what proves the exemption needs every prompt, not just the last.)
@@ -132,9 +131,7 @@ int main() {
   awaitPrompt(s,1);
   int qt=0; for(;qt<200 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),1); // no Dodge: the deadline expires
   require(s.cinematic.state==QteState::ResultAnimation,"the Phoenix Dodge prompt resolves on its deadline");
-  awaitPrompt(s,1);
-  press(s,1,"confirm"); // the player succeeds the Confirm prompt
-  require(s.cinematic.results[0].success,"the player succeeds the Phoenix Confirm prompt");
+  require(s.cinematic.current==0 && s.cinematic.stopOnMiss,"a missed first prompt cannot be retried or rescued by the follow-up");
   awaitFinish(s,1);
   require(s.arena.boss.ringDodgeMask==0u,"a player who fails any Phoenix prompt is not exempt, even after succeeding the last one");
   awaitPhaseApproach(s,1,2);
@@ -161,7 +158,7 @@ int main() {
   require(s.arena.players[0].health==100,"the ricochet target takes no ring damage");
   require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"the other players take the ring damage normally");
  }
- // --- Poltriumph rescue: the target fails, the rescuer confirms, the target is exempt ---
+ // --- Poltriumph: one miss lands the hit without a rescue prompt ---
  {
   Session s; enterEntrance(s); runToFight(s,idle(),7);
   s.arena.boss.enterPhoenix();
@@ -174,18 +171,12 @@ int main() {
   awaitPrompt(s,7);
   int qt=0; for(;qt<200 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),7); // the target does nothing: the deadline expires
   require(s.cinematic.state==QteState::ResultAnimation,"the Poltriumph Dodge prompt resolves on its deadline");
-  awaitPrompt(s,7); // the rescue prompt opens for the rescuer (player 1)
-  require(s.cinematic.rescueAttempted,"the rescue runs after the targeted failure");
-  press(s,2,"confirm"); // only the rescuer confirms
-  // (rescueSucceeded is set when the rescue prompt's ResultAnimation ends
-  // and is consumed by the outcome in the same tick the QTE finishes, so
-  // it is not observable after the fact; the ring-dodge mask below is the
-  // proof the rescue mitigated the failure.)
+  require(s.cinematic.stopOnMiss && !s.cinematic.rescueAttempted,"the first miss cannot open a rescue prompt");
   awaitFinish(s,7);
-  require(s.arena.boss.ringDodgeMask==1u,"a successful rescue exempts the ricochet target");
+  require(s.arena.boss.ringDodgeMask==0u,"a missed target has no rescue exemption");
   awaitPhaseApproach(s,7,3);
-  require(s.arena.players[0].health==100,"the rescued target takes no ring damage");
-  require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"the rescuer and the bystander take the ring damage normally");
+  require(s.arena.players[0].health==51,"the missed target takes one ring hit");
+  require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"the bystanders take the ring damage normally");
  }
  // --- Poltriumph solo: no rescuer, the target fails and takes the ring ---
  {
