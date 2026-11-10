@@ -1,0 +1,117 @@
+#pragma once
+// The Great Ramen Debate (story quest 6): playable reasoning.
+// The authored beats establish three claims about the rule against four
+// ajitama on one bowl; the branch is a two-step argument, not a menu pick.
+// First the player chooses which position to argue, then which evidence
+// supports it. Only a sound argument reaches the authored outcome: the
+// correct evidence for a position is the claim from the beats that states
+// it, and each position has exactly one. A wrong support collapses the
+// argument: no choice is recorded, no reward is granted, and the debate
+// reopens on the next counter visit (the player is never forced into an
+// outcome they argued badly for). The modal is blocking while open, like
+// the story modal it replaces for quest 6. The collapse is a deferral,
+// and since Phase 10 the Position stage also offers Not now, a clean
+// deferral that does not require a deliberate wrong answer.
+// The Debate is transient modal state, never persisted. The choice and
+// the reward live in the QuestLog / CampaignProgress via storyChoose,
+// which still guards against a second grant.
+#include <array>
+#include <string>
+#include "arena.h"
+namespace ramen {
+enum class DebateStage { Closed, Position, Support, Collapsed };
+enum class DebateOutcome { Open, Resolved, Collapsed, Closed };
+// The three pieces of evidence, drawn from the debate beats. Each one
+// states the claim of one team: the attacking team's unanswered question,
+// the defending team's need count, the third team's chicken exhibit.
+inline constexpr std::array<const char*,3> kDebateEvidence{{
+ "The attacking team asked for one example of harm. The room had none.",
+ "The defending team counts the people who need four eggs, and finds almost none.",
+ "The third team diagrams a chicken and labels it EXHIBIT A.",
+}};
+// correctSupport[position] is the evidence that supports that position:
+// 0 unjustified -> the unanswered harm question; 1 reasonable -> the need
+// count; 2 chickens -> the chicken exhibit.
+inline constexpr std::array<int,3> kDebateCorrectSupport{{0,1,2}};
+struct Debate {
+ DebateStage stage{DebateStage::Closed};
+ int position{-1}; int support{-1}; int selection{}; int closedAt{-1};
+ std::array<bool,4> confirmHeld{}, navHeld{};
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
+ bool open() const { return stage!=DebateStage::Closed; }
+ void begin() { stage=DebateStage::Position; position=-1; support=-1; selection=0; requireRelease(); }
+ void close() { stage=DebateStage::Closed; requireRelease(); }
+ // One tick of the modal. Resolved: the player picked the correct support
+ // for their position (the caller records the choice via storyChoose).
+ // Collapsed: the support was wrong; the argument falls apart, closedAt
+ // is set so the debate is not re-offered until the next visit. Closed:
+ // the collapse notice was dismissed (or the modal was never open).
+ DebateOutcome step(const std::array<Input,4>& in,unsigned presence,int clock) {
+  bool confirm=false; int nav=0;
+  for(unsigned i=0;i<4;i++) {
+   const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
+   const bool down=connected && (in[i].interact || in[i].fire);
+   confirm=confirm || (down && !confirmHeld[i]); confirmHeld[i]=down;
+   const float z=connected?Arena::safe(in[i].z):0.f;
+   const int direction=z<-.5f?-1:z>.5f?1:0;
+   if(direction!=0 && !navHeld[i] && nav==0) nav=direction;
+   navHeld[i]=std::abs(z)>.3f;
+  }
+  if(stage==DebateStage::Collapsed) {
+   if(confirm) { close(); return DebateOutcome::Closed; }
+   return DebateOutcome::Open;
+  }
+  if(stage==DebateStage::Closed) return DebateOutcome::Closed;
+  // Phase 10 (polish): the Position stage has a fourth option, Not now,
+  // so the player can defer the debate cleanly without collapsing (the
+  // collapse was the only exit, and it required a deliberate wrong
+  // answer). The Support stage keeps three evidence options.
+  const int count=stage==DebateStage::Position?4:3;
+  if(nav!=0) selection=(selection+nav+count)%count;
+  if(!confirm) return DebateOutcome::Open;
+  if(stage==DebateStage::Position) {
+   if(selection==3) { closedAt=clock; close(); return DebateOutcome::Closed; }
+   position=selection; selection=0; stage=DebateStage::Support; requireRelease(); return DebateOutcome::Open;
+  }
+  support=selection;
+  if(support==kDebateCorrectSupport[static_cast<std::size_t>(position)]) return DebateOutcome::Resolved;
+  stage=DebateStage::Collapsed; closedAt=clock; requireRelease(); return DebateOutcome::Collapsed;
+ }
+ // Modal text. positions are the three authored option texts for quest 6.
+ // A Closed debate renders the entry (Position) menu, so the text is the
+ // debate menu from the first frame the branch is pending, before begin().
+ std::string text(const std::array<const char*,3>& positions) const {
+  std::string out="[The Great Ramen Debate] ";
+  if(stage==DebateStage::Collapsed) {
+   out+="Your argument falls apart. That evidence does not support your position. The debate continues.\nCross/R1: return to the counter.";
+   return out;
+  }
+  if(stage==DebateStage::Support) {
+   out+="Support your argument. Which evidence backs it?\n";
+   for(int i=0;i<3;i++) out+=std::string(i==selection?"> ":"  ")+kDebateEvidence[static_cast<std::size_t>(i)]+"\n";
+   out+="Left stick up/down: choose | Cross/R1: present it.";
+   return out;
+  }
+  out+="The debate teams ask. Make your argument:\n";
+  for(int i=0;i<3;i++) out+=std::string(i==selection?"> ":"  ")+positions[static_cast<std::size_t>(i)]+"\n";
+  out+=std::string(selection==3?"> ":"  ")+"Not now\n";
+  out+="Left stick up/down: choose | Cross/R1: argue it.";
+  return out;
+ }
+};
+inline bool validDebate() {
+ for(int i=0;i<3;i++) {
+  if(!kDebateEvidence[static_cast<std::size_t>(i)] || !*kDebateEvidence[static_cast<std::size_t>(i)]) return false;
+  if(kDebateCorrectSupport[static_cast<std::size_t>(i)]<0 || kDebateCorrectSupport[static_cast<std::size_t>(i)]>=3) return false;
+ }
+ // Each position has exactly one correct support, and every evidence
+ // supports exactly one position (a bijection, no ambiguous match).
+ std::array<bool,3> used{};
+ for(int i=0;i<3;i++) {
+  const int s=kDebateCorrectSupport[static_cast<std::size_t>(i)];
+  if(used[static_cast<std::size_t>(s)]) return false;
+  used[static_cast<std::size_t>(s)]=true;
+ }
+ return true;
+}
+}

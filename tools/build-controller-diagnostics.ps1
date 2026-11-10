@@ -22,7 +22,19 @@ Invoke-Tool { & "$java/jar.exe" --create --file "$build/classes.jar" -C "$build/
 Invoke-Tool { & "$bt/d8.bat" --min-api 29 --lib $android --output "$build/dex" "$build/classes.jar"
  }
 $manifest = Get-Content "$PSScriptRoot/../controller-diagnostics/src/main/AndroidManifest.xml" -Raw
-$manifest = $manifest.Replace('<manifest ', '<manifest package="com.ramentime.controllers" android:versionCode="13" android:versionName="0.1.13" ')
+# Single version source for the installed game package (com.ramentime.controllers):
+# app/build.gradle.kts is the :app module (com.ramentime.game, version 1 / 0.1.0)
+# and controller-diagnostics/build.gradle.kts is unused here, so neither sets
+# this. Bump code and name here together, and keep the docs that record the
+# current install in step: docs/counter.md, docs/agent_handoff.md,
+# docs/latest_codex_delivery.md. (docs/fixes.md records the earlier 0.1.5 install.)
+$manifest = $manifest.Replace('<manifest ', '<manifest package="com.ramentime.controllers" android:versionCode="14" android:versionName="0.1.14" ')
+# Single version source for the installed game package (com.ramentime.controllers):
+# app/build.gradle.kts is the :app module (com.ramentime.game, version 1 / 0.1.0)
+# and controller-diagnostics/build.gradle.kts is unused here, so neither sets
+# this. Bump code and name here together, and keep the docs that record the
+# current install in step: docs/counter.md, docs/agent_handoff.md,
+# docs/latest_codex_delivery.md. (docs/fixes.md records the earlier 0.1.5 install.)
 $manifest = $manifest.Replace('<application ', '<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37"/><application ')
 [IO.File]::WriteAllText("$build/AndroidManifest.xml",$manifest)
 Invoke-Tool { & "$bt/aapt2.exe" link -A "$PSScriptRoot/../app/src/main/assets" -0 ogg -I $android --manifest "$build/AndroidManifest.xml" -o "$build/unsigned.apk"

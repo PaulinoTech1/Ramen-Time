@@ -65,7 +65,10 @@ int main() {
  require(storyPending(debate,7,StoryTrigger::Counter)!=nullptr && storyPending(debate,7,StoryTrigger::Counter)->quest==6,"visit 7: the Debate is pending");
  StoryQuestRuntime debateRuntime;
  require(storyStep(debateRuntime,inputWith(false),1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate modal opens");
- debateRuntime.selection=1;
+ { auto nav=inputWith(false); nav[0].z=1.f; require(storyStep(debateRuntime,nav,1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate position moves to the reasonable case"); }
+ require(storyStep(debateRuntime,inputWith(true),1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate position argued");
+ require(storyStep(debateRuntime,inputWith(false),1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate support release");
+ { auto nav=inputWith(false); nav[0].z=1.f; require(storyStep(debateRuntime,nav,1,debate,debateProgress,7,StoryTrigger::Counter,false),"debate support moves to the need count"); }
  require(storyStep(debateRuntime,inputWith(true),1,debate,debateProgress,7,StoryTrigger::Counter,false),"stalemate chosen");
  require(debate.stages[6]==3 && debate.endings[6]==3,"stalemate completes Ambiguous");
  require((debateProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))==0,"stalemate grants no Dialectic Shoyu");
@@ -73,6 +76,8 @@ int main() {
  storySync(debateWin,7,StoryTrigger::Counter);
  require(storyChoose(debateWin,debateWinProgress,*storyDef(7),0,7,false),"Perfect Pressure resolved before the reasoned victory");
  require(storyStep(debateWinRuntime,inputWith(false),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory modal opens");
+ require(storyStep(debateWinRuntime,inputWith(true),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory position argued");
+ require(storyStep(debateWinRuntime,inputWith(false),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory support release");
  require(storyStep(debateWinRuntime,inputWith(true),1,debateWin,debateWinProgress,7,StoryTrigger::Counter,false),"reasoned victory chosen");
  require(debateWin.endings[6]==1 && (debateWinProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"reasoned victory grants Dialectic Shoyu");
  // --- Fourth Egg: liberation needs a victory over the Golden Chicken ---
@@ -109,8 +114,10 @@ int main() {
  require(sitin.endings[21]==4 && (sitinProgress.owned[0]&(1u<<static_cast<unsigned>(Soy::Shellguard)))!=0,"ordering four ajitama grants Shellguard Shoyu");
  // --- RTQUEST v2 roundtrip, corruption, v1 migration ---
  QuestLog saved; saved.discover(7); saved.activate(7); saved.choices[7]=1; saved.marks[4]=2; saved.chosenAt[7]=4; saved.unlockAchievement(2);
+ // Phase 10 (save persistence): the Phase 6/8/9 chain bytes round-trip too.
+ saved.marks[13]=2; saved.marks[15]=3; saved.marks[23]=6;
  const std::string record=saveQuests(saved);
- QuestLog restored; require(loadQuests(record,restored) && restored.choices[7]==1 && restored.marks[4]==2 && restored.chosenAt[7]==4 && (restored.achievements&(1u<<2))!=0,"RTQUEST 2 roundtrip keeps choices, marks, chosenAt, achievements");
+ QuestLog restored; require(loadQuests(record,restored) && restored.choices[7]==1 && restored.marks[4]==2 && restored.chosenAt[7]==4 && (restored.achievements&(1u<<2))!=0 && restored.marks[13]==2 && restored.marks[15]==3 && restored.marks[23]==6,"RTQUEST 2 roundtrip keeps choices, marks (incl. the 2:13 AM, restaurant, and competition chains), chosenAt, achievements");
  std::string corrupt=record; corrupt[corrupt.size()-1]=corrupt.back()=='0'?'1':'0';
  require(!loadQuests(corrupt,restored),"corrupted RTQUEST 2 rejected transactionally");
  require(!loadQuests("RTQUEST 3 0\n0",restored),"wrong-version quest records rejected");

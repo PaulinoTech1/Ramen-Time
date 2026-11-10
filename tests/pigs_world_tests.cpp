@@ -95,7 +95,7 @@ int main() {
   const auto kBefore=worldText(w,15);
   require(kBefore.find("Chashu Emperor")!=std::string::npos,"Kelley Square names the Chashu Emperor challenge");
   require(kBefore.find("Square to challenge it")!=std::string::npos,"Kelley Square tells the player how to challenge it");
-  const auto kAfter=worldText(w,15,false,false,false,false,false,true);
+ const auto kAfter=worldText(w,15,false,false,false,false,false,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true);
   require(kAfter.find("liberated")!=std::string::npos,"a liberated Kelley Square says so");
   require(kAfter.find("Square to challenge it")==std::string::npos,"a liberated Kelley Square offers no challenge");
   w.area=AreaId::Canal;

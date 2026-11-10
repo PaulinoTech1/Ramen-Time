@@ -34,7 +34,7 @@ Two bounded probes rendered the same saved paused counter scene with simulation 
 | Original renderer, capped baseline | 121.2 s | 2,279 | 51.512 ms | 0 throughout |
 | GPU lighting/cache renderer | 122.8 s | 7,199 | 14.949 ms | 0 throughout |
 
-This is about 71% less **render-submission wall time in this scene**. The metric includes driver waits; it is not GPU execution time, CPU utilization, presented-frame timing, or a promise of a 71% improvement in every scene. GPU completion timing is still unavailable. The original profiler's unavailable fields remain unavailable rather than filled with zeros.
+This is about 71% less **render-submission wall time in this one frozen paused-counter scene** (two ~2-minute probes, simulation frozen, not live gameplay). The metric includes driver waits; it is not GPU execution time, CPU utilization, presented-frame timing, or a promise of a 71% improvement in every scene. GPU completion timing is still unavailable. The original profiler's unavailable fields remain unavailable rather than filled with zeros.
 
 Before: `docs/evidence/gfx/base/scene.png`. After: `docs/evidence/gfx/lit/scene.png`. Raw profiles and logs are retained in those directories. Initial thermal JSON contains both cached and current HAL entries; temperature comparisons must select the current HAL values rather than stale cached values. The probe script now records the raw service output and parses the current HAL section explicitly.
 

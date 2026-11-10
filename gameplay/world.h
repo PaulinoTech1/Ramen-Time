@@ -180,6 +180,33 @@ inline constexpr float kGreenHillParkX=2.f,kGreenHillParkZ=0.f;
 // the west gate (-6.5,0), so no gate conflict exists; the lake holds no
 // other landmark, egg, or fixed NPC. Square here challenges the Matriarch.
 inline constexpr float kLakeShallowsX=5.f,kLakeShallowsZ=2.f;
+// The Chalk Comb's geometry hall: Worcester Common south side (0,3),
+// toward Main Street and Clark University.
+inline constexpr float kGeometryHallX=0.f,kGeometryHallZ=3.f;
+// The Lattice Bantam's machine shop: Norwich Street (3,3), toward
+// Worcester Polytechnic Institute.
+inline constexpr float kMachineShopX=3.f,kMachineShopZ=3.f;
+// The Blizzard Broody's Elm Park snowfield: Worcester Common (0,-3.5),
+// toward Highland Street and Elm Park.
+inline constexpr float kElmParkX=0.f,kElmParkZ=-3.5f;
+// The Orchard Hen's Green Hill Park orchard: Quinsigamond Lake (3,-3),
+// toward Green Hill Park.
+inline constexpr float kOrchardX=3.f,kOrchardZ=-3.f;
+// The Chimney Rooster's Vernon Hill chimneyworks: Southbridge Street
+// (0,3), toward Vernon Hill.
+inline constexpr float kChimneyworksX=0.f,kChimneyworksZ=3.f;
+// The Bellringer's Holy Cross bell tower: Worcester Common (-4,4.5),
+// toward the College of the Holy Cross.
+inline constexpr float kBellTowerX=-4.f,kBellTowerZ=4.5f;
+// The Archivist Chick's downtown library stacks: Kelley Square (3,-3),
+// toward the downtown library.
+inline constexpr float kLibraryStacksX=3.f,kLibraryStacksZ=-3.f;
+// The Broth Broker's Shrewsbury Street trading floor: Market (5,3),
+// toward Shrewsbury Street.
+inline constexpr float kTradingFloorX=5.f,kTradingFloorZ=3.f;
+// The Lantern Fowl's Lincoln Square lantern house: Portland Street
+// (-5,-2), toward Lincoln Square.
+inline constexpr float kLanternHouseX=-5.f,kLanternHouseZ=-2.f;
 // American Antiquarian Society (Historical Worcester M14): the 1812
 // learned society, examined from Norwich Street's north-center
 // (0,-2), the condensed-map stand-in for 185 Salisbury Street.
@@ -437,6 +464,151 @@ struct DistrictWorld {
   const float dx=p.x-kGreenHillParkX,dz=p.z-kGreenHillParkZ;
   return dx*dx+dz*dz<=4.f;
  }
+ // The Chalk Comb's geometry hall (Fourteen Seals M3): Worcester Common
+// only, radius 2, at (0,3) on the Common's south side, toward Main Street
+// and Clark University. The Truffle House sits 5.10 away, the Convergence
+// circle 7.07 away, Mechanics Hall 5.39 away, Turtle Boy 3.0 away, the
+// Burnside plaque 2.83 away (outside the trigger radius, so the plaque
+// still reads from its own spot), and the east gate 7.16 away, so no
+// landmark, plaque, or gate conflict exists. Clark University itself is
+// not a modeled area; the hall is a lecture hall at Clark, reached by a
+// short walk down Main Street from the Common, and the trigger sits on
+// the Common's south side to make that walk legible.
+ bool nearGeometryHall(unsigned player) const {
+  if(player>=4 || area!=AreaId::WorcesterCommon) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kGeometryHallX,dz=p.z-kGeometryHallZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // The Lattice Bantam's machine shop (Fourteen Seals M4): Norwich
+ // Street only, radius 2, at (3,3) on the street's south-east side,
+ // toward Worcester Polytechnic Institute. The American Antiquarian
+ // Society sits 5.83 away and the east gate to Worcester Common 4.61
+ // away, so no landmark or gate conflict exists and no gate guard is
+ // needed. WPI itself is not a modeled area; the shop is a machine shop
+ // at WPI, reached by a short walk from Norwich Street, and the trigger
+ // sits on Norwich Street to make that walk legible. The broth walker is
+ // dynamic and can wander near, but the boss trigger routes first in
+ // Session, so it never swallows a boss challenge.
+ bool nearMachineShop(unsigned player) const {
+  if(player>=4 || area!=AreaId::NorwichStreet) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kMachineShopX,dz=p.z-kMachineShopZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // The Blizzard Broody's Elm Park snowfield (Fourteen Seals M5):
+ // Worcester Common only, radius 2, at (0,-3.5) on the Common's north
+ // side, toward Highland Street and Elm Park. Elm Park itself is not a
+ // modeled area; the snowfield is a snowfield at Elm Park, reached by a
+ // short walk west along Highland Street from the Common, and the trigger
+ // sits on the Common's north side to make that walk legible. The first
+ // spot tried was (-2,-3), but it sat 1.0 from the 1850 convention
+ // marker (-2,-2), inside the trigger radius, so it would have swallowed
+ // the marker read (the M3 placement bug). At (0,-3.5) the 1850
+ // convention marker and Mechanics Hall both sit 2.5 away, Turtle Boy
+ // 3.5 away, the Burnside plaque 4.92 away, the Elm Park marker 5.85
+ // away, and the geometry hall 6.5 away, so no landmark, plaque, or gate
+ // conflict exists and no gate guard is needed.
+ bool nearElmPark(unsigned player) const {
+  if(player>=4 || area!=AreaId::WorcesterCommon) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kElmParkX,dz=p.z-kElmParkZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // The Orchard Hen's Green Hill Park orchard (Fourteen Seals M6):
+ // Quinsigamond Lake only, radius 2, at (3,-3) on the lake's north-east
+ // side, toward Green Hill Park. Green Hill Park itself is not a modeled
+ // area; the orchard is an orchard at Green Hill Park, reached by a
+ // short walk north from the lake, and the trigger sits on the lake's
+ // north side to make that walk legible. The lake shallows sit 5.39 away
+ // and the west gate to Southbridge Street 9.96 away, so no landmark,
+ // plaque, or gate conflict exists and no gate guard is needed. The lake
+ // holds no other landmark, egg, or fixed NPC.
+ bool nearOrchard(unsigned player) const {
+  if(player>=4 || area!=AreaId::QuinsigamondLake) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kOrchardX,dz=p.z-kOrchardZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // The Chimney Rooster's Vernon Hill chimneyworks (Fourteen Seals M7):
+ // Southbridge Street only, radius 2, at (0,3) on the street's south
+ // side, toward Vernon Hill. Vernon Hill itself is not a modeled area;
+ // the chimneyworks is a chimney works on Vernon Hill, reached by a
+ // short walk south from Southbridge Street, and the trigger sits on the
+ // street's south side to make that walk legible. Miss Ramen sits 7.07
+ // away, Hurricane Betty's 7.07 away, the Totality wall 5.0 away, and
+ // the north gate to Portland Street 6.8 away, so no landmark, plaque,
+ // or gate conflict exists and no gate guard is needed.
+ bool nearChimneyworks(unsigned player) const {
+  if(player>=4 || area!=AreaId::SouthbridgeStreet) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kChimneyworksX,dz=p.z-kChimneyworksZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // The Bellringer's Holy Cross bell tower (Fourteen Seals M8):
+ // Worcester Common only, radius 2, at (-4,4.5) on the Common's
+ // south-west side, toward the College of the Holy Cross. Holy Cross
+ // itself is not a modeled area; the bell tower is a bell tower at Holy
+ // Cross, reached by a short walk west from the Common, and the trigger
+ // sits on the Common's south-west side to make that walk legible. The
+ // Truffle House sits 2.69 away, the Elm Park marker egg 3.20 away, the
+ // geometry hall 4.27 away, and the south gate to Kelley Square 4.06
+ // away, so no landmark, plaque, or gate conflict exists and no gate
+ // guard is needed.
+ bool nearBellTower(unsigned player) const {
+  if(player>=4 || area!=AreaId::WorcesterCommon) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kBellTowerX,dz=p.z-kBellTowerZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // The Lantern Fowl's Lincoln Square lantern house (Fourteen Seals M11):
+ // Portland Street only, radius 2, at (-5,-2) on the street's west
+ // side, toward Lincoln Square. Lincoln Square itself is not a modeled
+ // area; the lantern house is a lantern house at Lincoln Square,
+ // reached by a short walk north from Portland Street, and the trigger
+ // sits on the street's west side to make that walk legible. The ledger
+ // office sits 4.00 away, Union Station 10.00 away, the rail platform
+ // 10.77 away, the Salisbury Mansion marker 7.00 away, and the west
+ // gate to Worcester Common 2.50 away, so no landmark, plaque, or gate
+ // conflict exists and no gate guard is needed.
+ bool nearLanternHouse(unsigned player) const {
+  if(player>=4 || area!=AreaId::PortlandStreet) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kLanternHouseX,dz=p.z-kLanternHouseZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // The Broth Broker's Shrewsbury Street trading floor (Fourteen Seals
+ // M10): Market only, radius 2, at (5,3) on the Market's south-east
+ // side, toward Shrewsbury Street. Shrewsbury Street itself is not a
+ // modeled area; the trading floor is a trading floor on Shrewsbury
+ // Street, reached by a short walk east from the Market, and the
+ // trigger sits on the Market's south-east side to make that walk
+ // legible. The counter sits 7.77 away, the east gate to Canal 3.35
+ // away, and the west gate to Portland Street 11.40 away, so no
+ // landmark, plaque, or gate conflict exists and no gate guard is
+ // needed.
+ bool nearTradingFloor(unsigned player) const {
+  if(player>=4 || area!=AreaId::Market) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kTradingFloorX,dz=p.z-kTradingFloorZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // The Archivist Chick's downtown library stacks (Fourteen Seals M9):
+ // Kelley Square only, radius 2, at (3,-3) on the square's north-east
+ // side, toward the downtown library. The library itself is not a
+ // modeled area; the stacks are library stacks at the downtown library,
+ // reached by a short walk north from Kelley Square, and the trigger
+ // sits on the square's north-east side to make that walk legible. The
+ // pork house sits 8.06 away, the west gate to Canal 9.96 away, the
+ // east gate to Southbridge Street 4.61 away, and the north gate to
+ // Worcester Common 3.10 away, so no landmark, plaque, or gate conflict
+ // exists and no gate guard is needed.
+ bool nearLibraryStacks(unsigned player) const {
+  if(player>=4 || area!=AreaId::KelleySquare) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kLibraryStacksX,dz=p.z-kLibraryStacksZ;
+  return dx*dx+dz*dz<=4.f;
+ }
  // The Brine Matriarch's lake shallows: Quinsigamond Lake only, radius 2.
  bool nearLakeShallows(unsigned player) const {
   if(player>=4 || area!=AreaId::QuinsigamondLake) return false;
@@ -538,7 +710,7 @@ inline bool validWorld(const DistrictWorld& w) {
  if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding) return false;
  return true;
 }
-inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false,bool portlandLiberated=false,bool commonLiberated=false,bool titanLiberated=false,bool truffleLiberated=false,bool kelleyLiberated=false,bool brothWalkerActive=false,bool missRamenEnterable=false,bool goldenRematchAvailable=false,bool goldenDefeated=false,bool convergenceAvailable=false,bool convergenceComplete=false,bool bettysEnterable=false,unsigned eggsFound=0,bool susanoGateOpen=false,bool susanoDefeated=false,bool railLiberated=false,bool brineLiberated=false) {
+inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canalLiberated=false,bool portlandLiberated=false,bool commonLiberated=false,bool titanLiberated=false,bool truffleLiberated=false,bool kelleyLiberated=false,bool brothWalkerActive=false,bool missRamenEnterable=false,bool goldenRematchAvailable=false,bool goldenDefeated=false,bool convergenceAvailable=false,bool convergenceComplete=false,bool bettysEnterable=false,unsigned eggsFound=0,bool susanoGateOpen=false,bool susanoDefeated=false,bool railLiberated=false,bool brineLiberated=false,bool chalkLiberated=false,bool latticeLiberated=false,bool blizzardLiberated=false,bool orchardLiberated=false,bool chimneyLiberated=false,bool bellLiberated=false,bool archiveLiberated=false,bool brokerLiberated=false,bool lanternLiberated=false) {
  if(!w.exploring) return "Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk after a fight; opening/combat cannot be skipped.";
  std::string text=std::string("WALKING | ")+kAreas[static_cast<std::size_t>(w.area)].name+"\nHand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.\nWoostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.\nLandmarks:\n";
  for(const auto& l:kWorldLandmarks) text+=std::string(" ")+l.name+" - "+l.blurb+"\n";
@@ -549,7 +721,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(def.east!=AreaId::Count) text+=std::string("East gate (right, cyan): ")+kAreas[static_cast<std::size_t>(def.east)].name+".\n";
   if(def.south!=AreaId::Count) text+=std::string("South gate (bottom, amber): ")+kAreas[static_cast<std::size_t>(def.south)].name+" via "+def.southStreet+".\n";
   if(def.north!=AreaId::Count) text+=std::string("North gate (top, amber): ")+kAreas[static_cast<std::size_t>(def.north)].name+" via "+def.northStreet+".\n";
-  if(w.area==AreaId::Market) text+="Square / RAMEN COUNTER: return to restaurant.\n";
+  if(w.area==AreaId::Market) { text+="Square / RAMEN COUNTER: return to restaurant.\n"; text+=brokerLiberated?"Trading floor (south-east): quiet now. The Broth Broker is beaten and the chart is still.\n":"Trading floor (south-east): the Broth Broker sells broth futures on the trading floor here. Square to challenge it.\n"; }
   if(w.area==AreaId::Market) {
    if(goldenDefeated) text+="The Golden Chicken is beaten, but it returns for a rematch. Square to challenge it again.\n";
    else if(goldenRematchAvailable) text+="The Golden Chicken has returned to the Market. All fourteen seals are collected. Square to challenge it for the final rematch.\n";
@@ -563,12 +735,12 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
    }
   }
   if(w.area==AreaId::Canal) { text+="Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.\n"; text+="Blackstone Canal trace (west): blue paving marks the buried canal, 1828-1848. Square to examine it.\n"; text+=canalLiberated?"Pressure house (east): quiet now. The Kettle Warden is beaten and this restaurant is liberated.\n":"Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Square to challenge it.\n"; text+=titanLiberated?"Broth lab (west): quiet now. The Tonkotsu Titan is beaten and this laboratory is liberated.\n":"Broth lab (west): the Tonkotsu Titan stirs the underground laboratory here. Square to challenge it.\n"; text+=((eggsFound&32u)!=0)?"Plaques: the canal marker is in the field guide.\n":"Blackstone Canal marker: 45 miles, 49 locks, last toll 1848. Square to read it.\n"; }
-  if(w.area==AreaId::PortlandStreet) { text+="Technocopia entrance (44 Portland Street): Square at the building to enter the lobby.\n"; text+="Union Station (east): opened 1911, Watson & Huckel. Square to examine it.\n"; text+="Dead City filmed on Portland and Franklin in 2024, and hordes returned in December 2025. Sometimes a hungry resident shuffles by here, asking for broth.\n"; text+=portlandLiberated?"Ledger office (west): quiet now. The Census Hen is beaten and this restaurant is liberated.\n":"Ledger office (west): the Census Hen audits every bowl here. Square to challenge it.\n"; text+=railLiberated?"Union Station platform (east south): quiet now. The Rail Conductor is beaten and this restaurant is liberated.\n":"Union Station platform (east south): the Rail Conductor runs the timetable here. Square to challenge it.\n"; text+=((eggsFound&16u)!=0)?"Plaques: the mansion marker is in the field guide.\n":"Salisbury Mansion marker: built 1772, moved to 40 Highland Street in 1929. Square to read it.\n"; }
-  if(w.area==AreaId::KelleySquare) { text+="The Stuggle Brother wanders here on afternoons. Listen for the shout.\n"; text+=kelleyLiberated?"Pork house (west): quiet now. The Chashu Emperor is beaten and this pork house is liberated.\n":"Pork house (west): the Chashu Emperor rules the pork house here. Square to challenge it.\n"; text+=((eggsFound&64u)!=0)?"Plaques: the three-decker row is in the field guide.\n":"Three-decker row: Worcester's invention, 6,000 built. Square to read it.\n"; }
-  if(w.area==AreaId::WorcesterCommon) { text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n"; text+="City Hall steps (west): the Common has stood since 1669. Square to examine it.\n"; text+="Mechanics Hall (east): built 1857, home of the Hook Organ. Square to examine it.\n"; text+="Bancroft Tower (west): built 1900, a stone memorial to George Bancroft. Square to examine it.\n"; text+=commonLiberated?"Glass garden (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":"Glass garden (east): Glassbeak refracts the Common here. Square to challenge it.\n"; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Square to challenge it.\n"; if(susanoDefeated) text+="Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed: every item in the game is yours to carry.\n"; else if(susanoGateOpen) text+="Convergence circle (east): the secret gate stands open where no gate was. Square to face the choice.\n"; else if(convergenceComplete) text+="Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.\n"; else if(convergenceAvailable) text+="Convergence circle (east): fourteen seals, one bowl. Square to begin the Ramen Convergence.\n"; if((eggsFound&140u)==140u) text+="Plaques: every marker on the Common is in the field guide.\n"; else { if((eggsFound&4u)==0) text+="1850 convention marker: the first National Women's Rights Convention met in Brinley Hall. Square to read it.\n"; if((eggsFound&8u)==0) text+="Burnside Fountain plaque: installed 1912, basin by Henry Bacon. Square to read it.\n"; if((eggsFound&128u)==0) text+="Elm Park marker: 27 acres bought for a public park in 1854. Square to read it.\n"; } }
-  if(w.area==AreaId::SouthbridgeStreet) { text+=missRamenEnterable?"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. The door stands open. Square to enter Miss Ramen.\n":"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Square to examine it.\n"; text+="Totality wall (center): geometric faces on the side wall of George's Coney Ramen. Square to examine the wall.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME."; text+=bettysEnterable?" The door stands open. Square to step inside.\n":" Square to examine it.\n"; text+="Locals: June cooks at Miss Ramen, Rosa and Tomas know Vance's kitchen, Eddie holds court at Betty's. Square to talk.\n"; }
-  if(w.area==AreaId::NorwichStreet) { text+="Norwich Street: Dead City filmed here in May 2024 (8 Norwich St, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the nation's oldest historical society with a national focus. Square to examine it.\n"; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Square to offer a bowl.\n"; }
-  if(w.area==AreaId::QuinsigamondLake) { text+="Quinsigamond Lake: four miles of still water between Worcester and Shrewsbury, rowed since 1857, a 2,000-meter course at Regatta Point. The shallows are the Matriarch's broth-testing platform.\n"; text+=brineLiberated?"Lake shallows (east): quiet now. The Brine Matriarch is beaten and the broth is balanced.\n":"Lake shallows (east): the Brine Matriarch tests every bowl's salinity here. Square to challenge it.\n"; }
+  if(w.area==AreaId::PortlandStreet) { text+="Technocopia entrance (44 Portland Street): Square at the building to enter the lobby.\n"; text+="Union Station (east): opened 1911, Watson & Huckel. Square to examine it.\n"; text+="Dead City filmed on Portland and Franklin in 2024, and hordes returned in December 2025. Sometimes a hungry resident shuffles by here, asking for broth.\n"; text+=portlandLiberated?"Ledger office (west): quiet now. The Census Hen is beaten and this restaurant is liberated.\n":"Ledger office (west): the Census Hen audits every bowl here. Square to challenge it.\n"; text+=railLiberated?"Union Station platform (east south): quiet now. The Rail Conductor is beaten and this restaurant is liberated.\n":"Union Station platform (east south): the Rail Conductor runs the timetable here. Square to challenge it.\n"; text+=((eggsFound&16u)!=0)?"Plaques: the mansion marker is in the field guide.\n":"Salisbury Mansion marker: built 1772, moved to 40 Highland Street in 1929. Square to read it.\n"; text+=lanternLiberated?"Lantern house (west): quiet now. The Lantern Fowl is beaten and the lantern is dark.\n":"Lantern house (west): the Lantern Fowl opens its eye in the lantern house here. Square to challenge it.\n"; }
+  if(w.area==AreaId::KelleySquare) { text+="The Stuggle Brother wanders here on afternoons. Listen for the shout.\n"; text+=kelleyLiberated?"Pork house (west): quiet now. The Chashu Emperor is beaten and this pork house is liberated.\n":"Pork house (west): the Chashu Emperor rules the pork house here. Square to challenge it.\n"; text+=((eggsFound&64u)!=0)?"Plaques: the three-decker row is in the field guide.\n":"Three-decker row: Worcester's invention, 6,000 built. Square to read it.\n"; text+=archiveLiberated?"Library stacks (north-east): quiet now. The Archivist Chick is beaten and the record is closed.\n":"Library stacks (north-east): the Archivist Chick reads the record in the library stacks here. Square to challenge it.\n"; }
+  if(w.area==AreaId::WorcesterCommon) { text+="Burnside Fountain (Turtle Boy) stands at the Common. Square to examine it.\n"; text+="City Hall steps (west): the Common has stood since 1669. Square to examine it.\n"; text+="Mechanics Hall (east): built 1857, home of the Hook Organ. Square to examine it.\n"; text+="Bancroft Tower (west): built 1900, a stone memorial to George Bancroft. Square to examine it.\n"; text+=commonLiberated?"Glass garden (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":"Glass garden (east): Glassbeak refracts the Common here. Square to challenge it.\n"; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Square to challenge it.\n"; text+=chalkLiberated?"Geometry hall (south): quiet now. The Chalk Comb is beaten and this lecture hall is liberated.\n":"Geometry hall (south): the Chalk Comb divides by zero in the geometry hall here. Square to challenge it.\n"; text+=blizzardLiberated?"Elm Park snowfield (north): quiet now. The Blizzard Broody is beaten and this snowfield is liberated.\n":"Elm Park snowfield (north): the Blizzard Broody brings the whiteout in the snowfield here. Square to challenge it.\n"; text+=bellLiberated?"Bell tower (south-west): quiet now. The Bellringer is beaten and the echo is still.\n":"Bell tower (south-west): the Bellringer returns every echo from the bell tower here. Square to challenge it.\n"; if(susanoDefeated) text+="Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed: every item in the game is yours to carry.\n"; else if(susanoGateOpen) text+="Convergence circle (east): the secret gate stands open where no gate was. Square to face the choice.\n"; else if(convergenceComplete) text+="Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.\n"; else if(convergenceAvailable) text+="Convergence circle (east): fourteen seals, one bowl. Square to begin the Ramen Convergence.\n"; if((eggsFound&140u)==140u) text+="Plaques: every marker on the Common is in the field guide.\n"; else { if((eggsFound&4u)==0) text+="1850 convention marker: the first National Women's Rights Convention met in Brinley Hall. Square to read it.\n"; if((eggsFound&8u)==0) text+="Burnside Fountain plaque: installed 1912, basin by Henry Bacon. Square to read it.\n"; if((eggsFound&128u)==0) text+="Elm Park marker: 27 acres bought for a public park in 1854. Square to read it.\n"; } }
+  if(w.area==AreaId::SouthbridgeStreet) { text+=missRamenEnterable?"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. The door stands open. Square to enter Miss Ramen.\n":"Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Square to examine it.\n"; text+="Totality wall (center): geometric faces on the side wall of George's Coney Ramen. Square to examine the wall.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME."; text+=bettysEnterable?" The door stands open. Square to step inside.\n":" Square to examine it.\n"; text+="Locals: June cooks at Miss Ramen, Rosa and Tomas know Vance's kitchen, Eddie holds court at Betty's. Square to talk.\n"; text+=chimneyLiberated?"Chimneyworks (south): quiet now. The Chimney Rooster is beaten and the flue is clear.\n":"Chimneyworks (south): the Chimney Rooster fans the soot in the chimneyworks here. Square to challenge it.\n"; }
+  if(w.area==AreaId::NorwichStreet) { text+="Norwich Street: Dead City filmed here in May 2024 (8 Norwich St, Norwich and Foster). No cars, just ramen and the occasional hungry shuffle.\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the nation's oldest historical society with a national focus. Square to examine it.\n"; text+=latticeLiberated?"Machine shop (south-east): quiet now. The Lattice Bantam is beaten and this machine shop is liberated.\n":"Machine shop (south-east): the Lattice Bantam checks the load path in the machine shop here. Square to challenge it.\n"; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Square to offer a bowl.\n"; }
+  if(w.area==AreaId::QuinsigamondLake) { text+="Quinsigamond Lake: four miles of still water between Worcester and Shrewsbury, rowed since 1857, a 2,000-meter course at Regatta Point. The shallows are the Matriarch's broth-testing platform.\n"; text+=brineLiberated?"Lake shallows (east): quiet now. The Brine Matriarch is beaten and the broth is balanced.\n":"Lake shallows (east): the Brine Matriarch tests every bowl's salinity here. Square to challenge it.\n"; text+=orchardLiberated?"Orchard (north): quiet now. The Orchard Hen is beaten and the scallions are safe.\n":"Orchard (north): the Orchard Hen keeps the ledger in the orchard here. Square to challenge it.\n"; }
  }
  text+="Left stick / lower-left touch: walk. Cross/R1 / right-half tap at gate: move whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nDetail: high1 / mid1 / low1 / unloaded5; two detail slots, no other area geometry resident.\nNearest ramen shop: ";
  for(const auto& slot:w.details) if(slot.lod==WorldLod::High && slot.chunk>=0 && slot.chunk<kWorldChunks) text+=kWorldShops[static_cast<std::size_t>(slot.chunk%8)]; // the 8 shops cycle across the 40 chunks; Market/Canal keep their original mapping. (A pre-existing latent OOB: chunk ids run to 39 but the shop list has 8 entries. It only fired once a worldText call happened outside Market/Canal, which Historical Worcester M2 did first.)

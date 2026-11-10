@@ -73,7 +73,7 @@ inline constexpr std::array<CameraTimeline,4> kCameraTimelines{{
  {"poltriumph_rebound",{{CameraPose{0,8,12,0,0,0,1},45},{CameraPose{0,3,2,0,2,-2,1.6f},45},{CameraPose{0,8,12,0,0,0,1},45}},3},
  {"regional_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{0,5,6,0,1,-2,1.4f},60},{CameraPose{0,6,9,0,0,-1,1.1f},60}},3},
 }};
-inline constexpr std::array<CinematicDef,12> kCinematicDefs{{
+inline constexpr std::array<CinematicDef,21> kCinematicDefs{{
  // THE FOURTH EGG (Section 6): the opening entrance. Every present
  // player dodges independently; failure is 20 damage, never lethal (the
  // tutorial rule). Window 60 ticks (1.0 s, Standard).
@@ -121,6 +121,33 @@ inline constexpr std::array<CinematicDef,12> kCinematicDefs{{
  {"brine_matriarch_intro","brine_matriarch","regional_entrance","regional_reveal",
   {{QteAction::Dodge,-1,60,0,false}},1,
   "brine_matriarch_escape","brine_matriarch_strike","begin_brine_matriarch_combat",false},
+ {"chalk_comb_intro","chalk_comb","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "chalk_comb_escape","chalk_comb_strike","begin_chalk_comb_combat",false},
+ {"lattice_bantam_intro","lattice_bantam","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "lattice_bantam_escape","lattice_bantam_strike","begin_lattice_bantam_combat",false},
+ {"blizzard_broody_intro","blizzard_broody","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "blizzard_broody_escape","blizzard_broody_strike","begin_blizzard_broody_combat",false},
+ {"orchard_hen_intro","orchard_hen","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "orchard_hen_escape","orchard_hen_strike","begin_orchard_hen_combat",false},
+ {"chimney_rooster_intro","chimney_rooster","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "chimney_rooster_escape","chimney_rooster_strike","begin_chimney_rooster_combat",false},
+ {"bellringer_intro","bellringer","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "bellringer_escape","bellringer_strike","begin_bellringer_combat",false},
+ {"archivist_chick_intro","archivist_chick","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "archivist_chick_escape","archivist_chick_strike","begin_archivist_chick_combat",false},
+ {"broth_broker_intro","broth_broker","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "broth_broker_escape","broth_broker_strike","begin_broth_broker_combat",false},
+ {"lantern_fowl_intro","lantern_fowl","regional_entrance","regional_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "lantern_fowl_escape","lantern_fowl_strike","begin_lantern_fowl_combat",false},
  {"chashu_emperor_intro","chashu_emperor","regional_entrance","regional_reveal",
   {{QteAction::Dodge,-1,60,0,false}},1,
   "chashu_emperor_escape","chashu_emperor_strike","begin_chashu_emperor_combat",false},
@@ -168,6 +195,15 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  else if(std::strcmp(def.id,"glassbeak_intro")==0) title="GLASSBEAK REFRACTS";
  else if(std::strcmp(def.id,"rail_conductor_intro")==0) title="THE RAIL CONDUCTOR CHECKS THE TIMETABLE";
  else if(std::strcmp(def.id,"brine_matriarch_intro")==0) title="THE BRINE MATRIARCH TESTS THE BROTH";
+ else if(std::strcmp(def.id,"chalk_comb_intro")==0) title="THE CHALK COMB DIVIDES BY ZERO";
+ else if(std::strcmp(def.id,"lattice_bantam_intro")==0) title="THE LATTICE BANTAM CHECKS THE LOAD PATH";
+ else if(std::strcmp(def.id,"blizzard_broody_intro")==0) title="THE BLIZZARD BROODY BRINGS THE WHITEOUT";
+ else if(std::strcmp(def.id,"orchard_hen_intro")==0) title="THE ORCHARD HEN KEEPS THE LEDGER";
+ else if(std::strcmp(def.id,"chimney_rooster_intro")==0) title="THE CHIMNEY ROOSTER FANS THE SOOT";
+ else if(std::strcmp(def.id,"bellringer_intro")==0) title="THE BELLRINGER RETURNS THE ECHO";
+ else if(std::strcmp(def.id,"archivist_chick_intro")==0) title="THE ARCHIVIST CHICK READS THE RECORD";
+ else if(std::strcmp(def.id,"broth_broker_intro")==0) title="THE BROTH BROKER SELLS THE FUTURE";
+ else if(std::strcmp(def.id,"lantern_fowl_intro")==0) title="THE LANTERN FOWL OPENS ITS EYE";
  else if(std::strcmp(def.id,"chashu_emperor_intro")==0) title="THE CHASHU EMPEROR BRAISES";
  else if(std::strcmp(def.id,"tonkotsu_titan_intro")==0) title="THE TONKOTSU TITAN STIRS";
  else if(std::strcmp(def.id,"truffle_tyrant_intro")==0) title="THE TRUFFLE TYRANT HOLDS COURT";

@@ -47,6 +47,15 @@
 #include "bosses/glassbeak.h"
 #include "bosses/rail_conductor.h"
 #include "bosses/brine_matriarch.h"
+#include "bosses/chalk_comb.h"
+#include "bosses/lattice_bantam.h"
+#include "bosses/blizzard_broody.h"
+#include "bosses/orchard_hen.h"
+#include "bosses/chimney_rooster.h"
+#include "bosses/bellringer.h"
+#include "bosses/archivist_chick.h"
+#include "bosses/broth_broker.h"
+#include "bosses/lantern_fowl.h"
 #include "bosses/chashu_emperor.h"
 #include "bosses/tonkotsu_titan.h"
 #include "bosses/truffle_tyrant.h"
@@ -192,6 +201,56 @@ using RailConductorEncounter=RegionalBossEncounter<RailConductor>;
 // The ladder continues (400/450/500/550/600); the Matriarch is the fifth
 // regional in campaign order, fought in the Quinsigamond Lake shallows.
 using BrineMatriarchEncounter=RegionalBossEncounter<BrineMatriarch>;
+// The Chalk Comb encounter: solo base 550 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600); the Comb is the sixth
+// regional in campaign order, fought at the geometry hall on Worcester
+// Common, a short walk down Main Street from Clark University.
+using ChalkCombEncounter=RegionalBossEncounter<ChalkComb>;
+// The Lattice Bantam encounter: solo base 600 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600); the Bantam is the
+// seventh regional in campaign order, fought at the machine shop on
+// Norwich Street, a short walk from Worcester Polytechnic Institute.
+using LatticeBantamEncounter=RegionalBossEncounter<LatticeBantam>;
+// The Blizzard Broody encounter: solo base 650 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650); the Broody is
+// the eighth regional in campaign order, fought at Elm Park on Worcester
+// Common's north side, a short walk west along Highland Street.
+using BlizzardBroodyEncounter=RegionalBossEncounter<BlizzardBroody>;
+// The Orchard Hen encounter: solo base 650 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650/650); the Hen is
+// the ninth regional in campaign order, fought at the orchard on
+// Quinsigamond Lake's north side, a short walk north to Green Hill Park.
+using OrchardHenEncounter=RegionalBossEncounter<OrchardHen>;
+// The Chimney Rooster encounter: solo base 700 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650/650/700); the
+// Rooster is the tenth regional in campaign order, fought at the
+// chimneyworks on Southbridge Street's south side, a short walk south to
+// Vernon Hill.
+using ChimneyRoosterEncounter=RegionalBossEncounter<ChimneyRooster>;
+// The Bellringer encounter: solo base 750 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650/650/700/750);
+// the Bellringer is the eleventh regional in campaign order, fought at
+// the bell tower on Worcester Common's south-west side, a short walk
+// west to the College of the Holy Cross.
+using BellringerEncounter=RegionalBossEncounter<Bellringer>;
+// The Archivist Chick encounter: solo base 800 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650/650/700/750/800);
+// the Archivist is the twelfth regional in campaign order, fought at
+// the library stacks on Kelley Square's north-east side, a short walk
+// north to the downtown library.
+using ArchivistChickEncounter=RegionalBossEncounter<ArchivistChick>;
+// The Broth Broker encounter: solo base 850 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650/650/700/750/800/850);
+// the Broker is the thirteenth regional in campaign order, fought at
+// the trading floor on the Market's south-east side, a short walk east
+// to Shrewsbury Street.
+using BrothBrokerEncounter=RegionalBossEncounter<BrothBroker>;
+// The Lantern Fowl encounter: solo base 900 HP, +350 per extra player.
+// The ladder continues (400/450/500/550/550/600/600/650/650/700/750/800/850/900);
+// the Fowl is the fourteenth regional in campaign order, fought at
+// the lantern house on Portland Street's west side, a short walk north
+// to Lincoln Square.
+using LanternFowlEncounter=RegionalBossEncounter<LanternFowl>;
 // The Chashu Emperor encounter: solo base 550 HP, +350 per extra player.
 // The Tonkotsu Titan encounter: solo base 600 HP, +350 per extra player.
 // The Truffle Tyrant encounter: solo base 650 HP, +350 per extra player.

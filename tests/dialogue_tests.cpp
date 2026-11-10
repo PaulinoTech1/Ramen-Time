@@ -45,5 +45,14 @@ int main() {
  bool woostah=false,fiveOhEight=false;
  for(const auto& lines:kChatLines) for(const auto* line:lines) { if(std::string(line).find("Woostah")!=std::string::npos) woostah=true; if(std::string(line).find("508")!=std::string::npos) fiveOhEight=true; }
  require(woostah && fiveOhEight,"NPC lines name Woostah and the 508");
+ // Boasts are corrected, except Geno's greatness (Boss 2026-11-09): the
+ // cook claims Kuru Kuru is the best ramen in the world, and Mira corrects
+ // him by asking how many bowls in the world he has tasted.
+ {
+  const auto& cook=kChatLines[static_cast<std::size_t>(NpcSpeaker::Cook)];
+  const auto& mira=kChatLines[static_cast<std::size_t>(NpcSpeaker::Mira)];
+  require(std::string(cook[0]).find("best ramen in the world")!=std::string::npos,"the cook claims Kuru Kuru is the best ramen in the world");
+  require(std::string(mira[0]).find("how many bowls in the world")!=std::string::npos,"Mira corrects the cook by asking how many bowls he has tasted");
+ }
  std::cout<<"dialogue checks="<<checks<<" PASS; six repeatable contexts, four-player initiation/shared continuation, RTCHAT1, absence-only fortune response, preserved canon\n";
 }

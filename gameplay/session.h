@@ -17,6 +17,7 @@
 #include "pressure_challenge.h"
 #include "cooking.h"
 #include "customer.h"
+#include "festival.h"
 #include "bowl_builder.h"
 #include "world_clock.h"
 #include "stuggle_brother.h"
@@ -67,12 +68,21 @@ inline bool fightOver(const Arena& a) {
 // what Session and the tests use, so no caller switches on the boss type.
 // The boss id is the encounter's own id.
 struct RegionalFight {
- std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
+ std::variant<KettleWardenEncounter,CensusHenEncounter,GlassbeakEncounter,RailConductorEncounter,BrineMatriarchEncounter,ChalkCombEncounter,LatticeBantamEncounter,BlizzardBroodyEncounter,OrchardHenEncounter,ChimneyRoosterEncounter,BellringerEncounter,ArchivistChickEncounter,BrothBrokerEncounter,LanternFowlEncounter,ChashuEmperorEncounter,TonkotsuTitanEncounter,TruffleTyrantEncounter,GoldenChickenEncounter,SusanoChickenEncounter> enc;
  RegionalFight(KettleWardenEncounter e) : enc(std::move(e)) {}
  RegionalFight(CensusHenEncounter e) : enc(std::move(e)) {}
  RegionalFight(GlassbeakEncounter e) : enc(std::move(e)) {}
  RegionalFight(RailConductorEncounter e) : enc(std::move(e)) {}
  RegionalFight(BrineMatriarchEncounter e) : enc(std::move(e)) {}
+ RegionalFight(ChalkCombEncounter e) : enc(std::move(e)) {}
+ RegionalFight(LatticeBantamEncounter e) : enc(std::move(e)) {}
+ RegionalFight(BlizzardBroodyEncounter e) : enc(std::move(e)) {}
+ RegionalFight(OrchardHenEncounter e) : enc(std::move(e)) {}
+ RegionalFight(ChimneyRoosterEncounter e) : enc(std::move(e)) {}
+ RegionalFight(BellringerEncounter e) : enc(std::move(e)) {}
+ RegionalFight(ArchivistChickEncounter e) : enc(std::move(e)) {}
+ RegionalFight(BrothBrokerEncounter e) : enc(std::move(e)) {}
+ RegionalFight(LanternFowlEncounter e) : enc(std::move(e)) {}
  RegionalFight(ChashuEmperorEncounter e) : enc(std::move(e)) {}
  RegionalFight(TonkotsuTitanEncounter e) : enc(std::move(e)) {}
  RegionalFight(TruffleTyrantEncounter e) : enc(std::move(e)) {}
@@ -149,7 +159,7 @@ struct RegionalFight {
  }
 };
 struct Session {
- MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests;
+ MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests; FestivalModal festival;
  // Culinary Power Progression: per-player levels and Bowl Builder loadouts.
  // The opening fight is level 1 with the starting loadout, so the baseline
  // build (all 100s) is what a fresh Session fights with.
@@ -302,6 +312,15 @@ struct Session {
   else if(id==BossId::Glassbeak) regional.emplace(GlassbeakEncounter{id,500,350,presence});
   else if(id==BossId::RailConductor) regional.emplace(RailConductorEncounter{id,550,350,presence});
   else if(id==BossId::BrineMatriarch) regional.emplace(BrineMatriarchEncounter{id,600,350,presence});
+  else if(id==BossId::ChalkComb) regional.emplace(ChalkCombEncounter{id,550,350,presence});
+  else if(id==BossId::LatticeBantam) regional.emplace(LatticeBantamEncounter{id,600,350,presence});
+  else if(id==BossId::BlizzardBroody) regional.emplace(BlizzardBroodyEncounter{id,650,350,presence});
+  else if(id==BossId::OrchardHen) regional.emplace(OrchardHenEncounter{id,650,350,presence});
+  else if(id==BossId::ChimneyRooster) regional.emplace(ChimneyRoosterEncounter{id,700,350,presence});
+  else if(id==BossId::Bellringer) regional.emplace(BellringerEncounter{id,750,350,presence});
+  else if(id==BossId::ArchivistChick) regional.emplace(ArchivistChickEncounter{id,800,350,presence});
+  else if(id==BossId::BrothBroker) regional.emplace(BrothBrokerEncounter{id,850,350,presence});
+  else if(id==BossId::LanternFowl) regional.emplace(LanternFowlEncounter{id,900,350,presence});
   else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
   else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
@@ -422,6 +441,13 @@ struct Session {
   r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true;
   r.victoryCount=std::min(100000,r.victoryCount+1);
   r.bestPhase=std::max(r.bestPhase,id==BossId::GoldenChicken?3:1);
+  // Phase 9 (Part XXII, cross-system rewards): combat provides a culinary
+  // opportunity. Defeating the Chashu Emperor unlocks a specialized chashu
+  // preparation for every present player's loadout. The grant is
+  // idempotent (grantIngredient only sets the owned bit), so a rematch
+  // does not double-grant. Cooking stays optional for combat: the
+  // preparation is a topping, not a combat stat.
+  if(id==BossId::ChashuEmperor) for(auto& l:loadouts) grantIngredient(l,"emperor_chashu");
   awardVictoryXp(presence,repeat);
  }
  // Record an opening / hungry-rematch victory against the Golden Chicken.
@@ -927,7 +953,7 @@ struct Session {
  bool openSoy() {
   if(builder.open) return false;
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
-  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open) return false;
+  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open || festival.open()) return false;
   progress.open(); return true;
  }
  // The Bowl Builder opens from the counter, like the soy shop, and is
@@ -936,7 +962,7 @@ struct Session {
  bool openBowlBuilder() {
   if(progress.shopOpen) return false;
   if(builder.open) { builder.close(); meal.requireRelease(); return true; }
-  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open) return false;
+  if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open || festival.open()) return false;
   builder.openBuilder(); return true;
  }
  bool fortuneBlocking() const { return fortune.blocking() && opening.stage!=OpeningStage::OutsideMarket; }
@@ -1048,7 +1074,7 @@ struct Session {
   }
   ambientTextTicks=1200;
  }
- bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
+ bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || festival.open() || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
  bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&15u); if(opened) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } return opened; }
@@ -1062,7 +1088,7 @@ struct Session {
  // one day (campaign.h restAtCounter); a new day restores the Domain
  // charge when unlocked. On any guard failure nothing moves.
  bool restUntilMorning() {
-  const bool modalOpen=progress.shopOpen || builder.open || challenge.open || cooking.open || customer.open || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
+  const bool modalOpen=progress.shopOpen || builder.open || challenge.open || cooking.open || customer.open || festival.open() || fortuneBlocking() || story.active || cat.menuOpen || winter.modalActive() || chats.active();
   const bool inBossEncounter=regional.has_value() || !encounterEnded();
   return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
  }
@@ -1180,6 +1206,18 @@ struct Session {
  // (match + grade), persists the outcome in RTCUST, pays the one-time
  // first-service XP, and opens the verdict modal. A mismatch or a rough
  // bowl leaves the order open for another try.
+ // Phase 9: grant the next unowned festival tasting ingredient to every
+ // loadout that lacks it. Returns the first id granted (for display), or
+ // empty when the pool is owned. Naturally bounded by the pool itself, so
+ // the festival competition and tasting cannot farm ingredients.
+ std::string grantFestivalTasting() {
+  std::string granted;
+  for(auto& l:loadouts) for(const char* id:kFestivalTastingOrder) {
+   const int idx=ingredientIndex(id);
+   if(idx>=0 && !(l.ownedIngredients&(1u<<static_cast<unsigned>(idx)))) { grantIngredient(l,id); if(granted.empty()) granted=id; break; }
+  }
+  return granted;
+ }
  void serveCustomerBowl(unsigned presence) {
   const auto verdict=evaluateServe(lastCookedBroth,lastCookedTare,cooking.evaluation.overall,customer.orderState==2);
   customer.served=std::min(100000,customer.served+1);
@@ -1224,7 +1262,7 @@ struct Session {
    // Forged Iron Bowl) and clears the pending flag. Closing with dodge
    // grants nothing; the challenge reopens on the next counter visit.
    const bool success=challenge.step(in,presence);
-   if(success) { grantStoryLoadoutRewards(7); pressureChallengePending=false; pressureChallengeClosedAtCounter=false; applyBuilds(); meal.requireRelease(); }
+   if(success) { grantStoryLoadoutRewards(7); for(auto& l:loadouts) grantIngredient(l,"pressure_broth"); pressureChallengePending=false; pressureChallengeClosedAtCounter=false; applyBuilds(); meal.requireRelease(); }
    else if(!challenge.open) { pressureChallengeClosedAtCounter=true; meal.requireRelease(); }
    return;
   }
@@ -1238,11 +1276,16 @@ struct Session {
    // cooking rewards clear the completed fields, because the serve path
    // reads the bowl's broth and tare.
    const auto outcome=cooking.step(in,presence);
-   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); applyBuilds(); meal.requireRelease(); }
+   if(outcome==CookingOutcome::Completed) { lastCookedBroth=cooking.completedBroth; lastCookedTare=cooking.completedTare; grantCookingRewards(presence); if(cooking.restaurantEntry) { storyQuests.restaurant.pendingOverall=cooking.evaluation.overall; cooking.restaurantEntry=false; } if(cooking.competitionEntry) { storyQuests.competition.pending=judgeCompetitionBowl(cooking.evaluation); storyQuests.competition.hasPending=true; cooking.competitionEntry=false; } if(cooking.festivalEntry) { festival.pending=judgeCompetitionBowl(cooking.evaluation); festival.hasPending=true; if(festival.pending.remember) { const std::string won=grantFestivalTasting(); festival.lastReward=won; festival.lastRewardName=won.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(won.c_str()))].name; } else { festival.lastReward.clear(); festival.lastRewardName.clear(); } cooking.festivalEntry=false; } if(cooking.lateNightEntry) { lateNightSetCooked(quests); cooking.lateNightEntry=false; } applyBuilds(); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Served) { serveCustomerBowl(presence); meal.requireRelease(); }
    else if(outcome==CookingOutcome::Closed) { meal.requireRelease(); }
    return;
   }
+  // Phase 9: after the cooking modal closes, reopen the festival at the
+  // competition result if a festival bowl was just judged. The festival
+  // reopens here (not in the cooking block) because the cooking modal is
+  // still open on the Done screen when the bowl is judged.
+  if(!cooking.open && festival.hasPending && !festival.open()) { festival.begin(FestivalStage::CompetitionResult); meal.requireRelease(); return; }
   if(customer.open) {
    // Phase 3: the customer talk modal consumes the frame like the story
    // dialogue. It opens from the counter Talk action and from a serve.
@@ -1251,6 +1294,25 @@ struct Session {
    if(customer.orderState!=oldOrder) progress.changed();
    meal.requireRelease(); story.requireRelease();
    if(meal.openTicks<100000) ++meal.openTicks;
+   return;
+  }
+  if(festival.open()) {
+   // Phase 9: the festival hub consumes the frame. Tasted grants the
+   // next unowned tasting ingredient; CookRequested opens the cooking
+   // modal flagged as the festival entry; Closed leaves the festival.
+   const auto outcome=festival.step(in,presence);
+   if(outcome==FestivalOutcome::Tasted) {
+    const std::string tasted=grantFestivalTasting();
+    festival.lastTasted=tasted;
+    festival.lastTastedName=tasted.empty()?"":kIngredients[static_cast<std::size_t>(ingredientIndex(tasted.c_str()))].name;
+    meal.requireRelease();
+   } else if(outcome==FestivalOutcome::CookRequested) {
+    cooking.festivalEntry=true; cooking.serveOffered=false; cooking.orderHint.clear();
+    cooking.openCooking(loadouts,presence,meal.lastActor);
+    meal.requireRelease();
+   } else if(outcome==FestivalOutcome::Closed) {
+    meal.requireRelease();
+   }
    return;
   }
   if(regional.has_value()) { stepRegionalFight(in,presence); return; } // a regional boss fight consumes the frame
@@ -1281,7 +1343,19 @@ struct Session {
     if(wasWinter || winter.modalActive()) { world.requireRelease(); return; }
    }
    if(world.area==AreaId::Market && world.visits[0]!=storyQuests.lastMarketVisit) { storyQuests.lastMarketVisit=world.visits[0]; storySync(quests,world.visits[0],StoryTrigger::Market); }
-   if(storyPending(quests,world.visits[0],StoryTrigger::Market)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory)) { storyChoiceFight(presence); world.requireRelease(); return; }
+   if(storyPending(quests,world.visits[0],StoryTrigger::Market)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay)) { storyChoiceFight(presence); world.requireRelease(); return; }
+   // Phase 9: the shop at 2:13 AM asked for a bowl for the chef. Open
+   // the cooking modal flagged as the late-night entry (never a Mabel
+   // serve); the bowl is recorded as cooked on completion. The Market is
+   // the location (not the counter), so this check lives here, after the
+   // Market story check. The head cook defaults to the lowest present
+   // slot (no counter lastActor at the Market).
+   if(storyQuests.lateNight.openCooking) {
+    storyQuests.lateNight.openCooking=false;
+    cooking.lateNightEntry=true; cooking.serveOffered=false; cooking.orderHint.clear();
+    cooking.openCooking(loadouts,presence);
+    world.requireRelease(); return;
+   }
    // Living Worcester: schedules, the Stuggle Brother, Turtle Boy, and
    // Technocopia all step with exploration. The clock already advanced at
    // the top of step(); these systems read it.
@@ -1321,6 +1395,10 @@ struct Session {
     const bool stuggleKnewBefore=knowsFact(npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore);
     if(stuggle.tryVibeCheck(world.walkers,presence,sctx,clock)) {
      recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,clock.day);
+     // Phase 7: the VIBE CHECK is the brother's performance, and the player
+     // is present for it. Attending is witnessed, not direct: the player
+     // watches his act, they do not perform it with him.
+     recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::AttendedPerformance,NpcKnowledgeSource::Witnessed,-1,clock.day);
      for(unsigned p=0;p<4;p++) if((presence&(1u<<p))!=0) { const float dx=world.walkers[p].x-stuggle.x,dz=world.walkers[p].z-stuggle.z; if(dx*dx+dz*dz<=16.f) recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(p),clock.day); }
      stuggleRepeatFollowUp=stuggleKnewBefore;
      ambientText=stuggle.currentText(); ambientTextTicks=150;
@@ -1382,6 +1460,153 @@ struct Session {
     if(world.area==AreaId::QuinsigamondLake && world.nearLakeShallows(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].defeated) {
      if(startRegionalFight(BossId::BrineMatriarch,presence)) {
       ambientText="The Brine Matriarch tests the broth. Your salinity is 0.3 percent under.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Chalk Comb (Fourteen Seals M3): Square at the geometry hall on
+    // Worcester Common's south side (0,3) challenges the Comb. The hall is
+    // a lecture hall at Clark University, a short walk down Main Street
+    // from the Common; Clark itself is not a modeled area, so the trigger
+    // sits on the Common's south side to make that walk legible. The
+    // Truffle House sits 5.10 away, the Convergence circle 7.07 away,
+    // Mechanics Hall 5.39 away, Turtle Boy 3.0 away, the Burnside plaque
+    // 2.83 away (outside the trigger radius, so the plaque still reads),
+    // and the east gate 7.16 away, so no landmark, plaque, or gate
+    // conflict exists. After the Comb is beaten the hall is quiet.
+    if(world.area==AreaId::WorcesterCommon && world.nearGeometryHall(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated) {
+     if(startRegionalFight(BossId::ChalkComb,presence)) {
+      ambientText="The Chalk Comb looks up from its proof. \"You divided by zero. THAT STEP WAS LEFT AS AN EXERCISE.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Lattice Bantam (Fourteen Seals M4): Square at the machine shop
+    // on Norwich Street's south-east side (3,3) challenges the Bantam.
+    // The shop is a machine shop at Worcester Polytechnic Institute, a
+    // short walk from Norwich Street; WPI itself is not a modeled area,
+    // so the trigger sits on Norwich Street to make that walk legible.
+    // The American Antiquarian Society sits 5.83 away and the east gate
+    // to Worcester Common 4.61 away, so no landmark or gate conflict
+    // exists and no gate guard is needed. After the Bantam is beaten the
+    // shop is quiet.
+    if(world.area==AreaId::NorwichStreet && world.nearMachineShop(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::LatticeBantam)].defeated) {
+     if(startRegionalFight(BossId::LatticeBantam,presence)) {
+      ambientText="The Lattice Bantam does not look up from its lattice. \"Your bowl has a load-bearing error. I have marked it.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Blizzard Broody (Fourteen Seals M5): Square at the Elm Park
+    // snowfield on Worcester Common's north side (0,-3.5) challenges the
+    // Broody. The snowfield is a snowfield at Elm Park, a short walk west
+    // along Highland Street from the Common; Elm Park itself is not a
+    // modeled area, so the trigger sits on the Common's north side to make
+    // that walk legible. The 1850 convention marker and Mechanics Hall
+    // both sit 2.5 away, Turtle Boy 3.5 away, and the geometry hall 6.5
+    // away, so no landmark, plaque, or gate conflict exists. After the
+    // Broody is beaten the snowfield is quiet.
+    if(world.area==AreaId::WorcesterCommon && world.nearElmPark(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated) {
+     if(startRegionalFight(BossId::BlizzardBroody,presence)) {
+      ambientText="The Blizzard Broody does not turn. \"Still warm. ... You've done well. For once, a chicken does not insult the player.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Orchard Hen (Fourteen Seals M6): Square at the orchard on
+    // Quinsigamond Lake's north-east side (3,-3) challenges the Hen. The
+    // orchard is an orchard at Green Hill Park, a short walk north from
+    // the lake; Green Hill Park itself is not a modeled area, so the
+    // trigger sits on the lake's north side to make that walk legible.
+    // The lake shallows sit 5.39 away and the west gate to Southbridge
+    // Street 9.96 away, so no landmark, plaque, or gate conflict exists.
+    // After the Hen is beaten the orchard is quiet.
+    if(world.area==AreaId::QuinsigamondLake && world.nearOrchard(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::OrchardHen)].defeated) {
+     if(startRegionalFight(BossId::OrchardHen,presence)) {
+      ambientText="The Orchard Hen answers before you speak. \"The scallions were taken without asking. I have kept the ledger.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Chimney Rooster (Fourteen Seals M7): Square at the chimneyworks
+    // on Southbridge Street's south side (0,3) challenges the Rooster.
+    // The chimneyworks is a chimney works on Vernon Hill, a short walk
+    // south from Southbridge Street; Vernon Hill itself is not a modeled
+    // area, so the trigger sits on the street's south side to make that
+    // walk legible. Miss Ramen sits 7.07 away, Hurricane Betty's 7.07
+    // away, the Totality wall 5.0 away, and the north gate to Portland
+    // Street 6.8 away, so no landmark, plaque, or gate conflict exists.
+    // After the Rooster is beaten the flue is clear.
+    if(world.area==AreaId::SouthbridgeStreet && world.nearChimneyworks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChimneyRooster)].defeated) {
+     if(startRegionalFight(BossId::ChimneyRooster,presence)) {
+      ambientText="The Chimney Rooster fans the soot with one wing. \"Your flue is reversed. I have marked it.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Bellringer (Fourteen Seals M8): Square at the bell tower on
+    // Worcester Common's south-west side (-4,4.5) challenges the
+    // Bellringer. The bell tower is a bell tower at the College of the
+    // Holy Cross, a short walk west from the Common; Holy Cross itself
+    // is not a modeled area, so the trigger sits on the Common's
+    // south-west side to make that walk legible. The Truffle House sits
+    // 2.69 away, the Elm Park marker egg 3.20 away, the geometry hall
+    // 4.27 away, and the south gate to Kelley Square 4.06 away, so no
+    // landmark, plaque, or gate conflict exists. After the Bellringer is
+    // beaten the echo is still.
+    if(world.area==AreaId::WorcesterCommon && world.nearBellTower(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].defeated) {
+     if(startRegionalFight(BossId::Bellringer,presence)) {
+      ambientText="The Bellringer shrugs. \"You rang. The echo is coming back.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Archivist Chick (Fourteen Seals M9): Square at the library
+    // stacks on Kelley Square's north-east side (3,-3) challenges the
+    // Archivist. The stacks are library stacks at the downtown library,
+    // a short walk north from Kelley Square; the library itself is not
+    // a modeled area, so the trigger sits on the square's north-east
+    // side to make that walk legible. The pork house sits 8.06 away,
+    // the west gate to Canal 9.96 away, the east gate to Southbridge
+    // Street 4.61 away, and the north gate to Worcester Common 3.10
+    // away, so no landmark, plaque, or gate conflict exists. After the
+    // Archivist is beaten the record is closed.
+    if(world.area==AreaId::KelleySquare && world.nearLibraryStacks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].defeated) {
+     if(startRegionalFight(BossId::ArchivistChick,presence)) {
+      ambientText="The Archivist Chick does not look up. \"I have read your last three moves. Change your pattern.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Broth Broker (Fourteen Seals M10): Square at the trading
+    // floor on the Market's south-east side (5,3) challenges the
+    // Broker. The trading floor is a trading floor on Shrewsbury
+    // Street, a short walk east from the Market; Shrewsbury Street
+    // itself is not a modeled area, so the trigger sits on the Market's
+    // south-east side to make that walk legible. The counter sits 7.77
+    // away, the east gate to Canal 3.35 away, and the west gate to
+    // Portland Street 11.40 away, so no landmark, plaque, or gate
+    // conflict exists. After the Broker is beaten the chart is still.
+    if(world.area==AreaId::Market && world.nearTradingFloor(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) {
+     if(startRegionalFight(BossId::BrothBroker,presence)) {
+      ambientText="The Broth Broker drums his belly. \"Broth futures, priced on nothing. A temporary correction, I assure you.\"";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Lantern Fowl (Fourteen Seals M11): Square at the lantern
+    // house on Portland Street's west side (-5,-2) challenges the
+    // Fowl. The lantern house is a lantern house at Lincoln Square, a
+    // short walk north from Portland Street; Lincoln Square itself is
+    // not a modeled area, so the trigger sits on the street's west side
+    // to make that walk legible. The ledger office sits 4.00 away,
+    // Union Station 10.00 away, the rail platform 10.77 away, the
+    // Salisbury Mansion marker 7.00 away, and the west gate to
+    // Worcester Common 2.50 away, so no landmark, plaque, or gate
+    // conflict exists. After the Fowl is beaten the lantern is dark.
+    if(world.area==AreaId::PortlandStreet && world.nearLanternHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].defeated) {
+     if(startRegionalFight(BossId::LanternFowl,presence)) {
+      ambientText="The Lantern Fowl opens its great eye. \"Behold. The lighting is perfect.\"";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }
@@ -1674,11 +1899,30 @@ struct Session {
    const bool wasStory=story.active;
    { ProfileSpan npc(profiler,ProfileMetric::Npc); story.step(in,presence); }
    if(wasStory || story.active) { meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
-   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory)) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
+   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory,clock.minuteOfDay)) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
+   // Phase 6: the restaurant chain asked for a signature bowl. Open the
+   // cooking modal flagged as the competition entry (never a Mabel serve);
+   // the bowl's overall is recorded on completion below.
+   if(storyQuests.restaurant.openCooking) {
+    storyQuests.restaurant.openCooking=false;
+    cooking.restaurantEntry=true; cooking.serveOffered=false; cooking.orderHint.clear();
+    cooking.openCooking(loadouts,presence,meal.lastActor);
+    meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return;
+   }
+   // Phase 8: the Last Bowl competition asked for an entry. Open the
+   // cooking modal flagged as the competition entry (never a Mabel serve);
+   // the bowl is judged on completion below.
+   if(storyQuests.competition.openCooking) {
+    storyQuests.competition.openCooking=false;
+    cooking.competitionEntry=true; cooking.serveOffered=false; cooking.orderHint.clear();
+    cooking.openCooking(loadouts,presence,meal.lastActor);
+    meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return;
+   }
    const auto action=meal.step(in,presence);
    if(action==CounterAction::Leave) { story.close(); progress.requireRelease(); }
    if(action==CounterAction::FightAgain) startHungryFight(presence);
    if(action==CounterAction::Talk) customer.openTalk();
+   if(action==CounterAction::Festival) { festival.begin(FestivalStage::Hub); meal.requireRelease(); }
    if(action==CounterAction::Cook) {
     // Phase 3: the cooking modal shows the active order and offers to
     // serve the finished bowl. The hint is fixed at open: the Talk

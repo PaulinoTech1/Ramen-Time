@@ -157,5 +157,81 @@ int main() {
   press(s,0,15);
   require(!s.challenge.open && ownsTechnique(s,0,"pressure_extraction") && ownsBowl(s,0,"forged_iron"),"retry after a failure grants the rewards");
  }
+ // --- Phase 4 (MAKE WORCESTER PLAYABLE): the challenge's result is a broth you cook with ---
+ {
+  // The narrative branches are preserved: all three q7 options still
+  // grant Convection Shoyu, and the beats are unchanged. The model still
+  // never tastes the result; the player now cooks with it instead.
+  const auto* def=storyDef(7);
+  require(def!=nullptr && def->trigger==StoryTrigger::Counter,"q7 is still a counter quest");
+  require(std::string(def->options[0].reward)=="Convection Shoyu" && std::string(def->options[1].reward)=="Convection Shoyu" && std::string(def->options[2].reward)=="Convection Shoyu","all three q7 options still grant Convection Shoyu");
+  require(std::string(def->beats[0].text).find("OPTIMAL RAMEN")!=std::string::npos && std::string(def->beats[2].text).find("spreadsheet")!=std::string::npos,"the q7 beats are unchanged (the model still never tastes the result)");
+  // The heat band is a property of the chosen broth.
+  require(cookingHeatBandMin(27)==75 && cookingHeatBandMax(27)==97,"the pressure broth cooks in a wider band (75-97)");
+  require(cookingHeatBandMin(22)==80 && cookingHeatBandMax(22)==95,"every other broth keeps 80-95");
+  require(cookingHeatBandMin(-1)==80 && cookingHeatBandMax(-1)==95,"no broth chosen means the default band");
+  // heatTick reads the band from the chosen broth (parity set so the
+  // temperature stays exactly where the test puts it).
+  Cooking p; p.chosenBroth=27; p.stage=CookingStage::Heat;
+  p.temperature=78; p.heatParity=0; p.heatTick(true);
+  require(p.doneness==1 && p.scorch==0,"at 78 the pressure broth is in band (below the normal band)");
+  p.temperature=96; p.heatParity=0; p.heatTick(true);
+  require(p.doneness==2 && p.scorch==0,"at 96 the pressure broth is in band (above the normal band)");
+  p.temperature=98; p.heatParity=0; p.heatTick(true);
+  require(p.scorch==1 && p.peakScorch==1,"at 98 the pressure broth still scorches (above 97)");
+  Cooking ch; ch.chosenBroth=22; ch.stage=CookingStage::Heat;
+  ch.temperature=78; ch.heatParity=0; ch.heatTick(true);
+  require(ch.doneness==0 && ch.scorch==0,"at 78 Chintan is below the band");
+  ch.temperature=96; ch.heatParity=0; ch.heatTick(true);
+  require(ch.scorch==1,"at 96 Chintan scorches (above 95)");
+  // The broth is earned, not free: it appears only when owned.
+  std::array<PlayerLoadout,4> fresh{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+  Cooking unowned; unowned.openCooking(fresh,1);
+  require(std::find(unowned.brothOptions.begin(),unowned.brothOptions.end(),27)==unowned.brothOptions.end(),"the pressure broth is not offered before the challenge");
+  // Challenge success grants it to every player; the choice and a dodge do not.
+  Session s=choosePerfectPressure();
+  for(int i=0;i<4;i++) require((s.loadouts[static_cast<std::size_t>(i)].ownedIngredients&(1u<<27))==0,"the dialogue choice does not grant the pressure broth");
+  tick(s,idle(),15); press(s,0,15);
+  require(!s.challenge.open && !s.pressureChallengePending,"challenge succeeds at optimal parameters");
+  for(int i=0;i<4;i++) require((s.loadouts[static_cast<std::size_t>(i)].ownedIngredients&(1u<<27))!=0,"challenge success grants the pressure broth to every player");
+  Session dodged=choosePerfectPressure();
+  tick(dodged,idle(),15); dodge(dodged,0,15);
+  for(int i=0;i<4;i++) require((dodged.loadouts[static_cast<std::size_t>(i)].ownedIngredients&(1u<<27))==0,"dodging the challenge grants no pressure broth");
+  // Cook with it: the wider band shows, the bowl finishes, the 6th first-bowl XP pays.
+  std::array<PlayerLoadout,4> loads{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+  grantIngredient(loads[0],"pressure_broth");
+  Cooking c; c.openCooking(loads,1);
+  require(std::find(c.brothOptions.begin(),c.brothOptions.end(),27)!=c.brothOptions.end(),"the pressure broth is offered once owned");
+  require(c.brothOptions.size()==2 && c.brothOptions[0]==22 && c.brothOptions[1]==27,"the broth list is the house Chintan lesson plus the pressure broth");
+  auto cidle=[&]() { std::array<Input,4> in{}; in[0].connected=true; return in; };
+  auto cconfirm=[&]() { auto in=cidle(); in[0].interact=true; return in; };
+  auto cdown=[&]() { auto in=cidle(); in[0].z=1.f; return in; };
+  auto cpress=[&]() { c.step(cidle(),1); c.step(cconfirm(),1); c.step(cidle(),1); };
+  c.step(cidle(),1); // release the open requireRelease
+  c.step(cdown(),1); c.step(cidle(),1); // cursor to the pressure broth
+  require(c.cursor==1 && c.selectedBroth()==27,"the cursor reaches the pressure broth");
+  cpress(); // broth -> noodles
+  require(c.stage==CookingStage::Noodles && c.chosenBroth==27,"the pressure broth is chosen");
+  cpress(); // noodles -> heat (thin, Standard)
+  require(c.stage==CookingStage::Heat,"the pressure bowl reaches heat");
+  require(cookingText(c,1).find("Band 75-97")!=std::string::npos,"the heat bar shows the wider band for the pressure broth");
+  int guard=0;
+  while(c.stage==CookingStage::Heat && guard++<2000) { auto h=cidle(); if(c.temperature<90) h[0].interact=true; c.step(h,1); }
+  require(c.stage==CookingStage::Tare,"the pressure bowl finishes heating");
+  cpress(); // tare (shoyu, harmonious) -> assembly
+  c.step(cdown(),1); c.step(cidle(),1); // none -> nori
+  cpress(); // finish
+  require(c.stage==CookingStage::Done && c.completedBroth==27,"the pressure bowl finishes");
+  require(c.evaluation.overall>=60,"the pressure bowl grades Solid or better");
+  // The 6th first-bowl XP: bit 5, mask 32, RTCOOK accepts it.
+  require(cookingBrothBit("pressure_broth")==5,"the pressure broth is bit 5 of the first-cooked mask");
+  Session g; g.cooking.completedBroth=27; g.cooking.completedWasHouseLesson=false; g.cooking.evaluation.overall=90;
+  g.grantCookingRewards(1);
+  require(g.levels[0].xp==25 && g.cooking.firstCookedMask==32,"the first pressure bowl pays 25 XP and sets bit 5");
+  Cooking m; m.firstCookedMask=32; m.bowlsCooked=1; m.bestScore=90; m.firstBowlDone=true;
+  require(validCooking(m),"a mask with bit 5 is valid (6 broths)");
+  Cooking m2; require(loadCooking(saveCooking(m),m2) && m2.firstCookedMask==32,"the 6-bit mask roundtrips");
+  Cooking bad; bad.firstCookedMask=64; require(!validCooking(bad),"a mask with bit 6 is invalid");
+ }
  std::cout<<"pressure_challenge checks="<<checks<<" PASS\n"; return 0;
 }

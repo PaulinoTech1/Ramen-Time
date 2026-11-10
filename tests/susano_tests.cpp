@@ -299,9 +299,9 @@ int main() {
   require(!ownsAllItems(l),"a starting loadout does not own everything");
   grantAllItems(l);
   require(ownsAllItems(l),"grantAllItems sets every owned bit");
-  require(l.ownedBowls==127u && l.ownedIngredients==(1u<<27)-1u && l.ownedTechniques==(1u<<13)-1u,"all 7 bowls, 27 ingredients, 13 techniques owned");
+  require(l.ownedBowls==127u && l.ownedIngredients==(1u<<29)-1u && l.ownedTechniques==(1u<<13)-1u,"all 7 bowls, 29 ingredients, 13 techniques owned");
   CharacterLevel lvl; require(validLoadout(lvl,l),"a fully-owned loadout still validates");
-  require(ownedBowlList(l).size()==7 && ownedIngredientList(l).size()==27 && ownedTechniqueList(l).size()==13,"the Bowl Builder lists the full catalog after the grant");
+  require(ownedBowlList(l).size()==7 && ownedIngredientList(l).size()==29 && ownedTechniqueList(l).size()==13,"the Bowl Builder lists the full catalog after the grant");
   require(l.ingredients[0]==ingredientIndex("shoyu_tare") && l.bowl==0,"the grant changes ownership, not the equipped slots");
  }
  // --- grantAllSoy: all eighteen soy sauces ---

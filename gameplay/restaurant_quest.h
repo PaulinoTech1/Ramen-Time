@@ -1,0 +1,140 @@
+#pragma once
+// The Ramen That Saved the Restaurant (story quest 15): a playable chain.
+// The restaurant across town is struggling; the problem is not the ramen,
+// it is that nobody knows it is there. The chain is event-gated, not
+// visit-gated: the player tastes the food, cooks a signature bowl for the
+// competition, and enters it. Each step advances on the player's action,
+// never on a visit count. The bittersweet ending stays possible: Closure
+// is always available at the branch, and the Recovery win is only
+// available when the entry bowl was strong enough to win on the broth
+// alone (overall 60 or better, the Solid threshold). A weak entry can be
+// re-cooked before entering; once entered, the outcome is chosen.
+//
+// Chain state lives in QuestLog.marks[15] (the per-quest scratch byte,
+// persisted in RTQUEST): bits 0-1 the step (0 Discover, 1 Tasted,
+// 2 Entered), bit 2 the entry bowl was Solid+. The modal itself is
+// transient, never persisted. The choice and the Hearth Shoyu reward flow
+// through storyChoose, which still guards against a second grant.
+#include <array>
+#include <string>
+#include "arena.h"
+#include "quests.h"
+namespace ramen {
+// Chain state (QuestLog.marks[15]).
+inline constexpr int kRestaurantStepMask=3;
+inline constexpr int kRestaurantSolidBowl=4;
+inline constexpr int kRestaurantMinSolidOverall=60;
+inline int restaurantChainStep(const QuestLog& log) { return static_cast<int>(log.marks[15]) & kRestaurantStepMask; }
+inline bool restaurantEntrySolid(const QuestLog& log) { return (static_cast<int>(log.marks[15]) & kRestaurantSolidBowl)!=0; }
+inline void restaurantSetTasted(QuestLog& log) { log.marks[15]=1; }
+inline void restaurantSetEntered(QuestLog& log,bool solid) { log.marks[15]=static_cast<std::uint8_t>(2 | (solid?kRestaurantSolidBowl:0)); }
+inline const char* restaurantGrade(int overall) {
+ if(overall>=90) return "Exceptional";
+ if(overall>=75) return "Good bowl";
+ if(overall>=60) return "Solid bowl";
+ if(overall>=40) return "Edible";
+ return "Needs work";
+}
+enum class RestaurantStage { Closed, Taste, Help, Enter, Branch };
+enum class RestaurantOutcome { Open, CookRequested, Resolved, Closed };
+struct RestaurantModal {
+ RestaurantStage stage{RestaurantStage::Closed};
+ int selection{};
+ int option{-1}; // branch option picked (for Resolved)
+ int pendingOverall{-1}; // bowl just cooked, awaiting the Enter decision
+ int deferredAt{-1}; // visit the player deferred on; not re-offered until the next visit
+ bool openCooking{false}; // the player chose to cook; the caller opens the cooking modal
+ std::array<bool,4> confirmHeld{}, navHeld{};
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
+ bool open() const { return stage!=RestaurantStage::Closed; }
+ void begin(RestaurantStage s) { stage=s; selection=0; option=-1; openCooking=false; requireRelease(); }
+ void close() { stage=RestaurantStage::Closed; openCooking=false; requireRelease(); }
+ // One tick of the modal. Taste advances the chain (marks step 1); Help
+ // and Enter request the cooking modal (CookRequested); Enter records the
+ // entry (marks step 2 + solid flag); Branch resolves to the chosen
+ // option (Resolved) or stays on a disabled Recovery. The caller records
+ // the choice via storyChoose. "Not now" defers to the next visit.
+ RestaurantOutcome step(const std::array<Input,4>& in,unsigned presence,int clock,QuestLog& log) {
+  bool confirm=false; int nav=0;
+  for(unsigned i=0;i<4;i++) {
+   const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
+   const bool down=connected && (in[i].interact || in[i].fire);
+   confirm=confirm || (down && !confirmHeld[i]); confirmHeld[i]=down;
+   const float z=connected?Arena::safe(in[i].z):0.f;
+   const int direction=z<-.5f?-1:z>.5f?1:0;
+   if(direction!=0 && !navHeld[i] && nav==0) nav=direction;
+   navHeld[i]=std::abs(z)>.3f;
+  }
+  if(stage==RestaurantStage::Closed) return RestaurantOutcome::Closed;
+  const int count=stage==RestaurantStage::Branch?4:2;
+  const bool solid=restaurantEntrySolid(log);
+  if(nav!=0) {
+   int next=selection;
+   // Move, skipping the Recovery option when it is unavailable (the entry
+   // bowl was not strong enough to win on the broth alone).
+   do { next=(next+nav+count)%count; } while(stage==RestaurantStage::Branch && next==0 && !solid);
+   selection=next;
+  }
+  if(!confirm) return RestaurantOutcome::Open;
+  if(stage==RestaurantStage::Taste) {
+   if(selection==0) { restaurantSetTasted(log); stage=RestaurantStage::Help; selection=0; requireRelease(); return RestaurantOutcome::Open; }
+   close(); deferredAt=clock; return RestaurantOutcome::Closed;
+  }
+  if(stage==RestaurantStage::Help) {
+   // Set openCooking after close(): close() clears it.
+   if(selection==0) { close(); openCooking=true; return RestaurantOutcome::CookRequested; }
+   close(); deferredAt=clock; return RestaurantOutcome::Closed;
+  }
+  if(stage==RestaurantStage::Enter) {
+   if(selection==0) { restaurantSetEntered(log,pendingOverall>=kRestaurantMinSolidOverall); pendingOverall=-1; stage=RestaurantStage::Branch; selection=0; requireRelease(); return RestaurantOutcome::Open; }
+   pendingOverall=-1; close(); openCooking=true; return RestaurantOutcome::CookRequested; // set after close(): close() clears it
+  }
+  // Branch: Recovery (option 0) is unavailable without a solid entry.
+  if(selection==0 && !solid) return RestaurantOutcome::Open;
+  option=selection; return RestaurantOutcome::Resolved;
+ }
+ // Modal text. beats are the three authored beats, options the four
+ // authored branch options. A Closed modal renders the entry (Taste) menu,
+ // so the text is the modal text from the first frame the chain is
+ // pending, before begin().
+ std::string text(const std::array<const char*,3>& beats,const std::array<const char*,4>& options,bool solid) const {
+  std::string out="[The Ramen That Saved the Restaurant] ";
+  if(stage==RestaurantStage::Help) {
+   out+=std::string(beats[1])+"\n";
+   out+=std::string(selection==0?"> ":"  ")+"Cook a signature bowl for the competition\n";
+   out+=std::string(selection==1?"> ":"  ")+"Not now\n";
+   out+="Left stick up/down: choose | Cross/R1: decide.";
+   return out;
+  }
+  if(stage==RestaurantStage::Enter) {
+   out+="Your signature bowl scored "+std::to_string(pendingOverall)+" ("+restaurantGrade(pendingOverall)+"). ";
+   out+=pendingOverall>=kRestaurantMinSolidOverall?"Strong enough to win on the broth alone.\n":"Not strong enough to win on the broth alone; Recovery will be unavailable.\n";
+   out+=std::string(selection==0?"> ":"  ")+"Enter the competition with this bowl\n";
+   out+=std::string(selection==1?"> ":"  ")+"Cook another bowl\n";
+   out+="Left stick up/down: choose | Cross/R1: decide.";
+   return out;
+  }
+  if(stage==RestaurantStage::Branch) {
+   out+=std::string(beats[2])+"\n";
+   for(int i=0;i<4;i++) {
+    out+=std::string(i==selection?"> ":"  ")+options[static_cast<std::size_t>(i)];
+    if(i==0 && !solid) out+=" (needs a stronger bowl)";
+    out+="\n";
+   }
+   out+="Left stick up/down: choose | Cross/R1: decide.";
+   return out;
+  }
+  // Taste (or Closed, the entry menu).
+  out+=std::string(beats[0])+"\n";
+  out+=std::string(selection==0?"> ":"  ")+"Taste the food\n";
+  out+=std::string(selection==1?"> ":"  ")+"Not now\n";
+  out+="Left stick up/down: choose | Cross/R1: decide.";
+  return out;
+ }
+};
+inline bool validRestaurantQuest() {
+ // The chain encoding fits the one scratch byte: step 0-2 in bits 0-1,
+ // the solid flag in bit 2; no other bits are used.
+ return (kRestaurantStepMask==3) && (kRestaurantSolidBowl==4) && (kRestaurantMinSolidOverall==60);
+}
+}

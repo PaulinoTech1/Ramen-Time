@@ -27,6 +27,9 @@ function Certificate([string]$apk) {
 }
 function InstalledPath {
  $paths=Checked $adb @('-s',$Serial,'shell','pm','path',$package)
+ # The ^...$ anchors without the Multiline flag match the whole string only,
+ # so a split APK (pm path prints one package: line per APK) cannot match at
+ # all. This is the exactly-one check, not a take-the-first-match.
  $pathMatch=[regex]::Match($paths,'^package:([^\r\n]+)$')
  if(!$pathMatch.Success) { throw 'Expected exactly one installed game APK; missing/split package needs review.' }
  return $pathMatch.Groups[1].Value.Trim()

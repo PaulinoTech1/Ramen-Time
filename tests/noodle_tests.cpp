@@ -29,7 +29,7 @@ static PlayerLoadout withIngsBig(std::vector<std::string> ids) {
 }
 int main() {
  // --- The four noodles exist, in the Noodle category, append-only ---
- require(kIngredients.size()==27,"the catalog has 27 ingredients (16 + 4 noodles + 2 Technocopia + 5 broth foundations)");
+ require(kIngredients.size()==29,"the catalog has 29 ingredients (16 + 4 noodles + 2 Technocopia + 5 broth foundations + 1 pressure broth + 1 emperor chashu)");
  require(ingredientIndex("thin_alkaline_noodles")==16,"Thin Alkaline is index 16");
  require(ingredientIndex("thick_wavy_noodles")==17,"Thick Wavy is index 17");
  require(ingredientIndex("high_hydration_noodles")==18,"High-Hydration is index 18");

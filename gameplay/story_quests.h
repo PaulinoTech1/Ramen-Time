@@ -18,8 +18,12 @@
 #include <array>
 #include <string>
 #include "arena.h"
+#include "competition.h"
+#include "debate.h"
+#include "late_night.h"
 #include "progression.h"
 #include "quests.h"
+#include "restaurant_quest.h"
 #include "soy.h"
 namespace ramen {
 enum class StoryTrigger { Counter, Market };
@@ -210,6 +214,17 @@ inline const StoryQuestDef* storyDef(int quest) { for(const auto& d:kStoryQuests
 inline int storyBranchClock(const StoryQuestDef& def) { int last=0; for(const auto& b:def.beats) if(b.text[0]!=0) last=b.minVisits; return last+1; }
 inline int storyOptionCount(const StoryQuestDef& def) { int n=0; for(const auto& o:def.options) if(o.text[0]!=0) n++; return n; }
 inline bool storyAtBranch(const StoryQuestDef& def,int clock,const QuestLog& log) {
+ // Quest 15 (the struggling restaurant) is event-gated, not visit-gated:
+ // its chain is pending whenever it is active and unchosen, however many
+ // visits have passed. Every other quest is visit-gated on its branch clock.
+ if(def.quest==15) return log.stages[15]==2 && log.choices[15]==0;
+ // Quest 23 (the Last Bowl competition) is event-gated the same way: its
+ // chain is pending whenever it is active and unchosen.
+ if(def.quest==23) return log.stages[23]==2 && log.choices[23]==0;
+ // Quest 13 (the shop at 2:13 AM) is event-gated the same way: its chain
+ // is pending whenever it is active and unchosen. The clock gate (2:13 AM)
+ // lives inside the modal, not here.
+ if(def.quest==13) return log.stages[13]==2 && log.choices[13]==0;
  return log.stages[static_cast<std::size_t>(def.quest)]==2 && log.choices[static_cast<std::size_t>(def.quest)]==0 && clock>=storyBranchClock(def);
 }
 inline const StoryQuestDef* storyPending(const QuestLog& log,int clock,StoryTrigger trigger) {
@@ -246,7 +261,7 @@ inline bool storyChoose(QuestLog& log,CampaignProgress& progress,const StoryQues
  }
  return true;
 }
-inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection) {
+inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,bool /*raining*/,int selection,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480) {
  std::string text;
  for(const auto& def:kStoryQuests) {
   if(def.trigger!=trigger) continue;
@@ -259,6 +274,60 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
   }
   if(log.stages[q]!=2) continue;
   if(storyAtBranch(def,clock,log)) {
+   if(def.quest==6 && debate) {
+    // While the modal is open (including the collapse notice) show the
+    // debate text. After it is dismissed this visit, show the deferral;
+    // before it opens, show the entry menu.
+    if(!debate->open() && debate->closedAt==clock) {
+     text+="\n["+std::string(reg.title)+"] The debate continues. Come back on another visit.";
+    } else {
+     const std::array<const char*,3> positions{{def.options[0].text,def.options[1].text,def.options[2].text}};
+     text+="\n"+debate->text(positions);
+    }
+    continue;
+   }
+   if(def.quest==15 && restaurant) {
+    // The restaurant chain renders its beats inside the modal, never in
+    // the generic beat loop. While the modal is open show its text; after
+    // a deferral this visit, show the deferral; before it opens, the entry
+    // (Taste) menu.
+    if(!restaurant->open() && restaurant->deferredAt==clock) {
+     text+="\n["+std::string(reg.title)+"] The struggling restaurant waits. Come back on another visit.";
+    } else {
+     const std::array<const char*,3> beats{{def.beats[0].text,def.beats[1].text,def.beats[2].text}};
+     const std::array<const char*,4> options{{def.options[0].text,def.options[1].text,def.options[2].text,def.options[3].text}};
+     text+="\n"+restaurant->text(beats,options,restaurantEntrySolid(log));
+    }
+    continue;
+   }
+   if(def.quest==23 && competition) {
+    // The competition renders its beats inside the modal, never in the
+    // generic beat loop. While the modal is open show its text; after a
+    // deferral this visit, show the deferral; before it opens, the entry
+    // (Register) menu.
+    if(!competition->open() && competition->deferredAt==clock) {
+     text+="\n["+std::string(reg.title)+"] The competition waits. Come back on another visit.";
+    } else {
+     const std::array<const char*,4> beats{{def.beats[0].text,def.beats[1].text,def.beats[2].text,def.beats[3].text}};
+     const std::array<const char*,5> options{{def.options[0].text,def.options[1].text,def.options[2].text,def.options[3].text,def.options[4].text}};
+     text+="\n"+competition->text(beats,options,competitionEarnedPraise(log));
+    }
+    continue;
+   }
+   if(def.quest==13 && lateNight) {
+    // The late-night shop renders its beats inside the modal, never in
+    // the generic beat loop. While the modal is open show its text; after
+    // a deferral this visit, show the deferral; before it opens, the entry
+    // (Rumor) menu. The clock gate lives inside the modal.
+    if(!lateNight->open() && lateNight->deferredAt==clock) {
+     text+="\n["+std::string(reg.title)+"] The shop at 2:13 AM waits. Come back on another visit.";
+    } else {
+     const std::array<const char*,2> beats{{def.beats[0].text,def.beats[1].text}};
+     const std::array<const char*,3> options{{def.options[0].text,def.options[1].text,def.options[2].text}};
+     text+="\n"+lateNight->text(beats,options,minuteOfDay);
+    }
+    continue;
+   }
    text+="\n["+std::string(reg.title)+"] "+std::string(def.npc)+" asks. Choose what happens next:";
    if(def.quest==4) {
     const int predicted=std::max(0,clock-3),correct=log.marks[q];
@@ -273,18 +342,126 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
    text+="\nLeft stick up/down: choose | Cross/R1: decide.";
    continue;
   }
-  for(const auto& beat:def.beats) if(beat.text[0]!=0 && clock==beat.minVisits) text+="\n["+std::string(reg.title)+"] "+beat.text;
+  // Quest 15 renders its beats inside the restaurant modal, quest 23
+  // inside the competition modal, and quest 13 inside the late-night
+  // modal; none renders them here.
+  if(def.quest!=15 && def.quest!=23 && def.quest!=13) for(const auto& beat:def.beats) if(beat.text[0]!=0 && clock==beat.minVisits) text+="\n["+std::string(reg.title)+"] "+beat.text;
  }
  return text;
 }
 struct StoryQuestRuntime {
  int selection{}; std::array<bool,4> confirmHeld{}, navHeld{};
  int lastMarketVisit{}; int lastPending{-1}; int lastChoiceQuest{-1}; int lastChoiceOption{};
+ Debate debate; // quest 6 (the Great Ramen Debate) runs its own modal; the rest use selection
+ RestaurantModal restaurant; // quest 15 (the struggling restaurant) runs its own modal chain
+ CompetitionModal competition; // quest 23 (the Last Bowl competition) runs its own modal chain
+ LateNightModal lateNight; // quest 13 (the shop at 2:13 AM) runs its own modal chain
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
 };
-inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int clock,StoryTrigger trigger,bool canLiberate) {
+// Quest 13's chain is event-gated and clock-gated: the player must be at
+// the Market at 2:13 AM (minuteOfDay 133 to 180) to see the shop. The
+// modal opens at the stage matching the chain step. CookRequested closes
+// the story modal so the Session can open the cooking modal; the bowl is
+// recorded by the Session and the modal reopens at Branch. Only a cooked
+// bowl reaches storyChoose.
+inline bool lateNightStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,int minuteOfDay,bool canLiberate) {
+ auto& modal=runtime.lateNight;
+ if(!modal.open() && modal.deferredAt==clock) return false;
+ if(!modal.open()) {
+  if(lateNightChainStep(log)==0) modal.begin(LateNightStage::Rumor);
+  else if(lateNightChainStep(log)==1) modal.begin(LateNightStage::Shop);
+  else modal.begin(LateNightStage::Branch);
+ }
+ const auto outcome=modal.step(in,presence,clock,minuteOfDay,log);
+ if(outcome==LateNightOutcome::CookRequested) { runtime.lastPending=-1; return false; }
+ if(outcome==LateNightOutcome::Resolved) {
+  if(storyChoose(log,progress,def,modal.option,clock,canLiberate)) {
+   runtime.lastChoiceQuest=def.quest; runtime.lastChoiceOption=modal.option;
+   modal.close(); runtime.lastPending=-1; return true;
+  }
+  return true; // choice failed at branch (should not happen): stay on the modal
+ }
+ if(outcome==LateNightOutcome::Closed) { runtime.lastPending=-1; return false; }
+ return true; // Open: the modal consumes the frame
+}
+// Quest 23's chain is event-gated: register, cook an entry, see the
+// judging. The modal opens at the stage matching the chain step (and a
+// pending judging). CookRequested closes the story modal so the Session can
+// open the cooking modal; the bowl's judging is recorded by the Session
+// and the modal reopens at Judged. Only a judged entry reaches storyChoose.
+inline bool competitionStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
+ auto& modal=runtime.competition;
+ if(!modal.open() && modal.deferredAt==clock) return false;
+ if(!modal.open()) {
+  if(competitionChainStep(log)==0) modal.begin(CompetitionStage::Register);
+  else if(competitionChainStep(log)==1) modal.begin(modal.hasPending?CompetitionStage::Judged:CompetitionStage::Cook);
+  else modal.begin(CompetitionStage::Branch);
+ }
+ const auto outcome=modal.step(in,presence,clock,log);
+ if(outcome==CompetitionOutcome::CookRequested) { runtime.lastPending=-1; return false; }
+ if(outcome==CompetitionOutcome::Resolved) {
+  if(storyChoose(log,progress,def,modal.option,clock,canLiberate)) {
+   runtime.lastChoiceQuest=def.quest; runtime.lastChoiceOption=modal.option;
+   modal.close(); runtime.lastPending=-1; return true;
+  }
+  return true; // choice failed at branch (should not happen): stay on the modal
+ }
+ if(outcome==CompetitionOutcome::Closed) { runtime.lastPending=-1; return false; }
+ return true; // Open: the modal consumes the frame
+}
+// Quest 15's chain is event-gated: taste, cook a signature bowl, enter the
+// competition. The modal opens at the stage matching the chain step (and a
+// pending bowl). CookRequested closes the story modal so the Session can
+// open the cooking modal; the bowl's overall is recorded by the Session
+// and the modal reopens at Enter. Only a sound entry reaches storyChoose.
+inline bool restaurantStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
+ auto& modal=runtime.restaurant;
+ if(!modal.open() && modal.deferredAt==clock) return false;
+ if(!modal.open()) {
+  if(restaurantChainStep(log)==0) modal.begin(RestaurantStage::Taste);
+  else if(restaurantChainStep(log)==1) modal.begin(modal.pendingOverall>=0?RestaurantStage::Enter:RestaurantStage::Help);
+  else modal.begin(RestaurantStage::Branch);
+ }
+ const auto outcome=modal.step(in,presence,clock,log);
+ if(outcome==RestaurantOutcome::CookRequested) { runtime.lastPending=-1; return false; }
+ if(outcome==RestaurantOutcome::Resolved) {
+  if(storyChoose(log,progress,def,modal.option,clock,canLiberate)) {
+   runtime.lastChoiceQuest=def.quest; runtime.lastChoiceOption=modal.option;
+   modal.close(); runtime.lastPending=-1; return true;
+  }
+  return true; // choice failed at branch (should not happen): stay on the modal
+ }
+ if(outcome==RestaurantOutcome::Closed) { runtime.lastPending=-1; return false; }
+ return true; // Open: the modal consumes the frame
+}
+// Quest 6's branch is the debate modal: position, then the evidence that
+// supports it. Only a sound argument reaches storyChoose (which still
+// guards the reward against a second grant). A collapsed argument leaves
+// the branch open and is not re-offered until the next visit.
+inline bool debateStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
+ auto& debate=runtime.debate;
+ // A dismissed collapse is not re-offered until the next visit. While the
+ // modal is open (including the collapse notice) the step still runs.
+ if(!debate.open() && debate.closedAt==clock) return false;
+ if(!debate.open()) debate.begin();
+ const auto outcome=debate.step(in,presence,clock);
+ if(outcome==DebateOutcome::Resolved) {
+  if(storyChoose(log,progress,def,debate.position,clock,canLiberate)) {
+   runtime.lastChoiceQuest=def.quest; runtime.lastChoiceOption=debate.position;
+   debate.close(); runtime.lastPending=-1; return true;
+  }
+  return true; // choice failed at branch (should not happen): stay on the modal
+ }
+ if(outcome==DebateOutcome::Closed) { runtime.lastPending=-1; return false; }
+ return true; // Open or Collapsed: the modal consumes the frame
+}
+inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int clock,StoryTrigger trigger,bool canLiberate,int minuteOfDay=480) {
  const auto* def=storyPending(log,clock,trigger);
  if(!def) { runtime.lastPending=-1; return false; }
+ if(def->quest==6) return debateStep(runtime,in,presence,log,progress,*def,clock,canLiberate);
+ if(def->quest==15) return restaurantStep(runtime,in,presence,log,progress,*def,clock,canLiberate);
+ if(def->quest==23) return competitionStep(runtime,in,presence,log,progress,*def,clock,canLiberate);
+ if(def->quest==13) return lateNightStep(runtime,in,presence,log,progress,*def,clock,minuteOfDay,canLiberate);
  if(runtime.lastPending!=def->quest) { runtime.selection=0; runtime.requireRelease(); runtime.lastPending=def->quest; }
  bool confirm=false; int nav=0;
  for(unsigned i=0;i<4;i++) {

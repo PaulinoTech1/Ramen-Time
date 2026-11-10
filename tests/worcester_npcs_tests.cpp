@@ -25,6 +25,19 @@ int main() {
  // No moral labels in the definitions: the personality field is guidance,
  // and no line announces GOOD or EVIL.
  for(int i=0;i<kNpcCount;i++) { const auto& def=kNpcDefs[static_cast<std::size_t>(i)]; require(def.idStr!=nullptr && *def.idStr,"every NPC has a stable id"); require(def.personality!=nullptr && *def.personality,"every NPC has writing guidance"); for(int l=0;l<4;l++) { require(def.lines[l]!=nullptr && *def.lines[l],"every NPC has four dialogue lines"); require(std::string(def.lines[l]).find("GOOD") == std::string::npos && std::string(def.lines[l]).find("EVIL") == std::string::npos,"no moral labels in dialogue"); } }
+ // Boasts are corrected, except Geno's greatness (Boss 2026-11-09): Okafor
+ // claims his broth is the best in the Market, and Mara corrects him by
+ // asking whether Geno agrees, with Geno's full title. Geno's own verdict
+ // that Kuru Kuru settled first place stands without a correction.
+ {
+  bool okaforBoasts=false,maraCorrects=false;
+  for(const auto* line:npcDef(NpcId::UnfriendlyChef).lines)
+   if(std::string(line).find("best in this Market")!=std::string::npos) okaforBoasts=true;
+  for(const auto* line:npcDef(NpcId::KindEmployee).lines)
+   if(std::string(line).find("Okafor")!=std::string::npos && std::string(line).find("Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen)")!=std::string::npos) maraCorrects=true;
+  require(okaforBoasts,"Okafor claims his broth is the best in the Market");
+  require(maraCorrects,"Mara corrects Okafor by asking whether Geno agrees, with Geno's full title");
+ }
  // --- Schedules: presence follows the clock and the player's area ---
  {
   NpcRoster r;

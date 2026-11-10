@@ -19,6 +19,8 @@ final class RenderBudget {
  boolean due(long frameNs) {
   long period=1_000_000_000L/fps();
   if(nextFrame!=0 && frameNs+500_000L<nextFrame) return false;
+  // Clamp lateness to half a period: a slow frame never schedules two
+  // catch-up frames, it just slips one.
   nextFrame=nextFrame==0?frameNs+period:Math.max(nextFrame+period,frameNs+period/2);
   return true;
  }

@@ -4,6 +4,7 @@ import java.util.zip.*;
 /** AssetManager.openFd requires exact slash paths and ZIP_STORED (method 0). */
 class VerifyApkMusic {
  public static void main(String[] args) throws Exception {
+  if(args.length!=2) { System.err.println("Usage: java --source 17 VerifyApkMusic.java <apk> <music-dir>"); System.exit(2); }
   try(ZipFile apk=new ZipFile(args[0])) {
    var entries=apk.entries();
    while(entries.hasMoreElements()) if(entries.nextElement().getName().contains("\\")) throw new IllegalStateException("Backslash ZIP path");

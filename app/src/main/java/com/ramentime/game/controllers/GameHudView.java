@@ -27,6 +27,7 @@ final class GameHudView extends LinearLayout {
  private final TextView damageLabel;
  private long damageUntil;
  void damage(int mask,boolean reducedMotion) {
+  if(reducedMotion) return; // Reduced motion suppresses the transient hit flash; the damage cue and health readouts still report the hit.
   StringBuilder names=new StringBuilder(); for(int i=0;i<4;i++) if((mask&(1<<i))!=0) { if(names.length()>0) names.append(" / "); names.append("P").append(i+1); }
   damageLabel.setText(names+" hit!"); damageLabel.setVisibility(VISIBLE); damageUntil=android.os.SystemClock.uptimeMillis()+350;
   postDelayed(()->{ if(android.os.SystemClock.uptimeMillis()>=damageUntil) damageLabel.setVisibility(GONE); },360);

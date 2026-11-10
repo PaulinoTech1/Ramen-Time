@@ -49,6 +49,33 @@ int main() {
   require(s.ambientText.find("Tenka Manmen no Hasha")!=std::string::npos,"the greeting shows Geno's title");
   require(s.ambientText.find("Get good")!=std::string::npos,"the greeting tells the player to get good");
  }
+ // Talking to Geno in the Market shows his full title, not just his name.
+ {
+  Session s; startOpening(s);
+  loseFight(s);
+  require(s.world.exploring && s.world.area==AreaId::Market,"outside in the Market after the defeat");
+  s.ambientText.clear(); s.ambientTextTicks=0;
+  s.world.walkers[0].x=-3.f; s.world.walkers[0].z=3.5f; // stand by Geno (-3,4)
+  s.step(idle(),1); // release tick
+  auto talk=idle(); talk[0].interact=true; s.step(talk,1);
+  require(s.ambientText.find("Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen)")!=std::string::npos,"talking to Geno shows his full title");
+ }
+ // Every game line that names Geno carries his full title.
+ {
+  const std::string title="Tenka Manmen no Hasha · Ajitama Musō no Shinsen";
+  int mentions=0;
+  for(const auto& def:kNpcDefs) for(const auto* line:def.lines) {
+   if(std::string(line).find("Geno")!=std::string::npos) { mentions++; require(std::string(line).find(title)!=std::string::npos,"a roster line naming Geno carries his full title"); }
+  }
+  for(const auto& lines:kChatLines) for(const auto* line:lines) {
+   if(std::string(line).find("Geno")!=std::string::npos) { mentions++; require(std::string(line).find(title)!=std::string::npos,"a chat line naming Geno carries his full title"); }
+  }
+  require(mentions>0,"at least one game line names Geno, so the title scan is not vacuous");
+  // Geno's own verdict stands: Kuru Kuru settled first place, and his
+  // lines speak his title rather than letting anyone else define him.
+  require(std::string(npcDef(NpcId::Geno).lines[2]).find("Kuru Kuru settled first place")!=std::string::npos,"Geno's verdict is that Kuru Kuru settled first place");
+  require(std::string(npcDef(NpcId::Geno).lines[3]).find("Tenka Manmen no Hasha")!=std::string::npos && std::string(npcDef(NpcId::Geno).lines[3]).find("Ajitama Musō no Shinsen")!=std::string::npos,"Geno speaks his own title");
+ }
  // Exploration is usable immediately, even with a counter story queued.
  {
   Session s; startOpening(s);

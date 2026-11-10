@@ -2,8 +2,8 @@
 
 Status: Milestones 2, 3, 4, 5, 6, 7, 8, 9, and 10 of the Fifteen Chickens / Susano directive are
 implemented and host-tested. Milestones 11+ are not yet built. Fourteen Seals
-M1 (Rail Conductor) and M2 (Brine Matriarch) are implemented and host-tested;
-M3+ are registry-only. Nothing here
+M1 (Rail Conductor), M2 (Brine Matriarch), M3 (Chalk Comb), M4 (Lattice Bantam), M5 (Blizzard Broody), M6 (Orchard Hen), M7 (Chimney Rooster), M8 (Bellringer), M9 (Archivist Chick), M10 (Broth Broker), and M11 (Lantern Fowl) are implemented and host-tested;
+M12 (Integration) and M13 (Campaign) are host-tested (see the M12 and M13 sections below). Nothing here
 is device-tested; the APK build and Pixel playtest remain Boss's step.
 
 ## Registry (gameplay/boss_registry.h)
@@ -276,6 +276,704 @@ Victory: the lake is still and the broth is balanced, for now.
   100 XP per present player, and the regional revive and Domain/revive
   input priority from M1 apply unchanged (the capabilities are
   per-encounter and the Matriarch allows revive, cure, and Domain).
+
+## The Chalk Comb (Fourteen Seals M3; gameplay/bosses/chalk_comb.h, gameplay/boss_encounter.h)
+
+Sixth regional boss, the geometry hall on Worcester Common's south side,
+a short walk down Main Street from Clark University. A kitsune trickster
+in a chalk-dusted academic gown, armed with a piece of chalk and a proof
+nobody asked for. State machine: Approach (60 ticks, walks toward the
+nearest player at 0.03/tick) -> Telegraph -> Execute -> Recovery ->
+Approach. Attack selection is weighted and contextual (near: Triangle
+Inequality 4; far: Non-Euclidean Detour 4, Proof by Contradiction 3) with
+no immediate repeat. Registry timings: triangle 75/90/45, detour 45/60/30,
+proof 60/60/45. HP 550 solo, +350 per extra player (the ladder continues
+400/450/500/550/550/600).
+
+- Triangle Inequality: the fox draws a triangle (itself, the target, and a
+  third vertex perpendicular to that line, 3 units off) and marks the
+  shortcut, the direct side from itself to the target, as a lane (width
+  1.2). At execute tick 60 the shortcut discharges (22 damage, once).
+  The triangle inequality says the direct path is shortest; the fox's
+  chalk says otherwise, and the chalk is a lie. Counterplay: do not stand
+  on the direct line between the fox and the target. The lane is fixed for
+  the attack.
+- Non-Euclidean Detour: the fox draws a chalk loop (a circle, radius 2.5)
+  at the target's position. During the 60-tick execution anyone inside
+  the loop is led astray: the fox grabs them and shoves them along its
+  direction by 4 (0 damage, once per player per attack via the encounter
+  hit mask). The classic kitsune trick, leading travellers astray, as a
+  displacement. Counterplay: step out of the loop. No control inversion:
+  the player's inputs are never remapped or reversed.
+- Proof by Contradiction: the fox marks three steps (chalk circles,
+  radius 1.5) on the target's line and claims a proof. One step is false:
+  its chalk is broken (a gap in the circle, a shape tell, never
+  color-only). The false step is chosen deterministically by the LCG seed.
+  At execute tick 30 the true steps discharge (15 damage, radius 1.5,
+  once) and the false step is safe, because the proof breaks there.
+  Counterplay: read the chalk, stand on the broken circle.
+
+Folklore: kitsune, the fox spirits of Japanese folklore, famed for
+shapeshifting and for leading travellers astray with illusions, a trick
+recorded in tales from the 9th-century Nihon Ryoki onward. The wild
+trickster foxes (yako / nogitsune) are the ones who enjoy the joke; the
+good foxes (zenko) serve the kami Inari as messengers. The Chalk Comb is
+firmly the second kind. No shrine imagery, no fox statues as messengers,
+no sacred language, no femme-fatale seductress framing, no possession
+(kitsunetsuki) as a mechanic, and no claim that foxes are Inari. The
+"divided by zero" joke works because it makes the fox's own logic the
+punchline, not the tradition. Intro line: "The Chalk Comb looks up from
+its proof. \"You divided by zero. THAT STEP WAS LEFT AS AN EXERCISE.\""
+Victory: the hall is quiet and the proof is finished, for now.
+
+## M3 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Clark University is not a modeled area. The geometry hall is a lecture
+  hall at Clark, reached by a short walk down Main Street from the Common,
+  so the trigger sits on Worcester Common's south side at (0, 3)
+  (`kGeometryHallX/Z`, `DistrictWorld::nearGeometryHall`, radius 2,
+  Common-only), toward Main Street and Clark. The Truffle House sits 5.10
+  away, the Convergence circle 7.07 away, Mechanics Hall 5.39 away,
+  Turtle Boy 3.0 away, the Burnside plaque 2.83 away (outside the trigger
+  radius, so the plaque still reads from its own spot), and the east gate
+  7.16 away, so no landmark, plaque, or gate conflict exists and no gate
+  guard is needed. Square there starts the fight; the branch routes in
+  the exploration interact loop. After the Comb is beaten the hall is
+  quiet and the trigger does not re-arm.
+- `worldText` takes an optional `chalkLiberated` flag; the JNI call in
+  native.cpp passes the Chalk Comb defeated state, so the Common names
+  the geometry hall challenge until liberation. `bossMapArea` maps the
+  Comb to Worcester Common. The intro def is `chalk_comb_intro`
+  (regional entrance, group Dodge 60 ticks, non-lethal, display title
+  "THE CHALK COMB DIVIDES BY ZERO"). kCinematicDefs grows 12 to 13.
+- The encounter is the standard regional wrapper (550+350/player);
+  victory records defeat + hall liberation + reward + the axiom seal +
+  100 XP per present player, and the regional revive and Domain/revive
+  input priority from M1 apply unchanged.
+
+## The Lattice Bantam (Fourteen Seals M4; gameplay/bosses/lattice_bantam.h, gameplay/boss_encounter.h)
+
+Seventh regional boss, the machine shop on Norwich Street's south-east
+side, a short walk from Worcester Polytechnic Institute. A chicken
+engineer in a machine-shop apron, obsessed with finite elements, load
+paths, and tolerance stack-up. Its "web" is noodle lattice: it builds
+bridges out of noodles and demands a structural analysis of every bowl.
+State machine: Approach (60 ticks, walks toward the nearest player at
+0.03/tick) -> Telegraph -> Execute -> Recovery -> Approach. Attack
+selection is weighted and contextual (near: Load-Bearing Error 4; far:
+Kinematic Chain 4, Tolerance Stack 3) with no immediate repeat. Registry
+timings: load 75/90/60, chain 60/120/45, tolerance 60/90/45. HP 600
+solo, +350 per extra player (the ladder continues
+400/450/500/550/550/600/600).
+
+- Load-Bearing Error: the Bantam lays three noodle beams (lanes, width
+  1.2) across the target's line. One beam is the load-bearing member: it
+  sags visibly (a shape tell, never color-only) and is chosen
+  deterministically by the LCG seed. At execute tick 60 the load-bearing
+  beam collapses (25 damage, once). The other two beams hold.
+  Counterplay: do not stand on the sagging beam. The beams are fixed for
+  the attack.
+- Kinematic Chain: the Bantam extends a chain of three linked joints
+  (circles, radius 1.2) that sweeps across the arena in x from -6 to +6
+  over the 120-tick execution (0.1/tick). Anyone in the chain's path
+  takes 18 damage, once per player per sweep via the encounter hit mask.
+  Counterplay: stay ahead of or behind the moving chain, or step out of
+  its row.
+- Tolerance Stack: the Bantam marks three tolerance zones (circles,
+  radius 1.5) on the target's line. Each zone alone is within spec and
+  safe. Where two or more zones overlap, the errors stack and the
+  tolerance is exceeded: that overlap is dangerous. At execute tick 45
+  the stack-up zone discharges (15 damage, once). Counterplay: stand
+  where at most one zone covers you, or off the zones entirely.
+
+Folklore: jorogumo, the spider of Edo-period tales that, after four
+hundred years, takes a woman's form and binds its victims in silk, first
+recorded in the 1677 collection Tonoigusa and fixed in print by Toriyama
+Sekien in 1776. Ramen Time keeps only the silk and the patience: its
+Bantam builds noodle bridges and demands a structural analysis of every
+bowl. The seductive-woman lure is fenced off entirely (no lure, no older
+kanji meaning as a joke); the Bantam is a chicken engineer, and its web
+is noodle lattice. Intro line: "The Lattice Bantam does not look up from
+its lattice. \"Your bowl has a load-bearing error. I have marked it.\""
+Victory: the shop is quiet and the lattice holds, for now.
+
+## M4 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Worcester Polytechnic Institute is not a modeled area. The machine shop
+  is a shop at WPI, reached by a short walk from Norwich Street, so the
+  trigger sits on Norwich Street's south-east side at (3, 3)
+  (`kMachineShopX/Z`, `DistrictWorld::nearMachineShop`, radius 2,
+  Norwich-only), toward WPI. The American Antiquarian Society sits 5.83
+  away and the east gate to Worcester Common 4.61 away, so no landmark or
+  gate conflict exists and no gate guard is needed. Square there starts
+  the fight; the branch routes in the exploration interact loop. After the
+  Bantam is beaten the shop is quiet and the trigger does not re-arm.
+- `worldText` takes an optional `latticeLiberated` flag; the JNI call in
+  native.cpp passes the Lattice Bantam defeated state, so Norwich Street
+  names the machine shop challenge until liberation. `bossMapArea` maps
+  the Bantam to Norwich Street. The intro def is
+  `lattice_bantam_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE LATTICE BANTAM CHECKS THE LOAD PATH").
+  kCinematicDefs grows 13 to 14.
+- The encounter is the standard regional wrapper (600+350/player);
+  victory records defeat + shop liberation + reward + the lattice seal +
+  100 XP per present player, and the regional revive and Domain/revive
+  input priority from M1 apply unchanged.
+
+## The Blizzard Broody (Fourteen Seals M5; gameplay/bosses/blizzard_broody.h, gameplay/boss_encounter.h)
+
+Eighth regional boss, the Elm Park snowfield on Worcester Common's
+north side, a short walk west along Highland Street. A yuki-onna of a
+chicken: tall, white, quiet, dignified, and cold. It does not shriek or
+gloat. It freezes travellers with its breath and leads them astray in
+the whiteout, and it spares the ones who are warm. State machine:
+Approach (60 ticks, walks toward the nearest player at 0.03/tick) ->
+Telegraph -> Execute -> Recovery -> Approach. Attack selection is
+weighted and contextual (near: Snowpack 4; far: Whiteout Pursuit 4, Ice
+Shear 3) with no immediate repeat. Registry timings: snowpack 60/120/45,
+whiteout 45/90/45, ice shear 60/90/45. HP 650 solo, +350 per extra
+player (the ladder continues 400/450/500/550/550/600/600/650).
+
+- Snowpack: the Broody lays a deep snowpack (a circle, radius 2) at the
+  target's position. At execute tick 60 the snowpack discharges (10
+  damage, once). Counterplay: step out of the snowpack. The snowpack is
+  fixed for the attack.
+- Whiteout Pursuit: the Broody raises a whiteout (a blinding snowstorm,
+  a circle, radius 2.5) that pursues the target player, moving toward
+  them at 0.05/tick during the 90-tick execution. At execute tick 45 the
+  whiteout discharges (15 damage, once). The counterplay is the warm
+  zones: two steaming bowls on the ground at (-4,2) and (4,-2) (radius
+  1). If the target reaches a warm zone, the whiteout melts and the
+  pursuit ends with no damage. Counterplay: run to a warm zone.
+- Ice Shear: the Broody draws a shear line (a line, width 1.2) across
+  the whole arena through the target, in the direction of the boss's
+  facing. At execute tick 45 the shear line discharges (20 damage,
+  once). Counterplay: step off the line (move perpendicular to it).
+
+Folklore: yuki-onna, the snow woman, has haunted Japan's snow country
+since at least the 15th century, appearing as a tall figure in white who
+freezes travellers with her breath. The best-known tale, retold by
+Lafcadio Hearn in 1904, ends not in murder but in mercy: she spares a
+man for his children's sake and melts away. Ramen Time's Broody keeps
+the cold, the quiet, and the mercy. No sexualized "ghost bride" framing,
+and Hearn's tale is not presented as the ancient original; it is a 1904
+retelling of a village legend. Intro line: "The Blizzard Broody does
+not turn. \"Still warm. ... You've done well. For once, a chicken does
+not insult the player.\"" Victory: the snowfield is quiet and the cold
+lifts, for now.
+
+## M5 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Elm Park is not a modeled area. The snowfield is a snowfield at Elm
+  Park, reached by a short walk west along Highland Street from the
+  Common, so the trigger sits on Worcester Common's north side at (0,
+  -3.5) (`kElmParkX/Z`, `DistrictWorld::nearElmPark`, radius 2,
+  Common-only), toward Highland Street and Elm Park. The first spot
+  tried was (-2,-3), but it sat 1.0 from the 1850 convention marker
+  (-2,-2), inside the trigger radius, so it would have swallowed the
+  marker read (the M3 placement bug). At (0,-3.5) the 1850 convention
+  marker and Mechanics Hall both sit 2.5 away, Turtle Boy 3.5 away, the
+  Burnside plaque 4.92 away, the Elm Park marker 5.85 away, and the
+  geometry hall 6.5 away, so no landmark, plaque, or gate conflict
+  exists and no gate guard is needed. Square there starts the fight; the
+  branch routes in the exploration interact loop. After the Broody is
+  beaten the snowfield is quiet and the trigger does not re-arm.
+- `worldText` takes an optional `blizzardLiberated` flag; the JNI call in
+  native.cpp passes the Blizzard Broody defeated state, so Worcester
+  Common names the Elm Park snowfield challenge until liberation.
+  `bossMapArea` maps the Broody to Worcester Common. The intro def is
+  `blizzard_broody_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE BLIZZARD BROODY BRINGS THE WHITEOUT").
+  kCinematicDefs grows 14 to 15.
+- The encounter is the standard regional wrapper (650+350/player);
+  victory records defeat + snowfield liberation + reward + the winter
+  seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
+
+## The Orchard Hen (Fourteen Seals M6; gameplay/bosses/orchard_hen.h, gameplay/boss_encounter.h)
+
+Ninth regional boss, the Green Hill Park orchard on Quinsigamond Lake's
+north-east side, a short walk north to Green Hill Park. A kodama's
+gardener: she keeps the records, tends the scallions, and does not
+forgive a harvest taken without asking. She is not a monster to be slain
+for a tree; she is a guardian, and the fight is about the scallions
+already taken, not about destroying trees. The felling curse is her
+grievance, not a kill objective. She answers before you speak (the
+kodama's echo). State machine: Approach (60 ticks, walks toward the
+nearest player at 0.03/tick) -> Telegraph -> Execute -> Recovery ->
+Approach. Attack selection is weighted and contextual (near: Root Claim
+4; far: Harvest Cycle 4, Seed Exchange 3) with no immediate repeat.
+Registry timings: root 60/90/45, harvest 75/90/45, seed 45/90/45. HP
+650 solo, +350 per extra player (the ladder continues
+400/450/500/550/550/600/600/650/650).
+
+- Root Claim: the Hen claims the ground. Three root zones (circles,
+  radius 1.5) rise on the target's line: the target, 3 left, 3 right.
+  At execute tick 45 the roots rise (15 damage, once). The zones touch
+  on the line (centers 3 apart, radius 1.5), so there is no gap on the
+  line; the counterplay is to step off the line.
+- Harvest Cycle: the Hen marks a harvest zone (a circle) at the target's
+  position. The zone ripens during the execute, growing from radius 1
+  to radius 2.5. At execute tick 45 the harvest discharges (18 damage,
+  once). Counterplay: step out as it grows; the growth is the tell.
+- Seed Exchange: the Hen sows three seeds (small circles, radius 1) at
+  LCG-chosen positions in the arena. At execute tick 45 the seeds
+  sprout (12 damage, once). Counterplay: avoid the three small zones.
+
+Folklore: kodama are tree spirits of Japanese belief, recorded as tree
+gods as early as the 8th-century Kojiki; cutting down their tree was
+said to bring a curse, and sacred trees are still marked with rope
+today. Ramen Time's Orchard Hen is their gardener: she keeps the
+records, tends the scallions, and does not forgive a harvest taken
+without asking. The small white rattling kodama are not folklore; they
+are Hayao Miyazaki's 1997 design for Princess Mononoke, and they do not
+appear here. Intro line: "The Orchard Hen answers before you speak.
+\"The scallions were taken without asking. I have kept the ledger.\""
+Victory: the orchard is quiet and the scallions are safe, for now.
+
+## M6 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Green Hill Park is not a modeled area. The orchard is an orchard at
+  Green Hill Park, reached by a short walk north from the lake, so the
+  trigger sits on Quinsigamond Lake's north-east side at (3, -3)
+  (`kOrchardX/Z`, `DistrictWorld::nearOrchard`, radius 2, Lake-only),
+  toward Green Hill Park. The lake shallows sit 5.39 away and the west
+  gate to Southbridge Street 9.96 away, so no landmark, plaque, or gate
+  conflict exists and no gate guard is needed. The lake holds no other
+  landmark, egg, or fixed NPC. Square there starts the fight; the branch
+  routes in the exploration interact loop. After the Hen is beaten the
+  orchard is quiet and the trigger does not re-arm.
+- `worldText` takes an optional `orchardLiberated` flag; the JNI call in
+  native.cpp passes the Orchard Hen defeated state, so Quinsigamond Lake
+  names the orchard challenge until liberation. `bossMapArea` maps the
+  Hen to Quinsigamond Lake. The intro def is `orchard_hen_intro`
+  (regional entrance, group Dodge 60 ticks, non-lethal, display title
+  "THE ORCHARD HEN KEEPS THE LEDGER"). kCinematicDefs grows 15 to 16.
+- The encounter is the standard regional wrapper (650+350/player);
+  victory records defeat + orchard liberation + reward + the harvest
+  seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
+
+## The Chimney Rooster (Fourteen Seals M7; gameplay/bosses/chimney_rooster.h, gameplay/boss_encounter.h)
+
+Tenth regional boss, the Vernon Hill chimneyworks on Southbridge
+Street's south side, a short walk south to Vernon Hill. A tengu of a
+chicken: crow-like, long-nosed, mountain-ascetic dress, a feather fan,
+and an obsession with ventilation. It keeps the fan, the flight, and
+the pride, and aims them all at steam. The yamabushi robes are a
+respectful visual reference (the dress of a living religious practice);
+the joke is in the Rooster's ventilation obsession, not in the religion.
+It is an arrogant teacher, not a demon; the tradition is more layered
+than that. State machine: Approach (60 ticks, walks toward the nearest
+player at 0.03/tick) -> Telegraph -> Execute -> Recovery -> Approach.
+Attack selection is weighted and contextual (near: Soot Curtain 4; far:
+Chimney Draft 4, Flue Reversal 3) with no immediate repeat. Registry
+timings: soot 45/90/45, draft 60/90/45, flue 60/90/45. HP 700 solo,
++350 per extra player (the ladder continues
+400/450/500/550/550/600/600/650/650/700).
+
+- Soot Curtain: the Rooster fans a curtain of soot (a wall, width 1.2)
+  that sweeps across the arena in x from -6 to +6 over the 90-tick
+  execution (0.133/tick). Anyone on the curtain takes 10 damage, once
+  per player per sweep via the encounter hit mask. Counterplay: stay
+  ahead of or behind the moving curtain, or step out of its row.
+- Chimney Draft: the Rooster raises a draft (a column of air, a circle,
+  radius 2) at the target's position. At execute tick 45 the draft
+  discharges (12 damage, once) and shoves anyone inside along the
+  Rooster's direction by 4 (the encounter's grab). Counterplay: step
+  out of the draft zone.
+- Flue Reversal: the Rooster marks a flue (a circle, radius 2.5) at the
+  target's position. At execute tick 45 the flue reverses: it discharges
+  (18 damage, once) to anyone OUTSIDE the flue, and the safe spot is
+  INSIDE it. The usual rule (step out of the marked zone) is flipped.
+  Counterplay: step INTO the flue zone.
+
+Folklore: tengu are mountain beings of Japanese tradition, first
+recorded in the 8th-century Nihon Shoki and long pictured as crow-like
+or long-nosed figures in mountain-ascetic dress, carrying a feather
+fan. Legend says one trained the young warrior Minamoto no Yoshitsune
+in swordsmanship on Mt. Kurama. Ramen Time's Rooster keeps the fan, the
+flight, and the pride, and aims them all at steam. Intro line: "The
+Chimney Rooster fans the soot with one wing. \"Your flue is reversed. I
+have marked it.\"" Victory: the flue is clear and the steam rises
+straight, for now.
+
+## M7 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Vernon Hill is not a modeled area. The chimneyworks is a chimney
+  works on Vernon Hill, reached by a short walk south from Southbridge
+  Street, so the trigger sits on Southbridge Street's south side at (0,
+  3) (`kChimneyworksX/Z`, `DistrictWorld::nearChimneyworks`, radius 2,
+  Street-only), toward Vernon Hill. Miss Ramen sits 7.07 away, Hurricane
+  Betty's 7.07 away, the Totality wall 5.0 away, and the north gate to
+  Portland Street 6.8 away, so no landmark, plaque, or gate conflict
+  exists and no gate guard is needed. Square there starts the fight; the
+  branch routes in the exploration interact loop. After the Rooster is
+  beaten the flue is clear and the trigger does not re-arm.
+- `worldText` takes an optional `chimneyLiberated` flag; the JNI call in
+  native.cpp passes the Chimney Rooster defeated state, so Southbridge
+  Street names the chimneyworks challenge until liberation.
+  `bossMapArea` maps the Rooster to Southbridge Street. The intro def is
+  `chimney_rooster_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE CHIMNEY ROOSTER FANS THE SOOT").
+  kCinematicDefs grows 16 to 17.
+- The encounter is the standard regional wrapper (700+350/player);
+  victory records defeat + chimneyworks liberation + reward + the soot
+  seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
+
+## The Bellringer (Fourteen Seals M8; gameplay/bosses/bellringer.h, gameplay/boss_encounter.h)
+
+Eleventh regional boss, the Holy Cross bell tower on Worcester Common's
+south-west side, a short walk west to the College of the Holy Cross. A
+yamabiko of a chicken: the small mountain spirit blamed for echoes,
+heard far more often than seen, and drawn by Toriyama Sekien in 1776 as
+a shrugging, simian creature on a peak. It causes confusion, not harm.
+Ramen Time makes the echo visible: its bell-rings come back as waves on
+the floor, so no player needs to hear them to survive them. ALL
+critical information is visual (the ring, the silence zone, the floor
+pattern are shapes, not sounds). The Bellringer is a small, harmless,
+mocking voice, not a god of echoes; no backstory is invented or
+presented as traditional. State machine: Approach (60 ticks, walks
+toward the nearest player at 0.03/tick) -> Telegraph -> Execute ->
+Recovery -> Approach. Attack selection is weighted and contextual (near:
+Bell Interference 4; far: Tolling Silence 4, Resonant Floor 3) with no
+immediate repeat. Registry timings: bell 60/90/45, toll 45/60/30, floor
+60/90/45. HP 750 solo, +350 per extra player (the ladder continues
+400/450/500/550/550/600/600/650/650/700/750).
+
+- Bell Interference: the Bellringer rings a bell, and the echo returns
+  as a wave. A ring (an annulus) expands from the boss, radius 0 to 6
+  over the 90-tick execution (0.067/tick). Anyone on the ring
+  (|distance from the boss - wave radius| <= 0.6) takes 18 damage, once
+  per player per ring via the encounter hit mask. Counterplay: step out
+  of the ring's path (the player is safe inside it before it arrives,
+  or outside it after it passes).
+- Tolling Silence: the Bellringer tolls, and then there is silence. A
+  silence zone (a circle, radius 2.5) at the target's position
+  discharges at execute tick 45 (0 damage) and shoves anyone inside
+  along the Bellringer's direction by 4 (the encounter's grab). The
+  player takes no damage but is displaced. Counterplay: step out of the
+  silence zone.
+- Resonant Floor: the Bellringer makes the floor resonate. A large
+  resonant zone (a circle, radius 3) at the target's position discharges
+  at execute tick 45 (15 damage, once). Counterplay: step out of the
+  large zone.
+
+Folklore: the yamabiko is the small mountain spirit blamed for echoes
+(heard, not seen; relatively harmless; causes confusion, not injury).
+Sekien gave it illustrated form in Gazu Hyakki Yagyo (1776) as a small
+simian creature (dog-monkey hybrid, gray fur, peach belly, arms
+outstretched as if shrugging), and it appears in the c. 1660 Bakemono
+no e scroll. Before the Edo period, mountain echoes were attributed to
+natural causes (e.g., birds) rather than a spirit. The tradition is
+thin (no story cycle, no named tale, no canonical behavior beyond
+answering shouts), so the game invents freely around the one solid
+motif (sound returned, altered). Intro line: "The Bellringer shrugs.
+\"You rang. The echo is coming back.\"" Victory: the echo is still and
+the bell is quiet, for now.
+
+## M8 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- The College of the Holy Cross is not a modeled area. The bell tower
+  is a bell tower at Holy Cross, reached by a short walk west from the
+  Common, so the trigger sits on Worcester Common's south-west side at
+  (-4, 4.5) (`kBellTowerX/Z`, `DistrictWorld::nearBellTower`, radius 2,
+  Common-only), toward Holy Cross. The Truffle House sits 2.69 away,
+  the Elm Park marker egg 3.20 away, the geometry hall 4.27 away, and
+  the south gate to Kelley Square 4.06 away, so no landmark, plaque, or
+  gate conflict exists and no gate guard is needed. Square there starts
+  the fight; the branch routes in the exploration interact loop. After
+  the Bellringer is beaten the echo is still and the trigger does not
+  re-arm.
+- `worldText` takes an optional `bellLiberated` flag; the JNI call in
+  native.cpp passes the Bellringer defeated state, so Worcester Common
+  names the bell tower challenge until liberation. `bossMapArea` maps
+  the Bellringer to Worcester Common. The intro def is
+  `bellringer_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE BELLRINGER RETURNS THE ECHO").
+  kCinematicDefs grows 17 to 18.
+- The encounter is the standard regional wrapper (750+350/player);
+  victory records defeat + bell tower liberation + reward + the
+  resonance seal + 100 XP per present player, and the regional revive
+  and Domain/revive input priority from M1 apply unchanged.
+
+## The Archivist Chick (Fourteen Seals M9; gameplay/bosses/archivist_chick.h, gameplay/boss_encounter.h)
+
+Twelfth regional boss, the downtown library stacks on Kelley Square's
+north-east side, a short walk north to the downtown library. A satori
+of a chicken: a mountain yōkai of Hida and Mino that reads a
+traveller's mind and speaks their thoughts aloud before they can, then
+flees from anything truly unexpected. Toriyama Sekien named it in 1779,
+from satoru, to perceive. Ramen Time's Archivist does the same with
+your last few moves: change your pattern, and its model breaks. The
+satori is harmless (Sekien stresses it does not purposefully harm
+people, and flees from the genuinely unexpected); it is not evil, and
+the game never reads the player's real thoughts. Fairness: the
+Archivist inspects only observed recent movement and positioning, never
+future inputs or private controller events. State machine: Approach (60
+ticks, walks toward the nearest player at 0.03/tick) -> Telegraph ->
+Execute -> Recovery -> Approach. Attack selection is weighted and
+contextual (near: Recorded Footsteps 4; far: Margin Note 4, Revised
+Edition 3) with no immediate repeat. Registry timings: footsteps
+60/90/45, note 45/60/30, revised 45/120/45. HP 800 solo, +350 per
+extra player (the ladder continues
+400/450/500/550/550/600/600/650/650/700/750/800).
+
+- Recorded Footsteps: the Archivist records where the target stood at
+  the telegraph (a footstep zone, a circle, radius 2, fixed at the
+  telegraph position). At execute tick 45 the recorded footsteps
+  discharge (18 damage, once). The zone does NOT follow the target; it
+  is where the target WAS. Counterplay: step out of the recorded zone
+  (do not stand where you were at the telegraph).
+- Margin Note: the Archivist writes a margin note (a note zone, a
+  circle, radius 2.5) at the target's position. At execute tick 45 the
+  note discharges (0 damage) and shoves anyone inside along the
+  Archivist's direction by 4 (the encounter's grab). The player takes no
+  damage but is displaced. Counterplay: step out of the note zone.
+- Revised Edition: the Archivist issues a revised edition (a zone, a
+  circle, radius 2) at the target's position. At execute tick 30 the
+  edition is REVISED: the zone moves to the target's CURRENT position.
+  At execute tick 45 the revised zone discharges (12 damage, once).
+  Counterplay: keep moving (do not stand where you were at tick 30).
+
+Folklore: the satori is a mountain yōkai of Hida and Mino that reads a
+traveller's mind and speaks their thoughts aloud before they can, then
+flees from anything truly unexpected. Toriyama Sekien named it in 1779,
+from satoru, to perceive. The yōkai's name uses 覚 (perceive), not 悟り,
+the Buddhist term for enlightenment; do not conflate them. The
+"sudden, unexpected attack" counter is documented in the tradition.
+Intro line: "The Archivist Chick does not look up. \"I have read your
+last three moves. Change your pattern.\"" Victory: the record is
+closed and the stacks are quiet, for now.
+
+## M9 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- The downtown library is not a modeled area. The stacks are library
+  stacks at the downtown library, reached by a short walk north from
+  Kelley Square, so the trigger sits on Kelley Square's north-east side
+  at (3, -3) (`kLibraryStacksX/Z`, `DistrictWorld::nearLibraryStacks`,
+  radius 2, Square-only), toward the downtown library. The pork house
+  sits 8.06 away, the west gate to Canal 9.96 away, the east gate to
+  Southbridge Street 4.61 away, and the north gate to Worcester Common
+  3.10 away, so no landmark, plaque, or gate conflict exists and no gate
+  guard is needed. Square there starts the fight; the branch routes in
+  the exploration interact loop. After the Archivist is beaten the
+  record is closed and the trigger does not re-arm.
+- `worldText` takes an optional `archiveLiberated` flag; the JNI call in
+  native.cpp passes the Archivist Chick defeated state, so Kelley Square
+  names the library stacks challenge until liberation. `bossMapArea`
+  maps the Archivist to Kelley Square. The intro def is
+  `archivist_chick_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE ARCHIVIST CHICK READS THE RECORD").
+  kCinematicDefs grows 18 to 19.
+- The encounter is the standard regional wrapper (800+350/player);
+  victory records defeat + library stacks liberation + reward + the
+  archive seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
+
+## The Broth Broker (Fourteen Seals M10; gameplay/bosses/broth_broker.h, gameplay/boss_encounter.h)
+
+Thirteenth regional boss, the Shrewsbury Street trading floor on the
+Market's south-east side, a short walk east to Shrewsbury Street. A
+bake-danuki of a chicken: the supernatural form of the tanuki, Japan's
+raccoon dog (a canid, not a raccoon or a badger), a shapeshifter
+recorded as early as the 8th-century Nihon Shoki, famous for disguises,
+belly-drumming, and tricks played purely for amusement. One grateful
+tanuki even became a magic tea kettle. Ramen Time's Broker sells the
+same trick at scale: broth futures, priced on nothing. The market
+manipulation is a performance (the Broker's crashing chart is a tanuki
+illusion); the belly-drum is a telegraph sound; the "temporary
+correction" line is classic tanuki bluster. The dishonesty belongs to
+this one fictional chicken, not to Japanese people or businesses
+(tanuki are individuals with local names and cults, not a people). The
+Broker NEVER permanently steals equipment: no attack removes a bowl, a
+technique, or an ingredient. State machine: Approach (60 ticks, walks
+toward the nearest player at 0.03/tick) -> Telegraph -> Execute ->
+Recovery -> Approach. Attack selection is weighted and contextual
+(near: Margin Call 4; far: Volatility Halt 4, Liquidity Crisis 3) with
+no immediate repeat. Registry timings: margin 45/120/45, halt 30/120/30,
+crisis 60/120/45. HP 850 solo, +350 per extra player (the ladder
+continues 400/450/500/550/550/600/600/650/650/700/750/800/850).
+
+- Margin Call: the Broker calls in a margin (a margin zone, a circle,
+  radius 2) at the target's position. At execute tick 45 the margin
+  call discharges (15 damage, once). Counterplay: step out of the
+  margin zone (pay the margin by moving).
+- Volatility Halt: the Broker halts trading (a halt zone, a circle,
+  radius 2.5) at the target's position. At execute tick 45 the halt
+  discharges (0 damage) and STUNS anyone inside (the encounter's stun;
+  the player cannot act for 27 or 45 ticks, scaled by their build).
+  The player takes no damage but is halted. Counterplay: step out of
+  the halt zone.
+- Liquidity Crisis: the Broker faces a liquidity crisis (a crisis zone,
+  a circle, radius 3) at the target's position. At execute tick 45 the
+  crisis discharges (0 damage) and shoves anyone inside along the
+  Broker's direction by 4 (the encounter's grab). The player takes no
+  damage but is liquidated (displaced). Counterplay: step out of the
+  crisis zone.
+
+Folklore: the bake-danuki is the supernatural form of the tanuki,
+Japan's raccoon dog (a canid, not a raccoon or badger), a shapeshifter
+recorded as early as the 8th-century Nihon Shoki, famous for disguises,
+belly-drumming, and tricks played purely for amusement. One grateful
+tanuki even became a magic tea kettle. The "eight disguises" saying is
+folk wisdom, not a count. The oversized-scrotum imagery is Edo-period
+art with a goldsmithing origin (pelts used to hammer gold leaf); it is
+left entirely out of the game. Kachi-kachi Yama's cruelty is not
+imported. Do not call tanuki raccoons or badgers. Intro line: "The
+Broth Broker drums his belly. \"Broth futures, priced on nothing. A
+temporary correction, I assure you.\"" Victory: the chart is still and
+the trading floor is quiet, for now.
+
+## M10 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Shrewsbury Street is not a modeled area. The trading floor is a
+  trading floor on Shrewsbury Street, reached by a short walk east from
+  the Market, so the trigger sits on the Market's south-east side at
+  (5, 3) (`kTradingFloorX/Z`, `DistrictWorld::nearTradingFloor`,
+  radius 2, Square-only), toward Shrewsbury Street. The counter sits
+  7.77 away, the east gate to Canal 3.35 away, and the west gate to
+  Portland Street 11.40 away, so no landmark, plaque, or gate conflict
+  exists and no gate guard is needed. Square there starts the fight; the
+  branch routes in the exploration interact loop. After the Broker is
+  beaten the chart is still and the trigger does not re-arm.
+- `worldText` takes an optional `brokerLiberated` flag; the JNI call in
+  native.cpp passes the Broth Broker defeated state, so the Market names
+  the trading floor challenge until liberation. `bossMapArea` maps the
+  Broker to the Market. The intro def is `broth_broker_intro`
+  (regional entrance, group Dodge 60 ticks, non-lethal, display title
+  "THE BROTH BROKER SELLS THE FUTURE"). kCinematicDefs grows 19 to 20.
+- The encounter is the standard regional wrapper (850+350/player);
+  victory records defeat + trading floor liberation + reward + the
+  broker seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
+
+## The Lantern Fowl (Fourteen Seals M11; gameplay/bosses/lantern_fowl.h, gameplay/boss_encounter.h)
+
+Fourteenth regional boss, the Lincoln Square lantern house on Portland
+Street's west side, a short walk north to Lincoln Square. A
+chōchin-obake of a chicken: an old, torn, abandoned paper lantern
+(chōchin, bamboo ribs and oiled washi) whose paper splits to reveal an
+enormous eye, a long tongue, sometimes arms; generally mischievous
+rather than dangerous, its trick is startling people. It is primarily
+a visual tradition (Sekien's bestiaries and later prints) rather than
+a folktale with a story cycle. The general tsukumogami doctrine
+(objects receive souls after ~100 years) comes from the Muromachi
+Tsukumogami-ki, which never names a lantern; the lantern is often
+called a tsukumogami, not documented as one. The tradition's own moral
+is mundane (respect neglected things), which fits the game's comedy
+better than any invented rite. The Fowl takes that one joke seriously:
+the lighting is perfect, and the flavor is none of its business. State
+machine: Approach (60 ticks, walks toward the nearest player at
+0.03/tick) -> Telegraph -> Execute -> Recovery -> Approach. Attack
+selection is weighted and contextual (near: Lantern Judgment 4; far:
+Extinguished Path 4, Final Illumination 3) with no immediate repeat.
+Registry timings: judgment 60/90/45, path 45/90/45, illumination
+75/120/60. HP 900 solo, +350 per extra player (the ladder continues
+400/450/500/550/550/600/600/650/650/700/750/800/850/900).
+
+- Lantern Judgment: the Fowl opens its great eye and marks a judgment
+  zone (a circle, radius 2) at the target's position. At execute tick
+  45 the judgment discharges (20 damage, once). Counterplay: step out
+  of the judgment zone (do not stand in the eye's gaze). The judgment
+  zone is a shape, not a color.
+- Extinguished Path: the Fowl extinguishes the path (a dark line, a
+  line from the Fowl through the target in the Fowl's facing direction,
+  half-width 0.6). At execute tick 45 the extinguished path discharges
+  (10 damage, once). Counterplay: step off the line. The extinguished
+  path is a shape (a line), not a color.
+- Final Illumination: the Fowl's final illumination (the great reveal,
+  "Behold") marks a large illumination zone (a circle, radius 3.5) at
+  the target's position. At execute tick 45 the illumination discharges
+  (25 damage, once). Counterplay: step out of the large zone. The
+  illumination zone is a shape, not a color.
+
+Folklore: the chōchin-obake is a haunted paper lantern: an old, torn
+lantern whose split paper opens into a great eye and a long tongue. It
+belongs to the tsukumogami (often called a tsukumogami, not documented
+as one), everyday objects said to wake after a century of use, more
+prankster than monster. The 100-year rule is not presented as the
+lantern's documented personal history. No "sacred lantern ritual" is
+invented; chōchin are everyday objects. Do not use the Oiwa claim
+(Hokusai's Hyaku Monogatari featuring a woman named Oiwa becoming a
+chōchin-obake is unverified; Oiwa is the vengeful ghost of Tōkaidō
+Yotsuya Kaidan, and her face appearing in a lantern is a kabuki stage
+effect, not a transformation into a lantern yōkai). Intro line: "The
+Lantern Fowl opens its great eye. \"Behold. The lighting is
+perfect.\"" Victory: the lantern is dark and the lantern house is
+quiet, for now.
+
+## M11 (Fourteen Seals): world integration (gameplay/world.h, gameplay/session.h)
+
+- Lincoln Square is not a modeled area. The lantern house is a lantern
+  house at Lincoln Square, reached by a short walk north from Portland
+  Street, so the trigger sits on Portland Street's west side at (-5,
+  -2) (`kLanternHouseX/Z`, `DistrictWorld::nearLanternHouse`, radius 2,
+  Square-only), toward Lincoln Square. The ledger office sits 4.00
+  away, Union Station 10.00 away, the rail platform 10.77 away, the
+  Salisbury Mansion marker 7.00 away, and the west gate to Worcester
+  Common 2.50 away, so no landmark, plaque, or gate conflict exists and
+  no gate guard is needed. Square there starts the fight; the branch
+  routes in the exploration interact loop. After the Fowl is beaten the
+  lantern is dark and the trigger does not re-arm.
+- `worldText` takes an optional `lanternLiberated` flag; the JNI call
+  in native.cpp passes the Lantern Fowl defeated state, so Portland
+  Street names the lantern house challenge until liberation.
+  `bossMapArea` maps the Fowl to Portland Street. The intro def is
+  `lantern_fowl_intro` (regional entrance, group Dodge 60 ticks,
+  non-lethal, display title "THE LANTERN FOWL OPENS ITS EYE").
+  kCinematicDefs grows 20 to 21.
+- The encounter is the standard regional wrapper (900+350/player);
+  victory records defeat + lantern house liberation + reward + the
+  lantern seal + 100 XP per present player, and the regional revive and
+  Domain/revive input priority from M1 apply unchanged.
+
+## M12 (Fourteen Seals): integration — all regional bosses work together (tests/fourteen_seals_integration_tests.cpp)
+
+One Session defeats all fourteen regional chickens in registry order
+(Kettle Warden first, Lantern Fowl last), through their world triggers,
+and the campaign layer tracks the sweep: the seal count grows 1 to 14,
+nextSealBoss advances to the next unbeaten regional after each victory
+(BossId::Count after the fourteenth), the campaign milestones flip at
+the right counts (first seal at 1, half the seals at 7, all seals at
+14), the final Golden Chicken rematch opens only at 14 seals, the
+Ramen Convergence does not open until the Golden rematch is won, the
+Susano secret gate does not open until the Convergence is done and the
+Domain is spent on the final Golden, a beaten boss cannot be
+challenged again even in the same Session, and RTBOSS round-trips the
+full fourteen-seal record. The world text goes quiet everywhere when
+all fourteen seals are won: the Market (Broth Broker), Portland Street
+(Census Hen, Rail Conductor, Lantern Fowl), Worcester Common
+(Glassbeak, Truffle Tyrant, Chalk Comb, Blizzard Broody, Bellringer),
+and Kelley Square (Chashu Emperor, Archivist Chick) all offer no
+challenge when fully liberated. No boss's trigger swallows another
+boss's trigger: each trigger starts its own fight, and the sweep
+itself is the proof (fourteen triggers in one Session, no misfire).
+The integration suite is 246 checks.
+
+## M13 (Fourteen Seals): campaign — complete the fourteen-seal playthrough (tests/fourteen_seals_campaign_tests.cpp)
+
+One Session plays the whole endgame chain through the real triggers
+and fights, not constructed state: the fourteen seals (through their
+world triggers, the M12 sweep abbreviated here), the final Golden
+Chicken rematch (first win, through the Market trigger at the west
+side (-5,-2)), the Ramen Convergence (seven bowls, through the Common
+trigger at the convergence circle (5,-2), the only Domain unlock), the
+final Golden Chicken rematch again with the Domain spent (through the
+Market trigger, the secret-gate condition), the Susano choice (offer
+then accept, through the Common trigger), and the Susano Chicken fight
+(victory unlocks THE FIFTH BOWL and shows the ending line "YOU HAVE
+DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO LOSE."). The rematch
+stays open after defeat, so the party returns with the Domain after
+the Convergence to earn the secret gate. The Domain edge fires only
+inside the fight, not during the entrance cinematic, so the test
+resolves the intro before spending the Domain (a test-side ordering
+fix, not a game change). Save round-trip: RTBOSS, RTQUEST, RTCONVERGE,
+and RTDOMAIN carry the full playthrough state (fourteen seals, Golden
+defeated, Convergence complete, Domain unlocked and used on the final
+Golden, Susano defeated, THE FIFTH BOWL), and the loaded records keep
+the secret gate open. The campaign suite is 145 checks.
 
 ## M1 (Fourteen Seals): world integration, revive, and the Domain/revive input priority
 

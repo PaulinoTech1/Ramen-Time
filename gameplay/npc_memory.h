@@ -68,6 +68,25 @@ inline NpcMemoryTier memorySubjectTier(MemorySubject s) {
 // Walking past, opening a menu, or highlighting a dialogue option records
 // nothing. KnowsAdoption and KnowsHousehold are DERIVED from WinterRomance
 // and can never be stored; recording them is rejected.
+// Phase 7 audit (selective wiring only; a fact is wired only where the
+// gameplay genuinely produces it):
+// - AttendedPerformance is wired: the Stuggle Brother's VIBE CHECK is his
+//   performance and the player is present for it (Witnessed). The music
+//   student's performance (story quest 18) is also attended, but she is not
+//   a memory subject, so it has no fact to attach to.
+// - SharedRamen is NOT wired. Its genuine producer is serving Mabel a bowl
+//   (Phase 3), a meaningful shared meal, but Mabel is not a memory subject.
+//   Wiring it needs her added as a subject, which is a save-format decision
+//   (RTNPCMEM v1 to v2 with a migration), not a wiring decision. Ordering
+//   at the counter is explicitly not a shared meal.
+// - SupportedChef is NOT wired. No subject chef has a genuine support
+//   moment: Okafor has no support interaction, the Technocopia Ramen Chef's
+//   help is already HelpedResearch, and the struggling restaurant's owner
+//   (Phase 6) is not a memory subject.
+// - BrokePromise is NOT wired. No genuine in-game promise exists and no
+//   failure rule is established; the roster event exists but is never fired.
+//   It wires only after a promise is made and then failed under an
+//   established rule.
 enum class NpcFact : std::uint32_t {
  None=0,
  Introduced=1u<<0,      // a player introduced themselves (per-player mask too)
@@ -243,6 +262,7 @@ inline constexpr const char* kEngineerRecipeLine="You know what the problem is n
 inline constexpr const char* kCookVictoryLine="Four ajitama again? After the chicken, I thought you'd want something quieter.";
 inline constexpr const char* kCookUsualLine="Four ajitama again?";
 inline constexpr const char* kStuggleRepeatLine="YOU AGAIN. THE NOODLES HAVE FILED AN APPEAL!";
+inline constexpr const char* kStugglePerformanceLine="You were there for the VIBE CHECK. The soup index noticed. It always notices.";
 inline constexpr const char* kMuralLine="You saw the faces on Southbridge Street? Totality. Hard to miss once you've seen it.";
 inline NpcDialogueLine memoryDialogue(const NpcMemoryStore& store,MemorySubject subject,const NpcDialogueSnapshot& snap) {
  const NpcDialogueLine none{DialoguePriority::Ambient,nullptr,false,NpcFact::None,0};
@@ -273,7 +293,11 @@ inline NpcDialogueLine memoryDialogue(const NpcMemoryStore& store,MemorySubject 
    break;
   case MemorySubject::Stuggle:
    // The mandatory VIBE CHECK lives in StuggleBrother and is untouched;
-   // this is only the player-initiated repeat talk.
+   // this is only the player-initiated repeat talk. Attending his act
+   // (Phase 7) is the more specific memory, so it fires first; the
+   // repeat line follows on a later repeat.
+   if(knowsFact(store,subject,NpcFact::AttendedPerformance) && !acknowledgedFact(store,subject,NpcFact::AttendedPerformance))
+    return {DialoguePriority::Recent,kStugglePerformanceLine,false,NpcFact::AttendedPerformance,0};
    if(knowsFact(store,subject,NpcFact::MetBefore) && !acknowledgedFact(store,subject,NpcFact::MetBefore))
     return {DialoguePriority::Recent,kStuggleRepeatLine,false,NpcFact::MetBefore,0};
    break;

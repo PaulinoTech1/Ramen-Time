@@ -39,9 +39,9 @@ struct NpcDef {
 };
 inline constexpr std::array<NpcDef,9> kNpcDefs{{
  {NpcId::KindEmployee,"kind_employee","Mara (Kind Employee)",nullptr,AreaId::Market,0.f,-2.f,8,16,"Thoughtful, occasionally impatient. Remembers regulars.",
-  {"\"The usual.\"","\"Extra scallions?\"","\"You've been here every Thursday for three years.\"","\"Give me a minute, we're slammed. I'll get to you.\""}},
+  {"\"The usual.\"","\"Extra scallions?\"","\"Okafor says his broth is the best in the Market. I asked him whether Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen) agrees. He went back to his pot.\"","\"Give me a minute, we're slammed. I'll get to you.\""}},
  {NpcId::UnfriendlyChef,"unfriendly_chef","Chef Okafor (Unfriendly Chef)",nullptr,AreaId::Market,3.f,-2.f,10,18,"Abrasive, generous. Criticizes directly, then teaches.",
-  {"\"Those are terrible.\"","\"Come here.\"","\"Now do it again.\"","\"I don't have time to be nice. I have time to show you once.\""}},
+  {"\"Those are terrible.\"","\"My broth is the best in this Market. The others are still learning.\"","\"Now do it again.\"","\"I don't have time to be nice. I have time to show you once.\""}},
  {NpcId::TiredEmployee,"tired_employee","Dev (Tired Employee)",nullptr,AreaId::Canal,-3.f,0.f,9,17,"Reserved, weary. Ordinary happiness and boredom.",
   {"\"Long.\"","\"No. That's what's making it long.\"","\"Pretty good, actually.\"","\"Nope.\""}},
  {NpcId::StubbornRegular,"stubborn_regular","Mr. Abernathy (Stubborn Regular)",nullptr,AreaId::Market,-4.f,2.f,7,12,"Difficult, consistent. No redemption arc; still has friends.",

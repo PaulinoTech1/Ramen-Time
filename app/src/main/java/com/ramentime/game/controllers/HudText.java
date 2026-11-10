@@ -32,14 +32,4 @@ final class HudText {
    .replaceAll("\\[(SHOUT|EXCITED|WHISPER|LAUGH|THOUGHTFUL|NEUTRAL)\\] ?","")
    .replace(" | ","  ·  ").replaceAll("^> ?","› ");
  }
- static String combatCue(int stage,int attack) {
-  if(stage==5) return "Keep moving. You can hit the chicken in flight.";
-  if(stage==0) return "It's closing in. Aim your next throw.";
-  if(stage==3) return "Your opening! Land a charged throw.";
-  if(stage==6) return "Phase change — watch for the dodge prompt.";
-  String[] names={"Ground blast","Flame breath","Electric egg","Dive","Flame teleport","Phoenix scream","Burnt egg","Poison peck","Grab","Charging rush","Golden egg guard","Thunderclap","Scramble","Royal peck","False Phoenix","Floor frenzy","Spiral peck","Ricochet rush","Pinball peck"};
-  String[] counters={"Leave the ring or dodge the impact.","Bait the cone, then step aside when it locks.","Step away from the glowing paths.","Move clear of the marked cross.","Get out of the purple ring.","Leave the wide ring or time your dodge.","Dodge the glowing paths. Avoid burning patches.","Dodge the beak. A teammate can help cure poison.","Stay out of reach or dodge the grab.","Step off its path. Bait it into a wall.","Wait for an opening between the golden eggs.","Dodge the first blast, then the wider second pulse.","Move away from the marked crosses.","Don't linger beside the chicken.","Watch the real chicken, not the shadows.","Stay off the next glowing ring.","Move away from the circling beak.","Watch its path after each wall bounce.","Watch the rebound, then dodge the beak."};
-  int i=Math.max(0,Math.min(names.length-1,attack));
-  return (stage==1?"Get ready: ":"Now: ")+names[i]+"\n"+counters[i];
- }
 }
