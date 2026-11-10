@@ -464,9 +464,11 @@ void drawDistrict(unsigned presence) {
     }
     // Per-area district marks (PR #3 districtLook). These replace the
     // old generic dressing (blue strip, canal trace, Kelley marker),
-    // which drew the same landmarks in every area. The Canal marks
-    // overlap the Canal scene inlay at (2.4,-2); that overlap is
-    // flagged, not moved silently (coordinator decision D7).
+    // which drew the same landmarks in every area. The Canal keeps
+    // only its tan south-edge strip here: the two blue canal-trace
+    // marks were removed (D7 resolved) because the Canal scene inlay
+    // now carries the buried canal trace, and the old marks overlapped
+    // it at (0,-2) and (2.4,-2).
     for (int m = 0; m < look.count; m++) {
       const auto& mark = look.marks[static_cast<std::size_t>(m)];
       box(mark.x, mark.y, mark.z, mark.sx, mark.sy, mark.sz, mark.r, mark.g, mark.b);

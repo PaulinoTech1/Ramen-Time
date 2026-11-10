@@ -19,8 +19,11 @@ inline DistrictLook districtLook(AreaId area) {
    break;
   case AreaId::Canal:
    look.groundR=0.24f; look.groundG=0.30f; look.groundB=0.36f; look.facadeR=0.48f;
-   add({0.f,0.008f,0.f, 1.2f,0.008f,5.2f, 0.16f,0.34f,0.55f});
-   add({2.4f,0.03f,0.f, 0.08f,0.02f,5.2f, 0.20f,0.48f,0.63f});
+   // D7 resolved: the two blue canal-trace marks are gone. The re-haul
+   // Canal scene carries the buried canal trace as a blue stone inlay
+   // with granite edges at z=-2; the old marks overlapped it, the slab
+   // interpenetrating it at (0,-2) and the strip crossing over it at
+   // (2.4,-2). Only the tan south-edge strip remains here.
    add({0.f,0.02f,5.2f, 1.1f,0.02f,0.2f, 0.62f,0.48f,0.27f});
    break;
   case AreaId::WorcesterCommon:

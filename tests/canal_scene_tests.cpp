@@ -94,6 +94,18 @@ int main() {
    <<" micros="<<microTris<<" pressure="<<modelTriangleCount(pressure)
    <<" lab="<<modelTriangleCount(lab)<<"\n";
  }
+ // D7: the buried canal trace inlay is present in the scene, a flat blue
+ // stone strip at z=-2. The districtLook blue marks were removed, so
+ // this inlay is now the sole canal trace on the Canal.
+ {
+  bool inlayFound=false;
+  for(const auto& part:scene.parts) {
+   if(std::fabs(part.r-kCanalInlayBlue[0])>0.001f || std::fabs(part.g-kCanalInlayBlue[1])>0.001f || std::fabs(part.b-kCanalInlayBlue[2])>0.001f) continue;
+   const auto b=meshBounds(part.mesh);
+   if(b.maxY<=0.05f && std::fabs((b.minZ+b.maxZ)/2.f-kCanalSceneInlayZ)<0.01f && (b.maxX-b.minX)>6.f) inlayFound=true;
+  }
+  require(inlayFound,"the buried canal trace inlay is present in the Canal scene");
+ }
  // All 8 micro-prop kinds are present as repeats.
  {
   require(kCanalMicroPropKinds.size()==8,"there are 8 micro-prop kinds");

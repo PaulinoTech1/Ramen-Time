@@ -19,10 +19,19 @@ int main() {
   const auto a=districtLook(outdoors[i]),b=districtLook(outdoors[j]);
   require(std::fabs(a.groundR-b.groundR)+std::fabs(a.groundG-b.groundG)+std::fabs(a.groundB-b.groundB)>0.04f,"outdoor districts do not share a ground color");
  }
+ // D7: the buried canal trace now lives in the Canal scene as a blue
+ // stone inlay (flat, z=-2, x -3.5..3.5, y 0.005..0.015; see
+ // canal_scene_tests.cpp), not in the district marks. No Canal mark
+ // may overlap that inlay region.
  const auto canal=districtLook(AreaId::Canal);
- bool blueTrace=false;
- for(int i=0;i<canal.count;i++) { const auto& m=canal.marks[i]; if(m.b>m.r+0.15f && m.sz>4.f && std::fabs(m.x)<0.2f) blueTrace=true; }
- require(blueTrace,"the buried canal trace stays on the Canal");
+ for(int i=0;i<canal.count;i++) {
+  const auto& m=canal.marks[i];
+  const float x0=m.x-m.sx/2.f, x1=m.x+m.sx/2.f;
+  const float y0=m.y-m.sy/2.f, y1=m.y+m.sy/2.f;
+  const float z0=m.z-m.sz/2.f, z1=m.z+m.sz/2.f;
+  const bool hitsInlay=x1>-3.5f && x0<3.5f && y1>0.005f && y0<0.015f && z1>-2.125f && z0<-1.875f;
+  require(!hitsInlay,"no Canal district mark overlaps the scene inlay");
+ }
  const auto common=districtLook(AreaId::WorcesterCommon);
  require(common.groundG>common.groundR && common.groundG>common.groundB,"the Common reads as a green");
  bool commonTrace=false;
