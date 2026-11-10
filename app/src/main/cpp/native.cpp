@@ -179,12 +179,12 @@ template<class Builder> void drawBuilt(Builder make) { const double t=ramen::gfx
 #define drawModel(expression) drawBuilt([&]{ return expression; })
 void contactShadow(float x,float z,float rx,float rz,float opacity=.22f) { flushBoxes(); gpu.shadow(x,z,rx,rz,opacity); legacyState(); }
 void drawEggScatter(float progress) { flushBoxes(); gpu.scatter(progress); legacyState(); }
-void drawPlayer(int index,const ramen::Player& player,int ticks) {
- if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks));return;}
+void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth) {
+ if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth));return;}
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,4> cached;
- auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player);
- if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
+ auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth);
+ if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
  flushBoxes();gpu.cached(entry.model,unsigned(index)+2,entry.revision,player.x,player.z,ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
 }
 // Keys include exactly the inputs used by these visual builders; never save state.
@@ -323,7 +323,7 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
   }
   for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) {
    ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=o.walkers[i].x; actor.z=o.walkers[i].z; actor.facingZ=1.f;
-   drawPlayer(static_cast<int>(i),actor,0);
+   drawPlayer(static_cast<int>(i),actor,0,false); // opening walk: no fight, no health bar
   }
   return;
  }
@@ -344,7 +344,7 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
   const float qx=-1.8f+1.2f*float(i),qz=-2.3f;
   const float x=qx+(ramen::Arena::pad(i)-qx)*retreat,z=qz+(3.5f-qz)*retreat;
   ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=x; actor.z=z; actor.facingZ=1.f;
-  drawPlayer(i,actor,0);
+  drawPlayer(i,actor,0,false); // opening entrance: no fight, no health bar
  }
  if(progress>.33f) {
   const float d=std::min(1.f,(progress-.33f)/.34f),h=5.5f*(1-d)*(1-d);
@@ -556,7 +556,7 @@ void drawDistrict(unsigned presence) {
       ramen::Player actor;
       actor.connected = true; actor.present = true; actor.health = 100;
       actor.x = p.x; actor.z = p.z; actor.facingZ = 1.f;
-      drawPlayer(i, actor, 0);
+      drawPlayer(i, actor, 0, false); // exploration: no fight, no health bar
     }
   }
 }
@@ -661,7 +661,7 @@ void drawRegionalFight() {
  drawEggPiles(1);
  for(int i=0;i<4;++i) {
   const auto& p=ra.players[i]; if(!p.present) continue;
-  drawPlayer(i,p,ra.ticks);
+  drawPlayer(i,p,ra.ticks,true); // regional boss fight: health bar shows
  }
  const float bx=rf.bossX(),bz=rf.bossZ(),bh=rf.bossHeight();
  const int state=rf.bossState();
@@ -794,7 +794,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   box(cx,4.f,-8.f,halfW+1.f,6.f,.1f,.14f,.18f,.26f);
  }
  if(graphicsProbeScene==2) drawMarketHall();
- else if(graphicsProbeScene==4) {drawMarketHall();for(int i=0;i<4;i++) {const auto& p=arena.players[i];contactShadow(p.x,p.z,.48f,.32f);drawPlayer(i,p,arena.ticks);}}
+ else if(graphicsProbeScene==4) {drawMarketHall();for(int i=0;i<4;i++) {const auto& p=arena.players[i];contactShadow(p.x,p.z,.48f,.32f);drawPlayer(i,p,arena.ticks,false);}}
  else if(graphicsProbeScene==10) {drawMarketHall();drawEggScatter(1);}
  else if(session.regionalActive()) drawRegionalFight(); // the regional fight draws its own arena (D3); it takes precedence over the map, fortune, and world
  else if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
@@ -814,7 +814,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   box(ramen::Arena::pad(i),.03f,3.5f,.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
   if(!p.present) continue;
   contactShadow(p.x,p.z,.48f,.32f);
-  drawPlayer(i,p,arena.ticks); // M7: the player model (body, spherical head, feet, egg, status, health, markers)
+  drawPlayer(i,p,arena.ticks,true); // M7: the player model (body, spherical head, feet, egg, status, health, markers); arena is the Golden Chicken fight, so the health bar shows
  }
  const auto& boss=arena.boss;
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
@@ -908,7 +908,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(graphicsProbeScene==1) { // render-only fixture; never steps or saves campaign state
   drawEggScatter(1);
   for(int i=0;i<4;i++) { ramen::Player p; p.present=p.connected=true; p.x=2.f+float(i)*1.4f; p.z=2.f;
-   contactShadow(p.x,p.z,.48f,.32f); drawPlayer(i,p,0); }
+   contactShadow(p.x,p.z,.48f,.32f); drawPlayer(i,p,0,false); }
   ramen::GoldenChicken visual; visual.phase=2; visual.x=6.f; visual.z=0;
   visual.state=ramen::BossState::Execute; visual.attack=ramen::BossAttack::Scream;
   drawModel(ramen::buildChickenModel(visual,600,0));

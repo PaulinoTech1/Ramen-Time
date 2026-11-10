@@ -22,7 +22,7 @@ inline void playerColor(int i,float& r,float& g,float& b) {
  const int k=std::clamp(i,0,3);
  r=colors[k][0]; g=colors[k][1]; b=colors[k][2];
 }
-inline Model buildPlayerModel(int i,const Player& p,int ticks) {
+inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth) {
  Model m;
  float r,g,b; playerColor(i,r,g,b);
  // Per-player secondary (apron) colours, distinct from the body colour
@@ -141,8 +141,12 @@ inline Model buildPlayerModel(int i,const Player& p,int ticks) {
   place(back,.45f,.30f,.16f);
  }
  // Health bar: a dark backdrop plus the fill (red under 35 HP, green otherwise).
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),p.x,1.57f,p.z,0),.12f,.12f,.12f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f*static_cast<float>(p.health)/100.f,.025f,.05f),p.x,1.58f,p.z+.01f,0),p.health<35?1.f:.3f,p.health<35?.3f:.9f,.3f});
+ // Shown only in boss fights; exploration and the opening hide it, so the
+ // figure reads clean outside a fight.
+ if(showHealth) {
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),p.x,1.57f,p.z,0),.12f,.12f,.12f});
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f*static_cast<float>(p.health)/100.f,.025f,.05f),p.x,1.58f,p.z+.01f,0),p.health<35?1.f:.3f,p.health<35?.3f:.9f,.3f});
+ }
  // Number of white markers identifies each player independently of colour.
  for(int n=0;n<=i;n++) m.parts.push_back(ModelPart{transformMesh(boxMesh(.045f,.07f,.045f),p.x+(static_cast<float>(n)-static_cast<float>(i)/2)*.15f,1.85f,p.z,0),1,1,1});
  if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f}); // poison

@@ -3,10 +3,11 @@
 // back item, health bar, identity markers) with walk, idle, charge and
 // dodge poses and facing-dependent geometry. Part layout, living:
 // 0 torso, 1 head, 2 left leg, 3 right leg, 4 held egg, 5 left arm,
-// 6 right arm, 7 apron, 8 face, 9 headwear, 10 back item, 11 health
-// backdrop, 12 health fill, 13.. markers (i+1), then poison, revive,
-// charge, dodge ghost when the state says so. Downed: 5 parts (low
-// body, white cross, two outstretched arms).
+// 6 right arm, 7 apron, 8 face, 9 headwear, 10 back item, then the
+// health backdrop and fill only when showHealth is true (boss fights),
+// then the markers (i+1), then poison, revive, charge, dodge ghost
+// when the state says so. Downed: 5 parts (low body, white cross, two
+// outstretched arms).
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -42,16 +43,16 @@ int whiteMarkersAtHead(const Model& m) {
 int main() {
  // --- Per-player part counts: 13 base parts plus i+1 markers ---
  {
-  require(buildPlayerModel(0,alivePlayer(),0).parts.size()==14,"June has 14 parts (13 base + 1 marker)");
-  require(buildPlayerModel(1,alivePlayer(),0).parts.size()==15,"Theo has 15 parts (13 base + 2 markers)");
-  require(buildPlayerModel(2,alivePlayer(),0).parts.size()==16,"Wren has 16 parts (13 base + 3 markers)");
-  require(buildPlayerModel(3,alivePlayer(),0).parts.size()==17,"Sol has 17 parts (13 base + 4 markers)");
+  require(buildPlayerModel(0,alivePlayer(),0,true).parts.size()==14,"June has 14 parts (13 base + 1 marker)");
+  require(buildPlayerModel(1,alivePlayer(),0,true).parts.size()==15,"Theo has 15 parts (13 base + 2 markers)");
+  require(buildPlayerModel(2,alivePlayer(),0,true).parts.size()==16,"Wren has 16 parts (13 base + 3 markers)");
+  require(buildPlayerModel(3,alivePlayer(),0,true).parts.size()==17,"Sol has 17 parts (13 base + 4 markers)");
  }
  // --- Identity: body colour, apron secondary, headwear, back item, markers ---
  {
   static constexpr float apron[4][3]={{.92f,.94f,.98f},{1.f,.85f,.6f},{.85f,.75f,1.f},{.8f,1.f,.85f}};
   for(int i=0;i<4;i++) {
-   const auto m=buildPlayerModel(i,alivePlayer(),0);
+   const auto m=buildPlayerModel(i,alivePlayer(),0,true);
    float r,g,b; playerColor(i,r,g,b);
    require(m.parts[0].r==r && m.parts[0].g==g && m.parts[0].b==b,"the torso carries the player's colour");
    require(m.parts[1].mesh.vertices.size()==6*8*6,"the head is a sphere, not a box");
@@ -62,20 +63,20 @@ int main() {
    require(whiteMarkersAtHead(m)==i+1,"the white marker count above the head identifies the player");
   }
   // Headwear silhouettes differ per player: June band, Theo cap, Wren hair, Sol bandana.
-  require(buildPlayerModel(0,alivePlayer(),0).parts[9].mesh.vertices.size()==36,"June's headband is one box");
-  require(buildPlayerModel(1,alivePlayer(),0).parts[9].mesh.vertices.size()==180,"Theo's cap is a flattened cylinder plus a brim");
-  require(buildPlayerModel(2,alivePlayer(),0).parts[9].mesh.vertices.size()==288,"Wren's hair is a larger sphere cap");
-  require(buildPlayerModel(3,alivePlayer(),0).parts[9].mesh.vertices.size()==72,"Sol's bandana is a slab plus a knot");
+  require(buildPlayerModel(0,alivePlayer(),0,true).parts[9].mesh.vertices.size()==36,"June's headband is one box");
+  require(buildPlayerModel(1,alivePlayer(),0,true).parts[9].mesh.vertices.size()==180,"Theo's cap is a flattened cylinder plus a brim");
+  require(buildPlayerModel(2,alivePlayer(),0,true).parts[9].mesh.vertices.size()==288,"Wren's hair is a larger sphere cap");
+  require(buildPlayerModel(3,alivePlayer(),0,true).parts[9].mesh.vertices.size()==72,"Sol's bandana is a slab plus a knot");
   // Back items differ per player: June spoon, Theo towel, Wren notebook, Sol ladle.
-  require(buildPlayerModel(0,alivePlayer(),0).parts[10].mesh.vertices.size()==216,"June's tasting spoon is a handle plus a bowl");
-  require(buildPlayerModel(1,alivePlayer(),0).parts[10].mesh.vertices.size()==36,"Theo's towel is one box");
-  require(buildPlayerModel(2,alivePlayer(),0).parts[10].mesh.vertices.size()==36,"Wren's notebook is one box");
-  require(buildPlayerModel(3,alivePlayer(),0).parts[10].mesh.vertices.size()==216,"Sol's ladle is a handle plus a bowl");
-  require(!near(buildPlayerModel(0,alivePlayer(),0).parts[10].r,buildPlayerModel(2,alivePlayer(),0).parts[10].r,0.01f),"the spoon and the notebook differ in colour as well as shape");
+  require(buildPlayerModel(0,alivePlayer(),0,true).parts[10].mesh.vertices.size()==216,"June's tasting spoon is a handle plus a bowl");
+  require(buildPlayerModel(1,alivePlayer(),0,true).parts[10].mesh.vertices.size()==36,"Theo's towel is one box");
+  require(buildPlayerModel(2,alivePlayer(),0,true).parts[10].mesh.vertices.size()==36,"Wren's notebook is one box");
+  require(buildPlayerModel(3,alivePlayer(),0,true).parts[10].mesh.vertices.size()==216,"Sol's ladle is a handle plus a bowl");
+  require(!near(buildPlayerModel(0,alivePlayer(),0,true).parts[10].r,buildPlayerModel(2,alivePlayer(),0,true).parts[10].r,0.01f),"the spoon and the notebook differ in colour as well as shape");
  }
  // --- The held egg sits in front of the player along the facing direction ---
  {
-  const auto m=buildPlayerModel(0,alivePlayer(),0);
+  const auto m=buildPlayerModel(0,alivePlayer(),0,true);
   require(m.parts[4].mesh.vertices.size()==4*6*6,"the held egg is a sphere");
   require(m.parts[4].r==1.f && m.parts[4].g==1.f && m.parts[4].b==1.f,"the held egg is white");
   // Default facing (0,-1): the egg is 0.6 behind in z, at hand height.
@@ -85,7 +86,7 @@ int main() {
  {
   auto idle=alivePlayer(); idle.facingZ=1; // face +z so local +z is world +z
   auto walk=alivePlayer(); walk.facingZ=1; walk.vx=.5f;
-  const auto im=buildPlayerModel(0,idle,5), wm=buildPlayerModel(0,walk,5);
+  const auto im=buildPlayerModel(0,idle,5,true), wm=buildPlayerModel(0,walk,5,true);
   require(im.parts.size()==wm.parts.size(),"walking does not add or remove parts");
   const float bob=.03f*std::sin(5*.3f); // about 0.0299
   const auto il=meshBounds(im.parts[2].mesh), wl=meshBounds(wm.parts[2].mesh);
@@ -97,15 +98,15 @@ int main() {
   const auto ib=meshBounds(im.parts[0].mesh), wb=meshBounds(wm.parts[0].mesh);
   require(near(wb.minY-ib.minY,bob,0.01f),"the torso still bobs while walking");
   // At a zero crossing of the walk phase the walk pose equals the idle pose.
-  const auto still=buildPlayerModel(0,alivePlayer(),0);
+  const auto still=buildPlayerModel(0,alivePlayer(),0,true);
   auto moving=alivePlayer(); moving.vx=.5f;
-  const auto zero=buildPlayerModel(0,moving,0);
+  const auto zero=buildPlayerModel(0,moving,0,true);
   require(near(meshBounds(zero.parts[2].mesh).minZ,meshBounds(still.parts[2].mesh).minZ,0.001f),"at tick 0 the walk swing is zero, so walk equals idle");
  }
  // --- Dodge vs idle: crouch, arms out, legs lunged ---
  {
   auto dodge=alivePlayer(); dodge.facingZ=1; dodge.dodgeTime=5; dodge.dodgeX=1; dodge.dodgeZ=0;
-  const auto im=buildPlayerModel(0,alivePlayer(),0), dm=buildPlayerModel(0,dodge,0);
+  const auto im=buildPlayerModel(0,alivePlayer(),0,true), dm=buildPlayerModel(0,dodge,0,true);
   require(dm.parts.size()==im.parts.size()+1,"dodging adds only the dodge-ghost part");
   const auto it=meshBounds(im.parts[0].mesh), dt=meshBounds(dm.parts[0].mesh);
   require(near(dt.minY-it.minY,-.12f,0.01f),"a dodging torso crouches 0.12 lower");
@@ -118,7 +119,7 @@ int main() {
  // --- Charge vs idle: both arms raise, torso leans forward ---
  {
   auto charge=alivePlayer(); charge.charging=true; charge.chargeTime=.5f; charge.facingX=0; charge.facingZ=1;
-  const auto im=buildPlayerModel(0,alivePlayer(),0), cm=buildPlayerModel(0,charge,0);
+  const auto im=buildPlayerModel(0,alivePlayer(),0,true), cm=buildPlayerModel(0,charge,0,true);
   require(cm.parts.size()==im.parts.size()+1,"charging adds only the charge-progress part");
   const auto ia=meshBounds(im.parts[6].mesh), ca=meshBounds(cm.parts[6].mesh);
   require(near(ca.maxY-ia.maxY,.31f,0.02f),"a charging right arm raises above the idle arm");
@@ -129,7 +130,7 @@ int main() {
  {
   auto north=alivePlayer(); north.facingX=0; north.facingZ=1;
   auto east=alivePlayer(); east.facingX=1; east.facingZ=0;
-  const auto nm=buildPlayerModel(0,north,0), em=buildPlayerModel(0,east,0);
+  const auto nm=buildPlayerModel(0,north,0,true), em=buildPlayerModel(0,east,0,true);
   require(near(centreZ(nm.parts[7].mesh),3.5f+.15f,0.01f) && near(centreX(nm.parts[7].mesh),0.f,0.01f),"facing north, the apron is on the +z side");
   require(near(centreX(em.parts[7].mesh),.15f,0.01f) && near(centreZ(em.parts[7].mesh),3.5f,0.01f),"facing east, the apron rotates to the +x side");
   require(near(centreX(em.parts[4].mesh),.6f) && near(centreZ(em.parts[4].mesh),3.5f),"facing east, the egg is 0.6 to the east");
@@ -137,29 +138,45 @@ int main() {
   require(near(centreX(em.parts[8].mesh),.22f,0.01f),"facing east, the face rotates to the +x side");
  }
  // --- Health bar: backdrop dark, fill red under 35 HP and width-scaled ---
+ // (fight case: showHealth true, the bar is at parts 11 and 12)
  {
-  const auto m=buildPlayerModel(0,alivePlayer(),0);
+  const auto m=buildPlayerModel(0,alivePlayer(),0,true);
   require(m.parts[11].r==.12f && m.parts[11].g==.12f,"the health backdrop is dark");
   auto h=alivePlayer(); h.health=20;
-  const auto hm=buildPlayerModel(0,h,0);
+  const auto hm=buildPlayerModel(0,h,0,true);
   require(near(hm.parts[12].r,1.f),"a low-health player's health fill is red");
   const auto hb=meshBounds(hm.parts[12].mesh);
   require(near(hb.maxX-hb.minX,.38f*.2f*2,0.05f),"the health fill width scales with health");
  }
+ // --- Outside a boss fight the health bar is gone: two fewer parts ---
+ {
+  for(int i=0;i<4;i++) {
+   const auto m=buildPlayerModel(i,alivePlayer(),0,false);
+   require(m.parts.size()==12+i,"without a fight the model is two parts lighter (no health bar)");
+   require(m.parts[11].r==1.f && m.parts[11].g==1.f && m.parts[11].b==1.f,"without a fight the first marker sits at index 11");
+   require(whiteMarkersAtHead(m)==i+1,"the markers still identify the player without the health bar");
+  }
+  const auto m=buildPlayerModel(0,alivePlayer(),0,false);
+  bool hasHealth=false;
+  for(const auto& part:m.parts) if(near(centreY(part.mesh),1.57f,0.01f) || near(centreY(part.mesh),1.58f,0.01f)) hasHealth=true;
+  require(!hasHealth,"no part sits at the health bar height outside a fight");
+  const auto fm=buildPlayerModel(0,alivePlayer(),0,true);
+  require(fm.parts.size()==m.parts.size()+2,"a fight adds exactly the backdrop and the fill");
+ }
  // --- Status parts appear only when the state says so; disconnect dims ---
  {
   auto p=alivePlayer(); p.poisonDoses=2; p.charging=true; p.chargeTime=.5f; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
-  const auto m=buildPlayerModel(0,p,0);
+  const auto m=buildPlayerModel(0,p,0,true);
   require(m.parts.size()==14+3,"poison, charge, and dodge-ghost parts appear when the state says so");
   auto q=alivePlayer(); q.connected=false;
-  const auto dm=buildPlayerModel(0,q,0);
+  const auto dm=buildPlayerModel(0,q,0,true);
   require(near(dm.parts[0].r,.2f*.35f,0.01f),"a disconnected player is dimmed");
   require(near(dm.parts[7].r,.92f*.35f,0.01f),"a disconnected player's apron is dimmed too");
  }
  // --- A downed player is a low body plus a white cross, arms outstretched ---
  {
   auto p=alivePlayer(); p.health=0;
-  const auto m=buildPlayerModel(0,p,0);
+  const auto m=buildPlayerModel(0,p,0,true);
   require(m.parts.size()==5,"a downed player model has 5 parts (body, cross, two arms)");
   require(m.parts[1].r==1.f && m.parts[2].r==1.f,"the downed cross is white");
   require(near(centreY(m.parts[3].mesh),.22f) && near(centreY(m.parts[4].mesh),.22f),"the downed arms lie flat at the sides");
@@ -168,7 +185,7 @@ int main() {
  {
   static constexpr std::size_t baseVerts[4]={1332,1332,1476,1476};
   for(int i=0;i<4;i++) {
-   const auto m=buildPlayerModel(i,alivePlayer(),0);
+   const auto m=buildPlayerModel(i,alivePlayer(),0,true);
    require(meshesValid(m),"every player model part is a valid mesh");
    for(const auto& part:m.parts) require(part.textureSlot==-1,"a player model part stays flat (no texture slot)");
    require(modelVerts(m)==baseVerts[i],"the per-player vertex count matches the budget");
@@ -180,7 +197,7 @@ int main() {
   p.poisonDoses=3; p.reviveTicks=45; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   p.x=0; p.z=0; p.facingX=1; p.facingZ=0;
   std::size_t worst=0;
-  for(int i=0;i<4;i++) worst=std::max(worst,modelVerts(buildPlayerModel(i,p,10)));
+  for(int i=0;i<4;i++) worst=std::max(worst,modelVerts(buildPlayerModel(i,p,10,true)));
   require(worst==1620,"a max-part player model is 1620 vertices");
   const std::size_t worstDynamic=4*worst+36+192;
   require(worstDynamic==6708 && worstDynamic<=8190,"the worst dynamic flush is 6708 vertices, inside scratch");

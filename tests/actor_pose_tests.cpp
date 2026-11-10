@@ -32,8 +32,8 @@ int main() {
     p.dodgeTime = float(state % 4);
     p.dodgeX = .7f;
     p.dodgeZ = -.2f;
-    auto expected = buildPlayerModel(state % 4, p, state * 31),
-         base = buildPlayerModel(state % 4, actorBase(p), 0);
+    auto expected = buildPlayerModel(state % 4, p, state * 31,true),
+         base = buildPlayerModel(state % 4, actorBase(p), 0,true);
     require(expected.parts.size() == base.parts.size());
     for (size_t part = 0; part < base.parts.size(); part++) {
       require(expected.parts[part].r == base.parts[part].r &&
@@ -73,14 +73,15 @@ int main() {
                 std::abs(v.nz - e.nz) < .00001f && v.shade == e.shade);
       }
     }
-    auto key = actorKey(p);
+    auto key = actorKey(p,true);
     p.x += 1;
     p.z -= 2;
     p.vx += .1f;
     p.facingX = -1;
-    require(key == actorKey(p));
+    require(key == actorKey(p,true));
+    require(key != actorKey(p,false)); // the flag alone changes the key, so the cache rebuilds on fight entry/exit
     p.health--;
-    require(key != actorKey(p));
+    require(key != actorKey(p,true));
   }
   std::cout << checks << " actor pose checks passed\n";
 }

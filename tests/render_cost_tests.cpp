@@ -351,11 +351,11 @@ int main() {
  {
   for(int i=0;i<4;i++) {
    Player p; p.connected=true; p.health=100; p.x=0; p.z=0; p.facingX=1;
-   const auto m=buildPlayerModel(i,p,10);
+   const auto m=buildPlayerModel(i,p,10,true);
    for(const auto& part:m.parts) require(part.textureSlot==-1,"a player model part stays flat");
   }
   Player downed; downed.health=0;
-  for(const auto& part:buildPlayerModel(0,downed,10).parts) require(part.textureSlot==-1,"a downed player model part stays flat");
+  for(const auto& part:buildPlayerModel(0,downed,10,true).parts) require(part.textureSlot==-1,"a downed player model part stays flat");
   std::array<float,kMarketHallTiles.size()> dry{}; dry.fill(0);
   for(const auto& part:buildMarketHallModel(0,dry).parts) require(part.textureSlot==-1,"a market hall part stays flat");
   Restaurant r;
@@ -377,7 +377,7 @@ int main() {
   p.x=0; p.z=0; p.facingX=1; p.facingZ=0;
   // w03 (stream 3) snippet 5: max over all four players, not player 3 alone.
   std::size_t maxPlayerVerts=0;
-  for(int i=0;i<4;i++) maxPlayerVerts=std::max(maxPlayerVerts,modelVertexCount(buildPlayerModel(i,p,10)));
+  for(int i=0;i<4;i++) maxPlayerVerts=std::max(maxPlayerVerts,modelVertexCount(buildPlayerModel(i,p,10,true)));
   require(maxPlayerVerts==1620,"a max-part player model is 1620 vertices");
   require(maxPlayerVerts<=kKitScratchVertices,"one player model fits one scratch flush");
   // 4 players + 1 boss box (36 vertices) + rain (192 vertices) per flush.

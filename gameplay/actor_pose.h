@@ -3,8 +3,10 @@
 namespace ramen {
 // Only attributes which change player geometry/materials belong in the key.
 // Position, walk bob and facing are vertex-shader transforms, not cache dirtiness.
-using ActorKey = std::array<float, 9>;
-inline ActorKey actorKey(const Player &p) {
+// showHealth is in the key so the cached model rebuilds when a fight starts
+// or ends: the health bar parts exist only while it is true.
+using ActorKey = std::array<float, 10>;
+inline ActorKey actorKey(const Player &p, bool showHealth) {
   return {p.connected ? 1.f : 0.f,
           float(p.health),
           float(p.poisonDoses),
@@ -13,7 +15,8 @@ inline ActorKey actorKey(const Player &p) {
           p.charging ? p.chargeTime : 0.f,
           p.dodgeTime > 0 ? 1.f : 0.f,
           p.dodgeX,
-          p.dodgeZ};
+          p.dodgeZ,
+          showHealth ? 1.f : 0.f};
 }
 inline Player actorBase(Player p) {
   p.x = p.z = p.vx = p.vz = p.facingX = p.facingZ = 0;
@@ -25,12 +28,14 @@ inline float actorBob(const Player &p, int ticks) {
 // Vertex-shader transform tags, by part index in buildPlayerModel's
 // living layout (0 torso, 1 head, 2 left leg, 3 right leg, 4 held egg,
 // 5 left arm, 6 right arm, 7 apron, 8 face, 9 headwear, 10 back item,
-// 11 health backdrop, 12 health fill, 13.. markers; downed models are
-// all tag 0). Tag 1 bobs and rotates with facing (torso, head, apron,
-// face, headwear, back item); tag 2 is the held egg (facing offset);
-// tags 3/4 swing the legs with/against actor.z; tags 5/6 swing the
-// arms against/with actor.z and bob. Health, markers and status parts
-// are tag 0: they stay readable and never rotate.
+// then the health backdrop and fill only when showHealth is true, then
+// the markers and status parts; downed models are all tag 0). Tag 1
+// bobs and rotates with facing (torso, head, apron, face, headwear,
+// back item); tag 2 is the held egg (facing offset); tags 3/4 swing
+// the legs with/against actor.z; tags 5/6 swing the arms against/with
+// actor.z and bob. Health, markers and status parts are tag 0: they
+// stay readable and never rotate, so the health bar's presence never
+// shifts a tagged part's index.
 inline int actorPartTag(size_t part, bool living) {
   if(!living) return 0;
   switch(part) {
