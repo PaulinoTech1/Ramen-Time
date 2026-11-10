@@ -1,0 +1,222 @@
+// Market interior detail props (Sprint B, visual re-haul, stream c02).
+// Companion to the w07 Market scene shell (gameplay/scenes/market_scene.h,
+// read, not copied): the shell owns the hall, the north Green Street face,
+// the five stall bays, and the counter-top props. This header owns the
+// customer-side interior dressing only. It only ADDS geometry; it never
+// moves gameplay. Frozen Market gameplay (03-scene-contract.md section 1,
+// gameplay/world.h, gameplay/worcester_npcs.h): the counter AABB (blocks
+// |x| < 2.95 at z < -2.9), Golden rematch trigger (-5,-2), Broth Broker
+// trading floor (5,3), Green Hill Park examine (2,0), smiley plaque (0,2),
+// valentine plaque (3,2), NPCs Mara (0,-2), Okafor (3,-2), Abernathy
+// (-4,2), Silas (5,0), Geno (-3,4), the Cook and Mabel at the counter,
+// west gate (-6.5,0), east gate (6.5,0), the 240 eggs, the 5 stalls.
+// The Cook, Mabel, fortune panel, and cat panel have no fixed world
+// trigger coordinates in the headers; they live at the counter (z < -2.9),
+// so every prop here, at z >= -2.9, is clear of them by construction.
+// No cars. No save format change. Graphics only.
+//
+// Reference gap (areas.md section 1): no Market interior photo exists.
+// No CC-licensed interior photo was found on Commons. The design below
+// is built from the Market exterior photos (market-04.jpg, market-05.jpg:
+// curved yellow awning, vegetable illustrations, yellow window trim,
+// gray planters, red flanking awnings), the audit, and the Kuru Kuru
+// stall description in the Instagram Reel (chefs in white coats, broth
+// ladled into paper bowls, toppings, torch-seared slices; social link in
+// manifest.md, not downloaded). The interior is therefore an authored
+// space in the exterior palette, not a photo reconstruction. If a
+// reusable interior photo surfaces, the crate and lantern dressing is
+// the part to re-check first.
+//
+// Placement rules (03-scene-contract.md global rules, and the placement
+// rules in tests/visual_test_util.h, w22 copy, read-only):
+// - Every prop vertex sits at z >= -2.9, clear of the counter zone.
+//   The counter top and front face are w07 territory; nothing here
+//   touches the counter, its top, or the diner row at z -2.3.
+// - Every prop vertex sits at plan distance >= 2.0 from every radius-2
+//   trigger and every NPC talk spot (talk radius 2), and >= 0.3 from
+//   every gate plate. The test asserts this per vertex, not just per
+//   prop center, so a wide prop cannot lean into a trigger ring.
+// - Floor props stay out of the central gate-to-gate lane (z -1.2..1.2
+//   below y 2.3), so the primary walking lane keeps its 2.4 clearance.
+//   Floor props line the counter front (north strip, z about -2.45)
+//   or the south and east edges, where the floor is clear.
+// - Hanging lanterns hang at w07 lantern height (y 3.35, suspension
+//   line to y 4.4, the truss line) above the crate stacks, at plan
+//   positions that also clear every trigger and NPC.
+// - The diner row (buildCounterModel: seated diners at x -1.8, -0.6,
+//   0.6, 1.8, z -2.3) rules out stools at the counter: a stool under a
+//   diner seat would sit inside Mara's and Okafor's talk radii. No
+//   stools are built here.
+// - Stall frames: the five stall fronts themselves are the w07 shell
+//   (fascia bands at z -4.38). These frames stand on the customer side
+//   of the counter as approach arches, because the counter zone plus
+//   the Mara, Okafor, and Golden trigger rings leave no legal floor
+//   for a frame at a stall front itself. Only two approach spots are
+//   clear: (-2.5,-2.45) and (5.7,-2.45).
+// - Menu board: a floor-standing easel, not the counter menu board
+//   (buildCounterModel already has one at (0,2.25,-4.15)). Abstract
+//   pale bars only; no readable real text is rendered anywhere.
+// - Steam wisps are small pale boxes, an abstract steam marker, not
+//   particles: the pipeline has no alpha or particle path for them.
+#pragma once
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include "../mesh.h"
+#include "../material_kit.h"
+namespace ramen {
+// Budget from 03-scene-contract.md section 1: counter props as a second
+// cached model, target under 800 triangles. This combined model is the
+// counter-props companion to the w07 shell, not a second copy of it.
+inline constexpr std::size_t kMarketInteriorBudget=800;
+inline constexpr std::size_t kMarketInteriorMaxParts=48;
+// Market interior palette. The vegetable colours are grounded in
+// market-04.jpg (areas.md section 1: carrots, peppers, eggplant,
+// tomato, radish, beet on the yellow awning). The steam pale is an
+// invented abstract, not a photo colour.
+inline constexpr std::array<float,3> kMarketInteriorCarrot{0.95f,0.55f,0.15f};
+inline constexpr std::array<float,3> kMarketInteriorPepper{0.35f,0.60f,0.25f};
+inline constexpr std::array<float,3> kMarketInteriorEggplant{0.45f,0.30f,0.55f};
+inline constexpr std::array<float,3> kMarketInteriorTomato{0.85f,0.25f,0.15f};
+inline constexpr std::array<float,3> kMarketInteriorSteam{0.88f,0.89f,0.88f};
+// Frozen Market positions, for the placement test (03-scene-contract.md
+// section 1, gameplay/world.h, gameplay/worcester_npcs.h). Radius-2
+// triggers and NPC talk spots (talk radius 2) share one list here
+// because the clearance rule is the same for both.
+inline constexpr std::array<std::array<float,2>,5> kMarketInteriorTriggers{{
+ {{-5.f,-2.f}}, // Golden rematch
+ {{5.f,3.f}}, // Broth Broker trading floor
+ {{2.f,0.f}}, // Green Hill Park examine
+ {{0.f,2.f}}, // smiley plaque
+ {{3.f,2.f}}, // valentine plaque
+}};
+inline constexpr std::array<std::array<float,2>,5> kMarketInteriorNpcTalkSpots{{
+ {{0.f,-2.f}}, // Mara
+ {{3.f,-2.f}}, // Okafor
+ {{-4.f,2.f}}, // Abernathy
+ {{5.f,0.f}}, // Silas
+ {{-3.f,4.f}}, // Geno
+}};
+inline constexpr std::array<std::array<float,2>,2> kMarketInteriorGates{{
+ {{-6.5f,0.f}}, // west gate
+ {{6.5f,0.f}}, // east gate
+}};
+// Plan centres of the seven prop groups in the combined model, for the
+// centre-based clearance check. The steam wisps share the hot crate
+// stack centre, so they add no eighth centre.
+inline constexpr std::array<std::array<float,2>,7> kMarketInteriorPropCentres{{
+ {{-2.5f,-2.45f}}, // stall approach arch A
+ {{5.7f,-2.45f}}, // stall approach arch B
+ {{6.9f,-2.5f}}, // floor menu board easel
+ {{-6.6f,2.5f}}, // produce crate stack, south-west
+ {{7.f,1.5f}}, // hot crate stack, south-east
+ {{-6.6f,2.5f}}, // hanging lantern over the produce stack
+ {{7.f,1.5f}}, // hanging lantern over the hot stack
+}};
+// One stall approach arch: two posts, a crossbar along z, a flat
+// south-facing sign panel hung from the crossbar, two hangers. The
+// panel is a flat colour block; no lettering is rendered. Local space,
+// base at y=0, front toward +z; place with the (x, z) centre.
+// 6 boxes, 72 triangles.
+inline Model buildMarketStallFrame(float x,float z,const std::array<float,3>& signColour) {
+ Model m;
+ kitDetail::Adder add{m};
+ // Posts at z -2.85 and -2.05 relative to the arch centre: the north
+ // post stays clear of z -2.9 (its north face is at z -2.89).
+ add.box(x,0.9f,z-0.4f,0.04f,0.9f,0.04f,kKitMarketWood,kMatWood); // north post
+ add.box(x,0.9f,z+0.4f,0.04f,0.9f,0.04f,kKitMarketWood,kMatWood); // south post
+ add.box(x,1.8f,z,0.04f,0.04f,0.44f,kKitMarketWood,kMatWood); // crossbar
+ add.box(x,1.5f,z,0.25f,0.15f,0.01f,signColour); // sign panel, flat colour
+ add.box(x-0.2f,1.72f,z,0.01f,0.075f,0.01f,kKitSteelBracket,kMatSteel); // hangers
+ add.box(x+0.2f,1.72f,z,0.01f,0.075f,0.01f,kKitSteelBracket,kMatSteel);
+ return m;
+}
+// Produce crate stack: a bottom crate, a smaller top crate, and three
+// vegetable-colour tops on the upper crate (carrot, pepper, tomato).
+// With hot=true the top crate carries a lidded stainless pot instead
+// of the vegetable tops; the steam wisps go above it separately.
+// Cold stack: 5 boxes, 60 triangles. Hot stack: 3 boxes plus a
+// 6-segment pot cylinder, 60 triangles.
+inline Model buildMarketProduceCrates(float x,float z,bool hot) {
+ Model m;
+ kitDetail::Adder add{m};
+ add.box(x,0.175f,z,0.25f,0.175f,0.2f,kKitMarketWood,kMatWood); // bottom crate
+ add.box(x-0.05f,0.5f,z+0.05f,0.22f,0.15f,0.18f,kKitMarketWood,kMatWood); // top crate
+ if(hot) {
+  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.16f,0.22f,6),x-0.05f,0.76f,z+0.05f,0),
+   kKitStainless[0],kKitStainless[1],kKitStainless[2],kMatStainless.rough,kMatStainless.metal,kMatStainless.tex}); // pot
+  add.box(x-0.05f,0.89f,z+0.05f,0.11f,0.02f,0.11f,kKitMarketWood,kMatWood); // lid
+ } else {
+  add.box(x-0.15f,0.69f,z+0.05f,0.06f,0.04f,0.06f,kMarketInteriorCarrot); // carrot tops
+  add.box(x-0.05f,0.69f,z+0.05f,0.06f,0.04f,0.06f,kMarketInteriorPepper); // pepper tops
+  add.box(x+0.05f,0.69f,z+0.05f,0.06f,0.04f,0.06f,kMarketInteriorTomato); // tomato tops
+ }
+ return m;
+}
+// Steam wisps: three small pale boxes rising with slight offsets, an
+// abstract steam marker above the hot crate pot. 3 boxes, 36 triangles.
+inline Model buildMarketSteamWisps(float x,float y,float z) {
+ Model m;
+ kitDetail::Adder add{m};
+ add.box(x,y,z,0.06f,0.09f,0.06f,kMarketInteriorSteam);
+ add.box(x-0.05f,y+0.2f,z+0.05f,0.06f,0.09f,0.06f,kMarketInteriorSteam);
+ add.box(x+0.05f,y+0.4f,z-0.05f,0.06f,0.09f,0.06f,kMarketInteriorSteam);
+ return m;
+}
+// Floor-standing menu board easel: dark board, three abstract pale
+// bars on its south face, two legs, a base bar. No readable real text.
+// 7 boxes, 84 triangles.
+inline Model buildMarketMenuBoard(float x,float z) {
+ Model m;
+ kitDetail::Adder add{m};
+ add.box(x,0.85f,z,0.45f,0.5f,0.02f,kKitMenuBoard); // board
+ add.box(x,1.1f,z+0.035f,0.3f,0.03f,0.0075f,kKitHistoryPanel); // pale bars
+ add.box(x,0.85f,z+0.035f,0.25f,0.03f,0.0075f,kKitHistoryPanel);
+ add.box(x,0.6f,z+0.035f,0.2f,0.03f,0.0075f,kKitHistoryPanel);
+ add.box(x-0.35f,0.45f,z-0.05f,0.03f,0.45f,0.03f,kKitMarketWood,kMatWood); // legs
+ add.box(x+0.35f,0.45f,z-0.05f,0.03f,0.45f,0.03f,kKitMarketWood,kMatWood);
+ add.box(x,0.025f,z,0.4f,0.025f,0.075f,kKitMarketWood,kMatWood); // base bar
+ return m;
+}
+// Hanging lantern over a crate stack: the kit warm lantern (housing,
+// warm core, suspension line) at w07 lantern height, so the line
+// reaches the truss line at y 4.4. 3 boxes, 36 triangles.
+inline Model buildMarketHangingLantern(float x,float z) {
+ return transformModel(buildWarmLantern(),x,3.35f,z,0.f);
+}
+// Customer-side counter dressing: the two stall approach arches and
+// the floor menu board easel. This is the dressing that can legally
+// exist on the customer side of the counter: the counter top, the
+// counter front face, and the diner row are w07 and base geometry, and
+// the Mara, Okafor, and Golden rings leave no other floor for it.
+// 19 parts, 228 triangles.
+inline Model buildMarketCounterDressing() {
+ Model m;
+ auto addModel=[&](const Model& part) {
+  for(const auto& p:part.parts) m.parts.push_back(p);
+ };
+ addModel(buildMarketStallFrame(-2.5f,-2.45f,kKitMarketYellow)); // arch A, yellow
+ addModel(buildMarketStallFrame(5.7f,-2.45f,kKitMarketRedAwning)); // arch B, red
+ addModel(buildMarketMenuBoard(6.9f,-2.5f));
+ return m;
+}
+// Combined Market interior detail props as one cached static model:
+// counter dressing, two crate stacks, steam wisps above the hot pot,
+// and two hanging lanterns over the stacks. 37 parts, 456 triangles,
+// under the 800 counter-props budget. Merge into the counter-props
+// cache slot beside the w07 counter props model (see the wiring
+// snippet in the test report); it does not replace it.
+inline Model buildMarketInteriorModel() {
+ Model m;
+ auto addModel=[&](const Model& part) {
+  for(const auto& p:part.parts) m.parts.push_back(p);
+ };
+ addModel(buildMarketCounterDressing());
+ addModel(buildMarketProduceCrates(-6.6f,2.5f,false)); // produce stack, south-west
+ addModel(buildMarketProduceCrates(7.f,1.5f,true)); // hot stack, south-east
+ addModel(buildMarketSteamWisps(7.f,1.05f,1.5f)); // steam above the hot pot
+ addModel(buildMarketHangingLantern(-6.6f,2.5f));
+ addModel(buildMarketHangingLantern(7.f,1.5f));
+ return m;
+}
+} // namespace ramen

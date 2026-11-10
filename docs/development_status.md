@@ -164,3 +164,45 @@ Full regression 51/51 green, HOST_BENCH_CHECKSUM=2740. See docs/qte_system.md fo
 - M18: BLOCKED. Susano cinematic defs need the Susano boss stages, which do not exist yet (the Susano roadmap's stage work, M7+, is the hourly cron's line). The framework is ready (5-prompt sequences proven by qte_tests; validation accepts any boss registry id including susano_chicken). When the stages land, M18 is data, not a new runner.
 - M19: device work, Boss's hand (Windows build, Pixel install, save tests A-F).
 - M20: final regression + report DONE. Final regression 61/61 green, checksum 2740. Report: docs/cinematic-final-report.md. The buildable Cinematic work (M1-M17) is complete; M18 is blocked and M19 is Boss's hand. All JNI/Java and GL renderer wiring UNVERIFIED on device.
+
+## Visual re-haul (2026-11-10, in progress, host only, no device work)
+
+Graphics-only scope: no gameplay changes, no sprinting, movement stays walking + dodging, fixed oblique vantage point untouched. Target is stylized but faithful Worcester, correct layout/shapes/palettes/landmarks over photoreal detail. Work runs under the 25-stream schedule until 18:00 EST 2026-11-10; integration is the coordinator's stream 25. Nothing in this section has been on a device; all new visual work is IMPLEMENTED_UNVERIFIED for device.
+
+Delivered by streams 3-24 (per the coordinator log, ~/workspace/ramen-time-workers/coordinator-log.md; files live in worker copies until integration):
+
+- Boss models, all 17 regional + pig bosses: group A (Kettle Warden, Census Hen, Glassbeak, Rail Conductor, Brine Matriarch; 468 checks), group B (Chalk Comb, Lattice Bantam, Blizzard Broody, Orchard Hen, Chimney Rooster; 521 checks), group C (Bellringer, Archivist Chick, Broth Broker, Lantern Fowl, Chashu Emperor, Tonkotsu Titan, Truffle Tyrant; 130 checks). See docs/boss_catalog.md. Golden Chicken keeps its M8 model; Susano still draws the generic box. One merged drawRegionalFight dispatch landed at checkpoint 1 (17 encounters, single drewModel flag, single fallback box).
+- Player models: buildPlayerModel rewritten with articulated walk/idle/dodge/charge poses, per-player secondary apron colours, facing rotation, dodge crouch, and charge lean; 144 checks. No native.cpp wiring is needed (buildPlayerModel is already called). Requires the upgraded ModelPart from the in-flight renderer work.
+- Area scenes: Canal 3368/3500 tris (1909 checks), Portland Street 2136/3000 (529), Quinsigamond Lake 1120/2300 (1521), Southbridge Street 1108/3000 (677), Norwich Street 1800/2000 (135), Market shell 1296 + props 480 (159), Kelley Square 2576 tris (932), Common 3072 combined (2549), Technocopia (429). All 8 outdoor areas are covered by scenes or vistas; Technocopia interiors get no pedestrians.
+- Vistas: 6 distant markers (Bancroft Tower, Mechanics Hall, Union Station, Elm Park, Green Hill Park, AAS), 1008 tris total, 421 checks in the worker copy. Checkpoint 2 e01 dedupe removed Union Station from the integrated tree: 5 markers, 864 tris, 346 checks.
+- Atmosphere: time-of-day tint (9 keyframes), wet sheen, rain params, fog, contrast; 9339 checks. Telegraph rings stay untinted by design. Checkpoint 3 decision: the shader patch is UNLANDED pending stream 1 review, so atmosphere lands as header plus tests plus registration only, with no gfx.h, game.vert, or native.cpp wiring; the computation runs in host tests but has no visual effect yet.
+- Pedestrians: cap 4 per outdoor area, 8 distinct looks, deterministic from (area, day), transient, never saved; 720354 checks including a 2000-tick clearance sweep in all 8 outdoor areas. Checkpoint 3 landed the session.h wiring (fields plus step after npcs.step, no save-format change) and the native.cpp draw before the player-walker loop, plus CMake, ps1, and run-pedestrians.cmd registration.
+- Street kit: 15 builders (lanterns, awnings, blade/wall signs, benches, planters, crosswalks, bollards, utility pole base), 485 checks.
+- Polish kit: Market stall framing, wood slats, brass trim, lantern cap, tile seams, contact-shadow discs; 2088/2200 tris, 839 checks. Shadow discs are very dark flat cylinders, not true translucent discs (ModelPart carries RGB only, no alpha). Checkpoint 3 decision D4: ALL polish merged, overrun accepted (4068 tris vs the 2500 planning target).
+- Visual test utils: header-only helpers plus 51 checks; docs/visual-test-matrix.md records 18 visual suites (some names are proposals).
+- Render-cost harness: extended with a scene/model section, 2844 to 3152 checks (+308) after the d03 3-way merge landed at checkpoint 2. Per-slot budgets 23, per-area caps 10 (sum 30500, total binds at 25000); synthetic area total 23988 under 25000. Cache slots 6/6 occupied. Docs: docs/visual/render-budgets.md (PERF-01..20).
+- Visual QA evidence: docs/qa/visual-rehaul-qa.md, 744 lines, per-area before/after notes, QA matrix Pass/Fail blank (NOT RUN), 20 PERF checkpoints all IMPLEMENTED_UNVERIFIED.
+
+Test gate change: base is 142 ctest suites; the re-haul adds 19 new suites plus 4 backfill suites (b03 area_dialogue,
+b02 susano_cinematics, c02 market_interior, d06 area_dialogue_more), so the expected gate total after integration is 165.
+(Corrected 2026-11-10 by d02: b11 stated 15 suites and 157 because it read the coordinator log before w03, w09, w10, and
+w14 were logged. Corrected again 2026-11-10 at checkpoint 3 by g05: an earlier 166 figure counted c03 street_connectivity
+as new, but it was already on main 10db7c0f, byte-identical to the c03 copy, so it is part of the base 142.) New checks
+total: 748,163. Checkpoint 1 ran 9/9 targeted ctest PASS and checkpoint 2 ran 14/14 PASS on the integrated tree; the
+checkpoint 3 targeted regression was still running when the coordinator log was last read, and no full regression has run
+yet. Registrations and wiring landed per checkpoints 1 to 3 (drawRegionalFight dispatch, area-scene dispatcher,
+pedestrian and polish wiring); atmosphere is the exception, landing as header plus tests plus registration only with
+its shader patch unlanded.
+
+Open decisions and conflicts (coordinator's call, not resolved here):
+
+- Market hall budget: resolved at checkpoint 3, decision D4: overrun accepted, ALL polish merged (4068 tris vs the 2500
+hall+stalls planning target; the drop tile-seams-plus-shadow-discs option reaches only 3600, still over by 1100).
+- Cache-slot scheme: the checkpoint 2 dispatcher settles the slot-0 mechanics; the facade-swap policy stays OPEN per the
+scene contract. material_kit.h states the facade swap as decided; the render-cost harness treats it OPEN.
+- Lake-first drawDistrict ordering, Southbridge gate, Norwich variant: resolved at checkpoint 2. Lake-first landed as the
+empty branch in the merged dispatch (C8); Southbridge got the uniform graphicsMode>=2 fallback (C5); Norwich got the
+coordinator-written cached variant (C6) and its south-wall facade exemption is confirmed.
+- Canal lock count, 48 vs 49, still open; the Canal scene asserts no lock count either way.
+- Render-cost tests file: resolved at checkpoint 2. The d03 3-way merge landed (renderer kit, w21 scene section, w03 maxPlayer); render_cost is now 3152 checks.
+- docs/visual/material-kit.md:192 still says render-cost has 2844 checks; it is now 3152. Update at integration.

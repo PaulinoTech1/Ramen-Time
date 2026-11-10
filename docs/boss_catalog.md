@@ -1522,6 +1522,42 @@ A truffle baron judging every bowl by aroma alone. Approach walk
   banner fade with the achievement kept, wipe awards nothing, retry
   victory unlocks). Regression 84/84 green, HOST_BENCH_CHECKSUM=2739.
 
+## Visual re-haul: boss models (2026-11-10, IMPLEMENTED_UNVERIFIED)
+
+New in the 2026-11-10 visual re-haul. All 14 regional chickens and all 3
+pigs now have authored models. Before this work 18 of 19 bosses drew the
+same amber/red box and only the Golden Chicken had a real model (see the
+Sprint A audit in ~/workspace/ramen-time-visual-rehaul/). The Golden
+Chicken keeps its existing M8 model (gameplay/models.h buildChickenModel).
+Susano has no new model and still draws the generic box.
+
+- Group A, gameplay/bosses/regional_models_a.h,
+  tests/boss_models_a_tests.cpp, 468 checks, ctest boss_models_a, runner
+  boss-models-a. Part budget 28 per model. Kettle Warden 24 parts, Census
+  Hen 26, Glassbeak 22, Rail Conductor 25, Brine Matriarch 27. Each has
+  head/eyes/beak/feet plus a telegraph wind-up pose and distinct signature
+  colors.
+- Group B, gameplay/bosses/regional_models_b.h,
+  tests/boss_models_b_tests.cpp, 521 checks, ctest boss_models_b_tests,
+  runner boss-models-b. Part budget 24 per model. Chalk Comb 21, Lattice
+  Bantam 23, Blizzard Broody 19, Orchard Hen 20, Chimney Rooster 22. Each
+  has head/beak/eyes/crest/wings/telegraph wind-up/tail/legs/signature
+  props.
+- Group C, gameplay/bosses/regional_models_c.h,
+  tests/boss_models_c_tests.cpp, 130 checks, ctest boss_models_c, runner
+  boss-models-c. Part budget 24 parts / 2000 tris per model. Bellringer
+  12, Archivist Chick 14, Broth Broker 13, Lantern Fowl 12, Chashu
+  Emperor 21, Tonkotsu Titan 16, Truffle Tyrant 14. Telegraph poses: bell
+  swings, Lantern Fowl pupil widens 0.09 to 0.16.
+
+Wiring: one merged drawRegionalFight dispatch chain (std::get_if per
+encounter type, single drewModel flag, single fallback box) is specified
+as a snippet, but it landed at checkpoint 1 and is compiled in native.cpp. The fallback
+box stays for any encounter the dispatch does not cover (Golden Chicken and Susano keep the box). All three suites
+passed as targeted host g++ builds (clean under -Wall -Wextra; group B
+also -Werror). No device check: telegraph readability, occlusion, and
+frame cost on the Pixel are unverified. Total new boss-model checks: 1119.
+
 ## Not yet built
 
 Full campaign regression, Android optimization.

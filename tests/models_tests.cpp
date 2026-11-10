@@ -30,26 +30,28 @@ int main() {
  // --- An alive player model: body, spherical head, feet, egg, health, markers ---
  {
   const auto m=buildPlayerModel(0,alivePlayer(),0);
-  // jacket, head, 2 shoes, egg, health bar, 1 marker, apron, 2 arms, 2 eyes, toque = 14.
-  require(m.parts.size()==14,"player 0 wears a jacket, apron, arms, eyes and a toque");
-  require(m.parts[0].r==.2f && near(m.parts[0].g,.68f),"the jacket carries the player's colour");
+  // torso, head, 2 legs, egg, 2 arms, apron, face, headwear, back item, health backdrop, health fill, 1 marker = 14 parts.
+  require(m.parts.size()==14,"player 0's model has 14 parts (torso, head, legs, egg, arms, apron, face, headwear, back item, health bar, marker)");
+  require(m.parts[0].r==.2f && near(m.parts[0].g,.68f),"the body carries the player's colour");
   require(m.parts[1].mesh.vertices.size()==6*8*6,"the head is a sphere, not a box");
-  require(near(m.parts[1].r,.93f) && near(m.parts[1].g,.78f),"the head is a warm printed skin tone");
+  require(m.parts[1].r==.85f && near(m.parts[1].g,.72f),"the head is skin-toned");
   require(m.parts[4].r>.9f,"the held egg stays the fifth part so facing can place it");
   const auto b=modelBounds(m);
-  require(b.minX<-.2f && b.maxX>.2f && std::fabs(b.minX+b.maxX)<.08f,"the cook is centred");
-  const auto theo=buildPlayerModel(1,alivePlayer(),0);
-  require(theo.parts.size()==15 && theo.parts.back().r>.8f && theo.parts.back().g<.3f,"Theo wears a flat red cap and two markers");
-  const auto wren=buildPlayerModel(2,alivePlayer(),0);
-  require(wren.parts.size()==17 && near(wren.parts.back().b,.42f),"Wren's hair is two buns");
-  const auto sol=buildPlayerModel(3,alivePlayer(),0);
-  require(sol.parts.size()==17 && sol.parts.back().g>.4f && sol.parts.back().r<.25f,"Sol keeps four markers and a green bowl cut");
+  require(near(b.minX,-.38f,0.05f) && near(b.maxX,.38f,0.05f),"the player model is centred on the player (the health bar sets the x extent)");
+  // Player 3 has 4 markers (i+1), so 17 parts.
+  require(buildPlayerModel(3,alivePlayer(),0).parts.size()==17,"player 3's model has 4 number markers");
+  // Players 1 and 2: the same 14-part model plus one marker each per extra index.
+  // (Re-haul headwear replaces the PR #3 hats: Theo cap, Wren hair, Sol bandana.)
+  require(buildPlayerModel(1,alivePlayer(),0).parts.size()==15,"player 1's model has 15 parts (14 + 1 extra marker)");
+  require(buildPlayerModel(2,alivePlayer(),0).parts.size()==16,"player 2's model has 16 parts (14 + 2 extra markers)");
+  require(buildPlayerModel(2,alivePlayer(),0).parts[9].mesh.vertices.size()==6*8*6,"Wren's hair is a sphere");
+
  }
  // --- A downed player is a low body plus a white cross ---
  {
   auto p=alivePlayer(); p.health=0;
   const auto m=buildPlayerModel(0,p,0);
-  require(m.parts.size()==3,"a downed player model has 3 parts (body + cross)");
+  require(m.parts.size()==5,"a downed player model has 5 parts (body + cross + two arms)");
   require(m.parts[1].r==1.f && m.parts[2].r==1.f,"the downed cross is white");
  }
  // --- Status parts appear only when the state says so ---
@@ -62,9 +64,9 @@ int main() {
   require(near(dm.parts[0].r,.2f*.35f,0.01f),"a disconnected player is dimmed");
   auto h=alivePlayer(); h.health=20;
   const auto hm=buildPlayerModel(0,h,0);
-  require(near(hm.parts[6].r,1.f),"a low-health player's health fill is red");
-  // The health fill narrows with health (part 6 is the fill).
-  const auto hb=meshBounds(hm.parts[6].mesh);
+  require(near(hm.parts[12].r,1.f),"a low-health player's health fill is red");
+  // The health fill narrows with health (part 12 is the fill).
+  const auto hb=meshBounds(hm.parts[12].mesh);
   require(near(hb.maxX-hb.minX,.38f*.2f*2,0.05f),"the health fill width scales with health");
  }
  // --- The walk bob moves the body while the player moves ---

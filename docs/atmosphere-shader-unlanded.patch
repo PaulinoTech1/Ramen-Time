@@ -1,0 +1,109 @@
+UNLANDED PATCH, NOT APPLIED. DO NOT APPLY WITHOUT STREAM 1 (SHADERS) REVIEW.
+File: docs/atmosphere-shader-unlanded.patch (worker w20 copy only)
+Purpose: consume the C++ outputs of gameplay/atmosphere.h in the shaders.
+Status: proposal for the coordinator and stream 1. No shader file in this
+copy was edited. Stream 1 owns game.vert, game.frag, and the GLES shader
+string in app/src/main/cpp/gfx.h; only stream 1 applies any of this, and
+only after reviewing the uniform plumbing below.
+
+What the patch does, in one paragraph:
+- Adds three uniforms to the lit model path only: atmosphereTint (vec3),
+  atmosphereBrightness (float), fogColour (vec3). The vertex shader
+  multiplies litColor by tint times brightness, then mixes litColor
+  toward fogColour by the distance fog factor from gameplay/atmosphere.h
+  (0 below 8 world units from the camera pan, rising to 0.35 at 20).
+- The legacy box/telegraph/rain path (mode 0 in game.vert, the
+  submitLegacy path in gfx.h) is deliberately UNCHANGED and untinted:
+  boss telegraph rings keep their full amber/red colour, which is what
+  keeps their contrast above the floor at night (see atmosphere.h,
+  telegraphContrast). Contact-shadow discs (mode 2 / shadow branch)
+  are also unchanged.
+- Wet sheen needs NO shader change: the caller lowers the part
+  roughness CPU-side with ramen::wetRoughness(base, sheen) when it
+  builds LitVertex values, and the existing PBR-lite specular term
+  does the rest. Rain needs NO shader change: streak count, length,
+  brightness, and colour already come from ramen::rainParams and
+  ramen::rainBatch.
+
+Wiring the uniforms (native.cpp, coordinator to apply; snippet is in
+the w20 report, not in this patch):
+- Once per frame, after gpu.indoor is set: compute
+  ramen::computeAtmosphere(session.clock, session.weather,
+  session.world.area) and pass frame.time.tint, frame.time.brightness,
+  and frame.fogCol to the new uniforms through GpuScene::uniforms().
+- Fog distance uses the camera pan already in the cam uniform
+  (cam.xy), so no new per-vertex data is needed.
+- Cost: three uniforms per frame, no new pass, no new texture, no
+  per-frame rebuilt geometry, no full-screen pass.
+
+--- a/app/src/main/cpp/gfx.h
++++ b/app/src/main/cpp/gfx.h
+@@ Locations struct: add the atmosphere uniforms next to indoor/shadow.
+- struct Locations { GLint cam,projection,indoor,shadow,actor,facing,atlas,texturesOn; };
++ struct Locations { GLint cam,projection,indoor,shadow,actor,facing,atlas,texturesOn,atmosphereTint,atmosphereBrightness,fogColour; };
+@@ Vertex shader string, after the rim term and before the PBR-lite block:
+  float rim=1.-max(0.,dot(normal,normalize(vec3(0.,.6,.8))));
+  light+=vec3(.035,.045,.065)*rim*rim;
++ // Atmosphere (stream 20, unlanded): time-of-day tint and distance
++ // fog, lit model path only. Legacy boxes, telegraph rings, rain,
++ // and contact shadows never reach this code.
++ // Uniforms: atmosphereTint (vec3), atmosphereBrightness (float),
++ // fogColour (vec3). Values come from ramen::computeAtmosphere().
+@@ Vertex shader string, after litColor is computed, before the shadow branch:
+  litColor=(diffuse*ao+specular)*materialShade;
++ litColor*=atmosphereTint*atmosphereBrightness;
++ float fogDist=length(pos.xz-cam.xy);
++ float fogF=clamp((fogDist-8.)/12.,0.,1.)*.35;
++ litColor=mix(litColor,fogColour,fogF);
+  floorMask=step(.9,normal.y)*step(-.05,pos.y)*step(pos.y,.06);
+  alpha=1.;
+  if(shadow>.5) { litColor=vec3(.045,.035,.03); alpha=shade; floorMask=0.; }
+@@ GpuScene::uniforms(): fetch and set the new uniforms.
+   glUniform1f(loc.indoor,indoor?1.f:0.f);
+   glUniform1f(loc.shadow,shadow?1.f:0.f);
++  // Atmosphere uniforms are set by native.cpp per frame from
++  // ramen::computeAtmosphere(); defaults below are the neutral
++  // midday values so an unset uniform changes nothing.
++  // (Coordinator: replace these defaults with the per-frame values.)
++  if(loc.atmosphereTint>=0) glUniform3f(loc.atmosphereTint,1.f,1.f,1.f);
++  if(loc.atmosphereBrightness>=0) glUniform1f(loc.atmosphereBrightness,1.f);
++  if(loc.fogColour>=0) glUniform3f(loc.fogColour,.55f,.60f,.68f);
+
+--- a/app/src/main/cpp/game.vert
++++ b/app/src/main/cpp/game.vert
+@@ NOTE FOR STREAM 1: the Vulkan path carries camera data in the
+@@ Camera push constant (cam, projection, options). Adding three
+@@ uniforms here needs matching push-constant plumbing in vk_game.cpp,
+@@ which this patch does NOT attempt: stream 1 decides whether the
+@@ tint/fog ride in the existing push constant or in a new one. The
+@@ GLSL change below is the same lit-path-only change as in gfx.h.
+@@ After the rim term, before the PBR-lite block:
+  float rim=1.-max(0.,dot(normal,normalize(vec3(0.,.6,.8))));
+  light+=vec3(.035,.045,.065)*rim*rim;
++ // Atmosphere (stream 20, unlanded): see gfx.h hunk above. Applies
++ // only in the lit model path; mode 0 (legacy boxes, telegraphs,
++ // rain) returns before this point and mode 2 (contact shadows)
++ // overrides litColor after it, so both stay untinted.
+@@ After litColor is computed, before floorMask:
+  litColor=(diffuse*ao+specular)*shade;
++ litColor*=atmosphereTint*atmosphereBrightness;
++ float fogDist=length(pos.xz-u.cam.xy);
++ float fogF=clamp((fogDist-8.)/12.,0.,1.)*.35;
++ litColor=mix(litColor,fogColour,fogF);
+  floorMask=step(.9,normal.y)*step(-.05,pos.y)*step(pos.y,.06);
+
+--- a/app/src/main/cpp/game.frag
++++ b/app/src/main/cpp/game.frag
+@@ No change. Tint and fog are applied in the vertex shader; the
+@@ fragment shader keeps its atlas sampling and tile grout behaviour.
+@@ (No hunk. Listed here so the review can confirm the omission is
+@@ deliberate, not a missed file.)
+
+--- Verification still owed (not done by w20, no device here):
+- Pixel check that noon, dusk, and night frames keep amber/red
+  telegraph rings and HUD text readable in every area, in clear and
+  in rain, from the fixed oblique camera.
+- Pixel check that interiors (Market hall, Technocopia lobby and
+  floor 6) show no rain, puddles, or wet sheen under rain outside.
+- Confirm the three new uniforms cost nothing measurable: they are
+  per-frame uniforms, not per-vertex work, and add no draw call.

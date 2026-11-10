@@ -6,11 +6,15 @@
 // kBossDefs). The runner is QteSequence (gameplay/qte.h); this file only
 // defines WHAT plays, never how input resolves.
 // Only the Golden Chicken's three cinematics and the six regional-boss
-// intros are runnable today. Susano cinematics are NOT in the registry:
-// the directive orders them only when the corresponding boss stages exist
-// (M18), and no Susano stage exists yet. The framework already supports
-// five-prompt sequences (proven by qte_tests), so the five Susano stages
-// need data, not a new runner, when they arrive.
+// intros are runnable today. The Susano cinematics (M18) are registry
+// DATA ONLY: the Susano fight exists (M13), so the registry gains its
+// entrance, its four stage-transition beats, and its defeat beat, but no
+// Session code triggers them yet. The entrance carries the pre-wiring id
+// "susano_entrance" (not "susano_chicken_intro") so regionalIntroDef
+// keeps returning null and the fight still starts directly; the wiring
+// milestone renames it and updates the Susano suites. The framework
+// already supports five-prompt sequences (proven by qte_tests), so the
+// five Susano stages need data, not a new runner.
 #pragma once
 #include <array>
 #include <cstdio>
@@ -55,7 +59,7 @@ inline int cameraTimelineTotalTicks(const CameraTimeline& tl) {
 struct CinematicDef {
  const char* id;
  const char* bossId; // a stable boss id from the boss registry (e.g. "golden_chicken", "kettle_warden")
- const char* trigger; // "opening_entrance", "phase_1_to_2", "phase_2_to_3", "regional_entrance"
+ const char* trigger; // "opening_entrance", "phase_1_to_2", "phase_2_to_3", "phase_3_to_4", "phase_4_to_5", "regional_entrance", "defeat"
  const char* cameraTimeline;
  QtePrompt prompts[5]{}; // plain C array: the boss registry's table pattern
  int promptCount{};
@@ -64,16 +68,18 @@ struct CinematicDef {
  const char* completionEvent;
  bool lethalOnFailure{}; // failure can kill (false for the tutorial Fourth Egg and for regional intros)
 };
-// Camera timelines for the Golden Chicken cinematics and the shared
-// regional-boss intro reveal. Poses are relative to the arena: the boss
-// starts at (0,-2), players south.
-inline constexpr std::array<CameraTimeline,4> kCameraTimelines{{
+// Camera timelines for the Golden Chicken cinematics, the shared
+// regional-boss intro reveal, and the Susano cinematics (M18). Poses are
+// relative to the arena: the boss starts at (0,-2), players south.
+inline constexpr std::array<CameraTimeline,6> kCameraTimelines{{
  {"fourth_egg_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{0,5,6,0,1,-2,1.4f},60},{CameraPose{0,6,9,0,0,-1,1.1f},60}},3},
  {"phoenix_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{6,4,4,0,1,-2,1.3f},60},{CameraPose{-6,4,4,0,1,-2,1.3f},60},{CameraPose{0,8,12,0,0,0,1},60}},4},
  {"poltriumph_rebound",{{CameraPose{0,8,12,0,0,0,1},45},{CameraPose{0,3,2,0,2,-2,1.6f},45},{CameraPose{0,8,12,0,0,0,1},45}},3},
  {"regional_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{0,5,6,0,1,-2,1.4f},60},{CameraPose{0,6,9,0,0,-1,1.1f},60}},3},
+ {"susano_reveal",{{CameraPose{0,8,12,0,0,0,1},60},{CameraPose{0,4,5,0,1,-2,1.5f},60},{CameraPose{6,5,5,0,1,-2,1.3f},60},{CameraPose{0,8,12,0,0,0,1},60}},4},
+ {"susano_fifth_bowl",{{CameraPose{0,5,6,0,1,-2,1.4f},60},{CameraPose{0,8,12,0,0,0,1},90},{CameraPose{0,12,16,0,0,-2,0.9f},90}},3},
 }};
-inline constexpr std::array<CinematicDef,21> kCinematicDefs{{
+inline constexpr std::array<CinematicDef,27> kCinematicDefs{{
  // THE FOURTH EGG (Section 6): the opening entrance. Every present
  // player dodges independently; failure is 20 damage, never lethal (the
  // tutorial rule). Window 60 ticks (1.0 s, Standard).
@@ -163,14 +169,61 @@ inline constexpr std::array<CinematicDef,21> kCinematicDefs{{
  {"golden_chicken_intro","golden_chicken","regional_entrance","regional_reveal",
   {{QteAction::Dodge,-1,60,0,false}},1,
   "golden_chicken_escape","golden_chicken_strike","begin_golden_chicken_combat",false},
+ // SUSANO CINEMATICS (M18): the secret superboss fight exists (M13),
+ // so the registry gains its entrance, its four stage-transition beats,
+ // and its defeat beat. All six are DATA ONLY: no Session code triggers
+ // them yet. The entrance carries the pre-wiring id "susano_entrance"
+ // (not "susano_chicken_intro") so regionalIntroDef keeps returning
+ // null and the fight still starts directly; the wiring milestone
+ // renames it to susano_chicken_intro and updates the Susano suites.
+ // The four transition beats and the defeat beat have no Session lookup
+ // at all. Transitions mirror the Golden Chicken phase pattern (the
+ // Phoenix two-prompt shape, the Poltriumph targeted + rescue shape);
+ // windows stay in the 39..120 tick legal band and tighten as the
+ // stages escalate. Stage names are the registry names in
+ // gameplay/bosses/susano_chicken.h.
+ // The entrance: a group Dodge, 60 ticks, Standard, never lethal (the
+ // tutorial rule, same as every other regional intro).
+ {"susano_entrance","susano_chicken","regional_entrance","susano_reveal",
+  {{QteAction::Dodge,-1,60,0,false}},1,
+  "susano_entrance_escape","susano_entrance_strike","begin_susano_chicken_combat",false},
+ // Stage 1 -> 2, The Skeletal Oath -> The Armored Court.
+ {"susano_oath_to_court","susano_chicken","phase_1_to_2","susano_reveal",
+  {{QteAction::Dodge,-1,72,0,false},{QteAction::Confirm,-1,57,0,false}},2,
+  "susano_oath_escape","susano_oath_strike","begin_armored_court_combat",true},
+ // Stage 2 -> 3, The Armored Court -> The Examiner. The Armored Court
+ // grabs: the first prompt targets the grabbed player at runtime, and
+ // a second present player may rescue with a 45-tick Confirm (M4).
+ {"susano_court_to_examiner","susano_chicken","phase_2_to_3","susano_reveal",
+  {{QteAction::Dodge,-1,60,0,true},{QteAction::Confirm,-1,45,0,false,true}},2,
+  "susano_court_escape","susano_court_strike","begin_examiner_combat",true},
+ // Stage 3 -> 4, The Examiner -> The City Inside the Armor.
+ {"susano_examiner_to_city","susano_chicken","phase_3_to_4","susano_reveal",
+  {{QteAction::Dodge,-1,66,0,false},{QteAction::Confirm,-1,51,0,false}},2,
+  "susano_examiner_escape","susano_examiner_strike","begin_city_combat",true},
+ // Stage 4 -> 5, The City Inside the Armor -> The Unbroken Fifth.
+ // The verdict: three prompts, the tightest windows of the fight.
+ {"susano_city_to_fifth","susano_chicken","phase_4_to_5","susano_reveal",
+  {{QteAction::Dodge,-1,60,0,false},{QteAction::Confirm,-1,54,0,false},{QteAction::Dodge,-1,48,0,false}},3,
+  "susano_city_escape","susano_city_strike","begin_unbroken_fifth_combat",true},
+ // THE FIFTH BOWL: the defeat beat. The fight is over, so the beat is
+ // never lethal: one Confirm accepts the crownless bowl. The ending
+ // line itself lives in Session::recordSusanoVictory (the ambient
+ // banner), not in this def: "YOU HAVE DEFEATED THE CHICKEN THAT WAS
+ // NOT SUPPOSED TO LOSE."
+ {"susano_fifth_bowl","susano_chicken","defeat","susano_fifth_bowl",
+  {{QteAction::Confirm,-1,60,0,false}},1,
+  "susano_fifth_bowl_accepted","susano_fifth_bowl_refused","begin_fifth_bowl",false},
 }};
 inline const CinematicDef* cinematicDefById(const char* id) {
  for(const auto& d:kCinematicDefs) if(std::strcmp(d.id,id)==0) return &d;
  return nullptr;
 }
 // The entrance-intro def for a regional boss (e.g. "kettle_warden_intro"),
-// or nullptr when that boss has no intro (Susano has no regional_entrance
-// def; the Golden Chicken's intro is its final-rematch entrance).
+// or nullptr when that boss has no intro. Susano's entrance def is the
+// pre-wiring id "susano_entrance", so this still returns null for Susano
+// until the wiring milestone renames it to "susano_chicken_intro";
+// the Golden Chicken's intro is its final-rematch entrance.
 inline const CinematicDef* regionalIntroDef(BossId id) {
  const auto* b=bossDef(id);
  if(b==nullptr) return nullptr;
@@ -208,6 +261,14 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  else if(std::strcmp(def.id,"tonkotsu_titan_intro")==0) title="THE TONKOTSU TITAN STIRS";
  else if(std::strcmp(def.id,"truffle_tyrant_intro")==0) title="THE TRUFFLE TYRANT HOLDS COURT";
  else if(std::strcmp(def.id,"golden_chicken_intro")==0) title="THE GOLDEN CHICKEN RETURNS";
+ // Susano titles (M18). The entrance branch keys on the pre-wiring id;
+ // the wiring milestone renames it to "susano_chicken_intro" with the def.
+ else if(std::strcmp(def.id,"susano_entrance")==0) title="THE SUSANO CHICKEN AWAKENS";
+ else if(std::strcmp(def.id,"susano_oath_to_court")==0) title="THE ARMORED COURT RISES";
+ else if(std::strcmp(def.id,"susano_court_to_examiner")==0) title="THE EXAMINER CITES THE PARTY";
+ else if(std::strcmp(def.id,"susano_examiner_to_city")==0) title="THE CITY INSIDE THE ARMOR FOLDS";
+ else if(std::strcmp(def.id,"susano_city_to_fifth")==0) title="THE UNBROKEN FIFTH";
+ else if(std::strcmp(def.id,"susano_fifth_bowl")==0) title="THE FIFTH BOWL";
  std::string s=title;
  if(std::strcmp(def.id,"phoenix_close")==0)s="PHOENIX FLOWER - P"+std::to_string(q.activePrompt().targetPlayer+1);
  s+="\n";
@@ -229,7 +290,7 @@ inline bool validCinematicRegistry() {
   if(!d.id || !*d.id || !d.bossId || !d.trigger || !d.cameraTimeline) return false;
   if(bossDefByIdStr(d.bossId)==nullptr) return false; // the boss must exist in the boss registry (Golden Chicken, regional bosses, and later Susano)
   for(int j=0;j<i;j++) if(std::strcmp(kCinematicDefs[static_cast<std::size_t>(j)].id,d.id)==0) return false; // unique ids
-  if(std::strcmp(d.trigger,"opening_entrance")!=0 && std::strcmp(d.trigger,"phase_1_to_2")!=0 && std::strcmp(d.trigger,"phase_2_to_3")!=0 && std::strcmp(d.trigger,"regional_entrance")!=0) return false;
+  if(std::strcmp(d.trigger,"opening_entrance")!=0 && std::strcmp(d.trigger,"phase_1_to_2")!=0 && std::strcmp(d.trigger,"phase_2_to_3")!=0 && std::strcmp(d.trigger,"phase_3_to_4")!=0 && std::strcmp(d.trigger,"phase_4_to_5")!=0 && std::strcmp(d.trigger,"regional_entrance")!=0 && std::strcmp(d.trigger,"defeat")!=0) return false;
   if(cameraTimelineById(kCameraTimelines.data(),static_cast<int>(kCameraTimelines.size()),d.cameraTimeline)==nullptr) return false;
   if(d.promptCount<1 || d.promptCount>5) return false;
   for(int p=0;p<d.promptCount;p++) {

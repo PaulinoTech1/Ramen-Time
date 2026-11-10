@@ -40,14 +40,37 @@ int main() {
               expected.parts[part].g == base.parts[part].g &&
               expected.parts[part].b == base.parts[part].b);
       auto tag = actorPartTag(part, p.health > 0);
-      for (size_t i = 0; i < base.parts[part].mesh.vertices.size(); i++) {
-        auto v = base.parts[part].mesh.vertices[i], e = expected.parts[part].mesh.vertices[i];
+      // The shader-equivalent transform of a cached (base) vertex: walk
+      // swing in local space, facing rotation about the player origin,
+      // translation, bob, and the held-egg facing offset.
+      auto shaderVertex = [&](MeshVertex v) {
+        const float bob = actorBob(p, state * 31);
+        if(tag == 3) v.z += 4.f * bob;
+        else if(tag == 4) v.z -= 4.f * bob;
+        else if(tag == 5) v.z -= 3.f * bob;
+        else if(tag == 6) v.z += 3.f * bob;
+        if(tag == 1 || tag >= 3) {
+          const float len = std::sqrt(p.facingX * p.facingX + p.facingZ * p.facingZ);
+          if(len > .001f) {
+            const float c = p.facingZ / len, s = p.facingX / len;
+            const float rx = v.x * c + v.z * s, rz = -v.x * s + v.z * c;
+            v.x = rx; v.z = rz;
+            const float nrx = v.nx * c + v.nz * s, nrz = -v.nx * s + v.nz * c;
+            v.nx = nrx; v.nz = nrz;
+          }
+        }
         v.x += p.x + (tag == 2 ? p.facingX * .6f : 0);
         v.z += p.z + (tag == 2 ? p.facingZ * .6f : 0);
-        v.y += tag == 1 ? actorBob(p, state * 31) : 0;
+        if(tag == 1 || tag == 5 || tag == 6) v.y += bob;
+        return v;
+      };
+      for (size_t i = 0; i < base.parts[part].mesh.vertices.size(); i++) {
+        auto v = shaderVertex(base.parts[part].mesh.vertices[i]);
+        auto e = expected.parts[part].mesh.vertices[i];
         require(std::abs(v.x - e.x) < .00001f && std::abs(v.y - e.y) < .00001f &&
                 std::abs(v.z - e.z) < .00001f);
-        require(v.nx == e.nx && v.ny == e.ny && v.nz == e.nz && v.shade == e.shade);
+        require(std::abs(v.nx - e.nx) < .00001f && v.ny == e.ny &&
+                std::abs(v.nz - e.nz) < .00001f && v.shade == e.shade);
       }
     }
     auto key = actorKey(p);

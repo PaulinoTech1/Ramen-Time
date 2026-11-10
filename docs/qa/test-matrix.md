@@ -91,3 +91,79 @@ LEVEL UP -> REWARD GRANT (qf_xp_integrity, qf_cross_system equip leg),
 BOSS DEFEATED -> SEAL AWARDED (qf_xp_integrity, qf_cross_system). PAUSED ->
 BACKGROUND -> RESUME and GL CONTEXT LOSS are device work,
 BLOCKED_DEVICE_UNAVAILABLE.
+
+## Visual re-haul suites (2026-11-10, added, host-targeted only)
+
+Base gate: 142 ctest suites (tools/build-and-test.sh, 142 add_test lines in
+CMakeLists.txt). The re-haul adds 19 new suites plus 4 backfill suites; the expected gate total
+after integration is 165 (base 142 + 19 original-stream suites + 4 backfill suites: b03 area_dialogue,
+b02 susano_cinematics, c02 market_interior, d06 area_dialogue_more). (Corrected 2026-11-10 by d02: b11 stated 15
+suites and 157 because it read the coordinator log before w03, w09, w10, and w14 were logged. Corrected again
+2026-11-10 at checkpoint 3 by g05: an earlier 166 figure counted c03 street_connectivity as new, but it was
+already on main 10db7c0f, test plus run-street-connectivity.cmd plus ps1 runner plus CMake block, byte-identical
+to the c03 copy, so it is part of the base 142, not a new suite.) Checkpoint 1 ran 9/9 targeted ctest PASS and
+checkpoint 2 ran 14/14 PASS on the integrated tree; the checkpoint 3 targeted regression was still running when
+the coordinator log was last read, and no full regression has run yet. No suite below has run on a device.
+Device status for every item: IMPLEMENTED_UNVERIFIED.
+
+| Suite (ctest name) | Checks | Files | Runner |
+|---|---|---|---|
+| visual_test_util_tests | 51 | tests/visual_test_util.h, tests/visual_test_util_tests.cpp | visual-test-util |
+| vistas | 421 | gameplay/vistas.h, tests/vistas_tests.cpp | vistas |
+| polish_kit_tests | 839 | gameplay/polish_kit.h, tests/polish_kit_tests.cpp | polish-kit |
+| canal_scene | 1909 | gameplay/scenes/canal_scene.h, tests/canal_scene_tests.cpp | canal-scene |
+| boss_models_a | 468 | gameplay/bosses/regional_models_a.h, tests/boss_models_a_tests.cpp | boss-models-a |
+| atmosphere_tests | 9339 | gameplay/atmosphere.h, tests/atmosphere_tests.cpp | atmosphere |
+| portland_scene | 529 | gameplay/scenes/portland_scene.h, tests/portland_scene_tests.cpp | portland-scene |
+| lake_scene_tests | 1521 | gameplay/scenes/lake_scene.h, tests/lake_scene_tests.cpp | lake-scene |
+| street_kit_tests | 485 | gameplay/street_kit.h, tests/street_kit_tests.cpp | street-kit |
+| southbridge_scene_tests | 677 | gameplay/scenes/southbridge_scene.h, tests/southbridge_scene_tests.cpp | southbridge-scene |
+| norwich_scene_tests | 135 | gameplay/scenes/norwich_scene.h, tests/norwich_scene_tests.cpp | norwich-scene |
+| boss_models_b_tests | 521 | gameplay/bosses/regional_models_b.h, tests/boss_models_b_tests.cpp | boss-models-b |
+| pedestrians | 720354 | gameplay/pedestrians.h, tests/pedestrians_tests.cpp | pedestrians |
+| boss_models_c | 130 | gameplay/bosses/regional_models_c.h, tests/boss_models_c_tests.cpp | boss-models-c |
+| market_scene | 159 | gameplay/scenes/market_scene.h, tests/market_scene_tests.cpp | market-scene |
+| player_models | 144 | gameplay/models.h (modified), tests/player_models_tests.cpp | player-models |
+| kelley_scene | 932 | gameplay/scenes/kelley_scene.h, tests/kelley_scene_tests.cpp | kelley-scene |
+| common_scene | 2549 | gameplay/scenes/common_scene.h, tests/common_scene_tests.cpp | common-scene |
+| technocopia_scene | 429 | gameplay/scenes/technocopia_scene.h, tests/technocopia_scene_tests.cpp | technocopia-scene |
+| area_dialogue | 1088 | gameplay/area_dialogue.h, tests/area_dialogue_tests.cpp | area-dialogue |
+| susano_cinematics | 107 | tests/susano_cinematics_tests.cpp, gameplay/cinematic.h, tests/cinematic_tests.cpp, tests/regional_cinematic_tests.cpp (Susano additions) | susano-cinematics |
+| market_interior | 2814 | gameplay/scenes/market_interior.h, tests/market_interior_tests.cpp | market-interior |
+| area_dialogue_more | 2255 | gameplay/area_dialogue_more.h, tests/area_dialogue_more_tests.cpp | area-dialogue-more |
+
+Extended, not new: render_cost, 3152 checks (was 2844, +308), tests/render_cost_tests.cpp, runner render-cost. The scene/model section was added by stream 21; the kit harness section is the in-flight renderer work. The three-way merge (renderer kit harness, w21 scene section, w03 maxPlayer update) landed at checkpoint 2 via d03; the w03 snippet updates were applied at checkpoint 1.
+
+New checks total: 748,163 (corrected 2026-11-10 at checkpoint 3 by g05; the earlier 748,225 counted c03
+street_connectivity, 62 checks already in the base 142). Components: 741,592 from the 19 new suites; 308 from
+the render-cost extension (2844 to 3152 after the d03 3-way merge); 6,263 from the 4 backfill suites
+(area_dialogue 1088, susano_cinematics 106 net, market_interior 2814, area_dialogue_more 2255). The components sum
+to 748,163, which is the gate figure. Coordinator correction (2026-11-10): g05's draft summed the backfills as
+6,264 using susano_cinematics gross 107; the correct net is 106, because b02 also moved cinematic_tests from 38
+to 37 checks (net minus 1). The one-check gap in the draft is thereby resolved; it was g05's gross-vs-net slip,
+not an error in the coordinator log. Note also that 748,163 sums worker-reported counts including vistas at 421
+(pre-dedupe); the integrated tree's vistas suite is 346 after the e01 dedupe, so the expected total at the final
+regression is 748,088. The pedestrians suite dominates (720354 checks, including a 2000-tick clearance sweep
+in all 8 outdoor areas).
+
+Notes and open items, per the coordinator log:
+
+- Vistas: 6 distant markers (Bancroft Tower, Mechanics Hall, Union Station, Elm Park, Green Hill Park, AAS), 1008 tris total, 421 checks in the worker copy. Checkpoint 2 e01 dedupe removed Union Station from the integrated tree (w11 keeps it): 5 markers, 864 tris, 346 checks. The table above keeps the pre-dedupe worker-copy count. vistas.h includes procedural_textures.h from the in-flight renderer work; confirm that header lands in the integrated tree or the compile fails.
+- Atmosphere: the binary is named atmosphere, not atmosphere_tests. Checkpoint 3 decision: the shader patch (docs/atmosphere-shader-unlanded.patch) is UNLANDED, pending stream 1 review; the patch header says DO NOT APPLY WITHOUT STREAM 1 (SHADERS) REVIEW. Atmosphere lands as header plus tests plus registration only. No gfx.h, game.vert, or native.cpp atmosphere wiring was applied, because without the patch there is no API to pass per-frame values through, and the patch shader-body hunks use atmosphereTint, atmosphereBrightness, and fogColour identifiers whose uniform declarations are not in the patch text, so landing it blind risks a device-only shader compile failure. The computation runs in host tests (9339 checks) but has no visual effect until stream 1 reviews and lands the shader hunk plus Vulkan plumbing. Telegraph rings stay untinted while ground is tinted, which keeps shipped-path night red contrast above 3.5.
+- Pedestrians: the binary is pedestrians_tests, the ctest name is pedestrians. Cap 4 per outdoor area, 0 in Technocopia interiors, deterministic from (area, day), transient, never saved. The crowd does NOT call AmbientPedestrian::step(); stepPedestrian reimplements the same pause/speed behaviour with clearance checks. Checkpoint 3 landed the wiring and registration: session.h includes pedestrians.h with PedestrianCrowd pedestrians and int pedestrianDay fields plus a step call after npcs.step (rebuild on area or day change, then stepPedestrianCrowd), and native.cpp draws the crowd model before the player-walker loop. No save-format change and no new RT record.
+- Polish kit: 2088/2200 tris. Checkpoint 3 decision D4: ALL polish merged, overrun accepted. Market hall plus polish is 4068 tris in w07 accounting vs the 2500 planning target (5040 dry static with dress). No selective merge of the full polish fits: the drop tile-seams-plus-shadow-discs option reaches only 3600, still over by 1100. Merged into drawCachedWetHall, the drawMarketHall dry static, and the graphicsMode<2 else branch via a mergedMarketStatic() helper. The w21 harness guards buildMarketHallModel directly (684, untouched), so no harness change was needed.
+- Market scene: shell 1296 + props 480 = 1776 tris. Combined with polish it exceeds the 2500 hall target; the overrun is accepted per D4 at checkpoint 3. Ctest market_scene, runner market-scene, confirmed from the integrated tree at checkpoint 1.
+- Player models (w03, added by d02 correction): buildPlayerModel rewritten with articulated walk/idle/dodge/charge poses, per-player secondary apron colours, facing rotation, dodge crouch, and charge lean; 144 checks. No native.cpp wiring is needed (buildPlayerModel is already called). The new code uses the 7-arg ModelPart form and actor_pose.h tags from the in-flight renderer work, so it requires the upgraded ModelPart at integration. Ctest player_models, runner player-models, confirmed at checkpoint 1; all 5 w03 snippets (actor_pose.h, gfx.h shader, actor_pose_tests.cpp, models_tests.cpp, render_cost maxPlayer) were applied at checkpoint 1.
+- Kelley Square scene (w09, added by d02 correction): 2576 tris / 208 parts total, three-decker 216 tris / 18 parts; 932 checks. Ctest kelley_scene_tests, runner kelley-scene, confirmed at checkpoint 2.
+- Common scene (w10, added by d02 correction): fountain + City Hall 1068 tris (budget 1200), paths + monuments + trees 2004 (budget 2500), Convergence disc 264 (budget 400), combined 3072; 2549 checks. Ctest common_scene, runner common-scene, confirmed at checkpoint 2. Coordinator decision: prefer the one-slot alternative (buildCommonSceneModel into slot 0) to match the material_kit.h scheme.
+- Technocopia scene (w14, added by d02 correction): 429 checks. No Technocopia floor 6 interior photo existed; the interior is authored. Ctest technocopia_scene_tests, runner technocopia-scene, confirmed at checkpoint 2.
+- Canal scene: 3368/3500 tris (132 spare, TIGHT); micro-props 356/400. No lock count anywhere in the scene or tests, so the 48 vs 49 canal locks fact conflict is still open. The new blue stone inlay crosses the old blue paving strip at (2.4,-2); review the overlap before landing.
+- Lake scene: 1120/2300 tris. Checkpoint 2 decision C8: lake-first ordering landed as the empty branch in the merged drawDistrict dispatch, so generic dressing does not run on the lake. Red execute ring is weak on luminance alone (1.32 clear, 1.67 rain), distinguished by RGB distance (0.72) and the preceding amber telegraph; asserted as measured values, not a 3:1 claim.
+- Southbridge scene: 1108/3000 tris. Checkpoint 2 decision C5 added the uniform graphicsMode>=2 fallback, matching Canal, Portland, and Lake.
+- Norwich scene: 1800 tris with film stand / 1764 without, under 2000. Checkpoint 2 decision C6: the coordinator wrote the cached variant (NorwichStreet case in buildAreaSceneModel, keyed like every other area). The south wall facade-boundary exemption is CONFIRMED (south wall z~4.8 outside walk bounds, no interact, cannot swallow the machine-shop trigger).
+- Street kit: 15 builders, demo 956/1100 tris. buildBladeSign already exists in material_kit.h, so the kit uses buildStreetBladeSign / buildStreetBladeSignTall. No integration action needed. Registration landed at checkpoint 3 (CMake, ps1 runner street-kit, run-street-kit.cmd).
+- Backfill suites (checkpoints 2 and 3): area_dialogue (b03, 1088 checks, 21 speakers, 63 lines, walk-up only, no persistence); susano_cinematics (b02, 107 checks; M18 unblocked now that the Susano stages exist; checkpoint 2 also verified cinematic 37 and regional_cinematic 62); market_interior (c02, 2814 checks; counter triple merge with the w07 props in both branches); area_dialogue_more (d06, 2255 checks, 10 areas, 17 speakers, 51 lines, walk-up only, no persistence; checkpoint 3 fix-up derives kB03SpeakerNames from ramen::kAreaSpeakers, and the re-run of both dialogue suites was still pending when the coordinator log was last read).
+- Street-connectivity correction (checkpoint 3): c03 street_connectivity is not a new suite. It was already on main 10db7c0f (test plus .cmd plus ps1 runner plus CMake block), byte-identical to the c03 copy, and part of the base 142. The earlier 166 gate figure and 748,225 check total both counted it as new; the corrected figures are 165 suites and 748,163 checks.
+- Visual test utils: header-only helpers (modelTriangles, sameModel, assertModelWithinBudget, assertNoPropInTrigger, assertClearOfGates, assertDistinctPalettes, assertDeterministic). Other suites named in docs/visual-test-matrix.md (18 visual suites) are naming proposals, not established facts; the boss A/B/C split is not assigned in that matrix.
+
+Reference docs landing at integration (not in this copy yet): docs/visual-test-matrix.md (w22) and docs/qa/visual-rehaul-qa.md (w23, per-area QA notes, PERF checklist all IMPLEMENTED_UNVERIFIED), docs/visual/render-budgets.md (w21, all budgets, PERF-01..20).

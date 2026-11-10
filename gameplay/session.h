@@ -41,6 +41,7 @@
 #include "historical_npcs.h"
 #include "broth_walkers.h"
 #include "worcester_npcs.h"
+#include "pedestrians.h"
 #include "npc_memory.h"
 #include "technocopia.h"
 #include "boss_progress.h"
@@ -331,6 +332,10 @@ struct Session {
  // Steps with exploration; one shared event for the whole party.
  BrothWalkers brothWalkers{};
  NpcRoster npcs{};
+ // City-life pedestrians (visual ambience only): transient crowd rebuilt
+ // from (area, day), never saved; see gameplay/pedestrians.h.
+ PedestrianCrowd pedestrians{};
+ int pedestrianDay{-1};
  // NPC memory (The People Remember): supplementary facts only. Authoritative
  // story state stays in its own modules; see gameplay/npc_memory.h.
  NpcMemoryStore npcMemory{};
@@ -1438,6 +1443,8 @@ struct Session {
    // Technocopia all step with exploration. The clock already advanced at
    // the top of step(); these systems read it.
    npcs.step(clock,world.area);
+   if(pedestrians.area!=world.area || pedestrianDay!=clock.day) { pedestrians=makePedestrianCrowd(world.area,clock.day); pedestrianDay=clock.day; }
+   stepPedestrianCrowd(pedestrians);
    southbridgeNpcs.step(clock,world.area);
    turtle.stepInteraction();
    missRamen.stepInteraction();

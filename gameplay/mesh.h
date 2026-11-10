@@ -19,6 +19,7 @@ struct MeshVertex {
  float x{}, y{}, z{}; // position in model space
  float nx{}, ny{}, nz{}; // unit normal (for lighting, M10)
  float shade{1.f}; // per-vertex brightness multiplier (M6: per face; M10: from the light)
+ float u{}, v{}; // texture coordinates, 0..1 across each primitive face (PBR-lite)
 };
 struct Mesh {
  std::vector<MeshVertex> vertices{}; // triangle list: 3 vertices per triangle
@@ -41,6 +42,7 @@ inline bool validMesh(const Mesh& m) {
   const float len=std::sqrt(v.nx*v.nx+v.ny*v.ny+v.nz*v.nz);
   if(!(len>0.99f && len<1.01f)) return false; // normals are unit length
   if(!(v.shade>=0.f && v.shade<=1.f)) return false;
+  if(!(v.u>=-0.0001f && v.u<=1.0001f && v.v>=-0.0001f && v.v<=1.0001f)) return false; // UVs stay in 0..1
   if(!std::isfinite(v.x) || !std::isfinite(v.y) || !std::isfinite(v.z)) return false;
  }
  return true;
@@ -81,8 +83,14 @@ inline Mesh boxMesh(float hx,float hy,float hz) {
  Mesh m;
  for(int i=0;i<36;i++) {
   const auto& c=corners[faces[i]];
-  const int face=i/6; (void)face;
-  m.vertices.push_back(MeshVertex{c[0]*hx,c[1]*hy,c[2]*hz,normals[face][0],normals[face][1],normals[face][2],1.f});
+  const int face=i/6;
+  // Planar UVs, 0..1 across each face (-z/+z: u=x, v=y; -y/+y: u=x, v=z;
+  // +x/-x: u=z, v=y). One atlas tile maps to one face.
+  float u=0, v=0;
+  if(face<2) { u=(c[0]+1)/2; v=(c[1]+1)/2; }
+  else if(face<4) { u=(c[0]+1)/2; v=(c[2]+1)/2; }
+  else { u=(c[2]+1)/2; v=(c[1]+1)/2; }
+  m.vertices.push_back(MeshVertex{c[0]*hx,c[1]*hy,c[2]*hz,normals[face][0],normals[face][1],normals[face][2],1.f,u,v});
  }
  return m;
 }
@@ -100,7 +108,7 @@ inline Mesh sphereMesh(float r,int latSegments=8,int lonSegments=12) {
    const float p1=2.f*pi*static_cast<float>(lo+1)/static_cast<float>(lonSegments);
    auto pt=[&](float t,float p) {
     const float x=std::sin(t)*std::cos(p), y=std::cos(t), z=std::sin(t)*std::sin(p);
-    return MeshVertex{x*r,y*r,z*r,x,y,z,1.f};
+    return MeshVertex{x*r,y*r,z*r,x,y,z,1.f,p/(2.f*pi),t/pi};
    };
    const auto a=pt(t0,p0), b=pt(t0,p1), c=pt(t1,p0), d=pt(t1,p1);
    m.vertices.insert(m.vertices.end(),{a,b,c,b,d,c});
@@ -120,14 +128,17 @@ inline Mesh cylinderMesh(float r,float h,int segments=12) {
   const float x0=std::cos(a0)*r, z0=std::sin(a0)*r, x1=std::cos(a1)*r, z1=std::sin(a1)*r;
   const float nx0=std::cos(a0), nz0=std::sin(a0), nx1=std::cos(a1), nz1=std::sin(a1);
   const float y0=-h/2, y1=h/2;
-  // Side (two triangles), normals radial.
+  // Side: u wraps 0..1 around the cylinder, v runs 0..1 up its height.
+  // Caps: planar UVs from the disc position, 0..1 across the cap.
+  const float ua0=a0/(2.f*pi), ua1=a1/(2.f*pi);
+  const float pu0=(nx0+1)/2, pv0=(nz0+1)/2, pu1=(nx1+1)/2, pv1=(nz1+1)/2;
   m.vertices.insert(m.vertices.end(),{
-   MeshVertex{x0,y0,z0,nx0,0,nz0,1.f},MeshVertex{x1,y0,z1,nx1,0,nz1,1.f},MeshVertex{x0,y1,z0,nx0,0,nz0,1.f},
-   MeshVertex{x1,y0,z1,nx1,0,nz1,1.f},MeshVertex{x1,y1,z1,nx1,0,nz1,1.f},MeshVertex{x0,y1,z0,nx0,0,nz0,1.f},
+   MeshVertex{x0,y0,z0,nx0,0,nz0,1.f,ua0,0},MeshVertex{x1,y0,z1,nx1,0,nz1,1.f,ua1,0},MeshVertex{x0,y1,z0,nx0,0,nz0,1.f,ua0,1},
+   MeshVertex{x1,y0,z1,nx1,0,nz1,1.f,ua1,0},MeshVertex{x1,y1,z1,nx1,0,nz1,1.f,ua1,1},MeshVertex{x0,y1,z0,nx0,0,nz0,1.f,ua0,1},
    // Top cap (normal +y), bottom cap (normal -y). The light darkens the
    // bottom cap; no stored shade is needed.
-   MeshVertex{0,y1,0,0,1,0,1.f},MeshVertex{x0,y1,z0,0,1,0,1.f},MeshVertex{x1,y1,z1,0,1,0,1.f},
-   MeshVertex{0,y0,0,0,-1,0,1.f},MeshVertex{x1,y0,z1,0,-1,0,1.f},MeshVertex{x0,y0,z0,0,-1,0,1.f}});
+   MeshVertex{0,y1,0,0,1,0,1.f,.5f,.5f},MeshVertex{x0,y1,z0,0,1,0,1.f,pu0,pv0},MeshVertex{x1,y1,z1,0,1,0,1.f,pu1,pv1},
+   MeshVertex{0,y0,0,0,-1,0,1.f,.5f,.5f},MeshVertex{x1,y0,z1,0,-1,0,1.f,pu1,pv1},MeshVertex{x0,y0,z0,0,-1,0,1.f,pu0,pv0}});
  }
  return m;
 }
@@ -146,9 +157,13 @@ inline Mesh coneMesh(float r,float h,int segments=12) {
   const float nx0=std::cos(a0)*inv, nz0=std::sin(a0)*inv, ny=slope*inv;
   const float nx1=std::cos(a1)*inv, nz1=std::sin(a1)*inv;
   const float y0=-h/2, y1=h/2;
+  // Side: u wraps 0..1 around the cone, v runs 0..1 up its height; the
+  // apex takes the mid u of its segment. Base: planar UVs like a cap.
+  const float ua0=a0/(2.f*pi), ua1=a1/(2.f*pi), uam=(ua0+ua1)/2;
+  const float pu0=(std::cos(a0)+1)/2, pv0=(std::sin(a0)+1)/2, pu1=(std::cos(a1)+1)/2, pv1=(std::sin(a1)+1)/2;
   m.vertices.insert(m.vertices.end(),{
-   MeshVertex{x0,y0,z0,nx0,ny,nz0,1.f},MeshVertex{x1,y0,z1,nx1,ny,nz1,1.f},MeshVertex{0,y1,0,0,1,0,1.f},
-   MeshVertex{0,y0,0,0,-1,0,1.f},MeshVertex{x1,y0,z1,0,-1,0,1.f},MeshVertex{x0,y0,z0,0,-1,0,1.f}});
+   MeshVertex{x0,y0,z0,nx0,ny,nz0,1.f,ua0,0},MeshVertex{x1,y0,z1,nx1,ny,nz1,1.f,ua1,0},MeshVertex{0,y1,0,0,1,0,1.f,uam,1},
+   MeshVertex{0,y0,0,0,-1,0,1.f,.5f,.5f},MeshVertex{x1,y0,z1,0,-1,0,1.f,pu1,pv1},MeshVertex{x0,y0,z0,0,-1,0,1.f,pu0,pv0}});
  }
  return m;
 }
@@ -170,9 +185,13 @@ inline Mesh mergeMeshes(const Mesh& a,const Mesh& b) {
  out.vertices.insert(out.vertices.end(),b.vertices.begin(),b.vertices.end());
  return out;
 }
-// A Model is a list of mesh parts, each with its own colour. The renderer
-// draws the parts in order with drawModel.
-struct ModelPart { Mesh mesh; float r{}, g{}, b{}; };
+// A Model is a list of mesh parts, each with its own colour and material.
+// Material params (PBR-lite): roughness 0..1 (0 glossy, 1 matte),
+// metalness 0..1 (0 dielectric, 1 metal), textureSlot -1 for flat colour
+// or an atlas tile index (procedural_textures.h). Defaults reproduce the
+// old flat-colour look exactly: no texture, rough dielectric. Existing
+// builders keep working unchanged; only the kit opts parts into textures.
+struct ModelPart { Mesh mesh; float r{}, g{}, b{}; float roughness{0.85f}, metalness{0.f}; int textureSlot{-1}; };
 struct Model { std::vector<ModelPart> parts{}; };
 inline Model mergeModels(const Model& a,const Model& b) {
  Model out=a;

@@ -11,7 +11,7 @@ static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"
 using namespace ramen;
 int main() {
  require(validCinematicRegistry(),"the cinematic registry is valid");
- require(kCinematicDefs.size()==21,"twenty-one cinematics are defined (the Golden Chicken's three plus seventeen regional intros plus the final-rematch intro)");
+ require(kCinematicDefs.size()==27,"twenty-seven cinematics are defined (the Golden Chicken's three plus seventeen regional intros plus the final-rematch intro plus the six Susano beats)");
  // --- The Fourth Egg (Section 6) ---
  {
   const auto* d=cinematicDefById("fourth_egg");
@@ -42,10 +42,9 @@ int main() {
   require(d->prompts[1].rescueOnly && d->prompts[1].action==QteAction::Confirm && d->prompts[1].windowTicks==45,"the Poltriumph cinematic has a 45-tick rescue Confirm for a second player (M4)");
   require(d->lethalOnFailure,"the Poltriumph impact can defeat an unprotected character");
  }
- // --- No Susano cinematic exists yet ---
+ // --- Susano cinematics (M18) live in their own suite ---
  {
-  require(cinematicDefById("susano_stage_1")==nullptr,"no Susano stage 1 cinematic exists yet (M18)");
-  require(cinematicDefById("susano_stage_5")==nullptr,"no Susano stage 5 cinematic exists yet (M18)");
+  require(cinematicDefById("susano_entrance")!=nullptr,"the Susano entrance def exists (M18; see susano_cinematics_tests.cpp)");
  }
  // --- Camera timelines interpolate and clamp ---
  {

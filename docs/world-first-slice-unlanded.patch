@@ -1,0 +1,553 @@
+--- a/gameplay/worcester_npcs.h
++++ b/gameplay/worcester_npcs.h
+@@ -11,8 +11,8 @@
+ // Market vertical slice; the existing named characters (Mira and Eli, the
+ // Right Ramen man, the Solo Bowl visitor, the mathematician, the Stuggle
+ // Brother) live in their own modules and are not duplicated here.
+-enum class NpcId { KindEmployee, UnfriendlyChef, TiredEmployee, StubbornRegular, ExploitativeOwner, RecipeBroker, EstablishedCouple, ConditionalFriend, Geno, Count };
+-inline constexpr int kNpcCount=9;
++enum class NpcId { KindEmployee, UnfriendlyChef, TiredEmployee, StubbornRegular, ExploitativeOwner, RecipeBroker, EstablishedCouple, ConditionalFriend, Geno, BusDriverOnBreak, Taxonomist, SilentRegular, Count };
++inline constexpr int kNpcCount=12;
+ // Relationship facts, bounded 0-10. Familiarity grows with interaction;
+ // trust, respect, and resentment move only on meaningful events, never
+ // randomly every frame.
+@@ -29,6 +29,9 @@
+  HeardFormerEmployee=1u<<5, // a former employee gave a specific account
+  CaughtBrokerLie=1u<<6,  // the player caught the broker contradicting himself
+  SharedMeal=1u<<7,       // the player shared a meal or ramen with them
++ ForgotOrder=1u<<8,      // Della: the return greeting fired; she forgot the order
++ ClassifiedBroth=1u<<9,  // Ilya: at least one broth entered his notebook
++ AcknowledgedRegular=1u<<10, // Anselm: the nod fired at least once
+ };
+ struct NpcDef {
+  NpcId id; const char* idStr; const char* name; const char* title; AreaId area;
+@@ -37,7 +40,7 @@
+  const char* personality; // internal writing guidance only, never displayed
+  const char* lines[4]; // dialogue, in ordinary language
+ };
+-inline constexpr std::array<NpcDef,9> kNpcDefs{{
++inline constexpr std::array<NpcDef,12> kNpcDefs{{
+  {NpcId::KindEmployee,"kind_employee","Mara (Kind Employee)",nullptr,AreaId::Market,0.f,-2.f,8,16,"Thoughtful, occasionally impatient. Remembers regulars.",
+   {"\"The usual.\"","\"Extra scallions?\"","\"Okafor says his broth is the best in the Market. I asked him whether Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen) agrees. He went back to his pot.\"","\"Give me a minute, we're slammed. I'll get to you.\""}},
+  {NpcId::UnfriendlyChef,"unfriendly_chef","Chef Okafor (Unfriendly Chef)",nullptr,AreaId::Market,3.f,-2.f,10,18,"Abrasive, generous. Criticizes directly, then teaches.",
+@@ -56,7 +59,34 @@
+   {"\"I can lend you the kombu, sure.\"","\"Actually, I need it for my own batch this week.\"","\"I want to help. I just can't this time.\"","\"Ask me again next week. Maybe.\""}},
+  {NpcId::Geno,"geno","Chef Geno","Tenka Manmen no Hasha · Ajitama Musō no Shinsen",AreaId::Market,-3.f,4.f,8,18,"Gruff, exacting. A master who teaches by telling you to get good.",
+   {"\"So, the chicken beat you. Get good.\"","\"Visit the other ramen shops, Kuru Kuru, BirchTree, George's, Bay State, Armsby, Polar, Union, and level up.\"","\"Eat. Train. Kuru Kuru settled first place. Everyone else still has work to do for second. So do you. The chicken will still be here.\"","\"Tenka Manmen no Hasha. Ajitama Musō no Shinsen. That is the way.\""}},
++ // First slice (UNLANDED, RTNPC v3): Della, Ilya, Anselm. All three are
++ // Market regulars at the Steam Lantern. Their def positions are their
++ // starting seats; Della's effective seat moves after the first meeting
++ // (see NpcRoster::posX/posZ). Hours are the proposal hours: Della
++ // afternoons 12-16, Ilya late morning to afternoon 10-16, Anselm early
++ // morning 7-9. Positions are at least 1.5 from every other Market NPC
++ // so nearestNpc can tell them apart at the interaction radius of 2.
++ {NpcId::BusDriverOnBreak,"bus_driver_on_break","Della (Bus Driver on Break)",nullptr,AreaId::Market,5.5f,-2.5f,12,16,"Happy-go-lucky, loud, hungry. Short sentences, laughs mid-sentence, talks to everyone, remembers nothing. Orders the biggest bowl.",
++  {"\"Ha! Biggest bowl you have. I am starving, and the bus ran late, but my stomach did not.\"","\"You are new here? Sit with me. Everyone sits with me eventually. I talk a lot.\"","\"I was going to bring my friend next time. I forgot to ask her. I will ask her next time.\"","\"Mara! Same recommendation as yesterday! ... What was it again? Never mind, surprise me.\""}},
++ {NpcId::Taxonomist,"taxonomist","Ilya (Taxonomist)",nullptr,AreaId::Market,5.5f,3.5f,10,16,"Intellectual, precise about categories, sloppy about everything else. Long sentences, corrects himself mid-sentence, loses his pen.",
++  {"\"Chintan, paitan, tonkotsu. Three categories, and every broth in this city pretends it fits one.\"","\"Taste it, do not label it, Okafor says. If I cannot name it, I cannot taste it. We disagree loudly.\"","\"My notebook has forty-one broths. Forty-one, and the categories are still wrong. That is the interesting part.\"","\"You cooked something new? Tell me exactly what went in the pot. Exactly. I lost my pen again.\""}},
++ {NpcId::SilentRegular,"silent_regular","Anselm (Silent Regular)",nullptr,AreaId::Market,-5.5f,-3.f,7,9,"Indifferent and cold. He does not talk. He orders the same bowl, eats in silence, leaves. Short answers, usually one word.",
++  {"\"...\"","\"Same.\"","\"No.\"","\"Mm.\""}},
+ }};
++// First-slice consequence lines. These are not in the rotating lines[4]:
++// they fire on a condition and are shown instead of the rotation.
++// Della: the first return greeting. She has forgotten the order.
++inline constexpr const char* kDellaReturnLine="\"You are back! Same as last time?\"";
++// Anselm: the nod. A stage direction, not speech; the phone-HUD review
++// must confirm it reads as a gesture, not a spoken line.
++inline constexpr const char* kAnselmNodLine="\"(Anselm nods once, and goes back to his bowl.)\"";
++// Della's seat after the first meeting: next to the player's cooking spot
++// at the counter, beside Mara. Her def position is the far-end seat.
++inline constexpr float kDellaNearSeatX=-1.5f,kDellaNearSeatZ=-2.f;
++// Ilya's notebook: one display name per broth foundation, in
++// kCookingBrothIds order (cooking.h). If that order ever changes, this
++// table must change with it; the host test pins pressure_broth at index 5.
++inline constexpr std::array<const char*,6> kIlyaBrothNames{{"Chintan","Paitan","Tonkotsu","Chicken","Vegetable","Pressure"}};
+ inline const NpcDef& npcDef(NpcId id) { return kNpcDefs[static_cast<std::size_t>(id)]; }
+ // The Exploitative Owner's evidence chain: three facts that, together,
+ // establish exploitation through credible evidence rather than gossip.
+@@ -72,6 +102,12 @@
+  int mood{}; // -2..2, transient tone for the current conversation, not persisted as a stat
+  bool present{};
+  int lineIndex{};
++ // First slice (RTNPC v3): per-NPC consequence state. Only one NPC uses
++ // each field; the others stay zero, but the record shape is uniform so
++ // the loader stays a fixed-width read per NPC.
++ int visits{}; // Anselm: distinct days the party was present in his window
++ int lastVisitDay{}; // Anselm: the day visits was last counted (0 = never)
++ std::uint32_t classifiedBroths{}; // Ilya: one bit per kCookingBrothIds index
+ };
+ struct NpcRoster {
+  std::array<NpcState,kNpcCount> npcs{};
+@@ -80,26 +116,52 @@
+  void step(const WorldClock& clock,AreaId playerArea) {
+   const int h=clock.hour();
+   for(int i=0;i<kNpcCount;i++) { const auto& def=kNpcDefs[static_cast<std::size_t>(i)]; npcs[static_cast<std::size_t>(i)].present=(h>=def.startHour && h<def.endHour && playerArea==def.area); }
++  // First slice: Anselm counts distinct days, not ticks or talks. step()
++  // runs every tick during exploration, so the day edge is the only
++  // correct trigger; re-entering the Market on the same day counts once.
++  // Presence, not conversation, counts as a visit (per-party, any player).
++  auto& anselm=npcs[static_cast<std::size_t>(NpcId::SilentRegular)];
++  if(anselm.present && anselm.lastVisitDay!=clock.day) { anselm.visits=std::min(100000,anselm.visits+1); anselm.lastVisitDay=clock.day; }
+  }
+  bool present(NpcId id) const { return npcs[static_cast<std::size_t>(id)].present; }
++ // Effective talk position. Only Della moves: after the first meeting she
++ // takes the seat next to the player's cooking spot at the counter, and
++ // her def position (the far-end seat) is never used again. Everyone else
++ // stands where their def says.
++ float posX(NpcId id) const { if(id==NpcId::BusDriverOnBreak && knows(id,NpcEvent::Talked)) return kDellaNearSeatX; return npcDef(id).x; }
++ float posZ(NpcId id) const { if(id==NpcId::BusDriverOnBreak && knows(id,NpcEvent::Talked)) return kDellaNearSeatZ; return npcDef(id).z; }
+  // The nearest present NPC within radius 2 of a walker, or Count if none.
+  // Used for interaction routing: the player talks to the NPC they stand by.
+  NpcId nearestNpc(float x,float z) const {
+   NpcId best=NpcId::Count; float bestD=4.f;
+   for(int i=0;i<kNpcCount;i++) {
+    if(!npcs[static_cast<std::size_t>(i)].present) continue;
+-   const auto& def=kNpcDefs[static_cast<std::size_t>(i)];
+-   const float dx=x-def.x,dz=z-def.z,d=dx*dx+dz*dz;
+-   if(d<=bestD) { bestD=d; best=static_cast<NpcId>(i); }
++   const auto id=static_cast<NpcId>(i);
++   const float dx=x-posX(id),dz=z-posZ(id),d=dx*dx+dz*dz;
++   if(d<=bestD) { bestD=d; best=id; }
+   }
+   return best;
+  }
+  // Talk to an NPC: familiarity grows (bounded), the Talked event is set,
+  // and a dialogue line is returned (rotating through their lines).
++ // First-slice consequences replace the rotation on their condition:
++ // Della's first return greeting (once, sets ForgotOrder), and Anselm's
++ // nod once he has been visited on three distinct days (sets
++ // AcknowledgedRegular the first time it fires). Ilya's consequence is
++ // not a talk line; it fires from cooking (noteBrothCookedInPresence).
+  const char* talk(NpcId id) {
+   auto& st=npcs[static_cast<std::size_t>(id)];
++  const bool metBefore=knows(id,NpcEvent::Talked);
+   st.rel.familiarity=std::min(10,st.rel.familiarity+1);
+   st.knownEvents|=static_cast<std::uint32_t>(NpcEvent::Talked);
++  if(id==NpcId::BusDriverOnBreak && metBefore && !knows(id,NpcEvent::ForgotOrder)) {
++   st.knownEvents|=static_cast<std::uint32_t>(NpcEvent::ForgotOrder);
++   return kDellaReturnLine;
++  }
++  if(id==NpcId::SilentRegular && st.visits>=3) {
++   st.knownEvents|=static_cast<std::uint32_t>(NpcEvent::AcknowledgedRegular);
++   return kAnselmNodLine;
++  }
+   const auto& def=npcDef(id);
+   const char* line=def.lines[st.lineIndex%4];
+   st.lineIndex=(st.lineIndex+1)%4;
+@@ -128,26 +190,60 @@
+  for(const auto& st:r.npcs) {
+   if(st.rel.familiarity<0 || st.rel.familiarity>10 || st.rel.trust<0 || st.rel.trust>10 || st.rel.respect<0 || st.rel.respect>10 || st.rel.resentment<0 || st.rel.resentment>10) return false;
+   if(st.mood<-2 || st.mood>2 || st.lineIndex<0 || st.lineIndex>3) return false;
++  if(st.visits<0 || st.visits>100000 || st.lastVisitDay<0 || st.lastVisitDay>100000) return false;
++  if(st.classifiedBroths>=64u) return false; // one bit per broth in kCookingBrothIds
+  }
+  return true;
+ }
++// Ilya's notebook (first slice). Call from Session::grantCookingRewards,
++// exactly once per finished bowl, with the broth index in
++// kCookingBrothIds order. Returns the notebook line to display, or empty
++// when nothing is recorded: Ilya absent, bad index, or the broth already
++// classified. Idempotent: a second bowl with the same broth records
++// nothing and returns empty, no matter which player cooked it; the
++// notebook entry is party-wide, and the line is addressed to the head
++// cook by the caller (the cooking modal already names the head cook).
++// Presence is the last stepped presence: cooking runs in a modal, so the
++// flag reflects the exploration step before the modal opened.
++inline std::string noteBrothCookedInPresence(NpcRoster& r,int brothIndex) {
++ if(brothIndex<0 || brothIndex>=static_cast<int>(kIlyaBrothNames.size())) return {};
++ if(!r.present(NpcId::Taxonomist)) return {};
++ auto& st=r.npcs[static_cast<std::size_t>(NpcId::Taxonomist)];
++ const std::uint32_t bit=1u<<static_cast<unsigned>(brothIndex);
++ if((st.classifiedBroths&bit)!=0) return {};
++ st.classifiedBroths|=bit;
++ r.recordEvent(NpcId::Taxonomist,NpcEvent::ClassifiedBroth);
++ return std::string(kIlyaBrothNames[static_cast<std::size_t>(brothIndex)])+" broth. Not in my taxonomy. It is now.";
++}
+ inline std::string saveNpcRoster(const NpcRoster& r) {
+  std::ostringstream s; s.imbue(std::locale::classic());
+- for(int i=0;i<kNpcCount;i++) { const auto& st=r.npcs[static_cast<std::size_t>(i)]; s<<st.rel.familiarity<<' '<<st.rel.trust<<' '<<st.rel.respect<<' '<<st.rel.resentment<<' '<<st.knownEvents<<' '<<st.lineIndex<<' '; }
+- const auto payload=s.str(); return "RTNPC 2 "+std::to_string(mealHash(payload))+"\n"+payload;
++ for(int i=0;i<kNpcCount;i++) { const auto& st=r.npcs[static_cast<std::size_t>(i)]; s<<st.rel.familiarity<<' '<<st.rel.trust<<' '<<st.rel.respect<<' '<<st.rel.resentment<<' '<<st.knownEvents<<' '<<st.lineIndex<<' '<<st.visits<<' '<<st.lastVisitDay<<' '<<st.classifiedBroths<<' '; }
++ const auto payload=s.str(); return "RTNPC 3 "+std::to_string(mealHash(payload))+"\n"+payload;
+ }
+ inline bool loadNpcRoster(const std::string& text,NpcRoster& destination) {
+- if(text.size()>2048) return false;
++ if(text.size()>4096) return false;
+  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
+  std::istringstream h(text.substr(0,newline)); h.imbue(std::locale::classic());
+  std::string magic; int version{}; std::uint32_t hash{};
+- if(!(h>>magic>>version>>hash) || magic!="RTNPC" || version<1 || version>2) return false;
++ if(!(h>>magic>>version>>hash) || magic!="RTNPC" || version<1 || version>3) return false;
+  h>>std::ws; if(!h.eof()) return false;
+  const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
+  std::istringstream s(payload); s.imbue(std::locale::classic());
+  NpcRoster r;
+- const int count=version==1?8:kNpcCount;
+- for(int i=0;i<count;i++) { auto& st=r.npcs[static_cast<std::size_t>(i)]; if(!(s>>st.rel.familiarity>>st.rel.trust>>st.rel.respect>>st.rel.resentment>>st.knownEvents>>st.lineIndex)) return false; st.present=false; st.mood=0; }
++ // RTNPC v3 migration: v1 records hold 8 NPCs x 6 numbers (before Geno),
++ // v2 records hold 9 NPCs x 6 numbers (before the first slice). The new
++ // NPCs' masks are zeroed on load: a v2 save restores Mara through Geno
++ // exactly and meets Della, Ilya, and Anselm for the first time, with
++ // visits 0, no classified broths, and no first-slice events set. v3
++ // records hold 12 NPCs x 9 numbers (the three first-slice fields added).
++ const int count=version==1?8:version==2?9:kNpcCount;
++ for(int i=0;i<count;i++) {
++  auto& st=r.npcs[static_cast<std::size_t>(i)];
++  if(!(s>>st.rel.familiarity>>st.rel.trust>>st.rel.respect>>st.rel.resentment>>st.knownEvents>>st.lineIndex)) return false;
++  st.present=false; st.mood=0;
++  if(version==3) { if(!(s>>st.visits>>st.lastVisitDay>>st.classifiedBroths)) return false; }
++  else { st.visits=0; st.lastVisitDay=0; st.classifiedBroths=0; }
++ }
+  s>>std::ws; if(!s.eof() || !validNpcRoster(r)) return false;
+  destination=r; return true;
+ }
+--- a/gameplay/npc_memory.h
++++ b/gameplay/npc_memory.h
+@@ -8,7 +8,7 @@
+ // THE PEOPLE REMEMBER. Selective NPC memory: important NPCs remember
+ // meaningful interactions, ordinary NPCs stay ordinary. This module is
+ // SUPPLEMENTARY memory only. Authoritative story state stays where it
+-// lives: NpcRoster owns the eight roster NPCs' relationships and evidence
++// lives: NpcRoster owns the twelve roster NPCs' relationships and evidence
+ // flags, WinterRomance owns Mira and Eli, Technocopia owns quest stages,
+ // StuggleBrother owns the VIBE CHECK and Susano recognition, NpcChats owns
+ // talk counts, BossProgress owns victories. This store records only facts
+@@ -24,9 +24,10 @@
+  Cook, Mara, Okafor, Dev, Abernathy, Vance, Silas, AnaBen, Priya,
+  Stuggle, Mira, Eli,
+  EmbeddedEngineer, BrothOptimizer, Chemist, CfdEngineer, RamenChef, Coordinator,
++ Della, Ilya, Anselm,
+  Count
+ };
+-inline constexpr int kMemorySubjectCount=18;
++inline constexpr int kMemorySubjectCount=21;
+ // Stable authored identifiers. Never rename one without a migration, and
+ // never assign the same id to two characters. These are internal; players
+ // never see them.
+@@ -50,6 +51,9 @@
+   case MemorySubject::CfdEngineer: return "npc.technocopia.cfd_engineer";
+   case MemorySubject::RamenChef: return "npc.technocopia.ramen_chef";
+   case MemorySubject::Coordinator: return "npc.technocopia.research_coordinator";
++  case MemorySubject::Della: return "npc.market.della";
++  case MemorySubject::Ilya: return "npc.market.ilya";
++  case MemorySubject::Anselm: return "npc.market.anselm";
+   default: return "";
+  }
+ }
+@@ -133,7 +137,7 @@
+  return v!=0 && (v&kAllNpcFacts)==v && (v&(v-1))==0;
+ }
+ // One supplementary record per subject. No relationship numbers live here:
+-// the roster owns those for its eight NPCs, and every other subject's
++// the roster owns those for its twelve NPCs, and every other subject's
+ // standing is expressed by facts and quest stages, not scores. introduced
+ // and helped are per-player masks (bit per slot 0-3); facts are party-wide.
+ // acknowledged marks facts already referenced in dialogue, so a line fires
+@@ -313,25 +317,30 @@
+   return {DialoguePriority::Recent,kMuralLine,false,NpcFact::RecognizedMural,0};
+  return none;
+ }
+-// RTNPCMEM 1: versioned, bounded, transactional. Seven numbers per subject
++// RTNPCMEM 2: versioned, bounded, transactional. Seven numbers per subject
+ // in fixed order; no pointers, no strings, no unbounded growth. An absent
+ // record means an empty store (existing saves migrate with no memory).
++// Migration: v1 records hold 18 subjects (before the first slice); v2
++// holds 21. A v1 record loads with Della, Ilya, and Anselm zeroed: no
++// introductions, no facts, no acknowledged lines.
+ inline std::string saveNpcMemory(const NpcMemoryStore& store) {
+  std::ostringstream s; s.imbue(std::locale::classic());
+  for(const auto& rec:store.records) s<<rec.facts<<' '<<rec.rumored<<' '<<static_cast<int>(rec.introducedMask)<<' '<<static_cast<int>(rec.helpedMask)<<' '<<rec.acknowledged<<' '<<rec.ackDay<<' '<<rec.lastVariant<<' ';
+- const auto payload=s.str(); return "RTNPCMEM 1 "+std::to_string(mealHash(payload))+"\n"+payload;
++ const auto payload=s.str(); return "RTNPCMEM 2 "+std::to_string(mealHash(payload))+"\n"+payload;
+ }
+ inline bool loadNpcMemory(const std::string& text,NpcMemoryStore& destination) {
+  if(text.size()>4096) return false;
+  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
+  std::istringstream h(text.substr(0,newline)); h.imbue(std::locale::classic());
+  std::string magic; int version{}; std::uint32_t hash{};
+- if(!(h>>magic>>version>>hash) || magic!="RTNPCMEM" || version!=1) return false;
++ if(!(h>>magic>>version>>hash) || magic!="RTNPCMEM" || version<1 || version>2) return false;
+  h>>std::ws; if(!h.eof()) return false;
+  const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
+  std::istringstream s(payload); s.imbue(std::locale::classic());
+  NpcMemoryStore store;
+- for(auto& rec:store.records) {
++ const int count=version==1?18:kMemorySubjectCount;
++ for(int i=0;i<count;i++) {
++  auto& rec=store.records[static_cast<std::size_t>(i)];
+   int introduced{-1},helped{-1};
+   if(!(s>>rec.facts>>rec.rumored>>introduced>>helped>>rec.acknowledged>>rec.ackDay>>rec.lastVariant)) return false;
+   if(introduced<0 || introduced>15 || helped<0 || helped>15) return false;
+--- a/gameplay/session.h
++++ b/gameplay/session.h
+@@ -844,6 +844,9 @@
+    case NpcId::RecipeBroker: return MemorySubject::Silas;
+    case NpcId::EstablishedCouple: return MemorySubject::AnaBen;
+    case NpcId::ConditionalFriend: return MemorySubject::Priya;
++   case NpcId::BusDriverOnBreak: return MemorySubject::Della;
++   case NpcId::Taxonomist: return MemorySubject::Ilya;
++   case NpcId::SilentRegular: return MemorySubject::Anselm;
+    default: return MemorySubject::Count;
+   }
+  }
+@@ -1193,6 +1196,12 @@
+   if(cooking.completedWasHouseLesson) for(auto& l:loadouts) grantIngredient(l,"chintan_broth");
+   cooking.bowlsCooked=std::min(100000,cooking.bowlsCooked+1);
+   cooking.bestScore=std::max(cooking.bestScore,cooking.evaluation.overall);
++  // First slice (UNLANDED): Ilya classifies a broth cooked in his
++  // presence. The hook is idempotent and returns empty when Ilya is
++  // absent, the broth is already classified, or the index is bad. The
++  // line goes through the ambient text slot, the same slot the talk path
++  // uses for roster dialogue. No XP and no ingredient is granted here.
++  if(bit>=0) { const std::string note=noteBrothCookedInPresence(npcs,bit); if(!note.empty()) { ambientText=note; ambientTextTicks=240; } }
+   progress.changed(); // Repeat bowls still change durable cooking statistics.
+   if(firstForBroth) awardXp(presence,kCookingFirstBowlXp,false);
+   cooking.completedBroth=-1; cooking.completedTare=-1; cooking.completedWasHouseLesson=false;
+--- a/tests/worcester_npcs_tests.cpp
++++ b/tests/worcester_npcs_tests.cpp
+@@ -1,4 +1,4 @@
+-// The people of Worcester (Living Worcester): eight authored NPCs with
++// The people of Worcester (Living Worcester): twelve authored NPCs with
+ // schedules, rotating dialogue in ordinary language, bounded relationships
+ // (familiarity/trust/respect/resentment), concrete event facts (no reputation
+ // meter), the Exploitative Owner's three-fact evidence chain, RTNPC
+@@ -11,13 +11,23 @@
+ static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
+ using namespace ramen;
+ static WorldClock clockAt(int hour) { WorldClock c; c.day=1; c.minuteOfDay=hour*60; c.tickInMinute=0; return c; }
++static WorldClock clockAtDay(int day,int hour) { WorldClock c; c.day=day; c.minuteOfDay=hour*60; c.tickInMinute=0; return c; }
+ int main() {
+- // --- Roster: 8 NPCs, stable ids, distinct areas and hours ---
+- require(kNpcCount==9,"nine authored NPCs in the vertical slice (Geno joined)");
++ // --- Roster: 12 NPCs, stable ids, distinct areas and hours ---
++ require(kNpcCount==12,"twelve authored NPCs in the vertical slice (the first slice joined)");
+  require(std::string(npcDef(NpcId::KindEmployee).name).find("Mara")!=std::string::npos,"the Kind Employee is Mara");
+  require(std::string(npcDef(NpcId::UnfriendlyChef).name).find("Okafor")!=std::string::npos,"the Unfriendly Chef is Chef Okafor");
+  require(std::string(npcDef(NpcId::ExploitativeOwner).name).find("Vance")!=std::string::npos,"the Exploitative Owner is Mr. Vance");
+  require(std::string(npcDef(NpcId::RecipeBroker).name).find("Silas")!=std::string::npos,"the Recipe Broker is Silas");
++ require(std::string(npcDef(NpcId::BusDriverOnBreak).name).find("Della")!=std::string::npos,"the Bus Driver on Break is Della");
++ require(std::string(npcDef(NpcId::Taxonomist).name).find("Ilya")!=std::string::npos,"the Taxonomist is Ilya");
++ require(std::string(npcDef(NpcId::SilentRegular).name).find("Anselm")!=std::string::npos,"the Silent Regular is Anselm");
++ require(npcDef(NpcId::BusDriverOnBreak).area==AreaId::Market,"Della is at the Market");
++ require(npcDef(NpcId::Taxonomist).area==AreaId::Market,"Ilya is at the Market");
++ require(npcDef(NpcId::SilentRegular).area==AreaId::Market,"Anselm is at the Market");
++ require(npcDef(NpcId::BusDriverOnBreak).startHour==12 && npcDef(NpcId::BusDriverOnBreak).endHour==16,"Della works afternoons 12-16");
++ require(npcDef(NpcId::Taxonomist).startHour==10 && npcDef(NpcId::Taxonomist).endHour==16,"Ilya works 10-16");
++ require(npcDef(NpcId::SilentRegular).startHour==7 && npcDef(NpcId::SilentRegular).endHour==9,"Anselm works early mornings 7-9");
+  require(npcDef(NpcId::KindEmployee).area==AreaId::Market,"Mara works at the Market");
+  require(npcDef(NpcId::TiredEmployee).area==AreaId::Canal,"Dev works in the Canal District");
+  require(npcDef(NpcId::EstablishedCouple).area==AreaId::KelleySquare,"Ana and Ben are in Kelley Square");
+@@ -52,6 +62,80 @@
+   r.step(clockAt(20),AreaId::Market);
+   require(!r.present(NpcId::KindEmployee) && !r.present(NpcId::UnfriendlyChef),"nobody works at 20:00");
+  }
++ // --- First slice schedules: Della afternoons, Ilya late morning to
++ // afternoon, Anselm early morning, all at the Market ---
++ {
++  NpcRoster r;
++  r.step(clockAt(8),AreaId::Market);
++  require(r.present(NpcId::SilentRegular),"Anselm is present at 08:00 at the Market");
++  require(!r.present(NpcId::BusDriverOnBreak),"Della is not out at 08:00");
++  require(!r.present(NpcId::Taxonomist),"Ilya is not out at 08:00");
++  r.step(clockAt(9),AreaId::Market);
++  require(!r.present(NpcId::SilentRegular),"Anselm leaves at 09:00");
++  r.step(clockAt(11),AreaId::Market);
++  require(r.present(NpcId::Taxonomist),"Ilya is present at 11:00 at the corner table");
++  require(!r.present(NpcId::BusDriverOnBreak),"Della is not out at 11:00");
++  r.step(clockAt(13),AreaId::Market);
++  require(r.present(NpcId::BusDriverOnBreak),"Della is present at 13:00 near the counter");
++  require(r.present(NpcId::Taxonomist),"Ilya is still present at 13:00");
++  r.step(clockAt(16),AreaId::Market);
++  require(!r.present(NpcId::BusDriverOnBreak) && !r.present(NpcId::Taxonomist),"Della and Ilya leave at 16:00");
++  r.step(clockAt(13),AreaId::Canal);
++  require(!r.present(NpcId::BusDriverOnBreak),"Della is not in the Canal District");
++ }
++ // --- Della: the seat moves after the first meeting, and the first
++ // return greeting says she forgot the order (once) ---
++ {
++  NpcRoster r;
++  r.step(clockAt(13),AreaId::Market);
++  require(r.present(NpcId::BusDriverOnBreak),"Della is present for the seat test");
++  require(r.posX(NpcId::BusDriverOnBreak)==5.5f && r.posZ(NpcId::BusDriverOnBreak)==-2.5f,"Della starts at the far-end seat");
++  require(r.nearestNpc(5.5f,-2.5f)==NpcId::BusDriverOnBreak,"the far-end seat talks to Della");
++  const char* first=r.talk(NpcId::BusDriverOnBreak);
++  require(std::string(first).find("Biggest bowl")!=std::string::npos,"Della opens hungry and loud");
++  require(r.posX(NpcId::BusDriverOnBreak)==-1.5f && r.posZ(NpcId::BusDriverOnBreak)==-2.f,"after the first meeting Della takes the seat next to the player");
++  require(r.nearestNpc(-1.5f,-2.f)==NpcId::BusDriverOnBreak,"the near-counter seat talks to Della");
++  const char* back=r.talk(NpcId::BusDriverOnBreak);
++  require(std::string(back).find("Same as last time?")!=std::string::npos,"on return Della asks about last time");
++  require(r.knows(NpcId::BusDriverOnBreak,NpcEvent::ForgotOrder),"the return greeting records ForgotOrder");
++  const char* third=r.talk(NpcId::BusDriverOnBreak);
++  require(std::string(third).find("Same as last time?")==std::string::npos,"the return greeting fires once; later talks rotate");
++ }
++ // --- Ilya: the notebook records a broth cooked in his presence, once
++ // per broth, and only while he is present ---
++ {
++  NpcRoster r;
++  require(noteBrothCookedInPresence(r,5).empty(),"no notebook entry when Ilya is absent");
++  r.step(clockAt(11),AreaId::Market);
++  require(r.present(NpcId::Taxonomist),"Ilya is present for the notebook test");
++  const std::string first=noteBrothCookedInPresence(r,5);
++  require(first=="Pressure broth. Not in my taxonomy. It is now.","Ilya classifies pressure broth on the spot");
++  require(r.knows(NpcId::Taxonomist,NpcEvent::ClassifiedBroth),"classifying a broth records ClassifiedBroth");
++  require(r.npcs[static_cast<std::size_t>(NpcId::Taxonomist)].classifiedBroths==(1u<<5),"the pressure broth bit is set");
++  require(noteBrothCookedInPresence(r,5).empty(),"the same broth is classified once");
++  const std::string chintan=noteBrothCookedInPresence(r,0);
++  require(chintan=="Chintan broth. Not in my taxonomy. It is now.","a second broth is classified separately");
++  require(r.npcs[static_cast<std::size_t>(NpcId::Taxonomist)].classifiedBroths==((1u<<5)|(1u<<0)),"both broth bits are set");
++  require(noteBrothCookedInPresence(r,-1).empty() && noteBrothCookedInPresence(r,6).empty(),"bad broth indexes record nothing");
++ }
++ // --- Anselm: visits count distinct days, and the nod comes after three ---
++ {
++  NpcRoster r;
++  r.step(clockAtDay(1,8),AreaId::Market);
++  require(r.present(NpcId::SilentRegular),"Anselm is present on day 1");
++  require(r.npcs[static_cast<std::size_t>(NpcId::SilentRegular)].visits==1,"the first morning counts as one visit");
++  r.step(clockAtDay(1,8),AreaId::Market);
++  require(r.npcs[static_cast<std::size_t>(NpcId::SilentRegular)].visits==1,"re-entering the Market on the same day counts no second visit");
++  const char* first=r.talk(NpcId::SilentRegular);
++  require(std::string(first).find("...")!=std::string::npos,"Anselm says almost nothing on the first visit");
++  r.step(clockAtDay(2,8),AreaId::Market);
++  require(r.npcs[static_cast<std::size_t>(NpcId::SilentRegular)].visits==2,"the second morning counts as two visits");
++  r.step(clockAtDay(3,8),AreaId::Market);
++  require(r.npcs[static_cast<std::size_t>(NpcId::SilentRegular)].visits==3,"the third morning counts as three visits");
++  const char* nod=r.talk(NpcId::SilentRegular);
++  require(std::string(nod).find("nods once")!=std::string::npos,"after three visits Anselm nods");
++  require(r.knows(NpcId::SilentRegular,NpcEvent::AcknowledgedRegular),"the nod records AcknowledgedRegular");
++ }
+  // --- Dialogue: rotating lines, familiarity grows, bounded ---
+  {
+   NpcRoster r;
+@@ -110,23 +194,44 @@
+   r.talk(NpcId::KindEmployee); r.talk(NpcId::KindEmployee);
+   r.recordEvent(NpcId::ExploitativeOwner,NpcEvent::SawExhaustion);
+   r.recordEvent(NpcId::RecipeBroker,NpcEvent::CaughtBrokerLie);
++  // First-slice state rides the same record: Della talked to twice (so
++  // the return greeting fired), pressure broth classified by Ilya, and
++  // Anselm visited on three distinct days.
++  r.step(clockAt(13),AreaId::Market);
++  r.talk(NpcId::BusDriverOnBreak); r.talk(NpcId::BusDriverOnBreak);
++  require(!noteBrothCookedInPresence(r,5).empty(),"Ilya classifies pressure broth in the persistence setup");
++  r.step(clockAtDay(1,8),AreaId::Market); r.step(clockAtDay(2,8),AreaId::Market); r.step(clockAtDay(3,8),AreaId::Market);
+   const auto saved=saveNpcRoster(r);
+-  require(saved.rfind("RTNPC 2 ",0)==0,"the roster record is version 2 (Geno joined)");
++  require(saved.rfind("RTNPC 3 ",0)==0,"the roster record is version 3 (the first slice joined)");
+   NpcRoster restored;
+   require(loadNpcRoster(saved,restored) && saveNpcRoster(restored)==saved,"RTNPC roundtrip is exact");
+   require(restored.npcs[0].rel.familiarity==2 && restored.knows(NpcId::KindEmployee,NpcEvent::Talked),"restored familiarity and Talked");
+   require(restored.knows(NpcId::ExploitativeOwner,NpcEvent::SawExhaustion),"restored evidence flag");
+   require(restored.npcs[5].rel.trust==3,"restored Broker trust");
++  require(restored.knows(NpcId::BusDriverOnBreak,NpcEvent::ForgotOrder),"restored Della return greeting");
++  require(restored.npcs[static_cast<std::size_t>(NpcId::Taxonomist)].classifiedBroths==(1u<<5),"restored Ilya notebook");
++  require(restored.npcs[static_cast<std::size_t>(NpcId::SilentRegular)].visits==3 && restored.npcs[static_cast<std::size_t>(NpcId::SilentRegular)].lastVisitDay==3,"restored Anselm visits");
++  require(restored.posX(NpcId::BusDriverOnBreak)==-1.5f,"restored Della keeps the near-counter seat");
+   auto bad=saved; bad[bad.size()-2]='8';
+   NpcRoster keep=restored;
+   require(!loadNpcRoster(bad,restored),"corrupt RTNPC rejected");
+   require(saveNpcRoster(restored)==saveNpcRoster(keep),"rejected load preserves state");
+-  require(!loadNpcRoster("",restored) && !loadNpcRoster("RTNPC 3 0\n0",restored),"empty and wrong-version records rejected");
++  require(!loadNpcRoster("",restored) && !loadNpcRoster("RTNPC 4 0\n0",restored),"empty and wrong-version records rejected");
+   // Version 1 (8 entries, before Geno) still loads, with Geno defaulted.
+   std::string payload; for(int i=0;i<8;i++) payload+="0 0 0 0 0 0 ";
+   std::string v1="RTNPC 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+   NpcRoster old; require(loadNpcRoster(v1,old),"a version 1 roster still loads");
+   require(old.npcs[8].rel.familiarity==0 && old.npcs[8].lineIndex==0,"Geno defaults on a version 1 load");
++  // Version 2 (9 entries x 6 numbers, before the first slice) still
++  // loads: Mara through Geno restore exactly, and Della, Ilya, and
++  // Anselm default with zeroed masks, no visits, and no classified broths.
++  std::string payload2="2 5 5 0 1 0 "; for(int i=0;i<8;i++) payload2+="0 0 0 0 0 0 ";
++  std::string v2="RTNPC 2 "+std::to_string(mealHash(payload2))+"\n"+payload2;
++  NpcRoster old2; require(loadNpcRoster(v2,old2),"a version 2 roster still loads");
++  require(old2.npcs[0].rel.familiarity==2 && old2.knows(NpcId::KindEmployee,NpcEvent::Talked),"Mara restores from a version 2 load");
++  require(old2.npcs[9].rel.familiarity==0 && old2.npcs[9].knownEvents==0 && old2.npcs[9].visits==0 && old2.npcs[9].classifiedBroths==0,"Della defaults on a version 2 load");
++  require(old2.npcs[10].visits==0 && old2.npcs[10].classifiedBroths==0,"Ilya defaults on a version 2 load");
++  require(old2.npcs[11].visits==0 && old2.npcs[11].lastVisitDay==0,"Anselm defaults on a version 2 load");
+  }
+  std::cout<<"worcester_npcs checks="<<checks<<" PASS\n"; return 0;
+ }
+--- a/tests/npc_memory_tests.cpp
++++ b/tests/npc_memory_tests.cpp
+@@ -17,7 +17,7 @@
+ }
+ int main() {
+  using namespace ramen;
+- // Tiers and the stable registry: 18 authored subjects, unique ids, no
++ // Tiers and the stable registry: 21 authored subjects, unique ids, no
+  // Background subject (Tier 0 creates no record by construction).
+  for(int i=0;i<kMemorySubjectCount;i++) {
+   const auto s=static_cast<MemorySubject>(i);
+@@ -35,6 +35,12 @@
+  require(memorySubjectTier(MemorySubject::Okafor)==NpcMemoryTier::Significant,"Chef Okafor is significant");
+  require(memorySubjectTier(MemorySubject::Vance)==NpcMemoryTier::Significant,"Vance is significant");
+  require(memorySubjectTier(MemorySubject::Mara)==NpcMemoryTier::Familiar,"Mara is familiar");
++ require(memorySubjectTier(MemorySubject::Della)==NpcMemoryTier::Familiar,"Della is familiar");
++ require(memorySubjectTier(MemorySubject::Ilya)==NpcMemoryTier::Familiar,"Ilya is familiar");
++ require(memorySubjectTier(MemorySubject::Anselm)==NpcMemoryTier::Familiar,"Anselm is familiar");
++ require(std::string(memorySubjectId(MemorySubject::Della))=="npc.market.della","Della has a stable market id");
++ require(std::string(memorySubjectId(MemorySubject::Ilya))=="npc.market.ilya","Ilya has a stable market id");
++ require(std::string(memorySubjectId(MemorySubject::Anselm))=="npc.market.anselm","Anselm has a stable market id");
+  require(factIsSingleKnownBit(NpcFact::Introduced),"a single known fact bit validates");
+  require(!factIsSingleKnownBit(NpcFact::None),"None is not a recordable fact");
+  require(!factIsSingleKnownBit(static_cast<NpcFact>(1u<<16)),"an unknown fact bit is rejected");
+@@ -148,29 +154,37 @@
+  require(recordFact(mp,MemorySubject::EmbeddedEngineer,NpcFact::HelpedResearch,NpcKnowledgeSource::Quest,2,1),"P3 helped the engineer");
+  require((mp.records[static_cast<std::size_t>(MemorySubject::EmbeddedEngineer)].helpedMask&(1u<<2))!=0,"P3 is recorded as the helper");
+  require((mp.records[static_cast<std::size_t>(MemorySubject::EmbeddedEngineer)].helpedMask&(1u<<0))==0,"P1 did not help");
+- // Persistence: RTNPCMEM 1 roundtrip, corruption, bounds.
++ // Persistence: RTNPCMEM 2 roundtrip, corruption, bounds.
+  NpcMemoryStore p;
+  recordFact(p,MemorySubject::Mara,NpcFact::Introduced,NpcKnowledgeSource::Direct,0,1);
+  recordFact(p,MemorySubject::Mara,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,1);
+  recordFact(p,MemorySubject::Vance,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,-1,3);
+  acknowledgeFact(p,MemorySubject::Vance,NpcFact::ExposedDeception);
+  noteMemoryVariant(p,MemorySubject::EmbeddedEngineer,2);
++ recordFact(p,MemorySubject::Della,NpcFact::Introduced,NpcKnowledgeSource::Direct,0,1);
++ recordFact(p,MemorySubject::Della,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,1);
++ recordFact(p,MemorySubject::Ilya,NpcFact::MetBefore,NpcKnowledgeSource::Direct,-1,1);
+  const auto saved=saveNpcMemory(p);
+  NpcMemoryStore loaded;
+  require(loadNpcMemory(saved,loaded),"RTNPCMEM roundtrip loads");
+  require(saveNpcMemory(loaded)==saved,"RTNPCMEM roundtrip is exact");
++ require(knowsFact(loaded,MemorySubject::Della,NpcFact::Introduced),"the first-slice introduction restores");
++ require(knowsFact(loaded,MemorySubject::Ilya,NpcFact::MetBefore),"Ilya's meeting restores");
+  NpcMemoryStore fresh;
+  require(loadNpcMemory(saveNpcMemory(fresh),loaded),"an empty record loads");
+  require(!knowsFact(loaded,MemorySubject::Mara,NpcFact::Introduced),"an empty record knows nothing");
+  for(std::size_t i=0;i<saved.size();i++) { auto bad=saved; bad[i]=bad[i]=='8'?'7':'8'; NpcMemoryStore dst=p; require(!loadNpcMemory(bad,dst) && saveNpcMemory(dst)==saved,"corrupt RTNPCMEM rejected without mutating the store"); }
+  require(!loadNpcMemory("",loaded),"an empty record is rejected");
+- require(!loadNpcMemory("RTNPCMEM 2 0\n",loaded),"a wrong version is rejected");
++ require(!loadNpcMemory("RTNPCMEM 3 0\n",loaded),"a wrong version is rejected");
+  require(!loadNpcMemory(std::string(4097,'x'),loaded),"an oversized record is rejected");
+  require(!loadNpcMemory("RTNPCMEM 1 0\n0",loaded),"a truncated record is rejected");
+- { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<18;i++) bad<<"65536 0 0 0 0 0 0 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 1 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"an unknown fact bit is rejected on load"); }
+- { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<18;i++) bad<<"0 0 16 0 0 0 0 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 1 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"a mask of 16 is rejected on load"); }
+- { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<18;i++) bad<<"0 0 0 0 0 0 3 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 1 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"a lastVariant of 3 is rejected on load"); }
+- { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<19;i++) bad<<"0 0 0 0 0 0 0 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 1 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"trailing tokens are rejected on load"); }
++ { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<21;i++) bad<<"65536 0 0 0 0 0 0 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 2 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"an unknown fact bit is rejected on load"); }
++ { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<21;i++) bad<<"0 0 16 0 0 0 0 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 2 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"a mask of 16 is rejected on load"); }
++ { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<21;i++) bad<<"0 0 0 0 0 0 3 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 2 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"a lastVariant of 3 is rejected on load"); }
++ { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<22;i++) bad<<"0 0 0 0 0 0 0 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 2 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"trailing tokens are rejected on load"); }
++ // Version 1 (18 records, before the first slice) still loads: Mara's
++ // facts restore, and Della, Ilya, and Anselm default to zeroed records.
++ { std::ostringstream old; old.imbue(std::locale::classic()); for(int i=0;i<18;i++) { if(i==1) old<<"3 0 1 0 0 1 0 "; else old<<"0 0 0 0 0 0 0 "; } const auto payload=old.str(); NpcMemoryStore migrated; require(loadNpcMemory("RTNPCMEM 1 "+std::to_string(mealHash(payload))+"\n"+payload,migrated),"a version 1 memory record still loads"); require(knowsFact(migrated,MemorySubject::Mara,NpcFact::Introduced) && knowsFact(migrated,MemorySubject::Mara,NpcFact::MetBefore),"Mara restores from a version 1 load"); require(migrated.records[static_cast<std::size_t>(MemorySubject::Della)].facts==0 && migrated.records[static_cast<std::size_t>(MemorySubject::Ilya)].facts==0 && migrated.records[static_cast<std::size_t>(MemorySubject::Anselm)].facts==0,"the first-slice subjects default on a version 1 load"); }
+  NpcMemoryStore badStore; badStore.records[0].facts=65536;
+  require(!validNpcMemoryStore(badStore),"an unknown fact bit fails validation");
+  require(sizeof(NpcMemoryStore)<=512,"the memory store is small and bounded");
+@@ -274,5 +288,5 @@
+  for(int t=0;t<150;t++) sg.step(idle(),15);
+  require(sg.ambientText.find("YOU AGAIN")!=std::string::npos,"the third follow-up is the repeat line");
+  require(acknowledgedFact(sg.npcMemory,MemorySubject::Stuggle,NpcFact::MetBefore),"the repeat line is acknowledged once shown");
+- std::cout<<"npc_memory checks="<<checks<<" PASS; four tiers, stable ids, fact sources, rumors, dialogue priority, recency, party vs character memory, RTNPCMEM 1, canon continuity, Session slice\n";
++ std::cout<<"npc_memory checks="<<checks<<" PASS; four tiers, stable ids, fact sources, rumors, dialogue priority, recency, party vs character memory, RTNPCMEM 2, canon continuity, Session slice\n";
+ }
+--- a/tests/geno_tests.cpp
++++ b/tests/geno_tests.cpp
+@@ -33,7 +33,7 @@
+   require(std::string(def.title)=="Tenka Manmen no Hasha · Ajitama Musō no Shinsen","Geno carries the exact title");
+   require(def.area==AreaId::Market,"Geno stands outside the Market");
+   require(std::string(def.lines[1]).find("Kuru Kuru")!=std::string::npos,"Geno's guidance names the other ramen shops");
+-  require(kNpcCount==9,"nine authored NPCs");
++  require(kNpcCount==12,"twelve authored NPCs");
+  }
+  // Losing the opening fight forces the player outside (Market, exploring).
+  {

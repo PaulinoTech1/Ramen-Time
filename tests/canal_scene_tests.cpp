@@ -1,0 +1,144 @@
+// Canal scene tests (visual re-haul, Sprint B, stream w08).
+// Asserts the Canal District scene builds on the new pipeline, stays
+// inside the 03-scene-contract.md section 2 budgets, keeps every frozen
+// trigger and NPC coordinate from world.h, worcester_npcs.h, and
+// historical_easter_eggs.h unchanged, and keeps every opaque prop clear
+// of every radius-2 trigger and both gate plates. No lock count is
+// asserted anywhere: the repo and the PDF disagree on it (see
+// 02-fact-register.md), and the scene deliberately states no number.
+#include <array>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include "gameplay/scenes/canal_scene.h"
+#include "gameplay/world.h"
+#include "gameplay/worcester_npcs.h"
+#include "gameplay/historical_easter_eggs.h"
+namespace {
+long checks=0;
+void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"canal_scene assertion failed: "<<what<<"\n"; std::exit(1); } }
+using namespace ramen;
+bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
+float dist(float x0,float z0,float x1,float z1) {
+ const float dx=x0-x1, dz=z0-z1; return std::sqrt(dx*dx+dz*dz);
+}
+bool modelIdentical(const Model& a,const Model& b) {
+ if(a.parts.size()!=b.parts.size()) return false;
+ for(std::size_t i=0;i<a.parts.size();i++) {
+  if(a.parts[i].mesh.vertices.size()!=b.parts[i].mesh.vertices.size()) return false;
+  for(std::size_t k=0;k<a.parts[i].mesh.vertices.size();k++) {
+   const auto& x=a.parts[i].mesh.vertices[k]; const auto& y=b.parts[i].mesh.vertices[k];
+   if(x.x!=y.x || x.y!=y.y || x.z!=y.z || x.u!=y.u || x.v!=y.v) return false;
+  }
+ }
+ return true;
+}
+// Closest distance from a point to an XZ bounding box (0 when inside).
+float boxDist(float px,float pz,const MeshBounds& b) {
+ const float dx=px<b.minX?b.minX-px:(px>b.maxX?px-b.maxX:0.f);
+ const float dz=pz<b.minZ?b.minZ-pz:(pz>b.maxZ?pz-b.maxZ:0.f);
+ return std::sqrt(dx*dx+dz*dz);
+}
+} // namespace
+int main() {
+ // Frozen trigger coordinates, asserted against world.h constants.
+ std::array<std::array<float,2>,4> triggers{{
+  {kPressureHouseX,kPressureHouseZ}, {kBrothLabX,kBrothLabZ},
+  {kBlackstoneCanalX,kBlackstoneCanalZ}, {0.f,-2.f},
+ }};
+ {
+  require(near(kPressureHouseX,5.f) && near(kPressureHouseZ,-2.f),"the Kettle Warden pressure house stays at (5,-2)");
+  require(near(kBrothLabX,-5.f) && near(kBrothLabZ,-2.f),"the Tonkotsu Titan broth lab stays at (-5,-2)");
+  require(near(kBlackstoneCanalX,-5.f) && near(kBlackstoneCanalZ,2.f),"the Blackstone Canal examine stays at (-5,2)");
+  const auto& canal=kAreas[static_cast<std::size_t>(AreaId::Canal)];
+  require(near(canal.westGateX,-6.5f) && near(canal.eastGateX,6.5f),"the Canal gates stay at (-6.5,0) and (6.5,0)");
+  require(near(dist(3.f,2.f,5.f,2.f),2.f),"Vance at (3,2) is exactly 2.0 from the old east canal spot (5,2), which is why the examine stays west");
+  require(near(dist(3.f,2.f,kBlackstoneCanalX,kBlackstoneCanalZ),8.f),"Vance is 8.0 from the west canal examine, outside its radius-2 trigger");
+ }
+ // Frozen NPC coordinates, asserted against worcester_npcs.h.
+ {
+  const auto& dev=npcDef(NpcId::TiredEmployee);
+  const auto& vance=npcDef(NpcId::ExploitativeOwner);
+  const auto& priya=npcDef(NpcId::ConditionalFriend);
+  require(dev.area==AreaId::Canal && near(dev.x,-3.f) && near(dev.z,0.f),"Dev stays at (-3,0) in the Canal");
+  require(vance.area==AreaId::Canal && near(vance.x,3.f) && near(vance.z,2.f),"Vance stays at (3,2) in the Canal");
+  require(priya.area==AreaId::Canal && near(priya.x,0.f) && near(priya.z,2.f),"Priya stays at (0,2) in the Canal");
+ }
+ // Frozen canal marker egg, asserted against historical_easter_eggs.h.
+ {
+  const EasterEggDef* egg=nullptr;
+  for(const auto& e:kHistoricalEasterEggs) if(e.id==EasterEggId::CanalMarker) egg=&e;
+  require(egg!=nullptr,"the canal marker egg exists");
+  require(egg->area==AreaId::Canal && near(egg->x,0.f) && near(egg->z,-2.f),"the canal marker egg stays at (0,-2)");
+ }
+ // The scene builds: valid meshes, deterministic, inside budget.
+ const auto scene=buildCanalSceneModel();
+ const auto facades=buildCanalFacadesModel();
+ const auto micros=buildCanalMicroPropsModel();
+ const auto pressure=buildCanalPressureHouseModel();
+ const auto lab=buildCanalBrothLabModel();
+ {
+  require(!scene.parts.empty(),"the canal scene has parts");
+  require(modelMeshesValid(scene),"every canal scene mesh is valid (unit normals, UVs in 0..1, finite positions)");
+  require(modelIdentical(scene,buildCanalSceneModel()),"the canal scene builds deterministically");
+  const std::size_t sceneTris=modelTriangleCount(scene);
+  const std::size_t facadeTris=modelTriangleCount(facades);
+  const std::size_t microTris=modelTriangleCount(micros);
+  require(sceneTris<kCanalSceneFacadeBudget,"the combined canal scene stays under 3,500 triangles");
+  require(facadeTris<kCanalSceneFacadeBudget,"facades plus storefront plus dressing stay under 3,500 triangles");
+  require(microTris<kCanalSceneMicroPropsBudget,"the micro-props stay under 400 triangles");
+  require(modelTriangleCount(pressure)>0 && modelTriangleCount(lab)>0,"both boss dressings contribute geometry");
+  require(modelVertexCount(scene)<=kKitStaticCacheVertexLimit,"the canal scene fits the static cache vertex limit");
+  std::cout<<"canal scene triangles: scene="<<sceneTris<<" facades="<<facadeTris
+   <<" micros="<<microTris<<" pressure="<<modelTriangleCount(pressure)
+   <<" lab="<<modelTriangleCount(lab)<<"\n";
+ }
+ // All 8 micro-prop kinds are present as repeats.
+ {
+  require(kCanalMicroPropKinds.size()==8,"there are 8 micro-prop kinds");
+  for(const char* kind:kCanalMicroPropKinds) {
+   int found=0;
+   for(const auto& p:kCanalScenePropPlacements) if(std::strcmp(p.kind,kind)==0) found++;
+   require(found>=1,"every micro-prop kind appears in the scene placements");
+  }
+  int microRepeats=0;
+  for(const auto& p:kCanalScenePropPlacements)
+   for(const char* kind:kCanalMicroPropKinds)
+    if(std::strcmp(p.kind,kind)==0) { microRepeats++; break; }
+  require(microRepeats>=8,"the micro-props are instanced repeats, not one-offs");
+ }
+ // Placement audit: no prop centre inside a radius-2 trigger or within
+ // 0.3 of a gate plate.
+ {
+  const std::array<std::array<float,2>,2> gates{{{-6.5f,0.f},{6.5f,0.f}}};
+  for(const auto& p:kCanalScenePropPlacements) {
+   for(const auto& t:triggers)
+    require(dist(p.x,p.z,t[0],t[1])>=kCanalSceneTriggerRadius-0.001f,"no prop sits inside a radius-2 trigger");
+   for(const auto& g:gates)
+    require(dist(p.x,p.z,g[0],g[1])>=kCanalSceneGateClearance,"no prop sits within 0.3 of a gate plate");
+  }
+ }
+ // Bounds audit: every above-ground part (max height over 0.05, so flat
+ // paving is exempt) clears every radius-2 trigger and both gate plates
+ // by its XZ bounding box, and every tall part stays outside the walk
+ // bounds so the lanes and the boss telegraphs stay readable.
+ {
+  const std::array<std::array<float,2>,2> gates{{{-6.5f,0.f},{6.5f,0.f}}};
+  for(const auto& part:scene.parts) {
+   const auto b=meshBounds(part.mesh);
+   if(b.maxY<=0.05f) continue; // flat ground dressing: inlay, stains, lid, grates
+   for(const auto& t:triggers)
+    require(boxDist(t[0],t[1],b)>=kCanalSceneTriggerRadius-0.001f,"no above-ground part enters a radius-2 trigger");
+   for(const auto& g:gates)
+    require(boxDist(g[0],g[1],b)>=kCanalSceneGateClearance,"no above-ground part comes within 0.3 of a gate plate");
+   if(b.maxY>1.f)
+    require(std::min(std::fabs(b.minZ),std::fabs(b.maxZ))>=3.8f-0.001f,"tall parts stay outside the walk bounds");
+  }
+  const auto bounds=modelBounds(scene);
+  require(near(bounds.minZ,-5.15f,0.35f) && near(bounds.maxZ,5.05f,0.35f),"the scene spans both facade planes and no further");
+  require(bounds.minY>=-0.05f,"no scene part sinks below the paving");
+ }
+ std::cout<<"canal_scene_tests passed ("<<checks<<" checks)\n";
+ return 0;
+}

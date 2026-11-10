@@ -25,11 +25,11 @@ static void pressDodge(Session& s,unsigned presence,unsigned pressMask) {
  s.step(in,presence);
 }
 int main() {
- // --- The registry: nine defs, four timelines, every regional boss has an intro ---
+ // --- The registry: twenty-seven defs, six timelines, every regional boss has an intro ---
  {
   require(validCinematicRegistry(),"the cinematic registry validates with the regional intros");
-  require(kCinematicDefs.size()==21,"the registry holds twenty-one cinematics");
-  require(kCameraTimelines.size()==4,"the registry holds four camera timelines");
+  require(kCinematicDefs.size()==27,"the registry holds twenty-seven cinematics");
+  require(kCameraTimelines.size()==6,"the registry holds six camera timelines");
   require(regionalIntroDef(BossId::KettleWarden)!=nullptr && std::string(regionalIntroDef(BossId::KettleWarden)->id)=="kettle_warden_intro","the Kettle Warden has an intro def");
   require(regionalIntroDef(BossId::CensusHen)!=nullptr && std::string(regionalIntroDef(BossId::CensusHen)->id)=="census_hen_intro","the Census Hen has an intro def");
   require(regionalIntroDef(BossId::Glassbeak)!=nullptr && std::string(regionalIntroDef(BossId::Glassbeak)->id)=="glassbeak_intro","Glassbeak has an intro def");
@@ -39,7 +39,7 @@ int main() {
   require(regionalIntroDef(BossId::TonkotsuTitan)!=nullptr && std::string(regionalIntroDef(BossId::TonkotsuTitan)->id)=="tonkotsu_titan_intro","the Tonkotsu Titan has an intro def");
   require(regionalIntroDef(BossId::TruffleTyrant)!=nullptr && std::string(regionalIntroDef(BossId::TruffleTyrant)->id)=="truffle_tyrant_intro","the Truffle Tyrant has an intro def");
   require(regionalIntroDef(BossId::GoldenChicken)!=nullptr && std::string(regionalIntroDef(BossId::GoldenChicken)->id)=="golden_chicken_intro","the Golden Chicken has a rematch intro def (Susano M9)");
-  require(regionalIntroDef(BossId::SusanoChicken)==nullptr,"Susano has no regional intro (M18, stages do not exist yet)");
+  require(regionalIntroDef(BossId::SusanoChicken)==nullptr,"Susano has no wired regional intro yet (M18 data carries the pre-wiring id susano_entrance; see susano_cinematics_tests.cpp)");
   QteSequence q;
   require(cinematicDisplay(q,*regionalIntroDef(BossId::KettleWarden)).empty(),"no display text when no prompt is visible");
  }

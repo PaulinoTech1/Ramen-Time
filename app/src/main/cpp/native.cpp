@@ -16,6 +16,24 @@
 #include "gameplay/models.h"
 #include "gameplay/box_batch.h"
 #include "gameplay/environment.h"
+#include "gameplay/bosses/regional_models_a.h"
+#include "gameplay/bosses/regional_models_b.h"
+#include "gameplay/bosses/regional_models_c.h"
+#include "gameplay/scenes/market_scene.h"
+#include "gameplay/scenes/canal_scene.h"
+#include "gameplay/material_kit.h"
+#include "gameplay/campaign.h"
+#include "gameplay/scenes/kelley_scene.h"
+#include "gameplay/scenes/common_scene.h"
+#include "gameplay/scenes/portland_scene.h"
+#include "gameplay/scenes/southbridge_scene.h"
+#include "gameplay/scenes/lake_scene.h"
+#include "gameplay/scenes/technocopia_scene.h"
+#include "gameplay/scenes/norwich_scene.h"
+#include "gameplay/scenes/market_interior.h"
+#include "gameplay/vistas.h"
+#include "gameplay/polish_kit.h"
+#include "gameplay/pedestrians.h"
 #include "gameplay/pause_menu.h"
 #include "gameplay/telegraph_ring.h"
 #include "gl_stats.h"
@@ -169,18 +187,84 @@ void drawPlayer(int index,const ramen::Player& player,int ticks) {
  flushBoxes();gpu.cached(entry.model,unsigned(index)+2,entry.revision,player.x,player.z,ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
 }
 // Keys include exactly the inputs used by these visual builders; never save state.
+// One place picks the builder for an area, so the cached path and the
+// graphicsMode<2 fallback can never disagree about which model an area
+// draws. Market returns an empty model: the hall owns the Market, and
+// drawAreaScene() returns early there before this is ever called.
+ramen::Model buildAreaSceneModel(ramen::AreaId area,float wet,bool highDetail) {
+ switch(area) {
+  case ramen::AreaId::Canal: return ramen::buildCanalSceneModel();
+  case ramen::AreaId::KelleySquare: return ramen::buildKelleySceneModel();
+  case ramen::AreaId::WorcesterCommon: return ramen::buildCommonSceneModel();
+  case ramen::AreaId::PortlandStreet: return ramen::buildPortlandSceneModel();
+  case ramen::AreaId::SouthbridgeStreet: return ramen::buildSouthbridgeScene();
+  case ramen::AreaId::NorwichStreet: return ramen::buildNorwichSceneModel(true);
+  case ramen::AreaId::QuinsigamondLake: return ramen::buildLakeSceneModel(wet);
+  case ramen::AreaId::TechnocopiaLobby: return ramen::buildTechnocopiaLobbyModel();
+  case ramen::AreaId::TechnocopiaResearch: return ramen::buildTechnocopiaFloor6Model(highDetail);
+  case ramen::AreaId::Market: return ramen::Model{};
+  case ramen::AreaId::Count: return ramen::Model{};
+ }
+ return ramen::Model{};
+}
+// Slot 0 is shared by the Market counter (drawCachedCounter) and the
+// per-area scene (drawCachedAreaScene). gpu.cached() re-uploads only
+// when the revision differs from the slot's stored revision, so two
+// independent per-function counters starting at 1 would skip the first
+// scene upload after a counter upload and draw the wrong model. One
+// monotonic revision source for the whole slot fixes it: every slot-0
+// user takes its revision from nextSlot0Revision() when it rebuilds.
+unsigned long long nextSlot0Revision() {
+ static unsigned long long revision=0;
+ return ++revision;
+}
+// Rebuild key for the slot-0 scene: the area, and the lake wetness (the
+// lake water colour keys on wet). Nothing else varies: the Common disc
+// is drawn separately per frame, the film stand is always on,
+// Technocopia detail is fixed true on the cached path.
+struct AreaSceneKey {
+ ramen::AreaId area=ramen::AreaId::Count;
+ int wetMilli=0;
+ bool operator==(const AreaSceneKey& o) const { return area==o.area && wetMilli==o.wetMilli; }
+};
+void drawCachedAreaScene(ramen::AreaId area,float wet) {
+ AreaSceneKey key;
+ key.area=area;
+ key.wetMilli=area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
+ static AreaSceneKey oldKey;
+ static ramen::Model model;
+ static bool valid=false;
+ static unsigned long long revision=0;
+ if(!valid || !(key==oldKey)) {const auto t=ramen::gfxNow();model=buildAreaSceneModel(area,wet,true);ramen::glStats.buildMs+=ramen::gfxNow()-t;oldKey=key;valid=true;revision=nextSlot0Revision();}
+ flushBoxes();gpu.cached(model,ramen::kKitSlotIndex,revision);legacyState();
+}
+// The single area-scene entry point. The cached path runs only at
+// graphicsMode>=2; below mode 2 the same builder draws per frame with
+// drawModel. Technocopia floor 6 uses the low-detail variant on the
+// fallback path (852 tris vs 1472); the cached path uses high detail.
+void drawAreaScene() {
+ const auto& world=session.world;
+ if(world.area==ramen::AreaId::Market) return;
+ const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
+ if(graphicsMode>=2) drawCachedAreaScene(world.area,wet); else drawModel(buildAreaSceneModel(world.area,wet,false));
+}
 void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
  static std::array<int,1+4*(1+ramen::kFoodCount)> old{};
  static ramen::Model model;static bool valid=false;static unsigned long long revision=0;
  std::array<int,1+4*(1+ramen::kFoodCount)> key{};key[0]=int(presence);size_t at=1;
  for(const auto& diner:r.diners) {key[at++]=diner.fullness;for(int item:diner.tray) key[at++]=item;}
- if(!valid||key!=old) {const auto t=ramen::gfxNow();model=ramen::buildCounterModel(r,presence);ramen::glStats.buildMs+=ramen::gfxNow()-t;old=key;valid=true;++revision;}
+ if(!valid||key!=old) {const auto t=ramen::gfxNow();model=ramen::mergeModels(ramen::mergeModels(ramen::buildCounterModel(r,presence),ramen::buildMarketCounterPropsModel()),ramen::buildMarketInteriorModel());ramen::glStats.buildMs+=ramen::gfxNow()-t;old=key;valid=true;revision=nextSlot0Revision();}
  flushBoxes();gpu.cached(model,0,revision);legacyState();
 }
+// Market static dressing: the w07 scene plus the w24 polish, merged once.
+// 4068 tris vs the 2500 hall+stalls planning target: the overrun is accepted
+// (no selective merge of the full polish fits); the w21 harness guards
+// buildMarketHallModel directly, which is untouched.
+const ramen::Model& mergedMarketStatic() { static const ramen::Model merged=ramen::mergeModels(ramen::buildMarketSceneModel(),ramen::buildMarketPolishModel()); return merged; }
 void drawCachedWetHall(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
  static std::array<float,ramen::kMarketHallTiles.size()> old{};static float oldWet=-1;
  static ramen::Model model;static bool valid=false;static unsigned long long revision=0;
- if(!valid||oldWet!=wet||old!=tileWet) {const auto t=ramen::gfxNow();model=ramen::buildMarketHallModel(wet,tileWet);ramen::glStats.buildMs+=ramen::gfxNow()-t;oldWet=wet;old=tileWet;valid=true;++revision;}
+ if(!valid||oldWet!=wet||old!=tileWet) {const auto t=ramen::gfxNow();model=ramen::mergeModels(ramen::buildMarketHallModel(wet,tileWet),mergedMarketStatic());ramen::glStats.buildMs+=ramen::gfxNow()-t;oldWet=wet;old=tileWet;valid=true;++revision;}
  flushBoxes();gpu.cached(model,1,revision);legacyState();
 }
 // Original placeholder market geometry; not a reconstruction of the real market.
@@ -190,10 +274,12 @@ void drawMarketHall() {
  for(std::size_t i=0;i<ramen::kMarketHallTiles.size();i++) tileWet[i]=session.localWeather().surfaceWetness(float(ramen::kMarketHallTiles[i][0]),float(ramen::kMarketHallTiles[i][1]));
  static const auto dryHall=[] {
   auto hall=ramen::buildMarketHallModel(0,{}); auto dress=ramen::marketDress();
-  for(auto& part:dress.parts) hall.parts.push_back(std::move(part)); return hall;
+  for(auto& part:dress.parts) hall.parts.push_back(std::move(part));
+  for(const auto& part:mergedMarketStatic().parts) hall.parts.push_back(part);
+  return hall;
  }();
  if(wet==0 && std::all_of(tileWet.begin(),tileWet.end(),[](float value){ return value==0; })) { flushBoxes(); gpu.hall(dryHall); legacyState(); }
- else if(graphicsMode>=2) drawCachedWetHall(wet,tileWet); else drawModel(ramen::buildMarketHallModel(wet,tileWet));
+ else if(graphicsMode>=2) drawCachedWetHall(wet,tileWet); else drawModel(ramen::mergeModels(ramen::buildMarketHallModel(wet,tileWet),mergedMarketStatic()));
 }
 // The woman and fallen ramen exist only during this one main-story encounter.
 void drawFortune() {
@@ -292,7 +378,7 @@ void drawCounter(const ramen::Restaurant& r,unsigned presence) {
  drawMarketHall();
  for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) contactShadow(-1.8f+1.2f*float(i),-2.3f,.5f,.36f);
  drawCustomer();
- if(graphicsMode>=2) drawCachedCounter(r,presence); else drawModel(ramen::buildCounterModel(r,presence)); // M9: the counter model (counter, menu, diners, fullness, trays)
+ if(graphicsMode>=2) drawCachedCounter(r,presence); else drawModel(ramen::mergeModels(ramen::mergeModels(ramen::buildCounterModel(r,presence),ramen::buildMarketCounterPropsModel()),ramen::buildMarketInteriorModel())); // M9: the counter model (counter, menu, diners, fullness, trays)
 }
 }
 namespace {
@@ -319,72 +405,168 @@ void drawPerson(float x,float z,float r,float g,float b) {
  box(x,1.46f,z,.16f,.08f,.14f,r*.7f,g*.7f,b*.7f);
 }
 void drawDistrict(unsigned presence) {
- const auto& world=session.world;
- const auto look=ramen::districtLook(world.area);
- const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
- const bool interior=world.area==ramen::AreaId::TechnocopiaLobby || world.area==ramen::AreaId::TechnocopiaResearch;
- box(0,-.22f,0,8,.2f,6,look.groundR,look.groundG,look.groundB);
- if(!interior) box(0,-.01f,2.25f,8,.004f,3.75f,look.groundR-.08f*wet,look.groundG-.06f*wet,look.groundB-.03f*wet);
- if(world.area==ramen::AreaId::Market) {
-  // Original courtyard scale and customer/cat location, simplified walk-mode furniture.
-  box(0,.3f,-5.8f,8,.3f,.12f,.19f,.25f,.29f);
-  box(0,.55f,-3.6f,2.6f,.55f,.4f,.36f,.2f,.11f);
-  box(0,1.13f,-3.6f,2.75f,.05f,.48f,.82f,.66f,.42f);
-  drawCustomer();
- } else if(world.area==ramen::AreaId::Canal) {
-  // Copper Spoon belongs to the Canal link only. Other districts keep their own landmarks.
-  box(-3,.45f,2.2f,1.15f,.08f,.45f,.38f,.24f,.16f);
-  box(-3,1.9f,2.5f,1.45f,.08f,.9f,.35f,.28f,.22f);
-  for(int person=0;person<2;person++) {
-   const float x=-3.55f+1.1f*static_cast<float>(person);
-   box(x,.8f,2.8f,.23f,.4f,.2f,person?.6f:.2f,.28f,person?.48f:.65f);
-   box(x,1.4f,2.8f,.2f,.22f,.2f,.78f,.62f,.48f);
-   box(x,.59f,2.1f,.18f,.07f,.18f,.92f,.85f,.62f);
+  const auto& world = session.world;
+  const auto look = ramen::districtLook(world.area);
+  const float wet = static_cast<float>(session.localWeather().wetness) / 1000.f;
+  const bool technocopia = world.area == ramen::AreaId::TechnocopiaLobby ||
+                           world.area == ramen::AreaId::TechnocopiaResearch;
+  if (technocopia) {
+    // w14: interiors draw ONLY the cached Technocopia model.
+    // The district floor boxes, the canal trace, the Kelley marker, the
+    // Copper Spoon table, the details loop, the LOD boxes, and both gate
+    // blocks are all skipped indoors. This is safe only because the
+    // lobby / floor-6 shells provide their own floor
+    // (technocopiaDetail::addInteriorShell: cementitious floor box).
+    // drawRain already returns early indoors, so no rain change.
+    drawAreaScene();
+  } else {
+    box(0, -.22f, 0, 8, .2f, 6, look.groundR, look.groundG, look.groundB);
+    box(0, -.01f, 2.25f, 8, .004f, 3.75f, look.groundR - .08f * wet, look.groundG - .06f * wet, look.groundB - .03f * wet);
+    if (world.area == ramen::AreaId::QuinsigamondLake) {
+      // w13 lake-first: intentionally empty. This branch
+      // exists so the generic non-Market dressing below does NOT run on
+      // the lake. Do not delete it as dead code and do not move the
+      // Market if above it. The lake scene is drawn by the single
+      // drawAreaScene() dispatch below.
+    } else if (world.area == ramen::AreaId::Market) {
+      // Original courtyard scale and customer/cat location, simplified walk-mode furniture.
+      box(0, .3f, -5.8f, 8, .3f, .12f, .19f, .25f, .29f);
+      box(0, .55f, -3.6f, 2.6f, .55f, .4f, .36f, .2f, .11f);
+      box(0, 1.13f, -3.6f, 2.75f, .05f, .48f, .82f, .66f, .42f);
+      drawCustomer();
+    } else if (world.area == ramen::AreaId::Canal) {
+      // Copper Spoon belongs to the Canal link only. Other districts keep their own landmarks.
+      box(-3, .45f, 2.2f, 1.15f, .08f, .45f, .38f, .24f, .16f);
+      box(-3, 1.9f, 2.5f, 1.45f, .08f, .9f, .35f, .28f, .22f);
+      for (int person = 0; person < 2; person++) {
+        const float x = -3.55f + 1.1f * static_cast<float>(person);
+        box(x, .8f, 2.8f, .23f, .4f, .2f, person ? .6f : .2f, .28f, person ? .48f : .65f);
+        box(x, 1.4f, 2.8f, .2f, .22f, .2f, .78f, .62f, .48f);
+        box(x, .59f, 2.1f, .18f, .07f, .18f, .92f, .85f, .62f);
+      }
+      if (session.winter.progress.stage >= 3) {
+        const auto& cat = session.winter.stray;
+        const float x = -3.f + cat.offsetX(session.catWeather()), z = 3.1f + cat.offsetZ(session.catWeather());
+        box(x, .22f, z, .24f, .18f, .15f, .6f, .55f, .45f);
+        box(x + .2f, .43f, z, .14f, .14f, .13f, .6f, .55f, .45f);
+        box(x + .15f, .6f, z, .04f, .07f, .07f, .6f, .55f, .45f);
+        box(x + .27f, .6f, z, .04f, .07f, .07f, .6f, .55f, .45f);
+      }
+    }
+    // Single per-area cached scene dispatch (slot 0), before
+    // the details loop. Covers Canal, Kelley, Common, Portland,
+    // Southbridge, Norwich, and Lake; no-op in the Market. The Norwich
+    // cached variant w15 asked for is the NorwichStreet case in
+    // buildAreaSceneModel, keyed by the same AreaSceneKey as every other
+    // area, so the shared slot 0 cannot go stale.
+    drawAreaScene();
+    // w16 vistas (e01 dedupe applied): after the scene, before the details loop.
+    // Areas with no vista return an empty model and draw nothing.
+    // Portland draws only the w11 Union Station vista (180 tris,
+    // inside the Portland scene); the w16 Union copy was dropped at
+    // integration (e01: duplicate, wrong side, plainer model).
+    {
+      const auto vista = ramen::buildAreaVistaModel(world.area);
+      if (!vista.parts.empty()) drawModel(vista);
+    }
+    // Per-area district marks (PR #3 districtLook). These replace the
+    // old generic dressing (blue strip, canal trace, Kelley marker),
+    // which drew the same landmarks in every area. The Canal marks
+    // overlap the Canal scene inlay at (2.4,-2); that overlap is
+    // flagged, not moved silently (coordinator decision D7).
+    for (int m = 0; m < look.count; m++) {
+      const auto& mark = look.marks[static_cast<std::size_t>(m)];
+      box(mark.x, mark.y, mark.z, mark.sx, mark.sy, mark.sz, mark.r, mark.g, mark.b);
+    }
+    for (const auto& slot : world.details)
+      for (int i = 0; i < slot.count; i++) {
+        const auto& p = slot.props[static_cast<std::size_t>(i)];
+        box(p.x, p.y, p.z, p.sx, p.sy, p.sz, p.r, p.g, p.b);
+      }
+    for (int id = 0; id < ramen::kWorldChunks; id++)
+      if (world.lod[static_cast<std::size_t>(id)] == ramen::WorldLod::Low)
+        box(ramen::DistrictWorld::chunkX(id), .9f, ramen::DistrictWorld::buildingZ(id), 2.1f, .9f, .7f, look.facadeR, look.facadeG, look.facadeB);
+    // Both street gates (west/east) when they exist; interiors have none.
+    const auto& areaDef = ramen::kAreas[static_cast<std::size_t>(world.area)];
+    const float gates[2] = {areaDef.westGateX, areaDef.eastGateX};
+    for (int gi = 0; gi < 2; gi++) {
+      const auto side = gi == 0 ? areaDef.west : areaDef.east;
+      if (side == ramen::AreaId::Count) continue;
+      const float gate = gates[gi];
+      box(gate, .025f, 0, .5f, .025f, .8f, .2f, .75f, .8f);
+      box(gate, .8f, -.9f, .08f, .8f, .08f, .2f, .75f, .8f);
+      box(gate, .8f, .9f, .08f, .8f, .08f, .2f, .75f, .8f);
+    }
+    // Cross-street gates (Historical Worcester M8): north/south, amber, when they exist. Same plate-and-posts shape, rotated: the plate is wide in x and shallow in z, the posts flank along x.
+    if (areaDef.south != ramen::AreaId::Count) {
+      const float gate = areaDef.southGateZ;
+      box(0, .025f, gate, .8f, .025f, .5f, .8f, .6f, .2f);
+      box(-.9f, .8f, gate, .08f, .8f, .08f, .8f, .6f, .2f);
+      box(.9f, .8f, gate, .08f, .8f, .08f, .8f, .6f, .2f);
+    }
+    if (areaDef.north != ramen::AreaId::Count) {
+      const float gate = areaDef.northGateZ;
+      box(0, .025f, gate, .8f, .025f, .5f, .8f, .6f, .2f);
+      box(-.9f, .8f, gate, .08f, .8f, .08f, .8f, .6f, .2f);
+      box(.9f, .8f, gate, .08f, .8f, .08f, .8f, .6f, .2f);
+    }
+    // w10 one-slot alternative: the Convergence disc, after
+    // the cross-street gates per the w10 anchor. Per-frame drawModel,
+    // NOT cached: it is 264 tris, it appears only once the Convergence
+    // is earned, and it must not consume a cache slot. Gate:
+    // convergenceAvailable(...) (fourteen seals + Golden defeated +
+    // Domain still locked) OR session.convergence.complete (the ritual
+    // is done, so convergenceAvailable goes false but the disc stays).
+    // Rejected: gating on complete alone, which would hide the disc
+    // during the very ritual it marks. Rejected: the w10 two-slot
+    // variant (models A/B in slots 0 and 1); the coordinator chose the
+    // one-slot merged buildCommonSceneModel, and slot 1 is the wet hall.
+    if (world.area == ramen::AreaId::WorcesterCommon &&
+        (ramen::convergenceAvailable(session.bossProgress, session.domain) ||
+         session.convergence.complete))
+      drawModel(ramen::buildCommonConvergenceDisc(true));
+    // People who live in this district. The same porter is not copied onto every street.
+    static constexpr float kResident[9][3] = {{.45f, .62f, .78f}, {.72f, .28f, .18f}, {.35f, .40f, .45f}, {.55f, .42f, .28f}, {.25f, .22f, .28f}, {.62f, .50f, .20f}, {.70f, .35f, .45f}, {.40f, .55f, .40f}, {.85f, .75f, .40f}};
+    for (int i = 0; i < ramen::kNpcCount; i++) if (session.npcs.present(static_cast<ramen::NpcId>(i))) {
+      const auto& def = ramen::npcDef(static_cast<ramen::NpcId>(i));
+      const auto& tint = kResident[i];
+      if (static_cast<ramen::NpcId>(i) == ramen::NpcId::EstablishedCouple) {
+        drawPerson(def.x - .35f, def.z, tint[0], tint[1], tint[2]);
+        drawPerson(def.x + .35f, def.z, .85f, .55f, .62f);
+      } else drawPerson(def.x, def.z, tint[0], tint[1], tint[2]);
+    }
+    static constexpr float kLocal[4][3] = {{.78f, .45f, .32f}, {.55f, .32f, .28f}, {.40f, .48f, .42f}, {.62f, .58f, .40f}};
+    for (int i = 0; i < ramen::kSouthbridgeNpcCount; i++) if (session.southbridgeNpcs.present(static_cast<ramen::SouthbridgeNpcId>(i))) {
+      const auto& def = ramen::southbridgeNpcDef(static_cast<ramen::SouthbridgeNpcId>(i));
+      const auto& tint = kLocal[i];
+      drawPerson(def.x, def.z, tint[0], tint[1], tint[2]);
+    }
+    // Market NPCs (PR #3): the Market regular as a person, not boxes,
+    // plus the cook and the fortune panel. The old npcX box actors are
+    // gone; the residents above cover the roster NPCs.
+    const bool market = world.area == ramen::AreaId::Market;
+    if (market) {
+      const auto& npcStyle = ramen::kChatBubbleStyles[3];
+      drawPerson(5.f, 2.f, npcStyle.r, npcStyle.g, npcStyle.b);
+      box(5.4f, .7f, 2.f, .2f, .08f, .2f, .8f, .58f, .2f);
+      const auto& cookStyle = ramen::kChatBubbleStyles[0];
+      box(0, .9f, -3.3f, .3f, .5f, .23f, cookStyle.r, cookStyle.g, cookStyle.b);
+      box(0, 1.65f, -3.3f, .22f, .22f, .22f, .8f, .66f, .52f);
+      if (session.fortune.complete()) box(-5, .025f, 2, .65f, .02f, .5f, .48f, .46f, .42f);  // empty panel; the woman never returns
+    }
+    // City-life pedestrians (visual ambience only): the crowd is empty in
+    // Technocopia interiors, so this draws nothing there.
+    drawModel(ramen::buildPedestrianCrowdModel(session.pedestrians, session.clock.minuteOfDay * 60 + session.clock.tickInMinute));
+    // Players as full models in exploration (PR #3), using the re-haul
+    // articulated model via drawPlayer.
+    for (int i = 0; i < 4; i++) if ((presence & (1u << i)) != 0) {
+      const auto& p = world.walkers[static_cast<std::size_t>(i)];
+      ramen::Player actor;
+      actor.connected = true; actor.present = true; actor.health = 100;
+      actor.x = p.x; actor.z = p.z; actor.facingZ = 1.f;
+      drawPlayer(i, actor, 0);
+    }
   }
-  if(session.winter.progress.stage>=3) {
-   const auto& cat=session.winter.stray; const float x=-3.f+cat.offsetX(session.catWeather()),z=3.1f+cat.offsetZ(session.catWeather());
-   box(x,.22f,z,.24f,.18f,.15f,.6f,.55f,.45f); box(x+.2f,.43f,z,.14f,.14f,.13f,.6f,.55f,.45f);
-   box(x+.15f,.6f,z,.04f,.07f,.07f,.6f,.55f,.45f); box(x+.27f,.6f,z,.04f,.07f,.07f,.6f,.55f,.45f);
-  }
- }
- for(int m=0;m<look.count;m++) { const auto& mark=look.marks[static_cast<std::size_t>(m)]; box(mark.x,mark.y,mark.z,mark.sx,mark.sy,mark.sz,mark.r,mark.g,mark.b); }
- for(const auto& slot:world.details) for(int i=0;i<slot.count;i++) {
-  const auto& p=slot.props[static_cast<std::size_t>(i)]; box(p.x,p.y,p.z,p.sx,p.sy,p.sz,p.r,p.g,p.b);
- }
- for(int id=0;id<ramen::kWorldChunks;id++) if(world.lod[static_cast<std::size_t>(id)]==ramen::WorldLod::Low) box(ramen::DistrictWorld::chunkX(id),.9f,ramen::DistrictWorld::buildingZ(id),2.1f,.9f,.7f,look.facadeR,look.facadeG,look.facadeB);
- // Both street gates (west/east) when they exist; interiors have none.
- const auto& areaDef=ramen::kAreas[static_cast<std::size_t>(world.area)];
- const float gates[2]={areaDef.westGateX,areaDef.eastGateX};
- for(int gi=0;gi<2;gi++) { const auto side=gi==0?areaDef.west:areaDef.east; if(side==ramen::AreaId::Count) continue; const float gate=gates[gi]; box(gate,.025f,0,.5f,.025f,.8f,.2f,.75f,.8f); box(gate,.8f,-.9f,.08f,.8f,.08f,.2f,.75f,.8f); box(gate,.8f,.9f,.08f,.8f,.08f,.2f,.75f,.8f); }
- // Cross-street gates (Historical Worcester M8): north/south, amber, when they exist. Same plate-and-posts shape, rotated: the plate is wide in x and shallow in z, the posts flank along x.
- if(areaDef.south!=ramen::AreaId::Count) { const float gate=areaDef.southGateZ; box(0,.025f,gate,.8f,.025f,.5f,.8f,.6f,.2f); box(-.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); box(.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); }
- if(areaDef.north!=ramen::AreaId::Count) { const float gate=areaDef.northGateZ; box(0,.025f,gate,.8f,.025f,.5f,.8f,.6f,.2f); box(-.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); box(.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); }
- // People who live in this district. The same porter is not copied onto every street.
- static constexpr float kResident[9][3]={{.45f,.62f,.78f},{.72f,.28f,.18f},{.35f,.40f,.45f},{.55f,.42f,.28f},{.25f,.22f,.28f},{.62f,.50f,.20f},{.70f,.35f,.45f},{.40f,.55f,.40f},{.85f,.75f,.40f}};
- for(int i=0;i<ramen::kNpcCount;i++) if(session.npcs.present(static_cast<ramen::NpcId>(i))) {
-  const auto& def=ramen::npcDef(static_cast<ramen::NpcId>(i)); const auto& tint=kResident[i];
-  if(static_cast<ramen::NpcId>(i)==ramen::NpcId::EstablishedCouple) { drawPerson(def.x-.35f,def.z,tint[0],tint[1],tint[2]); drawPerson(def.x+.35f,def.z,.85f,.55f,.62f); }
-  else drawPerson(def.x,def.z,tint[0],tint[1],tint[2]);
- }
- static constexpr float kLocal[4][3]={{.78f,.45f,.32f},{.55f,.32f,.28f},{.40f,.48f,.42f},{.62f,.58f,.40f}};
- for(int i=0;i<ramen::kSouthbridgeNpcCount;i++) if(session.southbridgeNpcs.present(static_cast<ramen::SouthbridgeNpcId>(i))) {
-  const auto& def=ramen::southbridgeNpcDef(static_cast<ramen::SouthbridgeNpcId>(i)); const auto& tint=kLocal[i];
-  drawPerson(def.x,def.z,tint[0],tint[1],tint[2]);
- }
- const bool market=world.area==ramen::AreaId::Market;
- if(market) {
-  const auto& npcStyle=ramen::kChatBubbleStyles[3];
-  drawPerson(5.f,2.f,npcStyle.r,npcStyle.g,npcStyle.b);
-  box(5.4f,.7f,2.f,.2f,.08f,.2f,.8f,.58f,.2f);
-  const auto& cookStyle=ramen::kChatBubbleStyles[0];
-  box(0,.9f,-3.3f,.3f,.5f,.23f,cookStyle.r,cookStyle.g,cookStyle.b); box(0,1.65f,-3.3f,.22f,.22f,.22f,.8f,.66f,.52f);
-  if(session.fortune.complete()) box(-5,.025f,2,.65f,.02f,.5f,.48f,.46f,.42f); // empty panel; the woman never returns
- }
- for(int i=0;i<4;i++) if((presence&(1u<<i))!=0) {
-  const auto& p=world.walkers[static_cast<std::size_t>(i)];
-  ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=p.x; actor.z=p.z; actor.facingZ=1.f;
-  drawPlayer(i,actor,0);
- }
 }
 void drawRain() {
  if(!session.outdoors() || session.weather.particleCount()==0) return;
@@ -500,7 +682,29 @@ void drawRegionalFight() {
   // at the boss flight height: boss.height is 0 on the ground, so a
   // box sized by height would be invisible.
   const bool tele=state==(int)ramen::BossState::Telegraph, exec=state==(int)ramen::BossState::Execute;
-  box(bx,bh+.9f,bz,.9f,1.8f,.9f,tele?1.f:.85f,tele?.55f:.56f,exec?.1f:.12f);
+  // Per-boss models (Sprint B groups A/B/C): draw the boss model when one
+  // exists for this encounter; otherwise keep the generic box below.
+  // The telegraph/execute ring and health bar after this block are unchanged.
+  bool drewBossModel=false;
+  const int bossTicks=static_cast<int>(ra.ticks);
+  if(const auto* e=std::get_if<ramen::KettleWardenEncounter>(&rf.enc)) { drawModel(ramen::buildKettleWardenModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::CensusHenEncounter>(&rf.enc)) { drawModel(ramen::buildCensusHenModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::GlassbeakEncounter>(&rf.enc)) { drawModel(ramen::buildGlassbeakModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::RailConductorEncounter>(&rf.enc)) { drawModel(ramen::buildRailConductorModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::BrineMatriarchEncounter>(&rf.enc)) { drawModel(ramen::buildBrineMatriarchModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::ChalkCombEncounter>(&rf.enc)) { drawModel(ramen::buildChalkCombModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::LatticeBantamEncounter>(&rf.enc)) { drawModel(ramen::buildLatticeBantamModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::BlizzardBroodyEncounter>(&rf.enc)) { drawModel(ramen::buildBlizzardBroodyModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::OrchardHenEncounter>(&rf.enc)) { drawModel(ramen::buildOrchardHenModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::ChimneyRoosterEncounter>(&rf.enc)) { drawModel(ramen::buildChimneyRoosterModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::BellringerEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildBellringerModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::ArchivistChickEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildArchivistChickModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::BrothBrokerEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildBrothBrokerModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::LanternFowlEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildLanternFowlModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::ChashuEmperorEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildChashuEmperorModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::TonkotsuTitanEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTonkotsuTitanModel(e->boss,bossTicks)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::TruffleTyrantEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTruffleTyrantModel(e->boss,bossTicks)); drewBossModel=true; }
+  if(!drewBossModel) box(bx,bh+.9f,bz,.9f,1.8f,.9f,tele?1.f:.85f,tele?.55f:.56f,exec?.1f:.12f);
   if(tele || exec) ring(bx,bz,1.5f,tele?1.f:.9f,tele?.8f:.2f,tele?.1f:.1f);
   // Health bar above the boss: dark backing, green fill by HP.
   const float frac=rf.bossMaxHealth()>0?float(rf.bossHealth())/float(rf.bossMaxHealth()):0.f;

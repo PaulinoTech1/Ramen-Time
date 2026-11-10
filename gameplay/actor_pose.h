@@ -22,10 +22,28 @@ inline Player actorBase(Player p) {
 inline float actorBob(const Player &p, int ticks) {
   return p.health > 0 && (p.vx != 0 || p.vz != 0) ? .03f * std::sin(float(ticks) * .3f) : 0;
 }
+// Vertex-shader transform tags, by part index in buildPlayerModel's
+// living layout (0 torso, 1 head, 2 left leg, 3 right leg, 4 held egg,
+// 5 left arm, 6 right arm, 7 apron, 8 face, 9 headwear, 10 back item,
+// 11 health backdrop, 12 health fill, 13.. markers; downed models are
+// all tag 0). Tag 1 bobs and rotates with facing (torso, head, apron,
+// face, headwear, back item); tag 2 is the held egg (facing offset);
+// tags 3/4 swing the legs with/against actor.z; tags 5/6 swing the
+// arms against/with actor.z and bob. Health, markers and status parts
+// are tag 0: they stay readable and never rotate.
 inline int actorPartTag(size_t part, bool living) {
-  return !living ? 0 : part < 2 ? 1 : part == 4 ? 2 : 0;
+  if(!living) return 0;
+  switch(part) {
+    case 0: case 1: case 7: case 8: case 9: case 10: return 1;
+    case 4: return 2;
+    case 2: return 3;
+    case 3: return 4;
+    case 5: return 5;
+    case 6: return 6;
+    default: return 0;
+  }
 }
 inline float actorShade(float shade, int tag) {
-  return tag == 1 ? -1.f - shade : tag == 2 ? -3.f - shade : shade;
+  return tag == 0 ? shade : -static_cast<float>(2 * tag - 1) - shade;
 }
 } // namespace ramen

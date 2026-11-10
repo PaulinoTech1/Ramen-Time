@@ -2,11 +2,17 @@
 #include "mesh.h"
 #include <vector>
 namespace ramen {
-// GPU vertex layout: position, normal, authored color, material brightness.
-// Simulation, collision, character definitions and narrative never depend on it.
-struct LitVertex { float x,y,z,nx,ny,nz,r,g,b,shade; };
+// GPU vertex layout: position, normal, authored color, material brightness,
+// texture coordinates, and PBR-lite material (texture slot, roughness,
+// metalness). 15 floats, 60 bytes. Simulation, collision, character
+// definitions and narrative never depend on it.
+struct LitVertex { float x,y,z,nx,ny,nz,r,g,b,shade,u,v,texSlot,roughness,metalness; };
 inline LitVertex litVertex(const MeshVertex& v,float r,float g,float b) {
- return {v.x,v.y,v.z,v.nx,v.ny,v.nz,r,g,b,v.shade};
+ return {v.x,v.y,v.z,v.nx,v.ny,v.nz,r,g,b,v.shade,v.u,v.v,-1.f,0.85f,0.f};
+}
+inline LitVertex litVertex(const MeshVertex& v,const ModelPart& part) {
+ return {v.x,v.y,v.z,v.nx,v.ny,v.nz,part.r,part.g,part.b,v.shade,v.u,v.v,
+  static_cast<float>(part.textureSlot),part.roughness,part.metalness};
 }
 inline Model marketDress() {
  Model m;

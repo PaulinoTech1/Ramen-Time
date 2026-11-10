@@ -7,8 +7,9 @@ static int checks;
 static void check(bool ok) { ++checks; if(!ok) { std::cerr<<"visual check "<<checks<<" failed\n"; std::exit(1); } }
 int main() {
  using namespace ramen;
- check(sizeof(LitVertex)==10*sizeof(float));
+ check(sizeof(LitVertex)==15*sizeof(float));
  check(offsetof(LitVertex,nx)==3*sizeof(float) && offsetof(LitVertex,r)==6*sizeof(float) && offsetof(LitVertex,shade)==9*sizeof(float));
+ check(offsetof(LitVertex,u)==10*sizeof(float) && offsetof(LitVertex,texSlot)==12*sizeof(float) && offsetof(LitVertex,metalness)==14*sizeof(float));
  const auto dress=marketDress(); check(!dress.parts.empty() && dress.parts.size()<160);
  std::size_t vertices=0;
  for(const auto& part:dress.parts) {
