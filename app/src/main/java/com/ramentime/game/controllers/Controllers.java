@@ -18,7 +18,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
  public float deadZone=.2f;
  public int reclaim=-1;
  public String binding=null;
- public String notice="Press Cross (Android BUTTON_A default) to join. Mapping is unverified.";
+ public String notice="Press X (Android BUTTON_A default) to join. Mapping is unverified.";
  private final InputManager input;
  private final Runnable changed;
  private final SharedPreferences prefs;

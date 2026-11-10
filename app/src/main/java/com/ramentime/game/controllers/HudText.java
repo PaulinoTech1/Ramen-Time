@@ -28,7 +28,7 @@ final class HudText {
    }
    return menu.toString().trim();
   }
-  return line.replaceAll(" #[0-9A-Fa-f]{6}","")
+  return line.replace("Cross/R1","Press X / R1").replace("Cross to","Press X to").replace("Cross:","Press X:").replace("Cross or","Press X or").replaceAll(" #[0-9A-Fa-f]{6}","")
    .replaceAll("\\[(SHOUT|EXCITED|WHISPER|LAUGH|THOUGHTFUL|NEUTRAL)\\] ?","")
    .replace(" | ","  ·  ").replaceAll("^> ?","› ");
  }

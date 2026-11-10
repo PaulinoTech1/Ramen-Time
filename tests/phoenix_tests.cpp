@@ -1,9 +1,10 @@
 #include "gameplay/arena.h"
 #include <cstdlib>
 #include <iostream>
+#include <source_location>
 // Phase II (Phoenix Flower) host checks.
 static int checks=0;
-void check(bool v) { ++checks; if(!v) { std::cerr<<"phoenix check "<<checks<<" failed\n"; std::abort(); } }
+void check(bool v,const std::source_location loc=std::source_location::current()) { ++checks; if(!v) { std::cerr<<"phoenix check "<<checks<<" failed at line "<<loc.line()<<"\n"; std::abort(); } }
 int main() {
  using namespace ramen;
  std::array<Input,4> in{}; in[0].connected=true;
@@ -34,7 +35,7 @@ int main() {
    check(ticks==75); t.step(v); check(t.x==-4 && t.z==3 && t.impact); }
  // Scream stuns a hit player for 45 ticks: no movement, no throws; dodge avoids it.
  { Arena s(true); s.finalPhase=2; s.setPresence(3); std::array<Input,4> si{}; si[0].connected=si[1].connected=true;
-   s.boss.phase=2; s.boss.x=0; s.boss.z=0; s.players[0].x=1; s.players[0].z=0; s.players[1].x=6; s.players[1].z=4.5f;
+   s.boss.phase=2; s.boss.x=0; s.boss.z=0; s.players[0].x=2; s.players[0].z=0; s.players[1].x=6; s.players[1].z=4.5f;
    s.boss.state=BossState::Execute; s.boss.attack=BossAttack::Scream; s.boss.timer=1; s.boss.elapsed=0; s.boss.hitMask=0;
    s.step(si);
    check(s.players[0].health==100-24*(100+100*(s.encounterPartySize-1)/3)/100 && s.players[0].stunTicks==45 && (s.players[0].events&512)!=0 && s.players[1].health==100);

@@ -1,3 +1,4 @@
+#include "geno_scene.h"
 #pragma once
 #include "opening.h"
 #include "restaurant.h"
@@ -182,6 +183,65 @@ struct Session {
  bool phoenixCinematicDone{}; // the Phoenix awakening ran once for the phase 1 to 2 transition
  bool poltriumphCinematicDone{}; // the Poltriumph rebound ran once for the phase 2 to 3 transition
  int phaseCinematicTarget{-1}; // the runtime-targeted player of the active phase cinematic (-1 for group prompts)
+ int closeQteCooldown{300}; // Transient; Continue gives five seconds before another proximity event.
+ static const CinematicDef& closeQteDef() {
+  static const CinematicDef def{"phoenix_close","golden_chicken","proximity","",
+   {{QteAction::Dodge,-1,57,0,true}},1,"escape","throw","resume",true};
+  return def;
+ }
+ bool startCloseQte(const std::array<Input,4>& in,unsigned presence) {
+  if(closeQteCooldown>0) {--closeQteCooldown;return false;}
+  if(cinematicDef || arena.boss.phase!=2 || arena.targetHealth<=0 ||
+     (arena.boss.state!=BossState::Approach && arena.boss.state!=BossState::Execute) || arena.ticks%30!=0)return false;
+  int target=-1;float nearest=3.24f;
+  for(int i=0;i<4;i++)if((presence&(1u<<i)) && in[i].connected && !in[i].cancel && arena.players[i].present && arena.players[i].health>0) {
+   const float d=GoldenChicken::distance2(arena.players[i].x,arena.players[i].z,arena.boss.x,arena.boss.z);
+   if(d<nearest){nearest=d;target=i;}
+  }
+  if(target<0 || (arena.boss.random()>>16)%4!=0)return false;
+  QtePrompt prompt=closeQteDef().prompts[0];prompt.targetPlayer=target;
+  prompt.action=static_cast<QteAction>((arena.boss.random()>>16)%4);
+  if(!cinematic.begin(&prompt,1,true))return false;
+  cinematic.stopOnMiss=true;cinematicDef=&closeQteDef();phaseCinematicTarget=target;closeQteCooldown=300;return true;
+ }
+ void applyCloseQteOutcome(const std::array<Input,4>& in,unsigned presence) {
+  const int i=phaseCinematicTarget;
+  if(cinematic.failed() && !cinematic.disconnectTimeout && i>=0 && i<4 && (presence&(1u<<i)) && in[i].connected && arena.players[i].health>0) {
+   auto& p=arena.players[i];
+   int damage=resistantDamage(arena.soy[i],35,true,false,false);
+   damage=damage*(100+100*(arena.encounterPartySize-1)/3)/100;
+   damage=damage*arena.build[i].bossDamagePercent/100;
+   if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage)damage=damage*90/100;
+   if(p.charging && arena.build[i].chargeShield)damage=damage*(100-arena.build[i].chargeShieldPercent)/100;
+   if(p.guarding)damage/=2;
+   p.health=std::max(0,p.health-damage);p.events|=32|8192;arena.cancelActions(i);
+   float dx=p.x-arena.boss.x,dz=p.z-arena.boss.z,d=std::sqrt(dx*dx+dz*dz);
+   if(d<.001f){dx=0;dz=1;d=1;}
+   p.x=std::clamp(p.x+dx/d*4.f,-arena.playerHalfWidth(),arena.playerHalfWidth());
+   p.z=std::clamp(p.z+dz/d*4.f,-4.5f,5.f);
+   p.reviveProtectionTicks=30; // One consequence; no flame hit on the return tick.
+  }
+  if(cinematic.succeeded() && i>=0 && i<4 && (presence&(1u<<i)) && in[i].connected && arena.players[i].health>0) {
+   arena.players[i].reviveProtectionTicks=std::max(30,arena.players[i].reviveProtectionTicks);arena.players[i].events|=8;
+  }
+  cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;
+ }
+ std::string explorationGoal() const {
+  if(progress.openingVictory || progress.defeats==0)return "";
+  // Level 2 costs 100 XP. Cooking and Mabel pay 25 each, so they cannot
+  // finish the level. The Kettle Warden's first victory pays 100.
+  if(maxPlayerLevel()>=2)return "Next: Strengthen your bowl and equipment. Retry the chicken at the Market when ready.";
+  const bool canal=world.visits[static_cast<int>(AreaId::Canal)]>0;
+  const bool warden=bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated;
+  if(!canal) {
+   if(world.exploring && world.area!=AreaId::Market)return "Next: Head east to the Market, then take its east gate to the Canal District.";
+   return "Next: Take the east gate to the Canal District.";
+  }
+  if(!warden)return world.area==AreaId::Canal
+   ?"Next: The pressure house is on the east side of the Canal. Beat the Kettle Warden. That victory levels you up."
+   :"Next: Return to the Canal District. The pressure house is on the east side. Beat the Kettle Warden to level up.";
+  return "Next: You still need a level. Take another fight in the Canal District, then return to the Market.";
+ }
  bool cinematicActive() const { return cinematicDef!=nullptr && cinematic.active(); }
  // The cinematic camera (M5): follows the active cinematic's timeline,
  // blends back to the gameplay frame over 30 ticks when it ends, and
@@ -579,7 +639,7 @@ struct Session {
    const auto* def=cinematicDefById("phoenix_awakening");
    if(def==nullptr) return false;
    phoenixCinematicDone=true; phaseCinematicTarget=-1;
-   cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,false);
+   cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,false);cinematic.stopOnMiss=true;
    return true;
   }
   if(completedPhase==2 && arena.finalPhase>=3 && !poltriumphCinematicDone) {
@@ -603,7 +663,7 @@ struct Session {
    QtePrompt prompts[5]{}; for(int i=0;i<def->promptCount;i++) prompts[i]=def->prompts[i];
    prompts[0].targetPlayer=target; // the def carries -1 here: the runtime target is set at trigger time
    poltriumphCinematicDone=true; phaseCinematicTarget=target;
-   cinematicDef=def; cinematic.setRescuePlayer(rescuer); cinematic.begin(prompts,def->promptCount,false);
+   cinematicDef=def; cinematic.setRescuePlayer(rescuer); cinematic.begin(prompts,def->promptCount,false);cinematic.stopOnMiss=true;
    return true;
   }
   return false;
@@ -670,6 +730,8 @@ struct Session {
  // The last ambient dialogue shown (Stuggle Brother, Turtle Boy, or an NPC),
  // for the renderer. Cleared when the player leaves the area or the text
  // expires; never a quest or a modal.
+ GenoScene genoScene{};
+ std::array<bool,4> antidoteHeld{};
  std::string ambientText{};
  int ambientTextTicks{};
  // The Perfect Pressure cooking-engineering challenge modal: opened when
@@ -949,7 +1011,7 @@ struct Session {
   applyBuilds(); return true;
  }
  bool restoreMastery(const std::string& text) { std::array<TechniqueMastery,4> m; if(!loadMastery(text,m)) return false; mastery=m; applyBuilds(); return true; }
- void beginProgressRestore() { progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
+ void beginProgressRestore() { if(cinematicDef==&closeQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}closeQteCooldown=300;genoScene=GenoScene{};antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
@@ -965,7 +1027,11 @@ struct Session {
   if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open || festival.open()) return false;
   builder.openBuilder(); return true;
  }
- bool fortuneBlocking() const { return fortune.blocking() && opening.stage!=OpeningStage::OutsideMarket; }
+ bool fortuneBlocking() const {
+  unsigned visited=world.visited;int districts=0;for(;visited;visited>>=1) districts+=int(visited&1u);
+  const bool established=progress.genoGreeted && districts>=3 && world.exploring && world.area==AreaId::Market;
+  return fortune.blocking() && opening.stage!=OpeningStage::OutsideMarket && (fortune.page>0 || established);
+ }
  // The counter is never reachable during the opening or while a fight is still in progress.
  void prepareFortuneRestore() { fortune.campaign=false; } // restore transaction only; no gameplay frame runs here
  void beginFortuneRestore() { fortune=FortuneEncounter::mainStory(); }
@@ -974,7 +1040,7 @@ struct Session {
  void beginChatRestore() { chats=NpcChats{}; chats.close(); }
  bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; const bool opened=chats.request(world,presence&15u,winter.progress.stage>0,fortune.complete()); if(opened) applyChatMemory(); return opened; }
  bool encounterEnded() const { return fightOver(arena) || progress.result!=RunResult::Active; }
- bool counterAllowed() const { return opening.fightReady() && encounterEnded(); }
+ bool counterAllowed() const { return !genoScene.active && opening.fightReady() && encounterEnded(); }
  int counterPanel() const {
   if(!meal.counterOpen) return 0;
   if(cat.menuOpen) return 2;
@@ -1041,7 +1107,7 @@ struct Session {
  // restaurant interiors (Miss Ramen, Hurricane Betty's) are entered from the
  // world while world.exploring stays true, so outdoors() must exclude them
  // or rain draws inside. (Pixel feedback, 2026-11-08.)
- bool inInterior() const { return world.area==AreaId::TechnocopiaLobby || world.area==AreaId::TechnocopiaResearch || missInterior.active || bettysInterior.active; }
+ bool inInterior() const { return (world.exploring && world.area==AreaId::Market) || world.area==AreaId::TechnocopiaLobby || world.area==AreaId::TechnocopiaResearch || missInterior.active || bettysInterior.active; }
  bool outdoors() const { return !meal.counterOpen && !fortuneBlocking() && !inInterior() && (opening.stage==OpeningStage::OutsideMarket || world.exploring); }
  Weather localWeather() const { return outdoors()?weather:Weather{}; }
  CatWeather catWeather() const { return localWeather().raining()?CatWeather::Inclement:CatWeather::Calm; }
@@ -1069,8 +1135,9 @@ struct Session {
   {
    const auto& geno=npcDef(NpcId::Geno);
    ambientText+=std::string("\n")+geno.name+" ("+geno.title+"):\n";
-   ambientText+="Get good. Go explore Worcester. Visit the other ramen shops, level up, and gain sovereignty over the Sacred Ajitama. Eat. Train. Come back when you're stronger. The chicken will still be here.";
-   progress.genoGreeted=true; progress.changed();
+   ambientText+="That chicken can wait. Take the east gate to the Canal District. The pressure house is on the east side. Beat the Kettle Warden, level up, and return for sovereignty over the Sacred Ajitama.";
+   progress.genoGreeted=false; progress.changed();
+   genoScene.begin();
   }
   ambientTextTicks=1200;
  }
@@ -1160,9 +1227,9 @@ struct Session {
   }
   if(quest==21 && option==2) startHungryFight(presence);
  }
- void startHungryFight(unsigned presence) { if(fortuneBlocking()) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
+ void startHungryFight(unsigned presence) { closeQteCooldown=300;if(fortuneBlocking() || genoScene.active) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
- void restartFight(unsigned presence) { if(fortuneBlocking()) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
+ void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
  // Technocopia rewards: granted exactly once when the quest flags say they
  // are due. Ingredients go to all four players (matching the story-quest
  // reward rule); XP goes to each present player. Called from step() so a
@@ -1230,9 +1297,19 @@ struct Session {
  // The maximum player level (for the Stuggle Brother's high-level line and
  // other level-gated ambient content).
  int maxPlayerLevel() const { int m=1; for(const auto& c:levels) m=std::max(m,c.level); return m; }
+ bool useAntidote(unsigned player) {
+  if(player>=4 || genoScene.active || cinematicActive() || fortuneBlocking() || progress.shopOpen || builder.open || !arena.players[player].present) return false;
+  auto& p=arena.players[player];auto& d=meal.diners[player];
+  if(p.health<=0 || p.poisonDoses==0 || d.antidotes<=0) return false;
+  --d.antidotes;p.poisonDoses=0;p.poisonTicks=0;p.events|=16384;progress.changed();return true;
+ }
  void step(const std::array<Input,4>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=15u;
+  if(genoScene.active) {
+   if(genoScene.step(in,presence)) { progress.genoGreeted=true;progress.changed();world.requireRelease();meal.requireRelease();ambientTextTicks=0; }
+   return;
+  }
   // The camera runs first, from last tick's cinematic state (one tick of
   // lag is invisible at 60 Hz); this placement also guarantees the return
   // blend and the shake countdown advance on every tick, including the
@@ -1254,6 +1331,7 @@ struct Session {
    }
    return; // No ordering/combat/economy/story/care/travel can run through the mandatory encounter.
   }
+  if(!progress.openingVictory && progress.result==RunResult::Defeat && !world.exploring && !meal.counterOpen && !regional.has_value()) { world.enter(presence);openingDefeatGuidance();return; }
   if(progress.shopOpen) { progress.stepShop(in,presence,meal); if(!progress.shopOpen) meal.requireRelease(); return; }
   if(builder.open) { if(builder.step(in,presence,levels,loadouts)) progress.changed(); if(!builder.open) { applyBuilds(); meal.requireRelease(); } return; }
   if(challenge.open) {
@@ -1327,14 +1405,14 @@ struct Session {
    if(opening.stage==OpeningStage::Entrance && opening.entranceTicks>=kFourthEggTriggerTick && !cinematicDoneThisEntrance) {
     cinematicDoneThisEntrance=true;
     const auto* def=cinematicDefById("fourth_egg");
-    if(def!=nullptr) { cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,true); }
+    if(def!=nullptr) { cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,true);cinematic.stopOnMiss=true; }
    }
    // The opening's own fight is the unmodified standard fight: hunger never changes it.
    if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); applyFourthEggOutcome(presence); }
    return;
   }
   if(world.exploring) {
-   if(!progress.openingVictory && progress.result==RunResult::Defeat && !progress.genoGreeted) openingDefeatGuidance();
+   if(!progress.openingVictory && progress.result==RunResult::Defeat && !progress.genoGreeted) { openingDefeatGuidance();return; }
    if(chats.active()) { chats.step(in,presence); if(!chats.active()) world.requireRelease(); return; }
    if(!winter.modalActive() && chats.route(in,presence,world,winter.progress.stage>0,fortune.complete())) { applyChatMemory(); world.requireRelease(); return; }
    if(world.area==AreaId::Canal) {
@@ -1949,8 +2027,18 @@ struct Session {
    if(cinematic.finished) applyPhaseCinematicOutcome(presence);
    return;
   }
+  if(cinematicDef==&closeQteDef()) {
+   if(!cinematic.finished)stepCinematic(in,presence);
+   if(cinematic.finished)applyCloseQteOutcome(in,presence);
+   return;
+  }
   if(startPhaseCinematic(presence)) { stepCinematic(in,presence); return; }
-  for(unsigned i=0;i<4;i++) arena.soy[i]=progress.combatSoy(i);
+  if(startCloseQte(in,presence)) {stepCinematic(in,presence);return;}
+  for(unsigned i=0;i<4;i++) {
+   const bool held=(presence&(1u<<i)) && in[i].connected && !in[i].cancel && in[i].guard && in[i].interact;
+   if(held && !antidoteHeld[i]) useAntidote(i);
+   antidoteHeld[i]=held;arena.soy[i]=progress.combatSoy(i);
+  }
   const bool active=!fightOver(arena);
   { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in); }
   if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)

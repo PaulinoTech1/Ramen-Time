@@ -7,7 +7,7 @@ void check(bool b,const char* m) { if(!b) { std::cerr<<m<<"\n"; std::exit(1); } 
 int main() {
  std::array<Input,4> in{}; for(auto& i:in) i.connected=true;
  for(int p=0;p<4;p++) {
-  auto o=MarketOpening::newGame(); unsigned mask=1u<<p; o.walkers[p].x=0;
+  auto o=MarketOpening::newGame();o.arrivalPage=kArrivalPages; unsigned mask=1u<<p; o.walkers[p].x=0;
   for(int t=0;t<160;t++) { in[p].z=-1; o.step(in,mask); }
   check(o.stage==OpeningStage::InsideMarket,"walk through entrance");
   check(o.ajitama==0,"entry alone never enforces");
@@ -29,15 +29,16 @@ int main() {
  auto invalid=MarketOpening::newGame(); invalid.stage=OpeningStage::InsideMarket; invalid.walkers[0]={0,-3.5f}; MarketOpening untouched; check(!loadOpeningState(saveOpeningState(invalid),untouched),"reject checkpoint inside counter");
  std::string old="0 0 0 -1 -1 0 0 0"; MarketOpening legacy; check(loadOpeningState("RTOPEN 1 "+std::to_string(openingHash(old))+"\n"+old,legacy),"old checkpoint supported");
  auto skip=MarketOpening::afterOrder(); skip.stage=OpeningStage::Entrance; skip.entranceTicks=0; check(skip.skipEntrance(),"skip permitted in arrival"); check(skip.step(in,1)&&skip.fightReady(),"skip hands off through normal init"); check(!skip.step(in,1)&&!skip.skipEntrance(),"no duplicate init");
- Session s; s.opening=MarketOpening::newGame(); s.fortune=FortuneEncounter::mainStory(); check(!s.fortuneBlocking(),"control outside before fortune"); s.opening.stage=OpeningStage::InsideMarket; check(s.fortuneBlocking(),"mandatory fortune preserved on entry");
+ Session s; s.opening=MarketOpening::newGame(); s.fortune=FortuneEncounter::mainStory(); check(!s.fortuneBlocking(),"control outside before fortune"); s.opening.stage=OpeningStage::InsideMarket; check(!s.fortuneBlocking(),"fortune deferred until the world is established");
  // Full Session path: free movement, mandatory fortune, nearby order, one skipped handoff.
  Session flow; flow.opening=MarketOpening::newGame(); flow.fortune=FortuneEncounter::mainStory(); flow.opening.walkers[0].x=0;
- in={}; in[0].connected=true; in[0].z=-1;
+ in={};in[0].connected=true;
+ for(int page=0;page<kArrivalPages;page++) {for(int t=0;t<kArrivalReadTicks;t++)flow.step(in,1);in[0].interact=true;flow.step(in,1);in[0].interact=false;flow.step(in,1);}
+ in[0].z=-1;
  for(int t=0;t<160;t++) flow.step(in,1);
- check(flow.opening.stage==OpeningStage::InsideMarket && flow.fortuneBlocking(),"session entry reaches mandatory gate");
+ check(flow.opening.stage==OpeningStage::InsideMarket && !flow.fortuneBlocking(),"session entry lets the Market establish itself first");
  in[0].z=0;
- for(int page=0;page<3;page++) { in[0].interact=false; for(int t=0;t<25;t++) flow.step(in,1); in[0].interact=true; flow.step(in,1); }
- check(flow.fortune.complete(),"fortune acknowledged exactly before counter");
+ check(!flow.fortune.complete(),"the fortune remains available later, without interrupting the counter introduction");
  in[0].interact=false; in[0].z=-1; for(int t=0;t<150;t++) flow.step(in,1); in[0].z=0; in[0].interact=true; flow.step(in,1);
  check(flow.opening.stage==OpeningStage::Dialogue,"session proximity orders");
  for(int line=0;line<kOpeningLineCount;line++) { in[0].interact=false; for(int t=0;t<25;t++) flow.step(in,1); in[0].interact=true; flow.step(in,1); }
@@ -48,8 +49,8 @@ int main() {
  check(indoor.catWeather()==CatWeather::Calm,"indoor actors must ignore outdoor rain");
  for(auto stage:{OpeningStage::InsideMarket,OpeningStage::Dialogue,OpeningStage::Entrance,OpeningStage::Fight}) { indoor.opening.stage=stage; check(!indoor.outdoors() && indoor.localWeather().particleCount()==0 && indoor.localWeather().wetness==0,"all indoor scenes sheltered"); }
  indoor.opening=MarketOpening::newGame(); check(indoor.outdoors() && indoor.localWeather().raining(),"outside retains weather");
- indoor.opening=MarketOpening::afterOrder(); indoor.world.exploring=true; check(indoor.outdoors(),"district streets exposed"); indoor.meal.counterOpen=true; check(!indoor.outdoors(),"restaurant counter sheltered");
- std::uint32_t seed=27; auto fuzz=MarketOpening::newGame();
+ indoor.opening=MarketOpening::afterOrder(); indoor.world.exploring=true;indoor.world.area=AreaId::Canal; check(indoor.outdoors(),"district streets exposed"); indoor.meal.counterOpen=true; check(!indoor.outdoors(),"restaurant counter sheltered");
+ std::uint32_t seed=27; auto fuzz=MarketOpening::newGame();fuzz.arrivalPage=kArrivalPages;
  for(int t=0;t<10000;t++) { for(auto& i:in) { seed=seed*1664525u+1013904223u; i={}; i.connected=true; i.x=float(int(seed%3)-1); i.z=float(int((seed>>8)%3)-1); } fuzz.step(in,15); check(validOpening(fuzz),"bounded random walk"); MarketOpening restored; check(loadOpeningState(saveOpeningState(fuzz),restored),"walking persistence valid"); }
  for(int e=0;e<kDecorativeEggs;e++) for(int t=0;t<=100;t++) { auto egg=scatterEgg(e,float(t)/100); check(std::isfinite(egg.y) && std::abs(egg.x)<=6.21f && egg.z>=-3.01f && egg.z<=4.51f && egg.y>=.17f,"bounded decorative scatter"); }
  std::cout<<"Walk-in: four-slot entry/exit/reentry, counter/table collision, absence, per-bowl threshold, v1/v2 saves, skip single handoff, fortune gate, 10000-tick fuzz PASS\n";

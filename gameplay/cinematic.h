@@ -209,6 +209,7 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  else if(std::strcmp(def.id,"truffle_tyrant_intro")==0) title="THE TRUFFLE TYRANT HOLDS COURT";
  else if(std::strcmp(def.id,"golden_chicken_intro")==0) title="THE GOLDEN CHICKEN RETURNS";
  std::string s=title;
+ if(std::strcmp(def.id,"phoenix_close")==0)s="PHOENIX FLOWER - P"+std::to_string(q.activePrompt().targetPlayer+1);
  s+="\n";
  if(q.state==QteState::ResultAnimation) {
   s+=q.anyFailure?"STRUCK!":"DODGED!";

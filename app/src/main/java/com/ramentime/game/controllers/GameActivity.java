@@ -280,6 +280,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void restartFight(int players);
  private native String openingText();
  private native String cinematicText();
+ private native String placeText();
+ private native boolean useAntidote(int player);
+ private Button qtePrompt,worldPause;
+ private String lastQte="",qteAction="";
+ private volatile boolean genoSceneShown;
  private native int fightMaxHealth();
  private native int knownPauseFeatures();
  private native String characterText();
@@ -527,6 +532,24 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    action.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff30343e));
   }
   FrameLayout.LayoutParams actionLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL); actionScroll=new HorizontalScrollView(this); actionScroll.addView(actions); layout.addView(actionScroll,actionLayout);
+  worldPause=new Button(this);worldPause.setText("Pause");worldPause.setTextSize(12);worldPause.setFocusable(false);worldPause.setOnClickListener(v->togglePause());
+  FrameLayout.LayoutParams pausePlace=new FrameLayout.LayoutParams(Math.round(80*getResources().getDisplayMetrics().density),Math.round(44*getResources().getDisplayMetrics().density),Gravity.TOP|Gravity.RIGHT);layout.addView(worldPause,pausePlace);
+  qtePrompt=new Button(this);qtePrompt.setAllCaps(false);qtePrompt.setTextSize(30);qtePrompt.setTextColor(0xff11151b);qtePrompt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffffd25f));qtePrompt.setVisibility(View.GONE);
+  FrameLayout.LayoutParams qteLayout=new FrameLayout.LayoutParams(Math.round(350*getResources().getDisplayMetrics().density),Math.round(180*getResources().getDisplayMetrics().density),Gravity.CENTER);layout.addView(qtePrompt,qteLayout);
+  qtePrompt.setOnTouchListener((v,e)->{
+   if(paused || !focused)return true;
+   boolean down=e.getActionMasked()==MotionEvent.ACTION_DOWN,up=e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL;
+   if(!down && !up)return true;
+   touchPlayer=true;publish();
+   synchronized(inputLock) {
+    if(qteAction.equals("HOLD, THEN RELEASE!"))pending[7]=down?1:0;
+    else if(qteAction.equals("DODGE LEFT!"))pending[0]=down?-1:0;
+    else if(qteAction.equals("DODGE RIGHT!"))pending[0]=down?1:0;
+    else if(down)pending[qteAction.equals("DODGE!")?6:4]=1;
+   }
+   if(up)v.performClick();return true;
+  });
+  Button antidote=new Button(this);antidote.setText("Use Antidote");antidote.setFocusable(false);antidote.setOnClickListener(v->{if(!paused)surface.queueEvent(()->{useAntidote(MenuControls.actor(controllers.assignments.devices));hudDirty=true;});});actions.addView(antidote);
   setContentView(layout);
   surface.setOnTouchListener((v,e)->{
    if(e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL) { touchX=touchZ=0; }
@@ -547,12 +570,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars());
  }
  private void showHud(CharSequence text) {
+  if(worldPause!=null)worldPause.setVisibility(inWorld && !paused?View.VISIBLE:View.GONE);
+  hudScroll.setVisibility(!paused && inWorld && text.length()==0?View.GONE:View.VISIBLE);
   if(paused) {
+   String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
-   text="Paused\n"+(heading>=0?menu.substring(heading+1):menu)+"\n\nD-pad: choose  ·  "+buttonLabel(controllers.buttons.get("Confirm"))+": select\n"+buttonLabel(controllers.buttons.get("Dodge"))+": back";
+   text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu)+"\n\nD-pad: choose. "+"Press "+buttonLabel(controllers.buttons.get("Confirm"))+" to select\n"+buttonLabel(controllers.buttons.get("Dodge"))+": back";
   }
-  if(!paused && mapOpen()) text=text+"\n"+mapText();
-  hud.bossMaximum(fightMaxHealth()); hud.setText(text);
+  if(qtePrompt!=null && paused)qtePrompt.setVisibility(View.GONE);
+  if(!paused && mapOpen()) {hudScroll.setVisibility(View.VISIBLE);text=text+"\n"+mapText();}
+  hud.bossMaximum(fightMaxHealth()); if(!hud.getText().toString().contentEquals(text))hud.setText(text);
   float density=getResources().getDisplayMetrics().density;
   int margin=Math.round(12*density),screenWidth=getResources().getDisplayMetrics().widthPixels,screenHeight=getResources().getDisplayMetrics().heightPixels;
   boolean combat=!inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune && !paused;
@@ -565,7 +592,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   boolean assigned=false; for(int id:controllers.assignments.devices) assigned|=id>=0;
   int known=visiblePauseFeatures(); LinearLayout actions=(LinearLayout)actionScroll.getChildAt(0);
-  for(int i=0;i<actions.getChildCount();i++) { View action=actions.getChildAt(i); if(action.getTag() instanceof Integer) action.setVisibility((known&(Integer)action.getTag())!=0?View.VISIBLE:View.GONE); }
+  for(int i=0;i<actions.getChildCount();i++) { View action=actions.getChildAt(i); action.setVisibility(View.VISIBLE); if(action instanceof Button) {String label=((Button)action).getText().toString();action.setEnabled(!genoSceneShown || label.toLowerCase(java.util.Locale.ROOT).contains("pause") || label.equalsIgnoreCase("Interact"));} if(action.getTag() instanceof Integer) action.setVisibility((known&(Integer)action.getTag())!=0?View.VISIBLE:View.GONE); if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat");action.setVisibility(navigation?View.VISIBLE:View.GONE);} }
   actionScroll.setVisibility(!assigned?View.VISIBLE:View.GONE);
   int touchActor=MenuControls.actor(controllers.assignments.devices);
   hud.menuControls(!paused&&menuActive(),counterPanel>=2&&counterPanel<=4,"Touch: P"+(touchActor+1)+" "+playerName(touchActor));
@@ -627,7 +654,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private String pauseMenuText() { // the pause menu: entries with > on the selection, plus the open panel
   int known=visiblePauseFeatures(); pauseSelection=PauseMenu.normalize(pauseSelection,known);
   if(pausePanel==2 && !PauseMenu.visible(known,3)) pausePanel=0;
-  StringBuilder m=new StringBuilder("PAUSE MENU (D-pad: move | Cross: select | Circle: back)\n");
+  StringBuilder m=new StringBuilder("PAUSE MENU (D-pad: move | Press X: select | Circle: back)\n");
   if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(PauseMenu.ENTRIES[i]).append('\n'); }
   else if(pausePanel==1) m.append(characterText());
   else if(pausePanel==2) m.append(questJournalText());
@@ -667,7 +694,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void cycleUiScale() { uiScale=(uiScale+1)%3; saveDisplaySettings(); applyUiScale(); hudDirty=true; }
  private void cycleRenderQuality() { renderQuality=(renderQuality+1)%3; saveDisplaySettings(); setRenderQuality(renderQuality); hudDirty=true; }
  private String settingsText() {
-  StringBuilder s=new StringBuilder("SETTINGS (D-pad: move | Cross: change | Circle: back)\n");
+  StringBuilder s=new StringBuilder("SETTINGS (D-pad: move | Press X: change | Circle: back)\n");
   s.append(settingsSelection==0?">> ":"   ").append("UI Scale: ").append(uiScale==0?"Small":uiScale==2?"Large":"Normal").append('\n');
   s.append(settingsSelection==1?">> ":"   ").append("Render Quality: ").append(renderQuality==0?"Performance":renderQuality==2?"Automatic":"Balanced").append('\n');
   s.append(settingsSelection==2?">> ":"   ").append("Reduced motion: ").append(controllers.reducedMotion?"ON":"OFF").append('\n');
@@ -886,7 +913,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // remapped controller shows its own button (Section 4).
  private String buttonLabel(int keycode) {
   switch(keycode) {
-   case KeyEvent.KEYCODE_BUTTON_A: return "Cross";
+   case KeyEvent.KEYCODE_BUTTON_A: return "X";
    case KeyEvent.KEYCODE_BUTTON_B: return "Circle";
    case KeyEvent.KEYCODE_BUTTON_X: return "Square";
    case KeyEvent.KEYCODE_BUTTON_Y: return "Triangle";
@@ -920,6 +947,18 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  @Override public void onDrawFrame(GL10 gl) {
   if(!ready) return;
+  String qte=cinematicText();String qteKey=(paused?"paused:":"")+qte;
+  if(!qteKey.equals(lastQte)) {lastQte=qteKey;final String display=qte;runOnUiThread(()->{
+   String[] parts=display.split("\n",-1);boolean shown=!paused && parts.length>=2 && (parts[1].equals("PRESS CONFIRM!") || parts[1].equals("DODGE!") || parts[1].equals("DODGE LEFT!") || parts[1].equals("DODGE RIGHT!") || parts[1].equals("HOLD, THEN RELEASE!"));
+   qtePrompt.setVisibility(shown?View.VISIBLE:View.GONE);
+   if(shown) {
+    boolean lesson=display.startsWith("GENO'S LESSON");float density=getResources().getDisplayMetrics().density;
+    FrameLayout.LayoutParams promptLayout=(FrameLayout.LayoutParams)qtePrompt.getLayoutParams();
+    promptLayout.width=Math.round((lesson?250:350)*density);promptLayout.height=Math.round((lesson?100:180)*density);
+    promptLayout.gravity=lesson?Gravity.RIGHT|Gravity.CENTER_VERTICAL:Gravity.CENTER;
+    promptLayout.setMargins(0,0,lesson?Math.round(24*density):0,0);qtePrompt.setLayoutParams(promptLayout);
+    qteAction=parts[1];String mapped=cineHud(display);String button=qteAction.equals("PRESS CONFIRM!")?"Press "+buttonLabel(controllers.buttons.get("Confirm")):qteAction.equals("DODGE!")?"Press "+buttonLabel(controllers.buttons.get("Dodge")):qteAction.equals("DODGE LEFT!")?"Move left":qteAction.equals("DODGE RIGHT!")?"Move right":"Hold "+buttonLabel(controllers.buttons.get("Charge"))+", then release";qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")+button+(parts.length>2?"\n"+parts[2]+" seconds":""));qtePrompt.setContentDescription("Quick time event: "+mapped);}
+  });}
   long now=System.nanoTime(); long interval=last==0?0:now-last; if(last!=0 && focused && !paused && !graphicsProbe) accumulator+=Math.min(.1,(now-last)/1e9); last=now;
   int steps=focused && !paused && !graphicsProbe?Math.min(6,(int)(accumulator*60)):0; accumulator-=steps/60.0;
   if(restartPractice) { int players; synchronized(inputLock) { players=presence; } restartFight(players); restartPractice=false; }
@@ -987,9 +1026,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   else if(!inFortune && inWorld && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
-   final String worldContent=worldText(mask);
-   final String label=profileLabel("RAMEN TIME | WALKING DISTRICT"+(paused?" | PAUSED":"")+"\n"+weatherText()+"\n"+worldContent);
-   runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!worldContent.equals(lastWorldContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } } lastWorldContent=worldContent; } });
+   final String worldContent=worldText(mask).replace("Press Confirm","Press "+buttonLabel(controllers.buttons.get("Confirm")));
+   genoSceneShown=worldContent.startsWith("GENO'S LESSON");
+   final String label=worldContent;
+   runOnUiThread(()->{ boolean changed=!worldContent.equals(lastWorldContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } } lastWorldContent=worldContent; });
   }
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false; counterRefused=false;
@@ -1006,16 +1046,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   else if(!inFortune && !inWorld && !inCounter && inOpening && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
-   StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Cross resume / Circle controllers":"")+"\n").append(openingText()).append('\n');
+   StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Press X to resume / Circle controllers":"")+"\n").append(openingText()).append('\n');
    String cine=cinematicText(); if(!cine.isEmpty()) text.append(cineHud(cine)).append('\n');
-   if(!walkingScene || paused) text.append(snapshot[46]>=3?"Left stick: walk | Confirm: interact":snapshot[46]<1?"Cross or R1 (touch: tap right side): continue | Left stick up/down: choose":"Get to your egg piles! SKIP ARRIVAL is available.");
+   if(!walkingScene || paused) text.append(snapshot[46]>=3?"Left stick: walk | Confirm: interact":snapshot[46]<1?"Press X or R1 (touch: tap right side): continue | Left stick up/down: choose":"Get to your egg piles! SKIP ARRIVAL is available.");
    for(int p=0;p<4;p++) if((mask&(1<<p))!=0) text.append(p==0?"\n":" | ").append("P").append(p+1).append(" ").append(playerName(p)).append(controls[p*11+5]>0?" ready":" DISCONNECTED");
    final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
   }
   else if(!inFortune && !inWorld && !inOpening && !inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
    boolean regional=regionalActive();
-   StringBuilder text=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Cross resume / Square restart / Circle controllers":(regional?regionalBossName()+" HP ":snapshot[44]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[44]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[40])+"\n");
+   StringBuilder text=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press X to resume / Square restart / Circle controllers":(regional?regionalBossName()+" HP ":snapshot[44]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[44]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[40])+"\n");
    if(snapshot[45]==1 || snapshot[45]==2) {
     String result=progressText(mask); int firstLine=result.indexOf('\n');
     text.setLength(0);
@@ -1026,7 +1066,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String cine=cinematicText(); if(!cine.isEmpty()) text.append(cineHud(cine)).append("\n"); // phase cinematics (M15/M16) and regional intros (M17) show their prompt here; the opening branch has its own copy
    if(!regional && (snapshot[45]==1 || snapshot[45]==2)) text.append("L2 (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
    if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) text.append(reason).append("\n"); }
-   if(paused) text.append("Move: left stick | Aim: right stick | R1 throw | Circle dodge | Hold/release R2 charge | Square pickup at piles | L1 guard | Triangle soy sauces | L2 explore\n");
+   if(paused) text.append("Move: left stick | Aim: right stick | R1 throw | Circle dodge | Hold/release R2 charge | Square pickup at piles | L1 guard | Hold L1 + Press X: Antidote | Triangle soy sauces | L2 explore\n");
    for(int p=0;p<4;p++) if((mask&(1<<p))!=0) {
     text.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*11+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
     if(snapshot[p*10+9]>0) text.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
@@ -1035,7 +1075,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(paused) text.append(progressText(mask));
 
    boolean down=false; for(int p=0;p<4;p++) if((mask&(1<<p))!=0 && snapshot[p*10+3]<=0) down=true;
-   if(down) text.append("\nHold Cross near a downed teammate to revive.");
+   if(down) text.append("\nHold X near a downed teammate to revive.");
    final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
   }
  }

@@ -28,7 +28,7 @@ int main() {
  require(saveWinter(s.winter)==romance && saveCat(s.cat)==marketCat && saveNarrative(s.story)==customer && saveMealState(s.meal)==food && saveArenaState(s.arena)==fight,"ambient chats do not steer or mutate prior stories/cat/economy/fight"); s.chats.close();
  s.world.area=AreaId::Market; s.world.walkers[0]={-5,2}; require(s.openNpcChat(1) && s.chats.speaker==5 && chatText(s.chats).find("woman has moved on")!=std::string::npos,"already-met interaction is an empty-place observation, not returning woman"); require(s.fortune.complete() && fortuneText(s.fortune).empty(),"fortune still exactly once after repeatable interaction");
  s.chats.close(); s.world.area=AreaId::Canal; s.world.walkers[3]={3,2}; s.step(idle(),15); in=idle(); in[3].collect=true; s.step(in,15); require(s.chats.active() && s.chats.speaker==4 && s.chats.initiator==3,"P4 can initiate Bram via actual Session route");
- auto blocked=ready(); blocked.beginFortuneRestore(); require(!blocked.openNpcChat(15),"ambient cannot bypass forced fortune");
+ auto blocked=ready();blocked.world.visited=7;blocked.progress.genoGreeted=true; blocked.beginFortuneRestore(); require(!blocked.openNpcChat(15),"ambient cannot bypass forced fortune");
  // Speech bubbles: every speaker has a distinct visual voice and noise cue.
  for(int speaker=0;speaker<6;speaker++) {
   const auto& style=kChatBubbleStyles[static_cast<std::size_t>(speaker)];

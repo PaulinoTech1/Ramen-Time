@@ -1,19 +1,49 @@
 plugins { id("com.android.application") }
+// Restricted Windows sessions may deny Ninja's process-pipe setup. The
+// explicit fallback compiles the same source with the existing pinned NDK tool.
+val directNative = providers.gradleProperty("ramenDirectNative").map(String::toBoolean).getOrElse(false)
 android {
  namespace = "com.ramentime.game"
  compileSdk = 37
  ndkVersion = "29.0.14206865"
  defaultConfig {
-  applicationId = "com.ramentime.game"
+  applicationId = "com.ramentime.controllers"
   minSdk = 29
   targetSdk = 37
-  versionCode = 1
-  versionName = "0.1.0"
+  versionCode = 20
+  versionName = "0.1.20"
   ndk { abiFilters += "arm64-v8a" }
-  externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-Wall", "-Wextra", "-Werror", "-fstack-protector-strong") } }
+  if (!directNative) {
+   externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-Wall", "-Wextra", "-Werror", "-fstack-protector-strong") } }
+  }
  }
- externalNativeBuild { cmake { path = file("../CMakeLists.txt"); version = "3.22.1" } }
+ signingConfigs {
+  getByName("debug") {
+   val keyPath = providers.gradleProperty("ramenDebugKeystore").orNull
+    ?: providers.environmentVariable("RAMEN_DEBUG_KEYSTORE").orNull
+    ?: error("Supply ramenDebugKeystore or RAMEN_DEBUG_KEYSTORE pointing to the existing Pixel signing key. No key is generated.")
+   storeFile = file(keyPath)
+   require(storeFile!!.isFile) { "Existing Pixel signing key is missing: $keyPath" }
+   storePassword = "android"
+   keyAlias = "androiddebugkey"
+   keyPassword = "android"
+  }
+ }
+ if (!directNative) {
+  externalNativeBuild { cmake { path = file("../CMakeLists.txt"); version = "3.22.1" } }
+ } else {
+  sourceSets.getByName("main").jniLibs.srcDir(rootProject.file(".tools/native-package/lib"))
+ }
  sourceSets { getByName("test") { java.srcDir("../tests/java") } }
  testOptions { unitTests.isReturnDefaultValues = true }
+}
+if (directNative) {
+ val nativeBuild = tasks.register<Exec>("buildPixelNative") {
+  inputs.files(rootProject.fileTree("gameplay") { include("**/*.h") }, fileTree("src/main/cpp") { include("**/*.h", "**/*.cpp") })
+  inputs.file(rootProject.file("tools/build-native-direct.ps1"))
+  outputs.file(rootProject.file(".tools/native-package/lib/arm64-v8a/libramentime.so"))
+  commandLine("powershell.exe", "-NoProfile", "-File", rootProject.file("tools/build-native-direct.ps1").absolutePath)
+ }
+ tasks.named("preBuild").configure { dependsOn(nativeBuild) }
 }
 dependencies { testImplementation("junit:junit:4.13.2") }

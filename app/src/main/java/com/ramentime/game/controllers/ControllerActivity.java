@@ -57,7 +57,7 @@ public final class ControllerActivity extends Activity {
    button("P"+(i+1)+" STOP",()->controllers.feedback.stop(p));
    CheckBox enabled=new CheckBox(this); enabled.setText("P"+(i+1)+" rumble enabled"); enabled.setChecked(controllers.feedback.enabled[p]); root.addView(enabled); enabled.setOnCheckedChangeListener((b,on)->{ controllers.feedback.enabled[p]=on; controllers.feedback.stop(p); });
    slider(Math.round(controllers.feedback.intensity[p]*100),n->{ controllers.feedback.intensity[p]=n/100f; controllers.feedback.stop(p); });
-   button("P"+(i+1)+" RECLAIM: then press Cross on matching controller",()->{ controllers.reclaim=p; controllers.notice="Awaiting explicit reclaim for P"+(p+1); schedule(); });
+   button("P"+(i+1)+" RECLAIM: then press X on matching controller",()->{ controllers.reclaim=p; controllers.notice="Awaiting explicit reclaim for P"+(p+1); schedule(); });
    button("P"+(i+1)+" RELEASE SLOT",()->new AlertDialog.Builder(this).setMessage("Release reserved player identity?").setPositiveButton("Release",(d,w)->{ controllers.feedback.stop(p); controllers.assignments.release(p); controllers.latest[p]="Waiting..."; schedule(); }).setNegativeButton("Cancel",null).show());
   }
   button("REMAP BUTTON ACTION",()->{
@@ -87,13 +87,13 @@ public final class ControllerActivity extends Activity {
   startActivityForResult(intent,701);
  }
  private TextView text(String value) { TextView t=new TextView(this); t.setText(value); t.setTextColor(0xfffff5df); t.setTextSize(16); t.setLineSpacing(6,1.05f); t.setPadding(0,12,0,12); root.addView(t); return t; }
- private void button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(16); b.setFocusable(false); b.setOnClickListener(v->action.run()); root.addView(b); }
+ private void button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(20); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(value.equals("Continue game")?0xff2e6b50:0xff33485f)); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(false); b.setOnClickListener(v->action.run()); root.addView(b); }
  private void slider(int initial,java.util.function.IntConsumer change) { SeekBar s=new SeekBar(this); s.setMax(100); s.setProgress(initial); root.addView(s); s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b,int n,boolean user){ if(user) change.accept(n); } public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){} }); }
  private void refresh() {
   if(controllers==null || heading==null) return;
   StringBuilder slots=new StringBuilder();
   for(int p=0;p<4;p++) slots.append("\nPLAYER ").append(p+1).append(": ").append(controllers.assignments.identities[p]==null?"Waiting...":controllers.assignments.devices[p]<0?"Disconnected (reserved)":"Joined");
-  heading.setText("Gather your party\nCross: join  ·  Options: continue\n"+slots.toString().replace("PLAYER ","Player ").replace("Waiting...","Press Cross to join").replace("Joined","Ready").replace("Disconnected (reserved)","Reconnect your controller"));
+  heading.setText("Gather your party\nX: join  ·  Options: continue\n"+slots.toString().replace("PLAYER ","Player ").replace("Waiting...","Press X to join").replace("Joined","Ready").replace("Disconnected (reserved)","Reconnect your controller"));
   UsbManager usb=getSystemService(UsbManager.class);
   StringBuilder list=new StringBuilder("Detected gamepads: "+controllers.connected.size()+" (maximum assigned: 4)\n");
   for(InputDevice d:controllers.connected.values()) list.append("id=").append(d.getId()).append(" ").append(d.getName()).append(" VID/PID=").append(d.getVendorId()).append("/").append(d.getProductId()).append("\n");

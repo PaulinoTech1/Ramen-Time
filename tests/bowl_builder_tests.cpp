@@ -14,10 +14,15 @@ void navZ(Session& s,int p,float z,unsigned presence=15) { auto in=idle(); in[st
 void navX(Session& s,int p,float x,unsigned presence=15) { auto in=idle(); in[static_cast<std::size_t>(p)].x=x; tick(s,in,presence); tick(s,idle(),presence); }
 // A Session at the ramen counter after a defeat, with the narrative closed
 // (the progression_tests defeat-to-counter setup).
+
+void acknowledgeGeno(ramen::Session& s,unsigned mask=15) {
+ if(!s.genoScene.active)return;std::array<ramen::Input,4> input{};for(auto& p:input)p.connected=true;
+ for(int t=0;t<390;t++)s.step(input,mask);input[0].interact=true;s.step(input,mask);input[0].interact=false;s.step(input,mask);
+}
 Session atCounter() {
  Session s; s.opening=MarketOpening::afterOrder(); s.arena.setPresence(1); s.arena.players[0].health=0; tick(s,idle(),1);
  require(s.progress.result==RunResult::Defeat,"defeat to reach the counter");
- require(s.openCounter(),"counter opens after a defeat");
+ acknowledgeGeno(s,1);require(s.openCounter(),"counter opens after the defeat cutscene");
  s.story.close();
  return s;
 }

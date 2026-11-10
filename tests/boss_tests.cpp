@@ -1,7 +1,8 @@
 #include "gameplay/arena.h"
 #include <cstdlib>
 #include <iostream>
-void check(bool v) { if(!v) std::abort(); }
+#include <source_location>
+void check(bool v,const std::source_location loc=std::source_location::current()) { if(!v) {std::cerr<<"boss check failed at line "<<loc.line()<<"\n";std::abort();} }
 int main() {
  check(ramen::Arena::hitTarget(4,4,4,-4,4,0)); // off-center swept target
  ramen::GoldenChicken b;

@@ -532,7 +532,7 @@ int main() {
  }
  { // Weather stays outdoors: interiors never see rain (Pixel feedback, 2026-11-08).
   Session s; exploreIn(s,AreaId::Market);
-  require(s.outdoors(),"outdoors on a street area (Market)");
+  require(!s.outdoors(),"the Market hall is an interior, not an exposed street");
   exploreIn(s,AreaId::TechnocopiaLobby);
   require(!s.outdoors(),"no outdoors in the Technocopia lobby");
   require(s.localWeather().particleCount()==0,"no rain inside the Technocopia lobby");

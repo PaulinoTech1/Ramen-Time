@@ -17,7 +17,7 @@ build = root / '.tools/h'
 build.mkdir(parents=True, exist_ok=True)
 cmake = (root / 'CMakeLists.txt').read_text()
 targets = dict(re.findall(r'add_executable\((\w+)\s+(tests/[\w/]+\.cpp)\)', cmake))
-suites = re.findall(r'add_test\(NAME\s+(\w+)\s+COMMAND\s+(\w+)\)', cmake)
+suites = re.findall(r'add_test\(NAME\s+([\w-]+)\s+COMMAND\s+(\w+)\)', cmake)
 if len(sys.argv) > 1:
     selected = set(sys.argv[1:])
     suites = [(s, t) for s, t in suites if s in selected]

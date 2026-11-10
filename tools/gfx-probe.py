@@ -20,7 +20,7 @@ serial, label = sys.argv[1:3]
 duration = int(sys.argv[3]) if len(sys.argv) > 3 else 120
 scene = int(sys.argv[4]) if len(sys.argv) > 4 else 0
 mode = int(sys.argv[5]) if len(sys.argv) > 5 else 2
-if mode not in (0,1,2) or scene not in range(11): raise SystemExit('mode must be 0..2 and scene 0..10')
+if mode not in (0,1,2) or scene not in range(16): raise SystemExit('mode must be 0..2 and scene 0..15')
 if not 10 <= duration <= 3600 or not re.fullmatch(r'[a-z0-9-]+', label):
     raise SystemExit('Use a short label and a duration of 10..3600 seconds')
 adb = str(pathlib.Path.home() / 'AppData/Local/Android/Sdk/platform-tools/adb.exe')

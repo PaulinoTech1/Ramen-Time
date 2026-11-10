@@ -13,13 +13,13 @@ final class GameHudView extends LinearLayout {
  private final TextView title,body,bossStatus;
  private final LinearLayout counterBar;
  private final TextView counterHint;
- void counterControls(boolean shown,String hint) { counterBar.setVisibility(shown?VISIBLE:GONE); counterHint.setText(hint); counterHint.setVisibility(shown?VISIBLE:GONE); }
+ void counterControls(boolean shown,String hint) { counterBar.setVisibility(shown?VISIBLE:GONE); if(!counterHint.getText().toString().equals(hint))counterHint.setText(hint); counterHint.setVisibility(shown?VISIBLE:GONE); }
  private final LinearLayout menuBar;
  private final TextView menuActor;
  private final Button menuBack;
  private java.util.function.IntConsumer menuAction=command->{};
  void menuAction(java.util.function.IntConsumer action) { menuAction=action; }
- void menuControls(boolean shown,boolean back,String actor) { menuBar.setVisibility(shown?VISIBLE:GONE); menuActor.setText(actor); menuActor.setVisibility(shown?VISIBLE:GONE); menuBack.setVisibility(back?VISIBLE:GONE); }
+ void menuControls(boolean shown,boolean back,String actor) { menuBar.setVisibility(shown?VISIBLE:GONE); if(!menuActor.getText().toString().equals(actor))menuActor.setText(actor); menuActor.setVisibility(shown?VISIBLE:GONE); menuBack.setVisibility(back?VISIBLE:GONE); }
  private final ProgressBar bossBar;
  private final LinearLayout party;
  private final Button pauseControl;
@@ -108,9 +108,10 @@ final class GameHudView extends LinearLayout {
   }
   Matcher selection=Pattern.compile("(?m)^› .+$").matcher(styled);
   while(selection.find()) {
-   styled.setSpan(new ForegroundColorSpan(GOLD),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new android.text.style.BackgroundColorSpan(0xff33485f),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new ForegroundColorSpan(0xff9ef5ce),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-   styled.setSpan(new RelativeSizeSpan(1.15f),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new RelativeSizeSpan(1.3f),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
   Matcher prompt=Pattern.compile("(?m)^.*(?:DODGE!|DODGE LEFT!|DODGE RIGHT!|PRESS CONFIRM!|HOLD, THEN RELEASE!|DODGED!|STRUCK!).*$").matcher(styled);
   while(prompt.find()) {

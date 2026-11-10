@@ -141,7 +141,8 @@ int main() {
   // Leave the counter and return: it reopens.
   s.meal.counterOpen=false; tick(s,idle(),15);
   require(!s.pressureChallengeClosedAtCounter,"leaving the counter re-arms the reopen");
-  require(s.openCounter(),"counter reopens");
+  if(s.genoScene.active) {for(int t=0;t<390;t++)s.step(idle(),15);auto accept=idle();accept[0].interact=true;s.step(accept,15);s.step(idle(),15);}
+  require(s.openCounter(),"counter reopens after any pending defeat scene");
   tick(s,idle(),15);
   require(s.challenge.open,"challenge reopens on the next counter visit");
   tick(s,idle(),15); // release the anti-mash held flags set by openChallenge

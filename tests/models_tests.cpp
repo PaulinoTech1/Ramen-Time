@@ -30,15 +30,20 @@ int main() {
  // --- An alive player model: body, spherical head, feet, egg, health, markers ---
  {
   const auto m=buildPlayerModel(0,alivePlayer(),0);
-  // body, head, 2 feet, egg, health backdrop, health fill, 1 marker = 8 parts.
-  require(m.parts.size()==8,"player 0's model has 8 parts (body, head, feet, egg, health bar, marker)");
-  require(m.parts[0].r==.2f && near(m.parts[0].g,.68f),"the body carries the player's colour");
+  // jacket, head, 2 shoes, egg, health bar, 1 marker, apron, 2 arms, 2 eyes, toque = 14.
+  require(m.parts.size()==14,"player 0 wears a jacket, apron, arms, eyes and a toque");
+  require(m.parts[0].r==.2f && near(m.parts[0].g,.68f),"the jacket carries the player's colour");
   require(m.parts[1].mesh.vertices.size()==6*8*6,"the head is a sphere, not a box");
-  require(m.parts[1].r==.85f && near(m.parts[1].g,.72f),"the head is skin-toned");
+  require(near(m.parts[1].r,.93f) && near(m.parts[1].g,.78f),"the head is a warm printed skin tone");
+  require(m.parts[4].r>.9f,"the held egg stays the fifth part so facing can place it");
   const auto b=modelBounds(m);
-  require(near(b.minX,-.38f,0.05f) && near(b.maxX,.38f,0.05f),"the player model is centred on the player (the health bar sets the x extent)");
-  // Player 3 has 4 markers (i+1), so 11 parts.
-  require(buildPlayerModel(3,alivePlayer(),0).parts.size()==11,"player 3's model has 4 number markers");
+  require(b.minX<-.2f && b.maxX>.2f && std::fabs(b.minX+b.maxX)<.08f,"the cook is centred");
+  const auto theo=buildPlayerModel(1,alivePlayer(),0);
+  require(theo.parts.size()==15 && theo.parts.back().r>.8f && theo.parts.back().g<.3f,"Theo wears a flat red cap and two markers");
+  const auto wren=buildPlayerModel(2,alivePlayer(),0);
+  require(wren.parts.size()==17 && near(wren.parts.back().b,.42f),"Wren's hair is two buns");
+  const auto sol=buildPlayerModel(3,alivePlayer(),0);
+  require(sol.parts.size()==17 && sol.parts.back().g>.4f && sol.parts.back().r<.25f,"Sol keeps four markers and a green bowl cut");
  }
  // --- A downed player is a low body plus a white cross ---
  {
@@ -51,7 +56,7 @@ int main() {
  {
   auto p=alivePlayer(); p.poisonDoses=2; p.charging=true; p.chargeTime=.5f; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   const auto m=buildPlayerModel(0,p,0);
-  require(m.parts.size()==8+3,"poison, charge, and dodge-ghost parts appear when the state says so");
+  require(m.parts.size()==14+3,"poison, charge, and dodge-ghost parts appear when the state says so");
   auto q=alivePlayer(); q.connected=false;
   const auto dm=buildPlayerModel(0,q,0);
   require(near(dm.parts[0].r,.2f*.35f,0.01f),"a disconnected player is dimmed");
@@ -81,16 +86,16 @@ int main() {
  // --- The chicken model: body sphere, head, beak, eyes, crest, tail, wings, health ---
  {
   const auto m=buildChickenModel(chicken(1),600,0);
-  // body, head, beak, 2 eyes, crest, tail, 4 wings, health = 12 parts.
-  require(m.parts.size()==12,"a phase-1 chicken model has 12 parts");
+  // body, head, beak, 2 eyes, crest, tail, 4 wings, collar, 2 cheeks, health = 15 parts.
+  require(m.parts.size()==15,"a phase-1 chicken model has 15 parts");
   require(m.parts[0].mesh.vertices.size()==8*12*6,"the chicken body is a sphere");
   require(m.parts[1].mesh.vertices.size()==6*8*6,"the chicken head is a sphere");
   require(m.parts[5].mesh.vertices.size()==8*6,"the crest is a cone");
   // Phoenix flames appear only in phase 2 (6 extra parts).
-  require(buildChickenModel(chicken(2),600,0).parts.size()==18,"a Phoenix model adds 6 flame parts");
+  require(buildChickenModel(chicken(2),600,0).parts.size()==21,"a Phoenix model adds 6 flame parts");
   // Self-stunned stars appear only when self-stunned (3 extra parts).
   auto s=chicken(1); s.selfStunned=true;
-  require(buildChickenModel(s,600,0).parts.size()==15,"a self-stunned chicken adds 3 star parts");
+  require(buildChickenModel(s,600,0).parts.size()==18,"a self-stunned chicken adds 3 star parts");
   // The health bar narrows with targetHealth.
   const auto half=buildChickenModel(chicken(1),300,0);
   const auto hb=meshBounds(half.parts[half.parts.size()-1].mesh);

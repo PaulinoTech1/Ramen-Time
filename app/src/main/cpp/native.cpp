@@ -234,10 +234,9 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
    for(float tx:{-8.f,-4.f,4.f,8.f}) for(float tz:{-1.f,1.f}) { box(tx,.5f,tz,.75f,.08f,.5f,.62f,.4f,.22f); box(tx,.22f,tz,.12f,.22f,.12f,.3f,.22f,.15f); }
    box(0,.04f,4.4f,1.2f,.025f,.2f,.3f,.78f,.8f);
   }
-  constexpr float c[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
   for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) {
-   const auto& p=o.walkers[i]; box(p.x,.6f,p.z,.23f,.5f,.23f,c[i][0],c[i][1],c[i][2]); box(p.x,1.25f,p.z,.2f,.2f,.2f,.85f,.72f,.56f);
-   for(unsigned n=0;n<=i;n++) box(p.x+(float(n)-float(i)/2)*.14f,1.65f,p.z,.04f,.06f,.04f,1,1,1);
+   ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=o.walkers[i].x; actor.z=o.walkers[i].z; actor.facingZ=1.f;
+   drawPlayer(static_cast<int>(i),actor,0);
   }
   return;
  }
@@ -252,15 +251,13 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
   if(progress>.66f) { const float s=(progress-.66f)/.34f,a=float(k)*1.57f+.8f; ex+=std::cos(a)*5*s; ez+=std::sin(a)*2*s+4*s; ey=std::max(.15f,1.42f+2*s-3.3f*s*s); }
   box(ex,ey,ez,.08f,.07f,.08f,1,.78f,.25f);
  }
- constexpr float colors[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
  const float retreat=std::clamp((progress-.2f)/.5f,0.f,1.f);
  for(int i=0;i<4;i++) {
   if((presence&(1u<<i))==0) continue;
-  const auto& c=colors[i]; const float qx=-1.8f+1.2f*float(i),qz=-2.3f;
+  const float qx=-1.8f+1.2f*float(i),qz=-2.3f;
   const float x=qx+(ramen::Arena::pad(i)-qx)*retreat,z=qz+(3.5f-qz)*retreat;
-  box(x,.65f,z,.27f,.5f,.25f,c[0],c[1],c[2]); box(x,1.3f,z,.23f,.22f,.23f,.85f,.72f,.56f);
-  box(x-.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f); box(x+.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f);
-  for(int n=0;n<=i;n++) box(x+(float(n)-float(i)/2)*.15f,1.85f,z,.045f,.07f,.045f,1,1,1);
+  ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=x; actor.z=z; actor.facingZ=1.f;
+  drawPlayer(i,actor,0);
  }
  if(progress>.33f) {
   const float d=std::min(1.f,(progress-.33f)/.34f),h=5.5f*(1-d)*(1-d);
@@ -313,27 +310,31 @@ void drawMap() { // the world map schematic (M12): a row of area boxes, west to 
   if(session.historicalMap.discoveredInArea(id)>0) box(x-.6f,.6f,z,.2f,.2f,.2f,1,.75f,.2f); // a discovered historical site is an amber marker (M15)
  }
 }
+void drawPerson(float x,float z,float r,float g,float b) {
+ box(x,.58f,z,.28f,.4f,.24f,r,g,b);
+ box(x,.48f,z+.14f,.16f,.18f,.04f,.96f,.93f,.84f);
+ box(x,1.18f,z,.2f,.2f,.2f,.93f,.78f,.62f);
+ box(x-.07f,1.24f,z+.16f,.03f,.03f,.02f,.12f,.08f,.07f);
+ box(x+.07f,1.24f,z+.16f,.03f,.03f,.02f,.12f,.08f,.07f);
+ box(x,1.46f,z,.16f,.08f,.14f,r*.7f,g*.7f,b*.7f);
+}
 void drawDistrict(unsigned presence) {
  const auto& world=session.world;
+ const auto look=ramen::districtLook(world.area);
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
- box(0,-.22f,0,8,.2f,6,.27f,.28f,.29f);
- box(0,-.01f,2.25f,8,.004f,3.75f,.27f-.08f*wet,.28f-.06f*wet,.29f-.03f*wet);
+ const bool interior=world.area==ramen::AreaId::TechnocopiaLobby || world.area==ramen::AreaId::TechnocopiaResearch;
+ box(0,-.22f,0,8,.2f,6,look.groundR,look.groundG,look.groundB);
+ if(!interior) box(0,-.01f,2.25f,8,.004f,3.75f,look.groundR-.08f*wet,look.groundG-.06f*wet,look.groundB-.03f*wet);
  if(world.area==ramen::AreaId::Market) {
   // Original courtyard scale and customer/cat location, simplified walk-mode furniture.
   box(0,.3f,-5.8f,8,.3f,.12f,.19f,.25f,.29f);
   box(0,.55f,-3.6f,2.6f,.55f,.4f,.36f,.2f,.11f);
   box(0,1.13f,-3.6f,2.75f,.05f,.48f,.82f,.66f,.42f);
   drawCustomer();
- } else {
-  // Hand-authored Green-to-Harding link; blue paving is the buried canal's trace.
-  box(0,.005f,0,1.35f,.008f,5.8f,.17f,.18f,.19f);
-  box(-3,.012f,0,3,.01f,.75f,.32f,.31f,.29f);
-  box(2.4f,.025f,0,.07f,.012f,5.7f,.2f,.48f,.63f);
-  box(2.4f,.035f,3.2f,.55f,.018f,.4f,.27f,.4f,.48f); // interpretive canal marker, NOT open water
-  box(0,.018f,5.45f,1.2f,.02f,.22f,.62f,.48f,.27f); // Kelley Square direction marker
-  // Bounded persistent-story actors at the fictional Copper Spoon table; no new district/interior.
+ } else if(world.area==ramen::AreaId::Canal) {
+  // Copper Spoon belongs to the Canal link only. Other districts keep their own landmarks.
   box(-3,.45f,2.2f,1.15f,.08f,.45f,.38f,.24f,.16f);
-  box(-3,1.9f,2.5f,1.45f,.08f,.9f,.35f,.28f,.22f); // shelter, not snowfall/climate simulation
+  box(-3,1.9f,2.5f,1.45f,.08f,.9f,.35f,.28f,.22f);
   for(int person=0;person<2;person++) {
    const float x=-3.55f+1.1f*static_cast<float>(person);
    box(x,.8f,2.8f,.23f,.4f,.2f,person?.6f:.2f,.28f,person?.48f:.65f);
@@ -346,10 +347,11 @@ void drawDistrict(unsigned presence) {
    box(x+.15f,.6f,z,.04f,.07f,.07f,.6f,.55f,.45f); box(x+.27f,.6f,z,.04f,.07f,.07f,.6f,.55f,.45f);
   }
  }
+ for(int m=0;m<look.count;m++) { const auto& mark=look.marks[static_cast<std::size_t>(m)]; box(mark.x,mark.y,mark.z,mark.sx,mark.sy,mark.sz,mark.r,mark.g,mark.b); }
  for(const auto& slot:world.details) for(int i=0;i<slot.count;i++) {
   const auto& p=slot.props[static_cast<std::size_t>(i)]; box(p.x,p.y,p.z,p.sx,p.sy,p.sz,p.r,p.g,p.b);
  }
- for(int id=0;id<ramen::kWorldChunks;id++) if(world.lod[static_cast<std::size_t>(id)]==ramen::WorldLod::Low) box(ramen::DistrictWorld::chunkX(id),.9f,ramen::DistrictWorld::buildingZ(id),2.1f,.9f,.7f,.35f,.26f,.22f);
+ for(int id=0;id<ramen::kWorldChunks;id++) if(world.lod[static_cast<std::size_t>(id)]==ramen::WorldLod::Low) box(ramen::DistrictWorld::chunkX(id),.9f,ramen::DistrictWorld::buildingZ(id),2.1f,.9f,.7f,look.facadeR,look.facadeG,look.facadeB);
  // Both street gates (west/east) when they exist; interiors have none.
  const auto& areaDef=ramen::kAreas[static_cast<std::size_t>(world.area)];
  const float gates[2]={areaDef.westGateX,areaDef.eastGateX};
@@ -357,22 +359,31 @@ void drawDistrict(unsigned presence) {
  // Cross-street gates (Historical Worcester M8): north/south, amber, when they exist. Same plate-and-posts shape, rotated: the plate is wide in x and shallow in z, the posts flank along x.
  if(areaDef.south!=ramen::AreaId::Count) { const float gate=areaDef.southGateZ; box(0,.025f,gate,.8f,.025f,.5f,.8f,.6f,.2f); box(-.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); box(.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); }
  if(areaDef.north!=ramen::AreaId::Count) { const float gate=areaDef.northGateZ; box(0,.025f,gate,.8f,.025f,.5f,.8f,.6f,.2f); box(-.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); box(.9f,.8f,gate,.08f,.8f,.08f,.8f,.6f,.2f); }
- // Only the active area's small conversation actors are drawn.
+ // People who live in this district. The same porter is not copied onto every street.
+ static constexpr float kResident[9][3]={{.45f,.62f,.78f},{.72f,.28f,.18f},{.35f,.40f,.45f},{.55f,.42f,.28f},{.25f,.22f,.28f},{.62f,.50f,.20f},{.70f,.35f,.45f},{.40f,.55f,.40f},{.85f,.75f,.40f}};
+ for(int i=0;i<ramen::kNpcCount;i++) if(session.npcs.present(static_cast<ramen::NpcId>(i))) {
+  const auto& def=ramen::npcDef(static_cast<ramen::NpcId>(i)); const auto& tint=kResident[i];
+  if(static_cast<ramen::NpcId>(i)==ramen::NpcId::EstablishedCouple) { drawPerson(def.x-.35f,def.z,tint[0],tint[1],tint[2]); drawPerson(def.x+.35f,def.z,.85f,.55f,.62f); }
+  else drawPerson(def.x,def.z,tint[0],tint[1],tint[2]);
+ }
+ static constexpr float kLocal[4][3]={{.78f,.45f,.32f},{.55f,.32f,.28f},{.40f,.48f,.42f},{.62f,.58f,.40f}};
+ for(int i=0;i<ramen::kSouthbridgeNpcCount;i++) if(session.southbridgeNpcs.present(static_cast<ramen::SouthbridgeNpcId>(i))) {
+  const auto& def=ramen::southbridgeNpcDef(static_cast<ramen::SouthbridgeNpcId>(i)); const auto& tint=kLocal[i];
+  drawPerson(def.x,def.z,tint[0],tint[1],tint[2]);
+ }
  const bool market=world.area==ramen::AreaId::Market;
- const float npcX=market?5.f:3.f;
- const auto& npcStyle=market?ramen::kChatBubbleStyles[3]:ramen::kChatBubbleStyles[4];
- box(npcX,.7f,2,.25f,.5f,.23f,npcStyle.r,npcStyle.g,npcStyle.b); box(npcX,1.4f,2,.2f,.22f,.2f,.8f,.66f,.52f);
- box(npcX+.4f,.7f,2,.2f,.08f,.2f,.8f,.58f,.2f);
  if(market) {
+  const auto& npcStyle=ramen::kChatBubbleStyles[3];
+  drawPerson(5.f,2.f,npcStyle.r,npcStyle.g,npcStyle.b);
+  box(5.4f,.7f,2.f,.2f,.08f,.2f,.8f,.58f,.2f);
   const auto& cookStyle=ramen::kChatBubbleStyles[0];
   box(0,.9f,-3.3f,.3f,.5f,.23f,cookStyle.r,cookStyle.g,cookStyle.b); box(0,1.65f,-3.3f,.22f,.22f,.22f,.8f,.66f,.52f);
   if(session.fortune.complete()) box(-5,.025f,2,.65f,.02f,.5f,.48f,.46f,.42f); // empty panel; the woman never returns
  }
- constexpr float colors[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
  for(int i=0;i<4;i++) if((presence&(1u<<i))!=0) {
-  const auto& p=world.walkers[static_cast<std::size_t>(i)]; const auto& c=colors[i];
-  box(p.x,.65f,p.z,.27f,.5f,.25f,c[0],c[1],c[2]); box(p.x,1.3f,p.z,.23f,.22f,.23f,.85f,.72f,.56f);
-  for(int n=0;n<=i;n++) box(p.x+(float(n)-float(i)/2)*.15f,1.85f,p.z,.045f,.07f,.045f,1,1,1);
+  const auto& p=world.walkers[static_cast<std::size_t>(i)];
+  ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=p.x; actor.z=p.z; actor.facingZ=1.f;
+  drawPlayer(i,actor,0);
  }
 }
 void drawRain() {
@@ -782,7 +793,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 // Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cinematicText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.genoScene.active) {if(session.genoScene.armed)text="GENO'S LESSON\nPRESS CONFIRM!";} else if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
  return env->NewStringUTF(text.c_str());
 }
 // Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.
@@ -934,8 +945,24 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
  return env->NewStringUTF(text.c_str());
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_worldText(JNIEnv* env,jobject,jint presence) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.chats.active()?ramen::chatText(session.chats):(session.winter.modalActive()?std::string{}:ramen::worldText(session.world,static_cast<unsigned>(presence)&15u,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::KettleWarden)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::CensusHen)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::Glassbeak)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::TonkotsuTitan)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::TruffleTyrant)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::ChashuEmperor)].defeated,session.brothWalkers.active(),session.missRamen.sequenceComplete,ramen::goldenRematchAvailable(session.bossProgress),session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::GoldenChicken)].defeated,ramen::convergenceAvailable(session.bossProgress,session.domain),session.convergence.complete,session.bettysExterior.sequenceComplete,session.easterEggs.foundMask(),ramen::susanoGateOpen(session.bossProgress,session.domain),session.bossProgress.susanoDefeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::RailConductor)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::BrineMatriarch)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::ChalkComb)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::LatticeBantam)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::BlizzardBroody)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::OrchardHen)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::ChimneyRooster)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::Bellringer)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::ArchivistChick)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::BrothBroker)].defeated,session.bossProgress.bosses[static_cast<std::size_t>(ramen::BossId::LanternFowl)].defeated)+"\n"+ramen::nearbyProfiles(session.chats,session.world,static_cast<unsigned>(presence)&15u,session.winter.progress.stage>0,session.fortune.complete()))+ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&15u)+(session.world.area==ramen::AreaId::Market?ramen::storyText(session.quests,session.world.visits[0],ramen::StoryTrigger::Market,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay):std::string{})+"\nSquare: nearby cook/Tess/Bram/empty panel; Circle or NPC CHAT: nearby conversation (Mira/Eli too)."; if(!session.ambientText.empty()) text+="\n"+session.ambientText; }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex);
+  if(session.genoScene.active) {
+   text="GENO'S LESSON\n"+session.ambientText;
+   text+=session.genoScene.ticks<360?"\nListen to Chef Geno. Controls are paused.":session.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
+  } else if(session.chats.active()) text=ramen::chatText(session.chats);
+  else if(session.winter.modalActive()) text=ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&15u);
+  else if(!session.ambientText.empty() && session.ambientTextTicks>0) text="WORCESTER\n"+session.ambientText;
+ }
  return env->NewStringUTF(text.c_str());
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_placeText(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ const char* name=session.world.exploring?ramen::kAreas[static_cast<std::size_t>(session.world.area)].name:"Worcester Public Market";
+ const auto goal=session.explorationGoal();const auto text=std::string(name)+(goal.empty()?"":"\n\n"+goal);
+ return env->NewStringUTF(text.c_str());
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_useAntidote(JNIEnv*,jobject,jint player) {
+ std::lock_guard<std::mutex> lock(arenaMutex);return session.useAntidote(static_cast<unsigned>(player));
 }
 // Fixed player identity: the four players are named people, not customizable slots.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_playerName(JNIEnv* env,jobject,jint slot) {
@@ -1364,7 +1391,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setGraphicsBudget(JNIEnv*,jobject,jint height) { std::lock_guard<std::mutex> lock(arenaMutex); graphicsHeightCap=std::clamp(int(height),360,1080); }
 
-extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setGraphicsProbeScene(JNIEnv*,jobject,jint scene) { std::lock_guard<std::mutex> lock(arenaMutex); graphicsProbeScene=scene>=0&&scene<=10?int(scene):0; fixtureCycle=0;fixturePrevious=fixtureAccumulator=0;if(graphicsProbeScene>=2) ramen::graphicsFixture(session,graphicsProbeScene); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setGraphicsProbeScene(JNIEnv*,jobject,jint scene) { std::lock_guard<std::mutex> lock(arenaMutex); graphicsProbeScene=scene>=0&&scene<=15?int(scene):0; fixtureCycle=0;fixturePrevious=fixtureAccumulator=0;if(graphicsProbeScene>=2) ramen::graphicsFixture(session,graphicsProbeScene); }
 
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_counterPanel(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.counterPanel(); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_backToCounter(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.backToCounter(); }

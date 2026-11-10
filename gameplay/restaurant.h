@@ -33,14 +33,15 @@ inline constexpr std::array<FoodItem,kFoodCount> kMenu{{
 }};
 inline constexpr const char* kCounterName="STEAM LANTERN RAMEN COUNTER"; // invented game restaurant
 // Cursor actions per player: 0..4 order item, 5..9 eat item, 10 fight again, 11 leave, 12 cook a bowl, 13 talk to Mabel (Phase 3), 14 festival (Phase 9).
-inline constexpr int kCounterActions=2*kFoodCount+5;
-inline constexpr int kActionFightAgain=2*kFoodCount,kActionLeave=2*kFoodCount+1,kActionCook=2*kFoodCount+2,kActionTalk=2*kFoodCount+3,kActionFestival=2*kFoodCount+4;
+inline constexpr int kCounterActions=2*kFoodCount+6;
+inline constexpr int kActionFightAgain=2*kFoodCount,kActionLeave=2*kFoodCount+1,kActionCook=2*kFoodCount+2,kActionTalk=2*kFoodCount+3,kActionFestival=2*kFoodCount+4,kActionAntidote=2*kFoodCount+5;
 enum class MealResult { None, Ordered, NoTickets, TrayFull, Ate, TooFull, NothingToEat, BadItem };
 enum class CounterAction { None, Leave, FightAgain, Cook, Talk, Festival };
 enum class HungerTier { Starving, Peckish, Satisfied, Full };
 struct FightStart { int health; int eggs; };
 
 struct Diner {
+ int antidotes{}; // Dedicated consumable; never a food or cat bowl.
  int fullness{kStartFullness},tickets{kStartTickets},decayTicks{};
  std::array<int,kFoodCount> tray{};
  int cursor{}; MealResult last{MealResult::None}; int lastItem{-1}; // UI only, not persisted
@@ -98,6 +99,12 @@ struct Restaurant {
   if(action==kActionCook) { out=CounterAction::Cook; return MealResult::None; }
   if(action==kActionTalk) { out=CounterAction::Talk; return MealResult::None; }
   if(action==kActionFestival) { out=CounterAction::Festival; return MealResult::None; }
+  if(action==kActionAntidote) {
+   d.lastItem=-2;
+   if(d.antidotes>=6) return d.last=MealResult::TrayFull;
+   if(d.tickets<2) return d.last=MealResult::NoTickets;
+   d.tickets-=2;++d.antidotes;return d.last=MealResult::Ordered;
+  }
   const int item=action%kFoodCount; d.lastItem=item;
   d.last=action<kFoodCount?order(d,item):eat(d,item); return d.last;
  }
@@ -127,6 +134,7 @@ struct Restaurant {
 };
 
 inline std::string actionLabel(const Diner& d,int action) {
+ if(action==kActionAntidote) return "Buy Antidote - 2 tickets (have "+std::to_string(d.antidotes)+"/6; cures poison)";
  if(action==kActionFightAgain) return "Challenge the Golden Chicken again (hunger sets your start)";
  if(action==kActionLeave) return "Leave the counter";
  if(action==kActionCook) return "Cook a bowl at the counter (the cook shows you how)";
@@ -137,7 +145,7 @@ inline std::string actionLabel(const Diner& d,int action) {
  return std::string("Eat ")+f.name+" (have "+std::to_string(d.tray[static_cast<std::size_t>(action%kFoodCount)])+")";
 }
 inline std::string resultText(const Diner& d) {
- const char* item=d.lastItem>=0 && d.lastItem<kFoodCount?kMenu[static_cast<std::size_t>(d.lastItem)].name:"";
+ const char* item=d.lastItem==-2?"Antidote":d.lastItem>=0 && d.lastItem<kFoodCount?kMenu[static_cast<std::size_t>(d.lastItem)].name:"";
  switch(d.last) {
   case MealResult::Ordered: return std::string("Ordered ")+item+".";
   case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+item+".";
@@ -172,6 +180,7 @@ inline std::string restaurantText(const Restaurant& r,unsigned presence) {
 // Separate small versioned record (RTMEAL 1): neither RTARENA 2 nor RTOPEN 1 changes.
 inline std::uint32_t mealHash(const std::string& text) { std::uint32_t hash=2166136261u; for(unsigned char c:text) { hash^=c; hash*=16777619u; } return hash; }
 inline bool validDiner(const Diner& d) {
+ if(d.antidotes<0 || d.antidotes>6) return false;
  if(d.fullness<0 || d.fullness>kMaxFullness || d.tickets<0 || d.tickets>kMaxTickets || d.decayTicks<0 || d.decayTicks>=kHungerDecayTicks) return false;
  for(int c:d.tray) if(c<0 || c>kTrayCapacity) return false;
  return d.trayCount()<=kTrayCapacity;
@@ -180,21 +189,23 @@ inline std::string saveMealState(const Restaurant& r) {
  std::ostringstream s; s.imbue(std::locale::classic());
  s<<(r.counterOpen?1:0)<<' '<<(r.fightRewarded?1:0);
  for(const auto& d:r.diners) { s<<' '<<d.fullness<<' '<<d.tickets<<' '<<d.decayTicks; for(int c:d.tray) s<<' '<<c; }
+ for(const auto& d:r.diners) s<<' '<<d.antidotes;
  const auto payload=s.str();
- return "RTMEAL 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+ return "RTMEAL 2 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadMealState(const std::string& text,Restaurant& destination) {
  if(text.size()>1024) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream header(text.substr(0,newline)); header.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(header>>magic>>version>>hash) || magic!="RTMEAL" || version!=1) return false;
+ if(!(header>>magic>>version>>hash) || magic!="RTMEAL" || (version!=1 && version!=2)) return false;
  header>>std::ws; if(!header.eof()) return false;
  const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic());
  Restaurant candidate; int open{-1},rewarded{-1};
  if(!(s>>open>>rewarded) || (open!=0 && open!=1) || (rewarded!=0 && rewarded!=1)) return false;
  for(auto& d:candidate.diners) { if(!(s>>d.fullness>>d.tickets>>d.decayTicks)) return false; for(int& c:d.tray) if(!(s>>c)) return false; if(!validDiner(d)) return false; }
+ if(version>=2) for(auto& d:candidate.diners) { if(!(s>>d.antidotes) || !validDiner(d)) return false; }
  s>>std::ws; if(!s.eof()) return false;
  candidate.fightRewarded=rewarded==1;
  if(open==1) candidate.open(); // cursors reset, held buttons must be released after a restore

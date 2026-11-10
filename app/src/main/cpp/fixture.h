@@ -47,5 +47,26 @@ inline void graphicsFixture(Session &s, int scene) {
       f.life = 100;
     }
   s.arena.ticks = 600;
+  if(scene==15) {
+    boss.phase=2;boss.state=BossState::Approach;
+    s.arena.players[0].x=boss.x;s.arena.players[0].z=boss.z+1.5f;
+    auto prompt=Session::closeQteDef().prompts[0];prompt.targetPlayer=0;
+    s.cinematic.begin(&prompt,1,true);s.cinematic.state=QteState::AwaitingInput;s.cinematic.stopOnMiss=true;
+    s.cinematicDef=&Session::closeQteDef();s.phaseCinematicTarget=0;
+  }
+  if(scene==14)s.opening=MarketOpening::newGame();
+  if(scene==11) {
+    s.progress.result=RunResult::Defeat;s.progress.defeats=1;
+    for(auto& p:s.arena.players)p.health=0;
+    s.world.enter(15);s.openingDefeatGuidance();s.genoScene.ticks=360;s.genoScene.armed=true;
+  }
+  if(scene==12) {
+    s.world.enter(15);s.weather.phase=WeatherPhase::Rain;s.weather.wetness=1000;
+  }
+  if(scene==13) {
+    s.cinematicDef=cinematicDefById("phoenix_awakening");
+    s.cinematic.begin(s.cinematicDef->prompts,s.cinematicDef->promptCount,true);
+    s.cinematic.prompts[0].action=QteAction::Confirm;s.cinematic.state=QteState::AwaitingInput;
+  }
 }
 } // namespace ramen
