@@ -75,16 +75,18 @@ void main() {
  gl_Position=vec4((pos.x-cam.x)*projection.y,
   (pos.y*cam.z-(pos.z-cam.y)*cam.w+projection.x)*projection.z,
   (-(pos.z-cam.y)*cam.z-pos.y*cam.w)/20.,1.);
- vec3 light=mix(vec3(.30,.35,.43),vec3(.36,.32,.29),indoor);
- light+=vec3(.73,.64,.48)*max(0.,dot(normal,normalize(vec3(.35,1.,.65))));
+ vec3 light=mix(vec3(.28,.32,.40),vec3(.34,.28,.24),indoor);
+ float ndl=max(0.,dot(normal,normalize(vec3(.35,1.,.65))));
+ float band=ndl>.62?1.:ndl>.30?.68:.42;
+ light+=vec3(.82,.68,.46)*band;
  // Three broad vertex-lit warm pools approximate the existing lanterns.
  for(int i=0;i<3;i++) {
   vec3 d=pos-vec3(float(i-1)*6.,2.8,-4.8);
   float pool=max(0.,1.-dot(d,d)/24.);
   light+=vec3(.19,.095,.025)*pool*pool*indoor;
  }
- float rim=1.-max(0.,dot(normal,normalize(vec3(0.,.6,.8))));
- light+=vec3(.035,.045,.065)*rim*rim;
+ float rim=1.-max(0.,dot(normal,normalize(vec3(0.,.55,.85))));
+ light+=vec3(.09,.07,.05)*rim*rim;
  litColor=albedo*light*materialShade;
  floorMask=step(.9,normal.y)*step(-.05,pos.y)*step(pos.y,.06);
  alpha=1.;

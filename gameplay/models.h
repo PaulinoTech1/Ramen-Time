@@ -34,13 +34,15 @@ inline Model buildPlayerModel(int i,const Player& p,int ticks) {
   return m;
  }
  // Walk bob: a small vertical offset while the player is moving.
+ // Parts 0 and 1 bob. Part 4 is the egg and is placed by facing. Later
+ // parts are the printed costume and stay in that order.
  const float bob=(p.vx!=0.f || p.vz!=0.f)?0.03f*std::sin(static_cast<float>(ticks)*0.3f):0.f;
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.27f,.5f,.25f),p.x,.65f+bob,p.z,0),r*dim,g*dim,b*dim}); // body
- m.parts.push_back(ModelPart{transformMesh(sphereMesh(.23f,6,8),p.x,1.3f+bob,p.z,0),.85f,.72f,.56f}); // head (a sphere, not a box)
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.1f,.18f,.18f),p.x-.16f,.18f,p.z,0),.1f,.13f,.18f}); // left foot
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.1f,.18f,.18f),p.x+.16f,.18f,p.z,0),.1f,.13f,.18f}); // right foot
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.30f,.42f,.26f),p.x,.62f+bob,p.z,0),r*dim,g*dim,b*dim}); // jacket
+ m.parts.push_back(ModelPart{transformMesh(sphereMesh(.24f,6,8),p.x,1.22f+bob,p.z,0),.93f,.78f,.62f}); // head
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.11f,.12f,.16f),p.x-.16f,.14f,p.z,0),.16f,.12f,.1f}); // left shoe
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.11f,.12f,.16f),p.x+.16f,.14f,p.z,0),.16f,.12f,.1f}); // right shoe
  // The held egg, in front of the player along the facing direction.
- m.parts.push_back(ModelPart{transformMesh(sphereMesh(.08f,4,6),p.x+p.facingX*.6f,.35f,p.z+p.facingZ*.6f,0),1,1,1});
+ m.parts.push_back(ModelPart{transformMesh(sphereMesh(.09f,4,6),p.x+p.facingX*.6f,.48f,p.z+p.facingZ*.6f,0),.98f,.93f,.78f});
  if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f}); // poison
  if(p.reviveTicks>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f}); // revive progress
  if(p.charging) m.parts.push_back(ModelPart{transformMesh(boxMesh(.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1}); // charge progress
@@ -49,7 +51,19 @@ inline Model buildPlayerModel(int i,const Player& p,int ticks) {
  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),p.x,1.57f,p.z,0),.12f,.12f,.12f});
  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f*static_cast<float>(p.health)/100.f,.025f,.05f),p.x,1.58f,p.z+.01f,0),p.health<35?1.f:.3f,p.health<35?.3f:.9f,.3f});
  // Number of white markers identifies each player independently of colour.
- for(int n=0;n<=i;n++) m.parts.push_back(ModelPart{transformMesh(boxMesh(.045f,.07f,.045f),p.x+(static_cast<float>(n)-static_cast<float>(i)/2)*.15f,1.85f,p.z,0),1,1,1});
+ for(int n=0;n<=i;n++) m.parts.push_back(ModelPart{transformMesh(boxMesh(.045f,.07f,.045f),p.x+(static_cast<float>(n)-static_cast<float>(i)/2)*.15f,1.72f,p.z,0),1,1,1});
+ // Printed costume. Same recipe, a different hat, so the four cooks read apart from above.
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.22f,.04f),p.x,.5f,p.z+.16f,0),.96f,.93f,.84f}); // apron
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.07f,.16f,.08f),p.x-.32f,.62f,p.z,0),r*dim,g*dim,b*dim});
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.07f,.16f,.08f),p.x+.32f,.62f,p.z,0),r*dim,g*dim,b*dim});
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.035f,.04f,.03f),p.x-.08f,1.28f,p.z+.18f,0),.12f,.08f,.07f});
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.035f,.04f,.03f),p.x+.08f,1.28f,p.z+.18f,0),.12f,.08f,.07f});
+ if(i==0) m.parts.push_back(ModelPart{transformMesh(cylinderMesh(.12f,.28f,8),p.x,1.62f,p.z,0),.96f,.94f,.9f}); // June: toque
+ else if(i==1) m.parts.push_back(ModelPart{transformMesh(boxMesh(.22f,.05f,.18f),p.x,1.48f,p.z,0),.85f,.22f,.1f}); // Theo: flat cap
+ else if(i==2) {
+  m.parts.push_back(ModelPart{transformMesh(sphereMesh(.09f,4,6),p.x-.18f,1.42f,p.z,0),.35f,.16f,.42f}); // Wren: buns
+  m.parts.push_back(ModelPart{transformMesh(sphereMesh(.09f,4,6),p.x+.18f,1.42f,p.z,0),.35f,.16f,.42f});
+ } else m.parts.push_back(ModelPart{transformMesh(boxMesh(.22f,.06f,.16f),p.x,1.46f,p.z,0),.18f,.42f,.24f}); // Sol: bowl cut
  return m;
 }
 // Phase colours for the Golden Chicken: golden (phase 1), Phoenix black
@@ -90,6 +104,10 @@ inline Model buildChickenModel(const GoldenChicken& boss,int targetHealth,int ti
  m.parts.push_back(ModelPart{transformMesh(boxMesh(.22f,.12f,.5f),x+.85f,1.2f+h+windup,z,0),polt?.2f:.65f,polt?.6f:.38f,polt?.12f:.07f});
  m.parts.push_back(ModelPart{transformMesh(boxMesh(.3f,.1f,.4f),x-1.25f,1.2f+h+flap+windup,z,0),polt?.32f:.95f,polt?.78f:.68f,polt?.18f:.2f});
  m.parts.push_back(ModelPart{transformMesh(boxMesh(.3f,.1f,.4f),x+1.25f,1.2f+h+flap+windup,z,0),polt?.32f:.95f,polt?.78f:.68f,polt?.18f:.2f});
+ // A printed collar and cheeks, so the chicken belongs to the same mascot family as the cooks.
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.42f,.06f,.42f),x,1.55f+h,z,0),.96f,.9f,.72f});
+ m.parts.push_back(ModelPart{transformMesh(sphereMesh(.07f,4,5),x-.22f,1.85f+h,z+.28f,0),.95f,.45f,.38f});
+ m.parts.push_back(ModelPart{transformMesh(sphereMesh(.07f,4,5),x+.22f,1.85f+h,z+.28f,0),.95f,.45f,.38f});
  // Self-stunned stars: three yellow boxes orbiting above the head.
  if(boss.selfStunned) for(int s=0;s<3;s++) {
   const float a=static_cast<float>(ticks%90)*.07f+static_cast<float>(s)*2.09f;

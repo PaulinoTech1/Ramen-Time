@@ -234,10 +234,9 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
    for(float tx:{-8.f,-4.f,4.f,8.f}) for(float tz:{-1.f,1.f}) { box(tx,.5f,tz,.75f,.08f,.5f,.62f,.4f,.22f); box(tx,.22f,tz,.12f,.22f,.12f,.3f,.22f,.15f); }
    box(0,.04f,4.4f,1.2f,.025f,.2f,.3f,.78f,.8f);
   }
-  constexpr float c[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
   for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) {
-   const auto& p=o.walkers[i]; box(p.x,.6f,p.z,.23f,.5f,.23f,c[i][0],c[i][1],c[i][2]); box(p.x,1.25f,p.z,.2f,.2f,.2f,.85f,.72f,.56f);
-   for(unsigned n=0;n<=i;n++) box(p.x+(float(n)-float(i)/2)*.14f,1.65f,p.z,.04f,.06f,.04f,1,1,1);
+   ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=o.walkers[i].x; actor.z=o.walkers[i].z; actor.facingZ=1.f;
+   drawPlayer(static_cast<int>(i),actor,0);
   }
   return;
  }
@@ -252,15 +251,13 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
   if(progress>.66f) { const float s=(progress-.66f)/.34f,a=float(k)*1.57f+.8f; ex+=std::cos(a)*5*s; ez+=std::sin(a)*2*s+4*s; ey=std::max(.15f,1.42f+2*s-3.3f*s*s); }
   box(ex,ey,ez,.08f,.07f,.08f,1,.78f,.25f);
  }
- constexpr float colors[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
  const float retreat=std::clamp((progress-.2f)/.5f,0.f,1.f);
  for(int i=0;i<4;i++) {
   if((presence&(1u<<i))==0) continue;
-  const auto& c=colors[i]; const float qx=-1.8f+1.2f*float(i),qz=-2.3f;
+  const float qx=-1.8f+1.2f*float(i),qz=-2.3f;
   const float x=qx+(ramen::Arena::pad(i)-qx)*retreat,z=qz+(3.5f-qz)*retreat;
-  box(x,.65f,z,.27f,.5f,.25f,c[0],c[1],c[2]); box(x,1.3f,z,.23f,.22f,.23f,.85f,.72f,.56f);
-  box(x-.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f); box(x+.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f);
-  for(int n=0;n<=i;n++) box(x+(float(n)-float(i)/2)*.15f,1.85f,z,.045f,.07f,.045f,1,1,1);
+  ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=x; actor.z=z; actor.facingZ=1.f;
+  drawPlayer(i,actor,0);
  }
  if(progress>.33f) {
   const float d=std::min(1.f,(progress-.33f)/.34f),h=5.5f*(1-d)*(1-d);
@@ -314,7 +311,12 @@ void drawMap() { // the world map schematic (M12): a row of area boxes, west to 
  }
 }
 void drawPerson(float x,float z,float r,float g,float b) {
- box(x,.7f,z,.24f,.48f,.22f,r,g,b); box(x,1.35f,z,.2f,.2f,.2f,.82f,.68f,.54f);
+ box(x,.58f,z,.28f,.4f,.24f,r,g,b);
+ box(x,.48f,z+.14f,.16f,.18f,.04f,.96f,.93f,.84f);
+ box(x,1.18f,z,.2f,.2f,.2f,.93f,.78f,.62f);
+ box(x-.07f,1.24f,z+.16f,.03f,.03f,.02f,.12f,.08f,.07f);
+ box(x+.07f,1.24f,z+.16f,.03f,.03f,.02f,.12f,.08f,.07f);
+ box(x,1.46f,z,.16f,.08f,.14f,r*.7f,g*.7f,b*.7f);
 }
 void drawDistrict(unsigned presence) {
  const auto& world=session.world;
@@ -378,11 +380,10 @@ void drawDistrict(unsigned presence) {
   box(0,.9f,-3.3f,.3f,.5f,.23f,cookStyle.r,cookStyle.g,cookStyle.b); box(0,1.65f,-3.3f,.22f,.22f,.22f,.8f,.66f,.52f);
   if(session.fortune.complete()) box(-5,.025f,2,.65f,.02f,.5f,.48f,.46f,.42f); // empty panel; the woman never returns
  }
- constexpr float colors[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
  for(int i=0;i<4;i++) if((presence&(1u<<i))!=0) {
-  const auto& p=world.walkers[static_cast<std::size_t>(i)]; const auto& c=colors[i];
-  box(p.x,.65f,p.z,.27f,.5f,.25f,c[0],c[1],c[2]); box(p.x,1.3f,p.z,.23f,.22f,.23f,.85f,.72f,.56f);
-  for(int n=0;n<=i;n++) box(p.x+(float(n)-float(i)/2)*.15f,1.85f,p.z,.045f,.07f,.045f,1,1,1);
+  const auto& p=world.walkers[static_cast<std::size_t>(i)];
+  ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=p.x; actor.z=p.z; actor.facingZ=1.f;
+  drawPlayer(i,actor,0);
  }
 }
 void drawRain() {
