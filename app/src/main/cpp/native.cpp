@@ -14,6 +14,7 @@
 #include "gameplay/farewell.h"
 #include "gameplay/mesh.h"
 #include "gameplay/models.h"
+#include "gameplay/npc_models.h"
 #include "gameplay/box_batch.h"
 #include "gameplay/environment.h"
 #include "gameplay/bosses/regional_models_a.h"
@@ -396,14 +397,6 @@ void drawMap() { // the world map schematic (M12): a row of area boxes, west to 
   if(session.historicalMap.discoveredInArea(id)>0) box(x-.6f,.6f,z,.2f,.2f,.2f,1,.75f,.2f); // a discovered historical site is an amber marker (M15)
  }
 }
-void drawPerson(float x,float z,float r,float g,float b) {
- box(x,.58f,z,.28f,.4f,.24f,r,g,b);
- box(x,.48f,z+.14f,.16f,.18f,.04f,.96f,.93f,.84f);
- box(x,1.18f,z,.2f,.2f,.2f,.93f,.78f,.62f);
- box(x-.07f,1.24f,z+.16f,.03f,.03f,.02f,.12f,.08f,.07f);
- box(x+.07f,1.24f,z+.16f,.03f,.03f,.02f,.12f,.08f,.07f);
- box(x,1.46f,z,.16f,.08f,.14f,r*.7f,g*.7f,b*.7f);
-}
 void drawDistrict(unsigned presence) {
   const auto& world = session.world;
   const auto look = ramen::districtLook(world.area);
@@ -526,32 +519,31 @@ void drawDistrict(unsigned presence) {
          session.convergence.complete))
       drawModel(ramen::buildCommonConvergenceDisc(true));
     // People who live in this district. The same porter is not copied onto every street.
-    static constexpr float kResident[9][3] = {{.45f, .62f, .78f}, {.72f, .28f, .18f}, {.35f, .40f, .45f}, {.55f, .42f, .28f}, {.25f, .22f, .28f}, {.62f, .50f, .20f}, {.70f, .35f, .45f}, {.40f, .55f, .40f}, {.85f, .75f, .40f}};
+    // Every NPC is an articulated model (npc_models.h) at the playable
+    // character's detail level, not a flat box figure: tapered torso,
+    // spherical head, legs, arms, apron or scarf or tie, headwear, and
+    // a back item. Body colours are the old kResident / kLocal tints,
+    // now carried in the look table.
+    const int npcTicks = session.clock.minuteOfDay * 60 + session.clock.tickInMinute;
     for (int i = 0; i < ramen::kNpcCount; i++) if (session.npcs.present(static_cast<ramen::NpcId>(i))) {
       const auto& def = ramen::npcDef(static_cast<ramen::NpcId>(i));
-      const auto& tint = kResident[i];
       if (static_cast<ramen::NpcId>(i) == ramen::NpcId::EstablishedCouple) {
-        drawPerson(def.x - .35f, def.z, tint[0], tint[1], tint[2]);
-        drawPerson(def.x + .35f, def.z, .85f, .55f, .62f);
-      } else drawPerson(def.x, def.z, tint[0], tint[1], tint[2]);
+        drawModel(ramen::buildNpcModel(def.x - .35f, def.z, ramen::npcLook(static_cast<ramen::NpcId>(i)), npcTicks));
+        drawModel(ramen::buildNpcModel(def.x + .35f, def.z, ramen::couplePartnerLook(), npcTicks));
+      } else drawModel(ramen::buildNpcModel(def.x, def.z, ramen::npcLook(static_cast<ramen::NpcId>(i)), npcTicks));
     }
-    static constexpr float kLocal[4][3] = {{.78f, .45f, .32f}, {.55f, .32f, .28f}, {.40f, .48f, .42f}, {.62f, .58f, .40f}};
     for (int i = 0; i < ramen::kSouthbridgeNpcCount; i++) if (session.southbridgeNpcs.present(static_cast<ramen::SouthbridgeNpcId>(i))) {
       const auto& def = ramen::southbridgeNpcDef(static_cast<ramen::SouthbridgeNpcId>(i));
-      const auto& tint = kLocal[i];
-      drawPerson(def.x, def.z, tint[0], tint[1], tint[2]);
+      drawModel(ramen::buildNpcModel(def.x, def.z, ramen::southbridgeNpcLook(static_cast<ramen::SouthbridgeNpcId>(i)), npcTicks));
     }
     // Market NPCs (PR #3): the Market regular as a person, not boxes,
     // plus the cook and the fortune panel. The old npcX box actors are
     // gone; the residents above cover the roster NPCs.
     const bool market = world.area == ramen::AreaId::Market;
     if (market) {
-      const auto& npcStyle = ramen::kChatBubbleStyles[3];
-      drawPerson(5.f, 2.f, npcStyle.r, npcStyle.g, npcStyle.b);
+      drawModel(ramen::buildNpcModel(5.f, 2.f, ramen::marketRegularLook(), npcTicks));
       box(5.4f, .7f, 2.f, .2f, .08f, .2f, .8f, .58f, .2f);
-      const auto& cookStyle = ramen::kChatBubbleStyles[0];
-      box(0, .9f, -3.3f, .3f, .5f, .23f, cookStyle.r, cookStyle.g, cookStyle.b);
-      box(0, 1.65f, -3.3f, .22f, .22f, .22f, .8f, .66f, .52f);
+      drawModel(ramen::buildNpcModel(0, -3.3f, ramen::marketCookLook(), npcTicks));
       if (session.fortune.complete()) box(-5, .025f, 2, .65f, .02f, .5f, .48f, .46f, .42f);  // empty panel; the woman never returns
     }
     // City-life pedestrians (visual ambience only): the crowd is empty in
