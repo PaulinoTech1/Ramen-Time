@@ -128,6 +128,51 @@ int main() {
   require(s.missInterior.interactionsThisVisit==2,"a second interior press continues the sequence");
   require(s.ambientText.find("#812")!=std::string::npos,"the second interior beat names the house bowl #812");
  }
+ // --- Miss Ramen ordering (Day 2 task 8): a real 3-bowl menu ---
+ {
+  Session s; exploreIn(s,AreaId::SouthbridgeStreet);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the diner
+  // Finish the exterior sequence (5 examines) and the interior tour (5 beats).
+  for(int e=0;e<5;e++) {
+   for(int i=0;i<250;i++) s.step(idle(),15);
+   auto t=idle(); t[0].interact=true; s.step(t,15);
+  }
+  require(s.missRamen.sequenceComplete,"five examines complete the exterior sequence");
+  for(int b=0;b<5;b++) {
+   for(int i=0;i<250;i++) s.step(idle(),15);
+   auto t=idle(); t[0].interact=true; s.step(t,15);
+  }
+  require(s.missInterior.sequenceComplete,"five beats complete the interior sequence");
+  // The next Square press opens the ordering menu, not a sixth tour beat.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto open=idle(); open[0].interact=true; s.step(open,15);
+  require(s.missInterior.ordering,"Square after the tour opens the ordering menu");
+  require(s.missInterior.interactionsThisVisit==5,"ordering does not replay the tour beats");
+  require(s.ambientText.find("MISS RAMEN")!=std::string::npos && s.ambientText.find("#812")!=std::string::npos,"the ordering menu names the diner and the house bowl");
+  // Order the #812: confirm on cursor 0.
+  const int tickets0=s.meal.diners[0].tickets;
+  for(int i=0;i<25;i++) s.step(idle(),15); // clear the release hold, pass the 20-tick min
+  auto buy=idle(); buy[0].fire=true; s.step(buy,15);
+  auto rel=idle(); s.step(rel,15);
+  require(s.meal.diners[0].tickets==tickets0-4 && s.meal.diners[0].missTray[0]==1,"ordering the #812 costs 4 tickets and fills the tray");
+  // Eat it: nav to the eat action (cursor 3) and confirm.
+  for(int n=0;n<3;n++) { auto nav=idle(); nav[0].z=1; s.step(nav,15); auto zr=idle(); s.step(zr,15); }
+  require(s.missInterior.orderCursor==3,"three nav presses reach the eat action");
+  const int full0=s.meal.diners[0].fullness;
+  auto eat=idle(); eat[0].fire=true; s.step(eat,15);
+  auto rel2=idle(); s.step(rel2,15);
+  require(s.meal.diners[0].missTray[0]==0 && s.meal.diners[0].fullness==full0+35,"eating the #812 empties the tray and adds 35 fullness");
+  // Leave with dodge: the menu closes and the player is back in the world.
+  for(int i=0;i<40;i++) s.step(idle(),15); // past the 60-tick dodge minimum
+  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,15);
+  require(!s.missInterior.ordering,"dodge closes the ordering menu");
+  require(s.ambientText.empty(),"the menu text clears on leave");
+  // Return: Square re-opens the ordering menu directly (no tour replay).
+  for(int i=0;i<5;i++) s.step(idle(),15); // release tick after the dodge close
+  auto ret=idle(); ret[0].interact=true; s.step(ret,15);
+  require(s.missInterior.ordering && s.missInterior.interactionsThisVisit==5,"returning re-opens the menu without replaying the tour");
+ }
  // --- Totality wall: the Southbridge art environment (Art M3) ---
  {
   Session s; exploreIn(s,AreaId::SouthbridgeStreet);

@@ -14,6 +14,7 @@
 // only after the outside has told everything it can. The gate lives in
 // Session, not here; this module is the interior state machine.
 #pragma once
+#include "restaurant.h"
 #include "world.h"
 namespace ramen {
 struct MissRamenInterior {
@@ -29,6 +30,21 @@ struct MissRamenInterior {
  int activePlayer{-1};
  int step{};
  int dialogueTicks{};
+ // Miss Ramen ordering (Day 2 task 8): once the interior sequence is
+ // complete, a returning player orders from a real 3-bowl menu instead of
+ // replaying the tour beats. The menu is modal: nav with z, confirm with
+ // interact/fire, leave with the Leave cursor or dodge. Tickets and
+ // fullness are the shared Diner state; bowls go on the Diner's missTray.
+ // The cursor is shared by the party (one menu board); the bowl goes on
+ // the tray of the player who confirms. Ordering state is transient (not
+ // persisted); a save mid-order loads with the menu closed and the
+ // tray/tickets/fullness intact.
+ bool ordering{};
+ int orderPlayer{-1};
+ int orderCursor{};
+ int orderTicks{};
+ std::array<bool,4> orderConfirmHeld{},orderNavHeld{},orderDodgeHeld{};
+ std::string lastOrderResult{};
  // The interior sequence, one beat per press during a visit.
  static int stepCount() { return 5; }
  static const char* interiorBeat(int step) {
@@ -64,6 +80,88 @@ struct MissRamenInterior {
   if(!active) return;
   if(--dialogueTicks<=0) { active=false; activePlayer=-1; }
  }
+ // Cursor actions: 0..2 order a bowl, 3..5 eat a bowl, 6 leave.
+ static int missActionCount() { return 2*kMissMenuCount+1; }
+ static int missLeaveAction() { return 2*kMissMenuCount; }
+ void requireOrderRelease() { orderConfirmHeld.fill(true); orderNavHeld.fill(true); orderDodgeHeld.fill(true); }
+ // Enter the ordering menu. Returns false if the menu is already open, a
+ // tour beat is active, or the player slot is invalid.
+ bool beginOrder(int player) {
+  if(ordering || active || player<0 || player>=4) return false;
+  ordering=true; orderPlayer=player; orderCursor=0; orderTicks=0; lastOrderResult.clear();
+  requireOrderRelease();
+  return true;
+ }
+ void closeOrder() { ordering=false; orderPlayer=-1; }
+ static std::string missResultText(MealResult r,int item,const Diner& d) {
+  const auto& f=kMissMenu[static_cast<std::size_t>(item)];
+  switch(r) {
+   case MealResult::Ordered: return std::string("Ordered ")+f.name+".";
+   case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+f.name+".";
+   case MealResult::TrayFull: return "Your tray is full (6 bowls). Eat something first.";
+   case MealResult::Ate: return std::string("Ate ")+f.name+". Fullness "+std::to_string(d.fullness)+".";
+   case MealResult::TooFull: return std::string("Too full to eat the ")+f.name+". It stays on your tray.";
+   case MealResult::NothingToEat: return std::string("No ")+f.name+" on your tray. Order one first.";
+   default: return "";
+  }
+ }
+ static std::string missActionLabel(const Diner& d,int action) {
+  if(action==missLeaveAction()) return "Step back outside";
+  const int item=action%kMissMenuCount;
+  const auto& f=kMissMenu[static_cast<std::size_t>(item)];
+  if(action<kMissMenuCount) return std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")";
+  return std::string("Eat ")+f.name+" (have "+std::to_string(d.missTray[static_cast<std::size_t>(item)])+")";
+ }
+ enum class MissOrderResult { None, Leave };
+ // One 60 Hz tick while the ordering menu is open. Mirrors the counter's
+ // input handling: nav edges on z, confirm edges on interact/fire, dodge
+ // edges leave (same 60-tick minimum as the counter). The bowl goes on the
+ // tray of the player who confirms.
+ MissOrderResult stepOrder(const std::array<Input,4>& in,unsigned presence,Restaurant& meal) {
+  if(!ordering) return MissOrderResult::None;
+  if(orderTicks<100000) ++orderTicks;
+  MissOrderResult result=MissOrderResult::None;
+  for(unsigned i=0;i<4;i++) {
+   const bool present=(presence&(1u<<i))!=0 && in[i].connected;
+   // Dodge leaves the diner (same as the counter): no dialog traps the player.
+   const bool dodgePressed=present && in[i].dodge;
+   const bool dodgeEdge=dodgePressed && !orderDodgeHeld[i];
+   orderDodgeHeld[i]=dodgePressed;
+   if(dodgeEdge && orderTicks>=kCounterDodgeMinTicks) { closeOrder(); return MissOrderResult::Leave; }
+   const bool pressed=present && !in[i].cancel && (in[i].interact || in[i].fire);
+   const bool edge=pressed && !orderConfirmHeld[i]; orderConfirmHeld[i]=pressed;
+   const float z=present?Arena::safe(in[i].z):0.f;
+   const int direction=z< -.5f?-1:z>.5f?1:0;
+   if(direction!=0 && !orderNavHeld[i]) orderCursor=(orderCursor+direction+missActionCount())%missActionCount();
+   orderNavHeld[i]=std::abs(z)>.3f;
+   if(edge && orderTicks>=kCounterMinTicks && result==MissOrderResult::None) {
+    auto& d=meal.diners[i];
+    if(orderCursor==missLeaveAction()) { result=MissOrderResult::Leave; }
+    else if(orderCursor<kMissMenuCount) lastOrderResult=missResultText(orderMiss(d,orderCursor),orderCursor,d);
+    else lastOrderResult=missResultText(eatMiss(d,orderCursor-kMissMenuCount),orderCursor-kMissMenuCount,d);
+   }
+  }
+  if(result==MissOrderResult::Leave) closeOrder();
+  return result;
+ }
+ // The ordering menu text. The cursor label uses the ordering player's tray.
+ std::string orderText(const Restaurant& meal,unsigned presence) const {
+  if(!ordering) return "";
+  std::string text="MISS RAMEN - 302 Southbridge Street, diner #812 | prices in noodle tickets\nJUNE (the cook): \"Sit down. The board is the menu. Three bowls.\"\nMENU:";
+  for(const auto& f:kMissMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
+  for(unsigned i=0;i<4;i++) {
+   if((presence&(1u<<i))==0) continue; const auto& d=meal.diners[i];
+   text+="\n"+playerLabel(i)+" Fullness "+std::to_string(d.fullness)+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(d.tickets)+" | Tray "+std::to_string(d.trayCount()+d.missTrayCount())+"/"+std::to_string(kTrayCapacity)+":";
+   bool empty=true;
+   for(int k=0;k<kFoodCount;k++) if(d.tray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.tray[static_cast<std::size_t>(k)]); }
+   for(int k=0;k<kMissMenuCount;k++) if(d.missTray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMissMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.missTray[static_cast<std::size_t>(k)]); }
+   if(empty) text+=" empty";
+  }
+  const int labelPlayer=orderPlayer>=0 && orderPlayer<4?orderPlayer:0;
+  text+="\n  > "+missActionLabel(meal.diners[static_cast<std::size_t>(labelPlayer)],orderCursor);
+  if(!lastOrderResult.empty()) text+="\n  "+lastOrderResult;
+  return text;
+ }
  // The current dialogue text. The initiating player is PLAYER N; a second
  // present player supplies the companion line at step 2.
  std::string text(unsigned presence) const {
@@ -87,6 +185,9 @@ inline bool validMissRamenInterior(const MissRamenInterior& m) {
  if(m.lastVisit<-1 || m.lastVisit>100000) return false;
  if(m.activePlayer<-1 || m.activePlayer>3) return false;
  if(m.step<0 || m.step>=MissRamenInterior::stepCount() || m.dialogueTicks<0) return false;
+ if(m.orderPlayer<-1 || m.orderPlayer>3) return false;
+ if(m.orderCursor<0 || m.orderCursor>=MissRamenInterior::missActionCount()) return false;
+ if(m.orderTicks<0) return false;
  return true;
 }
 inline std::string saveMissRamenInterior(const MissRamenInterior& m) {

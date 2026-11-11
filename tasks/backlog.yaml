@@ -9,7 +9,7 @@ tasks:
     title: Conversation-trap fix (dialog/modal escape)
     owner: muse
     priority: P0
-    status: in_progress
+    status: done
     dependencies: []
     objective: Player can never get trapped by dialog. Touch dodge button in GameActivity, dodge exit in Restaurant::step (min 20 ticks), backToCounter closes cooking/builder/festival/challenge.
     acceptance:
@@ -22,8 +22,8 @@ tasks:
       - gameplay/session.h
       - tests/counter_input_tests.cpp
     tests: tests/counter_input_tests.cpp; bash tools/build-and-test.sh
-    blockers: Full regression outcome pending (running in background)
-    notes: Health bar change (32f79171) already on main; lands in next device build automatically.
+    blockers: none
+    notes: Pushed 2026-11-11 as 1985d5c7 (23 changed paths). Dodge exit is edge-triggered with kCounterDodgeMinTicks=60 (1 s) to keep the restaurant fuzz loop exercisable. Health bar change (32f79171) already on main; lands in next device build automatically.
 
   - id: RT-002
     title: 25-NPC optimization (mesh caching, instancing, LOD, culling, sim scheduling)
@@ -81,7 +81,7 @@ tasks:
       - If the fix has NOT been pushed yet when Grok starts, do the fallback task instead (see notes)
     allowed_files: []
     tests: Read-only review of the pushed commit; run counter_input_tests and the full regression read-only if desired (do not push)
-    blockers: Waits on RT-001 push
+    blockers: none - RT-001 pushed 2026-11-11 as 1985d5c7; ready for Grok review
     notes: |
       FALLBACK (if RT-001 has not been pushed when Grok starts): audit the restaurant
       interaction flow (Steam Lantern + one more restaurant: Miss Ramen or Hurricane Betty's)

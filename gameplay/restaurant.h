@@ -33,6 +33,18 @@ inline constexpr std::array<FoodItem,kFoodCount> kMenu{{
  {"Barley Tea","cold roasted barley tea",1,3},
 }};
 inline constexpr const char* kCounterName="STEAM LANTERN RAMEN COUNTER"; // invented game restaurant
+// Miss Ramen (302 Southbridge Street, diner #812, Day 2 task 8): a real
+// 3-bowl menu that shares the Diner's tickets and fullness. Bowls go on the
+// Diner's missTray (separate from the Steam Lantern tray) and are eaten for
+// fullness. The diner is a sit-down counter: order, receive the bowl, eat it
+// there. Prices match the Steam Lantern's range; the Showroom Special is the
+// premium bowl. The bowls are game fiction (the car itself is the verified fact).
+inline constexpr int kMissMenuCount=3;
+inline constexpr std::array<FoodItem,kMissMenuCount> kMissMenu{{
+ {"#812","house shoyu, named for the number on the car",4,35},
+ {"Showroom Special","the premium bowl, showroom diner style",5,42},
+ {"Blue Pillar","lighter bowl, named for the blue pillar",3,25},
+}};
 // Cursor actions per player: 0..4 order item, 5..9 eat item, 10 fight again, 11 leave, 12 cook a bowl, 13 talk to Mabel (Phase 3), 14 festival (Phase 9).
 inline constexpr int kCounterActions=2*kFoodCount+6;
 inline constexpr int kActionFightAgain=2*kFoodCount,kActionLeave=2*kFoodCount+1,kActionCook=2*kFoodCount+2,kActionTalk=2*kFoodCount+3,kActionFestival=2*kFoodCount+4,kActionAntidote=2*kFoodCount+5;
@@ -45,8 +57,10 @@ struct Diner {
  int antidotes{}; // Dedicated consumable; never a food or cat bowl.
  int fullness{kStartFullness},tickets{kStartTickets},decayTicks{};
  std::array<int,kFoodCount> tray{};
+ std::array<int,kMissMenuCount> missTray{}; // Miss Ramen bowls (#812, Showroom Special, Blue Pillar); shares tickets/fullness with the Steam Lantern tray
  int cursor{}; MealResult last{MealResult::None}; int lastItem{-1}; // UI only, not persisted
  int trayCount() const { int n=0; for(int c:tray) n+=c; return n; }
+ int missTrayCount() const { int n=0; for(int c:missTray) n+=c; return n; }
 };
 inline HungerTier tierOf(int fullness) { return fullness<20?HungerTier::Starving:fullness<60?HungerTier::Peckish:fullness<kTooFullToEat?HungerTier::Satisfied:HungerTier::Full; }
 inline const char* tierName(HungerTier t) { switch(t) { case HungerTier::Starving: return "STARVING"; case HungerTier::Peckish: return "PECKISH"; case HungerTier::Satisfied: return "SATISFIED"; default: return "FULL"; } }
@@ -66,6 +80,26 @@ inline MealResult eat(Diner& d,int item) {
  if(count<=0) return MealResult::NothingToEat;
  if(d.fullness>=kTooFullToEat) return MealResult::TooFull; // item stays in the tray
  --count; d.fullness=std::min(kMaxFullness,d.fullness+kMenu[static_cast<std::size_t>(item)].fullness); d.decayTicks=0; return MealResult::Ate;
+}
+// Miss Ramen ordering (Day 2 task 8): mirrors order/eat on the Miss Ramen
+// menu and the Diner's missTray. Tickets and fullness are the shared Diner
+// state; the combined tray (Steam Lantern + Miss Ramen) is capped at
+// kTrayCapacity so one player cannot carry more than 6 bowls total. These
+// do NOT touch d.last/d.lastItem (those describe the Steam Lantern menu);
+// the caller keeps the Miss Ramen result text.
+inline MealResult orderMiss(Diner& d,int item) {
+ if(item<0 || item>=kMissMenuCount) return MealResult::BadItem;
+ const auto& f=kMissMenu[static_cast<std::size_t>(item)];
+ if(d.trayCount()+d.missTrayCount()>=kTrayCapacity) return MealResult::TrayFull;
+ if(d.tickets<f.cost) return MealResult::NoTickets;
+ d.tickets-=f.cost; ++d.missTray[static_cast<std::size_t>(item)]; return MealResult::Ordered;
+}
+inline MealResult eatMiss(Diner& d,int item) {
+ if(item<0 || item>=kMissMenuCount) return MealResult::BadItem;
+ auto& count=d.missTray[static_cast<std::size_t>(item)];
+ if(count<=0) return MealResult::NothingToEat;
+ if(d.fullness>=kTooFullToEat) return MealResult::TooFull; // item stays on the tray
+ --count; d.fullness=std::min(kMaxFullness,d.fullness+kMissMenu[static_cast<std::size_t>(item)].fullness); d.decayTicks=0; return MealResult::Ate;
 }
 
 struct Restaurant {
@@ -177,8 +211,9 @@ inline std::string restaurantText(const Restaurant& r,unsigned presence) {
  for(const auto& f:kMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
  for(unsigned i=0;i<4;i++) {
   if((presence&(1u<<i))==0) continue; const auto& d=r.diners[i];
-  text+="\n"+playerLabel(i)+" Fullness "+std::to_string(d.fullness)+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(d.tickets)+" | Tray "+std::to_string(d.trayCount())+"/"+std::to_string(kTrayCapacity)+":";
+  text+="\n"+playerLabel(i)+" Fullness "+std::to_string(d.fullness)+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(d.tickets)+" | Tray "+std::to_string(d.trayCount()+d.missTrayCount())+"/"+std::to_string(kTrayCapacity)+":";
   bool empty=true; for(int k=0;k<kFoodCount;k++) if(d.tray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.tray[static_cast<std::size_t>(k)]); }
+  for(int k=0;k<kMissMenuCount;k++) if(d.missTray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMissMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.missTray[static_cast<std::size_t>(k)]); }
   if(empty) text+=" empty";
   text+="\n  > "+actionLabel(d,d.cursor);
   const auto result=resultText(d); if(!result.empty()) text+="\n  "+result;
@@ -186,28 +221,31 @@ inline std::string restaurantText(const Restaurant& r,unsigned presence) {
  return text;
 }
 
-// Separate small versioned record (RTMEAL 1): neither RTARENA 2 nor RTOPEN 1 changes.
+// Separate small versioned record (RTMEAL 3): neither RTARENA 2 nor RTOPEN 1 changes.
+// v3 adds the Miss Ramen tray (missTray[3] per diner); v1/v2 records load with an empty missTray.
 inline std::uint32_t mealHash(const std::string& text) { std::uint32_t hash=2166136261u; for(unsigned char c:text) { hash^=c; hash*=16777619u; } return hash; }
 inline bool validDiner(const Diner& d) {
  if(d.antidotes<0 || d.antidotes>6) return false;
  if(d.fullness<0 || d.fullness>kMaxFullness || d.tickets<0 || d.tickets>kMaxTickets || d.decayTicks<0 || d.decayTicks>=kHungerDecayTicks) return false;
  for(int c:d.tray) if(c<0 || c>kTrayCapacity) return false;
- return d.trayCount()<=kTrayCapacity;
+ for(int c:d.missTray) if(c<0 || c>kTrayCapacity) return false;
+ return d.trayCount()+d.missTrayCount()<=kTrayCapacity;
 }
 inline std::string saveMealState(const Restaurant& r) {
  std::ostringstream s; s.imbue(std::locale::classic());
  s<<(r.counterOpen?1:0)<<' '<<(r.fightRewarded?1:0);
  for(const auto& d:r.diners) { s<<' '<<d.fullness<<' '<<d.tickets<<' '<<d.decayTicks; for(int c:d.tray) s<<' '<<c; }
  for(const auto& d:r.diners) s<<' '<<d.antidotes;
+ for(const auto& d:r.diners) { for(int c:d.missTray) s<<' '<<c; }
  const auto payload=s.str();
- return "RTMEAL 2 "+std::to_string(mealHash(payload))+"\n"+payload;
+ return "RTMEAL 3 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadMealState(const std::string& text,Restaurant& destination) {
  if(text.size()>1024) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream header(text.substr(0,newline)); header.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(header>>magic>>version>>hash) || magic!="RTMEAL" || (version!=1 && version!=2)) return false;
+ if(!(header>>magic>>version>>hash) || magic!="RTMEAL" || (version<1 || version>3)) return false;
  header>>std::ws; if(!header.eof()) return false;
  const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic());
@@ -215,6 +253,7 @@ inline bool loadMealState(const std::string& text,Restaurant& destination) {
  if(!(s>>open>>rewarded) || (open!=0 && open!=1) || (rewarded!=0 && rewarded!=1)) return false;
  for(auto& d:candidate.diners) { if(!(s>>d.fullness>>d.tickets>>d.decayTicks)) return false; for(int& c:d.tray) if(!(s>>c)) return false; if(!validDiner(d)) return false; }
  if(version>=2) for(auto& d:candidate.diners) { if(!(s>>d.antidotes) || !validDiner(d)) return false; }
+ if(version>=3) for(auto& d:candidate.diners) { for(int& c:d.missTray) if(!(s>>c)) return false; if(!validDiner(d)) return false; }
  s>>std::ws; if(!s.eof()) return false;
  candidate.fightRewarded=rewarded==1;
  if(open==1) candidate.open(); // cursors reset, held buttons must be released after a restore

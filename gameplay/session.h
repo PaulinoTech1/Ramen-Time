@@ -1116,7 +1116,7 @@ struct Session {
  // restaurant interiors (Miss Ramen, Hurricane Betty's) are entered from the
  // world while world.exploring stays true, so outdoors() must exclude them
  // or rain draws inside. (Pixel feedback, 2026-11-08.)
- bool inInterior() const { return (world.exploring && world.area==AreaId::Market) || world.area==AreaId::TechnocopiaLobby || world.area==AreaId::TechnocopiaResearch || missInterior.active || bettysInterior.active; }
+ bool inInterior() const { return (world.exploring && world.area==AreaId::Market) || world.area==AreaId::TechnocopiaLobby || world.area==AreaId::TechnocopiaResearch || missInterior.active || missInterior.ordering || bettysInterior.active; }
  bool outdoors() const { return !meal.counterOpen && !fortuneBlocking() && !inInterior() && (opening.stage==OpeningStage::OutsideMarket || world.exploring); }
  Weather localWeather() const { return outdoors()?weather:Weather{}; }
  CatWeather catWeather() const { return localWeather().raining()?CatWeather::Inclement:CatWeather::Calm; }
@@ -1400,6 +1400,16 @@ struct Session {
    } else if(outcome==FestivalOutcome::Closed) {
     meal.requireRelease();
    }
+   return;
+  }
+  if(missInterior.ordering) {
+   // Miss Ramen ordering (Day 2 task 8): the ordering menu consumes the
+   // frame like the other modals. The menu text rides ambientText so it
+   // stays visible while the menu is open; leaving clears it.
+   const auto outcome=missInterior.stepOrder(in,presence,meal);
+   if(missInterior.ordering) { ambientText=missInterior.orderText(meal,presence); ambientTextTicks=240; }
+   else { ambientText.clear(); ambientTextTicks=0; world.requireRelease(); meal.requireRelease(); }
+   (void)outcome;
    return;
   }
   if(regional.has_value()) { stepRegionalFight(in,presence); return; } // a regional boss fight consumes the frame
@@ -1851,10 +1861,15 @@ struct Session {
     // Miss Ramen (Historical Worcester M3/M4): Square near the diner
     // examines the outside until the exterior sequence is complete; the
     // open door then admits the party to the interior, one beat per
-    // press. The interior is game fiction (counter, stools, menu, cook);
+    // press. Once the interior sequence is complete too, Square opens the
+    // ordering menu instead of replaying the tour beats (Day 2 task 8).
+    // The interior is game fiction (counter, stools, menu, cook);
     // only the car itself is a verified fact.
     if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i)) {
-     if(missRamen.sequenceComplete) {
+     if(missRamen.sequenceComplete && missInterior.sequenceComplete) {
+      missInterior.beginOrder(static_cast<int>(i));
+      ambientText=missInterior.orderText(meal,presence); ambientTextTicks=240;
+     } else if(missRamen.sequenceComplete) {
       missInterior.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=missInterior.text(presence); ambientTextTicks=240;
      } else {

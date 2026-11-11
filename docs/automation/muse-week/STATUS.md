@@ -26,3 +26,10 @@
 ## Known blockers
 
 See BLOCKERS.md.
+
+## 2026-11-11 ~08:23 EST — Conversation-trap fix PUSHED to main
+- Commit 1985d5c7 (23 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422.
+- Fix: dodge closes counter (edge-triggered, 60-tick minimum) and modals via backToCounter; touch DODGE button in GameActivity; counter_input tests 23 checks.
+- Restaurant fuzz fix: edge detection + kCounterDodgeMinTicks=60 keeps the fuzz loop exercisable (orders 7, meals 1 in the fuzz run).
+- Grok coordination docs and Day 1 work ledger pushed in the same commit.
+- New main HEAD: 1985d5c7. Grok's RT-004 review task is now unblocked (fix is on main).

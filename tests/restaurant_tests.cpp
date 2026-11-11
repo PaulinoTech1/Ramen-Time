@@ -131,11 +131,12 @@ int main() {
   wipe.restartFight(15); require(!wipe.meal.counterOpen && wipe.arena.players[0].health==90 && wipe.arena.players[0].inventory==9,"restart applies hunger, closes counter");
   ramen::Session early; early.meal.diners[0].fullness=100; early.restartFight(15); require(!early.opening.fightReady() && early.opening.line==0 && early.arena.players[0].inventory==12,"restart during opening resets only the hidden fight and does not skip the opening");
  }
- { // RTMEAL 1 save: roundtrip, transactional rejection, bounds.
-  ramen::Restaurant r; r.diners[0].tray={2,1,0,0,3}; r.diners[1].tickets=99; r.diners[2].fullness=0; r.diners[3].decayTicks=599; r.fightRewarded=true; r.open();
-  const auto text=ramen::saveMealState(r); require(text.rfind("RTMEAL 2 ",0)==0,"versioned header");
+ { // RTMEAL 3 save: roundtrip, transactional rejection, bounds, v1/v2 migration.
+  ramen::Restaurant r; r.diners[0].tray={2,1,0,0,0}; r.diners[0].missTray={1,0,2}; r.diners[1].tickets=99; r.diners[2].fullness=0; r.diners[3].decayTicks=599; r.fightRewarded=true; r.open();
+  const auto text=ramen::saveMealState(r); require(text.rfind("RTMEAL 3 ",0)==0,"versioned header");
   ramen::Restaurant copy; require(ramen::loadMealState(text,copy) && ramen::saveMealState(copy)==text && copy.counterOpen && copy.fightRewarded,"roundtrip");
-  auto in=idle(); in[0].interact=true; for(int t=0;t<100;t++) copy.step(in,15); require(copy.counterOpen && copy.diners[0].trayCount()==6,"held button across restore does not act");
+  require(copy.diners[0].missTrayCount()==3 && copy.diners[0].missTray[0]==1 && copy.diners[0].missTray[2]==2,"roundtrip preserves the Miss Ramen tray");
+  auto in=idle(); in[0].interact=true; for(int t=0;t<100;t++) copy.step(in,15); require(copy.counterOpen && copy.diners[0].trayCount()==3,"held button across restore does not act");
   ramen::Restaurant untouched; auto corrupt=text; corrupt.back()=corrupt.back()=='1'?'2':'1';
   require(!ramen::loadMealState(corrupt,untouched) && ramen::saveMealState(untouched)==ramen::saveMealState(ramen::Restaurant{}),"checksum rejection transactional");
   auto forged=[](const std::string& payload) { return "RTMEAL 1 "+std::to_string(ramen::mealHash(payload))+"\n"+payload; };
@@ -149,7 +150,15 @@ int main() {
   require(!ramen::loadMealState(forged("2 0 40 8 0 0 0 0 0 0"+base),untouched),"bad flag rejected");
   require(!ramen::loadMealState(forged("0 0 40 2147483648 0 0 0 0 0 0"+base),untouched),"int overflow rejected");
   require(!ramen::loadMealState(forged("0 0 40 8 0 0 0 0 0 0"+base+" 7"),untouched),"trailing data rejected");
-  require(!ramen::loadMealState("RTMEAL 2 0\n0",untouched) && !ramen::loadMealState(std::string(5000,'x'),untouched),"version and size bounds");
+  require(!ramen::loadMealState("RTMEAL 2 0\n0",untouched) && !ramen::loadMealState("RTMEAL 4 0\n0",untouched) && !ramen::loadMealState(std::string(5000,'x'),untouched),"version and size bounds");
+  // v2 migration: a v2 record (antidotes, no Miss Ramen tray) loads with an empty missTray.
+  auto forged2=[](const std::string& payload) { return "RTMEAL 2 "+std::to_string(ramen::mealHash(payload))+"\n"+payload; };
+  ramen::Restaurant migrated;
+  require(ramen::loadMealState(forged2("0 0 40 8 0 0 0 0 0 0"+base+" 0 0 0 0"),migrated),"v2 record loads");
+  require(migrated.diners[0].missTrayCount()==0 && migrated.diners[0].missTray[0]==0,"v2 migration leaves the Miss Ramen tray empty");
+  // v3 rejects a Miss Ramen tray that breaks the combined capacity.
+  auto forged3=[](const std::string& payload) { return "RTMEAL 3 "+std::to_string(ramen::mealHash(payload))+"\n"+payload; };
+  require(!ramen::loadMealState(forged3("0 0 40 8 0 2 2 2 0 0"+base+" 0 0 0 0 2 2 2 0 0 0 0 0 0 0 0 0"),untouched),"combined tray over capacity rejected");
  }
  { // 200000-tick four-player fuzz over the whole session: invariants always hold.
   std::uint32_t seed=987654321u; auto next=[&seed]() { seed=seed*1664525u+1013904223u; return seed>>8; };
@@ -170,5 +179,5 @@ int main() {
   require(opens>0 && fights>0 && orders>0 && eats>0,"fuzz exercised the loop");
   std::cout<<"Restaurant fuzz: counter opened "<<opens<<"x, fights restarted "<<fights<<"x, orders "<<orders<<", meals "<<eats<<"\n";
  }
- std::cout<<"Restaurant loop: "<<checks<<" checks; fictional menu, tray inventory/tickets, eating rules, hunger tiers/decay/fight effects, capped rewards, opening still forced/unskippable and starts the standard fight, counter only after the fight, RTMEAL 1 save validation, 200000-tick session fuzz PASS\n";
+ std::cout<<"Restaurant loop: "<<checks<<" checks; fictional menu, tray inventory/tickets, eating rules, hunger tiers/decay/fight effects, capped rewards, opening still forced/unskippable and starts the standard fight, counter only after the fight, RTMEAL 3 save validation, 200000-tick session fuzz PASS\n";
 }
