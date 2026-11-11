@@ -62,10 +62,12 @@ struct MissRamenInterior {
   return dx*dx+dz*dz<=4.f;
  }
  // Begin an interior beat. The step is the interaction count this visit,
- // capped at the final step. Returns false if an interaction is already
- // active.
+ // capped at the final step. A press during an active beat advances to the
+ // next beat immediately (no forced 4 s wait); the 240-tick timeout remains
+ // as a fallback for a player who never presses. Returns false only for an
+ // invalid player slot.
  bool interact(int player,int visit,unsigned presence) {
-  if(active || player<0 || player>=4) return false;
+  if(player<0 || player>=4) return false;
   if(visit!=lastVisit) { lastVisit=visit; interactionsThisVisit=0; }
   active=true; activePlayer=player;
   step=std::min(interactionsThisVisit,stepCount()-1);

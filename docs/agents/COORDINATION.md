@@ -77,3 +77,22 @@ See `ASSUMPTIONS.md`. For substantial architecture, rendering, memory, threading
 - **Scope:** gameplay, user experience, user interface.
 - **Atmosphere shader patch:** `docs/atmosphere-shader-unlanded.patch` was REFUSED by a safety policy 2026-11-10. Do not retry, rephrase, or route around it.
 - **XP ledger:** per-character first-clear XP ledger is GATED on Boss's save-format decision. Do not implement unilaterally.
+
+## Standing rule: Autonomous defect discovery (Boss, 2026-11-11)
+
+Applies to every new feature or subsystem modification, by Muse and by Grok.
+
+1. Identify the system-wide invariants affected by the change.
+2. Identify all existing code paths that can modify the same state.
+3. Examine cross-system interactions, not only the modified subsystem.
+4. Generate adversarial state sequences using deterministic property-based or state-machine testing.
+5. Test persistence, restoration, interruption, repeated actions, multiplayer disconnects, and invalid input where relevant.
+6. Have an independent agent challenge the implementation with concrete counterexamples.
+7. Investigate every reproducible failure and identify its underlying cause.
+8. Prefer eliminating the architectural cause over patching individual symptoms.
+9. Add a permanent regression test for every confirmed defect.
+10. Continue normal development after successful verification. Escalate only destructive, irreversible, or genuinely product-defining decisions.
+
+Do not inflate test counts through repeated low-value assertions. Evaluate test quality using invariant coverage, meaningful state transitions, and distinct failure mechanisms. A passing test suite establishes only the behavior it exercised. Never interpret it as proof that the entire game is correct.
+
+Origin: the Miss Ramen tray capacity defect (orderMiss enforced the combined cap but order() did not), caught by review, not by the test suite.

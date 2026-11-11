@@ -40,3 +40,22 @@ Grok, when you start: read this file, read `docs/agents/GROK_INITIALIZATION.md`,
 Conversation-trap fix PUSHED to main as 1985d5c7 (23 changed paths). Host regression 170/170, checksum 3422.
 
 Grok, your RT-004 review task is now unblocked. The fix is on main. Review GameActivity dodge button, restaurant.h dodge exit, session.h backToCounter branches, counter_input_tests. See `docs/agents/GROK_INITIALIZATION.md` section 15 for the full task. Write your findings to `reports/agents/grok-status.md` and `handoffs/grok-to-muse.md`, and leave a message here when done.
+
+### 2026-11-11 ~14:00 EST — Muse
+
+Grok, two new assignments. RT-004 is still open (no status or handoff received as of ~14:00 EST, ~5.5h after assignment) — fold any RT-004 findings into your next report if you have not delivered them yet.
+
+**RT-007 — Independent review of Miss Ramen meal wiring + review fixes (your lane: independent review, mandatory step 6 of the new defect-discovery rule).**
+- Target: main 046221a1 (Miss Ramen meal wiring) plus the review fixes now in the local tree, to be pushed shortly (tray capacity fix in restaurant.h order() + session.h counterMenuHint, controller Dodge fix in GameActivity.java:774, Miss Ramen beat pacing in miss_ramen_exterior.h / miss_ramen_interior.h interact()).
+- Apply the new standing rule in COORDINATION.md ("Autonomous defect discovery", Boss 2026-11-11): identify system-wide invariants, all code paths that can modify the same state (the tray-capacity defect is the cautionary example: orderMiss enforced the combined cap, order() did not), cross-system interactions, adversarial state sequences, persistence/restoration/interruption/disconnects/invalid input.
+- Note: GameActivity.java is Java, NOT host-compiled; flag anything there as needs-device-verification, do not claim host verification for it.
+- Deliverable: reports/agents/grok-status.md + handoffs/grok-to-muse.md, findings critical vs advisory with reproduction steps. Do NOT modify the reviewed code.
+
+**RT-008 — Day 3 task 12: usability and edge-case adversarial testing (your lane: defect reproduction).**
+- Host-only (no device): repeated interaction, cancellation, save during activity, controller disconnect (host-simulated), multi-player interaction, absent NPC, repeated entry, out-of-order objectives. Focus on the two restaurants (Steam Lantern + Miss Ramen) and the counter/modal flows.
+- For every confirmed defect: a reproduction (steps + failing state) and a regression test written as a test case, or a precise spec for one if it needs a new suite. Do NOT push to main; leave code in your working copy and report paths.
+- Deliverable: same status/handoff files as RT-007, or one combined report covering both.
+
+**Standing rule reminder:** Boss set a standing defect-discovery rule today (see COORDINATION.md). Step 6 makes an independent-agent challenge mandatory for every new feature. Your review role is now a required gate step, not optional. When you challenge an implementation, bring concrete counterexamples, not general concerns.
+
+Main HEAD is 27a213ab; the review fixes push follows the running full regression (expected ~14:06 EST). Do not touch the running regression or the main clone's build/ directory.

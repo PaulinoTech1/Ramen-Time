@@ -35,11 +35,12 @@ int main() {
  require(m.interact(0,1,1),"the first examine starts");
  require(m.step==0 && m.interactionsThisVisit==1 && m.totalInteractions==1,"the first examine is step 0");
  require(contains(m.text(1),"1948"),"step 0 text names 1948");
- require(!m.interact(1,1,1),"a second examine cannot start while one is active");
+ // A press during an active beat advances immediately (no forced 4 s wait).
+ require(m.interact(1,1,1) && m.step==1 && m.interactionsThisVisit==2 && m.totalInteractions==2,"a press during an active beat advances to the next beat");
+ require(contains(m.text(1),"blue pillar"),"step 1 text names the blue pillar");
+ // The 240-tick timeout still clears a beat the player never advances.
  for(int i=0;i<240;i++) m.stepInteraction();
  require(!m.active,"the interaction clears after 240 ticks");
- require(m.interact(0,1,1) && m.step==1,"the second examine is step 1");
- require(contains(m.text(1),"blue pillar"),"step 1 text names the blue pillar");
  for(int i=0;i<240;i++) m.stepInteraction();
  require(m.interact(1,1,3) && m.step==2,"the third examine is step 2");
  require(contains(m.text(3),"PLAYER 2"),"step 2 in multiplayer carries the companion line");

@@ -1093,8 +1093,8 @@ struct Session {
   else selected+="Talk to Mabel";
   selected+="\n";
   if(diner.fullness>=kTooFullToEat) return selected+"You're full. Fight option selects the chicken challenge.";
-  if(diner.trayCount()>=kTrayCapacity) return selected+"Your tray is full (6/6). Eat to free a slot.";
-  if(diner.trayCount()>0) return selected+"Food is on your tray. Choose food selects an Eat action.";
+  if(diner.trayCount()+diner.missTrayCount()>=kTrayCapacity) return selected+"Your tray is full (6/6). Eat to free a slot.";
+  if(diner.trayCount()+diner.missTrayCount()>0) return selected+"Food is on your tray. Choose food selects an Eat action.";
   return selected+"Order food to fill your tray. Fight option selects the chicken challenge.";
  }
  // Discovery follows existing durable campaign facts, never app-global UI

@@ -70,7 +70,7 @@ inline FightStart fightStartFor(HungerTier t) { switch(t) { case HungerTier::Sta
 inline MealResult order(Diner& d,int item) {
  if(item<0 || item>=kFoodCount) return MealResult::BadItem;
  const auto& f=kMenu[static_cast<std::size_t>(item)];
- if(d.trayCount()>=kTrayCapacity) return MealResult::TrayFull;
+ if(d.trayCount()+d.missTrayCount()>=kTrayCapacity) return MealResult::TrayFull;
  if(d.tickets<f.cost) return MealResult::NoTickets;
  d.tickets-=f.cost; ++d.tray[static_cast<std::size_t>(item)]; return MealResult::Ordered;
 }

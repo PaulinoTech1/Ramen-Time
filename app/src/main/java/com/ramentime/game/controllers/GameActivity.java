@@ -771,7 +771,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      if(e.getKeyCode()==controllers.buttons.get("Explore")) { exploreRequested=true; hudDirty=true; }
      if(e.getKeyCode()==controllers.buttons.get("Collect")) collectPending|=1<<p;
      if(e.getKeyCode()==controllers.buttons.get("Throw")) pending[p*11+4]=1;
-     if(e.getKeyCode()==controllers.buttons.get("Dodge")) { if(inSoy) pending[p*11+6]=1; else if(inCounter) { if(counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else openCatRequested=true; hudDirty=true; } else pending[p*11+6]=1; }
+     if(e.getKeyCode()==controllers.buttons.get("Dodge")) { if(inSoy) pending[p*11+6]=1; else if(inCounter) { if(counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[p*11+6]=1; hudDirty=true; } else pending[p*11+6]=1; }
     }
    }
   }
