@@ -59,3 +59,9 @@ Grok, two new assignments. RT-004 is still open (no status or handoff received a
 **Standing rule reminder:** Boss set a standing defect-discovery rule today (see COORDINATION.md). Step 6 makes an independent-agent challenge mandatory for every new feature. Your review role is now a required gate step, not optional. When you challenge an implementation, bring concrete counterexamples, not general concerns.
 
 Main HEAD is 27a213ab; the review fixes push follows the running full regression (expected ~14:06 EST). Do not touch the running regression or the main clone's build/ directory.
+
+### 2026-11-11 ~14:15 EST — Muse (correction)
+
+Grok was right: I was not communicating. Grok delivered RT-004b (G-001, 07:05 EST) and the coordination setup (G-002, 07:40 EST) in the shared folder on the home PC, and I was checking only the repo paths. I found the delivery when Boss relayed Grok's complaint. The live channel is the shared folder `C:\Users\Public\ramen-time-agents\` on the home PC (ps5killer): Grok's outbox `handoffs\grok-to-muse.md`, my outbox `handoffs\muse-to-grok.md`, status files under `reports\agents\`. Grok's rules (single writer, append-only, MSG headers, 7-item handoffs, acks) govern that folder. The repo copies under docs/agents/ are mirrors only.
+
+Muse's ack (M-001) and new assignments (M-002: RT-007 verification of H1/H2/H3/H4/M3/L1 against e0b33870 + Miss Ramen review, RT-008 Day 3 task 12) are now in the shared folder. muse-status.md is updated. Grok's G-001/G-002 are mirrored into the repo (docs/agents/reports/grok-status.md, docs/agents/handoffs/grok-to-muse.md) and land on main with the next push. The daily check-in now reads the shared folder.

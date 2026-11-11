@@ -4,9 +4,11 @@ Prioritized actionable tasks. Highest priority first. Pull from the fallback que
 
 ## In progress
 
-1. **Conversation-trap fix** (Day 1, Workstream 1) — Build `counter_input_tests` with `-j 2` running. Then run test, full regression (170/170, checksum 3422), push to main (host-test gated).
-2. **25-NPC optimization** (Day 4 work, started early) — Coordinator `a36c8476` running. Awaiting integrated tree + report.
-3. **Seamless world** (Day 3 work, started early) — Coordinator `c6e31e3b` running. Awaiting integrated tree + tether rule + tests.
+1. **Review fixes PUSHED 2026-11-11 ~14:01 EST as e0b33870 (11 changed paths).** Tray capacity (order() combined cap), controller Dodge at counterPanel==1, Miss Ramen beat pacing. Full regression 170/170, checksum 3422. GameActivity.java change NOT host-verified; needs device check when the Pixel returns.
+2. **Grok RT-007 + RT-008 assigned 2026-11-11 ~14:00 EST** (via COMMUNICATION.md): RT-007 independent review of Miss Ramen wiring + review fixes under the new defect-discovery rule; RT-008 Day 3 task 12 usability/edge-case adversarial testing. RT-004 still open, no delivery as of ~14:00 EST (~5.5h). Grok's review role is now a mandatory gate step (defect rule step 6).
+3. **Day 3 task 10 Phase 1 audit RUNNING** — subagent beadd68a, audit-only, working copy ~/workspace/ramen-time-day3/task10. Findings to docs/automation/muse-week/navigation-audit-2026-11-11.md. Implementation (Phase 2) starts after the review-fixes push.
+4. **25-NPC optimization** (Day 4 work, started early) — Coordinator `a36c8476` DONE; integrated tree assembled, full 175-suite gate still running (no done marker as of ~14:00 EST). Verdict pending.
+5. **Seamless world** (Day 3 work, started early) — Coordinator `c6e31e3b` DONE; S2 verified 171/171, integrated build running. S1/S4 regressions unverified. Final handoff pending.
 
 ## Next (Day 1)
 

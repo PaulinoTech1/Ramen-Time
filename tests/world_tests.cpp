@@ -103,12 +103,12 @@ int main() {
  const auto southText=worldText(w,15);
  require(southText.find("Miss Ramen")!=std::string::npos && southText.find("Hurricane Betty's")!=std::string::npos,"Southbridge text names both establishments");
  require(southText.find(kHurricaneBettysSlogan)!=std::string::npos,"the Betty's slogan is exact on the street");
- require(southText.find("Square to examine it.")!=std::string::npos,"Southbridge text offers the exterior examine by default");
- require(southText.find("Totality wall")!=std::string::npos && southText.find("Square to examine the wall.")!=std::string::npos,"Southbridge text names the Totality wall (M3)");
+ require(southText.find("Press Confirm to examine it.")!=std::string::npos,"Southbridge text offers the exterior examine by default");
+ require(southText.find("Totality wall")!=std::string::npos && southText.find("Press Confirm to examine the wall.")!=std::string::npos,"Southbridge text names the Totality wall (M3)");
  const auto southEnterable=worldText(w,15,false,false,false,false,false,false,false,true);
- require(southEnterable.find("Square to enter Miss Ramen.")!=std::string::npos && southEnterable.find("door stands open")!=std::string::npos,"once the exterior is complete the street offers entry (M4)");
+ require(southEnterable.find("Press Confirm to enter Miss Ramen.")!=std::string::npos && southEnterable.find("door stands open")!=std::string::npos,"once the exterior is complete the street offers entry (M4)");
  const auto southBettys=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,true);
- require(southBettys.find("Square to step inside.")!=std::string::npos && southBettys.find("Hurricane Betty's")!=std::string::npos,"once the Betty's exterior is complete the street offers entry (M5)");
+ require(southBettys.find("Press Confirm to step inside.")!=std::string::npos && southBettys.find("Hurricane Betty's")!=std::string::npos,"once the Betty's exterior is complete the street offers entry (M5)");
  w.walkers[0]={-5.f,-2.f}; require(w.nearMissRamen(0) && !w.nearHurricaneBettys(0),"Miss Ramen spot is the west side");
  w.walkers[0]={5.f,-2.f}; require(w.nearHurricaneBettys(0) && !w.nearMissRamen(0),"Hurricane Betty's spot is the east side");
  w.walkers[0]={0,0}; require(!w.nearMissRamen(0) && !w.nearHurricaneBettys(0),"mid-street is neither establishment");
@@ -142,7 +142,7 @@ int main() {
  // Worcester Common itself (M9): examined from the City Hall steps on
  // the west side north, clear of Turtle Boy, the glass garden, the
  // truffle house, and the Convergence circle.
- require(commonText.find("City Hall steps")!=std::string::npos && commonText.find("since 1669")!=std::string::npos && commonText.find("Square to examine it.")!=std::string::npos,"Common text names the City Hall steps and the 1669 green");
+ require(commonText.find("City Hall steps")!=std::string::npos && commonText.find("since 1669")!=std::string::npos && commonText.find("Press Confirm to examine it.")!=std::string::npos,"Common text names the City Hall steps and the 1669 green");
  w.walkers[0]={-5.f,-2.f}; require(w.nearWorcesterCommon(0) && !w.nearTruffleHouse(0) && !w.nearConvergenceCircle(0),"the City Hall steps are the Common examine spot");
  w.walkers[0]={-5.f,2.f}; require(w.nearTruffleHouse(0) && !w.nearWorcesterCommon(0),"the truffle house side is not the Common examine");
  w.walkers[0]={5.f,-2.f}; require(w.nearConvergenceCircle(0) && !w.nearWorcesterCommon(0),"the Convergence circle side is not the Common examine");
@@ -232,6 +232,101 @@ int main() {
   auto choose=idle(); choose[0].interact=true; copy.step(choose,15);
  }
  copy.meal.counterOpen=false; require(copy.beginExploration(15),"walk again"); copy.restartFight(15); require(!copy.world.exploring && copy.world.area==AreaId::Market && copy.cat.adopter==1,"explicit rematch unloads world without losing adoption");
+ // --- Day 3 G1+G7: the exploration guide is live session state, not a
+ // snapshot. explorationGuideText() is the single derivation the worldText
+ // JNI falls back to; these are the adversarial transitions the
+ // defect-discovery rule demands: area change, boss defeat, egg pickup,
+ // endgame progression, door opening, walker arrival, gate proximity.
+ // A stale guide would name a beaten boss as a challenge, a found plaque
+ // as unread, or gates for the area the player just left.
+ {
+  Session s; s.world.enter(1);
+  const auto market=s.explorationGuideText(1);
+  require(market==worldText(s.world,1),"a fresh session's guide is the default world text");
+  require(market.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide names the area");
+  require(market.find("East gate (right, cyan): Canal Ramen District")!=std::string::npos,"the guide names the east gate destination");
+  require(market.find("Press Confirm to challenge it")!=std::string::npos,"the guide names Confirm for the Broker challenge");
+  require(market.find("Square to challenge")==std::string::npos && market.find("Square to examine")==std::string::npos && market.find("Square to read")==std::string::npos,"no guide challenge/examine/read line still names Square");
+  require(market.find("Square / RAMEN COUNTER: return to restaurant.")!=std::string::npos,"the counter line keeps its correct Collect name");
+  require(market.find("Smiley plaque (center)")!=std::string::npos && market.find("Valentine plaque (east)")!=std::string::npos,"the guide names both unread plaques");
+  require(market.find("quiet now")==std::string::npos,"nothing is quiet before any victory");
+  require(market.find(" walking")!=std::string::npos && market.find("AT GATE")==std::string::npos,"the guide shows the walker away from any gate");
+  // Area change: the guide follows the player and drops Market-only lines.
+  s.world.area=AreaId::Canal; s.world.refresh(1);
+  const auto canal=s.explorationGuideText(1);
+  require(canal.find("Canal Ramen District")!=std::string::npos,"the guide follows the player to the Canal");
+  require(canal.find("Broth Broker")==std::string::npos,"the Canal guide drops the Market-only Broker line");
+  require(canal.find("Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Press Confirm to challenge it.")!=std::string::npos,"the Canal guide offers the Warden challenge");
+  require(canal.find("Blackstone Canal marker")!=std::string::npos,"the Canal guide names the unread canal marker");
+  s.world.area=AreaId::Market; s.world.refresh(1);
+  require(s.explorationGuideText(1).find("Broth Broker")!=std::string::npos,"returning to the Market restores the Broker line");
+  // Boss defeat flips only that boss's line.
+  s.world.area=AreaId::Canal; s.world.refresh(1);
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
+  const auto canalQuiet=s.explorationGuideText(1);
+  require(canalQuiet.find("Pressure house (east): quiet now. The Kettle Warden is beaten")!=std::string::npos,"a beaten Warden goes quiet");
+  require(canalQuiet.find("Kettle Warden enforces the three-ajitama rule here. Press Confirm to challenge it.")==std::string::npos,"a beaten Warden offers no challenge");
+  require(canalQuiet.find("Tonkotsu Titan stirs the underground laboratory here. Press Confirm to challenge it.")!=std::string::npos,"defeating one boss leaves the other challenge standing");
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated=true;
+  require(s.explorationGuideText(1).find("Press Confirm to challenge it")==std::string::npos,"a fully liberated Canal offers no challenge");
+  // Egg pickup flips only that plaque's line.
+  Session e; e.world.enter(1);
+  require(e.explorationGuideText(1).find("Smiley plaque (center)")!=std::string::npos,"the smiley plaque is named until found");
+  e.easterEggs.found[0]=true;
+  const auto oneEgg=e.explorationGuideText(1);
+  require(oneEgg.find("Smiley plaque (center)")==std::string::npos,"a found smiley plaque leaves the guide");
+  require(oneEgg.find("Valentine plaque (east)")!=std::string::npos,"one found plaque leaves the other named");
+  e.easterEggs.found[1]=true;
+  require(e.explorationGuideText(1).find("Plaques: the smiley and the valentine are in the field guide.")!=std::string::npos,"both found plaques become one field-guide line");
+  e.world.area=AreaId::Canal; e.world.refresh(1);
+  e.easterEggs.found[5]=true;
+  const auto canalEgg=e.explorationGuideText(1);
+  require(canalEgg.find("Plaques: the canal marker is in the field guide.")!=std::string::npos && canalEgg.find("Blackstone Canal marker: 45 miles")==std::string::npos,"a found canal marker leaves the guide");
+  // Endgame progression: rematch, Convergence, secret gate, Susano, in order.
+  Session g; g.world.enter(1);
+  for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") g.bossProgress.bosses[static_cast<std::size_t>(def.id)].defeated=true;
+  require(g.explorationGuideText(1).find("All fourteen seals are collected. Press Confirm to challenge it for the final rematch.")!=std::string::npos,"fourteen seals open the final rematch in the guide");
+  g.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated=true;
+  const auto rematchDone=g.explorationGuideText(1);
+  require(rematchDone.find("The Golden Chicken is beaten, but it returns for a rematch. Press Confirm to challenge it again.")!=std::string::npos,"a beaten Golden Chicken still offers its rematch");
+  require(rematchDone.find("All fourteen seals are collected. Press Confirm to challenge it for the final rematch.")==std::string::npos,"the rematch line replaces the first-rematch line after defeat");
+  g.world.area=AreaId::WorcesterCommon; g.world.refresh(1);
+  require(g.explorationGuideText(1).find("Convergence circle (east): fourteen seals, one bowl. Press Confirm to begin the Ramen Convergence.")!=std::string::npos,"the completed campaign offers the Convergence in the guide");
+  g.convergence.complete=true;
+  const auto convDone=g.explorationGuideText(1);
+  require(convDone.find("Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.")!=std::string::npos,"a completed Convergence rests in the guide");
+  require(convDone.find("Press Confirm to begin the Ramen Convergence")==std::string::npos,"a completed Convergence offers no ritual");
+  g.convergence.complete=false; g.domain.domainUnlocked=true; g.domain.domainActivatedOnFinalGolden=true; g.domain.domainLastSpentDay=1;
+  const auto gateOpen=g.explorationGuideText(1);
+  require(gateOpen.find("Convergence circle (east): the secret gate stands open where no gate was. Press Confirm to face the choice.")!=std::string::npos,"the open secret gate is named in the guide");
+  g.bossProgress.susanoDefeated=true;
+  const auto susanoDone=g.explorationGuideText(1);
+  require(susanoDone.find("Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed")!=std::string::npos,"a fallen Susano closes the gate line");
+  require(susanoDone.find("Press Confirm to face the choice")==std::string::npos,"a fallen Susano offers no choice");
+  // Door opening: each establishment flips only on its own sequence.
+  Session d; d.world.enter(1); d.world.area=AreaId::SouthbridgeStreet; d.world.refresh(1);
+  require(d.explorationGuideText(1).find("Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Press Confirm to examine it.")!=std::string::npos,"a closed Miss Ramen offers only an examine");
+  require(d.explorationGuideText(1).find("door stands open")==std::string::npos,"no door stands open before its sequence completes");
+  d.missRamen.sequenceComplete=true;
+  require(d.explorationGuideText(1).find("Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. The door stands open. Press Confirm to enter Miss Ramen.")!=std::string::npos,"a completed exterior opens the Miss Ramen door in the guide");
+  require(d.explorationGuideText(1).find("Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME. Press Confirm to examine it.")!=std::string::npos,"Betty's stays an examine until its own sequence completes");
+  d.bettysExterior.sequenceComplete=true;
+  require(d.explorationGuideText(1).find("The door stands open. Press Confirm to step inside.")!=std::string::npos,"a completed Betty's exterior opens its door in the guide");
+  // Broth Walker arrival and departure flip the Norwich offer.
+  Session n; n.world.enter(1); n.world.area=AreaId::NorwichStreet; n.world.refresh(1);
+  require(n.explorationGuideText(1).find("offer a bowl")==std::string::npos,"no walker is offered a bowl while none is near");
+  n.brothWalkers.stage=BrothWalkerStage::Shuffling;
+  require(n.explorationGuideText(1).find("A hungry resident shuffles nearby, arms raised. Press Confirm to offer a bowl.")!=std::string::npos,"an active walker is offered a bowl in the guide");
+  n.brothWalkers.stage=BrothWalkerStage::Despawn;
+  require(n.explorationGuideText(1).find("offer a bowl")==std::string::npos,"a despawned walker leaves the guide");
+  // Gate proximity: the per-player line follows the walker, not the area.
+  Session p; p.world.enter(1);
+  p.world.walkers[0]={6.5f,0.f};
+  require(p.explorationGuideText(1).find("AT GATE - Cross to travel")!=std::string::npos,"the guide marks a walker standing at the east gate");
+  p.world.walkers[0]={0.f,0.f};
+  const auto away=p.explorationGuideText(1);
+  require(away.find("AT GATE")==std::string::npos && away.find(" walking")!=std::string::npos,"the guide drops the gate mark when the walker steps away");
+ }
  // Long movement/residency/save soak, bounded persistent records and input fuzz.
  DistrictWorld soak; soak.enter(15); std::uint32_t rng=531u;
  for(int t=0;t<100000;t++) {

@@ -200,10 +200,10 @@ int main() {
   const std::string quiet=worldText(w,15);
   require(!contains(quiet.c_str(),"Convergence circle"),"an unearned Convergence is not named on the Common");
   const std::string open=worldText(w,15,false,false,false,false,false,false,false,false,false,false,true,false);
-  require(contains(open.c_str(),"Square to begin the Ramen Convergence"),"an earned Convergence offers the ritual");
+  require(contains(open.c_str(),"Press Confirm to begin the Ramen Convergence"),"an earned Convergence offers the ritual");
   const std::string done=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,true);
   require(contains(done.c_str(),"Limitless Ajitama is awake"),"a completed Convergence says the Domain is awake");
-  require(!contains(done.c_str(),"Square to begin the Ramen Convergence"),"a completed Convergence offers no ritual");
+  require(!contains(done.c_str(),"Press Confirm to begin the Ramen Convergence"),"a completed Convergence offers no ritual");
   DistrictWorld market; market.exploring=true; market.area=AreaId::Market;
   require(!contains(worldText(market,15,false,false,false,false,false,false,false,false,false,false,true,false).c_str(),"Convergence circle"),"the Market never names the circle");
  }

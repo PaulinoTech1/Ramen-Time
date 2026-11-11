@@ -38,3 +38,21 @@ See BLOCKERS.md.
 - Commit 046221a1 (11 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422.
 - Miss Ramen is now a real second restaurant: 3-bowl menu, selection, tickets, tray, fullness; ordering modal with dodge leave; RTMEAL v3 with v1/v2 migration; tour skip after sequenceComplete.
 - New main HEAD: 046221a1.
+
+## 2026-11-11 ~14:01 EST — Review fixes PUSHED to main
+- Commit e0b33870 (11 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422, EXIT_CODE=0.
+- Tray capacity: order() enforces the combined cap; counterMenuHint uses the combined count. Controller Dodge: panel 1 sends dodge instead of opening the cat menu (Java, NOT host-verified, needs device check). Miss Ramen pacing: Square advances a beat immediately.
+- New main HEAD: e0b33870.
+
+## 2026-11-11 ~14:00 EST — Grok assigned RT-007 + RT-008; Day 3 task 10 audit started
+- Boss: agents idling on the week plan; Grok must keep getting work. Grok has delivered NOTHING on RT-004 as of ~14:00 EST (~5.5h after assignment, no message, no status file, no handoff).
+- RT-007 (via COMMUNICATION.md): independent review of Miss Ramen wiring + review fixes, under the new autonomous defect-discovery rule. RT-008: Day 3 task 12 usability/edge-case adversarial testing (host-only). Grok review is now a mandatory gate step (defect rule step 6).
+- Day 3 task 10 Phase 1 (navigation/objective clarity audit) spawned in a separate working copy (~/workspace/ramen-time-day3/task10), audit-only, findings to navigation-audit-2026-11-11.md. Implementation follows the review-fixes push.
+- 25-NPC coordinator DONE; its 175-suite gate still running, no done marker. Seamless coordinator DONE; integrated build running, S1/S4 regressions unverified.
+
+## 2026-11-11 ~14:03 EST — Day 3 task 10 Phase 1 audit COMPLETE
+- Findings: docs/automation/muse-week/navigation-audit-2026-11-11.md (12 ranked gaps G1-G12 + first-hour route trace).
+- G1 CRITICAL (verified by spot check): ramen::worldText() in world.h:714 has no production caller; the JNI returns only transient text, so the exploration HUD is empty during normal play. The whole authored guide is invisible.
+- G2 CRITICAL (verified by spot check): touch INTERACT sets only pending[4] (fire), never pending[9] (interact); in-world only nav buttons stay visible, so touch players cannot return to the counter or interact with anything in exploration. Soft-lock for progression.
+- G3 HIGH: no objective system after the opening; the fourteen-seal campaign goal is never stated. G4 HIGH: Technocopia advertised and map-routed but unreachable (no production caller). G5 HIGH: area transitions give zero feedback.
+- Phase 2 order: G1+G7, then G2, G3, G4, G5+G6, then G8/G9/G10/G11. Phase 2 (G1+G7) dispatched ~14:05 EST.

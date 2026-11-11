@@ -243,6 +243,45 @@ struct Session {
    :"Next: Return to the Canal District. The pressure house is on the east side. Beat the Kettle Warden to level up.";
   return "Next: You still need a level. Take another fight in the Canal District, then return to the Market.";
  }
+ // Day 3 G1: the exploration guide. ramen::worldText() had no production
+ // caller: the worldText JNI returned only transient text, so during normal
+ // exploration the player saw no guidance at all. This is the SINGLE
+ // derivation of its parameters from live session state, so the JNI and the
+ // host tests exercise the same code path and the guide cannot drift from
+ // the state it describes. Display-only: no gameplay state changes here.
+ // The JNI calls this as its fallback; transient text (Geno lesson, NPC
+ // chat, winter modal, ambientText) still takes precedence there.
+ std::string explorationGuideText(unsigned presence) const {
+  const auto defeated=[this](BossId id) { return bossProgress.bosses[static_cast<std::size_t>(id)].defeated; };
+  return worldText(world,presence&15u,
+   defeated(BossId::KettleWarden),   // canalLiberated: pressure house
+   defeated(BossId::CensusHen),      // portlandLiberated: ledger office
+   defeated(BossId::Glassbeak),      // commonLiberated: glass garden
+   defeated(BossId::TonkotsuTitan),  // titanLiberated: broth lab
+   defeated(BossId::TruffleTyrant),  // truffleLiberated: truffle house
+   defeated(BossId::ChashuEmperor),  // kelleyLiberated: pork house
+   brothWalkers.active(),
+   missRamen.sequenceComplete,       // the diner door stands open
+   goldenRematchAvailable(bossProgress),
+   defeated(BossId::GoldenChicken),
+   convergenceAvailable(bossProgress,domain),
+   convergence.complete,
+   bettysExterior.sequenceComplete, // the Betty's door stands open
+   easterEggs.foundMask(),
+   susanoGateOpen(bossProgress,domain),
+   bossProgress.susanoDefeated,
+   defeated(BossId::RailConductor),
+   defeated(BossId::BrineMatriarch),
+   defeated(BossId::ChalkComb),
+   defeated(BossId::LatticeBantam),
+   defeated(BossId::BlizzardBroody),
+   defeated(BossId::OrchardHen),
+   defeated(BossId::ChimneyRooster),
+   defeated(BossId::Bellringer),
+   defeated(BossId::ArchivistChick),
+   defeated(BossId::BrothBroker),
+   defeated(BossId::LanternFowl));
+ }
  bool cinematicActive() const { return cinematicDef!=nullptr && cinematic.active(); }
  // The cinematic camera (M5): follows the active cinematic's timeline,
  // blends back to the gameplay frame over 30 ticks when it ends, and

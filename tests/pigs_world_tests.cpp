@@ -94,10 +94,10 @@ int main() {
   DistrictWorld w; w.enter(15); w.area=AreaId::KelleySquare;
   const auto kBefore=worldText(w,15);
   require(kBefore.find("Chashu Emperor")!=std::string::npos,"Kelley Square names the Chashu Emperor challenge");
-  require(kBefore.find("Square to challenge it")!=std::string::npos,"Kelley Square tells the player how to challenge it");
+  require(kBefore.find("Press Confirm to challenge it")!=std::string::npos,"Kelley Square tells the player how to challenge it");
  const auto kAfter=worldText(w,15,false,false,false,false,false,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true);
   require(kAfter.find("liberated")!=std::string::npos,"a liberated Kelley Square says so");
-  require(kAfter.find("Square to challenge it")==std::string::npos,"a liberated Kelley Square offers no challenge");
+  require(kAfter.find("Press Confirm to challenge it")==std::string::npos,"a liberated Kelley Square offers no challenge");
   w.area=AreaId::Canal;
   const auto cBefore=worldText(w,15);
   require(cBefore.find("Tonkotsu Titan")!=std::string::npos,"the Canal names the Tonkotsu Titan challenge");

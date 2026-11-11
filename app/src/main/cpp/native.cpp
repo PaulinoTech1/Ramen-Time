@@ -1150,6 +1150,13 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
   } else if(session.chats.active()) text=ramen::chatText(session.chats);
   else if(session.winter.modalActive()) text=ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&15u);
   else if(!session.ambientText.empty() && session.ambientTextTicks>0) text="WORCESTER\n"+session.ambientText;
+  // Day 3 G1: the exploration guide is the default in-world content, not
+  // a replacement for transient messages. The Geno lesson, NPC chat,
+  // winter modal, and ambientText above still take precedence while present;
+  // when none is active the guide (area, gates, landmarks, boss spots,
+  // plaques, controls) is what the player sees. Derived from live session
+  // state by Session::explorationGuideText, the same path host tests cover.
+  else text=session.explorationGuideText(static_cast<unsigned>(presence)&15u);
  }
  return env->NewStringUTF(text.c_str());
 }

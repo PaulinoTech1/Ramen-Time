@@ -153,7 +153,7 @@ int main() {
   // The street text names the locals.
   DistrictWorld w; w.exploring=true; w.area=AreaId::SouthbridgeStreet;
   const auto text=worldText(w,15);
-  require(contains(text,"Locals:") && contains(text,"June") && contains(text,"Rosa") && contains(text,"Tomas") && contains(text,"Eddie") && contains(text,"Square to talk"),"Southbridge text names the locals and offers a talk");
+  require(contains(text,"Locals:") && contains(text,"June") && contains(text,"Rosa") && contains(text,"Tomas") && contains(text,"Eddie") && contains(text,"Press Confirm to talk"),"Southbridge text names the locals and offers a talk");
  }
  // --- Session: the full evidence chain completes in live play ---
  {

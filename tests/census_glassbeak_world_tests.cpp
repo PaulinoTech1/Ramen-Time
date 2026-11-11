@@ -80,38 +80,38 @@ int main() {
   DistrictWorld w; w.enter(15); w.area=AreaId::PortlandStreet;
   const auto before=worldText(w,15);
   require(before.find("Census Hen")!=std::string::npos,"Portland Street names the Census Hen challenge");
-  require(before.find("Square to challenge it")!=std::string::npos,"Portland Street tells the player how to challenge it");
+  require(before.find("Press Confirm to challenge it")!=std::string::npos,"Portland Street tells the player how to challenge it");
   const auto after=worldText(w,15,false,true);
   require(after.find("liberated")!=std::string::npos,"a liberated Portland Street says so");
   // Liberating the Census Hen removes only the ledger challenge. Portland
   // Street also holds the Rail Conductor (Fourteen Seals M1, a separate
   // unliberated challenge), so the street still offers a challenge until
   // that is beaten too.
-  require(after.find("Census Hen audits every bowl here. Square to challenge it.")==std::string::npos,"a liberated Portland Street offers no ledger challenge");
-  require(after.find("Rail Conductor runs the timetable here. Square to challenge it.")!=std::string::npos,"the Rail Conductor challenge remains until it is liberated");
+  require(after.find("Census Hen audits every bowl here. Press Confirm to challenge it.")==std::string::npos,"a liberated Portland Street offers no ledger challenge");
+  require(after.find("Rail Conductor runs the timetable here. Press Confirm to challenge it.")!=std::string::npos,"the Rail Conductor challenge remains until it is liberated");
   // Both liberated: no challenge remains on Portland Street. (Positional:
   // canal, portland, common, titan, truffle, kelley, brothWalker,
   // missRamen, goldenRematch, goldenDefeated, convergenceAvailable,
   // convergenceComplete, bettys, eggsFound, susanoGate, susanoDefeated,
   // railLiberated.)
   const auto both=worldText(w,15,false,true,false,false,false,false,false,false,false,false,false,false,false,0,false,false,true,false,false,false,false,false,false,false,false,false,true);
-  require(both.find("Square to challenge it")==std::string::npos,"a fully liberated Portland Street offers no challenge");
+  require(both.find("Press Confirm to challenge it")==std::string::npos,"a fully liberated Portland Street offers no challenge");
   w.area=AreaId::WorcesterCommon;
   const auto cBefore=worldText(w,15);
   require(cBefore.find("Glassbeak")!=std::string::npos,"the Common names the Glassbeak challenge");
-  require(cBefore.find("Square to challenge it")!=std::string::npos,"the Common tells the player how to challenge it");
+  require(cBefore.find("Press Confirm to challenge it")!=std::string::npos,"the Common tells the player how to challenge it");
   const auto cAfter=worldText(w,15,false,false,true);
   require(cAfter.find("liberated")!=std::string::npos,"a liberated Common says so");
   // Liberating Glassbeak removes only the Glassbeak challenge. The Common
   // also holds the Truffle Tyrant (Susano M6, a separate unliberated
   // challenge), so the area still offers a challenge until that is beaten.
-  require(cAfter.find("Glassbeak refracts the Common here. Square to challenge it.")==std::string::npos,"a liberated Common offers no Glassbeak challenge");
-  require(cAfter.find("Truffle Tyrant holds court in the truffle house here. Square to challenge it.")!=std::string::npos,"the Truffle Tyrant challenge remains until it is liberated");
+  require(cAfter.find("Glassbeak refracts the Common here. Press Confirm to challenge it.")==std::string::npos,"a liberated Common offers no Glassbeak challenge");
+  require(cAfter.find("Truffle Tyrant holds court in the truffle house here. Press Confirm to challenge it.")!=std::string::npos,"the Truffle Tyrant challenge remains until it is liberated");
   // A fully liberated Common also has the Chalk Comb beaten (M3) and the
   // Blizzard Broody beaten (M5), or the geometry hall / snowfield still
   // offers its challenge.
   const auto cBoth=worldText(w,15,false,false,true,false,true,false,false,false,false,false,false,false,false,0,false,false,false,false,true,false,true,false,false,true);
-  require(cBoth.find("Square to challenge it")==std::string::npos,"a fully liberated Common offers no challenge");
+  require(cBoth.find("Press Confirm to challenge it")==std::string::npos,"a fully liberated Common offers no challenge");
  }
  // --- Interact at the ledger office starts the Census Hen fight (solo) ---
  {
