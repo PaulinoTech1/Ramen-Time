@@ -359,6 +359,79 @@ struct Session {
   }
   return out;
  }
+ // Day 3 G11: the boss a player stands at, if any. Pure function of
+ // area + walker position, in exactly the interact routing loop's order
+ // (Kettle Warden first ... Truffle Tyrant last, Golden rematch after
+ // the Susano choice), so the prompt names the boss a press would
+ // actually challenge. The Rail Conductor keeps the routing's !nearGate
+ // guard: a press at the platform edge by the east gate travels instead.
+ // Returns Count when no boss trigger is under the player. Availability
+ // (undefeated, rematch open) is NOT checked here: the prompt applies
+ // those guards, the same way the routing pairs a near* check with a
+ // !defeated check.
+ BossId bossSpotAt(unsigned player) const {
+  if(player>=4) return BossId::Count;
+  if(world.area==AreaId::Canal && world.nearPressureHouse(player)) return BossId::KettleWarden;
+  if(world.area==AreaId::PortlandStreet && world.nearLedgerOffice(player)) return BossId::CensusHen;
+  if(world.area==AreaId::PortlandStreet && world.nearRailPlatform(player) && !world.nearGate(player)) return BossId::RailConductor;
+  if(world.area==AreaId::QuinsigamondLake && world.nearLakeShallows(player)) return BossId::BrineMatriarch;
+  if(world.area==AreaId::WorcesterCommon && world.nearGeometryHall(player)) return BossId::ChalkComb;
+  if(world.area==AreaId::NorwichStreet && world.nearMachineShop(player)) return BossId::LatticeBantam;
+  if(world.area==AreaId::WorcesterCommon && world.nearElmPark(player)) return BossId::BlizzardBroody;
+  if(world.area==AreaId::QuinsigamondLake && world.nearOrchard(player)) return BossId::OrchardHen;
+  if(world.area==AreaId::SouthbridgeStreet && world.nearChimneyworks(player)) return BossId::ChimneyRooster;
+  if(world.area==AreaId::WorcesterCommon && world.nearBellTower(player)) return BossId::Bellringer;
+  if(world.area==AreaId::KelleySquare && world.nearLibraryStacks(player)) return BossId::ArchivistChick;
+  if(world.area==AreaId::Market && world.nearTradingFloor(player)) return BossId::BrothBroker;
+  if(world.area==AreaId::PortlandStreet && world.nearLanternHouse(player)) return BossId::LanternFowl;
+  if(world.area==AreaId::WorcesterCommon && world.nearGlassGarden(player)) return BossId::Glassbeak;
+  if(world.area==AreaId::KelleySquare && world.nearPorkHouse(player)) return BossId::ChashuEmperor;
+  if(world.area==AreaId::Canal && world.nearBrothLab(player)) return BossId::TonkotsuTitan;
+  if(world.area==AreaId::WorcesterCommon && world.nearTruffleHouse(player)) return BossId::TruffleTyrant;
+  if(world.area==AreaId::Market && world.nearGoldenRematch(player)) return BossId::GoldenChicken;
+  return BossId::Count;
+ }
+ // Day 3 G11: one prompt line per present player standing at a
+ // challengeable boss trigger, for the top of the guide. "Press Confirm"
+ // (not "Cross") so GameActivity's replace() renders the player's actual
+ // Confirm binding, per the G7 fix. A defeated regional gets NO prompt:
+ // there is no rematch path for regionals (every regional branch is
+ // !defeated-guarded), so prompting "challenge it again" would lie; the
+ // guide's "quiet now" line and the green floor disc carry the beaten
+ // state instead. The Golden rematch DOES stay open after defeat (its
+ // routing branch has no defeated check), so it prompts "again" whenever
+ // it is available. Same per-player prefix style as gatePromptLines.
+ std::string bossPromptLines(unsigned presence) const {
+  std::string out;
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) {
+   const auto spot=bossSpotAt(i);
+   if(spot==BossId::Count) continue;
+   std::string line;
+   if(spot==BossId::GoldenChicken) {
+    if(!goldenRematchAvailable(bossProgress)) continue;
+    line="Press Confirm to challenge the Golden Chicken again.";
+   } else {
+    if(bossProgress.bosses[static_cast<std::size_t>(spot)].defeated) continue;
+    line=std::string("Press Confirm to challenge the ")+bossShortName(spot)+".";
+   }
+   if(!out.empty()) out+="\n";
+   out+=playerLabel(i)+": "+line;
+  }
+  return out;
+ }
+ // Day 3 G9/G10: the first-time teaching lines for the top of the guide.
+ // Each shows until its condition clears this session, then never again
+ // this session: the scooter line until a player first mounts, the map
+ // line until the map is first opened. "Press Map" renders through the
+ // same GameActivity replace() as "Press Confirm" (controller binding,
+ // or WORLD MAP on touch). Session-local only: a Continue re-shows each
+ // hint once, until the condition clears again that session.
+ std::string hintLines() const {
+  std::string out;
+  if(!scooterMountedThisSession) out+="Tip: Dodge mounts your scooter (2x walking speed).";
+  if(!mapOpenedThisSession) { if(!out.empty()) out+="\n"; out+="Tip: Press Map to see the world map."; }
+  return out;
+ }
  std::string explorationGuideText(unsigned presence) const {
   const auto defeated=[this](BossId id) { return bossProgress.bosses[static_cast<std::size_t>(id)].defeated; };
   const auto guide=worldText(world,presence&15u,
@@ -406,8 +479,22 @@ struct Session {
   std::string head;
   const auto goal=explorationGoal();
   if(!goal.empty()) head=goal;
+  // Day 3 G11: the boss prompt sits before the gate prompt: bosses
+  // route before travel, so in the rare lens where a walker stands at
+  // both a boss trigger and a gate, the first prompt the player reads
+  // is the one the press will actually do. The gate prompt still names
+  // the destination below it; after the boss is beaten it becomes the
+  // press's effect.
+  const auto bosses=bossPromptLines(presence);
+  if(!bosses.empty()) { if(!head.empty()) head+="\n"; head+=bosses; }
   const auto gates=gatePromptLines(presence);
   if(!gates.empty()) { if(!head.empty()) head+="\n"; head+=gates; }
+  // Day 3 G9/G10: the first-time hints sit after the action prompts, so
+  // they never push the objective or a live prompt out of the first
+  // lines, and before the area detail, so a new player reads them
+  // without scrolling.
+  const auto hints=hintLines();
+  if(!hints.empty()) { if(!head.empty()) head+="\n"; head+=hints; }
   if(head.empty()) return guide;
   return head+"\n"+guide;
  }
@@ -441,6 +528,14 @@ struct Session {
  // The world map (M12-M14): transient, never saved. One player opens
  // it and owns it; only the owner's Map press (or Dodge) closes it.
  MapState map{};
+ // Day 3 G9/G10: session-local first-time hint state. Transient, never
+ // saved: the scooter hint shows until a player first mounts this
+ // session, the map hint until the map is first opened this session.
+ // A Continue starts a new session, so each hint can re-show once after
+ // a load. That is the documented cost of teaching without a new save
+ // record (save-format changes need Boss's word).
+ bool scooterMountedThisSession{};
+ bool mapOpenedThisSession{};
  // The Fourth Egg triggers when the chicken has arrived (entrance text
  // beat "SOMETHING GOLDEN DROPS IN", ticks 80-160) and raises its wing.
  static constexpr int kFourthEggTriggerTick=135;
@@ -1502,6 +1597,14 @@ struct Session {
  void step(const std::array<Input,4>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=15u;
+  // Day 3 G9/G10: sticky first-time hint observations, read before any
+  // early return: the map can be open in any branch (it is a HUD
+  // overlay, never a pause), and a scooter can only be riding after a
+  // world.step, so observing here catches both on the tick after the
+  // change. One tick of lag is invisible: the hint clears on the frame
+  // after the player mounts or opens the map.
+  if(map.open) mapOpenedThisSession=true;
+  for(const auto& s:world.scooters) if(s.riding) scooterMountedThisSession=true;
   if(genoScene.active) {
    if(genoScene.step(in,presence)) { progress.genoGreeted=true;progress.changed();world.requireRelease();meal.requireRelease();ambientTextTicks=0; }
    return;

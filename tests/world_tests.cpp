@@ -282,7 +282,11 @@ int main() {
  {
   Session s; s.world.enter(1);
   const auto market=s.explorationGuideText(1);
-  require(market==worldText(s.world,1),"a fresh session's guide is the default world text");
+  // Day 3 G9/G10: a fresh session prepends the first-time hints; with
+  // both hints cleared the guide is exactly the default world text again.
+  require(market==s.hintLines()+"\n"+worldText(s.world,1),"a fresh session's guide is the hints plus the default world text");
+  s.scooterMountedThisSession=true; s.mapOpenedThisSession=true;
+  require(s.explorationGuideText(1)==worldText(s.world,1),"with both hints cleared the guide is the default world text");
   require(market.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide names the area");
   require(market.find("East gate (right, cyan): Canal Ramen District")!=std::string::npos,"the guide names the east gate destination");
   require(market.find("Press Confirm to challenge it")!=std::string::npos,"the guide names Confirm for the Broker challenge");
@@ -449,6 +453,42 @@ int main() {
    require(og.find("AT GATE")<og.find("WALKING |"),"the gate prompt precedes the area detail");
    require(og.find("Press Confirm to travel to Canal Ramen District")!=std::string::npos,"the prompt names the objective's area as the gate destination");
   }
+  // --- Day 3 G11: the boss-spot table is pinned to the triggers. Every
+  // table position lies inside its own near* trigger, in the area the
+  // map names for that boss (the Golden rematch lives in the Market,
+  // which the map does not plot). Susano and Count have no spot.
+  {
+   const auto checkSpot=[&](BossId id,bool (DistrictWorld::*near)(unsigned) const,AreaId area) {
+    float x=0,z=0;
+    require(bossSpotPosition(id,x,z),"every boss spot has a table position");
+    require((id==BossId::GoldenChicken?AreaId::Market:bossMapArea(id))==area,"the spot sits in the area the map names for that boss");
+    DistrictWorld w; w.enter(1); w.area=area; w.refresh(1);
+    w.walkers[0]={x,z};
+    require((w.*near)(0),"the table position lies inside its own trigger");
+   };
+   checkSpot(BossId::KettleWarden,&DistrictWorld::nearPressureHouse,AreaId::Canal);
+   checkSpot(BossId::CensusHen,&DistrictWorld::nearLedgerOffice,AreaId::PortlandStreet);
+   checkSpot(BossId::Glassbeak,&DistrictWorld::nearGlassGarden,AreaId::WorcesterCommon);
+   checkSpot(BossId::RailConductor,&DistrictWorld::nearRailPlatform,AreaId::PortlandStreet);
+   checkSpot(BossId::BrineMatriarch,&DistrictWorld::nearLakeShallows,AreaId::QuinsigamondLake);
+   checkSpot(BossId::ChalkComb,&DistrictWorld::nearGeometryHall,AreaId::WorcesterCommon);
+   checkSpot(BossId::LatticeBantam,&DistrictWorld::nearMachineShop,AreaId::NorwichStreet);
+   checkSpot(BossId::BlizzardBroody,&DistrictWorld::nearElmPark,AreaId::WorcesterCommon);
+   checkSpot(BossId::OrchardHen,&DistrictWorld::nearOrchard,AreaId::QuinsigamondLake);
+   checkSpot(BossId::ChimneyRooster,&DistrictWorld::nearChimneyworks,AreaId::SouthbridgeStreet);
+   checkSpot(BossId::Bellringer,&DistrictWorld::nearBellTower,AreaId::WorcesterCommon);
+   checkSpot(BossId::ArchivistChick,&DistrictWorld::nearLibraryStacks,AreaId::KelleySquare);
+   checkSpot(BossId::BrothBroker,&DistrictWorld::nearTradingFloor,AreaId::Market);
+   checkSpot(BossId::LanternFowl,&DistrictWorld::nearLanternHouse,AreaId::PortlandStreet);
+   checkSpot(BossId::GoldenChicken,&DistrictWorld::nearGoldenRematch,AreaId::Market);
+   checkSpot(BossId::ChashuEmperor,&DistrictWorld::nearPorkHouse,AreaId::KelleySquare);
+   checkSpot(BossId::TonkotsuTitan,&DistrictWorld::nearBrothLab,AreaId::Canal);
+   checkSpot(BossId::TruffleTyrant,&DistrictWorld::nearTruffleHouse,AreaId::WorcesterCommon);
+   float x=0,z=0;
+   require(!bossSpotPosition(BossId::SusanoChicken,x,z),"Susano has no world trigger");
+   require(!bossSpotPosition(BossId::Count,x,z),"Count has no spot");
+   require(bossShortName(BossId::KettleWarden)=="Kettle Warden" && bossShortName(BossId::GoldenChicken)=="Golden Chicken" && bossShortName(BossId::Count).empty(),"the short name strips the leading The");
+  }
   // --- Day 3 G3: the persistent objective line. explorationGoal() is the
   // single derivation the guide's first line, the pause menu, and the
   // map's default destination all read, so the three surfaces cannot
@@ -461,7 +501,9 @@ int main() {
    Session f; f.world.enter(1);
    require(f.explorationGoal().empty(),"a fresh game has no objective: the opening guides the player");
    require(f.objectiveArea()==AreaId::Count && f.mapDestinationEffective()==AreaId::Count,"a fresh game plots no default destination");
-   require(f.explorationGuideText(1)==worldText(f.world,1),"with no objective the guide is exactly the world text");
+   // Day 3 G9/G10: with no objective the guide is the first-time hints
+   // plus the world text; the hints are the only prepend.
+   require(f.explorationGuideText(1)==f.hintLines()+"\n"+worldText(f.world,1),"with no objective the guide is the hints plus the world text");
    // Victory, no seals: the first seal is the Kettle Warden, east of the Market.
    Session v; v.world.enter(1); v.progress.openingVictory=true;
    const auto first=v.explorationGoal();

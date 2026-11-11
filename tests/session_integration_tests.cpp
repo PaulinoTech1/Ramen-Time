@@ -981,5 +981,128 @@ int main() {
   require(m.world.area==AreaId::SouthbridgeStreet && m.missInterior.ordering,"no travel happens while the ordering menu is open");
   require(m.ambientText.find("Portland Street")==std::string::npos,"no banner fires while a modal is open");
  }
+ // --- Day 3 G9/G10: first-time scooter and map hints. Each shows until
+ // its condition clears this session, then never again this session. ---
+ {
+  Session s; exploreIn(s,AreaId::Market,1);
+  // Fresh session: both hints show in the guide.
+  const auto fresh=s.explorationGuideText(1);
+  require(fresh.find("Tip: Dodge mounts your scooter (2x walking speed).")!=std::string::npos,"a fresh session hints the scooter");
+  require(fresh.find("Tip: Press Map to see the world map.")!=std::string::npos,"a fresh session hints the map");
+  // Mount the scooter (dodge edge after release ticks): the scooter
+  // hint clears on the next tick, the map hint stays.
+  for(int t=0;t<25;t++) { auto i0=idle(); s.step(i0,1); }
+  auto mount=idle(); mount[0].dodge=true; s.step(mount,1);
+  require(s.world.scooters[0].riding,"dodge mounts the scooter");
+  s.step(idle(),1);
+  require(s.scooterMountedThisSession,"mounting is observed the next tick");
+  const auto mounted=s.explorationGuideText(1);
+  require(mounted.find("Tip: Dodge mounts your scooter")==std::string::npos,"the scooter hint clears after the first mount");
+  require(mounted.find("Tip: Press Map to see the world map.")!=std::string::npos,"the map hint stays until the map opens");
+  // Open the map: the map hint clears and stays cleared.
+  require(toggleMap(s.map,0),"the map opens");
+  s.step(idle(),1);
+  require(s.mapOpenedThisSession,"opening the map is observed the next tick");
+  require(toggleMap(s.map,0),"the map closes again");
+  s.step(idle(),1);
+  const auto mapped=s.explorationGuideText(1);
+  require(mapped.find("Tip: Press Map")==std::string::npos,"the map hint clears after the first open");
+  require(mapped.find("Tip: Dodge")==std::string::npos,"neither hint returns once cleared");
+  // Dismounting does not bring the scooter hint back: the lesson is learned.
+  auto dismount=idle(); dismount[0].dodge=true; s.step(dismount,1);
+  s.step(idle(),1);
+  require(!s.world.scooters[0].riding,"dodge dismounts the scooter");
+  require(s.explorationGuideText(1).find("Tip: Dodge")==std::string::npos,"dismounting does not re-show the scooter hint");
+  // A Continue starts a new session, so both hints can re-show once:
+  // the limitation of teaching without a new save record.
+  const auto saved=saveWorld(s.world);
+  Session r; exploreIn(r,AreaId::Market,1);
+  require(r.restoreWorldState(saved),"the Market record restores into a fresh session");
+  require(r.explorationGuideText(1).find("Tip: Dodge mounts your scooter")!=std::string::npos && r.explorationGuideText(1).find("Tip: Press Map to see the world map.")!=std::string::npos,"a fresh session after a load hints again until first mount and first map open");
+  // The guide footer names the map persistently, even after the hint clears.
+  require(mapped.find("Press Map to see the world map (no fast travel; walk or scooter).")!=std::string::npos,"the guide footer keeps naming the map after the hint clears");
+ }
+ // --- Day 3 G11: boss-spot prompts. The prompt names the boss a press
+ // would actually challenge, in routing order; a defeated regional gets
+ // no prompt (no rematch path); the Golden rematch prompts "again". ---
+ {
+  // bossSpotAt: the spot under the walker, and the prompt in the guide.
+  Session s; exploreIn(s,AreaId::Canal,1);
+  s.world.walkers[0]={5.f,-2.f}; // pressure house
+  require(s.bossSpotAt(0)==BossId::KettleWarden,"the pressure house spot is the Kettle Warden");
+  require(s.explorationGuideText(1).find("P1 (June): Press Confirm to challenge the Kettle Warden.")!=std::string::npos,"the guide prompts the Kettle Warden at the trigger");
+  // Boundary: radius 2 counts, 2.01 does not.
+  s.world.walkers[0]={7.f,-2.f};
+  require(s.bossSpotAt(0)==BossId::KettleWarden,"the trigger boundary counts as inside");
+  s.world.walkers[0]={7.01f,-2.f};
+  require(s.bossSpotAt(0)==BossId::Count,"one step outside the trigger clears the spot");
+  require(s.explorationGuideText(1).find("challenge the Kettle Warden.")==std::string::npos,"the prompt clears outside the trigger");
+  // A defeated regional gets no prompt; the guide's "quiet now" line stays.
+  s.world.walkers[0]={5.f,-2.f};
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
+  require(s.bossSpotAt(0)==BossId::KettleWarden,"a defeated boss is still the spot");
+  require(s.explorationGuideText(1).find("Press Confirm to challenge the Kettle Warden.")==std::string::npos,"a defeated regional gets no challenge prompt");
+  require(s.explorationGuideText(1).find("quiet now. The Kettle Warden is beaten")!=std::string::npos,"a defeated regional still shows its quiet line");
+  // The press still works while undefeated: interact at the trigger starts the fight.
+  Session f; exploreIn(f,AreaId::Canal,1);
+  for(int t=0;t<25;t++) { auto i0=idle(); f.step(i0,1); }
+  f.world.walkers[0]={5.f,-2.f};
+  auto go=idle(); go[0].interact=true; f.step(go,1);
+  require(f.regionalActive(),"interact at the prompted trigger starts the Kettle Warden fight");
+  // Overlap, routing order: the Bell Tower and the Truffle House triggers
+  // overlap; the Bellringer routes first, so it wins the prompt.
+  Session o; exploreIn(o,AreaId::WorcesterCommon,1);
+  o.world.walkers[0]={-4.5f,3.25f}; // inside both discs
+  require(o.bossSpotAt(0)==BossId::Bellringer,"the overlapping Bell Tower wins over the Truffle House");
+  require(o.explorationGuideText(1).find("challenge the Bellringer.")!=std::string::npos && o.explorationGuideText(1).find("challenge the Truffle Tyrant.")==std::string::npos,"the prompt names the boss the press would challenge");
+  // Overlap, boundary point: the Ledger Office and the Lantern House discs
+  // touch at (-5,0); the Census Hen routes first.
+  Session l; exploreIn(l,AreaId::PortlandStreet,1);
+  l.world.walkers[0]={-5.f,0.f};
+  require(l.bossSpotAt(0)==BossId::CensusHen,"the shared boundary point belongs to the Census Hen");
+  // The Rail Conductor keeps the routing's gate guard: at the platform
+  // edge inside the east gate trigger, the press travels, so no boss prompt.
+  Session r; exploreIn(r,AreaId::PortlandStreet,1);
+  r.world.walkers[0]={5.9f,0.5f}; // inside the platform disc and the east gate trigger
+  require(r.bossSpotAt(0)==BossId::Count,"the rail platform edge inside a gate is no boss spot");
+  r.world.walkers[0]={5.f,2.f}; // the platform centre, clear of the gate
+  require(r.bossSpotAt(0)==BossId::RailConductor,"the platform centre is the Rail Conductor");
+  // The Common south gate sits inside the geometry hall trigger: a press
+  // there challenges the Chalk Comb (bosses route before travel), so the
+  // boss prompt precedes the gate prompt.
+  Session g; exploreIn(g,AreaId::WorcesterCommon,1);
+  g.world.walkers[0]={0.f,3.8f}; // the south gate, inside the geometry hall disc
+  require(g.bossSpotAt(0)==BossId::ChalkComb,"the south gate stands inside the geometry hall trigger");
+  const auto gg=g.explorationGuideText(1);
+  require(gg.find("challenge the Chalk Comb.")<gg.find("AT GATE"),"the boss prompt precedes the gate prompt in the overlap");
+  require(gg.find("AT GATE - Press Confirm to travel to Kelley Square")!=std::string::npos,"the gate prompt still names the destination below the boss prompt");
+  // Two present players at one trigger get one line each; a player
+  // outside presence gets no line.
+  Session p; exploreIn(p,AreaId::Canal,3);
+  p.world.walkers[0]={5.f,-2.f}; p.world.walkers[1]={5.f,-2.f};
+  const auto two=p.explorationGuideText(3);
+  require(two.find("P1 (June): Press Confirm to challenge the Kettle Warden.")!=std::string::npos && two.find("P2 (Theo): Press Confirm to challenge the Kettle Warden.")!=std::string::npos,"two present players at one trigger get one line each");
+  require(p.explorationGuideText(1).find("P1 (June): Press Confirm to challenge the Kettle Warden.")!=std::string::npos && p.explorationGuideText(1).find("P2 (Theo): Press Confirm to challenge the Kettle Warden.")==std::string::npos,"a player outside presence gets no boss line");
+  // The Golden rematch: no prompt before all fourteen seals, "again" after.
+  Session m; exploreIn(m,AreaId::Market,1);
+  m.world.walkers[0]={-5.f,-2.f}; // the rematch spot
+  require(m.bossSpotAt(0)==BossId::GoldenChicken,"the rematch spot is the Golden Chicken");
+  require(m.explorationGuideText(1).find("challenge the Golden Chicken again.")==std::string::npos,"no rematch prompt before all fourteen seals");
+  for(int b=0;b<14;b++) m.bossProgress.bosses[static_cast<std::size_t>(b)].defeated=true;
+  require(m.explorationGuideText(1).find("P1 (June): Press Confirm to challenge the Golden Chicken again.")!=std::string::npos,"the rematch prompts again once all fourteen seals are collected");
+  // The prompt is display-only: with a modal open, an interact press at
+  // a boss trigger starts no fight and the modal stays open.
+  Session d; exploreIn(d,AreaId::SouthbridgeStreet,15);
+  d.world.walkers[0]={-5.f,-2.f};
+  d.step(idle(),15);
+  d.missRamen.sequenceComplete=true; d.missRamen.interactionsThisVisit=5;
+  d.missInterior.sequenceComplete=true; d.missInterior.interactionsThisVisit=5;
+  auto open=idle(); open[0].interact=true; d.step(open,15);
+  require(d.missInterior.ordering,"the Miss Ramen menu opens for the modal check");
+  d.world.area=AreaId::Canal; d.world.refresh(15);
+  d.world.walkers[0]={5.f,-2.f}; // the pressure house, modal still open
+  auto dgo=idle(); dgo[0].interact=true; d.step(dgo,15);
+  require(d.missInterior.ordering && !d.regionalActive(),"no fight starts while a modal is open");
+ }
  std::cout<<"session_integration checks="<<checks<<" PASS\n"; return 0;
 }

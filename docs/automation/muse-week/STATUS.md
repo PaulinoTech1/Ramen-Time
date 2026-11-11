@@ -80,3 +80,9 @@ See BLOCKERS.md.
 - Commit b683e604 (8 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422, EXIT_CODE=0.
 - G4: Technocopia entry WIRED (not removed). Entry stoop (2,-4.5), lobby exit (-5,0), elevator (5,0); session interact routing for entry/exit/elevator. No Java/native.cpp changes needed; no save-format change (RTWORLD 6 + RTTECHNO 1 already persist it). session_integration 262 to 289.
 - New main HEAD: b683e604. G5+G6 (transition banner + gate labels/prompts) dispatched next.
+
+## 2026-11-11 ~16:17 EST — Day 3 task 10 Phase 6 (G5+G6) PUSHED to main
+- Commit 2a005b6e (7 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422, EXIT_CODE=0 (final log after the ordering test).
+- G5: arrival banner on the transient-text path (area name + objective-or-arrival line, 4 s, once per travel). G6: gate prompt "Press Confirm to travel to <destination>." + enlarged gates with live occupied-gate highlight. No arrival sound (no suitable Feedback.Event) and no 3D text sign (no text-in-GL path); both documented. No Java change needed.
+- native.cpp gate drawing NOT host-verified; needs Android build + device check.
+- New main HEAD: 2a005b6e. Phase 7 (G8+G9+G10-remainder+G11) dispatched next. Task 10 then complete except G12 (already known: June talk + Miss Ramen 3D interior, separate tasks).

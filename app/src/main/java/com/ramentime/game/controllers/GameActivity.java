@@ -580,7 +580,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(paused) {
    String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
-   text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu)+"\n\nD-pad: choose. "+"Press "+buttonLabel(controllers.buttons.get("Confirm"))+" to select\n"+buttonLabel(controllers.buttons.get("Dodge"))+": back";
+   text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu)+"\n\nD-pad: choose. "+"Press "+buttonLabel(controllers.buttons.get("Confirm"))+" to select\n"+buttonLabel(controllers.buttons.get("Dodge"))+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
   }
   if(qtePrompt!=null && paused)qtePrompt.setVisibility(View.GONE);
   if(!paused && mapOpen()) {hudScroll.setVisibility(View.VISIBLE);text=text+"\n"+mapText();}
@@ -1031,7 +1031,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   else if(!inFortune && inWorld && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
-   final String worldContent=worldText(mask).replace("Press Confirm","Press "+buttonLabel(controllers.buttons.get("Confirm")));
+   // Day 3 G10: "Press Map" renders through the same replace() as
+   // "Press Confirm". Touch-only players (no controller assigned) get
+   // the WORLD MAP button instead of a controller keycode.
+   boolean noController=true; for(int id:controllers.assignments.devices) noController&=id<0;
+   final String worldContent=worldText(mask).replace("Press Confirm","Press "+buttonLabel(controllers.buttons.get("Confirm"))).replace("Press Map",noController?"Tap WORLD MAP":"Press "+buttonLabel(controllers.buttons.get("Map")));
    genoSceneShown=worldContent.startsWith("GENO'S LESSON");
    final String label=worldContent;
    runOnUiThread(()->{ boolean changed=!worldContent.equals(lastWorldContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } } lastWorldContent=worldContent; });

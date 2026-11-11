@@ -538,6 +538,27 @@ void drawDistrict(unsigned presence) {
         (ramen::convergenceAvailable(session.bossProgress, session.domain) ||
          session.convergence.complete))
       drawModel(ramen::buildCommonConvergenceDisc(true));
+    // Day 3 G11: boss-spot floor discs. One flat disc at each trigger
+    // centre in the current area: red while the boss can be challenged,
+    // green once beaten (the map's challenge/beaten colours, so the two
+    // surfaces agree). The Golden rematch disc shows only while the
+    // rematch is available and stays red: the rematch can always be
+    // fought again. Positions come from bossSpotPosition, the same
+    // constants the near* triggers use. No discovery gate: the guide
+    // already names every spot, so the disc follows the guide, not the
+    // map (the map keeps its own discovery gate). One box per spot per
+    // frame, same plate height as the gate plates. NOT host-compiled:
+    // NEEDS ANDROID BUILD + DEVICE CHECK.
+    for (int bidx = 0; bidx < ramen::kBossCount; bidx++) {
+      const auto bid = static_cast<ramen::BossId>(bidx);
+      const auto spotArea = bid == ramen::BossId::GoldenChicken ? ramen::AreaId::Market : ramen::bossMapArea(bid);
+      if (spotArea != world.area) continue;
+      float sx = 0, sz = 0;
+      if (!ramen::bossSpotPosition(bid, sx, sz)) continue;
+      if (bid == ramen::BossId::GoldenChicken && !ramen::goldenRematchAvailable(session.bossProgress)) continue;
+      const bool beaten = bid != ramen::BossId::GoldenChicken && session.bossProgress.bosses[static_cast<std::size_t>(bidx)].defeated;
+      box(sx, .025f, sz, 1.2f, .025f, 1.2f, beaten ? .3f : .9f, beaten ? .9f : .17f, .3f);
+    }
     // People who live in this district. The same porter is not copied onto every street.
     // Every NPC is an articulated model (npc_models.h) at the playable
     // character's detail level, not a flat box figure: tapered torso,

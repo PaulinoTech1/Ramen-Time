@@ -78,7 +78,7 @@ inline std::string progressText(const CampaignProgress& p,const Restaurant& meal
  if(!p.shopOpen) {
   if(p.result==RunResult::Victory) text+=p.openingVictory&&p.kind==RunKind::Opening?"SECRET OPENING VICTORY | You won. Your victory is saved.\n":"VICTORY RECORDED | The chicken leaves.\n";
   else if(p.result==RunResult::Defeat) text+="DEFEAT RECORDED | Progress is kept. Eat and equip soy before a rematch.\n";
-  if(p.result!=RunResult::Active) text+="Cross: retry | Square: ramen counter | Triangle: explore\n";
+  if(p.result!=RunResult::Active) text+="Cross: retry | Square: ramen counter | L2: explore\n";
  }
  return text;
 }

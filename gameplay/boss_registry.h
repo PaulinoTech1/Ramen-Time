@@ -70,6 +70,16 @@ inline const BossDef* bossDef(BossId id) {
  if(i<0 || i>=kBossCount) return nullptr;
  return &kBossDefs[static_cast<std::size_t>(i)];
 }
+// Day 3 G11: the display name without its leading "The " ("The Kettle
+// Warden" -> "Kettle Warden"), for sentences that supply their own
+// article ("challenge the Kettle Warden"). Every registry name starts
+// with "The "; a name without the prefix, or an unknown id, is returned
+// unchanged (or empty for an unknown id).
+inline std::string bossShortName(BossId id) {
+ const auto* d=bossDef(id);
+ const std::string n=d&&d->displayName?d->displayName:"";
+ return n.rfind("The ",0)==0?n.substr(4):n;
+}
 inline const BossDef* bossDefByIdStr(const std::string& idStr) {
  for(const auto& def:kBossDefs) if(idStr==def.idStr) return &def;
  return nullptr;

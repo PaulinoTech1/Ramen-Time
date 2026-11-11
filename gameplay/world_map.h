@@ -117,6 +117,37 @@ inline AreaId bossMapArea(BossId id) {
   default: return AreaId::Count;
  }
 }
+// Day 3 G11: the trigger centre for a boss spot, for the 3D floor disc
+// and for the host tests that pin the disc to the trigger. One entry per
+// boss with a world trigger: the seventeen regional fight spots plus the
+// Golden Chicken rematch spot in the Market. The Susano Chicken has no
+// world trigger (hidden arena) and returns false, as does Count. The
+// positions are the same k* constants the near* trigger checks in
+// DistrictWorld use, so the disc and the trigger cannot drift apart;
+// the tests assert every table position lies inside its own trigger.
+inline bool bossSpotPosition(BossId id,float& x,float& z) {
+ switch(id) {
+  case BossId::KettleWarden: x=kPressureHouseX; z=kPressureHouseZ; return true;
+  case BossId::CensusHen: x=kLedgerOfficeX; z=kLedgerOfficeZ; return true;
+  case BossId::Glassbeak: x=kGlassGardenX; z=kGlassGardenZ; return true;
+  case BossId::RailConductor: x=kRailPlatformX; z=kRailPlatformZ; return true;
+  case BossId::BrineMatriarch: x=kLakeShallowsX; z=kLakeShallowsZ; return true;
+  case BossId::ChalkComb: x=kGeometryHallX; z=kGeometryHallZ; return true;
+  case BossId::LatticeBantam: x=kMachineShopX; z=kMachineShopZ; return true;
+  case BossId::BlizzardBroody: x=kElmParkX; z=kElmParkZ; return true;
+  case BossId::OrchardHen: x=kOrchardX; z=kOrchardZ; return true;
+  case BossId::ChimneyRooster: x=kChimneyworksX; z=kChimneyworksZ; return true;
+  case BossId::Bellringer: x=kBellTowerX; z=kBellTowerZ; return true;
+  case BossId::ArchivistChick: x=kLibraryStacksX; z=kLibraryStacksZ; return true;
+  case BossId::BrothBroker: x=kTradingFloorX; z=kTradingFloorZ; return true;
+  case BossId::LanternFowl: x=kLanternHouseX; z=kLanternHouseZ; return true;
+  case BossId::GoldenChicken: x=kGoldenRematchX; z=kGoldenRematchZ; return true;
+  case BossId::ChashuEmperor: x=kPorkHouseX; z=kPorkHouseZ; return true;
+  case BossId::TonkotsuTitan: x=kBrothLabX; z=kBrothLabZ; return true;
+  case BossId::TruffleTyrant: x=kTruffleHouseX; z=kTruffleHouseZ; return true;
+  default: return false;
+ }
+}
 // The text map (M12): the areas west-to-east, the player's current area,
 // the boss markers per area (a boss shows as its name once discovered,
 // as "???" before, and as "beaten" once defeated), and the route to the
