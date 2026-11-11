@@ -69,3 +69,9 @@ See BLOCKERS.md.
 - Push retry: the first push attempt died in a service restart before the ref updated (GitHub main stayed dcd6f344, build/ stayed parked). Verified state, retried, landed 887ef88b. No partial commit.
 - GameActivity.java changes NOT host-verified; need Android build + device check.
 - New main HEAD: 887ef88b. G3 (persistent objective line) dispatched next.
+
+## 2026-11-11 ~15:14 EST — Day 3 task 10 Phase 4 (G3) PUSHED to main
+- Commit a2696af4 (10 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422, EXIT_CODE=0.
+- G3: ObjectivePhase state machine (None, Recovery, NextSeal, GoldenRematch, DomainCharge, Convergence, SusanoGate, Complete) as the single derivation; guide first line, pause menu, and map default destination cannot disagree. QuestDef display-only hint (24 entries); save format NOT touched (journal round-trip test). Map default destination with manual-pick-wins; route keeps the visited-only rule.
+- native.cpp + GameActivity.java changes NOT host-verified; need Android build + device check.
+- New main HEAD: a2696af4. G4 (Technocopia entry) dispatched next.

@@ -133,6 +133,19 @@ int main() {
   w.walkers[0]={-5.f,2.f}; require(w.nearLedgerOffice(0),"nearLedgerOffice fires at (-5,2)");
   w.walkers[0]={-5.f,-2.f}; require(w.nearLanternHouse(0),"nearLanternHouse fires at (-5,-2)");
   w.walkers[0]={0.f,0.f}; require(!w.nearUnionStation(0) && !w.nearRailPlatform(0) && !w.nearLedgerOffice(0) && !w.nearLanternHouse(0),"no Portland trigger fires from the street centre");
+  // Technocopia (Day 3 G4): the entry trigger stays centred on the
+  // doorway stoop, clear of every other Portland trigger.
+  require(kTechnocopiaEntranceX==kPortlandEntranceX && kTechnocopiaEntranceZ==-4.5f,"the Technocopia entry trigger stays centred on the doorway stoop");
+  require(kTechnocopiaLobbyExitX==-5.f && kTechnocopiaLobbyExitZ==0.f,"the lobby exit stays at (-5,0)");
+  require(kTechnocopiaElevatorX==5.f && kTechnocopiaElevatorZ==0.f,"the elevator stays at (5,0) on both floors");
+  w.walkers[0]={2.f,-3.8f}; require(w.nearTechnocopiaEntrance(0) && !w.nearUnionStation(0),"nearTechnocopiaEntrance fires in front of the doorway");
+  w.walkers[0]={2.f,-2.f}; require(!w.nearTechnocopiaEntrance(0),"nearTechnocopiaEntrance does not fire at the Salisbury marker");
+  w.area=AreaId::TechnocopiaLobby;
+  w.walkers[0]={-5.f,0.f}; require(w.nearTechnocopiaExit(0) && !w.nearTechnocopiaElevator(0),"nearTechnocopiaExit fires on the lobby's west side");
+  w.walkers[0]={5.f,0.f}; require(w.nearTechnocopiaElevator(0) && !w.nearTechnocopiaExit(0),"nearTechnocopiaElevator fires on the lobby's east side");
+  w.area=AreaId::TechnocopiaResearch;
+  w.walkers[0]={5.f,0.f}; require(w.nearTechnocopiaElevator(0),"nearTechnocopiaElevator fires on floor 6");
+  w.area=AreaId::PortlandStreet;
  }
  // --- Clearances: no prop inside a radius-2 trigger, none within 0.3 of a gate plate ---
  {
@@ -152,6 +165,14 @@ int main() {
     const float d=rectRectDist(f.x,f.z,f.hx,f.hz,g[0],g[1],g[2],g[3]);
     require(d>=0.3f,"no prop footprint sits within 0.3 of a gate plate");
    }
+  }
+  // The Technocopia entry trigger (2,-4.5) is deliberately NOT in the
+  // list above: its own building facade, stoop, and the flat north
+  // sidewalk sit at the centre. No other footprint may come within 2.
+  for(const auto& f:kPortlandPropFootprints) {
+   if(std::strcmp(f.name,"printers facade")==0 || std::strcmp(f.name,"technocopia entrance stoop")==0 || std::strcmp(f.name,"north sidewalk")==0) continue;
+   const float d=pointRectDist(2.f,-4.5f,f.x,f.z,f.hx,f.hz);
+   require(d>2.f,"no prop other than the facade, the stoop, and the flat sidewalk sits inside the Technocopia entry trigger");
   }
   // The footprint list covers the built scene: every dressing and
   // facade part lies inside one listed rect.

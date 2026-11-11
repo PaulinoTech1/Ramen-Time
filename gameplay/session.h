@@ -1857,6 +1857,49 @@ struct Session {
       world.requireRelease(); return;
      }
     }
+    // Technocopia (Day 3 G4): the makerspace at 44 Portland Street is
+    // advertised in worldText and routed by the map, but no production
+    // code called enterTechnocopiaLobby / takeElevator / exitTechnocopia,
+    // so the door never opened. The entry trigger is the stoop at the
+    // Printers Building glass doorway (2,-4.5); the Salisbury Mansion
+    // marker (2,-2) sits 2.50 away, Union Station (5,-2) 3.91, the east
+    // gate (6.5,0) 6.36, so no landmark, plaque, or gate conflict exists
+    // and no gate guard is needed. The entry routes before the Union
+    // Station examine: the two radius-2 discs overlap in a small lens
+    // around (3.5,-3.25), and a player on the north sidewalk in front of
+    // the glass door is entering, not examining the station; the station
+    // stays examinable from its own spot at (5,-2), outside the entry
+    // disc. The lobby exit (left, -5,0) and elevator (right, 5,0) are
+    // 10 apart, so they never overlap; the floor 6 elevator shares the
+    // (5,0) trigger. Entry spawns the party at x = -5, inside the exit
+    // trigger, and the elevator spawns at x = 5, inside the elevator
+    // trigger; requireRelease() makes the entering press unable to fire
+    // the exit or elevator, so a second deliberate press is needed to
+    // turn straight around. The pH and ratio mini-games have no interact
+    // trigger (their quests advance through dialogue), so no station
+    // branch shadows the elevator. Every entry has a working exit: the
+    // lobby exits to Portland Street, floor 6 returns by elevator.
+    if(world.area==AreaId::PortlandStreet && world.nearTechnocopiaEntrance(i)) {
+     if(world.enterTechnocopiaLobby(presence)) {
+      ambientText="You step into the Technocopia lobby. Reception, a directory, and the elevator to floor 6.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.area==AreaId::TechnocopiaLobby && world.nearTechnocopiaExit(i)) {
+     if(world.exitTechnocopia(presence)) {
+      ambientText="You step back out onto Portland Street.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    if(world.inTechnocopia() && world.nearTechnocopiaElevator(i)) {
+     if(world.takeElevator(presence)) {
+      ambientText=world.area==AreaId::TechnocopiaResearch?"The elevator rises to floor 6. Benches, instruments, and the smell of hot broth.":"The elevator returns to the lobby.";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
     // Union Station (Historical Worcester M10): Square on Portland
     // Street's east side north examines the 1911 station, one verified
     // fact per press. The Census Hen routes first; the Salisbury

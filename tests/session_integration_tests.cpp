@@ -128,6 +128,94 @@ int main() {
   require(s.missInterior.interactionsThisVisit==2,"a second interior press continues the sequence");
   require(s.ambientText.find("#812")!=std::string::npos,"the second interior beat names the house bowl #812");
  }
+ // --- Technocopia entry, elevator, and exit (Day 3 G4) ---
+ {
+  Session s; exploreIn(s,AreaId::PortlandStreet);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  s.world.walkers[0].x=2.f; s.world.walkers[0].z=-3.8f; // in front of the glass doorway
+  auto enter=idle(); enter[0].interact=true; s.step(enter,15);
+  require(s.world.area==AreaId::TechnocopiaLobby,"pressing Confirm at the doorway enters the lobby");
+  require(s.world.walkers[0].x==-5.f,"entry spawns the party on the lobby's west side");
+  require(s.ambientText.find("lobby")!=std::string::npos,"entry names the lobby");
+  require(validWorld(s.world),"the world stays valid after entry");
+  // The entry spawns the party inside the exit trigger; the entering
+  // press cannot fire the exit (requireRelease), so a second deliberate
+  // press is the way back out.
+  s.step(idle(),15);
+  auto back=idle(); back[0].interact=true; s.step(back,15);
+  require(s.world.area==AreaId::PortlandStreet,"a second press at the spawn exits to Portland Street");
+  require(s.world.walkers[0].x==5.f,"the exit spawns the party on Portland Street's east side");
+  // Fire alone does not enter: the doorway is an interact (Confirm) spot.
+  s.world.walkers[0].x=2.f; s.world.walkers[0].z=-3.8f;
+  s.step(idle(),15);
+  auto fire=idle(); fire[0].fire=true; s.step(fire,15);
+  require(s.world.area==AreaId::PortlandStreet,"fire at the doorway does not enter");
+  // An open modal consumes the press: the builder open means step()
+  // never reaches the exploring branch, so no entry.
+  s.builder.open=true; s.builder.section[0]=2; s.builder.cursor[0]=1;
+  auto blocked=idle(); blocked[0].interact=true; s.step(blocked,15);
+  require(s.world.area==AreaId::PortlandStreet,"an open modal blocks entry");
+  s.builder.open=false;
+  s.step(idle(),15);
+  // Re-enter, then ride the elevator up and down, one press per floor.
+  auto enter2=idle(); enter2[0].interact=true; s.step(enter2,15);
+  require(s.world.area==AreaId::TechnocopiaLobby,"re-entry works");
+  s.world.walkers[0].x=5.f; s.world.walkers[0].z=0.f; // the elevator, right side
+  s.step(idle(),15);
+  auto up=idle(); up[0].interact=true; s.step(up,15);
+  require(s.world.area==AreaId::TechnocopiaResearch,"the elevator rises to floor 6");
+  require(s.world.walkers[0].x==5.f,"the elevator spawns the party on the east side");
+  s.step(idle(),15);
+  require(s.technocopia.discovered,"reaching floor 6 discovers Technocopia");
+  // Save and reload on floor 6, then ride down and exit: no trap.
+  // A restore calls requireRelease, so one idle step clears the hold
+  // before the next press, exactly as after entering an area.
+  const auto saved6=saveWorld(s.world);
+  require(s.restoreWorldState(saved6) && s.world.area==AreaId::TechnocopiaResearch,"a save on floor 6 restores");
+  s.step(idle(),15);
+  auto down=idle(); down[0].interact=true; s.step(down,15);
+  require(s.world.area==AreaId::TechnocopiaLobby,"the elevator returns to the lobby");
+  const auto savedLobby=saveWorld(s.world);
+  require(s.restoreWorldState(savedLobby) && s.world.area==AreaId::TechnocopiaLobby,"a save in the lobby restores");
+  s.step(idle(),15);
+  // A disconnected player does not block the elevator: player 0 rides,
+  // the whole party moves.
+  s.world.walkers[0].x=5.f; s.world.walkers[0].z=0.f;
+  s.step(idle(),15);
+  auto up2=idle(); up2[1].connected=false; up2[0].interact=true; s.step(up2,15);
+  require(s.world.area==AreaId::TechnocopiaResearch,"a disconnect mid-elevator does not strand the party");
+  require(s.world.walkers[1].x==5.f,"the disconnected player's walker still rides the elevator");
+  // Repeated rides toggle floors cleanly, with the world valid throughout.
+  for(int cycle=0;cycle<3;cycle++) {
+   s.world.walkers[0].x=5.f; s.world.walkers[0].z=0.f;
+   s.step(idle(),15);
+   auto ride=idle(); ride[0].interact=true; s.step(ride,15);
+   require(s.world.area==(cycle%2==0?AreaId::TechnocopiaLobby:AreaId::TechnocopiaResearch),"the elevator toggles floors on repeated rides");
+   require(validWorld(s.world),"the world stays valid across repeated elevator rides");
+  }
+ }
+ // --- Technocopia routing precedence (Day 3 G4) ---
+ {
+  Session s; exploreIn(s,AreaId::PortlandStreet);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  // The Salisbury Mansion marker reads from its own spot: standing at
+  // (2,-2) is outside the entry disc (2.50 away), so the plaque wins.
+  s.world.walkers[0].x=2.f; s.world.walkers[0].z=-2.f;
+  auto read=idle(); read[0].interact=true; s.step(read,15);
+  require(s.world.area==AreaId::PortlandStreet,"reading the Salisbury marker does not enter Technocopia");
+  require(s.ambientText.find("Salisbury")!=std::string::npos,"the marker press reads the mansion plaque");
+  // In the overlap lens with Union Station (3.5,-3.25), entry routes
+  // before the examine: the player on the north sidewalk is entering.
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  s.world.walkers[0].x=3.5f; s.world.walkers[0].z=-3.25f;
+  auto lens=idle(); lens[0].interact=true; s.step(lens,15);
+  require(s.world.area==AreaId::TechnocopiaLobby,"entry wins in the overlap lens with Union Station");
+  // Union Station stays examinable from its own spot.
+  s.world.area=AreaId::PortlandStreet; s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
+  for(int i=0;i<250;i++) s.step(idle(),15);
+  auto exam=idle(); exam[0].interact=true; s.step(exam,15);
+  require(s.world.area==AreaId::PortlandStreet && s.unionStation.interactionsThisVisit==1,"Union Station still examines from its own spot");
+ }
  // --- Miss Ramen ordering (Day 2 task 8): a real 3-bowl menu ---
  {
   Session s; exploreIn(s,AreaId::SouthbridgeStreet);

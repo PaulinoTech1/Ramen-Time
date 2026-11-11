@@ -58,16 +58,16 @@
 #include "../technocopia.h"
 #include "../world.h"
 namespace ramen {
-// Frozen trigger centres. Grounded in world.h behaviour, not invented:
-// enterTechnocopiaLobby spawns walkers at x = -5, takeElevator spawns
-// walkers at x = 5 in the destination area, worldText puts the elevator
-// on the right and the exit on the left in the lobby.
-inline constexpr float kTechnocopiaLobbyElevatorX=5.f;
-inline constexpr float kTechnocopiaLobbyElevatorZ=0.f;
-inline constexpr float kTechnocopiaLobbyExitX=-5.f;
-inline constexpr float kTechnocopiaLobbyExitZ=0.f;
-inline constexpr float kTechnocopiaFloor6ElevatorX=5.f;
-inline constexpr float kTechnocopiaFloor6ElevatorZ=0.f;
+// Frozen trigger centres. They live in world.h now (single source of
+// truth: the near* predicates in world.h and this header must agree,
+// and the scene tests assert the frozen values against world.h
+// behaviour): kTechnocopiaEntranceX/Z (the doorway stoop),
+// kTechnocopiaLobbyExitX/Z, kTechnocopiaElevatorX/Z (shared by the lobby
+// and floor 6; kTechnocopiaLobbyElevatorX/Z and
+// kTechnocopiaFloor6ElevatorX/Z are aliases). Entering the lobby spawns
+// walkers at x = -5, taking the elevator spawns walkers at x = 5 in the
+// destination area, worldText puts the elevator on the right and the
+// exit on the left in the lobby.
 inline constexpr float kTechnocopiaTriggerRadius=2.f;
 // Sight-line and clearance rules (03-scene-contract.md section 7).
 inline constexpr float kTechnocopiaBenchTopY=0.95f;

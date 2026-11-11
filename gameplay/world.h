@@ -208,6 +208,29 @@ inline constexpr float kTradingFloorX=5.f,kTradingFloorZ=3.f;
 // The Lantern Fowl's Lincoln Square lantern house: Portland Street
 // (-5,-2), toward Lincoln Square.
 inline constexpr float kLanternHouseX=-5.f,kLanternHouseZ=-2.f;
+// Technocopia (Day 3 G4): the makerspace at 44 Portland Street. The
+// entrance is the recessed glass doorway in the Printers Building north
+// facade at x = 2, with a low stoop at (2,-4.5) (scenes/portland_scene.h:
+// kPortlandEntranceX, stoop at (2,-4.5)). The entry trigger is centred
+// on the stoop, outside the walk bound (z = -3.8), like the bell tower
+// trigger (-4,4.5) on the Common: the player stands at z = -3.8,
+// 0.7 from the centre. Clearances from the entry centre: the Salisbury
+// Mansion marker (2,-2) 2.50 away, Union Station (5,-2) 3.91, the east
+// gate (6.5,0) 6.36, the lantern house (-5,-2) 7.43, the rail platform
+// (5,2) 7.16, the ledger office (-5,2) 9.55, the west gate 9.62, the
+// south gate (0,3.8) 8.54, so no landmark, plaque, egg, or gate conflict
+// exists and no gate guard is needed. The lobby exit (left, -5,0) and
+// the elevator (right, 5,0) are the frozen centres from
+// scenes/technocopia_scene.h; both floors share the elevator trigger.
+// Entry spawns the party at x = -5, inside the exit trigger, and the
+// elevator spawns at x = 5, inside the elevator trigger; requireRelease
+// keeps the entering press from firing the exit or elevator, so a second
+// deliberate press is needed to turn straight around.
+inline constexpr float kTechnocopiaEntranceX=2.f,kTechnocopiaEntranceZ=-4.5f;
+inline constexpr float kTechnocopiaLobbyExitX=-5.f,kTechnocopiaLobbyExitZ=0.f;
+inline constexpr float kTechnocopiaElevatorX=5.f,kTechnocopiaElevatorZ=0.f;
+inline constexpr float kTechnocopiaLobbyElevatorX=kTechnocopiaElevatorX,kTechnocopiaLobbyElevatorZ=kTechnocopiaElevatorZ;
+inline constexpr float kTechnocopiaFloor6ElevatorX=kTechnocopiaElevatorX,kTechnocopiaFloor6ElevatorZ=kTechnocopiaElevatorZ;
 // American Antiquarian Society (Historical Worcester M14): the 1812
 // learned society, examined from Norwich Street's north-center
 // (0,-2), the condensed-map stand-in for 185 Salisbury Street.
@@ -576,6 +599,36 @@ struct DistrictWorld {
   if(player>=4 || area!=AreaId::PortlandStreet) return false;
   const auto& p=walkers[player];
   const float dx=p.x-kLanternHouseX,dz=p.z-kLanternHouseZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // Technocopia (Day 3 G4): the makerspace entrance on Portland Street
+ // only, radius 2, centred on the doorway stoop at (2,-4.5). The
+ // Salisbury Mansion marker (2,-2) sits 2.50 away, Union Station (5,-2)
+ // 3.91, the east gate (6.5,0) 6.36, so the trigger captures the
+ // doorway without capturing the marker, the station, or any gate.
+ bool nearTechnocopiaEntrance(unsigned player) const {
+  if(player>=4 || area!=AreaId::PortlandStreet) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kTechnocopiaEntranceX,dz=p.z-kTechnocopiaEntranceZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // The Technocopia lobby exit: lobby only, radius 2, at (-5,0) on the
+ // lobby's west side. The elevator (5,0) sits 10 away, so the two
+ // interior triggers never overlap.
+ bool nearTechnocopiaExit(unsigned player) const {
+  if(player>=4 || area!=AreaId::TechnocopiaLobby) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kTechnocopiaLobbyExitX,dz=p.z-kTechnocopiaLobbyExitZ;
+  return dx*dx+dz*dz<=4.f;
+ }
+ // The Technocopia elevator: lobby and floor 6, radius 2, at (5,0) on
+ // the east side of both interiors. The nearest floor 6 bench (notebook,
+ // 6,-3) sits 3.16 away and the nearest column (6.8,2) 2.69, so the
+ // trigger captures the shaft without capturing a bench or a column.
+ bool nearTechnocopiaElevator(unsigned player) const {
+  if(player>=4 || (area!=AreaId::TechnocopiaLobby && area!=AreaId::TechnocopiaResearch)) return false;
+  const auto& p=walkers[player];
+  const float dx=p.x-kTechnocopiaElevatorX,dz=p.z-kTechnocopiaElevatorZ;
   return dx*dx+dz*dz<=4.f;
  }
  // The Broth Broker's Shrewsbury Street trading floor (Fourteen Seals

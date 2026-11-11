@@ -132,6 +132,46 @@ int main() {
  w.walkers[0]={2.f,-2.f}; require(!w.nearUnionStation(0),"the Salisbury Mansion marker is not the station examine");
  w.walkers[0]={-5.f,2.f}; require(w.nearLedgerOffice(0) && !w.nearUnionStation(0),"the ledger office side is not the station examine");
  w.walkers[0]={0.f,0.f}; require(!w.nearUnionStation(0),"the street center is not the station examine");
+ // Technocopia (Day 3 G4): the makerspace entrance on Portland Street's
+ // north side, centred on the doorway stoop at (2,-4.5); the lobby exit
+ // (left) and elevator (right) are the frozen interior triggers.
+ w.walkers[0]={2.f,-3.8f}; require(w.nearTechnocopiaEntrance(0) && !w.nearUnionStation(0),"in front of the glass doorway is the Technocopia entrance");
+ w.walkers[0]={2.f,-2.f}; require(!w.nearTechnocopiaEntrance(0),"the Salisbury Mansion marker is not the Technocopia entrance");
+ w.walkers[0]={5.f,-2.f}; require(!w.nearTechnocopiaEntrance(0),"Union Station is not the Technocopia entrance");
+ w.walkers[0]={0.f,0.f}; require(!w.nearTechnocopiaEntrance(0),"the street center is not the Technocopia entrance");
+ // Placement rule: the entry centre is more than 2.0 from every other
+ // Portland trigger centre (Salisbury 2.50, Union Station 3.91, rail
+ // platform 7.16, ledger office 9.55, lantern house 7.43, gates 6.36+).
+ {
+  const float ex=kTechnocopiaEntranceX,ez=kTechnocopiaEntranceZ;
+  auto d2=[&](float x,float z) { const float dx=ex-x,dz=ez-z; return dx*dx+dz*dz; };
+  require(d2(2.f,-2.f)>4.f && d2(5.f,-2.f)>4.f && d2(5.f,2.f)>4.f && d2(-5.f,2.f)>4.f && d2(-5.f,-2.f)>4.f,"the entry centre clears every Portland landmark, plaque, and boss trigger by more than 2.0");
+  require(d2(6.5f,0.f)>4.f && d2(-6.5f,0.f)>4.f && d2(0.f,3.8f)>4.f,"the entry centre clears every Portland gate by more than 2.0");
+  require(d2(2.f,-2.f)>6.24f && d2(2.f,-2.f)<6.26f,"the entry centre sits exactly 2.50 from the Salisbury marker");
+ }
+ // The entry, exit, and elevator functions refuse the wrong state.
+ {
+  DistrictWorld closed; // never entered: not exploring
+  require(!closed.enterTechnocopiaLobby(15),"entry needs exploration");
+  require(!closed.takeElevator(15),"the elevator needs exploration");
+  require(!closed.exitTechnocopia(15),"the exit needs exploration");
+ }
+ // The lobby exit and elevator triggers, and the floor 6 elevator.
+ w.area=AreaId::TechnocopiaLobby;
+ w.walkers[0]={-5.f,0.f}; require(w.nearTechnocopiaExit(0) && !w.nearTechnocopiaElevator(0),"the lobby's west side is the exit");
+ w.walkers[0]={5.f,0.f}; require(w.nearTechnocopiaElevator(0) && !w.nearTechnocopiaExit(0),"the lobby's east side is the elevator");
+ w.area=AreaId::TechnocopiaResearch;
+ w.walkers[0]={5.f,0.f}; require(w.nearTechnocopiaElevator(0),"floor 6 shares the elevator trigger");
+ w.walkers[0]={-5.f,0.f}; require(!w.nearTechnocopiaExit(0) && !w.nearTechnocopiaElevator(0),"floor 6 has no exit trigger on its west side");
+ // No gate travel fires inside the interiors: the lobby has no gates.
+ {
+  DistrictWorld inner; inner.enter(15); inner.area=AreaId::TechnocopiaLobby; inner.visited|=(1u<<5u); inner.visits[5]=1;
+  inner.walkers[0]={5.f,0.f};
+  auto go=idle(); go[0].interact=true; inner.step(go,15);
+  require(inner.area==AreaId::TechnocopiaLobby,"pressing interact at the lobby elevator does not travel");
+  require(validWorld(inner),"the world stays valid inside the lobby");
+ }
+ w.area=AreaId::PortlandStreet; // restore: the walk west continues from Portland Street
  walkToGate(w,0,-1); cross(w,0); require(w.area==AreaId::WorcesterCommon,"Portland Street returns west to the Common");
  // Historical Easter eggs (M7): the Common names its three markers until
  // they are found (eggsFound bits 2 convention, 3 fountain plaque, 7 Elm Park).
