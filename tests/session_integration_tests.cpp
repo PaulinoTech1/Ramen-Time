@@ -908,5 +908,78 @@ int main() {
   require(!m.missInterior.ordering,"dodge leaves the Miss Ramen menu with a player disconnected");
   require(m.meal.diners[0].trayCount()+m.meal.diners[0].missTrayCount()==0,"no phantom order appears after the disconnect leave");
  }
+ // --- Day 3 G5+G6: the arrival banner fires exactly once per travel,
+ // and the gate prompt names the actual destination travelled to. ---
+ {
+  // Travel Market -> Portland fires the banner once: area name + arrival line.
+  Session s; exploreIn(s,AreaId::Market,1);
+  for(int t=0;t<25;t++) { auto i0=idle(); s.step(i0,1); } // drain the enter gateCooldown
+  s.world.walkers[0].x=-6.5f; s.world.walkers[0].z=0.f; // Market west gate -> Portland
+  auto go=idle(); go[0].interact=true; s.step(go,1);
+  require(s.world.area==AreaId::PortlandStreet,"the party travels to Portland Street");
+  require(s.ambientText.find("Portland Street - Union Station link, Technocopia")!=std::string::npos,"the banner names the area just entered");
+  require(s.ambientText.find("Technocopia entrance (44 Portland Street)")!=std::string::npos,"the banner carries the arrival line");
+  require(s.ambientTextTicks==240,"the banner lasts four seconds");
+  // It fires exactly once: sixty idle ticks later the same banner is still
+  // showing with its timer decayed, not re-fired to a fresh 240.
+  for(int t=0;t<60;t++) { auto i0=idle(); s.step(i0,1); }
+  require(s.ambientTextTicks==180 && s.ambientText.find("Portland Street")!=std::string::npos,"the banner does not re-fire while the party stays");
+  // It expires: after the full 240 ticks the guide returns.
+  for(int t=0;t<180;t++) { auto i0=idle(); s.step(i0,1); }
+  require(s.ambientText.empty() && s.ambientTextTicks==0,"the banner clears after four seconds");
+  require(s.explorationGuideText(1).find("Portland Street")!=std::string::npos,"the guide names the area after the banner expires");
+  // Rapid crossings: back to the Market, the banner fires again, once.
+  s.world.walkers[0].x=6.5f; s.world.walkers[0].z=0.f; // Portland east gate -> Market
+  auto back=idle(); back[0].interact=true; s.step(back,1);
+  require(s.world.area==AreaId::Market,"the party travels back to the Market");
+  require(s.ambientText.find("Worcester Public Ramen Market")!=std::string::npos && s.ambientTextTicks==240,"the return crossing fires its own banner once");
+  // The banner does not persist across a save/reload: it is transient
+  // feedback, not state. A fresh session loading the record gets the area
+  // and the guide, but no banner.
+  const auto saved=saveWorld(s.world);
+  Session r; exploreIn(r,AreaId::Market,1);
+  require(r.restoreWorldState(saved) && r.world.area==AreaId::Market,"the Market record restores into a fresh session");
+  require(r.ambientText.empty() && r.ambientTextTicks==0,"no banner survives a load");
+  require(r.explorationGuideText(1).find("Worcester Public Ramen Market")!=std::string::npos,"the guide names the loaded area");
+  // A transient line showing on the travel tick owns it: the banner yields
+  // instead of overwriting an encounter or dialogue line.
+  Session t; exploreIn(t,AreaId::Market,1);
+  for(int i=0;i<25;i++) { auto i0=idle(); t.step(i0,1); }
+  t.world.walkers[0].x=-6.5f; t.world.walkers[0].z=0.f;
+  t.ambientText="Somebody else is talking."; t.ambientTextTicks=100;
+  auto go2=idle(); go2[0].interact=true; t.step(go2,1);
+  require(t.world.area==AreaId::PortlandStreet,"the party still travels while a line is showing");
+  require(t.ambientText=="Somebody else is talking." && t.ambientTextTicks==99,"the showing line survives the travel tick and the banner yields");
+  // Disconnect during travel: the whole party still travels, banner included.
+  Session d; exploreIn(d,AreaId::Market,3);
+  for(int i=0;i<25;i++) { auto i0=idle(); d.step(i0,3); }
+  d.world.walkers[0].x=-6.5f; d.world.walkers[0].z=0.f;
+  auto dgo=idle(); dgo[0].interact=true; dgo[1].connected=false; d.step(dgo,3);
+  require(d.world.area==AreaId::PortlandStreet,"the party travels with a player disconnected");
+  require(d.ambientText.find("Portland Street")!=std::string::npos,"the banner fires with a player disconnected");
+  require(d.world.walkers[1].x==5.f,"the disconnected player's walker travels with the party");
+  // Four players at different gates: the banner names the gate actually
+  // travelled through, not just any gate a player stands at.
+  Session f; exploreIn(f,AreaId::Market,15);
+  for(int i=0;i<25;i++) { auto i0=idle(); f.step(i0,15); }
+  f.world.walkers[0].x=-6.5f; f.world.walkers[0].z=0.f; // west -> Portland
+  f.world.walkers[1].x=6.5f; f.world.walkers[1].z=0.f;  // east -> Canal
+  auto fgo=idle(); fgo[0].interact=true; f.step(fgo,15);
+  require(f.world.area==AreaId::PortlandStreet,"the lowest-index press travels the party");
+  require(f.ambientText.find("Portland Street")!=std::string::npos && f.ambientText.find("Canal Ramen District")==std::string::npos,"the banner names the travelled destination only");
+  // No travel during a modal: Miss Ramen ordering consumes the frame, so
+  // an interact press at the north gate neither travels nor banners.
+  Session m; exploreIn(m,AreaId::SouthbridgeStreet,15);
+  m.world.walkers[0].x=-5.f; m.world.walkers[0].z=-2.f;
+  m.step(idle(),15);
+  m.missRamen.sequenceComplete=true; m.missRamen.interactionsThisVisit=5;
+  m.missInterior.sequenceComplete=true; m.missInterior.interactionsThisVisit=5;
+  auto open=idle(); open[0].interact=true; m.step(open,15);
+  require(m.missInterior.ordering,"the Miss Ramen menu opens for the modal check");
+  m.world.walkers[0].x=0.f; m.world.walkers[0].z=-3.8f; // Southbridge north gate -> Portland
+  auto mgo=idle(); mgo[0].interact=true; m.step(mgo,15);
+  require(m.world.area==AreaId::SouthbridgeStreet && m.missInterior.ordering,"no travel happens while the ordering menu is open");
+  require(m.ambientText.find("Portland Street")==std::string::npos,"no banner fires while a modal is open");
+ }
  std::cout<<"session_integration checks="<<checks<<" PASS\n"; return 0;
 }

@@ -347,6 +347,18 @@ struct Session {
  // the state it describes. Display-only: no gameplay state changes here.
  // The JNI calls this as its fallback; transient text (Geno lesson, NPC
  // chat, winter modal, ambientText) still takes precedence there.
+ // Day 3 G6: one prompt line per present player standing at a gate, for
+ // the top of the guide. Same derivation as the guide's per-player status
+ // lines (DistrictWorld::gateLine), so the prompt and the status cannot
+ // disagree.
+ std::string gatePromptLines(unsigned presence) const {
+  std::string out;
+  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && world.nearGate(i)) {
+   if(!out.empty()) out+="\n";
+   out+=world.gateLine(i);
+  }
+  return out;
+ }
  std::string explorationGuideText(unsigned presence) const {
   const auto defeated=[this](BossId id) { return bossProgress.bosses[static_cast<std::size_t>(id)].defeated; };
   const auto guide=worldText(world,presence&15u,
@@ -386,9 +398,37 @@ struct Session {
   // game, opening still guiding) the guide is exactly worldText, which
   // the G1 tests assert.
   if(!world.exploring) return guide;
+  // Day 3 G6: the gate prompt rides the top of the guide, after the
+  // objective line, so a player standing at a gate reads it without
+  // scrolling to the per-player status list at the end. It appears the
+  // moment a walker enters a trigger and clears the moment they leave,
+  // because the guide is re-derived live from walker positions.
+  std::string head;
   const auto goal=explorationGoal();
-  if(goal.empty()) return guide;
-  return goal+"\n"+guide;
+  if(!goal.empty()) head=goal;
+  const auto gates=gatePromptLines(presence);
+  if(!gates.empty()) { if(!head.empty()) head+="\n"; head+=gates; }
+  if(head.empty()) return guide;
+  return head+"\n"+guide;
+ }
+ // Day 3 G5: the arrival banner. Rides the existing transient-text path
+ // (ambientText, 240 ticks = 4 s): the worldText JNI shows it while its
+ // timer runs, and the guide returns when it expires. Line 1 is the area
+ // name; line 2 is the objective when the objective is here (the most
+ // actionable thing on arrival), else the area's arrival line (the same
+ // first line the guide shows for that area, one derivation). It yields
+ // when another system claimed the transient line on the same tick (a
+ // Broth Walker spawn, a Stuggle line): the guide still names the new
+ // area, so nothing is lost. Not saved: a load starts with empty
+ // ambientText, so no stale banner can survive a Continue.
+ void showArrivalBanner() {
+  if(!ambientText.empty() && ambientTextTicks>0) return;
+  const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+  std::string line;
+  if(objectiveArea()==world.area) line=explorationGoal();
+  if(line.empty()) line=areaArrivalLine(world.area,missRamen.sequenceComplete);
+  ambientText=std::string(def.name)+"\n"+line;
+  ambientTextTicks=240;
  }
  bool cinematicActive() const { return cinematicDef!=nullptr && cinematic.active(); }
  // The cinematic camera (M5): follows the active cinematic's timeline,
@@ -2181,7 +2221,16 @@ struct Session {
     }
    }
    bool counter=false; for(unsigned i=0;i<4;i++) if(world.area==AreaId::Market && (presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) counter=true;
-   if(counter) openCounter(); else world.step(in,presence,profiler);
+   if(counter) openCounter();
+   else {
+    // Day 3 G5: street-gate travel is the only area change world.step()
+    // can make — the Technocopia entries run in the routing loop above
+    // and return before this line, each with its own ambient line — so an
+    // area change across this call is exactly one travel. Announce it.
+    const auto areaBefore=world.area;
+    world.step(in,presence,profiler);
+    if(world.area!=areaBefore) showArrivalBanner();
+   }
    if(world.exploring && world.area==AreaId::Canal) winter.arrive(world.visits[1]); return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:

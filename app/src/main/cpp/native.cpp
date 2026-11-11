@@ -482,28 +482,46 @@ void drawDistrict(unsigned presence) {
       if (world.lod[static_cast<std::size_t>(id)] == ramen::WorldLod::Low)
         box(ramen::DistrictWorld::chunkX(id), .9f, ramen::DistrictWorld::buildingZ(id), 2.1f, .9f, .7f, look.facadeR, look.facadeG, look.facadeB);
     // Both street gates (west/east) when they exist; interiors have none.
+    // Day 3 G6: posts thickened 0.08 -> 0.14 and plates enlarged so the
+    // gates read at the oblique viewpoint; a gate with a player standing
+    // in its trigger draws bright (its side colour, lightened) so the
+    // live gate is visible without reading the HUD. Occupancy is derived
+    // live from walker positions via gateSide, the same derivation the
+    // HUD prompt uses — no new snapshot signal. NOT host-compiled:
+    // NEEDS ANDROID BUILD + DEVICE CHECK.
     const auto& areaDef = ramen::kAreas[static_cast<std::size_t>(world.area)];
+    const auto gateLive = [&](int side) {
+      for (unsigned i = 0; i < 4; i++)
+        if ((presence & (1u << i)) != 0 && world.gateSide(i) == side) return true;
+      return false;
+    };
     const float gates[2] = {areaDef.westGateX, areaDef.eastGateX};
     for (int gi = 0; gi < 2; gi++) {
       const auto side = gi == 0 ? areaDef.west : areaDef.east;
       if (side == ramen::AreaId::Count) continue;
       const float gate = gates[gi];
-      box(gate, .025f, 0, .5f, .025f, .8f, .2f, .75f, .8f);
-      box(gate, .8f, -.9f, .08f, .8f, .08f, .2f, .75f, .8f);
-      box(gate, .8f, .9f, .08f, .8f, .08f, .2f, .75f, .8f);
+      const bool live = gateLive(gi == 0 ? -1 : 1);
+      const float r = live ? .45f : .2f, g = live ? 1.f : .75f, b = live ? 1.f : .8f;
+      box(gate, .025f, 0, .6f, .025f, 1.f, r, g, b);
+      box(gate, .8f, -.9f, .14f, .8f, .14f, r, g, b);
+      box(gate, .8f, .9f, .14f, .8f, .14f, r, g, b);
     }
     // Cross-street gates (Historical Worcester M8): north/south, amber, when they exist. Same plate-and-posts shape, rotated: the plate is wide in x and shallow in z, the posts flank along x.
     if (areaDef.south != ramen::AreaId::Count) {
       const float gate = areaDef.southGateZ;
-      box(0, .025f, gate, .8f, .025f, .5f, .8f, .6f, .2f);
-      box(-.9f, .8f, gate, .08f, .8f, .08f, .8f, .6f, .2f);
-      box(.9f, .8f, gate, .08f, .8f, .08f, .8f, .6f, .2f);
+      const bool live = gateLive(-2);
+      const float r = live ? 1.f : .8f, g = live ? .85f : .6f, b = live ? .45f : .2f;
+      box(0, .025f, gate, 1.f, .025f, .6f, r, g, b);
+      box(-.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
+      box(.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
     }
     if (areaDef.north != ramen::AreaId::Count) {
       const float gate = areaDef.northGateZ;
-      box(0, .025f, gate, .8f, .025f, .5f, .8f, .6f, .2f);
-      box(-.9f, .8f, gate, .08f, .8f, .08f, .8f, .6f, .2f);
-      box(.9f, .8f, gate, .08f, .8f, .08f, .8f, .6f, .2f);
+      const bool live = gateLive(2);
+      const float r = live ? 1.f : .8f, g = live ? .85f : .6f, b = live ? .45f : .2f;
+      box(0, .025f, gate, 1.f, .025f, .6f, r, g, b);
+      box(-.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
+      box(.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
     }
     // w10 one-slot alternative: the Convergence disc, after
     // the cross-street gates per the w10 anchor. Per-frame drawModel,

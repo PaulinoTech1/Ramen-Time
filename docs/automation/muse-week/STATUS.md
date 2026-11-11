@@ -75,3 +75,8 @@ See BLOCKERS.md.
 - G3: ObjectivePhase state machine (None, Recovery, NextSeal, GoldenRematch, DomainCharge, Convergence, SusanoGate, Complete) as the single derivation; guide first line, pause menu, and map default destination cannot disagree. QuestDef display-only hint (24 entries); save format NOT touched (journal round-trip test). Map default destination with manual-pick-wins; route keeps the visited-only rule.
 - native.cpp + GameActivity.java changes NOT host-verified; need Android build + device check.
 - New main HEAD: a2696af4. G4 (Technocopia entry) dispatched next.
+
+## 2026-11-11 ~15:45 EST — Day 3 task 10 Phase 5 (G4) PUSHED to main
+- Commit b683e604 (8 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422, EXIT_CODE=0.
+- G4: Technocopia entry WIRED (not removed). Entry stoop (2,-4.5), lobby exit (-5,0), elevator (5,0); session interact routing for entry/exit/elevator. No Java/native.cpp changes needed; no save-format change (RTWORLD 6 + RTTECHNO 1 already persist it). session_integration 262 to 289.
+- New main HEAD: b683e604. G5+G6 (transition banner + gate labels/prompts) dispatched next.

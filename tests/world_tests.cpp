@@ -362,10 +362,93 @@ int main() {
   // Gate proximity: the per-player line follows the walker, not the area.
   Session p; p.world.enter(1);
   p.world.walkers[0]={6.5f,0.f};
-  require(p.explorationGuideText(1).find("AT GATE - Cross to travel")!=std::string::npos,"the guide marks a walker standing at the east gate");
+  require(p.explorationGuideText(1).find("AT GATE - Press Confirm to travel to Canal Ramen District")!=std::string::npos,"the guide marks a walker standing at the east gate");
   p.world.walkers[0]={0.f,0.f};
   const auto away=p.explorationGuideText(1);
   require(away.find("AT GATE")==std::string::npos && away.find(" walking")!=std::string::npos,"the guide drops the gate mark when the walker steps away");
+  // --- Day 3 G5+G6: the arrival banner's lines and the gate prompt are
+  // pure derivations of live state. The banner names the area just
+  // entered; the gate prompt names the destination the walker stands at.
+  {
+   // gateDestination / gatePrompt / gateLine: every gate, every area.
+   DistrictWorld w; w.enter(1);
+   // Market: west -> Portland Street, east -> Canal.
+   w.walkers[0]={-6.5f,0.f};
+   require(w.gateSide(0)==-1 && w.gateDestination(0)==AreaId::PortlandStreet,"the Market west gate leads to Portland Street");
+   require(w.gatePrompt(0)=="Press Confirm to travel to Portland Street - Union Station link, Technocopia.","the west-gate prompt names Portland Street and Confirm");
+   w.walkers[0]={6.5f,0.f};
+   require(w.gateDestination(0)==AreaId::Canal,"the Market east gate leads to the Canal");
+   require(w.gatePrompt(0).find("Canal Ramen District")!=std::string::npos,"the east-gate prompt names the Canal");
+   require(w.gateLine(0).find("AT GATE - Press Confirm to travel to ")!=std::string::npos,"the gate status line carries the prompt");
+   // Away from any gate: no destination, no prompt, walking status.
+   w.walkers[0]={0.f,0.f};
+   require(w.gateSide(0)==0 && w.gateDestination(0)==AreaId::Count && w.gatePrompt(0).empty(),"away from a gate there is no destination or prompt");
+   require(w.gateLine(0).find(" walking")!=std::string::npos && w.gateLine(0).find("AT GATE")==std::string::npos,"away from a gate the status line says walking");
+   // Boundary: the trigger is radius 1, so 1.0 inside counts, 1.01 out does not.
+   w.walkers[0]={-5.5f,0.f};
+   require(w.gateDestination(0)==AreaId::PortlandStreet,"the trigger boundary counts as inside");
+   w.walkers[0]={-5.49f,0.f};
+   require(w.gateDestination(0)==AreaId::Count,"one step outside the trigger clears the prompt");
+   // Cross-street gates: Kelley Square north -> Common via Main Street.
+   w.area=AreaId::KelleySquare; w.refresh(1);
+   w.walkers[0]={0.f,-3.8f};
+   require(w.gateSide(0)==2 && w.gateDestination(0)==AreaId::WorcesterCommon,"the Kelley Square north gate leads to the Common");
+   require(w.gatePrompt(0).find("Worcester Common")!=std::string::npos,"the north-gate prompt names the Common");
+   // Interiors have no street gates.
+   w.area=AreaId::TechnocopiaLobby; w.refresh(1);
+   w.walkers[0]={0.f,0.f};
+   require(w.gateDestination(0)==AreaId::Count && w.gatePrompt(0).empty(),"the lobby has no gate prompt");
+   // player>=4 is never a gate.
+   require(w.gateDestination(4)==AreaId::Count && w.gatePrompt(4).empty() && w.gateLine(4).empty(),"player 4 is never at a gate");
+   // areaArrivalLine: one line per area, and the Miss Ramen door flips Southbridge.
+   require(areaArrivalLine(AreaId::Market,false)=="Square / RAMEN COUNTER: return to restaurant.","the Market arrival line names the counter");
+   require(areaArrivalLine(AreaId::Canal,false).find("BURIED canal")!=std::string::npos,"the Canal arrival line names the buried canal");
+   require(areaArrivalLine(AreaId::PortlandStreet,false).find("Technocopia entrance")!=std::string::npos,"the Portland arrival line names the Technocopia entrance");
+   require(areaArrivalLine(AreaId::KelleySquare,false).find("Stuggle Brother")!=std::string::npos,"the Kelley arrival line names the Stuggle Brother");
+   require(areaArrivalLine(AreaId::WorcesterCommon,false).find("Burnside Fountain")!=std::string::npos,"the Common arrival line names the fountain");
+   require(areaArrivalLine(AreaId::SouthbridgeStreet,false).find("Press Confirm to examine it.")!=std::string::npos,"a closed Miss Ramen is only an examine on arrival");
+   require(areaArrivalLine(AreaId::SouthbridgeStreet,true).find("The door stands open. Press Confirm to enter Miss Ramen.")!=std::string::npos,"an open Miss Ramen is an entry on arrival");
+   require(areaArrivalLine(AreaId::NorwichStreet,false).find("Dead City filmed here")!=std::string::npos,"the Norwich arrival line names the filming location");
+   require(areaArrivalLine(AreaId::QuinsigamondLake,false).find("four miles of still water")!=std::string::npos,"the Lake arrival line names the water");
+   require(areaArrivalLine(AreaId::TechnocopiaLobby,false).find("Exit to Portland Street")!=std::string::npos,"the lobby arrival line names the exit");
+   require(areaArrivalLine(AreaId::TechnocopiaResearch,false).find("Floor 6 research")!=std::string::npos,"the research arrival line names the floor");
+   require(areaArrivalLine(AreaId::Count,false).empty(),"Count has no arrival line");
+   // The guide's first area line is the arrival line for the area, so the
+   // banner and the guide cannot disagree: the refactor must not move a byte.
+   Session a; a.world.enter(1); a.world.area=AreaId::Canal; a.world.refresh(1);
+   require(a.explorationGuideText(1).find(areaArrivalLine(AreaId::Canal,false))!=std::string::npos,"the Canal guide opens on its arrival line");
+  }
+  {
+   // Gate prompt prepend: a walker at a gate reads the prompt at the top
+   // of the guide (after the objective), and it clears the moment they
+   // step away. Two walkers at different gates get one line each.
+   Session p; p.world.enter(1);
+   p.world.walkers[0]={6.5f,0.f}; // Market east gate -> Canal
+   const auto atGate=p.explorationGuideText(1);
+   require(atGate.find("AT GATE - Press Confirm to travel to Canal Ramen District")!=std::string::npos,"the guide prompts the east-gate destination at the top");
+   // The prompt sits above the area detail: before "WALKING |".
+   require(atGate.find("AT GATE")<atGate.find("WALKING |"),"the gate prompt precedes the area detail");
+   p.world.walkers[0]={0.f,0.f};
+   const auto away=p.explorationGuideText(1);
+   require(away.find("AT GATE")==std::string::npos,"the prompt clears the moment the walker leaves the trigger");
+   // Two players, two gates, two lines with the right destinations.
+   Session q; q.world.enter(3);
+   q.world.walkers[0]={-6.5f,0.f}; // west -> Portland
+   q.world.walkers[1]={6.5f,0.f};  // east -> Canal
+   const auto both=q.explorationGuideText(3);
+   require(both.find("Press Confirm to travel to Portland Street")!=std::string::npos && both.find("Press Confirm to travel to Canal Ramen District")!=std::string::npos,"two walkers at two gates get one prompt line each");
+   // A player outside presence gets no prompt line.
+   const auto one=q.explorationGuideText(1);
+   require(one.find("Press Confirm to travel to Portland Street")!=std::string::npos && one.find("Press Confirm to travel to Canal Ramen District")==std::string::npos,"a player outside presence gets no prompt line");
+   // Objective + gate prompt together: the objective stays line 1, the
+   // gate prompt is line 2, the area detail follows.
+   Session v; v.world.enter(1); v.progress.openingVictory=true;
+   v.world.walkers[0]={6.5f,0.f}; // Market east gate -> Canal, the objective's area
+   const auto og=v.explorationGuideText(1);
+   require(og.find("The Kettle Warden")<og.find("AT GATE"),"the objective precedes the gate prompt");
+   require(og.find("AT GATE")<og.find("WALKING |"),"the gate prompt precedes the area detail");
+   require(og.find("Press Confirm to travel to Canal Ramen District")!=std::string::npos,"the prompt names the objective's area as the gate destination");
+  }
   // --- Day 3 G3: the persistent objective line. explorationGoal() is the
   // single derivation the guide's first line, the pause menu, and the
   // map's default destination all read, so the three surfaces cannot
