@@ -67,6 +67,18 @@ int main() {
   log.discover(7); log.activate(7);
   const auto two=questJournalText(log);
   require(two.find("[*]")!=std::string::npos,"an active quest is marked");
+  // --- Day 3 G3: every known quest names where to go next ---
+  require(ramen::validQuestDefs(),"every quest definition carries a hint (the registry is invalid without one)");
+  require(one.find("-> Steam Lantern counter - the young man who orders two bowls to go, over repeated visits.")!=std::string::npos,"a known quest shows its hint below its title");
+  require(two.find("-> Steam Lantern counter - the engineers with the pressure cooker and the optimal-ramen spreadsheet.")!=std::string::npos,"an active quest shows its hint too");
+  QuestLog hidden; hidden.discover(0);
+  const auto hiddenText=questJournalText(hidden);
+  require(hiddenText.find("Perfect Pressure")==std::string::npos && hiddenText.find("engineers")==std::string::npos,"an undiscovered quest stays hidden entirely, hint included");
+  // The hints are registry data, never saved state: a save/reload of the
+  // log reproduces the identical journal text.
+  QuestLog reloaded{};
+  require(ramen::loadQuests(ramen::saveQuests(log),reloaded),"the journal log round-trips");
+  require(questJournalText(reloaded)==two,"the reloaded journal shows the identical hints");
  }
  std::cout<<"pause menu tests: "<<checks<<" checks passed\n";
 }

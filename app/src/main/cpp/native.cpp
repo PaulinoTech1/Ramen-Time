@@ -389,7 +389,7 @@ void drawMap() { // the world map schematic (M12): a row of area boxes, west to 
  box(0,-.22f,0,8,.2f,6,.25f,.27f,.29f);
  for(int i=0;i<10;i++) {
   const auto id=order[i]; const float x=-7.65f+1.7f*static_cast<float>(i); const float z=id==ramen::AreaId::TechnocopiaLobby||id==ramen::AreaId::TechnocopiaResearch?2.5f:-1.f;
-  const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0; const bool current=world.area==id; const bool dest=session.map.destination==id;
+  const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0; const bool current=world.area==id; const bool dest=session.mapDestinationEffective()==id; // Day 3 G3: the gold marker plots the effective destination (manual pick, or the objective default when none is picked)
   box(x,current?.5f:.25f,z,1,.5f,1,visited?.2f:.08f,visited?.68f:.1f,visited?.95f:.12f); // visited areas are blue, unvisited are dark
   if(current) box(x,1.1f,z,.3f,.3f,.3f,1,1,1); // the player is a white marker above the current area
   if(dest) box(x,.9f,z,.5f,.15f,.5f,1,.8f,.2f); // the destination is a gold marker
@@ -1007,7 +1007,15 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_knownPauseFeatures(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return static_cast<jint>(session.knownPauseFeatures()); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapToggle(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); if(!session.map.open && !(session.knownPauseFeatures()&(1u<<4))) return false; return ramen::toggleMap(session.map,static_cast<int>(player)); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapOpen(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.map.open; }
-extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::mapText(session.world,session.bossProgress,session.map.destination,&session.historicalMap); } return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::mapText(session.world,session.bossProgress,session.mapDestinationEffective(),&session.historicalMap); } return env->NewStringUTF(text.c_str()); }
+// Day 3 G3: the objective area for Java's map cursor, so D-pad cycling
+// starts from the plotted objective instead of from nothing. -1 when
+// there is no objective (fresh game, campaign complete). The C++
+// destination itself is NOT set here: the effective destination (manual
+// first, objective default second) is computed in C++ at display time,
+// so the manual-pick visited-only gate in mapDestination is untouched.
+// NEEDS ANDROID BUILD + DEVICE CHECK (native.cpp is not host-compiled).
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_objectiveArea(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const auto a=session.objectiveArea(); return a==ramen::AreaId::Count?-1:static_cast<jint>(a); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_mapDestination(JNIEnv*,jobject,jint area) { std::lock_guard<std::mutex> lock(arenaMutex); if(ramen::mapDestinationIndexValid(area) && (area==10 || (session.world.visited&(1u<<static_cast<unsigned>(area))))) session.map.destination=static_cast<ramen::AreaId>(area); // 0..9 are the areas, 10 is Count (clear); out-of-range is ignored
 }
 // Regional presentation (D3): whether a regional fight is active and

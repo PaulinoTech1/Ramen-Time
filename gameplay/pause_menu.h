@@ -68,6 +68,12 @@ inline std::string questJournalText(const QuestLog& log) {
   if(stage==3) out+=" (complete)";
   else if(stage==2) out+=" (active)";
   else if(stage==1) out+=" (discovered)";
+  // Day 3 G3: the hint names where to go next. Display-only: it comes
+  // from the static registry, never from saved state, so a quest's
+  // direction survives any save/reload exactly. Shown for every known
+  // quest (discovered, active, or complete); undiscovered quests stay
+  // hidden entirely, hint included.
+  if(def.hint && *def.hint) out+=std::string("\n    -> ") + def.hint;
   out+="\n";
  }
  if(known==0) out+="No quests discovered yet.\n";

@@ -326,6 +326,107 @@ int main() {
   p.world.walkers[0]={0.f,0.f};
   const auto away=p.explorationGuideText(1);
   require(away.find("AT GATE")==std::string::npos && away.find(" walking")!=std::string::npos,"the guide drops the gate mark when the walker steps away");
+  // --- Day 3 G3: the persistent objective line. explorationGoal() is the
+  // single derivation the guide's first line, the pause menu, and the
+  // map's default destination all read, so the three surfaces cannot
+  // disagree. The adversarial cases the defect-discovery rule demands:
+  // every campaign phase in order, out-of-order defeats, the direction
+  // from each side of the map, manual destination override, the
+  // not-exploring case, and a save/reload round-trip that must reproduce
+  // the identical objective (it is pure over durable saved state).
+  {
+   Session f; f.world.enter(1);
+   require(f.explorationGoal().empty(),"a fresh game has no objective: the opening guides the player");
+   require(f.objectiveArea()==AreaId::Count && f.mapDestinationEffective()==AreaId::Count,"a fresh game plots no default destination");
+   require(f.explorationGuideText(1)==worldText(f.world,1),"with no objective the guide is exactly the world text");
+   // Victory, no seals: the first seal is the Kettle Warden, east of the Market.
+   Session v; v.world.enter(1); v.progress.openingVictory=true;
+   const auto first=v.explorationGoal();
+   require(first.find("The Kettle Warden")!=std::string::npos && first.find("Seals 0/14")!=std::string::npos,"the first campaign objective names the Kettle Warden and the seal count");
+   require(first.find("Take the east gate")!=std::string::npos,"the objective points east from the Market to the Canal");
+   require(v.objectiveArea()==AreaId::Canal && v.mapDestinationEffective()==AreaId::Canal,"the objective area is the Canal and the map plots it by default");
+   const auto vguide=v.explorationGuideText(1);
+   require(vguide.find(first)==0,"the objective is the first line of the in-world guide");
+   require(vguide.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide keeps its area detail below the objective");
+   // Standing in the target area names the fight, not a gate.
+   v.world.area=AreaId::Canal; v.world.refresh(1);
+   require(v.explorationGoal().find("It is here in Canal District. Press Confirm to challenge it.")!=std::string::npos,"the objective names the fight when the player stands in its area");
+   // Out of order: defeating the last seal first does not move the objective.
+   Session o; o.world.enter(1); o.progress.openingVictory=true;
+   { auto& lf=o.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)]; lf.defeated=true; lf.encountered=true; lf.bestPhase=1; } // a real defeat records encounter + phase
+   require(o.explorationGoal().find("The Kettle Warden")!=std::string::npos && o.explorationGoal().find("Seals 1/14")!=std::string::npos,"an out-of-order last seal leaves the first seal as the objective");
+   // All but the last seal: the objective is the one remaining boss.
+   Session t; t.world.enter(1); t.progress.openingVictory=true;
+   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional" && def.id!=BossId::LanternFowl) { auto& r=t.bossProgress.bosses[static_cast<std::size_t>(def.id)]; r.defeated=true; r.encountered=true; r.bestPhase=1; }
+   require(t.explorationGoal().find("The Lantern Fowl")!=std::string::npos && t.explorationGoal().find("Seals 13/14")!=std::string::npos,"thirteen seals leave the Lantern Fowl as the objective");
+   require(t.objectiveArea()==AreaId::PortlandStreet,"the last seal's area is Portland Street");
+   require(t.explorationGoal().find("Take the west gate")!=std::string::npos,"the last seal points west from the Market to Portland Street");
+   // All fourteen seals: the final Golden rematch at the Market.
+   Session r; r.world.enter(1); r.progress.openingVictory=true; r.world.area=AreaId::WorcesterCommon; r.world.refresh(1);
+   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") { auto& rec=r.bossProgress.bosses[static_cast<std::size_t>(def.id)]; rec.defeated=true; rec.encountered=true; rec.bestPhase=1; }
+   require(r.explorationGoal().find("All fourteen seals are collected. Return to the Worcester Public Market for the final Golden Chicken rematch.")!=std::string::npos,"fourteen seals open the final rematch objective");
+   require(r.explorationGoal().find("Take the east gate")!=std::string::npos,"the rematch points east from the Common through Portland Street");
+   require(r.objectiveArea()==AreaId::Market,"the rematch objective area is the Market");
+   // Rematch beaten, Domain locked: the Convergence at the Common.
+   { auto& gld=r.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }
+   r.world.area=AreaId::Market; r.world.refresh(1);
+   require(r.explorationGoal().find("Begin the Ramen Convergence at Worcester Common.")!=std::string::npos,"a beaten Golden Chicken opens the Convergence objective");
+   require(r.explorationGoal().find("Take the west gate")!=std::string::npos,"the Convergence points west from the Market through Portland Street");
+   require(r.objectiveArea()==AreaId::WorcesterCommon,"the Convergence objective area is the Common");
+   // Domain unlocked but the charge not yet spent on the final Golden:
+   // the gate is not open, so the objective is the charge, not the gate.
+   r.domain.domainUnlocked=true;
+   require(r.explorationGoal().find("The Domain is awake. Spend its charge on the final Golden Chicken here in the Market.")!=std::string::npos,"an unlocked Domain without a spent charge points at the charge, never at a closed gate");
+   require(r.objectiveArea()==AreaId::Market,"the charge objective area is the Market");
+   r.world.area=AreaId::WorcesterCommon; r.world.refresh(1);
+   require(r.explorationGoal().find("The Domain is awake. Return to the Worcester Public Market and spend its charge on the final Golden Chicken. Take the east gate.")!=std::string::npos,"the charge objective points back east from the Common when the player is elsewhere");
+   r.world.area=AreaId::Market; r.world.refresh(1);
+   // Gate open: face Susano at the Common. Then the campaign is complete.
+   r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1;
+   require(r.explorationGoal().find("The secret gate stands open at Worcester Common. Face the Susano Chicken.")!=std::string::npos,"the open gate names Susano");
+   require(r.objectiveArea()==AreaId::WorcesterCommon,"the gate objective area is the Common");
+   r.bossProgress.susanoDefeated=true; r.bossProgress.susanoDiscovered=true; r.bossProgress.susanoChallengeUnlocked=true; r.bossProgress.susanoBestStage=5;
+   require(r.explorationGoal().find("The crownless bowl is claimed.")!=std::string::npos,"a fallen Susano closes the campaign with a completion line, not a next step");
+   require(r.objectiveArea()==AreaId::Count && r.mapDestinationEffective()==AreaId::Count,"a complete campaign plots no default destination");
+   // A manual destination always wins; clearing it restores the default.
+   Session m; m.world.enter(1); m.progress.openingVictory=true;
+   require(m.mapDestinationEffective()==AreaId::Canal,"the default destination is the objective area");
+   m.map.destination=AreaId::KelleySquare;
+   require(m.mapDestinationEffective()==AreaId::KelleySquare,"a manual destination overrides the objective default");
+   m.map.destination=AreaId::Count;
+   require(m.mapDestinationEffective()==AreaId::Canal,"clearing the manual destination restores the objective default");
+   // Not exploring: the guide is the Triangle line and carries no objective.
+   Session u; u.progress.openingVictory=true;
+   require(u.explorationGuideText(1).find("Next:")==std::string::npos,"outside exploration the guide carries no objective line");
+   require(u.explorationGoal().find("The Kettle Warden")!=std::string::npos,"the objective itself still exists outside exploration (the pause menu shows it)");
+   // Save/reload: the objective is pure over durable records, so the
+   // reloaded state derives the identical line and area. Seven seals,
+   // Domain locked, standing on the Common.
+   Session c; c.world.enter(1); c.progress.openingVictory=true; c.progress.victories=1; c.world.area=AreaId::WorcesterCommon; c.world.refresh(1);
+   const BossId seven[7]={BossId::KettleWarden,BossId::CensusHen,BossId::Glassbeak,BossId::RailConductor,BossId::BrineMatriarch,BossId::ChalkComb,BossId::LatticeBantam};
+   for(const auto id:seven) { auto& r=c.bossProgress.bosses[static_cast<std::size_t>(id)]; r.defeated=true; r.encountered=true; r.bestPhase=1; }
+   const auto cgoal=c.explorationGoal(); const auto carea=c.objectiveArea();
+   require(cgoal.find("The Blizzard Broody")!=std::string::npos && cgoal.find("Seals 7/14")!=std::string::npos,"seven seals leave the Blizzard Broody as the objective");
+   const auto savedBosses=saveBossProgress(c.bossProgress); const auto savedDomain=saveDomainState(c.domain); const auto savedProgress=saveProgress(c.progress);
+   BossProgress lb{}; DomainState ld{}; CampaignProgress lp{};
+   require(loadBossProgress(savedBosses,lb) && loadDomainState(savedDomain,ld) && loadProgress(savedProgress,lp),"the mid-campaign records round-trip");
+   require(saveBossProgress(lb)==savedBosses && saveDomainState(ld)==savedDomain && saveProgress(lp)==savedProgress,"the round-trip is exact");
+   Session c2; c2.bossProgress=lb; c2.domain=ld; c2.progress=lp; c2.world.area=AreaId::WorcesterCommon; c2.world.exploring=true;
+   require(c2.explorationGoal()==cgoal,"the reloaded session derives the identical objective line");
+   require(c2.objectiveArea()==carea,"the reloaded session plots the identical objective area");
+   // The map's route text follows the existing visited-only rule: the
+   // route shows for a visited objective area and stays hidden for an
+   // unvisited one (the map never leaks an unvisited area), while the
+   // guide's objective line names the destination either way.
+   Session q; q.world.enter(1); q.progress.openingVictory=true;
+   q.world.visited|=(1u<<static_cast<unsigned>(AreaId::Canal));
+   const auto routed=mapText(q.world,q.bossProgress,q.mapDestinationEffective());
+   require(routed.find("Route to Canal Ramen District")!=std::string::npos,"the map routes to a visited objective area");
+   Session q2; q2.world.enter(1); q2.progress.openingVictory=true;
+   const auto unrouted=mapText(q2.world,q2.bossProgress,q2.mapDestinationEffective());
+   require(unrouted.find("Route to")==std::string::npos,"the map shows no route to an unvisited objective area");
+   require(q2.explorationGoal().find("Canal District")!=std::string::npos,"the guide still names the unvisited objective destination");
+  }
  }
  // Long movement/residency/save soak, bounded persistent records and input fuzz.
  DistrictWorld soak; soak.enter(15); std::uint32_t rng=531u;

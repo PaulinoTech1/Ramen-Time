@@ -293,6 +293,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean mapOpen();
  private native String mapText();
  private native void mapDestination(int area);
+ // Day 3 G3: the objective area for the map cursor (-1 when there is no objective). NEEDS ANDROID BUILD + DEVICE CHECK.
+ private native int objectiveArea();
  private native void setReducedMotion(boolean reduced);
  private native boolean regionalActive();
  private native String regionalBossName();
@@ -504,7 +506,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button explore=new Button(this); explore.setText("EXPLORE DISTRICT"); explore.setFocusable(false); explore.setOnClickListener(v->{ if(!paused && focused) { exploreRequested=true; hudDirty=true; } }); actions.addView(explore);
   Button winter=new Button(this); winter.setText("CANAL MOMENT"); winter.setFocusable(false); winter.setOnClickListener(v->{ if(!paused && focused) { openWinterRequested=true; hudDirty=true; } }); actions.addView(winter);
   Button chat=new Button(this); chat.setText("NPC CHAT"); chat.setFocusable(false); chat.setOnClickListener(v->{ if(!paused && focused) { npcChatRequested=true; hudDirty=true; } }); actions.addView(chat);
-  Button map=new Button(this); map.setText("WORLD MAP"); map.setFocusable(false); map.setOnClickListener(v->{ if(!paused && focused) { if(mapToggle(0)) { mapDest=-1; mapDestination(10); hudDirty=true; } } }); actions.addView(map);
+  Button map=new Button(this); map.setText("WORLD MAP"); map.setFocusable(false); map.setOnClickListener(v->{ if(!paused && focused) { if(mapToggle(0)) { mapDest=mapOpen()?objectiveArea():-1; mapDestination(10); hudDirty=true; } } }); actions.addView(map);
   Button musicButton=new Button(this); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); musicButton.setFocusable(false);
   musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); });
   musicButton.setOnLongClickListener(v->{ new android.app.AlertDialog.Builder(this).setTitle("Music credits (CC0)").setMessage(MusicController.CREDITS).setPositiveButton("OK",null).show(); return true; }); actions.addView(musicButton);
@@ -767,7 +769,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      else if(e.getKeyCode()==controllers.buttons.get("Dodge")) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
      else if(e.getKeyCode()==controllers.buttons.get("Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
     }
-    else if(e.getKeyCode()==controllers.buttons.get("Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
+    else if(e.getKeyCode()==controllers.buttons.get("Map")) { if(mapToggle(p)) { mapDest=objectiveArea(); mapDestination(10); hudDirty=true; } }
     else if(focused) synchronized(inputLock) {
      if(e.getKeyCode()==controllers.buttons.get("Soy sauce")) { openSoyRequested=true; hudDirty=true; }
      if(e.getKeyCode()==controllers.buttons.get("Explore")) { exploreRequested=true; hudDirty=true; }

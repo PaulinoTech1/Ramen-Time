@@ -70,6 +70,14 @@ int main(){
  auto& warden=s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)]; warden.encountered=true; warden.bestPhase=1; warden.defeated=true; require(s.explorationGoal().find("another fight")!=std::string::npos,"a beaten warden does not leave the party without a next level");
  s.levels[1].level=2;require(s.explorationGoal().find("when ready")!=std::string::npos,"any party member leveling up advances the objective");
  s.levels[0].level=1;require(s.explorationGoal().find("when ready")!=std::string::npos,"the objective does not stay stuck on player 1");
- s.progress.openingVictory=true;require(s.explorationGoal().empty(),"winning retires the opening recovery objective");
+ s.progress.openingVictory=true;
+ // Day 3 G3: winning retires the opening recovery objective, and the
+ // campaign objective takes over in the same line: the Warden is beaten,
+ // so the next seal is the Census Hen (registry order), one seal held,
+ // and from the Canal the way to Portland Street is the west gate.
+ require(s.explorationGoal().find("Strengthen your bowl")==std::string::npos && s.explorationGoal().find("Retry the chicken")==std::string::npos,"winning retires the opening recovery objective");
+ require(s.explorationGoal().find("The Census Hen")!=std::string::npos && s.explorationGoal().find("Seals 1/14")!=std::string::npos,"winning hands the objective to the campaign: the next seal after the beaten Warden");
+ require(s.explorationGoal().find("Take the west gate")!=std::string::npos,"the campaign objective points from the Canal back west toward Portland Street");
+ require(s.objectiveArea()==AreaId::PortlandStreet,"the objective area follows the next seal");
  std::cout<<"chicken-pressure checks="<<checks<<" PASS\n";
 }

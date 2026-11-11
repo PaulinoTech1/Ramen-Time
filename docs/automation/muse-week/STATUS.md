@@ -62,3 +62,10 @@ See BLOCKERS.md.
 - G1: explorationGuideText() in session.h derives all 27 worldText params from live state; JNI falls back to it after transient text. GameActivity.java needed no change. G7: 44 prompts "Square to ..." -> "Press Confirm to ...".
 - native.cpp JNI fallback NOT host-verified; needs Android build + device check. Grok review (step 6) not done; folded into RT-007 via M-003 in the shared folder.
 - New main HEAD: dcd6f344.
+
+## 2026-11-11 ~14:41 EST — Day 3 task 10 Phase 3 (G2) PUSHED to main
+- Commit 887ef88b (6 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422, EXIT_CODE=0.
+- G2: touch INTERACT now drives interacting[0] (held, like controller Confirm); in-world whitelist adds RAMEN COUNTER, PICK UP EGGS, WORLD MAP (new button), DODGE / BACK. Right-half tap deliberately stays fire-only (post-fight retry is interact-only).
+- Push retry: the first push attempt died in a service restart before the ref updated (GitHub main stayed dcd6f344, build/ stayed parked). Verified state, retried, landed 887ef88b. No partial commit.
+- GameActivity.java changes NOT host-verified; need Android build + device check.
+- New main HEAD: 887ef88b. G3 (persistent objective line) dispatched next.

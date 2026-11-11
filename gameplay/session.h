@@ -227,21 +227,117 @@ struct Session {
   }
   cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;
  }
- std::string explorationGoal() const {
-  if(progress.openingVictory || progress.defeats==0)return "";
-  // Level 2 costs 100 XP. Cooking and Mabel pay 25 each, so they cannot
-  // finish the level. The Kettle Warden's first victory pays 100.
-  if(maxPlayerLevel()>=2)return "Next: Strengthen your bowl and equipment. Retry the chicken at the Market when ready.";
-  const bool canal=world.visits[static_cast<int>(AreaId::Canal)]>0;
-  const bool warden=bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated;
-  if(!canal) {
-   if(world.exploring && world.area!=AreaId::Market)return "Next: Head east to the Market, then take its east gate to the Canal District.";
-   return "Next: Take the east gate to the Canal District.";
+ // Day 3 G3: the objective state machine. Before the opening victory
+ // there was one objective (the defeat-path recovery line) and after it
+ // there was none at all: explorationGoal() returned "" for the entire
+ // rest of the game and the fourteen-seal campaign was never stated
+ // anywhere displayed. This is now THE single derivation of "what is
+ // next": the guide's first line, the pause menu (placeText), and the
+ // map's default destination all read it, so the three surfaces cannot
+ // disagree. It is pure over durable saved state (progress, bossProgress,
+ // domain, world), so a save/reload reproduces the identical objective.
+ // Invariants: the line always names a real, reachable next step; it
+ // never names a defeated boss or a locked area; the area always matches
+ // the line (the map plots exactly where the line points).
+ enum class ObjectivePhase { None, Recovery, NextSeal, GoldenRematch, DomainCharge, Convergence, SusanoGate, Complete };
+ struct ObjectiveState { ObjectivePhase phase{ObjectivePhase::None}; BossId seal{BossId::Count}; AreaId area{AreaId::Count}; };
+ ObjectiveState objectiveState() const {
+  ObjectiveState o;
+  if(!progress.openingVictory) {
+   if(progress.defeats==0) return o; // None: the opening guides the player
+   o.phase=ObjectivePhase::Recovery;
+   // The recovery line's destination is the Market once the party has
+   // leveled (retry the chicken) and the Canal before that (beat the
+   // Warden to level up); every recovery sub-case points at one of them.
+   o.area=(maxPlayerLevel()>=2)?AreaId::Market:AreaId::Canal;
+   return o;
   }
-  if(!warden)return world.area==AreaId::Canal
-   ?"Next: The pressure house is on the east side of the Canal. Beat the Kettle Warden. That victory levels you up."
-   :"Next: Return to the Canal District. The pressure house is on the east side. Beat the Kettle Warden to level up.";
-  return "Next: You still need a level. Take another fight in the Canal District, then return to the Market.";
+  // The campaign order is fixed: seals in registry order, then the final
+  // Golden rematch, then the Convergence, then the Domain charge spent
+  // on the final Golden, then the secret gate, then Susano. Each phase
+  // keys on the durable record that proves the previous one is done:
+  // GoldenChicken.defeated is set only by the rematch victory (the
+  // opening victory records victoryCount, never defeated), and the gate
+  // keys on susanoGateOpen, not merely on the Domain being unlocked.
+  const auto next=nextSealBoss(bossProgress);
+  if(next!=BossId::Count) { o.phase=ObjectivePhase::NextSeal; o.seal=next; o.area=bossMapArea(next); return o; }
+  if(!bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated) { o.phase=ObjectivePhase::GoldenRematch; o.area=AreaId::Market; return o; }
+  if(!domain.domainUnlocked) { o.phase=ObjectivePhase::Convergence; o.area=AreaId::WorcesterCommon; return o; }
+  if(!susanoGateOpen(bossProgress,domain)) { o.phase=ObjectivePhase::DomainCharge; o.area=AreaId::Market; return o; }
+  if(!bossProgress.susanoDefeated) { o.phase=ObjectivePhase::SusanoGate; o.area=AreaId::WorcesterCommon; return o; }
+  o.phase=ObjectivePhase::Complete; o.area=AreaId::Count; return o;
+ }
+ // First-hop gate direction from the current area toward the target, or
+ // "" when already there or unreachable. The route runs over the full
+ // map graph, not just visited areas: the objective may point at an area
+ // the player has not visited yet, and the first gate is still the way.
+ std::string firstGateDirection(AreaId target) const {
+  if(target==AreaId::Count || target==world.area) return "";
+  const auto route=mapRoute(world.area,target);
+  if(route.path.size()<2) return "";
+  const auto next=route.path[1];
+  const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+  if(next==def.east) return "Take the east gate";
+  if(next==def.west) return "Take the west gate";
+  if(next==def.south) return std::string("Take the south gate via ")+(def.southStreet?def.southStreet:"");
+  if(next==def.north) return std::string("Take the north gate via ")+(def.northStreet?def.northStreet:"");
+  return "";
+ }
+ std::string explorationGoal() const {
+  const auto o=objectiveState();
+  if(o.phase==ObjectivePhase::None) return "";
+  if(o.phase==ObjectivePhase::Recovery) {
+   // Level 2 costs 100 XP. Cooking and Mabel pay 25 each, so they cannot
+   // finish the level. The Kettle Warden's first victory pays 100.
+   if(maxPlayerLevel()>=2)return "Next: Strengthen your bowl and equipment. Retry the chicken at the Market when ready.";
+   const bool canal=world.visits[static_cast<int>(AreaId::Canal)]>0;
+   const bool warden=bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated;
+   if(!canal) {
+    if(world.exploring && world.area!=AreaId::Market)return "Next: Head east to the Market, then take its east gate to the Canal District.";
+    return "Next: Take the east gate to the Canal District.";
+   }
+   if(!warden)return world.area==AreaId::Canal
+    ?"Next: The pressure house is on the east side of the Canal. Beat the Kettle Warden. That victory levels you up."
+    :"Next: Return to the Canal District. The pressure house is on the east side. Beat the Kettle Warden to level up.";
+   return "Next: You still need a level. Take another fight in the Canal District, then return to the Market.";
+  }
+  if(o.phase==ObjectivePhase::NextSeal) {
+   const auto* bdef=bossDef(o.seal);
+   const auto name=bdef?bdef->displayName:"the next seal";
+   const auto district=bdef?bdef->district:"Worcester";
+   auto line=std::string("Next: ")+name+" holds a seal in "+std::string(district)+". Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+". ";
+   if(o.area==world.area) line+="It is here in "+std::string(district)+". Press Confirm to challenge it.";
+   else { const auto dir=firstGateDirection(o.area); line+=dir.empty()?("Travel to "+std::string(district)+"."):(dir+"."); }
+   return line;
+  }
+  if(o.phase==ObjectivePhase::GoldenRematch) {
+   if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Press Confirm to challenge it again.";
+   return "Next: All fourteen seals are collected. Return to the Worcester Public Market for the final Golden Chicken rematch. "+firstGateDirection(o.area)+".";
+  }
+  if(o.phase==ObjectivePhase::Convergence) {
+   if(o.area==world.area) return "Next: Begin the Ramen Convergence here at Worcester Common. Press Confirm to begin it.";
+   return "Next: Begin the Ramen Convergence at Worcester Common. "+firstGateDirection(o.area)+".";
+  }
+  if(o.phase==ObjectivePhase::DomainCharge) {
+   if(o.area==world.area) return "Next: The Domain is awake. Spend its charge on the final Golden Chicken here in the Market.";
+   return "Next: The Domain is awake. Return to the Worcester Public Market and spend its charge on the final Golden Chicken. "+firstGateDirection(o.area)+".";
+  }
+  if(o.phase==ObjectivePhase::SusanoGate) {
+   if(o.area==world.area) return "Next: The secret gate stands open here at Worcester Common. Face the Susano Chicken.";
+   return "Next: The secret gate stands open at Worcester Common. Face the Susano Chicken. "+firstGateDirection(o.area)+".";
+  }
+  return "The crownless bowl is claimed. Fourteen seals, every gate open. Worcester is yours.";
+ }
+ // The map's default destination: the objective's area. A manually picked
+ // destination always wins; when none is picked the map plots the next
+ // step instead of nothing. See mapDestinationEffective below.
+ AreaId objectiveArea() const { return objectiveState().area; }
+ // The map's effective destination: manual first, objective default
+ // second. Transient, never saved: MapState.destination is the only
+ // stored destination and Java clears it on map close, so the default
+ // recomputes from live campaign state every time the map opens.
+ AreaId mapDestinationEffective() const {
+  return map.destination!=AreaId::Count?map.destination:objectiveArea();
  }
  // Day 3 G1: the exploration guide. ramen::worldText() had no production
  // caller: the worldText JNI returned only transient text, so during normal
@@ -253,7 +349,7 @@ struct Session {
  // chat, winter modal, ambientText) still takes precedence there.
  std::string explorationGuideText(unsigned presence) const {
   const auto defeated=[this](BossId id) { return bossProgress.bosses[static_cast<std::size_t>(id)].defeated; };
-  return worldText(world,presence&15u,
+  const auto guide=worldText(world,presence&15u,
    defeated(BossId::KettleWarden),   // canalLiberated: pressure house
    defeated(BossId::CensusHen),      // portlandLiberated: ledger office
    defeated(BossId::Glassbeak),      // commonLiberated: glass garden
@@ -281,6 +377,18 @@ struct Session {
    defeated(BossId::ArchivistChick),
    defeated(BossId::BrothBroker),
    defeated(BossId::LanternFowl));
+  // Day 3 G3: the objective is the first line of the in-world guide, so
+  // the player reads what to do next before the area detail. The guide
+  // is an exploration HUD surface (the JNI serves it only while in-world),
+  // so the prepend applies only while exploring: outside exploration the
+  // guide is the Triangle/EXPLORE line and the objective belongs to the
+  // pause menu (placeText) instead. When there is no objective (fresh
+  // game, opening still guiding) the guide is exactly worldText, which
+  // the G1 tests assert.
+  if(!world.exploring) return guide;
+  const auto goal=explorationGoal();
+  if(goal.empty()) return guide;
+  return goal+"\n"+guide;
  }
  bool cinematicActive() const { return cinematicDef!=nullptr && cinematic.active(); }
  // The cinematic camera (M5): follows the active cinematic's timeline,
