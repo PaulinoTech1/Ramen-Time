@@ -492,7 +492,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   Button restart=new Button(this); restart.setText("RESTART FIGHT"); restart.setFocusable(false); restart.setOnClickListener(v->restartPractice()); actions.addView(restart);
   Button collect=new Button(this); collect.setText("PICK UP EGGS"); collect.setFocusable(false); collect.setOnClickListener(v->{ if(!paused && focused) synchronized(inputLock) { if(touchPlayer && controllers.assignments.devices[0]<0) collectPending|=1; } }); actions.addView(collect);
-  Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnClickListener(v->{ if(!paused && focused) { touchPlayer=controllers.assignments.devices[0]<0; synchronized(inputLock) { if(touchPlayer) pending[4]=1; } publish(); } }); actions.addView(interact);
+  Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnTouchListener((v,e)->{ if(controllers.assignments.devices[0]>=0 || paused || !focused) return false; boolean down=e.getActionMasked()==MotionEvent.ACTION_DOWN,up=e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL; if(!down && !up) return true; touchPlayer=true; synchronized(inputLock) { interacting[0]=down; } publish(); if(up) v.performClick(); return true; }); actions.addView(interact);
   Button dodge=new Button(this); dodge.setText("DODGE / BACK"); dodge.setFocusable(false); dodge.setOnClickListener(v->{ if(!paused && focused) { touchPlayer=controllers.assignments.devices[0]<0; synchronized(inputLock) { if(touchPlayer) pending[6]=1; } publish(); } }); actions.addView(dodge);
   Button skip=new Button(this); skip.setText("SKIP ARRIVAL"); skip.setFocusable(false); skip.setOnClickListener(v->{ if(!paused && focused) { surface.queueEvent(()->skipArrival()); surface.requestRender(); } }); actions.addView(skip);
   Button market=new Button(this); market.setText("MARKET OPENING"); market.setFocusable(false); market.setOnClickListener(v->replayOpening()); actions.addView(market);
@@ -504,6 +504,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button explore=new Button(this); explore.setText("EXPLORE DISTRICT"); explore.setFocusable(false); explore.setOnClickListener(v->{ if(!paused && focused) { exploreRequested=true; hudDirty=true; } }); actions.addView(explore);
   Button winter=new Button(this); winter.setText("CANAL MOMENT"); winter.setFocusable(false); winter.setOnClickListener(v->{ if(!paused && focused) { openWinterRequested=true; hudDirty=true; } }); actions.addView(winter);
   Button chat=new Button(this); chat.setText("NPC CHAT"); chat.setFocusable(false); chat.setOnClickListener(v->{ if(!paused && focused) { npcChatRequested=true; hudDirty=true; } }); actions.addView(chat);
+  Button map=new Button(this); map.setText("WORLD MAP"); map.setFocusable(false); map.setOnClickListener(v->{ if(!paused && focused) { if(mapToggle(0)) { mapDest=-1; mapDestination(10); hudDirty=true; } } }); actions.addView(map);
   Button musicButton=new Button(this); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); musicButton.setFocusable(false);
   musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); });
   musicButton.setOnLongClickListener(v->{ new android.app.AlertDialog.Builder(this).setTitle("Music credits (CC0)").setMessage(MusicController.CREDITS).setPositiveButton("OK",null).show(); return true; }); actions.addView(musicButton);
@@ -524,6 +525,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(actionName.equals("BOWL BUILDER") || actionName.equals("MENU: BOWL BUILDER") || actionName.equals("SOY SAUCES") || actionName.equals("REST UNTIL MORNING")) discovery=1<<2;
    else if(actionName.equals("MENU: QUESTS")) discovery=1<<3;
    else if(actionName.equals("NPC CHAT")) discovery=1<<4;
+   else if(actionName.equals("WORLD MAP")) discovery=1<<4;
    else if(actionName.equals("MARKET CAT")) discovery=1<<8;
    else if(actionName.equals("CANAL MOMENT")) discovery=1<<9;
    else if(actionName.equals("RAMEN COUNTER") || actionName.equals("EXPLORE DISTRICT")) discovery=1<<10;
@@ -593,7 +595,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   boolean assigned=false; for(int id:controllers.assignments.devices) assigned|=id>=0;
   int known=visiblePauseFeatures(); LinearLayout actions=(LinearLayout)actionScroll.getChildAt(0);
-  for(int i=0;i<actions.getChildCount();i++) { View action=actions.getChildAt(i); action.setVisibility(View.VISIBLE); if(action instanceof Button) {String label=((Button)action).getText().toString();action.setEnabled(!genoSceneShown || label.toLowerCase(java.util.Locale.ROOT).contains("pause") || label.equalsIgnoreCase("Interact"));} if(action.getTag() instanceof Integer) action.setVisibility((known&(Integer)action.getTag())!=0?View.VISIBLE:View.GONE); if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat");action.setVisibility(navigation?View.VISIBLE:View.GONE);} }
+  for(int i=0;i<actions.getChildCount();i++) { View action=actions.getChildAt(i); action.setVisibility(View.VISIBLE); if(action instanceof Button) {String label=((Button)action).getText().toString();action.setEnabled(!genoSceneShown || label.toLowerCase(java.util.Locale.ROOT).contains("pause") || label.equalsIgnoreCase("Interact"));} if(action.getTag() instanceof Integer) action.setVisibility((known&(Integer)action.getTag())!=0?View.VISIBLE:View.GONE); if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat")||t.equals("ramen counter")||t.equals("pick up eggs")||t.equals("world map")||t.equals("dodge / back");action.setVisibility(navigation?View.VISIBLE:View.GONE);} }
   actionScroll.setVisibility(!assigned?View.VISIBLE:View.GONE);
   int touchActor=MenuControls.actor(controllers.assignments.devices);
   hud.menuControls(!paused&&menuActive(),counterPanel>=2&&counterPanel<=4,"Touch: P"+(touchActor+1)+" "+playerName(touchActor));

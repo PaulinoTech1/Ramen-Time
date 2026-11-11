@@ -56,3 +56,9 @@ See BLOCKERS.md.
 - G2 CRITICAL (verified by spot check): touch INTERACT sets only pending[4] (fire), never pending[9] (interact); in-world only nav buttons stay visible, so touch players cannot return to the counter or interact with anything in exploration. Soft-lock for progression.
 - G3 HIGH: no objective system after the opening; the fourteen-seal campaign goal is never stated. G4 HIGH: Technocopia advertised and map-routed but unreachable (no production caller). G5 HIGH: area transitions give zero feedback.
 - Phase 2 order: G1+G7, then G2, G3, G4, G5+G6, then G8/G9/G10/G11. Phase 2 (G1+G7) dispatched ~14:05 EST.
+
+## 2026-11-11 ~14:31 EST — Day 3 task 10 Phase 2 (G1+G7) PUSHED to main
+- Commit dcd6f344 (18 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422, GATE_EXIT=0. First full run was 167/170 (7 missed mid-string quotes in kettle_world, census_glassbeak_world, golden_rematch); root cause fixed, retry green.
+- G1: explorationGuideText() in session.h derives all 27 worldText params from live state; JNI falls back to it after transient text. GameActivity.java needed no change. G7: 44 prompts "Square to ..." -> "Press Confirm to ...".
+- native.cpp JNI fallback NOT host-verified; needs Android build + device check. Grok review (step 6) not done; folded into RT-007 via M-003 in the shared folder.
+- New main HEAD: dcd6f344.

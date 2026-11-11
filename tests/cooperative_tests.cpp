@@ -15,6 +15,13 @@ int main() {
  for(int t=0;t<89;t++) a.step(in);
  REQUIRE(a.players[1].health==0 && a.players[0].reviveTicks==89);
  a.step(in); REQUIRE(a.players[1].health==50 && a.players[1].reviveProtectionTicks==60 && (a.players[1].events&128)!=0);
+ // G2 (2026-11-11): interact WITH fire never starts a revive. The touch
+ // INTERACT button must drive interact alone (like controller Confirm);
+ // setting fire alongside it would suppress every revive/cure attempt.
+ auto fireBlocksRevive=scenario(); in[0].interact=true; in[0].fire=true;
+ for(int t=0;t<90;t++) fireBlocksRevive.step(in);
+ REQUIRE(fireBlocksRevive.players[1].health==0 && fireBlocksRevive.players[0].reviveTicks==0 && fireBlocksRevive.players[0].reviveTarget<0);
+ in[0].fire=false;
  auto interrupted=scenario(); for(int t=0;t<40;t++) interrupted.step(in);
  in[0].x=.5f; interrupted.step(in); REQUIRE(interrupted.players[0].reviveTicks==0); in[0].x=0;
  interrupted.players[0].x=-5; interrupted.step(in); REQUIRE(interrupted.players[0].reviveTicks==0);

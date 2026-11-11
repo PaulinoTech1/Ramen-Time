@@ -6,7 +6,7 @@ Prioritized actionable tasks. Highest priority first. Pull from the fallback que
 
 1. **Review fixes PUSHED 2026-11-11 ~14:01 EST as e0b33870 (11 changed paths).** Tray capacity (order() combined cap), controller Dodge at counterPanel==1, Miss Ramen beat pacing. Full regression 170/170, checksum 3422. GameActivity.java change NOT host-verified; needs device check when the Pixel returns.
 2. **Grok RT-007 + RT-008 assigned 2026-11-11 ~14:00 EST** (via COMMUNICATION.md): RT-007 independent review of Miss Ramen wiring + review fixes under the new defect-discovery rule; RT-008 Day 3 task 12 usability/edge-case adversarial testing. RT-004 still open, no delivery as of ~14:00 EST (~5.5h). Grok's review role is now a mandatory gate step (defect rule step 6).
-3. **Day 3 task 10 Phase 1 audit RUNNING** — subagent beadd68a, audit-only, working copy ~/workspace/ramen-time-day3/task10. Findings to docs/automation/muse-week/navigation-audit-2026-11-11.md. Implementation (Phase 2) starts after the review-fixes push.
+3. **Day 3 task 10 Phase 1 audit DONE, Phase 2 (G1+G7) PUSHED 2026-11-11 ~14:31 EST as dcd6f344 (18 changed paths).** Findings in docs/automation/muse-week/navigation-audit-2026-11-11.md (12 gaps). G1: guide wired into HUD via explorationGuideText(); G7: 44 prompts fixed to "Press Confirm". Regression 170/170, checksum 3422. native.cpp JNI change NOT host-verified. Next in the audit order: G2 (touch interact + touch counter return).
 4. **25-NPC optimization** (Day 4 work, started early) — Coordinator `a36c8476` DONE; integrated tree assembled, full 175-suite gate still running (no done marker as of ~14:00 EST). Verdict pending.
 5. **Seamless world** (Day 3 work, started early) — Coordinator `c6e31e3b` DONE; S2 verified 171/171, integrated build running. S1/S4 regressions unverified. Final handoff pending.
 
@@ -55,3 +55,9 @@ Prioritized actionable tasks. Highest priority first. Pull from the fallback que
 ## Fallback queue (Priority A-F)
 
 See the directive section 9. Highest-priority unblocked item first. Do not polish low-priority visuals while a major gameplay issue remains.
+
+## Done 2026-11-11
+- Review fixes pushed e0b33870 (tray capacity, controller Dodge, Miss Ramen pacing).
+- Day 3 task 10 Phase 1 audit done (navigation-audit-2026-11-11.md, 12 gaps).
+- Day 3 task 10 Phase 2 (G1+G7) pushed dcd6f344.
+- Grok RT-004b received + acked; RT-007 + RT-008 assigned (M-001/M-002); G1+G7 added to RT-007 (M-003).

@@ -4,6 +4,17 @@
 using namespace ramen;
 static int checks;
 static void check(bool ok) { ++checks; if(!ok) { std::fprintf(stderr,"counter-input check %d failed\n",checks); std::exit(1); } }
+// G2 (2026-11-11): drive a session into exploration, mirroring the boss
+// tests' exploreIn pattern.
+static void exploreIn(Session& s,AreaId area,unsigned presence=1) {
+ s.fortune.page=3; s.opening.stage=OpeningStage::Fight;
+ s.progress.beginRun(RunKind::Opening);
+ s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(presence);
+ s.meal.beginFight();
+ s.progress.result=RunResult::Victory;
+ s.world.enter(presence);
+ s.world.area=area;
+}
 int main() {
  Session s; s.fortune.page=3; s.opening=MarketOpening::afterOrder();
  s.progress.result=RunResult::Victory; s.arena.targetHealth=0; s.meal.open();
@@ -59,5 +70,46 @@ int main() {
  back.builder.open=true; check(back.backToCounter() && !back.builder.open && back.meal.counterOpen);
  back.festival.begin(FestivalStage::Hub); check(back.festival.open() && back.backToCounter() && !back.festival.open() && back.meal.counterOpen);
  back.challenge.open=true; check(back.backToCounter() && !back.challenge.open && back.meal.counterOpen);
+ // G2 (2026-11-11): touch interact routing. The touch INTERACT button now
+ // drives in[i].interact (held, like controller Confirm). Fire alone must
+ // never start an interaction; interact must. Gate travel accepts either;
+ // counter return from exploration needs collect in the Market.
+ {
+  Session canal; exploreIn(canal,AreaId::Canal,1);
+  canal.world.walkers[0].x=5.f; canal.world.walkers[0].z=-2.f; // the pressure house (5,-2), radius 2
+  check(canal.world.nearPressureHouse(0));
+  std::array<Input,4> in{}; in[0].connected=true;
+  in[0].fire=true; canal.step(in,1); in[0].fire=false; canal.step(in,1);
+  check(!canal.regionalActive()); // fire alone never challenges a boss
+  check(canal.world.area==AreaId::Canal); // ... and does not travel (not at a gate)
+  in[0].interact=true; canal.step(in,1);
+  check(canal.regionalActive()); // interact challenges the Kettle Warden
+  check(canal.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered);
+  in[0].interact=false; canal.step(in,1);
+ }
+ {
+  // Market west gate (-6.5,0): Silas stands at (5,0) and the Broker floor
+  // at (5,3), so the east gate would talk/fight instead of travelling.
+  Session gate; exploreIn(gate,AreaId::Market,1);
+  for(int t=0;t<25;t++) { std::array<Input,4> idle{}; idle[0].connected=true; gate.step(idle,1); } // drain the 20-tick enter gateCooldown
+  gate.world.walkers[0].x=-6.f; gate.world.walkers[0].z=0.f; // inside the west gate trigger, radius 1
+  check(gate.world.gateSide(0)==-1);
+  std::array<Input,4> in{}; in[0].connected=true;
+  in[0].interact=true; gate.step(in,1);
+  check(gate.world.area==AreaId::PortlandStreet); // interact travels a gate, like fire
+  in[0].interact=false; gate.step(in,1);
+ }
+ {
+  Session market; exploreIn(market,AreaId::Market,1);
+  std::array<Input,4> in{}; in[0].connected=true; in[0].collect=true;
+  market.step(in,1);
+  check(market.meal.counterOpen && !market.world.exploring); // collect in the Market returns to the counter
+ }
+ {
+  Session canal; exploreIn(canal,AreaId::Canal,1);
+  std::array<Input,4> in{}; in[0].connected=true; in[0].collect=true;
+  canal.step(in,1);
+  check(!canal.meal.counterOpen && canal.world.exploring); // collect elsewhere does not open the counter
+ }
  std::printf("%d counter-input checks passed\n",checks);
 }
