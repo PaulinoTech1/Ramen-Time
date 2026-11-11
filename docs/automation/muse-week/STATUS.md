@@ -33,3 +33,8 @@ See BLOCKERS.md.
 - Restaurant fuzz fix: edge detection + kCounterDodgeMinTicks=60 keeps the fuzz loop exercisable (orders 7, meals 1 in the fuzz run).
 - Grok coordination docs and Day 1 work ledger pushed in the same commit.
 - New main HEAD: 1985d5c7. Grok's RT-004 review task is now unblocked (fix is on main).
+
+## 2026-11-11 ~12:08 EST — Miss Ramen meal wiring PUSHED to main
+- Commit 046221a1 (11 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422.
+- Miss Ramen is now a real second restaurant: 3-bowl menu, selection, tickets, tray, fullness; ordering modal with dodge leave; RTMEAL v3 with v1/v2 migration; tour skip after sequenceComplete.
+- New main HEAD: 046221a1.

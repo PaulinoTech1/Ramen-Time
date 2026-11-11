@@ -595,5 +595,230 @@ int main() {
   m.bettysInterior.active=false;
   require(m.outdoors(),"outdoors again after leaving the interior");
  }
+ // --- Cross-restaurant flow (Day 2 task 9): Steam Lantern -> Miss Ramen ---
+ // One Session, one shared Diner: order at the Market counter, carry the
+ // bowl, travel to Southbridge Street, order at Miss Ramen, eat there.
+ // Gate travel is covered by other tests; this block moves areas directly
+ // (the exploreIn pattern) and tests the shared meal state.
+ {
+  Session s; exploreIn(s,AreaId::Market);
+  auto in=idle(); s.step(in,15); // clear the post-enter input hold
+  require(s.openCounter(),"the counter opens from Market exploration");
+  require(s.meal.counterOpen,"the counter is open");
+  const int tickets0=s.meal.diners[0].tickets;
+  const int full0=s.meal.diners[0].fullness;
+  // Order an Ajitama (cursor 0, 1 ticket) and carry it, uneaten.
+  for(int i=0;i<25;i++) s.step(idle(),15); // clear the release hold, pass the 20-tick min
+  auto buy=idle(); buy[0].fire=true; s.step(buy,15);
+  auto rel=idle(); s.step(rel,15);
+  require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==tickets0-1,"ordering an Ajitama costs 1 ticket and fills the tray");
+  // Dodge leaves the counter; the carried bowl survives.
+  for(int i=0;i<65;i++) s.step(idle(),15); // past the 60-tick dodge minimum
+  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,15);
+  require(!s.meal.counterOpen,"dodge leaves the counter");
+  require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==tickets0-1,"the carried Ajitama survives the dodge leave");
+  // Travel to Southbridge Street (gate travel is covered elsewhere).
+  s.world.area=AreaId::SouthbridgeStreet; s.world.enter(15);
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the diner
+  s.step(idle(),15); // clear the post-enter input hold
+  // The tour is covered in the Miss Ramen block above; pre-complete it here
+  // so this block tests ordering, not the tour.
+  s.missRamen.sequenceComplete=true; s.missRamen.interactionsThisVisit=5;
+  s.missInterior.sequenceComplete=true; s.missInterior.interactionsThisVisit=5;
+  auto open=idle(); open[0].interact=true; s.step(open,15);
+  require(s.missInterior.ordering,"Square at Miss Ramen opens the ordering menu");
+  // Order the #812 (cursor 0, 4 tickets). The shared Diner pays for it.
+  for(int i=0;i<25;i++) s.step(idle(),15); // clear the release hold, pass the 20-tick min
+  auto buy812=idle(); buy812[0].fire=true; s.step(buy812,15);
+  auto rel812=idle(); s.step(rel812,15);
+  require(s.meal.diners[0].missTray[0]==1 && s.meal.diners[0].tickets==tickets0-1-4,"ordering the #812 costs 4 tickets from the shared purse");
+  require(s.meal.diners[0].trayCount()+s.meal.diners[0].missTrayCount()==2,"the combined tray holds the Ajitama and the #812");
+  // Eat the #812 (nav to cursor 3, confirm). The Ajitama stays on the tray.
+  for(int n=0;n<3;n++) { auto nv=idle(); nv[0].z=1; s.step(nv,15); auto z=idle(); s.step(z,15); }
+  require(s.missInterior.orderCursor==3,"three nav presses reach the eat #812 action");
+  auto eat=idle(); eat[0].fire=true; s.step(eat,15);
+  auto relE=idle(); s.step(relE,15);
+  require(s.meal.diners[0].missTray[0]==0 && s.meal.diners[0].fullness==full0+35,"eating the #812 adds 35 fullness");
+  require(s.meal.diners[0].tray[0]==1,"the Steam Lantern Ajitama is still on the tray after eating at Miss Ramen");
+  // Leave via the Leave cursor (cursor 6), not dodge: both leave paths work.
+  for(int n=0;n<3;n++) { auto nv=idle(); nv[0].z=1; s.step(nv,15); auto z=idle(); s.step(z,15); }
+  require(s.missInterior.orderCursor==6,"three nav presses reach the Leave action");
+  auto leave=idle(); leave[0].fire=true; s.step(leave,15);
+  auto relL=idle(); s.step(relL,15);
+  require(!s.missInterior.ordering,"the Leave cursor closes the Miss Ramen menu");
+  require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==tickets0-1-4,"the carried Ajitama and the spent tickets survive the Miss Ramen leave");
+ }
+ // --- Save/reload across both restaurants (Day 2 task 9) ---
+ // Visit both, save the meal and the Miss Ramen records, reload into a
+ // fresh Session, verify everything persists, and revisit both.
+ {
+  Session s; exploreIn(s,AreaId::Market);
+  auto in=idle(); s.step(in,15);
+  require(s.openCounter(),"the counter opens for the save/reload flow");
+  // Give player 0 a Steam Lantern bowl and a Miss Ramen bowl, plus tickets
+  // and fullness, via the real ordering paths (not direct field writes).
+  for(int i=0;i<25;i++) s.step(idle(),15);
+  auto buy=idle(); buy[0].fire=true; s.step(buy,15); // Ajitama, cursor 0
+  auto rel=idle(); s.step(rel,15);
+  require(s.meal.diners[0].tray[0]==1,"the save/reload flow orders an Ajitama");
+  for(int i=0;i<65;i++) s.step(idle(),15);
+  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,15);
+  require(!s.meal.counterOpen,"dodge leaves the counter for the save/reload flow");
+  s.world.area=AreaId::SouthbridgeStreet; s.world.enter(15);
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
+  s.step(idle(),15);
+  s.missRamen.sequenceComplete=true; s.missRamen.interactionsThisVisit=5;
+  s.missInterior.sequenceComplete=true; s.missInterior.interactionsThisVisit=5;
+  auto open=idle(); open[0].interact=true; s.step(open,15);
+  require(s.missInterior.ordering,"Square opens the Miss Ramen menu for the save/reload flow");
+  for(int i=0;i<25;i++) s.step(idle(),15);
+  auto buy812=idle(); buy812[0].fire=true; s.step(buy812,15);
+  auto rel812=idle(); s.step(rel812,15);
+  require(s.meal.diners[0].missTray[0]==1,"the save/reload flow orders a #812");
+  // Leave Miss Ramen via dodge so the menu is closed at save time.
+  for(int i=0;i<65;i++) s.step(idle(),15);
+  auto dodge2=idle(); dodge2[0].dodge=true; s.step(dodge2,15);
+  require(!s.missInterior.ordering,"dodge closes the Miss Ramen menu before saving");
+  // Snapshot the state, then save every record that carries it.
+  const int tickets=s.meal.diners[0].tickets, fullness=s.meal.diners[0].fullness;
+  const auto mealText=saveMealState(s.meal);
+  const auto ramenText=saveMissRamenExterior(s.missRamen);
+  const auto interiorText=saveMissRamenInterior(s.missInterior);
+  // Reload into a fresh Session.
+  Session s2; exploreIn(s2,AreaId::Market);
+  require(loadMealState(mealText,s2.meal),"RTMEAL reloads into a fresh Session");
+  require(s2.restoreMissRamen(ramenText),"RTMISSRAMEN reloads into a fresh Session");
+  require(s2.restoreMissInterior(interiorText),"RTMISSIN reloads into a fresh Session");
+  require(s2.meal.diners[0].tray[0]==1 && s2.meal.diners[0].missTray[0]==1,"the reloaded tray holds the Ajitama and the #812");
+  require(s2.meal.diners[0].tickets==tickets && s2.meal.diners[0].fullness==fullness,"the reloaded tickets and fullness match the saved state");
+  require(s2.missRamen.sequenceComplete && s2.missInterior.sequenceComplete,"the reloaded Miss Ramen sequences stay complete");
+  require(!s2.missInterior.ordering,"the reloaded Miss Ramen menu starts closed");
+  // Revisit the Steam Lantern counter: the tray is still there.
+  require(s2.openCounter(),"the counter re-opens after reload");
+  require(s2.meal.diners[0].tray[0]==1 && s2.meal.diners[0].missTray[0]==1,"the tray survives the counter re-open after reload");
+  // Eat the carried Ajitama at the counter (nav to cursor 5, confirm).
+  for(int i=0;i<25;i++) s2.step(idle(),15);
+  for(int n=0;n<5;n++) { auto nv=idle(); nv[0].z=1; s2.step(nv,15); auto z=idle(); s2.step(z,15); }
+  require(s2.meal.diners[0].cursor==5,"five nav presses reach the eat Ajitama action after reload");
+  const int fullBefore=s2.meal.diners[0].fullness;
+  auto eat=idle(); eat[0].fire=true; s2.step(eat,15);
+  auto relE=idle(); s2.step(relE,15);
+  require(s2.meal.diners[0].tray[0]==0 && s2.meal.diners[0].fullness==fullBefore+8,"eating the reloaded Ajitama adds 8 fullness");
+  // Revisit Miss Ramen: the menu opens directly (no tour replay) and the
+  // #812 is still on the tray.
+  for(int i=0;i<65;i++) s2.step(idle(),15);
+  auto dodge3=idle(); dodge3[0].dodge=true; s2.step(dodge3,15);
+  require(!s2.meal.counterOpen,"dodge leaves the counter after reload");
+  s2.world.area=AreaId::SouthbridgeStreet; s2.world.enter(15);
+  s2.world.walkers[0].x=-5.f; s2.world.walkers[0].z=-2.f;
+  s2.step(idle(),15);
+  auto reopen=idle(); reopen[0].interact=true; s2.step(reopen,15);
+  require(s2.missInterior.ordering && s2.missInterior.interactionsThisVisit==5,"revisiting Miss Ramen after reload opens the menu without replaying the tour");
+  require(s2.meal.diners[0].missTray[0]==1,"the #812 is still on the tray at the Miss Ramen revisit");
+ }
+ // --- Mabel rewards-once across save/reload (Day 2 task 9) ---
+ // The first satisfied service pays 25 XP once; serving again, and serving
+ // after a save/reload, pays nothing more.
+ {
+  Session s; s.fortune.page=3; s.opening=MarketOpening::afterOrder();
+  s.progress.result=RunResult::Victory; s.arena.targetHealth=0; s.meal.open();
+  s.customer.orderState=2; // clarified order: Chintan + Shio
+  const int xp0=s.levels[0].xp;
+  s.lastCookedBroth=22; s.lastCookedTare=1; s.cooking.evaluation.overall=95; // Chintan + Shio, Solid
+  s.serveCustomerBowl(1);
+  require(s.customer.orderState==3 && s.levels[0].xp==xp0+kCustomerFirstServiceXp,"the first satisfied service pays 25 XP and marks the order satisfied");
+  s.serveCustomerBowl(1); // serve the same matching bowl again
+  require(s.levels[0].xp==xp0+kCustomerFirstServiceXp,"a second satisfied service pays no more XP");
+  // Save RTCUST, reload, serve again: still no more XP.
+  const auto custText=saveCustomer(s.customer);
+  Session s2;
+  require(s2.restoreCustomer(custText),"RTCUST reloads into a fresh Session");
+  require(s2.customer.orderState==3,"the satisfied order persists across reload");
+  s2.lastCookedBroth=22; s2.lastCookedTare=1; s2.cooking.evaluation.overall=95;
+  const int xp2=s2.levels[0].xp;
+  s2.serveCustomerBowl(1);
+  require(s2.levels[0].xp==xp2,"no XP after reload for an already-satisfied order");
+  // A mismatched serve never pays, even on a fresh order.
+  Session s3; s3.fortune.page=3; s3.opening=MarketOpening::afterOrder();
+  s3.progress.result=RunResult::Victory; s3.arena.targetHealth=0; s3.meal.open();
+  s3.customer.orderState=2;
+  const int xp3=s3.levels[0].xp;
+  s3.lastCookedBroth=22; s3.lastCookedTare=0; s3.cooking.evaluation.overall=95; // right broth, wrong tare
+  s3.serveCustomerBowl(1);
+  require(s3.customer.orderState!=3 && s3.levels[0].xp==xp3,"a mismatched serve pays no XP and does not satisfy the order");
+ }
+ // --- Dodge leave mid-order at the counter preserves state (Day 2 task 9) ---
+ // Order a bowl, dodge out before eating, re-enter: the bowl and the
+ // tickets are exactly where they were, and the counter still works.
+ {
+  Session s; s.fortune.page=3; s.opening=MarketOpening::afterOrder();
+  s.progress.result=RunResult::Victory; s.arena.targetHealth=0; s.meal.open();
+  const int tickets0=s.meal.diners[0].tickets;
+  const int full0=s.meal.diners[0].fullness;
+  for(int i=0;i<25;i++) s.step(idle(),15);
+  auto buy=idle(); buy[0].fire=true; s.step(buy,15); // Ajitama, cursor 0
+  auto rel=idle(); s.step(rel,15);
+  require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==tickets0-1,"ordered an Ajitama before the dodge leave");
+  for(int i=0;i<65;i++) s.step(idle(),15); // past the 60-tick dodge minimum
+  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,15);
+  require(!s.meal.counterOpen,"dodge leaves the counter mid-order");
+  require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==tickets0-1,"the ordered bowl and the spent tickets survive the dodge leave");
+  // Re-enter and keep going: order a second Ajitama, then eat one.
+  s.meal.open();
+  require(s.meal.diners[0].tray[0]==1,"the bowl is still on the tray after re-entering");
+  for(int i=0;i<25;i++) s.step(idle(),15);
+  auto buy2=idle(); buy2[0].fire=true; s.step(buy2,15);
+  auto rel2=idle(); s.step(rel2,15);
+  require(s.meal.diners[0].tray[0]==2 && s.meal.diners[0].tickets==tickets0-2,"a second Ajitama orders cleanly after re-entering");
+  for(int n=0;n<5;n++) { auto nv=idle(); nv[0].z=1; s.step(nv,15); auto z=idle(); s.step(z,15); }
+  require(s.meal.diners[0].cursor==5,"five nav presses reach the eat Ajitama action after re-entering");
+  auto eat=idle(); eat[0].fire=true; s.step(eat,15);
+  auto relE=idle(); s.step(relE,15);
+  require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].fullness==full0+8,"eating one Ajitama after re-entering adds 8 fullness and leaves one on the tray");
+ }
+ // --- Controller disconnect mid-meal does not strand the session (Day 2 task 9) ---
+ // Player 1 disconnects while the counter is open; player 0 keeps ordering
+ // and eating, player 1's state is intact, and player 1 can act again on
+ // reconnect. The same check runs for the Miss Ramen ordering menu.
+ {
+  Session s; s.fortune.page=3; s.opening=MarketOpening::afterOrder();
+  s.progress.result=RunResult::Victory; s.arena.targetHealth=0; s.meal.open();
+  const int tickets1=s.meal.diners[1].tickets;
+  // Two players present (presence 3). Player 0 orders an Ajitama.
+  auto both=idle(); both[0].connected=true; both[1].connected=true;
+  for(int i=0;i<25;i++) s.step(both,3);
+  auto buy=idle(); buy[0].connected=true; buy[1].connected=true; buy[0].fire=true; s.step(buy,3);
+  auto rel=idle(); rel[0].connected=true; rel[1].connected=true; s.step(rel,3);
+  require(s.meal.diners[0].tray[0]==1,"player 0 orders an Ajitama with two players present");
+  // Player 1 disconnects mid-meal (presence drops to 1). Player 0 orders again.
+  auto solo=idle(); solo[0].connected=true; solo[1].connected=false;
+  for(int i=0;i<25;i++) s.step(solo,1);
+  auto buy2=idle(); buy2[0].connected=true; buy2[1].connected=false; buy2[0].fire=true; s.step(buy2,1);
+  auto rel2=idle(); rel2[0].connected=true; rel2[1].connected=false; s.step(rel2,1);
+  require(s.meal.counterOpen,"the counter stays open after a player disconnects");
+  require(s.meal.diners[0].tray[0]==2,"the remaining player keeps ordering after the disconnect");
+  require(s.meal.diners[1].tickets==tickets1 && s.meal.diners[1].trayCount()==0,"the disconnected player's tickets and tray are untouched");
+  // Player 1 reconnects and orders: their state is intact and they can act.
+  auto back=idle(); back[0].connected=true; back[1].connected=true;
+  for(int i=0;i<25;i++) s.step(back,3);
+  auto buy3=idle(); buy3[0].connected=true; buy3[1].connected=true; buy3[1].fire=true; s.step(buy3,3);
+  auto rel3=idle(); rel3[0].connected=true; rel3[1].connected=true; s.step(rel3,3);
+  require(s.meal.diners[1].tray[0]==1 && s.meal.diners[1].tickets==tickets1-1,"the reconnected player orders an Ajitama on their own tray");
+  require(s.meal.diners[0].tray[0]==2,"player 0's tray is untouched by player 1's reconnect");
+  // Miss Ramen: player 0 opens the menu, player 1 disconnects, player 0
+  // still leaves cleanly with dodge and the menu does not strand.
+  Session m; exploreIn(m,AreaId::SouthbridgeStreet);
+  m.world.walkers[0].x=-5.f; m.world.walkers[0].z=-2.f;
+  m.step(idle(),15);
+  m.missRamen.sequenceComplete=true; m.missRamen.interactionsThisVisit=5;
+  m.missInterior.sequenceComplete=true; m.missInterior.interactionsThisVisit=5;
+  auto open=idle(); open[0].interact=true; m.step(open,15);
+  require(m.missInterior.ordering,"the Miss Ramen menu opens for the disconnect check");
+  auto mSolo=idle(); mSolo[0].connected=true; mSolo[1].connected=false;
+  for(int i=0;i<65;i++) m.step(mSolo,1); // past the 60-tick dodge minimum, one player gone
+  auto mDodge=idle(); mDodge[0].connected=true; mDodge[1].connected=false; mDodge[0].dodge=true; m.step(mDodge,1);
+  require(!m.missInterior.ordering,"dodge leaves the Miss Ramen menu with a player disconnected");
+  require(m.meal.diners[0].trayCount()+m.meal.diners[0].missTrayCount()==0,"no phantom order appears after the disconnect leave");
+ }
  std::cout<<"session_integration checks="<<checks<<" PASS\n"; return 0;
 }

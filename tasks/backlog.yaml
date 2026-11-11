@@ -100,7 +100,7 @@ tasks:
     title: Second restaurant experience (Day 2)
     owner: unassigned
     priority: P1
-    status: todo
+    status: done
     dependencies: [RT-001]
     objective: "One cohesive second restaurant experience (Steam Lantern + one more: Miss Ramen or Hurricane Betty's) using established systems. Recognizable exterior, clear entrance, readable interior, distinctive menu/specialty, functional dialogue, meaningful cooking/ordering/service, persistent completion state, reason to revisit, reliable exit, save/Continue compatibility. No second cooking engine."
     acceptance:
