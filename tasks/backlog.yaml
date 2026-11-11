@@ -1,0 +1,221 @@
+# Ramen Time shared engineering backlog — Muse / Grok Bot
+# Owner of this file: Muse (backlog owner). Grok may propose entries via handoff; Muse approves.
+# Status values: todo, in_progress, blocked, done, cancelled
+# Priority: P0 (critical), P1 (high), P2 (medium), P3 (low)
+# Owner: muse, grok, unassigned
+
+tasks:
+  - id: RT-001
+    title: Conversation-trap fix (dialog/modal escape)
+    owner: muse
+    priority: P0
+    status: in_progress
+    dependencies: []
+    objective: Player can never get trapped by dialog. Touch dodge button in GameActivity, dodge exit in Restaurant::step (min 20 ticks), backToCounter closes cooking/builder/festival/challenge.
+    acceptance:
+      - counter_input_tests passes (23 checks, verified 2026-11-11)
+      - Full host regression green (170/170, checksum 3422)
+      - Pushed to main under host-test gate
+    allowed_files:
+      - app/src/main/java/com/ramentime/game/controllers/GameActivity.java
+      - gameplay/restaurant.h
+      - gameplay/session.h
+      - tests/counter_input_tests.cpp
+    tests: tests/counter_input_tests.cpp; bash tools/build-and-test.sh
+    blockers: Full regression outcome pending (running in background)
+    notes: Health bar change (32f79171) already on main; lands in next device build automatically.
+
+  - id: RT-002
+    title: 25-NPC optimization (mesh caching, instancing, LOD, culling, sim scheduling)
+    owner: muse
+    priority: P1
+    status: in_progress
+    dependencies: []
+    objective: 25 simultaneously visible animated NPCs on Pixel 10 Pro XL. Mesh caching, GPU instancing, LOD, culling, simulation scheduling, SoA, benchmarks A/B/C, stages 1-9.
+    acceptance:
+      - Integrated tree with full clean regression green
+      - Benchmark table with device fields marked unavailable until physical Pixel measurement
+      - No gameplay regression
+    allowed_files:
+      - gameplay/pedestrians.h
+      - gameplay/npc_models.h
+      - gameplay/models.h
+      - app/src/main/cpp/native.cpp
+      - tests/pedestrians_tests.cpp
+      - tests/npc_model_tests.cpp
+      - tests/render_cost_tests.cpp
+    tests: Full host regression; render-cost harness; device benchmarks when Pixel available
+    blockers: Coordinator a36c8476 quiet ~1.5h (may be stuck); device benchmarking blocked until Boss approves an install
+    notes: Work in ~/workspace/ramen-time-25npc-workers/, integrate into .../integrated, NO push by coordinator. Do NOT touch conversation/modal/dodge code.
+
+  - id: RT-003
+    title: Seamless world (walk-across transitions, 4-player tether)
+    owner: muse
+    priority: P1
+    status: in_progress
+    dependencies: []
+    objective: Walk-across area transitions with no button press at street gates; current + adjacent areas loaded; 4-player tether radius (named constant, clamp not teleport, suspended at counter/boss/opening); more explorable without removing boss gates/quest locks/M2 gate rule.
+    acceptance:
+      - Integrated tree with full clean regression green
+      - Tests: seamless crossing, adjacent loaded state, tether clamp, tether exemption, camera continuity, no stranded player, save/Continue across boundary, M2 gate preservation, Technocopia entry still interactive
+    allowed_files:
+      - gameplay/world.h
+      - gameplay/session.h
+      - gameplay/camera.h
+      - tests/world_tests.cpp
+      - tests/street_connectivity_tests.cpp
+    tests: Full host regression; new seamless/tether tests
+    blockers: Coordinator c6e31e3b has 4 of 6 workers errored, 1 running, 1 completed
+    notes: Work in ~/workspace/ramen-time-seamless-workers/, integrate into .../integrated, NO push by coordinator. Do NOT touch NPC rendering or the conversation fix.
+
+  - id: RT-004
+    title: Independent review of the conversation-trap fix (GROK FIRST TASK)
+    owner: grok
+    priority: P0
+    status: todo
+    dependencies: [RT-001]
+    objective: Independently review the conversation-trap fix once Muse pushes it to main. Check correctness, edge cases, and test coverage gaps. Do NOT modify the fix.
+    acceptance:
+      - Review report written to reports/agents/grok-status.md
+      - Handoff written to handoffs/grok-to-muse.md with findings split critical vs advisory, plus reproduction steps for any defect
+      - If the fix has NOT been pushed yet when Grok starts, do the fallback task instead (see notes)
+    allowed_files: []
+    tests: Read-only review of the pushed commit; run counter_input_tests and the full regression read-only if desired (do not push)
+    blockers: Waits on RT-001 push
+    notes: |
+      FALLBACK (if RT-001 has not been pushed when Grok starts): audit the restaurant
+      interaction flow (Steam Lantern + one more restaurant: Miss Ramen or Hurricane Betty's)
+      from repo source. For each step (approach, enter, talk, menu, order, prepare, consume,
+      leave, return) record what happens and identify incomplete interactions, with
+      file/line references. Write the audit to reports/agents/grok-status.md and a handoff
+      to handoffs/grok-to-muse.md. Grok must check whether the conversation-trap fix is on
+      main first (read .github-sync.json base_commit and check for the dodge button in
+      GameActivity.java and the backToCounter cooking/builder/festival/challenge branches
+      in gameplay/session.h) and pick the task that matches the actual state.
+      Review focus for the fix: dodge during boss fights, dodge at counter with 0 players,
+      backToCounter when no modal is open, touch dodge button overlapping other UI,
+      requireRelease edge cases, and test coverage gaps.
+
+  - id: RT-005
+    title: Second restaurant experience (Day 2)
+    owner: unassigned
+    priority: P1
+    status: todo
+    dependencies: [RT-001]
+    objective: "One cohesive second restaurant experience (Steam Lantern + one more: Miss Ramen or Hurricane Betty's) using established systems. Recognizable exterior, clear entrance, readable interior, distinctive menu/specialty, functional dialogue, meaningful cooking/ordering/service, persistent completion state, reason to revisit, reliable exit, save/Continue compatibility. No second cooking engine."
+    acceptance:
+      - Two coherent, playable restaurant experiences with tested navigation between them
+      - Enter/exit, staff, activity, rewards-once, save/reload, revisit, interrupt, controller-disconnect tests pass
+    allowed_files:
+      - gameplay/restaurant.h
+      - gameplay/restaurant_quest.h
+      - gameplay/miss_ramen_exterior.h
+      - gameplay/miss_ramen_interior.h
+      - gameplay/hurricane_bettys_exterior.h
+      - gameplay/hurricane_bettys_interior.h
+      - gameplay/market_space.h
+      - tests/restaurant_tests.cpp
+      - tests/restaurant_quest_tests.cpp
+    tests: Full host regression; new restaurant integration tests
+    blockers: []
+    notes: Audit the restaurant interaction flow first (RT-004 fallback covers this audit).
+
+  - id: RT-006
+    title: One stateful NPC interaction (Day 3)
+    owner: unassigned
+    priority: P1
+    status: todo
+    dependencies: []
+    objective: At least one NPC that is encountered naturally, responds to a player action, remembers a relevant event, changes dialogue/behavior later, and preserves that change after Save/Continue. Preserve established character histories. Do not modify the hospital visitor's story, cat narratives, or protected character arcs.
+    acceptance:
+      - NPC interaction works in gameplay (not just data)
+      - State persists across Save/Continue (no duplicate rewards)
+      - Tests cover encounter, action, memory, changed behavior, reload
+    allowed_files:
+      - gameplay/npc_memory.h
+      - gameplay/worcester_npcs.h
+      - gameplay/conversations.h
+      - gameplay/area_dialogue.h
+      - tests/npc_memory_tests.cpp
+      - tests/dialogue_tests.cpp
+    tests: Full host regression; new NPC persistence tests
+    blockers: []
+    notes: World.md first slice route (RTNPC v3 vs walk-up) is still open for Boss; do NOT implement the Della/Ilya/Anselm roster migration without his word. Use an existing NPC or a new one that does not require a save-format change.
+
+  - id: RT-007
+    title: NPC performance baseline and 25-visible-NPC benchmark (Day 4)
+    owner: muse
+    priority: P1
+    status: todo
+    dependencies: [RT-002]
+    objective: Establish a reproducible NPC performance baseline and a 25-visible-NPC benchmark scenario. Profile model creation, transforms, allocations, buffer uploads, draw calls, sim time, render time. Do not fake the count with culled/invisible/duplicate/offscreen actors. If the district layout cannot hold 25 NPCs, use an isolated benchmark scene.
+    acceptance:
+      - Reproducible density test
+      - Baseline measurements recorded in docs/automation/muse-week/PERFORMANCE.md
+      - Device measurements on physical Pixel when available (never report emulator numbers as physical)
+    allowed_files:
+      - gameplay/pedestrians.h
+      - gameplay/npc_models.h
+      - gameplay/profiler.h
+      - tests/pedestrians_tests.cpp
+      - tests/profile_tests.cpp
+      - tests/render_cost_tests.cpp
+    tests: Full host regression; render-cost harness; device benchmarks when Pixel available
+    blockers: Depends on RT-002 integration
+    notes: Do not compromise production collision/gate safety for the benchmark.
+
+  - id: RT-008
+    title: Visual slice — Worcester Public Market (Day 5)
+    owner: unassigned
+    priority: P2
+    status: todo
+    dependencies: []
+    objective: "One high-quality visual slice: Worcester Public Market and immediate surroundings. Better materials, lighting, environmental composition, character silhouettes, food presentation, bounded particles, shadows, animation cues. Preserve cartoon readability, performance, and artistic identity. Do not increase every area's fidelity at once."
+    acceptance:
+      - Visually improved, reproducible scene with before/after screenshots
+      - Performance evidence (host render-cost + device frame times when available)
+      - HUD readability, boss telegraph visibility, character ID, menu text preserved
+    allowed_files:
+      - gameplay/material_kit.h
+      - gameplay/procedural_textures.h
+      - gameplay/scenes/market_scene.h
+      - gameplay/scenes/market_interior.h
+      - gameplay/market_space.h
+      - app/src/main/cpp/native.cpp
+    tests: Full host regression; visual comparison screenshots at 900/720/540 heights
+    blockers: []
+    notes: Atmosphere shader patch is REFUSED; do not retry. OSINT sourcing rule applies for reference textures (private build only; re-source if ever distributed).
+
+  - id: RT-009
+    title: RamenSR feasibility experiment (Day 6)
+    owner: unassigned
+    priority: P3
+    status: todo
+    dependencies: []
+    objective: Research TPU feasibility (Tensor SDK, LiteRT, Tensor G5 model compilation, quantization, HardwareBuffer, GLES integration). Establish a conventional upscaling baseline (native, bilinear, FSR 1-style, sharpening). If tooling allows, build a small RamenSR CNN experiment with training pairs from Ramen Time. Do NOT integrate neural inference into the production rendering loop unless it demonstrably provides a net benefit.
+    acceptance:
+      - One of: (A) working TPU prototype with measured performance, (B) working GPU/CPU neural prototype with documented TPU blockers, or (C) measured conventional upscaler with a reproducible RamenSR training pipeline
+      - Documented feasibility findings in docs/automation/muse-week/PERFORMANCE.md
+    allowed_files:
+      - app/src/main/cpp/native.cpp
+      - gameplay/profiler.h
+    tests: Benchmarks; no production-loop integration without measured net benefit
+    blockers: [TPU access unknown; Tensor SDK availability unknown]
+    notes: Do not assume TPU access or SDK availability until verified. Do not claim TPU acceleration from CPU fallback.
+
+  - id: RT-010
+    title: Full integration regression and release readiness (Day 7)
+    owner: muse
+    priority: P0
+    status: todo
+    dependencies: [RT-001, RT-002, RT-003, RT-005, RT-006, RT-007, RT-008]
+    objective: Full integration regression (CTest, Android debug build, JVM tests, JNI, save/reload, rendering fallback, gameplay compatibility, 4-player, NPC persistence, restaurant, navigation, performance). Device validation and P0/P1 defect repair. Final hardening and handoff with WEEKLY_REPORT.md.
+    acceptance:
+      - Full CTest suite green
+      - Android debug build succeeds
+      - Device validation evidence (emulator functional + physical Pixel where available)
+      - WEEKLY_REPORT.md complete with starting/ending commits, verified work units, test results, device status, performance changes, remaining P0/P1 defects, next-week queue
+    allowed_files: []
+    tests: Full host regression; Android build; device smoke tests
+    blockers: []
+    notes: Do not silence failures or weaken assertions to produce a green result.

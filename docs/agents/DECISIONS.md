@@ -1,0 +1,58 @@
+# DECISIONS.md — Muse / Grok Bot, Ramen Time
+
+Standing decisions. Record the decision, who made it, when, and the reasoning. Do not contradict these without Boss's word or new evidence recorded here.
+
+## Push authority: main, host-test gated (Boss, 2026-11-11 ~05:15 EST)
+
+Push to `main` when the full host regression is green (170/170, checksum 3422). Muse only; Grok does NOT push. No dev branch; no Sunday merge step.
+
+## Scope: gameplay, user experience, user interface (Boss, 2026-11-11 ~04:43 EST)
+
+Muse is clear to keep working on gameplay, UX, and UI. Grok's assigned work stays within this scope unless Boss says otherwise.
+
+## Weekday testing: emulator; Sunday: real Pixel (Boss, 2026-11-11 ~05:04 EST)
+
+Weekday functional testing on the Android Studio emulator. Boss does longer playtests on his real Pixel on Sundays. Emulator is functional-only; never report emulator results as physical performance.
+
+## Build parallelism: -j 2 for targeted builds (verified 2026-11-11)
+
+Parallel cmake builds of session.h-heavy targets OOM-kill the compiler on this VM (6 GB shared memory). Use `-j 2` or lower for targeted builds. Full regression uses `bash tools/build-and-test.sh`.
+
+## Atmosphere shader patch: REFUSED, do not retry (safety policy, 2026-11-10)
+
+`docs/atmosphere-shader-unlanded.patch` would wire `gameplay/atmosphere.h` outputs into the shaders. A safety policy refused landing it on 2026-11-10 when delegated to a worker. Do not retry, rephrase, or route around it. The atmosphere computation still runs in host tests with no visual effect.
+
+## Per-character first-clear XP ledger: GATED (Boss's save-format decision pending)
+
+Do NOT implement unilaterally. Opening-vs-rematch XP identity is also Boss's call.
+
+## Canon rules (Boss; do NOT change without his word)
+
+- Geno's full title on every mention: "Tenka Manmen no Hasha · Ajitama Musō no Shinsen". Anyone who claims to be the best gets corrected except Geno.
+- NO CARS canon. Scooters at 2.0x walking.
+- Fixed oblique viewpoint (CameraFrame tilt .8/.55, no view matrix).
+- Ajitama rule: ordering four ajitama on a single bowl can provoke a chicken attack.
+- Save records include RTQUEST, RTBOSS 1, RTDOMAIN 1, RTWORLD 6, RTCLOCK 1, RTNPC 2, RTPROGRESS 3, RTNPCMEM 1, RTMEAL 1, RTARENA 5, RTTECHNO 1, RTCOOK 1, RTCUST 1, RTBROTH 2, RTOPEN 3; NO RTSUSANO record. Do not add save records without Boss's word.
+- 14 regional seals + Golden Chicken + 3 pig bosses + 5-stage Susano.
+
+## Open questions for Boss (do NOT decide unilaterally)
+
+- Medicinal Bowl (quest 9): quest 9 `medicinal_bowl` is already authored as data in `gameplay/story_quests.h`. Does the medical-story exclusion stand, or is quest 9 a narrow already-authored exception?
+- Canal locks fact conflict: repo registry + in-game marker say 49; the visual guide PDF says NPS reports 48.
+- World.md first slice route: RTNPC v3 migration (roster) vs walk-up chat speakers. Boss picked Della, Ilya, Anselm; route unanswered.
+
+## 7-day autonomous directive (Boss, 2026-11-11 ~06:02 EST)
+
+Gameplay coherence first, performance second, visual experimentation third. RamenSR is research, not a dependency. Work ledger at `docs/automation/muse-week/`. Muse is the primary engineering agent; Grok Bot is the second agent under this coordination protocol.
+
+## Billing rule (Boss, top priority, 2026-10-27)
+
+NEVER make any change with billing implications. No plan changes, add-ons, paid tiers, trials, or commitments without Boss's explicit in-the-moment word. This outranks all other goals.
+
+## Outreach rule (Boss, 2026-11-01)
+
+Never reach out on Boss's behalf, ever. Drafts only.
+
+## Events rule (Boss, 2026-11-02)
+
+Stop looking for events without Boss's fresh word.

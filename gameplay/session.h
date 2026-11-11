@@ -1059,6 +1059,10 @@ struct Session {
   if(cat.menuOpen) cat.close();
   else if(customer.open) customer.close();
   else if(story.active) story.close();
+  else if(cooking.open) cooking.close();
+  else if(builder.open) builder.close();
+  else if(festival.open()) festival.close();
+  else if(challenge.open) { challenge.open=false; challenge.requireRelease(); }
   else return false;
   meal.requireRelease(); story.requireRelease(); return true;
  }

@@ -45,5 +45,19 @@ int main() {
  check(!full.focusCounterAction(4,3) && !full.focusCounterAction(0,99));
  full.cat.menuOpen=true;
  check(!full.focusCounterAction(0,4)); // shortcuts cannot jump through another panel
+ // No dialog traps the player: dodge leaves the counter, and the HUD Back
+ // path closes every counter modal (cooking, builder, festival, challenge).
+ Session dodge; dodge.fortune.page=3; dodge.opening=MarketOpening::afterOrder();
+ dodge.progress.result=RunResult::Victory; dodge.arena.targetHealth=0; dodge.meal.open();
+ in={}; in[0].connected=true; for(int t=0;t<65;t++) dodge.step(in,1); // past the 60-tick dodge minimum
+ check(dodge.meal.counterOpen);
+ in[0].dodge=true; dodge.step(in,1); in[0].dodge=false;
+ check(!dodge.meal.counterOpen); // dodge closes the counter like Leave
+ Session back; back.fortune.page=3; back.opening=MarketOpening::afterOrder();
+ back.progress.result=RunResult::Victory; back.arena.targetHealth=0; back.meal.open();
+ back.cooking.open=true; check(back.backToCounter() && !back.cooking.open && back.meal.counterOpen);
+ back.builder.open=true; check(back.backToCounter() && !back.builder.open && back.meal.counterOpen);
+ back.festival.begin(FestivalStage::Hub); check(back.festival.open() && back.backToCounter() && !back.festival.open() && back.meal.counterOpen);
+ back.challenge.open=true; check(back.backToCounter() && !back.challenge.open && back.meal.counterOpen);
  std::printf("%d counter-input checks passed\n",checks);
 }

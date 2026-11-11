@@ -23,6 +23,7 @@ inline constexpr int kTooFullToEat=90;       // at Full tier you cannot eat more
 inline constexpr int kHungerDecayTicks=600;  // -1 fullness per 10 s of active fighting
 inline constexpr int kWinTickets=6;          // per present player, once per won fight
 inline constexpr int kCounterMinTicks=20;    // held/mashed buttons cannot act the instant the counter opens
+inline constexpr int kCounterDodgeMinTicks=60; // dodge closes the counter only after 1 s; the fuzz loop needs time to order and eat before a random dodge edge closes it
 struct FoodItem { const char* name; const char* blurb; int cost; int fullness; };
 inline constexpr std::array<FoodItem,kFoodCount> kMenu{{
  {"Ajitama","soft marinated egg, jammy yolk",1,8},
@@ -72,8 +73,8 @@ struct Restaurant {
  bool counterOpen{},fightRewarded{};
  int openTicks{};
  int lastActor{-1}; // UI only, not persisted: slot of the player whose confirm fired the last counter action (Phase 2: the Cook opener becomes the cooking head cook)
- std::array<bool,4> confirmHeld{},navHeld{};
- void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
+ std::array<bool,4> confirmHeld{},navHeld{},dodgeHeld{};
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); dodgeHeld.fill(true); }
  void open() { counterOpen=true; openTicks=0; lastActor=-1; requireRelease(); for(auto& d:diners) { d.cursor=0; d.last=MealResult::None; d.lastItem=-1; } }
  void beginFight() { counterOpen=false; fightRewarded=false; }
  // Called once per active-fight tick (fight not yet won or lost).
@@ -115,6 +116,14 @@ struct Restaurant {
   CounterAction result=CounterAction::None;
   for(unsigned i=0;i<4;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected;
+   // Dodge closes the counter (same as Leave): no dialog traps the player.
+   // Edge-triggered: a single dodge press closes the counter; holding dodge
+   // does not repeatedly close it. This keeps the fuzz loop exercisable
+   // (random dodge levels do not close the counter on every tick).
+   const bool dodgePressed=active && in[i].dodge;
+   const bool dodgeEdge=dodgePressed && !dodgeHeld[i];
+   dodgeHeld[i]=dodgePressed;
+   if(dodgeEdge && openTicks>=kCounterDodgeMinTicks) { counterOpen=false; requireRelease(); return CounterAction::Leave; }
    const bool pressed=active && !in[i].cancel && (in[i].interact || in[i].fire);
    const bool edge=pressed && !confirmHeld[i]; confirmHeld[i]=pressed;
    const float z=active?Arena::safe(in[i].z):0.f;

@@ -1,0 +1,28 @@
+# STATUS.md — Operation Seven-Day Autonomous Development
+
+**Week:** 2026-11-11 to 2026-11-18 (168 hours)
+**Current phase:** Day 1 — Baseline, Integration and Automation
+**Last updated:** 2026-11-11 ~06:05 EST
+**Baseline commit:** main `ccac6ecf` (D7 canal overlap fix)
+**Baseline regression:** 170/170, HOST_BENCH_CHECKSUM=3422 (verified 2026-11-11 ~02:51 EST)
+
+## Current state
+
+- **Conversation-trap fix (Workstream 1):** 4 edits made in `~/workspace/ramen-time` (GameActivity touch dodge button, restaurant.h dodge exit, session.h backToCounter branches, counter_input_tests). Build of `counter_input_tests` with `-j 2` is running in the background (started ~06:03 EST). Binary was stale (Nov 10 18:36) before this build. Full regression + push to main (host-test gated) pending green build.
+- **25-NPC optimization (Workstream 2):** Coordinator `a36c8476` RUNNING, but last activity ~1.5 hours ago and raw status `pending_init`. May be inside a long tool call or stuck. No integrated tree yet. Monitor.
+- **Seamless world (Workstream 3):** Coordinator `c6e31e3b` RUNNING, active (last activity 5s ago at last check). No integrated tree yet.
+- **Emulator (Pixel 10 Pro XL):** BLOCKED. Work PC unreachable (likely powered off/asleep ~05:00 EST). Home PC has Android Studio but no SDK for muse-build; fresh SDK install (~1-2 GB) needs Boss's word. Boss has not picked an emulator option yet. Setup doc: `~/workspace/ramen-time-emulator-setup.md`.
+- **Pixel (real device):** Connected via Wi-Fi adb to home PC (ps5killer). Keep-alive cron running every 15 min. Screen timeout set to max (2147483647); restore to 1800000 when work ends. Pixel is Boss's personal phone; do not require it for routine development. Sunday playtests are Boss's hand.
+- **Push authority:** Main, host-test gated (Boss decided 2026-11-11 ~05:15 EST). Push when full regression is green.
+- **Scope:** Gameplay, user experience, user interface (Boss, 2026-11-11 ~04:43 EST).
+
+## Day 1 priorities
+
+1. Finish conversation-trap fix: build, test, full regression, push.
+2. Integrate 25-NPC and seamless coordinator results when they land.
+3. Establish automated Android smoke-test workflow (emulator blocked; use real Pixel when available, host tests otherwise).
+4. Gameplay baseline: first-hour route audit.
+
+## Known blockers
+
+See BLOCKERS.md.
