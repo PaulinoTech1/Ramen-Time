@@ -1,6 +1,9 @@
 #include "gameplay/session.h"
+#include "gameplay/pressure_challenge.h"
+#include "gameplay/story_quests.h"
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 using namespace ramen;
 static int checks;
 static void check(bool ok) { ++checks; if(!ok) { std::fprintf(stderr,"counter-input check %d failed\n",checks); std::exit(1); } }
@@ -56,8 +59,12 @@ int main() {
  check(!full.focusCounterAction(4,3) && !full.focusCounterAction(0,99));
  full.cat.menuOpen=true;
  check(!full.focusCounterAction(0,4)); // shortcuts cannot jump through another panel
- // No dialog traps the player: dodge leaves the counter, and the HUD Back
- // path closes every counter modal (cooking, builder, festival, challenge).
+ // No dialog traps the player: dodge leaves the counter, and backToCounter
+ // closes every counter modal when called. A1 (G-006): HUD Back is
+ // offered only at panels 2-4 (cat/customer/story), so in production
+ // cooking/builder/festival/challenge close through their own dodge
+ // handlers; the direct calls below are unit coverage of the
+ // backToCounter branches, not the production path.
  Session dodge; dodge.fortune.page=3; dodge.opening=MarketOpening::afterOrder();
  dodge.progress.result=RunResult::Victory; dodge.arena.targetHealth=0; dodge.meal.open();
  in={}; in[0].connected=true; for(int t=0;t<65;t++) dodge.step(in,1); // past the 60-tick dodge minimum
@@ -110,6 +117,142 @@ int main() {
   std::array<Input,4> in{}; in[0].connected=true; in[0].collect=true;
   canal.step(in,1);
   check(!canal.meal.counterOpen && canal.world.exploring); // collect elsewhere does not open the counter
+ }
+ // RT-008 adoption (G-008, Grok Bot, executed at e0b33870): the 11
+ // adversarial checks, ported faithfully (same fixtures, same assertions;
+ // setup conditions are checks here, so a setup failure fails the suite
+ // instead of printing SETUP_FAIL). T1/T3/T4/T5 failed on e0b33870 and
+ // pass with the H4/L1/M3/H2 fixes; T2a-T2f/T6 passed on e0b33870 and
+ // are regression coverage. T4 asserts refusal (the M-005 fix plan),
+ // which is stricter than Grok's disjunction.
+ auto rt008Idle=[]() { std::array<Input,4> in{}; for(auto& i:in) i.connected=true; return in; };
+ auto rt008Tick=[](Session& s,const std::array<Input,4>& in,unsigned presence) { s.arena.setPresence(presence); s.step(in,presence); };
+ auto rt008OwnsPressureRewards=[](const PlayerLoadout& l) {
+  const int t=techniqueIndex("pressure_extraction"), b=bowlIndex("forged_iron"), g=ingredientIndex("pressure_broth");
+  return t>=0 && b>=0 && g>=0 && (l.ownedTechniques&(1u<<static_cast<unsigned>(t))) && (l.ownedBowls&(1u<<static_cast<unsigned>(b))) && (l.ownedIngredients&(1u<<static_cast<unsigned>(g)));
+ };
+ auto rt008Counter=[](Session& s) { s.fortune.page=3; s.opening=MarketOpening::afterOrder(); s.progress.result=RunResult::Victory; s.arena.targetHealth=0; s.meal.open(); };
+ // T1 (H4): the q7 Perfect Pressure challenge survives save/restore.
+ {
+  Session s; s.opening=MarketOpening::afterOrder(); s.arena.setPresence(15);
+  for(auto& p:s.arena.players) p.health=0;
+  s.fortune.campaign=true; s.fortune.page=3; s.beginExploration(15);
+  bool ok=s.openCounter(); for(int v=0;v<3 && ok;v++) { s.meal.counterOpen=false; ok=s.openCounter(); }
+  check(ok && storyPending(s.quests,4,StoryTrigger::Counter)!=nullptr && storyPending(s.quests,4,StoryTrigger::Counter)->quest==7); // reach the q7 branch on visit 4
+  rt008Tick(s,rt008Idle(),15); auto in=rt008Idle(); in[0].interact=true; rt008Tick(s,in,15); rt008Tick(s,rt008Idle(),15);
+  check(s.quests.stages[7]==3 && s.challenge.open && s.pressureChallengePending && !rt008OwnsPressureRewards(s.loadouts[0])); // q7 choice opens the challenge with rewards withheld
+  const std::string q=saveQuests(s.quests), l=saveLoadouts(s.loadouts), n=saveNarrative(s.story);
+  Session r; r.opening=MarketOpening::afterOrder(); r.arena.setPresence(15); for(auto& p:r.arena.players) p.health=0; r.fortune.campaign=true; r.fortune.page=3;
+  const bool restored=loadQuests(q,r.quests) && loadLoadouts(l,r.levels,r.loadouts) && loadNarrative(n,r.story);
+  check(restored && r.quests.choices[7]!=0); // restore RTQUEST + loadouts + story
+  r.meal.counterOpen=false; const bool opened=r.openCounter(); rt008Tick(r,rt008Idle(),15); rt008Tick(r,rt008Idle(),15);
+  check(opened && r.challenge.open && r.pressureChallengePending); // after restore, the next counter visit reopens the pending challenge
+ }
+ // T2a: dodge before the 60-tick minimum does not close the counter.
+ {
+  Session s; rt008Counter(s); std::array<Input,4> in{}; in[0].connected=true;
+  for(int t=0;t<30;t++) s.step(in,1);
+  in[0].dodge=true; s.step(in,1); in[0].dodge=false; s.step(in,1);
+  check(s.meal.counterOpen);
+ }
+ // T2b: a dodge held across open() never closes the counter.
+ {
+  Session s; std::array<Input,4> in{}; in[0].connected=true; in[0].dodge=true; rt008Counter(s);
+  for(int t=0;t<100;t++) s.step(in,1);
+  check(s.meal.counterOpen);
+ }
+ // T2c: dodge in stacked cooking closes cooking only; the counter stays open.
+ {
+  Session s; rt008Counter(s); std::array<Input,4> in{}; in[0].connected=true;
+  for(int t=0;t<65;t++) s.step(in,1);
+  s.cooking.openCooking(s.loadouts,1u,0);
+  check(s.cooking.open); // cooking opens on the counter
+  in[0].dodge=true; s.step(in,1); in[0].dodge=false; s.step(in,1); s.step(in,1);
+  check(!s.cooking.open && s.meal.counterOpen);
+ }
+ // T2d: backToCounter with no modal open returns false and changes nothing.
+ {
+  Session s; rt008Counter(s); const int t0=s.meal.diners[0].tickets;
+  const bool r=s.backToCounter();
+  check(!r && s.meal.counterOpen && s.meal.diners[0].tickets==t0 && s.counterPanel()==1);
+ }
+ // T2e: cat + cooking stacked: Back closes the cat first, then cooking.
+ {
+  Session s; rt008Counter(s); s.cat.menuOpen=true; s.cooking.open=true;
+  const bool first=s.backToCounter(); const bool catClosedFirst=!s.cat.menuOpen && s.cooking.open;
+  const bool second=s.backToCounter();
+  check(first && catClosedFirst && second && !s.cooking.open && s.meal.counterOpen);
+ }
+ // T2f: a disconnected player's dodge is ignored.
+ {
+  Session s; rt008Counter(s); std::array<Input,4> in{}; in[0].connected=true;
+  for(int t=0;t<65;t++) s.step(in,1);
+  in[0].connected=false; in[0].dodge=true; s.step(in,1); in[0].dodge=false; s.step(in,1);
+  check(s.meal.counterOpen);
+ }
+ // T3 (L1): a Cross press at the Southbridge west gate travels to Kelley
+ // Square instead of opening the Miss Ramen ordering menu.
+ {
+  Session s; s.opening.stage=OpeningStage::Fight; s.progress.beginRun(RunKind::Opening);
+  s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(15); s.meal.beginFight();
+  s.progress.result=RunResult::Victory; s.world.enter(15); s.world.area=AreaId::SouthbridgeStreet;
+  for(int i=0;i<40;i++) s.step(rt008Idle(),15); // clear gate cooldown and the post-enter hold
+  s.missRamen.sequenceComplete=true; s.missInterior.sequenceComplete=true;
+  s.world.walkers[0].x=-6.f; s.world.walkers[0].z=-.5f;
+  check(s.world.nearGate(0) && s.missRamen.nearDiner(s.world.walkers,0)); // (-6,-0.5) is inside both the west gate and the diner trigger
+  auto p=rt008Idle(); p[0].interact=true; s.step(p,15);
+  check(!s.missInterior.ordering && s.world.area==AreaId::KelleySquare);
+ }
+ // T4 (M3): exploration is refused while cooking is open; nothing changes
+ // (cooking is not silently closed, which would discard the bowl).
+ {
+  Session s; rt008Counter(s); std::array<Input,4> in{}; in[0].connected=true;
+  for(int t=0;t<25;t++) s.step(in,1);
+  s.cooking.openCooking(s.loadouts,1u,0);
+  check(s.cooking.open && s.meal.counterOpen); // cooking open on the counter
+  const bool began=s.beginExploration(1u);
+  check(!began && s.cooking.open && s.meal.counterOpen && !s.world.exploring);
+  check(s.exploreRefusalReason()=="Close the cooking modal first.");
+ }
+ // The challenge and festival refusals, with their reason lines (L6).
+ {
+  Session s; rt008Counter(s); s.challenge.open=true;
+  check(!s.beginExploration(1u) && s.challenge.open && s.meal.counterOpen && !s.world.exploring);
+  check(s.exploreRefusalReason()=="Close the pressure challenge first.");
+  Session f; rt008Counter(f); f.festival.begin(FestivalStage::Hub);
+  check(f.festival.open() && !f.beginExploration(1u) && f.festival.open() && f.meal.counterOpen && !f.world.exploring);
+  check(f.exploreRefusalReason()=="Close the festival first.");
+ }
+ // T5 (H2 touch residue): openCat() is refused while the festival is open.
+ {
+  Session s; rt008Counter(s); s.story.stage=1; // the stray has arrived (catPresent)
+  s.festival.begin(FestivalStage::Hub);
+  check(s.festival.open() && s.story.catPresent() && !s.story.active); // festival open, cat present
+  const bool opened=s.openCat();
+  check(!opened && !s.cat.menuOpen);
+ }
+ // The same openCat guard covers cooking and the challenge; with no modal
+ // open the cat menu still opens.
+ {
+  Session s; rt008Counter(s); s.story.stage=1; s.cooking.open=true;
+  check(!s.openCat() && !s.cat.menuOpen); // refused while cooking is open
+  Session c; rt008Counter(c); c.story.stage=1; c.challenge.open=true;
+  check(!c.openCat() && !c.cat.menuOpen); // refused while the challenge is open
+  Session p; rt008Counter(p); p.story.stage=1;
+  check(p.openCat() && p.cat.menuOpen); // no modal open: the cat menu still opens
+ }
+ // T6 (A9): an RTMEAL v2 record with the counter open loads (missTray
+ // empty, antidotes kept), Miss Ramen refuses a full combined tray, and
+ // the record re-saves as v3 and round-trips.
+ {
+  const std::string payload="1 1 40 8 0 6 0 0 0 0 40 8 0 0 0 0 0 0 40 8 0 0 0 0 0 0 40 8 0 0 0 0 0 0 2 0 0 0";
+  const std::string v2="RTMEAL 2 "+std::to_string(mealHash(payload))+"\n"+payload;
+  Session s; s.fortune.page=3; s.opening=MarketOpening::afterOrder(); s.progress.result=RunResult::Victory; s.arena.targetHealth=0;
+  const bool loaded=loadMealState(v2,s.meal);
+  const bool missFull=orderMiss(s.meal.diners[0],0)==MealResult::TrayFull;
+  Restaurant again; const std::string v3=saveMealState(s.meal); const bool re=loadMealState(v3,again) && saveMealState(again)==v3;
+  std::array<Input,4> in{}; in[0].connected=true; for(int t=0;t<5;t++) s.step(in,1);
+  check(loaded && s.meal.counterOpen && s.meal.diners[0].tray[0]==6 && s.meal.diners[0].missTrayCount()==0 && s.meal.diners[0].antidotes==2 && missFull && v3.rfind("RTMEAL 3 ",0)==0 && re);
  }
  std::printf("%d counter-input checks passed\n",checks);
 }

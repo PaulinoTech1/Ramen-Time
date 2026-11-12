@@ -61,3 +61,7 @@ See the directive section 9. Highest-priority unblocked item first. Do not polis
 - Day 3 task 10 Phase 1 audit done (navigation-audit-2026-11-11.md, 12 gaps).
 - Day 3 task 10 Phase 2 (G1+G7) pushed dcd6f344.
 - Grok RT-004b received + acked; RT-007 + RT-008 assigned (M-001/M-002); G1+G7 added to RT-007 (M-003).
+
+## Queued 2026-11-12 ~07:00 EST (from device pass 2; run AFTER the Grok-fix push, never concurrently on the same tree)
+- Q-OPEN-EXIT: investigate how the opening Golden Chicken fight exits to exploration on input without a victory (save decode 2026-11-12: exploring=1 with RTOPEN stage=Fight + RTARENA 567 HP + RTBOSS zeros). Determine the handler path and whether the stale arena/fight state can re-trigger. Add a regression test for the confirmed mechanism. (Device evidence: DEVICE_RESULTS.md 2026-11-12 pass 2.)
+- Q-EXPLORE-BAR: investigate why the joined player's health bar renders in live exploration on device despite 32f79171 ("health bar only in boss fights"). Trace the exploration draw path (buildPlayerModel showHealth threading / drawPerson replacement) against current main. Code decision + regression coverage; do not re-shoot until the code question is answered.

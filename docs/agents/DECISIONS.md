@@ -32,7 +32,7 @@ Do NOT implement unilaterally. Opening-vs-rematch XP identity is also Boss's cal
 - NO CARS canon. Scooters at 2.0x walking.
 - Fixed oblique viewpoint (CameraFrame tilt .8/.55, no view matrix).
 - Ajitama rule: ordering four ajitama on a single bowl can provoke a chicken attack.
-- Save records include RTQUEST, RTBOSS 1, RTDOMAIN 1, RTWORLD 6, RTCLOCK 1, RTNPC 2, RTPROGRESS 3, RTNPCMEM 1, RTMEAL 1, RTARENA 5, RTTECHNO 1, RTCOOK 1, RTCUST 1, RTBROTH 2, RTOPEN 3; NO RTSUSANO record. Do not add save records without Boss's word.
+- Save records include RTQUEST, RTBOSS 1, RTDOMAIN 1, RTWORLD 6, RTCLOCK 1, RTNPC 2, RTPROGRESS 3, RTNPCMEM 1, RTMEAL 3, RTARENA 5, RTTECHNO 1, RTCOOK 1, RTCUST 1, RTBROTH 2, RTOPEN 3, RTMISSRAMEN 1, RTMISSIN 1, RTBETTYS 1, RTBETTIN 1, RTSBNPC 1, RTHISTEGG 1; NO RTSUSANO record. Do not add save records without Boss's word.
 - 14 regional seals + Golden Chicken + 3 pig bosses + 5-stage Susano.
 
 ## Open questions for Boss (do NOT decide unilaterally)

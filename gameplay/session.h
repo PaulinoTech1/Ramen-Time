@@ -1437,6 +1437,9 @@ struct Session {
   if(story.active) return "Close the story dialogue first.";
   if(cat.menuOpen) return "Close the cat menu first.";
   if(customer.open) return "Close the customer chat first.";
+  if(cooking.open) return "Close the cooking modal first.";
+  if(challenge.open) return "Close the pressure challenge first.";
+  if(festival.open()) return "Close the festival first.";
   if(winter.modalActive()) return "Close the winter event first.";
   if(chats.active()) return "Close the chat first.";
   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return "A story moment is waiting at the counter.";
@@ -1455,14 +1458,14 @@ struct Session {
   }
   ambientTextTicks=1200;
  }
- bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || festival.open() || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
+ bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; refreshGateGuards(); return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
  bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&15u); if(opened) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } return opened; }
  void beginWorldRestore() { world=DistrictWorld{}; }
  void beginWeatherRestore() { weather=Weather{}; }
  void beginCatRestore() { cat=MarketCat{}; }
- bool openCat() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || customer.open || !meal.counterOpen || !counterAllowed()) return false; if(cat.menuOpen) { cat.close(); meal.requireRelease(); story.requireRelease(); return true; } return cat.open(story); }
+ bool openCat() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || customer.open || cooking.open || challenge.open || festival.open() || !meal.counterOpen || !counterAllowed()) return false; if(cat.menuOpen) { cat.close(); meal.requireRelease(); story.requireRelease(); return true; } return cat.open(story); }
  // Rest until morning (Susano M8): the Session-level rest path. Only at
  // the ramen counter, never during a boss encounter, never with a modal
  // open. Advances the Domain day and the WorldClock together by exactly
@@ -1473,7 +1476,7 @@ struct Session {
   const bool inBossEncounter=regional.has_value() || !encounterEnded();
   return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
  }
- bool openCounter() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit);
+ bool openCounter() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
   // Tasting: each counter visit, every player tastes one new ingredient
   // (in catalog order) they do not own yet. After eight visits the tasting
   // set is complete; the counter is where tasting happens.
@@ -1520,6 +1523,26 @@ struct Session {
  bool allStoryQuestsComplete() const {
   for(const auto& def:kStoryQuests) if(quests.stages[static_cast<std::size_t>(def.quest)]!=3) return false;
   return true;
+ }
+ // H4 (G-006 section 5, G-008 T1): pressureChallengePending is transient
+ // and is never saved, so a restore after the quest-7 choice would lose
+ // the Perfect Pressure challenge (and its rewards) forever: the choice
+ // is one-shot, the rewards are granted only on challenge success. Derive
+ // the flag from durable state instead: the choice was made and some
+ // loadout still lacks a reward. The grants are idempotent, and the
+ // Susano all-items grant owns all three, so the predicate is false once
+ // the rewards are earned. Called at each counter visit (openCounter)
+ // and after the quest restore (native.cpp restoreQuests); never during
+ // a tick, so closing the challenge at the counter still suppresses the
+ // reopen for the rest of the visit. No save record is added.
+ bool loadoutMissingPressureRewards(const PlayerLoadout& l) const {
+  const int t=techniqueIndex("pressure_extraction"), b=bowlIndex("forged_iron"), g=ingredientIndex("pressure_broth");
+  if(t<0 || b<0 || g<0) return true;
+  return !(l.ownedTechniques&(1u<<static_cast<unsigned>(t))) || !(l.ownedBowls&(1u<<static_cast<unsigned>(b))) || !(l.ownedIngredients&(1u<<static_cast<unsigned>(g)));
+ }
+ void derivePressureChallengePending() {
+  if(quests.choices[7]==0) return;
+  for(const auto& l:loadouts) if(loadoutMissingPressureRewards(l)) { pressureChallengePending=true; pressureChallengeClosedAtCounter=false; return; }
  }
  void storyChoiceFight(unsigned presence) {
   if(storyQuests.lastChoiceQuest==-1) return;
@@ -2228,8 +2251,10 @@ struct Session {
     // press. Once the interior sequence is complete too, Square opens the
     // ordering menu instead of replaying the tour beats (Day 2 task 8).
     // The interior is game fiction (counter, stools, menu, cook);
-    // only the car itself is a verified fact.
-    if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i)) {
+    // only the car itself is a verified fact. The diner trigger overlaps
+    // the west gate (G-008 T3: (-6,-0.5) is inside both radii), so the M2
+    // gate rule guards this branch: a player at the gate travels.
+    if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && !world.nearGate(i)) {
      if(missRamen.sequenceComplete && missInterior.sequenceComplete) {
       missInterior.beginOrder(static_cast<int>(i));
       ambientText=missInterior.orderText(meal,presence); ambientTextTicks=240;
@@ -2260,7 +2285,9 @@ struct Session {
     // one beat per press. The interior is game fiction (counter,
     // stools, chalkboard, cook, the one house bowl); only the address
     // and the slogan are verified facts. The house bowl is not ramen.
-    if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i)) {
+    // Guarded by the M2 gate rule like the other Southbridge branches:
+    // a player at a gate travels instead of examining (L1).
+    if(world.area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i)) {
      if(bettysExterior.sequenceComplete) {
       bettysInterior.interact(static_cast<int>(i),world.visits[7],presence);
       ambientText=bettysInterior.text(presence); ambientTextTicks=240;

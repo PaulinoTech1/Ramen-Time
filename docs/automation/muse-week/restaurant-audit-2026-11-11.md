@@ -60,18 +60,20 @@ Additional Miss Ramen notes:
 
 The fix (1985d5c7) is consistent with the Steam Lantern flow and introduces no new traps. Verified per modal:
 
+Correction 2026-11-12 (G-006 A1): the original table claimed cooking, builder, challenge, and festival close "via backToCounter". That was wrong. HUD Back is offered only at counter panels 2-4 (cat, story, customer); those four modals leave the panel at 1, so the backToCounter branches for them have no production caller. In production they close through their own dodge handlers (cooking, builder, challenge) or their own actions (festival: Hub Leave). The table below is corrected to current main; the backToCounter branches remain as unit-covered fallback code, not the production path.
+
 | Modal | Touch dodge closes? | Controller dodge closes? | HUD Back closes? | Own close action? |
 |---|---|---|---|---|
-| Counter itself | Yes (restaurant.h:119, edge + 60-tick min) | No, opens cat menu (GameActivity.java:774) | N/A (top level) | Yes, Leave cursor action |
-| Cooking | Yes (cooking.h:272) | Yes via backToCounter (session.h:1064) | Yes | Yes, Done + Confirm |
-| Bowl builder | Yes (bowl_builder.h:97) | Yes via backToCounter (session.h:1065) | Yes | Yes, dodge is the close |
-| Customer (Mabel) | Yes (customer.h:70) | Yes via backToCounter (session.h:1060) | Yes | Yes, confirm |
-| Challenge | Yes via backToCounter (session.h:1067) | Yes via backToCounter | Yes | N/A |
-| Cat menu | **No** (cats.h stepMenu has no dodge handling) | Yes via backToCounter (session.h:1059) | Yes | Yes, cursor 3 + confirm |
-| Story modal | **No** (narrative.h step has no dodge handling) | Yes via backToCounter (session.h:1061) | Yes | Yes, confirm Acknowledge |
-| Festival | **No** (festival.h step has no dodge handling) | Yes via backToCounter (session.h:1066) | Yes | Yes, Hub Leave selection |
+| Counter itself | Yes (restaurant.h dodge exit, edge + 60-tick min) | Yes since e0b33870 (pending[6] at panel 1 reaches the same dodge exit; no longer opens the cat menu) | N/A (top level) | Yes, Leave cursor action |
+| Cooking | Yes (own handler, cooking.h) | Yes, own handler via pending[6] (panel stays 1; backToCounter branch unreachable) | No (panel stays 1) | Yes, Done + Confirm |
+| Bowl builder | Yes (own handler, bowl_builder.h) | Yes, own handler via pending[6] (panel stays 1; backToCounter branch unreachable) | No (panel stays 1) | Yes, dodge is the close |
+| Customer (Mabel) | Yes (customer.h:70) | Yes via backToCounter (panel 4) | Yes (panel 4) | Yes, confirm |
+| Challenge | Yes, own handler (pressure_challenge.h) via pending[6] | Yes, own handler via pending[6] (panel stays 1; backToCounter branch unreachable) | No (panel stays 1) | N/A (dodge out, or success) |
+| Cat menu | **No** (cats.h stepMenu has no dodge handling) | Yes via backToCounter (panel 2) | Yes (panel 2) | Yes, cursor 3 + confirm |
+| Story modal | **No** (narrative.h step has no dodge handling) | Yes via backToCounter (panel 3) | Yes (panel 3) | Yes, confirm Acknowledge |
+| Festival | **No** (festival.h step has no dodge handling) | **No** (festival.h ignores dodge; panel stays 1, so backToCounter is never requested) | No (panel stays 1) | Yes, Hub Leave selection |
 
-Nothing is a hard trap: every modal has at least a confirm-based close plus the HUD Back button. But touch dodge is inconsistent: it closes cooking, builder, customer, challenge, and the counter itself, yet is silently ignored by the cat menu, story modal, and festival.
+Nothing is a hard trap: every modal has at least one close path (an own close action, a dodge handler, or HUD Back where offered). HUD Back reaches only panels 2-4. But touch dodge is inconsistent: it closes cooking, builder, customer, challenge, and the counter itself, yet is silently ignored by the cat menu, story modal, and festival.
 
 ## Prioritized gaps for Day 2 task 8 (complete second restaurant)
 

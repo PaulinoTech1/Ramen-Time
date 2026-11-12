@@ -107,3 +107,26 @@ See BLOCKERS.md.
 - Work PC STILL unreachable (since ~05:08 EST). It holds the only RT_2 signing key + proven build setup.
 - Home-PC toolchain setup (SDK + clean stage + compile check) was REFUSED by a safety policy when delegated to a helper. Do not retry, rephrase, or route around on this attempt; a fresh attempt is allowed only if Boss asks again in a later turn.
 - Hardware testing of the Nov 11 work awaits a new build. Fastest path: Boss wakes the work PC. The update, when built, is pushed main 3c08bb4f (through G8-G11); gate guards stay unpushed until Boss picks the Truffle call.
+
+## 2026-11-11 ~22:40 EST — Boss-gate-guard feature PUSHED to main
+- Commit 57d64cb2 (10 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422 (confirmation run).
+- Boss decision ~22:39 EST: KEEP TRUFFLE AS A GUARD. Truffle Tyrant required for Norwich. Golden rematch excluded from the guard table.
+- New main HEAD: 57d64cb2. Step 6 (Grok independent challenge) owed; fold the final form into RT-007/new RT.
+- Work PC awake again (~22:40 EST). Build + install + hardware testing to run from the work PC pipeline.
+
+## 2026-11-12 ~06:47 EST — Grok RT-008 processed, M-005 published, three workstreams running
+- Phone found: Boss lost the Pixel, Muse played Spotify at max volume via adb (foreground + dispatch play; background dispatch alone left it PAUSED), Boss found it 06:43 EST. Music paused. DND was set to off (zen_mode 0) for the ring; prior DND state was NOT recorded, Boss flagged to re-enable if it was on. findme.wav (60 s siren, 5.3 MB) left in Downloads.
+- Grok catch-up: G-006 (RT-007 handoff, C1 critical + verdicts + H4 spec + A1-A12) and G-008 (RT-008 EXECUTED at e0b33870: gate PASS 170/170 + 3422; 11 checks, 4 FAIL confirmed by execution: T1-H4, T3-L1, T4-M3, T5-H2; 7 PASS) landed Nov 11 afternoon and were read late on Nov 12 ~06:45. M-005 published 06:47 EST (acks G-006/G-007/G-008/G-009 + fix plan + Grok re-run ask). RT-007 dcd6f344 G1+G7 review and RT-009 findings still awaited.
+- Fix worker RUNNING: H4 derivation (no save-record change), L1 gate-wins, M3 beginExploration refusal, H2 openCat guard, adopt T2a-f+T6 and T1/T3/T4/T5, A1 evaluation, A7 DECISIONS.md record, backlog renumber, M-005 mirror. No push; Muse verifies the log and pushes.
+- Device pass RESUMED: Boss handed the Pixel over 06:46 EST. Remaining: transition mechanism, exploration no-bar shot, Geno/Dev/Vance/Priya/Ben/Kelley shots, frame times, thermal soak, logcat.
+- 25-NPC gate RE-RUN dispatched: prior attempt Terminated at 83% of build (VM restart suspected); no verdict ever arrived. Script runs -j1 + done marker.
+- Seamless: integrated build log ends at 21% (killed). State check deferred until the 25-NPC verdict lands.
+- Work PC STILL unreachable (proxy CONNECT fails); Boss's Tailscale/sshd answers still open. The game update stays blocked on the work-PC signing key.
+
+## 2026-11-12 ~06:54 EST — 25-NPC integrated gate: PASS 175/175, checksum 3422 (verified from logs)
+- All four stages exit 0; done marker exists. Attempt 1 was SIGTERM'd at 95% of the build; attempt 2 was an incremental build finish + fresh full ctest + fresh profile_bench. Host only; device verification (LOD draw wiring, instancing grouping) still deferred. Next: seamless integrated state, then the three-way merge plan.
+
+## 2026-11-12 ~06:59 EST — Boss directive: WAIT on install; ALL PC-side work consolidates on PS5Killer
+- Install decision: WAIT. No third app, no original-app change. The update waits for work-PC recovery (key + uncommitted edits) or a new call from Boss.
+- All PC-side work (builds, device testing, coordination) runs on the PS5Killer from now on. No new work on the work PC; it is recovery-only.
+- Toolchain setup on PS5Killer continues (it is this directive: making PS5Killer the build host). Device pass continues via PS5Killer adb. Fix work continues on the VM host-test loop (interpreted as not PC work).

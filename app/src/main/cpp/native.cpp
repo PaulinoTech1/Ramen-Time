@@ -1317,7 +1317,10 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreQuests(JNIEnv* env,jobject,jbyteArray data) {
  if(!data) return false; const jsize size=env->GetArrayLength(data); if(size<=0 || size>1024) return false;
  std::string text(static_cast<std::size_t>(size),'\0'); env->GetByteArrayRegion(data,0,size,reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false;
- std::lock_guard<std::mutex> lock(arenaMutex); return ramen::loadQuests(text,session.quests);
+ // H4: the quest restore completes the RTQUEST + loadouts pair (loadouts
+ // restore earlier in the Java sequence), so derive the pending Perfect
+ // Pressure challenge here. No save record is added.
+ std::lock_guard<std::mutex> lock(arenaMutex); const bool ok=ramen::loadQuests(text,session.quests); if(ok) session.derivePressureChallengePending(); return ok;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginHospitalRestore(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); session.beginHospitalRestore();

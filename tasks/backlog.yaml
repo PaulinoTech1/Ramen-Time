@@ -1,5 +1,9 @@
 # Ramen Time shared engineering backlog — Muse / Grok Bot
 # Owner of this file: Muse (backlog owner). Grok may propose entries via handoff; Muse approves.
+# IDs RT-007/RT-008/RT-009 are reserved for coordination tasks (Grok review,
+# adversarial testing, gate-guard challenge; see docs/agents/). The backlog
+# items that held those IDs were renumbered to RT-011/RT-012/RT-013 on
+# 2026-11-12; do not reuse RT-007/RT-008/RT-009 here.
 # Status values: todo, in_progress, blocked, done, cancelled
 # Priority: P0 (critical), P1 (high), P2 (medium), P3 (low)
 # Owner: muse, grok, unassigned
@@ -142,7 +146,7 @@ tasks:
     blockers: []
     notes: World.md first slice route (RTNPC v3 vs walk-up) is still open for Boss; do NOT implement the Della/Ilya/Anselm roster migration without his word. Use an existing NPC or a new one that does not require a save-format change.
 
-  - id: RT-007
+  - id: RT-011
     title: NPC performance baseline and 25-visible-NPC benchmark (Day 4)
     owner: muse
     priority: P1
@@ -164,7 +168,7 @@ tasks:
     blockers: Depends on RT-002 integration
     notes: Do not compromise production collision/gate safety for the benchmark.
 
-  - id: RT-008
+  - id: RT-012
     title: Visual slice — Worcester Public Market (Day 5)
     owner: unassigned
     priority: P2
@@ -186,7 +190,7 @@ tasks:
     blockers: []
     notes: Atmosphere shader patch is REFUSED; do not retry. OSINT sourcing rule applies for reference textures (private build only; re-source if ever distributed).
 
-  - id: RT-009
+  - id: RT-013
     title: RamenSR feasibility experiment (Day 6)
     owner: unassigned
     priority: P3
@@ -208,7 +212,7 @@ tasks:
     owner: muse
     priority: P0
     status: todo
-    dependencies: [RT-001, RT-002, RT-003, RT-005, RT-006, RT-007, RT-008]
+    dependencies: [RT-001, RT-002, RT-003, RT-005, RT-006, RT-011, RT-012]
     objective: Full integration regression (CTest, Android debug build, JVM tests, JNI, save/reload, rendering fallback, gameplay compatibility, 4-player, NPC persistence, restaurant, navigation, performance). Device validation and P0/P1 defect repair. Final hardening and handoff with WEEKLY_REPORT.md.
     acceptance:
       - Full CTest suite green
