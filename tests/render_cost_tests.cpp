@@ -363,7 +363,12 @@ int main() {
   for(const auto& part:buildCounterModel(r,15).parts) require(part.textureSlot==-1,"a counter part stays flat");
   for(const auto& part:marketDress().parts) require(part.textureSlot==-1,"a market dress part stays flat");
   const auto chicken=buildChickenModel(GoldenChicken{},600,10);
-  for(const auto& part:chicken.parts) require(part.textureSlot==-1,"a Golden Chicken part stays flat");
+  // Model transformation milestone (2026-11-12): the Golden Chicken is the
+  // deliberate exception to flatness: its phase-1 body opts into the Metal
+  // atlas tile (brushed near-white lines, a safe albedo multiplier). Every
+  // other Golden part stays flat, as do the players, hall, counter, and dress.
+  require(chicken.parts[0].textureSlot==static_cast<int>(AtlasTile::Metal),"the Golden body uses the Metal atlas tile");
+  for(std::size_t i=1;i<chicken.parts.size();i++) require(chicken.parts[i].textureSlot==-1,"every other Golden Chicken part stays flat");
  }
  // --- Per-frame cost model: one cached draw, zero per-frame upload ---
  {

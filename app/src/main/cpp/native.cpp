@@ -905,7 +905,22 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  };
  if(arena.targetHealth>0) {
   contactShadow(boss.x,boss.z,1.1f, .7f,.28f/(1.f+boss.height));
-  drawModel(ramen::buildChickenModel(boss,arena.targetHealth,arena.ticks)); // M8: the chicken model (spherical body/head, cone crest, wings, flames, stars, wind-up)
+  // Draw-layer transient hit tracker (model transformation milestone,
+  // 2026-11-12): a drop in targetHealth since the last drawn frame means
+  // the boss took damage, so the model flashes for 10 ticks. No game
+  // state is read or written beyond sampling targetHealth/ticks. The
+  // tracker resyncs without flashing on increases (phase transitions
+  // reset targetHealth upward), tick rewinds (a new fight), and tick
+  // jumps over 120 (restore/re-entry). Burn damage pulses the flash
+  // every 30 ticks while active: damage-over-time feedback.
+  static int prevDrawnHealth=-1; static decltype(arena.ticks) prevDrawnTick=0, hitTick=0; static bool haveHit=false;
+  const auto nowTick=arena.ticks;
+  if(prevDrawnHealth<0 || nowTick<prevDrawnTick || nowTick-prevDrawnTick>120 || arena.targetHealth>prevDrawnHealth) prevDrawnHealth=arena.targetHealth;
+  else if(arena.targetHealth<prevDrawnHealth) { hitTick=nowTick; haveHit=true; prevDrawnHealth=arena.targetHealth; }
+  prevDrawnTick=nowTick;
+  float hitFlash=0.f;
+  if(haveHit && nowTick>=hitTick && nowTick-hitTick<10) hitFlash=1.f-static_cast<float>(nowTick-hitTick)/10.f;
+  drawModel(ramen::buildChickenModel(boss,arena.targetHealth,arena.ticks,hitFlash)); // M8: the chicken model (spherical body/head, cone crest, wings, flames, stars, wind-up)
   const float x=boss.x,z=boss.z,h=boss.height;
   if(h>.05f) { ring(x,z,.9f,.07f,.07f,.08f); box(x,.06f,z,.55f,.02f,.4f,.1f,.1f,.11f); }
  } else if(boss.ordinary) { // white ordinary chicken walks away after Poltriumph

@@ -14,6 +14,7 @@
 #include "arena.h"
 #include "bosses/golden_chicken.h"
 #include "mesh.h"
+#include "procedural_textures.h"
 namespace ramen {
 // The four player identities (June blue, Theo orange, Wren purple, Sol
 // green), matching the renderer's colours.
@@ -165,42 +166,132 @@ inline void chickenHeadColor(const GoldenChicken& boss,float& r,float& g,float& 
  const bool polt=boss.phase==3;
  r=polt?.25f:1.f; g=polt?.8f:.78f; bl=polt?.16f:.23f;
 }
-inline Model buildChickenModel(const GoldenChicken& boss,int targetHealth,int ticks) {
+// Golden Chicken part budget (model transformation milestone, 2026-11-12):
+// the regional builders carry 28/24; the Golden model stays at or under 28
+// in every phase/state combination. Worst case: phase 2 (23 parts) + the
+// enrage hackle (1) + self-stun stars (3) = 27.
+inline constexpr int kGoldenChickenPartBudget=28;
+// The Golden Chicken model: one builder for the opening fight (the
+// native.cpp fight branch) and the graphics probe. A pure function of
+// (boss, targetHealth, ticks, hitFlash): no mutation, no save state,
+// deterministic for the same inputs. Facing reads boss.directionX/
+// directionZ (set by startTelegraph and the telegraph tracking in
+// golden_chicken.h); a degenerate direction falls back to +z, never NaN.
+// Enrage reads boss.enraged (maintained by the Arena). hitFlash is
+// draw-layer transient state (0..1, computed by the native.cpp call site
+// from targetHealth drops); the probe call site leaves it at the default 0.
+// Model transformation milestone (2026-11-12): per-phase silhouettes (G1),
+// facing/legs/enrage/hit-flash (G3), per-part materials (G4). The 3D health
+// bar is untouched (G5 is a separate milestone).
+inline Model buildChickenModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f) {
  Model m;
  const float x=boss.x, z=boss.z, h=boss.height;
  const bool phoenix=boss.phase==2, polt=boss.phase==3;
+ // Facing: yaw from the boss direction, +z when the direction is degenerate.
+ float dx=boss.directionX, dz=boss.directionZ;
+ if(!std::isfinite(dx) || !std::isfinite(dz)) { dx=0.f; dz=1.f; }
+ const float dLen=std::sqrt(dx*dx+dz*dz);
+ if(dLen<1e-4f) { dx=0.f; dz=1.f; } else { dx/=dLen; dz/=dLen; }
+ const float yaw=std::atan2(dx,dz), c=std::cos(yaw), s=std::sin(yaw);
+ // Hit flash: sanitized to [0,1]; NaN or out-of-range input reads as no flash.
+ if(!std::isfinite(hitFlash)) hitFlash=0.f;
+ hitFlash=std::clamp(hitFlash,0.f,1.f);
+ // Place a part from model-local offsets (forward is +z): rotate the offset
+ // about the boss centre by the facing yaw and rotate the mesh to match.
+ // At yaw 0 (direction +z) this reproduces the pre-milestone positions.
+ auto place=[&](const Mesh& mesh,float lx,float y,float lz,float r,float g,float b,float rough,float metal,int slot) {
+  m.parts.push_back(ModelPart{transformMesh(mesh,x+lx*c+lz*s,y,z-lx*s+lz*c,yaw),r,g,b,rough,metal,slot});
+ };
+ // Flash mixes a part colour toward white; the eyes, flames, stars, and
+ // health bar keep their colours so the flash reads against them.
+ auto flash=[&](float v) { return std::min(1.f,v+hitFlash*(1.f-v)*.8f); };
  float r,g,bl; chickenBodyColor(boss,r,g,bl);
  float hr,hg,hb; chickenHeadColor(boss,hr,hg,hb);
+ if(boss.enraged) { r*=.8f; g*=.8f; bl*=.8f; } // enrage darkens the body
+ // Per-phase silhouette parameters (G1): the phases differ in geometry,
+ // not only colour. Phase 1 keeps the original dimensions exactly.
+ const float bodyR=polt?.82f:phoenix?.62f:.72f;
+ const float headR=polt?.42f:phoenix?.33f:.37f;
+ const float headY=polt||phoenix?1.95f:2.f, headZ=polt?.28f:phoenix?.18f:.2f;
  // The wind-up pose while telegraphing: the wings raise and the head dips.
  const float windup=boss.state==BossState::Telegraph?0.3f:0.f;
  const float headDip=boss.state==BossState::Telegraph?-0.15f:0.f;
- // Phoenix flames: six dark boxes orbiting the body.
+ // Phoenix flames: six dark boxes orbiting the body. Absolute placement
+ // (the orbit is symmetric, so facing does not move them); low roughness
+ // so they catch a specular read. True emissive needs the shader path in
+ // docs/design/aaa-lighting-design.md section 4.2 (a follow-up, not this
+ // milestone: no shader rewrite here).
  if(phoenix) for(int f=0;f<6;f++) {
-  m.parts.push_back(ModelPart{transformMesh(boxMesh(.14f,.32f,.14f),x+GoldenChicken::flameX(f,ticks),1.1f+.35f*std::sin(static_cast<float>(ticks%40)*.157f+static_cast<float>(f)),z+GoldenChicken::flameZ(f,ticks),0),.05f,.02f,.06f});
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(.14f,.32f,.14f),x+GoldenChicken::flameX(f,ticks),1.1f+.35f*std::sin(static_cast<float>(ticks%40)*.157f+static_cast<float>(f)),z+GoldenChicken::flameZ(f,ticks),0),.05f,.02f,.06f,.3f,.2f,-1});
  }
  // Body (a sphere, not a box) and head.
- m.parts.push_back(ModelPart{transformMesh(sphereMesh(.72f,8,12),x,1+h,z,0),r,g,bl});
- m.parts.push_back(ModelPart{transformMesh(sphereMesh(.37f,6,8),x,2+h+headDip,z+.2f,0),hr,hg,hb});
- // Beak, eyes, crest (a cone), tail.
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.13f,.3f),x,1.9f+h,z+.75f,0),1,.32f,.1f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.065f,.075f,.06f),x-.24f,2.18f+h,z+.57f,0),.03f,.03f,.03f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.065f,.075f,.06f),x+.24f,2.18f+h,z+.57f,0),.03f,.03f,.03f});
- m.parts.push_back(ModelPart{transformMesh(coneMesh(.1f,.32f,8),x,2.55f+h,z+.2f,0),.8f,.1f,.07f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(1.f,.08f,.08f),x,3+h,z,0),.15f,.12f,.1f});
+ place(sphereMesh(bodyR,8,12),0,1+h,0,flash(r),flash(g),flash(bl),polt?.5f:phoenix?.55f:.35f,polt?.15f:phoenix?.25f:.8f,phoenix||polt?-1:static_cast<int>(AtlasTile::Metal));
+ place(sphereMesh(headR,6,8),0,headY+h+headDip,headZ,flash(hr),flash(hg),flash(hb),.5f,polt?.1f:.3f,-1);
+ // Beak, eyes, crest, tail. The beak lengthens in phase 2 and broadens in
+ // phase 3; the eyes redden when enraged.
+ const float beakW=polt?.26f:phoenix?.16f:.2f, beakH=polt?.15f:phoenix?.11f:.13f, beakD=polt?.3f:phoenix?.38f:.3f;
+ place(boxMesh(beakW,beakH,beakD),0,(polt||phoenix?1.85f:1.9f)+h,polt?.8f:phoenix?.78f:.75f,flash(1.f),flash(.32f),flash(.1f),.35f,.1f,-1);
+ const float eyeX=polt?.28f:phoenix?.21f:.24f, eyeY=polt?2.14f:phoenix?2.12f:2.18f, eyeZ=polt?.62f:phoenix?.52f:.57f;
+ const float eyeS=polt?.08f:.065f;
+ const float er=boss.enraged?1.f:.03f, eg=boss.enraged?.15f:.03f, eb=boss.enraged?.1f:.03f;
+ place(boxMesh(eyeS,.075f,.06f),-eyeX,eyeY+h,eyeZ,er,eg,eb,.25f,0.f,-1);
+ place(boxMesh(eyeS,.075f,.06f),eyeX,eyeY+h,eyeZ,er,eg,eb,.25f,0.f,-1);
+ // Crest: one cone in phase 1 (unchanged), a swept triple crest in phase 2,
+ // a broad double crest in phase 3. Merged meshes keep it one part.
+ Mesh crest;
+ if(phoenix) {
+  crest=transformMesh(coneMesh(.09f,.36f,8),0,.02f,-.12f,0);
+  crest=mergeMeshes(crest,transformMesh(coneMesh(.07f,.28f,8),-.12f,-.02f,.02f,0));
+  crest=mergeMeshes(crest,transformMesh(coneMesh(.07f,.28f,8),.12f,-.02f,.02f,0));
+ } else if(polt) {
+  crest=transformMesh(coneMesh(.13f,.3f,8),-.09f,0,0,0);
+  crest=mergeMeshes(crest,transformMesh(coneMesh(.13f,.3f,8),.09f,0,0,0));
+ } else crest=coneMesh(.1f,.32f,8);
+ place(crest,0,2.55f+h,.2f,flash(.8f),flash(.1f),flash(.07f),.5f,.2f,-1);
+ // Tail: the phase-1 bar is unchanged; phase 2 trails a rising stepped
+ // plume; phase 3 fans three boxes. Merged meshes keep it one part.
+ Mesh tail;
+ if(phoenix) {
+  tail=transformMesh(boxMesh(.5f,.06f,.5f),0,.1f,-.5f,0);
+  tail=mergeMeshes(tail,transformMesh(boxMesh(.4f,.06f,.4f),0,.35f,-.9f,0));
+  tail=mergeMeshes(tail,transformMesh(boxMesh(.3f,.06f,.3f),0,.6f,-1.25f,0));
+ } else if(polt) {
+  tail=transformMesh(boxMesh(.5f,.07f,.5f),0,0,-.4f,0);
+  tail=mergeMeshes(tail,transformMesh(boxMesh(.4f,.07f,.4f),-.35f,0,-.35f,.5f));
+  tail=mergeMeshes(tail,transformMesh(boxMesh(.4f,.07f,.4f),.35f,0,-.35f,-.5f));
+ } else tail=boxMesh(1.f,.08f,.08f);
+ place(tail,0,3+h,0,flash(.15f),flash(.12f),flash(.1f),.6f,.1f,-1);
  // Wings: the flap is a sine on the tick (Poltriumph does not flap).
+ // Phase 2 wings are larger and held higher; phase 3 wings are small.
  const float flap=polt?0.f:std::sin(static_cast<float>(ticks%120)*.55f)*(h>.1f?.4f:.05f);
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.22f,.12f,.5f),x-.85f,1.2f+h+windup,z,0),polt?.2f:.65f,polt?.6f:.38f,polt?.12f:.07f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.22f,.12f,.5f),x+.85f,1.2f+h+windup,z,0),polt?.2f:.65f,polt?.6f:.38f,polt?.12f:.07f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.3f,.1f,.4f),x-1.25f,1.2f+h+flap+windup,z,0),polt?.32f:.95f,polt?.78f:.68f,polt?.18f:.2f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.3f,.1f,.4f),x+1.25f,1.2f+h+flap+windup,z,0),polt?.32f:.95f,polt?.78f:.68f,polt?.18f:.2f});
+ const float wingY=polt?1.5f:phoenix?1.3f:1.2f;
+ const float inW=polt?.18f:phoenix?.26f:.22f, inD=polt?.4f:phoenix?.6f:.5f, inX=polt?.8f:phoenix?.9f:.85f;
+ const float outW=polt?.24f:phoenix?.36f:.3f, outD=polt?.32f:phoenix?.5f:.4f, outX=polt?1.05f:phoenix?1.4f:1.25f;
+ const float wingRough=polt?.6f:phoenix?.5f:.55f, wingMetal=polt?.1f:phoenix?.3f:.15f;
+ place(boxMesh(inW,.12f,inD),-inX,wingY+h+windup,0,flash(polt?.2f:.65f),flash(polt?.6f:.38f),flash(polt?.12f:.07f),wingRough,wingMetal,-1);
+ place(boxMesh(inW,.12f,inD),inX,wingY+h+windup,0,flash(polt?.2f:.65f),flash(polt?.6f:.38f),flash(polt?.12f:.07f),wingRough,wingMetal,-1);
+ place(boxMesh(outW,.1f,outD),-outX,wingY+h+flap+windup,0,flash(polt?.32f:.95f),flash(polt?.78f:.68f),flash(polt?.18f:.2f),wingRough,wingMetal,-1);
+ place(boxMesh(outW,.1f,outD),outX,wingY+h+flap+windup,0,flash(polt?.32f:.95f),flash(polt?.78f:.68f),flash(polt?.18f:.2f),wingRough,wingMetal,-1);
  // A printed collar and cheeks, so the chicken belongs to the same mascot family as the cooks.
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.42f,.06f,.42f),x,1.55f+h,z,0),.96f,.9f,.72f});
- m.parts.push_back(ModelPart{transformMesh(sphereMesh(.07f,4,5),x-.22f,1.85f+h,z+.28f,0),.95f,.45f,.38f});
- m.parts.push_back(ModelPart{transformMesh(sphereMesh(.07f,4,5),x+.22f,1.85f+h,z+.28f,0),.95f,.45f,.38f});
+ const float collarS=polt?.48f:phoenix?.38f:.42f;
+ place(boxMesh(collarS,.06f,collarS),0,(polt||phoenix?1.5f:1.55f)+h,0,flash(.96f),flash(.9f),flash(.72f),.8f,0.f,-1);
+ const float cheekX=polt?.26f:phoenix?.2f:.22f, cheekY=polt||phoenix?1.8f:1.85f, cheekZ=polt?.32f:phoenix?.25f:.28f;
+ place(sphereMesh(.07f,4,5),-cheekX,cheekY+h,cheekZ,flash(.95f),flash(.45f),flash(.38f),.7f,0.f,-1);
+ place(sphereMesh(.07f,4,5),cheekX,cheekY+h,cheekZ,flash(.95f),flash(.45f),flash(.38f),.7f,0.f,-1);
+ // Legs and feet: one merged part per side (shin + foot). The assembly
+ // stands on the floor while grounded and dangles from the body while
+ // airborne; the top always tucks into the body sphere.
+ Mesh leg=transformMesh(boxMesh(.045f,.25f,.045f),0,.25f,0,0);
+ leg=mergeMeshes(leg,transformMesh(boxMesh(.09f,.03f,.13f),0,.03f,.05f,0));
+ const float legY=std::max(0.f,h-.22f);
+ place(leg,-.3f,legY,.05f,flash(.95f),flash(.55f),flash(.1f),.6f,0.f,-1);
+ place(leg,.3f,legY,.05f,flash(.95f),flash(.55f),flash(.1f),.6f,0.f,-1);
+ // Enrage hackle: a raised ember ridge along the back, only while enraged.
+ if(boss.enraged) place(boxMesh(.12f,.11f,.3f),0,1+h+bodyR+.08f,-.45f,.7f,.12f,.06f,.5f,.2f,-1);
  // Self-stunned stars: three yellow boxes orbiting above the head.
  if(boss.selfStunned) for(int s=0;s<3;s++) {
   const float a=static_cast<float>(ticks%90)*.07f+static_cast<float>(s)*2.09f;
-  m.parts.push_back(ModelPart{transformMesh(boxMesh(.1f,.1f,.1f),x+std::cos(a)*.5f,3.3f,z+std::sin(a)*.5f,0),1,1,.3f});
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(.1f,.1f,.1f),x+std::cos(a)*.5f,3.3f,z+std::sin(a)*.5f,0),1,1,.3f,.4f,0.f,-1});
  }
  // Health bar above the tail (width scales with targetHealth/600).
  m.parts.push_back(ModelPart{transformMesh(boxMesh(static_cast<float>(targetHealth)/600.f,.09f,.09f),x,3.01f+h,z+.02f,0),.9f,.17f,.12f});

@@ -88,16 +88,20 @@ int main() {
  // --- The chicken model: body sphere, head, beak, eyes, crest, tail, wings, health ---
  {
   const auto m=buildChickenModel(chicken(1),600,0);
-  // body, head, beak, 2 eyes, crest, tail, 4 wings, collar, 2 cheeks, health = 15 parts.
-  require(m.parts.size()==15,"a phase-1 chicken model has 15 parts");
+  // Model transformation milestone (2026-11-12): legs add 2 parts to the
+  // old 15 (body, head, beak, 2 eyes, crest, tail, 4 wings, collar,
+  // 2 cheeks, health), so phase 1 is 17 parts.
+  require(m.parts.size()==17,"a phase-1 chicken model has 17 parts");
   require(m.parts[0].mesh.vertices.size()==8*12*6,"the chicken body is a sphere");
   require(m.parts[1].mesh.vertices.size()==6*8*6,"the chicken head is a sphere");
   require(m.parts[5].mesh.vertices.size()==8*6,"the crest is a cone");
   // Phoenix flames appear only in phase 2 (6 extra parts).
-  require(buildChickenModel(chicken(2),600,0).parts.size()==21,"a Phoenix model adds 6 flame parts");
+  // Model transformation milestone (2026-11-12): 17 base parts + 6 flames.
+  require(buildChickenModel(chicken(2),600,0).parts.size()==23,"a Phoenix model adds 6 flame parts");
   // Self-stunned stars appear only when self-stunned (3 extra parts).
   auto s=chicken(1); s.selfStunned=true;
-  require(buildChickenModel(s,600,0).parts.size()==18,"a self-stunned chicken adds 3 star parts");
+  // Model transformation milestone (2026-11-12): 17 base parts + 3 stars.
+  require(buildChickenModel(s,600,0).parts.size()==20,"a self-stunned chicken adds 3 star parts");
   // The health bar narrows with targetHealth.
   const auto half=buildChickenModel(chicken(1),300,0);
   const auto hb=meshBounds(half.parts[half.parts.size()-1].mesh);
@@ -124,6 +128,77 @@ int main() {
   const auto g30=buildChickenModel(chicken(1),600,30);
   const auto gw0=meshBounds(g0.parts[9].mesh), gw30=meshBounds(g30.parts[9].mesh);
   require(!near(gw0.minY,gw30.minY,0.001f),"a Golden Chicken wingtip flaps with the tick");
+ }
+ // --- Model transformation milestone (2026-11-12): silhouettes, facing, legs, enrage, materials, hit flash ---
+ {
+  // Part budget: every phase/state combination stays under the budget.
+  for(int ph=1;ph<=3;ph++) for(int combo=0;combo<4;combo++) {
+   auto b=chicken(ph); b.enraged=(combo&1)!=0; b.selfStunned=(combo&2)!=0;
+   require(buildChickenModel(b,600,0).parts.size()<=static_cast<std::size_t>(kGoldenChickenPartBudget),"every Golden phase/state stays under the part budget");
+  }
+  auto worst=chicken(2); worst.enraged=true; worst.selfStunned=true;
+  require(buildChickenModel(worst,600,0).parts.size()==27,"the worst case (phase 2, enraged, stunned) is 27 parts");
+  // Per-phase silhouettes differ in geometry, not only colour. In phase 2
+  // the 6 flames occupy indices 0-5, so the body is index 6, the crest 11,
+  // and the tail 12; phases 1 and 3 keep the old indices.
+  const auto p1=buildChickenModel(chicken(1),600,0), p2=buildChickenModel(chicken(2),600,0), p3=buildChickenModel(chicken(3),600,0);
+  const auto b1=meshBounds(p1.parts[0].mesh), b2=meshBounds(p2.parts[6].mesh), b3=meshBounds(p3.parts[0].mesh);
+  require(!near(b1.maxX-b1.minX,b2.maxX-b2.minX,0.01f),"phase 2 has a leaner body than phase 1");
+  require(b3.maxX-b3.minX>b1.maxX-b1.minX,"phase 3 has a bulkier body than phase 1");
+  require(p1.parts[5].mesh.vertices.size()==8*6,"the phase-1 crest stays one cone");
+  require(p2.parts[11].mesh.vertices.size()==3*8*6,"the phase-2 crest is three merged cones");
+  require(p3.parts[5].mesh.vertices.size()==2*8*6,"the phase-3 crest is two merged cones");
+  require(p2.parts[12].mesh.vertices.size()>p1.parts[6].mesh.vertices.size(),"the phase-2 tail plume has more geometry than the phase-1 bar");
+  require(p3.parts[6].mesh.vertices.size()>p1.parts[6].mesh.vertices.size(),"the phase-3 tail fan has more geometry than the phase-1 bar");
+  // Facing: the beak points along the boss direction. The fixture sits at
+  // (0,-2), so +x facing puts the beak at x>0 and +z facing at z>-2.
+  auto east=chicken(1); east.directionX=1; east.directionZ=0;
+  const auto eb=meshBounds(buildChickenModel(east,600,0).parts[2].mesh);
+  require(eb.minX>0 && near((eb.minZ+eb.maxZ)/2,-2.f,0.01f),"a boss facing +x points its beak +x");
+  const auto sb=meshBounds(p1.parts[2].mesh);
+  require(sb.minZ>-2.f && near((sb.minX+sb.maxX)/2,0.f,0.01f),"a boss facing +z points its beak +z");
+  // Degenerate direction falls back to +z, never NaN.
+  auto zero=chicken(1); zero.directionX=0; zero.directionZ=0;
+  const auto zb=meshBounds(buildChickenModel(zero,600,0).parts[2].mesh);
+  require(near(zb.minZ,sb.minZ),"a zero direction falls back to +z facing");
+  auto nanb=chicken(1); nanb.directionX=std::nanf(""); nanb.directionZ=std::nanf("");
+  bool finite=true;
+  for(const auto& part:buildChickenModel(nanb,600,0).parts) for(const auto& v:part.mesh.vertices) finite=finite && std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+  require(finite,"a NaN direction produces no NaN vertices");
+  // Legs: one merged leg+foot part per side, standing on the floor while
+  // grounded and dangling from the body while airborne.
+  const auto lb0=meshBounds(p1.parts[14].mesh), lb1=meshBounds(p1.parts[15].mesh);
+  require(near(lb0.minY,0.f,0.01f) && near(lb1.minY,0.f,0.01f),"grounded legs stand on the floor");
+  require(near(meshBounds(p2.parts[20].mesh).minY,0.f,0.01f) && near(meshBounds(p3.parts[14].mesh).minY,0.f,0.01f),"legs stand on the floor in every phase");
+  auto fly=chicken(1); fly.height=1;
+  const auto fb=meshBounds(buildChickenModel(fly,600,0).parts[14].mesh);
+  require(near(fb.minY,.78f,0.01f),"airborne legs dangle from the body");
+  // Enrage: one hackle part, red eyes, a darkened body.
+  auto mad=chicken(1); mad.enraged=true;
+  const auto mp=buildChickenModel(mad,600,0);
+  require(mp.parts.size()==p1.parts.size()+1,"an enraged chicken adds the hackle part");
+  require(near(mp.parts[3].r,1.f) && near(p1.parts[3].r,.03f),"enraged eyes are red, calm eyes are dark");
+  require(mp.parts[0].r<p1.parts[0].r,"the enraged body is darker than the calm body");
+  // Materials: the phase-1 body is glossy metal on the Metal atlas tile;
+  // the parts vary; the health bar keeps the old flat defaults.
+  require(near(p1.parts[0].roughness,.35f) && near(p1.parts[0].metalness,.8f),"the golden body is glossy metal");
+  require(p1.parts[0].textureSlot==static_cast<int>(AtlasTile::Metal),"the golden body uses the Metal atlas tile");
+  require(p2.parts[6].textureSlot==-1 && p3.parts[0].textureSlot==-1,"the phase-2 and phase-3 bodies stay flat");
+  bool varied=false;
+  for(std::size_t i=1;i<p1.parts.size();i++) varied=varied || !near(p1.parts[i].roughness,p1.parts[0].roughness);
+  require(varied,"Golden part materials vary across the model");
+  require(near(p1.parts[p1.parts.size()-1].roughness,.85f) && p1.parts[p1.parts.size()-1].textureSlot==-1,"the health bar keeps the old flat defaults");
+  // Hit flash: brightens the body, clamps, ignores NaN, and the default
+  // call matches an explicit 0. The builder is deterministic.
+  const auto noFlash=buildChickenModel(chicken(1),600,0);
+  const auto fullFlash=buildChickenModel(chicken(1),600,0,1.f);
+  require(fullFlash.parts[0].r>noFlash.parts[0].r && fullFlash.parts[0].g>noFlash.parts[0].g,"a full hit flash brightens the body");
+  require(near(buildChickenModel(chicken(1),600,0,0.f).parts[0].r,noFlash.parts[0].r),"an explicit 0 flash matches the default call");
+  require(near(buildChickenModel(chicken(1),600,0,5.f).parts[0].r,fullFlash.parts[0].r),"a flash above 1 clamps to 1");
+  require(near(buildChickenModel(chicken(1),600,0,-2.f).parts[0].r,noFlash.parts[0].r),"a negative flash clamps to 0");
+  require(near(buildChickenModel(chicken(1),600,0,std::nanf("")).parts[0].r,noFlash.parts[0].r),"a NaN flash reads as no flash");
+  const auto again=buildChickenModel(chicken(1),600,0);
+  require(again.parts.size()==noFlash.parts.size() && near(again.parts[0].mesh.vertices[0].x,noFlash.parts[0].mesh.vertices[0].x),"the builder is deterministic");
  }
  std::cout<<"models tests: "<<checks<<" checks passed\n";
 }
