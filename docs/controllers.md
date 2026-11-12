@@ -67,11 +67,18 @@ adb shell am start -W -n com.ramentime.controllers/com.ramentime.game.controller
 
 Gradle path once fixed: `./gradlew.bat -PdiagnosticsOnly :controller-diagnostics:assembleDebug`.
 
-Host tests:
+Host tests (runner added Stage B, 2026-11-12; manual paths corrected, the old `tests/` path was stale):
 
 ```powershell
-& "$env:JAVA_HOME/bin/javac.exe" --release 17 -d .tools/controller-tests app/src/main/java/com/ramentime/game/controllers/Assignments.java tests/ControllerAssignmentsTest.java
+cmd /c tests\run-controller-registry.cmd
+```
+
+Manual equivalent:
+
+```powershell
+& "$env:JAVA_HOME/bin/javac.exe" --release 17 -d .tools/controller-tests app/src/main/java/com/ramentime/game/controllers/Assignments.java app/src/main/java/com/ramentime/game/controllers/DeviceRecord.java app/src/main/java/com/ramentime/game/controllers/ControllerRegistry.java tests/java/ControllerAssignmentsTest.java tests/java/ControllerRegistryChecks.java
 & "$env:JAVA_HOME/bin/java.exe" -cp .tools/controller-tests ControllerAssignmentsTest
+& "$env:JAVA_HOME/bin/java.exe" -cp .tools/controller-tests ControllerRegistryChecks
 ```
 
 Debug key is generated locally under ignored `.tools/diagnostics`; not suitable for distribution. Direct SDK packaging is a documented bootstrap, not a replacement claim for the native game's Gradle/CMake build.
@@ -126,3 +133,24 @@ Controller preferences now persist global enabled/intensity, reduced mode, dead 
 Pause/focus loss cancels held interactions, charges and feedback. Paused rendering uses on-demand mode. New revive feedback is addressed to the helper and revived player independently, honoring their settings; output isolation has not been physically observed in this build.
 
 A/B: earlier two-controller controls accepted by owner. C/D/E: NOT TESTED with three/four physical pads. F/G: NOT TESTED physical disconnect/reconnect in this build. H/I: NOT TESTED independent/simultaneous rumble isolation. J: NOT TESTED controller without accessible rumble (no-controller touch fallback launch worked). K: NOT TESTED external-display setup. L: NOT TESTED extended USB/input/haptic leak acceptance; the short Pixel smoke test cannot satisfy it. Input/haptic latency unknown. No advanced haptic/adaptive-trigger support established. See session-device-summary.md for callback timing and short memory/thermal observations.
+
+## Twelve-device registry (Stage B, 2026-11-12)
+
+Stage B of the Universal Android Controller Compatibility Engine (Boss spec 2026-11-12 16:33 EST; scope approved 16:47 EST). Observer-only: the registry watches device enumeration and input; it never assigns slots, never changes join/reclaim/release behavior, and GameActivity.java is untouched. Gameplay still routes only the 4 assigned slots into the unchanged 44-float JNI packet.
+
+### Architecture
+
+- `DeviceRecord.java`: Android-free snapshot of one detected controller. Identity fields (Android device id, name, vendor/product id, descriptor, computed identity string `vendorId:productId:descriptor`, sources, enumerated motion axes, connection status, vibration capability) plus registry-owned state (assigned slot, mapping profile reference defaulting to `"default"`, last-valid-input timestamp, ambiguity flag, rejection reason). The Android device id is session-specific and is never treated as a permanent identity.
+- `ControllerRegistry.java`: Android-free bounded policy, capacity exactly 12, following the `Assignments` precedent so it is unit-testable without `android.jar`. `synchronize()` replaces the registered set with the currently detected devices on every enumeration refresh: same device id plus same identity carries state over; a reconnect under a new device id reuses its record only when exactly one stale record carries that identity, so identical devices never silently alias; a device id reused by a different physical device starts fresh; duplicate device ids in one observation list resolve first-wins; devices beyond capacity go on a rejected list with the reason and never overwrite a slot. `noteInput()` updates the last-input timestamp for registered devices only; input can never grow the registry. Ambiguity is recomputed across the registered set plus the rejected list and recorded on the record; it is never resolved by guessing.
+- Wiring: `Controllers.refresh()` rebuilds the snapshot from the enumerated `connected` map through a small `InputDevice` to `DeviceRecord` adapter (vibration capability uses the same API-level-checked lookup as `AndroidFeedback`, never the phone vibrator); `Controllers.key()` and `Controllers.motion()` report input timestamps. `ControllerActivity` inventory text shows the registry count/capacity, flags ambiguous identities, and lists unregistered devices with their reason. The 4 player rows and all Bundle length==4 checks are untouched.
+
+### Thirteenth-device policy (Boss-decided 2026-11-12 16:47 EST)
+
+The 13th device is rejected from the registry, shown in the lobby inventory as "registry full", and becomes eligible on the next refresh after a disconnect frees capacity. A rejected device never overwrites an existing slot. Recorded in `docs/automation/muse-week/DECISIONS.md`.
+
+### Tests and verification status
+
+- `tests/java/ControllerRegistryChecks.java`: pure-Java checks covering 0/1/2/4/8/12/13 devices, 20-device overflow, duplicate ids, identical names/VID/PID, same-descriptor pairs, rapid add/remove, reconnect with a new id, ambiguous-reconnect guard, id reuse, disconnect-frees-capacity, input timestamps, null handling, and the copy constructor.
+- `tests/run-controller-registry.cmd` compiles the policy files plus `ControllerAssignmentsTest.java` (the 18 assignment checks, unmodified) and `ControllerRegistryChecks.java`, and runs both. Registered as `controller-registry` in `tools/verify-gameplay.ps1`. This also closes the wiring gap the Stage A audit flagged for `ControllerAssignmentsTest`.
+- IMPLEMENTED_UNVERIFIED: the Java in this stage was never compiled on the VM (no JDK, no Android SDK here). The checks are PC-only until the javac gate runs on a PC; 12-device enumeration on hardware is untested and stays blocked-not-passed until a hub plus 12 controllers exist. The C++ host gate (170/170, checksum 2626) does not cover Java.
+- The JNI contract test (44/11/59/10/15 constants) is EXPLICITLY DEFERRED to Stage G; it does not exist yet and no claim otherwise is made.

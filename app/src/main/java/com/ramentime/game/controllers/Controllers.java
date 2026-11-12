@@ -9,6 +9,7 @@ import java.util.*;
 public final class Controllers implements InputManager.InputDeviceListener {
  public final Assignments assignments=new Assignments();
  public final AndroidFeedback feedback=new AndroidFeedback(assignments);
+ public final ControllerRegistry registry=new ControllerRegistry();
  public boolean reducedMotion=false; // cinematic camera: reduced motion (M5; the Settings toggle is M11)
  public final Map<Integer,InputDevice> connected=new TreeMap<>();
  public final Map<Integer,Map<Integer,Float>> axes=new HashMap<>();
@@ -58,7 +59,35 @@ public final class Controllers implements InputManager.InputDeviceListener {
   Map<String,Integer> counts=new HashMap<>();
   for(InputDevice d:connected.values()) counts.merge(identity(d),1,Integer::sum);
   counts.forEach((key,count)->{ if(count>1) ambiguous.add(key); });
+  syncRegistry();
   changed.run();
+ }
+ /** Observer-only: rebuild the 12-device registry snapshot from enumeration.
+  * Reads connected/assignments; changes no join, reclaim, or disconnect state. */
+ private void syncRegistry() {
+  ArrayList<DeviceRecord> seen=new ArrayList<>();
+  for(InputDevice d:connected.values()) seen.add(recordFor(d));
+  registry.synchronize(seen);
+ }
+ /** Adapter: InputDevice to Android-free DeviceRecord. Never touches the phone vibrator. */
+ @SuppressWarnings("deprecation")
+ private DeviceRecord recordFor(InputDevice d) {
+  DeviceRecord r=new DeviceRecord(d.getId(),d.getName(),d.getVendorId(),d.getProductId(),d.getDescriptor());
+  r.sources=d.getSources();
+  int[] found=new int[d.getMotionRanges().size()]; int n=0;
+  for(InputDevice.MotionRange range:d.getMotionRanges()) found[n++]=range.getAxis();
+  r.setAxes(Arrays.copyOf(found,n));
+  r.slot=assignments.slot(d.getId());
+  try {
+   if(android.os.Build.VERSION.SDK_INT>=31) {
+    android.os.VibratorManager m=d.getVibratorManager();
+    for(int id:m.getVibratorIds()) { android.os.Vibrator v=m.getVibrator(id); if(v.hasVibrator()) { r.hasVibrator=true; r.hasAmplitudeControl=v.hasAmplitudeControl(); break; } }
+   } else {
+    android.os.Vibrator v=d.getVibrator();
+    if(v.hasVibrator()) { r.hasVibrator=true; r.hasAmplitudeControl=v.hasAmplitudeControl(); }
+   }
+  } catch(RuntimeException ignored) { r.hasVibrator=false; r.hasAmplitudeControl=false; }
+  return r;
  }
  @Override public void onInputDeviceAdded(int id) { refresh(); }
  @Override public void onInputDeviceChanged(int id) { int p=assignments.slot(id); if(p>=0) feedback.stop(p); axes.remove(id); refresh(); }
@@ -66,6 +95,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
  public boolean key(KeyEvent e) {
   InputDevice d=InputDevice.getDevice(e.getDeviceId()); if(!gamepad(d)) return false;
   connected.put(d.getId(),d);
+  registry.noteInput(d.getId(),System.currentTimeMillis());
   int p=assignments.slot(d.getId());
   if(e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0) {
    if(binding!=null) { buttons.put(binding,e.getKeyCode()); prefs.edit().putInt(binding,e.getKeyCode()).apply(); notice="Bound "+binding+" to "+KeyEvent.keyCodeToString(e.getKeyCode()); binding=null; }
@@ -92,6 +122,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
    values.put(range.getAxis(),Math.max(trigger?0:-1,Math.min(1,value)));
   }
   axes.put(d.getId(),values);
+  registry.noteInput(d.getId(),System.currentTimeMillis());
   int p=assignments.slot(d.getId()); if(p>=0) latest[p]="Motion event received; normalized axes below";
   changed.run(); return true;
  }

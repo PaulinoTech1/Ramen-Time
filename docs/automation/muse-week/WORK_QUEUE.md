@@ -78,3 +78,14 @@ Direction: REALISTIC LIGHT, STYLIZED ART. Fixed oblique camera stays; graphics o
 - Phase 2 QUEUED: textures + environment (asset texture pipeline, size budget owed before starting: real textures push past the ~5 MB target).
 - Phase 3 QUEUED: post + atmosphere (FBO post-processing plan, render-scaling FBO as the hook).
 - Phase 4 QUEUED: characters + bosses (model/animation budgets in the doc).
+
+## Controller compatibility engine (Boss spec 2026-11-12 ~16:33 EST; staged A-H)
+
+- Stage A audit DONE 2026-11-12: ~/workspace/ramen-time-controller-audit-2026-11-12.md (1,252 lines). JNI 44/59 packet + 11-float stride + silent guard verified current; ~30 Java + 236 C++ capacity-4 sites must not change; gaps: no AXIS_RX/RY fallback, no hat read, trigger axes never consumed, one global unversioned remap map, no Java/JNI test coverage.
+- Stage B registry DONE 2026-11-12 (Boss-approved scope 16:47 EST): observer-only 12-device ControllerRegistry + DeviceRecord (Android-free, Assignments precedent), wired into Controllers.refresh/key/motion, zero GameActivity changes, lobby inventory shows count/cap + unregistered reasons + ambiguity. 13th-device policy (Boss-decided 16:47 EST): rejected, shown "registry full", eligible next refresh after a disconnect. ControllerRegistryChecks + the 18 assignment checks (unmodified) wired into tests/run-controller-registry.cmd + verify-gameplay.ps1. JNI contract test EXPLICITLY DEFERRED to Stage G. Java IMPLEMENTED_UNVERIFIED until a PC javac gate runs. Step-6 Grok challenge owed after the push (parent's job).
+- Stage C QUEUED: normalization (mapper, RX/RY fallback, HAT_X, axis-only L2, trigger dedup; bit-identical DualSense default profile).
+- Stage D QUEUED: calibration wizard + versioned persisted profiles.
+- Stage E QUEUED: 12-slot lobby interface (C1 stays an open Boss decision; no cat-menu route added silently).
+- Stage F QUEUED: haptics capability detection + per-device safeguards.
+- Stage G QUEUED: full regression + JNI contract test + PC compile/build gates.
+- Stage H QUEUED: hardware validation (blocked on physical controllers + hub; blocked items stay blocked, never passed from mocks).

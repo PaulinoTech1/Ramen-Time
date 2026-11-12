@@ -95,8 +95,14 @@ public final class ControllerActivity extends Activity {
   for(int p=0;p<4;p++) slots.append("\nPLAYER ").append(p+1).append(": ").append(controllers.assignments.identities[p]==null?"Waiting...":controllers.assignments.devices[p]<0?"Disconnected (reserved)":"Joined");
   heading.setText("Gather your party\nX: join  ·  Options: continue\n"+slots.toString().replace("PLAYER ","Player ").replace("Waiting...","Press X to join").replace("Joined","Ready").replace("Disconnected (reserved)","Reconnect your controller"));
   UsbManager usb=getSystemService(UsbManager.class);
-  StringBuilder list=new StringBuilder("Detected gamepads: "+controllers.connected.size()+" (maximum assigned: 4)\n");
-  for(InputDevice d:controllers.connected.values()) list.append("id=").append(d.getId()).append(" ").append(d.getName()).append(" VID/PID=").append(d.getVendorId()).append("/").append(d.getProductId()).append("\n");
+  StringBuilder list=new StringBuilder("Detected gamepads: "+controllers.connected.size()+" (registered: "+controllers.registry.size()+"/"+ControllerRegistry.CAPACITY+", maximum assigned: 4)\n");
+  for(InputDevice d:controllers.connected.values()) {
+   list.append("id=").append(d.getId()).append(" ").append(d.getName()).append(" VID/PID=").append(d.getVendorId()).append("/").append(d.getProductId());
+   DeviceRecord record=controllers.registry.findByDeviceId(d.getId());
+   if(record==null) { String reason=controllers.registry.rejectionReason(d.getId()); list.append(reason==null?" (unregistered)":" (unregistered: "+reason+")"); }
+   else if(record.ambiguous) list.append(" (ambiguous identity)");
+   list.append("\n");
+  }
   list.append("USB device count: ").append(usb.getDeviceList().size()).append("; VID/PID correlation alone does not prove transport.\nMappings: ").append(controllers.buttons).append("\nRight stick Z/RZ or RX/RY, triggers LTRIGGER/RTRIGGER or BRAKE/GAS: inspect reported ranges below; defaults UNVERIFIED. D-pad: HAT_X/Y and/or key events.");
   inventory.setText(list);
   for(int p=0;p<4;p++) {
