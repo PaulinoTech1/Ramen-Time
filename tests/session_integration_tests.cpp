@@ -22,6 +22,11 @@ static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
  s.world.area=area;
  // Walkers start at the default positions; the caller moves them.
 }
+// Mark a boss validly defeated (a defeat implies encounter + phase 1).
+static void defeat(Session& s,BossId id) {
+ auto& r=s.bossProgress.bosses[static_cast<std::size_t>(id)];
+ r.discovered=true; r.encountered=true; r.bestPhase=1; r.defeated=true;
+}
 int main() {
  // --- The world clock advances with gameplay ---
  {
@@ -305,7 +310,9 @@ int main() {
   require(s.regional.has_value(),"the truffle press starts the Tyrant fight");
   // A press at the west gate travels west instead of examining the Common:
   // the gate (-6.5,0) sits 2.5 from the steps, inside the trigger's reach.
+  // The Truffle Tyrant guards this gate, so it must fall first.
   Session g; exploreIn(g,AreaId::WorcesterCommon);
+  defeat(g,BossId::TruffleTyrant);
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=-6.f; g.world.walkers[0].z=-0.5f; g.world.gateCooldown=0;
   auto gate=idle(); gate[0].interact=true; g.step(gate,15);
@@ -335,7 +342,9 @@ int main() {
   require(s.regional.has_value(),"the ledger press starts the Census Hen fight");
   // A press at the east gate travels east instead of examining the station:
   // the gate (6.5,0) sits 2.5 from the station, inside the trigger's reach.
+  // The Rail Conductor guards this gate, so it must fall first.
   Session g; exploreIn(g,AreaId::PortlandStreet);
+  defeat(g,BossId::RailConductor);
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=6.f; g.world.walkers[0].z=-0.5f; g.world.gateCooldown=0;
   auto gate=idle(); gate[0].interact=true; g.step(gate,15);
@@ -393,7 +402,9 @@ int main() {
   require(s.regional.has_value(),"the broth-lab press starts the Tonkotsu Titan fight");
   // A press at the west gate travels west instead of examining the canal:
   // the gate (-6.5,0) sits 2.5 from the trace, inside the trigger's reach.
+  // The Tonkotsu Titan guards this gate, so it must fall first.
   Session g; exploreIn(g,AreaId::Canal);
+  defeat(g,BossId::TonkotsuTitan);
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=-6.f; g.world.walkers[0].z=0.5f; g.world.gateCooldown=0;
   auto gate=idle(); gate[0].interact=true; g.step(gate,15);
@@ -422,7 +433,9 @@ int main() {
   require(s.easterEggs.foundCount()==1,"the marker press reads the Elm Park plaque");
   // A press at the west gate travels west instead of examining the tower:
   // the gate (-6.5,0) sits 2.5 from the tower, so the zones overlap.
+  // The Truffle Tyrant guards this gate, so it must fall first.
   Session g; exploreIn(g,AreaId::WorcesterCommon);
+  defeat(g,BossId::TruffleTyrant);
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=-5.5f; g.world.walkers[0].z=0.f; g.world.gateCooldown=0;
   auto gate=idle(); gate[0].interact=true; g.step(gate,15);
@@ -929,6 +942,9 @@ int main() {
   require(s.ambientText.empty() && s.ambientTextTicks==0,"the banner clears after four seconds");
   require(s.explorationGuideText(1).find("Portland Street")!=std::string::npos,"the guide names the area after the banner expires");
   // Rapid crossings: back to the Market, the banner fires again, once.
+  // The Rail Conductor guards the Portland east gate, so it must fall
+  // first; this block tests the banner, not the guard.
+  defeat(s,BossId::RailConductor);
   s.world.walkers[0].x=6.5f; s.world.walkers[0].z=0.f; // Portland east gate -> Market
   auto back=idle(); back[0].interact=true; s.step(back,1);
   require(s.world.area==AreaId::Market,"the party travels back to the Market");
@@ -1060,22 +1076,27 @@ int main() {
   Session l; exploreIn(l,AreaId::PortlandStreet,1);
   l.world.walkers[0]={-5.f,0.f};
   require(l.bossSpotAt(0)==BossId::CensusHen,"the shared boundary point belongs to the Census Hen");
-  // The Rail Conductor keeps the routing's gate guard: at the platform
-  // edge inside the east gate trigger, the press travels, so no boss prompt.
+  // The Rail Conductor guards the east gate: at the platform edge
+  // inside the east gate trigger, the press challenges the Conductor
+  // (the old M2 gate guard on this branch is superseded), so the spot
+  // is the boss and the prompt names it.
   Session r; exploreIn(r,AreaId::PortlandStreet,1);
   r.world.walkers[0]={5.9f,0.5f}; // inside the platform disc and the east gate trigger
-  require(r.bossSpotAt(0)==BossId::Count,"the rail platform edge inside a gate is no boss spot");
+  require(r.bossSpotAt(0)==BossId::RailConductor,"the rail platform edge inside a gate is the Rail Conductor spot");
+  require(r.explorationGuideText(1).find("challenge the Rail Conductor.")!=std::string::npos,"the lens prompts the Rail Conductor, not travel");
   r.world.walkers[0]={5.f,2.f}; // the platform centre, clear of the gate
   require(r.bossSpotAt(0)==BossId::RailConductor,"the platform centre is the Rail Conductor");
   // The Common south gate sits inside the geometry hall trigger: a press
   // there challenges the Chalk Comb (bosses route before travel), so the
-  // boss prompt precedes the gate prompt.
+  // boss prompt precedes the gate prompt, and the gate prompt names the
+  // guard requirement (one idle step refreshes the guard state first).
   Session g; exploreIn(g,AreaId::WorcesterCommon,1);
   g.world.walkers[0]={0.f,3.8f}; // the south gate, inside the geometry hall disc
+  g.step(idle(),1);
   require(g.bossSpotAt(0)==BossId::ChalkComb,"the south gate stands inside the geometry hall trigger");
   const auto gg=g.explorationGuideText(1);
   require(gg.find("challenge the Chalk Comb.")<gg.find("AT GATE"),"the boss prompt precedes the gate prompt in the overlap");
-  require(gg.find("AT GATE - Press Confirm to travel to Kelley Square")!=std::string::npos,"the gate prompt still names the destination below the boss prompt");
+  require(gg.find("AT GATE - Defeat the Chalk Comb to travel to Kelley Square")!=std::string::npos,"the gate prompt names the guard and the destination below the boss prompt");
   // Two present players at one trigger get one line each; a player
   // outside presence gets no line.
   Session p; exploreIn(p,AreaId::Canal,3);
@@ -1103,6 +1124,293 @@ int main() {
   d.world.walkers[0]={5.f,-2.f}; // the pressure house, modal still open
   auto dgo=idle(); dgo[0].interact=true; d.step(dgo,15);
   require(d.missInterior.ordering && !d.regionalActive(),"no fight starts while a modal is open");
+ }
+ // --- Gate guards (Boss directive 2026-11-11): a boss whose trigger
+ // overlaps a gate guards it. Travel through a guarded gate stays
+ // blocked while the guard lives, the gate prompt names the guard and
+ // the destination, a press in the overlap lens challenges the boss
+ // (bosses route before travel), and a press at the gate outside the
+ // boss trigger is a no-op whose only feedback is the prompt. Portland
+ // Street's west gate has two guards and opens only once both fall.
+ {
+  // Per-gate cases: gate centre, a lens point inside both discs, and a
+  // point inside the gate trigger but outside the boss trigger. The
+  // Chalk Comb fully covers its gate, so it has no outside point.
+  // Portland west (two guards) gets its own block below.
+  struct GuardCase { AreaId area; BossId guard; float gx,gz,lx,lz,ox,oz; AreaId dest; bool hasOutside; };
+  static constexpr GuardCase cases[7]{
+   {AreaId::Canal,BossId::KettleWarden,6.5f,0.f,6.02f,-0.64f,6.9f,0.3f,AreaId::KelleySquare,true},
+   {AreaId::Canal,BossId::TonkotsuTitan,-6.5f,0.f,-6.02f,-0.64f,-6.9f,0.3f,AreaId::Market,true},
+   {AreaId::KelleySquare,BossId::ChashuEmperor,-6.5f,0.f,-6.02f,-0.64f,-6.9f,0.3f,AreaId::Canal,true},
+   {AreaId::WorcesterCommon,BossId::TruffleTyrant,-6.5f,0.f,-6.02f,0.64f,-6.9f,-0.3f,AreaId::NorwichStreet,true},
+   {AreaId::WorcesterCommon,BossId::Glassbeak,6.5f,0.f,6.02f,0.64f,6.9f,-0.3f,AreaId::PortlandStreet,true},
+   {AreaId::WorcesterCommon,BossId::ChalkComb,0.f,3.8f,0.f,3.8f,0.f,0.f,AreaId::KelleySquare,false},
+   {AreaId::PortlandStreet,BossId::RailConductor,6.5f,0.f,6.02f,0.64f,6.9f,-0.3f,AreaId::Market,true},
+  };
+  const auto drain=[&](Session& s) { for(int t=0;t<25;t++) s.step(idle(),1); };
+  const auto press=[&](Session& s) { auto go=idle(); go[0].interact=true; s.step(go,1); };
+  for(const auto& c:cases) {
+   const std::string guardName=bossShortName(c.guard);
+   // Blocked at the gate centre while the guard lives: no travel, no
+   // fight (except the fully-covering Chalk Comb, whose centre press
+   // challenges the boss), no banner.
+   {
+    Session s; exploreIn(s,c.area,1); drain(s);
+    s.world.walkers[0]={c.gx,c.gz}; s.world.gateCooldown=0;
+    press(s);
+    if(c.guard==BossId::ChalkComb) {
+     require(s.regionalActive() && s.world.area==c.area,"the fully-covering Chalk Comb wins the gate-centre press with a fight, not travel");
+    } else {
+     require(s.world.area==c.area && !s.regionalActive() && s.ambientText.empty(),"a press at a guarded gate is a no-op while the guard lives");
+    }
+   }
+   // Blocked from the part of the gate trigger outside the boss
+   // trigger: the block covers the whole gate, not just the lens.
+   if(c.hasOutside) {
+    Session s; exploreIn(s,c.area,1); drain(s);
+    s.world.walkers[0]={c.ox,c.oz}; s.world.gateCooldown=0;
+    require(s.world.gateSide(0)!=0,"the outside point stands in the gate trigger");
+    press(s);
+    require(s.world.area==c.area && !s.regionalActive(),"a press outside the boss trigger still cannot cross a guarded gate");
+   }
+   // A press in the overlap lens challenges the boss, not travel.
+   {
+    Session s; exploreIn(s,c.area,1); drain(s);
+    s.world.walkers[0]={c.lx,c.lz}; s.world.gateCooldown=0;
+    press(s);
+    require(s.regionalActive() && s.world.area==c.area,"a press in the overlap lens challenges the guard");
+   }
+   // The prompt names the guard and the destination while the guard
+   // lives, and returns to normal once the guard falls.
+   {
+    Session s; exploreIn(s,c.area,1);
+    s.world.walkers[0]={c.gx,c.gz};
+    s.step(idle(),1); // one step refreshes the guard state
+    const auto guarded=s.explorationGuideText(1);
+    require(guarded.find("AT GATE - Defeat the "+guardName+" to travel to ")!=std::string::npos,"the guarded prompt names the guard and the destination");
+    defeat(s,c.guard);
+    s.step(idle(),1);
+    const auto open=s.explorationGuideText(1);
+    require(open.find("AT GATE - Press Confirm to travel to ")!=std::string::npos && open.find("Defeat the "+guardName)==std::string::npos,"the prompt returns to normal once the guard falls");
+   }
+   // Defeat opens the gate: travel works and the arrival banner fires.
+   {
+    Session s; exploreIn(s,c.area,1); defeat(s,c.guard); drain(s);
+    s.world.walkers[0]={c.gx,c.gz}; s.world.gateCooldown=0;
+    press(s);
+    require(s.world.area==c.dest,"the gate opens once its guard falls");
+    require(s.ambientText.find(kAreas[static_cast<std::size_t>(c.dest)].name)!=std::string::npos && s.ambientTextTicks==240,"the arrival banner fires on travel after the guard falls");
+   }
+  }
+  // Portland Street's west gate has two guards: blocked while either
+  // lives, the prompt names the Census Hen first, then the Lantern
+  // Fowl, and the gate opens only once both fall.
+  {
+   Session s; exploreIn(s,AreaId::PortlandStreet,1); drain(s);
+   s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0;
+   s.step(idle(),1);
+   require(s.explorationGuideText(1).find("AT GATE - Defeat the Census Hen to travel to ")!=std::string::npos,"Portland west names the Census Hen first");
+   press(s);
+   require(s.world.area==AreaId::PortlandStreet && !s.regionalActive(),"Portland west stays shut while both guards live");
+   s.step(idle(),1);
+   defeat(s,BossId::CensusHen);
+   s.step(idle(),1);
+   require(s.explorationGuideText(1).find("AT GATE - Defeat the Lantern Fowl to travel to ")!=std::string::npos,"Portland west names the Lantern Fowl once the Census Hen falls");
+   s.world.gateCooldown=0;
+   press(s);
+   require(s.world.area==AreaId::PortlandStreet,"Portland west stays shut while the Lantern Fowl lives");
+   s.step(idle(),1);
+   defeat(s,BossId::LanternFowl);
+   s.world.gateCooldown=0;
+   press(s);
+   require(s.world.area==AreaId::WorcesterCommon,"Portland west opens once both guards fall");
+   // Each guard's own lens challenges that guard: the Census lens and
+   // the Lantern lens are distinct spots.
+   Session cl; exploreIn(cl,AreaId::PortlandStreet,1); drain(cl);
+   cl.world.walkers[0]={-6.02f,0.64f}; cl.world.gateCooldown=0; press(cl);
+   require(cl.regionalActive(),"the Census lens challenges the Census Hen");
+   Session ll; exploreIn(ll,AreaId::PortlandStreet,1); drain(ll);
+   ll.world.walkers[0]={-6.02f,-0.64f}; ll.world.gateCooldown=0; press(ll);
+   require(ll.regionalActive(),"the Lantern lens challenges the Lantern Fowl");
+  }
+  // Save/reload: a living guard still blocks after a Continue, and a
+  // beaten guard stays beaten. The guard state itself is never saved;
+  // the refresh after each restore rebuilds it from RTBOSS + RTWORLD.
+  {
+   Session s; exploreIn(s,AreaId::Canal,1); drain(s);
+   s.world.walkers[0]={6.5f,0.f};
+   // exploreIn teleports without marking the area visited; travel would
+   // mark it, and a save must be valid to restore. Mark it as travel does.
+   s.world.visited|=(1u<<static_cast<unsigned>(AreaId::Canal)); s.world.visits[static_cast<std::size_t>(AreaId::Canal)]=1;
+   const auto savedWorld=saveWorld(s.world);
+   const auto savedBoss=saveBossProgress(s.bossProgress);
+   Session r; exploreIn(r,AreaId::Canal,1);
+   require(r.restoreWorldState(savedWorld),"the guarded-gate world record restores");
+   require(r.restoreBossProgress(savedBoss),"the guarded-gate boss record restores");
+   require(r.world.gateBlockMask!=0,"the restore refresh rebuilds the block before any step");
+   require(r.explorationGuideText(1).find("Defeat the Kettle Warden to travel to ")!=std::string::npos,"the guard prompt survives the restore");
+   r.world.gateCooldown=0; // a load sets the cooldown to 30; clear it so the mask is what blocks
+   r.step(idle(),1); // a load also requires a release before the first edge
+   press(r);
+   require(r.world.area==AreaId::Canal,"a living guard still blocks after a Continue");
+   // The beaten case: defeat, save, load, travel.
+   Session b; exploreIn(b,AreaId::Canal,1); defeat(b,BossId::KettleWarden); drain(b);
+   b.world.walkers[0]={6.5f,0.f};
+   b.world.visited|=(1u<<static_cast<unsigned>(AreaId::Canal)); b.world.visits[static_cast<std::size_t>(AreaId::Canal)]=1;
+   const auto savedWorld2=saveWorld(b.world);
+   const auto savedBoss2=saveBossProgress(b.bossProgress);
+   Session r2; exploreIn(r2,AreaId::Canal,1);
+   require(r2.restoreWorldState(savedWorld2),"the beaten-guard world record restores");
+   require(r2.restoreBossProgress(savedBoss2),"the beaten-guard boss record restores");
+   require((r2.world.gateBlockMask&(1u<<1u))==0,"a beaten guard leaves its own gate open after a restore");
+   require((r2.world.gateBlockMask&(1u<<0u))!=0,"the living Titan still guards the west gate after the same restore");
+   r2.world.gateCooldown=0;
+   r2.step(idle(),1); // a load also requires a release before the first edge
+   press(r2);
+   require(r2.world.area==AreaId::KelleySquare,"a beaten guard stays beaten after a Continue");
+  }
+  // Four players: the guard is party-wide (RTBOSS), so the whole party
+  // is blocked together and travels together once the guard falls, even
+  // with a player disconnected mid-block.
+  {
+   Session s; exploreIn(s,AreaId::Canal,15); drain(s);
+   s.world.walkers[0]={6.5f,0.f}; s.world.walkers[1]={6.9f,0.3f};
+   s.world.walkers[2]={6.02f,-0.64f}; s.world.walkers[3]={6.5f,0.f};
+   s.world.gateCooldown=0;
+   auto go=idle(); go[0].interact=true; s.step(go,15);
+   require(s.world.area==AreaId::Canal && !s.regionalActive(),"four players at a guarded gate are blocked together");
+   // A disconnect mid-block changes nothing: the guard is session state.
+   // (Release the held press first, so the disconnect press is a fresh
+   // edge and the block, not the input hold, is what stops it.)
+   s.step(idle(),15);
+   auto disc=idle(); disc[0].interact=true; disc[1].connected=false; s.step(disc,15);
+   require(s.world.area==AreaId::Canal,"the block persists with a player disconnected");
+   s.step(idle(),15);
+   defeat(s,BossId::KettleWarden);
+   s.world.gateCooldown=0;
+   auto go2=idle(); go2[0].interact=true; s.step(go2,15);
+   require(s.world.area==AreaId::KelleySquare,"the party travels together once the guard falls");
+   require(s.world.walkers[0].x<-4.f && s.world.walkers[3].x<-4.f,"every walker arrives through the gate");
+  }
+  // Unguarded gates are unchanged: with zero defeats, every gate with
+  // no guard travels on the first press.
+  {
+   struct OpenGate { AreaId area; float x,z; AreaId dest; };
+   static constexpr OpenGate open[9]{
+    {AreaId::Market,6.5f,0.f,AreaId::Canal},
+    {AreaId::Market,-6.5f,0.f,AreaId::PortlandStreet},
+    {AreaId::KelleySquare,6.5f,0.f,AreaId::SouthbridgeStreet},
+    {AreaId::KelleySquare,0.f,-3.8f,AreaId::WorcesterCommon},
+    {AreaId::PortlandStreet,0.f,3.8f,AreaId::SouthbridgeStreet},
+    {AreaId::SouthbridgeStreet,-6.5f,0.f,AreaId::KelleySquare},
+    {AreaId::SouthbridgeStreet,6.5f,0.f,AreaId::QuinsigamondLake},
+    {AreaId::SouthbridgeStreet,0.f,-3.8f,AreaId::PortlandStreet},
+    {AreaId::NorwichStreet,6.5f,0.f,AreaId::WorcesterCommon},
+   };
+   for(const auto& g:open) {
+    Session s; exploreIn(s,g.area,1); drain(s);
+    s.world.walkers[0]={g.x,g.z}; s.world.gateCooldown=0;
+    press(s);
+    require(s.world.area==g.dest,"an unguarded gate travels with zero defeats");
+   }
+   // The Lake's west gate is the ninth open gate (looped separately:
+   // QuinsigamondLake needs its own exploreIn area, covered above by
+   // the table's Southbridge east leg in the walk below).
+   Session l; exploreIn(l,AreaId::QuinsigamondLake,1); drain(l);
+   l.world.walkers[0]={-6.5f,0.f}; l.world.gateCooldown=0;
+   press(l);
+   require(l.world.area==AreaId::SouthbridgeStreet,"the Lake west gate travels with zero defeats");
+  }
+  // The full campaign walk: every outdoor area stays reachable, beating
+  // each guard on arrival. Blocked before, open after, at every guarded
+  // gate; unguarded legs travel immediately.
+  {
+   Session s; exploreIn(s,AreaId::Market,1); drain(s);
+   // Pre-existing story behavior, unrelated to guards: returning to the
+   // Market can leave a story branch pending, and while it presents, the
+   // frame is consumed and the world re-requires release each tick, so
+   // no press can travel. Answer it with bounded presses; the world is
+   // unfrozen once an idle step clears the held input (world.step ran).
+   const auto settleMarketStory=[&]() {
+    if(s.world.area!=AreaId::Market) return;
+    for(int d=0; d<20; d++) {
+     s.step(idle(),1);
+     if(!s.world.confirmHeld[0]) return;
+     auto choose=idle(); choose[0].interact=true; s.step(choose,1);
+    }
+   };
+   // pressFirst=false defeats before pressing: the Chalk Comb fully
+   // covers its gate, so a press there would start the fight (pinned in
+   // the per-gate loop above) and the walk cannot travel out of a fight.
+   const auto leg=[&](float x,float z,BossId guard,AreaId dest,bool pressFirst=true) {
+    settleMarketStory();
+    s.world.walkers[0]={x,z}; s.world.gateCooldown=0;
+    if(guard!=BossId::Count && !pressFirst) defeat(s,guard);
+    press(s);
+    if(guard!=BossId::Count && pressFirst) {
+     require(s.world.area!=dest,"the guarded leg stays shut before its guard falls");
+     s.step(idle(),1);
+     defeat(s,guard);
+     // Portland west needs both guards; the caller defeats the second.
+     if(guard==BossId::CensusHen) defeat(s,BossId::LanternFowl);
+     s.world.gateCooldown=0;
+     press(s);
+    }
+    require(s.world.area==dest,"the leg opens once its guard falls (or immediately, unguarded)");
+    for(int t=0;t<25;t++) s.step(idle(),1); // drain the travel cooldown + input hold
+   };
+   leg(6.5f,0.f,BossId::Count,AreaId::Canal);            // Market east: open
+   leg(6.5f,0.f,BossId::KettleWarden,AreaId::KelleySquare);
+   leg(6.5f,0.f,BossId::Count,AreaId::SouthbridgeStreet); // Kelley east: open
+   leg(0.f,-3.8f,BossId::Count,AreaId::PortlandStreet);   // Southbridge north: open
+   leg(-6.5f,0.f,BossId::CensusHen,AreaId::WorcesterCommon); // Portland west: both guards
+   leg(-6.5f,0.f,BossId::TruffleTyrant,AreaId::NorwichStreet);
+   leg(6.5f,0.f,BossId::Count,AreaId::WorcesterCommon);   // Norwich east: open
+   leg(0.f,3.8f,BossId::ChalkComb,AreaId::KelleySquare,false); // Common south: full coverage
+   leg(0.f,-3.8f,BossId::Count,AreaId::WorcesterCommon);  // Kelley north: open
+   leg(6.5f,0.f,BossId::Glassbeak,AreaId::PortlandStreet);
+   leg(6.5f,0.f,BossId::RailConductor,AreaId::Market);
+   leg(-6.5f,0.f,BossId::Count,AreaId::PortlandStreet);   // Market west: open (Golden exclusion)
+   leg(0.f,3.8f,BossId::Count,AreaId::SouthbridgeStreet); // Portland south: open
+   leg(6.5f,0.f,BossId::Count,AreaId::QuinsigamondLake);  // Southbridge east: open
+   leg(-6.5f,0.f,BossId::Count,AreaId::SouthbridgeStreet);// Lake west: open
+   leg(-6.5f,0.f,BossId::Count,AreaId::KelleySquare);     // Southbridge west: open
+   leg(-6.5f,0.f,BossId::ChashuEmperor,AreaId::Canal);    // Kelley west: Chashu
+   leg(-6.5f,0.f,BossId::TonkotsuTitan,AreaId::Market);   // Canal west: Titan
+   for(const auto id:{AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::SouthbridgeStreet,AreaId::NorwichStreet,AreaId::QuinsigamondLake}) require((s.world.visited&(1u<<static_cast<unsigned>(id)))!=0,"the walk visits every outdoor area");
+   require((s.world.visited&((1u<<5)|(1u<<6)))==0,"the walk stays on street gates and never enters the Technocopia interiors");
+  }
+  // Fire also travels gates, so fire is blocked at a guarded gate too;
+  // and mashing the press cannot force a crossing.
+  {
+   Session s; exploreIn(s,AreaId::Canal,1); drain(s);
+   s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0;
+   auto fire=idle(); fire[0].fire=true; s.step(fire,1);
+   require(s.world.area==AreaId::Canal && !s.regionalActive(),"fire does not cross a guarded gate either");
+   for(int i=0;i<10;i++) { auto mash=idle(); mash[0].interact=true; s.step(mash,1); s.step(idle(),1); }
+   require(s.world.area==AreaId::Canal && !s.regionalActive(),"mashing the press cannot force a guarded gate");
+   require(s.world.gateBlockMask!=0,"the block survives the mash");
+  }
+  // The objective line and the guard prompt coexist: the objective
+  // stays first, the guard requirement surfaces below it on arrival.
+  {
+   Session s; exploreIn(s,AreaId::PortlandStreet,1);
+   s.progress.openingVictory=true; // the campaign objective is live
+   s.world.walkers[0]={-6.5f,0.f};
+   s.step(idle(),1);
+   const auto guide=s.explorationGuideText(1);
+   require(guide.find("Kettle Warden")<guide.find("AT GATE - Defeat the Census Hen"),"the objective stays first and the guard requirement surfaces below it");
+  }
+  // The map route does not know about guards: it still plots the direct
+  // path through a guarded gate. That is the documented limitation; the
+  // guard is beatable from the gate's own area, so the route never
+  // strands the player, and the guard prompt is the feedback at the gate.
+  {
+   Session s; exploreIn(s,AreaId::Canal,1);
+   s.world.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare));
+   const auto route=mapRoute(s.world.area,AreaId::KelleySquare,s.world.visited);
+   require(route.path.size()==2 && route.path[1]==AreaId::KelleySquare,"the map still routes directly through a guarded gate");
+  }
  }
  std::cout<<"session_integration checks="<<checks<<" PASS\n"; return 0;
 }

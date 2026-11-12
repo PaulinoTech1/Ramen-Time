@@ -80,6 +80,18 @@ inline std::string bossShortName(BossId id) {
  const std::string n=d&&d->displayName?d->displayName:"";
  return n.rfind("The ",0)==0?n.substr(4):n;
 }
+// The short name as a stable pointer into the static registry string
+// ("The Kettle Warden" -> "Kettle Warden"), for transient state that must
+// not own a string (DistrictWorld::gateGuardName, set by Session from
+// the gate-guard table). The pointer stays valid forever: registry
+// display names are string literals. Agrees with bossShortName for every
+// boss; the boss registry tests pin the two together.
+inline const char* bossShortNameCStr(BossId id) {
+ const auto* d=bossDef(id);
+ if(d==nullptr || d->displayName==nullptr) return "";
+ const char* n=d->displayName;
+ return (n[0]=='T' && n[1]=='h' && n[2]=='e' && n[3]==' ')?n+4:n;
+}
 inline const BossDef* bossDefByIdStr(const std::string& idStr) {
  for(const auto& def:kBossDefs) if(idStr==def.idStr) return &def;
  return nullptr;

@@ -981,7 +981,9 @@ the secret gate open. The campaign suite is 145 checks.
   `DistrictWorld::nearRailPlatform`, radius 2, Portland-only), 4.0 from
   the Union Station examine (5, -2) and 2.5 from the east gate (6.5,
   0). Square there starts the fight; the branch routes before the Union
-  Station examine and is guarded by the M2 gate rule. After the
+  Station examine, and the Conductor guards the east gate (see
+  kGateGuards): the party cannot travel to the Market until the
+  Conductor is beaten. After the
   Conductor is beaten the platform is quiet and the examine works.
 - `worldText` takes an optional `railLiberated` flag; the JNI call in
   native.cpp passes the Rail Conductor defeated state, so Portland

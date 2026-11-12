@@ -262,7 +262,8 @@ int main() {
  s.world.walkers[0]={6.5f,0}; s.world.gateCooldown=0; s.step(idle(),15); in=idle(); in[0].interact=true; s.step(in,15); require(s.world.area==AreaId::Canal,"Session travel wired"); require(!s.openCounter() && !s.openCat(),"Market-only interactions blocked in Canal");
  const auto worldSave=saveWorld(s.world); Session copy=ready(); require(loadArenaState(arena,copy.arena) && loadOpeningState(saveOpeningState(s.opening),copy.opening),"arena/opening records alongside world"); require(loadNarrative(story,copy.story) && loadMealState(meal,copy.meal) && loadCat(cat,copy.cat) && loadWeather(saveWeather(s.weather),copy.weather),"all prior records alongside world"); copy.beginWorldRestore(); require(copy.restoreWorldState(worldSave),"valid Canal world restore"); require(copy.world.area==AreaId::Canal && copy.cat.adopter==1 && copy.story.complete(),"restored unloaded Market still owns adopted cat/customer"); cache(copy.world);
  Session bad=ready(); bad.opening=MarketOpening{}; require(!bad.restoreWorldState(worldSave),"cannot restore exploration over opening"); bad=Session{}; bad.opening=MarketOpening::afterOrder(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over combat"); bad=ready(); bad.openCounter(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over counter");
- walkToGate(copy.world,0,-1); cross(copy.world); require(copy.world.area==AreaId::Market && copy.openCounter() && !copy.world.exploring,"return reconnects Market restaurant"); require(copy.cat.adopter==1 && copy.story.complete() && copy.weather.raining() && copy.catWeather()==CatWeather::Calm,"Market indoor cat sheltered while weather record and quest stay linked");
+ walkToGate(copy.world,0,-1); copy.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated=true; copy.refreshGateGuards(); // the Canal west return is guarded by the Tonkotsu Titan (gate-guard feature): the return leg defeats it first, so the restaurant-reconnect assertion keeps its meaning
+ cross(copy.world); require(copy.world.area==AreaId::Market && copy.openCounter() && !copy.world.exploring,"return reconnects Market restaurant"); require(copy.cat.adopter==1 && copy.story.complete() && copy.weather.raining() && copy.catWeather()==CatWeather::Calm,"Market indoor cat sheltered while weather record and quest stay linked");
  require(copy.openCat() && catText(copy.cat,copy.story,15,copy.catWeather()).find(kCatSafetyNotice)!=std::string::npos,"exact feeding notice remains after reload"); copy.cat.close();
  // The restored counter visit activates story quests; a pending branch
  // (Perfect Pressure, the Debate, Topology of Rain at visit 7) holds the
@@ -488,6 +489,139 @@ int main() {
    require(!bossSpotPosition(BossId::SusanoChicken,x,z),"Susano has no world trigger");
    require(!bossSpotPosition(BossId::Count,x,z),"Count has no spot");
    require(bossShortName(BossId::KettleWarden)=="Kettle Warden" && bossShortName(BossId::GoldenChicken)=="Golden Chicken" && bossShortName(BossId::Count).empty(),"the short name strips the leading The");
+  }
+  // --- Gate guards (Boss directive 2026-11-11): the guard table is the
+  // single source of truth, and this block recomputes every boss/gate
+  // circle overlap from the same constants the triggers use, so the
+  // table cannot drift from the geometry. Overlap iff the centres are
+  // under 3.0 apart (trigger radius 2 + gate radius 1).
+  {
+   // Gate centres from kAreas, in gateSide order (west, east, south, north).
+   const auto gateCentre=[&](AreaId area,int side,float& gx,float& gz) {
+    const auto& def=kAreas[static_cast<std::size_t>(area)];
+    if(side==-1 && def.west!=AreaId::Count) { gx=def.westGateX; gz=0.f; return true; }
+    if(side==1 && def.east!=AreaId::Count) { gx=def.eastGateX; gz=0.f; return true; }
+    if(side==-2 && def.south!=AreaId::Count) { gx=0.f; gz=def.southGateZ; return true; }
+    if(side==2 && def.north!=AreaId::Count) { gx=0.f; gz=def.northGateZ; return true; }
+    return false;
+   };
+   const auto inTable=[&](AreaId area,int side,BossId boss) {
+    for(const auto& g:kGateGuards) if(g.area==area && g.side==side && g.boss==boss) return true;
+    return false;
+   };
+   int overlapCount=0;
+   bool goldenOverlapsGate=false;
+   for(int b=0;b<kBossCount;b++) {
+    const auto boss=static_cast<BossId>(b);
+    float bx=0,bz=0;
+    if(!bossSpotPosition(boss,bx,bz)) continue;
+    const auto area=boss==BossId::GoldenChicken?AreaId::Market:bossMapArea(boss);
+    static constexpr int sides[4]={-1,1,-2,2};
+    for(const int side:sides) {
+     float gx=0,gz=0;
+     if(!gateCentre(area,side,gx,gz)) continue;
+     const float dx=bx-gx,dz=bz-gz,d2=dx*dx+dz*dz;
+     const bool overlap=d2<9.f;
+     if(overlap) overlapCount++;
+     if(boss==BossId::GoldenChicken) {
+      // The named exclusion: the rematch overlaps the Market west gate
+      // but guards nothing (availability-gated; see kGateGuards).
+      if(overlap) goldenOverlapsGate=true;
+      require(!inTable(area,side,boss),"the Golden rematch is excluded from the guard table");
+     } else {
+      require(overlap==inTable(area,side,boss),"the guard table matches the recomputed overlaps exactly");
+     }
+     // No boundary ambiguity: every pair is clearly in or clearly out.
+     require(d2<8.4f || d2>9.6f,"no boss/gate pair sits on the overlap boundary");
+    }
+   }
+   require(overlapCount==10,"ten boss/gate overlaps exist, Golden included");
+   require(goldenOverlapsGate,"the Golden exclusion is meaningful: the rematch disc really overlaps the Market west gate");
+   require(kGateGuards.size()==9,"nine guard entries: ten overlaps minus the Golden exclusion");
+   // Portland Street's west gate has exactly two guards; every other
+   // guarded gate has exactly one.
+   int portlandWest=0;
+   for(const auto& g:kGateGuards) if(g.area==AreaId::PortlandStreet && g.side==-1) portlandWest++;
+   require(portlandWest==2,"Portland west has two guards (Census Hen, Lantern Fowl)");
+   // The two near-misses are absent: 3.10 and 3.35 clear the 3.0 sum.
+   require(!inTable(AreaId::KelleySquare,2,BossId::ArchivistChick),"the Archivist Chick does not guard the Kelley north gate (3.10)");
+   require(!inTable(AreaId::Market,1,BossId::BrothBroker),"the Broth Broker does not guard the Market east gate (3.35)");
+   // livingGateGuard: fresh progress names the guard; defeat clears it;
+   // Portland west names the Census Hen first, then the Lantern Fowl.
+   BossProgress fresh;
+   require(livingGateGuard(AreaId::Canal,1,fresh)==BossId::KettleWarden,"a fresh campaign names the Kettle Warden at the Canal east gate");
+   require(livingGateGuard(AreaId::PortlandStreet,-1,fresh)==BossId::CensusHen,"Portland west names the Census Hen first");
+   require(livingGateGuard(AreaId::Market,1,fresh)==BossId::Count,"an unguarded gate has no living guard");
+   require(livingGateGuard(AreaId::Market,-1,fresh)==BossId::Count,"the Market west gate has no guard (Golden exclusion)");
+   fresh.bosses[static_cast<std::size_t>(BossId::CensusHen)].defeated=true;
+   require(livingGateGuard(AreaId::PortlandStreet,-1,fresh)==BossId::LanternFowl,"Portland west names the Lantern Fowl once the Census Hen falls");
+   fresh.bosses[static_cast<std::size_t>(BossId::LanternFowl)].defeated=true;
+   require(livingGateGuard(AreaId::PortlandStreet,-1,fresh)==BossId::Count,"Portland west opens once both guards fall");
+   // The stable short-name pointer agrees with the string form for
+   // every boss, including the prefix-less Glassbeak and Count.
+   for(int b=0;b<=kBossCount;b++) {
+    const auto boss=static_cast<BossId>(b);
+    require(std::string(bossShortNameCStr(boss))==bossShortName(boss),"bossShortNameCStr agrees with bossShortName");
+   }
+   // gateSideIndex: the mask/name slot mapping for every gateSide code.
+   require(DistrictWorld::gateSideIndex(-1)==0 && DistrictWorld::gateSideIndex(1)==1 && DistrictWorld::gateSideIndex(-2)==2 && DistrictWorld::gateSideIndex(2)==3 && DistrictWorld::gateSideIndex(0)==-1,"gateSideIndex maps every side code");
+   // travel() honours the mask, and the prompt names the guard: set the
+   // transient state directly (a standalone world has no Session).
+   DistrictWorld w; w.enter(1); w.area=AreaId::Canal; w.refresh(1);
+   require(w.gateBlockMask==0 && w.gateGuardName[0]==nullptr,"a fresh world has no guard blocks");
+   w.walkers[0]={6.5f,0.f}; w.gateCooldown=0; // Canal east gate
+   w.gateBlockMask=1u<<1u; w.gateGuardName[1]="Kettle Warden";
+   require(!w.travel(0,1),"a blocked gate does not open while its guard lives");
+   require(w.area==AreaId::Canal,"the blocked crossing leaves the area unchanged");
+   require(w.gatePrompt(0)=="Defeat the Kettle Warden to travel to Kelley Square - the square, the circle, the negotiations.","the guarded prompt names the guard and the destination");
+   require(w.gateLine(0).find("Defeat the Kettle Warden to travel to Kelley Square")!=std::string::npos,"the status line carries the guard prompt too");
+   w.gateBlockMask=0; w.gateGuardName[1]=nullptr; w.gateCooldown=0;
+   require(w.gatePrompt(0)=="Press Confirm to travel to Kelley Square - the square, the circle, the negotiations.","the prompt returns to normal once the guard falls");
+   require(w.travel(0,1) && w.area==AreaId::KelleySquare,"an open gate travels");
+   // The guard state is transient: it is never serialized. A save taken
+   // with a block set restores to an open world, byte-identical to a
+   // save taken without the block.
+   DistrictWorld blocked; blocked.enter(1); blocked.area=AreaId::Canal; blocked.visited|=(1u<<static_cast<unsigned>(AreaId::Canal)); blocked.visits[static_cast<std::size_t>(AreaId::Canal)]=1; blocked.refresh(1);
+   blocked.gateBlockMask=15u; blocked.gateGuardName[0]="Kettle Warden";
+   const auto savedBlocked=saveWorld(blocked);
+   DistrictWorld open; open.enter(1); open.area=AreaId::Canal; open.visited|=(1u<<static_cast<unsigned>(AreaId::Canal)); open.visits[static_cast<std::size_t>(AreaId::Canal)]=1; open.refresh(1);
+   require(saveWorld(open)==savedBlocked,"the guard state leaves no trace in the save record");
+   DistrictWorld loaded; require(loadWorld(savedBlocked,loaded),"the blocked save loads");
+   require(loaded.gateBlockMask==0 && loaded.gateGuardName[0]==nullptr,"a load starts with open gates; Session refreshes from boss progress");
+   // Progression reachability: the campaign graph with guards. An edge
+   // is traversable once every guard of its gate is beatable from a
+   // visited area; every guard's trigger sits in the area being left,
+   // so a guard is beatable the moment its gate is reached. From the
+   // Market, the fixpoint must reach every outdoor area: no guard
+   // deadlocks required progression.
+   {
+    std::array<bool,10> reached{};
+    reached[static_cast<std::size_t>(AreaId::Market)]=true;
+    bool grew=true;
+    while(grew) {
+     grew=false;
+     for(int a=0;a<10;a++) {
+      if(!reached[static_cast<std::size_t>(a)]) continue;
+      const auto area=static_cast<AreaId>(a);
+      const auto& def=kAreas[static_cast<std::size_t>(a)];
+      static constexpr int sides[4]={-1,1,-2,2};
+      for(const int side:sides) {
+       const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
+       if(dest==AreaId::Count || reached[static_cast<std::size_t>(dest)]) continue;
+       // Every guard of this gate lives in `area`, already reached.
+       bool open=true;
+       for(const auto& g:kGateGuards) if(g.area==area && g.side==side) { const auto guardArea=g.boss==BossId::GoldenChicken?AreaId::Market:bossMapArea(g.boss); if(guardArea!=area) open=false; }
+       if(open) { reached[static_cast<std::size_t>(dest)]=true; grew=true; }
+      }
+     }
+    }
+    for(const auto id:{AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::SouthbridgeStreet,AreaId::NorwichStreet,AreaId::QuinsigamondLake}) require(reached[static_cast<std::size_t>(id)],"every outdoor area stays reachable through the guarded gates");
+    // Miss Ramen needs no defeat at all: Market west (unguarded) to
+    // Portland, Portland south (unguarded) to Southbridge Street.
+    require(livingGateGuard(AreaId::Market,-1,BossProgress{})==BossId::Count && livingGateGuard(AreaId::PortlandStreet,-2,BossProgress{})==BossId::Count,"Miss Ramen is reachable with zero defeats");
+    // The first seal path needs no defeat either: Market east to Canal.
+    require(livingGateGuard(AreaId::Market,1,BossProgress{})==BossId::Count,"the first seal path opens with zero defeats");
+   }
   }
   // --- Day 3 G3: the persistent objective line. explorationGoal() is the
   // single derivation the guide's first line, the pause menu, and the

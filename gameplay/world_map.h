@@ -148,6 +148,49 @@ inline bool bossSpotPosition(BossId id,float& x,float& z) {
   default: return false;
  }
 }
+// Gate guards (Boss directive 2026-11-11): a boss whose trigger overlaps
+// a street gate GUARDS that gate, and the party cannot travel through it
+// until the guard is defeated. This table is the single source of truth:
+// one entry per (area, gate side, guarding boss), in BossId order, so the
+// first living guard of a gate is the lowest-id one (the Census Hen
+// names before the Lantern Fowl at Portland Street's west gate, which
+// has two guards). Sides use the gateSide codes: -1 west, +1 east,
+// -2 south, +2 north. The entries are the boss/gate circle overlaps
+// (trigger radius 2 + gate radius 1, so overlap iff the centres are
+// under 3.0 apart), verified against bossSpotPosition and kAreas; the
+// world tests recompute every overlap from those same constants and
+// assert this table matches exactly, so the table cannot drift from the
+// triggers. The two near-misses are deliberately absent: the Archivist
+// Chick sits 3.10 from Kelley Square's north gate and the Broth Broker
+// 3.35 from the Market's east gate, so neither disc touches its gate.
+// The Golden Chicken rematch is deliberately absent too, although its
+// trigger sits 2.50 from the Market's west gate: the rematch opens only
+// after all fourteen seals, so guarding would seal the direct
+// Market-to-Portland link for the whole campaign behind a boss the party
+// cannot challenge yet, and the prompt would name a victory the opening
+// fight already earned (recordOpeningVictory records victoryCount, never
+// defeated). When the rematch is available its branch routes before
+// travel in the lens, which already covers the overlap. The Convergence
+// circle is not a boss and guards nothing. Defeat state is party-wide
+// (RTBOSS 1); no new save record exists for guards.
+struct GateGuard { AreaId area; int side; BossId boss; };
+inline constexpr std::array<GateGuard,9> kGateGuards{{
+ {AreaId::Canal,1,BossId::KettleWarden},         // pressure house (5,-2), 2.50 from the east gate
+ {AreaId::PortlandStreet,-1,BossId::CensusHen},  // ledger office (-5,2), 2.50 from the west gate
+ {AreaId::WorcesterCommon,1,BossId::Glassbeak},  // glass garden (5,2), 2.50 from the east gate
+ {AreaId::PortlandStreet,1,BossId::RailConductor}, // rail platform (5,2), 2.50 from the east gate
+ {AreaId::WorcesterCommon,-2,BossId::ChalkComb}, // geometry hall (0,3), 0.80 from the south gate: full coverage
+ {AreaId::PortlandStreet,-1,BossId::LanternFowl},// lantern house (-5,-2), 2.50 from the west gate: second guard
+ {AreaId::KelleySquare,-1,BossId::ChashuEmperor},// pork house (-5,-2), 2.50 from the west gate
+ {AreaId::Canal,-1,BossId::TonkotsuTitan},       // broth lab (-5,-2), 2.50 from the west gate
+ {AreaId::WorcesterCommon,-1,BossId::TruffleTyrant}, // truffle house (-5,2), 2.50 from the west gate
+}};
+// The first living guard of a gate, in table order. Returns Count when
+// the gate has no guard or every guard is beaten.
+inline BossId livingGateGuard(AreaId area,int side,const BossProgress& progress) {
+ for(const auto& g:kGateGuards) if(g.area==area && g.side==side && !progress.bosses[static_cast<std::size_t>(g.boss)].defeated) return g.boss;
+ return BossId::Count;
+}
 // The text map (M12): the areas west-to-east, the player's current area,
 // the boss markers per area (a boss shows as its name once discovered,
 // as "???" before, and as "beaten" once defeated), and the route to the

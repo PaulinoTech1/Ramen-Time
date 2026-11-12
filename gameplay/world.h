@@ -89,7 +89,13 @@ inline constexpr float kTruffleHouseX=-5.f,kTruffleHouseZ=2.f;
 // the floor where the opening fight was won. Square here challenges the
 // Golden Chicken once all fourteen seals are collected. Clear of the
 // Market NPCs (Mara at (0,-2), Okafor at (3,-2), Abernathy at (-4,2),
-// Silas at (5,0)) and of the west gate (-6.5,0).
+// Silas at (5,0)). The west gate (-6.5,0) sits 2.50 away, so the rematch
+// disc and the gate disc overlap in a lens, but the rematch is
+// deliberately NOT a gate guard (see kGateGuards in world_map.h): it
+// opens only after all fourteen seals, so guarding would seal the direct
+// Market-to-Portland link for the whole campaign behind a boss the party
+// cannot challenge yet. When the rematch is available its branch routes
+// before travel in the lens.
 inline constexpr float kGoldenRematchX=-5.f,kGoldenRematchZ=-2.f;
 // Miss Ramen (Historical Worcester M2): west side of Southbridge Street,
 // the 1948 Worcester Lunch Car #812 homage. Hurricane Betty's: east side,
@@ -121,8 +127,10 @@ inline constexpr float kUnionStationX=5.f,kUnionStationZ=-2.f;
 // The Rail Conductor's platform (Fourteen Seals M1): Portland Street's
 // east side south (5,2), the station's south platform. 4.0 from the
 // Union Station examine (5,-2) and 2.5 from the east gate (6.5,0), so
-// Session guards the branch with the M2 gate rule and routes the fight
-// before the examine.
+// the Conductor GUARDS the east gate (see kGateGuards in world_map.h):
+// the party cannot travel to the Market until the Conductor is beaten,
+// the fight routes before the examine and before travel, and the old M2
+// gate rule (gate wins over boss) no longer applies to this branch.
 inline constexpr float kRailPlatformX=5.f,kRailPlatformZ=2.f;
 // Mechanics Hall (Historical Worcester M11): the 1857 concert hall,
 // examined from Worcester Common's north-center-east (2,-2), on the
@@ -286,6 +294,19 @@ struct DistrictWorld {
  std::array<ChunkDetail,kDetailSlots> details{};
  std::array<bool,4> confirmHeld{};
  int gateCooldown{};
+ // Gate guards (Boss directive 2026-11-11): transient, set by Session
+ // from kGateGuards + boss progress (refreshGateGuards), never saved
+ // (saveWorld/loadWorld serialize named fields only, so these reset to
+ // open on load and the refresh recomputes them before any travel can
+ // occur). gateBlockMask has one bit per gate side of the CURRENT area
+ // in gateSideIndex order (west, east, south, north); a set bit means
+ // the gate stays shut while its guard lives. gateGuardName holds the
+ // first living guard's short name per side (a stable registry pointer
+ // via bossShortNameCStr), or nullptr when the side is open, so the gate
+ // prompt and the travel block read the same derivation. A standalone
+ // world has no blocks: unit tests keep travelling.
+ unsigned gateBlockMask{};
+ std::array<const char*,4> gateGuardName{{nullptr,nullptr,nullptr,nullptr}};
  DistrictWorld() { for(int i=0;i<4;i++) walkers[static_cast<std::size_t>(i)].x=-1.8f+1.2f*static_cast<float>(i); }
  void unload() { lod.fill(WorldLod::Unloaded); for(auto& slot:details) slot=ChunkDetail{}; }
  void requireRelease() { confirmHeld.fill(true); scooterHeld.fill(true); }
@@ -328,6 +349,11 @@ struct DistrictWorld {
  // +2 north, 0 none. Interiors have no street gates, so this is always
  // 0 there. Cross-street gates (M8) sit at x=0, z=+/-3.8, radius 1, the
  // same trigger size as the west/east gates.
+ // The gateBlockMask / gateGuardName slot for a gateSide code: west 0,
+ // east 1, south 2, north 3; -1 for no gate. Session's refresh and the
+ // travel block share this mapping, so a side's mask bit and name slot
+ // can never disagree.
+ static int gateSideIndex(int side) { return side==-1?0:side==1?1:side==-2?2:side==2?3:-1; }
  int gateSide(unsigned player) const {
   if(player>=4) return 0;
   const auto& p=walkers[player];
@@ -351,8 +377,19 @@ struct DistrictWorld {
   return side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
  }
  std::string gatePrompt(unsigned player) const {
-  const auto dest=gateDestination(player);
+  const int side=gateSide(player);
+  if(side==0) return "";
+  const auto& def=kAreas[static_cast<std::size_t>(area)];
+  const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
   if(dest==AreaId::Count) return "";
+  // Gate guards: a guarded gate names its living guard and the
+  // destination instead of the press, so the requirement is visible the
+  // moment the player arrives. The name comes from the transient guard
+  // state Session refreshes; with no guard set this is exactly the
+  // pre-guard prompt, so unguarded gates read unchanged.
+  const int idx=gateSideIndex(side);
+  const char* guard=idx>=0?gateGuardName[static_cast<std::size_t>(idx)]:nullptr;
+  if(guard!=nullptr && *guard!='\0') return std::string("Defeat the ")+guard+" to travel to "+kAreas[static_cast<std::size_t>(dest)].name+".";
   // "Press Confirm" (not "Cross") so GameActivity's replace() renders
   // the player's actual Confirm binding, per the G7 fix.
   return std::string("Press Confirm to travel to ")+kAreas[static_cast<std::size_t>(dest)].name+".";
@@ -518,11 +555,16 @@ struct DistrictWorld {
 // and Clark University. The Truffle House sits 5.10 away, the Convergence
 // circle 7.07 away, Mechanics Hall 5.39 away, Turtle Boy 3.0 away, the
 // Burnside plaque 2.83 away (outside the trigger radius, so the plaque
-// still reads from its own spot), and the east gate 7.16 away, so no
-// landmark, plaque, or gate conflict exists. Clark University itself is
-// not a modeled area; the hall is a lecture hall at Clark, reached by a
-// short walk down Main Street from the Common, and the trigger sits on
-// the Common's south side to make that walk legible.
+// still reads from its own spot), and the east gate 7.16 away. The SOUTH
+// gate (0,3.8) sits 0.8 away, inside the trigger: the hall fully covers
+// the gate, so the Chalk Comb GUARDS the south gate (see kGateGuards in
+// world_map.h) and the party cannot travel to Kelley Square until the
+// Comb is beaten. An earlier comment claimed no gate conflict exists
+// while naming only the east gate; it was wrong about the south gate.
+// Clark University itself is not a modeled area; the hall is a lecture
+// hall at Clark, reached by a short walk down Main Street from the
+// Common, and the trigger sits on the Common's south side to make that
+// walk legible.
  bool nearGeometryHall(unsigned player) const {
   if(player>=4 || area!=AreaId::WorcesterCommon) return false;
   const auto& p=walkers[player];
@@ -618,8 +660,9 @@ struct DistrictWorld {
  // sits on the street's west side to make that walk legible. The ledger
  // office sits 4.00 away, Union Station 10.00 away, the rail platform
  // 10.77 away, the Salisbury Mansion marker 7.00 away, and the west
- // gate to Worcester Common 2.50 away, so no landmark, plaque, or gate
- // conflict exists and no gate guard is needed.
+ // gate to Worcester Common 2.50 away, so the Fowl GUARDS the west gate
+ // jointly with the Census Hen (see kGateGuards in world_map.h): the gate
+ // opens only once both are beaten.
  bool nearLanternHouse(unsigned player) const {
   if(player>=4 || area!=AreaId::PortlandStreet) return false;
   const auto& p=walkers[player];
@@ -709,6 +752,12 @@ struct DistrictWorld {
   if(!exploring || player>=4 || (presence&(1u<<player))==0 || gateCooldown>0) return false;
   const int side=gateSide(player);
   if(side==0) return false;
+  // Gate guards: the block lives in the travel path itself, not in
+  // prompt order. At the 2.5-apart lenses part of the gate trigger lies
+  // outside the boss trigger, and standing there must still not cross
+  // while the guard lives; the mask bit covers the whole gate trigger.
+  const int idx=gateSideIndex(side);
+  if(idx>=0 && (gateBlockMask&(1u<<static_cast<unsigned>(idx)))!=0) return false;
   const auto& def=kAreas[static_cast<std::size_t>(area)];
   area=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
   const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);

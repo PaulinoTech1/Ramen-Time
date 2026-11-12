@@ -359,21 +359,44 @@ struct Session {
   }
   return out;
  }
+ // Gate guards (Boss directive 2026-11-11): refresh the world's
+ // transient guard state from kGateGuards + boss progress. Runs at the
+ // top of every step() (before any early return, like the G9/G10 hint
+ // observations) and after every restore, so travel() and the gate
+ // prompt always read fresh state: defeat is recorded only inside step()
+ // or by a restore, and both paths refresh before any travel can occur.
+ // One derivation feeds both the travel block (the mask) and the prompt
+ // (the names), so the two can never disagree. The JNI reads the guide
+ // after the frame's step, so the prompt is at most one tick stale after
+ // a victory, and the victory screen intervenes first.
+ void refreshGateGuards() {
+  world.gateBlockMask=0;
+  world.gateGuardName.fill(nullptr);
+  static constexpr int sides[4]={-1,1,-2,2};
+  for(int s=0;s<4;s++) {
+   const auto guard=livingGateGuard(world.area,sides[static_cast<std::size_t>(s)],bossProgress);
+   if(guard==BossId::Count) continue;
+   world.gateBlockMask|=1u<<static_cast<unsigned>(s);
+   world.gateGuardName[static_cast<std::size_t>(s)]=bossShortNameCStr(guard);
+  }
+ }
  // Day 3 G11: the boss a player stands at, if any. Pure function of
  // area + walker position, in exactly the interact routing loop's order
  // (Kettle Warden first ... Truffle Tyrant last, Golden rematch after
  // the Susano choice), so the prompt names the boss a press would
- // actually challenge. The Rail Conductor keeps the routing's !nearGate
- // guard: a press at the platform edge by the east gate travels instead.
- // Returns Count when no boss trigger is under the player. Availability
- // (undefeated, rematch open) is NOT checked here: the prompt applies
- // those guards, the same way the routing pairs a near* check with a
- // !defeated check.
+ // actually challenge. The Rail Conductor has no gate guard: the
+ // Conductor guards Portland Street's east gate (see kGateGuards), so a
+ // press at the platform edge inside the gate trigger challenges the
+ // Conductor, and travel through the gate stays blocked until the
+ // Conductor is beaten. Returns Count when no boss trigger is under the
+ // player. Availability (undefeated, rematch open) is NOT checked here:
+ // the prompt applies those guards, the same way the routing pairs a
+ // near* check with a !defeated check.
  BossId bossSpotAt(unsigned player) const {
   if(player>=4) return BossId::Count;
   if(world.area==AreaId::Canal && world.nearPressureHouse(player)) return BossId::KettleWarden;
   if(world.area==AreaId::PortlandStreet && world.nearLedgerOffice(player)) return BossId::CensusHen;
-  if(world.area==AreaId::PortlandStreet && world.nearRailPlatform(player) && !world.nearGate(player)) return BossId::RailConductor;
+  if(world.area==AreaId::PortlandStreet && world.nearRailPlatform(player)) return BossId::RailConductor;
   if(world.area==AreaId::QuinsigamondLake && world.nearLakeShallows(player)) return BossId::BrineMatriarch;
   if(world.area==AreaId::WorcesterCommon && world.nearGeometryHall(player)) return BossId::ChalkComb;
   if(world.area==AreaId::NorwichStreet && world.nearMachineShop(player)) return BossId::LatticeBantam;
@@ -1285,7 +1308,7 @@ struct Session {
  void beginTechnocopiaRestore() { technocopia=Technocopia{}; }
  bool restoreTechnocopia(const std::string& text) { Technocopia t; if(!loadTechnocopia(text,t)) return false; technocopia=t; return true; }
  void beginBossRestore() { bossProgress=BossProgress{}; }
- bool restoreBossProgress(const std::string& text) { BossProgress p; if(!loadBossProgress(text,p)) return false; bossProgress=p; return true; }
+ bool restoreBossProgress(const std::string& text) { BossProgress p; if(!loadBossProgress(text,p)) return false; bossProgress=p; refreshGateGuards(); return true; }
  void beginDomainRestore() { domain=DomainState{}; }
  bool restoreDomain(const std::string& text) { DomainState d; if(!loadDomainState(text,d)) return false; domain=d; return true; }
  bool restoreLevels(const std::string& text) { std::array<CharacterLevel,4> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
@@ -1433,7 +1456,7 @@ struct Session {
   ambientTextTicks=1200;
  }
  bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || festival.open() || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
- bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; return true; }
+ bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; refreshGateGuards(); return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
  bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&15u); if(opened) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } return opened; }
  void beginWorldRestore() { world=DistrictWorld{}; }
@@ -1605,6 +1628,7 @@ struct Session {
   // after the player mounts or opens the map.
   if(map.open) mapOpenedThisSession=true;
   for(const auto& s:world.scooters) if(s.riding) scooterMountedThisSession=true;
+  refreshGateGuards(); // gate guards: fresh before any branch can travel (see refreshGateGuards)
   if(genoScene.active) {
    if(genoScene.step(in,presence)) { progress.genoGreeted=true;progress.changed();world.requireRelease();meal.requireRelease();ambientTextTicks=0; }
    return;
@@ -1831,10 +1855,13 @@ struct Session {
     // The Rail Conductor (Fourteen Seals M1): Square at the Union Station
     // platform (Portland Street east side south) challenges the Conductor.
     // Routes before the Union Station examine: the platform sits 4.0 from
-    // the station marker, and the east gate (6.5,0) sits 2.5 away, so the
-    // M2 gate rule guards the branch. After the Conductor is beaten the
-    // platform is quiet and the examine works.
-    if(world.area==AreaId::PortlandStreet && world.nearRailPlatform(i) && !world.nearGate(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].defeated) {
+    // the station marker. The east gate (6.5,0) sits 2.5 away, so the
+    // Conductor GUARDS the east gate (see kGateGuards): the boss wins the
+    // overlap lens (no !nearGate guard on this branch anymore; the M2 gate
+    // rule is superseded for boss branches) and travel through the gate
+    // stays blocked until the Conductor is beaten. After the Conductor is
+    // beaten the platform is quiet and the examine works.
+    if(world.area==AreaId::PortlandStreet && world.nearRailPlatform(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].defeated) {
      if(startRegionalFight(BossId::RailConductor,presence)) {
       ambientText="The Rail Conductor checks the timetable. You are seven minutes behind schedule.";
       ambientTextTicks=240;
@@ -1861,8 +1888,11 @@ struct Session {
     // Truffle House sits 5.10 away, the Convergence circle 7.07 away,
     // Mechanics Hall 5.39 away, Turtle Boy 3.0 away, the Burnside plaque
     // 2.83 away (outside the trigger radius, so the plaque still reads),
-    // and the east gate 7.16 away, so no landmark, plaque, or gate
-    // conflict exists. After the Comb is beaten the hall is quiet.
+    // and the east gate 7.16 away. The south gate (0,3.8) sits 0.8 away,
+    // inside the trigger: the hall fully covers the gate, so the Comb
+    // GUARDS the south gate (see kGateGuards) and the party cannot travel
+    // to Kelley Square until the Comb is beaten. After the Comb is beaten
+    // the hall is quiet.
     if(world.area==AreaId::WorcesterCommon && world.nearGeometryHall(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated) {
      if(startRegionalFight(BossId::ChalkComb,presence)) {
       ambientText="The Chalk Comb looks up from its proof. \"You divided by zero. THAT STEP WAS LEFT AS AN EXERCISE.\"";
@@ -1991,8 +2021,9 @@ struct Session {
     // to make that walk legible. The ledger office sits 4.00 away,
     // Union Station 10.00 away, the rail platform 10.77 away, the
     // Salisbury Mansion marker 7.00 away, and the west gate to
-    // Worcester Common 2.50 away, so no landmark, plaque, or gate
-    // conflict exists. After the Fowl is beaten the lantern is dark.
+    // Worcester Common 2.50 away, so the Fowl GUARDS the west gate
+    // jointly with the Census Hen (see kGateGuards): the gate opens only
+    // once both are beaten. After the Fowl is beaten the lantern is dark.
     if(world.area==AreaId::PortlandStreet && world.nearLanternHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].defeated) {
      if(startRegionalFight(BossId::LanternFowl,presence)) {
       ambientText="The Lantern Fowl opens its great eye. \"Behold. The lighting is perfect.\"";

@@ -86,3 +86,24 @@ See BLOCKERS.md.
 - G5: arrival banner on the transient-text path (area name + objective-or-arrival line, 4 s, once per travel). G6: gate prompt "Press Confirm to travel to <destination>." + enlarged gates with live occupied-gate highlight. No arrival sound (no suitable Feedback.Event) and no 3D text sign (no text-in-GL path); both documented. No Java change needed.
 - native.cpp gate drawing NOT host-verified; needs Android build + device check.
 - New main HEAD: 2a005b6e. Phase 7 (G8+G9+G10-remainder+G11) dispatched next. Task 10 then complete except G12 (already known: June talk + Miss Ramen 3D interior, separate tasks).
+
+## 2026-11-11 ~17:17 EST — Day 3 task 10 Phase 7 (G8+G9+G10+G11) PUSHED to main
+- Commit 3c08bb4f (12 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422, EXIT_CODE=0, verified by direct log read (882 lines, 0 Terminated).
+- G8: post-fight line fixed to L2: explore. G9: scooter tip until first mount. G10: map tip until first map open; G2 MAP button verified present, no fix. G11: boss-spot prompts + red/green floor discs at each trigger centre.
+- Retraction note: the worker's first green claim was stale (a handoff replayed the 13:40 review-fixes text; the actual first run was killed by a VM restart mid-build). The worker retracted it, corrected the ledger, and re-ran clean. This push rests on the clean re-run only.
+- FINDING FOR BOSS (pinned by test, not changed): the Common south gate is unreachable by press while the Chalk Comb is undefeated; the geometry hall trigger (0,3, r2) fully covers the south gate trigger (0,3.8, r1), and bosses route before travel. Same lens at Canal east gate / pressure house, Portland west gate / ledger office, Common east gate / glass garden, Portland west gate / lantern house (2.5 apart each); only the Rail Conductor branch has a !nearGate guard. Fix means changing routing order or adding gate guards to boss branches. Needs Boss's call.
+- Task 10 COMPLETE except G12 (June talk + Miss Ramen 3D interior, separate tasks). New main HEAD: 3c08bb4f.
+- Next: Day 3 task 11 (one stateful persistent NPC interaction), gated on Boss's World.md first-slice route answer (RTNPC v3 vs walk-up). H4 quest-7 recovery investigation still open. 25npc/seamless gate verdicts still unchecked.
+
+## 2026-11-11 ~21:40 EST — Boss-gate-guard feature BUILT, green, HELD for Boss's decision (not pushed)
+- Full regression verified by direct log read: final run 100% tests passed, 0 failed out of 170, HOST_BENCH_CHECKSUM=3422. First run was 169/170 (winter soak stalled at the now-guarded Canal west gate; test fixed by defeating the Titan in soak setup). Log has 1188 lines (both runs), 0 Terminated. Note: the worker ran the script's exact commands manually at -j 2 (script hardcodes nproc=4, VM had ~540 MB free), so the log lacks the script's ALL GREEN / EXIT_CODE markers; ctest 100% + checksum + profile_bench exit=0 + done marker carry the verdict.
+- Computation from code found 10 overlaps, not 5. Guard table has 9 entries; Golden rematch EXCLUDED (would seal Market-Portland behind a boss unchallengeable until all 14 seals; pinned by test). Portland west has TWO guards (Census Hen + Lantern Fowl; both must fall).
+- DECISION OWED (Boss): pig bosses ARE guards per the mechanical rule, so the Truffle Tyrant becomes REQUIRED for Norwich access (Common west is the only entrance; Lattice Bantam seal behind it). Titan and Chashu have alternate loop routes. Boss decides: keep all / exclude pigs / exclude only Truffle. Push held until he answers.
+- Rail Conductor !nearGate guards REMOVED (2, superseded); 10 landmark/plaque/NPC guards KEPT. No save-format change, zero native.cpp/Java changes. Progression safety verified: no hard deadlock, 18-leg campaign walk, first seal + Miss Ramen reachable with zero defeats. Map route ignores guards (documented limitation).
+- Defect-rule step 6 (Grok independent challenge) OWED; fold into RT-007/new RT once the final form is decided. Main HEAD still 3c08bb4f.
+
+## 2026-11-11 ~22:38 EST — Pixel back, timeout restored, hardware testing blocked on a build
+- Pixel connected via wireless debugging, authorized on home-PC adb. screen_off_timeout restored 2147483647 -> 1800000 (verified). RT_2 v0.1.20 (20) + original v0.1.26 (26) present, original untouched.
+- Work PC STILL unreachable (since ~05:08 EST). It holds the only RT_2 signing key + proven build setup.
+- Home-PC toolchain setup (SDK + clean stage + compile check) was REFUSED by a safety policy when delegated to a helper. Do not retry, rephrase, or route around on this attempt; a fresh attempt is allowed only if Boss asks again in a later turn.
+- Hardware testing of the Nov 11 work awaits a new build. Fastest path: Boss wakes the work PC. The update, when built, is pushed main 3c08bb4f (through G8-G11); gate guards stay unpushed until Boss picks the Truffle call.
