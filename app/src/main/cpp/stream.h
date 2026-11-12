@@ -88,6 +88,20 @@ struct VertexStream {
       commands[i].run(commands[i].owner, commands[i]);
     commandCount = 0;
   }
+  // Depth-only replay for the shadow map (AAA lighting, Phase 1A).
+  // Uploads the staged vertices, then runs the depth variant of each
+  // queued command WITHOUT clearing the queue: the color pass still
+  // runs them via draw(). The upload duplicates draw()'s upload (same
+  // bytes); that redundancy keeps draw() untouched. Commands drained
+  // mid-frame by queue()/drain() are already gone and cast no shadow
+  // that frame; the drain path is not on the normal frame.
+  void replayDepth(void (*depthRun)(void *, const Command &)) {
+    glBindBuffer(GL_ARRAY_BUFFER, buffers[current]);
+    if (cursor)
+      glBufferSubData(GL_ARRAY_BUFFER, 0, cursor, staging.data());
+    for (size_t i = 0; i < commandCount; i++)
+      depthRun(commands[i].owner, commands[i]);
+  }
   void drain() {
     draw();
     glBindBuffer(GL_ARRAY_BUFFER, buffers[current]);

@@ -776,6 +776,38 @@ void drawRegionalFight() {
   box(e.x,y,e.z,.11f,.15f,.11f,.98f,.92f,.76f);
  }
 }
+// Directional shadow map (AAA lighting, Phase 1A): depth-only replay of
+// the queued stream commands. Only GpuScene and GpuBoxes commands cast;
+// legacy commands (guides, rain, mode-1 boxes) render exactly as today
+// and never touch the map. Runs after all queueing, before the color
+// pass; restores framebuffer, viewport, blend, and depth state.
+void issueDepthCommand(void* owner,const ramen::VertexStream::Command& c) {
+ if(c.run==ramen::GpuScene::issue) ramen::GpuScene::issueDepth(owner,c);
+ else if(c.run==ramen::GpuBoxes::issue) ramen::GpuBoxes::issueDepth(owner,c);
+}
+void renderShadowMap() {
+ gpu.shadowReady=false; gpuBoxes.shadowReady=false;
+ const ramen::ShadowFit fit=ramen::shadowFit(currentCameraFrame,aspect,viewHalfHeight(),ramen::kShadowMapSize);
+ if(!fit.valid || !gpu.ensureShadowMap()) return;
+ gpu.shadowMatrix=fit.matrix;
+ gpuBoxes.shadowMatrix=fit.matrix; gpuBoxes.shadowTex=gpu.shadowTex;
+ GLint boundFbo=0; glGetIntegerv(GL_FRAMEBUFFER_BINDING,&boundFbo);
+ GLint viewport[4]; glGetIntegerv(GL_VIEWPORT,viewport);
+ const bool depthWas=glIsEnabled(GL_DEPTH_TEST)==GL_TRUE;
+ const bool blendWas=glIsEnabled(GL_BLEND)==GL_TRUE;
+ glBindFramebuffer(GL_FRAMEBUFFER,gpu.shadowFbo);
+ glViewport(0,0,ramen::kShadowMapSize,ramen::kShadowMapSize);
+ glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE);
+ glClear(GL_DEPTH_BUFFER_BIT);
+ glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+ vertexStream.replayDepth(issueDepthCommand);
+ glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+ glBindFramebuffer(GL_FRAMEBUFFER,boundFbo);
+ glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+ if(depthWas) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+ if(blendWas) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+ gpu.shadowReady=true; gpuBoxes.shadowReady=true;
+}
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_frame(JNIEnv* env,jobject,jfloatArray controls,jint presence,jint collectMask,jint steps,jfloatArray output) try {
  std::lock_guard<std::mutex> lock(arenaMutex);
  if(env->GetArrayLength(controls)!=44 || env->GetArrayLength(output)!=59) return;
@@ -956,6 +988,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  }
  drawRain();
  flushBoxes();
+ if(graphicsMode>0) renderShadowMap();
  if(graphicsMode>0) vertexStream.draw();
  if(useFbo) { // no later pass reads depth; avoid writing it out of tile memory
   const GLenum discard=GL_DEPTH_ATTACHMENT; glInvalidateFramebuffer(GL_FRAMEBUFFER,1,&discard);

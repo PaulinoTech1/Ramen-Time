@@ -36,6 +36,7 @@
 #include "gameplay/material_kit.h"
 #include "gameplay/models.h"
 #include "gameplay/procedural_textures.h"
+#include "gameplay/shadow_map.h"
 #include "gameplay/visuals.h"
 namespace {
 long checks=0;
@@ -517,6 +518,99 @@ int main() {
   for(const auto& a:kSceneAreaBudgets) { const auto m=makeSyntheticModel((a.maxTriangles/12)*12); builtTriangles+=modelTriangleCount(m); require(!m.parts.empty(),"the timed synthetic build produced a model"); }
   const auto ms=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start).count();
   std::cout<<"render_cost scene: built 10 synthetic area models at their caps ("<<builtTriangles<<" triangles) in "<<ms<<" ms on host; host timing is not device timing\n";
+ }
+ // --- Shadow map math (AAA lighting, Phase 1A) ---
+ {
+  const ShadowVec3 sun{kShadowSunDir[0], kShadowSunDir[1], kShadowSunDir[2]};
+  const ShadowVec3 sunN = shadowNormalize(sun);
+  require(near(shadowLength(sunN), 1.0f, 0.001f), "shadow: sun direction normalizes to unit length");
+  require(kShadowSunDir[0] == 0.35f && kShadowSunDir[1] == 1.0f && kShadowSunDir[2] == 0.65f, "shadow: sun direction matches the shader literal");
+  require(near(shadowBias(1.0f), kShadowBiasBase), "shadow: bias at full facing is the base");
+  require(near(shadowBias(0.0f), kShadowBiasBase + kShadowBiasSlope), "shadow: bias at zero facing is base+slope");
+  require(shadowBias(0.0f) > shadowBias(0.5f) && shadowBias(0.5f) > shadowBias(1.0f), "shadow: bias decreases as surfaces face the sun");
+  require(shadowBias(2.0f) == shadowBias(1.0f) && shadowBias(-1.0f) == shadowBias(0.0f), "shadow: bias clamps its input");
+  require(kShadowBiasBase > 0.0f && kShadowBiasBase + kShadowBiasSlope < 0.01f, "shadow: bias stays in a sane band");
+  require(kShadowFloor > 0.0f && kShadowFloor < 1.0f, "shadow: floor is a partial keep");
+  require(kShadowMapSize == 1024 && near(shadowTexelSize(kShadowMapSize), 1.0f / 1024.0f, 0.000001f), "shadow: map size and texel size agree");
+  require(kShadowPcfTaps == 4, "shadow: PCF tap count is 4");
+  // The GLSL preamble carries the same constants, so the shaders and
+  // this header cannot disagree about the sun, the bias, or the floor.
+  const std::string defines = shadowShaderDefines();
+  require(defines.find("SHADOW_SUN_DIR vec3(0.35,1.0,0.65)") != std::string::npos, "shadow: shader defines carry the sun direction");
+  require(defines.find("SHADOW_BIAS_BASE 0.0015") != std::string::npos, "shadow: shader defines carry the base bias");
+  require(defines.find("SHADOW_FLOOR 0.2") != std::string::npos, "shadow: shader defines carry the shadow floor");
+  // LookAt: orthonormal basis (rows are the axes), target in front,
+  // degenerate straight-down light falls back and stays finite.
+  {
+   const ShadowMatrix v = shadowLookAt(ShadowVec3{5, 8, 4}, ShadowVec3{0, 0, 0}, ShadowVec3{0, 1, 0});
+   const ShadowVec3 r{v.m[0], v.m[4], v.m[8]}, u{v.m[1], v.m[5], v.m[9]}, b{v.m[2], v.m[6], v.m[10]};
+   require(near(shadowLength(r), 1.0f) && near(shadowLength(u), 1.0f) && near(shadowLength(b), 1.0f), "shadow: lookAt axes are unit length");
+   require(near(shadowDot(r, u), 0.0f) && near(shadowDot(r, b), 0.0f) && near(shadowDot(u, b), 0.0f), "shadow: lookAt axes are perpendicular");
+   require(shadowTransformPoint(v, ShadowVec3{0, 0, 0}).z < 0.0f, "shadow: target is in front of the eye");
+   const ShadowMatrix down = shadowLookAt(ShadowVec3{0, 10, 0}, ShadowVec3{0, 0, 0}, ShadowVec3{0, 1, 0});
+   bool finite = true; for(float f : down.m) finite = finite && std::isfinite(f);
+   require(finite, "shadow: straight-down light uses the fallback up and stays finite");
+   require(near(shadowLength(ShadowVec3{down.m[0], down.m[4], down.m[8]}), 1.0f), "shadow: fallback basis stays orthonormal");
+  }
+  // Ortho: no perspective row, near maps to -1, far to +1, edges to -1/+1.
+  {
+   const ShadowMatrix o = shadowOrtho(-10, 10, -5, 5, 1, 50);
+   require(o.m[3] == 0.0f && o.m[7] == 0.0f && o.m[11] == 0.0f && o.m[15] == 1.0f, "shadow: ortho has no perspective row");
+   require(near(shadowTransformPoint(o, ShadowVec3{0, 0, -1}).z, -1.0f), "shadow: ortho maps near to -1");
+   require(near(shadowTransformPoint(o, ShadowVec3{0, 0, -50}).z, 1.0f), "shadow: ortho maps far to +1");
+   require(near(shadowTransformPoint(o, ShadowVec3{-10, -5, -1}).x, -1.0f) && near(shadowTransformPoint(o, ShadowVec3{10, 5, -1}).x, 1.0f), "shadow: ortho maps left/right to -1/+1");
+  }
+  // Fit: gameplay frame covers the view; all fitted-box corners land in NDC.
+  {
+   const CameraFrame frame = gameplayCameraFrame();
+   const ShadowFit fit = shadowFit(frame, 2.22f, 6.4f, kShadowMapSize);
+   require(fit.valid, "shadow: gameplay fit is valid");
+   require(fit.nearPlane > 0.0f && fit.farPlane > fit.nearPlane, "shadow: fit near/far are ordered and positive");
+   require(fit.xMin <= frame.panX - 6.4f * 2.22f && fit.xMax >= frame.panX + 6.4f * 2.22f, "shadow: fit box covers the visible width");
+   const float zLo = frame.panZ + (frame.offsetY - 6.4f) / 0.55f, zHi = frame.panZ + (frame.offsetY + 6.4f) / 0.55f;
+   require(fit.zMin <= zLo && fit.zMax >= zHi, "shadow: fit box covers the ground band");
+   for(int i = 0; i < 8; i++) {
+    const ShadowVec3 corner{(i & 1) ? fit.xMax : fit.xMin, (i & 2) ? kShadowMaxHeight : kShadowMinHeight, (i & 4) ? fit.zMax : fit.zMin};
+    const ShadowVec3 ndc = shadowTransformPoint(fit.matrix, corner);
+    require(std::fabs(ndc.x) <= 1.001f && std::fabs(ndc.y) <= 1.001f && std::fabs(ndc.z) <= 1.001f, "shadow: fitted-box corner lands inside NDC");
+   }
+   const ShadowVec3 center = shadowTransformPoint(fit.matrix, ShadowVec3{frame.panX, 0.0f, frame.panZ});
+   require(std::fabs(center.x) <= 1.0f && std::fabs(center.y) <= 1.0f && std::fabs(center.z) <= 1.0f, "shadow: view center maps inside NDC");
+  }
+  // Texel snapping: bounds stay texel-aligned and stepwise over a pan sweep.
+  {
+   float distinctLeft[16]{}; int distinct = 0;
+   for(int step = 0; step <= 40; step++) {
+    CameraFrame frame = gameplayCameraFrame();
+    frame.panX += static_cast<float>(step) * 0.002f;
+    const ShadowFit fit = shadowFit(frame, 2.22f, 6.4f, kShadowMapSize);
+    require(fit.valid, "shadow: sweep fit is valid");
+    require(near(fit.left / fit.texelWorldX, std::round(fit.left / fit.texelWorldX), 0.01f), "shadow: left bound is texel-aligned");
+    require(near(fit.bottom / fit.texelWorldY, std::round(fit.bottom / fit.texelWorldY), 0.01f), "shadow: bottom bound is texel-aligned");
+    bool seen = false;
+    for(int i = 0; i < distinct; i++) seen = seen || (distinctLeft[i] == fit.left);
+    if(!seen && distinct < 16) distinctLeft[distinct++] = fit.left;
+   }
+   require(distinct <= 8, "shadow: frustum position steps by whole texels, not smoothly");
+   CameraFrame far = gameplayCameraFrame(); far.panX += 5.0f;
+   const ShadowFit moved = shadowFit(far, 2.22f, 6.4f, kShadowMapSize);
+   const ShadowFit base = shadowFit(gameplayCameraFrame(), 2.22f, 6.4f, kShadowMapSize);
+   require(moved.left != base.left || moved.bottom != base.bottom, "shadow: a large pan moves the frustum");
+  }
+  // Cinematic extremes stay finite; invalid inputs are rejected.
+  {
+   CameraFrame cine = gameplayCameraFrame();
+   cine.zoom = 2.0f; cine.tiltZ = 0.2f; cine.panX = 8.0f; cine.panZ = 6.0f;
+   const ShadowFit f = shadowFit(cine, 2.22f, 3.2f, kShadowMapSize);
+   require(f.valid, "shadow: cinematic extreme fit is valid");
+   bool finite = true; for(float v : f.matrix.m) finite = finite && std::isfinite(v);
+   require(finite, "shadow: cinematic extreme matrix is finite");
+   require(!shadowFit(gameplayCameraFrame(), 0.0f, 6.4f, kShadowMapSize).valid, "shadow: zero aspect is invalid");
+   require(!shadowFit(gameplayCameraFrame(), 2.22f, 0.0f, kShadowMapSize).valid, "shadow: zero half-height is invalid");
+   require(!shadowFit(gameplayCameraFrame(), 2.22f, 6.4f, 0).valid, "shadow: zero map size is invalid");
+   require(!shadowFit(gameplayCameraFrame(), -1.0f, 6.4f, kShadowMapSize).valid, "shadow: negative aspect is invalid");
+  }
+  std::cout<<"render_cost shadow: fit/bias/snap checks passed\n";
  }
  std::cout<<"render_cost: "<<checks<<" checks passed\n";
  return 0;

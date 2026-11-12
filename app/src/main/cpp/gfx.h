@@ -10,13 +10,23 @@
 #include "gameplay/actor_pose.h"
 #include "gameplay/camera.h"
 #include "gameplay/egg_scatter.h"
+#include "gameplay/shadow_map.h"
 namespace ramen {
-// ES 3.0 core only. No compute/NN dependency, shadow map or screen-space pass.
+// ES 3.0 core only. No compute/NN dependency or screen-space pass.
+// One directional shadow map (AAA lighting, Phase 1A): a depth-only
+// replay of the queued stream commands; see gameplay/shadow_map.h.
 struct GpuScene {
  static constexpr std::size_t capacity=8190; // whole triangles, ~480 KiB (8190 vertices x 60 bytes)
  VertexStream* stream{};bool residentActors{};
  GLuint lit{},eggs{},vao{},vbo{},hallVao{},hallVbo{},eggVao{},eggMeshVbo{},eggInstances{},albedoAtlas{};bool hasAtlas{};
- struct Locations { GLint cam,projection,indoor,shadow,actor,facing,atlas,texturesOn; };
+ // Directional shadow map (Phase 1A): depth program, depth texture +
+ // FBO, the fitted light matrix for this frame. shadowReady is true
+ // only once the map has rendered this frame; shadowFailed latches a
+ // creation/compile failure so the game keeps today's rendering.
+ GLuint depth{};GLuint shadowTex{},shadowFbo{};ShadowMatrix shadowMatrix=shadowIdentity();bool shadowReady{},shadowFailed{};
+ struct DepthLocations { GLint shadowMatrix,actor,facing; };
+ DepthLocations depthLocations{};
+ struct Locations { GLint cam,projection,indoor,shadow,actor,facing,atlas,texturesOn,shadowMatrix,shadowMap,shadowOn; };
  Locations locations[2]{};
  GLsizei hallCount{},eggCount{};
  float lastEggProgress=std::numeric_limits<float>::quiet_NaN();
@@ -40,6 +50,9 @@ struct GpuScene {
  bool initialize(Compiler shader) {
   // Handles are context-owned; a fresh context never reuses old numeric IDs.
   caches={};
+  if(shadowFbo) { glDeleteFramebuffers(1,&shadowFbo); shadowFbo=0; }
+  if(shadowTex) { glDeleteTextures(1,&shadowTex); shadowTex=0; }
+  shadowReady=false; shadowFailed=false; depth=0;
   hallCount=0; lastEggProgress=std::numeric_limits<float>::quiet_NaN();
   const std::string body=R"GLSL(
 layout(location=0) in vec3 p;
@@ -56,16 +69,20 @@ uniform vec4 cam; // pan x/z, tilt y/z
 uniform vec3 projection; // offset y, reciprocal half width/height
 uniform float indoor;
 uniform float shadow;
+uniform mat4 shadowMatrix; // light-space fit for this frame (shadow_map.h)
 #ifdef RESIDENT_ACTORS
 uniform vec3 actor;
 uniform vec2 facing;
 #endif
-out vec3 litColor;
+out vec3 ambientColor; // unshadowed light: ambient + lantern pools + rim
+out vec3 directColor; // sun band + specular: scaled by the shadow factor in the fragment shader
 out vec3 world;
 out float floorMask;
 out float alpha;
 out vec2 vUv;
 out vec3 vMaterial;
+out vec4 shadowCoord;
+out float shadowNdl;
 void main() {
  vec3 pos=p, normal=n, albedo=base;
  #ifdef RESIDENT_ACTORS
@@ -105,22 +122,29 @@ void main() {
  vUv=uv; vMaterial=material;
 #endif
  world=pos;
+ shadowCoord=shadowMatrix*vec4(pos,1.);
+#ifdef SHADOW_DEPTH
+ // Depth-only variant: position only, no lighting. The pose/tag
+ // transform above still runs, so posed models cast posed shadows.
+ gl_Position=shadowCoord;
+ shadowNdl=0.; ambientColor=vec3(0.); directColor=vec3(0.); floorMask=0.; alpha=1.;
+#else
  gl_Position=vec4((pos.x-cam.x)*projection.y,
   (pos.y*cam.z-(pos.z-cam.y)*cam.w+projection.x)*projection.z,
   (-(pos.z-cam.y)*cam.z-pos.y*cam.w)/20.,1.);
- vec3 light=mix(vec3(.28,.32,.40),vec3(.34,.28,.24),indoor);
- vec3 lightDir=normalize(vec3(.35,1.,.65));
+ vec3 lightDir=normalize(SHADOW_SUN_DIR);
  float ndl=max(0.,dot(normal,lightDir));
  float band=ndl>.62?1.:ndl>.30?.68:.42;
- light+=vec3(.82,.68,.46)*band;
+ vec3 ambient=mix(vec3(.28,.32,.40),vec3(.34,.28,.24),indoor);
+ vec3 direct=vec3(.82,.68,.46)*band;
  // Three broad vertex-lit warm pools approximate the existing lanterns.
  for(int i=0;i<3;i++) {
   vec3 d=pos-vec3(float(i-1)*6.,2.8,-4.8);
   float pool=max(0.,1.-dot(d,d)/24.);
-  light+=vec3(.19,.095,.025)*pool*pool*indoor;
+  ambient+=vec3(.19,.095,.025)*pool*pool*indoor;
  }
  float rim=1.-max(0.,dot(normal,normalize(vec3(0.,.55,.85))));
- light+=vec3(.09,.07,.05)*rim*rim;
+ ambient+=vec3(.09,.07,.05)*rim*rim;
  // PBR-lite: dielectric diffuse plus a small Blinn-Phong specular from
  // roughness/metalness. The view direction is derived from the tilt
  // uniforms: depth decreases toward the camera along (0, tiltZ, tiltY).
@@ -130,27 +154,34 @@ void main() {
  vec3 halfDir=normalize(lightDir+viewDir);
  float roughness=clamp(vMaterial.y,0.,1.);
  float metalness=clamp(vMaterial.z,0.,1.);
- vec3 diffuse=albedo*light*(1.-metalness);
  vec3 f0=mix(vec3(.04),albedo,metalness);
  float shininess=mix(64.,4.,roughness);
  float spec=pow(max(dot(normal,halfDir),0.),shininess)*(.15+.85*(1.-roughness));
  vec3 specular=f0*spec;
  // Cheap contact AO: low, non-horizontal surfaces darken toward the
  // ground. Floors (normal.y near 1) and high surfaces are untouched.
- // This is a fake term, not occlusion: no shadow map, no extra pass.
+ // This is a fake term, not occlusion: it grounds models whether or
+ // not the shadow map is active.
  float ao=1.;
  if(normal.y<.9) ao=mix(.7,1.,clamp(pos.y/.5,0.,1.));
- litColor=(diffuse*ao+specular)*materialShade;
+ // Split so the fragment shader can shadow the sun part only:
+ // ambientColor + directColor with no shadow equals the old litColor.
+ ambientColor=albedo*ambient*(1.-metalness)*ao*materialShade;
+ directColor=(albedo*direct*(1.-metalness)*ao+specular)*materialShade;
  floorMask=step(.9,normal.y)*step(-.05,pos.y)*step(pos.y,.06);
  alpha=1.;
- if(shadow>.5) { litColor=vec3(.045,.035,.03); alpha=shade; floorMask=0.; }
+ if(shadow>.5) { ambientColor=vec3(.045,.035,.03); directColor=vec3(0.); alpha=shade; floorMask=0.; }
+ shadowNdl=ndl;
+#endif
 })GLSL";
-  const char* fs=R"GLSL(#version 300 es
-precision mediump float;
-in vec3 litColor; in vec3 world; in float floorMask; in float alpha;
+  const std::string fsBody=R"GLSL(
+in vec3 ambientColor; in vec3 directColor; in vec3 world; in float floorMask; in float alpha;
 in vec2 vUv; in vec3 vMaterial;
+in vec4 shadowCoord; in float shadowNdl;
 uniform sampler2D albedoAtlas;
 uniform float texturesOn;
+uniform sampler2D shadowMap;
+uniform float shadowOn;
 out vec4 color;
 void main() {
  vec3 texAlbedo=vec3(1.);
@@ -163,17 +194,52 @@ void main() {
  vec2 aa=max(fwidth(tile),vec2(.001));
  vec2 seams=smoothstep(vec2(.485)-aa,vec2(.495),edge);
  float grout=max(seams.x,seams.y)*floorMask;
- color=vec4(clamp(litColor*texAlbedo*(1.-.16*grout),0.,1.),alpha);
+ // Directional shadow map (Phase 1A): centered 2x2 PCF against the
+ // depth texture, slope-scaled bias, floor keeps shadowed areas
+ // readable. Outside the frustum the fragment is fully lit.
+ float shadowFactor=1.;
+ if(shadowOn>.5) {
+  vec3 sc=shadowCoord.xyz/shadowCoord.w*.5+.5;
+  if(all(greaterThanEqual(sc,vec3(0.)))&&all(lessThanEqual(sc,vec3(1.)))) {
+   float bias=SHADOW_BIAS_BASE+SHADOW_BIAS_SLOPE*(1.-clamp(shadowNdl,0.,1.));
+   float o=SHADOW_TEXEL*.5;
+   float lit=0.;
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(-o,-o)).r);
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(o,-o)).r);
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(-o,o)).r);
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(o,o)).r);
+   shadowFactor=mix(SHADOW_FLOOR,1.,lit*.25);
+  }
+ }
+ vec3 lit=ambientColor+directColor*shadowFactor;
+ color=vec4(clamp(lit*texAlbedo*(1.-.16*grout),0.,1.),alpha);
 })GLSL";
+  const std::string fs="#version 300 es\nprecision mediump float;\n"+shadowShaderDefines()+fsBody;
   for(int kind=0;kind<2;kind++) {
-   std::string vs="#version 300 es\n"; if(kind) vs+="#define EGGS\n"; if(residentActors) vs+="#define RESIDENT_ACTORS\n"; vs+=body;
-   GLuint v=shader(GL_VERTEX_SHADER,vs.c_str()),f=shader(GL_FRAGMENT_SHADER,fs);
+   std::string vs="#version 300 es\n"; if(kind) vs+="#define EGGS\n"; if(residentActors) vs+="#define RESIDENT_ACTORS\n"; vs+=shadowShaderDefines(); vs+=body;
+   GLuint v=shader(GL_VERTEX_SHADER,vs.c_str()),f=shader(GL_FRAGMENT_SHADER,fs.c_str());
    if(!v || !f) { if(v) glDeleteShader(v); if(f) glDeleteShader(f); return false; }
    GLuint prog=glCreateProgram(); glAttachShader(prog,v); glAttachShader(prog,f); glLinkProgram(prog); glDeleteShader(v); glDeleteShader(f);
    GLint ok=0; glGetProgramiv(prog,GL_LINK_STATUS,&ok);
    if(!ok) { char msg[1024]; glGetProgramInfoLog(prog,1024,nullptr,msg); __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","%s",msg); glDeleteProgram(prog); return false; }
    if(kind) eggs=prog; else lit=prog;
-   locations[kind]={glGetUniformLocation(prog,"cam"),glGetUniformLocation(prog,"projection"),glGetUniformLocation(prog,"indoor"),glGetUniformLocation(prog,"shadow"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing"),glGetUniformLocation(prog,"albedoAtlas"),glGetUniformLocation(prog,"texturesOn")};
+   locations[kind]={glGetUniformLocation(prog,"cam"),glGetUniformLocation(prog,"projection"),glGetUniformLocation(prog,"indoor"),glGetUniformLocation(prog,"shadow"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing"),glGetUniformLocation(prog,"albedoAtlas"),glGetUniformLocation(prog,"texturesOn"),glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"shadowMap"),glGetUniformLocation(prog,"shadowOn")};
+  }
+  // Depth-only program: the same vertex body with SHADOW_DEPTH, so
+  // posed models cast posed shadows. A compile/link failure disables
+  // shadows only; the game keeps rendering without them.
+  depth=0; depthLocations={};
+  {
+   std::string dvs="#version 300 es\n#define SHADOW_DEPTH\n"; if(residentActors) dvs+="#define RESIDENT_ACTORS\n"; dvs+=shadowShaderDefines(); dvs+=body;
+   const char* dfs="#version 300 es\nprecision mediump float;\nvoid main(){}\n";
+   GLuint v=shader(GL_VERTEX_SHADER,dvs.c_str()),f=shader(GL_FRAGMENT_SHADER,dfs);
+   if(v && f) {
+    GLuint prog=glCreateProgram(); glAttachShader(prog,v); glAttachShader(prog,f); glLinkProgram(prog); glDeleteShader(v); glDeleteShader(f);
+    GLint ok=0; glGetProgramiv(prog,GL_LINK_STATUS,&ok);
+    if(ok) { depth=prog; depthLocations={glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing")}; }
+    else { char msg[1024]; glGetProgramInfoLog(prog,1024,nullptr,msg); __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","%s",msg); glDeleteProgram(prog); }
+   } else { if(v) glDeleteShader(v); if(f) glDeleteShader(f); }
+   if(!depth) shadowFailed=true;
   }
   // Procedural albedo atlas, generated in code (no asset files). A failed
   // upload leaves hasAtlas false and every part renders flat, as before.
@@ -231,6 +297,9 @@ void main() {
   glUniform3f(loc.actor,0,0,0);glUniform2f(loc.facing,0,0);
   if(loc.atlas>=0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,albedoAtlas); glUniform1i(loc.atlas,0); }
   if(loc.texturesOn>=0) glUniform1f(loc.texturesOn,hasAtlas?1.f:0.f);
+  if(loc.shadowMatrix>=0) glUniformMatrix4fv(loc.shadowMatrix,1,GL_FALSE,shadowMatrix.m);
+  if(loc.shadowMap>=0) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D,shadowReady?shadowTex:0); glUniform1i(loc.shadowMap,1); glActiveTexture(GL_TEXTURE0); }
+  if(loc.shadowOn>=0) glUniform1f(loc.shadowOn,shadowReady?1.f:0.f);
  }
  void dynamicDraw(std::size_t count,bool shadow=false) {
   if(!count) return;
@@ -291,6 +360,50 @@ void main() {
   }
   glStats.group=Eggs;
   if(stream) {stream->queue(issue,this,0,eggCount,9);eggQueued=true;}else glDrawArraysInstanced(GL_TRIANGLES,0,eggCount,kDecorativeEggs); ++draws;
+ }
+ // Lazily creates the depth texture + FBO. Any failure latches
+ // shadowFailed: the game renders exactly as before, with contact
+ // quads carrying the grounding. The framebuffer binding is restored.
+ bool ensureShadowMap() {
+  if(shadowTex) return true;
+  if(shadowFailed || !depth) return false;
+  GLint bound=0; glGetIntegerv(GL_FRAMEBUFFER_BINDING,&bound);
+  glGenTextures(1,&shadowTex);
+  glBindTexture(GL_TEXTURE_2D,shadowTex);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  glTexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT16,kShadowMapSize,kShadowMapSize,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_SHORT,nullptr);
+  glGenFramebuffers(1,&shadowFbo);
+  glBindFramebuffer(GL_FRAMEBUFFER,shadowFbo);
+  glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,shadowTex,0);
+  const bool ok=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE && glGetError()==GL_NO_ERROR;
+  glBindFramebuffer(GL_FRAMEBUFFER,bound);
+  if(!ok) { glDeleteFramebuffers(1,&shadowFbo); shadowFbo=0; glDeleteTextures(1,&shadowTex); shadowTex=0; shadowFailed=true; return false; }
+  return true;
+ }
+ void uniformsDepth() {
+  glUseProgram(depth);
+  glUniformMatrix4fv(depthLocations.shadowMatrix,1,GL_FALSE,shadowMatrix.m);
+  glUniform3f(depthLocations.actor,0,0,0); glUniform2f(depthLocations.facing,0,0);
+ }
+ // Depth-only twin of issue(): same bindings, depth program, no
+ // textures, no blending. Contact blobs (kind 1) and eggs (kind 9)
+ // do not cast. Posed cached models (kinds 5-8) carry their actor
+ // uniforms so their shadows match their poses.
+ static void issueDepth(void* owner,const VertexStream::Command& c) {
+  if(c.kind==1 || c.kind==9) return;
+  auto& g=*static_cast<GpuScene*>(owner);
+  g.uniformsDepth();
+  if(c.kind>=5&&c.kind<=8) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d);}
+  if(c.kind==0) {
+   glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
+   static constexpr int sizes[6]={3,3,3,1,2,3};
+   static constexpr int offsets[6]={0,3,6,9,10,12};
+   for(GLuint i=0;i<6;i++) glVertexAttribPointer(i,sizes[i],GL_FLOAT,GL_FALSE,sizeof(LitVertex),reinterpret_cast<void*>(c.offset+offsets[i]*sizeof(float)));
+  } else glBindVertexArray(c.kind==2?g.hallVao:g.caches[size_t(c.kind-3)].vao);
+  glDrawArrays(GL_TRIANGLES,0,c.count);
  }
  static void issue(void* owner,const VertexStream::Command& c) {
   auto& g=*static_cast<GpuScene*>(owner);

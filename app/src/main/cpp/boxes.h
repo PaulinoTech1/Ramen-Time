@@ -1,5 +1,7 @@
 #pragma once
+#include <string>
 #include "gameplay/box_instance.h"
+#include "gameplay/shadow_map.h"
 #include "stream.h"
 namespace ramen {
 struct GpuBoxes {
@@ -8,23 +10,49 @@ struct GpuBoxes {
   size_t count{}, culled{};
   GLuint program{}, vao{}, mesh{}, indices{};
   GLint cameraLoc{}, projectionLoc{};
+  // Directional shadow map (Phase 1A): boxes cast via depthProg and
+  // receive via the shadow uniforms. The texture and matrix are
+  // owned by GpuScene; the render hook copies them here per frame.
+  GLuint depthProg{};
+  GLint depthMatrixLoc{-1};
+  GLint shadowMatrixLoc{-1}, shadowMapLoc{-1}, shadowOnLoc{-1};
+  ShadowMatrix shadowMatrix = shadowIdentity();
+  GLuint shadowTex{};
+  bool shadowReady{};
   VertexStream *stream{};
   CameraFrame camera{};
   float aspect = 1, half = 6.4f;
   bool initialize(GLuint (*compile)(GLenum, const char *), VertexStream *source) {
     stream = source;
     count = culled = 0;
-    const char *vs = R"GLSL(#version 300 es
+    shadowReady = false; shadowTex = 0; depthProg = 0;
+    const std::string vs = std::string("#version 300 es\n") + shadowShaderDefines() + R"GLSL(
 layout(location=0) in vec3 corner; layout(location=1) in float shade;
 layout(location=2) in vec3 position; layout(location=3) in vec3 size;
 layout(location=4) in vec3 tint;
-uniform vec4 camera; uniform vec3 projection; out vec3 color;
+uniform vec4 camera; uniform vec3 projection; uniform mat4 shadowMatrix; out vec3 color; out vec4 shadowCoord;
 void main() { vec3 p=position+corner*size;
  gl_Position=vec4((p.x-camera.x)*projection.y,(p.y*camera.z-(p.z-camera.y)*camera.w+projection.x)*projection.z,(-(p.z-camera.y)*camera.z-p.y*camera.w)/20.,1.);
+ shadowCoord=shadowMatrix*vec4(p,1.);
  color=tint*shade; })GLSL";
-    const char *fs = "#version 300 es\nprecision mediump float; in vec3 color; out vec4 pixel; "
-                     "void main(){pixel=vec4(color,1.);}";
-    GLuint v = compile(GL_VERTEX_SHADER, vs), f = compile(GL_FRAGMENT_SHADER, fs);
+    const std::string fs = std::string("#version 300 es\nprecision mediump float;\n") + shadowShaderDefines() + R"GLSL(
+in vec3 color; in vec4 shadowCoord; uniform sampler2D shadowMap; uniform float shadowOn; out vec4 pixel;
+void main() {
+ float shadowFactor=1.;
+ if(shadowOn>.5) {
+  vec3 sc=shadowCoord.xyz/shadowCoord.w*.5+.5;
+  if(all(greaterThanEqual(sc,vec3(0.)))&&all(lessThanEqual(sc,vec3(1.)))) {
+   float o=SHADOW_TEXEL*.5;
+   float lit=0.;
+   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(-o,-o)).r);
+   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(o,-o)).r);
+   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(-o,o)).r);
+   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(o,o)).r);
+   shadowFactor=mix(SHADOW_FLOOR,1.,lit*.25);
+  }
+ }
+ pixel=vec4(color*shadowFactor,1.); })GLSL";
+    GLuint v = compile(GL_VERTEX_SHADER, vs.c_str()), f = compile(GL_FRAGMENT_SHADER, fs.c_str());
     if (!v || !f) {
       if (v)
         glDeleteShader(v);
@@ -47,6 +75,9 @@ void main() { vec3 p=position+corner*size;
     }
     cameraLoc = glGetUniformLocation(program, "camera");
     projectionLoc = glGetUniformLocation(program, "projection");
+    shadowMatrixLoc = glGetUniformLocation(program, "shadowMatrix");
+    shadowMapLoc = glGetUniformLocation(program, "shadowMap");
+    shadowOnLoc = glGetUniformLocation(program, "shadowOn");
     // Four unique vertices per face preserve face-specific shades. 36 byte indices.
     constexpr auto cube = indexedCube();
     const auto &vertices = cube.vertices;
@@ -67,6 +98,39 @@ void main() { vec3 p=position+corner*size;
     for (GLuint a = 2; a < 5; a++) {
       glEnableVertexAttribArray(a);
       glVertexAttribDivisor(a, 1);
+    }
+    // Depth-only program for the shadow map. Failure disables box
+    // shadows only; boxes keep rendering without them.
+    {
+      const char *dvs = "#version 300 es\n"
+                        "layout(location=0) in vec3 corner; layout(location=1) in float shade;\n"
+                        "layout(location=2) in vec3 position; layout(location=3) in vec3 size;\n"
+                        "layout(location=4) in vec3 tint;\n"
+                        "uniform mat4 shadowMatrix;\n"
+                        "void main() { vec3 p=position+corner*size; gl_Position=shadowMatrix*vec4(p,1.); }\n";
+      const char *dfs = "#version 300 es\nprecision mediump float;\nvoid main(){}\n";
+      GLuint v = compile(GL_VERTEX_SHADER, dvs), f = compile(GL_FRAGMENT_SHADER, dfs);
+      if (v && f) {
+        GLuint prog = glCreateProgram();
+        glAttachShader(prog, v);
+        glAttachShader(prog, f);
+        glLinkProgram(prog);
+        glDeleteShader(v);
+        glDeleteShader(f);
+        GLint linked = 0;
+        glGetProgramiv(prog, GL_LINK_STATUS, &linked);
+        if (linked) {
+          depthProg = prog;
+          depthMatrixLoc = glGetUniformLocation(prog, "shadowMatrix");
+        } else {
+          glDeleteProgram(prog);
+        }
+      } else {
+        if (v)
+          glDeleteShader(v);
+        if (f)
+          glDeleteShader(f);
+      }
     }
     return glGetError() == GL_NO_ERROR;
   }
@@ -91,6 +155,33 @@ void main() { vec3 p=position+corner*size;
 
     glUniform4f(g.cameraLoc, g.camera.panX, g.camera.panZ, g.camera.tiltY, g.camera.tiltZ);
     glUniform3f(g.projectionLoc, g.camera.offsetY, 1.f / (g.half * g.aspect), 1.f / g.half);
+    if (g.shadowMatrixLoc >= 0)
+      glUniformMatrix4fv(g.shadowMatrixLoc, 1, GL_FALSE, g.shadowMatrix.m);
+    if (g.shadowMapLoc >= 0) {
+      glActiveTexture(GL_TEXTURE1);
+      glBindTexture(GL_TEXTURE_2D, g.shadowReady ? g.shadowTex : 0);
+      glUniform1i(g.shadowMapLoc, 1);
+      glActiveTexture(GL_TEXTURE0);
+    }
+    if (g.shadowOnLoc >= 0)
+      glUniform1f(g.shadowOnLoc, g.shadowReady ? 1.f : 0.f);
+    glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_BYTE, nullptr, c.count);
+  }
+  // Depth-only twin of issue(): same instanced bindings, depth
+  // program, no textures. Every queued box casts.
+  static void issueDepth(void *owner, const VertexStream::Command &c) {
+    auto &g = *static_cast<GpuBoxes *>(owner);
+    if (!g.depthProg)
+      return;
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glUseProgram(g.depthProg);
+    glBindVertexArray(g.vao);
+    glBindBuffer(GL_ARRAY_BUFFER, g.stream->buffers[g.stream->current]);
+    for (GLuint a = 2; a < 5; a++)
+      glVertexAttribPointer(a, 3, GL_FLOAT, GL_FALSE, sizeof(BoxInstance),
+                            reinterpret_cast<void *>(c.offset + (a - 2) * 3 * sizeof(float)));
+    glUniformMatrix4fv(g.depthMatrixLoc, 1, GL_FALSE, g.shadowMatrix.m);
     glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_BYTE, nullptr, c.count);
   }
   void add(const BoxInstance &b) {
