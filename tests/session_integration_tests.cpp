@@ -6,6 +6,7 @@
 #include <iostream>
 #include <string>
 #include "../gameplay/session.h"
+#include "../gameplay/checkpoint.h"
 #include <memory>
 // C9-2 (G-011): Session is 16680 bytes, and this file declares 76 of
 // them in one main(). That overflows MSVC's default 1 MB stack
@@ -1615,6 +1616,166 @@ int main() {
    s.step(idle(),1);
    collect(s,0,1);
    require(s.world.area==AreaId::Market && s.world.visits[0]==3,"the second retreat lands in the Market again");
+  }
+ }
+ // --- Q-OPEN-EXIT (device finding 2026-11-12): the opening fight exits
+ // to exploration on DEFEAT, by design, not on input. CampaignProgress
+ // observes every present player down, the step tail closes the
+ // counter/story/cat/customer, enters the world, and starts Geno's
+ // guidance; the arena is deliberately NOT reset, so the save holds
+ // the stale record (RTOPEN stage Fight, RTARENA 567 HP Phase I,
+ // RTBOSS zeros, RTWORLD exploring). The stale record must never
+ // re-trigger the fight, resume after a counter visit, or survive a
+ // restore as a live fight; the retry rebuilds a fresh arena.
+ {
+  // Drive a solo session to the opening defeat with the chicken
+  // already damaged to 567 HP, reproducing the device save exactly.
+  const auto defeatOpening=[&](Session& s) {
+   s.opening=MarketOpening::afterOrder();
+   s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(1);
+   s.arena.targetHealth=567;
+   s.arena.players[0].health=0;
+   s.step(idle(),1);
+  };
+  // Acknowledge Geno's greeting (the scene needs 360 ticks before it
+  // accepts the dismiss press) and settle into live exploration. If
+  // the dismiss press opened the counter, dodge out of it (the
+  // counter needs 60 open ticks before dodge closes it).
+  const auto settlePostDefeat=[&](Session& s) {
+   if(s.genoScene.active) {
+    for(int t=0;t<390;t++) s.step(idle(),1);
+    auto go=idle(); go[0].interact=true; s.step(go,1);
+    s.step(idle(),1);
+   }
+   if(s.meal.counterOpen) {
+    s.story.close();
+    for(int t=0;t<65;t++) s.step(idle(),1);
+    auto dg=idle(); dg[0].dodge=true; s.step(dg,1);
+    s.step(idle(),1);
+   }
+   require(s.world.exploring && !s.meal.counterOpen,"the post-defeat session settles into live exploration");
+  };
+  // The defeat handoff itself: exploring, stale arena, Fight stage,
+  // zero boss record, Geno's guidance running.
+  {
+   HEAP_SESSION(s); defeatOpening(s);
+   require(s.progress.result==RunResult::Defeat,"the defeat is observed when the only present player is down");
+   require(!s.progress.openingVictory,"the defeat is not a victory");
+   require(s.world.exploring && s.world.area==AreaId::Market,"the defeat handler enters Market exploration");
+   require(s.arena.targetHealth==567,"the stale arena keeps its 567 HP: the defeat does not reset it");
+   require(s.arena.boss.phase==1,"the stale arena keeps Phase I");
+   require(s.opening.stage==OpeningStage::Fight && s.opening.fightReady(),"the opening stays at the Fight stage");
+   require(s.opening.line==kOpeningLineCount && s.opening.entranceTicks==kOpeningEntranceTicks,"the opening record matches the device save (line 9/9, entrance 240/240)");
+   const auto& golden=s.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
+   require(!golden.discovered && !golden.encountered && !golden.defeated && golden.bestPhase==0,"the boss record stays all zeros after the defeat");
+   require(sealCount(s.bossProgress)==0,"the defeat grants no seals");
+   require(s.genoScene.active && !s.progress.genoGreeted,"Geno's post-defeat guidance starts on the defeat tick");
+   require(!s.meal.counterOpen && !s.story.active && !s.cat.menuOpen && !s.customer.open,"the defeat closes the counter, story, cat menu, and customer chat");
+  }
+  // Soak: 1200 ticks of varied live-exploration input never re-trigger
+  // the fight and never move the stale arena.
+  {
+   HEAP_SESSION(s); defeatOpening(s); settlePostDefeat(s);
+   const auto ticks0=s.arena.ticks;
+   for(int t=0;t<1200;t++) {
+    auto in=idle();
+    switch(t%6) {
+     case 0: in[0].fire=true; break;
+     case 1: in[0].x=1.f; break;
+     case 2: in[0].z=-1.f; break;
+     case 3: in[0].dodge=true; break;
+     case 4: in[0].collect=true; break;
+     default: in[0].guard=true; break;
+    }
+    s.step(in,1);
+    if(t%200==199) {
+     require(s.world.exploring,"exploration survives the input soak");
+     require(s.arena.targetHealth==567 && s.arena.boss.phase==1 && s.arena.ticks==ticks0,"the stale arena is never stepped during the soak");
+     require(s.progress.result==RunResult::Defeat && s.opening.stage==OpeningStage::Fight,"the defeat result and Fight stage survive the soak");
+    }
+   }
+   require(!s.regional.has_value(),"the soak starts no regional fight either");
+  }
+  // Save/restore round trip in the Java restore order: the post-defeat
+  // state restores as exploration with the stale arena, and stepping
+  // continues in exploration without re-triggering the fight.
+  {
+   HEAP_SESSION(s); defeatOpening(s); settlePostDefeat(s);
+   const auto arenaText=saveArenaState(s.arena);
+   const auto openingText=saveOpeningState(s.opening);
+   const auto progressText=saveProgress(s.progress);
+   const auto bossText=saveBossProgress(s.bossProgress);
+   const auto worldText=saveWorld(s.world);
+   HEAP_SESSION(r);
+   require(loadArenaState(arenaText,r.arena),"the stale arena record loads");
+   require(loadOpeningState(openingText,r.opening),"the Fight-stage opening record loads");
+   r.beginProgressRestore();
+   require(loadProgress(progressText,r.progress),"the Defeat progress record loads");
+   require(r.restoreBossProgress(bossText),"the zero boss record restores");
+   require(r.restoreWorldState(worldText),"the exploring world restores after the defeat");
+   require(r.world.exploring && r.world.area==AreaId::Market,"the restored session explores the Market");
+   require(r.arena.targetHealth==567 && r.arena.boss.phase==1,"the restored arena is the stale 567 HP Phase I record");
+   require(r.opening.stage==OpeningStage::Fight && r.progress.result==RunResult::Defeat,"the restored opening and progress match the defeat state");
+   require(sealCount(r.bossProgress)==0,"the restored boss record stays all zeros");
+   const auto ticks0=r.arena.ticks;
+   for(int t=0;t<120;t++) r.step(idle(),1);
+   require(r.world.exploring && r.arena.targetHealth==567 && r.arena.ticks==ticks0,"the restored session steps in exploration without touching the stale arena");
+  }
+  // Counter open/Leave cycle: the counter visit does not resume the
+  // stale arena, the Leave re-enters exploration through the
+  // top-of-step guard (which re-fires Geno's guidance), and
+  // beginExploration stays available after the guidance is answered.
+  {
+   HEAP_SESSION(s); defeatOpening(s); settlePostDefeat(s);
+   const auto ticks0=s.arena.ticks;
+   require(s.openCounter(),"the counter opens after the defeat");
+   s.story.close();
+   require(!s.world.exploring && s.meal.counterOpen,"the counter visit leaves exploration");
+   require(s.arena.targetHealth==567 && s.arena.ticks==ticks0,"opening the counter does not touch the stale arena");
+   for(int t=0;t<65;t++) s.step(idle(),1);
+   auto dg=idle(); dg[0].dodge=true; s.step(dg,1);
+   require(!s.meal.counterOpen,"dodge leaves the counter");
+   s.step(idle(),1);
+   require(s.world.exploring,"the top-of-step guard re-enters exploration after the Leave");
+   require(s.genoScene.active,"the guard re-fires Geno's guidance on the Leave");
+   require(s.arena.targetHealth==567 && s.arena.ticks==ticks0,"the Leave cycle never steps the stale arena");
+   settlePostDefeat(s);
+   require(s.beginExploration(1),"beginExploration stays available after the guidance is answered");
+   require(s.world.exploring && s.arena.targetHealth==567,"beginExploration keeps the stale arena untouched");
+  }
+  // The restore guard rejects the inconsistent combination (exploring
+  // world + live Active fight) and accepts the same world once the
+  // fight has ended.
+  {
+   HEAP_SESSION(s);
+   s.opening=MarketOpening::afterOrder();
+   s.progress.beginRun(RunKind::Opening);
+   s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(1);
+   require(!s.counterAllowed(),"a live fight blocks the counter");
+   HEAP_SESSION(w); exploreIn(w,AreaId::Market,1);
+   const auto exploringText=saveWorld(w.world);
+   require(w.world.exploring,"the donor world is exploring");
+   require(!s.restoreWorldState(exploringText),"the guard rejects an exploring world during a live fight");
+   require(!s.world.exploring,"the rejected restore leaves the world untouched");
+   s.arena.players[0].health=0; s.step(idle(),1);
+   require(s.progress.result==RunResult::Defeat,"the defeat ends the fight");
+   settlePostDefeat(s);
+   require(s.restoreWorldState(exploringText),"the guard accepts an exploring world after the defeat");
+   require(s.world.exploring && saveWorld(s.world)==exploringText,"the accepted restore holds the donor world");
+  }
+  // The retry rebuilds a fresh arena and steps it; the stale record
+  // is gone, not resumed.
+  {
+   HEAP_SESSION(s); defeatOpening(s); settlePostDefeat(s);
+   require(s.openCounter(),"the counter opens for the retry");
+   s.startHungryFight(1);
+   require(s.arena.targetHealth==600 && s.arena.boss.phase==1,"the retry rebuilds a fresh 600 HP Phase I arena");
+   require(s.progress.result==RunResult::Active,"the retry re-arms the run");
+   require(!s.world.exploring && !s.meal.counterOpen,"the retry returns to the fight, not the counter");
+   require(s.opening.stage==OpeningStage::Fight,"the retry keeps the opening at the fight stage");
+   const auto t0=s.arena.ticks; s.step(idle(),1);
+   require(s.arena.ticks==t0+1,"the fresh arena steps on the next tick");
+   require(s.progress.result==RunResult::Active,"one idle tick does not end the fresh fight");
   }
  }
  std::cout<<"session_integration checks="<<checks<<" PASS\n"; return 0;

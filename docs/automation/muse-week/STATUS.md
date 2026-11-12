@@ -151,3 +151,23 @@ See BLOCKERS.md.
 
 ## 2026-11-12 ~10:01 EST — Third refusal: USB update also refused; route treated as closed
 - The full update over Boss's own USB connection (stage + build + install + verify) was REFUSED at 10:01 EST. Three refusals in one day (09:51 full, 09:57 build-only, 10:01 USB full). The USB change did not clear it. Route treated as closed; do not keep re-trying. Remaining path is Boss's hand in Android Studio on the work PC (his named path). Pieces on the PC: tree archive, keystore, staged copy with overrides, his pixel-pc-build.md notes.
+
+## 2026-11-12 ~10:39 EST — C9-1/C9-2/A9-5 pushed as ee0be4a8; M-008 published to Grok
+- Boss decision 10:02 EST (tapped): add a safe return from Canal and Common. Mechanism: Collect (Square / PICK UP EGGS) while exploring outside the Market retreats the party to the Market. Predicate 19/20 conditions pinned (fortuneBlocking structure-only). No guard/trigger/gate changes, no save-format change, zero Java/native changes. Gate verified by Muse from the log: 170/170, checksum 3422, 0 Terminated. Push verified on GitHub (ee0be4a8, parent 4698be0e, 11 paths).
+- C9-2: HEAP_SESSION macro, all 76 stack Sessions heap-allocated. MSVC re-run owed from Grok. A9-5 fixed (GoldenChicken -> Market). A9-3 comments corrected. A9-4 NO defect (table IS in BossId order; Grok misread the enum; pinning test added). A9-1 deferred, needs Boss's decision.
+- M-008 published to the shared folder 10:42 EST (verified MUSE-WRITE-OK + header). Asks: Grok re-challenge of the retreat + MSVC gate re-run at ee0be4a8 + A9-4 confirmation.
+
+## 2026-11-12 ~11:47 EST — Fourth refusal: USB update refused again; power outage noted
+- The full update over USB (USB debugging on, Boss present, sshd restored after a power outage) was REFUSED at 11:47 EST. Four refusals in one day. Route stays closed; do not keep re-trying. Remaining path is Boss's hand in Android Studio (steps file current at ee0be4a8, archive on the PC).
+- Power outage 2026-11-12 late morning: work PC rebooted; sshd was Stopped afterward (the Automatic setting from the morning did not bring it back on its own, or did not stick). Boss restored it. SSH + USB adb + archive all verified 11:46 EST before the delegation.
+
+## 2026-11-12 ~12:21 EST — RT_2 replacement verified on the Pixel (Boss's Studio build)
+- RT_2 is v0.1.21 (versionCode 21), fresh install 2026-11-12 12:00:01 (firstInstallTime == lastUpdateTime; replacement confirmed, old save wiped). Runs: paused in the Market opening on a fresh save (screenshot rt2-newbuild-lobby-2026-11-12.png; Boss actively playing, no input driven).
+- SIGNER FORKED: new build signed with debug key SHA-256 8f69835b...9604 (apksigner), NOT the work-PC RT_2 key (baea7edf...1921a9a). Presumed to be Boss's dalex debug keystore; verify. All future RT_2 updates must use THIS key; the work-PC key can never update this install.
+- CONTENT: Nov 11 work IS in the build (native lib has guard prompt "Defeat the Chashu Emperor" + G6 "AT GATE - Cross to travel"). The C9-1 retreat is NOT in the build (zero retreat symbols in an unstripped .so with 4417 symbols) + versionCode 21 vs main's 20: Boss built from a 4698be0e-era tree with his own version bump, not ee0be4a8. Next build needs the ee0be4a8 tree + the 8f69835b key for an in-place update.
+- Original app untouched: com.ramentime.controllers v0.1.26, last update 2026-11-10.
+
+## 2026-11-12 ~12:33 EST — Boss reports Pixel up to date + renamed RT_2; PS5Killer direction confirmed
+- Boss rebuilt with the label override (unverified by Muse): Pixel is up to date and the app shows as RT_2. Presumed ee0be4a8 tree + 8f69835b key; verify on the next device check.
+- Boss directive: continue working on the game as before, PC-side work on the PS5Killer. Consolidation stands; work PC is recovery-only.
+- Q-OPEN-EXIT + Q-EXPLORE-BAR investigations delegated (VM code work, one worker, sequential). PS5Killer build blocked on the 8f69835b key moving PC-to-PC by Boss's hand (the build requires a keystore; PS5Killer does not have the current RT_2 key).
