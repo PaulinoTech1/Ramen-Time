@@ -602,6 +602,29 @@ int main() {
    const ShadowFit base = shadowFit(gameplayCameraFrame(), 2.22f, 6.4f, kShadowMapSize);
    require(moved.left != base.left || moved.bottom != base.bottom, "shadow: a large pan moves the frustum");
   }
+  // Static-point UV pin (Grok G-021): snapping the bounds alone let a
+  // fixed world point's shadow UV crawl 1.51 texels over this sweep,
+  // because the view matrix tracks the pan continuously. With the
+  // light-space translation snapped, the UV of a fixed point is
+  // bit-stable between whole-texel steps: consecutive texel-coordinate
+  // changes are either ~0 (stable) or a discrete jump, never a drift.
+  {
+   float prevU = 0.0f, prevV = 0.0f;
+   for(int step = 0; step <= 40; step++) {
+    CameraFrame frame = gameplayCameraFrame();
+    frame.panX += static_cast<float>(step) * 0.002f;
+    const ShadowFit fit = shadowFit(frame, 2.22f, 6.4f, kShadowMapSize);
+    require(fit.valid, "shadow: UV-pin fit is valid");
+    const ShadowVec3 ndc = shadowTransformPoint(fit.matrix, ShadowVec3{0.0f, 0.0f, 0.0f});
+    const float u = (ndc.x * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+    const float v = (ndc.y * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+    if(step > 0) {
+     const float du = std::fabs(u - prevU), dv = std::fabs(v - prevV);
+     require((du < 0.001f || du > 0.25f) && (dv < 0.001f || dv > 0.25f), "shadow: static-point UV moves only in whole-texel steps, never drifts");
+    }
+    prevU = u; prevV = v;
+   }
+  }
   // Cinematic extremes stay finite; invalid inputs are rejected.
   {
    CameraFrame cine = gameplayCameraFrame();

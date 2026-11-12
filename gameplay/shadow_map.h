@@ -134,9 +134,14 @@ struct ShadowFit {
 // frame/aspect/halfHeight are the live projection (the same values the
 // color pass uses). The world box is the visible band of the oblique
 // projection plus a margin for off-screen casters, clamped to the world
-// box so extreme cinematic tilts cannot explode the frustum. The ortho
-// bounds snap to the texel grid so small camera moves keep the same XY
-// bounds (no shimmer); only the depth translation moves smoothly.
+// box so extreme cinematic tilts cannot explode the frustum. The
+// light-space translation snaps to the texel grid and the ortho
+// bounds snap outward from the shifted fitted box, so small camera
+// moves keep the same world-to-texel mapping (no shimmer) and the
+// frustum moves in whole-texel steps. Snapping the bounds alone
+// does not stabilize the mapping: the view matrix tracks the pan
+// continuously (Grok G-021). Only the depth translation moves
+// smoothly.
 // Invalid inputs return valid=false.
 inline ShadowFit shadowFit(const CameraFrame& frame, float aspect, float halfHeight, int mapSize) {
  ShadowFit fit{};
@@ -159,7 +164,7 @@ inline ShadowFit shadowFit(const CameraFrame& frame, float aspect, float halfHei
  const ShadowVec3 lightDir = shadowNormalize(ShadowVec3{kShadowSunDir[0], kShadowSunDir[1], kShadowSunDir[2]});
  const float dist = shadowLength(extent) + margin;
  const ShadowVec3 eye = shadowAdd(center, shadowScale(lightDir, dist));
- const ShadowMatrix view = shadowLookAt(eye, center, ShadowVec3{0.0f, 1.0f, 0.0f});
+ ShadowMatrix view = shadowLookAt(eye, center, ShadowVec3{0.0f, 1.0f, 0.0f});
  float minX = 0.0f, maxX = 0.0f, minY = 0.0f, maxY = 0.0f, minD = 0.0f, maxD = 0.0f;
  bool first = true;
  for(int i = 0; i < 8; i++) {
@@ -179,13 +184,23 @@ inline ShadowFit shadowFit(const CameraFrame& frame, float aspect, float halfHei
  const float nearPlane = std::max(0.01f, minD - margin);
  const float farPlane = maxD + margin;
  if(!(farPlane > nearPlane)) return fit;
- // Snap the frustum position to the texel grid: min bounds snap down,
- // max bounds snap up, so the snapped box always contains the fitted
- // box and small camera moves keep the same XY bounds (no shimmer).
- // Only the depth translation moves smoothly, which cannot shimmer.
+ // Snap the light-space translation to the texel grid (Grok G-021):
+ // quantizing the view matrix translation keeps a fixed world
+ // point's shadow UV bit-stable between whole-texel steps. Snapping
+ // the ortho bounds alone cannot do this: the unsnapped view matrix
+ // tracks the pan continuously, so the UV crawls even while the
+ // bounds sit still. The fitted box shifts by the same delta, and
+ // the bounds snap outward from the shifted box, so the snapped
+ // frustum still covers the fitted corners and the bounds stay
+ // texel-aligned.
  const float texelX = (maxX - minX) / static_cast<float>(mapSize);
  const float texelY = (maxY - minY) / static_cast<float>(mapSize);
  if(!(texelX > 0.0f) || !(texelY > 0.0f)) return fit;
+ const float snapX = std::round(view.m[12] / texelX) * texelX - view.m[12];
+ const float snapY = std::round(view.m[13] / texelY) * texelY - view.m[13];
+ view.m[12] += snapX;
+ view.m[13] += snapY;
+ minX += snapX; maxX += snapX; minY += snapY; maxY += snapY;
  const float left = std::floor(minX / texelX) * texelX;
  const float bottom = std::floor(minY / texelY) * texelY;
  fit.left = left; fit.right = std::ceil(maxX / texelX) * texelX;

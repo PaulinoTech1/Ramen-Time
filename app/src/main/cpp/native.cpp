@@ -911,11 +911,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   // state is read or written beyond sampling targetHealth/ticks. The
   // tracker resyncs without flashing on increases (phase transitions
   // reset targetHealth upward), tick rewinds (a new fight), and tick
-  // jumps over 120 (restore/re-entry). Burn damage pulses the flash
-  // every 30 ticks while active: damage-over-time feedback.
+  // jumps over 120 (restore/re-entry). A resync also clears any
+  // in-flight flash window, so a phase refill or a same-process
+  // restore cannot inherit a leftover flash (Grok G-023). Burn damage
+  // pulses the flash every 30 ticks while active: damage-over-time
+  // feedback.
   static int prevDrawnHealth=-1; static decltype(arena.ticks) prevDrawnTick=0, hitTick=0; static bool haveHit=false;
   const auto nowTick=arena.ticks;
-  if(prevDrawnHealth<0 || nowTick<prevDrawnTick || nowTick-prevDrawnTick>120 || arena.targetHealth>prevDrawnHealth) prevDrawnHealth=arena.targetHealth;
+  if(prevDrawnHealth<0 || nowTick<prevDrawnTick || nowTick-prevDrawnTick>120 || arena.targetHealth>prevDrawnHealth) { prevDrawnHealth=arena.targetHealth; haveHit=false; hitTick=nowTick; }
   else if(arena.targetHealth<prevDrawnHealth) { hitTick=nowTick; haveHit=true; prevDrawnHealth=arena.targetHealth; }
   prevDrawnTick=nowTick;
   float hitFlash=0.f;
@@ -972,9 +975,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    else if(boss.blackHoleActive) { box(boss.blackHoleX,.05f,boss.blackHoleZ,3.f,.02f,3.f,.02f,.02f,.05f); ring(boss.blackHoleX,boss.blackHoleZ,3,.12f,.05f,.2f); }
   }
   if(boss.attack==ramen::BossAttack::Feint && boss.state==ramen::BossState::Telegraph) for(int i=0;i<2;i++) box(boss.feintX[i],.4f,boss.feintZ[i],.5f,.5f,.5f,.08f,.02f,.1f);
-  if(boss.attack==ramen::BossAttack::EmberRing && boss.state==ramen::BossState::Telegraph) { // ring markers at the four plant spots (cardinal points, radius 2.0); the hazards themselves draw below once planted
-   ring(boss.x+2.f,boss.z,1.2f,.9f,.3f,.05f); ring(boss.x-2.f,boss.z,1.2f,.9f,.3f,.05f);
-   ring(boss.x,boss.z+2.f,1.2f,.9f,.3f,.05f); ring(boss.x,boss.z-2.f,1.2f,.9f,.3f,.05f);
+  if(boss.attack==ramen::BossAttack::EmberRing && boss.state==ramen::BossState::Telegraph) { // ring markers at the four plant spots (cardinal points, radius 2.0), clamped to the arena bounds exactly like the plant itself (Grok G-026 L-3); the hazards themselves draw below once planted
+   for(int h=0;h<4;h++) {
+    const float mx=std::clamp(boss.x+(h==0?2.f:h==1?-2.f:0.f),ramen::GoldenChicken::kMinX,ramen::GoldenChicken::kMaxX);
+    const float mz=std::clamp(boss.z+(h==2?2.f:h==3?-2.f:0.f),ramen::GoldenChicken::kMinZ,ramen::GoldenChicken::kMaxZ);
+    ring(mx,mz,1.2f,.9f,.3f,.05f);
+   }
   }
   if(boss.attack==ramen::BossAttack::TripleVolley && boss.state==ramen::BossState::Telegraph) { // fixed fan guides: center plus/minus 25 degrees, Electric colors (Phase 1)
    const float base=std::atan2(boss.directionZ,boss.directionX);

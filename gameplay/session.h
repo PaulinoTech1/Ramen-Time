@@ -260,17 +260,27 @@ struct Session {
   // Per-player judging: a player who failed the mash is sucked into the
   // void (downed, 0 HP). A disconnect-timeout failure is non-lethal for
   // everyone, and a disconnected player is never punished (the QTE
-  // contract). Successful players take nothing; the well keeps pulling
-  // for its remaining duration once the freeze lifts.
+  // contract). H-2 (Grok G-026): a player who disconnected at any point
+  // during the prompt is never downed either, even if they reconnected
+  // before the deadline: everDisconnected is sticky for the prompt,
+  // while the current disconnected flag forgets the suspension on
+  // reconnect and would leave only the unfair leftover window.
+  // Successful players take nothing; the well keeps pulling for its
+  // remaining duration once the freeze lifts.
   if(!cinematic.disconnectTimeout) {
    for(unsigned i=0;i<4;i++) {
-    if((presence&(1u<<i))==0 || cinematic.results[i].disconnected) continue;
+    if((presence&(1u<<i))==0 || cinematic.results[i].disconnected || cinematic.everDisconnected[i]) continue;
     if(cinematic.everFailed[i] && arena.players[i].health>0) {
      auto& p=arena.players[i];
      p.health=0; p.events|=32; arena.cancelActions(static_cast<int>(i));
     }
    }
   }
+  // M-3 (Grok G-026): set the close-QTE cooldown at resolution, so
+  // survivors are not dragged into a back-to-back proximity QTE the
+  // moment the freeze lifts. Neither the trigger nor the outcome wrote
+  // it before; the restore path already sets 300 the same way.
+  closeQteCooldown=300;
   cinematicDef=nullptr; cinematic.reset();
  }
  // Menacing boss cluck (Boss 2026-11-12): a procedural cluck cue on idle
@@ -968,7 +978,21 @@ struct Session {
  // inside the stage that triggered it. The entrance's SKIP ARRIVAL is
  // deferred, not lost: it sets entranceTicks to 239 and the entrance
  // ends on the first step after the QTE resolves.
- void stepCinematic(const std::array<Input,4>& in,unsigned presence) { if(cinematicDef!=nullptr) cinematic.step(in,presence); }
+ void stepCinematic(const std::array<Input,4>& in,unsigned presence) {
+  if(cinematicDef==nullptr) return;
+  // M-1 (Grok G-025/G-026): a downed AND disconnected player is not a
+  // playable target. They cannot respond and the outcome is moot (0 HP),
+  // but presence-only targeting suspends the shared deadline on them
+  // for the full 600-tick timeout and hands the group a non-lethal free
+  // pass. Filter them from the mask the QTE sees. Living disconnected
+  // players still suspend (the fairness promise); downed connected
+  // players can still press buttons and still resolve. Health cannot
+  // change during a cinematic (the arena is frozen), so the filter is
+  // stable within a prompt except for connection flaps.
+  unsigned effective=presence&15u;
+  for(unsigned i=0;i<4;i++) if((effective&(1u<<i)) && !in[i].connected && arena.players[i].health<=0) effective&=~(1u<<i);
+  cinematic.step(in,effective);
+ }
  // The Fourth Egg outcome, applied exactly once when the opening fight
  // begins. Each present player resolves independently: success takes no
  // damage, failure takes 20 (substantial but never lethal: the tutorial

@@ -115,6 +115,55 @@ int main(){
  require(!dropped.cinematicActive() && dropped.cinematicDef==nullptr && !dropped.blackHoleQteFired && dropped.bossCluckCountdown==360 && dropped.closeQteCooldown==300,"restore drops the mash QTE and re-arms the trigger and the cluck countdown");
  dropped.step(live(1),1);
  require(dropped.cinematicDef==&Session::blackHoleQteDef(),"the well re-fires the QTE after a restore");
+ // --- Grok G-025/G-026 mash fixes: H-2 late reconnect, M-1 downed
+ // disconnected target, M-3 close-QTE cooldown, L-1 ResultAnimation
+ // joiner. H-1 (lethal for every present player) is Boss-decided and
+ // unchanged by these fixes. ---
+ // H-2: drop at 5 ticks remaining, reconnect late, finish the window
+ // without mashing: the player is NOT downed. The leftover window is
+ // not a fair chance, and the qte.h contract says a dropped controller
+ // never kills. The 200-tick bound separates this path from the
+ // 600-tick disconnect timeout (which would not consume in time).
+ Session late;armWell(late,1);late.step(live(1),1);awaitPrompt(late,1);
+ for(int t=0;t<85;t++)late.step(live(1),1);
+ require(late.cinematic.ticksInPrompt==85,"the deadline runs 85 ticks before the drop");
+ auto lateDisc=live(1);lateDisc[0].connected=false;
+ for(int t=0;t<10;t++)late.step(lateDisc,1);
+ require(late.cinematic.ticksInPrompt==85,"the deadline suspends while disconnected");
+ require(late.cinematic.everDisconnected[0],"the prompt records the disconnect");
+ for(int t=0;t<200 && late.cinematicDef;t++)late.step(live(1),1);
+ require(late.cinematicDef==nullptr && late.arena.players[0].health==100,"a late reconnect is not downed for the missed window");
+ // M-1: a downed disconnected player must not hold the prompt hostage.
+ // P1 is at 0 HP with the controller off; P0 is living and silent. The
+ // prompt must resolve on the normal deadline (no 600-tick suspend),
+ // and P0 must still be judged (no free pass for the group).
+ Session hostage;armWell(hostage,3);hostage.arena.players[1].health=0;
+ hostage.step(live(3),3);
+ require(hostage.cinematicDef==&Session::blackHoleQteDef(),"the mash still starts with a living player present");
+ auto hostageIn=live(3);hostageIn[1].connected=false;
+ for(int t=0;t<400 && hostage.cinematicDef;t++)hostage.step(hostageIn,3);
+ require(hostage.cinematicDef==nullptr,"a downed disconnected player does not hold the prompt for the 600-tick timeout");
+ require(hostage.arena.players[0].health==0,"the living silent player is still downed: no free pass");
+ require(hostage.arena.players[1].health==0,"the already-downed player stays downed");
+ // M-3: resolving the mash sets the close-QTE cooldown, so survivors
+ // are not dragged into a back-to-back proximity QTE when the freeze
+ // lifts. The cooldown starts at 0 here so the assertion is load
+ // bearing: without the fix it would still be 0 after the mash.
+ Session cool;armWell(cool,1);cool.closeQteCooldown=0;
+ cool.step(live(1),1);awaitPrompt(cool,1);mash(cool,12,1,0);runOut(cool,1);
+ require(cool.closeQteCooldown==300,"resolving the mash sets the close-QTE cooldown");
+ for(int t=0;t<30;t++)cool.step(live(1),1);
+ require(cool.cinematicDef==nullptr,"no back-to-back close QTE inside the cooldown window");
+ // L-1: a player who joins during ResultAnimation was never prompted
+ // and must not be downed. P0 mashes out; P1's presence bit appears
+ // only after the prompt resolves.
+ Session joiner;armWell(joiner,1);
+ joiner.step(live(1),1);awaitPrompt(joiner,1);mash(joiner,12,1,0);
+ require(joiner.cinematic.state==QteState::ResultAnimation,"the prompt resolved before the join");
+ for(int t=0;t<5;t++)joiner.step(live(3),3);
+ for(int t=0;t<400 && joiner.cinematicDef;t++)joiner.step(live(3),3);
+ require(joiner.cinematicDef==nullptr && joiner.arena.players[0].health==100,"the masher escapes");
+ require(joiner.arena.players[1].health==100,"the mid-QTE joiner is not downed without a prompt");
  // --- Menacing cluck: idle windows only, never telegraphs, execution,
  // or a cinematic freeze. The 65536 bit is sound-only; bit 64 stays
  // the Cluck-attack damage haptic and must never fire here. ---

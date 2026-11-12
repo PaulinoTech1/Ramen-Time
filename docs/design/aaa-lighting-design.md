@@ -62,10 +62,14 @@ the fragment shader.
 - Frustum fit: the world-space box visible through the oblique
   projection (from `CameraFrame`, aspect, and half-height, plus a
   margin for off-screen casters) is transformed into light space;
-  the ortho bounds are the min/max of the 8 corners, snapped to the
-  texel grid so a panning camera keeps the same XY frustum bounds
-  and the shadows do not shimmer (only the depth translation moves
-  smoothly, which cannot shimmer). The fit math lives in `gameplay/shadow_map.h` (no GL includes) and is
+  the light-space translation snaps to the texel grid and the ortho
+  bounds snap outward from the shifted fitted box, so a panning
+  camera keeps the same world-to-texel mapping and the shadows do
+  not shimmer (the frustum moves in whole-texel steps; only the
+  depth translation moves smoothly). Snapping the bounds alone does
+  not stabilize the mapping: the view matrix tracks the pan
+  continuously (Grok G-021, fixed with a static-point UV pin test).
+  The fit math lives in `gameplay/shadow_map.h` (no GL includes) and is
   pinned by host tests. The light direction is the shader's existing
   sun direction, owned by the same header as `kShadowSunDir`, so the
   shadow frustum and the lighting band can never disagree.
@@ -116,12 +120,15 @@ the fragment shader.
   compare-mode filtering varies by driver and is avoided. 4 taps
   soften the edge without the cost of 9 or 16.
 - Bias base 0.0015, slope 0.0035 (in post-projection depth units).
-  Base is about 2 depth steps at 16-bit precision over the fitted
-  range: enough to kill acne on facing surfaces, small enough to
-  avoid visible peter-panning. Slope adds up to 0.0035 on surfaces
-  facing away from the sun, where acne is worst. Both are tunable
-  from the header; the verification checklist covers acne and
-  peter-panning explicitly.
+  Base is about 98 depth steps at 16-bit precision (0.0015 x 65535
+  = 98.3), about 6.5 cm of world bias over the fitted 43.46-unit
+  near/far span, plus slope up to about 15 cm on glancing faces
+  (corrected per Grok G-021; the earlier "2 depth steps" reasoning
+  was wrong): enough to kill acne on facing surfaces, small enough
+  to avoid visible peter-panning. Slope adds up to 0.0035 on
+  surfaces facing away from the sun, where acne is worst. Both are
+  tunable from the header; the verification checklist covers acne
+  and peter-panning explicitly.
 - Shadow floor 0.2. Shadowed fragments keep 20% of direct light.
   Pure black sun shadows read as a rendering bug on a stylized
   game; the floor reads as bounce light and keeps telegraphs and
@@ -159,12 +166,17 @@ the fragment shader.
   one warm-up frame in `initialize()` runs before any shadow pass
   and samples nothing (shadows off until ready).
 - Known limitation, documented not hidden: if the stream drains
-  mid-frame (command or staging overflow, 2048 commands or 4 MB),
-  the drained commands are issued to the color target immediately
-  and are absent from that frame's shadow map. Those casters render
-  lit with no cast shadow for that frame. The headroom is about 20x
-  typical frames, so this is pathological, not routine. A future
-  step can depth-issue at drain time; it is not needed for 1A.
+  mid-frame, the drained commands are issued to the color target
+  immediately and are absent from that frame's shadow map. Those
+  casters render lit with no cast shadow for that frame. Three
+  drain paths exist: command/staging overflow (2048 commands or
+  4 MB, about 20x headroom over typical frames, so pathological),
+  plus two explicit drains that are more plausible in practice
+  (Grok G-021): `GpuScene::cached` drains when a cache slot is
+  rebuilt after being queued this frame, and `scatter` drains when
+  egg progress changes after being queued. A future step can
+  depth-issue at drain time to close all three; it is not needed
+  for 1A. Watch `stream_drains` on device.
 
 ### 3.4 Interactions checked
 
@@ -322,7 +334,12 @@ the fragment shader.
 
 Shadows are IMPLEMENTED_UNVERIFIED until every item below passes.
 Check against a build at or after the 1A push; earlier builds have
-no shadow map and the checklist does not apply.
+no shadow map and the checklist does not apply. Shader syntax was
+validated by glslangValidator 14.3.0 (12/12 variants, GLSL ES 300)
+on the PS5Killer emulator tree per Grok G-021; that narrows but
+does not close device verification (drivers can differ), and the
+depth-only FBO GL_NONE fix plus the translation snap landed after
+that validation, so the checklist still gates the device sign-off.
 
 1. Market exploration, daytime: characters, stalls, and the hall
    cast soft directional shadows on the floor; shadows point away

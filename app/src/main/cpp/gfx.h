@@ -378,6 +378,14 @@ void main() {
   glGenFramebuffers(1,&shadowFbo);
   glBindFramebuffer(GL_FRAMEBUFFER,shadowFbo);
   glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,shadowTex,0);
+  // Depth-only FBO (Grok G-021): a spec-correct ES 3.0 driver defaults
+  // the draw/read buffer to COLOR_ATTACHMENT0, which would fail the
+  // completeness check below and latch shadows off forever on strict
+  // drivers. GL_NONE declares there is no color buffer to draw or read.
+  // The state belongs to this FBO; the restored binding is unaffected.
+  const GLenum noColor=GL_NONE;
+  glDrawBuffers(1,&noColor);
+  glReadBuffer(GL_NONE);
   const bool ok=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE && glGetError()==GL_NO_ERROR;
   glBindFramebuffer(GL_FRAMEBUFFER,bound);
   if(!ok) { glDeleteFramebuffers(1,&shadowFbo); shadowFbo=0; glDeleteTextures(1,&shadowTex); shadowTex=0; shadowFailed=true; return false; }

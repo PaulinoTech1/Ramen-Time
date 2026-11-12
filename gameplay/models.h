@@ -202,8 +202,9 @@ inline Model buildChickenModel(const GoldenChicken& boss,int targetHealth,int ti
  auto place=[&](const Mesh& mesh,float lx,float y,float lz,float r,float g,float b,float rough,float metal,int slot) {
   m.parts.push_back(ModelPart{transformMesh(mesh,x+lx*c+lz*s,y,z-lx*s+lz*c,yaw),r,g,b,rough,metal,slot});
  };
- // Flash mixes a part colour toward white; the eyes, flames, stars, and
- // health bar keep their colours so the flash reads against them.
+ // Flash mixes a part colour toward white; the eyes, flames, stars,
+ // enrage hackle, and health bar keep their colours so the flash reads
+ // against them.
  auto flash=[&](float v) { return std::min(1.f,v+hitFlash*(1.f-v)*.8f); };
  float r,g,bl; chickenBodyColor(boss,r,g,bl);
  float hr,hg,hb; chickenHeadColor(boss,hr,hg,hb);
