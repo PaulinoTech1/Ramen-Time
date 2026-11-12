@@ -111,6 +111,7 @@ inline AreaId bossMapArea(BossId id) {
   case BossId::ArchivistChick: return AreaId::KelleySquare;
   case BossId::BrothBroker: return AreaId::Market;
   case BossId::LanternFowl: return AreaId::PortlandStreet;
+  case BossId::GoldenChicken: return AreaId::Market;
   case BossId::ChashuEmperor: return AreaId::KelleySquare;
   case BossId::TonkotsuTitan: return AreaId::Canal;
   case BossId::TruffleTyrant: return AreaId::WorcesterCommon;
@@ -157,7 +158,10 @@ inline bool bossSpotPosition(BossId id,float& x,float& z) {
 // has two guards). Sides use the gateSide codes: -1 west, +1 east,
 // -2 south, +2 north. The entries are the boss/gate circle overlaps
 // (trigger radius 2 + gate radius 1, so overlap iff the centres are
-// under 3.0 apart), verified against bossSpotPosition and kAreas; the
+// 3.0 or less apart: the triggers are inclusive, so discs touching at
+// exactly 3.0 overlap too. No pair sits on the boundary (closest in
+// 2.50, closest out 3.10), so the strict test comparison agrees),
+// verified against bossSpotPosition and kAreas; the
 // world tests recompute every overlap from those same constants and
 // assert this table matches exactly, so the table cannot drift from the
 // triggers. The two near-misses are deliberately absent: the Archivist

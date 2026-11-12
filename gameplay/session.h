@@ -1059,6 +1059,11 @@ struct Session {
  // at the counter, so it does not reopen on the very next frame. Cleared
  // when the player leaves the counter; returning to the counter reopens it.
  bool pressureChallengeClosedAtCounter{};
+ // C9-1: set by a retreat, cleared when no Collect is held in
+ // exploration. While set, Collect in the Market does not open the
+ // counter, so a held Collect cannot retreat and open the counter
+ // on one press. Transient, never saved.
+ bool retreatNeedsCollectRelease{};
  // MAKE WORCESTER PLAYABLE Phase 1: the cooking modal, opened from the
  // counter's Cook action. The modal consumes the frame like the Bowl
  // Builder and the pressure challenge; its persistent state is the
@@ -1496,6 +1501,28 @@ struct Session {
   storySync(quests,story.visits,StoryTrigger::Counter);
   storyObserveRain(quests,story.visits,weather.raining());
  } return true; }
+ // C9-1 safe return (Boss decision 2026-11-12): the party walks back
+ // to the Worcester Public Market from any outdoor area. The escape
+ // valve for pockets whose every street gate is guarded (Canal and
+ // Worcester Common with zero defeats): the gates stay guarded and
+ // the counter stays Market-only; this is neither a gate crossing
+ // nor a counter visit, so it grants no tasting, no Solo Bowl day,
+ // no seals, and no XP. Availability mirrors beginExploration's
+ // modal list: exploring, outside the Market, no fight, no modal,
+ // not in an interior (Technocopia, Miss Ramen, Betty's). On any
+ // refusal nothing changes. On success the party arrives at the
+ // Market spawn in exploration, and the Collect release guard is
+ // set so a held Collect does not open the counter on arrival.
+ // No save-format change: the arrival is ordinary RTWORLD state.
+ bool retreatToMarket(unsigned presence) {
+  if(!world.exploring || world.area==AreaId::Market || world.inTechnocopia() || missInterior.active || missInterior.ordering || bettysInterior.active) return false;
+  if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
+  if(!world.retreatToMarket(presence)) return false;
+  retreatNeedsCollectRelease=true;
+  ambientText="The party returns to the Worcester Public Market.";
+  ambientTextTicks=240;
+  return true;
+ }
  // Quest rewards for the Bowl Builder: completing a story quest grants the
  // bowls, techniques, and ingredients its data promises, to all four
  // players (matching the soy grant, which goes to every player). The mapping
@@ -2381,9 +2408,21 @@ struct Session {
      world.requireRelease(); return;
     }
    }
-   bool counter=false; for(unsigned i=0;i<4;i++) if(world.area==AreaId::Market && (presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) counter=true;
-   if(counter) openCounter();
-   else {
+   // C9-1 safe return: Collect (Square) while exploring outside the
+   // Market returns the party to the Market; in the Market it opens
+   // the counter, as before. A retreat consumes the frame like a
+   // handled interaction, so the arrival tick does not also walk or
+   // travel. A refused retreat consumes nothing: walking continues.
+   // The release guard is cleared on the first tick no Collect is
+   // held, so a fresh press after a retreat opens the counter.
+   bool collectDown=false; for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) collectDown=true;
+   if(!collectDown) retreatNeedsCollectRelease=false;
+   bool counter=false,retreat=false;
+   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
+   bool consumed=false;
+   if(counter && !retreatNeedsCollectRelease) { openCounter(); consumed=true; }
+   else if(retreat) consumed=retreatToMarket(presence);
+   if(!consumed) {
     // Day 3 G5: street-gate travel is the only area change world.step()
     // can make — the Technocopia entries run in the routing loop above
     // and return before this line, each with its own ambient line — so an

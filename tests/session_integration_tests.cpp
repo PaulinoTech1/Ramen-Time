@@ -6,6 +6,15 @@
 #include <iostream>
 #include <string>
 #include "../gameplay/session.h"
+#include <memory>
+// C9-2 (G-011): Session is 16680 bytes, and this file declares 76 of
+// them in one main(). That overflows MSVC's default 1 MB stack
+// (0xC00000FD); the same binary with an 8 MB stack passes. Heap-
+// allocate every test Session behind a reference: use sites read
+// unchanged, destruction still runs at scope end, and no test
+// semantics change. The in-game Session is a global, so this was
+// never a gameplay crash.
+#define HEAP_SESSION(name) std::unique_ptr<Session> name##__heap=std::make_unique<Session>(); Session& name=*name##__heap
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
@@ -30,7 +39,7 @@ static void defeat(Session& s,BossId id) {
 int main() {
  // --- The world clock advances with gameplay ---
  {
-  Session s; const int d0=s.clock.day,m0=s.clock.minuteOfDay;
+  HEAP_SESSION(s); const int d0=s.clock.day,m0=s.clock.minuteOfDay;
   auto in=idle();
   for(int i=0;i<60;i++) s.step(in,15);
   require(s.clock.minuteOfDay==m0+1 && s.clock.day==d0,"the clock advances one in-game minute per 60 ticks");
@@ -38,7 +47,7 @@ int main() {
  }
  // --- NPC schedules follow the clock and the area ---
  {
-  Session s; exploreIn(s,AreaId::Market);
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market);
   auto in=idle();
   s.step(in,15); // 08:00, Market
   require(s.npcs.present(NpcId::KindEmployee),"Mara is present at 08:00 at the Market");
@@ -55,7 +64,7 @@ int main() {
  }
  // --- The Stuggle Brother steps and VIBE CHECKs in Kelley Square ---
  {
-  Session s; exploreIn(s,AreaId::KelleySquare);
+  HEAP_SESSION(s); exploreIn(s,AreaId::KelleySquare);
   // Set the clock to the afternoon (12:00) so he is on schedule.
   s.clock.minuteOfDay=720;
   auto in=idle();
@@ -72,7 +81,7 @@ int main() {
  }
  // --- Turtle Boy examines in Worcester Common ---
  {
-  Session s; exploreIn(s,AreaId::WorcesterCommon);
+  HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=0; s.world.walkers[0].z=0; // stand at the statue
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -87,7 +96,7 @@ int main() {
  }
  // --- Miss Ramen exterior examines on Southbridge Street ---
  {
-  Session s; exploreIn(s,AreaId::SouthbridgeStreet);
+  HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the diner
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -108,7 +117,7 @@ int main() {
  }
  // --- Miss Ramen interior: the open door admits the party (M4) ---
  {
-  Session s; exploreIn(s,AreaId::SouthbridgeStreet);
+  HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the diner
   // Before the exterior sequence is complete, Square examines, not enters.
@@ -135,7 +144,7 @@ int main() {
  }
  // --- Technocopia entry, elevator, and exit (Day 3 G4) ---
  {
-  Session s; exploreIn(s,AreaId::PortlandStreet);
+  HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=2.f; s.world.walkers[0].z=-3.8f; // in front of the glass doorway
   auto enter=idle(); enter[0].interact=true; s.step(enter,15);
@@ -201,7 +210,7 @@ int main() {
  }
  // --- Technocopia routing precedence (Day 3 G4) ---
  {
-  Session s; exploreIn(s,AreaId::PortlandStreet);
+  HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   // The Salisbury Mansion marker reads from its own spot: standing at
   // (2,-2) is outside the entry disc (2.50 away), so the plaque wins.
@@ -223,7 +232,7 @@ int main() {
  }
  // --- Miss Ramen ordering (Day 2 task 8): a real 3-bowl menu ---
  {
-  Session s; exploreIn(s,AreaId::SouthbridgeStreet);
+  HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the diner
   // Finish the exterior sequence (5 examines) and the interior tour (5 beats).
@@ -268,7 +277,7 @@ int main() {
  }
  // --- Totality wall: the Southbridge art environment (Art M3) ---
  {
-  Session s; exploreIn(s,AreaId::SouthbridgeStreet);
+  HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=0.f; s.world.walkers[0].z=-2.f; // stand at the wall
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -289,7 +298,7 @@ int main() {
  }
  // --- Worcester Common: the city's oldest public green (Historical M9) ---
  {
-  Session s; exploreIn(s,AreaId::WorcesterCommon);
+  HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the City Hall steps
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -311,7 +320,7 @@ int main() {
   // A press at the west gate travels west instead of examining the Common:
   // the gate (-6.5,0) sits 2.5 from the steps, inside the trigger's reach.
   // The Truffle Tyrant guards this gate, so it must fall first.
-  Session g; exploreIn(g,AreaId::WorcesterCommon);
+  HEAP_SESSION(g); exploreIn(g,AreaId::WorcesterCommon);
   defeat(g,BossId::TruffleTyrant);
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=-6.f; g.world.walkers[0].z=-0.5f; g.world.gateCooldown=0;
@@ -321,7 +330,7 @@ int main() {
  }
  // --- Union Station: the 1911 railroad station (Historical M10) ---
  {
-  Session s; exploreIn(s,AreaId::PortlandStreet);
+  HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f; // stand at the station
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -343,7 +352,7 @@ int main() {
   // A press at the east gate travels east instead of examining the station:
   // the gate (6.5,0) sits 2.5 from the station, inside the trigger's reach.
   // The Rail Conductor guards this gate, so it must fall first.
-  Session g; exploreIn(g,AreaId::PortlandStreet);
+  HEAP_SESSION(g); exploreIn(g,AreaId::PortlandStreet);
   defeat(g,BossId::RailConductor);
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=6.f; g.world.walkers[0].z=-0.5f; g.world.gateCooldown=0;
@@ -353,7 +362,7 @@ int main() {
  }
  // --- Mechanics Hall: the 1857 concert hall (Historical M11) ---
  {
-  Session s; exploreIn(s,AreaId::WorcesterCommon);
+  HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=2.f; s.world.walkers[0].z=-2.f; // stand at the hall
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -373,7 +382,7 @@ int main() {
   require(s.easterEggs.foundCount()==1,"the marker press reads the 1850 convention plaque");
   // A press between Turtle Boy and the hall examines Turtle Boy first:
   // the statue (0,0) sits 2.83 from the hall and routes first.
-  Session t; exploreIn(t,AreaId::WorcesterCommon);
+  HEAP_SESSION(t); exploreIn(t,AreaId::WorcesterCommon);
   auto ti=idle(); t.step(ti,15); // clear the post-enter input hold
   t.world.walkers[0].x=1.f; t.world.walkers[0].z=-1.f;
   auto statue=idle(); statue[0].interact=true; t.step(statue,15);
@@ -382,7 +391,7 @@ int main() {
  }
  // --- Blackstone Canal: the buried canal (Historical M12) ---
  {
-  Session s; exploreIn(s,AreaId::Canal);
+  HEAP_SESSION(s); exploreIn(s,AreaId::Canal);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=2.f; // stand at the trace
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -403,7 +412,7 @@ int main() {
   // A press at the west gate travels west instead of examining the canal:
   // the gate (-6.5,0) sits 2.5 from the trace, inside the trigger's reach.
   // The Tonkotsu Titan guards this gate, so it must fall first.
-  Session g; exploreIn(g,AreaId::Canal);
+  HEAP_SESSION(g); exploreIn(g,AreaId::Canal);
   defeat(g,BossId::TonkotsuTitan);
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=-6.f; g.world.walkers[0].z=0.5f; g.world.gateCooldown=0;
@@ -413,7 +422,7 @@ int main() {
  }
  // --- Bancroft Tower: the 1900 stone memorial tower (Historical M13) ---
  {
-  Session s; exploreIn(s,AreaId::WorcesterCommon);
+  HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=-4.f; s.world.walkers[0].z=0.f; // stand at the tower
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -434,7 +443,7 @@ int main() {
   // A press at the west gate travels west instead of examining the tower:
   // the gate (-6.5,0) sits 2.5 from the tower, so the zones overlap.
   // The Truffle Tyrant guards this gate, so it must fall first.
-  Session g; exploreIn(g,AreaId::WorcesterCommon);
+  HEAP_SESSION(g); exploreIn(g,AreaId::WorcesterCommon);
   defeat(g,BossId::TruffleTyrant);
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=-5.5f; g.world.walkers[0].z=0.f; g.world.gateCooldown=0;
@@ -444,7 +453,7 @@ int main() {
  }
  // --- Green Hill Park: Worcester's largest park (Historical M14) ---
  {
-  Session s; exploreIn(s,AreaId::Market);
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=2.f; s.world.walkers[0].z=0.f; // stand at the park
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -465,7 +474,7 @@ int main() {
  }
  // --- American Antiquarian Society: the 1812 learned society (Historical M14) ---
  {
-  Session s; exploreIn(s,AreaId::NorwichStreet);
+  HEAP_SESSION(s); exploreIn(s,AreaId::NorwichStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=0.f; s.world.walkers[0].z=-2.f; // stand at the hall
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -477,7 +486,7 @@ int main() {
   require(s.antiquarianSociety.interactionsThisVisit==2,"a second hall press continues the sequence");
   require(s.ambientText.find("8,000")!=std::string::npos && s.ambientText.find("British fleet")!=std::string::npos,"the second hall beat names the 8,000 books and the British fleet");
   // A press at the east gate travels east instead of examining the hall.
-  Session g; exploreIn(g,AreaId::NorwichStreet);
+  HEAP_SESSION(g); exploreIn(g,AreaId::NorwichStreet);
   auto gi=idle(); g.step(gi,15); // clear the post-enter input hold
   g.world.walkers[0].x=6.5f; g.world.walkers[0].z=0.f; g.world.gateCooldown=0;
   auto gate=idle(); gate[0].interact=true; g.step(gate,15);
@@ -486,7 +495,7 @@ int main() {
  }
  // --- Historical Easter eggs: plaques in the existing districts (Historical M7) ---
  {
-  Session s; exploreIn(s,AreaId::Market);
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=0.f; s.world.walkers[0].z=2.f; // stand at the smiley plaque
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -514,7 +523,7 @@ int main() {
  // The fountain plaque: Turtle Boy routes first at the statue, the plaque
  // reads from its own spot.
  {
-  Session s; exploreIn(s,AreaId::WorcesterCommon);
+  HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
   auto in=idle(); s.step(in,15);
   s.world.walkers[0].x=0.f; s.world.walkers[0].z=0.f; // at Turtle Boy
   auto tb=idle(); tb[0].interact=true; s.step(tb,15);
@@ -528,7 +537,7 @@ int main() {
  }
  // --- Hurricane Betty's: the sole non-ramen storefront (Historical M5) ---
  {
-  Session s; exploreIn(s,AreaId::SouthbridgeStreet);
+  HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f; // stand at Betty's
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
@@ -568,7 +577,7 @@ int main() {
  }
  // --- Technocopia: discovery and rewards grant exactly once ---
  {
-  Session s; exploreIn(s,AreaId::TechnocopiaResearch);
+  HEAP_SESSION(s); exploreIn(s,AreaId::TechnocopiaResearch);
   auto in=idle(); s.step(in,15);
   require(s.technocopia.discovered,"entering the research floor marks Technocopia discovered");
   // Complete the pH analysis and grant Calibrated Tare.
@@ -586,7 +595,7 @@ int main() {
  }
  // --- Scooters: mount in exploration, ride, and the speed is 2x ---
  {
-  Session s; exploreIn(s,AreaId::Market);
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market);
   auto in=idle(); s.step(in,15); // clear the post-enter hold
   auto mount=idle(); mount[0].dodge=true; s.step(mount,15);
   require(s.world.scooters[0].riding,"the scooter mounts in exploration");
@@ -597,7 +606,7 @@ int main() {
  }
  // --- Restore: all new records roundtrip and reject corruption ---
  {
-  Session s; exploreIn(s,AreaId::KelleySquare);
+  HEAP_SESSION(s); exploreIn(s,AreaId::KelleySquare);
   s.clock.minuteOfDay=780; s.stuggle.present=true;
   s.beginClockRestore(); require(s.clock.day==1 && s.clock.minuteOfDay==480,"beginClockRestore resets the clock");
   WorldClock c; c.day=5; c.minuteOfDay=900;
@@ -677,7 +686,7 @@ int main() {
   require(!s.domain.domainUnlocked,"the Domain stays locked after restore (no override)");
  }
  { // Weather stays outdoors: interiors never see rain (Pixel feedback, 2026-11-08).
-  Session s; exploreIn(s,AreaId::Market);
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market);
   require(!s.outdoors(),"the Market hall is an interior, not an exposed street");
   exploreIn(s,AreaId::TechnocopiaLobby);
   require(!s.outdoors(),"no outdoors in the Technocopia lobby");
@@ -685,7 +694,7 @@ int main() {
   exploreIn(s,AreaId::TechnocopiaResearch);
   require(!s.outdoors(),"no outdoors on the Technocopia research floor");
   require(s.localWeather().particleCount()==0,"no rain on the research floor");
-  Session m; exploreIn(m,AreaId::SouthbridgeStreet);
+  HEAP_SESSION(m); exploreIn(m,AreaId::SouthbridgeStreet);
   require(m.outdoors(),"outdoors on Southbridge Street");
   m.missInterior.active=true;
   require(!m.outdoors(),"no outdoors inside Miss Ramen");
@@ -702,7 +711,7 @@ int main() {
  // Gate travel is covered by other tests; this block moves areas directly
  // (the exploreIn pattern) and tests the shared meal state.
  {
-  Session s; exploreIn(s,AreaId::Market);
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
   require(s.openCounter(),"the counter opens from Market exploration");
   require(s.meal.counterOpen,"the counter is open");
@@ -753,7 +762,7 @@ int main() {
  // Visit both, save the meal and the Miss Ramen records, reload into a
  // fresh Session, verify everything persists, and revisit both.
  {
-  Session s; exploreIn(s,AreaId::Market);
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market);
   auto in=idle(); s.step(in,15);
   require(s.openCounter(),"the counter opens for the save/reload flow");
   // Give player 0 a Steam Lantern bowl and a Miss Ramen bowl, plus tickets
@@ -786,7 +795,7 @@ int main() {
   const auto ramenText=saveMissRamenExterior(s.missRamen);
   const auto interiorText=saveMissRamenInterior(s.missInterior);
   // Reload into a fresh Session.
-  Session s2; exploreIn(s2,AreaId::Market);
+  HEAP_SESSION(s2); exploreIn(s2,AreaId::Market);
   require(loadMealState(mealText,s2.meal),"RTMEAL reloads into a fresh Session");
   require(s2.restoreMissRamen(ramenText),"RTMISSRAMEN reloads into a fresh Session");
   require(s2.restoreMissInterior(interiorText),"RTMISSIN reloads into a fresh Session");
@@ -821,7 +830,7 @@ int main() {
  // The first satisfied service pays 25 XP once; serving again, and serving
  // after a save/reload, pays nothing more.
  {
-  Session s; s.fortune.page=3; s.opening=MarketOpening::afterOrder();
+  HEAP_SESSION(s); s.fortune.page=3; s.opening=MarketOpening::afterOrder();
   s.progress.result=RunResult::Victory; s.arena.targetHealth=0; s.meal.open();
   s.customer.orderState=2; // clarified order: Chintan + Shio
   const int xp0=s.levels[0].xp;
@@ -832,7 +841,7 @@ int main() {
   require(s.levels[0].xp==xp0+kCustomerFirstServiceXp,"a second satisfied service pays no more XP");
   // Save RTCUST, reload, serve again: still no more XP.
   const auto custText=saveCustomer(s.customer);
-  Session s2;
+  HEAP_SESSION(s2);
   require(s2.restoreCustomer(custText),"RTCUST reloads into a fresh Session");
   require(s2.customer.orderState==3,"the satisfied order persists across reload");
   s2.lastCookedBroth=22; s2.lastCookedTare=1; s2.cooking.evaluation.overall=95;
@@ -840,7 +849,7 @@ int main() {
   s2.serveCustomerBowl(1);
   require(s2.levels[0].xp==xp2,"no XP after reload for an already-satisfied order");
   // A mismatched serve never pays, even on a fresh order.
-  Session s3; s3.fortune.page=3; s3.opening=MarketOpening::afterOrder();
+  HEAP_SESSION(s3); s3.fortune.page=3; s3.opening=MarketOpening::afterOrder();
   s3.progress.result=RunResult::Victory; s3.arena.targetHealth=0; s3.meal.open();
   s3.customer.orderState=2;
   const int xp3=s3.levels[0].xp;
@@ -852,7 +861,7 @@ int main() {
  // Order a bowl, dodge out before eating, re-enter: the bowl and the
  // tickets are exactly where they were, and the counter still works.
  {
-  Session s; s.fortune.page=3; s.opening=MarketOpening::afterOrder();
+  HEAP_SESSION(s); s.fortune.page=3; s.opening=MarketOpening::afterOrder();
   s.progress.result=RunResult::Victory; s.arena.targetHealth=0; s.meal.open();
   const int tickets0=s.meal.diners[0].tickets;
   const int full0=s.meal.diners[0].fullness;
@@ -882,7 +891,7 @@ int main() {
  // and eating, player 1's state is intact, and player 1 can act again on
  // reconnect. The same check runs for the Miss Ramen ordering menu.
  {
-  Session s; s.fortune.page=3; s.opening=MarketOpening::afterOrder();
+  HEAP_SESSION(s); s.fortune.page=3; s.opening=MarketOpening::afterOrder();
   s.progress.result=RunResult::Victory; s.arena.targetHealth=0; s.meal.open();
   const int tickets1=s.meal.diners[1].tickets;
   // Two players present (presence 3). Player 0 orders an Ajitama.
@@ -908,7 +917,7 @@ int main() {
   require(s.meal.diners[0].tray[0]==2,"player 0's tray is untouched by player 1's reconnect");
   // Miss Ramen: player 0 opens the menu, player 1 disconnects, player 0
   // still leaves cleanly with dodge and the menu does not strand.
-  Session m; exploreIn(m,AreaId::SouthbridgeStreet);
+  HEAP_SESSION(m); exploreIn(m,AreaId::SouthbridgeStreet);
   m.world.walkers[0].x=-5.f; m.world.walkers[0].z=-2.f;
   m.step(idle(),15);
   m.missRamen.sequenceComplete=true; m.missRamen.interactionsThisVisit=5;
@@ -925,7 +934,7 @@ int main() {
  // and the gate prompt names the actual destination travelled to. ---
  {
   // Travel Market -> Portland fires the banner once: area name + arrival line.
-  Session s; exploreIn(s,AreaId::Market,1);
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
   for(int t=0;t<25;t++) { auto i0=idle(); s.step(i0,1); } // drain the enter gateCooldown
   s.world.walkers[0].x=-6.5f; s.world.walkers[0].z=0.f; // Market west gate -> Portland
   auto go=idle(); go[0].interact=true; s.step(go,1);
@@ -953,13 +962,13 @@ int main() {
   // feedback, not state. A fresh session loading the record gets the area
   // and the guide, but no banner.
   const auto saved=saveWorld(s.world);
-  Session r; exploreIn(r,AreaId::Market,1);
+  HEAP_SESSION(r); exploreIn(r,AreaId::Market,1);
   require(r.restoreWorldState(saved) && r.world.area==AreaId::Market,"the Market record restores into a fresh session");
   require(r.ambientText.empty() && r.ambientTextTicks==0,"no banner survives a load");
   require(r.explorationGuideText(1).find("Worcester Public Ramen Market")!=std::string::npos,"the guide names the loaded area");
   // A transient line showing on the travel tick owns it: the banner yields
   // instead of overwriting an encounter or dialogue line.
-  Session t; exploreIn(t,AreaId::Market,1);
+  HEAP_SESSION(t); exploreIn(t,AreaId::Market,1);
   for(int i=0;i<25;i++) { auto i0=idle(); t.step(i0,1); }
   t.world.walkers[0].x=-6.5f; t.world.walkers[0].z=0.f;
   t.ambientText="Somebody else is talking."; t.ambientTextTicks=100;
@@ -967,7 +976,7 @@ int main() {
   require(t.world.area==AreaId::PortlandStreet,"the party still travels while a line is showing");
   require(t.ambientText=="Somebody else is talking." && t.ambientTextTicks==99,"the showing line survives the travel tick and the banner yields");
   // Disconnect during travel: the whole party still travels, banner included.
-  Session d; exploreIn(d,AreaId::Market,3);
+  HEAP_SESSION(d); exploreIn(d,AreaId::Market,3);
   for(int i=0;i<25;i++) { auto i0=idle(); d.step(i0,3); }
   d.world.walkers[0].x=-6.5f; d.world.walkers[0].z=0.f;
   auto dgo=idle(); dgo[0].interact=true; dgo[1].connected=false; d.step(dgo,3);
@@ -976,7 +985,7 @@ int main() {
   require(d.world.walkers[1].x==5.f,"the disconnected player's walker travels with the party");
   // Four players at different gates: the banner names the gate actually
   // travelled through, not just any gate a player stands at.
-  Session f; exploreIn(f,AreaId::Market,15);
+  HEAP_SESSION(f); exploreIn(f,AreaId::Market,15);
   for(int i=0;i<25;i++) { auto i0=idle(); f.step(i0,15); }
   f.world.walkers[0].x=-6.5f; f.world.walkers[0].z=0.f; // west -> Portland
   f.world.walkers[1].x=6.5f; f.world.walkers[1].z=0.f;  // east -> Canal
@@ -985,7 +994,7 @@ int main() {
   require(f.ambientText.find("Portland Street")!=std::string::npos && f.ambientText.find("Canal Ramen District")==std::string::npos,"the banner names the travelled destination only");
   // No travel during a modal: Miss Ramen ordering consumes the frame, so
   // an interact press at the north gate neither travels nor banners.
-  Session m; exploreIn(m,AreaId::SouthbridgeStreet,15);
+  HEAP_SESSION(m); exploreIn(m,AreaId::SouthbridgeStreet,15);
   m.world.walkers[0].x=-5.f; m.world.walkers[0].z=-2.f;
   m.step(idle(),15);
   m.missRamen.sequenceComplete=true; m.missRamen.interactionsThisVisit=5;
@@ -1000,7 +1009,7 @@ int main() {
  // --- Day 3 G9/G10: first-time scooter and map hints. Each shows until
  // its condition clears this session, then never again this session. ---
  {
-  Session s; exploreIn(s,AreaId::Market,1);
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
   // Fresh session: both hints show in the guide.
   const auto fresh=s.explorationGuideText(1);
   require(fresh.find("Tip: Dodge mounts your scooter (2x walking speed).")!=std::string::npos,"a fresh session hints the scooter");
@@ -1032,7 +1041,7 @@ int main() {
   // A Continue starts a new session, so both hints can re-show once:
   // the limitation of teaching without a new save record.
   const auto saved=saveWorld(s.world);
-  Session r; exploreIn(r,AreaId::Market,1);
+  HEAP_SESSION(r); exploreIn(r,AreaId::Market,1);
   require(r.restoreWorldState(saved),"the Market record restores into a fresh session");
   require(r.explorationGuideText(1).find("Tip: Dodge mounts your scooter")!=std::string::npos && r.explorationGuideText(1).find("Tip: Press Map to see the world map.")!=std::string::npos,"a fresh session after a load hints again until first mount and first map open");
   // The guide footer names the map persistently, even after the hint clears.
@@ -1043,7 +1052,7 @@ int main() {
  // no prompt (no rematch path); the Golden rematch prompts "again". ---
  {
   // bossSpotAt: the spot under the walker, and the prompt in the guide.
-  Session s; exploreIn(s,AreaId::Canal,1);
+  HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
   s.world.walkers[0]={5.f,-2.f}; // pressure house
   require(s.bossSpotAt(0)==BossId::KettleWarden,"the pressure house spot is the Kettle Warden");
   require(s.explorationGuideText(1).find("P1 (June): Press Confirm to challenge the Kettle Warden.")!=std::string::npos,"the guide prompts the Kettle Warden at the trigger");
@@ -1060,27 +1069,27 @@ int main() {
   require(s.explorationGuideText(1).find("Press Confirm to challenge the Kettle Warden.")==std::string::npos,"a defeated regional gets no challenge prompt");
   require(s.explorationGuideText(1).find("quiet now. The Kettle Warden is beaten")!=std::string::npos,"a defeated regional still shows its quiet line");
   // The press still works while undefeated: interact at the trigger starts the fight.
-  Session f; exploreIn(f,AreaId::Canal,1);
+  HEAP_SESSION(f); exploreIn(f,AreaId::Canal,1);
   for(int t=0;t<25;t++) { auto i0=idle(); f.step(i0,1); }
   f.world.walkers[0]={5.f,-2.f};
   auto go=idle(); go[0].interact=true; f.step(go,1);
   require(f.regionalActive(),"interact at the prompted trigger starts the Kettle Warden fight");
   // Overlap, routing order: the Bell Tower and the Truffle House triggers
   // overlap; the Bellringer routes first, so it wins the prompt.
-  Session o; exploreIn(o,AreaId::WorcesterCommon,1);
+  HEAP_SESSION(o); exploreIn(o,AreaId::WorcesterCommon,1);
   o.world.walkers[0]={-4.5f,3.25f}; // inside both discs
   require(o.bossSpotAt(0)==BossId::Bellringer,"the overlapping Bell Tower wins over the Truffle House");
   require(o.explorationGuideText(1).find("challenge the Bellringer.")!=std::string::npos && o.explorationGuideText(1).find("challenge the Truffle Tyrant.")==std::string::npos,"the prompt names the boss the press would challenge");
   // Overlap, boundary point: the Ledger Office and the Lantern House discs
   // touch at (-5,0); the Census Hen routes first.
-  Session l; exploreIn(l,AreaId::PortlandStreet,1);
+  HEAP_SESSION(l); exploreIn(l,AreaId::PortlandStreet,1);
   l.world.walkers[0]={-5.f,0.f};
   require(l.bossSpotAt(0)==BossId::CensusHen,"the shared boundary point belongs to the Census Hen");
   // The Rail Conductor guards the east gate: at the platform edge
   // inside the east gate trigger, the press challenges the Conductor
   // (the old M2 gate guard on this branch is superseded), so the spot
   // is the boss and the prompt names it.
-  Session r; exploreIn(r,AreaId::PortlandStreet,1);
+  HEAP_SESSION(r); exploreIn(r,AreaId::PortlandStreet,1);
   r.world.walkers[0]={5.9f,0.5f}; // inside the platform disc and the east gate trigger
   require(r.bossSpotAt(0)==BossId::RailConductor,"the rail platform edge inside a gate is the Rail Conductor spot");
   require(r.explorationGuideText(1).find("challenge the Rail Conductor.")!=std::string::npos,"the lens prompts the Rail Conductor, not travel");
@@ -1090,7 +1099,7 @@ int main() {
   // there challenges the Chalk Comb (bosses route before travel), so the
   // boss prompt precedes the gate prompt, and the gate prompt names the
   // guard requirement (one idle step refreshes the guard state first).
-  Session g; exploreIn(g,AreaId::WorcesterCommon,1);
+  HEAP_SESSION(g); exploreIn(g,AreaId::WorcesterCommon,1);
   g.world.walkers[0]={0.f,3.8f}; // the south gate, inside the geometry hall disc
   g.step(idle(),1);
   require(g.bossSpotAt(0)==BossId::ChalkComb,"the south gate stands inside the geometry hall trigger");
@@ -1099,13 +1108,13 @@ int main() {
   require(gg.find("AT GATE - Defeat the Chalk Comb to travel to Kelley Square")!=std::string::npos,"the gate prompt names the guard and the destination below the boss prompt");
   // Two present players at one trigger get one line each; a player
   // outside presence gets no line.
-  Session p; exploreIn(p,AreaId::Canal,3);
+  HEAP_SESSION(p); exploreIn(p,AreaId::Canal,3);
   p.world.walkers[0]={5.f,-2.f}; p.world.walkers[1]={5.f,-2.f};
   const auto two=p.explorationGuideText(3);
   require(two.find("P1 (June): Press Confirm to challenge the Kettle Warden.")!=std::string::npos && two.find("P2 (Theo): Press Confirm to challenge the Kettle Warden.")!=std::string::npos,"two present players at one trigger get one line each");
   require(p.explorationGuideText(1).find("P1 (June): Press Confirm to challenge the Kettle Warden.")!=std::string::npos && p.explorationGuideText(1).find("P2 (Theo): Press Confirm to challenge the Kettle Warden.")==std::string::npos,"a player outside presence gets no boss line");
   // The Golden rematch: no prompt before all fourteen seals, "again" after.
-  Session m; exploreIn(m,AreaId::Market,1);
+  HEAP_SESSION(m); exploreIn(m,AreaId::Market,1);
   m.world.walkers[0]={-5.f,-2.f}; // the rematch spot
   require(m.bossSpotAt(0)==BossId::GoldenChicken,"the rematch spot is the Golden Chicken");
   require(m.explorationGuideText(1).find("challenge the Golden Chicken again.")==std::string::npos,"no rematch prompt before all fourteen seals");
@@ -1113,7 +1122,7 @@ int main() {
   require(m.explorationGuideText(1).find("P1 (June): Press Confirm to challenge the Golden Chicken again.")!=std::string::npos,"the rematch prompts again once all fourteen seals are collected");
   // The prompt is display-only: with a modal open, an interact press at
   // a boss trigger starts no fight and the modal stays open.
-  Session d; exploreIn(d,AreaId::SouthbridgeStreet,15);
+  HEAP_SESSION(d); exploreIn(d,AreaId::SouthbridgeStreet,15);
   d.world.walkers[0]={-5.f,-2.f};
   d.step(idle(),15);
   d.missRamen.sequenceComplete=true; d.missRamen.interactionsThisVisit=5;
@@ -1155,7 +1164,7 @@ int main() {
    // fight (except the fully-covering Chalk Comb, whose centre press
    // challenges the boss), no banner.
    {
-    Session s; exploreIn(s,c.area,1); drain(s);
+    HEAP_SESSION(s); exploreIn(s,c.area,1); drain(s);
     s.world.walkers[0]={c.gx,c.gz}; s.world.gateCooldown=0;
     press(s);
     if(c.guard==BossId::ChalkComb) {
@@ -1167,7 +1176,7 @@ int main() {
    // Blocked from the part of the gate trigger outside the boss
    // trigger: the block covers the whole gate, not just the lens.
    if(c.hasOutside) {
-    Session s; exploreIn(s,c.area,1); drain(s);
+    HEAP_SESSION(s); exploreIn(s,c.area,1); drain(s);
     s.world.walkers[0]={c.ox,c.oz}; s.world.gateCooldown=0;
     require(s.world.gateSide(0)!=0,"the outside point stands in the gate trigger");
     press(s);
@@ -1175,7 +1184,7 @@ int main() {
    }
    // A press in the overlap lens challenges the boss, not travel.
    {
-    Session s; exploreIn(s,c.area,1); drain(s);
+    HEAP_SESSION(s); exploreIn(s,c.area,1); drain(s);
     s.world.walkers[0]={c.lx,c.lz}; s.world.gateCooldown=0;
     press(s);
     require(s.regionalActive() && s.world.area==c.area,"a press in the overlap lens challenges the guard");
@@ -1183,7 +1192,7 @@ int main() {
    // The prompt names the guard and the destination while the guard
    // lives, and returns to normal once the guard falls.
    {
-    Session s; exploreIn(s,c.area,1);
+    HEAP_SESSION(s); exploreIn(s,c.area,1);
     s.world.walkers[0]={c.gx,c.gz};
     s.step(idle(),1); // one step refreshes the guard state
     const auto guarded=s.explorationGuideText(1);
@@ -1195,7 +1204,7 @@ int main() {
    }
    // Defeat opens the gate: travel works and the arrival banner fires.
    {
-    Session s; exploreIn(s,c.area,1); defeat(s,c.guard); drain(s);
+    HEAP_SESSION(s); exploreIn(s,c.area,1); defeat(s,c.guard); drain(s);
     s.world.walkers[0]={c.gx,c.gz}; s.world.gateCooldown=0;
     press(s);
     require(s.world.area==c.dest,"the gate opens once its guard falls");
@@ -1206,7 +1215,7 @@ int main() {
   // lives, the prompt names the Census Hen first, then the Lantern
   // Fowl, and the gate opens only once both fall.
   {
-   Session s; exploreIn(s,AreaId::PortlandStreet,1); drain(s);
+   HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet,1); drain(s);
    s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0;
    s.step(idle(),1);
    require(s.explorationGuideText(1).find("AT GATE - Defeat the Census Hen to travel to ")!=std::string::npos,"Portland west names the Census Hen first");
@@ -1226,10 +1235,10 @@ int main() {
    require(s.world.area==AreaId::WorcesterCommon,"Portland west opens once both guards fall");
    // Each guard's own lens challenges that guard: the Census lens and
    // the Lantern lens are distinct spots.
-   Session cl; exploreIn(cl,AreaId::PortlandStreet,1); drain(cl);
+   HEAP_SESSION(cl); exploreIn(cl,AreaId::PortlandStreet,1); drain(cl);
    cl.world.walkers[0]={-6.02f,0.64f}; cl.world.gateCooldown=0; press(cl);
    require(cl.regionalActive(),"the Census lens challenges the Census Hen");
-   Session ll; exploreIn(ll,AreaId::PortlandStreet,1); drain(ll);
+   HEAP_SESSION(ll); exploreIn(ll,AreaId::PortlandStreet,1); drain(ll);
    ll.world.walkers[0]={-6.02f,-0.64f}; ll.world.gateCooldown=0; press(ll);
    require(ll.regionalActive(),"the Lantern lens challenges the Lantern Fowl");
   }
@@ -1237,14 +1246,14 @@ int main() {
   // beaten guard stays beaten. The guard state itself is never saved;
   // the refresh after each restore rebuilds it from RTBOSS + RTWORLD.
   {
-   Session s; exploreIn(s,AreaId::Canal,1); drain(s);
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
    s.world.walkers[0]={6.5f,0.f};
    // exploreIn teleports without marking the area visited; travel would
    // mark it, and a save must be valid to restore. Mark it as travel does.
    s.world.visited|=(1u<<static_cast<unsigned>(AreaId::Canal)); s.world.visits[static_cast<std::size_t>(AreaId::Canal)]=1;
    const auto savedWorld=saveWorld(s.world);
    const auto savedBoss=saveBossProgress(s.bossProgress);
-   Session r; exploreIn(r,AreaId::Canal,1);
+   HEAP_SESSION(r); exploreIn(r,AreaId::Canal,1);
    require(r.restoreWorldState(savedWorld),"the guarded-gate world record restores");
    require(r.restoreBossProgress(savedBoss),"the guarded-gate boss record restores");
    require(r.world.gateBlockMask!=0,"the restore refresh rebuilds the block before any step");
@@ -1254,12 +1263,12 @@ int main() {
    press(r);
    require(r.world.area==AreaId::Canal,"a living guard still blocks after a Continue");
    // The beaten case: defeat, save, load, travel.
-   Session b; exploreIn(b,AreaId::Canal,1); defeat(b,BossId::KettleWarden); drain(b);
+   HEAP_SESSION(b); exploreIn(b,AreaId::Canal,1); defeat(b,BossId::KettleWarden); drain(b);
    b.world.walkers[0]={6.5f,0.f};
    b.world.visited|=(1u<<static_cast<unsigned>(AreaId::Canal)); b.world.visits[static_cast<std::size_t>(AreaId::Canal)]=1;
    const auto savedWorld2=saveWorld(b.world);
    const auto savedBoss2=saveBossProgress(b.bossProgress);
-   Session r2; exploreIn(r2,AreaId::Canal,1);
+   HEAP_SESSION(r2); exploreIn(r2,AreaId::Canal,1);
    require(r2.restoreWorldState(savedWorld2),"the beaten-guard world record restores");
    require(r2.restoreBossProgress(savedBoss2),"the beaten-guard boss record restores");
    require((r2.world.gateBlockMask&(1u<<1u))==0,"a beaten guard leaves its own gate open after a restore");
@@ -1273,7 +1282,7 @@ int main() {
   // is blocked together and travels together once the guard falls, even
   // with a player disconnected mid-block.
   {
-   Session s; exploreIn(s,AreaId::Canal,15); drain(s);
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,15); drain(s);
    s.world.walkers[0]={6.5f,0.f}; s.world.walkers[1]={6.9f,0.3f};
    s.world.walkers[2]={6.02f,-0.64f}; s.world.walkers[3]={6.5f,0.f};
    s.world.gateCooldown=0;
@@ -1308,7 +1317,7 @@ int main() {
     {AreaId::NorwichStreet,6.5f,0.f,AreaId::WorcesterCommon},
    };
    for(const auto& g:open) {
-    Session s; exploreIn(s,g.area,1); drain(s);
+    HEAP_SESSION(s); exploreIn(s,g.area,1); drain(s);
     s.world.walkers[0]={g.x,g.z}; s.world.gateCooldown=0;
     press(s);
     require(s.world.area==g.dest,"an unguarded gate travels with zero defeats");
@@ -1316,7 +1325,7 @@ int main() {
    // The Lake's west gate is the ninth open gate (looped separately:
    // QuinsigamondLake needs its own exploreIn area, covered above by
    // the table's Southbridge east leg in the walk below).
-   Session l; exploreIn(l,AreaId::QuinsigamondLake,1); drain(l);
+   HEAP_SESSION(l); exploreIn(l,AreaId::QuinsigamondLake,1); drain(l);
    l.world.walkers[0]={-6.5f,0.f}; l.world.gateCooldown=0;
    press(l);
    require(l.world.area==AreaId::SouthbridgeStreet,"the Lake west gate travels with zero defeats");
@@ -1325,7 +1334,7 @@ int main() {
   // each guard on arrival. Blocked before, open after, at every guarded
   // gate; unguarded legs travel immediately.
   {
-   Session s; exploreIn(s,AreaId::Market,1); drain(s);
+   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); drain(s);
    // Pre-existing story behavior, unrelated to guards: returning to the
    // Market can leave a story branch pending, and while it presents, the
    // frame is consumed and the world re-requires release each tick, so
@@ -1383,7 +1392,7 @@ int main() {
   // Fire also travels gates, so fire is blocked at a guarded gate too;
   // and mashing the press cannot force a crossing.
   {
-   Session s; exploreIn(s,AreaId::Canal,1); drain(s);
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
    s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0;
    auto fire=idle(); fire[0].fire=true; s.step(fire,1);
    require(s.world.area==AreaId::Canal && !s.regionalActive(),"fire does not cross a guarded gate either");
@@ -1394,7 +1403,7 @@ int main() {
   // The objective line and the guard prompt coexist: the objective
   // stays first, the guard requirement surfaces below it on arrival.
   {
-   Session s; exploreIn(s,AreaId::PortlandStreet,1);
+   HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet,1);
    s.progress.openingVictory=true; // the campaign objective is live
    s.world.walkers[0]={-6.5f,0.f};
    s.step(idle(),1);
@@ -1406,10 +1415,206 @@ int main() {
   // guard is beatable from the gate's own area, so the route never
   // strands the player, and the guard prompt is the feedback at the gate.
   {
-   Session s; exploreIn(s,AreaId::Canal,1);
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
    s.world.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare));
    const auto route=mapRoute(s.world.area,AreaId::KelleySquare,s.world.visited);
    require(route.path.size()==2 && route.path[1]==AreaId::KelleySquare,"the map still routes directly through a guarded gate");
+  }
+ }
+ // --- C9-1 safe return (Boss decision 2026-11-12): Collect (Square)
+ // while exploring outside the Market returns the party to the
+ // Market. The gates stay guarded and the counter stays Market-only:
+ // the retreat is the escape valve for the Canal and Common pockets,
+ // not a gate crossing and not a counter visit. It grants nothing,
+ // changes no save record, and moves the whole party together.
+ {
+  const auto drain=[&](Session& s,unsigned presence=1) { for(int t=0;t<25;t++) s.step(idle(),presence); };
+  const auto press=[&](Session& s,unsigned presence=1) { auto go=idle(); go[0].interact=true; s.step(go,presence); };
+  const auto collect=[&](Session& s,unsigned player,unsigned presence) { auto c=idle(); c[player].collect=true; s.step(c,presence); };
+  // A Market arrival can leave a story branch pending, which consumes
+  // frames until answered (see the campaign walk above). Settle it
+  // with bounded presses; the world is unfrozen once an idle step
+  // clears the held input.
+  const auto settle=[&](Session& s) {
+   for(int d=0; d<20; d++) {
+    s.step(idle(),1);
+    if(!s.world.confirmHeld[0]) return;
+    auto choose=idle(); choose[0].interact=true; s.step(choose,1);
+   }
+  };
+  // The Canal pocket (Grok T2): both gates refuse and the counter is
+  // Market-only, but Collect returns the party with zero defeats.
+  {
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
+   s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; press(s);
+   require(s.world.area==AreaId::Canal,"the Titan still guards the Canal west gate");
+   s.step(idle(),1);
+   s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; press(s);
+   require(s.world.area==AreaId::Canal,"the Warden still guards the Canal east gate");
+   require(!s.openCounter(),"the counter stays Market-only from a pocket");
+   const auto bossBefore=saveBossProgress(s.bossProgress);
+   const auto questsBefore=saveQuests(s.quests);
+   collect(s,0,1);
+   require(s.world.area==AreaId::Market && s.world.exploring,"Collect retreats the party from the Canal pocket");
+   require(s.ambientText=="The party returns to the Worcester Public Market." && s.ambientTextTicks==240,"the retreat names its destination on the transient line");
+   require(saveBossProgress(s.bossProgress)==bossBefore && saveQuests(s.quests)==questsBefore,"the retreat grants no boss or quest progression");
+   require(sealCount(s.bossProgress)==0,"the retreat grants no seals");
+   require(!s.meal.counterOpen,"the retreat does not open the counter");
+   s.step(idle(),1); // the step-top refresh recomputes the Market mask
+   require(s.world.gateBlockMask==0,"the Market has no guard blocks after a retreat");
+  }
+  // The Common pocket (Grok T4): west and east refuse, south is fully
+  // covered by the Chalk Comb, and Collect still returns the party.
+  {
+   HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon,1); drain(s);
+   s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; press(s);
+   require(s.world.area==AreaId::WorcesterCommon && !s.regionalActive(),"the Truffle still guards the Common west gate");
+   s.step(idle(),1);
+   s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; press(s);
+   require(s.world.area==AreaId::WorcesterCommon && !s.regionalActive(),"Glassbeak still guards the Common east gate");
+   require(!s.openCounter(),"the counter stays Market-only from the Common pocket");
+   collect(s,0,1);
+   require(s.world.area==AreaId::Market && s.world.exploring,"Collect retreats the party from the Common pocket");
+   require(!s.meal.counterOpen && sealCount(s.bossProgress)==0,"the Common retreat grants nothing and opens nothing");
+  }
+  // Every outdoor area retreats, not just the pockets.
+  for(const auto id:{AreaId::Canal,AreaId::PortlandStreet,AreaId::KelleySquare,AreaId::WorcesterCommon,AreaId::SouthbridgeStreet,AreaId::NorwichStreet,AreaId::QuinsigamondLake}) {
+   HEAP_SESSION(s); exploreIn(s,id,1); drain(s);
+   collect(s,0,1);
+   require(s.world.area==AreaId::Market && s.world.exploring && !s.meal.counterOpen,"every outdoor area retreats to the Market");
+  }
+  // Collect in the Market still opens the counter: the retreat wiring
+  // does not change the existing path.
+  {
+   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); drain(s);
+   settle(s);
+   collect(s,0,1);
+   require(s.meal.counterOpen && !s.world.exploring,"Collect in the Market still opens the counter");
+  }
+  // The availability predicate, pinned directly: every refusal
+  // condition returns false and changes nothing.
+  {
+   HEAP_SESSION(a);
+   require(!a.retreatToMarket(1) && !a.world.exploring,"the retreat refuses a session that is not exploring");
+   HEAP_SESSION(b); exploreIn(b,AreaId::Market,1);
+   require(!b.retreatToMarket(1),"the retreat refuses the Market itself");
+   HEAP_SESSION(c); exploreIn(c,AreaId::TechnocopiaResearch,1);
+   require(!c.retreatToMarket(1),"the retreat refuses the research floor");
+   HEAP_SESSION(d); exploreIn(d,AreaId::SouthbridgeStreet,1); d.missInterior.active=true;
+   require(!d.retreatToMarket(1),"the retreat refuses the Miss Ramen interior");
+   HEAP_SESSION(e); exploreIn(e,AreaId::SouthbridgeStreet,1); e.missInterior.ordering=true;
+   require(!e.retreatToMarket(1),"the retreat refuses the Miss Ramen ordering menu");
+   HEAP_SESSION(f); exploreIn(f,AreaId::SouthbridgeStreet,1); f.bettysInterior.active=true;
+   require(!f.retreatToMarket(1),"the retreat refuses the Betty's interior");
+   HEAP_SESSION(g); exploreIn(g,AreaId::Canal,1); g.meal.counterOpen=true;
+   require(!g.retreatToMarket(1),"the retreat refuses an open counter");
+   HEAP_SESSION(h); exploreIn(h,AreaId::Canal,1); h.progress.shopOpen=true;
+   require(!h.retreatToMarket(1),"the retreat refuses an open soy shop");
+   HEAP_SESSION(i); exploreIn(i,AreaId::Canal,1); i.builder.open=true;
+   require(!i.retreatToMarket(1),"the retreat refuses an open Bowl Builder");
+   HEAP_SESSION(j); exploreIn(j,AreaId::Canal,1); j.cooking.open=true;
+   require(!j.retreatToMarket(1),"the retreat refuses an open cooking modal");
+   HEAP_SESSION(k); exploreIn(k,AreaId::Canal,1); k.challenge.open=true;
+   require(!k.retreatToMarket(1),"the retreat refuses an open pressure challenge");
+   HEAP_SESSION(l); exploreIn(l,AreaId::Canal,1); l.customer.open=true;
+   require(!l.retreatToMarket(1),"the retreat refuses an open customer chat");
+   HEAP_SESSION(m); exploreIn(m,AreaId::Canal,1); m.cat.menuOpen=true;
+   require(!m.retreatToMarket(1),"the retreat refuses an open cat menu");
+   HEAP_SESSION(n); exploreIn(n,AreaId::Canal,1); n.story.active=true;
+   require(!n.retreatToMarket(1),"the retreat refuses active story dialogue");
+   HEAP_SESSION(o); exploreIn(o,AreaId::Canal,1); o.festival.stage=FestivalStage::Hub;
+   require(!o.retreatToMarket(1),"the retreat refuses an open festival");
+   HEAP_SESSION(p); exploreIn(p,AreaId::Canal,1); p.winter.progress.active=true;
+   require(!p.retreatToMarket(1),"the retreat refuses an active winter modal");
+   HEAP_SESSION(q); exploreIn(q,AreaId::Canal,1); q.chats.turn.active=true;
+   require(!q.retreatToMarket(1),"the retreat refuses an active NPC chat");
+  }
+  // Collect during a fight does not retreat, and a refused retreat
+  // arms nothing.
+  {
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
+   s.world.walkers[0]={-6.02f,-0.64f}; s.world.gateCooldown=0;
+   press(s);
+   require(s.regionalActive(),"the lens press starts the Titan fight");
+   collect(s,0,1);
+   require(s.regionalActive() && s.world.area==AreaId::Canal,"Collect during a fight does not retreat");
+   require(!s.retreatNeedsCollectRelease,"a refused retreat does not arm the release guard");
+  }
+  // Collect during the opening does not retreat.
+  {
+   HEAP_SESSION(s);
+   collect(s,0,1);
+   require(!s.world.exploring && !s.retreatToMarket(1),"Collect during the opening does not retreat");
+  }
+  // A refused retreat in an interior consumes nothing: walking
+  // continues on the same tick.
+  {
+   HEAP_SESSION(s); exploreIn(s,AreaId::TechnocopiaLobby,1); drain(s);
+   const float x0=s.world.walkers[0].x;
+   auto mv=idle(); mv[0].x=1.f; mv[0].collect=true; s.step(mv,1);
+   require(s.world.area==AreaId::TechnocopiaLobby,"Collect in the Technocopia lobby does not retreat");
+   require(s.world.walkers[0].x>x0,"a refused retreat does not freeze walking");
+  }
+  // Held Collect across a retreat does not open the counter on
+  // arrival; releasing and pressing again opens it as before.
+  {
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
+   auto held=idle(); held[0].collect=true;
+   s.step(held,1);
+   require(s.world.area==AreaId::Market,"held Collect retreats on the first tick");
+   require(s.retreatNeedsCollectRelease,"the retreat arms the Collect release guard");
+   s.step(held,1); s.step(held,1);
+   require(!s.meal.counterOpen,"held Collect does not open the counter after a retreat");
+   settle(s);
+   s.step(idle(),1);
+   require(!s.retreatNeedsCollectRelease,"releasing Collect clears the release guard");
+   collect(s,0,1);
+   require(s.meal.counterOpen,"a fresh Collect opens the counter after the release");
+  }
+  // Four players: Collect from any present player retreats the whole
+  // party, and a disconnect after the retreat changes nothing.
+  {
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,15); drain(s,15);
+   collect(s,2,15);
+   require(s.world.area==AreaId::Market,"Collect from any present player retreats the party");
+   for(int i=0;i<4;i++) require(s.world.walkers[static_cast<std::size_t>(i)].x==-1.8f+1.2f*static_cast<float>(i) && s.world.walkers[static_cast<std::size_t>(i)].z==1.5f,"every walker arrives at the Market spawn");
+   auto disc=idle(); disc[1].connected=false; s.step(disc,15);
+   require(s.world.area==AreaId::Market && s.world.exploring,"a disconnect after a retreat changes nothing");
+  }
+  // Collect from a disconnected player does not retreat.
+  {
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,15); drain(s,15);
+   auto c=idle(); c[1].connected=false; c[1].collect=true; s.step(c,15);
+   require(s.world.area==AreaId::Canal,"Collect from a disconnected player does not retreat");
+  }
+  // Save/reload: Continue after a retreat lands in the Market with
+  // the world record intact.
+  {
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
+   collect(s,0,1);
+   require(s.world.area==AreaId::Market,"the retreat lands before the save");
+   const auto savedWorld=saveWorld(s.world);
+   const auto savedBoss=saveBossProgress(s.bossProgress);
+   HEAP_SESSION(r); exploreIn(r,AreaId::Market,1);
+   require(r.restoreWorldState(savedWorld),"the post-retreat world record restores");
+   require(r.restoreBossProgress(savedBoss),"the post-retreat boss record restores");
+   require(r.world.area==AreaId::Market && r.world.exploring,"Continue after a retreat lands in the Market, exploring");
+   require(r.world.walkers[0].x==-1.8f+1.2f*0.f && r.world.walkers[3].x==-1.8f+1.2f*3.f && r.world.walkers[0].z==1.5f,"the walkers restore at the Market spawn");
+   require(saveWorld(r.world)==savedWorld,"the restored world re-saves identically");
+  }
+  // Repeated retreats are harmless: retreat, walk back east through
+  // the open gate, retreat again.
+  {
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); drain(s);
+   collect(s,0,1);
+   require(s.world.area==AreaId::Market && s.world.visits[0]==2,"the first retreat lands in the Market");
+   settle(s);
+   s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0;
+   press(s);
+   require(s.world.area==AreaId::Canal,"the party walks back east through the open gate");
+   s.step(idle(),1);
+   collect(s,0,1);
+   require(s.world.area==AreaId::Market && s.world.visits[0]==3,"the second retreat lands in the Market again");
   }
  }
  std::cout<<"session_integration checks="<<checks<<" PASS\n"; return 0;

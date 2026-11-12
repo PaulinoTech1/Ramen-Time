@@ -802,6 +802,22 @@ struct DistrictWorld {
   for(int i=0;i<4;i++) walkers[static_cast<std::size_t>(i)]={5.f,-.6f+.4f*static_cast<float>(i)};
   gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
  }
+ // C9-1 safe return: the party walks back to the Market from any
+ // outdoor area, ignoring gates and guards. Follows travel()'s
+ // arrival pattern (visit bump, gate cooldown, release, refresh)
+ // but is not a gate crossing: the arrival is the default Market
+ // spawn formation, clear of every gate. It ignores the inbound
+ // gate cooldown (a deliberate Collect press, not a travel edge)
+ // and sets the outbound one like travel does. Refuses the Market
+ // itself and the Technocopia interiors (the lobby exit is the way
+ // out of those).
+ bool retreatToMarket(unsigned presence,Profiler* profiler=nullptr) {
+  if(!exploring || area==AreaId::Market || inTechnocopia()) return false;
+  area=AreaId::Market;
+  const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
+  for(int i=0;i<4;i++) walkers[static_cast<std::size_t>(i)]={-1.8f+1.2f*static_cast<float>(i),1.5f};
+  gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
+ }
  bool inTechnocopia() const { return area==AreaId::TechnocopiaLobby || area==AreaId::TechnocopiaResearch; }
  void step(const std::array<Input,4>& in,unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring) return;

@@ -456,13 +456,13 @@ int main() {
   }
   // --- Day 3 G11: the boss-spot table is pinned to the triggers. Every
   // table position lies inside its own near* trigger, in the area the
-  // map names for that boss (the Golden rematch lives in the Market,
-  // which the map does not plot). Susano and Count have no spot.
+  // map names for that boss (the Golden rematch lives in the Market).
+  // Susano and Count have no spot.
   {
    const auto checkSpot=[&](BossId id,bool (DistrictWorld::*near)(unsigned) const,AreaId area) {
     float x=0,z=0;
     require(bossSpotPosition(id,x,z),"every boss spot has a table position");
-    require((id==BossId::GoldenChicken?AreaId::Market:bossMapArea(id))==area,"the spot sits in the area the map names for that boss");
+    require(bossMapArea(id)==area,"the spot sits in the area the map names for that boss");
     DistrictWorld w; w.enter(1); w.area=area; w.refresh(1);
     w.walkers[0]={x,z};
     require((w.*near)(0),"the table position lies inside its own trigger");
@@ -494,7 +494,10 @@ int main() {
   // single source of truth, and this block recomputes every boss/gate
   // circle overlap from the same constants the triggers use, so the
   // table cannot drift from the geometry. Overlap iff the centres are
-  // under 3.0 apart (trigger radius 2 + gate radius 1).
+  // 3.0 or less apart (trigger radius 2 + gate radius 1; the triggers
+  // are inclusive, so discs touching at exactly 3.0 overlap too). No
+  // pair sits on the boundary (pinned below), so the strict comparison
+  // and the inclusive reading agree on today's geometry.
   {
    // Gate centres from kAreas, in gateSide order (west, east, south, north).
    const auto gateCentre=[&](AreaId area,int side,float& gx,float& gz) {
@@ -515,7 +518,7 @@ int main() {
     const auto boss=static_cast<BossId>(b);
     float bx=0,bz=0;
     if(!bossSpotPosition(boss,bx,bz)) continue;
-    const auto area=boss==BossId::GoldenChicken?AreaId::Market:bossMapArea(boss);
+    const auto area=bossMapArea(boss);
     static constexpr int sides[4]={-1,1,-2,2};
     for(const int side:sides) {
      float gx=0,gz=0;
@@ -557,6 +560,16 @@ int main() {
    require(livingGateGuard(AreaId::PortlandStreet,-1,fresh)==BossId::LanternFowl,"Portland west names the Lantern Fowl once the Census Hen falls");
    fresh.bosses[static_cast<std::size_t>(BossId::LanternFowl)].defeated=true;
    require(livingGateGuard(AreaId::PortlandStreet,-1,fresh)==BossId::Count,"Portland west opens once both guards fall");
+   // A9-5: the Golden Chicken rematch has a map area (the Market), so
+   // the text map lists it and no caller needs a Golden special case.
+   // Susano stays unplotted (hidden arena, no world trigger).
+   require(bossMapArea(BossId::GoldenChicken)==AreaId::Market,"the Golden rematch maps to the Market");
+   require(bossMapArea(BossId::SusanoChicken)==AreaId::Count,"Susano stays off the map");
+   // A9-4 (investigated, no defect): the guard table really is in
+   // ascending BossId order; Lantern Fowl (13) before the pigs
+   // (15-17) is that order, not a violation. Pin it so the comment's
+   // claim is checked on every build.
+   for(std::size_t gi=1;gi<kGateGuards.size();gi++) require(static_cast<int>(kGateGuards[gi-1].boss)<static_cast<int>(kGateGuards[gi].boss),"the guard table is in ascending BossId order");
    // The stable short-name pointer agrees with the string form for
    // every boss, including the prefix-less Glassbeak and Count.
    for(int b=0;b<=kBossCount;b++) {
@@ -610,7 +623,7 @@ int main() {
        if(dest==AreaId::Count || reached[static_cast<std::size_t>(dest)]) continue;
        // Every guard of this gate lives in `area`, already reached.
        bool open=true;
-       for(const auto& g:kGateGuards) if(g.area==area && g.side==side) { const auto guardArea=g.boss==BossId::GoldenChicken?AreaId::Market:bossMapArea(g.boss); if(guardArea!=area) open=false; }
+       for(const auto& g:kGateGuards) if(g.area==area && g.side==side) { const auto guardArea=bossMapArea(g.boss); if(guardArea!=area) open=false; }
        if(open) { reached[static_cast<std::size_t>(dest)]=true; grew=true; }
       }
      }
@@ -621,6 +634,40 @@ int main() {
     require(livingGateGuard(AreaId::Market,-1,BossProgress{})==BossId::Count && livingGateGuard(AreaId::PortlandStreet,-2,BossProgress{})==BossId::Count,"Miss Ramen is reachable with zero defeats");
     // The first seal path needs no defeat either: Market east to Canal.
     require(livingGateGuard(AreaId::Market,1,BossProgress{})==BossId::Count,"the first seal path opens with zero defeats");
+   }
+  }
+  // --- C9-1 safe return (world level): retreatToMarket moves the
+  // party to the Market from any outdoor area, ignoring gates and
+  // guards, following travel()'s arrival pattern. It refuses the
+  // Market itself and the Technocopia interiors, and it leaves no
+  // new save state: the arrival is ordinary world state.
+  {
+   DistrictWorld w; w.enter(1); w.area=AreaId::Canal;
+   w.visited|=(1u<<static_cast<unsigned>(AreaId::Canal)); w.visits[static_cast<std::size_t>(AreaId::Canal)]=1;
+   w.walkers[0]={6.5f,0.f}; w.gateCooldown=0;
+   const int visitsBefore=w.visits[0];
+   require(w.retreatToMarket(1),"the retreat leaves a pocket area");
+   require(w.area==AreaId::Market && w.exploring,"the retreat lands in the Market, still exploring");
+   for(int i=0;i<4;i++) require(w.walkers[static_cast<std::size_t>(i)].x==-1.8f+1.2f*static_cast<float>(i) && w.walkers[static_cast<std::size_t>(i)].z==1.5f,"the retreat arrives at the Market spawn formation");
+   require(w.visits[0]==visitsBefore+1,"the retreat counts as a Market visit, like travel");
+   require(w.gateCooldown==30 && w.confirmHeld[0],"the retreat sets the outbound cooldown and requires a release");
+   require(validWorld(w),"the retreat arrival is valid saved state");
+   require(!w.retreatToMarket(1),"a retreat from the Market is refused");
+   require(w.area==AreaId::Market && w.visits[0]==visitsBefore+1,"the refused retreat changes nothing");
+   // The Technocopia interiors refuse: the lobby exit is the way out.
+   DistrictWorld t; t.enter(1); t.area=AreaId::TechnocopiaLobby;
+   t.visited|=(1u<<static_cast<unsigned>(AreaId::TechnocopiaLobby)); t.visits[static_cast<std::size_t>(AreaId::TechnocopiaLobby)]=1;
+   require(!t.retreatToMarket(1),"the retreat refuses the Technocopia lobby");
+   require(t.area==AreaId::TechnocopiaLobby,"the refused interior retreat changes nothing");
+   // Not exploring: a fresh world refuses.
+   DistrictWorld f;
+   require(!f.retreatToMarket(1),"the retreat refuses a world that is not exploring");
+   // Every outdoor area retreats: the gate geometry of the area is
+   // irrelevant, because the retreat is not a gate crossing.
+   for(const auto id:{AreaId::Canal,AreaId::PortlandStreet,AreaId::KelleySquare,AreaId::WorcesterCommon,AreaId::SouthbridgeStreet,AreaId::NorwichStreet,AreaId::QuinsigamondLake}) {
+    DistrictWorld a; a.enter(1); a.area=id;
+    a.visited|=(1u<<static_cast<unsigned>(id)); a.visits[static_cast<std::size_t>(id)]=1;
+    require(a.retreatToMarket(1) && a.area==AreaId::Market,"every outdoor area retreats to the Market");
    }
   }
   // --- Day 3 G3: the persistent objective line. explorationGoal() is the

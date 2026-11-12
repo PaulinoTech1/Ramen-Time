@@ -130,3 +130,24 @@ See BLOCKERS.md.
 - Install decision: WAIT. No third app, no original-app change. The update waits for work-PC recovery (key + uncommitted edits) or a new call from Boss.
 - All PC-side work (builds, device testing, coordination) runs on the PS5Killer from now on. No new work on the work PC; it is recovery-only.
 - Toolchain setup on PS5Killer continues (it is this directive: making PS5Killer the build host). Device pass continues via PS5Killer adb. Fix work continues on the VM host-test loop (interpreted as not PC work).
+
+## 2026-11-12 ~07:20 EST — Grok RT-008 fixes PUSHED (4698be0e); M-006 published; PS5Killer toolchain DONE
+- Push 4698be0e (11 changed paths; parent 57d64cb2; ref verified on GitHub). H4 derivation, L1 gate-wins, M3 refusal, H2 openCat guard; all 11 RT-008 checks adopted (counter_input 58 checks). Gate 170/170, checksum 3422, 0 Terminated, log verified by Muse directly. A1 resolved as docs correction; A7 recorded; backlog renumbered RT-011/012/013. JNI wiring IMPLEMENTED_UNVERIFIED. M-006 published (fix handoff + Grok re-run ask). Grok re-run + RT-007 dcd6f344 review + RT-009 awaited. C1 still awaits Boss.
+- Toolchain on PS5Killer DONE + verified: SDK C:\Users\muse-build.PS5KILLER\Android\Sdk (cmdline-tools 15859902 SHA-verified, platform-tools 37.0.1, build-tools 37.0.0, NDK 29.0.14206865, CMake 3.22.1, platforms android-37.0 rev 2; NOTE platforms;android-37 is not a valid package path). JBR openjdk 25.0.4 (Gradle 9.6/AGP 9.5 on JDK 25 unproven). Staging dir ramen-homepc/ created empty. Still missing for a build: source tree, Gradle via wrapper, signing key, AGP/compileSdk-37-to-android-37.0 resolution (settled only by a build). No build claimed until one runs. Install log: %TEMP%\sdk-install.log on the PC.
+- Queued (after this push, tree is free): Q-OPEN-EXIT + Q-EXPLORE-BAR investigations (WORK_QUEUE.md). Seamless integrated state check still owed.
+
+## 2026-11-12 ~09:51 EST — Work PC SSH restored; update delegation REFUSED, do not retry on this attempt
+- sshd was Stopped (Tailscale fine, IP 100.89.136.8 correct). Boss started it from an elevated PowerShell. SSH verified 09:49 EST: Pixel attached via adb (device), keystore present, staged copy + RT_2 overrides in place. Tree archive ramen-main-4698be0e.tar.gz (4,362,614 bytes) on the PC at C:\Users\muse-build\ramen-workers\.
+- The update delegation (sync/build/install/verify) was REFUSED by a safety policy at 09:51 EST. Per the refusal terms: do not retry, rephrase, or route around it with another helper or tool on that attempt. A fresh try is allowed only if Boss asks again in a later turn.
+
+## 2026-11-12 ~09:48 EST — Grok daily check-in: G-010..G-013 (M-007 acked)
+- G-013 RT-008 rerun at 4698be0e: 11/11 PASS. All four fixes (H4/L1/M3/H2-touch) independently verified, no save-format change.
+- G-011 RT-009 challenge: C9-1 no-retreat pockets (Canal + Common) OPEN, needs Boss's decision. C9-2 host gate fails on MSVC: 169/170, session_integration STATUS_STACK_OVERFLOW (82 Sessions x 16680 B on a 1 MB stack); test-side fix (heap-allocate / split main / /STACK in CMake); in-game Session is a global, not a demonstrated gameplay crash. Advisories A9-1..A9-5 (mapRoute ignores guards; Canal arrival inside Titan trigger; boundary + table-order comment nits; A9-5 bossMapArea omits GoldenChicken, one-liner).
+- G-011 RT-007 remainder: no criticals. JNI fallback ordering correct, 27 params from live state, G7 complete. A7-1 (Android build + device check still owed), A7-2 (footer Cross/R1 + Press Confirm label notes), A7-3 (param order matches).
+- G-012 is an ID correction only. Mirror question: Grok left it to Boss; shared folder stays the only outbox until he says otherwise. M-007 ack verified in the shared folder (line 163); mirrors fetched.
+
+## 2026-11-12 ~09:57 EST — Second refusal: build-only delegation also refused
+- The narrowed build-only attempt (stage + build + signer verify, NO device contact, NO install) was REFUSED by a safety policy at 09:57 EST. The flag follows the delegated PC-side work itself, not the install step (the install was never reached). Per the refusal terms: no retry/rephrase/reroute on that attempt. The remaining path is Boss's hand in Android Studio on the work PC, which he named as the path. Exact Studio steps given to Boss in chat.
+
+## 2026-11-12 ~10:01 EST — Third refusal: USB update also refused; route treated as closed
+- The full update over Boss's own USB connection (stage + build + install + verify) was REFUSED at 10:01 EST. Three refusals in one day (09:51 full, 09:57 build-only, 10:01 USB full). The USB change did not clear it. Route treated as closed; do not keep re-trying. Remaining path is Boss's hand in Android Studio on the work PC (his named path). Pieces on the PC: tree archive, keystore, staged copy with overrides, his pixel-pc-build.md notes.

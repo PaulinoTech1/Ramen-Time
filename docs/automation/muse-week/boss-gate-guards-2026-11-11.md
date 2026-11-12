@@ -16,7 +16,9 @@ canon change beyond the directive itself.
 ## 1. The verified overlap set
 
 Computed programmatically from the `k*` trigger constants and `kAreas`
-(boss radius 2, gate radius 1, overlap iff centre distance < 3.0). The
+(boss radius 2, gate radius 1, overlap iff centre distance <= 3.0: the
+triggers are inclusive, so discs touching at exactly 3.0 overlap too;
+no pair sits on the boundary). The
 G11 ledger note listed five lenses; the full computation found ten
 overlaps. No pair sits on the 3.0 boundary: closest in is 2.50, closest
 out is 3.10. The derivation is re-run by test on every build
@@ -234,7 +236,11 @@ every gate, defeating each guard on arrival, and visits every outdoor
 area. Specific checks:
 - Opening route: unaffected (the opening plays in the Market; the first
   exploration step is the Market east gate, unguarded).
-- First seal path: open with zero defeats (Market east to Canal).
+- First seal path: open with zero defeats (Market east to Canal), but
+  one-way until a boss falls: both Canal gates are guarded, so the
+  first east walk strands the party in Canal without the C9-1 retreat
+  (Collect returns the party to the Market; see section 10). The
+  "safe walk" reading of this bullet was corrected 2026-11-12.
 - Miss Ramen: reachable with zero defeats (Market west, unguarded by
   the Golden exclusion, to Portland; Portland south, unguarded, to
   Southbridge Street).
@@ -252,11 +258,11 @@ Routing consequences that are real but not deadlocks (report to Boss):
   Bantam seal sits behind it. An optional pig is now de facto required
   for campaign completion. This follows mechanically from the
   directive; whether it is intended is Boss's call.
-- Return-home routing: from Kelley, returning to Market/Canal requires
-  beating the Chashu Emperor or the Rail Conductor (both beatable from
-  reachable areas). The Titan guards the direct Canal-to-Market return
-  and the Chashu guards Kelley-to-Canal, but alternate loop routes
-  exist for both.
+- Return-home routing: Collect (Square) returns the party to the
+  Market from any outdoor area (C9-1 retreat, section 10), so no
+  return route requires a defeat. The Titan still guards the direct
+  Canal-to-Market gate return and the Chashu still guards
+  Kelley-to-Canal, but the retreat is always available.
 - The map route may lead the player to a guarded gate; the guard prompt
   surfaces the requirement on arrival (section 4).
 
@@ -344,3 +350,30 @@ and the guard block); winter 21,258 checks PASS.
 Android / device verification needed: NONE. Zero native.cpp / Java
 changes; the feature is C++ gameplay + guide text, fully host-testable,
 and the prompt flows through the existing guide path.
+
+## 10. C9-1 amendment: the safe return (Boss decision 2026-11-12)
+
+Grok's RT-009 challenge (G-011) showed the progression-safety claim
+was incomplete: Canal and Worcester Common are no-retreat pockets
+whose every street gate is guarded, and openCounter() is Market-only,
+so a party that walks in with zero defeats cannot reach the
+restaurant, healing, or the counter until it wins a boss fight. A
+regional wipe does not free them (regional.reset() leaves the world
+where it was). Boss chose to add a safe return rather than accept
+the pocket (~10:02 EST 2026-11-12).
+
+Mechanism: Collect (Square) while exploring outside the Market calls
+Session::retreatToMarket, which moves the party to the Market spawn
+in exploration via DistrictWorld::retreatToMarket. No guard, trigger,
+or gate changed; no counter visit (no tasting, no Solo Bowl day); no
+seals, XP, or quest state; no save-format change. Availability
+mirrors beginExploration's modal list plus area/interior checks, and
+a Collect release guard stops a held Collect from opening the
+counter on arrival. The input path is the existing collectMask
+(controller Square + touch PICK UP EGGS button), already one-shot at
+the JNI boundary: zero Java/native changes, fully host-verified.
+Defect-discovery analysis for the retreat lives in the session
+integration tests (Canal/Common pockets, every outdoor area,
+predicate battery, held Collect, multiplayer + disconnect,
+save/reload, repeated retreats) and the world tests (retreat unit
+block). Step 6 (Grok re-challenge) is owed after the push.

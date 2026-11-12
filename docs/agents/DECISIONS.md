@@ -22,6 +22,10 @@ Parallel cmake builds of session.h-heavy targets OOM-kill the compiler on this V
 
 `docs/atmosphere-shader-unlanded.patch` would wire `gameplay/atmosphere.h` outputs into the shaders. A safety policy refused landing it on 2026-11-10 when delegated to a worker. Do not retry, rephrase, or route around it. The atmosphere computation still runs in host tests with no visual effect.
 
+## C9-1 safe return: retreat to the Market (Boss, 2026-11-12 ~10:02 EST)
+
+Boss chose "Add a safe return from Canal and Common" over accepting the no-retreat pockets (Grok RT-009 C9-1). Mechanism: Collect (Square) while exploring outside the Market returns the party to the Worcester Public Market. Every guard, trigger, and gate stays intact; the retreat is an escape valve, not a guard change. It grants no tasting, no Solo Bowl day, no seals, and no XP; it never opens the counter; it adds no save record (the arrival is ordinary RTWORLD state). Availability: exploring, outside the Market, no fight, no modal, not in an interior. Unguarding gates or moving triggers was NOT authorized. The progression-safety write-up in `docs/automation/muse-week/boss-gate-guards-2026-11-11.md` was corrected to state the pocket plus the retreat. C9-2 (MSVC host-gate stack overflow) was fixed test-side by heap-allocating the session_integration Sessions; A9-5 (bossMapArea GoldenChicken case) and the A9-3 overlap comment were fixed in the same push. A9-4 was investigated and found to be no defect (the table is in ascending BossId order). A9-1 (mapRoute guard-awareness) is deferred, needs its own decision.
+
 ## Per-character first-clear XP ledger: GATED (Boss's save-format decision pending)
 
 Do NOT implement unilaterally. Opening-vs-rematch XP identity is also Boss's call.
