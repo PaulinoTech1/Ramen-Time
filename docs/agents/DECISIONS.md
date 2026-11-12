@@ -60,3 +60,7 @@ Never reach out on Boss's behalf, ever. Drafts only.
 ## Events rule (Boss, 2026-11-02)
 
 Stop looking for events without Boss's fresh word.
+
+## Geno guidance re-fire: defect, guard fixed (Boss, 2026-11-12 ~13:10 EST)
+
+Leaving the counter after a defeat re-fired Geno's full guidance scene on every Leave: the top-of-step guard (session.h:1707) called openingDefeatGuidance() unconditionally. Boss ruled it a defect. The guard now always re-enters exploration but fires the guidance only while owed (!progress.genoGreeted), matching the exploring-branch guard. The defeat-transition call still fires on each loss (designed, pinned by geno_tests). No save-format change: genoGreeted already persists in RTPROGRESS 3. Step-6 Grok challenge of the fix is owed via the parent.

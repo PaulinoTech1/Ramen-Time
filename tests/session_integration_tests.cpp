@@ -1673,10 +1673,17 @@ int main() {
    require(!s.meal.counterOpen && !s.story.active && !s.cat.menuOpen && !s.customer.open,"the defeat closes the counter, story, cat menu, and customer chat");
   }
   // Soak: 1200 ticks of varied live-exploration input never re-trigger
-  // the fight and never move the stale arena.
+  // the fight and never move the stale arena. The walker settles on
+  // the Market counter trigger, so counter visits are legitimate: the
+  // soak asserts the session stays out of combat (exploration or the
+  // counter), never that it stays in exploration. The fixed :1707
+  // guard no longer freezes the walker behind a re-fired guidance
+  // scene, so the soak also observes that no Leave during the 1200
+  // ticks re-fires the scene.
   {
    HEAP_SESSION(s); defeatOpening(s); settlePostDefeat(s);
    const auto ticks0=s.arena.ticks;
+   bool sawScene=false;
    for(int t=0;t<1200;t++) {
     auto in=idle();
     switch(t%6) {
@@ -1688,12 +1695,14 @@ int main() {
      default: in[0].guard=true; break;
     }
     s.step(in,1);
+    sawScene=sawScene || s.genoScene.active;
     if(t%200==199) {
-     require(s.world.exploring,"exploration survives the input soak");
+     require(s.world.exploring || s.meal.counterOpen,"the soak stays out of combat: exploration or the counter only");
      require(s.arena.targetHealth==567 && s.arena.boss.phase==1 && s.arena.ticks==ticks0,"the stale arena is never stepped during the soak");
      require(s.progress.result==RunResult::Defeat && s.opening.stage==OpeningStage::Fight,"the defeat result and Fight stage survive the soak");
     }
    }
+   require(!sawScene,"no Leave during the soak re-fires Geno's guidance");
    require(!s.regional.has_value(),"the soak starts no regional fight either");
   }
   // Save/restore round trip in the Java restore order: the post-defeat
@@ -1723,10 +1732,12 @@ int main() {
   }
   // Counter open/Leave cycle: the counter visit does not resume the
   // stale arena, the Leave re-enters exploration through the
-  // top-of-step guard (which re-fires Geno's guidance), and
-  // beginExploration stays available after the guidance is answered.
+  // top-of-step guard WITHOUT re-firing Geno's guidance once given
+  // (Boss 2026-11-12: the every-Leave re-fire is a defect), and
+  // beginExploration stays available after the Leave.
   {
    HEAP_SESSION(s); defeatOpening(s); settlePostDefeat(s);
+   require(s.progress.genoGreeted,"the greeting was given before the counter visit");
    const auto ticks0=s.arena.ticks;
    require(s.openCounter(),"the counter opens after the defeat");
    s.story.close();
@@ -1737,11 +1748,66 @@ int main() {
    require(!s.meal.counterOpen,"dodge leaves the counter");
    s.step(idle(),1);
    require(s.world.exploring,"the top-of-step guard re-enters exploration after the Leave");
-   require(s.genoScene.active,"the guard re-fires Geno's guidance on the Leave");
+   require(!s.genoScene.active,"the guard does not re-fire Geno's guidance once given");
+   require(s.progress.genoGreeted,"the greeting stays acknowledged across the Leave");
    require(s.arena.targetHealth==567 && s.arena.ticks==ticks0,"the Leave cycle never steps the stale arena");
-   settlePostDefeat(s);
-   require(s.beginExploration(1),"beginExploration stays available after the guidance is answered");
+   // A second Leave cycle: the guidance stays silent on every Leave.
+   require(s.openCounter(),"the counter opens for a second Leave cycle");
+   s.story.close();
+   for(int t=0;t<65;t++) s.step(idle(),1);
+   s.step(dg,1);
+   require(!s.meal.counterOpen,"dodge leaves the counter a second time");
+   s.step(idle(),1);
+   require(s.world.exploring && !s.genoScene.active && s.progress.genoGreeted,"the second Leave re-enters exploration without re-firing the guidance");
+   require(s.arena.targetHealth==567 && s.arena.ticks==ticks0,"the second Leave cycle never steps the stale arena");
+   require(s.beginExploration(1),"beginExploration stays available after the Leave cycles");
    require(s.world.exploring && s.arena.targetHealth==567,"beginExploration keeps the stale arena untouched");
+  }
+  // The fixed guard still fires the guidance when it is OWED: a
+  // post-defeat session that never received the greeting, sitting
+  // outside exploration with the counter closed, re-enters
+  // exploration AND starts Geno's guidance on the first step. This
+  // is the complement of the Leave-cycle fix above: the guard's
+  // predicate, not the call, is what changed.
+  {
+   HEAP_SESSION(s);
+   s.opening=MarketOpening::afterOrder();
+   s.progress.result=RunResult::Defeat; s.progress.defeats=1;
+   require(!s.world.exploring && !s.meal.counterOpen && !s.progress.genoGreeted,"the owed session starts outside exploration, counter closed, greeting owed");
+   s.step(idle(),1);
+   require(s.world.exploring,"the guard re-enters exploration for an owed greeting");
+   require(s.genoScene.active && !s.progress.genoGreeted,"the guard fires the owed guidance");
+   require(s.ambientText.starts_with("You're cooked\n"),"the owed guidance carries the defeat message");
+  }
+  // Restore composition: a greeted defeat, saved and restored in the
+  // Java order, still does not re-fire on a counter Leave. The
+  // acknowledgement survives the round trip (RTPROGRESS 3 carries
+  // genoGreeted; no save-format change).
+  {
+   HEAP_SESSION(s); defeatOpening(s); settlePostDefeat(s);
+   require(s.progress.genoGreeted,"the greeting was given before the save");
+   const auto arenaText=saveArenaState(s.arena);
+   const auto openingText=saveOpeningState(s.opening);
+   const auto progressText=saveProgress(s.progress);
+   const auto bossText=saveBossProgress(s.bossProgress);
+   const auto worldText=saveWorld(s.world);
+   HEAP_SESSION(r);
+   require(loadArenaState(arenaText,r.arena),"the stale arena record loads");
+   require(loadOpeningState(openingText,r.opening),"the Fight-stage opening record loads");
+   r.beginProgressRestore();
+   require(loadProgress(progressText,r.progress),"the Defeat progress record loads");
+   require(r.restoreBossProgress(bossText),"the zero boss record restores");
+   require(r.restoreWorldState(worldText),"the exploring world restores after the defeat");
+   require(r.progress.genoGreeted,"the greeting acknowledgement survives the restore");
+   const auto ticks0=r.arena.ticks;
+   require(r.openCounter(),"the counter opens after the restore");
+   r.story.close();
+   for(int t=0;t<65;t++) r.step(idle(),1);
+   auto dg=idle(); dg[0].dodge=true; r.step(dg,1);
+   require(!r.meal.counterOpen,"dodge leaves the counter after the restore");
+   r.step(idle(),1);
+   require(r.world.exploring && !r.genoScene.active && r.progress.genoGreeted,"the restored Leave re-enters exploration without re-firing the guidance");
+   require(r.arena.targetHealth==567 && r.arena.ticks==ticks0,"the restored Leave cycle never steps the stale arena");
   }
   // The restore guard rejects the inconsistent combination (exploring
   // world + live Active fight) and accepts the same world once the

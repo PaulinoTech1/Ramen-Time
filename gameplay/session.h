@@ -1704,7 +1704,12 @@ struct Session {
    }
    return; // No ordering/combat/economy/story/care/travel can run through the mandatory encounter.
   }
-  if(!progress.openingVictory && progress.result==RunResult::Defeat && !world.exploring && !meal.counterOpen && !regional.has_value()) { world.enter(presence);openingDefeatGuidance();return; }
+  // Leave-after-defeat re-entry: always re-enter exploration, but fire
+  // Geno's guidance only while it is still owed (Boss 2026-11-12: the
+  // every-Leave re-fire is a defect). The exploring-branch guard below
+  // shares this owed predicate; the defeat-transition call in the step
+  // tail keeps firing on each loss, as pinned by geno_tests.
+  if(!progress.openingVictory && progress.result==RunResult::Defeat && !world.exploring && !meal.counterOpen && !regional.has_value()) { world.enter(presence); if(!progress.genoGreeted) openingDefeatGuidance(); return; }
   if(progress.shopOpen) { progress.stepShop(in,presence,meal); if(!progress.shopOpen) meal.requireRelease(); return; }
   if(builder.open) { if(builder.step(in,presence,levels,loadouts)) progress.changed(); if(!builder.open) { applyBuilds(); meal.requireRelease(); } return; }
   if(challenge.open) {
