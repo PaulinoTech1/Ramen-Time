@@ -89,3 +89,12 @@ Direction: REALISTIC LIGHT, STYLIZED ART. Fixed oblique camera stays; graphics o
 - Stage F QUEUED: haptics capability detection + per-device safeguards.
 - Stage G QUEUED: full regression + JNI contract test + PC compile/build gates.
 - Stage H QUEUED: hardware validation (blocked on physical controllers + hub; blocked items stay blocked, never passed from mocks).
+
+## Twelve-player expansion (Boss spec 2026-11-12 ~17:03 EST; build directive 17:17 EST)
+
+Target: 12 PLAYABLE characters connected through a USB hub (Boss scope correction 16:55 EST; the controller spec's 12-connected/4-playable text is superseded). Work in the isolated worktree ~/workspace/ramen-time-12player/ (base 18a5c6c0); the worktree never pushes; integration to main is a gated file copy. Design doc (roster/canon, save migration, packet growth, camera, balance, perf budget) with Grok challenge must be approved before any core implementation.
+
+- Phase B DONE 2026-11-12: character identity. Persistent character profiles (ProfileId distinct from controller ids, slot numbers, display names; roster cap 32), customizable display names with an explicit validation policy (strict UTF-8, 1-20 code points, no controls, duplicates allowed, rename preserves progression, delete requires explicit confirmation), eight new templates (Noor PROVISIONAL, Pax, Ember, Nori, Ciel, Lou, Inez, Reed) with distinctive appearance/silhouette/symbol and an identical fresh baseline (no superiority either direction), versioned RTPROFILE 1 serialization with strict validation and transactional load. Active gameplay stays 4-player; zero Java changes; storage wiring deferred to Phase C; character-select UI deferred to Phase F; no save migration; no balance changes. Gate green in the worktree (171/171, checksum 2626 unchanged, 0 Terminated); fresh main gate + push follow in the same job. Step-6 Grok challenge owed after the push (parent's job). Template 5 name "Noor" is PROVISIONAL and Boss-renameable (spec "Mara" collides with NPC Mara the Kind Employee).
+- Phase C QUEUED: save migration execution + profile storage wiring (SharedPreferences "profiles"/"roster", Base64 RTPROFILE record, JNI saveProfiles/restoreProfiles) + campaign/host save separation.
+- Phase F QUEUED: character-select UI (lobby/menu).
+- Later phases QUEUED per spec section 22: core 12-player expansion (packet growth, camera/HUD scaling, dynamic difficulty 1-12), campaign/host logic (Phases C/H), acceptance matrix for every player count 1-12.

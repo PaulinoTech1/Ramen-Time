@@ -1,0 +1,397 @@
+#include "gameplay/character_profiles.h"
+#include <cstdlib>
+#include <iostream>
+namespace {
+using namespace ramen;
+long checks=0;
+void require(bool v,const char* why) { ++checks; if(!v) { std::cerr<<"character_profile assertion failed: "<<why<<'\n'; std::exit(1); } }
+// Byte-exact string builder: avoids \x escapes (which swallow following
+// hex digits) and keeps this file pure ASCII for the MSVC /W4 build.
+std::string raw(std::initializer_list<unsigned int> bs) {
+ std::string s;
+ for(unsigned int b:bs) s+=static_cast<char>(static_cast<unsigned char>(b));
+ return s;
+}
+bool sameLevel(const CharacterLevel& a,const CharacterLevel& b) {
+ return a.level==b.level && a.xp==b.xp && a.attributes==b.attributes && a.bossWins==b.bossWins && a.repeatWins==b.repeatWins;
+}
+bool sameLoadout(const PlayerLoadout& a,const PlayerLoadout& b) {
+ return a.bowl==b.bowl && a.ingredients==b.ingredients && a.techniques==b.techniques && a.ownedBowls==b.ownedBowls && a.ownedIngredients==b.ownedIngredients && a.ownedTechniques==b.ownedTechniques;
+}
+bool sameMastery(const TechniqueMastery& a,const TechniqueMastery& b) { return a.xp==b.xp; }
+bool sameProfile(const CharacterProfile& a,const CharacterProfile& b) {
+ return a.id==b.id && a.displayName==b.displayName && a.appearance.r==b.appearance.r && a.appearance.g==b.appearance.g && a.appearance.b==b.appearance.b && a.appearance.symbol==b.appearance.symbol && a.appearance.silhouette==b.appearance.silhouette && sameLevel(a.level,b.level) && sameLoadout(a.loadout,b.loadout) && sameMastery(a.mastery,b.mastery) && a.progress.achievements==b.progress.achievements && a.progress.campaignsCompleted==b.progress.campaignsCompleted && a.progress.bossCredits==b.progress.bossCredits && a.statistics.sessions==b.statistics.sessions && a.statistics.playTicks==b.statistics.playTicks && a.statistics.revives==b.statistics.revives && a.preferences.hapticsEnabled==b.preferences.hapticsEnabled && a.preferences.hapticIntensity==b.preferences.hapticIntensity && a.preferences.deadZone==b.preferences.deadZone;
+}
+bool sameBuild(const BuildModifiers& a,const BuildModifiers& b) {
+ return a.maxHealth==b.maxHealth && a.eggDamagePercent==b.eggDamagePercent && a.walkPercent==b.walkPercent && a.dodgeCooldownPercent==b.dodgeCooldownPercent && a.chargePercent==b.chargePercent && a.stunPercent==b.stunPercent && a.bossDamagePercent==b.bossDamagePercent && a.eggSpeedPercent==b.eggSpeedPercent && a.synergyPercent==b.synergyPercent && a.pickupBonus==b.pickupBonus && a.healOnPickup==b.healOnPickup && a.ricochet==b.ricochet && a.pressureDouble==b.pressureDouble && a.garlicMark==b.garlicMark && a.chiliBurn==b.chiliBurn && a.dodgeCuresPoison==b.dodgeCuresPoison && a.chargeShield==b.chargeShield && a.chargeShieldPercent==b.chargeShieldPercent && a.tareReduction==b.tareReduction && a.miseEnPlace==b.miseEnPlace && a.equilibrium==b.equilibrium && a.wokHei==b.wokHei && a.masteryChargedDamage==b.masteryChargedDamage && a.masteryDodgeSpeed==b.masteryDodgeSpeed && a.masteryRicochetDamage==b.masteryRicochetDamage && a.masteryPickupCooldown==b.masteryPickupCooldown && a.masteryPoisonImmunity==b.masteryPoisonImmunity && a.techMask==b.techMask && a.darkTare==b.darkTare && a.smokedInferno==b.smokedInferno && a.spicyMiso==b.spicyMiso && a.thunderingShoyu==b.thunderingShoyu && a.midnightTonkotsu==b.midnightTonkotsu && a.grandEmulsion==b.grandEmulsion && a.heavyNoodle==b.heavyNoodle && a.heavyMiso==b.heavyMiso;
+}
+std::string payloadOf(const std::string& record) { return record.substr(record.find('\n')+1); }
+std::string rehashed(const std::string& payload) { return "RTPROFILE 1 "+std::to_string(mealHash(payload))+"\n"+payload; }
+// Replace one token on the first profile line (payload line index 1) and
+// rebuild the record with a correct hash, so the rejection under test
+// exercises field validation rather than the hash check. Token indices
+// follow the RTPROFILE field order documented in character_profiles.h.
+std::string withToken(const std::string& record,std::size_t tokenIndex,const std::string& value) {
+ const std::string payload=payloadOf(record);
+ const auto firstNl=payload.find('\n');
+ const std::string head=payload.substr(0,firstNl+1);
+ std::string rest=payload.substr(firstNl+1);
+ const auto lineEnd=rest.find('\n');
+ const std::string line=rest.substr(0,lineEnd);
+ const std::string tail=rest.substr(lineEnd);
+ std::istringstream in(line);
+ std::vector<std::string> tokens;
+ std::string tok;
+ while(in>>tok) tokens.push_back(tok);
+ tokens[tokenIndex]=value;
+ std::string rebuilt;
+ for(std::size_t i=0;i<tokens.size();i++) { if(i) rebuilt+=' '; rebuilt+=tokens[i]; }
+ return rehashed(head+rebuilt+tail);
+}
+std::string withFirstLine(const std::string& record,const std::string& firstLine) {
+ const std::string payload=payloadOf(record);
+ const auto nl=payload.find('\n');
+ return rehashed(firstLine+"\n"+payload.substr(nl+1));
+}
+// A rejected load must leave the destination untouched: the sentinel
+// roster serializes identically before and after every rejection.
+void expectReject(const std::string& text,const char* why) {
+ CharacterRoster sentinel;
+ ProfileId id{};
+ require(createProfile(sentinel,0,"",id),"sentinel roster builds");
+ const std::string before=saveRoster(sentinel);
+ require(!loadRoster(text,sentinel),why);
+ require(saveRoster(sentinel)==before,"rejected load leaves the destination untouched");
+}
+}
+int main() {
+ // The original four keep their exact identities and stats.
+ require(validPlayerIdentities(),"original four identities still valid");
+ require(std::string(playerName(0))=="June" && std::string(playerName(3))=="Sol","playerName unchanged");
+ require(kCharacterTemplateCount==12,"twelve default templates");
+ for(int i=0;i<4;i++) {
+  const auto& t=kCharacterTemplates[static_cast<std::size_t>(i)];
+  const auto& fixed=kPlayerIdentities[static_cast<std::size_t>(i)];
+  require(std::string(t.name)==fixed.name && t.r==fixed.r && t.g==fixed.g && t.b==fixed.b && std::string(t.blurb)==fixed.blurb,"template matches the fixed identity exactly");
+ }
+ // PROVISIONAL NAME: template 4 is the spec's "Mara", renamed to "Noor"
+ // because Mara collides with the NPC Mara the Kind Employee. This pin
+ // exists so a rename is deliberate, not drift. Boss-renameable.
+ require(std::string(kCharacterTemplates[4].name)=="Noor","template 5 carries the provisional name Noor");
+ require(std::string(kCharacterTemplates[4].blurb)=="the late-night ramen courier, lantern lit","provisional template keeps the courier description");
+ for(int i=0;i<12;i++) {
+  const auto& t=kCharacterTemplates[static_cast<std::size_t>(i)];
+  require(t.name && *t.name && t.blurb && *t.blurb,"every template has a name and a description");
+  require(validDisplayName(t.name),"every template default name passes validation");
+  require(t.symbol>=0 && t.symbol<static_cast<int>(kProfileSymbols.size()),"template symbol in range");
+  require(t.silhouette>=0 && t.silhouette<kSilhouetteVariantCount,"template silhouette in range");
+  require(std::string(t.name)!="Mara","no template is named Mara");
+  for(int j=i+1;j<12;j++) {
+   const auto& o=kCharacterTemplates[static_cast<std::size_t>(j)];
+   require(std::string(t.name)!=o.name,"no two templates share a name");
+   require(t.r!=o.r || t.g!=o.g || t.b!=o.b,"no two templates share a color");
+   require(t.symbol!=o.symbol,"no two templates share a symbol");
+  }
+ }
+ // No template name collides with an established NPC or chat name
+ // (audit sources: worcester_npcs.h, conversations.h kChatNames,
+ // area_dialogue_more.h). Hardcoded pins with cited sources; the audit
+ // that produced this list is documented in docs/character-profiles.md.
+ static constexpr const char* kNpcPins[]={"Mara","Mira","Eli","Tess","Bram","Mabel","Okafor","Silas","Geno","Dev","Vance","Priya","Ana","Ben","Della","Ilya","Anselm","Willa","Hana"};
+ for(int i=0;i<12;i++) for(const char* npc:kNpcPins) require(std::string(kCharacterTemplates[static_cast<std::size_t>(i)].name)!=npc,"template name does not collide with an NPC name");
+ // Template parity: identical baseline, no superiority either way.
+ CharacterProfile baseline;
+ require(makeTemplateProfile(0,1ull,"",baseline),"template 0 builds");
+ const BuildModifiers baselineBuild=computePlayerBuild(baseline.level,baseline.loadout,&baseline.mastery);
+ for(int i=0;i<12;i++) {
+  CharacterProfile p;
+  require(makeTemplateProfile(i,static_cast<ProfileId>(i+1),"",p),"every template builds");
+  require(p.level.level==1 && p.level.xp==0 && p.level.bossWins==0 && p.level.repeatWins==0,"template starts at level 1 with no wins");
+  require(sameLevel(p.level,baseline.level),"template level matches the baseline exactly");
+  require(sameLoadout(p.loadout,startingLoadout()),"template loadout is the starting loadout");
+  require(sameLoadout(p.loadout,baseline.loadout),"template loadout matches the baseline exactly");
+  require(sameMastery(p.mastery,baseline.mastery),"template mastery matches the baseline exactly");
+  require(validProfile(p),"fresh template profile is valid");
+  require(sameBuild(computePlayerBuild(p.level,p.loadout,&p.mastery),baselineBuild),"template combat build matches the baseline exactly");
+ }
+ // makeTemplateProfile rejects bad input without producing a profile.
+ {
+  CharacterProfile p;
+  require(!makeTemplateProfile(-1,1ull,"",p),"negative template index rejected");
+  require(!makeTemplateProfile(12,1ull,"",p),"template index 12 rejected");
+  require(!makeTemplateProfile(0,0ull,"",p),"invalid profile id rejected");
+  require(!makeTemplateProfile(0,1ull,"Bad\nName",p),"invalid override name rejected");
+  require(makeTemplateProfile(0,1ull,"Custom Name",p) && p.displayName=="Custom Name","valid override name is used");
+  require(makeTemplateProfile(0,1ull,"",p) && p.displayName=="June","empty override falls back to the template name");
+ }
+ // Name validation: the documented policy, pinned case by case.
+ require(validDisplayName("June"),"plain name valid");
+ require(validDisplayName("A"),"single character valid");
+ require(validDisplayName("Mary Jane"),"interior space valid");
+ require(validDisplayName("O'Brien"),"apostrophe valid");
+ require(validDisplayName("Mary-Jane"),"hyphen valid");
+ require(validDisplayName(std::string(20,'x')),"20 ASCII code points valid");
+ require(validDisplayName(raw({0xC3,0xA9})),"2-byte code point valid");
+ require(validDisplayName(raw({0xE3,0x83,0xA9,0xE3,0x83,0xBC,0xE3,0x83,0xA1,0xE3,0x83,0xB3})),"4 katakana code points valid");
+ require(validDisplayName(raw({0xF0,0x9F,0x8D,0x9C})+"Fan"),"4-byte emoji plus ASCII valid");
+ {
+  std::string twenty;
+  for(int i=0;i<20;i++) twenty+=raw({0xE3,0x83,0xA9});
+  require(validDisplayName(twenty),"20 multibyte code points valid");
+  std::string twentyFour;
+  for(int i=0;i<20;i++) twentyFour+=raw({0xF0,0x9F,0x8D,0x9C});
+  require(twentyFour.size()==80u && validDisplayName(twentyFour),"20 four-byte code points valid at the 80-byte bound");
+  std::string twentyOne=twenty+raw({0xE3,0x83,0xA9});
+  require(!validDisplayName(twentyOne),"21 code points rejected");
+ }
+ require(!validDisplayName(""),"empty name rejected");
+ require(!validDisplayName(std::string(21,'x')),"21 ASCII code points rejected");
+ require(!validDisplayName(" June"),"leading space rejected");
+ require(!validDisplayName("June "),"trailing space rejected");
+ require(!validDisplayName("   "),"all-spaces name rejected");
+ require(!validDisplayName(raw({0x61,0x0A,0x62})),"newline rejected");
+ require(!validDisplayName(raw({0x61,0x09,0x62})),"tab rejected");
+ require(!validDisplayName(raw({0x61,0x01,0x62})),"C0 control rejected");
+ require(!validDisplayName(raw({0x7F})),"DEL rejected");
+ require(!validDisplayName(raw({0xC2,0x80})),"C1 control rejected");
+ require(!validDisplayName(raw({0xFF})),"invalid UTF-8 byte rejected");
+ require(!validDisplayName(raw({0xC3})),"truncated sequence rejected");
+ require(!validDisplayName(raw({0xC0,0x80})),"overlong encoding rejected");
+ require(!validDisplayName(raw({0xED,0xA0,0x80})),"surrogate encoding rejected");
+ require(!validDisplayName(raw({0xF4,0x90,0x80,0x80})),"code point above U+10FFFF rejected");
+ require(!validDisplayName(raw({0xE2,0x80,0xA8})),"U+2028 line separator rejected");
+ require(!validDisplayName(raw({0xE2,0x80,0xA9})),"U+2029 paragraph separator rejected");
+ require(!validDisplayName(raw({0xEF,0xBB,0xBF})),"U+FEFF byte-order mark rejected");
+ require(utf8CodePointCount("June")==4,"ASCII code point count");
+ require(utf8CodePointCount(raw({0xE3,0x83,0xA9,0xE3,0x83,0xBC}))==2,"multibyte code point count");
+ require(utf8CodePointCount(raw({0xFF}))==-1,"invalid UTF-8 count fails");
+ require(truncateDisplayName("June",12)=="June","short name untruncated");
+ require(truncateDisplayName("ABCDEFGHIJKLM",12)=="ABCDEFGHIJKL...","13 code points truncate to 12 plus ellipsis");
+ require(truncateDisplayName(std::string(20,'x'),12)=="xxxxxxxxxxxx...","20 code points truncate to 12 plus ellipsis");
+ {
+  std::string fifteen;
+  for(int i=0;i<15;i++) fifteen+=raw({0xE3,0x83,0xA9});
+  const std::string cut=truncateDisplayName(fifteen,12);
+  require(utf8CodePointCount(cut)==15 && validDisplayName(cut),"multibyte truncation never splits a sequence");
+ }
+ require(truncateDisplayName("Bad\nName",12).empty(),"truncation fails closed on an invalid name");
+ require(truncateDisplayName("June",0).empty(),"truncation with no room returns empty");
+ // Hex name encoding: strict, round-tripping, bounded.
+ require(hexEncodeName("June")=="4a756e65","hex encoding is lowercase and exact");
+ {
+  std::string decoded;
+  require(hexDecodeName("4a756e65",decoded) && decoded=="June","hex decoding round-trips");
+  require(!hexDecodeName("4a756e6",decoded),"odd-length hex rejected");
+  require(!hexDecodeName("zz",decoded),"non-hex rejected");
+  require(!hexDecodeName("",decoded),"empty hex rejected");
+  require(!hexDecodeName(std::string(162,'a'),decoded),"overlong hex rejected");
+ }
+ // Roster operations.
+ {
+  CharacterRoster roster;
+  require(validRoster(roster) && roster.nextId==1ull && roster.profiles.empty(),"empty roster is valid");
+  ProfileId id0{},id1{};
+  require(createProfile(roster,0,"",id0) && id0==1ull,"first profile gets id 1");
+  require(roster.nextId==2ull,"next id advances");
+  require(createProfile(roster,5,"June",id1) && id1==2ull,"duplicate display name allowed");
+  require(findProfile(roster,1ull)!=nullptr && findProfile(roster,1ull)->displayName=="June","find by id returns the first June");
+  require(findProfile(roster,2ull)!=nullptr && findProfile(roster,2ull)->appearance.symbol==5,"find by id distinguishes the duplicate name");
+  require(findProfile(roster,99ull)==nullptr,"missing id not found");
+  require(!createProfile(roster,0,"Bad\nName",id1),"invalid name create fails");
+  require(roster.nextId==3ull && roster.profiles.size()==2u,"failed create leaves roster and next id untouched");
+  require(!createProfile(roster,12,"",id1),"bad template create fails");
+  require(renameProfile(roster,1ull,"Renamed"),"rename succeeds");
+  require(findProfile(roster,1ull)->displayName=="Renamed","rename takes effect");
+  require(!renameProfile(roster,1ull,""),"empty rename rejected");
+  require(!renameProfile(roster,1ull,"Bad\nName"),"invalid rename rejected");
+  require(findProfile(roster,1ull)->displayName=="Renamed","failed rename leaves the name untouched");
+  require(!renameProfile(roster,99ull,"Ghost"),"rename of a missing id fails");
+  require(!removeProfile(roster,1ull,false),"unconfirmed delete is a no-op");
+  require(findProfile(roster,1ull)!=nullptr,"unconfirmed delete leaves the profile in place");
+  require(!removeProfile(roster,99ull,true),"delete of a missing id fails");
+  require(removeProfile(roster,1ull,true),"confirmed delete succeeds");
+  require(findProfile(roster,1ull)==nullptr,"deleted profile is gone");
+  ProfileId id2{};
+  require(createProfile(roster,3,"",id2) && id2==3ull,"deleted ids are never reused");
+  CharacterAppearance bad{2.f,0.f,0.f,0,0};
+  require(!setProfileAppearance(roster,2ull,bad),"out-of-range color rejected");
+  bad={0.f,0.f,0.f,12,0};
+  require(!setProfileAppearance(roster,2ull,bad),"out-of-range symbol rejected");
+  bad={0.f,0.f,0.f,0,4};
+  require(!setProfileAppearance(roster,2ull,bad),"out-of-range silhouette rejected");
+  bad={std::numeric_limits<float>::quiet_NaN(),0.f,0.f,0,0};
+  require(!setProfileAppearance(roster,2ull,bad),"NaN color rejected");
+  require(!setProfileAppearance(roster,99ull,CharacterAppearance{}),"appearance change for a missing id fails");
+  const CharacterAppearance good{.1f,.2f,.3f,6,2};
+  require(setProfileAppearance(roster,2ull,good) && findProfile(roster,2ull)->appearance.symbol==6,"valid appearance change applies");
+  require(validRoster(roster),"roster stays valid through operations");
+ }
+ // Rename never resets progression.
+ {
+  CharacterRoster roster;
+  ProfileId id{};
+  require(createProfile(roster,0,"",id),"rename test profile builds");
+  CharacterProfile* p=findProfile(roster,id);
+  p->level.level=14; p->level.xp=300; p->level.attributes={{2,1,0,0,0,0,0}}; p->level.bossWins=5; p->level.repeatWins=2;
+  p->mastery.xp[0]=70;
+  p->progress.achievements=5u; p->progress.campaignsCompleted=2; p->progress.bossCredits=3u;
+  p->statistics.sessions=9; p->statistics.playTicks=12345; p->statistics.revives=4;
+  p->preferences.hapticsEnabled=false; p->preferences.hapticIntensity=.5f; p->preferences.deadZone=.3f;
+  require(validProfile(*p),"progressed profile is valid");
+  const CharacterProfile before=*p;
+  require(renameProfile(roster,id,"New Name"),"rename of a progressed profile succeeds");
+  const CharacterProfile& after=*findProfile(roster,id);
+  require(after.displayName=="New Name" && after.id==before.id,"rename changes only the name and keeps the id");
+  require(sameLevel(after.level,before.level) && sameLoadout(after.loadout,before.loadout) && sameMastery(after.mastery,before.mastery),"rename preserves level, loadout, and mastery");
+  require(after.progress.achievements==before.progress.achievements && after.progress.campaignsCompleted==before.progress.campaignsCompleted && after.progress.bossCredits==before.progress.bossCredits,"rename preserves personal progress");
+  require(after.statistics.sessions==before.statistics.sessions && after.statistics.playTicks==before.statistics.playTicks && after.statistics.revives==before.statistics.revives,"rename preserves statistics");
+  require(after.preferences.hapticsEnabled==before.preferences.hapticsEnabled && after.preferences.hapticIntensity==before.preferences.hapticIntensity && after.preferences.deadZone==before.preferences.deadZone,"rename preserves preferences");
+ }
+ // Roster capacity: 32 profiles, then the 33rd is refused.
+ {
+  CharacterRoster roster;
+  ProfileId id{};
+  for(int i=0;i<32;i++) require(createProfile(roster,i%12,"",id),"roster fills to 32");
+  require(roster.nextId==33ull,"next id is 33 after 32 creates");
+  require(!createProfile(roster,0,"",id),"33rd profile refused");
+  require(roster.nextId==33ull && roster.profiles.size()==32u,"refused create leaves roster and next id untouched");
+  require(validRoster(roster),"full roster is valid");
+  require(removeProfile(roster,1ull,true) && createProfile(roster,0,"",id) && id==33ull,"room freed by a delete takes the next id, never a reused one");
+ }
+ // Serialization round-trips: canonical save equality plus field equality.
+ {
+  CharacterRoster empty;
+  require(loadRoster(saveRoster(empty),empty) && empty.profiles.empty() && empty.nextId==1ull,"empty roster round-trips");
+  CharacterRoster roster;
+  ProfileId id{};
+  for(int i=0;i<12;i++) require(createProfile(roster,i,"",id),"twelve-template roster builds");
+  require(createProfile(roster,0,"June",id),"duplicate name joins the roster");
+  require(createProfile(roster,6,raw({0xE3,0x83,0xA9,0xE3,0x83,0xBC,0xE3,0x83,0xA1,0xE3,0x83,0xB3}),id),"Unicode name joins the roster");
+  CharacterProfile* p=findProfile(roster,1ull);
+  p->level.level=14; p->level.xp=300; p->level.attributes={{2,1,0,0,0,0,0}}; p->level.bossWins=5;
+  p->mastery.xp[0]=70; p->progress.achievements=5u; p->progress.bossCredits=3u;
+  p->statistics.sessions=9; p->statistics.playTicks=12345; p->statistics.revives=4;
+  p->preferences.hapticsEnabled=false; p->preferences.hapticIntensity=.5f; p->preferences.deadZone=.3f;
+  require(validRoster(roster),"progressed roster is valid");
+  const std::string saved=saveRoster(roster);
+  require(saved.rfind("RTPROFILE 1 ",0)==0,"record carries the RTPROFILE 1 magic");
+  CharacterRoster loaded;
+  require(loadRoster(saved,loaded),"roster loads");
+  require(saveRoster(loaded)==saved,"save, load, save is canonical");
+  require(loaded.nextId==roster.nextId && loaded.profiles.size()==roster.profiles.size(),"loaded roster size and next id match");
+  for(std::size_t i=0;i<roster.profiles.size();i++) require(sameProfile(loaded.profiles[i],roster.profiles[i]),"loaded profile matches field for field");
+  require(renameProfile(loaded,1ull,"Renamed") && loadRoster(saveRoster(loaded),loaded) && findProfile(loaded,1ull)->displayName=="Renamed","rename survives a round-trip");
+ }
+ // Rejections: corrupt records fail without touching the destination.
+ {
+  CharacterRoster roster;
+  ProfileId id{};
+  require(createProfile(roster,0,"",id),"rejection base roster builds");
+  const std::string good=saveRoster(roster);
+  expectReject("","empty record rejected");
+  expectReject("RTPROFILE 1","record without a newline rejected");
+  expectReject("RTPROFILX 1 "+std::to_string(mealHash(payloadOf(good)))+"\n"+payloadOf(good),"bad magic rejected");
+  expectReject("RTPROFILE 2 "+std::to_string(mealHash(payloadOf(good)))+"\n"+payloadOf(good),"bad version rejected");
+  expectReject("RTPROFILE 1 0\n"+payloadOf(good),"bad hash rejected");
+  expectReject(rehashed(payloadOf(good).substr(0,payloadOf(good).size()/2)),"truncated payload rejected");
+  expectReject(withFirstLine(good,"2 2"),"count larger than the lines present rejected");
+  expectReject(withFirstLine(good,"2 0"),"count smaller than the lines present rejected");
+  expectReject(withFirstLine(good,"0 1"),"next id zero rejected");
+  expectReject(withFirstLine(good,"1 1"),"next id not above every profile id rejected");
+  expectReject(withToken(good,0,"0"),"profile id zero rejected");
+  expectReject(withToken(good,1,"abc"),"odd-length name hex rejected");
+  expectReject(withToken(good,1,"zz"),"non-hex name rejected");
+  expectReject(withToken(good,1,std::string(162,'a')),"overlong name hex rejected");
+  expectReject(withToken(good,1,"610162"),"name hex decoding to a control character rejected");
+  expectReject(withToken(good,2,"nan"),"NaN color rejected");
+  expectReject(withToken(good,2,"1.5"),"color above 1 rejected");
+  expectReject(withToken(good,3,"-0.1"),"negative color rejected");
+  expectReject(withToken(good,5,"12"),"symbol out of range rejected");
+  expectReject(withToken(good,5,"-1"),"negative symbol rejected");
+  expectReject(withToken(good,6,"4"),"silhouette out of range rejected");
+  expectReject(withToken(good,7,"0"),"level zero rejected");
+  expectReject(withToken(good,7,"51"),"level 51 rejected");
+  expectReject(withToken(good,8,"101"),"XP above the level cap rejected");
+  expectReject(withToken(good,9,"1"),"overspent attribute rejected");
+  expectReject(withToken(good,18,"99"),"bowl index out of range rejected");
+  expectReject(withToken(good,35,"151"),"mastery XP above 150 rejected");
+  expectReject(withToken(good,48,"512"),"achievements mask out of range rejected");
+  expectReject(withToken(good,49,"-1"),"negative campaigns completed rejected");
+  expectReject(withToken(good,50,"524288"),"boss credits mask out of range rejected");
+  expectReject(withToken(good,54,"2"),"haptics flag other than 0 or 1 rejected");
+  expectReject(withToken(good,55,"1.5"),"haptic intensity above 1 rejected");
+  expectReject(withToken(good,56,"0.6"),"dead zone above 0.5 rejected");
+  expectReject(rehashed(payloadOf(good)+"xyz"),"trailing garbage rejected");
+  expectReject(std::string(65537,'x'),"oversized record rejected");
+  // Duplicate ids across two profile lines.
+  {
+   CharacterRoster two;
+   require(createProfile(two,0,"",id) && createProfile(two,1,"",id),"two-profile roster builds");
+   const std::string twoSaved=saveRoster(two);
+   const std::string payload=payloadOf(twoSaved);
+   const auto firstNl=payload.find('\n');
+   const std::string head=payload.substr(0,firstNl+1);
+   std::string rest=payload.substr(firstNl+1);
+   const auto lineEnd=rest.find('\n');
+   const std::string line0=rest.substr(0,lineEnd);
+   const std::string dup=head+line0+"\n"+line0+"\n";
+   expectReject(rehashed(dup),"duplicate profile ids rejected");
+  }
+  // An equipped-but-unowned ingredient fails loadout validation.
+  {
+   CharacterRoster one;
+   require(createProfile(one,0,"",id),"loadout rejection roster builds");
+   const CharacterProfile& prof=one.profiles[0];
+   int unowned=-1;
+   for(int i=0;i<static_cast<int>(kIngredients.size());i++) if((prof.loadout.ownedIngredients&(1u<<static_cast<unsigned>(i)))==0u) { unowned=i; break; }
+   require(unowned>=0,"an unowned ingredient exists for the test");
+   expectReject(withToken(saveRoster(one),19,std::to_string(unowned)),"equipped but unowned ingredient rejected");
+  }
+ }
+ // validSingleLevel agrees with validLevels on every battery case.
+ {
+  const auto agree=[](const CharacterLevel& c) {
+   const std::array<CharacterLevel,4> party{{c,c,c,c}};
+   return validSingleLevel(c)==validLevels(party);
+  };
+  CharacterLevel ok;
+  require(agree(ok),"level 1 baseline agrees");
+  CharacterLevel maxed;
+  maxed.level=50; maxed.xp=4900; maxed.attributes={{20,20,9,0,0,0,0}}; maxed.bossWins=100000; maxed.repeatWins=100000;
+  require(agree(maxed) && validSingleLevel(maxed),"level 50 cap case agrees and is valid");
+  CharacterLevel bad;
+  bad.level=0; require(agree(bad) && !validSingleLevel(bad),"level 0 agrees and is invalid");
+  bad=CharacterLevel{}; bad.level=51; require(agree(bad) && !validSingleLevel(bad),"level 51 agrees and is invalid");
+  bad=CharacterLevel{}; bad.xp=101; require(agree(bad) && !validSingleLevel(bad),"XP over cap agrees and is invalid");
+  bad=maxed; bad.xp=4901; require(agree(bad) && !validSingleLevel(bad),"level 50 XP over cap agrees and is invalid");
+  bad=CharacterLevel{}; bad.attributes[0]=21; require(agree(bad) && !validSingleLevel(bad),"attribute over cap agrees and is invalid");
+  bad=CharacterLevel{}; bad.attributes[0]=-1; require(agree(bad) && !validSingleLevel(bad),"negative attribute agrees and is invalid");
+  bad=CharacterLevel{}; bad.attributes[0]=1; require(agree(bad) && !validSingleLevel(bad),"overspent attribute agrees and is invalid");
+  bad=CharacterLevel{}; bad.bossWins=-1; require(agree(bad) && !validSingleLevel(bad),"negative boss wins agrees and is invalid");
+  bad=CharacterLevel{}; bad.bossWins=100001; require(agree(bad) && !validSingleLevel(bad),"boss wins over cap agrees and is invalid");
+  bad=CharacterLevel{}; bad.repeatWins=-1; require(agree(bad) && !validSingleLevel(bad),"negative repeat wins agrees and is invalid");
+ }
+ // Existing saves are untouched by this phase: the party records
+ // round-trip exactly as before (additive only, no behavior change).
+ {
+  std::array<CharacterLevel,4> levels{};
+  levels[0].level=14; levels[0].xp=300; levels[0].attributes={{2,1,0,0,0,0,0}}; levels[0].bossWins=5;
+  levels[1].level=50; levels[1].xp=4900; levels[1].attributes={{20,20,9,0,0,0,0}};
+  std::array<CharacterLevel,4> levelsBack{};
+  require(loadLevels(saveLevels(levels),levelsBack),"RTLEVEL round-trips");
+  for(int i=0;i<4;i++) require(sameLevel(levels[static_cast<std::size_t>(i)],levelsBack[static_cast<std::size_t>(i)]),"RTLEVEL record unchanged");
+  std::array<PlayerLoadout,4> loadouts{};
+  for(auto& l:loadouts) l=startingLoadout();
+  grantBowl(loadouts[0],"reinforced_street");
+  std::array<PlayerLoadout,4> loadoutsBack{};
+  require(loadLoadouts(saveLoadouts(loadouts),levels,loadoutsBack),"RTLOADOUT round-trips");
+  for(int i=0;i<4;i++) require(sameLoadout(loadouts[static_cast<std::size_t>(i)],loadoutsBack[static_cast<std::size_t>(i)]),"RTLOADOUT record unchanged");
+  std::array<TechniqueMastery,4> mastery{};
+  mastery[0].xp[0]=70; mastery[2].xp[12]=150;
+  std::array<TechniqueMastery,4> masteryBack{};
+  require(loadMastery(saveMastery(mastery),masteryBack),"RTMASTERY round-trips");
+  for(int i=0;i<4;i++) require(sameMastery(mastery[static_cast<std::size_t>(i)],masteryBack[static_cast<std::size_t>(i)]),"RTMASTERY record unchanged");
+ }
+ std::cout<<"character_profile checks="<<checks<<" PASS\n";
+ return 0;
+}
