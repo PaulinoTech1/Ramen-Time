@@ -16,7 +16,7 @@ namespace ramen {
 struct CombatantView { float x{},z{}; bool active{}; bool evading{}; int health{100}; };
 enum class BossState { Approach,Telegraph,Execute,Recovery,Defeated,Flight,Transition };
 enum class BossAttack { Cluck,Fire,Electric,Dive,Teleport,Scream,BurntEgg,Peck,Grab,Charge,
-  Orbit,Thunderclap,Scramble,RoyalPeck,Feint,FloorFrenzy,SpiralPeck,TerribleGeometry,PinballPeck,BlackHole };
+  Orbit,Thunderclap,Scramble,RoyalPeck,Feint,FloorFrenzy,SpiralPeck,TerribleGeometry,PinballPeck,BlackHole,EmberRing,TripleVolley };
 struct BossTelemetry {
  long attacksInitiated{},attacksHit{},damageDealt{},eggsBlocked{},dodgesSeen{};
  long transitions{},rebounds{},wallStuns{},selfStuns{},combos{},chains{};
@@ -152,13 +152,14 @@ struct GoldenChicken {
    case BossAttack::PinballPeck: return 38;
    case BossAttack::TerribleGeometry: return 26;
    case BossAttack::BlackHole: return 45;
-   default: return 46; // Cluck/Fire/Electric/BurntEgg/Orbit/Thunderclap/Scramble/Feint
+   default: return 46; // Cluck/Fire/Electric/BurntEgg/Orbit/Thunderclap/Scramble/Feint/EmberRing/TripleVolley
   }
  }
  static int executeTicks(BossAttack a) {
   switch(a) {
    case BossAttack::Electric: return 60;
    case BossAttack::BurntEgg: return 60;
+   case BossAttack::TripleVolley: return 60; // the fan eggs live 60 ticks, like the Electric/BurntEgg volleys
    case BossAttack::Charge: return 60;
    case BossAttack::Orbit: return 120; // shorter DPS blackout: the orbiters block eggs for 2s, not 3s
    case BossAttack::Thunderclap: return 45;
@@ -169,6 +170,7 @@ struct GoldenChicken {
    case BossAttack::TerribleGeometry: return 150;
    case BossAttack::PinballPeck: return 90;
    case BossAttack::BlackHole: return 180; // the well pulls for 3s
+   case BossAttack::EmberRing: return 30; // the ring plants at Execute entry; the hazards persist 180 ticks
    case BossAttack::Fire: case BossAttack::Dive: return 30;
    default: return 1; // Cluck/Scream/Teleport/Peck/Grab/RoyalPeck/Feint
   }
@@ -266,6 +268,8 @@ struct GoldenChicken {
    case BossAttack::TerribleGeometry: return 14;
    case BossAttack::PinballPeck: return pinballArmed?26:14;
    case BossAttack::BlackHole: return 0; // pull-only, no damage
+   case BossAttack::EmberRing: return 0; // hazard standing damage only, via the hazard loop
+   case BossAttack::TripleVolley: return 22; // per egg, BurntEgg tier; volley hits resolve through danger() plus damage()
    default: return 0; // Orbit/Feint deal no damage
   }
  }
@@ -318,6 +322,7 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,4>&
   add(BossAttack::Thunderclap, near ? 3 : 2);
   add(BossAttack::Scramble, count>1?8:far?3:2); // Spread pressure across a party, not just its nearest player.
   add(BossAttack::RoyalPeck, closeTicks[tgt] >= 120 ? 3 : 0);
+  add(BossAttack::TripleVolley, 3); // Phase 1 pool is now exactly full at 9 entries when RoyalPeck is available; do not add a tenth without growing pool[].
  } else if(phase == 2) {
   add(BossAttack::Fire, far ? 5 : 3);
   add(BossAttack::Teleport, far ? 5 : 3);
@@ -325,6 +330,7 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,4>&
   add(BossAttack::BurntEgg, far ? 5 : 3);
   add(BossAttack::BlackHole, 3);
   add(BossAttack::Feint, 2);
+  add(BossAttack::EmberRing, 3);
  } else {
   add(BossAttack::Peck, near ? 5 : 3);
   add(BossAttack::Grab, near ? 3 : 2);
@@ -534,6 +540,27 @@ inline void GoldenChicken::step(const std::array<CombatantView,4>& players) {
    if(attack==BossAttack::Fire && phase==1) for(int i=0;i<3;i++) launchFireball(players,float(i-1)*.32f);
    if(attack == BossAttack::Orbit) { orbActive = true; orbLife = 180; }
    if(attack == BossAttack::BlackHole) { blackHoleActive = true; blackHoleX = x; blackHoleZ = z; }
+   if(attack==BossAttack::TripleVolley) {
+    // Fixed fan: three volley eggs at the facing angle plus/minus 25
+    // degrees, Electric speed and life. No tracking: the fan is fixed at
+    // the Telegraph direction, so the gaps are readable from the guides.
+    const float base=std::atan2(directionZ,directionX);
+    for(int k=0;k<3;k++) {
+     const float a=base+(static_cast<float>(k)-1.f)*0.4363f;
+     volley[static_cast<std::size_t>(k)]={x,z,x,z,std::cos(a)*kElectricStep,std::sin(a)*kElectricStep,60,true};
+    }
+   }
+   if(attack == BossAttack::EmberRing) {
+    // Ring of flame: all four hazard slots at the cardinal points,
+    // radius 2.0 from the boss. Overwrites any BurntEgg flames: the
+    // ring is the whole hazard field. Fresh-marked so the plant tick
+    // itself does not damage (the poison-pool rule: one tick to step out).
+    for(int h=0;h<4;++h) {
+     hazardActive[h]=true; hazardPoison[h]=false; hazardFresh[h]=true; hazardTimer[h]=180;
+     hazardX[h]=std::clamp(x+(h==0?2.f:h==1?-2.f:0.f),kMinX,kMaxX);
+     hazardZ[h]=std::clamp(z+(h==2?2.f:h==3?-2.f:0.f),kMinZ,kMaxZ);
+    }
+   }
    if(attack == BossAttack::BurntEgg) {
     // Ashen hazards: two marked flame zones that expire after 180 ticks.
     int placed = 0;

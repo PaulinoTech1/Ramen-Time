@@ -290,6 +290,140 @@ int main() {
   QteSequence q; QtePrompt bad{QteAction::Confirm,-1,45,0,false,true};
   require(!q.begin(&bad,1),"a rescue-only first prompt is rejected");
  }
+ // --- Mash prompts (the BlackHole void escape): count fresh dodge edges ---
+ // A press is one tick down plus one tick released: the release tick makes
+ // the next press a fresh edge.
+ auto mashPresses=[&](QteSequence& q,int n,unsigned presence=1,int player=0) {
+  for(int i=0;i<n;i++) {
+   auto press=idle(); press[static_cast<std::size_t>(player)].dodge=true; q.step(press,presence);
+   q.step(idle(),presence);
+  }
+ };
+ {
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,60,0,false,false,3};
+  require(q.begin(&p,1),"a mash prompt with a threshold begins");
+  runTo(q,QteState::AwaitingInput);
+  mashPresses(q,2);
+  require(!q.results[0].responded && q.mashCount(0)==2,"two presses count but do not resolve a threshold-3 mash");
+  mashPresses(q,1);
+  require(q.results[0].responded && q.results[0].success,"the third press resolves the mash immediately");
+  require(q.state==QteState::ResultAnimation,"resolving the only target ends the prompt");
+  runToFinish(q);
+  require(q.succeeded(),"a completed mash finishes as a success");
+ }
+ {
+  // Holding Dodge counts only the initial press: no repeat counting.
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,60,0,false,false,3};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput);
+  auto held=idle(); held[0].dodge=true;
+  for(int i=0;i<30;i++) q.step(held,1);
+  require(q.mashCount(0)==1 && !q.results[0].responded,"holding Dodge for 30 ticks counts exactly one press");
+  q.step(idle(),1); // release
+  mashPresses(q,2);
+  require(q.results[0].success,"release and re-press counts after a hold");
+ }
+ {
+  // Wrong presses are ignored, never failures, on mash prompts only.
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,60,0,false,false,3};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput);
+  auto wrong=idle(); wrong[0].interact=true; q.step(wrong,1);
+  require(!q.results[0].responded && !q.anyFailure,"a Confirm press during a mash prompt neither resolves nor fails");
+  auto left=idle(); left[0].x=-1.f; q.step(left,1);
+  auto right=idle(); right[0].x=1.f; q.step(right,1);
+  require(!q.results[0].responded && !q.anyFailure,"direction presses during a mash prompt are ignored too");
+  mashPresses(q,3);
+  require(q.results[0].success && !q.anyFailure,"the mash still succeeds after ignored wrong presses");
+  // The strict rule still applies to ordinary prompts.
+  QteSequence strict; QtePrompt d{QteAction::Dodge,-1,60,0,false};
+  strict.begin(&d,1); runTo(strict,QteState::AwaitingInput);
+  strict.step(wrong,1);
+  require(strict.results[0].responded && !strict.results[0].success,"a Confirm press during a Dodge prompt still fails immediately");
+ }
+ {
+  // Threshold boundary: 11 of 12 fails at the deadline, 12 succeeds.
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,90,0,false,false,12};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput);
+  mashPresses(q,11);
+  require(!q.results[0].responded && q.mashCount(0)==11,"eleven presses leave a threshold-12 mash unresolved");
+  runToFinish(q);
+  require(q.failed() && !q.results[0].success,"eleven of twelve fails at the deadline");
+  QteSequence q2; q2.begin(&p,1); runTo(q2,QteState::AwaitingInput);
+  mashPresses(q2,12);
+  require(q2.results[0].success,"twelve presses resolve the mash");
+ }
+ {
+  // Per-player independence: one player mashes out, the other does not.
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,60,0,false,false,3};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput,3);
+  mashPresses(q,3,3,0);
+  require(q.results[0].success && !q.results[1].responded,"Player 1's completed mash does not resolve Player 2");
+  require(q.state==QteState::AwaitingInput,"the prompt waits for the remaining player");
+  runToFinish(q,3);
+  require(q.failed() && !q.results[1].success && q.results[0].success,"the silent player fails at the deadline; the successful result is kept");
+  require(!q.everFailed[0] && q.everFailed[1],"everFailed records exactly the player who failed");
+ }
+ {
+  // A press held from before the prompt counts zero, even across the
+  // PromptPreparation boundary: edges are seeded at AwaitingInput entry.
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,60,0,false,false,2};
+  q.begin(&p,1);
+  auto held=idle(); held[0].dodge=true;
+  for(int i=0;i<200 && q.state!=QteState::AwaitingInput;i++) q.step(held,1);
+  require(q.state==QteState::AwaitingInput,"the prompt opens while Dodge is held");
+  for(int i=0;i<10;i++) q.step(held,1);
+  require(q.mashCount(0)==0,"a Dodge held from before the prompt counts zero");
+  q.step(idle(),1);
+  mashPresses(q,2);
+  require(q.results[0].success,"release and re-press counts");
+ }
+ {
+  // Disconnect suspends the mash deadline and preserves the count.
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,60,0,false,false,3};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput);
+  mashPresses(q,1);
+  const int frozen=q.ticksInPrompt;
+  auto gone=idle(); gone[0].connected=false;
+  for(int i=0;i<100;i++) q.step(gone,1);
+  require(q.ticksInPrompt==frozen && q.mashCount(0)==1,"a disconnect freezes the mash deadline and keeps the count");
+  q.step(idle(),1); // reconnect (release tick first: the held state was never down)
+  mashPresses(q,2);
+  require(q.results[0].success,"reconnecting and finishing the mash succeeds");
+ }
+ {
+  // Disconnect timeout on a mash prompt ends as a non-lethal failure.
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,60,0,false,false,3};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput);
+  auto gone=idle(); gone[0].connected=false;
+  for(int i=0;i<kQteDisconnectTimeoutTicks+5;i++) q.step(gone,1);
+  require(q.disconnectTimeout && q.anyFailure,"a 10 s disconnect ends the mash prompt as a disconnect timeout");
+  runToFinish(q);
+  require(q.failed(),"the timeout finishes as a failure the caller must treat as non-lethal");
+ }
+ {
+  // Pause freezes a mash deadline.
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,60,0,false,false,3};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput);
+  mashPresses(q,1);
+  const int before=q.ticksInPrompt;
+  for(int i=0;i<50;i++) q.step(idle(),1,true);
+  require(q.ticksInPrompt==before && q.mashCount(0)==1,"a paused mash deadline and count do not advance");
+ }
+ {
+  // begin() rejects a mash prompt without a threshold; counts reset
+  // between prompts in a multi-prompt sequence.
+  QteSequence q; QtePrompt bad{QteAction::Mash,-1,60,0,false,false,0};
+  require(!q.begin(&bad,1),"a mash prompt with threshold 0 is rejected");
+  QtePrompt ps[2]={{QteAction::Mash,-1,60,0,false,false,2},{QteAction::Mash,-1,60,0,false,false,2}};
+  require(q.begin(ps,2),"a two-mash sequence begins");
+  runTo(q,QteState::AwaitingInput);
+  mashPresses(q,2);
+  require(q.results[0].success,"the first mash resolves");
+  runTo(q,QteState::AwaitingInput);
+  require(q.current==1 && q.mashCount(0)==0,"the second mash starts at zero presses");
+  mashPresses(q,2);
+  runToFinish(q);
+  require(q.succeeded(),"both mashes resolve the sequence");
+ }
  std::cout<<"qte tests: "<<checks<<" checks passed\n";
  return 0;
 }

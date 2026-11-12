@@ -4,11 +4,11 @@ Immediate next actions for context recovery. A successor session must be able to
 
 **Last updated:** 2026-11-11 ~06:05 EST
 **Active branch/commit:** main `ccac6ecf` (local clone `~/workspace/ramen-time`, no .git; push via github-api.py with `.github-sync.json` base_commit/base_tree)
-**Push authority:** Main, host-test gated (Boss, 2026-11-11 ~05:15 EST). Push when full regression is green (170/170, checksum 3422).
+**Push authority:** Main, host-test gated (Boss, 2026-11-11 ~05:15 EST). Push when full regression is green (170/170, checksum 2626; re-baselined from 3422 on 2026-11-12, Boss-approved).
 
 ## Next three executable actions
 
-1. **Finish conversation-trap fix:** The `counter_input_tests -j 2` build is running in the background (started ~06:03 EST). When it completes, run `./build/counter_input_tests`, then the full regression `bash tools/build-and-test.sh` (must be 170/170, checksum 3422). Park `build/` outside the repo before pushing (`mv build ~/workspace/ramen-time-build-aside`), push with `PYTHONPATH=/opt/muse/skills/custom-connector-setup/bin python3 ~/workspace/custom-connectors/custom.legacy-github/bin/github-api.py push --branch main --message "<msg>" ~/workspace/ramen-time`, restore `build/`.
+1. **Finish conversation-trap fix:** The `counter_input_tests -j 2` build is running in the background (started ~06:03 EST). When it completes, run `./build/counter_input_tests`, then the full regression `bash tools/build-and-test.sh` (must be 170/170, checksum 2626). Park `build/` outside the repo before pushing (`mv build ~/workspace/ramen-time-build-aside`), push with `PYTHONPATH=/opt/muse/skills/custom-connector-setup/bin python3 ~/workspace/custom-connectors/custom.legacy-github/bin/github-api.py push --branch main --message "<msg>" ~/workspace/ramen-time`, restore `build/`.
 2. **Check the two coordinators:** 25-NPC (`a36c8476`, quiet ~1.5h, may be stuck) and seamless (`c6e31e3b`, active). When they land, merge their integrated trees carefully, run full regression, then push under the host-test gate.
 3. **Resolve the emulator blocker:** Boss has not picked an option (wait for work PC / install SDK on home PC / Boss sets it up). Until resolved, use host tests + real Pixel (home PC Wi-Fi adb) for device work.
 

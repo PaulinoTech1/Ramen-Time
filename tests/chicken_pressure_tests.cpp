@@ -57,6 +57,88 @@ int main(){
  require(lost.cinematicDef==nullptr && lost.arena.players[0].health==100,"disconnect timeout does not punish the player");
  Session restored;arm(restored);restored.beginProgressRestore();
  require(!restored.cinematicActive() && restored.cinematicDef==nullptr && restored.closeQteCooldown==300,"restore discards the transient grab without applying an old penalty");
+ // --- Black Hole mash QTE (Boss 2026-11-12): the well freezes, the party
+ // mashes out per player, failures are downed into the void. ---
+ auto live=[&](unsigned presence) { std::array<Input,4> v{}; for(unsigned p=0;p<4;p++) v[p].connected=(presence&(1u<<p))!=0; return v; };
+ auto armWell=[&](Session& game,unsigned presence) {
+  game.opening=MarketOpening::afterOrder();game.fortune.page=3;game.arena.setPresence(presence);
+  game.arena.boss.phase=2;game.arena.boss.state=BossState::Execute;game.arena.boss.attack=BossAttack::BlackHole;
+  game.arena.boss.timer=10000;game.arena.boss.blackHoleActive=true;
+  game.arena.boss.blackHoleX=game.arena.boss.x;game.arena.boss.blackHoleZ=game.arena.boss.z;
+ };
+ auto awaitPrompt=[&](Session& game,unsigned presence) { for(int t=0;t<30 && game.cinematic.state!=QteState::AwaitingInput;t++) game.step(live(presence),presence); require(game.cinematic.state==QteState::AwaitingInput,"the mash prompt opens"); };
+ auto mash=[&](Session& game,int n,unsigned presence,int player) { for(int i=0;i<n;i++) { auto press=live(presence); press[static_cast<std::size_t>(player)].dodge=true; game.step(press,presence); game.step(live(presence),presence); } };
+ auto runOut=[&](Session& game,unsigned presence) { for(int t=0;t<400 && game.cinematicDef;t++) game.step(live(presence),presence); require(game.cinematicDef==nullptr,"the mash QTE is consumed"); };
+ Session mashed;armWell(mashed,1);
+ mashed.arena.players[0].x=2;mashed.arena.players[0].z=mashed.arena.boss.z;
+ mashed.step(live(1),1);
+ require(mashed.cinematicDef==&Session::blackHoleQteDef() && mashed.blackHoleQteFired,"an executing BlackHole starts the mash QTE on the next step");
+ require(mashed.cinematic.activePrompt().action==QteAction::Mash && mashed.cinematic.activePrompt().mashThreshold==12 && mashed.cinematic.activePrompt().windowTicks==90 && mashed.cinematic.activePrompt().targetPlayer==-1,"the mash prompt is a 12-press, 90-tick group prompt");
+ const auto frozenBH=saveArenaState(mashed.arena);
+ for(int t=0;t<10;t++)mashed.step(live(1),1);
+ require(saveArenaState(mashed.arena)==frozenBH,"the pull freezes while the mash prompt is visible");
+ awaitPrompt(mashed,1);mash(mashed,12,1,0);runOut(mashed,1);
+ require(mashed.arena.players[0].health==100,"mashing out takes no damage");
+ require(mashed.arena.boss.blackHoleActive,"the well survives a successful escape");
+ const float beforePull=mashed.arena.players[0].x;
+ for(int t=0;t<30;t++)mashed.step(live(1),1);
+ require(mashed.arena.players[0].x<beforePull,"the pull resumes once the QTE resolves");
+ Session sucked;armWell(sucked,1);
+ sucked.step(live(1),1);awaitPrompt(sucked,1);runOut(sucked,1);
+ require(sucked.arena.players[0].health==0,"failing the mash downs the player into the void");
+ for(int t=0;t<10 && sucked.progress.result!=RunResult::Defeat;t++)sucked.step(live(1),1);
+ require(sucked.progress.result==RunResult::Defeat && sucked.world.exploring,"all players down runs the existing defeat handoff to exploration");
+ Session split;armWell(split,3);
+ split.step(live(3),3);awaitPrompt(split,3);mash(split,12,3,0);runOut(split,3);
+ require(split.arena.players[0].health==100 && split.arena.players[1].health==0,"the masher escapes, the silent player is downed");
+ require(split.progress.result==RunResult::Active,"one living player keeps the fight running");
+ Session gone;armWell(gone,1);
+ gone.step(live(1),1);awaitPrompt(gone,1);
+ auto disc=live(1);disc[0].connected=false;
+ for(int t=0;t<800 && gone.cinematicDef;t++)gone.step(disc,1);
+ require(gone.cinematicDef==nullptr && gone.arena.players[0].health==100,"a disconnect timeout during the mash is non-lethal");
+ Session twice;armWell(twice,1);
+ twice.step(live(1),1);awaitPrompt(twice,1);mash(twice,12,1,0);runOut(twice,1);
+ for(int t=0;t<50;t++)twice.step(live(1),1);
+ require(twice.cinematicDef==nullptr && twice.blackHoleQteFired,"the same well never re-fires the QTE");
+ twice.arena.boss.blackHoleActive=false; // the well clears at the end of the attack
+ twice.step(live(1),1);
+ require(!twice.blackHoleQteFired,"a cleared well re-arms the trigger");
+ twice.arena.boss.state=BossState::Execute;twice.arena.boss.attack=BossAttack::BlackHole;twice.arena.boss.timer=10000;
+ twice.arena.boss.blackHoleActive=true;twice.arena.boss.blackHoleX=twice.arena.boss.x;twice.arena.boss.blackHoleZ=twice.arena.boss.z;
+ twice.step(live(1),1);
+ require(twice.cinematicDef==&Session::blackHoleQteDef(),"a second BlackHole attack fires the QTE again");
+ Session dropped;armWell(dropped,1);dropped.bossCluckCountdown=5;
+ dropped.step(live(1),1);
+ require(dropped.cinematicActive(),"the mash QTE is active before the restore");
+ dropped.beginProgressRestore();
+ require(!dropped.cinematicActive() && dropped.cinematicDef==nullptr && !dropped.blackHoleQteFired && dropped.bossCluckCountdown==360 && dropped.closeQteCooldown==300,"restore drops the mash QTE and re-arms the trigger and the cluck countdown");
+ dropped.step(live(1),1);
+ require(dropped.cinematicDef==&Session::blackHoleQteDef(),"the well re-fires the QTE after a restore");
+ // --- Menacing cluck: idle windows only, never telegraphs, execution,
+ // or a cinematic freeze. The 65536 bit is sound-only; bit 64 stays
+ // the Cluck-attack damage haptic and must never fire here. ---
+ auto armIdle=[&](Session& game,BossState state) {
+  game.opening=MarketOpening::afterOrder();game.fortune.page=3;game.arena.setPresence(1);
+  game.arena.boss.phase=1;game.arena.boss.state=state;game.arena.boss.timer=10000;
+  game.arena.players[0].x=5;game.arena.players[0].z=4;game.arena.clearEvents();
+ };
+ Session clucks;armIdle(clucks,BossState::Approach);clucks.bossCluckCountdown=2;
+ clucks.step(live(1),1);clucks.step(live(1),1);
+ require((clucks.arena.players[0].events&65536)!=0,"the boss clucks after the idle countdown runs out");
+ require(clucks.bossCluckCountdown==720,"the cluck interval resets to 720 idle ticks");
+ require((clucks.arena.players[0].events&64)==0,"the menacing cluck never sets the Cluck-attack haptic bit");
+ Session quiet;armIdle(quiet,BossState::Telegraph);quiet.arena.boss.attack=BossAttack::Cluck;quiet.bossCluckCountdown=1;
+ for(int t=0;t<5;t++)quiet.step(live(1),1);
+ require((quiet.arena.players[0].events&65536)==0 && quiet.bossCluckCountdown==1,"a telegraph never clucks and never ticks the countdown");
+ Session busy;armIdle(busy,BossState::Execute);busy.arena.boss.attack=BossAttack::Cluck;busy.bossCluckCountdown=1;
+ for(int t=0;t<5;t++)busy.step(live(1),1);
+ require((busy.arena.players[0].events&65536)==0 && busy.bossCluckCountdown==1,"execution never clucks and never ticks the countdown");
+ Session frozen2;armWell(frozen2,1);frozen2.bossCluckCountdown=1;
+ frozen2.step(live(1),1);awaitPrompt(frozen2,1);mash(frozen2,12,1,0);runOut(frozen2,1);
+ require(frozen2.bossCluckCountdown==1 && (frozen2.arena.players[0].events&65536)==0,"the cinematic freeze never ticks the cluck countdown");
+ Session fresh;fresh.bossCluckCountdown=5;fresh.blackHoleQteFired=true;fresh.startHungryFight(1);
+ require(fresh.bossCluckCountdown==360 && !fresh.blackHoleQteFired,"a new fight resets the cluck countdown and the mash flag");
  QtePrompt prompts[2]{{QteAction::Dodge,-1,60},{QteAction::Confirm,-1,60}};
  QteSequence oneMiss;require(oneMiss.begin(prompts,2,true),"two-prompt event is valid");oneMiss.stopOnMiss=true;
  for(int t=0;t<15;t++)oneMiss.step(in,1);

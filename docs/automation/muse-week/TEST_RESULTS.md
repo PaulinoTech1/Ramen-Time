@@ -14,4 +14,10 @@ Exact commands, revisions, and results. Record every test run.
 - Build: `cmake --build build --target counter_input_tests -j 2` — started 2026-11-11 ~06:03 EST, running in background. Previous attempt (default parallelism) was OOM-killed after ~5.7 min; the "17 checks passed" in that output was the stale pre-change binary.
 - Status: awaiting build result. Then run `./build/counter_input_tests`, then full regression.
 
+## Golden fight expansion + checksum re-baseline (2026-11-12 ~15:56 EST)
+
+- Command: build-and-test.sh commands run manually at -j 2 (configure, build, ctest --output-on-failure, profile_bench), log `~/workspace/ramen-regression-2026-11-12-golden-gameplay-push.log`
+- Revision: working tree at base 8fd09133 + Golden fight expansion (cluck, black hole mash QTE, Ember Ring, Triple Volley) + re-baseline docs
+- Result: **ALL GREEN, 170/170, HOST_BENCH_CHECKSUM=2626** (re-baselined from 3422, Boss-approved 2026-11-12 ~15:54 EST; bisect-verified, new attack pools the sole cause), 0 Terminated
+
 ## (Add new results below with date, command, revision, result.)

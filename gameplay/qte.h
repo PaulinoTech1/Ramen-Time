@@ -11,6 +11,9 @@
 //     press (down now, up on the previous tick) resolves a prompt.
 //   - A wrong mapped action (dodge when confirm is required, the
 //     opposite direction, ...) fails that player immediately.
+//     EXCEPTION: mash prompts ignore wrong presses entirely (only
+//     dodge edges count toward the threshold); frantic mashing must
+//     never fail on a stray button.
 //   - A disconnected target suspends the deadline instead of failing:
 //     the player is never killed solely because the controller
 //     disappeared. A suspend longer than 600 ticks (10 s) ends the
@@ -26,6 +29,11 @@
 // caller applies the non-lethal outcome); it does not erase it:
 // anyFailure stays true and succeeded() stays false. The rescue prompt
 // is an ordinary prompt (fresh-press, disconnect, and pause rules apply).
+// Mash prompts (the BlackHole void escape): the player must press Dodge
+// mashThreshold times before the deadline. Only fresh dodge edges count
+// (a held button counts zero, as with every prompt); wrong presses are
+// ignored, never failures. The player resolves the moment the threshold
+// is reached; the deadline failing below threshold fails that player.
 // QTE state is TRANSIENT and is never persisted. If the game is saved
 // mid-cinematic, the cinematic restarts from its trigger boundary on
 // load (a phase transition re-arms; the opening entrance re-triggers).
@@ -35,7 +43,7 @@
 #include <cstdint>
 #include "arena.h" // Input
 namespace ramen {
-enum class QteAction { Dodge, Confirm, DirectionLeft, DirectionRight, HoldRelease };
+enum class QteAction { Dodge, Confirm, DirectionLeft, DirectionRight, HoldRelease, Mash };
 enum class QteState { Inactive, CinematicStart, CameraTransition, PromptPreparation, AwaitingInput, ResultAnimation, NextSequenceOrFinish, ReturnToGameplay };
 // State durations in ticks (60 Hz). The prompt is visible from
 // PromptPreparation onward, so the player sees the command for 15 ticks
@@ -58,6 +66,7 @@ struct QtePrompt {
  int holdTicks{0}; // HoldRelease: ticks the hold must be maintained before release
  bool runtimeTarget{}; // the caller sets targetPlayer at trigger time (e.g. Poltriumph's ricochet target)
  bool rescueOnly{}; // M4: this prompt only runs as a rescue after the previous targeted prompt failed (see QteSequence)
+ int mashThreshold{0}; // Mash: fresh dodge presses required before the deadline (must be >=1; ignored by other actions)
 };
 struct QtePlayerResult {
  bool responded{}; // this player resolved the active prompt (success or failure)
@@ -80,6 +89,9 @@ struct QteSequence {
  std::array<QtePrevInput,4> prev{}; // previous-tick levels of every prompt action, per player
  std::array<bool,4> holdArmed{}; // HoldRelease: the hold started after the prompt (no stale hold)
  std::array<int,4> holdTicksHeld{}; // HoldRelease: ticks held so far, per player
+ std::array<int,4> mashCounts{}; // Mash: fresh dodge presses so far, per player (reset at each prompt)
+ // Fresh dodge presses counted for a player on the active mash prompt.
+ int mashCount(int player) const { return player>=0 && player<4?mashCounts[static_cast<std::size_t>(player)]:0; }
  bool anyFailure{};
  bool stopOnMiss{}; // Opt-in encounter rule: one miss ends the event; no rescue.
  bool disconnectTimeout{};
@@ -127,6 +139,7 @@ struct QteSequence {
   for(int i=0;i<n;i++) {
    if(ps[static_cast<std::size_t>(i)].windowTicks<kQteMinWindowTicks || ps[static_cast<std::size_t>(i)].windowTicks>kQteMaxWindowTicks) return false;
    if(ps[static_cast<std::size_t>(i)].action==QteAction::HoldRelease && ps[static_cast<std::size_t>(i)].holdTicks>=ps[static_cast<std::size_t>(i)].windowTicks) return false;
+   if(ps[static_cast<std::size_t>(i)].action==QteAction::Mash && ps[static_cast<std::size_t>(i)].mashThreshold<1) return false;
    if(ps[static_cast<std::size_t>(i)].runtimeTarget && ps[static_cast<std::size_t>(i)].targetPlayer<0) return false;
    if(!ps[static_cast<std::size_t>(i)].runtimeTarget && ps[static_cast<std::size_t>(i)].targetPlayer<-1) return false;
    if(ps[static_cast<std::size_t>(i)].targetPlayer>3) return false;
@@ -158,7 +171,7 @@ struct QteSequence {
      // The deadline starts now, with the prompt already visible. Seed the
      // edge detectors from the CURRENT input levels so a button held from
      // before the prompt cannot resolve it (or fail it).
-     for(unsigned i=0;i<4;i++) { prev[i]={in[i].dodge,in[i].interact,in[i].x<-0.5f,in[i].x>0.5f,in[i].charge}; holdArmed[i]=!in[i].charge; holdTicksHeld[i]=0; results[i]=QtePlayerResult{}; }
+     for(unsigned i=0;i<4;i++) { prev[i]={in[i].dodge,in[i].interact,in[i].x<-0.5f,in[i].x>0.5f,in[i].charge}; holdArmed[i]=!in[i].charge; holdTicksHeld[i]=0; mashCounts[i]=0; results[i]=QtePlayerResult{}; }
      ticksInPrompt=0; suspendTicks=0;
      state=QteState::AwaitingInput; stateTicks=0;
     }
@@ -249,6 +262,7 @@ struct QteSequence {
    case QteAction::DirectionLeft: return "DODGE LEFT!";
    case QteAction::DirectionRight: return "DODGE RIGHT!";
    case QteAction::HoldRelease: return "HOLD, THEN RELEASE!";
+   case QteAction::Mash: return "MASH DODGE!";
   }
   return "";
  }
@@ -268,10 +282,11 @@ struct QteSequence {
  }
  // One player's input for one tick of the active prompt. A fresh press of
  // the required action succeeds; a fresh press of any other prompt action
- // fails that player immediately. Charge/fire/collect never fail a
- // non-HoldRelease prompt (they are not prompt actions), and a button
- // held from before the prompt never counts (all edges are seeded at
- // AwaitingInput entry).
+ // fails that player immediately. EXCEPTION: mash prompts count fresh
+ // dodge edges toward a threshold and ignore every other press.
+ // Charge/fire/collect never fail a non-HoldRelease prompt (they are not
+ // prompt actions), and a button held from before the prompt never counts
+ // (all edges are seeded at AwaitingInput entry).
  void stepPlayer(const Input& in,int player,const QtePrompt& pr) {
   auto& pv=prev[static_cast<std::size_t>(player)];
   const bool dodgeEdge=in.dodge && !pv.dodge;
@@ -281,6 +296,13 @@ struct QteSequence {
   const bool chargeReleased=!in.charge && pv.charge;
   pv={in.dodge,in.interact,in.x<-0.5f,in.x>0.5f,in.charge};
   auto& r=results[static_cast<std::size_t>(player)];
+  if(pr.action==QteAction::Mash) {
+   // Only fresh dodge edges count; wrong presses are ignored, never
+   // failures. The player resolves the moment the threshold is reached;
+   // the deadline path fails whoever is still below it.
+   if(dodgeEdge && ++mashCounts[static_cast<std::size_t>(player)]>=pr.mashThreshold) { r.responded=true; r.success=true; }
+   return;
+  }
   if(pr.action==QteAction::HoldRelease) {
    const bool wasArmed=holdArmed[static_cast<std::size_t>(player)];
    if(!wasArmed && chargeReleased) holdArmed[static_cast<std::size_t>(player)]=true; // a stale hold must be released and re-pressed

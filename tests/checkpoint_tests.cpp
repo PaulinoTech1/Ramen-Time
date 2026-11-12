@@ -34,6 +34,22 @@ int main() {
  require(!ramen::loadArenaState(std::string(70000,'x'),b));
  a.players[0].inventory=2147483647; require(!ramen::loadArenaState(ramen::saveArenaState(a),b));
  require(ramen::saveArenaState(b)==before);
+ // New attacks (Boss 2026-11-12): Triple Volley volleys and the Ember
+ // Ring attack value load under RTARENA 5 with no version bump; the
+ // attack bound is 21 (TripleVolley) and 22 is rejected.
+ ramen::Arena volleyFight(true); volleyFight.finalPhase=3; volleyFight.setPresence(1);
+ volleyFight.boss.phase=1; volleyFight.boss.state=ramen::BossState::Execute; volleyFight.boss.attack=ramen::BossAttack::TripleVolley;
+ volleyFight.boss.volley[0]={0,0,0,0,0.1f,0.3f,30,true};
+ require(ramen::loadArenaState(ramen::saveArenaState(volleyFight),b));
+ require(b.boss.attack==ramen::BossAttack::TripleVolley && b.boss.volley[0].active && b.boss.volley[0].life==30);
+ volleyFight.boss.attack=ramen::BossAttack::Cluck;
+ require(!ramen::loadArenaState(ramen::saveArenaState(volleyFight),b));
+ ramen::Arena ringFight(true); ringFight.finalPhase=3; ringFight.setPresence(1);
+ ringFight.boss.phase=2; ringFight.boss.state=ramen::BossState::Execute; ringFight.boss.attack=ramen::BossAttack::EmberRing;
+ require(ramen::loadArenaState(ramen::saveArenaState(ringFight),b));
+ require(b.boss.attack==ramen::BossAttack::EmberRing);
+ ramen::Arena beyond(true); beyond.boss.attack=static_cast<ramen::BossAttack>(22);
+ require(!ramen::loadArenaState(ramen::saveArenaState(beyond),b));
  // The same cancellation used by JNI drops physical holds without changing encounter progress.
  for(int i=0;i<4;i++) { b.cancelActions(i); b.players[i].connected=false; }
  b.clearEvents(); require(!b.players[1].charging && b.targetHealth>=0);

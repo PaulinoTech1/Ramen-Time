@@ -945,16 +945,18 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(action.equals("DODGE LEFT!")) button="Left stick left";
   else if(action.equals("DODGE RIGHT!")) button="Left stick right";
   else if(action.equals("HOLD, THEN RELEASE!")) button=buttonLabel(controllers.buttons.get("Charge"))+" (hold, then release)";
+  else if(action.equals("MASH DODGE!")) button=buttonLabel(controllers.buttons.get("Dodge"));
   StringBuilder out=new StringBuilder(parts[0]).append('\n').append(action);
   if(!button.isEmpty()) out.append(" [").append(button).append(']');
   if(parts.length>2 && !parts[2].isEmpty()) out.append('\n').append(parts[2]).append(" SECONDS");
+  if(parts.length>3 && !parts[3].isEmpty()) out.append('\n').append(parts[3]);
   return out.toString();
  }
  @Override public void onDrawFrame(GL10 gl) {
   if(!ready) return;
   String qte=cinematicText();String qteKey=(paused?"paused:":"")+qte;
   if(!qteKey.equals(lastQte)) {lastQte=qteKey;final String display=qte;runOnUiThread(()->{
-   String[] parts=display.split("\n",-1);boolean shown=!paused && parts.length>=2 && (parts[1].equals("PRESS CONFIRM!") || parts[1].equals("DODGE!") || parts[1].equals("DODGE LEFT!") || parts[1].equals("DODGE RIGHT!") || parts[1].equals("HOLD, THEN RELEASE!"));
+   String[] parts=display.split("\n",-1);boolean shown=!paused && parts.length>=2 && (parts[1].equals("PRESS CONFIRM!") || parts[1].equals("DODGE!") || parts[1].equals("DODGE LEFT!") || parts[1].equals("DODGE RIGHT!") || parts[1].equals("HOLD, THEN RELEASE!") || parts[1].equals("MASH DODGE!"));
    qtePrompt.setVisibility(shown?View.VISIBLE:View.GONE);
    if(shown) {
     boolean lesson=display.startsWith("GENO'S LESSON");float density=getResources().getDisplayMetrics().density;
@@ -962,7 +964,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     promptLayout.width=Math.round((lesson?250:350)*density);promptLayout.height=Math.round((lesson?100:180)*density);
     promptLayout.gravity=lesson?Gravity.RIGHT|Gravity.CENTER_VERTICAL:Gravity.CENTER;
     promptLayout.setMargins(0,0,lesson?Math.round(24*density):0,0);qtePrompt.setLayoutParams(promptLayout);
-    qteAction=parts[1];String mapped=cineHud(display);String button=qteAction.equals("PRESS CONFIRM!")?"Press "+buttonLabel(controllers.buttons.get("Confirm")):qteAction.equals("DODGE!")?"Press "+buttonLabel(controllers.buttons.get("Dodge")):qteAction.equals("DODGE LEFT!")?"Move left":qteAction.equals("DODGE RIGHT!")?"Move right":"Hold "+buttonLabel(controllers.buttons.get("Charge"))+", then release";qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")+button+(parts.length>2?"\n"+parts[2]+" seconds":""));qtePrompt.setContentDescription("Quick time event: "+mapped);}
+    qteAction=parts[1];String mapped=cineHud(display);String button=qteAction.equals("PRESS CONFIRM!")?"Press "+buttonLabel(controllers.buttons.get("Confirm")):qteAction.equals("DODGE!")?"Press "+buttonLabel(controllers.buttons.get("Dodge")):qteAction.equals("DODGE LEFT!")?"Move left":qteAction.equals("DODGE RIGHT!")?"Move right":qteAction.equals("MASH DODGE!")?"Mash "+buttonLabel(controllers.buttons.get("Dodge")):"Hold "+buttonLabel(controllers.buttons.get("Charge"))+", then release";qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")+button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(parts.length>3?"\n"+parts[3]:""));qtePrompt.setContentDescription("Quick time event: "+mapped);}
   });}
   long now=System.nanoTime(); long interval=last==0?0:now-last; if(last!=0 && focused && !paused && !graphicsProbe) accumulator+=Math.min(.1,(now-last)/1e9); last=now;
   int steps=focused && !paused && !graphicsProbe?Math.min(6,(int)(accumulator*60)):0; accumulator-=steps/60.0;
@@ -1005,11 +1007,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   if(!focused || paused) frameTiming.reset();
   else if(interval>0 && frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+" bossState="+(int)snapshot[42]+" players="+Integer.bitCount(mask)); frameTiming.reset(); }
-  for(int p=0;p<4;p++) { final int player=p,events=(int)snapshot[p*10+4]; if(events!=0) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,(events&32768)!=0?Feedback.Event.GroundSlam:(events&8192)!=0?Feedback.Event.PlayerThrown:(events&4096)!=0?Feedback.Event.PoisonPeck:(events&512)!=0?Feedback.Event.PhoenixScream:(events&64)!=0?Feedback.Event.Cluck:(events&32)!=0?Feedback.Event.PlayerDamage:(events&4)!=0?Feedback.Event.EggImpact:(events&2)!=0?Feedback.Event.EggThrow:(events&(128|256))!=0?Feedback.Event.Revived:(events&8)!=0?Feedback.Event.Dodge:(events&16)!=0?Feedback.Event.ChargeReady:Feedback.Event.EggPickup); }); }
+  for(int p=0;p<4;p++) { final int player=p,events=((int)snapshot[p*10+4])&~65536/* bit 65536 is the sound-only boss cluck: no haptic */; if(events!=0) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,(events&32768)!=0?Feedback.Event.GroundSlam:(events&8192)!=0?Feedback.Event.PlayerThrown:(events&4096)!=0?Feedback.Event.PoisonPeck:(events&512)!=0?Feedback.Event.PhoenixScream:(events&64)!=0?Feedback.Event.Cluck:(events&32)!=0?Feedback.Event.PlayerDamage:(events&4)!=0?Feedback.Event.EggImpact:(events&2)!=0?Feedback.Event.EggThrow:(events&(128|256))!=0?Feedback.Event.Revived:(events&8)!=0?Feedback.Event.Dodge:(events&16)!=0?Feedback.Event.ChargeReady:Feedback.Event.EggPickup); }); }
   int damaged=0; for(int p=0;p<4;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
   if(damaged!=0) { final int hitPlayers=damaged; runOnUiThread(()->{ if(focused&&!paused) { hud.damage(hitPlayers,controllers.reducedMotion); if(cues!=null) cues.playDamage(); } }); }
   int impactEvents=0; for(int p=0;p<4;p++) impactEvents|=(int)snapshot[p*10+4];
   if((impactEvents&32768)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playGroundImpact(); });
+  if((impactEvents&65536)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playCluck(); });
   walkingScene=!inFortune && (int)snapshot[46]>=3; inOpening=(int)snapshot[46]!=2; inCounter=!inOpening && snapshot[50]>0; inWorld=!inOpening && snapshot[45]==3;
   final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[46],inCounter,inWorld,(int)snapshot[45],snapshot[40]>0);
   if(musicScene!=lastMusicScene) { lastMusicScene=musicScene; runOnUiThread(()->{ if(music!=null) { if(musicScene==2) music.silence(); else music.scene(musicScene==1); } }); }

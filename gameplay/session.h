@@ -227,6 +227,60 @@ struct Session {
   }
   cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;
  }
+ // Black hole mash QTE (Boss 2026-11-12): when the phase 2 BlackHole
+ // executes, every present player mashes Dodge (Circle by default) to
+ // avoid being sucked into the void. Static-local def on the close-QTE
+ // pattern (no registry entry: the trigger is a mid-fight attack, not a
+ // registry trigger string). Group prompt, judged per player: 12 fresh
+ // presses in 90 ticks, first tuning pass. Wrong presses are ignored
+ // (the mash rule in qte.h). The arena freezes while the QTE runs, like
+ // every other QTE: the pull pauses and resumes when the QTE resolves.
+ // Failure downs that player (0 HP) through the existing defeat path;
+ // if every player goes down, the existing DEFEAT handoff runs. QTE
+ // state is transient; a restore drops the QTE and re-arms the trigger.
+ static const CinematicDef& blackHoleQteDef() {
+  static const CinematicDef def{"black_hole_mash","golden_chicken","black_hole","",
+   {{QteAction::Mash,-1,90,0,false,false,12}},1,"escape","void","resume",true};
+  return def;
+ }
+ bool blackHoleQteFired{}; // transient: the mash QTE already ran for the current well; re-arms when the well clears and on restore
+ bool startBlackHoleQte(unsigned presence) {
+  if(!arena.boss.blackHoleActive) { blackHoleQteFired=false; return false; }
+  if(blackHoleQteFired || cinematicDef!=nullptr) return false;
+  if(arena.boss.phase!=2 || arena.boss.state!=BossState::Execute || arena.boss.attack!=BossAttack::BlackHole || arena.targetHealth<=0) return false;
+  bool anyone=false;
+  for(int i=0;i<4;i++) if((presence&(1u<<i)) && arena.players[i].present && arena.players[i].health>0) anyone=true;
+  if(!anyone) return false; // no living player to prompt: the well runs without a QTE and the defeat handoff follows
+  QtePrompt prompt=blackHoleQteDef().prompts[0];
+  if(!cinematic.begin(&prompt,1,true)) return false; // skipPrelude: the fight IS the prelude (close-QTE pattern)
+  cinematicDef=&blackHoleQteDef(); blackHoleQteFired=true; return true;
+ }
+ void applyBlackHoleQteOutcome(unsigned presence) {
+  if(cinematicDef!=&blackHoleQteDef()) return;
+  // Per-player judging: a player who failed the mash is sucked into the
+  // void (downed, 0 HP). A disconnect-timeout failure is non-lethal for
+  // everyone, and a disconnected player is never punished (the QTE
+  // contract). Successful players take nothing; the well keeps pulling
+  // for its remaining duration once the freeze lifts.
+  if(!cinematic.disconnectTimeout) {
+   for(unsigned i=0;i<4;i++) {
+    if((presence&(1u<<i))==0 || cinematic.results[i].disconnected) continue;
+    if(cinematic.everFailed[i] && arena.players[i].health>0) {
+     auto& p=arena.players[i];
+     p.health=0; p.events|=32; arena.cancelActions(static_cast<int>(i));
+    }
+   }
+  }
+  cinematicDef=nullptr; cinematic.reset();
+ }
+ // Menacing boss cluck (Boss 2026-11-12): a procedural cluck cue on idle
+ // windows only (Flight/Approach/Recovery), never during telegraphs, so
+ // the sound never competes with telegraph readability. Transient
+ // countdown on the closeQteCooldown pattern: it ticks down only in idle
+ // states, fires the 65536 events bit (sound only; Java masks it out of
+ // haptics), and resets to the 720-tick interval. The first cluck comes
+ // after 360 idle ticks so the fight is not silent for minutes.
+ int bossCluckCountdown{360};
  // Day 3 G3: the objective state machine. Before the opening victory
  // there was one objective (the defeat-path recovery line) and after it
  // there was none at all: explorationGoal() returned "" for the entire
@@ -1326,7 +1380,7 @@ struct Session {
   applyBuilds(); return true;
  }
  bool restoreMastery(const std::string& text) { std::array<TechniqueMastery,4> m; if(!loadMastery(text,m)) return false; mastery=m; applyBuilds(); return true; }
- void beginProgressRestore() { if(cinematicDef==&closeQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}closeQteCooldown=300;genoScene=GenoScene{};antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
+ void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
@@ -1591,7 +1645,7 @@ struct Session {
   }
   if(quest==21 && option==2) startHungryFight(presence);
  }
- void startHungryFight(unsigned presence) { closeQteCooldown=300;if(fortuneBlocking() || genoScene.active) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
+ void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;if(fortuneBlocking() || genoScene.active) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
  void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
  // Technocopia rewards: granted exactly once when the quest flags say they
@@ -2502,7 +2556,13 @@ struct Session {
    if(cinematic.finished)applyCloseQteOutcome(in,presence);
    return;
   }
+  if(cinematicDef==&blackHoleQteDef()) {
+   if(!cinematic.finished)stepCinematic(in,presence);
+   if(cinematic.finished)applyBlackHoleQteOutcome(presence);
+   return;
+  }
   if(startPhaseCinematic(presence)) { stepCinematic(in,presence); return; }
+  if(startBlackHoleQte(presence)) { stepCinematic(in,presence); return; }
   if(startCloseQte(in,presence)) {stepCinematic(in,presence);return;}
   for(unsigned i=0;i<4;i++) {
    const bool held=(presence&(1u<<i)) && in[i].connected && !in[i].cancel && in[i].guard && in[i].interact;
@@ -2513,6 +2573,18 @@ struct Session {
   { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in); }
   if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)
   drainMasteryXp(); // Move the arena's accumulated mastery XP into the Session.
+  // Menacing cluck: the countdown ticks only while the boss idles
+  // (Flight/Approach/Recovery), never during telegraphs or execution,
+  // and never while a cinematic freezes the fight (this branch returns
+  // early then). On fire, every connected player carries the sound-only
+  // bit for one frame; Java plays one cue and masks it out of haptics.
+  if(arena.combat && arena.targetHealth>0 && arena.boss.state!=BossState::Defeated &&
+     (arena.boss.state==BossState::Flight || arena.boss.state==BossState::Approach || arena.boss.state==BossState::Recovery)) {
+   if(--bossCluckCountdown<=0) {
+    bossCluckCountdown=720;
+    for(auto& p:arena.players) if(p.connected) p.events|=65536u;
+   }
+  }
   if(active) meal.hungerTick(presence);
   if(progress.observe(arena,presence)) {
    if(progress.result==RunResult::Victory) recordOpeningVictory(presence);

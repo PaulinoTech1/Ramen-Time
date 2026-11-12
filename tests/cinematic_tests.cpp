@@ -70,6 +70,35 @@ int main() {
  {
   require(std::string(QteSequence::promptText(QteAction::Dodge))=="DODGE!","the Dodge prompt text is DODGE!");
   require(std::string(QteSequence::promptText(QteAction::HoldRelease))=="HOLD, THEN RELEASE!","the HoldRelease prompt text names the mechanic");
+  require(std::string(QteSequence::promptText(QteAction::Mash))=="MASH DODGE!","the Mash prompt text names the mash");
+ }
+ // --- The mash display: TITLE / ACTION / SECONDS / PROGRESS ---
+ {
+  const CinematicDef mashDef{"black_hole_mash","golden_chicken","black_hole","",
+   {{QteAction::Mash,-1,90,0,false,false,12}},1,"escape","void","resume",true};
+  QteSequence q; require(q.begin(mashDef.prompts,mashDef.promptCount,true),"the mash sequence begins (prelude skipped)");
+  std::array<Input,4> in{}; for(auto& i:in) i.connected=true;
+  q.step(in,1); // presence is learned from the first step; the prompt is still in preparation
+  require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nMASH DODGE!\n1.5\nP1 0/12","PromptPreparation shows the title, the mash action, the full window, and zero presses");
+  for(int i=0;i<14;i++) q.step(in,1); // -> AwaitingInput
+  require(q.state==QteState::AwaitingInput,"the mash prompt opens");
+  for(int m=0;m<5;m++) { auto press=in; press[0].dodge=true; q.step(press,1); q.step(in,1); } // 5 presses, 10 ticks
+  require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nMASH DODGE!\n1.3\nP1 5/12","ten ticks in, the countdown reads 1.3 s and the progress reads 5 of 12");
+  for(int m=0;m<7;m++) { auto press=in; press[0].dodge=true; q.step(press,1); q.step(in,1); } // 12 total: resolved
+  require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nDODGED!","a completed mash shows the outcome, not a countdown");
+ }
+ {
+  // Group mash progress names every targeted player.
+  const CinematicDef mashDef{"black_hole_mash","golden_chicken","black_hole","",
+   {{QteAction::Mash,-1,90,0,false,false,12}},1,"escape","void","resume",true};
+  QteSequence q; q.begin(mashDef.prompts,mashDef.promptCount,true);
+  std::array<Input,4> in{}; for(auto& i:in) i.connected=true;
+  for(int i=0;i<15;i++) q.step(in,3);
+  require(q.state==QteState::AwaitingInput,"the group mash prompt opens");
+  for(int m=0;m<2;m++) { auto press=in; press[0].dodge=true; q.step(press,3); q.step(in,3); }
+  { auto press=in; press[1].dodge=true; q.step(press,3); q.step(in,3); }
+  const std::string shown=cinematicDisplay(q,mashDef);
+  require(shown.find("\nP1 2/12 P2 1/12")!=std::string::npos,"the progress line names each player's presses");
  }
  // --- The HUD display: TITLE / ACTION / SECONDS ---
  {

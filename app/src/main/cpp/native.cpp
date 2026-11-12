@@ -972,6 +972,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    else if(boss.blackHoleActive) { box(boss.blackHoleX,.05f,boss.blackHoleZ,3.f,.02f,3.f,.02f,.02f,.05f); ring(boss.blackHoleX,boss.blackHoleZ,3,.12f,.05f,.2f); }
   }
   if(boss.attack==ramen::BossAttack::Feint && boss.state==ramen::BossState::Telegraph) for(int i=0;i<2;i++) box(boss.feintX[i],.4f,boss.feintZ[i],.5f,.5f,.5f,.08f,.02f,.1f);
+  if(boss.attack==ramen::BossAttack::EmberRing && boss.state==ramen::BossState::Telegraph) { // ring markers at the four plant spots (cardinal points, radius 2.0); the hazards themselves draw below once planted
+   ring(boss.x+2.f,boss.z,1.2f,.9f,.3f,.05f); ring(boss.x-2.f,boss.z,1.2f,.9f,.3f,.05f);
+   ring(boss.x,boss.z+2.f,1.2f,.9f,.3f,.05f); ring(boss.x,boss.z-2.f,1.2f,.9f,.3f,.05f);
+  }
+  if(boss.attack==ramen::BossAttack::TripleVolley && boss.state==ramen::BossState::Telegraph) { // fixed fan guides: center plus/minus 25 degrees, Electric colors (Phase 1)
+   const float base=std::atan2(boss.directionZ,boss.directionX);
+   for(float off:{-0.4363f,0.f,0.4363f}) { const float a=base+off; guide(boss.x,boss.z,boss.x+std::cos(a)*12,boss.z+std::sin(a)*12,.5f,.85f,1.f); }
+  }
   if(boss.attack==ramen::BossAttack::FloorFrenzy && boss.state==ramen::BossState::Execute) ring(boss.frenzyX,boss.frenzyZ,1.f,1,.4f,.1f);
   if(boss.attack==ramen::BossAttack::SpiralPeck && boss.state==ramen::BossState::Execute) ring(boss.spiralPX,boss.spiralPZ,1.f,.9f,.75f,.2f);
   if(boss.attack==ramen::BossAttack::PinballPeck) { if(boss.state==ramen::BossState::Telegraph) for(int i=1;i<=12;i++) box(boss.x+boss.directionX*float(i)*.5f,.1f,boss.z+boss.directionZ*float(i)*.5f,.12f,.05f,.12f,.9f,.75f,.2f); else if(boss.pinballArmed) ring(boss.x+boss.directionX,boss.z+boss.directionZ,1.2f,.9f,.75f,.2f); }
@@ -982,7 +990,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   ring(f.x,f.z,.45f,1.f,.65f,.12f);
  }
  for(const auto& egg:boss.volley) if(egg.active) {
-  const bool electric=boss.attack==ramen::BossAttack::Electric;
+  const bool electric=boss.attack==ramen::BossAttack::Electric || boss.attack==ramen::BossAttack::TripleVolley;
   box(egg.x,.65f,egg.z,.25f,.3f,.25f,electric?.6f:.3f,electric?.85f:.12f,electric?1.f:.05f);
   ring(egg.x,egg.z,.6f,electric?.7f:1.f,electric?.9f:.45f,electric?1.f:.08f);
  }

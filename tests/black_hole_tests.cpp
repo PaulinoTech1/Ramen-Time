@@ -84,6 +84,94 @@ int main() {
   for(int i=0;i<200;i++) if(b3.selectAttack(v,alive,1,0)==BossAttack::BlackHole) ++s3;
   require(s3==0,"BlackHole is never selected in Phase 3");
  }
+ // Ember Ring (Phase 2): all four hazard slots plant in a ring around
+ // the boss at Execute entry, cardinal points, radius 2.0.
+ {
+  Arena a(true); a.finalPhase=2; a.setPresence(1);
+  a.boss.phase=2; a.boss.x=1; a.boss.z=-1;
+  startAttack(a,BossAttack::EmberRing);
+  auto in=idle(); a.step(in); // enter Execute, plant the ring
+  require(a.boss.state==BossState::Execute && a.boss.attack==BossAttack::EmberRing,"Ember Ring executes");
+  int active=0;
+  for(int h=0;h<4;h++) if(a.boss.hazardActive[h]) ++active;
+  require(active==4,"Ember Ring plants all four hazard slots");
+  require(a.boss.hazardX[0]==3.f && a.boss.hazardZ[0]==-1.f,"ring slot 0 is east of the boss");
+  require(a.boss.hazardX[1]==-1.f && a.boss.hazardZ[1]==-1.f,"ring slot 1 is west of the boss");
+  require(a.boss.hazardX[2]==1.f && a.boss.hazardZ[2]==1.f,"ring slot 2 is south of the boss");
+  require(a.boss.hazardX[3]==1.f && a.boss.hazardZ[3]==-3.f,"ring slot 3 is north of the boss");
+  bool timers=false,fresh=false,poison=false;
+  for(int h=0;h<4;h++) { timers|=a.boss.hazardTimer[h]==180; fresh|=a.boss.hazardFresh[h]; poison|=a.boss.hazardPoison[h]; }
+  require(timers,"ring hazards last 180 ticks");
+  require(fresh,"ring hazards are fresh on the plant tick (no instant damage)");
+  require(!poison,"ring hazards are flame, not poison");
+  require(a.boss.damage()==0,"Ember Ring deals no direct damage");
+  require(!a.boss.danger(3,-1),"Ember Ring has no direct danger shape; the hazard loop deals the damage");
+  // The plant tick does not damage; standing in the ring then burns.
+  a.players[0].x=3; a.players[0].z=-1;
+  require(a.players[0].health==100,"the plant tick deals no hazard damage");
+  for(int t=0;t<40;t++) a.step(in);
+  require(a.players[0].health<100,"standing in the ring burns the player");
+ }
+ // Ember Ring overwrites BurntEgg flames: the ring is the whole field.
+ {
+  Arena a(true); a.finalPhase=2; a.setPresence(1);
+  a.boss.phase=2; a.boss.x=0; a.boss.z=0;
+  a.boss.hazardActive[0]=true; a.boss.hazardTimer[0]=100; a.boss.hazardX[0]=5; a.boss.hazardZ[0]=4;
+  a.boss.hazardActive[1]=true; a.boss.hazardTimer[1]=50; a.boss.hazardX[1]=-5; a.boss.hazardZ[1]=-4;
+  startAttack(a,BossAttack::EmberRing);
+  auto in=idle(); a.step(in);
+  require(a.boss.hazardX[0]==2.f && a.boss.hazardX[1]==-2.f && a.boss.hazardZ[2]==2.f && a.boss.hazardZ[3]==-2.f,"the ring replaces every hazard slot");
+  require(a.boss.hazardTimer[0]==180 && a.boss.hazardTimer[1]==180,"replaced slots get fresh timers");
+ }
+ // Triple Volley (Phase 1): three eggs in a fixed fan, plus/minus 25
+ // degrees from the facing, Electric speed and life.
+ {
+  Arena a(true); a.finalPhase=3; a.setPresence(1);
+  a.boss.phase=1; a.boss.x=0; a.boss.z=-2; a.boss.directionX=0; a.boss.directionZ=1;
+  startAttack(a,BossAttack::TripleVolley);
+  auto in=idle(); a.step(in); // enter Execute, launch the fan
+  int active=0;
+  for(const auto& e:a.boss.volley) if(e.active) ++active;
+  require(active==3,"Triple Volley launches three eggs");
+  const float s=GoldenChicken::kElectricStep;
+  require(a.boss.volley[0].vx>0.15f && a.boss.volley[0].vx<0.2f && a.boss.volley[0].vz>0.3f,"outer egg 0 veers 25 degrees off the facing");
+  require(std::abs(a.boss.volley[1].vx)<0.001f && std::abs(a.boss.volley[1].vz-s)<0.001f,"center egg flies straight along the facing");
+  require(std::abs(a.boss.volley[0].vx+a.boss.volley[2].vx)<0.001f && std::abs(a.boss.volley[0].vz-a.boss.volley[2].vz)<0.001f,"the outer eggs mirror each other around the facing");
+  require(a.boss.volley[0].life==60 && a.boss.volley[1].life==60 && a.boss.volley[2].life==60,"fan eggs live 60 ticks");
+  require(a.boss.volleyTargets==0,"the fixed fan targets no player");
+  require(a.boss.damage()==22,"Triple Volley deals 22 per egg");
+  require(GoldenChicken::telegraphTicks(BossAttack::TripleVolley)==46,"Triple Volley telegraphs 46 ticks");
+  require(GoldenChicken::executeTicks(BossAttack::TripleVolley)==60,"Triple Volley executes 60 ticks");
+  require(GoldenChicken::telegraphTicks(BossAttack::EmberRing)==46,"Ember Ring telegraphs 46 ticks");
+  require(GoldenChicken::executeTicks(BossAttack::EmberRing)==30,"Ember Ring executes 30 ticks");
+  // The fan eggs hit through the shared volley sweep.
+  a.players[0].x=0; a.players[0].z=0; // on the center egg's path
+  bool dangerSeen=false;
+  for(int t=0;t<10 && !dangerSeen;t++) { a.step(in); dangerSeen=a.boss.danger(a.players[0].x,a.players[0].z); }
+  require(dangerSeen,"the center egg threatens a player standing in the fan");
+  for(int t=0;t<70;t++) a.step(in);
+  active=0;
+  for(const auto& e:a.boss.volley) if(e.active) ++active;
+  require(active==0,"fan eggs expire with the volley lifetime");
+ }
+ // Selection: each new attack appears in its own phase only, and the
+ // Phase 1 pool holds all nine entries without overflow.
+ {
+  std::array<CombatantView,4> v{}; v[0]={0,2,true}; std::array<int,4> alive{0};
+  GoldenChicken p1; p1.phase=1; p1.closeTicks[0]=200; // RoyalPeck available: the pool is exactly full at 9
+  int seenVolley=0,seenRoyal=0,seenEmber=0;
+  for(int i=0;i<500;i++) { const auto c=p1.selectAttack(v,alive,1,0); if(c==BossAttack::TripleVolley) ++seenVolley; if(c==BossAttack::RoyalPeck) ++seenRoyal; if(c==BossAttack::EmberRing) ++seenEmber; }
+  require(seenVolley>0,"Triple Volley is selectable in Phase 1");
+  require(seenRoyal>0,"RoyalPeck still selects with a full 9-entry pool");
+  require(seenEmber==0,"Ember Ring is never selected in Phase 1");
+  GoldenChicken p2; p2.phase=2; int seenRing=0,seenVolley2=0;
+  for(int i=0;i<500;i++) { const auto c=p2.selectAttack(v,alive,1,0); if(c==BossAttack::EmberRing) ++seenRing; if(c==BossAttack::TripleVolley) ++seenVolley2; }
+  require(seenRing>0,"Ember Ring is selectable in Phase 2");
+  require(seenVolley2==0,"Triple Volley is never selected in Phase 2");
+  GoldenChicken p3; p3.phase=3; int seenEither=0;
+  for(int i=0;i<500;i++) { const auto c=p3.selectAttack(v,alive,1,0); if(c==BossAttack::EmberRing || c==BossAttack::TripleVolley) ++seenEither; }
+  require(seenEither==0,"neither new attack is selected in Phase 3");
+ }
  std::cout<<"black_hole: "<<checks<<" checks passed\n";
  return 0;
 }

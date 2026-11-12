@@ -97,7 +97,7 @@ int main() {
   require(rf.bossTrial()==2 && rf.bossTrialCorrect()==1,"a Judged correct trial reports 2 and 1");
  }
  // --- Attack-index coverage (D7 tripwire): the Java HUD carries one hint
- // per Golden attack, Cluck 0 through BlackHole 19. If a new attack is
+ // per Golden attack, Cluck 0 through TripleVolley 21. If a new attack is
  // added here, the Java attacks[] array and the UNKNOWN ATTACK fallback
  // must be updated with it; a new attack must never silently inherit
  // another attack's guidance.
@@ -105,6 +105,8 @@ int main() {
   require(static_cast<int>(BossAttack::Cluck)==0,"Cluck is attack 0");
   require(static_cast<int>(BossAttack::BlackHole)==19,"BlackHole is attack 19");
   require(static_cast<int>(BossAttack::PinballPeck)==18,"Pinball Peck is attack 18");
+  require(static_cast<int>(BossAttack::EmberRing)==20,"Ember Ring is attack 20");
+  require(static_cast<int>(BossAttack::TripleVolley)==21,"Triple Volley is attack 21");
  }
  std::cout<<"regional-presentation: ALL GREEN ("<<checks<<" checks)\n";
  return 0;

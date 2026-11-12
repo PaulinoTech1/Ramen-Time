@@ -3,10 +3,10 @@
 // the authoritative native registry: every boss's listed attacks must
 // resolve to an AttackDef owned by that boss, every def's timings and
 // damage must be bounded, every category must be a known category, and the
-// BossAttack enum must stay dense 0..19 (Cluck 0, PinballPeck 18,
-// BlackHole 19). The Java attacks[] presentation descriptions are pinned
-// by the regional_presentation tripwire (same three boundary values); the
-// full C++-authoritative-descriptions refactor (MAKE IT WORK section 20)
+// BossAttack enum must stay dense 0..21 (Cluck 0, PinballPeck 18,
+// BlackHole 19, EmberRing 20, TripleVolley 21). The Java attacks[]
+// presentation descriptions are pinned by the regional_presentation
+// tripwire (same boundary values); the full C++-authoritative-descriptions refactor (MAKE IT WORK section 20)
 // is queued, not done, and is a note here, not a finding.
 #include <iostream>
 #include <string>
@@ -32,17 +32,21 @@ int main() {
   require(validBossRegistry(),
     "the full boss registry validates (unique ids/seals/attacks, owners real, timings bounded)");
   require(kAttackDefs.size()==81,"the attack registry holds 81 signature attacks");
-  // The BossAttack enum is dense 0..19; a new attack that shifts these
-  // values breaks the Java HUD tripwire and the RTARENA bound (>19).
+  // The BossAttack enum is dense 0..21; a new attack that shifts these
+  // values breaks the Java HUD tripwire and the RTARENA bound (>21).
+  // EmberRing (20) and TripleVolley (21) were APPENDED (Boss 2026-11-12);
+  // every earlier value is unchanged.
   require(static_cast<int>(BossAttack::Cluck)==0,"Cluck is BossAttack 0");
   require(static_cast<int>(BossAttack::PinballPeck)==18,"PinballPeck is BossAttack 18");
   require(static_cast<int>(BossAttack::BlackHole)==19,"BlackHole is BossAttack 19");
+  require(static_cast<int>(BossAttack::EmberRing)==20,"EmberRing is BossAttack 20");
+  require(static_cast<int>(BossAttack::TripleVolley)==21,"TripleVolley is BossAttack 21");
   int seen=0;
-  for(int v=0;v<=19;v++) {
+  for(int v=0;v<=21;v++) {
     const auto a=static_cast<BossAttack>(v);
     if(static_cast<int>(a)==v) seen++;
   }
-  require(seen==20,"BossAttack has exactly 20 dense values, 0..19");
+  require(seen==22,"BossAttack has exactly 22 dense values, 0..21");
   // Every def: known category, positive timings, no one-shot damage.
   int badCategory=0,badTiming=0,badDamage=0;
   for(const auto& a:kAttackDefs) {
@@ -89,7 +93,7 @@ int main() {
       if(std::string(seals[static_cast<std::size_t>(i)])==seals[static_cast<std::size_t>(j)]) sealBad++;
   }
   require(sealBad==0,"fourteen unique seal ids, one per regional chicken");
-  std::cout<<"NOTE: Java attacks[] descriptions are pinned by the regional_presentation tripwire (Cluck 0 / PinballPeck 18 / BlackHole 19); the C++-authoritative-descriptions refactor (MAKE IT WORK section 20) is queued, not done.\n";
+  std::cout<<"NOTE: Java attacks[] descriptions are pinned by the regional_presentation tripwire (Cluck 0 / PinballPeck 18 / BlackHole 19 / EmberRing 20 / TripleVolley 21); the C++-authoritative-descriptions refactor (MAKE IT WORK section 20) is queued, not done.\n";
   if(failures==0) std::cout<<"qf_attack_coverage checks="<<checks<<" PASS\n";
   else std::cout<<"qf_attack_coverage checks="<<checks<<" FAILED: "<<failures<<" failures\n";
   return failures==0?0:1;

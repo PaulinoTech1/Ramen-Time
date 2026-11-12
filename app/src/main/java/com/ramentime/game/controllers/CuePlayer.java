@@ -13,6 +13,7 @@ final class CuePlayer {
  private final Handler handler=new Handler(Looper.getMainLooper());
  private boolean closed;
  private long damageAt;
+ private long cluckAt;
  void playDamage() { long now=SystemClock.uptimeMillis(); if(now-damageAt<100) return; damageAt=now; play(sweep(420,90,120)); }
 
  /** Pop + the speaker's blip, played when a conversation bubble opens. */
@@ -26,6 +27,18 @@ final class CuePlayer {
  void playPop() { play(pop()); }
  /** A single low impact cue for the shared landing, not one per player. */
  void playGroundImpact() { play(sweep(100,35,180)); }
+ /** Menacing boss cluck: three low descending chirps with gaps, throttled
+  * so overlapping triggers never stack. Procedural like every other cue;
+  * no mute (cues have no mute control; the music mute covers music only).
+  * This is the boss's idle-window SOUND, distinct from the Cluck attack,
+  * the Cluck-attack damage haptic, and Feedback.Event.Cluck. */
+ void playCluck() {
+  long now=SystemClock.uptimeMillis(); if(now-cluckAt<500) return; cluckAt=now;
+  short[] chirp=concat(sweep(700,200,70),silence(40));
+  play(concat(concat(chirp,chirp),sweep(650,180,90)));
+ }
+
+ private short[] silence(int ms) { return new short[Math.max(1,ms*RATE/1000)]; }
 
  private short[] pop() { return tone(1200,30); }
  private short[] tone(int hz,int ms) {

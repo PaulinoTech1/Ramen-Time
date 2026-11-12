@@ -231,7 +231,9 @@ inline const CinematicDef* regionalIntroDef(BossId id) {
  return cinematicDefById(introId.c_str());
 }
 // Display text for the active cinematic, for the Java HUD (Section 4).
-// Three lines: TITLE / ACTION / SECONDS. The ACTION is the QTE action
+// Three lines: TITLE / ACTION / SECONDS. Mash prompts add a fourth line
+// with per-player press counts ("P1 7/12 P2 3/12"): a mash prompt without
+// visible progress is unfair. The ACTION is the QTE action
 // name; the Java HUD maps it to the player's configured button label, so
 // a remapped controller shows its own button. During PromptPreparation
 // the seconds show the full window (the deadline has not started yet);
@@ -269,6 +271,7 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  else if(std::strcmp(def.id,"susano_examiner_to_city")==0) title="THE CITY INSIDE THE ARMOR FOLDS";
  else if(std::strcmp(def.id,"susano_city_to_fifth")==0) title="THE UNBROKEN FIFTH";
  else if(std::strcmp(def.id,"susano_fifth_bowl")==0) title="THE FIFTH BOWL";
+ else if(std::strcmp(def.id,"black_hole_mash")==0) title="ESCAPE THE BLACK HOLE";
  std::string s=title;
  if(std::strcmp(def.id,"phoenix_close")==0)s="PHOENIX FLOWER - P"+std::to_string(q.activePrompt().targetPlayer+1);
  s+="\n";
@@ -282,6 +285,19 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  char buf[16];
  std::snprintf(buf,sizeof(buf),"%d.%d",ticks/60,(ticks%60)/6);
  s+=buf;
+ if(q.activePrompt().action==QteAction::Mash) {
+  // Fourth line: per-player mash progress for every targeted player.
+  // Presence comes from the latest step(); before the first step there
+  // is no line (the prompt is not on screen yet).
+  std::string counts;
+  for(int i=0;i<4;i++) {
+   if((q.lastPresence&(1u<<static_cast<unsigned>(i)))==0) continue;
+   if(q.activePrompt().targetPlayer>=0 && q.activePrompt().targetPlayer!=i) continue;
+   if(!counts.empty()) counts+=" ";
+   counts+="P"+std::to_string(i+1)+" "+std::to_string(q.mashCount(i))+"/"+std::to_string(q.activePrompt().mashThreshold);
+  }
+  if(!counts.empty()) { s+="\n"; s+=counts; }
+ }
  return s;
 }
 inline bool validCinematicRegistry() {
@@ -297,6 +313,7 @@ inline bool validCinematicRegistry() {
    const auto& pr=d.prompts[static_cast<std::size_t>(p)];
    if(pr.windowTicks<kQteMinWindowTicks || pr.windowTicks>kQteMaxWindowTicks) return false;
    if(pr.action==QteAction::HoldRelease && pr.holdTicks>=pr.windowTicks) return false;
+   if(pr.action==QteAction::Mash && pr.mashThreshold<1) return false;
    if(pr.rescueOnly && p==0) return false; // a rescue needs a previous prompt to rescue from
    if(pr.rescueOnly && pr.targetPlayer!=-1) return false; // the def leaves the rescuer as the -1 placeholder; the caller names them
   }
