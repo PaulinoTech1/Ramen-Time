@@ -162,6 +162,51 @@ int main() {
  require(!validDisplayName(raw({0xE2,0x80,0xA8})),"U+2028 line separator rejected");
  require(!validDisplayName(raw({0xE2,0x80,0xA9})),"U+2029 paragraph separator rejected");
  require(!validDisplayName(raw({0xEF,0xBB,0xBF})),"U+FEFF byte-order mark rejected");
+ // Blank-rendering names (G-030 M-1): a name must contain at least one
+ // visible code point, and blank/format classes never count as visible.
+ require(!validDisplayName(raw({0xE2,0x80,0x8B})),"U+200B-only name rejected");
+ require(!validDisplayName(raw({0xC2,0xA0})),"NBSP-only name rejected");
+ require(!validDisplayName(raw({0xE3,0x80,0x80})),"U+3000-only name rejected");
+ require(!validDisplayName(raw({0xE2,0x80,0x83,0xE2,0x80,0x83,0xE2,0x80,0x83})),"em-space-only name rejected");
+ require(!validDisplayName(raw({0xC2,0xAD})),"U+00AD-only name rejected");
+ require(!validDisplayName(raw({0xCC,0x81})),"lone combining mark rejected");
+ require(!validDisplayName(raw({0xCC,0x81,0xCC,0x81})),"combining-marks-only name rejected");
+ require(!validDisplayName(raw({0xCD,0xAF})),"lone U+036F combining mark rejected");
+ require(!validDisplayName(raw({0xEF,0xB8,0x8F})),"variation-selector-only name rejected");
+ require(!validDisplayName(raw({0xEF,0xBF,0xBE})),"U+FFFE noncharacter rejected");
+ require(!validDisplayName(raw({0xEF,0xBF,0xBD})),"U+FFFD replacement character rejected");
+ require(!validDisplayName(raw({0xEF,0xB7,0x90})),"U+FDD0 noncharacter rejected");
+ require(!validDisplayName(raw({0xF4,0x8F,0xBF,0xBE})),"plane-16 noncharacter rejected");
+ require(!validDisplayName(raw({0xF3,0xA0,0x81,0x81})),"tag character rejected");
+ require(!validDisplayName(raw({0xEE,0x80,0x80})),"private-use U+E000 rejected");
+ require(!validDisplayName(raw({0xF3,0xB0,0x80,0x80})),"private-use plane 15 rejected");
+ require(!validDisplayName(raw({0x61,0xE2,0x80,0x8B,0x62})),"interior U+200B rejected");
+ require(!validDisplayName(raw({0x61,0xC2,0xAD,0x62})),"interior soft hyphen rejected");
+ require(!validDisplayName("June"+raw({0xC2,0xA0})),"trailing NBSP rejected");
+ require(!validDisplayName(raw({0xC2,0xA0})+"June"),"leading NBSP rejected");
+ require(!validDisplayName("June"+raw({0xE3,0x80,0x80})),"trailing ideographic space rejected");
+ // Bidi controls (G-030 M-2): rejected outright, so truncation can never
+ // leave an override open.
+ require(!validDisplayName(raw({0xE2,0x80,0xAE})+"June"),"U+202E override rejected");
+ require(!validDisplayName(raw({0xE2,0x80,0xAA})+"June"),"U+202A embedding rejected");
+ require(!validDisplayName(raw({0xE2,0x80,0xAC})+"June"),"U+202C pop formatting rejected");
+ require(!validDisplayName(raw({0xE2,0x81,0xA6})+"x"),"U+2066 isolate rejected");
+ require(!validDisplayName(raw({0xE2,0x81,0xA9})+"x"),"U+2069 pop isolate rejected");
+ require(!validDisplayName(raw({0xE2,0x80,0x8E})+"June"),"U+200E mark rejected");
+ require(!validDisplayName(raw({0xE2,0x80,0x8F})+"June"),"U+200F mark rejected");
+ require(!validDisplayName(raw({0xD8,0x9C})+"June"),"U+061C mark rejected");
+ require(!validDisplayName(raw({0xE2,0x81,0xA0})+"June"),"U+2060 word joiner rejected");
+ // The policy must not over-reject legitimate Unicode names.
+ require(validDisplayName(raw({0x65,0xCC,0x81})),"base letter plus combining mark valid");
+ require(validDisplayName("Mary"+raw({0xC2,0xA0})+"Jane"),"interior NBSP valid");
+ require(validDisplayName(raw({0xF0,0x9F,0x91,0xA8,0xE2,0x80,0x8D,0xF0,0x9F,0x91,0xA9})),"ZWJ emoji sequence valid");
+ require(validDisplayName(raw({0xE2,0x9D,0xA4,0xEF,0xB8,0x8F})),"heart plus variation selector valid");
+ {
+  CharacterRoster roster;
+  ProfileId blankId{};
+  require(!createProfile(roster,0,raw({0xC2,0xA0}),blankId),"NBSP-only name create fails");
+  require(roster.profiles.empty() && roster.nextId==1ull,"failed blank-name create leaves the roster untouched");
+ }
  require(utf8CodePointCount("June")==4,"ASCII code point count");
  require(utf8CodePointCount(raw({0xE3,0x83,0xA9,0xE3,0x83,0xBC}))==2,"multibyte code point count");
  require(utf8CodePointCount(raw({0xFF}))==-1,"invalid UTF-8 count fails");
@@ -176,6 +221,15 @@ int main() {
  }
  require(truncateDisplayName("Bad\nName",12).empty(),"truncation fails closed on an invalid name");
  require(truncateDisplayName("June",0).empty(),"truncation with no room returns empty");
+ // Truncation of a valid name can never leave a bidi override open: valid
+ // names contain no bidi controls, and truncation fails closed on the
+ // invalid ones.
+ require(truncateDisplayName("ABCDEFGHIJKLMNOPQ",12)=="ABCDEFGHIJKL...","17-letter name truncates to 12 plus ellipsis");
+ require(truncateDisplayName(raw({0xE2,0x80,0xAE})+"ABCDEFGHIJKLMNOP",12).empty(),"truncation fails closed on a bidi name");
+ {
+  const std::string names[]={"June","Mary Jane",raw({0xE3,0x83,0xA9,0xE3,0x83,0xBC,0xE3,0x83,0xA1,0xE3,0x83,0xB3})+"Fan",raw({0xF0,0x9F,0x8D,0x9C})+"Fan"};
+  for(const auto& n:names) require(validDisplayName(truncateDisplayName(n,12)),"truncation of a valid name stays valid");
+ }
  // Hex name encoding: strict, round-tripping, bounded.
  require(hexEncodeName("June")=="4a756e65","hex encoding is lowercase and exact");
  {
@@ -282,6 +336,32 @@ int main() {
   for(std::size_t i=0;i<roster.profiles.size();i++) require(sameProfile(loaded.profiles[i],roster.profiles[i]),"loaded profile matches field for field");
   require(renameProfile(loaded,1ull,"Renamed") && loadRoster(saveRoster(loaded),loaded) && findProfile(loaded,1ull)->displayName=="Renamed","rename survives a round-trip");
  }
+ // nextId boundary (G-030 M-3): INT64_MAX loads, and creation stops one
+ // id short of the bound so the roster stays loadable; a roster at the
+ // bound still renames, deletes, and round-trips.
+ {
+  CharacterRoster roster;
+  ProfileId id{};
+  require(createProfile(roster,0,"",id),"boundary base roster builds");
+  const std::string good=saveRoster(roster);
+  CharacterRoster atMax;
+  require(loadRoster(withFirstLine(good,"9223372036854775807 1"),atMax),"next id INT64_MAX loads");
+  require(atMax.nextId==9223372036854775807ull && atMax.profiles.size()==1u,"loaded roster keeps the boundary next id");
+  require(validRoster(atMax),"roster at the next id bound is valid");
+  require(!createProfile(atMax,0,"",id),"create at the next id bound is refused, not bricked");
+  require(validRoster(atMax) && saveRoster(atMax)==withFirstLine(good,"9223372036854775807 1"),"refused boundary create leaves a loadable roster");
+  require(renameProfile(atMax,1ull,"Renamed"),"rename at the next id bound works");
+  CharacterRoster belowMax;
+  require(loadRoster(withFirstLine(good,"9223372036854775806 1"),belowMax),"next id INT64_MAX minus 1 loads");
+  require(createProfile(belowMax,0,"",id) && id==9223372036854775806ull,"one last create succeeds below the bound");
+  require(belowMax.nextId==9223372036854775807ull && validRoster(belowMax),"roster stays valid after the last create");
+  require(!createProfile(belowMax,0,"",id),"create past the bound is refused");
+  CharacterRoster direct;
+  direct.nextId=18446744073709551615ull;
+  require(!validRoster(direct),"direct UINT64_MAX next id is invalid");
+  direct.nextId=9223372036854775807ull;
+  require(validRoster(direct),"direct INT64_MAX next id is valid");
+ }
  // Rejections: corrupt records fail without touching the destination.
  {
   CharacterRoster roster;
@@ -298,6 +378,30 @@ int main() {
   expectReject(withFirstLine(good,"2 0"),"count smaller than the lines present rejected");
   expectReject(withFirstLine(good,"0 1"),"next id zero rejected");
   expectReject(withFirstLine(good,"1 1"),"next id not above every profile id rejected");
+  expectReject(withFirstLine(good,"18446744073709551615 1"),"next id UINT64_MAX rejected");
+  expectReject(withFirstLine(good,"-1 1"),"next id -1 rejected, never wrapped");
+  expectReject(withFirstLine(good,"9223372036854775808 1"),"next id above INT64_MAX rejected");
+  expectReject(withFirstLine(good,"+2 1"),"next id with a leading plus rejected");
+  expectReject(withFirstLine(good,"02 1"),"next id with a leading zero rejected as non-canonical");
+  expectReject(withFirstLine(good,"2 +1"),"count with a leading plus rejected");
+  expectReject(withFirstLine(good,"2  1"),"double space in the first line rejected as non-canonical");
+  expectReject(withFirstLine(good,"2 1 "),"trailing space in the first line rejected as non-canonical");
+  expectReject("RTPROFILE  1 "+std::to_string(mealHash(payloadOf(good)))+"\n"+payloadOf(good),"double space in the header rejected as non-canonical");
+  expectReject(withToken(good,0,"-1"),"profile id -1 rejected, never wrapped");
+  expectReject(withToken(good,1,"4A756E65"),"uppercase name hex rejected as non-canonical");
+  expectReject(withToken(good,7,"01"),"level with a leading zero rejected as non-canonical");
+  expectReject(withToken(good,2,"0x1p-1"),"hex-float color spelling rejected as non-canonical");
+  {
+   std::string crlf;
+   for(char c:payloadOf(good)) { if(c=='\n') crlf+="\r\n"; else crlf+=c; }
+   expectReject(rehashed(crlf),"CRLF line endings rejected as non-canonical");
+  }
+  {
+   CharacterRoster empty;
+   const std::string emptySaved=saveRoster(empty);
+   expectReject(withFirstLine(emptySaved,"18446744073709551615 0"),"empty roster with next id UINT64_MAX rejected");
+   expectReject(withFirstLine(emptySaved,"-1 0"),"empty roster with next id -1 rejected");
+  }
   expectReject(withToken(good,0,"0"),"profile id zero rejected");
   expectReject(withToken(good,1,"abc"),"odd-length name hex rejected");
   expectReject(withToken(good,1,"zz"),"non-hex name rejected");

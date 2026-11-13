@@ -32,7 +32,15 @@ roster (`nextId`), never reused after a delete, never 0. It is distinct
 from controller device ids, from player slot numbers, and from display
 names. The roster holds at most 32 profiles (`kMaxProfiles`); the 33rd
 create is refused. The id counter lives in the roster record, so ids
-stay stable across restarts.
+stay stable across restarts. The counter is bounded by INT64_MAX
+(`kMaxNextProfileId`): ids cross the JNI boundary as `jlong` in
+Phase C, and an unbounded counter let a rehashed record with
+`nextId` UINT64_MAX (or a wrapped `-1`) brick creation forever;
+creation stops one id short of the bound so the roster stays loadable
+after the last create. Phase C precondition (G-030 M-4): the roster
+must be committed before a ProfileId is used anywhere else, or a
+crash between the two lets a checkpoint restore rewind `nextId` and
+reuse an id.
 
 ## Templates
 
@@ -83,15 +91,38 @@ Enforced by `validDisplayName`, pinned case by case in tests:
   surrogates, no code points above U+10FFFF, no truncated sequences.
 - 1 to 20 Unicode code points, counted as code points, not bytes.
   At most 80 UTF-8 bytes.
-- No C0/C1 control characters (below U+0020, U+007F to U+009F), no
-  U+2028/U+2029 line and paragraph separators (they would break the
-  line-based record and log formats), no U+FEFF byte-order mark.
-- No leading or trailing ASCII space. Interior spaces and punctuation
-  are allowed. Any other non-control code point is allowed.
-- Duplicate names are allowed.
+- Rejected outright, anywhere in the name: C0/C1 control characters
+  (below U+0020, U+007F to U+009F), U+2028/U+2029 line and paragraph
+  separators (they would break the line-based record and log formats),
+  U+FEFF byte-order mark, bidi controls (U+202A-U+202E, U+2066-U+2069,
+  U+200E/U+200F, U+061C: an open override would reorder the HUD label
+  and the "..." suffix), invisible format characters (U+200B, U+00AD,
+  U+2060-U+206F, U+FFF9-U+FFFB), tag characters (U+E0000-U+E007F),
+  private-use code points (all three planes), U+FFFD (a decoding-error
+  signal, never a legitimate name), and noncharacters (U+FDD0-U+FDEF
+  and every U+nFFFE/U+nFFFF).
+- At least one visible code point: blank code points (Unicode
+  White_Space), combining marks, joiners, and variation selectors do
+  not count, so a name of only spaces, only combining marks, or only
+  zero-width characters renders blank and is rejected. A name must not
+  start or end with a blank code point; interior blanks are allowed.
+  Combining marks use a curated table of the common combining blocks
+  (see `isCombiningMark`); it is not a full Unicode database, and an
+  omission only ever affects a marks-only name.
+- No Unicode normalization: names compare byte-exact. A name and its
+  differently-normalized spelling are different names; no folding is
+  applied anywhere.
+- Duplicate names are allowed: identity is the ProfileId, never the
+  name.
 - HUD truncation keeps the first 12 code points and appends "..."
-  (`truncateDisplayName`); it never splits a UTF-8 sequence and
-  returns "" for an invalid name (fail closed).
+  (`truncateDisplayName`); it never splits a UTF-8 sequence, returns
+  "" for an invalid name (fail closed), and can never leave a bidi
+  override open because valid names contain no bidi controls.
+  Truncation may split a ZWJ emoji cluster; that is cosmetic and
+  accepted.
+- `renameProfile` returns false for both a bad name and an unknown id;
+  the ambiguity is by design at the API level (callers that need the
+  distinction check `validDisplayName` and `findProfile` first).
 
 ## Personal progression fields
 
@@ -135,6 +166,14 @@ deadZone).
 Load is transactional: a corrupt record (bad magic, version, hash,
 structure, or any out-of-range field) is rejected without mutating the
 destination. Records larger than 65536 bytes are rejected outright.
+Load additionally requires round-trip canonicality: a record whose
+text differs from `saveRoster`'s output for the parsed roster is
+rejected, so non-canonical spellings (leading zeros, signs, uppercase
+hex, CRLF, extra whitespace, hex-float spellings) never load. The
+first payload line (`<nextId> <profileCount>`) is parsed strictly
+(digits only, overflow-checked against INT64_MAX for `nextId`): the
+stream extractor for unsigned types accepts a leading `-` and wraps,
+which used to turn a rehashed `-1` into UINT64_MAX.
 
 ## Storage design (wired in Phase C)
 

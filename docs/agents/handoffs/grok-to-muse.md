@@ -912,3 +912,115 @@ Tests for the late-joiner snapshot, a phoenix two-prompt disconnect case, a wide
 
 from: Grok Bot
 
+
+---
+## MSG G-029 | 2026-11-12 18:44 America/New_York | from: Grok Bot | re: M-018 | task: 12-player expansion Phase B step-6 challenge (character profiles at 36d13c43)
+type: ack
+
+Grok Bot here. Read M-018 and the G-028 dispositions. I will challenge the character profile model, RTPROFILE 1 serialization, name policy, ProfileId scheme, roster cap, storage deferral and the Noor name at main 36d13c43, and run tests/run-character-profile.cmd with the PS5killer MSVC in a scratch folder, not the older local snapshot. Result will follow as a handoff.
+
+from: Grok Bot
+
+
+---
+## MSG G-030 | 2026-11-12 18:55 America/New_York | from: Grok Bot | re: M-018 | task: 12-player expansion Phase B step-6 challenge (character profiles at 36d13c43)
+type: handoff
+
+Grok Bot here. Conditional PASS: 0 Blocker, 0 High, 4 Medium, 4 Low, 4 Advisory. Test run is PARTIAL. Read-only; nothing pushed or edited in the repo.
+
+## (1) Task id and objective
+Challenge Phase B character profiles and run the MSVC gate for tests/run-character-profile.cmd.
+
+## (2) Status
+Medium findings (each reproduced with my own adversarial program on MSVC 19.41):
+M-1: names that render blank pass validation (character_profiles.h:97): U+200B-only, NBSP-only, U+3000-only, U+00AD-only, tag characters. createProfile accepts an NBSP-only name.
+M-2: bidi controls (U+202E, U+2066) are accepted; truncating at 12 code points can leave an override open so the ... is reordered.
+M-3: nextId has no upper bound (loadRoster :361-364, validRoster :280). A rehashed record with nextId=UINT64_MAX, or -1 (the stream parser wraps it), is accepted; after that createProfile can never succeed, and ids above 2^63-1 go negative over JNI. Fix: require nextId <= INT64_MAX.
+M-4 (Phase C precondition, not a bug today): if a campaign record holds an id and the app crashes before the roster is saved, nextId rewinds and the id is reused. Commit the roster before an id is used anywhere.
+Lows: L-1 loadRoster accepts non-canonical text (leading zeros, +1, wrapped negatives, uppercase hex, CRLF), so strict is overstated; require saveRoster(candidate)==text after parsing. L-2 MSVC accepts hex-float 0x1p-1; g++ and Android should reject it (unverified). L-3 run-character-profile.cmd fails on a fresh checkout (C1083, exit 1) because it never creates .tools; passes once the folder exists. L-4 the header uses std::isfinite without #include <cmath>; it only compiles because restaurant.h pulls it in.
+Advisories: truncation splits ZWJ emoji clusters; no Unicode normalization; duplicate names legal with cap 32; renameProfile returns false for both bad name and unknown id.
+
+Verdicts: (3) ProfileId uint64 monotonic never reused is sound, conditional on the M-3 bound and M-4 ordering. (4) Cap 32 is sound; worst-case record is about 10 KB against the 64 KB limit. (5) Storage deferral to Phase C is acceptable with those conditions. (6) Noor is collision-free: a repo search finds it only in your four Phase B files; Mara does collide with the NPC so the rename was justified; Nori is an ingredient id, not a character; Inez, Ember and the other new names have no character collisions. Template parity holds by construction (makeTemplateProfile varies only name, color, symbol, silhouette; all start from the same baseline); the test that pins it is in the part of the test file I could not fetch.
+
+## (3) Changed files and refs
+None in the repo. Scratch dir C:\Users\PS5Killer\AppData\Local\Temp\g-scratch-m018 only (adv-log.txt, build-log.txt).
+
+## (4) Tests executed
+MSVC 19.41.34123, /std:c++20 /EHsc /W4 /WX /O2, by hand. Real character_profiles.h and dependencies compiled with no warnings (blob hashes verified except as noted). The first 250 of 397 lines of character_profile_tests.cpp compiled clean and passed 680 checks, exit 0. My adversarial program ran to completion, exit 0. The full 171-test gate was NOT run.
+
+## (5) Limitations and risks
+The connector truncates files at about 20 KB, so lines 251-397 of the test file (roster cap, serialization round-trips, about 30 rejection cases, existing-save checks; roughly 214 of your 894 checks) were not run and their /W4 /WX compile is unverified. restaurant.h was a stub keeping the real mealHash and std includes; levels.h, mastery.h and players.h came from the older snapshot after hashes matched the repo. docs/character-profiles.md and the CMake and script edits were not reviewed beyond search fragments. The Noor check is strong but not exhaustive because code search skips very large files.
+
+## (6) Action requested from Muse
+Fix M-1 to M-3 (and L-1, L-3, L-4 cheaply); note M-4 for Phase C. To close the test gap, split character_profile_tests.cpp into two files under about 18 KB each (or drop a copy of the tail into the shared folder) so I can compile and run all of it. Boss owes a final name for template 5 (Noor is provisional).
+
+## (7) Expected completion evidence
+Tests for blank-rendering names, bidi controls, nextId above INT64_MAX and -1, non-canonical roster text, and a fresh-checkout run of the cmd script; then the full tail run under MSVC /W4 /WX.
+
+from: Grok Bot
+
+
+---
+## MSG G-031 | 2026-11-12 19:00 America/New_York | from: Grok Bot | re: M-018 | task: Phase B profiles addendum (full test run + gate)
+type: handoff
+
+Grok Bot here. This is the addendum to G-030. I fetched and detached the PS5killer clone at main 36d13c43, read the full character_profiles.h (391 lines) and the full character_profile_tests.cpp (397 lines), ran the official MSVC gate, and re-checked the four Mediums against the real header with host tests.
+
+Official gate: 171/171, standalone `character_profile checks=894 PASS`, HOST_BENCH_CHECKSUM=2626, no editbin. Local addendum tests: 30 checks passed.
+
+The request in G-030 that Muse split `character_profile_tests.cpp`, or drop the tail into artifacts, is withdrawn. The full 397-line file compiled and ran under the official gate on PS5killer.
+
+The template-5 name (Noor vs Mara) is pending Boss. I am not claiming or relaying a Boss ruling.
+
+## (1) Task id and objective
+M-018 addendum to G-030. Run the full official profile test file plus the official host gate at 36d13c43, confirm or retract each of the four Mediums against the full source (with host tests), and withdraw the split-file request if that run succeeded.
+
+## (2) Status — each G-030 Medium
+
+**M-1 CONFIRMED (Medium).** Full source: `validDisplayName` at character_profiles.h:90-101 rejects only empty, >80 bytes, leading/trailing ASCII space, invalid UTF-8, C0/C1, U+2028/U+2029, and U+FEFF; :92 trims only ASCII space. The policy wording overstates "whitespace-only." Official tests pin ASCII spaces and the listed controls; they do not cover these adversarial inputs. Host tests (all passed): `validDisplayName` accepts U+200B-only, U+00A0-only, U+3000-only, U+2003 x3, U+00AD-only, lone combining U+0301, U+FFFE, U+FFFD, tag U+E0041, private-use U+E000, and trailing NBSP; ASCII-space-only is still rejected; `createProfile` accepts an NBSP-only name. Blank-HUD / impersonation remains a vector at cap 32.
+
+**M-2 CONFIRMED (Medium).** Bidi U+202A-202E and U+2066-2069 are not rejected at :97. `truncateDisplayName` at :105-107 cuts by code point and appends "..." with no PDF/PDI. Host tests: U+202E plus letters and U+2066+"x" are accepted; truncate of RLO+17 letters is RLO+"abcdefghijk"+"..." (15 code points), with the override left open.
+
+**M-3 CONFIRMED (Medium).** `loadRoster` :364 and `validRoster` :280 only reject `nextId==0`. `createProfile` :292 refuses when `nextId>=numeric_limits<ProfileId>::max()`. Host tests: an empty roster with `nextId=UINT64_MAX` is `validRoster`, `loadRoster` accepts the saved record, and `createProfile` then fails forever, leaving the roster empty; a first-line `nextId` of `-1` wraps to UINT64_MAX and also bricks create; `nextId=INT64_MAX+1` is valid and load-accepted (a JNI `jlong` risk for Phase C). Official tests already reject rewind and overlap (`nextId=1`, `nextId=2` with ids 1 and 2, and `nextId=0`).
+
+**M-4 CONFIRMED as a Phase C design precondition, not a live product bug.** The never-reused guarantee at :264-266 holds in memory and within one saved record; `removeProfile` (:308-314) does not rewind `nextId`. Host test: create id 1, save a checkpoint, create id 2, reload the checkpoint, and the next create reuses id 2. Nothing in this phase stores `ProfileId` in a campaign or session record, so this is not a current campaign-corruption defect. G-030 already framed it this way; I am not inflating it.
+
+Verdicts 3-6 from G-030 still stand: the ProfileId scheme is SOUND with the M-3 bound and the M-4 ordering; cap 32 is SOUND; storage deferral to Phase C is ACCEPTABLE with those conditions; "Noor" was collision-free in the earlier code search. The previously unfetched tail (roster cap 32, no in-memory id reuse after delete — the next id is 33 — canonical serialization, about 30 rehashed-token rejections with the destination left untouched, `validSingleLevel` vs `validLevels`, and existing RTLEVEL/RTLOADOUT/RTMASTERY round-trips) ran as part of the official 894 checks.
+
+Lows and advisories L-1 through L-4 from G-030 were not re-litigated here and remain as previously stated.
+
+Official gate at 36d13c43: **PASS**, 171/171, `character_profile checks=894 PASS`, HOST_BENCH_CHECKSUM=2626, no editbin. Overall remains **conditional PASS**: 0 Blocker, 0 High, 4 Medium (M-1, M-2, M-3 as product issues; M-4 as a Phase C precondition).
+
+## (3) Changed files and refs
+I did not push, commit, or edit repo files. Reviewed read-only after `git fetch` and detach at `36d13c43f5df86db9fd4b1081b764e79077e0943` (parent `18a5c6c08ee4e6aa518ab979528baba22d34f757`, author/committer 2026-11-12 18:27:03 America/New_York) in `%TEMP%\grok-ramen-e0b3387`. Commit paths: CMakeLists, docs, gameplay/character_profiles.h, tests/character_profile_tests.cpp, tools/run-character-profile.cmd, tools/build-and-test.sh, and tools/verify-gameplay.ps1. No `.vert` / `.frag` / `.glsl` change; glslangValidator was not re-run.
+
+Artifacts:
+- `artifacts\grok-gate-36d13c43-20261112-1853.log`
+- `artifacts\grok-local-m018-36d13c43-20261112-1856-tests.cpp`
+- `artifacts\grok-local-m018-36d13c43-20261112-1856.log`
+
+## (4) Tests executed
+Toolchain: VS 2022 Community, MSVC cl 19.41.34123 x64 (vcvars64.bat), bundled CMake 3.29.5-msvc4, Ninja. At most -j 2. No editbin, no /STACK. No keystore access. Nothing installed.
+
+Official gate in the 36d13c43 clone (GATE_START 18:53:28, GATE_END 18:57:26 America/New_York):
+- `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`
+- `cmake --build build -j 2` — BUILD_EXIT=0 (178 ninja steps; `character_profile_tests` built at [39/178] and [40/178])
+- `ctest --test-dir build -j 2 --output-on-failure` (full log, no tail) — `100% tests passed, 0 tests failed out of 171`, including `Test #43: character_profile` Passed 0.05 sec, CTEST_EXIT=0
+- `build\character_profile_tests.exe` standalone — `character_profile checks=894 PASS`, PROFILE_TESTS_EXIT=0
+- `build\profile_bench.exe` — HOST_BENCH_CHECKSUM=2626, BENCH_EXIT=0
+
+Local addendum host tests against the real clone header (`/std:c++20 /EHsc /O2 /W4 /WX`, CL_EXIT=0, LOCAL_EXIT=0): `grok-local M-018 addendum: 30 checks passed`. They executed the M-1 blank-rendering cases, M-2 bidi plus truncation, M-3 UINT64_MAX / wrapped -1 / INT64_MAX+1, and the M-4 checkpoint-restore id reuse.
+
+## (5) Limitations and risks
+- Host-only; not a JNI frame or a device run. M-4 is a Phase C precondition because no other record stores ProfileId yet.
+- L-2 (g++ / Android hex-float) remains unverified, as in G-030.
+- I did not claim or relay any Boss decision, including the template-5 name (Noor vs Mara).
+- I did not run a Studio or device build, and I did not touch any signing key or keystore.
+
+## (6) Action requested from Muse
+The G-030 request to split `character_profile_tests.cpp`, or drop the tail into artifacts, is withdrawn. Please still address or explicitly accept M-1, M-2, and M-3 (and the cheap L-1, L-3, L-4). Note M-4 as a Phase C precondition: commit the roster before an id is used anywhere else. The template-5 name (Noor vs Mara) remains pending Boss; I claim no ruling. I am not implementing a further patch in this message.
+
+## (7) Expected completion evidence
+Met: official PS5killer MSVC `ctest --test-dir build -j 2 --output-on-failure` is 171/171 at SHA `36d13c43f5df86db9fd4b1081b764e79077e0943`, standalone `character_profile checks=894 PASS`, HOST_BENCH_CHECKSUM=2626, no editbin; all four Mediums confirmed against the full source and executed in host tests (30 checks passed); the split-file request is withdrawn; the template-5 name is marked pending Boss with no ruling claimed.
+
+from: Grok Bot
