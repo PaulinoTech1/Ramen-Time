@@ -166,6 +166,46 @@ int main() {
   q3.setRescuePlayer(12);
   require(q3.rescuePlayer==-1,"rescue player 12 clears");
  }
+ // Phase J re-verification (2026-11-13): the packet sizes are not just
+ // literals, they are DERIVED from the player count and strides, so a
+ // future kMaxPlayers change that forgets a size fails here, not
+ // silently at the JNI guard. The 132/139 values stay frozen.
+ require(kFrameInputSize==kMaxPlayers*kFrameInputStride,"132 = 12 players x 11-float stride");
+ require(kFrameSnapshotSize==kMaxPlayers*kFrameSnapshotStride+kFrameSnapshotGlobals,"139 = 12 players x 10 floats + 19 globals");
+ require(kFrameSnapshotGlobalsBase==kMaxPlayers*kFrameSnapshotStride,"globals base 120 = 12 players x 10 floats");
+ require(kPresenceMask==(1u<<kMaxPlayers)-1u,"presence mask derives from the player count");
+ require(kFrameSnapshotGlobalsBase+kFrameSnapshotGlobals==kFrameSnapshotSize,"globals end exactly at the packet end");
+ // Tripwires for per-slot arrays added since Phase D (Phases E/H):
+ // participation observation, slot bindings, and the active set.
+ {
+  Arena a(true);
+  require(a.reviveCompletions.size()==12,"arena revive completions are 12");
+  require(a.cureCompletions.size()==12,"arena cure completions are 12");
+  require(a.guardBlocks.size()==12,"arena guard blocks are 12");
+ }
+ {
+  Session s;
+  require(s.lastOpeningRevives.size()==12,"session opening revive observations are 12");
+  require(s.lastOpeningCures.size()==12,"session opening cure observations are 12");
+  require(s.lastOpeningGuards.size()==12,"session opening guard observations are 12");
+  require(s.lastRegionalRevives.size()==12,"session regional revive observations are 12");
+  require(s.lastRegionalCures.size()==12,"session regional cure observations are 12");
+  require(s.lastRegionalGuards.size()==12,"session regional guard observations are 12");
+  require(s.slotBindings.slot.size()==12,"session slot bindings are 12");
+ }
+ require(kMaxSlotBindings==12,"slot binding cap is 12");
+ require(kMaxSlotBindings==kMaxPlayers,"slot binding cap tracks the player count");
+ {
+  SlotBindings b;
+  require(b.slot.size()==12,"slot bindings array is 12");
+ }
+ require(kMaxActiveProfiles==12,"active profile cap is 12");
+ {
+  ActiveProfiles active;
+  require(active.ids.size()==12,"active profile ids are 12");
+  require(active.guest.size()==12,"active profile guest flags are 12");
+ }
+ require(kCharacterTemplates.size()==12,"character templates are 12");
  std::cout<<"jni_contract checks="<<checks<<"\n";
  return 0;
 }
