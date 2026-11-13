@@ -11,6 +11,7 @@
 #include "gameplay/camera.h"
 #include "gameplay/egg_scatter.h"
 #include "gameplay/shadow_map.h"
+#include "gameplay/render_cache.h"
 namespace ramen {
 // ES 3.0 core only. No compute/NN dependency or screen-space pass.
 // One directional shadow map (AAA lighting, Phase 1A): a depth-only
@@ -33,7 +34,7 @@ struct GpuScene {
  std::array<LitVertex,capacity> scratch{};
  std::size_t draws{},uploadBytes{};
  struct StaticSlot {GLuint vao{},vbo{};GLsizei count{};unsigned long long revision{};bool valid{},queued{};};
- std::array<StaticSlot,6> caches{};bool eggQueued{};
+ std::array<StaticSlot,kRenderCacheSlots> caches{};bool eggQueued{};
  void beginFrame() {for(auto& cache:caches) cache.queued=false;eggQueued=false;}
  CameraFrame camera{}; float aspect{1},halfHeight{6.4f}; bool indoor{};
  using Compiler=GLuint(*)(GLenum,const char*);
@@ -307,7 +308,7 @@ void main() {
   if(!stream) {uniforms(lit,shadow); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);}
   if(stream) {
    auto offset=stream->upload(scratch.data(),static_cast<GLsizeiptr>(count*sizeof(LitVertex)));
-   stream->queue(issue,this,offset,static_cast<GLsizei>(count),shadow?1:0);++draws;uploadBytes+=count*sizeof(LitVertex);return;
+   stream->queue(issue,this,offset,static_cast<GLsizei>(count),shadow?kKindShadowBlob:kKindDynamic);++draws;uploadBytes+=count*sizeof(LitVertex);return;
   } else glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(count*sizeof(LitVertex)),scratch.data());
   glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(count)); ++draws; uploadBytes+=count*sizeof(LitVertex);
  }
@@ -328,16 +329,16 @@ void main() {
    hallCount=static_cast<GLsizei>(packed.size()); uploadBytes+=packed.size()*sizeof(LitVertex);
   }
   glStats.group=StaticWorld;
-  if(stream) stream->queue(issue,this,0,hallCount,2); else {uniforms(lit); glBindVertexArray(hallVao); glDrawArrays(GL_TRIANGLES,0,hallCount);} ++draws;
+  if(stream) stream->queue(issue,this,0,hallCount,kKindHall); else {uniforms(lit); glBindVertexArray(hallVao); glDrawArrays(GL_TRIANGLES,0,hallCount);} ++draws;
  }
  void cached(const Model& m,unsigned index,unsigned long long revision,float x=0,float z=0,float bob=0,float fx=0,float fz=0,bool living=false) {
   auto& cache=caches.at(index);
-  if(!cache.valid || cache.revision!=revision) {
+  if(cacheNeedsUpload(cache.valid,cache.revision,revision)) {
    if(stream&&cache.queued) stream->drain();cache.queued=false;
    std::vector<LitVertex> packed;
    for(size_t pi=0;pi<m.parts.size();pi++) {const auto& part=m.parts[pi];for(const auto& v:part.mesh.vertices) {
     if(packed.size()>=65536) throw std::runtime_error("Static model exceeds bounded cache");
-    auto vertex=litVertex(v,part);if(index>=2) {int tag=actorPartTag(pi,living);vertex.shade=actorShade(vertex.shade,tag);} packed.push_back(vertex);
+    auto vertex=litVertex(v,part);if(isActorCacheIndex(index)) {int tag=actorPartTag(pi,living);vertex.shade=actorShade(vertex.shade,tag);} packed.push_back(vertex);
    }}
    if(!cache.vao) {glGenVertexArrays(1,&cache.vao);glGenBuffers(1,&cache.vbo);}
    glBindVertexArray(cache.vao);glBindBuffer(GL_ARRAY_BUFFER,cache.vbo);
@@ -346,8 +347,8 @@ void main() {
    cache.count=static_cast<GLsizei>(packed.size());cache.revision=revision;cache.valid=true;
    uploadBytes+=packed.size()*sizeof(LitVertex);
   }
-  glStats.group=index<2?StaticWorld:Models;
-  if(stream) {stream->queue(issue,this,0,cache.count,3+int(index),x,z,bob,fx,fz);cache.queued=true;}else {uniforms(lit);glBindVertexArray(cache.vao);glDrawArrays(GL_TRIANGLES,0,cache.count);} ++draws;
+  glStats.group=isActorCacheIndex(index)?Models:StaticWorld;
+  if(stream) {stream->queue(issue,this,0,cache.count,kindForCacheIndex(index),x,z,bob,fx,fz);cache.queued=true;}else {uniforms(lit);glBindVertexArray(cache.vao);glDrawArrays(GL_TRIANGLES,0,cache.count);} ++draws;
  }
  void scatter(float progress) {
   uniforms(eggs); glBindVertexArray(eggVao);
@@ -359,7 +360,7 @@ void main() {
    uploadBytes+=sizeof(positions); lastEggProgress=progress;
   }
   glStats.group=Eggs;
-  if(stream) {stream->queue(issue,this,0,eggCount,9);eggQueued=true;}else glDrawArraysInstanced(GL_TRIANGLES,0,eggCount,kDecorativeEggs); ++draws;
+  if(stream) {stream->queue(issue,this,0,eggCount,kKindEggs);eggQueued=true;}else glDrawArraysInstanced(GL_TRIANGLES,0,eggCount,kDecorativeEggs); ++draws;
  }
  // Lazily creates the depth texture + FBO. Any failure latches
  // shadowFailed: the game renders exactly as before, with contact
@@ -398,36 +399,36 @@ void main() {
   glUniform3f(depthLocations.actor,0,0,0); glUniform2f(depthLocations.facing,0,0);
  }
  // Depth-only twin of issue(): same bindings, depth program, no
- // textures, no blending. Contact blobs (kind 1) and eggs (kind 9)
- // do not cast. Posed cached models (kinds 5-8) carry their actor
+ // textures, no blending. Contact blobs (kind 1) and eggs (kind 17)
+ // do not cast. Posed cached models (kinds 5-16) carry their actor
  // uniforms so their shadows match their poses.
  static void issueDepth(void* owner,const VertexStream::Command& c) {
-  if(c.kind==1 || c.kind==9) return;
+  if(c.kind==kKindShadowBlob || c.kind==kKindEggs) return;
   auto& g=*static_cast<GpuScene*>(owner);
   g.uniformsDepth();
-  if(c.kind>=5&&c.kind<=8) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d);}
-  if(c.kind==0) {
+  if(isActorKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d);}
+  if(c.kind==kKindDynamic) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    static constexpr int sizes[6]={3,3,3,1,2,3};
    static constexpr int offsets[6]={0,3,6,9,10,12};
    for(GLuint i=0;i<6;i++) glVertexAttribPointer(i,sizes[i],GL_FLOAT,GL_FALSE,sizeof(LitVertex),reinterpret_cast<void*>(c.offset+offsets[i]*sizeof(float)));
-  } else glBindVertexArray(c.kind==2?g.hallVao:g.caches[size_t(c.kind-3)].vao);
+  } else glBindVertexArray(c.kind==kKindHall?g.hallVao:g.caches[size_t(cacheIndexForKind(c.kind))].vao);
   glDrawArrays(GL_TRIANGLES,0,c.count);
  }
  static void issue(void* owner,const VertexStream::Command& c) {
   auto& g=*static_cast<GpuScene*>(owner);
-  glStats.group=c.kind==9?Eggs:c.kind==1?Shadows:c.kind>=2&&c.kind<=4?StaticWorld:Models;
+  glStats.group=c.kind==kKindEggs?Eggs:c.kind==kKindShadowBlob?Shadows:c.kind>=kKindHall&&c.kind<kKindActorBase?StaticWorld:Models;
   glDisable(GL_BLEND);glDepthMask(GL_TRUE);
-  if(c.kind==9) {g.uniforms(g.eggs);glBindVertexArray(g.eggVao);glDrawArraysInstanced(GL_TRIANGLES,0,c.count,kDecorativeEggs);return;}
-  g.uniforms(g.lit,c.kind==1);
-  if(c.kind>=5&&c.kind<=8) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d);}
-  if(c.kind==0||c.kind==1) {
+  if(c.kind==kKindEggs) {g.uniforms(g.eggs);glBindVertexArray(g.eggVao);glDrawArraysInstanced(GL_TRIANGLES,0,c.count,kDecorativeEggs);return;}
+  g.uniforms(g.lit,c.kind==kKindShadowBlob);
+  if(isActorKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d);}
+  if(c.kind==kKindDynamic||c.kind==kKindShadowBlob) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    static constexpr int sizes[6]={3,3,3,1,2,3};
    static constexpr int offsets[6]={0,3,6,9,10,12};
    for(GLuint i=0;i<6;i++) glVertexAttribPointer(i,sizes[i],GL_FLOAT,GL_FALSE,sizeof(LitVertex),reinterpret_cast<void*>(c.offset+offsets[i]*sizeof(float)));
-   if(c.kind==1) {glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);}
-  } else glBindVertexArray(c.kind==2?g.hallVao:g.caches[size_t(c.kind-3)].vao);
+   if(c.kind==kKindShadowBlob) {glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);}
+  } else glBindVertexArray(c.kind==kKindHall?g.hallVao:g.caches[size_t(cacheIndexForKind(c.kind))].vao);
   glDrawArrays(GL_TRIANGLES,0,c.count);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
  }
  void shadow(float x,float z,float rx,float rz,float opacity=.22f) {

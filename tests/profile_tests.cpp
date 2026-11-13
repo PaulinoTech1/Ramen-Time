@@ -51,6 +51,16 @@ int main() {
   if(t%300==0) equal(combat,off);
  }
  equal(combat,off); require(p.counters[7].count==physicsCalls && physicsCalls>0,"physics scope counts actual Arena steps, excluding resolved defeat and retry transition");
+ // Phase I: appended BossAi/Collision metrics keep every existing index and record combat scopes.
+ require(static_cast<std::size_t>(ProfileMetric::Frame)==0 && static_cast<std::size_t>(ProfileMetric::CpuSimulation)==1 && static_cast<std::size_t>(ProfileMetric::Physics)==7 && static_cast<std::size_t>(ProfileMetric::CpuRendering)==10,"appended metrics preserve every existing index");
+ require(static_cast<std::size_t>(ProfileMetric::BossAi)==11 && static_cast<std::size_t>(ProfileMetric::Collision)==12 && static_cast<std::size_t>(ProfileMetric::Count)==13,"BossAi/Collision appended before Count");
+ require(profileAvailable(ProfileMetric::BossAi) && profileAvailable(ProfileMetric::Collision),"new combat metrics are available backends");
+ require(std::string(kProfileNames[11])=="boss_ai" && std::string(kProfileNames[12])=="collision_separation","new metrics named in order");
+ p.reset(); p.enabled=true; p.record(ProfileMetric::BossAi,40); p.record(ProfileMetric::Collision,25);
+ require(p.counters[11].count==1 && p.counters[11].total==40 && p.counters[12].count==1 && p.counters[12].total==25,"new metrics record samples");
+ require(p.json().find("\"name\":\"boss_ai\"")!=std::string::npos && p.json().find("\"name\":\"collision_separation\"")!=std::string::npos,"new metrics appear in diagnostic JSON");
+ require(p.text().find("boss_ai:")!=std::string::npos && p.text().find("collision_separation:")!=std::string::npos,"new metrics appear in diagnostic text");
+ { Session scoped; scoped.opening=MarketOpening::afterOrder(); scoped.startHungryFight(15); Profiler q; q.enabled=true; for(int t=0;t<60;t++) scoped.step(idle(),15,&q); require(q.counters[7].count>0 && q.counters[11].count==q.counters[7].count && q.counters[12].count==q.counters[7].count,"boss_ai/collision count every physics tick in a live fight"); }
  const auto snapshot=saveArenaState(combat.arena); p.reset(); p.enabled=false; { ProfileSpan span(&p,ProfileMetric::CpuSimulation); } require(p.counters[1].count==0 && saveArenaState(combat.arena)==snapshot,"disable/reset cannot mutate gameplay");
  std::cout<<"PROFILE_TEST_JSON={\"synthetic_test_data\":true,\"profile\":"<<p.json()<<"}\n";
  std::cout<<"profile checks="<<checks<<" PASS; diagnostics not persisted; GPU/thermal/TPU unavailable; synthetic counter values are NOT device measurements\n";

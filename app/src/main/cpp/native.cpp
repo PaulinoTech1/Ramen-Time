@@ -186,12 +186,12 @@ template<class Builder> void drawBuilt(Builder make) { const double t=ramen::gfx
 void contactShadow(float x,float z,float rx,float rz,float opacity=.22f) { flushBoxes(); gpu.shadow(x,z,rx,rz,opacity); legacyState(); }
 void drawEggScatter(float progress) { flushBoxes(); gpu.scatter(progress); legacyState(); }
 void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth) {
- if(graphicsMode<2 || index>=4) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth));return;} // slots 4-11 take the uncached path: the GPU cache has 4 actor slots (kinds 5-8) and kind 9 is eggs, so a 12-actor cache would draw slot 6 as eggs (Phase I owns the cache growth)
+ if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth));return;} // low-detail path: the same builder, drawn per frame
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
- static std::array<Cached,4> cached;
+ static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
  auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth);
  if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
- flushBoxes();gpu.cached(entry.model,unsigned(index)+2,entry.revision,player.x,player.z,ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
+ flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
 }
 // Keys include exactly the inputs used by these visual builders; never save state.
 // One place picks the builder for an area, so the cached path and the
@@ -497,7 +497,7 @@ void drawDistrict(unsigned presence) {
     // NEEDS ANDROID BUILD + DEVICE CHECK.
     const auto& areaDef = ramen::kAreas[static_cast<std::size_t>(world.area)];
     const auto gateLive = [&](int side) {
-      for (unsigned i = 0; i < 4; i++)
+      for (unsigned i = 0; i < 12; i++)
         if ((presence & (1u << i)) != 0 && world.gateSide(i) == side) return true;
       return false;
     };

@@ -424,6 +424,27 @@ int main() {
    require(a.explorationGuideText(1).find(areaArrivalLine(AreaId::Canal,false))!=std::string::npos,"the Canal guide opens on its arrival line");
   }
   {
+   // Phase I (I-D1): gateSide/nearGate serve every slot 0..11, so the
+   // 3D gate highlight (native gateLive, now 0..11) and the HUD prompt
+   // agree for walkers 4..11 too. Slot 0 pins exist above; slots 4..11
+   // are the regression: gateLive used to loop i<4.
+   DistrictWorld w; w.enter(4095u);
+   for(unsigned slot=4; slot<12; slot++) {
+    w.walkers[slot]={-6.5f,0.f};
+    require(w.gateSide(slot)==-1 && w.nearGate(slot) && w.gateDestination(slot)==AreaId::PortlandStreet,"walker 4..11 at the west gate sees Portland Street");
+    w.walkers[slot]={6.5f,0.f};
+    require(w.gateSide(slot)==1 && w.nearGate(slot) && w.gateDestination(slot)==AreaId::Canal,"walker 4..11 at the east gate sees the Canal");
+    w.walkers[slot]={0.f,0.f};
+    require(w.gateSide(slot)==0 && !w.nearGate(slot) && w.gateDestination(slot)==AreaId::Count,"walker 4..11 away from a gate sees nothing");
+   }
+   require(w.gateSide(12)==0 && !w.nearGate(12) && w.gateDestination(12)==AreaId::Count,"slot 12 is out of range and sees no gate");
+   // Independence: one walker at a gate does not light another slot.
+   for(unsigned slot=0; slot<12; slot++) w.walkers[slot]={0.f,0.f};
+   w.walkers[9]={-6.5f,0.f};
+   for(unsigned slot=0; slot<12; slot++)
+    require((slot==9)==w.nearGate(slot),"only the walker standing at the gate is near it");
+  }
+  {
    // Gate prompt prepend: a walker at a gate reads the prompt at the top
    // of the guide (after the objective), and it clears the moment they
    // step away. Two walkers at different gates get one line each.

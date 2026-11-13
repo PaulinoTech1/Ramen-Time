@@ -8,6 +8,7 @@
 #include "build_types.h"
 #include "collision.h"
 #include "mastery.h"
+#include "profiler.h"
 #include "soy.h"
 #include "techniques.h"
 namespace ramen {
@@ -119,7 +120,7 @@ struct Arena {
   const float hx=x+dx*t-bx,hz=z+dz*t-bz;
   return hx*hx+hz*hz<=1.f;
  }
- void step(const std::array<Input,12>& inputs) {
+ void step(const std::array<Input,12>& inputs,Profiler* profiler=nullptr) {
   ++ticks;
   if(combat && !scalingLatched) {
    scalingLatched=true;
@@ -184,11 +185,13 @@ struct Arena {
     if(!domainActive) { --p.inventory; if(fullCharge && build[i].pressureDouble && p.inventory>0) --p.inventory; } p.throwCooldown=.2f; p.events|=2; break;
    }
   }
-  if(combat) for(int pass=0;pass<12;++pass) {
+  if(combat) { ProfileSpan collision(profiler,ProfileMetric::Collision);
+   for(int pass=0;pass<12;++pass) {
    for(int i=0;i<12;i++) {
     auto& p=players[i]; if(!p.connected || p.evading) continue;
     if(targetHealth>0 && boss.height<=.6f) separateBoss(p.x,p.z,boss.x,boss.z,playerHalfWidth());
     for(int j=i+1;j<12;j++) if(players[j].connected && !players[j].evading) separatePlayers(p.x,p.z,players[j].x,players[j].z,playerHalfWidth());
+   }
    }
   }
   // A short, bounded sidestep reacts to an approaching projectile. No
@@ -237,7 +240,7 @@ struct Arena {
    std::array<CombatantView,12> views{};
    for(int i=0;i<12;++i) views[i]={players[i].x,players[i].z,players[i].connected,players[i].evading,players[i].health};
    const float previousHeight=boss.height;
-   boss.step(views);
+   { ProfileSpan ai(profiler,ProfileMetric::BossAi); boss.step(views); }
    // Ground impact is feedback for the party, independent of taking damage.
    const bool groundImpact=boss.ringImpact || (previousHeight>.05f && boss.height<=.05f)
     || (boss.impact && (boss.attack==BossAttack::Dive || boss.attack==BossAttack::Thunderclap || boss.attack==BossAttack::Teleport));

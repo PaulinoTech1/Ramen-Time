@@ -2959,7 +2959,7 @@ struct Session {
    antidoteHeld[i]=held;arena.soy[i]=progress.combatSoy(i);
   }
   const bool active=!fightOver(arena);
-  { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in); }
+  { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in,profiler); }
   if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)
   drainMasteryXp(); // Move the arena's accumulated mastery XP into the Session.
   observeParticipationCredit(); // Grant act credit for revive/cure/guard deltas.

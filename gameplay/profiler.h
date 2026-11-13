@@ -8,10 +8,10 @@
 #include <sstream>
 #include <string>
 namespace ramen {
-enum class ProfileMetric { Frame, CpuSimulation, GpuRendering, Input, Memory, Streaming, Npc, Physics, Thermal, Tpu, CpuRendering, Count };
+enum class ProfileMetric { Frame, CpuSimulation, GpuRendering, Input, Memory, Streaming, Npc, Physics, Thermal, Tpu, CpuRendering, BossAi, Collision, Count };
 enum class ProfileScenario { Courtyard, Counter, Rain, FourPlayer, GoldenChickenFour, Streaming, Opening };
 inline constexpr std::size_t kProfileMetrics=static_cast<std::size_t>(ProfileMetric::Count);
-inline constexpr std::array<const char*,kProfileMetrics> kProfileNames{{"frame_callback","cpu_simulation","gpu_rendering","input_native_packet","memory_jvm_heap","streaming_cache_refresh","npc_counter_updates","physics_arena_inclusive","thermal","tpu_inference","cpu_render_submission"}};
+inline constexpr std::array<const char*,kProfileMetrics> kProfileNames{{"frame_callback","cpu_simulation","gpu_rendering","input_native_packet","memory_jvm_heap","streaming_cache_refresh","npc_counter_updates","physics_arena_inclusive","thermal","tpu_inference","cpu_render_submission","boss_ai","collision_separation"}};
 inline constexpr std::array<const char*,7> kProfileScenarios{{"courtyard","counter","rain","four_player","golden_chicken_four","market_canal_streaming","opening"}};
 inline bool profileAvailable(ProfileMetric metric) {
  const auto i=static_cast<std::size_t>(metric);
@@ -63,7 +63,7 @@ struct Profiler {
    else out<<"mean "<<(static_cast<double>(c.total)/static_cast<double>(c.count)/1e6)<<" ms, min "<<static_cast<double>(c.minimum)/1e6<<", max "<<static_cast<double>(c.maximum)/1e6<<", n="<<c.count;
    out<<'\n';
   }
-  out<<"Streaming=procedural LOD refresh, not disk I/O; NPC=counter cat/story; physics=whole Arena step incl combat/boss. Instrumentation has overhead; no FPS inference.";
+  out<<"Streaming=procedural LOD refresh, not disk I/O; NPC=counter cat/story; physics=whole Arena step incl combat/boss; boss_ai=GoldenChicken step; collision=player separation passes. Instrumentation has overhead; no FPS inference.";
   return out.str();
  }
 };
