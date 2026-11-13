@@ -15,6 +15,7 @@
 #include "story_quests.h"
 #include "loadouts.h"
 #include "mastery.h"
+#include "save_separation.h"
 #include "pressure_challenge.h"
 #include "cooking.h"
 #include "customer.h"
@@ -172,6 +173,15 @@ struct Session {
  // them here after each arena step). Mastery feeds computeBuild via
  // applyBuilds, so the arena always fights with the current mastery.
  std::array<TechniqueMastery,4> mastery{};
+ // Character profiles (expansion Phase C): the roster plus its M-4
+ // commit watermark. The roster is the authority for profile identity
+ // and personal progression going forward; the slot arrays above stay
+ // the live 4-player combat authority until Phase E wires profiles to
+ // slots (see the duplication window in save_separation.h). The store
+ // is restored from the "profiles" prefs file, never from the campaign
+ // checkpoint, and ids below the watermark are the only ones usable
+ // outside the roster.
+ ProfileStore profileStore{};
  // Interactive boss cinematics (Cinematic Combat and Visual Overhaul):
  // the active QTE sequence and its definition. QTE state is TRANSIENT
  // and is never persisted: on a restore from disk the cinematic is gone
@@ -1236,6 +1246,7 @@ struct Session {
  void beginLevelRestore() { levels={}; }
  void beginLoadoutRestore() { loadouts={startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()}; }
  void beginMasteryRestore() { mastery={}; }
+ void beginProfileRestore() { storeReset(profileStore); }
  // Living Worcester / boss restores. Each follows the begin*/restore*
  // pattern: the begin resets to defaults, the restore is transactional
  // (a rejected record keeps the defaults, never partial state).
@@ -1413,6 +1424,14 @@ struct Session {
  void beginDomainRestore() { domain=DomainState{}; }
  bool restoreDomain(const std::string& text) { DomainState d; if(!loadDomainState(text,d)) return false; domain=d; return true; }
  bool restoreLevels(const std::string& text) { std::array<CharacterLevel,4> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
+ // Profiles (expansion Phase C): transactional restore through the
+ // store (a corrupt record leaves the store untouched, and a
+ // successful restore adopts the restored roster wholesale with the
+ // watermark at the restored nextId). confirmProfilesCommitted is
+ // called only after the Java prefs commit succeeds; it advances the
+ // M-4 watermark so newly created ids become usable elsewhere.
+ bool restoreProfiles(const std::string& text) { return storeRestore(profileStore,text); }
+ void confirmProfilesCommitted() { storeConfirmCommitted(profileStore); }
  bool restoreLoadouts(const std::string& text) {
   std::array<PlayerLoadout,4> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l;
   // The Susano reward is durable: a victor carries every item, including

@@ -21,8 +21,8 @@ Profiles are not wired into gameplay in this phase. The session still
 runs the fixed four identities from `gameplay/players.h`, and the
 original four templates match those identities exactly (name, color,
 blurb). Wiring profiles to slots lands in Phase E; the character
-select UI lands in Phase F; migration of existing saves lands in
-Phase C. Existing save records are untouched: RTLEVEL, RTLOADOUT, and
+select UI lands in Phase F; migration of existing saves landed in
+Phase C (docs/save-separation-migration.md). Existing save records are untouched: RTLEVEL, RTLOADOUT, and
 RTMASTERY round-trip byte-identically (pinned by the profile suite).
 
 ## ProfileId
@@ -33,11 +33,13 @@ from controller device ids, from player slot numbers, and from display
 names. The roster holds at most 32 profiles (`kMaxProfiles`); the 33rd
 create is refused. The id counter lives in the roster record, so ids
 stay stable across restarts. The counter is bounded by INT64_MAX
-(`kMaxNextProfileId`): ids cross the JNI boundary as `jlong` in
-Phase C, and an unbounded counter let a rehashed record with
+(`kMaxNextProfileId`): ids cross the JNI boundary as `jlong`
+(Phase C wired the roster persistence), and an unbounded counter let
+a rehashed record with
 `nextId` UINT64_MAX (or a wrapped `-1`) brick creation forever;
 creation stops one id short of the bound so the roster stays loadable
-after the last create. Phase C precondition (G-030 M-4): the roster
+after the last create. Phase C precondition (G-030 M-4), enforced
+structurally by the ProfileStore commit watermark: the roster
 must be committed before a ProfileId is used anywhere else, or a
 crash between the two lets a checkpoint restore rewind `nextId` and
 reuse an id.
@@ -209,21 +211,28 @@ One SharedPreferences file named `profiles`, one key named `roster`,
 holding the Base64 of the RTPROFILE record, committed with the same
 `commit()` pattern GameActivity uses for checkpoint records. A JNI
 `saveProfiles`/`restoreProfiles` pair, following the
-`saveLevels`/`restoreQuests` pattern, will move the record across the
-boundary. No cloud, no external database, no new permissions. The
-wiring is deliberately deferred to Phase C (save separation), which
-owns the roster-versus-campaign storage design; this phase has no
-profile producers or consumers on device yet, so wiring it now would
-be dead, unverifiable Java. Until Phase C, the roster lives in memory
-and in this serialization format.
+`saveLevels`/`restoreQuests` pattern, moves the record across the
+boundary, plus `beginProfileRestore` (transactional restore start)
+and `confirmProfilesCommitted` (the M-4 acknowledgment, called only
+after the SharedPreferences `commit()` returns true). The JNI size
+guard is 65536 (the RTPROFILE cap), not 2048: a full 32-profile
+roster exceeds the per-record caps used by the slot arrays. No cloud,
+no external database, no new permissions. The roster persists with
+the lifecycle save (`persistProfiles`, called from `persistFight`)
+and survives New Game (profiles are per-human, not per-campaign).
+Java/JNI wiring is IMPLEMENTED_UNVERIFIED on the VM (no JDK, no .cmd
+execution); Grok's compile run is owed. Full separation and migration
+design: docs/save-separation-migration.md.
 
 ## Deferrals recorded
 
 - Character select UI, rename UI, appearance UI, delete confirmation
   UI: Phase F.
-- Migration of existing saves into profiles: Phase C.
+- Migration of existing saves into profiles: Phase C (landed;
+  docs/save-separation-migration.md).
 - Campaign/host ownership and guest credit policy: Phases C/H.
 - Profile-to-slot gameplay wiring, HUD labels from display names:
   Phase E.
 - Renderer symbol/silhouette consumption: Phases F/I.
-- JNI pair and SharedPreferences wiring: Phase C (designed above).
+- JNI pair and SharedPreferences wiring: Phase C (landed; see
+  Storage design above).

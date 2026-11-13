@@ -1460,6 +1460,22 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreMastery(JNIEnv* env,jobject,jbyteArray data) {
  if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreMastery(text);
 }
+// Character profiles (expansion Phase C, RTPROFILE 1): the roster lives
+// in the separate "profiles" prefs file, never in the campaign
+// checkpoint. The JNI size guard is 65536 (the RTPROFILE record cap),
+// NOT 2048: a full 32-profile roster exceeds the per-record caps used
+// by the slot arrays. confirmProfilesCommitted advances the M-4
+// watermark and is called only after the Java prefs commit succeeds.
+// UNVERIFIED on device: the C++ save/load is host-tested, but the Java
+// call sites have not been built or run on the Pixel yet.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginProfileRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginProfileRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveProfiles(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveRoster(session.profileStore.roster); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreProfiles(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>65536) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreProfiles(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_confirmProfilesCommitted(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.confirmProfilesCommitted(); }
 // Living Worcester / boss records (RTCLOCK, RTSTUGGLE, RTTURTLE, RTMISSRAMEN, RTMISSIN, RTNPC,
 // RTTECHNO, RTBOSS, RTDOMAIN). Independent bounded records; an older save
 // without any of them keeps the defaults. UNVERIFIED on device: the C++
