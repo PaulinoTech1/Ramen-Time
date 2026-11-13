@@ -10,12 +10,14 @@ public final class Controllers implements InputManager.InputDeviceListener {
  public final Assignments assignments=new Assignments();
  public final AndroidFeedback feedback=new AndroidFeedback(assignments);
  public final ControllerRegistry registry=new ControllerRegistry();
+ public final ProfileStore profiles; // per-device versioned mapping profiles (Stage C/D); the global profile is the legacy-key migration
+ public final JoinGate joinGate=new JoinGate(); // B-M3 + boss-deferral gate for new joins (Phase E)
+ public volatile boolean fightActive=false; // written per frame by GameActivity (GL thread), read on the main thread; the lobby never sets it, so joins are never deferred there
  public boolean reducedMotion=false; // cinematic camera: reduced motion (M5; the Settings toggle is M11)
  public final Map<Integer,InputDevice> connected=new TreeMap<>();
  public final Map<Integer,Map<Integer,Float>> axes=new HashMap<>();
  public final Set<String> ambiguous=new HashSet<>();
- public final String[] latest={"No input","No input","No input","No input"};
- public final Map<String,Integer> buttons=new LinkedHashMap<>();
+ public final String[] latest=new String[Assignments.LIMIT];
  public float deadZone=.2f;
  public int reclaim=-1;
  public String binding=null;
@@ -25,23 +27,49 @@ public final class Controllers implements InputManager.InputDeviceListener {
  private final SharedPreferences prefs;
  private final Map<String,boolean[]> vibratorCaps=new HashMap<>(); // identity -> {hasVibrator, hasAmplitudeControl}: the Binder vibrator lookup is cached (G-028 B-M2); pruned to the live enumeration in refresh(), invalidated for a device id on onInputDeviceChanged (G-033 L-C1)
  private final Set<String> vibratorLogWarned=new HashSet<>(); // identities whose first vibrator-lookup failure was already logged (G-033 L-C3); pruned with vibratorCaps
+ public static final int[] DEFAULT_KEYS={KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_BUTTON_B,KeyEvent.KEYCODE_BUTTON_X,KeyEvent.KEYCODE_BUTTON_Y,KeyEvent.KEYCODE_BUTTON_R1,KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_BUTTON_L2,KeyEvent.KEYCODE_BUTTON_START,KeyEvent.KEYCODE_BUTTON_1,KeyEvent.KEYCODE_BUTTON_R2};
  public Controllers(Context c,Runnable changed) {
   this.changed=changed; input=c.getSystemService(InputManager.class); prefs=c.getSharedPreferences("controllers",0);
-  String[] names={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Explore","Pause","Map","Charge"};
-  int[] keys={KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_BUTTON_B,KeyEvent.KEYCODE_BUTTON_X,KeyEvent.KEYCODE_BUTTON_Y,KeyEvent.KEYCODE_BUTTON_R1,KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_BUTTON_L2,KeyEvent.KEYCODE_BUTTON_START,KeyEvent.KEYCODE_BUTTON_1,KeyEvent.KEYCODE_BUTTON_R2};
-  for(int i=0;i<names.length;i++) buttons.put(names[i],prefs.getInt(names[i],keys[i]));
+  Arrays.fill(latest,"No input");
+  profiles=new ProfileStore(DEFAULT_KEYS);
+  profiles.loadFrom(prefs.getAll());
   loadSettings();
+ }
+ /** The resolving profile for a device: its per-device profile, else the
+  * global profile. Device -1 (or a vanished device) resolves to global:
+  * HUD labels use -1, so they show the global bindings until Phase F. */
+ public MappingProfile profileForDevice(int deviceId) {
+  if(deviceId>=0) { InputDevice d=InputDevice.getDevice(deviceId); if(d!=null) { try { return profiles.resolve(identity(d)); } catch(RuntimeException ignored) { /* fall through to global */ } } }
+  return profiles.global();
+ }
+ public int keyCodeFor(int deviceId,String action) { return profileForDevice(deviceId).binding(action); }
+ public MappingProfile globalProfile() { return profiles.global(); }
+ /** Drain boss-deferred joins (called on the main thread when the fight
+  * ends). Each queued device is re-checked (B-M3 + current fight state)
+  * and must still be connected; a device whose fight restarted is
+  * re-queued, a registry-full device is dropped. */
+ public void drainDeferredJoins() {
+  for(Map.Entry<Integer,String> e:joinGate.drain().entrySet()) {
+   int id=e.getKey(); String idn=e.getValue();
+   if(!connected.containsKey(id) || assignments.slot(id)>=0) continue;
+   JoinGate.Verdict verdict=joinGate.evaluate(id,registry,fightActive);
+   if(verdict==JoinGate.Verdict.REJECTED_FULL) { notice="Registry full: deferred join dropped"; continue; }
+   if(verdict==JoinGate.Verdict.DEFERRED_FIGHT) { joinGate.defer(id,idn); continue; }
+   int p=assignments.join(id,idn,!ambiguous.contains(idn));
+   notice=p<0?"All twelve slots reserved; release a slot explicitly":"Player "+(p+1)+" joined";
+  }
+  changed.run();
  }
  private static float bounded(float value,float fallback) { return Float.isFinite(value)?Math.max(0,Math.min(1,value)):fallback; }
  public void loadSettings() {
   deadZone=Math.min(.9f,bounded(prefs.getFloat("v1.deadZone",.2f),.2f));
   feedback.global=bounded(prefs.getFloat("v1.global",.5f),.5f); feedback.globallyEnabled=prefs.getBoolean("v1.globalEnabled",true); feedback.reduced=prefs.getBoolean("v1.reduced",false);
   reducedMotion=prefs.getBoolean("v1.reducedMotion",false);
-  for(int p=0;p<4;p++) { feedback.enabled[p]=prefs.getBoolean("v1.enabled"+p,true); feedback.intensity[p]=bounded(prefs.getFloat("v1.intensity"+p,.5f),.5f); }
+  for(int p=0;p<Assignments.LIMIT;p++) { feedback.enabled[p]=prefs.getBoolean("v1.enabled"+p,true); feedback.intensity[p]=bounded(prefs.getFloat("v1.intensity"+p,.5f),.5f); }
  }
  public void saveSettings() {
   SharedPreferences.Editor edit=prefs.edit().putFloat("v1.deadZone",deadZone).putFloat("v1.global",feedback.global).putBoolean("v1.globalEnabled",feedback.globallyEnabled).putBoolean("v1.reduced",feedback.reduced).putBoolean("v1.reducedMotion",reducedMotion);
-  for(int p=0;p<4;p++) edit.putBoolean("v1.enabled"+p,feedback.enabled[p]).putFloat("v1.intensity"+p,feedback.intensity[p]); edit.apply();
+  for(int p=0;p<Assignments.LIMIT;p++) edit.putBoolean("v1.enabled"+p,feedback.enabled[p]).putFloat("v1.intensity"+p,feedback.intensity[p]); edit.apply();
  }
  public static boolean gamepad(InputDevice d) { return d!=null && !d.isVirtual() && (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK)); }
  public static String identity(InputDevice d) { return d.getVendorId()+":"+d.getProductId()+":"+d.getDescriptor(); }
@@ -49,7 +77,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
  public void close() { saveSettings(); feedback.stopAll(); input.unregisterInputDeviceListener(this); clearInput(); }
  public void clearInput() { axes.clear(); Arrays.fill(latest,"Input cleared (focus/pause/disconnect)"); changed.run(); }
  private void refresh() {
-  for(int p=0;p<4;p++) {
+  for(int p=0;p<Assignments.LIMIT;p++) {
    int id=assignments.devices[p]; InputDevice d=InputDevice.getDevice(id);
    if(id>=0 && (d==null || !identity(d).equals(assignments.identities[p]))) {
     feedback.stop(p); assignments.disconnect(id); axes.remove(id); latest[p]="Disconnected; reserved";
@@ -150,10 +178,25 @@ public final class Controllers implements InputManager.InputDeviceListener {
   registry.noteInput(d.getId(),System.currentTimeMillis());
   int p=assignments.slot(d.getId());
   if(e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0) {
-   if(binding!=null) { buttons.put(binding,e.getKeyCode()); prefs.edit().putInt(binding,e.getKeyCode()).apply(); notice="Bound "+binding+" to "+KeyEvent.keyCodeToString(e.getKeyCode()); binding=null; }
-   else if(e.getKeyCode()==buttons.get("Confirm") && p<0) {
+   if(binding!=null) {
+    // Per-device binding (Stage C): the PRESSING device's profile gets
+    // the binding, with overlap prevention; persisted as one v2 key.
+    // The legacy unversioned keys are never written.
+    String idn=identity(d); MappingProfile profile=profiles.profileFor(idn);
+    if(profile.bind(binding,e.getKeyCode())) { prefs.edit().putString(ProfileStore.PREFIX+idn,profile.serialize()).apply(); notice="Bound "+binding+" to "+KeyEvent.keyCodeToString(e.getKeyCode())+" on this controller"; }
+    else notice=KeyEvent.keyCodeToString(e.getKeyCode())+" is already bound to "+profile.actionFor(e.getKeyCode())+" on this controller";
+    binding=null;
+   }
+   else if(e.getKeyCode()==keyCodeFor(d.getId(),"Confirm") && p<0) {
     if(reclaim>=0) { notice=assignments.reclaim(reclaim,d.getId(),identity(d))?"Slot reclaimed":"Reclaim rejected: identity mismatch or slot occupied"; reclaim=-1; }
-    else { p=assignments.join(d.getId(),identity(d),!ambiguous.contains(identity(d))); notice=p<0?"All four slots reserved; release a slot explicitly":"Player "+(p+1)+" joined"; }
+    else {
+     // B-M3 + boss deferral (Phase E): the gate applies to NEW joins
+     // only, never to reclaims above.
+     JoinGate.Verdict verdict=joinGate.evaluate(d.getId(),registry,fightActive);
+     if(verdict==JoinGate.Verdict.REJECTED_FULL) notice="Registry full: this controller cannot join until a slot frees";
+     else if(verdict==JoinGate.Verdict.DEFERRED_FIGHT) { joinGate.defer(d.getId(),identity(d)); notice="Join deferred until the fight ends"; }
+     else { p=assignments.join(d.getId(),identity(d),!ambiguous.contains(identity(d))); notice=p<0?"All twelve slots reserved; release a slot explicitly":"Player "+(p+1)+" joined"; }
+    }
    }
   }
   p=assignments.slot(d.getId());
@@ -163,17 +206,19 @@ public final class Controllers implements InputManager.InputDeviceListener {
  public boolean motion(MotionEvent e) {
   if(!e.isFromSource(InputDevice.SOURCE_JOYSTICK)) return false;
   InputDevice d=InputDevice.getDevice(e.getDeviceId()); if(!gamepad(d)) return false;
-  Map<Integer,Float> values=new TreeMap<>();
+  // Stage C normalization: raw values + range descriptors go to the
+  // Android-free mapper; the stored map carries the logical axes with
+  // fallback aliases (Z/RZ/LTRIGGER/RTRIGGER canonical keys), so
+  // publish() and triggerValue() read unchanged.
+  Map<Integer,Float> raw=new TreeMap<>();
+  Map<Integer,ControllerMapper.AxisRange> ranges=new HashMap<>();
   for(InputDevice.MotionRange range:d.getMotionRanges()) if((range.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK)!=0) {
-   float raw=e.getAxisValue(range.getAxis());
-   if(!Float.isFinite(raw)) raw=0;
-   float value;
-   boolean trigger=range.getAxis()==MotionEvent.AXIS_LTRIGGER || range.getAxis()==MotionEvent.AXIS_RTRIGGER || range.getAxis()==MotionEvent.AXIS_BRAKE || range.getAxis()==MotionEvent.AXIS_GAS;
-   if(trigger) value=range.getRange()>0?(raw-range.getMin())/range.getRange():0;
-   else { float extent=Math.max(Math.abs(range.getMin()),Math.abs(range.getMax())); value=extent>0?raw/extent:0; float dz=Math.max(deadZone,extent>0?range.getFlat()/extent:0); value=Math.abs(value)<=dz?0:Math.copySign((Math.abs(value)-dz)/Math.max(.001f,1-dz),value); }
-   values.put(range.getAxis(),Math.max(trigger?0:-1,Math.min(1,value)));
+   float value=e.getAxisValue(range.getAxis());
+   if(!Float.isFinite(value)) value=0;
+   raw.put(range.getAxis(),value);
+   ranges.put(range.getAxis(),new ControllerMapper.AxisRange(range.getMin(),range.getMax(),range.getFlat()));
   }
-  axes.put(d.getId(),values);
+  axes.put(d.getId(),ControllerMapper.map(raw,ranges,profiles.resolve(identity(d)),deadZone).toAxisMap());
   registry.noteInput(d.getId(),System.currentTimeMillis());
   int p=assignments.slot(d.getId()); if(p>=0) latest[p]="Motion event received; normalized axes below";
   changed.run(); return true;

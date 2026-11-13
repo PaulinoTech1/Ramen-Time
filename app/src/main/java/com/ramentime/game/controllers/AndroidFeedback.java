@@ -4,17 +4,17 @@ import android.view.InputDevice;
 
 public final class AndroidFeedback implements Feedback {
  private final Assignments assignments;
- public final boolean[] enabled={true,true,true,true};
- public final float[] intensity={.5f,.5f,.5f,.5f};
+ public final boolean[] enabled=new boolean[Assignments.LIMIT];
+ public final float[] intensity=new float[Assignments.LIMIT];
  public float global=.5f;
  public boolean globallyEnabled=true;
  public boolean reduced=false;
- public final String[] result={"UNVERIFIED","UNVERIFIED","UNVERIFIED","UNVERIFIED"};
- private final long[] slamUntil=new long[4];
- public AndroidFeedback(Assignments a) { assignments=a; }
+ public final String[] result=new String[Assignments.LIMIT];
+ private final long[] slamUntil=new long[Assignments.LIMIT];
+ public AndroidFeedback(Assignments a) { assignments=a; java.util.Arrays.fill(enabled,true); java.util.Arrays.fill(intensity,.5f); java.util.Arrays.fill(result,"UNVERIFIED"); }
  @SuppressWarnings("deprecation")
  private Vibrator vibrator(int p) {
-  if(p<0 || p>=4 || assignments.devices[p]<0) return null;
+  if(p<0 || p>=Assignments.LIMIT || assignments.devices[p]<0) return null;
   InputDevice d=InputDevice.getDevice(assignments.devices[p]); if(d==null) return null;
   if(Build.VERSION.SDK_INT>=31) {
    VibratorManager m=d.getVibratorManager();
@@ -26,7 +26,7 @@ public final class AndroidFeedback implements Feedback {
  }
  public boolean supportsRumble(int p) { try { return vibrator(p)!=null; } catch(RuntimeException e) { return false; } }
  public void play(int p,Event event) {
-  if(p<0 || p>=4) return;
+  if(p<0 || p>=Assignments.LIMIT) return;
   if(!globallyEnabled || !enabled[p] || global<=0 || intensity[p]<=0) return;
   if(event!=Event.GroundSlam && SystemClock.uptimeMillis()<slamUntil[p]) return;
   try {
@@ -54,6 +54,6 @@ public final class AndroidFeedback implements Feedback {
    result[p]="UNVERIFIED: request accepted; confirm physical output";
   } catch(RuntimeException e) { result[p]="UNVERIFIED: "+e.getClass().getSimpleName(); }
  }
- public void stop(int p) { if(p<0 || p>=4) return; slamUntil[p]=0; try { Vibrator v=vibrator(p); if(v!=null) v.cancel(); } catch(RuntimeException ignored) { result[p]="UNVERIFIED: cancellation failed"; } }
- public void stopAll() { for(int i=0;i<4;i++) stop(i); }
+ public void stop(int p) { if(p<0 || p>=Assignments.LIMIT) return; slamUntil[p]=0; try { Vibrator v=vibrator(p); if(v!=null) v.cancel(); } catch(RuntimeException ignored) { result[p]="UNVERIFIED: cancellation failed"; } }
+ public void stopAll() { for(int i=0;i<Assignments.LIMIT;i++) stop(i); }
 }

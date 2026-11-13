@@ -1471,12 +1471,18 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 // call sites have not been built or run on the Pixel yet.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginProfileRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginProfileRestore(); }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveProfiles(JNIEnv* env,jobject) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::saveRoster(session.profileStore.roster); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+ // Phase E: flush bound slots into their profiles before serializing,
+ // so progression earned during play survives the next profile-derived
+ // load. No-op when ungoverned; the roster is untouched otherwise.
+ std::lock_guard<std::mutex> lock(arenaMutex); session.flushSlotsToProfiles(); const auto text=ramen::saveRoster(session.profileStore.roster); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreProfiles(JNIEnv* env,jobject,jbyteArray data) {
  if(!data || env->GetArrayLength(data)>65536) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreProfiles(text);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_confirmProfilesCommitted(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.confirmProfilesCommitted(); }
+// Boss-fight gate (expansion Phase E): the Java join-deferral gate
+// reads this once per frame (cached) and defers new joins while true.
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_bossFightActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.bossFightActive(); }
 // Living Worcester / boss records (RTCLOCK, RTSTUGGLE, RTTURTLE, RTMISSRAMEN, RTMISSIN, RTNPC,
 // RTTECHNO, RTBOSS, RTDOMAIN). Independent bounded records; an older save
 // without any of them keeps the defaults. UNVERIFIED on device: the C++

@@ -12,8 +12,8 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** Native arena owner; input runs on UI thread, simulation and GL on render thread. */
 public final class GameActivity extends Activity implements GLSurfaceView.Renderer {
- private final boolean[] menuUpHeld=new boolean[4],menuDownHeld=new boolean[4];
- private final int[] touchMenuNav=new int[4];
+ private final boolean[] menuUpHeld=new boolean[12],menuDownHeld=new boolean[12];
+ private final int[] touchMenuNav=new int[12];
  private volatile int counterPanel;
  private volatile boolean counterBackRequested;
  private native int counterPanel();
@@ -87,16 +87,19 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // (stride 11, field order unchanged) and 12 x 10 snapshot floats + 19
  // globals (globals base 120). These sizes MUST match
  // gameplay/jni_contract.h (kFrameInputSize=132, kFrameSnapshotSize=139);
- // the native guard returns silently on mismatch. Slots 4-11 stay zero
- // until Phase E routes controllers to them; publish() still fills 0-3.
+ // the native guard returns silently on mismatch. Phase E routes all
+ // 12 slots; publish() fills every assigned slot.
  private final float[] pending=new float[132], controls=new float[132], snapshot=new float[139];
  private int presence,collectPending;
- private final boolean[] interacting=new boolean[4];
- private final boolean[] chargeButton=new boolean[4], chargeHeld=new boolean[4], triggerArmed={true,true,true,true};
+ private final boolean[] interacting=new boolean[12];
+ private final boolean[] chargeButton=new boolean[12], chargeHeld=new boolean[12], triggerArmed={true,true,true,true,true,true,true,true,true,true,true,true};
  private volatile boolean restartPractice;
  private boolean touchPlayer;
  private float touchX,touchZ;
- private final boolean[] guardHeld=new boolean[4]; // Guard (L1) is a held input; publish() copies it into pending slot 10 per player
+ private final boolean[] guardHeld=new boolean[12]; // Guard (L1) is a held input; publish() copies it into pending slot 10 per player
+ private final boolean[] exploreAxisHeld=new boolean[12]; // per-player left-trigger edge state for axis-only Explore (Stage C)
+ private int mapHatDir=0; // last hat-X direction while the map is open (edge-triggered cycling, Stage C)
+ private boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E)
  private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay
  private int uiScale=1, renderQuality=1; // Display settings (0 Small/Performance, 1 Normal/Balanced, 2 Large/Automatic); persisted in the "display" prefs
  private volatile boolean focused=true,paused=false;
@@ -132,6 +135,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native byte[] saveProfiles();
  private native boolean restoreProfiles(byte[] record);
  private native void confirmProfilesCommitted();
+ private native boolean bossFightActive(); // join-deferral gate signal (Phase E)
  private native void beginClockRestore();
  private native byte[] saveClock();
  private native boolean restoreClock(byte[] record);
@@ -477,7 +481,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Bundle source=saved!=null?saved:getIntent().getExtras();
   if(source!=null) {
    String[] identities=source.getStringArray("identities"); int[] ids=source.getIntArray("devices");
-   if(identities!=null && ids!=null && identities.length==4 && ids.length==4) for(int i=0;i<4;i++) {
+   if(identities!=null && ids!=null && identities.length==Assignments.LIMIT && ids.length==Assignments.LIMIT) for(int i=0;i<Assignments.LIMIT;i++) {
     controllers.assignments.identities[i]=identities[i]; InputDevice d=ids[i]>=0?InputDevice.getDevice(ids[i]):null;
     controllers.assignments.devices[i]=d!=null && Controllers.identity(d).equals(identities[i])?ids[i]:-1;
    }
@@ -485,8 +489,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    controllers.deadZone=source.getFloat("deadZone",.2f);
    controllers.feedback.global=source.getFloat("global",.5f); controllers.feedback.globallyEnabled=source.getBoolean("globalEnabled",true); controllers.feedback.reduced=source.getBoolean("reduced");
    boolean[] enabled=source.getBooleanArray("enabled"); float[] intensity=source.getFloatArray("intensity");
-   if(enabled!=null && enabled.length==4) System.arraycopy(enabled,0,controllers.feedback.enabled,0,4);
-   if(intensity!=null && intensity.length==4) System.arraycopy(intensity,0,controllers.feedback.intensity,0,4);
+   if(enabled!=null && enabled.length==Assignments.LIMIT) System.arraycopy(enabled,0,controllers.feedback.enabled,0,Assignments.LIMIT);
+   if(intensity!=null && intensity.length==Assignments.LIMIT) System.arraycopy(intensity,0,controllers.feedback.intensity,0,Assignments.LIMIT);
   }
   surface=new GLSurfaceView(this); surface.setEGLContextClientVersion(3); surface.setRenderer(this); surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
   loadDisplaySettings();
@@ -593,7 +597,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(paused) {
    String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
-   text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu)+"\n\nD-pad: choose. "+"Press "+buttonLabel(controllers.buttons.get("Confirm"))+" to select\n"+buttonLabel(controllers.buttons.get("Dodge"))+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
+   text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu)+"\n\nD-pad: choose. "+"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to select\n"+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
   }
   if(qtePrompt!=null && paused)qtePrompt.setVisibility(View.GONE);
   if(!paused && mapOpen()) {hudScroll.setVisibility(View.VISIBLE);text=text+"\n"+mapText();}
@@ -620,7 +624,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(controllers==null) return;
   synchronized(inputLock) {
    presence=0;
-   for(int p=0;p<4;p++) {
+   for(int p=0;p<12;p++) {
     if(controllers.assignments.identities[p]!=null) presence|=1<<p;
     int id=controllers.assignments.devices[p]; Map<Integer,Float> axes=controllers.axes.getOrDefault(id,Collections.emptyMap());
     pending[p*11]=axes.getOrDefault(MotionEvent.AXIS_X,0f); pending[p*11+1]=menuActive()?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,0f),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,0f);
@@ -637,7 +641,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private float triggerValue(int p) {
   int id=controllers.assignments.devices[p]; InputDevice d=id>=0?InputDevice.getDevice(id):null;
   if(d==null) return 0;
-  if(controllers.buttons.get("Charge")!=KeyEvent.KEYCODE_BUTTON_R2) return chargeButton[p]?1:0;
+  if(controllers.keyCodeFor(id,"Charge")!=KeyEvent.KEYCODE_BUTTON_R2) return chargeButton[p]?1:0;
   Map<Integer,Float> a=controllers.axes.getOrDefault(id,Collections.emptyMap());
   if(d.getMotionRange(MotionEvent.AXIS_RTRIGGER,InputDevice.SOURCE_JOYSTICK)!=null) return a.getOrDefault(MotionEvent.AXIS_RTRIGGER,0f);
   if(d.getMotionRange(MotionEvent.AXIS_GAS,InputDevice.SOURCE_JOYSTICK)!=null) return a.getOrDefault(MotionEvent.AXIS_GAS,0f);
@@ -647,7 +651,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   touchX=touchZ=0;
   Arrays.fill(menuUpHeld,false); Arrays.fill(menuDownHeld,false); Arrays.fill(touchMenuNav,0);
   Arrays.fill(interacting,false); Arrays.fill(chargeHeld,false); Arrays.fill(chargeButton,false); Arrays.fill(triggerArmed,false); Arrays.fill(guardHeld,false);
-  synchronized(inputLock) { collectPending=0; for(int p=0;p<4;p++) { pending[p*11+4]=pending[p*11+6]=pending[p*11+7]=pending[p*11+9]=pending[p*11+10]=0; pending[p*11+8]=1; } }
+  synchronized(inputLock) { collectPending=0; for(int p=0;p<12;p++) { pending[p*11+4]=pending[p*11+6]=pending[p*11+7]=pending[p*11+9]=pending[p*11+10]=0; pending[p*11+8]=1; } }
   controllers.feedback.stopAll(); controllers.clearInput();
  }
  private void updateRendering() {
@@ -677,7 +681,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(pausePanel==1) m.append(characterText());
   else if(pausePanel==2) m.append(questJournalText());
   else if(pausePanel==3) m.append(settingsText());
-  else if(pausePanel==4) { m.append("CONTROLLER OPTIONS\n"); for(java.util.Map.Entry<String,Integer> e:controllers.buttons.entrySet()) m.append(e.getKey()).append(": ").append(buttonLabel(e.getValue())).append('\n'); m.append("Rebind from the controller lobby (main menu).\n"); }
+  else if(pausePanel==4) { m.append("CONTROLLER OPTIONS\n"); for(String action:MappingProfile.ACTIONS) m.append(action).append(": ").append(buttonLabel(controllers.keyCodeFor(-1,action))).append('\n'); m.append("Rebind from the controller lobby (main menu).\n"); }
   return m.toString();
  }
  private void activatePauseEntry() { // the selected menu entry acts; the World Map entry is omitted until the map exists (M12)
@@ -736,10 +740,30 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     return true;
    }
    int p=controllers.assignments.slot(e.getDeviceId());
-   if(p>=0) { float value=triggerValue(p); if(value<=.1f) { chargeHeld[p]=false; triggerArmed[p]=true; } else if(value>=.2f) chargeHeld[p]=true; publish(); }
+   if(p>=0) { float value=triggerValue(p); if(value<=.1f) { chargeHeld[p]=false; triggerArmed[p]=true; } else if(value>=.2f) chargeHeld[p]=true; exploreAxis(p); mapHatAxis(e.getDeviceId()); publish(); }
    return true;
   }
   return super.dispatchGenericMotionEvent(e);
+ }
+ // Axis-only Explore (Stage C): the left trigger rising past .5 sets the
+ // same exploreRequested flag the Explore key sets; the frame loop
+ // consumes it once, so key + axis in one frame still explore once.
+ private void exploreAxis(int p) {
+  if(!focused || mapOpen()) { exploreAxisHeld[p]=false; return; }
+  Map<Integer,Float> a=controllers.axes.getOrDefault(controllers.assignments.devices[p],Collections.emptyMap());
+  boolean pressed=a.getOrDefault(MotionEvent.AXIS_LTRIGGER,0f)>=.5f;
+  if(pressed && !exploreAxisHeld[p]) { exploreRequested=true; hudDirty=true; }
+  exploreAxisHeld[p]=pressed;
+ }
+ // Hat-X map cycling (Stage C): edge-triggered, so holding the hat does
+ // not repeat. The key path (D-pad left/right) is unchanged.
+ private void mapHatAxis(int deviceId) {
+  if(!mapOpen()) { mapHatDir=0; return; }
+  Map<Integer,Float> a=controllers.axes.getOrDefault(deviceId,Collections.emptyMap());
+  float hat=a.getOrDefault(MotionEvent.AXIS_HAT_X,0f);
+  int dir=hat>.5f?1:hat<-.5f?-1:0;
+  if(dir!=0 && dir!=mapHatDir) { mapDest=(mapDest+(dir>0?1:9))%10; mapDestination(mapDest); hudDirty=true; }
+  mapHatDir=dir;
  }
  @Override public boolean dispatchKeyEvent(KeyEvent e) {
   if(controllers==null || !Controllers.gamepad(InputDevice.getDevice(e.getDeviceId()))) return super.dispatchKeyEvent(e);
@@ -750,13 +774,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(key==KeyEvent.KEYCODE_DPAD_UP || key==KeyEvent.KEYCODE_DPAD_DOWN) {
     movePauseSelection(menuNavigation.key(e.getDeviceId(),key==KeyEvent.KEYCODE_DPAD_UP?-1:1,down,android.os.SystemClock.uptimeMillis()));
    } else if(down && e.getRepeatCount()==0) {
-    if(key==controllers.buttons.get("Pause")) togglePause();
-    else if(key==controllers.buttons.get("Confirm")) {
+    if(key==controllers.keyCodeFor(e.getDeviceId(),"Pause")) togglePause();
+    else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) {
      if(pausePanel==0) activatePauseEntry();
      else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); }
      else pausePanel=0;
-    } else if(key==controllers.buttons.get("Dodge")) { if(pausePanel!=0) pausePanel=0; else finish(); }
-    else if(key==controllers.buttons.get("Collect") && p>=0) restartPractice();
+    } else if(key==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(pausePanel!=0) pausePanel=0; else finish(); }
+    else if(key==controllers.keyCodeFor(e.getDeviceId(),"Collect") && p>=0) restartPractice();
     refreshPauseHud();
    }
    return true; // Menu input never reaches combat while paused, even before joining.
@@ -767,28 +791,28 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP) menuUpHeld[p]=down; else menuDownHeld[p]=down;
     publish(); return true;
    }
-   if(e.getKeyCode()==controllers.buttons.get("Confirm")) { interacting[p]=down; publish(); }
-   if(e.getKeyCode()==controllers.buttons.get("Charge")) {
+   if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { interacting[p]=down; publish(); }
+   if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Charge")) {
     chargeButton[p]=down;
     if(!down) triggerArmed[p]=true;
     chargeHeld[p]=triggerValue(p)>=.2f; publish();
    }
-   if(e.getKeyCode()==controllers.buttons.get("Guard")) { guardHeld[p]=down; publish(); } // L1 Guard is held, not one-shot (D6)
+   if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Guard")) { guardHeld[p]=down; publish(); } // L1 Guard is held, not one-shot (D6)
    if(down && e.getRepeatCount()==0) {
-    if(e.getKeyCode()==controllers.buttons.get("Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(10); } }
+    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(10); } }
     else if(mapOpen()) { // the map is open: D-pad left/right cycles the destination, Dodge or Map closes it (owner only)
      if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT) { mapDest=(mapDest+9)%10; mapDestination(mapDest); hudDirty=true; }
      else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT) { mapDest=(mapDest+1)%10; mapDestination(mapDest); hudDirty=true; }
-     else if(e.getKeyCode()==controllers.buttons.get("Dodge")) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
-     else if(e.getKeyCode()==controllers.buttons.get("Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
+     else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
+     else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
     }
-    else if(e.getKeyCode()==controllers.buttons.get("Map")) { if(mapToggle(p)) { mapDest=objectiveArea(); mapDestination(10); hudDirty=true; } }
+    else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) { if(mapToggle(p)) { mapDest=objectiveArea(); mapDestination(10); hudDirty=true; } }
     else if(focused) synchronized(inputLock) {
-     if(e.getKeyCode()==controllers.buttons.get("Soy sauce")) { openSoyRequested=true; hudDirty=true; }
-     if(e.getKeyCode()==controllers.buttons.get("Explore")) { exploreRequested=true; hudDirty=true; }
-     if(e.getKeyCode()==controllers.buttons.get("Collect")) collectPending|=1<<p;
-     if(e.getKeyCode()==controllers.buttons.get("Throw")) pending[p*11+4]=1;
-     if(e.getKeyCode()==controllers.buttons.get("Dodge")) { if(inSoy) pending[p*11+6]=1; else if(inCounter) { if(counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[p*11+6]=1; hudDirty=true; } else pending[p*11+6]=1; }
+     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Soy sauce")) { openSoyRequested=true; hudDirty=true; }
+     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Explore")) { exploreRequested=true; hudDirty=true; }
+     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Collect")) collectPending|=1<<p;
+     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Throw")) pending[p*11+4]=1;
+     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(inSoy) pending[p*11+6]=1; else if(inCounter) { if(counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[p*11+6]=1; hudDirty=true; } else pending[p*11+6]=1; }
     }
    }
   }
@@ -956,12 +980,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(parts.length<2) return raw;
   String action=parts[1];
   String button="";
-  if(action.equals("DODGE!")) button=buttonLabel(controllers.buttons.get("Dodge"));
-  else if(action.equals("PRESS CONFIRM!")) button=buttonLabel(controllers.buttons.get("Confirm"));
+  if(action.equals("DODGE!")) button=buttonLabel(controllers.keyCodeFor(-1,"Dodge"));
+  else if(action.equals("PRESS CONFIRM!")) button=buttonLabel(controllers.keyCodeFor(-1,"Confirm"));
   else if(action.equals("DODGE LEFT!")) button="Left stick left";
   else if(action.equals("DODGE RIGHT!")) button="Left stick right";
-  else if(action.equals("HOLD, THEN RELEASE!")) button=buttonLabel(controllers.buttons.get("Charge"))+" (hold, then release)";
-  else if(action.equals("MASH DODGE!")) button=buttonLabel(controllers.buttons.get("Dodge"));
+  else if(action.equals("HOLD, THEN RELEASE!")) button=buttonLabel(controllers.keyCodeFor(-1,"Charge"))+" (hold, then release)";
+  else if(action.equals("MASH DODGE!")) button=buttonLabel(controllers.keyCodeFor(-1,"Dodge"));
   StringBuilder out=new StringBuilder(parts[0]).append('\n').append(action);
   if(!button.isEmpty()) out.append(" [").append(button).append(']');
   if(parts.length>2 && !parts[2].isEmpty()) out.append('\n').append(parts[2]).append(" SECONDS");
@@ -980,7 +1004,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     promptLayout.width=Math.round((lesson?250:350)*density);promptLayout.height=Math.round((lesson?100:180)*density);
     promptLayout.gravity=lesson?Gravity.RIGHT|Gravity.CENTER_VERTICAL:Gravity.CENTER;
     promptLayout.setMargins(0,0,lesson?Math.round(24*density):0,0);qtePrompt.setLayoutParams(promptLayout);
-    qteAction=parts[1];String mapped=cineHud(display);String button=qteAction.equals("PRESS CONFIRM!")?"Press "+buttonLabel(controllers.buttons.get("Confirm")):qteAction.equals("DODGE!")?"Press "+buttonLabel(controllers.buttons.get("Dodge")):qteAction.equals("DODGE LEFT!")?"Move left":qteAction.equals("DODGE RIGHT!")?"Move right":qteAction.equals("MASH DODGE!")?"Mash "+buttonLabel(controllers.buttons.get("Dodge")):"Hold "+buttonLabel(controllers.buttons.get("Charge"))+", then release";qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")+button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(parts.length>3?"\n"+parts[3]:""));qtePrompt.setContentDescription("Quick time event: "+mapped);}
+    qteAction=parts[1];String mapped=cineHud(display);String button=qteAction.equals("PRESS CONFIRM!")?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm")):qteAction.equals("DODGE!")?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Dodge")):qteAction.equals("DODGE LEFT!")?"Move left":qteAction.equals("DODGE RIGHT!")?"Move right":qteAction.equals("MASH DODGE!")?"Mash "+buttonLabel(controllers.keyCodeFor(-1,"Dodge")):"Hold "+buttonLabel(controllers.keyCodeFor(-1,"Charge"))+", then release";qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")+button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(parts.length>3?"\n"+parts[3]:""));qtePrompt.setContentDescription("Quick time event: "+mapped);}
   });}
   long now=System.nanoTime(); long interval=last==0?0:now-last; if(last!=0 && focused && !paused && !graphicsProbe) accumulator+=Math.min(.1,(now-last)/1e9); last=now;
   int steps=focused && !paused && !graphicsProbe?Math.min(6,(int)(accumulator*60)):0; accumulator-=steps/60.0;
@@ -997,13 +1021,18 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(openCatRequested) { catRefused=!openCat(); openCatRequested=false; hudDirty=true; }
   if(replayOpening) { startOpening(false); resetArena(); replayOpening=false; }
   int mask,collectMask;
-  synchronized(inputLock) { System.arraycopy(pending,0,controls,0,132); mask=presence; collectMask=steps>0?collectPending:0; if(steps>0) collectPending=0; for(int p=0;p<4;p++) { pending[p*11+8]=0; if(steps>0) pending[p*11+4]=pending[p*11+6]=0; } }
+  synchronized(inputLock) { System.arraycopy(pending,0,controls,0,132); mask=presence; collectMask=steps>0?collectPending:0; if(steps>0) collectPending=0; for(int p=0;p<12;p++) { pending[p*11+8]=0; if(steps>0) pending[p*11+4]=pending[p*11+6]=0; } }
   if(steps>0 && menuActive()) synchronized(inputLock) {
-   for(int p=0;p<4;p++) if(touchMenuNav[p]!=0) { controls[p*11+1]=touchMenuNav[p]; touchMenuNav[p]=0; }
+   for(int p=0;p<12;p++) if(touchMenuNav[p]!=0) { controls[p*11+1]=touchMenuNav[p]; touchMenuNav[p]=0; }
   }
   final boolean fortuneWasActive=inFortune;
   if(graphicsProbe && ++profileCallbacks%120==0) android.util.Log.i("RamenProbe",profileJson());
   long submissionStart=System.nanoTime();try {frame(controls,mask,collectMask,steps,snapshot);} catch(RuntimeException failure) {rendererFailed(failure.toString());return;} long submission=System.nanoTime()-submissionStart;
+ // Join-gate fight signal (Phase E): cached once per frame; the
+ // true-to-false edge drains boss-deferred joins on the UI thread.
+ boolean fight=bossFightActive();
+ if(fightActiveCached && !fight) runOnUiThread(()->{ if(controllers!=null) controllers.drainDeferredJoins(); });
+ fightActiveCached=fight; controllers.fightActive=fight;
   inFortune=fortuneActive();
   int progress=progressStatus(); inSoy=(progress&4)!=0;
   inBuilder=bowlBuilderStatus()!=0;
@@ -1054,7 +1083,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // "Press Confirm". Touch-only players (no controller assigned) get
    // the WORLD MAP button instead of a controller keycode.
    boolean noController=true; for(int id:controllers.assignments.devices) noController&=id<0;
-   final String worldContent=worldText(mask).replace("Press Confirm","Press "+buttonLabel(controllers.buttons.get("Confirm"))).replace("Press Map",noController?"Tap WORLD MAP":"Press "+buttonLabel(controllers.buttons.get("Map")));
+   final String worldContent=worldText(mask).replace("Press Confirm","Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))).replace("Press Map",noController?"Tap WORLD MAP":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Map")));
    genoSceneShown=worldContent.startsWith("GENO'S LESSON");
    final String label=worldContent;
    runOnUiThread(()->{ boolean changed=!worldContent.equals(lastWorldContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } } lastWorldContent=worldContent; });

@@ -63,8 +63,9 @@ exists in the roster AND is below the watermark, so every id is born
 uncommitted no matter which code path created it (including direct
 `createProfile` calls on the roster: the gate is structural, not
 procedural), and only `storeConfirmCommitted` / `storeRestore` can
-advance the watermark. Activation, credit, host designation, and
-migration confirmation all take the store and reject uncommitted ids.
+advance the watermark. Activation, credit, and host designation take
+the store and reject uncommitted ids. `confirmMigration` takes a
+`CharacterRoster`, creates only new ids, and does not use existing ones.
 On device, `confirmProfilesCommitted` runs only after the
 SharedPreferences `commit()` returns true; a failed commit leaves new
 ids pending. A restore adopts the restored roster wholesale and

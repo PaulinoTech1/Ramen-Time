@@ -3,9 +3,9 @@ package com.ramentime.game.controllers;
 import java.util.*;
 /** Pure assignment policy: disconnected slots are reserved until explicitly released. */
 public final class Assignments {
- public static final int LIMIT=4;
+ public static final int LIMIT=12;
  public final String[] identities=new String[LIMIT];
- public final int[] devices={-1,-1,-1,-1};
+ public final int[] devices={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
  public int slot(int device) { for(int i=0;i<LIMIT;i++) if(devices[i]==device) return i; return -1; }
  public int join(int device,String identity,boolean unique) {
   int existing=slot(device); if(existing>=0) return existing;

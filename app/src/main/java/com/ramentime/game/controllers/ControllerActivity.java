@@ -26,7 +26,7 @@ public final class ControllerActivity extends Activity {
    session=state.getBoolean("session");
    String[] identities=state.getStringArray("identities");
    int[] ids=state.getIntArray("devices");
-   if(identities!=null && ids!=null && identities.length==4 && ids.length==4) for(int p=0;p<4;p++) {
+   if(identities!=null && ids!=null && identities.length==Assignments.LIMIT && ids.length==Assignments.LIMIT) for(int p=0;p<Assignments.LIMIT;p++) {
     controllers.assignments.identities[p]=identities[p];
     InputDevice d=InputDevice.getDevice(ids[p]);
     controllers.assignments.devices[p]=d!=null && Controllers.identity(d).equals(identities[p])?ids[p]:-1;
@@ -61,7 +61,7 @@ public final class ControllerActivity extends Activity {
    button("P"+(i+1)+" RELEASE SLOT",()->new AlertDialog.Builder(this).setMessage("Release reserved player identity?").setPositiveButton("Release",(d,w)->{ controllers.feedback.stop(p); controllers.assignments.release(p); controllers.latest[p]="Waiting..."; schedule(); }).setNegativeButton("Cancel",null).show());
   }
   button("REMAP BUTTON ACTION",()->{
-   String[] actions=controllers.buttons.keySet().toArray(new String[0]);
+   String[] actions=MappingProfile.ACTIONS.clone();
    new AlertDialog.Builder(this).setItems(actions,(d,w)->{ controllers.binding=actions[w]; controllers.notice="Press desired controller button for "+actions[w]; schedule(); }).show();
   });
   button("STOP ALL FEEDBACK",()->controllers.feedback.stopAll());
@@ -92,10 +92,10 @@ public final class ControllerActivity extends Activity {
  private void refresh() {
   if(controllers==null || heading==null) return;
   StringBuilder slots=new StringBuilder();
-  for(int p=0;p<4;p++) slots.append("\nPLAYER ").append(p+1).append(": ").append(controllers.assignments.identities[p]==null?"Waiting...":controllers.assignments.devices[p]<0?"Disconnected (reserved)":"Joined");
+  for(int p=0;p<Assignments.LIMIT;p++) slots.append("\nPLAYER ").append(p+1).append(": ").append(controllers.assignments.identities[p]==null?"Waiting...":controllers.assignments.devices[p]<0?"Disconnected (reserved)":"Joined");
   heading.setText("Gather your party\nX: join  ·  Options: continue\n"+slots.toString().replace("PLAYER ","Player ").replace("Waiting...","Press X to join").replace("Joined","Ready").replace("Disconnected (reserved)","Reconnect your controller"));
   UsbManager usb=getSystemService(UsbManager.class);
-  StringBuilder list=new StringBuilder("Detected gamepads: "+controllers.connected.size()+" (registered: "+controllers.registry.size()+"/"+ControllerRegistry.CAPACITY+", maximum assigned: 4)\n");
+  StringBuilder list=new StringBuilder("Detected gamepads: "+controllers.connected.size()+" (registered: "+controllers.registry.size()+"/"+ControllerRegistry.CAPACITY+", maximum assigned: "+Assignments.LIMIT+")\n");
   for(InputDevice d:controllers.connected.values()) {
    list.append("id=").append(d.getId()).append(" ").append(d.getName()).append(" VID/PID=").append(d.getVendorId()).append("/").append(d.getProductId());
    DeviceRecord record=controllers.registry.findByDeviceId(d.getId());
@@ -103,7 +103,7 @@ public final class ControllerActivity extends Activity {
    else if(record.ambiguous) list.append(" (ambiguous identity)");
    list.append("\n");
   }
-  list.append("USB device count: ").append(usb.getDeviceList().size()).append("; VID/PID correlation alone does not prove transport.\nMappings: ").append(controllers.buttons).append("\nRight stick Z/RZ or RX/RY, triggers LTRIGGER/RTRIGGER or BRAKE/GAS: inspect reported ranges below; defaults UNVERIFIED. D-pad: HAT_X/Y and/or key events.");
+  list.append("USB device count: ").append(usb.getDeviceList().size()).append("; VID/PID correlation alone does not prove transport.\nMappings (global): ").append(controllers.globalProfile()).append("\nRight stick Z/RZ or RX/RY, triggers LTRIGGER/RTRIGGER or BRAKE/GAS: inspect reported ranges below; defaults UNVERIFIED. D-pad: HAT_X/Y and/or key events.");
   inventory.setText(list);
   for(int p=0;p<4;p++) {
    if(rows[p]==null) continue;
@@ -121,7 +121,7 @@ public final class ControllerActivity extends Activity {
   }
  }
  @Override public boolean dispatchKeyEvent(KeyEvent e) {
-  if(controllers!=null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.buttons.get("Pause") && controllers.assignments.slot(e.getDeviceId())>=0) { startArena(); return true; }
+  if(controllers!=null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause") && controllers.assignments.slot(e.getDeviceId())>=0) { startArena(); return true; }
   return controllers.key(e) || super.dispatchKeyEvent(e);
  }
  @Override public boolean dispatchGenericMotionEvent(MotionEvent e) { return controllers.motion(e) || super.dispatchGenericMotionEvent(e); }
@@ -136,8 +136,8 @@ public final class ControllerActivity extends Activity {
   super.onActivityResult(request,result,data);
   if(request!=701 || result!=RESULT_OK || data==null) return;
   String[] identities=data.getStringArrayExtra("identities"); int[] ids=data.getIntArrayExtra("devices");
-  if(identities==null || ids==null || identities.length!=4 || ids.length!=4) return;
-  for(int p=0;p<4;p++) { controllers.assignments.identities[p]=identities[p]; InputDevice d=ids[p]>=0?InputDevice.getDevice(ids[p]):null; controllers.assignments.devices[p]=d!=null && Controllers.identity(d).equals(identities[p])?ids[p]:-1; }
+  if(identities==null || ids==null || identities.length!=Assignments.LIMIT || ids.length!=Assignments.LIMIT) return;
+  for(int p=0;p<Assignments.LIMIT;p++) { controllers.assignments.identities[p]=identities[p]; InputDevice d=ids[p]>=0?InputDevice.getDevice(ids[p]):null; controllers.assignments.devices[p]=d!=null && Controllers.identity(d).equals(identities[p])?ids[p]:-1; }
   ArrayList<String> ambiguous=data.getStringArrayListExtra("ambiguous"); if(ambiguous!=null) controllers.ambiguous.addAll(ambiguous); controllers.clearInput();
  }
  @Override protected void onResume() { super.onResume(); controllers.start(); }

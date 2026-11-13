@@ -16,6 +16,7 @@
 #include "loadouts.h"
 #include "mastery.h"
 #include "save_separation.h"
+#include "profile_routing.h"
 #include "pressure_challenge.h"
 #include "cooking.h"
 #include "customer.h"
@@ -182,6 +183,12 @@ struct Session {
  // checkpoint, and ids below the watermark are the only ones usable
  // outside the roster.
  ProfileStore profileStore{};
+ // Slot bindings (expansion Phase E): which profile each slot plays
+ // with. When any binding exists the session is profile-governed: slots
+ // derive from profiles and the legacy restore sequence is inert (see
+ // profile_routing.h). Bindings are set by the lobby (Phase F) after
+ // restores complete; a profile restore clears them.
+ SlotBindings slotBindings{};
  // Interactive boss cinematics (Cinematic Combat and Visual Overhaul):
  // the active QTE sequence and its definition. QTE state is TRANSIENT
  // and is never persisted: on a restore from disk the cinematic is gone
@@ -1242,11 +1249,14 @@ struct Session {
  // Restore helpers for the RTLEVEL / RTLOADOUT / RTMASTERY records. Loadouts
  // validate against the current levels, so restore levels before loadouts.
  // Mastery is independent of levels/loadouts; an older save without mastery
- // keeps the all-Apprentice default.
- void beginLevelRestore() { levels={}; }
- void beginLoadoutRestore() { loadouts={startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()}; }
- void beginMasteryRestore() { mastery={}; }
- void beginProfileRestore() { storeReset(profileStore); }
+ // keeps the all-Apprentice default. When profile-governed (Phase E), the
+ // whole legacy sequence is inert: the begin calls preserve the derived
+ // slot state and the restores accept-and-ignore, so slots derive only
+ // from profiles. A profile restore clears the bindings (below).
+ void beginLevelRestore() { if(profileGoverned()) return; levels={}; }
+ void beginLoadoutRestore() { if(profileGoverned()) return; loadouts={startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()}; }
+ void beginMasteryRestore() { if(profileGoverned()) return; mastery={}; }
+ void beginProfileRestore() { storeReset(profileStore); slotBindings=SlotBindings{}; }
  // Living Worcester / boss restores. Each follows the begin*/restore*
  // pattern: the begin resets to defaults, the restore is transactional
  // (a rejected record keeps the defaults, never partial state).
@@ -1423,16 +1433,30 @@ struct Session {
  bool restoreBossProgress(const std::string& text) { BossProgress p; if(!loadBossProgress(text,p)) return false; bossProgress=p; refreshGateGuards(); return true; }
  void beginDomainRestore() { domain=DomainState{}; }
  bool restoreDomain(const std::string& text) { DomainState d; if(!loadDomainState(text,d)) return false; domain=d; return true; }
- bool restoreLevels(const std::string& text) { std::array<CharacterLevel,12> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
+ bool restoreLevels(const std::string& text) { if(profileGoverned()) return true; std::array<CharacterLevel,12> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
  // Profiles (expansion Phase C): transactional restore through the
  // store (a corrupt record leaves the store untouched, and a
  // successful restore adopts the restored roster wholesale with the
  // watermark at the restored nextId). confirmProfilesCommitted is
  // called only after the Java prefs commit succeeds; it advances the
  // M-4 watermark so newly created ids become usable elsewhere.
- bool restoreProfiles(const std::string& text) { return storeRestore(profileStore,text); }
+ // A successful restore drops bindings the rewound store no longer
+ // resolves (Phase E re-validation rule); it does not derive.
+ bool restoreProfiles(const std::string& text) { if(!storeRestore(profileStore,text)) return false; dropInvalidBindings(profileStore,slotBindings); return true; }
  void confirmProfilesCommitted() { storeConfirmCommitted(profileStore); }
+ // Slot bindings (expansion Phase E): see profile_routing.h. Binding
+ // derives immediately (all slots, from the current bindings) and
+ // re-applies builds; unbinding never re-derives (runtime state stands
+ // until the next load or derivation). Derivation drops bindings the
+ // store no longer resolves, then derives from the rest; with no
+ // bindings left the session is ungoverned and nothing derives.
+ bool profileGoverned() const { return ::ramen::profileGoverned(slotBindings); }
+ bool bindSlotProfile(int slot,ProfileId id) { if(!bindSlot(profileStore,slotBindings,slot,id)) return false; return deriveSlotsFromProfiles(); }
+ void unbindSlotProfile(int slot) { unbindSlot(slotBindings,slot); }
+ bool deriveSlotsFromProfiles() { dropInvalidBindings(profileStore,slotBindings); if(!profileGoverned()) return false; if(!deriveSlotProgression(profileStore,slotBindings,levels,loadouts,mastery)) return false; applyBuilds(); return true; }
+ void flushSlotsToProfiles() { flushSlotProgression(profileStore,slotBindings,levels,loadouts,mastery); }
  bool restoreLoadouts(const std::string& text) {
+  if(profileGoverned()) return true; // inert: the Susano grant below is skipped too; granted items already reached the profiles through flush at save time.
   std::array<PlayerLoadout,12> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l;
   // The Susano reward is durable: a victor carries every item, including
   // items appended to the catalogs after the victory. Re-apply the grant
@@ -1440,7 +1464,7 @@ struct Session {
   if(bossProgress.susanoRewardClaimed) for(auto& pl:loadouts) grantAllItems(pl);
   applyBuilds(); return true;
  }
- bool restoreMastery(const std::string& text) { std::array<TechniqueMastery,12> m; if(!loadMastery(text,m)) return false; mastery=m; applyBuilds(); return true; }
+ bool restoreMastery(const std::string& text) { if(profileGoverned()) return true; std::array<TechniqueMastery,12> m; if(!loadMastery(text,m)) return false; mastery=m; applyBuilds(); return true; }
  void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;
@@ -1470,6 +1494,18 @@ struct Session {
  void beginChatRestore() { chats=NpcChats{}; chats.close(); }
  bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; const bool opened=chats.request(world,presence&4095u,winter.progress.stage>0,fortune.complete()); if(opened) applyChatMemory(); return opened; }
  bool encounterEnded() const { return fightOver(arena) || progress.result!=RunResult::Active; }
+ // Boss-fight gate (expansion Phase E): true only while a boss fight is
+ // actually running, for the Java join-deferral gate. Exploration is
+ // never a fight; a live regional encounter is always one; otherwise
+ // the Golden fight counts only once the opening reached the fight
+ // stage, the run is undecided, and the arena fight is not over. The
+ // opening walk (stage before Fight) and the counter (which requires
+ // encounterEnded) both read false, so joins stay open there.
+ bool bossFightActive() const {
+  if(world.exploring) return false;
+  if(regional.has_value()) return true;
+  return arena.combat && opening.fightReady() && progress.result==RunResult::Active && !fightOver(arena);
+ }
  bool counterAllowed() const { return !genoScene.active && opening.fightReady() && encounterEnded(); }
  int counterPanel() const {
   if(!meal.counterOpen) return 0;

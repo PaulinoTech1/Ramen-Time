@@ -44,8 +44,9 @@ namespace ramen {
 // only when it exists in the roster AND is below the watermark, so
 // every id is born uncommitted no matter which code path created it,
 // and only storeConfirmCommitted / storeRestore can advance the
-// watermark. Activation, credit, host designation, and migration
-// confirmation all take the store and reject uncommitted ids.
+// watermark. Activation, credit, and host designation take the store
+// and reject uncommitted ids. confirmMigration takes a CharacterRoster,
+// creates only new ids, and does not use existing ones.
 // committedNextId is advanced ONLY by those two functions; all other
 // code treats it as read-only.
 //
