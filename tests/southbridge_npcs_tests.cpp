@@ -11,7 +11,7 @@ bool contains(const std::string& text,const char* needle) { return text.find(nee
 float dist2(float x1,float z1,float x2,float z2) { const float dx=x1-x2,dz=z1-z2; return dx*dx+dz*dz; }
 }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
  s.opening.stage=OpeningStage::Fight;

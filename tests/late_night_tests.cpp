@@ -10,9 +10,9 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 static bool has(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
-static std::array<ramen::Input,4> inputWith(bool interact,float z=0.f) { std::array<ramen::Input,4> in{}; in[0].connected=true; in[0].interact=interact; in[0].z=z; return in; }
-static std::array<ramen::Input,4> idle(unsigned presence=15) { std::array<ramen::Input,4> in{}; for(unsigned i=0;i<4;i++) in[i].connected=(presence&(1u<<i))!=0; return in; }
-static std::array<ramen::Input,4> withConfirm(unsigned player=0,unsigned presence=15) { auto in=idle(presence); in[player].interact=true; return in; }
+static std::array<ramen::Input,12> inputWith(bool interact,float z=0.f) { std::array<ramen::Input,12> in{}; in[0].connected=true; in[0].interact=interact; in[0].z=z; return in; }
+static std::array<ramen::Input,12> idle(unsigned presence=15) { std::array<ramen::Input,12> in{}; for(unsigned i=0;i<4;i++) in[i].connected=(presence&(1u<<i))!=0; return in; }
+static std::array<ramen::Input,12> withConfirm(unsigned player=0,unsigned presence=15) { auto in=idle(presence); in[player].interact=true; return in; }
 static ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0; s.fortune.campaign=true; s.fortune.page=3; s.beginExploration(15); return s; }
 // Resolve every earlier branch with its first option that needs no
 // victory, stopping when the wanted quest is pending. Mirrors story_tests.

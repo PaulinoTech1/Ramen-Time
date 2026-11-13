@@ -40,7 +40,7 @@ inline bool validateStoryDefinitions(const std::array<StoryNode,kCustomerScenes>
 struct Narrative {
  int stage{},visits{}; unsigned events{},flags{}; // events is the durable acknowledged-node ledger
  bool ready{},active{}; // ready: this visit's scene has not been acknowledged yet
- int selection{},lineTicks{}; std::array<bool,4> confirmHeld{},navHeld{},talkHeld{};
+ int selection{},lineTicks{}; std::array<bool,12> confirmHeld{},navHeld{},talkHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); talkHeld.fill(true); }
  bool complete() const { return stage==kCustomerScenes; }
  bool catPresent() const { return stage>0; }
@@ -57,10 +57,10 @@ struct Narrative {
  void close() { active=false; requireRelease(); }
  // Square observes/talks at the counter. Cross/R1 acknowledges; first scene has two choices.
  // After one scene, reopening only rereads it; another counter visit unlocks the next scene.
- void step(const std::array<Input,4>& in,unsigned presence) {
+ void step(const std::array<Input,12>& in,unsigned presence) {
   if(lineTicks<100000) ++lineTicks;
   bool talkEdge=false,confirm=false; int nav=0;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    const bool talkDown=connected && in[i].collect;
    talkEdge=talkEdge || (talkDown && !talkHeld[i]); talkHeld[i]=talkDown;

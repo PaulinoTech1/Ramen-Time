@@ -11,7 +11,7 @@ static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 static bool has(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 static void tick(Session& s,const Inputs& in,unsigned presence=15) { s.arena.setPresence(presence); s.step(in,presence); }
 static void press(Session& s,int p,unsigned presence=15) { auto in=idle(); in[static_cast<std::size_t>(p)].interact=true; tick(s,in,presence); tick(s,idle(),presence); }
@@ -186,7 +186,7 @@ int main() {
   ch.temperature=96; ch.heatParity=0; ch.heatTick(true);
   require(ch.scorch==1,"at 96 Chintan scorches (above 95)");
   // The broth is earned, not free: it appears only when owned.
-  std::array<PlayerLoadout,4> fresh{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+  std::array<PlayerLoadout,12> fresh{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
   Cooking unowned; unowned.openCooking(fresh,1);
   require(std::find(unowned.brothOptions.begin(),unowned.brothOptions.end(),27)==unowned.brothOptions.end(),"the pressure broth is not offered before the challenge");
   // Challenge success grants it to every player; the choice and a dodge do not.
@@ -199,12 +199,12 @@ int main() {
   tick(dodged,idle(),15); dodge(dodged,0,15);
   for(int i=0;i<4;i++) require((dodged.loadouts[static_cast<std::size_t>(i)].ownedIngredients&(1u<<27))==0,"dodging the challenge grants no pressure broth");
   // Cook with it: the wider band shows, the bowl finishes, the 6th first-bowl XP pays.
-  std::array<PlayerLoadout,4> loads{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+  std::array<PlayerLoadout,12> loads{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
   grantIngredient(loads[0],"pressure_broth");
   Cooking c; c.openCooking(loads,1);
   require(std::find(c.brothOptions.begin(),c.brothOptions.end(),27)!=c.brothOptions.end(),"the pressure broth is offered once owned");
   require(c.brothOptions.size()==2 && c.brothOptions[0]==22 && c.brothOptions[1]==27,"the broth list is the house Chintan lesson plus the pressure broth");
-  auto cidle=[&]() { std::array<Input,4> in{}; in[0].connected=true; return in; };
+  auto cidle=[&]() { std::array<Input,12> in{}; in[0].connected=true; return in; };
   auto cconfirm=[&]() { auto in=cidle(); in[0].interact=true; return in; };
   auto cdown=[&]() { auto in=cidle(); in[0].z=1.f; return in; };
   auto cpress=[&]() { c.step(cidle(),1); c.step(cconfirm(),1); c.step(cidle(),1); };

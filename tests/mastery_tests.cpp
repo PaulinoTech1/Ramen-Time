@@ -101,17 +101,17 @@ int main() {
  }
  // --- RTMASTERY save/load: roundtrip, corrupt rejection, old-save default ---
  {
-  std::array<TechniqueMastery,4> party{};
+  std::array<TechniqueMastery,12> party{};
   party[0].xp[kTechPressureExtraction]=150; party[0].xp[kTechTareReduction]=10;
   party[1].xp[kTechWokHei]=30; party[3].xp[kTechNoodleFold]=70;
   const std::string saved=saveMastery(party);
-  std::array<TechniqueMastery,4> restored{};
+  std::array<TechniqueMastery,12> restored{};
   require(loadMastery(saved,restored),"RTMASTERY roundtrip loads");
   require(restored[0].xp[kTechPressureExtraction]==150 && restored[0].xp[kTechTareReduction]==10,"P1 mastery survives the roundtrip");
   require(restored[1].xp[kTechWokHei]==30 && restored[3].xp[kTechNoodleFold]==70,"P2/P4 mastery survives the roundtrip");
   require(masteryTier(restored[0].xp[kTechPressureExtraction])==4 && masteryTier(restored[1].xp[kTechWokHei])==2,"tiers survive the roundtrip");
   std::string corrupt=saved; corrupt[corrupt.size()-1]='X';
-  std::array<TechniqueMastery,4> bad{};
+  std::array<TechniqueMastery,12> bad{};
   require(!loadMastery(corrupt,bad),"corrupt RTMASTERY is rejected");
   require(bad[0].xp[kTechPressureExtraction]==0,"rejected load leaves the output untouched");
   require(!loadMastery("RTLEVEL 1\n",bad),"a record without RTMASTERY is rejected (caller keeps the Apprentice default)");
@@ -129,7 +129,7 @@ int main() {
   grantTechnique(l,"tare_reduction"); l.techniques[1]=techniqueIndex("tare_reduction");
   grantTechnique(l,"noodle_fold"); l.techniques[2]=techniqueIndex("noodle_fold");
   a.build[0]=computePlayerBuild(lvl,l,nullptr);
-  std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
   // A fully charged bounced egg on the boss: pressure + tare + fold.
   a.eggs[0]={0.f,-2.f,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f; a.eggs[0].fullCharge=true; a.eggs[0].bounced=true;
   a.step(in);
@@ -191,7 +191,7 @@ int main() {
   s.loadouts[0]=l;
   s.mastery[0].xp[kTechPressureExtraction]=150; s.applyBuilds();
   require(s.arena.build[0].chargePercent==120,"Master before restore");
-  std::array<TechniqueMastery,4> party{};
+  std::array<TechniqueMastery,12> party{};
   party[0].xp[kTechPressureExtraction]=10;
   require(s.restoreMastery(saveMastery(party)),"RTMASTERY restores");
   require(s.mastery[0].xp[kTechPressureExtraction]==10,"restored XP is 10");

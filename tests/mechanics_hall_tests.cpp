@@ -36,7 +36,7 @@ int main() {
  require(contains(hall->realLocation,"321 Main Street"),"the registry places the hall at 321 Main Street");
  require(!landmarkExemptFromRamenRule("mechanics_hall"),"the hall is not exempt from the ramen rule");
  // nearHall: radius 2 around the hall, players 0-3 only.
- std::array<WorldWalker,4> walkers{};
+ std::array<WorldWalker,12> walkers{};
  walkers[0]={2.f,-2.f}; require(m.nearHall(walkers,0),"standing at the hall is near it");
  walkers[0]={0.f,-2.f}; require(m.nearHall(walkers,0),"two units west is still near it");
  walkers[0]={4.f,-2.f}; require(m.nearHall(walkers,0),"two units east is still near it");
@@ -45,7 +45,7 @@ int main() {
  walkers[0]={2.f,1.f}; require(!m.nearHall(walkers,0),"the Burnside plaque spot is not near the hall examine");
  walkers[0]={0.f,0.f}; require(!m.nearHall(walkers,0),"Turtle Boy is not near the hall examine");
  walkers[0]={5.f,-2.f}; require(!m.nearHall(walkers,0),"the Convergence circle is not near the hall examine");
- require(!m.nearHall(walkers,4),"player 4 does not exist");
+ require(!m.nearHall(walkers,12),"player 12 does not exist");
  // The examine sequence walks the beats in order across a visit.
  require(m.interact(0,1,1),"the first hall press starts");
  require(m.step==0 && m.interactionsThisVisit==1 && m.totalInteractions==1,"the first press is beat 0");
@@ -78,7 +78,7 @@ int main() {
  MechanicsHall bad=m; bad.x=99.f; require(!validMechanicsHall(bad),"an out-of-bounds hall position is rejected");
  bad=m; bad.interactionsThisVisit=-1; require(!validMechanicsHall(bad),"a negative interaction count is rejected");
  bad=m; bad.step=5; require(!validMechanicsHall(bad),"a step past the sequence is rejected");
- bad=m; bad.activePlayer=4; require(!validMechanicsHall(bad),"an impossible active player is rejected");
+ bad=m; bad.activePlayer=12; require(!validMechanicsHall(bad),"an impossible active player is rejected");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveMechanicsHall(m);
  require(saved.rfind("RTMECH 1 ",0)==0,"the record carries the RTMECH 1 magic");

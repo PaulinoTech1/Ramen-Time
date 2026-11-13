@@ -103,29 +103,29 @@ inline MealResult eatMiss(Diner& d,int item) {
 }
 
 struct Restaurant {
- std::array<Diner,4> diners{};
+ std::array<Diner,12> diners{};
  bool counterOpen{},fightRewarded{};
  int openTicks{};
  int lastActor{-1}; // UI only, not persisted: slot of the player whose confirm fired the last counter action (Phase 2: the Cook opener becomes the cooking head cook)
- std::array<bool,4> confirmHeld{},navHeld{},dodgeHeld{};
+ std::array<bool,12> confirmHeld{},navHeld{},dodgeHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); dodgeHeld.fill(true); }
  void open() { counterOpen=true; openTicks=0; lastActor=-1; requireRelease(); for(auto& d:diners) { d.cursor=0; d.last=MealResult::None; d.lastItem=-1; } }
  void beginFight() { counterOpen=false; fightRewarded=false; }
  // Called once per active-fight tick (fight not yet won or lost).
  void hungerTick(unsigned presence) {
-  for(unsigned i=0;i<4;i++) { if((presence&(1u<<i))==0) continue; auto& d=diners[i];
+  for(unsigned i=0;i<12;i++) { if((presence&(1u<<i))==0) continue; auto& d=diners[i];
    if(++d.decayTicks>=kHungerDecayTicks) { d.decayTicks=0; d.fullness=std::max(0,d.fullness-1); } }
  }
  void reward(unsigned presence) {
   if(fightRewarded) return; fightRewarded=true;
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) diners[i].tickets=std::min(kMaxTickets,diners[i].tickets+kWinTickets);
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) diners[i].tickets=std::min(kMaxTickets,diners[i].tickets+kWinTickets);
  }
  // Applies hunger to a freshly built fight. The fight-start health scales
  // with the player's build maxHealth (100 at level 1, up to 400 leveled);
  // Starving starts at 90% of max, the other tiers at full max. Values stay
  // inside checkpoint validation (HP<=400, eggs<=24).
  void applyHunger(Arena& a) const {
-  for(std::size_t i=0;i<4;i++) { const auto s=fightStartFor(tierOf(diners[i].fullness)); a.players[i].health=s.health*a.build[i].maxHealth/100; a.players[i].inventory=s.eggs; }
+  for(std::size_t i=0;i<12;i++) { const auto s=fightStartFor(tierOf(diners[i].fullness)); a.players[i].health=s.health*a.build[i].maxHealth/100; a.players[i].inventory=s.eggs; }
  }
  MealResult act(int player,int action,CounterAction& out) {
   auto& d=diners[static_cast<std::size_t>(player)];
@@ -144,11 +144,11 @@ struct Restaurant {
   d.last=action<kFoodCount?order(d,item):eat(d,item); return d.last;
  }
  // One 60 Hz tick while the counter is open. Each present+connected player has their own cursor.
- CounterAction step(const std::array<Input,4>& in,unsigned presence) {
+ CounterAction step(const std::array<Input,12>& in,unsigned presence) {
   if(!counterOpen) return CounterAction::None;
   if(openTicks<100000) ++openTicks;
   CounterAction result=CounterAction::None;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected;
    // Dodge closes the counter (same as Leave): no dialog traps the player.
    // Edge-triggered: a single dodge press closes the counter; holding dodge
@@ -201,7 +201,7 @@ inline std::string resultText(const Diner& d) {
 }
 inline std::string cookGreeting(const Restaurant& r,unsigned presence) {
  bool starving=false,allFull=true,any=false;
- for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { any=true; const auto t=tierOf(r.diners[i].fullness); starving=starving||t==HungerTier::Starving; allFull=allFull&&t==HungerTier::Full; }
+ for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { any=true; const auto t=tierOf(r.diners[i].fullness); starving=starving||t==HungerTier::Starving; allFull=allFull&&t==HungerTier::Full; }
  if(any && starving) return "COUNTER COOK: You look starving. Nobody fights a chicken on an empty stomach in Woostah. Eat something.";
  if(any && allFull) return "COUNTER COOK: Nobody's hungry? Then go settle things with that chicken.";
  return "COUNTER COOK: Back again! Look at the menu board and tell me what you want. The 508 special is on today.";
@@ -209,7 +209,7 @@ inline std::string cookGreeting(const Restaurant& r,unsigned presence) {
 inline std::string restaurantText(const Restaurant& r,unsigned presence) {
  std::string text=std::string(kCounterName)+" - prices in noodle tickets | Woostah, MA 01610 | 508-555-RAMN\n"+cookGreeting(r,presence)+"\nMENU:";
  for(const auto& f:kMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
- for(unsigned i=0;i<4;i++) {
+ for(unsigned i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue; const auto& d=r.diners[i];
   text+="\n"+playerLabel(i)+" Fullness "+std::to_string(d.fullness)+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(d.tickets)+" | Tray "+std::to_string(d.trayCount()+d.missTrayCount())+"/"+std::to_string(kTrayCapacity)+":";
   bool empty=true; for(int k=0;k<kFoodCount;k++) if(d.tray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.tray[static_cast<std::size_t>(k)]); }
@@ -221,8 +221,9 @@ inline std::string restaurantText(const Restaurant& r,unsigned presence) {
  return text;
 }
 
-// Separate small versioned record (RTMEAL 3): neither RTARENA 2 nor RTOPEN 1 changes.
+// Separate small versioned record (RTMEAL 4): neither RTARENA 2 nor RTOPEN 1 changes.
 // v3 adds the Miss Ramen tray (missTray[3] per diner); v1/v2 records load with an empty missTray.
+// v4 writes 12 diners; v1-v3 payloads (4 diners) still load, slots 4-11 fresh.
 inline std::uint32_t mealHash(const std::string& text) { std::uint32_t hash=2166136261u; for(unsigned char c:text) { hash^=c; hash*=16777619u; } return hash; }
 inline bool validDiner(const Diner& d) {
  if(d.antidotes<0 || d.antidotes>6) return false;
@@ -238,22 +239,22 @@ inline std::string saveMealState(const Restaurant& r) {
  for(const auto& d:r.diners) s<<' '<<d.antidotes;
  for(const auto& d:r.diners) { for(int c:d.missTray) s<<' '<<c; }
  const auto payload=s.str();
- return "RTMEAL 3 "+std::to_string(mealHash(payload))+"\n"+payload;
+ return "RTMEAL 4 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadMealState(const std::string& text,Restaurant& destination) {
  if(text.size()>1024) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream header(text.substr(0,newline)); header.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(header>>magic>>version>>hash) || magic!="RTMEAL" || (version<1 || version>3)) return false;
+ if(!(header>>magic>>version>>hash) || magic!="RTMEAL" || (version<1 || version>4)) return false;
  header>>std::ws; if(!header.eof()) return false;
  const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic());
- Restaurant candidate; int open{-1},rewarded{-1};
+ Restaurant candidate; const int mealDiners=version>=4?12:4; int open{-1},rewarded{-1};
  if(!(s>>open>>rewarded) || (open!=0 && open!=1) || (rewarded!=0 && rewarded!=1)) return false;
- for(auto& d:candidate.diners) { if(!(s>>d.fullness>>d.tickets>>d.decayTicks)) return false; for(int& c:d.tray) if(!(s>>c)) return false; if(!validDiner(d)) return false; }
- if(version>=2) for(auto& d:candidate.diners) { if(!(s>>d.antidotes) || !validDiner(d)) return false; }
- if(version>=3) for(auto& d:candidate.diners) { for(int& c:d.missTray) if(!(s>>c)) return false; if(!validDiner(d)) return false; }
+ for(int di=0;di<mealDiners;di++) { auto& d=candidate.diners[static_cast<std::size_t>(di)]; if(!(s>>d.fullness>>d.tickets>>d.decayTicks)) return false; for(int& c:d.tray) if(!(s>>c)) return false; if(!validDiner(d)) return false; }
+ if(version>=2) for(int di=0;di<mealDiners;di++) { auto& d=candidate.diners[static_cast<std::size_t>(di)]; if(!(s>>d.antidotes) || !validDiner(d)) return false; }
+ if(version>=3) for(int di=0;di<mealDiners;di++) { auto& d=candidate.diners[static_cast<std::size_t>(di)]; for(int& c:d.missTray) if(!(s>>c)) return false; if(!validDiner(d)) return false; }
  s>>std::ws; if(!s.eof()) return false;
  candidate.fightRewarded=rewarded==1;
  if(open==1) candidate.open(); // cursors reset, held buttons must be released after a restore

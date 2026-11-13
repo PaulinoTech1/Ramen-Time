@@ -11,7 +11,7 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 static bool contains(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
 static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
@@ -189,10 +189,10 @@ int main() {
   s.world.walkers[0]={5.f,-2.f};
   require(!s.world.nearConvergenceCircle(0),"the circle is Common-only");
   // The struct-level check agrees.
-  Convergence c; std::array<WorldWalker,4> walkers{};
+  Convergence c; std::array<WorldWalker,12> walkers{};
   walkers[0]={5.f,-2.f};
   require(c.nearCircle(walkers,0),"the struct check finds the circle");
-  require(!c.nearCircle(walkers,4),"the struct check rejects player 4");
+  require(!c.nearCircle(walkers,12),"the struct check rejects player 12");
  }
  // --- World text names the circle only once the campaign earns it ---
  {

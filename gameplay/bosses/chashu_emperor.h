@@ -151,9 +151,9 @@ struct ChashuEmperor {
   }
   return 0;
  }
- void step(const std::array<CombatantView,4>& players);
+ void step(const std::array<CombatantView,12>& players);
 };
-inline ChashuAttack chashuSelectAttack(ChashuEmperor& w,const std::array<CombatantView,4>& players,int tgt,ChashuAttack last) {
+inline ChashuAttack chashuSelectAttack(ChashuEmperor& w,const std::array<CombatantView,12>& players,int tgt,ChashuAttack last) {
  // Weighted, contextual selection; never the immediately previous attack.
  struct Choice { ChashuAttack attack; int weight; };
  Choice pool[3]; int n=0;
@@ -173,11 +173,11 @@ inline ChashuAttack chashuSelectAttack(ChashuEmperor& w,const std::array<Combata
  }
  return chosen;
 }
-inline void ChashuEmperor::step(const std::array<CombatantView,4>& players) {
+inline void ChashuEmperor::step(const std::array<CombatantView,12>& players) {
  impact=false;
  if(state==BossState::Defeated) return;
- std::array<int,4> alive{}; int count=0;
- for(int i=0;i<4;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
+ std::array<int,12> alive{}; int count=0;
+ for(int i=0;i<12;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
  if(count==0) return;
  if(state==BossState::Approach) {
   // Slow and heavy: walks toward the nearest player.

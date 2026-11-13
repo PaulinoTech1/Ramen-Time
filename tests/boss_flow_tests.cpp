@@ -4,7 +4,7 @@
 using namespace ramen;
 static int checks{};
 static void require(bool ok,const char* message) { ++checks; if(!ok) { std::cerr<<"FAIL: "<<message<<'\n'; std::exit(1); } }
-static std::array<Input,4> idle() { std::array<Input,4> in{};in[0].connected=true;return in; }
+static std::array<Input,12> idle() { std::array<Input,12> in{};in[0].connected=true;return in; }
 int main() {
  Session s;s.opening=MarketOpening::afterOrder();s.fortune.campaign=true;s.fortune.page=3;s.arena.setPresence(1);s.arena.players[0].health=0;
  s.step(idle(),1);const float x=s.world.walkers[0].x;
@@ -34,7 +34,7 @@ int main() {
  shop.diners[0].antidotes=6;const int coins=shop.diners[0].tickets;shop.act(0,kActionAntidote,action);
  require(shop.diners[0].antidotes==6 && shop.diners[0].tickets==coins,"full antidote inventory cannot spend tickets");
  GoldenChicken burst;burst.state=BossState::Telegraph;burst.attack=BossAttack::Fire;burst.timer=1;
- std::array<CombatantView,4> targets{};targets[0]={0,3,true,false,100};burst.step(targets);
+ std::array<CombatantView,12> targets{};targets[0]={0,3,true,false,100};burst.step(targets);
  int balls=0;for(const auto& f:burst.fireballs)if(f.active){++balls;require(f.target==0,"each fireball retains one target");}
  require(balls==3,"phase-one fire launches three tracking fireballs");
  for(int tick=0;tick<60;tick++)burst.stepFireballs(targets);

@@ -12,10 +12,10 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
-static std::array<CombatantView,4> viewsAt(float x,float z) {
- std::array<CombatantView,4> v{};
+static std::array<CombatantView,12> viewsAt(float x,float z) {
+ std::array<CombatantView,12> v{};
  v[0]={x,z,true,false,100};
  return v;
 }
@@ -210,7 +210,7 @@ int main() {
   w.walkers[0]={0.f,0.f}; require(!w.nearLakeShallows(0),"the lake center is not the shallows");
   w.walkers[0]={-6.5f,0.f}; require(!w.nearLakeShallows(0),"the west gate is not the shallows");
   const auto saved=saveWorld(w); DistrictWorld restored;
-  require(saved.rfind("RTWORLD 6 ",0)==0,"the world record is version 6");
+  require(saved.rfind("RTWORLD 7 ",0)==0,"the world record is version 7");
   require(loadWorld(saved,restored) && saveWorld(restored)==saved && restored.area==AreaId::QuinsigamondLake && restored.visits[9]==1,"RTWORLD 6 round-trips the lake visit");
  }
  // --- World trigger: the shallows on Quinsigamond Lake start the fight ---

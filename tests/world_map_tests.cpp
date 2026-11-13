@@ -23,7 +23,7 @@ int main() {
   require(closeMap(m,1) && !m.open && m.owner==-1,"the owner closes the map");
   require(toggleMap(m,3) && m.open && m.owner==3,"toggle opens the map for player 4");
   require(toggleMap(m,3) && !m.open,"the owner's toggle closes it");
-  require(!openMap(m,4),"player 5 does not exist");
+  require(!openMap(m,12),"player 13 does not exist");
  }
  // --- The graph: the outdoor chain plus the Technocopia links ---
  {

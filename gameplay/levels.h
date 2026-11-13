@@ -8,7 +8,7 @@
 #include "restaurant.h" // mealHash
 namespace ramen {
 // Culinary Power Progression: character leveling. One CharacterLevel per
-// player; the party holds std::array<CharacterLevel,4>. Levels are earned by
+// player; the party holds std::array<CharacterLevel,12>. Levels are earned by
 // play (boss wins grant XP); a level grants exactly one discretionary
 // attribute point. The opening Golden Chicken stays beatable at level 1 with
 // no upgrades: progression makes later fights easier, never gates the first.
@@ -83,7 +83,7 @@ inline const char* levelTitle(int level) {
  for(const auto& t:kTitles) if(level>=t.first) title=t.second;
  return title;
 }
-inline bool validLevels(const std::array<CharacterLevel,4>& party) {
+inline bool validLevels(const std::array<CharacterLevel,12>& party) {
  for(const auto& c:party) {
   if(c.level<1 || c.level>kMaxLevel) return false;
   // At level 50 XP is capped at 4900 (the 49->50 threshold); below 50 XP
@@ -97,30 +97,32 @@ inline bool validLevels(const std::array<CharacterLevel,4>& party) {
  }
  return true;
 }
-// Save format RTLEVEL 1: magic + version + mealHash(payload) header line,
+// Save format RTLEVEL 2: magic + version + mealHash(payload) header line,
+// v2 writes 12 player records; v1 payloads (4 records) still load, with slots
+// 4-11 taking fresh defaults (level 1, zero XP).
 // then one space-separated record per player (level xp attributes[7]
 // bossWins repeatWins). Transactional load: a corrupt record is rejected
 // without mutating the destination.
-inline std::string saveLevels(const std::array<CharacterLevel,4>& party) {
+inline std::string saveLevels(const std::array<CharacterLevel,12>& party) {
  std::ostringstream s; s.imbue(std::locale::classic());
  for(const auto& c:party) {
   s<<c.level<<' '<<c.xp<<' ';
   for(int a:c.attributes) s<<a<<' ';
   s<<c.bossWins<<' '<<c.repeatWins<<' ';
  }
- const auto payload=s.str(); return "RTLEVEL 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+ const auto payload=s.str(); return "RTLEVEL 2 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
-inline bool loadLevels(const std::string& text,std::array<CharacterLevel,4>& destination) {
+inline bool loadLevels(const std::string& text,std::array<CharacterLevel,12>& destination) {
  if(text.size()>2048) return false;
  const auto nl=text.find('\n'); if(nl==std::string::npos) return false;
  std::istringstream h(text.substr(0,nl)); h.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(h>>magic>>version>>hash) || magic!="RTLEVEL" || version!=1) return false;
+ if(!(h>>magic>>version>>hash) || magic!="RTLEVEL" || (version!=1 && version!=2)) return false;
  h>>std::ws; if(!h.eof()) return false;
  const auto payload=text.substr(nl+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic());
- std::array<CharacterLevel,4> party{};
- for(auto& c:party) {
+ std::array<CharacterLevel,12> party{};
+ for(int i=0;i<(version==2?12:4);i++) { auto& c=party[static_cast<std::size_t>(i)];
   if(!(s>>c.level>>c.xp)) return false;
   for(auto& a:c.attributes) if(!(s>>a)) return false;
   if(!(s>>c.bossWins>>c.repeatWins)) return false;

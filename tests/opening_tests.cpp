@@ -5,7 +5,7 @@
 namespace {
 long checks=0;
 void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"opening assertion failed: "<<what<<"\n"; std::exit(1); } }
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 // Wait out the minimum line time, then press and release Cross for player p.
 void confirm(ramen::MarketOpening& o,int p) {
@@ -95,7 +95,7 @@ int main() {
   auto arena=ramen::makeOpeningFight(); arena.setPresence(15);
   require(arena.combat && arena.finalPhase==3 && arena.targetHealth==600 && arena.boss.phase==1,"existing three-phase fight");
   for(const auto& p:arena.players) require(p.inventory==12,"starting eggs");
-  require(ramen::saveArenaState(arena).rfind("RTARENA 5 ",0)==0,"arena checkpoint schema is v5 (progression: mark/burn/ricochet fields, 400 HP cap)");
+  require(ramen::saveArenaState(arena).rfind("RTARENA 6 ",0)==0,"arena checkpoint schema is v6 (12-player expansion; progression: mark/burn/ricochet fields, 400 HP cap)");
   int lastPhase=1; bool damaged[4]{}; std::uint64_t phaseTick[4]{}; Inputs in=idle();
   for(int t=0;t<600000 && !arena.poltriumphDefeated;t++) {
    for(int i=0;i<4;i++) {

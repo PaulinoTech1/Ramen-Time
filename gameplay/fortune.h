@@ -13,15 +13,15 @@ inline constexpr std::array<StoryNode,3> kFortuneScene{{
 struct FortuneEncounter {
  bool campaign{};
  int page{},lineTicks{};
- std::array<bool,4> confirmHeld{};
+ std::array<bool,12> confirmHeld{};
  static FortuneEncounter mainStory() { FortuneEncounter f; f.campaign=true; f.requireRelease(); return f; }
  void requireRelease() { confirmHeld.fill(true); }
  bool complete() const { return page==3; }
  bool blocking() const { return campaign && !complete(); }
- bool step(const std::array<Input,4>& in,unsigned presence) {
+ bool step(const std::array<Input,12>& in,unsigned presence) {
   if(!blocking()) return false;
   lineTicks=std::min(100000,lineTicks+1); bool confirm=false;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool pressed=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && (in[i].interact || in[i].fire);
    confirm=confirm || (pressed && !confirmHeld[i]); confirmHeld[i]=pressed;
   }

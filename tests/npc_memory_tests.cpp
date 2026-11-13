@@ -11,7 +11,7 @@
 namespace {
 long checks=0;
 void require(bool v,const char* why) { ++checks; if(!v) { std::cerr<<"npc_memory assertion failed: "<<why<<'\n'; std::exit(1); } }
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0; s.fortune.campaign=true; s.fortune.page=3; s.beginExploration(15); return s; }
 }
@@ -56,7 +56,7 @@ int main() {
  require(!recordFact(store,MemorySubject::Cook,static_cast<NpcFact>(1u<<16),NpcKnowledgeSource::Direct,-1,1),"an unknown fact bit is never stored");
  require(!recordFact(store,MemorySubject::Cook,NpcFact::None,NpcKnowledgeSource::Direct,-1,1),"None is never stored");
  require(!recordFact(store,MemorySubject::Count,NpcFact::Introduced,NpcKnowledgeSource::Direct,-1,1),"an invalid subject is rejected");
- require(!recordFact(store,MemorySubject::Cook,NpcFact::Introduced,NpcKnowledgeSource::Direct,4,1),"player 4 does not exist");
+ require(!recordFact(store,MemorySubject::Cook,NpcFact::Introduced,NpcKnowledgeSource::Direct,12,1),"player 12 does not exist");
  require(!recordFact(store,MemorySubject::Cook,NpcFact::Introduced,NpcKnowledgeSource::Direct,-2,1),"player -2 does not exist");
  require(!recordFact(store,MemorySubject::Cook,NpcFact::Introduced,NpcKnowledgeSource::Direct,-1,-1),"a negative day is rejected");
  require(recordFact(store,MemorySubject::Cook,NpcFact::SawGoldenVictory,NpcKnowledgeSource::Rumor,-1,1),"a rumor records as a belief");
@@ -168,7 +168,7 @@ int main() {
  require(!loadNpcMemory(std::string(4097,'x'),loaded),"an oversized record is rejected");
  require(!loadNpcMemory("RTNPCMEM 1 0\n0",loaded),"a truncated record is rejected");
  { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<18;i++) bad<<"65536 0 0 0 0 0 0 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 1 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"an unknown fact bit is rejected on load"); }
- { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<18;i++) bad<<"0 0 16 0 0 0 0 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 1 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"a mask of 16 is rejected on load"); }
+ { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<18;i++) bad<<"0 0 4096 0 0 0 0 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 1 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"a mask of 4096 is rejected on load"); }
  { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<18;i++) bad<<"0 0 0 0 0 0 3 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 1 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"a lastVariant of 3 is rejected on load"); }
  { std::ostringstream bad; bad.imbue(std::locale::classic()); for(int i=0;i<19;i++) bad<<"0 0 0 0 0 0 0 "; const auto payload=bad.str(); require(!loadNpcMemory("RTNPCMEM 1 "+std::to_string(mealHash(payload))+"\n"+payload,loaded),"trailing tokens are rejected on load"); }
  NpcMemoryStore badStore; badStore.records[0].facts=65536;

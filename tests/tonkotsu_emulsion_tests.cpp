@@ -21,10 +21,10 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
-static std::array<CombatantView,4> viewsAt(float x,float z) {
- std::array<CombatantView,4> v{};
+static std::array<CombatantView,12> viewsAt(float x,float z) {
+ std::array<CombatantView,12> v{};
  v[0]={x,z,true,false,100};
  return v;
 }
@@ -49,7 +49,7 @@ static void forceTelegraph(TonkotsuTitan& w,TonkotsuAttack a) {
 }
 // Step one full attack cycle (Approach 60 + telegraph + execute +
 // recovery) from Approach, returning the attack that ran.
-static TonkotsuAttack runCycle(TonkotsuTitan& w,const std::array<CombatantView,4>& v) {
+static TonkotsuAttack runCycle(TonkotsuTitan& w,const std::array<CombatantView,12>& v) {
  for(int i=0;i<60;i++) w.step(v);
  require(w.state==BossState::Telegraph,"a cycle starts in Telegraph");
  const TonkotsuAttack a=w.attack;
@@ -236,7 +236,7 @@ int main() {
  }
  // --- Encounter: the HP ceiling holds (600 solo), and the window pays ---
  {
-  std::array<BuildModifiers,4> builds{};
+  std::array<BuildModifiers,12> builds{};
   for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
   // An uncharged egg deals 11 at Mixing and never disrupts the cycle.
   {

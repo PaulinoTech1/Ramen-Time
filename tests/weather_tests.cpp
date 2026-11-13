@@ -6,7 +6,7 @@
 namespace {
 long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"weather assertion failed: "<<message<<"\n"; std::exit(1); } }
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 std::string record(const std::string& p) { return "RTWEATHER 1 "+std::to_string(ramen::mealHash(p))+"\n"+p; }
 void rejects(const std::string& text) { ramen::Weather w; w.phase=ramen::WeatherPhase::Rain; w.wetness=500; const auto before=ramen::saveWeather(w); require(!ramen::loadWeather(text,w),"invalid weather rejected"); require(ramen::saveWeather(w)==before,"reject transaction leaves weather intact"); }

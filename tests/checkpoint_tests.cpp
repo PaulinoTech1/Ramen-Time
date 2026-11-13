@@ -4,7 +4,7 @@
 void require(bool v) { if(!v) { std::cerr<<"checkpoint assertion failed\n"; std::exit(1); } }
 int main() {
  ramen::Arena a(true); a.finalPhase=2; a.setPresence(15);
- std::array<ramen::Input,4> inputs{}; for(auto& i:inputs) { i.connected=true; i.fire=true; }
+ std::array<ramen::Input,12> inputs{}; for(auto& i:inputs) { i.connected=true; i.fire=true; }
  for(int t=0;t<80;t++) a.step(inputs);
  a.players[2].health=0; a.players[0].inventory=7; a.boss.enterPhoenix(); a.targetHealth=432;
  a.boss.orbActive=true; a.boss.orbX=1.25f; a.boss.orbLife=45;

@@ -83,25 +83,25 @@ struct RegionalBossEncounter {
  bool defeated{}, rewardClaimed{};
  std::uint64_t ticks{};
  // baseHealth is the solo HP; each extra present player adds perPlayer.
- RegionalBossEncounter(BossId bossId,int baseHealth,int perPlayer,unsigned presenceMask=15) : id(bossId) {
+ RegionalBossEncounter(BossId bossId,int baseHealth,int perPlayer,unsigned presenceMask=4095) : id(bossId) {
   arena=Arena(false);
   arena.wideArena=bossId==BossId::GoldenChicken; // Same chicken geometry in its later rematch.
   arena.targetHealth=0; // disable the practice target: eggs must hit the boss
   arena.setPresence(presenceMask);
   arena.allowRevive=capabilities.allowRevive;
-  int n=0; for(unsigned i=0;i<4;i++) if((presenceMask&(1u<<i))!=0) ++n;
+  int n=0; for(unsigned i=0;i<12;i++) if((presenceMask&(1u<<i))!=0) ++n;
   bossMaxHealth=baseHealth+perPlayer*std::max(0,n-1);
   bossHealth=bossMaxHealth;
-  for(int p=0;p<4;p++) { arena.players[static_cast<std::size_t>(p)].inventory=12; arena.players[static_cast<std::size_t>(p)].health=100; }
+  for(int p=0;p<12;p++) { arena.players[static_cast<std::size_t>(p)].inventory=12; arena.players[static_cast<std::size_t>(p)].health=100; }
  }
- void applyBuilds(const std::array<BuildModifiers,4>& builds) { arena.build=builds; }
- void applySoy(const std::array<Soy,4>& soy) { arena.soy=soy; }
- void step(const std::array<Input,4>& inputs) {
+ void applyBuilds(const std::array<BuildModifiers,12>& builds) { arena.build=builds; }
+ void applySoy(const std::array<Soy,12>& soy) { arena.soy=soy; }
+ void step(const std::array<Input,12>& inputs) {
   ++ticks;
   if(defeated) return;
   arena.step(inputs);
-  std::array<CombatantView,4> views{};
-  for(int i=0;i<4;++i) views[static_cast<std::size_t>(i)]={arena.players[static_cast<std::size_t>(i)].x,arena.players[static_cast<std::size_t>(i)].z,arena.players[static_cast<std::size_t>(i)].connected,arena.players[static_cast<std::size_t>(i)].evading,arena.players[static_cast<std::size_t>(i)].health};
+  std::array<CombatantView,12> views{};
+  for(int i=0;i<12;++i) views[static_cast<std::size_t>(i)]={arena.players[static_cast<std::size_t>(i)].x,arena.players[static_cast<std::size_t>(i)].z,arena.players[static_cast<std::size_t>(i)].connected,arena.players[static_cast<std::size_t>(i)].evading,arena.players[static_cast<std::size_t>(i)].health};
   boss.step(views);
   // Suction (Vacuum Snap): pull active eggs toward the suction zone.
   // The velocity change takes effect on the next arena tick.
@@ -147,7 +147,7 @@ struct RegionalBossEncounter {
   // Boss-player damage: the same formula the Arena uses for the Golden
   // Chicken (resistantDamage, bossDamagePercent, garlic mark, charge
   // shield), plus the boss's stun/poison/grab properties.
-  for(int i=0;i<4;++i) {
+  for(int i=0;i<12;++i) {
    auto& p=arena.players[static_cast<std::size_t>(i)];
    if(!p.connected || p.evading || p.reviveProtectionTicks!=0) continue;
    if((boss.hitMask&(1u<<i))!=0) continue;

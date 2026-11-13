@@ -5,7 +5,7 @@
 namespace {
 long checks=0;
 void require(bool value,const char* message) { ++checks; if(!value) { std::cerr<<"winter assertion failed: "<<message<<'\n'; std::exit(1); } }
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 ramen::DistrictWorld canal(int serial=1) { ramen::DistrictWorld w; w.exploring=true; w.area=ramen::AreaId::Canal; w.visited=3; w.visits[1]=serial; w.walkers[0]={-3.f,2.4f}; w.refresh(); return w; }
 ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0; return s; }

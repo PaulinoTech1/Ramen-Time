@@ -9,8 +9,8 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-static std::array<WorldWalker,4> walkersAt(float x,float z) {
- std::array<WorldWalker,4> w{};
+static std::array<WorldWalker,12> walkersAt(float x,float z) {
+ std::array<WorldWalker,12> w{};
  w[0]={x,z};
  return w;
 }
@@ -136,7 +136,7 @@ int main() {
   // Step 120 ticks: the return finishes, and the soup-index shout appears.
   WorldClock clock; clock.day=1; clock.minuteOfDay=780; // 13:00, on schedule.
   StuggleContext hc; hc.kelleyVisits=1;
-  std::array<WorldWalker,4> wlk{}; for(auto& walker:wlk) walker.x=0, walker.z=0;
+  std::array<WorldWalker,12> wlk{}; for(auto& walker:wlk) walker.x=0, walker.z=0;
   for(int i=0;i<120;i++) h.step(wlk,15,clock,hc);
   require(h.activity==StuggleActivity::Wander && h.currentDialogue==26,"after returning the item he shouts about the soup index and resumes wandering");
   require(h.currentText().find("SOUP INDEX IS COLLAPSING")!=std::string::npos,"the soup-index shout text is shown");

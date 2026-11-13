@@ -6,7 +6,7 @@
 namespace {
 long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"narrative assertion failed: "<<message<<"\n"; std::exit(1); } }
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 void settle(ramen::Narrative& n) { for(int t=0;t<21;t++) n.step(idle(),15); }
 void confirm(ramen::Narrative& n,int player=0,unsigned presence=15) { settle(n); auto in=idle(); in[static_cast<std::size_t>(player)].interact=true; n.step(in,presence); n.step(idle(),presence); }

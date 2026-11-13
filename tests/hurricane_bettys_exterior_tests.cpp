@@ -37,12 +37,12 @@ int main() {
  require(!contains(probe.text(1),"currently operating") && !contains(probe.text(1),"open now"),"beat 0 asserts no operating status");
  for(int i=0;i<240;i++) probe.stepInteraction();
  // nearBettys: radius 2 around the storefront, players 0-3 only.
- std::array<WorldWalker,4> walkers{};
+ std::array<WorldWalker,12> walkers{};
  walkers[0]={5.f,-2.f}; require(m.nearBettys(walkers,0),"standing at the storefront is near it");
  walkers[0]={3.f,-2.f}; require(m.nearBettys(walkers,0),"two units west is still near it");
  walkers[0]={2.9f,-2.f}; require(!m.nearBettys(walkers,0),"past two units is not near it");
  walkers[0]={-5.f,-2.f}; require(!m.nearBettys(walkers,0),"Miss Ramen's side is not near Betty's");
- require(!m.nearBettys(walkers,4),"player 4 does not exist");
+ require(!m.nearBettys(walkers,12),"player 12 does not exist");
  // The exterior sequence walks the beats in order across a visit.
  require(m.interact(0,1,1),"the first exterior press starts");
  require(m.step==0 && m.interactionsThisVisit==1 && m.totalInteractions==1,"the first press is beat 0");
@@ -75,7 +75,7 @@ int main() {
  HurricaneBettysExterior bad=m; bad.x=99.f; require(!validHurricaneBettysExterior(bad),"an out-of-bounds storefront position is rejected");
  bad=m; bad.interactionsThisVisit=-1; require(!validHurricaneBettysExterior(bad),"a negative interaction count is rejected");
  bad=m; bad.step=5; require(!validHurricaneBettysExterior(bad),"a step past the sequence is rejected");
- bad=m; bad.activePlayer=4; require(!validHurricaneBettysExterior(bad),"an impossible active player is rejected");
+ bad=m; bad.activePlayer=12; require(!validHurricaneBettysExterior(bad),"an impossible active player is rejected");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveHurricaneBettysExterior(m);
  require(saved.rfind("RTBETTYS 1 ",0)==0,"the record carries the RTBETTYS 1 magic");

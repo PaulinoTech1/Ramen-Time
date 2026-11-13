@@ -16,15 +16,15 @@ namespace {
 long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"broth walkers assertion failed: "<<message<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 // Find a day whose deterministic roll spawns in the given district.
 int spawningDay(AreaId area,int visits,int fromDay=1) {
  for(int d=fromDay;d<fromDay+1000;d++) if(BrothWalkers::spawnRoll(d,area,visits)<BrothWalkers::kSpawnChance) return d;
  return -1;
 }
-std::array<WorldWalker,4> walkersAt(float x,float z) {
- std::array<WorldWalker,4> w{};
+std::array<WorldWalker,12> walkersAt(float x,float z) {
+ std::array<WorldWalker,12> w{};
  for(auto& p:w) { p.x=x; p.z=z; }
  return w;
 }
@@ -34,7 +34,7 @@ void forceSpawn(BrothWalkers& b,AreaId area,int visits=1) {
  require(b.maybeSpawn(area,day,visits,false),"forced spawn succeeds");
  require(b.stage==BrothWalkerStage::Shuffling && b.district==area,"spawn lands in Shuffling in the right district");
 }
-void stepN(BrothWalkers& b,int n,const std::array<WorldWalker,4>& w=walkersAt(0,0),unsigned presence=15) {
+void stepN(BrothWalkers& b,int n,const std::array<WorldWalker,12>& w=walkersAt(0,0),unsigned presence=15) {
  for(int i=0;i<n;i++) { b.step(w,presence); b.stepInteraction(); }
 }
 }

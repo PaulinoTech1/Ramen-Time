@@ -46,7 +46,7 @@ struct Customer {
  int selection{}; // talk choice 0/1 (only before the order is taken)
  std::string verdict{}; // transient verdict text shown once after serving (not persisted)
  bool showVerdict{};
- std::array<bool,4> confirmHeld{}, navHeld{};
+ std::array<bool,12> confirmHeld{}, navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  void openTalk() { open=true; selection=0; requireRelease(); }
  void close() { open=false; verdict.clear(); showVerdict=false; requireRelease(); }
@@ -62,10 +62,10 @@ struct Customer {
  // leaves the modal open on the explicit order; confirm on "I'll cook it"
  // takes the order and closes. After the order is taken, confirm closes.
  // After a serve, the modal opens on the verdict; confirm clears it.
- void step(const std::array<Input,4>& in,unsigned presence) {
+ void step(const std::array<Input,12>& in,unsigned presence) {
   if(!open) return;
   bool confirm=false; int nav=0;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    if(active && in[i].dodge) { close(); return; }
    const bool down=active && (in[i].interact || in[i].fire);

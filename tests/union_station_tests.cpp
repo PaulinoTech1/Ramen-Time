@@ -34,14 +34,14 @@ int main() {
  require(contains(station->realLocation,"Washington Square"),"the registry places the station on Washington Square");
  require(!landmarkExemptFromRamenRule("union_station"),"the station is not exempt from the ramen rule");
  // nearStation: radius 2 around the station, players 0-3 only.
- std::array<WorldWalker,4> walkers{};
+ std::array<WorldWalker,12> walkers{};
  walkers[0]={5.f,-2.f}; require(m.nearStation(walkers,0),"standing at the station is near it");
  walkers[0]={3.f,-2.f}; require(m.nearStation(walkers,0),"two units west is still near it");
  walkers[0]={2.9f,-2.f}; require(!m.nearStation(walkers,0),"past two units is not near it");
  walkers[0]={-5.f,2.f}; require(!m.nearStation(walkers,0),"the ledger office side is not near the station examine");
  walkers[0]={5.f,2.f}; require(!m.nearStation(walkers,0),"the south side is not near the station examine");
  walkers[0]={0.f,0.f}; require(!m.nearStation(walkers,0),"the street center is not near the station examine");
- require(!m.nearStation(walkers,4),"player 4 does not exist");
+ require(!m.nearStation(walkers,12),"player 12 does not exist");
  // The examine sequence walks the beats in order across a visit.
  require(m.interact(0,1,1),"the first station press starts");
  require(m.step==0 && m.interactionsThisVisit==1 && m.totalInteractions==1,"the first press is beat 0");
@@ -74,7 +74,7 @@ int main() {
  UnionStation bad=m; bad.x=99.f; require(!validUnionStation(bad),"an out-of-bounds station position is rejected");
  bad=m; bad.interactionsThisVisit=-1; require(!validUnionStation(bad),"a negative interaction count is rejected");
  bad=m; bad.step=5; require(!validUnionStation(bad),"a step past the sequence is rejected");
- bad=m; bad.activePlayer=4; require(!validUnionStation(bad),"an impossible active player is rejected");
+ bad=m; bad.activePlayer=12; require(!validUnionStation(bad),"an impossible active player is rejected");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveUnionStation(m);
  require(saved.rfind("RTUNION 1 ",0)==0,"the record carries the RTUNION 1 magic");

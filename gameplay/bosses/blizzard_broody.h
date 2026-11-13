@@ -152,9 +152,9 @@ struct BlizzardBroody {
   return 0;
  }
  void syncPhaseToHealth(int,int) {}
- void step(const std::array<CombatantView,4>& players);
+ void step(const std::array<CombatantView,12>& players);
 };
-inline BlizzardAttack blizzardSelectAttack(BlizzardBroody& w,const std::array<CombatantView,4>& players,int tgt,BlizzardAttack last) {
+inline BlizzardAttack blizzardSelectAttack(BlizzardBroody& w,const std::array<CombatantView,12>& players,int tgt,BlizzardAttack last) {
  // Weighted, contextual selection; never the immediately previous attack.
  struct Choice { BlizzardAttack attack; int weight; };
  Choice pool[3]; int n=0;
@@ -174,11 +174,11 @@ inline BlizzardAttack blizzardSelectAttack(BlizzardBroody& w,const std::array<Co
  }
  return chosen;
 }
-inline void BlizzardBroody::step(const std::array<CombatantView,4>& players) {
+inline void BlizzardBroody::step(const std::array<CombatantView,12>& players) {
  impact=false;
  if(state==BossState::Defeated) return;
- std::array<int,4> alive{}; int count=0;
- for(int i=0;i<4;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
+ std::array<int,12> alive{}; int count=0;
+ for(int i=0;i<12;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
  if(count==0) return;
  if(state==BossState::Approach) {
   int nearest=alive[0];

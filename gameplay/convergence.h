@@ -43,8 +43,8 @@ struct Convergence {
    default: return "The seventh bowl: The Broth Broker's Broker Seal and The Lantern Fowl's Lantern Seal. Fourteen seals, one bowl, one city. LIMITLESS AJITAMA -- the Domain is awake. Eggs without limit, once a day, for the whole party.";
   }
  }
- bool nearCircle(const std::array<WorldWalker,4>& walkers,unsigned player) const {
-  if(player>=4) return false;
+ bool nearCircle(const std::array<WorldWalker,12>& walkers,unsigned player) const {
+  if(player>=12) return false;
   const float dx=walkers[player].x-x,dz=walkers[player].z-z;
   return dx*dx+dz*dz<=4.f;
  }
@@ -54,7 +54,7 @@ struct Convergence {
  // unlock: it calls unlockDomain, the only call site in the game, and
  // only completes when the unlock succeeds.
  bool interact(int player,unsigned presence,BossProgress& p,DomainState& d) {
-  if(active || player<0 || player>=4) return false;
+  if(active || player<0 || player>=12) return false;
   if(complete || !convergenceAvailable(p,d)) return false;
   active=true; activePlayer=player;
   step=stepsDone;
@@ -86,7 +86,7 @@ inline bool validConvergence(const Convergence& c) {
  if(c.stepsDone<0 || c.stepsDone>Convergence::stepCount()) return false;
  if(c.complete && c.stepsDone!=Convergence::stepCount()) return false;
  if(!c.complete && c.stepsDone>=Convergence::stepCount()) return false;
- if(c.activePlayer<-1 || c.activePlayer>3) return false;
+ if(c.activePlayer<-1 || c.activePlayer>11) return false;
  if(c.step<0 || c.step>=Convergence::stepCount() || c.dialogueTicks<0) return false;
  return true;
 }

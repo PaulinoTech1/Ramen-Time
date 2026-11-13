@@ -350,7 +350,7 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
  return text;
 }
 struct StoryQuestRuntime {
- int selection{}; std::array<bool,4> confirmHeld{}, navHeld{};
+ int selection{}; std::array<bool,12> confirmHeld{}, navHeld{};
  int lastMarketVisit{}; int lastPending{-1}; int lastChoiceQuest{-1}; int lastChoiceOption{};
  Debate debate; // quest 6 (the Great Ramen Debate) runs its own modal; the rest use selection
  RestaurantModal restaurant; // quest 15 (the struggling restaurant) runs its own modal chain
@@ -364,7 +364,7 @@ struct StoryQuestRuntime {
 // the story modal so the Session can open the cooking modal; the bowl is
 // recorded by the Session and the modal reopens at Branch. Only a cooked
 // bowl reaches storyChoose.
-inline bool lateNightStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,int minuteOfDay,bool canLiberate) {
+inline bool lateNightStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,int minuteOfDay,bool canLiberate) {
  auto& modal=runtime.lateNight;
  if(!modal.open() && modal.deferredAt==clock) return false;
  if(!modal.open()) {
@@ -389,7 +389,7 @@ inline bool lateNightStep(StoryQuestRuntime& runtime,const std::array<Input,4>& 
 // pending judging). CookRequested closes the story modal so the Session can
 // open the cooking modal; the bowl's judging is recorded by the Session
 // and the modal reopens at Judged. Only a judged entry reaches storyChoose.
-inline bool competitionStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
+inline bool competitionStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
  auto& modal=runtime.competition;
  if(!modal.open() && modal.deferredAt==clock) return false;
  if(!modal.open()) {
@@ -414,7 +414,7 @@ inline bool competitionStep(StoryQuestRuntime& runtime,const std::array<Input,4>
 // pending bowl). CookRequested closes the story modal so the Session can
 // open the cooking modal; the bowl's overall is recorded by the Session
 // and the modal reopens at Enter. Only a sound entry reaches storyChoose.
-inline bool restaurantStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
+inline bool restaurantStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
  auto& modal=runtime.restaurant;
  if(!modal.open() && modal.deferredAt==clock) return false;
  if(!modal.open()) {
@@ -438,7 +438,7 @@ inline bool restaurantStep(StoryQuestRuntime& runtime,const std::array<Input,4>&
 // supports it. Only a sound argument reaches storyChoose (which still
 // guards the reward against a second grant). A collapsed argument leaves
 // the branch open and is not re-offered until the next visit.
-inline bool debateStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
+inline bool debateStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,const StoryQuestDef& def,int clock,bool canLiberate) {
  auto& debate=runtime.debate;
  // A dismissed collapse is not re-offered until the next visit. While the
  // modal is open (including the collapse notice) the step still runs.
@@ -455,7 +455,7 @@ inline bool debateStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,
  if(outcome==DebateOutcome::Closed) { runtime.lastPending=-1; return false; }
  return true; // Open or Collapsed: the modal consumes the frame
 }
-inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int clock,StoryTrigger trigger,bool canLiberate,int minuteOfDay=480) {
+inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int clock,StoryTrigger trigger,bool canLiberate,int minuteOfDay=480) {
  const auto* def=storyPending(log,clock,trigger);
  if(!def) { runtime.lastPending=-1; return false; }
  if(def->quest==6) return debateStep(runtime,in,presence,log,progress,*def,clock,canLiberate);
@@ -464,7 +464,7 @@ inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,4>& in,u
  if(def->quest==13) return lateNightStep(runtime,in,presence,log,progress,*def,clock,minuteOfDay,canLiberate);
  if(runtime.lastPending!=def->quest) { runtime.selection=0; runtime.requireRelease(); runtime.lastPending=def->quest; }
  bool confirm=false; int nav=0;
- for(unsigned i=0;i<4;i++) {
+ for(unsigned i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue;
   const auto& input=in[i];
   const bool down=input.connected && (input.interact || input.fire);

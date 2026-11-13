@@ -175,14 +175,14 @@ int main() {
  bad=base; bad.healOnPickup=6;
  require(!validBuild(bad),"heal on pickup above 5 is invalid");
  // Save / load roundtrip for four players.
- std::array<CharacterLevel,4> party{};
+ std::array<CharacterLevel,12> party{};
  party[0]=atLevel(1);
  party[1]=atLevel(5); party[1].attributes[attrIndex(Attribute::Strength)]=3; party[1].attributes[attrIndex(Attribute::Agility)]=1; party[1].xp=250; party[1].bossWins=2;
  party[2]=atLevel(20); party[2].attributes[attrIndex(Attribute::Vitality)]=10; party[2].attributes[attrIndex(Attribute::CulinaryMastery)]=9; party[2].xp=1999; party[2].bossWins=7; party[2].repeatWins=3;
  party[3]=atLevel(50); for(auto& a:party[3].attributes) a=7; party[3].xp=4900; party[3].bossWins=40; party[3].repeatWins=60;
  const std::string saved=saveLevels(party);
- require(saved.rfind("RTLEVEL 1 ",0)==0,"save starts with the RTLEVEL 1 magic and version");
- std::array<CharacterLevel,4> loaded{};
+ require(saved.rfind("RTLEVEL 2 ",0)==0,"save starts with the RTLEVEL 2 magic and version");
+ std::array<CharacterLevel,12> loaded{};
  require(loadLevels(saved,loaded),"a saved party loads back");
  for(int i=0;i<4;i++) {
   require(loaded[static_cast<std::size_t>(i)].level==party[static_cast<std::size_t>(i)].level,"roundtrip keeps the level");
@@ -196,12 +196,12 @@ int main() {
  std::string corrupt=saved;
  const auto nl=corrupt.find('\n');
  corrupt[nl+1]=corrupt[nl+1]=='1'?'2':'1';
- std::array<CharacterLevel,4> sentinel{};
+ std::array<CharacterLevel,12> sentinel{};
  sentinel[0].level=50; sentinel[0].xp=1234;
  require(!loadLevels(corrupt,sentinel),"a flipped payload character is rejected by the hash");
  require(sentinel[0].level==50 && sentinel[0].xp==1234,"a rejected load leaves the destination untouched");
  require(!loadLevels("",sentinel),"an empty record is rejected");
- std::string wrongVersion=saved; wrongVersion[8]='2';
+ std::string wrongVersion=saved; wrongVersion[8]='3';
  require(!loadLevels(wrongVersion,sentinel),"a wrong version is rejected");
  std::string wrongMagic=saved; wrongMagic[0]='X';
  require(!loadLevels(wrongMagic,sentinel),"a wrong magic is rejected");
@@ -210,7 +210,7 @@ int main() {
  const std::string trailing="RTLEVEL 1 "+std::to_string(mealHash(payload+" 999"))+"\n"+payload+" 999";
  require(!loadLevels(trailing,sentinel),"trailing data after the payload is rejected even with a valid hash");
  // validLevels rejects bad records.
- std::array<CharacterLevel,4> badParty{};
+ std::array<CharacterLevel,12> badParty{};
  badParty[0].level=51;
  require(!validLevels(badParty),"level 51 is invalid");
  badParty[0]=atLevel(10); badParty[0].attributes[attrIndex(Attribute::Vitality)]=21;
@@ -221,7 +221,7 @@ int main() {
  badParty[0]=atLevel(50); badParty[0].xp=4901;
  require(!validLevels(badParty),"XP past 4900 at level 50 is invalid");
  // Four-player independence.
- std::array<CharacterLevel,4> four{};
+ std::array<CharacterLevel,12> four{};
  for(int i=0;i<4;i++) { four[static_cast<std::size_t>(i)]=atLevel(1+i*5); four[static_cast<std::size_t>(i)].attributes[attrIndex(Attribute::Vitality)]=i*3; }
  BuildModifiers b0=computeBuild(four[0],Loadout{});
  BuildModifiers b1=computeBuild(four[1],Loadout{});

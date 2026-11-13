@@ -24,9 +24,9 @@ bool sameLoadout(const PlayerLoadout& a,const PlayerLoadout& b) {
 bool sameMastery(const TechniqueMastery& a,const TechniqueMastery& b) { return a.xp==b.xp; }
 // A legacy party with real, non-default progression in every slot.
 struct LegacyFixture {
- std::array<CharacterLevel,4> levels{};
- std::array<PlayerLoadout,4> loadouts{};
- std::array<TechniqueMastery,4> mastery{};
+ std::array<CharacterLevel,12> levels{};
+ std::array<PlayerLoadout,12> loadouts{};
+ std::array<TechniqueMastery,12> mastery{};
  std::string levelsText,loadoutsText,masteryText;
 };
 LegacyFixture makeFixture() {
@@ -70,8 +70,8 @@ std::string withPayloadToken(const std::string& record,std::size_t tokenIndex,co
  rebuilt+=' ';
  return rehashed(headerOf(record),rebuilt);
 }
-std::array<SlotConfirmation,4> confirmAll() {
- std::array<SlotConfirmation,4> c{};
+std::array<SlotConfirmation,12> confirmAll() {
+ std::array<SlotConfirmation,12> c{};
  for(int i=0;i<4;i++) c[static_cast<std::size_t>(i)].confirmed=true;
  return c;
 }
@@ -423,7 +423,7 @@ int main() {
   require(confirmMigration(proposal,confirmAll(),empty,commit2)==ConfirmResult::Ok,"confirm again");
   require(commit2.eventId==commit.eventId && commit2.rosterText==commit.rosterText && commit2.journalText==commit.journalText,"confirmation deterministic");
   // Subset: slots 0 and 2 only.
-  std::array<SlotConfirmation,4> subset{};
+  std::array<SlotConfirmation,12> subset{};
   subset[0].confirmed=true; subset[2].confirmed=true;
   MigrationCommit partial;
   require(confirmMigration(proposal,subset,empty,partial)==ConfirmResult::Ok,"confirm subset");
@@ -432,11 +432,11 @@ int main() {
   MigrationJournal partialJournal;
   require(loadJournal(partial.journalText,partialJournal) && partialJournal.profileCount==2,"subset journal count");
   // All skipped: nothing to migrate.
-  std::array<SlotConfirmation,4> none{};
+  std::array<SlotConfirmation,12> none{};
   MigrationCommit nothing;
   require(confirmMigration(proposal,none,empty,nothing)==ConfirmResult::NothingConfirmed,"all skipped is nothing confirmed");
   // Overrides.
-  std::array<SlotConfirmation,4> overrides{};
+  std::array<SlotConfirmation,12> overrides{};
   overrides[0].confirmed=true; overrides[0].templateIndex=5; overrides[0].displayName="Alex";
   overrides[1].confirmed=true; overrides[1].templateIndex=-1; overrides[1].displayName="";
   MigrationCommit overridden;
@@ -446,7 +446,7 @@ int main() {
   require(findProfile(overridden.candidateRoster,2)->displayName=="Theo","empty override keeps proposed name");
   require(overridden.eventId!=commit.eventId,"override is a different event");
   // Invalid overrides.
-  std::array<SlotConfirmation,4> bad{};
+  std::array<SlotConfirmation,12> bad{};
   bad[0].confirmed=true; bad[0].templateIndex=12;
   require(confirmMigration(proposal,bad,empty,commit)==ConfirmResult::Invalid,"template 12 invalid");
   bad[0].templateIndex=-2;
@@ -458,7 +458,7 @@ int main() {
   // Cap: 31 existing + 2 confirmed refuses; +1 succeeds.
   CharacterRoster full31=rosterWith(31);
   require(confirmMigration(proposal,subset,full31,commit)==ConfirmResult::Invalid,"cap refuses overflow");
-  std::array<SlotConfirmation,4> one{};
+  std::array<SlotConfirmation,12> one{};
   one[0].confirmed=true;
   require(confirmMigration(proposal,one,full31,commit)==ConfirmResult::Ok,"cap allows filling to 32");
   require(commit.candidateRoster.profiles.size()==32,"roster filled to cap");
@@ -491,7 +491,7 @@ int main() {
   require(!loadJournal(rehashed("RTJOURNAL 1","0999 11 22 33 2\n0 5\n2 7\n"),loaded),"journal leading zero rejected");
   require(!loadJournal(rehashed("RTJOURNAL 1","999 11 22 33 2\n2 7\n0 5\n"),loaded),"journal out-of-order slots rejected");
   require(!loadJournal(rehashed("RTJOURNAL 1","999 11 22 33 2\n0 5\n0 7\n"),loaded),"journal duplicate slot rejected");
-  require(!loadJournal(rehashed("RTJOURNAL 1","999 11 22 33 2\n0 5\n4 7\n"),loaded),"journal slot 4 rejected");
+  require(!loadJournal(rehashed("RTJOURNAL 1","999 11 22 33 2\n0 5\n12 7\n"),loaded),"journal slot 12 rejected");
   require(!loadJournal(rehashed("RTJOURNAL 1","999 11 22 33 2\n0 0\n2 7\n"),loaded),"journal zero id rejected");
   require(!loadJournal(rehashed("RTJOURNAL 1","999 11 22 33 1\n0 5\n2 7\n"),loaded),"journal count mismatch rejected");
   require(!loadJournal(rehashed("RTJOURNAL 1","999 11 22 33 2\n0 5\n2 7\n9\n"),loaded),"journal trailing junk rejected");
@@ -728,9 +728,9 @@ int main() {
  // Section 11: legacy saves load byte-identically until migration runs.
  {
   const LegacyFixture f=makeFixture();
-  std::array<CharacterLevel,4> levels{};
-  std::array<PlayerLoadout,4> loadouts{};
-  std::array<TechniqueMastery,4> mastery{};
+  std::array<CharacterLevel,12> levels{};
+  std::array<PlayerLoadout,12> loadouts{};
+  std::array<TechniqueMastery,12> mastery{};
   require(loadLevels(f.levelsText,levels),"legacy levels load");
   require(saveLevels(levels)==f.levelsText,"levels load/save byte-identical");
   require(loadLoadouts(f.loadoutsText,levels,loadouts),"legacy loadouts load");

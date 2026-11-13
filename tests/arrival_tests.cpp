@@ -5,7 +5,7 @@ using namespace ramen;
 static int checks{};
 static void require(bool value,const char* why) { ++checks;if(!value){std::cerr<<"FAIL: "<<why<<'\n';std::exit(1);} }
 int main() {
- auto opening=MarketOpening::newGame();std::array<Input,4> in{};in[0].connected=true;
+ auto opening=MarketOpening::newGame();std::array<Input,12> in{};in[0].connected=true;
  const float start=opening.walkers[0].z;in[0].z=-1;
  for(int t=0;t<120;t++)opening.step(in,1);
  require(opening.walkers[0].z==start,"arrival story happens before free movement");
@@ -14,7 +14,9 @@ int main() {
  require(opening.arrivalPage==1,"holding confirmation advances one beat and cannot skip the story");
  in[0].fire=false;for(int t=0;t<90;t++)opening.step(in,1);in[0].fire=true;opening.step(in,1);
  MarketOpening copy;require(loadOpeningState(saveOpeningState(opening),copy) && copy.arrivalPage==2,"arrival resumes at the saved beat");
- auto legacy=saveOpeningState(opening);auto payload=legacy.substr(legacy.find('\n')+1);payload=payload.substr(0,payload.rfind(' '));
+ auto legacy=saveOpeningState(opening);auto payload=legacy.substr(legacy.find('\n')+1);
+// RTOPEN 3 predates the 12-player expansion: 9 scalars + 4 walkers (17 tokens), no arrival page.
+int kept=0;for(std::size_t i=0;i<payload.size();i++) if(payload[i]==' ' && ++kept==17) { payload.resize(i+1); break; }
  require(loadOpeningState("RTOPEN 3 "+std::to_string(openingHash(payload))+"\n"+payload,copy) && copy.arrivalPage==kArrivalPages,"existing walking saves do not replay the new introduction");
  auto broken=opening;broken.arrivalPage=99;auto before=saveOpeningState(copy);
  require(!loadOpeningState(saveOpeningState(broken),copy) && saveOpeningState(copy)==before,"invalid arrival beat is rejected transactionally");

@@ -36,7 +36,7 @@ inline constexpr std::array<int,3> kDebateCorrectSupport{{0,1,2}};
 struct Debate {
  DebateStage stage{DebateStage::Closed};
  int position{-1}; int support{-1}; int selection{}; int closedAt{-1};
- std::array<bool,4> confirmHeld{}, navHeld{};
+ std::array<bool,12> confirmHeld{}, navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  bool open() const { return stage!=DebateStage::Closed; }
  void begin() { stage=DebateStage::Position; position=-1; support=-1; selection=0; requireRelease(); }
@@ -46,9 +46,9 @@ struct Debate {
  // Collapsed: the support was wrong; the argument falls apart, closedAt
  // is set so the debate is not re-offered until the next visit. Closed:
  // the collapse notice was dismissed (or the modal was never open).
- DebateOutcome step(const std::array<Input,4>& in,unsigned presence,int clock) {
+ DebateOutcome step(const std::array<Input,12>& in,unsigned presence,int clock) {
   bool confirm=false; int nav=0;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    const bool down=connected && (in[i].interact || in[i].fire);
    confirm=confirm || (down && !confirmHeld[i]); confirmHeld[i]=down;

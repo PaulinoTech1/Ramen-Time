@@ -45,8 +45,8 @@ struct BowlBuilder {
  bool open{};
  // Per-player: section (0 bowl, 1 ingredients, 2 techniques, 3 attributes),
  // cursor within the section's available list, and a one-frame notice code.
- std::array<int,4> section{}, cursor{}, notice{};
- std::array<bool,4> confirmHeld{}, navHeld{}, xHeld{};
+ std::array<int,12> section{}, cursor{}, notice{};
+ std::array<bool,12> confirmHeld{}, navHeld{}, xHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); xHeld.fill(true); }
  void openBuilder() { open=true; requireRelease(); notice.fill(0); section.fill(0); cursor.fill(0); }
  void close() { open=false; requireRelease(); }
@@ -90,9 +90,9 @@ struct BowlBuilder {
   if(equipTechnique(l,item,slot,level)) notice[player]=1; else notice[player]=2;
  }
  // Report accepted edits to the Session's existing autosave revision.
- bool step(const std::array<Input,4>& in,unsigned presence,std::array<CharacterLevel,4>& levels,std::array<PlayerLoadout,4>& loadouts) {
+ bool step(const std::array<Input,12>& in,unsigned presence,std::array<CharacterLevel,12>& levels,std::array<PlayerLoadout,12>& loadouts) {
   bool changed=false;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    if(active && in[i].dodge) { close(); return changed; }
    bool down=active && (in[i].interact || in[i].fire), edge=down && !confirmHeld[i]; confirmHeld[i]=down;
@@ -113,10 +113,10 @@ struct BowlBuilder {
   return changed;
  }
 };
-inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,4>& levels,const std::array<PlayerLoadout,4>& loadouts,unsigned presence,const std::array<TechniqueMastery,4>* mastery=nullptr) {
+inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,unsigned presence,const std::array<TechniqueMastery,12>* mastery=nullptr) {
  std::string text=b.open?"BOWL BUILDER | Left/Right: section | Up/Down: choose | Confirm: equip/spend point | Circle: close\n":"";
  if(!b.open) return text;
- for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) {
+ for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) {
   const auto& l=loadouts[i]; const auto& level=levels[i];
   const char* sectionName=b.section[i]==0?"Bowl":b.section[i]==1?"Ingredients":b.section[i]==2?"Techniques":"Attributes";
   text+=playerLabel(i)+" | "+sectionName+": ";

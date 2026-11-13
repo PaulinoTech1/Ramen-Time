@@ -29,7 +29,7 @@ struct SusanoChoice {
  int dialogueTicks{};
  // Offer the choice. Returns false if an offer is already active.
  bool offer(int player) {
-  if(active || player<0 || player>=4) return false;
+  if(active || player<0 || player>=12) return false;
   active=true; activePlayer=player; dialogueTicks=240;
   return true;
  }
@@ -53,7 +53,7 @@ struct SusanoChoice {
  }
 };
 inline bool validSusanoChoice(const SusanoChoice& c) {
- if(c.activePlayer<-1 || c.activePlayer>3) return false;
+ if(c.activePlayer<-1 || c.activePlayer>11) return false;
  if(c.dialogueTicks<0) return false;
  return true;
 }

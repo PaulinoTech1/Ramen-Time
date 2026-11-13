@@ -2,7 +2,7 @@
 namespace ramen {
 // The per-player combat build: the computed modifiers a loadout confers.
 // Kept in its own header (no includes) so the arena can hold a
-// std::array<BuildModifiers,4> without pulling in the whole build system:
+// std::array<BuildModifiers,12> without pulling in the whole build system:
 // build.h -> levels.h -> restaurant.h -> arena.h would be a cycle if
 // arena.h included build.h. computeBuild (gameplay/build.h) produces this;
 // the arena only reads it. The level-1 baseline is all 100s and no flags,

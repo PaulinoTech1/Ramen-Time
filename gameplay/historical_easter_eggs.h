@@ -79,7 +79,7 @@ struct HistoricalEasterEggs {
  // Begin a read. The first read discovers the plaque; a later read is a
  // reread. Returns false if a read is already active.
  bool interact(int player,int egg,unsigned presence) {
-  if(active || player<0 || player>=4 || egg<0 || egg>=kHistoricalEasterEggCount) return false;
+  if(active || player<0 || player>=12 || egg<0 || egg>=kHistoricalEasterEggCount) return false;
   active=true; activePlayer=player; activeEgg=egg;
   lastWasReread=found[static_cast<std::size_t>(egg)];
   found[static_cast<std::size_t>(egg)]=true;
@@ -136,7 +136,7 @@ struct HistoricalEasterEggs {
 };
 inline bool validHistoricalEasterEggs(const HistoricalEasterEggs& m) {
  if(m.totalExamined<0 || m.totalExamined>100000) return false;
- if(m.activePlayer<-1 || m.activePlayer>3) return false;
+ if(m.activePlayer<-1 || m.activePlayer>11) return false;
  if(m.activeEgg<-1 || m.activeEgg>=kHistoricalEasterEggCount) return false;
  if(m.dialogueTicks<0) return false;
  return true;

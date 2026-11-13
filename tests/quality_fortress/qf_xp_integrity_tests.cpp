@@ -45,7 +45,7 @@ int main() {
     require(s.levels[0].xp==150 && s.levels[0].repeatWins==1,
       "Kettle Warden repeat pays half XP (100 + 50 = 150) and counts a repeat");
     // Save and reload preserve the progression.
-    std::array<CharacterLevel,4> levelsBack{};
+    std::array<CharacterLevel,12> levelsBack{};
     require(loadLevels(saveLevels(s.levels),levelsBack),
       "RTLEVEL round-trips after boss wins");
     require(levelsBack[0].level==2 && levelsBack[0].xp==150 &&

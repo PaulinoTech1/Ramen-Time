@@ -21,7 +21,7 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 static bool ownsIngredient(const Session& s,int p,const char* id) { const int i=ingredientIndex(id); return i>=0 && (s.loadouts[static_cast<std::size_t>(p)].ownedIngredients&(1u<<static_cast<unsigned>(i)))!=0; }
 static bool ownsTechnique(const Session& s,int p,const char* id) { const int i=techniqueIndex(id); return i>=0 && (s.loadouts[static_cast<std::size_t>(p)].ownedTechniques&(1u<<static_cast<unsigned>(i)))!=0; }

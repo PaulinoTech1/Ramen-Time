@@ -10,14 +10,14 @@ namespace {
 long checks = 0;
 void check(bool v,const std::source_location where=std::source_location::current()) { ++checks; if(!v) { std::cerr << "nightmare check " << checks << " failed at line " << where.line() << '\n'; std::exit(1); } }
 using namespace ramen;
-using Inputs = std::array<Input,4>;
+using Inputs = std::array<Input,12>;
 Inputs idle() { Inputs in{}; for(auto& i : in) i.connected = true; return in; }
 }
 int main() {
  // Ricochet: glancing Charge reflects and keeps charging; head-on still stuns.
  { GoldenChicken g; g.enterPoltriumph(); g.x = GoldenChicken::kMaxX-.5f; g.z = 0; g.directionX = .8f; g.directionZ = .6f;
    g.state = BossState::Execute; g.attack = BossAttack::Charge; g.timer = 1000; g.elapsed = 0;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true};
    for(int t = 0; t < 10; ++t) g.step(v);
    check(g.directionX < 0 && g.state == BossState::Execute && !g.selfStunned && g.rebounds >= 1); // reflected, not stunned
    // Rebound cap: after four reflections the charge ends in Recovery, never loops forever.
@@ -26,14 +26,14 @@ int main() {
  }
  { GoldenChicken g; g.enterPoltriumph(); g.x = GoldenChicken::kMaxX-.5f; g.z = 0; g.directionX = .9f; g.directionZ = .4359f;
    g.state = BossState::Execute; g.attack = BossAttack::Charge; g.timer = 60; g.elapsed = 0;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true};
    for(int t = 0; t < 10 && g.state == BossState::Execute; ++t) g.step(v);
    check(g.state == BossState::Recovery && g.selfStunned && g.timer == 150); // near head-on: classic self-stun
  }
  { // Corner: both components reflect at once and the boss escapes instead of stalling.
    GoldenChicken g; g.enterPoltriumph(); g.x = GoldenChicken::kMaxX-.1f; g.z = 4.4f; g.velX = .2f; g.velZ = .2f;
    g.state = BossState::Execute; g.attack = BossAttack::TerribleGeometry; g.timer = 150; g.elapsed = 0;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true};
    g.step(v);
    check(g.velX < 0 && g.velZ < 0 && g.rebounds == 1);
    const float cx = g.x, cz = g.z;
@@ -104,7 +104,7 @@ int main() {
  }
  // Scramble: four marks are set during the telegraph and the impact lands only at elapsed 30.
  { GoldenChicken b; b.phase = 1; b.x = 0; b.z = 0;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true};
    b.startTelegraph(BossAttack::Scramble, v, 0);
    check(b.markCount == 4 && b.mark2X[0] == 0 && b.mark2Z[0] == 2);
    for(int t = 0; t < 20; ++t) { b.step(v); if(b.state == BossState::Execute) check(!b.impact || b.elapsed >= 30); }
@@ -132,7 +132,7 @@ int main() {
    check(s.players[0].stunTicks == 45); // immunity expired: the stun lands again
  }
  // Combos happen and terminate: the boss keeps returning to movement states.
- { GoldenChicken b; std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
+ { GoldenChicken b; std::array<CombatantView,12> v{}; v[0] = {0, 2, true};
    int movementEntries = 0; BossState prev = b.state;
    for(int t = 0; t < 20000; ++t) { b.step(v); if((b.state == BossState::Approach || b.state == BossState::Flight) && prev != b.state) ++movementEntries; prev = b.state; }
    check(b.telemetry.combos > 0 && movementEntries > 10);
@@ -140,20 +140,20 @@ int main() {
  // Target rotation: selectTarget never picks the same player three selections in a row
  // while an alternative is alive (a combo follow-up may still strike the same player).
  { GoldenChicken b; b.phase = 1; b.x = 0; b.z = 0;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true}; v[1] = {-3, -1, true};
-   std::array<int,4> alive{0, 1, -1, -1};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true}; v[1] = {-3, -1, true};
+   std::array<int,12> alive{0, 1, -1, -1};
    int last = -1, streak = 0;
    for(int i = 0; i < 500; ++i) { int t = b.selectTarget(v, alive, 2); if(t == last) { ++streak; check(streak <= 2); } else { last = t; streak = 1; } }
    check(b.timesTargeted[0] > 0 && b.timesTargeted[1] > 0);
  }
  { // Integration: over a long fight both players are actually targeted.
-   GoldenChicken b; std::array<CombatantView,4> v{}; v[0] = {0, 2, true}; v[1] = {-3, -1, true};
+   GoldenChicken b; std::array<CombatantView,12> v{}; v[0] = {0, 2, true}; v[1] = {-3, -1, true};
    for(int t = 0; t < 20000; ++t) b.step(v);
    check(b.timesTargeted[0] > 0 && b.timesTargeted[1] > 0);
  }
  // Royal Peck gating: never offered while the player refuses to linger; offered once they do.
  { GoldenChicken b; b.phase = 1; b.x = 0; b.z = 0; b.seed = 12345;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true}; std::array<int,4> alive{0, -1, -1, -1};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true}; std::array<int,12> alive{0, -1, -1, -1};
    b.closeTicks[0] = 0; bool sawRoyal = false;
    for(int i = 0; i < 200; ++i) if(b.selectAttack(v, alive, 1, 0) == BossAttack::RoyalPeck) sawRoyal = true;
    check(!sawRoyal);
@@ -162,13 +162,13 @@ int main() {
    check(sawRoyal);
  }
  // Teleport chains: a second arrival follows, and the chain never exceeds two.
- { GoldenChicken b; b.enterPhoenix(); std::array<CombatantView,4> v{}; v[0] = {0, 2, true}; v[1] = {-3, -1, true};
+ { GoldenChicken b; b.enterPhoenix(); std::array<CombatantView,12> v{}; v[0] = {0, 2, true}; v[1] = {-3, -1, true};
    for(int t = 0; t < 20000; ++t) { b.step(v); check(b.chainCount <= 2); }
    check(b.telemetry.chains > 0);
  }
  // Enraged: double scream and a shorter approach.
  { GoldenChicken b; b.enterPhoenix(); b.enraged = true;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true};
    b.startTelegraph(BossAttack::Scream, v, 0);
    check(b.screamSecond);
    b.enraged = false; b.startTelegraph(BossAttack::Scream, v, 0);
@@ -180,7 +180,7 @@ int main() {
  }
  // False Phoenix: the silhouettes chain into a real Phase II attack from the true spot.
  { GoldenChicken b; b.enterPhoenix(); b.state = BossState::Telegraph; b.attack = BossAttack::Feint; b.timer = 1; b.target = 0;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true};
    b.step(v); // Telegraph -> Execute
    check(b.state == BossState::Execute && b.attack == BossAttack::Feint);
    b.step(v); // elapsed 1: the lie ends
@@ -189,14 +189,14 @@ int main() {
  // Pinball Peck: rebounds and proximity arm the peck.
  { GoldenChicken b; b.enterPoltriumph(); b.x = 0; b.z = 0; b.velX = .18f; b.velZ = 0;
    b.state = BossState::Execute; b.attack = BossAttack::PinballPeck; b.timer = 90; b.elapsed = 0; b.target = 0;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true};
    for(int t = 0; t < 70; ++t) b.step(v);
    check(b.pinballArmed && b.impact);
  }
  // Floor Frenzy: impacts march through the four marks at elapsed 10/25/40/55.
  { GoldenChicken b; b.enterPoltriumph(); b.state = BossState::Execute; b.attack = BossAttack::FloorFrenzy; b.timer = 60; b.elapsed = 0;
    b.mark2X[0] = 0; b.mark2Z[0] = 0; b.mark2X[1] = 1; b.mark2Z[1] = 1; b.mark2X[2] = -1; b.mark2Z[2] = 1; b.mark2X[3] = 0; b.mark2Z[3] = -1;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true};
    for(int t = 0; t < 10; ++t) b.step(v);
    check(b.impact && b.frenzyIndex == 0 && b.frenzyX == 0 && b.frenzyZ == 0);
    for(int t = 0; t < 15; ++t) b.step(v);
@@ -209,14 +209,14 @@ int main() {
  // Spiral Peck: the boss runs a circle and the peck point tracks it.
  { GoldenChicken b; b.enterPoltriumph(); b.x = 0; b.z = 0; b.spiralCX = 0; b.spiralCZ = 0; b.spiralAngle = 0;
    b.state = BossState::Execute; b.attack = BossAttack::SpiralPeck; b.timer = 90; b.elapsed = 0;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true};
    for(int t = 0; t < 10; ++t) b.step(v);
    check(b.impact && (b.x != 0 || b.z != 0) && b.spiralPX != b.x);
  }
  // Terrible Geometry: the boss ricochets and the contact danger is live.
  { GoldenChicken b; b.enterPoltriumph(); b.x = 0; b.z = 0; b.velX = .2f; b.velZ = 0;
    b.state = BossState::Execute; b.attack = BossAttack::TerribleGeometry; b.timer = 150; b.elapsed = 0;
-   std::array<CombatantView,4> v{}; v[0] = {0, 2, true};
+   std::array<CombatantView,12> v{}; v[0] = {0, 2, true};
    for(int t = 0; t < 20; ++t) b.step(v);
    check(b.impact && (b.x != 0 || b.z != 0) && b.danger(b.x, b.z));
  }

@@ -65,15 +65,15 @@ struct BlackstoneCanal {
    default: return "last toll 1848, arched over in the 1890s, still flowing under Harding Street";
   }
  }
- bool nearCanal(const std::array<WorldWalker,4>& walkers,unsigned player) const {
-  if(player>=4) return false;
+ bool nearCanal(const std::array<WorldWalker,12>& walkers,unsigned player) const {
+  if(player>=12) return false;
   const float dx=walkers[player].x-x,dz=walkers[player].z-z;
   return dx*dx+dz*dz<=4.f;
  }
  // Begin an examine. The step is the interaction count this visit, capped
  // at the final step. Returns false if an interaction is already active.
  bool interact(int player,int visit,unsigned presence) {
-  if(active || player<0 || player>=4) return false;
+  if(active || player<0 || player>=12) return false;
   if(visit!=lastVisit) { lastVisit=visit; interactionsThisVisit=0; }
   active=true; activePlayer=player;
   step=std::min(interactionsThisVisit,stepCount()-1);
@@ -109,7 +109,7 @@ inline bool validBlackstoneCanal(const BlackstoneCanal& c) {
  if(!std::isfinite(c.x) || !std::isfinite(c.z) || std::abs(c.x)>7.f || std::abs(c.z)>3.8f) return false;
  if(c.interactionsThisVisit<0 || c.interactionsThisVisit>100000 || c.totalInteractions<0 || c.totalInteractions>100000) return false;
  if(c.lastVisit<-1 || c.lastVisit>100000) return false;
- if(c.activePlayer<-1 || c.activePlayer>3) return false;
+ if(c.activePlayer<-1 || c.activePlayer>11) return false;
  if(c.step<0 || c.step>=BlackstoneCanal::stepCount() || c.dialogueTicks<0) return false;
  return true;
 }

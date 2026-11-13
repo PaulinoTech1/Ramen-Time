@@ -5,7 +5,7 @@
 namespace {
 long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"cat assertion failed: "<<message<<"\n"; std::exit(1); } }
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 ramen::Narrative completed() { ramen::Narrative n; for(int i=0;i<6;i++) { n.emit(ramen::StoryEvent::CounterVisit); n.talk(); require(n.emit(ramen::StoryEvent::Acknowledge),"complete all original scenes"); } return n; }
 std::string record(const std::string& p) { return "RTCAT 1 "+std::to_string(ramen::mealHash(p))+"\n"+p; }
@@ -23,7 +23,7 @@ int main() {
   require(c.pet(p)==CatResult::Petted,"pet accepted"); require(c.relationships[static_cast<std::size_t>(p)].trust==5,"cautious pet trust");
   require(c.pet(p)==CatResult::Wait,"pet cooldown blocks spam");
  }
- require(c.pet(-1)==CatResult::NotReady && c.pet(4)==CatResult::NotReady,"invalid player pet");
+ require(c.pet(-1)==CatResult::NotReady && c.pet(12)==CatResult::NotReady,"invalid player pet");
  require(!c.recognized(-1) && !c.befriended(4),"bad relationship indexes");
  Narrative early; early.emit(StoryEvent::CounterVisit); early.talk(); early.emit(StoryEvent::Acknowledge);
  for(int t=0;t<180;t++) c.tick(early);
@@ -44,12 +44,12 @@ int main() {
  beforeMeal=saveMealState(meal); require(c.feed(0,CatFood::FictionalSafe,meal)==CatResult::Full && saveMealState(meal)==beforeMeal,"full cat costs nothing");
  c.hunger=60; meal.diners[1].tickets=0; beforeCat=saveCat(c);
  require(c.feed(1,CatFood::FictionalSafe,meal)==CatResult::NoTicket && saveCat(c)==beforeCat,"ticket failure atomic");
- require(c.feed(4,CatFood::FictionalSafe,meal)==CatResult::NotReady,"invalid feed slot");
+ require(c.feed(12,CatFood::FictionalSafe,meal)==CatResult::NotReady,"invalid feed slot");
  require(c.adopt(0,done)==CatResult::NotReady,"adoption needs trust");
  for(int j=0;j<20;j++) { for(int t=0;t<180;t++) c.tick(early); c.pet(0); }
  require(c.relationships[0].trust==100 && c.befriended(0),"trust cap and friendship");
  require(c.adopt(0,early)==CatResult::NotReady,"customer quest cannot be interrupted by adoption");
- require(c.adopt(-1,done)==CatResult::NotReady && c.adopt(4,done)==CatResult::NotReady,"invalid adopter");
+ require(c.adopt(-1,done)==CatResult::NotReady && c.adopt(12,done)==CatResult::NotReady,"invalid adopter");
  require(c.adopt(0,done)==CatResult::Adopted && c.adopter==0,"appropriate adoption after story");
  require(c.adopt(1,done)==CatResult::AlreadyHome && c.adopter==0,"no duplicate adoption");
  MarketCat restored; const auto saved=saveCat(c); require(loadCat(saved,restored),"cat restore"); require(saveCat(restored)==saved,"every persistent cat field roundtrips");
@@ -68,7 +68,7 @@ int main() {
  rejects(record("0 -1 0 0 -1 0 0 0 0 0 0 0 0 0 0 0 0 0"));
  rejects(record("0 55 600 0 -1 0 0 0 0 0 0 0 0 0 0 0 0 0"));
  rejects(record("0 55 0 7200 -1 0 0 0 0 0 0 0 0 0 0 0 0 0"));
- rejects(record("0 55 0 0 4 0 0 0 0 0 0 0 0 0 0 0 0 0"));
+ rejects(record("0 55 0 0 12 0 0 0 0 0 0 0 0 0 0 0 0 0"));
  rejects(record("0 55 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"));
  rejects(record("0 55 0 0 -1 2 0 0 0 0 0 0 0 0 0 0 0 0"));
  rejects(record("0 55 0 0 -1 0 101 0 0 0 0 0 0 0 0 0 0 0"));
@@ -76,7 +76,7 @@ int main() {
  rejects(record("0 55 0 0 -1 0 0 0 -1 0 0 0 0 0 0 0 0 0"));
  rejects(record("0 55 0 0 -1 0 0 0 0 0 0 0 0 0 0 0 0 0 trailing"));
  for(std::size_t i=0;i<saved.size();i++) { auto bad=saved; bad[i]=bad[i]=='9'?'8':'9'; rejects(bad); }
- auto future=saved; future.replace(6,1,"2"); rejects(future);
+ auto future=saved; future.replace(6,1,"3"); rejects(future);
  Session s; require(!s.openCat(),"no cats during forced opening"); s.opening=MarketOpening::afterOrder(); require(!s.openCat(),"no cats during combat");
  s.arena.setPresence(1); s.arena.players[0].health=0;
  require(s.openCounter() && !s.openCat(),"wait for quest cat arrival");

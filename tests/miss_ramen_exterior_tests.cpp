@@ -25,12 +25,12 @@ int main() {
  const auto* diner=historicalLandmarkById("miss_worcester_diner");
  require(diner!=nullptr && contains(diner->fact,"1948") && contains(diner->fact,"Worcester Lunch Car Company"),"the registry fact backs the exterior features");
  // nearDiner: radius 2 around the diner, players 0-3 only.
- std::array<WorldWalker,4> walkers{};
+ std::array<WorldWalker,12> walkers{};
  walkers[0]={-5.f,-2.f}; require(m.nearDiner(walkers,0),"standing at the diner is near it");
  walkers[0]={-3.f,-2.f}; require(m.nearDiner(walkers,0),"two units east is still near it");
  walkers[0]={-2.9f,-2.f}; require(!m.nearDiner(walkers,0),"past two units is not near it");
  walkers[0]={5.f,-2.f}; require(!m.nearDiner(walkers,0),"Hurricane Betty's side is not near the diner");
- require(!m.nearDiner(walkers,4),"player 4 does not exist");
+ require(!m.nearDiner(walkers,12),"player 12 does not exist");
  // The examine sequence walks the features in order across a visit.
  require(m.interact(0,1,1),"the first examine starts");
  require(m.step==0 && m.interactionsThisVisit==1 && m.totalInteractions==1,"the first examine is step 0");
@@ -65,7 +65,7 @@ int main() {
  MissRamenExterior bad=m; bad.x=99.f; require(!validMissRamenExterior(bad),"an out-of-bounds diner position is rejected");
  bad=m; bad.interactionsThisVisit=-1; require(!validMissRamenExterior(bad),"a negative interaction count is rejected");
  bad=m; bad.step=5; require(!validMissRamenExterior(bad),"a step past the sequence is rejected");
- bad=m; bad.activePlayer=4; require(!validMissRamenExterior(bad),"an impossible active player is rejected");
+ bad=m; bad.activePlayer=12; require(!validMissRamenExterior(bad),"an impossible active player is rejected");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveMissRamenExterior(m);
  require(saved.rfind("RTMISSRAMEN 1 ",0)==0,"the record carries the RTMISSRAMEN 1 magic");

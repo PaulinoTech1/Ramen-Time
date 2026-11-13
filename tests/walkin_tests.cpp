@@ -5,7 +5,7 @@
 using namespace ramen;
 void check(bool b,const char* m) { if(!b) { std::cerr<<m<<"\n"; std::exit(1); } }
 int main() {
- std::array<Input,4> in{}; for(auto& i:in) i.connected=true;
+ std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
  for(int p=0;p<4;p++) {
   auto o=MarketOpening::newGame();o.arrivalPage=kArrivalPages; unsigned mask=1u<<p; o.walkers[p].x=0;
   for(int t=0;t<160;t++) { in[p].z=-1; o.step(in,mask); }

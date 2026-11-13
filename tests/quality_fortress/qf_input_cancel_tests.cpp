@@ -13,7 +13,7 @@
 #include <iostream>
 #include "gameplay/arena.h"
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static int failures=0;
 static int checks=0;
 static void require(bool ok,const std::string& msg) {

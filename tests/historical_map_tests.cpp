@@ -15,7 +15,7 @@ long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"historical-map assertion failed: "<<message<<"\n"; std::exit(1); } }
 bool contains(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 void exploreIn(Session& s,AreaId area,unsigned presence=15) {
  s.opening.stage=OpeningStage::Fight;

@@ -19,15 +19,15 @@ namespace ramen {
 inline constexpr std::array<const char*,8> kPauseMenuEntries{{
  "Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu"}};
 inline constexpr int kPauseMenuEntryCount=8;
-// A read-only character sheet for all four players: level, XP, unspent
+// A read-only character sheet for all twelve players: level, XP, unspent
 // points, the seven attributes, the equipped bowl, the equipped
 // techniques with their mastery tiers. The soy is a per-run choice (set
 // at the counter), not a loadout, so it is not shown here.
-inline std::string characterText(const std::array<CharacterLevel,4>& levels,const std::array<PlayerLoadout,4>& loadouts,const std::array<TechniqueMastery,4>& mastery,bool buildsKnown=true) {
- static constexpr const char* names[4]={"June","Theo","Wren","Sol"};
+inline std::string characterText(const std::array<CharacterLevel,12>& levels,const std::array<PlayerLoadout,12>& loadouts,const std::array<TechniqueMastery,12>& mastery,bool buildsKnown=true) {
+ static constexpr const char* names[12]={"June","Theo","Wren","Sol","Noor","Pax","Ember","Nori","Ciel","Lou","Inez","Reed"};
  static constexpr const char* attrs[7]={"Vitality","Strength","Agility","Technique","Endurance","Precision","Culinary"};
  std::string out="CHARACTER\n";
- for(int p=0;p<4;p++) {
+ for(int p=0;p<12;p++) {
   const auto& lv=levels[static_cast<std::size_t>(p)];
   const auto& lo=loadouts[static_cast<std::size_t>(p)];
   out+=std::string("P") + std::to_string(p+1) + " " + names[p] + " | Lv " + std::to_string(lv.level) + " | XP " + std::to_string(lv.xp);

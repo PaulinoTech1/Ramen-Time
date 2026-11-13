@@ -4,7 +4,7 @@
 namespace {
 long checks=0;
 void require(bool v,const char* why) { ++checks; if(!v) { std::cerr<<"players assertion failed: "<<why<<'\n'; std::exit(1); } }
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0; s.fortune.campaign=true; s.fortune.page=3; s.beginExploration(15); return s; }
 }
@@ -23,7 +23,7 @@ int main() {
   }
   for(int n=0;n<6;n++) require(std::string(kPlayerIdentities[i].name)!=kChatNames[static_cast<std::size_t>(n)],"no player name collides with an NPC name");
  }
- require(std::string(playerName(4)).empty() && playerLabel(4).empty(),"out-of-range player slot has no name");
+ require(std::string(playerName(12)).empty() && playerLabel(12).empty(),"out-of-range player slot has no name");
  // Renderer colors are pinned here: the native renderer draws each player in
  // their color with slot+1 white markers. If these drift, the 3D figure no
  // longer matches the identity.

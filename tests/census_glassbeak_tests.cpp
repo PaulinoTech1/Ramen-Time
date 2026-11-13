@@ -14,10 +14,10 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
-static std::array<CombatantView,4> viewsAt(float x,float z) {
- std::array<CombatantView,4> v{};
+static std::array<CombatantView,12> viewsAt(float x,float z) {
+ std::array<CombatantView,12> v{};
  v[0]={x,z,true,false,100};
  return v;
 }
@@ -246,7 +246,7 @@ int main() {
   require(GlassbeakEncounter(BossId::Glassbeak,500,350,1).bossMaxHealth==500,"solo Glassbeak has 500 HP");
   require(GlassbeakEncounter(BossId::Glassbeak,500,350,3).bossMaxHealth==850,"duo Glassbeak has 850 HP");
   require(GlassbeakEncounter(BossId::Glassbeak,500,350,15).bossMaxHealth==1550,"quad Glassbeak has 1550 HP");
-  std::array<BuildModifiers,4> builds{};
+  std::array<BuildModifiers,12> builds{};
   for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
   // An uncharged egg deals 11 to each boss (base 10 x Shoyu Tare +10%).
   for(int boss=0;boss<2;boss++) {

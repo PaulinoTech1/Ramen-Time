@@ -25,10 +25,10 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
-static std::array<CombatantView,4> viewsAt(float x,float z) {
- std::array<CombatantView,4> v{};
+static std::array<CombatantView,12> viewsAt(float x,float z) {
+ std::array<CombatantView,12> v{};
  v[0]={x,z,true,false,100};
  return v;
 }
@@ -63,7 +63,7 @@ static void presentTrial(TruffleTyrant& w,int real) {
 // Drive cycles until a Perfect Plate Telegraph is observed (cap 4
 // cycles; selection never repeats, so three cycles guarantee it).
 // Leaves the boss in that Telegraph.
-static bool driveToPlateTelegraph(TruffleTyrant& w,const std::array<CombatantView,4>& v) {
+static bool driveToPlateTelegraph(TruffleTyrant& w,const std::array<CombatantView,12>& v) {
  for(int c=0;c<4;c++) {
   for(int i=0;i<60;i++) w.step(v);
   if(w.state==BossState::Telegraph && w.attack==TruffleAttack::PerfectPlate) return true;
@@ -73,7 +73,7 @@ static bool driveToPlateTelegraph(TruffleTyrant& w,const std::array<CombatantVie
 }
 // Drive cycles until a Critics' Rejection Telegraph is observed (cap
 // 4 cycles). Leaves the boss in that Telegraph.
-static bool driveToCriticsTelegraph(TruffleTyrant& w,const std::array<CombatantView,4>& v) {
+static bool driveToCriticsTelegraph(TruffleTyrant& w,const std::array<CombatantView,12>& v) {
  for(int c=0;c<4;c++) {
   for(int i=0;i<60;i++) w.step(v);
   if(w.state==BossState::Telegraph && w.attack==TruffleAttack::CriticsRejection) return true;
@@ -292,7 +292,7 @@ int main() {
  // --- Encounter: a real thrown egg judges the trial correct, the
  // judging egg deals no boss damage, and the next attack fizzles ---
  {
-  std::array<BuildModifiers,4> builds{};
+  std::array<BuildModifiers,12> builds{};
   for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
   TruffleTyrantEncounter enc(BossId::TruffleTyrant,650,350,3);
   enc.applyBuilds(builds);
@@ -330,7 +330,7 @@ int main() {
  // --- Encounter: a real thrown egg judges the trial wrong, and the
  // next attack's telegraph is 15 ticks shorter ---
  {
-  std::array<BuildModifiers,4> builds{};
+  std::array<BuildModifiers,12> builds{};
   for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
   TruffleTyrantEncounter enc(BossId::TruffleTyrant,650,350,3);
   enc.applyBuilds(builds);
@@ -363,7 +363,7 @@ int main() {
  // --- Encounter: an egg thrown from atop the real plate cannot judge
  // it (it is unarmed on the way out) and hits the boss instead ---
  {
-  std::array<BuildModifiers,4> builds{};
+  std::array<BuildModifiers,12> builds{};
   for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
   TruffleTyrantEncounter enc(BossId::TruffleTyrant,650,350,3);
   enc.applyBuilds(builds);
@@ -378,7 +378,7 @@ int main() {
  }
  // --- Encounter: the Dissipating cloud stops poisoning ---
  {
-  std::array<BuildModifiers,4> builds{};
+  std::array<BuildModifiers,12> builds{};
   for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
   TruffleTyrantEncounter enc(BossId::TruffleTyrant,650,350,1);
   enc.applyBuilds(builds);
@@ -396,7 +396,7 @@ int main() {
  }
  // --- Encounter: Approval does not shove, and its eggs deal 16 ---
  {
-  std::array<BuildModifiers,4> builds{};
+  std::array<BuildModifiers,12> builds{};
   for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
   TruffleTyrantEncounter enc(BossId::TruffleTyrant,650,350,1);
   enc.applyBuilds(builds);
@@ -414,7 +414,7 @@ int main() {
  }
  // --- Encounter: Revision shoves toward the Tyrant ---
  {
-  std::array<BuildModifiers,4> builds{};
+  std::array<BuildModifiers,12> builds{};
   for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
   TruffleTyrantEncounter enc(BossId::TruffleTyrant,650,350,3);
   enc.applyBuilds(builds);

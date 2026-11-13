@@ -49,14 +49,14 @@ struct FestivalModal {
  std::string lastTastedName{};
  std::string lastReward{}; // the ingredient id just won in the competition (set by the Session; empty if none)
  std::string lastRewardName{};
- std::array<bool,4> confirmHeld{}, navHeld{};
+ std::array<bool,12> confirmHeld{}, navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  bool open() const { return stage!=FestivalStage::Closed; }
  void begin(FestivalStage s) { stage=s; selection=0; chickenChoice=-1; openCooking=false; requireRelease(); }
  void close() { stage=FestivalStage::Closed; openCooking=false; requireRelease(); }
- FestivalOutcome step(const std::array<Input,4>& in,unsigned presence) {
+ FestivalOutcome step(const std::array<Input,12>& in,unsigned presence) {
   bool confirm=false; int nav=0;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    const bool down=connected && (in[i].interact || in[i].fire);
    confirm=confirm || (down && !confirmHeld[i]); confirmHeld[i]=down;

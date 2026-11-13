@@ -5,7 +5,7 @@ using namespace ramen;
 static int checks;
 static void check(bool ok) { ++checks; if(!ok) { std::fprintf(stderr,"FAIL fireball check %d\n",checks); std::exit(1); } }
 int main() {
- std::array<CombatantView,4> p{}; p[0]={1,-2,true,false,100}; p[1]={9,-2,true,false,100};
+ std::array<CombatantView,12> p{}; p[0]={1,-2,true,false,100}; p[1]={9,-2,true,false,100};
  GoldenChicken b; int near=0,far=0;
  for(int i=0;i<10000;i++) { int t=b.fireTarget(p); check(t==0 || t==1); t==0?++near:++far; }
  check(near>far*3 && far>500);

@@ -4,7 +4,7 @@
 void require(bool value) { if(!value) { std::cerr<<"pickup assertion failed\n"; std::exit(1); } }
 int main() {
  ramen::Arena a(true); a.setPresence(15); a.boss.state=ramen::BossState::Recovery; a.boss.timer=10000;
- std::array<ramen::Input,4> in{}; for(auto& i:in) i.connected=true;
+ std::array<ramen::Input,12> in{}; for(auto& i:in) i.connected=true;
  for(auto& p:a.players) p.inventory=0;
  for(int t=0;t<30;t++) a.step(in);
  for(const auto& p:a.players) require(p.inventory==0); // No unrequested collection in combat.

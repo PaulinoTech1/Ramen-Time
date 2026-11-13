@@ -602,7 +602,7 @@ int main() {
  // validSingleLevel agrees with validLevels on every battery case.
  {
   const auto agree=[](const CharacterLevel& c) {
-   const std::array<CharacterLevel,4> party{{c,c,c,c}};
+   const std::array<CharacterLevel,12> party{{c,c,c,c}};
    return validSingleLevel(c)==validLevels(party);
   };
   CharacterLevel ok;
@@ -625,21 +625,21 @@ int main() {
  // Existing saves are untouched by this phase: the party records
  // round-trip exactly as before (additive only, no behavior change).
  {
-  std::array<CharacterLevel,4> levels{};
+  std::array<CharacterLevel,12> levels{};
   levels[0].level=14; levels[0].xp=300; levels[0].attributes={{2,1,0,0,0,0,0}}; levels[0].bossWins=5;
   levels[1].level=50; levels[1].xp=4900; levels[1].attributes={{20,20,9,0,0,0,0}};
-  std::array<CharacterLevel,4> levelsBack{};
+  std::array<CharacterLevel,12> levelsBack{};
   require(loadLevels(saveLevels(levels),levelsBack),"RTLEVEL round-trips");
   for(int i=0;i<4;i++) require(sameLevel(levels[static_cast<std::size_t>(i)],levelsBack[static_cast<std::size_t>(i)]),"RTLEVEL record unchanged");
-  std::array<PlayerLoadout,4> loadouts{};
+  std::array<PlayerLoadout,12> loadouts{};
   for(auto& l:loadouts) l=startingLoadout();
   grantBowl(loadouts[0],"reinforced_street");
-  std::array<PlayerLoadout,4> loadoutsBack{};
+  std::array<PlayerLoadout,12> loadoutsBack{};
   require(loadLoadouts(saveLoadouts(loadouts),levels,loadoutsBack),"RTLOADOUT round-trips");
   for(int i=0;i<4;i++) require(sameLoadout(loadouts[static_cast<std::size_t>(i)],loadoutsBack[static_cast<std::size_t>(i)]),"RTLOADOUT record unchanged");
-  std::array<TechniqueMastery,4> mastery{};
+  std::array<TechniqueMastery,12> mastery{};
   mastery[0].xp[0]=70; mastery[2].xp[12]=150;
-  std::array<TechniqueMastery,4> masteryBack{};
+  std::array<TechniqueMastery,12> masteryBack{};
   require(loadMastery(saveMastery(mastery),masteryBack),"RTMASTERY round-trips");
   for(int i=0;i<4;i++) require(sameMastery(mastery[static_cast<std::size_t>(i)],masteryBack[static_cast<std::size_t>(i)]),"RTMASTERY record unchanged");
  }

@@ -236,7 +236,7 @@ Metrics run(const char* policy, int presence, bool skilled, long capTicks = 3600
  int prevPhase = a.boss.phase;
  int prevHealth[4] = {100, 100, 100, 100};
  for (long t = 0; t < capTicks; ++t) {
-  std::array<Input, 4> in{};
+  std::array<Input, 12> in{};
   for (int i = 0; i < 4; ++i)
    if ((presence & (1 << i)) != 0) {
     if (skilled) skilledInput(a, i, bots[i], in[i]);

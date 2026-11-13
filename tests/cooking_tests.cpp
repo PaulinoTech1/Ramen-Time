@@ -10,7 +10,7 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static CharacterLevel atLevel(int level) { CharacterLevel c; c.level=level; return c; }
 static Inputs idle(unsigned presence=15) { Inputs in{}; for(unsigned i=0;i<4;i++) in[i].connected=(presence&(1u<<i))!=0; return in; }
 static Inputs withConfirm(unsigned player,unsigned presence=15) { auto in=idle(presence); in[player].interact=true; return in; }
@@ -101,7 +101,7 @@ int main() {
  }
  // --- Cooking flow (unit): house lesson, five stages, heat, finish ---
  {
-  std::array<PlayerLoadout,4> loads{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+  std::array<PlayerLoadout,12> loads{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
   Cooking c; c.openCooking(loads,1);
   require(c.open && c.brothOptions.size()==1 && c.brothOptions[0]==22,"a fresh party is offered only the house Chintan lesson");
   require(c.houseLesson,"the listed Chintan is the cook's lesson, not an owned broth");
@@ -142,7 +142,7 @@ int main() {
  }
  // --- Phase 2: roles, input isolation, shared heat, explicit handoff ---
  {
-  std::array<PlayerLoadout,4> loads{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+  std::array<PlayerLoadout,12> loads{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
   // Roles: the Cook opener drives; the other player's navigation and confirms are ignored.
   Cooking c; c.openCooking(loads,3,1); // P2 opened Cook
   require(c.open && c.headCook==1,"the Cook opener becomes the head cook");
@@ -227,7 +227,7 @@ int main() {
  }
  // --- Heat boundaries: no doneness below the band, scorch recovers, ruin restarts ---
  {
-  std::array<PlayerLoadout,4> loads{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+  std::array<PlayerLoadout,12> loads{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
   Cooking c; c.openCooking(loads,1);
   pressConfirm(c,1); pressConfirm(c,1); // broth, noodles (Standard texture)
   require(c.stage==CookingStage::Heat,"the modal reaches heat");

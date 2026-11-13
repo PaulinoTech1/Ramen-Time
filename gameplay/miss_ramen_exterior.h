@@ -38,8 +38,8 @@ struct MissRamenExterior {
    default: return "showroom diner, National Register of Historic Places 2003";
   }
  }
- bool nearDiner(const std::array<WorldWalker,4>& walkers,unsigned player) const {
-  if(player>=4) return false;
+ bool nearDiner(const std::array<WorldWalker,12>& walkers,unsigned player) const {
+  if(player>=12) return false;
   const float dx=walkers[player].x-x,dz=walkers[player].z-z;
   return dx*dx+dz*dz<=4.f;
  }
@@ -49,7 +49,7 @@ struct MissRamenExterior {
  // a fallback for a player who never presses. Returns false only for an
  // invalid player slot.
  bool interact(int player,int visit,unsigned presence) {
-  if(player<0 || player>=4) return false;
+  if(player<0 || player>=12) return false;
   if(visit!=lastVisit) { lastVisit=visit; interactionsThisVisit=0; }
   active=true; activePlayer=player;
   step=std::min(interactionsThisVisit,stepCount()-1);
@@ -85,7 +85,7 @@ inline bool validMissRamenExterior(const MissRamenExterior& m) {
  if(!std::isfinite(m.x) || !std::isfinite(m.z) || std::abs(m.x)>7.f || std::abs(m.z)>3.8f) return false;
  if(m.interactionsThisVisit<0 || m.interactionsThisVisit>100000 || m.totalInteractions<0 || m.totalInteractions>100000) return false;
  if(m.lastVisit<-1 || m.lastVisit>100000) return false;
- if(m.activePlayer<-1 || m.activePlayer>3) return false;
+ if(m.activePlayer<-1 || m.activePlayer>11) return false;
  if(m.step<0 || m.step>=MissRamenExterior::stepCount() || m.dialogueTicks<0) return false;
  return true;
 }

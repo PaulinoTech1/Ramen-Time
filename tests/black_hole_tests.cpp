@@ -9,7 +9,7 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 // Force the boss into the given attack's Telegraph (timer 1) so the next
 // step enters Execute, planting the well like the real transition.
@@ -73,7 +73,7 @@ int main() {
  }
  // BlackHole is a Phase 2-only selection.
  {
-  std::array<CombatantView,4> v{}; v[0]={0,2,true}; std::array<int,4> alive{0};
+  std::array<CombatantView,12> v{}; v[0]={0,2,true}; std::array<int,12> alive{0};
   GoldenChicken b; b.phase=2; int seen=0;
   for(int i=0;i<200;i++) if(b.selectAttack(v,alive,1,0)==BossAttack::BlackHole) ++seen;
   require(seen>0,"BlackHole is selectable in Phase 2");
@@ -157,7 +157,7 @@ int main() {
  // Selection: each new attack appears in its own phase only, and the
  // Phase 1 pool holds all nine entries without overflow.
  {
-  std::array<CombatantView,4> v{}; v[0]={0,2,true}; std::array<int,4> alive{0};
+  std::array<CombatantView,12> v{}; v[0]={0,2,true}; std::array<int,12> alive{0};
   GoldenChicken p1; p1.phase=1; p1.closeTicks[0]=200; // RoyalPeck available: the pool is exactly full at 9
   int seenVolley=0,seenRoyal=0,seenEmber=0;
   for(int i=0;i<500;i++) { const auto c=p1.selectAttack(v,alive,1,0); if(c==BossAttack::TripleVolley) ++seenVolley; if(c==BossAttack::RoyalPeck) ++seenRoyal; if(c==BossAttack::EmberRing) ++seenEmber; }

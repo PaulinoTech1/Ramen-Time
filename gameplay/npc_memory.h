@@ -142,8 +142,8 @@ inline bool factIsSingleKnownBit(NpcFact f) {
 struct NpcMemoryRecord {
  std::uint32_t facts{};
  std::uint32_t rumored{}; // subset of facts that are beliefs, not established fact
- std::uint8_t introducedMask{};
- std::uint8_t helpedMask{};
+ std::uint16_t introducedMask{}; // 12-bit player mask (0..4095); older 4-bit values still load
+ std::uint16_t helpedMask{}; // 12-bit player mask (0..4095)
  std::uint32_t acknowledged{};
  int ackDay{};
  int lastVariant{};
@@ -151,7 +151,7 @@ struct NpcMemoryRecord {
 struct NpcMemoryStore { std::array<NpcMemoryRecord,kMemorySubjectCount> records{}; };
 inline bool validNpcMemoryRecord(const NpcMemoryRecord& r) {
  if((r.facts&~kAllNpcFacts)!=0 || (r.rumored&~r.facts)!=0) return false;
- if(r.introducedMask>15 || r.helpedMask>15) return false;
+ if(r.introducedMask>4095 || r.helpedMask>4095) return false;
  if((r.acknowledged&~r.facts)!=0) return false;
  if(r.ackDay<0 || r.ackDay>100000 || r.lastVariant<0 || r.lastVariant>2) return false;
  return true;
@@ -169,7 +169,7 @@ inline bool recordFact(NpcMemoryStore& store,MemorySubject subject,NpcFact fact,
  if(subject>=MemorySubject::Count || !factIsSingleKnownBit(fact)) return false;
  const auto v=static_cast<std::uint32_t>(fact);
  if((v&kDerivedNpcFacts)!=0) return false;
- if(player<-1 || player>3 || day<0) return false;
+ if(player<-1 || player>11 || day<0) return false;
  if(source!=NpcKnowledgeSource::Rumor && (factSourceMask(fact)&sourceBit(source))==0) return false;
  auto& rec=store.records[static_cast<std::size_t>(subject)];
  const bool alreadyKnown=(rec.facts&v)!=0;
@@ -179,8 +179,8 @@ inline bool recordFact(NpcMemoryStore& store,MemorySubject subject,NpcFact fact,
  // duplicate early-return. A rumor never sets a mask: a belief is not an
  // introduction.
  if(player>=0 && source!=NpcKnowledgeSource::Rumor) {
-  if(fact==NpcFact::Introduced) rec.introducedMask|=(std::uint8_t)(1u<<static_cast<unsigned>(player));
-  if(fact==NpcFact::HelpedRepair || fact==NpcFact::HelpedResearch) rec.helpedMask|=(std::uint8_t)(1u<<static_cast<unsigned>(player));
+  if(fact==NpcFact::Introduced) rec.introducedMask|=(std::uint16_t)(1u<<static_cast<unsigned>(player));
+  if(fact==NpcFact::HelpedRepair || fact==NpcFact::HelpedResearch) rec.helpedMask|=(std::uint16_t)(1u<<static_cast<unsigned>(player));
  }
  if(alreadyKnown && (rec.rumored&v)==0 && source==NpcKnowledgeSource::Rumor) return true; // rumor cannot overwrite fact
  if(alreadyKnown && source!=NpcKnowledgeSource::Rumor && (rec.rumored&v)==0) return true; // duplicate: no change
@@ -202,7 +202,7 @@ inline bool believesFact(const NpcMemoryStore& store,MemorySubject subject,NpcFa
  return (rec.facts&v)!=0 && (rec.rumored&v)!=0;
 }
 inline bool introducedTo(const NpcMemoryStore& store,MemorySubject subject,int player) {
- if(subject>=MemorySubject::Count || player<0 || player>3) return false;
+ if(subject>=MemorySubject::Count || player<0 || player>11) return false;
  return (store.records[static_cast<std::size_t>(subject)].introducedMask&(1u<<static_cast<unsigned>(player)))!=0;
 }
 inline bool acknowledgedFact(const NpcMemoryStore& store,MemorySubject subject,NpcFact fact) {
@@ -334,8 +334,8 @@ inline bool loadNpcMemory(const std::string& text,NpcMemoryStore& destination) {
  for(auto& rec:store.records) {
   int introduced{-1},helped{-1};
   if(!(s>>rec.facts>>rec.rumored>>introduced>>helped>>rec.acknowledged>>rec.ackDay>>rec.lastVariant)) return false;
-  if(introduced<0 || introduced>15 || helped<0 || helped>15) return false;
-  rec.introducedMask=static_cast<std::uint8_t>(introduced); rec.helpedMask=static_cast<std::uint8_t>(helped);
+  if(introduced<0 || introduced>4095 || helped<0 || helped>4095) return false;
+  rec.introducedMask=static_cast<std::uint16_t>(introduced); rec.helpedMask=static_cast<std::uint16_t>(helped);
  }
  s>>std::ws; if(!s.eof() || !validNpcMemoryStore(store)) return false;
  destination=store; return true;

@@ -22,7 +22,7 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 static Inputs press(unsigned player=0) { auto in=idle(); in[player].interact=true; return in; }
 // Drive a session into exploration in the given area.
@@ -117,7 +117,7 @@ int main() {
   require(w.stage==2 && w.state==BossState::Transition && w.timer==90 && !w.enraged,"at 4/5 HP the Skeletal Oath ends and the Armored Court begins (90-tick transition, not yet enraged)");
   SusanoChicken v; v.syncPhaseToHealth(100,max);
   require(v.stage==2,"one sync call advances one stage even on a huge hit");
-  std::array<CombatantView,4> views{}; views[0].active=true; views[0].x=0; views[0].z=0; views[0].health=100;
+  std::array<CombatantView,12> views{}; views[0].active=true; views[0].x=0; views[0].z=0; views[0].health=100;
   for(int t=0;t<90;t++) w.step(views);
   require(w.state==BossState::Approach && w.stage==2,"the transition ring runs 90 ticks, then stage 2 approaches");
   w.syncPhaseToHealth(600,max); require(w.stage==3,"at 3/5 HP the Examiner begins");
@@ -136,7 +136,7 @@ int main() {
  // --- A full attack cycle: approach, telegraph, midpoint impact, recovery ---
  {
   SusanoChicken w; w.timer=1; // the approach ends on the next tick
-  std::array<CombatantView,4> views{}; views[0].active=true; views[0].x=0; views[0].z=3; views[0].health=100;
+  std::array<CombatantView,12> views{}; views[0].active=true; views[0].x=0; views[0].z=3; views[0].health=100;
   w.step(views);
   require(w.state==BossState::Telegraph && w.attack!=nullptr && w.attack->phase==1,"the approach ends in a telegraph with a stage-1 registry attack");
   const int tele=w.attack->telegraphTicks;
@@ -184,7 +184,7 @@ int main() {
   require(c.offer(2),"a new offer opens after the first is accepted");
   for(int t=0;t<240;t++) c.stepChoice();
   require(!c.active,"the offer lapses after 240 ticks");
-  require(!c.offer(4) && !c.offer(-1),"the offer refuses an out-of-range player");
+  require(!c.offer(12) && !c.offer(-1),"the offer refuses an out-of-range player");
   require(c.offerText(15).empty(),"no offer text when no offer is active");
  }
  // --- Session: the gate is closed without fourteen seals ---

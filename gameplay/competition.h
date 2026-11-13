@@ -64,7 +64,7 @@ struct CompetitionModal {
  bool hasPending{false}; // a bowl was cooked and judged, awaiting the Judged stage
  int deferredAt{-1}; // visit the player deferred on; not re-offered until the next visit
  bool openCooking{false}; // the player chose to cook; the caller opens the cooking modal
- std::array<bool,4> confirmHeld{}, navHeld{};
+ std::array<bool,12> confirmHeld{}, navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  bool open() const { return stage!=CompetitionStage::Closed; }
  void begin(CompetitionStage s) { stage=s; selection=0; option=-1; openCooking=false; requireRelease(); }
@@ -74,9 +74,9 @@ struct CompetitionModal {
  // entry (marks step 2 + praise flag); Branch resolves to the chosen
  // option (Resolved). The caller records the choice via storyChoose.
  // "Not now" defers to the next visit.
- CompetitionOutcome step(const std::array<Input,4>& in,unsigned presence,int clock,QuestLog& log) {
+ CompetitionOutcome step(const std::array<Input,12>& in,unsigned presence,int clock,QuestLog& log) {
   bool confirm=false; int nav=0;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    const bool down=connected && (in[i].interact || in[i].fire);
    confirm=confirm || (down && !confirmHeld[i]); confirmHeld[i]=down;

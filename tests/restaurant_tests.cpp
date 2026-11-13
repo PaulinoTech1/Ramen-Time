@@ -5,7 +5,7 @@
 namespace {
 long checks=0;
 void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"restaurant assertion failed: "<<what<<"\n"; std::exit(1); } }
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 using ramen::MealResult; using ramen::HungerTier; using ramen::CounterAction;
 Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 void tick(ramen::Session& s,const Inputs& in,unsigned presence=15) { s.arena.setPresence(presence); s.step(in,presence); }
@@ -20,7 +20,7 @@ void winFight(ramen::Session& s) { s.arena.targetHealth=0; s.arena.boss.phase=3;
 
 void acknowledgeGeno(ramen::Session& s,unsigned mask=15) {
  if(!s.genoScene.active)return;
- std::array<ramen::Input,4> input{};for(auto& p:input)p.connected=true;
+ std::array<ramen::Input,12> input{};for(auto& p:input)p.connected=true;
  for(int t=0;t<390;t++)s.step(input,mask);
  input[0].interact=true;s.step(input,mask);input[0].interact=false;s.step(input,mask);
 }
@@ -92,7 +92,7 @@ int main() {
  { // Rewards: once per won fight, capped; 1e6 wins never overflow.
   ramen::Restaurant r; r.reward(0b0011); require(r.diners[0].tickets==14 && r.diners[1].tickets==14 && r.diners[2].tickets==8,"win reward to present players");
   r.reward(15); require(r.diners[2].tickets==8,"reward only once per fight");
-  for(int i=0;i<1000000;i++) { r.beginFight(); r.reward(15); } for(const auto& d:r.diners) require(d.tickets==ramen::kMaxTickets,"tickets capped at 99");
+  for(int i=0;i<1000000;i++) { r.beginFight(); r.reward(4095); } for(const auto& d:r.diners) require(d.tickets==ramen::kMaxTickets,"tickets capped at 99");
  }
  { // Opening still forced and unskippable; the counter cannot be opened during it; its fight is the unmodified standard fight.
   ramen::Session s; s.meal.diners[0].fullness=0; s.meal.diners[1].fullness=100; // hunger must not touch the opening fight
@@ -143,9 +143,9 @@ int main() {
   wipe.restartFight(15); require(!wipe.meal.counterOpen && wipe.arena.players[0].health==90 && wipe.arena.players[0].inventory==9,"restart applies hunger, closes counter");
   ramen::Session early; early.meal.diners[0].fullness=100; early.restartFight(15); require(!early.opening.fightReady() && early.opening.line==0 && early.arena.players[0].inventory==12,"restart during opening resets only the hidden fight and does not skip the opening");
  }
- { // RTMEAL 3 save: roundtrip, transactional rejection, bounds, v1/v2 migration.
+ { // RTMEAL 4 save: roundtrip, transactional rejection, bounds, v1/v2 migration.
   ramen::Restaurant r; r.diners[0].tray={2,1,0,0,0}; r.diners[0].missTray={1,0,2}; r.diners[1].tickets=99; r.diners[2].fullness=0; r.diners[3].decayTicks=599; r.fightRewarded=true; r.open();
-  const auto text=ramen::saveMealState(r); require(text.rfind("RTMEAL 3 ",0)==0,"versioned header");
+  const auto text=ramen::saveMealState(r); require(text.rfind("RTMEAL 4 ",0)==0,"versioned header");
   ramen::Restaurant copy; require(ramen::loadMealState(text,copy) && ramen::saveMealState(copy)==text && copy.counterOpen && copy.fightRewarded,"roundtrip");
   require(copy.diners[0].missTrayCount()==3 && copy.diners[0].missTray[0]==1 && copy.diners[0].missTray[2]==2,"roundtrip preserves the Miss Ramen tray");
   auto in=idle(); in[0].interact=true; for(int t=0;t<100;t++) copy.step(in,15); require(copy.counterOpen && copy.diners[0].trayCount()==3,"held button across restore does not act");
@@ -176,8 +176,10 @@ int main() {
   std::uint32_t seed=987654321u; auto next=[&seed]() { seed=seed*1664525u+1013904223u; return seed>>8; };
   ramen::Session s; finishOpening(s); int opens=0,fights=0,orders=0,eats=0;
   for(int t=0;t<200000;t++) {
-   acknowledgeGeno(s); Inputs in{}; for(auto& i:in) { const auto r=next(); i.connected=(r&1)!=0; i.interact=(r&6)==6; i.fire=(r&24)==24; i.cancel=(r&224)==224; i.collect=(r&768)==768; i.dodge=(r&114688)==114688; i.z=static_cast<float>(static_cast<int>(r>>10)%3-1); i.x=static_cast<float>(static_cast<int>(r>>12)%3-1); }
-   const auto presence=next()&15u; const bool wasOpen=s.meal.counterOpen; int trays=0; for(const auto& d:s.meal.diners) trays+=d.trayCount();
+   acknowledgeGeno(s); Inputs in{}; auto fill=[&](int k) { auto& i=in[static_cast<std::size_t>(k)]; const auto r=next(); i.connected=(r&1)!=0; i.interact=(r&6)==6; i.fire=(r&24)==24; i.cancel=(r&224)==224; i.collect=(r&768)==768; i.dodge=(r&114688)==114688; i.z=static_cast<float>(static_cast<int>(r>>10)%3-1); i.x=static_cast<float>(static_cast<int>(r>>12)%3-1); };
+   for(int k=0;k<4;k++) fill(k); // slots 0-3 draw first: the fuzz keeps its original 4-player random stream (presence is the 5th draw, as before the expansion)
+   const auto presence=next()&15u;
+   for(int k=4;k<12;k++) fill(k); /* slots 4-11 draw from the tail; presence-gated, so they cannot affect this 1-4 fuzz */ const bool wasOpen=s.meal.counterOpen; int trays=0; for(const auto& d:s.meal.diners) trays+=d.trayCount();
    if(t%3000==0 && !s.meal.counterOpen) { s.arena.targetHealth=0; s.arena.poltriumphDefeated=true; s.arena.boss.defeat(); }
    tick(s,in,presence);
    if(!wasOpen && s.meal.counterOpen) opens++;
@@ -191,5 +193,5 @@ int main() {
   require(opens>0 && fights>0 && orders>0 && eats>0,"fuzz exercised the loop");
   std::cout<<"Restaurant fuzz: counter opened "<<opens<<"x, fights restarted "<<fights<<"x, orders "<<orders<<", meals "<<eats<<"\n";
  }
- std::cout<<"Restaurant loop: "<<checks<<" checks; fictional menu, tray inventory/tickets, eating rules, hunger tiers/decay/fight effects, capped rewards, opening still forced/unskippable and starts the standard fight, counter only after the fight, RTMEAL 3 save validation, 200000-tick session fuzz PASS\n";
+ std::cout<<"Restaurant loop: "<<checks<<" checks; fictional menu, tray inventory/tickets, eating rules, hunger tiers/decay/fight effects, capped rewards, opening still forced/unskippable and starts the standard fight, counter only after the fight, RTMEAL 4 save validation, 200000-tick session fuzz PASS\n";
 }

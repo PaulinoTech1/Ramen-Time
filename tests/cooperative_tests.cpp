@@ -10,7 +10,7 @@ ramen::Arena scenario() {
  return a;
 }
 int main() {
- std::array<ramen::Input,4> in{}; for(auto& i:in) i.connected=true;
+ std::array<ramen::Input,12> in{}; for(auto& i:in) i.connected=true;
  auto a=scenario(); in[0].interact=true;
  for(int t=0;t<89;t++) a.step(in);
  REQUIRE(a.players[1].health==0 && a.players[0].reviveTicks==89);

@@ -2,7 +2,7 @@
 #include "narrative.h"
 namespace ramen {
 // The SAME stray from THE RIGHT RAMEN, stable ID 1, not a second spawned cat.
-// Slot relationships follow the existing four local player save slots, not USB device IDs.
+// Slot relationships follow the existing twelve local player save slots, not USB device IDs.
 enum class CatTemperament { Cautious, Social };
 enum class CatWeather { Calm, Inclement }; // input hook only: no weather simulation in Phase 11
 // Only FictionalSafe may be consumed. No restaurant tray item converts to this type.
@@ -16,17 +16,17 @@ struct MarketCat {
  CatTemperament temperament{CatTemperament::Cautious};
  int hunger{55},hungerTicks{},clock{},adopter{-1};
  bool customerShared{};
- std::array<CatRelationship,4> relationships{};
+ std::array<CatRelationship,12> relationships{};
  // Ephemeral UI: never persisted. Restoration closes menu and requires neutral inputs.
  bool menuOpen{};
  int menuTicks{};
- std::array<int,4> cursor{};
- std::array<CatResult,4> result{};
- std::array<bool,4> confirmHeld{},navHeld{};
+ std::array<int,12> cursor{};
+ std::array<CatResult,12> result{};
+ std::array<bool,12> confirmHeld{},navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  void close() { menuOpen=false; requireRelease(); }
- bool recognized(int player) const { return player>=0 && player<4 && relationships[static_cast<std::size_t>(player)].trust>=10; }
- bool befriended(int player) const { return player>=0 && player<4 && relationships[static_cast<std::size_t>(player)].trust>=40; }
+ bool recognized(int player) const { return player>=0 && player<12 && relationships[static_cast<std::size_t>(player)].trust>=10; }
+ bool befriended(int player) const { return player>=0 && player<12 && relationships[static_cast<std::size_t>(player)].trust>=40; }
  void observeStory(const Narrative& story) {
   // The customer's portion remains a narrative-owned event, never a player tray item.
   // Applied once even when an old completed RTSTORY is loaded with no RTCAT record.
@@ -57,7 +57,7 @@ struct MarketCat {
   return activity(weather,storyActive)==CatActivity::Shelter?-.25f:0.f;
  }
  CatResult pet(int player) {
-  if(player<0 || player>=4) return CatResult::NotReady;
+  if(player<0 || player>=12) return CatResult::NotReady;
   auto& r=relationships[static_cast<std::size_t>(player)];
   if(r.petCooldown>0) return CatResult::Wait;
   r.trust=std::min(100,r.trust+(temperament==CatTemperament::Cautious?5:7));
@@ -65,7 +65,7 @@ struct MarketCat {
  }
  CatResult feed(int player,CatFood food,Restaurant& meal) {
   if(food!=CatFood::FictionalSafe) return CatResult::Unsafe; // explicit rejection, no mutation
-  if(player<0 || player>=4) return CatResult::NotReady;
+  if(player<0 || player>=12) return CatResult::NotReady;
   auto& r=relationships[static_cast<std::size_t>(player)]; auto& d=meal.diners[static_cast<std::size_t>(player)];
   if(r.feedCooldown>0) return CatResult::Wait;
   if(hunger<20) return CatResult::Full;
@@ -76,17 +76,17 @@ struct MarketCat {
  }
  CatResult adopt(int player,const Narrative& story) {
   if(adopter>=0) return CatResult::AlreadyHome;
-  if(player<0 || player>=4 || !story.complete() || relationships[static_cast<std::size_t>(player)].trust<60) return CatResult::NotReady;
+  if(player<0 || player>=12 || !story.complete() || relationships[static_cast<std::size_t>(player)].trust<60) return CatResult::NotReady;
   adopter=player; return CatResult::Adopted;
  }
  bool open(const Narrative& story) {
   if(story.active || !story.catPresent()) return false;
   menuOpen=true; menuTicks=0; cursor.fill(0); result.fill(CatResult::None); requireRelease(); return true;
  }
- void stepMenu(const std::array<Input,4>& in,unsigned presence,const Narrative& story,Restaurant& meal) {
+ void stepMenu(const std::array<Input,12>& in,unsigned presence,const Narrative& story,Restaurant& meal) {
   if(!menuOpen) return;
   menuTicks=std::min(100000,menuTicks+1);
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    const bool down=active && (in[i].interact || in[i].fire),edge=down && !confirmHeld[i]; confirmHeld[i]=down;
    const float z=active?Arena::safe(in[i].z):0.f; const int direction=z<-.5f?-1:z>.5f?1:0;
@@ -127,7 +127,7 @@ inline std::string catText(const MarketCat& cat,const Narrative& story,unsigned 
  text+="\nOrdinary human ramen feeding is BLOCKED. A separate cat-safe bowl costs 1 noodle ticket; it never uses your tray.\n";
  text+=kCatSafetyNotice;
  constexpr const char* actions[]={"Pet gently","Feed separate cat-safe ramen (1 ticket)","Adopt as market companion (60 trust + completed quest)","Return to restaurant menu"};
- for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) {
+ for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
   text+="\nP"+std::to_string(i+1)+" Trust "+std::to_string(cat.relationships[i].trust)+(cat.befriended(static_cast<int>(i))?" FRIEND":cat.recognized(static_cast<int>(i))?" RECOGNIZED":" NEW FACE");
   text+="\n > "+std::string(actions[cat.cursor[i]])+"\n"+catResultText(cat.result[i]);
  }
@@ -135,7 +135,7 @@ inline std::string catText(const MarketCat& cat,const Narrative& story,unsigned 
  return text;
 }
 inline bool validCat(const MarketCat& c) {
- if((c.temperament!=CatTemperament::Cautious && c.temperament!=CatTemperament::Social) || c.hunger<0 || c.hunger>100 || c.hungerTicks<0 || c.hungerTicks>=kCatHungerTicks || c.clock<0 || c.clock>=7200 || c.adopter< -1 || c.adopter>3) return false;
+ if((c.temperament!=CatTemperament::Cautious && c.temperament!=CatTemperament::Social) || c.hunger<0 || c.hunger>100 || c.hungerTicks<0 || c.hungerTicks>=kCatHungerTicks || c.clock<0 || c.clock>=7200 || c.adopter< -1 || c.adopter>11) return false;
  for(const auto& r:c.relationships) if(r.trust<0 || r.trust>100 || r.petCooldown<0 || r.petCooldown>kCatPetCooldown || r.feedCooldown<0 || r.feedCooldown>kCatFeedCooldown) return false;
  return c.adopter<0 || c.relationships[static_cast<std::size_t>(c.adopter)].trust>=60;
 }
@@ -144,21 +144,21 @@ inline std::string saveCat(const MarketCat& cat) {
  std::ostringstream s; s.imbue(std::locale::classic());
  s<<static_cast<int>(cat.temperament)<<' '<<cat.hunger<<' '<<cat.hungerTicks<<' '<<cat.clock<<' '<<cat.adopter<<' '<<(cat.customerShared?1:0);
  for(const auto& r:cat.relationships) s<<' '<<r.trust<<' '<<r.petCooldown<<' '<<r.feedCooldown;
- const auto payload=s.str(); return "RTCAT 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+ const auto payload=s.str(); return "RTCAT 2 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadCat(const std::string& text,MarketCat& destination) {
  if(text.size()>1024) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream h(text.substr(0,newline)); h.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(h>>magic>>version>>hash) || magic!="RTCAT" || version!=1) return false;
+ if(!(h>>magic>>version>>hash) || magic!="RTCAT" || (version!=1 && version!=2)) return false;
  h>>std::ws; if(!h.eof()) return false;
  const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic());
  MarketCat c; int temperament{-1},shared{-1};
  if(!(s>>temperament>>c.hunger>>c.hungerTicks>>c.clock>>c.adopter>>shared) || temperament<0 || temperament>1 || shared<0 || shared>1) return false;
  c.temperament=static_cast<CatTemperament>(temperament); c.customerShared=shared==1;
- for(auto& r:c.relationships) if(!(s>>r.trust>>r.petCooldown>>r.feedCooldown)) return false;
+ for(int i=0;i<(version==2?12:4);i++) { auto& r=c.relationships[static_cast<std::size_t>(i)]; if(!(s>>r.trust>>r.petCooldown>>r.feedCooldown)) return false; }
  s>>std::ws; if(!s.eof() || !validCat(c)) return false;
  c.requireRelease(); destination=c; return true;
 }

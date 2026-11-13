@@ -7,7 +7,7 @@
 namespace {
 long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"world assertion failed: "<<message<<"\n"; std::exit(1); } }
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 std::string record(const std::string& p) { return "RTWORLD 6 "+std::to_string(ramen::mealHash(p))+"\n"+p; }
 void rejects(const std::string& text) { ramen::DistrictWorld w; w.enter(15); const auto before=ramen::saveWorld(w); require(!ramen::loadWorld(text,w),"invalid world rejected"); require(ramen::saveWorld(w)==before,"reject transaction preserves world"); }
@@ -221,29 +221,29 @@ int main() {
  // A v3 record (seven visit counts) migrates: Southbridge starts unvisited.
  {
   std::ostringstream v3p; v3p.imbue(std::locale::classic()); v3p<<std::setprecision(std::numeric_limits<float>::max_digits10);
-  v3p<<"1 1 3 1 1 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(const auto& p:old.walkers) v3p<<' '<<p.x<<' '<<p.z; for(int i=0;i<4;i++) v3p<<" 1";
+  v3p<<"1 1 3 1 1 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(int i=0;i<4;i++) v3p<<' '<<old.walkers[static_cast<std::size_t>(i)].x<<' '<<old.walkers[static_cast<std::size_t>(i)].z; /* v3 holds 4 walkers */ for(int i=0;i<4;i++) v3p<<" 1";
   const auto v3="RTWORLD 3 "+std::to_string(mealHash(v3p.str()))+"\n"+v3p.str();
   DistrictWorld migrated; require(loadWorld(v3,migrated),"a v3 world record still loads");
   require(migrated.area==AreaId::Canal && migrated.visits[7]==0 && (migrated.visited&128u)==0 && migrated.visits[8]==0 && (migrated.visited&256u)==0 && migrated.visits[9]==0 && (migrated.visited&512u)==0,"v3 migration leaves Southbridge and Norwich Streets and Quinsigamond Lake unvisited");
-  require(saveWorld(migrated).rfind("RTWORLD 6 ",0)==0,"a migrated world re-saves as version 6");
+  require(saveWorld(migrated).rfind("RTWORLD 7 ",0)==0,"a migrated world re-saves as version 7");
  }
  // A v4 record (eight visit counts) migrates: Norwich Street starts unvisited.
  {
   std::ostringstream v4p; v4p.imbue(std::locale::classic()); v4p<<std::setprecision(std::numeric_limits<float>::max_digits10);
-  v4p<<"1 1 3 1 1 0 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(const auto& p:old.walkers) v4p<<' '<<p.x<<' '<<p.z; for(int i=0;i<4;i++) v4p<<" 1";
+  v4p<<"1 1 3 1 1 0 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(int i=0;i<4;i++) v4p<<' '<<old.walkers[static_cast<std::size_t>(i)].x<<' '<<old.walkers[static_cast<std::size_t>(i)].z; for(int i=0;i<4;i++) v4p<<" 1";
   const auto v4="RTWORLD 4 "+std::to_string(mealHash(v4p.str()))+"\n"+v4p.str();
   DistrictWorld migrated; require(loadWorld(v4,migrated),"a v4 world record still loads");
   require(migrated.area==AreaId::Canal && migrated.visits[8]==0 && (migrated.visited&256u)==0 && migrated.visits[9]==0 && (migrated.visited&512u)==0,"v4 migration leaves Norwich Street and Quinsigamond Lake unvisited");
-  require(saveWorld(migrated).rfind("RTWORLD 6 ",0)==0,"a v4-migrated world re-saves as version 6");
+  require(saveWorld(migrated).rfind("RTWORLD 7 ",0)==0,"a v4-migrated world re-saves as version 7");
  }
  // A v5 record (nine visit counts) migrates: Quinsigamond Lake starts unvisited.
  {
   std::ostringstream v5p; v5p.imbue(std::locale::classic()); v5p<<std::setprecision(std::numeric_limits<float>::max_digits10);
-  v5p<<"1 1 3 1 1 0 0 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(const auto& p:old.walkers) v5p<<' '<<p.x<<' '<<p.z; for(int i=0;i<4;i++) v5p<<" 1";
+  v5p<<"1 1 3 1 1 0 0 0 0 0 0 0"; DistrictWorld old; old.enter(15); for(int i=0;i<4;i++) v5p<<' '<<old.walkers[static_cast<std::size_t>(i)].x<<' '<<old.walkers[static_cast<std::size_t>(i)].z; for(int i=0;i<4;i++) v5p<<" 1";
   const auto v5="RTWORLD 5 "+std::to_string(mealHash(v5p.str()))+"\n"+v5p.str();
   DistrictWorld migrated; require(loadWorld(v5,migrated),"a v5 world record still loads");
   require(migrated.area==AreaId::Canal && migrated.visits[9]==0 && (migrated.visited&512u)==0,"v5 migration leaves Quinsigamond Lake unvisited");
-  require(saveWorld(migrated).rfind("RTWORLD 6 ",0)==0,"a v5-migrated world re-saves as version 6");
+  require(saveWorld(migrated).rfind("RTWORLD 7 ",0)==0,"a v5-migrated world re-saves as version 7");
  }
  const auto saved=saveWorld(w); DistrictWorld restored; require(loadWorld(saved,restored) && saveWorld(restored)==saved,"area positions visits roundtrip"); cache(restored);
  const auto worldBefore=saveWorld(restored); restored.unload(); for(const auto& slot:restored.details) require(slot.chunk== -1 && slot.count==0,"detail payload actually evicted"); require(saveWorld(restored)==worldBefore,"eviction never deletes persistent records"); restored.refresh(15); cache(restored);
@@ -251,7 +251,7 @@ int main() {
  rejects(""); rejects(std::string(1025,'x')); rejects("RTWORLD 7 0\n0");
  for(const char* p:{"2 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","0 1 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 5 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 -1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 100001 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 8 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 4 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 nan 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 trailing","1 0 1 1 0 0 0"}) rejects(record(p));
  for(std::size_t i=0;i<saved.size();i++) { auto bad=saved; bad[i]=bad[i]=='8'?'7':'8'; rejects(bad); }
- auto future=saved; future[8]='7'; rejects(future);
+ auto future=saved; future[8]='8'; rejects(future);
  Session fresh; require(!fresh.beginExploration(15),"opening cannot be bypassed"); fresh.opening=MarketOpening::afterOrder(); require(!fresh.beginExploration(15),"live fight cannot be bypassed");
  Session s=ready(); s.story=completed(); s.cat.relationships[1].trust=65; s.cat.customerShared=true; require(s.cat.adopt(1,s.story)==CatResult::Adopted,"adoption fixture"); s.meal.diners[2].tray[1]=1; s.weather.phase=WeatherPhase::Rain; s.weather.wetness=777;
  s.story.talk(); require(!s.beginExploration(15),"cannot drop active customer dialogue"); s.story.close(); s.cat.menuOpen=true; require(!s.beginExploration(15),"cannot drop active cat menu"); s.cat.close();
@@ -403,8 +403,8 @@ int main() {
    w.area=AreaId::TechnocopiaLobby; w.refresh(1);
    w.walkers[0]={0.f,0.f};
    require(w.gateDestination(0)==AreaId::Count && w.gatePrompt(0).empty(),"the lobby has no gate prompt");
-   // player>=4 is never a gate.
-   require(w.gateDestination(4)==AreaId::Count && w.gatePrompt(4).empty() && w.gateLine(4).empty(),"player 4 is never at a gate");
+   // player>=12 is never a gate.
+   require(w.gateDestination(12)==AreaId::Count && w.gatePrompt(12).empty() && w.gateLine(12).empty(),"player 12 is never at a gate");
    // areaArrivalLine: one line per area, and the Miss Ramen door flips Southbridge.
    require(areaArrivalLine(AreaId::Market,false)=="Square / RAMEN COUNTER: return to restaurant.","the Market arrival line names the counter");
    require(areaArrivalLine(AreaId::Canal,false).find("BURIED canal")!=std::string::npos,"the Canal arrival line names the buried canal");

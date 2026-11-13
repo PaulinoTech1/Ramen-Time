@@ -21,7 +21,7 @@
 #include "gameplay/arena.h"
 #include "gameplay/checkpoint.h"
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static double percentile(std::vector<double> v,double f) {
   if(v.empty()) return 0;
   std::sort(v.begin(),v.end());

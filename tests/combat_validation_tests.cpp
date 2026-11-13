@@ -33,7 +33,7 @@ static int cluckHit(const BuildModifiers& build) {
  a.build[0]=build;
  a.boss.state=BossState::Execute; a.boss.attack=BossAttack::Cluck;
  a.boss.timer=1; a.boss.elapsed=0; a.boss.hitMask=0; a.boss.impact=true;
- std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
+ std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
  a.step(in);
  return 100-a.players[0].health;
 }
@@ -45,7 +45,7 @@ static int screamStun(const BuildModifiers& build) {
  a.build[0]=build;
  a.boss.state=BossState::Execute; a.boss.attack=BossAttack::Scream;
  a.boss.timer=1; a.boss.elapsed=0; a.boss.hitMask=0; a.boss.impact=true;
- std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
+ std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
  a.step(in);
  return a.players[0].stunTicks;
 }
@@ -56,7 +56,7 @@ static int throwChargedEgg(const BuildModifiers& build) {
  a.players[0].x=0; a.players[0].z=0; a.players[0].inventory=12;
  a.boss.x=0; a.boss.z=-2; a.boss.height=0;
  a.build[0]=build;
- std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
+ std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
  in[0].charge=true; in[0].aimX=0; in[0].aimZ=-1;
  for(int t=0;t<70;t++) a.step(in);
  in[0].charge=false; in[0].fire=true; in[0].aimX=0; in[0].aimZ=-1;
@@ -139,7 +139,7 @@ int main() {
   a.build[0]=computePlayerBuild(lvl,withTechs({"broth_emulsification"}));
   a.boss.state=BossState::Execute; a.boss.attack=BossAttack::Cluck;
   a.boss.timer=1; a.boss.elapsed=0; a.boss.hitMask=0; a.boss.impact=true;
-  std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
   in[0].charge=true; // charging when the hit lands
   a.step(in);
   require(a.players[0].health==100-30,"the charge shield reduces Cluck to 30 while charging (41 * 75%)");
@@ -157,7 +157,7 @@ int main() {
   a.build[0]=computePlayerBuild(lvl,startingLoadout());
   a.boss.state=BossState::Execute; a.boss.attack=BossAttack::Cluck;
   a.boss.timer=1; a.boss.elapsed=0; a.boss.hitMask=0; a.boss.impact=true;
-  std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
   in[0].charge=true;
   a.step(in);
   require(a.players[0].health==100-41,"charging without Broth Emulsification gives no shield");
@@ -169,7 +169,7 @@ int main() {
   a.build[0]=computePlayerBuild(lvl,withIngs({"black_garlic_mayu"}));
   // This fixture tests mark expiry, independently of flight-height changes.
   a.boss.state=BossState::Recovery; a.boss.timer=1000; a.boss.height=0;
-  std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
   // First charged hit: 10 damage + sets the mark.
   a.eggs[0]={0.f,-2.f,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f; a.eggs[0].fullCharge=true;
   a.step(in);
@@ -197,7 +197,7 @@ int main() {
   Arena a{true}; a.setPresence(1); a.targetHealth=600; a.phaseMaxHealth=600;
   a.players[0].connected=true; a.players[0].present=true;
   a.build[0]=computePlayerBuild(lvl,withIngs({"chili_oil"}));
-  std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
   a.eggs[0]={0.f,-2.f,0.f,0.f,0.f,0,true,10}; a.eggs[0].targetHeight=.65f; a.eggs[0].travelTime=1.f;
   a.step(in);
   require(a.targetHealth==590 && a.burnTicks>0,"the chili hit deals 10 and starts the burn");

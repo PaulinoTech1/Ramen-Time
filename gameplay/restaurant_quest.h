@@ -44,7 +44,7 @@ struct RestaurantModal {
  int pendingOverall{-1}; // bowl just cooked, awaiting the Enter decision
  int deferredAt{-1}; // visit the player deferred on; not re-offered until the next visit
  bool openCooking{false}; // the player chose to cook; the caller opens the cooking modal
- std::array<bool,4> confirmHeld{}, navHeld{};
+ std::array<bool,12> confirmHeld{}, navHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  bool open() const { return stage!=RestaurantStage::Closed; }
  void begin(RestaurantStage s) { stage=s; selection=0; option=-1; openCooking=false; requireRelease(); }
@@ -54,9 +54,9 @@ struct RestaurantModal {
  // entry (marks step 2 + solid flag); Branch resolves to the chosen
  // option (Resolved) or stays on a disabled Recovery. The caller records
  // the choice via storyChoose. "Not now" defers to the next visit.
- RestaurantOutcome step(const std::array<Input,4>& in,unsigned presence,int clock,QuestLog& log) {
+ RestaurantOutcome step(const std::array<Input,12>& in,unsigned presence,int clock,QuestLog& log) {
   bool confirm=false; int nav=0;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    const bool down=connected && (in[i].interact || in[i].fire);
    confirm=confirm || (down && !confirmHeld[i]); confirmHeld[i]=down;

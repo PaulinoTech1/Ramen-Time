@@ -126,9 +126,9 @@ struct SusanoChicken {
   else if(stage<5 && health<=maxHealth/5) beginTransition(5);
  }
  long telemetryTransitions{};
- void step(const std::array<CombatantView,4>& players);
+ void step(const std::array<CombatantView,12>& players);
 };
-inline const AttackDef* susanoSelectAttack(SusanoChicken& w,const std::array<CombatantView,4>& players,int tgt,const AttackDef* last) {
+inline const AttackDef* susanoSelectAttack(SusanoChicken& w,const std::array<CombatantView,12>& players,int tgt,const AttackDef* last) {
  // Weighted, contextual selection from the current stage's four registry
  // attacks; never the immediately previous attack.
  const auto pool=SusanoChicken::stageAttacks(w.stage);
@@ -145,15 +145,15 @@ inline const AttackDef* susanoSelectAttack(SusanoChicken& w,const std::array<Com
  }
  return chosen;
 }
-inline void SusanoChicken::step(const std::array<CombatantView,4>& players) {
+inline void SusanoChicken::step(const std::array<CombatantView,12>& players) {
  impact=false;
  if(state==BossState::Defeated) return;
  if(state==BossState::Transition) {
   if(--timer<=0) { completeTransition(); state=BossState::Approach; timer=approachTicks(stage); }
   return;
  }
- std::array<int,4> alive{}; int count=0;
- for(int i=0;i<4;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
+ std::array<int,12> alive{}; int count=0;
+ for(int i=0;i<12;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
  if(count==0) return;
  if(state==BossState::Approach) {
   // Walk toward the nearest player, faster in later stages.
@@ -204,7 +204,7 @@ inline bool validSusanoChicken(const SusanoChicken& w) {
  if(!std::isfinite(w.x) || !std::isfinite(w.z) || std::abs(w.x)>7.f || std::abs(w.z)>3.8f) return false;
  if(w.stage<1 || w.stage>5) return false;
  if(w.transitionTo<0 || w.transitionTo>5) return false;
- if(w.timer<0 || w.elapsed<0 || w.target<0 || w.target>3) return false;
+ if(w.timer<0 || w.elapsed<0 || w.target<0 || w.target>11) return false;
  if(w.attack!=nullptr) {
   if(std::string(w.attack->ownerBossId)!="susano_chicken" || w.attack->phase!=w.stage) return false;
  }

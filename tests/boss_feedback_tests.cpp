@@ -5,7 +5,7 @@
 namespace {
 int checks{};
 void require(bool ok,const char* why) { ++checks; if(!ok) { std::cerr<<"FAIL: "<<why<<'\n'; std::exit(1); } }
-std::array<ramen::Input,4> idle() { std::array<ramen::Input,4> in{}; for(auto& i:in) i.connected=true; return in; }
+std::array<ramen::Input,12> idle() { std::array<ramen::Input,12> in{}; for(auto& i:in) i.connected=true; return in; }
 }
 int main() {
  using namespace ramen;
@@ -45,7 +45,7 @@ int main() {
  }
  {
   GoldenChicken b; b.enterPhoenix(); b.enraged=true;
-  std::array<CombatantView,4> views{}; views[0]={0,2,true};
+  std::array<CombatantView,12> views{}; views[0]={0,2,true};
   b.startTelegraph(BossAttack::Scream,views,0);
   int pulses=0;
   for(int t=0;t<100;t++) { b.step(views); if(b.impact && b.attack==BossAttack::Scream) ++pulses; }

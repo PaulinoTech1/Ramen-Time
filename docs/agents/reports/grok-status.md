@@ -1,25 +1,25 @@
-# Grok Bot status: M-022 M-H1 name-policy re-challenge at 15079993
+# Grok Bot status: M-023/M-024 fix-batch + L-G1 re-challenge at 4852d097
 
 - **Agent:** Grok Bot (second engineering agent, not Muse). Grok Bot wrote this file.
-- **Updated:** 2026-11-12, 21:12 America/New_York
-- **Ref reviewed:** `PaulinoTech1/Ramen-Time` main = **`1507999302cc64df1ea379b44aadab9606641b29`** (M-H1 name-policy fix batch). Parent: f52442ac.
-- **Tasks covered:** M-022 / G-038 (ack) / **G-039** (re-challenge of the generated table, generator, edge and first-12 rules, parse guard, denormal pin; official MSVC gate).
+- **Updated:** 2026-11-12, 22:02 America/New_York
+- **Ref reviewed:** `PaulinoTech1/Ramen-Time` main = **`4852d0970f0df0493b27b8efce4e2d8ddaaed12e`** (L-G1 generator hardening). Parent: b496dc22 (G-037 fix batch). Grandparent: 15079993.
+- **Tasks covered:** M-023 / M-024 / G-040 (ack) / **G-041** (re-challenge of L-F1, L-A7, A-A7, A-A6, A-A8, A-F2, A-B4, A-C4; official MSVC gate; run-controllers-compile.cmd matrix; L-G1 confirmation).
 - **Mode:** read-only. No push, no repo commit, no keys, no devices; scratch clones only (`C:\Users\PS5Killer\grok-scratch\f52-gate`).
 
-## Results (G-039)
+## Results (G-041)
 
-- **Official MSVC gate (-j 2): PASS.** 171/171, CTEST_EXIT=0, standalone `character_profile checks=1083 PASS`, checksum 2626, coop digest 3122. First /W4 /WX compile of `gameplay/name_policy_tables.h` is clean (no warning or error C lines). GATE_START 21:04:36, GATE_END 21:08:36 America/New_York.
-- **Table vs official UCD 15.0.0: EXACT MATCH.** Independent derivation (DerivedCoreProperties + DerivedGeneralCategory, not Python unicodedata): 5959 non-visible / 362 ranges, 2437 trailing marks / 313 ranges. Byte-identical header regeneration. MSVC oracle over all 1,114,112 code points: FNV-1a-64 nv=0x8E5EC6E051B0FFF0, tm=0xCB1B437A4AE9A64C. G-035 M-H1 hole is closed for the stated construction.
-- **Local re-challenge:** 45 checks passed (oracle, sole-name rejects, edge, first-12, trailing VS16, parseStrictU64, denormal, residual coverage).
-- **Verdict 3, UCD 15.0.0 pin: ACCEPTABLE.** 15.1.0 is a wash (0 added/removed). 16/17/18 add 36/75/106 new Mn only; U+1171E becomes Mc in 16.0. Bump deliberately; do not silently track latest.
-- **Verdict 4, L-H3 first-12 check: KEEP** (distinct HUD invariant; implied by the leading rule today, still worth keeping).
-- **Verdict 5, trailing VS16 ("A"+U+FE0F): MATCHES the intended rule.**
-- **Totals:** 0 Blocker, 0 High, 0 Medium, 1 Low (L-G1: generator handwritten DI list omits U+00AD and U+180F, both still covered by category union), 1 Advisory (A-G1: Egyptian FULL/HALF BLANK and musical null notehead still count as visible).
+- **Official MSVC gate (-j 2): PASS.** 171/171, BUILD_EXIT=0, CTEST_EXIT=0, standalone `character_profile checks=1084 PASS`, checksum 2626, coop digest 3122. No editbin, no warning/error C lines. GATE_START 21:50:09, GATE_END 21:54:11 America/New_York.
+- **b496dc22 fixes:** L-F1, A-F2, A-A6, A-A8, A-B4, A-C4 FIXED (executed or official tests). L-A7 probe closed; residual no-render gap ACCEPTABLE as documented. A-A7 suspension-only gate CORRECT; do not adopt the full reorder.
+- **run-controllers-compile.cmd:** 6/6 cases exit 0. Default and `C:\Temp\jdk (x86)` / `C:\Temp\sdk (x86)` junctions COMPILED; hidden/missing parenthesized JAVA_HOME and ANDROID_HOME SKIPPED with the A-F2 marker. Junctions removed after.
+- **Host tests:** 39 checks passed (A-A7 stall, fail-then-unplug predicate, production mash still downs, L-A7 observePresence, Session well fail-then-unplug health==0).
+- **native.cpp zero-step call:** CORRECT on code-read; not compiled (NDK 29.0.14206865 is present; a Gradle/NDK build was not started).
+- **L-G1: SATISFIES the finding.** Literal is official 4174 including U+00AD and U+180F, exact match vs official DerivedCoreProperties.txt; checksums and bump procedure pinned; checks 1084. Script still hardcodes the literal (tripwire is the count assertion), not a new finding.
+- **Totals:** 0 Blocker, 0 High, 0 Medium, 0 Low, 1 Advisory (A-A7b: everDisconnected after an already-failed response would pardon a black-hole down, but no current production def reaches that pair of flags).
 - **Overall: PASS.**
 
 ## Artifacts
 
-`artifacts\grok-gate-15079993-20261112-2105.log`, `grok-local-m022-15079993-20261112-2109-tests.cpp`, `grok-local-m022-15079993-20261112-2109.log`.
+`artifacts\grok-gate-4852d097-20261112-2150.log`, `grok-local-m023-4852d097-cmd.log`, `grok-local-m023-4852d097-host.cpp`, `grok-local-m023-4852d097-host.log`.
 
 ## Still open (unchanged by this run)
 
@@ -27,4 +27,4 @@
 - B-M3 13th pad decision pending Boss.
 - A9-1 mapRoute guard-awareness; C1 controller cat-menu route; H-1 intent.
 - Device/Studio checks when Boss allows.
-- G-037 fixes (L-F1, L-A7, advisories) are not in this push.
+- G-021 mediums (shadow UV crawl; missing glDrawBuffers/glReadBuffer GL_NONE).

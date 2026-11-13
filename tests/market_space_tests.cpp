@@ -7,7 +7,7 @@ namespace {
 int checks{};
 void require(bool ok,const char* why) { ++checks; if(!ok) { std::cerr<<"market-space FAIL: "<<why<<'\n'; std::exit(1); } }
 using namespace ramen;
-std::array<Input,4> idle() { std::array<Input,4> in{}; for(auto& i:in) i.connected=true; return in; }
+std::array<Input,12> idle() { std::array<Input,12> in{}; for(auto& i:in) i.connected=true; return in; }
 }
 int main() {
  for(float aspect:{16.f/9.f,2243.f/1080.f,21.f/9.f}) {
@@ -53,7 +53,8 @@ int main() {
   MarketOpening old=MarketOpening::newGame(); old.stage=OpeningStage::InsideMarket; old.walkers[0]={6.f,2.5f};
   auto version2=[](const MarketOpening& state) {
    auto current=saveOpeningState(state);auto payload=current.substr(current.find('\n')+1);
-   payload.resize(payload.rfind(' ')); // RTOPEN 2 predates the arrival-page field.
+   // RTOPEN 2 predates the arrival-page field AND the 12-player expansion: keep 9 scalars + 4 walkers (17 tokens).
+   int kept=0;for(std::size_t i=0;i<payload.size();i++) if(payload[i]==' ' && ++kept==17) { payload.resize(i+1); break; }
    return "RTOPEN 2 "+std::to_string(openingHash(payload))+"\n"+payload;
   };
   std::string legacy=version2(old); MarketOpening restored;
@@ -62,10 +63,10 @@ int main() {
   require(!loadOpeningState(legacy,restored),"new side coordinates cannot masquerade as a legacy opening");
  }
  {
-  GoldenChicken boss; std::array<CombatantView,4> party{};
+  GoldenChicken boss; std::array<CombatantView,12> party{};
   for(int i=0;i<4;i++) party[i]={-9.f+6.f*float(i),2.f,true};
   boss.startTelegraph(BossAttack::Scramble,party,0);
-  for(const auto& p:party) { bool marked=false; for(int m=0;m<4;m++) marked=marked || GoldenChicken::distance2(p.x,p.z,boss.mark2X[m],boss.mark2Z[m])<.001f; require(marked,"party-aware attack warns every player at their own position"); }
+  for(const auto& p:party) { if(!p.active) continue; bool marked=false; for(int m=0;m<4;m++) marked=marked || GoldenChicken::distance2(p.x,p.z,boss.mark2X[m],boss.mark2Z[m])<.001f; require(marked,"party-aware attack warns every player at their own position"); }
   boss.startTelegraph(BossAttack::Electric,party,0);
   while(boss.state==BossState::Telegraph) boss.step(party);
   int active=0; for(const auto& egg:boss.volley) if(egg.active) ++active;

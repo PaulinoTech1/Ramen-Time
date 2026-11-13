@@ -54,15 +54,15 @@ struct UnionStation {
    default: return "the Grand Hall, stained glass and marble, the most beautiful building in Massachusetts";
   }
  }
- bool nearStation(const std::array<WorldWalker,4>& walkers,unsigned player) const {
-  if(player>=4) return false;
+ bool nearStation(const std::array<WorldWalker,12>& walkers,unsigned player) const {
+  if(player>=12) return false;
   const float dx=walkers[player].x-x,dz=walkers[player].z-z;
   return dx*dx+dz*dz<=4.f;
  }
  // Begin an examine. The step is the interaction count this visit, capped
  // at the final step. Returns false if an interaction is already active.
  bool interact(int player,int visit,unsigned presence) {
-  if(active || player<0 || player>=4) return false;
+  if(active || player<0 || player>=12) return false;
   if(visit!=lastVisit) { lastVisit=visit; interactionsThisVisit=0; }
   active=true; activePlayer=player;
   step=std::min(interactionsThisVisit,stepCount()-1);
@@ -98,7 +98,7 @@ inline bool validUnionStation(const UnionStation& m) {
  if(!std::isfinite(m.x) || !std::isfinite(m.z) || std::abs(m.x)>7.f || std::abs(m.z)>3.8f) return false;
  if(m.interactionsThisVisit<0 || m.interactionsThisVisit>100000 || m.totalInteractions<0 || m.totalInteractions>100000) return false;
  if(m.lastVisit<-1 || m.lastVisit>100000) return false;
- if(m.activePlayer<-1 || m.activePlayer>3) return false;
+ if(m.activePlayer<-1 || m.activePlayer>11) return false;
  if(m.step<0 || m.step>=UnionStation::stepCount() || m.dialogueTicks<0) return false;
  return true;
 }

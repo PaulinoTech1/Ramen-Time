@@ -210,9 +210,9 @@ struct TruffleTyrant {
   }
   return 0;
  }
- void step(const std::array<CombatantView,4>& players);
+ void step(const std::array<CombatantView,12>& players);
 };
-inline TruffleAttack truffleSelectAttack(TruffleTyrant& w,const std::array<CombatantView,4>& players,int tgt,TruffleAttack last) {
+inline TruffleAttack truffleSelectAttack(TruffleTyrant& w,const std::array<CombatantView,12>& players,int tgt,TruffleAttack last) {
  // Weighted, contextual selection; never the immediately previous attack.
  struct Choice { TruffleAttack attack; int weight; };
  Choice pool[3]; int n=0;
@@ -232,11 +232,11 @@ inline TruffleAttack truffleSelectAttack(TruffleTyrant& w,const std::array<Comba
  }
  return chosen;
 }
-inline void TruffleTyrant::step(const std::array<CombatantView,4>& players) {
+inline void TruffleTyrant::step(const std::array<CombatantView,12>& players) {
  impact=false;
  if(state==BossState::Defeated) return;
- std::array<int,4> alive{}; int count=0;
- for(int i=0;i<4;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
+ std::array<int,12> alive{}; int count=0;
+ for(int i=0;i<12;i++) if(players[static_cast<std::size_t>(i)].active) alive[static_cast<std::size_t>(count++)]=i;
  if(count==0) return;
  if(state==BossState::Approach) {
   // Lighter on his feet than the other pigs: walks toward the nearest player.

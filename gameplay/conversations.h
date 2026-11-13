@@ -57,11 +57,11 @@ struct NpcChats {
  Narrative turn;
  int speaker{-1},initiator{-1},variant{};
  const char* cookOverride{nullptr}; // NPC-memory line for the Steam Lantern cook, set by Session when memory selects one; null means use the rotating line
- std::array<bool,4> talkHeld{};
+ std::array<bool,12> talkHeld{};
  bool active() const { return turn.active; }
  void close() { turn.close(); talkHeld.fill(true); cookOverride=nullptr; }
  static bool within(const DistrictWorld& w,unsigned player,float x,float z) {
-  if(player>=4) return false; const auto& p=w.walkers[player]; const float dx=p.x-x,dz=p.z-z; return dx*dx+dz*dz<=1.44f;
+  if(player>=12) return false; const auto& p=w.walkers[player]; const float dx=p.x-x,dz=p.z-z; return dx*dx+dz*dz<=1.44f;
  }
  int nearby(const DistrictWorld& w,unsigned player,bool romanceMet) const {
   if(!w.exploring) return -1;
@@ -76,17 +76,17 @@ struct NpcChats {
   return -1;
  }
  bool open(int id,int player) {
-  if(active() || id<0 || id>=6 || player<0 || player>=4) return false;
+  if(active() || id<0 || id>=6 || player<0 || player>=12) return false;
   speaker=id; initiator=player; const auto i=static_cast<std::size_t>(id);
   variant=talks[i]%3; talks[i]=std::min(100000,talks[i]+1); heard[i]|=1u<<static_cast<unsigned>(player);
   turn=Narrative{}; turn.emit(StoryEvent::CounterVisit); turn.talk(); return true;
  }
  bool request(const DistrictWorld& w,unsigned presence,bool romanceMet,bool alreadyRead) {
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { const int id=nearby(w,i,romanceMet); if(id>=0 && (id!=5 || alreadyRead)) return open(id,static_cast<int>(i)); }
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { const int id=nearby(w,i,romanceMet); if(id>=0 && (id!=5 || alreadyRead)) return open(id,static_cast<int>(i)); }
   return false;
  }
- bool route(const std::array<Input,4>& in,unsigned presence,const DistrictWorld& w,bool romanceMet,bool alreadyRead) {
-  for(unsigned i=0;i<4;i++) {
+ bool route(const std::array<Input,12>& in,unsigned presence,const DistrictWorld& w,bool romanceMet,bool alreadyRead) {
+  for(unsigned i=0;i<12;i++) {
    const bool valid=(presence&(1u<<i)) && in[i].connected && !in[i].cancel;
    const int id=valid?nearby(w,i,romanceMet):-1;
    // Square keeps the couple's existing story; Circle/NPC CHAT adds their ambient conversation.
@@ -96,7 +96,7 @@ struct NpcChats {
   }
   return false;
  }
- void step(const std::array<Input,4>& in,unsigned presence) {
+ void step(const std::array<Input,12>& in,unsigned presence) {
   auto neutral=in; for(auto& p:neutral) { p.z=0; p.collect=false; } // one-page acknowledgement; no hidden choices
   turn.step(neutral,presence);
  }
@@ -117,7 +117,7 @@ inline int chatCueMs(const NpcChats& c) {
 // district text names who is actually there instead of a generic crowd.
 inline std::string nearbyProfiles(const NpcChats& c,const DistrictWorld& w,unsigned presence,bool romanceMet,bool alreadyRead) {
  std::string out; bool seen[6]{};
- for(unsigned i=0;i<4;i++) {
+ for(unsigned i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue;
   const int id=c.nearby(w,i,romanceMet);
   if(id<0 || id>=6 || seen[id] || (id==5 && !alreadyRead)) continue;
@@ -144,7 +144,7 @@ inline bool loadChats(const std::string& text,NpcChats& destination) {
  if(!(h>>magic>>version>>hash) || magic!="RTCHAT" || version!=1) return false; h>>std::ws; if(!h.eof()) return false;
  const auto p=text.substr(nl+1); if(mealHash(p)!=hash) return false;
  std::istringstream s(p); s.imbue(std::locale::classic()); NpcChats c;
- for(int i=0;i<6;i++) { auto& count=c.talks[static_cast<std::size_t>(i)]; auto& mask=c.heard[static_cast<std::size_t>(i)]; if(!(s>>count>>mask) || count<0 || count>100000 || (mask&~15u) || ((count==0)!=(mask==0))) return false; int voices=0; for(unsigned bit=0;bit<4;bit++) voices+=(mask&(1u<<bit))?1:0; if(voices>count) return false; }
+ for(int i=0;i<6;i++) { auto& count=c.talks[static_cast<std::size_t>(i)]; auto& mask=c.heard[static_cast<std::size_t>(i)]; if(!(s>>count>>mask) || count<0 || count>100000 || (mask&~4095u) || ((count==0)!=(mask==0))) return false; int voices=0; for(unsigned bit=0;bit<12;bit++) voices+=(mask&(1u<<bit))?1:0; if(voices>count) return false; }
  s>>std::ws; if(!s.eof()) return false; c.close(); destination=c; return true;
 }
 }

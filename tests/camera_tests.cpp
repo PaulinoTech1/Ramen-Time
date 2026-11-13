@@ -10,7 +10,7 @@ bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
 bool gameplayFrame(const CameraFrame& f) {
  return near(f.panX,0) && near(f.panZ,0) && near(f.tiltY,0.8f) && near(f.tiltZ,0.55f) && near(f.offsetY,-1.6f) && near(f.zoom,1);
 }
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 } // namespace
 int main() {

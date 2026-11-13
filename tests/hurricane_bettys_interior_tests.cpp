@@ -30,12 +30,12 @@ int main() {
  for(int c=0;c<bettys->fictionalChangeCount;c++) if(std::string(bettys->fictionalChanges[c]).find("interior")!=std::string::npos) interiorListed=true;
  require(interiorListed,"the registry lists the interior among the fictional changes");
  // nearBettys: radius 2 around the storefront, players 0-3 only.
- std::array<WorldWalker,4> walkers{};
+ std::array<WorldWalker,12> walkers{};
  walkers[0]={5.f,-2.f}; require(m.nearBettys(walkers,0),"standing at the storefront is near it");
  walkers[0]={3.f,-2.f}; require(m.nearBettys(walkers,0),"two units west is still near it");
  walkers[0]={2.9f,-2.f}; require(!m.nearBettys(walkers,0),"past two units is not near it");
  walkers[0]={-5.f,-2.f}; require(!m.nearBettys(walkers,0),"Miss Ramen's side is not near Betty's");
- require(!m.nearBettys(walkers,4),"player 4 does not exist");
+ require(!m.nearBettys(walkers,12),"player 12 does not exist");
  // The interior sequence walks the beats in order across a visit.
  require(m.interact(0,1,1),"the first interior press starts");
  require(m.step==0 && m.interactionsThisVisit==1 && m.totalInteractions==1,"the first press is beat 0");
@@ -70,7 +70,7 @@ int main() {
  HurricaneBettysInterior bad=m; bad.x=99.f; require(!validHurricaneBettysInterior(bad),"an out-of-bounds storefront position is rejected");
  bad=m; bad.interactionsThisVisit=-1; require(!validHurricaneBettysInterior(bad),"a negative interaction count is rejected");
  bad=m; bad.step=5; require(!validHurricaneBettysInterior(bad),"a step past the sequence is rejected");
- bad=m; bad.activePlayer=4; require(!validHurricaneBettysInterior(bad),"an impossible active player is rejected");
+ bad=m; bad.activePlayer=12; require(!validHurricaneBettysInterior(bad),"an impossible active player is rejected");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveHurricaneBettysInterior(m);
  require(saved.rfind("RTBETTIN 1 ",0)==0,"the record carries the RTBETTIN 1 magic");

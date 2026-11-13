@@ -9,7 +9,7 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 static void runTo(QteSequence& q,QteState want,unsigned presence=1) {
  for(int i=0;i<400 && q.state!=want;i++) q.step(idle(),presence);

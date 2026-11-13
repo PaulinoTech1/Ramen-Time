@@ -33,13 +33,13 @@ int main() {
  require(art->interaction==ArtInteraction::Inspect,"the wall interaction is Inspect");
  require(contains(art->realLocation,"158 Southbridge"),"the registry address is 158 Southbridge Street");
  // nearWall: radius 2 around the wall, players 0-3 only.
- std::array<WorldWalker,4> walkers{};
+ std::array<WorldWalker,12> walkers{};
  walkers[0]={0.f,-2.f}; require(m.nearWall(walkers,0),"standing at the wall is near it");
  walkers[0]={2.f,-2.f}; require(m.nearWall(walkers,0),"two units east is still near it");
  walkers[0]={2.1f,-2.f}; require(!m.nearWall(walkers,0),"past two units is not near it");
  walkers[0]={5.f,-2.f}; require(!m.nearWall(walkers,0),"Hurricane Betty's side is not near the wall");
  walkers[0]={-5.f,-2.f}; require(!m.nearWall(walkers,0),"Miss Ramen side is not near the wall");
- require(!m.nearWall(walkers,4),"player 4 does not exist");
+ require(!m.nearWall(walkers,12),"player 12 does not exist");
  // The wall sequence walks the beats in order across a visit.
  require(m.interact(0,1,1),"the first wall press starts");
  require(m.step==0 && m.interactionsThisVisit==1 && m.totalInteractions==1,"the first press is beat 0");
@@ -73,7 +73,7 @@ int main() {
  TotalityWall bad=m; bad.x=99.f; require(!validTotalityWall(bad),"an out-of-bounds wall position is rejected");
  bad=m; bad.interactionsThisVisit=-1; require(!validTotalityWall(bad),"a negative interaction count is rejected");
  bad=m; bad.step=5; require(!validTotalityWall(bad),"a step past the sequence is rejected");
- bad=m; bad.activePlayer=4; require(!validTotalityWall(bad),"an impossible active player is rejected");
+ bad=m; bad.activePlayer=12; require(!validTotalityWall(bad),"an impossible active player is rejected");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveTotalityWall(m);
  require(saved.rfind("RTTOTALITY 1 ",0)==0,"the record carries the RTTOTALITY 1 magic");

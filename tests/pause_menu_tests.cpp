@@ -39,7 +39,7 @@ int main() {
  }
  // --- The Character sheet: four players, levels, attributes, bowl, techniques ---
  {
-  std::array<CharacterLevel,4> levels{}; std::array<PlayerLoadout,4> loadouts{}; std::array<TechniqueMastery,4> mastery{};
+  std::array<CharacterLevel,12> levels{}; std::array<PlayerLoadout,12> loadouts{}; std::array<TechniqueMastery,12> mastery{};
   levels[0].level=5; levels[0].xp=450; levels[0].attributes[1]=3; // Strength 3 (3 of 4 points spent, 1 unspent)
   loadouts[0].bowl=3; // Forged Iron (index 3)
   loadouts[0].techniques[0]=0; // Mise en Place

@@ -155,17 +155,17 @@ struct Cooking {
  // Choices, recorded as each stage is left: the cursor is shared across
  // stages, so the finished bowl reads these, never the live cursor.
  int chosenBroth{-1},chosenNoodle{-1},chosenTare{-1};
- std::array<bool,4> confirmHeld{},navHeld{},xHeld{};
+ std::array<bool,12> confirmHeld{},navHeld{},xHeld{};
  // Persistent state (RTCOOK 1). The modal itself is never saved.
  bool firstBowlDone{};
  int firstCookedMask{}; // one bit per broth foundation in kCookingBrothIds order
  int bowlsCooked{};
  int bestScore{-1};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); xHeld.fill(true); }
- void openCooking(const std::array<PlayerLoadout,4>& loadouts,unsigned presence,int opener=-1) {
+ void openCooking(const std::array<PlayerLoadout,12>& loadouts,unsigned presence,int opener=-1) {
   brothOptions.clear(); tareOptions.clear(); oilOptions.clear(); toppingOptions.clear();
   auto owns=[&](int idx) {
-   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && (loadouts[i].ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0) return true;
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && (loadouts[i].ownedIngredients&(1u<<static_cast<unsigned>(idx)))!=0) return true;
    return false;
   };
   houseLesson=false;
@@ -190,8 +190,8 @@ struct Cooking {
   // slot when the opener is not in the party (defensive; the counter
   // only fires Cook from a present player).
   headCook=-1;
-  if(opener>=0 && opener<4 && (presence&(1u<<static_cast<unsigned>(opener)))!=0) headCook=opener;
-  else for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { headCook=static_cast<int>(i); break; }
+  if(opener>=0 && opener<12 && (presence&(1u<<static_cast<unsigned>(opener)))!=0) headCook=opener;
+  else for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { headCook=static_cast<int>(i); break; }
   stage=CookingStage::Broth; cursor=0; oilCursor=0; textureTarget=1;
   temperature=80; doneness=0; scorch=0; peakScorch=0; inBandTicks=0; heatTicks=0; heatParity=0;
   notice=0; completedBroth=-1; completedTare=-1; completedWasHouseLesson=false; evaluation=BowlEvaluation{};
@@ -241,7 +241,7 @@ struct Cooking {
  // players pressing at once never fight over one cursor; the head cook's
  // edge is the only advance in a tick. If the head cook disconnects, the
  // role passes to the lowest present, connected player (notice 3).
- CookingOutcome step(const std::array<Input,4>& in,unsigned presence) {
+ CookingOutcome step(const std::array<Input,12>& in,unsigned presence) {
   if(!open) return CookingOutcome::None;
   // Phase 2 explicit handoff: the head cook drives selection. If the head
   // cook is gone (left the party or disconnected), the role passes to the
@@ -250,15 +250,15 @@ struct Cooking {
   // Nobody present and connected means the modal waits; reconnecting
   // resumes it. There is no softlock here: the role is recomputed every
   // tick from presence + connected, never from a stale assignment.
-  const bool headActive=headCook>=0 && headCook<4 && (presence&(1u<<static_cast<unsigned>(headCook)))!=0 && in[static_cast<std::size_t>(headCook)].connected;
+  const bool headActive=headCook>=0 && headCook<12 && (presence&(1u<<static_cast<unsigned>(headCook)))!=0 && in[static_cast<std::size_t>(headCook)].connected;
   if(!headActive) {
-   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected) {
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected) {
     if(static_cast<int>(i)!=headCook) { headCook=static_cast<int>(i); notice=3; }
     break;
    }
   }
   bool heating=false;
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && (in[i].interact || in[i].fire)) heating=true;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && (in[i].interact || in[i].fire)) heating=true;
   const auto stageBeforeHeat=stage;
   if(stage==CookingStage::Heat) heatTick(heating);
   if(stageBeforeHeat==CookingStage::Heat && stage!=CookingStage::Heat) {
@@ -267,7 +267,7 @@ struct Cooking {
    // release first, like openCooking does.
    confirmHeld.fill(true);
   }
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    if(active && in[i].dodge) { close(); return CookingOutcome::Closed; }
    const bool down=active && (in[i].interact || in[i].fire), edge=down && !confirmHeld[i];
@@ -351,8 +351,8 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
  if(c.competitionEntry) text+="Competition entry for the Last Bowl.\n";
  if(c.festivalEntry) text+="Festival amateur competition entry.\n";
  if(c.lateNightEntry) text+="A bowl for the chef at 2:13 AM.\n";
- if(c.headCook>=0 && c.headCook<4) text+="Head cook: "+playerLabel(static_cast<unsigned>(c.headCook))+" drives the choices. Everyone present holds Confirm to heat the pot.\n";
- if(c.notice==3 && c.headCook>=0 && c.headCook<4) text+="Handoff: "+playerLabel(static_cast<unsigned>(c.headCook))+" takes over the pot.\n";
+ if(c.headCook>=0 && c.headCook<12) text+="Head cook: "+playerLabel(static_cast<unsigned>(c.headCook))+" drives the choices. Everyone present holds Confirm to heat the pot.\n";
+ if(c.notice==3 && c.headCook>=0 && c.headCook<12) text+="Handoff: "+playerLabel(static_cast<unsigned>(c.headCook))+" takes over the pot.\n";
  auto listLine=[&](const std::vector<int>& options,int cursorIndex,const char* noneLabel=nullptr) {
   std::string out;
   for(std::size_t i=0;i<options.size();i++) {

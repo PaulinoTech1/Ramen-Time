@@ -5,7 +5,7 @@
 namespace {
 long checks=0;
 void require(bool v,const char* why) { ++checks; if(!v) { std::cerr<<"dialogue assertion failed: "<<why<<'\n'; std::exit(1); } }
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 void finish(ramen::NpcChats& c,unsigned slot) { for(int t=0;t<ramen::kCounterMinTicks;t++) c.step(idle(),15); auto in=idle(); in[slot].interact=true; c.step(in,15); require(!c.active(),"another connected player may acknowledge shared dialogue"); }
 void reject(const std::string& text) { ramen::NpcChats c; const auto before=ramen::saveChats(c); require(!ramen::loadChats(text,c) && ramen::saveChats(c)==before,"invalid chat record transactionally rejected"); }
@@ -19,7 +19,7 @@ int main() {
  for(int speaker=0;speaker<6;speaker++) for(int line=0;line<3;line++) { require(chats.open(speaker,line%4),"all authored NPC variants accessible"); const auto text=chatText(chats); require(!text.empty() && text.find(kFortunePrediction)==std::string::npos,"repeatable dialogue never repeats or explains prediction"); if(speaker==0 && chats.variant==2) require(text.find(kCatSafetyNotice)!=std::string::npos,"cook discussion repeats exact safety notice"); finish(chats,3); }
  const auto saved=saveChats(chats); NpcChats restored; require(loadChats(saved,restored) && saveChats(restored)==saved && !restored.active(),"chat counters/recognition restore, modal closes");
  for(std::size_t i=0;i<saved.size();i++) { auto bad=saved; bad[i]=bad[i]=='8'?'7':'8'; reject(bad); }
- reject(""); reject(std::string(513,'x')); reject("RTCHAT 2 0\n0"); auto bad=chats; bad.talks[0]=-1; reject(saveChats(bad)); bad=chats; bad.heard[0]=16; reject(saveChats(bad)); bad=NpcChats{}; bad.talks[0]=1; bad.heard[0]=15; reject(saveChats(bad));
+ reject(""); reject(std::string(513,'x')); reject("RTCHAT 2 0\n0"); auto bad=chats; bad.talks[0]=-1; reject(saveChats(bad)); bad=chats; bad.heard[0]=4096; reject(saveChats(bad)); bad=NpcChats{}; bad.talks[0]=1; bad.heard[0]=15; reject(saveChats(bad));
  // Couple ambient lines do not replace/advance their original six-moment story.
  Session s=ready(); s.world.area=AreaId::Canal; s.world.visited=3; s.world.visits[1]=1; s.world.walkers[2]={-3,2.4f}; s.winter.progress.stage=1; s.winter.progress.events=1; s.winter.progress.flags=kAskedSpecials; s.winter.progress.visits=1; s.winter.moments[0]=1; s.winter.lastCanalVisit=1;
  const auto romance=saveWinter(s.winter),marketCat=saveCat(s.cat),customer=saveNarrative(s.story),food=saveMealState(s.meal),fight=saveArenaState(s.arena);

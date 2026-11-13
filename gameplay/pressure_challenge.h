@@ -36,7 +36,7 @@ struct PressureChallenge {
  int cursor{}; // 0 pressure, 1 duration, 2 power, 3 volume
  int notice{}; // 0 none, 1 success, 2 try again (quality too low)
  int lastQuality{-1};
- std::array<bool,4> confirmHeld{}, navHeld{}, xHeld{};
+ std::array<bool,12> confirmHeld{}, navHeld{}, xHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); xHeld.fill(true); }
  // Open the modal for a fresh attempt: parameters start at the optimal
  // values (the player adjusts from a good baseline), and all held buttons
@@ -81,8 +81,8 @@ struct PressureChallenge {
  // Step the modal. Up/down moves the cursor, left/right adjusts the value,
  // confirm runs the simulation, dodge closes (without granting rewards).
  // Returns true when the challenge succeeded on this step.
- bool step(const std::array<Input,4>& in,unsigned presence) {
-  for(unsigned i=0;i<4;i++) {
+ bool step(const std::array<Input,12>& in,unsigned presence) {
+  for(unsigned i=0;i<12;i++) {
    bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    if(active && in[i].dodge) { open=false; return false; }
    bool down=active && (in[i].interact || in[i].fire), edge=down && !confirmHeld[i];

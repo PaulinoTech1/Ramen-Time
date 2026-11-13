@@ -113,9 +113,9 @@ int main() {
  require(m.allFound() && m.foundMask()==255 && m.totalExamined==16,"all eight plaques are found after one read each");
  // Validation rejects bad state.
  HistoricalEasterEggs bad=m; bad.activeEgg=8; require(!validHistoricalEasterEggs(bad),"an impossible active egg is rejected");
- bad=m; bad.activePlayer=4; require(!validHistoricalEasterEggs(bad),"an impossible active player is rejected");
+ bad=m; bad.activePlayer=12; require(!validHistoricalEasterEggs(bad),"an impossible active player is rejected");
  bad=m; bad.totalExamined=-1; require(!validHistoricalEasterEggs(bad),"a negative examine count is rejected");
- require(!m.interact(0,8,1) && !m.interact(4,0,1) && !m.interact(-1,0,1),"out-of-range reads never start");
+ require(!m.interact(0,8,1) && !m.interact(12,0,1) && !m.interact(-1,0,1),"out-of-range reads never start");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveHistoricalEasterEggs(m);
  require(saved.rfind("RTHISTEGG 1 ",0)==0,"the record carries the RTHISTEGG 1 magic");

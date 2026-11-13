@@ -20,7 +20,7 @@ int main() {
  ramen::ArenaEgg arc; arc.targetHeight=3.1f; arc.travelTime=.5f;
  REQUIRE(std::abs(arc.heightAt(0)-.65f)<.0001f && std::abs(arc.heightAt(.5f)-3.1f)<.0001f);
  REQUIRE(arc.heightAt(2)<0); // Gravity, not permanent upward visual interpolation.
- std::array<ramen::Input,4> input{}; input[0].connected=true;
+ std::array<ramen::Input,12> input{}; input[0].connected=true;
  ramen::Arena low(true); low.setPresence(1); low.boss.height=2.2f;
  low.boss.state=ramen::BossState::Flight; low.boss.timer=10000; low.boss.flightX=low.boss.x; low.boss.flightZ=low.boss.z;
  low.eggs[0]={0,low.boss.z+1,0,-120,0,0,true,10};

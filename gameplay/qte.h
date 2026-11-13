@@ -68,7 +68,7 @@ inline constexpr int kQteMinWindowTicks=39;
 inline constexpr int kQteMaxWindowTicks=120;
 struct QtePrompt {
  QteAction action{QteAction::Dodge};
- int targetPlayer{-1}; // 0-3: one player; -1: every present player (group)
+ int targetPlayer{-1}; // 0-11: one player; -1: every present player (group)
  int windowTicks{60}; // deadline once the prompt is visible
  int holdTicks{0}; // HoldRelease: ticks the hold must be maintained before release
  bool runtimeTarget{}; // the caller sets targetPlayer at trigger time (e.g. Poltriumph's ricochet target)
@@ -92,20 +92,20 @@ struct QteSequence {
  int stateTicks{};
  int ticksInPrompt{}; // deadline clock: only advances while visible and connected
  int suspendTicks{}; // ticks the active prompt has been suspended by disconnect
- std::array<QtePlayerResult,4> results{};
- std::array<QtePrevInput,4> prev{}; // previous-tick levels of every prompt action, per player
- std::array<bool,4> holdArmed{}; // HoldRelease: the hold started after the prompt (no stale hold)
- std::array<int,4> holdTicksHeld{}; // HoldRelease: ticks held so far, per player
- std::array<int,4> mashCounts{}; // Mash: fresh dodge presses so far, per player (reset at each prompt)
+ std::array<QtePlayerResult,12> results{};
+ std::array<QtePrevInput,12> prev{}; // previous-tick levels of every prompt action, per player
+ std::array<bool,12> holdArmed{}; // HoldRelease: the hold started after the prompt (no stale hold)
+ std::array<int,12> holdTicksHeld{}; // HoldRelease: ticks held so far, per player
+ std::array<int,12> mashCounts{}; // Mash: fresh dodge presses so far, per player (reset at each prompt)
  // Fresh dodge presses counted for a player on the active mash prompt.
- int mashCount(int player) const { return player>=0 && player<4?mashCounts[static_cast<std::size_t>(player)]:0; }
+ int mashCount(int player) const { return player>=0 && player<12?mashCounts[static_cast<std::size_t>(player)]:0; }
  bool anyFailure{};
  bool stopOnMiss{}; // Opt-in encounter rule: one miss ends the event; no rescue.
  bool disconnectTimeout{};
  bool finished{};
- std::array<bool,4> everFailed{}; // per-player: failed any prompt in this sequence (a rescue prompt's rescuer is recorded too; the caller decides what it exempts)
- std::array<bool,4> everDisconnected{}; // per-player: disconnected during the ACTIVE prompt (reset at each prompt start). Sticky across a reconnect: the caller must not apply a lethal outcome to such a player (H-2).
- std::array<bool,4> promptTargets{}; // target set of the active prompt, snapshotted when the deadline starts (PromptPreparation to AwaitingInput) and intersected with presence when the prompt resolves. ResultAnimation judges this set, so a player who joins after the deadline started is never failed for a window they never saw (Grok G-028 A-M2), and a player who joins during ResultAnimation is never failed without a prompt (L-1). A player who leaves mid-prompt is removed from the set at leave time and can never re-enter it (Grok G-033 L-A1).
+ std::array<bool,12> everFailed{}; // per-player: failed any prompt in this sequence (a rescue prompt's rescuer is recorded too; the caller decides what it exempts)
+ std::array<bool,12> everDisconnected{}; // per-player: disconnected during the ACTIVE prompt (reset at each prompt start). Sticky across a reconnect: the caller must not apply a lethal outcome to such a player (H-2).
+ std::array<bool,12> promptTargets{}; // target set of the active prompt, snapshotted when the deadline starts (PromptPreparation to AwaitingInput) and intersected with presence when the prompt resolves. ResultAnimation judges this set, so a player who joins after the deadline started is never failed for a window they never saw (Grok G-028 A-M2), and a player who joins during ResultAnimation is never failed without a prompt (L-1). A player who leaves mid-prompt is removed from the set at leave time and can never re-enter it (Grok G-033 L-A1).
  // M4 cooperative rescue: the player who may attempt a rescue if a
  // targeted prompt fails. Set with setRescuePlayer before begin(), or
  // while the sequence runs before the rescue prompt starts. -1 clears
@@ -120,8 +120,8 @@ struct QteSequence {
  bool rescueAttempted{};
  bool rescueSucceeded{};
  unsigned lastPresence{}; // presence mask from the latest step()
- // The player who may attempt a rescue (0-3); -1 clears.
- void setRescuePlayer(int player) { rescuePlayer=(player>=0 && player<4)?player:-1; }
+ // The player who may attempt a rescue (0-11); -1 clears.
+ void setRescuePlayer(int player) { rescuePlayer=(player>=0 && player<12)?player:-1; }
  void reset() { *this=QteSequence{}; }
  bool active() const { return state!=QteState::Inactive && !finished; }
  const QtePrompt& activePrompt() const { return prompts[static_cast<std::size_t>(current)]; }
@@ -151,7 +151,7 @@ struct QteSequence {
    if(ps[static_cast<std::size_t>(i)].action==QteAction::Mash && ps[static_cast<std::size_t>(i)].mashThreshold<1) return false;
    if(ps[static_cast<std::size_t>(i)].runtimeTarget && ps[static_cast<std::size_t>(i)].targetPlayer<0) return false;
    if(!ps[static_cast<std::size_t>(i)].runtimeTarget && ps[static_cast<std::size_t>(i)].targetPlayer<-1) return false;
-   if(ps[static_cast<std::size_t>(i)].targetPlayer>3) return false;
+   if(ps[static_cast<std::size_t>(i)].targetPlayer>11) return false;
   }
   // The named rescuer is caller configuration (set with setRescuePlayer),
   // not sequence state, so it survives the reset that begin() performs.
@@ -171,13 +171,13 @@ struct QteSequence {
  // Session::observeCinematicPresence on renders that advance no ticks.
  void observePresence(unsigned presence) {
   if(state!=QteState::AwaitingInput) return;
-  presence&=15u;
-  for(unsigned i=0;i<4;i++) if(((presence>>i)&1u)==0) promptTargets[i]=false;
+  presence&=4095u;
+  for(unsigned i=0;i<12;i++) if(((presence>>i)&1u)==0) promptTargets[i]=false;
  }
- void step(const std::array<Input,4>& in,unsigned presence,bool paused=false) {
+ void step(const std::array<Input,12>& in,unsigned presence,bool paused=false) {
   if(state==QteState::Inactive || finished) return;
   if(paused) { observePresence(presence); return; }
-  presence&=15u;
+  presence&=4095u;
   lastPresence=presence;
   ++stateTicks;
   switch(state) {
@@ -202,7 +202,7 @@ struct QteSequence {
      // old resolution-time freezeTargets was the identity function
      // (Grok G-037 verdict 4, 28000-run differential fuzz) and was
      // removed; the L-A4 exit membership tests are the safety net.
-     for(unsigned i=0;i<4;i++) { prev[i]={in[i].dodge,in[i].interact,in[i].x<-0.5f,in[i].x>0.5f,in[i].charge}; holdArmed[i]=!in[i].charge; holdTicksHeld[i]=0; mashCounts[i]=0; results[i]=QtePlayerResult{}; everDisconnected[i]=false; promptTargets[i]=isTarget(static_cast<int>(i),activePrompt(),presence); }
+     for(unsigned i=0;i<12;i++) { prev[i]={in[i].dodge,in[i].interact,in[i].x<-0.5f,in[i].x>0.5f,in[i].charge}; holdArmed[i]=!in[i].charge; holdTicksHeld[i]=0; mashCounts[i]=0; results[i]=QtePlayerResult{}; everDisconnected[i]=false; promptTargets[i]=isTarget(static_cast<int>(i),activePrompt(),presence); }
      ticksInPrompt=0; suspendTicks=0;
      state=QteState::AwaitingInput; stateTicks=0;
     }
@@ -210,7 +210,7 @@ struct QteSequence {
    case QteState::AwaitingInput: {
     const auto& pr=activePrompt();
     bool anyTarget=false, anySuspended=false;
-    for(unsigned i=0;i<4;i++) {
+    for(unsigned i=0;i<12;i++) {
      // Effective targets: the deadline-start snapshot. A player who
      // joined after the deadline started is never stepped (A-M2). A
      // player who leaves mid-prompt is removed from the snapshot
@@ -228,14 +228,14 @@ struct QteSequence {
      stepPlayer(in[i],static_cast<int>(i),pr);
     }
     bool allResponded=true;
-    for(unsigned i=0;i<4;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) allResponded=false;
+    for(unsigned i=0;i<12;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) allResponded=false;
     if(!anyTarget) { // no living target (everyone disconnected or absent): fail safe, non-lethal
      anyFailure=true; disconnectTimeout=true; state=QteState::ResultAnimation; stateTicks=0; return;
     }
     if(anySuspended) {
      ++suspendTicks;
      if(suspendTicks>kQteDisconnectTimeoutTicks) {
-      for(unsigned i=0;i<4;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) { results[i].responded=true; results[i].success=false; }
+      for(unsigned i=0;i<12;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) { results[i].responded=true; results[i].success=false; }
       anyFailure=true; disconnectTimeout=true; state=QteState::ResultAnimation; stateTicks=0;
      }
      return; // the deadline does not advance while suspended
@@ -244,7 +244,7 @@ struct QteSequence {
     ++ticksInPrompt;
     if(allResponded) { state=QteState::ResultAnimation; stateTicks=0; return; }
     if(ticksInPrompt>=pr.windowTicks) {
-     for(unsigned i=0;i<4;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) { results[i].responded=true; results[i].success=false; }
+     for(unsigned i=0;i<12;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) { results[i].responded=true; results[i].success=false; }
      anyFailure=true; state=QteState::ResultAnimation; stateTicks=0;
     }
     return;
@@ -267,7 +267,7 @@ struct QteSequence {
      // can tell which players failed any prompt (the Phoenix ring
      // exemption uses this: a player must succeed every prompt to dodge
      // the ring; results[] alone only holds the last prompt).
-     for(unsigned i=0;i<4;i++) if(promptTargets[i] && (!stopOnMiss || results[i].responded) && !results[i].success) everFailed[i]=true;
+     for(unsigned i=0;i<12;i++) if(promptTargets[i] && (!stopOnMiss || results[i].responded) && !results[i].success) everFailed[i]=true;
      if(prompts[static_cast<std::size_t>(current)].rescueOnly && !justFailed) rescueSucceeded=true;
      // Advance past rescue-only prompts that should not run. A rescue
      // runs only when the just-finished prompt was a targeted prompt
@@ -276,7 +276,7 @@ struct QteSequence {
      const bool justTargeted=prompts[static_cast<std::size_t>(current)].targetPlayer>=0;
      const bool justWasRescue=prompts[static_cast<std::size_t>(current)].rescueOnly;
      bool survivor=false;
-     for(unsigned i=0;i<4;i++)if((lastPresence&(1u<<i)) && !everFailed[i])survivor=true;
+     for(unsigned i=0;i<12;i++)if((lastPresence&(1u<<i)) && !everFailed[i])survivor=true;
      if(stopOnMiss && ((justFailed && justTargeted) || !survivor)) {state=QteState::ReturnToGameplay;stateTicks=0;return;}
      int next=current+1;
      while(next<promptCount && prompts[static_cast<std::size_t>(next)].rescueOnly) {
@@ -330,7 +330,7 @@ struct QteSequence {
  // so a player who joined during ResultAnimation cannot fail a
  // prompt they never saw (L-1).
  bool promptFailed() const {
-  for(unsigned i=0;i<4;i++) if(promptTargets[i] && !results[i].success) return true;
+  for(unsigned i=0;i<12;i++) if(promptTargets[i] && !results[i].success) return true;
   return false;
  }
  // One player's input for one tick of the active prompt. A fresh press of

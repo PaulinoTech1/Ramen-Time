@@ -8,7 +8,7 @@ namespace {
 long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"miss-ramen-interior assertion failed: "<<message<<"\n"; std::exit(1); } }
 bool contains(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
-std::array<ramen::Input,4> missIdle() { std::array<ramen::Input,4> in{}; for(auto& i:in) i.connected=true; return in; }
+std::array<ramen::Input,12> missIdle() { std::array<ramen::Input,12> in{}; for(auto& i:in) i.connected=true; return in; }
 }
 int main() {
  using namespace ramen;
@@ -30,12 +30,12 @@ int main() {
  for(int c=0;c<diner->fictionalChangeCount;c++) if(std::string(diner->fictionalChanges[c]).find("interior")!=std::string::npos) interiorListed=true;
  require(interiorListed,"the registry lists the interior among the fictional changes");
  // nearDiner: radius 2 around the diner, players 0-3 only.
- std::array<WorldWalker,4> walkers{};
+ std::array<WorldWalker,12> walkers{};
  walkers[0]={-5.f,-2.f}; require(m.nearDiner(walkers,0),"standing at the diner is near it");
  walkers[0]={-3.f,-2.f}; require(m.nearDiner(walkers,0),"two units east is still near it");
  walkers[0]={-2.9f,-2.f}; require(!m.nearDiner(walkers,0),"past two units is not near it");
  walkers[0]={5.f,-2.f}; require(!m.nearDiner(walkers,0),"Hurricane Betty's side is not near the diner");
- require(!m.nearDiner(walkers,4),"player 4 does not exist");
+ require(!m.nearDiner(walkers,12),"player 12 does not exist");
  // The interior sequence walks the beats in order across a visit.
  require(m.interact(0,1,1),"the first interior press starts");
  require(m.step==0 && m.interactionsThisVisit==1 && m.totalInteractions==1,"the first press is beat 0");
@@ -70,7 +70,7 @@ int main() {
  MissRamenInterior bad=m; bad.x=99.f; require(!validMissRamenInterior(bad),"an out-of-bounds diner position is rejected");
  bad=m; bad.interactionsThisVisit=-1; require(!validMissRamenInterior(bad),"a negative interaction count is rejected");
  bad=m; bad.step=5; require(!validMissRamenInterior(bad),"a step past the sequence is rejected");
- bad=m; bad.activePlayer=4; require(!validMissRamenInterior(bad),"an impossible active player is rejected");
+ bad=m; bad.activePlayer=12; require(!validMissRamenInterior(bad),"an impossible active player is rejected");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveMissRamenInterior(m);
  require(saved.rfind("RTMISSIN 1 ",0)==0,"the record carries the RTMISSIN 1 magic");
@@ -93,7 +93,7 @@ int main() {
   MissRamenInterior m; Restaurant meal;
   require(m.beginOrder(0) && m.ordering && m.orderPlayer==0 && m.orderCursor==0,"beginOrder opens the menu");
   require(!m.beginOrder(1),"a second beginOrder fails while the menu is open");
-  require(!m.beginOrder(4),"player 4 does not exist");
+  require(!m.beginOrder(12),"player 12 does not exist");
   const auto menu=m.orderText(meal,1);
   require(contains(menu,"MISS RAMEN") && contains(menu,"#812") && contains(menu,"Showroom Special") && contains(menu,"Blue Pillar"),"the menu lists all three bowls");
   require(contains(menu,"JUNE") && contains(menu,"4t") && contains(menu,"5t") && contains(menu,"3t"),"the menu names June and the ticket prices");

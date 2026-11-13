@@ -38,7 +38,7 @@ int main() {
  require(contains(tower->realLocation,"Salisbury Park"),"the registry places the tower in Salisbury Park");
  require(!landmarkExemptFromRamenRule("bancroft_tower"),"the tower is not exempt from the ramen rule");
  // nearTower: radius 2 around the tower, players 0-3 only.
- std::array<WorldWalker,4> walkers{};
+ std::array<WorldWalker,12> walkers{};
  walkers[0]={-4.f,0.f}; require(m.nearTower(walkers,0),"standing at the tower is near it");
  walkers[0]={-2.f,0.f}; require(m.nearTower(walkers,0),"two units east is still near it");
  walkers[0]={-6.f,0.f}; require(m.nearTower(walkers,0),"two units west is still near it");
@@ -49,7 +49,7 @@ int main() {
  walkers[0]={0.f,0.f}; require(!m.nearTower(walkers,0),"Turtle Boy is not near the tower examine");
  walkers[0]={-5.f,-2.f}; require(!m.nearTower(walkers,0),"the Common examine spot is not near the tower examine");
  walkers[0]={-5.f,2.f}; require(!m.nearTower(walkers,0),"the truffle house is not near the tower examine");
- require(!m.nearTower(walkers,4),"player 4 does not exist");
+ require(!m.nearTower(walkers,12),"player 12 does not exist");
  // The examine sequence walks the beats in order across a visit.
  require(m.interact(0,1,1),"the first tower press starts");
  require(m.step==0 && m.interactionsThisVisit==1 && m.totalInteractions==1,"the first press is beat 0");
@@ -83,7 +83,7 @@ int main() {
  BancroftTower bad=m; bad.x=99.f; require(!validBancroftTower(bad),"an out-of-bounds tower position is rejected");
  bad=m; bad.interactionsThisVisit=-1; require(!validBancroftTower(bad),"a negative interaction count is rejected");
  bad=m; bad.step=5; require(!validBancroftTower(bad),"a step past the sequence is rejected");
- bad=m; bad.activePlayer=4; require(!validBancroftTower(bad),"an impossible active player is rejected");
+ bad=m; bad.activePlayer=12; require(!validBancroftTower(bad),"an impossible active player is rejected");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveBancroftTower(m);
  require(saved.rfind("RTBANCROFT 1 ",0)==0,"the record carries the RTBANCROFT 1 magic");

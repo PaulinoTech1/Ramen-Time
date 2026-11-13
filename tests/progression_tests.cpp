@@ -5,11 +5,11 @@
 #include <cstdlib>
 using namespace ramen;
 int checks=0; void require(bool v,const char* label) { ++checks; if(!v) { std::cerr<<label<<"\n"; std::exit(1); } }
-std::array<Input,4> idle() { std::array<Input,4> in{}; for(auto& i:in)i.connected=true; return in; }
+std::array<Input,12> idle() { std::array<Input,12> in{}; for(auto& i:in)i.connected=true; return in; }
 
 void acknowledgeGeno(ramen::Session& s,unsigned mask=15) {
  if(!s.genoScene.active)return;
- std::array<ramen::Input,4> input{};for(auto& p:input)p.connected=true;
+ std::array<ramen::Input,12> input{};for(auto& p:input)p.connected=true;
  for(int t=0;t<390;t++)s.step(input,mask);
  input[0].interact=true;s.step(input,mask);input[0].interact=false;s.step(input,mask);
 }
@@ -18,7 +18,7 @@ int main() {
  CampaignProgress p; Restaurant meal;
  for(int i=0;i<7;i++) require(validSoy(static_cast<Soy>(i)),"all initial soy types");
  require(!validSoy(static_cast<Soy>(-1))&&!validSoy(static_cast<Soy>(18)),"invalid soy rejected");
- require(!p.select(4,1,meal)&&!p.select(0,7,meal),"purchase bounds");
+ require(!p.select(12,1,meal)&&!p.select(0,7,meal),"purchase bounds");
  require(p.select(0,1,meal)&&meal.diners[0].tickets==4 && p.equipped[0]==Soy::Light,"first purchase charges once");
  require(p.select(0,1,meal)&&meal.diners[0].tickets==4,"owned equip free");
  require(!p.select(0,2,meal)&&meal.diners[0].tickets==4 && p.equipped[0]==Soy::Light,"insufficient tickets atomic");

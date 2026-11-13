@@ -8,8 +8,8 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-static std::array<WorldWalker,4> walkersAt(float x,float z) {
- std::array<WorldWalker,4> w{};
+static std::array<WorldWalker,12> walkersAt(float x,float z) {
+ std::array<WorldWalker,12> w{};
  w[0]={x,z}; w[1]={x+0.5f,z};
  return w;
 }

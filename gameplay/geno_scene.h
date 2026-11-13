@@ -5,11 +5,11 @@ namespace ramen {
 struct GenoScene {
  bool active{},armed{}; int ticks{},neutralTicks{};
  void begin() { active=true;armed=false;ticks=neutralTicks=0; }
- bool step(const std::array<Input,4>& input,unsigned presence) {
+ bool step(const std::array<Input,12>& input,unsigned presence) {
   if(!active)return false;
   if(ticks<360)++ticks;
   bool neutral=true,confirm=false;
-  for(unsigned i=0;i<4;i++)if((presence&(1u<<i)) && input[i].connected) {
+  for(unsigned i=0;i<12;i++)if((presence&(1u<<i)) && input[i].connected) {
    const auto& p=input[i];
    neutral=neutral && !p.fire&&!p.interact&&!p.collect&&!p.charge&&!p.dodge&&!p.guard&&!p.cancel && std::abs(p.x)<.2f && std::abs(p.z)<.2f;
    confirm=confirm || (!p.cancel && (p.interact||p.fire));

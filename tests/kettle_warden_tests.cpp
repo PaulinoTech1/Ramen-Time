@@ -11,10 +11,10 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
-static std::array<CombatantView,4> viewsAt(float x,float z) {
- std::array<CombatantView,4> v{};
+static std::array<CombatantView,12> viewsAt(float x,float z) {
+ std::array<CombatantView,12> v{};
  v[0]={x,z,true,false,100};
  return v;
 }
@@ -136,7 +136,7 @@ int main() {
   KettleWardenEncounter enc(BossId::KettleWarden,400,300,1);
   require(enc.bossHealth==400 && !enc.defeated,"encounter starts with full HP and undefeated");
   // Default builds (level-1 baseline) so damage is unmodified.
-  std::array<BuildModifiers,4> builds{};
+  std::array<BuildModifiers,12> builds{};
   for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
   enc.applyBuilds(builds);
   // Place player 0 next to the boss, facing it, and throw an egg.

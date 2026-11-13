@@ -43,7 +43,7 @@ struct MissRamenInterior {
  int orderPlayer{-1};
  int orderCursor{};
  int orderTicks{};
- std::array<bool,4> orderConfirmHeld{},orderNavHeld{},orderDodgeHeld{};
+ std::array<bool,12> orderConfirmHeld{},orderNavHeld{},orderDodgeHeld{};
  std::string lastOrderResult{};
  // The interior sequence, one beat per press during a visit.
  static int stepCount() { return 5; }
@@ -56,8 +56,8 @@ struct MissRamenInterior {
    default: return "finish the bowl, step back outside";
   }
  }
- bool nearDiner(const std::array<WorldWalker,4>& walkers,unsigned player) const {
-  if(player>=4) return false;
+ bool nearDiner(const std::array<WorldWalker,12>& walkers,unsigned player) const {
+  if(player>=12) return false;
   const float dx=walkers[player].x-x,dz=walkers[player].z-z;
   return dx*dx+dz*dz<=4.f;
  }
@@ -67,7 +67,7 @@ struct MissRamenInterior {
  // as a fallback for a player who never presses. Returns false only for an
  // invalid player slot.
  bool interact(int player,int visit,unsigned presence) {
-  if(player<0 || player>=4) return false;
+  if(player<0 || player>=12) return false;
   if(visit!=lastVisit) { lastVisit=visit; interactionsThisVisit=0; }
   active=true; activePlayer=player;
   step=std::min(interactionsThisVisit,stepCount()-1);
@@ -89,7 +89,7 @@ struct MissRamenInterior {
  // Enter the ordering menu. Returns false if the menu is already open, a
  // tour beat is active, or the player slot is invalid.
  bool beginOrder(int player) {
-  if(ordering || active || player<0 || player>=4) return false;
+  if(ordering || active || player<0 || player>=12) return false;
   ordering=true; orderPlayer=player; orderCursor=0; orderTicks=0; lastOrderResult.clear();
   requireOrderRelease();
   return true;
@@ -119,11 +119,11 @@ struct MissRamenInterior {
  // input handling: nav edges on z, confirm edges on interact/fire, dodge
  // edges leave (same 60-tick minimum as the counter). The bowl goes on the
  // tray of the player who confirms.
- MissOrderResult stepOrder(const std::array<Input,4>& in,unsigned presence,Restaurant& meal) {
+ MissOrderResult stepOrder(const std::array<Input,12>& in,unsigned presence,Restaurant& meal) {
   if(!ordering) return MissOrderResult::None;
   if(orderTicks<100000) ++orderTicks;
   MissOrderResult result=MissOrderResult::None;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool present=(presence&(1u<<i))!=0 && in[i].connected;
    // Dodge leaves the diner (same as the counter): no dialog traps the player.
    const bool dodgePressed=present && in[i].dodge;
@@ -151,7 +151,7 @@ struct MissRamenInterior {
   if(!ordering) return "";
   std::string text="MISS RAMEN - 302 Southbridge Street, diner #812 | prices in noodle tickets\nJUNE (the cook): \"Sit down. The board is the menu. Three bowls.\"\nMENU:";
   for(const auto& f:kMissMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    if((presence&(1u<<i))==0) continue; const auto& d=meal.diners[i];
    text+="\n"+playerLabel(i)+" Fullness "+std::to_string(d.fullness)+" "+tierName(tierOf(d.fullness))+" | Tickets "+std::to_string(d.tickets)+" | Tray "+std::to_string(d.trayCount()+d.missTrayCount())+"/"+std::to_string(kTrayCapacity)+":";
    bool empty=true;
@@ -159,7 +159,7 @@ struct MissRamenInterior {
    for(int k=0;k<kMissMenuCount;k++) if(d.missTray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMissMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.missTray[static_cast<std::size_t>(k)]); }
    if(empty) text+=" empty";
   }
-  const int labelPlayer=orderPlayer>=0 && orderPlayer<4?orderPlayer:0;
+  const int labelPlayer=orderPlayer>=0 && orderPlayer<12?orderPlayer:0;
   text+="\n  > "+missActionLabel(meal.diners[static_cast<std::size_t>(labelPlayer)],orderCursor);
   if(!lastOrderResult.empty()) text+="\n  "+lastOrderResult;
   return text;
@@ -185,9 +185,9 @@ inline bool validMissRamenInterior(const MissRamenInterior& m) {
  if(!std::isfinite(m.x) || !std::isfinite(m.z) || std::abs(m.x)>7.f || std::abs(m.z)>3.8f) return false;
  if(m.interactionsThisVisit<0 || m.interactionsThisVisit>100000 || m.totalInteractions<0 || m.totalInteractions>100000) return false;
  if(m.lastVisit<-1 || m.lastVisit>100000) return false;
- if(m.activePlayer<-1 || m.activePlayer>3) return false;
+ if(m.activePlayer<-1 || m.activePlayer>11) return false;
  if(m.step<0 || m.step>=MissRamenInterior::stepCount() || m.dialogueTicks<0) return false;
- if(m.orderPlayer<-1 || m.orderPlayer>3) return false;
+ if(m.orderPlayer<-1 || m.orderPlayer>11) return false;
  if(m.orderCursor<0 || m.orderCursor>=MissRamenInterior::missActionCount()) return false;
  if(m.orderTicks<0) return false;
  return true;

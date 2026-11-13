@@ -43,10 +43,10 @@ struct ArenaEgg { float x{},z{},vx{},vz{},age{}; int owner{}; bool active{}; int
  }
 };
 struct Arena {
- std::array<Player,4> players{};
- std::array<Soy,4> soy{};
+ std::array<Player,12> players{};
+ std::array<Soy,12> soy{};
  std::array<ArenaEgg,64> eggs{};
- std::array<BuildModifiers,4> build{}; // per-player combat build; Session sets this before a fight (default is the level-1 baseline)
+ std::array<BuildModifiers,12> build{}; // per-player combat build; Session sets this before a fight (default is the level-1 baseline)
  int garlicMarkTicks{}; // boss garlic-mark countdown (3s = 180 ticks), set by a charged egg from a garlic-mark build
  bool garlicMarkCutsDamage{}; // the mark was set by a Midnight Tonkotsu build: the boss deals 10% less while marked
  int burnTicks{}; // boss chili-burn countdown (3s = 180 ticks)
@@ -67,13 +67,13 @@ struct Arena {
  // (13 kTech* indices), drained by Session::drainMasteryXp after each
  // arena step. masteryCooldown is the anti-farm gate: after a technique
  // earns 1 XP it cannot earn again for kMasteryXpCooldownTicks (5s).
- std::array<std::array<int,13>,4> masteryXp{};
- std::array<std::array<int,13>,4> masteryCooldown{};
+ std::array<std::array<int,13>,12> masteryXp{};
+ std::array<std::array<int,13>,12> masteryCooldown{};
  // Grant 1 mastery XP to a player for a technique, if the technique is
  // equipped (techMask) and its cooldown has expired. Returns true when
  // XP was granted. Deterministic; never frame-rate dependent.
  bool grantMastery(int player,int techIndex) {
-  if(player<0 || player>=4 || techIndex<0 || techIndex>=13) return false;
+  if(player<0 || player>=12 || techIndex<0 || techIndex>=13) return false;
   const auto& b=build[static_cast<std::size_t>(player)];
   if((b.techMask&(1<<techIndex))==0) return false;
   if(masteryCooldown[static_cast<std::size_t>(player)][static_cast<std::size_t>(techIndex)]>0) return false;
@@ -85,20 +85,21 @@ struct Arena {
  bool combat{}; GoldenChicken boss; int finalPhase{1}; bool poltriumphDefeated{}; std::uint64_t defeatTick{}; // finalPhase: 1 legacy Phase I fixture, 2 adds Phoenix Flower, 3 adds Poltriumph
  // Multiplayer scaling (latched at fight start): 600 solo, +450 per extra player.
  int phaseMaxHealth{600}; bool scalingLatched{};
- int hazardCooldown[4]{}; // per-player ticks until the next ash-hazard damage tick
+ int hazardCooldown[12]{}; // per-player ticks until the next ash-hazard damage tick
  std::uint64_t ticks{};
  bool wideArena{};
  int encounterPartySize{1};
  float playerHalfWidth() const { return wideArena?kMarketPlayerHalfWidth:7.f; }
  float projectileHalfWidth() const { return wideArena?kMarketProjectileHalfWidth:8.f; }
- explicit Arena(bool enableCombat=false):combat(enableCombat),wideArena(enableCombat) { if(combat) targetHealth=600; for(int p=0;p<4;++p) { players[p].x=pad(p); if(combat) players[p].inventory=12; } }
- static float pad(int p) { return -4.5f+3.f*static_cast<float>(p); }
+ explicit Arena(bool enableCombat=false):combat(enableCombat),wideArena(enableCombat) { if(combat) targetHealth=600; for(int p=0;p<12;++p) { players[p].x=pad(p); players[p].z=padZ(p); if(combat) players[p].inventory=12; } }
+ static float pad(int p) { return -4.5f+3.f*static_cast<float>(p%4); } // spawn columns: slots 0-3 keep -4.5/-1.5/1.5/4.5 exactly; slots 4-11 reuse the columns on further rows (padZ)
+ static float padZ(int p) { return 3.5f-1.5f*static_cast<float>(p/4); } // spawn rows: 3.5 (slots 0-3), 2.0 (4-7), 0.5 (8-11)
  static constexpr int kSupplyCount=12;
  static float supplyX(int index) { return index<4?pad(index):index<8?(index%2==0?-5.f:5.f):(index%2==0?-9.2f:9.2f); }
  static float supplyZ(int index) { return index<4?3.5f:index<6?0.f:index<8?-3.f:index<10?2.f:-2.f; }
  bool nearSupply(float x,float z) const { for(int i=0;i<(wideArena?kSupplyCount:8);i++) { float dx=x-supplyX(i),dz=z-supplyZ(i); if(dx*dx+dz*dz<1.5625f) return true; } return false; }
  static float safe(float v) { return std::isfinite(v)?std::clamp(v,-1.f,1.f):0.f; }
- void setPresence(unsigned mask) { for(unsigned i=0;i<4;++i) players[i].present=(mask&(1u<<i))!=0; }
+ void setPresence(unsigned mask) { for(unsigned i=0;i<12;++i) players[i].present=(mask&(1u<<i))!=0; }
  void cancelActions(int i) { auto& p=players[i]; p.charging=false; p.chargeTime=0; p.chargeTicks=0; p.chargeBlocked=true; p.dodgeTime=0; p.evading=false; p.reviveTicks=0; p.reviveTarget=-1; p.vx=p.vz=0; p.guarding=false; }
  void clearEvents() { for(auto& p:players) p.events=0; }
  static bool hitTarget(float x,float z,float nx,float nz,float bx=0,float bz=-2) {
@@ -107,18 +108,18 @@ struct Arena {
   const float hx=x+dx*t-bx,hz=z+dz*t-bz;
   return hx*hx+hz*hz<=1.f;
  }
- void step(const std::array<Input,4>& inputs) {
+ void step(const std::array<Input,12>& inputs) {
   ++ticks;
   if(combat && !scalingLatched) {
    scalingLatched=true;
    int n=0; for(auto& p:players) if(p.present) ++n;
-   encounterPartySize=std::clamp(n,1,4);
+   encounterPartySize=std::clamp(n,1,12);
    // Latch only a pristine fight (constructor HP 600). Fixtures and loaded
    // saves that preset targetHealth keep their value; the boss HP then stays
    // at whatever the fixture or record says.
    if(targetHealth==600 && n>0) { phaseMaxHealth=600+450*(n-1); targetHealth=phaseMaxHealth; }
   }
-  for(int i=0;i<4;++i) {
+  for(int i=0;i<12;++i) {
    auto& p=players[i]; const auto& in=inputs[i]; p.connected=p.present&&in.connected&&p.health>0;
    if(p.stunImmuneTicks>0) --p.stunImmuneTicks;
    p.vx=p.vz=0;
@@ -158,7 +159,7 @@ struct Arena {
    p.pickupCooldown=std::max(0.f,p.pickupCooldown-kStep);
    p.throwCooldown=std::max(0.f,p.throwCooldown-kStep);
    if(p.refillTicks>0) --p.refillTicks;
-   const float dx=p.x-pad(i),dz=p.z-3.5f;
+   const float dx=p.x-pad(i),dz=p.z-padZ(i);
    if((!combat || (in.collect && !in.cancel)) && (combat?nearSupply(p.x,p.z):dx*dx+dz*dz<1.f) && (combat?p.refillTicks==0:p.pickupCooldown<=0) && p.inventory<(combat?24:8)) {
     p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
     if(build[i].healOnPickup>0) p.health=std::min(build[i].maxHealth,p.health+build[i].healOnPickup);
@@ -173,10 +174,10 @@ struct Arena {
    }
   }
   if(combat) for(int pass=0;pass<12;++pass) {
-   for(int i=0;i<4;i++) {
+   for(int i=0;i<12;i++) {
     auto& p=players[i]; if(!p.connected || p.evading) continue;
     if(targetHealth>0 && boss.height<=.6f) separateBoss(p.x,p.z,boss.x,boss.z,playerHalfWidth());
-    for(int j=i+1;j<4;j++) if(players[j].connected && !players[j].evading) separatePlayers(p.x,p.z,players[j].x,players[j].z,playerHalfWidth());
+    for(int j=i+1;j<12;j++) if(players[j].connected && !players[j].evading) separatePlayers(p.x,p.z,players[j].x,players[j].z,playerHalfWidth());
    }
   }
   // A short, bounded sidestep reacts to an approaching projectile. No
@@ -222,15 +223,15 @@ struct Arena {
     else { if(boss.state!=BossState::Defeated) defeatTick=ticks; if(boss.phase==3) poltriumphDefeated=true; boss.defeat(); for(auto& p:players) { if(boss.phase!=3) { p.poisonDoses=0; p.poisonTicks=0; } } return; }
    }
    boss.enraged=targetHealth<=phaseMaxHealth/4; // final scream / terrible geometry
-   std::array<CombatantView,4> views{};
-   for(int i=0;i<4;++i) views[i]={players[i].x,players[i].z,players[i].connected,players[i].evading,players[i].health};
+   std::array<CombatantView,12> views{};
+   for(int i=0;i<12;++i) views[i]={players[i].x,players[i].z,players[i].connected,players[i].evading,players[i].health};
    const float previousHeight=boss.height;
    boss.step(views);
    // Ground impact is feedback for the party, independent of taking damage.
    const bool groundImpact=boss.ringImpact || (previousHeight>.05f && boss.height<=.05f)
     || (boss.impact && (boss.attack==BossAttack::Dive || boss.attack==BossAttack::Thunderclap || boss.attack==BossAttack::Teleport));
    if(groundImpact) for(auto& p:players) if(p.connected) p.events|=32768u;
-   for(int i=0;i<4;++i) { auto& p=players[i];
+   for(int i=0;i<12;++i) { auto& p=players[i];
     const bool trappedByFirstPulse=boss.attack==BossAttack::Scream && boss.elapsed==30 && p.stunTicks>0;
     if(p.connected && !p.evading && !trappedByFirstPulse && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && !(boss.ringImpact && (boss.ringDodgeMask&(1u<<i))!=0) && boss.danger(p.x,p.z)) {
      int bossDmg=resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric,boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck);
@@ -247,14 +248,14 @@ struct Arena {
      if(boss.poisons() && (p.health>0 || boss.phase==3) && (p.poisonImmuneTicks==0 || boss.phase==3)) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; }
      if(boss.grabs() && p.health>0) { // thrown 4 units away; a contagious thrown player infects teammates on landing
       const float grabThrow=soy[i]==Soy::Storm?2.f:4.f; p.x=std::clamp(p.x+boss.directionX*grabThrow,-playerHalfWidth(),playerHalfWidth()); p.z=std::clamp(p.z+boss.directionZ*grabThrow,-4.5f,5.f); p.events|=8192;
-      if(p.poisonDoses>=2) for(int j=0;j<4;j++) if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=1.f) { players[j].poisonDoses=1; players[j].events|=4096; } }
+      if(p.poisonDoses>=2) for(int j=0;j<12;j++) if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=1.f) { players[j].poisonDoses=1; players[j].events|=4096; } }
      }
     }
    }
   }
 
   if(combat) for(auto& f:boss.fireballs) if(f.active) {
-   for(int i=0;i<4;i++) { auto& p=players[i];
+   for(int i=0;i<12;i++) { auto& p=players[i];
     if(!p.connected || p.health<=0 || p.evading || p.reviveProtectionTicks>0) continue;
     float dx=f.x-f.previousX,dz=f.z-f.previousZ,den=dx*dx+dz*dz;
     float t=den>0?std::clamp(((p.x-f.previousX)*dx+(p.z-f.previousZ)*dz)/den,0.f,1.f):0;
@@ -268,7 +269,7 @@ struct Arena {
     p.health=std::max(0,p.health-damage); p.events|=32; cancelActions(i); f.active=false; break;
    }
   }
-  if(combat) for(int i=0;i<4;++i) { auto& p=players[i]; // black hole: a small gravity well (Phase 2) pulls players toward it; dodge twice to escape
+  if(combat) for(int i=0;i<12;++i) { auto& p=players[i]; // black hole: a small gravity well (Phase 2) pulls players toward it; dodge twice to escape
    if(!p.connected || p.health<=0 || !boss.blackHoleActive) continue;
    float dx=boss.blackHoleX-p.x,dz=boss.blackHoleZ-p.z,d2=dx*dx+dz*dz;
    if(d2<=GoldenChicken::kBlackHoleRadius*GoldenChicken::kBlackHoleRadius && d2>0.0001f) { float dd=std::sqrt(d2); p.x=std::clamp(p.x+dx/dd*GoldenChicken::kBlackHolePull,-playerHalfWidth(),playerHalfWidth()); p.z=std::clamp(p.z+dz/dd*GoldenChicken::kBlackHolePull,-4.5f,5.f); }
@@ -277,7 +278,7 @@ struct Arena {
    if(garlicMarkTicks>0) { --garlicMarkTicks; if(garlicMarkTicks==0) garlicMarkCutsDamage=false; }
    if(burnTicks>0) { --burnTicks; if(++burnTick>=30) { burnTick=0; if(targetHealth>0) targetHealth=std::max(0,targetHealth-burnDamage); } }
   }
-  if(combat) for(int i=0;i<4;++i) { auto& p=players[i]; // ash hazards: 8 damage per 30 ticks standing in flame
+  if(combat) for(int i=0;i<12;++i) { auto& p=players[i]; // ash hazards: 8 damage per 30 ticks standing in flame
    if(!p.connected || p.health<=0) continue;
    if(hazardCooldown[i]>0) --hazardCooldown[i];
    if(p.poisonImmuneTicks>0) --p.poisonImmuneTicks;
@@ -298,19 +299,19 @@ struct Arena {
    } else if(inPoison) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; p.health=std::max(0,p.health-4); } else { p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); if(boss.phase==3) {p.poisonDoses=std::min(2,p.poisonDoses+1);p.events|=4096;} } p.events|=32; hazardCooldown[i]=30; if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
   }
   for(auto& p:players) if(p.reviveProtectionTicks>0) --p.reviveProtectionTicks;
-  if(combat) for(int i=0;i<4;i++) { auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses
+  if(combat) for(int i=0;i<12;i++) { auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses
    if(!p.present || p.health<=0 || p.poisonDoses==0) continue;
    if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) { p.health=std::max(0,p.health-p.poisonDoses); p.events|=32; } if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
-   if(p.poisonDoses>=2) for(int j=0;j<4;j++) if(j!=i && players[j].present && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } }
+   if(p.poisonDoses>=2) for(int j=0;j<12;j++) if(j!=i && players[j].present && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } }
   }
-  if((combat && targetHealth>0) || allowRevive) for(int i=0;i<4;i++) {
+  if((combat && targetHealth>0) || allowRevive) for(int i=0;i<12;i++) {
    auto& helper=players[i]; const auto& in=inputs[i]; int target=-1; float nearest=3.0625f;
    if(helper.connected && helper.health>0 && helper.stunTicks==0 && in.interact && !in.fire && !in.charge && !in.dodge && !in.cancel && !helper.evading && std::abs(safe(in.x))<.1f && std::abs(safe(in.z))<.1f && (helper.events&(32|2))==0) {
-    for(int j=0;j<4;j++) if(i!=j && players[j].present && players[j].health==0) {
+    for(int j=0;j<12;j++) if(i!=j && players[j].present && players[j].health==0) {
      float dx=helper.x-players[j].x,dz=helper.z-players[j].z,d=dx*dx+dz*dz;
      if(d<nearest) { nearest=d; target=j; }
     }
-    if(target<0 && !(combat && boss.phase==3)) for(int j=0;j<4;j++) if(i!=j && players[j].present && players[j].health>0 && players[j].poisonDoses>0) {
+    if(target<0 && !(combat && boss.phase==3)) for(int j=0;j<12;j++) if(i!=j && players[j].present && players[j].health>0 && players[j].poisonDoses>0) {
      float dx=helper.x-players[j].x,dz=helper.z-players[j].z,d=dx*dx+dz*dz;
      if(d<nearest) { nearest=d; target=j; }
     }

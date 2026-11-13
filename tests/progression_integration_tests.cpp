@@ -6,7 +6,7 @@ namespace {
 long checks=0;
 void require(bool v,const char* why) { ++checks; if(!v) { std::cerr<<"progression_integration assertion failed: "<<why<<'\n'; std::exit(1); } }
 using namespace ramen;
-std::array<Input,4> idle() { std::array<Input,4> in{}; in[0].connected=true; return in; }
+std::array<Input,12> idle() { std::array<Input,12> in{}; in[0].connected=true; return in; }
 CharacterLevel atLevel(int level) { CharacterLevel c; c.level=level; return c; }
 int attrIndex(Attribute a) { return static_cast<int>(a); }
 // Throw a fully charged egg from a fresh combat arena with the given build
@@ -16,7 +16,7 @@ int chargedEggDamage(const CharacterLevel& level,const PlayerLoadout& loadout) {
  Arena a{true}; a.setPresence(1);
  a.build[0]=computePlayerBuild(level,loadout);
  a.players[0].chargeTicks=60; a.players[0].charging=true;
- std::array<Input,4> release{}; release[0].connected=true;
+ std::array<Input,12> release{}; release[0].connected=true;
  a.step(release);
  for(const auto& e:a.eggs) if(e.active) return e.damage;
  return -1;
@@ -46,12 +46,12 @@ int main() {
  require(s.levels[0].xp==50 && s.levels[0].bossWins==1 && s.levels[0].repeatWins==1,"XP is awarded exactly once per victory");
  // --- Build modifiers reach the arena: egg damage and walk speed ---
  Arena dmgArena{true}; dmgArena.setPresence(1); dmgArena.build[0].eggDamagePercent=200;
- std::array<Input,4> fire{}; fire[0].connected=true; fire[0].fire=true;
+ std::array<Input,12> fire{}; fire[0].connected=true; fire[0].fire=true;
  dmgArena.step(fire);
  int eggDmg=-1; for(const auto& e:dmgArena.eggs) if(e.active) eggDmg=e.damage;
  require(eggDmg==20,"a 200% egg-damage build doubles a thrown egg's damage (10 -> 20)");
  Arena walkArena{true}; walkArena.setPresence(1); walkArena.build[0].walkPercent=200;
- std::array<Input,4> right{}; right[0].connected=true; right[0].x=1.f;
+ std::array<Input,12> right{}; right[0].connected=true; right[0].x=1.f;
  const float x0=walkArena.players[0].x;
  walkArena.step(right);
  require(walkArena.players[0].x-x0>0.12f,"a 200% walk-speed build moves about twice as fast (baseline 4.0/60 = 0.067/tick)");
@@ -114,7 +114,7 @@ int main() {
  require(sentinel.loadouts[0].bowl==0,"a rejected loadout leaves the destination untouched");
  Session low; low.opening=MarketOpening::afterOrder(); low.levels[0]=atLevel(1);
  PlayerLoadout bad=startingLoadout(); grantTechnique(bad,"ajitama_equilibrium"); bad.techniques[0]=techniqueIndex("ajitama_equilibrium");
- std::array<PlayerLoadout,4> badParty{}; badParty[0]=bad;
+ std::array<PlayerLoadout,12> badParty{}; badParty[0]=bad;
  require(!low.restoreLoadouts(saveLoadouts(badParty)),"a level-50 technique on a level-1 player is rejected");
  // --- RTARENA v4 roundtrip, v3 migration, build re-apply after restore ---
  Session v; v.opening=MarketOpening::afterOrder();
@@ -122,7 +122,7 @@ int main() {
  v.startHungryFight(1);
  require(v.arena.players[0].health==180,"v4: a leveled fight starts at 180 HP");
  const std::string v4=saveArenaState(v.arena);
- require(v4.rfind("RTARENA 5 ",0)==0,"the arena record is version 5");
+ require(v4.rfind("RTARENA 6 ",0)==0,"the arena record is version 6");
  Arena v4restored; require(loadArenaState(v4,v4restored),"v4 roundtrip loads");
  require(v4restored.players[0].health==180,"v4 roundtrip keeps the 180 HP");
  Session v2; v2.opening=MarketOpening::afterOrder(); v2.levels[0]=atLevel(50); v2.levels[0].attributes[attrIndex(Attribute::Vitality)]=20;

@@ -114,8 +114,8 @@ struct BrothWalkers {
   stage=BrothWalkerStage::Shuffling;
   return true;
  }
- bool nearWalker(const std::array<WorldWalker,4>& walkers,unsigned player) const {
-  if(player>=4) return false;
+ bool nearWalker(const std::array<WorldWalker,12>& walkers,unsigned player) const {
+  if(player>=12) return false;
   if(stage!=BrothWalkerStage::Shuffling && stage!=BrothWalkerStage::BrothRequest) return false;
   const float dx=walkers[player].x-walker.x,dz=walkers[player].z-walker.z;
   return dx*dx+dz*dz<=4.f;
@@ -123,7 +123,7 @@ struct BrothWalkers {
  // Square near the walker starts the interaction. Returns false if the
  // walker is not asking, or was already fed (fed exactly once).
  bool interact(int player,unsigned presence) {
-  if(player<0 || player>=4) return false;
+  if(player<0 || player>=12) return false;
   if(stage!=BrothWalkerStage::Shuffling && stage!=BrothWalkerStage::BrothRequest) return false;
   if(fedCount>0) return false;
   (void)presence;
@@ -134,7 +134,7 @@ struct BrothWalkers {
  // Advance timers and move the walker. Called every exploring tick.
  // The guard is Inactive, not !active(): Despawn still needs one tick
  // here so stepInteraction can retire it to Inactive below.
- void step(const std::array<WorldWalker,4>& walkers,unsigned presence) {
+ void step(const std::array<WorldWalker,12>& walkers,unsigned presence) {
   if(stage==BrothWalkerStage::Inactive) return;
   // This step only moves the walker within its district. Leaving the
   // district is handled by leaveDistrict(), which Session calls when the
@@ -143,7 +143,7 @@ struct BrothWalkers {
    // Shuffle slowly toward the nearest present player; stop and ask when
    // one comes close. Never fast, never hostile: no damage, no chase.
    float best=1e9f; float tx=walker.x,tz=walker.z;
-   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) {
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
     const float dx=walkers[i].x-walker.x,dz=walkers[i].z-walker.z;
     const float d=dx*dx+dz*dz;
     if(d<best) { best=d; tx=walkers[i].x; tz=walkers[i].z; }
@@ -242,7 +242,7 @@ inline bool validBrothWalkers(const BrothWalkers& b) {
  if(b.walker.speed<0.001f || b.walker.speed>0.04f) return false;
  if(b.walker.dialogueId<0 || b.walker.dialogueId>5) return false;
  if(b.stageTicks<0 || b.dialogueTicks<0) return false;
- if(b.activePlayer<-1 || b.activePlayer>3) return false;
+ if(b.activePlayer<-1 || b.activePlayer>11) return false;
  if(b.lastRollVisit<-1 || b.lastRollVisit>100000) return false;
  return true;
 }

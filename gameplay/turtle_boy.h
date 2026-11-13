@@ -21,15 +21,15 @@ struct TurtleBoy {
  int dialogueTicks{};
  // The escalating sequence, one step per examine during a visit.
  static int stepCount() { return 5; }
- bool nearStatue(const std::array<WorldWalker,4>& walkers,unsigned player) const {
-  if(player>=4) return false;
+ bool nearStatue(const std::array<WorldWalker,12>& walkers,unsigned player) const {
+  if(player>=12) return false;
   const float dx=walkers[player].x-x,dz=walkers[player].z-z;
   return dx*dx+dz*dz<=4.f;
  }
  // Begin an examine. The step is the interaction count this visit, capped
  // at the final step. Returns false if an interaction is already active.
  bool interact(int player,int visit,unsigned presence) {
-  if(active || player<0 || player>=4) return false;
+  if(active || player<0 || player>=12) return false;
   if(visit!=lastVisit) { lastVisit=visit; interactionsThisVisit=0; }
   active=true; activePlayer=player;
   step=std::min(interactionsThisVisit,stepCount()-1);
@@ -75,7 +75,7 @@ inline bool validTurtleBoy(const TurtleBoy& t) {
  if(!std::isfinite(t.x) || !std::isfinite(t.z) || std::abs(t.x)>7.f || std::abs(t.z)>3.8f) return false;
  if(t.interactionsThisVisit<0 || t.interactionsThisVisit>100000 || t.totalInteractions<0 || t.totalInteractions>100000) return false;
  if(t.lastVisit<-1 || t.lastVisit>100000) return false;
- if(t.activePlayer<-1 || t.activePlayer>3) return false;
+ if(t.activePlayer<-1 || t.activePlayer>11) return false;
  if(t.step<0 || t.step>=TurtleBoy::stepCount() || t.dialogueTicks<0) return false;
  return true;
 }

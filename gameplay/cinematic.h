@@ -291,7 +291,7 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
   // Presence comes from the latest step(); before the first step there
   // is no line (the prompt is not on screen yet).
   std::string counts;
-  for(int i=0;i<4;i++) {
+  for(int i=0;i<12;i++) {
    if((q.lastPresence&(1u<<static_cast<unsigned>(i)))==0) continue;
    if(q.activePrompt().targetPlayer>=0 && q.activePrompt().targetPlayer!=i) continue;
    if(!counts.empty()) counts+=" ";

@@ -56,11 +56,11 @@ static std::string bossPayload(int discovered,int encountered,int defeated,int c
 }
 int main() {
   // Valid records round-trip (the control: the fuzz cases below must fail).
-  std::array<CharacterLevel,4> party{};
+  std::array<CharacterLevel,12> party{};
   party[0].level=10; party[0].xp=30; party[0].attributes[0]=6;
   party[0].bossWins=2; party[0].repeatWins=1;
   const std::string levelText=saveLevels(party);
-  std::array<CharacterLevel,4> levelsBack{};
+  std::array<CharacterLevel,12> levelsBack{};
   require(loadLevels(levelText,levelsBack),"RTLEVEL valid record loads");
   require(levelsBack[0].level==10 && levelsBack[0].xp==30 &&
           levelsBack[0].attributes[0]==6 && levelsBack[0].bossWins==2,
@@ -85,18 +85,18 @@ int main() {
 
   // Sentinel destinations: a rejected load must not partially mutate them.
   auto sentinelLevels=[] {
-    std::array<CharacterLevel,4> s{};
+    std::array<CharacterLevel,12> s{};
     for(auto& c:s) { c.level=7; c.xp=123; c.attributes[0]=3; c.bossWins=4; c.repeatWins=5; }
     return s;
   };
-  auto levelsUnchanged=[&](const std::array<CharacterLevel,4>& d) {
+  auto levelsUnchanged=[&](const std::array<CharacterLevel,12>& d) {
     for(const auto& c:d)
       if(c.level!=7 || c.xp!=123 || c.attributes[0]!=3 || c.bossWins!=4 || c.repeatWins!=5) return false;
     return true;
   };
   // RTLEVEL mutations.
   {
-    std::array<CharacterLevel,4> d;
+    std::array<CharacterLevel,12> d;
     d=sentinelLevels();
     require(!loadLevels("",d) && levelsUnchanged(d),"RTLEVEL empty record rejected, destination untouched");
     d=sentinelLevels();
@@ -187,7 +187,7 @@ int main() {
   // RTARENA: an out-of-range enum saved from a corrupted in-memory object.
   {
     Arena a(true); a.finalPhase=2; a.setPresence(15);
-    std::array<Input,4> inputs{}; for(auto& i:inputs) i.connected=true;
+    std::array<Input,12> inputs{}; for(auto& i:inputs) i.connected=true;
     for(int t=0;t<20;t++) a.step(inputs);
     const std::string good=saveArenaState(a);
     Arena b;

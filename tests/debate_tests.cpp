@@ -10,7 +10,7 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 static bool has(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
-static std::array<ramen::Input,4> inputWith(bool interact,float z=0.f) { std::array<ramen::Input,4> in{}; in[0].connected=true; in[0].interact=interact; in[0].z=z; return in; }
+static std::array<ramen::Input,12> inputWith(bool interact,float z=0.f) { std::array<ramen::Input,12> in{}; in[0].connected=true; in[0].interact=interact; in[0].z=z; return in; }
 static ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0; s.fortune.campaign=true; s.fortune.page=3; s.beginExploration(15); return s; }
 static void leaveCounter(ramen::Session& s) { s.meal.counterOpen=false; }
 int main() {

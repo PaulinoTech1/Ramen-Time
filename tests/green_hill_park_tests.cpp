@@ -38,7 +38,7 @@ int main() {
  require(contains(park->realLocation,"Green Hill Park"),"the registry places the park in eastern Worcester");
  require(!landmarkExemptFromRamenRule("green_hill_park"),"the park is not exempt from the ramen rule");
  // nearPark: radius 2 around the park, players 0-3 only.
- std::array<WorldWalker,4> walkers{};
+ std::array<WorldWalker,12> walkers{};
  walkers[0]={2.f,0.f}; require(m.nearPark(walkers,0),"standing at the park is near it");
  walkers[0]={0.f,0.f}; require(m.nearPark(walkers,0),"two units west is still near it");
  walkers[0]={4.f,0.f}; require(m.nearPark(walkers,0),"two units east is still near it");
@@ -49,7 +49,7 @@ int main() {
  walkers[0]={3.f,-2.f}; require(!m.nearPark(walkers,0),"Okafor's spot is not near the park examine");
  walkers[0]={5.f,0.f}; require(!m.nearPark(walkers,0),"Silas's spot is not near the park examine");
  walkers[0]={-5.f,-2.f}; require(!m.nearPark(walkers,0),"the Golden rematch spot is not near the park examine");
- require(!m.nearPark(walkers,4),"player 4 does not exist");
+ require(!m.nearPark(walkers,12),"player 12 does not exist");
  // The examine sequence walks the beats in order across a visit.
  require(m.interact(0,1,1),"the first park press starts");
  require(m.step==0 && m.interactionsThisVisit==1 && m.totalInteractions==1,"the first press is beat 0");
@@ -83,7 +83,7 @@ int main() {
  GreenHillPark bad=m; bad.x=99.f; require(!validGreenHillPark(bad),"an out-of-bounds park position is rejected");
  bad=m; bad.interactionsThisVisit=-1; require(!validGreenHillPark(bad),"a negative interaction count is rejected");
  bad=m; bad.step=5; require(!validGreenHillPark(bad),"a step past the sequence is rejected");
- bad=m; bad.activePlayer=4; require(!validGreenHillPark(bad),"an impossible active player is rejected");
+ bad=m; bad.activePlayer=12; require(!validGreenHillPark(bad),"an impossible active player is rejected");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveGreenHillPark(m);
  require(saved.rfind("RTGREENHILL 1 ",0)==0,"the record carries the RTGREENHILL 1 magic");

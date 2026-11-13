@@ -15,7 +15,7 @@ namespace {
 long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"street connectivity assertion failed: "<<message<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
 void walkToCrossGate(ramen::DistrictWorld& w,unsigned player=0,int side=2) {
@@ -91,7 +91,7 @@ int main() {
   require(w.area==AreaId::WorcesterCommon && (w.visited&8u)!=0 && w.visits[3]==1,"Kelley Square north to the Common via Main Street");
   walkToCrossGate(w,0,-2); cross(w);
   require(w.area==AreaId::KelleySquare && w.visits[2]==3,"the Common south returns to Kelley Square via Main Street");
-  require(saveWorld(w).rfind("RTWORLD 6 ",0)==0,"cross-street travel needs no save-format change (still RTWORLD 6)");
+  require(saveWorld(w).rfind("RTWORLD 7 ",0)==0,"cross-street travel adds no save fields (RTWORLD 7 after the Phase D expansion)");
   DistrictWorld restored; require(loadWorld(saveWorld(w),restored) && saveWorld(restored)==saveWorld(w),"cross-street world round-trips");
  }
  // --- Route planning uses the cross-streets ---

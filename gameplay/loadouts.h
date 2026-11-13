@@ -111,13 +111,15 @@ inline bool validLoadout(const CharacterLevel& level,const PlayerLoadout& l) {
  if(techCount>techniqueSlotsForLevel(level.level)) return false;
  return true;
 }
-// Save format RTLOADOUT 1: magic + version + mealHash(payload) header line,
+// Save format RTLOADOUT 2: magic + version + mealHash(payload) header line,
+// v2 writes 12 player records; v1 payloads (4 records) still load, with slots
+// 4-11 taking the starting loadout.
 // then one space-separated record per player (bowl, 8 ingredient indices,
 // 5 technique indices, ownedBowls, ownedIngredients, ownedTechniques).
 // Transactional load: a corrupt record is rejected without mutating the
 // destination. Loadouts are validated against the party levels, so the
 // caller passes the already-loaded levels.
-inline std::string saveLoadouts(const std::array<PlayerLoadout,4>& loadouts) {
+inline std::string saveLoadouts(const std::array<PlayerLoadout,12>& loadouts) {
  std::ostringstream s; s.imbue(std::locale::classic());
  for(const auto& l:loadouts) {
   s<<l.bowl<<' ';
@@ -125,19 +127,19 @@ inline std::string saveLoadouts(const std::array<PlayerLoadout,4>& loadouts) {
   for(int t:l.techniques) s<<t<<' ';
   s<<l.ownedBowls<<' '<<l.ownedIngredients<<' '<<l.ownedTechniques<<' ';
  }
- const auto payload=s.str(); return "RTLOADOUT 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+ const auto payload=s.str(); return "RTLOADOUT 2 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
-inline bool loadLoadouts(const std::string& text,const std::array<CharacterLevel,4>& levels,std::array<PlayerLoadout,4>& destination) {
+inline bool loadLoadouts(const std::string& text,const std::array<CharacterLevel,12>& levels,std::array<PlayerLoadout,12>& destination) {
  if(text.size()>2048) return false;
  const auto nl=text.find('\n'); if(nl==std::string::npos) return false;
  std::istringstream h(text.substr(0,nl)); h.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(h>>magic>>version>>hash) || magic!="RTLOADOUT" || version!=1) return false;
+ if(!(h>>magic>>version>>hash) || magic!="RTLOADOUT" || (version!=1 && version!=2)) return false;
  h>>std::ws; if(!h.eof()) return false;
  const auto payload=text.substr(nl+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic());
- std::array<PlayerLoadout,4> out{};
- for(std::size_t p=0;p<4;p++) {
+ std::array<PlayerLoadout,12> out{};
+ for(std::size_t p=0;p<(version==2?12:4);p++) {
   auto& l=out[p];
   if(!(s>>l.bowl)) return false;
   for(auto& i:l.ingredients) if(!(s>>i)) return false;
@@ -145,7 +147,8 @@ inline bool loadLoadouts(const std::string& text,const std::array<CharacterLevel
   if(!(s>>l.ownedBowls>>l.ownedIngredients>>l.ownedTechniques)) return false;
  }
  s>>std::ws; if(!s.eof()) return false;
- for(std::size_t p=0;p<4;p++) if(!validLoadout(levels[p],out[p])) return false;
+ if(version==1) for(std::size_t p=4;p<12;p++) out[p]=startingLoadout();
+ for(std::size_t p=0;p<12;p++) if(!validLoadout(levels[p],out[p])) return false;
  destination=out; return true;
 }
 }

@@ -125,7 +125,7 @@ int main() {
    a.boss.x=0; a.boss.z=-2; a.boss.height=0;
    CharacterLevel lvl=atLevel(1);
    a.build[0]=computePlayerBuild(lvl,loadout);
-   std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
+   std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
    in[0].charge=true; in[0].aimX=0; in[0].aimZ=-1;
    for(int t=0;t<70;t++) a.step(in);
    in[0].charge=false; in[0].fire=true; in[0].aimX=0; in[0].aimZ=-1;
@@ -143,7 +143,7 @@ int main() {
   c.players[0].x=0; c.players[0].z=0; c.players[0].inventory=12;
   c.boss.x=0; c.boss.z=-2; c.boss.height=0;
   c.build[0]=computePlayerBuild(lvl,withIngs({"thick_wavy_noodles"}));
-  std::array<Input,4> in{}; for(auto& p:in) p.connected=true;
+  std::array<Input,12> in{}; for(auto& p:in) p.connected=true;
   in[0].fire=true; in[0].aimX=0; in[0].aimZ=-1;
   c.step(in);
   int dmg=0;
@@ -174,14 +174,14 @@ int main() {
   // An old RTLOADOUT record (written before noodles existed) has no noodle
   // indices; it must still load and validate.
   PlayerLoadout old=startingLoadout();
-  const std::string saved=saveLoadouts(std::array<PlayerLoadout,4>{old,startingLoadout(),startingLoadout(),startingLoadout()});
-  std::array<PlayerLoadout,4> restored{};
+  const std::string saved=saveLoadouts(std::array<PlayerLoadout,12>{old,startingLoadout(),startingLoadout(),startingLoadout()});
+  std::array<PlayerLoadout,12> restored{};
   require(loadLoadouts(saved,s.levels,restored),"an old loadout without noodles still loads");
   require(restored[0].bowl==old.bowl,"the old loadout survives unchanged");
   // A new loadout with noodles roundtrips.
   PlayerLoadout withNoodles=withIngs({"thin_alkaline_noodles","thick_wavy_noodles"});
-  const std::string saved2=saveLoadouts(std::array<PlayerLoadout,4>{withNoodles,startingLoadout(),startingLoadout(),startingLoadout()});
-  std::array<PlayerLoadout,4> restored2{};
+  const std::string saved2=saveLoadouts(std::array<PlayerLoadout,12>{withNoodles,startingLoadout(),startingLoadout(),startingLoadout()});
+  std::array<PlayerLoadout,12> restored2{};
   require(loadLoadouts(saved2,s.levels,restored2),"a loadout with noodles roundtrips");
   require(restored2[0].ingredients[0]==ingredientIndex("thin_alkaline_noodles") && restored2[0].ingredients[1]==ingredientIndex("thick_wavy_noodles"),"noodle indices survive the roundtrip");
  }

@@ -2,6 +2,7 @@
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #include "gameplay/simulation.h"
+#include "gameplay/jni_contract.h" // frame packet sizes: the Java arrays must match (see docs/phase-d-native-expansion.md)
 #include "gameplay/arena.h"
 #include "gameplay/boss_registry.h"
 #include "gameplay/display_scaling.h"
@@ -58,7 +59,7 @@ ramen::ProfileScenario profileScenario(unsigned presence) {
  if(!session.opening.fightReady()) return ramen::ProfileScenario::Opening;
  if(session.world.exploring) return ramen::ProfileScenario::Streaming;
  if(session.meal.counterOpen) return ramen::ProfileScenario::Counter;
- int players=0; for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) ++players;
+ int players=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++players;
  if(players==4 && !ramen::fightOver(session.arena)) return ramen::ProfileScenario::GoldenChickenFour;
  if(session.outdoors() && session.weather.raining()) return ramen::ProfileScenario::Rain;
  return players==4?ramen::ProfileScenario::FourPlayer:ramen::ProfileScenario::Courtyard;
@@ -180,7 +181,7 @@ template<class Builder> void drawBuilt(Builder make) { const double t=ramen::gfx
 void contactShadow(float x,float z,float rx,float rz,float opacity=.22f) { flushBoxes(); gpu.shadow(x,z,rx,rz,opacity); legacyState(); }
 void drawEggScatter(float progress) { flushBoxes(); gpu.scatter(progress); legacyState(); }
 void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth) {
- if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth));return;}
+ if(graphicsMode<2 || index>=4) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth));return;} // slots 4-11 take the uncached path: the GPU cache has 4 actor slots (kinds 5-8) and kind 9 is eggs, so a 12-actor cache would draw slot 6 as eggs (Phase I owns the cache growth)
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,4> cached;
  auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth);
@@ -250,9 +251,9 @@ void drawAreaScene() {
  if(graphicsMode>=2) drawCachedAreaScene(world.area,wet); else drawModel(buildAreaSceneModel(world.area,wet,false));
 }
 void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
- static std::array<int,1+4*(1+ramen::kFoodCount)> old{};
+ static std::array<int,1+12*(1+ramen::kFoodCount)> old{};
  static ramen::Model model;static bool valid=false;static unsigned long long revision=0;
- std::array<int,1+4*(1+ramen::kFoodCount)> key{};key[0]=int(presence);size_t at=1;
+ std::array<int,1+12*(1+ramen::kFoodCount)> key{};key[0]=int(presence);size_t at=1;
  for(const auto& diner:r.diners) {key[at++]=diner.fullness;for(int item:diner.tray) key[at++]=item;}
  if(!valid||key!=old) {const auto t=ramen::gfxNow();model=ramen::mergeModels(ramen::mergeModels(ramen::buildCounterModel(r,presence),ramen::buildMarketCounterPropsModel()),ramen::buildMarketInteriorModel());ramen::glStats.buildMs+=ramen::gfxNow()-t;old=key;valid=true;revision=nextSlot0Revision();}
  flushBoxes();gpu.cached(model,0,revision);legacyState();
@@ -321,7 +322,7 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
    for(float tx:{-8.f,-4.f,4.f,8.f}) for(float tz:{-1.f,1.f}) { box(tx,.5f,tz,.75f,.08f,.5f,.62f,.4f,.22f); box(tx,.22f,tz,.12f,.22f,.12f,.3f,.22f,.15f); }
    box(0,.04f,4.4f,1.2f,.025f,.2f,.3f,.78f,.8f);
   }
-  for(unsigned i=0;i<4;i++) if(presence&(1u<<i)) {
+  for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) {
    ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=o.walkers[i].x; actor.z=o.walkers[i].z; actor.facingZ=1.f;
    drawPlayer(static_cast<int>(i),actor,0,false); // opening walk: no fight, no health bar
   }
@@ -339,10 +340,10 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
   box(ex,ey,ez,.08f,.07f,.08f,1,.78f,.25f);
  }
  const float retreat=std::clamp((progress-.2f)/.5f,0.f,1.f);
- for(int i=0;i<4;i++) {
+ for(int i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue;
-  const float qx=-1.8f+1.2f*float(i),qz=-2.3f;
-  const float x=qx+(ramen::Arena::pad(i)-qx)*retreat,z=qz+(3.5f-qz)*retreat;
+  const float qx=-1.8f+1.2f*float(i%4),qz=-2.3f+1.2f*float(i/4);
+  const float x=qx+(ramen::Arena::pad(i)-qx)*retreat,z=qz+(ramen::Arena::padZ(i)-qz)*retreat;
   ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=x; actor.z=z; actor.facingZ=1.f;
   drawPlayer(i,actor,0,false); // opening entrance: no fight, no health bar
  }
@@ -592,7 +593,7 @@ void drawDistrict(unsigned presence) {
     drawModel(ramen::buildPedestrianCrowdModel(session.pedestrians, session.clock.minuteOfDay * 60 + session.clock.tickInMinute));
     // Players as full models in exploration (PR #3), using the re-haul
     // articulated model via drawPlayer.
-    for (int i = 0; i < 4; i++) if ((presence & (1u << i)) != 0) {
+    for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) {
       const auto& p = world.walkers[static_cast<std::size_t>(i)];
       ramen::Player actor;
       actor.connected = true; actor.present = true; actor.health = 100;
@@ -700,7 +701,7 @@ void drawRegionalFight() {
  const auto& ra=rf.arena();
  drawEggScatter(1);
  drawEggPiles(1);
- for(int i=0;i<4;++i) {
+ for(int i=0;i<12;++i) {
   const auto& p=ra.players[i]; if(!p.present) continue;
   drawPlayer(i,p,ra.ticks,true); // regional boss fight: health bar shows
  }
@@ -810,14 +811,14 @@ void renderShadowMap() {
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_frame(JNIEnv* env,jobject,jfloatArray controls,jint presence,jint collectMask,jint steps,jfloatArray output) try {
  std::lock_guard<std::mutex> lock(arenaMutex);
- if(env->GetArrayLength(controls)!=44 || env->GetArrayLength(output)!=59) return;
+ if(!ramen::validFramePacket(env->GetArrayLength(controls),env->GetArrayLength(output))) return;
  const auto inputStart=profiler.start();
  // 11 floats per player: x,z,aimX,aimZ,fire,connected,dodge,charge,
  // cancel,interact,guard; collect rides in collectMask.
- std::array<float,44> raw{}; env->GetFloatArrayRegion(controls,0,44,raw.data());
+ std::array<float,ramen::kFrameInputSize> raw{}; env->GetFloatArrayRegion(controls,0,ramen::kFrameInputSize,raw.data());
  if(env->ExceptionCheck()) return;
- std::array<ramen::Input,4> inputs{};
- for(int i=0;i<4;++i) inputs[i]={raw[i*11],raw[i*11+1],raw[i*11+2],raw[i*11+3],raw[i*11+4]>.5f,raw[i*11+5]>.5f,raw[i*11+6]>.5f,raw[i*11+7]>.5f,raw[i*11+8]>.5f,raw[i*11+9]>.5f,(collectMask&(1<<i))!=0,raw[i*11+10]>.5f};
+ std::array<ramen::Input,12> inputs{};
+ for(int i=0;i<12;++i) inputs[i]={raw[i*11],raw[i*11+1],raw[i*11+2],raw[i*11+3],raw[i*11+4]>.5f,raw[i*11+5]>.5f,raw[i*11+6]>.5f,raw[i*11+7]>.5f,raw[i*11+8]>.5f,raw[i*11+9]>.5f,(collectMask&(1<<i))!=0,raw[i*11+10]>.5f};
  if(graphicsProbeScene>=2) {
   presence=graphicsProbeScene==2?0:15;
   for(int i=0;i<4;i++) {inputs[i]={};inputs[i].connected=true;}
@@ -828,11 +829,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    if(arena.ticks%1800==0||ramen::fightOver(arena)) {ramen::graphicsFixture(session,8);arena.boss.phase=1+int(++fixtureCycle%3);}
   }
  }
- profiler.setScenario(profileScenario(static_cast<unsigned>(presence)&15u));
- session.prepareArenaFrame(inputs,static_cast<unsigned>(presence)&15u); arena.clearEvents();
+ profiler.setScenario(profileScenario(static_cast<unsigned>(presence)&ramen::kPresenceMask));
+ session.prepareArenaFrame(inputs,static_cast<unsigned>(presence)&ramen::kPresenceMask); arena.clearEvents();
  profiler.finish(ramen::ProfileMetric::Input,inputStart);
  for(int tick=0;tick<std::clamp(int(steps),0,6);++tick) {
-  session.step(inputs,static_cast<unsigned>(presence)&15u,&profiler); // opening -> fight -> ramen counter (Phase 9)
+  session.step(inputs,static_cast<unsigned>(presence)&ramen::kPresenceMask,&profiler); // opening -> fight -> ramen counter (Phase 9)
   for(auto& input:inputs) { input.fire=false; input.dodge=false; input.cancel=false; input.collect=false; }
  }
  // A render that advances no ticks (the pause overlay sets steps=0)
@@ -842,7 +843,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // runs only when the loop above ran zero times. IMPLEMENTED_UNVERIFIED:
  // native.cpp is not host-compiled; a presence change with no
  // intervening render stays invisible until the next render.
- if(std::clamp(int(steps),0,6)==0) session.observeCinematicPresence(inputs,static_cast<unsigned>(presence)&15u);
+ if(std::clamp(int(steps),0,6)==0) session.observeCinematicPresence(inputs,static_cast<unsigned>(presence)&ramen::kPresenceMask);
  const auto renderStart=profiler.start();
  const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; if(profiler.enabled) gpuClock.begin();
  if(graphicsMode>0) vertexStream.begin();
@@ -880,19 +881,19 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  else if(session.regionalActive()) drawRegionalFight(); // the regional fight draws its own arena (D3); it takes precedence over the map, fortune, and world
  else if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
  else if(session.fortuneBlocking()) drawFortune();
- else if(session.world.exploring) drawDistrict(static_cast<unsigned>(presence)&15u);
- else if(!opening.fightReady()) drawOpening(opening,static_cast<unsigned>(presence)&15u);
- else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&15u);
+ else if(session.world.exploring) drawDistrict(static_cast<unsigned>(presence)&ramen::kPresenceMask);
+ else if(!opening.fightReady()) drawOpening(opening,static_cast<unsigned>(presence)&ramen::kPresenceMask);
+ else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask);
  else {
  drawMarketHall();
 
  drawEggScatter(1);
  drawEggPiles(1);
 
- constexpr float colors[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
- for(int i=0;i<4;++i) {
+ constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
+ for(int i=0;i<12;++i) {
   const auto& p=arena.players[i]; const auto& c=colors[i];
-  box(ramen::Arena::pad(i),.03f,3.5f,.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
+  box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
   if(!p.present) continue;
   contactShadow(p.x,p.z,.48f,.32f);
   drawPlayer(i,p,arena.ticks,true); // M7: the player model (body, spherical head, feet, egg, status, health, markers); arena is the Golden Chicken fight, so the health bar shows
@@ -961,7 +962,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    const bool electric=boss.attack==ramen::BossAttack::Electric;
    const float r=electric?.5f:1.f,g=electric?.85f:.45f,b=electric?1.f:.08f;
    guide(boss.x,boss.z,boss.x+boss.directionX*12,boss.z+boss.directionZ*12,r,g,b);
-   for(int i=0;i<4;i++) if(boss.volleyTargets&(1u<<i)) guide(boss.x,boss.z,boss.mark2X[i],boss.mark2Z[i],r,g,b);
+   for(int i=0;i<12;i++) if(boss.volleyTargets&(1u<<i)) guide(boss.x,boss.z,boss.mark2X[i],boss.mark2Z[i],r,g,b);
   }
   if(boss.attack==ramen::BossAttack::Peck) ring(boss.x+boss.directionX,boss.z+boss.directionZ,1.2f,.4f,1,.3f);
   if(boss.attack==ramen::BossAttack::Grab) ring(boss.x+boss.directionX,boss.z+boss.directionZ,1.5f,1,.9f,.9f);
@@ -1043,7 +1044,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(graphicsMode>0) vertexStream.end();
  profiler.finish(ramen::ProfileMetric::CpuRendering,renderStart);
  if(profiler.enabled) frameStats.record(ramen::gfxNow()-renderWallStart,gpuClock.completed.data(),gpuClock.completedCount,graphicsMode,graphicsProbeScene,target.w,target.h);
- std::array<float,59> snapshot{};
+ std::array<float,ramen::kFrameSnapshotSize> snapshot{};
  // Regional fights (D3): the snapshot carries the regional arena's
  // players and the regional boss, not the idle opening arena. The
  // boss attack slot is 0 for a regional fight (regional attacks are
@@ -1051,21 +1052,21 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // its state instead of looking up a Golden attack hint).
  const bool inRegional=session.regionalActive();
  const ramen::Arena& snapArena=inRegional?session.regional->arena():arena;
- for(int i=0;i<4;++i) { const auto& p=snapArena.players[i]; snapshot[i*10]=p.x; snapshot[i*10+1]=p.z; snapshot[i*10+2]=float(p.inventory); snapshot[i*10+3]=float(p.health); snapshot[i*10+4]=float(p.events); snapshot[i*10+5]=p.connected?1.f:0.f; snapshot[i*10+6]=p.chargeTime; snapshot[i*10+7]=p.dodgeCooldown; snapshot[i*10+8]=p.dodgeTime; snapshot[i*10+9]=float(p.reviveTicks)/90.f; }
- snapshot[40]=inRegional?float(session.regional->bossHealth()):float(arena.targetHealth); snapshot[41]=float(snapArena.ticks%1000000u);
- snapshot[42]=inRegional?float(session.regional->bossState()):static_cast<float>(arena.boss.state); snapshot[43]=inRegional?0.f:static_cast<float>(arena.boss.attack); snapshot[44]=inRegional?float(session.regional->susanoStage()>0?session.regional->susanoStage():session.regional->bossPhase()):float(arena.boss.phase);
- snapshot[46]=static_cast<float>(opening.stage); snapshot[47]=float(opening.line); snapshot[48]=float(opening.selection); snapshot[49]=float(opening.ajitama);
+ for(int i=0;i<12;++i) { const auto& p=snapArena.players[i]; snapshot[i*10]=p.x; snapshot[i*10+1]=p.z; snapshot[i*10+2]=float(p.inventory); snapshot[i*10+3]=float(p.health); snapshot[i*10+4]=float(p.events); snapshot[i*10+5]=p.connected?1.f:0.f; snapshot[i*10+6]=p.chargeTime; snapshot[i*10+7]=p.dodgeCooldown; snapshot[i*10+8]=p.dodgeTime; snapshot[i*10+9]=float(p.reviveTicks)/90.f; }
+ snapshot[120]=inRegional?float(session.regional->bossHealth()):float(arena.targetHealth); snapshot[121]=float(snapArena.ticks%1000000u);
+ snapshot[122]=inRegional?float(session.regional->bossState()):static_cast<float>(arena.boss.state); snapshot[123]=inRegional?0.f:static_cast<float>(arena.boss.attack); snapshot[124]=inRegional?float(session.regional->susanoStage()>0?session.regional->susanoStage():session.regional->bossPhase()):float(arena.boss.phase);
+ snapshot[126]=static_cast<float>(opening.stage); snapshot[127]=float(opening.line); snapshot[128]=float(opening.selection); snapshot[129]=float(opening.ajitama);
  bool any=false,living=false; for(const auto& p:snapArena.players) if(p.present) { any=true; living=living||p.health>0; }
- snapshot[45]=inRegional?(any&&!living?2.f:0.f):session.world.exploring?3.f:!opening.fightReady()?0.f:session.progress.result==ramen::RunResult::Defeat?2.f:arena.targetHealth==0?1.f:any&&!living?2.f:0.f;
- snapshot[50]=meal.counterOpen?1.f:0.f; for(int i=0;i<4;i++) snapshot[51+i]=float(meal.diners[static_cast<std::size_t>(i)].fullness);
+ snapshot[125]=inRegional?(any&&!living?2.f:0.f):session.world.exploring?3.f:!opening.fightReady()?0.f:session.progress.result==ramen::RunResult::Defeat?2.f:arena.targetHealth==0?1.f:any&&!living?2.f:0.f;
+ snapshot[130]=meal.counterOpen?1.f:0.f; for(int i=0;i<4;i++) snapshot[131+i]=float(meal.diners[static_cast<std::size_t>(i)].fullness);
  // PIG-03: the Truffle Tyrant's presentation state, 0 for any other
- // fight (the boss attack slot [43] stays 0 for regionals). [55] the
- // Palate Trial (0 Idle / 1 Presented / 2 Judged), [56] the critics
- // judgment (0 Rejection / 1 Revision / 2 Approval), [57] the aroma
- // state (0 Fresh / 1 Concentrated / 2 Dissipating), [58] whether the
+ // fight (the boss attack slot [123] stays 0 for regionals). [135] the
+ // Palate Trial (0 Idle / 1 Presented / 2 Judged), [136] the critics
+ // judgment (0 Rejection / 1 Revision / 2 Approval), [137] the aroma
+ // state (0 Fresh / 1 Concentrated / 2 Dissipating), [138] whether the
  // judged trial was correct (1) or wrong (0).
- snapshot[55]=inRegional?float(session.regional->bossTrial()):0.f; snapshot[56]=inRegional?float(session.regional->bossJudgment()):0.f; snapshot[57]=inRegional?float(session.regional->bossAroma()):0.f; snapshot[58]=inRegional?float(session.regional->bossTrialCorrect()):0.f;
- env->SetFloatArrayRegion(output,0,59,snapshot.data());
+ snapshot[135]=inRegional?float(session.regional->bossTrial()):0.f; snapshot[136]=inRegional?float(session.regional->bossJudgment()):0.f; snapshot[137]=inRegional?float(session.regional->bossAroma()):0.f; snapshot[138]=inRegional?float(session.regional->bossTrialCorrect()):0.f;
+ env->SetFloatArrayRegion(output,0,ramen::kFrameSnapshotSize,snapshot.data());
 } catch(const std::exception& error) {
  __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","render failure: %s",error.what());
  auto type=env->FindClass("java/lang/RuntimeException");if(type) env->ThrowNew(type,error.what());
@@ -1086,7 +1087,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::lock_guard<std::mutex> lock(arenaMutex);
  if(!ramen::loadArenaState(text,arena)) return false;
  // Physical holds cannot survive an Activity: never release a stale charge or revive.
- for(int i=0;i<4;i++) { arena.cancelActions(i); arena.players[i].connected=false; }
+ for(int i=0;i<12;i++) { arena.cancelActions(i); arena.players[i].connected=false; }
  arena.clearEvents();
  // The arena record does not store the build (it is derived from RTLEVEL/
  // RTLOADOUT), so re-apply it after a restore or a leveled player would
@@ -1168,7 +1169,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 }
 // Phase 9 ramen counter. Separate RTMEAL 1 record: RTARENA 2 and RTOPEN 1 are unchanged.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_restaurantText(JNIEnv* env,jobject,jint presence) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=meal.counterOpen?(session.cat.menuOpen?ramen::catText(session.cat,session.story,static_cast<unsigned>(presence)&15u,session.catWeather()):session.customer.open?ramen::customerText(session.customer):session.festival.open()?session.festival.text():session.story.active?ramen::narrativeText(session.story):ramen::restaurantText(meal,static_cast<unsigned>(presence)&15u)+"\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,static_cast<unsigned>(presence)&15u,session.catWeather())):""; if(meal.counterOpen && !session.cat.menuOpen) { text+="\n"+ramen::hospitalText(session.hospital); text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay); }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=meal.counterOpen?(session.cat.menuOpen?ramen::catText(session.cat,session.story,static_cast<unsigned>(presence)&ramen::kPresenceMask,session.catWeather()):session.customer.open?ramen::customerText(session.customer):session.festival.open()?session.festival.text():session.story.active?ramen::narrativeText(session.story):ramen::restaurantText(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask)+"\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,static_cast<unsigned>(presence)&ramen::kPresenceMask,session.catWeather())):""; if(meal.counterOpen && !session.cat.menuOpen) { text+="\n"+ramen::hospitalText(session.hospital); text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay); }
  }
  return env->NewStringUTF(text.c_str());
 }
@@ -1190,7 +1191,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openCounter(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); if(session.fortuneBlocking()) return false; if(meal.counterOpen) { if(session.cat.menuOpen) return true; if(!session.story.active) session.story.talk(); return true; } return session.openCounter(); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restUntilMorning(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.restUntilMorning(); }
-extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_restartFight(JNIEnv*,jobject,jint presence) { std::lock_guard<std::mutex> lock(arenaMutex); session.restartFight(static_cast<unsigned>(presence)&15u); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_restartFight(JNIEnv*,jobject,jint presence) { std::lock_guard<std::mutex> lock(arenaMutex); session.restartFight(static_cast<unsigned>(presence)&ramen::kPresenceMask); }
 // Phase 10: separate story record; older saves need no migration of the existing records.
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveStory(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::saveNarrative(session.story); }
@@ -1253,7 +1254,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::lock_guard<std::mutex> lock(arenaMutex); return ramen::loadWeather(text,session.weather);
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_beginExploration(JNIEnv*,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); return session.beginExploration(static_cast<unsigned>(presence)&15u);
+ std::lock_guard<std::mutex> lock(arenaMutex); return session.beginExploration(static_cast<unsigned>(presence)&ramen::kPresenceMask);
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_exploreRefusalText(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.exploreRefusalReason(); }
@@ -1265,7 +1266,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    text="GENO'S LESSON\n"+session.ambientText;
    text+=session.genoScene.ticks<360?"\nListen to Chef Geno. Controls are paused.":session.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
   } else if(session.chats.active()) text=ramen::chatText(session.chats);
-  else if(session.winter.modalActive()) text=ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&15u);
+  else if(session.winter.modalActive()) text=ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&ramen::kPresenceMask);
   else if(!session.ambientText.empty() && session.ambientTextTicks>0) text="WORCESTER\n"+session.ambientText;
   // Day 3 G1: the exploration guide is the default in-world content, not
   // a replacement for transient messages. The Geno lesson, NPC chat,
@@ -1273,7 +1274,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
   // when none is active the guide (area, gates, landmarks, boss spots,
   // plaques, controls) is what the player sees. Derived from live session
   // state by Session::explorationGuideText, the same path host tests cover.
-  else text=session.explorationGuideText(static_cast<unsigned>(presence)&15u);
+  else text=session.explorationGuideText(static_cast<unsigned>(presence)&ramen::kPresenceMask);
  }
  return env->NewStringUTF(text.c_str());
 }
@@ -1327,7 +1328,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 // Phase16: independent modular narrative record; all older record schemas remain intact.
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openWinter(JNIEnv*,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); return session.openWinter(static_cast<unsigned>(presence)&15u);
+ std::lock_guard<std::mutex> lock(arenaMutex); return session.openWinter(static_cast<unsigned>(presence)&ramen::kPresenceMask);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginWinterRestore(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); session.beginWinterRestore();
@@ -1363,7 +1364,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::lock_guard<std::mutex> lock(arenaMutex); return ramen::loadFortune(text,session.fortune);
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openNpcChat(JNIEnv*,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); return session.openNpcChat(static_cast<unsigned>(presence)&15u);
+ std::lock_guard<std::mutex> lock(arenaMutex); return session.openNpcChat(static_cast<unsigned>(presence)&ramen::kPresenceMask);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginChatRestore(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); session.beginChatRestore();
@@ -1668,7 +1669,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openSoy(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.openSoy(); }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_progressStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.progress.revision*8+(session.progress.shopOpen?4:0)+static_cast<int>(session.progress.result); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_progressText(JNIEnv* env,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::progressText(session.progress,meal,static_cast<unsigned>(presence)&15u); return env->NewStringUTF(text.c_str());
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::progressText(session.progress,meal,static_cast<unsigned>(presence)&ramen::kPresenceMask); return env->NewStringUTF(text.c_str());
 }
 // Bowl Builder (UNVERIFIED on device: the JNI methods exist, but no Java
 // call site has run on the Pixel yet; the C++ modal is host-verified).
@@ -1676,7 +1677,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.builder.open?1:0; }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_fightMaxHealth(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.regionalActive()?session.regional->bossMaxHealth():arena.phaseMaxHealth; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderText(JNIEnv* env,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&15u,&session.mastery); return env->NewStringUTF(text.c_str());
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&ramen::kPresenceMask,&session.mastery); return env->NewStringUTF(text.c_str());
 }
 // Perfect Pressure challenge (UNVERIFIED on device: JNI methods exist, but
 // no Java call site has run on the Pixel yet; the C++ modal is host-verified).
@@ -1691,7 +1692,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 // openCooking JNI: the counter step opens it.
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_cookingStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.cooking.open?1:0; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cookingText(JNIEnv* env,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::cookingText(session.cooking,static_cast<unsigned>(presence)&15u); return env->NewStringUTF(text.c_str());
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::cookingText(session.cooking,static_cast<unsigned>(presence)&ramen::kPresenceMask); return env->NewStringUTF(text.c_str());
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginCookingRestore(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); session.beginCookingRestore();
@@ -1737,7 +1738,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_counterPanel(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.counterPanel(); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_backToCounter(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.backToCounter(); }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_focusCounterAction(JNIEnv*,jobject,jint player,jint shortcut) { std::lock_guard<std::mutex> lock(arenaMutex); return player>=0 && player<4 && session.focusCounterAction(static_cast<unsigned>(player),shortcut); }
-extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_counterMenuHint(JNIEnv* env,jobject,jint player) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(player>=0 && player<4) text=session.counterMenuHint(static_cast<unsigned>(player)); } return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_focusCounterAction(JNIEnv*,jobject,jint player,jint shortcut) { std::lock_guard<std::mutex> lock(arenaMutex); return player>=0 && player<12 && session.focusCounterAction(static_cast<unsigned>(player),shortcut); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_counterMenuHint(JNIEnv* env,jobject,jint player) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(player>=0 && player<12) text=session.counterMenuHint(static_cast<unsigned>(player)); } return env->NewStringUTF(text.c_str()); }
 
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setGraphicsMode(JNIEnv*,jobject,jint mode) { graphicsMode=std::clamp(int(mode),0,2); }

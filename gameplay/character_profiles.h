@@ -257,7 +257,7 @@ struct CharacterProfile {
  CharacterPreferences preferences;
 };
 // Single-level validation mirroring the per-element rules of validLevels
-// in levels.h (which validates a 4-party array). A test pins agreement
+// in levels.h (which validates a 12-party array). A test pins agreement
 // between the two so they cannot drift silently.
 inline bool validSingleLevel(const CharacterLevel& c) {
  if(c.level<1 || c.level>kMaxLevel) return false;

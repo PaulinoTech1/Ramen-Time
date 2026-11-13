@@ -29,7 +29,7 @@ static void drainUntil(ramen::QuestLog& log,ramen::CampaignProgress& progress,in
 }
 static ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0; s.fortune.campaign=true; s.fortune.page=3; s.beginExploration(15); return s; }
 static void leaveCounter(ramen::Session& s) { s.meal.counterOpen=false; }
-static std::array<ramen::Input,4> inputWith(bool interact) { std::array<ramen::Input,4> in{}; in[0].connected=true; in[0].interact=interact; return in; }
+static std::array<ramen::Input,12> inputWith(bool interact) { std::array<ramen::Input,12> in{}; in[0].connected=true; in[0].interact=interact; return in; }
 int main() {
  using namespace ramen;
  require(validQuestDefs() && validStoryQuests(),"story quest defs valid (20 quests, >=2 options, branch after first beat)");

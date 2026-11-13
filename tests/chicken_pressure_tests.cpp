@@ -8,7 +8,7 @@ static void require(bool ok,const char* why){++checks;if(!ok){std::cerr<<why<<"\
 int main(){
  Arena a(true);a.setPresence(1);a.boss.phase=2;a.boss.state=BossState::Recovery;a.boss.timer=10000;
  a.players[0].x=a.boss.x+.95f;a.players[0].z=a.boss.z;
- std::array<Input,4> in{};in[0].connected=true;
+ std::array<Input,12> in{};in[0].connected=true;
  a.step(in);
  require(a.players[0].health<100,"visible Phoenix flames burn a nearby player");
  const int health=a.players[0].health;a.step(in);
@@ -59,7 +59,7 @@ int main(){
  require(!restored.cinematicActive() && restored.cinematicDef==nullptr && restored.closeQteCooldown==300,"restore discards the transient grab without applying an old penalty");
  // --- Black Hole mash QTE (Boss 2026-11-12): the well freezes, the party
  // mashes out per player, failures are downed into the void. ---
- auto live=[&](unsigned presence) { std::array<Input,4> v{}; for(unsigned p=0;p<4;p++) v[p].connected=(presence&(1u<<p))!=0; return v; };
+ auto live=[&](unsigned presence) { std::array<Input,12> v{}; for(unsigned p=0;p<4;p++) v[p].connected=(presence&(1u<<p))!=0; return v; };
  auto armWell=[&](Session& game,unsigned presence) {
   game.opening=MarketOpening::afterOrder();game.fortune.page=3;game.arena.setPresence(presence);
   game.arena.boss.phase=2;game.arena.boss.state=BossState::Execute;game.arena.boss.attack=BossAttack::BlackHole;

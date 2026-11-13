@@ -27,7 +27,7 @@ struct MapState { bool open{}; int owner{-1}; AreaId destination{AreaId::Count};
 // invalid and are ignored by the caller, never clamped to an area.
 inline bool mapDestinationIndexValid(int area) { return area>=0 && area<=(int)AreaId::Count; }
 inline bool openMap(MapState& m,int player) {
- if(m.open || player<0 || player>3) return false;
+ if(m.open || player<0 || player>11) return false;
  m.open=true; m.owner=player; return true;
 }
 inline bool closeMap(MapState& m,int player) {

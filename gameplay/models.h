@@ -16,11 +16,11 @@
 #include "mesh.h"
 #include "procedural_textures.h"
 namespace ramen {
-// The four player identities (June blue, Theo orange, Wren purple, Sol
-// green), matching the renderer's colours.
+// The twelve player identities, matching the renderer's colours
+// and kPlayerIdentities exactly.
 inline void playerColor(int i,float& r,float& g,float& b) {
- static constexpr float colors[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
- const int k=std::clamp(i,0,3);
+ static constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
+ const int k=std::clamp(i,0,11);
  r=colors[k][0]; g=colors[k][1]; b=colors[k][2];
 }
 inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth) {
@@ -29,8 +29,8 @@ inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth) {
  // Per-player secondary (apron) colours, distinct from the body colour
  // so the apron reads in grayscale as well as in colour: June pale
  // blue-white, Theo pale gold, Wren lavender, Sol pale green.
- static constexpr float secondary[4][3]={{.92f,.94f,.98f},{1.f,.85f,.6f},{.85f,.75f,1.f},{.8f,1.f,.85f}};
- const int k=std::clamp(i,0,3);
+ static constexpr float secondary[12][3]={{.92f,.94f,.98f},{1.f,.85f,.6f},{.85f,.75f,1.f},{.8f,1.f,.85f},{.968f,.968f,.952f},{.62f,.82f,.82f},{.96f,.66f,.68f},{.648f,.768f,.712f},{.848f,.944f,1.f},{.96f,.72f,.84f},{.82f,.752f,.68f},{.84f,.96f,.7f}}; // slots 4-11: primary mixed 60% toward white
+ const int k=std::clamp(i,0,11);
  const float sr=secondary[k][0], sg=secondary[k][1], sb=secondary[k][2];
  const float dim=p.connected?1.f:.35f; // a disconnected player is dimmed
  if(p.health<=0) {
@@ -111,7 +111,8 @@ inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth) {
  // 8 face: two dark eyes on the front of the head.
  place(mergeMeshes(boxAt(-.08f,1.36f-crouch+bob,.22f+lean,.02f,.025f,.01f),boxAt(.08f,1.36f-crouch+bob,.22f+lean,.02f,.025f,.01f)),.08f,.08f,.08f);
  // 9 headwear, per player: June blue headband, Theo orange cap, Wren
- // purple hair, Sol green bandana.
+ // purple hair, Sol green bandana. Slots 4-11 share the headband
+ // fallback; distinct props are a Phase F art decision.
  Mesh hat;
  if(i==1) {
   hat=transformMesh(cylinderMesh(.20f,.08f,12),0,1.50f-crouch+bob,lean,0); // cap
@@ -126,7 +127,8 @@ inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth) {
  }
  place(hat,r*dim,g*dim,b*dim);
  // 10 back item, per player, for rear-view identity: June tasting
- // spoon, Theo towel, Wren notebook, Sol ladle.
+ // spoon, Theo towel, Wren notebook, Sol ladle. Slots 4-11 share
+ // the ladle fallback; distinct props are a Phase F art decision.
  Mesh back;
  if(i==0) {
   back=transformMesh(cylinderMesh(.02f,.18f,6),0,.85f-crouch+bob,-.17f+lean,0); // spoon handle

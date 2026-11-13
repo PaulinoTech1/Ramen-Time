@@ -122,9 +122,9 @@ struct RegionalFight {
  // Tyrant judges trials; other bosses report 0.
  int bossTrialCorrect() const { return std::visit([](const auto& e){ if constexpr (requires { e.boss.trialCorrect; }) return e.boss.trialCorrect?1:0; else return 0; },enc); }
  void setBossPos(float x,float z) { std::visit([x,z](auto& e){ e.boss.x=x; e.boss.z=z; },enc); }
- void step(const std::array<Input,4>& in) { std::visit([&](auto& e){ e.step(in); },enc); }
- void applyBuilds(const std::array<BuildModifiers,4>& builds) { std::visit([&](auto& e){ e.applyBuilds(builds); },enc); }
- void applySoy(const std::array<Soy,4>& soy) { std::visit([&](auto& e){ e.applySoy(soy); },enc); }
+ void step(const std::array<Input,12>& in) { std::visit([&](auto& e){ e.step(in); },enc); }
+ void applyBuilds(const std::array<BuildModifiers,12>& builds) { std::visit([&](auto& e){ e.applyBuilds(builds); },enc); }
+ void applySoy(const std::array<Soy,12>& soy) { std::visit([&](auto& e){ e.applySoy(soy); },enc); }
  // Domain/revive input priority (Fourteen Seals M1): Square (interact)
  // spends the daily Domain charge in a regional fight, and the same press
  // starts a teammate revive or poison cure when a downed or poisoned
@@ -137,10 +137,10 @@ struct RegionalFight {
  // Arena applies its own stricter guards when it steps (no damage or
  // throw event this tick), so this check is a deliberate superset: in the
  // worst case a rejected revive costs one Domain edge, never a charge.
- bool reviveTargetInRange(const std::array<Input,4>& in,unsigned presence) const {
+ bool reviveTargetInRange(const std::array<Input,12>& in,unsigned presence) const {
   return std::visit([&](const auto& e) {
    const auto& a=e.arena;
-   for(unsigned i=0;i<4;i++) {
+   for(unsigned i=0;i<12;i++) {
     if((presence&(1u<<i))==0) continue;
     const auto& helper=a.players[i];
     if(!helper.connected || helper.health<=0 || helper.stunTicks!=0) continue;
@@ -148,7 +148,7 @@ struct RegionalFight {
     const auto& input=in[i];
     if(!input.interact || input.fire || input.charge || input.dodge || input.cancel || helper.evading) continue;
     if(std::abs(input.x)>=.1f || std::abs(input.z)>=.1f) continue;
-    for(unsigned j=0;j<4;j++) if(j!=i) {
+    for(unsigned j=0;j<12;j++) if(j!=i) {
      const auto& mate=a.players[j];
      if(!mate.present) continue;
      if(mate.health==0 || mate.poisonDoses>0) {
@@ -166,13 +166,13 @@ struct Session {
  // Culinary Power Progression: per-player levels and Bowl Builder loadouts.
  // The opening fight is level 1 with the starting loadout, so the baseline
  // build (all 100s) is what a fresh Session fights with.
- std::array<CharacterLevel,4> levels{};
- std::array<PlayerLoadout,4> loadouts{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+ std::array<CharacterLevel,12> levels{};
+ std::array<PlayerLoadout,12> loadouts{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
  // Technique mastery: per-player XP per technique, earned by using the
  // technique in combat (the arena accumulates grants; drainMasteryXp moves
  // them here after each arena step). Mastery feeds computeBuild via
  // applyBuilds, so the arena always fights with the current mastery.
- std::array<TechniqueMastery,4> mastery{};
+ std::array<TechniqueMastery,12> mastery{};
  // Character profiles (expansion Phase C): the roster plus its M-4
  // commit watermark. The roster is the authority for profile identity
  // and personal progression going forward; the slot arrays above stay
@@ -200,12 +200,12 @@ struct Session {
    {{QteAction::Dodge,-1,57,0,true}},1,"escape","throw","resume",true};
   return def;
  }
- bool startCloseQte(const std::array<Input,4>& in,unsigned presence) {
+ bool startCloseQte(const std::array<Input,12>& in,unsigned presence) {
   if(closeQteCooldown>0) {--closeQteCooldown;return false;}
   if(cinematicDef || arena.boss.phase!=2 || arena.targetHealth<=0 ||
      (arena.boss.state!=BossState::Approach && arena.boss.state!=BossState::Execute) || arena.ticks%30!=0)return false;
   int target=-1;float nearest=3.24f;
-  for(int i=0;i<4;i++)if((presence&(1u<<i)) && in[i].connected && !in[i].cancel && arena.players[i].present && arena.players[i].health>0) {
+  for(int i=0;i<12;i++)if((presence&(1u<<i)) && in[i].connected && !in[i].cancel && arena.players[i].present && arena.players[i].health>0) {
    const float d=GoldenChicken::distance2(arena.players[i].x,arena.players[i].z,arena.boss.x,arena.boss.z);
    if(d<nearest){nearest=d;target=i;}
   }
@@ -215,9 +215,9 @@ struct Session {
   if(!cinematic.begin(&prompt,1,true))return false;
   cinematic.stopOnMiss=true;cinematicDef=&closeQteDef();phaseCinematicTarget=target;closeQteCooldown=300;return true;
  }
- void applyCloseQteOutcome(const std::array<Input,4>& in,unsigned presence) {
+ void applyCloseQteOutcome(const std::array<Input,12>& in,unsigned presence) {
   const int i=phaseCinematicTarget;
-  if(cinematic.failed() && !cinematic.disconnectTimeout && i>=0 && i<4 && (presence&(1u<<i)) && in[i].connected && arena.players[i].health>0) {
+  if(cinematic.failed() && !cinematic.disconnectTimeout && i>=0 && i<12 && (presence&(1u<<i)) && in[i].connected && arena.players[i].health>0) {
    auto& p=arena.players[i];
    int damage=resistantDamage(arena.soy[i],35,true,false,false);
    damage=damage*(100+100*(arena.encounterPartySize-1)/3)/100;
@@ -232,7 +232,7 @@ struct Session {
    p.z=std::clamp(p.z+dz/d*4.f,-4.5f,5.f);
    p.reviveProtectionTicks=30; // One consequence; no flame hit on the return tick.
   }
-  if(cinematic.succeeded() && i>=0 && i<4 && (presence&(1u<<i)) && in[i].connected && arena.players[i].health>0) {
+  if(cinematic.succeeded() && i>=0 && i<12 && (presence&(1u<<i)) && in[i].connected && arena.players[i].health>0) {
    arena.players[i].reviveProtectionTicks=std::max(30,arena.players[i].reviveProtectionTicks);arena.players[i].events|=8;
   }
   cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;
@@ -259,7 +259,7 @@ struct Session {
   if(blackHoleQteFired || cinematicDef!=nullptr) return false;
   if(arena.boss.phase!=2 || arena.boss.state!=BossState::Execute || arena.boss.attack!=BossAttack::BlackHole || arena.targetHealth<=0) return false;
   bool anyone=false;
-  for(int i=0;i<4;i++) if((presence&(1u<<i)) && arena.players[i].present && arena.players[i].health>0) anyone=true;
+  for(int i=0;i<12;i++) if((presence&(1u<<i)) && arena.players[i].present && arena.players[i].health>0) anyone=true;
   if(!anyone) return false; // no living player to prompt: the well runs without a QTE and the defeat handoff follows
   QtePrompt prompt=blackHoleQteDef().prompts[0];
   if(!cinematic.begin(&prompt,1,true)) return false; // skipPrelude: the fight IS the prelude (close-QTE pattern)
@@ -278,7 +278,7 @@ struct Session {
   // Successful players take nothing; the well keeps pulling for its
   // remaining duration once the freeze lifts.
   if(!cinematic.disconnectTimeout) {
-   for(unsigned i=0;i<4;i++) {
+   for(unsigned i=0;i<12;i++) {
     if((presence&(1u<<i))==0 || cinematic.results[i].disconnected || cinematic.everDisconnected[i]) continue;
     if(cinematic.everFailed[i] && arena.players[i].health>0) {
      auto& p=arena.players[i];
@@ -427,7 +427,7 @@ struct Session {
  // disagree.
  std::string gatePromptLines(unsigned presence) const {
   std::string out;
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && world.nearGate(i)) {
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.nearGate(i)) {
    if(!out.empty()) out+="\n";
    out+=world.gateLine(i);
   }
@@ -467,7 +467,7 @@ struct Session {
  // the prompt applies those guards, the same way the routing pairs a
  // near* check with a !defeated check.
  BossId bossSpotAt(unsigned player) const {
-  if(player>=4) return BossId::Count;
+  if(player>=12) return BossId::Count;
   if(world.area==AreaId::Canal && world.nearPressureHouse(player)) return BossId::KettleWarden;
   if(world.area==AreaId::PortlandStreet && world.nearLedgerOffice(player)) return BossId::CensusHen;
   if(world.area==AreaId::PortlandStreet && world.nearRailPlatform(player)) return BossId::RailConductor;
@@ -500,7 +500,7 @@ struct Session {
  // it is available. Same per-player prefix style as gatePromptLines.
  std::string bossPromptLines(unsigned presence) const {
   std::string out;
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) {
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    const auto spot=bossSpotAt(i);
    if(spot==BossId::Count) continue;
    std::string line;
@@ -531,7 +531,7 @@ struct Session {
  }
  std::string explorationGuideText(unsigned presence) const {
   const auto defeated=[this](BossId id) { return bossProgress.bosses[static_cast<std::size_t>(id)].defeated; };
-  const auto guide=worldText(world,presence&15u,
+  const auto guide=worldText(world,presence&4095u,
    defeated(BossId::KettleWarden),   // canalLiberated: pressure house
    defeated(BossId::CensusHen),      // portlandLiberated: ledger office
    defeated(BossId::Glassbeak),      // commonLiberated: glass garden
@@ -770,9 +770,9 @@ struct Session {
   else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
   else return false;
   regional->applyBuilds(arena.build);
-  std::array<Soy,4> soy; for(unsigned i=0;i<4;i++) soy[i]=progress.combatSoy(i);
+  std::array<Soy,12> soy; for(unsigned i=0;i<12;i++) soy[i]=progress.combatSoy(i);
   regional->applySoy(soy);
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i); p.z=3.f; }
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i%4); p.z=3.f-1.5f*static_cast<float>(i/4); }
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   r.discovered=true; r.encountered=true;
   return true;
@@ -793,9 +793,9 @@ struct Session {
   applyBuilds();
   regional.emplace(GoldenChickenEncounter{BossId::GoldenChicken,1200,600,presence});
   regional->applyBuilds(arena.build);
-  std::array<Soy,4> soy; for(unsigned i=0;i<4;i++) soy[i]=progress.combatSoy(i);
+  std::array<Soy,12> soy; for(unsigned i=0;i<12;i++) soy[i]=progress.combatSoy(i);
   regional->applySoy(soy);
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i); p.z=3.f; }
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i%4); p.z=3.f-1.5f*static_cast<float>(i/4); }
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
   r.discovered=true; r.encountered=true;
   return true;
@@ -815,9 +815,9 @@ struct Session {
   applyBuilds();
   regional.emplace(SusanoChickenEncounter{BossId::SusanoChicken,2000,500,presence});
   regional->applyBuilds(arena.build);
-  std::array<Soy,4> soy; for(unsigned i=0;i<4;i++) soy[i]=progress.combatSoy(i);
+  std::array<Soy,12> soy; for(unsigned i=0;i<12;i++) soy[i]=progress.combatSoy(i);
   regional->applySoy(soy);
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i); p.z=3.f; }
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i%4); p.z=3.f-1.5f*static_cast<float>(i/4); }
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
   r.discovered=true; r.encountered=true;
   bossProgress.susanoAttemptCount=std::min(100000,bossProgress.susanoAttemptCount+1);
@@ -848,7 +848,7 @@ struct Session {
   // slots do not change: the bowl's slots/capacity and the technique
   // level slots still gate what is equipped (computeBuild is the
   // authority). The bits persist in RTLOADOUT and RTPROGRESS.
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) grantAllItems(loadouts[i]);
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) grantAllItems(loadouts[i]);
   progress.grantAllSoy(presence);
   awardVictoryXp(presence,repeat);
  }
@@ -866,7 +866,7 @@ struct Session {
  void drainRegionalMasteryXp() {
   if(!regional.has_value()) return;
   bool tierUp=false;
-  for(unsigned p=0;p<4;p++) for(int t=0;t<13;t++) {
+  for(unsigned p=0;p<12;p++) for(int t=0;t<13;t++) {
    const int xp=regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
    if(xp>0 && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
    regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
@@ -913,7 +913,7 @@ struct Session {
  // wipe the fight ends with no progress lost; the boss resets and can be
  // challenged again. A downed player stays down in regional fights (no
  // teammate revive yet: the Arena's revive is gated on combat arenas).
- void stepRegionalFight(const std::array<Input,4>& in,unsigned presence) {
+ void stepRegionalFight(const std::array<Input,12>& in,unsigned presence) {
   if(!regional.has_value()) return;
   // A regional entrance cinematic freezes the encounter until the QTE
   // resolves (the Fourth Egg pattern, applied to regional fights). The
@@ -935,7 +935,7 @@ struct Session {
   // (allowDomain); all regional encounters allow it today.
   {
    bool anyInteract=false;
-   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].interact) anyInteract=true;
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].interact) anyInteract=true;
    const bool domainEdge=anyInteract && !domainUseHeld && !regional->reviveTargetInRange(in,presence);
    domainUseHeld=anyInteract;
    if(domainEdge && canUseDomain(domain)) {
@@ -975,7 +975,7 @@ struct Session {
    return;
   }
   bool any=false,living=false;
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { any=true; living=living||regional->arena().players[i].health>0; }
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { any=true; living=living||regional->arena().players[i].health>0; }
   if(any && !living) {
    // A wipe records the best stage reached, then resets to stage 1 for
    // the next attempt; no campaign progress is lost.
@@ -988,7 +988,7 @@ struct Session {
  // inside the stage that triggered it. The entrance's SKIP ARRIVAL is
  // deferred, not lost: it sets entranceTicks to 239 and the entrance
  // ends on the first step after the QTE resolves.
- void stepCinematic(const std::array<Input,4>& in,unsigned presence) {
+ void stepCinematic(const std::array<Input,12>& in,unsigned presence) {
   if(cinematicDef==nullptr) return;
   // M-1 (Grok G-025/G-026): a downed AND disconnected player is not a
   // playable target. They cannot respond and the outcome is moot (0 HP),
@@ -999,8 +999,8 @@ struct Session {
   // players can still press buttons and still resolve. Health cannot
   // change during a cinematic (the arena is frozen), so the filter is
   // stable within a prompt except for connection flaps.
-  unsigned effective=presence&15u;
-  for(unsigned i=0;i<4;i++) if((effective&(1u<<i)) && !in[i].connected && arena.players[i].health<=0) effective&=~(1u<<i);
+  unsigned effective=presence&4095u;
+  for(unsigned i=0;i<12;i++) if((effective&(1u<<i)) && !in[i].connected && arena.players[i].health<=0) effective&=~(1u<<i);
   cinematic.step(in,effective);
  }
  // Presence observation for renders that advance no ticks (Grok
@@ -1015,10 +1015,10 @@ struct Session {
  // presence change with no intervening render stays invisible until
  // the next render or resume (a JNI call from the Java
  // device-listener path would be needed for full coverage).
- void observeCinematicPresence(const std::array<Input,4>& in,unsigned presence) {
+ void observeCinematicPresence(const std::array<Input,12>& in,unsigned presence) {
   if(cinematicDef==nullptr) return;
-  unsigned effective=presence&15u;
-  for(unsigned i=0;i<4;i++) if((effective&(1u<<i)) && !in[i].connected && arena.players[i].health<=0) effective&=~(1u<<i);
+  unsigned effective=presence&4095u;
+  for(unsigned i=0;i<12;i++) if((effective&(1u<<i)) && !in[i].connected && arena.players[i].health<=0) effective&=~(1u<<i);
   cinematic.observePresence(effective);
  }
  // The Fourth Egg outcome, applied exactly once when the opening fight
@@ -1031,7 +1031,7 @@ struct Session {
   if(cinematicDef==nullptr || std::string(cinematicDef->id)!="fourth_egg") return;
   if(cinematic.failed()) {
    camera.shake(20,0.3f); // the strike lands: a short camera shake (disabled under reduced motion)
-   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected) {
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected) {
     auto& p=arena.players[i]; p.health=std::max(1,p.health-20);
    }
   }
@@ -1069,13 +1069,13 @@ struct Session {
    // trigger time. The QTE reads the live inputs each tick and suspends
    // the prompt if the target is actually disconnected.)
    int target=-1; float nearest=1e9f;
-   for(int i=0;i<4;i++) if((presence&(1u<<i))!=0 && arena.players[i].present && arena.players[i].health>0) {
+   for(int i=0;i<12;i++) if((presence&(1u<<i))!=0 && arena.players[i].present && arena.players[i].health>0) {
     float dx=arena.players[i].x-arena.boss.x,dz=arena.players[i].z-arena.boss.z,d=dx*dx+dz*dz;
     if(d<nearest) { nearest=d; target=i; }
    }
    if(target<0) return false;
    int rescuer=-1;
-   for(int i=0;i<4;i++) if(i!=target && (presence&(1u<<i))!=0 && arena.players[i].present && arena.players[i].health>0) { rescuer=i; break; }
+   for(int i=0;i<12;i++) if(i!=target && (presence&(1u<<i))!=0 && arena.players[i].present && arena.players[i].health>0) { rescuer=i; break; }
    QtePrompt prompts[5]{}; for(int i=0;i<def->promptCount;i++) prompts[i]=def->prompts[i];
    prompts[0].targetPlayer=target; // the def carries -1 here: the runtime target is set at trigger time
    poltriumphCinematicDone=true; phaseCinematicTarget=target;
@@ -1102,7 +1102,7 @@ struct Session {
    // player must succeed every prompt to dodge the ring (everFailed
    // records failures across the whole sequence; results[] alone only
    // holds the last prompt).
-   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && !cinematic.everFailed[i]) mask|=1u<<i;
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !cinematic.everFailed[i]) mask|=1u<<i;
   } else if(id=="poltriumph") {
    // Targeted prompt: only the ricochet target can dodge the ring, either
    // by succeeding the Dodge prompt or by being rescued after failing it.
@@ -1137,7 +1137,7 @@ struct Session {
   if(std::string(cinematicDef->trigger)!="regional_entrance") return;
   if(cinematic.failed()) {
    camera.shake(20,0.3f); // the strike lands: a short camera shake (disabled under reduced motion)
-   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected) {
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected) {
     auto& p=regional->arena().players[i]; p.health=std::max(1,p.health-20);
    }
   }
@@ -1147,7 +1147,7 @@ struct Session {
  // for the renderer. Cleared when the player leaves the area or the text
  // expires; never a quest or a modal.
  GenoScene genoScene{};
- std::array<bool,4> antidoteHeld{};
+ std::array<bool,12> antidoteHeld{};
  std::string ambientText{};
  int ambientTextTicks{};
  // The Perfect Pressure cooking-engineering challenge modal: opened when
@@ -1177,13 +1177,13 @@ struct Session {
  Cooking cooking{};
  Customer customer{}; // Phase 3: Mabel, the morning regular (RTCUST 1)
  int lastCookedBroth{-1}, lastCookedTare{-1}; // Phase 3: snapshot of the last finished bowl, taken on Completed before grantCookingRewards clears it; the serve path reads it
- void applyBuilds() { for(unsigned i=0;i<4;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); }
+ void applyBuilds() { for(unsigned i=0;i<12;i++) arena.build[i]=computePlayerBuild(levels[i],loadouts[i],&mastery[i]); }
  // Drain the arena's accumulated mastery XP grants into this Session's
  // mastery state, then re-apply builds if any tier changed (a tier-up
  // changes combat modifiers immediately).
  void drainMasteryXp() {
   bool tierUp=false;
-  for(unsigned p=0;p<4;p++) for(int t=0;t<13;t++) {
+  for(unsigned p=0;p<12;p++) for(int t=0;t<13;t++) {
    const int xp=arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
    if(xp>0 && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
    arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
@@ -1197,12 +1197,12 @@ struct Session {
  // minimum 1) for a repeat boss win. Amounts of 0 or less are a no-op.
  void awardXp(unsigned presence,int amount,bool isRepeat) {
   if(amount<=0) return;
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) {
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    auto& c=levels[i];
    if(addXp(c,amount,isRepeat)) grantLevelRewards(i,c.level);
   }
   applyBuilds();
-  if(presence&15u) progress.changed(); // XP awards must reach the Android autosave trigger.
+  if(presence&4095u) progress.changed(); // XP awards must reach the Android autosave trigger.
  }
  // A boss win grants 100 XP to each present player; a repeat win against
  // the SAME boss grants half. Repeat is per boss, from the boss record:
@@ -1215,7 +1215,7 @@ struct Session {
  // The first-time win also grants the Reinforced Street Bowl. Called
  // exactly once per victory.
  void awardVictoryXp(unsigned presence,bool repeat) {
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) {
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    auto& c=levels[i];
    if(repeat) c.repeatWins=std::min(100000,c.repeatWins+1);
    else { c.bossWins=std::min(100000,c.bossWins+1); grantBowl(loadouts[i],"reinforced_street"); }
@@ -1244,7 +1244,7 @@ struct Session {
  // Mastery is independent of levels/loadouts; an older save without mastery
  // keeps the all-Apprentice default.
  void beginLevelRestore() { levels={}; }
- void beginLoadoutRestore() { loadouts={startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()}; }
+ void beginLoadoutRestore() { loadouts={startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()}; }
  void beginMasteryRestore() { mastery={}; }
  void beginProfileRestore() { storeReset(profileStore); }
  // Living Worcester / boss restores. Each follows the begin*/restore*
@@ -1423,7 +1423,7 @@ struct Session {
  bool restoreBossProgress(const std::string& text) { BossProgress p; if(!loadBossProgress(text,p)) return false; bossProgress=p; refreshGateGuards(); return true; }
  void beginDomainRestore() { domain=DomainState{}; }
  bool restoreDomain(const std::string& text) { DomainState d; if(!loadDomainState(text,d)) return false; domain=d; return true; }
- bool restoreLevels(const std::string& text) { std::array<CharacterLevel,4> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
+ bool restoreLevels(const std::string& text) { std::array<CharacterLevel,12> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
  // Profiles (expansion Phase C): transactional restore through the
  // store (a corrupt record leaves the store untouched, and a
  // successful restore adopts the restored roster wholesale with the
@@ -1433,14 +1433,14 @@ struct Session {
  bool restoreProfiles(const std::string& text) { return storeRestore(profileStore,text); }
  void confirmProfilesCommitted() { storeConfirmCommitted(profileStore); }
  bool restoreLoadouts(const std::string& text) {
-  std::array<PlayerLoadout,4> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l;
+  std::array<PlayerLoadout,12> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l;
   // The Susano reward is durable: a victor carries every item, including
   // items appended to the catalogs after the victory. Re-apply the grant
   // on restore so the owned bits never fall behind the catalog.
   if(bossProgress.susanoRewardClaimed) for(auto& pl:loadouts) grantAllItems(pl);
   applyBuilds(); return true;
  }
- bool restoreMastery(const std::string& text) { std::array<TechniqueMastery,4> m; if(!loadMastery(text,m)) return false; mastery=m; applyBuilds(); return true; }
+ bool restoreMastery(const std::string& text) { std::array<TechniqueMastery,12> m; if(!loadMastery(text,m)) return false; mastery=m; applyBuilds(); return true; }
  void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;
@@ -1468,7 +1468,7 @@ struct Session {
  void beginQuestRestore() { quests=QuestLog{}; }
  void beginHospitalRestore() { hospital=HospitalVisitor{}; }
  void beginChatRestore() { chats=NpcChats{}; chats.close(); }
- bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; const bool opened=chats.request(world,presence&15u,winter.progress.stage>0,fortune.complete()); if(opened) applyChatMemory(); return opened; }
+ bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; const bool opened=chats.request(world,presence&4095u,winter.progress.stage>0,fortune.complete()); if(opened) applyChatMemory(); return opened; }
  bool encounterEnded() const { return fightOver(arena) || progress.result!=RunResult::Active; }
  bool counterAllowed() const { return !genoScene.active && opening.fightReady() && encounterEnded(); }
  int counterPanel() const {
@@ -1492,7 +1492,7 @@ struct Session {
   meal.requireRelease(); story.requireRelease(); return true;
  }
  bool focusCounterAction(unsigned player,int shortcut) {
-  if(player>=4 || !counterAllowed() || fortuneBlocking() || counterPanel()!=1) return false;
+  if(player>=12 || !counterAllowed() || fortuneBlocking() || counterPanel()!=1) return false;
   auto& diner=meal.diners[player];
   if(shortcut==4) diner.cursor=kActionFightAgain;
   else if(shortcut==3) {
@@ -1503,7 +1503,7 @@ struct Session {
   meal.confirmHeld[player]=true; meal.navHeld[player]=true; return true;
  }
  std::string counterMenuHint(unsigned player) const {
-  if(player>=4 || counterPanel()!=1) return "";
+  if(player>=12 || counterPanel()!=1) return "";
   const auto& diner=meal.diners[player];
   std::string selected="Selected: ";
   if(diner.cursor<kFoodCount) {
@@ -1545,7 +1545,7 @@ struct Session {
  bool outdoors() const { return !meal.counterOpen && !fortuneBlocking() && !inInterior() && (opening.stage==OpeningStage::OutsideMarket || world.exploring); }
  Weather localWeather() const { return outdoors()?weather:Weather{}; }
  CatWeather catWeather() const { return localWeather().raining()?CatWeather::Inclement:CatWeather::Calm; }
- void prepareArenaFrame(const std::array<Input,4>& in,unsigned presence) { if(fortuneBlocking() || world.exploring) return; for(int i=0;i<4;i++) if(in[static_cast<std::size_t>(i)].cancel) arena.cancelActions(i); arena.setPresence(presence&15u); }
+ void prepareArenaFrame(const std::array<Input,12>& in,unsigned presence) { if(fortuneBlocking() || world.exploring) return; for(int i=0;i<12;i++) if(in[static_cast<std::size_t>(i)].cancel) arena.cancelActions(i); arena.setPresence(presence&4095u); }
  // The specific reason exploration is refused, for the HUD (Pixel feedback:
  // the old generic line never named the actual blocker). Empty when
  // exploration is allowed. The order matches beginExploration's checks.
@@ -1581,7 +1581,7 @@ struct Session {
  bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; refreshGateGuards(); return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
- bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&15u); if(opened) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } return opened; }
+ bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&4095u); if(opened) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } return opened; }
  void beginWorldRestore() { world=DistrictWorld{}; }
  void beginWeatherRestore() { weather=Weather{}; }
  void beginCatRestore() { cat=MarketCat{}; }
@@ -1718,7 +1718,7 @@ struct Session {
   if(technocopia.calibratedTareDue()) { for(auto& l:loadouts) grantIngredient(l,"calibrated_tare"); technocopia.markCalibratedTareGranted(); changed=true; }
   if(technocopia.precisionTareDue()) { for(auto& l:loadouts) grantIngredient(l,"precision_tare_blueprint"); technocopia.markPrecisionTareGranted(); changed=true; }
   if(technocopia.overfittedXpDue()) { awardXp(presence,50,false); technocopia.markOverfittedXpGranted(); changed=true; }
-  if(technocopia.ramenExeXpDue()) { awardXp(presence,50,false); for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedRepair,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } technocopia.markRamenExeXpGranted(); changed=true; }
+  if(technocopia.ramenExeXpDue()) { awardXp(presence,50,false); for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::EmbeddedEngineer,NpcFact::HelpedRepair,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } technocopia.markRamenExeXpGranted(); changed=true; }
   if(changed) applyBuilds();
   syncTechnocopiaMemory();
  }
@@ -1777,14 +1777,14 @@ struct Session {
  // other level-gated ambient content).
  int maxPlayerLevel() const { int m=1; for(const auto& c:levels) m=std::max(m,c.level); return m; }
  bool useAntidote(unsigned player) {
-  if(player>=4 || genoScene.active || cinematicActive() || fortuneBlocking() || progress.shopOpen || builder.open || !arena.players[player].present) return false;
+  if(player>=12 || genoScene.active || cinematicActive() || fortuneBlocking() || progress.shopOpen || builder.open || !arena.players[player].present) return false;
   auto& p=arena.players[player];auto& d=meal.diners[player];
   if(p.health<=0 || p.poisonDoses==0 || d.antidotes<=0) return false;
   --d.antidotes;p.poisonDoses=0;p.poisonTicks=0;p.events|=16384;progress.changed();return true;
  }
- void step(const std::array<Input,4>& in,unsigned presence,Profiler* profiler=nullptr) {
+ void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
-  presence&=15u;
+  presence&=4095u;
   // Day 3 G9/G10: sticky first-time hint observations, read before any
   // early return: the map can be open in any branch (it is a HUD
   // overlay, never a pause), and a scooter can only be riding after a
@@ -1982,7 +1982,7 @@ struct Session {
      // is present for it. Attending is witnessed, not direct: the player
      // watches his act, they do not perform it with him.
      recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::AttendedPerformance,NpcKnowledgeSource::Witnessed,-1,clock.day);
-     for(unsigned p=0;p<4;p++) if((presence&(1u<<p))!=0) { const float dx=world.walkers[p].x-stuggle.x,dz=world.walkers[p].z-stuggle.z; if(dx*dx+dz*dz<=16.f) recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(p),clock.day); }
+     for(unsigned p=0;p<12;p++) if((presence&(1u<<p))!=0) { const float dx=world.walkers[p].x-stuggle.x,dz=world.walkers[p].z-stuggle.z; if(dx*dx+dz*dz<=16.f) recordFact(npcMemory,MemorySubject::Stuggle,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(p),clock.day); }
      stuggleRepeatFollowUp=stuggleKnewBefore;
      ambientText=stuggle.currentText(); ambientTextTicks=150;
     }
@@ -2004,7 +2004,7 @@ struct Session {
    // confirmHeld): Turtle Boy first, then the nearest present NPC, then
    // the Stuggle Brother. A handled interaction consumes the frame so the
    // same press does not also trigger gate travel.
-   for(unsigned i=0;i<4;i++) {
+   for(unsigned i=0;i<12;i++) {
     if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel || !in[i].interact) continue;
     const bool down=true,edge=down && !world.confirmHeld[i];
     if(!edge) continue;
@@ -2535,10 +2535,10 @@ struct Session {
    // travel. A refused retreat consumes nothing: walking continues.
    // The release guard is cleared on the first tick no Collect is
    // held, so a fresh press after a retreat opens the counter.
-   bool collectDown=false; for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) collectDown=true;
+   bool collectDown=false; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) collectDown=true;
    if(!collectDown) retreatNeedsCollectRelease=false;
    bool counter=false,retreat=false;
-   for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
    if(counter && !retreatNeedsCollectRelease) { openCounter(); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
@@ -2596,9 +2596,9 @@ struct Session {
    }
    return;
   }
-  if(encounterEnded()) for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].collect && !in[i].cancel) { openCounter(); return; }
+  if(encounterEnded()) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].collect && !in[i].cancel) { openCounter(); return; }
   if(encounterEnded() && progress.result!=RunResult::Active) {
-   for(unsigned i=0;i<4;i++) { bool down=(presence&(1u<<i)) && in[i].connected && !in[i].cancel && in[i].interact; bool edge=down&&!progress.confirmHeld[i]; progress.confirmHeld[i]=down;
+   for(unsigned i=0;i<12;i++) { bool down=(presence&(1u<<i)) && in[i].connected && !in[i].cancel && in[i].interact; bool edge=down&&!progress.confirmHeld[i]; progress.confirmHeld[i]=down;
     if(edge) { startHungryFight(presence); return; }
    }
   }
@@ -2625,7 +2625,7 @@ struct Session {
   if(startPhaseCinematic(presence)) { stepCinematic(in,presence); return; }
   if(startBlackHoleQte(presence)) { stepCinematic(in,presence); return; }
   if(startCloseQte(in,presence)) {stepCinematic(in,presence);return;}
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool held=(presence&(1u<<i)) && in[i].connected && !in[i].cancel && in[i].guard && in[i].interact;
    if(held && !antidoteHeld[i]) useAntidote(i);
    antidoteHeld[i]=held;arena.soy[i]=progress.combatSoy(i);
@@ -2651,7 +2651,7 @@ struct Session {
    if(progress.result==RunResult::Victory) recordOpeningVictory(presence);
    else if(progress.result==RunResult::Defeat) {
     arena.boss.orbActive=false; arena.boss.clearVolley(); arena.boss.impact=false; for(auto& egg:arena.eggs) egg.active=false;
-    for(int i=0;i<4;i++) arena.cancelActions(i);
+    for(int i=0;i<12;i++) arena.cancelActions(i);
     // The opening defeat sends the player outside (Pixel feedback): no
     // immediate retry at the counter. Chef Geno greets them outside the
     // Market and tells them to level up at the other ramen shops. The

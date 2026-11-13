@@ -83,7 +83,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private HorizontalScrollView actionScroll;
  private volatile boolean walkingScene;
  private final Object inputLock=new Object();
- private final float[] pending=new float[44], controls=new float[44], snapshot=new float[59];
+  // JNI frame contract (expansion Phase D): 12 players x 11 input floats
+ // (stride 11, field order unchanged) and 12 x 10 snapshot floats + 19
+ // globals (globals base 120). These sizes MUST match
+ // gameplay/jni_contract.h (kFrameInputSize=132, kFrameSnapshotSize=139);
+ // the native guard returns silently on mismatch. Slots 4-11 stay zero
+ // until Phase E routes controllers to them; publish() still fills 0-3.
+ private final float[] pending=new float[132], controls=new float[132], snapshot=new float[139];
  private int presence,collectPending;
  private final boolean[] interacting=new boolean[4];
  private final boolean[] chargeButton=new boolean[4], chargeHeld=new boolean[4], triggerArmed={true,true,true,true};
@@ -991,7 +997,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(openCatRequested) { catRefused=!openCat(); openCatRequested=false; hudDirty=true; }
   if(replayOpening) { startOpening(false); resetArena(); replayOpening=false; }
   int mask,collectMask;
-  synchronized(inputLock) { System.arraycopy(pending,0,controls,0,44); mask=presence; collectMask=steps>0?collectPending:0; if(steps>0) collectPending=0; for(int p=0;p<4;p++) { pending[p*11+8]=0; if(steps>0) pending[p*11+4]=pending[p*11+6]=0; } }
+  synchronized(inputLock) { System.arraycopy(pending,0,controls,0,132); mask=presence; collectMask=steps>0?collectPending:0; if(steps>0) collectPending=0; for(int p=0;p<4;p++) { pending[p*11+8]=0; if(steps>0) pending[p*11+4]=pending[p*11+6]=0; } }
   if(steps>0 && menuActive()) synchronized(inputLock) {
    for(int p=0;p<4;p++) if(touchMenuNav[p]!=0) { controls[p*11+1]=touchMenuNav[p]; touchMenuNav[p]=0; }
   }
@@ -1016,15 +1022,15 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(profileCallbacks==0) android.util.Log.i("RamenProfile",profileJson());
   }
   if(!focused || paused) frameTiming.reset();
-  else if(interval>0 && frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+" bossState="+(int)snapshot[42]+" players="+Integer.bitCount(mask)); frameTiming.reset(); }
+  else if(interval>0 && frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); frameTiming.reset(); }
   for(int p=0;p<4;p++) { final int player=p,events=((int)snapshot[p*10+4])&~65536/* bit 65536 is the sound-only boss cluck: no haptic */; if(events!=0) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,(events&32768)!=0?Feedback.Event.GroundSlam:(events&8192)!=0?Feedback.Event.PlayerThrown:(events&4096)!=0?Feedback.Event.PoisonPeck:(events&512)!=0?Feedback.Event.PhoenixScream:(events&64)!=0?Feedback.Event.Cluck:(events&32)!=0?Feedback.Event.PlayerDamage:(events&4)!=0?Feedback.Event.EggImpact:(events&2)!=0?Feedback.Event.EggThrow:(events&(128|256))!=0?Feedback.Event.Revived:(events&8)!=0?Feedback.Event.Dodge:(events&16)!=0?Feedback.Event.ChargeReady:Feedback.Event.EggPickup); }); }
   int damaged=0; for(int p=0;p<4;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
   if(damaged!=0) { final int hitPlayers=damaged; runOnUiThread(()->{ if(focused&&!paused) { hud.damage(hitPlayers,controllers.reducedMotion); if(cues!=null) cues.playDamage(); } }); }
   int impactEvents=0; for(int p=0;p<4;p++) impactEvents|=(int)snapshot[p*10+4];
   if((impactEvents&32768)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playGroundImpact(); });
   if((impactEvents&65536)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playCluck(); });
-  walkingScene=!inFortune && (int)snapshot[46]>=3; inOpening=(int)snapshot[46]!=2; inCounter=!inOpening && snapshot[50]>0; inWorld=!inOpening && snapshot[45]==3;
-  final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[46],inCounter,inWorld,(int)snapshot[45],snapshot[40]>0);
+  walkingScene=!inFortune && (int)snapshot[126]>=3; inOpening=(int)snapshot[126]!=2; inCounter=!inOpening && snapshot[130]>0; inWorld=!inOpening && snapshot[125]==3;
+  final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[126],inCounter,inWorld,(int)snapshot[125],snapshot[120]>0);
   if(musicScene!=lastMusicScene) { lastMusicScene=musicScene; runOnUiThread(()->{ if(music!=null) { if(musicScene==2) music.silence(); else music.scene(musicScene==1); } }); }
   if(inChallenge) {
    if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | PERFECT PRESSURE\n"+pressureChallengeText(); runOnUiThread(()->showHud(label)); }
@@ -1070,23 +1076,23 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    hudDirty=false;
    StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Press X to resume / Circle controllers":"")+"\n").append(openingText()).append('\n');
    String cine=cinematicText(); if(!cine.isEmpty()) text.append(cineHud(cine)).append('\n');
-   if(!walkingScene || paused) text.append(snapshot[46]>=3?"Left stick: walk | Confirm: interact":snapshot[46]<1?"Press X or R1 (touch: tap right side): continue | Left stick up/down: choose":"Get to your egg piles! SKIP ARRIVAL is available.");
+   if(!walkingScene || paused) text.append(snapshot[126]>=3?"Left stick: walk | Confirm: interact":snapshot[126]<1?"Press X or R1 (touch: tap right side): continue | Left stick up/down: choose":"Get to your egg piles! SKIP ARRIVAL is available.");
    for(int p=0;p<4;p++) if((mask&(1<<p))!=0) text.append(p==0?"\n":" | ").append("P").append(p+1).append(" ").append(playerName(p)).append(controls[p*11+5]>0?" ready":" DISCONNECTED");
    final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
   }
   else if(!inFortune && !inWorld && !inOpening && !inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
    boolean regional=regionalActive();
-   StringBuilder text=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press X to resume / Square restart / Circle controllers":(regional?regionalBossName()+" HP ":snapshot[44]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[44]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[40])+"\n");
-   if(snapshot[45]==1 || snapshot[45]==2) {
+   StringBuilder text=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press X to resume / Square restart / Circle controllers":(regional?regionalBossName()+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+"\n");
+   if(snapshot[125]==1 || snapshot[125]==2) {
     String result=progressText(mask); int firstLine=result.indexOf('\n');
     text.setLength(0);
-    text.append(snapshot[45]==1?"Victory!\nThe chicken returns to normal and leaves.\n\n":"You're cooked\nYour campaign progress is safe.\n\n");
+    text.append(snapshot[125]==1?"Victory!\nThe chicken returns to normal and leaves.\n\n":"You're cooked\nYour campaign progress is safe.\n\n");
     text.append(firstLine>=0?result.substring(firstLine+1):result);
    }
 
    String cine=cinematicText(); if(!cine.isEmpty()) text.append(cineHud(cine)).append("\n"); // phase cinematics (M15/M16) and regional intros (M17) show their prompt here; the opening branch has its own copy
-   if(!regional && (snapshot[45]==1 || snapshot[45]==2)) text.append("L2 (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
+   if(!regional && (snapshot[125]==1 || snapshot[125]==2)) text.append("L2 (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
    if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) text.append(reason).append("\n"); }
    if(paused) text.append("Move: left stick | Aim: right stick | R1 throw | Circle dodge | Hold/release R2 charge | Square pickup at piles | L1 guard | Hold L1 + Press X: Antidote | Triangle soy sauces | L2 explore\n");
    for(int p=0;p<4;p++) if((mask&(1<<p))!=0) {

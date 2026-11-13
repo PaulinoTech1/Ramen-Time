@@ -6,7 +6,7 @@
 namespace {
 long checks=0;
 void require(bool v,const char* why) { ++checks; if(!v) { std::cerr<<"fortune assertion failed: "<<why<<'\n'; std::exit(1); } }
-using Inputs=std::array<ramen::Input,4>;
+using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 void acknowledge(ramen::Session& s,unsigned player=0) { for(int t=0;t<ramen::kOpeningMinLineTicks;t++) s.step(idle(),15); auto in=idle(); in[player].interact=true; s.step(in,15); }
 void rejects(const std::string& text) { auto f=ramen::FortuneEncounter::mainStory(); const auto before=ramen::saveFortune(f); require(!ramen::loadFortune(text,f),"corrupt record rejected"); require(ramen::saveFortune(f)==before && f.blocking(),"reject cannot skip pending mandatory scene"); }

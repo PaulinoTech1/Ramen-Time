@@ -6,7 +6,7 @@ namespace {
 long checks=0;
 void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"bowl_builder assertion failed: "<<what<<'\n'; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 void tick(Session& s,const Inputs& in,unsigned presence=15) { s.arena.setPresence(presence); s.step(in,presence); }
 void press(Session& s,int p,unsigned presence=15) { auto in=idle(); in[static_cast<std::size_t>(p)].interact=true; tick(s,in,presence); tick(s,idle(),presence); }
@@ -16,7 +16,7 @@ void navX(Session& s,int p,float x,unsigned presence=15) { auto in=idle(); in[st
 // (the progression_tests defeat-to-counter setup).
 
 void acknowledgeGeno(ramen::Session& s,unsigned mask=15) {
- if(!s.genoScene.active)return;std::array<ramen::Input,4> input{};for(auto& p:input)p.connected=true;
+ if(!s.genoScene.active)return;std::array<ramen::Input,12> input{};for(auto& p:input)p.connected=true;
  for(int t=0;t<390;t++)s.step(input,mask);input[0].interact=true;s.step(input,mask);input[0].interact=false;s.step(input,mask);
 }
 Session atCounter() {

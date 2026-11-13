@@ -100,15 +100,15 @@ struct StuggleBrother {
   if(ctx.maxPlayerLevel>=40 && (nextRandom()%4u)==0) { currentDialogue=23; dialogueTicks=180; return 23; }
   return nextDialogue();
  }
- float nearestPlayerDistance(const std::array<WorldWalker,4>& walkers,unsigned presence) const {
+ float nearestPlayerDistance(const std::array<WorldWalker,12>& walkers,unsigned presence) const {
   float best=1e9f;
-  for(unsigned i=0;i<4;i++) if((presence&(1u<<i))!=0) { const float dx=walkers[i].x-x,dz=walkers[i].z-z; best=std::min(best,dx*dx+dz*dz); }
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { const float dx=walkers[i].x-x,dz=walkers[i].z-z; best=std::min(best,dx*dx+dz*dz); }
   return std::sqrt(best);
  }
  // The mandatory VIBE CHECK: once per distinct Kelley Square visit, when a
  // player is near, the shout is not on cooldown, and he is on schedule.
  // Shared across all four players: one shout, never four overlapping ones.
- bool tryVibeCheck(const std::array<WorldWalker,4>& walkers,unsigned presence,const StuggleContext& ctx,const WorldClock& clock) {
+ bool tryVibeCheck(const std::array<WorldWalker,12>& walkers,unsigned presence,const StuggleContext& ctx,const WorldClock& clock) {
   if(!present || encounterActive || cooldownTicks>0 || lastEncounterVisit==ctx.kelleyVisits) return false;
   if(nearestPlayerDistance(walkers,presence)>4.f) return false;
   encounterActive=true; encounterTicks=150; activity=StuggleActivity::ShoutVibeCheck;
@@ -120,7 +120,7 @@ struct StuggleBrother {
   const int idx=static_cast<int>(nextRandom()%8u);
   waypointX=kWaypoints[idx][0]; waypointZ=kWaypoints[idx][1];
  }
- void step(const std::array<WorldWalker,4>& /*walkers*/,unsigned /*presence*/,const WorldClock& clock,const StuggleContext& ctx) {
+ void step(const std::array<WorldWalker,12>& /*walkers*/,unsigned /*presence*/,const WorldClock& clock,const StuggleContext& ctx) {
   cooldownTicks=std::max(0,cooldownTicks-1);
   if(dialogueTicks>0) { dialogueTicks--; if(dialogueTicks==0 && currentDialogue!=-2) currentDialogue=-1; }
   const bool onSchedule=scheduled(clock);

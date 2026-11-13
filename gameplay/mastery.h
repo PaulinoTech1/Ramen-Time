@@ -88,23 +88,25 @@ inline int masteryIndex(const char* id) {
 }
 // RTMASTERY 1 save/load. Transactional: load validates before touching the
 // output (same pattern as RTLEVEL/RTLOADOUT). Format:
-//   "RTMASTERY 1\n<xp0> <xp1> ... <xp12>\n<xp0> ...\n..." (4 player lines)
+//   "RTMASTERY 2\n<xp0> <xp1> ... <xp12>\n<xp0> ...\n..." (12 player lines;
+//   v1 payloads with 4 lines still load, slots 4-11 zero)
 // Each player line has exactly 13 bounded integers (0-150). Older saves
 // without mastery initialize all-zero (Apprentice everywhere); a missing
 // record is not an error, it is a fresh start.
-inline std::string saveMastery(const std::array<TechniqueMastery,4>& party) {
- std::string out="RTMASTERY 1\n";
+inline std::string saveMastery(const std::array<TechniqueMastery,12>& party) {
+ std::string out="RTMASTERY 2\n";
  for(const auto& m:party) {
   for(int i=0;i<13;i++) { if(i) out+=' '; out+=std::to_string(std::clamp(m.xp[static_cast<std::size_t>(i)],0,kMasteryMaxXp)); }
   out+='\n';
  }
  return out;
 }
-inline bool loadMastery(const std::string& text,std::array<TechniqueMastery,4>& out) {
- if(text.rfind("RTMASTERY 1\n",0)!=0) return false;
- std::array<TechniqueMastery,4> parsed{};
- std::size_t pos=std::string("RTMASTERY 1\n").size();
- for(int p=0;p<4;p++) {
+inline bool loadMastery(const std::string& text,std::array<TechniqueMastery,12>& out) {
+ if(text.rfind("RTMASTERY 1\n",0)!=0 && text.rfind("RTMASTERY 2\n",0)!=0) return false;
+ const int lineCount=text.rfind("RTMASTERY 2\n",0)==0?12:4;
+ std::array<TechniqueMastery,12> parsed{};
+ std::size_t pos=std::string("RTMASTERY 2\n").size(); // both headers are 12 bytes
+ for(int p=0;p<lineCount;p++) {
   for(int i=0;i<13;i++) {
    if(pos>=text.size()) return false;
    std::size_t end=text.find_first_of(" \n",pos);

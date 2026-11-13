@@ -77,7 +77,7 @@ int main() {
   const CinematicDef mashDef{"black_hole_mash","golden_chicken","black_hole","",
    {{QteAction::Mash,-1,90,0,false,false,12}},1,"escape","void","resume",true};
   QteSequence q; require(q.begin(mashDef.prompts,mashDef.promptCount,true),"the mash sequence begins (prelude skipped)");
-  std::array<Input,4> in{}; for(auto& i:in) i.connected=true;
+  std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
   q.step(in,1); // presence is learned from the first step; the prompt is still in preparation
   require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nMASH DODGE!\n1.5\nP1 0/12","PromptPreparation shows the title, the mash action, the full window, and zero presses");
   for(int i=0;i<14;i++) q.step(in,1); // -> AwaitingInput
@@ -92,7 +92,7 @@ int main() {
   const CinematicDef mashDef{"black_hole_mash","golden_chicken","black_hole","",
    {{QteAction::Mash,-1,90,0,false,false,12}},1,"escape","void","resume",true};
   QteSequence q; q.begin(mashDef.prompts,mashDef.promptCount,true);
-  std::array<Input,4> in{}; for(auto& i:in) i.connected=true;
+  std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
   for(int i=0;i<15;i++) q.step(in,3);
   require(q.state==QteState::AwaitingInput,"the group mash prompt opens");
   for(int m=0;m<2;m++) { auto press=in; press[0].dodge=true; q.step(press,3); q.step(in,3); }
@@ -105,7 +105,7 @@ int main() {
   const auto* d=cinematicDefById("fourth_egg");
   QteSequence q; require(q.begin(d->prompts, d->promptCount, true),"the Fourth Egg sequence begins (prelude skipped)");
   require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.0","PromptPreparation shows the full 1.0 s window before the deadline starts");
-  std::array<Input,4> in{}; for(auto& i:in) i.connected=true;
+  std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
   for(int i=0;i<15;i++) q.step(in,1); // -> AwaitingInput
   require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.0","the countdown starts at the full window");
   for(int i=0;i<30;i++) q.step(in,1);

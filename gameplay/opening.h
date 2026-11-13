@@ -48,9 +48,9 @@ inline constexpr std::array<const char*,kArrivalPages> kArrivalStory{{
 struct MarketOpening {
  int arrivalPage{kArrivalPages},arrivalTicks{};
  bool arrivalActive() const { return stage==OpeningStage::OutsideMarket && arrivalPage<kArrivalPages; }
- void stepArrival(const std::array<Input,4>& in,unsigned presence) {
+ void stepArrival(const std::array<Input,12>& in,unsigned presence) {
   bool any=false,confirm=false;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i)) && in[i].connected && !in[i].cancel;
    any=any||active;const bool pressed=active && (in[i].interact || in[i].fire);
    confirm=confirm || (pressed && !confirmHeld[i]);confirmHeld[i]=pressed;
@@ -62,13 +62,13 @@ struct MarketOpening {
 
  OpeningStage stage{OpeningStage::Dialogue};
  int line{},selection{},firstChoice{-1},secondChoice{-1},ajitama{},lineTicks{},entranceTicks{};
- std::array<bool,4> confirmHeld{},navHeld{};
+ std::array<bool,12> confirmHeld{},navHeld{};
  struct Walker { float x{},z{3.5f}; };
- std::array<Walker,4> walkers{{{-1.8f,3.5f},{-.6f,3.5f},{.6f,3.5f},{1.8f,3.5f}}};
+ std::array<Walker,12> walkers{{{-1.8f,3.5f},{-.6f,3.5f},{.6f,3.5f},{1.8f,3.5f},{-1.8f,2.3f},{-.6f,2.3f},{.6f,2.3f},{1.8f,2.3f},{-1.8f,1.1f},{-.6f,1.1f},{.6f,1.1f},{1.8f,1.1f}}}; // grid rows z=3.5/2.3/1.1; slots 0-3 keep the authored positions exactly
  int doorCooldown{};
  static MarketOpening newGame() { MarketOpening o; o.stage=OpeningStage::OutsideMarket;o.arrivalPage=0; o.requireRelease(); return o; }
  bool walking() const { return stage==OpeningStage::OutsideMarket || stage==OpeningStage::InsideMarket; }
- bool nearCounter(unsigned i) const { return i<4 && stage==OpeningStage::InsideMarket && std::abs(walkers[i].x)<2.5f && walkers[i].z< -1.5f; }
+ bool nearCounter(unsigned i) const { return i<12 && stage==OpeningStage::InsideMarket && std::abs(walkers[i].x)<2.5f && walkers[i].z< -1.5f; }
  static bool blockedWalking(bool inside,float x,float z) {
    if(!inside) return z< -3.2f && std::abs(x)>1.2f;
    if(std::abs(x)<2.95f && z< -2.8f) return true;
@@ -83,9 +83,9 @@ struct MarketOpening {
   if(!blocked(nx,p.z)) p.x=nx;
   if(!blocked(p.x,nz)) p.z=nz;
  }
- void stepWalking(const std::array<Input,4>& in,unsigned presence) {
+ void stepWalking(const std::array<Input,12>& in,unsigned presence) {
   doorCooldown=std::max(0,doorCooldown-1);
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const auto& input=in[i]; const bool active=(presence&(1u<<i))!=0 && input.connected && !input.cancel;
    const bool pressed=active && (input.interact || input.fire),edge=pressed && !confirmHeld[i]; confirmHeld[i]=pressed;
    if(!active) continue;
@@ -93,7 +93,7 @@ struct MarketOpening {
    moveWalker(i,x*.05f,z*.05f);
    if(doorCooldown==0 && std::abs(walkers[i].x)<1.2f && ((stage==OpeningStage::OutsideMarket && walkers[i].z< -3.3f) || (stage==OpeningStage::InsideMarket && walkers[i].z>4.3f))) {
     const bool entering=stage==OpeningStage::OutsideMarket; stage=entering?OpeningStage::InsideMarket:OpeningStage::OutsideMarket;
-    for(unsigned j=0;j<4;j++) walkers[j]={-.9f+.6f*float(j),entering?3.5f:-2.3f};
+    for(unsigned j=0;j<12;j++) walkers[j]={-.9f+.6f*float(j%4),entering?3.5f-1.2f*float(j/4):-2.3f+1.2f*float(j/4)};
     doorCooldown=30; requireRelease(); return; // one whole-party transition per tick
    }
    if(edge && nearCounter(i)) { stage=OpeningStage::Dialogue; lineTicks=0; requireRelease(); return; }
@@ -105,14 +105,14 @@ struct MarketOpening {
  static MarketOpening afterOrder() { MarketOpening o; o.stage=OpeningStage::Fight; o.line=kOpeningLineCount; o.firstChoice=0; o.secondChoice=0; o.ajitama=4; o.entranceTicks=kOpeningEntranceTicks; return o; }
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
  // Advances one 60 Hz tick. Returns true only on the tick the existing fight should begin.
- bool step(const std::array<Input,4>& in,unsigned presence) {
+ bool step(const std::array<Input,12>& in,unsigned presence) {
   if(arrivalActive()) {stepArrival(in,presence);return false;}
   if(stage==OpeningStage::Fight) return false;
   if(walking()) { stepWalking(in,presence); return false; }
   if(stage==OpeningStage::Entrance) { if(++entranceTicks>=kOpeningEntranceTicks) { entranceTicks=kOpeningEntranceTicks; stage=OpeningStage::Fight; return true; } return false; }
   if(lineTicks<100000) ++lineTicks;
   bool confirm=false; int nav=0;
-  for(unsigned i=0;i<4;i++) {
+  for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected;
    const bool pressed=active && !in[i].cancel && (in[i].interact || in[i].fire);
    if(pressed && !confirmHeld[i]) confirm=true;
@@ -141,7 +141,7 @@ inline std::string openingText(const MarketOpening& o) {
  if(o.stage==OpeningStage::Fight) return "";
  if(o.walking()) {
   if(o.stage==OpeningStage::OutsideMarket) return "160 GREEN STREET | Walk through the lit center doorway.";
-  bool near=false; for(unsigned i=0;i<4;i++) near=near||o.nearCounter(i);
+  bool near=false; for(unsigned i=0;i<12;i++) near=near||o.nearCounter(i);
   return near?"STEAM LANTERN RAMEN\nPress X to order one bowl.":"Find the north ramen counter. South doorway: return outside.";
  }
  if(o.stage==OpeningStage::Entrance) {
@@ -189,20 +189,20 @@ inline std::string saveOpeningState(const MarketOpening& o) {
  s<<' '<<o.doorCooldown; for(const auto& p:o.walkers) s<<' '<<p.x<<' '<<p.z;
  s<<' '<<o.arrivalPage;
  const auto payload=s.str();
- return "RTOPEN 4 "+std::to_string(openingHash(payload))+"\n"+payload;
+ return "RTOPEN 5 "+std::to_string(openingHash(payload))+"\n"+payload;
 }
 inline bool loadOpeningState(const std::string& text,MarketOpening& destination) {
  if(text.size()>1024) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream header(text.substr(0,newline)); header.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(header>>magic>>version>>hash) || magic!="RTOPEN" || version<1 || version>4) return false;
+ if(!(header>>magic>>version>>hash) || magic!="RTOPEN" || version<1 || version>5) return false;
  header>>std::ws; if(!header.eof()) return false;
  const auto payload=text.substr(newline+1); if(openingHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic());
  MarketOpening candidate; int stage{-1};
  if(!(s>>stage>>candidate.line>>candidate.selection>>candidate.firstChoice>>candidate.secondChoice>>candidate.ajitama>>candidate.lineTicks>>candidate.entranceTicks)) return false;
- if(version>=2) { if(!(s>>candidate.doorCooldown)) return false; for(auto& p:candidate.walkers) if(!(s>>p.x>>p.z)) return false; }
+ if(version>=2) { if(!(s>>candidate.doorCooldown)) return false; if(version>=5) { for(auto& p:candidate.walkers) if(!(s>>p.x>>p.z)) return false; } else { for(int i=0;i<4;i++) if(!(s>>candidate.walkers[static_cast<std::size_t>(i)].x>>candidate.walkers[static_cast<std::size_t>(i)].z)) return false; } }
  if(version>=4 && !(s>>candidate.arrivalPage)) return false;
  s>>std::ws; if(!s.eof() || stage<0 || stage>(version==1?2:4)) return false;
  candidate.stage=static_cast<OpeningStage>(stage);

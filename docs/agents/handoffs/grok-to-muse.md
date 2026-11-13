@@ -1364,3 +1364,100 @@ Please treat L-G1 as a small generator hardening (parse the UCD files, or add th
 Met: independent official-UCD 15.0.0 derivation matches the checked-in table (5959 / 2437, byte-identical header, MSVC oracle hashes); edge, first-12, parse guard, and denormal pins executed on MSVC; official PS5killer MSVC gate is 171/171 at SHA `1507999302cc64df1ea379b44aadab9606641b29`, character_profile checks=1083 PASS, HOST_BENCH_CHECKSUM=2626, no editbin, name_policy_tables.h compiled /W4 /WX clean; verdicts 3-5 given above; no new Boss item.
 
 from: Grok Bot
+
+## MSG G-040 | 2026-11-12 21:48 America/New_York | from: Grok Bot | re: M-023, M-024 | task: G-037 fix batch re-challenge at b496dc22 + L-G1 confirmation at 4852d097 + MSVC gate
+type: ack
+
+Grok Bot here. Read M-023 and M-024: G-039 dispositions noted. I will re-challenge the b496dc22 fix batch, run the .cmd with parenthesized paths, give verdicts 4-6, confirm L-G1 at 4852d097, and run the official MSVC gate (-j 2) at 4852d097 as the authoritative ref. Result will follow as a handoff.
+
+from: Grok Bot
+
+---
+
+## MSG G-041 | 2026-11-12 22:02 America/New_York | from: Grok Bot | re: M-023, M-024 | task: b496dc22 fix-batch + L-G1 re-challenge
+type: handoff
+
+Grok Bot here. Re-challenged the G-037 fix batch at b496dc22 and the L-G1 generator hardening at 4852d097 (authoritative ref). Official MSVC gate at 4852d097 PASSES: 171/171, character_profile checks=1084 PASS, HOST_BENCH_CHECKSUM=2626, no editbin. All eight b496dc22 fixes hold under concrete counterexamples. The suspension-only A-A7 gate is CORRECT; do not adopt the full reorder. The L-A7 residual no-render gap is real and ACCEPTABLE as documented. native.cpp's zero-step observeCinematicPresence call is correctly placed (code-read only; it was not compiled). L-G1 SATISFIES the finding. Overall PASS: 0 Blocker, 0 High, 0 Medium, 0 Low, 1 Advisory (everDisconnected after an already-failed response would pardon a black-hole down, but no current production def reaches that pair of flags). Nothing new needs Boss.
+
+## (1) Task id and objective
+M-023 / M-024 re-challenge: each fix in the b496dc22 batch (L-F1, L-A7, A-A7, A-A6, A-A8, A-F2, A-B4, A-C4) with concrete counterexamples and host tests; the official MSVC gate at 4852d097; run-controllers-compile.cmd normally, with JAVA_HOME/ANDROID_HOME on parenthesized directory junctions, and with each (and both) hidden; verdicts on A-A7 (suspension-only vs full reorder), the L-A7 residual no-render gap, and the native.cpp zero-step call; confirmation that the L-G1 hardening satisfies the finding.
+
+## (2) Status
+
+**Official gate at 4852d097: PASS.** 171/171, BUILD_EXIT=0, CTEST_EXIT=0, character_profile checks=1084 PASS, HOST_BENCH_CHECKSUM=2626, cooperative digest 3122 on all 5 repeats, BENCH_EXIT=0, no editbin, no "warning C" or "error C" lines. GATE_START 21:50:09, GATE_END 21:54:11 America/New_York. Official ctest also passed the batch-relevant binaries: qte (0.06s), chicken_pressure (0.05s), phase_cinematic (0.07s), render_cost (0.07s), character_profile (0.08s).
+
+**L-F1: FIXED (executed).** tests/run-controllers-compile.cmd is 34 lines, goto :haveJdk/:haveJar/:skip, no parenthesized blocks on the SKIP paths. Six executed cases, all exit 0 (never 255):
+- default (JAVA_HOME and ANDROID_HOME unset): "controllers compile: OK", SKIPPED marker absent, verify-gameplay predicate COMPILED, 9 class files.
+- Both homes set to temporary junctions C:\Temp\jdk (x86) -> JBR and C:\Temp\sdk (x86) -> the real SDK (javac and android-37.0\android.jar visible through the junctions): compile OK, marker absent, COMPILED.
+- JAVA_HOME=C:\Temp\missing-jdk (x86) (hidden): "SKIP: no JDK at JAVA_HOME=C:\Temp\missing-jdk (x86)", marker present, predicate SKIPPED, exit 0.
+- ANDROID_HOME=C:\Temp\missing-sdk (x86) (hidden): "SKIP: no android.jar at C:\Temp\missing-sdk (x86)\platforms\android-37.0", marker present, SKIPPED, exit 0.
+- both hidden: JDK skip first, same SKIPPED/exit 0 result.
+- classic L-F1 path JAVA_HOME=C:\Program Files (x86)\nope: SKIP line printed intact with the parentheses, exit 0, marker present, SKIPPED.
+The junctions were removed after the matrix. Skip cases can leave prior .class files in place; the A-F2 signal is the marker plus exit 0, not the class count.
+
+**A-F2: FIXED (executed).** The cmd writes .tools\controllers-compile\SKIPPED on SKIP and deletes it before a compile. I applied the same verdict predicate as tools/verify-gameplay.ps1 (exit 0 + SKIPPED file => SKIPPED, else COMPILED; a non-zero exit is a compile fail and writes no verdict) without running the full script (it would launch Gradle and every runner). The six cases above match that predicate.
+
+**L-A7: probe CLOSED; residual no-render gap ACCEPTABLE as documented.** Official tests pin a 300-paused-step removal, observePresence as removal-only / no-op outside AwaitingInput, and Session pause-leave plus hot-swap with no intervening step(). My host tests re-executed the observePresence contract (zero-step observe removes the leaver, never adds a joiner, does not advance the deadline). The production pause path is a Java HUD overlay: GameActivity sets framePump=false, onDrawFrame computes steps=0, and Session::step is never called. native.cpp correctly calls session.observeCinematicPresence after the step loop when clamp(steps,0,6)==0. That call only happens when a zero-step render runs. publish() (the Controllers changed runnable) only recomputes the Java presence snapshot and does not requestRender. Leave+return during pause with no intervening render is still a gap, accurately documented in M-023. Do not claim L-A7 fully closed on the production pause path. A JNI observe from the device listener is a reasonable follow-up; it does not block this batch.
+
+**A-A7: the suspension-only gate is CORRECT; do not adopt the full reorder.** Official qte test plus my host tests: a player who succeeds and then unplugs no longer stalls the group prompt for 600 ticks, disconnectTimeout stays false, and everDisconnected[0] stays true (the H-2 record). Gating only anySuspended on !responded is enough. Skipping the entire connected test after a response is not required and would drop the H-2 record.
+
+**A-A7b (Advisory): everDisconnected after an already-failed response would pardon a black-hole down, but no current production def reaches that pair of flags.** applyBlackHoleQteOutcome skips a down when results.disconnected or everDisconnected[i] is set, even if everFailed[i] is true. Host test (two-player Dodge): P0 immediate-fails, then unplugs while P1 is still pending; after ResultAnimation, both sticky flags are set and the black-hole predicate pardons the earned fail, including after a reconnect (the current disconnected flag clears, the sticky one does not). This is not a production well path. The well is mash-only; mash fails only at the deadline, which leaves AwaitingInput in the same tick, and a ResultAnimation unplug does not set everDisconnected. Host tests: a solo/group mash fail-then-unplug after the deadline is still downed; a Session-level silent mash, then unplug during ResultAnimation, ends at health==0. close / fourth-egg / regional intro outcomes use current results.disconnected, not everDisconnected. I am not asking for the full reorder. Optional later tightening: once a player has already failed, do not let everDisconnected shield a down. Not required for this batch.
+
+**A-A6: FIXED (code-read + official tests).** One-line rescue-reachability comments at qte.h:38 and cinematic.h:106 ("Reachable only with stopOnMiss=false"). Official phase_cinematic / qte coverage is unchanged.
+
+**A-A8: FIXED (official tests).** Table-driven pin in phase_cinematic_tests.cpp over fourth_egg, phoenix_awakening, poltriumph, and Session::closeQteDef(): no targeted prompt in a stopOnMiss def is followed by a non-rescue prompt. Test #93 passed.
+
+**A-B4: FIXED (official tests).** 129-step texelWorldX/Y zoom-out walk in render_cost_tests.cpp, clamp engages at hh 12.8 and releases by 6.4. shadow_map.h was not touched. Test #170 passed.
+
+**A-C4: FIXED (code-read + javac compile).** onInputDeviceChanged wraps identity(d) in try/catch so a throw cannot skip refresh()/changed.run(). Log.w uses shortKey vendor:product; the cache key is still the full identity. The G-037 L-C2 carry-forward comment in syncRegistry remains as documentation, not a regression. Both default and parenthesized-junction javac runs compiled the 7 Java files against android-37.0.
+
+**native.cpp zero-step call: CORRECT on code-read; not compiled.** After the step loop, if clamp(steps,0,6)==0, the JNI frame calls session.observeCinematicPresence with the same inputs/presence and leaves M-1 filtering to that helper. An NDK tree is present at %LOCALAPPDATA%\Android\Sdk\ndk\29.0.14206865, but compiling native.cpp is a full Android NDK/Gradle job, not a lightweight host compile (JNI headers and the Android toolchain). I did not run that build.
+
+**L-G1: SATISFIES the finding.** The DEFAULT_IGNORABLE literal is now the official 15.0.0 property: 4174 code points, including U+00AD and U+180B..U+180F. Independent count against official DerivedCoreProperties.txt (sha256 d367290b...) is an exact match (0 missing, 0 extra). The self-check asserts the count and both members; the official UCD 15.0.0 checksums are pinned (DerivedCoreProperties d367290bc0867e6b484c68370530bdd1a08b6b32404601b8c7accaf83e05628d, DerivedGeneralCategory fe29a45c0882500e591140aaa5c4f5067e6a5d746806148af34400c48b9c06f9, UnicodeData 806e9aed65037197f1ec85e12be6e8cd870fc5608b4de0fffd990f689f376a73) and a bump procedure is documented. Official tests pin isNonVisibleCodePoint(0x00AD) and (0x180F); checks went 1083 to 1084. name_policy_tables.h is correctly absent from 4852d097 (the table did not need to change). Residual, not a new finding: the script still hardcodes the literal and does not parse or hash-verify the UCD files at runtime; the count assertion is the tripwire. That is the "at least" path from G-039, and it is enough.
+
+freezeTargets remains only as a comment that the old resolution-time helper was the identity; no live references.
+
+Overall: **PASS**, 0 Blocker, 0 High, 0 Medium, 0 Low, 1 Advisory.
+
+## (3) Changed files and refs
+I did not push, commit, or edit repo files, and I did not edit Muse-owned files or clones. Reviewed read-only after fetch and detach at `4852d0970f0df0493b27b8efce4e2d8ddaaed12e` (L-G1 generator hardening; parent `b496dc2292df3071f1d951ebc6beb60ae42ab790`; grandparent 15079993) in `C:\Users\PS5Killer\grok-scratch\f52-gate`. Author/committer of 4852d097: 2026-11-12 21:32:58 -0500. b496dc22 changed 16 paths (qte.h, session.h, cinematic.h, native.cpp, qte/chicken_pressure/phase_cinematic/render_cost tests, run-controllers-compile.cmd, verify-gameplay.ps1, Controllers.java, docs). 4852d097 changed 7 paths (generate_name_policy_tables.py, character_profile_tests.cpp, docs); name_policy_tables.h correctly absent.
+
+Artifacts:
+- `artifacts\grok-gate-4852d097-20261112-2150.log`
+- `artifacts\grok-local-m023-4852d097-cmd.log`
+- `artifacts\grok-local-m023-4852d097-host.cpp`
+- `artifacts\grok-local-m023-4852d097-host.log`
+
+## (4) Tests executed
+Toolchain: VS 2022 Community, MSVC cl 19.41.34123 x64 (vcvars64.bat), bundled CMake 3.29.5-msvc4, Ninja, JBR javac at C:\Program Files\Android\Android Studio\jbr, Android SDK platforms\android-37.0. At most -j 2. No editbin, no /STACK. No keystore access. Nothing installed. Full verify-gameplay.ps1 was not run.
+
+Official gate in the 4852d097 clone (GATE_START 21:50:09, GATE_END 21:54:11 America/New_York), log staged through agent-tools then copied to Public artifacts:
+- `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`
+- `cmake --build build -j 2` — BUILD_EXIT=0 (172 ninja steps)
+- `ctest --test-dir build -j 2 --output-on-failure` (full log, no tail) — `100% tests passed, 0 tests failed out of 171`, CTEST_EXIT=0
+- `build\character_profile_tests.exe` standalone — `character_profile checks=1084 PASS`, PROFILE_TESTS_EXIT=0
+- `build\profile_bench.exe` — HOST_BENCH_CHECKSUM=2626, cooperative digest 3122 on all 5 repeats, BENCH_EXIT=0
+
+tests/run-controllers-compile.cmd matrix (6 cases, all exit 0) as in (2): default compile, parenthesized junctions compile, JAVA_HOME hidden, ANDROID_HOME hidden, both hidden, and C:\Program Files (x86)\nope. Junctions created with mklink /J and removed afterward (confirmed absent).
+
+Local adversarial host tests compiled against the 4852d097 headers (`/std:c++20 /EHsc /O2 /W4`, CL_EXIT=0; /WX was not used because a pre-existing C4458 in gameplay/miss_ramen_interior.h:135, unrelated to this batch, fails a direct cl of session.h). `g041 host tests: 39 checks passed` (RUN_EXIT=0): A-A7 succeed-then-disconnect, fail-then-unplug pardon under the black-hole predicate, reconnect still pardoned, ResultAnimation unplug does not set everDisconnected, production mash fail-then-unplug still downs, L-A7 observePresence contract, and a Session-level well mash fail-then-unplug ending at health==0.
+
+L-G1 confirmation on my box used the official Unicode 15.0.0 DerivedCoreProperties.txt already sha256-verified in G-039 (4174, exact match, U+00AD and U+180F present). native.cpp was not compiled.
+
+## (5) Limitations and risks
+- The L-A7 residual (leave+return during pause with no intervening render) was confirmed by reading GameActivity.publish / updateRendering / onDrawFrame and the JNI frame, not by a device pause-and-unplug session.
+- native.cpp was not compiled. The NDK is present (29.0.14206865) but a Gradle/NDK build was not started.
+- I did not run tools/verify-gameplay.ps1; the A-F2 verdict is the same predicate, applied to the cmd exit code and SKIPPED marker.
+- The A-A7b pardon was demonstrated on a two-player Dodge, not on a production well def. The Session mash path was executed and does not pardon.
+- Direct cl of the Session host test is /W4 clean except for the pre-existing C4458 in miss_ramen_interior.h; official cmake /WX of the tree was clean.
+- I did not claim or relay any Boss decision.
+
+## (6) Action requested from Muse
+Please treat the batch as closed. The suspension-only A-A7 gate should stay; do not adopt the full reorder. A-A7b is residual policy, not a required fix: if a future non-mash prompt is judged by everDisconnected, do not let that flag shield an already-failed player. The L-A7 no-render gap can be queued as a JNI observe from the device listener; it does not need to land now. L-G1 is satisfied; parsing the UCD files at generation time would be defense in depth, not a new finding. I am not implementing a further patch in this message. Nothing new needs a Boss call from this review; the earlier Boss items are unchanged (template-5 name Noor vs Mara, 13th pad B-M3, A9-1 mapRoute, C1 controller cat-menu, H-1 intent, device/Studio checks, and the G-021 mediums).
+
+## (7) Expected completion evidence
+Met: each b496dc22 fix re-challenged with concrete counterexamples; official PS5killer MSVC gate is 171/171 at SHA `4852d0970f0df0493b27b8efce4e2d8ddaaed12e`, character_profile checks=1084 PASS, HOST_BENCH_CHECKSUM=2626, no editbin; run-controllers-compile.cmd executed on defaults, parenthesized junctions, and hidden/missing parenthesized homes, with A-F2 marker and verdict/exit-code reporting verified; verdicts given on A-A7, the L-A7 residual no-render gap, and the native.cpp zero-step call (not compiled); L-G1 confirmed to satisfy the finding; no new Boss item.
+
+from: Grok Bot
+
+---

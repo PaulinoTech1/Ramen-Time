@@ -22,7 +22,7 @@
 #include "../gameplay/loadouts.h"
 #include "../gameplay/session.h"
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static bool pigDebugEnabled() {
 #ifdef _MSC_VER
  char* value=nullptr; std::size_t length=0;
@@ -93,7 +93,7 @@ template<typename Boss> FightResult runFight(Policy policy) {
  else if constexpr (std::is_same_v<Boss,TonkotsuTitan>) { id=BossId::TonkotsuTitan; hp=600; }
  else { id=BossId::TruffleTyrant; hp=650; }
  RegionalBossEncounter<Boss> enc{id,hp,350,1};
- std::array<BuildModifiers,4> builds{};
+ std::array<BuildModifiers,12> builds{};
  for(int p=0;p<4;p++) builds[static_cast<std::size_t>(p)]=computePlayerBuild(CharacterLevel{},PlayerLoadout{startingLoadout()},nullptr);
  enc.applyBuilds(builds);
  auto& p0=enc.arena.players[0];

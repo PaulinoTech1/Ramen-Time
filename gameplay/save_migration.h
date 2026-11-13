@@ -15,7 +15,12 @@ namespace ramen {
 //
 // LEGACY IDENTIFICATION. A legacy save is a campaign checkpoint whose
 // personal progression still lives in the slot-keyed records RTLEVEL,
-// RTLOADOUT, and RTMASTERY. identifyLegacySave parses all three with
+// RTLOADOUT, and RTMASTERY. Records carry a slot count: v1 texts hold 4
+// slots, v2 texts hold 12 (expansion Phase D). All present records must
+// share one version; mixed versions are Invalid, never silently merged.
+// slotCount on LegacySave drives proposal/confirm arity, so a v1 save
+// migrates exactly its 4 slots and never fabricates progression for
+// slots that never existed. identifyLegacySave parses all three with
 // the existing validated loaders (loadLevels, loadLoadouts against the
 // loaded levels, loadMastery); any failure is Invalid, never a silent
 // default. The one documented absence is mastery: older saves without
@@ -134,13 +139,26 @@ inline bool hexDecodeBytes(const std::string& hex,std::string& out) {
  }
  out=decoded; return true;
 }
+// Parse a record header line's magic + version (token shape only;
+// the record loaders remain the authoritative validators). Mastery
+// has no hash header, so its version is detected by prefix instead.
+inline bool recordVersion(const std::string& text,const char* magic,int& version) {
+ const auto nl=text.find('\n'); if(nl==std::string::npos) return false;
+ std::istringstream h(text.substr(0,nl)); h.imbue(std::locale::classic());
+ std::string m; int v{}; std::uint32_t hash{};
+ if(!(h>>m>>v>>hash) || m!=magic) return false;
+ version=v; return true;
+}
 // A parsed legacy save: the validated slot arrays plus the EXACT
 // original record texts (the backup source). masteryText is empty
 // when the save has no mastery record (hasMastery=false, all-zero).
+// slotCount is 4 for v1 texts, 12 for v2 texts; only the first
+// slotCount array entries carry migrated progression.
 struct LegacySave {
- std::array<CharacterLevel,4> levels{};
- std::array<PlayerLoadout,4> loadouts{};
- std::array<TechniqueMastery,4> mastery{};
+ std::array<CharacterLevel,12> levels{};
+ std::array<PlayerLoadout,12> loadouts{};
+ std::array<TechniqueMastery,12> mastery{};
+ int slotCount{4};
  bool hasMastery{false};
  std::string levelsText;
  std::string loadoutsText;
@@ -150,14 +168,24 @@ struct LegacySave {
 // must be present and valid (masteryText may be empty for the
 // documented absent-mastery case). Never mutates the output on failure.
 inline bool parseLegacyTexts(const std::string& levelsText,const std::string& loadoutsText,const std::string& masteryText,LegacySave& out) {
- std::array<CharacterLevel,4> levels{};
- std::array<PlayerLoadout,4> loadouts{};
- std::array<TechniqueMastery,4> mastery{};
+ int levelsVersion{},loadoutsVersion{};
+ if(!recordVersion(levelsText,"RTLEVEL",levelsVersion) || !recordVersion(loadoutsText,"RTLOADOUT",loadoutsVersion)) return false;
+ if(levelsVersion!=loadoutsVersion) return false;
+ const bool hasMastery=!masteryText.empty();
+ if(hasMastery) {
+  int masteryVersion=0;
+  if(masteryText.rfind("RTMASTERY 1\n",0)==0) masteryVersion=1;
+  else if(masteryText.rfind("RTMASTERY 2\n",0)==0) masteryVersion=2;
+  else return false;
+  if(masteryVersion!=levelsVersion) return false;
+ }
+ std::array<CharacterLevel,12> levels{};
+ std::array<PlayerLoadout,12> loadouts{};
+ std::array<TechniqueMastery,12> mastery{};
  if(!loadLevels(levelsText,levels)) return false;
  if(!loadLoadouts(loadoutsText,levels,loadouts)) return false;
- const bool hasMastery=!masteryText.empty();
  if(hasMastery && !loadMastery(masteryText,mastery)) return false;
- out.levels=levels; out.loadouts=loadouts; out.mastery=mastery; out.hasMastery=hasMastery;
+ out.levels=levels; out.loadouts=loadouts; out.mastery=mastery; out.slotCount=levelsVersion==2?12:4; out.hasMastery=hasMastery;
  out.levelsText=levelsText; out.loadoutsText=loadoutsText; out.masteryText=masteryText;
  return true;
 }
@@ -210,7 +238,7 @@ struct SlotProposal {
 };
 struct MigrationProposal {
  LegacySave legacy;
- std::array<SlotProposal,4> slots{};
+ std::array<SlotProposal,12> slots{};
  std::string backupText;
 };
 inline bool proposeMigration(const std::string& levelsText,const std::string& loadoutsText,const std::string& masteryText,MigrationProposal& out) {
@@ -218,7 +246,7 @@ inline bool proposeMigration(const std::string& levelsText,const std::string& lo
  if(identifyLegacySave(levelsText,loadoutsText,masteryText,legacy)!=LegacyIdentify::Migratable) return false;
  MigrationProposal proposal;
  proposal.legacy=legacy;
- for(int i=0;i<4;i++) {
+ for(int i=0;i<12;i++) {
   proposal.slots[static_cast<std::size_t>(i)].slot=i;
   proposal.slots[static_cast<std::size_t>(i)].templateIndex=i;
   proposal.slots[static_cast<std::size_t>(i)].displayName=kPlayerIdentities[static_cast<std::size_t>(i)].name;
@@ -246,7 +274,7 @@ struct MigrationCommit {
  std::string backupText;
  std::string journalText;
  std::uint64_t eventId{0};
- std::array<ProfileId,4> assignedIds{};
+ std::array<ProfileId,12> assignedIds{};
 };
 // The migration event id: content-derived, deterministic, never 0.
 // Same legacy source + same confirmations = same id (replay dedup);
@@ -264,19 +292,19 @@ struct MigrationJournal {
  std::uint32_t legacyHash{0};
  std::uint32_t rosterHash{0};
  std::uint32_t baseHash{0};
- std::array<ProfileId,4> assignedIds{};
+ std::array<ProfileId,12> assignedIds{};
  int profileCount{0};
 };
 inline bool validJournal(const MigrationJournal& journal) {
  if(journal.eventId==0) return false;
- if(journal.profileCount<1 || journal.profileCount>4) return false;
+ if(journal.profileCount<1 || journal.profileCount>12) return false;
  int count=0;
- for(int i=0;i<4;i++) {
+ for(int i=0;i<12;i++) {
   const auto id=journal.assignedIds[static_cast<std::size_t>(i)];
   if(id!=kInvalidProfileId) {
    if(id>=kMaxNextProfileId) return false;
    ++count;
-   for(int j=i+1;j<4;j++) if(journal.assignedIds[static_cast<std::size_t>(j)]==id) return false;
+   for(int j=i+1;j<12;j++) if(journal.assignedIds[static_cast<std::size_t>(j)]==id) return false;
   }
  }
  return count==journal.profileCount;
@@ -289,7 +317,7 @@ inline bool validJournal(const MigrationJournal& journal) {
 inline std::string saveJournal(const MigrationJournal& journal) {
  std::ostringstream s; s.imbue(std::locale::classic());
  s<<journal.eventId<<' '<<journal.legacyHash<<' '<<journal.rosterHash<<' '<<journal.baseHash<<' '<<journal.profileCount<<'\n';
- for(int i=0;i<4;i++) if(journal.assignedIds[static_cast<std::size_t>(i)]!=kInvalidProfileId) s<<i<<' '<<journal.assignedIds[static_cast<std::size_t>(i)]<<'\n';
+ for(int i=0;i<12;i++) if(journal.assignedIds[static_cast<std::size_t>(i)]!=kInvalidProfileId) s<<i<<' '<<journal.assignedIds[static_cast<std::size_t>(i)]<<'\n';
  const auto payload=s.str(); return "RTJOURNAL 1 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadJournal(const std::string& text,MigrationJournal& out) {
@@ -309,7 +337,7 @@ inline bool loadJournal(const std::string& text,MigrationJournal& out) {
  if(!parseStrictU64(legacyToken,static_cast<unsigned long long>(std::numeric_limits<std::uint32_t>::max()),legacyHash)) return false;
  if(!parseStrictU64(rosterToken,static_cast<unsigned long long>(std::numeric_limits<std::uint32_t>::max()),rosterHash)) return false;
  if(!parseStrictU64(baseToken,static_cast<unsigned long long>(std::numeric_limits<std::uint32_t>::max()),baseHash)) return false;
- if(!parseStrictU64(countToken,4ull,countValue)) return false;
+ if(!parseStrictU64(countToken,12ull,countValue)) return false;
  candidate.eventId=static_cast<std::uint64_t>(eventId);
  candidate.legacyHash=static_cast<std::uint32_t>(legacyHash);
  candidate.rosterHash=static_cast<std::uint32_t>(rosterHash);
@@ -320,7 +348,7 @@ inline bool loadJournal(const std::string& text,MigrationJournal& out) {
  while(s>>slotToken) {
   if(!(s>>idToken)) return false;
   unsigned long long slot{},id{};
-  if(!parseStrictU64(slotToken,3ull,slot)) return false;
+  if(!parseStrictU64(slotToken,11ull,slot)) return false;
   if(!parseStrictU64(idToken,static_cast<unsigned long long>(kMaxNextProfileId)-1ull,id)) return false;
   if(static_cast<int>(slot)<=previousSlot) return false;
   previousSlot=static_cast<int>(slot);
@@ -333,18 +361,22 @@ inline bool loadJournal(const std::string& text,MigrationJournal& out) {
 }
 enum class ConfirmResult { Ok, NothingConfirmed, Invalid };
 // Build the commit bundle from a proposal and per-slot confirmations.
+// Only the proposal's slotCount slots are read; confirmations beyond
+// slotCount are ignored, so a v1 (4-slot) proposal can never migrate
+// fabricated progression for slots that never existed.
 // Validate-before-commit: every confirmation is checked, the candidate
 // roster is built through createProfile (cap + id bound enforced) and
 // validated whole, and nothing is written. Slot progression is copied
 // verbatim; progress, statistics, and preferences stay at the fresh
 // template baseline (no fabricated credits or achievements).
-inline ConfirmResult confirmMigration(const MigrationProposal& proposal,const std::array<SlotConfirmation,4>& confirmations,const CharacterRoster& roster,MigrationCommit& out) {
+inline ConfirmResult confirmMigration(const MigrationProposal& proposal,const std::array<SlotConfirmation,12>& confirmations,const CharacterRoster& roster,MigrationCommit& out) {
+ const int slotCount=proposal.legacy.slotCount;
  int confirmedCount=0;
- for(int i=0;i<4;i++) if(confirmations[static_cast<std::size_t>(i)].confirmed) ++confirmedCount;
+ for(int i=0;i<slotCount;i++) if(confirmations[static_cast<std::size_t>(i)].confirmed) ++confirmedCount;
  if(confirmedCount==0) return ConfirmResult::NothingConfirmed;
  CharacterRoster candidate=roster;
  MigrationCommit commit;
- for(int i=0;i<4;i++) {
+ for(int i=0;i<slotCount;i++) {
   const auto& confirmation=confirmations[static_cast<std::size_t>(i)];
   if(!confirmation.confirmed) continue;
   if(confirmation.templateIndex<-1) return ConfirmResult::Invalid;

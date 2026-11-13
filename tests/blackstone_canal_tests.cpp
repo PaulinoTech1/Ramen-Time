@@ -40,7 +40,7 @@ int main() {
  require(contains(canal->realLocation,"Canal District"),"the registry places the canal in the Canal District");
  require(!landmarkExemptFromRamenRule("blackstone_canal"),"the canal is not exempt from the ramen rule");
  // nearCanal: radius 2 around the trace, players 0-3 only.
- std::array<WorldWalker,4> walkers{};
+ std::array<WorldWalker,12> walkers{};
  walkers[0]={-5.f,2.f}; require(c.nearCanal(walkers,0),"standing at the trace is near it");
  walkers[0]={-7.f,2.f}; require(c.nearCanal(walkers,0),"two units west is still near it");
  walkers[0]={-5.f,0.f}; require(c.nearCanal(walkers,0),"two units north is still near it");
@@ -50,7 +50,7 @@ int main() {
  walkers[0]={0.f,2.f}; require(!c.nearCanal(walkers,0),"Priya is not near the canal examine");
  walkers[0]={0.f,-2.f}; require(!c.nearCanal(walkers,0),"the canal marker is not near the canal examine");
  walkers[0]={-6.5f,0.f}; require(!c.nearCanal(walkers,0),"the west gate is not near the canal examine");
- require(!c.nearCanal(walkers,4),"player 4 does not exist");
+ require(!c.nearCanal(walkers,12),"player 12 does not exist");
  // The examine sequence walks the beats in order across a visit.
  require(c.interact(0,1,1),"the first canal press starts");
  require(c.step==0 && c.interactionsThisVisit==1 && c.totalInteractions==1,"the first press is beat 0");
@@ -84,7 +84,7 @@ int main() {
  BlackstoneCanal bad=c; bad.x=99.f; require(!validBlackstoneCanal(bad),"an out-of-bounds canal position is rejected");
  bad=c; bad.interactionsThisVisit=-1; require(!validBlackstoneCanal(bad),"a negative interaction count is rejected");
  bad=c; bad.step=5; require(!validBlackstoneCanal(bad),"a step past the sequence is rejected");
- bad=c; bad.activePlayer=4; require(!validBlackstoneCanal(bad),"an impossible active player is rejected");
+ bad=c; bad.activePlayer=12; require(!validBlackstoneCanal(bad),"an impossible active player is rejected");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveBlackstoneCanal(c);
  require(saved.rfind("RTBLACKSTONE 1 ",0)==0,"the record carries the RTBLACKSTONE 1 magic");

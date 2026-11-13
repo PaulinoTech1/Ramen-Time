@@ -10,7 +10,7 @@
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
-using Inputs=std::array<Input,4>;
+using Inputs=std::array<Input,12>;
 static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 int main() {
  // --- Speeds: walking 2.4 u/s, scooter 4.8 u/s, ratio 2.0 ---
@@ -95,7 +95,7 @@ int main() {
   auto in=idle(); in[0].dodge=true; w.step(in,15);
   require(w.scooters[0].riding,"riding before save");
   const auto saved=saveWorld(w);
-  require(saved.rfind("RTWORLD 6 ",0)==0,"the world record is version 6");
+  require(saved.rfind("RTWORLD 7 ",0)==0,"the world record is version 7");
   DistrictWorld restored;
   require(loadWorld(saved,restored) && saveWorld(restored)==saved,"RTWORLD 6 roundtrip is exact");
   require(restored.scooters[0].owned && !restored.scooters[0].riding,"ownership persists, riding resets on load");

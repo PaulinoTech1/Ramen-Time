@@ -34,14 +34,14 @@ int main() {
  require(contains(common->realLocation,"Worcester Common"),"the registry places the Common downtown");
  require(!landmarkExemptFromRamenRule("worcester_common"),"the Common is not exempt from the ramen rule");
  // nearCommon: radius 2 around the City Hall steps, players 0-3 only.
- std::array<WorldWalker,4> walkers{};
+ std::array<WorldWalker,12> walkers{};
  walkers[0]={-5.f,-2.f}; require(m.nearCommon(walkers,0),"standing at the steps is near the Common");
  walkers[0]={-3.f,-2.f}; require(m.nearCommon(walkers,0),"two units east is still near it");
  walkers[0]={-2.9f,-2.f}; require(!m.nearCommon(walkers,0),"past two units is not near it");
  walkers[0]={5.f,-2.f}; require(!m.nearCommon(walkers,0),"the Convergence circle side is not near the Common examine");
  walkers[0]={-5.f,2.f}; require(!m.nearCommon(walkers,0),"the truffle house side is not near the Common examine");
  walkers[0]={0.f,0.f}; require(!m.nearCommon(walkers,0),"Turtle Boy at the center is not near the Common examine");
- require(!m.nearCommon(walkers,4),"player 4 does not exist");
+ require(!m.nearCommon(walkers,12),"player 12 does not exist");
  // The examine sequence walks the beats in order across a visit.
  require(m.interact(0,1,1),"the first Common press starts");
  require(m.step==0 && m.interactionsThisVisit==1 && m.totalInteractions==1,"the first press is beat 0");
@@ -74,7 +74,7 @@ int main() {
  WorcesterCommon bad=m; bad.x=99.f; require(!validWorcesterCommon(bad),"an out-of-bounds Common position is rejected");
  bad=m; bad.interactionsThisVisit=-1; require(!validWorcesterCommon(bad),"a negative interaction count is rejected");
  bad=m; bad.step=5; require(!validWorcesterCommon(bad),"a step past the sequence is rejected");
- bad=m; bad.activePlayer=4; require(!validWorcesterCommon(bad),"an impossible active player is rejected");
+ bad=m; bad.activePlayer=12; require(!validWorcesterCommon(bad),"an impossible active player is rejected");
  // Save/load round-trips and rejects corruption.
  const auto saved=saveWorcesterCommon(m);
  require(saved.rfind("RTCOMMON 1 ",0)==0,"the record carries the RTCOMMON 1 magic");

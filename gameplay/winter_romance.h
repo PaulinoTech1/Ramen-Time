@@ -48,10 +48,10 @@ struct WinterRomance {
  Narrative continuation;
  std::array<int,6> moments2{}; // Year Two acknowledged visit dates
  static bool near(const DistrictWorld& w,unsigned player) {
-  if(!w.exploring || w.area!=AreaId::Canal || player>=4) return false;
+  if(!w.exploring || w.area!=AreaId::Canal || player>=12) return false;
   const auto& p=w.walkers[player]; const float dx=p.x+3.f,dz=p.z-2.4f; return dx*dx+dz*dz<=2.25f;
  }
- unsigned nearby(const DistrictWorld& w,unsigned presence) const { unsigned mask=0; for(unsigned i=0;i<4;i++) if((presence&(1u<<i)) && near(w,i)) mask|=1u<<i; return mask; }
+ unsigned nearby(const DistrictWorld& w,unsigned presence) const { unsigned mask=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i)) && near(w,i)) mask|=1u<<i; return mask; }
  // Either arc's modal (first arc or Year Two) is open.
  bool modalActive() const { return progress.active || continuation.active; }
  bool eligible() const {
@@ -101,8 +101,8 @@ struct WinterRomance {
   if(!nearby(w,presence) || !eligibleYearTwo()) return false;
   if(continuation.active) continuation.close(); else continuation.talk(); return true;
  }
- void step(const std::array<Input,4>& in,unsigned presence,const DistrictWorld& world) {
-  unsigned connected=0; for(unsigned i=0;i<4;i++) if((presence&(1u<<i)) && in[i].connected && !in[i].cancel) connected|=1u<<i;
+ void step(const std::array<Input,12>& in,unsigned presence,const DistrictWorld& world) {
+  unsigned connected=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i)) && in[i].connected && !in[i].cancel) connected|=1u<<i;
   // A reread of the first arc's epilogue (opened after completion) steps
   // its own Narrative; acknowledging a complete arc closes the modal.
   if(progress.active) {
@@ -117,8 +117,8 @@ struct WinterRomance {
   progress.step(in,nearby(world,connected));
   if(progress.stage!=before) { moments[static_cast<std::size_t>(before)]=progress.visits; if(before==4) householdAdopted=true; }
  }
- void stepContinuation(const std::array<Input,4>& in,unsigned presence,const DistrictWorld& world) {
-  unsigned connected=0; for(unsigned i=0;i<4;i++) if((presence&(1u<<i)) && in[i].connected && !in[i].cancel) connected|=1u<<i;
+ void stepContinuation(const std::array<Input,12>& in,unsigned presence,const DistrictWorld& world) {
+  unsigned connected=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i)) && in[i].connected && !in[i].cancel) connected|=1u<<i;
   if(!continuation.active && (!eligibleYearTwo() || !nearby(world,connected))) { continuation.requireRelease(); return; }
   const int before=continuation.stage;
   continuation.step(in,continuation.active?presence:nearby(world,connected));
@@ -159,7 +159,7 @@ inline bool validWinter(const WinterRomance& w) {
   if(w.continuation.ready ? w.continuation.visits<=last : w.continuation.visits!=last) return false;
  }
  if(w.continuation.complete() && romanceYear(w.moments2[5])<=romanceYear(w.moments2[4])) return false;
- for(int i=1;i<4;i++) { const auto& r=w.stray.relationships[static_cast<std::size_t>(i)]; if(r.trust || r.petCooldown || r.feedCooldown) return false; }
+ for(int i=1;i<12;i++) { const auto& r=w.stray.relationships[static_cast<std::size_t>(i)]; if(r.trust || r.petCooldown || r.feedCooldown) return false; }
  if(w.progress.stage<3 && saveCat(w.stray)!=saveCat(RomanceCat{})) return false;
  return true;
 }
