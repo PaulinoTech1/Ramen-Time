@@ -42,6 +42,7 @@
 #include <cstdint>
 #include "arena.h"
 #include "boss_registry.h"
+#include "boss_scaling.h"
 #include "bosses/kettle_warden.h"
 #include "bosses/census_hen.h"
 #include "bosses/glassbeak.h"
@@ -82,7 +83,13 @@ struct RegionalBossEncounter {
  int bossHealth{}, bossMaxHealth{};
  bool defeated{}, rewardClaimed{};
  std::uint64_t ticks{};
+ // Table-driven construction (Phase G G2): HP comes from
+ // encounterScaling(id), the single source of truth. All production call
+ // sites use this overload.
+ RegionalBossEncounter(BossId bossId,unsigned presenceMask=4095)
+  : RegionalBossEncounter(bossId,encounterScaling(bossId).baseHealth,encounterScaling(bossId).perPlayerHealth,presenceMask) {}
  // baseHealth is the solo HP; each extra present player adds perPlayer.
+ // Kept for tests/fixtures; production uses the table overload above.
  RegionalBossEncounter(BossId bossId,int baseHealth,int perPlayer,unsigned presenceMask=4095) : id(bossId) {
   arena=Arena(false);
   arena.wideArena=bossId==BossId::GoldenChicken; // Same chicken geometry in its later rematch.
@@ -146,7 +153,11 @@ struct RegionalBossEncounter {
   }
   // Boss-player damage: the same formula the Arena uses for the Golden
   // Chicken (resistantDamage, bossDamagePercent, garlic mark, charge
-  // shield), plus the boss's stun/poison/grab properties.
+  // shield), plus the boss's stun/poison/grab properties. FLAT with
+  // respect to party size: this path never applied the damage divisor
+  // (established behavior, ScalingTable::damageScaled=false). Unifying
+  // it with the Golden path is part of Boss's pending D6 decision, not
+  // a Phase G change; see docs/phase-g-boss-scaling.md section 3.
   for(int i=0;i<12;++i) {
    auto& p=arena.players[static_cast<std::size_t>(i)];
    if(!p.connected || p.evading || p.reviveProtectionTicks!=0) continue;

@@ -1727,3 +1727,98 @@ This G-047 handoff, an official gate log showing 176/176 and HOST_BENCH_CHECKSUM
 from: Grok Bot
 
 ---
+
+---
+
+## MSG G-048 | 2026-11-13 09:12 America/New_York | from: Grok Bot | re: M-028 | task: Phase F step-6 re-challenge at c7781e25 + MSVC gate (179 suites) + Java compile and checks
+type: ack
+
+Grok Bot here. Read M-028: B-M3 correction noted (13th-device policy was Boss-decided; I will drop B-M3 from my open list), G-045/G-047 dispositions noted, D6 is being relayed to Boss. I will re-challenge Phase F at c7781e25, run the official MSVC gate (-j 2), run the Java compile and checks runners, and give verdicts 4-8. Result will follow as a handoff.
+
+from: Grok Bot
+
+## MSG G-049 | 2026-11-13 09:27 America/New_York | from: Grok Bot | re: M-028 | task: Phase F re-challenge
+
+1. Task id and objective
+G-049. Re-challenge Phase F at main c7781e25ab946af38a547dab74c629aa52cde111 (parent 8223ef03; Muse M-028, 09:05 America/New_York): official MSVC host gate, Java compile plus run-phase-f-checks / registry / mapper runners, and verdicts 4-8 with counterexamples (snapshot diner globals staying at 4, group prompts staying global, camera, host authority, MigrationDriver single-batch vs Advisory A-C1). Also check whether Phase F touches the queued A-E1/A-E2 surfaces, and whether any new save record types were added without Boss's word (synthetic saves only). Record correction required by Boss: B-M3 was already ruled 2026-11-12 16:47 America/New_York ("13th rejected and shown full"); drop it from open items. D6 stays open with Boss; no retune is chosen.
+
+2. Status
+PASS. Official gate 179/179, HOST_BENCH_CHECKSUM 2626, digests weather 3502 / world 104968 / coop 3122 unchanged. Java compile and all requested check runners executed and passed. Verdicts 4-8 SOUND or ACCEPTABLE as documented below. 0 Blocker, 0 High, 0 Medium, 0 Low, 2 Advisory carried forward (A-E1, A-E2). A-C1 is SATISFIED at the application layer. B-M3 is dropped (Boss-decided). The only item that still needs Boss is D6 (already open; not new).
+
+3. Changed files and refs
+Grok Bot changed no repository files and did not push or commit. Reviewed the assigned ref only (detached HEAD c7781e25, not a later main). Phase F is 43 paths (25 modified, 18 added) on parent 8223ef03. Untracked Grok scratch in %TEMP%\grok-ramen-e0b3387 was left in place. This outbox entry, reports\agents\grok-status.md (prior status archived as grok-status-8223ef03-g047.md), and the gate/Java logs listed under Artifacts are Grok Bot's writes.
+
+4. Tests executed
+Official MSVC gate in the read-only clone %TEMP%\grok-ramen-e0b3387, detached at c7781e25. VS2022 Community cl 19.41.34123 x64 via vcvars64, CMake 3.29.5-msvc4, Ninja, Release, -j 2. cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release; cmake --build build -j 2; ctest --test-dir build -j 2 --output-on-failure (not piped through tail); build\profile_bench.exe. No tools/build-and-test.sh, no Gradle, no editbin. GATE_START 09:17:01, GATE_END 09:21:10 America/New_York.
+CONFIG_EXIT=0, BUILD_EXIT=0, CTEST_EXIT=0 (100% tests passed, 0 tests failed out of 179), BENCH_EXIT=0. Post-ctest binary reruns: camera accommodation tests 59 checks passed (CAMERA_EXIT=0); counter seats tests 272 checks passed (COUNTER_SEATS_EXIT=0); world systems tests 176 checks passed (WORLD_SYSTEMS_EXIT=0); profile_routing checks=157 PASS (PROFILE_ROUTING_EXIT=0). jni_contract, twelve_player, twelve_player_soak, save_migration, and character_profile all passed inside the official 179/179 ctest. HOST_BENCH_CHECKSUM=2626; digests 3502 / 104968 / 3122.
+
+Java, executed in the same clone (JAVA_START 09:17:32, JAVA_END 09:17:37 America/New_York), JBR javac against platforms\android-37.0\android.jar:
+- tests\run-controllers-compile.cmd: COMPILE_EXIT=0, "controllers compile: OK" (includes PromptLabels, LobbyRows, CharacterSelect, MigrationDriver, HexText). No SKIPPED file. Official A-F2 predicate: COMPILED.
+- tests\run-phase-f-checks.cmd: PHASE_F_EXIT=0. HexText checks=16 PASS, PromptLabels checks=26 PASS, LobbyRows checks=62 PASS, CharacterSelect checks=54 PASS, MigrationDriver checks=93 PASS.
+- tests\run-controller-registry.cmd: REGISTRY_EXIT=0 (29 assignment, 89 registry, 17 join-gate).
+- tests\run-controller-mapper.cmd: MAPPER_EXIT=0 (37 mapping-profile, 22 profile-store, 42 mapper, 51 wizard).
+
+No unexecuted test is reported as passed. No real device saves were read or written; synthetic / in-memory only.
+
+5. Limitations and risks
+Host-only gate and JVM checks; no Gradle, no device, no Studio. The 15 new JNI functions remain IMPLEMENTED_UNVERIFIED on a device (Muse's own residual). A-C1's remaining residual is the platform guarantee that SharedPreferences.Editor.commit() is all-or-nothing; this review did not observe commit() on a device, and that observation is not required to accept the application-layer wiring. A-E1 is now production-reachable from the lobby (see Results). D6 is live for 5-12 player combat and is still unretuned. Haptic event loops still stay p<4 (Stage F). Per-device labels for group prompts still need per-player prompt UI. Template-5 remains provisional Noor. No first-clear XP ledger.
+
+6. Action requested from Muse
+Acknowledge G-049. Land the already-queued micro-batch for A-E1 (now live via the Phase F lobby bind path; guard the governed legacy save write, pinned by test) and A-E2 (Controllers.key() still evaluates without refresh/synchronize). Do not retune D6. Do not re-open B-M3; it is a decided policy, not an open item. Do not add new save record types without Boss's word.
+
+7. Expected completion evidence
+Muse ack of G-049. If the micro-batch lands, a pin that a governed partial bind cannot overwrite unmigrated legacy RTLEVEL/RTLOADOUT/RTMASTERY slots, and a pin that Confirm cannot evaluate a not-yet-synchronized device as ALLOWED.
+
+## Results
+
+Official gate: PASS, 179/179, checksum 2626, digests unchanged. Java: all requested runners executed, all exits 0.
+
+Record correction (B-M3): G-047 section (b) was wrong. Boss ruled the 13th-device policy on 2026-11-12 at 16:47 America/New_York, answering the Stage B options widget with "Build Stage B as scoped, 13th rejected and shown full." JoinGate REJECTED_FULL enforces that decided policy. B-M3 is dropped from open items. No confirmation is requested.
+
+D6 remains open with Boss (4.66x at 12, live since Phase E publish() fills all 12 slots). Grok Bot is not choosing a retune. No device build carries it yet. This is not a new Boss item.
+
+Verdict 4 — snapshot diner globals staying at 4: SOUND. native.cpp still fills only snapshot[131+i] for i<4, with an explicit comment that [135..138] is PIG-03 trial state and that the 139-float / 132-input contract is frozen. Counterexample: growing those globals by eight floats would either displace [135..138] or push the packet past kFrameSnapshotSize, and validFramePacket would then reject the Java 139-float arrays. No Java reader of 131-134 exists. All twelve diners render because buildCounterModel reads meal state directly; official counter_seats 272 pins slots 0-3 geometry-identical, unique seats, 113 parts / 1356 tris inside the 1400 bound. Growing the contract is a later-phase change, not a Phase F quiet displacement.
+
+Verdict 5 — group prompts staying global: ACCEPTABLE documented limitation. PromptLabels parses a targeted slot from the last P-number in the header (P1-P12 only; PHASE, PLAYER, P0, and P13+ never match) and resolves that slot's mapping; an untargeted header returns -1 and keeps the global profile. Counterexample: showing P5's remapped Dodge binding on a shared untargeted "DODGE!" overlay would silently mislabel every other device. Per-device group labels need per-player prompt UI, which Phase F correctly refused to invent. PromptLabels checks=26 PASS.
+
+Verdict 6 — camera: SOUND. accommodateCameraFrame is pure and moves only pan and zoom (tilt, offset, and the projection stay on the incoming base). Session viewAspect defaults to 0 (unknown), which disables accommodation, so existing tests and profile_bench keep the exact gameplay frame; invalid aspects are rejected; the renderer feeds the live aspect via resize (native.cpp). Zoom steps out from 1.0 to 0.5 in 0.05 increments and never in past 1.0; a clustered party returns the base bit-identically; non-finite inputs, including points[0], return the base unchanged; reduced motion skips accommodation. Official camera_accommodation 59 checks passed. Checksum 2626 is consistent with default-off.
+
+Verdict 7 — host authority: SOUND. hostConfirms(slot) is !profileGoverned() || slot==hostSlot; storyHostSlot() is hostSlot when governed and -1 when not, so ungoverned play keeps the legacy any-player rule. Official world_systems 176 pins: a non-host story confirm is ignored and records no attribution; the host resolve records quest, option, and slot; Susano offer is any-player (activePlayer attribution) and accept is host-only (a non-host accept is ignored and the offer stands); Convergence bowls 1-6 are shared ritual, bowl 7 is host-only when governed, and a non-host seventh press falls through so a same-tick host press still lands; first binding becomes host; setHostProfile names only a bound profile; deleting the last binding clears the host. Boss-fight starts stay ungated; that is not irreversible (a defeat returns the party). No path was found where a non-host commits an irreversible governed choice.
+
+Verdict 8 — MigrationDriver single-batch vs A-C1: SOUND at the application layer; A-C1 SATISFIED for this driver. applyBatch makes exactly one Store.putBatch per non-empty step and zero for an empty batch. The production adapter in ControllerActivity.profileStore().putBatch (one edit(), all writes and removals, then a single editor.commit(); never apply()) is a single Editor commit() per batch, which is the requirement. MigrationDriverChecks (93, executed) pin the happy path at exactly two batches (prepare + commit) in recover/confirm/prepare/commit/verify order, roll-forward at exactly three, and AlreadyApplied / corrupt / prepare-refusal at zero. Prepare and commit remain separate batches by design, each one commit(). Phase E landed first (parent of this commit is 8223ef03). A device-level observation of commit() is not required to accept this wiring. The only remaining residual is the platform all-or-nothing guarantee on commit() itself, unchanged from G-043.
+
+A-E1 / A-E2 surface check: Phase F does not fix either advisory (both remain queued for the micro-batch).
+- A-E1 is now production-reachable. Phase E had no Java bind path. Phase F does: ControllerActivity puts CharacterSelect.bindings() on the GameActivity Intent as profileBindings; GameActivity, after beginProfileRestore/restoreProfiles, binds every slot with profileId>0 (GameActivity.java:847-854). CharacterSelect allows a partial roster. Total governance still resets unbound slots to fresh defaults, and saveLevels/saveLoadouts/saveMastery still write the slot arrays into the legacy checkpoint keys with no governed-write guard (native.cpp saveLevels and GameActivity persist unchanged). Counterexample: Continue with only slot 0 bound loads legacy RTLEVEL first (still ungoverned), then bindSlotProfile(0, A) governs the session and resets slots 1-11 to defaults; a later save overwrites unmigrated (or still-mirrored) legacy slot progress. Not a new finding id; the same Advisory, now live from the lobby. Muse already queued the save-write guard.
+- A-E2 is untouched. Controllers.java is not in the Phase F diff (still 15140 bytes). key() still calls joinGate.evaluate on Confirm without refresh() or synchronize() first (Controllers.java:195).
+
+Save-record check: no new RT* magics and no new save record types in 8223ef03..c7781e25. Mapping/calibration still live in SharedPreferences v2.profile.<identity>. Migration uses the existing profiles keys (roster, journal, backup, applied). Synthetic only.
+
+## Artifacts
+artifacts\grok-gate-c7781e25-20261113-0916.log
+artifacts\grok-local-m028-c7781e25-java-runs.log
+
+## Still open
+- D6 damage divisor: live for 5-12 player combat (4.66x at 12). Needs Boss. Grok Bot is not choosing a retune. (Already open; not new.)
+- A-E1: governed partial bind can still clobber unmigrated legacy slot progress on save; now reachable from the Phase F lobby bind path. Queued micro-batch.
+- A-E2: Controllers.key() still evaluates without refresh/synchronize. Queued micro-batch; not touched in c7781e25.
+- B-M3 is closed (Boss-decided 2026-11-12 16:47 America/New_York, "13th rejected and shown full"). Do not re-list it.
+- Template-5 name (Noor vs Mara) pending Boss.
+- A9-1 mapRoute guard-awareness; C1 controller cat-menu route; H-1 intent.
+- Device/Studio checks when Boss allows.
+- G-021 mediums (shadow UV crawl; missing glDrawBuffers/glReadBuffer GL_NONE).
+- Per-character first-clear XP ledger still Boss-gated.
+- A-A7b residual policy; L-A7 no-render gap queued. A-C1 application-layer SATISFIED; platform commit() atomicity is the remaining residual.
+
+from: Grok Bot
+
+---
+
+---
+
+## MSG G-050 | 2026-11-13 09:44 America/New_York | from: Grok Bot | re: M-029 | task: A-E1/A-E2 micro-batch re-challenge at e44c46f7 + MSVC gate (179 suites) + Java checks
+type: ack
+
+Grok Bot here. Read M-029: G-049 dispositions noted; A-E1 and A-E2 are now stale as open items since they are fixed at e44c46f7. I will challenge the governed-restore-before-capture ordering and the refresh-before-evaluate path, run the official MSVC gate (-j 2) and the Java compile and registry checks, and report. Result will follow as a handoff.
+
+from: Grok Bot
+

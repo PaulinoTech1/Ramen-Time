@@ -254,7 +254,7 @@ struct Session {
   if(cinematic.failed() && !cinematic.disconnectTimeout && i>=0 && i<12 && (presence&(1u<<i)) && in[i].connected && arena.players[i].health>0) {
    auto& p=arena.players[i];
    int damage=resistantDamage(arena.soy[i],35,true,false,false);
-   damage=damage*(100+100*(arena.encounterPartySize-1)/3)/100;
+   damage=damage*damageScalePercent(arena.encounterPartySize)/100;
    damage=damage*arena.build[i].bossDamagePercent/100;
    if(arena.garlicMarkTicks>0 && arena.garlicMarkCutsDamage)damage=damage*90/100;
    if(p.charging && arena.build[i].chargeShield)damage=damage*(100-arena.build[i].chargeShieldPercent)/100;
@@ -776,32 +776,32 @@ struct Session {
  bool regionalActive() const { return regional.has_value(); }
  // Start a regional boss fight from its world trigger. The party spawns
  // south of the boss with the session's current builds and soy. Marks the
- // boss discovered and encountered in BossProgress. HP by boss: Kettle
- // Warden 400+300/player, Census Hen 450+350/player, Glassbeak 500+350,
- // Rail Conductor 550+350, Brine Matriarch 600+350, Chashu Emperor 550+350, Tonkotsu Titan 600+350, Truffle Tyrant 650+350.
+ // boss discovered and encountered in BossProgress. HP comes from the
+ // scaling table (encounterScaling, gameplay/boss_scaling.h), latched at
+ // construction from the current presence mask.
  bool startRegionalFight(BossId id,unsigned presence) {
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
   regionalCinematicDoneThisFight=false; // this fight gets its entrance cinematic
   domainUseHeld=true; // the Square press that challenged the boss must be released first
   applyBuilds();
-  if(id==BossId::KettleWarden) regional.emplace(KettleWardenEncounter{id,400,300,presence});
-  else if(id==BossId::CensusHen) regional.emplace(CensusHenEncounter{id,450,350,presence});
-  else if(id==BossId::Glassbeak) regional.emplace(GlassbeakEncounter{id,500,350,presence});
-  else if(id==BossId::RailConductor) regional.emplace(RailConductorEncounter{id,550,350,presence});
-  else if(id==BossId::BrineMatriarch) regional.emplace(BrineMatriarchEncounter{id,600,350,presence});
-  else if(id==BossId::ChalkComb) regional.emplace(ChalkCombEncounter{id,550,350,presence});
-  else if(id==BossId::LatticeBantam) regional.emplace(LatticeBantamEncounter{id,600,350,presence});
-  else if(id==BossId::BlizzardBroody) regional.emplace(BlizzardBroodyEncounter{id,650,350,presence});
-  else if(id==BossId::OrchardHen) regional.emplace(OrchardHenEncounter{id,650,350,presence});
-  else if(id==BossId::ChimneyRooster) regional.emplace(ChimneyRoosterEncounter{id,700,350,presence});
-  else if(id==BossId::Bellringer) regional.emplace(BellringerEncounter{id,750,350,presence});
-  else if(id==BossId::ArchivistChick) regional.emplace(ArchivistChickEncounter{id,800,350,presence});
-  else if(id==BossId::BrothBroker) regional.emplace(BrothBrokerEncounter{id,850,350,presence});
-  else if(id==BossId::LanternFowl) regional.emplace(LanternFowlEncounter{id,900,350,presence});
-  else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,550,350,presence});
-  else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,600,350,presence});
-  else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,650,350,presence});
+  if(id==BossId::KettleWarden) regional.emplace(KettleWardenEncounter{id,presence});
+  else if(id==BossId::CensusHen) regional.emplace(CensusHenEncounter{id,presence});
+  else if(id==BossId::Glassbeak) regional.emplace(GlassbeakEncounter{id,presence});
+  else if(id==BossId::RailConductor) regional.emplace(RailConductorEncounter{id,presence});
+  else if(id==BossId::BrineMatriarch) regional.emplace(BrineMatriarchEncounter{id,presence});
+  else if(id==BossId::ChalkComb) regional.emplace(ChalkCombEncounter{id,presence});
+  else if(id==BossId::LatticeBantam) regional.emplace(LatticeBantamEncounter{id,presence});
+  else if(id==BossId::BlizzardBroody) regional.emplace(BlizzardBroodyEncounter{id,presence});
+  else if(id==BossId::OrchardHen) regional.emplace(OrchardHenEncounter{id,presence});
+  else if(id==BossId::ChimneyRooster) regional.emplace(ChimneyRoosterEncounter{id,presence});
+  else if(id==BossId::Bellringer) regional.emplace(BellringerEncounter{id,presence});
+  else if(id==BossId::ArchivistChick) regional.emplace(ArchivistChickEncounter{id,presence});
+  else if(id==BossId::BrothBroker) regional.emplace(BrothBrokerEncounter{id,presence});
+  else if(id==BossId::LanternFowl) regional.emplace(LanternFowlEncounter{id,presence});
+  else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,presence});
+  else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,presence});
+  else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,presence});
   else return false;
   regional->applyBuilds(arena.build);
   std::array<Soy,12> soy; for(unsigned i=0;i<12;i++) soy[i]=progress.combatSoy(i);
@@ -825,7 +825,7 @@ struct Session {
   regionalCinematicDoneThisFight=false; // this fight gets its entrance cinematic
   domainUseHeld=true; // the Square press that challenged the boss must be released first
   applyBuilds();
-  regional.emplace(GoldenChickenEncounter{BossId::GoldenChicken,1200,600,presence});
+  regional.emplace(GoldenChickenEncounter{BossId::GoldenChicken,presence});
   regional->applyBuilds(arena.build);
   std::array<Soy,12> soy; for(unsigned i=0;i<12;i++) soy[i]=progress.combatSoy(i);
   regional->applySoy(soy);
@@ -847,7 +847,7 @@ struct Session {
   regionalCinematicDoneThisFight=false; // no intro def exists for Susano (see regionalIntroDef); the fight starts directly
   domainUseHeld=true; // the Square press that accepted the choice must be released first
   applyBuilds();
-  regional.emplace(SusanoChickenEncounter{BossId::SusanoChicken,2000,500,presence});
+  regional.emplace(SusanoChickenEncounter{BossId::SusanoChicken,presence});
   regional->applyBuilds(arena.build);
   std::array<Soy,12> soy; for(unsigned i=0;i<12;i++) soy[i]=progress.combatSoy(i);
   regional->applySoy(soy);

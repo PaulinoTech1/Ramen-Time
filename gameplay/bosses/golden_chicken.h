@@ -28,6 +28,7 @@ struct GoldenChicken {
  struct Fireball { float x{},z{},previousX{},previousZ{},vx{},vz{}; int target{},age{},turns{},life{}; bool active{}; };
  std::array<Fireball,3> fireballs{};
  unsigned volleyTargets{};
+ unsigned volleyRotation{}; // transient: rotation offset for >3 volley picks (Phase G G4); NOT serialized, resets on restore
  int fireTarget(const std::array<CombatantView,12>& players) {
   int weights[12]{},total=0;
   for(int i=0;i<12;i++) if(players[i].active && players[i].health>0) {
@@ -532,9 +533,20 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
    if(attack == BossAttack::Electric) { orbActive = true; orbLife = 60; orbX = orbPreviousX = x; orbZ = orbPreviousZ = z; orbVX = directionX * kElectricStep; orbVZ = directionZ * kElectricStep; }
    if(attack==BossAttack::Electric || attack==BossAttack::BurntEgg) {
     int index=0; const float speed=attack==BossAttack::Electric?kElectricStep:kBurntStep;
-    for(int i=0;i<12;i++) if((volleyTargets&(1u<<i)) && players[i].active) {
+    // Phase G G4: collect the marked+active players first. At 3 or fewer
+    // the spawn order is ascending, exactly as before (1-4 players
+    // bit-identical). Above 3, the 3-pick window advances by the window
+    // size each volley, so every marked player receives volley eggs
+    // within ceil(marked/3) volleys instead of slots 3-11 never being
+    // picked. No RNG consumed: the boss RNG stream is untouched.
+    int marked[12]; int markedCount=0;
+    for(int i=0;i<12;i++) if((volleyTargets&(1u<<i)) && players[i].active) marked[markedCount++]=i;
+    int start=0;
+    if(markedCount>3) { start=static_cast<int>((volleyRotation*3u)%static_cast<unsigned>(markedCount)); ++volleyRotation; }
+    for(int k=0;k<markedCount && index<3;++k) {
+     const int i=marked[(start+k)%markedCount];
      const float dx=mark2X[i]-x,dz=mark2Z[i]-z,d=std::sqrt(dx*dx+dz*dz);
-     if(d>.001f && index<3) volley[static_cast<std::size_t>(index++)]={x,z,x,z,dx/d*speed,dz/d*speed,60,true};
+     if(d>.001f) volley[static_cast<std::size_t>(index++)]={x,z,x,z,dx/d*speed,dz/d*speed,60,true};
     }
    }
    if(attack==BossAttack::Fire && phase==1) for(int i=0;i<3;i++) launchFireball(players,float(i-1)*.32f);

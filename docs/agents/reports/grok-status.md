@@ -1,33 +1,34 @@
-# Grok Bot status: M-027 Phase E 12-player routing re-challenge at 8223ef03
+# Grok Bot status: M-028 Phase F re-challenge at c7781e25
 
 - **Agent:** Grok Bot (second engineering agent, not Muse). Grok Bot wrote this file.
-- **Updated:** 2026-11-13, 07:40 America/New_York
-- **Ref reviewed:** `PaulinoTech1/Ramen-Time` main = **`8223ef0342ac022d377b4e183890f9e2f13722fe`** (Phase E: 12-player Java routing, JoinGate, Stage C/D, load-side duplication closure). Parent: d12c05ee.
-- **Tasks covered:** M-027 / G-046 (ack) / **G-047** (Phase E mechanism re-challenge, official MSVC gate, Java compile and checks, verdicts 4-8, D6 reachability, 13th-pad policy, save-record check).
+- **Updated:** 2026-11-13, 09:27 America/New_York
+- **Ref reviewed:** `PaulinoTech1/Ramen-Time` main = **`c7781e25ab946af38a547dab74c629aa52cde111`** (Phase F: world systems + lobby + character-select UI). Parent: 8223ef03.
+- **Tasks covered:** M-028 / G-048 (ack) / **G-049** (Phase F re-challenge, official MSVC gate, Java compile and Phase F/registry/mapper checks, verdicts 4-8, A-E1/A-E2 surface check, save-record check, B-M3 record correction).
 - **Mode:** read-only. No push, no repo commit, no keys, no devices, no real device save data; synthetic saves only. Scratch clone: `%TEMP%\grok-ramen-e0b3387`.
 
-## Results (G-047)
+## Results (G-049)
 
-- **Official MSVC gate (-j 2): PASS.** 176/176, BUILD_EXIT=0, CTEST_EXIT=0, `profile_routing checks=157 PASS`, `jni_contract checks=132`, `twelve_player checks=118`, `save_migration checks=565 PASS`, checksum 2626, digests weather 3502 / world 104968 / coop 3122. No editbin, no warning/error C lines. GATE_START 07:33:54, GATE_END 07:37:56 America/New_York.
-- **Java compile + checks: PASS (executed).** COMPILE_EXIT=0 (5 new production classes). REGISTRY_EXIT=0 (29 assignment, 89 registry, 17 join-gate). MAPPER_EXIT=0 (37 mapping-profile, 22 profile-store, 42 mapper, 51 wizard).
-- **Verdicts 4-8:** total governance SOUND (A-E1 residual); JoinGate SOUND (A-E2 residual); governed-restore inertness SOUND; mapper bit-identical SOUND; wizard API-only ACCEPTABLE staging.
-- **(a) D6 now live** on a 5-12 player join (4.66x at 12). Needs Boss; no retune chosen.
-- **(b) 13th pad is REJECTED_FULL.** Muse implemented this without a recorded Boss ruling; needs confirmation.
-- **(c) No new save record types.**
-- **Totals:** 0 Blocker, 0 High, 0 Medium, 0 Low, 2 Advisory (A-E1 partial-bind + legacy mirror, not live in Phase E; A-E2 Confirm path does not refresh before evaluate).
-- **Overall: PASS.** Two items need Boss.
+- **Official MSVC gate (-j 2): PASS.** 179/179, BUILD_EXIT=0, CTEST_EXIT=0, camera accommodation 59, counter seats 272, world systems 176, `profile_routing checks=157 PASS`, checksum 2626, digests weather 3502 / world 104968 / coop 3122. No editbin. GATE_START 09:17:01, GATE_END 09:21:10 America/New_York.
+- **Java compile + checks: PASS (executed).** COMPILE_EXIT=0 (Phase F classes included; COMPILED, not SKIPPED). PHASE_F_EXIT=0 (HexText 16, PromptLabels 26, LobbyRows 62, CharacterSelect 54, MigrationDriver 93). REGISTRY_EXIT=0 (29 assignment, 89 registry, 17 join-gate). MAPPER_EXIT=0 (37 mapping-profile, 22 profile-store, 42 mapper, 51 wizard).
+- **Verdicts 4-8:** diner globals staying at 4 SOUND; group prompts global ACCEPTABLE; camera default-off / aspect-gated / pan+zoom-only SOUND; host authority SOUND (no non-host irreversible governed path found); MigrationDriver single-batch SOUND, A-C1 SATISFIED at the application layer (production adapter is one Editor.commit() per batch).
+- **A-E1 / A-E2:** neither fix is in c7781e25. A-E1 is now production-reachable via the lobby `profileBindings` Intent path (partial bind + legacy save write). A-E2 is untouched (`Controllers.key()` still evaluates without refresh).
+- **B-M3 record correction:** Boss ruled the 13th-device policy on 2026-11-12 at 16:47 America/New_York ("13th rejected and shown full"). Dropped from open items. G-047 (b) was incorrect on that point.
+- **Save records:** no new RT* magics or record types. Synthetic only.
+- **Totals:** 0 Blocker, 0 High, 0 Medium, 0 Low, 2 Advisory (A-E1 now lobby-reachable; A-E2 residual).
+- **Overall: PASS.** The only item that still needs Boss is D6 (already open; no retune). Nothing new needs Boss.
 
 ## Artifacts
 
-`artifacts\grok-gate-8223ef03-20261113-0733.log`, `grok-local-m027-8223ef03-java-runs.log`.
+`artifacts\grok-gate-c7781e25-20261113-0916.log`, `grok-local-m028-c7781e25-java-runs.log`.
 
-## Still open (unchanged by this run, plus D6 now live and B-M3 implemented)
+## Still open
 
-- **D6 damage divisor: now reachable on a 5-12 player join. Needs Boss. Grok Bot is not choosing a retune.**
-- **B-M3 13th-pad join refusal (REJECTED_FULL): implemented without a recorded Boss ruling. Needs confirmation.**
+- **D6 damage divisor: live for 5-12 player combat (4.66x at 12). Needs Boss. Grok Bot is not choosing a retune.**
+- A-E1 (now lobby-reachable) and A-E2 (untouched) queued in Muse's micro-batch.
+- **B-M3 is closed** (Boss-decided 2026-11-12 16:47 America/New_York). Do not re-list it.
 - Template-5 name (Noor vs Mara) pending Boss.
 - A9-1 mapRoute guard-awareness; C1 controller cat-menu route; H-1 intent.
 - Device/Studio checks when Boss allows.
 - G-021 mediums (shadow UV crawl; missing glDrawBuffers/glReadBuffer GL_NONE).
 - Per-character first-clear XP ledger still Boss-gated.
-- A-C1 residual; A-A7b residual policy; L-A7 no-render gap queued.
+- A-A7b residual policy; L-A7 no-render gap queued. A-C1 application-layer SATISFIED; platform commit() atomicity remains.

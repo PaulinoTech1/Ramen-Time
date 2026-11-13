@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include "bosses/golden_chicken.h"
+#include "boss_scaling.h"
 #include "build_types.h"
 #include "collision.h"
 #include "mastery.h"
@@ -117,7 +118,7 @@ struct Arena {
    // Latch only a pristine fight (constructor HP 600). Fixtures and loaded
    // saves that preset targetHealth keep their value; the boss HP then stays
    // at whatever the fixture or record says.
-   if(targetHealth==600 && n>0) { phaseMaxHealth=600+450*(n-1); targetHealth=phaseMaxHealth; }
+   if(targetHealth==600 && n>0) { phaseMaxHealth=scalingHealthFor(goldenOpeningScaling(),n); targetHealth=phaseMaxHealth; }
   }
   for(int i=0;i<12;++i) {
    auto& p=players[i]; const auto& in=inputs[i]; p.connected=p.present&&in.connected&&p.health>0;
@@ -237,7 +238,7 @@ struct Arena {
      int bossDmg=resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric,boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck);
      // More players bring greater attack pressure, not another HP increase.
      // Latch the party size for this fight; losing a teammate does not lower it.
-     bossDmg=std::min(80,bossDmg*(100+100*(encounterPartySize-1)/3)/100);
+     bossDmg=std::min(80,bossDmg*damageScalePercent(encounterPartySize)/100);
      bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) bossDmg/=2; p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
@@ -261,7 +262,7 @@ struct Arena {
     float t=den>0?std::clamp(((p.x-f.previousX)*dx+(p.z-f.previousZ)*dz)/den,0.f,1.f):0;
     if(GoldenChicken::distance2(p.x,p.z,f.previousX+dx*t,f.previousZ+dz*t)>.36f) continue;
     int damage=resistantDamage(soy[i],30,true,false,false);
-    damage=damage*(100+100*(encounterPartySize-1)/3)/100;
+    damage=damage*damageScalePercent(encounterPartySize)/100;
     damage=damage*build[i].bossDamagePercent/100;
     if(garlicMarkTicks>0 && garlicMarkCutsDamage) damage=damage*90/100;
     if(p.charging && build[i].chargeShield) damage=damage*(100-build[i].chargeShieldPercent)/100;
@@ -290,7 +291,7 @@ struct Arena {
    // plants it already dealt its damage); the player gets a tick to step out.
    if(inHazard && inNonFresh && hazardCooldown[i]<=0) { if(flame) {
     int damage=resistantDamage(soy[i],12,true,false,false);
-    damage=damage*(100+100*(encounterPartySize-1)/3)/100;
+    damage=damage*damageScalePercent(encounterPartySize)/100;
     damage=damage*build[i].bossDamagePercent/100;
     if(garlicMarkTicks>0 && garlicMarkCutsDamage)damage=damage*90/100;
     if(p.charging && build[i].chargeShield)damage=damage*(100-build[i].chargeShieldPercent)/100;
