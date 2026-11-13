@@ -389,6 +389,117 @@ int main() {
   require(q.everFailed[0] && !q.everFailed[1],"only the player present at resolution fails; the leaver is not judged");
  }
  {
+  // Leave and return (Grok G-033 L-A1): a player who leaves at tick
+  // 10 and returns at tick 88 of a 90-tick mash window is removed
+  // from the snapshot at leave time and never re-stepped: no presses
+  // counted, no failure for the 2-tick leftover window.
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,90,0,false,false,12};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput,3);
+  for(int i=0;i<10;i++) q.step(idle(),3);
+  require(q.promptTargets[1],"the leaver is in the snapshot before leaving");
+  for(int i=0;i<78;i++) q.step(idle(),1); // Player 2 gone from tick 10 to tick 88
+  require(!q.promptTargets[1],"leaving mid-prompt removes the slot from the snapshot permanently");
+  require(q.ticksInPrompt==88,"the deadline runs 88 ticks before the return");
+  auto ret=idle(); ret[1].dodge=true; q.step(ret,3); // tick 89: the returner presses
+  require(q.mashCount(1)==0,"the returner's press is never counted: the slot left the snapshot");
+  runToFinish(q,3);
+  require(q.everFailed[0] && !q.everFailed[1],"only the original silent player fails; the returner is not failed");
+ }
+ {
+  // Slot inheritance (G-033 L-A1, second consequence): a new
+  // occupant of a vacated slot must not inherit the original
+  // player's snapshot or stale prev. The original player leaves; a
+  // new occupant joins the same slot and presses Confirm during a
+  // Dodge prompt: the press is not judged against the old snapshot.
+  QteSequence q; QtePrompt p{QteAction::Dodge,-1,60,0,false};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput,3);
+  for(int i=0;i<10;i++) q.step(idle(),3);
+  for(int i=0;i<5;i++) q.step(idle(),1); // slot 1 vacated
+  require(!q.promptTargets[1],"the vacated slot left the snapshot");
+  auto wrong=idle(); wrong[1].interact=true; q.step(wrong,3); // new occupant presses Confirm
+  require(!q.results[1].responded && !q.anyFailure,"the new occupant's press is not judged against the old snapshot");
+  runToFinish(q,3);
+  require(q.everFailed[0] && !q.everFailed[1],"only the original silent player fails; the new occupant is not failed");
+ }
+ {
+  // A rescue nobody attempted does not succeed (Grok G-033 A-A2):
+  // the rescuer leaves mid-rescue-prompt, so the prompt ends with an
+  // empty frozen set and a disconnect timeout. The rescue must not
+  // be recorded as a success.
+  QteSequence q; QtePrompt ps[2]={{QteAction::Dodge,1,60,0,false,false},{QteAction::Confirm,-1,45,0,false,true}};
+  q.setRescuePlayer(2);
+  q.begin(ps,2); runTo(q,QteState::AwaitingInput,15);
+  for(int i=0;i<60;i++) q.step(idle(),15); // the target fails at the deadline
+  runTo(q,QteState::AwaitingInput,15); // the rescue prompt opens for Player 3
+  require(q.current==1 && q.activePrompt().targetPlayer==2,"the rescue prompt targets the named rescuer");
+  q.step(idle(),11); // the rescuer leaves: presence without bit 2
+  require(q.state==QteState::ResultAnimation && q.disconnectTimeout,"the vacated rescue prompt ends as a disconnect timeout");
+  runToFinish(q,11);
+  require(q.rescueAttempted && !q.rescueSucceeded,"a rescue nobody attempted is not recorded as a success");
+  require(q.failed(),"the sequence still finishes as a failure");
+ }
+ {
+  // Exit (1) !anyTarget membership (G-033 L-A4): every target leaves
+  // mid-prompt, so the prompt ends with an empty judged set and a
+  // disconnect timeout; nobody is failed, and a player who joins
+  // during ResultAnimation never enters the set.
+  QteSequence q; QtePrompt p{QteAction::Dodge,-1,60,0,false};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput,3);
+  for(int i=0;i<10;i++) q.step(idle(),3);
+  q.step(idle(),0); // everyone leaves
+  require(q.state==QteState::ResultAnimation && q.disconnectTimeout,"no living target ends the prompt as a disconnect timeout");
+  require(!q.promptTargets[0] && !q.promptTargets[1],"the judged set is empty when every target left");
+  q.step(idle(),4); // a new player joins during ResultAnimation
+  runToFinish(q,4);
+  require(!q.everFailed[0] && !q.everFailed[1] && !q.everFailed[2],"nobody is failed when every target left, including the ResultAnimation joiner");
+ }
+ {
+  // Exit (2) suspend-timeout membership (G-033 L-A4): one target
+  // disconnects and suspends the prompt past the timeout while the
+  // other target left mid-prompt. Only the suspended target is
+  // judged; the leaver is not.
+  QteSequence q; QtePrompt p{QteAction::Dodge,-1,60,0,false};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput,3);
+  for(int i=0;i<10;i++) q.step(idle(),3);
+  auto gone=idle(); gone[0].connected=false;
+  for(int i=0;i<kQteDisconnectTimeoutTicks+5;i++) q.step(gone,1); // P1 left; P0 suspended
+  require(q.state==QteState::ResultAnimation && q.disconnectTimeout,"the suspend timeout ends the prompt");
+  require(q.promptTargets[0] && !q.promptTargets[1],"the judged set holds the suspended target, not the leaver");
+  runToFinish(q,1);
+  require(q.everFailed[0] && !q.everFailed[1],"only the suspended target fails; the leaver is not judged");
+ }
+ {
+  // Exit (3) stopOnMiss membership (G-033 L-A4): a targeted prompt
+  // under stopOnMiss ends the moment the target misses. The
+  // non-target present player is never in the set, and a player who
+  // joins during ResultAnimation never enters it.
+  QteSequence q; QtePrompt p{QteAction::Dodge,0,60,0,false};
+  q.begin(&p,1); q.stopOnMiss=true; runTo(q,QteState::AwaitingInput,3);
+  require(q.promptTargets[0] && !q.promptTargets[1],"a targeted prompt snapshots only its target");
+  auto wrong=idle(); wrong[0].interact=true; q.step(wrong,3); // the target presses Confirm: immediate miss
+  require(q.state==QteState::ResultAnimation,"a stopOnMiss miss ends the prompt at once");
+  require(q.promptTargets[0] && !q.promptTargets[1],"the judged set still holds only the target");
+  q.step(idle(),7); // a third player joins during ResultAnimation
+  runToFinish(q,7);
+  require(q.everFailed[0] && !q.everFailed[1] && !q.everFailed[2],"only the missing target fails");
+ }
+ {
+  // Exit (4) allResponded membership (G-033 L-A4): one target
+  // responds and leaves; the remaining target responds, so the
+  // prompt resolves before the deadline with the leaver out of the
+  // judged set and the successful result kept.
+  QteSequence q; QtePrompt p{QteAction::Dodge,-1,60,0,false};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput,3);
+  auto one=idle(); one[1].dodge=true; q.step(one,3); // P1 resolves
+  require(q.results[1].success,"the first target resolves");
+  q.step(idle(),1); // P1 leaves before resolution
+  require(!q.promptTargets[1],"the leaver is out of the snapshot before resolution");
+  auto zero=idle(); zero[0].dodge=true; q.step(zero,1); // P0 resolves
+  require(q.state==QteState::ResultAnimation && q.ticksInPrompt<60,"allResponded resolves before the deadline");
+  runToFinish(q,1);
+  require(q.succeeded() && !q.everFailed[0] && !q.everFailed[1],"the prompt succeeds with nobody failed");
+ }
+ {
   // A press held from before the prompt counts zero, even across the
   // PromptPreparation boundary: edges are seeded at AwaitingInput entry.
   QteSequence q; QtePrompt p{QteAction::Mash,-1,60,0,false,false,2};

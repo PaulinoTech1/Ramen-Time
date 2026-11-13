@@ -382,7 +382,7 @@ void main() {
   // so the draw and read buffers are GL_NONE, which declares there
   // is no color buffer to draw or read. Leaving the default
   // COLOR_ATTACHMENT0 selected with an empty attachment point is
-  // driver-dependent on draw/read (errors or discarded output).
+  // not guaranteed on all drivers (errors or discarded output).
   // The state belongs to this FBO; the restored binding is unaffected.
   const GLenum noColor=GL_NONE;
   glDrawBuffers(1,&noColor);

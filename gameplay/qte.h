@@ -104,7 +104,7 @@ struct QteSequence {
  bool finished{};
  std::array<bool,4> everFailed{}; // per-player: failed any prompt in this sequence (a rescue prompt's rescuer is recorded too; the caller decides what it exempts)
  std::array<bool,4> everDisconnected{}; // per-player: disconnected during the ACTIVE prompt (reset at each prompt start). Sticky across a reconnect: the caller must not apply a lethal outcome to such a player (H-2).
- std::array<bool,4> promptTargets{}; // target set of the active prompt, snapshotted when the deadline starts (PromptPreparation to AwaitingInput) and intersected with presence when the prompt resolves. ResultAnimation judges this set, so a player who joins after the deadline started is never failed for a window they never saw (Grok G-028 A-M2), and a player who joins during ResultAnimation is never failed without a prompt (L-1).
+ std::array<bool,4> promptTargets{}; // target set of the active prompt, snapshotted when the deadline starts (PromptPreparation to AwaitingInput) and intersected with presence when the prompt resolves. ResultAnimation judges this set, so a player who joins after the deadline started is never failed for a window they never saw (Grok G-028 A-M2), and a player who joins during ResultAnimation is never failed without a prompt (L-1). A player who leaves mid-prompt is removed from the set at leave time and can never re-enter it (Grok G-033 L-A1).
  // M4 cooperative rescue: the player who may attempt a rescue if a
  // targeted prompt fails. Set with setRescuePlayer before begin(), or
  // while the sequence runs before the rescue prompt starts. -1 clears
@@ -180,9 +180,11 @@ struct QteSequence {
      // edge detectors from the CURRENT input levels so a button held from
      // before the prompt cannot resolve it (or fail it), and snapshot the
      // target set: a player who joins after this tick never saw the full
-     // window and must never be failed for it (Grok G-028 A-M2). The
-     // snapshot is intersected with presence again when the prompt
-     // resolves, so a player who leaves mid-prompt is not judged either.
+     // window and must never be failed for it (Grok G-028 A-M2). A
+     // player who leaves mid-prompt is removed from the snapshot at
+     // leave time (Grok G-033 L-A1). The snapshot is intersected
+     // with presence again when the prompt resolves, so a player who
+     // leaves mid-prompt is not judged either.
      for(unsigned i=0;i<4;i++) { prev[i]={in[i].dodge,in[i].interact,in[i].x<-0.5f,in[i].x>0.5f,in[i].charge}; holdArmed[i]=!in[i].charge; holdTicksHeld[i]=0; mashCounts[i]=0; results[i]=QtePlayerResult{}; everDisconnected[i]=false; promptTargets[i]=isTarget(static_cast<int>(i),activePrompt(),presence); }
      ticksInPrompt=0; suspendTicks=0;
      state=QteState::AwaitingInput; stateTicks=0;
@@ -192,10 +194,16 @@ struct QteSequence {
     const auto& pr=activePrompt();
     bool anyTarget=false, anySuspended=false;
     for(unsigned i=0;i<4;i++) {
-     // Effective targets: the deadline-start snapshot intersected with
-     // live presence. A player who joined after the deadline started is
-     // never stepped (A-M2); a player who left is skipped until return.
-     if(!promptTargets[i] || (presence&(1u<<i))==0) continue;
+     // Effective targets: the deadline-start snapshot. A player who
+     // joined after the deadline started is never stepped (A-M2). A
+     // player who leaves mid-prompt is removed from the snapshot
+     // permanently (Grok G-033 L-A1): re-stepping a returned slot
+     // with a stale prev and a nearly-expired window is the same
+     // unfair window as A-M2, reached through leave/return instead
+     // of join, and a different human inheriting the slot must not
+     // inherit the original player's snapshot.
+     if(!promptTargets[i]) continue;
+     if((presence&(1u<<i))==0) { promptTargets[i]=false; continue; }
      anyTarget=true;
      if(!in[i].connected) { results[i].disconnected=true; everDisconnected[i]=true; anySuspended=true; continue; }
      results[i].disconnected=false;
@@ -227,8 +235,17 @@ struct QteSequence {
    case QteState::ResultAnimation:
     if(stateTicks>=kQteResultAnimationTicks) {
      // Did the just-finished prompt fail? results[] still holds it.
-     // A rescue prompt that just succeeded mitigates the earlier failure.
-     const bool justFailed=promptFailed();
+     // A disconnect timeout is a failure of the just-finished prompt
+     // even when the frozen set is empty (Grok G-033 A-A2): without
+     // this, a rescueOnly prompt whose only target left mid-prompt
+     // would record a rescue success nobody attempted. The other two
+     // readers of justFailed are unaffected: the rescue-skip decision
+     // ANDs with !disconnectTimeout, and the stopOnMiss early return
+     // converges to the same terminal state in the same tick for every
+     // production sequence (all stopOnMiss defs have at most two
+     // prompts, and a rescue prompt runs only when no timeout fired;
+     // audit 2026-11-12, pinned by the full gate).
+     const bool justFailed=promptFailed() || disconnectTimeout;
      // Record per-player failures across the whole sequence, so a caller
      // can tell which players failed any prompt (the Phoenix ring
      // exemption uses this: a player must succeed every prompt to dodge
@@ -294,7 +311,7 @@ struct QteSequence {
   return pr.targetPlayer<0 || pr.targetPlayer==player;
  }
  // Whether the just-finished prompt failed, from its recorded
- // per-player results. VALID ONLY at the ResultAnimation transition:
+ // per-player results. VALID ONLY at the end of ResultAnimation:
  // results[] still holds the just-finished prompt and promptTargets
  // is frozen there; during AwaitingInput results are incomplete and
  // the set is not yet frozen, so this must not be called there.

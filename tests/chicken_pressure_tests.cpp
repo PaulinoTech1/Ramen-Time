@@ -175,6 +175,20 @@ int main(){
  for(int t=0;t<400 && lateJoin.cinematicDef;t++)lateJoin.step(live(3),3);
  require(lateJoin.cinematicDef==nullptr && lateJoin.arena.players[0].health==0,"the silent original player is downed");
  require(lateJoin.arena.players[1].health==100,"the tick-88 joiner is not downed for a window they never saw");
+ // L-A1: a player who leaves at tick 10 and returns at tick 88 of the
+ // 90-tick mash window was removed from the snapshot at leave time
+ // and must not be downed for the 2-tick leftover window. P0 is
+ // present throughout and silent (downed); P1 leaves, returns, and
+ // is never judged for the window they missed.
+ Session leaveReturn;armWell(leaveReturn,3);
+ leaveReturn.step(live(3),3);awaitPrompt(leaveReturn,3);
+ for(int t=0;t<10;t++)leaveReturn.step(live(3),3);
+ for(int t=0;t<78;t++)leaveReturn.step(live(1),1);
+ require(leaveReturn.cinematic.ticksInPrompt==88,"the deadline runs 88 ticks before the return");
+ require(!leaveReturn.cinematic.promptTargets[1],"the leaver is out of the snapshot at return time");
+ for(int t=0;t<400 && leaveReturn.cinematicDef;t++)leaveReturn.step(live(3),3);
+ require(leaveReturn.cinematicDef==nullptr && leaveReturn.arena.players[0].health==0,"the silent original player is downed");
+ require(leaveReturn.arena.players[1].health==100,"the leave-and-return player is not downed for the leftover window");
  // --- Menacing cluck: idle windows only, never telegraphs, execution,
  // or a cinematic freeze. The 65536 bit is sound-only; bit 64 stays
  // the Cluck-attack damage haptic and must never fire here. ---

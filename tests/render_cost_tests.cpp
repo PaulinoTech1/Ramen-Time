@@ -679,10 +679,16 @@ int main() {
   // Rescale smoothness (Grok G-028 A-M3): cinematic zoom and tilt
   // change the texel size every tick, so a fixed point's UV legitimately
   // moves as the frustum rescales; what must NOT happen is erratic
-  // snap-induced jumping. Per-step movement stays under 4 texels
-  // (observed maxima 2.65 zoom / 2.23 tilt over five probe points).
-  // Monotonicity is deliberately NOT asserted: off-center points
-  // legitimately reverse as the fitted box recenters under rescale.
+  // snap-induced jumping. The 4-texel bound is a TRIPWIRE, not a
+  // stability proof: it is calibration just above the observed maxima
+  // (2.65 zoom / 2.23 tilt over five probe points) and is
+  // geometry-dependent (Grok G-033 L-B1: a port measured 4.41-4.67
+  // texels per step at far-world points with nothing wrong). Per-step
+  // means per TEST step (0.05 halfHeight units), not per game tick; a
+  // cinematic zoom that moves faster per tick scales the per-tick UV
+  // motion proportionally. Monotonicity is deliberately NOT asserted:
+  // off-center points legitimately reverse as the fitted box
+  // recenters under rescale.
   {
    const ShadowVec3 points[2] = {{0.0f, 0.0f, 0.0f}, {3.0f, 0.0f, 2.0f}};
    for(const auto& point : points) {
@@ -697,6 +703,20 @@ int main() {
      if(step > 0) require(std::fabs(u - prevU) < 4.0f && std::fabs(v - prevV) < 4.0f, "shadow: zoom rescale moves the UV smoothly, never jumps");
      prevU = u; prevV = v;
     }
+    // Zoom-out walk (Grok G-033 L-B2): zoom 0.5 to 1.0 (halfHeight
+    // 12.8 to 6.4), where the world clamp engages around hh 9.6. Same
+    // 0.05 halfHeight test step as the zoom-in walk above.
+    prevU = 0.0f; prevV = 0.0f;
+    for(int step = 0; step <= 128; step++) {
+     const float hh = 12.8f - static_cast<float>(step) * 0.05f; // zoom 0.5 to 1.0
+     const ShadowFit fit = shadowFit(gameplayCameraFrame(), 2.22f, hh, kShadowMapSize);
+     require(fit.valid, "shadow: zoom-out sweep fit is valid");
+     const ShadowVec3 ndc = shadowTransformPoint(fit.matrix, point);
+     const float u = (ndc.x * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+     const float v = (ndc.y * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+     if(step > 0) require(std::fabs(u - prevU) < 4.0f && std::fabs(v - prevV) < 4.0f, "shadow: zoom-out rescale moves the UV smoothly, never jumps");
+     prevU = u; prevV = v;
+    }
     prevU = 0.0f; prevV = 0.0f;
     for(int step = 0; step <= 64; step++) {
      CameraFrame frame = gameplayCameraFrame();
@@ -709,6 +729,30 @@ int main() {
      const float v = (ndc.y * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
      if(step > 0) require(std::fabs(u - prevU) < 4.0f && std::fabs(v - prevV) < 4.0f, "shadow: tilt rescale moves the UV smoothly, never jumps");
      prevU = u; prevV = v;
+    }
+   }
+  }
+  // Texel-size monotonicity (Grok G-033 L-B3): an exact invariant,
+  // not a trajectory assertion. At a fixed frame, the texel world
+  // size must not grow as halfHeight decreases (zooming in refines
+  // the grid); a fit that reverses its scale is broken, and
+  // per-point UV smoothness cannot catch it. The snapped frustum
+  // must also contain every fitted-box corner at each setting.
+  {
+   const float halfHeights[5] = {12.8f, 9.6f, 6.4f, 4.8f, 3.2f};
+   float prevTexelX = 0.0f, prevTexelY = 0.0f;
+   for(int s = 0; s < 5; s++) {
+    const ShadowFit fit = shadowFit(gameplayCameraFrame(), 2.22f, halfHeights[s], kShadowMapSize);
+    require(fit.valid, "shadow: texel monotonicity fit is valid");
+    if(s > 0) {
+     require(fit.texelWorldX <= prevTexelX + 1e-6f, "shadow: texel world X does not grow as halfHeight decreases");
+     require(fit.texelWorldY <= prevTexelY + 1e-6f, "shadow: texel world Y does not grow as halfHeight decreases");
+    }
+    prevTexelX = fit.texelWorldX; prevTexelY = fit.texelWorldY;
+    for(int i = 0; i < 8; i++) {
+     const ShadowVec3 corner{(i & 1) ? fit.xMax : fit.xMin, (i & 2) ? kShadowMaxHeight : kShadowMinHeight, (i & 4) ? fit.zMax : fit.zMin};
+     const ShadowVec3 ndc = shadowTransformPoint(fit.matrix, corner);
+     require(std::fabs(ndc.x) <= 1.001f && std::fabs(ndc.y) <= 1.001f && std::fabs(ndc.z) <= 1.001f, "shadow: snapped frustum contains the fitted-box corner");
     }
    }
   }
