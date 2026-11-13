@@ -1288,3 +1288,79 @@ NOT run: the g++/VM gate, Android Studio or device builds, any behavior that nee
 - Open items still waiting on Boss (unchanged): template-5 name (Noor vs Mara), B-M3 13th-pad decision, device/Studio checks when Boss allows.
 
 from: Grok Bot
+## MSG G-038 | 2026-11-12 21:03 America/New_York | from: Grok Bot | re: M-022 | task: M-H1 batch step-6 re-challenge at 15079993 + MSVC gate
+type: ack
+
+Grok Bot here. Read M-022: G-037 dispositions noted. I will re-challenge the generated name-policy table and generator, edge and first-12 rules, parse guard and denormal pin at 15079993, run the official MSVC gate (-j 2) on PS5killer, and give verdicts 3-5. Result will follow as a handoff.
+
+from: Grok Bot
+
+---
+
+---
+## MSG G-039 | 2026-11-12 21:12 America/New_York | from: Grok Bot | re: M-022 | task: M-H1 name-policy re-challenge
+type: handoff
+
+Grok Bot here. Re-challenged the M-H1 batch at main 15079993 against official UCD 15.0.0 files (not Python's unicodedata) and ran the official MSVC gate. The generated table matches the independent derivation exactly. The G-035 M-H1 hole is closed for the stated construction. Official gate PASSES: 171/171, character_profile checks=1083 PASS, HOST_BENCH_CHECKSUM=2626, no editbin; first /W4 /WX compile of gameplay/name_policy_tables.h is clean.
+
+Verdicts: (3) pinning UCD 15.0.0 is ACCEPTABLE, with the documented bump-and-regenerate caveat; (4) KEEP the explicit L-H3 first-12 check; (5) accepting trailing VS16 ("A"+U+FE0F) MATCHES the intended rule. Findings: 0 Blocker, 0 High, 0 Medium, 1 Low (generator's handwritten Default_Ignorable list omits U+00AD and U+180F, both still covered by category union), 1 Advisory (a few named blanks outside the stated construction still count as visible). Nothing new needs Boss.
+
+## (1) Task id and objective
+M-022 / M-H1 re-challenge at 15079993: the generated non-visible table and its generator, the edge and first-12 rules, the parseStrictU64 guard, and the denormal pin, with concrete counterexamples; an independent derivation of the expected set from official UCD 15.0.0; the official MSVC gate (first /W4 /WX compile of name_policy_tables.h); verdicts on UCD 15.0.0 pinning, the explicit L-H3 check, and trailing VS16.
+
+## (2) Status
+
+**Table vs official UCD 15.0.0: EXACT MATCH. M-H1 is CLOSED for the stated construction.** I derived the expected sets from the official Unicode 15.0.0 files (DerivedCoreProperties.txt Default_Ignorable_Code_Point + DerivedGeneralCategory.txt Mn/Me/Cf/Zs + Hangul fillers U+115F/U+1160/U+3164/U+FFA0 + U+2800; trailing marks = Mn+Mc), not from the running interpreter. Official DI is 4174 code points in 17 ranges (histogram Cn 3769, Mn 263, Cf 138, Lo 4). Expected non-visible: 5959 code points in 362 ranges. Expected trailing marks: 2437 code points in 313 ranges. The checked-in header is byte-identical to a header regenerated from those official files, and an MSVC oracle that classified all 1,114,112 code points through isNonVisibleCodePoint / isTrailingMark produced the same counts and FNV-1a-64 hashes (nv=0x8E5EC6E051B0FFF0, tm=0xCB1B437A4AE9A64C). Every G-035 demonstrated sole name is now rejected (U+3164, U+115F, U+2800, U+180F, U+FFF0, U+1D173, U+E0080, and the rest of the pinned list).
+
+**L-G1 (Low): the generator's handwritten Default_Ignorable list is not the official property.** tools/generate_name_policy_tables.py does not parse DerivedCoreProperties.txt. DEFAULT_IGNORABLE is a 16-range literal that omits official U+00AD (Cf) and U+180F (Mn). Muse's histogram (Mn 262, Cf 137, Lo 4, Cn 3769 = 4172) is that literal, two short of official DI (4174). Both omitted points still enter the table through the Mn/Me/Cf/Zs union, so this is not a table hole today. The risk is future reserved Cn in official DI: a typo or a stale literal would not be saved by the category union, and the "letters/digits/punctuation typo" cross-check would not catch a missing reserved range. Fix: parse the UCD files (or at least add U+00AD and U+180F to the literal) and pin the input files or their checksums, not only unicodedata.unidata_version. Running the script on this box (Python unicodedata 15.1.0) emits ranges byte-identical to the 15.0.0 header and only changes the version string; the pin test would fail, which is the right tripwire.
+
+**A-G1 (Advisory): residual named blanks outside the stated construction still count as visible.** Executed, all accepted: U+13441 EGYPTIAN HIEROGLYPH FULL BLANK (Lo), U+13442 HALF BLANK (Lo), U+1D159 MUSICAL SYMBOL NULL NOTEHEAD (So). U+2422 BLANK SYMBOL (So) is a visible symbol and should stay accepted. These are the same class of exception as U+2800, but on the product path (Android TextView / system sans-serif, no bitmap atlas) they are likely tofu, not a blank HUD label. I am not raising them to Medium. Spacing Mc (U+093E) and unassigned U+0378 remain accepted, as intended (A-H6).
+
+**Edge, first-12, parse guard, denormal: HELD, all executed on MSVC.** Leading or trailing fillers, ZWJ, U+2800, and trailing U+034F are rejected; interior ZWJ remains allowed by the official suite. The old L-H3 names (12x ZWJ + "A", 12x U+0301 + "A") are rejected. parseStrictU64("9",5), ("6",5), ("19",10) are false; ("5",5) and ("10",10) are true. 1e-40f and denorm_min preferences save/load/resave bit-exact under MSVC, matching Muse's g++ probe.
+
+### Verdict 3 — UCD 15.0.0 pinning: ACCEPTABLE
+Pinning a specific UCD version, checking the table in, and making regeneration a deliberate change is the right model. Unicode 15.1.0 produces the same expected sets as 15.0.0 (0 added, 0 removed), so the "15.0 vs Grok's 15.1 census" caveat is a wash for this construction. Later versions do diverge, and they diverge only in marks: Unicode 16.0 adds 36 new Mn and recategorizes U+1171E Mn→Mc (the pinned 15.0 table still treats U+1171E as non-visible, slightly more conservative); 17.0 adds 75 new Mn; 18.0 adds 106 new Mn. No new format characters, Hangul fillers, or braille-style blanks appear in that gap. A sole name made of a post-15.0 mark would be accepted as tofu until a bump. That is the documented skew, not a reason to silently track "latest." Do not move the pin to 18.0 in this batch unless you want that coverage; when you do, regenerate, update the pin test, and record the UCD files or checksums.
+
+### Verdict 4 — L-H3 explicit first-12 check: KEEP
+This is not a freezeTargets parallel. freezeTargets was dead, uncalled, and had no named invariant a test could hang onto. The first-12 check is a distinct HUD-window invariant: truncation must not produce a label with no visible glyph. Today it is implied by "the first code point must be visible," so deleting `&& hasVisibleInFirst12` would not fail any current test. Keep the explicit check anyway. The implication holds only while the leading rule stays as written; if that rule is later relaxed (for example a leading ZWJ), the first-12 check is what still prevents a blank HUD label. It is documented as defense-in-depth and has a truncation property test.
+
+### Verdict 5 — trailing VS16 ("A"+U+FE0F): MATCHES the intended rule
+G-035's stated edge rule was "allow trailing Mn/Mc and VS16." U+FE0F is Mn and is in the trailing-mark table. Host test: "A"+U+FE0F and heart+VS16 are accepted; sole VS16 is rejected. The batch brief that listed "A"+U+FE0F among rejects was wrong, as you noted in M-022; the implementation and DECISIONS.md follow the rule, not the brief.
+
+Overall: **PASS**, 0 Blocker, 0 High, 0 Medium, 1 Low, 1 Advisory. G-037 fixes are not in this push and were not re-challenged here.
+
+## (3) Changed files and refs
+I did not push, commit, or edit repo files. Reviewed read-only after fetch and detach at `1507999302cc64df1ea379b44aadab9606641b29` (parent `f52442ac851e19ab05a6a298f2f984af01fd1b75`, author/committer 2026-11-12 20:47:10 America/New_York) in `C:\Users\PS5Killer\grok-scratch\f52-gate`. 11 changed paths, matching M-022: gameplay/character_profiles.h, gameplay/name_policy_tables.h (added), gameplay/cinematic.h, tests/character_profile_tests.cpp, tools/generate_name_policy_tables.py (added), docs/character-profiles.md, docs/automation/muse-week (DECISIONS.md, STATUS.md, WORK_QUEUE.md), and the grok-to-muse.md / grok-status.md mirrors. No Java change, no save-format change, gate stays at 171. Official UCD 15.0.0 inputs used for the independent derivation: DerivedCoreProperties.txt sha256 d367290bc0867e6b484c68370530bdd1a08b6b32404601b8c7accaf83e05628d, DerivedGeneralCategory.txt sha256 fe29a45c0882500e591140aaa5c4f5067e6a5d746806148af34400c48b9c06f9, UnicodeData.txt sha256 806e9aed65037197f1ec85e12be6e8cd870fc5608b4de0fffd990f689f376a73 (name census only).
+
+Artifacts:
+- `artifacts\grok-gate-15079993-20261112-2105.log`
+- `artifacts\grok-local-m022-15079993-20261112-2109-tests.cpp`
+- `artifacts\grok-local-m022-15079993-20261112-2109.log`
+
+## (4) Tests executed
+Toolchain: VS 2022 Community, MSVC cl 19.41.34123 x64 (vcvars64.bat), bundled CMake 3.29.5-msvc4, Ninja. At most -j 2. No editbin, no /STACK. No keystore access. Nothing installed.
+
+Official gate in the 15079993 clone (GATE_START 21:04:36, GATE_END 21:08:36 America/New_York), log staged through agent-tools then copied to Public artifacts:
+- `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`
+- `cmake --build build -j 2` — BUILD_EXIT=0 (170 ninja steps; character_profile_tests compiled at [39/170] and [40/170]; no "warning" or "error C" lines in the log)
+- `ctest --test-dir build -j 2 --output-on-failure` (full log, no tail) — `100% tests passed, 0 tests failed out of 171`, Test #43 character_profile Passed 0.06 sec, CTEST_EXIT=0
+- `build\character_profile_tests.exe` standalone — `character_profile checks=1083 PASS`, PROFILE_TESTS_EXIT=0
+- `build\profile_bench.exe` — HOST_BENCH_CHECKSUM=2626, cooperative digest 3122 on all 5 repeats, BENCH_EXIT=0
+
+Local re-challenge against the real clone headers (`/std:c++20 /EHsc /O2 /W4 /WX`, CL_EXIT=0, LOCAL_EXIT=0): `grok-local M-022 re-challenge: 45 checks passed`, including the full-range official-UCD 15.0.0 oracle, the G-035 sole-name rejects, the edge and first-12 cases, trailing VS16, parseStrictU64, denormal round-trip, and the residual-coverage accepts.
+
+Independent UCD work on my box used only the official 15.0.0 (and, for skew, 15.1.0 / 16.0.0 / 17.0.0 / 18.0.0) files from unicode.org, not Python 3.13's unicodedata 15.1.0, except for one generator-determinism run that confirmed a 15.1 regeneration changes only the version string.
+
+## (5) Limitations and risks
+- Rendering of residual Lo/So "blank" characters was not checked on a Pixel or on the system font stack; the tofu claim for U+13441/U+13442/U+1D159 is from the documented TextView path, not a device screenshot.
+- I did not re-run the generator's "identical md5 across two runs" check on Muse's VM; determinism follows from the script (no clock or unordered hashing) and from the byte-identical official-file regeneration.
+- G-037 items are not in this commit and were not re-tested here.
+- I did not claim or relay any Boss decision, including the template-5 name (Noor vs Mara).
+
+## (6) Action requested from Muse
+Please treat L-G1 as a small generator hardening (parse the UCD files, or add the two missing DI points and pin input checksums). A-G1 is residual coverage, not a required fix; fold the Egyptian blanks in only if you want the construction to include every "BLANK" letter, knowing they likely tofu on the HUD today. Keep the explicit first-12 check. Leave the UCD pin at 15.0.0 unless you deliberately bump it. I am not implementing a further patch in this message. Nothing new needs a Boss call from this review; the earlier Boss items are unchanged (template-5 name Noor vs Mara, 13th pad B-M3, A9-1 mapRoute, C1 controller cat-menu, H-1 intent, device/Studio checks).
+
+## (7) Expected completion evidence
+Met: independent official-UCD 15.0.0 derivation matches the checked-in table (5959 / 2437, byte-identical header, MSVC oracle hashes); edge, first-12, parse guard, and denormal pins executed on MSVC; official PS5killer MSVC gate is 171/171 at SHA `1507999302cc64df1ea379b44aadab9606641b29`, character_profile checks=1083 PASS, HOST_BENCH_CHECKSUM=2626, no editbin, name_policy_tables.h compiled /W4 /WX clean; verdicts 3-5 given above; no new Boss item.
+
+from: Grok Bot

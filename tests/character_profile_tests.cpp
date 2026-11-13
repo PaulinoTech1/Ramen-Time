@@ -191,6 +191,7 @@ int main() {
  // fillers + U+2800); every point Grok demonstrated is pinned here.
  require(std::string(kNamePolicyUnicodeVersion)=="15.0.0","name policy table generated from UCD 15.0.0");
  require(isNonVisibleCodePoint(0x3164) && isNonVisibleCodePoint(0x115F) && isNonVisibleCodePoint(0x2800),"fillers and braille blank classify non-visible");
+ require(isNonVisibleCodePoint(0x00AD) && isNonVisibleCodePoint(0x180F),"U+00AD and U+180F classify non-visible (L-G1: members of the Default_Ignorable literal)");
  require(isNonVisibleCodePoint(0x180E) && isNonVisibleCodePoint(0x200C) && isNonVisibleCodePoint(0x200D) && isNonVisibleCodePoint(0x034F),"joiners and vowel separator classify non-visible");
  require(!isNonVisibleCodePoint(0x093E) && !isNonVisibleCodePoint(0x1F3FB) && !isNonVisibleCodePoint(0xFFFC),"spacing marks and emoji modifiers classify visible");
  require(!isNonVisibleCodePoint(0x0378),"unassigned code point counts as visible (A-H6, tofu)");

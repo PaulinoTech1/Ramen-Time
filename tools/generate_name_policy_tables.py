@@ -32,6 +32,20 @@ unassigned in the pinned UCD version counts as visible (tofu); a later
 UCD may assign it as a mark or format character, and only a regeneration
 picks that up. The pinned version is recorded in the generated file.
 
+Official UCD 15.0.0 input files this construction was verified against
+(G-039: independent derivation from these files byte-matches the header;
+sha256):
+  DerivedCoreProperties.txt d367290bc0867e6b484c68370530bdd1a08b6b32404601b8c7accaf83e05628d
+  DerivedGeneralCategory.txt fe29a45c0882500e591140aaa5c4f5067e6a5d746806148af34400c48b9c06f9
+  UnicodeData.txt 806e9aed65037197f1ec85e12be6e8cd870fc5608b4de0fffd990f689f376a73
+
+Bump procedure: to move the pin to a newer UCD version, re-derive the
+DEFAULT_IGNORABLE literal from that version's official
+DerivedCoreProperties.txt, update the expected count in the self-check
+below, regenerate the header, update the version pin test, and record
+the new files' checksums here. Never silently track "latest": the pin
+is deliberate (G-039 verdict 3).
+
 Usage: python3 tools/generate_name_policy_tables.py [output-path]
 Output defaults to gameplay/name_policy_tables.h next to this script's
 parent directory. The output is deterministic: same UCD version in,
@@ -45,13 +59,18 @@ from pathlib import Path
 # Default_Ignorable_Code_Point, explicit range list from
 # DerivedCoreProperties.txt (Unicode 15.0.0; the property is stable
 # across recent versions, but the script re-derives the category
-# cross-check from the running interpreter's UCD).
+# cross-check from the running interpreter's UCD). L-G1: this literal
+# must equal the official property exactly (4174 code points); an
+# earlier revision omitted U+00AD and U+180F, which only survived
+# through the category union. The self-check in main() asserts the
+# count and both points, so a stale literal fails loudly.
 DEFAULT_IGNORABLE = [
+    (0x00AD, 0x00AD),
     (0x034F, 0x034F),
     (0x061C, 0x061C),
     (0x115F, 0x1160),
     (0x17B4, 0x17B5),
-    (0x180B, 0x180E),
+    (0x180B, 0x180F),
     (0x200B, 0x200F),
     (0x202A, 0x202E),
     (0x2060, 0x206F),
@@ -137,6 +156,18 @@ def main():
             if cat.startswith(("N", "P", "S", "Z")):
                 sys.exit("FAIL: explicit list covers U+%04X (%s)" % (cp, cat))
     print("Default_Ignorable category histogram: %s" % histogram)
+
+    # L-G1: the literal must equal the official property exactly. A
+    # missing reserved (Cn) range would not be saved by the category
+    # union and the histogram cross-check above would not catch it, so
+    # assert the count and the two points a stale literal once lost.
+    # Update this count when the UCD pin is bumped (see header).
+    di_points = set()
+    for first, last in DEFAULT_IGNORABLE:
+        di_points.update(range(first, last + 1))
+    if len(di_points) != 4174 or 0x00AD not in di_points or 0x180F not in di_points:
+        sys.exit("FAIL: DEFAULT_IGNORABLE literal != official Default_Ignorable (4174 code points)")
+    print("Default_Ignorable literal: 4174 code points, U+00AD and U+180F present")
 
     non_visible = set()
     trailing_marks = set()
