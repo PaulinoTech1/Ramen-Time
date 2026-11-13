@@ -1466,7 +1466,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreMastery(JNIEnv* env,jobject,jbyteArray data) {
  if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreMastery(text);
 }
-// Character profiles (expansion Phase C, RTPROFILE 1): the roster lives
+// Character profiles (expansion Phase C, RTPROFILE 2 since Phase H; v1 records still load): the roster lives
 // in the separate "profiles" prefs file, never in the campaign
 // checkpoint. The JNI size guard is 65536 (the RTPROFILE record cap),
 // NOT 2048: a full 32-profile roster exceeds the per-record caps used
@@ -1485,6 +1485,29 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  if(!data || env->GetArrayLength(data)>65536) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreProfiles(text);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_confirmProfilesCommitted(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.confirmProfilesCommitted(); }
+// Host campaign + credit log (expansion Phase H): the RTCAMPAIGN 1
+// record lives in the checkpoint prefs file (key "campaign"), the
+// RTAPPLIED 1 credit log in the "profiles" prefs file (key
+// "creditApplied", committed in the same batch as the roster).
+// saveCampaign returns an empty array when no campaign exists, so
+// Java writes no record; assignFreshCampaignId is a no-op when an
+// id already exists. UNVERIFIED on device: the C++ save/load is
+// host-tested, but the Java call sites have not been built or run
+// on the Pixel yet.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginCampaignRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginCampaignRestore(); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveCampaign(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.saveCampaignText(); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreCampaign(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>1024) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreCampaign(text);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_assignFreshCampaignId(JNIEnv*,jobject,jlong nonce) { std::lock_guard<std::mutex> lock(arenaMutex); session.assignFreshCampaignId(static_cast<std::uint64_t>(nonce)); }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveCreditLog(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); const auto text=session.saveCreditLogText(); auto data=env->NewByteArray(static_cast<jsize>(text.size())); if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data())); return data;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreCreditLog(JNIEnv* env,jobject,jbyteArray data) {
+ if(!data || env->GetArrayLength(data)>65536) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreCreditLog(text);
+}
 // ---- Phase F lobby bridge (ControllerActivity + host/binding setters) ----
 // The lobby edits the roster and drives save migration through the same
 // Session store the game uses. Roster functions are mutex-guarded like

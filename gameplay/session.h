@@ -17,6 +17,7 @@
 #include "mastery.h"
 #include "save_separation.h"
 #include "profile_routing.h"
+#include "credit_log.h"
 #include "pressure_challenge.h"
 #include "cooking.h"
 #include "customer.h"
@@ -190,17 +191,51 @@ struct Session {
  // profile_routing.h). Bindings are set by the lobby (Phase F) after
  // restores complete; a profile restore clears them.
  SlotBindings slotBindings{};
- // Legacy snapshots (G-047 A-E1): the last successfully loaded legacy
- // RTLEVEL/RTLOADOUT/RTMASTERY arrays, captured on ungoverned restore.
- // When governed, the legacy saves merge bound slots from the live
- // arrays with unbound slots from these snapshots, so a partial bind
- // followed by a save can never overwrite unmigrated legacy progress
- // with the fresh defaults derivation wrote into the unbound slots.
- // Defaults equal the fresh-session arrays, so a governed save with no
- // prior restore writes exactly what the live arrays hold.
- std::array<CharacterLevel,12> legacyLevels{};
- std::array<PlayerLoadout,12> legacyLoadouts{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
- std::array<TechniqueMastery,12> legacyMastery{};
+ // Legacy-write suppression (expansion Phase H): once latched, the
+ // legacy RTLEVEL/RTLOADOUT/RTMASTERY writers return "" and Java
+ // skips those keys, so a governed session never writes legacy
+ // records (the write side of the duplication window, closed; the
+ // load side closed in Phase E via total governance). The latch is
+ // set by the first profile bind and by a version-mismatched legacy
+ // restore, and is reset ONLY by beginLevelRestore (the sequence
+ // opener, ungoverned path): never by unbinding (a governed-then-
+ // unbound session must not clobber the fossil with derived/default
+ // arrays) and never by beginProfileRestore (a mismatch latch must
+ // survive a profile restore). Stored legacy records are never
+ // deleted: suppression freezes the fossil at its last ungoverned
+ // write. The Phase E A-E1 merge snapshots are REMOVED (superseded):
+ // with removal enforced the merge is dead code that could mask a
+ // write-path regression; ungoverned saves stay byte-identical.
+ bool legacyWritesSuppressed{false};
+ // Legacy restore version tracking (expansion Phase H, D13): the
+ // version of the first legacy record restored this epoch (0 = none
+ // seen). A later record with a different version is rejected and
+ // latches suppression: v1 levels + v2 loadouts would fail
+ // validLoadout, fall back to defaults, and overwrite valid v2
+ // loadouts. Reset only by beginLevelRestore, with the latch.
+ int legacyRestoreVersion{0};
+ // Host campaign + credit log (expansion Phase H): the campaign this
+ // session plays (id 0 = no campaign identity, credit producers
+ // inert) and the durable applied-ids set for participation credit.
+ // The campaign record (RTCAMPAIGN 1) and the credit log (RTAPPLIED
+ // 1 under the "creditApplied" key) persist through the Java layer;
+ // the campaign id is the migration event id for migrated campaigns
+ // and a fresh derived id otherwise. campaign.hostId mirrors
+ // hostProfileId (setHostProfile/revalidateHost); designateHost
+ // remains the explicit data-level API.
+ CampaignSave campaign{};
+ CreditLog creditLog{};
+ // Participation-credit last-seen counters (expansion Phase H): the
+ // Arena observation counters as of the last observation, per arena
+ // (opening + regional) and per slot. Deltas grant act credit; a
+ // current value BELOW last-seen means the arena reset (encounter
+ // creation, checkpoint restore) and re-syncs without granting.
+ // The regional arrays reset at every encounter creation; the
+ // opening arrays persist for the Session's lifetime (the opening
+ // arena is never recreated, only restored, and the regression
+ // guard covers restores).
+ std::array<int,12> lastOpeningRevives{},lastOpeningCures{},lastOpeningGuards{};
+ std::array<int,12> lastRegionalRevives{},lastRegionalCures{},lastRegionalGuards{};
  // Host authority (expansion Phase F): the slot whose confirm resolves
  // irreversible story decisions (story choices, the Susano accept, the
  // Convergence seventh bowl) when the session is profile-governed.
@@ -809,6 +844,7 @@ struct Session {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i%4); p.z=3.f-1.5f*static_cast<float>(i/4); }
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   r.discovered=true; r.encountered=true;
+  resetRegionalParticipationSeen();
   return true;
  }
  // Start the Kettle Warden fight from the Canal pressure house.
@@ -832,6 +868,7 @@ struct Session {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i%4); p.z=3.f-1.5f*static_cast<float>(i/4); }
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
   r.discovered=true; r.encountered=true;
+  resetRegionalParticipationSeen();
   return true;
  }
  // Start the Susano Chicken fight from the hidden arena (Susano M11).
@@ -856,6 +893,7 @@ struct Session {
   r.discovered=true; r.encountered=true;
   bossProgress.susanoAttemptCount=std::min(100000,bossProgress.susanoAttemptCount+1);
   bossProgress.susanoDomainUsedThisAttempt=false;
+  resetRegionalParticipationSeen();
   return true;
  }
  // Record a Susano victory: defeat, the crownless bowl reward, best
@@ -885,6 +923,7 @@ struct Session {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) grantAllItems(loadouts[i]);
   progress.grantAllSoy(presence);
   awardVictoryXp(presence,repeat);
+  grantVictoryCredit(BossId::SusanoChicken,r.victoryCount,presence,false);
  }
  // Record the best Susano stage reached (a wipe or a victory): the
  // Susano gate fields and the per-boss record both keep the max.
@@ -927,6 +966,7 @@ struct Session {
   // preparation is a topping, not a combat stat.
   if(id==BossId::ChashuEmperor) for(auto& l:loadouts) grantIngredient(l,"emperor_chashu");
   awardVictoryXp(presence,repeat);
+  grantVictoryCredit(id,r.victoryCount,presence,id==BossId::GoldenChicken);
  }
  // Record an opening / hungry-rematch victory against the Golden Chicken.
  // The opening fight IS the Golden Chicken, so its wins count toward the
@@ -941,6 +981,7 @@ struct Session {
   r.encountered=true;
   r.victoryCount=std::min(100000,r.victoryCount+1);
   awardVictoryXp(presence,repeat);
+  grantVictoryCredit(BossId::GoldenChicken,r.victoryCount,presence,false);
  }
  // Step an active regional fight. On victory the progress is recorded and
  // the party returns to exploration where the fight started. On a party
@@ -989,6 +1030,7 @@ struct Session {
   regional->arena().clearEvents();
   regional->step(in);
   drainRegionalMasteryXp();
+  observeParticipationCredit();
   if(regional->defeated()) {
    // The secret-gate condition (Susano M10+): the Domain defeated the
    // final Golden Chicken. domainActive is only set when the party spent
@@ -1280,10 +1322,33 @@ struct Session {
  // whole legacy sequence is inert: the begin calls preserve the derived
  // slot state and the restores accept-and-ignore, so slots derive only
  // from profiles. A profile restore clears the bindings (below).
- void beginLevelRestore() { if(profileGoverned()) return; levels={}; }
+ void beginLevelRestore() { if(profileGoverned()) return; levels={}; legacyWritesSuppressed=false; legacyRestoreVersion=0; }
  void beginLoadoutRestore() { if(profileGoverned()) return; loadouts={startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()}; }
  void beginMasteryRestore() { if(profileGoverned()) return; mastery={}; }
  void beginProfileRestore() { storeReset(profileStore); slotBindings=SlotBindings{}; hostSlot=0; hostProfileId=kInvalidProfileId; }
+ // Legacy record version reader (expansion Phase H): the integer
+ // after "MAGIC " on the first line (RTLEVEL/RTLOADOUT carry
+ // "MAGIC VERSION HASH", RTMASTERY carries "MAGIC VERSION"). 0 on
+ // any parse failure. Callers check the version only AFTER a
+ // successful load, so a corrupt record never reaches this check.
+ static int legacyRecordVersion(const std::string& text,const std::string& magic) {
+  const std::string prefix=magic+' ';
+  if(text.rfind(prefix,0)!=0) return 0;
+  std::size_t i=prefix.size(); int v=0; bool any=false;
+  while(i<text.size() && text[i]>='0' && text[i]<='9') { v=v*10+(text[i]-'0'); ++i; any=true; if(v>99) return 0; }
+  return any?v:0;
+ }
+ // Track the legacy restore version for this epoch (expansion Phase
+ // H, D13). The first record adopts its version; a later record with
+ // a different version is rejected (return false) and latches
+ // suppression, so a mixed-version save can never clobber valid
+ // records with fallback defaults.
+ bool noteLegacyRestoreVersion(int version) {
+  if(version<=0) { legacyWritesSuppressed=true; return false; }
+  if(legacyRestoreVersion==0) { legacyRestoreVersion=version; return true; }
+  if(legacyRestoreVersion==version) return true;
+  legacyWritesSuppressed=true; return false;
+ }
  // Living Worcester / boss restores. Each follows the begin*/restore*
  // pattern: the begin resets to defaults, the restore is transactional
  // (a rejected record keeps the defaults, never partial state).
@@ -1460,7 +1525,7 @@ struct Session {
  bool restoreBossProgress(const std::string& text) { BossProgress p; if(!loadBossProgress(text,p)) return false; bossProgress=p; refreshGateGuards(); return true; }
  void beginDomainRestore() { domain=DomainState{}; }
  bool restoreDomain(const std::string& text) { DomainState d; if(!loadDomainState(text,d)) return false; domain=d; return true; }
- bool restoreLevels(const std::string& text) { if(profileGoverned()) return true; std::array<CharacterLevel,12> c; if(!loadLevels(text,c)) return false; levels=c; legacyLevels=c; applyBuilds(); return true; }
+ bool restoreLevels(const std::string& text) { if(profileGoverned()) return true; std::array<CharacterLevel,12> c; if(!loadLevels(text,c)) return false; if(!noteLegacyRestoreVersion(legacyRecordVersion(text,"RTLEVEL"))) return false; levels=c; applyBuilds(); return true; }
  // Profiles (expansion Phase C): transactional restore through the
  // store (a corrupt record leaves the store untouched, and a
  // successful restore adopts the restored roster wholesale with the
@@ -1478,21 +1543,22 @@ struct Session {
  // store no longer resolves, then derives from the rest; with no
  // bindings left the session is ungoverned and nothing derives.
  bool profileGoverned() const { return ::ramen::profileGoverned(slotBindings); }
- bool bindSlotProfile(int slot,ProfileId id) { if(!bindSlot(profileStore,slotBindings,slot,id)) return false; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; } return deriveSlotsFromProfiles(); }
+ bool bindSlotProfile(int slot,ProfileId id) { if(!bindSlot(profileStore,slotBindings,slot,id)) return false; legacyWritesSuppressed=true; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; campaign.hostId=id; } return deriveSlotsFromProfiles(); }
  void unbindSlotProfile(int slot) { unbindSlot(slotBindings,slot); revalidateHost(); }
  // Name the host profile (the lobby calls this after applying the
  // bindings). The id must be bound to a slot; otherwise nothing
  // changes and the call fails closed.
  bool setHostProfile(ProfileId id) {
-  for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==id) { hostSlot=i; hostProfileId=id; return true; }
+  for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==id) { hostSlot=i; hostProfileId=id; campaign.hostId=id; return true; }
   return false;
  }
  // Keep the host on a bound slot: the current host binding wins, else
  // the lowest bound slot is promoted, else slot 0 with no profile.
  void revalidateHost() {
-  if(hostProfileId!=kInvalidProfileId) for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==hostProfileId) { hostSlot=i; return; }
+  if(hostProfileId!=kInvalidProfileId) for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==hostProfileId) { hostSlot=i; campaign.hostId=hostProfileId; return; }
   hostProfileId=kInvalidProfileId; hostSlot=0;
-  for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) { hostSlot=i; hostProfileId=slotBindings.slot[static_cast<std::size_t>(i)]; return; }
+  for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) { hostSlot=i; hostProfileId=slotBindings.slot[static_cast<std::size_t>(i)]; campaign.hostId=hostProfileId; return; }
+  campaign.hostId=kInvalidProfileId;
  }
  // May this slot's confirm resolve an irreversible decision? Always
  // yes when ungoverned (legacy rule); only the host slot when governed.
@@ -1537,28 +1603,151 @@ struct Session {
   return out;
  }
  bool deriveSlotsFromProfiles() { dropInvalidBindings(profileStore,slotBindings); if(!profileGoverned()) return false; if(!deriveSlotProgression(profileStore,slotBindings,levels,loadouts,mastery)) return false; applyBuilds(); return true; }
+ // Participation credit (expansion Phase H): every grant routes
+ // through grantCredit, which applies the idempotent event and
+ // enforces the credit-log bound. Grants are inert without a
+ // campaign identity (campaignId 0) or without a binding for the
+ // slot: ungoverned sessions accrue no profile credit, and a guest
+ // accrues personal credit without touching campaign state (the
+ // applyCredit mechanism never writes CampaignSave). The bound
+ // enforcement evicts the oldest ids past 2048; evicted ids never
+ // regenerate because victory ordinals advance with the durable
+ // victoryCount and act ordinals advance with the durable counters.
+ CreditResult grantCredit(int slot,CreditKind kind,int bossId,std::uint64_t eventId,bool campaignCompleted) {
+  if(campaign.campaignId==0) return CreditResult::Rejected;
+  if(slot<0 || slot>=12) return CreditResult::Rejected;
+  const ProfileId id=slotBindings.slot[static_cast<std::size_t>(slot)];
+  if(id==kInvalidProfileId) return CreditResult::Rejected;
+  CreditEvent event; event.eventId=eventId; event.profileId=id; event.kind=kind; event.bossId=bossId; event.campaignCompleted=campaignCompleted;
+  const CreditResult r=applyCredit(profileStore,event,creditLog.ids);
+  creditLogEnforceBound(creditLog.ids);
+  return r;
+ }
+ // One act grant (revive/cure/guard): the ordinal is the profile's
+ // durable counter for that kind + 1 at grant time, so each act
+ // derives a distinct id and a replayed act (same counter after a
+ // rollback) derives the same id and dedups. bossId -1: mid-fight
+ // acts never set the boss bit.
+ void grantActCredit(int slot,CreditKind kind) {
+  if(campaign.campaignId==0) return;
+  if(slot<0 || slot>=12) return;
+  const ProfileId id=slotBindings.slot[static_cast<std::size_t>(slot)];
+  if(id==kInvalidProfileId) return;
+  const CharacterProfile* p=findProfile(profileStore.roster,id);
+  if(!p) return;
+  const int counter=kind==CreditKind::Revive?p->statistics.revives:kind==CreditKind::Support?p->statistics.supports:p->statistics.guards;
+  grantCredit(slot,kind,-1,actCreditEventId(campaign.campaignId,id,kind,counter+1),false);
+ }
+ // One victory grant per present bound slot: kind Damage (a
+ // combat-participation marker, increments no counter, sets the boss
+ // bit), ordinal = the boss's victoryCount AFTER the increment.
+ // campaignCompleted is true ONLY for a Golden rematch victory
+ // (recordRegionalVictory with the Golden Chicken id): the campaign
+ // completion policy (Phase H decision H6). Every rematch victory
+ // counts, including repeats; opening/Susano/regional victories
+ // never complete. Presence gates the grant: a bound slot absent
+ // from the victory tick accrues nothing for that victory (a
+ // disconnect on the victory tick loses that one grant; the next
+ // win of the same boss carries a new ordinal and grants again).
+ void grantVictoryCredit(BossId bossId,int victoryCount,unsigned presence,bool campaignCompleted) {
+  if(campaign.campaignId==0) return;
+  for(int i=0;i<12;i++) {
+   if((presence&(1u<<static_cast<unsigned>(i)))==0) continue;
+   const ProfileId id=slotBindings.slot[static_cast<std::size_t>(i)];
+   if(id==kInvalidProfileId) continue;
+   grantCredit(i,CreditKind::Damage,static_cast<int>(bossId),victoryCreditEventId(campaign.campaignId,static_cast<int>(bossId),victoryCount,id),campaignCompleted);
+  }
+ }
+ // Observe one arena's participation counters and grant act credit
+ // for the deltas since the last observation. A current value below
+ // last-seen means the arena reset (encounter creation, checkpoint
+ // restore): re-sync without granting. Last-seen advances even when
+ // the campaign id is 0 or the slot is unbound, so no stale credit
+ // accrues after a later bind. Event bits are NOT consumed here:
+ // they feed the Java snapshot.
+ void observeArenaParticipation(Arena& arena,std::array<int,12>& lastRev,std::array<int,12>& lastCure,std::array<int,12>& lastGuard) {
+  for(int i=0;i<12;i++) {
+   const auto idx=static_cast<std::size_t>(i);
+   // A current value below last-seen means the arena reset
+   // (encounter creation, checkpoint restore): grant nothing this
+   // step and re-sync the baseline DOWN to the current value, so
+   // post-reset acts grant normally instead of being swallowed by
+   // the stale high-water mark.
+   const int revDelta=arena.reviveCompletions[idx]>=lastRev[idx]?arena.reviveCompletions[idx]-lastRev[idx]:0;
+   const int cureDelta=arena.cureCompletions[idx]>=lastCure[idx]?arena.cureCompletions[idx]-lastCure[idx]:0;
+   const int guardDelta=arena.guardBlocks[idx]>=lastGuard[idx]?arena.guardBlocks[idx]-lastGuard[idx]:0;
+   lastRev[idx]=arena.reviveCompletions[idx];
+   lastCure[idx]=arena.cureCompletions[idx];
+   lastGuard[idx]=arena.guardBlocks[idx];
+   if(campaign.campaignId==0) continue;
+   if(slotBindings.slot[idx]==kInvalidProfileId) continue;
+   for(int k=0;k<revDelta;k++) grantActCredit(i,CreditKind::Revive);
+   for(int k=0;k<cureDelta;k++) grantActCredit(i,CreditKind::Support);
+   for(int k=0;k<guardDelta;k++) grantActCredit(i,CreditKind::Guard);
+  }
+ }
+ // Observe both arenas (the opening arena and the regional arena
+ // when a fight is active). Called once per step from the opening
+ // branch and from stepRegionalFight, after the arena step and the
+ // mastery drain: the frozen arena yields zero deltas, so observing
+ // both unconditionally is safe.
+ void observeParticipationCredit() {
+  observeArenaParticipation(arena,lastOpeningRevives,lastOpeningCures,lastOpeningGuards);
+  if(regional.has_value()) observeArenaParticipation(regional->arena(),lastRegionalRevives,lastRegionalCures,lastRegionalGuards);
+ }
+ // Reset the regional last-seen counters. Called at every encounter
+ // creation (regional, rematch, Susano) so the fresh arena's counters
+ // start from a clean baseline; the regression guard in the observer
+ // covers every other reset path.
+ void resetRegionalParticipationSeen() { lastRegionalRevives={}; lastRegionalCures={}; lastRegionalGuards={}; }
+ // Campaign save/restore (expansion Phase H): the RTCAMPAIGN 1
+ // record. beginCampaignRestore resets to no-campaign (id 0);
+ // restoreCampaign is transactional and drops a host id the
+ // restored store does not resolve (the roster restores before the
+ // campaign in the Java sequence, so a host id absent from the store
+ // is stale). saveCampaignText returns "" when no campaign exists,
+ // so Java writes no record. The campaign id is assigned once at
+ // load (fresh derivation or the migration event id) and never
+ // changes within a campaign.
+ void beginCampaignRestore() { campaign=CampaignSave{}; }
+ // Assign a fresh campaign id (expansion Phase H): Java supplies a
+ // nonce (System.nanoTime()) when no campaign record exists at load.
+ // No-op when an id already exists, so a restore followed by an
+ // assign can never re-identify a campaign.
+ void assignFreshCampaignId(std::uint64_t nonce) { if(campaign.campaignId==0) campaign.campaignId=deriveFreshCampaignId(nonce); }
+ bool restoreCampaign(const std::string& text) { CampaignSave c; if(!loadCampaign(text,c)) return false; if(c.hostId!=kInvalidProfileId && findProfile(profileStore.roster,c.hostId)==nullptr) c.hostId=kInvalidProfileId; campaign=c; return true; }
+ std::string saveCampaignText() const { if(campaign.campaignId==0) return std::string{}; return saveCampaign(campaign); }
+ // Credit-log save/restore (expansion Phase H): the RTAPPLIED 1
+ // record under the "creditApplied" key. Transactional restore: a
+ // corrupt record keeps the current log (fail-closed: already-granted
+ // ids stay applied, no double grant). No begin call: epoch
+ // isolation comes from the event ids (campaign id + profile id),
+ // so a stale log cannot collide with a new roster's grants.
+ bool restoreCreditLog(const std::string& text) { CreditLog c; if(!loadCreditLog(text,c)) return false; creditLog=c; return true; }
+ std::string saveCreditLogText() const { return saveCreditLog(creditLog); }
  void flushSlotsToProfiles() { flushSlotProgression(profileStore,slotBindings,levels,loadouts,mastery); }
- // Governed legacy saves (G-047 A-E1): bound slots mirror the live
- // arrays; unbound slots keep the last loaded legacy values from the
- // snapshots above. A partial bind followed by a save therefore never
- // clobbers unmigrated legacy slot progress with fresh defaults, while
- // the bound slots' legacy mirror stays current. Ungoverned saves write
- // the live arrays exactly as before (byte-identical). The JNI save
- // functions call these; the free saveLevels/saveLoadouts/saveMastery
- // functions keep their plain whole-array semantics.
- std::string saveLevelsText() const { if(!profileGoverned()) return saveLevels(levels); std::array<CharacterLevel,12> merged=legacyLevels; for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) merged[static_cast<std::size_t>(i)]=levels[static_cast<std::size_t>(i)]; return saveLevels(merged); }
- std::string saveLoadoutsText() const { if(!profileGoverned()) return saveLoadouts(loadouts); std::array<PlayerLoadout,12> merged=legacyLoadouts; for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) merged[static_cast<std::size_t>(i)]=loadouts[static_cast<std::size_t>(i)]; return saveLoadouts(merged); }
- std::string saveMasteryText() const { if(!profileGoverned()) return saveMastery(mastery); std::array<TechniqueMastery,12> merged=legacyMastery; for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) merged[static_cast<std::size_t>(i)]=mastery[static_cast<std::size_t>(i)]; return saveMastery(merged); }
+ // Legacy saves (expansion Phase H): when the suppression latch is
+ // set (a bind or a version mismatch since the last beginLevel-
+ // Restore), the writers return "" and Java skips those keys, so a
+ // governed session never writes legacy records and the stored
+ // fossil is untouched. The G-047 A-E1 merge is REMOVED (superseded
+ // by removal). Ungoverned saves write the live arrays exactly as
+ // before (byte-identical). The JNI save functions call these; the
+ // free saveLevels/saveLoadouts/saveMastery functions keep their
+ // plain whole-array semantics.
+ std::string saveLevelsText() const { if(legacyWritesSuppressed) return std::string{}; return saveLevels(levels); }
+ std::string saveLoadoutsText() const { if(legacyWritesSuppressed) return std::string{}; return saveLoadouts(loadouts); }
+ std::string saveMasteryText() const { if(legacyWritesSuppressed) return std::string{}; return saveMastery(mastery); }
  bool restoreLoadouts(const std::string& text) {
   if(profileGoverned()) return true; // inert: the Susano grant below is skipped too; granted items already reached the profiles through flush at save time.
-  std::array<PlayerLoadout,12> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l;
+  std::array<PlayerLoadout,12> l; if(!loadLoadouts(text,levels,l)) return false; if(!noteLegacyRestoreVersion(legacyRecordVersion(text,"RTLOADOUT"))) return false; loadouts=l;
   // The Susano reward is durable: a victor carries every item, including
   // items appended to the catalogs after the victory. Re-apply the grant
   // on restore so the owned bits never fall behind the catalog.
   if(bossProgress.susanoRewardClaimed) for(auto& pl:loadouts) grantAllItems(pl);
-  legacyLoadouts=loadouts; applyBuilds(); return true;
+  applyBuilds(); return true;
  }
- bool restoreMastery(const std::string& text) { if(profileGoverned()) return true; std::array<TechniqueMastery,12> m; if(!loadMastery(text,m)) return false; mastery=m; legacyMastery=m; applyBuilds(); return true; }
+ bool restoreMastery(const std::string& text) { if(profileGoverned()) return true; std::array<TechniqueMastery,12> m; if(!loadMastery(text,m)) return false; if(!noteLegacyRestoreVersion(legacyRecordVersion(text,"RTMASTERY"))) return false; mastery=m; applyBuilds(); return true; }
  void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;
@@ -2773,6 +2962,7 @@ struct Session {
   { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in); }
   if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)
   drainMasteryXp(); // Move the arena's accumulated mastery XP into the Session.
+  observeParticipationCredit(); // Grant act credit for revive/cure/guard deltas.
   // Menacing cluck: the countdown ticks only while the boss idles
   // (Flight/Approach/Recovery), never during telegraphs or execution,
   // and never while a cinematic freezes the fight (this branch returns

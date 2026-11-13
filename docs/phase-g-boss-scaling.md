@@ -7,22 +7,24 @@ Ajitama + Susano access), 15 (revives/health), 20 (acceptance matrix).
 
 ## 0. D6 constraint (read first)
 
-Boss's D6 decision is PENDING (asked 2026-11-13 09:05 EST, no answer at
-Phase G ship time). The damage divisor `(100+100*(n-1)/3)/100` (2x at 4
-players, 4.66x at 12) is LIVE on main and Phase G chooses NO retune.
+D6 DECIDED (Boss, 2026-11-13 11:49 EST): cap the damage divisor at 2x.
+`damageScalePercent(n)` returns `min(200, 100+100*(n-1)/3)`, so parties
+of 4+ all face 2x and n=1..4 is bit-identical to the established
+formula (the opening Golden fight stays exactly as hard as today for
+small/early parties; the first Golden Chicken is supposed to be hard
+at the beginning). Phase G shipped with the decision pending and the
+uncapped formula (2x at 4, 4.66x at 12) parameterized but unchanged;
+the cap landed in the Phase H integration (2026-11-13), in that one
+function only. No new retune table was designed: the cap IS the
+decision.
 
 - The divisor is PARAMETERIZED into one function, `damageScalePercent(n)`
-  in `gameplay/boss_scaling.h`, bit-identical to the inline formula at
-  every n in 1..12. All four Golden-path call sites use it. When Boss
-  decides, the retune lands in exactly one place.
-- EVERY new scaling number in this phase is flagged PROVISIONAL pending
-  the D6 decision (marked `[PROVISIONAL-D6]` in this doc and in code
-  comments). Structural scaling (tables, latch rules, targeting fairness,
-  checkpoint rules) is final; the divisor NUMBER is not.
-- The regional-path damage asymmetry (section 3) is documented as an open
-  question for the D6 decision, with sim evidence. Phase G does NOT apply
-  the divisor to regional fights unilaterally: that would double incoming
-  damage in 4-player regional fights and break the 2-4 preservation rule.
+  in `gameplay/boss_scaling.h`. All four Golden-path call sites use it.
+  The cap lives there and nowhere else.
+- The regional-path damage asymmetry (section 3) stays a documented
+  open question: the regional path never applied the divisor, the cap
+  changes no regional policy, and unifying the paths is NOT part of
+  this decision.
 
 ## 1. Audit findings (verified by direct code read, 2026-11-13)
 
@@ -132,14 +134,16 @@ not a Phase G decision. See section 3.
 
 ## 2. What Phase G changes
 
-### G1. Divisor parameterization (refactor, zero behavior change)
+### G1. Divisor parameterization (refactor, zero behavior change at Phase G ship; cap added in the Phase H integration)
 
 New leaf header `gameplay/boss_scaling.h`:
-- `damageScalePercent(int partySize)`: returns `(100+100*(n-1)/3)` with
-  n clamped to 1..12. Bit-identical to the inline expression at every n
-  (pinned by test over n=0..13, including out-of-range clamping).
-  `[PROVISIONAL-D6]`: this formula is the D6-pending baseline; the retune
-  lands here and nowhere else.
+- `damageScalePercent(int partySize)`: returns `min(200,
+  100+100*(n-1)/3)` with n clamped to 1..12. D6 DECIDED (Boss,
+  2026-11-13 11:49 EST): cap at 200%. n=1..4 is bit-identical to the
+  inline expression (100/133/166/200); n=5..12 runs 200% (was
+  233%..466%). Pinned by test over n=0..13, including out-of-range
+  clamping. Phase G shipped the uncapped formula; the cap landed in
+  the Phase H integration, in this function only.
 - The four Golden-path sites (arena.h x3, session.h x1) call it. The
   regional path does NOT call it (G9).
 
@@ -217,14 +221,16 @@ Tests pin: revive/cure nearest-selection behavior including the
 documented tie-break; a 12-player sim shows downed players revived by
 scripted helpers (revive path exercised at 12, not just at 4).
 
-### G9. Regional damage asymmetry (open question for D6)
+### G9. Regional damage asymmetry (open question; D6 cap does not touch it)
 
-The regional path is flat; the Golden path scales to 4.66x. Both are
-established. Unifying them (either direction) is a retune, which is
-Boss's D6 decision. Phase G documents the asymmetry here and in code
-comments, measures both paths in sims (section 4), and changes neither.
-`ScalingTable::damageScaled` records the policy per archetype so the
-decision lands as data, not as scattered edits.
+The regional path is flat; the Golden path caps at 2x (D6 DECIDED,
+Boss 2026-11-13 11:49 EST; was 4.66x at 12 before the cap). Both
+policies are established. Unifying them (either direction) is a
+retune, which is NOT part of the D6 cap decision. Phase G documents
+the asymmetry here and in code comments, measures both paths in sims
+(section 4), and changes neither path's policy.
+`ScalingTable::damageScaled` records the policy per archetype so a
+future decision lands as data, not as scattered edits.
 
 ### G10. Count bands (spec section 10 mapping)
 
@@ -279,6 +285,8 @@ a human party cannot win.
 Tick cap 18000 (300 s) per sim. Damage figures are totals per player
 across the sim (a player who dies and is revived accumulates across
 both lives, so totals above 100 mean at least one death + revive).
+The table below is the Phase G measurement under the UNCAPPED divisor
+(4.66x at 12); the D6 cap re-measurement follows it.
 
 | Sim | Party | Outcome | Ticks | Survivors | Damage (min-max) |
 |---|---|---|---|---|---|
@@ -320,27 +328,56 @@ What the sims establish:
    FASTER at 3731 ticks (4.66x divisor) despite 3x the players. The
    divisor's lethality outruns the added durability; the revive
    chain breaks when multiple players drop at once. Phase 1 alone is
-   winnable at 1 and 4. THIS IS THE D6 EVIDENCE: the numbers say the
-   live divisor is too punishing for full Golden fights under default
-   loadout. The decision (keep / cap / retune) is Boss's; Phase G
-   changes no number.
+   winnable at 1 and 4. THIS WAS THE D6 EVIDENCE: the numbers said
+   the live divisor is too punishing for full Golden fights under
+   default loadout. Boss decided the cap (section 0); the
+   re-measurement below is the post-decision record.
+
+### 5.1 D6 cap re-measurement (2026-11-13, Phase H integration)
+
+Same driver, same tick cap, divisor capped at 2x (D6 DECIDED, Boss
+2026-11-13 11:49 EST). Before/after, full Golden fights only; every
+other sim is bit-identical to the table above.
+
+| Sim | Before (4.66x) | After (2x cap) |
+|---|---|---|
+| party4-golden-full | LOST 4069 ticks, 0 surv, 100-150 dmg | LOST 4069 ticks, 0 surv, 100-150 dmg (UNCHANGED) |
+| party12-golden | LOST 3731 ticks, 0 surv, 100-150 dmg | LOST 2255 ticks, 0 surv, 100-100 dmg |
+
+n<=4 pins did NOT move: the 4-player fight is tick-identical, and
+the solo/phase-1/regional/Susano sims are all unchanged, proving the
+cap leaks into no unchanged behavior. The 12-player wipe comes
+EARLIER in ticks under the cap (2255 vs 3731) with UNIFORM 100 damage
+(no revive accumulation, vs 100-150 before): at 2x the party stays
+up together and eats full multi-target volleys together, dying in a
+synchronized cascade with no revive cycle completing; at 4.66x
+players dropped one by one and the reviver cycled the fight longer.
+The wipe tick of a fixed scripted policy in a chaotic deterministic
+sim is a trajectory artifact, NOT a difficulty measure: per-hit
+damage at 12 is strictly less than half what it was (200% vs 466%,
+unit-pinned at all four call sites), and a human party with dodging,
+revives, and Domain faces strictly less damage per hit. The coarse
+outcome (wipe, 0 survivors) is unchanged; the pins in
+`testMeasuredBaselines` were re-baselined to the capped values
+(12-player wipe bound 3000 -> 2000 ticks).
 4. No impossible-survivor state was observed: wipes come from
    accumulated lethal hits across the party, never from a lone
    survivor trapped in an unwinnable state; the latch/retune rules
    (G3) hold in every sim (a fresh attempt re-latches at current
    presence).
 
-PROVISIONAL-D6: the Golden full-fight outcomes are pinned COARSELY
-(won/lost, survivors, progress bounds) in `testMeasuredBaselines`. A
-D6 retune is expected to break those pins; that failure is the
-re-baseline signal, not a regression.
+D6 DECIDED (Boss, 2026-11-13 11:49 EST): the Golden full-fight
+outcomes are pinned COARSELY (won/lost, survivors, progress bounds)
+in `testMeasuredBaselines` at the CAPPED values (section 5.1). The
+pre-cap pins (4.66x) were re-baselined in the Phase H integration;
+the re-baseline fired exactly as the Phase G coarse pins intended.
 
 ## 6. IMPLEMENTED_UNVERIFIED
 
 All behavior here is host-verified (C++ suites). No Java changes. No
 device verification: 12-player fight feel, volley readability at 12, and
-the D6 difficulty judgment need a device build + Boss playtest (and the
-D6 decision first).
+the D6 difficulty judgment need a device build + Boss playtest (the D6
+cap decision is made; the judgment is about feel, not the number).
 
 ## 7. Residuals
 

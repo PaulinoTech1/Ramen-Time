@@ -282,9 +282,12 @@ int main() {
   s.awardXp(0,100,false);
   require(s.levels[0].xp==xp0 && s.levels[0].level==lv0 && s.levels[1].xp==xp1 && s.levels[1].level==lv1,"empty presence awards nothing");
  }
- // 10. Governed saves (G-047 A-E1): a partial bind followed by a save
- // preserves unbound slots' legacy record values; bound slots mirror
- // the live (profile-derived) arrays.
+ // 10. SUPERSEDED (expansion Phase H): the G-047 A-E1 merge is
+ // removed. A governed session writes NO legacy records: the three
+ // writers return "" from the first bind on, so Java skips those
+ // keys and the stored fossil is untouched. The latch is sticky:
+ // unbinding everything does NOT re-enable legacy writes; only a
+ // fresh restore sequence (beginLevelRestore, ungoverned) does.
  {
   std::array<CharacterLevel,12> legacyLevels; std::array<PlayerLoadout,12> legacyLoadouts; std::array<TechniqueMastery,12> legacyMastery;
   freshDefaults(legacyLevels,legacyLoadouts,legacyMastery);
@@ -305,44 +308,33 @@ int main() {
   require(s.restoreProfiles(storeSave(store)),"roster restore for governed save");
   require(s.bindSlotProfile(0,a),"partial bind slot 0");
   require(s.profileGoverned(),"governed after partial bind");
+  require(s.saveLevelsText().empty(),"governed levels save suppressed");
+  require(s.saveLoadoutsText().empty(),"governed loadouts save suppressed");
+  require(s.saveMasteryText().empty(),"governed mastery save suppressed");
   require(s.levels[1].level==1 && s.levels[1].xp==0,"unbound slot reset in memory by derive");
-  const CharacterProfile* pa=findProfile(s.profileStore.roster,a);
-  std::array<CharacterLevel,12> savedLevels; std::array<PlayerLoadout,12> savedLoadouts; std::array<TechniqueMastery,12> savedMastery;
-  require(loadLevels(s.saveLevelsText(),savedLevels),"governed levels save parses");
-  require(loadLoadouts(s.saveLoadoutsText(),savedLevels,savedLoadouts),"governed loadouts save parses");
-  require(loadMastery(s.saveMasteryText(),savedMastery),"governed mastery save parses");
-  require(sameLevel(savedLevels[0],pa->level),"bound slot mirrors profile level");
-  require(sameLoadout(savedLoadouts[0],pa->loadout),"bound slot mirrors profile loadout");
-  require(sameMastery(savedMastery[0],pa->mastery),"bound slot mirrors profile mastery");
-  for(int i=1;i<12;i++) {
-   require(sameLevel(savedLevels[static_cast<std::size_t>(i)],legacyLevels[static_cast<std::size_t>(i)]),"unbound slot legacy level preserved");
-   require(sameLoadout(savedLoadouts[static_cast<std::size_t>(i)],legacyLoadouts[static_cast<std::size_t>(i)]),"unbound slot legacy loadout preserved");
-   require(sameMastery(savedMastery[static_cast<std::size_t>(i)],legacyMastery[static_cast<std::size_t>(i)]),"unbound slot legacy mastery preserved");
-  }
-  require(s.levels[1].level==1,"governed save does not mutate live arrays");
-  // A second bind must not disturb the snapshot: slots 0 and 5 mirror,
-  // every other slot still keeps its legacy values.
   require(s.bindSlotProfile(5,b),"second bind slot 5");
-  const CharacterProfile* pb=findProfile(s.profileStore.roster,b);
-  require(loadLevels(s.saveLevelsText(),savedLevels),"governed levels save parses after second bind");
-  require(sameLevel(savedLevels[0],pa->level) && sameLevel(savedLevels[5],pb->level),"both bound slots mirror after second bind");
-  for(int i=0;i<12;i++) if(i!=0 && i!=5) require(sameLevel(savedLevels[static_cast<std::size_t>(i)],legacyLevels[static_cast<std::size_t>(i)]),"unbound slot legacy level preserved after second bind");
-  // Unbinding everything returns to ungoverned saves (live arrays).
+  require(s.saveLevelsText().empty() && s.saveLoadoutsText().empty() && s.saveMasteryText().empty(),"suppressed after second bind");
   s.unbindSlotProfile(0); s.unbindSlotProfile(5);
   require(!s.profileGoverned(),"ungoverned after unbind all");
-  require(s.saveLevelsText()==saveLevels(s.levels),"ungoverned save after unbind writes live arrays");
+  require(s.saveLevelsText().empty() && s.saveLoadoutsText().empty() && s.saveMasteryText().empty(),"suppression sticky after unbind all");
+  s.beginLevelRestore(); s.beginLoadoutRestore(); s.beginMasteryRestore();
+  require(s.restoreLevels(saveLevels(legacyLevels)) && s.restoreLoadouts(saveLoadouts(legacyLoadouts)) && s.restoreMastery(saveMastery(legacyMastery)),"legacy re-restore after unbind");
+  require(s.saveLevelsText()==saveLevels(s.levels),"ungoverned levels save identical after re-restore");
+  require(s.saveLoadoutsText()==saveLoadouts(s.loadouts),"ungoverned loadouts save identical after re-restore");
+  require(s.saveMasteryText()==saveMastery(s.mastery),"ungoverned mastery save identical after re-restore");
  }
- // 11. Governed save with no prior restore: snapshots are fresh
- // defaults, so the governed save equals the live arrays exactly.
+ // 11. Governed save with no prior restore (expansion Phase H): the
+ // writers return "" (no legacy records from a governed session,
+ // with or without a prior restore).
  {
   ProfileId a=0,b=0; ProfileStore store=twoProfileStore(a,b);
   Session s;
   s.beginProfileRestore();
   require(s.restoreProfiles(storeSave(store)),"roster restore, no legacy");
   require(s.bindSlotProfile(0,a),"bind with no legacy restore");
-  require(s.saveLevelsText()==saveLevels(s.levels),"no-restore governed levels save equals live arrays");
-  require(s.saveLoadoutsText()==saveLoadouts(s.loadouts),"no-restore governed loadouts save equals live arrays");
-  require(s.saveMasteryText()==saveMastery(s.mastery),"no-restore governed mastery save equals live arrays");
+  require(s.saveLevelsText().empty(),"no-restore governed levels save suppressed");
+  require(s.saveLoadoutsText().empty(),"no-restore governed loadouts save suppressed");
+  require(s.saveMasteryText().empty(),"no-restore governed mastery save suppressed");
  }
  std::cout<<"profile_routing checks="<<checks<<" PASS\n";
  return 0;

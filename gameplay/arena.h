@@ -64,6 +64,16 @@ struct Arena {
  // arena never ran it. The encounter sets this true; the opening and
  // practice arenas leave it false, so their behavior is unchanged.
  bool allowRevive{};
+ // Participation-credit observation counters (expansion Phase H):
+ // monotonic per-encounter counts of completed revives, completed
+ // poison cures, and guard-halved damage hits, per player slot.
+ // Behavior-neutral: Session reads deltas once per step and grants
+ // profile credit; the counters change no combat behavior, are not
+ // serialized (checkpoint.h uses an explicit field list), and reset
+ // with every new Arena (encounter creation, checkpoint restore).
+ // Session's observation tolerates counter regression (a reset arena
+ // reads below the last-seen value) by re-syncing without granting.
+ std::array<int,12> reviveCompletions{},cureCompletions{},guardBlocks{};
  // Technique mastery XP: accumulated grants per player per technique
  // (13 kTech* indices), drained by Session::drainMasteryXp after each
  // arena step. masteryCooldown is the anti-farm gate: after a technique
@@ -239,7 +249,7 @@ struct Arena {
      // More players bring greater attack pressure, not another HP increase.
      // Latch the party size for this fight; losing a teammate does not lower it.
      bossDmg=std::min(80,bossDmg*damageScalePercent(encounterPartySize)/100);
-     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) bossDmg/=2; p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
+     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) { bossDmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; } p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
@@ -266,7 +276,7 @@ struct Arena {
     damage=damage*build[i].bossDamagePercent/100;
     if(garlicMarkTicks>0 && garlicMarkCutsDamage) damage=damage*90/100;
     if(p.charging && build[i].chargeShield) damage=damage*(100-build[i].chargeShieldPercent)/100;
-    if(p.guarding) damage/=2;
+    if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
     p.health=std::max(0,p.health-damage); p.events|=32; cancelActions(i); f.active=false; break;
    }
   }
@@ -295,7 +305,7 @@ struct Arena {
     damage=damage*build[i].bossDamagePercent/100;
     if(garlicMarkTicks>0 && garlicMarkCutsDamage)damage=damage*90/100;
     if(p.charging && build[i].chargeShield)damage=damage*(100-build[i].chargeShieldPercent)/100;
-    if(p.guarding)damage/=2;
+    if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
     p.health=std::max(0,p.health-damage);cancelActions(i);
    } else if(inPoison) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; p.health=std::max(0,p.health-4); } else { p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); if(boss.phase==3) {p.poisonDoses=std::min(2,p.poisonDoses+1);p.events|=4096;} } p.events|=32; hazardCooldown[i]=30; if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
   }
@@ -321,8 +331,8 @@ struct Arena {
    if(helper.reviveTarget!=target) { helper.reviveTarget=target; helper.reviveTicks=0; }
    if(++helper.reviveTicks>=90) {
     auto& revived=players[target];
-    if(revived.health>0) { revived.poisonDoses=0; revived.poisonTicks=0; revived.events|=16384; helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256; continue; }
-    revived.health=50; revived.connected=inputs[target].connected; revived.inventory=std::max(6,revived.inventory); cancelActions(target); revived.reviveProtectionTicks=60; revived.events|=128;
+    if(revived.health>0) { revived.poisonDoses=0; revived.poisonTicks=0; revived.events|=16384; ++cureCompletions[static_cast<std::size_t>(i)]; helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256; continue; }
+    revived.health=50; revived.connected=inputs[target].connected; revived.inventory=std::max(6,revived.inventory); cancelActions(target); revived.reviveProtectionTicks=60; revived.events|=128; ++reviveCompletions[static_cast<std::size_t>(i)];
     helper.reviveTicks=0; helper.reviveTarget=-1; helper.events|=256;
    }
   }

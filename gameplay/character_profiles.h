@@ -239,6 +239,8 @@ struct CharacterStatistics {
  int sessions{};
  int playTicks{};
  int revives{};
+ int supports{};
+ int guards{};
 };
 struct CharacterPreferences {
  bool hapticsEnabled{true};
@@ -277,7 +279,7 @@ inline bool validProfile(const CharacterProfile& p) {
  if(!validLoadout(p.level,p.loadout)) return false;
  if(!validMastery(p.mastery)) return false;
  if(p.progress.achievements>=512u || p.progress.campaignsCompleted<0 || p.progress.campaignsCompleted>100000 || p.progress.bossCredits>=(1u<<19)) return false;
- if(p.statistics.sessions<0 || p.statistics.sessions>100000 || p.statistics.playTicks<0 || p.statistics.playTicks>100000000 || p.statistics.revives<0 || p.statistics.revives>100000) return false;
+ if(p.statistics.sessions<0 || p.statistics.sessions>100000 || p.statistics.playTicks<0 || p.statistics.playTicks>100000000 || p.statistics.revives<0 || p.statistics.revives>100000 || p.statistics.supports<0 || p.statistics.supports>100000 || p.statistics.guards<0 || p.statistics.guards>100000) return false;
  if(!std::isfinite(p.preferences.hapticIntensity) || p.preferences.hapticIntensity<0 || p.preferences.hapticIntensity>1) return false;
  if(!std::isfinite(p.preferences.deadZone) || p.preferences.deadZone<0 || p.preferences.deadZone>0.5f) return false;
  return true;
@@ -389,7 +391,7 @@ inline bool setProfileAppearance(CharacterRoster& roster,ProfileId id,const Char
  for(auto& p:roster.profiles) if(p.id==id) { p.appearance=appearance; return true; }
  return false;
 }
-// Save format RTPROFILE 1: magic + version + mealHash(payload) header
+// Save format RTPROFILE 2: magic + version + mealHash(payload) header
 // line, then one payload line per profile (space-separated tokens; the
 // display name is hex-encoded, see hexEncodeName). Field order per
 // profile: id, name hex, appearance (r g b symbol silhouette), level
@@ -397,14 +399,20 @@ inline bool setProfileAppearance(CharacterRoster& roster,ProfileId id,const Char
 // ingredients[8], techniques[5], ownedBowls, ownedIngredients,
 // ownedTechniques), mastery xp[13], progress (achievements,
 // campaignsCompleted, bossCredits), statistics (sessions, playTicks,
-// revives), preferences (hapticsEnabled, hapticIntensity, deadZone).
-// The first payload line is "<nextId> <profileCount>". Transactional
-// load: a corrupt record is rejected without mutating the destination.
-// Load additionally requires round-trip canonicality: a record whose
-// text differs from saveRoster's output for the parsed roster is
-// rejected, so non-canonical spellings (leading zeros, signs, uppercase
-// hex, CRLF, extra whitespace, hex-float spellings) never load.
-inline std::string saveRoster(const CharacterRoster& roster) {
+// revives, supports, guards), preferences (hapticsEnabled,
+// hapticIntensity, deadZone). v2 appends the supports/guards tokens
+// (expansion Phase H); v1 payloads still load, with supports/guards
+// zeroed. The first payload line is "<nextId> <profileCount>".
+// Transactional load: a corrupt record is rejected without mutating
+// the destination. Load additionally requires round-trip canonicality
+// IN THE LOADED VERSION: a record whose text differs from what the
+// version-parameterized serializer produces for the parsed roster in
+// that version is rejected, so non-canonical spellings (leading
+// zeros, signs, uppercase hex, CRLF, extra whitespace, hex-float
+// spellings) never load. saveRoster always writes v2; the v1
+// serializer exists only for the canonicality check of v1 texts and
+// must never be used as a save path (it would drop supports/guards).
+inline std::string saveRosterVersion(const CharacterRoster& roster,int version) {
  std::ostringstream s; s.imbue(std::locale::classic());
  s<<std::setprecision(std::numeric_limits<float>::max_digits10);
  s<<roster.nextId<<' '<<roster.profiles.size()<<'\n';
@@ -421,10 +429,12 @@ inline std::string saveRoster(const CharacterRoster& roster) {
   for(int x:p.mastery.xp) s<<x<<' ';
   s<<p.progress.achievements<<' '<<p.progress.campaignsCompleted<<' '<<p.progress.bossCredits<<' ';
   s<<p.statistics.sessions<<' '<<p.statistics.playTicks<<' '<<p.statistics.revives<<' ';
+  if(version>=2) s<<p.statistics.supports<<' '<<p.statistics.guards<<' ';
   s<<(p.preferences.hapticsEnabled?1:0)<<' '<<p.preferences.hapticIntensity<<' '<<p.preferences.deadZone<<'\n';
  }
- const auto payload=s.str(); return "RTPROFILE 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+ const auto payload=s.str(); return "RTPROFILE "+std::to_string(version)+" "+std::to_string(mealHash(payload))+"\n"+payload;
 }
+inline std::string saveRoster(const CharacterRoster& roster) { return saveRosterVersion(roster,2); }
 // Strict unsigned parse for the roster header line: digits only, no
 // sign, no leading '+', overflow-checked against maxValue. Returns false
 // on any non-digit, on an empty token, or when the value exceeds the max.
@@ -445,7 +455,7 @@ inline bool loadRoster(const std::string& text,CharacterRoster& destination) {
  const auto nl=text.find('\n'); if(nl==std::string::npos) return false;
  std::istringstream h(text.substr(0,nl)); h.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(h>>magic>>version>>hash) || magic!="RTPROFILE" || version!=1) return false;
+ if(!(h>>magic>>version>>hash) || magic!="RTPROFILE" || (version!=1 && version!=2)) return false;
  h>>std::ws; if(!h.eof()) return false;
  const auto payload=text.substr(nl+1); if(mealHash(payload)!=hash) return false;
  // The first payload line is "<nextId> <profileCount>", parsed strictly:
@@ -479,6 +489,7 @@ inline bool loadRoster(const std::string& text,CharacterRoster& destination) {
   for(auto& x:p.mastery.xp) if(!(s>>x)) return false;
   if(!(s>>p.progress.achievements>>p.progress.campaignsCompleted>>p.progress.bossCredits)) return false;
   if(!(s>>p.statistics.sessions>>p.statistics.playTicks>>p.statistics.revives)) return false;
+  if(version>=2) { if(!(s>>p.statistics.supports>>p.statistics.guards)) return false; }
   int haptics{};
   if(!(s>>haptics>>p.preferences.hapticIntensity>>p.preferences.deadZone)) return false;
   if(haptics!=0 && haptics!=1) return false;
@@ -486,12 +497,15 @@ inline bool loadRoster(const std::string& text,CharacterRoster& destination) {
   candidate.profiles.push_back(p);
  }
  s>>std::ws; if(!s.eof() || !validRoster(candidate)) return false;
- // Round-trip canonicality: the record must be byte-identical to what
- // saveRoster produces for the parsed roster. This rejects every
- // non-canonical spelling the stream parser would otherwise accept
- // (leading zeros, '+1', wrapped negatives, uppercase hex, CRLF, extra
- // whitespace, hex-float spellings) without enumerating them.
- if(saveRoster(candidate)!=text) return false;
+ // Round-trip canonicality IN THE LOADED VERSION: the record must be
+ // byte-identical to what the version-parameterized serializer
+ // produces for the parsed roster in that version. This rejects
+ // every non-canonical spelling the stream parser would otherwise
+ // accept (leading zeros, '+1', wrapped negatives, uppercase hex,
+ // CRLF, extra whitespace, hex-float spellings) without enumerating
+ // them. A v1 record whose parsed roster re-serializes to v2 is
+ // still a v1 record: the check runs against the v1 spelling.
+ if(saveRosterVersion(candidate,version)!=text) return false;
  destination=candidate; return true;
 }
 }

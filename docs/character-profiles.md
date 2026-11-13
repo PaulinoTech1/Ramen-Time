@@ -175,22 +175,25 @@ No gameplay state is duplicated: the profile holds personal copies of
 level/loadout/mastery for the Phase C separation; the live party
 arrays remain the combat authority until Phase E wires profiles in.
 
-## Serialization: RTPROFILE 1
+## Serialization: RTPROFILE 2
 
 Follows the established record pattern: a header line
-`RTPROFILE 1 <mealHash(payload)>`, then the payload. The first payload
+`RTPROFILE 2 <mealHash(payload)>`, then the payload. The first payload
 line is `<nextId> <profileCount>`, then one space-separated line per
 profile. The display name is hex-encoded (names may contain spaces and
 arbitrary Unicode; hex keeps parsing strict with no escaping rules),
 at most 160 hex characters. Floats use max-digits precision, as in
-`checkpoint.h`, so round-trips are exact.
+`checkpoint.h`, so round-trips are exact. v2 (expansion Phase H)
+appends the supports/guards statistics tokens after revives; v1
+payloads still load, with supports/guards zeroed, and re-save as v2.
+Load requires round-trip canonicality in the loaded version.
 
 Field order per profile: id, name hex, appearance (r g b symbol
 silhouette), level (level xp attributes[7] bossWins repeatWins),
 loadout (bowl, ingredients[8], techniques[5], ownedBowls,
 ownedIngredients, ownedTechniques), mastery xp[13], progress
 (achievements, campaignsCompleted, bossCredits), statistics (sessions,
-playTicks, revives), preferences (hapticsEnabled, hapticIntensity,
+playTicks, revives, supports, guards), preferences (hapticsEnabled, hapticIntensity,
 deadZone).
 
 Load is transactional: a corrupt record (bad magic, version, hash,

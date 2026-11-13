@@ -223,9 +223,11 @@ enum class CreditResult { Applied, AlreadyApplied, Rejected };
 // eventId: an already-applied event is a no-op returning
 // AlreadyApplied, never a double grant. appliedIds is caller-owned
 // (Phase H persists the set; here it is an in-memory vector).
-// Effects: Revive increments statistics.revives; ANY kind with a boss
-// context sets the boss credit bit (participation, not damage, earns
-// credit); campaignCompleted increments campaignsCompleted. Bounded
+// Effects: Revive increments statistics.revives, Support increments
+// statistics.supports, Guard increments statistics.guards
+// (expansion Phase H); ANY kind with a boss context sets the boss
+// credit bit (participation, not damage, earns credit);
+// campaignCompleted increments campaignsCompleted. Bounded
 // counters saturate at the validProfile caps so the profile stays
 // valid; the event is still recorded as applied. Campaign state is
 // never touched: a guest accrues personal credit without overwriting
@@ -237,6 +239,8 @@ inline CreditResult applyCredit(ProfileStore& store,const CreditEvent& event,std
  CharacterProfile* p=findProfile(store.roster,event.profileId);
  if(!p) return CreditResult::Rejected;
  if(event.kind==CreditKind::Revive && p->statistics.revives<100000) ++p->statistics.revives;
+ if(event.kind==CreditKind::Support && p->statistics.supports<100000) ++p->statistics.supports;
+ if(event.kind==CreditKind::Guard && p->statistics.guards<100000) ++p->statistics.guards;
  if(event.bossId>=0) p->progress.bossCredits|=(1u<<static_cast<unsigned>(event.bossId));
  if(event.campaignCompleted && p->progress.campaignsCompleted<100000) ++p->progress.campaignsCompleted;
  appliedIds.push_back(event.eventId);
@@ -298,5 +302,17 @@ inline bool loadCampaign(const std::string& text,CampaignSave& destination) {
  if(!validCampaignSave(candidate)) return false;
  if(saveCampaign(candidate)!=text) return false;
  destination=candidate; return true;
+}
+// The campaign record for a migrated campaign (expansion Phase H):
+// the campaign id IS the migration event id (Phase C rule), the host
+// is undesignated until the lobby names one, and the migration event
+// id is recorded as the campaign's birth event. The migration driver
+// writes this record to the checkpoint file at commit time; the
+// session adopts it through restoreCampaign on the next launch.
+// Returns "" for a zero event id (no campaign without an identity).
+inline std::string saveMigratedCampaignRecord(std::uint64_t migrationEventId) {
+ if(migrationEventId==0) return std::string{};
+ CampaignSave c; c.campaignId=migrationEventId; c.hostId=kInvalidProfileId; c.migrationEventId=migrationEventId;
+ return saveCampaign(c);
 }
 }

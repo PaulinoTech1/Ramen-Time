@@ -26,7 +26,7 @@ bool sameBuild(const BuildModifiers& a,const BuildModifiers& b) {
  return a.maxHealth==b.maxHealth && a.eggDamagePercent==b.eggDamagePercent && a.walkPercent==b.walkPercent && a.dodgeCooldownPercent==b.dodgeCooldownPercent && a.chargePercent==b.chargePercent && a.stunPercent==b.stunPercent && a.bossDamagePercent==b.bossDamagePercent && a.eggSpeedPercent==b.eggSpeedPercent && a.synergyPercent==b.synergyPercent && a.pickupBonus==b.pickupBonus && a.healOnPickup==b.healOnPickup && a.ricochet==b.ricochet && a.pressureDouble==b.pressureDouble && a.garlicMark==b.garlicMark && a.chiliBurn==b.chiliBurn && a.dodgeCuresPoison==b.dodgeCuresPoison && a.chargeShield==b.chargeShield && a.chargeShieldPercent==b.chargeShieldPercent && a.tareReduction==b.tareReduction && a.miseEnPlace==b.miseEnPlace && a.equilibrium==b.equilibrium && a.wokHei==b.wokHei && a.masteryChargedDamage==b.masteryChargedDamage && a.masteryDodgeSpeed==b.masteryDodgeSpeed && a.masteryRicochetDamage==b.masteryRicochetDamage && a.masteryPickupCooldown==b.masteryPickupCooldown && a.masteryPoisonImmunity==b.masteryPoisonImmunity && a.techMask==b.techMask && a.darkTare==b.darkTare && a.smokedInferno==b.smokedInferno && a.spicyMiso==b.spicyMiso && a.thunderingShoyu==b.thunderingShoyu && a.midnightTonkotsu==b.midnightTonkotsu && a.grandEmulsion==b.grandEmulsion && a.heavyNoodle==b.heavyNoodle && a.heavyMiso==b.heavyMiso;
 }
 std::string payloadOf(const std::string& record) { return record.substr(record.find('\n')+1); }
-std::string rehashed(const std::string& payload) { return "RTPROFILE 1 "+std::to_string(mealHash(payload))+"\n"+payload; }
+std::string rehashed(const std::string& payload) { return "RTPROFILE 2 "+std::to_string(mealHash(payload))+"\n"+payload; }
 // Replace one token on the first profile line (payload line index 1) and
 // rebuild the record with a correct hash, so the rejection under test
 // exercises field validation rather than the hash check. Token indices
@@ -449,7 +449,7 @@ int main() {
   p->preferences.hapticsEnabled=false; p->preferences.hapticIntensity=.5f; p->preferences.deadZone=.3f;
   require(validRoster(roster),"progressed roster is valid");
   const std::string saved=saveRoster(roster);
-  require(saved.rfind("RTPROFILE 1 ",0)==0,"record carries the RTPROFILE 1 magic");
+  require(saved.rfind("RTPROFILE 2 ",0)==0,"record carries the RTPROFILE 2 magic");
   CharacterRoster loaded;
   require(loadRoster(saved,loaded),"roster loads");
   require(saveRoster(loaded)==saved,"save, load, save is canonical");
@@ -518,8 +518,8 @@ int main() {
   expectReject("","empty record rejected");
   expectReject("RTPROFILE 1","record without a newline rejected");
   expectReject("RTPROFILX 1 "+std::to_string(mealHash(payloadOf(good)))+"\n"+payloadOf(good),"bad magic rejected");
-  expectReject("RTPROFILE 2 "+std::to_string(mealHash(payloadOf(good)))+"\n"+payloadOf(good),"bad version rejected");
-  expectReject("RTPROFILE 1 0\n"+payloadOf(good),"bad hash rejected");
+  expectReject("RTPROFILE 3 "+std::to_string(mealHash(payloadOf(good)))+"\n"+payloadOf(good),"bad version rejected");
+  expectReject("RTPROFILE 2 0\n"+payloadOf(good),"bad hash rejected");
   expectReject(rehashed(payloadOf(good).substr(0,payloadOf(good).size()/2)),"truncated payload rejected");
   expectReject(withFirstLine(good,"2 2"),"count larger than the lines present rejected");
   expectReject(withFirstLine(good,"2 0"),"count smaller than the lines present rejected");
@@ -533,7 +533,7 @@ int main() {
   expectReject(withFirstLine(good,"2 +1"),"count with a leading plus rejected");
   expectReject(withFirstLine(good,"2  1"),"double space in the first line rejected as non-canonical");
   expectReject(withFirstLine(good,"2 1 "),"trailing space in the first line rejected as non-canonical");
-  expectReject("RTPROFILE  1 "+std::to_string(mealHash(payloadOf(good)))+"\n"+payloadOf(good),"double space in the header rejected as non-canonical");
+  expectReject("RTPROFILE  2 "+std::to_string(mealHash(payloadOf(good)))+"\n"+payloadOf(good),"double space in the header rejected as non-canonical");
   expectReject(withToken(good,0,"-1"),"profile id -1 rejected, never wrapped");
   expectReject(withToken(good,1,"4A756E65"),"uppercase name hex rejected as non-canonical");
   expectReject(withToken(good,7,"01"),"level with a leading zero rejected as non-canonical");
@@ -569,9 +569,11 @@ int main() {
   expectReject(withToken(good,48,"512"),"achievements mask out of range rejected");
   expectReject(withToken(good,49,"-1"),"negative campaigns completed rejected");
   expectReject(withToken(good,50,"524288"),"boss credits mask out of range rejected");
-  expectReject(withToken(good,54,"2"),"haptics flag other than 0 or 1 rejected");
-  expectReject(withToken(good,55,"1.5"),"haptic intensity above 1 rejected");
-  expectReject(withToken(good,56,"0.6"),"dead zone above 0.5 rejected");
+  expectReject(withToken(good,54,"100001"),"supports above the cap rejected");
+  expectReject(withToken(good,55,"-1"),"negative guards rejected");
+  expectReject(withToken(good,56,"2"),"haptics flag other than 0 or 1 rejected");
+  expectReject(withToken(good,57,"1.5"),"haptic intensity above 1 rejected");
+  expectReject(withToken(good,58,"0.6"),"dead zone above 0.5 rejected");
   expectReject(rehashed(payloadOf(good)+"xyz"),"trailing garbage rejected");
   expectReject(std::string(65537,'x'),"oversized record rejected");
   // Duplicate ids across two profile lines.

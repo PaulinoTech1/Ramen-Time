@@ -13,17 +13,23 @@ std::array<Input,12> idle(unsigned presence) { std::array<Input,12> in{}; for(un
 float dist2(float ax,float az,float bx,float bz) { float dx=ax-bx,dz=az-bz; return dx*dx+dz*dz; }
 
 void testDivisor() {
- // Bit-identical to the inline formula it replaces, at every party size.
- for(int n=1;n<=12;n++) require(damageScalePercent(n)==100+100*(n-1)/3,"divisor matches the inline formula");
+ // D6 DECIDED (Boss, 2026-11-13 11:49 EST): the established formula
+ // CAPPED at 200%. n=1..4 is bit-identical to the inline expression
+ // the function replaces; n=5..12 all run 200%.
+ for(int n=1;n<=4;n++) require(damageScalePercent(n)==100+100*(n-1)/3,"divisor matches the inline formula at n<=4");
+ for(int n=5;n<=12;n++) require(damageScalePercent(n)==200,"divisor caps at 200% for n>=5");
  require(damageScalePercent(1)==100,"divisor solo is 100%");
  require(damageScalePercent(2)==133,"divisor at 2 is 133%");
  require(damageScalePercent(3)==166,"divisor at 3 is 166%");
  require(damageScalePercent(4)==200,"divisor at 4 is 200%");
- require(damageScalePercent(12)==466,"divisor at 12 is 466% (not 4x)");
+ require(damageScalePercent(5)==200,"divisor at 5 is 200% (cap, was 233%)");
+ require(damageScalePercent(12)==200,"divisor at 12 is 200% (cap, was 466%)");
  require(damageScalePercent(0)==100 && damageScalePercent(-5)==100,"divisor clamps below 1 to solo");
- require(damageScalePercent(13)==466 && damageScalePercent(100)==466,"divisor clamps above 12 to the 12-player value");
- // Monotonic, diminishing returns: each extra player adds at most 34 points, never less than 33.
- for(int n=1;n<12;n++) { int step=damageScalePercent(n+1)-damageScalePercent(n); require(step>=33 && step<=34,"divisor steps are 33-34 points"); }
+ require(damageScalePercent(13)==200 && damageScalePercent(100)==200,"divisor clamps above 12 to the capped 12-player value");
+ // Monotonic, diminishing returns below the cap: each extra player
+ // adds 33-34 points through n=4, then the cap holds flat at 200.
+ for(int n=1;n<4;n++) { int step=damageScalePercent(n+1)-damageScalePercent(n); require(step>=33 && step<=34,"divisor steps are 33-34 points below the cap"); }
+ for(int n=4;n<12;n++) require(damageScalePercent(n+1)==damageScalePercent(n),"divisor is flat at the cap for n>=4");
 }
 
 void testTables() {
@@ -698,20 +704,21 @@ void testSims() {
 }
 
 void testMeasuredBaselines() {
- // Coarse pins on the measure-only sim outcomes under the LIVE divisor
- // (PROVISIONAL-D6). A D6 retune is EXPECTED to break the Golden pins;
- // that failure is the re-baseline signal, not a regression. The pins are
- // coarse (won/lost, survivors, progress bounds), never tick-exact. See
- // design doc section 5 for the measured numbers.
+ // Coarse pins on the measure-only sim outcomes under the DECIDED
+ // divisor (D6 DECIDED, Boss 2026-11-13 11:49 EST: cap at 2x; n=1..4
+ // bit-identical to the established formula). The pins are coarse
+ // (won/lost, survivors, progress bounds), never tick-exact. See
+ // design doc section 5 for the measured numbers, before and after
+ // the cap.
  bool streak=true;
  const SimResult party4full=runArenaSim(15,3,18000,streak);
  require(!party4full.won,"baseline: scripted 4-player party wipes the full Golden fight under the 2x divisor");
  require(party4full.survivors==0,"baseline: 4-player full-fight wipe leaves no survivors");
  require(party4full.ticks>3000 && party4full.ticks<18000,"baseline: 4-player wipe comes deep in the fight, not at the start or by timeout");
  const SimResult party12g=runArenaSim(4095,3,18000,streak);
- require(!party12g.won,"baseline: scripted 12-player party wipes the full Golden fight under the 4.66x divisor");
+ require(!party12g.won,"baseline: scripted 12-player party wipes the full Golden fight under the capped 2x divisor");
  require(party12g.survivors==0,"baseline: 12-player Golden wipe leaves no survivors");
- require(party12g.ticks>3000 && party12g.ticks<18000,"baseline: 12-player Golden wipe comes deep in the fight");
+ require(party12g.ticks>2000 && party12g.ticks<18000,"baseline: 12-player Golden wipe comes well into the fight, not at the start or by timeout");
  const SimResult party12s=runSusanoSim(4095,18000);
  require(party12s.won,"baseline: scripted 12-player party beats Susano (flat damage)");
  require(party12s.survivors==12,"baseline: all 12 survive Susano");

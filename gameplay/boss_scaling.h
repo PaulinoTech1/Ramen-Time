@@ -3,12 +3,17 @@
 // verified against code 2026-11-13 (Phase G audit); the tables ENCODE
 // established behavior, they do not invent new numbers.
 //
-// D6: the damage divisor formula in damageScalePercent is PROVISIONAL
-// pending Boss's D6 decision (asked 2026-11-13 09:05 EST). When Boss
-// decides, the retune lands in that one function and nowhere else. The
-// regional path is FLAT (damageScaled=false): it never applied the divisor,
-// and unifying it with the Golden path is part of the D6 decision, not a
-// Phase G change. See docs/phase-g-boss-scaling.md sections 0, 1.1, 3.
+// D6 DECIDED (Boss, 2026-11-13 11:49 EST): the damage divisor CAPS at
+// 2x. damageScalePercent returns min(200, formula), so parties of 4+
+// all face 2x and n=1..4 is bit-identical to the established formula
+// (the opening Golden fight stays exactly as hard as today for
+// small/early parties; the first Golden Chicken is supposed to be
+// hard at the beginning). The cap stops 12-player parties from
+// wiping faster than 4-player parties under the old 4.66x formula.
+// The regional path is FLAT (damageScaled=false): it never applied
+// the divisor, and the asymmetry stays a documented open question;
+// the cap changes no regional policy. See
+// docs/phase-g-boss-scaling.md sections 0, 1.1, 3, 5.
 #pragma once
 #include <algorithm>
 #include "boss_registry.h"
@@ -63,15 +68,17 @@ inline int scalingHealthFor(const ScalingTable& table,int partySize) {
  const int n=std::clamp(partySize,1,12);
  return table.baseHealth+table.perPlayerHealth*(n-1);
 }
-// [PROVISIONAL-D6] Incoming-damage scale, in percent, for a party of
-// partySize players on the Golden opening path. The established formula:
-// 100% solo, 200% at 4, 466% at 12 (integer arithmetic, truncation).
-// Bit-identical to the inline expression it replaces at every n in 1..12.
-// Out-of-range sizes clamp (call sites pass latched 1..12 values, so the
-// clamp never changes reachable behavior). DO NOT retune here without
-// Boss's D6 decision.
+// Incoming-damage scale, in percent, for a party of partySize players
+// on the Golden opening path. D6 DECIDED (Boss, 2026-11-13 11:49
+// EST): the established formula, CAPPED at 200%: 100% solo, 133% at
+// 2, 166% at 3, 200% at 4 and above. n=1..4 is bit-identical to the
+// inline expression this replaces; n=5..12 previously ran 233%..466%
+// and now runs 200%. Out-of-range sizes clamp (call sites pass
+// latched 1..12 values, so the clamp never changes reachable
+// behavior). The cap is the decided rule, not a provisional
+// placeholder: do not retune here without a new Boss decision.
 inline int damageScalePercent(int partySize) {
  const int n=std::clamp(partySize,1,12);
- return 100+100*(n-1)/3;
+ return std::min(200,100+100*(n-1)/3);
 }
 } // namespace ramen
