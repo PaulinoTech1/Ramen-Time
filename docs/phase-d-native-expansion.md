@@ -155,7 +155,7 @@ side only.
 
 - **Damage divisor UNCHANGED** (flagged consequence). The
   `(100 + 100*(n-1)/3)/100` divisor in `arena.h` (3 sites) and `session.h`
-  stays. At 12 players it yields 4x base boss damage vs 2x at 4 players.
+  stays. At 12 players it yields 4.66x base boss damage vs 2x at 4 players.
   That is existing tuning extended, not a Phase D retune. Phase G owns
   retuning. The party-size latch clamps to 1..12; `phaseMaxHealth =
   600 + 450*(n-1)` extends naturally (max 5550); the checkpoint cap moves
@@ -209,8 +209,8 @@ side only.
   players only (same measured population as before: 4 present players;
   frozen absent slots excluded). `world()` keeps its `i<4` input loop and
   slot-0 spawn/arrival coordinates bit-identical. The printed
-  HOST_BENCH_CHECKSUM stays 2626. Unpreserved, the mover arithmetic is +896
-  digest (8 slots x 112) plus seed-stream divergence from tick 1. Grok must
+  HOST_BENCH_CHECKSUM stays 2626. Unpreserved, the mover arithmetic is +800
+  at constructor-time values plus seed-stream divergence from tick 1. Grok must
   challenge this preservation: it is a deliberate decision, not an accident.
 - **Coincidental 4s never touched.** Supply crates, hazard pools, orbiters,
   Scramble zones, gate sides, chunk order, 4-chunk windows, dialogue/option/

@@ -190,6 +190,17 @@ struct Session {
  // profile_routing.h). Bindings are set by the lobby (Phase F) after
  // restores complete; a profile restore clears them.
  SlotBindings slotBindings{};
+ // Legacy snapshots (G-047 A-E1): the last successfully loaded legacy
+ // RTLEVEL/RTLOADOUT/RTMASTERY arrays, captured on ungoverned restore.
+ // When governed, the legacy saves merge bound slots from the live
+ // arrays with unbound slots from these snapshots, so a partial bind
+ // followed by a save can never overwrite unmigrated legacy progress
+ // with the fresh defaults derivation wrote into the unbound slots.
+ // Defaults equal the fresh-session arrays, so a governed save with no
+ // prior restore writes exactly what the live arrays hold.
+ std::array<CharacterLevel,12> legacyLevels{};
+ std::array<PlayerLoadout,12> legacyLoadouts{startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()};
+ std::array<TechniqueMastery,12> legacyMastery{};
  // Host authority (expansion Phase F): the slot whose confirm resolves
  // irreversible story decisions (story choices, the Susano accept, the
  // Convergence seventh bowl) when the session is profile-governed.
@@ -1449,7 +1460,7 @@ struct Session {
  bool restoreBossProgress(const std::string& text) { BossProgress p; if(!loadBossProgress(text,p)) return false; bossProgress=p; refreshGateGuards(); return true; }
  void beginDomainRestore() { domain=DomainState{}; }
  bool restoreDomain(const std::string& text) { DomainState d; if(!loadDomainState(text,d)) return false; domain=d; return true; }
- bool restoreLevels(const std::string& text) { if(profileGoverned()) return true; std::array<CharacterLevel,12> c; if(!loadLevels(text,c)) return false; levels=c; applyBuilds(); return true; }
+ bool restoreLevels(const std::string& text) { if(profileGoverned()) return true; std::array<CharacterLevel,12> c; if(!loadLevels(text,c)) return false; levels=c; legacyLevels=c; applyBuilds(); return true; }
  // Profiles (expansion Phase C): transactional restore through the
  // store (a corrupt record leaves the store untouched, and a
  // successful restore adopts the restored roster wholesale with the
@@ -1527,6 +1538,17 @@ struct Session {
  }
  bool deriveSlotsFromProfiles() { dropInvalidBindings(profileStore,slotBindings); if(!profileGoverned()) return false; if(!deriveSlotProgression(profileStore,slotBindings,levels,loadouts,mastery)) return false; applyBuilds(); return true; }
  void flushSlotsToProfiles() { flushSlotProgression(profileStore,slotBindings,levels,loadouts,mastery); }
+ // Governed legacy saves (G-047 A-E1): bound slots mirror the live
+ // arrays; unbound slots keep the last loaded legacy values from the
+ // snapshots above. A partial bind followed by a save therefore never
+ // clobbers unmigrated legacy slot progress with fresh defaults, while
+ // the bound slots' legacy mirror stays current. Ungoverned saves write
+ // the live arrays exactly as before (byte-identical). The JNI save
+ // functions call these; the free saveLevels/saveLoadouts/saveMastery
+ // functions keep their plain whole-array semantics.
+ std::string saveLevelsText() const { if(!profileGoverned()) return saveLevels(levels); std::array<CharacterLevel,12> merged=legacyLevels; for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) merged[static_cast<std::size_t>(i)]=levels[static_cast<std::size_t>(i)]; return saveLevels(merged); }
+ std::string saveLoadoutsText() const { if(!profileGoverned()) return saveLoadouts(loadouts); std::array<PlayerLoadout,12> merged=legacyLoadouts; for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) merged[static_cast<std::size_t>(i)]=loadouts[static_cast<std::size_t>(i)]; return saveLoadouts(merged); }
+ std::string saveMasteryText() const { if(!profileGoverned()) return saveMastery(mastery); std::array<TechniqueMastery,12> merged=legacyMastery; for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) merged[static_cast<std::size_t>(i)]=mastery[static_cast<std::size_t>(i)]; return saveMastery(merged); }
  bool restoreLoadouts(const std::string& text) {
   if(profileGoverned()) return true; // inert: the Susano grant below is skipped too; granted items already reached the profiles through flush at save time.
   std::array<PlayerLoadout,12> l; if(!loadLoadouts(text,levels,l)) return false; loadouts=l;
@@ -1534,9 +1556,9 @@ struct Session {
   // items appended to the catalogs after the victory. Re-apply the grant
   // on restore so the owned bits never fall behind the catalog.
   if(bossProgress.susanoRewardClaimed) for(auto& pl:loadouts) grantAllItems(pl);
-  applyBuilds(); return true;
+  legacyLoadouts=loadouts; applyBuilds(); return true;
  }
- bool restoreMastery(const std::string& text) { if(profileGoverned()) return true; std::array<TechniqueMastery,12> m; if(!loadMastery(text,m)) return false; mastery=m; applyBuilds(); return true; }
+ bool restoreMastery(const std::string& text) { if(profileGoverned()) return true; std::array<TechniqueMastery,12> m; if(!loadMastery(text,m)) return false; mastery=m; legacyMastery=m; applyBuilds(); return true; }
  void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;

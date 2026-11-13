@@ -33,6 +33,17 @@ public final class JoinGateChecks {
   check(g.evaluate(1,r,false)==JoinGate.Verdict.ALLOWED);
   r.synchronize(range(1,12));
   check(g.evaluate(13,r,false)==JoinGate.Verdict.ALLOWED);
+  // A-E2 race, pinned at the registry contract: a 13th pad evaluated
+  // against a STALE 12-device snapshot is ALLOWED (the race), while the
+  // same evaluate against a snapshot synchronized with 13 devices is
+  // REJECTED_FULL. Controllers.key() refreshes before evaluate so the
+  // verdict always comes from the fresh snapshot.
+  ControllerRegistry stale=new ControllerRegistry();
+  stale.synchronize(range(1,12));
+  check(g.evaluate(13,stale,false)==JoinGate.Verdict.ALLOWED);
+  stale.synchronize(range(1,13));
+  check(stale.rejected().size()==1 && stale.rejectionReason(13)!=null);
+  check(g.evaluate(13,stale,false)==JoinGate.Verdict.REJECTED_FULL);
   g.defer(5,"id-a");
   check(g.pendingCount()==1 && g.isPending(5));
   g.defer(5,"id-b");

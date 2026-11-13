@@ -191,7 +191,13 @@ public final class Controllers implements InputManager.InputDeviceListener {
     if(reclaim>=0) { notice=assignments.reclaim(reclaim,d.getId(),identity(d))?"Slot reclaimed":"Reclaim rejected: identity mismatch or slot occupied"; reclaim=-1; }
     else {
      // B-M3 + boss deferral (Phase E): the gate applies to NEW joins
-     // only, never to reclaims above.
+     // only, never to reclaims above. Refresh first (G-047 A-E2): a
+     // 13th pad's Confirm can arrive before the InputDeviceListener
+     // refresh, and evaluate() ALLOWEDs a device absent from both
+     // registry lists; synchronizing against the live enumeration
+     // first makes the verdict see the rejection instead of taking a
+     // free assignment slot the later synchronize cannot evict.
+     refresh();
      JoinGate.Verdict verdict=joinGate.evaluate(d.getId(),registry,fightActive);
      if(verdict==JoinGate.Verdict.REJECTED_FULL) notice="Registry full: this controller cannot join until a slot frees";
      else if(verdict==JoinGate.Verdict.DEFERRED_FIGHT) { joinGate.defer(d.getId(),identity(d)); notice="Join deferred until the fight ends"; }
