@@ -28,7 +28,7 @@ final class GameHudView extends LinearLayout {
  private long damageUntil;
  void damage(int mask,boolean reducedMotion) {
   if(reducedMotion) return; // Reduced motion suppresses the transient hit flash; the damage cue and health readouts still report the hit.
-  StringBuilder names=new StringBuilder(); for(int i=0;i<4;i++) if((mask&(1<<i))!=0) { if(names.length()>0) names.append(" / "); names.append("P").append(i+1); }
+  StringBuilder names=new StringBuilder(); for(int i=0;i<12;i++) if((mask&(1<<i))!=0) { if(names.length()>0) names.append(" / "); names.append("P").append(i+1); }
   damageLabel.setText(names+" hit!"); damageLabel.setVisibility(VISIBLE); damageUntil=android.os.SystemClock.uptimeMillis()+350;
   postDelayed(()->{ if(android.os.SystemClock.uptimeMillis()>=damageUntil) damageLabel.setVisibility(GONE); },360);
  }
@@ -84,17 +84,24 @@ final class GameHudView extends LinearLayout {
   if(combat) { int hp=Integer.parseInt(health.group(2)); bossStatus.setText((health.group(1)==null?"Boss":("Phase "+health.group(1)))+"     "+hp+" / "+maximum); bossBar.setMax(maximum); bossBar.setProgress(hp); }
   party.removeAllViews(); StringBuilder content=new StringBuilder();
   String[] lines=raw.split("\n");
+  // Count-aware layout (Phase F, spec section 17): more than four
+  // party rows switch to compact sizing (single-line rows, tighter
+  // padding and text) so twelve readouts fit without crowding the
+  // scene. Rows keep the P-number + name identifier, never color
+  // alone (spec section 16).
+  int partyCount=0; for(int i=1;i<lines.length;i++) if(HudText.partyLine(lines[i])) partyCount++;
+  boolean crowded=partyCount>4;
   for(int i=1;i<lines.length;i++) {
    String line=lines[i];
    if(HudText.partyLine(line)) {
-    TextView player=label(12,CREAM); player.setPadding(dp(8),dp(5),dp(8),dp(5)); player.setBackgroundColor(0xff2c303a);
-    Matcher stats=Pattern.compile("^(P[1-4] .*?) \\| HP (\\d+) \\| Eggs (\\d+)(.*)$").matcher(line);
+    TextView player=label(12,CREAM); player.setPadding(dp(8),dp(crowded?3:5),dp(8),dp(crowded?3:5)); player.setBackgroundColor(0xff2c303a);
+    Matcher stats=Pattern.compile("^(P(1[0-2]|[1-9]) .*?) \\| HP (\\d+) \\| Eggs (\\d+)(.*)$").matcher(line);
     if(stats.matches()) {
-     player.setText(stats.group(1)+(combat?"   ·   ":"\n")+stats.group(2)+" HP   ·   "+stats.group(3)+" eggs"+HudText.readable(stats.group(4)));
-     player.setTextSize((combat?11:12)*textScale);
-     if(Integer.parseInt(stats.group(2))==0) player.setTextColor(0xffff9b88);
+     player.setText(stats.group(1)+(combat||crowded?"   ·   ":"\n")+stats.group(3)+" HP   ·   "+stats.group(4)+" eggs"+HudText.readable(stats.group(5)));
+     player.setTextSize((combat||crowded?11:12)*textScale);
+     if(Integer.parseInt(stats.group(3))==0) player.setTextColor(0xffff9b88);
     } else player.setText(HudText.readable(line));
-    LayoutParams slot=new LayoutParams(-1,-2); slot.topMargin=dp(3); party.addView(player,slot);
+    LayoutParams slot=new LayoutParams(-1,-2); slot.topMargin=dp(crowded?2:3); party.addView(player,slot);
    } else {
     if(content.length()>0) content.append('\n');
     content.append(HudText.readable(line));

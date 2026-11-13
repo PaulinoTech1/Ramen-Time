@@ -32,6 +32,10 @@ struct Convergence {
  int dialogueTicks{};
  // Seven bowls, two seals each, in registry order.
  static int stepCount() { return 7; }
+ // True when the next interaction is the seventh bowl: the Domain
+ // unlock, the one irreversible step of the ritual. Phase F host
+ // authority gates only this step; bowls 1-6 stay a shared ritual.
+ bool nextUnlocks() const { return !complete && stepsDone==stepCount()-1; }
  static const char* beatText(int step) {
   switch(step) {
    case 0: return "Seven bowls for seven hills. The first bowl: The Kettle Warden's Pressure Seal and The Census Hen's Ledger Seal -- steam and count, fire and paper. Two seals rest in the bowl.";

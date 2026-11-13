@@ -49,30 +49,40 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
 }
 // The ramen counter (drawCounter without drawMarketHall/drawCustomer,
 // which the caller draws separately). The diners sit at the counter with
-// fullness bars and food trays.
+// fullness bars and food trays. Twelve seats (expansion Phase F, D9):
+// slots 0-3 keep their exact authored seats, colors, markers, and
+// fullness geometry, so a 4-player counter is unchanged part for part;
+// slots 4-11 extend the row symmetrically at the same 1.2 spacing and
+// the counter body/top extend to cover them. Colors are the 12 player
+// colors (identical to playerColor in models.h, pinned by test).
+// Markers stay a fixed small count per diner: (slot % 4) + 1 dots, in
+// tiers of four (slots 0-3 tier 0, 4-7 tier 1, 8-11 tier 2), so the
+// part count grows linearly instead of triangularly with the slot.
+inline constexpr std::array<float,12> kCounterSeatX{{-1.8f,-0.6f,0.6f,1.8f,-3.0f,3.0f,-4.2f,4.2f,-5.4f,5.4f,-6.6f,6.6f}};
 inline Model buildCounterModel(const Restaurant& r,unsigned presence) {
  Model m;
  auto add=[&](float x,float y,float z,float hx,float hy,float hz,float cr,float cg,float cb) {
   m.parts.push_back(ModelPart{transformMesh(boxMesh(hx,hy,hz),x,y,z,0),cr,cg,cb});
  };
- add(0,.55f,-3.6f,2.6f,.55f,.4f,.36f,.2f,.11f); // counter body
- add(0,1.13f,-3.6f,2.75f,.05f,.48f,.82f,.66f,.42f); // counter top
+ add(0,.55f,-3.6f,6.9f,.55f,.4f,.36f,.2f,.11f); // counter body
+ add(0,1.13f,-3.6f,7.05f,.05f,.48f,.82f,.66f,.42f); // counter top
  add(0,2.25f,-4.15f,1.6f,.25f,.06f,.75f,.14f,.1f); // menu board
  for(int k=0;k<kFoodCount;k++) add(-1.2f+.6f*static_cast<float>(k),2.25f,-4.08f,.22f,.12f,.02f,.95f,.9f,.75f);
  add(0,.95f,-4.25f,.3f,.55f,.25f,.92f,.92f,.9f); // ticket machine
  add(0,1.72f,-4.25f,.22f,.22f,.22f,.85f,.7f,.55f);
  add(0,2.04f,-4.25f,.25f,.12f,.25f,1,1,1);
- static constexpr float colors[4][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f}};
+ static constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
  static constexpr float food[kFoodCount][3]={{1,.78f,.25f},{.45f,.25f,.12f},{.9f,.55f,.2f},{.92f,.88f,.75f},{.55f,.75f,.35f}};
- for(int i=0;i<4;i++) {
+ for(int i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue;
   const auto& c=colors[i]; const auto& d=r.diners[static_cast<std::size_t>(i)];
-  const float x=-1.8f+1.2f*static_cast<float>(i), z=-2.3f;
+  const float x=kCounterSeatX[static_cast<std::size_t>(i)], z=-2.3f;
   add(x,.65f,z,.27f,.5f,.25f,c[0],c[1],c[2]); // seated body
   add(x,1.3f,z,.23f,.22f,.23f,.85f,.72f,.56f); // head
   add(x-.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f); // left foot
   add(x+.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f); // right foot
-  for(int n=0;n<=i;n++) add(x+(static_cast<float>(n)-static_cast<float>(i)/2)*.15f,1.85f,z,.045f,.07f,.045f,1,1,1); // markers
+  const int dots=i%4; const float tierY=1.85f+.16f*static_cast<float>(i/4);
+  for(int n=0;n<=dots;n++) add(x+(static_cast<float>(n)-static_cast<float>(dots)/2)*.15f,tierY,z,.045f,.07f,.045f,1,1,1); // markers
   add(x,2.1f,z,.4f,.03f,.05f,.15f,.12f,.1f); // fullness backdrop
   add(x-.4f+.4f*static_cast<float>(d.fullness)/100.f,2.11f,z+.01f,.4f*static_cast<float>(d.fullness)/100.f,.035f,.055f,.95f,.6f,.15f); // fullness fill
   int slot=0;

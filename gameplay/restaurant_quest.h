@@ -54,12 +54,16 @@ struct RestaurantModal {
  // entry (marks step 2 + solid flag); Branch resolves to the chosen
  // option (Resolved) or stays on a disabled Recovery. The caller records
  // the choice via storyChoose. "Not now" defers to the next visit.
- RestaurantOutcome step(const std::array<Input,12>& in,unsigned presence,int clock,QuestLog& log) {
+ RestaurantOutcome step(const std::array<Input,12>& in,unsigned presence,int clock,QuestLog& log,int hostSlot=-1) {
   bool confirm=false; int nav=0;
   for(unsigned i=0;i<12;i++) {
    const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    const bool down=connected && (in[i].interact || in[i].fire);
-   confirm=confirm || (down && !confirmHeld[i]); confirmHeld[i]=down;
+   // Host authority (Phase F): when hostSlot names a slot, only that
+   // slot's confirm resolves the chain; nav stays shared deliberation.
+   // hostSlot<0 is the legacy any-player rule. Edge tracking still runs
+   // for every slot, so a held button never fires on a later handoff.
+   confirm=confirm || (down && !confirmHeld[i] && (hostSlot<0 || static_cast<int>(i)==hostSlot)); confirmHeld[i]=down;
    const float z=connected?Arena::safe(in[i].z):0.f;
    const int direction=z<-.5f?-1:z>.5f?1:0;
    if(direction!=0 && !navHeld[i] && nav==0) nav=direction;

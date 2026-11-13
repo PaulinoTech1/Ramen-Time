@@ -27,15 +27,23 @@ struct SusanoChoice {
  bool active{};
  int activePlayer{-1};
  int dialogueTicks{};
+ // The slot that accepted the last offer (-1 when no offer has been
+ // accepted). Phase F host authority: the confirmer is recorded, not
+ // assumed to be the offerer.
+ int confirmedBy{-1};
  // Offer the choice. Returns false if an offer is already active.
  bool offer(int player) {
   if(active || player<0 || player>=12) return false;
   active=true; activePlayer=player; dialogueTicks=240;
   return true;
  }
- // Accept the offered choice. Returns false when no offer is active.
- bool confirm() {
-  if(!active) return false;
+ // Accept the offered choice. Returns false when no offer is active
+ // or the confirmer is not a valid slot. The confirmer is recorded
+ // for attribution; the caller gates WHO may confirm (Phase F: the
+ // host slot, when the session is profile-governed).
+ bool confirm(int player) {
+  if(!active || player<0 || player>=12) return false;
+  confirmedBy=player;
   active=false; activePlayer=-1; dialogueTicks=0;
   return true;
  }
@@ -54,6 +62,7 @@ struct SusanoChoice {
 };
 inline bool validSusanoChoice(const SusanoChoice& c) {
  if(c.activePlayer<-1 || c.activePlayer>11) return false;
+ if(c.confirmedBy<-1 || c.confirmedBy>11) return false;
  if(c.dialogueTicks<0) return false;
  return true;
 }

@@ -39,16 +39,77 @@ struct CameraFrame {
  float zoom{1.0f}; // >1 = closer (the renderer's halfZ is divided by zoom)
 };
 inline CameraFrame gameplayCameraFrame() { return CameraFrame{}; }
-// The projection's visible half-width in world units (the screen's left
-// and right edges, at the camera's pan). The arena is 14 wide (x [-7,7]),
-// so on a wide screen halfW exceeds 7 and the sides show empty world
-// unless the environment fills them (the backdrop in native.cpp).
-inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.f/aspect)/std::max(0.5f,zoom)*aspect; }
 inline constexpr int kCameraReturnTicks=30; // smooth return to gameplay after a cinematic
 inline constexpr float kCameraPanXMax=8.f; // the arena is 16 wide
 inline constexpr float kCameraPanZMax=6.f; // the arena is 12 deep
 inline constexpr float kCameraZoomMin=0.5f;
 inline constexpr float kCameraZoomMax=2.f;
+// Party accommodation (expansion Phase F): the shared camera keeps
+// every present player in view as the party spreads, within the FIXED
+// oblique vantage. Accommodation moves ONLY pan and zoom: tilt, offset,
+// and the projection itself are canon and never change. The fit is
+// minimal-shift: when the party already fits the base frame the base
+// frame is returned exactly (bit-identical fields), so clustered play
+// never moves the camera; pan shifts only as far as the fit requires,
+// and zoom steps out (never in past 1.0) only when panning cannot fit
+// the spread. The bounding box is quantized outward to a 0.5-unit grid
+// and zoom to 0.05 steps, so slow party drift does not swim the frame.
+// Pan stays inside the existing arena bounds and zoom inside [0.5, 1];
+// a spread that fits neither is centered as well as possible at zoom
+// 0.5 (best effort, documented). baseHalfHeight is the UNZOOMED half
+// height (the market or default formula from the renderer); the caller
+// supplies the live aspect. Invalid inputs return base unchanged.
+struct CameraPoint { float x{}, z{}; };
+inline CameraFrame accommodateCameraFrame(const CameraFrame& base,const CameraPoint* points,int count,float aspect,float baseHalfHeight) {
+ if(points==nullptr || count<=0 || aspect<=0.f || baseHalfHeight<=0.f || !std::isfinite(aspect) || !std::isfinite(baseHalfHeight)) return base;
+ if(!std::isfinite(points[0].x) || !std::isfinite(points[0].z)) return base;
+ float minX=points[0].x,maxX=points[0].x,minZ=points[0].z,maxZ=points[0].z;
+ for(int i=1;i<count;i++) {
+  if(!std::isfinite(points[i].x) || !std::isfinite(points[i].z)) return base;
+  minX=std::min(minX,points[i].x); maxX=std::max(maxX,points[i].x);
+  minZ=std::min(minZ,points[i].z); maxZ=std::max(maxZ,points[i].z);
+ }
+ // Quantize the box outward to the stability grid, then fit against it.
+ minX=std::floor(minX*2.f)/2.f; maxX=std::ceil(maxX*2.f)/2.f;
+ minZ=std::floor(minZ*2.f)/2.f; maxZ=std::ceil(maxZ*2.f)/2.f;
+ constexpr float kMargin=0.08f; // edge margin, in NDC units
+ constexpr float kHeadroom=1.5f; // player height: the fit covers heads, not just feet
+ const float fit=1.f-kMargin;
+ const float tiltZ=std::max(0.01f,base.tiltZ);
+ for(int step=0;step<=10;step++) {
+  const float zoom=1.f-0.05f*static_cast<float>(step);
+  const float halfZ=baseHalfHeight/zoom;
+  const float halfW=halfZ*aspect;
+  const float reach=halfW*fit;
+  float panXLo=maxX-reach,panXHi=minX+reach;
+  panXLo=std::max(panXLo,-kCameraPanXMax); panXHi=std::min(panXHi,kCameraPanXMax);
+  if(panXLo>panXHi) continue;
+  // Screen y = (wy*tiltY - (wz-panZ)*tiltZ + offsetY)/halfZ. The box
+  // extremes are (wy=0, wz=maxZ) low and (wy=headroom, wz=minZ) high.
+  // Solve each bound for the panZ interval that keeps it in view.
+  const float panZLo=maxZ-(base.offsetY+fit*halfZ)/tiltZ;
+  const float panZHi=minZ-(kHeadroom*base.tiltY+base.offsetY-fit*halfZ)/tiltZ;
+  const float zLo=std::max(panZLo,-kCameraPanZMax),zHi=std::min(panZHi,kCameraPanZMax);
+  if(zLo>zHi) continue;
+  const float panX=0.f<panXLo?panXLo:(0.f>panXHi?panXHi:0.f);
+  const float panZ=0.f<zLo?zLo:(0.f>zHi?zHi:0.f);
+  if(zoom==1.f && panX==0.f && panZ==0.f) return base;
+  CameraFrame out=base; out.panX=panX; out.panZ=panZ; out.zoom=zoom;
+  return out;
+ }
+ // Nothing fits even at zoom 0.5: center the box as well as the pan
+ // bounds allow, at the widest zoom. Best effort, never a crash.
+ CameraFrame out=base;
+ out.panX=std::clamp((minX+maxX)*0.5f,-kCameraPanXMax,kCameraPanXMax);
+ out.panZ=std::clamp((minZ+maxZ)*0.5f,-kCameraPanZMax,kCameraPanZMax);
+ out.zoom=kCameraZoomMin;
+ return out;
+}
+// The projection's visible half-width in world units (the screen's left
+// and right edges, at the camera's pan). The arena is 14 wide (x [-7,7]),
+// so on a wide screen halfW exceeds 7 and the sides show empty world
+// unless the environment fills them (the backdrop in native.cpp).
+inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.f/aspect)/std::max(0.5f,zoom)*aspect; }
 // Sample a timeline by normalized progress (0..1), so a cinematic plays
 // its full timeline however long the player takes to answer the prompts.
 inline CameraPose cameraPoseAtProgress(const CameraTimeline& tl,float progress) {
@@ -78,6 +139,13 @@ inline CameraFrame cameraFrameForPose(const CameraPose& pose) {
 }
 struct CinematicCamera {
  CameraFrame current{gameplayCameraFrame()};
+ // The gameplay frame the camera rests at and returns to. Phase F
+ // party accommodation writes this (setGameplayBase); it defaults to
+ // the gameplay frame, so behavior is unchanged until accommodation
+ // runs. Reduced motion ignores it and pins the raw gameplay frame.
+ CameraFrame gameplayBase{gameplayCameraFrame()};
+ void setGameplayBase(const CameraFrame& f) { gameplayBase=f; }
+ CameraFrame baseFrame() const { return gameplayBase; }
  int returnTicks{};
  CameraFrame returnFrom{gameplayCameraFrame()};
  int shakeTicks{};
@@ -101,10 +169,10 @@ struct CinematicCamera {
    if(returnTicks>0) {
     --returnTicks;
     const float f=1.f-static_cast<float>(returnTicks)/static_cast<float>(kCameraReturnTicks);
-    current=lerpFrame(returnFrom,gameplayCameraFrame(),f);
-    if(returnTicks==0) current=gameplayCameraFrame();
+    current=lerpFrame(returnFrom,gameplayBase,f);
+    if(returnTicks==0) current=gameplayBase;
    } else {
-    current=gameplayCameraFrame();
+    current=gameplayBase;
    }
   }
   if(shakeTicks>0) {
@@ -122,7 +190,7 @@ struct CinematicCamera {
  // point and zoom in. The return blend is re-armed each tick, so when the
  // hold ends the camera glides back to the gameplay frame over 30 ticks.
  void holdCloseUp(float x,float z,float zoom) {
-  current=gameplayCameraFrame();
+  current=gameplayBase;
   current.panX=std::clamp(x,-kCameraPanXMax,kCameraPanXMax);
   current.panZ=std::clamp(z,-kCameraPanZMax,kCameraPanZMax);
   current.zoom=std::clamp(zoom,kCameraZoomMin,kCameraZoomMax);

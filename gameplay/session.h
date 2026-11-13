@@ -52,6 +52,7 @@
 #include "convergence.h"
 #include "susano_choice.h"
 #include "camera.h"
+#include "market_space.h"
 #include "world_map.h"
 #include "cinematic.h"
 #include <optional>
@@ -189,6 +190,21 @@ struct Session {
  // profile_routing.h). Bindings are set by the lobby (Phase F) after
  // restores complete; a profile restore clears them.
  SlotBindings slotBindings{};
+ // Host authority (expansion Phase F): the slot whose confirm resolves
+ // irreversible story decisions (story choices, the Susano accept, the
+ // Convergence seventh bowl) when the session is profile-governed.
+ // hostSlot defaults to slot 0; the first binding becomes host unless
+ // the lobby names another via setHostProfile. Ungoverned sessions
+ // ignore the host (legacy any-player rule). A restore or a binding
+ // drop revalidates the host through revalidateHost; the host is
+ // always a bound slot, or slot 0 with no profile when ungoverned.
+ int hostSlot{0};
+ ProfileId hostProfileId{kInvalidProfileId};
+ // Live view aspect from the renderer (0 = unknown). Party camera
+ // accommodation runs only when the aspect is known, so every existing
+ // test and the bench (which never set it) see the exact gameplay
+ // frame. The renderer sets it from resize(); tests set it explicitly.
+ float viewAspect{0.f};
  // Interactive boss cinematics (Cinematic Combat and Visual Overhaul):
  // the active QTE sequence and its definition. QTE state is TRANSIENT
  // and is never persisted: on a restore from disk the cinematic is gone
@@ -1256,7 +1272,7 @@ struct Session {
  void beginLevelRestore() { if(profileGoverned()) return; levels={}; }
  void beginLoadoutRestore() { if(profileGoverned()) return; loadouts={startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout(),startingLoadout()}; }
  void beginMasteryRestore() { if(profileGoverned()) return; mastery={}; }
- void beginProfileRestore() { storeReset(profileStore); slotBindings=SlotBindings{}; }
+ void beginProfileRestore() { storeReset(profileStore); slotBindings=SlotBindings{}; hostSlot=0; hostProfileId=kInvalidProfileId; }
  // Living Worcester / boss restores. Each follows the begin*/restore*
  // pattern: the begin resets to defaults, the restore is transactional
  // (a rejected record keeps the defaults, never partial state).
@@ -1442,7 +1458,7 @@ struct Session {
  // M-4 watermark so newly created ids become usable elsewhere.
  // A successful restore drops bindings the rewound store no longer
  // resolves (Phase E re-validation rule); it does not derive.
- bool restoreProfiles(const std::string& text) { if(!storeRestore(profileStore,text)) return false; dropInvalidBindings(profileStore,slotBindings); return true; }
+ bool restoreProfiles(const std::string& text) { if(!storeRestore(profileStore,text)) return false; dropInvalidBindings(profileStore,slotBindings); revalidateHost(); return true; }
  void confirmProfilesCommitted() { storeConfirmCommitted(profileStore); }
  // Slot bindings (expansion Phase E): see profile_routing.h. Binding
  // derives immediately (all slots, from the current bindings) and
@@ -1451,8 +1467,64 @@ struct Session {
  // store no longer resolves, then derives from the rest; with no
  // bindings left the session is ungoverned and nothing derives.
  bool profileGoverned() const { return ::ramen::profileGoverned(slotBindings); }
- bool bindSlotProfile(int slot,ProfileId id) { if(!bindSlot(profileStore,slotBindings,slot,id)) return false; return deriveSlotsFromProfiles(); }
- void unbindSlotProfile(int slot) { unbindSlot(slotBindings,slot); }
+ bool bindSlotProfile(int slot,ProfileId id) { if(!bindSlot(profileStore,slotBindings,slot,id)) return false; if(hostProfileId==kInvalidProfileId) { hostSlot=slot; hostProfileId=id; } return deriveSlotsFromProfiles(); }
+ void unbindSlotProfile(int slot) { unbindSlot(slotBindings,slot); revalidateHost(); }
+ // Name the host profile (the lobby calls this after applying the
+ // bindings). The id must be bound to a slot; otherwise nothing
+ // changes and the call fails closed.
+ bool setHostProfile(ProfileId id) {
+  for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==id) { hostSlot=i; hostProfileId=id; return true; }
+  return false;
+ }
+ // Keep the host on a bound slot: the current host binding wins, else
+ // the lowest bound slot is promoted, else slot 0 with no profile.
+ void revalidateHost() {
+  if(hostProfileId!=kInvalidProfileId) for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]==hostProfileId) { hostSlot=i; return; }
+  hostProfileId=kInvalidProfileId; hostSlot=0;
+  for(int i=0;i<12;i++) if(slotBindings.slot[static_cast<std::size_t>(i)]!=kInvalidProfileId) { hostSlot=i; hostProfileId=slotBindings.slot[static_cast<std::size_t>(i)]; return; }
+ }
+ // May this slot's confirm resolve an irreversible decision? Always
+ // yes when ungoverned (legacy rule); only the host slot when governed.
+ bool hostConfirms(int slot) const { return !profileGoverned() || slot==hostSlot; }
+ // The hostSlot argument for storyStep: the host slot when governed,
+ // -1 (legacy any-player rule) when ungoverned.
+ int storyHostSlot() const { return profileGoverned()?hostSlot:-1; }
+ void setViewAspect(float aspect) { viewAspect=std::isfinite(aspect) && aspect>0.f?aspect:0.f; }
+ // Party camera accommodation (Phase F): fit every present player in
+ // the fixed oblique view by moving the camera's gameplay base (pan
+ // and zoom only). Runs before camera.update so the return blend and
+ // the idle frame use the accommodated base; cinematics, close-ups,
+ // and shake still override it, and reduced motion disables it.
+ void updatePartyCamera(unsigned presence) {
+  if(viewAspect<=0.f || reducedMotion) return;
+  CameraPoint points[12]; int count=0;
+  if(world.exploring) {
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={world.walkers[i].x,world.walkers[i].z};
+  } else {
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={arena.players[i].x,arena.players[i].z};
+  }
+  if(count==0) return;
+  const bool market=!world.exploring && opening.stage!=OpeningStage::OutsideMarket;
+  const float halfH=market?marketViewHalfHeight(viewAspect):std::max(6.4f,9.f/viewAspect);
+  camera.setGameplayBase(accommodateCameraFrame(gameplayCameraFrame(),points,count,viewAspect,halfH));
+ }
+ // Roster operations for the lobby (Phase F character select). These
+ // mutate the live store only; the lobby persists via saveProfiles +
+ // the prefs commit + confirmProfilesCommitted, exactly like the
+ // game-side persist path. Deletion drops any binding to the removed
+ // profile and revalidates the host, so no dangling binding survives.
+ bool profileCreate(int templateIndex,const std::string& displayName,ProfileId& assignedId) { return storeCreateProfile(profileStore,templateIndex,displayName,assignedId); }
+ bool profileRename(ProfileId id,const std::string& newName) { return renameProfile(profileStore.roster,id,newName); }
+ bool profileDelete(ProfileId id,bool confirmed) { if(!removeProfile(profileStore.roster,id,confirmed)) return false; dropInvalidBindings(profileStore,slotBindings); revalidateHost(); return true; }
+ // Roster listing for the lobby UI: one "T" line per template (index,
+ // name, blurb) then one "P" line per profile (id, hex name, level).
+ // Tab-separated; names are hex-encoded so the lines stay parseable.
+ std::string profileListText() const {
+  std::string out;
+  for(int i=0;i<kCharacterTemplateCount;i++) { const auto& t=kCharacterTemplates[static_cast<std::size_t>(i)]; out+='T'; out+='\t'; out+=std::to_string(i); out+='\t'; out+=t.name; out+='\t'; out+=t.blurb; out+='\n'; }
+  for(const auto& p:profileStore.roster.profiles) { out+='P'; out+='\t'; out+=std::to_string(p.id); out+='\t'; out+=hexEncodeName(p.displayName); out+='\t'; out+=std::to_string(p.level.level); out+='\n'; }
+  return out;
+ }
  bool deriveSlotsFromProfiles() { dropInvalidBindings(profileStore,slotBindings); if(!profileGoverned()) return false; if(!deriveSlotProgression(profileStore,slotBindings,levels,loadouts,mastery)) return false; applyBuilds(); return true; }
  void flushSlotsToProfiles() { flushSlotProgression(profileStore,slotBindings,levels,loadouts,mastery); }
  bool restoreLoadouts(const std::string& text) {
@@ -1837,7 +1909,10 @@ struct Session {
   // The camera runs first, from last tick's cinematic state (one tick of
   // lag is invisible at 60 Hz); this placement also guarantees the return
   // blend and the shake countdown advance on every tick, including the
-  // early-return branches below.
+  // early-return branches below. Party accommodation refreshes the
+  // gameplay base first, so the idle frame and the return blend rest on
+  // the accommodated view (a no-op until the renderer sets an aspect).
+  updatePartyCamera(presence);
   camera.update(cinematicDef,cinematic,reducedMotion);
   // Phase-transition cutscene: while the chicken transforms, hold a camera
   // close-up on it (the QTE cinematic has already resolved, so the camera
@@ -1960,7 +2035,7 @@ struct Session {
     if(wasWinter || winter.modalActive()) { world.requireRelease(); return; }
    }
    if(world.area==AreaId::Market && world.visits[0]!=storyQuests.lastMarketVisit) { storyQuests.lastMarketVisit=world.visits[0]; storySync(quests,world.visits[0],StoryTrigger::Market); }
-   if(storyPending(quests,world.visits[0],StoryTrigger::Market)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay)) { storyChoiceFight(presence); world.requireRelease(); return; }
+   if(storyPending(quests,world.visits[0],StoryTrigger::Market)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
    // Phase 9: the shop at 2:13 AM asked for a bowl for the chef. Open
    // the cooking modal flagged as the late-night entry (never a Mabel
    // serve); the bowl is recorded as cooked on completion. The Market is
@@ -2325,9 +2400,15 @@ struct Session {
     // the seventh bowl unlocks Limitless Ajitama. The only Domain
     // unlock call site in the game.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceAvailable(bossProgress,domain) && !convergence.complete) {
-     convergence.interact(static_cast<int>(i),presence,bossProgress,domain);
-     ambientText=convergence.text(presence); ambientTextTicks=240;
-     world.requireRelease(); return;
+     // Host authority (Phase F): bowls 1-6 are a shared ritual, but the
+     // seventh bowl unlocks the Domain, so when governed only the host
+     // slot may offer it. A non-host press is ignored (no consume, no
+     // return): the host's own press later in the same tick still lands.
+     if(!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i))) {
+      convergence.interact(static_cast<int>(i),presence,bossProgress,domain);
+      ambientText=convergence.text(presence); ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
     }
     // The Susano choice (Susano M11): Square at the convergence circle
     // once the secret gate stands open. The first press offers the
@@ -2346,8 +2427,8 @@ struct Session {
       ambientText=susanoChoice.offerText(presence); ambientTextTicks=240;
       world.requireRelease(); return;
      }
-     if(startSusanoFight(presence)) {
-      susanoChoice.confirm();
+     if(hostConfirms(static_cast<int>(i)) && startSusanoFight(presence)) {
+      susanoChoice.confirm(static_cast<int>(i));
       bossProgress.susanoChallengeUnlocked=true;
       ambientText="The Susano Chicken wakes in the hidden arena. Five stages stand between the party and the crownless bowl.";
       ambientTextTicks=240;
@@ -2598,7 +2679,7 @@ struct Session {
    const bool wasStory=story.active;
    { ProfileSpan npc(profiler,ProfileMetric::Npc); story.step(in,presence); }
    if(wasStory || story.active) { meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
-   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory,clock.minuteOfDay)) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
+   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
    // Phase 6: the restaurant chain asked for a signature bowl. Open the
    // cooking modal flagged as the competition entry (never a Mabel serve);
    // the bowl's overall is recorded on completion below.

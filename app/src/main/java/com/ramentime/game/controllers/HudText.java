@@ -15,7 +15,7 @@ final class HudText {
   }
   return first.replace(" - Phase ","  ·  Phase ").replace(" | ","  ·  ");
  }
- static boolean partyLine(String line) { return line.matches("P[1-4] .*\\| HP .*\\| Eggs .*"); }
+ static boolean partyLine(String line) { return line.matches("P(1[0-2]|[1-9]) .*\\| HP .*\\| Eggs .*"); }
  static String readable(String line) {
   if(line.startsWith("STEAM LANTERN RAMEN COUNTER")) return "Steam Lantern Ramen\nPay with noodle tickets.";
   if(line.startsWith("COUNTER COOK: ")) return "Cook\n“"+line.substring("COUNTER COOK: ".length())+"”\n";

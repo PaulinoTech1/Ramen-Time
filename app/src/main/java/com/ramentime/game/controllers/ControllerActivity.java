@@ -8,16 +8,39 @@ import android.view.*;
 import android.widget.*;
 import java.util.*;
 
-/** Controller lobby and diagnostics; native arena is a separate Activity. */
+/** Controller lobby and diagnostics; native arena is a separate Activity.
+ * Phase F: the lobby grows to 12 diagnostic rows (controller Stage E),
+ * hosts character select (spec section 8) and the save-migration
+ * confirmation driver (A-C1), and passes the slot bindings + host
+ * profile to the arena. Roster and migration work needs the native
+ * library; when it is missing the lobby degrades to diagnostics +
+ * arena launch with a notice, never a crash. */
 public final class ControllerActivity extends Activity {
  private Controllers controllers;
  private LinearLayout root;
  private LinearLayout diagnostics;
  private TextView heading,inventory;
- private final TextView[] rows=new TextView[4];
+ private final TextView[] rows=new TextView[Assignments.LIMIT];
  private final Handler handler=new Handler(Looper.getMainLooper());
  private boolean pending=false,session=false;
  private final Runnable render=()->{ pending=false; refresh(); };
+ private final CharacterSelect select=new CharacterSelect();
+ private LinearLayout charSelect;
+ private TextView charStatus;
+ private boolean nativeReady=false;
+ private native boolean profileRosterLoad(byte[] data);
+ private native byte[] profileRosterSave();
+ private native void profileRosterConfirm();
+ private native String profileList();
+ private native long profileCreate(int templateIndex,String name);
+ private native boolean profileRename(long id,String name);
+ private native boolean profileDelete(long id,boolean confirmed);
+ private native String migrationPropose(byte[] levels,byte[] loadouts,byte[] mastery);
+ private native String migrationConfirm(byte[] levels,byte[] loadouts,byte[] mastery,String confirmations,byte[] roster);
+ private native String migrationPrepare(String bundle,String roster,String journal,String backup,String applied,int mask);
+ private native String migrationCommit(String bundle,String roster,String journal,String backup,String applied,int mask);
+ private native String migrationRecover(String roster,String journal,String backup,String applied,int mask);
+ private native boolean migrationVerify(String bundle,String roster,String applied,boolean journalPresent);
  private void schedule() { if(!pending) { pending=true; handler.postDelayed(render,100); } }
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
@@ -41,6 +64,11 @@ public final class ControllerActivity extends Activity {
   button("Continue game",this::startArena);
   button("New game",()->startArena(true));
   button("Controller settings",()->diagnostics.setVisibility(diagnostics.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+  text("Character select");
+  charSelect=new LinearLayout(this); charSelect.setOrientation(LinearLayout.VERTICAL); root.addView(charSelect);
+  charStatus=text("");
+  button("Create profile",this::showCreateDialog);
+  button("Migrate legacy save",this::showMigrationDialog);
   LinearLayout menu=root;
   diagnostics=new LinearLayout(this); diagnostics.setOrientation(LinearLayout.VERTICAL); diagnostics.setVisibility(View.GONE); menu.addView(diagnostics); root=diagnostics;
   button("EXPERIMENTAL L2/R2 TRIGGER TEST",()->startActivity(new Intent(this,TriggerActivity.class)));
@@ -49,9 +77,10 @@ public final class ControllerActivity extends Activity {
   CheckBox global=new CheckBox(this); global.setText("Rumble enabled globally"); global.setChecked(controllers.feedback.globallyEnabled); root.addView(global);
   global.setOnCheckedChangeListener((b,on)->{ controllers.feedback.globallyEnabled=on; if(!on) controllers.feedback.stopAll(); });
   text("Global vibration intensity"); slider(Math.round(controllers.feedback.global*100),n->{ controllers.feedback.global=n/100f; controllers.feedback.stopAll(); });
-  CheckBox reduced=new CheckBox(this); reduced.setText("Reduced intensity (fixed-amplitude devices cannot scale intensity)"); reduced.setChecked(controllers.feedback.reduced); root.addView(reduced); reduced.setOnCheckedChangeListener((b,on)->{ controllers.feedback.reduced=on; controllers.feedback.stopAll(); });
+  CheckBox reduced=new CheckBox(this); reduced.setText("Reduced intensity (fixed-amplitude devices cannot scale intensity)"); reduced.setChecked(controllers.feedback.reduced); root.addView(reduced);
+  reduced.setOnCheckedChangeListener((b,on)->{ controllers.feedback.reduced=on; controllers.feedback.stopAll(); });
   text("Stick dead zone"); slider(Math.round(controllers.deadZone*100),n->{ controllers.deadZone=Math.min(.9f,n/100f); });
-  for(int i=0;i<4;i++) {
+  for(int i=0;i<Assignments.LIMIT;i++) {
    final int p=i; rows[i]=text("PLAYER "+(i+1)+": Waiting...");
    button("P"+(i+1)+" TEST VIBRATION",()->{ controllers.feedback.play(p,Feedback.Event.EggThrow); schedule(); });
    button("P"+(i+1)+" STOP",()->controllers.feedback.stop(p));
@@ -66,6 +95,17 @@ public final class ControllerActivity extends Activity {
   });
   button("STOP ALL FEEDBACK",()->controllers.feedback.stopAll());
   root=menu;
+  try { System.loadLibrary("ramentime"); nativeReady=true; } catch(UnsatisfiedLinkError e) { nativeReady=false; }
+  if(nativeReady) {
+   loadRoster();
+   if(state!=null) {
+    long[] bindings=state.getLongArray("profileBindings");
+    if(bindings!=null) for(int p=0;p<Math.min(CharacterSelect.SLOTS,bindings.length);p++) if(bindings[p]>0) select.select(p,CharacterSelect.HOST,bindings[p]);
+    long host=state.getLong("hostProfile",0);
+    if(host>0) select.setHost(host,CharacterSelect.HOST);
+   }
+  } else charStatus.setText("Character profiles need the native library. Diagnostics and the arena still work.");
+  refreshCharacterSelect();
   refresh();
  }
  private void startArena() { startArena(false); }
@@ -84,28 +124,29 @@ public final class ControllerActivity extends Activity {
   intent.putExtra("reduced",controllers.feedback.reduced);
   intent.putExtra("enabled",controllers.feedback.enabled.clone());
   intent.putExtra("intensity",controllers.feedback.intensity.clone());
+  intent.putExtra("profileBindings",select.bindings());
+  intent.putExtra("hostProfile",select.hostProfile());
   startActivityForResult(intent,701);
  }
  private TextView text(String value) { TextView t=new TextView(this); t.setText(value); t.setTextColor(0xfffff5df); t.setTextSize(16); t.setLineSpacing(6,1.05f); t.setPadding(0,12,0,12); root.addView(t); return t; }
+ private TextView textIn(LinearLayout parent,String value) { LinearLayout prev=root; root=parent; TextView t=text(value); root=prev; return t; }
  private void button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(20); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(value.equals("Continue game")?0xff2e6b50:0xff33485f)); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(false); b.setOnClickListener(v->action.run()); root.addView(b); }
+ private void buttonIn(LinearLayout parent,String value,Runnable action) { LinearLayout prev=root; root=parent; button(value,action); root=prev; }
  private void slider(int initial,java.util.function.IntConsumer change) { SeekBar s=new SeekBar(this); s.setMax(100); s.setProgress(initial); root.addView(s); s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b,int n,boolean user){ if(user) change.accept(n); } public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){} }); }
  private void refresh() {
   if(controllers==null || heading==null) return;
   StringBuilder slots=new StringBuilder();
-  for(int p=0;p<Assignments.LIMIT;p++) slots.append("\nPLAYER ").append(p+1).append(": ").append(controllers.assignments.identities[p]==null?"Waiting...":controllers.assignments.devices[p]<0?"Disconnected (reserved)":"Joined");
-  heading.setText("Gather your party\nX: join  ·  Options: continue\n"+slots.toString().replace("PLAYER ","Player ").replace("Waiting...","Press X to join").replace("Joined","Ready").replace("Disconnected (reserved)","Reconnect your controller"));
+  for(int p=0;p<Assignments.LIMIT;p++) slots.append("\n").append(LobbyRows.slotLine(p,controllers.assignments.identities[p],controllers.assignments.devices[p]));
+  heading.setText("Gather your party\nX: join  ·  Options: continue\n"+slots.toString());
   UsbManager usb=getSystemService(UsbManager.class);
-  StringBuilder list=new StringBuilder("Detected gamepads: "+controllers.connected.size()+" (registered: "+controllers.registry.size()+"/"+ControllerRegistry.CAPACITY+", maximum assigned: "+Assignments.LIMIT+")\n");
+  StringBuilder list=new StringBuilder(LobbyRows.inventoryHeader(controllers.connected.size(),controllers.registry.size(),ControllerRegistry.CAPACITY,Assignments.LIMIT)+"\n");
   for(InputDevice d:controllers.connected.values()) {
-   list.append("id=").append(d.getId()).append(" ").append(d.getName()).append(" VID/PID=").append(d.getVendorId()).append("/").append(d.getProductId());
    DeviceRecord record=controllers.registry.findByDeviceId(d.getId());
-   if(record==null) { String reason=controllers.registry.rejectionReason(d.getId()); list.append(reason==null?" (unregistered)":" (unregistered: "+reason+")"); }
-   else if(record.ambiguous) list.append(" (ambiguous identity)");
-   list.append("\n");
+   list.append(LobbyRows.deviceLine(d.getName(),d.getId(),d.getVendorId(),d.getProductId(),record!=null,record==null?controllers.registry.rejectionReason(d.getId()):null,record!=null && record.ambiguous)).append("\n");
   }
   list.append("USB device count: ").append(usb.getDeviceList().size()).append("; VID/PID correlation alone does not prove transport.\nMappings (global): ").append(controllers.globalProfile()).append("\nRight stick Z/RZ or RX/RY, triggers LTRIGGER/RTRIGGER or BRAKE/GAS: inspect reported ranges below; defaults UNVERIFIED. D-pad: HAT_X/Y and/or key events.");
   inventory.setText(list);
-  for(int p=0;p<4;p++) {
+  for(int p=0;p<Assignments.LIMIT;p++) {
    if(rows[p]==null) continue;
    int id=controllers.assignments.devices[p]; InputDevice d=id>=0?InputDevice.getDevice(id):null;
    StringBuilder s=new StringBuilder("PLAYER "+(p+1)+"\n");
@@ -120,8 +161,180 @@ public final class ControllerActivity extends Activity {
    rows[p].setText(s);
   }
  }
+ private byte[] readPrefsBytes(String prefsName,String key) {
+  String record=getSharedPreferences(prefsName,MODE_PRIVATE).getString(key,null);
+  if(record==null) return null;
+  try { return android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { return null; }
+ }
+ private void loadRoster() {
+  if(!nativeReady) return;
+  if(!profileRosterLoad(readPrefsBytes("profiles","roster"))) charStatus.setText("The roster record was rejected; using an empty roster.");
+  parseProfileList(profileList());
+ }
+ private void parseProfileList(String text) {
+  List<CharacterSelect.Entry> entries=new ArrayList<>();
+  List<CharacterSelect.Template> templates=new ArrayList<>();
+  int skipped=0;
+  if(text!=null) for(String line:text.split("\n")) {
+   if(line.isEmpty()) continue;
+   String[] f=line.split("\t",-1);
+   if(f[0].equals("T") && f.length==4) {
+    try { templates.add(new CharacterSelect.Template(Integer.parseInt(f[1]),f[2],f[3])); } catch(NumberFormatException bad) { skipped++; }
+   } else if(f[0].equals("P") && f.length==4) {
+    try {
+     String name=HexText.decodeToString(f[2]);
+     if(name==null) { skipped++; continue; }
+     entries.add(new CharacterSelect.Entry(Long.parseLong(f[1]),name,Integer.parseInt(f[3])));
+    } catch(NumberFormatException bad) { skipped++; }
+   } else skipped++;
+  }
+  select.setRoster(entries,templates);
+  if(skipped>0) charStatus.setText(skipped+" roster lines could not be read.");
+ }
+ private boolean saveRoster() {
+  byte[] record=profileRosterSave();
+  if(record==null) { charStatus.setText("The roster could not be serialized."); return false; }
+  boolean stored=getSharedPreferences("profiles",MODE_PRIVATE).edit().putString("roster",android.util.Base64.encodeToString(record,android.util.Base64.NO_WRAP)).commit();
+  if(stored) profileRosterConfirm(); else charStatus.setText("The roster could not be saved; new profiles stay pending.");
+  return stored;
+ }
+ private void refreshCharacterSelect() {
+  if(charSelect==null) return;
+  charSelect.removeAllViews();
+  long host=select.hostProfile();
+  for(int i=0;i<CharacterSelect.SLOTS;i++) {
+   final int slot=i;
+   long id=select.profileAt(slot);
+   CharacterSelect.Entry entry=id==0?null:select.find(id);
+   String label="P"+(slot+1)+": "+(entry==null?"Empty":entry.name+" (Lv "+entry.level+")")+(entry!=null && entry.id==host?"  ·  HOST":"");
+   textIn(charSelect,label);
+   buttonIn(charSelect,"P"+(slot+1)+" Change",()->showProfileChooser(slot));
+   if(entry!=null && entry.id!=host) buttonIn(charSelect,"P"+(slot+1)+" Make host",()->{ select.setHost(entry.id,CharacterSelect.HOST); refreshCharacterSelect(); });
+  }
+  textIn(charSelect,"Roster ("+select.roster().size()+" profiles)");
+  for(CharacterSelect.Entry entry:select.roster()) {
+   int at=select.slotOf(entry.id);
+   textIn(charSelect,entry.name+" (Lv "+entry.level+")"+(at>=0?" — P"+(at+1):""));
+   buttonIn(charSelect,"Rename "+entry.name,()->showRenameDialog(entry));
+   buttonIn(charSelect,"Delete "+entry.name,()->showDeleteDialog(entry));
+  }
+ }
+ private void showProfileChooser(int slot) {
+  if(!nativeReady) { charStatus.setText("Character profiles need the native library."); return; }
+  List<CharacterSelect.Entry> available=new ArrayList<>();
+  for(CharacterSelect.Entry e:select.roster()) { int other=select.slotOf(e.id); if(other<0 || other==slot) available.add(e); }
+  String[] names=new String[available.size()+1];
+  names[0]="Empty";
+  for(int i=0;i<available.size();i++) names[i+1]=available.get(i).name+" (Lv "+available.get(i).level+")";
+  new AlertDialog.Builder(this).setTitle("P"+(slot+1)+" character").setItems(names,(d,w)->{
+   if(w==0) select.clear(slot,CharacterSelect.HOST);
+   else select.select(slot,CharacterSelect.HOST,available.get(w-1).id);
+   refreshCharacterSelect();
+  }).show();
+ }
+ private void showCreateDialog() {
+  if(!nativeReady) { charStatus.setText("Character profiles need the native library."); return; }
+  List<CharacterSelect.Template> templates=select.templates();
+  if(templates.isEmpty()) { charStatus.setText("No character templates are available."); return; }
+  String[] names=new String[templates.size()];
+  for(int i=0;i<names.length;i++) names[i]=templates.get(i).name+" — "+templates.get(i).blurb;
+  LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL);
+  final EditText nameInput=new EditText(this); nameInput.setHint("Character name"); form.addView(nameInput);
+  final Spinner templateInput=new Spinner(this);
+  templateInput.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
+  form.addView(templateInput);
+  new AlertDialog.Builder(this).setTitle("Create profile").setView(form)
+   .setPositiveButton("Create",(d,w)->{
+    String name=nameInput.getText().toString().trim();
+    int templateIndex=templates.get(templateInput.getSelectedItemPosition()).index;
+    long id=profileCreate(templateIndex,name);
+    if(id==0) { charStatus.setText("That name was rejected. Names are 1-20 characters."); return; }
+    if(saveRoster()) { loadRoster(); refreshCharacterSelect(); charStatus.setText("Created "+name+"."); }
+   }).setNegativeButton("Cancel",null).show();
+ }
+ private void showRenameDialog(CharacterSelect.Entry entry) {
+  if(!nativeReady) { charStatus.setText("Character profiles need the native library."); return; }
+  final EditText nameInput=new EditText(this); nameInput.setText(entry.name);
+  new AlertDialog.Builder(this).setTitle("Rename "+entry.name).setView(nameInput)
+   .setPositiveButton("Rename",(d,w)->{
+    String name=nameInput.getText().toString().trim();
+    if(!profileRename(entry.id,name)) { charStatus.setText("That name was rejected. Names are 1-20 characters."); return; }
+    if(saveRoster()) { loadRoster(); refreshCharacterSelect(); charStatus.setText("Renamed to "+name+". Progression is unchanged."); }
+   }).setNegativeButton("Cancel",null).show();
+ }
+ private void showDeleteDialog(CharacterSelect.Entry entry) {
+  if(!nativeReady) { charStatus.setText("Character profiles need the native library."); return; }
+  int at=select.slotOf(entry.id);
+  String message="Delete "+entry.name+"? Level, loadout, and mastery are lost. This cannot be undone."+(at>=0?" P"+(at+1)+" is playing this character.":"");
+  new AlertDialog.Builder(this).setMessage(message)
+   .setPositiveButton("Delete",(d,w)->{
+    if(!profileDelete(entry.id,true)) { charStatus.setText("That profile could not be deleted."); return; }
+    if(saveRoster()) { loadRoster(); refreshCharacterSelect(); charStatus.setText("Deleted "+entry.name+"."); }
+   }).setNegativeButton("Cancel",null).show();
+ }
+ private MigrationDriver.Store profileStore() {
+  return new MigrationDriver.Store() {
+   public boolean contains(String key) { return getSharedPreferences("profiles",MODE_PRIVATE).contains(key); }
+   public String get(String key) {
+    String value=getSharedPreferences("profiles",MODE_PRIVATE).getString(key,null);
+    if(value==null) return null;
+    try { return new String(android.util.Base64.decode(value,android.util.Base64.NO_WRAP),java.nio.charset.StandardCharsets.UTF_8); }
+    catch(IllegalArgumentException bad) { return null; }
+   }
+   public boolean putBatch(Map<String,String> writes,List<String> removals) {
+    // A-C1: ONE Editor commit() per batch. Never separate applies.
+    android.content.SharedPreferences.Editor editor=getSharedPreferences("profiles",MODE_PRIVATE).edit();
+    for(Map.Entry<String,String> w:writes.entrySet()) editor.putString(w.getKey(),android.util.Base64.encodeToString(w.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8),android.util.Base64.NO_WRAP));
+    for(String key:removals) editor.remove(key);
+    return editor.commit();
+   }
+  };
+ }
+ private MigrationDriver.NativeSteps nativeSteps() {
+  return new MigrationDriver.NativeSteps() {
+   public String propose(byte[] levels,byte[] loadouts,byte[] mastery) { return migrationPropose(levels,loadouts,mastery); }
+   public String confirm(byte[] levels,byte[] loadouts,byte[] mastery,String confirmations,byte[] roster) { return migrationConfirm(levels,loadouts,mastery,confirmations,roster); }
+   public String prepare(String bundle,MigrationDriver.Snapshot snapshot) { return migrationPrepare(bundle,snapshot.roster,snapshot.journal,snapshot.backup,snapshot.applied,snapshot.mask); }
+   public String commit(String bundle,MigrationDriver.Snapshot snapshot) { return migrationCommit(bundle,snapshot.roster,snapshot.journal,snapshot.backup,snapshot.applied,snapshot.mask); }
+   public String recover(MigrationDriver.Snapshot snapshot) { return migrationRecover(snapshot.roster,snapshot.journal,snapshot.backup,snapshot.applied,snapshot.mask); }
+   public boolean verify(String bundle,String roster,String applied,boolean journalPresent) { return migrationVerify(bundle,roster,applied,journalPresent); }
+  };
+ }
+ private void showMigrationDialog() {
+  if(!nativeReady) { charStatus.setText("Migration needs the native library."); return; }
+  String checkpoint=getSharedPreferences("market-campaign",MODE_PRIVATE).contains("opening")?"market-campaign":"arena-checkpoint";
+  final byte[] levels=readPrefsBytes(checkpoint,"levels");
+  final byte[] loadouts=readPrefsBytes(checkpoint,"loadouts");
+  final byte[] mastery=readPrefsBytes(checkpoint,"mastery");
+  MigrationDriver.Proposal proposal=MigrationDriver.propose(nativeSteps(),levels,loadouts,mastery);
+  if(proposal==null) { charStatus.setText("No migratable legacy save was found in "+checkpoint+"."); return; }
+  String[] names=new String[proposal.slots.size()];
+  final boolean[] checked=new boolean[proposal.slots.size()];
+  for(int i=0;i<names.length;i++) {
+   MigrationDriver.SlotProposal slot=proposal.slots.get(i);
+   names[i]=slot.name+" — Lv "+slot.level+", "+slot.bossWins+" boss wins";
+   checked[i]=true;
+  }
+  new AlertDialog.Builder(this).setTitle("Migrate legacy save")
+   .setMultiChoiceItems(names,checked,(d,w,on)->checked[w]=on)
+   .setPositiveButton("Migrate checked",(d,w)->{
+    MigrationDriver.Confirmation[] confirmations=new MigrationDriver.Confirmation[12];
+    for(int i=0;i<12;i++) confirmations[i]=new MigrationDriver.Confirmation(i<checked.length && checked[i],-1,null);
+    MigrationDriver.Result result=MigrationDriver.run(profileStore(),nativeSteps(),levels,loadouts,mastery,readPrefsBytes("profiles","roster"),confirmations);
+    charStatus.setText(result.message);
+    loadRoster(); refreshCharacterSelect();
+   }).setNegativeButton("Cancel",null).show();
+ }
  @Override public boolean dispatchKeyEvent(KeyEvent e) {
   if(controllers!=null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause") && controllers.assignments.slot(e.getDeviceId())>=0) { startArena(); return true; }
+  // Character select by controller (Phase F): D-pad up/down on a joined
+  // controller cycles ONLY its own slot's selection (input ownership is
+  // enforced by CharacterSelect). Reclaim and remap capture take
+  // precedence; unassigned devices fall through to join handling.
+  if(nativeReady && controllers!=null && controllers.reclaim<0 && controllers.binding==null && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN)) {
+   int slot=controllers.assignments.slot(e.getDeviceId());
+   if(slot>=0 && select.cycle(slot,slot,e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP?-1:1)) { refreshCharacterSelect(); return true; }
+  }
   return controllers.key(e) || super.dispatchKeyEvent(e);
  }
  @Override public boolean dispatchGenericMotionEvent(MotionEvent e) { return controllers.motion(e) || super.dispatchGenericMotionEvent(e); }
@@ -131,6 +344,8 @@ public final class ControllerActivity extends Activity {
   out.putIntArray("devices",controllers.assignments.devices.clone());
   out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous));
   out.putBoolean("session",session);
+  out.putLongArray("profileBindings",select.bindings());
+  out.putLong("hostProfile",select.hostProfile());
  }
  @Override protected void onActivityResult(int request,int result,Intent data) {
   super.onActivityResult(request,result,data);
@@ -139,9 +354,10 @@ public final class ControllerActivity extends Activity {
   if(identities==null || ids==null || identities.length!=Assignments.LIMIT || ids.length!=Assignments.LIMIT) return;
   for(int p=0;p<Assignments.LIMIT;p++) { controllers.assignments.identities[p]=identities[p]; InputDevice d=ids[p]>=0?InputDevice.getDevice(ids[p]):null; controllers.assignments.devices[p]=d!=null && Controllers.identity(d).equals(identities[p])?ids[p]:-1; }
   ArrayList<String> ambiguous=data.getStringArrayListExtra("ambiguous"); if(ambiguous!=null) controllers.ambiguous.addAll(ambiguous); controllers.clearInput();
+  loadRoster(); refreshCharacterSelect();
  }
  @Override protected void onResume() { super.onResume(); controllers.start(); }
  @Override protected void onPause() { controllers.close(); handler.removeCallbacks(render); pending=false; super.onPause(); }
- @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if(!focus && controllers!=null) { controllers.feedback.stopAll(); controllers.clearInput(); } }
  @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); super.onDestroy(); }
+ @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if(!focus && controllers!=null) { controllers.feedback.stopAll(); controllers.clearInput(); } }
 }

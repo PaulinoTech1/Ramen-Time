@@ -7,10 +7,15 @@
 #include "gameplay/boss_registry.h"
 #include "gameplay/display_scaling.h"
 #include <array>
+#include <map>
 #include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
 #include "gameplay/checkpoint.h"
 #include "gameplay/opening.h"
 #include "gameplay/session.h"
+#include "gameplay/save_migration.h"
 #include "gameplay/egg_scatter.h"
 #include "gameplay/farewell.h"
 #include "gameplay/mesh.h"
@@ -660,7 +665,7 @@ void drawRain() {
  __android_log_print(ANDROID_LOG_INFO,"RamenGfx","GPU %s | %s | %s; ES3 instancing and vertex lighting active",glGetString(GL_VENDOR),glGetString(GL_RENDERER),glGetString(GL_VERSION));
  return glGetError()==GL_NO_ERROR;
 }
-extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_MainActivity_resize(JNIEnv*,jobject,jint w,jint h) { glViewport(0,0,w,h); aspect=h>0?float(w)/float(h):1; windowW=w>0?w:1; windowH=h>0?h:1; }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_MainActivity_resize(JNIEnv*,jobject,jint w,jint h) { glViewport(0,0,w,h); aspect=h>0?float(w)/float(h):1; windowW=w>0?w:1; windowH=h>0?h:1; session.setViewAspect(aspect); /* Phase F: the Session fits the party to this aspect; resize and frame share the GL thread, so no mutex. */ }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_MainActivity_frame(JNIEnv*,jobject,jfloat x,jfloat z,jboolean fire,jint steps) {
  marketProjection=false;
  for(int i=0;i<std::clamp(int(steps),0,6);++i) simulation.step(x,z,fire && i==0);
@@ -1058,7 +1063,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  snapshot[126]=static_cast<float>(opening.stage); snapshot[127]=float(opening.line); snapshot[128]=float(opening.selection); snapshot[129]=float(opening.ajitama);
  bool any=false,living=false; for(const auto& p:snapArena.players) if(p.present) { any=true; living=living||p.health>0; }
  snapshot[125]=inRegional?(any&&!living?2.f:0.f):session.world.exploring?3.f:!opening.fightReady()?0.f:session.progress.result==ramen::RunResult::Defeat?2.f:arena.targetHealth==0?1.f:any&&!living?2.f:0.f;
- snapshot[130]=meal.counterOpen?1.f:0.f; for(int i=0;i<4;i++) snapshot[131+i]=float(meal.diners[static_cast<std::size_t>(i)].fullness);
+ snapshot[130]=meal.counterOpen?1.f:0.f; for(int i=0;i<4;i++) snapshot[131+i]=float(meal.diners[static_cast<std::size_t>(i)].fullness); // Phase F (D9): the diner globals STAY 4. The 139-float snapshot is frozen (slots 135-138 hold the regional trial state) and no Java code reads 131-134; all 12 diners render through buildCounterModel, which reads the meal state directly. Growing these globals would change the JNI contract sizes, which Phase F must not do.
  // PIG-03: the Truffle Tyrant's presentation state, 0 for any other
  // fight (the boss attack slot [123] stays 0 for regionals). [135] the
  // Palate Trial (0 Idle / 1 Presented / 2 Judged), [136] the critics
@@ -1480,6 +1485,207 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  if(!data || env->GetArrayLength(data)>65536) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreProfiles(text);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_confirmProfilesCommitted(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.confirmProfilesCommitted(); }
+// ---- Phase F lobby bridge (ControllerActivity + host/binding setters) ----
+// The lobby edits the roster and drives save migration through the same
+// Session store the game uses. Roster functions are mutex-guarded like
+// the GameActivity profile functions above. The migration step functions
+// are STATELESS and pure: Java passes a snapshot of the four "profiles"
+// prefs keys, the real protocol function runs against an in-memory
+// ProfilePrefs preloaded from that snapshot, and the result encodes the
+// outcome plus the ONE batch Java must apply with a single
+// SharedPreferences commit() (A-C1: torn-batch windows exist only if
+// putBatch is not atomic). Nothing here touches prefs storage.
+// Snapshot mask bits: 1 roster, 2 journal, 4 backup, 8 applied.
+// Step result encoding: "<outcomeCode>" then zero or more batch lines,
+// "W\t<key>\t<hex value>" for writes and "R\t<key>" for removals.
+// MigrationOutcome codes follow the enum order in save_migration.h:
+// 0 Prepared, 1 Committed, 2 AlreadyApplied, 3 JournalInFlight,
+// 4 RosterChanged, 5 NotPrepared, 6 InvalidCommit, 7 CorruptStore,
+// 8 StorageFailed, 9 VerifyFailed. RecoveryOutcome codes: 0 NoJournal,
+// 1 RolledBack, 2 RolledForward, 3 CorruptJournal, 4 Inconsistent,
+// 5 StorageFailed. The Java driver (MigrationDriver) pins these codes.
+namespace {
+std::string pfJniString(JNIEnv* env,jstring value) {
+ if(!value) return std::string();
+ const char* chars=env->GetStringUTFChars(value,nullptr);
+ if(!chars) return std::string();
+ std::string out(chars);
+ env->ReleaseStringUTFChars(value,chars);
+ return out;
+}
+bool pfJniBytes(JNIEnv* env,jbyteArray data,std::string& out) {
+ if(!data) { out.clear(); return true; }
+ if(env->GetArrayLength(data)>65536) return false;
+ out.assign(static_cast<std::size_t>(env->GetArrayLength(data)),'\0');
+ env->GetByteArrayRegion(data,0,static_cast<jsize>(out.size()),reinterpret_cast<jbyte*>(out.data()));
+ return !env->ExceptionCheck();
+}
+jstring pfJniNewString(JNIEnv* env,const std::string& text) { return env->NewStringUTF(text.c_str()); }
+jbyteArray pfJniNewBytes(JNIEnv* env,const std::string& text) {
+ auto data=env->NewByteArray(static_cast<jsize>(text.size()));
+ if(data) env->SetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<const jbyte*>(text.data()));
+ return data;
+}
+bool pfParseInt(const std::string& text,int& out) {
+ if(text.empty()) return false;
+ std::size_t i=0; bool neg=false;
+ if(text[0]=='-') { neg=true; i=1; if(text.size()==1) return false; }
+ long v=0;
+ for(;i<text.size();i++) { if(text[i]<'0' || text[i]>'9') return false; v=v*10+(text[i]-'0'); if(v>1000000) return false; }
+ out=neg?-static_cast<int>(v):static_cast<int>(v); return true;
+}
+bool pfParseU64(const std::string& text,std::uint64_t& out) {
+ if(text.empty()) return false;
+ std::uint64_t v=0;
+ for(char c:text) { if(c<'0' || c>'9') return false; const unsigned d=static_cast<unsigned>(c-'0'); if(v>(std::numeric_limits<std::uint64_t>::max()-d)/10ull) return false; v=v*10ull+d; }
+ out=v; return true;
+}
+std::vector<std::string> pfSplit(const std::string& text,char sep) {
+ std::vector<std::string> parts; std::string cur;
+ for(char c:text) { if(c==sep) { parts.push_back(cur); cur.clear(); } else cur+=c; }
+ parts.push_back(cur); return parts;
+}
+struct PfSnapshotPrefs : ramen::ProfilePrefs {
+ std::map<std::string,std::string> values;
+ std::vector<std::pair<std::string,std::string>> lastWrites;
+ std::vector<std::string> lastRemovals;
+ bool batched{false};
+ bool contains(const std::string& key) const override { return values.find(key)!=values.end(); }
+ std::string get(const std::string& key) const override { auto it=values.find(key); return it==values.end()?std::string():it->second; }
+ bool putBatch(const std::vector<std::pair<std::string,std::string>>& writes,const std::vector<std::string>& removals) override {
+  lastWrites=writes; lastRemovals=removals; batched=true;
+  for(const auto& w:writes) values[w.first]=w.second;
+  for(const auto& r:removals) values.erase(r);
+  return true;
+ }
+};
+void pfLoadSnapshot(JNIEnv* env,PfSnapshotPrefs& prefs,jstring roster,jstring journal,jstring backup,jstring applied,jint mask) {
+ if((mask&1)!=0) prefs.values[ramen::kProfilePrefsRosterKey]=pfJniString(env,roster);
+ if((mask&2)!=0) prefs.values[ramen::kProfilePrefsJournalKey]=pfJniString(env,journal);
+ if((mask&4)!=0) prefs.values[ramen::kProfilePrefsBackupKey]=pfJniString(env,backup);
+ if((mask&8)!=0) prefs.values[ramen::kProfilePrefsAppliedKey]=pfJniString(env,applied);
+}
+std::string pfEncodeStep(int outcome,const PfSnapshotPrefs& prefs) {
+ std::string out=std::to_string(outcome);
+ if(prefs.batched) {
+  for(const auto& w:prefs.lastWrites) { out+='\n'; out+='W'; out+='\t'; out+=w.first; out+='\t'; out+=ramen::hexEncodeBytes(w.second); }
+  for(const auto& r:prefs.lastRemovals) { out+='\n'; out+='R'; out+='\t'; out+=r; }
+ }
+ return out;
+}
+std::string pfEncodeBundle(const ramen::MigrationCommit& commit) {
+ std::string out=std::to_string(commit.eventId);
+ out+='\n'; out+=ramen::hexEncodeBytes(commit.rosterText);
+ out+='\n'; out+=ramen::hexEncodeBytes(commit.baseRosterText);
+ out+='\n'; out+=ramen::hexEncodeBytes(commit.backupText);
+ out+='\n'; out+=ramen::hexEncodeBytes(commit.journalText);
+ out+='\n';
+ for(int i=0;i<12;i++) { if(i!=0) out+=','; out+=std::to_string(commit.assignedIds[static_cast<std::size_t>(i)]); }
+ return out;
+}
+bool pfDecodeBundle(const std::string& text,ramen::MigrationCommit& out) {
+ const auto fields=pfSplit(text,'\n');
+ if(fields.size()!=6) return false;
+ std::uint64_t eventId=0;
+ if(!pfParseU64(fields[0],eventId) || eventId==0) return false;
+ std::string rosterText,baseText,backupText,journalText;
+ if(!ramen::hexDecodeBytes(fields[1],rosterText) || !ramen::hexDecodeBytes(fields[2],baseText) || !ramen::hexDecodeBytes(fields[3],backupText) || !ramen::hexDecodeBytes(fields[4],journalText)) return false;
+ ramen::CharacterRoster candidate;
+ if(!ramen::loadRoster(rosterText,candidate)) return false;
+ const auto ids=pfSplit(fields[5],',');
+ if(ids.size()!=12) return false;
+ ramen::MigrationCommit commit;
+ for(int i=0;i<12;i++) if(!pfParseU64(ids[static_cast<std::size_t>(i)],commit.assignedIds[static_cast<std::size_t>(i)])) return false;
+ commit.candidateRoster=candidate; commit.rosterText=rosterText; commit.baseRosterText=baseText; commit.backupText=backupText; commit.journalText=journalText; commit.eventId=eventId;
+ out=commit; return true;
+}
+} // namespace
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_bindSlotProfile(JNIEnv*,jobject,jint slot,jlong id) { std::lock_guard<std::mutex> lock(arenaMutex); return session.bindSlotProfile(static_cast<int>(slot),static_cast<ramen::ProfileId>(id)); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_setHostProfile(JNIEnv*,jobject,jlong id) { std::lock_guard<std::mutex> lock(arenaMutex); return session.setHostProfile(static_cast<ramen::ProfileId>(id)); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_ControllerActivity_profileRosterLoad(JNIEnv* env,jobject,jbyteArray data) {
+ std::string text; const bool present=data!=nullptr;
+ if(!pfJniBytes(env,data,text)) return false;
+ std::lock_guard<std::mutex> lock(arenaMutex); session.beginProfileRestore();
+ if(!present || text.empty()) return true;
+ return session.restoreProfiles(text);
+}
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_ControllerActivity_profileRosterSave(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); session.flushSlotsToProfiles(); return pfJniNewBytes(env,ramen::saveRoster(session.profileStore.roster));
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_ControllerActivity_profileRosterConfirm(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.confirmProfilesCommitted(); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_ControllerActivity_profileList(JNIEnv* env,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return pfJniNewString(env,session.profileListText()); }
+extern "C" JNIEXPORT jlong JNICALL Java_com_ramentime_game_controllers_ControllerActivity_profileCreate(JNIEnv* env,jobject,jint templateIndex,jstring name) {
+ const std::string displayName=pfJniString(env,name);
+ std::lock_guard<std::mutex> lock(arenaMutex); ramen::ProfileId id=ramen::kInvalidProfileId;
+ if(!session.profileCreate(static_cast<int>(templateIndex),displayName,id)) return 0;
+ return static_cast<jlong>(id);
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_ControllerActivity_profileRename(JNIEnv* env,jobject,jlong id,jstring name) {
+ const std::string displayName=pfJniString(env,name);
+ std::lock_guard<std::mutex> lock(arenaMutex); return session.profileRename(static_cast<ramen::ProfileId>(id),displayName);
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_ControllerActivity_profileDelete(JNIEnv*,jobject,jlong id,jboolean confirmed) {
+ std::lock_guard<std::mutex> lock(arenaMutex); return session.profileDelete(static_cast<ramen::ProfileId>(id),confirmed!=0);
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_ControllerActivity_migrationPropose(JNIEnv* env,jobject,jbyteArray levels,jbyteArray loadouts,jbyteArray mastery) {
+ std::string levelsText,loadoutsText,masteryText;
+ if(!pfJniBytes(env,levels,levelsText) || !pfJniBytes(env,loadouts,loadoutsText) || !pfJniBytes(env,mastery,masteryText)) return nullptr;
+ ramen::MigrationProposal proposal;
+ if(!ramen::proposeMigration(levelsText,loadoutsText,masteryText,proposal)) return nullptr;
+ std::string out=std::to_string(proposal.legacy.slotCount);
+ for(int i=0;i<proposal.legacy.slotCount;i++) {
+  const auto& slot=proposal.slots[static_cast<std::size_t>(i)];
+  const auto& level=proposal.legacy.levels[static_cast<std::size_t>(i)];
+  out+='\n'; out+='S'; out+='\t'; out+=std::to_string(slot.slot); out+='\t'; out+=std::to_string(slot.templateIndex); out+='\t'; out+=ramen::hexEncodeName(slot.displayName); out+='\t'; out+=std::to_string(level.level); out+='\t'; out+=std::to_string(level.bossWins); out+='\t'; out+=std::to_string(level.repeatWins);
+ }
+ return pfJniNewString(env,out);
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_ControllerActivity_migrationConfirm(JNIEnv* env,jobject,jbyteArray levels,jbyteArray loadouts,jbyteArray mastery,jstring confirmations,jbyteArray roster) {
+ std::string levelsText,loadoutsText,masteryText,rosterText;
+ if(!pfJniBytes(env,levels,levelsText) || !pfJniBytes(env,loadouts,loadoutsText) || !pfJniBytes(env,mastery,masteryText) || !pfJniBytes(env,roster,rosterText)) return nullptr;
+ std::array<ramen::SlotConfirmation,12> conf{};
+ const auto lines=pfSplit(pfJniString(env,confirmations),'\n');
+ for(const auto& line:lines) {
+  if(line.empty()) continue;
+  const auto fields=pfSplit(line,'\t');
+  if(fields.size()!=4) return nullptr;
+  int slot=0,confirmed=0,tmpl=-1;
+  if(!pfParseInt(fields[0],slot) || slot<0 || slot>=12) return nullptr;
+  if(!pfParseInt(fields[1],confirmed) || (confirmed!=0 && confirmed!=1)) return nullptr;
+  if(!pfParseInt(fields[2],tmpl) || tmpl<-1) return nullptr;
+  std::string name;
+  if(!fields[3].empty() && !ramen::hexDecodeBytes(fields[3],name)) return nullptr;
+  conf[static_cast<std::size_t>(slot)].confirmed=confirmed!=0; conf[static_cast<std::size_t>(slot)].templateIndex=tmpl; conf[static_cast<std::size_t>(slot)].displayName=name;
+ }
+ ramen::MigrationProposal proposal;
+ if(!ramen::proposeMigration(levelsText,loadoutsText,masteryText,proposal)) return nullptr;
+ ramen::CharacterRoster base;
+ if(roster!=nullptr && !ramen::loadRoster(rosterText,base)) return nullptr;
+ ramen::MigrationCommit commit;
+ if(ramen::confirmMigration(proposal,conf,base,commit)!=ramen::ConfirmResult::Ok) return nullptr;
+ return pfJniNewString(env,pfEncodeBundle(commit));
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_ControllerActivity_migrationPrepare(JNIEnv* env,jobject,jstring bundle,jstring roster,jstring journal,jstring backup,jstring applied,jint mask) {
+ ramen::MigrationCommit commit;
+ if(!pfDecodeBundle(pfJniString(env,bundle),commit)) return pfJniNewString(env,"6");
+ PfSnapshotPrefs prefs; pfLoadSnapshot(env,prefs,roster,journal,backup,applied,mask);
+ return pfJniNewString(env,pfEncodeStep(static_cast<int>(ramen::prepareMigration(prefs,commit)),prefs));
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_ControllerActivity_migrationCommit(JNIEnv* env,jobject,jstring bundle,jstring roster,jstring journal,jstring backup,jstring applied,jint mask) {
+ ramen::MigrationCommit commit;
+ if(!pfDecodeBundle(pfJniString(env,bundle),commit)) return pfJniNewString(env,"6");
+ PfSnapshotPrefs prefs; pfLoadSnapshot(env,prefs,roster,journal,backup,applied,mask);
+ return pfJniNewString(env,pfEncodeStep(static_cast<int>(ramen::commitMigration(prefs,commit)),prefs));
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_ControllerActivity_migrationRecover(JNIEnv* env,jobject,jstring roster,jstring journal,jstring backup,jstring applied,jint mask) {
+ PfSnapshotPrefs prefs; pfLoadSnapshot(env,prefs,roster,journal,backup,applied,mask);
+ return pfJniNewString(env,pfEncodeStep(static_cast<int>(ramen::recoverMigration(prefs)),prefs));
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_ControllerActivity_migrationVerify(JNIEnv* env,jobject,jstring bundle,jstring roster,jstring applied,jboolean journalPresent) {
+ ramen::MigrationCommit commit;
+ if(!pfDecodeBundle(pfJniString(env,bundle),commit)) return false;
+ return ramen::verifyMigrationResult(pfJniString(env,roster),pfJniString(env,applied),journalPresent!=0,commit);
+}
 // Boss-fight gate (expansion Phase E): the Java join-deferral gate
 // reads this once per frame (cached) and defers new joins while true.
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_bossFightActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.bossFightActive(); }

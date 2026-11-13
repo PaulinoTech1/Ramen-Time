@@ -135,6 +135,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native byte[] saveProfiles();
  private native boolean restoreProfiles(byte[] record);
  private native void confirmProfilesCommitted();
+ private native boolean bindSlotProfile(int slot,long id);
+ private native boolean setHostProfile(long id);
  private native boolean bossFightActive(); // join-deferral gate signal (Phase E)
  private native void beginClockRestore();
  private native byte[] saveClock();
@@ -845,6 +847,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    beginProfileRestore();
    if(restoredProfiles!=null && !restoreProfiles(restoredProfiles)) android.util.Log.w("RamenTime","Profiles record rejected; using defaults");
    restoredProfiles=null;
+   // Phase F: the lobby's character select rides the Intent. Bindings apply after every restore (a restore clears them); each bind derives that slot from its profile, overwriting the legacy slot arrays loaded above. No bindings means ungoverned legacy load, exactly as before.
+   long[] lobbyBindings=getIntent().getLongArrayExtra("profileBindings");
+   if(lobbyBindings!=null) for(int b=0;b<Math.min(12,lobbyBindings.length);b++) if(lobbyBindings[b]>0) bindSlotProfile(b,lobbyBindings[b]);
+   long lobbyHost=getIntent().getLongExtra("hostProfile",0);
+   if(lobbyHost>0) setHostProfile(lobbyHost);
    beginClockRestore();
    if(restoredClock!=null && !restoreClock(restoredClock)) android.util.Log.w("RamenTime","Clock record rejected; using defaults");
    restoredClock=null;
@@ -980,12 +987,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(parts.length<2) return raw;
   String action=parts[1];
   String button="";
-  if(action.equals("DODGE!")) button=buttonLabel(controllers.keyCodeFor(-1,"Dodge"));
-  else if(action.equals("PRESS CONFIRM!")) button=buttonLabel(controllers.keyCodeFor(-1,"Confirm"));
-  else if(action.equals("DODGE LEFT!")) button="Left stick left";
+  // Per-player labels (Phase F): a targeted prompt resolves through the target slot's device profile; untargeted prompts keep the global resolution (device -1). Stick actions have no button.
+  int targetSlot=PromptLabels.targetSlot(parts[0]);
+  int targetDevice=targetSlot>=0?controllers.assignments.devices[targetSlot]:-1;
+  String mappedAction=PromptLabels.actionFor(action);
+  if(action.equals("DODGE LEFT!")) button="Left stick left";
   else if(action.equals("DODGE RIGHT!")) button="Left stick right";
-  else if(action.equals("HOLD, THEN RELEASE!")) button=buttonLabel(controllers.keyCodeFor(-1,"Charge"))+" (hold, then release)";
-  else if(action.equals("MASH DODGE!")) button=buttonLabel(controllers.keyCodeFor(-1,"Dodge"));
+  else if(mappedAction!=null) button=buttonLabel(controllers.keyCodeFor(targetDevice,mappedAction))+(mappedAction.equals("Charge")?" (hold, then release)":"");
   StringBuilder out=new StringBuilder(parts[0]).append('\n').append(action);
   if(!button.isEmpty()) out.append(" [").append(button).append(']');
   if(parts.length>2 && !parts[2].isEmpty()) out.append('\n').append(parts[2]).append(" SECONDS");
@@ -1004,7 +1012,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     promptLayout.width=Math.round((lesson?250:350)*density);promptLayout.height=Math.round((lesson?100:180)*density);
     promptLayout.gravity=lesson?Gravity.RIGHT|Gravity.CENTER_VERTICAL:Gravity.CENTER;
     promptLayout.setMargins(0,0,lesson?Math.round(24*density):0,0);qtePrompt.setLayoutParams(promptLayout);
-    qteAction=parts[1];String mapped=cineHud(display);String button=qteAction.equals("PRESS CONFIRM!")?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm")):qteAction.equals("DODGE!")?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Dodge")):qteAction.equals("DODGE LEFT!")?"Move left":qteAction.equals("DODGE RIGHT!")?"Move right":qteAction.equals("MASH DODGE!")?"Mash "+buttonLabel(controllers.keyCodeFor(-1,"Dodge")):"Hold "+buttonLabel(controllers.keyCodeFor(-1,"Charge"))+", then release";qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")+button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(parts.length>3?"\n"+parts[3]:""));qtePrompt.setContentDescription("Quick time event: "+mapped);}
+    qteAction=parts[1];String mapped=cineHud(display);int promptSlot=PromptLabels.targetSlot(parts[0]);int promptDevice=promptSlot>=0?controllers.assignments.devices[promptSlot]:-1;String promptAction=PromptLabels.actionFor(qteAction);String button=qteAction.equals("DODGE LEFT!")?"Move left":qteAction.equals("DODGE RIGHT!")?"Move right":"Charge".equals(promptAction)?"Hold "+buttonLabel(controllers.keyCodeFor(promptDevice,"Charge"))+", then release":qteAction.equals("MASH DODGE!")?"Mash "+buttonLabel(controllers.keyCodeFor(promptDevice,"Dodge")):promptAction!=null?"Press "+buttonLabel(controllers.keyCodeFor(promptDevice,promptAction)):"Hold "+buttonLabel(controllers.keyCodeFor(promptDevice,"Charge"))+", then release";qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")+button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(parts.length>3?"\n"+parts[3]:""));qtePrompt.setContentDescription("Quick time event: "+mapped);}
   });}
   long now=System.nanoTime(); long interval=last==0?0:now-last; if(last!=0 && focused && !paused && !graphicsProbe) accumulator+=Math.min(.1,(now-last)/1e9); last=now;
   int steps=focused && !paused && !graphicsProbe?Math.min(6,(int)(accumulator*60)):0; accumulator-=steps/60.0;
@@ -1039,6 +1047,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   inChallenge=pressureChallengeStatus()!=0;
   inCooking=cookingStatus()!=0;
   counterPanel=counterPanel();
+  // Haptic event loops stay p<4 (Stage F owns haptic event scaling); the sound/flash loops below grow to 12 in Phase F.
   if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<4;p++) if((participants&(1<<p))!=0) controllers.feedback.play(p,Feedback.Event.BossDefeated); }); }
   lastRunResult=progress&3;
   if(progress/8!=lastProgressRevision) { persistFight(); lastProgressRevision=progress/8; hudDirty=true; }
@@ -1052,10 +1061,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   if(!focused || paused) frameTiming.reset();
   else if(interval>0 && frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); frameTiming.reset(); }
+  // Stage F owns this haptic event loop (stays p<4); the damage-flash and sound loops below it grow to 12.
   for(int p=0;p<4;p++) { final int player=p,events=((int)snapshot[p*10+4])&~65536/* bit 65536 is the sound-only boss cluck: no haptic */; if(events!=0) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,(events&32768)!=0?Feedback.Event.GroundSlam:(events&8192)!=0?Feedback.Event.PlayerThrown:(events&4096)!=0?Feedback.Event.PoisonPeck:(events&512)!=0?Feedback.Event.PhoenixScream:(events&64)!=0?Feedback.Event.Cluck:(events&32)!=0?Feedback.Event.PlayerDamage:(events&4)!=0?Feedback.Event.EggImpact:(events&2)!=0?Feedback.Event.EggThrow:(events&(128|256))!=0?Feedback.Event.Revived:(events&8)!=0?Feedback.Event.Dodge:(events&16)!=0?Feedback.Event.ChargeReady:Feedback.Event.EggPickup); }); }
-  int damaged=0; for(int p=0;p<4;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
+  int damaged=0; for(int p=0;p<12;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
   if(damaged!=0) { final int hitPlayers=damaged; runOnUiThread(()->{ if(focused&&!paused) { hud.damage(hitPlayers,controllers.reducedMotion); if(cues!=null) cues.playDamage(); } }); }
-  int impactEvents=0; for(int p=0;p<4;p++) impactEvents|=(int)snapshot[p*10+4];
+  int impactEvents=0; for(int p=0;p<12;p++) impactEvents|=(int)snapshot[p*10+4];
   if((impactEvents&32768)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playGroundImpact(); });
   if((impactEvents&65536)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playCluck(); });
   walkingScene=!inFortune && (int)snapshot[126]>=3; inOpening=(int)snapshot[126]!=2; inCounter=!inOpening && snapshot[130]>0; inWorld=!inOpening && snapshot[125]==3;
@@ -1082,6 +1092,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // Day 3 G10: "Press Map" renders through the same replace() as
    // "Press Confirm". Touch-only players (no controller assigned) get
    // the WORLD MAP button instead of a controller keycode.
+   // Phase F: "Press Confirm" here stays global on purpose: guide text is untargeted (any player may press). Targeted QTE prompts resolve per-player in cineHud.
    boolean noController=true; for(int id:controllers.assignments.devices) noController&=id<0;
    final String worldContent=worldText(mask).replace("Press Confirm","Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))).replace("Press Map",noController?"Tap WORLD MAP":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Map")));
    genoSceneShown=worldContent.startsWith("GENO'S LESSON");
@@ -1106,7 +1117,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Press X to resume / Circle controllers":"")+"\n").append(openingText()).append('\n');
    String cine=cinematicText(); if(!cine.isEmpty()) text.append(cineHud(cine)).append('\n');
    if(!walkingScene || paused) text.append(snapshot[126]>=3?"Left stick: walk | Confirm: interact":snapshot[126]<1?"Press X or R1 (touch: tap right side): continue | Left stick up/down: choose":"Get to your egg piles! SKIP ARRIVAL is available.");
-   for(int p=0;p<4;p++) if((mask&(1<<p))!=0) text.append(p==0?"\n":" | ").append("P").append(p+1).append(" ").append(playerName(p)).append(controls[p*11+5]>0?" ready":" DISCONNECTED");
+   for(int p=0;p<12;p++) if((mask&(1<<p))!=0) text.append(p%4==0?"\n":" | ").append("P").append(p+1).append(" ").append(playerName(p)).append(controls[p*11+5]>0?" ready":" DISCONNECTED");
    final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
   }
   else if(!inFortune && !inWorld && !inOpening && !inCounter && (hudDirty || ++frames%10==0)) {
@@ -1124,14 +1135,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(!regional && (snapshot[125]==1 || snapshot[125]==2)) text.append("L2 (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
    if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) text.append(reason).append("\n"); }
    if(paused) text.append("Move: left stick | Aim: right stick | R1 throw | Circle dodge | Hold/release R2 charge | Square pickup at piles | L1 guard | Hold L1 + Press X: Antidote | Triangle soy sauces | L2 explore\n");
-   for(int p=0;p<4;p++) if((mask&(1<<p))!=0) {
+   for(int p=0;p<12;p++) if((mask&(1<<p))!=0) {
     text.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*11+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
     if(snapshot[p*10+9]>0) text.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
     text.append('\n');
    }
    if(paused) text.append(progressText(mask));
 
-   boolean down=false; for(int p=0;p<4;p++) if((mask&(1<<p))!=0 && snapshot[p*10+3]<=0) down=true;
+   boolean down=false; for(int p=0;p<12;p++) if((mask&(1<<p))!=0 && snapshot[p*10+3]<=0) down=true;
    if(down) text.append("\nHold X near a downed teammate to revive.");
    final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
   }

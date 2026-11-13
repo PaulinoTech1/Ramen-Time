@@ -15,6 +15,11 @@ public final class HudTextChecks {
   check(HudText.readable("CONVERSATION | Mira #AABBCC [WHISPER] hello").equals("CONVERSATION  ·  Mira hello"),"presentation metadata is hidden, dialogue remains");
   check(HudText.readable("Cross/R1: continue.").startsWith("Press X"),"confirmation instruction uses Press X");
   check(HudText.readable("College of the Holy Cross").equals("College of the Holy Cross"),"button wording does not rename places");
+  check(HudText.partyLine("P5 Noor | HP 40 | Eggs 3"),"party readout is recognized for slot 5");
+  check(HudText.partyLine("P10 Reed | HP 40 | Eggs 3"),"party readout is recognized for slot 10");
+  check(HudText.partyLine("P12 Lou | HP 40 | Eggs 3"),"party readout is recognized for slot 12");
+  check(!HudText.partyLine("P0 June | HP 40 | Eggs 3"),"slot 0 is not a party readout");
+  check(!HudText.partyLine("P13 X | HP 40 | Eggs 3"),"slot 13 is not a party readout");
   System.out.println("HUD text checks="+checks+" PASS");
  }
 }

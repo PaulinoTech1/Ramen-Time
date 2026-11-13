@@ -179,8 +179,8 @@ int main() {
   require(c.offerText(15).find("every item in the game to carry")!=std::string::npos,"the offer names the carry-all reward");
   require(c.offerText(15).find("stage 1")!=std::string::npos,"the offer warns that a wipe restarts at stage 1");
   require(!c.offer(1),"a second offer does not replace the first");
-  require(c.confirm(),"the choice accepts while the offer stands");
-  require(!c.active && !c.confirm(),"accepting again does nothing once the offer is gone");
+  require(c.confirm(0),"the choice accepts while the offer stands");
+  require(!c.active && !c.confirm(0),"accepting again does nothing once the offer is gone");
   require(c.offer(2),"a new offer opens after the first is accepted");
   for(int t=0;t<240;t++) c.stepChoice();
   require(!c.active,"the offer lapses after 240 ticks");
