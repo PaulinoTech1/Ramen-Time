@@ -164,6 +164,17 @@ int main(){
  for(int t=0;t<400 && joiner.cinematicDef;t++)joiner.step(live(3),3);
  require(joiner.cinematicDef==nullptr && joiner.arena.players[0].health==100,"the masher escapes");
  require(joiner.arena.players[1].health==100,"the mid-QTE joiner is not downed without a prompt");
+ // A-M2: a player who joins at tick 88 of the 90-tick mash window
+ // never saw a fair window and must not be downed. P0 is present from
+ // the start and silent (downed); P1's presence bit appears only at
+ // tick 88, leaving 2 ticks for 12 presses under the old refresh.
+ Session lateJoin;armWell(lateJoin,1);
+ lateJoin.step(live(1),1);awaitPrompt(lateJoin,1);
+ for(int t=0;t<88;t++)lateJoin.step(live(1),1);
+ require(lateJoin.cinematic.ticksInPrompt==88,"the deadline runs 88 ticks before the join");
+ for(int t=0;t<400 && lateJoin.cinematicDef;t++)lateJoin.step(live(3),3);
+ require(lateJoin.cinematicDef==nullptr && lateJoin.arena.players[0].health==0,"the silent original player is downed");
+ require(lateJoin.arena.players[1].health==100,"the tick-88 joiner is not downed for a window they never saw");
  // --- Menacing cluck: idle windows only, never telegraphs, execution,
  // or a cinematic freeze. The 65536 bit is sound-only; bit 64 stays
  // the Cluck-attack damage haptic and must never fire here. ---

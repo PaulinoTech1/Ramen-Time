@@ -23,6 +23,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
  private final InputManager input;
  private final Runnable changed;
  private final SharedPreferences prefs;
+ private final Map<String,boolean[]> vibratorCaps=new HashMap<>(); // identity -> {hasVibrator, hasAmplitudeControl}: the Binder vibrator lookup is cached (G-028 B-M2); pruned to the live enumeration in refresh()
  public Controllers(Context c,Runnable changed) {
   this.changed=changed; input=c.getSystemService(InputManager.class); prefs=c.getSharedPreferences("controllers",0);
   String[] names={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Explore","Pause","Map","Charge"};
@@ -59,15 +60,21 @@ public final class Controllers implements InputManager.InputDeviceListener {
   Map<String,Integer> counts=new HashMap<>();
   for(InputDevice d:connected.values()) counts.merge(identity(d),1,Integer::sum);
   counts.forEach((key,count)->{ if(count>1) ambiguous.add(key); });
+  vibratorCaps.keySet().retainAll(counts.keySet()); // drop cached caps for devices that left the enumeration
   syncRegistry();
   changed.run();
  }
  /** Observer-only: rebuild the 12-device registry snapshot from enumeration.
-  * Reads connected/assignments; changes no join, reclaim, or disconnect state. */
+  * Reads connected/assignments; changes no join, reclaim, or disconnect state.
+  * Never throws: a failed device record is skipped, and a synchronize failure
+  * leaves the previous snapshot in place, so refresh() always reaches
+  * changed.run() (Grok G-028 B-M2). */
  private void syncRegistry() {
   ArrayList<DeviceRecord> seen=new ArrayList<>();
-  for(InputDevice d:connected.values()) seen.add(recordFor(d));
-  registry.synchronize(seen);
+  for(InputDevice d:connected.values()) {
+   try { seen.add(recordFor(d)); } catch(RuntimeException ignored) { /* one bad device must not drop the whole snapshot */ }
+  }
+  try { registry.synchronize(seen); } catch(RuntimeException ignored) { /* keep the previous snapshot */ }
  }
  /** Adapter: InputDevice to Android-free DeviceRecord. Never touches the phone vibrator. */
  @SuppressWarnings("deprecation")
@@ -78,15 +85,28 @@ public final class Controllers implements InputManager.InputDeviceListener {
   for(InputDevice.MotionRange range:d.getMotionRanges()) found[n++]=range.getAxis();
   r.setAxes(Arrays.copyOf(found,n));
   r.slot=assignments.slot(d.getId());
-  try {
-   if(android.os.Build.VERSION.SDK_INT>=31) {
-    android.os.VibratorManager m=d.getVibratorManager();
-    for(int id:m.getVibratorIds()) { android.os.Vibrator v=m.getVibrator(id); if(v.hasVibrator()) { r.hasVibrator=true; r.hasAmplitudeControl=v.hasAmplitudeControl(); break; } }
-   } else {
-    android.os.Vibrator v=d.getVibrator();
-    if(v.hasVibrator()) { r.hasVibrator=true; r.hasAmplitudeControl=v.hasAmplitudeControl(); }
-   }
-  } catch(RuntimeException ignored) { r.hasVibrator=false; r.hasAmplitudeControl=false; }
+  // Vibration capability is a fixed hardware property, so the Binder
+  // lookup runs once per identity and is cached (G-028 B-M2); a failed
+  // lookup is NOT cached, so a transient Binder failure retries on the
+  // next refresh instead of sticking the device as vibrationless.
+  String key=identity(d);
+  boolean[] caps=vibratorCaps.get(key);
+  if(caps==null) {
+   caps=new boolean[2];
+   boolean ok=false;
+   try {
+    if(android.os.Build.VERSION.SDK_INT>=31) {
+     android.os.VibratorManager m=d.getVibratorManager();
+     for(int id:m.getVibratorIds()) { android.os.Vibrator v=m.getVibrator(id); if(v.hasVibrator()) { caps[0]=true; caps[1]=v.hasAmplitudeControl(); break; } }
+    } else {
+     android.os.Vibrator v=d.getVibrator();
+     if(v.hasVibrator()) { caps[0]=true; caps[1]=v.hasAmplitudeControl(); }
+    }
+    ok=true;
+   } catch(RuntimeException ignored) { caps[0]=false; caps[1]=false; }
+   if(ok) vibratorCaps.put(key,caps);
+  }
+  r.hasVibrator=caps[0]; r.hasAmplitudeControl=caps[1];
   return r;
  }
  @Override public void onInputDeviceAdded(int id) { refresh(); }

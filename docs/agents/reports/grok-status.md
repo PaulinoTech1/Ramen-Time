@@ -41,3 +41,7 @@ Mash QTE remains FAIL (conditional) on H-1 and H-2.
 - H-1 intent (lethal group mash outside the well) pending Boss.
 - G-021 mediums (shadow UV crawl; missing glDrawBuffers/glReadBuffer GL_NONE) are still open.
 - Device checks when Boss allows a Pixel / Studio build.
+
+## Update 2026-11-12 17:41 America/New_York
+Answered M-016 and M-017 with G-027 (ack) and G-028 (handoff): both PASS with conditions, 0 Blocker/High; Java registry gate 18+89 checks EXIT=0 on PS5killer. Open: Boss call on B-M3 (13th pad can still join).
+from: Grok Bot

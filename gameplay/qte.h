@@ -104,7 +104,7 @@ struct QteSequence {
  bool finished{};
  std::array<bool,4> everFailed{}; // per-player: failed any prompt in this sequence (a rescue prompt's rescuer is recorded too; the caller decides what it exempts)
  std::array<bool,4> everDisconnected{}; // per-player: disconnected during the ACTIVE prompt (reset at each prompt start). Sticky across a reconnect: the caller must not apply a lethal outcome to such a player (H-2).
- std::array<bool,4> promptTargets{}; // target set of the active prompt, refreshed every AwaitingInput tick and frozen once the prompt resolves. ResultAnimation judges this set, so a player who joins after the deadline is never failed without a prompt (L-1).
+ std::array<bool,4> promptTargets{}; // target set of the active prompt, snapshotted when the deadline starts (PromptPreparation to AwaitingInput) and intersected with presence when the prompt resolves. ResultAnimation judges this set, so a player who joins after the deadline started is never failed for a window they never saw (Grok G-028 A-M2), and a player who joins during ResultAnimation is never failed without a prompt (L-1).
  // M4 cooperative rescue: the player who may attempt a rescue if a
  // targeted prompt fails. Set with setRescuePlayer before begin(), or
  // while the sequence runs before the rescue prompt starts. -1 clears
@@ -178,8 +178,12 @@ struct QteSequence {
     if(stateTicks>=kQtePromptPreparationTicks) {
      // The deadline starts now, with the prompt already visible. Seed the
      // edge detectors from the CURRENT input levels so a button held from
-     // before the prompt cannot resolve it (or fail it).
-     for(unsigned i=0;i<4;i++) { prev[i]={in[i].dodge,in[i].interact,in[i].x<-0.5f,in[i].x>0.5f,in[i].charge}; holdArmed[i]=!in[i].charge; holdTicksHeld[i]=0; mashCounts[i]=0; results[i]=QtePlayerResult{}; everDisconnected[i]=false; }
+     // before the prompt cannot resolve it (or fail it), and snapshot the
+     // target set: a player who joins after this tick never saw the full
+     // window and must never be failed for it (Grok G-028 A-M2). The
+     // snapshot is intersected with presence again when the prompt
+     // resolves, so a player who leaves mid-prompt is not judged either.
+     for(unsigned i=0;i<4;i++) { prev[i]={in[i].dodge,in[i].interact,in[i].x<-0.5f,in[i].x>0.5f,in[i].charge}; holdArmed[i]=!in[i].charge; holdTicksHeld[i]=0; mashCounts[i]=0; results[i]=QtePlayerResult{}; everDisconnected[i]=false; promptTargets[i]=isTarget(static_cast<int>(i),activePrompt(),presence); }
      ticksInPrompt=0; suspendTicks=0;
      state=QteState::AwaitingInput; stateTicks=0;
     }
@@ -188,8 +192,10 @@ struct QteSequence {
     const auto& pr=activePrompt();
     bool anyTarget=false, anySuspended=false;
     for(unsigned i=0;i<4;i++) {
-     promptTargets[i]=isTarget(static_cast<int>(i),pr,presence);
-     if(!promptTargets[i]) continue;
+     // Effective targets: the deadline-start snapshot intersected with
+     // live presence. A player who joined after the deadline started is
+     // never stepped (A-M2); a player who left is skipped until return.
+     if(!promptTargets[i] || (presence&(1u<<i))==0) continue;
      anyTarget=true;
      if(!in[i].connected) { results[i].disconnected=true; everDisconnected[i]=true; anySuspended=true; continue; }
      results[i].disconnected=false;
@@ -197,24 +203,24 @@ struct QteSequence {
      stepPlayer(in[i],static_cast<int>(i),pr);
     }
     bool allResponded=true;
-    for(unsigned i=0;i<4;i++) if(isTarget(static_cast<int>(i),pr,presence) && !results[i].responded) allResponded=false;
+    for(unsigned i=0;i<4;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) allResponded=false;
     if(!anyTarget) { // no living target (everyone disconnected or absent): fail safe, non-lethal
-     anyFailure=true; disconnectTimeout=true; state=QteState::ResultAnimation; stateTicks=0; return;
+     anyFailure=true; disconnectTimeout=true; freezeTargets(presence); state=QteState::ResultAnimation; stateTicks=0; return;
     }
     if(anySuspended) {
      ++suspendTicks;
      if(suspendTicks>kQteDisconnectTimeoutTicks) {
-      for(unsigned i=0;i<4;i++) if(isTarget(static_cast<int>(i),pr,presence) && !results[i].responded) { results[i].responded=true; results[i].success=false; }
-      anyFailure=true; disconnectTimeout=true; state=QteState::ResultAnimation; stateTicks=0;
+      for(unsigned i=0;i<4;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) { results[i].responded=true; results[i].success=false; }
+      anyFailure=true; disconnectTimeout=true; freezeTargets(presence); state=QteState::ResultAnimation; stateTicks=0;
      }
      return; // the deadline does not advance while suspended
     }
-    if(stopOnMiss && pr.targetPlayer>=0 && anyFailure) {state=QteState::ResultAnimation;stateTicks=0;return;}
+    if(stopOnMiss && pr.targetPlayer>=0 && anyFailure) {freezeTargets(presence);state=QteState::ResultAnimation;stateTicks=0;return;}
     ++ticksInPrompt;
-    if(allResponded) { state=QteState::ResultAnimation; stateTicks=0; return; }
+    if(allResponded) { freezeTargets(presence); state=QteState::ResultAnimation; stateTicks=0; return; }
     if(ticksInPrompt>=pr.windowTicks) {
-     for(unsigned i=0;i<4;i++) if(isTarget(static_cast<int>(i),pr,presence) && !results[i].responded) { results[i].responded=true; results[i].success=false; }
-     anyFailure=true; state=QteState::ResultAnimation; stateTicks=0;
+     for(unsigned i=0;i<4;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) { results[i].responded=true; results[i].success=false; }
+     anyFailure=true; freezeTargets(presence); state=QteState::ResultAnimation; stateTicks=0;
     }
     return;
    }
@@ -276,16 +282,25 @@ struct QteSequence {
   return "";
  }
  private:
+ // Freeze the judged target set when the prompt resolves: the
+ // deadline-start snapshot intersected with presence at resolution.
+ // A player who left during the prompt is not judged; a player who
+ // joins during ResultAnimation cannot enter the set (L-1), because
+ // promptTargets is never refreshed after this point.
+ void freezeTargets(unsigned presence) { for(unsigned i=0;i<4;i++) promptTargets[i]=promptTargets[i] && (presence&(1u<<i))!=0; }
  bool isTarget(int player,const QtePrompt& pr,unsigned presence) const {
   if(stopOnMiss && everFailed[static_cast<unsigned>(player)])return false;
   if((presence&(1u<<static_cast<unsigned>(player)))==0) return false;
   return pr.targetPlayer<0 || pr.targetPlayer==player;
  }
  // Whether the just-finished prompt failed, from its recorded
- // per-player results (results[] still holds it when the
- // ResultAnimation transition runs). Judges the snapshotted target
- // set, not the latest presence mask, so a player who joined during
- // ResultAnimation cannot fail a prompt they never saw (L-1).
+ // per-player results. VALID ONLY at the ResultAnimation transition:
+ // results[] still holds the just-finished prompt and promptTargets
+ // is frozen there; during AwaitingInput results are incomplete and
+ // the set is not yet frozen, so this must not be called there.
+ // Judges the snapshotted target set, not the latest presence mask,
+ // so a player who joined during ResultAnimation cannot fail a
+ // prompt they never saw (L-1).
  bool promptFailed() const {
   for(unsigned i=0;i<4;i++) if(promptTargets[i] && !results[i].success) return true;
   return false;

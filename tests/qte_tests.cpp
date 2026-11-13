@@ -363,6 +363,32 @@ int main() {
   require(!q.everFailed[0] && q.everFailed[1],"everFailed records exactly the player who failed");
  }
  {
+  // Deadline-start snapshot (Grok G-028 A-M2): a player who joins at
+  // tick 88 of a 90-tick mash window is not a target and is never
+  // failed, even though only 2 ticks remain for 12 presses. The
+  // snapshot is taken when the deadline starts, not refreshed.
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,90,0,false,false,12};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput);
+  require(q.promptTargets[0] && !q.promptTargets[1],"the snapshot holds only the players present when the deadline started");
+  for(int i=0;i<88;i++) q.step(idle(),1);
+  require(q.ticksInPrompt==88,"the deadline runs 88 ticks before the join");
+  auto joinPress=idle(); joinPress[1].dodge=true; q.step(joinPress,3); // tick 89: the joiner presses
+  require(q.mashCount(1)==0,"the joiner's press is never counted: they were never a target");
+  runToFinish(q,3);
+  require(q.promptTargets[0] && !q.promptTargets[1],"the joiner never enters the frozen target set");
+  require(q.everFailed[0] && !q.everFailed[1],"only the original silent player fails; the joiner is not failed");
+ }
+ {
+  // Leaving mid-prompt is not judged: the frozen set intersects the
+  // snapshot with presence at resolution, so a player who left during
+  // the prompt is not failed for it.
+  QteSequence q; QtePrompt p{QteAction::Dodge,-1,60,0,false};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput,3);
+  for(int i=0;i<10;i++) q.step(idle(),3);
+  runToFinish(q,1); // Player 2 leaves at tick 10 and stays gone
+  require(q.everFailed[0] && !q.everFailed[1],"only the player present at resolution fails; the leaver is not judged");
+ }
+ {
   // A press held from before the prompt counts zero, even across the
   // PromptPreparation boundary: edges are seeded at AwaitingInput entry.
   QteSequence q; QtePrompt p{QteAction::Mash,-1,60,0,false,false,2};

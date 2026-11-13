@@ -625,6 +625,93 @@ int main() {
     prevU = u; prevV = v;
    }
   }
+  // Widened pin sweep (Grok G-028 A-M3): the pin property must hold
+  // across the cinematic zoom/tilt range, not only at the default
+  // frame, and on both pan axes (panZ exercises the light-space Y
+  // snap; a pure panX sweep leaves V still). halfHeight carries zoom
+  // (6.4/zoom at aspect 2.22; zoom clamps to [0.5, 2]); tiltY clamps
+  // to [0.5, 1.0], tiltZ to [0.2, 0.8] (camera.h). The default setting
+  // is covered by the block above and skipped in the panX grid.
+  {
+   const float halfHeights[3] = {12.8f, 6.4f, 3.2f};
+   const float tilts[3][2] = {{0.5f, 0.2f}, {0.8f, 0.55f}, {1.0f, 0.8f}};
+   for(float hh : halfHeights) for(auto& tilt : tilts) {
+    if(hh == 6.4f && tilt[0] == 0.8f && tilt[1] == 0.55f) continue; // default frame: covered above
+    float prevU = 0.0f, prevV = 0.0f;
+    for(int step = 0; step <= 40; step++) {
+     CameraFrame frame = gameplayCameraFrame();
+     frame.tiltY = tilt[0]; frame.tiltZ = tilt[1];
+     frame.panX += static_cast<float>(step) * 0.002f;
+     const ShadowFit fit = shadowFit(frame, 2.22f, hh, kShadowMapSize);
+     require(fit.valid, "shadow: zoom/tilt pin fit is valid");
+     const ShadowVec3 ndc = shadowTransformPoint(fit.matrix, ShadowVec3{0.0f, 0.0f, 0.0f});
+     const float u = (ndc.x * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+     const float v = (ndc.y * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+     if(step > 0) {
+      const float du = std::fabs(u - prevU), dv = std::fabs(v - prevV);
+      require((du < 0.001f || du > 0.25f) && (dv < 0.001f || dv > 0.25f), "shadow: zoom/tilt pin moves only in whole-texel steps, never drifts");
+     }
+     prevU = u; prevV = v;
+    }
+   }
+   // PanZ sweep at every setting, including the default frame: the
+   // panX blocks never move V, so only this sweep pins the
+   // light-space Y translation snap.
+   for(float hh : halfHeights) for(auto& tilt : tilts) {
+    float prevU = 0.0f, prevV = 0.0f;
+    for(int step = 0; step <= 40; step++) {
+     CameraFrame frame = gameplayCameraFrame();
+     frame.tiltY = tilt[0]; frame.tiltZ = tilt[1];
+     frame.panZ += static_cast<float>(step) * 0.002f;
+     const ShadowFit fit = shadowFit(frame, 2.22f, hh, kShadowMapSize);
+     require(fit.valid, "shadow: panZ pin fit is valid");
+     const ShadowVec3 ndc = shadowTransformPoint(fit.matrix, ShadowVec3{0.0f, 0.0f, 0.0f});
+     const float u = (ndc.x * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+     const float v = (ndc.y * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+     if(step > 0) {
+      const float du = std::fabs(u - prevU), dv = std::fabs(v - prevV);
+      require((du < 0.001f || du > 0.25f) && (dv < 0.001f || dv > 0.25f), "shadow: panZ pin moves only in whole-texel steps, never drifts");
+     }
+     prevU = u; prevV = v;
+    }
+   }
+  }
+  // Rescale smoothness (Grok G-028 A-M3): cinematic zoom and tilt
+  // change the texel size every tick, so a fixed point's UV legitimately
+  // moves as the frustum rescales; what must NOT happen is erratic
+  // snap-induced jumping. Per-step movement stays under 4 texels
+  // (observed maxima 2.65 zoom / 2.23 tilt over five probe points).
+  // Monotonicity is deliberately NOT asserted: off-center points
+  // legitimately reverse as the fitted box recenters under rescale.
+  {
+   const ShadowVec3 points[2] = {{0.0f, 0.0f, 0.0f}, {3.0f, 0.0f, 2.0f}};
+   for(const auto& point : points) {
+    float prevU = 0.0f, prevV = 0.0f;
+    for(int step = 0; step <= 64; step++) {
+     const float hh = 6.4f - static_cast<float>(step) * (3.2f / 64.0f); // zoom 1.0 to 2.0
+     const ShadowFit fit = shadowFit(gameplayCameraFrame(), 2.22f, hh, kShadowMapSize);
+     require(fit.valid, "shadow: zoom sweep fit is valid");
+     const ShadowVec3 ndc = shadowTransformPoint(fit.matrix, point);
+     const float u = (ndc.x * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+     const float v = (ndc.y * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+     if(step > 0) require(std::fabs(u - prevU) < 4.0f && std::fabs(v - prevV) < 4.0f, "shadow: zoom rescale moves the UV smoothly, never jumps");
+     prevU = u; prevV = v;
+    }
+    prevU = 0.0f; prevV = 0.0f;
+    for(int step = 0; step <= 64; step++) {
+     CameraFrame frame = gameplayCameraFrame();
+     const float f = static_cast<float>(step) / 64.0f;
+     frame.tiltZ = 0.55f - 0.35f * f; frame.tiltY = 0.8f - 0.3f * f;
+     const ShadowFit fit = shadowFit(frame, 2.22f, 6.4f, kShadowMapSize);
+     require(fit.valid, "shadow: tilt sweep fit is valid");
+     const ShadowVec3 ndc = shadowTransformPoint(fit.matrix, point);
+     const float u = (ndc.x * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+     const float v = (ndc.y * 0.5f + 0.5f) * static_cast<float>(kShadowMapSize);
+     if(step > 0) require(std::fabs(u - prevU) < 4.0f && std::fabs(v - prevV) < 4.0f, "shadow: tilt rescale moves the UV smoothly, never jumps");
+     prevU = u; prevV = v;
+    }
+   }
+  }
   // Cinematic extremes stay finite; invalid inputs are rejected.
   {
    CameraFrame cine = gameplayCameraFrame();

@@ -103,7 +103,7 @@ immediately previous attack, and every impact has a visible telegraph.
 - No device measurement: no APK build, no Pixel playtest, no FPS or frame
   time data. All performance claims are host-side (fixed-size arrays, no
   allocation in combat loops; profile bench not re-run for this change).
-- The transition ring damage (25) can hit a player who is mid-revive or
+- The transition ring damage (30) can hit a player who is mid-revive or
   stunned at the burst; the ring is telegraphed for 90 ticks, but a stunned
   player cannot leave it. That is a fairness edge worth a human look.
 - Poison remains lethal with no solo cure by design (win before the DoT
