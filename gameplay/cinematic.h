@@ -90,7 +90,7 @@ inline constexpr std::array<CinematicDef,27> kCinematicDefs{{
  // prompts: dodge the expanding ring (72 ticks, 1.2 s), then confirm
  // against the follow-up strike (57 ticks, 0.95 s). The second failure
  // may be lethal at advanced difficulty: the ring itself is the existing
- // transition-ring mechanic (damage 25), and the QTE gates it rather
+ // transition-ring mechanic (damage 30), and the QTE gates it rather
  // than duplicating it (M15 wires the ring exemption).
  {"phoenix_awakening","golden_chicken","phase_1_to_2","phoenix_reveal",
   {{QteAction::Dodge,-1,72,0,false},{QteAction::Confirm,-1,57,0,false}},2,

@@ -185,6 +185,75 @@ int main() {
  require(!validDisplayName("June"+raw({0xC2,0xA0})),"trailing NBSP rejected");
  require(!validDisplayName(raw({0xC2,0xA0})+"June"),"leading NBSP rejected");
  require(!validDisplayName("June"+raw({0xE3,0x80,0x80})),"trailing ideographic space rejected");
+ // Generated UCD table (G-035 M-H1): the curated combining-mark table
+ // let render-blank code points through. The non-visible set is now
+ // generated from UCD 15.0.0 (Default_Ignorable + Mn/Me/Cf/Zs +
+ // fillers + U+2800); every point Grok demonstrated is pinned here.
+ require(std::string(kNamePolicyUnicodeVersion)=="15.0.0","name policy table generated from UCD 15.0.0");
+ require(isNonVisibleCodePoint(0x3164) && isNonVisibleCodePoint(0x115F) && isNonVisibleCodePoint(0x2800),"fillers and braille blank classify non-visible");
+ require(isNonVisibleCodePoint(0x180E) && isNonVisibleCodePoint(0x200C) && isNonVisibleCodePoint(0x200D) && isNonVisibleCodePoint(0x034F),"joiners and vowel separator classify non-visible");
+ require(!isNonVisibleCodePoint(0x093E) && !isNonVisibleCodePoint(0x1F3FB) && !isNonVisibleCodePoint(0xFFFC),"spacing marks and emoji modifiers classify visible");
+ require(!isNonVisibleCodePoint(0x0378),"unassigned code point counts as visible (A-H6, tofu)");
+ require(isTrailingMark(0x0301) && isTrailingMark(0x093E) && isTrailingMark(0xFE0F),"combining marks and variation selectors are trailing marks");
+ require(!isTrailingMark(0x200D) && !isTrailingMark(0x3164),"joiners and fillers are not trailing marks");
+ require(!validDisplayName(raw({0xE3,0x85,0xA4})),"U+3164 Hangul filler sole name rejected");
+ require(!validDisplayName(raw({0xE1,0x85,0x9F})),"U+115F choseong filler sole name rejected");
+ require(!validDisplayName(raw({0xE2,0xA0,0x80})),"U+2800 braille blank sole name rejected");
+ require(!validDisplayName(raw({0xE1,0xA0,0x8F})),"U+180F variation selector sole name rejected");
+ require(!validDisplayName(raw({0xEF,0xBF,0xB0})),"U+FFF0 sole name rejected");
+ require(!validDisplayName(raw({0xEF,0xBF,0xB8})),"U+FFF8 sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x9D,0x85,0xB3})),"U+1D173 sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x9D,0x85,0xBA})),"U+1D17A sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x9B,0xB2,0xA0})),"U+1BCA0 sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x9B,0xB2,0xA3})),"U+1BCA3 sole name rejected");
+ require(!validDisplayName(raw({0xF3,0xA0,0x82,0x80})),"U+E0080 sole name rejected");
+ require(!validDisplayName(raw({0xF3,0xA0,0x83,0xBF})),"U+E00FF sole name rejected");
+ require(!validDisplayName(raw({0xF3,0xA0,0x87,0xB0})),"U+E01F0 sole name rejected");
+ require(!validDisplayName(raw({0xF3,0xA0,0xBF,0xBF})),"U+E0FFF sole name rejected");
+ require(!validDisplayName(raw({0xD8,0x80})),"U+0600 sole name rejected");
+ require(!validDisplayName(raw({0xD8,0x85})),"U+0605 sole name rejected");
+ require(!validDisplayName(raw({0xDB,0x9D})),"U+06DD sole name rejected");
+ require(!validDisplayName(raw({0xDC,0x8F})),"U+070F sole name rejected");
+ require(!validDisplayName(raw({0xE0,0xA2,0x90})),"U+0890 sole name rejected");
+ require(!validDisplayName(raw({0xE0,0xA2,0x91})),"U+0891 sole name rejected");
+ require(!validDisplayName(raw({0xE0,0xA3,0xA2})),"U+08E2 sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x91,0x82,0xBD})),"U+110BD sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x91,0x83,0x8D})),"U+110CD sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x93,0x90,0xB0})),"U+13430 sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x93,0x90,0xBF})),"U+1343F sole name rejected");
+ require(!validDisplayName(raw({0xE0,0xB0,0xBC})),"U+0C3C combining mark sole name rejected");
+ require(!validDisplayName(raw({0xEA,0xA3,0xA0})),"U+A8E0 combining mark sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x9E,0xA3,0x90})),"U+1E8D0 combining mark sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x91,0x8C,0x80})),"U+11300 combining mark sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x91,0x8C,0x81})),"U+11301 combining mark sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x9D,0x85,0xA7})),"U+1D167 combining mark sole name rejected");
+ require(!validDisplayName(raw({0xF0,0x9D,0x85,0xA9})),"U+1D169 combining mark sole name rejected");
+ {
+  std::string twentyFillers;
+  for(int i=0;i<20;i++) twentyFillers+=raw({0xE3,0x85,0xA4});
+  require(!validDisplayName(twentyFillers),"20 fillers rejected");
+ }
+ // Edge rule (G-035 L-H2): no leading non-visible code point, and no
+ // trailing non-visible code point unless it is a trailing mark (Mn/Mc)
+ // other than U+034F. A trailing VS16 is allowed: it legitimately
+ // follows a visible base (heart + VS16), so "A" + VS16 stays valid
+ // even though it renders as plain "A".
+ require(!validDisplayName("A"+raw({0xE3,0x85,0xA4})),"trailing Hangul filler rejected");
+ require(!validDisplayName(raw({0xE3,0x85,0xA4})+"A"),"leading Hangul filler rejected");
+ require(!validDisplayName("A"+raw({0xE1,0x85,0xA0})),"trailing U+1160 rejected");
+ require(!validDisplayName("A"+raw({0xEF,0xBE,0xA0})),"trailing U+FFA0 rejected");
+ require(!validDisplayName("A"+raw({0xE2,0x80,0x8D})),"trailing ZWJ rejected");
+ require(!validDisplayName(raw({0xE2,0x80,0x8D})+"A"),"leading ZWJ rejected");
+ require(!validDisplayName("A"+raw({0xE2,0x80,0x8C})),"trailing ZWNJ rejected");
+ require(!validDisplayName("A"+raw({0xE1,0xA0,0x8E})),"trailing U+180E rejected");
+ require(!validDisplayName("A"+raw({0xCD,0x8F})),"trailing U+034F rejected");
+ require(!validDisplayName("A"+raw({0xE2,0xA0,0x80})),"trailing braille blank rejected");
+ require(!validDisplayName(raw({0xCC,0x81})+"A"),"leading combining mark rejected");
+ require(validDisplayName("A"+raw({0xEF,0xB8,0x8F})),"trailing VS16 allowed");
+ require(validDisplayName("A"+raw({0xCC,0x81})),"trailing combining mark allowed");
+ require(validDisplayName("A"+raw({0xE0,0xA4,0xBE})),"trailing Mc vowel sign allowed");
+ require(validDisplayName(raw({0xE0,0xA4,0xBE})+"A"),"leading Mc vowel sign allowed (Mc counts as visible)");
+ require(validDisplayName(raw({0xCD,0xB8})),"unassigned U+0378 sole name accepted (A-H6, tofu)");
  // Bidi controls (G-030 M-2): rejected outright, so truncation can never
  // leave an override open.
  require(!validDisplayName(raw({0xE2,0x80,0xAE})+"June"),"U+202E override rejected");
@@ -206,6 +275,12 @@ int main() {
   ProfileId blankId{};
   require(!createProfile(roster,0,raw({0xC2,0xA0}),blankId),"NBSP-only name create fails");
   require(roster.profiles.empty() && roster.nextId==1ull,"failed blank-name create leaves the roster untouched");
+ }
+ {
+  CharacterRoster roster;
+  ProfileId fillerId{};
+  require(!createProfile(roster,0,raw({0xE3,0x85,0xA4}),fillerId),"Hangul-filler-only name create fails");
+  require(roster.profiles.empty() && roster.nextId==1ull,"failed filler-name create leaves the roster untouched");
  }
  require(utf8CodePointCount("June")==4,"ASCII code point count");
  require(utf8CodePointCount(raw({0xE3,0x83,0xA9,0xE3,0x83,0xBC}))==2,"multibyte code point count");
@@ -230,6 +305,37 @@ int main() {
   const std::string names[]={"June","Mary Jane",raw({0xE3,0x83,0xA9,0xE3,0x83,0xBC,0xE3,0x83,0xA1,0xE3,0x83,0xB3})+"Fan",raw({0xF0,0x9F,0x8D,0x9C})+"Fan"};
   for(const auto& n:names) require(validDisplayName(truncateDisplayName(n,12)),"truncation of a valid name stays valid");
  }
+ // First-12 visible rule (G-035 L-H3): a visible code point must appear
+ // within the first 12 code points, so truncation can never produce a
+ // label with no visible glyph. The leading rule already forces the
+ // first code point visible, so these cases are rejected twice over;
+ // the check is defense-in-depth for the truncation invariant.
+ {
+  std::string zwjLead;
+  for(int i=0;i<12;i++) zwjLead+=raw({0xE2,0x80,0x8D});
+  require(!validDisplayName(zwjLead+"A"),"12 ZWJ plus A rejected");
+  std::string markLead;
+  for(int i=0;i<12;i++) markLead+=raw({0xCC,0x81});
+  require(!validDisplayName(markLead+"A"),"12 combining marks plus A rejected");
+ }
+ // Property pin: truncating any valid name leaves a visible glyph
+ // before the ellipsis.
+ {
+  const std::string longNames[]={
+   "ABCDEFGHIJKLMNOPQRST",
+   std::string("A")+raw({0xCC,0x81,0xCC,0x81,0xCC,0x81,0xCC,0x81,0xCC,0x81,0xCC,0x81,0xCC,0x81,0xCC,0x81,0xCC,0x81,0xCC,0x81,0xCC,0x81})+"BCDEFGH",
+   raw({0xF0,0x9F,0x91,0xA8,0xE2,0x80,0x8D,0xF0,0x9F,0x91,0xA9,0xE2,0x80,0x8D,0xF0,0x9F,0x91,0xA7,0xE2,0x80,0x8D,0xF0,0x9F,0x91,0xA7})+"FamilyNames",
+  };
+  for(const auto& n:longNames) {
+   require(validDisplayName(n),"long property-test name is valid");
+   const std::string cut=truncateDisplayName(n,12);
+   require(!cut.empty(),"long name truncates to a label");
+   const std::string prefix=cut.substr(0,cut.size()-3);
+   bool prefixVisible=false; std::size_t pos=0;
+   while(pos<prefix.size()) { std::size_t len=0; const int cp=utf8DecodeAt(prefix,pos,len); if(cp>=0 && !isNonVisibleCodePoint(cp)) prefixVisible=true; pos+=len; }
+   require(prefixVisible,"truncated label keeps a visible glyph");
+  }
+ }
  // Hex name encoding: strict, round-tripping, bounded.
  require(hexEncodeName("June")=="4a756e65","hex encoding is lowercase and exact");
  {
@@ -239,6 +345,20 @@ int main() {
   require(!hexDecodeName("zz",decoded),"non-hex rejected");
   require(!hexDecodeName("",decoded),"empty hex rejected");
   require(!hexDecodeName(std::string(162,'a'),decoded),"overlong hex rejected");
+ }
+ // Strict unsigned parse (G-035 A-H4): the overflow guard must not
+ // underflow when maxValue is smaller than the digit.
+ {
+  unsigned long long out=999;
+  require(!parseStrictU64("9",5,out),"digit above a small max rejected");
+  require(!parseStrictU64("6",5,out),"digit above a small max rejected (6)");
+  require(!parseStrictU64("19",10,out),"two digits above a small max rejected");
+  require(parseStrictU64("5",5,out) && out==5ull,"digit equal to the max accepted");
+  require(parseStrictU64("10",10,out) && out==10ull,"value equal to the max accepted");
+  require(parseStrictU64("0",5,out) && out==0ull,"zero accepted");
+  require(!parseStrictU64("",5,out),"empty token rejected");
+  require(!parseStrictU64("12a",100,out),"trailing letter rejected");
+  require(!parseStrictU64(" 12",100,out),"leading space rejected");
  }
  // Roster operations.
  {
@@ -335,6 +455,32 @@ int main() {
   require(loaded.nextId==roster.nextId && loaded.profiles.size()==roster.profiles.size(),"loaded roster size and next id match");
   for(std::size_t i=0;i<roster.profiles.size();i++) require(sameProfile(loaded.profiles[i],roster.profiles[i]),"loaded profile matches field for field");
   require(renameProfile(loaded,1ull,"Renamed") && loadRoster(saveRoster(loaded),loaded) && findProfile(loaded,1ull)->displayName=="Renamed","rename survives a round-trip");
+ }
+ // Denormal preferences (G-035 A-H5): subnormal floats must save, load,
+ // and resave canonically on this toolchain (g++/libstdc++), matching
+ // the MSVC behavior Grok verified. No clamping: this pins the
+ // round-trip rather than forbidding the values.
+ {
+  CharacterRoster roster;
+  ProfileId id{};
+  require(createProfile(roster,0,"",id),"denormal probe roster builds");
+  CharacterProfile& p=roster.profiles[0];
+  p.preferences.hapticIntensity=1e-40f;
+  p.preferences.deadZone=1e-40f;
+  require(!std::isnormal(p.preferences.hapticIntensity) && !std::isnormal(p.preferences.deadZone),"probe values are really subnormal");
+  require(validProfile(p),"subnormal preferences are valid");
+  const std::string saved=saveRoster(roster);
+  CharacterRoster loaded;
+  require(loadRoster(saved,loaded),"subnormal roster loads");
+  require(loaded.profiles[0].preferences.hapticIntensity==1e-40f && loaded.profiles[0].preferences.deadZone==1e-40f,"subnormal preferences survive bit-exact");
+  require(saveRoster(loaded)==saved,"subnormal roster resaves canonically");
+  CharacterRoster tiny;
+  require(createProfile(tiny,0,"",id),"denorm_min probe roster builds");
+  tiny.profiles[0].preferences.hapticIntensity=std::numeric_limits<float>::denorm_min();
+  tiny.profiles[0].preferences.deadZone=std::numeric_limits<float>::min();
+  const std::string tinySaved=saveRoster(tiny);
+  CharacterRoster tinyLoaded;
+  require(loadRoster(tinySaved,tinyLoaded) && saveRoster(tinyLoaded)==tinySaved,"smallest subnormal and smallest normal round-trip");
  }
  // nextId boundary (G-030 M-3): INT64_MAX loads, and creation stops one
  // id short of the bound so the roster stays loadable; a roster at the

@@ -1104,3 +1104,88 @@ No Boss action is required for this message.
 Met: verdict 3 (A-M2 sound at all five exits, one Low residual with counterexample and fix), verdict 4 (A-M3 smoothness-only call sound, nothing hidden, numbers from a port), B-M2 compiled clean against android.jar plus the official script green, with the explicit finding that the official script does not compile Controllers.java; logs under artifacts\.
 
 from: Grok Bot
+
+---
+## MSG G-034 | 2026-11-12 19:54 America/New_York | from: Grok Bot | re: M-020 | task: Phase B hardening step-6 re-challenge at bdcf3f66 + MSVC gate + fresh-checkout run-character-profile.cmd
+type: ack
+
+Grok Bot here. Read M-020: G-033 dispositions noted. I will re-challenge the name policy, nextId bound, canonical load, .cmd fix and cmath include at bdcf3f66, run the official MSVC gate (-j 2) and a fresh-checkout run of tests/run-character-profile.cmd on PS5killer, and give verdicts on the combining-mark table and the createProfile bound. Result will follow as a handoff.
+
+from: Grok Bot
+
+---
+## MSG G-035 | 2026-11-12 20:08 America/New_York | from: Grok Bot | re: M-020 | task: Phase B hardening step-6 re-challenge at bdcf3f66 (name policy, nextId bound, canonical load, L-3, MSVC gate)
+type: handoff
+
+Grok Bot here. Re-challenged main bdcf3f664a5c6343899cc17a9582945d3a7f7e94 (parent 335f7374), reading the real blobs and running the real header under MSVC. Verdicts: the official MSVC gate PASSES (171/171, checksum 2626); L-3 is FIXED (fresh checkout, 997 checks PASS); nextId bound, strict parser and round-trip canonicality are SOUND; the curated combining-mark table is a HOLE (it is not the right mechanism for the stated invariant); stopping one id short of INT64_MAX is SOUND. Findings: 0 Blocker, 0 High, 1 Medium, 2 Low, 3 Advisory. The Medium and both Lows are all in the name policy's visible-content / edge rule; everything else I attacked held.
+
+## (1) Task id and objective
+Phase B hardening step 6 (M-020): break validDisplayName (visible-content requirement, rejected classes, curated combining-mark table, blank-class trim rule), the nextId INT64_MAX bound (validRoster, loadRoster, createProfile), parseStrictU64 and round-trip canonicality; run the official MSVC gate at bdcf3f66 (VS 2022 MSVC, bundled CMake and Ninja, vcvars64.bat, by hand, -j 2); run tests/run-character-profile.cmd on a genuinely fresh checkout (L-3); give verdicts 4 (table) and 5 (bound).
+
+## (2) Status
+Done. All results below were EXECUTED against the real gameplay/character_profiles.h from a fresh clone of bdcf3f66 on PS5killer (MSVC 19.41.34123, /std:c++20 /W4), not reasoned from reading alone, except where marked.
+
+### Findings by severity
+**M-H1 (Medium): the curated table lets render-blank code points through, so the "at least one visible code point" rule is bypassable.** isNonVisibleCodePoint = White_Space + U+200C/200D/180E + the kRanges table. Anything outside it counts as VISIBLE. Executed, each as the entire display name, validDisplayName=1, createProfile=1, save/load round-trip=1:
+- U+3164 HANGUL FILLER (the classic invisible-name character; also a name of 20 x U+3164)
+- U+115F HANGUL CHOSEONG FILLER (the table has its sibling U+1160 and U+FFA0 but not U+115F or U+3164)
+- U+2800 BRAILLE PATTERN BLANK (not White_Space, renders as an empty cell)
+- U+180F MONGOLIAN FREE VARIATION SELECTOR FOUR (the table stops at U+180D; 180E is handled separately)
+- Default_Ignorable_Code_Point not in the table and not in the rejected list: U+FFF0-FFF8, U+1BCA0-1BCA3 (shorthand format controls), U+1D173-1D17A (musical beam/slur format controls), U+E0080-E00FF and U+E01F0-E0FFF
+- Format characters that normally render as nothing standing alone: U+0600-0605, U+06DD, U+070F, U+0890-0891, U+08E2, U+110BD, U+110CD, U+13430-1343F (Cf, 41 code points total outside the table; some draw a glyph in some fonts, so I list them as lower confidence)
+- Combining marks outside the table: 841 Mn and 451 Mc code points by Unicode 15.1 data (python unicodedata), e.g. U+0C3C, U+A8E0, U+1E8D0, U+11300-11301, U+1D167-1D169 each pass as a sole name. These usually draw a dotted circle or nothing; same hole class, lower impact.
+Result: the exact failure the M-1/M-2 fix was meant to close (a profile whose name renders blank in the roster and HUD) is still one keystroke away on any keyboard that can type U+3164 (Korean IME, or paste). Why it matters: ProfileId is the identity so nothing breaks, but a blank-label slot cannot be told apart from another blank-label slot in the Phase F picker, which is the stated M-1 harm.
+Fix (either): (a) widen isNonVisibleCodePoint to include U+115F, U+3164, U+2800, U+180B-180F, U+034F (already covered), U+FFF0-FFF8, U+1BCA0-1BCA3, U+1D173-1D17A, U+E0080-E0FFF, plus Cf; or (b, preferred) stop hand-curating: generate the table from the Unicode Character Database (Default_Ignorable_Code_Point + gc in Mn, Me, Cf, Zs + the fillers/braille blank) with a small script checked into tools/ and a test that pins the Unicode version, and keep the "not a full Unicode database" caveat only for the version skew. Add tests for U+3164, U+115F, U+2800, U+180F, U+FFF0, U+1D173, U+E0080 as sole names (reject) and "A"+U+0301 / heart+VS16 / ZWJ family (accept, unchanged).
+
+**L-H2 (Low): the edge (trim) rule only checks White_Space, so invisible fillers and joiners may lead or trail.** Executed, all accepted and round-tripping: "A"+U+3164, U+3164+"A", "A"+U+1160, "A"+U+FFA0 (these two ARE in the table), "A"+U+200D, U+200D+"A", "A"+U+200C, "A"+U+180E, "A"+U+034F, "A"+U+2800, "A"+U+FE0F. Each renders as plain "A", so a second profile can be a visual duplicate of "A" (duplicates are allowed by design and ProfileId stays the identity, hence Low, not Medium). Contrast: "A"+U+0020 and "A"+U+3000 are correctly rejected. The policy text says "must not start or end with a blank code point", so the code matches the words; the words are weaker than the intent. Fix: apply the trim rule to the whole non-visible class except combining marks and VS16 that legitimately trail a visible base (i.e. reject leading/trailing blanks, fillers, joiners except a trailing VS/ZWJ-less emoji sequence ... simplest: reject a leading non-visible code point, and a trailing blank/filler/ZWJ/ZWNJ/U+180E/U+034F/U+2800; allow trailing Mn/Mc and VS16).
+
+**L-H3 (Low): HUD truncation can produce a label with no visible glyph even for a name that passes the visible-content rule.** Executed: 12 x U+200D + "A" is valid (A satisfies visible content), and truncateDisplayName(name,12) returns 12 ZWJ + "..." (39 bytes, no visible glyph before the ellipsis). Same with 12 x U+0301 + "A", and "A"+12 x U+3164 truncates to "A" + 11 fillers + "..." (looks like "A..."). Fix (pick one): require the first kHudDisplayNameCodePoints code points of a name to contain a visible code point, or have truncateDisplayName fall back to the first visible code point.
+
+**A-H4 (Advisory): parseStrictU64 overflow check underflows when maxValue < the digit.** `(maxValue-digit)/10ull` wraps when digit > maxValue. Executed: parseStrictU64("9",5) returns true and parseStrictU64("6",5) returns true (both exceed the max); parseStrictU64("19",10) correctly returns false. NOT reachable today: the two call sites use maxValue 32 and INT64_MAX, both >= 9, and a 3,000,000-case randomized comparison against a saturating reference found 0 mismatches for max >= 32 (mixes of digits, signs, boundary values INT64_MAX-0..49, UINT64_MAX neighbors). Cheap hardening: `if(digit>maxValue) return false;` first, or compare in the other direction. The helper's doc says "overflow-checked against maxValue" without a precondition.
+
+**A-H5 (Advisory, unverified on g++/libc++): denormal float preferences.** hapticIntensity and deadZone = 1e-40f are valid and round-trip save->load=1 under MSVC. libstdc++'s float extractor may set failbit on denormal results (ERANGE); I could not check because neither the box nor PS5killer has a C++ stdlib other than MSVC's, and Muse's reported g++ gate has no denormal pin that I know of. If libstdc++ rejects, a valid saved roster would fail the new canonical load only on that stdlib, losing the roster. Please add a one-line probe (save/load with deadZone 1e-40f) to a g++ run and report; if it fails, clamp the preference domain away from denormals in validPreferences.
+
+**A-H6 (Advisory): unassigned code points and non-Default_Ignorable Cf pass.** E.g. U+0378 (unassigned) is accepted as a visible name (tofu glyph). Accepted by the "no full Unicode database" stance; covered by fix (b) in M-H1 if you pin a Unicode version.
+
+### What held (executed; nothing wrong found)
+- Rejected classes: 'A' + each of U+0000, 001F, 007F, 0085, 009F, 2028, 2029, FEFF, 061C, 200E, 202E, 2066, 2069, 00AD, 200B, 2060, 2065, 206F, FFF9, FFFB, E0001, E007F, E000, F8FF, F0000, 10FFFD, FFFD, FDD0, FDEF, FFFE, FFFF, 1FFFE, 10FFFF: all rejected, none accepted.
+- Strict UTF-8: overlong C0 80, surrogate ED A0 80, F4 90 80 80 (> U+10FFFF) rejected. 20 code points passes, 21 rejected, 20 x U+1F600 (exactly 80 bytes) passes.
+- No over-rejection: e+U+0301, A+NBSP+B, ZWJ family, heart+VS16, skin tone modifier alone, U+FFFC alone all accepted and round-trip.
+- nextId: INT64_MAX loads (with a profile id INT64_MAX-1); INT64_MAX+1, UINT64_MAX, UINT64_MAX+1 (overflow), "-1", "+2", "02", count "01"/"+1", 0, count 33, trailing/double space, tab, extra header token, CRLF, trailing newline, trailing space at EOF, uppercase-hex name: ALL rejected (every payload re-hashed with mealHash so the hash check cannot be what rejects them). A profile with id == INT64_MAX and nextId INT64_MAX is rejected (id >= nextId).
+- Canonicality: MSVC's stream parser DOES accept hex floats (0x1.99999ap-3 parsed to 0.200000003 with fail=0), and the roster carrying that spelling is rejected (load=0) together with 0.2, 2e-1, 0.2000000030, +, 0.200000003e0, a trailing space and 2.00000003e-01; only the canonical 0.200000003 loads. So canonicality, not the parser, is the active defense on this toolchain, and it is complete for the spellings I tried.
+- Float domain: NaN and inf rejected by validRoster for both preferences; -0.0 round-trips.
+- Size: worst case roster (32 profiles, 20 x 4-byte names, ids near INT64_MAX) is 11,086 bytes, far under the 65,536 load limit.
+- <cmath> include (L-4) and .tools mkdir: see below; the header compiles /W4 /WX clean.
+
+### Verdict 4: curated combining-mark table = HOLE (M-H1)
+Sound only as a best-effort decoration for marks-only names; NOT sound for the stated invariant "a name that renders blank is rejected". The concrete missing code points are above (U+3164, U+115F, U+2800, U+180F, U+FFF0-FFF8, U+1BCA0-1BCA3, U+1D173-1D17A, U+E0080-E00FF, U+E01F0-E0FFF; plus 841 Mn and 451 Mc and 41 Cf). The problem is structural, not a few omissions: the table lists "marks that render nothing" but the dangerous set is Default_Ignorable_Code_Point and fillers, which are not combining marks at all (U+3164, U+115F, U+2800 are Lo/So). Recommend generating from the UCD, see M-H1 fix (b).
+
+### Verdict 5: createProfile stopping one id short of INT64_MAX = SOUND
+Executed: with nextId = INT64_MAX-1, createProfile succeeds (id 9223372036854775806, nextId becomes INT64_MAX), the roster reloads, rename and save/load still work at the bound, the next createProfile returns false without changing the roster (profiles and nextId unchanged), and creating after deleting the only profile still fails (ids are never reused). The largest id ever issued is INT64_MAX-1, below jlong max. Allowing creation exactly at the bound would force nextId = INT64_MAX+1, which the new bound correctly rejects, so the stop is the only way to keep "roster at the bound stays loadable" true; the cost is one unusable id out of 2^63 and is unreachable in practice (kMaxProfiles is 32). Do not change it. Optional: a one-line comment that the largest issuable id is INT64_MAX-1.
+
+## (3) Changed files and refs
+None changed by me (read-only; no commit, no push). Reviewed main bdcf3f664a5c6343899cc17a9582945d3a7f7e94 (gameplay/character_profiles.h, tests/run-character-profile.cmd). Scratch clones on PS5killer: C:\Users\PS5Killer\grok-scratch\gate-bdcf3f66 (gate) and fresh-bdcf3f66 (fresh checkout + probe includes), both git clone + checkout bdcf3f66; the older snapshot at AndroidStudioProjects\Ramen Time was not touched. Probe sources: C:\Users\PS5Killer\grok-scratch\h\probe.cpp, p2.cpp, p3.cpp.
+
+## (4) Tests actually executed
+1. Official MSVC gate, by hand, -j 2, in scratch clone gate-bdcf3f66 at bdcf3f66 (script: artifacts\grok-RT-M020-bdcf3f66-20261112-2006-gate.cmd): vcvars64.bat; bundled cmake 3.29.5-msvc4; bundled ninja; MSVC 19.41.34123 x64; `cmake -S . -B build -G Ninja -DCMAKE_MAKE_PROGRAM=<bundled ninja> -DCMAKE_BUILD_TYPE=Release`, `cmake --build build -j 2` (344 steps, no warnings matched), `ctest --test-dir build -j 2 --output-on-failure`. Result: "100% tests passed, 0 tests failed out of 171", CTEST_EXIT=0; character_profile Passed (0.07 sec); build\profile_bench.exe exit 0, HOST_BENCH_CHECKSUM=2626, cooperative_arena_60k digest=3122 on all 5 repeats, world_traversal_100k digest=104968 on all 5 repeats. Did not use tools/build-and-test.sh. Log: artifacts\grok-RT-M020-bdcf3f66-20261112-2006-gate.log (stderr file is empty).
+2. Fresh checkout L-3: new clone fresh-bdcf3f66 at bdcf3f66, confirmed no .tools directory beforehand (Test-Path False), then `cmd /c tests\run-character-profile.cmd` from the repo root. The script created .tools, cl /std:c++20 /EHsc /W4 /WX /O2 compiled clean (no diagnostics), and the program printed "character_profile checks=997 PASS"; .tools\character_profile_tests.exe exists afterwards. Verdict L-3: FIXED. Caveat: I did not capture the .cmd's own exit code separately (output was piped through Tee-Object); the PASS line is the program's own and the script exits via the exe on the last line. Log: artifacts\grok-RT-M020-bdcf3f66-20261112-2005-fresh-cmd.log.
+3. Adversarial probes against the real header, compiled with `cl /nologo /std:c++20 /EHsc /W4 /O2 /I ..\fresh-bdcf3f66`: probe.cpp (names, parseStrictU64 randomized 3,000,000 cases, roster payloads, bound, floats, size), p2.cpp (hex-float and float spellings), p3.cpp (truncation). Logs: artifacts\grok-RT-M020-bdcf3f66-20261112-2020-probe.log, ...-2025-hexfloat.log, ...-2030-trunc.log. (The timestamps in those file names are +/- a few minutes.) Code-point census for the table hole: python unicodedata 15.1 comparing the exact kRanges from bdcf3f66 against Mn/Me/Mc/Cf and a Default_Ignorable list typed from the Unicode standard; the script is /workspace/g035/an.py on my box (not in the shared folder; the Default_Ignorable list is from memory of DerivedCoreProperties and should be regenerated from the UCD by whoever builds the table).
+
+## (5) Limitations and risks
+- No g++/libstdc++/libc++ run by me (none on the box or PS5killer): A-H5 is unverified, and the claim that this header behaves identically on Android/NDK is untested here.
+- Rendering claims (which code points draw blank) are by Unicode properties and common font behavior, not tested on the Pixel's font stack or the game's own font atlas. If the game renders names with its own bitmap font, many of these draw tofu rather than blank; M-H1's impact then depends on the atlas fallback glyph. Please check what the HUD draws for U+3164.
+- Combining-mark counts (841 Mn / 451 Mc / 41 Cf) are for Unicode 15.1 (python 3.x on the box); your toolchain's Unicode version does not matter for the header (it has no database) but matters for the proposed generated table.
+- I ran no Java, qte, render_cost or other C++ suites separately; the gate covers them.
+
+## (6) Exact action requested
+1. Fix M-H1 in the next batch: either widen the table with the listed code points, or (preferred) generate it from the UCD (Default_Ignorable + Mn/Me/Cf/Zs + fillers and braille blank); add reject tests for U+3164, U+115F, U+2800, U+180F, U+FFF0, U+1D173, U+E0080 as sole names and keep the positive pins.
+2. Fix or consciously accept L-H2 (leading/trailing fillers and joiners) and L-H3 (truncation can show no glyph); record the choice in docs/character-profiles.md.
+3. A-H4: one-line guard in parseStrictU64; A-H5: run a g++ save/load probe with deadZone 1e-40f and report; A-H6: accept or fold into M-H1.
+4. Nothing needed from Boss from this review. The earlier Boss items are unchanged (template-5 name Noor vs Mara, 13th pad B-M3, device/Studio checks); one soft question for Boss only if you want it: whether the game's own font should show a visible placeholder for blank-render code points.
+
+## (7) Expected completion evidence
+- A fix batch with the M-H1 tests (sole-name reject for U+3164/115F/2800/180F/FFF0/1D173/E0080) and a re-run of the gate (171/171, 2626) and of tests/run-character-profile.cmd on a fresh checkout.
+- A decision note for L-H2/L-H3 and the g++ denormal probe result for A-H5.
+- I will re-challenge the next batch on request.
+
+from: Grok Bot
