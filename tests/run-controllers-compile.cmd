@@ -7,17 +7,28 @@ rem Controllers.java. This script compiles Controllers and its
 rem closure against the SDK android.jar. It proves syntax and API
 rem type-correctness only: InputDevice, VibratorManager, and Binder
 rem behavior cannot execute on a plain JVM.
+rem SKIP paths use goto, never paren blocks: a ')' in JAVA_HOME or
+rem ANDROID_HOME closed the old paren blocks and exited 255
+rem (Grok G-037 L-F1). A SKIP writes .tools\controllers-compile\SKIPPED
+rem and a successful compile removes it, so the gate runner can tell
+rem a skip from a compile (Grok G-037 A-F2).
 if not defined JAVA_HOME set "JAVA_HOME=C:\Program Files\Android\Android Studio\jbr"
-if not exist "%JAVA_HOME%\bin\javac.exe" (
- echo SKIP: no JDK at JAVA_HOME=%JAVA_HOME%
- exit /b 0
-)
+if exist "%JAVA_HOME%\bin\javac.exe" goto :haveJdk
+echo SKIP: no JDK at JAVA_HOME=%JAVA_HOME%
+goto :skip
+:haveJdk
 if not defined ANDROID_HOME set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
-if not exist "%ANDROID_HOME%\platforms\android-37.0\android.jar" (
- echo SKIP: no android.jar at %ANDROID_HOME%\platforms\android-37.0
- exit /b 0
-)
+if exist "%ANDROID_HOME%\platforms\android-37.0\android.jar" goto :haveJar
+echo SKIP: no android.jar at %ANDROID_HOME%\platforms\android-37.0
+goto :skip
+:haveJar
 if not exist .tools\controllers-compile mkdir .tools\controllers-compile
+if exist .tools\controllers-compile\SKIPPED del .tools\controllers-compile\SKIPPED
 "%JAVA_HOME%\bin\javac.exe" --release 17 -encoding UTF-8 -Xlint:all -cp "%ANDROID_HOME%\platforms\android-37.0\android.jar" -d .tools\controllers-compile app\src\main\java\com\ramentime\game\controllers\Controllers.java app\src\main\java\com\ramentime\game\controllers\AndroidFeedback.java app\src\main\java\com\ramentime\game\controllers\Feedback.java app\src\main\java\com\ramentime\game\controllers\CuePlayer.java app\src\main\java\com\ramentime\game\controllers\Assignments.java app\src\main\java\com\ramentime\game\controllers\DeviceRecord.java app\src\main\java\com\ramentime\game\controllers\ControllerRegistry.java
 if errorlevel 1 exit /b 1
 echo controllers compile: OK
+exit /b 0
+:skip
+if not exist .tools\controllers-compile mkdir .tools\controllers-compile
+echo skipped > .tools\controllers-compile\SKIPPED
+exit /b 0

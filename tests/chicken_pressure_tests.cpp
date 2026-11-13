@@ -115,6 +115,30 @@ int main(){
  require(!dropped.cinematicActive() && dropped.cinematicDef==nullptr && !dropped.blackHoleQteFired && dropped.bossCluckCountdown==360 && dropped.closeQteCooldown==300,"restore drops the mash QTE and re-arms the trigger and the cluck countdown");
  dropped.step(live(1),1);
  require(dropped.cinematicDef==&Session::blackHoleQteDef(),"the well re-fires the QTE after a restore");
+ // --- L-A7 at the Session layer (Grok G-037): a presence change
+ // entirely inside a pause (no steps) still removes the leaver from
+ // the snapshot. The pause is simulated by calling
+ // observeCinematicPresence with the new presence and NO intervening
+ // step(), exactly what the zero-step native render does. ---
+ Session paused;armWell(paused,3);
+ paused.step(live(3),3);
+ require(paused.cinematicDef==&Session::blackHoleQteDef(),"the mash QTE starts for the paused-presence case");
+ awaitPrompt(paused,3);
+ require(paused.cinematic.promptTargets[0] && paused.cinematic.promptTargets[1],"both players are snapshotted");
+ paused.observeCinematicPresence(live(1),1); // P1 leaves during the pause; no step runs
+ require(paused.cinematic.promptTargets[0] && !paused.cinematic.promptTargets[1],"the pause-time leave removes the slot from the snapshot");
+ require(paused.cinematic.state==QteState::AwaitingInput,"observation advances nothing");
+ mash(paused,12,1,0);runOut(paused,1);
+ require(paused.arena.players[0].health==100 && paused.arena.players[1].health==100,"the masher escapes and the leaver is not downed by a prompt they left");
+ // Hot swap entirely inside a pause: slot 1 leaves, slot 2 joins.
+ // The leaver is removed and the joiner never enters the set.
+ Session swapped;armWell(swapped,7);
+ swapped.step(live(3),3);
+ awaitPrompt(swapped,3);
+ swapped.observeCinematicPresence(live(5),5);
+ require(swapped.cinematic.promptTargets[0] && !swapped.cinematic.promptTargets[1] && !swapped.cinematic.promptTargets[2],"the swap removes the leaver and never adds the joiner");
+ mash(swapped,12,5,0);runOut(swapped,5);
+ require(swapped.arena.players[2].health==100,"the pause-time joiner is not judged");
  // --- Grok G-025/G-026 mash fixes: H-2 late reconnect, M-1 downed
  // disconnected target, M-3 close-QTE cooldown, L-1 ResultAnimation
  // joiner. H-1 (lethal for every present player) is Boss-decided and

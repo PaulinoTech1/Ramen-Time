@@ -80,7 +80,10 @@ public final class Controllers implements InputManager.InputDeviceListener {
     // free its slot, letting a 13th device take it. Only devices in this
     // refresh's live enumeration can be carried; truly-disconnected
     // devices never reach this loop, and a device that was never
-    // registered has no record to carry.
+    // registered has no record to carry. Rejected-list (REASON_FULL)
+    // devices are dropped the same way: findByDeviceId searches only
+    // registered records, so a rejected device has no record to carry
+    // either (Grok G-037 L-C2 note).
     DeviceRecord prev=registry.findByDeviceId(d.getId());
     if(prev!=null) seen.add(new DeviceRecord(prev));
    }
@@ -104,8 +107,10 @@ public final class Controllers implements InputManager.InputDeviceListener {
   // first enumeration, so it is not treated as fixed for the
   // connection's lifetime. A failed lookup logs once per identity
   // (G-033 L-C3): without it, hasVibrator=false is indistinguishable
-  // from "no vibrator" in field reports.
+  // from "no vibrator" in field reports. The log line carries
+  // vendor:product alone, never the descriptor (G-037 A-C4).
   String key=identity(d);
+  String shortKey=d.getVendorId()+":"+d.getProductId();
   boolean[] caps=vibratorCaps.get(key);
   if(caps==null) {
    caps=new boolean[2];
@@ -119,7 +124,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
      if(v.hasVibrator()) { caps[0]=true; caps[1]=v.hasAmplitudeControl(); }
     }
     ok=true;
-   } catch(RuntimeException ignored) { caps[0]=false; caps[1]=false; if(vibratorLogWarned.add(key)) android.util.Log.w("Controllers","vibrator lookup failed for "+key); }
+   } catch(RuntimeException ignored) { caps[0]=false; caps[1]=false; if(vibratorLogWarned.add(key)) android.util.Log.w("Controllers","vibrator lookup failed for "+shortKey); }
    if(ok) vibratorCaps.put(key,caps);
   }
   r.hasVibrator=caps[0]; r.hasAmplitudeControl=caps[1];
@@ -131,8 +136,11 @@ public final class Controllers implements InputManager.InputDeviceListener {
   // pad whose force-feedback node appears after first enumeration), so
   // the cached caps for its identity are dropped and re-looked-up on
   // the next refresh (Grok G-033 L-C1). The device can vanish between
-  // the callback and the lookup, so a null device is a no-op.
-  InputDevice d=InputDevice.getDevice(id); if(d!=null) vibratorCaps.remove(identity(d));
+  // the callback and the lookup, so a null device is a no-op. The
+  // identity lookup is guarded (Grok G-037 A-C4): a throw there must
+  // not skip the refresh() and changed.run() below.
+  InputDevice d=InputDevice.getDevice(id);
+  if(d!=null) { try { vibratorCaps.remove(identity(d)); } catch(RuntimeException ignored) { /* keep the cached caps */ } }
   int p=assignments.slot(id); if(p>=0) feedback.stop(p); axes.remove(id); refresh();
  }
  @Override public void onInputDeviceRemoved(int id) { refresh(); }

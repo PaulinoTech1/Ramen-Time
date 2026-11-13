@@ -993,6 +993,24 @@ struct Session {
   for(unsigned i=0;i<4;i++) if((effective&(1u<<i)) && !in[i].connected && arena.players[i].health<=0) effective&=~(1u<<i);
   cinematic.step(in,effective);
  }
+ // Presence observation for renders that advance no ticks (Grok
+ // G-037 L-A7): the Java pause overlay stops Session::step entirely
+ // (steps==0 at the JNI boundary; Session has no pause handling of
+ // its own), so the per-tick L-A1 removal never runs while paused
+ // and a leave-and-return or occupant swap entirely inside a pause
+ // leaves a stale snapshot. Mirrors stepCinematic's M-1
+ // effective-mask filter exactly, then performs ONLY the L-A1
+ // removal via QteSequence::observePresence. No state transition, no
+ // tick advancement. Called from native frame() when no step ran; a
+ // presence change with no intervening render stays invisible until
+ // the next render or resume (a JNI call from the Java
+ // device-listener path would be needed for full coverage).
+ void observeCinematicPresence(const std::array<Input,4>& in,unsigned presence) {
+  if(cinematicDef==nullptr) return;
+  unsigned effective=presence&15u;
+  for(unsigned i=0;i<4;i++) if((effective&(1u<<i)) && !in[i].connected && arena.players[i].health<=0) effective&=~(1u<<i);
+  cinematic.observePresence(effective);
+ }
  // The Fourth Egg outcome, applied exactly once when the opening fight
  // begins. Each present player resolves independently: success takes no
  // damage, failure takes 20 (substantial but never lethal: the tutorial

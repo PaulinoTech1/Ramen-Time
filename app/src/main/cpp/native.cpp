@@ -835,6 +835,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   session.step(inputs,static_cast<unsigned>(presence)&15u,&profiler); // opening -> fight -> ramen counter (Phase 9)
   for(auto& input:inputs) { input.fire=false; input.dodge=false; input.cancel=false; input.collect=false; }
  }
+ // A render that advances no ticks (the pause overlay sets steps=0)
+ // still observes presence: a controller leave/return during the
+ // pause must not leave a stale QTE snapshot (Grok G-037 L-A7).
+ // Stepped ticks already apply the L-A1 removal per tick, so this
+ // runs only when the loop above ran zero times. IMPLEMENTED_UNVERIFIED:
+ // native.cpp is not host-compiled; a presence change with no
+ // intervening render stays invisible until the next render.
+ if(std::clamp(int(steps),0,6)==0) session.observeCinematicPresence(inputs,static_cast<unsigned>(presence)&15u);
  const auto renderStart=profiler.start();
  const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; if(profiler.enabled) gpuClock.begin();
  if(graphicsMode>0) vertexStream.begin();

@@ -561,6 +561,51 @@ int main() {
   runToFinish(q);
   require(q.succeeded(),"both mashes resolve the sequence");
  }
+ {
+  // L-A7 pause probe (Grok G-037): a slot absent for 300 paused
+  // steps, then present, is removed from the snapshot. The paused
+  // branch observes presence without advancing anything.
+  QteSequence q; QtePrompt p{QteAction::Dodge,-1,60,0,false};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput,3);
+  require(q.promptTargets[0] && q.promptTargets[1],"both targets are snapshotted at the deadline start");
+  const int frozen=q.ticksInPrompt;
+  for(int i=0;i<300;i++) q.step(idle(),1,true); // paused; P1 absent
+  require(q.state==QteState::AwaitingInput && q.ticksInPrompt==frozen,"300 paused steps advance nothing");
+  require(q.promptTargets[0] && !q.promptTargets[1],"the paused absence removes the slot from the snapshot");
+  q.step(idle(),3); // P1 returns on a live tick
+  require(!q.promptTargets[1],"the removal is permanent within the prompt: the returner is not re-judged");
+  runToFinish(q,3);
+  require(q.failed() && q.everFailed[0] && !q.everFailed[1],"the returner is never failed; the silent target is");
+ }
+ {
+  // observePresence is removal-only: it never advances state, never
+  // adds a target, and is a no-op outside AwaitingInput.
+  QteSequence q; QtePrompt p{QteAction::Dodge,-1,60,0,false};
+  q.begin(&p,1);
+  q.observePresence(0);
+  require(q.state==QteState::CinematicStart && q.stateTicks==0,"observePresence is a no-op before the prompt opens");
+  runTo(q,QteState::AwaitingInput,1);
+  const int frozen=q.ticksInPrompt;
+  q.observePresence(15);
+  require(q.promptTargets[0] && !q.promptTargets[1] && !q.promptTargets[2] && !q.promptTargets[3],"observePresence never adds a target");
+  require(q.state==QteState::AwaitingInput && q.ticksInPrompt==frozen,"observePresence never transitions state or advances the deadline");
+ }
+ {
+  // A-A7 (Grok G-037): a player who succeeds and THEN disconnects
+  // must not stall the group prompt for the 600-tick disconnect
+  // timeout. The prompt resolves promptly with success.
+  QteSequence q; QtePrompt p{QteAction::Dodge,-1,60,0,false};
+  q.begin(&p,1); runTo(q,QteState::AwaitingInput,3);
+  auto first=idle(); first[0].dodge=true; q.step(first,3); // P0 succeeds
+  require(q.results[0].success,"the first target resolves");
+  auto gone=idle(); gone[0].connected=false; gone[1].dodge=true; q.step(gone,3); // P0 disconnects; P1 succeeds
+  require(q.results[1].success,"the second target resolves while the first is disconnected");
+  require(q.state==QteState::ResultAnimation,"the prompt resolves at once instead of stalling for the timeout");
+  require(!q.disconnectTimeout,"no disconnect timeout although a target disconnected after responding");
+  runToFinish(q,3);
+  require(q.succeeded() && !q.failed(),"succeed-then-disconnect finishes as a success");
+  require(q.everDisconnected[0],"the H-2 everDisconnected protection still records the disconnect");
+ }
  std::cout<<"qte tests: "<<checks<<" checks passed\n";
  return 0;
 }

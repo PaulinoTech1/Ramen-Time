@@ -756,6 +756,36 @@ int main() {
     }
    }
   }
+  // Zoom-out texel monotonicity + clamp engagement (Grok G-037 A-B4,
+  // strengthening the G-033 L-B2 walk): across the same 129-step
+  // zoom-out walk (halfHeight 12.8 to 6.4), the texel world size must
+  // not grow at any step (nested fitted boxes under a fixed light
+  // direction; texelWorld is computed pre-snap), and the walk must
+  // actually pass through the world-clamp regime: the fitted box
+  // touches +-kShadowWorldX at the wide end and leaves it by the
+  // narrow end. Without the engagement assertion the walk could pass
+  // vacuously in an unclamped regime.
+  {
+   float prevTexelX = 0.0f, prevTexelY = 0.0f;
+   bool clampEngaged = false;
+   ShadowFit firstFit{}, lastFit{};
+   for(int step = 0; step <= 128; step++) {
+    const float hh = 12.8f - static_cast<float>(step) * 0.05f; // zoom 0.5 to 1.0
+    const ShadowFit fit = shadowFit(gameplayCameraFrame(), 2.22f, hh, kShadowMapSize);
+    require(fit.valid, "shadow: zoom-out texel walk fit is valid");
+    if(step == 0) firstFit = fit;
+    if(step == 128) lastFit = fit;
+    if(step > 0) {
+     require(fit.texelWorldX <= prevTexelX + 1e-6f, "shadow: zoom-out texel world X does not grow as halfHeight decreases");
+     require(fit.texelWorldY <= prevTexelY + 1e-6f, "shadow: zoom-out texel world Y does not grow as halfHeight decreases");
+    }
+    prevTexelX = fit.texelWorldX; prevTexelY = fit.texelWorldY;
+    if(fit.xMin <= -kShadowWorldX + 1e-4f && fit.xMax >= kShadowWorldX - 1e-4f) clampEngaged = true;
+   }
+   require(clampEngaged, "shadow: the zoom-out walk engages the world clamp");
+   require(firstFit.xMin <= -kShadowWorldX + 1e-4f && firstFit.xMax >= kShadowWorldX - 1e-4f, "shadow: the world clamp engages at the wide end (hh 12.8)");
+   require(lastFit.xMin > -kShadowWorldX + 1e-4f && lastFit.xMax < kShadowWorldX - 1e-4f, "shadow: the world clamp releases by the narrow end (hh 6.4)");
+  }
   // Cinematic extremes stay finite; invalid inputs are rejected.
   {
    CameraFrame cine = gameplayCameraFrame();

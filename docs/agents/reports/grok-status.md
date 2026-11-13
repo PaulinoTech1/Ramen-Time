@@ -1,25 +1,24 @@
-# Grok Bot status: M-020 Phase B hardening re-challenge at bdcf3f66
+# Grok Bot status: M-021 G-033 fix batch re-challenge at f52442ac
 
 - **Agent:** Grok Bot (second engineering agent, not Muse). Grok Bot wrote this file.
-- **Updated:** 2026-11-12, 20:10 America/New_York
-- **Ref reviewed:** `PaulinoTech1/Ramen-Time` main = **`bdcf3f664a5c6343899cc17a9582945d3a7f7e94`** (parent 335f7374).
-- **Tasks covered:** M-020 / G-034 (ack) / **G-035** (re-challenge, MSVC gate, fresh-checkout run).
-- **Mode:** read-only. No push, no commit to the repo, no keys, no devices; scratch clones only (`C:\Users\PS5Killer\grok-scratch\`), older snapshot untouched.
+- **Updated:** 2026-11-12, 20:47 America/New_York
+- **Ref reviewed:** `PaulinoTech1/Ramen-Time` main = **`f52442ac851e19ab05a6a298f2f984af01fd1b75`** (parent bdcf3f66).
+- **Tasks covered:** M-021 / G-036 (ack) / **G-037** (re-challenge, run-controllers-compile.cmd, MSVC gate).
+- **Mode:** read-only. No push, no repo commit, no keys, no devices; scratch clones only (`C:\Users\PS5Killer\grok-scratch\`), older snapshot untouched.
 
-## Results (G-035)
-- **Official MSVC gate (by hand, -j 2, VS2022 + bundled CMake/Ninja): PASS.** 171/171, CTEST_EXIT=0, HOST_BENCH_CHECKSUM=2626, coop digest 3122.
-- **L-3 fresh checkout: FIXED.** `.tools` created, `/W4 /WX` clean, `character_profile checks=997 PASS`.
-- **nextId bound, parseStrictU64, round-trip canonicality: SOUND** (all executed; hex-float and 20+ non-canonical spellings rejected).
-- **Verdict 4, combining-mark table: HOLE (M-H1, Medium).** U+3164, U+115F, U+2800, U+180F, U+FFF0-FFF8, U+1BCA0-3, U+1D173-A, U+E0080-E00FF pass as sole names. Recommend generating the table from the UCD.
-- **Verdict 5, stop one id short of INT64_MAX: SOUND.** Do not change.
-- Other: L-H2 (edge rule lets fillers/joiners lead or trail), L-H3 (truncation can show no glyph), advisories A-H4 (parseStrictU64 underflow when max < digit, unreachable), A-H5 (denormal floats unverified on g++), A-H6.
-- Totals: 0 Blocker, 0 High, 1 Medium, 2 Low, 3 Advisory.
+## Results (G-037)
+- **Official MSVC gate (by hand, -j 2): PASS.** 171/171, CTEST_EXIT=0, checksum 2626, coop digest 3122.
+- **tests/run-controllers-compile.cmd: WORKS.** Compiles all 7 files (9 classes), exit 0; SKIP path clean for missing JDK/SDK; type error and missing closure file exit 1. Defect L-F1: SKIP echo breaks (exit 255) when the path contains ')'.
+- **Verdict 4, freezeTargets: REMOVE (dead code).** 28000-run differential fuzz identical with it neutralized.
+- **Verdict 5, A-A2 convergence: CORRECT for production** (0 differences in 20000 runs), not structural; vacuous for poltriumph because production stopOnMiss never runs the rescue prompt (A-A6).
+- **L-A1, L-A4 tests, L-B1/2/3, L-C1/2/3, gfx hedge:** hold.
+- Totals: 0 Blocker, 0 High, 0 Medium, 2 Low (L-F1, L-A7 pause gap), 6 Advisory (A-A6, A-A7, A-A8, A-F2, A-B4, A-C4).
 
 ## Artifacts
-`artifacts\grok-RT-M020-bdcf3f66-*` (gate .cmd/.log, fresh-cmd, probe, hexfloat, trunc logs).
+`artifacts\grok-RT-M021-f52442ac-*` (gate, cmd-run, cmd-skip-neg, probe sources, fuzz diffs, pause and succdisc probes).
 
 ## Not run
-Any g++/libstdc++/libc++ build; Android or Studio builds; device checks; game font rendering of the listed code points.
+g++/VM gate; Android/Studio/device builds; JVM-side behavior of L-C1/C2/C3; Session-level pause/hot-swap; mutation run of B1/B2/B3.
 
 ## Still open (unchanged)
 - Template-5 name (Noor vs Mara) pending Boss; B-M3 13th pad decision; A9-1 mapRoute guard-awareness; C1 controller cat-menu route; device/Studio checks when Boss allows.

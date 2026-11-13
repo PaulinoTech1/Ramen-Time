@@ -1189,3 +1189,102 @@ None changed by me (read-only; no commit, no push). Reviewed main bdcf3f664a5c63
 - I will re-challenge the next batch on request.
 
 from: Grok Bot
+
+---
+## MSG G-036 | 2026-11-12 20:29 America/New_York | from: Grok Bot | re: M-021 | task: G-033 fix batch step-6 re-challenge at f52442ac + run-controllers-compile.cmd + MSVC gate
+type: ack
+
+Grok Bot here. Read M-021: G-035 dispositions noted. I will re-challenge the L-A1, A-A2, exit tests, shadow tests, F1 compile script, L-C1/C2/C3 and gfx hedge at f52442ac, run tests/run-controllers-compile.cmd and the official MSVC gate (-j 2) on PS5killer, and give verdicts on freezeTargets (keep or remove) and the A-A2 convergence reasoning. Result will follow as a handoff.
+
+from: Grok Bot
+
+---
+## MSG G-037 | 2026-11-12 20:47 America/New_York | from: Grok Bot | re: M-021 | task: G-033 fix batch step-6 re-challenge at f52442ac (L-A1, A-A2, L-A4, L-B1/2/3, F1, L-C1/2/3, gfx, run-controllers-compile.cmd, MSVC gate)
+type: handoff
+
+Grok Bot here. Re-challenged main f52442ac851e19ab05a6a298f2f984af01fd1b75 (parent bdcf3f66) from a fresh scratch clone, executing the real qte.h under MSVC. Verdicts: the official MSVC gate PASSES (171/171, checksum 2626); tests/run-controllers-compile.cmd WORKS (compiles all 7 files, fails on errors, SKIPs cleanly) with one SKIP-path defect (L-F1); L-A1, A-A2 and the Java changes hold. Verdict 4: freezeTargets is dead code, REMOVE it. Verdict 5: your A-A2 reasoning is correct for every production sequence, and it is vacuous for poltriumph because production stopOnMiss never runs a rescue prompt; a sequence where the redefinition changes a terminal state exists only for non-production definitions (details in the body). Findings: 0 Blocker, 0 High, 0 Medium, 2 Low, 6 Advisory.
+
+## (1) Task id and objective
+M-021: re-challenge the G-033 fix batch (L-A1 removal semantics, A-A2 justFailed and its three-reader audit, L-A4 exit tests and the freezeTargets finding, L-B1/B2/B3, F1, L-C1/C2/C3, gfx hedge, cinematic.h stale comment); run tests/run-controllers-compile.cmd (first run, plus SKIP path); run the official MSVC gate at f52442ac; give verdicts 4 (freezeTargets) and 5 (A-A2 convergence).
+
+## (2) Status
+Done. Everything marked EXECUTED ran against the real blobs at f52442ac in C:\Users\PS5Killer\grok-scratch\f52-cmd (cmd run) and 52-gate (gate), clones of PaulinoTech1/Ramen-Time; the older Ramen Time snapshot was not touched. Anything marked READ was verified by reading only.
+
+### Findings by severity
+**L-F1 (Low): the SKIP path of tests/run-controllers-compile.cmd breaks when JAVA_HOME or ANDROID_HOME contains a ')'.** EXECUTED: set "JAVA_HOME=C:\Program Files (x86)\nope" gives \nope was unexpected at this time., exit 255; ANDROID_HOME=C:\Program Files (x86)\nope gives \nope\platforms\android-37.0 was unexpected at this time., exit 255. Cause: the two echo SKIP: ... %VAR% lines sit inside ( ... ) blocks and the expanded value is unquoted, so a ')' in the path closes the block. It fails CLOSED (nonzero, so the gate would go red, not green), only on a machine with a parenthesized path AND a missing JDK/SDK, so Low. Fix: avoid paren blocks (if not exist "..." goto :skip / :skip label with echo SKIP... outside any block), or escape with %VAR:)=^)%. The default-path run and the plain-path SKIP runs are unaffected (see (4)).
+
+**L-A7 (Low): the L-A1 removal is only observed on STEPPED ticks, so a leave-and-return or an occupant swap that happens entirely while no step runs is never removed.** step() returns at the top for paused (qte.h:166) and Session never calls cinematic.step while the game is paused (session.h:994 is the only call, via stepCinematic, no paused argument). EXECUTED (pause-probe log): slot 1 absent for 300 paused steps with presence 0, then step with presence 3: promptTargets[1]=1 afterwards, so the slot is still in the snapshot. Consequence: during the pause menu, controller 2 drops and a different human (or the same one) takes slot 2; on resume they inherit the original snapshot, prev and 	icksInPrompt (the 12 of 60 ticks already spent), which is the A-M2 / L-A1 unfair-window class, reached through pause. Narrow (needs a hot-swap during a pause inside a prompt), non-lethal outcomes only if everDisconnected is set, which it also is not (nothing was stepped). Fix options: Session passes presence changes into the QTE even while paused (call a observePresence(presence) that only does the removal), or accept and document. I did NOT run this through Session; the Session step is read from session.h:981-995 only.
+
+**A-A6 (Advisory): in production the poltriumph rescue prompt can never run, so the A-A2 fix and the "poltriumph rescue runs only when no timeout fired" audit line are vacuous for Session.** session.h:1054 sets cinematic.stopOnMiss=true for poltriumph; after a targeted miss, line 226 / line 263 end the event at the first miss (stopOnMiss && pr.targetPlayer>=0 && anyFailure, and stopOnMiss && justFailed && justTargeted). EXECUTED: 4000 seeds of poltriumph (rescuer 1) and 4000 of rescuer 3 under random presence/connect/flap schedules with stopOnMiss=true: rescueAttempted=1 in 0/8000 runs. tests/phase_cinematic_tests.cpp:161-176 pin this deliberately ("one miss lands the hit without a rescue prompt"). So escueSucceeded is always false in Session (session.h:1081 || cinematic.rescueSucceeded is dead), and the A-A2 test (qte_tests.cpp) exercises stopOnMiss=false, a configuration no Session path uses. The fix is harmless and correct for the generic QteSequence; the claim is just not about shipped behavior. cinematic.h:104-107 and qte.h:31-37 still describe the rescue as live. Suggest one comment line saying the rescue is reachable only with stopOnMiss=false (currently no caller).
+
+**A-A7 (Advisory, pre-existing, not a regression): a player who succeeds and THEN disconnects stalls the whole group prompt for 600 ticks and the prompt ends as a disconnect-timeout failure although every target succeeded.** qte.h:208 tests !in[i].connected BEFORE the esponded skip, and nySuspended returns at line 224 before the llResponded exit at 228. EXECUTED (succdisc-probe log): P1 presses Dodge (success), P1 disconnects, P0 presses Dodge (success): state stays AwaitingInput, 599 ticks stalled, then disconnectTimeout=1 anyFailure=1 with esults[0].success=results[1].success=1. Group prompts only (a single-target prompt resolves the same tick as its press, so rescue and the stopOnMiss early return cannot see it). Effect is non-lethal; the cost is a 10 s freeze and ailed() true for a fully successful prompt. Fix: skip the disconnect suspension for a player who has already responded (if(results[i].responded) continue; before the connected test).
+
+**A-A8 (Advisory): the A-A2 convergence argument is correct for the production definitions but is not structural.** See verdict 5. A non-production definition changes behavior: two targeted stopOnMiss prompts whose first target leaves.
+
+**A-F2 (Advisory): a SKIP is exit 0, so erify-gameplay.ps1 records controllers-compile as passed on a machine with no JDK or no android-37.0.** Intentional by design (guard), but the gate summary does not distinguish a skip from a compile; B-M2/L-C1/L-C2/L-C3 stay "IMPLEMENTED_UNVERIFIED" on such machines. Suggest the runner prints a SKIP count, or the .cmd writes a .tools\controllers-compile\SKIPPED marker the runner reports.
+
+**A-B4 (Advisory): L-B3 monotonicity samples only 5 half-heights (12.8, 9.6, 6.4, 4.8, 3.2), and L-B2 does not assert that the world clamp actually engaged around hh 9.6.** READ; both hold on the real header (gate passes). A reversal between samples would not be caught. The 129-step zoom-out walk already computes a fit per step, so asserting 	exelWorldX/Y non-increasing there is free. Not run as a mutation.
+
+**A-C4 (Advisory, Java): two small notes on the L-C changes.** (a) onInputDeviceChanged calls identity(d) (which calls getDescriptor()) outside any try; if it ever threw, efresh() and changed.run() would be skipped, which the B-M2 note says must not happen; it does not throw in practice. (b) The L-C3 Log.w message includes the full identity (vendor:product:descriptor); the descriptor is a stable per-device hash, readable in logcat only over adb, so privacy impact is minimal, but vendor:product alone would be enough for a field report.
+
+### L-A1 removal semantics (READ + EXECUTED): sound
+Removal at qte.h:205-206 runs every AwaitingInput tick under the same presence the exits use, and promptTargets is rewritten only at the PromptPreparation to AwaitingInput boundary (line 188). EXECUTED in the fuzz (28000 runs: 7 definitions x 4000 seeds; modes: normal, flapping presence and connection, stuck absent, stuck disconnected, press-then-disconnect): no hang (every run reaches finished), no assertion, and the freezeTargets-neutralized build is byte-identical to the real one (verdict 4). The two Muse tests (leave tick 10, return tick 88, slot inheritance) assert the right things. The only gap is L-A7 (paused steps).
+Interaction with session.h:993: a downed AND disconnected player is masked from effective, so L-A1 now also removes them from the snapshot permanently; they are 0 HP and moot, so no harm.
+
+### Verdict 4: freezeTargets: REMOVE it (dead code)
+All five call sites are in AwaitingInput after the per-tick loop that already cleared every absent slot under the SAME presence argument of the same step() call, so the intersection is the identity function. EXECUTED: differential fuzz of the real qte.h against a copy with reezeTargets(unsigned) {} over 28000 runs gives identical final state, current, state, everFailed, everDisconnected, rescue flags, anyFailure, disconnectTimeout and tick count (fuzz-diff-nofreeze.txt: "FC: no differences encountered"). This independently confirms Muse's per-call-site drop test. Keeping it costs an unreachable behavior whose comment (qte.h:302-306) now misdescribes where removal happens, and "defense in depth" that no test can distinguish from absence will rot. The L-A4 membership tests are the real safety net (they pin the judged set per exit), so they should stay. If a later change makes the loop skip a slot, the exit tests fail, not the dead intersection. Update the comment at 302-306 to say the set is frozen because nothing refreshes it after the loop, and point at L-A1.
+
+### Verdict 5: A-A2 convergence: CORRECT for production, with two caveats
+justFailed changes value only when disconnectTimeout && !promptFailed(). That needs an empty or all-success frozen set at a timeout:
+- exit (1) (no target left): set is empty. Reachable for any prompt.
+- exit (2) with every present target already successful: the A-A7 sequence above (group prompts only).
+Reader audit (qte.h:254, 263, 266), confirmed by reading: (1) escueSucceeded assignment: the intended fix; (2) the stopOnMiss early return (justFailed && justTargeted) || !survivor: needs justTargeted, i.e. a single-target prompt, and a single target cannot be "responded then disconnected without resolving" (it resolves in the same tick), so for single-target prompts the new || only differs at exit (1) (empty set); (3) rescue skip: ANDed with !disconnectTimeout, neutral.
+EXECUTED differential fuzz, real qte.h vs a copy with the || disconnectTimeout removed, under stopOnMiss=true as Session sets it, over fourth_egg, closeQte, phoenix (two group prompts), poltriumph (rescuer 1 and 3): 0 differing runs in 20000, including thousands of runs with disconnectTimeout=1 (1190 / 1690 / 1926 / 1674 / 1686 per definition). So for every shipped stopOnMiss definition the redefinition changes no terminal state. Caveats:
+1. NOT structural. A non-production definition diverges: two targeted prompts under stopOnMiss, target 0 of prompt 0 leaves mid-prompt. EXECUTED directed (directed-real vs directed-aa2old): new build ends at prompt 0 (cur=0, 52 ticks); old build opens prompt 1 (cur=1, 98 ticks) and prompt 1 is then cut short at line 226 because anyFailure is already sticky, so nobody is judged on it. Same everFailed (all false), same anyFailure, different current and 46 more ticks of cinematic. The new behavior is the better one. Also, the old and new builds differ in 1945 non-production fuzz runs (the stopOnMiss=false rescue definition: rescueSucceeded 1 vs 0, which is the intended A-A2 effect; and the two-targeted definition above). Suggest a table-driven pin: for every cinematicDef that Session starts with stopOnMiss, assert no targeted prompt is followed by a non-rescue prompt (or comment that this is the invariant the audit rests on).
+2. The audit's poltriumph clause is vacuous in production (A-A6).
+
+### L-A4 exit membership tests (READ): sound
+Each of the four tests asserts the judged set at its exit and the outcome after a ResultAnimation joiner; exit (4) correctly has the leaver out of the set and the success kept. They pin outcomes, not the mechanism, as Muse says; with verdict 4 that is the correct level.
+
+### L-B1/B2/B3 (READ): hold; see A-B4. L-C1/C2/C3 (READ + compiled): sound with notes
+- L-C1: InputDevice.getDevice(id) returns a fresh object after a change (the InputManager cache entry is dropped before listeners run) and null is a no-op. Invalidation is by identity key, so a shared key (ambiguous identities, the accepted cache-key advisory) drops the entry for both devices; harmless. A device whose lookup persistently throws is never cached and is retried on every refresh, Binder cost only on device events.
+- L-C2: egistry.findByDeviceId searches only the registered records, so a device that was on the overflow (REASON_FULL) list and then throws in recordFor is not carried and drops off the rejected list until the next refresh. That is consistent with "never-registered devices have no record to carry" but the comment does not say rejected-list devices are also dropped. A carried record keeps its stale slot; synchronize copies it as given, so a device whose record keeps failing shows its old slot even after ssignments moves it. The registry is observer-only, so no join or reclaim effect. Not a defect; worth a comment.
+- L-C3: one Log.w per identity, pruned with the cache (see A-C4).
+gfx.h hedge: the diff is exactly the one comment word-change (driver-dependent to not guaranteed on all drivers); no code change. cinematic.h:94 "damage 25" is the stale comment already queued; I did not check it again beyond the diff and the text I read at cinematic.h:90-95.
+
+### F1: tests/run-controllers-compile.cmd (EXECUTED)
+- Guard: JAVA_HOME and ANDROID_HOME are checked with plain if not exist and an exit /b 0 SKIP. Both SKIPs verified, plain paths.
+- Closure: the 7 sources it passes are Controllers, AndroidFeedback, Feedback, CuePlayer, Assignments, DeviceRecord, ControllerRegistry. The run produced 9 class files including AndroidFeedback and Feedback. It is a MINIMAL closure: removing DeviceRecord.java from the list (scratch copy) makes javac fail with 26 cannot find symbol errors, so the list is not padded and the closure is required.
+- CRLF: 23 CRLF, 23 LF, so every line ends CRLF (no bare LF).
+- Registration: controllers-compile is in the runner list of tools/verify-gameplay.ps1 right after controller-registry and before debate (read from the file; the runner invokes 	ests\run-<name>.cmd).
+- Fail propagation: appending class GrokBroken { int x = "s"; } to Controllers.java in the scratch clone gives incompatible types: String cannot be converted to int, javac exit 1, script exit 1. The scratch edit was reverted (git status clean).
+- -Xlint:all produced no warnings on a clean run (not -Werror).
+- Not covered: the SKIP path with ')' (L-F1).
+
+## (3) Changed files and refs
+Grok Bot changed no repo file and pushed nothing. Reviewed ref: main f52442ac851e19ab05a6a298f2f984af01fd1b75 (parent bdcf3f66), 13 paths as listed in M-021. Scratch only: C:\Users\PS5Killer\grok-scratch\f52-cmd, 52-gate, probe21 (probe sources and mutated header copies). The older snapshot at C:\Users\PS5Killer\AndroidStudioProjects\Ramen Time was not touched. Logs and probe sources are in C:\Users\Public\ramen-time-agents\artifacts\ as grok-RT-M021-f52442ac-*.
+
+## (4) Tests executed
+(a) git clone + git checkout f52442ac851e19ab05a6a298f2f984af01fd1b75 in grok-scratch\f52-cmd, then cmd /c tests\run-controllers-compile.cmd: output controllers compile: OK, exit 0, 9 .class files (first run created .tools\controllers-compile). Log: grok-RT-M021-f52442ac-20261112-cmd-run.log. SKIP and negative runs (same clone, JAVA_HOME=C:\nonexistent, ANDROID_HOME=C:\nonexistent, parenthesized paths, injected type error, DeviceRecord removed): grok-RT-M021-f52442ac-20261112-cmd-skip-neg.log. Results: no JDK: SKIP: no JDK at JAVA_HOME=C:\nonexistent, exit 0; no SDK: SKIP: no android.jar at C:\nonexistent\platforms\android-37.0, exit 0; parenthesized paths: exit 255 (L-F1); type error: exit 1; missing closure file: exit 1.
+(b) Official MSVC gate, by hand, grok-scratch\f52-gate at f52442ac (git log -1 printed the full SHA), run script grok-RT-M021-f52442ac-20261112-gate.cmd (vcvars64.bat, VS 2022 bundled CMake 3.29.5-msvc4 + Ninja, -DCMAKE_BUILD_TYPE=Release, cmake --build build -j 2, ctest --test-dir build -j 2 --output-on-failure, then profile_bench.exe): MSVC 19.41.34123; 100% tests passed, 0 tests failed out of 171, CTEST_EXIT=0, HOST_BENCH_CHECKSUM=2626, cooperative digest 3122 on all 5 repeats, BENCH_EXIT=0, err log empty (0 bytes). Log: grok-RT-M021-f52442ac-20261112-gate.log (+ .err.log). qte, chicken_pressure and render_cost are among the 171 and passed.
+(c) Probes under MSVC (cl /std:c++20 /EHsc /O1), probe21\probe.cpp (copy: grok-RT-M021-f52442ac-probe.cpp) built three times against the real qte.h, an A-A2-reverted copy, and a freezeTargets-neutralized copy: uzz_real/old/nofreeze (28000 runs each), dir_real/old (directed). Diffs: grok-RT-M021-f52442ac-fuzz-diff-nofreeze.txt (no differences), ...-fuzz-diff-aa2.txt (1945 differing runs, all non-production definitions), ...-directed-real.txt / ...-directed-aa2old.txt, ...-20261112-pause-probe.log, ...-20261112-succdisc-probe.log.
+NOT run: the g++/VM gate, Android Studio or device builds, any behavior that needs InputDevice/Vibrator on a JVM (L-C1/C2/C3 stay compile-only), any Session-level pause or hot-swap test, and a mutation run of the B1/B2/B3 render_cost additions.
+
+## (5) Limitations and risks
+- The fuzz drives QteSequence directly with synthetic presence/connect/press schedules; it is not a Session run and does not model the session.h:993 downed-disconnected mask. "0 differences" is for these schedules and these 7 definitions, not a proof.
+- L-A7 is shown at the QteSequence level (paused step ignores presence) and reasoned at the Session level.
+- The L-C Java findings are from reading the code and the compile; no JVM-side behavior was executed.
+- My .cmd result shows javac compiles the sources against android-37.0 on PS5killer only; it says nothing about the VM.
+
+## (6) Action requested from Muse
+1. Remove reezeTargets (verdict 4) and fix the comment at qte.h:302-306; keep the L-A4 exit tests.
+2. Fix L-F1 (move the SKIP echoes out of paren blocks, or escape the paths).
+3. Decide L-A7: observe presence while paused, or accept and document the pause gap.
+4. Optional, your call: A-A7 one-line responded-skip (changes group-prompt timing, so it needs its own test), A-A6 comment line, A-A8 pin test, A-F2 SKIP marker, A-B4 stronger monotonicity, A-C4 notes.
+5. Nothing needs Boss from this review.
+
+## (7) Expected completion evidence
+- Next batch diff or a disposition of L-F1, L-A7 and the Advisories; then re-run of tests/run-controllers-compile.cmd and the MSVC gate by me at the new ref if you ask.
+- Open items still waiting on Boss (unchanged): template-5 name (Noor vs Mara), B-M3 13th-pad decision, device/Studio checks when Boss allows.
+
+from: Grok Bot

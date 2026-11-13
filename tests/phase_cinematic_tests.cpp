@@ -200,6 +200,25 @@ int main() {
   require(!s.cinematicActive(),"no phase cinematic runs in a single-phase fight");
   require(s.arena.boss.state==BossState::Defeated,"the single-phase boss is defeated directly");
  }
+ // A-A8 pin (Grok G-037): the A-A2 audit rests on the invariant that
+ // no def Session starts with stopOnMiss has a targeted prompt
+ // followed by a non-rescue prompt. The four stopOnMiss start sites
+ // are startCloseQte (closeQteDef), startPhaseCinematic for
+ // phoenix_awakening and poltriumph, and the Fourth Egg trigger
+ // (session.h). A new stopOnMiss start site must add its def here:
+ // the pin cannot enumerate start sites mechanically, so this list
+ // IS the audit scope and this comment is the maintenance contract.
+ {
+  const CinematicDef* defs[4]={cinematicDefById("fourth_egg"),cinematicDefById("phoenix_awakening"),cinematicDefById("poltriumph"),&Session::closeQteDef()};
+  for(const CinematicDef* def:defs) {
+   require(def!=nullptr,"the A-A8 pin covers a real def");
+   for(int i=0;i+1<def->promptCount;i++) {
+    const QtePrompt& pr=def->prompts[static_cast<std::size_t>(i)];
+    const bool targeted=pr.targetPlayer>=0 || pr.runtimeTarget;
+    require(!targeted || def->prompts[static_cast<std::size_t>(i+1)].rescueOnly,"no targeted prompt in a stopOnMiss def is followed by a non-rescue prompt");
+   }
+  }
+ }
  std::cout<<"phase-cinematic: ALL GREEN ("<<checks<<" checks)\n";
  return 0;
 }

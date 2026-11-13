@@ -31,6 +31,18 @@ $code=Invoke-Logged '.\gradlew.bat' $argsList 'gradle'; if($code -ne 0) { $faile
 foreach($runner in @('host','arena','boss','boss-feedback','boss-flow','chicken-pressure','arrival','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant','narrative','cat','weather','world','profile','winter','fortune','dialogue','area-dialogue','area-dialogue-more','players','character-profile','quests','story','culinary','cooking','customer','progression-integration','bowl-builder','narrative-validation','cooperative-builds','mastery','noodle','bowl-builder-display','box-batch','black-hole','poison-pool','pixel-feedback','geno','combat-validation','pressure-challenge','boss-registry','kettle-warden','kettle-world','brine-matriarch','chalk-comb','lattice-bantam','blizzard-broody','orchard-hen','chimney-rooster','bellringer','archivist-chick','broth-broker','lantern-fowl','boss-models-a','boss-models-b','boss-models-c','fourteen-seals-integration','fourteen-seals-campaign','qte','cinematic','fourth-egg','camera','mesh','models','environment','pause-menu','world-map','phase-cinematic','regional-cinematic','susano-cinematics','census-glassbeak','census-glassbeak-world','campaign','convergence','historical-landmarks','historical-easter-eggs','street-connectivity','miss-ramen-exterior','miss-ramen-interior','totality-wall','worcester-common','kelley-scene','common-scene','lake-scene','union-station','portland-scene','mechanics-hall','blackstone-canal','canal-scene','bancroft-tower','green-hill-park','antiquarian-society','vistas','historical-map','susano','secret-ending','xp-awards','hurricane-bettys-exterior','hurricane-bettys-interior','southbridge-npcs','southbridge-scene','domain-wiring','broth-walkers','public-art','pigs','pigs-world','chashu-heat','pig-difficulty','tonkotsu-emulsion','truffle-trial','pig-mechanics','guard','display-scaling','regional-presentation','golden-rematch','stuggle-brother','turtle-boy','scooter','worcester-npcs','pedestrians','norwich-scene','npc-memory','technocopia','technocopia-scene','session-integration','music-assets','walkin','progression','baseline','nightmare','counter-input','visuals','reward-save','fireball','market-space','market-scene','market-interior','pause-navigation','java-checks','controller-registry','controllers-compile','debate','restaurant-quest','competition','festival','late-night','gl-state','stream','box-instance','actor-pose','street-kit','atmosphere','visual-test-util','polish-kit','render-cost','player-models','npc-model')) {
  $code=Invoke-Logged 'cmd.exe' @('/c',"tests\run-$runner.cmd") $runner
  if($code -ne 0) { $failed++ }
+ if($runner -eq 'controllers-compile') { $controllersCode=$code }
+}
+# A-F2 (Grok G-037): a controllers-compile SKIP exits 0, exactly like a
+# compile, so the gate output must distinguish them. The .cmd writes a
+# SKIPPED marker on SKIP and removes it before compiling; report the
+# marker only when the runner exited 0 (a failure is already counted
+# above and makes no skip/compile claim).
+if($controllersCode -eq 0) {
+ if(Test-Path '.tools\controllers-compile\SKIPPED') { $controllersVerdict='controllers-compile: SKIPPED (JDK or android.jar missing; see controllers-compile.log)' }
+ else { $controllersVerdict='controllers-compile: COMPILED' }
+ Write-Host $controllersVerdict
+ [IO.File]::WriteAllText((Join-Path $PWD (Join-Path $step 'controllers-compile-verdict.txt')),$controllersVerdict,$utf8)
 }
 # Host-only benchmark and non-secret machine metadata; never device metrics.
 $cpu=Get-CimInstance Win32_Processor | Select-Object -First 1

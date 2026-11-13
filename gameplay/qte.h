@@ -35,6 +35,7 @@
 // caller applies the non-lethal outcome); it does not erase it:
 // anyFailure stays true and succeeded() stays false. The rescue prompt
 // is an ordinary prompt (fresh-press, disconnect, and pause rules apply).
+// Reachable only with stopOnMiss=false; no Session caller starts a rescue-bearing def that way today.
 // Mash prompts (the BlackHole void escape): the player must press Dodge
 // mashThreshold times before the deadline. Only fresh dodge edges count
 // (a held button counts zero, as with every prompt); wrong presses are
@@ -162,8 +163,20 @@ struct QteSequence {
   state=skipPrelude?QteState::PromptPreparation:QteState::CinematicStart;
   return true;
  }
+ // Observe a presence change without advancing the sequence (Grok
+ // G-037 L-A7): performs ONLY the L-A1 removal, so a leave-and-return
+ // or occupant swap entirely while paused cannot leave a stale
+ // snapshot. No state transition, no tick advancement, no other
+ // effect. Called from the paused branch of step() and from
+ // Session::observeCinematicPresence on renders that advance no ticks.
+ void observePresence(unsigned presence) {
+  if(state!=QteState::AwaitingInput) return;
+  presence&=15u;
+  for(unsigned i=0;i<4;i++) if(((presence>>i)&1u)==0) promptTargets[i]=false;
+ }
  void step(const std::array<Input,4>& in,unsigned presence,bool paused=false) {
-  if(state==QteState::Inactive || finished || paused) return;
+  if(state==QteState::Inactive || finished) return;
+  if(paused) { observePresence(presence); return; }
   presence&=15u;
   lastPresence=presence;
   ++stateTicks;
@@ -182,9 +195,13 @@ struct QteSequence {
      // target set: a player who joins after this tick never saw the full
      // window and must never be failed for it (Grok G-028 A-M2). A
      // player who leaves mid-prompt is removed from the snapshot at
-     // leave time (Grok G-033 L-A1). The snapshot is intersected
-     // with presence again when the prompt resolves, so a player who
-     // leaves mid-prompt is not judged either.
+     // leave time (Grok G-033 L-A1). The set is frozen from here:
+     // nothing refreshes it after the per-tick loop, and the per-tick
+     // L-A1 removal already intersects it with presence every tick,
+     // so at resolution it holds exactly the players who stayed. The
+     // old resolution-time freezeTargets was the identity function
+     // (Grok G-037 verdict 4, 28000-run differential fuzz) and was
+     // removed; the L-A4 exit membership tests are the safety net.
      for(unsigned i=0;i<4;i++) { prev[i]={in[i].dodge,in[i].interact,in[i].x<-0.5f,in[i].x>0.5f,in[i].charge}; holdArmed[i]=!in[i].charge; holdTicksHeld[i]=0; mashCounts[i]=0; results[i]=QtePlayerResult{}; everDisconnected[i]=false; promptTargets[i]=isTarget(static_cast<int>(i),activePrompt(),presence); }
      ticksInPrompt=0; suspendTicks=0;
      state=QteState::AwaitingInput; stateTicks=0;
@@ -205,7 +222,7 @@ struct QteSequence {
      if(!promptTargets[i]) continue;
      if((presence&(1u<<i))==0) { promptTargets[i]=false; continue; }
      anyTarget=true;
-     if(!in[i].connected) { results[i].disconnected=true; everDisconnected[i]=true; anySuspended=true; continue; }
+     if(!in[i].connected) { results[i].disconnected=true; everDisconnected[i]=true; if(!results[i].responded) anySuspended=true; continue; } // A-A7: a responded disconnect does not suspend the prompt (no 600-tick stall); everDisconnected still applies
      results[i].disconnected=false;
      if(results[i].responded) continue;
      stepPlayer(in[i],static_cast<int>(i),pr);
@@ -213,22 +230,22 @@ struct QteSequence {
     bool allResponded=true;
     for(unsigned i=0;i<4;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) allResponded=false;
     if(!anyTarget) { // no living target (everyone disconnected or absent): fail safe, non-lethal
-     anyFailure=true; disconnectTimeout=true; freezeTargets(presence); state=QteState::ResultAnimation; stateTicks=0; return;
+     anyFailure=true; disconnectTimeout=true; state=QteState::ResultAnimation; stateTicks=0; return;
     }
     if(anySuspended) {
      ++suspendTicks;
      if(suspendTicks>kQteDisconnectTimeoutTicks) {
       for(unsigned i=0;i<4;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) { results[i].responded=true; results[i].success=false; }
-      anyFailure=true; disconnectTimeout=true; freezeTargets(presence); state=QteState::ResultAnimation; stateTicks=0;
+      anyFailure=true; disconnectTimeout=true; state=QteState::ResultAnimation; stateTicks=0;
      }
      return; // the deadline does not advance while suspended
     }
-    if(stopOnMiss && pr.targetPlayer>=0 && anyFailure) {freezeTargets(presence);state=QteState::ResultAnimation;stateTicks=0;return;}
+    if(stopOnMiss && pr.targetPlayer>=0 && anyFailure) {state=QteState::ResultAnimation;stateTicks=0;return;}
     ++ticksInPrompt;
-    if(allResponded) { freezeTargets(presence); state=QteState::ResultAnimation; stateTicks=0; return; }
+    if(allResponded) { state=QteState::ResultAnimation; stateTicks=0; return; }
     if(ticksInPrompt>=pr.windowTicks) {
      for(unsigned i=0;i<4;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) { results[i].responded=true; results[i].success=false; }
-     anyFailure=true; freezeTargets(presence); state=QteState::ResultAnimation; stateTicks=0;
+     anyFailure=true; state=QteState::ResultAnimation; stateTicks=0;
     }
     return;
    }
@@ -299,12 +316,6 @@ struct QteSequence {
   return "";
  }
  private:
- // Freeze the judged target set when the prompt resolves: the
- // deadline-start snapshot intersected with presence at resolution.
- // A player who left during the prompt is not judged; a player who
- // joins during ResultAnimation cannot enter the set (L-1), because
- // promptTargets is never refreshed after this point.
- void freezeTargets(unsigned presence) { for(unsigned i=0;i<4;i++) promptTargets[i]=promptTargets[i] && (presence&(1u<<i))!=0; }
  bool isTarget(int player,const QtePrompt& pr,unsigned presence) const {
   if(stopOnMiss && everFailed[static_cast<unsigned>(player)])return false;
   if((presence&(1u<<static_cast<unsigned>(player)))==0) return false;
