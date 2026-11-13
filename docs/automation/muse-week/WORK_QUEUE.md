@@ -89,7 +89,7 @@ Direction: REALISTIC LIGHT, STYLIZED ART. Fixed oblique camera stays; graphics o
 - Stage C QUEUED: normalization (mapper, RX/RY fallback, HAT_X, axis-only L2, trigger dedup; bit-identical DualSense default profile).
 - Stage D QUEUED: calibration wizard + versioned persisted profiles.
 - Stage E DONE 2026-11-13 (Phase F): 12-slot lobby interface (12 diagnostic rows, LobbyRows inventory + registry-full reasons, D-pad cycling with input ownership; C1 stays an open Boss decision; no cat-menu route added).
-- Stage F QUEUED: haptics capability detection + per-device safeguards.
+- Stage F DONE 2026-11-13: haptic event scaling 4 to 12 (both GameActivity event loops grown to Assignments.LIMIT; HapticRouter owns the cluck mask + priority chain + participant test + intensity scale; AndroidFeedback.scale delegates to HapticRouter.scale; vibrator-capability cache verified 12-correct by read, no change; new C++ suite haptic_events (125 checks) + Java checks HapticRouterChecks; gate 184/184, checksum 2626 unchanged). Java IMPLEMENTED_UNVERIFIED; Grok compile + checks run owed (M-033). Design: docs/controller-stage-f-haptics.md.
 - Stage G QUEUED: full regression + JNI contract test + PC compile/build gates. NOTE: the JNI contract test LANDED in Phase D (tests/jni_contract_tests.cpp, 132 checks, gate 175); Stage G keeps the full regression + PC compile/build gates.
 - Stage H QUEUED: hardware validation (blocked on physical controllers + hub; blocked items stay blocked, never passed from mocks).
 

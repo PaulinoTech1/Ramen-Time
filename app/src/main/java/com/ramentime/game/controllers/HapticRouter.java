@@ -1,0 +1,53 @@
+package com.ramentime.game.controllers;
+
+/** Android-free resolution of per-player arena event bits to haptic
+ * events (controller Stage F). The sim sets the 17 documented bits
+ * on Player.events (arena.h:37); GameActivity snapshots them at
+ * snapshot[p*10+4] for all 12 players and posts one resolved event
+ * per player per frame. This class owns the pure decisions so the
+ * PC checks can pin them: the sound-only cluck mask, the fixed
+ * priority chain, the BossDefeated participant bit test, and the
+ * per-player intensity scale. GameActivity and AndroidFeedback are
+ * thin callers; behavior for players 0..3 is bit-identical to the
+ * inline code this replaces. */
+public final class HapticRouter {
+ private HapticRouter() {}
+ /** Bit 65536: the menacing boss cluck. Sound only, never a haptic. */
+ public static final int CLUCK_SOUND_BIT=65536;
+ /** Resolve raw arena event bits to the one haptic event for this
+  * player this frame, or null when nothing haptic remains (zero
+  * bits, or the sound-only cluck alone). Priority, highest first:
+  * GroundSlam, PlayerThrown, PoisonPeck, PhoenixScream, Cluck,
+  * PlayerDamage, EggImpact, EggThrow, Revived, Dodge, ChargeReady,
+  * then EggPickup as the default for pickup, teleport-hit,
+  * phase-change, cured, and any unknown bit. */
+ public static Feedback.Event resolve(int rawEvents) {
+  int events=rawEvents & ~CLUCK_SOUND_BIT;
+  if(events==0) return null;
+  if((events&32768)!=0) return Feedback.Event.GroundSlam;
+  if((events&8192)!=0) return Feedback.Event.PlayerThrown;
+  if((events&4096)!=0) return Feedback.Event.PoisonPeck;
+  if((events&512)!=0) return Feedback.Event.PhoenixScream;
+  if((events&64)!=0) return Feedback.Event.Cluck;
+  if((events&32)!=0) return Feedback.Event.PlayerDamage;
+  if((events&4)!=0) return Feedback.Event.EggImpact;
+  if((events&2)!=0) return Feedback.Event.EggThrow;
+  if((events&(128|256))!=0) return Feedback.Event.Revived;
+  if((events&8)!=0) return Feedback.Event.Dodge;
+  if((events&16)!=0) return Feedback.Event.ChargeReady;
+  return Feedback.Event.EggPickup;
+ }
+ /** BossDefeated participant test: bit p of the presence mask.
+  * Out-of-range players are never participants; bit 12 and above
+  * is not a player. */
+ public static boolean isParticipant(int mask,int player) {
+  if(player<0 || player>=Assignments.LIMIT) return false;
+  return (mask&(1<<player))!=0;
+ }
+ /** Per-player intensity scale: exactly the formula AndroidFeedback
+  * used inline. Each player's own intensity value drives their own
+  * scale; the reduced-motion factor applies uniformly. */
+ public static float scale(float global,float intensity,boolean reduced) {
+  return Math.max(0,Math.min(1,global*intensity*(reduced?.4f:1)));
+ }
+}

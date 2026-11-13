@@ -44,7 +44,7 @@ public final class AndroidFeedback implements Feedback {
     case DomainExpansion: timings=new long[]{60,250,100,100,100,180}; amplitudes=new int[]{100,0,80,130,180,255}; break;
     default: timings=new long[]{140}; amplitudes=new int[]{230};
    }
-   float scale=Math.max(0,Math.min(1,global*intensity[p]*(reduced?.4f:1)));
+   float scale=HapticRouter.scale(global,intensity[p],reduced);
    for(int i=0;i<amplitudes.length;i++) if(amplitudes[i]>0) {
     if(v.hasAmplitudeControl()) amplitudes[i]=Math.max(1,Math.round(amplitudes[i]*scale));
     else { amplitudes[i]=VibrationEffect.DEFAULT_AMPLITUDE; timings[i]=Math.max(1,Math.round(timings[i]*scale)); }

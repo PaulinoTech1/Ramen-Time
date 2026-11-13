@@ -1065,8 +1065,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   inChallenge=pressureChallengeStatus()!=0;
   inCooking=cookingStatus()!=0;
   counterPanel=counterPanel();
-  // Haptic event loops stay p<4 (Stage F owns haptic event scaling); the sound/flash loops below grow to 12 in Phase F.
-  if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<4;p++) if((participants&(1<<p))!=0) controllers.feedback.play(p,Feedback.Event.BossDefeated); }); }
+  // Haptic event loops cover all 12 players (controller Stage F); the sound/flash loops below grew to 12 in Phase F.
+  if((progress&3)==2 && lastRunResult!=2) { final int participants=mask; runOnUiThread(()->{ if(focused&&!paused) for(int p=0;p<Assignments.LIMIT;p++) if(HapticRouter.isParticipant(participants,p)) controllers.feedback.play(p,Feedback.Event.BossDefeated); }); }
   lastRunResult=progress&3;
   if(progress/8!=lastProgressRevision) { persistFight(); lastProgressRevision=progress/8; hudDirty=true; }
   if(fortuneWasActive && !inFortune) persistFortuneNow();
@@ -1079,8 +1079,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   if(!focused || paused) frameTiming.reset();
   else if(interval>0 && frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); frameTiming.reset(); }
-  // Stage F owns this haptic event loop (stays p<4); the damage-flash and sound loops below it grow to 12.
-  for(int p=0;p<4;p++) { final int player=p,events=((int)snapshot[p*10+4])&~65536/* bit 65536 is the sound-only boss cluck: no haptic */; if(events!=0) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,(events&32768)!=0?Feedback.Event.GroundSlam:(events&8192)!=0?Feedback.Event.PlayerThrown:(events&4096)!=0?Feedback.Event.PoisonPeck:(events&512)!=0?Feedback.Event.PhoenixScream:(events&64)!=0?Feedback.Event.Cluck:(events&32)!=0?Feedback.Event.PlayerDamage:(events&4)!=0?Feedback.Event.EggImpact:(events&2)!=0?Feedback.Event.EggThrow:(events&(128|256))!=0?Feedback.Event.Revived:(events&8)!=0?Feedback.Event.Dodge:(events&16)!=0?Feedback.Event.ChargeReady:Feedback.Event.EggPickup); }); }
+  // Haptic event loop (controller Stage F): all 12 players; HapticRouter owns the cluck mask + priority chain.
+  for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); }
   int damaged=0; for(int p=0;p<12;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
   if(damaged!=0) { final int hitPlayers=damaged; runOnUiThread(()->{ if(focused&&!paused) { hud.damage(hitPlayers,controllers.reducedMotion); if(cues!=null) cues.playDamage(); } }); }
   int impactEvents=0; for(int p=0;p<12;p++) impactEvents|=(int)snapshot[p*10+4];
