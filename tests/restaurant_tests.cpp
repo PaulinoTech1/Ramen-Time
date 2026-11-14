@@ -37,6 +37,21 @@ int main() {
   require(text.find("Woostah")!=std::string::npos && text.find("508")!=std::string::npos,"counter header names Woostah and the 508");
   for(int a=0;a<ramen::kCounterActions;a++) require(!ramen::actionLabel(r.diners[0],a).empty(),"every action has a label");
  }
+ { // Feel Alive D3: the greeting branches. Hunger dominates; the
+  // victory lines replace only the branches that tell a victorious
+  // party to go fight a chicken they already beat.
+  ramen::Restaurant r;
+  require(ramen::cookGreeting(r,1).find("Back again! Look at the menu board")!=std::string::npos,"the default greeting is unchanged without the victory");
+  require(ramen::cookGreeting(r,1,true).find("regulars are still talking")!=std::string::npos,"the victory greeting fires with the victory flag");
+  require(ramen::restaurantText(r,1).find("regulars are still talking")==std::string::npos,"restaurantText defaults to the pre-victory greeting");
+  require(ramen::restaurantText(r,1,true).find("regulars are still talking")!=std::string::npos,"restaurantText forwards the victory flag");
+  r.diners[0].fullness=10;
+  require(ramen::cookGreeting(r,1,true).find("starving")!=std::string::npos,"hunger dominates: the starving line is unchanged after the victory");
+  r.diners[0].fullness=100;
+  require(ramen::cookGreeting(r,1).find("go settle things with that chicken")!=std::string::npos,"the pre-victory all-full line is unchanged");
+  require(ramen::cookGreeting(r,1,true).find("quiet minute after that chicken")!=std::string::npos,"the victory all-full line replaces the stale instruction");
+  require(ramen::cookGreeting(r,1,true).find("go settle things")==std::string::npos,"the victory all-full line never sends the party back to a beaten fight");
+ }
  { // Inventory: ordering deducts tickets and adds to the tray; failures change nothing.
   ramen::Diner d; require(d.tickets==ramen::kStartTickets && d.fullness==ramen::kStartFullness && d.trayCount()==0,"fresh diner");
   require(ramen::order(d,1)==MealResult::Ordered && d.tickets==4 && d.tray[1]==1,"order shoyu");
@@ -143,6 +158,19 @@ int main() {
   wipe.meal.diners[0].fullness=10; openCounter(wipe); require(wipe.meal.counterOpen && ramen::restaurantText(wipe.meal,15).find("starving")!=std::string::npos,"cook reacts to starving party");
   wipe.restartFight(15); require(!wipe.meal.counterOpen && wipe.arena.players[0].health==90 && wipe.arena.players[0].inventory==9,"restart applies hunger, closes counter");
   ramen::Session early; early.meal.diners[0].fullness=100; early.restartFight(15); require(!early.opening.fightReady() && early.opening.line==0 && early.arena.players[0].inventory==12,"restart during opening resets only the hidden fight and does not skip the opening");
+ }
+ { // Feel Alive D3: the greeting route. The same counter call reads
+  // the Session's openingVictory before and after the real victory
+  // transition, and the greeting changes on the return visit.
+  ramen::Session s; finishOpening(s); require(s.opening.fightReady(),"opening done on the greeting route");
+  require(!s.progress.openingVictory,"no opening victory before the fight");
+  const auto before=ramen::restaurantText(s.meal,15,s.progress.openingVictory);
+  require(before.find("regulars are still talking")==std::string::npos && before.find("Back again! Look at the menu board")!=std::string::npos,"the cook greets a new party with the ordinary line");
+  winFight(s); require(s.progress.openingVictory,"the opening victory is recorded");
+  openCounter(s); require(s.meal.counterOpen,"the counter opens after the victory");
+  const auto after=ramen::restaurantText(s.meal,15,s.progress.openingVictory);
+  require(after.find("regulars are still talking")!=std::string::npos,"the cook remembers the victory on the return visit");
+  require(after.find("508 special")!=std::string::npos,"the victory greeting keeps the menu-board content");
  }
  { // RTMEAL 4 save: roundtrip, transactional rejection, bounds, v1/v2 migration.
   ramen::Restaurant r; r.diners[0].tray={2,1,0,0,0}; r.diners[0].missTray={1,0,2}; r.diners[1].tickets=99; r.diners[2].fullness=0; r.diners[3].decayTicks=599; r.fightRewarded=true; r.open();

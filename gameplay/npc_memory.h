@@ -257,6 +257,9 @@ struct NpcDialogueSnapshot {
  bool coupleMidConversation{}; // winter.modalActive(): Mira and Eli are mid-conversation
 };
 inline constexpr const char* kVanceEvidenceLine="I heard you've been asking questions. About my staff? They're very loyal.";
+// Feel Alive D2: Dev's aftermath line. Dev stays terse and guarded;
+// nothing is resolved, and the line claims no resolution.
+inline constexpr const char* kDevEvidenceLine="You heard him, then. ...Thanks for asking.";
 inline constexpr const char* kEngineerFixedLine="It's fixed. Still working.";
 inline constexpr const char* kEngineerRecipeLine="You know what the problem is now? We need a better recipe.";
 inline constexpr const char* kCookVictoryLine="Four ajitama again? After the chicken, I thought you'd want something quieter.";
@@ -277,6 +280,17 @@ inline NpcDialogueLine memoryDialogue(const NpcMemoryStore& store,MemorySubject 
   case MemorySubject::Vance:
    if((knowsFact(store,subject,NpcFact::ExposedDeception) || snap.ownerEvidence) && !acknowledgedFact(store,subject,NpcFact::ExposedDeception))
     return {DialoguePriority::Unresolved,kVanceEvidenceLine,false,NpcFact::ExposedDeception,0};
+   break;
+  case MemorySubject::Dev:
+   // Feel Alive D2: the aftermath line. It fires only after the player
+   // has heard Vance's deflection (his ExposedDeception line
+   // acknowledged) and the exposure has been recorded for Dev by the
+   // talk itself (recordNpcTalkMemory), so the aftermath follows the
+   // confrontation beat and the standard acknowledge protocol
+   // suppresses repeats. A new day re-arms both acknowledgements, so
+   // the ordering (Vance first, then Dev) is preserved across days.
+   if(knowsFact(store,subject,NpcFact::ExposedDeception) && acknowledgedFact(store,MemorySubject::Vance,NpcFact::ExposedDeception) && !acknowledgedFact(store,subject,NpcFact::ExposedDeception))
+    return {DialoguePriority::QuestOutcome,kDevEvidenceLine,false,NpcFact::ExposedDeception,0};
    break;
   case MemorySubject::EmbeddedEngineer:
    if((knowsFact(store,subject,NpcFact::QuestCompleted) || snap.ramenExeStage>=3) && !acknowledgedFact(store,subject,NpcFact::QuestCompleted)) {

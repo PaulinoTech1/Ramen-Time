@@ -82,6 +82,25 @@ int main() {
  require(memoryDialogue(d2,MemorySubject::Vance,noSnap).line!=nullptr,"the stored evidence fact fires the line too");
  require(acknowledgeFact(d2,MemorySubject::Vance,NpcFact::ExposedDeception),"acknowledge the evidence line");
  require(memoryDialogue(d2,MemorySubject::Vance,noSnap).line==nullptr,"the acknowledged Vance line falls through to the roster rotation");
+ // Feel Alive D2: Dev's aftermath line. It needs the exposure recorded
+ // for Dev AND Vance's line already acknowledged, and it falls through
+ // once Dev's own acknowledgement lands. A new day re-arms both, so
+ // the ordering (Vance first, then Dev) is preserved across days.
+ NpcMemoryStore dd0;
+ require(memoryDialogue(dd0,MemorySubject::Dev,noSnap).line==nullptr,"Dev has no aftermath line before the investigation");
+ require(recordFact(dd0,MemorySubject::Dev,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,-1,1),"record the exposure for Dev");
+ require(memoryDialogue(dd0,MemorySubject::Dev,noSnap).line==nullptr,"Dev stays quiet until Vance has been confronted");
+ require(recordFact(dd0,MemorySubject::Vance,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,-1,1),"record the exposure for Vance");
+ require(memoryDialogue(dd0,MemorySubject::Dev,noSnap).line==nullptr,"Dev stays quiet until Vance's line has been heard");
+ require(acknowledgeFact(dd0,MemorySubject::Vance,NpcFact::ExposedDeception),"acknowledge Vance's line");
+ const auto devLine=memoryDialogue(dd0,MemorySubject::Dev,noSnap);
+ require(devLine.line!=nullptr && std::string(devLine.line)==kDevEvidenceLine && devLine.priority==DialoguePriority::QuestOutcome && devLine.factUsed==NpcFact::ExposedDeception,"Dev's aftermath line fires after the confrontation");
+ require(acknowledgeFact(dd0,MemorySubject::Dev,NpcFact::ExposedDeception),"acknowledge Dev's line");
+ require(memoryDialogue(dd0,MemorySubject::Dev,noSnap).line==nullptr,"the acknowledged Dev line falls through to the roster rotation");
+ advanceMemoryDay(dd0,2);
+ require(memoryDialogue(dd0,MemorySubject::Dev,noSnap).line==nullptr,"a new day re-arms both lines, so Dev waits for Vance again");
+ require(acknowledgeFact(dd0,MemorySubject::Vance,NpcFact::ExposedDeception),"Vance's line is heard again on the new day");
+ require(memoryDialogue(dd0,MemorySubject::Dev,noSnap).line!=nullptr,"Dev's aftermath line re-arms after Vance is heard again");
  NpcMemoryStore e;
  require(recordFact(e,MemorySubject::EmbeddedEngineer,NpcFact::QuestCompleted,NpcKnowledgeSource::Quest,-1,1),"record the completed research");
  NpcDialogueSnapshot engSnap{}; engSnap.ramenExeStage=3;
@@ -235,6 +254,38 @@ int main() {
  dv.step(idle(),15); // release the confirm hold set by world.enter
  { auto in=idle(); in[0].interact=true; dv.step(in,15); }
  require(dv.npcs.knows(NpcId::ExploitativeOwner,NpcEvent::SawExhaustion),"talking to Dev records the first Vance evidence fact in play");
+ // Feel Alive D2: the full Dev route through live play. Talk to Dev,
+ // complete the chain through Rosa and Tomas, return to Dev (nothing
+ // new yet), hear Vance's deflection, then return to Dev: the
+ // aftermath line fires once and the ordinary rotation resumes.
+ Session dd=ready(); dd.world.area=AreaId::Canal; dd.clock.minuteOfDay=720; dd.world.walkers[0]={-3,0};
+ dd.step(idle(),15);
+ { auto in=idle(); in[0].interact=true; dd.step(in,15); }
+ require(dd.ambientText.find("Thanks for asking")==std::string::npos,"Dev rotates his ordinary line before the confrontation");
+ dd.world.area=AreaId::SouthbridgeStreet; dd.step(idle(),15);
+ dd.world.walkers[0]={2.5f,-2.f};
+ { auto in=idle(); in[0].interact=true; dd.step(in,15); }
+ require(dd.npcs.knows(NpcId::ExploitativeOwner,NpcEvent::HeardFormerEmployee),"Rosa wires the second fact on the Dev route");
+ dd.step(idle(),15); dd.world.walkers[0]={-4.f,1.f};
+ { auto in=idle(); in[0].interact=true; dd.step(in,15); }
+ require(dd.npcs.knows(NpcId::ExploitativeOwner,NpcEvent::HeardScheduling),"Tomas wires the third fact on the Dev route");
+ require(dd.npcs.ownerExploitationEstablished(),"the chain is established on the Dev route");
+ dd.world.area=AreaId::Canal; dd.step(idle(),15); dd.world.walkers[0]={-3,0};
+ { auto in=idle(); in[0].interact=true; dd.step(in,15); }
+ require(dd.ambientText.find("Thanks for asking")==std::string::npos,"Dev says nothing new before Vance is confronted");
+ require(!knowsFact(dd.npcMemory,MemorySubject::Dev,NpcFact::ExposedDeception),"no Dev exposure fact is recorded before the confrontation");
+ dd.step(idle(),15); dd.world.walkers[0]={3,0.5f};
+ { auto in=idle(); in[0].interact=true; dd.step(in,15); }
+ require(dd.ambientText.find("asking questions")!=std::string::npos,"Vance confronts the player on the Dev route");
+ require(acknowledgedFact(dd.npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception),"Vance's line is acknowledged once shown");
+ dd.step(idle(),15); dd.world.walkers[0]={-3,0};
+ { auto in=idle(); in[0].interact=true; dd.step(in,15); }
+ require(dd.ambientText.find("Thanks for asking")!=std::string::npos,"Dev's aftermath line fires after the confrontation");
+ require(knowsFact(dd.npcMemory,MemorySubject::Dev,NpcFact::ExposedDeception),"the exposure is recorded for Dev by the talk");
+ require(acknowledgedFact(dd.npcMemory,MemorySubject::Dev,NpcFact::ExposedDeception),"Dev's line is acknowledged once shown");
+ dd.step(idle(),15);
+ { auto in=idle(); in[0].interact=true; dd.step(in,15); }
+ require(dd.ambientText.find("Thanks for asking")==std::string::npos,"Dev's aftermath line fires once, then the ordinary rotation resumes");
  Session ck=ready(); ck.progress.openingVictory=true; ck.world.walkers[0]={0,-2.4f};
  require(ck.openNpcChat(15),"the cook chat opens at the counter");
  require(chatText(ck.chats).find("After the chicken")!=std::string::npos,"the cook victory line fires after the opening win");

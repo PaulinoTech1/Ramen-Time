@@ -199,15 +199,21 @@ inline std::string resultText(const Diner& d) {
   default: return "";
  }
 }
-inline std::string cookGreeting(const Restaurant& r,unsigned presence) {
+inline std::string cookGreeting(const Restaurant& r,unsigned presence,bool openingVictory=false) {
  bool starving=false,allFull=true,any=false;
  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { any=true; const auto t=tierOf(r.diners[i].fullness); starving=starving||t==HungerTier::Starving; allFull=allFull&&t==HungerTier::Full; }
  if(any && starving) return "COUNTER COOK: You look starving. Nobody fights a chicken on an empty stomach in Woostah. Eat something.";
- if(any && allFull) return "COUNTER COOK: Nobody's hungry? Then go settle things with that chicken.";
+ // Feel Alive D3: after the opening victory the cook remembers. The
+ // starving branch is unchanged (hunger dominates); the other two
+ // branches stop telling a victorious party to go fight a chicken
+ // they already beat. The victory default keeps the menu-board and
+ // 508-special content of the ordinary greeting.
+ if(any && allFull) return openingVictory?"COUNTER COOK: Nobody's hungry? Good. You earned a quiet minute after that chicken.":"COUNTER COOK: Nobody's hungry? Then go settle things with that chicken.";
+ if(any && openingVictory) return "COUNTER COOK: Back again! The regulars are still talking about that fight. Look at the menu board and tell me what you want. The 508 special is on today.";
  return "COUNTER COOK: Back again! Look at the menu board and tell me what you want. The 508 special is on today.";
 }
-inline std::string restaurantText(const Restaurant& r,unsigned presence) {
- std::string text=std::string(kCounterName)+" - prices in noodle tickets | Woostah, MA 01610 | 508-555-RAMN\n"+cookGreeting(r,presence)+"\nMENU:";
+inline std::string restaurantText(const Restaurant& r,unsigned presence,bool openingVictory=false) {
+ std::string text=std::string(kCounterName)+" - prices in noodle tickets | Woostah, MA 01610 | 508-555-RAMN\n"+cookGreeting(r,presence,openingVictory)+"\nMENU:";
  for(const auto& f:kMenu) text+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
  for(unsigned i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue; const auto& d=r.diners[i];

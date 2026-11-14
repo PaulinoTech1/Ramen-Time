@@ -11,6 +11,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <initializer_list>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -97,6 +98,57 @@ int main() {
  require(walkupLineCount(-1)==0 && walkupLineCount(99)==0,"walkupLineCount rejects bad indices");
  require(std::string(walkupLine(0,-1)).empty() && std::string(walkupLine(0,3)).empty() && std::string(walkupLine(-1,0)).empty(),"walkupLine rejects bad indices");
  require(walkupArea(-1)==AreaId::Count && walkupArea(38)==AreaId::Count,"walkupArea rejects bad indices");
+ // --- Feel Alive D1: liberation lines. One per speaker, non-empty,
+ // distinct from the speaker's rotation lines, no boss names (C2),
+ // no cars, bad indices silent. ---
+ for(int i=0;i<kWalkupSpeakerCount;i++) {
+  const std::string lib=walkupLiberatedLine(i);
+  require(!lib.empty(),"every speaker has a liberation line");
+  for(int l=0;l<walkupLineCount(i);l++) require(lib!=walkupLine(i,l),"the liberation line is distinct from the rotation lines");
+  for(const auto& def:kBossDefs) require(lib.find(def.displayName)==std::string::npos,"no liberation line names a boss");
+  require(lib.find("Susano")==std::string::npos && lib.find("Golden")==std::string::npos,"no liberation line names the secret or opening boss either");
+  require(lib.find(" car ")==std::string::npos && lib.find(" cars ")==std::string::npos && lib.find("drive")==std::string::npos,"no liberation line has cars");
+ }
+ require(std::string(walkupLiberatedLine(-1)).empty() && std::string(walkupLiberatedLine(38)).empty(),"walkupLiberatedLine rejects bad indices");
+ // --- Feel Alive D1: the liberation derivation. Market turns on the
+ // opening victory, Technocopia on the repaired controller, every
+ // other area on ALL of its trigger bosses defeated. The mapping is
+ // pinned boss by boss, so a moved trigger breaks this test. ---
+ {
+  auto maskFor=[](std::initializer_list<BossId> ids){
+   std::array<bool,static_cast<std::size_t>(kBossCount)> m{};
+   for(auto id:ids) m[static_cast<std::size_t>(id)]=true;
+   return m;
+  };
+  const auto none=maskFor({});
+  for(int a=0;a<10;a++) require(!walkupAreaLiberated(static_cast<AreaId>(a),none,false,0),"nothing is liberated at a fresh start");
+  require(!walkupAreaLiberated(AreaId::Market,maskFor({BossId::BrothBroker,BossId::GoldenChicken}),false,0),"defeating the Market bosses without the opening victory does not liberate the Market");
+  require(walkupAreaLiberated(AreaId::Market,none,true,0),"the opening victory liberates the Market");
+  require(!walkupAreaLiberated(AreaId::TechnocopiaLobby,none,false,2),"stage 2 does not liberate the lobby");
+  require(walkupAreaLiberated(AreaId::TechnocopiaLobby,none,false,3),"the repaired controller liberates the lobby");
+  require(walkupAreaLiberated(AreaId::TechnocopiaResearch,none,false,3),"the repaired controller liberates the research floor");
+  const auto all=maskFor({BossId::KettleWarden,BossId::CensusHen,BossId::Glassbeak,BossId::RailConductor,BossId::BrineMatriarch,BossId::ChalkComb,BossId::LatticeBantam,BossId::BlizzardBroody,BossId::OrchardHen,BossId::ChimneyRooster,BossId::Bellringer,BossId::ArchivistChick,BossId::BrothBroker,BossId::LanternFowl,BossId::GoldenChicken,BossId::ChashuEmperor,BossId::TonkotsuTitan,BossId::TruffleTyrant,BossId::SusanoChicken});
+  require(!walkupAreaLiberated(AreaId::TechnocopiaLobby,all,false,0),"defeating every boss does not liberate Technocopia without the repair");
+  require(!walkupAreaLiberated(AreaId::Canal,maskFor({BossId::KettleWarden}),false,0),"the Kettle Warden alone does not liberate the Canal");
+  require(!walkupAreaLiberated(AreaId::Canal,maskFor({BossId::TonkotsuTitan}),false,0),"the Tonkotsu Titan alone does not liberate the Canal");
+  require(walkupAreaLiberated(AreaId::Canal,maskFor({BossId::KettleWarden,BossId::TonkotsuTitan}),false,0),"both Canal bosses liberate the Canal");
+  require(!walkupAreaLiberated(AreaId::PortlandStreet,maskFor({BossId::CensusHen,BossId::RailConductor}),false,0),"two of three Portland bosses do not liberate the street");
+  require(walkupAreaLiberated(AreaId::PortlandStreet,maskFor({BossId::CensusHen,BossId::RailConductor,BossId::LanternFowl}),false,0),"all three Portland bosses liberate the street");
+  require(!walkupAreaLiberated(AreaId::QuinsigamondLake,maskFor({BossId::BrineMatriarch}),false,0),"one Lake boss does not liberate the Lake");
+  require(walkupAreaLiberated(AreaId::QuinsigamondLake,maskFor({BossId::BrineMatriarch,BossId::OrchardHen}),false,0),"both Lake bosses liberate the Lake");
+  require(!walkupAreaLiberated(AreaId::WorcesterCommon,maskFor({BossId::ChalkComb,BossId::BlizzardBroody,BossId::Bellringer,BossId::Glassbeak}),false,0),"four of five Common bosses do not liberate the Common");
+  require(walkupAreaLiberated(AreaId::WorcesterCommon,maskFor({BossId::ChalkComb,BossId::BlizzardBroody,BossId::Bellringer,BossId::Glassbeak,BossId::TruffleTyrant}),false,0),"all five Common bosses liberate the Common");
+  require(walkupAreaLiberated(AreaId::NorwichStreet,maskFor({BossId::LatticeBantam}),false,0),"the Norwich boss liberates Norwich");
+  require(walkupAreaLiberated(AreaId::SouthbridgeStreet,maskFor({BossId::ChimneyRooster}),false,0),"the Southbridge boss liberates Southbridge");
+  require(!walkupAreaLiberated(AreaId::KelleySquare,maskFor({BossId::ArchivistChick}),false,0),"one Kelley boss does not liberate the Square");
+  require(walkupAreaLiberated(AreaId::KelleySquare,maskFor({BossId::ArchivistChick,BossId::ChashuEmperor}),false,0),"both Kelley bosses liberate the Square");
+  require(!walkupAreaLiberated(AreaId::Count,all,true,9),"no area is liberated for a bad area id");
+  for(int a=0;a<10;a++) {
+   const auto area=static_cast<AreaId>(a);
+   if(area==AreaId::Market || area==AreaId::TechnocopiaLobby || area==AreaId::TechnocopiaResearch) continue;
+   require(!walkupAreaLiberated(area,maskFor({BossId::SusanoChicken}),false,0),"Susano alone liberates no district");
+  }
+ }
  // --- Names: unique, and colliding with nobody. ---
  for(int i=0;i<kWalkupSpeakerCount;i++) for(int j=i+1;j<kWalkupSpeakerCount;j++)
   require(std::string(walkupName(i))!=walkupName(j),"speaker names are unique across all 38");
@@ -175,6 +227,22 @@ int main() {
   require(std::string(st.talk(-1)).empty() && std::string(st.talk(38)).empty(),"talking to a bad index returns silence");
   require(std::string(st.talk(0))==walkupLine(0,1),"a bad-index talk mutates nothing");
   require(validWalkupState(st),"rotation stays valid after bad-index talks");
+ }
+ // --- Feel Alive D1: the liberation line fires once per session and
+ // does not advance the rotation. ---
+ {
+  WalkupState st;
+  require(std::string(st.talk(0,true))==walkupLiberatedLine(0),"the first liberated talk shows the liberation line");
+  require(std::string(st.talk(0,true))==walkupLine(0,0),"the second liberated talk resumes the rotation at the first line");
+  require(std::string(st.talk(0))==walkupLine(0,1),"the rotation advances normally after the liberation line");
+  require(std::string(st.talk(1))==walkupLine(1,0),"another speaker starts its own rotation");
+  require(std::string(st.talk(1,true))==walkupLiberatedLine(1),"the liberation line can fire after the rotation started");
+  require(std::string(st.talk(1))==walkupLine(1,1),"the liberation line does not advance that rotation either");
+  require(std::string(st.talk(-1,true)).empty() && std::string(st.talk(38,true)).empty(),"a bad-index liberated talk returns silence");
+  require(std::string(st.talk(0))==walkupLine(0,2),"a bad-index liberated talk mutates nothing");
+  require(validWalkupState(st),"rotation stays valid after liberation talks");
+  WalkupState fresh;
+  require(std::string(fresh.talk(0,true))==walkupLiberatedLine(0),"a fresh state re-arms the liberation line, like a Continue");
  }
  // --- Placement against the LIVE trigger code. ---
  {
@@ -394,6 +462,68 @@ int main() {
   settle(s,1);
   press(s,0,1);
   require(s.chats.active(),"the press opens the chat");
+ }
+ // --- Feel Alive D1: Session routes. First visit vs revisit through
+ // the real routing branch, with pre-set defeated flags (the
+ // established convention for state-derived text; boss-defeat
+ // reachability is proven by the fight suites). ---
+ {
+  // Canal: Irene shows her rotation until both Canal bosses fall.
+  HEAP_SESSION(s);
+  exploreIn(s,AreaId::Canal,1);
+  s.world.walkers[0]={2.f,-3.5f}; // Irene
+  settle(s,1);
+  require(s.walkupBranchIndex(0)==36,"Irene is the branch speaker at her spot");
+  require(s.walkupWinsForPlayer(0),"no higher branch claims the press at Irene's spot");
+  press(s,0,1);
+  require(s.ambientText==std::string("Irene: ")+walkupLine(36,0),"the first visit shows Irene's first rotation line");
+  releaseTick(s,1);
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
+  press(s,0,1);
+  require(s.ambientText==std::string("Irene: ")+walkupLine(36,1),"one defeated boss does not liberate the Canal");
+  releaseTick(s,1);
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated=true;
+  press(s,0,1);
+  require(s.ambientText==std::string("Irene: ")+walkupLiberatedLine(36),"the revisit after both defeats shows the liberation line");
+  releaseTick(s,1); press(s,0,1);
+  require(s.ambientText==std::string("Irene: ")+walkupLine(36,2),"the next talk resumes the rotation");
+ }
+ {
+  // Market: Vera shows her rotation until the opening victory.
+  HEAP_SESSION(s);
+  exploreIn(s,AreaId::Market,1);
+  s.clock.minuteOfDay=1200; // 20:00, outside Silas's hours
+  s.progress.openingVictory=false;
+  s.world.walkers[0]={6.f,-3.f}; // Vera
+  settle(s,1);
+  require(s.walkupBranchIndex(0)==35,"Vera is the branch speaker at her spot");
+  require(s.walkupWinsForPlayer(0),"no higher branch claims the press at Vera's spot");
+  press(s,0,1);
+  require(s.ambientText==std::string("Vera: ")+walkupLine(35,0),"the first visit shows Vera's first rotation line");
+  releaseTick(s,1);
+  s.progress.openingVictory=true;
+  press(s,0,1);
+  require(s.ambientText==std::string("Vera: ")+walkupLiberatedLine(35),"the revisit after the opening victory shows the liberation line");
+  releaseTick(s,1); press(s,0,1);
+  require(s.ambientText==std::string("Vera: ")+walkupLine(35,1),"the next talk resumes the rotation");
+ }
+ {
+  // Technocopia lobby: Sam shows his rotation until the controller is fixed.
+  HEAP_SESSION(s);
+  exploreIn(s,AreaId::TechnocopiaLobby,1);
+  s.technocopia.ramenExeStage=0;
+  s.world.walkers[0]={0.f,-1.5f}; // Sam
+  settle(s,1);
+  require(s.walkupBranchIndex(0)==12,"Sam is the branch speaker at his spot");
+  require(s.walkupWinsForPlayer(0),"no higher branch claims the press at Sam's spot");
+  press(s,0,1);
+  require(s.ambientText==std::string("Sam: ")+walkupLine(12,0),"the first visit shows Sam's first rotation line");
+  releaseTick(s,1);
+  s.technocopia.ramenExeStage=3;
+  press(s,0,1);
+  require(s.ambientText==std::string("Sam: ")+walkupLiberatedLine(12),"the revisit after the repair shows the liberation line");
+  releaseTick(s,1); press(s,0,1);
+  require(s.ambientText==std::string("Sam: ")+walkupLine(12,1),"the next talk resumes the rotation");
  }
  std::cout<<"walkup_speakers checks="<<checks<<" PASS\n";
  return 0;

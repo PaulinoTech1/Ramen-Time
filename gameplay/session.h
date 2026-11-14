@@ -1679,6 +1679,15 @@ struct Session {
   if(near==NpcId::TiredEmployee) npcs.recordEvent(NpcId::ExploitativeOwner,NpcEvent::SawExhaustion);
   if(npcs.ownerExploitationEstablished() && !knowsFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception))
    recordFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,player,clock.day);
+  // Feel Alive D2: the player tells Dev about the confrontation. Once
+  // Vance's deflection has been heard (his ExposedDeception line
+  // acknowledged), talking to Dev records the exposure for Dev too, so
+  // the aftermath line can fire through the standard acknowledge
+  // protocol. Quest source: the fact's provenance is the evidence
+  // chain, the same as Vance's record. Recording is idempotent and
+  // never touches the acknowledged bit.
+  if(near==NpcId::TiredEmployee && acknowledgedFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception))
+   recordFact(npcMemory,MemorySubject::Dev,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,player,clock.day);
  }
  // Talking to a Southbridge local: Rosa's account wires the former-
  // employee evidence fact, Tomas's lunch-break deflection wires the
@@ -3131,9 +3140,14 @@ struct Session {
     // is the prompt's derivation too, so the prompt and the press
     // agree by construction; in the loop the higher-branch check is
     // implied by fall-through and kept for that shared derivation.
+    // Feel Alive D1: in a liberated area the first talk shows the
+    // speaker's liberation line once per session, from the same
+    // durable state the guide and the engineer line read.
     if(walkupWinsForPlayer(i)) {
      const int speaker=walkupBranchIndex(i);
-     ambientText=std::string(walkupName(speaker))+": "+walkups.talk(speaker); ambientTextTicks=240;
+     std::array<bool,static_cast<std::size_t>(kBossCount)> defeatedMask{};
+     for(int b=0;b<kBossCount;b++) defeatedMask[static_cast<std::size_t>(b)]=bossProgress.bosses[static_cast<std::size_t>(b)].defeated;
+     ambientText=std::string(walkupName(speaker))+": "+walkups.talk(speaker,walkupAreaLiberated(walkupArea(speaker),defeatedMask,progress.openingVictory,technocopia.ramenExeStage)); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
