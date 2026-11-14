@@ -1019,6 +1019,7 @@ inline bool animeFigureValid(const Model& m) {
  const auto b=modelBounds(m);
  if(!std::isfinite(b.minX) || !std::isfinite(b.maxX) || !std::isfinite(b.minY) || !std::isfinite(b.maxY)) return false;
  if(b.maxY-b.minY<1.0f || b.maxY-b.minY>3.0f) return false; // a figure, not a speck or a mountain
+ if(b.minY<-0.01f) return false; // never below the floor (Stage G: matches every boss validator)
  if(b.maxX-b.minX<0.2f || b.maxX-b.minX>2.0f) return false;
  return true;
 }

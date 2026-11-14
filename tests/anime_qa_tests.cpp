@@ -430,6 +430,7 @@ int main() {
   require(!animeFigureValid(withEmptyPart(goodPlayer)),"animeFigureValid rejects a model with an empty part");
   require(!animeFigureValid(withNaNVertex(goodPlayer)),"animeFigureValid rejects a model with a NaN vertex");
   require(!animeFigureValid(truncatedTo(goodPlayer,11)),"animeFigureValid rejects a model below the 12-part core");
+  require(!animeFigureValid(shiftedBelowFloor(goodPlayer)),"animeFigureValid rejects a below-floor model");
   require(!animeFigureValid(stretchedTall(goodPlayer)),"animeFigureValid rejects a model taller than its envelope");
   GoldenChicken gb; gb.phase=1;
   const Model goodGolden=buildAnimeGoldenModel(gb,600,0,0.f,true);
@@ -458,6 +459,7 @@ int main() {
   require(!npcFigureValid(withNaNVertex(goodNpc)),"npcFigureValid rejects a model with a NaN vertex");
   require(!npcFigureValid(truncatedTo(goodNpc,6)),"npcFigureValid rejects a model below its part minimum");
   require(!npcFigureValid(paddedTo(goodNpc,12)),"npcFigureValid rejects a model above its part maximum");
+  require(!npcFigureValid(shiftedBelowFloor(goodNpc)),"npcFigureValid rejects a below-floor model");
   require(!npcFigureValid(stretchedTall(goodNpc)),"npcFigureValid rejects a model taller than its envelope");
   SusanoChicken sb; sb.stage=3;
   const Model goodSusano=buildSusanoModel(sb,0,0.f);

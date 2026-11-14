@@ -325,6 +325,7 @@ inline bool npcFigureValid(const Model& m) {
  const auto b=modelBounds(m);
  if(!std::isfinite(b.minX) || !std::isfinite(b.maxX) || !std::isfinite(b.minY) || !std::isfinite(b.maxY) || !std::isfinite(b.minZ) || !std::isfinite(b.maxZ)) return false;
  if(b.maxY-b.minY<1.0f || b.maxY-b.minY>2.1f) return false; // a figure, not a speck or a mountain
+ if(b.minY<-0.01f) return false; // never below the floor (Stage G: matches every boss validator)
  if(b.maxX-b.minX<0.2f || b.maxX-b.minX>1.2f) return false;
  if(b.maxZ-b.minZ<0.2f || b.maxZ-b.minZ>1.2f) return false;
  return true;
