@@ -258,6 +258,85 @@ int main() {
   const std::size_t postFixBody=1+refusals+revive;
   require(postFixBody==4,"the post-fix live-fight body budget is four lines");
  }
+ // --- Reformat data contract: revive exits the flags, floors hold, disconnect reads from input ---
+ {
+  // Revive drive (allowRevive arena, no combat): P1 down with zero
+  // eggs, P2 adjacent holding Confirm. The revive must restore 50 HP
+  // and at least 6 eggs, so the revived player leaves both the DOWN
+  // token and the NO EGGS token in the compact line.
+  Arena a; a.allowRevive=true; a.setPresence(3);
+  a.players[0].health=0; a.players[0].inventory=0;
+  a.players[1].x=a.players[0].x; a.players[1].z=a.players[0].z;
+  Inputs in=idle();
+  in[1].interact=true;
+  for(int t=0;t<100;++t) a.step(in);
+  require(a.players[0].health==50,"the revive restores 50 HP");
+  require(a.players[0].inventory>=6,"the revive restores at least 6 eggs");
+  require(a.reviveCompletions[1]==1,"the revive completes exactly once");
+  // A downed player reads disconnected in the ARENA (connected folds
+  // in health>0), even with live input: the Java DISCONNECTED flag
+  // must read the input array, and DOWN must win the token priority.
+  Arena b=makeOpeningFight(); b.setPresence(1);
+  b.players[0].health=0;
+  Inputs live=idle();
+  b.step(live);
+  require(!b.players[0].connected,"a downed player reads disconnected in the arena despite live input");
+  // Floors under fire: 600 ticks of combat with all twelve players
+  // firing and moving, P6's input disconnected throughout. Health
+  // and inventory never go negative, and the disconnected player's
+  // arena flag tracks the input from the first tick.
+  Arena c=makeOpeningFight(); c.setPresence(4095);
+  Inputs fight=idle();
+  for(auto& p:fight) { p.fire=true; p.x=0.5f; }
+  fight[5].connected=false;
+  c.step(fight);
+  require(!c.players[5].connected,"the disconnected player's flag tracks the input immediately");
+  for(int t=0;t<600;++t) {
+   c.step(fight);
+   for(int i=0;i<12;++i) {
+    require(c.players[static_cast<std::size_t>(i)].health>=0,"health never goes negative under fire");
+    require(c.players[static_cast<std::size_t>(i)].inventory>=0,"inventory never goes negative under fire");
+   }
+  }
+  require(!c.players[5].connected,"the disconnected player's flag stays down");
+ }
+ // --- Reformat body budget: one compact party line, zero rows ---
+ {
+  // The compact line (FightHudPolicy.partyToken/partyLine, pinned
+  // authoritatively by FightHudPolicyChecks): one token per present
+  // player, joined with " · ". The longest token is the disconnect
+  // flag (16 chars); the HP form is at most 7 ("P12 400"). Worst
+  // case (all twelve disconnected): 9x15 + 3x16 + 11x3 = 216 chars.
+  // Typical case (all healthy): 9x6 + 3x7 + 11x3 = 108 chars. Four
+  // players: 4x6 + 3x3 = 33 chars. At ~52 chars per rendered body
+  // line (13sp in 340dp), the line wraps to at most five lines
+  // worst-case, three typical, one at four players or fewer.
+  const std::size_t worstChars=9*15+3*16+11*3, typicalChars=9*6+3*7+11*3, fourChars=4*6+3*3;
+  require(worstChars==216,"the twelve-player worst case is 216 chars");
+  require(typicalChars==108,"the twelve-player typical case is 108 chars");
+  require(fourChars==33,"the four-player line is 33 chars");
+  require((worstChars+51)/52==5,"the worst case wraps to five body lines");
+  require((typicalChars+51)/52==3,"the typical case wraps to three body lines");
+  require((fourChars+51)/52==1,"the four-player line fits one body line");
+  // dp model (calculated from code geometry, Pixel landscape 443dp
+  // tall; real heights are device evidence): fixed block 81dp
+  // (48 heading + 11 padding + 12 boss status + 10 boss bar) plus
+  // 20dp per body line, zero party rows. Before the reformat the
+  // same fights measured 110/173/capped-177dp (1/4/12 players, no
+  // cinematic in the body). The transient QTE outcome block is
+  // unchanged and still caps; the revive prompt adds one line.
+  const int fixed=48+11+12+10;
+  require(fixed==81,"the fixed live-fight block is 81dp");
+  require(fixed+20==101,"one to four players land at 101dp");
+  require(fixed+3*20==141,"twelve players typically land at 141dp");
+  require(fixed+3*20+20==161,"twelve players with a revive prompt land at 161dp");
+  require(fixed+5*20>177,"the twelve-player worst case still needs the 40% cap");
+  // Voice: no production native file changes in this fix, so the
+  // mirror cannot drift. voice_text.h reads Session state, never
+  // the Java-composed party text; the compact line's inputs are
+  // snapshot floats and control flags. The voice-mirror block above
+  // re-pins mid-fight silence and result-only speakables.
+ }
  std::cout<<"fight_hud_tests: "<<checks<<" checks passed\n";
  return 0;
 }

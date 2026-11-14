@@ -1220,11 +1220,23 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) text.append(reason).append("\n"); }
    if(counterRefused) { String reason=counterRefusalText(); if(!reason.isEmpty()) text.append(reason).append("\n"); counterRefused=false; }
    if(paused) text.append("Move: left stick | Aim: right stick | "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" throw | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+" dodge | Hold/release "+buttonLabel(controllers.keyCodeFor(-1,"Charge"))+" charge | "+buttonLabel(controllers.keyCodeFor(-1,"Collect"))+" pickup at piles | "+buttonLabel(controllers.keyCodeFor(-1,"Guard"))+" guard | Hold "+buttonLabel(controllers.keyCodeFor(-1,"Guard"))+" + Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": Antidote | "+buttonLabel(controllers.keyCodeFor(-1,"Soy sauce"))+" soy sauces | "+buttonLabel(controllers.keyCodeFor(-1,"Explore"))+" explore\n");
-   for(int p=0;p<12;p++) if((mask&(1<<p))!=0) {
-    text.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*11+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
-    int pickup=pickupDelta(p); if(pickup>0) text.append(" +").append(pickup);
-    if(snapshot[p*10+9]>0) text.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
-    text.append('\n');
+   // HUD reformat: a live fight shows one compact party line (P-number
+   // + HP or flag per present player) instead of a row per player, so
+   // the party block is gone and the block lands well under the 40%
+   // cap. Result screens keep the full rows. The predicate mirrors
+   // showHud's liveFight exactly; paused text is discarded there.
+   boolean liveFightText=FightHudPolicy.liveFightText(paused,fightActiveCached,(int)snapshot[125]);
+   if(liveFightText) {
+    String[] tokens=new String[12]; int tokenCount=0;
+    for(int p=0;p<12;p++) if((mask&(1<<p))!=0) tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],controls[p*11+5]<=0);
+    if(tokenCount>0) text.append(FightHudPolicy.partyLine(tokens,tokenCount)).append('\n');
+   } else {
+    for(int p=0;p<12;p++) if((mask&(1<<p))!=0) {
+     text.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*11+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
+     int pickup=pickupDelta(p); if(pickup>0) text.append(" +").append(pickup);
+     if(snapshot[p*10+9]>0) text.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
+     text.append('\n');
+    }
    }
    if(paused) text.append(progressText(mask));
 

@@ -60,6 +60,47 @@ public final class FightHudPolicyChecks {
   check(!FightHudPolicy.compactRows(false,4),"four rows are roomy outside combat");
   check(FightHudPolicy.compactRows(false,5),"five rows are compact outside combat");
   check(FightHudPolicy.compactRows(false,12),"twelve rows are compact outside combat");
+  // Compact party line (HUD reformat): one token per present player.
+  check(FightHudPolicy.liveFightText(false,true,0),"live fight composes the compact line");
+  check(FightHudPolicy.liveFightText(false,true,3),"other outcomes do not exclude the compact line");
+  check(!FightHudPolicy.liveFightText(true,true,0),"paused composes no compact line");
+  check(!FightHudPolicy.liveFightText(false,false,0),"inactive fight composes no compact line");
+  check(!FightHudPolicy.liveFightText(false,true,1),"victory keeps the full rows");
+  check(!FightHudPolicy.liveFightText(false,true,2),"defeat keeps the full rows");
+  check(!FightHudPolicy.liveFightText(true,false,1),"paused inactive result keeps the full rows");
+  check(FightHudPolicy.partyToken(0,100,12,false).equals("P1 100"),"healthy token shows P-number and HP");
+  check(FightHudPolicy.partyToken(11,400,3,false).equals("P12 400"),"twelfth slot labels P12");
+  check(FightHudPolicy.partyToken(2,0,5,false).equals("P3 DOWN"),"zero HP reads DOWN");
+  check(FightHudPolicy.partyToken(2,-4,5,false).equals("P3 DOWN"),"negative HP reads DOWN");
+  check(FightHudPolicy.partyToken(4,87,9,true).equals("P5 DISCONNECTED"),"disconnected reads DISCONNECTED");
+  check(FightHudPolicy.partyToken(4,0,9,true).equals("P5 DOWN"),"DOWN wins over DISCONNECTED");
+  check(FightHudPolicy.partyToken(5,64,0,false).equals("P6 64 NO EGGS"),"zero eggs appends NO EGGS");
+  check(FightHudPolicy.partyToken(5,64,-1,false).equals("P6 64 NO EGGS"),"negative eggs appends NO EGGS");
+  check(FightHudPolicy.partyToken(5,64,1,false).equals("P6 64"),"one egg shows no flag");
+  check(FightHudPolicy.partyToken(5,0,0,false).equals("P6 DOWN"),"down with zero eggs reads DOWN only");
+  check(FightHudPolicy.partyToken(5,64,0,true).equals("P6 DISCONNECTED"),"disconnected hides the egg flag");
+  check(FightHudPolicy.partyToken(0,1,0,false).equals("P1 1 NO EGGS"),"one HP still shows its number");
+  // Join: slot order, separator, empty set, count bound.
+  check(FightHudPolicy.partyLine(new String[0],0).equals(""),"no present players compose no line");
+  check(FightHudPolicy.partyLine(new String[]{"P1 100"},1).equals("P1 100"),"one token stands alone");
+  check(FightHudPolicy.partyLine(new String[]{"P1 100","P2 87","P3 DOWN"},3).equals("P1 100 · P2 87 · P3 DOWN"),"tokens join in slot order");
+  check(FightHudPolicy.partyLine(new String[]{"P1 100","P2 87"},1).equals("P1 100"),"count bounds the join");
+  check(FightHudPolicy.partyLine(new String[]{"P1 100"},5).equals("P1 100"),"count past the array stops at the array");
+  // The composed line is body text, never a party row: GameHudView
+  // bodies it (no row views, no party block) during live fights.
+  String composed=FightHudPolicy.partyLine(new String[]{"P1 100","P2 87","P3 DOWN","P4 64 NO EGGS","P5 DISCONNECTED"},5);
+  check(!HudText.partyLine(composed),"the compact line is not a party-row line");
+  // Character budget: the longest token is the disconnect flag; the
+  // twelve-player worst case wraps to at most five body lines at
+  // ~52 chars per line (13sp in 340dp), inside the 40% cap, and the
+  // typical case fits three wrapped lines.
+  check(FightHudPolicy.partyToken(11,400,0,true).length()==16,"the longest token is sixteen chars");
+  String[] worst=new String[12]; for(int i=0;i<12;i++) worst[i]=FightHudPolicy.partyToken(i,400,0,true);
+  check(FightHudPolicy.partyLine(worst,12).length()==216,"the twelve-player worst case is 216 chars");
+  String[] typical=new String[12]; for(int i=0;i<12;i++) typical[i]=FightHudPolicy.partyToken(i,100,12,false);
+  check(FightHudPolicy.partyLine(typical,12).length()==108,"the twelve-player typical case is 108 chars");
+  String[] four=new String[4]; for(int i=0;i<4;i++) four[i]=FightHudPolicy.partyToken(i,100,12,false);
+  check(FightHudPolicy.partyLine(four,4).length()==33,"the four-player line fits one body line");
   System.out.println("FightHudPolicyChecks: "+checks+" checks passed");
  }
 }
