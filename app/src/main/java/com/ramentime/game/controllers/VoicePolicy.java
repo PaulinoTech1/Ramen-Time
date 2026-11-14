@@ -1,0 +1,62 @@
+package com.ramentime.game.controllers;
+/** Pure voice policy and text shaping (Voice milestone, C4). No Android
+ * APIs, no TTS: probe-tested on a plain JVM like MusicPolicy. The
+ * speaker (VoiceSpeaker) owns the engine; this class owns the
+ * decisions: when speech is allowed, how the packed native event is
+ * read, and how display text is shaped for the ear. */
+final class VoicePolicy {
+ static boolean shouldSpeak(boolean enabled,boolean muted,boolean ready,boolean closed) { return enabled && !muted && ready && !closed; }
+ /** The packed native event is "<sequence>\n<stopSequence>\n<text>".
+  * Malformed input yields -1 (sequence/stop) or "" (text): the poll
+  * ignores a malformed event entirely and keeps its last-seen values. */
+ static long parseSequence(String event) { return parseField(event,0); }
+ static long parseStop(String event) { return parseField(event,1); }
+ static String parseText(String event) {
+  if(event==null) return "";
+  int first=event.indexOf('\n'); if(first<0) return "";
+  int second=event.indexOf('\n',first+1); if(second<0) return "";
+  return event.substring(second+1);
+ }
+ private static long parseField(String event,int field) {
+  if(event==null) return -1;
+  int first=event.indexOf('\n'); if(first<0) return -1;
+  String raw;
+  if(field==0) raw=event.substring(0,first);
+  else {
+   int second=event.indexOf('\n',first+1); if(second<0) return -1;
+   raw=event.substring(first+1,second);
+  }
+  try { long value=Long.parseLong(raw.trim()); return value<0?-1:value; } catch(NumberFormatException ignored) { return -1; }
+ }
+ /** Shape display text for speech. The caller applies HudText.readable()
+  * first (button labels, tone tags, color codes); this step handles
+  * what readable leaves behind: selection markers, separators, player
+  * references, emoji, and leftover placeholders. Display text is never
+  * modified; this shapes a copy for the ear only. */
+ static String clean(String text) {
+  if(text==null) return "";
+  String out=text;
+  out=out.replaceAll("\\[(SHOUT|EXCITED|WHISPER|LAUGH|THOUGHTFUL|NEUTRAL)\\] ?","");
+  out=out.replaceAll(" #[0-9A-Fa-f]{6}","");
+  out=out.replaceAll("(?m)^[>\\u203A] ","").replaceAll("(?m)^  ","");
+  out=out.replace(" | ",", ").replace("\u00B7",",").replace("\u2014",", ");
+  out=out.replaceAll("\\bP(1[0-2]|[1-9])\\b","Player $1");
+  out=out.replaceAll("\\{([^}]*)\\}","$1");
+  StringBuilder kept=new StringBuilder(out.length());
+  for(int i=0;i<out.length();) {
+   int cp=out.codePointAt(i); i+=Character.charCount(cp);
+   if(isSpeakable(cp)) kept.appendCodePoint(cp);
+  }
+  out=kept.toString().replaceAll("[ \\t]+"," ").replaceAll("\\n[ \\t]+","\\n").replaceAll("\\n{2,}","\\n").trim();
+  return out;
+ }
+ private static boolean isSpeakable(int cp) {
+  if(cp=='\n' || cp=='\t') return true;
+  if(cp<0x20 || cp==0x7F) return false;
+  if(cp>=0x1F000 && cp<=0x1FAFF) return false; // emoji blocks
+  if(cp>=0x2600 && cp<=0x27BF) return false; // dingbats and symbols
+  if(cp==0xFE0F) return false; // variation selector
+  if(cp>=0x2000 && cp<=0x206F && cp!=0x2019 && cp!=0x201C && cp!=0x201D) return false; // general punctuation, except quotes
+  return true;
+ }
+}

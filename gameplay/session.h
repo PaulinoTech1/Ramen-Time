@@ -49,6 +49,7 @@
 #include "walkup_speakers.h"
 #include "npc_separation.h"
 #include "npc_selection.h"
+#include "voice_queue.h"
 #include "npc_memory.h"
 #include "technocopia.h"
 #include "boss_progress.h"
@@ -170,6 +171,7 @@ struct RegionalFight {
 };
 struct Session {
  MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests; FestivalModal festival; MovesTutorial tutorial; // Feel Alive Batch E: transient, never saved
+ VoiceQueue voice; // Voice milestone (C4): the current utterance queue, transient, never saved; refreshed once per rendered frame from speakableText()
  // Culinary Power Progression: per-player levels and Bowl Builder loadouts.
  // The opening fight is level 1 with the starting loadout, so the baseline
  // build (all 100s) is what a fresh Session fights with.

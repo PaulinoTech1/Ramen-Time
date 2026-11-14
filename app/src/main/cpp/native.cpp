@@ -15,6 +15,7 @@
 #include "gameplay/checkpoint.h"
 #include "gameplay/opening.h"
 #include "gameplay/session.h"
+#include "gameplay/voice_text.h" // Voice milestone (C4): speakableText() derivation, refreshed once per frame below
 #include "gameplay/save_migration.h"
 #include "gameplay/egg_scatter.h"
 #include "gameplay/farewell.h"
@@ -1050,6 +1051,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // native.cpp is not host-compiled; a presence change with no
  // intervening render stays invisible until the next render.
  if(std::clamp(int(steps),0,6)==0) session.observeCinematicPresence(inputs,static_cast<unsigned>(presence)&ramen::kPresenceMask);
+ // Voice milestone (C4): refresh the utterance queue from the stepped
+ // state once per rendered frame (including steps=0 pause renders, so a
+ // presence change during the pause is observed). The derivation is pure
+ // and host-tested (gameplay/voice_text.h); the Java poll reads the
+ // queue via voiceEvent(). No JNI frame-contract change.
+ session.voice.announce(ramen::speakableText(session,static_cast<unsigned>(presence)&ramen::kPresenceMask));
  const auto renderStart=profiler.start();
  const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; if(profiler.enabled) gpuClock.begin();
  if(graphicsMode>0) vertexStream.begin();
@@ -1511,6 +1518,15 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
  const int hz=ramen::chatCueHz(session.chats),ms=ramen::chatCueMs(session.chats);
  if(hz<=0 || ms<=0 || hz>65535 || ms>65535) return 0;
  return (hz<<16)|ms;
+}
+// Voice milestone (C4): the packed voice event for the Java poll:
+// "<sequence>\n<stopSequence>\n<text>". One call returns the whole
+// event atomically under the arena mutex, so Java never sees a sequence
+// from one refresh paired with text from another. Empty text with an
+// advanced stopSequence means "stop speaking".
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_voiceEvent(JNIEnv* env,jobject) {
+ std::string packed; { std::lock_guard<std::mutex> lock(arenaMutex); packed=std::to_string(session.voice.sequence)+"\n"+std::to_string(session.voice.stopSequence)+"\n"+session.voice.text; }
+ return env->NewStringUTF(packed.c_str());
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginWorldRestore(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); session.beginWorldRestore();
