@@ -47,6 +47,7 @@
 #include "worcester_npcs.h"
 #include "pedestrians.h"
 #include "walkup_speakers.h"
+#include "npc_separation.h"
 #include "npc_memory.h"
 #include "technocopia.h"
 #include "boss_progress.h"
@@ -537,6 +538,72 @@ struct Session {
    world.gateGuardName[static_cast<std::size_t>(s)]=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered?bossShortNameCStr(guard):"boss guarding this gate";
   }
  }
+ // NPC soft position awareness (NPC milestone Batch 1): the drawn
+ // figures for the current area. Roster NPCs, Southbridge locals,
+ // walk-up speakers, and the Market figures are fixed anchors at their
+ // authored positions; pedestrians are movable and yield. The
+ // Established Couple contributes one figure: its partner draws
+ // relative to the couple slot. Chat speakers, the Stuggle Brother,
+ // and the Broth Walker are not drawn and contribute nothing.
+ // Transient: rebuilt every exploring tick, never saved.
+ std::vector<SeparationFigure> separationFigures() const {
+  std::vector<SeparationFigure> figures;
+  for(int i=0;i<kNpcCount;i++) {
+   const auto id=static_cast<NpcId>(i);
+   if(!npcs.present(id)) continue;
+   const auto& def=npcDef(id);
+   figures.push_back(SeparationFigure{kSeparationRosterBase+i,def.x,def.z,true});
+  }
+  for(int i=0;i<kSouthbridgeNpcCount;i++) {
+   const auto id=static_cast<SouthbridgeNpcId>(i);
+   if(!southbridgeNpcs.present(id)) continue;
+   const auto& def=southbridgeNpcDef(id);
+   figures.push_back(SeparationFigure{kSeparationSouthbridgeBase+i,def.x,def.z,true});
+  }
+  for(int s=0;s<kWalkupSpeakerCount;s++) {
+   const auto& spot=kWalkupSpots[static_cast<std::size_t>(s)];
+   if(spot.area!=world.area) continue;
+   figures.push_back(SeparationFigure{kSeparationWalkupBase+s,spot.x,spot.z,true});
+  }
+  if(world.area==AreaId::Market) {
+   figures.push_back(SeparationFigure{kSeparationMarketRegular,5.f,2.f,true});
+   figures.push_back(SeparationFigure{kSeparationMarketCook,0.f,-3.3f,true});
+  }
+  for(int i=0;i<pedestrians.count;i++) {
+   const auto& p=pedestrians.pedestrians[static_cast<std::size_t>(i)];
+   figures.push_back(SeparationFigure{kSeparationPedestrianBase+i,p.x,p.z,false});
+  }
+  return figures;
+ }
+ // Whether a figure may DRAW at (x, z): outside every trigger ring,
+ // gate plate, and the Market counter zone, and inside the district
+ // bounds. Every positional check reuses the LIVE predicates (a
+ // scratch DistrictWorld plus the live landmark helpers plus the live
+ // egg table), so the clamp can never disagree with the game about
+ // what counts as a trigger. The bounds and the counter zone are the
+ // only literals, from the pedestrian keep-out rules (pedestrianClear).
+ bool separationClear(float x,float z) const {
+  if(!std::isfinite(x) || !std::isfinite(z)) return false;
+  if(std::abs(x)>7.f || std::abs(z)>3.8f) return false;
+  if(world.area==AreaId::Market && std::abs(x)<2.95f && z<-2.9f) return false;
+  DistrictWorld scratch;
+  scratch.area=world.area;
+  scratch.walkers[0].x=x;
+  scratch.walkers[0].z=z;
+  if(scratch.nearGate(0)) return false;
+  if(scratch.nearPressureHouse(0) || scratch.nearLedgerOffice(0) || scratch.nearGlassGarden(0) || scratch.nearPorkHouse(0) || scratch.nearBrothLab(0) || scratch.nearTruffleHouse(0) || scratch.nearGoldenRematch(0) || scratch.nearMissRamen(0) || scratch.nearHurricaneBettys(0) || scratch.nearTotalityWall(0) || scratch.nearConvergenceCircle(0) || scratch.nearWorcesterCommon(0) || scratch.nearUnionStation(0) || scratch.nearRailPlatform(0) || scratch.nearMechanicsHall(0) || scratch.nearBlackstoneCanal(0) || scratch.nearBancroftTower(0) || scratch.nearGreenHillPark(0) || scratch.nearGeometryHall(0) || scratch.nearMachineShop(0) || scratch.nearElmPark(0) || scratch.nearOrchard(0) || scratch.nearChimneyworks(0) || scratch.nearBellTower(0) || scratch.nearLanternHouse(0) || scratch.nearTechnocopiaEntrance(0) || scratch.nearTechnocopiaExit(0) || scratch.nearTechnocopiaElevator(0) || scratch.nearTradingFloor(0) || scratch.nearLibraryStacks(0) || scratch.nearLakeShallows(0) || scratch.nearAntiquarianSociety(0)) return false;
+  if(world.area==AreaId::WorcesterCommon && (turtle.nearStatue(scratch.walkers,0) || worcesterCommon.nearCommon(scratch.walkers,0))) return false;
+  if(world.area==AreaId::SouthbridgeStreet && (missRamen.nearDiner(scratch.walkers,0) || totalityWall.nearWall(scratch.walkers,0) || bettysExterior.nearBettys(scratch.walkers,0))) return false;
+  if(easterEggs.nearestEgg(x,z,world.area)>=0) return false;
+  return true;
+ }
+ void refreshNpcSeparation() {
+  npcSeparation=solveNpcSeparation(separationFigures(),[this](float x,float z) { return separationClear(x,z); });
+ }
+ SeparationOffset npcSeparationOffset(int slot) const {
+  if(slot<0 || slot>=kSeparationSlots) return SeparationOffset{};
+  return npcSeparation[static_cast<std::size_t>(slot)];
+ }
  // Day 3 G11: the boss a player stands at, if any. Pure function of
  // area + walker position, in exactly the interact routing loop's order
  // (Kettle Warden first ... Truffle Tyrant last, Golden rematch after
@@ -1009,6 +1076,12 @@ struct Session {
  // from (area, day), never saved; see gameplay/pedestrians.h.
  PedestrianCrowd pedestrians{};
  int pedestrianDay{-1};
+ // NPC soft position awareness (NPC milestone Batch 1): runtime-only
+ // draw offsets for the drawn figures, recomputed every exploring tick
+ // by refreshNpcSeparation, never saved; see
+ // gameplay/npc_separation.h. The renderer reads them through
+ // npcSeparationOffset; talk routing never sees them.
+ std::array<SeparationOffset,kSeparationSlots> npcSeparation{};
  // NPC memory (The People Remember): supplementary facts only. Authoritative
  // story state stays in its own modules; see gameplay/npc_memory.h.
  NpcMemoryStore npcMemory{};
@@ -2603,6 +2676,7 @@ struct Session {
    }
    if(world.area==AreaId::TechnocopiaResearch) { technocopia.discover(); showEngineerMemoryLine(); }
    grantTechnocopiaRewards(presence);
+   refreshNpcSeparation(); // Draw offsets: after every position update, before any routing return.
    // Interaction routing (interact button, edge-triggered via the world's
    // confirmHeld): Turtle Boy first, then the nearest present NPC, then
    // the Stuggle Brother. A handled interaction consumes the frame so the

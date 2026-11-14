@@ -464,7 +464,8 @@ void drawDistrict(unsigned presence) {
     for (int s = 0; s < ramen::kWalkupSpeakerCount; s++) {
       const auto& spot = ramen::kWalkupSpots[static_cast<std::size_t>(s)];
       if (spot.area != world.area) continue;
-      drawModel(ramen::buildNpcModel(spot.x, spot.z, ramen::walkupLook(s), npcTicks));
+      const auto off = session.npcSeparationOffset(ramen::kSeparationWalkupBase + s);
+      drawModel(ramen::buildNpcModel(spot.x + off.dx, spot.z + off.dz, ramen::walkupLook(s), npcTicks));
     }
   };
   const bool technocopia = world.area == ramen::AreaId::TechnocopiaLobby ||
@@ -717,14 +718,16 @@ void drawDistrict(unsigned presence) {
     // now carried in the look table.
     for (int i = 0; i < ramen::kNpcCount; i++) if (session.npcs.present(static_cast<ramen::NpcId>(i))) {
       const auto& def = ramen::npcDef(static_cast<ramen::NpcId>(i));
+      const auto off = session.npcSeparationOffset(ramen::kSeparationRosterBase + i);
       if (static_cast<ramen::NpcId>(i) == ramen::NpcId::EstablishedCouple) {
-        drawModel(ramen::buildNpcModel(def.x - .35f, def.z, ramen::npcLook(static_cast<ramen::NpcId>(i)), npcTicks));
-        drawModel(ramen::buildNpcModel(def.x + .35f, def.z, ramen::couplePartnerLook(), npcTicks));
-      } else drawModel(ramen::buildNpcModel(def.x, def.z, ramen::npcLook(static_cast<ramen::NpcId>(i)), npcTicks));
+        drawModel(ramen::buildNpcModel(def.x - .35f + off.dx, def.z + off.dz, ramen::npcLook(static_cast<ramen::NpcId>(i)), npcTicks));
+        drawModel(ramen::buildNpcModel(def.x + .35f + off.dx, def.z + off.dz, ramen::couplePartnerLook(), npcTicks));
+      } else drawModel(ramen::buildNpcModel(def.x + off.dx, def.z + off.dz, ramen::npcLook(static_cast<ramen::NpcId>(i)), npcTicks));
     }
     for (int i = 0; i < ramen::kSouthbridgeNpcCount; i++) if (session.southbridgeNpcs.present(static_cast<ramen::SouthbridgeNpcId>(i))) {
       const auto& def = ramen::southbridgeNpcDef(static_cast<ramen::SouthbridgeNpcId>(i));
-      drawModel(ramen::buildNpcModel(def.x, def.z, ramen::southbridgeNpcLook(static_cast<ramen::SouthbridgeNpcId>(i)), npcTicks));
+      const auto off = session.npcSeparationOffset(ramen::kSeparationSouthbridgeBase + i);
+      drawModel(ramen::buildNpcModel(def.x + off.dx, def.z + off.dz, ramen::southbridgeNpcLook(static_cast<ramen::SouthbridgeNpcId>(i)), npcTicks));
     }
     // Feel Alive A11: walk-up speakers, always present (no schedule),
     // drawn from the same spot table the routing branch talks to.
@@ -734,14 +737,23 @@ void drawDistrict(unsigned presence) {
     // gone; the residents above cover the roster NPCs.
     const bool market = world.area == ramen::AreaId::Market;
     if (market) {
-      drawModel(ramen::buildNpcModel(5.f, 2.f, ramen::marketRegularLook(), npcTicks));
-      box(5.4f, .7f, 2.f, .2f, .08f, .2f, .8f, .58f, .2f);
-      drawModel(ramen::buildNpcModel(0, -3.3f, ramen::marketCookLook(), npcTicks));
+      const auto regOff = session.npcSeparationOffset(ramen::kSeparationMarketRegular);
+      const auto cookOff = session.npcSeparationOffset(ramen::kSeparationMarketCook);
+      drawModel(ramen::buildNpcModel(5.f + regOff.dx, 2.f + regOff.dz, ramen::marketRegularLook(), npcTicks));
+      box(5.4f + regOff.dx, .7f, 2.f + regOff.dz, .2f, .08f, .2f, .8f, .58f, .2f);
+      drawModel(ramen::buildNpcModel(0 + cookOff.dx, -3.3f + cookOff.dz, ramen::marketCookLook(), npcTicks));
       if (session.fortune.complete()) box(-5, .025f, 2, .65f, .02f, .5f, .48f, .46f, .42f);  // empty panel; the woman never returns
     }
     // City-life pedestrians (visual ambience only): the crowd is empty in
-    // Technocopia interiors, so this draws nothing there.
-    drawModel(ramen::buildPedestrianCrowdModel(session.pedestrians, session.clock.minuteOfDay * 60 + session.clock.tickInMinute));
+    // Technocopia interiors, so this draws nothing there. The separation
+    // offsets apply to a local copy: the simulated crowd is never moved.
+    auto crowd = session.pedestrians;
+    for (int i = 0; i < crowd.count; i++) {
+      const auto off = session.npcSeparationOffset(ramen::kSeparationPedestrianBase + i);
+      crowd.pedestrians[static_cast<std::size_t>(i)].x += off.dx;
+      crowd.pedestrians[static_cast<std::size_t>(i)].z += off.dz;
+    }
+    drawModel(ramen::buildPedestrianCrowdModel(crowd, session.clock.minuteOfDay * 60 + session.clock.tickInMinute));
     // Players as full models in exploration (PR #3), using the re-haul
     // articulated model via drawPlayer.
     for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) {
