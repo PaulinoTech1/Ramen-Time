@@ -306,17 +306,21 @@ int main() {
   const auto market=s.explorationGuideText(1);
   // Day 3 G9/G10: a fresh session prepends the first-time hints; with
   // both hints cleared the guide is exactly the default world text again.
-  require(market==s.hintLines()+"\n"+worldText(s.world,1),"a fresh session's guide is the hints plus the default world text");
+  require(market==s.hintLines()+"\n"+clockText(s.clock)+"\n"+worldText(s.world,1),"a fresh session's guide is the hints plus the clock line plus the default world text");
   s.scooterMountedThisSession=true; s.mapOpenedThisSession=true;
-  require(s.explorationGuideText(1)==worldText(s.world,1),"with both hints cleared the guide is the default world text");
+  require(s.explorationGuideText(1)==clockText(s.clock)+"\n"+worldText(s.world,1),"with both hints cleared the guide is the clock line plus the default world text");
   require(market.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide names the area");
   require(market.find("East gate (right, cyan): Canal Ramen District")!=std::string::npos,"the guide names the east gate destination");
-  require(market.find("Press Confirm to challenge it")!=std::string::npos,"the guide names Confirm for the Broker challenge");
+  require(market.find("Press Confirm to challenge it")==std::string::npos,"a fresh guide names no undiscovered boss challenge (C2)");
   require(market.find("Square to challenge")==std::string::npos && market.find("Square to examine")==std::string::npos && market.find("Square to read")==std::string::npos,"no guide challenge/examine/read line still names Square");
   require(market.find("Square / RAMEN COUNTER: return to restaurant.")!=std::string::npos,"the counter line keeps its correct Collect name");
   require(market.find("Smiley plaque (center)")!=std::string::npos && market.find("Valentine plaque (east)")!=std::string::npos,"the guide names both unread plaques");
   require(market.find("quiet now")==std::string::npos,"nothing is quiet before any victory");
   require(market.find(" walking")!=std::string::npos && market.find("AT GATE")==std::string::npos,"the guide shows the walker away from any gate");
+  // C2: the challenge lines below need their bosses discovered.
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].discovered=true;
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].discovered=true;
   // Area change: the guide follows the player and drops Market-only lines.
   s.world.area=AreaId::Canal; s.world.refresh(1);
   const auto canal=s.explorationGuideText(1);
@@ -490,6 +494,7 @@ int main() {
    // Objective + gate prompt together: the objective stays line 1, the
    // gate prompt is line 2, the area detail follows.
    Session v; v.world.enter(1); v.progress.openingVictory=true;
+   v.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2: the objective names the Warden only once discovered
    v.world.walkers[0]={6.5f,0.f}; // Market east gate -> Canal, the objective's area
    const auto og=v.explorationGuideText(1);
    require(og.find("The Kettle Warden")<og.find("AT GATE"),"the objective precedes the gate prompt");
@@ -725,10 +730,12 @@ int main() {
    require(f.explorationGoal().empty(),"a fresh game has no objective: the opening guides the player");
    require(f.objectiveArea()==AreaId::Count && f.mapDestinationEffective()==AreaId::Count,"a fresh game plots no default destination");
    // Day 3 G9/G10: with no objective the guide is the first-time hints
-   // plus the world text; the hints are the only prepend.
-   require(f.explorationGuideText(1)==f.hintLines()+"\n"+worldText(f.world,1),"with no objective the guide is the hints plus the world text");
+   // plus the clock line plus the world text; the hints and the clock
+   // are the only prepend.
+   require(f.explorationGuideText(1)==f.hintLines()+"\n"+clockText(f.clock)+"\n"+worldText(f.world,1),"with no objective the guide is the hints plus the clock line plus the world text");
    // Victory, no seals: the first seal is the Kettle Warden, east of the Market.
    Session v; v.world.enter(1); v.progress.openingVictory=true;
+   v.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2: the objective names the Warden only once discovered
    const auto first=v.explorationGoal();
    require(first.find("The Kettle Warden")!=std::string::npos && first.find("Seals 0/14")!=std::string::npos,"the first campaign objective names the Kettle Warden and the seal count");
    require(first.find("Take the east gate")!=std::string::npos,"the objective points east from the Market to the Canal");
@@ -741,10 +748,12 @@ int main() {
    require(v.explorationGoal().find("It is here in Canal District. Press Confirm to challenge it.")!=std::string::npos,"the objective names the fight when the player stands in its area");
    // Out of order: defeating the last seal first does not move the objective.
    Session o; o.world.enter(1); o.progress.openingVictory=true;
+   o.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
    { auto& lf=o.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)]; lf.defeated=true; lf.encountered=true; lf.bestPhase=1; } // a real defeat records encounter + phase
    require(o.explorationGoal().find("The Kettle Warden")!=std::string::npos && o.explorationGoal().find("Seals 1/14")!=std::string::npos,"an out-of-order last seal leaves the first seal as the objective");
    // All but the last seal: the objective is the one remaining boss.
    Session t; t.world.enter(1); t.progress.openingVictory=true;
+   t.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].discovered=true; // C2: the objective names the Fowl only once discovered
    for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional" && def.id!=BossId::LanternFowl) { auto& r=t.bossProgress.bosses[static_cast<std::size_t>(def.id)]; r.defeated=true; r.encountered=true; r.bestPhase=1; }
    require(t.explorationGoal().find("The Lantern Fowl")!=std::string::npos && t.explorationGoal().find("Seals 13/14")!=std::string::npos,"thirteen seals leave the Lantern Fowl as the objective");
    require(t.objectiveArea()==AreaId::PortlandStreet,"the last seal's area is Portland Street");
@@ -771,6 +780,7 @@ int main() {
    r.world.area=AreaId::Market; r.world.refresh(1);
    // Gate open: face Susano at the Common. Then the campaign is complete.
    r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1;
+   r.bossProgress.susanoDiscovered=true; // C2: the gate line names Susano only once the offer was shown
    require(r.explorationGoal().find("The secret gate stands open at Worcester Common. Face the Susano Chicken.")!=std::string::npos,"the open gate names Susano");
    require(r.objectiveArea()==AreaId::WorcesterCommon,"the gate objective area is the Common");
    r.bossProgress.susanoDefeated=true; r.bossProgress.susanoDiscovered=true; r.bossProgress.susanoChallengeUnlocked=true; r.bossProgress.susanoBestStage=5;
@@ -785,6 +795,7 @@ int main() {
    require(m.mapDestinationEffective()==AreaId::Canal,"clearing the manual destination restores the objective default");
    // Not exploring: the guide is the Triangle line and carries no objective.
    Session u; u.progress.openingVictory=true;
+   u.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
    require(u.explorationGuideText(1).find("Next:")==std::string::npos,"outside exploration the guide carries no objective line");
    require(u.explorationGoal().find("The Kettle Warden")!=std::string::npos,"the objective itself still exists outside exploration (the pause menu shows it)");
    // Save/reload: the objective is pure over durable records, so the
@@ -793,6 +804,7 @@ int main() {
    Session c; c.world.enter(1); c.progress.openingVictory=true; c.progress.victories=1; c.world.area=AreaId::WorcesterCommon; c.world.refresh(1);
    const BossId seven[7]={BossId::KettleWarden,BossId::CensusHen,BossId::Glassbeak,BossId::RailConductor,BossId::BrineMatriarch,BossId::ChalkComb,BossId::LatticeBantam};
    for(const auto id:seven) { auto& r=c.bossProgress.bosses[static_cast<std::size_t>(id)]; r.defeated=true; r.encountered=true; r.bestPhase=1; }
+   c.bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].discovered=true; // C2
    const auto cgoal=c.explorationGoal(); const auto carea=c.objectiveArea();
    require(cgoal.find("The Blizzard Broody")!=std::string::npos && cgoal.find("Seals 7/14")!=std::string::npos,"seven seals leave the Blizzard Broody as the objective");
    const auto savedBosses=saveBossProgress(c.bossProgress); const auto savedDomain=saveDomainState(c.domain); const auto savedProgress=saveProgress(c.progress);

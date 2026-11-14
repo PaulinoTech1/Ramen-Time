@@ -1,0 +1,281 @@
+// Exploration guide text (Feel Alive Batch B): C2 spoiler gating, A5
+// tether feedback, A13 clock, A14 NPC prompts, A25 retreat line, A33
+// guide collapse. The guide is derived live from Session state; these
+// tests pin the derivations, including the discovery single source
+// (BossRecord.discovered, the map's rule).
+#include <iostream>
+#include <string>
+#include <memory>
+#include "gameplay/session.h"
+// Session is 16680 bytes; heap-allocate every test Session (C9-2).
+#define HEAP_SESSION(name) std::unique_ptr<Session> name##__heap=std::make_unique<Session>(); Session& name=*name##__heap
+static int checks{};
+static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
+using namespace ramen;
+using Inputs=std::array<Input,12>;
+static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
+static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
+ s.opening.stage=OpeningStage::Fight;
+ s.progress.beginRun(RunKind::Opening);
+ s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(presence);
+ s.meal.beginFight();
+ s.progress.result=RunResult::Victory;
+ s.world.enter(presence);
+ s.world.area=area;
+}
+static void discover(Session& s,BossId id) { s.bossProgress.bosses[static_cast<std::size_t>(id)].discovered=true; }
+static void defeat(Session& s,BossId id) { auto& r=s.bossProgress.bosses[static_cast<std::size_t>(id)]; r.discovered=true; r.encountered=true; r.bestPhase=1; r.defeated=true; }
+static unsigned bit(BossId id) { return 1u<<static_cast<unsigned>(id); }
+// worldText with every liberation flag at its default and the discovery
+// mask supplied: 13 flags, eggsFound, 13 flags, mask. The per-bit tests
+// below self-verify the positions (a misplaced mask shows no lines).
+static std::string guideWithMask(const DistrictWorld& w,unsigned presence,unsigned mask) {
+ return worldText(w,presence,
+  false,false,false,false,false,false,false,false,false,false,false,false,false,
+  0,
+  false,false,false,false,false,false,false,false,false,false,false,false,false,
+  mask);
+}
+int main() {
+ // --- C2: all 17 challenge lines gate on discovery. ---
+ struct BossCase { AreaId area; BossId boss; const char* phrase; };
+ static constexpr BossCase kCases[17]={
+  {AreaId::Market,BossId::BrothBroker,"Broth Broker sells broth futures"},
+  {AreaId::Canal,BossId::KettleWarden,"Kettle Warden enforces the three-ajitama rule"},
+  {AreaId::Canal,BossId::TonkotsuTitan,"Tonkotsu Titan stirs the underground laboratory"},
+  {AreaId::PortlandStreet,BossId::CensusHen,"Census Hen audits every bowl"},
+  {AreaId::PortlandStreet,BossId::RailConductor,"Rail Conductor runs the timetable"},
+  {AreaId::PortlandStreet,BossId::LanternFowl,"Lantern Fowl opens its eye"},
+  {AreaId::KelleySquare,BossId::ChashuEmperor,"Chashu Emperor rules the pork house"},
+  {AreaId::KelleySquare,BossId::ArchivistChick,"Archivist Chick reads the record"},
+  {AreaId::WorcesterCommon,BossId::Glassbeak,"Glassbeak refracts the Common"},
+  {AreaId::WorcesterCommon,BossId::TruffleTyrant,"Truffle Tyrant holds court"},
+  {AreaId::WorcesterCommon,BossId::ChalkComb,"Chalk Comb divides by zero"},
+  {AreaId::WorcesterCommon,BossId::BlizzardBroody,"Blizzard Broody brings the whiteout"},
+  {AreaId::WorcesterCommon,BossId::Bellringer,"Bellringer returns every echo"},
+  {AreaId::SouthbridgeStreet,BossId::ChimneyRooster,"Chimney Rooster fans the soot"},
+  {AreaId::NorwichStreet,BossId::LatticeBantam,"Lattice Bantam checks the load path"},
+  {AreaId::QuinsigamondLake,BossId::BrineMatriarch,"Brine Matriarch tests every bowl"},
+  {AreaId::QuinsigamondLake,BossId::OrchardHen,"Orchard Hen keeps the ledger"},
+ };
+ const unsigned allMask=(1u<<static_cast<unsigned>(BossId::Count))-1;
+ for(const auto& c:kCases) {
+  DistrictWorld w; w.enter(15); w.area=c.area;
+  const auto hidden=worldText(w,15); // default mask 0 fails closed
+  require(hidden.find(c.phrase)==std::string::npos,"an undiscovered boss shows no challenge line");
+  const auto shown=guideWithMask(w,15,allMask);
+  require(shown.find(c.phrase)!=std::string::npos,"a discovered boss shows its challenge line");
+ }
+ // Per-bit: one bit shows exactly one boss's line.
+ {
+  DistrictWorld w; w.enter(15); w.area=AreaId::Canal;
+  const auto kettleOnly=guideWithMask(w,15,bit(BossId::KettleWarden));
+  require(kettleOnly.find("Kettle Warden enforces")!=std::string::npos && kettleOnly.find("Tonkotsu Titan") ==std::string::npos,"the Kettle bit shows only the Kettle line");
+  const auto titanOnly=guideWithMask(w,15,bit(BossId::TonkotsuTitan));
+  require(titanOnly.find("Tonkotsu Titan stirs")!=std::string::npos && titanOnly.find("Kettle Warden")==std::string::npos,"the Titan bit shows only the Titan line");
+  DistrictWorld c; c.enter(15); c.area=AreaId::WorcesterCommon;
+  const auto glassOnly=guideWithMask(c,15,bit(BossId::Glassbeak));
+  require(glassOnly.find("Glassbeak refracts")!=std::string::npos && glassOnly.find("Truffle Tyrant")==std::string::npos && glassOnly.find("Chalk Comb")==std::string::npos && glassOnly.find("Blizzard Broody")==std::string::npos && glassOnly.find("Bellringer")==std::string::npos,"the Glassbeak bit shows only the Glassbeak line");
+ }
+ // Beaten quiet lines ignore the mask (defeat implies discovery).
+ {
+  DistrictWorld w; w.enter(15); w.area=AreaId::Canal;
+  const auto quiet=worldText(w,15,true); // canalLiberated, mask 0
+  require(quiet.find("quiet now. The Kettle Warden is beaten")!=std::string::npos,"a beaten Warden goes quiet even with mask 0");
+  DistrictWorld c; c.enter(15); c.area=AreaId::WorcesterCommon;
+  const auto cQuiet=worldText(c,15,false,false,true); // commonLiberated, mask 0
+  require(cQuiet.find("quiet now. Glassbeak is beaten")!=std::string::npos,"a beaten Glassbeak goes quiet even with mask 0");
+ }
+ // Golden and Susano lines are not discovery-gated: the Golden lines
+ // key on defeat/rematch availability (story knowledge), the Susano
+ // gate/convergence lines name no boss, and the fallen-Susano line
+ // keys on defeat.
+ {
+  DistrictWorld w; w.enter(15); w.area=AreaId::Market;
+  const auto rematch=worldText(w,15,false,false,false,false,false,false,false,false,true); // goldenRematchAvailable, mask 0
+  require(rematch.find("The Golden Chicken has returned to the Market")!=std::string::npos,"the Golden rematch line shows without discovery");
+  DistrictWorld c; c.enter(15); c.area=AreaId::WorcesterCommon;
+  const auto gate=worldText(c,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,true); // susanoGateOpen, mask 0
+  require(gate.find("the secret gate stands open where no gate was")!=std::string::npos && gate.find("Susano")==std::string::npos,"the open-gate line names no boss");
+  const auto fallen=worldText(c,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,true); // susanoDefeated, mask 0
+  require(fallen.find("the Susano Chicken has fallen")!=std::string::npos,"the fallen-Susano line shows on defeat");
+ }
+ // The Lake arrival line gates the Matriarch sentence on Brine discovery.
+ {
+  const auto hidden=areaArrivalLine(AreaId::QuinsigamondLake,false,0);
+  require(hidden.find("Matriarch")==std::string::npos && hidden.find("Regatta Point")!=std::string::npos,"the undiscovered Lake line ends at Regatta Point");
+  const auto shown=areaArrivalLine(AreaId::QuinsigamondLake,false,bit(BossId::BrineMatriarch));
+  require(shown.find("The shallows are the Matriarch's broth-testing platform")!=std::string::npos,"the discovered Lake line names the Matriarch platform");
+  require(areaArrivalLine(AreaId::QuinsigamondLake,false).find("Matriarch")==std::string::npos,"the default Lake line fails closed");
+ }
+ // --- C2 through the Session: the mask derives from bossProgress. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
+  require(s.discoveredBossMask()==0,"a fresh session discovers nothing");
+  require(s.explorationGuideText(1).find("Kettle Warden")==std::string::npos,"a fresh Canal guide names no boss");
+  discover(s,BossId::KettleWarden); discover(s,BossId::Glassbeak);
+  require(s.discoveredBossMask()==(bit(BossId::KettleWarden)|bit(BossId::Glassbeak)),"the mask carries exactly the discovered bits");
+  require(s.explorationGuideText(1).find("Kettle Warden enforces")!=std::string::npos && s.explorationGuideText(1).find("Tonkotsu Titan")==std::string::npos,"the guide shows the discovered challenge only");
+  // Discovery persists: a Continue restores the naming.
+  const auto saved=saveBossProgress(s.bossProgress);
+  HEAP_SESSION(r); exploreIn(r,AreaId::Canal,1);
+  require(r.restoreBossProgress(saved),"the boss record restores");
+  require(r.explorationGuideText(1).find("Kettle Warden enforces")!=std::string::npos,"a restored session keeps the discovered naming");
+ }
+ // --- C2: boss prompts stay generic until discovery. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
+  s.world.walkers[0]={5.f,-2.f}; // pressure house
+  require(s.bossSpotAt(0)==BossId::KettleWarden,"the spot is the Warden either way");
+  const auto generic=s.explorationGuideText(1);
+  require(generic.find("Press Confirm to challenge the boss here.")!=std::string::npos && generic.find("Kettle Warden")==std::string::npos,"an undiscovered boss prompts generically");
+  discover(s,BossId::KettleWarden);
+  require(s.explorationGuideText(1).find("Press Confirm to challenge the Kettle Warden.")!=std::string::npos,"a discovered boss prompts by name");
+ }
+ // --- C2: guard prompts stay generic until discovery. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
+  s.world.walkers[0]={6.5f,0.f}; // the guarded east gate
+  s.step(idle(),1); // refreshes the guard state
+  require(s.explorationGuideText(1).find("AT GATE - Defeat the boss guarding this gate to travel to ")!=std::string::npos,"an undiscovered guard prompts generically");
+  discover(s,BossId::KettleWarden);
+  s.step(idle(),1);
+  require(s.explorationGuideText(1).find("AT GATE - Defeat the Kettle Warden to travel to ")!=std::string::npos,"a discovered guard prompts by name");
+ }
+ // --- C2: the objective gates the Recovery, NextSeal, and SusanoGate names. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
+  s.progress.defeats=1; s.world.visits[static_cast<int>(AreaId::Canal)]=1;
+  require(s.explorationGoal().find("guardian of the pressure house")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"the Recovery objective uses guardian wording until discovery");
+  discover(s,BossId::KettleWarden);
+  require(s.explorationGoal().find("Beat the Kettle Warden")!=std::string::npos,"the Recovery objective names the Warden once discovered");
+  HEAP_SESSION(v); exploreIn(v,AreaId::Market,1); v.progress.openingVictory=true;
+  require(v.explorationGoal().find("A seal holder waits in Canal District.")!=std::string::npos && v.explorationGoal().find("Seals 0/14")!=std::string::npos && v.explorationGoal().find("Kettle Warden")==std::string::npos,"the NextSeal objective names the district only until discovery");
+  discover(v,BossId::KettleWarden);
+  require(v.explorationGoal().find("The Kettle Warden holds a seal in Canal District.")!=std::string::npos,"the NextSeal objective names the seal holder once discovered");
+  HEAP_SESSION(r); exploreIn(r,AreaId::WorcesterCommon,1); r.progress.openingVictory=true;
+  for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") defeat(r,def.id);
+  { auto& gld=r.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }
+  r.domain.domainUnlocked=true; r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1;
+  require(r.explorationGoal().find("Face what waits beyond it.")!=std::string::npos && r.explorationGoal().find("Susano")==std::string::npos,"the SusanoGate objective hides the name until the offer was shown");
+  r.bossProgress.susanoDiscovered=true;
+  require(r.explorationGoal().find("Face the Susano Chicken.")!=std::string::npos,"the SusanoGate objective names Susano once discovered");
+ }
+ // --- A5: the tether clamp surfaces, solo parties hear nothing. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  s.world.walkers[0]={-7.f,0.f};
+  s.step(idle(),1);
+  require(s.world.tetherClampTicks==0,"a solo party never clamps");
+  require(s.explorationGuideText(1).find("Stay together")==std::string::npos,"a solo guide carries no stay-together line");
+  HEAP_SESSION(p); exploreIn(p,AreaId::Market,3);
+  require(p.explorationGuideText(3).find("Stay together: the party travels as one.")!=std::string::npos,"a co-op guide states the stay-together rule");
+  p.world.walkers[0]={-7.f,0.f}; p.world.walkers[1]={7.f,0.f};
+  p.step(idle(),3);
+  require(p.world.tetherClampTicks==240 && p.world.lastTetherClampPlayer==1,"a spread party clamps and the observation records the last mover held");
+  require(p.explorationGuideText(3).find("Stay together: P2 (Theo) was held at the party edge.")!=std::string::npos,"the clamp names the player who was held");
+  p.world.walkers[0]={-1.8f,1.5f}; p.world.walkers[1]={-0.6f,1.5f};
+  for(int t=0;t<240;t++) p.step(idle(),3);
+  require(p.world.tetherClampTicks==0,"the clamp notice expires after 240 ticks");
+  require(p.explorationGuideText(3).find("Stay together: the party travels as one.")!=std::string::npos && p.explorationGuideText(3).find("was held")==std::string::npos,"the notice falls back to the standing rule");
+  // The observation is transient: it never reaches the save record.
+  DistrictWorld w; w.enter(15); w.tetherClampTicks=240; w.lastTetherClampPlayer=1;
+  DistrictWorld plain; plain.enter(15);
+  require(saveWorld(w)==saveWorld(plain),"the clamp observation changes no save byte");
+  DistrictWorld restored; require(loadWorld(saveWorld(w),restored),"the record round-trips");
+  require(restored.tetherClampTicks==0 && restored.lastTetherClampPlayer==-1,"a load starts with no clamp notice");
+  require(validWorld(w),"the observation fields keep the world valid");
+ }
+ // --- A13: the clock line rides the guide head. ---
+ {
+  WorldClock c;
+  require(clockText(c)=="Day 1, 08:00","a fresh clock reads Day 1, 08:00");
+  for(int t=0;t<60;t++) c.step();
+  require(clockText(c)=="Day 1, 08:01","sixty ticks advance one game minute");
+  c.minuteOfDay=0; c.day=2; require(clockText(c)=="Day 2, 00:00","midnight zero-pads");
+  c.minuteOfDay=1439; require(clockText(c)=="Day 2, 23:59","the last minute of the day reads 23:59");
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  const auto guide=s.explorationGuideText(1);
+  require(guide.find("Day 1, 08:00")!=std::string::npos,"the guide carries the clock line");
+  require(guide.find("Tip: Dodge mounts")<guide.find("Day 1, 08:00") && guide.find("Day 1, 08:00")<guide.find("WALKING |"),"the clock sits after the hints and before the area detail");
+  for(int t=0;t<60;t++) s.step(idle(),1);
+  require(s.explorationGuideText(1).find("Day 1, 08:01")!=std::string::npos,"the guide clock advances with play");
+  s.scooterMountedThisSession=true; s.mapOpenedThisSession=true;
+  require(s.explorationGuideText(1).find("Day 1, 08:01")!=std::string::npos,"the clock line survives cleared hints");
+ }
+ // --- A14: NPC talk prompts mirror the routing guards. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  s.step(idle(),1); // steps the roster: 08:00 puts Mara, Abernathy, and Geno on shift
+  require(s.npcs.present(NpcId::KindEmployee),"Mara is present at 08:00 in the Market");
+  s.world.walkers[0]={0.f,-2.f}; // Mara
+  require(s.explorationGuideText(1).find("P1 (June): Press Confirm to talk to Mara (Kind Employee).")!=std::string::npos,"the guide prompts Mara by name");
+  s.world.walkers[0]={-3.f,4.f}; // Geno
+  require(s.explorationGuideText(1).find("Press Confirm to talk to Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen).")!=std::string::npos,"the Geno prompt carries his full title");
+  // The prompt is the routing: a press at Mara talks to Mara.
+  s.world.walkers[0]={0.f,-2.f};
+  s.step(idle(),1); s.step(idle(),1); // clear the release hold
+  auto go=idle(); go[0].interact=true; s.step(go,1);
+  require(s.ambientText.find("Mara (Kind Employee):")!=std::string::npos,"a press at the prompted NPC talks to her");
+  // The gate guard: Silas stands by the east gate, but a player at the
+  // gate travels; the gate is not a chat spot.
+  s.world.walkers[0]={6.5f,0.f};
+  require(s.explorationGuideText(1).find("talk to Silas")==std::string::npos,"no talk prompt inside a gate trigger");
+  // Out of schedule: nobody is prompted after closing.
+  s.clock.minuteOfDay=1200; // 20:00
+  s.step(idle(),1);
+  s.world.walkers[0]={0.f,-2.f};
+  require(s.explorationGuideText(1).find("talk to Mara")==std::string::npos,"no talk prompt when Mara is off shift");
+  // Southbridge locals prompt the same way, and the press talks.
+  HEAP_SESSION(b); exploreIn(b,AreaId::SouthbridgeStreet,1);
+  b.step(idle(),1);
+  require(b.southbridgeNpcs.present(SouthbridgeNpcId::JuneCook),"June is present at 08:00 in Southbridge");
+  b.world.walkers[0]={-2.5f,-2.f}; // June
+  require(b.explorationGuideText(1).find("Press Confirm to talk to June (Miss Ramen cook).")!=std::string::npos,"the guide prompts June by name");
+  b.step(idle(),1); b.step(idle(),1);
+  auto talk=idle(); talk[0].interact=true; b.step(talk,1);
+  require(b.ambientText.find("June (Miss Ramen cook):")!=std::string::npos,"a press at the prompted local talks to her");
+ }
+ // --- A25: the retreat line shows away from the Market only. ---
+ {
+  HEAP_SESSION(m); exploreIn(m,AreaId::Market,1);
+  require(m.explorationGuideText(1).find("Press Collect to return to the Market.")==std::string::npos,"no retreat line in the Market");
+  HEAP_SESSION(c); exploreIn(c,AreaId::Canal,1);
+  require(c.explorationGuideText(1).find("Press Collect to return to the Market.")!=std::string::npos,"the Canal guide names the retreat");
+  HEAP_SESSION(t); exploreIn(t,AreaId::TechnocopiaLobby,1);
+  require(t.explorationGuideText(1).find("Press Collect to return to the Market.")==std::string::npos,"no retreat line in the Technocopia lobby");
+  HEAP_SESSION(u);
+  require(u.explorationGuideText(1).find("Press Collect to return to the Market.")==std::string::npos,"no retreat line outside exploration");
+ }
+ // --- A33: the static block collapses after the first visit. ---
+ {
+  DistrictWorld w; w.enter(15); w.area=AreaId::Canal; w.visits[1]=1;
+  const auto first=worldText(w,15);
+  require(first.find("Hand-authored schematic")!=std::string::npos && first.find("the valley neighborhood")!=std::string::npos && first.find("Woostah, the city of 7 Bowls")!=std::string::npos,"the first visit shows the full static block");
+  w.visits[1]=2; w.visited|=(1u<<1);
+  const auto revisit=guideWithMask(w,15,bit(BossId::KettleWarden));
+  require(revisit.find("Hand-authored schematic")==std::string::npos && revisit.find("the valley neighborhood")==std::string::npos && revisit.find("Woostah, the city of 7 Bowls")==std::string::npos,"a revisit drops the schematic, blurbs, and Woostah line");
+  require(revisit.find("Landmarks: Great Bowl Valley, Worcester Broth Center, The Scroll & Bowl Library, Venture Slurp, The Chashu Collective, Bocado Tare Bar, Wachusett Stock Yard.")!=std::string::npos,"a revisit keeps one line of landmark names");
+  require(revisit.find("East gate (right, cyan)")!=std::string::npos && revisit.find("Kettle Warden enforces")!=std::string::npos,"a revisit keeps gates and boss lines");
+  // The collapse follows real travel: the second Canal arrival is
+  // short. The route runs Canal -> Kelley -> Canal (both guards
+  // defeated above), never revisiting the Market: the second Market
+  // visit fires a story beat that consumes the frame until the player
+  // advances it, which would starve an idle-stepping route.
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  // Every gate guard defeated (regionals and pigs), so the crossings
+  // run unblocked. Susano guards no gate and stays unbeaten: its
+  // record has validity coupling a bare defeat would break.
+  for(int b=0;b<static_cast<int>(BossId::Count);b++) { const auto id=static_cast<BossId>(b); if(id!=BossId::SusanoChicken) defeat(s,id); }
+  s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; s.step(idle(),1);
+  require(s.world.area==AreaId::Canal && s.world.visits[1]==1,"the first crossing reaches the Canal");
+  require(s.explorationGuideText(1).find("Hand-authored schematic")!=std::string::npos,"the first Canal arrival shows the full block");
+  s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; s.step(idle(),1);
+  require(s.world.area==AreaId::KelleySquare,"the east crossing reaches Kelley Square");
+  s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; s.step(idle(),1);
+  require(s.world.area==AreaId::Canal && s.world.visits[1]==2,"the return crossing reaches the Canal again");
+  require(s.explorationGuideText(1).find("Hand-authored schematic")==std::string::npos && s.explorationGuideText(1).find("Landmarks: Great Bowl Valley")!=std::string::npos,"the second Canal arrival shows the collapsed block");
+ }
+ std::cout<<"exploration guide checks passed: "<<checks<<"\n";
+ return 0;
+}

@@ -46,11 +46,12 @@ int main() {
  // --- worldText names the challenge until liberation, then the quiet house ---
  {
   DistrictWorld w; w.enter(15); w.area=AreaId::Canal;
-  const auto before=worldText(w,15);
+  const unsigned kettleTitan=(1u<<static_cast<unsigned>(BossId::KettleWarden))|(1u<<static_cast<unsigned>(BossId::TonkotsuTitan)); // C2: the Canal bosses are discovered, so their challenge lines show
+  const auto before=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,kettleTitan);
   require(before.find("BURIED canal")!=std::string::npos,"the Canal keeps its buried-canal line");
   require(before.find("Kettle Warden")!=std::string::npos,"the Canal names the Kettle Warden challenge");
   require(before.find("Press Confirm to challenge it")!=std::string::npos,"the Canal tells the player how to challenge it");
-  const auto after=worldText(w,15,true);
+  const auto after=worldText(w,15,true,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,kettleTitan);
   require(after.find("liberated")!=std::string::npos,"a liberated Canal says so");
   // Liberating the Kettle Warden removes only its challenge. The Canal
   // also holds the Tonkotsu Titan (Susano M6, a separate unliberated

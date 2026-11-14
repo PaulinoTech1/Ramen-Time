@@ -178,6 +178,10 @@ int main() {
   require(c.offerText(15).find("crownless bowl")!=std::string::npos,"the offer names the crownless bowl");
   require(c.offerText(15).find("every item in the game to carry")!=std::string::npos,"the offer names the carry-all reward");
   require(c.offerText(15).find("stage 1")!=std::string::npos,"the offer warns that a wipe restarts at stage 1");
+  // Feel Alive A4: the offer names the real accept input (Confirm).
+  // Collect while exploring triggers the C9-1 retreat instead.
+  require(c.offerText(15).find("Press Confirm to enter the hidden arena")!=std::string::npos && c.offerText(15).find("Square again")==std::string::npos,"the multiplayer offer names the Confirm input, never Square");
+  require(c.offerText(1).find("Press Confirm to enter the hidden arena")!=std::string::npos && c.offerText(1).find("Square again")==std::string::npos,"the solo offer names the Confirm input, never Square");
   require(!c.offer(1),"a second offer does not replace the first");
   require(c.confirm(0),"the choice accepts while the offer stands");
   require(!c.active && !c.confirm(0),"accepting again does nothing once the offer is gone");

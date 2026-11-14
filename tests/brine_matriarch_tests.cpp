@@ -203,7 +203,8 @@ int main() {
   w.step(idle(),15); // clear the post-enter hold
   auto cross=idle(); cross[0].interact=true; w.step(cross,15);
   require(w.area==AreaId::QuinsigamondLake && w.visits[9]==1 && (w.visited&512u)!=0,"Southbridge east gate leads to Quinsigamond Lake with a persistent visit");
-  const auto lakeText=worldText(w,15);
+  const unsigned lake=(1u<<static_cast<unsigned>(BossId::BrineMatriarch))|(1u<<static_cast<unsigned>(BossId::OrchardHen)); // C2: the lake bosses are discovered, so their challenge lines show
+  const auto lakeText=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,lake);
   require(lakeText.find("Quinsigamond Lake")!=std::string::npos && lakeText.find("four miles")!=std::string::npos && lakeText.find("1857")!=std::string::npos,"lake text names the lake, the four miles, and the 1857 rowing");
   require(lakeText.find("Brine Matriarch tests every bowl's salinity")!=std::string::npos,"lake text names the shallows challenge");
   w.walkers[0]={5.f,2.f}; require(w.nearLakeShallows(0),"the east side south is the shallows");
@@ -224,7 +225,10 @@ int main() {
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].discovered,"the fight marks the Matriarch discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].encountered,"the fight marks the Matriarch encountered");
   require(bossMapArea(BossId::BrineMatriarch)==AreaId::QuinsigamondLake,"the Matriarch maps to Quinsigamond Lake");
-  const std::string text=worldText(s.world,1);
+  // C2: the guide carries the discovery mask from bossProgress (the
+  // fight above marked this boss discovered), so the challenge line
+  // shows through the real derivation, not a bare worldText call.
+  const std::string text=s.explorationGuideText(1);
   require(text.find("Brine Matriarch tests every bowl's salinity")!=std::string::npos,"lake text names the shallows challenge");
   const std::string quiet=worldText(s.world,1,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,true);
   require(quiet.find("quiet now")!=std::string::npos && quiet.find("broth is balanced")!=std::string::npos,"a beaten Matriarch leaves the shallows quiet");

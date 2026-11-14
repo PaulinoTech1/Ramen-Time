@@ -117,7 +117,7 @@ inline const char* catResultText(CatResult result) {
  }
 }
 inline std::string catText(const MarketCat& cat,const Narrative& story,unsigned presence,CatWeather weather=CatWeather::Calm) {
- if(!cat.menuOpen) return story.catPresent()?"Circle (or MARKET CAT): meet the customer's stray cat":"The market cat has not arrived yet. Observe the customer first.";
+ if(!cat.menuOpen) return story.catPresent()?"MARKET CAT: meet the customer's stray cat":"The market cat has not arrived yet. Observe the customer first.";
  const auto state=cat.activity(weather,story.active);
  const char* activity=state==CatActivity::Shelter?"sheltering at familiar warm tile":state==CatActivity::Company?"beside customer":state==CatActivity::Rest?"resting":"wandering";
  std::string text="MARKET CAT | same stray from THE RIGHT RAMEN\nFamiliar place: Steam Lantern warm tile. Temperament: ";

@@ -190,7 +190,10 @@ int main() {
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::OrchardHen)].discovered,"the fight marks the Hen discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::OrchardHen)].encountered,"the fight marks the Hen encountered");
   require(bossMapArea(BossId::OrchardHen)==AreaId::QuinsigamondLake,"the Hen maps to Quinsigamond Lake");
-  const std::string text=worldText(s.world,1,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false);
+  // C2: the guide carries the discovery mask from bossProgress (the
+  // fight above marked this boss discovered), so the challenge line
+  // shows through the real derivation, not a bare worldText call.
+  const std::string text=s.explorationGuideText(1);
   require(text.find("Orchard Hen keeps the ledger")!=std::string::npos,"Quinsigamond Lake names the orchard challenge");
   require(validCinematicRegistry(),"the cinematic registry validates with the orchard_hen_intro");
   require(cinematicDefById("orchard_hen_intro")!=nullptr,"the orchard_hen_intro cinematic exists");

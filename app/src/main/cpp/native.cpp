@@ -605,9 +605,9 @@ void drawDistrict(unsigned presence) {
     // surfaces agree). The Golden rematch disc shows only while the
     // rematch is available and stays red: the rematch can always be
     // fought again. Positions come from bossSpotPosition, the same
-    // constants the near* triggers use. No discovery gate: the guide
-    // already names every spot, so the disc follows the guide, not the
-    // map (the map keeps its own discovery gate). One box per spot per
+    // constants the near* triggers use. C2 spoiler gating: undiscovered
+    // spots show no disc (the map discovery gate); the guide gates its
+    // challenge lines the same way. One box per spot per
     // frame, same plate height as the gate plates. NOT host-compiled:
     // NEEDS ANDROID BUILD + DEVICE CHECK.
     for (int bidx = 0; bidx < ramen::kBossCount; bidx++) {
@@ -617,6 +617,8 @@ void drawDistrict(unsigned presence) {
       float sx = 0, sz = 0;
       if (!ramen::bossSpotPosition(bid, sx, sz)) continue;
       if (bid == ramen::BossId::GoldenChicken && !ramen::goldenRematchAvailable(session.bossProgress)) continue;
+      // C2: no disc for an undiscovered boss spot.
+      if (bid != ramen::BossId::GoldenChicken && !session.bossProgress.bosses[static_cast<std::size_t>(bidx)].discovered) continue;
       const bool beaten = bid != ramen::BossId::GoldenChicken && session.bossProgress.bosses[static_cast<std::size_t>(bidx)].defeated;
       box(sx, .025f, sz, 1.2f, .025f, 1.2f, beaten ? .3f : .9f, beaten ? .9f : .17f, .3f);
     }

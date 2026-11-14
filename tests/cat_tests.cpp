@@ -96,6 +96,11 @@ int main() {
   const auto ui=catText(s.cat,s.story,15);
   require(ui.find(kCatSafetyNotice)!=std::string::npos && ui.find("BLOCKED")!=std::string::npos,"feeding UI repeats exact safety notice");
   s.cat.close();
+  // Feel Alive A3: the closed-menu line names the real input (the touch
+  // MARKET CAT button). Circle closes the counter; it never opens the
+  // cat menu, so the old "Circle (or MARKET CAT)" text lied.
+  const auto closed=catText(s.cat,s.story,15);
+  require(closed.find("MARKET CAT: meet the customer's stray cat")!=std::string::npos && closed.find("Circle")==std::string::npos,"the closed cat line names the MARKET CAT button, never Circle");
  }
  require(s.story.complete(),"six encounters durable");
  s.cat.relationships[3].trust=60; require(s.cat.adopt(3,s.story)==CatResult::Adopted,"fourth player can adopt");

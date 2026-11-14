@@ -215,8 +215,12 @@ inline std::string restaurantText(const Restaurant& r,unsigned presence) {
   bool empty=true; for(int k=0;k<kFoodCount;k++) if(d.tray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.tray[static_cast<std::size_t>(k)]); }
   for(int k=0;k<kMissMenuCount;k++) if(d.missTray[static_cast<std::size_t>(k)]>0) { empty=false; text+=std::string(" ")+kMissMenu[static_cast<std::size_t>(k)].name+" x"+std::to_string(d.missTray[static_cast<std::size_t>(k)]); }
   if(empty) text+=" empty";
-  text+="\n  > "+actionLabel(d,d.cursor);
-  const auto result=resultText(d); if(!result.empty()) text+="\n  "+result;
+  // Feel Alive A26: one line per player (status + tray + cursor +
+  // result), so the counter text stays short at 12 players. No
+  // information is dropped: every field from the old 2-3 line block
+  // rides the single line.
+  text+=" | > "+actionLabel(d,d.cursor);
+  const auto result=resultText(d); if(!result.empty()) text+=" | "+result;
  }
  return text;
 }

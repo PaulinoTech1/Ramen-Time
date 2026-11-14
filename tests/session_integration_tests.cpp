@@ -1065,6 +1065,7 @@ int main() {
  {
   // bossSpotAt: the spot under the walker, and the prompt in the guide.
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
+  s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
   s.world.walkers[0]={5.f,-2.f}; // pressure house
   require(s.bossSpotAt(0)==BossId::KettleWarden,"the pressure house spot is the Kettle Warden");
   require(s.explorationGuideText(1).find("P1 (June): Press Confirm to challenge the Kettle Warden.")!=std::string::npos,"the guide prompts the Kettle Warden at the trigger");
@@ -1089,6 +1090,7 @@ int main() {
   // Overlap, routing order: the Bell Tower and the Truffle House triggers
   // overlap; the Bellringer routes first, so it wins the prompt.
   HEAP_SESSION(o); exploreIn(o,AreaId::WorcesterCommon,1);
+  o.bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].discovered=true; // C2
   o.world.walkers[0]={-4.5f,3.25f}; // inside both discs
   require(o.bossSpotAt(0)==BossId::Bellringer,"the overlapping Bell Tower wins over the Truffle House");
   require(o.explorationGuideText(1).find("challenge the Bellringer.")!=std::string::npos && o.explorationGuideText(1).find("challenge the Truffle Tyrant.")==std::string::npos,"the prompt names the boss the press would challenge");
@@ -1102,6 +1104,7 @@ int main() {
   // (the old M2 gate guard on this branch is superseded), so the spot
   // is the boss and the prompt names it.
   HEAP_SESSION(r); exploreIn(r,AreaId::PortlandStreet,1);
+  r.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered=true; // C2
   r.world.walkers[0]={5.9f,0.5f}; // inside the platform disc and the east gate trigger
   require(r.bossSpotAt(0)==BossId::RailConductor,"the rail platform edge inside a gate is the Rail Conductor spot");
   require(r.explorationGuideText(1).find("challenge the Rail Conductor.")!=std::string::npos,"the lens prompts the Rail Conductor, not travel");
@@ -1112,6 +1115,7 @@ int main() {
   // boss prompt precedes the gate prompt, and the gate prompt names the
   // guard requirement (one idle step refreshes the guard state first).
   HEAP_SESSION(g); exploreIn(g,AreaId::WorcesterCommon,1);
+  g.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=true; // C2
   g.world.walkers[0]={0.f,3.8f}; // the south gate, inside the geometry hall disc
   g.step(idle(),1);
   require(g.bossSpotAt(0)==BossId::ChalkComb,"the south gate stands inside the geometry hall trigger");
@@ -1121,6 +1125,7 @@ int main() {
   // Two present players at one trigger get one line each; a player
   // outside presence gets no line.
   HEAP_SESSION(p); exploreIn(p,AreaId::Canal,3);
+  p.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
   p.world.walkers[0]={5.f,-2.f}; p.world.walkers[1]={5.f,-2.f};
   const auto two=p.explorationGuideText(3);
   require(two.find("P1 (June): Press Confirm to challenge the Kettle Warden.")!=std::string::npos && two.find("P2 (Theo): Press Confirm to challenge the Kettle Warden.")!=std::string::npos,"two present players at one trigger get one line each");
@@ -1205,6 +1210,7 @@ int main() {
    // lives, and returns to normal once the guard falls.
    {
     HEAP_SESSION(s); exploreIn(s,c.area,1);
+    s.bossProgress.bosses[static_cast<std::size_t>(c.guard)].discovered=true; // C2: the guard prompt names the guard only once discovered
     s.world.walkers[0]={c.gx,c.gz};
     s.step(idle(),1); // one step refreshes the guard state
     const auto guarded=s.explorationGuideText(1);
@@ -1228,6 +1234,7 @@ int main() {
   // Fowl, and the gate opens only once both fall.
   {
    HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet,1); drain(s);
+   s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].discovered=true; s.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].discovered=true; // C2
    s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0;
    s.step(idle(),1);
    require(s.explorationGuideText(1).find("AT GATE - Defeat the Census Hen to travel to ")!=std::string::npos,"Portland west names the Census Hen first");
@@ -1263,6 +1270,7 @@ int main() {
    // exploreIn teleports without marking the area visited; travel would
    // mark it, and a save must be valid to restore. Mark it as travel does.
    s.world.visited|=(1u<<static_cast<unsigned>(AreaId::Canal)); s.world.visits[static_cast<std::size_t>(AreaId::Canal)]=1;
+   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2: the restored guard prompt names the guard only when the record says discovered
    const auto savedWorld=saveWorld(s.world);
    const auto savedBoss=saveBossProgress(s.bossProgress);
    HEAP_SESSION(r); exploreIn(r,AreaId::Canal,1);
@@ -1417,6 +1425,7 @@ int main() {
   {
    HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet,1);
    s.progress.openingVictory=true; // the campaign objective is live
+   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].discovered=true; // C2
    s.world.walkers[0]={-6.5f,0.f};
    s.step(idle(),1);
    const auto guide=s.explorationGuideText(1);

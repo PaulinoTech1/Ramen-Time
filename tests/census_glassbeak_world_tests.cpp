@@ -78,10 +78,11 @@ int main() {
  // --- worldText names both challenges until liberation, then the quiet spots ---
  {
   DistrictWorld w; w.enter(15); w.area=AreaId::PortlandStreet;
-  const auto before=worldText(w,15);
+  const unsigned portland=(1u<<static_cast<unsigned>(BossId::CensusHen))|(1u<<static_cast<unsigned>(BossId::RailConductor))|(1u<<static_cast<unsigned>(BossId::LanternFowl)); // C2: discovered, so the challenge lines show
+  const auto before=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,portland);
   require(before.find("Census Hen")!=std::string::npos,"Portland Street names the Census Hen challenge");
   require(before.find("Press Confirm to challenge it")!=std::string::npos,"Portland Street tells the player how to challenge it");
-  const auto after=worldText(w,15,false,true);
+  const auto after=worldText(w,15,false,true,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,portland);
   require(after.find("liberated")!=std::string::npos,"a liberated Portland Street says so");
   // Liberating the Census Hen removes only the ledger challenge. Portland
   // Street also holds the Rail Conductor (Fourteen Seals M1, a separate
@@ -97,10 +98,11 @@ int main() {
   const auto both=worldText(w,15,false,true,false,false,false,false,false,false,false,false,false,false,false,0,false,false,true,false,false,false,false,false,false,false,false,false,true);
   require(both.find("Press Confirm to challenge it")==std::string::npos,"a fully liberated Portland Street offers no challenge");
   w.area=AreaId::WorcesterCommon;
-  const auto cBefore=worldText(w,15);
+  const unsigned common=(1u<<static_cast<unsigned>(BossId::Glassbeak))|(1u<<static_cast<unsigned>(BossId::TruffleTyrant))|(1u<<static_cast<unsigned>(BossId::ChalkComb))|(1u<<static_cast<unsigned>(BossId::BlizzardBroody))|(1u<<static_cast<unsigned>(BossId::Bellringer)); // C2: discovered, so the challenge lines show
+  const auto cBefore=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,common);
   require(cBefore.find("Glassbeak")!=std::string::npos,"the Common names the Glassbeak challenge");
   require(cBefore.find("Press Confirm to challenge it")!=std::string::npos,"the Common tells the player how to challenge it");
-  const auto cAfter=worldText(w,15,false,false,true);
+  const auto cAfter=worldText(w,15,false,false,true,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,common);
   require(cAfter.find("liberated")!=std::string::npos,"a liberated Common says so");
   // Liberating Glassbeak removes only the Glassbeak challenge. The Common
   // also holds the Truffle Tyrant (Susano M6, a separate unliberated

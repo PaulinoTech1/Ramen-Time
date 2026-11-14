@@ -245,12 +245,15 @@ int main(){
  for(int t=0;t<35;t++)oneMiss.step(in,1);
  require(oneMiss.finished && oneMiss.current==0 && !oneMiss.rescueAttempted,"one miss skips all follow-ups and rescue prompts");
  s.progress.defeats=1;require(s.explorationGoal().find("east gate")!=std::string::npos,"defeat gives one concrete next destination");
- s.world.visits[static_cast<int>(AreaId::Canal)]=1;s.world.area=AreaId::Canal;require(s.explorationGoal().find("east side")!=std::string::npos && s.explorationGoal().find("Kettle Warden")!=std::string::npos,"the Canal visit names the fight that can level the party");
+ s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; s.world.visits[static_cast<int>(AreaId::Canal)]=1;s.world.area=AreaId::Canal;require(s.explorationGoal().find("east side")!=std::string::npos && s.explorationGoal().find("Kettle Warden")!=std::string::npos,"the Canal visit names the fight that can level the party");
  Session west;west.progress.defeats=1;west.world.exploring=true;west.world.area=AreaId::WorcesterCommon;require(west.explorationGoal().find("Head east")!=std::string::npos,"a party already west of the Market is not told to take a gate it is not standing at");
  auto& warden=s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)]; warden.encountered=true; warden.bestPhase=1; warden.defeated=true; require(s.explorationGoal().find("another fight")!=std::string::npos,"a beaten warden does not leave the party without a next level");
  s.levels[1].level=2;require(s.explorationGoal().find("when ready")!=std::string::npos,"any party member leveling up advances the objective");
  s.levels[0].level=1;require(s.explorationGoal().find("when ready")!=std::string::npos,"the objective does not stay stuck on player 1");
  s.progress.openingVictory=true;
+ // C2: the next seal must be discovered for the campaign objective
+ // to name it; the Warden's defeat does not discover the Census Hen.
+ s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].discovered=true;
  // Day 3 G3: winning retires the opening recovery objective, and the
  // campaign objective takes over in the same line: the Warden is beaten,
  // so the next seal is the Census Hen (registry order), one seal held,

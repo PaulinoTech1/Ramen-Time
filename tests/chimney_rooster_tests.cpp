@@ -189,7 +189,10 @@ int main() {
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChimneyRooster)].discovered,"the fight marks the Rooster discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChimneyRooster)].encountered,"the fight marks the Rooster encountered");
   require(bossMapArea(BossId::ChimneyRooster)==AreaId::SouthbridgeStreet,"the Rooster maps to Southbridge Street");
-  const std::string text=worldText(s.world,1,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false);
+  // C2: the guide carries the discovery mask from bossProgress (the
+  // fight above marked this boss discovered), so the challenge line
+  // shows through the real derivation, not a bare worldText call.
+  const std::string text=s.explorationGuideText(1);
   require(text.find("Chimney Rooster fans the soot")!=std::string::npos,"Southbridge Street names the chimneyworks challenge");
   require(validCinematicRegistry(),"the cinematic registry validates with the chimney_rooster_intro");
   require(cinematicDefById("chimney_rooster_intro")!=nullptr,"the chimney_rooster_intro cinematic exists");

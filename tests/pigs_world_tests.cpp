@@ -92,25 +92,28 @@ int main() {
  // --- worldText names all three pig challenges until liberation, then the quiet spots ---
  {
   DistrictWorld w; w.enter(15); w.area=AreaId::KelleySquare;
-  const auto kBefore=worldText(w,15);
+  const unsigned kelley=(1u<<static_cast<unsigned>(BossId::ChashuEmperor))|(1u<<static_cast<unsigned>(BossId::ArchivistChick)); // C2: discovered, so the challenge lines show
+  const auto kBefore=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,kelley);
   require(kBefore.find("Chashu Emperor")!=std::string::npos,"Kelley Square names the Chashu Emperor challenge");
   require(kBefore.find("Press Confirm to challenge it")!=std::string::npos,"Kelley Square tells the player how to challenge it");
  const auto kAfter=worldText(w,15,false,false,false,false,false,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true);
   require(kAfter.find("liberated")!=std::string::npos,"a liberated Kelley Square says so");
   require(kAfter.find("Press Confirm to challenge it")==std::string::npos,"a liberated Kelley Square offers no challenge");
   w.area=AreaId::Canal;
-  const auto cBefore=worldText(w,15);
+  const unsigned canal=(1u<<static_cast<unsigned>(BossId::KettleWarden))|(1u<<static_cast<unsigned>(BossId::TonkotsuTitan)); // C2: discovered, so the challenge lines show
+  const auto cBefore=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,canal);
   require(cBefore.find("Tonkotsu Titan")!=std::string::npos,"the Canal names the Tonkotsu Titan challenge");
   require(cBefore.find("Kettle Warden")!=std::string::npos,"the Canal still names the Kettle Warden challenge");
-  const auto cAfter=worldText(w,15,false,false,false,true);
+  const auto cAfter=worldText(w,15,false,false,false,true,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,canal);
   require(cAfter.find("Tonkotsu Titan")!=std::string::npos,"a liberated broth lab still names the Titan spot");
   require(cAfter.find("Broth lab (west): quiet now")!=std::string::npos,"a liberated broth lab says so");
   require(cAfter.find("Pressure house (east): the Kettle Warden")!=std::string::npos,"liberating the lab leaves the Warden challenge standing");
   w.area=AreaId::WorcesterCommon;
-  const auto wBefore=worldText(w,15);
+  const unsigned common=(1u<<static_cast<unsigned>(BossId::Glassbeak))|(1u<<static_cast<unsigned>(BossId::TruffleTyrant))|(1u<<static_cast<unsigned>(BossId::ChalkComb))|(1u<<static_cast<unsigned>(BossId::BlizzardBroody))|(1u<<static_cast<unsigned>(BossId::Bellringer)); // C2: discovered, so the challenge lines show
+  const auto wBefore=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,common);
   require(wBefore.find("Truffle Tyrant")!=std::string::npos,"the Common names the Truffle Tyrant challenge");
   require(wBefore.find("Glassbeak")!=std::string::npos,"the Common still names the Glassbeak challenge");
-  const auto wAfter=worldText(w,15,false,false,false,false,true);
+  const auto wAfter=worldText(w,15,false,false,false,false,true,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,common);
   require(wAfter.find("Truffle house (west): quiet now")!=std::string::npos,"a liberated truffle house says so");
   require(wAfter.find("Glass garden (east): Glassbeak")!=std::string::npos,"liberating the truffle house leaves the Glassbeak challenge standing");
  }

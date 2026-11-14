@@ -194,7 +194,10 @@ int main() {
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].discovered,"the fight marks the Bellringer discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].encountered,"the fight marks the Bellringer encountered");
   require(bossMapArea(BossId::Bellringer)==AreaId::WorcesterCommon,"the Bellringer maps to Worcester Common");
-  const std::string text=worldText(s.world,1,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false);
+  // C2: the guide carries the discovery mask from bossProgress (the
+  // fight above marked this boss discovered), so the challenge line
+  // shows through the real derivation, not a bare worldText call.
+  const std::string text=s.explorationGuideText(1);
   require(text.find("Bellringer returns every echo")!=std::string::npos,"Worcester Common names the bell tower challenge");
   require(validCinematicRegistry(),"the cinematic registry validates with the bellringer_intro");
   require(cinematicDefById("bellringer_intro")!=nullptr,"the bellringer_intro cinematic exists");

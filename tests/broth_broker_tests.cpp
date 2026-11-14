@@ -187,7 +187,10 @@ int main() {
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].discovered,"the fight marks the Broker discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].encountered,"the fight marks the Broker encountered");
   require(bossMapArea(BossId::BrothBroker)==AreaId::Market,"the Broker maps to the Market");
-  const std::string text=worldText(s.world,1,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false);
+  // C2: the guide carries the discovery mask from bossProgress (the
+  // fight above marked this boss discovered), so the challenge line
+  // shows through the real derivation, not a bare worldText call.
+  const std::string text=s.explorationGuideText(1);
   require(text.find("Broth Broker sells broth futures")!=std::string::npos,"the Market names the trading floor challenge");
   require(validCinematicRegistry(),"the cinematic registry validates with the broth_broker_intro");
   require(cinematicDefById("broth_broker_intro")!=nullptr,"the broth_broker_intro cinematic exists");

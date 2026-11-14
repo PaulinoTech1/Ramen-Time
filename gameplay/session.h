@@ -439,16 +439,21 @@ struct Session {
     if(world.exploring && world.area!=AreaId::Market)return "Next: Head east to the Market, then take its east gate to the Canal District.";
     return "Next: Take the east gate to the Canal District.";
    }
+   // C2: the Warden name shows only once discovered; the guardian
+   // wording keeps the direction without the spoiler.
+   const bool wardenKnown=bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered;
    if(!warden)return world.area==AreaId::Canal
-    ?"Next: The pressure house is on the east side of the Canal. Beat the Kettle Warden. That victory levels you up."
-    :"Next: Return to the Canal District. The pressure house is on the east side. Beat the Kettle Warden to level up.";
+    ?(wardenKnown?"Next: The pressure house is on the east side of the Canal. Beat the Kettle Warden. That victory levels you up.":"Next: The pressure house is on the east side of the Canal. Beat the guardian of the pressure house. That victory levels you up.")
+    :(wardenKnown?"Next: Return to the Canal District. The pressure house is on the east side. Beat the Kettle Warden to level up.":"Next: Return to the Canal District. The pressure house is on the east side. Beat the guardian of the pressure house to level up.");
    return "Next: You still need a level. Take another fight in the Canal District, then return to the Market.";
   }
   if(o.phase==ObjectivePhase::NextSeal) {
    const auto* bdef=bossDef(o.seal);
-   const auto name=bdef?bdef->displayName:"the next seal";
    const auto district=bdef?bdef->district:"Worcester";
-   auto line=std::string("Next: ")+name+" holds a seal in "+std::string(district)+". Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+". ";
+   // C2: an undiscovered seal holder is named by district only.
+   const bool sealKnown=bossProgress.bosses[static_cast<std::size_t>(o.seal)].discovered;
+   const auto name=sealKnown?(bdef?bdef->displayName:"the next seal"):"A seal holder";
+   auto line=std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+std::string(district)+". Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+". ";
    if(o.area==world.area) line+="It is here in "+std::string(district)+". Press Confirm to challenge it.";
    else { const auto dir=firstGateDirection(o.area); line+=dir.empty()?("Travel to "+std::string(district)+"."):(dir+"."); }
    return line;
@@ -466,6 +471,11 @@ struct Session {
    return "Next: The Domain is awake. Return to the Worcester Public Market and spend its charge on the final Golden Chicken. "+firstGateDirection(o.area)+".";
   }
   if(o.phase==ObjectivePhase::SusanoGate) {
+   // C2: the Susano name shows only once the offer was shown.
+   if(!bossProgress.susanoDiscovered) {
+    if(o.area==world.area) return "Next: The secret gate stands open here at Worcester Common. Face what waits beyond it.";
+    return "Next: The secret gate stands open at Worcester Common. Face what waits beyond it. "+firstGateDirection(o.area)+".";
+   }
    if(o.area==world.area) return "Next: The secret gate stands open here at Worcester Common. Face the Susano Chicken.";
    return "Next: The secret gate stands open at Worcester Common. Face the Susano Chicken. "+firstGateDirection(o.area)+".";
   }
@@ -509,7 +519,9 @@ struct Session {
  // prompt always read fresh state: defeat is recorded only inside step()
  // or by a restore, and both paths refresh before any travel can occur.
  // One derivation feeds both the travel block (the mask) and the prompt
- // (the names), so the two can never disagree. The JNI reads the guide
+ // (the names), so the two can never disagree. C2 spoiler gating: an
+ // undiscovered guard shows the generic literal, never its name. The
+ // JNI reads the guide
  // after the frame's step, so the prompt is at most one tick stale after
  // a victory, and the victory screen intervenes first.
  void refreshGateGuards() {
@@ -520,7 +532,7 @@ struct Session {
    const auto guard=livingGateGuard(world.area,sides[static_cast<std::size_t>(s)],bossProgress);
    if(guard==BossId::Count) continue;
    world.gateBlockMask|=1u<<static_cast<unsigned>(s);
-   world.gateGuardName[static_cast<std::size_t>(s)]=bossShortNameCStr(guard);
+   world.gateGuardName[static_cast<std::size_t>(s)]=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered?bossShortNameCStr(guard):"boss guarding this gate";
   }
  }
  // Day 3 G11: the boss a player stands at, if any. Pure function of
@@ -578,10 +590,37 @@ struct Session {
     line="Press Confirm to challenge the Golden Chicken again.";
    } else {
     if(bossProgress.bosses[static_cast<std::size_t>(spot)].defeated) continue;
-    line=std::string("Press Confirm to challenge the ")+bossShortName(spot)+".";
+    // C2: an undiscovered boss shows no name; the prompt stays generic
+    // so the interaction is discoverable without the spoiler.
+    line=bossProgress.bosses[static_cast<std::size_t>(spot)].discovered?std::string("Press Confirm to challenge the ")+bossShortName(spot)+".":"Press Confirm to challenge the boss here.";
    }
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": "+line;
+  }
+  return out;
+ }
+ // Feel Alive A14: one prompt line per present player standing near a
+ // present roster NPC or Southbridge local, for the top of the guide.
+ // Mirrors the interact routing guards exactly (nearestNpc + !nearGate),
+ // so the prompt names the NPC a press would actually talk to. Roster
+ // display names match the routing branch (name + optional title).
+ // Landmark overlaps resolve to the landmark in routing (the design
+ // keeps NPCs clear of landmark triggers); the prompt is advisory.
+ std::string npcPromptLines(unsigned presence) const {
+  std::string out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   std::string name;
+   if(world.area==AreaId::SouthbridgeStreet) {
+    const auto nearSb=southbridgeNpcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
+    if(nearSb!=SouthbridgeNpcId::Count && !world.nearGate(i)) name=southbridgeNpcDef(nearSb).name;
+   }
+   if(name.empty()) {
+    const auto near=npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
+    if(near!=NpcId::Count && !world.nearGate(i)) { const auto& def=npcDef(near); name=def.name; if(def.title!=nullptr && *def.title) { name+=" ("; name+=def.title; name+=")"; } }
+   }
+   if(name.empty()) continue;
+   if(!out.empty()) out+="\n";
+   out+=playerLabel(i)+": Press Confirm to talk to "+name+".";
   }
   return out;
  }
@@ -597,6 +636,14 @@ struct Session {
   if(!scooterMountedThisSession) out+="Tip: Dodge mounts your scooter (2x walking speed).";
   if(!mapOpenedThisSession) { if(!out.empty()) out+="\n"; out+="Tip: Press Map to see the world map."; }
   return out;
+ }
+ // C2 spoiler gating: the discovered-boss bitmask for worldText, built
+ // from BossRecord.discovered (the map single source, RTBOSS record).
+ // Bit i set means BossId i has been discovered (its fight started).
+ unsigned discoveredBossMask() const {
+  unsigned mask=0;
+  for(int i=0;i<static_cast<int>(BossId::Count);i++) if(bossProgress.bosses[static_cast<std::size_t>(i)].discovered) mask|=1u<<static_cast<unsigned>(i);
+  return mask;
  }
  std::string explorationGuideText(unsigned presence) const {
   const auto defeated=[this](BossId id) { return bossProgress.bosses[static_cast<std::size_t>(id)].defeated; };
@@ -627,7 +674,8 @@ struct Session {
    defeated(BossId::Bellringer),
    defeated(BossId::ArchivistChick),
    defeated(BossId::BrothBroker),
-   defeated(BossId::LanternFowl));
+   defeated(BossId::LanternFowl),
+   discoveredBossMask());
   // Day 3 G3: the objective is the first line of the in-world guide, so
   // the player reads what to do next before the area detail. The guide
   // is an exploration HUD surface (the JNI serves it only while in-world),
@@ -652,6 +700,10 @@ struct Session {
   // below it; the crossing itself needs no press.
   const auto bosses=bossPromptLines(presence);
   if(!bosses.empty()) { if(!head.empty()) head+="\n"; head+=bosses; }
+  // Feel Alive A14: NPC talk prompts sit with the boss prompts (both
+  // are Confirm actions; bosses route first, so bosses read first).
+  const auto talk=npcPromptLines(presence);
+  if(!talk.empty()) { if(!head.empty()) head+="\n"; head+=talk; }
   const auto gates=gatePromptLines(presence);
   if(!gates.empty()) { if(!head.empty()) head+="\n"; head+=gates; }
   // Day 3 G9/G10: the first-time hints sit after the action prompts, so
@@ -660,7 +712,25 @@ struct Session {
   // without scrolling.
   const auto hints=hintLines();
   if(!hints.empty()) { if(!head.empty()) head+="\n"; head+=hints; }
-  if(head.empty()) return guide;
+  // Feel Alive A13: the clock line (day + time) rides the head so it
+  // stays visible while exploring; the area detail below is collapsible.
+  // The head is never empty while exploring now: the clock always rides
+  // it, so the old empty-head early return is gone.
+  if(!head.empty()) head+="\n";
+  head+=clockText(clock);
+  // Feel Alive A5: the stay-together statement, co-op only (a solo
+  // party cannot stretch a tether). After a clamp the line names the
+  // player who was held, for 240 ticks.
+  unsigned presentCount=0;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) presentCount++;
+  if(presentCount>1) {
+   head+="\n";
+   if(world.tetherClampTicks>0 && world.lastTetherClampPlayer>=0) head+="Stay together: "+playerLabel(static_cast<unsigned>(world.lastTetherClampPlayer))+" was held at the party edge.";
+   else head+="Stay together: the party travels as one.";
+  }
+  // Feel Alive A25: the retreat is taught only by the Market arrival
+  // line, so the guide names it while exploring away from the Market.
+  if(world.area!=AreaId::Market && !world.inTechnocopia()) head+="\nPress Collect to return to the Market.";
   return head+"\n"+guide;
  }
  // Day 3 G5: the arrival banner. Rides the existing transient-text path
@@ -678,7 +748,7 @@ struct Session {
   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
   std::string line;
   if(objectiveArea()==world.area) line=explorationGoal();
-  if(line.empty()) line=areaArrivalLine(world.area,missRamen.sequenceComplete);
+  if(line.empty()) line=areaArrivalLine(world.area,missRamen.sequenceComplete,discoveredBossMask());
   ambientText=std::string(def.name)+"\n"+line;
   ambientTextTicks=240;
  }

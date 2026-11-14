@@ -19,6 +19,13 @@ struct WorldClock {
  }
  bool isAfternoon() const { const int h=hour(); return h>=12 && h<17; }
 };
+// Feel Alive A13: the clock line for the guide head. Day + zero-padded
+// 24-hour time, e.g. "Day 1, 08:00". A pure derivation from the persisted
+// clock; no save change.
+inline std::string clockText(const WorldClock& c) {
+ const auto pad=[](int v) { return (v<10?"0":"")+std::to_string(v); };
+ return "Day "+std::to_string(c.day)+", "+pad(c.hour())+":"+pad(c.minute());
+}
 // Deterministic per-day variation in [-30, 30] minutes, so the Stuggle
 // Brother's arrival/departure times vary slightly between valid days and
 // reproduce exactly in tests. salt separates arrival from departure.

@@ -186,7 +186,10 @@ int main() {
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].discovered,"the fight marks the Fowl discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].encountered,"the fight marks the Fowl encountered");
   require(bossMapArea(BossId::LanternFowl)==AreaId::PortlandStreet,"the Fowl maps to Portland Street");
-  const std::string text=worldText(s.world,1,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false);
+  // C2: the guide carries the discovery mask from bossProgress (the
+  // fight above marked this boss discovered), so the challenge line
+  // shows through the real derivation, not a bare worldText call.
+  const std::string text=s.explorationGuideText(1);
   require(text.find("Lantern Fowl opens its eye")!=std::string::npos,"Portland Street names the lantern house challenge");
   require(validCinematicRegistry(),"the cinematic registry validates with the lantern_fowl_intro");
   require(cinematicDefById("lantern_fowl_intro")!=nullptr,"the lantern_fowl_intro cinematic exists");

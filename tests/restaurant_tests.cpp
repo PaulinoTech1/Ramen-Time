@@ -123,6 +123,7 @@ int main() {
   { ramen::Session held=s; auto h=idle(); h[0].interact=true; h[0].collect=true; tick(held,h); h[0].collect=false; for(int t=0;t<200;t++) tick(held,h); require(held.meal.counterOpen && held.meal.diners[0].trayCount()==0 && held.meal.diners[0].tickets==14,"held Cross across opening the counter does nothing"); }
   openCounter(s); require(s.meal.counterOpen && s.counterAllowed(),"Square opens the counter after the win");
   const auto text=ramen::restaurantText(s.meal,15); require(text.find("P4")!=std::string::npos && text.find("Order Ajitama")!=std::string::npos,"counter HUD per player");
+  require(text.find("\n  ")==std::string::npos && text.find("| > Order Ajitama")!=std::string::npos,"each player status, tray, cursor, and result rides one line (A26)");
   press(s,0); require(s.meal.diners[0].tray[0]==1 && s.meal.diners[0].tickets==13 && s.meal.diners[0].last==MealResult::Ordered,"P1 orders ajitama via Cross");
   moveCursor(s,1,1); auto fire=idle(); fire[1].fire=true; tick(s,fire); tick(s,idle()); require(s.meal.diners[1].tray[1]==1 && s.meal.diners[1].tickets==10,"P2 orders shoyu via R1");
   moveCursor(s,1,ramen::kFoodCount+1); press(s,1); require(s.meal.diners[1].fullness==75 && s.meal.diners[1].tray[1]==0,"P2 eats shoyu");

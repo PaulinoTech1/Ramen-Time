@@ -181,7 +181,10 @@ int main() {
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::LatticeBantam)].discovered,"the fight marks the Bantam discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::LatticeBantam)].encountered,"the fight marks the Bantam encountered");
   require(bossMapArea(BossId::LatticeBantam)==AreaId::NorwichStreet,"the Bantam maps to Norwich Street");
-  const std::string text=worldText(s.world,1,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false);
+  // C2: the guide carries the discovery mask from bossProgress (the
+  // fight above marked this boss discovered), so the challenge line
+  // shows through the real derivation, not a bare worldText call.
+  const std::string text=s.explorationGuideText(1);
   require(text.find("Lattice Bantam checks the load path")!=std::string::npos,"Norwich Street names the machine shop challenge");
   require(validCinematicRegistry(),"the cinematic registry validates with the lattice_bantam_intro");
   require(cinematicDefById("lattice_bantam_intro")!=nullptr,"the lattice_bantam_intro cinematic exists");

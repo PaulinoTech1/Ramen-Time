@@ -192,7 +192,10 @@ int main() {
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered,"the fight marks the Comb discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].encountered,"the fight marks the Comb encountered");
   require(bossMapArea(BossId::ChalkComb)==AreaId::WorcesterCommon,"the Comb maps to Worcester Common");
-  const std::string text=worldText(s.world,1,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false);
+  // C2: the guide carries the discovery mask from bossProgress (the
+  // fight above marked this boss discovered), so the challenge line
+  // shows through the real derivation, not a bare worldText call.
+  const std::string text=s.explorationGuideText(1);
   require(text.find("Chalk Comb divides by zero")!=std::string::npos,"Worcester Common names the geometry hall challenge");
   require(validCinematicRegistry(),"the cinematic registry validates with the chalk_comb_intro");
   require(cinematicDefById("chalk_comb_intro")!=nullptr,"the chalk_comb_intro cinematic exists");
