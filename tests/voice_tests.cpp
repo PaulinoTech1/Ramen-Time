@@ -1073,6 +1073,21 @@ static void testPresenceAndIntegration() {
  require(voiceGuideText(s,0xFFFFFFFF)==voiceGuideText(s,4095),"presence: guide masks garbage bits");
  require(speakableText(s,0)==voiceGuideText(s,0),"presence: zero presence still derives the guide");
  require(speakableText(s,4095)==speakableText(s,4095),"presence: 12-player derivation is deterministic");
+ // A presence change re-derived through the queue (the steps=0 pause
+ // render) advances the sequence, so the Java poll speaks the new text
+ // on resume; the Batch 3 H1 poll gate relies on this native half.
+ HEAP_SESSION(q);
+ q.meal.counterOpen=true; q.opening.stage=OpeningStage::Fight;
+ for(auto& d:q.meal.diners) d.fullness=50;
+ q.meal.diners[1].last=MealResult::Ordered; q.meal.diners[1].lastItem=1;
+ q.voice.announce(speakableText(q,3));
+ const std::uint64_t before=q.voice.sequence;
+ require(contains(q.voice.text,playerLabel(1)+": Ordered"),"pause-resume: P2 result speaks with P2 present");
+ q.voice.announce(speakableText(q,1)); // P2 disconnects during the pause
+ require(q.voice.sequence==before+1,"pause-resume: the presence change advances the sequence exactly once");
+ require(!contains(q.voice.text,playerLabel(1)+": Ordered"),"pause-resume: P2 result leaves with P2");
+ q.voice.announce(speakableText(q,1));
+ require(q.voice.sequence==before+1,"pause-resume: re-deriving the same presence is a no-op");
  // Rapid modal churn: 100 open/close cycles end consistent.
  HEAP_SESSION(c);
  exploreIn(c,AreaId::Market,15);

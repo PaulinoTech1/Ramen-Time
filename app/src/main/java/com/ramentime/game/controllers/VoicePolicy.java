@@ -40,6 +40,11 @@ final class VoicePolicy {
   out=out.replaceAll(" #[0-9A-Fa-f]{6}","");
   out=out.replaceAll("(?m)^[>\\u203A] ","").replaceAll("(?m)^  ","");
   out=out.replace(" | ",", ").replace("\u00B7",",").replace("\u2014",", ");
+  // Batch 3 hardening: arrows and breadcrumb separators read terribly
+  // aloud ("greater than"), so routes read as "A to B" and breadcrumbs
+  // as pauses. These run after the marker strip, so a line-start "> "
+  // is already gone and only mid-line separators remain.
+  out=out.replace(" -> "," to ").replace(" > ",", ");
   out=out.replaceAll("\\bP(1[0-2]|[1-9])\\b","Player $1");
   out=out.replaceAll("\\{([^}]*)\\}","$1");
   StringBuilder kept=new StringBuilder(out.length());
@@ -47,7 +52,7 @@ final class VoicePolicy {
    int cp=out.codePointAt(i); i+=Character.charCount(cp);
    if(isSpeakable(cp)) kept.appendCodePoint(cp);
   }
-  out=kept.toString().replaceAll("[ \\t]+"," ").replaceAll("\\n[ \\t]+","\\n").replaceAll("\\n{2,}","\\n").trim();
+  out=kept.toString().replaceAll("[ \\t]+"," ").replaceAll("\\n[ \\t]+","\n").replaceAll("\\n{2,}","\n").trim();
   return out;
  }
  private static boolean isSpeakable(int cp) {
@@ -58,5 +63,58 @@ final class VoicePolicy {
   if(cp==0xFE0F) return false; // variation selector
   if(cp>=0x2000 && cp<=0x206F && cp!=0x2019 && cp!=0x201C && cp!=0x201D) return false; // general punctuation, except quotes
   return true;
+ }
+ /** Derive the pause-menu speakable from the composed pause menu text
+  * (Batch 3). The display text is the source of truth, as in the
+  * native voiceShapeModalText: the speakable is line surgery on what
+  * the player sees, never duplicated literals. Line 0 is always the
+  * "PAUSE MENU (...)" heading and is skipped; the caller applies
+  * clean() afterwards. The menu speaks the SELECTION, not the whole
+  * list: re-speaking all nine entries on every move would chatter,
+  * and the player learns the list by moving through it. Panels
+  * without a cursor speak their heading plus the one summary line
+  * (quest progress, the rebind note); the character sheet is pure
+  * status and stays visual beyond its heading. The Cast Gameplay
+  * explanation speaks with its row, since it is the row's content.
+  * Empty input, an unknown panel, or a menu with no selection marker
+  * yields "" (silence, never a guess). */
+ static String pauseSpeakable(String menu,int panel) {
+  if(menu==null || menu.isEmpty()) return "";
+  String[] lines=menu.split("\n",-1);
+  if(lines.length<2) return "";
+  if(panel==0) {
+   for(int i=1;i<lines.length;i++) if(lines[i].startsWith("> ")) return lines[i].substring(2).trim();
+   return "";
+  }
+  if(panel==1) return lines[1].trim();
+  if(panel==2 || panel==4) return headAndTail(lines);
+  if(panel==3) {
+   for(int i=1;i<lines.length;i++) {
+    if(!lines[i].startsWith(">> ")) continue;
+    StringBuilder row=new StringBuilder(lines[i].substring(3).trim());
+    // Footnote lines (the Cast Gameplay explanation, appended after
+    // all rows) speak with the selected row: collect the indented
+    // non-row lines that follow it, skipping the remaining rows.
+    for(int j=i+1;j<lines.length;j++) {
+     String next=lines[j];
+     if(!next.startsWith(" ")) break;
+     String trimmed=next.trim();
+     if(trimmed.isEmpty()) continue;
+     if(next.startsWith("   ") && next.indexOf(": ",3)>0) continue; // another settings row, not a footnote
+     row.append('\n').append(trimmed);
+    }
+    return row.toString();
+   }
+   return "";
+  }
+  return "";
+ }
+ /** First content line plus the last non-empty line (the quest summary
+  * or the rebind note); a lone heading speaks alone. */
+ private static String headAndTail(String[] lines) {
+  String head=lines[1].trim();
+  String tail="";
+  for(int i=lines.length-1;i>1;i--) if(!lines[i].trim().isEmpty()) { tail=lines[i].trim(); break; }
+  return tail.isEmpty() || tail.equals(head)?head:head+"\n"+tail;
  }
 }

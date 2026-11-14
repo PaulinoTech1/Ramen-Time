@@ -246,6 +246,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private VoiceSpeaker voice;
  private long lastVoiceSequence=-1,lastVoiceStop=-1;
  private int voicePollFrames;
+ private String lastPauseSpoken=null; // pause-menu speech dedup: the last pause speakable spoken; cleared on every resume via updateRendering
  private int lastMusicScene=-1;
  private volatile boolean npcChatRequested;
  private native void beginChatRestore();
@@ -549,7 +550,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button chat=new Button(this); chat.setText("NPC CHAT"); chat.setFocusable(false); chat.setOnClickListener(v->{ if(!paused && focused) { npcChatRequested=true; hudDirty=true; } }); actions.addView(chat);
   Button map=new Button(this); map.setText("WORLD MAP"); map.setFocusable(false); map.setOnClickListener(v->{ if(!paused && focused) { if(mapToggle(0)) { mapDest=mapOpen()?objectiveArea():-1; mapDestination(10); hudDirty=true; } } }); actions.addView(map);
   Button musicButton=new Button(this); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); musicButton.setFocusable(false);
-  musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); });
+  musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); if(voice!=null) voice.setMuted(music.muted()); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); });
   musicButton.setOnLongClickListener(v->{ new android.app.AlertDialog.Builder(this).setTitle("Music credits (CC0)").setMessage(MusicController.CREDITS).setPositiveButton("OK",null).show(); return true; }); actions.addView(musicButton);
   Button profile=new Button(this); profile.setText("PROFILE OFF"); profile.setFocusable(false);
   profile.setOnClickListener(v->{ profiling=!profiling; profile.setText(profiling?"PROFILE ON (hold: reset)":"PROFILE OFF"); final boolean enabled=profiling; surface.queueEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); surface.requestRender(); });
@@ -623,6 +624,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
    text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu)+"\n\nD-pad: choose. "+"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to select\n"+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
+   speakPauseMenu(menu);
   }
   if(qtePrompt!=null && paused)qtePrompt.setVisibility(View.GONE);
   if(!paused && mapOpen()) {hudScroll.setVisibility(View.VISIBLE);text=text+"\n"+mapText();}
@@ -700,6 +702,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   controllers.feedback.stopAll(); controllers.clearInput();
  }
  private void updateRendering() {
+  if(!paused) lastPauseSpoken=null; // re-pausing re-speaks the selection; every resume path funnels through here
   if(surface==null) return;
   boolean running=focused&&!paused; hudDirty=true; if(music!=null) music.active(running);
   if(running) surface.queueEvent(()->{ last=0; accumulator=0; });
@@ -714,6 +717,15 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return !inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune && !regionalActive();
  }
  private void refreshPauseHud() { hudDirty=true; if(surface!=null) surface.requestRender(); }
+ // Voice milestone (C4) Batch 3: the pause menu speaks through the same single voice as the native surfaces. showHud is the choke point: every pause state change funnels through it, and the speakable is derived from the composed menu text, so speech and display cannot drift. The last-spoken dedup mirrors the native VoiceQueue (identical text is a no-op); the mute and the voice toggle gate here exactly as in the native poll.
+ private void speakPauseMenu(String menu) {
+  if(voice==null) return;
+  String speakable=VoicePolicy.clean(VoicePolicy.pauseSpeakable(menu,pausePanel));
+  if(speakable.isEmpty() || speakable.equals(lastPauseSpoken)) return;
+  lastPauseSpoken=speakable;
+  voice.setMuted(music!=null && music.muted());
+  voice.speak(speakable);
+ }
  private void movePauseSelection(int direction) {
   if(direction==0) return;
   restartArmed=false;
@@ -1130,7 +1142,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[126],inCounter,inWorld,(int)snapshot[125],snapshot[120]>0);
   if(musicScene!=lastMusicScene) { lastMusicScene=musicScene; runOnUiThread(()->{ if(music!=null) { if(musicScene==2) music.silence(); else music.scene(musicScene==1); } }); }
   // Voice milestone (C4): poll the native utterance queue at the HUD cadence (a change flag or every 10th frame). The sequence/stop pair is claimed on this thread so each event is queued once; speech itself runs on the UI thread, like the chat cue.
-  if(voice!=null && (hudDirty || ++voicePollFrames%10==0)) {
+  // Batch 3 hardening (H1): while paused, the pause menu owns the voice (speakPauseMenu in showHud). The native queue still refreshes on steps=0 renders, so a presence change during the pause is claimed on resume and speaks then; polling here would speak covered content over the menu.
+  if(voice!=null && !paused && (hudDirty || ++voicePollFrames%10==0)) {
    final String voiceEventText=voiceEvent();
    final long voiceSeq=VoicePolicy.parseSequence(voiceEventText),voiceStop=VoicePolicy.parseStop(voiceEventText);
    final String voiceText=VoicePolicy.parseText(voiceEventText);

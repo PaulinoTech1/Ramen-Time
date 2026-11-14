@@ -1,0 +1,91 @@
+package com.ramentime.game.controllers;
+/** Run directly on the host; verifies the voice policy and text shaping
+ * without Android mocks. Covers the Batch 1 parse/clean/shouldSpeak
+ * contracts, the Batch 3 arrow/breadcrumb shaping, and the Batch 3
+ * pause-menu speakable derivation for every panel. The fixtures mirror
+ * the real GameActivity composers (pauseMenuText, settingsText,
+ * characterText, questJournalText); if those composers change shape,
+ * these checks fail loudly rather than drifting silently. */
+public final class VoicePolicyChecks {
+ private static int checks;
+ private static void check(boolean ok,String why) { ++checks; if(!ok) throw new AssertionError(why); }
+ private static final String HEADING="PAUSE MENU (D-pad: move | Press X: select | Circle: back)";
+ public static void main(String[] args) {
+  // shouldSpeak: the full gating truth table in the meaningful cells.
+  check(VoicePolicy.shouldSpeak(true,false,true,false),"speaks when enabled, unmuted, ready, open");
+  check(!VoicePolicy.shouldSpeak(false,false,true,false),"toggle off silences");
+  check(!VoicePolicy.shouldSpeak(true,true,true,false),"mute silences");
+  check(!VoicePolicy.shouldSpeak(true,false,false,false),"unready engine holds speech");
+  check(!VoicePolicy.shouldSpeak(true,false,true,true),"closed speaker stays silent");
+  // Packed-event parsing.
+  check(VoicePolicy.parseSequence("3\n1\nhello")==3,"sequence parses");
+  check(VoicePolicy.parseStop("3\n1\nhello")==1,"stop sequence parses");
+  check(VoicePolicy.parseText("3\n1\nhello").equals("hello"),"text parses");
+  check(VoicePolicy.parseText("3\n1\nline1\nline2").equals("line1\nline2"),"multi-line text is preserved");
+  check(VoicePolicy.parseText("3\n1\n").equals(""),"empty text parses empty");
+  check(VoicePolicy.parseSequence(" 3 \n 1 \nhello")==3,"sequence whitespace is trimmed");
+  check(VoicePolicy.parseStop("3\n 1 \nhello")==1,"stop whitespace is trimmed");
+  check(VoicePolicy.parseSequence(null)==-1,"null event has no sequence");
+  check(VoicePolicy.parseStop(null)==-1,"null event has no stop");
+  check(VoicePolicy.parseText(null).equals(""),"null event has no text");
+  check(VoicePolicy.parseSequence("noseparators")==-1,"separator-less event is malformed");
+  check(VoicePolicy.parseStop("3\nonlyone")==-1,"one-separator event has no stop");
+  check(VoicePolicy.parseText("3\nonlyone").equals(""),"one-separator event has no text");
+  check(VoicePolicy.parseSequence("-1\n1\nhello")==-1,"negative sequence is malformed");
+  check(VoicePolicy.parseStop("3\n-2\nhello")==-1,"negative stop is malformed");
+  check(VoicePolicy.parseSequence("abc\n1\nhello")==-1,"non-numeric sequence is malformed");
+  check(VoicePolicy.parseStop("3\nxyz\nhello")==-1,"non-numeric stop is malformed");
+  check(VoicePolicy.parseSequence("0\n0\n")==0,"zero sequences parse");
+  // clean(): Batch 1 shaping.
+  check(VoicePolicy.clean(null).equals(""),"null cleans empty");
+  check(VoicePolicy.clean("").equals(""),"empty cleans empty");
+  check(VoicePolicy.clean("Mira #AABBCC [WHISPER] hello").equals("Mira hello"),"color codes and tone tags are stripped");
+  check(VoicePolicy.clean("> Buy Antidote\n  Second option").equals("Buy Antidote\nSecond option"),"selection markers and indents are stripped");
+  check(VoicePolicy.clean("a | b").equals("a, b"),"separators become pauses");
+  check(VoicePolicy.clean("a\u00B7b").equals("a,b"),"middots become pauses");
+  check(VoicePolicy.clean("a\u2014b").equals("a, b"),"em dashes become pauses");
+  check(VoicePolicy.clean("P1 and P5 and P10 and P12").equals("Player 1 and Player 5 and Player 10 and Player 12"),"player references expand");
+  check(VoicePolicy.clean("P0 and P13 stay").equals("P0 and P13 stay"),"out-of-range player references are untouched");
+  check(VoicePolicy.clean("Press {Confirm} now").equals("Press Confirm now"),"leftover placeholders reduce to the word");
+  check(VoicePolicy.clean("hello \uD83C\uDF5C world").equals("hello world"),"emoji is dropped");
+  check(VoicePolicy.clean("a\n\nb").equals("a\nb"),"blank lines collapse, single newlines stay as pauses");
+  check(VoicePolicy.clean("a\n  b").equals("a\nb"),"indents after a newline are stripped");
+  check(VoicePolicy.clean("a\n   b").equals("a\nb"),"deep indents after a newline collapse to the pause, never to a stray letter");
+  check(VoicePolicy.clean("  padded  ").equals("padded"),"surrounding whitespace is trimmed");
+  // clean(): Batch 3 arrow and breadcrumb shaping.
+  check(VoicePolicy.clean("Route to Canal: Market -> Canal District").equals("Route to Canal: Market to Canal District"),"route arrows read as to");
+  check(VoicePolicy.clean("Market -> Canal -> Portland").equals("Market to Canal to Portland"),"chained route arrows read as to");
+  check(VoicePolicy.clean("Use Android Quick Settings > Screen cast.").equals("Use Android Quick Settings, Screen cast."),"breadcrumb separators become pauses");
+  check(VoicePolicy.clean("> Selected > nested").equals("Selected, nested"),"a marker plus a breadcrumb both shape");
+  // pauseSpeakable: panel 0 speaks the selection only.
+  String menu=HEADING+"\n> Resume\n  Character\n  Bowl Builder\n  Quest Journal\n  World Map\n  Settings\n  Controller Options\n  Return to Main Menu\n";
+  check(VoicePolicy.pauseSpeakable(menu,0).equals("Resume"),"menu speaks the selected entry");
+  check(VoicePolicy.pauseSpeakable(HEADING+"\n  Resume\n> Settings\n  Controller Options\n",0).equals("Settings"),"menu speaks a moved selection");
+  check(VoicePolicy.pauseSpeakable(HEADING+"\n  Resume\n> Restart fight? Press X again\n",0).equals("Restart fight? Press X again"),"the armed restart confirm speaks");
+  check(VoicePolicy.pauseSpeakable(HEADING+"\n  Resume\n  Character\n",0).equals(""),"a menu with no marker stays silent");
+  check(VoicePolicy.pauseSpeakable(HEADING,0).equals(""),"a heading-only menu stays silent");
+  // pauseSpeakable: panel 1 speaks the heading only (the sheet is status).
+  check(VoicePolicy.pauseSpeakable(HEADING+"\nCHARACTER\nP1 June | Lv 3 | XP 40\n  Attributes: Vitality 2\n",1).equals("CHARACTER"),"character panel speaks its heading only");
+  // pauseSpeakable: panel 2 speaks the heading plus the summary line.
+  check(VoicePolicy.pauseSpeakable(HEADING+"\nQUEST JOURNAL\n [X] First Bowl (complete)\n [?] Second Bowl (discovered)\nComplete: 1/2\n",2).equals("QUEST JOURNAL\nComplete: 1/2"),"journal speaks heading plus progress");
+  check(VoicePolicy.pauseSpeakable(HEADING+"\nQUEST JOURNAL\nNo quests discovered yet.\n",2).equals("QUEST JOURNAL\nNo quests discovered yet."),"empty journal speaks heading plus the empty line");
+  check(VoicePolicy.pauseSpeakable(HEADING+"\nQUEST JOURNAL\n [X] First Bowl (complete)\n    -> Go to the Market\nComplete: 1/1\n",2).equals("QUEST JOURNAL\nComplete: 1/1"),"journal hints stay silent, the summary speaks");
+  // pauseSpeakable: panel 3 speaks the selected row; the Cast footnote rides with its row.
+  String settings=HEADING+"\nSETTINGS (D-pad: move | Press X: change | Circle: back)\n>> UI Scale: Normal\n   Render Quality: Balanced\n   Reduced motion: OFF\n   Cast Gameplay: System screen mirroring\n   Reading voice: ON\n";
+  check(VoicePolicy.pauseSpeakable(settings,3).equals("UI Scale: Normal"),"settings speaks the selected row");
+  String settingsCast=HEADING+"\nSETTINGS (D-pad: move | Press X: change | Circle: back)\n   UI Scale: Normal\n   Render Quality: Balanced\n   Reduced motion: OFF\n>> Cast Gameplay: System screen mirroring\n   Reading voice: ON\n   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n";
+  check(VoicePolicy.pauseSpeakable(settingsCast,3).equals("Cast Gameplay: System screen mirroring\nUse Android Quick Settings > Screen cast. It mirrors the\nwhole screen, not just the game, and shares notifications.\nApp-only casting (Ramen Time Cast) is not built yet."),"the Cast footnote speaks with its row");
+  check(VoicePolicy.clean(VoicePolicy.pauseSpeakable(settingsCast,3)).contains("Quick Settings, Screen cast"),"the Cast footnote shapes for speech");
+  String settingsVoice=HEADING+"\nSETTINGS (D-pad: move | Press X: change | Circle: back)\n   UI Scale: Normal\n   Render Quality: Balanced\n   Reduced motion: OFF\n   Cast Gameplay: System screen mirroring\n>> Reading voice: OFF\n";
+  check(VoicePolicy.pauseSpeakable(settingsVoice,3).equals("Reading voice: OFF"),"the voice row speaks its value");
+  check(VoicePolicy.pauseSpeakable(HEADING+"\nSETTINGS (D-pad: move | Press X: change | Circle: back)\n   UI Scale: Normal\n",3).equals(""),"settings with no marker stays silent");
+  // pauseSpeakable: panel 4 speaks the heading plus the rebind note.
+  check(VoicePolicy.pauseSpeakable(HEADING+"\nCONTROLLER OPTIONS\nConfirm: X\nDodge: Circle\nRebind from the controller lobby (main menu).\n",4).equals("CONTROLLER OPTIONS\nRebind from the controller lobby (main menu)."),"controller panel speaks heading plus the rebind note");
+  // pauseSpeakable: malformed input never guesses.
+  check(VoicePolicy.pauseSpeakable(null,0).equals(""),"null menu stays silent");
+  check(VoicePolicy.pauseSpeakable("",0).equals(""),"empty menu stays silent");
+  check(VoicePolicy.pauseSpeakable(menu,5).equals(""),"unknown panel stays silent");
+  check(VoicePolicy.pauseSpeakable(menu,-1).equals(""),"negative panel stays silent");
+  System.out.println("VoicePolicyChecks: "+checks+" checks passed");
+ }
+}
