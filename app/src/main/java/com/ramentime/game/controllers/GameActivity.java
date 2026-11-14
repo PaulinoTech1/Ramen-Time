@@ -99,7 +99,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private final boolean[] guardHeld=new boolean[12]; // Guard (L1) is a held input; publish() copies it into pending slot 10 per player
  private final boolean[] exploreAxisHeld=new boolean[12]; // per-player left-trigger edge state for axis-only Explore (Stage C)
  private int mapHatDir=0; // last hat-X direction while the map is open (edge-triggered cycling, Stage C)
- private boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E)
+ private volatile boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E) and the live-fight HUD cap in showHud (volatile: written on the GL thread, read on the UI thread)
  private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice
  private int uiScale=1, renderQuality=1; // Display settings (0 Small/Performance, 1 Normal/Balanced, 2 Large/Automatic); persisted in the "display" prefs
  private volatile boolean focused=true,paused=false;
@@ -619,6 +619,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void showHud(CharSequence text) {
   if(worldPause!=null)worldPause.setVisibility(inWorld && !paused?View.VISIBLE:View.GONE);
   boolean touchMode=true; for(int id:controllers.assignments.devices) touchMode&=id<0;
+  boolean combat=!inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune && !paused;
+  boolean liveFight=combat && fightActiveCached; // Fight-text fix: only a live fight gets the capped, unsupplemented HUD; result screens keep the full text.
   hudScroll.setVisibility(!paused && inWorld && text.length()==0?View.GONE:View.VISIBLE);
   if(paused) {
    String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
@@ -627,18 +629,20 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    speakPauseMenu(menu);
   }
   if(qtePrompt!=null && paused)qtePrompt.setVisibility(View.GONE);
-  if(!paused && mapOpen()) {hudScroll.setVisibility(View.VISIBLE);text=text+"\n"+mapText();}
+  if(!paused && !liveFight && mapOpen()) {hudScroll.setVisibility(View.VISIBLE);text=text+"\n"+mapText();}
   hud.controlLabels(action->buttonLabel(controllers.keyCodeFor(-1,action)));
-  if(!paused && restoreNotices!=null) text=text+"\nSave notices:\n"+restoreNotices;
-  if(!paused && touchMode) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
-  hud.bossMaximum(fightMaxHealth()); if(!hud.getText().toString().contentEquals(text))hud.setText(text);
+  if(!paused && !liveFight && restoreNotices!=null) text=text+"\nSave notices:\n"+restoreNotices;
+  if(!paused && !liveFight && touchMode) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
+  hud.bossMaximum(fightMaxHealth()); if(!hud.getText().toString().contentEquals(text)) { hud.setText(text); if(liveFight) hudScroll.scrollTo(0,0); }
   float density=getResources().getDisplayMetrics().density;
   int margin=Math.round(12*density),screenWidth=getResources().getDisplayMetrics().widthPixels,screenHeight=getResources().getDisplayMetrics().heightPixels;
-  boolean combat=!inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune && !paused;
-  int height=combat?android.view.ViewGroup.LayoutParams.WRAP_CONTENT:Math.max(Math.round(100*density),screenHeight-Math.round(88*density));
-  FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)hudScroll.getLayoutParams();
   int width=Math.min(screenWidth-margin*2,Math.round((paused || combat?360:420)*density));
   int gravity=combat?Gravity.TOP|Gravity.CENTER_HORIZONTAL:Gravity.TOP|Gravity.LEFT;
+  // Fight-text fix: a live fight caps the HUD block at 40% of the screen height (FightHudPolicy), measured against the composed content so short content keeps its wrap height and tall content scrolls instead of covering the arena. Result screens and menus keep the old heights; showHud re-clamps every update.
+  int height;
+  if(liveFight) { hud.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)); height=FightHudPolicy.clampHeight(hud.getMeasuredHeight(),FightHudPolicy.combatCapPx(screenHeight)); }
+  else height=combat?android.view.ViewGroup.LayoutParams.WRAP_CONTENT:Math.max(Math.round(100*density),screenHeight-Math.round(88*density));
+  FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)hudScroll.getLayoutParams();
   if(params.height!=height || params.width!=width || params.gravity!=gravity) {
    params.width=width; params.height=height; params.gravity=gravity; params.setMargins(margin,margin,margin,margin); hudScroll.setLayoutParams(params);
   }
@@ -1073,7 +1077,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(!ready) return;
   String qte=cinematicText();String qteKey=(paused?"paused:":"")+qte;
   if(!qteKey.equals(lastQte)) {lastQte=qteKey;final String display=qte;runOnUiThread(()->{
-   String[] parts=display.split("\n",-1);boolean shown=!paused && parts.length>=2 && (parts[1].equals("PRESS CONFIRM!") || parts[1].equals("DODGE!") || parts[1].equals("DODGE LEFT!") || parts[1].equals("DODGE RIGHT!") || parts[1].equals("HOLD, THEN RELEASE!") || parts[1].equals("MASH DODGE!"));
+   String[] parts=display.split("\n",-1);boolean shown=!paused && FightHudPolicy.isLiveQtePrompt(display);
    qtePrompt.setVisibility(shown?View.VISIBLE:View.GONE);
    if(shown) {
     float density=getResources().getDisplayMetrics().density;
@@ -1211,7 +1215,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     text.append(firstLine>=0?result.substring(firstLine+1):result);
    }
 
-   String cine=cinematicText(); if(!cine.isEmpty()) text.append(cineHud(cine)).append("\n"); // phase cinematics (M15/M16) and regional intros (M17) show their prompt here; the opening branch has its own copy
+   String cine=cinematicText(); if(!cine.isEmpty() && !(fightActiveCached && FightHudPolicy.isLiveQtePrompt(cine))) text.append(cineHud(cine)).append("\n"); // phase cinematics (M15/M16) and regional intros (M17) show their prompt here, except a live QTE prompt during a live fight: the central cue carries it, so the HUD body does not duplicate it (fight-text fix). The opening branch has its own copy
    if(!regional && (snapshot[125]==1 || snapshot[125]==2)) text.append(buttonLabel(controllers.keyCodeFor(-1,"Explore"))+" (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
    if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) text.append(reason).append("\n"); }
    if(counterRefused) { String reason=counterRefusalText(); if(!reason.isEmpty()) text.append(reason).append("\n"); counterRefused=false; }

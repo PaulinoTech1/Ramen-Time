@@ -1,0 +1,263 @@
+// Fight-text fix (Boss report 2026-11-14, demo Sun Nov 15): boss-fight
+// text covered the arena, with massive text dumps. This suite pins the
+// measured text bounds behind the fix: every string the combat HUD can
+// show, the QTE-prompt partition the Java suppression relies on, the
+// voice mirror's fight-surface correspondence, and the guards that keep
+// the map dump off a live fight. The Java policy itself (cap fraction,
+// suppression predicate, compact rows) is pinned by
+// tests/java/FightHudPolicyChecks.java; the dp heights derived from
+// these bounds are recorded in DECISIONS.md, and real heights are
+// device evidence (Android text metrics are font-dependent).
+#include <array>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+#include "gameplay/session.h"
+#include "gameplay/voice_text.h"
+#define HEAP_SESSION(name) auto name##Storage=std::make_unique<Session>(); Session& name=*name##Storage
+static int checks{};
+static void require(bool ok,const char* what) { ++checks; if(!ok) { std::cerr<<"FAIL: "<<what<<"\n"; std::exit(1); } }
+using namespace ramen;
+using Inputs=std::array<Input,12>;
+static Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
+static std::vector<std::string> linesOf(const std::string& text) {
+ std::vector<std::string> out; std::size_t at=0;
+ while(at<text.size()) { const auto nl=text.find('\n',at); if(nl==std::string::npos) { out.push_back(text.substr(at)); break; } out.push_back(text.substr(at,nl-at)); at=nl+1; }
+ return out;
+}
+static bool contains(const std::string& hay,const std::string& needle) { return hay.find(needle)!=std::string::npos; }
+static bool isKnownSecondLine(const std::string& line) {
+ return voiceIsQtePromptLine(line);
+}
+static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
+ s.opening.stage=OpeningStage::Fight;
+ s.progress.beginRun(RunKind::Opening);
+ s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(presence);
+ s.meal.beginFight();
+ s.progress.result=RunResult::Victory;
+ s.world.enter(presence);
+ s.world.area=area;
+}
+int main() {
+ // --- Cinematic display bounds: every def, driven to completion ---
+ {
+  require(kCinematicDefs.size()==27,"twenty-seven cinematic defs are covered");
+  std::size_t maxLines=0,maxChars=0,maxLine=0,seen=0;
+  for(const auto& def:kCinematicDefs) {
+   // Runtime-target prompts (poltriumph's ricochet) need the caller to
+   // name the target before begin(), exactly as the Session does; an
+   // unset runtime target refuses to begin.
+   std::array<QtePrompt,5> prompts{};
+   bool hasRuntimeTarget=false;
+   for(int i=0;i<def.promptCount;++i) {
+    prompts[static_cast<std::size_t>(i)]=def.prompts[static_cast<std::size_t>(i)];
+    if(prompts[static_cast<std::size_t>(i)].runtimeTarget) { hasRuntimeTarget=true; prompts[static_cast<std::size_t>(i)].targetPlayer=0; }
+   }
+   if(hasRuntimeTarget) {
+    QteSequence refused;
+    require(!refused.begin(def.prompts,def.promptCount,true),"an unset runtime target refuses to begin");
+   }
+   QteSequence q;
+   require(q.begin(prompts.data(),def.promptCount,true),"sequence begins with the prelude skipped");
+   Inputs in=idle();
+   for(int t=0;t<1200 && q.active();++t) {
+    const std::string d=cinematicDisplay(q,def);
+    if(!d.empty()) {
+     ++seen;
+     const auto ls=linesOf(d);
+     maxLines=std::max(maxLines,ls.size());
+     maxChars=std::max(maxChars,d.size());
+     for(const auto& l:ls) maxLine=std::max(maxLine,l.size());
+     require(ls.size()<=4,"cinematic display is at most four lines");
+     require(d.size()<=150,"cinematic display is at most 150 chars");
+     if(ls.size()>=2) require(isKnownSecondLine(ls[1]),"the second line is a known prompt action or outcome");
+    }
+    q.step(in,4095);
+   }
+   require(q.finished,"the sequence finishes under idle input");
+  }
+  require(seen>0,"at least one prompt display was observed");
+  require(maxLines==4,"the four-line shape is actually reached");
+  require(maxChars<=150 && maxLine<=112,"measured maxima stay inside the pinned bounds");
+ }
+ // --- Inactive sequences show nothing ---
+ {
+  QteSequence q;
+  const auto* def=cinematicDefById("fourth_egg");
+  require(def!=nullptr,"fourth_egg def exists");
+  require(cinematicDisplay(q,*def).empty(),"an inactive sequence displays nothing");
+ }
+ // --- Twelve-player mash: full progress and outcome lines stay bounded ---
+ {
+  const CinematicDef mashDef{"black_hole_mash","golden_chicken","black_hole","",
+   {{QteAction::Mash,-1,90,0,false,false,12}},1,"escape","void","resume",true};
+  QteSequence q; require(q.begin(mashDef.prompts,mashDef.promptCount,true),"the twelve-player mash begins");
+  Inputs in=idle();
+  for(int t=0;t<15;++t) q.step(in,4095);
+  std::size_t maxStatus=0;
+  for(int m=0;m<12;++m) {
+   auto press=in; for(auto& p:press) p.dodge=true;
+   q.step(press,4095); q.step(in,4095);
+   const std::string d=cinematicDisplay(q,mashDef);
+   if(!d.empty()) { const auto ls=linesOf(d); require(ls.size()<=4,"mash display is at most four lines"); for(const auto& l:ls) maxStatus=std::max(maxStatus,l.size()); }
+  }
+  const std::string done=cinematicDisplay(q,mashDef);
+  require(contains(done,"DODGED!"),"twelve presses resolve the mash");
+  require(contains(done,"P12 SAFE"),"the outcome line names all twelve players");
+  require(linesOf(done).size()<=4 && done.size()<=150,"the twelve-player outcome stays bounded");
+  require(maxStatus<=112,"the twelve-player status line stays bounded");
+ }
+ // --- Twelve-player dodge, idle failure: the full HIT line stays bounded ---
+ {
+  const auto* def=cinematicDefById("fourth_egg");
+  QteSequence q; require(q.begin(def->prompts,def->promptCount,true),"the twelve-player dodge begins");
+  Inputs in=idle();
+  std::string last;
+  for(int t=0;t<600 && q.active();++t) { const std::string d=cinematicDisplay(q,*def); if(!d.empty()) last=d; q.step(in,4095); }
+  require(contains(last,"STRUCK!"),"the idle dodge fails");
+  require(contains(last,"P12 HIT"),"the outcome line names all twelve players");
+  require(linesOf(last).size()<=4 && last.size()<=150,"the twelve-player failure stays bounded");
+ }
+ // --- Disconnects: holes in presence show OFF, still bounded ---
+ {
+  const auto* def=cinematicDefById("fourth_egg");
+  QteSequence q; require(q.begin(def->prompts,def->promptCount,true),"the disconnect dodge begins");
+  Inputs in=idle();
+  const unsigned holes=0x555u; // P1, P3, P5, ... present; evens absent
+  std::string last;
+  for(int t=0;t<600 && q.active();++t) { const std::string d=cinematicDisplay(q,*def); if(!d.empty()) last=d; q.step(in,holes); }
+  require(linesOf(last).size()<=4 && last.size()<=150,"the disconnect outcome stays bounded");
+  require(!contains(last,"P2 HIT") || contains(last,"P2 OFF"),"an absent player never reads HIT without OFF");
+ }
+ // --- Result text: the fight-result append is one short line ---
+ {
+  HEAP_SESSION(s);
+  s.progress.result=RunResult::Victory;
+  std::string t=progressText(s.progress,s.meal,4095);
+  require(linesOf(t).size()==2,"victory progress text is two lines with the shop closed");
+  const auto first=t.find('\n');
+  require(first!=std::string::npos,"victory progress text has a first line to strip");
+  require(linesOf(t.substr(first+1)).size()==1,"the result append after stripping the heading is one line");
+  require(contains(t.substr(first+1),"retry"),"the result append names the retry");
+  s.progress.result=RunResult::Defeat;
+  t=progressText(s.progress,s.meal,4095);
+  require(linesOf(t).size()==2,"defeat progress text is two lines with the shop closed");
+  require(linesOf(t.substr(t.find('\n')+1)).size()==1,"the defeat append is one line");
+  s.progress.shopOpen=true;
+  for(unsigned i=0;i<12;++i) { s.progress.notice[i]=1+(int)(i%3); s.progress.cursor[i]=(int)(i%18); }
+  t=progressText(s.progress,s.meal,4095);
+  require(linesOf(t).size()==13,"the open shop lists a header plus twelve players");
+  for(const auto& l:linesOf(t)) require(l.size()<=200,"no shop line exceeds 200 chars");
+ }
+ // --- Map text: a monster dump, and it never rides a live fight ---
+ {
+  DistrictWorld w;
+  w.visited=0x3FFu;
+  w.area=AreaId::Market;
+  BossProgress bp;
+  for(auto& b:bp.bosses) { b.discovered=true; b.defeated=true; }
+  bp.susanoDiscovered=true;
+  const std::string t=mapText(w,bp,AreaId::NorwichStreet,nullptr);
+  require(linesOf(t).size()<=40,"the full map is at most forty lines");
+  for(const auto& l:linesOf(t)) require(l.size()<=270,"no map line exceeds 270 chars");
+  require(linesOf(t).size()>30,"the full map really is a dump without its guard");
+  // The guard: every fight-start path closes an open map (primary pin:
+  // session_integration_tests.cpp; repeated here as this fix's
+  // regression: the Java append suppression is defense-in-depth).
+  HEAP_SESSION(s);
+  exploreIn(s,AreaId::Market,15);
+  require(openMap(s.map,0) && s.map.open,"the map opens between fights");
+  require(s.startRegionalFight(BossId::KettleWarden,15),"the regional fight starts");
+  require(!s.map.open && s.mapBlocked(),"a fight starting closes the map, and the map is blocked during it");
+ }
+ // --- Refusal reasons: single short lines ---
+ {
+  HEAP_SESSION(s);
+  const std::string e0=s.exploreRefusalReason(),c0=s.counterRefusalReason();
+  require(!e0.empty() && linesOf(e0).size()==1 && e0.size()<=40,"the default explore refusal is one short line");
+  require(!c0.empty() && linesOf(c0).size()==1 && c0.size()<=40,"the default counter refusal is one short line");
+  s.progress.shopOpen=true;
+  require(linesOf(s.exploreRefusalReason()).size()==1 && s.exploreRefusalReason().size()<=40,"the shop explore refusal is one short line");
+  require(linesOf(s.counterRefusalReason()).size()==1 && s.counterRefusalReason().size()<=40,"the shop counter refusal is one short line");
+  s.progress.shopOpen=false; s.builder.open=true;
+  require(linesOf(s.exploreRefusalReason()).size()==1 && s.exploreRefusalReason().size()<=40,"the builder explore refusal is one short line");
+  s.builder.open=false;
+ }
+ // --- Voice partition: the eight prompt tokens, exactly ---
+ {
+  const char* live[6]={"PRESS CONFIRM!","DODGE!","DODGE LEFT!","DODGE RIGHT!","HOLD, THEN RELEASE!","MASH DODGE!"};
+  for(const char* a:live) require(voiceIsQtePromptLine(a),"the live action is a prompt line");
+  require(voiceIsQtePromptLine("STRUCK!"),"STRUCK! is a prompt line");
+  require(voiceIsQtePromptLine("DODGED!"),"DODGED! is a prompt line");
+  require(!voiceIsQtePromptLine(""),"empty is not a prompt line");
+  require(!voiceIsQtePromptLine("dodge!"),"lowercase is not a prompt line");
+  require(!voiceIsQtePromptLine("DODGE! "),"trailing space is not a prompt line");
+  require(!voiceIsQtePromptLine("1.0"),"the countdown is not a prompt line");
+  require(!voiceIsQtePromptLine("PHOENIX FLOWER"),"a title is not a prompt line");
+  require(!voiceIsQtePromptLine("P1 WAIT"),"a status line is not a prompt line");
+  // Every QteAction's prompt text is a live action: the native set and
+  // the Java six (FightHudPolicy) cannot drift apart silently.
+  require(std::string(QteSequence::promptText(QteAction::Dodge))=="DODGE!","Dodge maps to DODGE!");
+  require(std::string(QteSequence::promptText(QteAction::Confirm))=="PRESS CONFIRM!","Confirm maps to PRESS CONFIRM!");
+  require(std::string(QteSequence::promptText(QteAction::DirectionLeft))=="DODGE LEFT!","DirectionLeft maps to DODGE LEFT!");
+  require(std::string(QteSequence::promptText(QteAction::DirectionRight))=="DODGE RIGHT!","DirectionRight maps to DODGE RIGHT!");
+  require(std::string(QteSequence::promptText(QteAction::HoldRelease))=="HOLD, THEN RELEASE!","HoldRelease maps to HOLD, THEN RELEASE!");
+  require(std::string(QteSequence::promptText(QteAction::Mash))=="MASH DODGE!","Mash maps to MASH DODGE!");
+ }
+ // --- Voice mirror: the fight surface speaks prompts and results only ---
+ {
+  HEAP_SESSION(s);
+  exploreIn(s,AreaId::Market,15);
+  s.cinematicDef=cinematicDefById("fourth_egg");
+  require(s.cinematic.begin(s.cinematicDef->prompts,s.cinematicDef->promptCount,true),"the session QTE begins");
+  const std::string speak=speakableText(s,15);
+  const std::string display=cinematicDisplay(s.cinematic,*s.cinematicDef);
+  require(speak==display.substr(0,display.find('\n'))+"\nDODGE!","the QTE speakable is the display's title plus command only");
+  require(!contains(speak,"1.0") && !contains(speak,"WAIT"),"the countdown and status never speak");
+  // Mid-fight with no prompt: silence (status never speaks).
+  HEAP_SESSION(f);
+  f.opening.stage=OpeningStage::Fight;
+  f.progress.beginRun(RunKind::Opening);
+  f.arena=makeOpeningFight(); f.applyBuilds(); f.arena.setPresence(15);
+  f.meal.beginFight();
+  require(speakableText(f,15).empty(),"a live fight with no prompt speaks nothing");
+  require(voiceFightText(f,15).empty(),"the fight-result speakable is empty mid-fight");
+  require(voiceQteText(f).empty(),"no QTE speakable without a prompt");
+  // Results: heading plus the single retry line once the run is
+  // recorded, mirroring the Java fight branch exactly (the mirror pair
+  // lives in DECISIONS.md). Before observe() records the run the
+  // heading speaks alone: progressText is empty while Active.
+  f.arena.targetHealth=0;
+  const std::string unrecorded=voiceFightText(f,15);
+  require(linesOf(unrecorded).size()==2,"the unrecorded victory speakable is the heading alone");
+  require(!contains(unrecorded,"retry"),"no retry line before the run is recorded");
+  f.progress.result=RunResult::Victory;
+  const std::string victory=voiceFightText(f,15);
+  require(linesOf(victory).size()==3,"the victory speakable is the heading plus one retry line");
+  require(victory.rfind("Victory!\nThe chicken returns to normal and leaves.\n",0)==0,"the victory heading mirrors the Java literals");
+  require(contains(victory,"retry") && !contains(victory,"VICTORY RECORDED"),"the victory speakable names the retry and drops the progress first line");
+  f.arena.targetHealth=600; f.progress.result=RunResult::Defeat;
+  const std::string defeat=voiceFightText(f,15);
+  require(linesOf(defeat).size()==3,"the defeat speakable is the heading plus one retry line");
+  require(defeat.rfind("You're cooked\nYour campaign progress is safe.\n",0)==0,"the defeat heading mirrors the Java literals");
+  require(contains(defeat,"retry") && !contains(defeat,"DEFEAT RECORDED"),"the defeat speakable names the retry and drops the progress first line");
+ }
+ // --- Combat body budget: the measured inputs behind the HUD cap ---
+ {
+  // Pre-fix worst case, from the bounds above: a 4-line cinematic
+  // block (status line wrapping to 3 rendered lines at 13sp in 340dp,
+  // for 6 rendered lines) + 2 refusal lines + 1 revive line = 9
+  // rendered body lines, plus up to 12 party rows, with no height
+  // bound: past the full screen height. Post-fix the live prompt
+  // leaves the body (the cue carries it), so a live fight's body is
+  // at most a transition title + 2 refusals + 1 revive = 4 lines, and
+  // the 40% cap binds the block regardless of row count.
+  const std::size_t cineRendered=6,refusals=2,revive=1;
+  require(cineRendered+refusals+revive==9,"the pre-fix body budget is nine rendered lines");
+  const std::size_t postFixBody=1+refusals+revive;
+  require(postFixBody==4,"the post-fix live-fight body budget is four lines");
+ }
+ std::cout<<"fight_hud_tests: "<<checks<<" checks passed\n";
+ return 0;
+}

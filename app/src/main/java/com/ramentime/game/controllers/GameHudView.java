@@ -95,10 +95,12 @@ final class GameHudView extends LinearLayout {
   // Count-aware layout (Phase F, spec section 17): more than four
   // party rows switch to compact sizing (single-line rows, tighter
   // padding and text) so twelve readouts fit without crowding the
-  // scene. Rows keep the P-number + name identifier, never color
+  // scene. Fight-text fix: combat rows are compact at every count,
+  // so a four-player fight pays the same row height as a twelve-
+  // player one. Rows keep the P-number + name identifier, never color
   // alone (spec section 16).
   int partyCount=0; for(int i=1;i<lines.length;i++) if(HudText.partyLine(lines[i])) partyCount++;
-  boolean crowded=partyCount>4;
+  boolean crowded=FightHudPolicy.compactRows(combat,partyCount);
   for(int i=1;i<lines.length;i++) {
    String line=lines[i];
    if(HudText.partyLine(line)) {
