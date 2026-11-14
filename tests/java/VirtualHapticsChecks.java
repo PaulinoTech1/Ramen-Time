@@ -213,6 +213,9 @@ public final class VirtualHapticsChecks {
   h.playAt(5, Feedback.Event.Dodge, 5000);
   check(h.vibrator(5).testRecorded().isEmpty(), "unassigned slot plays nothing");
   check(h.feedback().result[5].equals("UNSUPPORTED: no accessible controller vibrator"), "unassigned slot reports unsupported");
+  // Release frees the slot, not the registry seat: the old pad
+  // must leave the enumeration or the 13th device is rejected.
+  h.pads[5].detach(h.controllers);
   VirtualGamepad quiet = VirtualGamepad.noRumble(20, "quiet");
   quiet.attach(h.controllers);
   quiet.confirm(h.controllers);

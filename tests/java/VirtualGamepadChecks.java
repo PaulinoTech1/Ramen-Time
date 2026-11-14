@@ -199,7 +199,7 @@ public final class VirtualGamepadChecks {
   pad.detach(c);
   check(c.assignments.devices[0] < 0, "detach clears the device");
   check(c.assignments.identities[0].equals("1356:3302:descA"), "detach keeps the identity");
-  check(c.latest[0].contains("DISCONNECTED"), "detach label");
+  check(c.latest[0].contains("Disconnected"), "detach label");
   check(!c.axes.containsKey(1), "detach drops the axes entry");
   VirtualGamepad same = VirtualGamepad.dualSense(7, "descA");
   same.attach(c);
@@ -432,16 +432,16 @@ public final class VirtualGamepadChecks {
   pad.attach(c);
   pad.confirm(c);
   c.binding = "Dodge";
-  pad.press(c, KeyEvent.KEYCODE_BUTTON_Y);
-  check(c.notice.startsWith("Bound Dodge to KEYCODE_BUTTON_Y"), "bind notice");
-  check(c.profiles.resolve(pad.identity()).binding("Dodge") == 100, "pressing device profile bound");
+  pad.press(c, KeyEvent.KEYCODE_DPAD_UP);
+  check(c.notice.startsWith("Bound Dodge to KEYCODE_DPAD_UP"), "bind notice");
+  check(c.profiles.resolve(pad.identity()).binding("Dodge") == 19, "pressing device profile bound");
   check(c.binding == null, "binding clears after the press");
   Map<String, ?> prefs = ctx.prefs().getAll();
   check(prefs.size() == 1, "exactly one pref key written");
   String key = "v2.profile." + pad.identity();
   check(prefs.containsKey(key), "single v2 key written");
   MappingProfile stored = MappingProfile.parse((String) prefs.get(key), Controllers.DEFAULT_KEYS);
-  check(stored != null && stored.binding("Dodge") == 100, "stored profile carries the binding");
+  check(stored != null && stored.binding("Dodge") == 19, "stored profile carries the binding");
   for (String k : prefs.keySet()) {
    for (String action : MappingProfile.ACTIONS) check(!k.equals(action), "no legacy unversioned key written");
   }
@@ -458,9 +458,9 @@ public final class VirtualGamepadChecks {
 
   // Per-device isolation.
   c.binding = "Dodge";
-  pad2.press(c, KeyEvent.KEYCODE_BUTTON_X);
-  check(c.profiles.resolve(pad.identity()).binding("Dodge") == 100, "pad 1 binding untouched");
-  check(c.profiles.resolve(pad2.identity()).binding("Dodge") == 99, "pad 2 binding independent");
+  pad2.press(c, KeyEvent.KEYCODE_DPAD_DOWN);
+  check(c.profiles.resolve(pad.identity()).binding("Dodge") == 19, "pad 1 binding untouched");
+  check(c.profiles.resolve(pad2.identity()).binding("Dodge") == 20, "pad 2 binding independent");
   check(ctx.prefs().getAll().size() == 2, "one v2 key per device");
 
   // Load: legacy ints seed + repair the global profile; a malformed
