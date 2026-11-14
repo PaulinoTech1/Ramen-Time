@@ -16,6 +16,15 @@ inline DistrictLook districtLook(AreaId area) {
  switch(area) {
   case AreaId::Market:
    look={0.25f,0.27f,0.29f, 0.38f,0.25f,0.19f, {}, 0};
+   // Batch C SC4: the Market had zero identity marks. A painted curb
+   // line along the south edge, a planter box at each south corner,
+   // and an awning valance above the counter dressing (top y 1.16):
+   // the market reads as a market from the oblique view. The valance
+   // hangs above the counter, never inside its footprint.
+   add({0.f,0.02f,3.3f, 6.0f,0.02f,0.25f, 0.85f,0.65f,0.15f});
+   add({-6.0f,0.15f,3.5f, 0.8f,0.15f,0.5f, 0.25f,0.45f,0.25f});
+   add({6.0f,0.15f,3.5f, 0.8f,0.15f,0.5f, 0.25f,0.45f,0.25f});
+   add({0.f,2.2f,-3.2f, 5.0f,0.15f,0.3f, 0.9f,0.7f,0.2f});
    break;
   case AreaId::Canal:
    look.groundR=0.24f; look.groundG=0.30f; look.groundB=0.36f; look.facadeR=0.48f;
@@ -25,6 +34,15 @@ inline DistrictLook districtLook(AreaId area) {
    // interpenetrating it at (0,-2) and the strip crossing over it at
    // (2.4,-2). Only the tan south-edge strip remains here.
    add({0.f,0.02f,5.2f, 1.1f,0.02f,0.2f, 0.62f,0.48f,0.27f});
+   // Batch C SC4: the Canal had one mark. Granite curbs along both
+   // long edges and a tan towpath strip north of the buried inlay:
+   // the district reads as a canal-side walk. All three clear the
+   // inlay region in z (the curbs at |z| 3.35..3.95, the towpath at
+   // z -3.1..-2.5 against the inlay's -2.125..-1.875), so the D7
+   // no-overlap pin below still holds.
+   add({0.f,0.04f,-3.65f, 6.5f,0.03f,0.3f, 0.5f,0.5f,0.52f});
+   add({0.f,0.04f,3.65f, 6.5f,0.03f,0.3f, 0.5f,0.5f,0.52f});
+   add({0.f,0.03f,-2.8f, 6.0f,0.02f,0.3f, 0.62f,0.48f,0.27f});
    break;
   case AreaId::WorcesterCommon:
    look={0.24f,0.40f,0.26f, 0.52f,0.50f,0.46f, {}, 0};
