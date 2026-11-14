@@ -21,13 +21,16 @@
 // so they speak headings and static content only.
 //
 // PRIORITY mirrors the display branches (GameActivity.onDrawFrame and
-// the JNI text getters): modal guard, fortune, QTE overlay, tutorial,
-// the in-world chain (Geno, chat, winter, ambient, guide prompts),
-// counter, opening, fight result. Every branch reuses the display's own
-// predicates and component functions, so the voice cannot drift from
-// the screen: where the speakable differs from the display text it is
-// strictly a subset (plus "Selected:" lines), pinned by correspondence
-// tests in tests/voice_tests.cpp.
+// the JNI text getters): challenge, cooking, builder, soy, fortune, QTE
+// overlay, tutorial, map summary (exploring only), the in-world chain
+// (Geno, chat, winter, ambient, guide prompts), counter, opening, fight
+// result. Every branch reuses the display's own predicates and component
+// functions, so the voice cannot drift from the screen: where the
+// speakable differs from the display text it is strictly a subset (plus
+// "Selected:" lines), pinned by correspondence tests in
+// tests/voice_tests.cpp. Modal texts are derived from the display text
+// itself by voiceShapeModalText (footer/meter/safety-notice removal,
+// marker-to-Selected shaping), so new content lines speak by default.
 //
 // BOUNDS: the derivation never reads beyond the tables it indexes (all
 // indices are clamped), never allocates unboundedly (one small string
@@ -35,7 +38,9 @@
 // frame mask; garbage bits are ignored, never trusted).
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <string>
+#include <vector>
 #include "session.h"
 namespace ramen {
 // A QTE prompt/result token: the only second lines cinematicDisplay()
@@ -216,16 +221,233 @@ inline std::string voiceFightText(const Session& s,unsigned presence) {
  if(!rest.empty()) out+="\n"+rest;
  return out;
 }
+// Shared shaping for modal display texts (Batch 2): the display text is
+// the source of truth, so the speakable is derived from it by line
+// surgery rather than duplicated literals. Dropped: control footers
+// ("Cross/R1..." and "Left stick..." lines), the live Heat meter line,
+// empty lines, and (optionally) the repeated cat safety notice.
+// Stripped: the hint suffix on STAGE and PRESSURE CHALLENGE headings
+// (cut at the first " | "), and option markers ("> " / "  "), with one
+// "Selected: ..." line after each multi-option group naming the cursor.
+// A lone marker line (a single action, e.g. "> I'll cook it") speaks
+// plainly with no Selected line: there is nothing to disambiguate.
+// Every other line speaks verbatim, so new content lines speak by
+// default and only the known status lines stay silent.
+inline std::string voiceShapeModalText(const std::string& display,bool dropSafetyNotice) {
+ std::string text=display;
+ if(dropSafetyNotice) {
+  const std::string notice=kCatSafetyNotice;
+  std::size_t at=0;
+  while((at=text.find(notice,at))!=std::string::npos) {
+   std::size_t end=at+notice.size();
+   if(end<text.size() && text[end]=='\n') ++end;
+   else if(at>0 && text[at-1]=='\n') --at;
+   text.erase(at,end-at);
+  }
+ }
+ std::vector<std::string> lines;
+ for(std::size_t at=0;at<text.size();) {
+  const auto nl=text.find('\n',at);
+  if(nl==std::string::npos) { lines.push_back(text.substr(at)); break; }
+  lines.push_back(text.substr(at,nl-at));
+  at=nl+1;
+ }
+ std::string out;
+ auto emit=[&](const std::string& line) { if(!out.empty()) out+="\n"; out+=line; };
+ for(std::size_t i=0;i<lines.size();) {
+  const std::string& line=lines[i];
+  if(line.empty() || line.rfind("Cross/R1",0)==0 || line.rfind("Left stick",0)==0 || line.rfind("Heat [",0)==0) { ++i; continue; }
+  if(line.rfind("> ",0)==0 || line.rfind("  ",0)==0) {
+   std::size_t j=i;
+   std::string selected;
+   while(j<lines.size() && (lines[j].rfind("> ",0)==0 || lines[j].rfind("  ",0)==0)) {
+    if(selected.empty() && lines[j].rfind("> ",0)==0) selected=lines[j].substr(2);
+    ++j;
+   }
+   for(std::size_t k=i;k<j;k++) emit(lines[k].substr(2));
+   if(j-i>1 && !selected.empty()) emit("Selected: "+selected);
+   i=j;
+   continue;
+  }
+  std::string kept=line;
+  if((kept.rfind("STAGE ",0)==0 || kept.rfind("PRESSURE CHALLENGE",0)==0)) {
+   const auto bar=kept.find(" | ");
+   if(bar!=std::string::npos) kept=kept.substr(0,bar);
+  }
+  emit(kept);
+  ++i;
+ }
+ return out;
+}
+// The pressure challenge speakable: title, flavor, all four parameters
+// with the cursor named, and the last-run/hint line. Adjusting a
+// parameter changes its value line, so the new value speaks as feedback.
+inline std::string voiceChallengeText(const PressureChallenge& c) {
+ if(!c.open) return "";
+ return voiceShapeModalText(pressureChallengeText(c),false);
+}
+// The cooking speakable: header, order hint, entry lines, head-cook and
+// handoff lines, the stage heading and instruction, the stage options
+// with the cursor named, notices, and (at Done) the grade and scores.
+// The live Heat meter line is dropped (temperature, doneness, and
+// scorch change every tick); the static band for the chosen broth
+// speaks instead. Threshold announcements for the Heat stage are future
+// work, not part of this derivation.
+inline std::string voiceCookingText(const Cooking& c,unsigned presence) {
+ if(!c.open) return "";
+ std::string out=voiceShapeModalText(cookingText(c,presence),false);
+ if(c.stage==CookingStage::Heat) {
+  if(!out.empty()) out+="\n";
+  out+="Band "+std::to_string(cookingHeatBandMin(c.chosenBroth))+"-"+std::to_string(cookingHeatBandMax(c.chosenBroth));
+ }
+ return out;
+}
+// The bowl builder speakable: the heading plus one notice line per
+// present player with a live notice. The per-player section, loadout,
+// synergy, and stat lines are multi-cursor status and stay silent; the
+// notices are the equip/attribute feedback. The notice texts mirror the
+// bowlBuilderText suffixes (recorded mirror pair, pinned by tests).
+inline std::string voiceBuilderText(const Session& s,unsigned presence) {
+ presence&=4095u;
+ if(!s.builder.open) return "";
+ static constexpr const char* notices[8]={"","Equipped","Cannot equip (not owned or below the level)","Unequipped","No free slot","Would exceed the bowl's capacity","Attribute improved","No attribute points available"};
+ std::string out="BOWL BUILDER";
+ for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+  const int n=s.builder.notice[i];
+  if(n>=1 && n<=7) out+="\n"+playerLabel(i)+": "+notices[static_cast<std::size_t>(n)];
+ }
+ return out;
+}
+// The soy case speakable: the heading plus one notice line per present
+// player with a live notice. The per-player cursor lines are
+// multi-cursor status and stay silent. The notice texts mirror the
+// progressText shop suffixes (recorded mirror pair, pinned by tests).
+inline std::string voiceSoyText(const Session& s,unsigned presence) {
+ presence&=4095u;
+ if(!s.progress.shopOpen) return "";
+ std::string out="SOY SAUCE CASE";
+ for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+  const int n=s.progress.notice[i];
+  if(n==1) out+="\n"+playerLabel(i)+": Not enough tickets";
+  else if(n==2) out+="\n"+playerLabel(i)+": Equipped";
+  else if(n==3) out+="\n"+playerLabel(i)+": Earned by completing a quest, not bought";
+ }
+ return out;
+}
+// The market cat speakable. Menu closed: the preview line verbatim.
+// Menu open: header, temperament/activity (hunger excluded: a slowly
+// changing stat), the adopter line, the feeding rule, and one result
+// line per present player with a live result. The repeated safety
+// notice, the per-player trust lines, and the multi-cursor actions stay
+// silent; the control footer is excluded. The activity and adopter
+// wordings mirror catText (pinned by correspondence tests).
+inline std::string voiceCatText(const Session& s,unsigned presence) {
+ presence&=4095u;
+ const MarketCat& cat=s.cat;
+ if(!cat.menuOpen) return catText(cat,s.story,presence,s.catWeather());
+ const auto state=cat.activity(s.catWeather(),s.story.active);
+ const char* activity=state==CatActivity::Shelter?"sheltering at familiar warm tile":state==CatActivity::Company?"beside customer":state==CatActivity::Rest?"resting":"wandering";
+ std::string out="MARKET CAT | same stray from THE RIGHT RAMEN";
+ out+="\nFamiliar place: Steam Lantern warm tile. Temperament: ";
+ out+=cat.temperament==CatTemperament::Cautious?"cautious":"social";
+ out+=" | Activity: "+std::string(activity);
+ out+=cat.adopter>=0?"\nAdopted by P"+std::to_string(cat.adopter+1)+" / local party; remains a market companion.":"\nNot adopted; adoption waits until the customer's six encounters are complete.";
+ out+="\nOrdinary human ramen feeding is BLOCKED. A separate cat-safe bowl costs 1 noodle ticket; it never uses your tray.";
+ for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+  const std::string r=catResultText(cat.result[i]);
+  if(!r.empty()) out+="\n"+playerLabel(i)+": "+r;
+ }
+ return out;
+}
+// The restaurant speakable: counter name, the cook's greeting, the menu
+// board, and one result line per present player with a live result
+// (ordered/ate feedback). The per-player fullness/tickets/tray lines
+// are status and the per-player cursors are multi-cursor; both stay
+// silent. The address/phone tail of the display header is display
+// flavor and is not spoken.
+inline std::string voiceRestaurantText(const Session& s,unsigned presence) {
+ presence&=4095u;
+ std::string out=std::string(kCounterName)+" - prices in noodle tickets";
+ out+="\n"+cookGreeting(s.meal,presence,s.progress.openingVictory);
+ std::string menu="MENU:";
+ for(const auto& f:kMenu) menu+=std::string(" ")+f.name+" "+std::to_string(f.cost)+"t +"+std::to_string(f.fullness)+" |";
+ out+="\n"+menu;
+ for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+  const std::string result=resultText(s.meal.diners[i]);
+  if(!result.empty()) out+="\n"+playerLabel(i)+": "+result;
+ }
+ return out;
+}
+// The counter speakable, mirroring the restaurantText JNI composition
+// exactly: the cat panel alone when the cat menu is open (no hospital
+// or quest appends); otherwise the customer, festival, or story panel
+// when one is open, else the restaurant plus the story observe prompt
+// plus the cat preview; then the hospital line and the quest text,
+// which the JNI appends whenever the counter is open and the cat menu
+// is not. The weather line the Java counter branch prepends is excluded
+// (its intensity/wetness change over time: status, like the clock).
+inline std::string voiceCounterText(const Session& s,unsigned presence) {
+ presence&=4095u;
+ if(s.cat.menuOpen) return voiceCatText(s,presence);
+ std::string out;
+ auto add=[&](std::string part) {
+  while(!part.empty() && part.back()=='\n') part.pop_back();
+  if(part.empty()) return;
+  if(!out.empty()) out+="\n";
+  out+=part;
+ };
+ if(s.customer.open) add(voiceShapeModalText(customerText(s.customer),false));
+ else if(s.festival.open()) add(voiceShapeModalText(s.festival.text(),false));
+ else if(s.story.active) add(voiceShapeModalText(narrativeText(s.story),true));
+ else {
+  add(voiceRestaurantText(s,presence));
+  add(voiceShapeModalText(narrativeText(s.story),true));
+  add(voiceCatText(s,presence));
+ }
+ add(hospitalText(s.hospital));
+ add(voiceShapeModalText(storyText(s.quests,s.story.visits,StoryTrigger::Counter,s.weather.raining(),s.storyQuests.selection,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay),false));
+ return out;
+}
+// The map speakable: a bounded summary, never the full 10-area list.
+// Heading, the current area, and the route to the effective destination
+// when one is picked and a route exists (verbatim from the map's route
+// block). The area list, discovered-boss lines, cross-streets, and
+// historical text stay silent: reading the whole map aloud would be a
+// monster dump. Speaks only while exploring (see speakableText).
+inline std::string voiceMapText(const Session& s) {
+ std::string out="WORLD MAP";
+ const int area=static_cast<int>(s.world.area);
+ if(area>=0 && area<static_cast<int>(AreaId::Count)) out+="\nCurrent area: "+std::string(kAreas[static_cast<std::size_t>(area)].name);
+ const AreaId dest=s.mapDestinationEffective();
+ if(dest!=AreaId::Count && dest!=s.world.area) {
+  const auto route=mapRoute(s.world.area,dest,s.world.visited);
+  if(!route.path.empty()) {
+   out+="\nRoute to "+std::string(kAreas[static_cast<std::size_t>(dest)].name)+": ";
+   for(std::size_t i=0;i<route.path.size();i++) {
+    if(i>0) out+=" -> ";
+    out+=kAreas[static_cast<std::size_t>(route.path[i])].name;
+   }
+   out+=std::string(" | walk ")+std::to_string(static_cast<int>(std::round(route.walkSeconds)))+"s | scooter "+std::to_string(static_cast<int>(std::round(route.scooterSeconds)))+"s";
+  }
+ }
+ return out;
+}
 // What the player is reading right now, or "" when nothing speakable is
-// shown. Priority mirrors the display branches; see the header comment.
-// Batch 1 voices the world/opening/cinematic/tutorial/fight surfaces;
-// the modal guard returns "" for the counter and the cooking, builder,
-// challenge, soy, customer, festival, story, and cat modals until
-// Batch 2 voices each one (an open modal silences the voice rather than
-// speaking the covered content underneath it).
+// shown. Priority mirrors the display branches (GameActivity.onDrawFrame
+// else-if chain, then the in-world chain): challenge, cooking, builder,
+// soy, fortune, QTE overlay, tutorial, map summary (exploring only),
+// the in-world chain (Geno, chat, winter, ambient, guide prompts),
+// counter, opening, fight result. Batch 2 voices the modal and counter
+// surfaces; Batch 1's blanket modal guard is replaced by the per-modal
+// branches above. The map summary replaces the guide only while
+// exploring: elsewhere the branch content wins (a map opened over
+// dialogue does not silence the story).
 inline std::string speakableText(const Session& s,unsigned presence) {
  presence&=4095u;
- if(s.progress.shopOpen || s.builder.open || s.challenge.open || s.cooking.open || s.customer.open || s.festival.open() || s.story.active || s.cat.menuOpen) return "";
+ if(s.challenge.open) return voiceChallengeText(s.challenge);
+ if(s.cooking.open) return voiceCookingText(s.cooking,presence);
+ if(s.builder.open) return voiceBuilderText(s,presence);
+ if(s.progress.shopOpen) return voiceSoyText(s,presence);
  if(s.fortuneBlocking()) {
   const int page=std::clamp(s.fortune.page,0,2);
   const auto& node=kFortuneScene[static_cast<std::size_t>(page)];
@@ -236,6 +458,7 @@ inline std::string speakableText(const Session& s,unsigned presence) {
   if(!qte.empty()) return qte;
  }
  if(s.tutorial.active) return tutorialText(s.tutorial);
+ if(s.map.open && s.world.exploring) return voiceMapText(s);
  if(s.world.exploring) {
   if(s.genoScene.active) {
    std::string out="GENO'S LESSON\n"+s.ambientText;
@@ -247,7 +470,7 @@ inline std::string speakableText(const Session& s,unsigned presence) {
   if(!s.ambientText.empty() && s.ambientTextTicks>0) return s.ambientText;
   return voiceGuideText(s,presence);
  }
- if(s.meal.counterOpen) return "";
+ if(s.meal.counterOpen) return voiceCounterText(s,presence);
  if(!s.opening.fightReady()) return voiceOpeningText(s.opening,s.tutorialOfferDue());
  return voiceFightText(s,presence);
 }
