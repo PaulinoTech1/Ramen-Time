@@ -192,6 +192,27 @@ inline Mesh pivotRotateZ(const Mesh& m,float px,float py,float angle) {
  for(auto& v:out.vertices) { v.x+=px; v.y+=py; }
  return out;
 }
+// Non-uniform scale (Stage F silhouette variants): positions scale
+// per axis, normals follow the inverse-scale rule and renormalize,
+// exactly as ellipsoidMesh does. The identity scale returns the
+// mesh untouched, so the standard variant is byte-identical to an
+// unscaled build. Only rigid marks scale this way (hair, headwear,
+// back items, symbol reliefs): parts with baked pose offsets
+// (legs, arms) scale their geometry-defining coordinates inside
+// their builders, so pose offsets stay unscaled and the
+// shader-tag equivalence holds.
+inline Mesh scaleMesh(const Mesh& m,float sx,float sy,float sz) {
+ if(sx==1.f && sy==1.f && sz==1.f) return m;
+ Mesh out=m;
+ for(auto& v:out.vertices) {
+  v.x*=sx; v.y*=sy; v.z*=sz;
+  const float nx=v.nx/sx, ny=v.ny/sy, nz=v.nz/sz;
+  const float len=std::sqrt(nx*nx+ny*ny+nz*nz);
+  if(len<1e-6f) { v.nx=0.f; v.ny=1.f; v.nz=0.f; }
+  else { v.nx=nx/len; v.ny=ny/len; v.nz=nz/len; }
+ }
+ return out;
+}
 // A feather vane: a tapered, pointed-oval flat form, base at y=0,
 // tip at y=len, width along x, thin in z. A lathe with an elliptical
 // cross-section, so the vane has a rounded shaft end and a pointed
@@ -220,13 +241,14 @@ inline constexpr float kAnimeHeadZ=0.01f;
 // structure with a tapered jaw. The nose hint is a small form
 // merged into the head part (same skin material). No ears in Stage
 // B: at gameplay distance they do not read, and the hair masses
-// cover the sides.
-inline Mesh animeHeadMesh() {
+// cover the sides. width scales x/z, headY scales the head's own
+// height (tall variant only); the defaults reproduce June exactly.
+inline Mesh animeHeadMesh(float width=1.f,float headY=1.f) {
  const float h=kAnimeHeadHeight/2; // 0.16: head-local half height
- Mesh m=latheMesh({{-h-0.02f,0.05f},{-h+0.02f,0.10f},{-h+0.06f,0.135f},{0.0f,0.155f},{0.04f,0.15f},{0.08f,0.135f},{0.12f,0.09f},{h,0.0f}},10,1.f,0.92f);
+ Mesh m=latheMesh({{(-h-0.02f)*headY,0.05f*width},{(-h+0.02f)*headY,0.10f*width},{(-h+0.06f)*headY,0.135f*width},{0.0f,0.155f*width},{0.04f*headY,0.15f*width},{0.08f*headY,0.135f*width},{0.12f*headY,0.09f*width},{h*headY,0.0f}},10,1.f,0.92f);
  // Nose hint: a minimal form on the face centre line, proud of the
  // surface by a hair, so the face reads as a face, not a mask.
- m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.016f,0.024f,0.014f,4,6),0.f,-0.035f,0.128f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.016f*width,0.024f*headY,0.014f*width,4,6),0.f,-0.035f*headY,0.128f*width,0));
  return m;
 }
 // Expressions, bounded set (style guide section 3). The mechanism
@@ -238,14 +260,15 @@ enum class FaceExpression { Neutral, Happy, Determined, Hurt };
 // outer side) plus a small pupil low in the crescent. The gap and
 // the skin showing through the crescent are the highlight mark:
 // the eye is shaped, not a flat dot. mirror flips the gap side.
-inline Mesh animeEyeMesh(float cx,float cy,float cz,bool mirror) {
+// width/headY scale the eye with the head it sits on.
+inline Mesh animeEyeMesh(float cx,float cy,float cz,bool mirror,float width=1.f,float headY=1.f) {
  const float pi=3.14159265f;
  // Crescent: 270 degrees of arc, gap centred on the upper outer
  // side (45 degrees for the left eye, mirrored for the right).
  const float gapCentre=mirror?pi*0.25f:pi*0.75f;
  const float a0=gapCentre+pi*0.25f, a1=gapCentre+pi*1.75f;
- Mesh m=arcStripMesh(cx,cy,cz,0.026f,0.034f,a0,a1,5,0.012f,0.02f);
- m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.011f,0.016f,0.006f,3,4),cx,cy-0.008f,cz+0.002f,0));
+ Mesh m=arcStripMesh(cx,cy,cz,0.026f*width,0.034f*headY,a0,a1,5,0.012f*width,0.02f*width);
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.011f*width,0.016f*headY,0.006f*width,3,4),cx,cy-0.008f*headY,cz+0.002f*width,0));
  return m;
 }
 // The face: two eyes, two brows, one mouth, all in head-local
@@ -253,49 +276,52 @@ inline Mesh animeEyeMesh(float cx,float cy,float cz,bool mirror) {
 // front z at each feature height, embedded 0.002 so nothing
 // floats or z-fights). Brow slant and mouth curvature carry the
 // expression; the eyes change shape for Happy (closed arcs).
-inline Mesh animeFaceMesh(FaceExpression expr) {
+// width/headY scale the features with the head (the surface
+// ellipsoid scales with them, so features stay registered); the
+// defaults reproduce June's exact face.
+inline Mesh animeFaceMesh(FaceExpression expr,float width=1.f,float headY=1.f) {
  Mesh m;
- const float eyeY=0.005f, browY=0.055f, mouthY=-0.075f;
- const float eyeX=0.062f;
+ const float eyeY=0.005f*headY, browY=0.055f*headY, mouthY=-0.075f*headY;
+ const float eyeX=0.062f*width;
  // Front surface z of the head lathe at each feature height
  // (ellipsoid approximation of the profile: rx 0.155, rz 0.143).
  auto surfZ=[&](float x,float y) {
-  const float rx=0.155f, rz=0.1426f, ry=0.16f;
+  const float rx=0.155f*width, rz=0.1426f*width, ry=0.16f*headY;
   const float q=1.f-(x*x)/(rx*rx)-(y*y)/(ry*ry);
-  return q>0.f?rz*std::sqrt(q):0.05f;
+  return q>0.f?rz*std::sqrt(q):0.05f*width;
  };
  if(expr==FaceExpression::Happy) {
   // Closed happy eyes: upward arcs. Brows raised arcs. Wide smile.
   const float pi=3.14159265f;
-  m=mergeMeshes(m,arcStripMesh(-eyeX,eyeY,surfZ(-eyeX,eyeY)-0.004f,0.03f,0.024f,pi*0.15f,pi*0.85f,4,0.011f,0.02f));
-  m=mergeMeshes(m,arcStripMesh(eyeX,eyeY,surfZ(eyeX,eyeY)-0.004f,0.03f,0.024f,pi*0.15f,pi*0.85f,4,0.011f,0.02f));
-  m=mergeMeshes(m,arcStripMesh(-eyeX,browY+0.012f,surfZ(-eyeX,browY)-0.004f,0.034f,0.02f,pi*0.2f,pi*0.8f,3,0.009f,0.02f));
-  m=mergeMeshes(m,arcStripMesh(eyeX,browY+0.012f,surfZ(eyeX,browY)-0.004f,0.034f,0.02f,pi*0.2f,pi*0.8f,3,0.009f,0.02f));
-  m=mergeMeshes(m,arcStripMesh(0.f,mouthY+0.018f,surfZ(0.f,mouthY)-0.004f,0.045f,0.032f,pi*1.1f,pi*1.9f,5,0.011f,0.02f));
+  m=mergeMeshes(m,arcStripMesh(-eyeX,eyeY,surfZ(-eyeX,eyeY)-0.004f*width,0.03f*width,0.024f*headY,pi*0.15f,pi*0.85f,4,0.011f*width,0.02f*width));
+  m=mergeMeshes(m,arcStripMesh(eyeX,eyeY,surfZ(eyeX,eyeY)-0.004f*width,0.03f*width,0.024f*headY,pi*0.15f,pi*0.85f,4,0.011f*width,0.02f*width));
+  m=mergeMeshes(m,arcStripMesh(-eyeX,browY+0.012f*headY,surfZ(-eyeX,browY)-0.004f*width,0.034f*width,0.02f*headY,pi*0.2f,pi*0.8f,3,0.009f*width,0.02f*width));
+  m=mergeMeshes(m,arcStripMesh(eyeX,browY+0.012f*headY,surfZ(eyeX,browY)-0.004f*width,0.034f*width,0.02f*headY,pi*0.2f,pi*0.8f,3,0.009f*width,0.02f*width));
+  m=mergeMeshes(m,arcStripMesh(0.f,mouthY+0.018f*headY,surfZ(0.f,mouthY)-0.004f*width,0.045f*width,0.032f*headY,pi*1.1f,pi*1.9f,5,0.011f*width,0.02f*width));
   return m;
  }
  // Eyes: crescent + pupil for Neutral, Determined, Hurt.
- m=mergeMeshes(m,animeEyeMesh(-eyeX,eyeY,surfZ(-eyeX,eyeY)-0.004f,false));
- m=mergeMeshes(m,animeEyeMesh(eyeX,eyeY,surfZ(eyeX,eyeY)-0.004f,true));
+ m=mergeMeshes(m,animeEyeMesh(-eyeX,eyeY,surfZ(-eyeX,eyeY)-0.004f*width,false,width,headY));
+ m=mergeMeshes(m,animeEyeMesh(eyeX,eyeY,surfZ(eyeX,eyeY)-0.004f*width,true,width,headY));
  const float pi=3.14159265f;
  if(expr==FaceExpression::Determined) {
   // Brows slant down toward the centre: the Determined signal.
   // rotZ negative on the left brow, positive on the right, so the
   // inner ends drop. Mouth: a short firm bar.
-  m=mergeMeshes(m,arcStripMesh(-eyeX,browY,surfZ(-eyeX,browY)-0.004f,0.034f,0.016f,pi*0.15f,pi*0.85f,3,0.01f,0.02f,-0.38f));
-  m=mergeMeshes(m,arcStripMesh(eyeX,browY,surfZ(eyeX,browY)-0.004f,0.034f,0.016f,pi*0.15f,pi*0.85f,3,0.01f,0.02f,0.38f));
-  m=mergeMeshes(m,arcStripMesh(0.f,mouthY,surfZ(0.f,mouthY)-0.004f,0.03f,0.012f,pi*0.05f,pi*0.95f,3,0.009f,0.02f));
+  m=mergeMeshes(m,arcStripMesh(-eyeX,browY,surfZ(-eyeX,browY)-0.004f*width,0.034f*width,0.016f*headY,pi*0.15f,pi*0.85f,3,0.01f*width,0.02f*width,-0.38f));
+  m=mergeMeshes(m,arcStripMesh(eyeX,browY,surfZ(eyeX,browY)-0.004f*width,0.034f*width,0.016f*headY,pi*0.15f,pi*0.85f,3,0.01f*width,0.02f*width,0.38f));
+  m=mergeMeshes(m,arcStripMesh(0.f,mouthY,surfZ(0.f,mouthY)-0.004f*width,0.03f*width,0.012f*headY,pi*0.05f,pi*0.95f,3,0.009f*width,0.02f*width));
  } else if(expr==FaceExpression::Hurt) {
   // Brows slant up toward the centre (worried); mouth a small
   // downturned arc (frown: the arc opens downward).
-  m=mergeMeshes(m,arcStripMesh(-eyeX,browY,surfZ(-eyeX,browY)-0.004f,0.034f,0.016f,pi*0.15f,pi*0.85f,3,0.01f,0.02f,0.38f));
-  m=mergeMeshes(m,arcStripMesh(eyeX,browY,surfZ(eyeX,browY)-0.004f,0.034f,0.016f,pi*0.15f,pi*0.85f,3,0.01f,0.02f,-0.38f));
-  m=mergeMeshes(m,arcStripMesh(0.f,mouthY-0.012f,surfZ(0.f,mouthY)-0.004f,0.028f,0.02f,pi*0.1f,pi*0.9f,4,0.009f,0.02f));
+  m=mergeMeshes(m,arcStripMesh(-eyeX,browY,surfZ(-eyeX,browY)-0.004f*width,0.034f*width,0.016f*headY,pi*0.15f,pi*0.85f,3,0.01f*width,0.02f*width,0.38f));
+  m=mergeMeshes(m,arcStripMesh(eyeX,browY,surfZ(eyeX,browY)-0.004f*width,0.034f*width,0.016f*headY,pi*0.15f,pi*0.85f,3,0.01f*width,0.02f*width,-0.38f));
+  m=mergeMeshes(m,arcStripMesh(0.f,mouthY-0.012f*headY,surfZ(0.f,mouthY)-0.004f*width,0.028f*width,0.02f*headY,pi*0.1f,pi*0.9f,4,0.009f*width,0.02f*width));
  } else {
   // Neutral: level brows, small straight mouth.
-  m=mergeMeshes(m,arcStripMesh(-eyeX,browY,surfZ(-eyeX,browY)-0.004f,0.034f,0.016f,pi*0.15f,pi*0.85f,3,0.01f,0.02f));
-  m=mergeMeshes(m,arcStripMesh(eyeX,browY,surfZ(eyeX,browY)-0.004f,0.034f,0.016f,pi*0.15f,pi*0.85f,3,0.01f,0.02f));
-  m=mergeMeshes(m,arcStripMesh(0.f,mouthY,surfZ(0.f,mouthY)-0.004f,0.026f,0.012f,pi*1.15f,pi*1.85f,3,0.009f,0.02f));
+  m=mergeMeshes(m,arcStripMesh(-eyeX,browY,surfZ(-eyeX,browY)-0.004f*width,0.034f*width,0.016f*headY,pi*0.15f,pi*0.85f,3,0.01f*width,0.02f*width));
+  m=mergeMeshes(m,arcStripMesh(eyeX,browY,surfZ(eyeX,browY)-0.004f*width,0.034f*width,0.016f*headY,pi*0.15f,pi*0.85f,3,0.01f*width,0.02f*width));
+  m=mergeMeshes(m,arcStripMesh(0.f,mouthY,surfZ(0.f,mouthY)-0.004f*width,0.026f*width,0.012f*headY,pi*1.15f,pi*1.85f,3,0.009f*width,0.02f*width));
  }
  return m;
 }
@@ -327,19 +353,22 @@ inline Mesh animeHairMesh() {
 // Elliptical: wider than deep. 8 segments (Stage F: trimmed from
 // 10 to fit the decided 5000-vertex player budget; the profile is
 // unchanged, so the silhouette and waist/shoulder landmarks hold).
-inline Mesh animeTorsoMesh() {
- return latheMesh({{0.68f,0.15f},{0.78f,0.125f},{0.88f,0.115f},{0.98f,0.13f},{1.08f,0.15f},{1.16f,0.165f},{1.20f,0.12f},{1.22f,0.06f}},8,1.05f,0.78f);
+// width scales the profile radii, bodyY the profile heights.
+inline Mesh animeTorsoMesh(float width=1.f,float bodyY=1.f) {
+ return latheMesh({{0.68f*bodyY,0.15f*width},{0.78f*bodyY,0.125f*width},{0.88f*bodyY,0.115f*width},{0.98f*bodyY,0.13f*width},{1.08f*bodyY,0.15f*width},{1.16f*bodyY,0.165f*width},{1.20f*bodyY,0.12f*width},{1.22f*bodyY,0.06f*width}},8,1.05f,0.78f);
 }
 // One leg (thigh + shin lathe, figure-local) plus a shaped shoe:
 // an elongated ellipsoid toe with a heel block, so the footwear
 // reads as a distinct shape from the leg. side is -1 (left) or +1
 // (right); swing/lunge are the pose offsets, applied as z shifts
 // exactly as the legacy builder does, so the shader tags reproduce
-// the walk.
-inline Mesh animeLegMesh(float side,float swing,float lunge,float legDrop) {
- Mesh m=transformMesh(latheMesh({{0.06f,0.045f},{0.30f,0.055f},{0.48f,0.07f},{0.68f,0.075f},{0.72f,0.05f}},8,1.f,0.9f),side*0.085f,-legDrop,swing+lunge,0);
+// the walk. width/bodyY scale the geometry only: swing, lunge,
+// and legDrop stay unscaled, so the pose reads identically for
+// every silhouette variant.
+inline Mesh animeLegMesh(float side,float swing,float lunge,float legDrop,float width=1.f,float bodyY=1.f) {
+ Mesh m=transformMesh(latheMesh({{0.06f*bodyY,0.045f*width},{0.30f*bodyY,0.055f*width},{0.48f*bodyY,0.07f*width},{0.68f*bodyY,0.075f*width},{0.72f*bodyY,0.05f*width}},8,1.f,0.9f),side*0.085f*width,-legDrop,swing+lunge,0);
  // Shoe: toe ellipsoid pointing forward, heel at the back.
- m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.055f,0.04f,0.10f,4,6),side*0.085f,0.04f-legDrop,swing+lunge+0.03f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.055f*width,0.04f*bodyY,0.10f*width,4,6),side*0.085f*width,0.04f*bodyY-legDrop,swing+lunge+0.03f,0));
  return m;
 }
 // One arm: a tapered lathe from shoulder to wrist plus a shaped
@@ -347,37 +376,136 @@ inline Mesh animeLegMesh(float side,float swing,float lunge,float legDrop) {
 // state. The arm is built hanging at the side, then rotated about
 // the shoulder pivot: raised while charging, out to the sides
 // while dodging. swing is the walk z shift, applied after the
-// rotation, exactly as the legacy builder does.
-inline Mesh animeArmMesh(float side,float swing,float yOff,float zOff,bool charging,bool dodging) {
- const float shoulderX=side*0.20f, shoulderY=1.12f;
- Mesh m=transformMesh(latheMesh({{0.66f,0.032f},{0.85f,0.04f},{1.02f,0.048f},{1.12f,0.05f}},8),shoulderX,0.f,0.f,0);
+// rotation, exactly as the legacy builder does. width/bodyY scale
+// the geometry and the shoulder pivot only: swing, yOff, and zOff
+// stay unscaled, so the pose reads identically for every variant.
+inline Mesh animeArmMesh(float side,float swing,float yOff,float zOff,bool charging,bool dodging,float width=1.f,float bodyY=1.f) {
+ const float shoulderX=side*0.20f*width, shoulderY=1.12f*bodyY;
+ Mesh m=transformMesh(latheMesh({{0.66f*bodyY,0.032f*width},{0.85f*bodyY,0.04f*width},{1.02f*bodyY,0.048f*width},{1.12f*bodyY,0.05f*width}},8),shoulderX,0.f,0.f,0);
  // Hand: a flattened paddle with a thumb bump on the inner side.
- Mesh hand=transformMesh(ellipsoidMesh(0.042f,0.06f,0.028f,4,6),shoulderX,0.60f,0.01f,0);
- hand=mergeMeshes(hand,transformMesh(ellipsoidMesh(0.014f,0.028f,0.014f,3,4),shoulderX-side*0.04f,0.62f,0.02f,0));
+ Mesh hand=transformMesh(ellipsoidMesh(0.042f*width,0.06f*bodyY,0.028f*width,4,6),shoulderX,0.60f*bodyY,0.01f*width,0);
+ hand=mergeMeshes(hand,transformMesh(ellipsoidMesh(0.014f*width,0.028f*bodyY,0.014f*width,3,4),shoulderX-side*0.04f*width,0.62f*bodyY,0.02f*width,0));
  m=mergeMeshes(m,hand);
  if(charging) m=pivotRotateZ(m,shoulderX,shoulderY,side*2.1f); // raised to head height, matching the legacy charge pose read
  else if(dodging) m=pivotRotateZ(m,shoulderX,shoulderY,side*1.35f); // out to the side, just below horizontal
  m=transformMesh(m,0.f,yOff,zOff+swing,0);
  return m;
 }
+// --- Symbol reliefs (Stage F) ---
+// Each template's symbol as a small geometric mark on the apron
+// chest, readable without colour (style guide section 6). Reliefs
+// are built centred on the origin, facing +z, about 0.09 across,
+// base at z 0 extending proud in +z; the apron builder scales and
+// places them. Symbol ids match kProfileSymbols order.
+inline Mesh flatStarMesh(float radius,float inner,float depth) {
+ Mesh m;
+ const float pi=3.14159265f;
+ auto pt=[&](int k,float z,float nz) {
+  const float a=pi*0.5f+static_cast<float>(k)*pi/5.f;
+  const float r=(k%2==0)?radius:inner;
+  const float x=r*std::cos(a), y=r*std::sin(a);
+  return MeshVertex{x,y,z,0.f,0.f,nz,1.f,(x/radius+1.f)/2,(y/radius+1.f)/2};
+ };
+ for(int k=0;k<10;k++) {
+  const int n=(k+1)%10;
+  m.vertices.insert(m.vertices.end(),{MeshVertex{0.f,0.f,depth,0.f,0.f,1.f,1.f,.5f,.5f},pt(k,depth,1.f),pt(n,depth,1.f)});
+  m.vertices.insert(m.vertices.end(),{MeshVertex{0.f,0.f,0.f,0.f,0.f,-1.f,1.f,.5f,.5f},pt(n,0.f,-1.f),pt(k,0.f,-1.f)});
+ }
+ return m;
+}
+inline Mesh flatSunMesh(float discR,float rayR,float depth) {
+ Mesh m;
+ const float pi=3.14159265f;
+ auto discPt=[&](float a,float z,float nz) {
+  return MeshVertex{discR*std::cos(a),discR*std::sin(a),z,0.f,0.f,nz,1.f,(std::cos(a)+1.f)/2,(std::sin(a)+1.f)/2};
+ };
+ for(int k=0;k<8;k++) {
+  const float a0=2.f*pi*static_cast<float>(k)/8.f, a1=2.f*pi*static_cast<float>(k+1)/8.f;
+  m.vertices.insert(m.vertices.end(),{MeshVertex{0.f,0.f,depth,0.f,0.f,1.f,1.f,.5f,.5f},discPt(a0,depth,1.f),discPt(a1,depth,1.f)});
+  m.vertices.insert(m.vertices.end(),{MeshVertex{0.f,0.f,0.f,0.f,0.f,-1.f,1.f,.5f,.5f},discPt(a1,0.f,-1.f),discPt(a0,0.f,-1.f)});
+ }
+ for(int k=0;k<8;k++) {
+  const float a=2.f*pi*(static_cast<float>(k)+0.5f)/8.f, w=0.07f;
+  const float rb=discR+0.002f;
+  auto rayPt=[&](float r,float ang,float z,float nz) {
+   return MeshVertex{r*std::cos(ang),r*std::sin(ang),z,0.f,0.f,nz,1.f,(r*std::cos(ang)/rayR+1.f)/2,(r*std::sin(ang)/rayR+1.f)/2};
+  };
+  m.vertices.insert(m.vertices.end(),{rayPt(rb,a-w,depth,1.f),rayPt(rayR,a,depth,1.f),rayPt(rb,a+w,depth,1.f)});
+  m.vertices.insert(m.vertices.end(),{rayPt(rb,a-w,0.f,-1.f),rayPt(rb,a+w,0.f,-1.f),rayPt(rayR,a,0.f,-1.f)});
+ }
+ return m;
+}
+// One template's symbol relief. Symbol ids match kProfileSymbols:
+// 0 bowl, 1 moon, 2 feather, 3 star, 4 lantern, 5 wave, 6 flame,
+// 7 leaf, 8 sun, 9 spoon, 10 egg, 11 chopsticks. Out-of-range ids
+// read as the bowl, so a bad symbol never yields a blank apron.
+inline Mesh animeSymbolReliefMesh(int symbol) {
+ const float pi=3.14159265f;
+ switch(symbol) {
+  case 1: // Moon: a thick crescent arc.
+   return arcStripMesh(0.f,0.f,0.008f,0.042f,0.042f,pi*0.25f,pi*1.75f,5,0.016f,0.016f);
+  case 2: { // Feather: a small vane, tilted, flattened in z so
+   // the fat shaft-end ring sits on the apron surface, not
+   // through it.
+   Mesh m=scaleMesh(rotateMeshZ(featherMesh(0.085f,0.03f,0.008f,5),0.3f),1.f,1.f,0.4f);
+   return transformMesh(m,0.f,-0.0425f,0.0045f,0);
+  }
+  case 3: return flatStarMesh(0.045f,0.019f,0.012f);
+  case 4: { // Lantern: a small cage with a handle arc, flattened in z.
+   Mesh m=latheMesh({{0.0f,0.02f},{0.025f,0.04f},{0.05f,0.02f}},4);
+   m=mergeMeshes(m,arcStripMesh(0.f,0.045f,0.f,0.018f,0.014f,pi*0.1f,pi*0.9f,2,0.006f,0.008f));
+   return transformMesh(scaleMesh(m,1.f,1.f,0.35f),0.f,-0.025f,0.014f,0);
+  }
+  case 5: { // Wave: two stacked wave arcs.
+   Mesh m=arcStripMesh(0.f,-0.016f,0.008f,0.04f,0.02f,pi*1.1f,pi*1.9f,3,0.01f,0.016f);
+   m=mergeMeshes(m,arcStripMesh(0.f,0.016f,0.008f,0.04f,0.02f,pi*1.1f,pi*1.9f,3,0.01f,0.016f));
+   return m;
+  }
+  case 6: { // Flame: a vane swept upward, tilted, flattened in z
+   // like the feather relief.
+   Mesh m=scaleMesh(rotateMeshZ(featherMesh(0.085f,0.032f,0.008f,5),0.25f),1.f,1.f,0.4f);
+   return transformMesh(m,0.f,-0.0425f,0.0045f,0);
+  }
+  case 7: { // Leaf: a broad vane with a stem, flattened in z.
+   Mesh m=transformMesh(scaleMesh(rotateMeshZ(featherMesh(0.075f,0.04f,0.006f,5),-0.3f),1.f,1.f,0.4f),0.f,-0.03f,0.0025f,0);
+   m=mergeMeshes(m,transformMesh(boxMesh(0.008f,0.02f,0.004f),0.012f,-0.045f,0.004f,0));
+   return m;
+  }
+  case 8: return flatSunMesh(0.022f,0.045f,0.012f);
+  case 9: { // Spoon: a small handle and bowl, flattened in z.
+   Mesh m=latheMesh({{-0.04f,0.006f},{0.01f,0.008f}},4);
+   m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.02f,0.028f,0.01f,3,4),0.f,0.028f,0.f,0));
+   return transformMesh(scaleMesh(m,1.f,1.f,0.5f),0.f,-0.005f,0.005f,0);
+  }
+  case 10: // Egg: a small flattened egg.
+   return transformMesh(scaleMesh(ellipsoidMesh(0.028f,0.038f,0.018f,4,6),1.f,1.f,0.6f),0.f,0.f,0.011f,0);
+  case 11: { // Chopsticks: two thin crossed sticks.
+   Mesh m=rotateMeshZ(cylinderMesh(0.006f,0.09f,4),0.25f);
+   m=mergeMeshes(m,transformMesh(rotateMeshZ(cylinderMesh(0.006f,0.09f,4),-0.25f),0.012f,0.f,0.f,0));
+   return transformMesh(m,-0.006f,0.f,0.006f,0);
+  }
+  default: // Bowl: June's relief, unchanged.
+   return rotateMeshX(latheMesh({{0.0f,0.0f},{0.012f,0.035f},{0.03f,0.045f}},6),1.5708f);
+ }
+}
 // Apron: a flared front panel wrapping the torso front (a partial
 // lathe, theta 35..145 degrees, centred on +z), proud of the torso
-// surface, with a waist tie at the back and a bowl relief on the
-// chest: June's symbol (bowl) as a geometric mark on the apron,
+// surface, with a waist tie at the back and the template's symbol
+// relief on the chest (style guide section 6): a geometric mark
 // readable without colour. Figure-local; the caller applies the
-// pose offsets.
-inline Mesh animeApronMesh() {
+// pose offsets. symbol/width/bodyY default to June's apron.
+inline Mesh animeApronMesh(int symbol=0,float width=1.f,float bodyY=1.f) {
  const float pi=3.14159265f;
  // The profile stays proud of the torso surface at every height
  // (torso radii 0.115..0.165 at the same heights), flaring at the
  // bottom, so the panel never sinks into the torso.
- Mesh m=latheMesh({{0.70f,0.165f},{0.82f,0.145f},{0.94f,0.15f},{1.06f,0.165f},{1.14f,0.175f}},8,1.05f,0.78f,pi*0.19f,pi*0.81f);
- // Bowl relief: a small bowl on the chest, rotated to face +z, base
- // embedded in the apron, rim proud of it.
- m=mergeMeshes(m,transformMesh(rotateMeshX(latheMesh({{0.0f,0.0f},{0.012f,0.035f},{0.03f,0.045f}},6),1.5708f),0.f,1.0f,0.12f,0));
+ Mesh m=latheMesh({{0.70f*bodyY,0.165f*width},{0.82f*bodyY,0.145f*width},{0.94f*bodyY,0.15f*width},{1.06f*bodyY,0.165f*width},{1.14f*bodyY,0.175f*width}},8,1.05f,0.78f,pi*0.19f,pi*0.81f);
+ // Symbol relief: the template's mark on the chest, base embedded
+ // in the apron, rim proud of it.
+ m=mergeMeshes(m,transformMesh(scaleMesh(animeSymbolReliefMesh(symbol),width,width,width),0.f,1.0f*bodyY,0.12f*width,0));
  // Waist tie: a band around the back at the waist plus a knot.
- m=mergeMeshes(m,latheMesh({{0.84f,0.128f},{0.88f,0.128f}},8,1.05f,0.78f,pi*1.05f,pi*1.95f));
- m=mergeMeshes(m,transformMesh(boxMesh(0.03f,0.025f,0.02f),0.f,0.86f,-0.115f,0));
+ m=mergeMeshes(m,latheMesh({{0.84f*bodyY,0.128f*width},{0.88f*bodyY,0.128f*width}},8,1.05f,0.78f,pi*1.05f,pi*1.95f));
+ m=mergeMeshes(m,transformMesh(boxMesh(0.03f*width,0.025f*bodyY,0.02f*width),0.f,0.86f*bodyY,-0.115f*width,0));
  return m;
 }
 // Headband: a band around the head, head-local, sitting proud of
@@ -401,6 +529,304 @@ inline Mesh animeSpoonMesh() {
  Mesh m=transformMesh(latheMesh({{-0.09f,0.012f},{0.09f,0.018f}},6),0.f,0.85f,-0.11f,0);
  m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.045f,0.055f,0.02f,4,6),0.f,0.98f,-0.11f,0));
  return m;
+}
+// --- Per-template identity (Stage F) ---
+// Silhouette variants from kCharacterTemplates (0 standard, 1 tall,
+// 2 broad, 3 compact). bodyY scales the body (torso, legs, arms,
+// apron, head placement); width scales x/z; headY scales the head's
+// own height (tall only: compact keeps the 0.32 head on a shorter
+// body, 4.5 head-heights). Out-of-range variants read as standard,
+// so a bad variant never yields a broken figure.
+inline void animeSilhouetteScales(int variant,float& bodyY,float& width,float& headY) {
+ switch(variant) {
+  case 1: bodyY=1.08f; width=0.94f; headY=1.08f; break;
+  case 2: bodyY=1.0f; width=1.20f; headY=1.0f; break;
+  case 3: bodyY=0.90f; width=1.0f; headY=1.0f; break;
+  default: bodyY=1.0f; width=1.0f; headY=1.0f; break;
+ }
+}
+// Hair styles, head-local, unit size (the figure builder scales
+// them with the head). Slot 0 keeps animeHairMesh exactly; each
+// other slot gets a distinct silhouette: crop, ponytail, spikes,
+// bun, waves, flame-swept, bob, flowing, puffs, low bun, topknot.
+inline Mesh animeHairCropMesh() { // Theo: short crop, side-swept fringe.
+ const float pi=3.14159265f;
+ Mesh m=transformMesh(ellipsoidMesh(0.158f,0.14f,0.145f,4,6),0.f,0.05f,-0.015f,0);
+ m=mergeMeshes(m,latheMesh({{0.06f,0.15f},{0.09f,0.155f},{0.12f,0.145f}},6,1.f,0.92f,pi*0.05f,pi*0.55f));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.10f,0.08f,0.08f,3,4),0.f,-0.02f,-0.09f,0));
+ return m;
+}
+inline Mesh animeHairPonytailMesh() { // Wren: crown, side locks, long tail.
+ Mesh m=transformMesh(ellipsoidMesh(0.162f,0.148f,0.148f,4,6),0.f,0.045f,-0.02f,0);
+ m=mergeMeshes(m,transformMesh(latheMesh({{-0.42f,0.0f},{-0.38f,0.045f},{-0.28f,0.06f},{-0.14f,0.07f},{-0.02f,0.06f}},6,1.f,0.8f),0.f,0.02f,-0.13f,0));
+ m=mergeMeshes(m,transformMesh(cylinderMesh(0.075f,0.03f,6),0.f,0.f,-0.13f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.045f,0.11f,0.05f,3,4),-0.13f,-0.05f,0.01f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.045f,0.11f,0.05f,3,4),0.13f,-0.05f,0.01f,0));
+ return m;
+}
+inline Mesh animeHairSpikesMesh() { // Sol: messy spikes over a crown.
+ Mesh m=transformMesh(ellipsoidMesh(0.155f,0.135f,0.14f,4,6),0.f,0.05f,-0.01f,0);
+ auto spike=[&](float x,float y,float z,float rx,float rz) {
+  return transformMesh(rotateMeshX(rotateMeshZ(coneMesh(0.035f,0.10f,4),rz),rx),x,y,z,0);
+ };
+ m=mergeMeshes(m,spike(0.f,0.19f,-0.01f,0.f,0.f));
+ m=mergeMeshes(m,spike(-0.07f,0.15f,0.08f,0.35f,0.2f));
+ m=mergeMeshes(m,spike(0.05f,0.16f,0.06f,0.25f,-0.25f));
+ m=mergeMeshes(m,spike(0.02f,0.15f,-0.10f,-0.35f,0.1f));
+ m=mergeMeshes(m,spike(-0.13f,0.12f,0.f,0.f,0.35f));
+ m=mergeMeshes(m,spike(0.13f,0.12f,-0.02f,-0.1f,-0.35f));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.04f,0.08f,0.04f,3,4),-0.135f,-0.04f,0.01f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.04f,0.08f,0.04f,3,4),0.135f,-0.04f,0.01f,0));
+ return m;
+}
+inline Mesh animeHairBunMesh() { // Noor: crown, braided bun, loose strands.
+ Mesh m=transformMesh(ellipsoidMesh(0.162f,0.148f,0.148f,4,6),0.f,0.045f,-0.02f,0);
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.09f,0.09f,0.09f,4,6),0.f,0.10f,-0.13f,0));
+ m=mergeMeshes(m,transformMesh(latheMesh({{-0.14f,0.0f},{-0.10f,0.012f},{-0.02f,0.016f},{0.02f,0.012f}},4),-0.13f,-0.02f,0.02f,0));
+ m=mergeMeshes(m,transformMesh(latheMesh({{-0.14f,0.0f},{-0.10f,0.012f},{-0.02f,0.016f},{0.02f,0.012f}},4),0.13f,-0.02f,0.02f,0));
+ return m;
+}
+inline Mesh animeHairWavesMesh() { // Pax: wavy shoulder-length masses.
+ Mesh m=transformMesh(ellipsoidMesh(0.162f,0.148f,0.148f,4,6),0.f,0.045f,-0.02f,0);
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.06f,0.13f,0.06f,4,6),-0.14f,-0.04f,0.f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.06f,0.13f,0.06f,4,6),0.14f,-0.04f,0.f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.13f,0.16f,0.09f,4,6),0.f,-0.08f,-0.10f,0));
+ return m;
+}
+inline Mesh animeHairFlameMesh() { // Ember: flame-swept upward masses.
+ Mesh m=transformMesh(ellipsoidMesh(0.158f,0.14f,0.145f,4,6),0.f,0.05f,-0.015f,0);
+ m=mergeMeshes(m,transformMesh(rotateMeshX(featherMesh(0.16f,0.05f,0.02f,4),-0.4f),0.f,0.12f,0.f,0));
+ m=mergeMeshes(m,transformMesh(rotateMeshZ(rotateMeshX(featherMesh(0.16f,0.05f,0.02f,4),-0.5f),0.3f),-0.07f,0.10f,0.f,0));
+ m=mergeMeshes(m,transformMesh(rotateMeshZ(rotateMeshX(featherMesh(0.16f,0.05f,0.02f,4),-0.5f),-0.3f),0.07f,0.10f,0.f,0));
+ m=mergeMeshes(m,transformMesh(rotateMeshX(featherMesh(0.08f,0.03f,0.015f,4),0.3f),0.05f,0.10f,0.10f,0));
+ return m;
+}
+inline Mesh animeHairBobMesh() { // Nori: straight bob, blunt curtain, bangs.
+ const float pi=3.14159265f;
+ Mesh m=transformMesh(ellipsoidMesh(0.162f,0.148f,0.148f,4,6),0.f,0.045f,-0.02f,0);
+ m=mergeMeshes(m,latheMesh({{-0.16f,0.02f},{-0.12f,0.12f},{-0.02f,0.15f},{0.08f,0.14f}},8,1.f,0.92f,pi*0.75f,pi*2.25f));
+ m=mergeMeshes(m,latheMesh({{0.06f,0.15f},{0.09f,0.158f},{0.12f,0.148f}},8,1.f,0.92f,pi*0.15f,pi*0.85f));
+ return m;
+}
+inline Mesh animeHairFlowingMesh() { // Ciel: long flowing curtain, centre part.
+ const float pi=3.14159265f;
+ Mesh m=transformMesh(ellipsoidMesh(0.162f,0.148f,0.148f,4,6),0.f,0.045f,-0.02f,0);
+ m=mergeMeshes(m,transformMesh(latheMesh({{-0.44f,0.0f},{-0.40f,0.06f},{-0.26f,0.13f},{-0.10f,0.15f},{0.02f,0.13f}},5,1.f,0.7f),0.f,0.02f,-0.075f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.045f,0.12f,0.05f,3,4),-0.135f,-0.06f,0.01f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.045f,0.12f,0.05f,3,4),0.135f,-0.06f,0.01f,0));
+ m=mergeMeshes(m,latheMesh({{0.06f,0.15f},{0.09f,0.158f},{0.12f,0.148f}},5,1.f,0.92f,pi*0.11f,pi*0.45f));
+ m=mergeMeshes(m,latheMesh({{0.06f,0.15f},{0.09f,0.158f},{0.12f,0.148f}},5,1.f,0.92f,pi*0.55f,pi*0.89f));
+ return m;
+}
+inline Mesh animeHairPuffsMesh() { // Lou: curly puffs around a crown.
+ Mesh m=transformMesh(ellipsoidMesh(0.158f,0.14f,0.145f,4,6),0.f,0.05f,-0.015f,0);
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.07f,0.07f,0.07f,3,4),0.f,0.17f,0.f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.07f,0.07f,0.07f,3,4),-0.11f,0.10f,0.07f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.07f,0.07f,0.07f,3,4),0.11f,0.10f,0.07f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.07f,0.07f,0.07f,3,4),-0.10f,0.08f,-0.09f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.07f,0.07f,0.07f,3,4),0.10f,0.08f,-0.09f,0));
+ return m;
+}
+inline Mesh animeHairLowBunMesh() { // Inez: smooth cap, low bun, side sweeps.
+ Mesh m=transformMesh(ellipsoidMesh(0.16f,0.145f,0.145f,4,6),0.f,0.045f,-0.015f,0);
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.085f,0.085f,0.085f,4,6),0.f,-0.06f,-0.135f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.05f,0.09f,0.05f,3,4),-0.135f,-0.02f,0.01f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.05f,0.09f,0.05f,3,4),0.135f,-0.02f,0.01f,0));
+ return m;
+}
+inline Mesh animeHairTopknotMesh() { // Reed: topknot, short sides.
+ Mesh m=transformMesh(ellipsoidMesh(0.158f,0.14f,0.145f,4,6),0.f,0.05f,-0.015f,0);
+ m=mergeMeshes(m,transformMesh(latheMesh({{0.0f,0.05f},{0.05f,0.055f},{0.09f,0.02f}},6),0.f,0.14f,-0.01f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.05f,0.08f,0.05f,3,4),-0.135f,-0.02f,0.01f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.05f,0.08f,0.05f,3,4),0.135f,-0.02f,0.01f,0));
+ return m;
+}
+inline Mesh animeHairMeshFor(int slot) {
+ switch(slot) {
+  case 1: return animeHairCropMesh();
+  case 2: return animeHairPonytailMesh();
+  case 3: return animeHairSpikesMesh();
+  case 4: return animeHairBunMesh();
+  case 5: return animeHairWavesMesh();
+  case 6: return animeHairFlameMesh();
+  case 7: return animeHairBobMesh();
+  case 8: return animeHairFlowingMesh();
+  case 9: return animeHairPuffsMesh();
+  case 10: return animeHairLowBunMesh();
+  case 11: return animeHairTopknotMesh();
+  default: return animeHairMesh(); // June, slot 0 (and the defensive default)
+ }
+}
+// Headwear, head-local, unit size (the figure builder scales them
+// with the head). Slot 0 keeps animeHeadbandMesh exactly. Each
+// other slot gets a distinct piece; several carry the template's
+// symbol (feather clip, flame clip, leaf pin, spoon pin, sun
+// circlet), so identity survives even when the figure is small.
+inline Mesh animeCapMesh() { // Theo: sculpted cap with a brim.
+ Mesh m=latheMesh({{0.06f,0.10f},{0.12f,0.155f},{0.17f,0.12f}},8);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.10f,0.01f,0.07f),0.f,0.075f,0.19f,0));
+ return m;
+}
+inline Mesh animeFeatherClipMesh() { // Wren: feather hair clip.
+ Mesh m=transformMesh(rotateMeshZ(featherMesh(0.09f,0.028f,0.008f,4),-0.5f),0.13f,0.08f,0.03f,0);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.02f,0.015f,0.05f),0.13f,0.06f,0.03f,0));
+ return m;
+}
+inline Mesh animeBandanaMesh() { // Sol: wide band, knot, one tail.
+ Mesh m=latheMesh({{0.08f,0.168f},{0.16f,0.168f}},8);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.05f,0.04f,0.03f),0.f,0.14f,-0.155f,0));
+ m=mergeMeshes(m,transformMesh(latheMesh({{-0.08f,0.0f},{-0.04f,0.02f},{0.0f,0.025f}},4),0.f,0.10f,-0.16f,0));
+ return m;
+}
+inline Mesh animeCircletMesh() { // Noor: thin band, mini lantern at the temple.
+ Mesh m=latheMesh({{0.10f,0.166f},{0.125f,0.166f}},8);
+ m=mergeMeshes(m,transformMesh(latheMesh({{0.0f,0.015f},{0.02f,0.03f},{0.04f,0.015f}},4),0.15f,0.05f,0.03f,0));
+ return m;
+}
+inline Mesh animeGaugeBandMesh() { // Pax: band with a round gauge at the front.
+ const float pi=3.14159265f;
+ Mesh m=latheMesh({{0.10f,0.166f},{0.135f,0.166f}},8);
+ m=mergeMeshes(m,transformMesh(rotateMeshX(cylinderMesh(0.05f,0.02f,4),pi/2),0.f,0.115f,0.155f,0));
+ m=mergeMeshes(m,transformMesh(boxMesh(0.008f,0.03f,0.008f),0.f,0.115f,0.168f,0));
+ return m;
+}
+inline Mesh animeFlameClipMesh() { // Ember: flame clip at the side.
+ Mesh m=transformMesh(rotateMeshZ(featherMesh(0.08f,0.03f,0.01f,4),0.5f),-0.13f,0.09f,0.02f,0);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.02f,0.015f,0.05f),-0.13f,0.07f,0.02f,0));
+ return m;
+}
+inline Mesh animeLeafPinMesh() { // Nori: leaf pin at the side.
+ Mesh m=transformMesh(rotateMeshZ(featherMesh(0.07f,0.035f,0.006f,4),-0.4f),0.135f,0.07f,0.03f,0);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.015f,0.03f,0.015f),0.135f,0.05f,0.03f,0));
+ return m;
+}
+inline Mesh animeSunCircletMesh() { // Ciel: thin band, sun disc at the forehead.
+ Mesh m=latheMesh({{0.10f,0.166f},{0.125f,0.166f}},8);
+ m=mergeMeshes(m,transformMesh(flatSunMesh(0.02f,0.04f,0.01f),0.f,0.115f,0.155f,0));
+ return m;
+}
+inline Mesh animeSpoonPinMesh() { // Lou: tiny spoon pin at the side.
+ Mesh m=latheMesh({{-0.035f,0.006f},{0.01f,0.008f}},4);
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.018f,0.024f,0.01f,3,4),0.f,0.026f,0.f,0));
+ return transformMesh(rotateMeshZ(m,0.4f),0.135f,0.07f,0.03f,0);
+}
+inline Mesh animeEggBarretteMesh() { // Inez: egg barrette at the side.
+ Mesh m=transformMesh(ellipsoidMesh(0.035f,0.045f,0.025f,3,4),-0.10f,0.12f,0.06f,0);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.05f,0.012f,0.03f),-0.10f,0.10f,0.05f,0));
+ return m;
+}
+inline Mesh animeChopstickPinsMesh() { // Reed: two crossed pins through the topknot.
+ Mesh m=transformMesh(rotateMeshX(rotateMeshZ(cylinderMesh(0.008f,0.16f,4),0.5f),0.2f),0.02f,0.16f,-0.01f,0);
+ m=mergeMeshes(m,transformMesh(rotateMeshX(rotateMeshZ(cylinderMesh(0.008f,0.16f,4),-0.35f),-0.15f),-0.02f,0.16f,-0.01f,0));
+ return m;
+}
+inline Mesh animeHeadwearMeshFor(int slot) {
+ switch(slot) {
+  case 1: return animeCapMesh();
+  case 2: return animeFeatherClipMesh();
+  case 3: return animeBandanaMesh();
+  case 4: return animeCircletMesh();
+  case 5: return animeGaugeBandMesh();
+  case 6: return animeFlameClipMesh();
+  case 7: return animeLeafPinMesh();
+  case 8: return animeSunCircletMesh();
+  case 9: return animeSpoonPinMesh();
+  case 10: return animeEggBarretteMesh();
+  case 11: return animeChopstickPinsMesh();
+  default: return animeHeadbandMesh(); // June, slot 0 (and the defensive default)
+ }
+}
+// Back items, figure-local, unit size (the figure builder scales
+// them with the body). Slot 0 keeps animeSpoonMesh exactly. Each
+// other slot gets a distinct rear-view identity; the lantern,
+// thermometer, fan, spyglass, star board, and basket carry the
+// template's role or symbol.
+inline Mesh animeTowelMesh() { // Theo: draped towel over the back.
+ const float pi=3.14159265f;
+ Mesh m=latheMesh({{0.78f,0.155f},{0.88f,0.16f},{0.98f,0.15f}},6,1.f,0.9f,pi*1.05f,pi*1.95f);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.08f,0.03f,0.02f),0.f,0.97f,-0.13f,0));
+ return m;
+}
+inline Mesh animeNotebookMesh() { // Wren: closed notebook with a spine.
+ Mesh m=transformMesh(boxMesh(0.09f,0.12f,0.015f),0.f,0.88f,-0.155f,0);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.08f,0.11f,0.02f),0.f,0.88f,-0.15f,0));
+ m=mergeMeshes(m,transformMesh(cylinderMesh(0.015f,0.12f,4),-0.085f,0.88f,-0.15f,0));
+ return m;
+}
+inline Mesh animeLadleMesh() { // Sol: sculpted ladle, handle and bowl.
+ Mesh m=transformMesh(latheMesh({{-0.09f,0.012f},{0.09f,0.016f}},6),0.f,0.85f,-0.15f,0);
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.06f,0.055f,0.03f,4,6),0.f,0.97f,-0.15f,0));
+ return m;
+}
+inline Mesh animeLanternMesh() { // Noor: hanging lantern, cage, core, handle.
+ const float pi=3.14159265f;
+ Mesh m=transformMesh(latheMesh({{0.0f,0.05f},{0.06f,0.09f},{0.12f,0.05f}},6),0.f,0.78f,-0.17f,0);
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.05f,0.06f,0.05f,3,4),0.f,0.84f,-0.17f,0));
+ m=mergeMeshes(m,arcStripMesh(0.f,0.92f,-0.17f,0.05f,0.04f,pi*0.1f,pi*0.9f,3,0.012f,0.012f));
+ return m;
+}
+inline Mesh animeThermometerMesh() { // Pax: broth thermometer, stem, bulb, dial.
+ const float pi=3.14159265f;
+ Mesh m=transformMesh(rotateMeshZ(cylinderMesh(0.015f,0.30f,6),0.25f),0.05f,0.85f,-0.16f,0);
+ m=mergeMeshes(m,transformMesh(sphereMesh(0.04f,3,4),0.013f,0.70f,-0.16f,0));
+ m=mergeMeshes(m,transformMesh(rotateMeshX(cylinderMesh(0.035f,0.015f,4),pi/2),0.087f,1.0f,-0.15f,0));
+ return m;
+}
+inline Mesh animeFanMesh() { // Ember: folded fan, three ribs, handle.
+ Mesh m=pivotRotateZ(arcStripMesh(0.f,0.80f,-0.16f,0.09f,0.07f,3.14159265f*0.15f,3.14159265f*0.85f,3,0.02f,0.01f),0.f,0.80f,-0.25f);
+ m=mergeMeshes(m,arcStripMesh(0.f,0.80f,-0.16f,0.09f,0.07f,3.14159265f*0.15f,3.14159265f*0.85f,3,0.02f,0.01f));
+ m=mergeMeshes(m,pivotRotateZ(arcStripMesh(0.f,0.80f,-0.16f,0.09f,0.07f,3.14159265f*0.15f,3.14159265f*0.85f,3,0.02f,0.01f),0.f,0.80f,0.25f));
+ m=mergeMeshes(m,transformMesh(boxMesh(0.02f,0.08f,0.02f),0.f,0.78f,-0.16f,0));
+ return m;
+}
+inline Mesh animeClipboardMesh() { // Nori: grading clipboard, paper, pencil.
+ Mesh m=transformMesh(boxMesh(0.11f,0.14f,0.015f),0.f,0.88f,-0.155f,0);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.09f,0.12f,0.018f),0.f,0.87f,-0.148f,0));
+ m=mergeMeshes(m,transformMesh(boxMesh(0.04f,0.02f,0.02f),0.f,0.955f,-0.15f,0));
+ m=mergeMeshes(m,transformMesh(rotateMeshZ(cylinderMesh(0.008f,0.10f,4),0.15f),0.06f,0.88f,-0.15f,0));
+ return m;
+}
+inline Mesh animeSpyglassMesh() { // Ciel: spyglass, two tubes, eyepiece.
+ Mesh m=transformMesh(rotateMeshZ(cylinderMesh(0.035f,0.16f,6),0.5f),0.f,0.88f,-0.16f,0);
+ m=mergeMeshes(m,transformMesh(rotateMeshZ(cylinderMesh(0.024f,0.12f,6),0.5f),-0.058f,0.985f,-0.16f,0));
+ m=mergeMeshes(m,transformMesh(boxMesh(0.03f,0.03f,0.03f),0.058f,0.775f,-0.16f,0));
+ return m;
+}
+inline Mesh animeStarBoardMesh() { // Lou: review board with a star, facing back.
+ const float pi=3.14159265f;
+ Mesh m=transformMesh(boxMesh(0.12f,0.12f,0.02f),0.f,0.88f,-0.155f,0);
+ m=mergeMeshes(m,transformMesh(flatStarMesh(0.04f,0.017f,0.01f),0.f,0.88f,-0.16f,pi));
+ return m;
+}
+inline Mesh animeBasketMesh() { // Inez: basket with two eggs, handle arc.
+ const float pi=3.14159265f;
+ Mesh m=transformMesh(latheMesh({{0.0f,0.05f},{0.04f,0.10f},{0.09f,0.12f}},6),0.f,0.72f,-0.16f,0);
+ m=mergeMeshes(m,arcStripMesh(0.f,0.81f,-0.16f,0.09f,0.07f,pi*0.15f,pi*0.85f,3,0.012f,0.012f));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.035f,0.045f,0.035f,3,4),-0.045f,0.83f,-0.16f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.035f,0.045f,0.035f,3,4),0.045f,0.83f,-0.16f,0));
+ return m;
+}
+inline Mesh animeChopstickCaseMesh() { // Reed: chopstick case, cap, tie band.
+ Mesh m=transformMesh(rotateMeshZ(boxMesh(0.035f,0.20f,0.035f),0.3f),0.03f,0.86f,-0.16f,0);
+ m=mergeMeshes(m,transformMesh(rotateMeshZ(cylinderMesh(0.024f,0.05f,4),0.3f),0.f,0.95f,-0.16f,0));
+ m=mergeMeshes(m,transformMesh(rotateMeshZ(boxMesh(0.04f,0.02f,0.04f),0.3f),0.03f,0.86f,-0.16f,0));
+ return m;
+}
+inline Mesh animeBackItemMeshFor(int slot) {
+ switch(slot) {
+  case 1: return animeTowelMesh();
+  case 2: return animeNotebookMesh();
+  case 3: return animeLadleMesh();
+  case 4: return animeLanternMesh();
+  case 5: return animeThermometerMesh();
+  case 6: return animeFanMesh();
+  case 7: return animeClipboardMesh();
+  case 8: return animeSpyglassMesh();
+  case 9: return animeStarBoardMesh();
+  case 10: return animeBasketMesh();
+  case 11: return animeChopstickCaseMesh();
+  default: return animeSpoonMesh(); // June, slot 0 (and the defensive default)
+ }
 }
 // --- Expression derivation ---
 // The expression is a pure function of the render-cache key inputs

@@ -184,7 +184,7 @@ int main() {
   require(animeFigureValid(m),"June's model passes fallback validation");
   require(modelIdentical(m,buildPlayerModel(0,alivePlayer(),0,true)),"June's model is deterministic");
   require(usesAnimeFigure(0),"slot 0 uses the anime figure");
-  for(int i=1;i<12;i++) require(!usesAnimeFigure(i),"only slot 0 uses the anime figure in Stage B");
+  for(int i=1;i<12;i++) require(usesAnimeFigure(i),"every slot uses the anime figure in Stage F");
   // The legacy builder is intact as the fallback target.
   const auto legacy=buildLegacyPlayerModel(0,alivePlayer(),0,true);
   require(legacy.parts.size()==14,"the legacy slot-0 model still has 14 parts");
@@ -325,20 +325,23 @@ int main() {
   }
  }
  // --- Silhouette and visibility: June reads distinct, front and back ---
+ // Theo is the tall anime figure in Stage F (same 12-part layout,
+ // so the visible-anatomy comparison against him is dropped: shared
+ // anatomy is the design); the old-figure proxy is the legacy
+ // builder called directly, still 11 core parts.
  {
   const auto june=buildPlayerModel(0,alivePlayer(),0,false);
   const auto theo=buildPlayerModel(1,alivePlayer(),0,false);
-  const auto legacy4=buildPlayerModel(4,alivePlayer(),0,false); // legacy layout, headband family: the old-figure proxy
+  const auto legacy4=buildLegacyPlayerModel(4,alivePlayer(),0,false); // legacy layout, headband family: the old-figure proxy
   for(int res=0;res<2;res++) {
    const int w=res==0?48:16, h=res==0?64:20;
    const float iouCap=res==0?0.85f:0.88f, agreeCap=res==0?0.75f:0.8f;
    for(bool front:{true,false}) {
     const auto jm=rasterize(june,12,w,h,front);
-    const auto tm=rasterize(theo,11,w,h,front);
+    const auto tm=rasterize(theo,12,w,h,front);
     const auto lm=rasterize(legacy4,11,w,h,front);
     require(coverageIou(jm,tm)<iouCap,"June's silhouette differs from Theo's");
     require(coverageIou(jm,lm)<iouCap,"June's silhouette differs from the old figure");
-    require(partAgreement(jm,tm)<agreeCap,"June's visible anatomy differs from Theo's");
     require(partAgreement(jm,lm)<agreeCap,"June's visible anatomy differs from the old figure's");
    }
    // Targeted visibility, sampled directly: the face shows only

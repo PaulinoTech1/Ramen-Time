@@ -390,27 +390,39 @@ int main() {
   p.poisonDoses=3; p.reviveTicks=45; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   p.x=0; p.z=0; p.facingX=1; p.facingZ=0;
   // w03 (stream 3) snippet 5: max over the legacy players, not player 3 alone.
+  // The legacy builder is called directly: buildPlayerModel now
+  // returns anime figures for every slot (Stage F), and this loop
+  // pins the fallback path.
   std::size_t maxLegacyVerts=0;
-  for(int i=1;i<4;i++) maxLegacyVerts=std::max(maxLegacyVerts,modelVertexCount(buildPlayerModel(i,p,10,true)));
+  for(int i=1;i<4;i++) maxLegacyVerts=std::max(maxLegacyVerts,modelVertexCount(buildLegacyPlayerModel(i,p,10,true)));
   require(maxLegacyVerts==1620,"a max-part legacy player model is 1620 vertices");
   const std::size_t animeVerts=modelVertexCount(buildPlayerModel(0,p,10,true));
   require(animeVerts==4980,"a max-part anime-figure player model is 4980 vertices");
   require(animeVerts<=5000,"the anime figure fits its 5000-vertex budget");
   require(animeVerts<=kKitScratchVertices,"one anime-figure model fits one scratch flush");
-  // 1 anime + 3 legacy players + 1 boss box (36 vertices) + rain
-  // (192 vertices). The old one-flush assertion (6708 vertices)
-  // assumed all four models at the legacy size; the anime figure
-  // outgrows one 8190-vertex flush for the four-model scene. That
-  // is not a regression: GpuScene::model chunks at scratch
-  // capacity (gfx.h), so a scene larger than one flush renders in
-  // two draws, and the 12-player game already spanned chunks in
-  // the fallback path before Stage B (12 legacy models alone are
-  // 19440 vertices). Production (mode 2) caches every actor, so
-  // the binding bound is the 65536-vertex cached-slot throw, and
-  // the anime figure uses 8% of it. The scene must fit two chunks.
+  // 1 anime + 3 legacy-fallback players + 1 boss box (36 vertices)
+  // + rain (192 vertices). The old one-flush assertion (6708
+  // vertices) assumed all four models at the legacy size; the
+  // anime figure outgrows one 8190-vertex flush for the
+  // four-model scene. That is not a regression: GpuScene::model
+  // chunks at scratch capacity (gfx.h), so a scene larger than one
+  // flush renders in two draws, and the 12-player game already
+  // spanned chunks in the fallback path before Stage B (12 legacy
+  // models alone are 19440 vertices). Production (mode 2) caches
+  // every actor, so the binding bound is the 65536-vertex
+  // cached-slot throw, and the anime figure uses 8% of it. The
+  // mixed fallback scene must fit two chunks.
   const std::size_t worstDynamic=animeVerts+3*maxLegacyVerts+36+192;
   require(worstDynamic==10068,"the worst dynamic scene is 10068 vertices (1 anime + 3 legacy + boss + rain)");
   require(worstDynamic<=2*kKitScratchVertices,"the worst dynamic scene fits two scratch chunks");
+  // All-anime scene (Stage F: every slot is an anime figure): four
+  // max-part anime models + boss + rain. It spans three scratch
+  // chunks in the dynamic path; production caches every actor, so
+  // the binding bound stays the 65536-vertex cached-slot throw.
+  std::size_t animeScene=36+192;
+  for(int i=0;i<4;i++) animeScene+=modelVertexCount(buildPlayerModel(i,p,10,true));
+  require(animeScene==18498,"the all-anime scene is 18498 vertices (4 anime + boss + rain)");
+  require(animeScene<=3*kKitScratchVertices,"the all-anime scene fits three scratch chunks");
   // Heaviest area kit as a static upload: 6228 vertices x 60 bytes.
   std::size_t heaviest=0;
   for(int a=0;a<10;a++) heaviest=std::max(heaviest,modelVertexCount(buildAreaKitModel(static_cast<AreaId>(a))));

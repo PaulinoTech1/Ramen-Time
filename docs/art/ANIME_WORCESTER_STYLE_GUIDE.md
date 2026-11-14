@@ -267,6 +267,30 @@ personality (idle posture, walk energy, victory pose) differs
 per character within the shared pose system; it never changes
 timings or collision.
 
+Stage F authored designs (2026-11-14, `anime_kit.h` +
+`models.h`): every figure carries its symbol as a chest relief
+on the apron. Hair, headwear, and back item per slot: June
+sectioned masses / headband / tasting spoon; Theo short crop +
+side sweep / cap / towel; Wren ponytail / feather clip /
+notebook; Sol messy spikes / bandana / ladle; Noor braided bun
++ strands / lantern circlet / lantern; Pax wavy shoulder-length
+/ gauge band / thermometer; Ember flame-swept / flame clip /
+fan; Nori straight bob / leaf pin / grading clipboard; Ciel
+long flowing + centre part / sun circlet / spyglass; Lou curly
+puffs / spoon pin / star board; Inez low bun + smooth cap / egg
+barrette / basket with eggs; Reed topknot + short sides /
+chopstick pins / chopstick case. One deliberate deviation from
+the anchor table above: Ciel carries a spyglass, not a third
+notebook (Wren's closed notebook and Nori's grading clipboard
+already cover notebooks); the spyglass honors the "observant
+wanderer" anchor and keeps back-view silhouettes distinct, and
+the sun chest relief carries her symbol. Recorded in
+DECISIONS.md. Silhouette variants: tall (+8% height, narrower,
+head scaled), broad (+20% width, same height), compact (-10%
+body height, head unchanged, 4.5 head-heights). Pose offsets
+stay unscaled across variants, so the cached/direct
+shader-tag equivalence holds.
+
 ## 7. Golden Chicken: three phases, grayscale-distinct
 
 Each phase is recognizable in grayscale from silhouette and

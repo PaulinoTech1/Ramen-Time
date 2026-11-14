@@ -201,6 +201,17 @@ from the 5400 precedent to the decided budget (worst dynamic
 scene 10188 to 10068 vertices, still inside two scratch
 chunks). No other geometry changed in F1.
 
+Stage F note (2026-11-14, sub-batch F2): all twelve templates
+are anime figures. Max-part Determined totals by slot: 4980,
+4248, 4470, 4572, 4632, 4776, 4566, 4602, 4860, 4740, 4908,
+4680; worst case across all expressions is slot 10 (Inez)
+Hurt at 4920, inside the decided 5000-vertex player budget.
+The all-anime 4-player scene (4 max-part figures + Golden
+Chicken + rain) measures 18498 vertices, inside three scratch
+chunks; the legacy-mixed scene pin (10068, two chunks) is
+kept for the fallback path. June's Hurt core vector is
+unchanged from F1.
+
 ## 6. Fixed renderer bounds the harness uses
 
 From `gfx.h`, `stream.h`, `docs/performance.md` Phase 12, and

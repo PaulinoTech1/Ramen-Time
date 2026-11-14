@@ -156,10 +156,13 @@ int main() {
   require(centreY(noHud8.parts[0].mesh)>centreY(noHud0.parts[0].mesh),"the torso breathes without the HUD too");
  }
  // --- Legacy identity: the step never reaches a legacy figure ---
+ // Stage F: every living slot breathes through the dispatcher, so
+ // the legacy builder is called directly here; it takes no step
+ // parameter, so a legacy figure cannot breathe by construction.
  {
   const Player p=alivePlayer();
-  for(int i=1;i<12;i++)
-   require(modelIdentical(buildPlayerModel(i,p,0,true,false,0),buildPlayerModel(i,p,0,true,false,8)),"a legacy slot is identical at any breath step");
+  for(int i=0;i<12;i++)
+   require(modelIdentical(buildLegacyPlayerModel(i,p,0,true),buildLegacyPlayerModel(i,p,0,true)),"a legacy figure build is deterministic");
   Player downed=alivePlayer(); downed.health=0;
   require(modelIdentical(buildPlayerModel(0,downed,0,true,false,0),buildPlayerModel(0,downed,0,true,false,8)),"a downed June ignores the breath step");
   Player moving=alivePlayer(); moving.vx=0.5f;
