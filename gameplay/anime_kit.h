@@ -324,9 +324,11 @@ inline Mesh animeHairMesh() {
 }
 // Torso: a tapered lathe, figure-local (y 0.68..1.22). Shoulders
 // wide, waist narrow, hips flaring: a shaped torso, not a box.
-// Elliptical: wider than deep.
+// Elliptical: wider than deep. 8 segments (Stage F: trimmed from
+// 10 to fit the decided 5000-vertex player budget; the profile is
+// unchanged, so the silhouette and waist/shoulder landmarks hold).
 inline Mesh animeTorsoMesh() {
- return latheMesh({{0.68f,0.15f},{0.78f,0.125f},{0.88f,0.115f},{0.98f,0.13f},{1.08f,0.15f},{1.16f,0.165f},{1.20f,0.12f},{1.22f,0.06f}},10,1.05f,0.78f);
+ return latheMesh({{0.68f,0.15f},{0.78f,0.125f},{0.88f,0.115f},{0.98f,0.13f},{1.08f,0.15f},{1.16f,0.165f},{1.20f,0.12f},{1.22f,0.06f}},8,1.05f,0.78f);
 }
 // One leg (thigh + shin lathe, figure-local) plus a shaped shoe:
 // an elongated ellipsoid toe with a heel block, so the footwear
@@ -380,9 +382,12 @@ inline Mesh animeApronMesh() {
 }
 // Headband: a band around the head, head-local, sitting proud of
 // the hair, with a knot and two tails at the back. June's anchor,
-// kept from the legacy model and sculpted.
+// kept from the legacy model and sculpted. Band lathe 10 segments
+// (Stage F: trimmed from 12 to fit the decided 5000-vertex player
+// budget; the band profile is unchanged, so the fit around the
+// head holds).
 inline Mesh animeHeadbandMesh() {
- Mesh m=latheMesh({{0.10f,0.168f},{0.145f,0.168f}},12,1.f,0.92f);
+ Mesh m=latheMesh({{0.10f,0.168f},{0.145f,0.168f}},10,1.f,0.92f);
  // Knot + tails at the back.
  m=mergeMeshes(m,transformMesh(boxMesh(0.035f,0.03f,0.02f),0.f,0.125f,-0.155f,0));
  m=mergeMeshes(m,transformMesh(latheMesh({{-0.09f,0.0f},{-0.05f,0.014f},{0.0f,0.018f}},6),-0.03f,0.11f,-0.16f,0));

@@ -320,7 +320,7 @@ int main() {
   q.poisonDoses=3; q.reviveTicks=45; q.dodgeTime=5; q.dodgeX=1; q.dodgeZ=0;
   for(auto e:{FaceExpression::Neutral,FaceExpression::Happy,FaceExpression::Determined,FaceExpression::Hurt}) {
    const auto m=buildAnimePlayerModel(0,q,10,true,e);
-   require(modelVerts(m)<=5400,"June's max-part model fits the 5400-vertex anime budget in every expression");
+   require(modelVerts(m)<=5000,"June's max-part model fits the 5000-vertex player budget in every expression");
    require(modelVerts(m)<65536,"June's model is far below the cached-slot bound");
   }
  }

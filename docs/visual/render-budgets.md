@@ -191,6 +191,16 @@ breath step is quantized (15 ticks per step, at most 4
 rebuilds per second for one idle actor), not a per-tick phase,
 and the charge state already rebuilds every tick.
 
+Stage F note (2026-11-14, sub-batch F1): the June trim is
+DONE. Torso lathe 10 to 8 segments and headband band lathe 12
+to 10 segments, profiles unchanged; June now measures 4992
+vertices worst case (Hurt expression), 4980 Determined, 4836
+base, inside the decided 5000-vertex player budget. The
+anime-figure, player-models, and render-cost pins are re-pinned
+from the 5400 precedent to the decided budget (worst dynamic
+scene 10188 to 10068 vertices, still inside two scratch
+chunks). No other geometry changed in F1.
+
 ## 6. Fixed renderer bounds the harness uses
 
 From `gfx.h`, `stream.h`, `docs/performance.md` Phase 12, and

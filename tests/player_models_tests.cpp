@@ -66,7 +66,7 @@ int main() {
    require(whiteMarkersAtHead(m)==i+1,"the white marker count above the head identifies the player");
   }
   // Headwear silhouettes differ per player: June sculpted band, Theo cap, Wren hair, Sol bandana.
-  require(buildPlayerModel(0,alivePlayer(),0,true).parts[9].mesh.vertices.size()==324,"June's headband is a sculpted band plus knot and tails");
+  require(buildPlayerModel(0,alivePlayer(),0,true).parts[9].mesh.vertices.size()==300,"June's headband is a sculpted band plus knot and tails");
   require(buildPlayerModel(1,alivePlayer(),0,true).parts[9].mesh.vertices.size()==180,"Theo's cap is a flattened cylinder plus a brim");
   require(buildPlayerModel(2,alivePlayer(),0,true).parts[9].mesh.vertices.size()==288,"Wren's hair is a larger sphere cap");
   require(buildPlayerModel(3,alivePlayer(),0,true).parts[9].mesh.vertices.size()==72,"Sol's bandana is a slab plus a knot");
@@ -191,12 +191,13 @@ int main() {
   require(near(centreY(m.parts[3].mesh),.22f) && near(centreY(m.parts[4].mesh),.22f),"the downed arms lie flat at the sides");
  }
  // --- Every part is a valid flat mesh; vertex budget fits the scratch buffer ---
- // June's base count is the anime figure (4956); the legacy slots keep
- // theirs. The worst-case scene spans two scratch chunks (see
- // render_cost_tests for the chunking justification); the binding
- // bound in production is the 65536-vertex cached slot.
+ // June's base count is the anime figure (4836 after the Stage F
+ // trim); the legacy slots keep theirs. The worst-case scene spans
+ // two scratch chunks (see render_cost_tests for the chunking
+ // justification); the binding bound in production is the
+ // 65536-vertex cached slot.
  {
-  static constexpr std::size_t baseVerts[4]={4956,1332,1476,1476};
+  static constexpr std::size_t baseVerts[4]={4836,1332,1476,1476};
   for(int i=0;i<4;i++) {
    const auto m=buildPlayerModel(i,alivePlayer(),0,true);
    require(meshesValid(m),"every player model part is a valid mesh");
@@ -205,8 +206,9 @@ int main() {
   }
   // Worst case: the vertex-heaviest legacy player (Wren or Sol) with
   // poison 3, revive, charge and dodge is 1620 vertices; June in the
-  // same state is 5100. One anime + three legacy models plus one boss
-  // box and rain fit two 8190-vertex scratch chunks.
+  // same state is 4980 after the Stage F trim. One anime + three
+  // legacy models plus one boss box and rain fit two 8190-vertex
+  // scratch chunks.
   Player p; p.connected=true; p.health=100; p.charging=true; p.chargeTime=1.f;
   p.poisonDoses=3; p.reviveTicks=45; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   p.x=0; p.z=0; p.facingX=1; p.facingZ=0;
@@ -214,9 +216,9 @@ int main() {
   for(int i=1;i<4;i++) worstLegacy=std::max(worstLegacy,modelVerts(buildPlayerModel(i,p,10,true)));
   require(worstLegacy==1620,"a max-part legacy player model is 1620 vertices");
   const std::size_t worstAnime=modelVerts(buildPlayerModel(0,p,10,true));
-  require(worstAnime==5100,"a max-part anime-figure player model is 5100 vertices");
+  require(worstAnime==4980,"a max-part anime-figure player model is 4980 vertices");
   const std::size_t worstDynamic=worstAnime+3*worstLegacy+36+192;
-  require(worstDynamic==10188 && worstDynamic<=2*8190,"the worst dynamic scene is 10188 vertices, inside two scratch chunks");
+  require(worstDynamic==10068 && worstDynamic<=2*8190,"the worst dynamic scene is 10068 vertices, inside two scratch chunks");
  }
  std::cout<<"player_models tests: "<<checks<<" checks passed\n";
 }
