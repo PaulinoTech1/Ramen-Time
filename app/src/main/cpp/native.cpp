@@ -44,6 +44,7 @@
 #include "gameplay/walkup_speakers.h"
 #include "gameplay/pause_menu.h"
 #include "gameplay/telegraph_ring.h"
+#include "gameplay/boss_disc.h"
 #include "gl_stats.h"
 #include "gpu_clock.h"
 #include "stream.h"
@@ -641,16 +642,19 @@ void drawDistrict(unsigned presence) {
          session.convergence.complete))
       drawModel(ramen::buildCommonConvergenceDisc(true));
     // Day 3 G11: boss-spot floor discs. One flat disc at each trigger
-    // centre in the current area: red while the boss can be challenged,
-    // green once beaten (the map's challenge/beaten colours, so the two
-    // surfaces agree). The Golden rematch disc shows only while the
-    // rematch is available and stays red: the rematch can always be
-    // fought again. Positions come from bossSpotPosition, the same
+    // centre in the current area. Feel Alive A20: the challengeable /
+    // beaten distinction is SHAPE, never hue alone (red-green
+    // color-vision limits): a challengeable spot is one filled plate,
+    // a beaten spot is a hollow frame with the same 1.2x1.2 outer
+    // footprint (bossDiscBoxes). The red/green colors stay as
+    // redundant coding, so the two surfaces agree with the map. The
+    // Golden rematch disc shows only while the rematch is available
+    // and stays a filled plate: the rematch can always be fought
+    // again. Positions come from bossSpotPosition, the same
     // constants the near* triggers use. C2 spoiler gating: undiscovered
     // spots show no disc (the map discovery gate); the guide gates its
-    // challenge lines the same way. One box per spot per
-    // frame, same plate height as the gate plates. NOT host-compiled:
-    // NEEDS ANDROID BUILD + DEVICE CHECK.
+    // challenge lines the same way. Same plate height as the gate
+    // plates. NOT host-compiled: NEEDS ANDROID BUILD + DEVICE CHECK.
     for (int bidx = 0; bidx < ramen::kBossCount; bidx++) {
       const auto bid = static_cast<ramen::BossId>(bidx);
       const auto spotArea = bid == ramen::BossId::GoldenChicken ? ramen::AreaId::Market : ramen::bossMapArea(bid);
@@ -661,7 +665,11 @@ void drawDistrict(unsigned presence) {
       // C2: no disc for an undiscovered boss spot.
       if (bid != ramen::BossId::GoldenChicken && !session.bossProgress.bosses[static_cast<std::size_t>(bidx)].discovered) continue;
       const bool beaten = bid != ramen::BossId::GoldenChicken && session.bossProgress.bosses[static_cast<std::size_t>(bidx)].defeated;
-      box(sx, .025f, sz, 1.2f, .025f, 1.2f, beaten ? .3f : .9f, beaten ? .9f : .17f, .3f);
+      const auto disc = ramen::bossDiscBoxes(beaten);
+      for (int d = 0; d < disc.count; d++) {
+        const auto& b = disc.boxes[static_cast<std::size_t>(d)];
+        box(sx + b.dx, .025f, sz + b.dz, 2.f * b.hx, .025f, 2.f * b.hz, beaten ? .3f : .9f, beaten ? .9f : .17f, .3f);
+      }
     }
     // People who live in this district. The same porter is not copied onto every street.
     // Every NPC is an articulated model (npc_models.h) at the playable
@@ -859,7 +867,12 @@ void drawRegionalFight() {
   else if(const auto* e=std::get_if<ramen::TonkotsuTitanEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTonkotsuTitanModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
   else if(const auto* e=std::get_if<ramen::TruffleTyrantEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTruffleTyrantModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
   if(!drewBossModel) { const float fr=tele?1.f:.85f, fg=tele?.55f:.56f, fb=exec?.1f:.12f; box(bx,bh+.9f,bz,.9f,1.8f,.9f,fr+hitFlash*(1.f-fr)*.8f,fg+hitFlash*(1.f-fg)*.8f,fb+hitFlash*(1.f-fb)*.8f); }
-  if(tele || exec) ring(bx,bz,1.5f,tele?1.f:.9f,tele?.8f:.2f,tele?.1f:.1f);
+  // Feel Alive A21: the telegraph/execute distinction is shape, never
+  // hue alone. Telegraphing draws one ring; executing draws a second,
+  // inner ring (stateRings). The amber/red colors stay as redundant
+  // coding. The difference is static: no pulsing.
+  const auto rings = ramen::stateRings(tele, exec);
+  for (int r = 0; r < rings.count; r++) ring(bx, bz, rings.radii[static_cast<std::size_t>(r)], tele ? 1.f : .9f, tele ? .8f : .2f, tele ? .1f : .1f);
   // Health bar above the boss: dark backing, green fill by HP.
   const float frac=rf.bossMaxHealth()>0?float(rf.bossHealth())/float(rf.bossMaxHealth()):0.f;
   box(bx,bh+2.1f,bz,2.f,.08f,.1f,.12f,.12f,.12f);

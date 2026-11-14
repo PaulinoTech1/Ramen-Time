@@ -21,4 +21,16 @@ inline RingVertices telegraphRing(float x,float z,float radius) {
  }
  return out;
 }
+// Feel Alive A21: the regional telegraph/execute ring must differ by
+// shape, never hue alone. Telegraphing draws one ring at the
+// established radius; executing draws a second, inner ring. The
+// difference is static (no pulsing: reduced motion / photosensitivity).
+// Executing wins when both flags are set; the caller passes one boss
+// state, so both set cannot happen in play.
+struct StateRings { int count{}; std::array<float,2> radii{}; };
+inline StateRings stateRings(bool tele,bool exec) {
+ if(exec) return {2,{1.5f,1.0f}};
+ if(tele) return {1,{1.5f,0.f}};
+ return {0,{0.f,0.f}};
+}
 }
