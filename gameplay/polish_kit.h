@@ -41,12 +41,12 @@ namespace ramen {
 inline constexpr std::size_t kPolishStallFramingBudget=120; // actual 96
 inline constexpr std::size_t kPolishWoodSlatsBudget=96; // actual 84
 inline constexpr std::size_t kPolishWoodSlatPanelBudget=96; // actual 84
-inline constexpr std::size_t kPolishBrassTrimBudget=96; // actual 84
-inline constexpr std::size_t kPolishLanternCapBudget=72; // actual 60
+inline constexpr std::size_t kPolishBrassTrimBudget=120; // actual 108 (Stage F: lathe rim)
+inline constexpr std::size_t kPolishLanternCapBudget=110; // actual 100 (Stage F: lathe dome)
 inline constexpr std::size_t kPolishTileSeamsBudget=240; // actual 228
 inline constexpr std::size_t kPolishContactShadowBudget=48; // actual 48
-inline constexpr std::size_t kPolishMarketStallBudget=384; // actual 372
-inline constexpr std::size_t kPolishMarketModelBudget=2200; // actual 2088
+inline constexpr std::size_t kPolishMarketStallBudget=450; // actual 436 (Stage F)
+inline constexpr std::size_t kPolishMarketModelBudget=2500; // actual 2408 (Stage F)
 // Palette. Brass and grout are new here; wood, steel, and lantern colours
 // are the material kit palette, reused, not redefined.
 inline constexpr std::array<float,3> kPolishBrass{0.78f,0.60f,0.28f};
@@ -96,6 +96,9 @@ struct Adder {
  void cone(float x,float y,float z,float r,float h,int seg,const std::array<float,3>& c,KitMaterial mat=kMatFlat) {
   m.parts.push_back(ModelPart{transformMesh(coneMesh(r,h,seg),x,y,z,0),c[0],c[1],c[2],mat.rough,mat.metal,mat.tex});
  }
+ void mesh(const Mesh& mesh,const std::array<float,3>& c,KitMaterial mat=kMatFlat) {
+  m.parts.push_back(ModelPart{mesh,c[0],c[1],c[2],mat.rough,mat.metal,mat.tex});
+ }
 };
 } // namespace polishDetail
 // Stall framing: four corner posts, a top rail on the front and back, and
@@ -143,23 +146,27 @@ inline Model buildWoodSlatPanel(float cx,float cy,float cz,float width=3.0f,floa
 // Brass trim for one stall counter: a counter-top edging strip along the
 // front edge, two label slots on the front face, and a lantern rim under
 // the stall lantern at (cx, 3.5, cz-0.3) from environment.h. 2 boxes plus
-// 1 box plus 1 12-segment cylinder rim, 84 triangles. Brass uses the
-// metal atlas tile with low roughness and high metalness.
+// 1 box plus 1 lathe-turned rim ring, 108 triangles (Stage F: the rim
+// is a lathe ring swelling to 0.20 at the centre, inside the legacy
+// cylinder envelope). Brass uses the metal atlas tile with low
+// roughness and high metalness.
 inline Model buildBrassTrim(float cx,float cz,float width=3.2f) {
  Model m; polishDetail::Adder add{m};
  add.box(cx,1.32f,cz+0.6f,width/2,0.03f,0.03f,kPolishBrass,kPolishMatBrass);
  for(float sx:{-1.f,1.f})
   add.box(cx+sx*width/4,0.85f,cz+0.62f,0.25f,0.06f,0.02f,kPolishBrassDark,kPolishMatBrass);
- add.cyl(cx,3.24f,cz-0.3f,0.20f,0.03f,12,kPolishBrass,kPolishMatBrass);
+ add.mesh(transformMesh(latheMesh({{-0.015f,0.16f},{0.f,0.20f},{0.015f,0.16f}},12),cx,3.24f,cz-0.3f,0),kPolishBrass,kPolishMatBrass);
  return m;
 }
-// Lantern cap and suspension: a cone cap, a thin chain box above it, and
-// a small hook cylinder at the top. 1 cone (24) plus 1 box (12) plus 1
-// 6-segment cylinder (24), 60 triangles. cy is the cap centre; the cap
-// spans cy-0.07 to cy+0.07, the chain reaches cy+0.44, the hook cy+0.56.
+// Lantern cap and suspension: a lathe-turned domed cap, a thin chain
+// box above it, and a small hook cylinder at the top. 1 lathe dome
+// (64) plus 1 box (12) plus 1 6-segment cylinder (24), 100 triangles
+// (Stage F: the cone cap is a dome with a rounded crown, inside the
+// legacy cone envelope). cy is the cap centre; the cap spans cy-0.07
+// to cy+0.07, the chain reaches cy+0.44, the hook cy+0.56.
 inline Model buildLanternCap(float cx,float cy,float cz) {
  Model m; polishDetail::Adder add{m};
- add.cone(cx,cy,cz,0.24f,0.14f,12,kPolishBrassDark,kPolishMatBrass);
+ add.mesh(transformMesh(latheMesh({{-0.07f,0.24f},{-0.02f,0.22f},{0.03f,0.16f},{0.06f,0.08f},{0.07f,0.f}},8),cx,cy,cz,0),kPolishBrassDark,kPolishMatBrass);
  add.box(cx,cy+0.24f,cz,0.015f,0.20f,0.015f,kKitSteelBracket,kMatSteel);
  add.cyl(cx,cy+0.50f,cz,0.04f,0.12f,6,kKitSteelBracket,kMatSteel);
  return m;
@@ -195,8 +202,10 @@ inline Model buildContactShadowDisc(float cx,float cz,float radius=0.6f) {
 }
 // One stall, fully polished: framing, front slat panel, brass trim,
 // lantern cap above the stall lantern, and a shadow disc under the stall.
-// 372 triangles. The slat panel sits on the stall front face at z+0.60;
-// the lantern cap centre is 3.82, on top of the lantern box (top 3.75).
+// 436 triangles (Stage F: the brass rim and lantern cap sculpt; the
+// framing, slats, seams, and discs stay verbatim flat trim). The slat
+// panel sits on the stall front face at z+0.60; the lantern cap centre
+// is 3.82, on top of the lantern box (top 3.75).
 inline Model buildMarketStallPolish(float cx,float cz) {
  Model m;
  auto addModel=[&](const Model& part) {
@@ -210,7 +219,8 @@ inline Model buildMarketStallPolish(float cx,float cz) {
  return m;
 }
 // Combined Market polish model: all five stalls plus the hall tile seams.
-// 5*372 + 228 = 2088 triangles. No bench: buildWoodSlats stays standalone
+// 5*436 + 228 = 2408 triangles (Stage F; the model budget rises 2200
+// to 2500 deliberately, recorded in DECISIONS.md). No bench: buildWoodSlats stays standalone
 // for coordinator placement against the trigger audit. Merging this whole
 // model into the hall model would pass the 2500 hall-plus-stalls target
 // only if the hall itself stays under about 400 triangles, so the

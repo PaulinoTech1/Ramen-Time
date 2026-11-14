@@ -13,6 +13,7 @@
 #include <array>
 #include "mesh.h"
 #include "restaurant.h"
+#include "scenes/market_showcase.h"
 namespace ramen {
 // The 24 checker tiles of the market hall floor, in the loop order
 // drawMarketHall uses (x from -7 to 7 step 2, z from -5 to 5 step 2,
@@ -40,10 +41,29 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
  add(0,.6f,-5.8f,kMarketFloorHalfWidth,.65f,.15f,.19f,.25f,.29f); // back wall
  for(float side:{-1.f,1.f}) add(side*kMarketFloorHalfWidth,.6f,0,.15f,.65f,6,.19f,.25f,.29f);
  for(int x=-8;x<=8;x+=4) { // five stalls
-  add(static_cast<float>(x),.65f,-5,1.6f,.65f,.6f,.28f,.15f,.09f); // counter
-  add(static_cast<float>(x),1.35f,-5,1.7f,.08f,.7f,.8f,.62f,.35f); // awning
-  add(static_cast<float>(x),2.6f,-5.4f,1.5f,.3f,.12f,.55f,.12f,.1f); // sign
-  add(static_cast<float>(x),3.5f,-5.3f,.16f,.25f,.16f,1,.72f,.3f); // lantern
+  add(static_cast<float>(x),.65f,-5,1.6f,.65f,.6f,.28f,.15f,.09f); // counter (verbatim: furniture flatness is correct)
+  // Stage F sculpts the awning, sign, and lantern through the
+  // showcase builders, each gated by showcaseValid with the
+  // verbatim legacy box as the fallback, so the hall can never
+  // render blank or worse than the legacy scene.
+  const auto stallAwning=buildShowcaseStallAwning(static_cast<float>(x));
+  if(showcaseValid(stallAwning,kShowcaseStallAwningBudget)) {
+   for(const auto& p:stallAwning.parts) m.parts.push_back(p);
+  } else {
+   add(static_cast<float>(x),1.35f,-5,1.7f,.08f,.7f,.8f,.62f,.35f); // awning
+  }
+  const auto stallSign=buildShowcaseStallSign(static_cast<float>(x));
+  if(showcaseValid(stallSign,kShowcaseStallSignBudget)) {
+   for(const auto& p:stallSign.parts) m.parts.push_back(p);
+  } else {
+   add(static_cast<float>(x),2.6f,-5.4f,1.5f,.3f,.12f,.55f,.12f,.1f); // sign
+  }
+  const auto stallLantern=buildShowcaseStallLantern(static_cast<float>(x));
+  if(showcaseValid(stallLantern,kShowcaseStallLanternBudget)) {
+   for(const auto& p:stallLantern.parts) m.parts.push_back(p);
+  } else {
+   add(static_cast<float>(x),3.5f,-5.3f,.16f,.25f,.16f,1,.72f,.3f); // lantern
+  }
  }
  return m;
 }

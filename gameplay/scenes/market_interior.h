@@ -64,11 +64,16 @@
 #include <cstddef>
 #include "../mesh.h"
 #include "../material_kit.h"
+#include "market_showcase.h"
 namespace ramen {
 // Budget from 03-scene-contract.md section 1: counter props as a second
-// cached model, target under 800 triangles. This combined model is the
-// counter-props companion to the w07 shell, not a second copy of it.
-inline constexpr std::size_t kMarketInteriorBudget=800;
+// cached model, target under 800 triangles. Stage F sculpts the
+// dressing (turned posts, arched panels, lathe pot, sculpted lanterns)
+// and the budget rises to 900 deliberately, recorded in DECISIONS.md;
+// the combined model is 826 triangles, still far inside the cached
+// vertex bound. This combined model is the counter-props companion
+// to the w07 shell, not a second copy of it.
+inline constexpr std::size_t kMarketInteriorBudget=900;
 inline constexpr std::size_t kMarketInteriorMaxParts=48;
 // Market interior palette. The vegetable colours are grounded in
 // market-04.jpg (areas.md section 1: carrots, peppers, eggplant,
@@ -113,63 +118,69 @@ inline constexpr std::array<std::array<float,2>,7> kMarketInteriorPropCentres{{
  {{-6.6f,2.5f}}, // hanging lantern over the produce stack
  {{7.f,1.5f}}, // hanging lantern over the hot stack
 }};
-// One stall approach arch: two posts, a crossbar along z, a flat
-// south-facing sign panel hung from the crossbar, two hangers. The
-// panel is a flat colour block; no lettering is rendered. Local space,
-// base at y=0, front toward +z; place with the (x, z) centre.
-// 6 boxes, 72 triangles.
+// One stall approach arch: two turned posts, a crossbar along z, an
+// arched south-facing sign panel hung from the crossbar, two hangers.
+// The panel is a flat colour block; no lettering is rendered. Local
+// space, base at y=0, front toward +z; place with the (x, z) centre.
+// Stage F: the posts are lathe-turned (foot and capital swelling to
+// 0.04, inside the legacy box envelope, so the north post still clears
+// z -2.9) and the sign is an arched panel inside the legacy envelope.
+// 6 parts, 146 triangles.
 inline Model buildMarketStallFrame(float x,float z,const std::array<float,3>& signColour) {
  Model m;
  kitDetail::Adder add{m};
  // Posts at z -2.85 and -2.05 relative to the arch centre: the north
  // post stays clear of z -2.9 (its north face is at z -2.89).
- add.box(x,0.9f,z-0.4f,0.04f,0.9f,0.04f,kKitMarketWood,kMatWood); // north post
- add.box(x,0.9f,z+0.4f,0.04f,0.9f,0.04f,kKitMarketWood,kMatWood); // south post
+ const auto post=latheMesh({{0.f,0.03f},{0.08f,0.04f},{0.15f,0.03f},{0.75f,0.03f},{0.82f,0.04f},{0.90f,0.03f}},4);
+ add.mesh(transformMesh(post,x,0.f,z-0.4f,0),kKitMarketWood[0],kKitMarketWood[1],kKitMarketWood[2],kMatWood); // north post
+ add.mesh(transformMesh(post,x,0.f,z+0.4f,0),kKitMarketWood[0],kKitMarketWood[1],kKitMarketWood[2],kMatWood); // south post
  add.box(x,1.8f,z,0.04f,0.04f,0.44f,kKitMarketWood,kMatWood); // crossbar
- add.box(x,1.5f,z,0.25f,0.15f,0.01f,signColour); // sign panel, flat colour
+ add.mesh(transformMesh(archPanelMesh(0.5f,0.22f,0.08f,4,0.02f),x,1.35f,z,0),signColour[0],signColour[1],signColour[2]); // sign panel, flat colour
  add.box(x-0.2f,1.72f,z,0.01f,0.075f,0.01f,kKitSteelBracket,kMatSteel); // hangers
  add.box(x+0.2f,1.72f,z,0.01f,0.075f,0.01f,kKitSteelBracket,kMatSteel);
  return m;
 }
 // Produce crate stack: a bottom crate, a smaller top crate, and three
-// vegetable-colour tops on the upper crate (carrot, pepper, tomato).
-// With hot=true the top crate carries a lidded stainless pot instead
-// of the vegetable tops; the steam wisps go above it separately.
-// Cold stack: 5 boxes, 60 triangles. Hot stack: 3 boxes plus a
-// 6-segment pot cylinder, 60 triangles.
+// sculpted vegetable tops on the upper crate (a carrot cone, a pepper
+// ellipsoid, a tomato ellipsoid, inside the legacy box envelopes).
+// With hot=true the top crate carries a lidded lathe-turned stainless
+// pot instead of the vegetable tops; the steam wisps go above it
+// separately. Cold stack: 84 triangles. Hot stack: 96 triangles.
 inline Model buildMarketProduceCrates(float x,float z,bool hot) {
  Model m;
  kitDetail::Adder add{m};
  add.box(x,0.175f,z,0.25f,0.175f,0.2f,kKitMarketWood,kMatWood); // bottom crate
  add.box(x-0.05f,0.5f,z+0.05f,0.22f,0.15f,0.18f,kKitMarketWood,kMatWood); // top crate
  if(hot) {
-  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.16f,0.22f,6),x-0.05f,0.76f,z+0.05f,0),
-   kKitStainless[0],kKitStainless[1],kKitStainless[2],kMatStainless.rough,kMatStainless.metal,kMatStainless.tex}); // pot
+  add.mesh(transformMesh(latheMesh({{0.f,0.10f},{0.03f,0.15f},{0.17f,0.16f},{0.21f,0.13f},{0.22f,0.13f}},6),x-0.05f,0.65f,z+0.05f,0),
+   kKitStainless[0],kKitStainless[1],kKitStainless[2],kMatStainless); // pot
   add.box(x-0.05f,0.89f,z+0.05f,0.11f,0.02f,0.11f,kKitMarketWood,kMatWood); // lid
  } else {
-  add.box(x-0.15f,0.69f,z+0.05f,0.06f,0.04f,0.06f,kMarketInteriorCarrot); // carrot tops
-  add.box(x-0.05f,0.69f,z+0.05f,0.06f,0.04f,0.06f,kMarketInteriorPepper); // pepper tops
-  add.box(x+0.05f,0.69f,z+0.05f,0.06f,0.04f,0.06f,kMarketInteriorTomato); // tomato tops
+  add.mesh(transformMesh(coneMesh(0.06f,0.08f,6),x-0.15f,0.69f,z+0.05f,0),kMarketInteriorCarrot[0],kMarketInteriorCarrot[1],kMarketInteriorCarrot[2]); // carrot top
+  add.mesh(transformMesh(ellipsoidMesh(0.06f,0.04f,0.06f,3,4),x-0.05f,0.69f,z+0.05f,0),kMarketInteriorPepper[0],kMarketInteriorPepper[1],kMarketInteriorPepper[2]); // pepper top
+  add.mesh(transformMesh(ellipsoidMesh(0.06f,0.04f,0.06f,3,4),x+0.05f,0.69f,z+0.05f,0),kMarketInteriorTomato[0],kMarketInteriorTomato[1],kMarketInteriorTomato[2]); // tomato top
  }
  return m;
 }
-// Steam wisps: three small pale boxes rising with slight offsets, an
-// abstract steam marker above the hot crate pot. 3 boxes, 36 triangles.
+// Steam wisps: three small pale ellipsoids rising with slight offsets,
+// an abstract steam marker above the hot crate pot. 3 parts, 72
+// triangles (Stage F: ellipsoids, inside the legacy box envelopes).
 inline Model buildMarketSteamWisps(float x,float y,float z) {
  Model m;
  kitDetail::Adder add{m};
- add.box(x,y,z,0.06f,0.09f,0.06f,kMarketInteriorSteam);
- add.box(x-0.05f,y+0.2f,z+0.05f,0.06f,0.09f,0.06f,kMarketInteriorSteam);
- add.box(x+0.05f,y+0.4f,z-0.05f,0.06f,0.09f,0.06f,kMarketInteriorSteam);
+ add.mesh(transformMesh(ellipsoidMesh(0.06f,0.09f,0.06f,3,4),x,y,z,0),kMarketInteriorSteam[0],kMarketInteriorSteam[1],kMarketInteriorSteam[2]);
+ add.mesh(transformMesh(ellipsoidMesh(0.06f,0.09f,0.06f,3,4),x-0.05f,y+0.2f,z+0.05f,0),kMarketInteriorSteam[0],kMarketInteriorSteam[1],kMarketInteriorSteam[2]);
+ add.mesh(transformMesh(ellipsoidMesh(0.06f,0.09f,0.06f,3,4),x+0.05f,y+0.4f,z-0.05f,0),kMarketInteriorSteam[0],kMarketInteriorSteam[1],kMarketInteriorSteam[2]);
  return m;
 }
-// Floor-standing menu board easel: dark board, three abstract pale
-// bars on its south face, two legs, a base bar. No readable real text.
-// 7 boxes, 84 triangles.
+// Floor-standing menu board easel: an arched-top dark board, three
+// abstract pale bars on its south face, two legs, a base bar. No
+// readable real text. 7 parts, 90 triangles (Stage F: the board is
+// an arched panel inside the legacy box envelope).
 inline Model buildMarketMenuBoard(float x,float z) {
  Model m;
  kitDetail::Adder add{m};
- add.box(x,0.85f,z,0.45f,0.5f,0.02f,kKitMenuBoard); // board
+ add.mesh(transformMesh(archPanelMesh(0.9f,0.85f,0.15f,6,0.04f),x,0.35f,z,0),kKitMenuBoard[0],kKitMenuBoard[1],kKitMenuBoard[2]); // board
  add.box(x,1.1f,z+0.035f,0.3f,0.03f,0.0075f,kKitHistoryPanel); // pale bars
  add.box(x,0.85f,z+0.035f,0.25f,0.03f,0.0075f,kKitHistoryPanel);
  add.box(x,0.6f,z+0.035f,0.2f,0.03f,0.0075f,kKitHistoryPanel);
@@ -178,10 +189,13 @@ inline Model buildMarketMenuBoard(float x,float z) {
  add.box(x,0.025f,z,0.4f,0.025f,0.075f,kKitMarketWood,kMatWood); // base bar
  return m;
 }
-// Hanging lantern over a crate stack: the kit warm lantern (housing,
-// warm core, suspension line) at w07 lantern height, so the line
-// reaches the truss line at y 4.4. 3 boxes, 36 triangles.
+// Hanging lantern over a crate stack: the sculpted showcase paper
+// lantern (Stage D vocabulary), the same design as the w07 hall
+// lanterns, gated by showcaseValid with the legacy warm lantern as
+// the fallback. 4 parts, 96 triangles.
 inline Model buildMarketHangingLantern(float x,float z) {
+ const auto sculpted=buildShowcaseLantern();
+ if(showcaseValid(sculpted,kShowcaseLanternBudget)) return transformModel(sculpted,x,3.35f,z,0.f);
  return transformModel(buildWarmLantern(),x,3.35f,z,0.f);
 }
 // Customer-side counter dressing: the two stall approach arches and
@@ -189,7 +203,7 @@ inline Model buildMarketHangingLantern(float x,float z) {
 // exist on the customer side of the counter: the counter top, the
 // counter front face, and the diner row are w07 and base geometry, and
 // the Mara, Okafor, and Golden rings leave no other floor for it.
-// 19 parts, 228 triangles.
+// 19 parts, 382 triangles (Stage F: turned posts and arched panels).
 inline Model buildMarketCounterDressing() {
  Model m;
  auto addModel=[&](const Model& part) {
@@ -202,8 +216,9 @@ inline Model buildMarketCounterDressing() {
 }
 // Combined Market interior detail props as one cached static model:
 // counter dressing, two crate stacks, steam wisps above the hot pot,
-// and two hanging lanterns over the stacks. 37 parts, 456 triangles,
-// under the 800 counter-props budget. Merge into the counter-props
+// and two hanging lanterns over the stacks. 39 parts, 826 triangles,
+// under the 900 counter-props budget (Stage F; the budget rises 800
+// to 900 deliberately, recorded in DECISIONS.md). Merge into the counter-props
 // cache slot beside the w07 counter props model (see the wiring
 // snippet in the test report); it does not replace it.
 inline Model buildMarketInteriorModel() {

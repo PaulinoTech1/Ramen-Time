@@ -204,6 +204,44 @@ int main() {
   const auto b=modelBounds(bottle);
   require(near(b.minY,1.18f) && near(b.maxY,1.46f),"bottle matches the legacy cylinder's height");
  }
+ // --- Stage F stall cores: sculpted awning, sign, lantern ---
+ {
+  const auto awning=buildShowcaseStallAwning(0.f);
+  require(awning.parts.size()==2 && modelTriangleCount(awning)==68,"stall awning is 2 parts, 68 triangles");
+  require(showcaseValid(awning,kShowcaseStallAwningBudget),"stall awning passes its budget gate");
+  require(modelIdentical(awning,buildShowcaseStallAwning(0.f)),"stall awning builds deterministically");
+  const auto ab=modelBounds(awning);
+  require(near(ab.maxY,1.43f) && near(ab.minZ,-5.7f) && near(ab.maxZ,-4.3f),"stall awning stays inside the legacy slab envelope");
+  require(near(awning.parts[0].r,0.8f) && near(awning.parts[0].g,0.62f),"stall awning keeps the legacy gold");
+  for(const auto& p:awning.parts) require(p.textureSlot==-1,"stall awning parts stay flat");
+  const auto sign=buildShowcaseStallSign(0.f);
+  require(sign.parts.size()==1 && modelTriangleCount(sign)==18,"stall sign is 1 part, 18 triangles");
+  require(showcaseValid(sign,kShowcaseStallSignBudget),"stall sign passes its budget gate");
+  const auto sb=modelBounds(sign);
+  require(near(sb.minY,2.3f) && near(sb.maxY,2.9f) && near(sb.minZ,-5.52f) && near(sb.maxZ,-5.28f),"stall sign stays inside the legacy sign envelope");
+  require(near(sign.parts[0].r,0.55f) && near(sign.parts[0].g,0.12f),"stall sign keeps the legacy red");
+  require(sign.parts[0].textureSlot==-1,"stall sign stays flat");
+  const auto lantern=buildShowcaseStallLantern(0.f);
+  require(lantern.parts.size()==1 && modelTriangleCount(lantern)==48,"stall lantern is 1 part, 48 triangles");
+  require(showcaseValid(lantern,kShowcaseStallLanternBudget),"stall lantern passes its budget gate");
+  const auto lb=modelBounds(lantern);
+  require(near(lb.minY,3.25f) && near(lb.maxY,3.75f) && near(lb.minX,-0.16f) && near(lb.maxX,0.16f),"stall lantern stays inside the legacy lantern-box envelope");
+  require(near(lantern.parts[0].r,1.f) && near(lantern.parts[0].g,0.72f),"stall lantern keeps the legacy warm colour");
+  require(lantern.parts[0].textureSlot==-1,"stall lantern stays flat");
+  // Hall integration: the hall model carries the sculpted cores,
+  // not the legacy boxes. The centre stall lantern is a 144-vertex
+  // lathe at (0, 3.5, -5.3); the legacy box had 36 vertices.
+  std::array<float,kMarketHallTiles.size()> dry{}; dry.fill(0);
+  const auto hall=buildMarketHallModel(0,dry);
+  bool foundLantern=false, foundValance=false;
+  for(const auto& p:hall.parts) {
+   const auto pb=meshBounds(p.mesh);
+   if(p.mesh.vertices.size()==144 && near(pb.minY,3.25f) && near(pb.maxY,3.75f) && near((pb.minX+pb.maxX)/2,0.f)) foundLantern=true;
+   if(p.mesh.vertices.size()==144 && near(pb.maxY,1.27f,0.01f) && near((pb.minX+pb.maxX)/2,0.f) && pb.minZ>-4.4f) foundValance=true;
+  }
+  require(foundLantern,"the hall carries the sculpted stall lantern");
+  require(foundValance,"the hall carries the sculpted stall valance");
+ }
  // --- Fallback gate: rejection behaviour ---
  require(!showcaseValid(Model{},kShowcaseLanternBudget),"an empty model fails the gate");
  {

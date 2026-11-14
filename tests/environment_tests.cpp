@@ -24,16 +24,16 @@ int main() {
  {
   std::array<float,kMarketHallTiles.size()> dry{}; dry.fill(0);
   const auto m=buildMarketHallModel(0,dry);
-  // floor + 24 tiles + back wall + 4 stalls x 4 parts = 42.
-  require(m.parts.size()==57,"a dry market hall has 57 parts");
+  // floor + 33 tiles + back wall + 2 side walls + 5 stalls x 5 parts = 62 (Stage F: the sculpted awning adds a valance part per stall).
+  require(m.parts.size()==62,"a dry market hall has 62 parts");
   const auto b=modelBounds(m);
   require(near(b.minX,-11.15f) && near(b.maxX,11.15f) && near(b.minZ,-6) && near(b.maxZ,6),"the market hall floor spans the arena");
-  // The four stalls sit at x = -6, -2, 2, 6.
+  // The five stalls sit at x = -8, -4, 0, 4, 8.
   int stalls=0; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near(pb.minY,0) && near(pb.maxY,1.3f,0.05f) && near(pb.minZ,-5.6f,0.05f)) stalls++; }
   require(stalls==5,"the market hall has five stall counters");
-  // Wet: +1 sheen + 3 puddles = 46 parts, and the sheen darkens with wetness.
+  // Wet: +1 sheen + 3 puddles = 66 parts, and the sheen darkens with wetness.
   const auto w=buildMarketHallModel(0.5f,dry);
-  require(w.parts.size()==61,"a wet market hall adds the sheen and three puddles");
+  require(w.parts.size()==66,"a wet market hall adds the sheen and three puddles");
   require(w.parts[1].r<0.25f,"the wet sheen is darker than the dry floor");
   // A wet tile is darker than a dry one.
   std::array<float,kMarketHallTiles.size()> wetTiles{}; wetTiles.fill(0); wetTiles[0]=1;

@@ -77,6 +77,12 @@ inline constexpr std::size_t kShowcasePlanterBudget=120;
 inline constexpr std::size_t kShowcaseTrussBudget=180;
 inline constexpr std::size_t kShowcaseValanceBudget=70;
 inline constexpr std::size_t kShowcaseBottleBudget=70;
+// Stage F stall-core budgets. The counter box stays verbatim
+// (furniture flatness is correct, and the polish slat panel
+// dresses its front); the awning, sign, and lantern sculpt.
+inline constexpr std::size_t kShowcaseStallAwningBudget=80;
+inline constexpr std::size_t kShowcaseStallSignBudget=30;
+inline constexpr std::size_t kShowcaseStallLanternBudget=90;
 // --- Sculpted-geometry vocabulary (environment) ---
 // A curved canopy sheet: an elliptical quarter-arc profile in the
 // (z, y) plane, extruded along x. Local space: x in [-width/2,
@@ -303,6 +309,41 @@ inline Model buildShowcaseBottle(float x,float y,float z,const std::array<float,
  Model m;
  kitDetail::Adder add{m};
  add.mesh(transformMesh(latheMesh({{0.f,0.065f},{0.10f,0.075f},{0.17f,0.05f},{0.24f,0.028f},{0.28f,0.034f}},6),x,y,z,0),colour[0],colour[1],colour[2],kMatGlass);
+ return m;
+}
+// --- Stage F: sculpted stall cores (environment.h) ---
+// One stall awning: a curved canopy in the legacy gold, inside
+// the legacy slab envelope (y 1.27..1.43, z -5.7..-4.3), plus a
+// scalloped valance hanging from the front lip, clear of the
+// counter face and the Stage D fascia valance below. Flat
+// materials: the hall model stays untextured. 2 parts, 68
+// triangles (canopy 20, valance 48).
+inline Model buildShowcaseStallAwning(float x) {
+ Model m;
+ kitDetail::Adder add{m};
+ add.mesh(transformMesh(canopyMesh(3.4f,0.16f,1.4f,5),x,1.27f,-5.7f,0),0.8f,0.62f,0.35f);
+ add.mesh(transformMesh(scallopStripMesh(3.4f,0.08f,0.05f,4,3,0.02f),x,1.27f,-4.32f,0),0.8f,0.62f,0.35f);
+ return m;
+}
+// One stall sign: an arched-top panel in the legacy red, inside
+// the legacy sign envelope (y 2.3..2.9, z -5.52..-5.28). No
+// lettering is rendered: the panel stays flat colour. 1 part,
+// 18 triangles.
+inline Model buildShowcaseStallSign(float x) {
+ Model m;
+ kitDetail::Adder add{m};
+ add.mesh(transformMesh(archPanelMesh(3.0f,0.45f,0.15f,6,0.24f),x,2.3f,-5.4f,0),0.55f,0.12f,0.1f);
+ return m;
+}
+// One stall lantern: a lathe-turned lantern in the legacy warm
+// colour, inside the legacy lantern-box envelope (y 3.25..3.75,
+// radius 0.16). The brass rim below (3.24) and the polish
+// lantern cap above (3.75) still meet it exactly. 1 part, 48
+// triangles.
+inline Model buildShowcaseStallLantern(float x) {
+ Model m;
+ kitDetail::Adder add{m};
+ add.mesh(transformMesh(latheMesh({{3.25f,0.f},{3.30f,0.10f},{3.42f,0.16f},{3.58f,0.16f},{3.70f,0.10f},{3.75f,0.f}},6),x,0.f,-5.3f,0),1.f,0.72f,0.3f);
  return m;
 }
 } // namespace ramen

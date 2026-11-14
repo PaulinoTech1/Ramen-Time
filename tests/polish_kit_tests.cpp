@@ -71,7 +71,7 @@ int main() {
  {
   const auto m=buildBrassTrim(0,-5);
   require(m.parts.size()==4,"brass trim has 4 parts");
-  require(modelTriangleCount(m)==84,"brass trim has 84 triangles");
+  require(modelTriangleCount(m)==108,"brass trim has 108 triangles (Stage F lathe rim)");
   requireValidAndBudget(m,kPolishBrassTrimBudget,"brass trim is valid and within budget");
   bool brass=false;
   for(const auto& p:m.parts) if(p.metalness>0.8f && p.r>0.5f && p.g>0.4f) brass=true;
@@ -84,7 +84,7 @@ int main() {
  {
   const auto m=buildLanternCap(0,3.82f,-5.3f);
   require(m.parts.size()==3,"a lantern cap has 3 parts");
-  require(modelTriangleCount(m)==60,"a lantern cap has 60 triangles");
+  require(modelTriangleCount(m)==100,"a lantern cap has 100 triangles (Stage F lathe dome)");
   requireValidAndBudget(m,kPolishLanternCapBudget,"a lantern cap is valid and within budget");
   const auto b=modelBounds(m);
   require(near(b.minY,3.75f) && near(b.maxY,4.38f,0.01f),"the cap sits on the lantern and the hook tops the chain");
@@ -157,12 +157,12 @@ int main() {
  // --- One stall and the combined Market model ---
  {
   const auto stall=buildMarketStallPolish(0,-5);
-  require(modelTriangleCount(stall)==372,"one polished stall has 372 triangles");
+  require(modelTriangleCount(stall)==436,"one polished stall has 436 triangles (Stage F)");
   requireValidAndBudget(stall,kPolishMarketStallBudget,"one polished stall is valid and within budget");
   const auto b=modelBounds(stall);
   require(near(b.minY,0) && near(b.maxY,4.38f,0.01f),"one polished stall runs floor to lantern hook");
   const auto m=buildMarketPolishModel();
-  require(modelTriangleCount(m)==2088,"the Market polish model has 2088 triangles");
+  require(modelTriangleCount(m)==2408,"the Market polish model has 2408 triangles (Stage F)");
   requireValidAndBudget(m,kPolishMarketModelBudget,"the Market polish model is valid and within budget");
   for(const auto* name:kPolishBuilders) require(name!=nullptr && name[0]!='\0',"every polish builder is named");
   int discs=0;

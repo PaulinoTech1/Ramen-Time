@@ -43,24 +43,24 @@ int main() {
  using namespace ramen;
  // Sub-builder exact counts: a silent extra box must fail here.
  const auto frame=buildMarketStallFrame(-2.5f,-2.45f,kKitMarketYellow);
- check(frame.parts.size()==6 && tris(frame)==72);
+ check(frame.parts.size()==6 && tris(frame)==146); // Stage F: turned posts, arched sign
  const auto crates=buildMarketProduceCrates(-6.6f,2.5f,false);
- check(crates.parts.size()==5 && tris(crates)==60);
+ check(crates.parts.size()==5 && tris(crates)==84); // Stage F: sculpted vegetable tops
  const auto hotCrates=buildMarketProduceCrates(7.f,1.5f,true);
- check(hotCrates.parts.size()==4 && tris(hotCrates)==60);
+ check(hotCrates.parts.size()==4 && tris(hotCrates)==96); // Stage F: lathe pot
  const auto wisps=buildMarketSteamWisps(7.f,1.05f,1.5f);
- check(wisps.parts.size()==3 && tris(wisps)==36);
+ check(wisps.parts.size()==3 && tris(wisps)==72); // Stage F: ellipsoid wisps
  const auto board=buildMarketMenuBoard(6.9f,-2.5f);
- check(board.parts.size()==7 && tris(board)==84);
+ check(board.parts.size()==7 && tris(board)==90); // Stage F: arched board
  const auto lantern=buildMarketHangingLantern(-6.6f,2.5f);
- check(lantern.parts.size()==3 && tris(lantern)==36);
+ check(lantern.parts.size()==4 && tris(lantern)==96); // Stage F: showcase lantern
  const auto dressing=buildMarketCounterDressing();
- check(dressing.parts.size()==19 && tris(dressing)==228);
+ check(dressing.parts.size()==19 && tris(dressing)==382); // Stage F
  // Combined model: budget, parts, non-empty.
  const auto m=buildMarketInteriorModel();
  check(!m.parts.empty());
- check(m.parts.size()==37 && m.parts.size()<=kMarketInteriorMaxParts);
- check(tris(m)==456 && tris(m)<=static_cast<int>(kMarketInteriorBudget));
+ check(m.parts.size()==39 && m.parts.size()<=kMarketInteriorMaxParts); // Stage F
+ check(tris(m)==826 && tris(m)<=static_cast<int>(kMarketInteriorBudget)); // Stage F
  // Every part mesh valid, colours and material params in range,
  // texture slot flat (-1) or one of the 8 atlas tiles.
  for(const auto& p:m.parts) {

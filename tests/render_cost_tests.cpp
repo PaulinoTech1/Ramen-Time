@@ -336,7 +336,7 @@ int main() {
  {
   std::array<float,kMarketHallTiles.size()> dry{}; dry.fill(0);
   const auto hall=buildMarketHallModel(0,dry);
-  require(modelTriangleCount(hall)==684,"the dry market hall is 684 triangles");
+  require(modelTriangleCount(hall)==1174,"the dry market hall is 1174 triangles (Stage F sculpted stall cores)");
   require(modelTriangleCount(hall)<=2500,"the market hall is inside its 2500-triangle budget");
   Restaurant r;
   const auto counter=buildCounterModel(r,15);
@@ -345,7 +345,7 @@ int main() {
   // drawDistrict makes 28 box() calls (audit 01, section 2); two detail
   // slots hold at most 8 props each. All are one box, 12 triangles.
   const std::size_t districtBoxes=(28+16)*12;
-  require(modelTriangleCount(hall)+modelTriangleCount(counter)+districtBoxes==1752,"the current district composition is 1752 triangles");
+  require(modelTriangleCount(hall)+modelTriangleCount(counter)+districtBoxes==2242,"the current district composition is 2242 triangles (Stage F)");
   require(modelTriangleCount(buildAreaKitModel(AreaId::Market))<=3300,"the kit Market composition is inside its 3300-triangle budget");
  }
  // --- Flat-path preservation: existing geometry does not opt into textures ---
