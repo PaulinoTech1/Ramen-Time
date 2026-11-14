@@ -10,7 +10,8 @@ struct CampaignProgress {
  int victories{},defeats{}; bool openingVictory{}; bool genoGreeted{}; // Chef Geno's post-defeat greeting has fired (once)
  int revision{}; void changed() { revision=(revision+1)%1000000; }
  bool shopOpen{}; std::array<int,12> cursor{},notice{}; std::array<bool,12> confirmHeld{},navHeld{};
- void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
+ bool retryArmed{}; // Feel Alive A28: the post-fight retry is armed by a first Confirm edge and fired by a second. Transient, never saved: leaving the post-fight screen (counter, exploration, a new run) disarms via requireRelease.
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); retryArmed=false; }
  void close() { shopOpen=false; requireRelease(); }
  void beginRun(RunKind next) { kind=next; result=RunResult::Active; close(); changed(); }
  bool observe(const Arena& a,unsigned presence) {
@@ -78,7 +79,7 @@ inline std::string progressText(const CampaignProgress& p,const Restaurant& meal
  if(!p.shopOpen) {
   if(p.result==RunResult::Victory) text+=p.openingVictory&&p.kind==RunKind::Opening?"SECRET OPENING VICTORY | You won. Your victory is saved.\n":"VICTORY RECORDED | The chicken leaves.\n";
   else if(p.result==RunResult::Defeat) text+="DEFEAT RECORDED | Progress is kept. Eat and equip soy before a rematch.\n";
-  if(p.result!=RunResult::Active) text+="Cross: retry | Square: ramen counter | L2: explore\n";
+  if(p.result!=RunResult::Active) text+=p.retryArmed?"Cross: retry the fight (press again to confirm) | Square: ramen counter | L2: explore\n":"Cross: retry | Square: ramen counter | L2: explore\n";
  }
  return text;
 }

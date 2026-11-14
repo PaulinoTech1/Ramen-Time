@@ -2151,7 +2151,8 @@ struct Session {
   }
   ambientTextTicks=1200;
  }
- bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
+ bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; progress.retryArmed=false; // A28: leaving the post-fight screen disarms the retry
+  if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; refreshGateGuards(); return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
  bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&4095u); if(opened) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } return opened; }
@@ -2169,7 +2170,8 @@ struct Session {
   const bool inBossEncounter=regional.has_value() || !encounterEnded();
   return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
  }
- bool openCounter() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
+ bool openCounter() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; // A28: leaving the post-fight screen disarms the retry
+  if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
   // Tasting: each counter visit, every player tastes one new ingredient
   // (in catalog order) they do not own yet. After eight visits the tasting
   // set is complete; the counter is where tasting happens.
@@ -2413,7 +2415,7 @@ struct Session {
   // every-Leave re-fire is a defect). The exploring-branch guard below
   // shares this owed predicate; the defeat-transition call in the step
   // tail keeps firing on each loss, as pinned by geno_tests.
-  if(!progress.openingVictory && progress.result==RunResult::Defeat && !world.exploring && !meal.counterOpen && !regional.has_value()) { world.enter(presence); if(!progress.genoGreeted) openingDefeatGuidance(); return; }
+  if(!progress.openingVictory && progress.result==RunResult::Defeat && !world.exploring && !meal.counterOpen && !regional.has_value()) { progress.retryArmed=false; world.enter(presence); if(!progress.genoGreeted) openingDefeatGuidance(); return; }
   if(progress.shopOpen) { progress.stepShop(in,presence,meal); if(!progress.shopOpen) meal.requireRelease(); return; }
   if(builder.open) { if(builder.step(in,presence,levels,loadouts)) progress.changed(); if(!builder.open) { applyBuilds(); meal.requireRelease(); } return; }
   if(challenge.open) {
@@ -3227,9 +3229,17 @@ struct Session {
    return;
   }
   if(encounterEnded()) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].collect && !in[i].cancel) { openCounter(); return; }
+  // Feel Alive A28: the post-fight retry is a two-press confirm step
+  // (the A2 pause-menu restart pattern), not a first-edge restart.
+  // Any player's stray Confirm used to restart the fight for the
+  // whole party. The first edge arms (the prompt in progressText
+  // changes to "press again to confirm"); a second edge, after
+  // release, starts the fight. Any player may confirm: the arm is
+  // party-visible, so no ownership and no disconnect strand. Leaving
+  // the screen disarms (requireRelease, openCounter, beginExploration).
   if(encounterEnded() && progress.result!=RunResult::Active) {
    for(unsigned i=0;i<12;i++) { bool down=(presence&(1u<<i)) && in[i].connected && !in[i].cancel && in[i].interact; bool edge=down&&!progress.confirmHeld[i]; progress.confirmHeld[i]=down;
-    if(edge) { startHungryFight(presence); return; }
+    if(edge) { if(!progress.retryArmed) { progress.retryArmed=true; return; } startHungryFight(presence); return; }
    }
   }
   if(progress.result==RunResult::Defeat) return; // Joining cannot silently resume a resolved encounter.
