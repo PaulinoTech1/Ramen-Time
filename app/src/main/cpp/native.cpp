@@ -392,12 +392,14 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
   drawPlayer(i,actor,0,false); // opening entrance: no fight, no health bar
  }
  if(progress>.33f) {
+  // Anime Worcester Stage C: the entrance draws the same sculpted
+  // Phase 1 model as the fight (no second chicken, no health bar).
+  // The descent height drives the flap exactly like the fight
+  // model's airborne flap, phased by the entrance ticks.
   const float d=std::min(1.f,(progress-.33f)/.34f),h=5.5f*(1-d)*(1-d);
-  constexpr float x=0,z=-2;
-  box(x,1+h,z,.72f,.8f,.65f,.85f,.56f,.12f); box(x,2+h,z+.2f,.37f,.45f,.37f,1,.78f,.23f); box(x,1.9f+h,z+.75f,.2f,.13f,.3f,1,.32f,.1f);
-  box(x-.24f,2.18f+h,z+.57f,.065f,.075f,.06f,.03f,.03f,.03f); box(x+.24f,2.18f+h,z+.57f,.065f,.075f,.06f,.03f,.03f,.03f); box(x,2.55f+h,z+.2f,.1f,.16f,.23f,.8f,.1f,.07f);
-  const float flap=std::sin(progress*60)*.4f*(1-d);
-  box(x-1.25f,1.2f+h+flap,z,.3f,.1f,.4f,.95f,.68f,.2f); box(x+1.25f,1.2f+h+flap,z,.3f,.1f,.4f,.95f,.68f,.2f);
+  ramen::GoldenChicken visual; visual.phase=1; visual.x=0; visual.z=-2; visual.height=h;
+  visual.directionX=0; visual.directionZ=1; visual.state=ramen::BossState::Flight;
+  drawModel(ramen::buildChickenModel(visual,600,o.entranceTicks,0.f,false));
  }
  if(progress>.66f) { drawEggScatter((progress-.66f)/.34f); drawEggPiles((progress-.66f)/.34f); }
 }
@@ -1116,7 +1118,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   prevDrawnTick=nowTick;
   float hitFlash=0.f;
   if(haveHit && nowTick>=hitTick && nowTick-hitTick<10) hitFlash=1.f-static_cast<float>(nowTick-hitTick)/10.f;
-  drawModel(ramen::buildChickenModel(boss,arena.targetHealth,arena.ticks,hitFlash)); // M8: the chicken model (spherical body/head, cone crest, wings, flames, stars, wind-up)
+  drawModel(ramen::buildChickenModel(boss,arena.targetHealth,arena.ticks,hitFlash)); // The Golden Chicken model (sculpted Phase 1 from Stage C, legacy
+// phases 2/3, flames, stars, wind-up, hit-flash).
   const float x=boss.x,z=boss.z,h=boss.height;
   if(h>.05f) { ring(x,z,.9f,.07f,.07f,.08f); box(x,.06f,z,.55f,.02f,.4f,.1f,.1f,.11f); }
  } else if(boss.ordinary) { // white ordinary chicken walks away after Poltriumph

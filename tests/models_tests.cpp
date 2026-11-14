@@ -96,9 +96,14 @@ int main() {
   // old 15 (body, head, beak, 2 eyes, crest, tail, 4 wings, collar,
   // 2 cheeks, health), so phase 1 is 17 parts.
   require(m.parts.size()==17,"a phase-1 chicken model has 17 parts");
-  require(m.parts[0].mesh.vertices.size()==8*12*6,"the chicken body is a sphere");
-  require(m.parts[1].mesh.vertices.size()==6*8*6,"the chicken head is a sphere");
-  require(m.parts[5].mesh.vertices.size()==8*6,"the crest is a cone");
+  // Anime Worcester Stage C: the phase-1 body is a shaped lathe
+  // (6 bands x 10 segments + 2 cap fans) plus a breast ellipsoid
+  // (5x6), the head is a shaped lathe (5 bands x 8 + 2 caps), and
+  // the crest is three swept plumes (3 x (2 quad bands + pole fan
+  // + base cap) at 5 segments). Part roles and indices unchanged.
+  require(m.parts[0].mesh.vertices.size()==(6*10*6+2*10*3)+(5*6*6),"the sculpted phase-1 body is a lathe plus a breast mass");
+  require(m.parts[1].mesh.vertices.size()==(5*8*6+2*8*3),"the sculpted phase-1 head is a shaped lathe");
+  require(m.parts[5].mesh.vertices.size()==3*(2*5*6+5*3+5*3),"the sculpted phase-1 crest is three swept plumes");
   // Phoenix flames appear only in phase 2 (6 extra parts).
   // Model transformation milestone (2026-11-12): 17 base parts + 6 flames.
   require(buildChickenModel(chicken(2),600,0).parts.size()==23,"a Phoenix model adds 6 flame parts");
@@ -149,11 +154,16 @@ int main() {
   const auto b1=meshBounds(p1.parts[0].mesh), b2=meshBounds(p2.parts[6].mesh), b3=meshBounds(p3.parts[0].mesh);
   require(!near(b1.maxX-b1.minX,b2.maxX-b2.minX,0.01f),"phase 2 has a leaner body than phase 1");
   require(b3.maxX-b3.minX>b1.maxX-b1.minX,"phase 3 has a bulkier body than phase 1");
-  require(p1.parts[5].mesh.vertices.size()==8*6,"the phase-1 crest stays one cone");
+  require(p1.parts[5].mesh.vertices.size()==3*(2*5*6+5*3+5*3),"the phase-1 crest is three swept plumes (Stage C)");
   require(p2.parts[11].mesh.vertices.size()==3*8*6,"the phase-2 crest is three merged cones");
   require(p3.parts[5].mesh.vertices.size()==2*8*6,"the phase-3 crest is two merged cones");
-  require(p2.parts[12].mesh.vertices.size()>p1.parts[6].mesh.vertices.size(),"the phase-2 tail plume has more geometry than the phase-1 bar");
-  require(p3.parts[6].mesh.vertices.size()>p1.parts[6].mesh.vertices.size(),"the phase-3 tail fan has more geometry than the phase-1 bar");
+  // Anime Worcester Stage C: the phase-1 tail is a four-feather fan
+  // (4 x (2 quad bands + pole fan + base cap) at 5 segments), no
+  // longer the bar the old comparison pins assumed. Phases 2 and 3
+  // keep their legacy tails exactly; all three tails differ.
+  require(p1.parts[6].mesh.vertices.size()==4*(2*5*6+5*3+5*3),"the phase-1 tail is a four-feather fan");
+  require(p2.parts[12].mesh.vertices.size()==3*36,"the phase-2 tail plume is unchanged");
+  require(p3.parts[6].mesh.vertices.size()==3*36,"the phase-3 tail fan is unchanged");
   // Facing: the beak points along the boss direction. The fixture sits at
   // (0,-2), so +x facing puts the beak at x>0 and +z facing at z>-2.
   auto east=chicken(1); east.directionX=1; east.directionZ=0;

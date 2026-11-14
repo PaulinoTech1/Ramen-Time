@@ -185,6 +185,16 @@ inline Mesh pivotRotateZ(const Mesh& m,float px,float py,float angle) {
  for(auto& v:out.vertices) { v.x+=px; v.y+=py; }
  return out;
 }
+// A feather vane: a tapered, pointed-oval flat form, base at y=0,
+// tip at y=len, width along x, thin in z. A lathe with an elliptical
+// cross-section, so the vane has a rounded shaft end and a pointed
+// tip. Callers rotate it into wing fans and tail plumes (Stage C
+// Golden Phase 1; Stage F regional bosses reuse it). A 4-point
+// profile at 5 segments is 90 vertices plus the base cap.
+inline Mesh featherMesh(float len,float wid,float thick,int segments=5) {
+ const float hw=wid/2;
+ return latheMesh({{0.f,0.04f},{len*0.18f,hw},{len*0.55f,hw},{len,0.f}},segments,1.f,thick/wid);
+}
 // --- Figure vocabulary (style guide sections 2-3, 6) ---
 // All figure builders work in LOCAL space: the figure stands at the
 // origin, front +z, base y=0, total height about 1.6 (the existing
