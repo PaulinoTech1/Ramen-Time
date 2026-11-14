@@ -17,7 +17,7 @@ enum class OpeningStage { Dialogue, Entrance, Fight, OutsideMarket, InsideMarket
 inline constexpr bool ajitamaEnforcement(int perBowl) { return perBowl>=4; }
 struct OpeningLine { const char* speaker; const char* text; int ajitama; int choices; };
 inline constexpr int kOpeningMinLineTicks=20;   // a held or mashed button cannot fly through the order
-inline constexpr int kOpeningEntranceTicks=240; // 4 s cinematic at 60 Hz; input cannot skip it
+inline constexpr int kOpeningEntranceTicks=240; // 4 s cinematic at 60 Hz; a fresh Confirm press skips it (A24)
 inline constexpr int kOpeningLineCount=9;
 inline constexpr int kOpeningFirstChoiceLine=2,kOpeningSecondChoiceLine=5;
 inline constexpr std::array<OpeningLine,kOpeningLineCount> kOpeningScript{{
@@ -114,7 +114,22 @@ struct MarketOpening {
   if(arrivalActive()) {stepArrival(in,presence);return false;}
   if(stage==OpeningStage::Fight) return false;
   if(walking()) { stepWalking(in,presence); return false; }
-  if(stage==OpeningStage::Entrance) { if(++entranceTicks>=kOpeningEntranceTicks) { entranceTicks=kOpeningEntranceTicks; stage=OpeningStage::Fight; return true; } return false; }
+  if(stage==OpeningStage::Entrance) {
+   // A24: a fresh Confirm press skips the entrance, like the touch
+   // SKIP ARRIVAL button (same skipEntrance()). The shared confirmHeld
+   // array requires a release first, so the press that advanced the
+   // last dialogue line cannot bleed through and skip the cinematic.
+   bool skip=false;
+   for(unsigned i=0;i<12;i++) {
+    const bool active=(presence&(1u<<i))!=0 && in[i].connected;
+    const bool pressed=active && !in[i].cancel && (in[i].interact || in[i].fire);
+    if(pressed && !confirmHeld[i]) skip=true;
+    confirmHeld[i]=pressed;
+   }
+   if(skip) skipEntrance();
+   if(++entranceTicks>=kOpeningEntranceTicks) { entranceTicks=kOpeningEntranceTicks; stage=OpeningStage::Fight; return true; }
+   return false;
+  }
   if(lineTicks<100000) ++lineTicks;
   bool confirm=false; int nav=0;
   for(unsigned i=0;i<12;i++) {

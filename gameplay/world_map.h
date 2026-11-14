@@ -38,6 +38,9 @@ inline bool toggleMap(MapState& m,int player) {
  if(m.open) return closeMap(m,player);
  return openMap(m,player);
 }
+// A19: forced close (the owner disconnected, or a fight started). The
+// destination survives, like closeMap, so reopening resumes it.
+inline void forceCloseMap(MapState& m) { m.open=false; m.owner=-1; }
 // The map graph: the outdoor chain plus the cross-streets (Historical
 // Worcester M8: Main Street between Kelley Square and the Common, Green
 // Street and Franklin Street between Southbridge Street and Portland
@@ -233,6 +236,11 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    for(std::size_t i=0;i<route.path.size();i++) { if(i>0) out+=" -> "; out+=kAreas[static_cast<std::size_t>(route.path[i])].name; }
    out+=std::string(" | walk ") + std::to_string(static_cast<int>(std::round(route.walkSeconds))) + "s | scooter " + std::to_string(static_cast<int>(std::round(route.scooterSeconds))) + "s\n";
   }
+  // A19: an empty route is explained, not silent. An unvisited
+  // destination is never named (the map shows "???" for it); a visited
+  // but unreachable one is named, since the map already shows its name.
+  else if((world.visited&(1u<<static_cast<unsigned>(destination)))==0) out+="No route: that district is unvisited.\n";
+  else out+="No route to "+std::string(kAreas[static_cast<std::size_t>(destination)].name)+".\n";
  }
  return out;
 }

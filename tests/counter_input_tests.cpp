@@ -223,6 +223,27 @@ int main() {
   check(f.festival.open() && !f.beginExploration(1u) && f.festival.open() && f.meal.counterOpen && !f.world.exploring);
   check(f.exploreRefusalReason()=="Close the festival first.");
  }
+ // A15: counterRefusalReason mirrors openCounter's guards, in guard
+ // order; the first failing guard names the reason, and an allowed
+ // counter reports empty. Each pin also checks openCounter agrees.
+ {
+  Session s; rt008Counter(s); s.progress.shopOpen=true;
+  check(s.counterRefusalReason()=="Close the soy shop first." && !s.openCounter());
+  Session b; rt008Counter(b); b.builder.open=true;
+  check(b.counterRefusalReason()=="Close the Bowl Builder first." && !b.openCounter());
+  Session f; rt008Counter(f); f.fortune.campaign=true; f.fortune.page=1;
+  check(f.fortuneBlocking() && f.counterRefusalReason()=="Finish the fortune encounter first." && !f.openCounter());
+  Session c; rt008Counter(c); check(c.chats.open(0,0));
+  check(c.counterRefusalReason()=="Close the chat first." && !c.openCounter());
+  Session g; // fresh session: the opening is not done, so the counter is not allowed
+  check(g.counterRefusalReason()=="Finish the fight first." && !g.openCounter());
+  Session m; rt008Counter(m); m.world.exploring=true; m.world.area=AreaId::Canal;
+  check(m.counterAllowed() && m.counterRefusalReason()=="Return to the Market first." && !m.openCounter());
+  Session o; rt008Counter(o); o.progress.shopOpen=true; o.builder.open=true; // first guard wins
+  check(o.counterRefusalReason()=="Close the soy shop first.");
+  Session a; rt008Counter(a); a.meal.counterOpen=false;
+  check(a.counterRefusalReason().empty() && a.openCounter() && a.meal.counterOpen);
+ }
  // T5 (H2 touch residue): openCat() is refused while the festival is open.
  {
   Session s; rt008Counter(s); s.story.stage=1; // the stray has arrived (catPresent)

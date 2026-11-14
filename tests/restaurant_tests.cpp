@@ -94,7 +94,7 @@ int main() {
   r.reward(15); require(r.diners[2].tickets==8,"reward only once per fight");
   for(int i=0;i<1000000;i++) { r.beginFight(); r.reward(4095); } for(const auto& d:r.diners) require(d.tickets==ramen::kMaxTickets,"tickets capped at 99");
  }
- { // Opening still forced and unskippable; the counter cannot be opened during it; its fight is the unmodified standard fight.
+ { // Opening still forced (the order cannot be skipped; A24 lets only the entrance cinematic skip, on a fresh Confirm); the counter cannot be opened during it; its fight is the unmodified standard fight.
   ramen::Session s; s.meal.diners[0].fullness=0; s.meal.diners[1].fullness=100; // hunger must not touch the opening fight
   require(!s.openCounter() && !s.meal.counterOpen,"no counter on fresh session");
   Inputs mash{}; for(auto& i:mash) { i.connected=true; i.collect=true; i.dodge=true; i.cancel=false; }
@@ -207,5 +207,5 @@ int main() {
   require(opens>0 && orders>0 && eats>0,"fuzz exercised the loop");
   std::cout<<"Restaurant fuzz: counter opened "<<opens<<"x, fights restarted "<<fights<<"x, orders "<<orders<<", meals "<<eats<<"\n";
  }
- std::cout<<"Restaurant loop: "<<checks<<" checks; fictional menu, tray inventory/tickets, eating rules, hunger tiers/decay/fight effects, capped rewards, opening still forced/unskippable and starts the standard fight, counter only after the fight, RTMEAL 4 save validation, 200000-tick session fuzz PASS\n";
+ std::cout<<"Restaurant loop: "<<checks<<" checks; fictional menu, tray inventory/tickets, eating rules, hunger tiers/decay/fight effects, capped rewards, opening still forced and starts the standard fight, counter only after the fight, RTMEAL 4 save validation, 200000-tick session fuzz PASS\n";
 }

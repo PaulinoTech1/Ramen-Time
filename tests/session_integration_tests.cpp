@@ -1867,5 +1867,35 @@ int main() {
    require(s.progress.result==RunResult::Active,"one idle tick does not end the fresh fight");
   }
  }
+ // --- A19: the map closes when its owner disconnects or a fight starts; it cannot open mid-fight ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,15);
+  require(openMap(s.map,1) && s.map.open,"player 2 opens the map");
+  s.step(idle(),15);
+  require(s.map.open && s.map.owner==1,"the map stays open while its owner is present");
+  s.step(idle(),13); // player 2 leaves the roster (bit 1 cleared)
+  require(!s.map.open && s.map.owner==-1,"the map closes when its owner disconnects");
+  require(openMap(s.map,0),"player 1 opens the map");
+  s.map.owner=-1; // corrupt state: open with no owner (no one could close it via toggleMap)
+  s.step(idle(),15);
+  require(!s.map.open,"an ownerless open map closes too");
+ }
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,15);
+  require(!s.mapBlocked(),"the map is not blocked while exploring between fights");
+  require(openMap(s.map,0),"the map opens between fights");
+  require(s.startRegionalFight(BossId::KettleWarden,15) && s.regional.has_value(),"the Kettle fight starts");
+  require(!s.map.open && s.mapBlocked(),"a fight starting closes the map, and the map is blocked during it");
+  s.regional.reset();
+  require(!s.mapBlocked(),"the map is unblocked once no fight is running");
+  require(openMap(s.map,0),"the map opens again after the fight");
+  defeat(s,BossId::CensusHen);
+  require(!s.startRegionalFight(BossId::CensusHen,15),"a defeated boss refuses the fight");
+  require(s.map.open,"a refused fight start leaves the map open");
+  s.startHungryFight(15);
+  require(!s.map.open,"restarting the opening fight closes the map too");
+  HEAP_SESSION(fresh);
+  require(fresh.mapBlocked(),"the map is blocked while the opening fight is live");
+ }
  std::cout<<"session_integration checks="<<checks<<" PASS\n"; return 0;
 }

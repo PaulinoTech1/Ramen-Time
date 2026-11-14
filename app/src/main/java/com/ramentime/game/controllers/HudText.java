@@ -16,7 +16,27 @@ final class HudText {
   return first.replace(" - Phase ","  ·  Phase ").replace(" | ","  ·  ");
  }
  static boolean partyLine(String line) { return line.matches("P(1[0-2]|[1-9]) .*\\| HP .*\\| Eggs .*"); }
- static String readable(String line) {
+ // Default control labels (the DEFAULT_KEYS bindings): the one-argument
+ // readable() renders exactly as before. Callers with live bindings
+ // pass an action->label function (GameActivity's buttonLabel over the
+ // global profile) so remapped controls read correctly (A18).
+ static String defaultLabel(String action) {
+  switch(action) {
+   case "Confirm": return "X";
+   case "Dodge": return "Circle";
+   case "Collect": return "Square";
+   case "Soy sauce": return "Triangle";
+   case "Throw": return "R1";
+   case "Guard": return "L1";
+   case "Explore": return "L2";
+   case "Pause": return "Start";
+   case "Map": return "Button 1";
+   case "Charge": return "R2";
+   default: return action;
+  }
+ }
+ static String readable(String line) { return readable(line,HudText::defaultLabel); }
+ static String readable(String line,java.util.function.Function<String,String> labels) {
   if(line.startsWith("STEAM LANTERN RAMEN COUNTER")) return "Steam Lantern Ramen\nPay with noodle tickets.";
   if(line.startsWith("COUNTER COOK: ")) return "Cook\n“"+line.substring("COUNTER COOK: ".length())+"”\n";
   if(line.startsWith("MENU: ")) {
@@ -28,7 +48,15 @@ final class HudText {
    }
    return menu.toString().trim();
   }
-  return line.replace("Cross/R1","Press X / R1").replace("Cross to","Press X to").replace("Cross:","Press X:").replace("Cross or","Press X or").replaceAll(" #[0-9A-Fa-f]{6}","")
+  // A18: button names render through the live bindings. Every
+  // replacement is phrase-scoped: a bare "Square" would rename Kelley
+  // Square, a bare "Cross" would rewrite "Cross-streets", and a bare
+  // "Circle" would rewrite the Kelley flavor line. "Circle:" is safe
+  // (colon-anchored, control contexts only); the Square phrases are
+  // the exact authored control phrases. At default bindings every
+  // replacement is a no-op except the pre-existing Cross rewrites.
+  String confirm=labels.apply("Confirm"),dodge=labels.apply("Dodge"),collect=labels.apply("Collect"),soy=labels.apply("Soy sauce"),throwBtn=labels.apply("Throw"),explore=labels.apply("Explore");
+  return line.replace("Cross/R1","Press "+confirm+" / "+throwBtn).replace("Cross to","Press "+confirm+" to").replace("Cross:","Press "+confirm+":").replace("Cross or","Press "+confirm+" or").replace("Circle:",dodge+":").replace("Square picks",collect+" picks").replace("Square or CANAL MOMENT",collect+" or CANAL MOMENT").replace("Square (or RAMEN COUNTER again):",collect+" (or RAMEN COUNTER again):").replace("Square / RAMEN COUNTER:",collect+" / RAMEN COUNTER:").replace("Square still observes",collect+" still observes").replace("Square: ramen counter",collect+": ramen counter").replace("Press X to","Press "+confirm+" to").replace("Triangle (Soy sauce binding)",soy+" (Soy sauce binding)").replace("L2: explore",explore+": explore").replaceAll(" #[0-9A-Fa-f]{6}","")
    .replaceAll("\\[(SHOUT|EXCITED|WHISPER|LAUGH|THOUGHTFUL|NEUTRAL)\\] ?","")
    .replace(" | ","  ·  ").replaceAll("^> ?","› ");
  }

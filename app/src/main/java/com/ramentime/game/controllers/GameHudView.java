@@ -24,6 +24,12 @@ final class GameHudView extends LinearLayout {
  private final LinearLayout party;
  private final Button pauseControl;
  private CharSequence source="";
+ // A18: the action->label function GameActivity supplies (buttonLabel
+ // over the global profile). Null until set: lines then render with
+ // the default labels, exactly as before.
+ private java.util.function.Function<String,String> labelFn;
+ void controlLabels(java.util.function.Function<String,String> labels) { labelFn=labels; }
+ private String render(String line) { return labelFn==null?HudText.readable(line):HudText.readable(line,labelFn); }
  private final TextView damageLabel;
  private long damageUntil;
  void damage(int mask,boolean reducedMotion) {
@@ -97,14 +103,14 @@ final class GameHudView extends LinearLayout {
     TextView player=label(12,CREAM); player.setPadding(dp(8),dp(crowded?3:5),dp(8),dp(crowded?3:5)); player.setBackgroundColor(0xff2c303a);
     Matcher stats=Pattern.compile("^(P(1[0-2]|[1-9]) .*?) \\| HP (\\d+) \\| Eggs (\\d+)(.*)$").matcher(line);
     if(stats.matches()) {
-     player.setText(stats.group(1)+(combat||crowded?"   ·   ":"\n")+stats.group(3)+" HP   ·   "+stats.group(4)+" eggs"+HudText.readable(stats.group(5)));
+     player.setText(stats.group(1)+(combat||crowded?"   ·   ":"\n")+stats.group(3)+" HP   ·   "+stats.group(4)+" eggs"+render(stats.group(5)));
      player.setTextSize((combat||crowded?11:12)*textScale);
      if(Integer.parseInt(stats.group(3))==0) player.setTextColor(0xffff9b88);
-    } else player.setText(HudText.readable(line));
+    } else player.setText(render(line));
     LayoutParams slot=new LayoutParams(-1,-2); slot.topMargin=dp(crowded?2:3); party.addView(player,slot);
    } else {
     if(content.length()>0) content.append('\n');
-    content.append(HudText.readable(line));
+    content.append(render(line));
    }
   }
   SpannableStringBuilder styled=new SpannableStringBuilder(content.toString().trim());

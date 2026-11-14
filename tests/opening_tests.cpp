@@ -50,14 +50,22 @@ int main() {
   combinations++;
  }
  require(combinations==24,"all option paths covered");
- { // Chicken entrance follows only the locked order, is fixed-length and cannot be skipped.
+ { // Chicken entrance follows only the locked order and is
+  // fixed-length unless skipped: idle input runs the full 240 ticks,
+  // a fresh Confirm press skips it (A24, controller parity with the
+  // touch SKIP ARRIVAL button, same skipEntrance()).
   MarketOpening o; for(int i=0;i<ramen::kOpeningLineCount;i++) confirm(o,i%4);
   require(o.stage==OpeningStage::Entrance && o.entranceTicks==1,"entrance triggers after order (one release tick elapsed)"); const int already=o.entranceTicks;
-  Inputs mash{}; for(auto& i:mash) { i.connected=true; i.interact=true; i.fire=true; i.collect=true; i.dodge=true; }
+  Inputs calm{}; for(auto& i:calm) i.connected=true;
   int starts=0;
-  for(int t=1;t<=ramen::kOpeningEntranceTicks+500;t++) { if(o.step(mash,15)) { starts++; require(t==ramen::kOpeningEntranceTicks-already,"fight starts exactly at entrance end"); }
+  for(int t=1;t<=ramen::kOpeningEntranceTicks+500;t++) { if(o.step(calm,15)) { starts++; require(t==ramen::kOpeningEntranceTicks-already,"idle fight starts exactly at entrance end"); }
    if(t==100) require(ramen::openingText(o).find("GOLDEN CHICKEN")!=std::string::npos,"chicken arrives in text"); }
-  require(starts==1 && o.fightReady() && ramen::openingText(o).empty(),"fight begins exactly once");
+  require(starts==1 && o.fightReady() && ramen::openingText(o).empty(),"idle fight begins exactly once");
+  MarketOpening m; for(int i=0;i<ramen::kOpeningLineCount;i++) confirm(m,i%4);
+  Inputs mash{}; for(auto& i:mash) { i.connected=true; i.interact=true; i.fire=true; i.collect=true; i.dodge=true; }
+  int skipped=0;
+  for(int t=1;t<=ramen::kOpeningEntranceTicks+500;t++) if(m.step(mash,15)) { skipped++; require(t==1,"a fresh press skips the entrance on the first tick"); }
+  require(skipped==1 && m.fightReady(),"the skipped fight begins exactly once");
  }
  { // Random four-player mashing never reaches the chicken without four ajitama; state always valid and checkpointable.
   std::uint32_t seed=12345; auto next=[&seed]() { seed=seed*1664525u+1013904223u; return seed>>8; };
@@ -114,5 +122,5 @@ int main() {
   require(arena.poltriumphDefeated && arena.boss.ordinary && arena.targetHealth==0 && arena.boss.state==ramen::BossState::Defeated,"opening fight is winnable through all three phases");
   std::cout<<"Opening fight: Phoenix at tick "<<phaseTick[2]<<", Poltriumph at tick "<<phaseTick[3]<<", white chicken at tick "<<arena.defeatTick<<"\n";
  }
- std::cout<<"Market opening: "<<checks<<" checks; Worcester Public Market start, absent/disconnected/cancel rejection, held/early press guard, 24 choice paths all force four ajitama, unskippable entrance hands off once, 200000-tick four-player fuzz, RTOPEN checkpoint roundtrip/corruption/inconsistency rejection, three-phase fight damageable and winnable PASS\n";
+ std::cout<<"Market opening: "<<checks<<" checks; Worcester Public Market start, absent/disconnected/cancel rejection, held/early press guard, 24 choice paths all force four ajitama, entrance hands off once (fixed-length idle, skippable on a fresh press), 200000-tick four-player fuzz, RTOPEN checkpoint roundtrip/corruption/inconsistency rejection, three-phase fight damageable and winnable PASS\n";
 }

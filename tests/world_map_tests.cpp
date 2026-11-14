@@ -123,5 +123,26 @@ int main() {
   require(routed.find("walk 11s")!=std::string::npos,"the route shows the walking time (26 units / 2.4 = 11s)");
   require(routed.find("scooter 5s")!=std::string::npos,"the route shows the scooter time (26 units / 4.8 = 5s)");
  }
+ // --- A19: a forced close keeps the destination; an empty route is explained, not silent ---
+ {
+  MapState m; require(openMap(m,1) && m.open && m.owner==1,"player 2 opens the map");
+  m.destination=AreaId::Canal;
+  forceCloseMap(m);
+  require(!m.open && m.owner==-1,"a forced close closes the map and clears the owner");
+  require(m.destination==AreaId::Canal,"a forced close keeps the destination, like closeMap");
+  DistrictWorld w; w.enter(15); w.area=AreaId::Market; // visited: Market only
+  BossProgress bp;
+  const auto silent=mapText(w,bp,AreaId::Canal);
+  require(silent.find("Route to ")==std::string::npos,"no route line for an unvisited destination");
+  require(silent.find("No route: that district is unvisited.")!=std::string::npos,"an unvisited destination explains the missing route");
+  require(silent.find("Canal")==std::string::npos,"the explanation never names the unvisited district");
+  w.visited|=(1u<<static_cast<unsigned>(AreaId::NorwichStreet)); // visited but unreachable: the Common between is unvisited
+  const auto cut=mapText(w,bp,AreaId::NorwichStreet);
+  require(cut.find("Route to ")==std::string::npos,"no route line when the visited set is disconnected");
+  require(cut.find("No route to Norwich Street - Dead City filming location.")!=std::string::npos,"a visited but unreachable destination is named (the map already shows it)");
+  w.visited|=(1u<<static_cast<unsigned>(AreaId::Canal));
+  const auto routed=mapText(w,bp,AreaId::Canal);
+  require(routed.find("Route to ")!=std::string::npos && routed.find("No route")==std::string::npos,"a real route shows no explanation line");
+ }
  std::cout<<"world map tests: "<<checks<<" checks passed\n";
 }

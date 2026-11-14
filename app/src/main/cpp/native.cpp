@@ -1192,7 +1192,8 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 // World map (M12-M14): toggle (single owner), open state, text, destination.
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_knownPauseFeatures(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return static_cast<jint>(session.knownPauseFeatures()); }
-extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapToggle(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); if(!session.map.open && !(session.knownPauseFeatures()&(1u<<4))) return false; return ramen::toggleMap(session.map,static_cast<int>(player)); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapToggle(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); if(!session.map.open && (!(session.knownPauseFeatures()&(1u<<4)) || session.mapBlocked())) return false; return ramen::toggleMap(session.map,static_cast<int>(player)); }
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_mapOwner(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.map.owner; }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapOpen(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.map.open; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::mapText(session.world,session.bossProgress,session.mapDestinationEffective(),&session.historicalMap); } return env->NewStringUTF(text.c_str()); }
 // Day 3 G3: the objective area for Java's map cursor, so D-pad cycling
@@ -1335,6 +1336,10 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_exploreRefusalText(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.exploreRefusalReason(); }
+ return env->NewStringUTF(text.c_str());
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_counterRefusalText(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.counterRefusalReason(); }
  return env->NewStringUTF(text.c_str());
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_worldText(JNIEnv* env,jobject,jint presence) {

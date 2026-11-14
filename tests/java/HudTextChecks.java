@@ -20,6 +20,29 @@ public final class HudTextChecks {
   check(HudText.partyLine("P12 Lou | HP 40 | Eggs 3"),"party readout is recognized for slot 12");
   check(!HudText.partyLine("P0 June | HP 40 | Eggs 3"),"slot 0 is not a party readout");
   check(!HudText.partyLine("P13 X | HP 40 | Eggs 3"),"slot 13 is not a party readout");
+  // A18: button names render through the live bindings; at default
+  // bindings the output is unchanged; prose (place names, flavor
+  // lines) is never rewritten, even under a remap.
+  check(HudText.readable("Circle: leave.").equals("Circle: leave."),"default Dodge label is a no-op");
+  check(HudText.readable("Square picks them up.").equals("Square picks them up."),"default Collect label is a no-op");
+  check(HudText.readable("Press X to continue.").equals("Press X to continue."),"default Confirm label is a no-op");
+  java.util.Map<String,String> remap=java.util.Map.of("Confirm","R3","Dodge","L3","Collect","R2","Soy sauce","Start","Throw","L1","Explore","Select");
+  java.util.function.Function<String,String> labels=action->remap.getOrDefault(action,action);
+  check(HudText.readable("Left stick up/down: choose | Cross/R1: decide | Circle: leave.",labels).equals("Left stick up/down: choose  \u00b7  Press R3 / L1: decide  \u00b7  L3: leave."),"remapped confirm/throw/dodge render");
+  check(HudText.readable("Square picks them up. Fight!",labels).equals("R2 picks them up. Fight!"),"remapped Collect renders in the egg line");
+  check(HudText.readable("Press X to continue.",labels).equals("Press R3 to continue."),"remapped Confirm renders in the arrival footer");
+  check(HudText.readable("Triangle (Soy sauce binding) / EXPLORE DISTRICT: walk.",labels).equals("Start (Soy sauce binding) / EXPLORE DISTRICT: walk."),"remapped Soy renders");
+  check(HudText.readable("Cross: retry | Square: ramen counter | L2: explore",labels).equals("Press R3: retry  \u00b7  R2: ramen counter  \u00b7  Select: explore"),"remapped result footer renders");
+  check(HudText.readable("Dodge/Circle: mount or dismount your scooter.",labels).equals("Dodge/L3: mount or dismount your scooter."),"remapped Dodge renders after the action name");
+  check(HudText.readable("Confirm or Circle: back to the counter.",labels).equals("Confirm or L3: back to the counter."),"remapped Dodge renders in the choice line");
+  check(HudText.readable("Square still observes customer afterward.",labels).equals("R2 still observes customer afterward."),"remapped Collect renders in the cat footer");
+  check(HudText.readable("Square or CANAL MOMENT nearby: observe.",labels).equals("R2 or CANAL MOMENT nearby: observe."),"remapped Collect renders in the chat line");
+  check(HudText.readable("Kelley Square - the square, the circle, the negotiations",labels).equals("Kelley Square - the square, the circle, the negotiations"),"place and flavor wording is never rewritten");
+  check(HudText.readable("Cross-streets: Main Street joins Kelley Square to the Common.",labels).equals("Cross-streets: Main Street joins Kelley Square to the Common."),"cross-street wording is never rewritten");
+  check(HudText.readable("Washington Square, Worcester, Massachusetts",labels).equals("Washington Square, Worcester, Massachusetts"),"Washington Square is never rewritten");
+  check(HudText.readable("The Burnside Fountain stood in Central Square until 1969.",labels).equals("The Burnside Fountain stood in Central Square until 1969."),"Central Square is never rewritten");
+  check(HudText.readable("College of the Holy Cross",labels).equals("College of the Holy Cross"),"Holy Cross is never rewritten under a remap");
+  check(HudText.readable("Crossfire",labels).equals("Crossfire"),"a word starting with Cross is never rewritten");
   System.out.println("HUD text checks="+checks+" PASS");
  }
 }

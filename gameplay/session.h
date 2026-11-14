@@ -1008,6 +1008,7 @@ struct Session {
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
+  forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
   return true;
  }
  // Start the Kettle Warden fight from the Canal pressure house.
@@ -1032,6 +1033,7 @@ struct Session {
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
+  forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
   return true;
  }
  // Start the Susano Chicken fight from the hidden arena (Susano M11).
@@ -1057,6 +1059,7 @@ struct Session {
   bossProgress.susanoAttemptCount=std::min(100000,bossProgress.susanoAttemptCount+1);
   bossProgress.susanoDomainUsedThisAttempt=false;
   resetRegionalParticipationSeen();
+  forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
   return true;
  }
  // Record a Susano victory: defeat, the crownless bowl reward, best
@@ -1940,6 +1943,12 @@ struct Session {
  void beginChatRestore() { chats=NpcChats{}; chats.close(); }
  bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; const bool opened=chats.request(world,presence&4095u,winter.progress.stage>0,fortune.complete()); if(opened) applyChatMemory(); return opened; }
  bool encounterEnded() const { return fightOver(arena) || progress.result!=RunResult::Active; }
+ // A19: the map cannot open while a fight is running: drawMap takes
+ // precedence over fight rendering while the sim runs, so an open map
+ // would hide a live fight. The regional check covers boss fights (the
+ // opening arena is over during those); the encounter check covers the
+ // opening fight.
+ bool mapBlocked() const { return regional.has_value() || !encounterEnded(); }
  // Boss-fight gate (expansion Phase E): true only while a boss fight is
  // actually running, for the Java join-deferral gate. Exploration is
  // never a fight; a live regional encounter is always one; otherwise
@@ -2045,6 +2054,18 @@ struct Session {
   if(winter.modalActive()) return "Close the winter event first.";
   if(chats.active()) return "Close the chat first.";
   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return "A story moment is waiting at the counter.";
+  return "";
+ }
+ // A15: why openCounter() would refuse, mirroring exploreRefusalReason.
+ // The guard order matches openCounter(): the first failing guard names
+ // the reason. Empty when the counter would open.
+ std::string counterRefusalReason() const {
+  if(progress.shopOpen) return "Close the soy shop first.";
+  if(builder.open) return "Close the Bowl Builder first.";
+  if(fortuneBlocking()) return "Finish the fortune encounter first.";
+  if(chats.active()) return "Close the chat first.";
+  if(!counterAllowed()) return "Finish the fight first.";
+  if(world.exploring && world.area!=AreaId::Market) return "Return to the Market first.";
   return "";
  }
  // The defeat handoff is a story event, not a voluntary menu action.
@@ -2188,7 +2209,7 @@ struct Session {
   }
   if(quest==21 && option==2) startHungryFight(presence);
  }
- void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;if(fortuneBlocking() || genoScene.active) return; progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
+ void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;if(fortuneBlocking() || genoScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
  void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
  // Technocopia rewards: granted exactly once when the quest flags say they
@@ -2267,6 +2288,12 @@ struct Session {
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=4095u;
+  // A19: the map owner left the roster: close the map. Ownership is
+  // single-owner and closeMap requires the owner, so without this the
+  // map would stay open with no one able to close it. An ownerless open
+  // map (owner<0) closes too: it is stuck the same way, and the
+  // short-circuit keeps the shift defined.
+  if(map.open && (map.owner<0 || (presence&(1u<<static_cast<unsigned>(map.owner)))==0)) forceCloseMap(map);
   // Day 3 G9/G10: sticky first-time hint observations, read before any
   // early return: the map can be open in any branch (it is a HUD
   // overlay, never a pause), and a scooter can only be riding after a
