@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include "arena.h"
+#include "anime_kit.h"
 #include "bosses/golden_chicken.h"
 #include "mesh.h"
 #include "procedural_textures.h"
@@ -23,7 +24,7 @@ inline void playerColor(int i,float& r,float& g,float& b) {
  const int k=std::clamp(i,0,11);
  r=colors[k][0]; g=colors[k][1]; b=colors[k][2];
 }
-inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth) {
+inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHealth) {
  Model m;
  float r,g,b; playerColor(i,r,g,b);
  // Per-player secondary (apron) colours, distinct from the body colour
@@ -157,6 +158,99 @@ inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth) {
  if(p.charging) m.parts.push_back(ModelPart{transformMesh(boxMesh(.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1}); // charge progress
  if(p.dodgeTime>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.3f,.2f),p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,0),r*.45f,g*.45f,b*.45f}); // dodge ghost
  return m;
+}
+// Anime Worcester figure layout (Stage B): slot 0 (June) uses the
+// sculpted anime figure; the other slots keep the legacy builder
+// until Stage F extends the figure system. This is the single
+// source of truth for which slots use the 12-part anime layout:
+// buildPlayerModel dispatches on it, and the render cache's tag
+// layout (gfx.h via actorPartTag) reads it, so the two can never
+// disagree about which model a slot draws.
+inline bool usesAnimeFigure(int slot) { return slot==0; }
+// June's anime figure (Stage B): the sculpted model from
+// anime_kit.h, in the 12-part anime layout (0 torso, 1 head,
+// 2 left leg, 3 right leg, 4 held egg, 5 left arm, 6 right arm,
+// 7 apron, 8 face, 9 headband, 10 back item, 11 hair, then the
+// health/marker/status parts exactly as the legacy builder
+// appends them). Pose inputs use the legacy formulas verbatim
+// (bob, swing, crouch, lean, lunge), so the shader pose tags
+// reproduce the walk, dodge, and charge exactly, and the
+// actor-pose equivalence test holds. The downed model is shared
+// with the legacy builder (this builder is only called living).
+// HUD part heights and counts are unchanged, so the health bar,
+// markers, and status bars read exactly as before.
+inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHealth,FaceExpression expr) {
+ Model m;
+ float r,g,b; playerColor(i,r,g,b);
+ static constexpr float secondary[12][3]={{.92f,.94f,.98f},{1.f,.85f,.6f},{.85f,.75f,1.f},{.8f,1.f,.85f},{.968f,.968f,.952f},{.62f,.82f,.82f},{.96f,.66f,.68f},{.648f,.768f,.712f},{.848f,.944f,1.f},{.96f,.72f,.84f},{.82f,.752f,.68f},{.84f,.96f,.7f}};
+ const int k=std::clamp(i,0,11);
+ const float sr=secondary[k][0], sg=secondary[k][1], sb=secondary[k][2];
+ const float dim=p.connected?1.f:.35f;
+ const bool moving=(p.vx!=0.f || p.vz!=0.f);
+ const float bob=moving?0.03f*std::sin(static_cast<float>(ticks)*0.3f):0.f;
+ const float swingLeg=4.f*bob;
+ const float swingArm=3.f*bob;
+ const bool dodging=p.dodgeTime>0;
+ const float crouch=dodging?0.12f:0.f;
+ const float lean=p.charging?0.05f:(dodging?0.08f:0.f);
+ const float flen=std::sqrt(p.facingX*p.facingX+p.facingZ*p.facingZ);
+ const float rotY=flen>0.001f?std::atan2(p.facingX,p.facingZ):0.f;
+ auto place=[&](const Mesh& mesh,float cr,float cg,float cb,bool rotate=true,float rough=0.85f,float metal=0.f) {
+  m.parts.push_back(ModelPart{transformMesh(mesh,p.x,0.f,p.z,rotate?rotY:0.f),cr,cg,cb,rough,metal,-1});
+ };
+ const float yOff=bob-crouch;
+ // 0 torso: tapered lathe, identity colour, fabric material.
+ place(transformMesh(animeTorsoMesh(),0.f,yOff,lean,0),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
+ // 1 head: shaped lathe + nose hint, skin material (not dimmed,
+ // matching the legacy head).
+ place(transformMesh(animeHeadMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ+lean,0),.85f,.72f,.56f,true,kAnimeSkinRough);
+ // 2,3 legs: tapered lathes + shaped shoes. No bob/crouch (legs
+ // stay grounded), only the dodge drop, as in the legacy builder.
+ const float legDrop=dodging?0.04f:0.f;
+ place(animeLegMesh(-1.f,swingLeg,dodging?.08f:0.f,legDrop),.1f,.13f,.18f);
+ place(animeLegMesh(1.f,-swingLeg,dodging?-.08f:0.f,legDrop),.1f,.13f,.18f);
+ // 4 the held egg, identical to the legacy builder.
+ place(transformMesh(sphereMesh(.08f,4,6),p.facingX*.6f,.35f,p.facingZ*.6f,0),1,1,1,false);
+ // 5,6 arms: tapered lathes + mitten hands, posed by state.
+ place(animeArmMesh(-1.f,-swingArm,yOff,lean,p.charging,dodging),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
+ place(animeArmMesh(1.f,swingArm,yOff,lean,p.charging,dodging),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
+ // 7 apron: flared panel + bowl relief + waist tie, secondary colour.
+ place(transformMesh(animeApronMesh(),0.f,yOff,lean,0),sr*dim,sg*dim,sb*dim,true,kAnimeFabricRough);
+ // 8 face: eyes, brows, mouth for the current expression, dark.
+ place(transformMesh(faceMesh(expr),0.f,kAnimeHeadY+yOff,kAnimeHeadZ+lean,0),.08f,.08f,.08f);
+ // 9 headband: band + knot + tails, identity colour.
+ place(transformMesh(animeHeadbandMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ+lean,0),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
+ // 10 back item: the tasting spoon, metal material.
+ place(transformMesh(animeSpoonMesh(),0.f,yOff,lean,0),.75f,.76f,.78f,true,kAnimeMetalRough,kAnimeMetalMetal);
+ // 11 hair: sectioned masses (bangs, sides, back, crown). Dimmed
+ // like the headwear it sits beside, so a disconnected June reads
+ // the same way the legacy figure does.
+ place(transformMesh(animeHairMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ+lean,0),kJuneHairR[0]*dim,kJuneHairR[1]*dim,kJuneHairR[2]*dim,true,kAnimeHairRough);
+ if(showHealth) {
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),p.x,1.57f,p.z,0),.12f,.12f,.12f});
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f*static_cast<float>(p.health)/100.f,.025f,.05f),p.x,1.58f,p.z+.01f,0),p.health<35?1.f:.3f,p.health<35?.3f:.9f,.3f});
+ }
+ for(int n=0;n<=i;n++) m.parts.push_back(ModelPart{transformMesh(boxMesh(.045f,.07f,.045f),p.x+(static_cast<float>(n)-static_cast<float>(i)/2)*.15f,1.85f,p.z,0),1,1,1});
+ if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f});
+ if(p.reviveTicks>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f});
+ if(p.charging) m.parts.push_back(ModelPart{transformMesh(boxMesh(.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1});
+ if(p.dodgeTime>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.3f,.2f),p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,0),r*.45f,g*.45f,b*.45f});
+ return m;
+}
+// The player model dispatcher. Living anime-figure slots build the
+// sculpted model; a failed validation falls back to the legacy
+// builder, so June can never render blank or crash the frame on a
+// bad mesh. Every other slot, and every downed player, uses the
+// legacy builder unchanged. bossDefeated is the victory flag from
+// the draw call site: it selects the Happy expression and enters
+// ActorKey through the same derivation, so the cache rebuilds on
+// victory.
+inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool bossDefeated=false) {
+ if(p.health>0 && usesAnimeFigure(i)) {
+  Model m=buildAnimePlayerModel(i,p,ticks,showHealth,playerExpression(p,showHealth,bossDefeated));
+  if(animeFigureValid(m)) return m;
+ }
+ return buildLegacyPlayerModel(i,p,ticks,showHealth);
 }
 // Phase colours for the Golden Chicken: golden (phase 1), Phoenix black
 // flames (phase 2), Poltriumph green (phase 3).

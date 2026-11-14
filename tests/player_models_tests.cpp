@@ -1,13 +1,15 @@
 // Player models, visual re-haul stream w03: articulated four-player
 // models (torso, head, legs, held egg, arms, apron, face, headwear,
 // back item, health bar, identity markers) with walk, idle, charge and
-// dodge poses and facing-dependent geometry. Part layout, living:
-// 0 torso, 1 head, 2 left leg, 3 right leg, 4 held egg, 5 left arm,
-// 6 right arm, 7 apron, 8 face, 9 headwear, 10 back item, then the
-// health backdrop and fill only when showHealth is true (boss fights),
-// then the markers (i+1), then poison, revive, charge, dodge ghost
-// when the state says so. Downed: 5 parts (low body, white cross, two
-// outstretched arms).
+// dodge poses and facing-dependent geometry. Part layout, living,
+// legacy slots 1-3: 0 torso, 1 head, 2 left leg, 3 right leg, 4 held
+// egg, 5 left arm, 6 right arm, 7 apron, 8 face, 9 headwear, 10 back
+// item, then the health backdrop and fill only when showHealth is true
+// (boss fights), then the markers (i+1), then poison, revive, charge,
+// dodge ghost when the state says so. June (slot 0, Stage B anime
+// figure) inserts part 11 hair after the back item, so her health bar
+// sits at 12/13 and her first marker at 14 with a fight (12 without).
+// Downed: 5 parts (low body, white cross, two outstretched arms).
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -41,9 +43,9 @@ int whiteMarkersAtHead(const Model& m) {
 }
 } // namespace
 int main() {
- // --- Per-player part counts: 13 base parts plus i+1 markers ---
+ // --- Per-player part counts: June 14 base (12 anime core + health bar) plus 1 marker; legacy slots 13 base plus i+1 markers ---
  {
-  require(buildPlayerModel(0,alivePlayer(),0,true).parts.size()==14,"June has 14 parts (13 base + 1 marker)");
+  require(buildPlayerModel(0,alivePlayer(),0,true).parts.size()==15,"June has 15 parts (14 base + 1 marker)");
   require(buildPlayerModel(1,alivePlayer(),0,true).parts.size()==15,"Theo has 15 parts (13 base + 2 markers)");
   require(buildPlayerModel(2,alivePlayer(),0,true).parts.size()==16,"Wren has 16 parts (13 base + 3 markers)");
   require(buildPlayerModel(3,alivePlayer(),0,true).parts.size()==17,"Sol has 17 parts (13 base + 4 markers)");
@@ -55,15 +57,16 @@ int main() {
    const auto m=buildPlayerModel(i,alivePlayer(),0,true);
    float r,g,b; playerColor(i,r,g,b);
    require(m.parts[0].r==r && m.parts[0].g==g && m.parts[0].b==b,"the torso carries the player's colour");
-   require(m.parts[1].mesh.vertices.size()==6*8*6,"the head is a sphere, not a box");
+   if(i==0) require(m.parts[1].mesh.vertices.size()!=6*8*6,"June's head is a shaped lathe, not the old sphere");
+   else require(m.parts[1].mesh.vertices.size()==6*8*6,"the head is a sphere, not a box");
    require(m.parts[1].r==.85f && near(m.parts[1].g,.72f),"the head is skin-toned");
    require(near(m.parts[7].r,apron[i][0]) && near(m.parts[7].g,apron[i][1]) && near(m.parts[7].b,apron[i][2]),"the apron carries the player's secondary colour");
    require(!(near(m.parts[7].r,r) && near(m.parts[7].g,g) && near(m.parts[7].b,b)),"the apron colour differs from the body colour");
    require(near(m.parts[9].r,r) && near(m.parts[9].g,g) && near(m.parts[9].b,b),"the headwear carries the player's colour");
    require(whiteMarkersAtHead(m)==i+1,"the white marker count above the head identifies the player");
   }
-  // Headwear silhouettes differ per player: June band, Theo cap, Wren hair, Sol bandana.
-  require(buildPlayerModel(0,alivePlayer(),0,true).parts[9].mesh.vertices.size()==36,"June's headband is one box");
+  // Headwear silhouettes differ per player: June sculpted band, Theo cap, Wren hair, Sol bandana.
+  require(buildPlayerModel(0,alivePlayer(),0,true).parts[9].mesh.vertices.size()==324,"June's headband is a sculpted band plus knot and tails");
   require(buildPlayerModel(1,alivePlayer(),0,true).parts[9].mesh.vertices.size()==180,"Theo's cap is a flattened cylinder plus a brim");
   require(buildPlayerModel(2,alivePlayer(),0,true).parts[9].mesh.vertices.size()==288,"Wren's hair is a larger sphere cap");
   require(buildPlayerModel(3,alivePlayer(),0,true).parts[9].mesh.vertices.size()==72,"Sol's bandana is a slab plus a knot");
@@ -127,33 +130,39 @@ int main() {
   require(near(ct.maxZ-it.maxZ,.05f,0.01f),"a charging torso leans 0.05 toward the facing direction");
  }
  // --- Facing changes geometry: apron, face and egg follow the facing direction ---
+ // June's apron wraps the torso (it is not the legacy front panel), so
+ // the facing read is that its panel sits proud of the torso front and
+ // rotates with facing; her face sits on the head surface, not 0.22 out.
  {
   auto north=alivePlayer(); north.facingX=0; north.facingZ=1;
   auto east=alivePlayer(); east.facingX=1; east.facingZ=0;
   const auto nm=buildPlayerModel(0,north,0,true), em=buildPlayerModel(0,east,0,true);
-  require(near(centreZ(nm.parts[7].mesh),3.5f+.15f,0.01f) && near(centreX(nm.parts[7].mesh),0.f,0.01f),"facing north, the apron is on the +z side");
-  require(near(centreX(em.parts[7].mesh),.15f,0.01f) && near(centreZ(em.parts[7].mesh),3.5f,0.01f),"facing east, the apron rotates to the +x side");
+  require(near(centreZ(nm.parts[7].mesh),3.5f,0.05f),"facing north, June's wrap apron centres on the body");
+  require(meshBounds(nm.parts[7].mesh).maxZ>meshBounds(nm.parts[0].mesh).maxZ,"facing north, June's apron panel is proud of the torso front");
+  require(meshBounds(em.parts[7].mesh).maxX>meshBounds(em.parts[0].mesh).maxX,"facing east, June's apron panel rotates to the +x side");
   require(near(centreX(em.parts[4].mesh),.6f) && near(centreZ(em.parts[4].mesh),3.5f),"facing east, the egg is 0.6 to the east");
-  require(near(centreZ(nm.parts[8].mesh),3.5f+.22f,0.01f),"facing north, the face is on the +z side of the head");
-  require(near(centreX(em.parts[8].mesh),.22f,0.01f),"facing east, the face rotates to the +x side");
+  require(near(centreZ(nm.parts[8].mesh),3.5f+.132f,0.01f),"facing north, the face sits on the +z surface of the head");
+  require(centreZ(nm.parts[8].mesh)>centreZ(nm.parts[1].mesh),"facing north, the face is on the front of the head");
+  require(near(centreX(em.parts[8].mesh),.132f,0.01f),"facing east, the face rotates to the +x side");
  }
  // --- Health bar: backdrop dark, fill red under 35 HP and width-scaled ---
- // (fight case: showHealth true, the bar is at parts 11 and 12)
+ // (fight case: showHealth true, June's bar is at parts 12 and 13: the hair part shifts the HUD by one)
  {
   const auto m=buildPlayerModel(0,alivePlayer(),0,true);
-  require(m.parts[11].r==.12f && m.parts[11].g==.12f,"the health backdrop is dark");
+  require(m.parts[12].r==.12f && m.parts[12].g==.12f,"the health backdrop is dark");
   auto h=alivePlayer(); h.health=20;
   const auto hm=buildPlayerModel(0,h,0,true);
-  require(near(hm.parts[12].r,1.f),"a low-health player's health fill is red");
-  const auto hb=meshBounds(hm.parts[12].mesh);
+  require(near(hm.parts[13].r,1.f),"a low-health player's health fill is red");
+  const auto hb=meshBounds(hm.parts[13].mesh);
   require(near(hb.maxX-hb.minX,.38f*.2f*2,0.05f),"the health fill width scales with health");
  }
  // --- Outside a boss fight the health bar is gone: two fewer parts ---
  {
   for(int i=0;i<4;i++) {
    const auto m=buildPlayerModel(i,alivePlayer(),0,false);
-   require(m.parts.size()==12+i,"without a fight the model is two parts lighter (no health bar)");
-   require(m.parts[11].r==1.f && m.parts[11].g==1.f && m.parts[11].b==1.f,"without a fight the first marker sits at index 11");
+   const std::size_t firstMarker=usesAnimeFigure(i)?12:11;
+   require(m.parts.size()==(usesAnimeFigure(i)?13:12)+i,"without a fight the model is two parts lighter (no health bar)");
+   require(m.parts[firstMarker].r==1.f && m.parts[firstMarker].g==1.f && m.parts[firstMarker].b==1.f,"without a fight the first marker sits right after the core parts");
    require(whiteMarkersAtHead(m)==i+1,"the markers still identify the player without the health bar");
   }
   const auto m=buildPlayerModel(0,alivePlayer(),0,false);
@@ -167,7 +176,7 @@ int main() {
  {
   auto p=alivePlayer(); p.poisonDoses=2; p.charging=true; p.chargeTime=.5f; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   const auto m=buildPlayerModel(0,p,0,true);
-  require(m.parts.size()==14+3,"poison, charge, and dodge-ghost parts appear when the state says so");
+  require(m.parts.size()==15+3,"poison, charge, and dodge-ghost parts appear when the state says so");
   auto q=alivePlayer(); q.connected=false;
   const auto dm=buildPlayerModel(0,q,0,true);
   require(near(dm.parts[0].r,.2f*.35f,0.01f),"a disconnected player is dimmed");
@@ -182,25 +191,32 @@ int main() {
   require(near(centreY(m.parts[3].mesh),.22f) && near(centreY(m.parts[4].mesh),.22f),"the downed arms lie flat at the sides");
  }
  // --- Every part is a valid flat mesh; vertex budget fits the scratch buffer ---
+ // June's base count is the anime figure (4956); the legacy slots keep
+ // theirs. The worst-case scene spans two scratch chunks (see
+ // render_cost_tests for the chunking justification); the binding
+ // bound in production is the 65536-vertex cached slot.
  {
-  static constexpr std::size_t baseVerts[4]={1332,1332,1476,1476};
+  static constexpr std::size_t baseVerts[4]={4956,1332,1476,1476};
   for(int i=0;i<4;i++) {
    const auto m=buildPlayerModel(i,alivePlayer(),0,true);
    require(meshesValid(m),"every player model part is a valid mesh");
    for(const auto& part:m.parts) require(part.textureSlot==-1,"a player model part stays flat (no texture slot)");
    require(modelVerts(m)==baseVerts[i],"the per-player vertex count matches the budget");
   }
-  // Worst case: the vertex-heaviest player (Wren or Sol) with poison 3, revive,
-  // charge and dodge. Four of those plus one boss box and rain must fit
-  // the 8,190-vertex scratch flush.
+  // Worst case: the vertex-heaviest legacy player (Wren or Sol) with
+  // poison 3, revive, charge and dodge is 1620 vertices; June in the
+  // same state is 5100. One anime + three legacy models plus one boss
+  // box and rain fit two 8190-vertex scratch chunks.
   Player p; p.connected=true; p.health=100; p.charging=true; p.chargeTime=1.f;
   p.poisonDoses=3; p.reviveTicks=45; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   p.x=0; p.z=0; p.facingX=1; p.facingZ=0;
-  std::size_t worst=0;
-  for(int i=0;i<4;i++) worst=std::max(worst,modelVerts(buildPlayerModel(i,p,10,true)));
-  require(worst==1620,"a max-part player model is 1620 vertices");
-  const std::size_t worstDynamic=4*worst+36+192;
-  require(worstDynamic==6708 && worstDynamic<=8190,"the worst dynamic flush is 6708 vertices, inside scratch");
+  std::size_t worstLegacy=0;
+  for(int i=1;i<4;i++) worstLegacy=std::max(worstLegacy,modelVerts(buildPlayerModel(i,p,10,true)));
+  require(worstLegacy==1620,"a max-part legacy player model is 1620 vertices");
+  const std::size_t worstAnime=modelVerts(buildPlayerModel(0,p,10,true));
+  require(worstAnime==5100,"a max-part anime-figure player model is 5100 vertices");
+  const std::size_t worstDynamic=worstAnime+3*worstLegacy+36+192;
+  require(worstDynamic==10188 && worstDynamic<=2*8190,"the worst dynamic scene is 10188 vertices, inside two scratch chunks");
  }
  std::cout<<"player_models tests: "<<checks<<" checks passed\n";
 }

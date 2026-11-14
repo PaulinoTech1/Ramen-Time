@@ -187,12 +187,12 @@ template<class Builder> void drawBuilt(Builder make) { const double t=ramen::gfx
 #define drawModel(expression) drawBuilt([&]{ return expression; })
 void contactShadow(float x,float z,float rx,float rz,float opacity=.22f) { flushBoxes(); gpu.shadow(x,z,rx,rz,opacity); legacyState(); }
 void drawEggScatter(float progress) { flushBoxes(); gpu.scatter(progress); legacyState(); }
-void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth) {
- if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth));return;} // low-detail path: the same builder, drawn per frame
+void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false) {
+ if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated));return;} // low-detail path: the same builder, drawn per frame
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
- auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth);
- if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
+ auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth,bossDefeated);
+ if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
  flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
 }
 // Keys include exactly the inputs used by these visual builders; never save state.
@@ -844,7 +844,7 @@ void drawRegionalFight() {
  drawEggPiles(1);
  for(int i=0;i<12;++i) {
   const auto& p=ra.players[i]; if(!p.present) continue;
-  drawPlayer(i,p,ra.ticks,true); // regional boss fight: health bar shows
+  drawPlayer(i,p,ra.ticks,true,rf.bossState()==(int)ramen::BossState::Defeated); // regional boss fight: health bar shows; victory reads Happy
  }
  const float bx=rf.bossX(),bz=rf.bossZ(),bh=rf.bossHeight();
  const int state=rf.bossState();
@@ -1080,7 +1080,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
   if(!p.present) continue;
   contactShadow(p.x,p.z,.48f,.32f);
-  drawPlayer(i,p,arena.ticks,true); // M7: the player model (body, spherical head, feet, egg, status, health, markers); arena is the Golden Chicken fight, so the health bar shows
+  drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated); // M7: the player model (body, spherical head, feet, egg, status, health, markers); arena is the Golden Chicken fight, so the health bar shows; victory reads Happy
  }
  const auto& boss=arena.boss;
  auto ring=[](float x,float z,float radius,float r,float g,float b) {

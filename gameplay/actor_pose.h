@@ -5,8 +5,11 @@ namespace ramen {
 // Position, walk bob and facing are vertex-shader transforms, not cache dirtiness.
 // showHealth is in the key so the cached model rebuilds when a fight starts
 // or ends: the health bar parts exist only while it is true.
-using ActorKey = std::array<float, 10>;
-inline ActorKey actorKey(const Player &p, bool showHealth) {
+// The expression is in the key (element 10) so the cached model rebuilds
+// when the face changes: the derivation is a pure function of the other
+// key inputs plus the victory flag, so the face can never go stale.
+using ActorKey = std::array<float, 11>;
+inline ActorKey actorKey(const Player &p, bool showHealth, bool bossDefeated = false) {
   return {p.connected ? 1.f : 0.f,
           float(p.health),
           float(p.poisonDoses),
@@ -16,7 +19,8 @@ inline ActorKey actorKey(const Player &p, bool showHealth) {
           p.dodgeTime > 0 ? 1.f : 0.f,
           p.dodgeX,
           p.dodgeZ,
-          showHealth ? 1.f : 0.f};
+          showHealth ? 1.f : 0.f,
+          static_cast<float>(playerExpression(p, showHealth, bossDefeated))};
 }
 inline Player actorBase(Player p) {
   p.x = p.z = p.vx = p.vz = p.facingX = p.facingZ = 0;
@@ -29,17 +33,21 @@ inline float actorBob(const Player &p, int ticks) {
 // living layout (0 torso, 1 head, 2 left leg, 3 right leg, 4 held egg,
 // 5 left arm, 6 right arm, 7 apron, 8 face, 9 headwear, 10 back item,
 // then the health backdrop and fill only when showHealth is true, then
-// the markers and status parts; downed models are all tag 0). Tag 1
-// bobs and rotates with facing (torso, head, apron, face, headwear,
-// back item); tag 2 is the held egg (facing offset); tags 3/4 swing
+// the markers and status parts; downed models are all tag 0). The
+// anime-figure layout (Stage B, June only) adds part 11 (hair) after
+// the back item; animeLayout selects that layout, and the health and
+// later parts shift by one but keep tag 0, so the shift is harmless.
+// Tag 1 bobs and rotates with facing (torso, head, apron, face, headwear,
+// back item, hair); tag 2 is the held egg (facing offset); tags 3/4 swing
 // the legs with/against actor.z; tags 5/6 swing the arms against/with
 // actor.z and bob. Health, markers and status parts are tag 0: they
 // stay readable and never rotate, so the health bar's presence never
 // shifts a tagged part's index.
-inline int actorPartTag(size_t part, bool living) {
+inline int actorPartTag(size_t part, bool living, bool animeLayout = false) {
   if(!living) return 0;
   switch(part) {
     case 0: case 1: case 7: case 8: case 9: case 10: return 1;
+    case 11: return animeLayout ? 1 : 0;
     case 4: return 2;
     case 2: return 3;
     case 3: return 4;

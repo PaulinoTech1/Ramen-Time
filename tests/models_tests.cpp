@@ -30,10 +30,14 @@ int main() {
  // --- An alive player model: body, spherical head, feet, egg, health, markers ---
  {
   const auto m=buildPlayerModel(0,alivePlayer(),0,true);
-  // torso, head, 2 legs, egg, 2 arms, apron, face, headwear, back item, health backdrop, health fill, 1 marker = 14 parts.
-  require(m.parts.size()==14,"player 0's model has 14 parts (torso, head, legs, egg, arms, apron, face, headwear, back item, health bar, marker)");
+  // Anime figure (Stage B): torso, head, 2 legs, egg, 2 arms, apron,
+  // face, headband, back item, hair, health backdrop, health fill,
+  // 1 marker = 15 parts. The other slots keep the 14-part legacy
+  // layout (see below).
+  require(m.parts.size()==15,"player 0's model has 15 parts (12 anime core + health bar + marker)");
   require(m.parts[0].r==.2f && near(m.parts[0].g,.68f),"the body carries the player's colour");
-  require(m.parts[1].mesh.vertices.size()==6*8*6,"the head is a sphere, not a box");
+  require(m.parts[1].mesh.vertices.size()!=6*8*6,"June's head is a shaped lathe, not the old sphere");
+  require(m.parts[11].mesh.vertices.size()>0,"June's model has a hair part");
   require(m.parts[1].r==.85f && near(m.parts[1].g,.72f),"the head is skin-toned");
   require(m.parts[4].r>.9f,"the held egg stays the fifth part so facing can place it");
   const auto b=modelBounds(m);
@@ -58,15 +62,15 @@ int main() {
  {
   auto p=alivePlayer(); p.poisonDoses=2; p.charging=true; p.chargeTime=.5f; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   const auto m=buildPlayerModel(0,p,0,true);
-  require(m.parts.size()==14+3,"poison, charge, and dodge-ghost parts appear when the state says so");
+  require(m.parts.size()==15+3,"poison, charge, and dodge-ghost parts appear when the state says so");
   auto q=alivePlayer(); q.connected=false;
   const auto dm=buildPlayerModel(0,q,0,true);
   require(near(dm.parts[0].r,.2f*.35f,0.01f),"a disconnected player is dimmed");
   auto h=alivePlayer(); h.health=20;
   const auto hm=buildPlayerModel(0,h,0,true);
-  require(near(hm.parts[12].r,1.f),"a low-health player's health fill is red");
-  // The health fill narrows with health (part 12 is the fill).
-  const auto hb=meshBounds(hm.parts[12].mesh);
+  require(near(hm.parts[13].r,1.f),"a low-health player's health fill is red");
+  // The health fill narrows with health (part 13 is the fill: the hair part shifts the HUD by one).
+  const auto hb=meshBounds(hm.parts[13].mesh);
   require(near(hb.maxX-hb.minX,.38f*.2f*2,0.05f),"the health fill width scales with health");
  }
  // --- The walk bob moves the body while the player moves ---

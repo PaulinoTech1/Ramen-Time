@@ -39,7 +39,7 @@ int main() {
       require(expected.parts[part].r == base.parts[part].r &&
               expected.parts[part].g == base.parts[part].g &&
               expected.parts[part].b == base.parts[part].b);
-      auto tag = actorPartTag(part, p.health > 0);
+      auto tag = actorPartTag(part, p.health > 0, usesAnimeFigure(state % 4));
       // The shader-equivalent transform of a cached (base) vertex: walk
       // swing in local space, facing rotation about the player origin,
       // translation, bob, and the held-egg facing offset.

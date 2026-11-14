@@ -338,7 +338,7 @@ void main() {
    std::vector<LitVertex> packed;
    for(size_t pi=0;pi<m.parts.size();pi++) {const auto& part=m.parts[pi];for(const auto& v:part.mesh.vertices) {
     if(packed.size()>=65536) throw std::runtime_error("Static model exceeds bounded cache");
-    auto vertex=litVertex(v,part);if(isActorCacheIndex(index)) {int tag=actorPartTag(pi,living);vertex.shade=actorShade(vertex.shade,tag);} packed.push_back(vertex);
+    auto vertex=litVertex(v,part);if(isActorCacheIndex(index)) {int tag=actorPartTag(pi,living,usesAnimeFigure(int(index)-kRenderCacheStaticSlots));vertex.shade=actorShade(vertex.shade,tag);} packed.push_back(vertex);
    }}
    if(!cache.vao) {glGenVertexArrays(1,&cache.vao);glGenBuffers(1,&cache.vbo);}
    glBindVertexArray(cache.vao);glBindBuffer(GL_ARRAY_BUFFER,cache.vbo);
