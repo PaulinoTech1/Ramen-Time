@@ -155,15 +155,20 @@ int main() {
   require(!near(b1.maxX-b1.minX,b2.maxX-b2.minX,0.01f),"phase 2 has a leaner body than phase 1");
   require(b3.maxX-b3.minX>b1.maxX-b1.minX,"phase 3 has a bulkier body than phase 1");
   require(p1.parts[5].mesh.vertices.size()==3*(2*5*6+5*3+5*3),"the phase-1 crest is three swept plumes (Stage C)");
-  require(p2.parts[11].mesh.vertices.size()==3*8*6,"the phase-2 crest is three merged cones");
-  require(p3.parts[5].mesh.vertices.size()==2*8*6,"the phase-3 crest is two merged cones");
-  // Anime Worcester Stage C: the phase-1 tail is a four-feather fan
-  // (4 x (2 quad bands + pole fan + base cap) at 5 segments), no
-  // longer the bar the old comparison pins assumed. Phases 2 and 3
-  // keep their legacy tails exactly; all three tails differ.
+  require(p2.parts[11].mesh.vertices.size()==3*(2*4*6+4*3+4*3),"the phase-2 crest is three swept plumes (Stage F)");
+  require(p3.parts[5].mesh.vertices.size()==2*(2*5*6+5*3+5*3),"the phase-3 crest is two splayed plumes (Stage F)");
+  // Legacy identity: the fallback crests keep their merged cones.
+  require(buildLegacyChickenModel(chicken(2),600,0).parts[11].mesh.vertices.size()==3*8*6,"the legacy phase-2 crest is three merged cones");
+  require(buildLegacyChickenModel(chicken(3),600,0).parts[5].mesh.vertices.size()==2*8*6,"the legacy phase-3 crest is two merged cones");
+  // Anime Worcester Stage C/F: the phase-1 tail is a four-feather
+  // fan, the phase-2 tail a three-feather rising plume, the
+  // phase-3 tail a three-feather low fan; all three tails differ
+  // in geometry (lengths and angles), not just counts.
   require(p1.parts[6].mesh.vertices.size()==4*(2*5*6+5*3+5*3),"the phase-1 tail is a four-feather fan");
-  require(p2.parts[12].mesh.vertices.size()==3*36,"the phase-2 tail plume is unchanged");
-  require(p3.parts[6].mesh.vertices.size()==3*36,"the phase-3 tail fan is unchanged");
+  require(p2.parts[12].mesh.vertices.size()==3*(2*5*6+5*3+5*3),"the phase-2 tail is a three-feather rising plume");
+  require(p3.parts[6].mesh.vertices.size()==3*(2*5*6+5*3+5*3),"the phase-3 tail is a three-feather low fan");
+  require(buildLegacyChickenModel(chicken(2),600,0).parts[12].mesh.vertices.size()==3*36,"the legacy phase-2 tail plume is unchanged");
+  require(buildLegacyChickenModel(chicken(3),600,0).parts[6].mesh.vertices.size()==3*36,"the legacy phase-3 tail fan is unchanged");
   // Facing: the beak points along the boss direction. The fixture sits at
   // (0,-2), so +x facing puts the beak at x>0 and +z facing at z>-2.
   auto east=chicken(1); east.directionX=1; east.directionZ=0;

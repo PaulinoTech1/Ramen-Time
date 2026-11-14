@@ -150,11 +150,10 @@ int main() {
    for(const auto& part:m.parts) require(validMesh(part.mesh),"every sculpted part is a valid mesh");
    require(goldenPhase1Valid(m),"every sculpted phase-1 state passes validation");
   }
-  // The dispatcher returns the anime model for phase 1 and the
-  // legacy model for phases 2 and 3, exactly.
+  // The dispatcher returns the anime model for every phase, exactly.
   require(modelIdentical(buildChickenModel(chicken(1),600,0),buildAnimeGoldenModel(chicken(1),600,0)),"the dispatcher returns the anime model for phase 1");
-  require(modelIdentical(buildChickenModel(chicken(2),600,0),buildLegacyChickenModel(chicken(2),600,0)),"the dispatcher returns the legacy model for phase 2");
-  require(modelIdentical(buildChickenModel(chicken(3),600,0),buildLegacyChickenModel(chicken(3),600,0)),"the dispatcher returns the legacy model for phase 3");
+  require(modelIdentical(buildChickenModel(chicken(2),600,0),buildAnimePhoenixModel(chicken(2),600,0)),"the dispatcher returns the anime model for phase 2");
+  require(modelIdentical(buildChickenModel(chicken(3),600,0),buildAnimePoltriumphModel(chicken(3),600,0)),"the dispatcher returns the anime model for phase 3");
   // The fallback is the old model: the legacy phase-1 body is
   // still the 8x12 sphere, so a validation failure draws exactly
   // what the pre-Stage-C game drew.
@@ -248,15 +247,15 @@ int main() {
   for(auto& v:sunk.parts[14].mesh.vertices) v.y-=1.f;
   require(!goldenPhase1Valid(sunk),"a model below the floor fails validation");
  }
- // --- Vertex budget: the 5400 precedent ---
+ // --- Vertex budget: the decided 4000-vertex boss budget (Stage F) ---
  {
   const auto calm=buildChickenModel(chicken(1),600,0);
   require(modelVerts(calm)==3612,"the calm sculpted phase-1 model is 3612 vertices");
-  require(modelVerts(calm)<=5400,"the sculpted phase-1 model fits the 5400-vertex budget");
+  require(modelVerts(calm)<=4000,"the sculpted phase-1 model fits the 4000-vertex boss budget");
   require(modelVerts(calm)>modelVerts(buildLegacyChickenModel(chicken(1),600,0)),"the sculpt carries more geometry than the legacy model");
   auto worst=chicken(1); worst.enraged=true; worst.selfStunned=true;
-  require(modelVerts(buildChickenModel(worst,600,0))<=5400,"the worst-case sculpted model fits the 5400-vertex budget");
-  for(const auto& part:calm.parts) require(part.mesh.vertices.size()<=5400,"every sculpted part fits the budget alone");
+  require(modelVerts(buildChickenModel(worst,600,0))<=4000,"the worst-case sculpted model fits the 4000-vertex boss budget");
+  for(const auto& part:calm.parts) require(part.mesh.vertices.size()<=4000,"every sculpted part fits the budget alone");
   require(modelVerts(calm)<65536,"the sculpted model is far below the cached-slot bound");
  }
  // --- Silhouette and visibility: Phase 1 reads distinct, front and back ---
@@ -276,6 +275,7 @@ int main() {
     require(coverageIou(a,l)<iouCap,"the sculpted Phase 1 silhouette differs from the legacy model");
     require(coverageIou(a,c2)<iouCap,"the sculpted Phase 1 silhouette differs from Phase 2");
     require(coverageIou(a,c3)<iouCap,"the sculpted Phase 1 silhouette differs from Phase 3");
+    require(coverageIou(c2,c3)<iouCap,"the sculpted Phase 2 silhouette differs from Phase 3");
    }
    // The crest plume reads wider than the legacy cone, and the
    // body footprint is preserved: the sculpt changes the

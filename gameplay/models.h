@@ -321,10 +321,11 @@ inline void chickenHeadColor(const GoldenChicken& boss,float& r,float& g,float& 
 // enrage hackle (1) + self-stun stars (3) = 27.
 inline constexpr int kGoldenChickenPartBudget=28;
 // Legacy Golden Chicken builder (pre-Anime-Worcester): the fallback
-// for Phase 1 (when the sculpted model fails validation) and the
-// builder for Phases 2 and 3, whose sculpt is Stage F. Geometry
-// unchanged since the model transformation milestone; see
-// buildAnimeGoldenModel for the sculpted Phase 1.
+// for all three phases when a sculpted model fails validation.
+// Geometry unchanged since the model transformation milestone; see
+// buildAnimeGoldenModel (Phase 1), buildAnimePhoenixModel
+// (Phase 2), and buildAnimePoltriumphModel (Phase 3) for the
+// sculpted builders.
 // The Golden Chicken model: one builder for the opening fight (the
 // native.cpp fight branch) and the graphics probe. A pure function of
 // (boss, targetHealth, ticks, hitFlash): no mutation, no save state,
@@ -459,10 +460,10 @@ inline Model buildLegacyChickenModel(const GoldenChicken& boss,int targetHealth,
 // the legacy builder, with sculpted geometry through the anime_kit
 // vocabulary: a lathed body with a shaped breast, a shaped head
 // with a tapered beak and slanted eyes, swept crest plumes,
-// feather-mass wings, and a fanned tail plume. Phases 2 and 3
-// keep the legacy builder (their sculpt is Stage F); this builder
+// feather-mass wings, and a fanned tail plume. This builder
 // always draws the Phase 1 look and the dispatcher only calls it
-// for phase 1. Two deliberate divergences from the legacy Phase 1
+// for phase 1; Phases 2 and 3 have their own sculpted builders
+// (Stage F). Two deliberate divergences from the legacy Phase 1
 // geometry, both visual-only: (1) the wind-up dips the whole head
 // group (head, beak, eyes, crest, cheeks) by 0.15, so the face
 // cannot detach from the head; the legacy builder dipped the head
@@ -578,6 +579,226 @@ inline Model buildAnimeGoldenModel(const GoldenChicken& boss,int targetHealth,in
  if(showHealthBar) m.parts.push_back(ModelPart{transformMesh(boxMesh(static_cast<float>(targetHealth)/600.f,.09f,.09f),x,3.01f+h,z+.02f,0),.9f,.17f,.12f});
  return m;
 }
+// Anime Worcester Stage F: the sculpted Golden Chicken, Phase 2
+// (Phoenix Flower). The same part layout, roles, colours,
+// materials, wind-up, flap, facing, hit-flash exclusions, and
+// health bar as the legacy Phase 2 builder: six orbiting flames
+// first, then body, head, beak, eyes, crest, tail, wings, collar,
+// cheeks, legs, hackle, stars, health bar. The flames are
+// sculpted flame tongues (the orbit motion is unchanged, so the
+// animation signature and the flame-contact geometry stay); the
+// body is a leaner, more upright lathe than Phase 1; the crest is
+// three long plumes swept back; the tail is a tall rising plume
+// of three feathers. Legacy phase colours and materials are kept
+// exactly: the palette divergence stays an open Boss question.
+// Segment counts are trimmed where the six flame parts demand it
+// (4-segment flames and crest plumes, 7-segment body lathe) so
+// the worst case fits the decided 4000-vertex boss budget.
+inline Model buildAnimePhoenixModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true) {
+ Model m;
+ const float x=boss.x, z=boss.z, h=boss.height;
+ float dx=boss.directionX, dz=boss.directionZ;
+ if(!std::isfinite(dx) || !std::isfinite(dz)) { dx=0.f; dz=1.f; }
+ const float dLen=std::sqrt(dx*dx+dz*dz);
+ if(dLen<1e-4f) { dx=0.f; dz=1.f; } else { dx/=dLen; dz/=dLen; }
+ const float yaw=std::atan2(dx,dz), c=std::cos(yaw), s=std::sin(yaw);
+ if(!std::isfinite(hitFlash)) hitFlash=0.f;
+ hitFlash=std::clamp(hitFlash,0.f,1.f);
+ auto place=[&](const Mesh& mesh,float lx,float y,float lz,float r,float g,float b,float rough,float metal,int slot) {
+  m.parts.push_back(ModelPart{transformMesh(mesh,x+lx*c+lz*s,y,z-lx*s+lz*c,yaw),r,g,b,rough,metal,slot});
+ };
+ auto flash=[&](float v) { return std::min(1.f,v+hitFlash*(1.f-v)*.8f); };
+ float r,g,bl; chickenBodyColor(boss,r,g,bl);
+ float hr,hg,hb; chickenHeadColor(boss,hr,hg,hb);
+ if(boss.enraged) { r*=.8f; g*=.8f; bl*=.8f; }
+ const float windup=boss.state==BossState::Telegraph?0.3f:0.f;
+ const float headDip=boss.state==BossState::Telegraph?-0.15f:0.f;
+ const float flap=std::sin(static_cast<float>(ticks%120)*.55f)*(h>.1f?.4f:.05f);
+ // Flames (parts 0-5): sculpted tongues on the legacy orbit
+ // (same centres, same bob, absolute placement, no facing).
+ for(int f=0;f<6;f++) {
+  const float fy=1.1f+.35f*std::sin(static_cast<float>(ticks%40)*.157f+static_cast<float>(f))-0.17f;
+  m.parts.push_back(ModelPart{transformMesh(featherMesh(0.34f,0.14f,0.06f,4),x+GoldenChicken::flameX(f,ticks),fy,z+GoldenChicken::flameZ(f,ticks),0),.05f,.02f,.06f,.3f,.2f,-1});
+ }
+ // Body (part 6): a lean upright lathe, 1.24 footprint, plus a
+ // breast mass. No Metal tile, matching the legacy Phase 2 body.
+ Mesh body=latheMesh({{-0.62f,0.08f},{-0.45f,0.36f},{-0.20f,0.54f},{0.0f,0.62f},{0.20f,0.58f},{0.40f,0.46f},{0.55f,0.30f},{0.62f,0.12f}},7,1.f,1.02f);
+ body=mergeMeshes(body,transformMesh(ellipsoidMesh(0.38f,0.42f,0.26f,4,6),0.f,-0.05f,0.40f,0));
+ place(body,0,1+h,0,flash(r),flash(g),flash(bl),.55f,.25f,-1);
+ // Head (part 7): a shaped lathe, smaller than Phase 1.
+ Mesh head=latheMesh({{-0.33f,0.10f},{-0.22f,0.24f},{-0.05f,0.32f},{0.12f,0.31f},{0.24f,0.22f},{0.33f,0.07f}},8,1.f,0.95f);
+ place(head,0,1.95f+h+headDip,0.18f,flash(hr),flash(hg),flash(hb),.5f,.3f,-1);
+ // Beak (part 8): longer and narrower than Phase 1, tapered
+ // mandibles with bases embedded in the head.
+ Mesh beak=rotateMeshX(latheMesh({{0.f,0.09f},{0.12f,0.08f},{0.28f,0.045f},{0.43f,0.f}},5),1.5708f);
+ beak=mergeMeshes(beak,transformMesh(rotateMeshX(latheMesh({{0.f,0.05f},{0.10f,0.045f},{0.20f,0.018f},{0.26f,0.f}},4),1.5708f),0.f,-0.075f,0.02f,0));
+ place(beak,0,1.85f+h+headDip,0.44f,flash(1.f),flash(.32f),flash(.1f),.35f,.1f,-1);
+ // Eyes (parts 9-10): slanted ellipsoids, red when enraged,
+ // never flash-mixed.
+ const float er=boss.enraged?1.f:.03f, eg=boss.enraged?.15f:.03f, eb=boss.enraged?.1f:.03f;
+ place(rotateMeshZ(ellipsoidMesh(0.07f,0.05f,0.045f,3,5),-0.35f),-0.21f,2.12f+h+headDip,0.45f,er,eg,eb,.25f,0.f,-1);
+ place(rotateMeshZ(ellipsoidMesh(0.07f,0.05f,0.045f,3,5),0.35f),0.21f,2.12f+h+headDip,0.45f,er,eg,eb,.25f,0.f,-1);
+ // Crest (part 11): three long plumes swept back, centre tallest.
+ Mesh plume=latheMesh({{0.f,0.02f},{0.12f,0.08f},{0.26f,0.055f},{0.40f,0.f}},4);
+ Mesh crest=rotateMeshX(plume,-0.7f);
+ crest=mergeMeshes(crest,transformMesh(rotateMeshZ(rotateMeshX(plume,-0.7f),0.30f),-0.12f,-0.02f,-0.02f,0));
+ crest=mergeMeshes(crest,transformMesh(rotateMeshZ(rotateMeshX(plume,-0.7f),-0.30f),0.12f,-0.02f,-0.02f,0));
+ place(crest,0,2.27f+h+headDip,0.12f,flash(.8f),flash(.1f),flash(.07f),.5f,.2f,-1);
+ // Tail (part 12): three long feathers rising up and back, the
+ // middle longest: the rising plume read.
+ Mesh tail;
+ const float fanA[3]={0.22f,0.f,-0.22f}, fanX[3]={-0.10f,0.f,0.10f}, fanL[3]={1.30f,1.50f,1.30f};
+ for(int f=0;f<3;f++) {
+  Mesh feather=rotateMeshZ(rotateMeshX(featherMesh(fanL[f],0.22f,0.05f),-0.5f),fanA[f]);
+  feather=transformMesh(feather,fanX[f],1.45f+h,-0.45f,0);
+  tail=mergeMeshes(tail,feather);
+ }
+ place(tail,0,0,0,flash(.15f),flash(.12f),flash(.1f),.6f,.1f,-1);
+ // Wings (parts 13-16): larger feather masses on the higher
+ // Phase 2 wing line. Inner wings rise only with the wind-up;
+ // outer wings fan three feathers and flap.
+ auto wingFeather=[&](float len,float wid,float angle,float ox,float oy,float oz) {
+  return transformMesh(rotateMeshZ(featherMesh(len,wid,0.05f),angle),ox,oy,oz,0);
+ };
+ for(int side=-1;side<=1;side+=2) {
+  const float sg=static_cast<float>(side);
+  Mesh inner=wingFeather(0.60f,0.30f,-sg*1.82f,sg*0.86f,1.30f+h+windup,0.f);
+  inner=mergeMeshes(inner,wingFeather(0.55f,0.28f,-sg*1.70f,sg*0.84f,1.26f+h+windup,0.12f));
+  place(inner,0,0,0,flash(.65f),flash(.38f),flash(.07f),.5f,.3f,-1);
+ }
+ for(int side=-1;side<=1;side+=2) {
+  const float sg=static_cast<float>(side);
+  Mesh outer=wingFeather(0.60f,0.26f,-sg*1.95f,sg*1.10f,1.30f+h+flap+windup,-0.10f);
+  outer=mergeMeshes(outer,wingFeather(0.60f,0.26f,-sg*1.82f,sg*1.10f,1.30f+h+flap+windup,0.f));
+  outer=mergeMeshes(outer,wingFeather(0.55f,0.24f,-sg*1.69f,sg*1.08f,1.28f+h+flap+windup,0.10f));
+  place(outer,0,0,0,flash(.95f),flash(.68f),flash(.2f),.5f,.3f,-1);
+ }
+ // Collar (part 17): a disc plate around the neck base. Cheeks
+ // (parts 18-19): flattened ellipsoids proud of the head surface.
+ place(latheMesh({{-0.03f,0.43f},{0.03f,0.43f}},8,1.f,0.95f),0,1.55f+h,0,flash(.96f),flash(.9f),flash(.72f),.8f,0.f,-1);
+ place(ellipsoidMesh(0.085f,0.065f,0.05f,3,5),-0.20f,1.80f+h+headDip,0.38f,flash(.95f),flash(.45f),flash(.38f),.7f,0.f,-1);
+ place(ellipsoidMesh(0.085f,0.065f,0.05f,3,5),0.20f,1.80f+h+headDip,0.38f,flash(.95f),flash(.45f),flash(.38f),.7f,0.f,-1);
+ // Legs and feet (parts 20-21): tapered shin + shaped foot,
+ // standing on the floor while grounded, dangling while airborne.
+ Mesh leg=latheMesh({{0.02f,0.05f},{0.25f,0.038f},{0.48f,0.055f}},5);
+ leg=mergeMeshes(leg,transformMesh(ellipsoidMesh(0.09f,0.035f,0.15f,3,5),0.f,0.035f,0.06f,0));
+ leg=mergeMeshes(leg,transformMesh(ellipsoidMesh(0.05f,0.03f,0.08f,3,4),0.f,0.03f,0.16f,0));
+ const float legY=std::max(0.f,h-.22f);
+ place(leg,-.3f,legY,.05f,flash(.95f),flash(.55f),flash(.1f),.6f,0.f,-1);
+ place(leg,.3f,legY,.05f,flash(.95f),flash(.55f),flash(.1f),.6f,0.f,-1);
+ // Enrage hackle against the back line; self-stunned stars and
+ // the health bar unchanged from the legacy builder.
+ if(boss.enraged) place(boxMesh(.12f,.14f,.34f),0,1.45f+h,-0.42f,.7f,.12f,.06f,.5f,.2f,-1);
+ if(boss.selfStunned) for(int s=0;s<3;s++) {
+  const float a=static_cast<float>(ticks%90)*.07f+static_cast<float>(s)*2.09f;
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(.1f,.1f,.1f),x+std::cos(a)*.5f,3.3f,z+std::sin(a)*.5f,0),1,1,.3f,.4f,0.f,-1});
+ }
+ if(showHealthBar) m.parts.push_back(ModelPart{transformMesh(boxMesh(static_cast<float>(targetHealth)/600.f,.09f,.09f),x,3.01f+h,z+.02f,0),.9f,.17f,.12f});
+ return m;
+}
+// Anime Worcester Stage F: the sculpted Golden Chicken, Phase 3
+// (Poltriumph). The same 17-part layout, roles, colours,
+// materials, wind-up, facing, hit-flash exclusions, and health
+// bar as the legacy Phase 3 builder. The body is a broad squat
+// lathe hanging low (the lower stance); the head is larger; the
+// beak is broad; the crest is two thick splayed plumes; the tail
+// is a low wide fan; the wings are small, held high, and never
+// flap. Legacy phase colours and materials are kept exactly.
+// The unstable animation read comes from the silhouette plus the
+// existing movement code: the model adds no new tick-dependent
+// motion (Phase 3 keeps no flap, as in the legacy builder).
+inline Model buildAnimePoltriumphModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true) {
+ Model m;
+ const float x=boss.x, z=boss.z, h=boss.height;
+ float dx=boss.directionX, dz=boss.directionZ;
+ if(!std::isfinite(dx) || !std::isfinite(dz)) { dx=0.f; dz=1.f; }
+ const float dLen=std::sqrt(dx*dx+dz*dz);
+ if(dLen<1e-4f) { dx=0.f; dz=1.f; } else { dx/=dLen; dz/=dLen; }
+ const float yaw=std::atan2(dx,dz), c=std::cos(yaw), s=std::sin(yaw);
+ if(!std::isfinite(hitFlash)) hitFlash=0.f;
+ hitFlash=std::clamp(hitFlash,0.f,1.f);
+ auto place=[&](const Mesh& mesh,float lx,float y,float lz,float r,float g,float b,float rough,float metal,int slot) {
+  m.parts.push_back(ModelPart{transformMesh(mesh,x+lx*c+lz*s,y,z-lx*s+lz*c,yaw),r,g,b,rough,metal,slot});
+ };
+ auto flash=[&](float v) { return std::min(1.f,v+hitFlash*(1.f-v)*.8f); };
+ float r,g,bl; chickenBodyColor(boss,r,g,bl);
+ float hr,hg,hb; chickenHeadColor(boss,hr,hg,hb);
+ if(boss.enraged) { r*=.8f; g*=.8f; bl*=.8f; }
+ const float windup=boss.state==BossState::Telegraph?0.3f:0.f;
+ const float headDip=boss.state==BossState::Telegraph?-0.15f:0.f;
+ // Body (part 0): a broad squat lathe hanging low, 1.64
+ // footprint, plus a broad breast mass. No Metal tile, matching
+ // the legacy Phase 3 body.
+ Mesh body=latheMesh({{-0.80f,0.10f},{-0.60f,0.50f},{-0.30f,0.74f},{0.0f,0.82f},{0.25f,0.78f},{0.45f,0.60f},{0.60f,0.30f}},8,1.f,1.02f);
+ body=mergeMeshes(body,transformMesh(ellipsoidMesh(0.55f,0.45f,0.32f,5,6),0.f,-0.10f,0.55f,0));
+ place(body,0,1+h,0,flash(r),flash(g),flash(bl),.5f,.15f,-1);
+ // Head (part 1): a shaped lathe, larger than Phase 1.
+ Mesh head=latheMesh({{-0.42f,0.14f},{-0.28f,0.32f},{-0.05f,0.42f},{0.15f,0.40f},{0.30f,0.28f},{0.42f,0.09f}},8,1.f,0.95f);
+ place(head,0,1.95f+h+headDip,0.28f,flash(hr),flash(hg),flash(hb),.5f,.1f,-1);
+ // Beak (part 2): broad and short, tapered mandibles with bases
+ // embedded in the head.
+ Mesh beak=rotateMeshX(latheMesh({{0.f,0.13f},{0.12f,0.12f},{0.22f,0.07f},{0.30f,0.f}},6),1.5708f);
+ beak=mergeMeshes(beak,transformMesh(rotateMeshX(latheMesh({{0.f,0.08f},{0.10f,0.07f},{0.18f,0.03f},{0.24f,0.f}},5),1.5708f),0.f,-0.075f,0.02f,0));
+ place(beak,0,1.85f+h+headDip,0.52f,flash(1.f),flash(.32f),flash(.1f),.35f,.1f,-1);
+ // Eyes (parts 3-4): slanted ellipsoids with a stronger slant,
+ // red when enraged, never flash-mixed.
+ const float er=boss.enraged?1.f:.03f, eg=boss.enraged?.15f:.03f, eb=boss.enraged?.1f:.03f;
+ place(rotateMeshZ(ellipsoidMesh(0.085f,0.06f,0.05f,3,5),-0.5f),-0.28f,2.14f+h+headDip,0.50f,er,eg,eb,.25f,0.f,-1);
+ place(rotateMeshZ(ellipsoidMesh(0.085f,0.06f,0.05f,3,5),0.5f),0.28f,2.14f+h+headDip,0.50f,er,eg,eb,.25f,0.f,-1);
+ // Crest (part 5): two thick plumes splayed outward.
+ Mesh plume=latheMesh({{0.f,0.03f},{0.10f,0.11f},{0.20f,0.08f},{0.30f,0.f}},5);
+ Mesh crest=rotateMeshZ(rotateMeshX(plume,-0.3f),0.5f);
+ crest=mergeMeshes(crest,transformMesh(rotateMeshZ(rotateMeshX(plume,-0.3f),-0.5f),0.10f,0.f,0.f,0));
+ place(crest,0,2.30f+h+headDip,0.22f,flash(.8f),flash(.1f),flash(.07f),.5f,.2f,-1);
+ // Tail (part 6): three short feathers in a low wide fan.
+ Mesh tail;
+ const float fanA[3]={0.45f,0.f,-0.45f}, fanX[3]={-0.14f,0.f,0.14f};
+ for(int f=0;f<3;f++) {
+  Mesh feather=rotateMeshZ(rotateMeshX(featherMesh(0.80f,0.26f,0.05f),-0.9f),fanA[f]);
+  feather=transformMesh(feather,fanX[f],1.45f+h,-0.55f,0);
+  tail=mergeMeshes(tail,feather);
+ }
+ place(tail,0,0,0,flash(.15f),flash(.12f),flash(.1f),.6f,.1f,-1);
+ // Wings (parts 7-10): small feather pairs held high on the
+ // Phase 3 wing line. No flap, as in the legacy builder.
+ auto wingFeather=[&](float len,float wid,float angle,float ox,float oy,float oz) {
+  return transformMesh(rotateMeshZ(featherMesh(len,wid,0.05f),angle),ox,oy,oz,0);
+ };
+ for(int side=-1;side<=1;side+=2) {
+  const float sg=static_cast<float>(side);
+  Mesh inner=wingFeather(0.40f,0.26f,-sg*1.82f,sg*0.78f,1.50f+h+windup,0.f);
+  inner=mergeMeshes(inner,wingFeather(0.38f,0.24f,-sg*1.70f,sg*0.76f,1.46f+h+windup,0.12f));
+  place(inner,0,0,0,flash(.2f),flash(.6f),flash(.12f),.6f,.1f,-1);
+ }
+ for(int side=-1;side<=1;side+=2) {
+  const float sg=static_cast<float>(side);
+  Mesh outer=wingFeather(0.42f,0.24f,-sg*1.95f,sg*1.00f,1.50f+h+windup,-0.10f);
+  outer=mergeMeshes(outer,wingFeather(0.42f,0.24f,-sg*1.82f,sg*1.00f,1.50f+h+windup,0.f));
+  place(outer,0,0,0,flash(.32f),flash(.78f),flash(.18f),.6f,.1f,-1);
+ }
+ // Collar (part 11): a broad disc plate. Cheeks (parts 12-13):
+ // flattened ellipsoids proud of the head surface.
+ place(latheMesh({{-0.03f,0.52f},{0.03f,0.52f}},8,1.f,0.95f),0,1.55f+h,0,flash(.96f),flash(.9f),flash(.72f),.8f,0.f,-1);
+ place(ellipsoidMesh(0.09f,0.07f,0.05f,3,5),-0.26f,1.80f+h+headDip,0.54f,flash(.95f),flash(.45f),flash(.38f),.7f,0.f,-1);
+ place(ellipsoidMesh(0.09f,0.07f,0.05f,3,5),0.26f,1.80f+h+headDip,0.54f,flash(.95f),flash(.45f),flash(.38f),.7f,0.f,-1);
+ // Legs and feet (parts 14-15): tapered shin + shaped foot,
+ // standing on the floor while grounded, dangling while airborne.
+ Mesh leg=latheMesh({{0.02f,0.05f},{0.25f,0.038f},{0.48f,0.055f}},5);
+ leg=mergeMeshes(leg,transformMesh(ellipsoidMesh(0.09f,0.035f,0.15f,3,5),0.f,0.035f,0.06f,0));
+ leg=mergeMeshes(leg,transformMesh(ellipsoidMesh(0.05f,0.03f,0.08f,3,4),0.f,0.03f,0.16f,0));
+ const float legY=std::max(0.f,h-.22f);
+ place(leg,-.3f,legY,.05f,flash(.95f),flash(.55f),flash(.1f),.6f,0.f,-1);
+ place(leg,.3f,legY,.05f,flash(.95f),flash(.55f),flash(.1f),.6f,0.f,-1);
+ // Enrage hackle against the broad back line; self-stunned stars
+ // and the health bar unchanged from the legacy builder.
+ if(boss.enraged) place(boxMesh(.12f,.14f,.34f),0,1.45f+h,-0.65f,.7f,.12f,.06f,.5f,.2f,-1);
+ if(boss.selfStunned) for(int s=0;s<3;s++) {
+  const float a=static_cast<float>(ticks%90)*.07f+static_cast<float>(s)*2.09f;
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(.1f,.1f,.1f),x+std::cos(a)*.5f,3.3f,z+std::sin(a)*.5f,0),1,1,.3f,.4f,0.f,-1});
+ }
+ if(showHealthBar) m.parts.push_back(ModelPart{transformMesh(boxMesh(static_cast<float>(targetHealth)/600.f,.09f,.09f),x,3.01f+h,z+.02f,0),.9f,.17f,.12f});
+ return m;
+}
 // Fallback validation for the sculpted Phase 1 model: every part
 // a valid mesh, a sane part count and footprint. A failed
 // validation falls back to the legacy builder, so the Golden
@@ -592,13 +813,45 @@ inline bool goldenPhase1Valid(const Model& m) {
  if(b.minY<-0.01f) return false; // never below the floor
  return true;
 }
-// The Golden Chicken dispatcher. Phase 1 builds the sculpted
+// Fallback validation for the sculpted Phase 2 model: the six
+// flame parts plus the 16-part core, every part a valid mesh, a
+// sane footprint. The lower bound (22) is the entrance variant;
+// the calm model has 23 parts with the health bar.
+inline bool goldenPhase2Valid(const Model& m) {
+ if(m.parts.size()<22 || m.parts.size()>static_cast<std::size_t>(kGoldenChickenPartBudget)) return false;
+ if(!modelPartsValid(m)) return false;
+ const auto b=modelBounds(m);
+ if(!std::isfinite(b.minX) || !std::isfinite(b.maxX) || !std::isfinite(b.minY) || !std::isfinite(b.maxY) || !std::isfinite(b.minZ) || !std::isfinite(b.maxZ)) return false;
+ if(b.maxY-b.minY<2.0f || b.maxY-b.minY>4.0f) return false;
+ if(b.maxX-b.minX<1.0f || b.maxX-b.minX>4.0f) return false;
+ if(b.minY<-0.01f) return false;
+ return true;
+}
+// Fallback validation for the sculpted Phase 3 model: the
+// 16-part core, every part a valid mesh, a sane footprint.
+inline bool goldenPhase3Valid(const Model& m) {
+ if(m.parts.size()<16 || m.parts.size()>static_cast<std::size_t>(kGoldenChickenPartBudget)) return false;
+ if(!modelPartsValid(m)) return false;
+ const auto b=modelBounds(m);
+ if(!std::isfinite(b.minX) || !std::isfinite(b.maxX) || !std::isfinite(b.minY) || !std::isfinite(b.maxY) || !std::isfinite(b.minZ) || !std::isfinite(b.maxZ)) return false;
+ if(b.maxY-b.minY<2.0f || b.maxY-b.minY>4.0f) return false;
+ if(b.maxX-b.minX<1.0f || b.maxX-b.minX>4.0f) return false;
+ if(b.minY<-0.01f) return false;
+ return true;
+}
+// The Golden Chicken dispatcher. Each phase builds its sculpted
 // model and falls back to the legacy builder when validation
-// fails; phases 2 and 3 use the legacy builder directly.
+// fails; an out-of-range phase uses the legacy builder directly.
 inline Model buildChickenModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true) {
  if(boss.phase==1) {
   Model m=buildAnimeGoldenModel(boss,targetHealth,ticks,hitFlash,showHealthBar);
   if(goldenPhase1Valid(m)) return m;
+ } else if(boss.phase==2) {
+  Model m=buildAnimePhoenixModel(boss,targetHealth,ticks,hitFlash,showHealthBar);
+  if(goldenPhase2Valid(m)) return m;
+ } else if(boss.phase==3) {
+  Model m=buildAnimePoltriumphModel(boss,targetHealth,ticks,hitFlash,showHealthBar);
+  if(goldenPhase3Valid(m)) return m;
  }
  return buildLegacyChickenModel(boss,targetHealth,ticks,hitFlash,showHealthBar);
 }
