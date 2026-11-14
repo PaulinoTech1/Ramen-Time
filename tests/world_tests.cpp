@@ -625,12 +625,23 @@ int main() {
    }
    // gateSideIndex: the mask/name slot mapping for every gateSide code.
    require(DistrictWorld::gateSideIndex(-1)==0 && DistrictWorld::gateSideIndex(1)==1 && DistrictWorld::gateSideIndex(-2)==2 && DistrictWorld::gateSideIndex(2)==3 && DistrictWorld::gateSideIndex(0)==-1,"gateSideIndex maps every side code");
+   // A36 (Batch C): gateGuarded reads the mask bit for its side only;
+   // the 3D barrier and the travel block read the same derivation.
+   DistrictWorld guarded; guarded.enter(1);
+   require(!guarded.gateGuarded(-1) && !guarded.gateGuarded(1) && !guarded.gateGuarded(-2) && !guarded.gateGuarded(2) && !guarded.gateGuarded(0),"a fresh world has no guarded gates");
+   guarded.gateBlockMask=1u<<1u;
+   require(guarded.gateGuarded(1) && !guarded.gateGuarded(-1) && !guarded.gateGuarded(-2) && !guarded.gateGuarded(2),"gateGuarded reads the east bit only");
+   guarded.gateBlockMask=1u<<2u;
+   require(guarded.gateGuarded(-2) && !guarded.gateGuarded(1),"gateGuarded reads the south bit only");
+   guarded.gateBlockMask=15u;
+   require(guarded.gateGuarded(-1) && guarded.gateGuarded(1) && guarded.gateGuarded(-2) && guarded.gateGuarded(2),"all four sides guard when all bits are set");
    // travel() honours the mask, and the prompt names the guard: set the
    // transient state directly (a standalone world has no Session).
    DistrictWorld w; w.enter(1); w.area=AreaId::Canal; w.refresh(1);
    require(w.gateBlockMask==0 && w.gateGuardName[0]==nullptr,"a fresh world has no guard blocks");
    w.walkers[0]={6.5f,0.f}; w.gateCooldown=0; // Canal east gate
    w.gateBlockMask=1u<<1u; w.gateGuardName[1]="Kettle Warden";
+   require(w.gateGuarded(1),"the barrier reads the same bit the travel block reads");
    require(!w.travel(0,1),"a blocked gate does not open while its guard lives");
    require(w.area==AreaId::Canal,"the blocked crossing leaves the area unchanged");
    require(w.gatePrompt(0)=="Defeat the Kettle Warden to travel to Kelley Square - the square, the circle, the negotiations.","the guarded prompt names the guard and the destination");

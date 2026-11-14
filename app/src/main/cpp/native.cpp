@@ -583,6 +583,18 @@ void drawDistrict(unsigned presence) {
       box(gate, .025f, 0, .6f, .025f, 1.f, r, g, b);
       box(gate, .8f, -.9f, .14f, .8f, .14f, r, g, b);
       box(gate, .8f, .9f, .14f, .8f, .14f, r, g, b);
+      // A36 (Batch C): a guarded gate is visibly shut. The barrier is a
+      // horizontal beam joining the posts, a center stile, and a low
+      // threshold bar, in dark iron grey: the gateway reads filled
+      // instead of open, a shape difference, never color alone. The
+      // barrier reads gateGuarded, the same bit the travel block
+      // reads, so the picture and the block agree; no boss name is
+      // shown (C2: undiscovered guards stay unnamed everywhere).
+      if (world.gateGuarded(gi == 0 ? -1 : 1)) {
+        box(gate, 1.f, 0, .12f, .12f, .9f, .25f, .25f, .28f);
+        box(gate, .5f, 0, .12f, .5f, .12f, .25f, .25f, .28f);
+        box(gate, .12f, 0, .12f, .12f, .9f, .25f, .25f, .28f);
+      }
     }
     // Cross-street gates (Historical Worcester M8): north/south, amber, when they exist. Same plate-and-posts shape, rotated: the plate is wide in x and shallow in z, the posts flank along x.
     if (areaDef.south != ramen::AreaId::Count) {
@@ -592,6 +604,12 @@ void drawDistrict(unsigned presence) {
       box(0, .025f, gate, 1.f, .025f, .6f, r, g, b);
       box(-.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
       box(.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
+      // A36: the same barrier, rotated with the gate (see the west/east block).
+      if (world.gateGuarded(-2)) {
+        box(0, 1.f, gate, .9f, .12f, .12f, .25f, .25f, .28f);
+        box(0, .5f, gate, .12f, .5f, .12f, .25f, .25f, .28f);
+        box(0, .12f, gate, .9f, .12f, .12f, .25f, .25f, .28f);
+      }
     }
     if (areaDef.north != ramen::AreaId::Count) {
       const float gate = areaDef.northGateZ;
@@ -600,6 +618,12 @@ void drawDistrict(unsigned presence) {
       box(0, .025f, gate, 1.f, .025f, .6f, r, g, b);
       box(-.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
       box(.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
+      // A36: the same barrier, rotated with the gate (see the west/east block).
+      if (world.gateGuarded(2)) {
+        box(0, 1.f, gate, .9f, .12f, .12f, .25f, .25f, .28f);
+        box(0, .5f, gate, .12f, .5f, .12f, .25f, .25f, .28f);
+        box(0, .12f, gate, .9f, .12f, .12f, .25f, .25f, .28f);
+      }
     }
     // w10 one-slot alternative: the Convergence disc, after
     // the cross-street gates per the w10 anchor. Per-frame drawModel,

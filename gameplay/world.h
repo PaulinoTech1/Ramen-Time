@@ -419,6 +419,10 @@ struct DistrictWorld {
  // travel block share this mapping, so a side's mask bit and name slot
  // can never disagree.
  static int gateSideIndex(int side) { return side==-1?0:side==1?1:side==-2?2:side==2?3:-1; }
+ // A36 (Batch C): is this side's gate shut by a living guard? The 3D
+ // barrier reads the same mask bit the travel block reads, so the
+ // picture and the block agree. Side 0 (no gate) is never guarded.
+ bool gateGuarded(int side) const { const int idx=gateSideIndex(side); return idx>=0 && (gateBlockMask&(1u<<static_cast<unsigned>(idx)))!=0; }
  int gateSide(unsigned player) const {
   if(player>=12) return 0;
   const auto& p=walkers[player];
