@@ -367,8 +367,13 @@ inline Mesh animeTorsoMesh(float width=1.f,float bodyY=1.f) {
 // every silhouette variant.
 inline Mesh animeLegMesh(float side,float swing,float lunge,float legDrop,float width=1.f,float bodyY=1.f) {
  Mesh m=transformMesh(latheMesh({{0.06f*bodyY,0.045f*width},{0.30f*bodyY,0.055f*width},{0.48f*bodyY,0.07f*width},{0.68f*bodyY,0.075f*width},{0.72f*bodyY,0.05f*width}},8,1.f,0.9f),side*0.085f*width,-legDrop,swing+lunge,0);
- // Shoe: toe ellipsoid pointing forward, heel at the back.
- m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.055f*width,0.04f*bodyY,0.10f*width,4,6),side*0.085f*width,0.04f*bodyY-legDrop,swing+lunge+0.03f,0));
+ // Shoe: toe ellipsoid pointing forward, heel at the back. The shoe
+ // stays planted on the floor in every state (centre 0.04*bodyY, half
+ // height 0.04*bodyY, bottom exactly 0): the legacy foot never takes
+ // the dodge drop, only the thigh and shin do, and the anime shoe
+ // must keep the same contract or the dodge sinks it below the floor
+ // (Stage G: the shoe dipped to -0.04 in every slot while dodging).
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.055f*width,0.04f*bodyY,0.10f*width,4,6),side*0.085f*width,0.04f*bodyY,swing+lunge+0.03f,0));
  return m;
 }
 // One arm: a tapered lathe from shoulder to wrist plus a shaped
