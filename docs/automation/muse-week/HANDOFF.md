@@ -1,5 +1,12 @@
 # HANDOFF.md — Operation Seven-Day Autonomous Development
 
+**END-STATE NOTICE (Feel Alive Batch F, 2026-11-14):** The actions below are
+stale (Nov 11) and must not be executed as written. Current state: main
+`661fb23c`, gate 196/196, HOST_BENCH_CHECKSUM=2629. Operation Make Worcester
+Feel Alive is closed; start from FEEL_ALIVE_INTEGRATION_REPORT.md in this
+directory, re-verify the live main ref via API, and re-run the gate before
+any new work. The next operation is dispatched separately by the parent.
+
 Immediate next actions for context recovery. A successor session must be able to resume by reading this file and the repo.
 
 **Last updated:** 2026-11-11 ~06:05 EST

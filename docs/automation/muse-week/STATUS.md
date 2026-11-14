@@ -1,5 +1,14 @@
 # STATUS.md — Operation Seven-Day Autonomous Development
 
+**END-STATE NOTICE (Feel Alive Batch F, 2026-11-14):** The content below is
+stale Day 1 bookkeeping and is preserved for history; do not implement from
+it without re-verifying. Current state: main `661fb23c`, gate 196/196,
+HOST_BENCH_CHECKSUM=2629. Operation Make Worcester Feel Alive (Batches A-F)
+is closed pending Boss's device pass and the C4 voice answers; see
+FEEL_ALIVE_INTEGRATION_REPORT.md and FEEL_ALIVE_DEVICE_CHECKLIST.md in this
+directory. Operation Anime Worcester and the C++ engine performance work are
+queued and dispatched separately; Batch F started neither.
+
 **Week:** 2026-11-11 to 2026-11-18 (168 hours)
 **Current phase:** Day 1 — Baseline, Integration and Automation
 **Last updated:** 2026-11-13 ~20:15 EST

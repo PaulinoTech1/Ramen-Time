@@ -1,5 +1,12 @@
 # WORK_QUEUE.md — Operation Seven-Day Autonomous Development
 
+**END-STATE NOTICE (Feel Alive Batch F, 2026-11-14):** The queue below is
+stale Day 1-3 bookkeeping and is preserved for history; do not pull tasks
+from it without re-verifying. Operation Make Worcester Feel Alive (Batches
+A-F) is closed; the authoritative open-decision list is in
+FEEL_ALIVE_INTEGRATION_REPORT.md in this directory. Current state: main
+`661fb23c`, gate 196/196, HOST_BENCH_CHECKSUM=2629.
+
 Prioritized actionable tasks. Highest priority first. Pull from the fallback queue when blocked.
 
 ## In progress
