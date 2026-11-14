@@ -121,6 +121,124 @@ int main() {
   const auto trm=buildRailConductorModel(tr,0);
   require(modelBounds(trm).maxY>modelBounds(rm).maxY,"the Rail Conductor lantern rises on telegraph");
  }
+ // Anime Worcester Stage F: the public builders dispatch to sculpted
+ // models with the verbatim legacy builders as fallback. Sculpted
+ // part identity, verbatim prop geometry, colour/material identity,
+ // budgets, validator rejection, and legacy identity.
+ {
+  using namespace regionalModelsA;
+  const auto ka=buildAnimeKettleWardenModel(kettle,0), kl=buildLegacyKettleWardenModel(kettle,0);
+  const auto ca=buildAnimeCensusHenModel(census,0), cl=buildLegacyCensusHenModel(census,0);
+  const auto ga=buildAnimeGlassbeakModel(glass,0), gl=buildLegacyGlassbeakModel(glass,0);
+  const auto ra=buildAnimeRailConductorModel(rail,0), rl=buildLegacyRailConductorModel(rail,0);
+  const auto ba=buildAnimeBrineMatriarchModel(brine,0), bl=buildLegacyBrineMatriarchModel(brine,0);
+  // Sculpted part identity: lathes, heads, beaks, eyes, plumes.
+  require(ka.parts[0].mesh.vertices.size()==288 && ka.parts[4].mesh.vertices.size()==144,"the sculpted Kettle boiler and hood are lathes");
+  require(ka.parts[13].mesh.vertices.size()==72 && ka.parts[20].mesh.vertices.size()==72,"the sculpted Kettle feathers and crest are plumes");
+  require(ka.parts[16].mesh.vertices.size()==564 && ka.parts[17].mesh.vertices.size()==162 && ka.parts[18].mesh.vertices.size()==90,"the sculpted Kettle head, beak, and eye are shaped");
+  require(ca.parts[9].mesh.vertices.size()==240 && ca.parts[12].mesh.vertices.size()==144,"the sculpted Census torso and wings are shaped");
+  require(ca.parts[14].mesh.vertices.size()==564 && ca.parts[15].mesh.vertices.size()==162 && ca.parts[25].mesh.vertices.size()==72,"the sculpted Census head, beak, and crest are shaped");
+  require(ga.parts[0].mesh.vertices.size()==96 && ga.parts[2].mesh.vertices.size()==180,"the sculpted Glassbeak body and head are faceted lathes");
+  require(ga.parts[3].mesh.vertices.size()==162 && ga.parts[6].mesh.vertices.size()==48 && ga.parts[11].mesh.vertices.size()==48,"the sculpted Glassbeak beak and shards are shaped");
+  require(ra.parts[2].mesh.vertices.size()==192 && ra.parts[4].mesh.vertices.size()==564,"the sculpted Rail body and head are shaped");
+  require(ra.parts[8].mesh.vertices.size()==162 && ra.parts[9].mesh.vertices.size()==90,"the sculpted Rail beak and eye are shaped");
+  require(ba.parts[3].mesh.vertices.size()==240 && ba.parts[4].mesh.vertices.size()==180 && ba.parts[5].mesh.vertices.size()==564,"the sculpted Brine body, belly, and head are shaped");
+  require(ba.parts[10].mesh.vertices.size()==90 && ba.parts[12].mesh.vertices.size()==162,"the sculpted Brine eye and beak are shaped");
+  // Verbatim props: identical vertex geometry between legacy and
+  // sculpted builds at the same tick and state.
+  auto samePart=[&](const Model& a,const Model& b,std::size_t i) {
+   if(a.parts[i].mesh.vertices.size()!=b.parts[i].mesh.vertices.size()) return false;
+   for(std::size_t v=0;v<a.parts[i].mesh.vertices.size();v++) {
+    const auto& va=a.parts[i].mesh.vertices[v], vb=b.parts[i].mesh.vertices[v];
+    if(!near(va.x,vb.x) || !near(va.y,vb.y) || !near(va.z,vb.z)) return false;
+   }
+   return true;
+  };
+  for(std::size_t i:{1u,2u,3u,5u,6u,7u,8u,9u,10u,11u,12u,21u,22u,23u}) require(samePart(ka,kl,i),"a Kettle prop part is verbatim");
+  for(std::size_t i:{0u,1u,2u,3u,4u,5u,6u,7u,8u,10u,11u,18u,19u,20u,21u,22u,23u,24u}) require(samePart(ca,cl,i),"a Census prop part is verbatim");
+  for(std::size_t i:{1u,9u,10u,14u,15u,16u,17u,18u,19u,20u,21u}) require(samePart(ga,gl,i),"a Glassbeak prop part is verbatim");
+  for(std::size_t i:{0u,1u,3u,5u,6u,7u,11u,12u,13u,14u,15u,16u,17u,18u,19u,20u,21u,22u,23u,24u}) require(samePart(ra,rl,i),"a Rail prop part is verbatim");
+  for(std::size_t i:{0u,1u,2u,6u,7u,8u,9u,13u,14u,15u,16u,17u,18u,19u,20u,21u,22u,23u,24u,25u,26u}) require(samePart(ba,bl,i),"a Brine prop part is verbatim");
+  // Colour/material identity in every state and flash level.
+  auto colorMatch=[&](const Model& a,const Model& b) {
+   if(a.parts.size()!=b.parts.size()) return false;
+   for(std::size_t i=0;i<a.parts.size();i++) {
+    if(!near(a.parts[i].r,b.parts[i].r) || !near(a.parts[i].g,b.parts[i].g) || !near(a.parts[i].b,b.parts[i].b)) return false;
+    if(!near(a.parts[i].roughness,b.parts[i].roughness) || !near(a.parts[i].metalness,b.parts[i].metalness) || a.parts[i].textureSlot!=b.parts[i].textureSlot) return false;
+   }
+   return true;
+  };
+  for(int st=0;st<2;st++) for(float fl:{0.f,1.f}) {
+   KettleWarden kb=kettle; kb.state=st?BossState::Telegraph:BossState::Approach;
+   require(colorMatch(buildAnimeKettleWardenModel(kb,30,fl),buildLegacyKettleWardenModel(kb,30,fl)),"Kettle colours and materials match legacy");
+   CensusHen cb=census; cb.state=st?BossState::Telegraph:BossState::Approach;
+   require(colorMatch(buildAnimeCensusHenModel(cb,30,fl),buildLegacyCensusHenModel(cb,30,fl)),"Census colours and materials match legacy");
+   Glassbeak gb=glass; gb.state=st?BossState::Telegraph:BossState::Approach;
+   require(colorMatch(buildAnimeGlassbeakModel(gb,30,fl),buildLegacyGlassbeakModel(gb,30,fl)),"Glassbeak colours and materials match legacy");
+   RailConductor rb=rail; rb.state=st?BossState::Telegraph:BossState::Approach;
+   require(colorMatch(buildAnimeRailConductorModel(rb,30,fl),buildLegacyRailConductorModel(rb,30,fl)),"Rail colours and materials match legacy");
+   BrineMatriarch bb=brine; bb.state=st?BossState::Telegraph:BossState::Approach;
+   require(colorMatch(buildAnimeBrineMatriarchModel(bb,30,fl),buildLegacyBrineMatriarchModel(bb,30,fl)),"Brine colours and materials match legacy");
+  }
+  // Budgets: exact totals, all inside the decided 4000-vertex boss
+  // budget, and far under the cached-slot bound.
+  auto totalVerts=[&](const Model& m) { std::size_t n=0; for(const auto& p:m.parts) n+=p.mesh.vertices.size(); return n; };
+  require(totalVerts(ka)==3054 && totalVerts(ca)==2238 && totalVerts(ga)==1578,"sculpted group A totals are pinned (Kettle, Census, Glassbeak)");
+  require(totalVerts(ra)==1986 && totalVerts(ba)==3258,"sculpted group A totals are pinned (Rail, Brine)");
+  for(const auto* m:{&ka,&ca,&ga,&ra,&ba}) {
+   require(totalVerts(*m)<=4000,"a sculpted group A model fits the 4000-vertex boss budget");
+   require(totalVerts(*m)<65536,"a sculpted group A model fits the cached-slot bound");
+  }
+  // Validators accept the sculpted models in every state and tick.
+  for(int st=0;st<2;st++) for(int tk:{0,30,59}) {
+   KettleWarden kb=kettle; kb.state=st?BossState::Telegraph:BossState::Approach;
+   require(kettleWardenValid(buildAnimeKettleWardenModel(kb,tk)),"the sculpted Kettle validates");
+   CensusHen cb=census; cb.state=st?BossState::Telegraph:BossState::Approach;
+   require(censusHenValid(buildAnimeCensusHenModel(cb,tk)),"the sculpted Census validates");
+   Glassbeak gb=glass; gb.state=st?BossState::Telegraph:BossState::Approach;
+   require(glassbeakValid(buildAnimeGlassbeakModel(gb,tk)),"the sculpted Glassbeak validates");
+   RailConductor rb=rail; rb.state=st?BossState::Telegraph:BossState::Approach;
+   require(railConductorValid(buildAnimeRailConductorModel(rb,tk)),"the sculpted Rail validates");
+   BrineMatriarch bb=brine; bb.state=st?BossState::Telegraph:BossState::Approach;
+   require(brineMatriarchValid(buildAnimeBrineMatriarchModel(bb,tk)),"the sculpted Brine validates");
+  }
+  // Validators reject corrupted models: empty, truncated, over
+  // count, empty part, NaN vertex, over height, sunk below floor.
+  auto corruptTests=[&](const Model& good,auto valid,const char* name) {
+   Model empty; require(!valid(empty),name);
+   Model cut=good; cut.parts.pop_back(); require(!valid(cut),name);
+   Model over=good; over.parts.push_back(good.parts[0]); require(!valid(over),name);
+   Model hollow=good; hollow.parts[0].mesh.vertices.clear(); require(!valid(hollow),name);
+   Model nanm=good; nanm.parts[0].mesh.vertices[0].x=std::nanf(""); require(!valid(nanm),name);
+   Model tall=good; for(auto& p:tall.parts) for(auto& v:p.mesh.vertices) v.y*=2.f; require(!valid(tall),name);
+   Model sunk=good; for(auto& p:sunk.parts) for(auto& v:p.mesh.vertices) v.y-=1.f; require(!valid(sunk),name);
+  };
+  corruptTests(ka,kettleWardenValid,"a corrupted Kettle model is rejected");
+  corruptTests(ca,censusHenValid,"a corrupted Census model is rejected");
+  corruptTests(ga,glassbeakValid,"a corrupted Glassbeak model is rejected");
+  corruptTests(ra,railConductorValid,"a corrupted Rail model is rejected");
+  corruptTests(ba,brineMatriarchValid,"a corrupted Brine model is rejected");
+  // The dispatcher returns the sculpted builder output exactly.
+  require(samePart(buildKettleWardenModel(kettle,0),ka,0) && buildKettleWardenModel(kettle,0).parts.size()==ka.parts.size(),"the Kettle dispatcher returns the sculpted model");
+  require(samePart(buildCensusHenModel(census,0),ca,9) && buildCensusHenModel(census,0).parts.size()==ca.parts.size(),"the Census dispatcher returns the sculpted model");
+  require(samePart(buildGlassbeakModel(glass,0),ga,0) && buildGlassbeakModel(glass,0).parts.size()==ga.parts.size(),"the Glassbeak dispatcher returns the sculpted model");
+  require(samePart(buildRailConductorModel(rail,0),ra,2) && buildRailConductorModel(rail,0).parts.size()==ra.parts.size(),"the Rail dispatcher returns the sculpted model");
+  require(samePart(buildBrineMatriarchModel(brine,0),ba,3) && buildBrineMatriarchModel(brine,0).parts.size()==ba.parts.size(),"the Brine dispatcher returns the sculpted model");
+  // Wind-up moves the sculpted head groups by the legacy amounts.
+  {
+   KettleWarden kb=kettle; kb.state=BossState::Telegraph;
+   require(near(meshBounds(buildAnimeKettleWardenModel(kb,0).parts[16].mesh).minY-meshBounds(ka.parts[16].mesh).minY,0.15f,0.01f),"the sculpted Kettle head rises 0.15 on telegraph");
+   CensusHen cb=census; cb.state=BossState::Telegraph;
+   require(near(meshBounds(buildAnimeCensusHenModel(cb,0).parts[14].mesh).minY-meshBounds(ca.parts[14].mesh).minY,0.15f,0.01f),"the sculpted Census head rises 0.15 on telegraph");
+   RailConductor rb=rail; rb.state=BossState::Telegraph;
+   require(near(meshBounds(buildAnimeRailConductorModel(rb,0).parts[4].mesh).minY-meshBounds(ra.parts[4].mesh).minY,0.20f,0.01f),"the sculpted Rail head rises 0.20 on telegraph");
+   BrineMatriarch bb=brine; bb.state=BossState::Telegraph;
+   require(near(meshBounds(buildAnimeBrineMatriarchModel(bb,0).parts[5].mesh).minY-meshBounds(ba.parts[5].mesh).minY,0.12f,0.01f),"the sculpted Brine head rises 0.12 on telegraph");
+  }
+  // Legacy identity: the fallback builders keep their exact totals.
+  require(totalVerts(kl)==2064 && totalVerts(cl)==1284 && totalVerts(gl)==1356,"legacy group A totals are pinned (Kettle, Census, Glassbeak)");
+  require(totalVerts(rl)==1320 && totalVerts(bl)==2904,"legacy group A totals are pinned (Rail, Brine)");
+ }
  // Deterministic: the same boss and tick build the same model twice.
  {
   const auto again=buildBrineMatriarchModel(brine,0);
