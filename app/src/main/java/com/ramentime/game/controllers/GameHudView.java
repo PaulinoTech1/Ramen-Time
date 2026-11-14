@@ -47,7 +47,7 @@ final class GameHudView extends LinearLayout {
   GradientDrawable panel=new GradientDrawable(); panel.setColor(0xed191b22); panel.setCornerRadius(dp(12)); panel.setStroke(dp(1),0x997f6a49); setBackground(panel);
   LinearLayout heading=new LinearLayout(context); heading.setGravity(android.view.Gravity.CENTER_VERTICAL); addView(heading);
   title=label(18,GOLD); title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  pauseControl=new Button(context); pauseControl.setAllCaps(false); pauseControl.setTextSize(11); pauseControl.setFocusable(false); pauseControl.setMinWidth(0); pauseControl.setMinimumWidth(0); heading.addView(pauseControl,new LinearLayout.LayoutParams(dp(76),dp(42)));
+  pauseControl=new Button(context); pauseControl.setAllCaps(false); pauseControl.setTextSize(11); pauseControl.setFocusable(false); pauseControl.setMinWidth(0); pauseControl.setMinimumWidth(0); heading.addView(pauseControl,new LinearLayout.LayoutParams(dp(76),dp(48)));
   bossStatus=label(11,0xffd8d0c0); addView(bossStatus);
   bossBar=new ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal); bossBar.setProgressTintList(ColorStateList.valueOf(0xffeaa04c)); bossBar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff47404a));
   LayoutParams bar=new LayoutParams(-1,dp(7)); bar.topMargin=dp(5); bar.bottomMargin=dp(9); addView(bossBar,bar);
@@ -82,7 +82,9 @@ final class GameHudView extends LinearLayout {
   title.setTextSize((combat?14:18)*textScale); body.setTextSize((combat?13:14)*textScale); bossStatus.setTextSize((combat?10:11)*textScale);
   setPadding(dp(combat?10:14),dp(combat?5:10),dp(combat?10:14),dp(combat?6:12));
   LinearLayout.LayoutParams pauseSize=(LinearLayout.LayoutParams)pauseControl.getLayoutParams();
-  int pauseHeight=dp(combat?32:42),pauseWidth=dp(combat?64:76);
+  // Feel Alive A35: the pause target is 48dp tall in both modes (it was
+  // 42dp, 32dp in combat). Widths stay mode-specific (76/64dp).
+  int pauseHeight=dp(48),pauseWidth=dp(combat?64:76);
   if(pauseSize.height!=pauseHeight || pauseSize.width!=pauseWidth) { pauseSize.height=pauseHeight; pauseSize.width=pauseWidth; pauseControl.setLayoutParams(pauseSize); }
   pauseControl.setMinHeight(0); pauseControl.setMinimumHeight(0); pauseControl.setPadding(dp(4),0,dp(4),0);
   LinearLayout.LayoutParams barSize=(LinearLayout.LayoutParams)bossBar.getLayoutParams();

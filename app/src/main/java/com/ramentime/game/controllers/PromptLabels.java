@@ -36,4 +36,36 @@ final class PromptLabels {
    default: return null;
   }
  }
+ /** Wrap a per-player QTE status line into groups of 4 players per
+  * line so the 12-player status stays readable inside the fixed
+  * 350x180dp cue (Feel Alive Batch E). The status is space-separated
+  * "P<n> <state>" pairs (DONE/WAIT/OFF or mash counts); anything that
+  * is not that shape is returned unchanged, never mangled. */
+ static String wrapStatus(String status) {
+  if(status==null || status.isEmpty()) return "";
+  String[] tokens=status.split(" ");
+  if(tokens.length%2!=0) return status;
+  for(int i=0;i<tokens.length;i+=2) {
+   String label=tokens[i];
+   if(label.length()<2 || label.length()>3 || label.charAt(0)!='P') return status;
+   try { int n=Integer.parseInt(label.substring(1)); if(n<1 || n>12) return status; }
+   catch(NumberFormatException ignored) { return status; }
+  }
+  StringBuilder out=new StringBuilder();
+  for(int i=0;i<tokens.length;i++) {
+   if(i>0) out.append(i%8==0?'\n':' ');
+   out.append(tokens[i]);
+  }
+  return out.toString();
+ }
+ /** The QTE cue text size for a wrapped status line: 30sp for one
+  * status line (up to 4 players), 24sp for two (5-8), 20sp for three
+  * (9-12). The cue keeps its 350x180dp size; the text shrinks so all
+  * lines fit. */
+ static float cueTextSizeSp(String wrappedStatus) {
+  if(wrappedStatus==null || wrappedStatus.isEmpty()) return 30f;
+  int lines=1;
+  for(int i=0;i<wrappedStatus.length();i++) if(wrappedStatus.charAt(i)=='\n') lines++;
+  return lines<=1?30f:lines==2?24f:20f;
+ }
 }

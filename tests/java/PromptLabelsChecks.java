@@ -33,6 +33,26 @@ public final class PromptLabelsChecks {
   check(PromptLabels.actionFor("HOLD THEN RELEASE!")==null,"the comma-less hold string is not a QTE action");
   check(PromptLabels.actionFor("BOGUS")==null,"an unknown action maps to nothing");
   check(PromptLabels.actionFor(null)==null,"a null action maps to nothing");
+  // Feel Alive Batch E: the per-player status wraps into groups of 4
+  // and the cue text shrinks so the 12-player status fits the cue.
+  check("P1 DONE P2 WAIT".equals(PromptLabels.wrapStatus("P1 DONE P2 WAIT")),"two players stay on one line");
+  check("P1 DONE P2 WAIT P3 OFF P4 DONE".equals(PromptLabels.wrapStatus("P1 DONE P2 WAIT P3 OFF P4 DONE")),"four players stay on one line");
+  check("P1 DONE P2 WAIT P3 OFF P4 DONE\nP5 WAIT".equals(PromptLabels.wrapStatus("P1 DONE P2 WAIT P3 OFF P4 DONE P5 WAIT")),"five players wrap after the fourth");
+  check("P1 DONE P2 DONE P3 DONE P4 DONE\nP5 DONE P6 DONE P7 DONE P8 DONE\nP9 DONE P10 DONE P11 DONE P12 DONE".equals(PromptLabels.wrapStatus("P1 DONE P2 DONE P3 DONE P4 DONE P5 DONE P6 DONE P7 DONE P8 DONE P9 DONE P10 DONE P11 DONE P12 DONE")),"twelve players wrap into three lines of four");
+  check("P1 7/12 P2 3/12 P3 0/12 P4 12/12\nP5 1/12".equals(PromptLabels.wrapStatus("P1 7/12 P2 3/12 P3 0/12 P4 12/12 P5 1/12")),"mash counts wrap the same way");
+  check("".equals(PromptLabels.wrapStatus(null)),"a null status wraps to empty");
+  check("".equals(PromptLabels.wrapStatus("")),"an empty status wraps to empty");
+  check("BOGUS".equals(PromptLabels.wrapStatus("BOGUS")),"a non-pair status is returned unchanged");
+  check("P1".equals(PromptLabels.wrapStatus("P1")),"an odd token count is returned unchanged");
+  check("P13 DONE".equals(PromptLabels.wrapStatus("P13 DONE")),"an out-of-range slot is returned unchanged");
+  check("PX DONE".equals(PromptLabels.wrapStatus("PX DONE")),"a non-numeric label is returned unchanged");
+  check("P1 DONE  P2 WAIT".equals(PromptLabels.wrapStatus("P1 DONE  P2 WAIT")),"a double space is returned unchanged, never mangled");
+  check(PromptLabels.cueTextSizeSp("")==30f,"no status line keeps the 30sp cue");
+  check(PromptLabels.cueTextSizeSp(null)==30f,"a null status keeps the 30sp cue");
+  check(PromptLabels.cueTextSizeSp("P1 DONE P2 WAIT")==30f,"one status line keeps the 30sp cue");
+  check(PromptLabels.cueTextSizeSp("P1 DONE P2 WAIT P3 OFF P4 DONE\nP5 WAIT")==24f,"two status lines shrink the cue to 24sp");
+  check(PromptLabels.cueTextSizeSp("a\nb\nc")==20f,"three status lines shrink the cue to 20sp");
+  check(PromptLabels.cueTextSizeSp("a\nb\nc\nd")==20f,"four status lines stay at the 20sp floor");
   System.out.println("PromptLabels checks="+checks+" PASS");
  }
 }
