@@ -26,6 +26,7 @@
 #include "gameplay/bosses/regional_models_a.h"
 #include "gameplay/bosses/regional_models_b.h"
 #include "gameplay/bosses/regional_models_c.h"
+#include "gameplay/bosses/susano_model.h"
 #include "gameplay/scenes/market_scene.h"
 #include "gameplay/scenes/canal_scene.h"
 #include "gameplay/material_kit.h"
@@ -903,6 +904,7 @@ void drawRegionalFight() {
   else if(const auto* e=std::get_if<ramen::ChashuEmperorEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildChashuEmperorModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
   else if(const auto* e=std::get_if<ramen::TonkotsuTitanEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTonkotsuTitanModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
   else if(const auto* e=std::get_if<ramen::TruffleTyrantEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTruffleTyrantModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::SusanoChickenEncounter>(&rf.enc)) { const auto sm=ramen::buildSusanoModel(e->boss,bossTicks,hitFlash); if(ramen::susanoModelValid(sm)) { drawModel(sm); drewBossModel=true; } }
   if(!drewBossModel) { const float fr=tele?1.f:.85f, fg=tele?.55f:.56f, fb=exec?.1f:.12f; box(bx,bh+.9f,bz,.9f,1.8f,.9f,fr+hitFlash*(1.f-fr)*.8f,fg+hitFlash*(1.f-fg)*.8f,fb+hitFlash*(1.f-fb)*.8f); }
   // Feel Alive A21: the telegraph/execute distinction is shape, never
   // hue alone. Telegraphing draws one ring; executing draws a second,
