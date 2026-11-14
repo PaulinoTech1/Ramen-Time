@@ -43,6 +43,15 @@ public final class HudTextChecks {
   check(HudText.readable("The Burnside Fountain stood in Central Square until 1969.",labels).equals("The Burnside Fountain stood in Central Square until 1969."),"Central Square is never rewritten");
   check(HudText.readable("College of the Holy Cross",labels).equals("College of the Holy Cross"),"Holy Cross is never rewritten under a remap");
   check(HudText.readable("Crossfire",labels).equals("Crossfire"),"a word starting with Cross is never rewritten");
+  // Feel Alive Batch E: {Action} tokens (the moves tutorial) render
+  // through the live bindings like every other control phrase.
+  check(HudText.readable("Press {Throw} to throw an egg.").equals("Press R1 to throw an egg."),"the Throw token renders the default label");
+  check(HudText.readable("{Confirm} {Dodge} {Collect} {Soy sauce} {Throw} {Guard} {Explore} {Map} {Pause} {Charge}").equals("X Circle Square Triangle R1 L1 L2 Button 1 Start R2"),"every action token renders its default label");
+  check(HudText.readable("Press {Confirm} or {Dodge}.",labels).equals("Press R3 or L3."),"remapped Confirm/Dodge tokens render");
+  check(HudText.readable("Hold {Guard} to brace. {Map} opens the map.",labels).equals("Hold Guard to brace. Map opens the map."),"unmapped actions render their own names");
+  check(HudText.readable("{BOGUS} stays.").equals("{BOGUS} stays."),"an unknown brace token is never rewritten");
+  check(HudText.readable("[SHOUT] Press {Confirm}!").equals("Press X!"),"a tone tag strips beside a token");
+  check(HudText.readable("Lesson 1 of 12: Walk").equals("Lesson 1 of 12: Walk"),"tutorial lesson headings pass through unchanged");
   System.out.println("HUD text checks="+checks+" PASS");
  }
 }

@@ -273,6 +273,7 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  else if(std::strcmp(def.id,"susano_city_to_fifth")==0) title="THE UNBROKEN FIFTH";
  else if(std::strcmp(def.id,"susano_fifth_bowl")==0) title="THE FIFTH BOWL";
  else if(std::strcmp(def.id,"black_hole_mash")==0) title="ESCAPE THE BLACK HOLE";
+ else if(std::strcmp(def.id,"moves_tutorial")==0) title="PRACTICE PROMPT"; // Feel Alive Batch E: the tutorial QTE lesson, not a registry def
  std::string s=title;
  if(std::strcmp(def.id,"phoenix_close")==0)s="PHOENIX FLOWER - P"+std::to_string(q.activePrompt().targetPlayer+1);
  s+="\n";

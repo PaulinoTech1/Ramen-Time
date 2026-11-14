@@ -1,0 +1,274 @@
+#pragma once
+#include <array>
+#include <cmath>
+#include <string>
+#include "arena.h"
+#include "qte.h"
+#include "cinematic.h"
+namespace ramen {
+// Feel Alive Batch E: the focused playable moves tutorial. Transient,
+// never saved: it runs once per fresh campaign, on arrival page 0,
+// using session.arena as a non-combat practice arena. Any present
+// player's success advances a lesson (the opening-dialogue
+// convention). Lessons use the REAL arena and the REAL QTE: the
+// predicates watch arena events, counters, and positions, never
+// scripted flags. The arena is discarded when the opening hands off
+// to the real fight, so nothing here can leak into the campaign:
+// mastery never drains (the tutorial steps the arena directly, never
+// through the fight path), hunger never ticks, and no record changes.
+// Voice: C4 is still unanswered, so the tutorial is text only; it
+// assumes no voice approach. Touch: Guard, Charge, and Aim have no
+// touch input path (controller-only bindings), so those lessons say
+// so plainly and stay skippable; a touch player is never soft-locked.
+enum class TutorialLesson { Move, Aim, Throw, HitTarget, Dodge, Charge, Guard, Pickup, Revive, Cure, SoyCard, Qte, Done };
+inline constexpr int kTutorialLessonCount=12; // Done is the completion card, not a lesson
+struct MovesTutorial {
+ bool active{};
+ bool decided{}; // the offer was answered by accepting; prevents a re-offer after completion
+ TutorialLesson lesson{TutorialLesson::Move};
+ // The offer watch: a dodge held from before the offer must not
+ // accept it, so the held state starts all-true (release required).
+ std::array<bool,12> offerDodgeHeld{{true,true,true,true,true,true,true,true,true,true,true,true}};
+ std::array<bool,12> dodgeHeld{},confirmHeld{};
+ std::array<float,12> spawnX{},spawnZ{};
+ int lessonTicks{};
+ int guardTicks{}; // consecutive ticks any present player held Guard
+ bool chargeReadySeen{}; // the charge lesson reached full charge; the release throw completes it
+ int partnerSlot{-1}; // the training-partner slot (lowest non-present slot), or -1 when the party is full
+ std::array<int,12> reviveBaseline{},cureBaseline{};
+ int collectPressTick{-1},collectPressPlayer{-1},collectPressInventory{};
+ QteSequence qte{};
+ bool qteStarted{},qteRan{},qteSucceeded{};
+ void requireRelease() { dodgeHeld.fill(true); confirmHeld.fill(true); }
+ // The offer watch. Returns true on a fresh Dodge edge. Never
+ // consumes Confirm: the press falls through to the opening.
+ bool offerStep(const std::array<Input,12>& in,unsigned presence) {
+  bool accept=false;
+  for(unsigned i=0;i<12;i++) {
+   const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
+   const bool down=connected && in[i].dodge;
+   accept=accept||(down && !offerDodgeHeld[i]); offerDodgeHeld[i]=down;
+  }
+  return accept;
+ }
+ void begin(unsigned presence,Arena& arena) {
+  active=true; decided=true; lesson=TutorialLesson::Move; lessonTicks=0;
+  arena=Arena(false); // the practice arena: target at (0,-2), pads, no boss
+  arena.setPresence(presence&4095u);
+  arena.allowRevive=true; // the regional-encounter mechanism; the revive/cure block runs here
+  arena.targetHealth=100;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { arena.players[i].inventory=4; spawnX[i]=arena.players[i].x; spawnZ[i]=arena.players[i].z; }
+  partnerSlot=-1; guardTicks=0; chargeReadySeen=false; collectPressTick=-1; collectPressPlayer=-1;
+  qte.reset(); qteStarted=false; qteRan=false; qteSucceeded=false;
+  requireRelease();
+ }
+ void finish(Arena& arena) {
+  clearPartner(arena); qte.reset();
+  active=false; decided=true; lesson=TutorialLesson::Done;
+ }
+ bool present(unsigned i,unsigned presence) const { return i<12 && (presence&(1u<<i))!=0; }
+ // The training partner: the lowest slot no player occupies, placed
+ // beside the first present player. Restored on every lesson
+ // transition and on finish, so it never lingers into later lessons.
+ void setupPartner(Arena& arena,unsigned presence,bool downed) {
+  clearPartner(arena);
+  partnerSlot=-1;
+  for(unsigned i=0;i<12;i++) if(!present(i,presence)) { partnerSlot=static_cast<int>(i); break; }
+  if(partnerSlot<0) return; // a full party: the lesson renders as a card instead
+  unsigned helper=0; while(helper<12 && !present(helper,presence)) ++helper;
+  auto& p=arena.players[static_cast<std::size_t>(partnerSlot)];
+  const auto& h=arena.players[helper];
+  p.present=true; p.x=std::clamp(h.x+.5f,-7.f,7.f); p.z=std::clamp(h.z,-4.5f,5.f);
+  p.health=downed?0:100; p.poisonDoses=downed?0:1; p.poisonTicks=0;
+  p.reviveTicks=0; p.reviveTarget=-1; p.inventory=0;
+  reviveBaseline=arena.reviveCompletions; cureBaseline=arena.cureCompletions;
+ }
+ void clearPartner(Arena& arena) {
+  if(partnerSlot<0) return;
+  auto& p=arena.players[static_cast<std::size_t>(partnerSlot)];
+  p.present=false; p.health=100; p.poisonDoses=0; p.poisonTicks=0;
+  p.x=Arena::pad(partnerSlot); p.z=Arena::padZ(partnerSlot);
+  p.reviveTicks=0; p.reviveTarget=-1; p.inventory=0;
+  partnerSlot=-1;
+ }
+ // A card lesson: text plus a Confirm advance (the soy card, the
+ // completion card, and the revive/cure fallbacks for a full party).
+ bool cardLesson() const {
+  if(lesson==TutorialLesson::SoyCard || lesson==TutorialLesson::Done) return true;
+  if((lesson==TutorialLesson::Revive || lesson==TutorialLesson::Cure) && partnerSlot<0) return true;
+  return false;
+ }
+ void enterLesson(Arena& arena,unsigned presence) {
+  lessonTicks=0; guardTicks=0; chargeReadySeen=false; collectPressTick=-1; collectPressPlayer=-1;
+  requireRelease();
+  arena.targetHealth=100; // the target is endlessly re-hittable; every lesson starts fresh
+  for(unsigned i=0;i<12;i++) if(present(i,presence)) {
+   auto& p=arena.players[i];
+   if(lesson==TutorialLesson::Pickup) { p.inventory=4; p.pickupCooldown=1.f; } // room to reload, and time to press Collect first
+   else if(p.inventory<4) p.inventory=4; // every lesson starts with ammo
+  }
+  if(lesson==TutorialLesson::Revive) setupPartner(arena,presence,true);
+  if(lesson==TutorialLesson::Cure) setupPartner(arena,presence,false);
+  if(lesson==TutorialLesson::Qte) { qte.reset(); qteStarted=false; }
+ }
+ void advance(Arena& arena,unsigned presence) {
+  const bool leavingPartner=lesson==TutorialLesson::Revive || lesson==TutorialLesson::Cure;
+  if(leavingPartner) clearPartner(arena);
+  if(lesson==TutorialLesson::HitTarget) arena.targetHealth=100; // the target is endlessly re-hittable
+  if(lesson==TutorialLesson::Done) { finish(arena); return; }
+  lesson=static_cast<TutorialLesson>(static_cast<int>(lesson)+1);
+  enterLesson(arena,presence);
+ }
+ void step(const std::array<Input,12>& in,unsigned presence,Arena& arena) {
+  if(!active) return;
+  presence&=4095u;
+  // prepareArenaFrame resets presence every frame; re-assert the partner.
+  if(partnerSlot>=0) arena.players[static_cast<std::size_t>(partnerSlot)].present=true;
+  bool dodgeEdge=false,confirmEdge=false;
+  for(unsigned i=0;i<12;i++) {
+   const bool connected=present(i,presence) && in[i].connected && !in[i].cancel;
+   const bool dodgeDown=connected && in[i].dodge;
+   dodgeEdge=dodgeEdge||(dodgeDown && !dodgeHeld[i]); dodgeHeld[i]=dodgeDown;
+   const bool confirmDown=connected && (in[i].interact || in[i].fire);
+   confirmEdge=confirmEdge||(confirmDown && !confirmHeld[i]); confirmHeld[i]=confirmDown;
+  }
+  // Skip: a fresh Dodge edge skips the lesson, except the Dodge lesson
+  // (Dodge completes it) and the QTE lesson (its timeout completes it).
+  if(dodgeEdge && lesson!=TutorialLesson::Dodge && lesson!=TutorialLesson::Qte) { advance(arena,presence); return; }
+  if(lessonTicks<100000) ++lessonTicks;
+  if(cardLesson()) {
+   arena.clearEvents(); arena.step(in); // the practice space stays alive behind the card
+   if(confirmEdge) advance(arena,presence);
+   return;
+  }
+  if(lesson==TutorialLesson::Qte) {
+   if(!qteStarted) {
+    const QtePrompt prompts[2]={{QteAction::Dodge,-1,120},{QteAction::Confirm,-1,120}};
+    qteStarted=qte.begin(prompts,2,true); // group prompts, the tutorial window, no prelude
+    qte.stopOnMiss=false;
+    if(!qteStarted) { advance(arena,presence); return; } // a broken def must never strand the tutorial
+   }
+   arena.clearEvents(); arena.step(in);
+   qte.step(in,presence);
+   if(qte.finished) { qteRan=true; qteSucceeded=qte.succeeded(); advance(arena,presence); }
+   return;
+  }
+  arena.clearEvents(); arena.step(in);
+  bool complete=false;
+  switch(lesson) {
+   case TutorialLesson::Move:
+    for(unsigned i=0;i<12;i++) if(present(i,presence)) { const float dx=arena.players[i].x-spawnX[i],dz=arena.players[i].z-spawnZ[i]; if(dx*dx+dz*dz>.25f) complete=true; }
+    break;
+   case TutorialLesson::Aim:
+    for(unsigned i=0;i<12;i++) if(present(i,presence)) { const float ax=Arena::safe(in[i].aimX),az=Arena::safe(in[i].aimZ); if(ax*ax+az*az>.0225f) complete=true; }
+    break;
+   case TutorialLesson::Throw:
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && (arena.players[i].events&2u)!=0) complete=true;
+    break;
+   case TutorialLesson::HitTarget:
+    complete=arena.targetHealth<100;
+    break;
+   case TutorialLesson::Dodge:
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && (arena.players[i].events&8u)!=0) complete=true;
+    break;
+   case TutorialLesson::Charge: {
+    // A full charge, then the release throw: only a full-charge egg
+    // completes the lesson, so a dodge-cancel plus a normal throw
+    // never counts. chargeReadySeen drives the "Charged!" text.
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && (arena.players[i].events&16u)!=0) chargeReadySeen=true;
+    for(const auto& e:arena.eggs) if(e.active && e.fullCharge && e.owner>=0 && e.owner<12 && present(static_cast<unsigned>(e.owner),presence)) complete=true;
+    break;
+   }
+   case TutorialLesson::Guard: {
+    bool guarding=false;
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && arena.players[i].guarding) guarding=true;
+    guardTicks=guarding?guardTicks+1:0;
+    complete=guardTicks>=30;
+    break;
+   }
+   case TutorialLesson::Pickup: {
+    // Honest rehearsal of the combat input: press Collect at your own
+    // pile, then a reload lands. The non-combat arena refills on
+    // proximity alone, so the press plus the increase is the lesson.
+    for(unsigned i=0;i<12;i++) if(present(i,presence)) {
+     const auto& p=arena.players[i];
+     const float dx=p.x-Arena::pad(static_cast<int>(i)),dz=p.z-Arena::padZ(static_cast<int>(i));
+     if(collectPressTick<0 && in[i].collect && dx*dx+dz*dz<1.f) { collectPressTick=lessonTicks; collectPressPlayer=static_cast<int>(i); collectPressInventory=p.inventory; }
+    }
+    if(collectPressTick>=0) {
+     auto& p=arena.players[static_cast<std::size_t>(collectPressPlayer)];
+     if(p.inventory>collectPressInventory) complete=true;
+     else if(lessonTicks-collectPressTick>60) { p.inventory=4; collectPressTick=-1; collectPressPlayer=-1; } // stale press: room to reload again, press again
+    }
+    break;
+   }
+   case TutorialLesson::Revive: {
+    int total=0,base=0;
+    for(unsigned i=0;i<12;i++) if(present(i,presence)) { total+=arena.reviveCompletions[i]; base+=reviveBaseline[i]; }
+    complete=total>base;
+    break;
+   }
+   case TutorialLesson::Cure: {
+    int total=0,base=0;
+    for(unsigned i=0;i<12;i++) if(present(i,presence)) { total+=arena.cureCompletions[i]; base+=cureBaseline[i]; }
+    complete=total>base;
+    break;
+   }
+   default: break;
+  }
+  if(complete) advance(arena,presence);
+ }
+ // The QTE cue is visible (the JNI cinematicText branch reads this).
+ bool qteVisible() const { return active && lesson==TutorialLesson::Qte && qteStarted && qte.active() && qte.promptVisible(); }
+ // The local cinematic def for the practice prompts. NOT in
+ // kCinematicDefs: it has no boss, trigger, or camera timeline, and
+ // validCinematicRegistry must never see it.
+ static const CinematicDef& practiceDef() {
+  static const CinematicDef def{"moves_tutorial","","","",{},0,"","","",false};
+  return def;
+ }
+};
+// The tutorial text for the opening-text surface. First line is the
+// title; {Action} tokens render through HudText.readable with the
+// player's real bindings. No " | " separators (readable rewrites them).
+inline std::string tutorialText(const MovesTutorial& t) {
+ std::string out="MOVES PRACTICE\n";
+ if(t.lesson==TutorialLesson::Done) {
+  if(t.qteRan) out+=t.qteSucceeded?"Practice prompts: clean. You answered both.\n":"Practice prompts: one got away. In a real fight, a missed prompt means a hit.\n";
+  out+="You know the moves.\n{Map} opens the world map. {Explore} leaves the Market to explore Worcester. In the world, {Dodge} rides the scooter (2x speed). {Pause} pauses.\nPress {Confirm} to start lunch.";
+  return out;
+ }
+ const int n=static_cast<int>(t.lesson)+1;
+ out+="Lesson "+std::to_string(n)+" of "+std::to_string(kTutorialLessonCount)+": ";
+ switch(t.lesson) {
+  case TutorialLesson::Move: out+="Walk\nWalk with the left stick. (touch: swipe the left side, or use the direction buttons)"; break;
+  case TutorialLesson::Aim: out+="Aim\nAim with the right stick. Your facing follows your aim, and eggs fly where you face. (touch: aiming has no touch button yet, skip this lesson with {Dodge})"; break;
+  case TutorialLesson::Throw: out+="Throw\nPress {Throw} to throw an egg. (touch: tap the right side)"; break;
+  case TutorialLesson::HitTarget: out+="Hit the target\nThrow an egg at the practice target ahead of you. The target resets, so keep throwing until one lands."; break;
+  case TutorialLesson::Dodge: out+="Dodge\nPress {Dodge} to dodge. A dodge carries you a short distance and avoids hits. (touch: DODGE / BACK)"; break;
+  case TutorialLesson::Charge:
+   out+="Charge\n";
+   out+=t.chargeReadySeen?"Charged! Release {Charge} to throw a charged egg.":"Hold {Charge} until the charge is ready, then release to throw a charged egg. A charged egg hits harder. (touch: charging has no touch button yet, skip this lesson with {Dodge})";
+   break;
+  case TutorialLesson::Guard: out+="Guard\nHold {Guard} to brace. Guarding halves boss damage and blocks thrown eggs. (touch: guarding has no touch button yet, skip this lesson with {Dodge})"; break;
+  case TutorialLesson::Pickup: out+="Pick up eggs\nStand by your egg pile and press {Collect} to pick up eggs. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)"; break;
+  case TutorialLesson::Revive:
+   out+="Revive\n";
+   out+=t.partnerSlot>=0?"A training partner is down beside you. Stand next to them and hold {Confirm} to revive them. You must stand still. (touch: hold INTERACT)":"Revive: stand beside a downed teammate and hold {Confirm} to revive them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
+   break;
+  case TutorialLesson::Cure:
+   out+="Cure poison\n";
+   out+=t.partnerSlot>=0?"A training partner is poisoned. Stand next to them and hold {Confirm} to cure them. You must stand still. (touch: hold INTERACT)":"Cure: stand beside a poisoned teammate and hold {Confirm} to cure them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
+   break;
+  case TutorialLesson::SoyCard: out+="Soy sauces\nSoy sauces change how you fight. Open the soy case at the ramen counter after the opening fight with {Soy sauce} (touch: SOY SAUCES). Buy and equip sauces with noodle tickets. The counter cook explains the rest.\nPress {Confirm} to continue."; break;
+  case TutorialLesson::Qte: out+="Quick prompts\nWatch for the big prompt. Press the button it names before time runs out. This one is practice: nothing happens if you miss."; break;
+  default: break;
+ }
+ if(t.lesson!=TutorialLesson::Dodge && t.lesson!=TutorialLesson::Qte) out+="\n{Dodge}: skip this lesson";
+ return out;
+}
+// The offer line, appended to the arrival page text while the offer is due.
+inline std::string tutorialOfferLine() {
+ return "\n\nNew here? Press {Dodge} for a minute of moves practice, or press {Confirm} to start lunch.";
+}
+}

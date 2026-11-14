@@ -323,6 +323,34 @@ void drawEggPiles(float fill) {
  }
 }
 // Phase 8 opening scene: fictional ramen counter, the forced four-ajitama order, then the Golden Chicken drops in.
+// Feel Alive Batch E: the moves-tutorial scene. The practice arena in
+// the market hall: egg piles, the players on their pads, and the
+// practice target at (0,-2) with a health bar. The target is a post
+// with a top plate, shape-distinct from any boss. NOT host-compiled:
+// NEEDS ANDROID BUILD + DEVICE CHECK.
+void drawTutorial() {
+ drawMarketHall();
+ drawEggScatter(1);
+ drawEggPiles(1);
+ constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
+ for(int i=0;i<12;++i) {
+  const auto& p=arena.players[i]; const auto& c=colors[i];
+  box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
+  if(!p.present) continue;
+  contactShadow(p.x,p.z,.48f,.32f);
+  drawPlayer(i,p,arena.ticks,true);
+ }
+ // The practice target: a post with a round-ish top plate at the
+ // arena's non-combat hit point, plus a health bar that empties as
+ // eggs land and refills when the lesson resets it.
+ contactShadow(0,-2,.6f,.4f);
+ box(0,.5f,-2,.18f,1.f,.18f,.4f,.28f,.16f);
+ box(0,1.05f,-2,.8f,.12f,.8f,.85f,.6f,.25f);
+ box(0,1.35f,-2,.5f,.5f,.5f,.9f,.65f,.15f);
+ const float frac=std::clamp(float(arena.targetHealth)/100.f,0.f,1.f);
+ box(0,2.1f,-2,2.f,.08f,.1f,.12f,.12f,.12f);
+ if(frac>0) box(-(1.f-frac),2.1f,-2,2.f*frac,.08f,.1f,.2f,.8f,.3f);
+}
 void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
  if(o.walking()) {
   const bool inside=o.stage==ramen::OpeningStage::InsideMarket;
@@ -1003,7 +1031,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; if(profiler.enabled) gpuClock.begin();
  if(graphicsMode>0) vertexStream.begin();
  currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
- marketProjection=!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket;
+ marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active; // the tutorial frames the hall like the fight scene
  gpuBoxes.camera=currentCameraFrame;gpuBoxes.aspect=aspect;gpuBoxes.half=viewHalfHeight();
  gpu.beginFrame();
  gpu.camera=currentCameraFrame; gpu.aspect=aspect; gpu.halfHeight=viewHalfHeight(); gpu.indoor=!session.outdoors(); gpu.draws=0; gpu.uploadBytes=0;
@@ -1037,6 +1065,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  else if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
  else if(session.fortuneBlocking()) drawFortune();
  else if(session.world.exploring) drawDistrict(static_cast<unsigned>(presence)&ramen::kPresenceMask);
+ else if(session.tutorial.active) drawTutorial(); // Feel Alive Batch E: the moves tutorial draws its practice arena, before the opening scene
  else if(!opening.fightReady()) drawOpening(opening,static_cast<unsigned>(presence)&ramen::kPresenceMask);
  else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask);
  else {
@@ -1251,12 +1280,12 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 }
 // Phase 8 opening persistence/HUD. A separate RTOPEN record keeps the RTARENA 2 fight checkpoint unchanged.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_openingText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::openingText(opening); }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.tutorial.active) text=ramen::tutorialText(session.tutorial); else { text=ramen::openingText(opening); if(session.tutorialOfferDue()) text+=ramen::tutorialOfferLine(); } }
  return env->NewStringUTF(text.c_str());
 }
 // Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cinematicText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.genoScene.active) {if(session.genoScene.armed)text="GENO'S LESSON\nPRESS CONFIRM!";} else if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.genoScene.active) {if(session.genoScene.armed)text="GENO'S LESSON\nPRESS CONFIRM!";} else if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(session.tutorial.qteVisible()) text=ramen::cinematicDisplay(session.tutorial.qte,ramen::MovesTutorial::practiceDef()); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
  return env->NewStringUTF(text.c_str());
 }
 // Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.

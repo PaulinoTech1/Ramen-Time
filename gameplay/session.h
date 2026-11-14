@@ -1,5 +1,6 @@
 #include "geno_scene.h"
 #pragma once
+#include "moves_tutorial.h"
 #include "opening.h"
 #include "restaurant.h"
 #include "narrative.h"
@@ -166,7 +167,7 @@ struct RegionalFight {
  }
 };
 struct Session {
- MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests; FestivalModal festival;
+ MarketOpening opening; Arena arena{makeOpeningFight()}; Restaurant meal; Narrative story; MarketCat cat; Weather weather; DistrictWorld world; WinterRomance winter; FortuneEncounter fortune; NpcChats chats; CampaignProgress progress; QuestLog quests; HospitalVisitor hospital; StoryQuestRuntime storyQuests; FestivalModal festival; MovesTutorial tutorial; // Feel Alive Batch E: transient, never saved
  // Culinary Power Progression: per-player levels and Bowl Builder loadouts.
  // The opening fight is level 1 with the starting loadout, so the baseline
  // build (all 100s) is what a fresh Session fights with.
@@ -1817,7 +1818,7 @@ struct Session {
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={arena.players[i].x,arena.players[i].z};
   }
   if(count==0) return;
-  const bool market=!world.exploring && opening.stage!=OpeningStage::OutsideMarket;
+  const bool market=!world.exploring && opening.stage!=OpeningStage::OutsideMarket || tutorial.active;
   const float halfH=market?marketViewHalfHeight(viewAspect):std::max(6.4f,9.f/viewAspect);
   camera.setGameplayBase(accommodateCameraFrame(gameplayCameraFrame(),points,count,viewAspect,halfH));
  }
@@ -2032,6 +2033,10 @@ struct Session {
   return arena.combat && opening.fightReady() && progress.result==RunResult::Active && !fightOver(arena);
  }
  bool counterAllowed() const { return !genoScene.active && opening.fightReady() && encounterEnded(); }
+ // Feel Alive Batch E: the moves-tutorial offer is due on arrival
+ // page 0 of a fresh campaign, until answered. Returning players
+ // (Continue past arrival) never see it; declining is one Confirm.
+ bool tutorialOfferDue() const { return !tutorial.active && !tutorial.decided && opening.arrivalActive() && opening.arrivalPage==0; }
  int counterPanel() const {
   if(!meal.counterOpen) return 0;
   if(cat.menuOpen) return 2;
@@ -2490,6 +2495,12 @@ struct Session {
   if(regional.has_value()) { stepRegionalFight(in,presence); return; } // a regional boss fight consumes the frame
   if(!meal.counterOpen) pressureChallengeClosedAtCounter=false; // leaving the counter re-arms the reopen
   if(pressureChallengePending && meal.counterOpen && !pressureChallengeClosedAtCounter) { challenge.openChallenge(); return; }
+  // Feel Alive Batch E: the moves tutorial consumes the frame while
+  // active (pre-fight only; session.arena is its practice arena).
+  if(tutorial.active) { tutorial.step(in,presence,arena); return; }
+  // The tutorial offer: a fresh Dodge edge on arrival page 0 accepts.
+  // Confirm is never consumed here; it falls through to the opening.
+  if(tutorialOfferDue() && tutorial.offerStep(in,presence)) { tutorial.begin(presence,arena); return; }
   if(!opening.fightReady()) {
    // THE FOURTH EGG (Section 6): the opening entrance's interactive
    // cinematic. The entrance clock freezes while the QTE runs, so the
