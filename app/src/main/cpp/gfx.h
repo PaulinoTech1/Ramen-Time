@@ -399,14 +399,15 @@ void main() {
   glUniform3f(depthLocations.actor,0,0,0); glUniform2f(depthLocations.facing,0,0);
  }
  // Depth-only twin of issue(): same bindings, depth program, no
- // textures, no blending. Contact blobs (kind 1) and eggs (kind 17)
- // do not cast. Posed cached models (kinds 5-16) carry their actor
- // uniforms so their shadows match their poses.
+ // textures, no blending. Contact blobs (kind 1) and eggs (kind 27)
+ // do not cast. Posed cached models (kinds 5-16) and district slots
+ // (kinds 17-26) carry their actor uniforms so their shadows match
+ // their poses and offsets.
  static void issueDepth(void* owner,const VertexStream::Command& c) {
   if(c.kind==kKindShadowBlob || c.kind==kKindEggs) return;
   auto& g=*static_cast<GpuScene*>(owner);
   g.uniformsDepth();
-  if(isActorKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d);}
+  if(isActorKind(c.kind)||isDistrictKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d);}
   if(c.kind==kKindDynamic) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    static constexpr int sizes[6]={3,3,3,1,2,3};
@@ -417,11 +418,11 @@ void main() {
  }
  static void issue(void* owner,const VertexStream::Command& c) {
   auto& g=*static_cast<GpuScene*>(owner);
-  glStats.group=c.kind==kKindEggs?Eggs:c.kind==kKindShadowBlob?Shadows:c.kind>=kKindHall&&c.kind<kKindActorBase?StaticWorld:Models;
+  glStats.group=c.kind==kKindEggs?Eggs:c.kind==kKindShadowBlob?Shadows:((c.kind>=kKindHall&&c.kind<kKindActorBase)||isDistrictKind(c.kind))?StaticWorld:Models;
   glDisable(GL_BLEND);glDepthMask(GL_TRUE);
   if(c.kind==kKindEggs) {g.uniforms(g.eggs);glBindVertexArray(g.eggVao);glDrawArraysInstanced(GL_TRIANGLES,0,c.count,kDecorativeEggs);return;}
   g.uniforms(g.lit,c.kind==kKindShadowBlob);
-  if(isActorKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d);}
+  if(isActorKind(c.kind)||isDistrictKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d);}
   if(c.kind==kKindDynamic||c.kind==kKindShadowBlob) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    static constexpr int sizes[6]={3,3,3,1,2,3};

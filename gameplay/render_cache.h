@@ -10,30 +10,48 @@ namespace ramen {
 // Cache slots map to kinds by kind = kKindCacheBase + index, for ALL
 // cache slots. Static slots 0..1 are kinds 3..4 (slot 0: counter /
 // area scene, slot 1: wet hall). Actor slots 2..13 are kinds 5..16
-// (12 actors). The egg scatter kind sits OUTSIDE the cache range so
-// no actor slot can ever collide with it: that collision (slot 4 on
-// kind 9 under the old numbering) is why slots 4-11 took the
-// uncached path before Phase I (D15).
+// (12 actors). District slots 14..23 are kinds 17..26 (Engine Round 1,
+// Finding 1: one slot per AreaId ordinal; the Market slot is never
+// used because Market returns an empty scene model and is never drawn
+// as a neighbour). District slots hold UNTRANSFORMED geometry and
+// draw with the district offset on the actor uniforms (translation
+// only: district vertices are tag 0, so the shader's pose/tag block
+// is inert for them). The egg scatter kind sits OUTSIDE the cache
+// range so no cache slot can ever collide with it: that collision
+// (slot 4 on kind 9 under the old numbering) is why slots 4-11 took
+// the uncached path before Phase I (D15).
 inline constexpr int kKindDynamic = 0; // uncached stream upload
 inline constexpr int kKindShadowBlob = 1; // contact shadow quad
 inline constexpr int kKindHall = 2; // static hall VAO
 inline constexpr int kKindCacheBase = 3;
 inline constexpr int kRenderCacheStaticSlots = 2;
 inline constexpr int kRenderCacheActorSlots = 12;
-inline constexpr int kRenderCacheSlots = kRenderCacheStaticSlots + kRenderCacheActorSlots;
+inline constexpr int kRenderCacheDistrictSlots = 10; // one per AreaId ordinal
+inline constexpr int kRenderCacheSlots =
+    kRenderCacheStaticSlots + kRenderCacheActorSlots + kRenderCacheDistrictSlots;
 inline constexpr int kKindActorBase = kKindCacheBase + kRenderCacheStaticSlots; // 5
 inline constexpr int kKindActorLast = kKindActorBase + kRenderCacheActorSlots - 1; // 16
-inline constexpr int kKindEggs = 17; // instanced decorative-egg scatter; outside the cache range
+inline constexpr int kKindDistrictBase = kKindActorLast + 1; // 17
+inline constexpr int kKindDistrictLast = kKindDistrictBase + kRenderCacheDistrictSlots - 1; // 26
+inline constexpr int kKindEggs = kKindDistrictLast + 1; // 27; instanced decorative-egg scatter; outside the cache range
 inline constexpr unsigned actorCacheIndex(unsigned slot) {
   return static_cast<unsigned>(kRenderCacheStaticSlots) + slot;
+}
+inline constexpr unsigned districtCacheIndex(unsigned areaOrdinal) {
+  return static_cast<unsigned>(kRenderCacheStaticSlots + kRenderCacheActorSlots) + areaOrdinal;
 }
 inline constexpr int kindForCacheIndex(unsigned index) { return kKindCacheBase + static_cast<int>(index); }
 inline constexpr int cacheIndexForKind(int kind) { return kind - kKindCacheBase; }
 inline constexpr bool isActorCacheIndex(unsigned index) {
   return index >= static_cast<unsigned>(kRenderCacheStaticSlots) &&
+         index < static_cast<unsigned>(kRenderCacheStaticSlots + kRenderCacheActorSlots);
+}
+inline constexpr bool isDistrictCacheIndex(unsigned index) {
+  return index >= static_cast<unsigned>(kRenderCacheStaticSlots + kRenderCacheActorSlots) &&
          index < static_cast<unsigned>(kRenderCacheSlots);
 }
 inline constexpr bool isActorKind(int kind) { return kind >= kKindActorBase && kind <= kKindActorLast; }
+inline constexpr bool isDistrictKind(int kind) { return kind >= kKindDistrictBase && kind <= kKindDistrictLast; }
 // Upload policy for one cache slot, shared by GpuScene::cached and
 // the host tests: a slot uploads iff it never uploaded or its stored
 // revision differs from the requested one. Revision equality means

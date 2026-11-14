@@ -264,13 +264,52 @@ void drawAreaScene() {
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
  if(graphicsMode>=2) drawCachedAreaScene(world.area,wet); else drawModel(buildAreaSceneModel(world.area,wet,false));
 }
+// Per-district GPU cache (Engine Round 1, Finding 1): one slot per
+// AreaId holds the district's low-detail scene merged with its vista,
+// UNTRANSFORMED, and draws with the neighbour offset on the actor
+// uniforms (translation only). The buffer is re-uploaded only when
+// the entry's key changes (area, or lake wetness); the offset is a
+// per-draw uniform, so walking between areas never re-uploads a
+// district whose geometry did not change. The slot-0 current-area
+// path is untouched (high detail, its own key). Entries use the same
+// AreaSceneKey as drawCachedAreaScene, so the lake wetness rule
+// cannot drift between the two paths. The tag-0 guard is fail-closed:
+// district geometry must pack with shade > -1 or the shader's
+// pose/tag decode would misread it; a violating model falls back to
+// the dynamic path for that frame, exactly as before, instead of
+// corrupting the draw. All current builders pack shade exactly 1.0
+// (host-pinned in district_cache_tests); the guard exists for future
+// builders and Forge-built district assets, which share this Model /
+// LitVertex contract and must honour the same precondition.
+bool districtModelTagSafe(const ramen::Model& m) {
+ for(const auto& part:m.parts) for(const auto& v:part.mesh.vertices) if(!(v.shade>-1.f)) return false;
+ return true;
+}
+void drawCachedNeighborScene(ramen::AreaId area,float ox,float oz,float wet) {
+ struct Entry { AreaSceneKey key; ramen::Model model; bool valid{}; bool tagSafe{true}; unsigned long long revision{}; };
+ static std::array<Entry,static_cast<std::size_t>(ramen::AreaId::Count)> entries;
+ auto& entry=entries.at(static_cast<std::size_t>(area));
+ AreaSceneKey key;
+ key.area=area;
+ key.wetMilli=area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
+ if(!entry.valid||!(key==entry.key)) {const auto t=ramen::gfxNow();entry.model=ramen::mergeModels(buildAreaSceneModel(area,wet,false),ramen::buildAreaVistaModel(area));ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;entry.tagSafe=districtModelTagSafe(entry.model);++entry.revision;}
+ if(!entry.tagSafe) {
+  drawModel(ramen::transformModel(buildAreaSceneModel(area,wet,false),ox,0.f,oz,0.f));
+  const auto vista=ramen::buildAreaVistaModel(area);
+  if(!vista.parts.empty()) drawModel(ramen::transformModel(vista,ox,0.f,oz,0.f));
+  return;
+ }
+ flushBoxes();gpu.cached(entry.model,ramen::districtCacheIndex(static_cast<unsigned>(area)),entry.revision,ox,oz);legacyState();
+}
 // Adjacent-area scene (Stream 2): the same builder as the current area's
-// fallback path, translated to the neighbour's world offset. The cached
-// slot-0 path stays current-area only: one slot cannot hold two areas'
-// scenes at once, and alternating models through it would re-upload
-// every frame. Market returns an empty model, same as drawAreaScene.
+// fallback path, translated to the neighbour's world offset. At
+// graphicsMode>=2 the district cache holds it (see above) and the
+// vista rides in the same entry; below mode 2 the scene draws per
+// frame here and the vista draws per frame in drawDistrict, exactly
+// as before. Market returns an empty model, same as drawAreaScene.
 void drawAreaSceneAt(ramen::AreaId area,float ox,float oz,float wet) {
- if(area==ramen::AreaId::Market) return;
+ if(area==ramen::AreaId::Market||area==ramen::AreaId::Count) return;
+ if(graphicsMode>=2) {drawCachedNeighborScene(area,ox,oz,wet);return;}
  drawModel(ramen::transformModel(buildAreaSceneModel(area,wet,false),ox,0.f,oz,0.f));
 }
 void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
@@ -509,7 +548,11 @@ void drawDistrict(unsigned presence) {
         box(ox, -.22f, oz, 8, .2f, 6, nlook.groundR, nlook.groundG, nlook.groundB);
         box(ox, -.01f, 2.25f + oz, 8, .004f, 3.75f, nlook.groundR - .08f * wet, nlook.groundG - .06f * wet, nlook.groundB - .03f * wet);
         drawAreaSceneAt(neighbour, ox, oz, wet);
-        {
+        // Engine Round 1: at graphicsMode>=2 the vista rides inside
+        // the district cache entry drawn above (or the fail-closed
+        // fallback inside drawCachedNeighborScene); below mode 2 it
+        // draws per frame here, exactly as before.
+        if(graphicsMode<2) {
           const auto vista = ramen::buildAreaVistaModel(neighbour);
           if (!vista.parts.empty()) drawModel(ramen::transformModel(vista, ox, 0.f, oz, 0.f));
         }

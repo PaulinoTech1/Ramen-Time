@@ -46,6 +46,7 @@ unsigned boundVao = 0;
 unsigned boundBuffer = 0;
 std::array<unsigned, 512> uploads{};
 std::array<std::uint64_t, 512> lastHash{};
+std::array<std::vector<unsigned char>, 512> lastBytes{};
 std::uint64_t fnv(const void* data, std::size_t n) {
   const auto* p = static_cast<const unsigned char*>(data);
   std::uint64_t h = 1469598103934665603ull;
@@ -79,6 +80,8 @@ void glBufferData(GLenum, GLsizeiptr size, const void* data, GLenum) {
   rec::events.push_back(e);
   rec::uploads[rec::boundBuffer]++;
   rec::lastHash[rec::boundBuffer] = e.hash;
+  rec::lastBytes[rec::boundBuffer].assign(static_cast<const unsigned char*>(data),
+                                          static_cast<const unsigned char*>(data) + e.bytes);
 }
 void glBufferSubData(GLenum, GLintptr, GLsizeiptr size, const void*) {
   rec::Ev e;
@@ -180,9 +183,11 @@ int main() {
   // ---- 1. Pure kind mapping (render_cache.h) ----
   require(kRenderCacheStaticSlots == 2, "two static slots");
   require(kRenderCacheActorSlots == 12, "twelve actor slots");
-  require(kRenderCacheSlots == 14, "fourteen cache slots total");
-  require(kKindEggs == 17, "eggs moved to kind 17");
+  require(kRenderCacheDistrictSlots == 10, "ten district slots");
+  require(kRenderCacheSlots == 24, "twenty-four cache slots total");
+  require(kKindEggs == 27, "eggs moved to kind 27, past the district kinds");
   require(!isActorKind(kKindEggs), "eggs are not an actor kind");
+  require(!isDistrictKind(kKindEggs), "eggs are not a district kind");
   for (int slot = 0; slot < 12; slot++) {
     const unsigned idx = actorCacheIndex(static_cast<unsigned>(slot));
     require(idx == 2u + static_cast<unsigned>(slot), "actor cache index is 2+slot");
@@ -199,7 +204,30 @@ int main() {
   require(!isActorCacheIndex(0) && !isActorCacheIndex(1), "static indices are not actor indices");
   require(!isActorKind(0) && !isActorKind(1) && !isActorKind(2) && !isActorKind(3) && !isActorKind(4),
           "kinds 0..4 are not actor kinds");
-  require(!isActorKind(17) && !isActorKind(18), "kinds past 16 are not actor kinds");
+  require(!isActorKind(17) && !isActorKind(26) && !isActorKind(27),
+          "district and egg kinds are not actor kinds");
+  // District slots (Engine Round 1): kinds 17..26, one per AreaId
+  // ordinal, never an actor kind, never the egg kind.
+  for (int area = 0; area < 10; area++) {
+    const unsigned idx = districtCacheIndex(static_cast<unsigned>(area));
+    require(idx == 14u + static_cast<unsigned>(area), "district cache index is 14+area");
+    require(isDistrictCacheIndex(idx), "district cache index recognized");
+    require(!isActorCacheIndex(idx), "district index is not an actor index");
+    const int kind = kindForCacheIndex(idx);
+    require(kind == 17 + area, "district kind is 17+area");
+    require(isDistrictKind(kind), "district kind recognized");
+    require(!isActorKind(kind), "district kind is not an actor kind");
+    require(kind != kKindEggs, "no district slot maps to the egg kind");
+    require(cacheIndexForKind(kind) == static_cast<int>(idx), "district kind/index round trip");
+  }
+  require(kindForCacheIndex(districtCacheIndex(0)) == 17, "first district kind is 17");
+  require(kindForCacheIndex(districtCacheIndex(9)) == 26, "last district kind is 26");
+  require(!isDistrictCacheIndex(0) && !isDistrictCacheIndex(1) && !isDistrictCacheIndex(2) &&
+              !isDistrictCacheIndex(13),
+          "static and actor indices are not district indices");
+  require(!isDistrictKind(0) && !isDistrictKind(4) && !isDistrictKind(5) && !isDistrictKind(16) &&
+              !isDistrictKind(27),
+          "non-district kinds are not district kinds");
   require(cacheNeedsUpload(false, 0, 1), "invalid slot needs upload");
   require(cacheNeedsUpload(true, 1, 2), "revision change needs upload");
   require(!cacheNeedsUpload(true, 1, 1), "same revision needs no upload");
@@ -521,6 +549,159 @@ int main() {
     }
     require(draws == 2, "two static draws");
   }
+
+  // ---- 12. District slots (Engine Round 1): cached translation ----
+  // Synthetic district models: two parts with distinct authored
+  // positions and flat shade 1.0. The upload must hold the authored
+  // positions verbatim; the neighbour offset rides on the uniforms.
+  auto districtModel = [](int area) {
+    Model m;
+    const float s = 1.f + 0.1f * static_cast<float>(area);
+    m.parts.push_back({boxMesh(s, s, s), 0.2f, 0.3f, 0.4f});
+    m.parts.push_back({transformMesh(boxMesh(0.5f, 0.5f, 0.5f), 2.f, 0.f, -1.f, 0), 0.5f, 0.6f, 0.7f});
+    return m;
+  };
+  const int dAreas[5] = {1, 2, 3, 4, 5};
+  const float dOffs[5][2] = {{-8.f, 0.f}, {8.f, 0.f}, {0.f, 6.f}, {0.f, -6.f}, {0.f, 0.f}};
+  std::array<Model, 5> dmodels;
+  for (int i = 0; i < 5; i++) dmodels[static_cast<std::size_t>(i)] = districtModel(dAreas[i]);
+  rec::clear();
+  gpu.beginFrame();
+  stream.begin();
+  for (int i = 0; i < 5; i++)
+    gpu.cached(dmodels[static_cast<std::size_t>(i)],
+               districtCacheIndex(static_cast<unsigned>(dAreas[i])), 1, dOffs[i][0], dOffs[i][1]);
+  require(stream.commandCount == 5u, "district frame queues 5 commands");
+  for (int i = 0; i < 5; i++) {
+    const auto& c = stream.commands[static_cast<std::size_t>(i)];
+    require(c.kind == 17 + dAreas[i], "district command kind is 17+area");
+    require(c.r == dOffs[i][0] && c.g == dOffs[i][1] && c.b == 0 && c.a == 0 && c.d == 0,
+            "district command carries offset-only uniforms");
+  }
+  const unsigned staticBefore = glStats.groups[StaticWorld];
+  const std::size_t dMark = rec::events.size();
+  stream.draw();
+  stream.end();
+  require(countKind(0, 4) == 5, "first district use uploads 5 buffers");
+  require(glStats.groups[StaticWorld] == staticBefore + 5, "district draws count as StaticWorld");
+  {
+    int seen = 0;
+    for (std::size_t i = dMark; i < rec::events.size(); i++) {
+      const auto& e = rec::events[i];
+      if (e.kind != 0) continue;
+      const int at = seen++;
+      const auto& c = gpu.caches[districtCacheIndex(static_cast<unsigned>(dAreas[at]))];
+      require(e.vao == c.vao, "district draw binds its own slot VAO");
+      require(e.count == c.count, "district draw uses its own slot count");
+      float ux, uy, uz, vx, vy;
+      require(lastU3(i, 101, ux, uy, uz) && ux == dOffs[at][0] && uy == dOffs[at][1] && uz == 0,
+              "district actor uniform carries the neighbour offset");
+      require(lastU2(i, 102, vx, vy) && vx == 0 && vy == 0, "district facing uniform stays zero");
+    }
+    require(seen == 5, "all 5 district draws seen in order");
+  }
+  // Steady state with CHANGED offsets (the player walked to a new
+  // area, so the same districts sit at new offsets): geometry did not
+  // change, so nothing re-uploads, but the draws carry the new offsets.
+  rec::clear();
+  gpu.beginFrame();
+  stream.begin();
+  for (int i = 0; i < 5; i++)
+    gpu.cached(dmodels[static_cast<std::size_t>(i)],
+               districtCacheIndex(static_cast<unsigned>(dAreas[i])), 1, -dOffs[i][0], -dOffs[i][1]);
+  const std::size_t dMark2 = rec::events.size();
+  stream.draw();
+  stream.end();
+  require(countKind(0, 4) == 0, "offset change without geometry change uploads nothing");
+  require(countKind(dMark2, 0) == 5, "offset change still draws all 5 districts");
+  {
+    int seen = 0;
+    for (std::size_t i = dMark2; i < rec::events.size(); i++) {
+      const auto& e = rec::events[i];
+      if (e.kind != 0) continue;
+      const int at = seen++;
+      float ux, uy, uz;
+      require(lastU3(i, 101, ux, uy, uz) && ux == -dOffs[at][0] && uy == -dOffs[at][1] && uz == 0,
+              "redrawn district carries the new offset");
+    }
+    require(seen == 5, "all 5 redrawn districts seen");
+  }
+  // Invalidation: a revision bump on one district re-uploads only it.
+  std::array<std::uint64_t, 5> dHashes{};
+  for (int i = 0; i < 5; i++)
+    dHashes[static_cast<std::size_t>(i)] =
+        rec::lastHash[gpu.caches[districtCacheIndex(static_cast<unsigned>(dAreas[i]))].vbo];
+  rec::clear();
+  gpu.beginFrame();
+  stream.begin();
+  for (int i = 0; i < 5; i++) {
+    Model m = dmodels[static_cast<std::size_t>(i)];
+    if (i == 2) m.parts[0].r = 0.9f;  // changed geometry on one district
+    gpu.cached(m, districtCacheIndex(static_cast<unsigned>(dAreas[i])), i == 2 ? 2 : 1, dOffs[i][0],
+               dOffs[i][1]);
+  }
+  stream.draw();
+  stream.end();
+  require(countKind(0, 4) == 1, "one district change uploads once");
+  require(rec::lastHash[gpu.caches[districtCacheIndex(3)].vbo] != dHashes[2],
+          "changed district content replaced");
+  for (int i = 0; i < 5; i++) {
+    if (i == 2) continue;
+    require(rec::lastHash[gpu.caches[districtCacheIndex(static_cast<unsigned>(dAreas[i]))].vbo] ==
+                dHashes[static_cast<std::size_t>(i)],
+            "untouched district content unchanged");
+  }
+
+  // ---- 13. District uploads hold untransformed tag-0 vertices; depth translates ----
+  {
+    const auto& c = gpu.caches[districtCacheIndex(1)];
+    std::vector<LitVertex> authored;
+    for (const auto& part : dmodels[0].parts)
+      for (const auto& v : part.mesh.vertices) authored.push_back(litVertex(v, part));
+    const auto& bytes = rec::lastBytes[c.vbo];
+    require(bytes.size() == authored.size() * sizeof(LitVertex),
+            "district upload size matches the packed model");
+    require(bytes.size() > 0 &&
+                std::memcmp(bytes.data(), authored.data(), bytes.size()) == 0,
+            "district upload holds untransformed tag-0 vertices verbatim");
+    for (const auto& v : authored)
+      require(v.shade == 1.f, "district authored shade is flat 1.0 (tag 0)");
+  }
+  // Depth replay: district shadows translate with the offset; eggs cast none.
+  rec::clear();
+  gpu.beginFrame();
+  stream.begin();
+  for (int i = 0; i < 5; i++)
+    gpu.cached(dmodels[static_cast<std::size_t>(i)],
+               districtCacheIndex(static_cast<unsigned>(dAreas[i])), i == 2 ? 2 : 1, dOffs[i][0],
+               dOffs[i][1]);
+  gpu.scatter(0.6f);
+  require(stream.commandCount == 6u, "district depth frame queues 5 districts + eggs");
+  const std::size_t ddMark = rec::events.size();
+  stream.replayDepth(GpuScene::issueDepth);
+  require(stream.commandCount == 6u, "district depth replay does not consume the queue");
+  {
+    int draws = 0;
+    for (std::size_t i = ddMark; i < rec::events.size(); i++) {
+      const auto& e = rec::events[i];
+      if (e.kind != 0) continue;
+      draws++;
+      require(e.vao != gpu.eggVao, "district depth pass never draws eggs");
+      const int at = draws - 1;
+      const auto& c = gpu.caches[districtCacheIndex(static_cast<unsigned>(dAreas[at]))];
+      require(e.vao == c.vao, "district depth draw binds the slot VAO");
+      float ux, uy, uz, vx, vy;
+      require(lastU3(i, 121, ux, uy, uz) && ux == dOffs[at][0] && uy == dOffs[at][1] && uz == 0,
+              "depth actor uniform carries the district offset");
+      require(lastU2(i, 122, vx, vy) && vx == 0 && vy == 0, "depth facing uniform stays zero");
+    }
+    require(draws == 5, "depth pass draws exactly the 5 districts");
+  }
+  const std::size_t dcMark = rec::events.size();
+  stream.draw();
+  stream.end();
+  require(countKind(dcMark, 0) == 5 && countKind(dcMark, 1) == 1,
+          "color pass still runs all 6 commands after district depth replay");
 
   std::printf("render_cache_tests: %d checks passed\n", checks);
   return 0;
