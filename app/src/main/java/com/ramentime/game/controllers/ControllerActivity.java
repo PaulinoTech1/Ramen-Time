@@ -26,6 +26,7 @@ public final class ControllerActivity extends Activity {
  private final Runnable render=()->{ pending=false; refresh(); };
  private final CharacterSelect select=new CharacterSelect();
  private LinearLayout charSelect;
+ private Button continueButton,settingsButton;
  private TextView charStatus;
  private boolean nativeReady=false;
  private native boolean profileRosterLoad(byte[] data);
@@ -61,9 +62,10 @@ public final class ControllerActivity extends Activity {
   root.setBackgroundColor(0xff191b22);
   TextView gameTitle=text("Ramen Time"); gameTitle.setTextSize(32); gameTitle.setTextColor(0xffffd27d); gameTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
   heading=text("Gather your party");
-  button("Continue game",this::startArena);
-  button("New game",()->startArena(true));
-  button("Controller settings",()->diagnostics.setVisibility(diagnostics.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+  continueButton=button("Continue game",this::startArena);
+  continueButton.post(()->continueButton.requestFocus());
+  button("New game",this::showNewGameDialog);
+  settingsButton=button("Controller settings",()->diagnostics.setVisibility(diagnostics.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
   text("Character select");
   charSelect=new LinearLayout(this); charSelect.setOrientation(LinearLayout.VERTICAL); root.addView(charSelect);
   charStatus=text("");
@@ -130,14 +132,14 @@ public final class ControllerActivity extends Activity {
  }
  private TextView text(String value) { TextView t=new TextView(this); t.setText(value); t.setTextColor(0xfffff5df); t.setTextSize(16); t.setLineSpacing(6,1.05f); t.setPadding(0,12,0,12); root.addView(t); return t; }
  private TextView textIn(LinearLayout parent,String value) { LinearLayout prev=root; root=parent; TextView t=text(value); root=prev; return t; }
- private void button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(20); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(value.equals("Continue game")?0xff2e6b50:0xff33485f)); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(false); b.setOnClickListener(v->action.run()); root.addView(b); }
+ private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(20); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); final int base=value.equals("Continue game")?0xff2e6b50:0xff33485f; b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(base)); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setOnFocusChangeListener((v,has)->v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?0xffb5892e:base))); b.setOnClickListener(v->action.run()); root.addView(b); return b; }
  private void buttonIn(LinearLayout parent,String value,Runnable action) { LinearLayout prev=root; root=parent; button(value,action); root=prev; }
  private void slider(int initial,java.util.function.IntConsumer change) { SeekBar s=new SeekBar(this); s.setMax(100); s.setProgress(initial); root.addView(s); s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b,int n,boolean user){ if(user) change.accept(n); } public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){} }); }
  private void refresh() {
   if(controllers==null || heading==null) return;
   StringBuilder slots=new StringBuilder();
   for(int p=0;p<Assignments.LIMIT;p++) slots.append("\n").append(LobbyRows.slotLine(p,controllers.assignments.identities[p],controllers.assignments.devices[p]));
-  heading.setText("Gather your party\nX: join  ·  Options: continue\n"+slots.toString());
+  heading.setText("Gather your party\nD-pad: move · X: join/select · Options: continue\nCircle: close settings · D-pad left/right: change your character\n"+slots.toString());
   UsbManager usb=getSystemService(UsbManager.class);
   StringBuilder list=new StringBuilder(LobbyRows.inventoryHeader(controllers.connected.size(),controllers.registry.size(),ControllerRegistry.CAPACITY,Assignments.LIMIT)+"\n");
   for(InputDevice d:controllers.connected.values()) {
@@ -262,6 +264,13 @@ public final class ControllerActivity extends Activity {
     if(saveRoster()) { loadRoster(); refreshCharacterSelect(); charStatus.setText("Renamed to "+name+". Progression is unchanged."); }
    }).setNegativeButton("Cancel",null).show();
  }
+ private void showNewGameDialog() {
+  AlertDialog dialog=new AlertDialog.Builder(this).setMessage("Start a new game? Your saved campaign will be erased. This cannot be undone.")
+   .setPositiveButton("Start new game",(d,w)->startArena(true)).setNegativeButton("Cancel",null).create();
+  dialog.show();
+  Button cancel=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+  if(cancel!=null) cancel.requestFocus();
+ }
  private void showDeleteDialog(CharacterSelect.Entry entry) {
   if(!nativeReady) { charStatus.setText("Character profiles need the native library."); return; }
   int at=select.slotOf(entry.id);
@@ -325,17 +334,33 @@ public final class ControllerActivity extends Activity {
     loadRoster(); refreshCharacterSelect();
    }).setNegativeButton("Cancel",null).show();
  }
+ private boolean focusIn(View ancestor) { View v=getCurrentFocus(); while(v!=null) { if(v==ancestor) return true; android.view.ViewParent p=v.getParent(); if(!(p instanceof View)) return false; v=(View)p; } return false; }
+ private void focusCharacterButton(int slot) { String want="P"+(slot+1)+" Change"; for(int i=0;i<charSelect.getChildCount();i++) { View child=charSelect.getChildAt(i); if(child instanceof Button && want.equals(((Button)child).getText().toString())) { child.requestFocus(); return; } } }
  @Override public boolean dispatchKeyEvent(KeyEvent e) {
   if(controllers!=null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause") && controllers.assignments.slot(e.getDeviceId())>=0) { startArena(); return true; }
-  // Character select by controller (Phase F): D-pad up/down on a joined
+  // Character select by controller: D-pad left/right on a joined
   // controller cycles ONLY its own slot's selection (input ownership is
-  // enforced by CharacterSelect). Reclaim and remap capture take
-  // precedence; unassigned devices fall through to join handling.
-  if(nativeReady && controllers!=null && controllers.reclaim<0 && controllers.binding==null && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN)) {
+  // enforced by CharacterSelect). Cycling moved from up/down (Phase F)
+  // to left/right because up/down now move lobby focus (Batch B/A9):
+  // up/down cycling would trap focus inside the character list.
+  // Reclaim and remap capture take precedence; unassigned devices fall
+  // through to join handling. A focused SeekBar keeps left/right.
+  if(nativeReady && controllers!=null && controllers.reclaim<0 && controllers.binding==null && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT) && !(getCurrentFocus() instanceof SeekBar)) {
    int slot=controllers.assignments.slot(e.getDeviceId());
-   if(slot>=0 && select.cycle(slot,slot,e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP?-1:1)) { refreshCharacterSelect(); return true; }
+   if(slot>=0 && select.cycle(slot,slot,e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT?-1:1)) { boolean wasInList=focusIn(charSelect); refreshCharacterSelect(); if(wasInList) focusCharacterButton(slot); controllers.key(e); return true; }
   }
-  return controllers.key(e) || super.dispatchKeyEvent(e);
+  // Lobby focus navigation (Batch B/A9): Confirm activates the focused
+  // control, Dodge closes the settings panel. Reclaim and remap capture
+  // take precedence; unassigned devices fall through to join handling.
+  if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && controllers.assignments.slot(e.getDeviceId())>=0) {
+   if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { View focus=getCurrentFocus(); if(focus!=null && focus.isFocusable()) { controllers.key(e); focus.performClick(); return true; } }
+   else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Dodge") && diagnostics!=null && diagnostics.getVisibility()==View.VISIBLE) { controllers.key(e); diagnostics.setVisibility(View.GONE); if(settingsButton!=null) settingsButton.requestFocus(); return true; }
+  }
+  // Controllers.key() returns true for every gamepad event, so the
+  // default dispatch (D-pad focus movement, DPAD_CENTER clicks, SeekBar
+  // adjustment) must run explicitly or lobby focus never moves.
+  boolean handled=controllers.key(e);
+  return handled | super.dispatchKeyEvent(e);
  }
  @Override public boolean dispatchGenericMotionEvent(MotionEvent e) { return controllers.motion(e) || super.dispatchGenericMotionEvent(e); }
  @Override protected void onSaveInstanceState(Bundle out) {

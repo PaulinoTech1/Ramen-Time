@@ -18,6 +18,20 @@ public final class PauseNavigationChecks {
     check(selection==0 && reached.size()==Integer.bitCount(mask),"every visible action is reachable exactly once in a cycle");
    }
   }
+  check(!PauseMenu.visible(base,PauseMenu.RESTART),"Restart fight is absent without the restart bit");
+  check(!PauseMenu.visible(base|(1<<8),PauseMenu.RESTART),"the cat discovery bit does not surface Restart fight");
+  check(PauseMenu.visible(base|PauseMenu.RESTART_BIT,PauseMenu.RESTART),"the restart bit surfaces Restart fight");
+  check(PauseMenu.move(0,-1,base|PauseMenu.RESTART_BIT)==PauseMenu.RESTART,"up wraps to Restart fight when it is visible");
+  check(PauseMenu.move(7,1,base|PauseMenu.RESTART_BIT)==PauseMenu.RESTART,"down from Return to Main Menu reaches Restart fight");
+  check(PauseMenu.move(PauseMenu.RESTART,1,base|PauseMenu.RESTART_BIT)==0,"down wraps past Restart fight to Resume");
+  for(int combination=0;combination<8;combination++) {
+   int mask=base|PauseMenu.RESTART_BIT|((combination&1)!=0?1<<2:0)|((combination&2)!=0?1<<3:0)|((combination&4)!=0?1<<4:0);
+   for(int direction:new int[]{-1,1}) {
+    int selection=0; java.util.HashSet<Integer> reached=new java.util.HashSet<>();
+    do { reached.add(selection); selection=PauseMenu.move(selection,direction,mask); check(PauseMenu.visible(mask,selection),"navigation never selects a hidden option"); } while(selection!=0 && reached.size()<10);
+    check(selection==0 && reached.size()==Integer.bitCount(mask),"every visible action including Restart fight is reachable exactly once in a cycle");
+   }
+  }
   MenuNavigation nav=new MenuNavigation();
   check(nav.axis(42,1,0,0)==1,"hat down works without a joined player slot");
   check(nav.axis(42,1,0,500)==0,"held hat does not skip entries");

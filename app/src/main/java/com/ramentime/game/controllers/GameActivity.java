@@ -103,7 +103,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay
  private int uiScale=1, renderQuality=1; // Display settings (0 Small/Performance, 1 Normal/Balanced, 2 Large/Automatic); persisted in the "display" prefs
  private volatile boolean focused=true,paused=false;
- private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-6; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers
+ private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-8; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers
+ private boolean restartArmed=false; // Restart fight needs a second Confirm while armed (Batch B/A2)
  private final MenuNavigation menuNavigation=new MenuNavigation();
  private int mapDest=-1; // the map destination (an AreaId ordinal, or -1 for none)
  private boolean ready;
@@ -522,7 +523,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     if(e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL) { touchX=touchZ=0; publish(); }
     return true; }); actions.addView(move);
   }
-  Button restart=new Button(this); restart.setText("RESTART FIGHT"); restart.setFocusable(false); restart.setOnClickListener(v->restartPractice()); actions.addView(restart);
+  Button restart=new Button(this); restart.setText("RESTART FIGHT"); restart.setFocusable(false); restart.setOnClickListener(v->showRestartDialog()); actions.addView(restart);
   Button collect=new Button(this); collect.setText("PICK UP EGGS"); collect.setFocusable(false); collect.setOnClickListener(v->{ if(!paused && focused) synchronized(inputLock) { if(touchPlayer && controllers.assignments.devices[0]<0) collectPending|=1; } }); actions.addView(collect);
   Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnTouchListener((v,e)->{ if(controllers.assignments.devices[0]>=0 || paused || !focused) return false; boolean down=e.getActionMasked()==MotionEvent.ACTION_DOWN,up=e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL; if(!down && !up) return true; touchPlayer=true; synchronized(inputLock) { interacting[0]=down; } publish(); if(up) v.performClick(); return true; }); actions.addView(interact);
   Button dodge=new Button(this); dodge.setText("DODGE / BACK"); dodge.setFocusable(false); dodge.setOnClickListener(v->{ if(!paused && focused) { touchPlayer=controllers.assignments.devices[0]<0; synchronized(inputLock) { if(touchPlayer) pending[6]=1; } publish(); } }); actions.addView(dodge);
@@ -627,7 +628,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   boolean assigned=false; for(int id:controllers.assignments.devices) assigned|=id>=0;
   int known=visiblePauseFeatures(); LinearLayout actions=(LinearLayout)actionScroll.getChildAt(0);
-  for(int i=0;i<actions.getChildCount();i++) { View action=actions.getChildAt(i); action.setVisibility(View.VISIBLE); if(action instanceof Button) {String label=((Button)action).getText().toString();action.setEnabled(!genoSceneShown || label.toLowerCase(java.util.Locale.ROOT).contains("pause") || label.equalsIgnoreCase("Interact"));} if(action.getTag() instanceof Integer) action.setVisibility((known&(Integer)action.getTag())!=0?View.VISIBLE:View.GONE); if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat")||t.equals("ramen counter")||t.equals("pick up eggs")||t.equals("world map")||t.equals("dodge / back");action.setVisibility(navigation?View.VISIBLE:View.GONE);} }
+  for(int i=0;i<actions.getChildCount();i++) { View action=actions.getChildAt(i); action.setVisibility(View.VISIBLE); if(action instanceof Button) {String label=((Button)action).getText().toString();action.setEnabled(!genoSceneShown || label.toLowerCase(java.util.Locale.ROOT).contains("pause") || label.equalsIgnoreCase("Interact"));} if(action.getTag() instanceof Integer) action.setVisibility((known&(Integer)action.getTag())!=0?View.VISIBLE:View.GONE); if(action instanceof Button && ((Button)action).getText().toString().equalsIgnoreCase("restart fight") && !restartable()) action.setVisibility(View.GONE); if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat")||t.equals("ramen counter")||t.equals("pick up eggs")||t.equals("world map")||t.equals("dodge / back");action.setVisibility(navigation?View.VISIBLE:View.GONE);} }
   actionScroll.setVisibility(!assigned?View.VISIBLE:View.GONE);
   int touchActor=MenuControls.actor(controllers.assignments.devices);
   hud.menuControls(!paused&&menuActive(),counterPanel>=2&&counterPanel<=4,"Touch: P"+(touchActor+1)+" "+playerName(touchActor));
@@ -676,11 +677,15 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(framePump) Choreographer.getInstance().postFrameCallback(renderTick);
   surface.requestRender();
  }
- private void togglePause() { paused=!paused; menuNavigation.reset(); cancelControls(); updateRendering(); }
- private int visiblePauseFeatures() { return resetRequested?PauseMenu.BASELINE:knownPauseFeatures(); }
+ private void togglePause() { paused=!paused; restartArmed=false; menuNavigation.reset(); cancelControls(); updateRendering(); }
+ private int visiblePauseFeatures() { return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); }
+ private boolean restartable() { // Restart fight only restarts the opening fight (Session::restartFight rebuilds the opening arena), so it is offered only while a non-regional fight is paused; exploration, counter, opening scenes, fortune, and regional fights hide it.
+  return !inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune && !regionalActive();
+ }
  private void refreshPauseHud() { hudDirty=true; if(surface!=null) surface.requestRender(); }
  private void movePauseSelection(int direction) {
   if(direction==0) return;
+  restartArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
   else if(pausePanel==3) settingsSelection=(settingsSelection+direction+4)%4;
   else hudScroll.smoothScrollBy(0,Math.round(direction*64*getResources().getDisplayMetrics().density));
@@ -690,7 +695,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int known=visiblePauseFeatures(); pauseSelection=PauseMenu.normalize(pauseSelection,known);
   if(pausePanel==2 && !PauseMenu.visible(known,3)) pausePanel=0;
   StringBuilder m=new StringBuilder("PAUSE MENU (D-pad: move | Press X: select | Circle: back)\n");
-  if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(PauseMenu.ENTRIES[i]).append('\n'); }
+  if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(i==PauseMenu.RESTART && restartArmed?"Restart fight? Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" again":PauseMenu.ENTRIES[i]).append('\n'); }
   else if(pausePanel==1) m.append(characterText());
   else if(pausePanel==2) m.append(questJournalText());
   else if(pausePanel==3) m.append(settingsText());
@@ -708,6 +713,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    case 5: pausePanel=3; settingsSelection=0; hudDirty=true; break;
    case 6: startActivity(new android.content.Intent(this,ControllerActivity.class)); break;
    case 7: finish(); break;
+   case 8: if(restartArmed) { restartArmed=false; restartPractice(); } else restartArmed=true; break;
   }
   refreshPauseHud();
  }
@@ -745,6 +751,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return getResources().getDisplayMetrics().heightPixels;
  }
  private void restartPractice() { cancelControls(); restartPractice=true; paused=false; updateRendering(); }
+ private void showRestartDialog() { android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setMessage("Restart the fight? Fight progress will be lost. Campaign progress is safe.").setPositiveButton("Restart fight",(d,w)->restartPractice()).setNegativeButton("Cancel",null).create(); dialog.show(); Button cancel=dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE); if(cancel!=null) cancel.requestFocus(); }
  private void replayOpening() { cancelControls(); replayOpening=true; paused=false; updateRendering(); }
  @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
   if(controllers!=null && controllers.motion(e)) {
@@ -792,8 +799,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      if(pausePanel==0) activatePauseEntry();
      else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); }
      else pausePanel=0;
-    } else if(key==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(pausePanel!=0) pausePanel=0; else finish(); }
-    else if(key==controllers.keyCodeFor(e.getDeviceId(),"Collect") && p>=0) restartPractice();
+    } else if(key==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(pausePanel!=0) pausePanel=0; }
     refreshPauseHud();
    }
    return true; // Menu input never reaches combat while paused, even before joining.
@@ -1141,7 +1147,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(!inFortune && !inWorld && !inOpening && !inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
    boolean regional=regionalActive();
-   StringBuilder text=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press X to resume / Square restart / Circle controllers":(regional?regionalBossName()+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+"\n");
+   StringBuilder text=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press X to resume":(regional?regionalBossName()+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+"\n");
    if(snapshot[125]==1 || snapshot[125]==2) {
     String result=progressText(mask); int firstLine=result.indexOf('\n');
     text.setLength(0);
