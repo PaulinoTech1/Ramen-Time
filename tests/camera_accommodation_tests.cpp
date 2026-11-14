@@ -5,8 +5,10 @@
 // pure fit function, the CinematicCamera base plumbing, and the Session
 // wiring (aspect gating, market vs default half-height, reduced motion)
 // are pinned here. The renderer feeds the aspect via resize; with no
-// aspect set the gameplay frame is returned exactly, so every existing
-// test and the benchmark see no change.
+// aspect set accommodation returns the gameplay frame exactly (the
+// base is untouched). The Session frame additionally follows the party
+// while exploring (seamless Stream 4, decision M-S4): pan from the
+// follow, tilt/offset/zoom from the accommodated base.
 #include "gameplay/session.h"
 #include <cmath>
 #include <cstdlib>
@@ -166,12 +168,21 @@ int main() {
   s.world.area=AreaId::WorcesterCommon;
   for(int i=0;i<12;i++) { s.world.walkers[i].x=-6.6f+1.2f*static_cast<float>(i); s.world.walkers[i].z=3.f; }
   s.step(idle(),4095);
-  require(sameFrame(s.camera.frame(),base),"with no aspect set, stepping never moves the camera");
+  // S4 (M-S4): with no aspect set, accommodation leaves the base alone
+  // but the exploration follow still pans to the party centroid; the
+  // projection stays the gameplay constants.
+  const auto noAspect=s.camera.frame();
+  require(near(noAspect.panX,0.f) && near(noAspect.panZ,3.f),"with no aspect set, stepping pans to the party centroid (S4 follow)");
+  require(noAspect.tiltY==base.tiltY && noAspect.tiltZ==base.tiltZ && noAspect.offsetY==base.offsetY && noAspect.zoom==base.zoom,"with no aspect set, the follow keeps the gameplay projection");
   s.setViewAspect(2.22f);
   s.step(idle(),4095);
   CameraPoint pts[12]; for(int i=0;i<12;i++) pts[i]={s.world.walkers[i].x,s.world.walkers[i].z};
-  const auto expected=accommodateCameraFrame(base,pts,12,2.22f,std::max(6.4f,9.f/2.22f));
-  require(sameFrame(s.camera.frame(),expected),"after a step the frame equals the accommodation of the live walker positions");
+  const auto accommodated=accommodateCameraFrame(base,pts,12,2.22f,std::max(6.4f,9.f/2.22f));
+  const auto followed=s.camera.frame();
+  // M-S4 composition: pan from the follow (the live centroid),
+  // tilt/offset/zoom from the accommodated base.
+  require(near(followed.panX,0.f) && near(followed.panZ,3.f),"after a step the frame pans to the live centroid");
+  require(followed.tiltY==accommodated.tiltY && followed.tiltZ==accommodated.tiltZ && followed.offsetY==accommodated.offsetY && followed.zoom==accommodated.zoom,"after a step the frame keeps the accommodation's tilt, offset, and zoom");
  }
  std::cout<<"camera accommodation tests: "<<checks<<" checks passed\n";
 }

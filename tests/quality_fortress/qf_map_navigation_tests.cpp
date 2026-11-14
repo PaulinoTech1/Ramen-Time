@@ -27,7 +27,9 @@ static void exploreIn(Session& s,AreaId area,unsigned presence=15) {
   s.world.enter(presence);
   s.world.area=area;
 }
-// Walk player 0 through the gate to `next`, waiting out gateCooldown first.
+// Walk player 0 through the gate to `next`: park at the gate and step
+// idle. Seamless gates need no press, so the wait loop itself travels
+// the moment gateCooldown expires; assert the travel it performed.
 static void travelHop(DistrictWorld& w,AreaId next) {
   const auto& def=kAreas[static_cast<std::size_t>(w.area)];
   if(def.west==next) { w.walkers[0].x=def.westGateX; w.walkers[0].z=0; }
@@ -36,10 +38,9 @@ static void travelHop(DistrictWorld& w,AreaId next) {
   else if(def.north==next) { w.walkers[0].x=0; w.walkers[0].z=def.northGateZ; }
   else { require(false,"the hop has a gate in the area definition"); return; }
   auto in=idle();
-  for(int t=0;t<40 && w.gateCooldown>0;t++) w.step(in,1);
-  require(w.gateCooldown==0,"gate cooldown clears before travel");
-  require(w.travel(0,1),"gate travel succeeds at the gate");
-  require(w.area==next,"travel arrives in the next area");
+  for(int t=0;t<40 && w.area!=next;t++) w.step(in,1);
+  require(w.area==next,"waiting at the gate travels to the next area with no press");
+  require(w.gateCooldown==30,"the hop travel re-arms the cooldown");
 }
 int main() {
   // The route to the tenth area exists before anyone walks it.

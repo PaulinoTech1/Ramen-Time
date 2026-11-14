@@ -225,8 +225,12 @@ int main() {
   s.world.walkers[0].x=3.5f; s.world.walkers[0].z=-3.25f;
   auto lens=idle(); lens[0].interact=true; s.step(lens,15);
   require(s.world.area==AreaId::TechnocopiaLobby,"entry wins in the overlap lens with Union Station");
-  // Union Station stays examinable from its own spot.
-  s.world.area=AreaId::PortlandStreet; s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
+  // Union Station stays examinable from its own spot. The whole present
+  // party parks at the spot: the tether (gameplay/tether.h) would reel
+  // in a lone walker parked 7.7 units from the group during the idle
+  // wait, so a solo placement cannot hold the spot across 250 ticks.
+  s.world.area=AreaId::PortlandStreet;
+  for(int i=0;i<4;i++) s.world.walkers[static_cast<std::size_t>(i)]={5.f,-2.f+.4f*static_cast<float>(i)};
   for(int i=0;i<250;i++) s.step(idle(),15);
   auto exam=idle(); exam[0].interact=true; s.step(exam,15);
   require(s.world.area==AreaId::PortlandStreet && s.unionStation.interactionsThisVisit==1,"Union Station still examines from its own spot");
@@ -985,14 +989,21 @@ int main() {
   require(d.ambientText.find("Portland Street")!=std::string::npos,"the banner fires with a player disconnected");
   require(d.world.walkers[1].x==5.f,"the disconnected player's walker travels with the party");
   // Four players at different gates: the banner names the gate actually
-  // travelled through, not just any gate a player stands at.
-  HEAP_SESSION(f); exploreIn(f,AreaId::Market,15);
+  // travelled through, not just any gate a player stands at. Kelley
+  // Square's west and north gates are 7.53 apart, so both stands fit
+  // inside the tether (radius 6.0 at 4); the Market's west/east pair is
+  // 13 apart and the tether reels the west stand out of its trigger
+  // before the travel check. The Chashu Emperor guards Kelley's west
+  // gate, so it must fall first; this block tests the banner, not the
+  // guard.
+  HEAP_SESSION(f); exploreIn(f,AreaId::KelleySquare,15);
   for(int i=0;i<25;i++) { auto i0=idle(); f.step(i0,15); }
-  f.world.walkers[0].x=-6.5f; f.world.walkers[0].z=0.f; // west -> Portland
-  f.world.walkers[1].x=6.5f; f.world.walkers[1].z=0.f;  // east -> Canal
+  defeat(f,BossId::ChashuEmperor);
+  f.world.walkers[0].x=-6.5f; f.world.walkers[0].z=0.f; // west -> Canal
+  f.world.walkers[1].x=0.f; f.world.walkers[1].z=-3.8f; // north -> Worcester Common
   auto fgo=idle(); fgo[0].interact=true; f.step(fgo,15);
-  require(f.world.area==AreaId::PortlandStreet,"the lowest-index press travels the party");
-  require(f.ambientText.find("Portland Street")!=std::string::npos && f.ambientText.find("Canal Ramen District")==std::string::npos,"the banner names the travelled destination only");
+  require(f.world.area==AreaId::Canal,"the lowest-index press travels the party");
+  require(f.ambientText.find("Canal Ramen District")!=std::string::npos && f.ambientText.find("Worcester Common")==std::string::npos,"the banner names the travelled destination only");
   // No travel during a modal: Miss Ramen ordering consumes the frame, so
   // an interact press at the north gate neither travels nor banners.
   HEAP_SESSION(m); exploreIn(m,AreaId::SouthbridgeStreet,15);
@@ -1201,7 +1212,7 @@ int main() {
     defeat(s,c.guard);
     s.step(idle(),1);
     const auto open=s.explorationGuideText(1);
-    require(open.find("AT GATE - Press Confirm to travel to ")!=std::string::npos && open.find("Defeat the "+guardName)==std::string::npos,"the prompt returns to normal once the guard falls");
+    require(open.find("AT GATE - Cross to travel to ")!=std::string::npos && open.find("Defeat the "+guardName)==std::string::npos,"the prompt returns to normal once the guard falls");
    }
    // Defeat opens the gate: travel works and the arrival banner fires.
    {

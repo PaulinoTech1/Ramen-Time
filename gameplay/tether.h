@@ -1,0 +1,99 @@
+#pragma once
+#include <array>
+#include <cmath>
+namespace ramen {
+// PLAYER TETHER. While exploring, the present players stay within a
+// limited radius of the group so nobody can run off alone and cross a
+// gate while the party is far behind. The rule is a block/clamp, never
+// a teleport: a player past the radius is pulled back onto the radius
+// circle around the group anchor, and a player on the circle can still
+// move toward the anchor or along the circle; only outward movement is
+// blocked.
+//
+// Anchor: the centroid (mean x, mean z) of the players whose presence
+// bit is set. Absent slots do not anchor the group, but a present-but-
+// disconnected player's position still does: the group cannot abandon a
+// teammate by walking away from them, and idle players are never moved
+// by the tether (only the player who just moved is clamped).
+//
+// Radius: kPlayerTetherRadius = 6.0 world units is the base value, used
+// for parties of 4 or fewer (the S3 calibration, bit-identical). The
+// walkable area is x in [-7,7], z in [-3.8,3.8] (14 by 7.6 units), so
+// 6.0 is about 43% of the area width: the party can spread across most
+// of an area and still reach a gate together, but a lone player cannot
+// reach a gate (at x = +/-6.5, gate trigger radius 1) while the centroid
+// sits in the opposite half of the area. With three players at x = -5
+// and one walking east, the lone player stalls near x = 3, well short
+// of the gate. A smaller radius would cramp ordinary grouped walking; a
+// larger one would let a lone player cross alone.
+//
+// Parties of 5-12 use tetherRadiusForCount: 8*(n-1)/n, which holds the
+// lone-runner stall point at x = 3 for the canonical group-at-(-5)
+// arrangement at every party size. A fixed 6.0 would tighten as the
+// party grows (the centroid is 11-anchored at 12, so the same lone
+// runner would stall near x = 1.5), cramping legitimate spread-out
+// exploration without strengthening the guard: the stall stays 2.5
+// units short of the gate trigger at every count. The radius depends
+// only on the present count, so joins and disconnects move it smoothly
+// (6.0 at 4, 6.4 at 5, 7.33 at 12); the clamp is mover-only and
+// continuous, so a count change never snaps a position. Derivation and
+// sim evidence: docs/seamless-merge.md, decision M-TETHER.
+//
+// Scope: exploration only. DistrictWorld::step() returns early while
+// !exploring (counter, opening walk), so the tether never runs there.
+// Boss fights use the Arena, whose players are a different struct
+// stepped by Arena::step(), never by DistrictWorld::step(), so the
+// tether cannot touch a fight. No tether state is serialized: the
+// clamp is a pure function of the walkers and the presence mask, so
+// save/load formats are unchanged.
+inline constexpr float kPlayerTetherRadius=6.0f;
+// Effective tether radius for a party of presentCount present players:
+// the 6.0 base for 4 or fewer, then 8*(n-1)/n. presentCount 0 returns
+// the base (unused: no centroid exists with no present player).
+inline float tetherRadiusForCount(unsigned presentCount) {
+ if(presentCount<=4) return kPlayerTetherRadius;
+ return 8.0f*static_cast<float>(presentCount-1)/static_cast<float>(presentCount);
+}
+// Centroid of the present players. Returns false (and leaves cx/cz
+// untouched) when no presence bit is set.
+template <typename Walker,std::size_t N>
+inline bool tetherCentroid(const std::array<Walker,N>& walkers,unsigned presence,float& cx,float& cz) {
+ float sx=0.f,sz=0.f; unsigned n=0;
+ for(unsigned i=0;i<N;i++) if((presence&(1u<<i))!=0) { sx+=walkers[i].x; sz+=walkers[i].z; ++n; }
+ if(n==0) return false;
+ cx=sx/static_cast<float>(n); cz=sz/static_cast<float>(n); return true;
+}
+// Distance of one present player from the group centroid, or -1 when the
+// player is absent or no presence bit is set.
+template <typename Walker,std::size_t N>
+inline float tetherDistance(const std::array<Walker,N>& walkers,unsigned presence,unsigned player) {
+ if(player>=N || (presence&(1u<<player))==0) return -1.f;
+ float cx=0.f,cz=0.f;
+ if(!tetherCentroid(walkers,presence,cx,cz)) return -1.f;
+ const float dx=walkers[player].x-cx,dz=walkers[player].z-cz;
+ return std::sqrt(dx*dx+dz*dz);
+}
+// Clamp one present player back onto the tether circle around the
+// centroid when they are past the radius. Returns true when the
+// position changed. The clamped point lies on the segment between the
+// centroid and the player's position (radius over distance < 1), and
+// both endpoints are inside the walk bounds, so the clamp can never
+// push a walker out of bounds. No-op for absent players, for a lone
+// present player (the centroid is their own position), and for players
+// already inside the radius.
+template <typename Walker,std::size_t N>
+inline bool clampToTether(std::array<Walker,N>& walkers,unsigned presence,unsigned player) {
+ if(player>=N || (presence&(1u<<player))==0) return false;
+ float cx=0.f,cz=0.f;
+ if(!tetherCentroid(walkers,presence,cx,cz)) return false;
+ unsigned n=0;
+ for(unsigned i=0;i<N;i++) if((presence&(1u<<i))!=0) ++n;
+ const float radius=tetherRadiusForCount(n);
+ auto& p=walkers[player];
+ const float dx=p.x-cx,dz=p.z-cz,d2=dx*dx+dz*dz;
+ if(!(d2>radius*radius) || !std::isfinite(d2)) return false;
+ const float d=std::sqrt(d2);
+ if(!(d>0.f) || !std::isfinite(d)) return false;
+ p.x=cx+dx/d*radius; p.z=cz+dz/d*radius; return true;
+}
+}

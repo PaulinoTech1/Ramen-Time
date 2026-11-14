@@ -255,6 +255,15 @@ void drawAreaScene() {
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
  if(graphicsMode>=2) drawCachedAreaScene(world.area,wet); else drawModel(buildAreaSceneModel(world.area,wet,false));
 }
+// Adjacent-area scene (Stream 2): the same builder as the current area's
+// fallback path, translated to the neighbour's world offset. The cached
+// slot-0 path stays current-area only: one slot cannot hold two areas'
+// scenes at once, and alternating models through it would re-upload
+// every frame. Market returns an empty model, same as drawAreaScene.
+void drawAreaSceneAt(ramen::AreaId area,float ox,float oz,float wet) {
+ if(area==ramen::AreaId::Market) return;
+ drawModel(ramen::transformModel(buildAreaSceneModel(area,wet,false),ox,0.f,oz,0.f));
+}
 void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
  static std::array<int,1+12*(1+ramen::kFoodCount)> old{};
  static ramen::Model model;static bool valid=false;static unsigned long long revision=0;
@@ -419,6 +428,48 @@ void drawDistrict(unsigned presence) {
     // drawRain already returns early indoors, so no rain change.
     drawAreaScene();
   } else {
+    // Seamless neighbours (Stream 2): the current area plus each loaded
+    // adjacent area, tiled edge-to-edge at areaNeighborOffset so the
+    // street continues past the gate instead of ending in void. Only the
+    // generic ground is drawn for a neighbour: its floor, scene, vista,
+    // district marks, detail props and Low boxes. Gates, the Market/Canal
+    // dressing, the Convergence disc, NPCs, pedestrians and players stay
+    // current-area only, so no gate plate or resident is ever duplicated
+    // onto the next street. The fixed oblique camera is untouched.
+    {
+      const auto& areaDef = ramen::kAreas[static_cast<std::size_t>(world.area)];
+      const ramen::AreaId neighbours[4] = {areaDef.west, areaDef.east, areaDef.south, areaDef.north};
+      for (const auto neighbour : neighbours) {
+        if (neighbour == ramen::AreaId::Count) continue;
+        const int nbase = static_cast<int>(neighbour) * 4;
+        bool loaded = false;
+        for (int k = 0; k < 4; k++) if (world.lod[static_cast<std::size_t>(nbase + k)] != ramen::WorldLod::Unloaded) { loaded = true; break; }
+        if (!loaded) continue;
+        const auto off = ramen::areaNeighborOffset(world.area, neighbour);
+        const float ox = off.first, oz = off.second;
+        const auto nlook = ramen::districtLook(neighbour);
+        box(ox, -.22f, oz, 8, .2f, 6, nlook.groundR, nlook.groundG, nlook.groundB);
+        box(ox, -.01f, 2.25f + oz, 8, .004f, 3.75f, nlook.groundR - .08f * wet, nlook.groundG - .06f * wet, nlook.groundB - .03f * wet);
+        drawAreaSceneAt(neighbour, ox, oz, wet);
+        {
+          const auto vista = ramen::buildAreaVistaModel(neighbour);
+          if (!vista.parts.empty()) drawModel(ramen::transformModel(vista, ox, 0.f, oz, 0.f));
+        }
+        for (int m = 0; m < nlook.count; m++) {
+          const auto& mark = nlook.marks[static_cast<std::size_t>(m)];
+          box(mark.x + ox, mark.y, mark.z + oz, mark.sx, mark.sy, mark.sz, mark.r, mark.g, mark.b);
+        }
+        for (const auto& slot : world.details)
+          if (slot.chunk / 4 == static_cast<int>(neighbour))
+            for (int i = 0; i < slot.count; i++) {
+              const auto& p = slot.props[static_cast<std::size_t>(i)];
+              box(p.x + ox, p.y, p.z + oz, p.sx, p.sy, p.sz, p.r, p.g, p.b);
+            }
+        for (int id = nbase; id < nbase + 4; id++)
+          if (world.lod[static_cast<std::size_t>(id)] == ramen::WorldLod::Low)
+            box(ramen::DistrictWorld::chunkX(id) + ox, .9f, ramen::DistrictWorld::buildingZ(id) + oz, 2.1f, .9f, .7f, nlook.facadeR, nlook.facadeG, nlook.facadeB);
+      }
+    }
     box(0, -.22f, 0, 8, .2f, 6, look.groundR, look.groundG, look.groundB);
     box(0, -.01f, 2.25f, 8, .004f, 3.75f, look.groundR - .08f * wet, look.groundG - .06f * wet, look.groundB - .03f * wet);
     if (world.area == ramen::AreaId::QuinsigamondLake) {
@@ -479,12 +530,16 @@ void drawDistrict(unsigned presence) {
       const auto& mark = look.marks[static_cast<std::size_t>(m)];
       box(mark.x, mark.y, mark.z, mark.sx, mark.sy, mark.sz, mark.r, mark.g, mark.b);
     }
+    // Detail props and Low boxes for the current area only: a neighbour's
+    // slots and chunks are drawn at its offset in the block above, never
+    // at area-local coordinates on top of this area.
     for (const auto& slot : world.details)
-      for (int i = 0; i < slot.count; i++) {
-        const auto& p = slot.props[static_cast<std::size_t>(i)];
-        box(p.x, p.y, p.z, p.sx, p.sy, p.sz, p.r, p.g, p.b);
-      }
-    for (int id = 0; id < ramen::kWorldChunks; id++)
+      if (slot.chunk / 4 == static_cast<int>(world.area))
+        for (int i = 0; i < slot.count; i++) {
+          const auto& p = slot.props[static_cast<std::size_t>(i)];
+          box(p.x, p.y, p.z, p.sx, p.sy, p.sz, p.r, p.g, p.b);
+        }
+    for (int id = static_cast<int>(world.area) * 4; id < static_cast<int>(world.area) * 4 + ramen::kChunksPerArea; id++)
       if (world.lod[static_cast<std::size_t>(id)] == ramen::WorldLod::Low)
         box(ramen::DistrictWorld::chunkX(id), .9f, ramen::DistrictWorld::buildingZ(id), 2.1f, .9f, .7f, look.facadeR, look.facadeG, look.facadeB);
     // Both street gates (west/east) when they exist; interiors have none.

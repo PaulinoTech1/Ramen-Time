@@ -2,6 +2,7 @@
 #include "restaurant.h"
 #include "profiler.h"
 #include "scooter.h"
+#include "tether.h"
 #include <iomanip>
 #include <limits>
 namespace ramen {
@@ -55,6 +56,23 @@ inline constexpr std::array<AreaDefinition,10> kAreas{{
  {AreaId::NorwichStreet,"Norwich Street - Dead City filming location",AreaId::Count,AreaId::WorcesterCommon,0.f,6.5f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
  {AreaId::QuinsigamondLake,"Quinsigamond Lake - the lake shallows, where the broth is tested",AreaId::SouthbridgeStreet,AreaId::Count,-6.5f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f}
 }};
+// World-space offset of a directly adjacent area relative to its neighbour:
+// areas tile edge-to-edge, because the district floor drawDistrict lays
+// down is 8 wide (x) by 6 deep (z). A west/east neighbour's centre is 8
+// away in x, a south/north neighbour's centre 6 away in z, so the two
+// floors meet at a shared seam with no void between them. The renderer
+// draws a loaded neighbour at this offset, and DistrictWorld::refresh
+// measures chunk distance in the same world space. A non-neighbour (or
+// the area itself) offsets to (0,0); only the current area and its direct
+// neighbours are ever placed, so that fallback is never drawn.
+inline std::pair<float,float> areaNeighborOffset(AreaId from,AreaId to) {
+ const auto& def=kAreas[static_cast<std::size_t>(from)];
+ if(to==def.west) return {-8.f,0.f};
+ if(to==def.east) return {8.f,0.f};
+ if(to==def.south) return {0.f,6.f};
+ if(to==def.north) return {0.f,-6.f};
+ return {0.f,0.f};
+}
 inline constexpr std::array<const char*,8> kWorldShops{{
  "Worcester Public Ramen Market","Kuru Kuru Ramen","BirchTree Ramen Broth Company","George's Coney Ramen",
  "Bay State Ramen and Soup Room","Armsby Ramen Abbey","Polar Ramen Park","Union Ramen Station"
@@ -334,13 +352,52 @@ struct DistrictWorld {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { focusX+=walkers[i].x; focusZ+=walkers[i].z; ++count; }
   if(count) { focusX/=static_cast<float>(count); focusZ/=static_cast<float>(count); } else { focusX=walkers[0].x; focusZ=walkers[0].z; }
   const int base=static_cast<int>(area)*4;
+  // Chunk distance is measured in world space: a chunk's area-local
+  // centre plus its area's offset from the current area (0,0 here, the
+  // edge-to-edge tiling of areaNeighborOffset for a direct neighbour).
+  // Only the current area and its direct neighbours are ever measured.
+  auto distance=[&](int id) {
+   const auto areaOf=static_cast<AreaId>(id/4);
+   const auto off=areaOf==area?std::pair<float,float>{0.f,0.f}:areaNeighborOffset(area,areaOf);
+   const float dx=chunkX(id)+off.first-focusX,dz=chunkZ(id)+off.second-focusZ;
+   return dx*dx+dz*dz;
+  };
   std::array<int,4> order{{base,base+1,base+2,base+3}};
-  auto distance=[&](int id) { const float dx=chunkX(id)-focusX,dz=chunkZ(id)-focusZ; return dx*dx+dz*dz; };
   for(int i=1;i<4;i++) for(int j=i;j>0 && distance(order[static_cast<std::size_t>(j)])<distance(order[static_cast<std::size_t>(j-1)]);j--) std::swap(order[static_cast<std::size_t>(j)],order[static_cast<std::size_t>(j-1)]); // fixed insertion sort, no allocations
   lod.fill(WorldLod::Unloaded);
   lod[static_cast<std::size_t>(order[0])]=WorldLod::High; lod[static_cast<std::size_t>(order[1])]=WorldLod::Mid; lod[static_cast<std::size_t>(order[2])]=WorldLod::Low;
-  // Exactly one high + one mid procedural detail resource resident. Replaced in-place.
-  for(int i=0;i<2;i++) { auto& slot=details[static_cast<std::size_t>(i)]; const int id=order[static_cast<std::size_t>(i)]; const auto level=lod[static_cast<std::size_t>(id)]; if(slot.chunk!=id || slot.lod!=level) build(slot,id,level); }
+  // Adjacent areas stay loaded too, so crossing a gate never pops the
+  // street behind the party into view unloaded. Every chunk of a direct
+  // neighbour loads at Low, except its nearest chunk, which earns Mid
+  // when it is closer to the party centroid than the current area's Low
+  // chunk. Areas beyond adjacent stay Unloaded.
+  const auto& def=kAreas[static_cast<std::size_t>(area)];
+  const AreaId neighbours[4]={def.west,def.east,def.south,def.north};
+  for(const auto neighbour:neighbours) {
+   if(neighbour==AreaId::Count) continue;
+   const int nbase=static_cast<int>(neighbour)*4;
+   std::array<int,4> norder{{nbase,nbase+1,nbase+2,nbase+3}};
+   for(int i=1;i<4;i++) for(int j=i;j>0 && distance(norder[static_cast<std::size_t>(j)])<distance(norder[static_cast<std::size_t>(j-1)]);j--) std::swap(norder[static_cast<std::size_t>(j)],norder[static_cast<std::size_t>(j-1)]);
+   for(int k=0;k<4;k++) lod[static_cast<std::size_t>(norder[static_cast<std::size_t>(k)])]=WorldLod::Low;
+   if(distance(norder[0])<distance(order[2])) lod[static_cast<std::size_t>(norder[0])]=WorldLod::Mid;
+  }
+  // Exactly two procedural detail slots, following the two closest loaded
+  // chunks overall (current area plus neighbours). Ties go to the current
+  // area first, then to the lower chunk id, so the assignment is a pure
+  // function of the walker positions: the closest current chunk is never
+  // displaced from slot 0 by a neighbour chunk sitting on the shared
+  // seam at the same distance. Replaced in-place.
+  std::array<int,20> loaded{}; int loadedCount=0;
+  for(int id=0;id<kWorldChunks;id++) if(lod[static_cast<std::size_t>(id)]!=WorldLod::Unloaded) loaded[static_cast<std::size_t>(loadedCount++)]=id;
+  auto before=[&](int a,int b) {
+   const float da=distance(a),db=distance(b);
+   if(da!=db) return da<db;
+   const bool aCurrent=a/4==base/4,bCurrent=b/4==base/4;
+   if(aCurrent!=bCurrent) return aCurrent;
+   return a<b;
+  };
+  for(int i=1;i<loadedCount;i++) for(int j=i;j>0 && before(loaded[static_cast<std::size_t>(j)],loaded[static_cast<std::size_t>(j-1)]);j--) std::swap(loaded[static_cast<std::size_t>(j)],loaded[static_cast<std::size_t>(j-1)]);
+  for(int i=0;i<2;i++) { auto& slot=details[static_cast<std::size_t>(i)]; const int id=loaded[static_cast<std::size_t>(i)]; const auto level=lod[static_cast<std::size_t>(id)]; if(slot.chunk!=id || slot.lod!=level) build(slot,id,level); }
  }
  void dismountAll() { for(auto& s:scooters) s.dismount(); }
  void enter(unsigned presence) { exploring=true; gateCooldown=20; requireRelease(); refresh(presence); }
@@ -383,16 +440,18 @@ struct DistrictWorld {
   const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
   if(dest==AreaId::Count) return "";
   // Gate guards: a guarded gate names its living guard and the
-  // destination instead of the press, so the requirement is visible the
-  // moment the player arrives. The name comes from the transient guard
-  // state Session refreshes; with no guard set this is exactly the
-  // pre-guard prompt, so unguarded gates read unchanged.
+  // destination instead of the crossing prompt, so the requirement is
+  // visible the moment the player arrives. The name comes from the
+  // transient guard state Session refreshes; with no guard set this is
+  // exactly the unguarded prompt, so unguarded gates read unchanged.
   const int idx=gateSideIndex(side);
   const char* guard=idx>=0?gateGuardName[static_cast<std::size_t>(idx)]:nullptr;
   if(guard!=nullptr && *guard!='\0') return std::string("Defeat the ")+guard+" to travel to "+kAreas[static_cast<std::size_t>(dest)].name+".";
-  // "Press Confirm" (not "Cross") so GameActivity's replace() renders
-  // the player's actual Confirm binding, per the G7 fix.
-  return std::string("Press Confirm to travel to ")+kAreas[static_cast<std::size_t>(dest)].name+".";
+  // "Cross to travel" (no press): seamless gates travel on walking in.
+  // The G7 binding-render rationale no longer applies to gates, because
+  // no Confirm press is involved; GameActivity's replace() leaves a
+  // prompt with no "Press Confirm" untouched.
+  return std::string("Cross to travel to ")+kAreas[static_cast<std::size_t>(dest)].name+".";
  }
  // One per-player status line: the prompt at a gate, " walking" away.
  // The guide's trailing status list and Session's prepended prompt use
@@ -807,7 +866,7 @@ struct DistrictWorld {
  // arrival pattern (visit bump, gate cooldown, release, refresh)
  // but is not a gate crossing: the arrival is the default Market
  // spawn formation, clear of every gate. It ignores the inbound
- // gate cooldown (a deliberate Collect press, not a travel edge)
+ // gate cooldown (a deliberate Collect press, not a gate crossing)
  // and sets the outbound one like travel does. Refuses the Market
  // itself and the Technocopia interiors (the lobby exit is the way
  // out of those).
@@ -825,7 +884,7 @@ struct DistrictWorld {
   bool travelled=false;
   for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
-   const bool down=active && (in[i].interact || in[i].fire),edge=down && !confirmHeld[i]; confirmHeld[i]=down;
+   const bool down=active && (in[i].interact || in[i].fire); confirmHeld[i]=down;
    if(!active) continue;
    // Scooter mount/dismount on the dodge button (free in exploration).
    // Edge-triggered so holding the button does not toggle repeatedly.
@@ -840,7 +899,20 @@ struct DistrictWorld {
    float nx=std::clamp(walkers[i].x+scooters[i].displacementX(),-7.f,7.f),nz=std::clamp(walkers[i].z+scooters[i].displacementZ(),-3.8f,3.8f);
    if(area==AreaId::Market && std::abs(nx)<2.95f && nz< -2.9f) { if(walkers[i].z< -2.9f) nx=walkers[i].x; else nz=-2.9f; } // simple counter AABB; buildings are outside walk bounds
    walkers[i].x=nx; walkers[i].z=nz;
-   if(edge && travel(i,presence,profiler)) { travelled=true; break; } // party travels together, at most once/tick
+   // Player tether (gameplay/tether.h): after movement, before the travel
+   // check, so a lone player at a gate with the group far behind is
+   // clamped short of the gate and cannot cross alone. step() already
+   // returns early while !exploring, so the counter and the opening walk
+   // never reach this. Only the player who just moved is clamped; idle
+   // players are never moved by the tether.
+   clampToTether(walkers,presence,i);
+   // Seamless gates: walking into a street gate travels with no button
+   // press; the party travels together, at most once/tick, and
+   // gateCooldown (30 after travel, 20 on enter) stops ping-pong.
+   // Session's interaction routing still runs first and consumes the
+   // frame when a landmark/NPC fires, and its nearGate guards keep a
+   // gate-zone press from firing an interaction instead of traveling.
+   if(travel(i,presence,profiler)) { travelled=true; break; } // party travels together, at most once/tick
   }
   if(!travelled) refresh(presence,profiler);
  }
@@ -907,7 +979,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::NorwichStreet) { text+=areaArrivalLine(w.area,missRamenEnterable)+"\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the nation's oldest historical society with a national focus. Press Confirm to examine it.\n"; text+=latticeLiberated?"Machine shop (south-east): quiet now. The Lattice Bantam is beaten and this machine shop is liberated.\n":"Machine shop (south-east): the Lattice Bantam checks the load path in the machine shop here. Press Confirm to challenge it.\n"; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Press Confirm to offer a bowl.\n"; }
   if(w.area==AreaId::QuinsigamondLake) { text+=areaArrivalLine(w.area,missRamenEnterable)+"\n"; text+=brineLiberated?"Lake shallows (east): quiet now. The Brine Matriarch is beaten and the broth is balanced.\n":"Lake shallows (east): the Brine Matriarch tests every bowl's salinity here. Press Confirm to challenge it.\n"; text+=orchardLiberated?"Orchard (north): quiet now. The Orchard Hen is beaten and the scallions are safe.\n":"Orchard (north): the Orchard Hen keeps the ledger in the orchard here. Press Confirm to challenge it.\n"; }
  }
- text+="Left stick / lower-left touch: walk. Cross/R1 / right-half tap at gate: move whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: high1 / mid1 / low1 / unloaded5; two detail slots, no other area geometry resident.\nNearest ramen shop: ";
+ text+="Left stick / lower-left touch: walk. Walk into a gate to move the whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: ";
  for(const auto& slot:w.details) if(slot.lod==WorldLod::High && slot.chunk>=0 && slot.chunk<kWorldChunks) text+=kWorldShops[static_cast<std::size_t>(slot.chunk%8)]; // the 8 shops cycle across the 40 chunks; Market/Canal keep their original mapping. (A pre-existing latent OOB: chunk ids run to 39 but the shop list has 8 entries. It only fired once a worldText call happened outside Market/Canal, which Historical Worcester M2 did first.)
  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) text+="\n"+w.gateLine(i);
  return text;

@@ -27,7 +27,7 @@ You are Grok Bot, the second AI engineering agent on this project. Muse (also ca
 
 ### Build and test commands (run from the repo root of your copy)
 
-- **Host tests (the gate):** `bash tools/build-and-test.sh`: full clean build \~13-23 min, 170 CTest suites, must print `HOST_BENCH_CHECKSUM=2626` (re-baselined from 3422 on 2026-11-12, Boss-approved; the new Golden attack pools change the seeded bench trajectories). This is the push gate.
+- **Host tests (the gate):** `bash tools/build-and-test.sh`: full clean build \~13-23 min, 190 CTest suites, must print `HOST_BENCH_CHECKSUM=2629` (re-baselined from 2626 on 2026-11-13, Boss-approved; walk-across gates + the tether clamp move the seeded bench trajectories). This is the push gate.
 - **Targeted build:** `cmake --build build --target <name> -j 2`. **Use&#32;`-j 2`&#32;or lower.** Parallel cmake builds of session.h-heavy targets OOM-kill the compiler on this VM (6 GB shared memory). This is a verified hazard, not a suggestion.
 - **Never pipe ctest through&#32;`tail`** — it masks the exit code. Never run `build-and-test.sh --clean` from inside `build/` (always repo root).
 - **Test count:** `CMakeLists.txt` has 170 `add_test` entries. `tests/` has 291 entries (test .cpp files, run-\*.cmd runners, .py scripts, subdirs `fake/`, `java/`, `quality_fortress/`).
@@ -163,7 +163,7 @@ Seeded entries in `docs/agents/ASSUMPTIONS.md`: A-001 (CPU-first, REJECTED as a 
 
 ## 12. Required verification and testing
 
-- Host tests first. Full regression (`bash tools/build-and-test.sh`) must be green (170/170, checksum 2626; re-baselined from 3422 on 2026-11-12, Boss-approved) before any integration claim.
+- Host tests first. Full regression (`bash tools/build-and-test.sh`) must be green (190/190, checksum 2629; re-baselined from 2626 on 2026-11-13, Boss-approved) before any integration claim.
 - Device validation: emulator for functional (installation, rendering correctness, navigation, UI, save/reload, lifecycle). Physical Pixel for performance, thermals, and TPU claims only. Never claim emulator results as physical.
 - Do not claim a successful build without a build log, all tests passed without a test run, Pixel-verified performance from emulator results, TPU acceleration from CPU fallback, 60 FPS from rendering callback cadence, or saved progress safe without compatibility testing.
 - Evidence is part of the deliverable. Record exact commands, revisions, and results.

@@ -4,7 +4,7 @@ Standing decisions. Record the decision, who made it, when, and the reasoning. D
 
 ## Push authority: main, host-test gated (Boss, 2026-11-11 ~05:15 EST)
 
-Push to `main` when the full host regression is green (170/170, checksum 2626; re-baselined from 3422 on 2026-11-12, Boss-approved). Muse only; Grok does NOT push. No dev branch; no Sunday merge step.
+Push to `main` when the full host regression is green (190/190, checksum 2629; re-baselined from 2626 on 2026-11-13, Boss-approved 18:12 EST). Muse only; Grok does NOT push. No dev branch; no Sunday merge step.
 
 ## Scope: gameplay, user experience, user interface (Boss, 2026-11-11 ~04:43 EST)
 

@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-11-11 ~06:50 EST
 **Baseline:** main `ccac6ecf` (D7 canal overlap fix)
-**Baseline regression:** 170/170, HOST_BENCH_CHECKSUM=2626 (re-baselined 2026-11-12, Boss-approved; was 3422 at the 2026-11-11 ~02:51 EST verification)
+**Baseline regression:** 190/190, HOST_BENCH_CHECKSUM=2629 (re-baselined 2026-11-13, Boss-approved 18:12 EST; was 2626 at the 2026-11-12 re-baseline)
 
 ## Repository
 

@@ -28,6 +28,7 @@
 #include <cmath>
 #include "cinematic.h"
 #include "qte.h"
+#include "world.h" // ExplorationCamera reads DistrictWorld (no cycle: world.h never reaches camera.h)
 namespace ramen {
 // The renderer's oblique projection, parameterized. gameplayCameraFrame()
 // is the exact current projection: pan 0, tilt .8/.55, offset -1.6,
@@ -110,6 +111,76 @@ inline CameraFrame accommodateCameraFrame(const CameraFrame& base,const CameraPo
 // so on a wide screen halfW exceeds 7 and the sides show empty world
 // unless the environment fills them (the backdrop in native.cpp).
 inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.f/aspect)/std::max(0.5f,zoom)*aspect; }
+// Seamless exploration camera (Stream 4): the exploration camera follows
+// the party centroid in continuous world coordinates across area
+// boundaries, with no snap.
+//
+// The problem: walker positions are per-area local coordinates (x in
+// [-7,7], z in [-3.8,3.8]), and gate travel teleports the party from one
+// area's gate to the adjacent area's opposite gate (Market east gate +6.5
+// -> Canal west gate -5). A camera that panned to the local centroid
+// would snap ~11.5 units west on every eastward crossing.
+//
+// The fix: the camera keeps a persistent world frame. focus is the party
+// centroid expressed in that frame; offset converts the current area's
+// local coordinates into it. On a gate crossing the offset is shifted by
+// the gate transform (east/west: 13 units, the gate-to-gate pitch;
+// north/south: 7.6 units), so the world focus moves only by the party's
+// own movement that tick. The rendered frame is the focus re-expressed in
+// the current area's local coordinates, so the existing renderer (which
+// draws the current area in local coordinates) needs no change. The
+// frame composes with the passed base (decision M-S4): pan comes from
+// the world focus, tilt/offset/zoom come from the base, so Phase F
+// accommodation is preserved instead of snapped back.
+//
+// Non-gate area changes (Technocopia entry/exit, the elevator, returning
+// to the counter) are scene changes, not walks through a gate: the camera
+// re-anchors there (a cut), exactly as the world teleports the party.
+inline constexpr float kWorldGatePitchX=13.f; // east gate +6.5 to west gate -6.5
+inline constexpr float kWorldGatePitchZ=7.6f; // south gate +3.8 to north gate -3.8
+// The exploration pan clamp: the view center may sit past the walk edge
+// (x +/-7, z +/-3.8) into the adjacent area's strip, so it is the camera
+// bounds (+/-8, +/-6), not the walk bounds. The world focus itself is
+// never clamped: it runs the whole chain.
+inline constexpr float kExplorationPanXMax=kCameraPanXMax;
+inline constexpr float kExplorationPanZMax=kCameraPanZMax;
+struct ExplorationCamera {
+ bool anchored{};
+ AreaId area{AreaId::Market};
+ float offsetX{}, offsetZ{}; // current-area local -> continuous world
+ float focusX{}, focusZ{}; // party centroid in continuous world coords
+ // Advance one tick from the live world. presence is the 12-bit player
+ // mask; the centroid is the same presence-weighted centroid refresh()
+ // uses, so the camera and the streaming focus never disagree.
+ void update(const DistrictWorld& world,unsigned presence) {
+  float cx=0,cz=0; int count=0;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { cx+=world.walkers[i].x; cz+=world.walkers[i].z; ++count; }
+  if(count) { cx/=static_cast<float>(count); cz/=static_cast<float>(count); } else { cx=world.walkers[0].x; cz=world.walkers[0].z; }
+  if(!anchored) { area=world.area; offsetX=0; offsetZ=0; focusX=cx; focusZ=cz; anchored=true; return; }
+  if(world.area!=area) {
+   const auto& def=kAreas[static_cast<std::size_t>(area)];
+   if(world.area==def.east) offsetX+=kWorldGatePitchX;
+   else if(world.area==def.west) offsetX-=kWorldGatePitchX;
+   else if(world.area==def.south) offsetZ+=kWorldGatePitchZ;
+   else if(world.area==def.north) offsetZ-=kWorldGatePitchZ;
+   else { area=world.area; offsetX=0; offsetZ=0; focusX=cx; focusZ=cz; return; } // scene change: re-anchor (a cut)
+   area=world.area;
+  }
+  focusX=cx+offsetX; focusZ=cz+offsetZ;
+ }
+ // The rendered frame: the focus re-expressed in the current area's local
+ // coordinates, clamped to the exploration pan bounds, composed with the
+ // passed base (the accommodated gameplayBase at the Session call site).
+ // Tilt, offset and zoom come from the base; only the pan moves.
+ CameraFrame frame(const CameraFrame& base) const {
+  CameraFrame f=base;
+  f.panX=std::clamp(focusX-offsetX,-kExplorationPanXMax,kExplorationPanXMax);
+  f.panZ=std::clamp(focusZ-offsetZ,-kExplorationPanZMax,kExplorationPanZMax);
+  return f;
+ }
+ float worldFocusX() const { return focusX; }
+ float worldFocusZ() const { return focusZ; }
+};
 // Sample a timeline by normalized progress (0..1), so a cinematic plays
 // its full timeline however long the player takes to answer the prompts.
 inline CameraPose cameraPoseAtProgress(const CameraTimeline& tl,float progress) {
@@ -152,6 +223,7 @@ struct CinematicCamera {
  float shakeMagnitude{};
  unsigned shakeSeed{0x43414d52u}; // "CAMR"
  bool wasActive{};
+ ExplorationCamera exploration{}; // seamless exploration follow (Stream 4)
  // Advance the camera one tick. def is the active cinematic (nullptr when
  // none) and q is its QTE sequence. Reduced motion pins the camera to the
  // gameplay frame and clears any shake.
@@ -200,6 +272,19 @@ struct CinematicCamera {
  // ring). Ticks and magnitude are in world units of pan offset.
  void shake(int ticks,float magnitude) { shakeTicks=ticks; shakeMagnitude=magnitude; }
  CameraFrame frame() const { return current; }
+ // Exploration follow (seamless world, decision M-S4): when no return
+ // blend or shake owns the camera and the party is exploring, pan the
+ // camera to the party centroid in continuous world coordinates,
+ // composed with the accommodated gameplayBase (tilt/offset/zoom from
+ // the base, pan from the world focus). Reduced motion is gated by the
+ // Session call site, not here: the follow moves the camera, which is
+ // exactly what the reduced-motion pin exists to prevent.
+ void followExploration(const DistrictWorld& world,unsigned presence) {
+  if(returnTicks>0 || shakeTicks>0) return; // a blend or shake owns the frame
+  exploration.update(world,presence);
+  current=exploration.frame(gameplayBase);
+ }
+ const ExplorationCamera& explorationCamera() const { return exploration; }
  private:
  static CameraFrame lerpFrame(const CameraFrame& a,const CameraFrame& b,float f) {
   CameraFrame r;

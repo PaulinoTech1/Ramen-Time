@@ -21,12 +21,19 @@ bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
 void walkToCrossGate(ramen::DistrictWorld& w,unsigned player=0,int side=2) {
  // side +2 north (0,-3.8), -2 south (0,3.8). Walks in x and z; the
  // west/east helper in world_tests only walks x.
+ const auto start=w.area;
  for(int t=0;t<500;t++) {
+  if(w.area!=start) return; // seamless gates travel on walking in
   const auto& p=w.walkers[player];
   const float tz=side>0?-3.8f:3.8f;
   const float dx=0.f-p.x,dz=tz-p.z;
   if(std::abs(dx)<.01f && std::abs(dz)<.01f) return;
-  auto in=idle(); in[player].x=std::clamp(dx/.04f,-1.f,1.f); in[player].z=std::clamp(dz/.04f,-1.f,1.f); w.step(in,15);
+  auto in=idle();
+  // The player tether (gameplay/tether.h) blocks a lone player from
+  // crossing while the group is far behind, so the whole present party
+  // walks to the cross gate together.
+  for(unsigned i=0;i<12;i++) if((15u&(1u<<i))!=0) { const auto& q=w.walkers[i]; in[i].x=std::clamp((0.f-q.x)/.04f,-1.f,1.f); in[i].z=std::clamp((tz-q.z)/.04f,-1.f,1.f); }
+  w.step(in,15);
  }
  require(false,"cross-street gate reachable at walking speed");
 }
@@ -66,7 +73,8 @@ int main() {
   DistrictWorld w; w.enter(15);
   // Chain east to Southbridge Street first (the M2 route).
   auto walkEast=[&](int side=1) {
-   for(int t=0;t<500;t++) { const auto& def=kAreas[static_cast<std::size_t>(w.area)]; const float gx=side<0?def.westGateX:def.eastGateX; const auto& p=w.walkers[0]; const float dx=gx-p.x; if(std::abs(dx)<.01f && std::abs(p.z)<.01f) return; auto in=idle(); in[0].x=std::clamp(dx/.04f,-1.f,1.f); in[0].z=std::clamp(-p.z/.04f,-1.f,1.f); w.step(in,15); }
+   const auto start=w.area;
+   for(int t=0;t<500;t++) { if(w.area!=start) return; const auto& def=kAreas[static_cast<std::size_t>(w.area)]; const float gx=side<0?def.westGateX:def.eastGateX; const auto& p=w.walkers[0]; const float dx=gx-p.x; if(std::abs(dx)<.01f && std::abs(p.z)<.01f) return; auto in=idle(); for(unsigned i=0;i<12;i++) if((15u&(1u<<i))!=0) { const auto& q=w.walkers[i]; in[i].x=std::clamp((gx-q.x)/.04f,-1.f,1.f); in[i].z=std::clamp(-q.z/.04f,-1.f,1.f); } w.step(in,15); }
    require(false,"east/west gate reachable");
   };
   walkEast(); cross(w); require(w.area==AreaId::Canal,"Market to Canal");
@@ -80,11 +88,15 @@ int main() {
   walkToCrossGate(w,0,-2); cross(w);
   require(w.area==AreaId::SouthbridgeStreet && w.visits[7]==2,"Portland Street south returns to Southbridge Street");
   require(near(w.walkers[0].z,-2.3f,0.01f),"arrival is just inside the Southbridge north gate");
-  // Held interact at a cross gate never retriggers travel: the travel
-  // cooldown blocks the first held edge and the held button makes no
-  // new edge after it (the world_tests west-gate pattern).
-  w.walkers[0]={0.f,-3.8f}; auto in=idle(); in[0].interact=true; for(int t=0;t<100;t++) w.step(in,15);
-  require(w.area==AreaId::SouthbridgeStreet,"held travel button never retriggers at a cross gate");
+  // A held interact at a cross gate never causes travel on its own: the
+  // travel cooldown blocks crossing while it runs, and the button edge
+  // is irrelevant to seamless gates (walking in travels). Step clear of
+  // the gate before the cooldown expires, so the block below still
+  // starts in Southbridge Street.
+  w.walkers[0]={0.f,-3.8f}; auto in=idle(); in[0].interact=true; for(int t=0;t<26;t++) w.step(in,15);
+  require(w.area==AreaId::SouthbridgeStreet,"held interact inside the travel cooldown never travels at a cross gate");
+  w.walkers[0]={0.f,0.f}; for(int t=0;t<5;t++) w.step(in,15);
+  require(w.area==AreaId::SouthbridgeStreet,"stepping clear of the gate keeps the party in Southbridge Street");
   // Kelley Square north to the Common via Main Street, and back south.
   walkEast( -1); cross(w); require(w.area==AreaId::KelleySquare,"Southbridge Street returns west to Kelley Square");
   walkToCrossGate(w,0,2); cross(w);
@@ -133,7 +145,7 @@ int main() {
   require(map.find("Cross-street: Main Street to Kelley Square")!=std::string::npos,"the map names the Main Street link from the Common");
   require(map.find("Cross-street: Main Street to Worcester Common")!=std::string::npos,"the map names the Main Street link from Kelley Square");
  }
- // --- Session: a north-gate press travels; a wall press still examines ---
+ // --- Session: walking into the north gate travels; a wall press still examines ---
  {
   Session s=ready();
   require(s.beginExploration(15),"postfight walking opens");

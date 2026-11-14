@@ -647,10 +647,9 @@ struct Session {
   if(!goal.empty()) head=goal;
   // Day 3 G11: the boss prompt sits before the gate prompt: bosses
   // route before travel, so in the rare lens where a walker stands at
-  // both a boss trigger and a gate, the first prompt the player reads
-  // is the one the press will actually do. The gate prompt still names
-  // the destination below it; after the boss is beaten it becomes the
-  // press's effect.
+  // both a boss trigger and a gate, the press action reads first, ahead
+  // of the crossing prompt. The gate prompt still names the destination
+  // below it; the crossing itself needs no press.
   const auto bosses=bossPromptLines(presence);
   if(!bosses.empty()) { if(!head.empty()) head+="\n"; head+=bosses; }
   const auto gates=gatePromptLines(presence);
@@ -2130,6 +2129,13 @@ struct Session {
   // would otherwise drop back to the gameplay frame). Reduced motion pins
   // the camera to the gameplay frame instead.
   if(arena.boss.state==ramen::BossState::Transition && !reducedMotion) camera.holdCloseUp(arena.boss.x,arena.boss.z,1.6f);
+  // Seamless exploration follow (Stream 4, decision M-S4): while the
+  // party explores with no cinematic and no transition close-up, pan the
+  // camera to the party centroid in continuous world coordinates. The
+  // follow defers to a return blend or shake inside followExploration.
+  // Reduced motion wins: the follow is gated off here, and update()
+  // above already pinned the fixed gameplay frame.
+  if(world.exploring && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,presence);
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
   syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.

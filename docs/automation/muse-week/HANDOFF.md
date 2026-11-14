@@ -4,7 +4,7 @@ Immediate next actions for context recovery. A successor session must be able to
 
 **Last updated:** 2026-11-11 ~06:05 EST
 **Active branch/commit:** main `ccac6ecf` (local clone `~/workspace/ramen-time`, no .git; push via github-api.py with `.github-sync.json` base_commit/base_tree)
-**Push authority:** Main, host-test gated (Boss, 2026-11-11 ~05:15 EST). Push when full regression is green (170/170, checksum 2626; re-baselined from 3422 on 2026-11-12, Boss-approved).
+**Push authority:** Main, host-test gated (Boss, 2026-11-11 ~05:15 EST). Push when full regression is green (190/190, checksum 2629; re-baselined from 2626 on 2026-11-13, Boss-approved 18:12 EST).
 
 ## Next three executable actions
 

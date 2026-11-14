@@ -13,22 +13,38 @@ std::string record(const std::string& p) { return "RTWORLD 6 "+std::to_string(ra
 void rejects(const std::string& text) { ramen::DistrictWorld w; w.enter(15); const auto before=ramen::saveWorld(w); require(!ramen::loadWorld(text,w),"invalid world rejected"); require(ramen::saveWorld(w)==before,"reject transaction preserves world"); }
 void cache(const ramen::DistrictWorld& w) {
  int high=0,mid=0,low=0,unloaded=0;
+ const auto& def=ramen::kAreas[static_cast<std::size_t>(w.area)];
+ bool adjacent[10]={}; int neighbours=0;
+ for(const auto n:{def.west,def.east,def.south,def.north}) if(n!=ramen::AreaId::Count && !adjacent[static_cast<int>(n)]) { adjacent[static_cast<int>(n)]=true; neighbours++; }
  for(int id=0;id<40;id++) {
   const auto l=w.lod[static_cast<std::size_t>(id)]; high+=l==ramen::WorldLod::High; mid+=l==ramen::WorldLod::Mid; low+=l==ramen::WorldLod::Low; unloaded+=l==ramen::WorldLod::Unloaded;
-  if(id/4!=static_cast<int>(w.area)) require(l==ramen::WorldLod::Unloaded,"other area detail is unloaded");
+  const int a=id/4;
+  if(a==static_cast<int>(w.area)) continue;
+  if(adjacent[a]) require(l!=ramen::WorldLod::Unloaded,"an adjacent area stays loaded while the party is next door");
+  else require(l==ramen::WorldLod::Unloaded,"an area beyond adjacent stays unloaded");
  }
- require(high==1 && mid==1 && low==1 && unloaded==37,"bounded high/mid/low/unloaded residency");
+ // Current area: exactly one High, one Mid, one Low, one Unloaded chunk.
+ // Each adjacent area: four loaded chunks, at most one Mid among them.
+ require(high==1 && mid>=1 && mid<=1+neighbours && low==1+4*neighbours-(mid-1) && unloaded==37-4*neighbours,"bounded high/mid/low/unloaded residency across the current area and its neighbours");
  require(w.details[0].count==8 && w.details[1].count==2,"actual generated high versus reduced mid geometry");
- require(w.details[0].chunk/4==static_cast<int>(w.area) && w.details[1].chunk/4==static_cast<int>(w.area),"no inactive area resource cached");
+ require(w.details[0].chunk/4==static_cast<int>(w.area) && (w.details[1].chunk/4==static_cast<int>(w.area) || adjacent[w.details[1].chunk/4]),"detail slots follow the two closest chunks overall, never a beyond-adjacent area");
 }
 void settle(ramen::DistrictWorld& w,int ticks=31) { for(int t=0;t<ticks;t++) w.step(idle(),15); }
 void walkToGate(ramen::DistrictWorld& w,unsigned player=0,int side=1) {
+ const auto start=w.area;
  for(int t=0;t<500;t++) {
+  if(w.area!=start) return; // seamless gates travel on walking in
   const auto& def=ramen::kAreas[static_cast<std::size_t>(w.area)];
   const float gx=side<0?def.westGateX:def.eastGateX;
   const auto& p=w.walkers[player]; const float dx=gx-p.x;
-  if(std::abs(dx)<.01f && std::abs(p.z)<.01f) return;
-  auto in=idle(); in[player].x=std::clamp(dx/.04f,-1.f,1.f); in[player].z=std::clamp(-p.z/.04f,-1.f,1.f); w.step(in,15);
+  if(std::abs(dx)<.01f && std::abs(p.z)<.01f) return; // at the gate: a guard blocks travel, or the cooldown is still running
+  auto in=idle();
+  // The player tether (gameplay/tether.h) blocks a lone player from
+  // crossing while the group is far behind, so the whole present party
+  // walks to the gate together. The assertions below are about the
+  // crossing (areas, visits), not about solo walking.
+  for(unsigned i=0;i<12;i++) if((15u&(1u<<i))!=0) { const auto& q=w.walkers[i]; in[i].x=std::clamp((gx-q.x)/.04f,-1.f,1.f); in[i].z=std::clamp(-q.z/.04f,-1.f,1.f); }
+  w.step(in,15);
  }
  require(false,"gate reachable at walking speed");
 }
@@ -75,7 +91,10 @@ int main() {
  in[0].connected=true; w.step(in,14); require(w.walkers[0].x==stop.x,"absent slot cannot walk"); in[0].cancel=true; w.step(in,15); require(w.walkers[0].x==stop.x,"cancelled slot cannot walk");
  in=idle(); in[0].x=std::numeric_limits<float>::quiet_NaN(); in[0].z=std::numeric_limits<float>::infinity(); w.step(in,15); require(validWorld(w) && w.walkers[0].x==stop.x,"invalid input floats neutralized");
  w.walkers[0]={0,-2.85f}; in=idle(); in[0].z=-1; for(int t=0;t<60;t++) w.step(in,15); require(w.walkers[0].z>=-2.9f,"Market counter collision blocker");
- w.walkers[0]={0,0}; walkToGate(w); require(w.nearGate(0),"Market east gate reached by walking"); cross(w); require(w.area==AreaId::Canal && w.visited==3 && w.visits[1]==1,"input-driven travel to Canal with persistent visit"); cache(w);
+ w.walkers[0]={0,0}; walkToGate(w); require(w.area==AreaId::Canal && w.visited==3 && w.visits[1]==1,"walking into the Market east gate travels to the Canal with persistent visit"); cache(w);
+ // nearGate still reads the gate zone: park at the Canal west gate with
+ // the travel cooldown running, so standing there does not bounce back.
+ w.walkers[0]={-6.5f,0}; require(w.nearGate(0),"the Canal west gate reads as a gate while the cooldown runs"); require(w.gateCooldown>0,"the travel cooldown is still running at the parked gate");
  require(worldText(w,15).find("BURIED canal")!=std::string::npos,"geography labels do not invent existing open canal");
  // Historical Easter eggs (M7): the Canal names the buried-canal marker
  // until it is found (eggsFound bit 5).
@@ -90,8 +109,10 @@ int main() {
  w.walkers[0]={0.f,2.f}; require(!w.nearBlackstoneCanal(0),"Priya is not the canal examine");
  w.walkers[0]={0.f,-2.f}; require(!w.nearBlackstoneCanal(0),"the canal marker is not the canal examine");
  walkToGate(w,3,-1); cross(w,3); require(w.area==AreaId::Market && w.visits[0]==2,"fourth player returns party to Market"); cache(w);
- // Held confirmation through a boundary/restore cannot bounce the group.
- walkToGate(w); cross(w); w.walkers[0]={-6.5f,0}; in=idle(); in[0].interact=true; for(int t=0;t<100;t++) w.step(in,15); require(w.area==AreaId::Canal,"held travel button never retriggers"); cross(w); require(w.area==AreaId::Market,"release then confirm permits return");
+ // A held button at a gate is irrelevant to seamless travel: the travel
+ // cooldown blocks the return while it runs, and the gate carries the
+ // party back once it expires, with no press involved.
+ walkToGate(w); cross(w); w.walkers[0]={-6.5f,0}; in=idle(); in[0].interact=true; for(int t=0;t<26;t++) w.step(in,15); require(w.area==AreaId::Canal,"held interact inside the travel cooldown never retriggers"); w.step(in,15); require(w.area==AreaId::Market,"once the cooldown expires the gate carries the party back with no press");
  // Southbridge Street (Historical Worcester M2): east of Kelley Square.
  walkToGate(w); cross(w); require(w.area==AreaId::Canal,"Market to Canal again");
  walkToGate(w); cross(w); require(w.area==AreaId::KelleySquare,"Canal to Kelley Square");
@@ -367,7 +388,7 @@ int main() {
   // Gate proximity: the per-player line follows the walker, not the area.
   Session p; p.world.enter(1);
   p.world.walkers[0]={6.5f,0.f};
-  require(p.explorationGuideText(1).find("AT GATE - Press Confirm to travel to Canal Ramen District")!=std::string::npos,"the guide marks a walker standing at the east gate");
+  require(p.explorationGuideText(1).find("AT GATE - Cross to travel to Canal Ramen District")!=std::string::npos,"the guide marks a walker standing at the east gate");
   p.world.walkers[0]={0.f,0.f};
   const auto away=p.explorationGuideText(1);
   require(away.find("AT GATE")==std::string::npos && away.find(" walking")!=std::string::npos,"the guide drops the gate mark when the walker steps away");
@@ -380,11 +401,11 @@ int main() {
    // Market: west -> Portland Street, east -> Canal.
    w.walkers[0]={-6.5f,0.f};
    require(w.gateSide(0)==-1 && w.gateDestination(0)==AreaId::PortlandStreet,"the Market west gate leads to Portland Street");
-   require(w.gatePrompt(0)=="Press Confirm to travel to Portland Street - Union Station link, Technocopia.","the west-gate prompt names Portland Street and Confirm");
+   require(w.gatePrompt(0)=="Cross to travel to Portland Street - Union Station link, Technocopia.","the west-gate prompt names Portland Street and the crossing");
    w.walkers[0]={6.5f,0.f};
    require(w.gateDestination(0)==AreaId::Canal,"the Market east gate leads to the Canal");
    require(w.gatePrompt(0).find("Canal Ramen District")!=std::string::npos,"the east-gate prompt names the Canal");
-   require(w.gateLine(0).find("AT GATE - Press Confirm to travel to ")!=std::string::npos,"the gate status line carries the prompt");
+   require(w.gateLine(0).find("AT GATE - Cross to travel to ")!=std::string::npos,"the gate status line carries the prompt");
    // Away from any gate: no destination, no prompt, walking status.
    w.walkers[0]={0.f,0.f};
    require(w.gateSide(0)==0 && w.gateDestination(0)==AreaId::Count && w.gatePrompt(0).empty(),"away from a gate there is no destination or prompt");
@@ -451,7 +472,7 @@ int main() {
    Session p; p.world.enter(1);
    p.world.walkers[0]={6.5f,0.f}; // Market east gate -> Canal
    const auto atGate=p.explorationGuideText(1);
-   require(atGate.find("AT GATE - Press Confirm to travel to Canal Ramen District")!=std::string::npos,"the guide prompts the east-gate destination at the top");
+   require(atGate.find("AT GATE - Cross to travel to Canal Ramen District")!=std::string::npos,"the guide prompts the east-gate destination at the top");
    // The prompt sits above the area detail: before "WALKING |".
    require(atGate.find("AT GATE")<atGate.find("WALKING |"),"the gate prompt precedes the area detail");
    p.world.walkers[0]={0.f,0.f};
@@ -462,10 +483,10 @@ int main() {
    q.world.walkers[0]={-6.5f,0.f}; // west -> Portland
    q.world.walkers[1]={6.5f,0.f};  // east -> Canal
    const auto both=q.explorationGuideText(3);
-   require(both.find("Press Confirm to travel to Portland Street")!=std::string::npos && both.find("Press Confirm to travel to Canal Ramen District")!=std::string::npos,"two walkers at two gates get one prompt line each");
+   require(both.find("Cross to travel to Portland Street")!=std::string::npos && both.find("Cross to travel to Canal Ramen District")!=std::string::npos,"two walkers at two gates get one prompt line each");
    // A player outside presence gets no prompt line.
    const auto one=q.explorationGuideText(1);
-   require(one.find("Press Confirm to travel to Portland Street")!=std::string::npos && one.find("Press Confirm to travel to Canal Ramen District")==std::string::npos,"a player outside presence gets no prompt line");
+   require(one.find("Cross to travel to Portland Street")!=std::string::npos && one.find("Cross to travel to Canal Ramen District")==std::string::npos,"a player outside presence gets no prompt line");
    // Objective + gate prompt together: the objective stays line 1, the
    // gate prompt is line 2, the area detail follows.
    Session v; v.world.enter(1); v.progress.openingVictory=true;
@@ -473,7 +494,7 @@ int main() {
    const auto og=v.explorationGuideText(1);
    require(og.find("The Kettle Warden")<og.find("AT GATE"),"the objective precedes the gate prompt");
    require(og.find("AT GATE")<og.find("WALKING |"),"the gate prompt precedes the area detail");
-   require(og.find("Press Confirm to travel to Canal Ramen District")!=std::string::npos,"the prompt names the objective's area as the gate destination");
+   require(og.find("Cross to travel to Canal Ramen District")!=std::string::npos,"the prompt names the objective's area as the gate destination");
   }
   // --- Day 3 G11: the boss-spot table is pinned to the triggers. Every
   // table position lies inside its own near* trigger, in the area the
@@ -610,7 +631,7 @@ int main() {
    require(w.gatePrompt(0)=="Defeat the Kettle Warden to travel to Kelley Square - the square, the circle, the negotiations.","the guarded prompt names the guard and the destination");
    require(w.gateLine(0).find("Defeat the Kettle Warden to travel to Kelley Square")!=std::string::npos,"the status line carries the guard prompt too");
    w.gateBlockMask=0; w.gateGuardName[1]=nullptr; w.gateCooldown=0;
-   require(w.gatePrompt(0)=="Press Confirm to travel to Kelley Square - the square, the circle, the negotiations.","the prompt returns to normal once the guard falls");
+   require(w.gatePrompt(0)=="Cross to travel to Kelley Square - the square, the circle, the negotiations.","the prompt returns to normal once the guard falls");
    require(w.travel(0,1) && w.area==AreaId::KelleySquare,"an open gate travels");
    // The guard state is transient: it is never serialized. A save taken
    // with a block set restores to an open world, byte-identical to a

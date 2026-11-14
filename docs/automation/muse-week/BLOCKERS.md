@@ -20,4 +20,4 @@ Obstacles and tested workarounds. Update when a blocker is resolved or a new one
 - ps5killer joined tailnet (100.73.67.109), SSH verified as muse-build. Setup saga documented in MEMORY.md (wedged Windows Update, MSI route, dual OpenSSH 9.5/10.4, manual firewall rule, UTF-16 authorized_keys, muse-build ownership, .PS5KILLER profile path).
 
 ### Conversation-trap fix build OOM (2026-11-11)
-- Parallel cmake build OOM-killed on this VM (6 GB). Workaround: `-j 2` for targeted builds. Full build-and-test.sh is the gate (170/170, checksum 2626; re-baselined from 3422 on 2026-11-12, Boss-approved).
+- Parallel cmake build OOM-killed on this VM (6 GB). Workaround: `-j 2` for targeted builds. Full build-and-test.sh is the gate (190/190, checksum 2629; re-baselined from 2626 on 2026-11-13, Boss-approved).

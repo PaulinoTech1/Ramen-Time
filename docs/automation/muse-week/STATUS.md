@@ -2,9 +2,9 @@
 
 **Week:** 2026-11-11 to 2026-11-18 (168 hours)
 **Current phase:** Day 1 — Baseline, Integration and Automation
-**Last updated:** 2026-11-11 ~06:05 EST
+**Last updated:** 2026-11-13 ~20:15 EST
 **Baseline commit:** main `ccac6ecf` (D7 canal overlap fix)
-**Baseline regression:** 170/170, HOST_BENCH_CHECKSUM=2626 (re-baselined 2026-11-12, Boss-approved; was 3422 at the 2026-11-11 ~02:51 EST verification)
+**Baseline regression:** 190/190, HOST_BENCH_CHECKSUM=2629 (re-baselined 2026-11-13, Boss-approved 18:12 EST; was 2626 at the 2026-11-12 re-baseline)
 
 ## Current state
 
@@ -83,7 +83,7 @@ See BLOCKERS.md.
 
 ## 2026-11-11 ~16:17 EST — Day 3 task 10 Phase 6 (G5+G6) PUSHED to main
 - Commit 2a005b6e (7 changed paths). Host regression 170/170, HOST_BENCH_CHECKSUM=3422, EXIT_CODE=0 (final log after the ordering test).
-- G5: arrival banner on the transient-text path (area name + objective-or-arrival line, 4 s, once per travel). G6: gate prompt "Press Confirm to travel to <destination>." + enlarged gates with live occupied-gate highlight. No arrival sound (no suitable Feedback.Event) and no 3D text sign (no text-in-GL path); both documented. No Java change needed.
+- G5: arrival banner on the transient-text path (area name + objective-or-arrival line, 4 s, once per travel). G6: gate prompt "Cross to travel to <destination>." (seamless S1: walk-across, no press) + enlarged gates with live occupied-gate highlight. No arrival sound (no suitable Feedback.Event) and no 3D text sign (no text-in-GL path); both documented. No Java change needed.
 - native.cpp gate drawing NOT host-verified; needs Android build + device check.
 - New main HEAD: 2a005b6e. Phase 7 (G8+G9+G10-remainder+G11) dispatched next. Task 10 then complete except G12 (already known: June talk + Miss Ramen 3D interior, separate tasks).
 
@@ -355,3 +355,16 @@ See BLOCKERS.md.
 - Host verification: worktree gate 186/186, HOST_BENCH_CHECKSUM=2626 unchanged, 0 Terminated, ALL GREEN (log ~/workspace/stage-h-virtual-worktree-gate.log). No C++ changed; gate stays 186. Java IMPLEMENTED_UNVERIFIED (no JDK on VM; PC run owed). Mirrors rebuilt byte-exact (263,139 / 3,365 bytes, through G-050, cmp-identical).
 - Push: fresh main gate + push follow in the same job. Shipped without a Grok challenge: Grok is GONE (out of tokens, Boss-confirmed 15:43 EST); no challenge message exists and none is owed. Phase J's expected M-035 is moot.
 - Project state: CODE-COMPLETE stands. Remaining: physical Stage H (hardware) + PC Java/NDK verification runs + emulator Layer 2 runs + Boss decisions (C1, template-5 name, and the standing list in WORK_QUEUE.md).
+
+## 2026-11-13 ~18:10 EST - Seamless merge STOPPED at the S3 checksum move (worktree only)
+
+- S3 (tether) applied in ~/workspace/ramen-time-12player/ from main 8268b2ab: generalized tether templates, radius rule 6.0 for n<=4 / 8*(n-1)/n for n>=5, one clamp call site, adapted tether suite + D2 fixes + runner/registration. Two D5-latent test patterns fixed test-side (Union Station, four-gates banner); zero production defects.
+- Gate 187/187, 0 Terminated, GATE_EXIT=0 (log ~/workspace/seamless-s3-worktree-gate2.log). HOST_BENCH_CHECKSUM=631, MOVED from 2626. STOP RULE: no integration, no push. Design doc + measurements + ledger updates live in the WORKTREE only. Main is untouched at 8268b2ab.
+- Blocked on Boss's re-baseline decision. S2/S1/S4 resume in the worktree after his word. No Grok challenge (Grok gone, Boss-confirmed); none owed.
+
+## 2026-11-13 ~20:15 EST - Seamless merge COMPLETE + re-baselined to 2629 (Boss authorization 18:12 EST)
+
+- S2 (loading) + S1 (walk-across gates) + S4 (exploration camera) re-applied in the worktree in order after S3, per docs/seamless-merge.md. Per-step gates, all 0 Terminated: S2 188/188 checksum 631 (log ~/workspace/seamless-s2-worktree-gate.log); S1 189/189 checksum 2629 (log ~/workspace/seamless-s1-worktree-gate2.log); S4 190/190 checksum 2629 (log ~/workspace/seamless-s4-worktree-gate2.log). Zero production defects; three test-side defects fixed with permanent pins (S1 visits miscount, superseded M2 block, camera_accommodation no-aspect pin).
+- Re-baseline: HOST_BENCH_CHECKSUM 2626 -> 2629, Boss-authorized 2026-11-13 18:12 EST. The bench workload is unchanged; walk-across gates + the tether clamp move walker trajectories, so the digest moves. Live expectations updated to 190/190 + 2629 in DECISIONS.md, STATUS.md, PERFORMANCE.md, HANDOFF.md, BLOCKERS.md, and docs/agents/. Historical 2626 entries stay as history.
+- Push: fresh main gate + push follow in the same job. Shipped without a Grok challenge: Grok is GONE (out of tokens, Boss-confirmed 15:43 EST); no challenge message exists and none is owed.
+- Project state: 12-player CODE-COMPLETE + seamless world merged. Remaining: physical Stage H (hardware) + PC Java/NDK verification runs (incl. the NDK gfx.h TU check for the camera.h -> world.h include + MSVC gate + 4 new .cmd runners) + emulator Layer 2 runs + device pass (camera follow, neighbor drawing, auto-travel feel) + 25-NPC merge planning + Boss decisions (C1, template-5 name, and the standing list in WORK_QUEUE.md).

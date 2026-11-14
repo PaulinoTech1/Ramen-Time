@@ -32,7 +32,7 @@ If a direct channel is ever established, document it here first, including acces
 
 ## Branch rules
 
-- Work in isolated branches or worktrees. The local VM clone has NO `.git` directory; the push tool uses `.github-sync.json` (base_commit/base_tree) and pushes to `main`. **Grok must NOT push.** Only Muse pushes, and only under the host-test gate (full regression 170/170, checksum 2626; re-baselined from 3422 on 2026-11-12, Boss-approved).
+- Work in isolated branches or worktrees. The local VM clone has NO `.git` directory; the push tool uses `.github-sync.json` (base_commit/base_tree) and pushes to `main`. **Grok must NOT push.** Only Muse pushes, and only under the host-test gate (full regression 190/190, checksum 2629; re-baselined from 2626 on 2026-11-13, Boss-approved).
 - Grok works in a separate copy of the tree (e.g. `~/workspace/ramen-time-grok/`) or a clearly named subdirectory. Grok never edits `~/workspace/ramen-time` (Muse's working clone) or the coordinator trees `~/workspace/ramen-time-25npc-workers/` and `~/workspace/ramen-time-seamless-workers/`.
 - No concurrent edits to the same files. If a task requires touching a file the other agent owns or is editing, coordinate via a handoff first.
 - No merge to `main` without the host-test gate. No force-push. No history rewrite.
@@ -73,7 +73,7 @@ See `ASSUMPTIONS.md`. For substantial architecture, rendering, memory, threading
 - **Billing:** never make any change with billing implications. No plan changes, add-ons, paid tiers, trials, or commitments without Boss's explicit in-the-moment word.
 - **Outreach:** never reach out on Boss's behalf, ever. Drafts only.
 - **Events:** stop looking for events without Boss's fresh word.
-- **Push authority:** push to `main`, gated on host tests passing (170/170, checksum 2626; re-baselined from 3422 on 2026-11-12, Boss-approved). Muse only.
+- **Push authority:** push to `main`, gated on host tests passing (190/190, checksum 2629; re-baselined from 2626 on 2026-11-13, Boss-approved). Muse only.
 - **Scope:** gameplay, user experience, user interface.
 - **Atmosphere shader patch:** `docs/atmosphere-shader-unlanded.patch` was REFUSED by a safety policy 2026-11-10. Do not retry, rephrase, or route around it.
 - **XP ledger:** per-character first-clear XP ledger is GATED on Boss's save-format decision. Do not implement unilaterally.
