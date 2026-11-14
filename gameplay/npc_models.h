@@ -18,9 +18,20 @@
 // as the pedestrian walk bob. Facing is rotY, 0 is south, toward the
 // viewer; the couple face each other. NPCs are drawn per frame in
 // drawDistrict (not cached), so the bob is safe.
+//
+// Anime Worcester Stage F: buildNpcModel dispatches to the sculpted
+// builder (buildAnimeNpcModel, shared anime vocabulary, Neutral
+// face) and falls back to the verbatim legacy builder below when
+// validation fails, so an NPC can never render blank. The sculpted
+// builder keeps the legacy part order, colours, facing, height
+// scaling, and bob exactly; only the geometry and materials move,
+// per the style guide (sections 2-4). The NpcLook tables are
+// unchanged: positions, triggers, dialogue, and Batch C behaviour
+// are untouched by this stage.
 #pragma once
 #include <array>
 #include <cmath>
+#include "anime_kit.h"
 #include "mesh.h"
 #include "southbridge_npcs.h"
 #include "worcester_npcs.h"
@@ -102,13 +113,15 @@ inline NpcLook marketRegularLook() {
 inline NpcLook marketCookLook() {
  return NpcLook{1.f,0.82f,0.29f, 0.95f,0.95f,0.95f, 0.80f,0.80f,0.80f, 1.02f,0.f, NpcHeadwear::ChefHat,NpcFront::Apron,NpcBack::Ladle};
 }
-// Build one NPC's figure at (x, z), following buildPlayerModel in
-// models.h part for part: tapered torso, spherical head, two legs,
-// two arms at the sides, apron or scarf or tie, face, headwear, and a
-// back or side item. Standing pose, no walk swing; the idle bob is a
-// tiny breathing motion so the figure is not frozen. The whole figure
-// is scaled by look.height about its feet.
-inline Model buildNpcModel(float x,float z,const NpcLook& look,int ticks) {
+// The legacy NPC figure, verbatim: the fallback when the sculpted
+// builder fails validation. Build one NPC's figure at (x, z),
+// following buildPlayerModel in models.h part for part: tapered
+// torso, spherical head, two legs, two arms at the sides, apron or
+// scarf or tie, face, headwear, and a back or side item. Standing
+// pose, no walk swing; the idle bob is a tiny breathing motion so
+// the figure is not frozen. The whole figure is scaled by
+// look.height about its feet.
+inline Model buildLegacyNpcModel(float x,float z,const NpcLook& look,int ticks) {
  Model m;
  const float s=look.height;
  const float bob=0.01f*std::sin(static_cast<float>(ticks)*0.12f);
@@ -214,5 +227,114 @@ inline Model buildNpcModel(float x,float z,const NpcLook& look,int ticks) {
   case NpcBack::None: break;
  }
  return m;
+}
+// The sculpted NPC figure (Anime Worcester Stage F): the shared
+// anime vocabulary at standard proportions, in the legacy part
+// order (torso, head, 2 legs, 2 arms, front item, face, headwear,
+// red headband, back item), with the legacy colours, facing,
+// height scaling, and idle bob. The face is always Neutral: NPCs
+// carry no expression state. Materials follow the style guide
+// (section 4): fabric for clothing, skin for the head, hair for
+// hair, satin for scarf and tie, metal for the spoon.
+inline Model buildAnimeNpcModel(float x,float z,const NpcLook& look,int ticks) {
+ Model m;
+ const float s=look.height;
+ const float bob=0.01f*std::sin(static_cast<float>(ticks)*0.12f);
+ const float r=look.r, g=look.g, b=look.b;
+ const float sr=look.sr, sg=look.sg, sb=look.sb;
+ auto place=[&](const Mesh& mesh,float cr,float cg,float cb,float rough=0.85f,float metal=0.f) {
+  m.parts.push_back(ModelPart{transformMesh(mesh,x,0.f,z,look.facing,s),cr,cg,cb,rough,metal,-1});
+ };
+ const float yOff=bob;
+ // 0 torso: tapered lathe, body colour, fabric material.
+ place(transformMesh(animeTorsoMesh(),0.f,yOff,0.f,0),r,g,b,kAnimeFabricRough);
+ // 1 head: shaped lathe + nose hint, skin material.
+ place(transformMesh(animeHeadMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ,0),.85f,.72f,.56f,kAnimeSkinRough);
+ // 2,3 legs: tapered lathes + shaped shoes. No bob: legs stay
+ // grounded, as in the legacy builder.
+ place(animeLegMesh(-1.f,0.f,0.f,0.f),.1f,.13f,.18f);
+ place(animeLegMesh(1.f,0.f,0.f,0.f),.1f,.13f,.18f);
+ // 4,5 arms: tapered lathes + mitten hands, hanging at the sides.
+ place(animeArmMesh(-1.f,0.f,yOff,0.f,false,false),r,g,b,kAnimeFabricRough);
+ place(animeArmMesh(1.f,0.f,yOff,0.f,false,false),r,g,b,kAnimeFabricRough);
+ // Front item: apron panel, scarf, or tie, secondary colour.
+ if(look.front==NpcFront::Apron) place(transformMesh(animeNpcApronMesh(),0.f,yOff,0.f,0),sr,sg,sb,kAnimeFabricRough);
+ else if(look.front==NpcFront::Scarf) place(transformMesh(animeScarfMesh(),0.f,yOff,0.f,0),sr,sg,sb,0.55f);
+ else if(look.front==NpcFront::Tie) place(transformMesh(animeTieMesh(),0.f,yOff,0.f,0),sr,sg,sb,0.55f);
+ // Face: eyes, brows, mouth, always Neutral, dark.
+ place(transformMesh(animeFaceMesh(FaceExpression::Neutral),0.f,kAnimeHeadY+yOff,kAnimeHeadZ,0),.08f,.08f,.08f);
+ // Headwear, head-local, hair colour except the chef hat (white)
+ // and the hood (darkened body colour), as in the legacy builder.
+ switch(look.headwear) {
+  case NpcHeadwear::Cap:
+   place(transformMesh(animeCapMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ,0),look.hr,look.hg,look.hb,kAnimeFabricRough);
+   break;
+  case NpcHeadwear::FlatCap:
+   place(transformMesh(animeFlatCapMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ,0),look.hr,look.hg,look.hb,kAnimeFabricRough);
+   break;
+  case NpcHeadwear::WideBrim:
+   place(transformMesh(animeWideBrimMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ,0),look.hr,look.hg,look.hb,kAnimeFabricRough);
+   break;
+  case NpcHeadwear::ChefHat:
+   place(transformMesh(animeChefHatMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ,0),.95f,.95f,.95f,kAnimeFabricRough);
+   break;
+  case NpcHeadwear::Hair:
+   place(transformMesh(animeNpcHairMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ,0),look.hr,look.hg,look.hb,kAnimeHairRough);
+   break;
+  case NpcHeadwear::Headband:
+   place(transformMesh(animeHeadbandMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ,0),look.hr,look.hg,look.hb,kAnimeFabricRough);
+   break;
+  case NpcHeadwear::Hood:
+   place(transformMesh(animeHoodMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ,0),r*.7f,g*.7f,b*.7f,kAnimeFabricRough);
+   break;
+  case NpcHeadwear::None: break;
+ }
+ // Red headband worn under the headwear (Geno only).
+ if(look.headbandR>0.f || look.headbandG>0.f || look.headbandB>0.f)
+  place(transformMesh(animeBandMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ,0),look.headbandR,look.headbandG,look.headbandB);
+ // Back or side item, for rear-view identity.
+ switch(look.back) {
+  case NpcBack::Spoon:
+   place(transformMesh(animeSpoonMesh(),0.f,yOff,0.f,0),.75f,.76f,.78f,0.35f,0.8f);
+   break;
+  case NpcBack::Ladle:
+   place(transformMesh(animeLadleMesh(),0.f,yOff,0.f,0),.45f,.30f,.16f);
+   break;
+  case NpcBack::Towel:
+   place(transformMesh(animeTowelMesh(),0.f,yOff,0.f,0),.95f,.92f,.82f);
+   break;
+  case NpcBack::Notebook:
+   place(transformMesh(animeNotebookMesh(),0.f,yOff,0.f,0),.88f,.86f,.78f);
+   break;
+  case NpcBack::Satchel:
+   place(transformMesh(animeSatchelMesh(),0.f,yOff,0.f,0),.40f,.28f,.16f);
+   break;
+  case NpcBack::Cane:
+   place(animeCaneMesh(yOff),.45f,.32f,.18f);
+   break;
+  case NpcBack::None: break;
+ }
+ return m;
+}
+// The sculpted NPC validates before it reaches the renderer: the
+// expected part range, every part a valid mesh, finite sane
+// bounds. A failed validation falls back to the legacy builder.
+inline bool npcFigureValid(const Model& m) {
+ if(m.parts.size()<7 || m.parts.size()>11) return false;
+ if(!modelPartsValid(m)) return false;
+ const auto b=modelBounds(m);
+ if(!std::isfinite(b.minX) || !std::isfinite(b.maxX) || !std::isfinite(b.minY) || !std::isfinite(b.maxY) || !std::isfinite(b.minZ) || !std::isfinite(b.maxZ)) return false;
+ if(b.maxY-b.minY<1.0f || b.maxY-b.minY>2.1f) return false; // a figure, not a speck or a mountain
+ if(b.maxX-b.minX<0.2f || b.maxX-b.minX>1.2f) return false;
+ if(b.maxZ-b.minZ<0.2f || b.maxZ-b.minZ>1.2f) return false;
+ return true;
+}
+// The NPC dispatcher: the sculpted figure when it validates, the
+// verbatim legacy figure otherwise, so an NPC can never render
+// blank or crash the frame on a bad mesh.
+inline Model buildNpcModel(float x,float z,const NpcLook& look,int ticks) {
+ Model m=buildAnimeNpcModel(x,z,look,ticks);
+ if(npcFigureValid(m)) return m;
+ return buildLegacyNpcModel(x,z,look,ticks);
 }
 } // namespace ramen

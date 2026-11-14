@@ -194,6 +194,10 @@ int main() {
   const auto bounds=modelBounds(m);
   require(bounds.minX>=spot.x-0.5f && bounds.maxX<=spot.x+0.5f && bounds.minZ>=spot.z-0.5f && bounds.maxZ<=spot.z+0.5f,"every speaker model stays within 0.5 of its spot (a compact figure, no runaway geometry)");
   require(bounds.maxY<=2.f,"every speaker model stays below the player marker height");
+  std::size_t speakerVerts=0;
+  for(const auto& part:m.parts) speakerVerts+=part.mesh.vertices.size();
+  require(speakerVerts<=4000,"every speaker model fits the 4000-vertex NPC budget");
+  require(npcFigureValid(m),"every speaker model passes fallback validation");
  }
  for(int i=0;i<kWalkupSpeakerCount;i++) for(int j=i+1;j<kWalkupSpeakerCount;j++) {
   if(walkupArea(i)!=walkupArea(j)) continue;

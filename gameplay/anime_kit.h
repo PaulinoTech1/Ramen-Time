@@ -828,6 +828,108 @@ inline Mesh animeBackItemMeshFor(int slot) {
   default: return animeSpoonMesh(); // June, slot 0 (and the defensive default)
  }
 }
+// --- NPC figure vocabulary (Anime Worcester Stage F) ---
+// The roster NPCs, Southbridge NPCs, Market regular, Steam Lantern
+// cook, and 38 walk-up speakers restyle through the NPC figure
+// system (style guide section 13): the same part order, colours,
+// facing, height scaling, and idle bob as the legacy NPC builder,
+// sculpted with the shared vocabulary. Headwear and hair builders
+// are head-local (placed at kAnimeHeadY); front and back items
+// are figure-local. The NpcLook table carries no hair-style field
+// (section 13 keeps the looks-table structure), so all Hair
+// headwear shares one sectioned silhouette, distinguished by the
+// look's hair colour and the (headwear, front, back) triple.
+// Sectioned NPC hair: crown, back curtain, side locks, bangs.
+// Shorter than June's curtain (to the neck, not the shoulders);
+// the same sectioned read, none of the single-sphere-cap reject.
+inline Mesh animeNpcHairMesh() {
+ const float pi=3.14159265f;
+ Mesh m=transformMesh(ellipsoidMesh(0.165f,0.15f,0.15f,4,6),0.f,0.045f,-0.02f,0);
+ m=mergeMeshes(m,transformMesh(latheMesh({{-0.30f,0.0f},{-0.27f,0.05f},{-0.18f,0.11f},{-0.08f,0.135f},{0.0f,0.12f}},6,1.f,0.7f),0.f,0.02f,-0.07f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.045f,0.09f,0.05f,3,4),-0.135f,-0.05f,0.01f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.045f,0.09f,0.05f,3,4),0.135f,-0.05f,0.01f,0));
+ m=mergeMeshes(m,latheMesh({{0.07f,0.158f},{0.10f,0.163f},{0.13f,0.15f}},6,1.f,0.92f,pi*0.11f,pi*0.89f));
+ return m;
+}
+// Flat cap: a low dome with a short brim, head-local.
+inline Mesh animeFlatCapMesh() {
+ Mesh m=latheMesh({{0.08f,0.14f},{0.13f,0.16f},{0.16f,0.10f},{0.17f,0.0f}},8);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.09f,0.008f,0.06f),0.f,0.08f,0.20f,0));
+ return m;
+}
+// Wide-brim hat: a flat disc brim with a low crown, head-local.
+inline Mesh animeWideBrimMesh() {
+ Mesh m=latheMesh({{0.09f,0.22f},{0.11f,0.22f}},10);
+ m=mergeMeshes(m,latheMesh({{0.11f,0.12f},{0.19f,0.11f},{0.21f,0.0f}},8));
+ return m;
+}
+// Chef hat: a band plus a tall slightly bulging crown, head-local.
+// The crown top (head-local 0.38, figure 1.78) stays below the
+// 2.0 speaker-height pin even at the tallest look height (1.06).
+inline Mesh animeChefHatMesh() {
+ Mesh m=latheMesh({{0.06f,0.165f},{0.13f,0.165f}},10);
+ m=mergeMeshes(m,latheMesh({{0.12f,0.15f},{0.20f,0.165f},{0.30f,0.17f},{0.36f,0.14f},{0.38f,0.0f}},10));
+ return m;
+}
+// Hood: a shell open at the front so the sculpted face shows,
+// plus a back drape to the shoulders. Head-local; the shell spans
+// theta 160..380 degrees (the gap faces +z). Partial revolutions
+// stay open, so no cap fan closes the face opening.
+inline Mesh animeHoodMesh() {
+ const float pi=3.14159265f;
+ Mesh m=latheMesh({{-0.14f,0.10f},{-0.05f,0.17f},{0.05f,0.19f},{0.12f,0.16f},{0.18f,0.08f},{0.20f,0.0f}},8,1.f,0.95f,pi*0.89f,pi*2.11f);
+ m=mergeMeshes(m,transformMesh(latheMesh({{-0.30f,0.0f},{-0.24f,0.08f},{-0.12f,0.14f},{0.0f,0.15f}},6,1.f,0.6f),0.f,-0.05f,-0.10f,0));
+ return m;
+}
+// A plain band around the head, head-local: Geno's red headband
+// (no knot or tails; the knotted headband is June's anchor).
+inline Mesh animeBandMesh() {
+ return latheMesh({{0.10f,0.168f},{0.145f,0.168f}},10,1.f,0.92f);
+}
+// NPC apron: the flared front panel and waist tie, WITHOUT a
+// symbol relief (reliefs are template identity; NPC aprons are
+// plain work aprons). The panel and tie profiles are shared with
+// animeApronMesh; a profile change moves both. Figure-local.
+inline Mesh animeNpcApronMesh() {
+ const float pi=3.14159265f;
+ Mesh m=latheMesh({{0.70f,0.165f},{0.82f,0.145f},{0.94f,0.15f},{1.06f,0.165f},{1.14f,0.175f}},8,1.05f,0.78f,pi*0.19f,pi*0.81f);
+ m=mergeMeshes(m,latheMesh({{0.84f,0.128f},{0.88f,0.128f}},8,1.05f,0.78f,pi*1.05f,pi*1.95f));
+ m=mergeMeshes(m,transformMesh(boxMesh(0.03f,0.025f,0.02f),0.f,0.86f,-0.115f,0));
+ return m;
+}
+// Scarf: a ring around the neck and shoulders plus a drape strip
+// hanging at the front, off-centre, with a knot. Figure-local.
+inline Mesh animeScarfMesh() {
+ Mesh m=latheMesh({{1.14f,0.17f},{1.22f,0.175f},{1.26f,0.15f}},8,1.05f,0.78f);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.045f,0.13f,0.018f),0.04f,1.00f,0.145f,0));
+ m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.035f,0.03f,0.025f,3,4),0.04f,1.15f,0.15f,0));
+ return m;
+}
+// Tie: a knot at the throat, a blade down the chest, and a
+// pointed tip (a 45-degree box). Figure-local; the blade sits
+// proud of the torso front along its length.
+inline Mesh animeTieMesh() {
+ Mesh m=transformMesh(ellipsoidMesh(0.035f,0.04f,0.025f,3,4),0.f,1.14f,0.12f,0);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.04f,0.18f,0.012f),0.f,0.95f,0.11f,0));
+ m=mergeMeshes(m,transformMesh(rotateMeshZ(boxMesh(0.028f,0.028f,0.012f),3.14159265f*0.25f),0.f,0.84f,0.11f,0));
+ return m;
+}
+// Satchel: a body at the hip, a flap, and a clasp. Figure-local.
+inline Mesh animeSatchelMesh() {
+ Mesh m=transformMesh(boxMesh(0.09f,0.11f,0.04f),0.20f,0.70f,0.f,0);
+ m=mergeMeshes(m,transformMesh(boxMesh(0.095f,0.05f,0.01f),0.20f,0.75f,0.045f,0));
+ m=mergeMeshes(m,transformMesh(boxMesh(0.02f,0.02f,0.01f),0.20f,0.72f,0.05f,0));
+ return m;
+}
+// Cane: a grounded shaft plus a hook that rides the idle bob
+// (the legacy split: the shaft never bobs, the hook does).
+// Figure-local; yOff is the bob lift for the hook only.
+inline Mesh animeCaneMesh(float yOff) {
+ const float pi=3.14159265f;
+ Mesh m=transformMesh(latheMesh({{0.0f,0.015f},{0.95f,0.015f}},6),0.30f,0.f,0.05f,0);
+ m=mergeMeshes(m,arcStripMesh(0.25f,0.95f+yOff,0.05f,0.05f,0.05f,-pi*0.5f,0.f,3,0.015f,0.02f));
+ return m;
+}
 // --- Expression derivation ---
 // The expression is a pure function of the render-cache key inputs
 // (Player state + showHealth + the victory flag), so the cached
