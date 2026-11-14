@@ -160,7 +160,7 @@ int main() {
   require(validMesh(animeArmMesh(1.f,0.f,0.f,0.f,true,false)),"a raised anime arm is valid");
   require(validMesh(animeArmMesh(1.f,0.f,0.f,0.f,false,true)),"a dodge anime arm is valid");
   for(auto e:{FaceExpression::Neutral,FaceExpression::Happy,FaceExpression::Determined,FaceExpression::Hurt})
-   require(validMesh(faceMesh(e)),"every expression face is valid");
+   require(validMesh(animeFaceMesh(e)),"every expression face is valid");
  }
  // --- June model structure: 12 core parts + HUD, in order ---
  {
@@ -220,10 +220,10 @@ int main() {
  }
  // --- Expressions: geometry differs, brow slant carries the read ---
  {
-  const auto neutral=faceMesh(FaceExpression::Neutral);
-  const auto happy=faceMesh(FaceExpression::Happy);
-  const auto determined=faceMesh(FaceExpression::Determined);
-  const auto hurt=faceMesh(FaceExpression::Hurt);
+  const auto neutral=animeFaceMesh(FaceExpression::Neutral);
+  const auto happy=animeFaceMesh(FaceExpression::Happy);
+  const auto determined=animeFaceMesh(FaceExpression::Determined);
+  const auto hurt=animeFaceMesh(FaceExpression::Hurt);
   require(neutral.vertices.size()==372,"the Neutral face has 372 vertices");
   require(happy.vertices.size()==228,"the Happy face has 228 vertices (closed-arc eyes, no pupils)");
   require(determined.vertices.size()==372,"the Determined face has 372 vertices");

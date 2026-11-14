@@ -509,11 +509,20 @@ change, which is a Stage E decision, not a silent accommodation.
   step, with the depth program updated to match (posed shadows
   must match posed models). A model that silently breaks the
   tag mapping is a reject.
-- `ActorKey` (10 floats) is the cache-rebuild key: only
+- `ActorKey` (12 floats) is the cache-rebuild key: only
   geometry/material-changing inputs belong in it. A new visual
   state that changes geometry (a new expression part, a new
   pose) must enter the key or the cache will draw stale
   geometry. Position, bob, and facing stay shader transforms.
+  History: 10 floats at Stage A, 11 after Stage B (the
+  expression element), 12 after Stage E (the breathing step,
+  element 11). The breathing channel is quantized (15 ticks
+  per step, 16 steps per 240-tick breath), idle-only,
+  anime-figure-only, and suppressed under reduced motion; the
+  shader tags carry no breath signal (section 16.4). The key
+  never carries a per-tick walk phase (section 12 cache rule):
+  breathing is quantized, and the charge state already
+  rebuilds every tick.
 - Animation stays procedural through the tag system until a
   Stage E prototype proves a skeletal/keyframed system
   necessary AND preserves the depth-program parity. No
@@ -538,6 +547,13 @@ change, which is a Stage E decision, not a silent accommodation.
   mesh in code (the current builder style) if that proves the
   art direction faster; the converter decision follows the
   prototype, not the other way around.
+- Stage E note (2026-11-14): the converter decision is
+  superseded. Ramen Forge is the pipeline (see
+  `docs/art/RAMEN_FORGE_COORDINATION.md`); no converter is
+  built in the game repo, and no Forge code enters it. The
+  permitted-pipeline paragraph above remains the statement
+  for any future offline conversion, but Stage E's scope is
+  coordination, not a converter.
 
 ## 12. Performance constraints and measurement plan
 
@@ -603,6 +619,12 @@ pre-existing gap whose routing is still unanswered; Stage D/F
 interior work accounts for it but does not fix it without the
 routing decision.
 
+Stage E note (2026-11-14): the Technocopia routing is DECIDED
+(Boss, 2026-11-14). Forge-built assets will fill the
+interiors. Game-side integration remains gated, so the gap
+itself is unchanged by Stage E; interior work waits on the
+authorized call site (coordination doc, section 5).
+
 ## 14. Open decisions
 
 - **APK size budget (owed from Boss).** The standing target is
@@ -613,7 +635,10 @@ routing decision.
   pipeline decisions (atlas growth, mesh density, converter
   output size) wait on Boss's number. Until it lands, stages
   record the size cost of what they add and keep the procedural
-  fallback working.
+  fallback working. Stage E note (2026-11-14): the increase is
+  APPROVED in principle (Boss, 2026-11-14); the number is
+  still owed. Until it lands, stages keep recording the size
+  cost of what they add.
 - **Visual approval dependency.** Every prototype needs Boss's
   eyes on a real build. No device build at current HEAD exists,
   and the RT_2 signing key moves PC-to-PC by Boss's hand only.
@@ -626,7 +651,8 @@ routing decision.
   by the Stage B prototype on device evidence.
 - **Converter vs hand-authored prototype** (section 11.6):
   decided by Stage B's needs; the converter is built only for
-  what approved prototypes require.
+  what approved prototypes require. Stage E note (2026-11-14):
+  superseded; Ramen Forge is the pipeline (coordination doc).
 - **Cache-slot plan for new district geometry** (section 12):
   resolved by Stage D before adding cached geometry.
 - **2048 shadow map** behind `renderQuality`: decided from the
@@ -708,3 +734,102 @@ geometry, obvious seams, inverted normals, or unacceptable
 clipping. A host test showing more vertices is not proof the
 model looks better. A shader compiling is not proof of a
 superior art style.
+
+## 16. Shared vocabulary conventions (Stage E)
+
+Stages B, C, and D each shipped a sculpted vocabulary. Stage E
+consolidates them into one documented shared vocabulary. No new
+geometry ships in Stage E; this section records where each
+builder lives, how it is named, and the conventions every
+sculpted model follows. Stage F builds on this section.
+
+### 16.1 Homes
+
+| Vocabulary | Home | Contents |
+|---|---|---|
+| Generic geometry | `gameplay/anime_kit.h` | Lathe, ellipsoid, arc-strip, rotation, and mirror builders; `featherMesh`. |
+| Figure builders | `gameplay/anime_kit.h` | Head, face, hair, torso, arm, leg, apron, headband, spoon builders; expression and breathing derivations; figure materials. |
+| Environment vocabulary | `gameplay/scenes/market_showcase.h` | Canopy, scallop strip, arch panel; the eight Market element builders. Reuses the generic builders; never duplicates them. |
+| Materials | `gameplay/material_kit.h` | Environment material families and palette constants. Figure materials live with the figure builders. |
+| Assembly and dispatch | `gameplay/models.h` | Player and boss builders, dispatchers, fallback gates. |
+| Pose and cache key | `gameplay/actor_pose.h` | Part-index tag layout, `ActorKey`, pose derivations. |
+
+### 16.2 Naming
+
+- Generic builders are unprefixed and end in `Mesh`
+  (`latheMesh`, `ellipsoidMesh`, `arcStripMesh`, `featherMesh`).
+- Figure builders are `anime`-prefixed (`animeHeadMesh`,
+  `animeFaceMesh`, `animeArmMesh`). A builder that serves both
+  figures and bosses stays generic (`featherMesh`).
+- Environment element builders are `buildShowcase*`
+  (`buildShowcaseDoorAwning`); environment vocabulary builders
+  stay unprefixed `*Mesh` (`canopyMesh`, `scallopStripMesh`,
+  `archPanelMesh`).
+- Validators are `<subject>Valid` (`animeFigureValid`,
+  `goldenPhase1Valid`, `showcaseValid`) and share
+  `modelPartsValid`, the one helper the three prototypes
+  duplicated (the per-part `validMesh` loop). Each validator
+  keeps its own count, budget, and bounds checks; the shared
+  helper changes no accept/reject behavior.
+- Derivations are plain verbs (`playerExpression`,
+  `breathStepFor`, `breathLift`). Constants are `kAnime*`
+  (figure), `kShowcase*` (environment), `kBreath*` (breathing).
+- Builders that look alike but differ deliberately stay
+  separate: the Golden `flash` lambda excludes eyes and
+  flames, so it is not `applyHitFlash`; lathe profiles are
+  data, not duplicated logic; the `place` lambdas differ per
+  builder and stay local.
+
+### 16.3 Authoring conventions
+
+- Local space: Y up, front +Z, base y = 0, centred in x/z.
+  Builders are deterministic pure functions of their inputs.
+- Every part is a valid mesh: `validMesh` everywhere, checked
+  by the fallback gate before the model renders. A failed
+  gate falls back to the verbatim legacy model (figures,
+  bosses) or omits the dressing (environment); a sculpted
+  model never renders blank.
+- Strips and sheets emit both faces, so the silhouette stays
+  solid from every angle. Normals are authored, not derived
+  from winding: lathe and ellipsoid builders compute normals
+  from the profile or gradient so scaled shapes shade
+  correctly.
+- Part-index layout is a contract: the tag mapping in
+  `actor_pose.h`, the health/marker append order, and the
+  depth program all assume it. A new part moves all three in
+  the same step.
+- Budgets are recorded per element and per model, measured
+  by test, never estimated. The decided budgets are players
+  5000, bosses 4000 (Boss, 2026-11-14); June measures 5112
+  and the trim is owed in Stage F (coordination doc,
+  section 3).
+- No speculative vocabulary: a builder enters the shared kit
+  only when a shipped prototype needs it.
+
+### 16.4 Pose, expression, and breathing
+
+- The shader tags carry walk, dodge, and charge (section
+  11.5). They cannot carry a breath signal: `actor.z` drives
+  both the bob and the limb swing, so any tag that lifts the
+  chest would swing the legs (Stage B verdict, confirmed
+  against the shader source in Stage E).
+- Expressions and breathing ride the cache key instead: the
+  expression is element 10, the quantized breath step is
+  element 11. Both are derived from player state by pure
+  functions, applied through the existing builder channels
+  (face-part geometry, the `yOff` lift), and pinned by the
+  cached/direct equivalence test.
+- Breathing is idle-only, anime-figure-only, and suppressed
+  under reduced motion. Step 0 is exactly neutral. Legacy
+  figures are byte-identical at any step.
+
+### 16.5 Ramen Forge boundary
+
+- Ramen Forge is the asset pipeline; the game repo builds no
+  converter and holds no Forge code (coordination doc,
+  section 6). The shared vocabulary in this section is the
+  hand-authored procedural vocabulary the prototypes shipped
+  with. If the authorized call site ever lands, generated
+  models arrive through Mode A exports verified against the
+  real engine headers; the vocabulary conventions here still
+  govern the hand-authored fallback models.

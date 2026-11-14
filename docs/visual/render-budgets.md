@@ -174,6 +174,23 @@ From `04-sprint-a-plan.md` section 4, Cost:
   when the key changes. Walk phase must not be in the key (it is a
   vertex-shader transform), or the cache will rebuild every tick.
 
+Stage E note (2026-11-14): the player/boss numbers above are
+SUPERSEDED. Boss decision, 2026-11-14: players 5000 vertices,
+bosses 4000 vertices (recorded in `DECISIONS.md` and
+`docs/art/RAMEN_FORGE_COORDINATION.md`, section 3). The
+original text is kept intact as history. Consequences: Stage B
+June measures 5112 vertices, 112 over the new player budget;
+the trim is owed in Stage F, and the render-cost harness cap
+stays at the 5400 precedent until Stage F trims and re-pins.
+Stage C Golden Phase 1 measures 3612 calm / 3756 worst case,
+inside the new boss budget. The 4-player flush arithmetic
+above is likewise stale (the game is 12-player; the dynamic
+path chunks at scratch capacity). The cache rule itself
+stands: Stage E's breathing channel obeys it because the
+breath step is quantized (15 ticks per step, at most 4
+rebuilds per second for one idle actor), not a per-tick phase,
+and the charge state already rebuilds every tick.
+
 ## 6. Fixed renderer bounds the harness uses
 
 From `gfx.h`, `stream.h`, `docs/performance.md` Phase 12, and

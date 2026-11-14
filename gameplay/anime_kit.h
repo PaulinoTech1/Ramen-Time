@@ -7,7 +7,14 @@
 // correct normals, UVs, and per-part materials (see the Stage A
 // audit); Stage B proves the art direction with one character
 // (June, slot 0) before Stage E coordinates a converter with
-// Ramen Forge. Provenance: all geometry here is original, authored
+// Ramen Forge. Stage E (2026-11-14) consolidates this header as
+// the ONE shared vocabulary home for the three shipped
+// prototypes (June figure, Golden Phase 1, Market showcase):
+// generic builders unprefixed, figure builders anime-prefixed,
+// environment builders in scenes/market_showcase.h reusing the
+// generic builders here. No converter is built in the game
+// repo; Ramen Forge is the pipeline, coordinated through
+// docs/art/RAMEN_FORGE_COORDINATION.md. Provenance: all geometry here is original, authored
 // in code for this game; no copied or proprietary art.
 // Conventions (style guide section 11): Y-up, front +z, base y=0,
 // models authored in LOCAL space and placed with transformMesh.
@@ -246,7 +253,7 @@ inline Mesh animeEyeMesh(float cx,float cy,float cz,bool mirror) {
 // front z at each feature height, embedded 0.002 so nothing
 // floats or z-fights). Brow slant and mouth curvature carry the
 // expression; the eyes change shape for Happy (closed arcs).
-inline Mesh faceMesh(FaceExpression expr) {
+inline Mesh animeFaceMesh(FaceExpression expr) {
  Mesh m;
  const float eyeY=0.005f, browY=0.055f, mouthY=-0.075f;
  const float eyeX=0.062f;
@@ -405,7 +412,64 @@ inline FaceExpression playerExpression(const Player& p,bool showHealth,bool boss
  if(p.health<35) return FaceExpression::Hurt;
  return FaceExpression::Neutral;
 }
+// --- Idle breathing (Stage E) ---
+// Why the breath rides the cache key, not the shader tags: the
+// Stage B verdict stands (DECISIONS.md, Stage B entry). The
+// single shade channel carries the pose tags, and actor.z drives
+// BOTH the bob and the limb swing, so no tag value can lift the
+// chest without swinging the legs. The breath therefore follows
+// the expression pattern exactly: a caller-computed step enters
+// ActorKey (element 11), the cached model rebuilds when the step
+// changes, and the builder deforms the upper body by the step.
+// The step is QUANTIZED (15 ticks per step, 16 steps over a
+// 240-tick breath), so the cache rebuilds at most 4 times per
+// second for one idle actor: this is not walk phase in the key
+// (render-budgets.md section 5 forbids per-tick rebuilds), and
+// charging already rebuilds every tick. The deformation is a
+// pure y lift of the upper-body parts through the existing yOff
+// channel in buildAnimePlayerModel: torso, head, arms, apron,
+// face, headband, spoon, and hair rise together by up to
+// kBreathLift; legs, egg, health, and markers never move, so the
+// figure stays grounded and readable. Amplitude matches the NPC
+// idle bob (npc_models.h, 0.01); the cycle is slower (4 s) so
+// the breath reads as breathing, not shimmer.
+// The gate is evaluated by the CALLER (drawPlayer) on the real
+// player: the cached build sees actorBase (zeroed velocity), so
+// the builder must never re-derive the gate from velocity. The
+// builder is a pure function of its inputs plus the step, and
+// step 0 is exactly neutral (lift 0), so a non-breathing build
+// is byte-identical with or without the step.
+inline constexpr int kBreathCycleTicks=240;
+inline constexpr int kBreathSteps=16;
+inline constexpr float kBreathLift=0.01f;
+inline int breathStepFor(const Player& p,int ticks,bool animeFigure,bool reducedMotion=false) {
+ if(!animeFigure || reducedMotion) return 0;
+ if(p.health<=0) return 0;
+ if(p.vx!=0.f || p.vz!=0.f) return 0; // moving: the walk pose owns the body
+ if(p.charging || p.dodgeTime>0.f) return 0; // combat poses own the body
+ const int cycle=ticks%kBreathCycleTicks;
+ const int norm=cycle<0?cycle+kBreathCycleTicks:cycle;
+ return norm/(kBreathCycleTicks/kBreathSteps);
+}
+inline float breathLift(int step) {
+ if(step<=0 || step>=kBreathSteps) return 0.f; // neutral, or out of range reads as no lift
+ const float pi=3.14159265f;
+ return kBreathLift*(1.f-std::cos(2.f*pi*static_cast<float>(step)/static_cast<float>(kBreathSteps)))*0.5f;
+}
 // --- Fallback validation ---
+// The shared core every sculpted-model validator uses (Stage E
+// consolidation): every part present and a valid mesh. The three
+// validators (animeFigureValid, goldenPhase1Valid, showcaseValid)
+// each ran this identical loop; the helper is the single copy,
+// and each validator keeps its own part-count, bounds, and
+// budget checks around it, so no accept/reject behaviour moves.
+inline bool modelPartsValid(const Model& m) {
+ for(const auto& part:m.parts) {
+  if(part.mesh.vertices.empty()) return false;
+  if(!validMesh(part.mesh)) return false;
+ }
+ return true;
+}
 // The anime figure validates before it reaches the renderer: every
 // part a valid mesh, the expected core layout, finite sane bounds.
 // A failed validation falls back to the legacy builder, so June
@@ -413,10 +477,7 @@ inline FaceExpression playerExpression(const Player& p,bool showHealth,bool boss
 inline constexpr std::size_t kAnimeFigureCoreParts=12;
 inline bool animeFigureValid(const Model& m) {
  if(m.parts.size()<kAnimeFigureCoreParts) return false;
- for(const auto& part:m.parts) {
-  if(part.mesh.vertices.empty()) return false;
-  if(!validMesh(part.mesh)) return false;
- }
+ if(!modelPartsValid(m)) return false;
  const auto b=modelBounds(m);
  if(!std::isfinite(b.minX) || !std::isfinite(b.maxX) || !std::isfinite(b.minY) || !std::isfinite(b.maxY)) return false;
  if(b.maxY-b.minY<1.0f || b.maxY-b.minY>3.0f) return false; // a figure, not a speck or a mountain

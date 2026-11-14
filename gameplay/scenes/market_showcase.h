@@ -192,10 +192,7 @@ inline Mesh archPanelMesh(float width,float rectHeight,float archRise,int segmen
 inline bool showcaseValid(const Model& m,std::size_t maxTris) {
  if(m.parts.empty()) return false;
  if(modelTriangleCount(m)>maxTris) return false;
- for(const auto& part:m.parts) {
-  if(part.mesh.vertices.empty()) return false;
-  if(!validMesh(part.mesh)) return false;
- }
+ if(!modelPartsValid(m)) return false;
  const auto b=modelBounds(m);
  if(!std::isfinite(b.minX) || !std::isfinite(b.maxX) || !std::isfinite(b.minY) || !std::isfinite(b.maxY) || !std::isfinite(b.minZ) || !std::isfinite(b.maxZ)) return false;
  return true;

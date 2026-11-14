@@ -8,8 +8,14 @@ namespace ramen {
 // The expression is in the key (element 10) so the cached model rebuilds
 // when the face changes: the derivation is a pure function of the other
 // key inputs plus the victory flag, so the face can never go stale.
-using ActorKey = std::array<float, 11>;
-inline ActorKey actorKey(const Player &p, bool showHealth, bool bossDefeated = false) {
+// The idle-breathing step is in the key (element 11, Stage E) for the
+// same reason: breathStepFor quantizes the breath to 15-tick steps, so
+// the cache rebuilds at most 4 times per second for one idle actor,
+// and only on the anime-figure path (every other caller passes 0).
+// Key history: 10 floats at the 12-player build, 11 with the Stage B
+// expression, 12 with the Stage E breathing step.
+using ActorKey = std::array<float, 12>;
+inline ActorKey actorKey(const Player &p, bool showHealth, bool bossDefeated = false, int breathStep = 0) {
   return {p.connected ? 1.f : 0.f,
           float(p.health),
           float(p.poisonDoses),
@@ -20,7 +26,8 @@ inline ActorKey actorKey(const Player &p, bool showHealth, bool bossDefeated = f
           p.dodgeX,
           p.dodgeZ,
           showHealth ? 1.f : 0.f,
-          static_cast<float>(playerExpression(p, showHealth, bossDefeated))};
+          static_cast<float>(playerExpression(p, showHealth, bossDefeated)),
+          static_cast<float>(breathStep)};
 }
 inline Player actorBase(Player p) {
   p.x = p.z = p.vx = p.vz = p.facingX = p.facingZ = 0;

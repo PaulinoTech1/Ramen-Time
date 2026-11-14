@@ -178,8 +178,13 @@ inline bool usesAnimeFigure(int slot) { return slot==0; }
 // actor-pose equivalence test holds. The downed model is shared
 // with the legacy builder (this builder is only called living).
 // HUD part heights and counts are unchanged, so the health bar,
-// markers, and status bars read exactly as before.
-inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHealth,FaceExpression expr) {
+// markers, and status bars read exactly as before. breathStep
+// (Stage E) is the caller-computed idle-breathing step from
+// breathStepFor: 0 is neutral (no lift, byte-identical to a
+// build without the step). The builder never re-derives the
+// breathing gate: the cached path builds from actorBase, whose
+// velocity is zero, so gating here would breathe while walking.
+inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHealth,FaceExpression expr,int breathStep=0) {
  Model m;
  float r,g,b; playerColor(i,r,g,b);
  static constexpr float secondary[12][3]={{.92f,.94f,.98f},{1.f,.85f,.6f},{.85f,.75f,1.f},{.8f,1.f,.85f},{.968f,.968f,.952f},{.62f,.82f,.82f},{.96f,.66f,.68f},{.648f,.768f,.712f},{.848f,.944f,1.f},{.96f,.72f,.84f},{.82f,.752f,.68f},{.84f,.96f,.7f}};
@@ -198,7 +203,7 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
  auto place=[&](const Mesh& mesh,float cr,float cg,float cb,bool rotate=true,float rough=0.85f,float metal=0.f) {
   m.parts.push_back(ModelPart{transformMesh(mesh,p.x,0.f,p.z,rotate?rotY:0.f),cr,cg,cb,rough,metal,-1});
  };
- const float yOff=bob-crouch;
+ const float yOff=bob-crouch+breathLift(breathStep);
  // 0 torso: tapered lathe, identity colour, fabric material.
  place(transformMesh(animeTorsoMesh(),0.f,yOff,lean,0),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
  // 1 head: shaped lathe + nose hint, skin material (not dimmed,
@@ -217,7 +222,7 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
  // 7 apron: flared panel + bowl relief + waist tie, secondary colour.
  place(transformMesh(animeApronMesh(),0.f,yOff,lean,0),sr*dim,sg*dim,sb*dim,true,kAnimeFabricRough);
  // 8 face: eyes, brows, mouth for the current expression, dark.
- place(transformMesh(faceMesh(expr),0.f,kAnimeHeadY+yOff,kAnimeHeadZ+lean,0),.08f,.08f,.08f);
+ place(transformMesh(animeFaceMesh(expr),0.f,kAnimeHeadY+yOff,kAnimeHeadZ+lean,0),.08f,.08f,.08f);
  // 9 headband: band + knot + tails, identity colour.
  place(transformMesh(animeHeadbandMesh(),0.f,kAnimeHeadY+yOff,kAnimeHeadZ+lean,0),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
  // 10 back item: the tasting spoon, metal material.
@@ -244,10 +249,12 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
 // legacy builder unchanged. bossDefeated is the victory flag from
 // the draw call site: it selects the Happy expression and enters
 // ActorKey through the same derivation, so the cache rebuilds on
-// victory.
-inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool bossDefeated=false) {
+// victory. breathStep is forwarded to the anime builder only;
+// the legacy builder never sees it, so legacy figures are
+// byte-identical for any step value.
+inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool bossDefeated=false,int breathStep=0) {
  if(p.health>0 && usesAnimeFigure(i)) {
-  Model m=buildAnimePlayerModel(i,p,ticks,showHealth,playerExpression(p,showHealth,bossDefeated));
+  Model m=buildAnimePlayerModel(i,p,ticks,showHealth,playerExpression(p,showHealth,bossDefeated),breathStep);
   if(animeFigureValid(m)) return m;
  }
  return buildLegacyPlayerModel(i,p,ticks,showHealth);
@@ -531,10 +538,7 @@ inline Model buildAnimeGoldenModel(const GoldenChicken& boss,int targetHealth,in
 // Chicken can never render blank or crash the frame on a bad mesh.
 inline bool goldenPhase1Valid(const Model& m) {
  if(m.parts.size()<16 || m.parts.size()>static_cast<std::size_t>(kGoldenChickenPartBudget)) return false;
- for(const auto& part:m.parts) {
-  if(part.mesh.vertices.empty()) return false;
-  if(!validMesh(part.mesh)) return false;
- }
+ if(!modelPartsValid(m)) return false;
  const auto b=modelBounds(m);
  if(!std::isfinite(b.minX) || !std::isfinite(b.maxX) || !std::isfinite(b.minY) || !std::isfinite(b.maxY) || !std::isfinite(b.minZ) || !std::isfinite(b.maxZ)) return false;
  if(b.maxY-b.minY<2.0f || b.maxY-b.minY>4.0f) return false; // a chicken, not a speck or a mountain

@@ -188,11 +188,16 @@ template<class Builder> void drawBuilt(Builder make) { const double t=ramen::gfx
 void contactShadow(float x,float z,float rx,float rz,float opacity=.22f) { flushBoxes(); gpu.shadow(x,z,rx,rz,opacity); legacyState(); }
 void drawEggScatter(float progress) { flushBoxes(); gpu.scatter(progress); legacyState(); }
 void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false) {
- if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated));return;} // low-detail path: the same builder, drawn per frame
+ // Idle breathing (Stage E): one derivation, threaded to the cache key
+ // and to both builders, so the key and the model can never disagree.
+ // The gate reads the REAL player (velocity, combat state, reduced
+ // motion); the cached build sees actorBase, so it must not re-derive.
+ const int breathStep=ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
+ if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep));return;} // low-detail path: the same builder, drawn per frame
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
- auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth,bossDefeated);
- if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
+ auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep);
+ if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,breathStep);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
  flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
 }
 // Keys include exactly the inputs used by these visual builders; never save state.
@@ -743,7 +748,7 @@ void drawDistrict(unsigned presence) {
       ramen::Player actor;
       actor.connected = true; actor.present = true; actor.health = 100;
       actor.x = p.x; actor.z = p.z; actor.facingZ = 1.f;
-      drawPlayer(i, actor, 0, false); // exploration: no fight, no health bar
+      drawPlayer(i, actor, npcTicks, false); // exploration: no fight, no health bar; npcTicks drives idle breathing (the synthetic actors have zero velocity, so the walk bob stays 0 and nothing else reads ticks here)
     }
   }
 }
