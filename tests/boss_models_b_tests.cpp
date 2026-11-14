@@ -183,6 +183,122 @@ int main() {
   }
   require(brick && ember,"Chimney Rooster carries the brick stack and ember glow");
  }
+ // Anime Worcester Stage F: the public builders dispatch to sculpted
+ // models with the verbatim legacy builders as fallback. Sculpted
+ // part identity, verbatim prop geometry, colour/material identity,
+ // budgets, validator rejection, and legacy identity.
+ {
+  using namespace modelsBDetail;
+  const auto cha=buildAnimeChalkCombModel(ChalkComb{},0), chl=buildLegacyChalkCombModel(ChalkComb{},0);
+  const auto laa=buildAnimeLatticeBantamModel(LatticeBantam{},0), lal=buildLegacyLatticeBantamModel(LatticeBantam{},0);
+  const auto bla=buildAnimeBlizzardBroodyModel(BlizzardBroody{},0), bll=buildLegacyBlizzardBroodyModel(BlizzardBroody{},0);
+  const auto ora=buildAnimeOrchardHenModel(OrchardHen{},0), orl=buildLegacyOrchardHenModel(OrchardHen{},0);
+  const auto cha2=buildAnimeChimneyRoosterModel(ChimneyRooster{},0), chl2=buildLegacyChimneyRoosterModel(ChimneyRooster{},0);
+  require(cha.parts[0].mesh.vertices.size()==240 && cha.parts[1].mesh.vertices.size()==564,"the sculpted Chalk body and head are shaped");
+  require(cha.parts[2].mesh.vertices.size()==162 && cha.parts[3].mesh.vertices.size()==90 && cha.parts[16].mesh.vertices.size()==144 && cha.parts[19].mesh.vertices.size()==144,"the sculpted Chalk beak, eye, tail, and wing are shaped");
+  require(laa.parts[1].mesh.vertices.size()==144 && laa.parts[2].mesh.vertices.size()==162 && laa.parts[3].mesh.vertices.size()==90,"the sculpted Lattice head, beak, and eye are shaped");
+  require(bla.parts[0].mesh.vertices.size()==240 && bla.parts[1].mesh.vertices.size()==108 && bla.parts[2].mesh.vertices.size()==564,"the sculpted Blizzard body, neck, and head are shaped");
+  require(bla.parts[3].mesh.vertices.size()==162 && bla.parts[6].mesh.vertices.size()==72 && bla.parts[7].mesh.vertices.size()==48 && bla.parts[11].mesh.vertices.size()==144,"the sculpted Blizzard beak, crown, crystal, and wing are shaped");
+  require(ora.parts[0].mesh.vertices.size()==240 && ora.parts[1].mesh.vertices.size()==564,"the sculpted Orchard body and head are shaped");
+  require(ora.parts[2].mesh.vertices.size()==162 && ora.parts[5].mesh.vertices.size()==72 && ora.parts[6].mesh.vertices.size()==72 && ora.parts[16].mesh.vertices.size()==144,"the sculpted Orchard beak, comb, tail, and wing are shaped");
+  require(cha2.parts[0].mesh.vertices.size()==240 && cha2.parts[1].mesh.vertices.size()==564,"the sculpted Chimney body and head are shaped");
+  require(cha2.parts[2].mesh.vertices.size()==162 && cha2.parts[5].mesh.vertices.size()==72 && cha2.parts[12].mesh.vertices.size()==72 && cha2.parts[18].mesh.vertices.size()==144,"the sculpted Chimney beak, comb, tail, and wing are shaped");
+  auto samePart=[&](const Model& a,const Model& b,std::size_t i) {
+   if(a.parts[i].mesh.vertices.size()!=b.parts[i].mesh.vertices.size()) return false;
+   for(std::size_t v=0;v<a.parts[i].mesh.vertices.size();v++) {
+    const auto& va=a.parts[i].mesh.vertices[v], vb=b.parts[i].mesh.vertices[v];
+    if(!near(va.x,vb.x) || !near(va.y,vb.y) || !near(va.z,vb.z)) return false;
+   }
+   return true;
+  };
+  for(std::size_t i:{5u,6u,7u,8u,9u,10u,11u,12u,13u,14u,15u,17u,18u}) require(samePart(cha,chl,i),"a Chalk prop part is verbatim");
+  for(std::size_t i:{0u,5u,6u,7u,8u,9u,10u,11u,12u,13u,14u,15u,16u,17u,18u,19u,20u,21u,22u}) require(samePart(laa,lal,i),"a Lattice prop part is verbatim");
+  for(std::size_t i:{10u,13u,14u,15u,17u,18u}) require(samePart(bla,bll,i),"a Blizzard prop part is verbatim");
+  for(std::size_t i:{9u,10u,11u,12u,13u,14u,15u,18u,19u}) require(samePart(ora,orl,i),"an Orchard prop part is verbatim");
+  for(std::size_t i:{6u,7u,8u,9u,10u,11u,15u,16u,17u,20u,21u}) require(samePart(cha2,chl2,i),"a Chimney prop part is verbatim");
+  auto colorMatch=[&](const Model& a,const Model& b) {
+   if(a.parts.size()!=b.parts.size()) return false;
+   for(std::size_t i=0;i<a.parts.size();i++) {
+    if(!near(a.parts[i].r,b.parts[i].r) || !near(a.parts[i].g,b.parts[i].g) || !near(a.parts[i].b,b.parts[i].b)) return false;
+    if(!near(a.parts[i].roughness,b.parts[i].roughness) || !near(a.parts[i].metalness,b.parts[i].metalness) || a.parts[i].textureSlot!=b.parts[i].textureSlot) return false;
+   }
+   return true;
+  };
+  for(int st=0;st<2;st++) for(float fl:{0.f,1.f}) {
+   ChalkComb cb; cb.state=st?BossState::Telegraph:BossState::Approach;
+   require(colorMatch(buildAnimeChalkCombModel(cb,30,fl),buildLegacyChalkCombModel(cb,30,fl)),"Chalk colours and materials match legacy");
+   LatticeBantam lb; lb.state=st?BossState::Telegraph:BossState::Approach;
+   require(colorMatch(buildAnimeLatticeBantamModel(lb,30,fl),buildLegacyLatticeBantamModel(lb,30,fl)),"Lattice colours and materials match legacy");
+   BlizzardBroody bb; bb.state=st?BossState::Telegraph:BossState::Approach;
+   require(colorMatch(buildAnimeBlizzardBroodyModel(bb,30,fl),buildLegacyBlizzardBroodyModel(bb,30,fl)),"Blizzard colours and materials match legacy");
+   OrchardHen ob; ob.state=st?BossState::Telegraph:BossState::Approach;
+   require(colorMatch(buildAnimeOrchardHenModel(ob,30,fl),buildLegacyOrchardHenModel(ob,30,fl)),"Orchard colours and materials match legacy");
+   ChimneyRooster rb; rb.state=st?BossState::Telegraph:BossState::Approach;
+   require(colorMatch(buildAnimeChimneyRoosterModel(rb,30,fl),buildLegacyChimneyRoosterModel(rb,30,fl)),"Chimney colours and materials match legacy");
+  }
+  auto totalVerts=[&](const Model& m) { std::size_t n=0; for(const auto& p:m.parts) n+=p.mesh.vertices.size(); return n; };
+  require(totalVerts(cha)==2046 && totalVerts(laa)==1674 && totalVerts(bla)==2550,"sculpted group B totals are pinned (Chalk, Lattice, Blizzard)");
+  require(totalVerts(ora)==2370 && totalVerts(cha2)==2334,"sculpted group B totals are pinned (Orchard, Chimney)");
+  for(const auto* m:{&cha,&laa,&bla,&ora,&cha2}) {
+   require(totalVerts(*m)<=4000,"a sculpted group B model fits the 4000-vertex boss budget");
+   require(totalVerts(*m)<65536,"a sculpted group B model fits the cached-slot bound");
+  }
+  for(int st=0;st<2;st++) for(int tk:{0,30,59}) {
+   ChalkComb cb; cb.state=st?BossState::Telegraph:BossState::Approach;
+   require(chalkCombValid(buildAnimeChalkCombModel(cb,tk)),"the sculpted Chalk validates");
+   LatticeBantam lb; lb.state=st?BossState::Telegraph:BossState::Approach;
+   require(latticeBantamValid(buildAnimeLatticeBantamModel(lb,tk)),"the sculpted Lattice validates");
+   BlizzardBroody bb; bb.state=st?BossState::Telegraph:BossState::Approach;
+   require(blizzardBroodyValid(buildAnimeBlizzardBroodyModel(bb,tk)),"the sculpted Blizzard validates");
+   OrchardHen ob; ob.state=st?BossState::Telegraph:BossState::Approach;
+   require(orchardHenValid(buildAnimeOrchardHenModel(ob,tk)),"the sculpted Orchard validates");
+   ChimneyRooster rb; rb.state=st?BossState::Telegraph:BossState::Approach;
+   require(chimneyRoosterValid(buildAnimeChimneyRoosterModel(rb,tk)),"the sculpted Chimney validates");
+  }
+  auto corruptTests=[&](const Model& good,auto valid,const char* name) {
+   Model empty; require(!valid(empty),name);
+   Model cut=good; cut.parts.pop_back(); require(!valid(cut),name);
+   Model over=good; over.parts.push_back(good.parts[0]); require(!valid(over),name);
+   Model hollow=good; hollow.parts[0].mesh.vertices.clear(); require(!valid(hollow),name);
+   Model nanm=good; nanm.parts[0].mesh.vertices[0].x=std::nanf(""); require(!valid(nanm),name);
+   Model tall=good; for(auto& p:tall.parts) for(auto& v:p.mesh.vertices) v.y*=2.f; require(!valid(tall),name);
+   Model sunk=good; for(auto& p:sunk.parts) for(auto& v:p.mesh.vertices) v.y-=1.f; require(!valid(sunk),name);
+  };
+  corruptTests(cha,chalkCombValid,"a corrupted Chalk model is rejected");
+  corruptTests(laa,latticeBantamValid,"a corrupted Lattice model is rejected");
+  corruptTests(bla,blizzardBroodyValid,"a corrupted Blizzard model is rejected");
+  corruptTests(ora,orchardHenValid,"a corrupted Orchard model is rejected");
+  corruptTests(cha2,chimneyRoosterValid,"a corrupted Chimney model is rejected");
+  require(samePart(buildChalkCombModel(ChalkComb{},0),cha,0) && buildChalkCombModel(ChalkComb{},0).parts.size()==cha.parts.size(),"the Chalk dispatcher returns the sculpted model");
+  require(samePart(buildLatticeBantamModel(LatticeBantam{},0),laa,1) && buildLatticeBantamModel(LatticeBantam{},0).parts.size()==laa.parts.size(),"the Lattice dispatcher returns the sculpted model");
+  require(samePart(buildBlizzardBroodyModel(BlizzardBroody{},0),bla,0) && buildBlizzardBroodyModel(BlizzardBroody{},0).parts.size()==bla.parts.size(),"the Blizzard dispatcher returns the sculpted model");
+  require(samePart(buildOrchardHenModel(OrchardHen{},0),ora,0) && buildOrchardHenModel(OrchardHen{},0).parts.size()==ora.parts.size(),"the Orchard dispatcher returns the sculpted model");
+  require(samePart(buildChimneyRoosterModel(ChimneyRooster{},0),cha2,0) && buildChimneyRoosterModel(ChimneyRooster{},0).parts.size()==cha2.parts.size(),"the Chimney dispatcher returns the sculpted model");
+  // Wind-up lifts the sculpted wings by the legacy 0.3.
+  {
+   ChalkComb cb; cb.state=BossState::Telegraph;
+   require(near(modelBounds(buildAnimeChalkCombModel(cb,0)).maxY,modelBounds(cha).maxY,0.01f),"the Chalk height is unchanged on telegraph (sticks still top)");
+   require(partsDiffer(cha,buildAnimeChalkCombModel(cb,0)),"the sculpted Chalk pose changes on telegraph");
+   BlizzardBroody bb; bb.state=BossState::Telegraph;
+   require(partsDiffer(bla,buildAnimeBlizzardBroodyModel(bb,0)),"the sculpted Blizzard pose changes on telegraph");
+   OrchardHen ob; ob.state=BossState::Telegraph;
+   require(partsDiffer(ora,buildAnimeOrchardHenModel(ob,0)),"the sculpted Orchard pose changes on telegraph");
+   ChimneyRooster rb; rb.state=BossState::Telegraph;
+   require(partsDiffer(cha2,buildAnimeChimneyRoosterModel(rb,0)),"the sculpted Chimney pose changes on telegraph");
+  }
+  // The Chimney ember tips sit on the sculpted tail plumes: each tip
+  // centre is inside its plume's x/z bounds at the tip height.
+  {
+   for(int i=0;i<3;i++) {
+    float tx=0, ty=0, tz=0;
+    { const auto eb=meshBounds(cha2.parts[15+i].mesh); tx=(eb.minX+eb.maxX)/2; ty=(eb.minY+eb.maxY)/2; tz=(eb.minZ+eb.maxZ)/2; }
+    const auto pb=meshBounds(cha2.parts[12+i].mesh);
+    require(tx>=pb.minX && tx<=pb.maxX && tz>=pb.minZ && tz<=pb.maxZ && ty>=pb.minY && ty<=pb.maxY,"a Chimney ember tip sits on its tail plume");
+   }
+  }
+  require(totalVerts(chl)==1044 && totalVerts(lal)==1332 && totalVerts(bll)==2016,"legacy group B totals are pinned (Chalk, Lattice, Blizzard)");
+  require(totalVerts(orl)==1848 && totalVerts(chl2)==1812,"legacy group B totals are pinned (Orchard, Chimney)");
+ }
  // Hit flash (Batch B/A6): full flash brightens every part without
  // changing the part count; over-range input clamps to full flash;
  // the default is no flash.
