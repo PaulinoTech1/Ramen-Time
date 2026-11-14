@@ -369,6 +369,84 @@ int main() {
   for(int st=1;st<=5;st++) { SusanoChicken b; b.stage=st; b.enraged=(st>=5); stages.push_back(buildSusanoModel(b,0)); }
   require(minPairSeparation(stages,0,999)>0.025f,"every Susano stage pair differs in silhouette at game distance");
  }
+ // ============ 2b. G-D2: THE PROUD-MOUNTED BELLRINGER BELL ============
+ {
+  // The bell is smaller than the tower in every projection, so a
+  // pure silhouette-coverage test cannot see it even when proud:
+  // the honest visibility test is depth. Rasterize the sculpted
+  // model with and without the bell part (part 4) in a shared
+  // frame; the bell is visible exactly when it wins depth over
+  // everything behind it. A bell hidden inside the tower wins
+  // zero cells from any outside view. Measured wins: front
+  // 156 near / 24 far, oblique 184 near / 27 far; the thresholds
+  // below hold a 2x-plus margin under those readings.
+  const float views[2][2]={{0.f,0.f},{30.f,-30.f}};
+  const int res[2][2]={{64,96},{24,36}};
+  auto bellWins=[&](const Model& m) {
+   long total=0;
+   for(const auto& vw:views) {
+    auto trisFull=xformModel(m,0,999,vw[0],vw[1]);
+    auto trisNoBell=xformModel(m,0,4,vw[0],vw[1]);
+    auto rest=xformModel(m,5,999,vw[0],vw[1]);
+    trisNoBell.insert(trisNoBell.end(),rest.begin(),rest.end());
+    float x0=1e9f,x1=-1e9f,y0=1e9f,y1=-1e9f;
+    for(const auto& t:trisFull) {
+     x0=std::min({x0,t.ax,t.bx,t.cx}); x1=std::max({x1,t.ax,t.bx,t.cx});
+     y0=std::min({y0,t.ay,t.by,t.cy}); y1=std::max({y1,t.ay,t.by,t.cy});
+    }
+    float px=(x1-x0)*0.04f+1e-4f, py=(y1-y0)*0.04f+1e-4f;
+    x0-=px; x1+=px; y0-=py; y1+=py;
+    for(const auto& r:res) {
+     Grid gF=rasterizeTris(trisFull,x0,x1,y0,y1,r[0],r[1]);
+     Grid gN=rasterizeTris(trisNoBell,x0,x1,y0,y1,r[0],r[1]);
+     long wins=0;
+     for(std::size_t i=0;i<gF.covered.size();i++) if(gF.depth[i]>gN.depth[i]+1e-4f) wins++;
+     require(wins>=(r[0]>=64?50:10),"the proud bell wins depth over the tower");
+     total+=wins;
+    }
+   }
+   return total;
+  };
+  Bellringer bell;
+  (void)bellWins(regionalModelsC::buildAnimeBellringerModel(bell,0));
+  // The fallback bell is hidden inside the tower: it must win
+  // zero cells from every view, proving the fallback is untouched
+  // and the visibility above comes from the proud mount alone.
+  const Model legacy=regionalModelsC::buildLegacyBellringerModel(bell,0);
+  for(const auto& vw:views) {
+   auto trisFull=xformModel(legacy,0,999,vw[0],vw[1]);
+   auto trisNoBell=xformModel(legacy,0,4,vw[0],vw[1]);
+   auto rest=xformModel(legacy,5,999,vw[0],vw[1]);
+   trisNoBell.insert(trisNoBell.end(),rest.begin(),rest.end());
+   float x0=1e9f,x1=-1e9f,y0=1e9f,y1=-1e9f;
+   for(const auto& t:trisFull) {
+    x0=std::min({x0,t.ax,t.bx,t.cx}); x1=std::max({x1,t.ax,t.bx,t.cx});
+    y0=std::min({y0,t.ay,t.by,t.cy}); y1=std::max({y1,t.ay,t.by,t.cy});
+   }
+   float px=(x1-x0)*0.04f+1e-4f, py=(y1-y0)*0.04f+1e-4f;
+   x0-=px; x1+=px; y0-=py; y1+=py;
+   for(const auto& r:res) {
+    Grid gF=rasterizeTris(trisFull,x0,x1,y0,y1,r[0],r[1]);
+    Grid gN=rasterizeTris(trisNoBell,x0,x1,y0,y1,r[0],r[1]);
+    long wins=0;
+    for(std::size_t i=0;i<gF.covered.size();i++) if(gF.depth[i]>gN.depth[i]+1e-4f) wins++;
+    require(wins==0,"the fallback bell wins no depth cells");
+   }
+  }
+  // Swing intact: the bell part centroid moves in x with the
+  // telegraph swing and stays fixed in y and z.
+  auto centroid=[&](const Model& m,std::size_t i) {
+   float sx=0.f,sy=0.f,sz=0.f;
+   for(const auto& v:m.parts[i].mesh.vertices) { sx+=v.x; sy+=v.y; sz+=v.z; }
+   const float n=static_cast<float>(m.parts[i].mesh.vertices.size());
+   return std::array<float,3>{sx/n,sy/n,sz/n};
+  };
+  Bellringer tele=bell; tele.state=BossState::Telegraph;
+  const auto c0=centroid(regionalModelsC::buildAnimeBellringerModel(tele,0),4);
+  const auto c6=centroid(regionalModelsC::buildAnimeBellringerModel(tele,6),4);
+  require(std::fabs(c6[0]-c0[0])>0.05f,"the proud bell still swings sideways while telegraphing");
+  require(std::fabs(c6[1]-c0[1])<0.001f && std::fabs(c6[2]-c0[2])<0.001f,"the swing moves the bell in x only");
+ }
  // ============ 3. BUDGET AUDIT ============
  {
   // Players: the max-part construction (charging, poisoned, reviving,

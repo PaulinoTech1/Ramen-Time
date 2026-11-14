@@ -278,7 +278,12 @@ inline Model buildLegacyTruffleTyrantModel(const TruffleTyrant& boss,int ticks,f
 // count, order, colours, and materials as the legacy builder; the
 // bell, chicken body, head, and beak are sculpted, the tower,
 // roof, beam, clapper, and resonance rings stay verbatim,
-// including the exact swing and pulse geometry.
+// including the exact swing and pulse geometry. G-D2 (Boss
+// decision 2026-11-14): the bell is mounted proud of the tower
+// face (centre z+0.75, back embedded in the face so it reads as
+// mounted, not floating) so it is visible instead of hidden
+// inside the tower; the legacy builder keeps the verbatim hidden
+// bell as the fallback.
 inline Model buildAnimeBellringerModel(const Bellringer& boss,int ticks,float hitFlash=0.f) {
  Model m; Adder add{m};
  const float x=boss.x, z=boss.z, h=boss.height;
@@ -290,7 +295,7 @@ inline Model buildAnimeBellringerModel(const Bellringer& boss,int ticks,float hi
  add.box(x,h+0.25f,z,0.7f,0.25f,0.7f,0.45f,0.45f,0.48f); // tower base
  add.cone(x,h+3.65f,z,0.8f,0.5f,0.25f,0.28f,0.35f); // slate roof
  add.box(x,h+3.35f,z,0.9f,0.08f,0.12f,0.4f,0.4f,0.42f); // yoke beam
- add.mesh(transformMesh(latheMesh({{-0.25f,0.45f},{-0.10f,0.38f},{0.10f,0.32f},{0.25f,0.28f}},10),x+swing,h+2.6f,z,0),kBellringerBronze[0],kBellringerBronze[1],kBellringerBronze[2],0.35f,0.8f); // bronze bell, flared lathe
+ add.mesh(transformMesh(latheMesh({{-0.25f,0.45f},{-0.10f,0.38f},{0.10f,0.32f},{0.25f,0.28f}},10),x+swing,h+2.6f,z+0.75f,0),kBellringerBronze[0],kBellringerBronze[1],kBellringerBronze[2],0.35f,0.8f); // bronze bell, flared lathe, proud of the tower face
  add.sphere(x+swing,h+2.25f,z,0.09f,0.3f,0.22f,0.1f); // clapper
  for(int i=0;i<3;i++) { // gold resonance rings, flat on the floor
   const float r=1.0f+0.3f*static_cast<float>(i)+pulse;

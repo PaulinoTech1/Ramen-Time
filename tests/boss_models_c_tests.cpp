@@ -181,6 +181,28 @@ int main() {
    return true;
   };
   for(std::size_t i:{0u,1u,2u,3u,5u,6u,7u,8u}) require(samePart(bea,bel,i),"a Bellringer prop part is verbatim");
+  // G-D2: the sculpted bell is mounted proud of the tower face.
+  // The centroid pins the mount; the ranges pin the reading: the
+  // back embeds in the face (mounted, not floating) while the
+  // front clears it (visible). The fallback bell stays centred.
+  auto partCentroid=[&](const Model& m,std::size_t i) {
+   float sx=0.f,sy=0.f,sz=0.f;
+   for(const auto& v:m.parts[i].mesh.vertices) { sx+=v.x; sy+=v.y; sz+=v.z; }
+   const float n=static_cast<float>(m.parts[i].mesh.vertices.size());
+   return std::array<float,3>{sx/n,sy/n,sz/n};
+  };
+  auto partZRange=[&](const Model& m,std::size_t i) {
+   float lo=1e9f,hi=-1e9f;
+   for(const auto& v:m.parts[i].mesh.vertices) { if(v.z<lo) lo=v.z; if(v.z>hi) hi=v.z; }
+   return std::array<float,2>{lo,hi};
+  };
+  const auto bellC=partCentroid(bea,4);
+  const auto bellZ=partZRange(bea,4);
+  require(near(bellC[0],0.f) && near(bellC[1],2.6f) && near(bellC[2],0.75f),"the sculpted bell is centred at z+0.75");
+  require(bellZ[0]<0.55f && bellZ[1]>0.55f,"the sculpted bell back embeds in the tower face and its front clears it");
+  const auto legacyBellC=partCentroid(bel,4);
+  const auto legacyBellZ=partZRange(bel,4);
+  require(near(legacyBellC[2],0.f) && legacyBellZ[0]>-0.46f && legacyBellZ[1]<0.46f,"the fallback bell stays centred inside the tower");
   for(std::size_t i:{2u,3u,4u,5u,6u,7u,8u,9u,10u,11u,12u,13u}) require(samePart(ara,arl,i),"an Archivist prop part is verbatim");
   for(std::size_t i:{0u,1u,2u,3u,6u,7u,8u,9u,10u,11u,12u}) require(samePart(bra,brl,i),"a Broker prop part is verbatim");
   for(std::size_t i:{1u,2u,3u,4u,5u,6u,7u,8u,9u}) require(samePart(laa,lal,i),"a Lantern prop part is verbatim");
