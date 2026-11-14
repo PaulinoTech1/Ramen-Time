@@ -275,9 +275,11 @@ void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
  flushBoxes();gpu.cached(model,0,revision);legacyState();
 }
 // Market static dressing: the w07 scene plus the w24 polish, merged once.
-// 4068 tris vs the 2500 hall+stalls planning target: the overrun is accepted
-// (no selective merge of the full polish fits); the w21 harness guards
-// buildMarketHallModel directly, which is untouched.
+// Stage D measured totals: shell 2278 + polish 2088 = 4366 tris merged,
+// 5050 with the 684-triangle hall, vs the 2500 hall+stalls planning
+// target: the overrun is accepted (no selective merge of the full
+// polish fits); the w21 harness guards buildMarketHallModel directly,
+// which is untouched.
 const ramen::Model& mergedMarketStatic() { static const ramen::Model merged=ramen::mergeModels(ramen::buildMarketSceneModel(),ramen::buildMarketPolishModel()); return merged; }
 void drawCachedWetHall(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
  static std::array<float,ramen::kMarketHallTiles.size()> old{};static float oldWet=-1;

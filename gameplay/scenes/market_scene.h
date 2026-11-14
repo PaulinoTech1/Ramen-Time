@@ -50,12 +50,22 @@
 //   machine, a condiment tray, chopstick holders, a napkin dispenser, and
 //   a back-bar shelf. Nothing in either model sits on the walkable floor
 //   except the listed floor props and flat dressing (height at most 0.05).
+//
+// Stage D (Anime Worcester) sculpts within this builder: the doorway
+// awning, the red flanking awnings, the glazed bays, the ceiling
+// lanterns, the planters, the truss dressing, the stall valances,
+// and the counter bottles come from gameplay/scenes/market_showcase.h,
+// each gated by showcaseValid with the verbatim legacy boxes as the
+// fallback (additive dressing is omitted on failure). Positions,
+// footprints, budgets, and bounds are unchanged; the stall cores,
+// the polish model, and the interior dressing are untouched.
 #pragma once
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include "../mesh.h"
 #include "../material_kit.h"
+#include "market_showcase.h"
 namespace ramen {
 // Budgets from 03-scene-contract.md section 1 (triangles, static cached).
 inline constexpr std::size_t kMarketSceneShellBudget=2500;
@@ -140,9 +150,17 @@ inline Model buildMarketSceneModel() {
   add.box(wx,5.1f,-5.7f,0.4f,0.32f,0.02f,kKitGlassUpperSash,kMatGlass); // loft glass
  }
  // Projecting metal-framed glazed bays between the stalls, x -6, -2, 2.
- // Each bay: glass, steel frame, mullions. Front z=-5.07.
+ // Each bay: glass, steel frame, mullions. Front z=-5.07. Stage D
+ // sculpts the glass into an arched panel with an arch strip; the
+ // frame and mullions stay, and the flat glass box below is the
+ // verbatim legacy fallback.
  for(float bx:{-6.f,-2.f,2.f}) {
-  add.box(bx,1.7f,-5.45f,0.7f,1.3f,0.35f,kKitGlassStorefront,kMatGlass); // bay glass
+  const auto bayArch=buildShowcaseBayArch(bx);
+  if(showcaseValid(bayArch,kShowcaseBayArchBudget)) {
+   for(const auto& p:bayArch.parts) m.parts.push_back(p);
+  } else {
+   add.box(bx,1.7f,-5.45f,0.7f,1.3f,0.35f,kKitGlassStorefront,kMatGlass); // bay glass
+  }
   add.box(bx,3.05f,-5.45f,0.75f,0.08f,0.38f,kKitSteelSash,kMatSteel); // frame top
   add.box(bx,0.35f,-5.45f,0.75f,0.08f,0.38f,kKitSteelSash,kMatSteel); // frame bottom
   add.box(bx-0.71f,1.7f,-5.45f,0.08f,1.35f,0.38f,kKitSteelSash,kMatSteel); // frame left
@@ -162,17 +180,32 @@ inline Model buildMarketSceneModel() {
  add.box(6.f,2.05f,-5.66f,0.7f,0.09f,0.03f,kKitMarketGold); // gold transom band
  // Curved yellow awning over the doorway, stepped boxes suggesting the
  // curve, with vegetable illustration tabs on its front edge
- // (market-04.jpg: carrots, peppers, eggplant, tomato).
- add.box(6.f,2.6f,-5.5f,0.9f,0.05f,0.4f,kKitMarketYellow); // canopy
- add.box(5.15f,2.45f,-5.55f,0.15f,0.2f,0.35f,kKitMarketYellow); // side drops
- add.box(6.85f,2.45f,-5.55f,0.15f,0.2f,0.35f,kKitMarketYellow);
- add.box(5.4f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetableOrange); // carrot tab
- add.box(5.8f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetableGreen); // pepper tab
- add.box(6.2f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetablePurple); // eggplant tab
- add.box(6.6f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetableRed); // tomato tab
- // Red flanking awnings over the outer bays (market-04.jpg).
- add.box(-6.f,3.25f,-5.45f,0.85f,0.05f,0.4f,kKitMarketRedAwning);
- add.box(2.f,3.25f,-5.45f,0.85f,0.05f,0.4f,kKitMarketRedAwning);
+ // (market-04.jpg: carrots, peppers, eggplant, tomato). Stage D
+ // replaces the stepped boxes with a true curved canopy and a
+ // scalloped valance; the stepped boxes below are the verbatim
+ // legacy fallback.
+ const auto doorAwning=buildShowcaseDoorAwning();
+ if(showcaseValid(doorAwning,kShowcaseDoorAwningBudget)) {
+  for(const auto& p:doorAwning.parts) m.parts.push_back(p);
+ } else {
+  add.box(6.f,2.6f,-5.5f,0.9f,0.05f,0.4f,kKitMarketYellow); // canopy
+  add.box(5.15f,2.45f,-5.55f,0.15f,0.2f,0.35f,kKitMarketYellow); // side drops
+  add.box(6.85f,2.45f,-5.55f,0.15f,0.2f,0.35f,kKitMarketYellow);
+  add.box(5.4f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetableOrange); // carrot tab
+  add.box(5.8f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetableGreen); // pepper tab
+  add.box(6.2f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetablePurple); // eggplant tab
+  add.box(6.6f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetableRed); // tomato tab
+ }
+ // Red flanking awnings over the outer bays (market-04.jpg). Stage D
+ // curves them; the flat slab is the verbatim legacy fallback.
+ for(float ax:{-6.f,2.f}) {
+  const auto flank=buildShowcaseFlankAwning(ax);
+  if(showcaseValid(flank,kShowcaseFlankAwningBudget)) {
+   for(const auto& p:flank.parts) m.parts.push_back(p);
+  } else {
+   add.box(ax,3.25f,-5.45f,0.85f,0.05f,0.4f,kKitMarketRedAwning);
+  }
+ }
  // Vertical stack of five fictional shop signs on the north wall, x=-10.
  for(int i=0;i<5;i++)
   add.box(-10.f,0.9f+0.65f*static_cast<float>(i),-5.7f,0.6f,0.26f,0.04f,kMarketStallColours[static_cast<std::size_t>(i)]);
@@ -183,10 +216,22 @@ inline Model buildMarketSceneModel() {
   add.box(tx,4.3f,0,0.12f,0.12f,6.f,kKitSteelBracket,kMatSteel); // truss beams
  add.box(0,4.3f,-3.f,11.f,0.1f,0.12f,kKitSteelBracket,kMatSteel); // long beams
  add.box(0,4.3f,3.f,11.f,0.1f,0.12f,kKitSteelBracket,kMatSteel);
+ // Stage D truss dressing (additive): king posts and diagonal
+ // struts. Omitted if it ever fails validation; the beams above
+ // are the legacy look on their own.
+ const auto trussDressing=buildShowcaseTrussDressing();
+ if(showcaseValid(trussDressing,kShowcaseTrussBudget)) {
+  for(const auto& p:trussDressing.parts) m.parts.push_back(p);
+ }
  // Warm ceiling lanterns hung from the trusses, with light pools below.
+ // Stage D hangs sculpted paper lanterns; buildWarmLantern is the
+ // verbatim legacy fallback.
  for(const auto& lanternPos : std::array<std::array<float,3>,3>{{
    {{-5.5f,3.35f,0.5f}},{{0.f,3.35f,-1.f}},{{5.5f,3.35f,0.5f}}}}) {
-  const auto lantern=transformModel(buildWarmLantern(),lanternPos[0],lanternPos[1],lanternPos[2],0.f);
+  const auto sculptedLantern=buildShowcaseLantern();
+  const auto lantern=showcaseValid(sculptedLantern,kShowcaseLanternBudget)
+   ?transformModel(sculptedLantern,lanternPos[0],lanternPos[1],lanternPos[2],0.f)
+   :transformModel(buildWarmLantern(),lanternPos[0],lanternPos[1],lanternPos[2],0.f);
   for(const auto& p:lantern.parts) m.parts.push_back(p);
  }
  // Warm ceiling light pools on the floor (flat, height 0.02).
@@ -204,9 +249,22 @@ inline Model buildMarketSceneModel() {
   add.box(x-1.68f,0.7f,-4.42f,0.07f,0.7f,0.07f,kKitMarketWood); // side posts
   add.box(x+1.68f,0.7f,-4.42f,0.07f,0.7f,0.07f,kKitMarketWood);
   add.box(x,0.02f,-4.0f,1.5f,0.02f,0.35f,kMarketTilePale); // threshold strip
+  // Stage D stall valance (additive): a scalloped strip hanging
+  // under the fascia band. Omitted if it ever fails validation.
+  const auto valance=buildShowcaseStallValance(x,c);
+  if(showcaseValid(valance,kShowcaseValanceBudget)) {
+   for(const auto& p:valance.parts) m.parts.push_back(p);
+  }
  }
  // Planters with greenery (market-05.jpg gray planters) and bollards.
+ // Stage D sculpts the planters into granite urns; the box + cone
+ // below is the verbatim legacy fallback.
  auto planter=[&](float x,float z) {
+  const auto sculpted=buildShowcasePlanter(x,z);
+  if(showcaseValid(sculpted,kShowcasePlanterBudget)) {
+   for(const auto& p:sculpted.parts) m.parts.push_back(p);
+   return;
+  }
   add.box(x,0.25f,z,0.3f,0.25f,0.3f,kKitGraniteCurb,kMatStone);
   m.parts.push_back(ModelPart{transformMesh(coneMesh(0.28f,0.5f,6),x,0.75f,z,0),
    kKitTreeCanopy[0],kKitTreeCanopy[1],kKitTreeCanopy[2],kMatFoliage.rough,kMatFoliage.metal,kMatFoliage.tex});
@@ -231,15 +289,22 @@ inline Model buildMarketCounterPropsModel() {
  // Menu rails along the counter top.
  add.box(-1.5f,1.22f,-3.5f,0.6f,0.03f,0.04f,kKitStainless,kMatStainless);
  add.box(1.5f,1.22f,-3.5f,0.6f,0.03f,0.04f,kKitStainless,kMatStainless);
- // Bottles on the counter top.
+ // Bottles on the counter top. Stage D sculpts them into
+ // lathe-turned bottles with necks; the cylinder below is the
+ // verbatim legacy fallback.
  const std::array<std::array<float,3>,6> bottleColours{{
   kMarketBottleGreen,kMarketBottleBrown,kKitGlassStorefront,
   kMarketBottleAmber,kMarketVegetableRed,kMarketBottleGreen}};
  const std::array<float,6> bottleX{{-2.2f,-1.4f,-0.6f,0.6f,1.4f,2.2f}};
  for(int i=0;i<6;i++) {
   const auto& c=bottleColours[static_cast<std::size_t>(i)];
-  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.07f,0.3f,6),bottleX[static_cast<std::size_t>(i)],1.33f,-3.5f,0),
-   c[0],c[1],c[2],kMatGlass.rough,kMatGlass.metal,kMatGlass.tex});
+  const auto bottle=buildShowcaseBottle(bottleX[static_cast<std::size_t>(i)],1.18f,-3.5f,c);
+  if(showcaseValid(bottle,kShowcaseBottleBudget)) {
+   for(const auto& p:bottle.parts) m.parts.push_back(p);
+  } else {
+   m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.07f,0.3f,6),bottleX[static_cast<std::size_t>(i)],1.33f,-3.5f,0),
+    c[0],c[1],c[2],kMatGlass.rough,kMatGlass.metal,kMatGlass.tex});
+  }
  }
  // Tissue boxes.
  for(float tx:{-1.8f,0.f,1.8f})
