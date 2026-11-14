@@ -57,9 +57,8 @@ struct NpcChats {
  Narrative turn;
  int speaker{-1},initiator{-1},variant{};
  const char* cookOverride{nullptr}; // NPC-memory line for the Steam Lantern cook, set by Session when memory selects one; null means use the rotating line
- std::array<bool,12> talkHeld{};
  bool active() const { return turn.active; }
- void close() { turn.close(); talkHeld.fill(true); cookOverride=nullptr; }
+ void close() { turn.close(); cookOverride=nullptr; }
  static bool within(const DistrictWorld& w,unsigned player,float x,float z) {
   if(player>=12) return false; const auto& p=w.walkers[player]; const float dx=p.x-x,dz=p.z-z; return dx*dx+dz*dz<=1.44f;
  }
@@ -85,17 +84,12 @@ struct NpcChats {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { const int id=nearby(w,i,romanceMet); if(id>=0 && (id!=5 || alreadyRead)) return open(id,static_cast<int>(i)); }
   return false;
  }
- bool route(const std::array<Input,12>& in,unsigned presence,const DistrictWorld& w,bool romanceMet,bool alreadyRead) {
-  for(unsigned i=0;i<12;i++) {
-   const bool valid=(presence&(1u<<i)) && in[i].connected && !in[i].cancel;
-   const int id=valid?nearby(w,i,romanceMet):-1;
-   // Square keeps the couple's existing story; Circle/NPC CHAT adds their ambient conversation.
-   const bool pressed=valid && (in[i].dodge || (in[i].collect && id!=1 && id!=2));
-   const bool edge=pressed && !talkHeld[i]; talkHeld[i]=pressed;
-   if(edge && id>=0 && (id!=5 || alreadyRead)) return open(id,static_cast<int>(i));
-  }
-  return false;
- }
+ // A10: chats no longer open on Dodge/Collect. The old route() hijacked
+ // both buttons near a chat spot (the cook spot sits where players spawn
+ // and return in the Market, so mounting the scooter or retreating kept
+ // opening conversations instead). Chats now open on Confirm through the
+ // Session interact routing loop, like roster talk, plus the NPC CHAT
+ // touch button above; the guide prompts the press (chatPromptLines).
  void step(const std::array<Input,12>& in,unsigned presence) {
   auto neutral=in; for(auto& p:neutral) { p.z=0; p.collect=false; } // one-page acknowledgement; no hidden choices
   turn.step(neutral,presence);

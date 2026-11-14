@@ -4,7 +4,8 @@ namespace ramen {
 // Transient: an unacknowledged defeat restarts this scene after Continue.
 struct GenoScene {
  bool active{},armed{}; int ticks{},neutralTicks{};
- void begin() { active=true;armed=false;ticks=neutralTicks=0; }
+ bool shownBefore{}; // A22: the full lesson plays once per session; repeats skip the forced wait (the 30-tick neutral gate still applies, so a held button cannot mash through). Transient: no save record, so a Continue replays the full lesson once.
+ void begin() { active=true;armed=false;ticks=shownBefore?360:0;neutralTicks=0; }
  bool step(const std::array<Input,12>& input,unsigned presence) {
   if(!active)return false;
   if(ticks<360)++ticks;
@@ -16,7 +17,7 @@ struct GenoScene {
   }
   if(ticks<360) { neutralTicks=0; return false; }
   if(!armed) { neutralTicks=neutral?neutralTicks+1:0; if(neutralTicks>=30)armed=true;return false; }
-  if(confirm) {active=false;return true;}
+  if(confirm) {active=false;shownBefore=true;return true;}
   return false;
  }
 };

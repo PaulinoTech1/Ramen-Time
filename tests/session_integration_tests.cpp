@@ -58,7 +58,9 @@ int main() {
   require(s.clock.hour()==10,"the clock reaches 10:00");
   require(s.npcs.present(NpcId::UnfriendlyChef),"Chef Okafor is present at 10:00");
   // Talking to Mara raises familiarity and shows her line.
-  s.world.walkers[0].x=0; s.world.walkers[0].z=-2; // stand by Mara
+  // A10: stand in the ring outside the cook chat disc (the chat wins
+  // inside its disc, 0.4 from Mara's spot).
+  s.world.walkers[0].x=0; s.world.walkers[0].z=-0.5f; // stand by Mara
   auto talk=idle(); talk[0].interact=true; s.step(talk,15);
   require(s.npcs.npcs[0].rel.familiarity==1,"talking to Mara raises familiarity");
   require(s.ambientText.find("usual")!=std::string::npos,"Mara's line is shown");
@@ -513,8 +515,9 @@ int main() {
   require(s.easterEggs.foundCount()==1,"a reread does not discover a second plaque");
   require(s.ambientText.find("field guide")!=std::string::npos,"the reread says the plaque is already in the field guide");
   // Standing by Mara does not read a plaque: the smiley is 4 units from her.
+  // A10: the ring outside the cook chat disc (the chat wins inside it).
   for(int i=0;i<250;i++) s.step(idle(),15);
-  s.world.walkers[0].x=0.f; s.world.walkers[0].z=-2.f;
+  s.world.walkers[0].x=0.f; s.world.walkers[0].z=-0.5f;
   auto mara=idle(); mara[0].interact=true; s.step(mara,15);
   require(s.easterEggs.foundCount()==1,"talking to Mara does not read a plaque");
   require(s.npcs.npcs[0].rel.familiarity==1,"the Mara press talks to Mara");

@@ -202,7 +202,8 @@ int main() {
  require((tier3DerivedFacts(w.progress.stage,w.householdAdopted)&static_cast<std::uint32_t>(NpcFact::KnowsHousehold))!=0,"the derivation reads the real winter state");
  require((tier3DerivedFacts(w.progress.stage,w.householdAdopted)&static_cast<std::uint32_t>(NpcFact::KnowsAdoption))==0,"no adoption is derived before Pip is adopted");
  // Session integration: Mara, Vance, Dev, the cook, the engineer, the Stuggle Brother, Mira and Eli.
- Session s=ready(); s.world.walkers[0]={0,-2};
+ // A10: Mara is talked to from the ring outside the cook chat disc.
+ Session s=ready(); s.world.walkers[0]={0,-0.5f};
  s.step(idle(),15); // release the confirm hold set by world.enter
  { auto in=idle(); in[0].interact=true; s.step(in,15); }
  require(s.ambientText.find("Mara")!=std::string::npos && s.ambientText.find("usual")!=std::string::npos,"talking to Mara shows her rotation");
@@ -215,7 +216,9 @@ int main() {
  require(saveNpcMemory(restored.npcMemory)==memSaved,"the restored memory serializes identically");
  require(introducedTo(restored.npcMemory,MemorySubject::Mara,0),"the introduction survives save and restore");
  { auto bad=memSaved; bad[bad.size()-1]='8'; const auto before=saveNpcMemory(restored.npcMemory); require(!restored.restoreNpcMemory(bad) && saveNpcMemory(restored.npcMemory)==before,"a corrupt RTNPCMEM is rejected without mutating the Session store"); }
- Session v=ready(); v.world.area=AreaId::Canal; v.clock.minuteOfDay=600; v.world.walkers[0]={3,2};
+ // A10: Vance stands on Bram's chat spot, so he is talked to from the
+ // ring outside the chat disc (the chat wins inside it).
+ Session v=ready(); v.world.area=AreaId::Canal; v.clock.minuteOfDay=600; v.world.walkers[0]={3,0.5f};
  v.step(idle(),15); // release the confirm hold set by world.enter
  { auto in=idle(); in[0].interact=true; v.step(in,15); }
  require(v.ambientText.find("Vance")!=std::string::npos && v.ambientText.find("asking questions")==std::string::npos,"Vance rotates his ordinary line before the investigation");

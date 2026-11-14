@@ -1,8 +1,8 @@
 // Exploration guide text (Feel Alive Batch B): C2 spoiler gating, A5
-// tether feedback, A13 clock, A14 NPC prompts, A25 retreat line, A33
-// guide collapse. The guide is derived live from Session state; these
-// tests pin the derivations, including the discovery single source
-// (BossRecord.discovered, the map's rule).
+// tether feedback, A10 chat routing/prompts, A13 clock, A14 NPC
+// prompts, A25 retreat line, A33 guide collapse. The guide is derived
+// live from Session state; these tests pin the derivations, including
+// the discovery single source (BossRecord.discovered, the map's rule).
 #include <iostream>
 #include <string>
 #include <memory>
@@ -208,12 +208,12 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
   s.step(idle(),1); // steps the roster: 08:00 puts Mara, Abernathy, and Geno on shift
   require(s.npcs.present(NpcId::KindEmployee),"Mara is present at 08:00 in the Market");
-  s.world.walkers[0]={0.f,-2.f}; // Mara
+  s.world.walkers[0]={0.f,-0.5f}; // Mara, in the ring outside the cook chat disc (A10: the chat wins inside its disc)
   require(s.explorationGuideText(1).find("P1 (June): Press Confirm to talk to Mara (Kind Employee).")!=std::string::npos,"the guide prompts Mara by name");
   s.world.walkers[0]={-3.f,4.f}; // Geno
   require(s.explorationGuideText(1).find("Press Confirm to talk to Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen).")!=std::string::npos,"the Geno prompt carries his full title");
   // The prompt is the routing: a press at Mara talks to Mara.
-  s.world.walkers[0]={0.f,-2.f};
+  s.world.walkers[0]={0.f,-0.5f};
   s.step(idle(),1); s.step(idle(),1); // clear the release hold
   auto go=idle(); go[0].interact=true; s.step(go,1);
   require(s.ambientText.find("Mara (Kind Employee):")!=std::string::npos,"a press at the prompted NPC talks to her");
@@ -275,6 +275,133 @@ int main() {
   s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; s.step(idle(),1);
   require(s.world.area==AreaId::Canal && s.world.visits[1]==2,"the return crossing reaches the Canal again");
   require(s.explorationGuideText(1).find("Hand-authored schematic")==std::string::npos && s.explorationGuideText(1).find("Landmarks: Great Bowl Valley")!=std::string::npos,"the second Canal arrival shows the collapsed block");
+ }
+ // --- A10: Dodge and Collect are never hijacked by chats. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  s.step(idle(),1);
+  s.world.walkers[0]={0.f,-2.4f}; // the cook spot, where players spawn/return
+  auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,1);
+  require(!s.chats.active() && s.world.scooters[0].riding,"Dodge at the cook spot mounts the scooter instead of opening a chat");
+ }
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  s.step(idle(),1);
+  s.world.walkers[0]={0.f,-2.4f};
+  auto collect=idle(); collect[0].collect=true; s.step(collect,1);
+  require(!s.chats.active() && s.meal.counterOpen,"Collect at the cook spot opens the counter instead of opening a chat");
+ }
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
+  s.step(idle(),1);
+  s.world.walkers[0]={3.f,2.f}; // Bram's spot
+  auto collect=idle(); collect[0].collect=true; s.step(collect,1);
+  require(!s.chats.active() && s.world.area==AreaId::Market,"Collect at a chat spot outside the Market retreats instead of opening a chat");
+ }
+ // --- A10: Confirm opens chats through routing, and the guide prompts it. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  s.step(idle(),1); // roster steps: Mara is on shift at 08:00
+  s.world.walkers[0]={0.f,-2.4f}; // the cook spot, 0.4 from Mara
+  const auto guide=s.explorationGuideText(1);
+  require(guide.find("Nearby: Steam Lantern cook | Steam Lantern counter")!=std::string::npos,"the guide names the nearby cook");
+  require(guide.find("P1 (June): Press Confirm to chat with Steam Lantern cook.")!=std::string::npos,"the guide prompts the cook chat");
+  require(guide.find("talk to Mara")==std::string::npos,"no Mara prompt where the chat wins the press");
+  s.step(idle(),1); s.step(idle(),1);
+  auto go=idle(); go[0].interact=true; s.step(go,1);
+  require(s.chats.active() && s.chats.speaker==0 && s.chats.initiator==0,"Confirm at the cook spot opens the cook chat");
+ }
+ {
+  // Tess shares her corner with the Broker trigger: the fight wins
+  // while the Broker is unbeaten, the chat wins after.
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  discover(s,BossId::BrothBroker);
+  s.step(idle(),1);
+  s.world.walkers[0]={5.f,2.f};
+  require(s.explorationGuideText(1).find("Press Confirm to challenge the Broth Broker.")!=std::string::npos,"the boss prompt wins at the trading floor while the Broker is unbeaten");
+  require(s.explorationGuideText(1).find("chat with Tess")==std::string::npos,"no chat prompt where the fight wins the press");
+  s.step(idle(),1); s.step(idle(),1);
+  auto go=idle(); go[0].interact=true; s.step(go,1);
+  require(s.regionalActive() && s.regional->id()==BossId::BrothBroker,"Confirm at the trading floor starts the Broker fight");
+  HEAP_SESSION(t); exploreIn(t,AreaId::Market,1);
+  defeat(t,BossId::BrothBroker);
+  t.step(idle(),1);
+  t.world.walkers[0]={5.f,2.f};
+  require(t.explorationGuideText(1).find("Press Confirm to chat with Tess - bowl runner.")!=std::string::npos,"the chat prompt appears once the Broker is beaten");
+  t.step(idle(),1); t.step(idle(),1);
+  auto talk=idle(); talk[0].interact=true; t.step(talk,1);
+  require(t.chats.active() && t.chats.speaker==3,"Confirm at Tess opens her chat once the fight is gone");
+ }
+ {
+  // The panel needs the fortune read first.
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  s.step(idle(),1);
+  s.world.walkers[0]={-5.f,2.f};
+  require(s.explorationGuideText(1).find("clean floor panel")==std::string::npos,"no panel discovery before the fortune read");
+  require(s.explorationGuideText(1).find("chat with The clean floor panel")==std::string::npos,"no panel prompt before the fortune read");
+  s.step(idle(),1); s.step(idle(),1);
+  auto go=idle(); go[0].interact=true; s.step(go,1);
+  require(!s.chats.active(),"Confirm at the panel does nothing before the fortune read");
+  s.fortune.page=3;
+  require(s.explorationGuideText(1).find("Nearby: The clean floor panel")!=std::string::npos,"the panel is discovered after the fortune read");
+  require(s.explorationGuideText(1).find("Press Confirm to chat with The clean floor panel.")!=std::string::npos,"the panel prompt appears after the fortune read");
+  s.step(idle(),1); s.step(idle(),1);
+  auto talk=idle(); talk[0].interact=true; s.step(talk,1);
+  require(s.chats.active() && s.chats.speaker==5,"Confirm at the panel opens the observation after the fortune read");
+ }
+ {
+  // Bram, and the couple's alternation.
+  HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
+  s.step(idle(),1);
+  s.world.walkers[0]={3.f,2.f};
+  require(s.explorationGuideText(1).find("Press Confirm to chat with Bram - noodle porter.")!=std::string::npos,"the guide prompts Bram");
+  s.step(idle(),1); s.step(idle(),1);
+  auto go=idle(); go[0].interact=true; s.step(go,1);
+  require(s.chats.active() && s.chats.speaker==4,"Confirm at Bram opens his chat");
+  HEAP_SESSION(c); exploreIn(c,AreaId::Canal,1);
+  c.winter.progress.stage=1; // the couple is met
+  c.step(idle(),1);
+  c.world.walkers[0]={-3.f,2.4f};
+  require(c.explorationGuideText(1).find("Press Confirm to chat with Mira.")!=std::string::npos,"the guide prompts Mira first");
+  c.step(idle(),1); c.step(idle(),1);
+  auto talk=idle(); talk[0].interact=true; c.step(talk,1);
+  require(c.chats.active() && c.chats.speaker==1,"Confirm at the table opens Mira's chat");
+  c.chats.close();
+  c.step(idle(),1); c.step(idle(),1);
+  require(c.explorationGuideText(1).find("Press Confirm to chat with Eli.")!=std::string::npos,"the guide prompts Eli second");
+  c.step(talk,1);
+  require(c.chats.active() && c.chats.speaker==2,"Confirm at the table opens Eli's chat next");
+  // No prompt at a gate: a player standing at a gate travels.
+  c.chats.close();
+  c.world.walkers[0]={6.5f,0.f};
+  require(c.chatPromptLines(1).empty(),"no chat prompt inside a gate trigger");
+ }
+ // --- A10: the prompt mirror, swept. ---
+ {
+  // At every grid point in every area, the chat prompt shows exactly
+  // when a Confirm press opens a chat, in both the undefeated state
+  // (boss triggers claim their discs) and the all-defeated state
+  // (the triggers fall through). States diverted before routing (the
+  // winter modal) are skipped, not failed: the mirror is about the
+  // routing loop, and those states never reach it.
+  int swept=0, skipped=0;
+  for(int defeatedState=0;defeatedState<2;defeatedState++) for(int a=0;a<10;a++) {
+   const auto area=static_cast<AreaId>(a);
+   for(float x=-6.f;x<=6.f;x+=1.f) for(float z=-4.f;z<=4.f;z+=1.f) {
+    HEAP_SESSION(s); exploreIn(s,area,1);
+    if(defeatedState==1) for(int b=0;b<static_cast<int>(BossId::Count);b++) { const auto id=static_cast<BossId>(b); if(id!=BossId::SusanoChicken) defeat(s,id); }
+    s.step(idle(),1);
+    s.world.walkers[0]={x,z};
+    const bool promptShown=!s.chatPromptLines(1).empty();
+    const int idBefore=s.chatBranchId(0);
+    auto go=idle(); go[0].interact=true; s.step(go,1);
+    if(s.winter.modalActive()) { skipped++; continue; }
+    swept++;
+    require(s.chats.active()==promptShown,"prompt/routing agreement at the swept point");
+    if(s.chats.active()) require(s.chats.speaker==idBefore,"the opened speaker is the prompted one");
+   }
+  }
+  require(swept>2000 && skipped<swept,"the sweep covered the grid in both states");
  }
  std::cout<<"exploration guide checks passed: "<<checks<<"\n";
  return 0;

@@ -49,23 +49,31 @@ struct FestivalModal {
  std::string lastTastedName{};
  std::string lastReward{}; // the ingredient id just won in the competition (set by the Session; empty if none)
  std::string lastRewardName{};
- std::array<bool,12> confirmHeld{}, navHeld{};
- void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
+ std::array<bool,12> confirmHeld{}, navHeld{}, dodgeHeld{};
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); dodgeHeld.fill(true); }
  bool open() const { return stage!=FestivalStage::Closed; }
  void begin(FestivalStage s) { stage=s; selection=0; chickenChoice=-1; openCooking=false; requireRelease(); }
  void close() { stage=FestivalStage::Closed; openCooking=false; requireRelease(); }
  FestivalOutcome step(const std::array<Input,12>& in,unsigned presence) {
-  bool confirm=false; int nav=0;
+  bool confirm=false; int nav=0; bool dodge=false;
   for(unsigned i=0;i<12;i++) {
    const bool connected=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    const bool down=connected && (in[i].interact || in[i].fire);
    confirm=confirm || (down && !confirmHeld[i]); confirmHeld[i]=down;
+   // A16: Dodge closes the festival, like cooking, the builder, and
+   // the challenge. Edge-triggered, not the cooking level trigger:
+   // the festival reopens at the CompetitionResult stage after the
+   // cooking modal closes, and a dodge held through that close must
+   // not instantly dismiss the judging. Any player may leave.
+   const bool dodgeDown=connected && in[i].dodge;
+   dodge=dodge || (dodgeDown && !dodgeHeld[i]); dodgeHeld[i]=dodgeDown;
    const float z=connected?Arena::safe(in[i].z):0.f;
    const int direction=z<-.5f?-1:z>.5f?1:0;
    if(direction!=0 && !navHeld[i] && nav==0) nav=direction;
    navHeld[i]=std::abs(z)>.3f;
   }
   if(stage==FestivalStage::Closed) return FestivalOutcome::Closed;
+  if(dodge) { close(); return FestivalOutcome::Closed; }
   const int count=stage==FestivalStage::Hub?4:stage==FestivalStage::Chicken && chickenChoice<0?3:2;
   if(nav!=0 && (stage==FestivalStage::Hub || (stage==FestivalStage::Chicken && chickenChoice<0) || stage==FestivalStage::Competition || stage==FestivalStage::CompetitionResult)) {
    selection=(selection+nav+count)%count;
@@ -96,7 +104,7 @@ struct FestivalModal {
    out+="The tasting stall. A row of small bowls, each one a lesson.\n";
    if(lastTasted.empty()) out+="You have tasted them all. Nothing new today.";
    else out+="You taste the "+lastTastedName+". It is yours now.";
-   out+="\nCross/R1: back to the festival.";
+   out+="\nCross/R1: back to the festival. Circle: leave.";
    return out;
   }
   if(stage==FestivalStage::Chicken) {
@@ -105,13 +113,13 @@ struct FestivalModal {
     out+=std::string(selection==0?"> ":"  ")+"Side with the chicken (the rule is the rule)\n";
     out+=std::string(selection==1?"> ":"  ")+"Side with the organizers (it must register first)\n";
     out+=std::string(selection==2?"> ":"  ")+"Ask for the director\n";
-    out+="Left stick up/down: choose | Cross/R1: decide.";
+    out+="Left stick up/down: choose | Cross/R1: decide | Circle: leave.";
     return out;
    }
    if(chickenChoice==0) out+="The chicken puffs up. 'SEE? The rule is the rule.' The organizers sigh. The director, also a chicken, nods solemnly.";
    else if(chickenChoice==1) out+="The chicken deflates. 'Fine. FINE. I will register.' It pecks at a form. The director, also a chicken, stamps it.";
    else out+="The director arrives. It is another chicken. The two chickens disagree about the rules. The organizers take notes.";
-   out+="\nCross/R1: back to the festival.";
+   out+="\nCross/R1: back to the festival. Circle: leave.";
    return out;
   }
   if(stage==FestivalStage::Competition) {
@@ -119,7 +127,7 @@ struct FestivalModal {
    for(const auto& j:kCompetitionJudges) out+=std::string(" - ")+j.name+": "+j.priority+".\n";
    out+=std::string(selection==0?"> ":"  ")+"Cook your entry\n";
    out+=std::string(selection==1?"> ":"  ")+"Not now\n";
-   out+="Left stick up/down: choose | Cross/R1: decide.";
+   out+="Left stick up/down: choose | Cross/R1: decide | Circle: leave.";
    return out;
   }
   if(stage==FestivalStage::CompetitionResult) {
@@ -134,7 +142,7 @@ struct FestivalModal {
    out+="\n";
    out+=std::string(selection==0?"> ":"  ")+"Back to the festival\n";
    out+=std::string(selection==1?"> ":"  ")+"Cook another entry\n";
-   out+="Left stick up/down: choose | Cross/R1: decide.";
+   out+="Left stick up/down: choose | Cross/R1: decide | Circle: leave.";
    return out;
   }
   // Hub (or Closed, the entry menu).
@@ -143,7 +151,7 @@ struct FestivalModal {
   out+=std::string(selection==1?"> ":"  ")+"Ingredient tasting\n";
   out+=std::string(selection==2?"> ":"  ")+"The chicken and the director\n";
   out+=std::string(selection==3?"> ":"  ")+"Leave the festival\n";
-  out+="Left stick up/down: choose | Cross/R1: decide.";
+  out+="Left stick up/down: choose | Cross/R1: decide | Circle: leave.";
   return out;
  }
 };

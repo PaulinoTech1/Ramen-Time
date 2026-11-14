@@ -180,11 +180,11 @@ int main() {
   require(s.totalityWall.sequenceComplete,"the wall is complete before the Market talk");
   s.step(idle(),15);
   s.world.area=AreaId::Market; s.clock.minuteOfDay=12*60; s.step(idle(),15); // Mara is present 08:00-16:00
-  talkTo(s,0.f,-2.f);
+  talkTo(s,0.f,-0.5f); // A10: the ring outside the cook chat disc
   require(contains(s.ambientText,"Mara"),"talking to Mara shows her line");
   require(contains(s.ambientText,"Totality"),"Mara recognizes the mural on the first talk after the wall");
   require(knowsFact(s.npcMemory,MemorySubject::Mara,NpcFact::RecognizedMural),"talking to Mara after the wall records RecognizedMural");
-  talkTo(s,0.f,-2.f);
+  talkTo(s,0.f,-0.5f); // A10: the ring outside the cook chat disc
   require(!contains(s.ambientText,"Totality"),"the mural line fires once; the next talk is Mara's ordinary rotation");
   require(knowsFact(s.npcMemory,MemorySubject::Mara,NpcFact::RecognizedMural),"the fact stays recorded after the line is acknowledged");
  }
@@ -192,7 +192,7 @@ int main() {
  {
   Session s; exploreIn(s,AreaId::Market);
   s.clock.minuteOfDay=12*60; s.step(idle(),15);
-  talkTo(s,0.f,-2.f);
+  talkTo(s,0.f,-0.5f); // A10: the ring outside the cook chat disc
   require(!contains(s.ambientText,"Totality"),"Mara has no mural line before the wall is examined");
   require(!knowsFact(s.npcMemory,MemorySubject::Mara,NpcFact::RecognizedMural),"no mural fact is recorded before the wall is examined");
  }

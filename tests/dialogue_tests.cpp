@@ -14,7 +14,10 @@ ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::after
 int main() {
  using namespace ramen;
  NpcChats chats; DistrictWorld w; w.enter(15); for(auto& p:w.walkers) p={5,2};
- for(unsigned slot=0;slot<4;slot++) { auto in=idle(); chats.route(in,15,w,false,true); in[slot].collect=true; require(chats.route(in,15,w,false,true) && chats.initiator==static_cast<int>(slot) && chats.speaker==3,"each player's Square initiates same shared NPC"); require(chatText(chats).find("TESS:")!=std::string::npos,"new NPC dialogue actually shown"); finish(chats,(slot+1)%4); }
+ // A10: chats open on Confirm through Session routing (or the NPC CHAT
+ // button), never on Dodge/Collect; the per-slot initiation below goes
+ // through open(), the shared primitive both paths use.
+ for(unsigned slot=0;slot<4;slot++) { require(chats.open(3,static_cast<int>(slot)) && chats.initiator==static_cast<int>(slot) && chats.speaker==3,"each player initiates the shared NPC"); require(chatText(chats).find("TESS:")!=std::string::npos,"new NPC dialogue actually shown"); finish(chats,(slot+1)%4); }
  require(chats.heard[3]==15 && chats.talks[3]==4,"heard-player masks and shared counts persist");
  for(int speaker=0;speaker<6;speaker++) for(int line=0;line<3;line++) { require(chats.open(speaker,line%4),"all authored NPC variants accessible"); const auto text=chatText(chats); require(!text.empty() && text.find(kFortunePrediction)==std::string::npos,"repeatable dialogue never repeats or explains prediction"); if(speaker==0 && chats.variant==2) require(text.find(kCatSafetyNotice)!=std::string::npos,"cook discussion repeats exact safety notice"); finish(chats,3); }
  const auto saved=saveChats(chats); NpcChats restored; require(loadChats(saved,restored) && saveChats(restored)==saved && !restored.active(),"chat counters/recognition restore, modal closes");
@@ -27,7 +30,7 @@ int main() {
  for(int t=0;t<30;t++) s.step(in,15); require(saveWorld(s.world)==positions,"shared conversation freezes traversal"); in=idle(); in[1].interact=true; s.step(in,15); require(!s.chats.active(),"P2 can continue P3's conversation"); require(s.openNpcChat(4) && s.chats.speaker==2,"Eli has his own repeatable lines");
  require(saveWinter(s.winter)==romance && saveCat(s.cat)==marketCat && saveNarrative(s.story)==customer && saveMealState(s.meal)==food && saveArenaState(s.arena)==fight,"ambient chats do not steer or mutate prior stories/cat/economy/fight"); s.chats.close();
  s.world.area=AreaId::Market; s.world.walkers[0]={-5,2}; require(s.openNpcChat(1) && s.chats.speaker==5 && chatText(s.chats).find("woman has moved on")!=std::string::npos,"already-met interaction is an empty-place observation, not returning woman"); require(s.fortune.complete() && fortuneText(s.fortune).empty(),"fortune still exactly once after repeatable interaction");
- s.chats.close(); s.world.area=AreaId::Canal; s.world.walkers[3]={3,2}; s.step(idle(),15); in=idle(); in[3].collect=true; s.step(in,15); require(s.chats.active() && s.chats.speaker==4 && s.chats.initiator==3,"P4 can initiate Bram via actual Session route");
+ s.chats.close(); s.world.area=AreaId::Canal; s.world.walkers[3]={3,2}; s.step(idle(),15); in=idle(); in[3].interact=true; s.step(in,15); require(s.chats.active() && s.chats.speaker==4 && s.chats.initiator==3,"P4 can initiate Bram via Confirm in Session routing");
  auto blocked=ready();blocked.world.visited=7;blocked.progress.genoGreeted=true; blocked.beginFortuneRestore(); require(!blocked.openNpcChat(15),"ambient cannot bypass forced fortune");
  // Speech bubbles: every speaker has a distinct visual voice and noise cue.
  for(int speaker=0;speaker<6;speaker++) {

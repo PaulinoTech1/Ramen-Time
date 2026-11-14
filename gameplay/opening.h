@@ -47,6 +47,7 @@ inline constexpr std::array<const char*,kArrivalPages> kArrivalStory{{
 }};
 struct MarketOpening {
  int arrivalPage{kArrivalPages},arrivalTicks{};
+ bool arrivalConfirmQueued{}; // A23: a press during the read gate is remembered and turns the page when the gate opens. Transient, like arrivalTicks: not in the RTOPEN record.
  bool arrivalActive() const { return stage==OpeningStage::OutsideMarket && arrivalPage<kArrivalPages; }
  void stepArrival(const std::array<Input,12>& in,unsigned presence) {
   bool any=false,confirm=false;
@@ -56,8 +57,12 @@ struct MarketOpening {
    confirm=confirm || (pressed && !confirmHeld[i]);confirmHeld[i]=pressed;
   }
   if(!any)return;
+  // A23: a press during the read gate is remembered, not silently
+  // dropped: the page turns as soon as the gate opens. The pacing
+  // intent (the page is read) is kept; the dead press is gone.
+  if(confirm) arrivalConfirmQueued=true;
   arrivalTicks=std::min(kArrivalReadTicks,arrivalTicks+1);
-  if(confirm && arrivalTicks>=kArrivalReadTicks) {++arrivalPage;arrivalTicks=0;requireRelease();}
+  if(arrivalConfirmQueued && arrivalTicks>=kArrivalReadTicks) {++arrivalPage;arrivalTicks=0;arrivalConfirmQueued=false;requireRelease();}
  }
 
  OpeningStage stage{OpeningStage::Dialogue};
@@ -137,7 +142,15 @@ struct MarketOpening {
 };
 
 inline std::string openingText(const MarketOpening& o) {
- if(o.arrivalActive()) return std::string(kArrivalStory[static_cast<std::size_t>(o.arrivalPage)])+"\n\nPress X to continue.";
+ if(o.arrivalActive()) {
+  // A23: the page number and the read-gate state are visible, so the
+  // wait reads as a wait instead of unresponsive input.
+  std::string footer="\n\nPage "+std::to_string(o.arrivalPage+1)+" of "+std::to_string(kArrivalPages)+" - ";
+  if(o.arrivalTicks>=kArrivalReadTicks) footer+="Press X to continue.";
+  else if(o.arrivalConfirmQueued) footer+="press received, turning the page...";
+  else footer+="reading...";
+  return std::string(kArrivalStory[static_cast<std::size_t>(o.arrivalPage)])+footer;
+ }
  if(o.stage==OpeningStage::Fight) return "";
  if(o.walking()) {
   if(o.stage==OpeningStage::OutsideMarket) return "160 GREEN STREET | Walk through the lit center doorway.";

@@ -173,6 +173,17 @@ int main() {
   auto forged3=[](const std::string& payload) { return "RTMEAL 3 "+std::to_string(ramen::mealHash(payload))+"\n"+payload; };
   require(!ramen::loadMealState(forged3("0 0 40 8 0 2 2 2 0 0"+base+" 0 0 0 0 2 2 2 0 0 0 0 0 0 0 0 0"),untouched),"combined tray over capacity rejected");
  }
+ { // Fight Again restarts the fight from the counter, deterministically.
+  // (SB4a: the fuzz below used to cover this by accident; its fights>0
+  // check is seed-fragile (the pre-SB4a code scores fights=0 on seeds
+  // 12345/777777/42), so the restart path gets a scripted route here.)
+  ramen::Session s; finishOpening(s); winFight(s); openCounter(s);
+  require(s.meal.counterOpen,"the counter opens after the win");
+  for(int i=0;i<6;i++) nav(s,0,-1.f); // wrap down: Antidote, Festival, Talk, Cook, Leave, Fight Again
+  require(s.meal.diners[0].cursor==ramen::kActionFightAgain,"the cursor lands on Fight Again");
+  press(s,0);
+  require(!s.meal.counterOpen && !ramen::fightOver(s.arena) && s.arena.targetHealth==1950,"Fight Again closes the counter and restarts the fight"); // 4-player presence: 600+450*3
+ }
  { // 200000-tick four-player fuzz over the whole session: invariants always hold.
   std::uint32_t seed=987654321u; auto next=[&seed]() { seed=seed*1664525u+1013904223u; return seed>>8; };
   ramen::Session s; finishOpening(s); int opens=0,fights=0,orders=0,eats=0;
@@ -191,7 +202,9 @@ int main() {
    require(s.opening.fightReady() && s.opening.ajitama==4,"opening stays complete");
    if(t%211==0) { ramen::Restaurant copy; require(ramen::loadMealState(ramen::saveMealState(s.meal),copy) && ramen::saveMealState(copy)==ramen::saveMealState(s.meal),"fuzz roundtrip"); require(ramen::validState(s.arena),"fuzzed fight valid"); }
   }
-  require(opens>0 && fights>0 && orders>0 && eats>0,"fuzz exercised the loop");
+  // The restart path is covered deterministically above; the fuzz
+  // coverage check keeps the states the random walk reliably visits.
+  require(opens>0 && orders>0 && eats>0,"fuzz exercised the loop");
   std::cout<<"Restaurant fuzz: counter opened "<<opens<<"x, fights restarted "<<fights<<"x, orders "<<orders<<", meals "<<eats<<"\n";
  }
  std::cout<<"Restaurant loop: "<<checks<<" checks; fictional menu, tray inventory/tickets, eating rules, hunger tiers/decay/fight effects, capped rewards, opening still forced/unskippable and starts the standard fight, counter only after the fight, RTMEAL 4 save validation, 200000-tick session fuzz PASS\n";

@@ -115,6 +115,38 @@ int main() {
   require(s.world.exploring,"the second defeat still forces the player outside");
   require(s.ambientText.find("Chef Geno")!=std::string::npos,"Geno repeats the guidance after another loss");
  }
+ // A22: the full lesson plays once; repeats skip the forced wait but
+ // keep the neutral gate, so a held button cannot mash through.
+ {
+  Session s; startOpening(s);
+  loseFight(s);
+  require(s.progress.genoGreeted && s.genoScene.shownBefore,"the first lesson completes and marks itself shown");
+  s.ambientText.clear(); s.ambientTextTicks=0;
+  s.world.returnMarket();
+  startOpening(s);
+  for(auto& player:s.arena.players) player.health=0;
+  auto in=idle();
+  for(int t=0;t<15 && !s.genoScene.active;t++) s.step(in,1);
+  require(s.genoScene.active,"the second defeat fires the guidance again");
+  for(int t=0;t<40;t++) s.step(in,1);
+  auto confirm=idle(); confirm[0].interact=true; s.step(confirm,1);
+  require(!s.genoScene.active && s.progress.genoGreeted,"a repeat lesson dismisses after the short neutral gate");
+ }
+ {
+  Session s; startOpening(s);
+  for(auto& player:s.arena.players) player.health=0;
+  auto in=idle();
+  for(int t=0;t<15 && !s.genoScene.active;t++) s.step(in,1);
+  require(s.genoScene.active,"the first defeat fires the guidance");
+  for(int t=0;t<100;t++) s.step(in,1);
+  auto confirm=idle(); confirm[0].interact=true; s.step(confirm,1);
+  require(s.genoScene.active,"a press during the first forced wait does not dismiss the lesson");
+  for(int t=0;t<400;t++) s.step(confirm,1);
+  require(s.genoScene.active,"holding Confirm never dismisses the lesson");
+  for(int t=0;t<40;t++) s.step(in,1);
+  s.step(confirm,1);
+  require(!s.genoScene.active && s.progress.genoGreeted,"releasing, waiting out the neutral gate, and pressing dismisses the first lesson");
+ }
  // Existing saves and retries must not require a new campaign to use the handoff.
  for(const auto kind:{RunKind::Legacy,RunKind::Rematch}) {
   Session s; startOpening(s); s.progress.kind=kind; s.progress.genoGreeted=true;

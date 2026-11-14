@@ -178,5 +178,35 @@ int main() {
   s.step(idle(15),15); s.step(withConfirm(0,15),15); // Back to the festival
   require(s.festival.stage==FestivalStage::Hub && !s.festival.hasPending,"T: back to the Hub, pending cleared");
  }
+ // --- A16: Dodge closes the festival from every stage (edge-triggered) ---
+ {
+  FestivalModal f; f.begin(FestivalStage::Hub);
+  auto held=idle(15); held[0].dodge=true;
+  require(f.step(held,15)==FestivalOutcome::Open && f.open(),"a dodge held across the open does not close the festival");
+  require(f.step(idle(15),15)==FestivalOutcome::Open,"releasing dodge keeps the festival open");
+  require(f.step(held,15)==FestivalOutcome::Closed && !f.open(),"a fresh dodge edge closes the festival from the Hub");
+  FestivalModal h; h.begin(FestivalStage::Hub);
+  require(has(h.text(),"Circle: leave"),"the Hub footer names the dodge close");
+  for(const auto stage:{FestivalStage::Tasting,FestivalStage::Chicken,FestivalStage::Competition,FestivalStage::CompetitionResult}) {
+   FestivalModal g; g.begin(stage);
+   require(has(g.text(),"Circle: leave"),"every festival stage names the dodge close");
+   auto d=idle(15); d[0].dodge=true;
+   require(g.step(idle(15),15)==FestivalOutcome::Open,"release tick before the dodge");
+   require(g.step(d,15)==FestivalOutcome::Closed && !g.open(),"dodge closes the festival stage");
+  }
+  FestivalModal m; m.begin(FestivalStage::Hub);
+  auto ghost=idle(15); ghost[0].connected=false; ghost[0].dodge=true;
+  require(m.step(ghost,15)==FestivalOutcome::Open && m.open(),"a disconnected player's dodge does not close the festival");
+  auto absent=idle(1); absent[1].connected=true; absent[1].dodge=true;
+  require(m.step(absent,1)==FestivalOutcome::Open && m.open(),"an absent player's dodge does not close the festival");
+  FestivalModal l; l.begin(FestivalStage::Hub); l.selection=3;
+  require(l.step(idle(15),15)==FestivalOutcome::Open,"release tick before the Leave confirm");
+  require(l.step(withConfirm(0,15),15)==FestivalOutcome::Closed && !l.open(),"the Hub Leave action still closes the festival");
+  Session s=ready();
+  s.festival.begin(FestivalStage::Hub); s.meal.counterOpen=true;
+  s.step(idle(15),15);
+  auto dodge=idle(15); dodge[0].dodge=true; s.step(dodge,15);
+  require(!s.festival.open() && s.meal.counterOpen,"dodge through the real step closes the festival and leaves the counter open underneath");
+ }
  std::cout<<"festival checks="<<checks<<" PASS\n"; return 0;
 }

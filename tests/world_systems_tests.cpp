@@ -300,10 +300,11 @@ int main() {
  // --- NPC chats: every slot initiates, heard masks cover twelve bits ---
  {
   NpcChats chats; DistrictWorld w; w.enter(4095); for(auto& p:w.walkers) p={5,2};
+  // A10: chats open on Confirm through Session routing (or the NPC CHAT
+  // button), never on Dodge/Collect; per-slot initiation goes through
+  // open(), the shared primitive both paths use.
   for(unsigned slot=0;slot<12;slot++) {
-   auto in=idle(); chats.route(in,4095,w,false,true);
-   in[slot].collect=true;
-   require(chats.route(in,4095,w,false,true) && chats.initiator==static_cast<int>(slot) && chats.speaker==3,"each slot initiates the shared NPC");
+   require(chats.open(3,static_cast<int>(slot)) && chats.initiator==static_cast<int>(slot) && chats.speaker==3,"each slot initiates the shared NPC");
    require(has(chatText(chats),"started by P"+std::to_string(slot+1)),"the dialogue names the initiating player");
    finishChat(chats,(slot+1)%12,4095);
   }

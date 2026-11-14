@@ -599,6 +599,87 @@ struct Session {
   }
   return out;
  }
+ // Feel Alive A10: the chat branch of the interact routing loop,
+ // shared by the loop, the chat prompt, and the NPC prompt
+ // suppression, so all three agree on which press opens a chat.
+ // chatBranchId: the chat speaker id the routing branch would open
+ // for this player (a nearby spot, the fortune-read gate for the
+ // panel, the gate guard), or -1. The routing loop calls this after
+ // every higher branch has had its chance, so it needs no priority
+ // check of its own.
+ int chatBranchId(unsigned i) const {
+  if(i>=12 || chats.active() || world.nearGate(i)) return -1;
+  const int id=chats.nearby(world,i,winter.progress.stage>0);
+  if(id<0 || (id==5 && !fortune.complete())) return -1;
+  return id;
+ }
+ // interactClaimedAboveChats: true when an interact branch routed
+ // above the chat branch would claim this player's press. Mirrors
+ // the routing loop guards exactly, in loop order: every boss
+ // trigger (its start always succeeds once the guard holds, since
+ // no fight is active here and defeat is the guard), the
+ // Technocopia doors (same), the Union Station examine, the
+ // Convergence and Susano branches (including their host-confirm
+ // inner conditions), the Golden rematch, the fixed landmarks (all
+ // unconditional once their guards hold), and the easter eggs. When
+ // a new branch is added above the chat branch, it must be added
+ // here too, or the chat prompt will lie about the press.
+ bool interactClaimedAboveChats(unsigned i) const {
+  if(i>=12) return true;
+  const auto defeated=[this](BossId id) { return bossProgress.bosses[static_cast<std::size_t>(id)].defeated; };
+  const auto area=world.area;
+  if(area==AreaId::Canal && world.nearPressureHouse(i) && !defeated(BossId::KettleWarden)) return true;
+  if(area==AreaId::PortlandStreet && world.nearLedgerOffice(i) && !defeated(BossId::CensusHen)) return true;
+  if(area==AreaId::PortlandStreet && world.nearRailPlatform(i) && !defeated(BossId::RailConductor)) return true;
+  if(area==AreaId::QuinsigamondLake && world.nearLakeShallows(i) && !defeated(BossId::BrineMatriarch)) return true;
+  if(area==AreaId::WorcesterCommon && world.nearGeometryHall(i) && !defeated(BossId::ChalkComb)) return true;
+  if(area==AreaId::NorwichStreet && world.nearMachineShop(i) && !defeated(BossId::LatticeBantam)) return true;
+  if(area==AreaId::WorcesterCommon && world.nearElmPark(i) && !defeated(BossId::BlizzardBroody)) return true;
+  if(area==AreaId::QuinsigamondLake && world.nearOrchard(i) && !defeated(BossId::OrchardHen)) return true;
+  if(area==AreaId::SouthbridgeStreet && world.nearChimneyworks(i) && !defeated(BossId::ChimneyRooster)) return true;
+  if(area==AreaId::WorcesterCommon && world.nearBellTower(i) && !defeated(BossId::Bellringer)) return true;
+  if(area==AreaId::KelleySquare && world.nearLibraryStacks(i) && !defeated(BossId::ArchivistChick)) return true;
+  if(area==AreaId::Market && world.nearTradingFloor(i) && !defeated(BossId::BrothBroker)) return true;
+  if(area==AreaId::PortlandStreet && world.nearLanternHouse(i) && !defeated(BossId::LanternFowl)) return true;
+  if(area==AreaId::PortlandStreet && world.nearTechnocopiaEntrance(i)) return true;
+  if(area==AreaId::TechnocopiaLobby && world.nearTechnocopiaExit(i)) return true;
+  if(world.inTechnocopia() && world.nearTechnocopiaElevator(i)) return true;
+  if(area==AreaId::PortlandStreet && world.nearUnionStation(i) && !world.nearGate(i)) return true;
+  if(area==AreaId::WorcesterCommon && world.nearGlassGarden(i) && !defeated(BossId::Glassbeak)) return true;
+  if(area==AreaId::KelleySquare && world.nearPorkHouse(i) && !defeated(BossId::ChashuEmperor)) return true;
+  if(area==AreaId::Canal && world.nearBrothLab(i) && !defeated(BossId::TonkotsuTitan)) return true;
+  if(area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && !defeated(BossId::TruffleTyrant)) return true;
+  if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceAvailable(bossProgress,domain) && !convergence.complete && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)))) return true;
+  if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated && (!susanoChoice.active || hostConfirms(static_cast<int>(i)))) return true;
+  if(area==AreaId::Market && world.nearGoldenRematch(i) && goldenRematchAvailable(bossProgress)) return true;
+  if(area==AreaId::Market && world.nearGreenHillPark(i) && !world.nearGate(i)) return true;
+  if(area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) return true;
+  if(area==AreaId::WorcesterCommon && worcesterCommon.nearCommon(world.walkers,i) && !world.nearGate(i)) return true;
+  if(area==AreaId::WorcesterCommon && world.nearMechanicsHall(i) && !world.nearGate(i)) return true;
+  if(area==AreaId::WorcesterCommon && world.nearBancroftTower(i) && !world.nearGate(i)) return true;
+  if(area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && !world.nearGate(i)) return true;
+  if(area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i) && !world.nearGate(i)) return true;
+  if(area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i)) return true;
+  if(area==AreaId::Canal && world.nearBlackstoneCanal(i) && !world.nearGate(i)) return true;
+  if(area==AreaId::NorwichStreet && world.nearAntiquarianSociety(i) && !world.nearGate(i)) return true;
+  if(easterEggs.nearestEgg(world.walkers[i].x,world.walkers[i].z,area)>=0) return true;
+  return false;
+ }
+ // chatWinsForPlayer: the chat branch would win this player's Confirm
+ // press (a speaker is near and no higher branch claims the press).
+ bool chatWinsForPlayer(unsigned i) const { return chatBranchId(i)>=0 && !interactClaimedAboveChats(i); }
+ // One prompt line per present player whose Confirm press would open
+ // a chat, naming the speaker.
+ std::string chatPromptLines(unsigned presence) const {
+  std::string out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   const int id=chatBranchId(i);
+   if(id<0 || interactClaimedAboveChats(i)) continue;
+   if(!out.empty()) out+="\n";
+   out+=playerLabel(i)+": Press Confirm to chat with "+std::string(kChatNames[static_cast<std::size_t>(id)])+".";
+  }
+  return out;
+ }
  // Feel Alive A14: one prompt line per present player standing near a
  // present roster NPC or Southbridge local, for the top of the guide.
  // Mirrors the interact routing guards exactly (nearestNpc + !nearGate),
@@ -606,9 +687,13 @@ struct Session {
  // display names match the routing branch (name + optional title).
  // Landmark overlaps resolve to the landmark in routing (the design
  // keeps NPCs clear of landmark triggers); the prompt is advisory.
+ // A10: no NPC prompt when the chat branch would win the press (the
+ // cook chat spot sits 0.4 from Mara, inside her talk radius, so the
+ // chat wins there during her hours and the NPC prompt would lie).
  std::string npcPromptLines(unsigned presence) const {
   std::string out;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   if(chatWinsForPlayer(i)) continue;
    std::string name;
    if(world.area==AreaId::SouthbridgeStreet) {
     const auto nearSb=southbridgeNpcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
@@ -704,6 +789,15 @@ struct Session {
   // are Confirm actions; bosses route first, so bosses read first).
   const auto talk=npcPromptLines(presence);
   if(!talk.empty()) { if(!head.empty()) head+="\n"; head+=talk; }
+  // Feel Alive A10: chat discovery rides with the talk prompts. The
+  // Nearby profile lines name who is standing near (a presence fact,
+  // shown even where a fight or landmark would win the press); the
+  // chat prompt lines name only the presses the chat branch would
+  // actually win. Chats route after landmarks and before NPC talk.
+  const auto nearby=nearbyProfiles(chats,world,presence&4095u,winter.progress.stage>0,fortune.complete());
+  if(!nearby.empty()) { if(!head.empty()) head+="\n"; head+=nearby.substr(0,nearby.size()-1); }
+  const auto chatsPrompt=chatPromptLines(presence);
+  if(!chatsPrompt.empty()) { if(!head.empty()) head+="\n"; head+=chatsPrompt; }
   const auto gates=gatePromptLines(presence);
   if(!gates.empty()) { if(!head.empty()) head+="\n"; head+=gates; }
   // Day 3 G9/G10: the first-time hints sit after the action prompts, so
@@ -2315,7 +2409,8 @@ struct Session {
   if(world.exploring) {
    if(!progress.openingVictory && progress.result==RunResult::Defeat && !progress.genoGreeted) { openingDefeatGuidance();return; }
    if(chats.active()) { chats.step(in,presence); if(!chats.active()) world.requireRelease(); return; }
-   if(!winter.modalActive() && chats.route(in,presence,world,winter.progress.stage>0,fortune.complete())) { applyChatMemory(); world.requireRelease(); return; }
+   // A10: no Dodge/Collect chat hijack here anymore; chats open on
+   // Confirm in the interact routing loop below.
    if(world.area==AreaId::Canal) {
     winter.arrive(world.visits[1]); const bool wasWinter=winter.modalActive();
     winter.step(in,presence,world); // covered by CPU Simulation; preserve original counter-only NPC metric scope
@@ -2889,6 +2984,19 @@ struct Session {
       ambientText=easterEggs.text(presence); ambientTextTicks=240;
       world.requireRelease(); return;
      }
+    }
+    // Feel Alive A10: chats open on Confirm here, after every fight,
+    // door, landmark, and plaque branch and before NPC talk. The chat
+    // discs are small (1.2, the couple 1.5) and the NPC talk radius is
+    // 2.0, so routing chats first preserves both: the chat wins inside
+    // its disc, the NPC wins in the ring around it. (Mara stands 0.4
+    // from the cook spot; routing NPCs first would make the cook chat
+    // unreachable by controller during her hours.) The gate guard
+    // matches the NPC branches: a player standing at a gate travels.
+    // Dodge and Collect never open a chat anymore (the old hijack).
+    {
+     const int chatId=chatBranchId(i);
+     if(chatId>=0 && chats.open(chatId,static_cast<int>(i))) { applyChatMemory(); world.requireRelease(); return; }
     }
     // Southbridge Street locals (Historical Worcester M6): Square near
     // a present local talks to them. Landmarks are checked first, so a
