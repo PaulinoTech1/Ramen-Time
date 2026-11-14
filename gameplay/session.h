@@ -45,6 +45,7 @@
 #include "broth_walkers.h"
 #include "worcester_npcs.h"
 #include "pedestrians.h"
+#include "walkup_speakers.h"
 #include "npc_memory.h"
 #include "technocopia.h"
 #include "boss_progress.h"
@@ -709,6 +710,57 @@ struct Session {
   }
   return out;
  }
+ // Feel Alive A11: the walk-up branch of the interact routing loop,
+ // shared by the loop and the walk-up prompt, so both agree on which
+ // press talks to a speaker. walkupBranchIndex: the speaker index the
+ // routing branch would open for this player (a nearby speaker, the
+ // gate guard), or -1. The routing loop calls this after every higher
+ // branch has had its chance, so it needs no priority check of its
+ // own; the prompt pairs it with interactClaimedAboveWalkups.
+ int walkupBranchIndex(unsigned i) const {
+  if(i>=12 || chats.active() || world.nearGate(i)) return -1;
+  return nearestWalkupSpeaker(world.area,world.walkers[i].x,world.walkers[i].z);
+ }
+ // interactClaimedAboveWalkups: true when an interact branch routed
+ // above the walk-up branch would claim this player's press. Mirrors
+ // the routing loop guards exactly, in loop order: everything above
+ // the chats (interactClaimedAboveChats), the chat branch itself (a
+ // nearby chat spot always opens: chats.open fails only while a chat
+ // is active, and the loop returns before the branches then), the
+ // Southbridge locals, the Broth Walkers (no gate guard in routing,
+ // none here), and roster talk. When a new branch is added above the
+ // walk-up branch, it must be added here too, or the walk-up prompt
+ // will lie about the press. Roster talk routes before walk-ups, so
+ // a roster prompt and a walk-up prompt can never both show for one
+ // player: npcPromptLines needs no walk-up suppression.
+ bool interactClaimedAboveWalkups(unsigned i) const {
+  if(i>=12) return true;
+  if(interactClaimedAboveChats(i)) return true;
+  if(chatBranchId(i)>=0) return true;
+  if(world.area==AreaId::SouthbridgeStreet) {
+   const auto nearSb=southbridgeNpcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
+   if(nearSb!=SouthbridgeNpcId::Count && !world.nearGate(i)) return true;
+  }
+  if(brothWalkers.nearWalker(world.walkers,i)) return true;
+  if(npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z)!=NpcId::Count && !world.nearGate(i)) return true;
+  return false;
+ }
+ // walkupWinsForPlayer: the walk-up branch would win this player's
+ // Confirm press (a speaker is near and no higher branch claims it).
+ bool walkupWinsForPlayer(unsigned i) const { return walkupBranchIndex(i)>=0 && !interactClaimedAboveWalkups(i); }
+ // One prompt line per present player whose Confirm press would talk
+ // to a walk-up speaker, naming the speaker. Same per-player prefix
+ // style as npcPromptLines; the line rotates nothing, the talk does.
+ std::string walkupPromptLines(unsigned presence) const {
+  std::string out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   const int speaker=walkupBranchIndex(i);
+   if(speaker<0 || interactClaimedAboveWalkups(i)) continue;
+   if(!out.empty()) out+="\n";
+   out+=playerLabel(i)+": Press Confirm to talk to "+std::string(walkupName(speaker))+".";
+  }
+  return out;
+ }
  // Day 3 G9/G10: the first-time teaching lines for the top of the guide.
  // Each shows until its condition clears this session, then never again
  // this session: the scooter line until a player first mounts, the map
@@ -798,6 +850,11 @@ struct Session {
   if(!nearby.empty()) { if(!head.empty()) head+="\n"; head+=nearby.substr(0,nearby.size()-1); }
   const auto chatsPrompt=chatPromptLines(presence);
   if(!chatsPrompt.empty()) { if(!head.empty()) head+="\n"; head+=chatsPrompt; }
+  // Feel Alive A11: walk-up talk prompts ride with the chat prompts
+  // (both are Confirm actions; walk-ups route after roster talk, so
+  // they read after the NPC and chat lines, before the gates).
+  const auto walkupsPrompt=walkupPromptLines(presence);
+  if(!walkupsPrompt.empty()) { if(!head.empty()) head+="\n"; head+=walkupsPrompt; }
   const auto gates=gatePromptLines(presence);
   if(!gates.empty()) { if(!head.empty()) head+="\n"; head+=gates; }
   // Day 3 G9/G10: the first-time hints sit after the action prompts, so
@@ -943,6 +1000,10 @@ struct Session {
  // Steps with exploration; one shared event for the whole party.
  BrothWalkers brothWalkers{};
  NpcRoster npcs{};
+ // Walk-up speakers (Feel Alive A11): transient line rotation only,
+ // never saved; see gameplay/walkup_speakers.h. No schedule, no
+ // memory, no save record.
+ WalkupState walkups{};
  // City-life pedestrians (visual ambience only): transient crowd rebuilt
  // from (area, day), never saved; see gameplay/pedestrians.h.
  PedestrianCrowd pedestrians{};
@@ -3057,6 +3118,22 @@ struct Session {
      const auto& def=npcDef(near); std::string displayName=def.name; if(def.title!=nullptr && *def.title) { displayName+=" ("; displayName+=def.title; displayName+=")"; }
      if(line.line!=nullptr) { ambientText=displayName+": "+line.line; ambientTextTicks=240; acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
      ambientText=displayName+": "+npcs.talk(near); ambientTextTicks=240;
+     world.requireRelease(); return;
+    }
+    // Feel Alive A11: walk-up speakers. Square near a speaker talks
+    // to them: one rotating line per press, "Name: line", 240 ticks,
+    // the same transient banner roster talk uses. The branch sits
+    // after roster talk (significant NPCs win ties in lens overlaps)
+    // and before the Stuggle Brother (the speaker is the more
+    // specific interaction for this player's press). No memory, no
+    // save record: the rotation is transient and a Continue restarts
+    // it at the first line. The shared walkupWinsForPlayer predicate
+    // is the prompt's derivation too, so the prompt and the press
+    // agree by construction; in the loop the higher-branch check is
+    // implied by fall-through and kept for that shared derivation.
+    if(walkupWinsForPlayer(i)) {
+     const int speaker=walkupBranchIndex(i);
+     ambientText=std::string(walkupName(speaker))+": "+walkups.talk(speaker); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {

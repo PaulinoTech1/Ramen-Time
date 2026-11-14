@@ -123,8 +123,8 @@ inline constexpr std::array<AreaSpeakerMore,17> kAreaSpeakersMore{{
    "Every doorway on Norwich has a purpose, even the ones that stay shut all week."},3},
  // Market: the yellow awning and trim, the multi-story brick food hall
  // with lofts above, the Green Street sidewalk with planters and bollards.
- // Tess is a sidewalk walk-up, not a stallholder in the roster.
- {AreaId::Market,"Tess","Flower vendor at a sidewalk stall.",
+ // Vera is a sidewalk walk-up, not a stallholder in the roster.
+ {AreaId::Market,"Vera","Flower vendor at a sidewalk stall.",
   {"My stall is outside the yellow awning, not inside it. The planters do the decorating, I do the selling.",
    "The market hall has lofts above it. I have never been up there, but the windows glow at night.",
    "The yellow bollards mark the edge of the sidewalk. Everybody respects them, mostly."},3},

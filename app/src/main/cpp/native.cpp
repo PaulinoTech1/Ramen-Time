@@ -41,6 +41,7 @@
 #include "gameplay/vistas.h"
 #include "gameplay/polish_kit.h"
 #include "gameplay/pedestrians.h"
+#include "gameplay/walkup_speakers.h"
 #include "gameplay/pause_menu.h"
 #include "gameplay/telegraph_ring.h"
 #include "gl_stats.h"
@@ -416,17 +417,33 @@ void drawDistrict(unsigned presence) {
   const auto& world = session.world;
   const auto look = ramen::districtLook(world.area);
   const float wet = static_cast<float>(session.localWeather().wetness) / 1000.f;
+  const int npcTicks = session.clock.minuteOfDay * 60 + session.clock.tickInMinute;
+  // Feel Alive A11: walk-up speakers draw in both branches (outdoors
+  // and Technocopia interiors), one articulated model per speaker in
+  // the current area, at the spot-table position with its look.
+  const auto drawWalkups = [&]() {
+    for (int s = 0; s < ramen::kWalkupSpeakerCount; s++) {
+      const auto& spot = ramen::kWalkupSpots[static_cast<std::size_t>(s)];
+      if (spot.area != world.area) continue;
+      drawModel(ramen::buildNpcModel(spot.x, spot.z, ramen::walkupLook(s), npcTicks));
+    }
+  };
   const bool technocopia = world.area == ramen::AreaId::TechnocopiaLobby ||
                            world.area == ramen::AreaId::TechnocopiaResearch;
   if (technocopia) {
-    // w14: interiors draw ONLY the cached Technocopia model.
-    // The district floor boxes, the canal trace, the Kelley marker, the
-    // Copper Spoon table, the details loop, the LOD boxes, and both gate
+    // w14: interiors draw ONLY the cached Technocopia model, plus the
+    // walk-up speakers (A11, per-frame, like outdoors). The district
+    // floor boxes, the canal trace, the Kelley marker, the Copper
+    // Spoon table, the details loop, the LOD boxes, and both gate
     // blocks are all skipped indoors. This is safe only because the
     // lobby / floor-6 shells provide their own floor
     // (technocopiaDetail::addInteriorShell: cementitious floor box).
     // drawRain already returns early indoors, so no rain change.
+    // Players, roster NPCs, and pedestrians are still not drawn
+    // indoors (a pre-existing gap, not Batch C scope); the speakers
+    // draw so the wired dialogue has visible speakers.
     drawAreaScene();
+    drawWalkups();
   } else {
     // Seamless neighbours (Stream 2): the current area plus each loaded
     // adjacent area, tiled edge-to-edge at areaNeighborOffset so the
@@ -628,7 +645,6 @@ void drawDistrict(unsigned presence) {
     // spherical head, legs, arms, apron or scarf or tie, headwear, and
     // a back item. Body colours are the old kResident / kLocal tints,
     // now carried in the look table.
-    const int npcTicks = session.clock.minuteOfDay * 60 + session.clock.tickInMinute;
     for (int i = 0; i < ramen::kNpcCount; i++) if (session.npcs.present(static_cast<ramen::NpcId>(i))) {
       const auto& def = ramen::npcDef(static_cast<ramen::NpcId>(i));
       if (static_cast<ramen::NpcId>(i) == ramen::NpcId::EstablishedCouple) {
@@ -640,6 +656,9 @@ void drawDistrict(unsigned presence) {
       const auto& def = ramen::southbridgeNpcDef(static_cast<ramen::SouthbridgeNpcId>(i));
       drawModel(ramen::buildNpcModel(def.x, def.z, ramen::southbridgeNpcLook(static_cast<ramen::SouthbridgeNpcId>(i)), npcTicks));
     }
+    // Feel Alive A11: walk-up speakers, always present (no schedule),
+    // drawn from the same spot table the routing branch talks to.
+    drawWalkups();
     // Market NPCs (PR #3): the Market regular as a person, not boxes,
     // plus the cook and the fortune panel. The old npcX box actors are
     // gone; the residents above cover the roster NPCs.

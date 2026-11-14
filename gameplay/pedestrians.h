@@ -19,10 +19,10 @@
 //   unit wide corridor kept clear at all times. Pedestrians walk only
 //   in the two sidewalk bands, north z in [-2.8, -2.0] and south z in
 //   [2.0, 2.8], and never cross between bands. They stay out of every
-//   radius-2 trigger and roster NPC talk spot (distance at least 2.0),
-//   out of the central circle (radius 1.5, Turtle Boy), at least 1.3
-//   from every gate centre (gate radius 1 plus 0.3), and out of the
-//   Market counter zone (z < -2.9). Every position a pedestrian ever
+//   radius-2 trigger, roster NPC talk spot, and walk-up speaker spot
+//   (distance at least 2.0), out of the central circle (radius 1.5,
+//   Turtle Boy), at least 1.3 from every gate centre (gate radius 1
+//   plus 0.3), and out of the Market counter zone (z < -2.9). Every position a pedestrian ever
 //   occupies passes pedestrianClear; every step candidate is checked
 //   before it is taken, so the invariant holds for any number of ticks.
 // - Cap: kMaxPedestriansPerArea = 4 per outdoor area, 0 in the
@@ -49,6 +49,7 @@
 #include <cmath>
 #include <cstdint>
 #include "mesh.h"
+#include "walkup_speakers.h"
 #include "worcester_npcs.h"
 namespace ramen {
 // Cap: at most 4 pedestrians in any one outdoor area, 0 indoors.
@@ -63,6 +64,9 @@ inline int pedestrianCountForArea(AreaId area) {
 // talk spot (radius 2), per area. Coordinates are copied from
 // gameplay/world.h trigger constants and gameplay/worcester_npcs.h
 // kNpcDefs. A pedestrian must stay at least 2.0 from each of these.
+// Walk-up speaker spots (gameplay/walkup_speakers.h) are talk spots
+// too, so pedestrianClear checks them from the live spot table rather
+// than a second copied list: the two tables cannot drift apart.
 struct PedestrianKeepOut { AreaId area; float x; float z; };
 inline constexpr std::array<PedestrianKeepOut,38> kPedestrianKeepOuts{{
  {AreaId::Market,-5.f,-2.f}, {AreaId::Market,5.f,3.f}, {AreaId::Market,2.f,0.f},
@@ -96,6 +100,14 @@ inline bool pedestrianClear(AreaId area,float x,float z) {
   if(k.area!=area) continue;
   const float dx=x-k.x,dz=z-k.z;
   if(dx*dx+dz*dz<4.f) return false; // radius-2 trigger or talk spot
+ }
+ // Feel Alive A11: walk-up speakers are talk spots (radius 2), so a
+ // pedestrian never walks through a speaker. Read from the live spot
+ // table, the same positions the renderer draws and routing talks to.
+ for(const auto& spot:kWalkupSpots) {
+  if(spot.area!=area) continue;
+  const float dx=x-spot.x,dz=z-spot.z;
+  if(dx*dx+dz*dz<4.f) return false; // walk-up speaker talk spot
  }
  const auto& def=kAreas[static_cast<std::size_t>(area)];
  auto gateClear=[&](float gx,float gz) {
