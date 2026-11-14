@@ -80,11 +80,12 @@ struct WorcesterCommon {
   if(!active) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
+  const std::string second=companionLabel(presence,activePlayer);
   switch(step) {
    case 0: return p+": \"Older than the city around it. This green was set aside in 1669.\"\nThe Common was established in 1669 as a common open space. Twenty acres then; 4.4 acres remain today, the city's oldest publicly accessible green space.";
    case 1: return p+": \"A brass star in the sidewalk. July 14, 1776.\"\nOn July 14, 1776, Isaiah Thomas read the Declaration of Independence here, the first public reading in New England. The brass star fixed on the sidewalk in front of City Hall marks the spot.";
    case 2:
-    if(multiplayer) return p+": \"City Hall, cornerstone 1896. The meeting house stood here first.\"\nPLAYER 2: \"1719, and the first town meeting in 1722. The Common was the town before the town had streets.\"";
+    if(multiplayer) return p+": \"City Hall, cornerstone 1896. The meeting house stood here first.\"\n"+second+": \"1719, and the first town meeting in 1722. The Common was the town before the town had streets.\"";
     return p+": \"City Hall, cornerstone 1896. The meeting house stood here first.\"\nCity Hall stands on the western end of the Common, on the site of the meeting house built in 1719, where the first town meeting was held in 1722.";
    case 3: return p+": \"The Oval. 12,000 square feet of ice where the reflecting pool used to be.\"\nThe reflecting pool that stretched along the park's northern boundary was removed and replaced by the Worcester Common Oval. Residents laced up their skates there for the first time on November 30, 2012.";
    default: return p+": \"Three war memorials on four acres. The most per acre of any Worcester park.\"\nThe Common holds the Soldiers' Memorial, the World War II Memorial, and the Southeast Asia War Memorial, and the Southwest Asia War Memorial designated in 1993 is the official State monument for the veterans of that war.\nCOMPANION: \"Same green next time. It has been here since 1669.\"";

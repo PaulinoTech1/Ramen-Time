@@ -31,6 +31,17 @@ inline std::string playerLabel(unsigned slot) {
  if(slot>=12) return "";
  return std::string("P")+std::to_string(slot+1)+" ("+kPlayerIdentities[slot].name+")";
 }
+// Companion speaker label for two-voice ambient dialogue (Feel Alive
+// A29): the lowest-index present player other than the initiator, as
+// "PLAYER N", matching the initiator's "PLAYER N" label in the same
+// line. "" when the initiator is alone, so the companion line never
+// speaks solo. The dialogue files used to hardcode PLAYER 2, which
+// names the wrong player whenever the second present player is not
+// slot 1 (e.g. P1 + P5 present: the companion is P5, not P2).
+inline std::string companionLabel(unsigned presence,int initiator) {
+ for(unsigned i=0;i<12;i++) if(static_cast<int>(i)!=initiator && (presence&(1u<<i))!=0) return "PLAYER "+std::to_string(i+1);
+ return "";
+}
 inline bool validPlayerIdentities() {
  for(unsigned i=0;i<12;i++) {
   const auto& p=kPlayerIdentities[i];

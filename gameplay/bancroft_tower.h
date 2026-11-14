@@ -96,11 +96,12 @@ struct BancroftTower {
   if(!active) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
+  const std::string second=companionLabel(presence,activePlayer);
   switch(step) {
    case 0: return p+": \"Built in 1900, to honor the memory of George Bancroft.\"\nThe plaque on Bancroft Tower reads: THIS TOWER WAS BUILT IN 1900 TO HONOR THE MEMORY OF GEORGE BANCROFT, 1800-1891, BORN AT THE FOOT OF THIS HILL. Bancroft was a Worcester native, a historian and statesman, and the tower stands on the hill above the Salisbury Street spot where he was born.";
    case 1: return p+": \"Stephen Salisbury III built it. Earle and Fisher designed it. Fifteen thousand dollars.\"\nStephen Salisbury III, a Worcester benefactor, built the tower as a memorial to Bancroft, who had been a childhood friend of Salisbury's father. Worcester architects Stephen C. Earle and Clellan W. Fisher designed it, and it cost about $15,000 to build.";
    case 2:
-    if(multiplayer) return p+": \"Fifty-six feet of granite and natural stone. A miniature castle.\"\nPLAYER 2: \"Boulders, cobblestones, rock-faced granite. It looks like it wandered out of a storybook.\"";
+    if(multiplayer) return p+": \"Fifty-six feet of granite and natural stone. A miniature castle.\"\n"+second+": \"Boulders, cobblestones, rock-faced granite. It looks like it wandered out of a storybook.\"";
     return p+": \"Fifty-six feet of granite and natural stone. A miniature castle.\"\nBancroft Tower stands 56 feet high, built of boulders, cobblestones, and rock-faced granite, trimmed with stone. It looks like a miniature feudal castle, a stone folly raised as a monument and nothing else.";
    case 3: return p+": \"Salisbury Park, atop Prospect Hill. One of three towers, the only one left.\"\nThe tower stands in Salisbury Park atop Prospect Hill, on the northwest end of the city, with some of the best views in Worcester. It was one of three stone observation towers built in the city's parks in the late 19th century, and it is the only one remaining.";
    default: return p+": \"Worcester Art Museum, then the Parks Department in 1912. National Register, 1980.\"\nWhen Salisbury died the tower was bequeathed to the Worcester Art Museum, which deeded it to the Parks Department in 1912. It was listed on the National Register of Historic Places on March 5, 1980. Bancroft himself left a larger legacy: he was Secretary of the Navy and founded the U.S. Naval Academy at Annapolis.\nCOMPANION: \"Same tower next time. It has stood here since 1900.\"";

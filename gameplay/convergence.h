@@ -16,6 +16,7 @@
 #pragma once
 #include "boss_progress.h"
 #include "campaign.h"
+#include "players.h"
 namespace ramen {
 struct Convergence {
  // The convergence circle: east side of Worcester Common, north of the
@@ -81,7 +82,8 @@ struct Convergence {
   if(!active) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~(1u<<static_cast<unsigned>(activePlayer)))!=0;
-  if(step==3 && multiplayer) return p+": \""+beatText(step)+"\"\nPLAYER 2: \"Halfway. The bowls are getting heavier.\"";
+  const std::string second=companionLabel(presence,activePlayer);
+  if(step==3 && multiplayer) return p+": \""+beatText(step)+"\"\n"+second+": \"Halfway. The bowls are getting heavier.\"";
   return p+": \""+beatText(step)+"\"";
  }
 };

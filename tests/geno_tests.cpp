@@ -1,7 +1,9 @@
 // Chef Geno (Pixel feedback, Boss 2026-11-08): losing the opening fight
 // forces the player outside the Market, where Chef Geno greets them
 // (title "Tenka Manmen no Hasha · Ajitama Musō no Shinsen") and tells them
-// to get good by visiting the other ramen shops. The first greeting is saved;
+// to get good by beating bosses, cooking bowls, and finishing quests
+// (Feel Alive A30: the old line named unvisitable shops as the leveling
+// path). The first greeting is saved;
 // later defeats still force the player outside and repeat the guidance. The
 // retry stays available later, from the Market counter.
 #include <iostream>
@@ -34,7 +36,15 @@ int main() {
   const auto& def=npcDef(NpcId::Geno);
   require(std::string(def.title)=="Tenka Manmen no Hasha · Ajitama Musō no Shinsen","Geno carries the exact title");
   require(def.area==AreaId::Market,"Geno stands outside the Market");
-  require(std::string(def.lines[1]).find("Kuru Kuru")!=std::string::npos,"Geno's guidance names the other ramen shops");
+  require(std::string(def.lines[1]).find("Kuru Kuru")!=std::string::npos,"Geno's guidance names Kuru Kuru");
+  // A30: the leveling path is the real one (bosses, cooking, quests).
+  // None of the flavor-only shop names may appear as visitable goals.
+  {
+   const std::string line=def.lines[1];
+   require(line.find("bosses")!=std::string::npos && line.find("quests")!=std::string::npos,"Geno's guidance names the real leveling path");
+   for(const char* shop:{"BirchTree","George's","Bay State","Armsby","Polar","Union"})
+    require(line.find(shop)==std::string::npos,"Geno's guidance names no unvisitable shop");
+  }
   require(kNpcCount==9,"nine authored NPCs");
  }
  // Losing the opening fight forces the player outside (Market, exploring).

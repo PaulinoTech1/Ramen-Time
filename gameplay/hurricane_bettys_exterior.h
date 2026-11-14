@@ -71,11 +71,12 @@ struct HurricaneBettysExterior {
   if(!active) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
+  const std::string second=companionLabel(presence,activePlayer);
   switch(step) {
    case 0: return p+": \"The sign reads SAVING THE WORLD ONE BOWL AT A TIME.\"\nThe only storefront on this street that does not sell ramen, and it says so in big letters. One bowl. That is the whole promise.";
    case 1: return p+": \"350 Southbridge Street. Same street as the diner, other end of the block.\"\nThe address is painted over the door, plain as a bus stop. This place does not hide where it is.";
    case 2:
-    if(multiplayer) return p+": \"Wide door. Wider than the diner's, and it opens outward.\"\nPLAYER 2: \"A door that opens outward is a door that expects a crowd.\"";
+    if(multiplayer) return p+": \"Wide door. Wider than the diner's, and it opens outward.\"\n"+second+": \"A door that opens outward is a door that expects a crowd.\"";
     return p+": \"Wide door. Wider than the diner's, and it opens outward.\"\n(A passerby holds it for a friend, like it is the most ordinary door on the street.)";
    case 3: return p+": \"The chalkboard in the window says ONE BOWL. Nothing else.\"\nOne bowl. No list, no prices, no pictures. Whatever the bowl is, the house is sure about it.";
    default: return p+": \"The door stands open. Inside, a counter and a chalkboard, and the smell of something that is not ramen.\"\nThe only non-ramen room in Worcester, and the door is open.\nCOMPANION: \"One bowl. Let's see what a bowl is when it is not ramen.\"";

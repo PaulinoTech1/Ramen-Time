@@ -99,6 +99,7 @@ struct HistoricalEasterEggs {
   const auto& e=kHistoricalEasterEggs[static_cast<std::size_t>(activeEgg)];
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
+  const std::string second=companionLabel(presence,activePlayer);
   std::string head;
   if(lastWasReread) head=p+": \"Already in the field guide, but worth another read.\"\n";
   else head=p+": \"A plaque. Worcester really does label everything.\"\n";
@@ -130,7 +131,7 @@ struct HistoricalEasterEggs {
     break;
   }
   std::string out=head+std::string(e.title)+": "+body;
-  if(multiplayer) out+="\nPLAYER 2: \"Worcester really is the city of 7 Bowls.\"";
+  if(multiplayer) out+="\n"+second+": \"Worcester really is the city of 7 Bowls.\"";
   return out;
  }
 };

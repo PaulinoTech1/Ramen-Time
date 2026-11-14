@@ -69,11 +69,12 @@ struct TotalityWall {
   if(!active) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
+  const std::string second=companionLabel(presence,activePlayer);
   switch(step) {
    case 0: return p+": \"Faces. Geometry for skin, and every one of them is looking at the street.\"\nGeometric faces cover the side wall of George's Coney Ramen, flat color and hard edges, bigger than the shop's sign.";
    case 1: return p+": \"The detail is surreal. Nothing here is quite a face and quite not.\"\nSurreal detail crowds the edges of the faces: eyes where a wall should have none, a mouth under an eyebrow. It rewards standing still.";
    case 2:
-    if(multiplayer) return p+": \"Two names on the plaque. Kai Griffiths and Ryan Gardell.\"\nPLAYER 2: \"A wall with a byline. The city signs its murals.\"";
+    if(multiplayer) return p+": \"Two names on the plaque. Kai Griffiths and Ryan Gardell.\"\n"+second+": \"A wall with a byline. The city signs its murals.\"";
     return p+": \"Two names on the plaque. Kai Griffiths and Ryan Gardell.\"\n(The plaque is small, bolted low, easy to miss if you never stop walking.)";
    case 3: return p+": \"2017. Artifakt Studios.\"\nThe plaque dates the wall to 2017 and credits Artifakt Studios. Nine years on, and the wall is still here.";
    default: return p+": \"158 Southbridge Street. George's Coney Island.\"\nThe wall belongs to the building: the side wall of George's Coney Island, in-game George's Coney Ramen. The mural is a landmark now, and the street walks past it every day.\nCOMPANION: \"Same wall next time. It is not going anywhere.\"";

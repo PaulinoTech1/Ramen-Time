@@ -170,11 +170,12 @@ struct MissRamenInterior {
   if(!active) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
+  const std::string second=companionLabel(presence,activePlayer);
   switch(step) {
    case 0: return p+": \"Smells like broth in here. And old wood.\"\nThe door closes behind you. The counter runs the length of the car, stools in a row, every one of them worn smooth where a thousand elbows rested.";
    case 1: return p+": \"The board lists three bowls. The #812, the Showroom Special, the Blue Pillar.\"\nThe menu board hangs over the counter, chalked in the cook's hand. The #812 is the house shoyu, named for the number on the car.";
    case 2:
-    if(multiplayer) return p+": \"Stool's mine. Counter seat, best view of the grill.\"\nPLAYER 2: \"Take the next one. The cook watches everybody from here.\"";
+    if(multiplayer) return p+": \"Stool's mine. Counter seat, best view of the grill.\"\n"+second+": \"Take the next one. The cook watches everybody from here.\"";
     return p+": \"Stool's mine. Counter seat, best view of the grill.\"\n(You take the middle stool. The cook nods like you have been coming here for years.)";
    case 3: return p+": \"One #812, please.\"\nThe cook slides the bowl across the counter without a word. Steam fogs the window. The first spoonful tastes like the car has been serving it for decades.";
    default: return p+": \"Empty bowl. Clean spoon. That is the whole review.\"\nThe bowl is empty. The counter waits for the next visit.\nCOMPANION: \"Same stool next time. It is ours now.\"";

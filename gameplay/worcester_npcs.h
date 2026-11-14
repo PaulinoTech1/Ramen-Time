@@ -55,7 +55,7 @@ inline constexpr std::array<NpcDef,9> kNpcDefs{{
  {NpcId::ConditionalFriend,"conditional_friend","Priya (Conditional Friend)",nullptr,AreaId::Canal,0.f,2.f,11,17,"Helpful when it costs little; hesitant when it threatens her success.",
   {"\"I can lend you the kombu, sure.\"","\"Actually, I need it for my own batch this week.\"","\"I want to help. I just can't this time.\"","\"Ask me again next week. Maybe.\""}},
  {NpcId::Geno,"geno","Chef Geno","Tenka Manmen no Hasha · Ajitama Musō no Shinsen",AreaId::Market,-3.f,4.f,8,18,"Gruff, exacting. A master who teaches by telling you to get good.",
-  {"\"So, the chicken beat you. Get good.\"","\"Visit the other ramen shops, Kuru Kuru, BirchTree, George's, Bay State, Armsby, Polar, Union, and level up.\"","\"Eat. Train. Kuru Kuru settled first place. Everyone else still has work to do for second. So do you. The chicken will still be here.\"","\"Tenka Manmen no Hasha. Ajitama Musō no Shinsen. That is the way.\""}},
+  {"\"So, the chicken beat you. Get good.\"","\"Beat the bosses, cook bowls, finish the quests, and level up. That is how Kuru Kuru got good.\"","\"Eat. Train. Kuru Kuru settled first place. Everyone else still has work to do for second. So do you. The chicken will still be here.\"","\"Tenka Manmen no Hasha. Ajitama Musō no Shinsen. That is the way.\""}},
 }};
 inline const NpcDef& npcDef(NpcId id) { return kNpcDefs[static_cast<std::size_t>(id)]; }
 // The Exploitative Owner's evidence chain: three facts that, together,

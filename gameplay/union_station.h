@@ -83,11 +83,12 @@ struct UnionStation {
   if(!active) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
+  const std::string second=companionLabel(presence,activePlayer);
   switch(step) {
    case 0: return p+": \"Opened June 4, 1911. The old station had a 212-foot clock tower.\"\nUnion Station opened on June 4, 1911, replacing the 1875 station, which was known for its 212-foot clock tower and massive masonry arches over the train shed.";
    case 1: return p+": \"Watson and Huckel. French Renaissance, built for the Boston and Albany.\"\nThe station was designed by the Philadelphia firm of Watson & Huckel in a French Renaissance Revival style, built for the Boston and Albany Railroad. It also served the New York, New Haven and Hartford and the Boston and Maine railroads, whose names are still engraved in the marble above the entrance.";
    case 2:
-    if(multiplayer) return p+": \"Twin towers, 175 feet. Taken down in 1926, rebuilt in the restoration.\"\nPLAYER 2: \"Train vibration weakened them. The new ones are steel sheathed in fiberglass, not terra cotta.\"";
+    if(multiplayer) return p+": \"Twin towers, 175 feet. Taken down in 1926, rebuilt in the restoration.\"\n"+second+": \"Train vibration weakened them. The new ones are steel sheathed in fiberglass, not terra cotta.\"";
     return p+": \"Twin towers, 175 feet. Taken down in 1926, rebuilt in the restoration.\"\nThe station originally had a pair of 175-foot towers flanking the main entrance. They were removed in 1926 after vibration from the trains weakened them, and were rebuilt during the restoration in steel sheathed in molded fiberglass.";
    case 3: return p+": \"Empty for decades. National Register 1980, thirty-two million dollars, reopened July 2000.\"\nThe station was abandoned in the 1970s and listed on the National Register of Historic Places in 1980. The Worcester Redevelopment Authority restored it for $32 million, and it reopened to passengers in July 2000.";
    default: return p+": \"The Grand Hall. Stained glass, marble, mahogany. The most beautiful building in Massachusetts.\"\nThe Grand Hall, the original waiting room, keeps its elliptical stained-glass ceiling, marble floor and columns, and mahogany wood trim. When the station was completed in 1911 it was called the most beautiful building in Massachusetts.\nCOMPANION: \"Same station next time. It has been here since 1911.\"";

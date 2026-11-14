@@ -50,12 +50,13 @@ struct TurtleBoy {
   if(!active) return "";
   const std::string p="PLAYER "+std::to_string(activePlayer+1);
   const bool multiplayer=(presence&~ (1u<<static_cast<unsigned>(activePlayer)))!=0;
+  const std::string second=companionLabel(presence,activePlayer);
   switch(step) {
    case 0: return p+": \"Wow, nice turtle.\"\n(The statue remains motionless.)";
    case 1: return p+": \"Still a pretty nice turtle.\"\n(A nearby pedestrian glances at the player.)";
    case 2: return p+": \"Do you think the turtle likes ramen?\"\nPEDESTRIAN: \"It's a statue.\"";
    case 3:
-    if(multiplayer) return p+": \"Yeah, but what does the turtle think?\"\nPLAYER 2: \"Can we please go eat ramen?\"";
+    if(multiplayer) return p+": \"Yeah, but what does the turtle think?\"\n"+second+": \"Can we please go eat ramen?\"";
     return p+": \"Yeah, but what does the turtle think?\"\nPEDESTRIAN: \"Why do you keep asking about the turtle?\"";
    default: return p+": \"I just think it's a really nice turtle.\"\nCOMPANION: \"We've been standing here talking about a turtle for five minutes.\"\n"+p+": \"Yeah its ramen time let's leave.\"";
   }
