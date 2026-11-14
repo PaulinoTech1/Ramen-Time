@@ -48,6 +48,7 @@
 #include "pedestrians.h"
 #include "walkup_speakers.h"
 #include "npc_separation.h"
+#include "npc_selection.h"
 #include "npc_memory.h"
 #include "technocopia.h"
 #include "boss_progress.h"
@@ -742,6 +743,7 @@ struct Session {
  std::string chatPromptLines(unsigned presence) const {
   std::string out;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   if(talkPromptSuppressedBySelection(i)) continue;
    const int id=chatBranchId(i);
    if(id<0 || interactClaimedAboveChats(i)) continue;
    if(!out.empty()) out+="\n";
@@ -762,6 +764,7 @@ struct Session {
  std::string npcPromptLines(unsigned presence) const {
   std::string out;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   if(talkPromptSuppressedBySelection(i)) continue;
    if(chatWinsForPlayer(i)) continue;
    std::string name;
    if(world.area==AreaId::SouthbridgeStreet) {
@@ -779,12 +782,15 @@ struct Session {
   return out;
  }
  // Feel Alive A11: the walk-up branch of the interact routing loop,
- // shared by the loop and the walk-up prompt, so both agree on which
- // press talks to a speaker. walkupBranchIndex: the speaker index the
- // routing branch would open for this player (a nearby speaker, the
- // gate guard), or -1. The routing loop calls this after every higher
- // branch has had its chance, so it needs no priority check of its
- // own; the prompt pairs it with interactClaimedAboveWalkups.
+ // now serving the single-candidate walk-up prompt derivation (the
+ // loop itself resolves through talkCandidates since NPC selection
+ // Batch 2, because a cycled pick must override the priority order
+ // that walkupWinsForPlayer encodes). walkupBranchIndex: the speaker
+ // index the routing branch would open for this player (a nearby
+ // speaker, the gate guard), or -1. The prompt pairs it with
+ // interactClaimedAboveWalkups, so the prompt and the press agree
+ // for single-candidate players; multi-candidate players read the
+ // selection line instead.
  int walkupBranchIndex(unsigned i) const {
   if(i>=12 || chats.active() || world.nearGate(i)) return -1;
   return nearestWalkupSpeaker(world.area,world.walkers[i].x,world.walkers[i].z);
@@ -822,12 +828,143 @@ struct Session {
  std::string walkupPromptLines(unsigned presence) const {
   std::string out;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   if(talkPromptSuppressedBySelection(i)) continue;
    const int speaker=walkupBranchIndex(i);
    if(speaker<0 || interactClaimedAboveWalkups(i)) continue;
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": Press Confirm to talk to "+std::string(walkupName(speaker))+".";
   }
   return out;
+ }
+ // NPC interaction selection (Batch 2): every talk target this
+ // player could address with a Confirm press right now, in routing
+ // loop order (chat, Southbridge, Broth Walker, roster, walk-up),
+ // nearest-first within a branch with the nearest-pick tie-break
+ // (later index wins ties), so candidates[0] is always the branch
+ // the loop would have fired before selection existed. Each branch
+ // mirrors its loop guards exactly: chat via chatBranchId (radius,
+ // fortune gate, gate guard), Southbridge/roster via presence plus
+ // the gate guard, the walker via nearWalker (no gate guard, as in
+ // routing), walk-ups via the spot table plus the gate guard and the
+ // active-chat guard from walkupBranchIndex. Pure: the loop, the
+ // cycling, and the prompt all derive from this one list.
+ std::vector<TalkCandidate> talkCandidates(unsigned i) const {
+  std::vector<TalkCandidate> out;
+  if(i>=12) return out;
+  const float px=world.walkers[i].x,pz=world.walkers[i].z;
+  const int chatId=chatBranchId(i);
+  if(chatId>=0) out.push_back(TalkCandidate{TalkCandidateKind::Chat,chatId,0.f});
+  // Within-branch ordering: nearest-first, later index first on ties.
+  // The sort key is a total order (ids are unique), so the result is
+  // deterministic and its head equals the nearest-pick winner.
+  auto appendNearestFirst=[&](TalkCandidateKind kind,const std::vector<std::pair<float,int>>& found) {
+   std::vector<std::pair<float,int>> sorted=found;
+   std::sort(sorted.begin(),sorted.end(),[](const std::pair<float,int>& a,const std::pair<float,int>& b) { return a.first<b.first || (a.first==b.first && a.second>b.second); });
+   for(const auto& f:sorted) out.push_back(TalkCandidate{kind,f.second,f.first});
+  };
+  if(world.area==AreaId::SouthbridgeStreet && !world.nearGate(i)) {
+   std::vector<std::pair<float,int>> found;
+   for(int k=0;k<kSouthbridgeNpcCount;k++) {
+    const auto id=static_cast<SouthbridgeNpcId>(k);
+    if(!southbridgeNpcs.present(id)) continue;
+    const auto& def=southbridgeNpcDef(id);
+    const float dx=px-def.x,dz=pz-def.z,d=dx*dx+dz*dz;
+    if(d<=4.f) found.push_back({d,k});
+   }
+   appendNearestFirst(TalkCandidateKind::Southbridge,found);
+  }
+  if(brothWalkers.nearWalker(world.walkers,i)) out.push_back(TalkCandidate{TalkCandidateKind::BrothWalker,0,0.f});
+  if(!world.nearGate(i)) {
+   std::vector<std::pair<float,int>> found;
+   for(int k=0;k<kNpcCount;k++) {
+    const auto id=static_cast<NpcId>(k);
+    if(!npcs.present(id)) continue;
+    const auto& def=npcDef(id);
+    const float dx=px-def.x,dz=pz-def.z,d=dx*dx+dz*dz;
+    if(d<=4.f) found.push_back({d,k});
+   }
+   appendNearestFirst(TalkCandidateKind::Roster,found);
+  }
+  if(!world.nearGate(i) && !chats.active()) {
+   std::vector<std::pair<float,int>> found;
+   for(int s=0;s<kWalkupSpeakerCount;s++) {
+    const auto& spot=kWalkupSpots[static_cast<std::size_t>(s)];
+    if(spot.area!=world.area) continue;
+    const float dx=px-spot.x,dz=pz-spot.z,d=dx*dx+dz*dz;
+    if(d<=4.f) found.push_back({d,s});
+   }
+   appendNearestFirst(TalkCandidateKind::Walkup,found);
+  }
+  return out;
+ }
+ // The display name for a candidate, mirroring the routing branch's
+ // naming (roster names carry the title, as in routing and the NPC
+ // prompt). Invalid identities name nothing: the prompt never prints
+ // a name for a candidate the list did not produce.
+ std::string talkCandidateName(const TalkCandidate& c) const {
+  switch(c.kind) {
+   case TalkCandidateKind::Chat:
+    if(c.id<0 || c.id>=static_cast<int>(kChatNames.size())) return "";
+    return kChatNames[static_cast<std::size_t>(c.id)];
+   case TalkCandidateKind::Southbridge: {
+    if(c.id<0 || c.id>=kSouthbridgeNpcCount) return "";
+    return southbridgeNpcDef(static_cast<SouthbridgeNpcId>(c.id)).name;
+   }
+   case TalkCandidateKind::BrothWalker: return "Broth Walker";
+   case TalkCandidateKind::Roster: {
+    if(c.id<0 || c.id>=kNpcCount) return "";
+    const auto& def=npcDef(static_cast<NpcId>(c.id));
+    std::string name=def.name;
+    if(def.title!=nullptr && *def.title) { name+=" ("; name+=def.title; name+=")"; }
+    return name;
+   }
+   case TalkCandidateKind::Walkup:
+    if(c.id<0 || c.id>=kWalkupSpeakerCount) return "";
+    return walkupName(c.id);
+   default: return "";
+  }
+ }
+ // True when this player's individual talk prompts (chat, NPC,
+ // walk-up) are replaced by the selection line: two or more talk
+ // candidates, the press actually reaching the talk branches (no
+ // higher branch claims it), and no chat modal open (a chat consumes
+ // the press, so choosing a talk target is moot until it closes).
+ // Single-candidate players keep today's prompts byte-identically.
+ bool talkPromptSuppressedBySelection(unsigned i) const {
+  if(i>=12 || chats.active() || interactClaimedAboveChats(i)) return false;
+  return talkCandidates(i).size()>=2;
+ }
+ // One selection line per present player with two or more talk
+ // candidates: the resolved pick, its position in the list, and the
+ // cycle input. Text, never hue alone: the position bracket, the
+ // name, and the input instruction carry the choice. The resolved
+ // pick is the same derivation the routing loop uses, so the line
+ // names the NPC a Confirm press would actually address.
+ std::string selectionPromptLines(unsigned presence) const {
+  std::string out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   if(!talkPromptSuppressedBySelection(i)) continue;
+   const auto cands=talkCandidates(i);
+   const int resolved=resolveTalkSelectionIndex(npcSelections[i],cands);
+   if(resolved<0) continue;
+   if(!out.empty()) out+="\n";
+   out+=playerLabel(i)+": ["+std::to_string(resolved+1)+"/"+std::to_string(cands.size())+"] "+talkCandidateName(cands[static_cast<std::size_t>(resolved)])+". Flick the right stick to choose, Confirm to talk.";
+  }
+  return out;
+ }
+ // Advance (dir>0) or retreat (dir<0) this player's pick through the
+ // current candidate list, wrapping. Fewer than two candidates means
+ // nothing to choose: a flick is a no-op and no pick is stored, so
+ // the default (today's behavior) always holds there.
+ void cycleTalkSelection(unsigned i,int dir) {
+  if(i>=12 || dir==0) return;
+  const auto cands=talkCandidates(i);
+  if(cands.size()<2) return;
+  const int cur=resolveTalkSelectionIndex(npcSelections[i],cands);
+  int next=(cur+dir)%static_cast<int>(cands.size());
+  if(next<0) next+=static_cast<int>(cands.size());
+  const auto& pick=cands[static_cast<std::size_t>(next)];
+  npcSelections[i]=NpcSelection{pick.kind,pick.id,true};
  }
  // Day 3 G9/G10: the first-time teaching lines for the top of the guide.
  // Each shows until its condition clears this session, then never again
@@ -905,6 +1042,13 @@ struct Session {
   // below it; the crossing itself needs no press.
   const auto bosses=bossPromptLines(presence);
   if(!bosses.empty()) { if(!head.empty()) head+="\n"; head+=bosses; }
+  // NPC interaction selection (Batch 2): players with two or more
+  // talk candidates read the selection line here, first among the
+  // talk prompts; their individual chat/NPC/walk-up lines are
+  // suppressed by talkPromptSuppressedBySelection, and
+  // single-candidate players keep today's prompts unchanged below.
+  const auto selection=selectionPromptLines(presence);
+  if(!selection.empty()) { if(!head.empty()) head+="\n"; head+=selection; }
   // Feel Alive A14: NPC talk prompts sit with the boss prompts (both
   // are Confirm actions; bosses route first, so bosses read first).
   const auto talk=npcPromptLines(presence);
@@ -1082,6 +1226,18 @@ struct Session {
  // gameplay/npc_separation.h. The renderer reads them through
  // npcSeparationOffset; talk routing never sees them.
  std::array<SeparationOffset,kSeparationSlots> npcSeparation{};
+ // NPC interaction selection (NPC milestone Batch 2): per-player
+ // stored talk pick (identity, never an index), the right-stick
+ // flick edge state, and the area the picks belong to. Transient,
+ // never saved: picks survive modal open/close and reset on area
+ // change, so a pick never leaks across areas. The latch and edge
+ // track every tick (see step()), including fights and modals, so a
+ // stick held across a branch transition never fires a spurious
+ // cycle on return to exploration.
+ std::array<NpcSelection,12> npcSelections{};
+ std::array<bool,12> npcCycleLatch{};
+ std::array<int,12> npcCycleEdge{};
+ AreaId npcSelectionArea{AreaId::Count};
  // NPC memory (The People Remember): supplementary facts only. Authoritative
  // story state stays in its own modules; see gameplay/npc_memory.h.
  NpcMemoryStore npcMemory{};
@@ -2438,6 +2594,18 @@ struct Session {
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=4095u;
+  // NPC interaction selection (Batch 2): the cycle-flick edge tracks
+  // EVERY tick, including fights and modals, so a stick held across
+  // a branch transition never fires a spurious cycle on return to
+  // exploration. The edge is consumed only by the exploring branch;
+  // a flick that starts during a fight or modal is spent there. A
+  // non-finite stick reading is never a flick (both comparisons are
+  // false), and a disconnected player's latch clears.
+  for(unsigned i=0;i<12;i++) {
+   const bool held=(presence&(1u<<i))!=0 && in[i].connected && (in[i].aimX>0.5f || in[i].aimX<-0.5f);
+   npcCycleEdge[i]=!npcCycleLatch[i] && held ? (in[i].aimX>0.5f?1:-1) : 0;
+   npcCycleLatch[i]=held;
+  }
   // A19: the map owner left the roster: close the map. Ownership is
   // single-owner and closeMap requires the owner, so without this the
   // map would stay open with no one able to close it. An ownerless open
@@ -2677,6 +2845,13 @@ struct Session {
    if(world.area==AreaId::TechnocopiaResearch) { technocopia.discover(); showEngineerMemoryLine(); }
    grantTechnocopiaRewards(presence);
    refreshNpcSeparation(); // Draw offsets: after every position update, before any routing return.
+   // NPC interaction selection (Batch 2): picks reset on area change
+   // (a pick never leaks across areas), then this tick's flick edges
+   // cycle the picks. Picks survive modal open/close because this
+   // block runs only on free-exploration ticks and the stored
+   // identities persist in the Session members.
+   if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
+   for(unsigned i=0;i<12;i++) if(npcCycleEdge[i]!=0) cycleTalkSelection(i,npcCycleEdge[i]);
    // Interaction routing (interact button, edge-triggered via the world's
    // confirmHeld): Turtle Boy first, then the nearest present NPC, then
    // the Stuggle Brother. A handled interaction consumes the frame so the
@@ -2685,6 +2860,17 @@ struct Session {
     if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel || !in[i].interact) continue;
     const bool down=true,edge=down && !world.confirmHeld[i];
     if(!edge) continue;
+    // NPC interaction selection (Batch 2): this press's talk
+    // candidates, resolved once. The boss, door, landmark, and egg
+    // branches below return on firing without mutating talk state,
+    // so this resolution stays valid at the talk branches. The
+    // resolved candidate is the stored pick when it is still a
+    // candidate, else candidates[0]: the priority winner, exactly
+    // today's behavior when the player never flicks.
+    const auto talkCands=talkCandidates(i);
+    const int resolvedTalk=resolveTalkSelectionIndex(npcSelections[i],talkCands);
+    const TalkCandidateKind resolvedKind=resolvedTalk>=0?talkCands[static_cast<std::size_t>(resolvedTalk)].kind:TalkCandidateKind::Count;
+    const int resolvedId=resolvedTalk>=0?talkCands[static_cast<std::size_t>(resolvedTalk)].id:-1;
     if(world.area==AreaId::Canal && world.nearPressureHouse(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated) {
      if(startKettleFight(presence)) {
       ambientText="The Kettle Warden seals the vents. The pressure house hums.";
@@ -3178,17 +3364,24 @@ struct Session {
     // unreachable by controller during her hours.) The gate guard
     // matches the NPC branches: a player standing at a gate travels.
     // Dodge and Collect never open a chat anymore (the old hijack).
+    // NPC selection (Batch 2): the chat branch fires only when the
+    // resolved pick is this chat. A cycled pick skips the chat and
+    // falls through to the picked branch below.
     {
      const int chatId=chatBranchId(i);
-     if(chatId>=0 && chats.open(chatId,static_cast<int>(i))) { applyChatMemory(); world.requireRelease(); return; }
+     if(chatId>=0 && resolvedKind==TalkCandidateKind::Chat && resolvedId==chatId && chats.open(chatId,static_cast<int>(i))) { applyChatMemory(); world.requireRelease(); return; }
     }
     // Southbridge Street locals (Historical Worcester M6): Square near
     // a present local talks to them. Landmarks are checked first, so a
     // player standing by the diner, the wall, or Betty's still examines
     // the landmark; the locals stand clear of those triggers.
-    if(world.area==AreaId::SouthbridgeStreet) {
-     const auto nearSb=southbridgeNpcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
-     if(nearSb!=SouthbridgeNpcId::Count && !world.nearGate(i)) {
+    // NPC selection (Batch 2): the branch talks to the resolved pick
+    // instead of the nearest local; uncycled, the pick IS the
+    // nearest local (same ordering, same tie-break), so the branch
+    // behaves exactly as before.
+    if(world.area==AreaId::SouthbridgeStreet && resolvedKind==TalkCandidateKind::Southbridge && resolvedId>=0 && resolvedId<kSouthbridgeNpcCount) {
+     const auto nearSb=static_cast<SouthbridgeNpcId>(resolvedId);
+     if(!world.nearGate(i)) {
       recordSouthbridgeTalkMemory(nearSb,static_cast<int>(i));
       // Historical NPCs (M16): the local's rotating line, then one
       // history remark when they know something about this street.
@@ -3201,13 +3394,19 @@ struct Session {
     // Broth Walkers (Dead City filming-location encounter): Square near
     // a shuffling walker starts the interaction. Boss triggers stay
     // first; the walker never interrupts a fight.
-    if(brothWalkers.nearWalker(world.walkers,i)) {
+    // NPC selection (Batch 2): the walker fires only when it is the
+    // resolved pick; a cycled pick skips it like the other branches.
+    if(brothWalkers.nearWalker(world.walkers,i) && resolvedKind==TalkCandidateKind::BrothWalker) {
      brothWalkers.interact(static_cast<int>(i),presence);
      ambientText=brothWalkers.text(presence); ambientTextTicks=240;
      world.requireRelease(); return;
     }
-    const NpcId near=npcs.nearestNpc(world.walkers[i].x,world.walkers[i].z);
-    if(near!=NpcId::Count && !world.nearGate(i)) { // a player standing at a gate travels; the gate is not a chat spot (Silas stands 1.5 from Market's east gate and used to eat every travel press from 10:00 to 16:00, stranding the party)
+    // NPC selection (Batch 2): roster talk addresses the resolved
+    // pick instead of the nearest NPC; uncycled, the pick IS the
+    // nearest NPC, so the branch behaves exactly as before.
+    if(resolvedKind==TalkCandidateKind::Roster && resolvedId>=0 && resolvedId<kNpcCount) {
+     const NpcId near=static_cast<NpcId>(resolvedId);
+     if(!world.nearGate(i)) { // a player standing at a gate travels; the gate is not a chat spot (Silas stands 1.5 from Market's east gate and used to eat every travel press from 10:00 to 16:00, stranding the party)
      recordNpcTalkMemory(near,static_cast<int>(i));
      const auto subject=memorySubjectForNpc(near);
      const auto line=memoryDialogue(npcMemory,subject,memorySnapshot());
@@ -3215,6 +3414,7 @@ struct Session {
      if(line.line!=nullptr) { ambientText=displayName+": "+line.line; ambientTextTicks=240; acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
      ambientText=displayName+": "+npcs.talk(near); ambientTextTicks=240;
      world.requireRelease(); return;
+     }
     }
     // Feel Alive A11: walk-up speakers. Square near a speaker talks
     // to them: one rotating line per press, "Name: line", 240 ticks,
@@ -3223,15 +3423,22 @@ struct Session {
     // and before the Stuggle Brother (the speaker is the more
     // specific interaction for this player's press). No memory, no
     // save record: the rotation is transient and a Continue restarts
-    // it at the first line. The shared walkupWinsForPlayer predicate
-    // is the prompt's derivation too, so the prompt and the press
-    // agree by construction; in the loop the higher-branch check is
-    // implied by fall-through and kept for that shared derivation.
+    // it at the first line. NPC selection (Batch 2): the branch
+    // talks to the resolved pick instead of the nearest speaker;
+    // uncycled, the pick IS the nearest speaker. walkupWinsForPlayer
+    // no longer guards this branch: it encodes the priority order,
+    // which a cycled pick deliberately overrides (it would return
+    // false whenever a higher talk branch's condition holds, even
+    // though the player picked the speaker). The prompt and the
+    // press still agree by construction: single-candidate players
+    // read walkupWinsForPlayer through the walk-up prompt, and
+    // multi-candidate players read the selection line, which uses
+    // this same resolution.
     // Feel Alive D1: in a liberated area the first talk shows the
     // speaker's liberation line once per session, from the same
     // durable state the guide and the engineer line read.
-    if(walkupWinsForPlayer(i)) {
-     const int speaker=walkupBranchIndex(i);
+    if(resolvedKind==TalkCandidateKind::Walkup && resolvedId>=0 && resolvedId<kWalkupSpeakerCount && !world.nearGate(i)) {
+     const int speaker=resolvedId;
      std::array<bool,static_cast<std::size_t>(kBossCount)> defeatedMask{};
      for(int b=0;b<kBossCount;b++) defeatedMask[static_cast<std::size_t>(b)]=bossProgress.bosses[static_cast<std::size_t>(b)].defeated;
      ambientText=std::string(walkupName(speaker))+": "+walkups.talk(speaker,walkupAreaLiberated(walkupArea(speaker),defeatedMask,progress.openingVictory,technocopia.ramenExeStage)); ambientTextTicks=240;

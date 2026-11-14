@@ -305,7 +305,11 @@ int main() {
   s.world.walkers[0]={0.f,-2.4f}; // the cook spot, 0.4 from Mara
   const auto guide=s.explorationGuideText(1);
   require(guide.find("Nearby: Steam Lantern cook | Steam Lantern counter")!=std::string::npos,"the guide names the nearby cook");
-  require(guide.find("P1 (June): Press Confirm to chat with Steam Lantern cook.")!=std::string::npos,"the guide prompts the cook chat");
+  // Selection (Batch 2): two candidates here (the cook chat and
+  // Mara), so the single-chat prompt is replaced by the selection
+  // line; the default pick is the chat, as before.
+  require(guide.find("[1/2] Steam Lantern cook")!=std::string::npos,"the guide shows the cook as the default pick");
+  require(guide.find("Flick the right stick to choose, Confirm to talk.")!=std::string::npos,"the guide explains choosing");
   require(guide.find("talk to Mara")==std::string::npos,"no Mara prompt where the chat wins the press");
   s.step(idle(),1); s.step(idle(),1);
   auto go=idle(); go[0].interact=true; s.step(go,1);
@@ -344,7 +348,11 @@ int main() {
   require(!s.chats.active(),"Confirm at the panel does nothing before the fortune read");
   s.fortune.page=3;
   require(s.explorationGuideText(1).find("Nearby: The clean floor panel")!=std::string::npos,"the panel is discovered after the fortune read");
-  require(s.explorationGuideText(1).find("Press Confirm to chat with The clean floor panel.")!=std::string::npos,"the panel prompt appears after the fortune read");
+  // Selection (Batch 2): two candidates here (the panel chat and
+  // Abernathy, 1.0 away), so the single-chat prompt is replaced by
+  // the selection line; the default pick is the panel, as before.
+  require(s.explorationGuideText(1).find("[1/2] The clean floor panel")!=std::string::npos,"the panel prompt appears after the fortune read");
+  require(s.explorationGuideText(1).find("Flick the right stick to choose, Confirm to talk.")!=std::string::npos,"the guide explains choosing at the panel");
   s.step(idle(),1); s.step(idle(),1);
   auto talk=idle(); talk[0].interact=true; s.step(talk,1);
   require(s.chats.active() && s.chats.speaker==5,"Confirm at the panel opens the observation after the fortune read");
@@ -392,7 +400,15 @@ int main() {
     if(defeatedState==1) for(int b=0;b<static_cast<int>(BossId::Count);b++) { const auto id=static_cast<BossId>(b); if(id!=BossId::SusanoChicken) defeat(s,id); }
     s.step(idle(),1);
     s.world.walkers[0]={x,z};
-    const bool promptShown=!s.chatPromptLines(1).empty();
+    // Selection (Batch 2): with 2+ candidates the chat prompt is
+    // replaced by the selection line, which names the current pick.
+    // No flick ever reaches these fresh sessions, so the resolved
+    // pick is always candidates[0]; the mirror counts the selection
+    // line as the prompt exactly when it names a chat.
+    const auto cands=s.talkCandidates(0);
+    const bool selectionShowsChat=s.talkPromptSuppressedBySelection(0) && !cands.empty() &&
+      cands[0].kind==TalkCandidateKind::Chat;
+    const bool promptShown=!s.chatPromptLines(1).empty() || selectionShowsChat;
     const int idBefore=s.chatBranchId(0);
     auto go=idle(); go[0].interact=true; s.step(go,1);
     if(s.winter.modalActive()) { skipped++; continue; }
