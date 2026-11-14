@@ -868,6 +868,28 @@ void drawRegionalFight() {
    ring(w.x,w.z,r*.66f,.7f,.55f,.75f);
   }
  }
+ // A12 (Batch C): the Bellringer's danger zones, drawn from the sim's
+ // own visibleZone helper so the picture and the damage agree. The
+ // wave is a single ring expanding from the boss; the silence zone is
+ // a ring plus a cross through its center; the resonant floor is a
+ // double ring plus a filled center square. The three zones differ in
+ // shape and brightness, never in color alone, and no zone draws after
+ // its discharge tick. The degenerate wave radius at the first Execute
+ // frame is skipped (a dot, not a ring).
+ if(const auto* be=std::get_if<ramen::BellringerEncounter>(&rf.enc)) {
+  const auto zone=be->boss.visibleZone();
+  if(zone.kind==ramen::BellringerZone::Wave && zone.radius>0.05f) {
+   ring(zone.x,zone.z,zone.radius,.95f,.95f,.9f);
+  } else if(zone.kind==ramen::BellringerZone::Silence) {
+   ring(zone.x,zone.z,zone.radius,.9f,.9f,.95f);
+   box(zone.x,.07f,zone.z,zone.radius,.03f,.09f,.9f,.9f,.95f);
+   box(zone.x,.07f,zone.z,.09f,.03f,zone.radius,.9f,.9f,.95f);
+  } else if(zone.kind==ramen::BellringerZone::Floor) {
+   ring(zone.x,zone.z,zone.radius,.85f,.8f,.6f);
+   ring(zone.x,zone.z,zone.radius*.6f,.85f,.8f,.6f);
+   box(zone.x,.06f,zone.z,.5f,.03f,.5f,.85f,.8f,.6f);
+  }
+ }
  for(const auto& e:ra.eggs) if(e.active) {
   float y=e.heightAt(e.age);
   box(e.x,y,e.z,.11f,.15f,.11f,.98f,.92f,.76f);

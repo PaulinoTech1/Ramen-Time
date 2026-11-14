@@ -55,6 +55,14 @@
 #include "golden_chicken.h" // BossState, CombatantView
 namespace ramen {
 enum class BellringerAttack { BellInterference, TollingSilence, ResonantFloor };
+// A12 (Batch C): the visible danger zone, derived from the same state
+// the sim uses to deal damage, so the picture and the hit agree. The
+// renderer distinguishes the three kinds by shape, never by color
+// alone: the wave is a single expanding ring, the silence zone is a
+// ring plus a cross, the resonant floor is a double ring plus a
+// filled center square.
+enum class BellringerZone { None, Wave, Silence, Floor };
+struct BellringerZoneShape { BellringerZone kind{BellringerZone::None}; float x{}, z{}, radius{}; };
 struct Bellringer {
  BossState state{BossState::Approach};
  BellringerAttack attack{BellringerAttack::BellInterference};
@@ -134,6 +142,27 @@ struct Bellringer {
   if(attack==BellringerAttack::TollingSilence) return inSilence(px,pz);
   if(attack==BellringerAttack::ResonantFloor) return onFloor(px,pz);
   return false;
+ }
+ // The zone to draw this frame. The wave renders only while it
+ // expands (Execute); the silence and floor zones render during the
+ // Telegraph and the pre-discharge Execute (elapsed < 45), the window
+ // in which stepping out is the counterplay. No zone renders in
+ // Approach, Recovery, or Defeated, or at/after the discharge tick
+ // (elapsed 45), when the hit has already landed.
+ BellringerZoneShape visibleZone() const {
+  if(state==BossState::Telegraph) {
+   if(attack==BellringerAttack::TollingSilence) return {BellringerZone::Silence,silenceX,silenceZ,kSilenceRadius};
+   if(attack==BellringerAttack::ResonantFloor) return {BellringerZone::Floor,floorX,floorZ,kFloorRadius};
+   return {};
+  }
+  if(state==BossState::Execute) {
+   if(attack==BellringerAttack::BellInterference) return {BellringerZone::Wave,x,z,waveRadius};
+   if(elapsed<45) {
+    if(attack==BellringerAttack::TollingSilence) return {BellringerZone::Silence,silenceX,silenceZ,kSilenceRadius};
+    if(attack==BellringerAttack::ResonantFloor) return {BellringerZone::Floor,floorX,floorZ,kFloorRadius};
+   }
+  }
+  return {};
  }
  int damage() const {
   switch(attack) {

@@ -235,6 +235,64 @@ int main() {
   s2.step(press,1);
   require(!s2.regionalActive(),"a beaten Bellringer cannot be challenged again");
  }
+ // --- A12 (Batch C): visibleZone draws the danger the sim deals ---
+ {
+  // Approach: no zone for any attack.
+  Bellringer fresh;
+  require(fresh.visibleZone().kind==BellringerZone::None,"no zone in Approach");
+  // Telegraph: the wave is not yet expanding, but the placed zones show.
+  Bellringer wt; forceTelegraph(wt,BellringerAttack::BellInterference);
+  require(wt.visibleZone().kind==BellringerZone::None,"no wave zone during the Bell Interference telegraph (radius 0, the boss is the origin)");
+  Bellringer st; forceTelegraph(st,BellringerAttack::TollingSilence);
+  const auto sz=st.visibleZone();
+  require(sz.kind==BellringerZone::Silence && sz.x==0 && sz.z==3.5f && sz.radius==Bellringer::kSilenceRadius,"the silence zone shows during its telegraph, at the target, radius 2.5");
+  Bellringer ft; forceTelegraph(ft,BellringerAttack::ResonantFloor);
+  const auto fz=ft.visibleZone();
+  require(fz.kind==BellringerZone::Floor && fz.x==0 && fz.z==3.5f && fz.radius==Bellringer::kFloorRadius,"the floor zone shows during its telegraph, at the target, radius 3");
+  // Execute: the wave tracks the expanding radius from the boss.
+  Bellringer we; forceExecute(we,BellringerAttack::BellInterference,45);
+  const auto wz=we.visibleZone();
+  require(wz.kind==BellringerZone::Wave && wz.x==we.x && wz.z==we.z && wz.radius==3.f,"the wave zone tracks the expanding ring at radius 3 halfway through the execute");
+  require(we.onWave(0,1),"the drawn wave radius agrees with the danger predicate (a player on the ring is on the wave)");
+  require(!we.onWave(0,0),"a player inside the drawn wave is off the wave");
+  // Execute: the placed zones show until the discharge tick, then hide.
+  Bellringer se; forceExecute(se,BellringerAttack::TollingSilence,10);
+  require(se.visibleZone().kind==BellringerZone::Silence,"the silence zone shows during the pre-discharge execute");
+  require(se.inSilence(0,3.5f),"the drawn silence center agrees with the danger predicate");
+  Bellringer se44; forceExecute(se44,BellringerAttack::TollingSilence,44);
+  require(se44.visibleZone().kind==BellringerZone::Silence,"the silence zone still shows on the tick before discharge");
+  Bellringer se45; forceExecute(se45,BellringerAttack::TollingSilence,45);
+  require(se45.visibleZone().kind==BellringerZone::None,"the silence zone hides at the discharge tick");
+  Bellringer se46; forceExecute(se46,BellringerAttack::TollingSilence,46);
+  require(se46.visibleZone().kind==BellringerZone::None,"the silence zone stays hidden after discharge");
+  Bellringer fe; forceExecute(fe,BellringerAttack::ResonantFloor,10);
+  require(fe.visibleZone().kind==BellringerZone::Floor,"the floor zone shows during the pre-discharge execute");
+  require(fe.onFloor(0,3.5f),"the drawn floor center agrees with the danger predicate");
+  Bellringer fe45; forceExecute(fe45,BellringerAttack::ResonantFloor,45);
+  require(fe45.visibleZone().kind==BellringerZone::None,"the floor zone hides at the discharge tick");
+  // Recovery and Defeated: no zone for any attack.
+  for(auto a:{BellringerAttack::BellInterference,BellringerAttack::TollingSilence,BellringerAttack::ResonantFloor}) {
+   Bellringer r; forceExecute(r,a,10); r.state=BossState::Recovery;
+   require(r.visibleZone().kind==BellringerZone::None,"no zone in Recovery");
+   Bellringer d; forceExecute(d,a,10); d.defeat();
+   require(d.visibleZone().kind==BellringerZone::None,"no zone when Defeated");
+  }
+  // Live step-through: the zone kind follows the selected attack
+  // through Telegraph and Execute, whatever the selection picks.
+  Bellringer live;
+  for(int i=0;i<60;i++) live.step(viewsAt(0,3.5f));
+  require(live.state==BossState::Telegraph,"the live Bellringer reaches Telegraph");
+  const auto tz=live.visibleZone();
+  if(live.attack==BellringerAttack::BellInterference) require(tz.kind==BellringerZone::None,"the live telegraph shows no wave zone");
+  else if(live.attack==BellringerAttack::TollingSilence) require(tz.kind==BellringerZone::Silence && tz.x==0 && tz.z==3.5f,"the live telegraph shows the silence zone at the target");
+  else require(tz.kind==BellringerZone::Floor && tz.x==0 && tz.z==3.5f,"the live telegraph shows the floor zone at the target");
+  for(int i=0;i<Bellringer::telegraphTicks(live.attack);i++) live.step(viewsAt(0,3.5f));
+  require(live.state==BossState::Execute,"the live Bellringer reaches Execute");
+  const auto ez=live.visibleZone();
+  if(live.attack==BellringerAttack::BellInterference) require(ez.kind==BellringerZone::Wave && ez.radius==live.waveRadius,"the live execute shows the wave at the sim radius");
+  else if(live.attack==BellringerAttack::TollingSilence) require(ez.kind==BellringerZone::Silence,"the live execute shows the silence zone before discharge");
+  else require(ez.kind==BellringerZone::Floor,"the live execute shows the floor zone before discharge");
+ }
  std::cout<<"bellringer checks="<<checks<<" PASS; yamabiko (the echo made visible, no sound-only cues), the Holy Cross bell tower trigger on Worcester Common's south-west side, the resonance seal; no device tests\n";
  return 0;
 }
