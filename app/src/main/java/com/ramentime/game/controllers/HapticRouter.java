@@ -37,6 +37,15 @@ public final class HapticRouter {
   if((events&16)!=0) return Feedback.Event.ChargeReady;
   return Feedback.Event.EggPickup;
  }
+ /** True when an egg impact fired for this player this frame but a
+  * higher-priority event won the single haptic slot (Batch B/A6):
+  * the impact rumble is masked, and the caller replays it delayed
+  * so the connect is still felt. The sound-only cluck bit never
+  * masks an impact. */
+ public static boolean maskedImpact(int rawEvents) {
+  if((rawEvents&4)==0) return false;
+  return resolve(rawEvents)!=Feedback.Event.EggImpact;
+ }
  /** BossDefeated participant test: bit p of the presence mask.
   * Out-of-range players are never participants; bit 12 and above
   * is not a player. */

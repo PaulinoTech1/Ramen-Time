@@ -47,6 +47,22 @@ struct Built {
  Model model;
  std::array<float,3> signature;
 };
+bool sameColors(const Model& a,const Model& b) {
+ if(a.parts.size()!=b.parts.size()) return false;
+ for(std::size_t i=0;i<a.parts.size();i++) if(!near(a.parts[i].r,b.parts[i].r) || !near(a.parts[i].g,b.parts[i].g) || !near(a.parts[i].b,b.parts[i].b)) return false;
+ return true;
+}
+void checkFlash(const Model& plain,const Model& full,const Model& over,const char* name) {
+ require(sameColors(full,over),name);
+ require(plain.parts.size()==full.parts.size(),name);
+ float plainSum=0, fullSum=0;
+ for(std::size_t i=0;i<plain.parts.size();i++) {
+  require(full.parts[i].r>=plain.parts[i].r && full.parts[i].g>=plain.parts[i].g && full.parts[i].b>=plain.parts[i].b,name);
+  plainSum+=plain.parts[i].r+plain.parts[i].g+plain.parts[i].b;
+  fullSum+=full.parts[i].r+full.parts[i].g+full.parts[i].b;
+ }
+ require(fullSum>plainSum,name);
+}
 } // namespace
 int main() {
  Bellringer bell; bell.x=0; bell.z=0; bell.height=0;
@@ -135,6 +151,23 @@ int main() {
   require(hasColor(all[4].model,{0.65f,0.4f,0.2f}),"the chashu emperor carries caramel chashu rolls");
   require(hasColor(all[5].model,{0.7f,0.72f,0.75f}),"the tonkotsu titan carries a steel broth vat");
   require(hasColor(all[6].model,{0.9f,0.7f,0.15f}),"the truffle tyrant carries a gold plate");
+ }
+ // Hit flash (Batch B/A6): full flash brightens every part without
+ // changing the part count; over-range input clamps to full flash;
+ // the default is no flash.
+ {
+  const auto plain=buildBellringerModel(Bellringer{},0,0.f);
+  const auto full=buildBellringerModel(Bellringer{},0,1.f);
+  const auto over=buildBellringerModel(Bellringer{},0,2.f);
+  const auto dflt=buildBellringerModel(Bellringer{},0);
+  checkFlash(plain,full,over,"bellringer flash");
+  require(sameColors(plain,dflt),"the default flash is no flash");
+  checkFlash(buildArchivistChickModel(ArchivistChick{},0,0.f),buildArchivistChickModel(ArchivistChick{},0,1.f),buildArchivistChickModel(ArchivistChick{},0,2.f),"archivist flash");
+  checkFlash(buildBrothBrokerModel(BrothBroker{},0,0.f),buildBrothBrokerModel(BrothBroker{},0,1.f),buildBrothBrokerModel(BrothBroker{},0,2.f),"broker flash");
+  checkFlash(buildLanternFowlModel(LanternFowl{},0,0.f),buildLanternFowlModel(LanternFowl{},0,1.f),buildLanternFowlModel(LanternFowl{},0,2.f),"lantern flash");
+  checkFlash(buildChashuEmperorModel(ChashuEmperor{},0,0.f),buildChashuEmperorModel(ChashuEmperor{},0,1.f),buildChashuEmperorModel(ChashuEmperor{},0,2.f),"chashu flash");
+  checkFlash(buildTonkotsuTitanModel(TonkotsuTitan{},0,0.f),buildTonkotsuTitanModel(TonkotsuTitan{},0,1.f),buildTonkotsuTitanModel(TonkotsuTitan{},0,2.f),"tonkotsu flash");
+  checkFlash(buildTruffleTyrantModel(TruffleTyrant{},0,0.f),buildTruffleTyrantModel(TruffleTyrant{},0,1.f),buildTruffleTyrantModel(TruffleTyrant{},0,2.f),"truffle flash");
  }
  std::cout<<"boss_models_c tests: "<<checks<<" checks passed\n";
 }

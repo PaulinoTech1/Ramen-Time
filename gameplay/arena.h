@@ -34,6 +34,8 @@ struct Player {
  bool charging{},chargeBlocked{};
  bool guarding{}; // set from Input::guard every tick; halves boss damage, blocks egg throws
  bool present{},connected{},evading{};
+ int lastPickupDelta{}; // Batch B/A8: eggs gained by the latest pickup (the ACTUAL delta after the cap clips it), for the +N reload display
+ std::uint64_t lastPickupTick{}; // arena tick of the latest pickup; the display window is 60 ticks (see Arena::freshPickupDelta)
  unsigned events{}; // pickup=1, throw=2, impact=4, dodge=8, charge ready=16, damage=32, cluck=64, revived=128, reviver=256, scream=512, teleport hit=1024, phase change=2048, poison peck=4096, thrown=8192, cured=16384, ground impact=32768, boss cluck sound=65536 (sound only: Java plays the cluck cue and masks this bit out of haptics; never reuse bit 64, which is the Cluck-attack damage haptic)
 };
 struct ArenaEgg { float x{},z{},vx{},vz{},age{}; int owner{}; bool active{}; int damage{10}; float targetHeight{.65f},travelTime{1}; bool fullCharge{}; bool bounced{}; // ricochet: true once the egg has bounced off a wall
@@ -114,6 +116,10 @@ struct Arena {
  void setPresence(unsigned mask) { for(unsigned i=0;i<12;++i) players[i].present=(mask&(1u<<i))!=0; }
  void cancelActions(int i) { auto& p=players[i]; p.charging=false; p.chargeTime=0; p.chargeTicks=0; p.chargeBlocked=true; p.dodgeTime=0; p.evading=false; p.reviveTicks=0; p.reviveTarget=-1; p.vx=p.vz=0; p.guarding=false; }
  void clearEvents() { for(auto& p:players) p.events=0; }
+ // Batch B/A8: the latest pickup's actual delta while it is fresh
+ // (60 ticks, one second), else 0. Unsigned tick arithmetic makes a
+ // tick rewind (a new fight) read as stale, never as fresh.
+ int freshPickupDelta(int i) const { if(i<0 || i>=12) return 0; const auto& p=players[static_cast<std::size_t>(i)]; return ticks-p.lastPickupTick<60? p.lastPickupDelta:0; }
  static bool hitTarget(float x,float z,float nx,float nz,float bx=0,float bz=-2) {
   const float dx=nx-x,dz=nz-z,den=dx*dx+dz*dz;
   const float t=den>0?std::clamp(((bx-x)*dx+(bz-z)*dz)/den,0.f,1.f):0.f;
@@ -173,7 +179,7 @@ struct Arena {
    if(p.refillTicks>0) --p.refillTicks;
    const float dx=p.x-pad(i),dz=p.z-padZ(i);
    if((!combat || (in.collect && !in.cancel)) && (combat?nearSupply(p.x,p.z):dx*dx+dz*dz<1.f) && (combat?p.refillTicks==0:p.pickupCooldown<=0) && p.inventory<(combat?24:8)) {
-    p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
+    const int beforePickup=p.inventory; p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.lastPickupDelta=p.inventory-beforePickup; p.lastPickupTick=ticks; p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
     if(build[i].healOnPickup>0) p.health=std::min(build[i].maxHealth,p.health+build[i].healOnPickup);
    }
    if((released || (in.fire && !p.charging)) && !in.cancel && !p.guarding && p.dodgeTime<=0 && (p.inventory>0 || domainActive) && p.throwCooldown<=0) for(auto& e:eggs) if(!e.active) { // no egg leaves a guarding hand

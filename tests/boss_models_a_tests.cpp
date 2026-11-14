@@ -38,6 +38,22 @@ void checkModel(const Model& m,const char* name) {
  require(b.maxX>b.minX && b.maxY>b.minY && b.maxZ>b.minZ,name);
  require(b.minY>=-0.001f,name);
 }
+bool sameColors(const Model& a,const Model& b) {
+ if(a.parts.size()!=b.parts.size()) return false;
+ for(std::size_t i=0;i<a.parts.size();i++) if(!near(a.parts[i].r,b.parts[i].r) || !near(a.parts[i].g,b.parts[i].g) || !near(a.parts[i].b,b.parts[i].b)) return false;
+ return true;
+}
+void checkFlash(const Model& plain,const Model& full,const Model& over,const char* name) {
+ require(sameColors(full,over),name);
+ require(plain.parts.size()==full.parts.size(),name);
+ float plainSum=0, fullSum=0;
+ for(std::size_t i=0;i<plain.parts.size();i++) {
+  require(full.parts[i].r>=plain.parts[i].r && full.parts[i].g>=plain.parts[i].g && full.parts[i].b>=plain.parts[i].b,name);
+  plainSum+=plain.parts[i].r+plain.parts[i].g+plain.parts[i].b;
+  fullSum+=full.parts[i].r+full.parts[i].g+full.parts[i].b;
+ }
+ require(fullSum>plainSum,name);
+}
 } // namespace
 int main() {
  KettleWarden kettle; kettle.x=1.5f; kettle.z=0.5f;
@@ -111,6 +127,21 @@ int main() {
   require(again.parts.size()==bm.parts.size(),"the Brine Matriarch rebuild is stable");
   for(std::size_t i=0;i<bm.parts.size();i++)
    require(near(again.parts[i].r,bm.parts[i].r) && near(again.parts[i].g,bm.parts[i].g) && near(again.parts[i].b,bm.parts[i].b),"the Brine Matriarch rebuild keeps its colours");
+ }
+ // Hit flash (Batch B/A6): full flash brightens every part without
+ // changing the part count; over-range input clamps to full flash;
+ // the default is no flash.
+ {
+  const auto plain=buildKettleWardenModel(KettleWarden{},0,0.f);
+  const auto full=buildKettleWardenModel(KettleWarden{},0,1.f);
+  const auto over=buildKettleWardenModel(KettleWarden{},0,2.f);
+  const auto dflt=buildKettleWardenModel(KettleWarden{},0);
+  checkFlash(plain,full,over,"kettle flash");
+  require(sameColors(plain,dflt),"the default flash is no flash");
+  checkFlash(buildCensusHenModel(CensusHen{},0,0.f),buildCensusHenModel(CensusHen{},0,1.f),buildCensusHenModel(CensusHen{},0,2.f),"census flash");
+  checkFlash(buildGlassbeakModel(Glassbeak{},0,0.f),buildGlassbeakModel(Glassbeak{},0,1.f),buildGlassbeakModel(Glassbeak{},0,2.f),"glassbeak flash");
+  checkFlash(buildRailConductorModel(RailConductor{},0,0.f),buildRailConductorModel(RailConductor{},0,1.f),buildRailConductorModel(RailConductor{},0,2.f),"rail flash");
+  checkFlash(buildBrineMatriarchModel(BrineMatriarch{},0,0.f),buildBrineMatriarchModel(BrineMatriarch{},0,1.f),buildBrineMatriarchModel(BrineMatriarch{},0,2.f),"brine flash");
  }
  std::cout<<"boss_models_a_tests passed "<<checks<<" checks\n";
  return 0;

@@ -14,7 +14,10 @@ final class CuePlayer {
  private boolean closed;
  private long damageAt;
  private long cluckAt;
+ private long hitAt;
  void playDamage() { long now=SystemClock.uptimeMillis(); if(now-damageAt<100) return; damageAt=now; play(sweep(420,90,120)); }
+ /** Sharp bright crack when a player's egg connects with a boss (Batch B/A6): distinct from the damage sweep (lower, longer) and the pop. Throttled so 12 players cannot stack tracks. */
+ void playHit() { long now=SystemClock.uptimeMillis(); if(now-hitAt<60) return; hitAt=now; play(concat(tone(2000,25),tone(1400,35))); }
 
  /** Pop + the speaker's blip, played when a conversation bubble opens. */
  void playChatCue(int hz,int ms) {

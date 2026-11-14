@@ -198,6 +198,22 @@ inline Model mergeModels(const Model& a,const Model& b) {
  out.parts.insert(out.parts.end(),b.parts.begin(),b.parts.end());
  return out;
 }
+// Hit flash (Batch B/A6): mix every part colour toward white by the
+// flash amount, the same 80% mix buildChickenModel applies per part.
+// Sanitized to [0,1]; NaN or out-of-range input reads as no flash.
+// Regional builders call this at the end with their hitFlash parameter
+// (default 0, so existing callers and tests are unchanged); the Golden
+// builder keeps its own flash lambda, which excludes eyes and flames.
+inline void applyHitFlash(Model& m,float hitFlash) {
+ if(!std::isfinite(hitFlash)) hitFlash=0.f;
+ hitFlash=std::clamp(hitFlash,0.f,1.f);
+ if(hitFlash<=0.f) return;
+ for(auto& p:m.parts) {
+  p.r=std::min(1.f,p.r+hitFlash*(1.f-p.r)*.8f);
+  p.g=std::min(1.f,p.g+hitFlash*(1.f-p.g)*.8f);
+  p.b=std::min(1.f,p.b+hitFlash*(1.f-p.b)*.8f);
+ }
+}
 inline MeshBounds modelBounds(const Model& m) {
  MeshBounds b; bool first=true;
  for(const auto& p:m.parts) {

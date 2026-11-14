@@ -106,6 +106,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-8; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers
  private boolean restartArmed=false; // Restart fight needs a second Confirm while armed (Batch B/A2)
  private final MenuNavigation menuNavigation=new MenuNavigation();
+ private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper()); // delayed masked-impact replay (Batch B/A6)
  private int mapDest=-1; // the map destination (an AreaId ordinal, or -1 for none)
  private boolean ready;
  private volatile boolean resetRequested=true;
@@ -311,6 +312,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private String lastQte="",qteAction="";
  private volatile boolean genoSceneShown;
  private native int fightMaxHealth();
+ private native int pickupDelta(int player); // Batch B/A8: the latest pickup's actual delta while fresh, else 0
  private native int knownPauseFeatures();
  private native String characterText();
  private native String questJournalText();
@@ -1031,11 +1033,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String[] parts=display.split("\n",-1);boolean shown=!paused && parts.length>=2 && (parts[1].equals("PRESS CONFIRM!") || parts[1].equals("DODGE!") || parts[1].equals("DODGE LEFT!") || parts[1].equals("DODGE RIGHT!") || parts[1].equals("HOLD, THEN RELEASE!") || parts[1].equals("MASH DODGE!"));
    qtePrompt.setVisibility(shown?View.VISIBLE:View.GONE);
    if(shown) {
-    boolean lesson=display.startsWith("GENO'S LESSON");float density=getResources().getDisplayMetrics().density;
+    float density=getResources().getDisplayMetrics().density;
     FrameLayout.LayoutParams promptLayout=(FrameLayout.LayoutParams)qtePrompt.getLayoutParams();
-    promptLayout.width=Math.round((lesson?250:350)*density);promptLayout.height=Math.round((lesson?100:180)*density);
-    promptLayout.gravity=lesson?Gravity.RIGHT|Gravity.CENTER_VERTICAL:Gravity.CENTER;
-    promptLayout.setMargins(0,0,lesson?Math.round(24*density):0,0);qtePrompt.setLayoutParams(promptLayout);
+    promptLayout.width=Math.round(350*density);promptLayout.height=Math.round(180*density);
+    promptLayout.gravity=Gravity.CENTER;
+    promptLayout.setMargins(0,0,0,0);qtePrompt.setLayoutParams(promptLayout);
     qteAction=parts[1];String mapped=cineHud(display);int promptSlot=PromptLabels.targetSlot(parts[0]);int promptDevice=promptSlot>=0?controllers.assignments.devices[promptSlot]:-1;String promptAction=PromptLabels.actionFor(qteAction);String button=qteAction.equals("DODGE LEFT!")?"Move left":qteAction.equals("DODGE RIGHT!")?"Move right":"Charge".equals(promptAction)?"Hold "+buttonLabel(controllers.keyCodeFor(promptDevice,"Charge"))+", then release":qteAction.equals("MASH DODGE!")?"Mash "+buttonLabel(controllers.keyCodeFor(promptDevice,"Dodge")):promptAction!=null?"Press "+buttonLabel(controllers.keyCodeFor(promptDevice,promptAction)):"Hold "+buttonLabel(controllers.keyCodeFor(promptDevice,"Charge"))+", then release";qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")+button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(parts.length>3?"\n"+parts[3]:""));qtePrompt.setContentDescription("Quick time event: "+mapped);}
   });}
   long now=System.nanoTime(); long interval=last==0?0:now-last; if(last!=0 && focused && !paused && !graphicsProbe) accumulator+=Math.min(.1,(now-last)/1e9); last=now;
@@ -1086,12 +1088,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(!focused || paused) frameTiming.reset();
   else if(interval>0 && frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); frameTiming.reset(); }
   // Haptic event loop (controller Stage F): all 12 players; HapticRouter owns the cluck mask + priority chain.
-  for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); }
+  for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); if(HapticRouter.maskedImpact((int)snapshot[p*10+4])) mainHandler.postDelayed(()->{ if(focused&&!paused) controllers.feedback.play(player,Feedback.Event.EggImpact); },150); }
   int damaged=0; for(int p=0;p<12;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
   if(damaged!=0) { final int hitPlayers=damaged; runOnUiThread(()->{ if(focused&&!paused) { hud.damage(hitPlayers,controllers.reducedMotion); if(cues!=null) cues.playDamage(); } }); }
   int impactEvents=0; for(int p=0;p<12;p++) impactEvents|=(int)snapshot[p*10+4];
   if((impactEvents&32768)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playGroundImpact(); });
   if((impactEvents&65536)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playCluck(); });
+  if((impactEvents&4)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playHit(); });
   walkingScene=!inFortune && (int)snapshot[126]>=3; inOpening=(int)snapshot[126]!=2; inCounter=!inOpening && snapshot[130]>0; inWorld=!inOpening && snapshot[125]==3;
   final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[126],inCounter,inWorld,(int)snapshot[125],snapshot[120]>0);
   if(musicScene!=lastMusicScene) { lastMusicScene=musicScene; runOnUiThread(()->{ if(music!=null) { if(musicScene==2) music.silence(); else music.scene(musicScene==1); } }); }
@@ -1161,6 +1164,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(paused) text.append("Move: left stick | Aim: right stick | R1 throw | Circle dodge | Hold/release R2 charge | Square pickup at piles | L1 guard | Hold L1 + Press X: Antidote | Triangle soy sauces | L2 explore\n");
    for(int p=0;p<12;p++) if((mask&(1<<p))!=0) {
     text.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*11+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
+    int pickup=pickupDelta(p); if(pickup>0) text.append(" +").append(pickup);
     if(snapshot[p*10+9]>0) text.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
     text.append('\n');
    }

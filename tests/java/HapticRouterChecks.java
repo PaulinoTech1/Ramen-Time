@@ -38,6 +38,17 @@ public final class HapticRouterChecks {
   check(HapticRouter.resolve(HapticRouter.CLUCK_SOUND_BIT)==null);
   // Every adjacent-priority pair resolves to the higher event.
   for(int i=0;i+1<BITS.length;i++) check(HapticRouter.resolve(BITS[i]|BITS[i+1])==EVENTS[i]);
+  // Masked impact (Batch B/A6): bit 4 alone resolves, never masked;
+  // bit 4 plus a higher-priority bit is masked; the sound-only cluck
+  // bit never masks.
+  check(!HapticRouter.maskedImpact(4));
+  check(!HapticRouter.maskedImpact(0));
+  check(!HapticRouter.maskedImpact(4|2));
+  check(!HapticRouter.maskedImpact(4|HapticRouter.CLUCK_SOUND_BIT));
+  check(HapticRouter.maskedImpact(4|32));
+  check(HapticRouter.maskedImpact(4|32768));
+  check(HapticRouter.maskedImpact(4|64));
+  check(!HapticRouter.maskedImpact(32));
   // Every pair resolves to the higher-ranked event.
   for(int i=0;i<BITS.length;i++) for(int j=0;j<BITS.length;j++) {
    Feedback.Event want=rankOf(BITS[i])>=rankOf(BITS[j])?EVENTS[i]:EVENTS[j];

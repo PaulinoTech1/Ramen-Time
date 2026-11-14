@@ -85,7 +85,7 @@ int main() {
   for(int m=0;m<5;m++) { auto press=in; press[0].dodge=true; q.step(press,1); q.step(in,1); } // 5 presses, 10 ticks
   require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nMASH DODGE!\n1.3\nP1 5/12","ten ticks in, the countdown reads 1.3 s and the progress reads 5 of 12");
   for(int m=0;m<7;m++) { auto press=in; press[0].dodge=true; q.step(press,1); q.step(in,1); } // 12 total: resolved
-  require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nDODGED!","a completed mash shows the outcome, not a countdown");
+  require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nDODGED!\n\nP1 SAFE","a completed mash shows the outcome plus the per-player result");
  }
  {
   // Group mash progress names every targeted player.
@@ -107,13 +107,58 @@ int main() {
   require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.0","PromptPreparation shows the full 1.0 s window before the deadline starts");
   std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
   for(int i=0;i<15;i++) q.step(in,1); // -> AwaitingInput
-  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.0","the countdown starts at the full window");
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.0\nP1 WAIT","the countdown starts at the full window and the status line names the waiting player");
   for(int i=0;i<30;i++) q.step(in,1);
-  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n0.5","30 ticks in, the countdown reads 0.5 s");
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n0.5\nP1 WAIT","30 ticks in, the countdown reads 0.5 s and the player still waits");
   auto dodge=in; dodge[0].dodge=true; q.step(dodge,1);
-  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGED!","success shows the outcome, not a countdown");
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGED!\n\nP1 SAFE","success shows the outcome plus the per-player result, not a countdown");
   QteSequence idleQ;
   require(cinematicDisplay(idleQ,*d).empty(),"an inactive cinematic displays nothing");
+ }
+ // --- Per-player status (Batch B/A7): DONE/WAIT/OFF while live, SAFE/HIT at the outcome ---
+ {
+  const auto* d=cinematicDefById("fourth_egg");
+  QteSequence q; require(q.begin(d->prompts,d->promptCount,true),"the status sequence begins (prelude skipped)");
+  std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
+  for(int i=0;i<15;i++) q.step(in,7); // -> AwaitingInput, three players
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.0\nP1 WAIT P2 WAIT P3 WAIT","three waiting players are all named");
+  auto dodge=in; dodge[0].dodge=true; q.step(dodge,7);
+  require(cinematicDisplay(q,*d).find("\nP1 DONE P2 WAIT P3 WAIT")!=std::string::npos,"the player who pressed reads DONE while the others wait");
+  auto drop=in; drop[1].connected=false; q.step(drop,7);
+  const std::string off=cinematicDisplay(q,*d);
+  require(off.find("P2 OFF")!=std::string::npos,"a disconnected player reads OFF, not WAIT");
+  require(off.find("P1 DONE")!=std::string::npos,"the resolved player stays DONE across the disconnect");
+ }
+ {
+  // A player who joins after the deadline started is never judged and never shown (G-028 A-M2, display side).
+  const auto* d=cinematicDefById("fourth_egg");
+  QteSequence q; require(q.begin(d->prompts,d->promptCount,true),"the late-join sequence begins (prelude skipped)");
+  std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
+  for(int i=0;i<15;i++) q.step(in,1); // -> AwaitingInput, one player
+  q.step(in,7); // two more players join mid-prompt
+  const std::string shown=cinematicDisplay(q,*d);
+  require(shown.find("\nP1 WAIT")!=std::string::npos,"the original player is still shown");
+  require(shown.find("P2")==std::string::npos && shown.find("P3")==std::string::npos,"late joiners are never shown as waiting");
+ }
+ {
+  // Mixed outcomes: the player who pressed is SAFE, the player who let the deadline expire is HIT.
+  const auto* d=cinematicDefById("fourth_egg");
+  QteSequence q; require(q.begin(d->prompts,d->promptCount,true),"the mixed-outcome sequence begins (prelude skipped)");
+  std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
+  for(int i=0;i<15;i++) q.step(in,3); // -> AwaitingInput, two players (mask 3)
+  auto dodge=in; dodge[0].dodge=true; q.step(dodge,3);
+  for(int i=0;i<200 && q.state!=QteState::ResultAnimation;i++) q.step(in,3);
+  require(q.state==QteState::ResultAnimation,"the deadline expires into the result animation");
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nSTRUCK!\n\nP1 SAFE P2 HIT","the outcome names who dodged and who was hit");
+ }
+ {
+  // A targeted prompt names only its target.
+  const CinematicDef targeted{"fourth_egg","golden_chicken","phase_1_to_2","",
+   {{QteAction::Dodge,1,60,0,false,false,0}},1,"escape","void","resume",true};
+  QteSequence q; require(q.begin(targeted.prompts,targeted.promptCount,true),"the targeted sequence begins (prelude skipped)");
+  std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
+  for(int i=0;i<15;i++) q.step(in,7); // -> AwaitingInput, three players present
+  require(cinematicDisplay(q,targeted)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.0\nP2 WAIT","a targeted prompt names only its target");
  }
  std::cout<<"cinematic tests: "<<checks<<" checks passed\n";
  return 0;

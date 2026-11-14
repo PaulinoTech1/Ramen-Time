@@ -781,24 +781,39 @@ void drawRegionalFight() {
   // The telegraph/execute ring and health bar after this block are unchanged.
   bool drewBossModel=false;
   const int bossTicks=static_cast<int>(ra.ticks);
-  if(const auto* e=std::get_if<ramen::KettleWardenEncounter>(&rf.enc)) { drawModel(ramen::buildKettleWardenModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::CensusHenEncounter>(&rf.enc)) { drawModel(ramen::buildCensusHenModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::GlassbeakEncounter>(&rf.enc)) { drawModel(ramen::buildGlassbeakModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::RailConductorEncounter>(&rf.enc)) { drawModel(ramen::buildRailConductorModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::BrineMatriarchEncounter>(&rf.enc)) { drawModel(ramen::buildBrineMatriarchModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::ChalkCombEncounter>(&rf.enc)) { drawModel(ramen::buildChalkCombModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::LatticeBantamEncounter>(&rf.enc)) { drawModel(ramen::buildLatticeBantamModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::BlizzardBroodyEncounter>(&rf.enc)) { drawModel(ramen::buildBlizzardBroodyModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::OrchardHenEncounter>(&rf.enc)) { drawModel(ramen::buildOrchardHenModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::ChimneyRoosterEncounter>(&rf.enc)) { drawModel(ramen::buildChimneyRoosterModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::BellringerEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildBellringerModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::ArchivistChickEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildArchivistChickModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::BrothBrokerEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildBrothBrokerModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::LanternFowlEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildLanternFowlModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::ChashuEmperorEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildChashuEmperorModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::TonkotsuTitanEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTonkotsuTitanModel(e->boss,bossTicks)); drewBossModel=true; }
-  else if(const auto* e=std::get_if<ramen::TruffleTyrantEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTruffleTyrantModel(e->boss,bossTicks)); drewBossModel=true; }
-  if(!drewBossModel) box(bx,bh+.9f,bz,.9f,1.8f,.9f,tele?1.f:.85f,tele?.55f:.56f,exec?.1f:.12f);
+  // Draw-layer transient hit tracker (Batch B/A6): the regional
+  // counterpart of the Golden tracker in the opening-fight draw
+  // path. A drop in bossHealth since the last drawn frame means the
+  // boss took damage, so the model flashes for 10 ticks. Same
+  // resync rules: increases (phase refills), tick rewinds (a new
+  // fight), and tick jumps over 120 (restore/re-entry) resync
+  // silently and clear any in-flight flash window.
+  static int prevRegionalHealth=-1; static decltype(ra.ticks) prevRegionalTick=0, regionalHitTick=0; static bool haveRegionalHit=false;
+  const auto nowRegionalTick=ra.ticks;
+  const int nowRegionalHealth=rf.bossHealth();
+  if(prevRegionalHealth<0 || nowRegionalTick<prevRegionalTick || nowRegionalTick-prevRegionalTick>120 || nowRegionalHealth>prevRegionalHealth) { prevRegionalHealth=nowRegionalHealth; haveRegionalHit=false; regionalHitTick=nowRegionalTick; }
+  else if(nowRegionalHealth<prevRegionalHealth) { regionalHitTick=nowRegionalTick; haveRegionalHit=true; prevRegionalHealth=nowRegionalHealth; }
+  prevRegionalTick=nowRegionalTick;
+  float hitFlash=0.f;
+  if(haveRegionalHit && nowRegionalTick>=regionalHitTick && nowRegionalTick-regionalHitTick<10) hitFlash=1.f-static_cast<float>(nowRegionalTick-regionalHitTick)/10.f;
+  if(const auto* e=std::get_if<ramen::KettleWardenEncounter>(&rf.enc)) { drawModel(ramen::buildKettleWardenModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::CensusHenEncounter>(&rf.enc)) { drawModel(ramen::buildCensusHenModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::GlassbeakEncounter>(&rf.enc)) { drawModel(ramen::buildGlassbeakModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::RailConductorEncounter>(&rf.enc)) { drawModel(ramen::buildRailConductorModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::BrineMatriarchEncounter>(&rf.enc)) { drawModel(ramen::buildBrineMatriarchModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::ChalkCombEncounter>(&rf.enc)) { drawModel(ramen::buildChalkCombModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::LatticeBantamEncounter>(&rf.enc)) { drawModel(ramen::buildLatticeBantamModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::BlizzardBroodyEncounter>(&rf.enc)) { drawModel(ramen::buildBlizzardBroodyModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::OrchardHenEncounter>(&rf.enc)) { drawModel(ramen::buildOrchardHenModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::ChimneyRoosterEncounter>(&rf.enc)) { drawModel(ramen::buildChimneyRoosterModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::BellringerEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildBellringerModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::ArchivistChickEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildArchivistChickModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::BrothBrokerEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildBrothBrokerModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::LanternFowlEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildLanternFowlModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::ChashuEmperorEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildChashuEmperorModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::TonkotsuTitanEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTonkotsuTitanModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::TruffleTyrantEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTruffleTyrantModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  if(!drewBossModel) { const float fr=tele?1.f:.85f, fg=tele?.55f:.56f, fb=exec?.1f:.12f; box(bx,bh+.9f,bz,.9f,1.8f,.9f,fr+hitFlash*(1.f-fr)*.8f,fg+hitFlash*(1.f-fg)*.8f,fb+hitFlash*(1.f-fb)*.8f); }
   if(tele || exec) ring(bx,bz,1.5f,tele?1.f:.9f,tele?.8f:.2f,tele?.1f:.1f);
   // Health bar above the boss: dark backing, green fill by HP.
   const float frac=rf.bossMaxHealth()>0?float(rf.bossHealth())/float(rf.bossMaxHealth()):0.f;
@@ -1966,6 +1981,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openBowlBuilder(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.openBowlBuilder(); }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.builder.open?1:0; }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_fightMaxHealth(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.regionalActive()?session.regional->bossMaxHealth():arena.phaseMaxHealth; }
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_pickupDelta(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.freshPickupDelta(player); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderText(JNIEnv* env,jobject,jint presence) {
  std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::bowlBuilderText(session.builder,session.levels,session.loadouts,static_cast<unsigned>(presence)&ramen::kPresenceMask,&session.mastery); return env->NewStringUTF(text.c_str());
 }

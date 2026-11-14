@@ -278,6 +278,17 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  s+="\n";
  if(q.state==QteState::ResultAnimation) {
   s+=q.anyFailure?"STRUCK!":"DODGED!";
+  // Fourth line: per-player outcomes for the judged set (Batch B/A7).
+  // The third line stays empty so HUD parsers keep reading seconds
+  // from line 3 only while a prompt is live.
+  std::string outcomes;
+  for(int i=0;i<12;i++) {
+   if(!q.promptTargets[static_cast<std::size_t>(i)]) continue;
+   if(!outcomes.empty()) outcomes+=" ";
+   const auto& r=q.results[static_cast<std::size_t>(i)];
+   outcomes+="P"+std::to_string(i+1)+" "+(r.disconnected?"OFF":!r.responded?"WAIT":r.success?"SAFE":"HIT");
+  }
+  if(!outcomes.empty()) { s+="\n\n"; s+=outcomes; }
   return s;
  }
  s+=QteSequence::promptText(q.activePrompt().action);
@@ -298,6 +309,26 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
    counts+="P"+std::to_string(i+1)+" "+std::to_string(q.mashCount(i))+"/"+std::to_string(q.activePrompt().mashThreshold);
   }
   if(!counts.empty()) { s+="\n"; s+=counts; }
+ } else {
+  // Fourth line: per-player pressed/not-pressed status (Batch B/A7),
+  // the non-mash counterpart of the mash progress line. While the
+  // deadline runs, the judged set is promptTargets (a player who
+  // joined after the deadline started is never judged and never
+  // shown); before the deadline starts, the set is presence plus the
+  // prompt target, matching the mash line.
+  std::string status;
+  const bool judged=q.state==QteState::AwaitingInput;
+  for(int i=0;i<12;i++) {
+   if(judged) { if(!q.promptTargets[static_cast<std::size_t>(i)]) continue; }
+   else {
+    if((q.lastPresence&(1u<<static_cast<unsigned>(i)))==0) continue;
+    if(q.activePrompt().targetPlayer>=0 && q.activePrompt().targetPlayer!=i) continue;
+   }
+   if(!status.empty()) status+=" ";
+   const auto& r=q.results[static_cast<std::size_t>(i)];
+   status+="P"+std::to_string(i+1)+" "+(r.disconnected?"OFF":r.responded?"DONE":"WAIT");
+  }
+  if(!status.empty()) { s+="\n"; s+=status; }
  }
  return s;
 }

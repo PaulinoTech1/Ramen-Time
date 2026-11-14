@@ -54,7 +54,7 @@ inline constexpr int kMaxBossModelPartsC=24;
 // roof, three gold resonance rings at the base. Tallest silhouette in
 // the group (about 3.9 high, 3.2 wide). While telegraphing the bell
 // swings sideways; while executing, the rings pulse outward.
-inline Model buildBellringerModel(const Bellringer& boss,int ticks) {
+inline Model buildBellringerModel(const Bellringer& boss,int ticks,float hitFlash=0.f) {
  Model m; Adder add{m};
  const float x=boss.x, z=boss.z, h=boss.height;
  const bool tele=boss.state==BossState::Telegraph;
@@ -74,14 +74,14 @@ inline Model buildBellringerModel(const Bellringer& boss,int ticks) {
  add.sphere(x,h+0.5f,z+0.75f,0.3f,0.9f,0.85f,0.7f); // small chicken body at the tower foot
  add.sphere(x,h+0.95f,z+0.75f,0.18f,1.f,0.78f,0.23f); // head
  add.box(x,h+0.9f,z+0.95f,0.08f,0.05f,0.12f,1.f,0.32f,0.1f); // beak
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 
 // The Archivist Chick: a low wide library. Two book stacks flank a
 // parchment body, spectacles on the head, a red archive seal floating
 // above. Widest flat silhouette in the group after the Broker, but
 // short (about 2.5 high) and the only green-led palette.
-inline Model buildArchivistChickModel(const ArchivistChick& boss,int ticks) {
+inline Model buildArchivistChickModel(const ArchivistChick& boss,int ticks,float hitFlash=0.f) {
  Model m; Adder add{m};
  const float x=boss.x, z=boss.z, h=boss.height;
  (void)ticks;
@@ -101,14 +101,14 @@ inline Model buildArchivistChickModel(const ArchivistChick& boss,int ticks) {
  add.box(x+1.1f,h+1.55f,z,0.35f,0.25f,0.3f,0.5f,0.15f,0.2f);
  add.box(x+1.1f,h+1.95f,z,0.35f,0.12f,0.28f,0.85f,0.8f,0.65f);
  add.cyl(x,h+2.4f,z+0.1f,0.35f,0.05f,0.7f,0.1f,0.1f,12,0.6f,0.2f); // red archive seal
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 
 // The Broth Broker: a wide trading floor. Dark wood desk, a long green
 // ticker tape with red and green segments that scroll with ticks, a
 // gold balance scale above, a tanuki-brown body with a belly drum and
 // a black top hat. The only desk-and-scale silhouette.
-inline Model buildBrothBrokerModel(const BrothBroker& boss,int ticks) {
+inline Model buildBrothBrokerModel(const BrothBroker& boss,int ticks,float hitFlash=0.f) {
  Model m; Adder add{m};
  const float x=boss.x, z=boss.z, h=boss.height;
  const float scroll=0.2f*std::sin(static_cast<float>(ticks)*0.15f);
@@ -125,14 +125,14 @@ inline Model buildBrothBrokerModel(const BrothBroker& boss,int ticks) {
  add.cyl(x-0.85f,h+1.85f,z-0.2f,0.25f,0.04f,0.85f,0.65f,0.2f,12,0.4f,0.7f); // scale pans
  add.cyl(x+0.85f,h+1.85f,z-0.2f,0.25f,0.04f,0.85f,0.65f,0.2f,12,0.4f,0.7f);
  add.cyl(x,h+2.0f,z-0.2f,0.22f,0.25f,0.1f,0.1f,0.1f,12); // black top hat
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 
 // The Lantern Fowl: a paper lantern house. A big warm-orange lantern
 // body with dark ribs and caps, a great white eye with a dark pupil
 // that widens while telegraphing, a red tongue, and two small side
 // lanterns. The only round glowing silhouette.
-inline Model buildLanternFowlModel(const LanternFowl& boss,int ticks) {
+inline Model buildLanternFowlModel(const LanternFowl& boss,int ticks,float hitFlash=0.f) {
  Model m; Adder add{m};
  const float x=boss.x, z=boss.z, h=boss.height;
  (void)ticks;
@@ -149,14 +149,14 @@ inline Model buildLanternFowlModel(const LanternFowl& boss,int ticks) {
  add.box(x+0.7f,h+1.5f,z+0.3f,0.15f,0.25f,0.02f,0.95f,0.9f,0.75f); // torn paper flap
  add.sphere(x-1.1f,h+1.0f,z,0.2f,1.f,0.72f,0.3f); // small side lanterns
  add.sphere(x+1.1f,h+1.0f,z,0.2f,1.f,0.72f,0.3f);
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 
 // The Chashu Emperor: a pig. Round pink body, crowned head, and the
 // emperor_chashu itself: three rolled chashu slices on a gold platter
 // at the front. The only crowned silhouette, and the only model with
 // a food platter.
-inline Model buildChashuEmperorModel(const ChashuEmperor& boss,int ticks) {
+inline Model buildChashuEmperorModel(const ChashuEmperor& boss,int ticks,float hitFlash=0.f) {
  Model m; Adder add{m};
  const float x=boss.x, z=boss.z, h=boss.height;
  (void)ticks;
@@ -178,14 +178,14 @@ inline Model buildChashuEmperorModel(const ChashuEmperor& boss,int ticks) {
  for(float lx:{-0.5f,0.5f}) for(float lz:{-0.5f,0.5f}) // four legs
   add.box(x+lx,h+0.15f,z+lz,0.12f,0.15f,0.12f,0.85f,0.5f,0.45f);
  add.box(x,h+0.9f,z-0.9f,0.06f,0.06f,0.25f,0.9f,0.55f,0.5f); // curled tail
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 
 // The Tonkotsu Titan: a pig in a broth vat. A steel vat with a milky
 // broth surface, the Titan rising from it, a ladle raised, steam
 // wisps, and a four-bar collagen cage around the vat. The only vat
 // silhouette, and the tallest pig.
-inline Model buildTonkotsuTitanModel(const TonkotsuTitan& boss,int ticks) {
+inline Model buildTonkotsuTitanModel(const TonkotsuTitan& boss,int ticks,float hitFlash=0.f) {
  Model m; Adder add{m};
  const float x=boss.x, z=boss.z, h=boss.height;
  const float steam=0.1f*std::sin(static_cast<float>(ticks)*0.2f);
@@ -202,14 +202,14 @@ inline Model buildTonkotsuTitanModel(const TonkotsuTitan& boss,int ticks) {
   add.sphere(x-0.5f+0.5f*static_cast<float>(i),h+1.95f+0.15f*static_cast<float>(i)+steam,0.4f,0.12f,1.f,1.f,1.f,4,6,0.9f);
  for(float a:{0.f,1.5708f,3.14159f,4.71239f}) // collagen cage bars
   add.box(x+std::cos(a)*1.25f,h+0.8f,z+std::sin(a)*1.25f,0.05f,0.8f,0.05f,0.55f,0.58f,0.6f,0.5f,0.7f);
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 
 // The Truffle Tyrant: a pig on a truffle mound. A near-black truffle
 // mound, the Tyrant in a white toque on top, a gold plate with three
 // truffle slices at the front, and two mauve aroma rings at the base.
 // The only mound silhouette, and the only near-black palette.
-inline Model buildTruffleTyrantModel(const TruffleTyrant& boss,int ticks) {
+inline Model buildTruffleTyrantModel(const TruffleTyrant& boss,int ticks,float hitFlash=0.f) {
  Model m; Adder add{m};
  const float x=boss.x, z=boss.z, h=boss.height;
  const float aroma=0.1f*std::sin(static_cast<float>(ticks)*0.15f);
@@ -226,7 +226,7 @@ inline Model buildTruffleTyrantModel(const TruffleTyrant& boss,int ticks) {
  add.cyl(x,h+0.15f,z,1.6f+aroma,0.03f,0.7f,0.55f,0.75f,24,0.9f); // aroma rings
  add.cyl(x,h+0.25f,z,1.3f+aroma,0.03f,0.7f,0.55f,0.75f,24,0.9f);
  add.box(x,h+1.6f,z-0.55f,0.05f,0.05f,0.2f,0.75f,0.45f,0.4f); // curled tail
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 } // namespace regionalModelsC
 } // namespace ramen

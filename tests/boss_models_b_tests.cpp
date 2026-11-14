@@ -80,6 +80,22 @@ Stats checkBoss(const char* name,Boss boss,Builder build,float expectW,float exp
  (void)name;
  return s;
 }
+bool sameColors(const Model& a,const Model& b) {
+ if(a.parts.size()!=b.parts.size()) return false;
+ for(std::size_t i=0;i<a.parts.size();i++) if(!near(a.parts[i].r,b.parts[i].r) || !near(a.parts[i].g,b.parts[i].g) || !near(a.parts[i].b,b.parts[i].b)) return false;
+ return true;
+}
+void checkFlash(const Model& plain,const Model& full,const Model& over,const char* name) {
+ require(sameColors(full,over),name);
+ require(plain.parts.size()==full.parts.size(),name);
+ float plainSum=0, fullSum=0;
+ for(std::size_t i=0;i<plain.parts.size();i++) {
+  require(full.parts[i].r>=plain.parts[i].r && full.parts[i].g>=plain.parts[i].g && full.parts[i].b>=plain.parts[i].b,name);
+  plainSum+=plain.parts[i].r+plain.parts[i].g+plain.parts[i].b;
+  fullSum+=full.parts[i].r+full.parts[i].g+full.parts[i].b;
+ }
+ require(fullSum>plainSum,name);
+}
 } // namespace
 int main() {
  // --- Registry linkage: the five group B bosses and their arenas ---
@@ -166,6 +182,21 @@ int main() {
    if(near(p.r,1.f) && near(p.g,0.5f) && near(p.b,0.1f)) ember=true;
   }
   require(brick && ember,"Chimney Rooster carries the brick stack and ember glow");
+ }
+ // Hit flash (Batch B/A6): full flash brightens every part without
+ // changing the part count; over-range input clamps to full flash;
+ // the default is no flash.
+ {
+  const auto plain=buildChalkCombModel(ChalkComb{},0,0.f);
+  const auto full=buildChalkCombModel(ChalkComb{},0,1.f);
+  const auto over=buildChalkCombModel(ChalkComb{},0,2.f);
+  const auto dflt=buildChalkCombModel(ChalkComb{},0);
+  checkFlash(plain,full,over,"chalk flash");
+  require(sameColors(plain,dflt),"the default flash is no flash");
+  checkFlash(buildLatticeBantamModel(LatticeBantam{},0,0.f),buildLatticeBantamModel(LatticeBantam{},0,1.f),buildLatticeBantamModel(LatticeBantam{},0,2.f),"lattice flash");
+  checkFlash(buildBlizzardBroodyModel(BlizzardBroody{},0,0.f),buildBlizzardBroodyModel(BlizzardBroody{},0,1.f),buildBlizzardBroodyModel(BlizzardBroody{},0,2.f),"blizzard flash");
+  checkFlash(buildOrchardHenModel(OrchardHen{},0,0.f),buildOrchardHenModel(OrchardHen{},0,1.f),buildOrchardHenModel(OrchardHen{},0,2.f),"orchard flash");
+  checkFlash(buildChimneyRoosterModel(ChimneyRooster{},0,0.f),buildChimneyRoosterModel(ChimneyRooster{},0,1.f),buildChimneyRoosterModel(ChimneyRooster{},0,2.f),"chimney flash");
  }
  std::cout<<"boss_models_b_tests: "<<checks<<" checks passed\n";
  return 0;

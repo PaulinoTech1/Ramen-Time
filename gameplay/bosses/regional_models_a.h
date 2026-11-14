@@ -42,7 +42,7 @@ inline bool isTelegraph(BossState s) { return s==BossState::Telegraph; }
 // gauges with red needles, a lockwheel on the front, and overlapping
 // metallic plate feathers. Signature colour: copper (0.62, 0.35, 0.18).
 // Silhouette: widest body of the group at boiler height, hood peak 2.7.
-inline Model buildKettleWardenModel(const KettleWarden& boss,int ticks) {
+inline Model buildKettleWardenModel(const KettleWarden& boss,int ticks,float hitFlash=0.f) {
  Model m;
  regionalModelsA::Adder add{m};
  const float x=boss.x, z=boss.z, h=boss.height;
@@ -72,13 +72,13 @@ inline Model buildKettleWardenModel(const KettleWarden& boss,int ticks) {
  add.box(x-0.4f,0.1f+h,z,0.12f,0.1f,0.25f,0.9f,0.5f,0.1f); // left foot
  add.box(x+0.4f,0.1f+h,z,0.12f,0.1f,0.25f,0.9f,0.5f,0.1f); // right foot
  add.sphere(x,2.25f+h+windup+steamBob,z,0.14f,0.95f,0.95f,0.95f,0.9f,0.f); // steam wisp above the hood
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 // Census Hen: a tall narrow tower of file drawers with brass handles and
 // label slots, a ledger on top, red tape bands across the body, and a
 // stamp held at the side. Signature colour: ink blue (0.15, 0.25, 0.55).
 // Silhouette: tallest and narrowest of the group, 3.3 high, 1.1 wide.
-inline Model buildCensusHenModel(const CensusHen& boss,int ticks) {
+inline Model buildCensusHenModel(const CensusHen& boss,int ticks,float hitFlash=0.f) {
  (void)ticks;
  Model m;
  regionalModelsA::Adder add{m};
@@ -110,14 +110,14 @@ inline Model buildCensusHenModel(const CensusHen& boss,int ticks) {
  add.box(x-0.35f,0.08f+h,z,0.1f,0.08f,0.22f,0.1f,0.1f,0.12f); // left foot
  add.box(x+0.35f,0.08f+h,z,0.1f,0.08f,0.22f,0.1f,0.1f,0.12f); // right foot
  add.cone(x,2.95f+h+windup,z,0.08f,0.35f,0.85f,0.65f,0.2f,0.4f,0.8f); // brass crest plume
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 // Glassbeak: a pale glass prism body with light-catching facets, a long
 // thin beak, three glass crest shards, fanned glass tail shards, and
 // three orbiting prism shards that widen while telegraphing. Signature
 // colour: pale glass cyan (0.65, 0.85, 0.90). Silhouette: angular and
 // narrow, beak reaching forward, tail fanned behind.
-inline Model buildGlassbeakModel(const Glassbeak& boss,int ticks) {
+inline Model buildGlassbeakModel(const Glassbeak& boss,int ticks,float hitFlash=0.f) {
  Model m;
  regionalModelsA::Adder add{m};
  const float x=boss.x, z=boss.z, h=boss.height;
@@ -146,14 +146,14 @@ inline Model buildGlassbeakModel(const Glassbeak& boss,int ticks) {
  }
  add.cone(x-0.55f,0.25f+h,z+0.4f,0.08f,0.3f,0.75f,0.9f,0.95f,0.15f,0.05f); // ground shard 1
  add.cone(x+0.55f,0.25f+h,z+0.4f,0.08f,0.3f,0.75f,0.9f,0.95f,0.15f,0.05f); // ground shard 2
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 // Rail Conductor: a navy uniform body on a flat rail platform with a
 // yellow edge stripe, a conductor cap with a gold badge, a raised
 // lantern, a red departure flag, gold buttons, and a timetable board.
 // Signature colour: uniform navy (0.12, 0.16, 0.45). Silhouette: flat
 // wide platform base with a tall thin body and a lantern held high.
-inline Model buildRailConductorModel(const RailConductor& boss,int ticks) {
+inline Model buildRailConductorModel(const RailConductor& boss,int ticks,float hitFlash=0.f) {
  (void)ticks;
  Model m;
  regionalModelsA::Adder add{m};
@@ -184,14 +184,14 @@ inline Model buildRailConductorModel(const RailConductor& boss,int ticks) {
  add.box(x+0.2f,0.2f+h,z,0.1f,0.08f,0.22f,0.08f,0.08f,0.1f); // right foot
  add.box(x+1.35f,0.9f+h,z-0.3f,0.3f,0.5f,0.04f,0.9f,0.88f,0.78f); // timetable board
  add.box(x,1.45f+h,z+0.3f,0.08f,0.06f,0.05f,0.82f,0.84f,0.86f,0,0.3f,0.9f); // whistle at the neck
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 // Brine Matriarch: a low wide brine-stained stone base in a shallow
 // teal disc, a squat kappa body, a wide-brim straw hat, a broth bowl
 // balanced on her head, sampling jars, a hydrometer gauge, and floating
 // cucumber islands. Signature colour: brine teal (0.25, 0.50, 0.45).
 // Silhouette: lowest and widest of the group, 2.6 across the shallows.
-inline Model buildBrineMatriarchModel(const BrineMatriarch& boss,int ticks) {
+inline Model buildBrineMatriarchModel(const BrineMatriarch& boss,int ticks,float hitFlash=0.f) {
  (void)ticks;
  Model m;
  regionalModelsA::Adder add{m};
@@ -224,6 +224,6 @@ inline Model buildBrineMatriarchModel(const BrineMatriarch& boss,int ticks) {
  add.box(x,1.0f+h,z-0.55f,0.4f,0.5f,0.08f,0.2f,0.3f,0.22f); // shell on her back
  add.cyl(x-1.15f,0.45f+h,z-0.6f,0.03f,0.7f,0.3f,0.45f,0.25f,0.95f,0.f); // reed 1
  add.cyl(x+1.15f,0.5f+h,z-0.6f,0.03f,0.8f,0.3f,0.45f,0.25f,0.95f,0.f); // reed 2
- return m;
+ applyHitFlash(m,hitFlash); return m;
 }
 } // namespace ramen
