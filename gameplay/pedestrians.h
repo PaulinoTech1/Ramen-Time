@@ -28,9 +28,13 @@
 // - Cap: kMaxPedestriansPerArea = 4 per outdoor area, 0 in the
 //   Technocopia interiors (no street life indoors). The count is fixed
 //   per area, never stored, never scaled by anything the player does.
-// - No two pedestrians on screen share a look where avoidable: the 8
+// - No two pedestrians on screen share a look where avoidable: the 24
 //   looks below differ in coat colour, height, width, and accessory,
-//   and a crowd takes distinct looks from a seeded shuffle.
+//   and a crowd takes distinct looks from a seeded shuffle. The 24
+//   looks share 8 accessory kinds; what stays distinct is the (coat
+//   colour, accessory) pair. The crowd struct holds up to
+//   kPedestrianCrowdCapacity (20) for the benchmark crowd; normal
+//   crowds still hold pedestrianCountForArea.
 //
 // Determinism: a crowd is seeded only from (area, day). Two crowds built
 // from the same area and day step identically, tick for tick, because all
@@ -54,7 +58,17 @@
 namespace ramen {
 // Cap: at most 4 pedestrians in any one outdoor area, 0 indoors.
 inline constexpr int kMaxPedestriansPerArea=4;
-inline constexpr int kPedestrianLookCount=8;
+// Accessory kinds (0 none, 1 cap, 2 wide-brim hat, 3 scarf, 4 hood,
+// 5 apron, 6 satchel, 7 tall hat). Distinct from the look count: 24
+// looks reuse the 8 accessory kinds with distinct coat colours.
+inline constexpr int kPedestrianAccessoryCount=8;
+// Look variants: 24, so a 20-pedestrian benchmark crowd can give
+// every pedestrian a distinct look. Indices 0-7 are byte-identical
+// to the original 8, so existing crowds and determinism hold.
+inline constexpr int kPedestrianLookCount=24;
+// Room in a PedestrianCrowd for the benchmark crowd (20 ambient
+// pedestrians). Normal crowds still hold pedestrianCountForArea.
+inline constexpr int kPedestrianCrowdCapacity=20;
 // Pedestrian count for an area: 4 outdoors, 0 in the Technocopia
 // interiors (they have no street gates and no street life).
 inline int pedestrianCountForArea(AreaId area) {
@@ -128,7 +142,9 @@ struct PedestrianLook {
  float width{0.27f}; // body width
  int accessory{}; // 0 none, 1 cap, 2 wide-brim hat, 3 scarf, 4 hood, 5 apron, 6 satchel, 7 tall hat
 };
-inline constexpr std::array<PedestrianLook,8> kPedestrianLooks{{
+inline constexpr std::array<PedestrianLook,24> kPedestrianLooks{{
+ // Indices 0-7: the original set, byte-identical (see
+ // tests/npc_density_tests.cpp, which pins these values).
  {0.75f,0.20f,0.15f,1.00f,0.27f,3},
  {0.15f,0.55f,0.55f,0.92f,0.25f,1},
  {0.85f,0.65f,0.15f,1.08f,0.30f,2},
@@ -137,19 +153,38 @@ inline constexpr std::array<PedestrianLook,8> kPedestrianLooks{{
  {0.25f,0.35f,0.60f,0.90f,0.25f,6},
  {0.80f,0.40f,0.15f,1.06f,0.28f,7},
  {0.85f,0.80f,0.70f,0.97f,0.27f,0},
+ // Indices 8-23: new variants, one distinct coat colour each, so a
+ // 20-pedestrian crowd can be fully distinct. Heights 0.90-1.08 and
+ // widths 0.20-0.35, same ranges as the original set.
+ {0.10f,0.20f,0.45f,0.98f,0.29f,1}, // deep navy, cap
+ {0.60f,0.10f,0.30f,1.04f,0.24f,2}, // burgundy, wide-brim hat
+ {0.30f,0.60f,0.15f,0.93f,0.31f,0}, // leaf green, plain
+ {0.90f,0.55f,0.70f,1.00f,0.26f,3}, // pink, scarf
+ {0.15f,0.70f,0.75f,1.07f,0.28f,5}, // bright teal, apron
+ {0.45f,0.35f,0.15f,0.91f,0.30f,6}, // brown, satchel
+ {0.70f,0.70f,0.20f,1.03f,0.25f,7}, // olive yellow, tall hat
+ {0.35f,0.15f,0.60f,0.96f,0.33f,4}, // violet, hood
+ {0.95f,0.85f,0.45f,1.01f,0.27f,0}, // pale gold, plain
+ {0.20f,0.30f,0.30f,1.05f,0.26f,1}, // dark slate, cap
+ {0.65f,0.35f,0.55f,0.94f,0.29f,2}, // mauve, wide-brim hat
+ {0.10f,0.50f,0.35f,0.99f,0.24f,3}, // sea green, scarf
+ {0.85f,0.30f,0.45f,1.08f,0.32f,6}, // rose, satchel
+ {0.40f,0.55f,0.85f,0.92f,0.28f,7}, // sky blue, tall hat
+ {0.55f,0.60f,0.25f,1.06f,0.25f,5}, // moss, apron
+ {0.25f,0.25f,0.25f,0.97f,0.30f,4}, // charcoal, hood
 }};
 inline bool validPedestrianLook(const PedestrianLook& l) {
  return l.r>=0.f && l.r<=1.f && l.g>=0.f && l.g<=1.f && l.b>=0.f && l.b<=1.f
   && l.height>=0.9f && l.height<=1.08f && l.width>=0.2f && l.width<=0.35f
-  && l.accessory>=0 && l.accessory<kPedestrianLookCount;
+  && l.accessory>=0 && l.accessory<kPedestrianAccessoryCount;
 }
 // A crowd: one AmbientPedestrian per slot plus its distinct look.
 // Transient only: rebuilt from (area, day), never saved.
 struct PedestrianCrowd {
  AreaId area{AreaId::Market};
  int count{};
- std::array<AmbientPedestrian,kMaxPedestriansPerArea> pedestrians{};
- std::array<PedestrianLook,kMaxPedestriansPerArea> looks{};
+ std::array<AmbientPedestrian,kPedestrianCrowdCapacity> pedestrians{};
+ std::array<PedestrianLook,kPedestrianCrowdCapacity> looks{};
 };
 inline bool validPedestrianCrowd(const PedestrianCrowd& c) {
  if(c.count!=pedestrianCountForArea(c.area)) return false;
@@ -208,7 +243,7 @@ inline bool pickPedestrianSpawn(AreaId area,AmbientPedestrian& p) {
 } // namespace detail
 // Build a crowd for an area on a world day. Deterministic in (area,
 // day): the seed mixes area and day only, each pedestrian's seed derives
-// from it, and looks are a seeded shuffle of the 8 variants, so the
+// from it, and looks are a seeded shuffle of the 24 variants, so the
 // first `count` looks are always distinct.
 inline PedestrianCrowd makePedestrianCrowd(AreaId area,int day) {
  PedestrianCrowd c;
@@ -216,7 +251,8 @@ inline PedestrianCrowd makePedestrianCrowd(AreaId area,int day) {
  c.count=pedestrianCountForArea(area);
  std::uint32_t seed=2166136261u ^ (static_cast<std::uint32_t>(area)*2654435761u) ^ (static_cast<std::uint32_t>(day)*40503u);
  if(seed==0) seed=1;
- std::array<int,kPedestrianLookCount> order{{0,1,2,3,4,5,6,7}};
+ std::array<int,kPedestrianLookCount> order{};
+ for(int i=0;i<kPedestrianLookCount;i++) order[static_cast<std::size_t>(i)]=i;
  std::uint32_t shuffle=seed;
  for(int i=kPedestrianLookCount-1;i>0;i--) {
   shuffle=shuffle*1664525u+1013904223u;
@@ -269,38 +305,42 @@ inline void stepPedestrianCrowd(PedestrianCrowd& c) {
 // gameplay/models.h: body box, head sphere, two feet, a walk bob while
 // moving, plus the look's accessory. Flat colours, roughness 0.85,
 // metalness 0, no texture slot, so it renders exactly like the other
-// flat-colour figures.
-inline Model buildPedestrianModel(const AmbientPedestrian& p,const PedestrianLook& look,int ticks) {
+// flat-colour figures. rotY turns the whole figure about its own
+// centre (feet, apron, and satchel offsets rotate with it); the
+// default 0 reproduces the previous geometry exactly, so existing
+// callers and tests are unaffected.
+inline Model buildPedestrianModel(const AmbientPedestrian& p,const PedestrianLook& look,int ticks,float rotY=0.f) {
  Model m;
  const float s=look.height;
  const float bob=(p.pauseTicks==0)?0.03f*std::sin(static_cast<float>(ticks)*0.3f):0.f;
  const float w=look.width;
- m.parts.push_back(ModelPart{transformMesh(boxMesh(w,0.5f*s,0.25f),p.x,0.65f*s+bob,p.z,0),look.r,look.g,look.b});
- m.parts.push_back(ModelPart{transformMesh(sphereMesh(0.23f,6,8),p.x,1.3f*s+bob,p.z,0),0.85f,0.72f,0.56f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.18f,0.18f),p.x-0.16f,0.18f,p.z,0),0.1f,0.13f,0.18f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.18f,0.18f),p.x+0.16f,0.18f,p.z,0),0.1f,0.13f,0.18f});
+ const float c=std::cos(rotY),sn=std::sin(rotY);
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(w,0.5f*s,0.25f),p.x,0.65f*s+bob,p.z,rotY),look.r,look.g,look.b});
+ m.parts.push_back(ModelPart{transformMesh(sphereMesh(0.23f,6,8),p.x,1.3f*s+bob,p.z,rotY),0.85f,0.72f,0.56f});
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.18f,0.18f),p.x-0.16f*c,0.18f,p.z+0.16f*sn,rotY),0.1f,0.13f,0.18f});
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.18f,0.18f),p.x+0.16f*c,0.18f,p.z-0.16f*sn,rotY),0.1f,0.13f,0.18f});
  switch(look.accessory) {
   case 1: // cap
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.12f,0.03f,0.12f),p.x,1.52f*s+bob,p.z,0),0.15f,0.15f,0.18f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.12f,0.03f,0.12f),p.x,1.52f*s+bob,p.z,rotY),0.15f,0.15f,0.18f});
    break;
   case 2: // wide-brim hat
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.21f,0.02f,0.21f),p.x,1.5f*s+bob,p.z,0),0.3f,0.22f,0.12f});
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.12f,0.08f,0.12f),p.x,1.58f*s+bob,p.z,0),0.3f,0.22f,0.12f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.21f,0.02f,0.21f),p.x,1.5f*s+bob,p.z,rotY),0.3f,0.22f,0.12f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.12f,0.08f,0.12f),p.x,1.58f*s+bob,p.z,rotY),0.3f,0.22f,0.12f});
    break;
   case 3: // scarf
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.15f,0.04f,0.14f),p.x,1.05f*s+bob,p.z,0),0.9f,0.85f,0.6f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.15f,0.04f,0.14f),p.x,1.05f*s+bob,p.z,rotY),0.9f,0.85f,0.6f});
    break;
   case 4: // hood
-   m.parts.push_back(ModelPart{transformMesh(sphereMesh(0.26f,6,8),p.x,1.3f*s+bob,p.z,0),look.r*0.7f,look.g*0.7f,look.b*0.7f});
+   m.parts.push_back(ModelPart{transformMesh(sphereMesh(0.26f,6,8),p.x,1.3f*s+bob,p.z,rotY),look.r*0.7f,look.g*0.7f,look.b*0.7f});
    break;
   case 5: // apron
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.17f,0.025f),p.x,0.6f*s+bob,p.z+0.14f,0),0.9f,0.86f,0.78f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.1f,0.17f,0.025f),p.x+0.14f*sn,0.6f*s+bob,p.z+0.14f*c,rotY),0.9f,0.86f,0.78f});
    break;
   case 6: // satchel
-   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.09f,0.11f,0.04f),p.x+0.2f,0.7f*s+bob,p.z,0),0.4f,0.28f,0.16f});
+   m.parts.push_back(ModelPart{transformMesh(boxMesh(0.09f,0.11f,0.04f),p.x+0.2f*c,0.7f*s+bob,p.z-0.2f*sn,rotY),0.4f,0.28f,0.16f});
    break;
   case 7: // tall hat
-   m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.12f,0.25f,8),p.x,1.58f*s+bob,p.z,0),0.12f,0.12f,0.12f});
+   m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.12f,0.25f,8),p.x,1.58f*s+bob,p.z,rotY),0.12f,0.12f,0.12f});
    break;
   default: break; // 0: no accessory, the plain figure
  }

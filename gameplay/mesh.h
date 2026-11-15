@@ -69,6 +69,15 @@ inline float litShade(float nx,float ny,float nz,const DirectionalLight& light=k
 // within 0.1 of these, so the look is preserved when the stored shades
 // are replaced by the light.
 inline constexpr std::array<float,6> kBoxFaceShades{{0.7f,0.85f,0.6f,1.f,0.75f,0.65f}};
+// Mesh-construction counters (25-NPC mesh caching). Every primitive
+// builder below counts one construction and the vertices it generated;
+// transformMesh/mergeMeshes do NOT count (they move existing vertices,
+// they do not build geometry). Host tests read these to measure mesh
+// constructions per frame before vs after caching; the counters change
+// no geometry and never affect the determinism checksum.
+struct MeshBuildCounters { unsigned long long primitives{}; unsigned long long vertices{}; };
+inline MeshBuildCounters meshBuildCounters;
+inline void meshBuildCountersReset() { meshBuildCounters={}; }
 // A unit box centred at the origin, half-size hs per axis. 36 vertices
 // (12 triangles), face normals. The shade is 1 everywhere (a material
 // multiplier); the M10 light model provides the per-face variation.
@@ -92,6 +101,7 @@ inline Mesh boxMesh(float hx,float hy,float hz) {
   else { u=(c[2]+1)/2; v=(c[1]+1)/2; }
   m.vertices.push_back(MeshVertex{c[0]*hx,c[1]*hy,c[2]*hz,normals[face][0],normals[face][1],normals[face][2],1.f,u,v});
  }
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
  return m;
 }
 // A UV sphere (lat/long), radius r, latSegments x lonSegments quads.
@@ -114,6 +124,7 @@ inline Mesh sphereMesh(float r,int latSegments=8,int lonSegments=12) {
    m.vertices.insert(m.vertices.end(),{a,b,c,b,d,c});
   }
  }
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
  return m;
 }
 // A cylinder along Y, radius r, height h, segments sides. Caps included.
@@ -140,6 +151,7 @@ inline Mesh cylinderMesh(float r,float h,int segments=12) {
    MeshVertex{0,y1,0,0,1,0,1.f,.5f,.5f},MeshVertex{x0,y1,z0,0,1,0,1.f,pu0,pv0},MeshVertex{x1,y1,z1,0,1,0,1.f,pu1,pv1},
    MeshVertex{0,y0,0,0,-1,0,1.f,.5f,.5f},MeshVertex{x1,y0,z1,0,-1,0,1.f,pu1,pv1},MeshVertex{x0,y0,z0,0,-1,0,1.f,pu0,pv0}});
  }
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
  return m;
 }
 // A cone along Y, base radius r, height h, apex at +h/2. Segments sides.
@@ -165,6 +177,7 @@ inline Mesh coneMesh(float r,float h,int segments=12) {
    MeshVertex{x0,y0,z0,nx0,ny,nz0,1.f,ua0,0},MeshVertex{x1,y0,z1,nx1,ny,nz1,1.f,ua1,0},MeshVertex{0,y1,0,0,1,0,1.f,uam,1},
    MeshVertex{0,y0,0,0,-1,0,1.f,.5f,.5f},MeshVertex{x1,y0,z1,0,-1,0,1.f,pu1,pv1},MeshVertex{x0,y0,z0,0,-1,0,1.f,pu0,pv0}});
  }
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
  return m;
 }
 // Translate, rotate about Y (radians), then scale (uniform). Rotation is

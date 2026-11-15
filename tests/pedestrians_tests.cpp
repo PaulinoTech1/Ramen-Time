@@ -37,13 +37,16 @@ int main() {
  }
  // --- Looks: distinct within a crowd, distinct coat colours overall ---
  {
+  // With 24 looks sharing 8 accessory kinds, accessories repeat by
+  // design; what stays distinct is the (coat colour, accessory) pair,
+  // so no two on-screen pedestrians share a look.
   for(int i=0;i<kPedestrianLookCount;i++) {
    require(validPedestrianLook(kPedestrianLooks[static_cast<std::size_t>(i)]),"every look is valid");
    for(int j=0;j<i;j++) {
     const auto& a=kPedestrianLooks[static_cast<std::size_t>(i)];
     const auto& b=kPedestrianLooks[static_cast<std::size_t>(j)];
     require(!(a.r==b.r && a.g==b.g && a.b==b.b),"no two looks share a coat colour");
-    require(a.accessory!=b.accessory,"no two looks share an accessory");
+    require(!(a.r==b.r && a.g==b.g && a.b==b.b && a.accessory==b.accessory),"no two looks share coat and accessory");
    }
   }
   const auto c=makePedestrianCrowd(AreaId::Market,3);

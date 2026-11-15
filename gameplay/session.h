@@ -46,6 +46,7 @@
 #include "broth_walkers.h"
 #include "worcester_npcs.h"
 #include "pedestrians.h"
+#include "npc_scheduler.h"
 #include "walkup_speakers.h"
 #include "npc_separation.h"
 #include "npc_selection.h"
@@ -1223,6 +1224,10 @@ struct Session {
  // from (area, day), never saved; see gameplay/pedestrians.h.
  PedestrianCrowd pedestrians{};
  int pedestrianDay{-1};
+ // NPC simulation scheduling (25-NPC merge): transient scheduler for the
+ // crowd above. Reset on every crowd rebuild (district entry, day
+ // change), never saved; see gameplay/npc_scheduler.h.
+ NpcScheduler pedestrianScheduler{};
  // NPC soft position awareness (NPC milestone Batch 1): runtime-only
  // draw offsets for the drawn figures, recomputed every exploring tick
  // by refreshNpcSeparation, never saved; see
@@ -2788,8 +2793,17 @@ struct Session {
    // Technocopia all step with exploration. The clock already advanced at
    // the top of step(); these systems read it.
    npcs.step(clock,world.area);
-   if(pedestrians.area!=world.area || pedestrianDay!=clock.day) { pedestrians=makePedestrianCrowd(world.area,clock.day); pedestrianDay=clock.day; }
-   stepPedestrianCrowd(pedestrians);
+   if(pedestrians.area!=world.area || pedestrianDay!=clock.day) { pedestrians=makePedestrianCrowd(world.area,clock.day); pedestrianDay=clock.day; pedestrianScheduler.reset(pedestrians); }
+   // Scheduled crowd step (25-NPC merge): the crowd steps through the
+   // scheduler at distance-based rates (30/10/2 Hz by band) with
+   // render interpolation between sim steps. The legacy per-tick
+   // stepPedestrianCrowd is unchanged and remains available for
+   // comparison. Focus is the centroid of the present walkers, as in
+   // DistrictWorld::refresh (12 walkers on current main).
+   float focusX=0,focusZ=0; int focusCount=0;
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { focusX+=world.walkers[i].x; focusZ+=world.walkers[i].z; ++focusCount; }
+   if(focusCount) { focusX/=static_cast<float>(focusCount); focusZ/=static_cast<float>(focusCount); } else { focusX=world.walkers[0].x; focusZ=world.walkers[0].z; }
+   stepPedestrianCrowdScheduled(pedestrians,pedestrianScheduler,focusX,focusZ);
    southbridgeNpcs.step(clock,world.area);
    turtle.stepInteraction();
    missRamen.stepInteraction();
