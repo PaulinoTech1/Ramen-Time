@@ -901,6 +901,165 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  upscaler.resize({w,h}); // Upscaler milestone 1: reallocates the scene target; aspect stays computed from the surface size.
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_resetArena(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); if(!session.fortuneBlocking()) arena=makeArena(); }
+// Arena identity (Arena + Boss Combat Milestone Phase 2a): per-arena
+// dressing from the existing box vocabulary, keyed to the registry
+// district/arenaId. Floor plates sit below the pad strips (top y 0.02 vs
+// strip bottom 0.0125: overlapping volumes, no coplanar faces); edge props
+// stand outside the movement clamp (z<=-5 or |x|>=7.5) so they never imply
+// collision or block a dodge. All dressing is STATIC (no pulsing, per Feel
+// Alive A21). Shapes and arrangements differ per arena, never hue alone.
+// Verified by code inspection + device evidence owed (native.cpp is never
+// host-compiled, so no host render covers scene dressing).
+void drawArenaDressing(ramen::BossId id) {
+ switch(id) {
+  case ramen::BossId::KettleWarden: // Canal District pressure house: iron plates, brick stack, pipe, canal strip.
+   box(0,.01f,0,14,.02f,9.5f,.23f,.24f,.26f);
+   box(0,.015f,0,.15f,.01f,9.5f,.1f,.1f,.11f); box(0,.015f,-1.5f,14,.01f,.12f,.1f,.1f,.11f); box(0,.015f,2.f,14,.01f,.12f,.1f,.1f,.11f);
+   box(-5.5f,1.5f,-6.f,2.f,3.f,1.2f,.45f,.22f,.16f);
+   box(2.f,2.2f,-6.f,6.f,.35f,.35f,.35f,.35f,.38f); box(4.5f,1.1f,-6.f,.35f,2.2f,.35f,.35f,.35f,.38f);
+   box(0,.02f,-5.2f,14,.02f,.8f,.2f,.45f,.55f);
+   break;
+  case ramen::BossId::CensusHen: // Downtown ledger office: ledger grid, filing cabinets, desk.
+   box(0,.01f,0,14,.02f,9.5f,.32f,.3f,.26f);
+   box(-3.5f,.015f,0,.08f,.01f,9.5f,.2f,.19f,.16f); box(0,.015f,0,.08f,.01f,9.5f,.2f,.19f,.16f); box(3.5f,.015f,0,.08f,.01f,9.5f,.2f,.19f,.16f);
+   box(0,.015f,-1.5f,14,.01f,.08f,.2f,.19f,.16f); box(0,.015f,2.f,14,.01f,.08f,.2f,.19f,.16f);
+   box(-6.f,.9f,-6.f,1.6f,1.8f,1.f,.4f,.42f,.45f); box(-4.f,.9f,-6.f,1.6f,1.8f,1.f,.38f,.4f,.43f);
+   box(3.f,.55f,-6.f,3.f,1.1f,1.2f,.4f,.3f,.2f); box(3.f,1.15f,-6.f,3.4f,.1f,1.4f,.5f,.38f,.25f);
+   break;
+  case ramen::BossId::Glassbeak: // Worcester Common glass garden: glass panes, shard columns.
+   box(-3.5f,.01f,-1.f,6.5f,.02f,4.5f,.75f,.85f,.88f); box(3.5f,.01f,-1.f,6.5f,.02f,4.5f,.7f,.82f,.86f);
+   box(-3.5f,.01f,3.25f,6.5f,.02f,3.5f,.78f,.87f,.9f); box(3.5f,.01f,3.25f,6.5f,.02f,3.5f,.72f,.83f,.87f);
+   box(-7.5f,1.2f,-5.5f,.5f,2.4f,.5f,.8f,.9f,.92f); box(-6.3f,.8f,-6.f,.4f,1.6f,.4f,.75f,.87f,.9f);
+   box(7.5f,1.5f,-5.5f,.5f,3.f,.5f,.8f,.9f,.92f); box(6.3f,.6f,-6.f,.4f,1.2f,.4f,.75f,.87f,.9f);
+   box(0,1.f,-6.5f,.6f,2.f,.6f,.82f,.91f,.93f);
+   break;
+  case ramen::BossId::RailConductor: // Union Station platform: stripes, safety line, clock, bench.
+   box(0,.01f,0,14,.02f,9.5f,.42f,.4f,.37f);
+   box(0,.015f,-3.5f,14,.01f,.3f,.85f,.7f,.2f);
+   box(0,.015f,-1.f,14,.01f,.15f,.3f,.29f,.27f); box(0,.015f,1.f,14,.01f,.15f,.3f,.29f,.27f); box(0,.015f,3.f,14,.01f,.15f,.3f,.29f,.27f);
+   box(-6.f,1.2f,-6.f,.25f,2.4f,.25f,.2f,.2f,.22f); box(-6.f,2.6f,-6.f,.9f,.9f,.15f,.9f,.88f,.8f);
+   box(4.f,.4f,-6.f,2.5f,.8f,.8f,.35f,.25f,.15f); box(4.f,.9f,-6.35f,2.5f,.7f,.15f,.35f,.25f,.15f);
+   break;
+  case ramen::BossId::BrineMatriarch: // Quinsigamond shallows: water sheet, sand bars, reeds, dock.
+   box(0,.01f,0,14,.02f,9.5f,.25f,.5f,.55f);
+   box(-4.f,.015f,1.f,3.f,.01f,2.f,.75f,.68f,.5f); box(4.f,.015f,-2.f,3.f,.01f,2.f,.75f,.68f,.5f);
+   box(-8.f,.8f,-3.f,.12f,1.6f,.12f,.3f,.5f,.25f); box(-8.3f,.7f,-2.f,.12f,1.4f,.12f,.32f,.52f,.26f);
+   box(8.f,.8f,-3.f,.12f,1.6f,.12f,.3f,.5f,.25f); box(8.3f,.7f,-2.f,.12f,1.4f,.12f,.32f,.52f,.26f);
+   box(-5.f,.5f,-6.f,.3f,1.f,.3f,.4f,.3f,.2f); box(5.f,.5f,-6.f,.3f,1.f,.3f,.4f,.3f,.2f); box(0,.55f,-6.f,11.f,.12f,.9f,.45f,.34f,.22f);
+   break;
+  case ramen::BossId::ChalkComb: // Clark geometry hall: slate, chalk grid + rectangle, chalkboard, pillars.
+   box(0,.01f,0,14,.02f,9.5f,.18f,.19f,.22f);
+   box(-3.5f,.015f,0,.08f,.01f,9.5f,.75f,.75f,.7f); box(3.5f,.015f,0,.08f,.01f,9.5f,.75f,.75f,.7f);
+   box(0,.015f,-2.5f,6.f,.01f,.12f,.9f,.9f,.85f); box(0,.015f,2.5f,6.f,.01f,.12f,.9f,.9f,.85f);
+   box(-3.f,.015f,0,.12f,.01f,5.f,.9f,.9f,.85f); box(3.f,.015f,0,.12f,.01f,5.f,.9f,.9f,.85f);
+   box(0,1.4f,-6.5f,5.f,2.2f,.2f,.12f,.14f,.12f); box(0,.25f,-6.4f,5.f,.1f,.3f,.3f,.25f,.18f);
+   box(-6.f,1.f,-6.f,.8f,2.f,.8f,.25f,.26f,.3f); box(6.f,1.f,-6.f,.8f,2.f,.8f,.25f,.26f,.3f);
+   break;
+  case ramen::BossId::LatticeBantam: // WPI machine shop: steel plates, machine frame, gear block, bench.
+   box(0,.01f,0,14,.02f,9.5f,.35f,.36f,.38f);
+   box(-3.5f,.015f,0,.1f,.01f,9.5f,.22f,.22f,.24f); box(3.5f,.015f,0,.1f,.01f,9.5f,.22f,.22f,.24f);
+   box(0,.015f,-1.5f,14,.01f,.1f,.22f,.22f,.24f); box(0,.015f,2.f,14,.01f,.1f,.22f,.22f,.24f);
+   box(-6.5f,.015f,-4.f,.25f,.01f,.25f,.2f,.2f,.22f); box(6.5f,.015f,4.f,.25f,.01f,.25f,.2f,.2f,.22f);
+   box(-4.f,1.2f,-6.f,.4f,2.4f,.4f,.45f,.46f,.48f); box(-1.f,1.2f,-6.f,.4f,2.4f,.4f,.45f,.46f,.48f); box(-2.5f,2.5f,-6.f,3.4f,.4f,.4f,.45f,.46f,.48f);
+   box(4.f,1.f,-6.f,2.f,2.f,.6f,.5f,.42f,.25f); box(6.5f,.5f,-5.5f,2.f,1.f,1.f,.4f,.32f,.22f);
+   break;
+  case ramen::BossId::BlizzardBroody: // Elm Park snowfield: snow sheet, ice patches, snow trees.
+   box(0,.01f,0,14,.02f,9.5f,.88f,.9f,.92f);
+   box(-3.f,.015f,-2.f,3.5f,.01f,2.5f,.65f,.8f,.88f); box(3.5f,.015f,2.f,3.f,.01f,2.f,.65f,.8f,.88f);
+   box(-8.f,.5f,-4.f,.3f,1.f,.3f,.35f,.25f,.18f); box(-8.f,1.6f,-4.f,1.6f,1.6f,1.6f,.92f,.94f,.96f);
+   box(8.f,.5f,-4.f,.3f,1.f,.3f,.35f,.25f,.18f); box(8.f,1.6f,-4.f,1.6f,1.6f,1.6f,.92f,.94f,.96f);
+   box(0,.5f,-6.5f,.3f,1.f,.3f,.35f,.25f,.18f); box(0,1.6f,-6.5f,1.6f,1.6f,1.6f,.92f,.94f,.96f);
+   break;
+  case ramen::BossId::OrchardHen: // Green Hill orchard: grass, soil rows, fruit trees, fence.
+   box(0,.01f,0,14,.02f,9.5f,.3f,.5f,.25f);
+   box(0,.015f,-2.f,14,.01f,.6f,.4f,.3f,.2f); box(0,.015f,.5f,14,.01f,.6f,.4f,.3f,.2f); box(0,.015f,3.f,14,.01f,.6f,.4f,.3f,.2f);
+   box(-7.f,.6f,-5.5f,.35f,1.2f,.35f,.4f,.3f,.2f); box(-7.f,1.8f,-5.5f,2.f,1.5f,2.f,.25f,.45f,.2f);
+   box(-6.4f,1.8f,-5.f,.25f,.25f,.25f,.85f,.3f,.15f); box(-7.6f,1.6f,-5.9f,.25f,.25f,.25f,.85f,.3f,.15f);
+   box(7.f,.6f,-5.5f,.35f,1.2f,.35f,.4f,.3f,.2f); box(7.f,1.8f,-5.5f,2.f,1.5f,2.f,.25f,.45f,.2f);
+   box(7.6f,1.8f,-5.f,.25f,.25f,.25f,.85f,.3f,.15f); box(6.4f,1.6f,-5.9f,.25f,.25f,.25f,.85f,.3f,.15f);
+   box(-3.f,.4f,-6.f,.2f,.8f,.2f,.5f,.4f,.28f); box(0,.4f,-6.f,.2f,.8f,.2f,.5f,.4f,.28f); box(3.f,.4f,-6.f,.2f,.8f,.2f,.5f,.4f,.28f); box(0,.6f,-6.f,6.4f,.12f,.12f,.5f,.4f,.28f);
+   break;
+  case ramen::BossId::ChimneyRooster: // Vernon Hill chimneyworks: soot plates, ash, chimney stacks, smoke.
+   box(0,.01f,0,14,.02f,9.5f,.16f,.15f,.15f);
+   box(-3.f,.015f,1.f,3.f,.01f,2.f,.45f,.44f,.43f); box(3.f,.015f,-2.f,2.5f,.01f,2.f,.45f,.44f,.43f);
+   box(-5.f,2.f,-6.f,1.4f,4.f,1.4f,.4f,.2f,.16f); box(-5.f,4.2f,-6.f,1.7f,.4f,1.7f,.35f,.18f,.14f); box(-5.f,5.f,-6.f,1.f,1.2f,1.f,.6f,.6f,.6f);
+   box(4.f,1.5f,-6.f,1.1f,3.f,1.1f,.4f,.2f,.16f); box(4.f,3.15f,-6.f,1.4f,.3f,1.4f,.35f,.18f,.14f); box(4.f,3.9f,-6.f,.8f,1.f,.8f,.6f,.6f,.6f);
+   break;
+  case ramen::BossId::Bellringer: // Holy Cross bell tower: stone checker, tower + bell, columns.
+   box(0,.01f,0,14,.02f,9.5f,.45f,.43f,.4f);
+   box(-3.5f,.015f,-2.f,3.f,.01f,3.f,.38f,.36f,.33f); box(3.5f,.015f,2.5f,3.f,.01f,3.f,.38f,.36f,.33f);
+   box(0,2.f,-6.5f,2.2f,4.f,2.2f,.5f,.46f,.4f); box(0,4.4f,-6.5f,1.2f,1.f,1.2f,.85f,.7f,.3f); box(0,5.1f,-6.5f,2.6f,.3f,2.6f,.45f,.4f,.35f);
+   box(-6.5f,1.2f,-5.5f,.7f,2.4f,.7f,.55f,.52f,.47f); box(6.5f,1.2f,-5.5f,.7f,2.4f,.7f,.55f,.52f,.47f);
+   break;
+  case ramen::BossId::ArchivistChick: // Downtown library stacks: wood strips, book stacks, shelf wall.
+   box(0,.01f,0,14,.02f,9.5f,.45f,.35f,.22f);
+   box(0,.015f,-3.f,14,.01f,.1f,.38f,.29f,.18f); box(0,.015f,-1.f,14,.01f,.1f,.38f,.29f,.18f); box(0,.015f,1.f,14,.01f,.1f,.38f,.29f,.18f); box(0,.015f,3.f,14,.01f,.1f,.38f,.29f,.18f);
+   box(-5.f,.6f,-6.f,1.2f,1.2f,1.f,.6f,.25f,.2f); box(-5.f,1.35f,-6.f,1.f,.3f,.9f,.25f,.35f,.55f); box(-3.5f,.45f,-6.f,1.2f,.9f,1.f,.25f,.4f,.3f);
+   box(3.f,1.2f,-6.5f,5.f,2.4f,.5f,.4f,.3f,.2f); box(3.f,1.8f,-6.2f,4.6f,.5f,.2f,.55f,.4f,.25f);
+   break;
+  case ramen::BossId::BrothBroker: // Shrewsbury trading floor: tiles, ticker strip, board, columns, scale.
+   box(0,.01f,0,14,.02f,9.5f,.3f,.32f,.35f);
+   box(0,.015f,-4.f,14,.01f,.5f,.1f,.12f,.14f);
+   box(-3.5f,.015f,0,.1f,.01f,9.5f,.22f,.24f,.27f); box(3.5f,.015f,0,.1f,.01f,9.5f,.22f,.24f,.27f);
+   box(0,2.4f,-6.5f,8.f,1.f,.3f,.08f,.1f,.12f); box(0,3.f,-6.5f,8.4f,.15f,.35f,.5f,.42f,.25f);
+   box(-6.5f,1.2f,-6.f,.7f,2.4f,.7f,.4f,.38f,.35f); box(6.5f,1.2f,-6.f,.7f,2.4f,.7f,.4f,.38f,.35f);
+   box(-3.f,.7f,-5.5f,1.f,1.4f,.6f,.55f,.5f,.4f);
+   break;
+  case ramen::BossId::LanternFowl: // Lincoln Square lantern house: warm stone, glow discs, lantern posts, back wall.
+   box(0,.01f,0,14,.02f,9.5f,.4f,.35f,.28f);
+   box(-3.5f,.015f,-1.5f,1.6f,.01f,1.6f,.9f,.6f,.25f); box(3.5f,.015f,-1.5f,1.6f,.01f,1.6f,.9f,.6f,.25f);
+   box(-3.5f,.015f,2.5f,1.6f,.01f,1.6f,.9f,.6f,.25f); box(3.5f,.015f,2.5f,1.6f,.01f,1.6f,.9f,.6f,.25f);
+   box(-7.5f,1.f,-5.f,.2f,2.f,.2f,.25f,.2f,.15f); box(-7.5f,2.2f,-5.f,.6f,.7f,.6f,.95f,.65f,.25f);
+   box(7.5f,1.f,-5.f,.2f,2.f,.2f,.25f,.2f,.15f); box(7.5f,2.2f,-5.f,.6f,.7f,.6f,.95f,.65f,.25f);
+   box(-7.5f,1.f,3.5f,.2f,2.f,.2f,.25f,.2f,.15f); box(-7.5f,2.2f,3.5f,.6f,.7f,.6f,.95f,.65f,.25f);
+   box(7.5f,1.f,3.5f,.2f,2.f,.2f,.25f,.2f,.15f); box(7.5f,2.2f,3.5f,.6f,.7f,.6f,.95f,.65f,.25f);
+   box(0,1.5f,-6.5f,10.f,3.f,.4f,.35f,.28f,.2f);
+   break;
+  case ramen::BossId::GoldenChicken: // Worcester Public Market arena: market floor, aisle runner, stalls, sign.
+   box(0,.01f,0,14,.02f,9.5f,.5f,.42f,.3f);
+   box(0,.015f,0,2.f,.01f,9.5f,.65f,.2f,.15f);
+   box(-5.f,.6f,-6.f,3.f,1.2f,1.2f,.45f,.32f,.2f); box(-5.f,1.8f,-6.f,3.4f,.25f,1.6f,.75f,.25f,.2f);
+   box(5.f,.6f,-6.f,3.f,1.2f,1.2f,.45f,.32f,.2f); box(5.f,1.8f,-6.f,3.4f,.25f,1.6f,.75f,.25f,.2f);
+   box(0,2.8f,-6.5f,3.f,.8f,.2f,.85f,.65f,.3f);
+   break;
+  case ramen::BossId::ChashuEmperor: // Shrewsbury pork house: tiles, braising-pit ring, spit frame, hanging roasts.
+   box(0,.01f,0,14,.02f,9.5f,.42f,.3f,.26f);
+   box(2.f,.015f,0,.5f,.01f,.5f,.6f,.3f,.2f); box(-2.f,.015f,0,.5f,.01f,.5f,.6f,.3f,.2f);
+   box(0,.015f,2.f,.5f,.01f,.5f,.6f,.3f,.2f); box(0,.015f,-2.f,.5f,.01f,.5f,.6f,.3f,.2f);
+   box(1.4f,.015f,1.4f,.5f,.01f,.5f,.6f,.3f,.2f); box(-1.4f,.015f,1.4f,.5f,.01f,.5f,.6f,.3f,.2f);
+   box(1.4f,.015f,-1.4f,.5f,.01f,.5f,.6f,.3f,.2f); box(-1.4f,.015f,-1.4f,.5f,.01f,.5f,.6f,.3f,.2f);
+   box(-4.f,1.f,-6.f,.3f,2.f,.3f,.3f,.3f,.32f); box(-1.f,1.f,-6.f,.3f,2.f,.3f,.3f,.3f,.32f);
+   box(-2.5f,1.9f,-6.f,3.6f,.18f,.18f,.5f,.5f,.52f); box(-2.5f,1.6f,-6.f,1.6f,.5f,.5f,.6f,.3f,.18f);
+   box(4.f,1.6f,-6.f,.7f,1.f,.7f,.62f,.32f,.2f); box(5.5f,1.6f,-6.f,.7f,1.f,.7f,.62f,.32f,.2f); box(4.75f,2.3f,-6.f,2.6f,.15f,.15f,.35f,.35f,.37f);
+   break;
+  case ramen::BossId::TonkotsuTitan: // Underground broth lab: lab tiles, vat ring, vats, pipes.
+   box(0,.01f,0,14,.02f,9.5f,.35f,.38f,.4f);
+   box(2.5f,.015f,0,.5f,.01f,.5f,.55f,.58f,.6f); box(-2.5f,.015f,0,.5f,.01f,.5f,.55f,.58f,.6f);
+   box(0,.015f,2.5f,.5f,.01f,.5f,.55f,.58f,.6f); box(0,.015f,-2.5f,.5f,.01f,.5f,.55f,.58f,.6f);
+   box(1.8f,.015f,1.8f,.5f,.01f,.5f,.55f,.58f,.6f); box(-1.8f,.015f,1.8f,.5f,.01f,.5f,.55f,.58f,.6f);
+   box(1.8f,.015f,-1.8f,.5f,.01f,.5f,.55f,.58f,.6f); box(-1.8f,.015f,-1.8f,.5f,.01f,.5f,.55f,.58f,.6f);
+   box(-4.f,1.f,-6.f,2.2f,2.f,2.2f,.55f,.57f,.6f); box(-4.f,2.1f,-6.f,2.4f,.2f,2.4f,.45f,.47f,.5f);
+   box(3.f,.8f,-6.f,1.8f,1.6f,1.8f,.55f,.57f,.6f);
+   box(0,2.6f,-6.5f,10.f,.3f,.3f,.4f,.42f,.45f); box(-6.f,1.3f,-6.5f,.3f,2.6f,.3f,.4f,.42f,.45f); box(6.f,1.3f,-6.5f,.3f,2.6f,.3f,.4f,.42f,.45f);
+   break;
+  case ramen::BossId::TruffleTyrant: // Wealthy district truffle house: carpet, gold trim, columns, panels, chandelier.
+   box(0,.01f,0,14,.02f,9.5f,.45f,.12f,.16f);
+   box(0,.015f,-4.2f,14,.01f,.2f,.8f,.65f,.25f); box(0,.015f,4.7f,14,.01f,.2f,.8f,.65f,.25f);
+   box(-6.5f,1.5f,-5.5f,.8f,3.f,.8f,.85f,.8f,.7f); box(6.5f,1.5f,-5.5f,.8f,3.f,.8f,.85f,.8f,.7f);
+   box(0,1.5f,-6.5f,10.f,3.f,.4f,.5f,.35f,.3f);
+   box(0,3.4f,-3.f,1.2f,.3f,1.2f,.85f,.7f,.3f); box(0,4.2f,-3.f,.12f,1.4f,.12f,.6f,.55f,.4f);
+   break;
+  case ramen::BossId::SusanoChicken: // Hidden arena: dark stone, bone-line motif, broken pillars, armory rack.
+   box(0,.01f,0,14,.02f,9.5f,.14f,.13f,.16f);
+   box(0,.015f,-2.f,10.f,.01f,.15f,.85f,.83f,.78f); box(-3.f,.015f,0,.15f,.01f,8.f,.85f,.83f,.78f); box(3.f,.015f,1.f,.15f,.01f,7.f,.85f,.83f,.78f);
+   box(-6.f,1.f,-6.f,1.f,2.f,1.f,.35f,.33f,.38f); box(-6.f,2.3f,-6.f,.8f,.6f,.8f,.35f,.33f,.38f);
+   box(6.f,.7f,-6.f,1.f,1.4f,1.f,.35f,.33f,.38f); box(0,1.4f,-6.8f,1.2f,2.8f,1.2f,.32f,.3f,.35f);
+   box(-3.f,.8f,-6.2f,2.5f,1.6f,.5f,.3f,.25f,.2f); box(-3.5f,1.6f,-6.1f,.12f,1.2f,.12f,.7f,.72f,.75f); box(-2.5f,1.6f,-6.1f,.12f,1.2f,.12f,.7f,.72f,.75f);
+   break;
+  case ramen::BossId::Count: break; // Sentinel, never a fight.
+ }
+}
+
 // Regional fight presentation (Operation Big Screen D3): the Pixel
 // used to render the stale opening scene during a regional fight (the
 // frame function only drew session.arena). This draws the regional
@@ -915,6 +1074,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 void drawRegionalFight() {
  const auto& rf=*session.regional;
  const auto& ra=rf.arena();
+ drawArenaDressing(rf.id()); // Phase 2a: per-arena dressing under the fight.
  drawEggScatter(1);
  drawEggPiles(1,ra.wideArena?ramen::Arena::kSupplyCount:8); // Egg guarantee: draw only the piles that refill in this arena.
  // Egg guarantee: the spawn pads refill too, so they are drawn (same
@@ -970,6 +1130,7 @@ void drawRegionalFight() {
   else if(const auto* e=std::get_if<ramen::ArchivistChickEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildArchivistChickModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
   else if(const auto* e=std::get_if<ramen::BrothBrokerEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildBrothBrokerModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
   else if(const auto* e=std::get_if<ramen::LanternFowlEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildLanternFowlModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  else if(const auto* e=std::get_if<ramen::GoldenChickenEncounter>(&rf.enc)) { drawModel(ramen::buildChickenModel(e->boss,rf.bossHealth(),bossTicks,hitFlash,false)); drewBossModel=true; } // Phase 2a (F6): the rematch draws the Golden model, not the generic box; showHealthBar=false because the fight draws its own bossMaxHealth bar and the in-model bar divides by a hardcoded 600.
   else if(const auto* e=std::get_if<ramen::ChashuEmperorEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildChashuEmperorModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
   else if(const auto* e=std::get_if<ramen::TonkotsuTitanEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTonkotsuTitanModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
   else if(const auto* e=std::get_if<ramen::TruffleTyrantEncounter>(&rf.enc)) { drawModel(ramen::regionalModelsC::buildTruffleTyrantModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
