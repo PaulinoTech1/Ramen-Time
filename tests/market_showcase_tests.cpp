@@ -234,7 +234,7 @@ int main() {
   require(showcaseValid(plaque,kShowcaseLogoPlaqueBudget),"logo plaque passes its budget gate");
   require(modelIdentical(plaque,buildKuruKuruLogoPlaque()),"logo plaque builds deterministically");
   const auto qb=modelBounds(plaque);
-  require(near(qb.minX,-0.275f) && near(qb.maxX,0.275f) && near(qb.minY,2.325f) && near(qb.maxY,2.875f) && near(qb.minZ,-5.29f) && near(qb.maxZ,-5.26f),"logo plaque is a 0.55 square centred on the sign front, proud of the sign face");
+  require(near(qb.minX,-0.29f) && near(qb.maxX,0.29f) && near(qb.minY,2.31f) && near(qb.maxY,2.89f) && near(qb.minZ,-5.29f) && near(qb.maxZ,-5.26f),"logo plaque is a 0.58 square centred on the sign front, proud of the sign face");
   require(near(plaque.parts[0].r,1.f) && near(plaque.parts[0].g,1.f) && near(plaque.parts[0].b,1.f),"logo plaque keeps a white base");
   require(plaque.parts[0].textureSlot==kLogoTextureSlot,"logo plaque uses the logo texture slot");
   { // The front face spans the full 0..1 UV quad, unmirrored
@@ -242,11 +242,35 @@ int main() {
    float minU=1.f,maxU=0.f,minV=1.f,maxV=0.f; bool frontOk=true;
    for(const auto& v:plaque.parts[0].mesh.vertices) if(v.nz==1.f) {
     if(v.u<minU) minU=v.u; if(v.u>maxU) maxU=v.u; if(v.v<minV) minV=v.v; if(v.v>maxV) maxV=v.v;
-    if(!near(v.u,(v.x+0.275f)/0.55f) || !near(v.v,(v.y-2.325f)/0.55f)) frontOk=false;
+    if(!near(v.u,(v.x+0.29f)/0.58f) || !near(v.v,(v.y-2.31f)/0.58f)) frontOk=false;
    }
    require(near(minU,0.f) && near(maxU,1.f) && near(minV,0.f) && near(maxV,1.f),"logo plaque front face spans the full 0..1 UV quad");
    require(frontOk,"logo plaque front-face UVs track position with no mirror");
   }
+  // Kuru Kuru Market-front plaque: the same logo, large, above the
+  // entrance doorway on the Green Street face. Square, white, slot 16.
+  const auto frontPlaque=buildKuruKuruFrontPlaque();
+  require(frontPlaque.parts.size()==1 && modelTriangleCount(frontPlaque)==12,"front plaque is 1 part, 12 triangles");
+  require(showcaseValid(frontPlaque,kShowcaseLogoPlaqueBudget),"front plaque passes its budget gate");
+  require(modelIdentical(frontPlaque,buildKuruKuruFrontPlaque()),"front plaque builds deterministically");
+  const auto fb=modelBounds(frontPlaque);
+  require(near(fb.minX,5.525f) && near(fb.maxX,6.475f) && near(fb.minY,2.855f) && near(fb.maxY,3.805f) && near(fb.minZ,-5.76f) && near(fb.maxZ,-5.73f),"front plaque is a 0.95 square centred on the doorway axis, proud of the brick face");
+  require(near(frontPlaque.parts[0].r,1.f) && near(frontPlaque.parts[0].g,1.f) && near(frontPlaque.parts[0].b,1.f),"front plaque keeps a white base");
+  require(frontPlaque.parts[0].textureSlot==kLogoTextureSlot,"front plaque uses the logo texture slot");
+  { // Same UV orientation as the stall plaque: full quad, unmirrored.
+   float minU=1.f,maxU=0.f,minV=1.f,maxV=0.f; bool frontOk=true;
+   for(const auto& v:frontPlaque.parts[0].mesh.vertices) if(v.nz==1.f) {
+    if(v.u<minU) minU=v.u; if(v.u>maxU) maxU=v.u; if(v.v<minV) minV=v.v; if(v.v>maxV) maxV=v.v;
+    if(!near(v.u,(v.x-5.525f)/0.95f) || !near(v.v,(v.y-2.855f)/0.95f)) frontOk=false;
+   }
+   require(near(minU,0.f) && near(maxU,1.f) && near(minV,0.f) && near(maxV,1.f),"front plaque front face spans the full 0..1 UV quad");
+   require(frontOk,"front plaque front-face UVs track position with no mirror");
+  }
+  // Front-plaque clearances: it clears the door awning top (y 2.80),
+  // the clerestory rail bottom (y 3.86), and the neighbouring stall
+  // sign edges (x 5.5 and 6.5), and no stall lantern hangs at x 6.
+  require(fb.minY>2.80f && fb.maxY<3.86f,"front plaque clears the door awning below and the clerestory rail above");
+  require(fb.minX>5.5f && fb.maxX<6.5f,"front plaque clears the neighbouring stall signs on both sides");
   // Hall integration: the hall model carries the sculpted cores,
   // not the legacy boxes. The centre stall lantern is a 144-vertex
   // lathe at (0, 3.5, -5.3); the legacy box had 36 vertices.
@@ -268,6 +292,18 @@ int main() {
    require(near((pb.minX+pb.maxX)/2,0.f) && near(pb.maxZ,-5.26f),"the hall logo plaque sits on the center stall sign");
   }
   require(hallPlaques==1,"the hall carries exactly one logo plaque");
+  // The scene shell carries exactly one logo plaque, the
+  // Market-front plaque above the entrance doorway; the merged
+  // hall + shell composition carries two logo parts, one per site.
+  const auto sceneShell=buildMarketSceneModel();
+  int shellPlaques=0;
+  for(const auto& p:sceneShell.parts) if(p.textureSlot==kLogoTextureSlot) {
+   shellPlaques++;
+   const auto pb=meshBounds(p.mesh);
+   require(near((pb.minX+pb.maxX)/2,6.f) && near(pb.maxZ,-5.73f),"the scene logo plaque sits above the entrance doorway");
+  }
+  require(shellPlaques==1,"the scene shell carries exactly one logo plaque");
+  require(hallPlaques+shellPlaques==2,"the Market composition carries two logo plaques, stall + front");
  }
  // --- Fallback gate: rejection behaviour ---
  require(!showcaseValid(Model{},kShowcaseLanternBudget),"an empty model fails the gate");

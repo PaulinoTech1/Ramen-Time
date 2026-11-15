@@ -339,21 +339,50 @@ inline Model buildShowcaseStallSign(float x) {
 // The Kuru Kuru logo plaque: a square plaque on the CENTER stall sign
 // only, carrying the real Kuru Kuru logo texture (slot
 // kLogoTextureSlot, GL_TEXTURE2) on a white base so the logo shows
-// true colours. The plaque is a thin box, 0.55 x 0.55, centred on the
+// true colours. The plaque is a thin box, 0.58 x 0.58, centred on the
 // sign front (sign envelope y 2.3..2.9, front z -5.28): its front face
 // sits at z -5.26, just proud of the sign, its back embedded in the
-// panel. The sign panel itself stays flat red and untextured (a 5:1
-// panel would stretch the square logo); the other four stalls get no
-// plaque. If the logo texture never uploads, the shader fallback
-// renders this part in the exact legacy sign red (0.55, 0.12, 0.10),
-// so the plaque vanishes into the sign instead of showing a white
-// square. UV orientation is probe-verified (kk-probe-log.txt): boxMesh
-// +z UVs are unmirrored and the Java pack flips rows for GL order.
+// panel. 0.58 is the largest square strictly inside the arched panel
+// silhouette (the arch chord clears the plaque's top corners); the
+// sign envelope, not the texture, caps this plaque's size, so the
+// Market-front plaque below carries the large read. The sign panel
+// itself stays flat red and untextured (a 5:1 panel would stretch
+// the square logo); the other four stalls get no plaque. If the
+// logo texture never uploads, the shader fallback renders this part
+// in the exact legacy sign red (0.55, 0.12, 0.10), so the plaque
+// vanishes into the sign instead of showing a white square. UV
+// orientation is probe-verified (kk-probe-log.txt): boxMesh +z UVs
+// are unmirrored and the Java pack flips rows for GL order.
 // 1 part, 12 triangles.
 inline Model buildKuruKuruLogoPlaque() {
  Model m;
  kitDetail::Adder add{m};
- add.box(0.f,2.6f,-5.275f,0.275f,0.275f,0.015f,std::array<float,3>{1.f,1.f,1.f},kMatLogo);
+ add.box(0.f,2.6f,-5.275f,0.29f,0.29f,0.015f,std::array<float,3>{1.f,1.f,1.f},kMatLogo);
+ return m;
+}
+// The Kuru Kuru Market-front plaque: the same logo, large, above the
+// entrance doorway on the Green Street face (the north wall IS the
+// Market front: market_scene.h). A square plaque, 0.95 x 0.95,
+// centred on the doorway axis (x 6) at y 3.33, its front face at
+// z -5.73, just proud of the brick panel face (z -5.75), its back
+// embedded in the panel. The site is the only large clear square on
+// the face: it clears the door awning top (y 2.80) below, the
+// clerestory rail (y 3.86) above, and the neighbouring stall signs
+// (edges x 5.5 and 6.5) on both sides, and no stall lantern hangs
+// at x 6. Same texture, same slot, same white base, same
+// probe-verified UV orientation as the stall plaque; if the logo
+// texture never uploads, the shader fallback renders this part in
+// the exact legacy sign red, which reads on the tan brick as a flat
+// red sign panel in the Market's red awning/sign palette. Square
+// aspect is kept (no distortion); the oblique projection's uniform
+// 0.8 vertical compression applies to the whole scene alike.
+// 1 part, 12 triangles. Gated by showcaseValid at its call site in
+// buildMarketSceneModel, like the stall plaque: omission is the
+// fallback, so a failed gate leaves the brick face bare.
+inline Model buildKuruKuruFrontPlaque() {
+ Model m;
+ kitDetail::Adder add{m};
+ add.box(6.f,3.33f,-5.745f,0.475f,0.475f,0.015f,std::array<float,3>{1.f,1.f,1.f},kMatLogo);
  return m;
 }
 // One stall lantern: a lathe-turned lantern in the legacy warm

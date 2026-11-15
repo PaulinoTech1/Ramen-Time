@@ -196,6 +196,15 @@ inline Model buildMarketSceneModel() {
   add.box(6.2f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetablePurple); // eggplant tab
   add.box(6.6f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetableRed); // tomato tab
  }
+ // Kuru Kuru Market-front plaque: the same logo, large, above the
+ // entrance doorway on the Green Street face (Boss device finding
+ // 2026-11-15: the stall plaque alone is not visible enough, and
+ // the logo belongs at the front of the Market). Gated like the
+ // stall plaque; a failed gate omits it and the brick face stays bare.
+ const auto frontPlaque=buildKuruKuruFrontPlaque();
+ if(showcaseValid(frontPlaque,kShowcaseLogoPlaqueBudget)) {
+  for(const auto& p:frontPlaque.parts) m.parts.push_back(p);
+ }
  // Red flanking awnings over the outer bays (market-04.jpg). Stage D
  // curves them; the flat slab is the verbatim legacy fallback.
  for(float ax:{-6.f,2.f}) {

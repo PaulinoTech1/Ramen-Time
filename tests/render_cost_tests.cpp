@@ -36,6 +36,7 @@
 #include "gameplay/material_kit.h"
 #include "gameplay/models.h"
 #include "gameplay/procedural_textures.h"
+#include "gameplay/scenes/market_scene.h"
 #include "gameplay/shadow_map.h"
 #include "gameplay/visuals.h"
 namespace {
@@ -368,6 +369,16 @@ int main() {
    else require(part.textureSlot==-1,"a market hall part stays flat");
   }
   require(logoParts==1,"the hall carries exactly one logo plaque part");
+  // Market-front milestone: the scene shell carries exactly one
+  // textured part, the front plaque above the entrance doorway
+  // (slot 16, white base). The shell's other parts are not
+  // flat-pinned here (glass/steel carry atlas materials by design);
+  // only the logo-slot count is pinned, mirroring the hall rule.
+  int shellLogoParts=0;
+  for(const auto& part:buildMarketSceneModel().parts) {
+   if(part.textureSlot==kLogoTextureSlot) { shellLogoParts++; require(part.r==1.f && part.g==1.f && part.b==1.f,"the front plaque keeps a white base"); }
+  }
+  require(shellLogoParts==1,"the scene shell carries exactly one logo plaque part");
   Restaurant r;
   for(const auto& part:buildCounterModel(r,15).parts) require(part.textureSlot==-1,"a counter part stays flat");
   for(const auto& part:marketDress().parts) require(part.textureSlot==-1,"a market dress part stays flat");
