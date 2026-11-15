@@ -6,6 +6,8 @@ Android device evidence. Classify each target as physical or emulator. Do not re
 
 - **Physical Pixel 10 Pro XL (Boss's personal phone):** Serial 58270DLCQ004Q8. Connected via Wi-Fi adb to home PC (ps5killer, 100.73.67.109). Apps: `com.ramentime.controllers` v0.1.26 (Boss's original, home-key signed, untouched, label "Ramen Time"); `com.ramentime.game` v0.1.20 (NPC-detail build, muse-build signed, label RT_2). Sunday playtests are Boss's hand. Do not require it for routine development.
 - **Emulator (Pixel 10 Pro XL profile):** BLOCKED. See BLOCKERS.md. No AVD created yet.
+- **Correction (P3 audit, 2026-11-15):** the BLOCKED line above is superseded for Tier 2 purposes: the P3 audit found a working emulator + image + WHPX on the work PC (dalex SDK) and P3 ships a dedicated generic x86_64 QA AVD (`ramen_qa_api37`) plus disposable smoke automation (`tools/qa/emulator/`, `docs/validation/emulator-automation.md`). There is still NO Pixel 10 Pro XL profile anywhere; the QA AVD is generic and its results are functional evidence only, never Pixel performance.
+- **Amendment (P3 demo, 2026-11-15):** the working QA AVD is `ramen_qa_api36` (API 36 `google_apis` userdebug image); the API 37 playstore image cannot authorize adb headless, so `ramen_qa_api37` is unused. Smoke demo passed 9/9 phases (launcher/lifecycle only; GameActivity cannot run on x86_64, arm64-only .so). See `docs/validation/emulator-automation.md`.
 
 ## Device evidence
 

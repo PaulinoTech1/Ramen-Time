@@ -12,6 +12,7 @@ android {
   targetSdk = 37
   versionCode = 20
   versionName = "0.1.20"
+  testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   ndk { abiFilters += "arm64-v8a" }
   if (!directNative) {
    externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-Wall", "-Wextra", "-Werror", "-fstack-protector-strong") } }
@@ -48,6 +49,8 @@ if (directNative) {
 }
 dependencies {
  testImplementation("junit:junit:4.13.2")
+ // Tier 2 instrumentation smoke test only; never ships in the app APK.
+ androidTestImplementation("androidx.test.ext:junit:1.2.1")
  // Wireless controllers (Milestone B): WebSocket server + QR codes.
  // Versions are pinned; slf4j-api is Java-WebSocket's compile-scope
  // dependency, pinned explicitly so no transitive drift is possible.

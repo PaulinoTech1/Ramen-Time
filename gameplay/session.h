@@ -2079,7 +2079,7 @@ struct Session {
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={arena.players[i].x,arena.players[i].z};
   }
   if(count==0) return;
-  const bool market=!world.exploring && opening.stage!=OpeningStage::OutsideMarket || tutorial.active;
+  const bool market=(!world.exploring && opening.stage!=OpeningStage::OutsideMarket) || tutorial.active;
   const float halfH=market?marketViewHalfHeight(viewAspect):std::max(6.4f,9.f/viewAspect);
   camera.setGameplayBase(accommodateCameraFrame(gameplayCameraFrame(),points,count,viewAspect,halfH));
  }

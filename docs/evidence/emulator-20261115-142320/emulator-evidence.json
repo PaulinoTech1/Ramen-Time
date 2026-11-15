@@ -1,0 +1,75 @@
+{
+    "environment":  "EMULATOR",
+    "environment_note":  "Generic x86_64 emulator, NOT Tensor G5. Functional evidence only; never Pixel performance, thermals, TPU, or feel.",
+    "host":  "PAULINOPOWER1",
+    "emulator_version":  "Android emulator version 37.2.13.0 (build_id 16740729) (CL:N/A)",
+    "avd":  "ramen_qa_api36",
+    "image_sysdir":  "system-images\\android-36\\google_apis\\x86_64\\",
+    "apk":  {
+                "path":  "C:\\Users\\muse-build\\gradle-build\\app\\outputs\\apk\\debug\\app-debug.apk",
+                "sha256":  "8E3BA4A078932BCF66AA3F0AC9B1851D5FE91E72007D594B03EBE8644DF4F286"
+            },
+    "commit":  "d659833c288b07ecf6f7f6311715550047a41134",
+    "package":  "com.ramentime.controllers",
+    "serial":  "emulator-5554",
+    "result":  "PASS",
+    "phases":  [
+                   {
+                       "name":  "environment",
+                       "result":  "PASS",
+                       "detail":  "emulator=Android emulator version 37.2.13.0 (build_id 16740729) (CL:N/A) avd=ramen_qa_api36 image=system-images\\android-36\\google_apis\\x86_64\\ apk_sha256=8E3BA4A078932BCF66AA3F0AC9B1851D5FE91E72007D594B03EBE8644DF4F286"
+                   },
+                   {
+                       "name":  "launch",
+                       "result":  "PASS",
+                       "detail":  "serial=emulator-5554 qemu=1 abi=x86_64"
+                   },
+                   {
+                       "name":  "install",
+                       "result":  "PASS",
+                       "detail":  "installed com.ramentime.controllers"
+                   },
+                   {
+                       "name":  "launch",
+                       "result":  "PASS",
+                       "detail":  "launcher activity resumed, pid alive, screenshot 01-launcher.png"
+                   },
+                   {
+                       "name":  "rotation",
+                       "result":  "PASS",
+                       "detail":  "survived rotation, settings restored, screenshot 02-rotated.png"
+                   },
+                   {
+                       "name":  "background_restore",
+                       "result":  "PASS",
+                       "detail":  "HOME + relaunch, screenshot 03-restored.png"
+                   },
+                   {
+                       "name":  "permission_states",
+                       "result":  "PASS",
+                       "detail":  "dumpsys captured (grant states recorded, not asserted)"
+                   },
+                   {
+                       "name":  "crash_scan",
+                       "result":  "PASS",
+                       "detail":  "no FATAL EXCEPTION lines mentioning com.ramentime.controllers"
+                   },
+                   {
+                       "name":  "teardown",
+                       "result":  "PASS",
+                       "detail":  "emulator process exited=True"
+                   }
+               ],
+    "evidence":  [
+                     "docs\\evidence\\emulator-20261115-142320\\avd-config.ini",
+                     "docs\\evidence\\emulator-20261115-142320\\adb-devices-before.txt",
+                     "docs\\evidence\\emulator-20261115-142320\\emulator-stdout.log",
+                     "docs\\evidence\\emulator-20261115-142320\\emulator-stderr.log",
+                     "docs\\evidence\\emulator-20261115-142320\\adb-install.log",
+                     "docs\\evidence\\emulator-20261115-142320\\01-launcher.png",
+                     "docs\\evidence\\emulator-20261115-142320\\02-rotated.png",
+                     "docs\\evidence\\emulator-20261115-142320\\03-restored.png",
+                     "docs\\evidence\\emulator-20261115-142320\\dumpsys-package.txt",
+                     "docs\\evidence\\emulator-20261115-142320\\logcat.txt"
+                 ]
+}
