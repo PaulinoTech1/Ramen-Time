@@ -119,6 +119,17 @@ struct BrineMatriarch {
   if(attack==BrineAttack::FloatingIslands) return onIsland(px,pz);
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. scoopArmed flips at the impact tick and is ignored here: the
+ // pool circle is the telegraph.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==BrineAttack::SalinityFront) out.add({ZoneKind::BarX,false,sweepX,0.f,kSweepHalfWidth});
+  else if(attack==BrineAttack::UndertowSpoon) out.add({ZoneKind::Circle,false,poolX,poolZ,kScoopRadius});
+  else if(attack==BrineAttack::FloatingIslands) for(int i=0;i<3;i++) out.add({ZoneKind::Circle,false,islandX[i],islandZ[i],kIslandRadius});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case BrineAttack::SalinityFront: return 12;

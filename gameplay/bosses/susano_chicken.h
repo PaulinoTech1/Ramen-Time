@@ -90,6 +90,17 @@ struct SusanoChicken {
   if(sweepAttack) return std::abs(pz-sweepZ)<=1.f;
   return distance2(px,pz,markX,markZ)<=markR*markR;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. Sweep attacks draw the sweep line; the rest draw the marked
+ // circle at its current radius.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(attack==nullptr) return out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(sweepAttack) out.add({ZoneKind::BarZ,false,0.f,sweepZ,1.f});
+  else out.add({ZoneKind::Circle,false,markX,markZ,markR});
+  return out;
+ }
  int damage() const { return attack!=nullptr?attack->baseDamage:0; }
  // No venting or suction mechanic: the wrapper's hooks are no-ops.
  // suctionX/suctionZ are fields (the wrapper reads them directly, as it

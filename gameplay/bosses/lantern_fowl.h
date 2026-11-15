@@ -143,6 +143,16 @@ struct LanternFowl {
   if(attack==LanternFowlAttack::FinalIllumination) return inIllumination(px,pz);
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. The extinguished path is a 12-long ray from the Fowl.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==LanternFowlAttack::LanternJudgment) out.add({ZoneKind::Circle,false,judgeX,judgeZ,kJudgeRadius});
+  else if(attack==LanternFowlAttack::ExtinguishedPath) out.add({ZoneKind::Segment,false,pathX,pathZ,kPathHalfWidth,pathX+pathDirX*12.f,pathZ+pathDirZ*12.f});
+  else if(attack==LanternFowlAttack::FinalIllumination) out.add({ZoneKind::Circle,false,illumX,illumZ,kIllumRadius});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case LanternFowlAttack::LanternJudgment: return 20;

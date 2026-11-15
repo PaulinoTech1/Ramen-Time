@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include "../market_space.h"
+#include "zone_shape.h" // Phase 2b: shared danger-zone shapes for visibleZones()
 namespace ramen {
 // Nightmare difficulty overhaul (2026-11-07). The Golden Chicken is now an
 // extraordinarily difficult but mechanically fair opening boss. Design rules:
@@ -247,6 +248,33 @@ struct GoldenChicken {
   float dx=orbX-orbPreviousX,dz=orbZ-orbPreviousZ,den=dx*dx+dz*dz;
   float t=den>0?std::clamp(((px-orbPreviousX)*dx+(pz-orbPreviousZ)*dz)/den,0.f,1.f):0;
   return distance2(px,pz,orbPreviousX+dx*t,orbPreviousZ+dz*t)<=.36f;
+ }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. Only attacks with floor geometry in danger() draw zones.
+ // Electric/BurntEgg/Orbit/TripleVolley damage via projectiles, which are
+ // visible objects themselves; BlackHole is suction with no floor damage;
+ // Feint deals no damage; EmberRing has no floor danger in danger().
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(ringImpact) { out.add({ZoneKind::Circle,false,x,z,3.f}); return out; }
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  switch(attack) {
+   case BossAttack::Cluck: out.add({ZoneKind::Circle,false,x,z,3.f}); break;
+   case BossAttack::Thunderclap: out.add({ZoneKind::Circle,false,x,z,elapsed>=30?4.5f:3.f}); break;
+   case BossAttack::Dive: case BossAttack::Teleport: out.add({ZoneKind::Circle,false,markX,markZ,1.6f}); break;
+   case BossAttack::Scream: out.add({ZoneKind::Circle,false,x,z,4.f}); break;
+   case BossAttack::Peck: out.add({ZoneKind::Circle,false,x+directionX,z+directionZ,1.2f}); break;
+   case BossAttack::RoyalPeck: out.add({ZoneKind::Circle,false,x+directionX*1.4f,z+directionZ*1.4f,1.8f}); break;
+   case BossAttack::Grab: out.add({ZoneKind::Circle,false,x+directionX,z+directionZ,1.5f}); break;
+   case BossAttack::Charge: case BossAttack::TerribleGeometry: out.add({ZoneKind::Circle,false,x,z,.9f}); break;
+   case BossAttack::PinballPeck: if(pinballArmed) out.add({ZoneKind::Circle,false,x+directionX,z+directionZ,1.2f}); else out.add({ZoneKind::Circle,false,x,z,.9f}); break;
+   case BossAttack::Scramble: for(int i=0;i<markCount;i++) out.add({ZoneKind::Circle,false,mark2X[i],mark2Z[i],1.2f}); break;
+   case BossAttack::FloorFrenzy: out.add({ZoneKind::Circle,false,frenzyX,frenzyZ,1.f}); break;
+   case BossAttack::SpiralPeck: out.add({ZoneKind::Circle,false,spiralPX,spiralPZ,1.f}); break;
+   case BossAttack::Fire: out.add({ZoneKind::Cone,false,x,z,5.f,directionX,directionZ,.68f}); break;
+   default: break;
+  }
+  return out;
  }
  int damage() const {
   if(ringImpact) return 30;

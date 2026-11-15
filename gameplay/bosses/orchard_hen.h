@@ -123,6 +123,16 @@ struct OrchardHen {
   if(attack==OrchardAttack::SeedExchange) return inSeedZone(px,pz);
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. The harvest circle reads the CURRENT growing radius.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==OrchardAttack::RootClaim) for(int i=0;i<3;i++) out.add({ZoneKind::Circle,false,rootX[i],rootZ[i],kRootRadius});
+  else if(attack==OrchardAttack::HarvestCycle) out.add({ZoneKind::Circle,false,harvestX,harvestZ,harvestRadius});
+  else if(attack==OrchardAttack::SeedExchange) for(int i=0;i<3;i++) out.add({ZoneKind::Circle,false,seedX[i],seedZ[i],kSeedRadius});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case OrchardAttack::RootClaim: return 15;

@@ -111,6 +111,20 @@ struct CensusHen {
   }
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. The flags are set at telegraph entry and cleared at recovery,
+ // so gating on them shows the zone for the whole warning window.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==CensusAttack::TemporaryAudit && auditActive) out.add({ZoneKind::Circle,false,auditX,auditZ,2.f});
+  else if(attack==CensusAttack::UnpaidBalance && debtArmed && !debtSettled) out.add({ZoneKind::Circle,false,debtX,debtZ,2.f});
+  else if(attack==CensusAttack::RedTape && tapeActive) {
+   out.add({ZoneKind::BarZ,false,0.f,tapeZ[0],.6f});
+   out.add({ZoneKind::BarZ,false,0.f,tapeZ[1],.6f});
+  }
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case CensusAttack::TemporaryAudit: return 0;

@@ -191,6 +191,23 @@ struct TonkotsuTitan {
   }
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. The cage draws as a danger circle PLUS the safe weak sector
+ // (a 90-degree wedge around cageWeakAngle): the opening is the readable
+ // counterplay, so it must be drawn, not hidden. The apex exclusion
+ // (d2<=0.25) is inside the wedge test in the contract tests.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==TonkotsuAttack::CollagenCage && cageActive) {
+   const float r=cageRadius();
+   out.add({ZoneKind::Circle,false,cageX,cageZ,r});
+   const float a=static_cast<float>(cageWeakAngle)*3.14159265f/180.f;
+   out.add({ZoneKind::Wedge,true,cageX,cageZ,r,std::cos(a),std::sin(a),0.70710678f});
+  } else if(attack==TonkotsuAttack::BrothTension) out.add({ZoneKind::Circle,false,x,z,3.f});
+  else if(attack==TonkotsuAttack::EmulsionFailure && slickActive) for(int i=0;i<slickCount;i++) out.add({ZoneKind::Circle,false,slickX[i],slickZ[i],1.5f});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case TonkotsuAttack::CollagenCage: return 0;

@@ -143,6 +143,17 @@ struct ChashuEmperor {
   }
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. The impact mark is placed at telegraph entry; impactMarked
+ // gates the circle so a stale mark from a previous attack never draws.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==ChashuAttack::BraisedImpact && impactMarked) out.add({ZoneKind::Circle,false,impactX,impactZ,2.f});
+  else if(attack==ChashuAttack::FatRender) out.add({ZoneKind::Circle,false,x,z,renderRadius()});
+  else if(attack==ChashuAttack::RollingRoast) out.add({ZoneKind::Circle,false,x,z,1.5f});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case ChashuAttack::BraisedImpact: return 30;

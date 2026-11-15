@@ -132,6 +132,16 @@ struct ArchivistChick {
   if(attack==ArchivistAttack::RevisedEdition) return inRevised(px,pz);
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==ArchivistAttack::RecordedFootsteps) out.add({ZoneKind::Circle,false,footX,footZ,kFootRadius});
+  else if(attack==ArchivistAttack::MarginNote) out.add({ZoneKind::Circle,false,noteX,noteZ,kNoteRadius});
+  else if(attack==ArchivistAttack::RevisedEdition) out.add({ZoneKind::Circle,false,revX,revZ,kRevRadius});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case ArchivistAttack::RecordedFootsteps: return 18;

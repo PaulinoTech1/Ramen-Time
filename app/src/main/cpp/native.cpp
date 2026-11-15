@@ -1060,6 +1060,79 @@ void drawArenaDressing(ramen::BossId id) {
  }
 }
 
+// Phase 2b: draw one simulation danger zone. The geometry comes from the
+// boss's visibleZones(), so the picture is the damage. Danger and safe
+// zones differ by SHAPE, never hue alone: danger circles are rings with a
+// center dot (a second inner ring while executing, mirroring stateRings);
+// safe zones are square outlines with a center cross (circles), dashed
+// rows (bars), or ray fans (wedges). Colors are redundant coding only.
+// Zones sit at y 0.05, above the dressing (top 0.02) and pad strips (top
+// 0.048), below the telegraph rings (bottom 0.06). All static: no pulsing.
+void drawZoneShape(const ramen::ZoneShape& s, bool exec) {
+ const float r=s.safe?.6f:.95f, g=s.safe?.9f:.8f, b=s.safe?.9f:.45f;
+ const float y=.05f, h=.02f;
+ auto dot=[&](float x,float z,float w) { box(x,y,z,w,h,w,r,g,b); };
+ if(s.kind==ramen::ZoneKind::Circle) {
+  if(s.safe) {
+   const float e=s.radius;
+   box(s.x,y,s.z-e,2.f*e,h,.12f,r,g,b); box(s.x,y,s.z+e,2.f*e,h,.12f,r,g,b);
+   box(s.x-e,y,s.z,.12f,h,2.f*e,r,g,b); box(s.x+e,y,s.z,.12f,h,2.f*e,r,g,b);
+   box(s.x,y,s.z,.5f,h,.12f,r,g,b); box(s.x,y,s.z,.12f,h,.5f,r,g,b);
+  } else {
+   for(int i=0;i<16;i++) { const float a=float(i)*6.2831853f/16; dot(s.x+std::cos(a)*s.radius,s.z+std::sin(a)*s.radius,.13f); }
+   if(exec) for(int i=0;i<10;i++) { const float a=float(i)*6.2831853f/10; dot(s.x+std::cos(a)*s.radius*.65f,s.z+std::sin(a)*s.radius*.65f,.11f); }
+   dot(s.x,s.z,.18f);
+  }
+ } else if(s.kind==ramen::ZoneKind::BarX || s.kind==ramen::ZoneKind::BarZ) {
+  const bool barX=s.kind==ramen::ZoneKind::BarX;
+  const float line=barX?s.x:s.z, w=2.f*s.radius;
+  for(int i=0;i<16;i++) {
+   if(s.safe && (i%2)) continue; // safe bars are dashed
+   const float t=-4.5f+float(i)*9.5f/15;
+   if(barX) box(line,y,t,w,h,.14f,r,g,b); else box(t,y,line,.14f,h,w,r,g,b);
+  }
+  const float c1=-4.5f, c2=5.f;
+  if(barX) { box(line,y,c1,w,h,.3f,r,g,b); box(line,y,c2,w,h,.3f,r,g,b); }
+  else { box(c1,y,line,.3f,h,w,r,g,b); box(c2,y,line,.3f,h,w,r,g,b); }
+ } else if(s.kind==ramen::ZoneKind::Segment) {
+  const float dx=s.x2-s.x, dz=s.z2-s.z, len=std::sqrt(dx*dx+dz*dz);
+  const int n=len>0?static_cast<int>(len/.55f)+1:1;
+  for(int i=0;i<=n;i++) { const float t=n>0?float(i)/float(n):0.f; const float bx=s.x+dx*t, bz=s.z+dz*t; if(bx<-7.5f||bx>7.5f||bz<-5.5f||bz>5.5f) continue; dot(bx,bz,.14f); }
+  if(len>0) { // perpendicular end ticks
+   const float px=-dz/len*s.radius, pz=dx/len*s.radius;
+   box(s.x,y,s.z,std::abs(px)*2.f+.1f,h,std::abs(pz)*2.f+.1f,r,g,b);
+   box(s.x2,y,s.z2,std::abs(px)*2.f+.1f,h,std::abs(pz)*2.f+.1f,r,g,b);
+  }
+ } else if(s.kind==ramen::ZoneKind::Cone) {
+  const float cosHalf=std::sqrt(s.param), tanHalf=std::sqrt(1.f-s.param)/cosHalf;
+  for(int i=1;i<=5;i++) { // cross-bars widening with distance: the cone reads as a cone
+   const float d=s.radius*float(i)/5.f, hw=d*tanHalf;
+   const float cx=s.x+s.x2*d, cz=s.z+s.z2*d;
+   const float px=-s.z2, pz=s.x2; // perpendicular
+   box(cx,y,cz,std::abs(px)*2.f*hw+.1f,h,std::abs(pz)*2.f*hw+.1f,r,g,b);
+  }
+  dot(s.x,s.z,.18f);
+ } else if(s.kind==ramen::ZoneKind::Wedge) {
+  const float half=std::acos(s.param); // half-angle in radians
+  for(int k=-1;k<=1;k++) { // center ray plus both edge rays
+   const float a=std::atan2(s.z2,s.x2)+float(k)*half;
+   const float dx=std::cos(a), dz=std::sin(a);
+   for(int i=1;i<=5;i++) { const float d=s.radius*float(i)/5.f; dot(s.x+dx*d,s.z+dz*d,.13f); }
+  }
+  for(int i=0;i<=4;i++) { const float a=std::atan2(s.z2,s.x2)-half+2.f*half*float(i)/4.f; dot(s.x+std::cos(a)*s.radius,s.z+std::sin(a)*s.radius,.13f); }
+  dot(s.x,s.z,.18f);
+ }
+}
+// Phase 2b: draw the current boss's visibleZones(). Bellringer and Truffle
+// keep their bespoke zone drawing later in drawRegionalFight; their
+// overloads are no-ops so the generic loop never double-draws them.
+template<typename Boss> void drawBossZones(const Boss& boss, bool exec) {
+ const auto zones=boss.visibleZones();
+ for(int i=0;i<zones.count;i++) drawZoneShape(zones.shapes[static_cast<std::size_t>(i)],exec);
+}
+void drawBossZones(const ramen::Bellringer&, bool) {}
+void drawBossZones(const ramen::TruffleTyrant&, bool) {}
+
 // Regional fight presentation (Operation Big Screen D3): the Pixel
 // used to render the stale opening scene during a regional fight (the
 // frame function only drew session.arena). This draws the regional
@@ -1090,6 +1163,10 @@ void drawRegionalFight() {
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
   for(int i=0;i<32;i++) { const float angle=float(i)*6.2831853f/32; box(x+std::cos(angle)*radius,.08f,z+std::sin(angle)*radius,.075f,.04f,.075f,r,g,b); }
  };
+ // Phase 2b: draw the sim's own danger zones (visibleZones) under the boss
+ // model and rings. Bellringer/Truffle overloads are no-ops; their bespoke
+ // zone drawing runs later in this function.
+ std::visit([&](const auto& e){ drawBossZones(e.boss,state==(int)ramen::BossState::Execute); },rf.enc);
  if(rf.bossHealth()>0 && state!=(int)ramen::BossState::Defeated) {
   // Boss box: amber while telegraphing, red while executing, the
   // chicken gold otherwise. The box is a fixed 1.8 tall with its base

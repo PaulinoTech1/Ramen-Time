@@ -135,6 +135,18 @@ struct LatticeBantam {
   if(attack==LatticeAttack::ToleranceStack) return inStackUp(px,pz);
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. ToleranceStack draws the UNION of the three zones: danger()
+ // requires a 2-of-3 overlap, and the overlap lens cannot be drawn with
+ // boxes. The union overstates the danger, which is the fair direction.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==LatticeAttack::LoadBearingError) out.add({ZoneKind::BarX,false,beamX[static_cast<std::size_t>(loadBeam)],0.f,kBeamHalfWidth});
+  else if(attack==LatticeAttack::KinematicChain) for(int i=-1;i<=1;i++) out.add({ZoneKind::Circle,false,chainX+static_cast<float>(i)*2.f,chainZ,kJointRadius});
+  else if(attack==LatticeAttack::ToleranceStack) for(int i=0;i<3;i++) out.add({ZoneKind::Circle,false,zoneX[i],zoneZ[i],kZoneRadius});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case LatticeAttack::LoadBearingError: return 25;

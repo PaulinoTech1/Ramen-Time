@@ -149,6 +149,17 @@ struct ChalkComb {
   if(attack==ChalkAttack::ProofByContradiction) return onTrueStep(px,pz);
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. The shortcut is a segment, matching onShortcut's point-to-
+ // segment test exactly.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==ChalkAttack::TriangleInequality) out.add({ZoneKind::Segment,false,laneX0,laneZ0,kLaneHalfWidth,laneX1,laneZ1});
+  else if(attack==ChalkAttack::NonEuclideanDetour) out.add({ZoneKind::Circle,false,loopX,loopZ,kLoopRadius});
+  else if(attack==ChalkAttack::ProofByContradiction) for(int i=0;i<3;i++) out.add({ZoneKind::Circle,false,stepX[i],stepZ[i],kStepRadius});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case ChalkAttack::TriangleInequality: return 22;

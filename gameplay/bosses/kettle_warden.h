@@ -99,6 +99,24 @@ struct KettleWarden {
   }
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. Panels show while unvented (a vented panel cannot burst). The
+ // vacuum burst shows its bounding disc until the burst fires, then the
+ // cone: burstDir is set at the burst tick, and the stored direction from
+ // a previous burst is stale and must never be drawn.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==KettleAttack::PressureDebt) {
+   for(int i=0;i<panelCount;i++) if(!panelVented[i]) out.add({ZoneKind::Circle,false,panelX[i],panelZ[i],1.5f});
+  } else if(attack==KettleAttack::VacuumSnap) {
+   if(burstFired) out.add({ZoneKind::Cone,false,x,z,6.f,burstDirX,burstDirZ,.68f});
+   else out.add({ZoneKind::Circle,false,x,z,6.f});
+  } else if(attack==KettleAttack::BoilerFatigue) {
+   out.add({ZoneKind::Circle,false,vesselX,vesselZ,3.f});
+  }
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case KettleAttack::PressureDebt: return 20;

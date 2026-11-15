@@ -130,6 +130,16 @@ struct BrothBroker {
   if(attack==BrothBrokerAttack::LiquidityCrisis) return inCrisis(px,pz);
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==BrothBrokerAttack::MarginCall) out.add({ZoneKind::Circle,false,marginX,marginZ,kMarginRadius});
+  else if(attack==BrothBrokerAttack::VolatilityHalt) out.add({ZoneKind::Circle,false,haltX,haltZ,kHaltRadius});
+  else if(attack==BrothBrokerAttack::LiquidityCrisis) out.add({ZoneKind::Circle,false,crisisX,crisisZ,kCrisisRadius});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case BrothBrokerAttack::MarginCall: return 15;

@@ -107,6 +107,17 @@ struct Glassbeak {
   }
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. shardBurst flips at the impact tick and is ignored here: the
+ // placed shards ARE the telegraph.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==GlassAttack::FracturedHorizon) out.add({ZoneKind::BarZ,false,0.f,sweepZ,.75f});
+  else if(attack==GlassAttack::PrismWalk) out.add({ZoneKind::Circle,false,x,z,2.f});
+  else if(attack==GlassAttack::ShatteredPath) for(int i=0;i<5;i++) out.add({ZoneKind::Circle,false,shardX[i],shardZ[i],1.f});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case GlassAttack::FracturedHorizon: return 15;

@@ -115,6 +115,22 @@ struct RailConductor {
    return strikeArmed && distance2(px,pz,strikeX,strikeZ)<=4.f;
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. The corridors are SAFE zones (damage lands outside them). The
+ // telegraph marks where the corridors WILL be: they wait at the edges
+ // during the telegraph and shift to the targets at execute entry, so
+ // drawing the live positions during the telegraph would send players to
+ // the edges, outside the execute-time safe corridors.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==RailAttack::DepartureWindow) for(int i=0;i<3;i++) out.add({ZoneKind::BarX,false,laneX[i],0.f,kLaneHalfWidth});
+  else if(attack==RailAttack::PlatformTransfer) {
+   const float* cx=state==BossState::Telegraph?corridorTargetX:corridorX;
+   for(int i=0;i<2;i++) out.add({ZoneKind::BarX,true,cx[i],0.f,kCorridorHalfWidth});
+  } else if(attack==RailAttack::MissedConnection) out.add({ZoneKind::Circle,false,strikeX,strikeZ,2.f});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case RailAttack::DepartureWindow: return 20;

@@ -127,6 +127,17 @@ struct ChimneyRooster {
   if(attack==ChimneyAttack::FlueReversal) return !inFlue(px,pz);
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. FlueReversal is INVERTED: damage lands everywhere EXCEPT the
+ // flue, so the flue draws as a SAFE zone; it is the whole telegraph.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==ChimneyAttack::SootCurtain) out.add({ZoneKind::BarX,false,curtainX,0.f,kCurtainHalfWidth});
+  else if(attack==ChimneyAttack::ChimneyDraft) out.add({ZoneKind::Circle,false,draftX,draftZ,kDraftRadius});
+  else if(attack==ChimneyAttack::FlueReversal) out.add({ZoneKind::Circle,true,flueX,flueZ,kFlueRadius});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case ChimneyAttack::SootCurtain: return 10;

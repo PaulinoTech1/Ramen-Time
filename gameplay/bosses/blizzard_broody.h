@@ -143,6 +143,18 @@ struct BlizzardBroody {
   if(attack==BlizzardAttack::IceShear) return onShearLine(px,pz);
   return false;
  }
+ // Phase 2b: the renderer draws exactly these zones, so the picture is the
+ // damage. The shear line is infinite in danger(); a 40-long segment
+ // centered on the shear point covers the whole arena (max corner
+ // distance ~15.8). The renderer skips boxes outside the arena bounds.
+ VisibleZones visibleZones() const {
+  VisibleZones out;
+  if(state!=BossState::Telegraph && state!=BossState::Execute) return out;
+  if(attack==BlizzardAttack::Snowpack) out.add({ZoneKind::Circle,false,packX,packZ,kPackRadius});
+  else if(attack==BlizzardAttack::WhiteoutPursuit) out.add({ZoneKind::Circle,false,whiteX,whiteZ,kWhiteRadius});
+  else if(attack==BlizzardAttack::IceShear) out.add({ZoneKind::Segment,false,shearX-directionX*20.f,shearZ-directionZ*20.f,kShearHalfWidth,shearX+directionX*20.f,shearZ+directionZ*20.f});
+  return out;
+ }
  int damage() const {
   switch(attack) {
    case BlizzardAttack::Snowpack: return 10;
