@@ -12,6 +12,7 @@
 // functions the JNI calls. Bounds carry headroom above the measured
 // maxima (guide 55 lines / 3835 chars, map 50 lines / 2346 chars):
 // they catch stacking regressions, not single-line content growth.
+#include <algorithm>
 #include <array>
 #include <iostream>
 #include <memory>
@@ -19,6 +20,7 @@
 #include <vector>
 #include "gameplay/session.h"
 #include "gameplay/voice_text.h"
+#include "gameplay/pause_menu.h"
 #define HEAP_SESSION(name) auto name##Storage=std::make_unique<Session>(); Session& name=*name##Storage
 static int checks{};
 static void require(bool ok,const char* what) { ++checks; if(!ok) { std::cerr<<"FAIL: "<<what<<"\n"; std::exit(1); } }
@@ -406,6 +408,205 @@ int main() {
   require(ml<=45,"the cat panel stays within 45 lines (measured 42)");
   require(mc<=2100,"the cat panel stays within 2100 chars (measured 1860)");
   require(mll<=250,"no cat line exceeds 250 chars (measured 213)");
+ }
+ // --- Batch 3: every remaining surface is one focused surface, bounded ---
+ // The management surfaces (builder, character sheet, quest journal) are
+ // multi-cursor views the player deliberately opens; they are not
+ // stacking violations, and their bounds pin the measured maxima with
+ // headroom against runaway growth. The modal surfaces (fortune, chat,
+ // tutorial, cooking, pressure, winter, opening) each show alone.
+ {
+  std::size_t ml=0,mc=0,mll=0;
+  for(int sec=0;sec<4;sec++) for(int cur=0;cur<21;cur++) for(int notice=0;notice<4;notice++) for(unsigned presence:{1u,15u,4095u}) {
+   BowlBuilder b; b.openBuilder();
+   std::array<CharacterLevel,12> levels{}; std::array<PlayerLoadout,12> loadouts{}; std::array<TechniqueMastery,12> mastery{};
+   for(int i=0;i<12;i++) { b.section[static_cast<std::size_t>(i)]=sec; b.cursor[static_cast<std::size_t>(i)]=cur; b.notice[static_cast<std::size_t>(i)]=notice; levels[static_cast<std::size_t>(i)].level=50; levels[static_cast<std::size_t>(i)].attributes.fill(5); loadouts[static_cast<std::size_t>(i)].ownedBowls=(1u<<kBowls.size())-1; loadouts[static_cast<std::size_t>(i)].ownedIngredients=(1u<<kIngredients.size())-1; loadouts[static_cast<std::size_t>(i)].ownedTechniques=(1u<<kTechniques.size())-1; for(auto& x:mastery[static_cast<std::size_t>(i)].xp) x=1000; }
+   measureBounds(bowlBuilderText(b,levels,loadouts,presence,&mastery),ml,mc,mll);
+   measureBounds(bowlBuilderText(b,levels,loadouts,presence,nullptr),ml,mc,mll);
+  }
+  require(ml<=65,"the bowl builder stays within 65 lines (measured 61)");
+  require(mc<=7300,"the bowl builder stays within 7300 chars (measured 6703)");
+  require(mll<=190,"no builder line exceeds 190 chars (measured 163)");
+  ml=0; mc=0; mll=0;
+  for(int lv:{1,50,99}) for(int known:{0,1}) for(int owned:{0,1}) {
+   std::array<CharacterLevel,12> levels{}; std::array<PlayerLoadout,12> loadouts{}; std::array<TechniqueMastery,12> mastery{};
+   for(int i=0;i<12;i++) { levels[static_cast<std::size_t>(i)].level=lv; levels[static_cast<std::size_t>(i)].xp=99999; levels[static_cast<std::size_t>(i)].attributes.fill(10); levels[static_cast<std::size_t>(i)].bossWins=20; levels[static_cast<std::size_t>(i)].repeatWins=30; if(owned) { loadouts[static_cast<std::size_t>(i)].ownedBowls=(1u<<kBowls.size())-1; loadouts[static_cast<std::size_t>(i)].ownedIngredients=(1u<<kIngredients.size())-1; loadouts[static_cast<std::size_t>(i)].ownedTechniques=(1u<<kTechniques.size())-1; } for(auto& x:mastery[static_cast<std::size_t>(i)].xp) x=5000; }
+   measureBounds(characterText(levels,loadouts,mastery,known!=0),ml,mc,mll);
+  }
+  require(ml<=55,"the character sheet stays within 55 lines (measured 49)");
+  require(mc<=2900,"the character sheet stays within 2900 chars (measured 2687)");
+  require(mll<=120,"no character line exceeds 120 chars (measured 99)");
+  ml=0; mc=0; mll=0;
+  for(int mode=0;mode<4;mode++) {
+   QuestLog log;
+   for(int q=0;q<kQuestCount;q++) { if(mode==1) log.stages[static_cast<std::size_t>(q)]=2; else if(mode==2) { log.stages[static_cast<std::size_t>(q)]=3; log.choices[static_cast<std::size_t>(q)]=1; log.endings[static_cast<std::size_t>(q)]=2; } else if(mode==3) { log.stages[static_cast<std::size_t>(q)]=static_cast<std::uint8_t>(q%4); log.choices[static_cast<std::size_t>(q)]=static_cast<std::uint8_t>(q%5); } }
+   log.achievements=0xFFFFFFFFu;
+   measureBounds(questJournalText(log),ml,mc,mll);
+  }
+  require(ml<=55,"the quest journal stays within 55 lines (measured 50)");
+  require(mc<=3400,"the quest journal stays within 3400 chars (measured 3177)");
+  require(mll<=150,"no journal line exceeds 150 chars (measured 123)");
+ }
+ {
+  std::size_t ml=0,mc=0,mll=0;
+  for(int camp=0;camp<2;camp++) for(int page=0;page<4;page++) { FortuneEncounter f; f.campaign=camp!=0; f.page=page; measureBounds(fortuneText(f),ml,mc,mll); }
+  require(ml<=4,"fortune stays within 4 lines (measured 3)");
+  require(mc<=300,"fortune stays within 300 chars (measured 232)");
+  require(mll<=180,"no fortune line exceeds 180 chars (measured 159)");
+  ml=0; mc=0; mll=0;
+  for(int sp=0;sp<5;sp++) for(int v=0;v<3;v++) for(int init:{0,3,11}) { HEAP_SESSION(s); s.chats.turn.active=true; s.chats.speaker=sp; s.chats.variant=v; s.chats.initiator=init; measureBounds(chatText(s.chats),ml,mc,mll); }
+  require(ml<=5,"chat stays within 5 lines (measured 4)");
+  require(mc<=550,"chat stays within 550 chars (measured 481)");
+  require(mll<=240,"no chat line exceeds 240 chars (measured 213)");
+  ml=0; mc=0; mll=0;
+  for(int l=0;l<=12;l++) for(int crs:{0,1}) for(int qte:{0,1}) { MovesTutorial t; t.active=true; t.lesson=static_cast<TutorialLesson>(l); t.chargeReadySeen=crs!=0; t.qteRan=qte!=0; t.qteSucceeded=qte!=0; measureBounds(tutorialText(t),ml,mc,mll); }
+  measureBounds(tutorialOfferLine(),ml,mc,mll);
+  require(ml<=6,"tutorial lessons stay within 6 lines (measured 5)");
+  require(mc<=400,"tutorial lessons stay within 400 chars (measured 309)");
+  require(mll<=230,"no tutorial line exceeds 230 chars (measured 211)");
+  ml=0; mc=0; mll=0;
+  for(int stage=0;stage<6;stage++) for(int cur=0;cur<6;cur++) for(int serve:{0,1}) for(int entry:{0,1,2}) {
+   HEAP_SESSION(s); s.cooking.open=true; s.cooking.stage=static_cast<CookingStage>(stage); s.cooking.cursor=cur; s.cooking.serveOffered=serve!=0; s.cooking.orderHint="Mabel asked for: clear broth, salt tare (Chintan + Shio)"; s.cooking.houseLesson=true; s.cooking.restaurantEntry=entry==1; s.cooking.competitionEntry=entry==2;
+   s.cooking.brothOptions={0,1,2}; s.cooking.tareOptions={0,1}; s.cooking.oilOptions={-1,0,1}; s.cooking.toppingOptions={-1,0,1,2};
+   measureBounds(cookingText(s.cooking,15),ml,mc,mll);
+  }
+  require(ml<=12,"cooking stays within 12 lines (measured 10)");
+  require(mc<=700,"cooking stays within 700 chars (measured 587)");
+  require(mll<=190,"no cooking line exceeds 190 chars (measured 163)");
+  ml=0; mc=0; mll=0;
+  for(int p:{0,50,100}) for(int d:{0,50,100}) for(int pw:{0,50,100}) for(int v:{0,50,100}) for(int cur=0;cur<4;cur++) for(int notice=0;notice<3;notice++) for(int q:{-1,0,60,95}) { PressureChallenge c; c.open=true; c.pressure=p; c.duration=d; c.power=pw; c.volume=v; c.cursor=cur; c.notice=notice; c.lastQuality=q; measureBounds(pressureChallengeText(c),ml,mc,mll); }
+  require(ml<=9,"the pressure challenge stays within 9 lines (measured 7)");
+  require(mc<=450,"the pressure challenge stays within 450 chars (measured 368)");
+  require(mll<=120,"no pressure line exceeds 120 chars (measured 98)");
+  ml=0; mc=0; mll=0;
+  for(int st=0;st<6;st++) for(int arc=0;arc<2;arc++) { HEAP_SESSION(s); s.world.exploring=true; s.world.area=AreaId::Canal; if(arc==0) { s.winter.progress.stage=st; s.winter.progress.active=true; } else { s.winter.progress.stage=6; s.winter.progress.active=false; s.winter.continuation.stage=st; s.winter.continuation.active=true; } measureBounds(winterText(s.winter,s.world,15),ml,mc,mll); }
+  require(ml<=9,"winter stays within 9 lines (measured 7)");
+  require(mc<=1100,"winter stays within 1100 chars (measured 996)");
+  require(mll<=450,"no winter line exceeds 450 chars (measured 415)");
+  ml=0; mc=0; mll=0;
+  for(int stage=0;stage<5;stage++) for(int page=0;page<4;page++) { MarketOpening o; o.stage=static_cast<OpeningStage>(stage); o.arrivalPage=page; measureBounds(openingText(o),ml,mc,mll); }
+  require(ml<=6,"the opening text stays within 6 lines (measured 4)");
+  require(mc<=250,"the opening text stays within 250 chars (measured 172)");
+  require(mll<=150,"no opening line exceeds 150 chars (measured 130)");
+ }
+ {
+  // The Geno lesson: the worldText JNI composes GENO'S LESSON + the
+  // defeat-guidance ambient text + one control line. The composition is
+  // mirrored here (the JNI is not host-callable); the voice mirror is
+  // pinned by the voice suite.
+  std::size_t ml=0,mc=0,mll=0;
+  for(int ticks:{0,359,360,1000}) for(int armed:{0,1}) {
+   HEAP_SESSION(s); s.openingDefeatGuidance(); s.genoScene.ticks=ticks; s.genoScene.armed=armed!=0;
+   std::string t="GENO'S LESSON\n"+s.ambientText;
+   t+=s.genoScene.ticks<360?"\nListen to Chef Geno. Controls are paused.":s.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
+   measureBounds(t,ml,mc,mll);
+  }
+  require(ml<=8,"the Geno lesson stays within 8 lines (measured 6)");
+  require(mc<=450,"the Geno lesson stays within 450 chars (measured 345)");
+  require(mll<=220,"no Geno line exceeds 220 chars (measured 190)");
+ }
+ {
+  // The ambient banner: WORCESTER + one transient line, over every
+  // setter family (arrival, walkup, stuggle, broth walkers, the Miss
+  // Ramen order menu, all fourteen scene dialogues, the Susano offer,
+  // and NPC talk lines). The order menu dominates lines/chars; the
+  // scene descriptions dominate line length.
+  std::size_t ml=0,mc=0,mll=0;
+  auto banner=[&](const std::string& ambient) { measureBounds("WORCESTER\n"+ambient,ml,mc,mll); };
+  for(int a=0;a<10;a++) { HEAP_SESSION(s); s.world.exploring=true; s.world.area=static_cast<AreaId>(a); s.showArrivalBanner(); banner(s.ambientText); }
+  for(int sp=0;sp<kWalkupSpeakerCount;sp++) for(int lib:{0,1}) { HEAP_SESSION(s); banner(std::string(walkupName(sp))+": "+s.walkups.talk(sp,lib!=0)); }
+  for(int dlg=-4;dlg<40;dlg++) for(int enc:{0,1}) { StuggleBrother b; b.currentDialogue=dlg; b.encounterActive=enc!=0; banner(b.currentText()); }
+  for(int stage=0;stage<6;stage++) for(int id=0;id<12;id++) for(unsigned presence:{1u,4095u}) { HEAP_SESSION(s); s.brothWalkers.stage=static_cast<BrothWalkerStage>(stage); s.brothWalkers.walker.dialogueId=id; banner(s.brothWalkers.text(presence)); }
+  for(unsigned presence:{1u,15u,4095u}) for(int cur=0;cur<8;cur++) for(int res:{0,1}) {
+   HEAP_SESSION(s); s.missInterior.ordering=true; s.missInterior.orderCursor=cur; s.missInterior.orderPlayer=3;
+   if(res) s.missInterior.lastOrderResult="That bowl tasted like someone made it for a person, not a prize.";
+   for(int i=0;i<12;i++) { auto& d=s.meal.diners[static_cast<std::size_t>(i)]; d.fullness=100; d.tickets=99; for(int k=0;k<kFoodCount;k++) d.tray[static_cast<std::size_t>(k)]=9; for(int k=0;k<kMissMenuCount;k++) d.missTray[static_cast<std::size_t>(k)]=9; }
+   banner(s.missInterior.orderText(s.meal,presence));
+  }
+  {
+   HEAP_SESSION(s);
+   auto drive=[&](auto& scene,int maxStep) {
+    for(int ap=0;ap<12;ap++) for(int st=0;st<=maxStep;st++) for(unsigned presence:{1u,15u,4095u}) { scene.active=true; scene.activePlayer=ap; scene.step=st; banner(scene.text(presence)); }
+   };
+   drive(s.antiquarianSociety,8); drive(s.bancroftTower,8); drive(s.bettysExterior,8); drive(s.bettysInterior,8);
+   drive(s.blackstoneCanal,8); drive(s.greenHillPark,8); drive(s.mechanicsHall,8); drive(s.missRamen,8);
+   drive(s.totalityWall,8); drive(s.turtle,8); drive(s.unionStation,8); drive(s.worcesterCommon,8);
+   drive(s.missInterior,8);
+   for(int ap=0;ap<12;ap++) for(int egg=0;egg<8;egg++) for(unsigned presence:{1u,15u,4095u}) { s.easterEggs.active=true; s.easterEggs.activePlayer=ap; s.easterEggs.activeEgg=egg; banner(s.easterEggs.text(presence)); }
+   for(int ap=0;ap<12;ap++) for(int done=0;done<8;done++) for(unsigned presence:{1u,15u,4095u}) { s.convergence.active=true; s.convergence.activePlayer=ap; s.convergence.stepsDone=done; banner(s.convergence.text(presence)); }
+   for(int ap=0;ap<12;ap++) for(int ticks:{0,60,240,1000}) for(unsigned presence:{1u,15u,4095u}) { s.susanoChoice.active=true; s.susanoChoice.activePlayer=ap; s.susanoChoice.dialogueTicks=ticks; banner(s.susanoChoice.offerText(presence)); }
+  }
+  for(int id=0;id<kNpcCount;id++) { const auto& def=npcDef(static_cast<NpcId>(id)); for(int li=0;li<4;li++) banner(std::string(def.name)+": "+def.lines[li]); }
+  require(ml<=20,"the ambient banner stays within 20 lines (measured 18, the order menu)");
+  require(mc<=2600,"the ambient banner stays within 2600 chars (measured 2334)");
+  require(mll<=460,"no banner line exceeds 460 chars (measured 422, a scene description)");
+ }
+ {
+  // Refusals: one short line each, over every guard in post-fight
+  // states (counterAllowed true, so no guard is shadowed).
+  std::vector<std::string> seen;
+  for(int g=0;g<14;g++) { HEAP_SESSION(s); s.opening.stage=OpeningStage::Fight; s.progress.result=RunResult::Victory;
+   switch(g) { case 0: s.progress.shopOpen=true; break; case 1: s.builder.open=true; break; case 2: s.fortune=FortuneEncounter::mainStory(); s.fortune.page=1; break; case 3: s.story.active=true; break; case 4: s.cat.menuOpen=true; break; case 5: s.customer.open=true; break; case 6: s.cooking.open=true; break; case 7: s.challenge.open=true; break; case 8: s.festival.begin(FestivalStage::Hub); break; case 9: s.winter.progress.active=true; break; case 10: s.chats.turn.active=true; break; case 11: s.quests.stages[7]=2; s.story.visits=4; break; case 12: s.world.exploring=true; s.world.area=AreaId::Canal; break; case 13: break; }
+   for(const std::string& r:{s.exploreRefusalReason(),s.counterRefusalReason()}) {
+    if(r.empty()) continue;
+    require(r.find('\n')==std::string::npos,"a refusal reason is one line");
+    require(r.size()<=45,"a refusal reason stays within 45 chars (longest 41)");
+    seen.push_back(r);
+   }
+  }
+  std::sort(seen.begin(),seen.end()); seen.erase(std::unique(seen.begin(),seen.end()),seen.end());
+  require(seen.size()>=10,"the refusal sweep reaches the guard set");
+  require(std::find(seen.begin(),seen.end(),"A story moment is waiting at the counter.")!=seen.end(),"the longest refusal reason is reachable");
+ }
+ {
+  // The soy shop: one modal surface, over every cursor/notice/presence.
+  std::size_t ml=0,mc=0,mll=0;
+  for(int cur=0;cur<18;cur++) for(int owned:{0,1}) for(int notice=0;notice<4;notice++) for(unsigned presence:{1u,15u,4095u}) {
+   HEAP_SESSION(s); s.progress.shopOpen=true;
+   for(int i=0;i<12;i++) { s.progress.cursor[static_cast<std::size_t>(i)]=cur; s.progress.owned[static_cast<std::size_t>(i)]=owned?(1u<<cur):0; s.progress.equipped[static_cast<std::size_t>(i)]=static_cast<Soy>(cur); s.progress.notice[static_cast<std::size_t>(i)]=notice; s.meal.diners[static_cast<std::size_t>(i)].tickets=99; }
+   measureBounds(progressText(s.progress,s.meal,presence),ml,mc,mll);
+  }
+  require(ml<=15,"the soy shop stays within 15 lines (measured 13)");
+  require(mc<=3100,"the soy shop stays within 3100 chars (measured 2834)");
+  require(mll<=260,"no shop line exceeds 260 chars (measured 230)");
+ }
+ {
+  // The fight-result composition, mirrored from the Java fight branch:
+  // heading + progress tail + cine outcome block + explore line +
+  // refusal lines + full party rows + revive line. One result surface:
+  // the map/notice/touch appends cannot reach it (Batch 1: they require
+  // inWorld, false during fights), and the paused lines are discarded
+  // by showHud. The worst cine block is computed once over all defs;
+  // rows use a 24-character placeholder name (generous: template names
+  // are shorter).
+  std::string worstCine;
+  for(const auto& def:kCinematicDefs) {
+   std::array<QtePrompt,5> prompts{};
+   for(int i=0;i<def.promptCount;++i) { prompts[static_cast<std::size_t>(i)]=def.prompts[static_cast<std::size_t>(i)]; if(prompts[static_cast<std::size_t>(i)].runtimeTarget) prompts[static_cast<std::size_t>(i)].targetPlayer=0; }
+   QteSequence q; if(!q.begin(prompts.data(),def.promptCount,true)) continue;
+   Inputs in=idle();
+   for(int tick=0;tick<1200 && q.active();++tick) { const std::string d=cinematicDisplay(q,def); if(d.size()>worstCine.size()) worstCine=d; q.step(in,4095); }
+  }
+  require(!worstCine.empty() && linesOf(worstCine).size()<=4,"the cine outcome block is at most four lines");
+  std::size_t ml=0,mc=0,mll=0;
+  for(int result:{1,2}) for(int armed:{0,1}) for(int regional:{0,1}) for(int refusals=0;refusals<4;refusals++) {
+   HEAP_SESSION(s);
+   s.progress.result=result==1?RunResult::Victory:RunResult::Defeat; s.progress.retryArmed=armed!=0; s.progress.openingVictory=true; s.progress.kind=RunKind::Opening;
+   const std::string prog=progressText(s.progress,s.meal,4095);
+   const auto firstLine=prog.find('\n');
+   std::string t=result==1?"Victory!\nThe chicken returns to normal and leaves.\n\n":"You're cooked\nYour campaign progress is safe.\n\n";
+   t+=firstLine==std::string::npos?prog:prog.substr(firstLine+1);
+   t+=worstCine+"\n";
+   if(!regional) t+="X (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n";
+   if(refusals&1) t+="A story moment is waiting at the counter.\n";
+   if(refusals&2) t+="Return to the Market first.\n";
+   for(int p=0;p<12;p++) t+="P"+std::to_string(p+1)+" TwentyFourCharPlayerName DOWN | HP 0 | Eggs 99 +99 | Helping 100%\n";
+   t+="\nHold X near a downed teammate to revive.";
+   measureBounds(t,ml,mc,mll);
+  }
+  require(ml<=28,"the fight-result screen stays within 28 lines (measured 25)");
+  require(mc<=1500,"the fight-result screen stays within 1500 chars (measured 1302)");
+  require(mll<=110,"no result line exceeds 110 chars (measured 98)");
  }
  std::cout<<"text_focus: "<<checks<<" checks passed\n";
  return 0;
