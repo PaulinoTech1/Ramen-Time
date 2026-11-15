@@ -1,0 +1,75 @@
+package com.ramentime.game.controllers;
+/** Single-surface focus policy (text-bombardment milestone, Boss
+ * directive 2026-11-14: no point in the game bombards the player with
+ * different texts). At any moment the player sees ONE focused text
+ * surface; secondary text is suppressed or queued, never stacked
+ * alongside. This class owns the pure predicates; GameActivity wires
+ * them into showHud and the QTE cue. No game state, no authored text.
+ *
+ * <p>Rules: the world map replaces the exploration guide when open and
+ * is suppressed under every other surface; save notices live on the
+ * pause menu only; touch hints ride only the plain exploration guide,
+ * never a transient panel or the map; the QTE cue hides for Geno
+ * lessons (the guide carries the control line); the opening branch
+ * shows disconnected players only, never a ready roster.</p>
+ *
+ * <p>The transient prefixes mirror the native worldText JNI branches
+ * (Geno lesson, NPC chat, winter modal, ambient banner); the native
+ * text_focus suite pins each first line and pins that the plain guide
+ * never starts with one. If an authored first line changes shape, the
+ * native suite fails loudly rather than this policy drifting.</p> */
+final class HudFocus {
+ /** The map replaces the branch text only while exploring: the map is
+  * the focus the player asked for. Under modals, panels, and fights
+  * the branch owns the screen and the map stays hidden until the
+  * player returns to exploration (mirrors the voice rule: the map
+  * summary speaks only while exploring). */
+ static boolean mapReplacesBranch(boolean paused,boolean liveFight,boolean inWorld,boolean mapOpen) {
+  return !paused && !liveFight && inWorld && mapOpen;
+ }
+ /** A transient world-branch panel owns the focus: Geno's lesson, an
+  * NPC conversation, the winter modal, or an ambient banner. The
+  * plain exploration guide is everything else. */
+ static boolean isTransientWorldText(String text) {
+  if(text==null) return false;
+  if(text.equals("GENO'S LESSON") || text.startsWith("GENO'S LESSON\n")) return true;
+  if(text.equals("CONVERSATION") || text.startsWith("CONVERSATION | ")) return true;
+  return text.startsWith("TWO BOWLS, ") || text.startsWith("WORCESTER\n");
+ }
+ static boolean plainGuide(String text) { return !isTransientWorldText(text); }
+ /** Touch hints ride only the plain exploration guide: a transient
+  * panel, the map, a modal, or a fight owns the focus instead. */
+ static boolean touchHintsAllowed(boolean paused,boolean liveFight,boolean touchMode,boolean inWorld,boolean mapOpen,String text) {
+  return !paused && !liveFight && touchMode && inWorld && !mapOpen && plainGuide(text);
+ }
+ /** The Geno lesson's cinematic display: first line GENO'S LESSON.
+  * No cinematic def title is GENO'S LESSON (pinned natively), so the
+  * first line identifies the Geno branch exactly. */
+ static boolean isGenoLesson(String cinematicDisplay) {
+  if(cinematicDisplay==null) return false;
+  int nl=cinematicDisplay.indexOf('\n');
+  String first=nl<0?cinematicDisplay:cinematicDisplay.substring(0,nl);
+  return first.equals("GENO'S LESSON");
+ }
+ /** The QTE cue shows for a live prompt unless the Geno lesson owns
+  * the prompt: the guide carries the Geno control line, so the cue
+  * would duplicate it. The live-prompt predicate stays with
+  * FightHudPolicy (the cue/body partition authority). */
+ static boolean cueShown(boolean paused,boolean liveQtePrompt,String cinematicDisplay) {
+  return !paused && liveQtePrompt && !isGenoLesson(cinematicDisplay);
+ }
+ /** The opening branch names disconnected players only, one token per
+  * player in slot order: "P3 DISCONNECTED · P7 DISCONNECTED". Ready
+  * players state nothing (the lobby already taught assignments). The
+  * token form matches the fight party line's DISCONNECTED token. */
+ static String disconnectedLine(int mask,boolean[] connected) {
+  if(connected==null) return "";
+  StringBuilder out=new StringBuilder();
+  for(int p=0;p<12;p++) {
+   if((mask&(1<<p))==0 || connected[p]) continue;
+   if(out.length()>0) out.append(" · ");
+   out.append("P").append(p+1).append(" DISCONNECTED");
+  }
+  return out.toString();
+ }
+}

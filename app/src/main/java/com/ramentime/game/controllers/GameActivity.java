@@ -626,13 +626,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
    text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu)+"\n\nD-pad: choose. "+"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to select\n"+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
+   // Single-surface rule (text-bombardment milestone): save notices live on the pause menu only, never appended to a gameplay surface.
+   if(restoreNotices!=null) text=text+"\nSave notices:\n"+restoreNotices;
    speakPauseMenu(menu);
   }
   if(qtePrompt!=null && paused)qtePrompt.setVisibility(View.GONE);
-  if(!paused && !liveFight && mapOpen()) {hudScroll.setVisibility(View.VISIBLE);text=text+"\n"+mapText();}
+  // Single-surface rule: the map replaces the exploration guide when open and never stacks under another surface; touch hints ride only the plain guide.
+  boolean mapIsOpen=mapOpen();
+  if(HudFocus.mapReplacesBranch(paused,liveFight,inWorld,mapIsOpen)) {hudScroll.setVisibility(View.VISIBLE);text=mapText();}
   hud.controlLabels(action->buttonLabel(controllers.keyCodeFor(-1,action)));
-  if(!paused && !liveFight && restoreNotices!=null) text=text+"\nSave notices:\n"+restoreNotices;
-  if(!paused && !liveFight && touchMode) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
+  if(HudFocus.touchHintsAllowed(paused,liveFight,touchMode,inWorld,mapIsOpen,text.toString())) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
   hud.bossMaximum(fightMaxHealth()); if(!hud.getText().toString().contentEquals(text)) { hud.setText(text); if(liveFight) hudScroll.scrollTo(0,0); }
   float density=getResources().getDisplayMetrics().density;
   int margin=Math.round(12*density),screenWidth=getResources().getDisplayMetrics().widthPixels,screenHeight=getResources().getDisplayMetrics().heightPixels;
@@ -1077,7 +1080,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(!ready) return;
   String qte=cinematicText();String qteKey=(paused?"paused:":"")+qte;
   if(!qteKey.equals(lastQte)) {lastQte=qteKey;final String display=qte;runOnUiThread(()->{
-   String[] parts=display.split("\n",-1);boolean shown=!paused && FightHudPolicy.isLiveQtePrompt(display);
+   String[] parts=display.split("\n",-1);boolean shown=HudFocus.cueShown(paused,FightHudPolicy.isLiveQtePrompt(display),display);
    qtePrompt.setVisibility(shown?View.VISIBLE:View.GONE);
    if(shown) {
     float density=getResources().getDisplayMetrics().density;
@@ -1199,9 +1202,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(!inFortune && !inWorld && !inCounter && inOpening && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
    StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to resume / "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+" controllers":"")+"\n").append(openingText()).append('\n');
-   String cine=cinematicText(); if(!cine.isEmpty()) text.append(cineHud(cine)).append('\n');
+   String cine=cinematicText(); if(!cine.isEmpty() && !FightHudPolicy.isLiveQtePrompt(cine)) text.append(cineHud(cine)).append('\n'); // single-surface rule: the central cue carries a live prompt (including tutorial practice), so the body never duplicates it; unlike the fight branch there is no live-fight gate because the cue shows for any live prompt
    if(!walkingScene || paused) text.append(snapshot[126]>=3?"Left stick: walk | Confirm: interact":snapshot[126]<1?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" or "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to skip the entrance (touch: SKIP ARRIVAL).":"");
-   for(int p=0;p<12;p++) if((mask&(1<<p))!=0) text.append(p%4==0?"\n":" | ").append("P").append(p+1).append(" ").append(playerName(p)).append(controls[p*11+5]>0?" ready":" DISCONNECTED");
+   // Single-surface rule: the opening names disconnected players only; ready players state nothing (the lobby already taught assignments).
+   boolean[] openingConnected=new boolean[12]; for(int p=0;p<12;p++) openingConnected[p]=controls[p*11+5]>0;
+   String openingDisconnected=HudFocus.disconnectedLine(mask,openingConnected); if(!openingDisconnected.isEmpty()) text.append("\n").append(openingDisconnected);
    final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
   }
   else if(!inFortune && !inWorld && !inOpening && !inCounter && (hudDirty || ++frames%10==0)) {
