@@ -293,7 +293,11 @@ struct Session {
  }
  void applyCloseQteOutcome(const std::array<Input,12>& in,unsigned presence) {
   const int i=phaseCinematicTarget;
-  if(cinematic.failed() && !cinematic.disconnectTimeout && i>=0 && i<12 && (presence&(1u<<i)) && in[i].connected && arena.players[i].health>0) {
+  // D2: everDisconnected is sticky across the prompt (H-2), so a player
+  // who dropped mid-prompt and reconnected before the window expired is
+  // not punished for a failure the disconnect caused. The black-hole
+  // caller (applyBlackHoleQteOutcome) already judges the same flag.
+  if(cinematic.failed() && !cinematic.disconnectTimeout && i>=0 && i<12 && (presence&(1u<<i)) && in[i].connected && !cinematic.everDisconnected[i] && arena.players[i].health>0) {
    auto& p=arena.players[i];
    int damage=resistantDamage(arena.soy[i],35,true,false,false);
    damage=damage*damageScalePercent(arena.encounterPartySize)/100;
@@ -1572,7 +1576,12 @@ struct Session {
   if(cinematicDef==nullptr || std::string(cinematicDef->id)!="fourth_egg") return;
   if(cinematic.failed()) {
    camera.shake(20,0.3f); // the strike lands: a short camera shake (disabled under reduced motion)
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected) {
+   // D5: everDisconnected is sticky across the prompt (H-2), so a player
+   // who dropped mid-prompt and reconnected before the window expired is
+   // not charged for a failure the disconnect caused. The def is
+   // single-prompt, so the flag covers the whole sequence (the black-hole
+   // caller judges the same flag).
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected && !cinematic.everDisconnected[i]) {
     auto& p=arena.players[i]; p.health=std::max(1,p.health-20);
    }
   }
@@ -1640,14 +1649,17 @@ struct Session {
   unsigned mask=0;
   if(id=="phoenix_awakening") {
    // Group prompts: every present player resolves independently, and a
-   // player must succeed every prompt to dodge the ring (everFailed
-   // records failures across the whole sequence; results[] alone only
-   // holds the last prompt).
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !cinematic.everFailed[i]) mask|=1u<<i;
+   // player must succeed every prompt to dodge the ring (everFairFailed
+   // records fair failures across the whole sequence; results[] alone
+   // only holds the last prompt). D3: a failure tainted by a disconnect
+   // during that prompt does not cost the dodge (H-2); a later fair
+   // failure still does.
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !cinematic.everFairFailed[i]) mask|=1u<<i;
   } else if(id=="poltriumph") {
    // Targeted prompt: only the ricochet target can dodge the ring, either
    // by succeeding the Dodge prompt or by being rescued after failing it.
-   if(phaseCinematicTarget>=0 && (!cinematic.everFailed[static_cast<unsigned>(phaseCinematicTarget)] || cinematic.rescueSucceeded)) mask|=1u<<static_cast<unsigned>(phaseCinematicTarget);
+   // D3: a disconnect-tainted failure does not cost the dodge either.
+   if(phaseCinematicTarget>=0 && (!cinematic.everFairFailed[static_cast<unsigned>(phaseCinematicTarget)] || cinematic.rescueSucceeded)) mask|=1u<<static_cast<unsigned>(phaseCinematicTarget);
   }
   arena.boss.ringDodgeMask=mask;
   phaseCinematicTarget=-1;
@@ -1678,7 +1690,9 @@ struct Session {
   if(std::string(cinematicDef->trigger)!="regional_entrance") return;
   if(cinematic.failed()) {
    camera.shake(20,0.3f); // the strike lands: a short camera shake (disabled under reduced motion)
-   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected) {
+   // D5: everDisconnected is sticky across the prompt (H-2), as in the
+   // Fourth Egg caller above; the regional intro defs are single-prompt.
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !cinematic.results[i].success && !cinematic.results[i].disconnected && !cinematic.everDisconnected[i]) {
     auto& p=regional->arena().players[i]; p.health=std::max(1,p.health-20);
    }
   }
@@ -2614,12 +2628,15 @@ struct Session {
    npcCycleEdge[i]=!npcCycleLatch[i] && held ? (in[i].aimX>0.5f?1:-1) : 0;
    npcCycleLatch[i]=held;
   }
-  // A19: the map owner left the roster: close the map. Ownership is
-  // single-owner and closeMap requires the owner, so without this the
-  // map would stay open with no one able to close it. An ownerless open
-  // map (owner<0) closes too: it is stuck the same way, and the
-  // short-circuit keeps the shift defined.
-  if(map.open && (map.owner<0 || (presence&(1u<<static_cast<unsigned>(map.owner)))==0)) forceCloseMap(map);
+  // A19: the map owner left the roster or dropped their controller:
+  // close the map. Ownership is single-owner and closeMap requires the
+  // owner, so without this the map would stay open with no one able to
+  // close it. D4: presence survives a disconnect, so the presence check
+  // alone strands the overlay on a dropped controller; the connected
+  // check closes it (a momentary blip costs the map, which reopens with
+  // one press). An ownerless open map (owner<0) closes too: it is stuck
+  // the same way, and the short-circuit keeps the shift defined.
+  if(map.open && (map.owner<0 || (presence&(1u<<static_cast<unsigned>(map.owner)))==0 || !in[static_cast<unsigned>(map.owner)].connected)) forceCloseMap(map);
   // Day 3 G9/G10: sticky first-time hint observations, read before any
   // early return: the map can be open in any branch (it is a HUD
   // overlay, never a pause), and a scooter can only be riding after a

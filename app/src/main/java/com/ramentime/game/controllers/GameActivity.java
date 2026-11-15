@@ -102,6 +102,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int mapHatDir=0; // last hat-X direction while the map is open (edge-triggered cycling, Stage C)
  private volatile boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E) and the live-fight HUD cap in showHud (volatile: written on the GL thread, read on the UI thread)
  private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice
+ private int controllersSelection=0; // Controller Options panel row (D7): one per reclaimable reserved-disconnected slot, plus the final Open-controller-lobby row
  private int uiScale=1, renderQuality=1; // Display settings (0 Small/Performance, 1 Normal/Balanced, 2 Large/Automatic); persisted in the "display" prefs
  private volatile boolean focused=true,paused=false;
  private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-8; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers
@@ -565,10 +566,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   upscaleButton.setOnClickListener(v->{ upscaleMode=(upscaleMode+1)%3; upscaleButton.setText(upscaleMode==0?"UPSCALE OFF":upscaleMode==1?"UPSCALE GPU":"UPSCALE GPU+ML"); final int mode=upscaleMode; surface.queueEvent(()->{ setUpscaleMode(mode); hudDirty=true; }); surface.requestRender(); }); actions.addView(upscaleButton);
   Button pause=new Button(this); pause.setText("PAUSE / RESUME"); pause.setFocusable(false); pause.setOnClickListener(v->togglePause()); actions.addView(pause);
   Button resume=new Button(this); resume.setText("MENU: RESUME"); resume.setFocusable(false); resume.setOnClickListener(v->{ if(paused) togglePause(); }); actions.addView(resume);
-  Button character=new Button(this); character.setText("MENU: CHARACTER"); character.setFocusable(false); character.setOnClickListener(v->{ if(paused) { pausePanel=1; refreshPauseHud(); } }); actions.addView(character);
+  Button character=new Button(this); character.setText("MENU: CHARACTER"); character.setFocusable(false); character.setOnClickListener(v->{ if(paused) { pausePanel=1; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(character);
   Button menuBuilder=new Button(this); menuBuilder.setText("MENU: BOWL BUILDER"); menuBuilder.setFocusable(false); menuBuilder.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),2)) { openBowlBuilderRequested=true; togglePause(); } }); actions.addView(menuBuilder);
-  Button quests=new Button(this); quests.setText("MENU: QUESTS"); quests.setFocusable(false); quests.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),3)) { pausePanel=2; refreshPauseHud(); } }); actions.addView(quests);
-  Button settings=new Button(this); settings.setText("MENU: SETTINGS"); settings.setFocusable(false); settings.setOnClickListener(v->{ if(paused) { pausePanel=3; refreshPauseHud(); } }); actions.addView(settings);
+  Button quests=new Button(this); quests.setText("MENU: QUESTS"); quests.setFocusable(false); quests.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),3)) { pausePanel=2; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(quests);
+  Button settings=new Button(this); settings.setText("MENU: SETTINGS"); settings.setFocusable(false); settings.setOnClickListener(v->{ if(paused) { pausePanel=3; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(settings);
   Button menuControllers=new Button(this); menuControllers.setText("MENU: CONTROLLERS"); menuControllers.setFocusable(false); menuControllers.setOnClickListener(v->{ if(paused) startActivity(new android.content.Intent(this,ControllerActivity.class)); }); actions.addView(menuControllers);
   Button exit=new Button(this); exit.setText("MENU: EXIT TO MAIN MENU"); exit.setFocusable(false); exit.setOnClickListener(v->{ if(paused) finish(); }); actions.addView(exit);
   Button lobby=new Button(this); lobby.setText("CONTROLLERS"); lobby.setFocusable(false); lobby.setOnClickListener(v->finish()); actions.addView(lobby);
@@ -718,6 +719,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void updateRendering() {
   if(!paused) lastPauseSpoken=null; // re-pausing re-speaks the selection; every resume path funnels through here
+  if(!paused && controllers!=null) controllers.reclaim=-1; // D7: an armed pause-menu reclaim never survives unpausing: a stale arm would suppress join-on-any-button for every unassigned controller until answered.
   if(surface==null) return;
   boolean running=focused&&!paused; hudDirty=true; if(music!=null) music.active(running);
   if(running) surface.queueEvent(()->{ last=0; accumulator=0; });
@@ -746,6 +748,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   restartArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
   else if(pausePanel==3) settingsSelection=(settingsSelection+direction+5)%5;
+  else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=(controllersSelection+direction+rows)%rows; }
   else hudScroll.smoothScrollBy(0,Math.round(direction*64*getResources().getDisplayMetrics().density));
   refreshPauseHud();
  }
@@ -757,7 +760,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(pausePanel==1) m.append(characterText());
   else if(pausePanel==2) m.append(questJournalText());
   else if(pausePanel==3) m.append(settingsText());
-  else if(pausePanel==4) { m.append("CONTROLLER OPTIONS\n"); for(String action:MappingProfile.ACTIONS) m.append(action).append(": ").append(buttonLabel(controllers.keyCodeFor(-1,action))).append('\n'); m.append("Rebind from the controller lobby (main menu).\n"); }
+  else if(pausePanel==4) m.append(controllerPanelText());
   return m.toString();
  }
  private void activatePauseEntry() { // the selected menu entry acts; the World Map entry is omitted until the map exists (M12)
@@ -769,10 +772,38 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    case 3: pausePanel=2; hudDirty=true; break;
    case 4: if(mapToggle(0)) { mapDest=-1; togglePause(); } break;
    case 5: pausePanel=3; settingsSelection=0; hudDirty=true; break;
-   case 6: startActivity(new android.content.Intent(this,ControllerActivity.class)); break;
+   case 6: pausePanel=4; controllersSelection=0; hudDirty=true; break; // D7: Controller Options is now an in-game panel (reclaim + lobby row); the lobby stays one row away.
    case 7: finish(); break;
    case 8: if(restartArmed) { restartArmed=false; restartPractice(); } else restartArmed=true; break;
   }
+  refreshPauseHud();
+ }
+ // D7: the Controller Options panel (pausePanel 4) makes reclaim usable
+ // in game. Rows: one per reclaimable slot (a reserved identity whose
+ // device disconnected), plus a final row that opens the controller
+ // lobby. Slot status is derived live from assignments each render, so
+ // a completed or rejected reclaim shows immediately with the notice.
+ private int[] controllerReclaimSlots() {
+  int count=0; for(int p=0;p<Assignments.LIMIT;p++) if(controllers.assignments.identities[p]!=null && controllers.assignments.devices[p]<0) count++;
+  int[] slots=new int[count]; int at=0; for(int p=0;p<Assignments.LIMIT;p++) if(controllers.assignments.identities[p]!=null && controllers.assignments.devices[p]<0) slots[at++]=p;
+  return slots;
+ }
+ private String controllerPanelText() {
+  int[] slots=controllerReclaimSlots(); int rows=slots.length+1;
+  if(controllersSelection>=rows) controllersSelection=rows-1; if(controllersSelection<0) controllersSelection=0;
+  StringBuilder m=new StringBuilder("CONTROLLER OPTIONS\n");
+  for(String action:MappingProfile.ACTIONS) m.append(action).append(": ").append(buttonLabel(controllers.keyCodeFor(-1,action))).append('\n');
+  m.append("Rebind from the controller lobby (main menu).\n");
+  if(slots.length==0) m.append("   No disconnected reserved slots.\n");
+  for(int r=0;r<slots.length;r++) m.append(r==controllersSelection?">> ":"   ").append("P").append(slots[r]+1).append(" RECLAIM: then press X on matching controller\n");
+  m.append(slots.length==controllersSelection?">> ":"   ").append("Open controller lobby\n");
+  m.append(controllers.notice).append('\n');
+  return m.toString();
+ }
+ private void activateControllerPanel() {
+  int[] slots=controllerReclaimSlots();
+  if(controllersSelection<slots.length) { int p=slots[controllersSelection]; controllers.reclaim=p; controllers.notice="Awaiting explicit reclaim for P"+(p+1); }
+  else startActivity(new android.content.Intent(this,ControllerActivity.class));
   refreshPauseHud();
  }
  private void toggleReducedMotion() { controllers.reducedMotion=!controllers.reducedMotion; controllers.saveSettings(); setReducedMotion(controllers.reducedMotion); hudDirty=true; }
@@ -847,6 +878,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  @Override public boolean dispatchKeyEvent(KeyEvent e) {
   if(controllers==null || !Controllers.gamepad(InputDevice.getDevice(e.getDeviceId()))) return super.dispatchKeyEvent(e);
+  // D7: capture the reclaim state BEFORE controllers.key(e): an armed
+  // reclaim answers to this press inside key(), and the paused branch
+  // below must consume that press instead of also activating a menu row.
+  boolean reclaimArmed=controllers.reclaim>=0; int slotBefore=controllers.assignments.slot(e.getDeviceId());
   controllers.key(e); int p=controllers.assignments.slot(e.getDeviceId());
   if(paused) {
    if(!focused) return true;
@@ -856,10 +891,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    } else if(down && e.getRepeatCount()==0) {
     if(key==controllers.keyCodeFor(e.getDeviceId(),"Pause")) togglePause();
     else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) {
-     if(pausePanel==0) activatePauseEntry();
+     if(reclaimArmed && slotBefore<0 && pausePanel==4) { /* this press answered the armed reclaim in controllers.key(e): consume it, no menu action */ }
+     else if(pausePanel==0) activatePauseEntry();
      else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); }
-     else pausePanel=0;
-    } else if(key==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(pausePanel!=0) pausePanel=0; }
+     else if(pausePanel==4) activateControllerPanel();
+     else { pausePanel=0; controllers.reclaim=-1; }
+    } else if(key==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(pausePanel!=0) { pausePanel=0; controllers.reclaim=-1; } } // D7: leaving a panel disarms the pause-menu reclaim
     refreshPauseHud();
    }
    return true; // Menu input never reaches combat while paused, even before joining.

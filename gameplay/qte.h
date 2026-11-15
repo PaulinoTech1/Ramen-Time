@@ -109,6 +109,7 @@ struct QteSequence {
  bool disconnectTimeout{};
  bool finished{};
  std::array<bool,12> everFailed{}; // per-player: failed any prompt in this sequence (a rescue prompt's rescuer is recorded too; the caller decides what it exempts)
+ std::array<bool,12> everFairFailed{}; // D3: per-player: failed a prompt WITHOUT disconnecting during it. everDisconnected resets at each prompt start, so a caller judging a multi-prompt sequence cannot tell a tainted failure from a fair one from everFailed alone; this accumulator records fair failures only, so a disconnect-tainted failure never costs a lethal outcome (H-2) while a later fair failure still does. Accumulated in ResultAnimation next to everFailed, from the same membership condition.
  std::array<bool,12> everDisconnected{}; // per-player: disconnected during the ACTIVE prompt (reset at each prompt start). Sticky across a reconnect: the caller must not apply a lethal outcome to such a player (H-2).
  std::array<bool,12> promptTargets{}; // target set of the active prompt, snapshotted when the deadline starts (PromptPreparation to AwaitingInput) and intersected with presence when the prompt resolves. ResultAnimation judges this set, so a player who joins after the deadline started is never failed for a window they never saw (Grok G-028 A-M2), and a player who joins during ResultAnimation is never failed without a prompt (L-1). A player who leaves mid-prompt is removed from the set at leave time and can never re-enter it (Grok G-033 L-A1).
  // M4 cooperative rescue: the player who may attempt a rescue if a
@@ -271,8 +272,11 @@ struct QteSequence {
      // Record per-player failures across the whole sequence, so a caller
      // can tell which players failed any prompt (the Phoenix ring
      // exemption uses this: a player must succeed every prompt to dodge
-     // the ring; results[] alone only holds the last prompt).
-     for(unsigned i=0;i<12;i++) if(promptTargets[i] && (!stopOnMiss || results[i].responded) && !results[i].success) everFailed[i]=true;
+     // the ring; results[] alone only holds the last prompt). D3: the
+     // fair-failure accumulator records the same failures except those
+     // tainted by a disconnect during the prompt, so the lethal-outcome
+     // callers can distinguish them after everDisconnected resets.
+     for(unsigned i=0;i<12;i++) if(promptTargets[i] && (!stopOnMiss || results[i].responded) && !results[i].success) { everFailed[i]=true; if(!everDisconnected[i]) everFairFailed[i]=true; }
      if(prompts[static_cast<std::size_t>(current)].rescueOnly && !justFailed) rescueSucceeded=true;
      // Advance past rescue-only prompts that should not run. A rescue
      // runs only when the just-finished prompt was a targeted prompt

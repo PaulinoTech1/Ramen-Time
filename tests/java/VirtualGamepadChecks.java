@@ -46,6 +46,7 @@ public final class VirtualGamepadChecks {
   v11SelectLobby();
   v12JniInputContract();
   v13JoinOnAnyButton();
+  v14AmbiguityRecompute();
   System.out.println(checks + " virtual gamepad checks passed");
  }
 
@@ -631,8 +632,14 @@ public final class VirtualGamepadChecks {
   check(c3.assignments.slot(2) == 0, "reclaim joins during a fight");
  }
 
- /** V9: ambiguous identities never auto-reclaim; the Controllers set is
-  * sticky (fail-closed policy) while the registry flag recomputes. */
+ /** V9: ambiguous identities never auto-reclaim WHILE a twin is
+  * connected. POLICY CHANGE (D7, 2026-11-15): the Controllers set is no
+  * longer sticky. Ambiguity is a live-enumeration property, recomputed
+  * on every refresh like the registry flag, so a solo twin can
+  * unique-restore again once the duplicate leaves. Fail-closed is
+  * preserved: refresh() runs immediately before every join decision in
+  * key(), so a twin still connected re-flags the identity before any
+  * join is decided (the mid-test checks below still hold). */
  static void v9Ambiguity() {
   VirtualGamepad.resetStubs();
   FakeContext ctx = VirtualGamepad.freshContext();
@@ -664,7 +671,7 @@ public final class VirtualGamepadChecks {
   VirtualGamepad solo = VirtualGamepad.dualSense(5, "twin");
   solo.attach(c);
   check(!c.registry.findByDeviceId(5).ambiguous, "registry flag clears when one twin leaves");
-  check(c.ambiguous.contains(identity), "Controllers set is sticky: once ambiguous, always explicit-reclaim");
+  check(!c.ambiguous.contains(identity), "Controllers set clears when the duplicate leaves (D7: live-enumeration property, no longer sticky)");
  }
 
  /** V10: vibrator capability cache, failure retry, once-per-identity log,
@@ -893,5 +900,56 @@ public final class VirtualGamepadChecks {
   c3.fightActive = false;
   c3.drainDeferredJoins();
   check(c3.assignments.slot(1) == 0, "drain after the fight joins the Dodge joiner");
+ }
+
+ /** V14: ambiguity recompute + unique-restore after departure (D7,
+  * 2026-11-15). The ambiguous set recomputes from the live enumeration
+  * on every refresh: it clears when the duplicate leaves, so a solo
+  * twin unique-restores its reserved slot on Confirm without an
+  * explicit reclaim; it re-flags when a twin returns, so a fresh slot
+  * is still taken while a twin stays connected; explicit reclaim still
+  * works under ambiguity. The pause-menu reclaim UI that arms this path
+  * in game is not JVM-testable; device evidence is owed for it. */
+ static void v14AmbiguityRecompute() {
+  VirtualGamepad.resetStubs();
+  FakeContext ctx = VirtualGamepad.freshContext();
+  Controllers c = started(ctx, new int[1]);
+  VirtualGamepad twin1 = VirtualGamepad.dualSense(1, "twin");
+  twin1.attach(c);
+  twin1.confirm(c);
+  check(c.assignments.slot(1) == 0, "first twin joins slot 0");
+  String identity = twin1.identity();
+  VirtualGamepad twin2 = VirtualGamepad.dualSense(2, "twin");
+  twin2.attach(c);
+  check(c.ambiguous.contains(identity), "twin sighting flags the identity");
+  twin1.detach(c);
+  check(c.assignments.devices[0] < 0 && c.assignments.identities[0] != null, "slot 0 reserved after detach");
+  check(!c.ambiguous.contains(identity), "ambiguity clears when only one twin remains connected");
+  twin2.detach(c);
+  check(!c.ambiguous.contains(identity), "ambiguity stays clear when the last twin leaves");
+  VirtualGamepad solo = VirtualGamepad.dualSense(3, "twin");
+  solo.attach(c);
+  check(!c.ambiguous.contains(identity), "solo twin is unambiguous on attach");
+  solo.confirm(c);
+  check(c.assignments.slot(3) == 0, "solo twin unique-restores the reserved slot after the duplicate leaves");
+  VirtualGamepad twin4 = VirtualGamepad.dualSense(4, "twin");
+  twin4.attach(c);
+  check(c.ambiguous.contains(identity), "ambiguity re-flags when a twin returns");
+  twin4.confirm(c);
+  check(c.assignments.slot(4) == 1, "returning twin takes a fresh slot while the solo twin is connected");
+  solo.detach(c);
+  check(c.assignments.devices[0] < 0, "slot 0 reserved again after the solo twin leaves");
+  VirtualGamepad twin5 = VirtualGamepad.dualSense(5, "twin");
+  twin5.attach(c);
+  check(c.ambiguous.contains(identity), "ambiguity re-flags when a second twin attaches");
+  twin5.confirm(c);
+  check(c.assignments.slot(5) == 2, "ambiguous identity takes a fresh slot while a twin stays connected");
+  check(c.assignments.devices[0] < 0, "reserved slot stays reserved under ambiguity");
+  c.reclaim = 0;
+  VirtualGamepad twin6 = VirtualGamepad.dualSense(6, "twin");
+  twin6.attach(c);
+  twin6.confirm(c);
+  check(c.assignments.slot(6) == 0, "explicit reclaim still works under ambiguity");
+  check(c.reclaim < 0, "reclaim disarmed after the Confirm press");
  }
 }

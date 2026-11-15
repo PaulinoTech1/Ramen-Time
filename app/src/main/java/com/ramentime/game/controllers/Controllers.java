@@ -93,6 +93,14 @@ public final class Controllers implements InputManager.InputDeviceListener {
   for(int id:new ArrayList<>(connected.keySet())) if(!ids.contains(id)) { int p=assignments.slot(id); if(p>=0) { feedback.stop(p); latest[p]="DISCONNECTED — controls disabled"; } assignments.disconnect(id); axes.remove(id); connected.remove(id); }
   Map<String,Integer> counts=new HashMap<>();
   for(InputDevice d:connected.values()) counts.merge(identity(d),1,Integer::sum);
+  // D7: ambiguity is a live-enumeration property, recomputed on every
+  // refresh, matching the registry's own recomputed ambiguous flag. The
+  // old add-only accumulation pinned an identity ambiguous forever after
+  // one twin sighting, so a solo twin could never unique-restore again
+  // without an explicit reclaim. Fail-closed is preserved: refresh()
+  // runs immediately before every join decision in key(), so a twin
+  // still connected re-flags the identity before any join is decided.
+  ambiguous.clear();
   counts.forEach((key,count)->{ if(count>1) ambiguous.add(key); });
   vibratorCaps.keySet().retainAll(counts.keySet()); // drop cached caps for devices that left the enumeration
   vibratorLogWarned.retainAll(counts.keySet()); // a reconnected device logs its first lookup failure again
