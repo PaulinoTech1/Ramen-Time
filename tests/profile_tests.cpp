@@ -21,6 +21,17 @@ void equal(const ramen::Session& a,const ramen::Session& b) {
 }
 int main() {
  using namespace ramen;
+ {
+  // Frame-span windows (live-gameplay measurement): percentiles over a full window, null when unsampled.
+  SpanWindow w; require(w.json("sim_ms")=="\"sim_ms\":null","an unsampled span serialises as null, not zero");
+  for(int i=120;i>=1;i--) w.add(static_cast<double>(i));
+  const auto s=w.summary(); require(s.samples==120 && s.mean==60.5 && s.p95==114.0 && s.p99==119.0 && s.max==120.0,"a window of 1..120 ms reports mean 60.5, p95 114, p99 119, max 120");
+  require(w.json("sim_ms")=="\"sim_ms\":{\"mean\":60.500,\"p95\":114.000,\"p99\":119.000,\"max\":120.000}","a sampled span serialises its four figures in ms");
+  w.add(500.0); require(w.summary().samples==120 && w.summary().max==120.0,"a full window ignores further samples until cleared");
+  w.clear(); require(w.summary().samples==0 && w.json("x")=="\"x\":null","clearing empties the window");
+  w.add(2.0); w.add(4.0); const auto partial=w.summary(); require(partial.samples==2 && partial.mean==3.0 && partial.p95==4.0 && partial.max==4.0,"a partial window summarises what it has");
+  w.add(-1.0); w.add(std::numeric_limits<double>::quiet_NaN()); require(w.summary().samples==2,"negative and non-finite spans are rejected");
+ }
  Profiler p; require(!p.enabled && p.start()==0 && p.text().empty(),"off by default and no clock sampling");
  p.record(ProfileMetric::Frame,16); require(p.counters[0].count==0,"off ignores samples"); p.enabled=true;
  p.record(ProfileMetric::Frame,10); p.record(ProfileMetric::Frame,30); p.record(ProfileMetric::Frame,20);

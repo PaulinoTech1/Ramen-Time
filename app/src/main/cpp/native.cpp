@@ -52,6 +52,7 @@
 #include "gameplay/telegraph_ring.h"
 #include "gameplay/boss_disc.h"
 #include "upscale/gl_upscaler.h" // Upscaler milestone 1: scene target + base upscale (NullBackend only; no ML)
+#include <bit>
 #include "gl_stats.h"
 #include "gpu_clock.h"
 #include "stream.h"
@@ -1390,10 +1391,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  profiler.setScenario(profileScenario(static_cast<unsigned>(presence)&ramen::kPresenceMask));
  session.prepareArenaFrame(inputs,static_cast<unsigned>(presence)&ramen::kPresenceMask); arena.clearEvents();
  profiler.finish(ramen::ProfileMetric::Input,inputStart);
+ const double simStart=ramen::gfxNow();
  for(int tick=0;tick<std::clamp(int(steps),0,6);++tick) {
   session.step(inputs,static_cast<unsigned>(presence)&ramen::kPresenceMask,&profiler); // opening -> fight -> ramen counter (Phase 9)
   for(auto& input:inputs) { input.fire=false; input.dodge=false; input.cancel=false; input.collect=false; }
  }
+ if(profiler.enabled) { frameStats.sim.add(ramen::gfxNow()-simStart); frameStats.players=std::popcount(static_cast<unsigned>(presence)&ramen::kPresenceMask); }
  // A render that advances no ticks (the pause overlay sets steps=0)
  // still observes presence: a controller leave/return during the
  // pause must not leave a stale QTE snapshot (Grok G-037 L-A7).
@@ -1605,6 +1608,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // Upscaler milestone 1: present() runs here, in the D10 blit position, so
  // the shadow-map replay and the vertex-stream draw above it land in the
  // scene target; it stays inside the measured CpuRendering scope below.
+ const double presentStart=ramen::gfxNow(); if(profiler.enabled) frameStats.sceneCpu.add(presentStart-renderWallStart);
  if(useUpscaler) upscaler.present();
  else if(useFbo) { // no later pass reads depth; avoid writing it out of tile memory
   const GLenum discard=GL_DEPTH_ATTACHMENT; glInvalidateFramebuffer(GL_FRAMEBUFFER,1,&discard);
@@ -1628,6 +1632,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(profiler.enabled || telemetryRing.isEnabled()) gpuClock.end();
  if(graphicsMode>0) vertexStream.end();
  profiler.finish(ramen::ProfileMetric::CpuRendering,renderStart);
+ if(profiler.enabled) frameStats.presentWait.add(ramen::gfxNow()-presentStart);
  if(profiler.enabled || telemetryRing.isEnabled()) frameStats.record(ramen::gfxNow()-renderWallStart,gpuClock.completed.data(),gpuClock.completedCount,graphicsMode,graphicsProbeScene,target.w,target.h);
  std::array<float,ramen::kFrameSnapshotSize> snapshot{};
  // Regional fights (D3): the snapshot carries the regional arena's

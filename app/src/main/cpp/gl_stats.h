@@ -6,6 +6,7 @@
 #include <chrono>
 #include <sstream>
 #include "gameplay/telemetry.h"
+#include "gameplay/profiler.h"
 namespace ramen {
 enum DrawGroup {Boxes,Models,Shadows,Eggs,Rain,Guides,StaticWorld,Present};
 struct GlStats {
@@ -92,6 +93,10 @@ inline void countedBindFramebuffer(GLenum target, GLuint p) {
   ::glBindFramebuffer(target, p);
 }
 struct FrameStats {
+  // Per-frame spans in ms, filled by the frame path before record(): simulation ticks, scene draw submission up to
+  // the final blit or upscale, and from there to the end of the render scope (where the window-buffer wait lands).
+  SpanWindow sim, sceneCpu, presentWait;
+  int players{};
   std::array<double, 120> cpu{};
   unsigned count{};
   GlStats sum{};
@@ -147,11 +152,12 @@ struct FrameStats {
         "mean\":%.3f,\"uploads_mean\":%.3f,\"upload_bytes_mean\":%.3f,\"program_calls_mean\":%.3f,"
         "\"vao_calls_mean\":%.3f,\"buffer_calls_mean\":%.3f,\"texture_calls_mean\":%.3f,\"fbo_"
         "calls_mean\":%.3f,\"build_mean_ms\":%.6f,\"pack_mean_ms\":%.6f,\"box_mean_ms\":%.6f,"
-        "\"width\":%d,\"height\":%d,\"allocations_mean\":%.3f,\"allocated_bytes_mean\":%.3f,\"draws_by_group\":[%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f]}",
+        "\"width\":%d,\"height\":%d,\"allocations_mean\":%.3f,\"allocated_bytes_mean\":%.3f,\"draws_by_group\":[%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f],%s,%s,%s,\"players\":%d}",
         mode, scene, total / 120, cpu[113], cpu[118], cpu[119], gpuCount ? gpuSum / gpuCount : -1,
         gpuCount, sum.draws / 120., sum.uploads / 120., sum.uploadBytes / 120., sum.programs / 120.,
         sum.vaos / 120., sum.buffers / 120., sum.textures / 120., sum.fbos / 120.,
-        sum.buildMs / 120, sum.packMs / 120, sum.boxMs / 120, w, h,sum.allocations/120.,sum.allocatedBytes/120.,sum.groups[0]/120.,sum.groups[1]/120.,sum.groups[2]/120.,sum.groups[3]/120.,sum.groups[4]/120.,sum.groups[5]/120.,sum.groups[6]/120.,sum.groups[7]/120.);
+        sum.buildMs / 120, sum.packMs / 120, sum.boxMs / 120, w, h,sum.allocations/120.,sum.allocatedBytes/120.,sum.groups[0]/120.,sum.groups[1]/120.,sum.groups[2]/120.,sum.groups[3]/120.,sum.groups[4]/120.,sum.groups[5]/120.,sum.groups[6]/120.,sum.groups[7]/120.,sim.json("sim_ms").c_str(),sceneCpu.json("scene_cpu_ms").c_str(),presentWait.json("present_wait_ms").c_str(),players);
+    sim.clear(); sceneCpu.clear(); presentWait.clear();
     std::ostringstream raw;
     raw << "{\"cpu_ms\":[";
     for (size_t i = 0; i < cpu.size(); i++) {
