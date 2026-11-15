@@ -661,7 +661,7 @@ static void testCounter() {
  s.customer.open=true;
  require(contains(speakableText(s,15),"MABEL, THE MORNING REGULAR"),"counter: customer panel beats restaurant");
  require(!contains(speakableText(s,15),"STEAM LANTERN RAMEN COUNTER"),"counter: restaurant hidden under customer panel");
- require(contains(speakableText(s,15),"Hospital ramen is no good"),"counter: hospital appends under customer panel");
+ require(!contains(speakableText(s,15),"Hospital ramen is no good"),"counter: hospital does not speak under the customer panel (Batch 2: a panel that owns input owns the display alone)");
  s.customer.open=false;
  s.festival.stage=FestivalStage::Hub;
  require(contains(speakableText(s,15),"Super Bowl Ramen Festival"),"counter: festival panel beats restaurant");
@@ -684,6 +684,59 @@ static void testCounter() {
  require(contains(speakableText(s,15),"He looks tired"),"counter: hospital changed-later speaks");
  s.hospital.stage=HospitalStage::Epilogue;
  require(contains(speakableText(s,15),"eating one bowl quietly"),"counter: hospital epilogue speaks");
+}
+static void testCounterLadder() {
+ // Text-bombardment Batch 2: the counter speakable follows the display
+ // ladder (cat > story > open modal > customer > festival > default).
+ // A panel or modal that owns input speaks alone; the hospital line and
+ // the quest text speak only in the default view.
+ HEAP_SESSION(s);
+ s.meal.counterOpen=true; s.opening.stage=OpeningStage::Fight; s.world.exploring=false;
+ s.story.stage=0; s.hospital.stage=HospitalStage::Unseen;
+ s.quests.stages[6]=2; s.quests.choices[6]=0; s.story.visits=7;
+ s.storyQuests.debate.begin();
+ s.customer.open=true;
+ std::string speak=speakableText(s,15);
+ require(contains(speak,"[The Great Ramen Debate]"),"ladder: open modal beats customer panel");
+ require(!contains(speak,"MABEL"),"ladder: customer hidden under open modal");
+ require(!contains(speak,"Hospital ramen is no good"),"ladder: hospital silent under open modal");
+ s.customer.open=false; s.festival.stage=FestivalStage::Hub;
+ speak=speakableText(s,15);
+ require(contains(speak,"[The Great Ramen Debate]"),"ladder: open modal beats festival panel");
+ require(!contains(speak,"Super Bowl Ramen Festival"),"ladder: festival hidden under open modal");
+ s.festival.stage=FestivalStage::Closed;
+ s.story.active=true; s.story.stage=0; s.story.ready=true;
+ speak=speakableText(s,15);
+ require(contains(speak,"THE RIGHT RAMEN"),"ladder: story beats open modal");
+ require(!contains(speak,"[The Great Ramen Debate]"),"ladder: modal hidden under story panel");
+ s.story.active=false;
+ s.cat.menuOpen=true;
+ speak=speakableText(s,15);
+ require(contains(speak,"MARKET CAT"),"ladder: cat beats open modal");
+ require(!contains(speak,"[The Great Ramen Debate]"),"ladder: modal hidden under cat panel");
+ s.cat.menuOpen=false;
+ // The closed modal's entry menu speaks in the default view, with the
+ // hospital line and the restaurant: the default rung keeps everything.
+ s.storyQuests.debate.close(); s.storyQuests.debate.closedAt=-1;
+ speak=speakableText(s,15);
+ require(contains(speak,"[The Great Ramen Debate]"),"ladder: closed modal entry menu speaks in the default view");
+ require(contains(speak,"Hospital ramen is no good"),"ladder: hospital speaks in the default view");
+ require(contains(speak,"STEAM LANTERN RAMEN COUNTER"),"ladder: restaurant speaks in the default view");
+ // A deferred modal speaks its deferral in the default view, never alone.
+ s.storyQuests.debate.closedAt=7;
+ speak=speakableText(s,15);
+ require(contains(speak,"The debate continues. Come back on another visit."),"ladder: deferral speaks in the default view");
+ require(contains(speak,"STEAM LANTERN RAMEN COUNTER"),"ladder: restaurant speaks alongside the deferral");
+ // The quest beat line speaks in the default view and goes silent under
+ // a panel: the quest text rides the default rung only.
+ s.quests.stages[6]=0; s.storyQuests.debate.closedAt=-1;
+ s.quests.stages[7]=2; s.quests.choices[7]=1; s.story.visits=1;
+ speak=speakableText(s,15);
+ require(contains(speak,"OPTIMAL RAMEN"),"ladder: quest beat speaks in the default view");
+ s.customer.open=true;
+ speak=speakableText(s,15);
+ require(!contains(speak,"OPTIMAL RAMEN"),"ladder: quest beat silent under the customer panel");
+ require(!contains(speak,"Hospital ramen is no good"),"ladder: hospital silent under the customer panel");
 }
 static void testFestival() {
  HEAP_SESSION(s);
@@ -1149,6 +1202,7 @@ int main() {
  testCat();
  testRestaurant();
  testCounter();
+ testCounterLadder();
  testFestival();
  testCustomer();
  testStoryPanel();

@@ -349,6 +349,43 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
  }
  return text;
 }
+// Text-bombardment milestone (Batch 2): the open story-quest modal's
+// rendering only, for the counter ladder's modal rung. Display mirrors
+// input ownership: when a story-quest modal is open, storyStep owns the
+// frame, so the modal owns the display alone, without the restaurant,
+// customer, festival, or hospital text. This deliberately duplicates
+// the four modal branches of storyText above (the accepted mirror-pair
+// pattern); storyText is NOT refactored. The condition matches
+// storyText exactly: the quest must be the first pending quest (the
+// Session steps only the first pending quest, so only its modal can
+// own the frame) and its modal must be open. A closed modal renders
+// its entry menu through storyText in the default rung, and a deferred
+// modal renders its deferral there. Correspondence with storyText is
+// pinned by tests/text_focus_tests.cpp.
+inline std::string storyOpenModalText(const QuestLog& log,int clock,StoryTrigger trigger,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480) {
+ const auto* def=storyPending(log,clock,trigger);
+ if(def==nullptr) return "";
+ if(def->quest==6 && debate!=nullptr && debate->open()) {
+  const std::array<const char*,3> positions{{def->options[0].text,def->options[1].text,def->options[2].text}};
+  return debate->text(positions);
+ }
+ if(def->quest==15 && restaurant!=nullptr && restaurant->open()) {
+  const std::array<const char*,3> beats{{def->beats[0].text,def->beats[1].text,def->beats[2].text}};
+  const std::array<const char*,4> options{{def->options[0].text,def->options[1].text,def->options[2].text,def->options[3].text}};
+  return restaurant->text(beats,options,restaurantEntrySolid(log));
+ }
+ if(def->quest==23 && competition!=nullptr && competition->open()) {
+  const std::array<const char*,4> beats{{def->beats[0].text,def->beats[1].text,def->beats[2].text,def->beats[3].text}};
+  const std::array<const char*,5> options{{def->options[0].text,def->options[1].text,def->options[2].text,def->options[3].text,def->options[4].text}};
+  return competition->text(beats,options,competitionEarnedPraise(log));
+ }
+ if(def->quest==13 && lateNight!=nullptr && lateNight->open()) {
+  const std::array<const char*,2> beats{{def->beats[0].text,def->beats[1].text}};
+  const std::array<const char*,3> options{{def->options[0].text,def->options[1].text,def->options[2].text}};
+  return lateNight->text(beats,options,minuteOfDay);
+ }
+ return "";
+}
 struct StoryQuestRuntime {
  int selection{}; std::array<bool,12> confirmHeld{}, navHeld{};
  int lastMarketVisit{}; int lastPending{-1}; int lastChoiceQuest{-1}; int lastChoiceOption{};

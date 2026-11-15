@@ -1428,7 +1428,27 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 }
 // Phase 9 ramen counter. Separate RTMEAL 1 record: RTARENA 2 and RTOPEN 1 are unchanged.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_restaurantText(JNIEnv* env,jobject,jint presence) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=meal.counterOpen?(session.cat.menuOpen?ramen::catText(session.cat,session.story,static_cast<unsigned>(presence)&ramen::kPresenceMask,session.catWeather()):session.customer.open?ramen::customerText(session.customer):session.festival.open()?session.festival.text():session.story.active?ramen::narrativeText(session.story):ramen::restaurantText(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask,session.progress.openingVictory)+"\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,static_cast<unsigned>(presence)&ramen::kPresenceMask,session.catWeather())):""; if(meal.counterOpen && !session.cat.menuOpen) { text+="\n"+ramen::hospitalText(session.hospital); text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay); }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex);
+  if(meal.counterOpen) {
+   const unsigned masked=static_cast<unsigned>(presence)&ramen::kPresenceMask;
+   // Single-surface rule (text-bombardment milestone): display mirrors
+   // the counter branch's input-ownership order in Session::step (cat
+   // menu, then story, then the story-quest modal, then the
+   // customer/festival panels the counter menu opens). A panel or modal
+   // that owns input owns the display alone; only the default view
+   // carries the hospital line and the quest text.
+   const std::string modal=ramen::storyOpenModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay);
+   if(session.cat.menuOpen) text=ramen::catText(session.cat,session.story,masked,session.catWeather());
+   else if(session.story.active) text=ramen::narrativeText(session.story);
+   else if(!modal.empty()) text=modal;
+   else if(session.customer.open) text=ramen::customerText(session.customer);
+   else if(session.festival.open()) text=session.festival.text();
+   else {
+    text=ramen::restaurantText(meal,masked,session.progress.openingVictory)+"\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
+    text+="\n"+ramen::hospitalText(session.hospital);
+    text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay);
+   }
+  }
  }
  return env->NewStringUTF(text.c_str());
 }

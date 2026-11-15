@@ -184,6 +184,229 @@ int main() {
   require(mc<=2600,"the map stays within 2600 chars (measured 2346)");
   require(mll<=400,"no map line exceeds 400 chars (measured 383)");
  }
+ // --- storyOpenModalText: the open modal renders alone (Batch 2) ---
+ // Correspondence: in a state where exactly one modal quest contributes,
+ // storyText is exactly "\n" + the helper. The helper requires the quest
+ // to be the first pending quest AND its modal open; a closed modal
+ // renders its entry menu (or deferral) through storyText in the
+ // default rung, and a modal for a quest that is not at branch renders
+ // nothing through the helper.
+ {
+  auto storyOnly=[&](const QuestLog& log,int clock,StoryTrigger trigger,const Debate* d,const RestaurantModal* r,const CompetitionModal* c,const LateNightModal* l,int minute) {
+   return storyText(log,clock,trigger,false,0,d,r,c,l,minute);
+  };
+  // Quest 6 (debate): branch clock 7; stages sweep the open stages, the
+  // closed entry menu, the deferral, the not-at-branch guard, and the
+  // chosen guard.
+  for(int stage=0;stage<=3;stage++) for(int sel=0;sel<4;sel++) for(int pos=-1;pos<3;pos++) {
+   QuestLog log; log.stages[6]=2;
+   Debate d; d.stage=static_cast<DebateStage>(stage); d.selection=sel; d.position=pos; d.support=1; d.closedAt=-1;
+   const std::string helper=storyOpenModalText(log,7,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480);
+   const std::string full=storyOnly(log,7,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480);
+   if(stage==0) {
+    require(helper.empty(),"debate: a closed modal renders nothing through the helper");
+    require(startsWith(full,"\n[The Great Ramen Debate] ") && full.find("Make your argument:")!=std::string::npos,"debate: the closed modal renders its entry menu through storyText");
+   } else {
+    require(!helper.empty(),"debate: an open modal renders through the helper");
+    require(full=="\n"+helper,"debate: storyText is exactly the helper plus its leading newline");
+    require(startsWith(helper,"[The Great Ramen Debate] "),"debate: the helper carries the modal title");
+   }
+  }
+  {
+   QuestLog log; log.stages[6]=2;
+   Debate d; d.closedAt=7;
+   require(storyOpenModalText(log,7,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480).empty(),"debate: a deferred modal renders nothing through the helper");
+   require(storyOnly(log,7,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480).find("Come back on another visit.")!=std::string::npos,"debate: the deferral renders through storyText");
+   Debate open; open.begin();
+   require(storyOpenModalText(log,6,StoryTrigger::Counter,&open,nullptr,nullptr,nullptr,480).empty(),"debate: an open modal for a quest below its branch clock renders nothing");
+   require(storyOnly(log,6,StoryTrigger::Counter,&open,nullptr,nullptr,nullptr,480).find("EXHIBIT A")!=std::string::npos,"debate: below the branch clock the beat line renders instead");
+   log.stages[6]=3; log.choices[6]=1; log.chosenAt[6]=6;
+   require(storyOpenModalText(log,7,StoryTrigger::Counter,&open,nullptr,nullptr,nullptr,480).empty(),"debate: an open modal for a chosen quest renders nothing");
+   require(storyOpenModalText(log,7,StoryTrigger::Counter,nullptr,nullptr,nullptr,nullptr,480).empty(),"debate: null modal pointers render nothing");
+  }
+  // Quest 15 (restaurant): event-gated; solid flag via marks.
+  for(int stage=0;stage<=4;stage++) for(int sel=0;sel<4;sel++) for(int marks:{0,2,4,6}) {
+   QuestLog log; log.stages[15]=2; log.marks[15]=static_cast<std::uint8_t>(marks);
+   RestaurantModal r; r.stage=static_cast<RestaurantStage>(stage); r.selection=sel; r.option=1; r.deferredAt=-1;
+   const std::string helper=storyOpenModalText(log,1,StoryTrigger::Counter,nullptr,&r,nullptr,nullptr,480);
+   const std::string full=storyOnly(log,1,StoryTrigger::Counter,nullptr,&r,nullptr,nullptr,480);
+   if(stage==0) {
+    require(helper.empty(),"restaurant: a closed modal renders nothing through the helper");
+    require(startsWith(full,"\n[The Ramen That Saved the Restaurant] "),"restaurant: the closed modal renders its entry menu through storyText");
+   } else {
+    require(!helper.empty(),"restaurant: an open modal renders through the helper");
+    require(full=="\n"+helper,"restaurant: storyText is exactly the helper plus its leading newline");
+   }
+  }
+  {
+   QuestLog log; log.stages[15]=2;
+   RestaurantModal r; r.deferredAt=1;
+   require(storyOpenModalText(log,1,StoryTrigger::Counter,nullptr,&r,nullptr,nullptr,480).empty(),"restaurant: a deferred modal renders nothing through the helper");
+   require(storyOnly(log,1,StoryTrigger::Counter,nullptr,&r,nullptr,nullptr,480).find("Come back on another visit.")!=std::string::npos,"restaurant: the deferral renders through storyText");
+  }
+  // Quest 23 (competition): event-gated; praise flag via marks.
+  for(int stage=0;stage<=4;stage++) for(int sel=0;sel<5;sel++) for(int marks:{0,1,2,4,8,255}) {
+   QuestLog log; log.stages[23]=2; log.marks[23]=static_cast<std::uint8_t>(marks);
+   CompetitionModal c; c.stage=static_cast<CompetitionStage>(stage); c.selection=sel; c.option=2; c.deferredAt=-1;
+   const std::string helper=storyOpenModalText(log,1,StoryTrigger::Counter,nullptr,nullptr,&c,nullptr,480);
+   const std::string full=storyOnly(log,1,StoryTrigger::Counter,nullptr,nullptr,&c,nullptr,480);
+   if(stage==0) {
+    require(helper.empty(),"competition: a closed modal renders nothing through the helper");
+    require(startsWith(full,"\n[The Last Bowl] "),"competition: the closed modal renders its entry menu through storyText");
+   } else {
+    require(!helper.empty(),"competition: an open modal renders through the helper");
+    require(full=="\n"+helper,"competition: storyText is exactly the helper plus its leading newline");
+   }
+  }
+  {
+   QuestLog log; log.stages[23]=2;
+   CompetitionModal c; c.deferredAt=1;
+   require(storyOpenModalText(log,1,StoryTrigger::Counter,nullptr,nullptr,&c,nullptr,480).empty(),"competition: a deferred modal renders nothing through the helper");
+   require(storyOnly(log,1,StoryTrigger::Counter,nullptr,nullptr,&c,nullptr,480).find("Come back on another visit.")!=std::string::npos,"competition: the deferral renders through storyText");
+  }
+  // Quest 13 (late night): Market trigger; the clock gate lives in the modal.
+  for(int stage=0;stage<=3;stage++) for(int sel=0;sel<3;sel++) for(int minute:{0,132,133,150,180,181,480}) for(int nh=0;nh<2;nh++) {
+   QuestLog log; log.stages[13]=2;
+   LateNightModal l; l.stage=static_cast<LateNightStage>(stage); l.selection=sel; l.option=1; l.notHere=nh!=0; l.deferredAt=-1;
+   const std::string helper=storyOpenModalText(log,1,StoryTrigger::Market,nullptr,nullptr,nullptr,&l,minute);
+   const std::string full=storyOnly(log,1,StoryTrigger::Market,nullptr,nullptr,nullptr,&l,minute);
+   if(stage==0) {
+    require(helper.empty(),"late-night: a closed modal renders nothing through the helper");
+   } else {
+    require(!helper.empty(),"late-night: an open modal renders through the helper");
+    require(full=="\n"+helper,"late-night: storyText is exactly the helper plus its leading newline");
+   }
+  }
+  {
+   QuestLog log; log.stages[13]=2;
+   LateNightModal l; l.begin(LateNightStage::Rumor);
+   require(storyOpenModalText(log,1,StoryTrigger::Counter,nullptr,nullptr,nullptr,&l,150).empty(),"late-night: the Market quest renders nothing for the Counter trigger");
+   LateNightModal deferred; deferred.deferredAt=1;
+   require(storyOpenModalText(log,1,StoryTrigger::Market,nullptr,nullptr,nullptr,&deferred,150).empty(),"late-night: a deferred modal renders nothing through the helper");
+   require(storyOnly(log,1,StoryTrigger::Market,nullptr,nullptr,nullptr,&deferred,150).find("Come back on another visit.")!=std::string::npos,"late-night: the deferral renders through storyText");
+  }
+  // First pending quest wins: quests 6 and 15 both at branch, both
+  // modals open; the helper returns the debate (first in kStoryQuests
+  // order, matching storyPending), while storyText concatenates both.
+  {
+   QuestLog log; log.stages[6]=2; log.stages[15]=2;
+   Debate d; d.begin(); RestaurantModal r; r.begin(RestaurantStage::Taste);
+   const std::string helper=storyOpenModalText(log,7,StoryTrigger::Counter,&d,&r,nullptr,nullptr,480);
+   require(startsWith(helper,"[The Great Ramen Debate] "),"first-pending: the helper returns the first pending quest's modal");
+   require(helper.find("The Ramen That Saved the Restaurant")==std::string::npos,"first-pending: the helper does not carry the later modal");
+   const std::string full=storyOnly(log,7,StoryTrigger::Counter,&d,&r,nullptr,nullptr,480);
+   require(full.find("The Great Ramen Debate")!=std::string::npos && full.find("The Ramen That Saved the Restaurant")!=std::string::npos,"first-pending: storyText still concatenates both");
+  }
+  // A non-modal pending quest renders no modal: the branch menu stays
+  // in storyText in the default rung.
+  {
+   QuestLog log; log.stages[7]=2;
+   Debate d; d.begin();
+   require(storyOpenModalText(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480).empty(),"non-modal: a branch menu renders nothing through the helper");
+   require(storyOnly(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480).find("Choose what happens next:")!=std::string::npos,"non-modal: the branch menu renders through storyText");
+  }
+ }
+ // --- Counter rung bounds (Batch 2): each rung shows one surface ---
+ {
+  std::size_t ml=0,mc=0,mll=0;
+  for(int stage=1;stage<=3;stage++) for(int sel=0;sel<4;sel++) for(int pos=-1;pos<3;pos++) {
+   QuestLog log; log.stages[6]=2;
+   Debate d; d.stage=static_cast<DebateStage>(stage); d.selection=sel; d.position=pos; d.support=1;
+   measureBounds(storyOpenModalText(log,7,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480),ml,mc,mll);
+  }
+  for(int stage=1;stage<=4;stage++) for(int sel=0;sel<4;sel++) for(int marks:{0,2,4,6}) {
+   QuestLog log; log.stages[15]=2; log.marks[15]=static_cast<std::uint8_t>(marks);
+   RestaurantModal r; r.stage=static_cast<RestaurantStage>(stage); r.selection=sel; r.option=1;
+   measureBounds(storyOpenModalText(log,1,StoryTrigger::Counter,nullptr,&r,nullptr,nullptr,480),ml,mc,mll);
+  }
+  for(int stage=1;stage<=4;stage++) for(int sel=0;sel<5;sel++) for(int marks:{0,1,2,4,8,255}) {
+   QuestLog log; log.stages[23]=2; log.marks[23]=static_cast<std::uint8_t>(marks);
+   CompetitionModal c; c.stage=static_cast<CompetitionStage>(stage); c.selection=sel; c.option=2;
+   measureBounds(storyOpenModalText(log,1,StoryTrigger::Counter,nullptr,nullptr,&c,nullptr,480),ml,mc,mll);
+  }
+  for(int stage=1;stage<=3;stage++) for(int sel=0;sel<3;sel++) for(int minute:{0,132,133,150,180,181,480}) for(int nh=0;nh<2;nh++) {
+   QuestLog log; log.stages[13]=2;
+   LateNightModal l; l.stage=static_cast<LateNightStage>(stage); l.selection=sel; l.option=1; l.notHere=nh!=0;
+   measureBounds(storyOpenModalText(log,1,StoryTrigger::Market,nullptr,nullptr,nullptr,&l,minute),ml,mc,mll);
+  }
+  require(ml<=12,"the modal rung stays within 12 lines (measured 9)");
+  require(mc<=600,"the modal rung stays within 600 chars (measured 453)");
+  require(mll<=220,"no modal line exceeds 220 chars (measured 183)");
+ }
+ {
+  // The default rung keeps the full composition (restaurant + narrative
+  // prompt + cat preview + hospital + quest text); the bound pins its
+  // worst case over every quest-state combination.
+  std::size_t ml=0,mc=0,mll=0;
+  for(int clock=1;clock<=12;clock++) for(int sel=0;sel<5;sel++) for(int mode=0;mode<3;mode++) {
+   HEAP_SESSION(s);
+   s.meal.counterOpen=true; s.opening.stage=OpeningStage::Fight; s.story.visits=clock;
+   s.storyQuests.selection=sel;
+   for(const auto& def:kStoryQuests) {
+    if(def.trigger!=StoryTrigger::Counter) continue;
+    const auto q=static_cast<std::size_t>(def.quest);
+    if(mode==0) { s.quests.stages[q]=2; s.quests.choices[q]=0; }
+    else if(mode==1) { s.quests.stages[q]=3; s.quests.choices[q]=1; s.quests.chosenAt[q]=static_cast<std::uint8_t>(clock-1); }
+    else { s.quests.stages[q]=2; s.quests.choices[q]=0; s.quests.marks[q]=4; }
+   }
+   for(int hs=0;hs<4;hs++) {
+    s.hospital.stage=static_cast<HospitalStage>(hs); s.hospital.visitsSinceChange=hs;
+    measureBounds(restaurantText(s.meal,15,s.progress.openingVictory)+"\n"+narrativeText(s.story)+"\n"+catText(s.cat,s.story,15,s.catWeather())+"\n"+hospitalText(s.hospital)+storyText(s.quests,s.story.visits,StoryTrigger::Counter,s.weather.raining(),s.storyQuests.selection,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay),ml,mc,mll);
+   }
+  }
+  require(ml<=50,"the default counter view stays within 50 lines (measured 46)");
+  require(mc<=4600,"the default counter view stays within 4600 chars (measured 4199)");
+  require(mll<=280,"no default-view line exceeds 280 chars (measured 243)");
+ }
+ {
+  // The single-panel rungs: each panel alone, over its own states.
+  std::size_t ml=0,mc=0,mll=0;
+  for(int order=0;order<4;order++) for(int verdict=0;verdict<2;verdict++) for(int sel=0;sel<3;sel++) {
+   HEAP_SESSION(s); s.customer.openTalk(); s.customer.orderState=order; s.customer.showVerdict=verdict!=0;
+   if(verdict!=0) s.customer.verdict="That bowl tasted like someone made it for a person.";
+   s.customer.selection=sel;
+   measureBounds(customerText(s.customer),ml,mc,mll);
+  }
+  require(ml<=8,"the customer panel stays within 8 lines (measured 5)");
+  require(mc<=500,"the customer panel stays within 500 chars (measured 285)");
+  require(mll<=150,"no customer line exceeds 150 chars (measured 91)");
+  ml=0; mc=0; mll=0;
+  for(int stage=1;stage<=5;stage++) for(int sel=0;sel<4;sel++) for(int tasted=0;tasted<3;tasted++) {
+   HEAP_SESSION(s);
+   s.festival.stage=static_cast<FestivalStage>(stage); s.festival.selection=sel;
+   if(tasted==1) { s.festival.lastTasted="shio"; s.festival.lastTastedName="Shio Tare"; }
+   if(tasted==2) { s.festival.lastTasted="shoyu"; s.festival.lastTastedName="Shoyu Tare"; }
+   measureBounds(s.festival.text(),ml,mc,mll);
+  }
+  require(ml<=20,"the festival panel stays within 20 lines (measured 18)");
+  require(mc<=2300,"the festival panel stays within 2300 chars (measured 2110)");
+  require(mll<=250,"no festival line exceeds 250 chars (measured 220)");
+  ml=0; mc=0; mll=0;
+  // narrativeText with active + ready + stage 6 indexes out of bounds
+  // (latent, unreachable: validNarrative rejects ready+complete); the
+  // sweep keeps stage 6 ready=false (the completion path) and never
+  // drives the unreachable combination.
+  for(int stage=0;stage<=6;stage++) for(int ready=0;ready<2;ready++) for(int sel=0;sel<3;sel++) {
+   if(stage==6 && ready!=0) continue;
+   HEAP_SESSION(s);
+   s.story.active=true; s.story.stage=stage; s.story.ready=ready!=0; s.story.selection=sel; s.story.visits=1;
+   measureBounds(narrativeText(s.story),ml,mc,mll);
+  }
+  require(ml<=8,"the story panel stays within 8 lines (measured 5)");
+  require(mc<=800,"the story panel stays within 800 chars (measured 723)");
+  require(mll<=300,"no story line exceeds 300 chars (measured 266)");
+  ml=0; mc=0; mll=0;
+  for(int clock:{0,5400,10000}) for(int temp=0;temp<2;temp++) for(int hunger:{0,45,100}) for(int adopter:{-1,2}) {
+   HEAP_SESSION(s);
+   s.cat.menuOpen=true; s.cat.clock=clock; s.cat.temperament=static_cast<CatTemperament>(temp);
+   s.cat.hunger=hunger; s.cat.adopter=adopter; s.story.stage=1;
+   s.cat.result[0]=CatResult::Petted; s.cat.result[1]=CatResult::Fed;
+   measureBounds(catText(s.cat,s.story,15,s.catWeather()),ml,mc,mll);
+  }
+  require(ml<=45,"the cat panel stays within 45 lines (measured 42)");
+  require(mc<=2100,"the cat panel stays within 2100 chars (measured 1860)");
+  require(mll<=250,"no cat line exceeds 250 chars (measured 213)");
+ }
  std::cout<<"text_focus: "<<checks<<" checks passed\n";
  return 0;
 }

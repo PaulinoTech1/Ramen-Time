@@ -378,14 +378,17 @@ inline std::string voiceRestaurantText(const Session& s,unsigned presence) {
  }
  return out;
 }
-// The counter speakable, mirroring the restaurantText JNI composition
-// exactly: the cat panel alone when the cat menu is open (no hospital
-// or quest appends); otherwise the customer, festival, or story panel
-// when one is open, else the restaurant plus the story observe prompt
-// plus the cat preview; then the hospital line and the quest text,
-// which the JNI appends whenever the counter is open and the cat menu
-// is not. The weather line the Java counter branch prepends is excluded
-// (its intensity/wetness change over time: status, like the clock).
+// The counter speakable, mirroring the restaurantText JNI ladder
+// exactly: the cat panel alone when the cat menu is open; then the
+// story panel alone while the story is active; then the open
+// story-quest modal alone; then the customer or festival panel alone;
+// else the restaurant plus the story observe prompt plus the cat
+// preview plus the hospital line plus the quest text. The hospital
+// line and the quest text speak ONLY in the default view, matching
+// the display (text-bombardment Batch 2: a panel or modal that owns
+// input owns the display alone). The weather line the Java counter
+// branch prepends is excluded (its intensity/wetness change over
+// time: status, like the clock).
 inline std::string voiceCounterText(const Session& s,unsigned presence) {
  presence&=4095u;
  if(s.cat.menuOpen) return voiceCatText(s,presence);
@@ -396,16 +399,18 @@ inline std::string voiceCounterText(const Session& s,unsigned presence) {
   if(!out.empty()) out+="\n";
   out+=part;
  };
- if(s.customer.open) add(voiceShapeModalText(customerText(s.customer),false));
+ const std::string modal=storyOpenModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay);
+ if(s.story.active) add(voiceShapeModalText(narrativeText(s.story),true));
+ else if(!modal.empty()) add(voiceShapeModalText(modal,false));
+ else if(s.customer.open) add(voiceShapeModalText(customerText(s.customer),false));
  else if(s.festival.open()) add(voiceShapeModalText(s.festival.text(),false));
- else if(s.story.active) add(voiceShapeModalText(narrativeText(s.story),true));
  else {
   add(voiceRestaurantText(s,presence));
   add(voiceShapeModalText(narrativeText(s.story),true));
   add(voiceCatText(s,presence));
+  add(hospitalText(s.hospital));
+  add(voiceShapeModalText(storyText(s.quests,s.story.visits,StoryTrigger::Counter,s.weather.raining(),s.storyQuests.selection,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay),false));
  }
- add(hospitalText(s.hospital));
- add(voiceShapeModalText(storyText(s.quests,s.story.visits,StoryTrigger::Counter,s.weather.raining(),s.storyQuests.selection,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay),false));
  return out;
 }
 // The map speakable: a bounded summary, never the full 10-area list.
