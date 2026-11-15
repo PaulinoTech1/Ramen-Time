@@ -43,6 +43,8 @@ Living handoff for the `engine-efficiency` work. A new conversation should read 
 
 - 2026-11-15 12:25 EST: NPCs, walk-up speakers and pedestrians drawn from GPU-resident slots (`gameplay/npc_resident.h`, slots 25 to 88, kinds 28 to 91). Live Canal district: scene CPU 3.32 to 0.70 ms mean, upload 978 KB to 3 KB per frame. Probes byte-identical. Gate 224/224, checksum 2629. Installed over RT_2 at the owner's request; save kept. Next: the Java allocation (Task 4) and the boss builders.
 
+- 2026-11-15 12:25 EST: at the owner's request RT_2 was uninstalled and installed fresh from the local build (`0bf8eb0`); its save was wiped. The save as it was just before the wipe is in `artifacts/rt2-backup-20261115/rt2-data-before-wipe.tar`. The Canal-district live capture depended on that save, so a new save has to reach the district again before that scenario can be re-run.
+
 ## How to build and install the test package
 
 ```
