@@ -88,3 +88,20 @@ void glDeleteShader(GLuint);
 void glDeleteProgram(GLuint);
 void glGetProgramiv(GLuint, GLenum, GLint *);
 void glGetProgramInfoLog(GLuint, GLsizei, GLsizei *, GLchar *);
+// Upscaler milestone 1 extension: the entry points and constants
+// app/src/main/cpp/upscale/gl_upscaler.cpp calls, so the GL upscaler
+// host-compiles against the fake headers for tests/upscale_gl_tests.cpp.
+// Same rule as above: declarations alone add no link requirements.
+inline constexpr GLenum GL_COMPILE_STATUS = 43, GL_RENDERBUFFER = 44,
+                        GL_DEPTH_COMPONENT24 = 45, GL_COLOR_ATTACHMENT0 = 46;
+GLuint glCreateShader(GLenum);
+void glShaderSource(GLuint, GLsizei, const GLchar *const *, const GLint *);
+void glCompileShader(GLuint);
+void glGetShaderiv(GLuint, GLenum, GLint *);
+void glGetShaderInfoLog(GLuint, GLsizei, GLsizei *, GLchar *);
+void glTexStorage2D(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
+void glGenRenderbuffers(GLsizei, GLuint *);
+void glBindRenderbuffer(GLenum, GLuint);
+void glRenderbufferStorage(GLenum, GLenum, GLsizei, GLsizei);
+void glDeleteRenderbuffers(GLsizei, const GLuint *);
+void glFramebufferRenderbuffer(GLenum, GLenum, GLenum, GLuint);
