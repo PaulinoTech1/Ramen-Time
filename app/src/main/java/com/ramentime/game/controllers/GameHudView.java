@@ -24,6 +24,7 @@ final class GameHudView extends LinearLayout {
  private final LinearLayout party;
  private final Button pauseControl;
  private CharSequence source="";
+ private int selectionStart=-1; // char offset of the selected menu row in the body text, recorded by setText (-1: no selection styled); revealSelection scrolls it into view.
  // A18: the action->label function GameActivity supplies (buttonLabel
  // over the global profile). Null until set: lines then render with
  // the default labels, exactly as before.
@@ -73,6 +74,23 @@ final class GameHudView extends LinearLayout {
  void bossMaximum(int value) { maximum=Math.max(1,value); }
  void pauseAction(Runnable action) { pauseControl.setOnClickListener(v->action.run()); }
  CharSequence getText() { return source; }
+ private android.view.ViewTreeObserver.OnGlobalLayoutListener revealListener;
+ /** Scrolls the selected menu row into view inside the given ScrollView (pause menus only: the caller gates on paused). The row is the selection span recorded by setText, so the scrolled row is exactly the styled one; the offset follows PauseScrollPolicy (minimal movement, clamped). A one-shot layout listener waits for the post-setText layout pass: reading the layout synchronously here would see stale line positions from the previous text. The scroll is immediate, never animated, so a fast D-pad repeat never lags behind a trailing animation. */
+ void revealSelection(android.widget.ScrollView scroll) {
+  if(selectionStart<0) return;
+  if(revealListener!=null) body.getViewTreeObserver().removeOnGlobalLayoutListener(revealListener);
+  revealListener=()->{
+   body.getViewTreeObserver().removeOnGlobalLayoutListener(revealListener); revealListener=null;
+   android.text.Layout layout=body.getLayout();
+   if(layout==null || selectionStart<0 || selectionStart>=body.length()) return;
+   int line=layout.getLineForOffset(selectionStart);
+   int top=body.getTop()+layout.getLineTop(line),bottom=body.getTop()+layout.getLineBottom(line);
+   int viewport=scroll.getHeight()-scroll.getPaddingTop()-scroll.getPaddingBottom();
+   int target=PauseScrollPolicy.revealScrollY(top,bottom,viewport,scroll.getScrollY(),getHeight());
+   if(target!=scroll.getScrollY()) scroll.scrollTo(0,target);
+  };
+  body.getViewTreeObserver().addOnGlobalLayoutListener(revealListener);
+ }
  void setText(CharSequence value) {
   source=value==null?"":value; String raw=source.toString();
   title.setText(HudText.title(raw));
@@ -117,6 +135,7 @@ final class GameHudView extends LinearLayout {
     content.append(render(line));
    }
   }
+  selectionStart=-1;
   SpannableStringBuilder styled=new SpannableStringBuilder(content.toString().trim());
   Matcher section=Pattern.compile("(?m)^(Cook|Menu|Kuru Kuru Ramen)$").matcher(styled);
   while(section.find()) {
@@ -125,6 +144,7 @@ final class GameHudView extends LinearLayout {
   }
   Matcher selection=Pattern.compile("(?m)^› .+$").matcher(styled);
   while(selection.find()) {
+   if(selectionStart<0) selectionStart=selection.start();
    styled.setSpan(new android.text.style.BackgroundColorSpan(0xff33485f),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new ForegroundColorSpan(0xff9ef5ce),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

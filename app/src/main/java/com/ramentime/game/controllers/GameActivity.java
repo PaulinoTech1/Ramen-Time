@@ -106,6 +106,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int uiScale=1, renderQuality=1; // Display settings (0 Small/Performance, 1 Normal/Balanced, 2 Large/Automatic); persisted in the "display" prefs
  private volatile boolean focused=true,paused=false;
  private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-8; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers
+ private boolean lastHudPaused=false; private int lastHudPausePanel=0; // pause-menu scroll state: entering pause or switching panels resets the scroll to the top (PauseScrollPolicy).
  private boolean restartArmed=false; // Restart fight needs a second Confirm while armed (Batch B/A2)
  private final MenuNavigation menuNavigation=new MenuNavigation();
  private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper()); // delayed masked-impact replay (Batch B/A6)
@@ -645,20 +646,26 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(HudFocus.mapReplacesBranch(paused,liveFight,inWorld,mapIsOpen)) {hudScroll.setVisibility(View.VISIBLE);text=mapText();}
   hud.controlLabels(action->buttonLabel(controllers.keyCodeFor(-1,action)));
   if(HudFocus.touchHintsAllowed(paused,liveFight,touchMode,inWorld,mapIsOpen,text.toString())) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
-  hud.bossMaximum(fightMaxHealth()); if(!hud.getText().toString().contentEquals(text)) { hud.setText(text); if(liveFight) hudScroll.scrollTo(0,0); }
+  hud.bossMaximum(fightMaxHealth()); boolean hudChanged=!hud.getText().toString().contentEquals(text); if(hudChanged) { hud.setText(text); if(liveFight) hudScroll.scrollTo(0,0); }
+  // Pause-menu scroll (Boss device finding 2026-11-15: the HUD got in the way when paused and not all options were visible): entering pause or switching panels resets the scroll to the top, the scrollbar never fades while paused, and the selected row scrolls into view whenever the paused text changes. Unpaused behavior is unchanged.
+  boolean pauseScrollReset=PauseScrollPolicy.resetScroll(lastHudPaused,paused,lastHudPausePanel,pausePanel); lastHudPaused=paused; lastHudPausePanel=pausePanel;
+  if(pauseScrollReset) hudScroll.scrollTo(0,0);
+  hudScroll.setScrollbarFadingEnabled(PauseScrollPolicy.scrollbarFading(paused));
+  if(paused && hudChanged) hud.revealSelection(hudScroll);
   float density=getResources().getDisplayMetrics().density;
   int margin=Math.round(12*density),screenWidth=getResources().getDisplayMetrics().widthPixels,screenHeight=getResources().getDisplayMetrics().heightPixels;
   int width=Math.min(screenWidth-margin*2,Math.round((paused || combat?360:420)*density));
   int gravity=combat?Gravity.TOP|Gravity.CENTER_HORIZONTAL:Gravity.TOP|Gravity.LEFT;
   // Fight-text fix: a live fight caps the HUD block at 40% of the screen height (FightHudPolicy), measured against the composed content so short content keeps its wrap height and tall content scrolls instead of covering the arena. Result screens and menus keep the old heights; showHud re-clamps every update.
+  boolean assigned=!touchMode;
   int height;
   if(liveFight) { hud.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)); height=FightHudPolicy.clampHeight(hud.getMeasuredHeight(),FightHudPolicy.combatCapPx(screenHeight)); }
+  else if(paused) height=PauseScrollPolicy.pausedHeightPx(screenHeight,density,margin,!assigned); // Pause-menu scroll: full height minus margins when the action bar is hidden (controller play); the old 88dp reserve when it is visible (touch play).
   else height=combat?android.view.ViewGroup.LayoutParams.WRAP_CONTENT:Math.max(Math.round(100*density),screenHeight-Math.round(88*density));
   FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)hudScroll.getLayoutParams();
   if(params.height!=height || params.width!=width || params.gravity!=gravity) {
    params.width=width; params.height=height; params.gravity=gravity; params.setMargins(margin,margin,margin,margin); hudScroll.setLayoutParams(params);
   }
-  boolean assigned=!touchMode;
   int known=visiblePauseFeatures(); LinearLayout actions=(LinearLayout)actionScroll.getChildAt(0);
   java.util.Map<Integer,StringBuilder> lockedByBit=new java.util.LinkedHashMap<>();
   for(int i=0;i<actions.getChildCount();i++) {
