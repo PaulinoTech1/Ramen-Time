@@ -418,7 +418,7 @@ void testQteMatrix() {
   require(d.promptCount>=1 && d.promptCount<=5,"every def has 1-5 prompts");
   for(int i=0;i<d.promptCount;i++) {
    const auto& p=d.prompts[static_cast<std::size_t>(i)];
-   require(p.windowTicks>=kQteMinWindowTicks && p.windowTicks<=kQteMaxWindowTicks,"every def window is within 39-120 ticks");
+   require(p.windowTicks>=kQteMinWindowTicks && p.windowTicks<=kQteMaxWindowTicks,"every def window is within 39-156 ticks");
    require(p.action!=QteAction::Mash || p.mashThreshold>=1,"every mash prompt carries a threshold");
   }
  }
@@ -428,7 +428,7 @@ void testQteMatrix() {
  require(fourth!=nullptr && phoenix!=nullptr && poltriumph!=nullptr,"the three Golden defs exist");
  const CinematicDef& blackHole=Session::blackHoleQteDef();
  require(std::string(blackHole.id)=="black_hole_mash","the black hole def id");
- require(blackHole.prompts[0].action==QteAction::Mash && blackHole.prompts[0].mashThreshold==12 && blackHole.prompts[0].windowTicks==90,"the black hole def is mash 12 in 90");
+ require(blackHole.prompts[0].action==QteAction::Mash && blackHole.prompts[0].mashThreshold==12 && blackHole.prompts[0].windowTicks==150,"the black hole def is mash 12 in 150 (2.5 s, Boss device verdict)");
  for(int n=1;n<=12;n++) {
   const unsigned presence=presenceFor(n);
   // Fourth Egg: all answer -> success; none answer -> failure; mixed.

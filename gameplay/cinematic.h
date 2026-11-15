@@ -82,18 +82,19 @@ inline constexpr std::array<CameraTimeline,6> kCameraTimelines{{
 inline constexpr std::array<CinematicDef,27> kCinematicDefs{{
  // THE FOURTH EGG (Section 6): the opening entrance. Every present
  // player dodges independently; failure is 20 damage, never lethal (the
- // tutorial rule). Window 60 ticks (1.0 s, Standard).
+ // tutorial rule). Window 78 ticks (1.3 s, Standard; +30% by Boss
+ // device verdict 2026-11-15, as are all windows in this table).
  {"fourth_egg","golden_chicken","opening_entrance","fourth_egg_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "fourth_egg_escape","fourth_egg_strike","begin_opening_combat",false},
  // THE PHOENIX AWAKENS (Section 7): phase 1 -> 2. Two sequential
- // prompts: dodge the expanding ring (72 ticks, 1.2 s), then confirm
- // against the follow-up strike (57 ticks, 0.95 s). The second failure
+ // prompts: dodge the expanding ring (94 ticks, 1.57 s), then confirm
+ // against the follow-up strike (74 ticks, 1.23 s). The second failure
  // may be lethal at advanced difficulty: the ring itself is the existing
  // transition-ring mechanic (damage 30), and the QTE gates it rather
  // than duplicating it (M15 wires the ring exemption).
  {"phoenix_awakening","golden_chicken","phase_1_to_2","phoenix_reveal",
-  {{QteAction::Dodge,-1,72,0,false},{QteAction::Confirm,-1,57,0,false}},2,
+  {{QteAction::Dodge,-1,94,0,false},{QteAction::Confirm,-1,74,0,false}},2,
   "phoenix_escape","phoenix_strike","begin_phoenix_combat",true},
  // SOMETHING HAS GONE VERY WRONG (Section 8): phase 2 -> 3. Poltriumph
  // ricochets toward one player; that player dodges. The target is
@@ -101,74 +102,74 @@ inline constexpr std::array<CinematicDef,27> kCinematicDefs{{
  // runtimeTarget and the caller sets targetPlayer before begin().
  // Failure can defeat an unprotected character at higher difficulty.
  // M4 rescue: if the target fails, a second present player (named by the
- // caller via setRescuePlayer) gets a 45-tick Confirm prompt to interrupt
+ // caller via setRescuePlayer) gets a 59-tick Confirm prompt to interrupt
  // the boss; a successful rescue mitigates the failure to non-lethal.
  // Reachable only with stopOnMiss=false; Session starts poltriumph with stopOnMiss=true, so the rescue is unreachable in production.
  {"poltriumph","golden_chicken","phase_2_to_3","poltriumph_rebound",
-  {{QteAction::Dodge,-1,60,0,true},{QteAction::Confirm,-1,45,0,false,true}},2,
+  {{QteAction::Dodge,-1,78,0,true},{QteAction::Confirm,-1,59,0,false,true}},2,
   "poltriumph_crash","poltriumph_impact","begin_poltriumph_combat",true},
  // REGIONAL INTROS (M17): one entrance cinematic per playable regional
- // boss. Every present player dodges independently (group Dodge, 60
+ // boss. Every present player dodges independently (group Dodge, 78
  // ticks, Standard); failure is 20 damage, never lethal (the tutorial
  // rule, same as the Fourth Egg). The bossId is the boss registry id, so
  // the Session can look the def up by the boss it is fighting. All six
  // share the regional_reveal timeline.
  {"kettle_warden_intro","kettle_warden","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "kettle_warden_escape","kettle_warden_strike","begin_kettle_warden_combat",false},
  {"census_hen_intro","census_hen","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "census_hen_escape","census_hen_strike","begin_census_hen_combat",false},
  {"glassbeak_intro","glassbeak","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "glassbeak_escape","glassbeak_strike","begin_glassbeak_combat",false},
  {"rail_conductor_intro","rail_conductor","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "rail_conductor_escape","rail_conductor_strike","begin_rail_conductor_combat",false},
  {"brine_matriarch_intro","brine_matriarch","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "brine_matriarch_escape","brine_matriarch_strike","begin_brine_matriarch_combat",false},
  {"chalk_comb_intro","chalk_comb","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "chalk_comb_escape","chalk_comb_strike","begin_chalk_comb_combat",false},
  {"lattice_bantam_intro","lattice_bantam","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "lattice_bantam_escape","lattice_bantam_strike","begin_lattice_bantam_combat",false},
  {"blizzard_broody_intro","blizzard_broody","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "blizzard_broody_escape","blizzard_broody_strike","begin_blizzard_broody_combat",false},
  {"orchard_hen_intro","orchard_hen","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "orchard_hen_escape","orchard_hen_strike","begin_orchard_hen_combat",false},
  {"chimney_rooster_intro","chimney_rooster","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "chimney_rooster_escape","chimney_rooster_strike","begin_chimney_rooster_combat",false},
  {"bellringer_intro","bellringer","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "bellringer_escape","bellringer_strike","begin_bellringer_combat",false},
  {"archivist_chick_intro","archivist_chick","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "archivist_chick_escape","archivist_chick_strike","begin_archivist_chick_combat",false},
  {"broth_broker_intro","broth_broker","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "broth_broker_escape","broth_broker_strike","begin_broth_broker_combat",false},
  {"lantern_fowl_intro","lantern_fowl","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "lantern_fowl_escape","lantern_fowl_strike","begin_lantern_fowl_combat",false},
  {"chashu_emperor_intro","chashu_emperor","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "chashu_emperor_escape","chashu_emperor_strike","begin_chashu_emperor_combat",false},
  {"tonkotsu_titan_intro","tonkotsu_titan","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "tonkotsu_titan_escape","tonkotsu_titan_strike","begin_tonkotsu_titan_combat",false},
  {"truffle_tyrant_intro","truffle_tyrant","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "truffle_tyrant_escape","truffle_tyrant_strike","begin_truffle_tyrant_combat",false},
  // The final Golden Chicken rematch (Susano M9): the same regional
  // entrance as the other regional bosses, so the rematch opens with the
  // intro QTE and the tutorial damage rule (20, never lethal).
  {"golden_chicken_intro","golden_chicken","regional_entrance","regional_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "golden_chicken_escape","golden_chicken_strike","begin_golden_chicken_combat",false},
  // SUSANO CINEMATICS (M18): the secret superboss fight exists (M13),
  // so the registry gains its entrance, its four stage-transition beats,
@@ -180,32 +181,32 @@ inline constexpr std::array<CinematicDef,27> kCinematicDefs{{
  // The four transition beats and the defeat beat have no Session lookup
  // at all. Transitions mirror the Golden Chicken phase pattern (the
  // Phoenix two-prompt shape, the Poltriumph targeted + rescue shape);
- // windows stay in the 39..120 tick legal band and tighten as the
+ // windows stay in the 39..156 tick legal band and tighten as the
  // stages escalate. Stage names are the registry names in
  // gameplay/bosses/susano_chicken.h.
- // The entrance: a group Dodge, 60 ticks, Standard, never lethal (the
+ // The entrance: a group Dodge, 78 ticks, Standard, never lethal (the
  // tutorial rule, same as every other regional intro).
  {"susano_entrance","susano_chicken","regional_entrance","susano_reveal",
-  {{QteAction::Dodge,-1,60,0,false}},1,
+  {{QteAction::Dodge,-1,78,0,false}},1,
   "susano_entrance_escape","susano_entrance_strike","begin_susano_chicken_combat",false},
  // Stage 1 -> 2, The Skeletal Oath -> The Armored Court.
  {"susano_oath_to_court","susano_chicken","phase_1_to_2","susano_reveal",
-  {{QteAction::Dodge,-1,72,0,false},{QteAction::Confirm,-1,57,0,false}},2,
+  {{QteAction::Dodge,-1,94,0,false},{QteAction::Confirm,-1,74,0,false}},2,
   "susano_oath_escape","susano_oath_strike","begin_armored_court_combat",true},
  // Stage 2 -> 3, The Armored Court -> The Examiner. The Armored Court
  // grabs: the first prompt targets the grabbed player at runtime, and
- // a second present player may rescue with a 45-tick Confirm (M4).
+ // a second present player may rescue with a 59-tick Confirm (M4).
  {"susano_court_to_examiner","susano_chicken","phase_2_to_3","susano_reveal",
-  {{QteAction::Dodge,-1,60,0,true},{QteAction::Confirm,-1,45,0,false,true}},2,
+  {{QteAction::Dodge,-1,78,0,true},{QteAction::Confirm,-1,59,0,false,true}},2,
   "susano_court_escape","susano_court_strike","begin_examiner_combat",true},
  // Stage 3 -> 4, The Examiner -> The City Inside the Armor.
  {"susano_examiner_to_city","susano_chicken","phase_3_to_4","susano_reveal",
-  {{QteAction::Dodge,-1,66,0,false},{QteAction::Confirm,-1,51,0,false}},2,
+  {{QteAction::Dodge,-1,86,0,false},{QteAction::Confirm,-1,66,0,false}},2,
   "susano_examiner_escape","susano_examiner_strike","begin_city_combat",true},
  // Stage 4 -> 5, The City Inside the Armor -> The Unbroken Fifth.
  // The verdict: three prompts, the tightest windows of the fight.
  {"susano_city_to_fifth","susano_chicken","phase_4_to_5","susano_reveal",
-  {{QteAction::Dodge,-1,60,0,false},{QteAction::Confirm,-1,54,0,false},{QteAction::Dodge,-1,48,0,false}},3,
+  {{QteAction::Dodge,-1,78,0,false},{QteAction::Confirm,-1,70,0,false},{QteAction::Dodge,-1,62,0,false}},3,
   "susano_city_escape","susano_city_strike","begin_unbroken_fifth_combat",true},
  // THE FIFTH BOWL: the defeat beat. The fight is over, so the beat is
  // never lethal: one Confirm accepts the crownless bowl. The ending
@@ -213,7 +214,7 @@ inline constexpr std::array<CinematicDef,27> kCinematicDefs{{
  // banner), not in this def: "YOU HAVE DEFEATED THE CHICKEN THAT WAS
  // NOT SUPPOSED TO LOSE."
  {"susano_fifth_bowl","susano_chicken","defeat","susano_fifth_bowl",
-  {{QteAction::Confirm,-1,60,0,false}},1,
+  {{QteAction::Confirm,-1,78,0,false}},1,
   "susano_fifth_bowl_accepted","susano_fifth_bowl_refused","begin_fifth_bowl",false},
 }};
 inline const CinematicDef* cinematicDefById(const char* id) {

@@ -190,7 +190,7 @@ int main() {
   QtePrompt badWindow{QteAction::Dodge,-1,20,0,false};
   QteSequence q; require(!q.begin(&badWindow,1),"a 20-tick window is rejected (below the 39-tick floor)");
   QtePrompt badWindow2{QteAction::Dodge,-1,200,0,false};
-  require(!q.begin(&badWindow2,1),"a 200-tick window is rejected (above the 120-tick cap)");
+  require(!q.begin(&badWindow2,1),"a 200-tick window is rejected (above the 156-tick cap)");
   QtePrompt unsetTarget{QteAction::Dodge,-1,60,0,true};
   require(!q.begin(&unsetTarget,1),"a runtime target left unset is rejected");
   require(!q.begin(nullptr,0),"zero prompts is rejected");

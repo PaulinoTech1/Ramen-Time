@@ -176,7 +176,7 @@ int main() {
   require(!def->lethalOnFailure,"the rematch intro is never lethal");
   require(validCinematicRegistry(),"the cinematic registry still validates with the rematch intro");
   QteSequence q; require(q.begin(def->prompts,def->promptCount,true),"the rematch intro sequence begins");
-  require(cinematicDisplay(q,*def)=="THE GOLDEN CHICKEN RETURNS\nDODGE!\n1.0","the rematch intro shows its own title");
+  require(cinematicDisplay(q,*def)=="THE GOLDEN CHICKEN RETURNS\nDODGE!\n1.3","the rematch intro shows its own title (1.3 s: the 78-tick window, +30% by Boss device verdict 2026-11-15; gate-found pin, was 1.0)");
   QteSequence idleQ;
   require(cinematicDisplay(idleQ,*def).empty(),"an inactive rematch intro displays nothing");
  }

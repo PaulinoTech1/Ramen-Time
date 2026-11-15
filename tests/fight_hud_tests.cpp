@@ -91,7 +91,7 @@ int main() {
  // --- Twelve-player mash: full progress and outcome lines stay bounded ---
  {
   const CinematicDef mashDef{"black_hole_mash","golden_chicken","black_hole","",
-   {{QteAction::Mash,-1,90,0,false,false,12}},1,"escape","void","resume",true};
+   {{QteAction::Mash,-1,150,0,false,false,12}},1,"escape","void","resume",true};
   QteSequence q; require(q.begin(mashDef.prompts,mashDef.promptCount,true),"the twelve-player mash begins");
   Inputs in=idle();
   for(int t=0;t<15;++t) q.step(in,4095);

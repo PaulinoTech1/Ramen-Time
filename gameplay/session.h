@@ -317,7 +317,8 @@ struct Session {
  // avoid being sucked into the void. Static-local def on the close-QTE
  // pattern (no registry entry: the trigger is a mid-fight attack, not a
  // registry trigger string). Group prompt, judged per player: 12 fresh
- // presses in 90 ticks, first tuning pass. Wrong presses are ignored
+ // presses in 150 ticks (2.5 s, Boss device verdict 2026-11-15; the
+ // 90-tick first tuning pass did not give enough time to mash). Wrong presses are ignored
  // (the mash rule in qte.h). The arena freezes while the QTE runs, like
  // every other QTE: the pull pauses and resumes when the QTE resolves.
  // Failure downs that player (0 HP) through the existing defeat path;
@@ -325,7 +326,7 @@ struct Session {
  // state is transient; a restore drops the QTE and re-arms the trigger.
  static const CinematicDef& blackHoleQteDef() {
   static const CinematicDef def{"black_hole_mash","golden_chicken","black_hole","",
-   {{QteAction::Mash,-1,90,0,false,false,12}},1,"escape","void","resume",true};
+   {{QteAction::Mash,-1,150,0,false,false,12}},1,"escape","void","resume",true};
   return def;
  }
  bool blackHoleQteFired{}; // transient: the mash QTE already ran for the current well; re-arms when the well clears and on restore

@@ -19,7 +19,7 @@ int main() {
   require(std::string(d->bossId)=="golden_chicken" && std::string(d->trigger)=="opening_entrance","the Fourth Egg triggers on the opening entrance");
   require(d->promptCount==1 && d->prompts[0].action==QteAction::Dodge,"the Fourth Egg is one Dodge prompt");
   require(d->prompts[0].targetPlayer==-1,"the Fourth Egg is a group prompt: every present player dodges");
-  require(d->prompts[0].windowTicks==60,"the Fourth Egg window is 60 ticks (1.0 s, Standard)");
+  require(d->prompts[0].windowTicks==78,"the Fourth Egg window is 78 ticks (1.3 s, Standard; +30% by Boss device verdict 2026-11-15)");
   require(!d->lethalOnFailure,"the tutorial Fourth Egg is never lethal");
   require(cameraTimelineById(kCameraTimelines.data(),static_cast<int>(kCameraTimelines.size()),d->cameraTimeline)!=nullptr,"the Fourth Egg has a camera timeline");
  }
@@ -29,8 +29,8 @@ int main() {
   require(d!=nullptr,"the Phoenix Awakening cinematic exists");
   require(std::string(d->trigger)=="phase_1_to_2","the Phoenix Awakening triggers on phase 1 -> 2");
   require(d->promptCount==2,"the Phoenix Awakening has two sequential prompts");
-  require(d->prompts[0].action==QteAction::Dodge && d->prompts[0].windowTicks==72,"first: dodge the expanding ring (72 ticks, 1.2 s)");
-  require(d->prompts[1].action==QteAction::Confirm && d->prompts[1].windowTicks==57,"second: confirm against the follow-up strike (57 ticks, 0.95 s)");
+  require(d->prompts[0].action==QteAction::Dodge && d->prompts[0].windowTicks==94,"first: dodge the expanding ring (94 ticks, 1.57 s; +30%)");
+  require(d->prompts[1].action==QteAction::Confirm && d->prompts[1].windowTicks==74,"second: confirm against the follow-up strike (74 ticks, 1.23 s; +30%)");
   require(d->lethalOnFailure,"the Phoenix second failure may be lethal at advanced difficulty");
  }
  // --- Poltriumph (Section 8) ---
@@ -39,7 +39,7 @@ int main() {
   require(d!=nullptr,"the Poltriumph cinematic exists");
   require(std::string(d->trigger)=="phase_2_to_3","the Poltriumph cinematic triggers on phase 2 -> 3");
   require(d->promptCount==2 && d->prompts[0].runtimeTarget,"the Poltriumph prompt targets the ricochet victim at runtime");
-  require(d->prompts[1].rescueOnly && d->prompts[1].action==QteAction::Confirm && d->prompts[1].windowTicks==45,"the Poltriumph cinematic has a 45-tick rescue Confirm for a second player (M4)");
+  require(d->prompts[1].rescueOnly && d->prompts[1].action==QteAction::Confirm && d->prompts[1].windowTicks==59,"the Poltriumph cinematic has a 59-tick rescue Confirm for a second player (M4; +30%)");
   require(d->lethalOnFailure,"the Poltriumph impact can defeat an unprotected character");
  }
  // --- Susano cinematics (M18) live in their own suite ---
@@ -75,22 +75,22 @@ int main() {
  // --- The mash display: TITLE / ACTION / SECONDS / PROGRESS ---
  {
   const CinematicDef mashDef{"black_hole_mash","golden_chicken","black_hole","",
-   {{QteAction::Mash,-1,90,0,false,false,12}},1,"escape","void","resume",true};
+   {{QteAction::Mash,-1,150,0,false,false,12}},1,"escape","void","resume",true};
   QteSequence q; require(q.begin(mashDef.prompts,mashDef.promptCount,true),"the mash sequence begins (prelude skipped)");
   std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
   q.step(in,1); // presence is learned from the first step; the prompt is still in preparation
-  require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nMASH DODGE!\n1.5\nP1 0/12","PromptPreparation shows the title, the mash action, the full window, and zero presses");
+  require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nMASH DODGE!\n2.5\nP1 0/12","PromptPreparation shows the title, the mash action, the full 2.5 s window, and zero presses");
   for(int i=0;i<14;i++) q.step(in,1); // -> AwaitingInput
   require(q.state==QteState::AwaitingInput,"the mash prompt opens");
   for(int m=0;m<5;m++) { auto press=in; press[0].dodge=true; q.step(press,1); q.step(in,1); } // 5 presses, 10 ticks
-  require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nMASH DODGE!\n1.3\nP1 5/12","ten ticks in, the countdown reads 1.3 s and the progress reads 5 of 12");
+  require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nMASH DODGE!\n2.3\nP1 5/12","ten ticks in, the countdown reads 2.3 s and the progress reads 5 of 12");
   for(int m=0;m<7;m++) { auto press=in; press[0].dodge=true; q.step(press,1); q.step(in,1); } // 12 total: resolved
   require(cinematicDisplay(q,mashDef)=="ESCAPE THE BLACK HOLE\nDODGED!\n\nP1 SAFE","a completed mash shows the outcome plus the per-player result");
  }
  {
   // Group mash progress names every targeted player.
   const CinematicDef mashDef{"black_hole_mash","golden_chicken","black_hole","",
-   {{QteAction::Mash,-1,90,0,false,false,12}},1,"escape","void","resume",true};
+   {{QteAction::Mash,-1,150,0,false,false,12}},1,"escape","void","resume",true};
   QteSequence q; q.begin(mashDef.prompts,mashDef.promptCount,true);
   std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
   for(int i=0;i<15;i++) q.step(in,3);
@@ -104,12 +104,12 @@ int main() {
  {
   const auto* d=cinematicDefById("fourth_egg");
   QteSequence q; require(q.begin(d->prompts, d->promptCount, true),"the Fourth Egg sequence begins (prelude skipped)");
-  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.0","PromptPreparation shows the full 1.0 s window before the deadline starts");
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.3","PromptPreparation shows the full 1.3 s window before the deadline starts");
   std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
   for(int i=0;i<15;i++) q.step(in,1); // -> AwaitingInput
-  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.0\nP1 WAIT","the countdown starts at the full window and the status line names the waiting player");
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.3\nP1 WAIT","the countdown starts at the full window and the status line names the waiting player");
   for(int i=0;i<30;i++) q.step(in,1);
-  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n0.5\nP1 WAIT","30 ticks in, the countdown reads 0.5 s and the player still waits");
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n0.8\nP1 WAIT","30 ticks in, the countdown reads 0.8 s and the player still waits");
   auto dodge=in; dodge[0].dodge=true; q.step(dodge,1);
   require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGED!\n\nP1 SAFE","success shows the outcome plus the per-player result, not a countdown");
   QteSequence idleQ;
@@ -121,7 +121,7 @@ int main() {
   QteSequence q; require(q.begin(d->prompts,d->promptCount,true),"the status sequence begins (prelude skipped)");
   std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
   for(int i=0;i<15;i++) q.step(in,7); // -> AwaitingInput, three players
-  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.0\nP1 WAIT P2 WAIT P3 WAIT","three waiting players are all named");
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.3\nP1 WAIT P2 WAIT P3 WAIT","three waiting players are all named");
   auto dodge=in; dodge[0].dodge=true; q.step(dodge,7);
   require(cinematicDisplay(q,*d).find("\nP1 DONE P2 WAIT P3 WAIT")!=std::string::npos,"the player who pressed reads DONE while the others wait");
   auto drop=in; drop[1].connected=false; q.step(drop,7);

@@ -73,7 +73,7 @@ int main(){
  mashed.arena.players[0].x=2;mashed.arena.players[0].z=mashed.arena.boss.z;
  mashed.step(live(1),1);
  require(mashed.cinematicDef==&Session::blackHoleQteDef() && mashed.blackHoleQteFired,"an executing BlackHole starts the mash QTE on the next step");
- require(mashed.cinematic.activePrompt().action==QteAction::Mash && mashed.cinematic.activePrompt().mashThreshold==12 && mashed.cinematic.activePrompt().windowTicks==90 && mashed.cinematic.activePrompt().targetPlayer==-1,"the mash prompt is a 12-press, 90-tick group prompt");
+ require(mashed.cinematic.activePrompt().action==QteAction::Mash && mashed.cinematic.activePrompt().mashThreshold==12 && mashed.cinematic.activePrompt().windowTicks==150 && mashed.cinematic.activePrompt().targetPlayer==-1,"the mash prompt is a 12-press, 150-tick group prompt (2.5 s)");
  const auto frozenBH=saveArenaState(mashed.arena);
  for(int t=0;t<10;t++)mashed.step(live(1),1);
  require(saveArenaState(mashed.arena)==frozenBH,"the pull freezes while the mash prompt is visible");
@@ -148,12 +148,14 @@ int main(){
  // not a fair chance, and the qte.h contract says a dropped controller
  // never kills. The 200-tick bound separates this path from the
  // 600-tick disconnect timeout (which would not consume in time).
+ // 145 ticks = 5 remaining in the 150-tick window (Boss device verdict
+ // 2026-11-15; was 85 of 90).
  Session late;armWell(late,1);late.step(live(1),1);awaitPrompt(late,1);
- for(int t=0;t<85;t++)late.step(live(1),1);
- require(late.cinematic.ticksInPrompt==85,"the deadline runs 85 ticks before the drop");
+ for(int t=0;t<145;t++)late.step(live(1),1);
+ require(late.cinematic.ticksInPrompt==145,"the deadline runs 145 ticks before the drop");
  auto lateDisc=live(1);lateDisc[0].connected=false;
  for(int t=0;t<10;t++)late.step(lateDisc,1);
- require(late.cinematic.ticksInPrompt==85,"the deadline suspends while disconnected");
+ require(late.cinematic.ticksInPrompt==145,"the deadline suspends while disconnected");
  require(late.cinematic.everDisconnected[0],"the prompt records the disconnect");
  for(int t=0;t<200 && late.cinematicDef;t++)late.step(live(1),1);
  require(late.cinematicDef==nullptr && late.arena.players[0].health==100,"a late reconnect is not downed for the missed window");

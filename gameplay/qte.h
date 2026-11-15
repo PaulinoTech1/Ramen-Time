@@ -60,12 +60,17 @@ inline constexpr int kQteCameraTransitionTicks=30;
 inline constexpr int kQtePromptPreparationTicks=15;
 inline constexpr int kQteResultAnimationTicks=30;
 inline constexpr int kQteDisconnectTimeoutTicks=600; // 10 s suspended, then a non-lethal failure
-// Window bounds in ticks. The directive's difficulty table in seconds:
-// Tutorial 1.5-2.0 (90-120), Standard 1.0-1.5 (60-90), Advanced 0.8-1.2
-// (48-72), Extreme 0.65-1.0 (39-60). Nothing below 39 ticks (0.65 s) is
-// a legal window: the device and controller cannot reliably support it.
+// Window bounds in ticks. The directive's difficulty table in seconds,
+// scaled +30% by Boss device verdict 2026-11-15 (every response window
+// grew 30%, rounded to the nearest tick; the black-hole mash window was
+// set directly to 150 ticks / 2.5 s by the same verdict):
+// Tutorial 1.95-2.6 (117-156), Standard 1.3-1.95 (78-117), Advanced
+// 1.04-1.56 (62-94), Extreme 0.85-1.3 (51-78). Nothing below 39 ticks
+// (0.65 s) is a legal window: the device and controller cannot reliably
+// support it. The cap admits the largest legal window (the tutorial
+// practice prompts at 156); the mash window (150) sits under it.
 inline constexpr int kQteMinWindowTicks=39;
-inline constexpr int kQteMaxWindowTicks=120;
+inline constexpr int kQteMaxWindowTicks=156;
 struct QtePrompt {
  QteAction action{QteAction::Dodge};
  int targetPlayer{-1}; // 0-11: one player; -1: every present player (group)

@@ -86,25 +86,25 @@ int main() {
    require(std::string(d->successEvent)==want.success && std::string(d->failureEvent)==want.failure && std::string(d->completionEvent)==want.completion,"the Susano def carries its events");
    for(int p=0;p<d->promptCount;p++) {
     const auto& pr=d->prompts[static_cast<std::size_t>(p)];
-    require(pr.windowTicks>=kQteMinWindowTicks && pr.windowTicks<=kQteMaxWindowTicks,"every Susano prompt window is in the legal 39..120 tick band");
+    require(pr.windowTicks>=kQteMinWindowTicks && pr.windowTicks<=kQteMaxWindowTicks,"every Susano prompt window is in the legal 39..156 tick band");
    }
   }
  }
  // --- Prompt shapes: the entrance is one group Dodge; the transitions mirror the Golden phase pattern ---
  {
   const auto* in=cinematicDefById("susano_entrance");
-  require(in->prompts[0].action==QteAction::Dodge && in->prompts[0].targetPlayer==-1 && in->prompts[0].windowTicks==60,"the Susano entrance is one group Dodge, 60 ticks, never lethal");
+  require(in->prompts[0].action==QteAction::Dodge && in->prompts[0].targetPlayer==-1 && in->prompts[0].windowTicks==78,"the Susano entrance is one group Dodge, 78 ticks, never lethal (+30%)");
   const auto* t12=cinematicDefById("susano_oath_to_court");
-  require(t12->prompts[0].action==QteAction::Dodge && t12->prompts[0].windowTicks==72 && t12->prompts[1].action==QteAction::Confirm && t12->prompts[1].windowTicks==57,"stage 1 -> 2 is Dodge 72 then Confirm 57 (the Phoenix shape)");
+  require(t12->prompts[0].action==QteAction::Dodge && t12->prompts[0].windowTicks==94 && t12->prompts[1].action==QteAction::Confirm && t12->prompts[1].windowTicks==74,"stage 1 -> 2 is Dodge 94 then Confirm 74 (the Phoenix shape; +30%)");
   const auto* t23=cinematicDefById("susano_court_to_examiner");
-  require(t23->prompts[0].action==QteAction::Dodge && t23->prompts[0].windowTicks==60 && t23->prompts[0].runtimeTarget,"stage 2 -> 3 targets the grabbed player at runtime (the Poltriumph shape)");
-  require(t23->prompts[1].rescueOnly && t23->prompts[1].action==QteAction::Confirm && t23->prompts[1].windowTicks==45,"stage 2 -> 3 has a 45-tick rescue Confirm for a second player");
+  require(t23->prompts[0].action==QteAction::Dodge && t23->prompts[0].windowTicks==78 && t23->prompts[0].runtimeTarget,"stage 2 -> 3 targets the grabbed player at runtime (the Poltriumph shape; +30%)");
+  require(t23->prompts[1].rescueOnly && t23->prompts[1].action==QteAction::Confirm && t23->prompts[1].windowTicks==59,"stage 2 -> 3 has a 59-tick rescue Confirm for a second player (+30%)");
   const auto* t34=cinematicDefById("susano_examiner_to_city");
-  require(t34->prompts[0].action==QteAction::Dodge && t34->prompts[0].windowTicks==66 && t34->prompts[1].action==QteAction::Confirm && t34->prompts[1].windowTicks==51,"stage 3 -> 4 is Dodge 66 then Confirm 51");
+  require(t34->prompts[0].action==QteAction::Dodge && t34->prompts[0].windowTicks==86 && t34->prompts[1].action==QteAction::Confirm && t34->prompts[1].windowTicks==66,"stage 3 -> 4 is Dodge 86 then Confirm 66 (+30%)");
   const auto* t45=cinematicDefById("susano_city_to_fifth");
-  require(t45->prompts[0].action==QteAction::Dodge && t45->prompts[0].windowTicks==60 && t45->prompts[1].action==QteAction::Confirm && t45->prompts[1].windowTicks==54 && t45->prompts[2].action==QteAction::Dodge && t45->prompts[2].windowTicks==48,"stage 4 -> 5 is three prompts, the tightest windows of the fight");
+  require(t45->prompts[0].action==QteAction::Dodge && t45->prompts[0].windowTicks==78 && t45->prompts[1].action==QteAction::Confirm && t45->prompts[1].windowTicks==70 && t45->prompts[2].action==QteAction::Dodge && t45->prompts[2].windowTicks==62,"stage 4 -> 5 is three prompts, the tightest windows of the fight (+30%)");
   const auto* fin=cinematicDefById("susano_fifth_bowl");
-  require(fin->prompts[0].action==QteAction::Confirm && fin->prompts[0].targetPlayer==-1 && fin->prompts[0].windowTicks==60,"the defeat beat is one group Confirm, 60 ticks, never lethal");
+  require(fin->prompts[0].action==QteAction::Confirm && fin->prompts[0].targetPlayer==-1 && fin->prompts[0].windowTicks==78,"the defeat beat is one group Confirm, 78 ticks, never lethal (+30%)");
  }
  // --- Ordering: campaign order, appended after the Golden rematch intro, defeat beat last ---
  {
@@ -146,7 +146,7 @@ int main() {
   }
   const auto* fin=cinematicDefById("susano_fifth_bowl");
   QteSequence q; require(q.begin(fin->prompts,fin->promptCount,true),"the defeat beat begins (prelude skipped)");
-  require(cinematicDisplay(q,*fin)=="THE FIFTH BOWL\nPRESS CONFIRM!\n1.0","the defeat beat shows THE FIFTH BOWL, PRESS CONFIRM!, 1.0 s");
+  require(cinematicDisplay(q,*fin)=="THE FIFTH BOWL\nPRESS CONFIRM!\n1.3","the defeat beat shows THE FIFTH BOWL, PRESS CONFIRM!, 1.3 s (+30%)");
  }
  // --- The defeat beat matches the canon victory line (Session::recordSusanoVictory) ---
  {

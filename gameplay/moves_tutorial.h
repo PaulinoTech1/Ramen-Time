@@ -143,7 +143,7 @@ struct MovesTutorial {
   }
   if(lesson==TutorialLesson::Qte) {
    if(!qteStarted) {
-    const QtePrompt prompts[2]={{QteAction::Dodge,-1,120},{QteAction::Confirm,-1,120}};
+    const QtePrompt prompts[2]={{QteAction::Dodge,-1,156},{QteAction::Confirm,-1,156}};
     qteStarted=qte.begin(prompts,2,true); // group prompts, the tutorial window, no prelude
     qte.stopOnMiss=false;
     if(!qteStarted) { advance(arena,presence); return; } // a broken def must never strand the tutorial
