@@ -16,6 +16,7 @@
 #include "gameplay/checkpoint.h"
 #include "gameplay/opening.h"
 #include "gameplay/session.h"
+#include "gameplay/qa_lab.h" // RAMEN QA LAB checks (validation P5): scratch-state replay/codec checks, additive JNI only.
 #include "gameplay/voice_text.h" // Voice milestone (C4): speakableText() derivation, refreshed once per frame below
 #include "gameplay/save_migration.h"
 #include "gameplay/egg_scatter.h"
@@ -117,6 +118,15 @@ int renderQuality{1};
 int graphicsHeightCap{900};
 int graphicsProbeScene{};
 unsigned fixtureCycle{};double fixturePrevious{},fixtureAccumulator{};
+// RAMEN QA LAB render probe (validation P5): capture state for one
+// paused frame. Armed only by qaArmRenderProbe, itself called only
+// from the Lab panel flow; the frame function fills the capture
+// once and disarms itself. All fields are touched only under
+// arenaMutex (the frame function holds it for its whole body).
+bool qaRenderArmed{};
+bool qaRenderCaptured{};
+std::size_t qaRenderDraws{};
+unsigned qaRenderGlError{};
 GLuint blitProgram{},blitVao{},blitVbo{};
 GLuint fbo{},fboTexture{},fboDepth{};
 int fboW{},fboH{};
@@ -1343,6 +1353,10 @@ void renderShadowMap() {
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_frame(JNIEnv* env,jobject,jfloatArray controls,jint presence,jint collectMask,jint steps,jfloatArray output) try {
  std::lock_guard<std::mutex> lock(arenaMutex);
+ // RAMEN QA LAB render probe (P5): drain stale GL errors at frame
+ // start when armed, so the captured flag belongs to this frame.
+ // Bounded: a pathological driver cannot spin the frame.
+ if(qaRenderArmed) { for(int drain=0; drain<16 && glGetError()!=GL_NO_ERROR; ++drain) {} }
  if(!ramen::validFramePacket(env->GetArrayLength(controls),env->GetArrayLength(output))) return;
  const auto inputStart=profiler.start();
  // 11 floats per player: x,z,aimX,aimZ,fire,connected,dodge,charge,
@@ -1589,6 +1603,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   ramen::glStats.group=ramen::Present;
   glDrawArrays(GL_TRIANGLES,0,3); glDepthMask(GL_TRUE); glEnable(GL_DEPTH_TEST);
  }
+ // RAMEN QA LAB render probe (P5): capture one armed frame. The
+ // draw count is this frame's (gpu.draws was reset at frame
+ // start); the error flag was drained at frame start, so a
+ // non-zero value here belongs to this frame's drawing. Captured
+ // before the profiler log block below, whose glGetError() would
+ // otherwise consume the flag. Read-only: no render state changes.
+ if(qaRenderArmed) { qaRenderDraws=gpu.draws; qaRenderGlError=glGetError(); qaRenderCaptured=true; qaRenderArmed=false; }
  if(profiler.enabled) { static unsigned logFrames=0; if(++logFrames%120==0) {
   const auto error=glGetError();
   __android_log_print(error==GL_NO_ERROR?ANDROID_LOG_INFO:ANDROID_LOG_ERROR,"RamenGfx","scene_draws=%zu dynamic_upload_bytes=%zu target=%dx%d gl_error=%u stream_orphans=%u stream_drains=%u timer_supported=%d disjoints=%u query_skips=%u",gpu.draws,gpu.uploadBytes,target.w,target.h,error,vertexStream.orphans,vertexStream.wraps,gpuClock.supported?1:0,gpuClock.disjoints,gpuClock.skips);
@@ -1946,6 +1967,44 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_telemetryDrain(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::telemetryDrainJson(telemetryRing); } return env->NewStringUTF(text.c_str());
+}
+// RAMEN QA LAB (validation P5): additive JNI, no frame-contract
+// change. The replay and codec checks run on scratch Sessions
+// built inside the call (gameplay/qa_lab.h): they never reference
+// the live session or arena globals, never call a restore path,
+// and never touch files or prefs. They take arenaMutex
+// conservatively, like the profiler JNI, serializing the scratch
+// work against paused renders. The render-probe trio arms,
+// reads, and reports the one-frame capture; the scene itself is
+// set through the existing setGraphicsProbeScene (scene 1 only,
+// the render-only fixture) from the Lab panel flow.
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_qaRunReplayOnce(JNIEnv* env,jobject,jstring text) {
+ std::string line;
+ {
+  std::lock_guard<std::mutex> lock(arenaMutex);
+  if(text==nullptr) { line="ok=0;error=null replay text;ticks=0;checkpoints=0;hashes=;golden="; }
+  else {
+   const char* chars=env->GetStringUTFChars(text,nullptr);
+   if(chars==nullptr) { line="ok=0;error=replay text unavailable;ticks=0;checkpoints=0;hashes=;golden="; }
+   else {
+    line=ramen::qaReplayResultLine(ramen::qaRunReplayOnceText(std::string(chars)));
+    env->ReleaseStringUTFChars(text,chars);
+   }
+  }
+ }
+ return env->NewStringUTF(line.c_str());
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_qaCodecRoundTrip(JNIEnv* env,jobject) {
+ std::string line; { std::lock_guard<std::mutex> lock(arenaMutex); line=ramen::qaCodecResultLine(ramen::qaCodecRoundTrip()); } return env->NewStringUTF(line.c_str());
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_qaArmRenderProbe(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); qaRenderArmed=true; qaRenderCaptured=false; qaRenderDraws=0; qaRenderGlError=0;
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_qaRenderProbeResult(JNIEnv* env,jobject) {
+ std::string line; { std::lock_guard<std::mutex> lock(arenaMutex); line=std::string("captured=")+(qaRenderCaptured?"1":"0")+";draws="+std::to_string(qaRenderDraws)+";gl_error="+std::to_string(qaRenderGlError); } return env->NewStringUTF(line.c_str());
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_qaProbeScene(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex); return static_cast<jint>(graphicsProbeScene);
 }
 // Phase16: independent modular narrative record; all older record schemas remain intact.
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openWinter(JNIEnv*,jobject,jint presence) {

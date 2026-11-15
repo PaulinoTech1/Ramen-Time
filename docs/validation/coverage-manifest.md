@@ -2,7 +2,7 @@
 
 The per-feature, per-context validation status table. Landed by P4
 from the P0 manifest draft (workspace-side, base 41571e8a), plus the
-P2/P3/P4 features. This document is the manifest of record; the
+P2/P3/P4 features; extended by P5 (F34, the QA Lab). This document is the manifest of record; the
 draft is superseded by it. Statuses are evidence, not opinion: a
 status moves only when the evidence named below exists, on a stated
 build, in a stated context.
@@ -38,10 +38,10 @@ Rules:
 
 ## 2. Feature table
 
-Statuses below are as of the P4 push unless an evidence column says
+Statuses below are as of the P5 push unless an evidence column says
 otherwise. HOST population for F01-F30 from gate evidence is P8
-work (consolidated reports); P4 populates exactly one row honestly
-(F33, this push's gate) and leaves the rest NOT EXERCISED rather
+work (consolidated reports); P4/P5 populate exactly two rows honestly
+(F33, F34, their pushes' gates) and leave the rest NOT EXERCISED rather
 than back-filling claims no report supports. EMULATOR/PIXEL
 columns stay NOT EXERCISED until P3/P4 evidence runs exist.
 
@@ -80,6 +80,7 @@ columns stay NOT EXERCISED until P3/P4 evidence runs exist.
 | F31 | Deterministic replay (RAMENREPLAY v1) | NOT EXERCISED | NOT EXERCISED | NOT EXERCISED | P8 populates from gate reports. |
 | F32 | Emulator automation (disposable AVD + smoke) | NOT EXERCISED | NOT EXERCISED | NOT EXERCISED | Smoke PASS 9/9 exists (P3 evidence); EMULATOR status promotion is P8 work, not back-filled here. |
 | F33 | Passive Pixel telemetry (P4) | VALIDATED | NOT EXERCISED | NOT EXERCISED | HOST: telemetry suite (56 checks) + TelemetryChecks green on the P4 gate (telemetry-gate-ps5.log, telemetry-java-ps5.log); checksum 2629 held. PIXEL: device evidence owed (telemetry-design.md §8). |
+| F34 | One-tap QA Lab (P5) | VALIDATED | NOT EXERCISED | NOT EXERCISED | HOST: qa_lab suite (47 checks) + QaLabChecks green on the P5 gate (qa-lab-gate-ps5.log, qa-lab-java-ps5.log); checksum 2629 held. PIXEL: device evidence owed (qa-lab-design.md §8). Batch class D: acceptance needs explicit device interaction. |
 
 ## 3. Evidence required per status (per feature class)
 

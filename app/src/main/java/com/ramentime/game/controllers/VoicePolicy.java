@@ -114,7 +114,30 @@ final class VoicePolicy {
    }
    return "";
   }
+  if(panel==5) {
+   // RAMEN QA LAB (P5): like panel 3, the selected ">> " row plus
+   // its footnote lines (the check's note and its last summary).
+   // Row lines are skipped by exact name match, not by the panel-3
+   // ": " heuristic: summaries contain ": " and must still speak.
+   for(int i=1;i<lines.length;i++) {
+    if(!lines[i].startsWith(">> ")) continue;
+    StringBuilder row=new StringBuilder(lines[i].substring(3).trim());
+    for(int j=i+1;j<lines.length;j++) {
+     String next=lines[j];
+     if(!next.startsWith(" ")) break;
+     String trimmed=next.trim();
+     if(trimmed.isEmpty() || isQaLabRow(trimmed)) continue;
+     row.append('\n').append(trimmed);
+    }
+    return row.toString();
+   }
+   return "";
+  }
   return "";
+ }
+ private static boolean isQaLabRow(String trimmed) {
+  for(String name:QaLabPolicy.NAMES) if(trimmed.startsWith(name+": ")) return true;
+  return trimmed.startsWith("Back: ") || trimmed.startsWith("STOP: ");
  }
  /** First content line plus the last non-empty line (the quest summary
   * or the rebind note); a lone heading speaks alone. */

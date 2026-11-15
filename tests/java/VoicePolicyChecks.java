@@ -100,10 +100,16 @@ public final class VoicePolicyChecks {
   check(VoicePolicy.pauseSpeakable(HEADING+"\nSETTINGS (D-pad: move | Press X: change | Circle: back)\n   UI Scale: Normal\n",3).equals(""),"settings with no marker stays silent");
   // pauseSpeakable: panel 4 speaks the heading plus the rebind note.
   check(VoicePolicy.pauseSpeakable(HEADING+"\nCONTROLLER OPTIONS\nConfirm: X\nDodge: Circle\nRebind from the controller lobby (main menu).\n",4).equals("CONTROLLER OPTIONS\nRebind from the controller lobby (main menu)."),"controller panel speaks heading plus the rebind note");
+  // pauseSpeakable: panel 5 (RAMEN QA LAB) speaks the selected row plus its footnote lines; summaries containing ": " still speak.
+  String qaLab=HEADING+"\nRAMEN QA LAB (D-pad: move | Press X: run | Circle: back)\n>> Replay determinism: PASS\n   Save-codec round-trip: Not run yet\n   Render probe (scene 1): Not run yet\n   Back: return to Settings\n   Runs the golden replay twice on scratch state. Pass\n   means the two runs agree.\n";
+  check(VoicePolicy.pauseSpeakable(qaLab,5).equals("Replay determinism: PASS\nRuns the golden replay twice on scratch state. Pass\nmeans the two runs agree."),"QA Lab speaks the selected row plus its footnote, skipping the other rows");
+  String qaLabSummary=HEADING+"\nRAMEN QA LAB (D-pad: move | Press X: run | Circle: back)\n>> Replay determinism: PASS\n   Save-codec round-trip: Not run yet\n   Render probe (scene 1): Not run yet\n   Back: return to Settings\n   PASS: 2 runs agree (10 checkpoints, 10/10 golden match)\n";
+  check(VoicePolicy.pauseSpeakable(qaLabSummary,5).equals("Replay determinism: PASS\nPASS: 2 runs agree (10 checkpoints, 10/10 golden match)"),"a QA Lab summary containing ': ' still speaks");
+  check(VoicePolicy.pauseSpeakable(HEADING+"\nRAMEN QA LAB (D-pad: move | Press X: run | Circle: back)\n   Replay determinism: Not run yet\n",5).equals(""),"QA Lab with no marker stays silent");
   // pauseSpeakable: malformed input never guesses.
   check(VoicePolicy.pauseSpeakable(null,0).equals(""),"null menu stays silent");
   check(VoicePolicy.pauseSpeakable("",0).equals(""),"empty menu stays silent");
-  check(VoicePolicy.pauseSpeakable(menu,5).equals(""),"unknown panel stays silent");
+  check(VoicePolicy.pauseSpeakable(menu,6).equals(""),"unknown panel stays silent");
   check(VoicePolicy.pauseSpeakable(menu,-1).equals(""),"negative panel stays silent");
   System.out.println("VoicePolicyChecks: "+checks+" checks passed");
  }

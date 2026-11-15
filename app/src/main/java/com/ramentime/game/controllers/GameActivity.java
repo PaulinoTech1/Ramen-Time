@@ -102,11 +102,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private final boolean[] exploreAxisHeld=new boolean[12]; // per-player left-trigger edge state for axis-only Explore (Stage C)
  private int mapHatDir=0; // last hat-X direction while the map is open (edge-triggered cycling, Stage C)
  private volatile boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E) and the live-fight HUD cap in showHud (volatile: written on the GL thread, read on the UI thread)
- private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice, 5 Passive telemetry
+ private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice, 5 Passive telemetry, 6 RAMEN QA LAB
  private int controllersSelection=0; // Controller Options panel row (D7): one per reclaimable reserved-disconnected slot, plus the final Open-controller-lobby row
  private int uiScale=1, renderQuality=1; // Display settings (0 Small/Performance, 1 Normal/Balanced, 2 Large/Automatic); persisted in the "display" prefs
  private volatile boolean focused=true,paused=false;
- private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-8; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers
+ private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-8; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers, 5 QA Lab
  private boolean lastHudPaused=false; private int lastHudPausePanel=0; // pause-menu scroll state: entering pause or switching panels resets the scroll to the top (PauseScrollPolicy).
  private boolean restartArmed=false; // Restart fight needs a second Confirm while armed (Batch B/A2)
  private final MenuNavigation menuNavigation=new MenuNavigation();
@@ -287,6 +287,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String profileJson();
  private native void configureTelemetry(boolean enabled); // Passive telemetry (P4): additive JNI, no frame-contract change.
  private native String telemetryDrain();
+ private native String qaRunReplayOnce(String text); // RAMEN QA LAB (P5): additive JNI, scratch-state checks only; no frame-contract change.
+ private native String qaCodecRoundTrip();
+ private native void qaArmRenderProbe();
+ private native String qaRenderProbeResult();
+ private native int qaProbeScene();
  private String profileLabel(String label) { return profiling?label+profileText():label; }
  private volatile boolean exploreRequested,exploreRefused,inWorld;
  private native boolean beginExploration(int players);
@@ -357,6 +362,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int frames;
  private final FrameTiming frameTiming=new FrameTiming();
  private boolean telemetryEnabled=false; private TelemetryStore telemetryStore; private long telemetryTimingSeq,telemetryThermalSeq; // P4: opt-in, off by default; record sequences are per-kind.
+ private final QaLabRunner qaLabRunner=new QaLabRunner(); private TelemetryStore qaLabStore; private long qaLabSeq; private int qaLabSelection=0; // P5: the Lab runs only on an explicit tap; no toggle, no prefs, no auto-run. The store is created lazily on the first check run, so opening the panel creates no files.
  private volatile boolean hudDirty=true;
  private String renderer="",lastCounterContent="",lastWorldContent="";
  private native boolean initialize();
@@ -575,6 +581,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button menuBuilder=new Button(this); menuBuilder.setText("MENU: BOWL BUILDER"); menuBuilder.setFocusable(false); menuBuilder.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),2)) { openBowlBuilderRequested=true; togglePause(); } }); actions.addView(menuBuilder);
   Button quests=new Button(this); quests.setText("MENU: QUESTS"); quests.setFocusable(false); quests.setOnClickListener(v->{ if(paused && PauseMenu.visible(visiblePauseFeatures(),3)) { pausePanel=2; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(quests);
   Button settings=new Button(this); settings.setText("MENU: SETTINGS"); settings.setFocusable(false); settings.setOnClickListener(v->{ if(paused) { pausePanel=3; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(settings);
+  Button qaLab=new Button(this); qaLab.setText("MENU: QA LAB"); qaLab.setFocusable(false); qaLab.setOnClickListener(v->{ if(paused) { pausePanel=5; qaLabSelection=0; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(qaLab);
   Button menuControllers=new Button(this); menuControllers.setText("MENU: CONTROLLERS"); menuControllers.setFocusable(false); menuControllers.setOnClickListener(v->{ if(paused) startActivity(new android.content.Intent(this,ControllerActivity.class)); }); actions.addView(menuControllers);
   Button exit=new Button(this); exit.setText("MENU: EXIT TO MAIN MENU"); exit.setFocusable(false); exit.setOnClickListener(v->{ if(paused) finish(); }); actions.addView(exit);
   Button lobby=new Button(this); lobby.setText("CONTROLLERS"); lobby.setFocusable(false); lobby.setOnClickListener(v->finish()); actions.addView(lobby);
@@ -758,8 +765,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(direction==0) return;
   restartArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
-  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+6)%6;
+  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+7)%7;
   else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=(controllersSelection+direction+rows)%rows; }
+  else if(pausePanel==5) qaLabSelection=(qaLabSelection+direction+4)%4;
   else hudScroll.smoothScrollBy(0,Math.round(direction*64*getResources().getDisplayMetrics().density));
   refreshPauseHud();
  }
@@ -772,6 +780,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(pausePanel==2) m.append(questJournalText());
   else if(pausePanel==3) m.append(settingsText());
   else if(pausePanel==4) m.append(controllerPanelText());
+  else if(pausePanel==5) m.append(qaLabText());
   return m.toString();
  }
  private void activatePauseEntry() { // the selected menu entry acts; the World Map entry is omitted until the map exists (M12)
@@ -876,9 +885,150 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   s.append(settingsSelection==3?">> ":"   ").append("Cast Gameplay: System screen mirroring\n");
   s.append(settingsSelection==4?">> ":"   ").append("Reading voice: ").append(voice!=null&&voice.enabled()?"ON":"OFF").append('\n');
   s.append(settingsSelection==5?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
+  s.append(settingsSelection==6?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
   if(settingsSelection==3) s.append("   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
   if(settingsSelection==5) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
+  if(settingsSelection==6) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");
   return s.toString();
+ }
+ // RAMEN QA LAB (validation P5): one-tap on-device checks. Every
+ // check runs ONLY on an explicit tap, on a daemon worker thread,
+ // against scratch state; nothing here runs on launch, in the
+ // background, or on a timer, and nothing touches the player's
+ // save. Results are recorded to the qa/ directory via the P4
+ // store mechanism (same retention caps, separate directory and
+ // filename prefix); retrieval is Boss's explicit adb pull.
+ private String qaLabText() {
+  StringBuilder s=new StringBuilder("RAMEN QA LAB (D-pad: move | Press X: run | Circle: back)\n");
+  boolean running=qaLabRunner.isRunning();
+  for(int i=0;i<3;i++) {
+   String value=running && QaLabPolicy.CHECKS[i].equals(qaLabRunner.runningCheck())?"RUNNING...":qaLabRunner.lastOutcome(QaLabPolicy.CHECKS[i]);
+   if(value==null) value="Not run yet";
+   s.append(qaLabSelection==i?">> ":"   ").append(QaLabPolicy.NAMES[i]).append(": ").append(value).append('\n');
+  }
+  s.append(qaLabSelection==3?">> ":"   ").append(running?"STOP: cancel the running check":"Back: return to Settings").append('\n');
+  if(qaLabSelection<3) {
+   appendQaFootnote(s,QaLabPolicy.NOTES[qaLabSelection]);
+   String summary=qaLabRunner.lastSummary(QaLabPolicy.CHECKS[qaLabSelection]);
+   if(summary!=null) appendQaFootnote(s,summary);
+  }
+  return s.toString();
+ }
+ private void appendQaFootnote(StringBuilder s,String text) {
+  // Wrap at ~52 columns so the footnote reads on the HUD; every
+  // line keeps the 3-space indent the voice parser expects.
+  StringBuilder line=new StringBuilder("   ");
+  for(String word:text.split(" ")) {
+   if(line.length()>3 && line.length()+1+word.length()>55) { s.append(line).append('\n'); line=new StringBuilder("   "); }
+   if(line.length()>3) line.append(' ');
+   line.append(word);
+  }
+  s.append(line).append('\n');
+ }
+ private void activateQaLabRow() {
+  if(qaLabRunner.isRunning()) { if(qaLabSelection==3) qaLabRunner.cancel(); return; } // only STOP acts while a check runs
+  if(qaLabSelection==3) { pausePanel=3; settingsSelection=6; controllers.reclaim=-1; return; } // Back returns to the Settings row that opened the Lab
+  startQaCheck(QaLabPolicy.CHECKS[qaLabSelection]);
+ }
+ private void startQaCheck(String checkId) {
+  if(!qaLabRunner.start(checkId)) return; // already running, or not a check
+  final int generation=qaLabRunner.generation();
+  final long startedMs=System.currentTimeMillis();
+  refreshPauseHud(); // shows RUNNING on the selected row
+  Thread worker=new Thread(()->{
+   QaLabRunner.Verdict verdict;
+   try {
+    if(QaLabPolicy.CHECK_REPLAY.equals(checkId)) verdict=runReplayCheck();
+    else if(QaLabPolicy.CHECK_CODEC.equals(checkId)) verdict=runCodecCheck();
+    else verdict=runRenderCheck();
+    if(qaLabRunner.cancelRequested()) verdict=cancelledQaVerdict();
+   } catch(Exception error) {
+    verdict=new QaLabRunner.Verdict(QaLabPolicy.ERROR,"exception: "+String.valueOf(error),"ERROR: "+String.valueOf(error));
+   }
+   final long finishedMs=System.currentTimeMillis();
+   final QaLabRunner.Verdict done=verdict;
+   recordQaResult(checkId,done,startedMs,finishedMs);
+   runOnUiThread(()->{
+    if(qaLabRunner.generation()!=generation) return; // a newer run started; the stale result must not overwrite the panel
+    qaLabRunner.finish(checkId,done.outcome,done.summary);
+    refreshPauseHud();
+   });
+  });
+  worker.setDaemon(true);
+  worker.start();
+ }
+ private QaLabRunner.Verdict cancelledQaVerdict() { return new QaLabRunner.Verdict(QaLabPolicy.CANCELLED,"cancelled by the player","CANCELLED"); }
+ private QaLabRunner.Verdict runReplayCheck() {
+  String text;
+  try { text=readQaReplayAsset(); } catch(Exception error) { return new QaLabRunner.Verdict(QaLabPolicy.ERROR,"cannot read the replay asset: "+String.valueOf(error),"ERROR: cannot read the replay asset"); }
+  if(qaLabRunner.cancelRequested()) return cancelledQaVerdict();
+  String run1=qaRunReplayOnce(text);
+  if(qaLabRunner.cancelRequested()) return cancelledQaVerdict();
+  String run2=qaRunReplayOnce(text);
+  return QaLabRunner.replayVerdict(run1,run2);
+ }
+ private String readQaReplayAsset() throws java.io.IOException {
+  java.io.ByteArrayOutputStream body=new java.io.ByteArrayOutputStream();
+  try(java.io.InputStream in=getAssets().open(QaLabPolicy.REPLAY_ASSET_PATH)) {
+   byte[] buffer=new byte[8192]; int read;
+   while((read=in.read(buffer))>=0) body.write(buffer,0,read);
+  }
+  return body.toString("UTF-8");
+ }
+ private QaLabRunner.Verdict runCodecCheck() {
+  if(qaLabRunner.cancelRequested()) return cancelledQaVerdict();
+  return QaLabRunner.codecVerdict(qaCodecRoundTrip());
+ }
+ private QaLabRunner.Verdict runRenderCheck() {
+  // Arm + scene on the GL thread, in order, then poll for the
+  // one-frame capture. The scene restore runs on EVERY exit path.
+  if(!runOnGlThreadAndWait(()->{ qaArmRenderProbe(); setGraphicsProbeScene(QaLabPolicy.RENDER_PROBE_SCENE); },2000))
+   return new QaLabRunner.Verdict(QaLabPolicy.ERROR,"could not arm the render probe","ERROR: could not arm the render probe");
+  if(qaLabRunner.cancelRequested()) { restoreProbeScene(); return cancelledQaVerdict(); }
+  long deadline=System.currentTimeMillis()+QaLabPolicy.RENDER_DEADLINE_MS;
+  String result=null;
+  while(true) {
+   if(qaLabRunner.cancelRequested()) { restoreProbeScene(); return cancelledQaVerdict(); }
+   try { surface.requestRender(); } catch(RuntimeException ignored) {}
+   result=qaRenderProbeResult();
+   if(result!=null && "1".equals(QaLabRunner.parseResultLine(result).get("captured"))) break;
+   if(System.currentTimeMillis()>=deadline) break;
+   try { Thread.sleep(QaLabPolicy.RENDER_POLL_MS); } catch(InterruptedException ignored) { Thread.currentThread().interrupt(); restoreProbeScene(); return new QaLabRunner.Verdict(QaLabPolicy.ERROR,"interrupted while waiting for the frame","ERROR: interrupted"); }
+  }
+  restoreProbeScene();
+  java.util.Map<String,String> fields=QaLabRunner.parseResultLine(result);
+  return QaLabRunner.renderVerdict("1".equals(fields.get("captured")),parseQaLong(fields.get("draws")),(int)parseQaLong(fields.get("gl_error")),qaProbeScene());
+ }
+ private void restoreProbeScene() {
+  runOnGlThreadAndWait(()->setGraphicsProbeScene(0),2000);
+  try { surface.requestRender(); } catch(RuntimeException ignored) {} // repaint the normal scene
+ }
+ private boolean runOnGlThreadAndWait(Runnable task,long timeoutMs) {
+  // Bounded: a gone surface or a stuck GL thread reports ERROR,
+  // never hangs the panel. The task runs on the GL thread, so
+  // scene changes stay ordered with frames.
+  final Object gate=new Object(); final boolean[] done={false};
+  try { surface.queueEvent(()->{ try { task.run(); } finally { synchronized(gate) { done[0]=true; gate.notifyAll(); } } }); }
+  catch(RuntimeException ignored) { return false; }
+  long deadline=System.currentTimeMillis()+timeoutMs;
+  synchronized(gate) {
+   while(!done[0]) {
+    long left=deadline-System.currentTimeMillis();
+    if(left<=0) return false;
+    try { gate.wait(left); } catch(InterruptedException ignored) { Thread.currentThread().interrupt(); return false; }
+   }
+  }
+  return true;
+ }
+ private static long parseQaLong(String value) { if(value==null) return -1; try { return Long.parseLong(value); } catch(NumberFormatException ignored) { return -1; } }
+ private void recordQaResult(String checkId,QaLabRunner.Verdict verdict,long startedMs,long finishedMs) {
+  try {
+   if(qaLabStore==null) qaLabStore=new TelemetryStore(new java.io.File(getFilesDir(),QaLabPolicy.DIR_NAME),QaLabPolicy.MAX_FILES,QaLabPolicy.MAX_BYTES_PER_FILE,QaLabPolicy.FILE_PREFIX);
+   String versionName="unknown"; int versionCode=0;
+   try { android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0); versionName=info.versionName; versionCode=info.versionCode; } catch(Exception ignored) {}
+   String abi=android.os.Build.SUPPORTED_ABIS.length>0?android.os.Build.SUPPORTED_ABIS[0]:"unknown";
+   qaLabStore.append(QaLabRecords.qaRun(getPackageName(),versionName,versionCode,android.os.Build.MODEL,android.os.Build.VERSION.SDK_INT,abi,checkId,startedMs)+"\n"+QaLabRecords.qaResult(++qaLabSeq,checkId,verdict.outcome,startedMs,finishedMs,finishedMs-startedMs,verdict.detail)+"\n");
+  } catch(RuntimeException ignored) {} // a storage failure must never affect the game or the panel
  }
  // Window height (Operation Big Screen D1): the HUD is half the
  // current WINDOW, not half the display. WindowMetrics (API 30+)
@@ -940,10 +1090,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) {
      if(reclaimArmed && slotBefore<0 && pausePanel==4) { /* this press answered the armed reclaim in controllers.key(e): consume it, no menu action */ }
      else if(pausePanel==0) activatePauseEntry();
-     else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5) toggleTelemetry(); }
+     else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5) toggleTelemetry(); else if(settingsSelection==6) { pausePanel=5; qaLabSelection=0; hudDirty=true; } }
      else if(pausePanel==4) activateControllerPanel();
+     else if(pausePanel==5) activateQaLabRow();
      else { pausePanel=0; controllers.reclaim=-1; }
-    } else if(key==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(pausePanel!=0) { pausePanel=0; controllers.reclaim=-1; } } // D7: leaving a panel disarms the pause-menu reclaim
+    } else if(key==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(pausePanel==5 && qaLabRunner.isRunning()) qaLabRunner.cancel(); else if(pausePanel!=0) { pausePanel=0; controllers.reclaim=-1; } } // D7: leaving a panel disarms the pause-menu reclaim; Dodge during a Lab check cancels the check
     refreshPauseHud();
    }
    return true; // Menu input never reaches combat while paused, even before joining.
@@ -1489,7 +1640,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   super.finish();
  }
  @Override protected void onResume() { super.onResume(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); surface.queueEvent(()->{ last=0; accumulator=0; }); surface.onResume(); } }
- @Override protected void onPause() { framePump=false; if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); boolean saved=persistFight(); android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); } super.onPause(); }
+ @Override protected void onPause() { framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); boolean saved=persistFight(); android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.

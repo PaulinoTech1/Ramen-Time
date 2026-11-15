@@ -20,22 +20,34 @@ import java.util.List;
  * the result, so a storage failure can never affect gameplay. The
  * constructor validates its bounds and throws IllegalArgumentException
  * on programmer error; GameActivity constructs inside try/catch like
- * the music/voice initializers. */
+ * the music/voice initializers.
+ *
+ * The filename prefix is a constructor parameter (P5): the telemetry
+ * store uses "telemetry" and the QA Lab store uses "qa", each in
+ * its own directory, sharing the mechanism, rotation, and
+ * fail-closed contract. A store only ever manages files with its
+ * own prefix, so the two stores can never delete each other's
+ * files even if pointed at the same directory. */
 final class TelemetryStore {
  private final File dir;
  private final int maxFiles;
  private final long maxBytesPerFile;
+ private final String prefix;
  private File current;
  private long currentBytes;
  private boolean failed;
  TelemetryStore(File dir,int maxFiles,long maxBytesPerFile) {
+  this(dir,maxFiles,maxBytesPerFile,"telemetry");
+ }
+ TelemetryStore(File dir,int maxFiles,long maxBytesPerFile,String prefix) {
   if(dir==null) throw new IllegalArgumentException("Telemetry directory is required");
   if(maxFiles<1) throw new IllegalArgumentException("maxFiles must be >= 1");
   if(maxBytesPerFile<1024) throw new IllegalArgumentException("maxBytesPerFile must be >= 1024");
-  this.dir=dir; this.maxFiles=maxFiles; this.maxBytesPerFile=maxBytesPerFile;
+  if(prefix==null || prefix.isEmpty()) throw new IllegalArgumentException("Filename prefix is required");
+  this.dir=dir; this.maxFiles=maxFiles; this.maxBytesPerFile=maxBytesPerFile; this.prefix=prefix;
  }
  synchronized boolean failed() { return failed; }
- /** Number of managed telemetry-*.jsonl files in the directory. */
+ /** Number of managed &lt;prefix&gt;-*.jsonl files in the directory. */
  synchronized int fileCount() { return managedFiles().size(); }
  /** Appends lines (already newline-terminated JSON). Null or empty
   * input is a no-op success. Returns false on any failure; never
@@ -61,7 +73,7 @@ final class TelemetryStore {
     File oldest=files.remove(0);
     if(!oldest.delete()) { failed=true; return false; }
    }
-   current=new File(dir,String.format("telemetry-%06d.jsonl",nextSeq));
+   current=new File(dir,String.format(prefix+"-%06d.jsonl",nextSeq));
    if(!current.createNewFile()) { failed=true; current=null; return false; }
    currentBytes=0;
    return true;
@@ -77,9 +89,9 @@ final class TelemetryStore {
   Collections.sort(files,(a,b)->Integer.compare(sequenceOf(a.getName()),sequenceOf(b.getName())));
   return files;
  }
- private static int sequenceOf(String name) {
-  if(name==null || !name.startsWith("telemetry-") || !name.endsWith(".jsonl")) return -1;
-  try { return Integer.parseInt(name.substring("telemetry-".length(),name.length()-".jsonl".length())); }
+ private int sequenceOf(String name) {
+  if(name==null || !name.startsWith(prefix+"-") || !name.endsWith(".jsonl")) return -1;
+  try { return Integer.parseInt(name.substring(prefix.length()+1,name.length()-".jsonl".length())); }
   catch(NumberFormatException ignored) { return -1; }
  }
 }
