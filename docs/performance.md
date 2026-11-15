@@ -4,7 +4,7 @@ No new Pixel frame-time, GPU, memory, thermal, input or haptic latency measureme
 
 # Performance
 
-30FPS remains the initial sustained target. No Vulkan, SIMD, TPU, energy or comparative optimization advantage is claimed.
+60 FPS is the confirmed sustained project target (Boss, 2026-11-14), superseding the earlier 30 FPS initial target; the basis is thermal monitoring plus TPU access through Google's beta program. Achievement is NOT claimed: sustained 60 FPS is unverified until device measurements exist, and sustained thermal behavior is the case that counts. No Vulkan, SIMD, TPU, energy or comparative optimization advantage is claimed.
 
 The first bounded Pixel callback/submission, memory and thermal observations are recorded in [session-device-summary.md](session-device-summary.md), with raw evidence and workload limits. Ten retained600-callback windows had roughly60Hz callback cadence; this is not display-presentation or sustained multiplayer acceptance.
 
@@ -69,3 +69,5 @@ Authoritative evidence: `docs/evidence/profile-phase14-20261107-025035/host-benc
 | Cooperative Arena seeded inputs + reset every1200 updates | 60000 | 32.194200 | 32.210900 | 32.257900 |
 
 One host harness working-set sample after all workloads:3727360bytes, including harness/runtime, NOT Android/JVM/GPU memory. Host measurements cannot establish a Pixel advantage, full game frame budget, optimization target or sustained performance. No measured bottleneck was used to change gameplay.
+## Upscaler milestone 1 (2026-11-14)
+Engine plumbing only, no ML: the scene renders to an offscreen target at an internal resolution and a GPU base upscale presents it (modes Off/GPU/GPU+ML behind a debug button, Off default). cpu_render_submission now includes the upscale pass in the GPU modes, and the scene is rendered at reduced resolution there, so comparisons with earlier figures need the upscale mode recorded alongside the numbers. Device observation to date (Ramen-TPU repository, Pixel 10 Pro XL, static paused scene only): GPU mode rendered at 1122x540 and upscaled to the 2243x1080 surface with no border or offset, survived background and return, and logged no GL errors. Live gameplay, frame time, power, and sustained thermal behavior are UNMEASURED. No frame-rate, GPU-time, or quality claim is made. The 60 FPS target above is a target only.

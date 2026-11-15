@@ -25,7 +25,7 @@ Official Gradle/CMake succeeds with the existing toolchain; historical bootstrap
 ```powershell
 $env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
 .\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :controller-diagnostics:assembleDebug --console=plain
-foreach($t in 'host','arena','boss','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant'){ cmd /c "tests\run-$t.cmd" }
+foreach($t in 'host','arena','boss','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant','upscale-manifest','upscale-selection','upscale-miss-policy','upscale-thermal-policy','upscale-gl'){ cmd /c "tests\run-$t.cmd" }
 # Or run the evidence-preserving wrapper (optional -RerunTasks):
 powershell -File tools/verify-gameplay.ps1 -Label restaurant
 ```

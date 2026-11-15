@@ -71,6 +71,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   renderBudget.thermal(status,headroom,android.os.SystemClock.uptimeMillis());
   int cap=renderBudget.heightCap();
   if(surface!=null && appliedCap!=cap) { appliedCap=cap; surface.queueEvent(()->setGraphicsBudget(cap)); }
+  if(surface!=null) surface.queueEvent(()->setThermalState(status,headroom)); // Upscaler milestone 1: forward the existing thermal sample to the upscaler.
   android.util.Log.i("RamenThermal","status="+status+" headroom="+headroom+" fpsCap="+renderBudget.fps()+" heightCap="+cap);
  }
  private native void setGraphicsBudget(int height);
@@ -274,6 +275,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean openWinter(int players);
  private volatile boolean openCatRequested,catRefused;
  private volatile boolean profiling;
+ private int upscaleMode; // Upscaler milestone 1: 0 Off, 1 GPU, 2 GPU+ML; debug only, never saved.
+ private Button upscaleButton;
  private int profileCallbacks;
  private native void configureProfile(boolean enabled,boolean reset);
  private native void recordProfileFrame(long interval,long memory);
@@ -333,6 +336,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean regionalActive();
  private native String regionalBossName();
  private native void setRenderQuality(int quality);
+ private native void setUpscaleMode(int mode);
+ private native String upscaleText();
+ private native void setThermalState(int status,float headroom);
  private native byte[] saveOpening();
  private native boolean restoreOpening(byte[] data);
  private native void startOpening(boolean afterOrder);
@@ -555,6 +561,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button profile=new Button(this); profile.setText("PROFILE OFF"); profile.setFocusable(false);
   profile.setOnClickListener(v->{ profiling=!profiling; profile.setText(profiling?"PROFILE ON (hold: reset)":"PROFILE OFF"); final boolean enabled=profiling; surface.queueEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); surface.requestRender(); });
   profile.setOnLongClickListener(v->{ final boolean enabled=profiling; surface.queueEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); surface.requestRender(); return true; }); actions.addView(profile);
+  upscaleButton=new Button(this); upscaleButton.setText("UPSCALE OFF"); upscaleButton.setFocusable(false);
+  upscaleButton.setOnClickListener(v->{ upscaleMode=(upscaleMode+1)%3; upscaleButton.setText(upscaleMode==0?"UPSCALE OFF":upscaleMode==1?"UPSCALE GPU":"UPSCALE GPU+ML"); final int mode=upscaleMode; surface.queueEvent(()->{ setUpscaleMode(mode); hudDirty=true; }); surface.requestRender(); }); actions.addView(upscaleButton);
   Button pause=new Button(this); pause.setText("PAUSE / RESUME"); pause.setFocusable(false); pause.setOnClickListener(v->togglePause()); actions.addView(pause);
   Button resume=new Button(this); resume.setText("MENU: RESUME"); resume.setFocusable(false); resume.setOnClickListener(v->{ if(paused) togglePause(); }); actions.addView(resume);
   Button character=new Button(this); character.setText("MENU: CHARACTER"); character.setFocusable(false); character.setOnClickListener(v->{ if(paused) { pausePanel=1; refreshPauseHud(); } }); actions.addView(character);
@@ -894,9 +902,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   ready=initialize(); renderer=GLES30.glGetString(GLES30.GL_RENDERER); android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
   setReducedMotion(controllers.reducedMotion); // cinematic camera reduced motion (M5)
   setRenderQuality(renderQuality); applyUiScale(); // display settings (D8/D11)
+  setUpscaleMode(upscaleMode); // Upscaler milestone 1: re-apply the mode after context recreation; the native mode also survives initialize().
   if(resetRequested) {
    prepareFortuneRestore(); // data restoration only, rearmed unconditionally below before rendering
    profiling=false; profileCallbacks=0; configureProfile(false,true);
+   upscaleMode=0; setUpscaleMode(0); runOnUiThread(()->{ if(upscaleButton!=null) upscaleButton.setText("UPSCALE OFF"); }); // Upscaler milestone 1: a restored session starts in Off mode.
    boolean fight=restoredFight!=null && restoreArena(restoredFight); if(!fight) resetArena();
    // A fight checkpoint from before the opening existed resumes the fight; otherwise a new session starts at the market.
    if(restoredOpening==null || !restoreOpening(restoredOpening)) startOpening(fight);

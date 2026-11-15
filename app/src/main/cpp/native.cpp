@@ -47,6 +47,7 @@
 #include "gameplay/pause_menu.h"
 #include "gameplay/telegraph_ring.h"
 #include "gameplay/boss_disc.h"
+#include "upscale/gl_upscaler.h" // Upscaler milestone 1: scene target + base upscale (NullBackend only; no ML)
 #include "gl_stats.h"
 #include "gpu_clock.h"
 #include "stream.h"
@@ -59,6 +60,7 @@ ramen::Arena makeArena() { return ramen::makeOpeningFight(); }
 // Phase 9: one Session owns opening -> fight -> ramen counter flow (gameplay/session.h); guarded by arenaMutex.
 ramen::Session session;
 ramen::Profiler profiler; // Off by default, diagnostic-only, guarded by arenaMutex.
+ramen::upscale::GlUpscaler upscaler; // Upscaler milestone 1: scene target + base upscale, guarded by arenaMutex like the rest of the session.
 ramen::Arena& arena=session.arena;
 std::mutex arenaMutex;
 ramen::MarketOpening& opening=session.opening; // Phase 8: Worcester Public Market opening precedes the fight
@@ -886,10 +888,12 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_MainActivity_frame(JNI
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_initialize(JNIEnv* env,jobject object) try {
- return Java_com_ramentime_game_MainActivity_initialize(env,object);
+ if(!Java_com_ramentime_game_MainActivity_initialize(env,object)) return JNI_FALSE;
+ return upscaler.initialize()?JNI_TRUE:JNI_FALSE; // Upscaler milestone 1: rebuilds every GL object; the mode survives context loss.
 } catch(const std::exception& error) {__android_log_print(ANDROID_LOG_ERROR,"RamenGfx","initialization failure: %s",error.what());return JNI_FALSE;}
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_resize(JNIEnv* env,jobject object,jint w,jint h) {
  Java_com_ramentime_game_MainActivity_resize(env,object,w,h);
+ upscaler.resize({w,h}); // Upscaler milestone 1: reallocates the scene target; aspect stays computed from the surface size.
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_resetArena(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); if(!session.fortuneBlocking()) arena=makeArena(); }
 // Regional fight presentation (Operation Big Screen D3): the Pixel
@@ -1114,9 +1118,17 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // incomplete framebuffer or a missing blit program falls back to
  // direct rendering.
  const auto target=ramen::renderTargetSize(windowW,windowH,renderQuality,graphicsHeightCap);
- const bool useFbo=blitProgram!=0 && (target.w!=windowW || target.h!=windowH) && ensureFbo(target.w,target.h);
- if(useFbo) glBindFramebuffer(GL_FRAMEBUFFER,fbo);
- glViewport(0,0,useFbo?target.w:windowW,useFbo?target.h:windowH);
+ // Upscaler milestone 1: when the upscaler owns a scene target it replaces
+ // the D10 render-scaling path for this frame (the scene is drawn once, into
+ // the upscale target, and present() performs the only upscale). When
+ // bypassed (Off, the default) the D10 path below behaves exactly as before.
+ const bool useUpscaler=!upscaler.bypassed();
+ const bool useFbo=!useUpscaler && blitProgram!=0 && (target.w!=windowW || target.h!=windowH) && ensureFbo(target.w,target.h);
+ upscaler.beginScene();
+ if(!useUpscaler) {
+  if(useFbo) glBindFramebuffer(GL_FRAMEBUFFER,fbo);
+  glViewport(0,0,useFbo?target.w:windowW,useFbo?target.h:windowH);
+ }
  glClearColor(.025f,.035f,.055f,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
  { // Use the side space (Pixel feedback): on a wide screen the projection
@@ -1286,7 +1298,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  flushBoxes();
  if(graphicsMode>0) renderShadowMap();
  if(graphicsMode>0) vertexStream.draw();
- if(useFbo) { // no later pass reads depth; avoid writing it out of tile memory
+ // Upscaler milestone 1: present() runs here, in the D10 blit position, so
+ // the shadow-map replay and the vertex-stream draw above it land in the
+ // scene target; it stays inside the measured CpuRendering scope below.
+ if(useUpscaler) upscaler.present();
+ else if(useFbo) { // no later pass reads depth; avoid writing it out of tile memory
   const GLenum discard=GL_DEPTH_ATTACHMENT; glInvalidateFramebuffer(GL_FRAMEBUFFER,1,&discard);
   glBindFramebuffer(GL_FRAMEBUFFER,0); glViewport(0,0,windowW,windowH);
   glDisable(GL_DEPTH_TEST); glDepthMask(GL_FALSE);
@@ -1398,6 +1414,13 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 // Render quality (D10): 0 Performance, 1 Balanced, 2 Automatic. The
 // next frame recreates the offscreen framebuffer at the new target.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setRenderQuality(JNIEnv*,jobject,jint quality) { std::lock_guard<std::mutex> lock(arenaMutex); renderQuality=quality>=0 && quality<=2?quality:1; }
+// Upscaler milestone 1: debug modes and thermal input. All three take
+// arenaMutex; the Java side calls them on the GL thread (queueEvent, or
+// directly from onSurfaceCreated) so a mode change never lands mid-frame.
+// Mode values 0/1/2 map to Off/GpuOnly/GpuPlusModel; anything else is ignored.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setUpscaleMode(JNIEnv*,jobject,jint mode) { std::lock_guard<std::mutex> lock(arenaMutex); if(mode==0) upscaler.setMode(ramen::upscale::Mode::Off); else if(mode==1) upscaler.setMode(ramen::upscale::Mode::GpuOnly); else if(mode==2) upscaler.setMode(ramen::upscale::Mode::GpuPlusModel); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_upscaleText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=upscaler.text(); } return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setThermalState(JNIEnv*,jobject,jint status,jfloat headroom) { std::lock_guard<std::mutex> lock(arenaMutex); upscaler.setThermal(ramen::upscale::ThermalSample{status,headroom}); }
 // Reduced-motion setting for the cinematic camera (M5): when set, the
 // camera never leaves the gameplay frame and no shake is applied.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setReducedMotion(JNIEnv* env,jobject,jboolean reduced) { (void)env; std::lock_guard<std::mutex> lock(arenaMutex); session.reducedMotion=reduced; }
@@ -1613,7 +1636,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(memory>=0) profiler.record(ramen::ProfileMetric::Memory,static_cast<std::uint64_t>(memory));
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_profileText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=profiler.text(); } return env->NewStringUTF(text.c_str());
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=profiler.text(); if(profiler.enabled) text+="\n"+upscaler.text(); } return env->NewStringUTF(text.c_str());
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_profileJson(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=profiler.json(); } return env->NewStringUTF(text.c_str());
