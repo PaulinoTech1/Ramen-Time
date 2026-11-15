@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 // ---- recording stubs. Defined BEFORE gl_stats.h: its trailing #defines
@@ -238,8 +239,20 @@ int main() {
   require(kindForCacheIndex(actorCacheIndex(3)) == 8, "slot 3 keeps kind 8");
 
   // ---- 2. Scene setup (no initialize(): no GPU, no shaders) ----
+  // The stream lives on the heap, never the stack: VertexStream owns a
+  // 4MiB staging store inline (sizeof is 4,309,072 bytes), and
+  // stack-allocating it segfaulted this suite on both Windows compilers
+  // with STATUS_STACK_OVERFLOW (0xC00000FD; the Windows default stack is
+  // 1MB, 2MB under mingw) while passing on Linux (8MB stack).
+  // Production keeps its stream at file scope (native.cpp);
+  // stream_tests.cpp heap-allocates the same way. The tripwire below
+  // fails the build if the struct ever shrinks enough to make this
+  // look unnecessary, so the reason is re-examined rather than lost.
+  static_assert(sizeof(VertexStream) > 1024 * 1024,
+                "VertexStream exceeds the Windows default stack: heap or static storage only");
   GpuScene gpu;
-  VertexStream stream;
+  auto streamOwned = std::make_unique<VertexStream>();
+  VertexStream& stream = *streamOwned;
   stream.initialize();
   gpu.stream = &stream;
   gpu.lit = 10;

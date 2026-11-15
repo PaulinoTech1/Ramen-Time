@@ -6,6 +6,11 @@
 namespace ramen {
 // Three bounded stores. Poll ownership fences once with timeout zero; if the
 // driver is still reading every store, orphan one rather than wait on the CPU.
+// STORAGE: the staging store below is 4MiB inline, so sizeof(VertexStream) is
+// ~4.2MB. Never declare one as a stack local: the Windows default stack is
+// 1MB (2MB under mingw) and a stack instance segfaults with
+// STATUS_STACK_OVERFLOW (render_cache_tests, 2026-11-15). File scope
+// (native.cpp) or heap (std::make_unique, as in stream_tests.cpp) only.
 struct VertexStream {
   static constexpr GLsizeiptr capacity = 4 * 1024 * 1024;
   std::array<GLuint, 3> buffers{};
