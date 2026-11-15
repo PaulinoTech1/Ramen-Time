@@ -14,11 +14,14 @@
 // safety notice) change constantly or repeat identically, so speaking
 // them would chatter or dump. What speaks: dialogue lines, the
 // exploration prompts, tutorial lessons, QTE commands, modal headings
-// and single-focus selections, fight-result headings. Single-focus
-// selections (opening choices, winter choices, the pause menu) speak a
-// trailing "Selected: ..." line naming the focus; multi-cursor menus
-// (counter, cat, soy case, bowl builder) have no single focus to name,
-// so they speak headings and static content only.
+// and the selected option, fight-result headings. Option groups speak
+// the selected line only, never the full list: the player learns the
+// list by moving through it, and the queue's line delta (voice_queue.h)
+// re-speaks only the changed line on a move, so a menu never re-reads
+// its whole page at a choice. Travel speaks the arrival area name once
+// on entry and nothing about places passed: gate prompts (proximity
+// names for the place beyond the gate) and map route intermediates
+// stay silent, and arrival banners speak their area-name line only.
 //
 // PRIORITY mirrors the display branches (GameActivity.onDrawFrame and
 // the JNI text getters): challenge, cooking, builder, soy, fortune, QTE
@@ -26,11 +29,11 @@
 // (Geno, chat, winter, ambient, guide prompts), counter, opening, fight
 // result. Every branch reuses the display's own predicates and component
 // functions, so the voice cannot drift from the screen: where the
-// speakable differs from the display text it is strictly a subset (plus
-// "Selected:" lines), pinned by correspondence tests in
-// tests/voice_tests.cpp. Modal texts are derived from the display text
-// itself by voiceShapeModalText (footer/meter/safety-notice removal,
-// marker-to-Selected shaping), so new content lines speak by default.
+// speakable differs from the display text it is strictly a subset,
+// pinned by correspondence tests in tests/voice_tests.cpp. Modal texts
+// are derived from the display text itself by voiceShapeModalText
+// (footer/meter/safety-notice removal, marked-lines-only option groups),
+// so new content lines speak by default.
 //
 // BOUNDS: the derivation never reads beyond the tables it indexes (all
 // indices are clamped), never allocates unboundedly (one small string
@@ -86,11 +89,13 @@ inline std::string voiceChatLine(const NpcChats& c) {
  return kChatLines[static_cast<std::size_t>(c.speaker)][static_cast<std::size_t>(c.variant)];
 }
 // The winter modal speakable: title, moment position, the moment's node
-// title and text, the choice list with the selection named, and the
-// completion line. The calendar preamble, the continue footer, and the
-// safety notice are excluded. When no moment is playing, the table line
-// and the availability/eligibility line speak instead. Mirrors
-// winterText()'s field reads; the caller gates on modalActive().
+// title and text, the selected choice, and the completion line. The
+// calendar preamble, the continue footer, and the safety notice are
+// excluded, and the unselected choice never speaks: moving the choice
+// re-speaks only the newly selected line (the queue delta). When no
+// moment is playing, the table line and the availability/eligibility
+// line speak instead. Mirrors winterText()'s field reads; the caller
+// gates on modalActive().
 inline std::string voiceWinterText(const WinterRomance& w,const DistrictWorld& world,unsigned presence) {
  if(!world.exploring || world.area!=AreaId::Canal) return "";
  const bool yearTwo=w.progress.complete() && !w.progress.active;
@@ -104,8 +109,7 @@ inline std::string voiceWinterText(const WinterRomance& w,const DistrictWorld& w
   const auto& node=story[static_cast<std::size_t>(page)];
   std::string out=title+"\nMoment "+std::to_string(stage)+" of 6\n"+node.title+"\n"+node.text;
   if(!yearTwo && page==0 && arc.ready) {
-   out+="\nListen without interrupting\nGive them room to talk";
-   out+=std::string("\nSelected: ")+(arc.selection==0?"Listen without interrupting":"Give them room to talk");
+   out+=std::string("\n")+(arc.selection==0?"Listen without interrupting":"Give them room to talk");
   }
   if(arc.complete()) out+=yearTwo?"\nSTORY COMPLETE - their second year, shared home, and Pip's adoption persist.":"\nSTORY COMPLETE - their shared home and Pip's adoption persist.";
   return out;
@@ -124,10 +128,14 @@ inline std::string voiceWinterText(const WinterRomance& w,const DistrictWorld& w
 // The exploration guide speakable: the guide head's prompts, in the
 // same order explorationGuideText() composes them (objective, boss
 // prompts, selection line, talk prompts, chat prompts, walk-up prompts,
-// gate prompts, first-time hints, retreat line). Excluded: the nearby
-// profiles (presence facts that flicker as walkers move), the clock
-// line (advances constantly), the tether line (status), and the area
-// detail below the head (per-player status that changes every step).
+// first-time hints, retreat line). Excluded: the nearby profiles
+// (presence facts that flicker as walkers move), the clock line
+// (advances constantly), the tether line (status), the area detail
+// below the head (per-player status that changes every step), and the
+// gate prompts: a gate prompt names the place beyond the gate and
+// appears whenever a walker passes a gate, so speaking it reads every
+// place the party goes by (TTS limit fix: travel speaks the arrival
+// area name once, in the ambient branch below, and nothing passed).
 // The result changes only when a prompt appears, disappears, or is
 // replaced, so walking never re-triggers speech.
 inline std::string voiceGuideText(const Session& s,unsigned presence) {
@@ -145,7 +153,6 @@ inline std::string voiceGuideText(const Session& s,unsigned presence) {
  add(s.npcPromptLines(presence));
  add(s.chatPromptLines(presence));
  add(s.walkupPromptLines(presence));
- add(s.gatePromptLines(presence));
  add(s.hintLines());
  if(s.world.area!=AreaId::Market && !s.world.inTechnocopia()) add("Press Collect to return to the Market.");
  return head;
@@ -153,9 +160,11 @@ inline std::string voiceGuideText(const Session& s,unsigned presence) {
 // The opening speakable, mirroring openingText() minus the read-gate
 // footer (its "reading..." / "Press X to continue." flip would restart
 // the page mid-read), the "Order so far" status line, and the selection
-// markers (the "Selected:" line names the focus instead). Choice lines
-// speak the speaker line, every option, and the selection; response
-// lines speak the speaker line and the response.
+// markers (the selected option speaks bare, like the pause menu).
+// Choice lines speak the speaker line and the selected option only:
+// the unselected options never speak, so moving the choice re-speaks
+// only the newly selected line (the queue delta). Response lines speak
+// the speaker line and the response.
 inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue) {
  std::string out;
  if(o.arrivalActive()) {
@@ -184,9 +193,8 @@ inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue) {
   if(l.choices>0) {
    const bool first=o.line==kOpeningFirstChoiceLine;
    const int count=first?4:3;
-   for(int i=0;i<l.choices && i<count;i++) out+=std::string("\n")+(first?kOpeningFirstOptions[static_cast<std::size_t>(i)]:kOpeningSecondOptions[static_cast<std::size_t>(i)]);
    const int selected=std::clamp(o.selection,0,count-1);
-   out+=std::string("\nSelected: ")+(first?kOpeningFirstOptions[static_cast<std::size_t>(selected)]:kOpeningSecondOptions[static_cast<std::size_t>(selected)]);
+   out+=std::string("\n")+(first?kOpeningFirstOptions[static_cast<std::size_t>(selected)]:kOpeningSecondOptions[static_cast<std::size_t>(selected)]);
   }
  }
  if(offerDue) out+=tutorialOfferLine();
@@ -227,12 +235,14 @@ inline std::string voiceFightText(const Session& s,unsigned presence) {
 // ("Cross/R1..." and "Left stick..." lines), the live Heat meter line,
 // empty lines, and (optionally) the repeated cat safety notice.
 // Stripped: the hint suffix on STAGE and PRESSURE CHALLENGE headings
-// (cut at the first " | "), and option markers ("> " / "  "), with one
-// "Selected: ..." line after each multi-option group naming the cursor.
+// (cut at the first " | "). Option groups (maximal runs of "> " / "  "
+// lines) speak their MARKED lines only, bare: the cursor is the
+// selection, so the unmarked options never speak and a move re-speaks
+// only the newly selected line (with the queue delta). A group with no
+// marker is static indented content, not a choice, and speaks whole.
 // A lone marker line (a single action, e.g. "> I'll cook it") speaks
-// plainly with no Selected line: there is nothing to disambiguate.
-// Every other line speaks verbatim, so new content lines speak by
-// default and only the known status lines stay silent.
+// plainly, as before. Every other line speaks verbatim, so new content
+// lines speak by default and only the known status lines stay silent.
 inline std::string voiceShapeModalText(const std::string& display,bool dropSafetyNotice) {
  std::string text=display;
  if(dropSafetyNotice) {
@@ -259,13 +269,12 @@ inline std::string voiceShapeModalText(const std::string& display,bool dropSafet
   if(line.empty() || line.rfind("Cross/R1",0)==0 || line.rfind("Left stick",0)==0 || line.rfind("Heat [",0)==0) { ++i; continue; }
   if(line.rfind("> ",0)==0 || line.rfind("  ",0)==0) {
    std::size_t j=i;
-   std::string selected;
+   bool marked=false;
    while(j<lines.size() && (lines[j].rfind("> ",0)==0 || lines[j].rfind("  ",0)==0)) {
-    if(selected.empty() && lines[j].rfind("> ",0)==0) selected=lines[j].substr(2);
+    marked=marked || lines[j].rfind("> ",0)==0;
     ++j;
    }
-   for(std::size_t k=i;k<j;k++) emit(lines[k].substr(2));
-   if(j-i>1 && !selected.empty()) emit("Selected: "+selected);
+   for(std::size_t k=i;k<j;k++) if(!marked || lines[k].rfind("> ",0)==0) emit(lines[k].substr(2));
    i=j;
    continue;
   }
@@ -279,16 +288,18 @@ inline std::string voiceShapeModalText(const std::string& display,bool dropSafet
  }
  return out;
 }
-// The pressure challenge speakable: title, flavor, all four parameters
-// with the cursor named, and the last-run/hint line. Adjusting a
-// parameter changes its value line, so the new value speaks as feedback.
+// The pressure challenge speakable: title, flavor, the cursor
+// parameter, and the last-run/hint line. The other parameters stay
+// silent until the cursor reaches them (option groups speak the marked
+// line only). Adjusting a parameter changes its value line, so the new
+// value speaks as feedback.
 inline std::string voiceChallengeText(const PressureChallenge& c) {
  if(!c.open) return "";
  return voiceShapeModalText(pressureChallengeText(c),false);
 }
 // The cooking speakable: header, order hint, entry lines, head-cook and
-// handoff lines, the stage heading and instruction, the stage options
-// with the cursor named, notices, and (at Done) the grade and scores.
+// handoff lines, the stage heading and instruction, the selected stage
+// option, notices, and (at Done) the grade and scores.
 // The live Heat meter line is dropped (temperature, doneness, and
 // scorch change every tick); the static band for the chosen broth
 // speaks instead. Threshold announcements for the Heat stage are future
@@ -414,11 +425,14 @@ inline std::string voiceCounterText(const Session& s,unsigned presence) {
  return out;
 }
 // The map speakable: a bounded summary, never the full 10-area list.
-// Heading, the current area, and the route to the effective destination
-// when one is picked and a route exists (verbatim from the map's route
-// block). The area list, discovered-boss lines, cross-streets, and
-// historical text stay silent: reading the whole map aloud would be a
-// monster dump. Speaks only while exploring (see speakableText).
+// Heading, the current area, and the destination name when one is
+// picked and a route exists. The intermediate areas on the route stay
+// silent: they are places the party passes, and the TTS limit fix
+// silences pass-bys (travel speaks the arrival area name once, in the
+// ambient branch). The walk/scooter times stay silent with them. The
+// area list, discovered-boss lines, cross-streets, and historical text
+// stay silent: reading the whole map aloud would be a monster dump.
+// Speaks only while exploring (see speakableText).
 inline std::string voiceMapText(const Session& s) {
  std::string out="WORLD MAP";
  const int area=static_cast<int>(s.world.area);
@@ -426,16 +440,27 @@ inline std::string voiceMapText(const Session& s) {
  const AreaId dest=s.mapDestinationEffective();
  if(dest!=AreaId::Count && dest!=s.world.area) {
   const auto route=mapRoute(s.world.area,dest,s.world.visited);
-  if(!route.path.empty()) {
-   out+="\nRoute to "+std::string(kAreas[static_cast<std::size_t>(dest)].name)+": ";
-   for(std::size_t i=0;i<route.path.size();i++) {
-    if(i>0) out+=" -> ";
-    out+=kAreas[static_cast<std::size_t>(route.path[i])].name;
-   }
-   out+=std::string(" | walk ")+std::to_string(static_cast<int>(std::round(route.walkSeconds)))+"s | scooter "+std::to_string(static_cast<int>(std::round(route.scooterSeconds)))+"s";
-  }
+  if(!route.path.empty()) out+="\nRoute to "+std::string(kAreas[static_cast<std::size_t>(dest)].name);
  }
  return out;
+}
+// The ambient speakable: transient banner text, verbatim, EXCEPT the
+// arrival banner, which speaks its area-name line only. The arrival
+// banner (Session::showArrivalBanner) is the one ambient text whose
+// first line is exactly the current area's name: every other writer
+// leads with a speaker ("NAME: ..."), a title ("THE FIFTH BOWL"), or a
+// sentence ("The party returns..."), so the first-line match
+// identifies the banner with no new state. The objective/arrival line
+// under the name stays silent: travel speaks the arrival name once and
+// nothing more. A banner whose first line names a DIFFERENT area is not
+// an arrival banner for this area and speaks whole.
+inline std::string voiceAmbientText(const Session& s) {
+ const int area=static_cast<int>(s.world.area);
+ if(area>=0 && area<static_cast<int>(AreaId::Count)) {
+  const std::string name=kAreas[static_cast<std::size_t>(area)].name;
+  if(s.ambientText==name || s.ambientText.rfind(name+"\n",0)==0) return name;
+ }
+ return s.ambientText;
 }
 // What the player is reading right now, or "" when nothing speakable is
 // shown. Priority mirrors the display branches (GameActivity.onDrawFrame
@@ -472,7 +497,7 @@ inline std::string speakableText(const Session& s,unsigned presence) {
   }
   if(s.chats.active()) return voiceChatLine(s.chats);
   if(s.winter.modalActive()) return voiceWinterText(s.winter,s.world,presence);
-  if(!s.ambientText.empty() && s.ambientTextTicks>0) return s.ambientText;
+  if(!s.ambientText.empty() && s.ambientTextTicks>0) return voiceAmbientText(s);
   return voiceGuideText(s,presence);
  }
  if(s.meal.counterOpen) return voiceCounterText(s,presence);

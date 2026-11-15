@@ -17,9 +17,10 @@ import java.util.Locale;
  * Muting or toggling off stops in-flight speech at once; re-enabling
  * does not replay the current line (the next new line speaks).
  *
- * One voice, literally: a fixed rate and pitch, the engine default
- * voice, QUEUE_FLUSH on every utterance (one at a time; a new line
- * interrupts the current one). No per-speaker variation, no queue.
+ * One voice, literally: a fixed rate (VoicePolicy.SPEECH_RATE, 1.25x)
+ * and pitch, the engine default voice, QUEUE_FLUSH on every utterance
+ * (one at a time; a new line interrupts the current one). No
+ * per-speaker variation, no queue.
  * Utterances that arrive before the engine finishes initializing are
  * held as ONE pending utterance (the latest wins); if the engine never
  * initializes, the pending utterance is dropped on close. */
@@ -67,7 +68,7 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
     int fallback=tts.setLanguage(Locale.getDefault());
     if(fallback==TextToSpeech.LANG_MISSING_DATA || fallback==TextToSpeech.LANG_NOT_SUPPORTED) { /* keep the engine default voice */ }
    }
-   tts.setSpeechRate(1.0f);
+   tts.setSpeechRate(VoicePolicy.SPEECH_RATE);
    tts.setPitch(1.0f);
    tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
   } catch(RuntimeException error) { ready=false; return; }

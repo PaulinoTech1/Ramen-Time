@@ -5,6 +5,13 @@ package com.ramentime.game.controllers;
  * decisions: when speech is allowed, how the packed native event is
  * read, and how display text is shaped for the ear. */
 final class VoicePolicy {
+ /** Speech rate for the one reading voice: 1.25x. The engine default
+  * (1.0x) read too slowly in Boss's playthrough (2026-11-14): long
+  * lines dragged, and a slow re-read of a whole page is what made
+  * the menu chatter unbearable. 1.25x is the single rate for every
+  * surface, applied by the speaker at init; the voice, pitch, and
+  * gating are unchanged. Pinned by VoicePolicyChecks. */
+ static final float SPEECH_RATE=1.25f;
  static boolean shouldSpeak(boolean enabled,boolean muted,boolean ready,boolean closed) { return enabled && !muted && ready && !closed; }
  /** The packed native event is "<sequence>\n<stopSequence>\n<text>".
   * Malformed input yields -1 (sequence/stop) or "" (text): the poll

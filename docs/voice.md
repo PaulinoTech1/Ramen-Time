@@ -13,11 +13,26 @@ lines (HP, clock, tether, fullness/tickets/tray, QTE countdowns and
 per-player status, per-player cursors, static hints, the repeated cat
 safety notice) change constantly or repeat identically, so speaking
 them would chatter or dump. What speaks: dialogue lines, exploration
-prompts, tutorial lessons, QTE commands, modal headings and
-single-focus selections, fight-result headings, and the pause-menu
-selection. Single-focus selections speak a trailing "Selected:" line
-naming the focus; multi-cursor menus speak headings and static
-content only, because there is no single focus to name.
+prompts, tutorial lessons, QTE commands, modal headings and the
+selected option, fight-result headings, and the pause-menu selection.
+
+Delta only: a menu speaks its heading plus the current selection
+when it opens, and only the newly selected option when the choice
+moves, never the full option list. Option groups speak the selected
+line bare; the queue speaks only the lines that changed between
+consecutive derivations, so a move re-speaks one line. Multi-cursor
+menus speak headings and static content only, because there is no
+single focus to name; a group with several cursors speaks each
+marked line.
+
+Travel speaks the arrival area name once on entry and nothing
+about places passed: gate prompts and map route intermediates stay
+silent, and the arrival banner speaks its area-name line only.
+
+The voice runs at 1.25x (`VoicePolicy.SPEECH_RATE`, one named
+constant): the 1.0x engine default read too slowly in playthrough,
+and a slow re-read of a whole page is what made menu chatter
+unbearable. Same voice, same pitch, same toggle/mute gating.
 
 ## Architecture
 
@@ -28,7 +43,10 @@ Two speak paths feed one speaker:
   reading each rendered frame. `GameActivity::frame()` refreshes the
   transient `VoiceQueue` (gameplay/voice_queue.h) once per frame
   after the step loop, including steps=0 pause renders, so a
-  presence change during a pause is observed. The Java poll reads
+  presence change during a pause is observed. The queue tracks the
+  full derivation for change detection but speaks only the changed
+  lines between consecutive derivations (the delta); the first
+  announcement after silence speaks whole. The Java poll reads
   the queue through the additive JNI getter `voiceEvent()`, which
   returns the packed event atomically under the arena mutex.
 - Pause menu: the menu is Java-composed, so its speakable is derived
@@ -75,32 +93,40 @@ keeps refreshing during the pause, so a change during the pause
 (a disconnect) speaks on resume. Every branch reuses the display's
 own predicates and component functions, so the voice cannot drift
 from the screen: where the speakable differs from the display text
-it is strictly a subset (plus voice-only "Selected:" lines and the
-"Moment X of 6" normalization), pinned by correspondence tests.
+it is strictly a subset (plus the "Moment X of 6" normalization),
+pinned by correspondence tests.
 
 ## What each surface speaks
 
 - World / guide: objective, boss prompts, selection line, talk,
-  chat, walk-up, and gate prompts, first-time hints, the retreat
-  line. Nearby profiles, the clock, the tether, and the area detail
-  stay silent.
+  chat, walk-up prompts, first-time hints, the retreat line.
+  Nearby profiles, the clock, the tether, the area detail, and
+  the gate prompts stay silent. Gate prompts name the place
+  beyond the gate and appear whenever a walker passes a gate;
+  travel speaks the arrival name once instead.
+- Arrival: the arrival banner speaks the area name only. The
+  objective/arrival line under the name stays silent. Other
+  ambient banners (talk lines, boss lines, victory lines) speak
+  verbatim.
 - Opening: arrival pages, walking directions, entrance beats,
-  dialogue lines with choices and the selection, response lines.
+  dialogue lines with the selected option only, response lines.
   The read-gate footer and the "Order so far" line stay silent.
 - Chat: the bubble line verbatim. Headers, tone tags, glyphs, and
   continue hints stay silent.
-- Winter: title, moment position, node title and text, the choice
-  list with the selection, the completion line; when no moment is
+- Winter: title, moment position, node title and text, the
+  selected choice, the completion line; when no moment is
   playing, the table line and the availability line. The calendar
   preamble, the continue footer, and the safety notice stay silent.
+  The unselected choice never speaks.
 - QTE: title plus command only. Countdowns and per-player status
   stay silent.
 - Tutorial: the lesson text verbatim.
-- Pressure challenge: title, flavor, all four parameters with the
-  cursor named, the last-run line, the hint. Adjusting a parameter
-  changes its value line, so new values speak as feedback.
-- Cooking: all 6 stages (headings, instructions, options with
-  cursor, order hint, head cook, entry lines, handoff, grade,
+- Pressure challenge: title, flavor, the cursor parameter, the
+  last-run line, the hint. Adjusting a parameter changes its
+  value line, so new values speak as feedback; the other
+  parameters stay silent until the cursor reaches them.
+- Cooking: all 6 stages (headings, instructions, the selected
+  option, order hint, head cook, entry lines, handoff, grade,
   scores, serve prompt). The live Heat meter line is dropped; a
   static "Band min-max" line speaks at the Heat stage, and the
   speakable is frozen across live temperature values. Heat-threshold
@@ -117,8 +143,9 @@ it is strictly a subset (plus voice-only "Selected:" lines and the
   cook greeting, the menu line, per-player result lines.
   Fullness/tickets/tray, per-player cursors, and the address/phone
   header tail stay silent.
-- Map: "WORLD MAP", the current area, and the route line verbatim
-  from the map text when a route exists. The weather line, area
+- Map: "WORLD MAP", the current area, and the destination name
+  when a route exists. The route intermediates and the walk/scooter
+  times stay silent: they are places passed. The weather line, area
   list, boss lines, cross-streets, and historical text stay silent.
 - Fight result: the result heading plus the progress text minus its
   first line. Mid-fight is silent.
@@ -154,7 +181,7 @@ change, fight start, disconnect via the presence mask), pause
 mute to the speaker at once; the poll re-syncs it on every voice
 event), and toggle-off. Re-enabling does not replay the current
 line: the next new line speaks. Queueing is one utterance at a
-time, at a fixed rate and pitch, with the engine default voice.
+time, at 1.25x rate and fixed pitch, with the engine default voice.
 Utterances that arrive before the engine finishes initializing are
 held as ONE pending utterance (the latest wins); if the engine
 never initializes, the pending utterance is dropped on close.
@@ -179,17 +206,20 @@ The native `voiceShapeModalText` filter shapes modal display text
 for speech: it drops control footers, the live Heat meter line, and
 empty lines; strips the hint suffix from "STAGE " and "PRESSURE
 CHALLENGE" headings; drops the cat safety notice when asked; and
-turns option groups into their texts plus ONE trailing "Selected:"
-line when the group has 2+ lines, while a lone marker line speaks
-plainly with no Selected line. Dash-list lines are not options and
-stay verbatim.
+turns option groups into their marked lines only (the cursor is the
+selection, so unmarked options never speak), while a group with no
+marker speaks whole as static content. Dash-list lines are not
+options and stay verbatim.
 
 ## JNI boundary
 
 One additive getter: `voiceEvent()` returns
 "<sequence>\n<stopSequence>\n<text>", packed atomically under the
 arena mutex. The JNI 132/139 controller frame contract is untouched.
-The Java poll claims the sequence/stop pair on the GL thread so
+The `<text>` is the queue's spoken utterance: the whole derivation
+on an open or a surface change, only the changed lines when the
+derivation shares lines with the previous one. The Java poll claims
+the sequence/stop pair on the GL thread so
 each event queues once, and applies mute/stop/speak on the UI
 thread at HUD cadence (a change flag or every 10th frame).
 Malformed events are ignored entirely (the poll keeps its last-seen
@@ -214,15 +244,20 @@ the next frame, so no stale utterance can survive a load.
 
 ## Verification
 
-- tests/voice_tests.cpp: queue semantics, derivation correspondence
-  per branch, priority, no-chatter stability (3600 idle ticks, the
-  QTE countdown), advance-interrupt, modal churn x100, presence
-  masking including garbage bits, 12-player presence, fresh-Session
-  restart, presence change during a pause render, and a scripted
-  playthrough.
+- tests/voice_tests.cpp: queue semantics, the changed-lines
+  delta (menu nav speaks the selection alone, prompt appearance
+  speaks the new line, pure deletion falls back to whole),
+  derivation correspondence per branch, priority, no-chatter
+  stability (3600 idle ticks, the QTE countdown), advance-interrupt,
+  modal churn x100, presence masking including garbage bits,
+  12-player presence, fresh-Session restart, presence change during
+  a pause render, gate-prompt silence, arrival-name-only banners,
+  destination-only map routes, and a scripted playthrough.
 - tests/java/VoicePolicyChecks.java: the parse/clean/gating
-  contracts and the pause-menu derivation for every panel, run on
-  a plain JVM via tests/run-java-checks.cmd.
+  contracts, the 1.25x speech-rate constant, the pause-menu
+  derivation for every panel, and a consecutive nav sequence
+  speaking exactly one line per step, run on a plain JVM via
+  tests/run-java-checks.cmd.
 - The Java compile gate (real android.jar) and the NDK syntax
   check run on PS5Killer per batch; the host gate holds
   HOST_BENCH_CHECKSUM=2629 throughout.
@@ -231,6 +266,16 @@ the next frame, so no stale utterance can survive a load.
 
 - TTS engine presence on the Pixel, and audibility of dialogue,
   guide, QTE, tutorial, and fight-result speech.
+- Speech rate: lines read at 1.25x, still intelligible, no
+  clipping at utterance starts.
+- Menu delta: moving a choice in the cooking, challenge, counter,
+  story, festival, and opening menus speaks only the newly
+  selected option, never the page; opening a menu speaks its
+  heading plus the current selection once.
+- Travel limit: walking past gates speaks nothing about the
+  places beyond them; entering an area speaks the area name
+  once; traveling with the map open speaks the current area on
+  arrival and the destination, never the route intermediates.
 - Interrupt behavior on advance (the new line cuts in).
 - Toggle plus mute interaction on every surface: silent when
   muted, silent when toggled off, speaks when both allow; muting

@@ -11,6 +11,10 @@ public final class VoicePolicyChecks {
  private static void check(boolean ok,String why) { ++checks; if(!ok) throw new AssertionError(why); }
  private static final String HEADING="PAUSE MENU (D-pad: move | Press X: select | Circle: back)";
  public static void main(String[] args) {
+  // Speech rate: the one reading voice runs at 1.25x (Boss playthrough
+  // 2026-11-14: the 1.0x default read too slowly). One named constant,
+  // applied by the speaker at init.
+  check(VoicePolicy.SPEECH_RATE==1.25f,"speech rate is 1.25x");
   // shouldSpeak: the full gating truth table in the meaningful cells.
   check(VoicePolicy.shouldSpeak(true,false,true,false),"speaks when enabled, unmuted, ready, open");
   check(!VoicePolicy.shouldSpeak(false,false,true,false),"toggle off silences");
@@ -64,6 +68,17 @@ public final class VoicePolicyChecks {
   check(VoicePolicy.pauseSpeakable(HEADING+"\n  Resume\n> Restart fight? Press X again\n",0).equals("Restart fight? Press X again"),"the armed restart confirm speaks");
   check(VoicePolicy.pauseSpeakable(HEADING+"\n  Resume\n  Character\n",0).equals(""),"a menu with no marker stays silent");
   check(VoicePolicy.pauseSpeakable(HEADING,0).equals(""),"a heading-only menu stays silent");
+  // pauseSpeakable: a consecutive nav sequence speaks exactly one line
+  // per step (the TTS limit fix: a menu never re-reads its whole page
+  // at a choice). Each speakable is the newly selected entry alone.
+  String nav1=HEADING+"\n> Resume\n  Character\n  Bowl Builder\n  Quest Journal\n  World Map\n  Settings\n  Controller Options\n  Return to Main Menu\n";
+  String nav2=HEADING+"\n  Resume\n> Character\n  Bowl Builder\n  Quest Journal\n  World Map\n  Settings\n  Controller Options\n  Return to Main Menu\n";
+  String nav3=HEADING+"\n  Resume\n  Character\n  Bowl Builder\n  Quest Journal\n  World Map\n> Settings\n  Controller Options\n  Return to Main Menu\n";
+  check(VoicePolicy.pauseSpeakable(nav1,0).equals("Resume"),"nav step 1 speaks Resume alone");
+  check(VoicePolicy.pauseSpeakable(nav2,0).equals("Character"),"nav step 2 speaks Character alone");
+  check(VoicePolicy.pauseSpeakable(nav3,0).equals("Settings"),"nav step 3 speaks Settings alone");
+  check(!VoicePolicy.pauseSpeakable(nav2,0).contains("\n"),"a menu speakable is a single line");
+  check(!VoicePolicy.pauseSpeakable(nav2,0).contains("Resume")&&!VoicePolicy.pauseSpeakable(nav2,0).contains("Bowl Builder"),"a menu speakable never carries unselected entries");
   // pauseSpeakable: panel 1 speaks the heading only (the sheet is status).
   check(VoicePolicy.pauseSpeakable(HEADING+"\nCHARACTER\nP1 June | Lv 3 | XP 40\n  Attributes: Vitality 2\n",1).equals("CHARACTER"),"character panel speaks its heading only");
   // pauseSpeakable: panel 2 speaks the heading plus the summary line.
