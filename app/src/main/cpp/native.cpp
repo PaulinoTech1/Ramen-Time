@@ -101,6 +101,17 @@ void refreshFrameStatsSink() {
 }
 int graphicsMode=0;
 ramen::VertexStream vertexStream;
+// The scene target's bind and clear are deferred until the first color draw
+// so the shadow pass, which runs once the frame's commands are queued, does
+// not split the scene's render pass in two (a tile-based GPU would otherwise
+// store the cleared target, render the shadow map, then load the target back).
+struct SceneTarget { bool pending{}; bool bind{}; GLuint framebuffer{}; int w{},h{}; } sceneTarget;
+void prepareSceneTarget() {
+ if(!sceneTarget.pending) return;
+ sceneTarget.pending=false;
+ if(sceneTarget.bind) { glBindFramebuffer(GL_FRAMEBUFFER,sceneTarget.framebuffer); glViewport(0,0,sceneTarget.w,sceneTarget.h); }
+ glClearColor(.025f,.035f,.055f,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+}
 ramen::GpuBoxes gpuBoxes;
 void legacyState() { if(graphicsMode>0) return; glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo); }
 float aspect=1;
@@ -882,7 +893,7 @@ void drawRain() {
  glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,4*sizeof(float),nullptr); glEnableVertexAttribArray(0);
  glVertexAttribPointer(1,1,GL_FLOAT,GL_FALSE,4*sizeof(float),reinterpret_cast<const void*>(3*sizeof(float))); glEnableVertexAttribArray(1);
  vertexStream.enabled=graphicsMode>0;
- if(vertexStream.enabled) vertexStream.initialize();
+ if(vertexStream.enabled) vertexStream.initialize(); vertexStream.beforeColorDraw=prepareSceneTarget;
  gpu.stream=vertexStream.enabled?&vertexStream:nullptr;gpu.residentActors=graphicsMode>=2;
  if(!gpu.initialize(shader)) return false;
  ramen::npcMeshCacheInvalidate(); // EGL context (re)created: the CPU-side NPC mesh cache restarts empty, matching the reset GPU state.
@@ -1351,6 +1362,7 @@ void renderShadowMap() {
  if(blendWas) glEnable(GL_BLEND); else glDisable(GL_BLEND);
  gpu.shadowReady=true; gpuBoxes.shadowReady=true;
 }
+
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_frame(JNIEnv* env,jobject,jfloatArray controls,jint presence,jint collectMask,jint steps,jfloatArray output) try {
  std::lock_guard<std::mutex> lock(arenaMutex);
  // RAMEN QA LAB render probe (P5): drain stale GL errors at frame
@@ -1417,11 +1429,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  const bool useUpscaler=!upscaler.bypassed();
  const bool useFbo=!useUpscaler && blitProgram!=0 && (target.w!=windowW || target.h!=windowH) && ensureFbo(target.w,target.h);
  upscaler.beginScene();
- if(!useUpscaler) {
-  if(useFbo) glBindFramebuffer(GL_FRAMEBUFFER,fbo);
-  glViewport(0,0,useFbo?target.w:windowW,useFbo?target.h:windowH);
- }
- glClearColor(.025f,.035f,.055f,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ // The upscaler binds its own target in beginScene; otherwise the D10 target or the window.
+ sceneTarget={true,!useUpscaler,useFbo?fbo:0u,useFbo?target.w:windowW,useFbo?target.h:windowH};
+ if(graphicsMode==0) prepareSceneTarget(); // the original path draws immediately
  glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
  { // Use the side space (Pixel feedback): on a wide screen the projection
   // shows more world than the arena covers, so the sides were empty dark
@@ -1590,6 +1600,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  drawRain();
  flushBoxes();
  if(graphicsMode>0) renderShadowMap();
+ prepareSceneTarget();
  if(graphicsMode>0) vertexStream.draw();
  // Upscaler milestone 1: present() runs here, in the D10 blit position, so
  // the shadow-map replay and the vertex-stream draw above it land in the

@@ -7,7 +7,7 @@ android {
  compileSdk = 37
  ndkVersion = "29.0.14206865"
  defaultConfig {
-  applicationId = "com.ramentime.controllers"
+  applicationId = providers.gradleProperty("ramenApplicationId").getOrElse("com.ramentime.controllers") // override only for side-by-side device test builds
   minSdk = 29
   targetSdk = 37
   versionCode = 20
