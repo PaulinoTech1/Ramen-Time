@@ -22,6 +22,8 @@
 #include "gameplay/mesh.h"
 #include "gameplay/models.h"
 #include "gameplay/npc_models.h"
+#include "gameplay/npc_mesh_cache.h"
+#include "gameplay/npc_lod.h"
 #include "gameplay/box_batch.h"
 #include "gameplay/environment.h"
 #include "gameplay/bosses/regional_models_a.h"
@@ -512,7 +514,11 @@ void drawDistrict(unsigned presence) {
       const auto& spot = ramen::kWalkupSpots[static_cast<std::size_t>(s)];
       if (spot.area != world.area) continue;
       const auto off = session.npcSeparationOffset(ramen::kSeparationWalkupBase + s);
-      drawModel(ramen::buildNpcModel(spot.x + off.dx, spot.z + off.dz, ramen::walkupLook(s), npcTicks));
+      const auto look = ramen::walkupLook(s);
+      const float dx = spot.x + off.dx, dz = spot.z + off.dz;
+      // Culling tests the separation-offset draw position, never the
+      // authored spot: offsets reach 0.5, past both cull margins.
+      if (ramen::npcVisible(dx, dz, look.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(dx, dz, look, npcTicks));
     }
   };
   const bool technocopia = world.area == ramen::AreaId::TechnocopiaLobby ||
@@ -771,14 +777,20 @@ void drawDistrict(unsigned presence) {
       const auto& def = ramen::npcDef(static_cast<ramen::NpcId>(i));
       const auto off = session.npcSeparationOffset(ramen::kSeparationRosterBase + i);
       if (static_cast<ramen::NpcId>(i) == ramen::NpcId::EstablishedCouple) {
-        drawModel(ramen::buildNpcModel(def.x - .35f + off.dx, def.z + off.dz, ramen::npcLook(static_cast<ramen::NpcId>(i)), npcTicks));
-        drawModel(ramen::buildNpcModel(def.x + .35f + off.dx, def.z + off.dz, ramen::couplePartnerLook(), npcTicks));
-      } else drawModel(ramen::buildNpcModel(def.x + off.dx, def.z + off.dz, ramen::npcLook(static_cast<ramen::NpcId>(i)), npcTicks));
+        const auto anaLook = ramen::npcLook(static_cast<ramen::NpcId>(i));
+        const auto benLook = ramen::couplePartnerLook();
+        if (ramen::npcVisible(def.x - .35f + off.dx, def.z + off.dz, anaLook.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(def.x - .35f + off.dx, def.z + off.dz, anaLook, npcTicks));
+        if (ramen::npcVisible(def.x + .35f + off.dx, def.z + off.dz, benLook.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(def.x + .35f + off.dx, def.z + off.dz, benLook, npcTicks));
+      } else {
+        const auto look = ramen::npcLook(static_cast<ramen::NpcId>(i));
+        if (ramen::npcVisible(def.x + off.dx, def.z + off.dz, look.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(def.x + off.dx, def.z + off.dz, look, npcTicks));
+      }
     }
     for (int i = 0; i < ramen::kSouthbridgeNpcCount; i++) if (session.southbridgeNpcs.present(static_cast<ramen::SouthbridgeNpcId>(i))) {
       const auto& def = ramen::southbridgeNpcDef(static_cast<ramen::SouthbridgeNpcId>(i));
       const auto off = session.npcSeparationOffset(ramen::kSeparationSouthbridgeBase + i);
-      drawModel(ramen::buildNpcModel(def.x + off.dx, def.z + off.dz, ramen::southbridgeNpcLook(static_cast<ramen::SouthbridgeNpcId>(i)), npcTicks));
+      const auto look = ramen::southbridgeNpcLook(static_cast<ramen::SouthbridgeNpcId>(i));
+      if (ramen::npcVisible(def.x + off.dx, def.z + off.dz, look.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(def.x + off.dx, def.z + off.dz, look, npcTicks));
     }
     // Feel Alive A11: walk-up speakers, always present (no schedule),
     // drawn from the same spot table the routing branch talks to.
@@ -790,9 +802,11 @@ void drawDistrict(unsigned presence) {
     if (market) {
       const auto regOff = session.npcSeparationOffset(ramen::kSeparationMarketRegular);
       const auto cookOff = session.npcSeparationOffset(ramen::kSeparationMarketCook);
-      drawModel(ramen::buildNpcModel(5.f + regOff.dx, 2.f + regOff.dz, ramen::marketRegularLook(), npcTicks));
+      const auto regLook = ramen::marketRegularLook();
+      const auto cookLook = ramen::marketCookLook();
+      if (ramen::npcVisible(5.f + regOff.dx, 2.f + regOff.dz, regLook.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(5.f + regOff.dx, 2.f + regOff.dz, regLook, npcTicks));
       box(5.4f + regOff.dx, .7f, 2.f + regOff.dz, .2f, .08f, .2f, .8f, .58f, .2f);
-      drawModel(ramen::buildNpcModel(0 + cookOff.dx, -3.3f + cookOff.dz, ramen::marketCookLook(), npcTicks));
+      if (ramen::npcVisible(0 + cookOff.dx, -3.3f + cookOff.dz, cookLook.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(0 + cookOff.dx, -3.3f + cookOff.dz, cookLook, npcTicks));
       if (session.fortune.complete()) box(-5, .025f, 2, .65f, .02f, .5f, .48f, .46f, .42f);  // empty panel; the woman never returns
     }
     // City-life pedestrians (visual ambience only): the crowd is empty in
@@ -804,7 +818,7 @@ void drawDistrict(unsigned presence) {
       crowd.pedestrians[static_cast<std::size_t>(i)].x += off.dx;
       crowd.pedestrians[static_cast<std::size_t>(i)].z += off.dz;
     }
-    drawModel(ramen::buildPedestrianCrowdModel(crowd, session.clock.minuteOfDay * 60 + session.clock.tickInMinute));
+    drawModel(ramen::cachedPedestrianCrowdModel(crowd, session.clock.minuteOfDay * 60 + session.clock.tickInMinute));
     // Players as full models in exploration (PR #3), using the re-haul
     // articulated model via drawPlayer.
     for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) {
@@ -845,6 +859,7 @@ void drawRain() {
  if(vertexStream.enabled) vertexStream.initialize();
  gpu.stream=vertexStream.enabled?&vertexStream:nullptr;gpu.residentActors=graphicsMode>=2;
  if(!gpu.initialize(shader)) return false;
+ ramen::npcMeshCacheInvalidate(); // EGL context (re)created: the CPU-side NPC mesh cache restarts empty, matching the reset GPU state.
  if(graphicsMode>=2 && !gpuBoxes.initialize(shader,&vertexStream)) return false;
  gpuClock.initialize(); frameStats={};
  __android_log_print(ANDROID_LOG_INFO,"RamenGfx","GL_EXT_disjoint_timer_query=%d; nonblocking ring=8 stride=4",gpuClock.supported?1:0);
@@ -1352,7 +1367,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // queue via voiceEvent(). No JNI frame-contract change.
  session.voice.announce(ramen::speakableText(session,static_cast<unsigned>(presence)&ramen::kPresenceMask));
  const auto renderStart=profiler.start();
- const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; if(profiler.enabled) gpuClock.begin();
+ const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; ramen::npcMeshCacheBeginFrame(); if(profiler.enabled) gpuClock.begin();
  if(graphicsMode>0) vertexStream.begin();
  currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
  marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active; // the tutorial frames the hall like the fight scene

@@ -4,7 +4,7 @@
 # Why this exists: hand-compiling each suite with g++ rebuilds everything,
 # every time, sequentially. This script uses the repo's own CMakeLists.txt
 # with an incremental build directory and runs the suites in parallel.
-# The quality gate is unchanged: ALL 220 ctest suites must pass, plus the
+# The quality gate is unchanged: ALL 222 ctest suites must pass, plus the
 # profile_bench determinism check. A fast smoke subset is NOT a substitute;
 # run this script before reporting anything green.
 #

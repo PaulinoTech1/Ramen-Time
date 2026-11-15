@@ -49,6 +49,11 @@ struct LathePoint { float y{}; float radius{}; };
 // revolution (a0..a1) stays open, for cloth panels and hair bands
 // whose edges tuck or read as cloth. Degenerate pole rings (radius
 // 0) emit fans, never degenerate triangles.
+// Leaf builders that construct vertices directly (latheMesh,
+// arcStripMesh, flatStarMesh, flatSunMesh) count one primitive and
+// their vertices into meshBuildCounters, the same contract as the
+// mesh.h builders; transforms and merges never count. Composed
+// builders are covered transitively through their leaves.
 inline Mesh latheMesh(const std::vector<LathePoint>& profile,int segments,float xScale=1.f,float zScale=1.f,float a0=0.f,float a1=6.2831853f) {
  Mesh m;
  if(profile.size()<2 || segments<3) return m;
@@ -120,6 +125,7 @@ inline Mesh latheMesh(const std::vector<LathePoint>& profile,int segments,float 
    }
   }
  }
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
  return m;
 }
 // Ellipsoid: a UV sphere scaled per axis, with normals corrected by
@@ -159,6 +165,7 @@ inline Mesh arcStripMesh(float cx,float cy,float z,float rx,float ry,float a0,fl
   const auto b10=pt(t1,0,zb,0,0,-1,u1,0), b11=pt(t1,width,zb,0,0,-1,u1,1);
   m.vertices.insert(m.vertices.end(),{f00,f10,f01,f10,f11,f01,b00,b01,b10,b10,b01,b11});
  }
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
  return m;
 }
 // Rotation about the X or Z axis (transformMesh only rotates about
@@ -416,6 +423,7 @@ inline Mesh flatStarMesh(float radius,float inner,float depth) {
   m.vertices.insert(m.vertices.end(),{MeshVertex{0.f,0.f,depth,0.f,0.f,1.f,1.f,.5f,.5f},pt(k,depth,1.f),pt(n,depth,1.f)});
   m.vertices.insert(m.vertices.end(),{MeshVertex{0.f,0.f,0.f,0.f,0.f,-1.f,1.f,.5f,.5f},pt(n,0.f,-1.f),pt(k,0.f,-1.f)});
  }
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
  return m;
 }
 inline Mesh flatSunMesh(float discR,float rayR,float depth) {
@@ -438,6 +446,7 @@ inline Mesh flatSunMesh(float discR,float rayR,float depth) {
   m.vertices.insert(m.vertices.end(),{rayPt(rb,a-w,depth,1.f),rayPt(rayR,a,depth,1.f),rayPt(rb,a+w,depth,1.f)});
   m.vertices.insert(m.vertices.end(),{rayPt(rb,a-w,0.f,-1.f),rayPt(rb,a+w,0.f,-1.f),rayPt(rayR,a,0.f,-1.f)});
  }
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
  return m;
 }
 // One template's symbol relief. Symbol ids match kProfileSymbols:
