@@ -1,4 +1,4 @@
-# Gate-report schema (P1, validation system)
+# Gate-report schema (P1 + P2 replay, validation system)
 
 `tools/gate-report.py` consumes already-run gate outputs and emits one
 machine-readable JSON report per push. It never runs, modifies, or wraps
@@ -12,15 +12,18 @@ emulator and Pixel sections exist in the output as explicit `NOT RUN` /
 
 ```sh
 python3 tools/gate-report.py --gate-log <ctest log> \
-    [--java-log <log>] [--ndk-log <log>] \
+    [--java-log <log>] [--ndk-log <log>] [--replay-log <log>] \
     [--tree <repo root>] [--commit <verified live ref>] \
     [--expected-checksum 2629] [--out gate-report.json]
 ```
 
 - `--gate-log` is required. The log must come from a completed gate run on
   the exact tree being reported.
-- `--java-log` / `--ndk-log` are optional. Omit them when the gate did not
-  run; the report records `ABSENT`, never a claim.
+- `--java-log` / `--ndk-log` / `--replay-log` are optional. Omit them when
+  the gate did not run; the report records `ABSENT`, never a claim. The
+  replay log is the replay suite's stdout; it is often the gate log
+  itself, since the `replay` suite prints its `REPLAY*` lines to stdout
+  and ctest captures them.
 - `--tree` defaults to the repo root (the parent of `tools/`). The suite
   universe comes from `<tree>/CMakeLists.txt` and the commit from
   `<tree>/.github-sync.json` unless `--commit` is given.
@@ -37,7 +40,7 @@ python3 tools/gate-report.py --gate-log <ctest log> \
 
 | Field | Meaning |
 |---|---|
-| `report_version` | Schema version (`1`). A breaking change bumps this. |
+| `report_version` | Schema version (`2`). A breaking change bumps this. Version 2 adds the top-level `replay` section; version 1 reports have no `replay` key. |
 | `generator` | Generator name + version that produced the report. |
 | `generated_at_utc` | ISO-8601 UTC timestamp of report generation (not of the gate run). |
 | `commit` | Full SHA of the reported tree, or `null` when it could not be determined (a failure). |
@@ -54,6 +57,7 @@ python3 tools/gate-report.py --gate-log <ctest log> \
 | `host.gate.cmake_lists` / `cmake_lists_sha256` | The `CMakeLists.txt` the suite universe came from, pinned the same way. |
 | `host.java` | `result` (`PASS`, `FAIL`, `UNPARSEABLE`, `ABSENT`, `LOG MISSING`), `log`, `log_sha256`, `reason`, and the parsed marker evidence. |
 | `host.ndk` | Same shape; `clang_exits`, `probe_exits`, `probe_control` (`OK`, `VACUOUS`, `ABSENT`). |
+| `replay` | Top-level replay evidence (new in v2; never retrofitted into `host.gate`). `result` (`PASS`, `FAIL`, `UNPARSEABLE`, `ABSENT`, `LOG MISSING`), `log`, `log_sha256`, `reason`, and `replays`: one object per verified replay with `name`, `ticks`, `checkpoints` (each `tick`, `expected`, `observed`, `result`), `passed`, `failed`, `result`, `reason`, and `first_divergent_tick` (the first `FAIL` checkpoint tick, or `null`). |
 | `emulator` | Always `NOT RUN` from this generator. |
 | `pixel.passive` / `pixel.interactive` | Always `NOT OBSERVED` / `NOT TESTED ON DEVICE` from this generator. |
 
@@ -113,13 +117,49 @@ python3 tools/gate-report.py --gate-log <ctest log> \
 - No `NATIVE_CLANG_EXIT` marker means `UNPARSEABLE`, which fails the
   report.
 
+### Replay log (exact marker set)
+
+The replay suite (`tests/replay_tests.cpp`, via `gameplay/replay.h`
+`formatReplayLog`) prints one block per verified replay on stdout:
+
+```text
+REPLAY name=opening_fight_600 ticks=600 checkpoints=10 passed=10 failed=0
+REPLAY_CHECKPOINT tick=60 expected=3231965190 observed=3231965190 result=PASS
+...
+REPLAY_RESULT result=PASS reason=ok
+```
+
+- One block is exactly one header, zero or more checkpoint lines in
+  strictly increasing tick order, and exactly one result line, in that
+  order. A log may hold several blocks (one per suite run); every block
+  must be well-formed and passing for the section to pass.
+- The header counts are cross-checked against the checkpoint lines:
+  the checkpoint count, the passed count, and the failed count must all
+  agree. A `PASS` result with any failed checkpoint, or a `FAIL` result
+  with no failed checkpoint (and at least one checkpoint), is
+  `UNPARSEABLE`.
+- A zero-checkpoint `FAIL` block is failure evidence: the run was refused
+  before stepping (seed mismatch or an invalid replay file), and its
+  reason is recorded. A zero-checkpoint `PASS` block is impossible and
+  `UNPARSEABLE`.
+- A well-formed block with a `FAIL` result is `FAIL`, and the section
+  reason names the replay and its first divergent tick (or "before
+  stepping" when the run was refused). A supplied log with no `REPLAY`
+  lines at all is `UNPARSEABLE`: the caller claimed replay evidence, and
+  an empty log is not evidence.
+- The replay section never weakens the checksum assertion and never
+  retrofits fields into `host.gate`. The replay file format, the hash
+  definition, and the determinism scope are specified in
+  `docs/validation/replay-format.md`.
+
 ### Absent gates
 
 A gate that did not run is `ABSENT` with the reason `not run`. Absence is
 not a failure of the report: whether a gate was required is a property of
-the batch (NDK iff native files changed, Java iff Java files changed), and
-that judgment lives in the push record, not in this parser. What this
-parser guarantees is that absence is never rendered as a pass.
+the batch (NDK iff native files changed, Java iff Java files changed,
+replay iff the batch touches gameplay behavior or the replay framework
+itself), and that judgment lives in the push record, not in this parser.
+What this parser guarantees is that absence is never rendered as a pass.
 
 ## Exit code and failure output
 
@@ -149,30 +189,35 @@ parser guarantees is that absence is never rendered as a pass.
 
 ```json
 {
-  "report_version": 1,
-  "generator": "gate-report.py 1.0",
+  "report_version": 2,
+  "generator": "gate-report.py 2.0",
   "commit": "b9e78a2930b8d662cc2024e84d8f204978d4defd",
   "commit_source": "sync-file",
   "verdict": "PASS",
   "failures": [],
   "host": {
     "gate": {
-      "suites_total": 224,
-      "suites_passed": 224,
+      "suites_total": 225,
+      "suites_passed": 225,
       "checksum": {"printed": 2629, "expected": 2629, "asserted": true, "ok": true}
     },
     "java": {"result": "ABSENT", "reason": "java gate not run"},
     "ndk": {"result": "PASS", "probe_control": "OK"}
+  },
+  "replay": {
+    "result": "PASS",
+    "replays": [{"name": "opening_fight_600", "ticks": 600, "passed": 10, "failed": 0, "first_divergent_tick": null}]
   },
   "emulator": {"result": "NOT RUN"},
   "pixel": {"passive": {"result": "NOT OBSERVED"}, "interactive": {"result": "NOT TESTED ON DEVICE"}}
 }
 ```
 
-## Reserved for P2 (deterministic replay)
+## P2 replay section (implemented)
 
-P2 adds a replay evidence section (replay file, seed, input sequence,
-expected vs observed state hashes) as a NEW top-level section with a
-`report_version` bump. It does not retrofit fields into `host.gate`, and
-it does not weaken any assertion in this document. The replay harness
-itself lives outside this generator, which stays a pure log consumer.
+The reserved P2 section shipped as specified: a new top-level `replay`
+section with a `report_version` bump (1 to 2). It does not retrofit fields
+into `host.gate`, and it does not weaken any assertion in this document.
+The replay harness itself lives outside this generator, which stays a pure
+log consumer; the replay file format and hash definition are specified in
+`docs/validation/replay-format.md`.

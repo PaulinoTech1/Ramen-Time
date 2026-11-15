@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mechanical gate-report generator for Ramen Time (P1, validation system).
+"""Mechanical gate-report generator for Ramen Time (P1 + P2 replay, validation system).
 
 Consumes ALREADY-RUN gate outputs and emits ONE machine-readable JSON report
 per push. It never runs, modifies, or wraps any gate: build-and-test.sh,
@@ -19,12 +19,18 @@ Fail-closed contract (see docs/validation/gate-report-schema.md):
   - Java and NDK logs are parsed when supplied and marked ABSENT when not
     run. A supplied log this script cannot parse is UNPARSEABLE and fails
     the report; new log formats must extend the parser deliberately.
+  - A replay log (--replay-log) is parsed the same way: REPLAY* lines from
+    the replay suite's stdout, in header/checkpoint/result order, with the
+    header counts cross-checked against the checkpoint lines. A divergent
+    replay, an unparseable replay log, or a missing replay log fails the
+    report; an absent replay log is ABSENT, never a pass.
   - The JSON report is written even on failure, so a failure is itself
     machine-readable. Exit code 0 means verdict PASS, 1 means anything else.
 
 Usage:
   python3 tools/gate-report.py --gate-log <ctest log> [--java-log <log>]
-      [--ndk-log <log>] [--tree <repo root>] [--commit <verified live ref>]
+      [--ndk-log <log>] [--replay-log <log>] [--tree <repo root>]
+      [--commit <verified live ref>]
       [--expected-checksum 2629] [--out gate-report.json]
 
 The commit comes from .github-sync.json in the tree, or from --commit when
@@ -40,8 +46,8 @@ import re
 import sys
 from datetime import datetime, timezone
 
-REPORT_VERSION = 1
-GENERATOR_VERSION = "gate-report.py 1.0"
+REPORT_VERSION = 2
+GENERATOR_VERSION = "gate-report.py 2.0"
 DEFAULT_EXPECTED_CHECKSUM = 2629
 
 # ctest per-suite line, e.g.:
@@ -72,6 +78,20 @@ JAVA_FAILURE = re.compile(r"\.java:\d+:\s*error:|BUILD FAILED|FAILURE:")
 # actually ran). A probe exit of 0 makes the check vacuous: FAIL.
 NDK_CLANG_EXIT = re.compile(r"NATIVE_CLANG_EXIT=(\d+)")
 NDK_PROBE_EXIT = re.compile(r"NATIVE_PROBE_EXIT=(\d+)")
+
+# Replay markers, emitted by the replay suite (gameplay/replay.h
+# formatReplayLog) on stdout. One block per verified replay, in order:
+# exactly one header, zero or more checkpoint lines in increasing tick
+# order, exactly one result line. A zero-checkpoint FAIL block is failure
+# evidence (the run was refused before stepping); a zero-checkpoint PASS
+# block is impossible and unparseable.
+REPLAY_HEADER = re.compile(
+    r"^REPLAY name=(\S+) ticks=(\d+) checkpoints=(\d+) passed=(\d+) failed=(\d+)$"
+)
+REPLAY_CHECKPOINT = re.compile(
+    r"^REPLAY_CHECKPOINT tick=(\d+) expected=(\d+) observed=(\d+) result=(PASS|FAIL)$"
+)
+REPLAY_RESULT = re.compile(r"^REPLAY_RESULT result=(PASS|FAIL) reason=(.*)$")
 
 
 class GateReportError(Exception):
@@ -249,6 +269,173 @@ def parse_ndk_log(path):
         "clang_exits": clang_exits,
         "probe_exits": probe_exits,
         "probe_control": probe_control,
+    }
+
+
+def parse_replay_log(path):
+    """PASS / FAIL / UNPARSEABLE from REPLAY* lines (see the schema doc).
+
+    Supports multiple replay blocks in one log (one per suite run); every
+    block must be well-formed, and every block must pass, for the section
+    to pass. Structural problems are UNPARSEABLE; well-formed blocks with
+    a FAIL result are FAIL with the first divergent tick named.
+    """
+    lines = read_lines(path)
+    replays = []
+    problems = []
+    block = None
+
+    def close_block(lineno):
+        nonlocal block
+        if block is None:
+            return
+        if block["result"] is None:
+            problems.append(
+                "replay %s: header at line %d has no REPLAY_RESULT"
+                % (block["name"], block["header_line"])
+            )
+        else:
+            cps = block["checkpoints"]
+            if len(cps) != block["header_checkpoints"]:
+                problems.append(
+                    "replay %s: header claims %d checkpoints, %d lines found"
+                    % (block["name"], block["header_checkpoints"], len(cps))
+                )
+            passed = sum(1 for c in cps if c["result"] == "PASS")
+            failed = sum(1 for c in cps if c["result"] == "FAIL")
+            if passed != block["header_passed"] or failed != block["header_failed"]:
+                problems.append(
+                    "replay %s: header claims passed=%d failed=%d, "
+                    "checkpoint lines say passed=%d failed=%d"
+                    % (block["name"], block["header_passed"],
+                       block["header_failed"], passed, failed)
+                )
+            if not cps and block["result"] == "PASS":
+                problems.append(
+                    "replay %s: zero checkpoints cannot PASS" % block["name"]
+                )
+            if block["result"] == "PASS" and failed:
+                problems.append(
+                    "replay %s: result PASS with %d failed checkpoints"
+                    % (block["name"], failed)
+                )
+            if block["result"] == "FAIL" and not failed and cps:
+                problems.append(
+                    "replay %s: result FAIL with no failed checkpoint"
+                    % block["name"]
+                )
+        for key in ("header_line", "header_checkpoints", "header_passed",
+                    "header_failed"):
+            block.pop(key, None)
+        replays.append(block)
+        block = None
+
+    for lineno, line in enumerate(lines, 1):
+        m = REPLAY_HEADER.match(line)
+        if m:
+            if block is not None:
+                problems.append(
+                    "replay %s: new header at line %d before the previous "
+                    "block closed" % (block["name"], lineno)
+                )
+                close_block(lineno)
+            block = {
+                "name": m.group(1),
+                "ticks": int(m.group(2)),
+                "checkpoints": [],
+                "passed": int(m.group(4)),
+                "failed": int(m.group(5)),
+                "result": None,
+                "reason": None,
+                "first_divergent_tick": None,
+                "header_line": lineno,
+                "header_checkpoints": int(m.group(3)),
+                "header_passed": int(m.group(4)),
+                "header_failed": int(m.group(5)),
+            }
+            continue
+        m = REPLAY_CHECKPOINT.match(line)
+        if m:
+            if block is None:
+                problems.append(
+                    "REPLAY_CHECKPOINT at line %d outside a replay block"
+                    % lineno
+                )
+                continue
+            if block["result"] is not None:
+                problems.append(
+                    "replay %s: checkpoint at line %d after REPLAY_RESULT"
+                    % (block["name"], lineno)
+                )
+                continue
+            tick = int(m.group(1))
+            if block["checkpoints"] and tick <= block["checkpoints"][-1]["tick"]:
+                problems.append(
+                    "replay %s: checkpoint ticks not increasing at line %d"
+                    % (block["name"], lineno)
+                )
+            cp = {
+                "tick": tick,
+                "expected": int(m.group(2)),
+                "observed": int(m.group(3)),
+                "result": m.group(4),
+            }
+            block["checkpoints"].append(cp)
+            if cp["result"] == "FAIL" and block["first_divergent_tick"] is None:
+                block["first_divergent_tick"] = tick
+            continue
+        m = REPLAY_RESULT.match(line)
+        if m:
+            if block is None:
+                problems.append(
+                    "REPLAY_RESULT at line %d outside a replay block" % lineno
+                )
+                continue
+            if block["result"] is not None:
+                problems.append(
+                    "replay %s: second REPLAY_RESULT at line %d"
+                    % (block["name"], lineno)
+                )
+                continue
+            block["result"] = m.group(1)
+            block["reason"] = m.group(2)
+            close_block(lineno)
+            continue
+    if block is not None:
+        close_block(len(lines) + 1)
+    if not replays and not problems:
+        return {
+            "result": "UNPARSEABLE",
+            "reason": "no REPLAY lines in the replay log",
+            "replays": [],
+        }
+    if problems:
+        return {
+            "result": "UNPARSEABLE",
+            "reason": "; ".join(problems),
+            "replays": replays,
+        }
+    failed = [r for r in replays if r["result"] == "FAIL"]
+    if failed:
+        first = failed[0]
+        return {
+            "result": "FAIL",
+            "reason": "replay %s diverged%s: %s"
+            % (
+                first["name"],
+                (
+                    " at tick %d" % first["first_divergent_tick"]
+                    if first["first_divergent_tick"] is not None
+                    else " before stepping"
+                ),
+                first["reason"],
+            ),
+            "replays": replays,
+        }
+    return {
+        "result": "PASS",
+        "reason": "%d replay(s) verified, all checkpoints match" % len(replays),
+        "replays": replays,
     }
 
 
@@ -433,6 +620,21 @@ def build_report(args):
     else:
         ndk = {"result": "ABSENT", "log": None, "reason": "ndk gate not run"}
 
+    # Replay log: same contract. The log is the replay suite's stdout
+    # (often the gate log itself); the parser only reads REPLAY* lines.
+    if args.replay_log:
+        replay = {"log": os.path.abspath(args.replay_log)}
+        if not os.path.isfile(args.replay_log):
+            failures.append("replay log not found: %s" % args.replay_log)
+            replay.update({"result": "LOG MISSING", "log_sha256": None})
+        else:
+            replay["log_sha256"] = sha256_file(args.replay_log)
+            replay.update(parse_replay_log(args.replay_log))
+            if replay["result"] in ("FAIL", "UNPARSEABLE"):
+                failures.append("replay gate: %s" % replay["reason"])
+    else:
+        replay = {"result": "ABSENT", "log": None, "reason": "replay gate not run"}
+
     gate.update(
         {
             "suites_total": len(expected),
@@ -456,6 +658,7 @@ def build_report(args):
         "verdict": verdict,
         "failures": failures,
         "host": {"gate": gate, "java": java, "ndk": ndk},
+        "replay": replay,
         # This generator covers host evidence only. Emulator and Pixel
         # sections are explicit NOT RUN so no consumer mistakes absence
         # for a pass; P3/P4 own those evidence paths.
@@ -478,6 +681,7 @@ def main(argv=None):
     parser.add_argument("--gate-log", required=True, help="ctest gate log (already run)")
     parser.add_argument("--java-log", help="java gate log (already run); absent = ABSENT")
     parser.add_argument("--ndk-log", help="ndk gate log (already run); absent = ABSENT")
+    parser.add_argument("--replay-log", help="replay log (replay suite stdout, already run); absent = ABSENT")
     parser.add_argument("--tree", default=default_tree, help="repo tree root (default: parent of tools/)")
     parser.add_argument("--commit", help="full SHA of the live ref, verified via the GitHub API")
     parser.add_argument("--expected-checksum", type=int, default=DEFAULT_EXPECTED_CHECKSUM,
@@ -491,10 +695,11 @@ def main(argv=None):
         f.write("\n")
 
     gate = report["host"]["gate"]
-    print("gate-report: commit=%s verdict=%s suites=%d/%d checksum=%s java=%s ndk=%s"
+    print("gate-report: commit=%s verdict=%s suites=%d/%d checksum=%s java=%s ndk=%s replay=%s"
           % (report["commit"], report["verdict"], gate["suites_passed"],
              gate["suites_total"], gate["checksum"]["printed"],
-             report["host"]["java"]["result"], report["host"]["ndk"]["result"]))
+             report["host"]["java"]["result"], report["host"]["ndk"]["result"],
+             report["replay"]["result"]))
     print("gate-report: wrote %s" % os.path.abspath(args.out))
     if report["failures"]:
         for failure in report["failures"]:
