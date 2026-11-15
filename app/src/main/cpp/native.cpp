@@ -25,6 +25,7 @@
 #include "gameplay/models.h"
 #include "gameplay/npc_models.h"
 #include "gameplay/npc_mesh_cache.h"
+#include "gameplay/npc_resident.h"
 #include "gameplay/npc_lod.h"
 #include "gameplay/box_batch.h"
 #include "gameplay/environment.h"
@@ -229,6 +230,41 @@ void guide(float x,float z,float tx,float tz,float r,float g,float b) {
 void drawModel(const ramen::Model& model) { const double t=ramen::gfxNow(); flushBoxes(); gpu.model(model); legacyState(); ramen::glStats.packMs+=ramen::gfxNow()-t; }
 template<class Builder> void drawBuilt(Builder make) { const double t=ramen::gfxNow(); auto model=make(); ramen::glStats.buildMs+=ramen::gfxNow()-t; drawModel(model); }
 #define drawModel(expression) drawBuilt([&]{ return expression; })
+// NPCs and pedestrians at graphicsMode>=2: the figure's mesh lives in a
+// GPU cache slot (one per npc_mesh_cache entry, uploaded when the
+// entry's sequence changes) and each draw sends only position and bob
+// as uniforms. Before this, every figure was posed on the CPU and
+// uploaded every frame (974 KB per frame in the Canal district).
+// A mesh the shader's tag encoding cannot carry returns false and the
+// caller draws it the old way. Below mode 2 nothing changes.
+bool drawResidentNpc(const ramen::NpcMeshCacheEntry& entry,float x,float z,float bob) {
+ static std::array<unsigned long long,ramen::kNpcMeshCacheCapacity> unsafeSequence{};
+ const std::size_t slot=ramen::npcMeshCacheSlot(entry);
+ const unsigned index=ramen::npcCacheIndex(static_cast<unsigned>(slot));
+ if(unsafeSequence.at(slot)==entry.sequence) return false;
+ static const ramen::Model none;
+ flushBoxes();
+ if(gpu.cacheCurrent(index,entry.sequence)) gpu.cached(none,index,entry.sequence,x,z,bob);
+ else {
+  const double t=ramen::gfxNow(); const auto resident=ramen::npcResidentMesh(entry); ramen::glStats.buildMs+=ramen::gfxNow()-t;
+  if(!resident.tagSafe) { unsafeSequence.at(slot)=entry.sequence; legacyState(); return false; }
+  gpu.cached(resident.model,index,entry.sequence,x,z,bob);
+ }
+ legacyState();
+ return true;
+}
+void drawNpc(float x,float z,const ramen::NpcLook& look,int ticks) {
+ if(graphicsMode>=2 && drawResidentNpc(ramen::npcMeshCacheEntryNpc(look),x,z,ramen::npcIdleBob(ticks)*look.height)) return;
+ drawModel(ramen::cachedNpcModel(x,z,look,ticks));
+}
+void drawPedestrianCrowd(const ramen::PedestrianCrowd& crowd,int ticks) {
+ if(graphicsMode<2) { drawModel(ramen::cachedPedestrianCrowdModel(crowd,ticks)); return; }
+ for(int i=0;i<crowd.count;i++) {
+  const auto& p=crowd.pedestrians[static_cast<std::size_t>(i)];
+  const auto& look=crowd.looks[static_cast<std::size_t>(i)];
+  if(!drawResidentNpc(ramen::npcMeshCacheEntryPedestrian(look),p.x,p.z,ramen::pedestrianBob(p,ticks))) drawModel(ramen::cachedPedestrianModel(p,look,ticks));
+ }
+}
 void contactShadow(float x,float z,float rx,float rz,float opacity=.22f) { flushBoxes(); gpu.shadow(x,z,rx,rz,opacity); legacyState(); }
 void drawEggScatter(float progress) { flushBoxes(); gpu.scatter(progress); legacyState(); }
 void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false) {
@@ -556,7 +592,7 @@ void drawDistrict(unsigned presence) {
       const float dx = spot.x + off.dx, dz = spot.z + off.dz;
       // Culling tests the separation-offset draw position, never the
       // authored spot: offsets reach 0.5, past both cull margins.
-      if (ramen::npcVisible(dx, dz, look.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(dx, dz, look, npcTicks));
+      if (ramen::npcVisible(dx, dz, look.height, currentCameraFrame, aspect, marketProjection)) drawNpc(dx, dz, look, npcTicks);
     }
   };
   const bool technocopia = world.area == ramen::AreaId::TechnocopiaLobby ||
@@ -817,18 +853,18 @@ void drawDistrict(unsigned presence) {
       if (static_cast<ramen::NpcId>(i) == ramen::NpcId::EstablishedCouple) {
         const auto anaLook = ramen::npcLook(static_cast<ramen::NpcId>(i));
         const auto benLook = ramen::couplePartnerLook();
-        if (ramen::npcVisible(def.x - .35f + off.dx, def.z + off.dz, anaLook.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(def.x - .35f + off.dx, def.z + off.dz, anaLook, npcTicks));
-        if (ramen::npcVisible(def.x + .35f + off.dx, def.z + off.dz, benLook.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(def.x + .35f + off.dx, def.z + off.dz, benLook, npcTicks));
+        if (ramen::npcVisible(def.x - .35f + off.dx, def.z + off.dz, anaLook.height, currentCameraFrame, aspect, marketProjection)) drawNpc(def.x - .35f + off.dx, def.z + off.dz, anaLook, npcTicks);
+        if (ramen::npcVisible(def.x + .35f + off.dx, def.z + off.dz, benLook.height, currentCameraFrame, aspect, marketProjection)) drawNpc(def.x + .35f + off.dx, def.z + off.dz, benLook, npcTicks);
       } else {
         const auto look = ramen::npcLook(static_cast<ramen::NpcId>(i));
-        if (ramen::npcVisible(def.x + off.dx, def.z + off.dz, look.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(def.x + off.dx, def.z + off.dz, look, npcTicks));
+        if (ramen::npcVisible(def.x + off.dx, def.z + off.dz, look.height, currentCameraFrame, aspect, marketProjection)) drawNpc(def.x + off.dx, def.z + off.dz, look, npcTicks);
       }
     }
     for (int i = 0; i < ramen::kSouthbridgeNpcCount; i++) if (session.southbridgeNpcs.present(static_cast<ramen::SouthbridgeNpcId>(i))) {
       const auto& def = ramen::southbridgeNpcDef(static_cast<ramen::SouthbridgeNpcId>(i));
       const auto off = session.npcSeparationOffset(ramen::kSeparationSouthbridgeBase + i);
       const auto look = ramen::southbridgeNpcLook(static_cast<ramen::SouthbridgeNpcId>(i));
-      if (ramen::npcVisible(def.x + off.dx, def.z + off.dz, look.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(def.x + off.dx, def.z + off.dz, look, npcTicks));
+      if (ramen::npcVisible(def.x + off.dx, def.z + off.dz, look.height, currentCameraFrame, aspect, marketProjection)) drawNpc(def.x + off.dx, def.z + off.dz, look, npcTicks);
     }
     // Feel Alive A11: walk-up speakers, always present (no schedule),
     // drawn from the same spot table the routing branch talks to.
@@ -842,9 +878,9 @@ void drawDistrict(unsigned presence) {
       const auto cookOff = session.npcSeparationOffset(ramen::kSeparationMarketCook);
       const auto regLook = ramen::marketRegularLook();
       const auto cookLook = ramen::marketCookLook();
-      if (ramen::npcVisible(5.f + regOff.dx, 2.f + regOff.dz, regLook.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(5.f + regOff.dx, 2.f + regOff.dz, regLook, npcTicks));
+      if (ramen::npcVisible(5.f + regOff.dx, 2.f + regOff.dz, regLook.height, currentCameraFrame, aspect, marketProjection)) drawNpc(5.f + regOff.dx, 2.f + regOff.dz, regLook, npcTicks);
       box(5.4f + regOff.dx, .7f, 2.f + regOff.dz, .2f, .08f, .2f, .8f, .58f, .2f);
-      if (ramen::npcVisible(0 + cookOff.dx, -3.3f + cookOff.dz, cookLook.height, currentCameraFrame, aspect, marketProjection)) drawModel(ramen::cachedNpcModel(0 + cookOff.dx, -3.3f + cookOff.dz, cookLook, npcTicks));
+      if (ramen::npcVisible(0 + cookOff.dx, -3.3f + cookOff.dz, cookLook.height, currentCameraFrame, aspect, marketProjection)) drawNpc(0 + cookOff.dx, -3.3f + cookOff.dz, cookLook, npcTicks);
       if (session.fortune.complete()) box(-5, .025f, 2, .65f, .02f, .5f, .48f, .46f, .42f);  // empty panel; the woman never returns
     }
     // City-life pedestrians (visual ambience only): the crowd is empty in
@@ -856,7 +892,7 @@ void drawDistrict(unsigned presence) {
       crowd.pedestrians[static_cast<std::size_t>(i)].x += off.dx;
       crowd.pedestrians[static_cast<std::size_t>(i)].z += off.dz;
     }
-    drawModel(ramen::cachedPedestrianCrowdModel(crowd, session.clock.minuteOfDay * 60 + session.clock.tickInMinute));
+    drawPedestrianCrowd(crowd, session.clock.minuteOfDay * 60 + session.clock.tickInMinute);
     // Players as full models in exploration (PR #3), using the re-haul
     // articulated model via drawPlayer.
     for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) {

@@ -123,3 +123,14 @@ What changed against the earlier baseline, and the ranking now:
 4. Simulation remains negligible (0.06 ms mean).
 
 Limits: one live scenario only, no controller, player standing still, clear weather. Rain, the ramen counter, 12 players and a regional fight are UNMEASURED. The live run's 1.32 ms present wait against 13 ms in the probes is unexplained and is not presented as a gain.
+
+## Resident NPC meshes (Task 2, first step, 2026-11-15, RT_2)
+NPCs and pedestrians at graphics mode 2 now keep their mesh in a GPU slot (one per NPC mesh cache entry) and draw with position and bob as uniforms, instead of being posed on the CPU and uploaded every frame. Same scenario as the RT_2 live run above (Canal district, clear, no controller, standing still, 120 s, thermal 0 to 0). Raw log: docs/evidence/perf/20261115/rt2-live-canal-district-resident-npcs.log.
+
+| | scene CPU mean / p95 / p99 / max | model build + pack mean | upload bytes/frame |
+|---|---|---|---|
+| Before | 3.32 / 6.19 / 7.10 / 11.94 | 1.26 | 977,808 |
+| After | 0.70 / 1.57 / 3.16 / 3.99 | 0.00 | 3,278 |
+
+Before the change, per-call-site logging attributed the 974 KB to roster NPCs (631 KB), walk-up speakers (227 KB) and the pedestrian crowd (117 KB). Frozen probe scenes 1, 3, 5 and 10 are byte-identical before and after. The NPC geometry is pinned by `tests/npc_resident_tests.cpp`: a C++ mirror of the shader transform lands every look where the CPU pose put it. Frame callback and Java allocation are unchanged (9.9 KB per frame, 6 collections), so Task 4 is still open.
+

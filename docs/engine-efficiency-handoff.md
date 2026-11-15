@@ -22,7 +22,7 @@ Living handoff for the `engine-efficiency` work. A new conversation should read 
 |---|---|
 | Cherry-pick: one vertex upload per frame, shadow pass first | Done (`7aed14a`, `5fdb5f0`) |
 | 1. Live-gameplay measurement | Partly done: re-baselined on RT_2 after the rebase (`docs/performance.md`, "Frame-span baseline on RT_2"), including one live district run. Rain, counter, 12 players, regional fight not captured (need a controller or scripted input) |
-| 2. Stop rebuilding animated models | Not started |
+| 2. Stop rebuilding animated models | In progress: NPCs, walk-ups and pedestrians are GPU-resident (live district upload 978 KB to 3 KB per frame). Boss and remaining per-frame builders not yet done |
 | 3. Rain on the GPU | Not started |
 | 4. No steady-state allocation / GC | Not started |
 | 5. Simulation at 12 players (conditional) | Not started |
@@ -40,6 +40,8 @@ Living handoff for the `engine-efficiency` work. A new conversation should read 
 - 2026-11-15 11:30 EST: test package rebuilt and reinstalled (the direct native build had been missing `upscale/gl_upscaler.cpp`, so the earlier install could not load). Baseline captured. Ranking: (1) Java allocates 18.5 KB per frame in live play, 10 collections in 120 s, worst frame 40 ms; (2) model building is 0.7 to 0.9 ms of 2.1 to 2.5 ms scene CPU; (3) simulation is negligible.
 
 - 2026-11-15 11:40 EST: restarted on RT_2 at the owner's request. Rebased onto `game/main` `76e0723` (one conflict, `stream.h`: the live game had added the same single-upload watermark, kept theirs plus the `beforeColorDraw` hook). Host gate 223/223, checksum 2629. Installed over RT_2 with its save intact. Baseline re-captured. Ranking: (1) the live Canal district uploads 978 KB of vertices per frame and spends 1.26 ms building and packing, of 3.32 ms scene CPU; (2) Java allocation 9.8 KB per frame, 5 collections in 120 s, worst frame 23.8 ms; (3) simulation negligible. Next: find what the district uploads each frame (Task 2), noting the live game now has `gameplay/npc_mesh_cache.h` and `gameplay/npc_lod.h`, which Task 2 must build on, not duplicate.
+
+- 2026-11-15 12:25 EST: NPCs, walk-up speakers and pedestrians drawn from GPU-resident slots (`gameplay/npc_resident.h`, slots 25 to 88, kinds 28 to 91). Live Canal district: scene CPU 3.32 to 0.70 ms mean, upload 978 KB to 3 KB per frame. Probes byte-identical. Gate 224/224, checksum 2629. Installed over RT_2 at the owner's request; save kept. Next: the Java allocation (Task 4) and the boss builders.
 
 ## How to build and install the test package
 

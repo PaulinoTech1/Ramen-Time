@@ -52,6 +52,27 @@ inline constexpr bool isDistrictCacheIndex(unsigned index) {
 }
 inline constexpr bool isActorKind(int kind) { return kind >= kKindActorBase && kind <= kKindActorLast; }
 inline constexpr bool isDistrictKind(int kind) { return kind >= kKindDistrictBase && kind <= kKindDistrictLast; }
+// NPC slots (engine efficiency, Task 2): one slot per NPC mesh cache
+// entry (npc_mesh_cache.h, 64 entries), holding the figure at the
+// origin with its facing baked in. They sit AFTER the egg kind so
+// every earlier slot, kind and index keeps its number: cache index
+// kRenderCacheSlots (24) would map to kKindEggs (27) and is left
+// unused, so NPC slot 0 is cache index 25, kind 28. An NPC slot
+// draws with its position and bob on the actor uniforms and a zero
+// facing uniform (see npc_resident.h).
+inline constexpr int kRenderCacheNpcSlots = 64;
+inline constexpr int kRenderCacheNpcIndexBase = kRenderCacheSlots + 1; // 25; index 24 is the egg kind's hole
+inline constexpr int kRenderCacheTotalSlots = kRenderCacheNpcIndexBase + kRenderCacheNpcSlots; // 89
+inline constexpr int kKindNpcBase = kKindEggs + 1; // 28
+inline constexpr int kKindNpcLast = kKindNpcBase + kRenderCacheNpcSlots - 1; // 91
+inline constexpr unsigned npcCacheIndex(unsigned slot) {
+  return static_cast<unsigned>(kRenderCacheNpcIndexBase) + slot;
+}
+inline constexpr bool isNpcCacheIndex(unsigned index) {
+  return index >= static_cast<unsigned>(kRenderCacheNpcIndexBase) &&
+         index < static_cast<unsigned>(kRenderCacheTotalSlots);
+}
+inline constexpr bool isNpcKind(int kind) { return kind >= kKindNpcBase && kind <= kKindNpcLast; }
 // Upload policy for one cache slot, shared by GpuScene::cached and
 // the host tests: a slot uploads iff it never uploaded or its stored
 // revision differs from the requested one. Revision equality means
