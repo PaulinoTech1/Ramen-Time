@@ -17,6 +17,14 @@ struct VertexStream {
   std::array<GLsync, 3> fences{};
   unsigned current{}, orphans{}, wraps{};
   GLintptr cursor{};
+  // Upload watermark (Engine Round 2, Finding 2): staging bytes
+  // [0, uploaded) are already present in buffers[current] for this
+  // buffer generation. uploaded <= cursor always; both reset
+  // together in initialize()/begin()/drain(). draw() and
+  // replayDepth() share uploadPending(), so a shadow frame uploads
+  // the staged range once and the color pass consumes the same
+  // uploaded range.
+  GLintptr uploaded{};
   bool enabled{};
   struct Command {
     void (*run)(void *, const Command &);
@@ -40,6 +48,7 @@ struct VertexStream {
     fences = {};
     current = 0;
     cursor = 0;
+    uploaded = 0;
     commandCount = 0;
     orphans = wraps = 0;
     glGenBuffers(3, buffers.data());
@@ -73,6 +82,7 @@ struct VertexStream {
       fences[current] = nullptr;
     }
     cursor = 0;
+    uploaded = 0;
     commandCount = 0;
   }
   GLintptr upload(const void *data, GLsizeiptr bytes) {
@@ -85,25 +95,37 @@ struct VertexStream {
     cursor = (cursor + bytes + 15) & ~GLintptr(15);
     return offset;
   }
-  void draw() {
+  // Uploads only the staging tail not yet present in the current
+  // buffer, then advances the watermark. Called by both draw() and
+  // replayDepth(): whichever runs first uploads [0, cursor), and the
+  // second uploads only bytes staged after the first (none on the
+  // production frame, where all queueing precedes the shadow pass).
+  // Safe because nothing writes buffers[current] between the two
+  // passes: the depth commands only bind and draw, and the shadow
+  // hook's epilogue restores state without touching the buffer.
+  void uploadPending() {
     glBindBuffer(GL_ARRAY_BUFFER, buffers[current]);
-    if (cursor)
-      glBufferSubData(GL_ARRAY_BUFFER, 0, cursor, staging.data());
+    if (cursor > uploaded) {
+      glBufferSubData(GL_ARRAY_BUFFER, uploaded, cursor - uploaded,
+                      staging.data() + uploaded);
+      uploaded = cursor;
+    }
+  }
+  void draw() {
+    uploadPending();
     for (size_t i = 0; i < commandCount; i++)
       commands[i].run(commands[i].owner, commands[i]);
     commandCount = 0;
   }
   // Depth-only replay for the shadow map (AAA lighting, Phase 1A).
-  // Uploads the staged vertices, then runs the depth variant of each
-  // queued command WITHOUT clearing the queue: the color pass still
-  // runs them via draw(). The upload duplicates draw()'s upload (same
-  // bytes); that redundancy keeps draw() untouched. Commands drained
-  // mid-frame by queue()/drain() are already gone and cast no shadow
-  // that frame; the drain path is not on the normal frame.
+  // Uploads the staged vertices (via the shared uploadPending()
+  // watermark, so the color pass does not re-upload them), then runs
+  // the depth variant of each queued command WITHOUT clearing the
+  // queue: the color pass still runs them via draw(). Commands
+  // drained mid-frame by queue()/drain() are already gone and cast no
+  // shadow that frame; the drain path is not on the normal frame.
   void replayDepth(void (*depthRun)(void *, const Command &)) {
-    glBindBuffer(GL_ARRAY_BUFFER, buffers[current]);
-    if (cursor)
-      glBufferSubData(GL_ARRAY_BUFFER, 0, cursor, staging.data());
+    uploadPending();
     for (size_t i = 0; i < commandCount; i++)
       depthRun(commands[i].owner, commands[i]);
   }
@@ -112,6 +134,7 @@ struct VertexStream {
     glBindBuffer(GL_ARRAY_BUFFER, buffers[current]);
     glBufferData(GL_ARRAY_BUFFER, capacity, nullptr, GL_STREAM_DRAW);
     cursor = 0;
+    uploaded = 0;
     ++wraps;
   }
   void end() {
