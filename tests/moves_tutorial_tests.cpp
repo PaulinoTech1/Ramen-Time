@@ -39,6 +39,14 @@ static void skipLesson(Session& s,unsigned presence) {
  s.step(in,presence);
  s.step(idle(),presence);
 }
+// Device-faithful frame: native.cpp clears dodge/fire/cancel/collect
+// after the first step of each frame, so a Java one-shot Dodge pulse
+// reaches exactly one session step. A steps==0 frame steps nothing (the
+// one-shot persists on the Java side and lands on the next stepped
+// frame). Tutorial-entry investigation, 2026-11-15.
+static void frame(Session& s,Inputs in,unsigned presence,int steps) {
+ for(int t=0;t<steps;t++) { s.step(in,presence); for(auto& i:in) { i.fire=false; i.dodge=false; i.cancel=false; i.collect=false; } }
+}
 int main() {
  // --- The offer: due on arrival page 0, accepts on a fresh Dodge edge ---
  {
@@ -74,6 +82,54 @@ int main() {
   s.step(in,1);
   require(s.opening.arrivalPage==1,"Confirm turns the arrival page");
   require(!s.tutorial.active && !s.tutorialOfferDue(),"declining ends the offer without starting the tutorial");
+ }
+ // --- Device-faithful entry: Java one-shot Dodge pulses through frames ---
+ {
+  Session s=freshGame();
+  for(int f=0;f<120;f++) frame(s,idle(),1,1);
+  auto in=idle(); in[0].dodge=true;
+  frame(s,in,1,1);
+  require(s.tutorial.active,"a one-shot Dodge pulse after idling enters the tutorial");
+ }
+ {
+  Session s=freshGame();
+  auto in=idle(); in[0].dodge=true;
+  frame(s,in,1,1); // a first-frame press meets the all-true release guard
+  require(!s.tutorial.active,"a first-frame Dodge press is swallowed by the release guard (intended)");
+  frame(s,idle(),1,1);
+  frame(s,in,1,1);
+  require(s.tutorial.active,"release plus a fresh one-shot press enters");
+ }
+ {
+  Session s=freshGame();
+  for(int f=0;f<40;f++) frame(s,idle(),1,3);
+  auto in=idle(); in[0].dodge=true;
+  frame(s,in,1,3);
+  require(s.tutorial.active,"a one-shot press inside a 3-step frame enters");
+ }
+ {
+  Session s=freshGame();
+  for(int f=0;f<60;f++) frame(s,idle(),1,1);
+  auto in=idle(); in[0].dodge=true;
+  frame(s,in,1,0); frame(s,in,1,0); // steps==0 renders: the press persists
+  frame(s,in,1,1);
+  require(s.tutorial.active,"a press surviving steps==0 frames enters");
+ }
+ {
+  Session s=freshGame();
+  for(int f=0;f<60;f++) frame(s,idle(),1,1);
+  auto in=idle(); in[0].dodge=true; in[0].cancel=true;
+  frame(s,in,1,1);
+  require(!s.tutorial.active,"a Dodge pulse sharing a frame with Cancel is ignored");
+  frame(s,idle(),1,1);
+  auto clean=idle(); clean[0].dodge=true;
+  frame(s,clean,1,1);
+  require(s.tutorial.active,"the next clean press enters");
+ }
+ // --- The prompt names the button that works ---
+ {
+  require(contains(tutorialOfferLine(),"Press {Dodge} for a minute of moves practice"),"the offer names the Dodge button for entry");
+  require(contains(tutorialOfferLine(),"{Confirm} to start lunch"),"the offer names Confirm for declining");
  }
  // --- The full lesson walkthrough, solo, through real Session transitions ---
  {

@@ -187,7 +187,13 @@ public final class Controllers implements InputManager.InputDeviceListener {
     else notice=KeyEvent.keyCodeToString(e.getKeyCode())+" is already bound to "+profile.actionFor(e.getKeyCode())+" on this controller";
     binding=null;
    }
-   else if(e.getKeyCode()==keyCodeFor(d.getId(),"Confirm") && p<0) {
+   // Join on any mapped action press (tutorial-entry fix, 2026-11-15):
+   // the Confirm-only trigger silently dropped every other button from
+   // an unassigned controller, including Dodge (Circle), the button the
+   // tutorial offer names. A prompt naming a button must work for a
+   // controller that has not joined yet. JoinGate policy (full/defer)
+   // is unchanged, and an armed reclaim still answers to Confirm only.
+   else if(p<0 && (e.getKeyCode()==keyCodeFor(d.getId(),"Confirm") || (reclaim<0 && profileForDevice(d.getId()).actionFor(e.getKeyCode())!=null))) {
     if(reclaim>=0) { notice=assignments.reclaim(reclaim,d.getId(),identity(d))?"Slot reclaimed":"Reclaim rejected: identity mismatch or slot occupied"; reclaim=-1; }
     else {
      // B-M3 + boss deferral (Phase E): the gate applies to NEW joins

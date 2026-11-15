@@ -45,6 +45,7 @@ public final class VirtualGamepadChecks {
   v10VibratorCaps();
   v11SelectLobby();
   v12JniInputContract();
+  v13JoinOnAnyButton();
   System.out.println(checks + " virtual gamepad checks passed");
  }
 
@@ -815,5 +816,82 @@ public final class VirtualGamepadChecks {
   check(c.assignments.devices[11] < 0, "detached slot reads disconnected");
   check(c.assignments.identities[11] != null, "detached slot keeps its presence bit (reserved)");
   check(!c.axes.containsKey(12), "detached slot axes dropped");
+ }
+
+ /** V13: join on any mapped action press (tutorial-entry fix,
+  * 2026-11-15). An unassigned controller pressing Dodge (Circle) joins,
+  * as does any mapped button; unmapped keys still do not join; an armed
+  * reclaim still answers to Confirm only; JoinGate full/defer verdicts
+  * still apply to non-Confirm joins. */
+ static void v13JoinOnAnyButton() {
+  VirtualGamepad.resetStubs();
+  FakeContext ctx = VirtualGamepad.freshContext();
+  Controllers c = started(ctx, new int[1]);
+  VirtualGamepad pad = VirtualGamepad.dualSense(1, "anybtn");
+  pad.attach(c);
+  pad.press(c, KeyEvent.KEYCODE_BUTTON_B);
+  check(c.assignments.slot(1) == 0, "Dodge press joins slot 0");
+  check(c.notice.equals("Player 1 joined"), "Dodge join notice");
+  pad.release(c, KeyEvent.KEYCODE_BUTTON_B);
+
+  VirtualGamepad pad2 = VirtualGamepad.dualSense(2, "anybtn2");
+  pad2.attach(c);
+  pad2.press(c, KeyEvent.KEYCODE_BUTTON_X);
+  check(c.assignments.slot(2) == 1, "Collect press joins slot 1");
+  pad2.release(c, KeyEvent.KEYCODE_BUTTON_X);
+
+  // Unmapped keys never join.
+  VirtualGamepad pad3 = VirtualGamepad.dualSense(3, "unmapped");
+  pad3.attach(c);
+  pad3.press(c, KeyEvent.KEYCODE_DPAD_UP);
+  check(c.assignments.slot(3) < 0, "D-pad press takes no slot");
+  pad3.release(c, KeyEvent.KEYCODE_DPAD_UP);
+
+  // Reclaim stays Confirm-only: arm a reclaim, Dodge does nothing.
+  pad.detach(c);
+  check(c.assignments.devices[0] < 0 && c.assignments.identities[0] != null, "slot 0 reserved after detach");
+  c.reclaim = 0;
+  VirtualGamepad same = VirtualGamepad.dualSense(4, "anybtn");
+  same.attach(c);
+  same.press(c, KeyEvent.KEYCODE_BUTTON_B);
+  check(c.assignments.slot(4) < 0, "Dodge does not reclaim");
+  check(c.reclaim == 0, "reclaim stays armed after a Dodge press");
+  same.release(c, KeyEvent.KEYCODE_BUTTON_B);
+  same.press(c, KeyEvent.KEYCODE_BUTTON_A);
+  check(c.assignments.slot(4) == 0, "Confirm reclaims the reserved slot");
+  check(c.reclaim < 0, "reclaim disarmed after the Confirm press");
+  same.release(c, KeyEvent.KEYCODE_BUTTON_A);
+
+  // JoinGate verdicts still apply to non-Confirm joins: fill the
+  // registry, then a Dodge press from a 13th pad is refused.
+  VirtualGamepad.resetStubs();
+  FakeContext ctx2 = VirtualGamepad.freshContext();
+  Controllers c2 = started(ctx2, new int[1]);
+  for (int i = 1; i <= 12; i++) {
+   VirtualGamepad p = VirtualGamepad.dualSense(i, "fill" + i);
+   p.attach(c2);
+   p.confirm(c2);
+  }
+  VirtualGamepad extra = VirtualGamepad.dualSense(13, "extra13");
+  extra.attach(c2);
+  extra.press(c2, KeyEvent.KEYCODE_BUTTON_B);
+  check(c2.assignments.slot(13) < 0, "13th Dodge press takes no slot");
+  check(c2.notice.contains("Registry full"), "13th Dodge notice");
+  check(!c2.joinGate.isPending(13), "registry-full Dodge join is not queued");
+
+  // Fight deferral still applies to non-Confirm joins.
+  VirtualGamepad.resetStubs();
+  FakeContext ctx3 = VirtualGamepad.freshContext();
+  Controllers c3 = started(ctx3, new int[1]);
+  c3.fightActive = true;
+  VirtualGamepad defer = VirtualGamepad.dualSense(1, "deferdodge");
+  defer.attach(c3);
+  defer.press(c3, KeyEvent.KEYCODE_BUTTON_B);
+  check(c3.notice.contains("Join deferred"), "fight defers a Dodge join");
+  check(c3.joinGate.isPending(1), "deferred Dodge join is pending");
+  check(c3.assignments.slot(1) < 0, "deferred Dodge join takes no slot");
+  c3.fightActive = false;
+  c3.drainDeferredJoins();
+  check(c3.assignments.slot(1) == 0, "drain after the fight joins the Dodge joiner");
  }
 }
