@@ -1,0 +1,15 @@
+#!/bin/sh
+# Open the RAMEN CONTROLLER STUDIO in the default browser.
+# The Studio is static and fetch-free; it runs from file:// with no server.
+# Usage: sh tools/run-studio   (from the repo root, or anywhere: the script
+# resolves its own directory). Windows: tools\run-studio.cmd
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PAGE="$DIR/ramen-controller-studio/index.html"
+if command -v xdg-open >/dev/null 2>&1; then
+  xdg-open "$PAGE"
+elif command -v open >/dev/null 2>&1; then
+  open "$PAGE"
+else
+  echo "No browser opener found. Open this file in a browser:"
+  echo "  $PAGE"
+fi

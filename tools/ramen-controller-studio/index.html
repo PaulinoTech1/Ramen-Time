@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAMEN CONTROLLER STUDIO — Ramen Time layout designer</title>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <h1>RAMEN CONTROLLER STUDIO</h1>
+    <p class="tagline">Visual layout designer for the Ramen Time wireless controller. Layout format v1.</p>
+  </div>
+  <div class="top-controls">
+    <div class="mode-switch" role="group" aria-label="Editor mode">
+      <button id="mode-design" class="active-mode" type="button">DESIGN</button>
+      <button id="mode-test" type="button">TEST</button>
+    </div>
+    <button id="btn-undo" type="button">Undo</button>
+    <button id="btn-redo" type="button">Redo</button>
+  </div>
+</header>
+
+<div class="devicebar" role="group" aria-label="Device emulator settings">
+  <label>Device
+    <select id="device-select"></select>
+  </label>
+  <label>View orientation
+    <select id="orientation-select">
+      <option value="landscape" selected>Landscape</option>
+      <option value="portrait">Portrait</option>
+    </select>
+  </label>
+  <label class="check"><input type="checkbox" id="tgl-hitbox"> Hitboxes</label>
+  <label class="check"><input type="checkbox" id="tgl-safearea" checked> Safe area</label>
+  <label class="check"><input type="checkbox" id="tgl-grid" checked> Grid</label>
+  <label class="check"><input type="checkbox" id="tgl-snap" checked> Snap (0.01)</label>
+  <label class="check"><input type="checkbox" id="tgl-chrome" checked> Browser chrome</label>
+  <label class="check"><input type="checkbox" id="tgl-notch" checked> Notch / cutout</label>
+</div>
+<div id="custom-dims" class="custom-dims" style="display:none">
+  <span>Custom device (CSS px):</span>
+  <label>W <input type="number" id="custom-w" value="412" min="200" max="2000"></label>
+  <label>H <input type="number" id="custom-h" value="915" min="200" max="2000"></label>
+  <span>Safe insets:</span>
+  <label>Top <input type="number" id="custom-top" value="0" min="0" max="200"></label>
+  <label>Right <input type="number" id="custom-right" value="0" min="0" max="200"></label>
+  <label>Bottom <input type="number" id="custom-bottom" value="0" min="0" max="200"></label>
+  <label>Left <input type="number" id="custom-left" value="0" min="0" max="200"></label>
+</div>
+<p class="sim-note"><strong>Device emulator — approximation, not OS emulation.</strong> Viewport sizes and safe-area insets are approximate values for layout checking only; they are not measured on any device. In landscape the notch is drawn on the left edge (one rotation direction); rotating the phone the other way mirrors it. Real behavior must be checked on a real phone.</p>
+
+<main class="layout">
+  <aside class="panel left-panel">
+    <section aria-label="Layout">
+      <h2>Layout</h2>
+      <label class="stack">Name
+        <input type="text" id="layout-name" maxlength="64">
+      </label>
+      <label class="stack">Orientation
+        <select id="layout-orientation">
+          <option value="landscape">landscape</option>
+          <option value="portrait">portrait</option>
+          <option value="any">any</option>
+        </select>
+      </label>
+      <label class="stack">Author
+        <input type="text" id="meta-author">
+      </label>
+      <label class="stack">Description
+        <input type="text" id="meta-description">
+      </label>
+    </section>
+    <section aria-label="Presets">
+      <h2>Presets</h2>
+      <div id="preset-list" class="preset-list"></div>
+    </section>
+    <section aria-label="Controls">
+      <h2>Controls <span id="control-count" class="count"></span></h2>
+      <div id="control-list" class="control-list"></div>
+      <div class="btn-row">
+        <button id="add-stick" type="button">+ Stick</button>
+        <button id="add-button" type="button">+ Button</button>
+        <button id="add-dpad" type="button">+ D-pad</button>
+        <button id="add-trigger" type="button">+ Trigger</button>
+      </div>
+    </section>
+    <section aria-label="Named profiles">
+      <h2>Named profiles</h2>
+      <label class="stack">Profile name
+        <input type="text" id="profile-name" maxlength="64" placeholder="e.g. My tournament layout">
+      </label>
+      <button id="btn-profile-save" type="button">Save current layout as profile</button>
+      <div id="profile-list" class="profile-list"></div>
+    </section>
+  </aside>
+
+  <section class="stage-area">
+    <div id="stage-wrap">
+      <div id="device-frame">
+        <div id="chrome-top" class="chrome-bar">
+          <span class="chrome-insecure">⚠ Not secure (HTTP)</span>
+          <span class="chrome-url">ramen-party.local/controller</span>
+          <span class="chrome-sim">SIMULATED BROWSER CHROME</span>
+        </div>
+        <div id="viewport">
+          <div id="safe-layer" class="safe-layer"><span class="safe-tag">SAFE AREA</span></div>
+          <div id="notch-layer" class="notch"></div>
+          <div id="control-layer"></div>
+        </div>
+        <div id="chrome-bottom" class="chrome-bar">
+          <span class="chrome-sim">SIMULATED BROWSER TOOLBAR</span>
+        </div>
+      </div>
+    </div>
+    <p id="device-caption" class="device-caption"></p>
+    <p id="design-hint" class="hint">DESIGN mode: drag a control to move it, drag its corner handle to resize, drag the ⟳ handle to rotate. Arrow keys nudge the selection (Shift = bigger step). Delete removes it. Ctrl+Z / Ctrl+Shift+Z undo and redo. All edits are validated against layout format v1 on export.</p>
+    <section id="test-panel" class="test-panel" style="display:none" aria-label="Test mode live values">
+      <h2>TEST mode — live values (simulation only)</h2>
+      <p class="sim-note"><strong>Simulation only.</strong> Pointer behavior here is not validated touchscreen behavior. Sticks apply the layout dead zone and named curve as an approximation of the controller page. Multi-pointer input works with real multitouch hardware; on a mouse, use Pin to hold one control while testing another. Real-device feel must be checked on a phone.</p>
+      <div id="live-table" class="live-table"></div>
+    </section>
+  </section>
+
+  <aside class="panel right-panel">
+    <section aria-label="Inspector">
+      <h2>Inspector</h2>
+      <div id="inspector"></div>
+    </section>
+    <section aria-label="Warnings">
+      <h2>Warnings <span id="warnings-count" class="count"></span></h2>
+      <div id="warnings-list"></div>
+    </section>
+    <section aria-label="Export">
+      <h2>Export</h2>
+      <p class="muted">Exported through the layout model serializer — the same code path that produced the shared Milestone B fixture.</p>
+      <textarea id="export-text" readonly rows="8" aria-label="Exported layout JSON"></textarea>
+      <div class="btn-row">
+        <button id="btn-download" type="button">Download JSON</button>
+        <button id="btn-copy" type="button">Copy JSON</button>
+      </div>
+    </section>
+    <section aria-label="Import and validate">
+      <h2>Import / Validate</h2>
+      <label class="stack">Import from file
+        <input type="file" id="import-file" accept=".json,application/json">
+      </label>
+      <label class="stack">Or paste layout JSON
+        <textarea id="import-text" rows="4" aria-label="Import layout JSON"></textarea>
+      </label>
+      <div class="btn-row">
+        <button id="btn-import-text" type="button">Import pasted JSON</button>
+        <button id="btn-validate" type="button">Validate current</button>
+        <button id="btn-reset" type="button">Reset to preset</button>
+      </div>
+      <div id="import-result" class="result-box" aria-live="polite"></div>
+      <div id="validate-result" class="result-box" aria-live="polite"></div>
+    </section>
+    <section aria-label="Compare">
+      <h2>Compare</h2>
+      <label class="stack">Compare current layout with
+        <select id="compare-select"></select>
+      </label>
+      <button id="btn-compare" type="button">Compare</button>
+      <div id="compare-result" class="result-box" aria-live="polite"></div>
+    </section>
+  </aside>
+</main>
+
+<footer class="statusbar">
+  <span id="status-line" aria-live="polite"></span>
+</footer>
+
+<script src="layout-model.js"></script>
+<script src="presets.js"></script>
+<script src="devices.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>
