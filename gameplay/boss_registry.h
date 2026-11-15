@@ -118,10 +118,10 @@ inline constexpr std::array<AttackDef,81> kAttackDefs{{
  {"boiler_fatigue","kettle_warden",0,"pressure",90,120,60,360,25},
  // Census Hen (Downtown, audit)
  {"temporary_audit","census_hen",0,"audit",30,180,30,300,0},
- {"unpaid_balance","census_hen",0,"audit",45,60,30,240,10},
+ {"unpaid_balance","census_hen",0,"audit",45,60,30,240,25},
  {"red_tape","census_hen",0,"audit",45,90,45,300,0},
  // Glassbeak (Worcester Common, refraction)
- {"fractured_horizon","glassbeak",0,"refraction",60,90,45,300,15},
+ {"fractured_horizon","glassbeak",0,"refraction",60,90,45,300,18},
  {"prism_walk","glassbeak",0,"refraction",45,60,30,240,0},
  {"shattered_path","glassbeak",0,"refraction",60,90,45,300,18},
  // Rail Conductor (Union Station, schedule)
@@ -161,7 +161,7 @@ inline constexpr std::array<AttackDef,81> kAttackDefs{{
  {"margin_note","archivist_chick",0,"record",45,60,30,240,0},
  {"revised_edition","archivist_chick",0,"record",45,120,45,360,12},
  // Broth Broker (Shrewsbury Street, market)
- {"margin_call","broth_broker",0,"market",45,120,45,300,15},
+ {"margin_call","broth_broker",0,"market",45,120,45,300,25},
  {"volatility_halt","broth_broker",0,"market",30,120,30,300,0},
  {"liquidity_crisis","broth_broker",0,"market",60,120,45,360,0},
  // Lantern Fowl (Lincoln Square, light)
@@ -185,7 +185,7 @@ inline constexpr std::array<AttackDef,81> kAttackDefs{{
  {"rolling_roast","chashu_emperor",0,"pork",60,90,45,300,25},
  // Tonkotsu Titan (pig)
  {"collagen_cage","tonkotsu_titan",0,"broth",60,90,45,300,0},
- {"broth_tension","tonkotsu_titan",0,"broth",45,120,45,300,12},
+ {"broth_tension","tonkotsu_titan",0,"broth",45,120,45,300,15},
  {"emulsion_failure","tonkotsu_titan",0,"broth",60,120,45,360,15},
  // Truffle Tyrant (pig)
  {"aromatic_overload","truffle_tyrant",0,"aroma",45,120,45,300,0},

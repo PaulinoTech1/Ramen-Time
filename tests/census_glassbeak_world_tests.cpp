@@ -119,7 +119,7 @@ int main() {
  {
   Session s; exploreIn(s,AreaId::PortlandStreet,1);
   require(interactAt(s,-5.f,2.f,1),"interact at the ledger office starts the Census Hen fight");
-  require(s.regional->bossHealth()==450,"solo Census Hen has 450 HP");
+  require(s.regional->bossHealth()==600,"solo Census Hen has 600 HP");
   require(s.regional->id()==BossId::CensusHen,"the active fight is the Census Hen");
   require(census(s).discovered && census(s).encountered,"the Hen is discovered and encountered on fight start");
   require(!census(s).defeated,"the Hen is not defeated on fight start");

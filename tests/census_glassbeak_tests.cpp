@@ -106,7 +106,7 @@ int main() {
   require(!w.ventPanelAt(0,3.5f),"a settled balance cannot be paid twice");
   for(int i=0;i<60;i++) w.step(v);
   require(!w.danger(0,3.5f),"a paid balance never detonates");
-  require(w.damage()==10,"Unpaid Balance deals 10 when it detonates");
+  require(w.damage()==25,"Unpaid Balance deals 25 when it detonates");
  }
  {
   CensusHen w; forceTelegraph(w,CensusAttack::UnpaidBalance);
@@ -117,7 +117,7 @@ int main() {
   require(w.state==BossState::Execute && w.elapsed==30,"detonation tick reached");
   require(w.danger(0,3.5f),"a player on the unpaid orb is in the detonation");
   require(!w.danger(0,0),"a player 3.5 units away is outside the radius-2 detonation");
-  require(w.damage()==10,"Unpaid Balance deals 10");
+  require(w.damage()==25,"Unpaid Balance deals 25");
   w.step(v);
   require(!w.danger(0,3.5f),"the detonation only lasts one tick");
  }
@@ -180,7 +180,7 @@ int main() {
   w.step(v); // first Execute tick: the line starts sweeping
   require(w.danger(0,-3.9f),"a player on the sweeping line is in danger");
   require(!w.danger(0,0),"a player ahead of the line is safe for now");
-  require(w.damage()==15,"Fractured Horizon deals 15");
+  require(w.damage()==18,"Fractured Horizon deals 18");
   for(int i=0;i<44;i++) w.step(v);
   require(w.elapsed==45,"mid-sweep reached");
   require(w.danger(0,0.3f),"the line has swept to the middle of the arena");
@@ -281,7 +281,7 @@ int main() {
    forceTelegraph(enc.boss,CensusAttack::UnpaidBalance);
    enc.boss.debtX=pl.x; enc.boss.debtZ=pl.z; // the orb sits on the player
    for(int i=0;i<1+30;i++) enc.step(idle());
-   require(pl.health==100-10,"the Unpaid Balance detonation deals exactly 10");
+   require(pl.health==100-25,"the Unpaid Balance detonation deals exactly 25");
   }
   // An egg over the debt orb pays it: no detonation, no boss damage.
   {
@@ -315,7 +315,7 @@ int main() {
    pl.x=0; pl.z=0; pl.facingX=0; pl.facingZ=-1; pl.inventory=12; pl.health=100;
    forceTelegraph(enc.boss,GlassAttack::FracturedHorizon);
    for(int i=0;i<1+90;i++) enc.step(idle());
-   require(pl.health==100-15,"the sweeping line hits exactly once per sweep (15)");
+   require(pl.health==100-18,"the sweeping line hits exactly once per sweep (18)");
   }
   // Glassbeak's Shattered Path shatters for 18 in the encounter.
   {

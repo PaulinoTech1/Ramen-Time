@@ -211,7 +211,7 @@ struct TonkotsuTitan {
  int damage() const {
   switch(attack) {
    case TonkotsuAttack::CollagenCage: return 0;
-   case TonkotsuAttack::BrothTension: return 12;
+   case TonkotsuAttack::BrothTension: return 15;
    case TonkotsuAttack::EmulsionFailure: return 15;
   }
   return 0;

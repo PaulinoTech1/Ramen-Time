@@ -212,11 +212,14 @@ inline void LatticeBantam::step(const std::array<CombatantView,12>& players) {
     // The chain starts at the west edge (-6) on the target's row.
     chainX=-6.f; chainZ=players[static_cast<std::size_t>(tgt)].z;
    } else { // ToleranceStack
-    // Three zones on the target's line: the target, 3 left, 3 right.
+    // Three zones on the target's line: the target, 1.5 left, 1.5 right.
+    // Phase 3: at 3 apart the r=1.5 circles are tangent and the 2-of-3
+    // overlap has zero area (0 hits ever); at 1.5 apart the overlap lens
+    // covers the target and the attack can land.
     const float tx=players[static_cast<std::size_t>(tgt)].x, tz=players[static_cast<std::size_t>(tgt)].z;
-    zoneX[0]=std::clamp(tx-directionZ*3.f,kMinX,kMaxX); zoneZ[0]=std::clamp(tz+directionX*3.f,kMinZ,kMaxZ);
+    zoneX[0]=std::clamp(tx-directionZ*1.5f,kMinX,kMaxX); zoneZ[0]=std::clamp(tz+directionX*1.5f,kMinZ,kMaxZ);
     zoneX[1]=tx; zoneZ[1]=tz;
-    zoneX[2]=std::clamp(tx+directionZ*3.f,kMinX,kMaxX); zoneZ[2]=std::clamp(tz-directionX*3.f,kMinZ,kMaxZ);
+    zoneX[2]=std::clamp(tx+directionZ*1.5f,kMinX,kMaxX); zoneZ[2]=std::clamp(tz-directionX*1.5f,kMinZ,kMaxZ);
    }
   }
  } else if(state==BossState::Telegraph) {

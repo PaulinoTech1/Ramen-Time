@@ -37,7 +37,7 @@ struct ScalingTable {
 inline ScalingTable encounterScaling(BossId id) {
  switch(id) {
   case BossId::KettleWarden: return {400,300,false};
-  case BossId::CensusHen: return {450,350,false};
+  case BossId::CensusHen: return {600,350,false}; // Phase 3: 450 let a stationary party kill Census before its 4th debt detonation (75 dmg taken); 600 gives the debt time to land.
   case BossId::Glassbeak: return {500,350,false};
   case BossId::RailConductor: return {550,350,false};
   case BossId::BrineMatriarch: return {600,350,false};

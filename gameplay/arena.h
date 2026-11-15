@@ -332,10 +332,11 @@ struct Arena {
    } else if(inPoison) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; p.health=std::max(0,p.health-4); } else { p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); if(boss.phase==3) {p.poisonDoses=std::min(2,p.poisonDoses+1);p.events|=4096;} } p.events|=32; hazardCooldown[i]=30; if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
   }
   for(auto& p:players) if(p.reviveProtectionTicks>0) --p.reviveProtectionTicks;
-  if(combat) for(int i=0;i<12;i++) { auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses
+  for(int i=0;i<12;i++) { auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses. Phase 3 (F1): ungated from combat-only so regional poison (Census Red Tape, Truffle Aromatic Overload) actually ticks; the encounter caps regional doses at 1, so contagion stays combat-only in practice.
+   if(!combat && p.connected && p.health>0 && p.poisonImmuneTicks>0) --p.poisonImmuneTicks; // regional immunity ticks down here (the combat path decrements it in the ash-hazard block above); without this a dodge-cure would grant permanent regional immunity.
    if(!p.present || p.health<=0 || p.poisonDoses==0) continue;
    if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) { p.health=std::max(0,p.health-p.poisonDoses); p.events|=32; } if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
-   if(p.poisonDoses>=2) for(int j=0;j<12;j++) if(j!=i && players[j].present && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } }
+   if(combat && p.poisonDoses>=2) for(int j=0;j<12;j++) if(j!=i && players[j].present && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } } // contagion stays combat-only: regional doses cap at 1, so it cannot trigger in a regional fight, and spreading in non-combat arenas stalls the cure channel (save_progression fixture).
   }
   if((combat && targetHealth>0) || allowRevive) for(int i=0;i<12;i++) {
    auto& helper=players[i]; const auto& in=inputs[i]; int target=-1; float nearest=3.0625f;

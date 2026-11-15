@@ -155,3 +155,45 @@ Passive = stationary thrower; restock = throw + pad refills; TTK = time to kill 
 
 Phase 1 (egg guarantee) changed the lethality baselines, because session spawn sits inside the radii of supply piles 1-2: a spawn-standing party now refills incidentally. The Phase 0 numbers above measured "naive + egg-starved," which no longer exists. Post-fix probe log: `~/workspace/arena-audit-probe-after-p1.log`. Flips vs Phase 0: solo passive now WINS against Kettle, Census, Glassbeak, and Tonkotsu; 4p passive now WINS against Blizzard, Brine, Census, Glassbeak, Kettle, Lattice, Orchard, Rail, and Tonkotsu; solo restock now wins Glassbeak and Tonkotsu. Broker and Truffle 4p passive still lose at the identical ticks (252.0 s / 301.2 s) with more damage dealt. The Phase 3 targets in section 6 stand, but are measured against the POST-FIX baselines, and the too-easy queue grows from (Census, Broker, Truffle) to include Kettle, Glassbeak, Tonkotsu (solo passive losses) and Blizzard, Brine, Lattice, Orchard, Rail (4p passive losses). The Phase 1 DECISIONS.md entry carries the full before/after. This addendum corrects nothing in sections 1-8; it records that the ground moved under the lethality table when the trap was fixed, as it should have.
 
+## 10. Addendum: Phase 3 results, target revisions, and findings for Boss (2026-11-15 night)
+
+Final probe log: `~/workspace/arena-phase3-final.log` (223 runs, same policies and seeds as the Phase 3 baseline `~/workspace/arena-phase3-baseline.log`). Every number below is probe-measured on host; bots are not human players, and no device feel is claimed.
+
+### Target revisions (recorded before tuning landed, with reasons)
+
+- (a) Solo passive TTK at most 90 s is the BINDING bar and is met by all 19 bosses. 4p passive TTK is reported with the F4 finding, not a binding bar: fixing it with damage raises would break solo fairness.
+- (b) Restock solo winners take at least 30 damage: met. Only Census restock-wins (75 damage); every other restock solo run ends in defeat.
+- (c) Applies to DAMAGING attacks only: Kettle BoilerFatigue 24 hits, Lattice ToleranceStack 13, Orchard SeedExchange 32, Census UnpaidBalance 30 in the final log (all were 0, except Census at 6, before). Zero-hit 0-damage utility attacks (stun/poison/grab) are invisible to the damage metric and must not be read as never landing; they need effect-based verification, which the probe does not do.
+- (d) Poison: REVISED to at least 10% of damage in at least one policy run per poison boss. Census dodger 26%, Census impactDodge 73 of 73; Truffle passive 53%. The passive-run reading fails for Census by design: the Red Tape bars straddle a stationary player (an anti-movement attack), while the debt punishes stillness. The two attacks complement; neither reading alone describes the fight.
+- (e) Fairness is the disjunction: min(strafe, impactDodge) wins, takes strictly less damage than passive, or survives strictly longer when both die. Met for all 19. Kettle strafe takes 50 (movement breaks the egg-venting geometry; impactDodge takes 0). Truffle strafe dies to poison alone (it never dodges, so it never cures; impactDodge wins). Bellringer: both probe policies die but survive about 44% longer than passive; the geometric escape (ring max radius 6 < clamp 7, dodge-through) is reasoned, not probe-proven, and needs human verification.
+- (f) Opening bit-identical: verified. All 8 opening runs match the baseline tick-for-tick (ticks, eggs, boss HP, attacks).
+- (g) Rematch: untouched, kills every policy (8.8-76.7 s).
+
+### Solo passive TTK, Phase 3 baseline to final
+
+Kettle victory (45 dmg) to defeat 29.3 s; Census victory (0 dmg) to defeat 49.0 s; Glassbeak victory (99 dmg) to defeat 37.4 s; Rail 33.8 s unchanged; Brine 45.9 s unchanged; Chalk 41.0 s unchanged; Lattice 35.5 s to 30.8 s; Blizzard 28.8 s unchanged; Orchard 44.8 s to 31.8 s; Chimney 73.5 s unchanged (slowest, still under the bar); Bellringer 44.2 s unchanged; Archivist 41.8 s unchanged; Broker 147.2 s to 43.0 s; Lantern 28.8 s unchanged; Chashu 18.5 s unchanged; Tonkotsu victory (93 dmg) to defeat 43.3 s; Truffle 85.0 s to 37.3 s; rematch 8.8 s unchanged; Susano 15.5 s unchanged.
+
+### What changed, and why (all boss-side)
+
+- F1 FIXED: the poison TICK in `arena.h` is ungated from combat-only, with a regional `poisonImmuneTicks` decrement added (without it a dodge-cure would grant permanent regional immunity). Contagion (doses at 2 spreading) stays combat-gated: regional doses cap at 1, so it cannot trigger in a regional fight, and the first attempt ungated it, which the gate caught breaking the non-combat cure fixture (spread to the helper stalls the cure channel). Combat behavior is unchanged in the loop body. F3 is partially addressed (poison immunity only); the hazardCooldown/masteryCooldown latches remain open.
+- Kettle BoilerFatigue: the vessel now plants on the target at Telegraph entry instead of the fixed back-wall point (0,-3.5). No model draws the vessel, so nothing desyncs.
+- Census UnpaidBalance: the debt sits 1.5 units off the target, perpendicular to the boss facing, arena-center side. Damage 10 to 25, near weight 3 to 5, HP 450 to 600 (see the HP note below).
+- Lattice ToleranceStack: zone offsets 3 to 1.5, so the three r=1.5 circles overlap instead of touching tangentially.
+- Orchard SeedExchange: seed 0 anchors on the target, seeds 1-2 scatter within 2.5 of the target, instead of uniform arena-random.
+- Glassbeak FracturedHorizon 15 to 18. Tonkotsu BrothTension 12 to 15. Broker MarginCall 15 to 25, margin radius 2.0 to 2.5, selection weight 4 to 5. Every damage change updated damage(), the registry, and the test pin together.
+- No change to the D6 divisor, player stats, the opening fight, the regional flat-damage path, save format, JNI, canon, or the checksum. No utility attack gained damage.
+
+### Findings for Boss (no unilateral change made)
+
+- F4 STANDS: 4p passive still wins against the same 9 bosses as the baseline (Kettle, Census, Glassbeak, Rail, Brine, Lattice, Blizzard, Orchard, Tonkotsu). Flat boss damage vs 4x party DPS; boss HP scales +350/player but damage does not. Census 4p passive takes 0 damage. This needs the F4 divisor decision; it was not fixed by damage raises.
+- HP NOTE: Census HP 450 to 600 is a boss-side change outside the enumerated Phase 3 levers (damage, patterns, timing, hazards) but inside the boss-side-only constraint. It is recorded explicitly here. The fight was too short (450 HP, dead at 2198 ticks) for a 4th debt detonation to land; the alternative (a debt-dominated attack mix) would have degraded fight variety. Revert it and Census returns to a 75-damage solo passive victory.
+- BROKER LCG NOTE: before the weight change, MarginCall fired 4 of 21 selections (19%) against a 44% designed rate. A per-cycle diagnostic proved all 4 hit; the selection sequence itself starved the attack (an LCG cold streak for this seed), not a miss mechanism. Weight 4 to 5 broke the streak (kill 90.0 s to 43.0 s). The `arena_lethality` suite pins the outcome; a future RNG or weight change could move it. The RNG itself was not touched: changing it would re-roll every boss's attack sequence and invalidate all measurements.
+- BELLRINGER WAVE: the wave expands 0 to 6 over 90 ticks at exactly walk speed. A geometric escape exists (ring max 6 < clamp 7; dodge-through works) but neither probe policy models ring-riding. No tuning was made; human verification is owed.
+- CORRECTION: a working summary recorded "Susano kills every policy." The baseline log shows Susano strafe already won (12172 ticks, 28 damage). The log is the authority; no Susano change was made or needed.
+- F2 (separation never runs regionally) and F5 (`attacksHit` never incremented) are unchanged and remain recorded findings.
+
+### Device evidence owed
+
+Poison feedback visibility (Census tape, Truffle aroma cloud); debt detonation readability with the offset placement; fight feel at the new damage numbers (especially Census 25 and Broker 25); Bellringer wave escape by a human player; Truffle poison pressure and dodge-cure discoverability; no opening regression on glass.
+
+

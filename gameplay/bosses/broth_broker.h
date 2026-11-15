@@ -80,7 +80,7 @@ struct BrothBroker {
  std::uint32_t random() { seed=seed*1664525u+1013904223u; return seed; }
  static float distance2(float x,float z,float bx,float bz) { float dx=x-bx,dz=z-bz; return dx*dx+dz*dz; }
  static constexpr float kMinX{-6.f}, kMaxX{6.f}, kMinZ{-4.f}, kMaxZ{4.5f};
- static constexpr float kMarginRadius{2.f}, kHaltRadius{2.5f}, kCrisisRadius{3.f};
+ static constexpr float kMarginRadius{2.5f}, kHaltRadius{2.5f}, kCrisisRadius{3.f};
  static int telegraphTicks(BrothBrokerAttack a) {
   switch(a) {
    case BrothBrokerAttack::MarginCall: return 45;
@@ -142,7 +142,7 @@ struct BrothBroker {
  }
  int damage() const {
   switch(attack) {
-   case BrothBrokerAttack::MarginCall: return 15;
+   case BrothBrokerAttack::MarginCall: return 25;
    case BrothBrokerAttack::VolatilityHalt: return 0;
    case BrothBrokerAttack::LiquidityCrisis: return 0;
   }
@@ -158,7 +158,7 @@ inline BrothBrokerAttack brothBrokerSelectAttack(BrothBroker& w,const std::array
  auto add=[&](BrothBrokerAttack a,int weight) { if(weight>0) pool[n++]={a,weight}; };
  float td=std::sqrt(BrothBroker::distance2(w.x,w.z,players[static_cast<std::size_t>(tgt)].x,players[static_cast<std::size_t>(tgt)].z));
  bool far=td>6.f;
- add(BrothBrokerAttack::MarginCall,4);
+ add(BrothBrokerAttack::MarginCall,5); // Phase 3: the only damaging attack must fire often enough to kill a stationary party (was 4; the LCG sequence starved it to 4/21 selections).
  add(BrothBrokerAttack::VolatilityHalt,far?4:3);
  add(BrothBrokerAttack::LiquidityCrisis,far?4:3);
  int total=0; for(int i=0;i<n;i++) total+=pool[i].weight;

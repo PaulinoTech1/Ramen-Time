@@ -203,7 +203,7 @@ int main() {
   require(w.state==BossState::Execute && w.elapsed==60,"burst tick reached");
   require(w.danger(0,0),"a player inside the ring is in the burst");
   require(!w.danger(0,3.5f),"a player 5.5 away is outside the radius-3 burst");
-  require(w.damage()==12,"Broth Tension deals 12");
+  require(w.damage()==15,"Broth Tension deals 15");
   w.step(v);
   require(!w.danger(0,0),"the burst only lasts one tick");
  }
@@ -400,7 +400,7 @@ int main() {
    pl.x=0; pl.z=0; pl.facingX=0; pl.facingZ=-1; pl.inventory=12; pl.health=100;
    forceTelegraph(enc.boss,TonkotsuAttack::BrothTension);
    for(int i=0;i<1+60;i++) enc.step(idle());
-   require(pl.health==100-12,"the Broth Tension ring deals exactly 12");
+   require(pl.health==100-15,"the Broth Tension ring deals exactly 15");
   }
   // The Truffle Tyrant's Aromatic Overload poisons in the encounter.
   {

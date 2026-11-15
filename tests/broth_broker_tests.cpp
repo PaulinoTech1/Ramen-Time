@@ -64,7 +64,7 @@ int main() {
   require(BrothBroker::telegraphTicks(BrothBrokerAttack::MarginCall)==margin->telegraphTicks && BrothBroker::executeTicks(BrothBrokerAttack::MarginCall)==margin->executionTicks && BrothBroker::recoveryTicks(BrothBrokerAttack::MarginCall)==margin->recoveryTicks,"Margin Call timings match the registry (45/120/45)");
   require(BrothBroker::telegraphTicks(BrothBrokerAttack::VolatilityHalt)==halt->telegraphTicks && BrothBroker::executeTicks(BrothBrokerAttack::VolatilityHalt)==halt->executionTicks && BrothBroker::recoveryTicks(BrothBrokerAttack::VolatilityHalt)==halt->recoveryTicks,"Volatility Halt timings match the registry (30/120/30)");
   require(BrothBroker::telegraphTicks(BrothBrokerAttack::LiquidityCrisis)==crisis->telegraphTicks && BrothBroker::executeTicks(BrothBrokerAttack::LiquidityCrisis)==crisis->executionTicks && BrothBroker::recoveryTicks(BrothBrokerAttack::LiquidityCrisis)==crisis->recoveryTicks,"Liquidity Crisis timings match the registry (60/120/45)");
-  BrothBroker w; w.attack=BrothBrokerAttack::MarginCall; require(w.damage()==margin->baseDamage && margin->baseDamage==15,"Margin Call deals 15");
+  BrothBroker w; w.attack=BrothBrokerAttack::MarginCall; require(w.damage()==margin->baseDamage && margin->baseDamage==25,"Margin Call deals 25");
   w.attack=BrothBrokerAttack::VolatilityHalt; require(w.damage()==halt->baseDamage && halt->baseDamage==0,"Volatility Halt deals 0");
   w.attack=BrothBrokerAttack::LiquidityCrisis; require(w.damage()==crisis->baseDamage && crisis->baseDamage==0,"Liquidity Crisis deals 0");
   const BossDef* def=bossDefByIdStr("broth_broker");
@@ -92,21 +92,21 @@ int main() {
    last=next;
   }
  }
- // --- Margin Call: the margin zone discharges at tick 45 (15 dmg); outside it is safe ---
+ // --- Margin Call: the margin zone discharges at tick 45 (25 dmg); outside it is safe ---
  {
   BrothBrokerEncounter e{BossId::BrothBroker,850,350,1};
   auto& w=e.boss; auto& p0=e.arena.players[0];
   forceExecute(w,BrothBrokerAttack::MarginCall,44);
   p0.x=0; p0.z=3.5f; // in the margin zone
   e.step(idle());
-  require(w.impact && p0.health==85,"a player in the margin zone takes 15 when the margin call discharges");
+  require(w.impact && p0.health==75,"a player in the margin zone takes 25 when the margin call discharges");
   BrothBrokerEncounter e2{BossId::BrothBroker,850,350,1};
   auto& w2=e2.boss; auto& q0=e2.arena.players[0];
   forceExecute(w2,BrothBrokerAttack::MarginCall,44);
   q0.x=0; q0.z=0; // out of the margin zone
   e2.step(idle());
   require(q0.health==100,"a player out of the margin zone takes nothing");
-  require(w2.damage()==15,"Margin Call deals 15");
+  require(w2.damage()==25,"Margin Call deals 25");
   // The margin call neither stuns nor shoves.
   BrothBroker w3;
   forceExecute(w3,BrothBrokerAttack::MarginCall,10);

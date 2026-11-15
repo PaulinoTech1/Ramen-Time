@@ -197,6 +197,10 @@ inline void KettleWarden::step(const std::array<CombatantView,12>& players) {
     suctionZ=std::clamp(players[static_cast<std::size_t>(tgt)].z,kMinZ,kMaxZ);
     burstFired=false;
    } else { // BoilerFatigue
+    // Phase 3: the vessel ruptures at the target, not at a fixed back-wall
+    // point no player ever stands on (0 hits in 174 Phase 0 runs).
+    vesselX=std::clamp(players[static_cast<std::size_t>(tgt)].x,kMinX,kMaxX);
+    vesselZ=std::clamp(players[static_cast<std::size_t>(tgt)].z,kMinZ,kMaxZ);
     vesselStress=0; vesselRuptured=false;
    }
   }

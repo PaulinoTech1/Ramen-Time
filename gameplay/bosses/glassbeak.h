@@ -120,7 +120,7 @@ struct Glassbeak {
  }
  int damage() const {
   switch(attack) {
-   case GlassAttack::FracturedHorizon: return 15;
+   case GlassAttack::FracturedHorizon: return 18;
    case GlassAttack::PrismWalk: return 0;
    case GlassAttack::ShatteredPath: return 18;
   }

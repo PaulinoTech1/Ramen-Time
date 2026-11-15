@@ -175,7 +175,7 @@ int main() {
   require(w.danger(0,0),"in Unstable the ring bursts a second time at tick 90");
   w.step(v);
   require(!w.danger(0,0),"the second burst lasts one tick");
-  require(w.damage()==12,"the second burst still deals 12");
+  require(w.damage()==15,"the second burst still deals 15");
   // In Mixing there is no second burst.
   TonkotsuTitan w2; w2.attackEmulsion=EmulsionState::Mixing;
   forceTelegraph(w2,TonkotsuAttack::BrothTension);

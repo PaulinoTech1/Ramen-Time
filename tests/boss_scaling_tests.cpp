@@ -37,7 +37,7 @@ void testTables() {
  // pre-migration session.h call sites). The table must match exactly.
  struct Row { BossId id; int base; int per; };
  const Row rows[]={
-  {BossId::KettleWarden,400,300},{BossId::CensusHen,450,350},{BossId::Glassbeak,500,350},
+  {BossId::KettleWarden,400,300},{BossId::CensusHen,600,350},{BossId::Glassbeak,500,350},
   {BossId::RailConductor,550,350},{BossId::BrineMatriarch,600,350},{BossId::ChalkComb,550,350},
   {BossId::LatticeBantam,600,350},{BossId::BlizzardBroody,650,350},{BossId::OrchardHen,650,350},
   {BossId::ChimneyRooster,700,350},{BossId::Bellringer,750,350},{BossId::ArchivistChick,800,350},

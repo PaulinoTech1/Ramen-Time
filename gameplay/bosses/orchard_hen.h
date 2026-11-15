@@ -197,10 +197,14 @@ inline void OrchardHen::step(const std::array<CombatantView,12>& players) {
     harvestX=players[static_cast<std::size_t>(tgt)].x; harvestZ=players[static_cast<std::size_t>(tgt)].z;
     harvestRadius=1.f;
    } else { // SeedExchange
-    // Three seed zones at LCG-chosen positions in the arena.
-    for(int i=0;i<3;i++) {
-     seedX[i]=-6.f+static_cast<float>(random()%1201u)/100.f;
-     seedZ[i]=-4.f+static_cast<float>(random()%851u)/100.f;
+    // Phase 3: seeds anchor on the target (one on them, two scattered
+    // nearby) instead of uniformly random arena points (0 hits ever:
+    // three r=1.0 circles almost never cover a player).
+    const float tx=players[static_cast<std::size_t>(tgt)].x, tz=players[static_cast<std::size_t>(tgt)].z;
+    seedX[0]=tx; seedZ[0]=tz;
+    for(int i=1;i<3;i++) {
+     seedX[i]=std::clamp(tx+static_cast<float>(random()%501u)/100.f-2.5f,kMinX,kMaxX);
+     seedZ[i]=std::clamp(tz+static_cast<float>(random()%501u)/100.f-2.5f,kMinZ,kMaxZ);
     }
    }
   }

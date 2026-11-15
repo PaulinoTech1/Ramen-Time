@@ -128,7 +128,7 @@ struct CensusHen {
  int damage() const {
   switch(attack) {
    case CensusAttack::TemporaryAudit: return 0;
-   case CensusAttack::UnpaidBalance: return 10;
+   case CensusAttack::UnpaidBalance: return 25;
    case CensusAttack::RedTape: return 0;
   }
   return 0;
@@ -143,7 +143,7 @@ inline CensusAttack censusSelectAttack(CensusHen& w,const std::array<CombatantVi
  float td=std::sqrt(CensusHen::distance2(w.x,w.z,players[static_cast<std::size_t>(tgt)].x,players[static_cast<std::size_t>(tgt)].z));
  bool far=td>6.f, near=td<3.f;
  add(CensusAttack::TemporaryAudit,near?5:3);
- add(CensusAttack::UnpaidBalance,far?5:3);
+ add(CensusAttack::UnpaidBalance,5); // Phase 3: the debt is Census's only damaging attack; it must fire often enough to threaten a stationary party (was 3 when near).
  add(CensusAttack::RedTape,far?4:3);
  int total=0; for(int i=0;i<n;i++) total+=pool[i].weight;
  if(total<=0) return CensusAttack::TemporaryAudit;
@@ -183,8 +183,18 @@ inline void CensusHen::step(const std::array<CombatantView,12>& players) {
     auditZ=std::clamp(players[static_cast<std::size_t>(tgt)].z,kMinZ,kMaxZ);
     auditActive=true;
    } else if(attack==CensusAttack::UnpaidBalance) {
-    debtX=std::clamp(players[static_cast<std::size_t>(tgt)].x,kMinX,kMaxX);
-    debtZ=std::clamp(players[static_cast<std::size_t>(tgt)].z,kMinZ,kMaxZ);
+    // Phase 3: the debt sits 1.5 units off the target, perpendicular to
+    // the boss's facing, on the arena-center side. The r=2 damage zone
+    // still covers the standing target, but eggs spawned at the target
+    // no longer auto-settle it: direct throws fly 1.5 units from the
+    // settle point (radius 1.0), so settling takes deliberate aim (or a
+    // teammate's egg), and standing still is no longer free.
+    const float tx=players[static_cast<std::size_t>(tgt)].x, tz=players[static_cast<std::size_t>(tgt)].z;
+    const float px=-directionZ, pz=directionX;
+    const float c1x=tx+px*1.5f, c1z=tz+pz*1.5f, c2x=tx-px*1.5f, c2z=tz-pz*1.5f;
+    const bool use1=(c1x*c1x+(c1z-.25f)*(c1z-.25f))<=(c2x*c2x+(c2z-.25f)*(c2z-.25f));
+    debtX=std::clamp(use1?c1x:c2x,kMinX,kMaxX);
+    debtZ=std::clamp(use1?c1z:c2z,kMinZ,kMaxZ);
     debtArmed=true; debtSettled=false;
    } else { // RedTape
     tapeZ[0]=std::clamp(players[static_cast<std::size_t>(tgt)].z-1.5f,kMinZ,kMaxZ);
