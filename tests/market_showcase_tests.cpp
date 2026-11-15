@@ -228,6 +228,25 @@ int main() {
   require(near(lb.minY,3.25f) && near(lb.maxY,3.75f) && near(lb.minX,-0.16f) && near(lb.maxX,0.16f),"stall lantern stays inside the legacy lantern-box envelope");
   require(near(lantern.parts[0].r,1.f) && near(lantern.parts[0].g,0.72f),"stall lantern keeps the legacy warm colour");
   require(lantern.parts[0].textureSlot==-1,"stall lantern stays flat");
+  // Kuru Kuru logo plaque: square, white, slot 16, on the sign front.
+  const auto plaque=buildKuruKuruLogoPlaque();
+  require(plaque.parts.size()==1 && modelTriangleCount(plaque)==12,"logo plaque is 1 part, 12 triangles");
+  require(showcaseValid(plaque,kShowcaseLogoPlaqueBudget),"logo plaque passes its budget gate");
+  require(modelIdentical(plaque,buildKuruKuruLogoPlaque()),"logo plaque builds deterministically");
+  const auto qb=modelBounds(plaque);
+  require(near(qb.minX,-0.275f) && near(qb.maxX,0.275f) && near(qb.minY,2.325f) && near(qb.maxY,2.875f) && near(qb.minZ,-5.29f) && near(qb.maxZ,-5.26f),"logo plaque is a 0.55 square centred on the sign front, proud of the sign face");
+  require(near(plaque.parts[0].r,1.f) && near(plaque.parts[0].g,1.f) && near(plaque.parts[0].b,1.f),"logo plaque keeps a white base");
+  require(plaque.parts[0].textureSlot==kLogoTextureSlot,"logo plaque uses the logo texture slot");
+  { // The front face spans the full 0..1 UV quad, unmirrored
+   // (probe-verified orientation: u tracks +x, v tracks +y).
+   float minU=1.f,maxU=0.f,minV=1.f,maxV=0.f; bool frontOk=true;
+   for(const auto& v:plaque.parts[0].mesh.vertices) if(v.nz==1.f) {
+    if(v.u<minU) minU=v.u; if(v.u>maxU) maxU=v.u; if(v.v<minV) minV=v.v; if(v.v>maxV) maxV=v.v;
+    if(!near(v.u,(v.x+0.275f)/0.55f) || !near(v.v,(v.y-2.325f)/0.55f)) frontOk=false;
+   }
+   require(near(minU,0.f) && near(maxU,1.f) && near(minV,0.f) && near(maxV,1.f),"logo plaque front face spans the full 0..1 UV quad");
+   require(frontOk,"logo plaque front-face UVs track position with no mirror");
+  }
   // Hall integration: the hall model carries the sculpted cores,
   // not the legacy boxes. The centre stall lantern is a 144-vertex
   // lathe at (0, 3.5, -5.3); the legacy box had 36 vertices.
@@ -241,6 +260,14 @@ int main() {
   }
   require(foundLantern,"the hall carries the sculpted stall lantern");
   require(foundValance,"the hall carries the sculpted stall valance");
+  // The hall carries exactly one logo plaque, on the center stall.
+  int hallPlaques=0;
+  for(const auto& p:hall.parts) if(p.textureSlot==kLogoTextureSlot) {
+   hallPlaques++;
+   const auto pb=meshBounds(p.mesh);
+   require(near((pb.minX+pb.maxX)/2,0.f) && near(pb.maxZ,-5.26f),"the hall logo plaque sits on the center stall sign");
+  }
+  require(hallPlaques==1,"the hall carries exactly one logo plaque");
  }
  // --- Fallback gate: rejection behaviour ---
  require(!showcaseValid(Model{},kShowcaseLanternBudget),"an empty model fails the gate");

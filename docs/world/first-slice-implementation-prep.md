@@ -51,7 +51,7 @@ No em dashes anywhere in this document.
 
 ## 1. The three characters at a glance
 
-All three are Market regulars at the Steam Lantern. All three use
+All three are Market regulars at Kuru Kuru. All three use
 ordinary language, no moral labels, no boast that would trip the Geno
 boast-correction rule (no new line names Geno, nobody claims to be the
 best). No XP, no ingredients, no rewards of any kind attach to any of

@@ -168,7 +168,7 @@ Concretely, and all PROPOSAL:
 
 - **A Technocopia cooking extension, not a new area.** The engineers already
   have a research floor and a ramen chef collaborator. New engineering ramen
-  content would live there and at the Steam Lantern counter, reusing the
+  content would live there and at the Kuru Kuru counter, reusing the
   existing cooking modal.
 - **Measurement as flavor, not as truth.** PROPOSAL: the engineers offer
   instruments (a pH reading, a temperature log, a tolerance-style checklist)
@@ -269,7 +269,7 @@ Concretely, and all PROPOSAL:
   pattern. New ingredients append to the bitmask. The RTCOOK first-bowl
   milestone mask grows only by Boss-approved decision, with the bounded XP
   total recomputed (currently 150 provisional).
-- **Recognizable Worcester.** Technocopia, Norwich Street, the Steam Lantern
+- **Recognizable Worcester.** Technocopia, Norwich Street, Kuru Kuru
   counter, and the existing areas are the setting. New locations, if any,
   should be real Worcester places or clearly fictional ones, and Boss
   decides which.

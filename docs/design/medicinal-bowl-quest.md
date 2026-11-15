@@ -193,7 +193,7 @@ PROPOSAL. Terms are the ones the codebase already uses.
 
 ### 3.2 Area
 
-- **Area as authored:** the Steam Lantern counter, in the Market area.
+- **Area as authored:** the Kuru Kuru counter, in the Market area.
   The quest is Counter-triggered, so every beat, the branch, and the
   result text happen at the counter. The player never travels for it.
 - **PROPOSAL (needs Boss's word):** keep it at the counter. The hospital

@@ -304,11 +304,11 @@ int main() {
   s.step(idle(),1); // roster steps: Mara is on shift at 08:00
   s.world.walkers[0]={0.f,-2.4f}; // the cook spot, 0.4 from Mara
   const auto guide=s.explorationGuideText(1);
-  require(guide.find("Nearby: Steam Lantern cook | Steam Lantern counter")!=std::string::npos,"the guide names the nearby cook");
+  require(guide.find("Nearby: Kuru Kuru cook | Kuru Kuru counter")!=std::string::npos,"the guide names the nearby cook");
   // Selection (Batch 2): two candidates here (the cook chat and
   // Mara), so the single-chat prompt is replaced by the selection
   // line; the default pick is the chat, as before.
-  require(guide.find("[1/2] Steam Lantern cook")!=std::string::npos,"the guide shows the cook as the default pick");
+  require(guide.find("[1/2] Kuru Kuru cook")!=std::string::npos,"the guide shows the cook as the default pick");
   require(guide.find("Flick the right stick to choose, Confirm to talk.")!=std::string::npos,"the guide explains choosing");
   require(guide.find("talk to Mara")==std::string::npos,"no Mara prompt where the chat wins the press");
   s.step(idle(),1); s.step(idle(),1);

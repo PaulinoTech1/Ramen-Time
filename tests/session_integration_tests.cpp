@@ -713,7 +713,7 @@ int main() {
   m.bettysInterior.active=false;
   require(m.outdoors(),"outdoors again after leaving the interior");
  }
- // --- Cross-restaurant flow (Day 2 task 9): Steam Lantern -> Miss Ramen ---
+ // --- Cross-restaurant flow (Day 2 task 9): Kuru Kuru -> Miss Ramen ---
  // One Session, one shared Diner: order at the Market counter, carry the
  // bowl, travel to Southbridge Street, order at Miss Ramen, eat there.
  // Gate travel is covered by other tests; this block moves areas directly
@@ -757,7 +757,7 @@ int main() {
   auto eat=idle(); eat[0].fire=true; s.step(eat,15);
   auto relE=idle(); s.step(relE,15);
   require(s.meal.diners[0].missTray[0]==0 && s.meal.diners[0].fullness==full0+35,"eating the #812 adds 35 fullness");
-  require(s.meal.diners[0].tray[0]==1,"the Steam Lantern Ajitama is still on the tray after eating at Miss Ramen");
+  require(s.meal.diners[0].tray[0]==1,"the Kuru Kuru Ajitama is still on the tray after eating at Miss Ramen");
   // Leave via the Leave cursor (cursor 6), not dodge: both leave paths work.
   for(int n=0;n<3;n++) { auto nv=idle(); nv[0].z=1; s.step(nv,15); auto z=idle(); s.step(z,15); }
   require(s.missInterior.orderCursor==6,"three nav presses reach the Leave action");
@@ -773,7 +773,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market);
   auto in=idle(); s.step(in,15);
   require(s.openCounter(),"the counter opens for the save/reload flow");
-  // Give player 0 a Steam Lantern bowl and a Miss Ramen bowl, plus tickets
+  // Give player 0 a Kuru Kuru bowl and a Miss Ramen bowl, plus tickets
   // and fullness, via the real ordering paths (not direct field writes).
   for(int i=0;i<25;i++) s.step(idle(),15);
   auto buy=idle(); buy[0].fire=true; s.step(buy,15); // Ajitama, cursor 0
@@ -811,7 +811,7 @@ int main() {
   require(s2.meal.diners[0].tickets==tickets && s2.meal.diners[0].fullness==fullness,"the reloaded tickets and fullness match the saved state");
   require(s2.missRamen.sequenceComplete && s2.missInterior.sequenceComplete,"the reloaded Miss Ramen sequences stay complete");
   require(!s2.missInterior.ordering,"the reloaded Miss Ramen menu starts closed");
-  // Revisit the Steam Lantern counter: the tray is still there.
+  // Revisit the Kuru Kuru counter: the tray is still there.
   require(s2.openCounter(),"the counter re-opens after reload");
   require(s2.meal.diners[0].tray[0]==1 && s2.meal.diners[0].missTray[0]==1,"the tray survives the counter re-open after reload");
   // Eat the carried Ajitama at the counter (nav to cursor 5, confirm).

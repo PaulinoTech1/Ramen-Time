@@ -177,7 +177,7 @@ inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue) {
   else {
    bool near=false;
    for(unsigned i=0;i<12;i++) near=near||o.nearCounter(i);
-   out=near?"STEAM LANTERN RAMEN\nPress X to order one bowl.":"Find the north ramen counter. South doorway: return outside.";
+   out=near?"KURU KURU RAMEN\nPress X to order one bowl.":"Find the north ramen counter. South doorway: return outside.";
   }
  } else if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<80) out="THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";
@@ -359,7 +359,7 @@ inline std::string voiceCatText(const Session& s,unsigned presence) {
  const auto state=cat.activity(s.catWeather(),s.story.active);
  const char* activity=state==CatActivity::Shelter?"sheltering at familiar warm tile":state==CatActivity::Company?"beside customer":state==CatActivity::Rest?"resting":"wandering";
  std::string out="MARKET CAT | same stray from THE RIGHT RAMEN";
- out+="\nFamiliar place: Steam Lantern warm tile. Temperament: ";
+ out+="\nFamiliar place: Kuru Kuru warm tile. Temperament: ";
  out+=cat.temperament==CatTemperament::Cautious?"cautious":"social";
  out+=" | Activity: "+std::string(activity);
  out+=cat.adopter>=0?"\nAdopted by P"+std::to_string(cat.adopter+1)+" / local party; remains a market companion.":"\nNot adopted; adoption waits until the customer's six encounters are complete.";

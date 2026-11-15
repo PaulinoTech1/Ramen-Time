@@ -3,7 +3,7 @@
 namespace ramen {
 enum class NpcSpeaker { Cook, Mira, Eli, Tess, Bram, EmptyReading, Count };
 inline constexpr int kChatSpeakers=6;
-inline constexpr std::array<const char*,6> kChatNames{{"Steam Lantern cook","Mira","Eli","Tess - bowl runner","Bram - noodle porter","The clean floor panel"}};
+inline constexpr std::array<const char*,6> kChatNames{{"Kuru Kuru cook","Mira","Eli","Tess - bowl runner","Bram - noodle porter","The clean floor panel"}};
 // Speech bubbles: every speaker has a distinct visual voice (glyph + color) and a
 // distinct noise cue (blip pitch + length), so a conversation is recognizable by
 // sight and by sound before a word is read. Tones describe how the line is
@@ -23,7 +23,7 @@ inline constexpr std::array<BubbleStyle,6> kChatBubbleStyles{{
 // each conversation actor in their bubble color (see native.cpp).
 struct NpcProfile { const char* home; const char* schedule; const char* quirk; };
 inline constexpr std::array<NpcProfile,6> kNpcProfiles{{
- {"Steam Lantern counter","first pot at dawn, every morning","judges broth by steam posture"},
+ {"Kuru Kuru counter","first pot at dawn, every morning","judges broth by steam posture"},
  {"Canal table","winter evenings, after the plant watering","remembers books she never finished"},
  {"Canal table","winter evenings, after the plant watering","rehearses greetings, then says hello"},
  {"Market, bowl route","lunch rush, 508 to the door","labels even the empty bowls"},
@@ -56,7 +56,7 @@ struct NpcChats {
  std::array<unsigned,6> heard{};
  Narrative turn;
  int speaker{-1},initiator{-1},variant{};
- const char* cookOverride{nullptr}; // NPC-memory line for the Steam Lantern cook, set by Session when memory selects one; null means use the rotating line
+ const char* cookOverride{nullptr}; // NPC-memory line for the Kuru Kuru cook, set by Session when memory selects one; null means use the rotating line
  bool active() const { return turn.active; }
  void close() { turn.close(); cookOverride=nullptr; }
  static bool within(const DistrictWorld& w,unsigned player,float x,float z) {

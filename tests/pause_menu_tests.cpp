@@ -69,8 +69,8 @@ int main() {
   require(two.find("[*]")!=std::string::npos,"an active quest is marked");
   // --- Day 3 G3: every known quest names where to go next ---
   require(ramen::validQuestDefs(),"every quest definition carries a hint (the registry is invalid without one)");
-  require(one.find("-> Steam Lantern counter - the young man who orders two bowls to go, over repeated visits.")!=std::string::npos,"a known quest shows its hint below its title");
-  require(two.find("-> Steam Lantern counter - the engineers with the pressure cooker and the optimal-ramen spreadsheet.")!=std::string::npos,"an active quest shows its hint too");
+  require(one.find("-> Kuru Kuru counter - the young man who orders two bowls to go, over repeated visits.")!=std::string::npos,"a known quest shows its hint below its title");
+  require(two.find("-> Kuru Kuru counter - the engineers with the pressure cooker and the optimal-ramen spreadsheet.")!=std::string::npos,"an active quest shows its hint too");
   QuestLog hidden; hidden.discover(0);
   const auto hiddenText=questJournalText(hidden);
   require(hiddenText.find("Perfect Pressure")==std::string::npos && hiddenText.find("engineers")==std::string::npos,"an undiscovered quest stays hidden entirely, hint included");

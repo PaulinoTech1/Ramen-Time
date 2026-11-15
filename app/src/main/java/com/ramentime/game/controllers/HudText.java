@@ -37,7 +37,7 @@ final class HudText {
  }
  static String readable(String line) { return readable(line,HudText::defaultLabel); }
  static String readable(String line,java.util.function.Function<String,String> labels) {
-  if(line.startsWith("STEAM LANTERN RAMEN COUNTER")) return "Steam Lantern Ramen\nPay with noodle tickets.";
+  if(line.startsWith("KURU KURU RAMEN COUNTER")) return "Kuru Kuru Ramen\nPay with noodle tickets.";
   if(line.startsWith("COUNTER COOK: ")) return "Cook\n“"+line.substring("COUNTER COOK: ".length())+"”\n";
   if(line.startsWith("MENU: ")) {
    StringBuilder menu=new StringBuilder("Menu\n");

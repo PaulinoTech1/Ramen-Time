@@ -120,7 +120,7 @@ inline std::string catText(const MarketCat& cat,const Narrative& story,unsigned 
  if(!cat.menuOpen) return story.catPresent()?"MARKET CAT: meet the customer's stray cat":"The market cat has not arrived yet. Observe the customer first.";
  const auto state=cat.activity(weather,story.active);
  const char* activity=state==CatActivity::Shelter?"sheltering at familiar warm tile":state==CatActivity::Company?"beside customer":state==CatActivity::Rest?"resting":"wandering";
- std::string text="MARKET CAT | same stray from THE RIGHT RAMEN\nFamiliar place: Steam Lantern warm tile. Temperament: ";
+ std::string text="MARKET CAT | same stray from THE RIGHT RAMEN\nFamiliar place: Kuru Kuru warm tile. Temperament: ";
  text+=cat.temperament==CatTemperament::Cautious?"cautious":"social";
  text+=" | Activity: "+std::string(activity)+" | Hunger "+std::to_string(cat.hunger)+"/100";
  text+=cat.adopter>=0?"\nAdopted by P"+std::to_string(cat.adopter+1)+" / local party; remains a market companion.":"\nNot adopted; adoption waits until the customer's six encounters are complete.";

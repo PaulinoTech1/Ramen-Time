@@ -249,7 +249,7 @@ static void testOpening() {
  s.opening.walkers[0].x=0; s.opening.walkers[0].z=0;
  require(voiceOpeningText(s.opening,false)=="Find the north ramen counter. South doorway: return outside.","opening: far from the counter speaks the search line");
  s.opening.walkers[0].x=0; s.opening.walkers[0].z=-2;
- require(voiceOpeningText(s.opening,false)=="STEAM LANTERN RAMEN\nPress X to order one bowl.","opening: near the counter speaks the order line");
+ require(voiceOpeningText(s.opening,false)=="KURU KURU RAMEN\nPress X to order one bowl.","opening: near the counter speaks the order line");
  // Fight stage: the opening branch yields to the fight branch.
  s.opening.stage=OpeningStage::Fight;
  require(voiceOpeningText(s.opening,false).empty(),"opening: fight stage is silent in the opening branch");
@@ -506,7 +506,7 @@ static void testModalShape() {
  require(voiceShapeModalText("STAGE 3 OF 5: HEAT | hints\nHeat [####----------------] 80 | Band 60-80 | Doneness 10% | Scorch 0%\n",false)=="STAGE 3 OF 5: HEAT","shape: heat meter dropped and heading stripped");
  require(voiceShapeModalText("PRESSURE CHALLENGE | Up/Down: parameter | Confirm: run\nBody",false)=="PRESSURE CHALLENGE\nBody","shape: challenge heading stripped");
  require(voiceShapeModalText("STAGE 1 OF 5: BROTH | Up/Down: choose\nBody",false)=="STAGE 1 OF 5: BROTH\nBody","shape: stage heading stripped");
- require(voiceShapeModalText("COOKING AT THE STEAM LANTERN COUNTER | The cook shows you the pot.",false)=="COOKING AT THE STEAM LANTERN COUNTER | The cook shows you the pot.","shape: cooking header kept whole");
+ require(voiceShapeModalText("COOKING AT THE KURU KURU COUNTER | The cook shows you the pot.",false)=="COOKING AT THE KURU KURU COUNTER | The cook shows you the pot.","shape: cooking header kept whole");
  require(voiceShapeModalText("> Alpha\n  Beta\n  Gamma",false)=="Alpha","shape: an option group speaks its marked line only");
  require(voiceShapeModalText("  Alpha\n> Beta\n  Gamma",false)=="Beta","shape: a moved cursor speaks its line only");
  require(voiceShapeModalText("> Only action",false)=="Only action","shape: lone action speaks plainly");
@@ -561,7 +561,7 @@ static void testCooking() {
  c.headCook=0;
  c.stage=CookingStage::Broth; c.cursor=1;
  std::string speak=speakableText(s,15);
- require(contains(speak,"COOKING AT THE STEAM LANTERN COUNTER"),"cooking: header speaks");
+ require(contains(speak,"COOKING AT THE KURU KURU COUNTER"),"cooking: header speaks");
  require(contains(speak,"ORDER: Mabel's old way"),"cooking: order hint speaks");
  require(contains(speak,"Head cook: "+playerLabel(0)),"cooking: head cook speaks");
  require(contains(speak,"STAGE 1 OF 5: BROTH"),"cooking: stage heading speaks");
@@ -726,7 +726,7 @@ static void testRestaurant() {
  s.meal.diners[0].fullness=50;
  require(contains(voiceRestaurantText(s,15),"still talking about that fight"),"restaurant: victory greeting speaks");
  const std::string speak=voiceRestaurantText(s,15);
- require(contains(speak,"STEAM LANTERN RAMEN COUNTER - prices in noodle tickets"),"restaurant: counter name speaks");
+ require(contains(speak,"KURU KURU RAMEN COUNTER - prices in noodle tickets"),"restaurant: counter name speaks");
  require(!contains(speak,"Woostah") && !contains(speak,"508-555"),"restaurant: address/phone excluded");
  for(const auto& f:kMenu) require(contains(speak,f.name),"restaurant: menu item speaks");
  require(!contains(speak,"Fullness") && !contains(speak,"Tickets") && !contains(speak,"Tray"),"restaurant: diner status excluded");
@@ -743,14 +743,14 @@ static void testCounter() {
  s.story.stage=0;
  s.hospital.stage=HospitalStage::Unseen;
  std::string speak=speakableText(s,15);
- require(contains(speak,"STEAM LANTERN RAMEN COUNTER"),"counter: restaurant speaks");
+ require(contains(speak,"KURU KURU RAMEN COUNTER"),"counter: restaurant speaks");
  require(contains(speak,"observe the customer"),"counter: story observe prompt speaks");
  require(contains(speak,"The market cat has not arrived yet"),"counter: cat preview speaks");
  require(contains(speak,"Hospital ramen is no good"),"counter: hospital line speaks");
  require(!contains(speak,"WORCESTER WEATHER"),"counter: weather excluded");
  s.customer.open=true;
  require(contains(speakableText(s,15),"MABEL, THE MORNING REGULAR"),"counter: customer panel beats restaurant");
- require(!contains(speakableText(s,15),"STEAM LANTERN RAMEN COUNTER"),"counter: restaurant hidden under customer panel");
+ require(!contains(speakableText(s,15),"KURU KURU RAMEN COUNTER"),"counter: restaurant hidden under customer panel");
  require(!contains(speakableText(s,15),"Hospital ramen is no good"),"counter: hospital does not speak under the customer panel (Batch 2: a panel that owns input owns the display alone)");
  s.customer.open=false;
  s.festival.stage=FestivalStage::Hub;
@@ -811,12 +811,12 @@ static void testCounterLadder() {
  speak=speakableText(s,15);
  require(contains(speak,"[The Great Ramen Debate]"),"ladder: closed modal entry menu speaks in the default view");
  require(contains(speak,"Hospital ramen is no good"),"ladder: hospital speaks in the default view");
- require(contains(speak,"STEAM LANTERN RAMEN COUNTER"),"ladder: restaurant speaks in the default view");
+ require(contains(speak,"KURU KURU RAMEN COUNTER"),"ladder: restaurant speaks in the default view");
  // A deferred modal speaks its deferral in the default view, never alone.
  s.storyQuests.debate.closedAt=7;
  speak=speakableText(s,15);
  require(contains(speak,"The debate continues. Come back on another visit."),"ladder: deferral speaks in the default view");
- require(contains(speak,"STEAM LANTERN RAMEN COUNTER"),"ladder: restaurant speaks alongside the deferral");
+ require(contains(speak,"KURU KURU RAMEN COUNTER"),"ladder: restaurant speaks alongside the deferral");
  // The quest beat line speaks in the default view and goes silent under
  // a panel: the quest text rides the default rung only.
  s.quests.stages[6]=0; s.storyQuests.debate.closedAt=-1;
@@ -1006,7 +1006,7 @@ static void testModalPriority() {
  s.chats.turn.active=true; s.chats.speaker=0; s.chats.variant=0;
  require(contains(speakableText(s,15),"PRESSURE CHALLENGE"),"priority2: challenge beats cooking, builder, soy, fortune, chat");
  s.challenge.open=false;
- require(contains(speakableText(s,15),"COOKING AT THE STEAM LANTERN"),"priority2: cooking beats builder, soy, fortune, chat");
+ require(contains(speakableText(s,15),"COOKING AT THE KURU KURU"),"priority2: cooking beats builder, soy, fortune, chat");
  s.cooking.open=false;
  require(speakableText(s,15)=="BOWL BUILDER","priority2: builder beats soy, fortune, chat");
  s.builder.open=false;

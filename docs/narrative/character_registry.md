@@ -33,7 +33,7 @@ generic crowd.
 
 | Speaker | Glyph | Bubble / figure color | Blip | Home | Routine | Quirk |
 |---|---|---|---|---|---|---|
-| Steam Lantern cook | 🍜 | Gold #FFD24A | 660 Hz / 90 ms | Steam Lantern counter | First pot at dawn, every morning | Judges broth by steam posture |
+| Kuru Kuru cook | 🍜 | Gold #FFD24A | 660 Hz / 90 ms | Kuru Kuru counter | First pot at dawn, every morning | Judges broth by steam posture |
 | Mira | ✨ | Blue #7FD4FF | 880 Hz / 70 ms | Canal table | Winter evenings, after the plant watering | Remembers books she never finished |
 | Eli | 📖 | Green #B8E986 | 520 Hz / 80 ms | Canal table | Winter evenings, after the plant watering | Rehearses greetings, then says hello |
 | Tess - bowl runner | 🏃 | Orange #FF9E6B | 740 Hz / 60 ms | Market, bowl route | Lunch rush, 508 to the door | Labels even the empty bowls |

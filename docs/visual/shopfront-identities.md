@@ -57,7 +57,7 @@ osm-canal-z17.png (same tile covers the Market).
 | Shopfront | Sign wording (in-game, original) | Palette | Reference | Status |
 |---|---|---|---|---|
 | Hall entrance | GREEN STREET FOOD HALL / FRESH / LOCAL / OPEN | Yellow awning, black lettering, tan and gray brick, gold transom, red flanking awnings | market-04.jpg | Fictional wording, real-inspired, no endorsement |
-| Kuru Kuru ramen counter (game canon stall) | KURU KURU / RAMEN BOWLS | Warm wood, cream, red lantern, stainless counter | no photo, stand-in | Fictional stand-in (interior, no reusable photo) |
+| Kuru Kuru ramen counter (game canon stall) | KURU KURU / RAMEN BOWLS | Warm wood, cream, red lantern, stainless counter | Kuru Kuru logo, used with permission (see logo/PROVENANCE.md) | Real logo on the center stall sign; all other wording fictional |
 | Produce counter | GREEN CRATE / VEG / FRUIT | Green, cream, yellow trim | no photo, stand-in | Fictional stand-in |
 | Pie and bake counter | PIE COUNTER / BAKED TODAY | Red awning, cream, brown wood | market-05.jpg | Fictional wording, real-inspired, no endorsement |
 | Sandwich counter | SANDWICH BAR / HOT / TO GO | Red, cream, black sash | market-05.jpg | Fictional wording, real-inspired, no endorsement |

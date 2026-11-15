@@ -83,6 +83,7 @@ inline constexpr std::size_t kShowcaseBottleBudget=70;
 inline constexpr std::size_t kShowcaseStallAwningBudget=80;
 inline constexpr std::size_t kShowcaseStallSignBudget=30;
 inline constexpr std::size_t kShowcaseStallLanternBudget=90;
+inline constexpr std::size_t kShowcaseLogoPlaqueBudget=12;
 // --- Sculpted-geometry vocabulary (environment) ---
 // A curved canopy sheet: an elliptical quarter-arc profile in the
 // (z, y) plane, extruded along x. Local space: x in [-width/2,
@@ -333,6 +334,26 @@ inline Model buildShowcaseStallSign(float x) {
  Model m;
  kitDetail::Adder add{m};
  add.mesh(transformMesh(archPanelMesh(3.0f,0.45f,0.15f,6,0.24f),x,2.3f,-5.4f,0),0.55f,0.12f,0.1f);
+ return m;
+}
+// The Kuru Kuru logo plaque: a square plaque on the CENTER stall sign
+// only, carrying the real Kuru Kuru logo texture (slot
+// kLogoTextureSlot, GL_TEXTURE2) on a white base so the logo shows
+// true colours. The plaque is a thin box, 0.55 x 0.55, centred on the
+// sign front (sign envelope y 2.3..2.9, front z -5.28): its front face
+// sits at z -5.26, just proud of the sign, its back embedded in the
+// panel. The sign panel itself stays flat red and untextured (a 5:1
+// panel would stretch the square logo); the other four stalls get no
+// plaque. If the logo texture never uploads, the shader fallback
+// renders this part in the exact legacy sign red (0.55, 0.12, 0.10),
+// so the plaque vanishes into the sign instead of showing a white
+// square. UV orientation is probe-verified (kk-probe-log.txt): boxMesh
+// +z UVs are unmirrored and the Java pack flips rows for GL order.
+// 1 part, 12 triangles.
+inline Model buildKuruKuruLogoPlaque() {
+ Model m;
+ kitDetail::Adder add{m};
+ add.box(0.f,2.6f,-5.275f,0.275f,0.275f,0.015f,std::array<float,3>{1.f,1.f,1.f},kMatLogo);
  return m;
 }
 // One stall lantern: a lathe-turned lantern in the legacy warm

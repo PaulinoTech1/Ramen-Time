@@ -24,6 +24,6 @@ Output: `.tools/diagnostics/controller-diagnostics-debug.apk`, package `com.rame
 
 [Opening flow](docs/opening_sequence.md) | [Architecture](docs/architecture.md) | [Status](docs/development_status.md) | [Handoff](docs/agent_handoff.md) | [Known issues](docs/known_issues.md)
 
-Host native and JVM checks run on the development workstation; they are tests, not a separate desktop game. No accounts/analytics/runtime cloud requirement. Only Android VIBRATE permission. Standard rumble was owner-confirmed earlier; advanced DualSense haptics/adaptive triggers are not established. Original blockout art, not an accurate building reconstruction. Real-business branding requires review before distribution.
+Host native and JVM checks run on the development workstation; they are tests, not a separate desktop game. No accounts/analytics/runtime cloud requirement. Only Android VIBRATE permission. Standard rumble was owner-confirmed earlier; advanced DualSense haptics/adaptive triggers are not established. Original blockout art, not an accurate building reconstruction. The Kuru Kuru name and logo are used with the specific permission of the workers and the owner; this game is a dedication to them. Private game, never sold, never on Google Play.
 
 Source control excludes SDK paths, keys, caches, generated binaries/APKs and private device diagnostics. Bundled music retains its CC0 notices and source/license records in app/src/main/assets/music. No new dependency or runtime permission in this pass.

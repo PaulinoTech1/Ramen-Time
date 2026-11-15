@@ -149,7 +149,7 @@ int main() {
   in[0].fire=true; m.stepOrder(in,1,meal); in[0].fire=false; m.stepOrder(in,1,meal);
   require(meal.diners[0].missTrayCount()==0 && contains(m.lastOrderResult,"Not enough"),"ordering with no tickets is refused");
   // A full tray refuses the order.
-  meal.diners[0].tickets=99; meal.diners[0].tray={2,2,2,0,0}; // 6 Steam Lantern items
+  meal.diners[0].tickets=99; meal.diners[0].tray={2,2,2,0,0}; // 6 Kuru Kuru items
   in[0].fire=true; m.stepOrder(in,1,meal); in[0].fire=false; m.stepOrder(in,1,meal);
   require(meal.diners[0].missTrayCount()==0 && contains(m.lastOrderResult,"tray is full"),"ordering with a full tray is refused");
   // Too full to eat: the bowl stays on the tray.

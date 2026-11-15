@@ -32,12 +32,12 @@ inline constexpr std::array<FoodItem,kFoodCount> kMenu{{
  {"Shio Cup","small clear salt-broth bowl",2,18},
  {"Barley Tea","cold roasted barley tea",1,3},
 }};
-inline constexpr const char* kCounterName="STEAM LANTERN RAMEN COUNTER"; // invented game restaurant
+inline constexpr const char* kCounterName="KURU KURU RAMEN COUNTER"; // Kuru Kuru Ramen counter: name + logo used with the workers' and owner's permission; menu, prices, hours stay invented game details
 // Miss Ramen (302 Southbridge Street, diner #812, Day 2 task 8): a real
 // 3-bowl menu that shares the Diner's tickets and fullness. Bowls go on the
-// Diner's missTray (separate from the Steam Lantern tray) and are eaten for
+// Diner's missTray (separate from the Kuru Kuru tray) and are eaten for
 // fullness. The diner is a sit-down counter: order, receive the bowl, eat it
-// there. Prices match the Steam Lantern's range; the Showroom Special is the
+// there. Prices match the Kuru Kuru range; the Showroom Special is the
 // premium bowl. The bowls are game fiction (the car itself is the verified fact).
 inline constexpr int kMissMenuCount=3;
 inline constexpr std::array<FoodItem,kMissMenuCount> kMissMenu{{
@@ -57,7 +57,7 @@ struct Diner {
  int antidotes{}; // Dedicated consumable; never a food or cat bowl.
  int fullness{kStartFullness},tickets{kStartTickets},decayTicks{};
  std::array<int,kFoodCount> tray{};
- std::array<int,kMissMenuCount> missTray{}; // Miss Ramen bowls (#812, Showroom Special, Blue Pillar); shares tickets/fullness with the Steam Lantern tray
+ std::array<int,kMissMenuCount> missTray{}; // Miss Ramen bowls (#812, Showroom Special, Blue Pillar); shares tickets/fullness with the Kuru Kuru tray
  int cursor{}; MealResult last{MealResult::None}; int lastItem{-1}; // UI only, not persisted
  int trayCount() const { int n=0; for(int c:tray) n+=c; return n; }
  int missTrayCount() const { int n=0; for(int c:missTray) n+=c; return n; }
@@ -83,9 +83,9 @@ inline MealResult eat(Diner& d,int item) {
 }
 // Miss Ramen ordering (Day 2 task 8): mirrors order/eat on the Miss Ramen
 // menu and the Diner's missTray. Tickets and fullness are the shared Diner
-// state; the combined tray (Steam Lantern + Miss Ramen) is capped at
+// state; the combined tray (Kuru Kuru + Miss Ramen) is capped at
 // kTrayCapacity so one player cannot carry more than 6 bowls total. These
-// do NOT touch d.last/d.lastItem (those describe the Steam Lantern menu);
+// do NOT touch d.last/d.lastItem (those describe the Kuru Kuru menu);
 // the caller keeps the Miss Ramen result text.
 inline MealResult orderMiss(Diner& d,int item) {
  if(item<0 || item>=kMissMenuCount) return MealResult::BadItem;

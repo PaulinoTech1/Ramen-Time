@@ -29,7 +29,7 @@ int main() {
  require(std::string(memorySubjectId(MemorySubject::Count)).empty(),"Count is not a subject");
  require(memorySubjectTier(MemorySubject::Mira)==NpcMemoryTier::StoryCritical,"Mira is story-critical");
  require(memorySubjectTier(MemorySubject::Eli)==NpcMemoryTier::StoryCritical,"Eli is story-critical");
- require(memorySubjectTier(MemorySubject::Cook)==NpcMemoryTier::Familiar,"the Steam Lantern cook is familiar");
+ require(memorySubjectTier(MemorySubject::Cook)==NpcMemoryTier::Familiar,"the Kuru Kuru cook is familiar");
  require(memorySubjectTier(MemorySubject::Stuggle)==NpcMemoryTier::Familiar,"the Stuggle Brother is familiar");
  require(memorySubjectTier(MemorySubject::EmbeddedEngineer)==NpcMemoryTier::Significant,"the Technocopia engineer is significant");
  require(memorySubjectTier(MemorySubject::Okafor)==NpcMemoryTier::Significant,"Chef Okafor is significant");

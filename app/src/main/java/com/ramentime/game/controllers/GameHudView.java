@@ -118,7 +118,7 @@ final class GameHudView extends LinearLayout {
    }
   }
   SpannableStringBuilder styled=new SpannableStringBuilder(content.toString().trim());
-  Matcher section=Pattern.compile("(?m)^(Cook|Menu|Steam Lantern Ramen)$").matcher(styled);
+  Matcher section=Pattern.compile("(?m)^(Cook|Menu|Kuru Kuru Ramen)$").matcher(styled);
   while(section.find()) {
    styled.setSpan(new ForegroundColorSpan(GOLD),section.start(),section.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),section.start(),section.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

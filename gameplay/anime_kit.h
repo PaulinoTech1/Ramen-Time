@@ -834,7 +834,7 @@ inline Mesh animeBackItemMeshFor(int slot) {
  }
 }
 // --- NPC figure vocabulary (Anime Worcester Stage F) ---
-// The roster NPCs, Southbridge NPCs, Market regular, Steam Lantern
+// The roster NPCs, Southbridge NPCs, Market regular, Kuru Kuru
 // cook, and 38 walk-up speakers restyle through the NPC figure
 // system (style guide section 13): the same part order, colours,
 // facing, height scaling, and idle bob as the legacy NPC builder,

@@ -10,7 +10,7 @@ The reconciled source already contains a world clock, NPC memory/facts, weather,
 
 All established characters are protected canon, including bosses, townspeople, the cook, Mabel, the established customer and cat. Preserve their personalities, dialogue, histories, relationships, roles and existing quest behavior. Do not rewrite or replace them to satisfy the variety target.
 
-Add variety through new characters. The first authoring slice can introduce additional people around the Steam Lantern neighborhood, using existing world systems without altering the established cast. Inventory existing characters and their scenes before choosing new names, roles or placements, so additions do not duplicate or contradict them.
+Add variety through new characters. The first authoring slice can introduce additional people around the Kuru Kuru neighborhood, using existing world systems without altering the established cast. Inventory existing characters and their scenes before choosing new names, roles or placements, so additions do not duplicate or contradict them.
 
 ## Authoring contract
 

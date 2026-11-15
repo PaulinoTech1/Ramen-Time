@@ -15,7 +15,7 @@ Four classifications, internal only, never shown to players.
 | Tier | Who | Persistent record |
 | --- | --- | --- |
 | 0 Background | Random pedestrians, generic crowds, Broth Walkers, Tess/Bram/the empty panel | None. No subject exists for them; no record is ever created. |
-| 1 Familiar | Steam Lantern cook, Mara, Dev, Abernathy, Priya, Stuggle Brother, CfdEngineer, RamenChef, Coordinator | Small fixed record: a few facts, per-player introduction mask. |
+| 1 Familiar | Kuru Kuru cook, Mara, Dev, Abernathy, Priya, Stuggle Brother, CfdEngineer, RamenChef, Coordinator | Small fixed record: a few facts, per-player introduction mask. |
 | 2 Significant | Chef Okafor, Vance, Silas, Ana and Ben, EmbeddedEngineer, BrothOptimizer, Chemist | Bounded event facts (trust-relevant events, promises, quest outcomes). |
 | 3 Story-critical | Mira, Eli | Existing narrative state plus minimal supplementary memory. Their story is never duplicated here. |
 
@@ -130,7 +130,7 @@ cannot double-record a fact or a reward.
 Four characters prove the system end to end (meet, interact, leave, do
 something else, return, save, exit, reload, return again):
 
-1. **Steam Lantern cook (Tier 1).** After the opening victory: "Four
+1. **Kuru Kuru cook (Tier 1).** After the opening victory: "Four
    ajitama again? After the chicken, I thought you'd want something
    quieter." Then the usual order: "Four ajitama again?" Then the ordinary
    rotation. The victory line never carries the cat-safety notice.

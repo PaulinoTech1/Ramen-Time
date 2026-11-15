@@ -201,7 +201,7 @@ titles are open question 12 material; the title is not load-bearing.
   it does not ship." Her approval is the in-fiction reason the quest
   exists at all: the calibration has to prove itself at the counter.
 - **Location (PROPOSAL): Technocopia research floor for the briefing and
-  the calibration step; the Steam Lantern counter for the cooking.**
+  the calibration step; the Kuru Kuru counter for the cooking.**
   The cooking modal is the counter modal, unchanged. The player travels
   between the two the way the existing Technocopia quests already do:
   talk at Technocopia, cook at the counter, return to Technocopia for
@@ -469,7 +469,7 @@ Boss's word. See open question 6.
    Coordinator as gate? Or should a different member of the cast lead
    (for example the Coordinator running it as a project, or the Chef
    asking for a calibrated tare herself)?
-2. **Cook location:** do the two cooks happen at the Steam Lantern
+2. **Cook location:** do the two cooks happen at the Kuru Kuru counter
    counter in the existing modal, or at a Technocopia test kitchen? The
    counter reuses the existing modal with no new location; a test kitchen
    is a new location decision.

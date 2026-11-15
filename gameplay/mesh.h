@@ -188,10 +188,18 @@ inline Mesh mergeMeshes(const Mesh& a,const Mesh& b) {
 // A Model is a list of mesh parts, each with its own colour and material.
 // Material params (PBR-lite): roughness 0..1 (0 glossy, 1 matte),
 // metalness 0..1 (0 dielectric, 1 metal), textureSlot -1 for flat colour
-// or an atlas tile index (procedural_textures.h). Defaults reproduce the
+// or an atlas tile index (procedural_textures.h), or kLogoTextureSlot
+// for the Kuru Kuru logo texture. Defaults reproduce the
 // old flat-colour look exactly: no texture, rough dielectric. Existing
 // builders keep working unchanged; only the kit opts parts into textures.
 struct ModelPart { Mesh mesh; float r{}, g{}, b{}; float roughness{0.85f}, metalness{0.f}; int textureSlot{-1}; };
+// Sentinel textureSlot for the Kuru Kuru logo texture (GL_TEXTURE2, see
+// uploadLogoTexture in gfx.h): NOT an atlas tile. The fragment shader
+// branches on this value BEFORE the atlas lookup (16 would otherwise
+// wrap to tile 0 via mod()). Forge must never emit this slot
+// (docs/art/RAMEN_FORGE_COORDINATION.md). Only the center-stall logo
+// plaque uses it; every other part stays -1 or 0..7.
+inline constexpr int kLogoTextureSlot=16;
 struct Model { std::vector<ModelPart> parts{}; };
 inline Model mergeModels(const Model& a,const Model& b) {
  Model out=a;

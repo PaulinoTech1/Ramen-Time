@@ -336,7 +336,7 @@ int main() {
  {
   std::array<float,kMarketHallTiles.size()> dry{}; dry.fill(0);
   const auto hall=buildMarketHallModel(0,dry);
-  require(modelTriangleCount(hall)==1174,"the dry market hall is 1174 triangles (Stage F sculpted stall cores)");
+  require(modelTriangleCount(hall)==1186,"the dry market hall is 1186 triangles (Stage F sculpted stall cores + the 12-triangle Kuru Kuru logo plaque)");
   require(modelTriangleCount(hall)<=2500,"the market hall is inside its 2500-triangle budget");
   Restaurant r;
   const auto counter=buildCounterModel(r,15);
@@ -345,7 +345,7 @@ int main() {
   // drawDistrict makes 28 box() calls (audit 01, section 2); two detail
   // slots hold at most 8 props each. All are one box, 12 triangles.
   const std::size_t districtBoxes=(28+16)*12;
-  require(modelTriangleCount(hall)+modelTriangleCount(counter)+districtBoxes==2242,"the current district composition is 2242 triangles (Stage F)");
+  require(modelTriangleCount(hall)+modelTriangleCount(counter)+districtBoxes==2254,"the current district composition is 2254 triangles (Stage F + the Kuru Kuru logo plaque)");
   require(modelTriangleCount(buildAreaKitModel(AreaId::Market))<=3300,"the kit Market composition is inside its 3300-triangle budget");
  }
  // --- Flat-path preservation: existing geometry does not opt into textures ---
@@ -358,7 +358,16 @@ int main() {
   Player downed; downed.health=0;
   for(const auto& part:buildPlayerModel(0,downed,10,true).parts) require(part.textureSlot==-1,"a downed player model part stays flat");
   std::array<float,kMarketHallTiles.size()> dry{}; dry.fill(0);
-  for(const auto& part:buildMarketHallModel(0,dry).parts) require(part.textureSlot==-1,"a market hall part stays flat");
+  // Kuru Kuru milestone: the hall carries exactly one textured part,
+  // the center-stall logo plaque (slot 16, white base); every other
+  // hall part stays flat, as before. Same exception shape as the
+  // Golden body below: one deliberate opt-in, documented here.
+  int logoParts=0;
+  for(const auto& part:buildMarketHallModel(0,dry).parts) {
+   if(part.textureSlot==kLogoTextureSlot) { logoParts++; require(part.r==1.f && part.g==1.f && part.b==1.f,"the logo plaque keeps a white base"); }
+   else require(part.textureSlot==-1,"a market hall part stays flat");
+  }
+  require(logoParts==1,"the hall carries exactly one logo plaque part");
   Restaurant r;
   for(const auto& part:buildCounterModel(r,15).parts) require(part.textureSlot==-1,"a counter part stays flat");
   for(const auto& part:marketDress().parts) require(part.textureSlot==-1,"a market dress part stays flat");

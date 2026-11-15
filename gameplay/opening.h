@@ -43,7 +43,7 @@ inline constexpr int kArrivalPages=3,kArrivalReadTicks=90;
 inline constexpr std::array<const char*,kArrivalPages> kArrivalStory{{
  "You came for lunch.\nSaturday in Worcester. Steam blurs the Market windows. Somewhere inside, a stack of bowls settles with a clatter.",
  "The lunch rush.\nA courier slips through the queue with both hands full. Someone calls an order from the counter. The Market carries on around you.",
- "Follow the steam.\nSteam Lantern is still taking orders. Go inside and find the counter."
+ "Follow the steam.\nKuru Kuru is still taking orders. Go inside and find the counter."
 }};
 struct MarketOpening {
  int arrivalPage{kArrivalPages},arrivalTicks{};
@@ -170,7 +170,7 @@ inline std::string openingText(const MarketOpening& o) {
  if(o.walking()) {
   if(o.stage==OpeningStage::OutsideMarket) return "160 GREEN STREET | Walk through the lit center doorway.";
   bool near=false; for(unsigned i=0;i<12;i++) near=near||o.nearCounter(i);
-  return near?"STEAM LANTERN RAMEN\nPress X to order one bowl.":"Find the north ramen counter. South doorway: return outside.";
+  return near?"KURU KURU RAMEN\nPress X to order one bowl.":"Find the north ramen counter. South doorway: return outside.";
  }
  if(o.stage==OpeningStage::Entrance) {
   if(o.entranceTicks<80) return "THE MARKET GOES QUIET: Four ajitama hit the counter. Every chopstick in the market stops mid-air.";

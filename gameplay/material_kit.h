@@ -121,6 +121,7 @@ inline constexpr KitMaterial kMatGround{4,1.0f,0.f};
 inline constexpr KitMaterial kMatWater{5,0.25f,0.f};
 inline constexpr KitMaterial kMatFoliage{6,1.0f,0.f};
 inline constexpr KitMaterial kMatGlass{7,0.2f,0.05f};
+inline constexpr KitMaterial kMatLogo{kLogoTextureSlot,0.85f,0.f}; // Kuru Kuru logo plaque: the logo texture on GL_TEXTURE2, flat dielectric params; the base colour must stay white so the logo shows true colours (the shader multiplies).
 // Full builder inventory. The harness asserts no entry names a vehicle.
 inline constexpr std::array<const char*,33> kKitBuilders{{
  "buildBrickFacade","buildCivicFacade","buildSidewalkSlab","buildSteelSashWindow",

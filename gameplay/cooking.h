@@ -14,7 +14,7 @@
 namespace ramen {
 // MAKE WORCESTER PLAYABLE Phase 1: the first playable ramen recipe.
 //
-// The Steam Lantern counter could only sell bowls. Now the cook teaches the
+// The Kuru Kuru counter could only sell bowls. Now the cook teaches the
 // player to prepare one. Four stages, one live mechanic, one evaluation:
 //
 //   1. Broth: pick a broth foundation the party owns. Before the party
@@ -345,7 +345,7 @@ inline bool loadCooking(const std::string& text,Cooking& destination) {
 }
 inline std::string cookingText(const Cooking& c,unsigned presence) {
  if(!c.open) return "";
- std::string text="COOKING AT THE STEAM LANTERN COUNTER | The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.\n";
+ std::string text="COOKING AT THE KURU KURU COUNTER | The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.\n";
  if(!c.orderHint.empty()) text+="ORDER: "+c.orderHint+"\n";
  if(c.restaurantEntry) text+="Signature bowl for the struggling restaurant's competition entry.\n";
  if(c.competitionEntry) text+="Competition entry for the Last Bowl.\n";

@@ -19,7 +19,10 @@ namespace ramen {
 struct GpuScene {
  static constexpr std::size_t capacity=8190; // whole triangles, ~480 KiB (8190 vertices x 60 bytes)
  VertexStream* stream{};bool residentActors{};
- GLuint lit{},eggs{},vao{},vbo{},hallVao{},hallVbo{},eggVao{},eggMeshVbo{},eggInstances{},albedoAtlas{};bool hasAtlas{};
+ GLuint lit{},eggs{},vao{},vbo{},hallVao{},hallVbo{},eggVao{},eggMeshVbo{},eggInstances{},albedoAtlas{};bool hasAtlas{};GLuint logoTex{};bool hasLogo{};
+ // Kuru Kuru logo texture (GL_TEXTURE2, uploadLogo): the Java side
+ // uploads the decoded logo; hasLogo false renders the plaque in
+ // the fallback sign red. Reset in initialize() like the atlas.
  // Directional shadow map (Phase 1A): depth program, depth texture +
  // FBO, the fitted light matrix for this frame. shadowReady is true
  // only once the map has rendered this frame; shadowFailed latches a
@@ -27,7 +30,7 @@ struct GpuScene {
  GLuint depth{};GLuint shadowTex{},shadowFbo{};ShadowMatrix shadowMatrix=shadowIdentity();bool shadowReady{},shadowFailed{};
  struct DepthLocations { GLint shadowMatrix,actor,facing; };
  DepthLocations depthLocations{};
- struct Locations { GLint cam,projection,indoor,shadow,actor,facing,atlas,texturesOn,shadowMatrix,shadowMap,shadowOn; };
+ struct Locations { GLint cam,projection,indoor,shadow,actor,facing,atlas,texturesOn,shadowMatrix,shadowMap,shadowOn,logoTex,logoOn; };
  Locations locations[2]{};
  GLsizei hallCount{},eggCount{};
  float lastEggProgress=std::numeric_limits<float>::quiet_NaN();
@@ -181,12 +184,19 @@ in vec2 vUv; in vec3 vMaterial;
 in vec4 shadowCoord; in float shadowNdl;
 uniform sampler2D albedoAtlas;
 uniform float texturesOn;
+uniform sampler2D logoTex;
+uniform float logoOn;
 uniform sampler2D shadowMap;
 uniform float shadowOn;
 out vec4 color;
 void main() {
  vec3 texAlbedo=vec3(1.);
- if(vMaterial.x>=0. && texturesOn>.5) {
+ // Kuru Kuru logo plaque (slot 16): sampled from the logo texture,
+ // BEFORE the atlas lookup (16 would wrap to tile 0 via mod()).
+ // The fallback is the exact legacy sign red from
+ // buildShowcaseStallSign, so a missing logo renders the sign as today.
+ if(vMaterial.x==16.) texAlbedo=logoOn>.5?texture(logoTex,vUv).rgb:vec3(0.55,0.12,0.10);
+ else if(vMaterial.x>=0. && texturesOn>.5) {
   vec2 tileXY=vec2(mod(vMaterial.x,4.),floor(vMaterial.x/4.));
   texAlbedo=texture(albedoAtlas,(tileXY+vUv)*.25).rgb;
  }
@@ -224,7 +234,7 @@ void main() {
    GLint ok=0; glGetProgramiv(prog,GL_LINK_STATUS,&ok);
    if(!ok) { char msg[1024]; glGetProgramInfoLog(prog,1024,nullptr,msg); __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","%s",msg); glDeleteProgram(prog); return false; }
    if(kind) eggs=prog; else lit=prog;
-   locations[kind]={glGetUniformLocation(prog,"cam"),glGetUniformLocation(prog,"projection"),glGetUniformLocation(prog,"indoor"),glGetUniformLocation(prog,"shadow"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing"),glGetUniformLocation(prog,"albedoAtlas"),glGetUniformLocation(prog,"texturesOn"),glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"shadowMap"),glGetUniformLocation(prog,"shadowOn")};
+   locations[kind]={glGetUniformLocation(prog,"cam"),glGetUniformLocation(prog,"projection"),glGetUniformLocation(prog,"indoor"),glGetUniformLocation(prog,"shadow"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing"),glGetUniformLocation(prog,"albedoAtlas"),glGetUniformLocation(prog,"texturesOn"),glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"shadowMap"),glGetUniformLocation(prog,"shadowOn"),glGetUniformLocation(prog,"logoTex"),glGetUniformLocation(prog,"logoOn")};
   }
   // Depth-only program: the same vertex body with SHADOW_DEPTH, so
   // posed models cast posed shadows. A compile/link failure disables
@@ -244,6 +254,8 @@ void main() {
   }
   // Procedural albedo atlas, generated in code (no asset files). A failed
   // upload leaves hasAtlas false and every part renders flat, as before.
+  if(logoTex) { glDeleteTextures(1,&logoTex); logoTex=0; }
+  hasLogo=false; // context loss forgets GL names; the Java side re-uploads from cache in onSurfaceCreated.
   if(albedoAtlas) { glDeleteTextures(1,&albedoAtlas); albedoAtlas=0; }
   hasAtlas=false;
   {
@@ -289,6 +301,28 @@ void main() {
   draws=uploadBytes=0;
   return glGetError()==GL_NO_ERROR;
  }
+ // Kuru Kuru logo texture upload (additive JNI uploadLogoTexture):
+ // GL-thread-only, like initialize()/resize(); no arenaMutex (that
+ // guards session state, not GL state). Uploads opaque RGBA with
+ // mipmaps, CLAMP_TO_EDGE (the plaque samples the full 0..1 quad).
+ // Failure leaves hasLogo false and the plaque renders the fallback
+ // sign red. The caller validates the byte length (4*w*h).
+ bool uploadLogo(const unsigned char* rgba,int w,int h) {
+  if(logoTex) { glDeleteTextures(1,&logoTex); logoTex=0; }
+  hasLogo=false;
+  if(!rgba || w<1 || h<1 || w>1024 || h>1024 || (w&(w-1))!=0 || (h&(h-1))!=0) return false;
+  glGenTextures(1,&logoTex);
+  glBindTexture(GL_TEXTURE_2D,logoTex);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
+  glGenerateMipmap(GL_TEXTURE_2D);
+  hasLogo=glGetError()==GL_NO_ERROR;
+  if(!hasLogo) { glDeleteTextures(1,&logoTex); logoTex=0; }
+  return hasLogo;
+ }
  void uniforms(GLuint prog,bool shadow=false) {
   glUseProgram(prog); const auto& loc=locations[prog==eggs?1:0];
   glUniform4f(loc.cam,camera.panX,camera.panZ,camera.tiltY,camera.tiltZ);
@@ -300,6 +334,8 @@ void main() {
   if(loc.texturesOn>=0) glUniform1f(loc.texturesOn,hasAtlas?1.f:0.f);
   if(loc.shadowMatrix>=0) glUniformMatrix4fv(loc.shadowMatrix,1,GL_FALSE,shadowMatrix.m);
   if(loc.shadowMap>=0) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D,shadowReady?shadowTex:0); glUniform1i(loc.shadowMap,1); glActiveTexture(GL_TEXTURE0); }
+  if(loc.logoTex>=0) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,logoTex); glUniform1i(loc.logoTex,2); glActiveTexture(GL_TEXTURE0); }
+  if(loc.logoOn>=0) glUniform1f(loc.logoOn,hasLogo?1.f:0.f);
   if(loc.shadowOn>=0) glUniform1f(loc.shadowOn,shadowReady?1.f:0.f);
  }
  void dynamicDraw(std::size_t count,bool shadow=false) {

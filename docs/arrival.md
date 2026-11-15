@@ -1,6 +1,6 @@
 # Story before exploration
 
-New campaigns begin with three player-paced arrival beats outside the Market: arriving for lunch, observing the lunch rush, and finding Steam Lantern. Walking stays locked during these beats. Each requires at least 90 simulation ticks of reading time and a fresh confirmation; holding a button cannot advance multiple beats.
+New campaigns begin with three player-paced arrival beats outside the Market: arriving for lunch, observing the lunch rush, and finding Kuru Kuru. Walking stays locked during these beats. Each requires at least 90 simulation ticks of reading time and a fresh confirmation; holding a button cannot advance multiple beats.
 
 The player then walks into the Market and orders through the existing conversation. The four-ajitama order and chicken entrance lead into the real, winnable fight. A defeat leads to the protected Chef Geno scene (Tenka Manmen no Hasha · Ajitama Musō no Shinsen), then an explicit acknowledgement releases the player into Worcester exploration. Winning retains the existing victory path. Established characters and their dialogue are preserved.
 

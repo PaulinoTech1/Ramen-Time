@@ -458,7 +458,7 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
  }
  if(progress>.66f) { drawEggScatter((progress-.66f)/.34f); drawEggPiles((progress-.66f)/.34f); }
 }
-// Phase 9 ramen counter (fictional STEAM LANTERN RAMEN COUNTER): party at the counter, trays and fullness bars.
+// Phase 9 ramen counter (KURU KURU RAMEN COUNTER): party at the counter, trays and fullness bars.
 void drawCustomer() {
  // The single quest cat now uses persistent Phase 11 state; customer story owns its beats.
  const auto& n=session.story;
@@ -1668,6 +1668,22 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setUpscaleMode(JNIEnv*,jobject,jint mode) { std::lock_guard<std::mutex> lock(arenaMutex); if(mode==0) upscaler.setMode(ramen::upscale::Mode::Off); else if(mode==1) upscaler.setMode(ramen::upscale::Mode::GpuOnly); else if(mode==2) upscaler.setMode(ramen::upscale::Mode::GpuPlusModel); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_upscaleText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=upscaler.text(); } return env->NewStringUTF(text.c_str()); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setThermalState(JNIEnv*,jobject,jint status,jfloat headroom) { std::lock_guard<std::mutex> lock(arenaMutex); upscaler.setThermal(ramen::upscale::ThermalSample{status,headroom}); }
+// Kuru Kuru logo texture upload (additive JNI; the 132/139 frame contract
+// is untouched). GL-thread-only, like initialize()/resize(): NO arenaMutex,
+// because that mutex guards session state, not GL state, and the upload
+// must never land mid-frame. The Java side calls it from onSurfaceCreated
+// (and only there), after initialize(). Validates before touching GL: a
+// bad array leaves the previous logo state alone and the plaque keeps
+// rendering the fallback sign red.
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_uploadLogoTexture(JNIEnv* env,jobject,jbyteArray rgba,jint w,jint h) {
+ if(!rgba || w<1 || h<1 || w>1024 || h>1024) return false;
+ const jsize len=env->GetArrayLength(rgba);
+ if(len!=static_cast<jsize>(4)*w*h) return false;
+ std::vector<unsigned char> bytes(static_cast<std::size_t>(len));
+ env->GetByteArrayRegion(rgba,0,len,reinterpret_cast<jbyte*>(bytes.data()));
+ if(env->ExceptionCheck()) return false;
+ return gpu.uploadLogo(bytes.data(),w,h);
+}
 // Reduced-motion setting for the cinematic camera (M5): when set, the
 // camera never leaves the gameplay frame and no shake is applied.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setReducedMotion(JNIEnv* env,jobject,jboolean reduced) { (void)env; std::lock_guard<std::mutex> lock(arenaMutex); session.reducedMotion=reduced; }
@@ -2478,7 +2494,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_pressureChallengeText(JNIEnv* env,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::pressureChallengeText(session.challenge); return env->NewStringUTF(text.c_str());
 }
-// Cooking at the Steam Lantern counter (MAKE WORCESTER PLAYABLE Phase 1;
+// Cooking at the Kuru Kuru counter (MAKE WORCESTER PLAYABLE Phase 1;
 // UNVERIFIED on device: JNI methods exist, but no Java call site has run
 // on the Pixel yet; the C++ modal is host-verified). The modal opens from
 // the counter's Cook action, not from a Java button, so there is no

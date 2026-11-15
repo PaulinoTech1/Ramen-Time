@@ -15,7 +15,7 @@ Latest delivery status: final APK is built but NOT installed; ADB disconnected. 
 
 - Installed/launch-requested on Pixel, but locked screen blocks actual UI, walking, controllers, lifecycle, audio and performance validation. Host tests and compilation do not satisfy these device criteria.
 - Current Gradle build fails on cache permission/offline plugin resolution. SDK/NDK bootstrap succeeds. Existing Gradle pass records are historical; no checks bypassed.
-- Original exterior/interior blockout, not geographically verified architecture. Fictional STEAM LANTERN counter is inspired by Kuru Kuru; real-business branding/logos need permission review before public distribution. No copied map/building assets.
+- Original exterior/interior blockout, not geographically verified architecture. The KURU KURU RAMEN COUNTER uses the Kuru Kuru name and logo with the specific permission of the workers and the owner (see app/src/main/assets/logo/PROVENANCE.md); the menu, prices, and hours stay invented. No copied map/building assets.
 - Shared oblique camera, whole-party doorway transitions, simple AABB navigation. No camera orbit, independent room split or fully modeled chairs/ambient pedestrian simulation. New touch buttons and horizontal action bar need device readability acceptance.
 - RTOPEN2 migration and separate New Game slot host/code checks pass; actual Android save/lifecycle acceptance pending. New Game intentionally resets only market-campaign; legacy arena-checkpoint remains intact. A UI persistence failure is surfaced.
 - Guided intro always reaches four ajitama on one bowl; arbitrary multi-bowl order menu is not implemented. Dedicated per-bowl helper tests establish threshold logic only.

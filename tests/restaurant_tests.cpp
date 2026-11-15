@@ -64,15 +64,15 @@ int main() {
  }
  { // Combined tray cap (6 bowls total) is enforced across BOTH restaurants.
   ramen::Diner d; d.tickets=ramen::kMaxTickets;
-  // Fill with Miss Ramen bowls, then the Steam Lantern must refuse.
+  // Fill with Miss Ramen bowls, then the Kuru Kuru must refuse.
   for(int i=0;i<ramen::kTrayCapacity;i++) require(ramen::orderMiss(d,0)==MealResult::Ordered,"fill tray with Miss Ramen bowls");
   require(d.trayCount()+d.missTrayCount()==ramen::kTrayCapacity,"combined tray is full");
-  const int tickets=d.tickets; require(ramen::order(d,0)==MealResult::TrayFull && d.tickets==tickets && d.trayCount()+d.missTrayCount()==ramen::kTrayCapacity,"Steam Lantern refuses when the Miss Ramen tray is full");
-  // Reverse: fill with Steam Lantern bowls, then Miss Ramen must refuse.
+  const int tickets=d.tickets; require(ramen::order(d,0)==MealResult::TrayFull && d.tickets==tickets && d.trayCount()+d.missTrayCount()==ramen::kTrayCapacity,"Kuru Kuru refuses when the Miss Ramen tray is full");
+  // Reverse: fill with Kuru Kuru bowls, then Miss Ramen must refuse.
   ramen::Diner e; e.tickets=ramen::kMaxTickets;
-  for(int i=0;i<ramen::kTrayCapacity;i++) require(ramen::order(e,0)==MealResult::Ordered,"fill tray with Steam Lantern bowls");
+  for(int i=0;i<ramen::kTrayCapacity;i++) require(ramen::order(e,0)==MealResult::Ordered,"fill tray with Kuru Kuru bowls");
   require(e.trayCount()+e.missTrayCount()==ramen::kTrayCapacity,"combined tray is full");
-  const int tickets2=e.tickets; require(ramen::orderMiss(e,0)==MealResult::TrayFull && e.tickets==tickets2 && e.trayCount()+e.missTrayCount()==ramen::kTrayCapacity,"Miss Ramen refuses when the Steam Lantern tray is full");
+  const int tickets2=e.tickets; require(ramen::orderMiss(e,0)==MealResult::TrayFull && e.tickets==tickets2 && e.trayCount()+e.missTrayCount()==ramen::kTrayCapacity,"Miss Ramen refuses when the Kuru Kuru tray is full");
  }
  { // Eating: consumes one item, raises fullness, capped; refused when full (item kept) or nothing held.
   ramen::Diner d; d.tickets=ramen::kMaxTickets;

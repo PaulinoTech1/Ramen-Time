@@ -7,6 +7,7 @@ public final class HudTextChecks {
   check(HudText.title("RAMEN TIME | PHOENIX FLOWER - PHASE II HP 234\nbody").equals("Phoenix Flower"),"boss title excludes technical status");
   check(HudText.partyLine("P1 June | HP 35 | Eggs 14"),"party readout is recognized");
   check(!HudText.partyLine("Do not feed human ramen to cats."),"dialogue cannot become a party card");
+  check(HudText.readable("KURU KURU RAMEN COUNTER - prices in noodle tickets | Woostah, MA 01610 | 508-555-RAMN").equals("Kuru Kuru Ramen\nPay with noodle tickets."),"counter header reads as the Kuru Kuru shop name");
   check(HudText.readable("Do not feed human ramen to cats.").equals("Do not feed human ramen to cats."),"safety wording is preserved");
   check(HudText.readable("MENU: Ajitama 1t +8 | Shoyu Ramen 4t +35 |").equals("Menu\nAjitama — 1 ticket, +8 fullness\nShoyu Ramen — 4 tickets, +35 fullness"),"food prices and fullness are readable without changing values");
   check(HudText.readable("COUNTER COOK: Eat something.").contains("Eat something."),"authored cook dialogue is preserved");

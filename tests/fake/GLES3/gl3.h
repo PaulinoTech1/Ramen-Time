@@ -93,7 +93,8 @@ void glGetProgramInfoLog(GLuint, GLsizei, GLsizei *, GLchar *);
 // host-compiles against the fake headers for tests/upscale_gl_tests.cpp.
 // Same rule as above: declarations alone add no link requirements.
 inline constexpr GLenum GL_COMPILE_STATUS = 43, GL_RENDERBUFFER = 44,
-                        GL_DEPTH_COMPONENT24 = 45, GL_COLOR_ATTACHMENT0 = 46;
+                        GL_DEPTH_COMPONENT24 = 45, GL_COLOR_ATTACHMENT0 = 46,
+                        GL_TEXTURE2 = 47; // Kuru Kuru logo texture unit (gfx.h uniforms).
 GLuint glCreateShader(GLenum);
 void glShaderSource(GLuint, GLsizei, const GLchar *const *, const GLint *);
 void glCompileShader(GLuint);

@@ -1,7 +1,7 @@
 // NPC figures as detailed as the playable character.
 //
 // The roster NPCs, the Southbridge NPCs, the Market regular, and the
-// Steam Lantern cook were drawn by drawPerson in native.cpp: six flat
+// Kuru Kuru cook were drawn by drawPerson in native.cpp: six flat
 // box() calls (body, apron, head box, two eye dots, hair box), no
 // limbs, no facing, no identity beyond a tint. The playable character
 // (buildPlayerModel in models.h) is an articulated mesh model: tapered
@@ -108,7 +108,7 @@ inline const NpcLook& southbridgeNpcLook(SouthbridgeNpcId id) {
 inline NpcLook marketRegularLook() {
  return NpcLook{1.f,0.62f,0.42f, 0.92f,0.94f,0.98f, 0.35f,0.22f,0.12f, 1.00f,0.f, NpcHeadwear::Cap,NpcFront::Apron,NpcBack::Satchel};
 }
-// The Steam Lantern cook at (0, -3.3): warm gold (kChatBubbleStyles[0]),
+// The Kuru Kuru cook at (0, -3.3): warm gold (kChatBubbleStyles[0]),
 // white apron, tall chef hat, ladle.
 inline NpcLook marketCookLook() {
  return NpcLook{1.f,0.82f,0.29f, 0.95f,0.95f,0.95f, 0.80f,0.80f,0.80f, 1.02f,0.f, NpcHeadwear::ChefHat,NpcFront::Apron,NpcBack::Ladle};

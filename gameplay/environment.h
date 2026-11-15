@@ -58,6 +58,12 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
   } else {
    add(static_cast<float>(x),2.6f,-5.4f,1.5f,.3f,.12f,.55f,.12f,.1f); // sign
   }
+  if(x==0) { // Kuru Kuru logo plaque: center stall only, gated like the other sculpted cores; a failed gate omits the plaque and the sign stays flat red.
+   const auto logoPlaque=buildKuruKuruLogoPlaque();
+   if(showcaseValid(logoPlaque,kShowcaseLogoPlaqueBudget)) {
+    for(const auto& p:logoPlaque.parts) m.parts.push_back(p);
+   }
+  }
   const auto stallLantern=buildShowcaseStallLantern(static_cast<float>(x));
   if(showcaseValid(stallLantern,kShowcaseStallLanternBudget)) {
    for(const auto& p:stallLantern.parts) m.parts.push_back(p);

@@ -897,12 +897,31 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   return true;
  }
+ private byte[] logoRgba; // cached Kuru Kuru logo RGBA, decoded once; null until the first surface creation, or when the asset is missing/corrupt.
+ private native boolean uploadLogoTexture(byte[] rgba,int w,int h); // GL-thread-only; additive JNI, the 132/139 frame contract is untouched.
+ private void uploadLogo() { // GL thread only (called from onSurfaceCreated). Decode failure skips the upload and the sign stays flat red.
+  if(logoRgba==null) {
+   try(java.io.InputStream in=getAssets().open(LogoTexture.ASSET_PATH)) {
+    android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeStream(in);
+    if(bmp!=null) {
+     android.graphics.Bitmap scaled=android.graphics.Bitmap.createScaledBitmap(bmp,LogoTexture.SIZE,LogoTexture.SIZE,true);
+     int[] argb=new int[LogoTexture.SIZE*LogoTexture.SIZE];
+     scaled.getPixels(argb,0,LogoTexture.SIZE,0,0,LogoTexture.SIZE,LogoTexture.SIZE);
+     logoRgba=LogoTexture.packRgba(argb,LogoTexture.SIZE,LogoTexture.SIZE);
+     if(scaled!=bmp) scaled.recycle();
+     bmp.recycle();
+    }
+   } catch(Exception e) { android.util.Log.e("RamenGfx","Kuru Kuru logo decode failed: "+e); }
+  }
+  if(logoRgba!=null) uploadLogoTexture(logoRgba,LogoTexture.SIZE,LogoTexture.SIZE);
+ }
  @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
   setGraphicsMode(renderFallback?0:graphicsProbe?getIntent().getIntExtra("gfxMode",2):2);
   ready=initialize(); renderer=GLES30.glGetString(GLES30.GL_RENDERER); android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
   setReducedMotion(controllers.reducedMotion); // cinematic camera reduced motion (M5)
   setRenderQuality(renderQuality); applyUiScale(); // display settings (D8/D11)
   setUpscaleMode(upscaleMode); // Upscaler milestone 1: re-apply the mode after context recreation; the native mode also survives initialize().
+  uploadLogo(); // Kuru Kuru logo: re-upload after context recreation; initialize() reset the GL texture and the cached bytes make this cheap.
   if(resetRequested) {
    prepareFortuneRestore(); // data restoration only, rearmed unconditionally below before rendering
    profiling=false; profileCallbacks=0; configureProfile(false,true);

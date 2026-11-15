@@ -42,11 +42,11 @@ inline constexpr std::array<IngredientDef,29> kIngredients{{
  {"precision_tare_blueprint","Precision Tare Blueprint",IngredientCategory::Tare,1,"+5% charge speed","Technocopia pH of Happiness"},
  // Broth foundations (MAKE WORCESTER PLAYABLE Phase 1; Refinement Phase 2
  // spec). Indices 22-26, append-only. Chintan is the cook's lesson at the
- // Steam Lantern counter (the first bowl grants it); the other four are
+ // Kuru Kuru counter (the first bowl grants it); the other four are
  // level grants (Paitan 10, Tonkotsu 15, Chicken 20, Vegetable 25), so
  // every foundation has a reachable acquisition method and no broth is
  // locked behind a quest that does not exist yet.
- {"chintan_broth","Chintan Broth",IngredientCategory::Broth,2,"+10% egg speed","First bowl at the Steam Lantern counter"},
+ {"chintan_broth","Chintan Broth",IngredientCategory::Broth,2,"+10% egg speed","First bowl at the Kuru Kuru counter"},
  {"paitan_broth","Paitan Broth",IngredientCategory::Broth,2,"+5 max health","Level 10"},
  {"tonkotsu_broth","Tonkotsu Broth",IngredientCategory::Broth,2,"-5% boss damage","Level 15"},
  {"chicken_broth","Chicken Broth",IngredientCategory::Broth,2,"+5% charge speed","Level 20"},

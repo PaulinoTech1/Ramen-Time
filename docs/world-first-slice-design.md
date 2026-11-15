@@ -12,7 +12,7 @@ Acceptance criteria: `docs/world.md`, "Acceptance for the first slice".
 
 ## 1. What the slice adds
 
-Three Market regulars at the Steam Lantern, built on the existing roster
+Three Market regulars at Kuru Kuru, built on the existing roster
 NPC system (`gameplay/worcester_npcs.h`) and the NPC memory system
 (`gameplay/npc_memory.h`). No new quest engine, no new memory abstraction,
 no new JNI, no XP, no ingredients, no rewards of any kind. Established

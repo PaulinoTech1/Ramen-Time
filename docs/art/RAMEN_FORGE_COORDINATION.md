@@ -49,7 +49,7 @@ the same values; it is not a claim that any export was run.
 | Area | Reconciliation |
 |---|---|
 | Vertex layout (`mesh.h`) | Match. `MeshVertex` is 36 bytes: position, unit normal (0.99 to 1.01), shade in [0,1], UV in [0,1] within 0.0001. Triangle list, no index buffer. |
-| Model/material | Match. One flat base colour per part; `ModelPart{mesh, r, g, b, roughness, metalness, textureSlot}`; slot -1 is flat colour, slots 0-7 are atlas tiles, 8-15 spare. GPU packing is `LitVertex`, 15 floats / 60 bytes. |
+| Model/material | Match. One flat base colour per part; `ModelPart{mesh, r, g, b, roughness, metalness, textureSlot}`; slot -1 is flat colour, slots 0-7 are atlas tiles, 8-15 spare. Slot 16 is reserved for the Kuru Kuru logo texture (GL_TEXTURE2, engine-only, `kLogoTextureSlot`); Forge exports must never emit it. GPU packing is `LitVertex`, 15 floats / 60 bytes. |
 | Atlas | Match. One procedural 256x256 RGBA8 atlas, 4x4 tiles of 64 px, detail maps (luminance carries structure, part colour carries hue, except water/foliage). Forge's TypeScript atlas port is byte-identical (FNV-1a64 `7e6a6c2f7617efe2`, checked by the probe). |
 | Coordinates/transforms | Match. Right-handed, Y up, front +Z, base y=0, centred in x/z. Uniform scale, rotate about Y, translate. No face culling; winding still CCW-outward. Oblique camera per `camera.h`/`gfx.h`. |
 | Lighting | Match. Sun (0.35, 1.0, 0.65), 3-band toon (1 / 0.68 / 0.42), indoor/outdoor ambient, three lantern pools, rim, Blinn-Phong specular from roughness/metalness, 1024^2 shadow map with 2x2 PCF. |
