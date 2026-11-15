@@ -365,8 +365,13 @@ void drawFortune() {
   box(x,.1f+(1.f-throwProgress)*.9f,z,.15f,.025f,.035f,.95f,.76f,.36f);
  }
 }
-void drawEggPiles(float fill) {
- for(int i=0;i<ramen::Arena::kSupplyCount;i++) {
+// Egg guarantee (Arena + Boss Combat Milestone Phase 1): count is the
+// number of WORKING piles for the arena being drawn (8, or 12 in a wide
+// arena). Drawing a pile that cannot refill is the decoy that trapped
+// players; every drawn pile must refill. Callers pass the drawn arena's
+// wideArena-derived count; the default keeps the wide opening scenes whole.
+void drawEggPiles(float fill,int count=ramen::Arena::kSupplyCount) {
+ for(int i=0;i<count;i++) {
   float sx=ramen::Arena::supplyX(i),sz=ramen::Arena::supplyZ(i);
   if(i>=4) box(sx,.03f,sz,.85f,.035f,.8f,.55f,.45f,.22f);
   for(int egg=0;egg<6;egg++) if(float(egg)<fill*6) box(sx+(float(egg%3)-1)*.28f,.22f+float(egg/3)*.16f,sz+(egg/3==0?-.18f:.18f),.1f,.14f,.1f,.97f,.91f,.72f);
@@ -911,7 +916,11 @@ void drawRegionalFight() {
  const auto& rf=*session.regional;
  const auto& ra=rf.arena();
  drawEggScatter(1);
- drawEggPiles(1);
+ drawEggPiles(1,ra.wideArena?ramen::Arena::kSupplyCount:8); // Egg guarantee: draw only the piles that refill in this arena.
+ // Egg guarantee: the spawn pads refill too, so they are drawn (same
+ // per-player strips as the opening fight) instead of staying invisible.
+ constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
+ for(int i=0;i<12;++i) { const auto& c=colors[i]; box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f); }
  for(int i=0;i<12;++i) {
   const auto& p=ra.players[i]; if(!p.present) continue;
   drawPlayer(i,p,ra.ticks,true,rf.bossState()==(int)ramen::BossState::Defeated); // regional boss fight: health bar shows; victory reads Happy

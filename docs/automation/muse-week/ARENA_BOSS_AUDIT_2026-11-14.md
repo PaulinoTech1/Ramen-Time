@@ -150,3 +150,8 @@ Passive = stationary thrower; restock = throw + pad refills; TTK = time to kill 
 - Probe source: `~/workspace/arena_audit_probe.cpp` (scratch; the permanent regression tests in Phase 1 will be a clean-room suite in the repo, not this probe).
 - Full log: `~/workspace/arena-audit-probe.log` (174 runs).
 - Reproduce: `g++ -std=c++20 -O2 -I. -o ~/workspace/arena_audit_probe ~/workspace/arena_audit_probe.cpp` from the repo root, then `~/workspace/arena_audit_probe [boss|opening|disc]`.
+
+## 9. Addendum: post-Phase-1 re-baseline (2026-11-14 night)
+
+Phase 1 (egg guarantee) changed the lethality baselines, because session spawn sits inside the radii of supply piles 1-2: a spawn-standing party now refills incidentally. The Phase 0 numbers above measured "naive + egg-starved," which no longer exists. Post-fix probe log: `~/workspace/arena-audit-probe-after-p1.log`. Flips vs Phase 0: solo passive now WINS against Kettle, Census, Glassbeak, and Tonkotsu; 4p passive now WINS against Blizzard, Brine, Census, Glassbeak, Kettle, Lattice, Orchard, Rail, and Tonkotsu; solo restock now wins Glassbeak and Tonkotsu. Broker and Truffle 4p passive still lose at the identical ticks (252.0 s / 301.2 s) with more damage dealt. The Phase 3 targets in section 6 stand, but are measured against the POST-FIX baselines, and the too-easy queue grows from (Census, Broker, Truffle) to include Kettle, Glassbeak, Tonkotsu (solo passive losses) and Blizzard, Brine, Lattice, Orchard, Rail (4p passive losses). The Phase 1 DECISIONS.md entry carries the full before/after. This addendum corrects nothing in sections 1-8; it records that the ground moved under the lethality table when the trap was fixed, as it should have.
+

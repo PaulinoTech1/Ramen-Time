@@ -178,7 +178,20 @@ struct Arena {
    p.throwCooldown=std::max(0.f,p.throwCooldown-kStep);
    if(p.refillTicks>0) --p.refillTicks;
    const float dx=p.x-pad(i),dz=p.z-padZ(i);
-   if((!combat || (in.collect && !in.cancel)) && (combat?nearSupply(p.x,p.z):dx*dx+dz*dz<1.f) && (combat?p.refillTicks==0:p.pickupCooldown<=0) && p.inventory<(combat?24:8)) {
+   // Egg guarantee (Arena + Boss Combat Milestone Phase 1): in regional
+   // fights the drawn supply piles refill too, not just the invisible
+   // spawn pad. The working set is the piles nearSupply() sees (8, or 12
+   // in a wide arena) plus the player's own pad; the renderer draws
+   // exactly the working piles, so drawn supply == working supply in
+   // every arena. The combat branch is untouched (piles + collect only),
+   // and the regional grant stays +1/s with cap 8, so pacing is unchanged.
+   const bool nearSource=combat?nearSupply(p.x,p.z):(nearSupply(p.x,p.z)||dx*dx+dz*dz<1.f);
+   // Under Limitless Ajitama (domainActive) throws are limitless and the
+   // inventory stays untouched (domain_wiring pin); the Domain itself is
+   // the egg guarantee for that fight, so pickups are suppressed rather
+   // than also granting eggs. domainActive is never set on the combat
+   // arena, so the combat branch is unaffected.
+   if(!domainActive && (!combat || (in.collect && !in.cancel)) && nearSource && (combat?p.refillTicks==0:p.pickupCooldown<=0) && p.inventory<(combat?24:8)) {
     const int beforePickup=p.inventory; p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.lastPickupDelta=p.inventory-beforePickup; p.lastPickupTick=ticks; p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
     if(build[i].healOnPickup>0) p.health=std::min(build[i].maxHealth,p.health+build[i].healOnPickup);
    }
