@@ -6,6 +6,7 @@
 #include "gameplay/arena.h"
 #include "gameplay/boss_registry.h"
 #include "gameplay/display_scaling.h"
+#include "gameplay/telemetry.h" // Passive telemetry recorder (validation P4): ring + record schema, no sampling of its own.
 #include <array>
 #include <map>
 #include <mutex>
@@ -82,6 +83,21 @@ GLint tint{};
 ramen::GpuScene gpu;
 ramen::GpuClock gpuClock;
 ramen::FrameStats frameStats;
+ramen::TelemetryRing telemetryRing; // Passive telemetry (P4): off by default, guarded by arenaMutex like profiler.
+// FrameStats window sink: stamps the live Profiler scenario and pushes
+// the completed window into the ring. Runs inside frame(), under
+// arenaMutex, once per 120 rendered frames.
+void telemetryFrameSink(const ramen::FrameWindowSummary& summary,void* context) {
+ auto* ring=static_cast<ramen::TelemetryRing*>(context);
+ if(ring!=nullptr) ring->push(ramen::makeFrameWindowRecord(summary,profiler.scenario));
+}
+// Re-arm the FrameStats sink after any frameStats={} reset. Callers
+// hold arenaMutex, except initialize() which runs on the GL thread
+// before any frame. The sink is live only while telemetry is enabled.
+void refreshFrameStatsSink() {
+ frameStats.sink=telemetryRing.isEnabled()?&telemetryFrameSink:nullptr;
+ frameStats.sinkContext=&telemetryRing;
+}
 int graphicsMode=0;
 ramen::VertexStream vertexStream;
 ramen::GpuBoxes gpuBoxes;
@@ -861,7 +877,7 @@ void drawRain() {
  if(!gpu.initialize(shader)) return false;
  ramen::npcMeshCacheInvalidate(); // EGL context (re)created: the CPU-side NPC mesh cache restarts empty, matching the reset GPU state.
  if(graphicsMode>=2 && !gpuBoxes.initialize(shader,&vertexStream)) return false;
- gpuClock.initialize(); frameStats={};
+ gpuClock.initialize(); frameStats={}; refreshFrameStatsSink(); // P4: initialize() resets FrameStats; re-arm the telemetry sink.
  __android_log_print(ANDROID_LOG_INFO,"RamenGfx","GL_EXT_disjoint_timer_query=%d; nonblocking ring=8 stride=4",gpuClock.supported?1:0);
  // The present blit (render scaling): a fullscreen triangle sampling
  // the offscreen framebuffer. A failure here is not fatal: the frame
@@ -1367,7 +1383,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // queue via voiceEvent(). No JNI frame-contract change.
  session.voice.announce(ramen::speakableText(session,static_cast<unsigned>(presence)&ramen::kPresenceMask));
  const auto renderStart=profiler.start();
- const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; ramen::npcMeshCacheBeginFrame(); if(profiler.enabled) gpuClock.begin();
+ const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; ramen::npcMeshCacheBeginFrame(); if(profiler.enabled || telemetryRing.isEnabled()) gpuClock.begin();
  if(graphicsMode>0) vertexStream.begin();
  currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
  marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active; // the tutorial frames the hall like the fight scene
@@ -1577,10 +1593,10 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   const auto error=glGetError();
   __android_log_print(error==GL_NO_ERROR?ANDROID_LOG_INFO:ANDROID_LOG_ERROR,"RamenGfx","scene_draws=%zu dynamic_upload_bytes=%zu target=%dx%d gl_error=%u stream_orphans=%u stream_drains=%u timer_supported=%d disjoints=%u query_skips=%u",gpu.draws,gpu.uploadBytes,target.w,target.h,error,vertexStream.orphans,vertexStream.wraps,gpuClock.supported?1:0,gpuClock.disjoints,gpuClock.skips);
  } }
- if(profiler.enabled) gpuClock.end();
+ if(profiler.enabled || telemetryRing.isEnabled()) gpuClock.end();
  if(graphicsMode>0) vertexStream.end();
  profiler.finish(ramen::ProfileMetric::CpuRendering,renderStart);
- if(profiler.enabled) frameStats.record(ramen::gfxNow()-renderWallStart,gpuClock.completed.data(),gpuClock.completedCount,graphicsMode,graphicsProbeScene,target.w,target.h);
+ if(profiler.enabled || telemetryRing.isEnabled()) frameStats.record(ramen::gfxNow()-renderWallStart,gpuClock.completed.data(),gpuClock.completedCount,graphicsMode,graphicsProbeScene,target.w,target.h);
  std::array<float,ramen::kFrameSnapshotSize> snapshot{};
  // Regional fights (D3): the snapshot carries the regional arena's
  // players and the regional boss, not the idle opening arena. The
@@ -1907,7 +1923,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 }
 // Phase 14 diagnostics are never serialized with gameplay or used for game rules.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_configureProfile(JNIEnv*,jobject,jboolean enabled,jboolean reset) {
- std::lock_guard<std::mutex> lock(arenaMutex); profiler.enabled=enabled; if(reset) {profiler.reset();frameStats={};++gpuClock.epoch;gpuClock.completedCount=0;}
+ std::lock_guard<std::mutex> lock(arenaMutex); profiler.enabled=enabled; if(reset) {profiler.reset();frameStats={};refreshFrameStatsSink();++gpuClock.epoch;gpuClock.completedCount=0;}
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_recordProfileFrame(JNIEnv*,jobject,jlong interval,jlong memory) {
  std::lock_guard<std::mutex> lock(arenaMutex);
@@ -1919,6 +1935,17 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_profileJson(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=profiler.json(); } return env->NewStringUTF(text.c_str());
+}
+// Passive telemetry (P4): additive JNI, no frame-contract change.
+// configureTelemetry flips the ring flag and re-arms the FrameStats
+// sink; telemetryDrain returns the drained records as newline
+// delimited JSON (empty string when nothing was recorded). Both run
+// under arenaMutex, like the profiler JNI above.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_configureTelemetry(JNIEnv*,jobject,jboolean enabled) {
+ std::lock_guard<std::mutex> lock(arenaMutex); telemetryRing.setEnabled(enabled!=0); refreshFrameStatsSink();
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_telemetryDrain(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::telemetryDrainJson(telemetryRing); } return env->NewStringUTF(text.c_str());
 }
 // Phase16: independent modular narrative record; all older record schemas remain intact.
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openWinter(JNIEnv*,jobject,jint presence) {

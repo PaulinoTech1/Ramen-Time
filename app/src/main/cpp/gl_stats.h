@@ -5,6 +5,7 @@
 #include <array>
 #include <chrono>
 #include <sstream>
+#include "gameplay/telemetry.h"
 namespace ramen {
 enum DrawGroup {Boxes,Models,Shadows,Eggs,Rain,Guides,StaticWorld,Present};
 struct GlStats {
@@ -96,6 +97,14 @@ struct FrameStats {
   GlStats sum{};
   double gpuSum{};
   unsigned gpuCount{};
+  // Passive-telemetry sink (validation P4): when set, each completed
+  // 120-sample window summary is handed to the sink after the logcat
+  // lines below are written. Null by default: zero overhead (one null
+  // check per completed window). Set/cleared only by native.cpp under
+  // arenaMutex (see refreshFrameStatsSink); frameStats={} resets clear
+  // it, and native.cpp re-arms it after every reset.
+  void (*sink)(const FrameWindowSummary&, void*) = nullptr;
+  void* sinkContext = nullptr;
   void record(double ms,const double* gpu,unsigned gpuReady,int mode,int scene,int w,int h) {
     cpu[count++] = ms;
     sum.draws += glStats.draws;
@@ -116,6 +125,21 @@ struct FrameStats {
     for (auto value : cpu)
       total += value;
     std::sort(cpu.begin(), cpu.end());
+    FrameWindowSummary summary;
+    summary.cpuMeanMs = total / 120;
+    summary.cpuP95Ms = cpu[113];
+    summary.cpuP99Ms = cpu[118];
+    summary.cpuMaxMs = cpu[119];
+    summary.gpuSpanMeanMs = gpuCount ? gpuSum / gpuCount : -1;
+    summary.gpuSamples = gpuCount;
+    summary.drawsMean = sum.draws / 120.;
+    summary.uploadsMean = sum.uploads / 120.;
+    summary.uploadBytesMean = sum.uploadBytes / 120.;
+    summary.mode = mode;
+    summary.scene = scene;
+    summary.width = w;
+    summary.height = h;
+    summary.samples = 120;
     __android_log_print(
         ANDROID_LOG_INFO, "RamenFrame",
         "{\"mode\":%d,\"scene\":%d,\"samples\":120,\"cpu_mean_ms\":%.6f,\"cpu_p95_ms\":%.6f,\"cpu_"
@@ -137,6 +161,8 @@ struct FrameStats {
     }
     raw << "]}";
     __android_log_write(ANDROID_LOG_INFO, "RamenTimes", raw.str().c_str());
+    if (sink)
+      sink(summary, sinkContext);
     count = 0;
     sum = {};
     gpuSum = 0;

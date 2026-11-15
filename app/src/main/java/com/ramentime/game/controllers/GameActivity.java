@@ -73,6 +73,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(surface!=null && appliedCap!=cap) { appliedCap=cap; surface.queueEvent(()->setGraphicsBudget(cap)); }
   if(surface!=null) surface.queueEvent(()->setThermalState(status,headroom)); // Upscaler milestone 1: forward the existing thermal sample to the upscaler.
   android.util.Log.i("RamenThermal","status="+status+" headroom="+headroom+" fpsCap="+renderBudget.fps()+" heightCap="+cap);
+  if(telemetryEnabled && telemetryStore!=null) { try { telemetryStore.append(TelemetryRecords.thermal(++telemetryThermalSeq,status,headroom,renderBudget.fps(),cap,System.currentTimeMillis())+"\n"); } catch(RuntimeException ignored) {} }
  }
  private native void setGraphicsBudget(int height);
  private native void setGraphicsProbeScene(int scene);
@@ -101,7 +102,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private final boolean[] exploreAxisHeld=new boolean[12]; // per-player left-trigger edge state for axis-only Explore (Stage C)
  private int mapHatDir=0; // last hat-X direction while the map is open (edge-triggered cycling, Stage C)
  private volatile boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E) and the live-fight HUD cap in showHud (volatile: written on the GL thread, read on the UI thread)
- private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice
+ private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice, 5 Passive telemetry
  private int controllersSelection=0; // Controller Options panel row (D7): one per reclaimable reserved-disconnected slot, plus the final Open-controller-lobby row
  private int uiScale=1, renderQuality=1; // Display settings (0 Small/Performance, 1 Normal/Balanced, 2 Large/Automatic); persisted in the "display" prefs
  private volatile boolean focused=true,paused=false;
@@ -284,6 +285,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void recordProfileFrame(long interval,long memory);
  private native String profileText();
  private native String profileJson();
+ private native void configureTelemetry(boolean enabled); // Passive telemetry (P4): additive JNI, no frame-contract change.
+ private native String telemetryDrain();
  private String profileLabel(String label) { return profiling?label+profileText():label; }
  private volatile boolean exploreRequested,exploreRefused,inWorld;
  private native boolean beginExploration(int players);
@@ -353,6 +356,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private double accumulator;
  private int frames;
  private final FrameTiming frameTiming=new FrameTiming();
+ private boolean telemetryEnabled=false; private TelemetryStore telemetryStore; private long telemetryTimingSeq,telemetryThermalSeq; // P4: opt-in, off by default; record sequences are per-kind.
  private volatile boolean hudDirty=true;
  private String renderer="",lastCounterContent="",lastWorldContent="";
  private native boolean initialize();
@@ -526,7 +530,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(intensity!=null && intensity.length==Assignments.LIMIT) System.arraycopy(intensity,0,controllers.feedback.intensity,0,Assignments.LIMIT);
   }
   surface=new GLSurfaceView(this); surface.setEGLContextClientVersion(3); surface.setRenderer(this); surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
-  loadDisplaySettings();
+  loadDisplaySettings(); initTelemetry();
   hud=new GameHudView(this);
   hud.pauseAction(this::togglePause);
   hud.menuAction(this::menuTouch);
@@ -754,7 +758,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(direction==0) return;
   restartArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
-  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+5)%5;
+  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+6)%6;
   else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=(controllersSelection+direction+rows)%rows; }
   else hudScroll.smoothScrollBy(0,Math.round(direction*64*getResources().getDisplayMetrics().density));
   refreshPauseHud();
@@ -826,6 +830,40 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   renderQuality=Math.max(0,Math.min(2,p.getInt("renderQuality",1)));
  }
  private void saveDisplaySettings() { getSharedPreferences("display",MODE_PRIVATE).edit().putInt("uiScale",uiScale).putInt("renderQuality",renderQuality).apply(); }
+ // Passive telemetry (P4): opt-in, off by default, app-specific
+ // storage only, nothing leaves the device. The opt-in persists in
+ // its own prefs file; a New Game wipe never touches it.
+ private void initTelemetry() {
+  try {
+   telemetryEnabled=getSharedPreferences(TelemetryPolicy.PREFS,MODE_PRIVATE).getBoolean(TelemetryPolicy.KEY_ENABLED,TelemetryPolicy.DEFAULT_ENABLED);
+   telemetryStore=new TelemetryStore(new java.io.File(getFilesDir(),TelemetryPolicy.DIR_NAME),TelemetryPolicy.MAX_FILES,TelemetryPolicy.MAX_BYTES_PER_FILE);
+  } catch(RuntimeException error) { telemetryEnabled=false; telemetryStore=null; }
+  if(telemetryEnabled) { configureTelemetry(true); telemetrySessionHeader(); }
+ }
+ @SuppressWarnings("deprecation") // getPackageInfo(String,int) works on all API levels; the flags overload needs API 33.
+ private void telemetrySessionHeader() {
+  if(telemetryStore==null) return;
+  String versionName="unknown"; int versionCode=0;
+  try { android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0); versionName=info.versionName; versionCode=info.versionCode; } catch(Exception ignored) {}
+  String abi=android.os.Build.SUPPORTED_ABIS.length>0?android.os.Build.SUPPORTED_ABIS[0]:"unknown";
+  telemetryStore.append(TelemetryRecords.sessionHeader(getPackageName(),versionName,versionCode,android.os.Build.MODEL,android.os.Build.VERSION.SDK_INT,abi,System.currentTimeMillis())+"\n");
+ }
+ private void toggleTelemetry() {
+  telemetryEnabled=!telemetryEnabled;
+  getSharedPreferences(TelemetryPolicy.PREFS,MODE_PRIVATE).edit().putBoolean(TelemetryPolicy.KEY_ENABLED,telemetryEnabled).apply();
+  if(telemetryEnabled) { configureTelemetry(true); telemetrySessionHeader(); }
+  else { telemetryDrainToStore(); configureTelemetry(false); }
+  hudDirty=true;
+ }
+ private void telemetryDrainToStore() {
+  if(telemetryStore==null) return;
+  try { String batch=telemetryDrain(); if(batch!=null && !batch.isEmpty()) telemetryStore.append(batch); } catch(RuntimeException ignored) {}
+ }
+ private void telemetryWindow(int bossState,int players) {
+  if(!telemetryEnabled || telemetryStore==null) return;
+  telemetryDrainToStore();
+  try { telemetryStore.append(TelemetryRecords.timingWindow(++telemetryTimingSeq,600,frameTiming.intervalPercentile(.5),frameTiming.intervalPercentile(.95),frameTiming.intervalPercentile(.99),frameTiming.intervalPercentile(1),frameTiming.submissionPercentile(.5),frameTiming.submissionPercentile(.95),frameTiming.submissionPercentile(.99),bossState,players,System.currentTimeMillis())+"\n"); } catch(RuntimeException ignored) {}
+ }
  private float uiScaleTextSize() { return uiScale==0?14f:uiScale==2?20f:16f; }
  private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) hud.setTextSize(uiScaleTextSize()); }); }
  private void cycleUiScale() { uiScale=(uiScale+1)%3; saveDisplaySettings(); applyUiScale(); hudDirty=true; }
@@ -837,7 +875,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   s.append(settingsSelection==2?">> ":"   ").append("Reduced motion: ").append(controllers.reducedMotion?"ON":"OFF").append('\n');
   s.append(settingsSelection==3?">> ":"   ").append("Cast Gameplay: System screen mirroring\n");
   s.append(settingsSelection==4?">> ":"   ").append("Reading voice: ").append(voice!=null&&voice.enabled()?"ON":"OFF").append('\n');
+  s.append(settingsSelection==5?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
   if(settingsSelection==3) s.append("   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
+  if(settingsSelection==5) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
   return s.toString();
  }
  // Window height (Operation Big Screen D1): the HUD is half the
@@ -900,7 +940,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) {
      if(reclaimArmed && slotBefore<0 && pausePanel==4) { /* this press answered the armed reclaim in controllers.key(e): consume it, no menu action */ }
      else if(pausePanel==0) activatePauseEntry();
-     else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); }
+     else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5) toggleTelemetry(); }
      else if(pausePanel==4) activateControllerPanel();
      else { pausePanel=0; controllers.reclaim=-1; }
     } else if(key==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(pausePanel!=0) { pausePanel=0; controllers.reclaim=-1; } } // D7: leaving a panel disarms the pause-menu reclaim
@@ -1209,7 +1249,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(profileCallbacks==0) android.util.Log.i("RamenProfile",profileJson());
   }
   if(!focused || paused) frameTiming.reset();
-  else if(interval>0 && frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); frameTiming.reset(); }
+  else if(interval>0 && frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); telemetryWindow((int)snapshot[122],Integer.bitCount(mask)); frameTiming.reset(); }
   // Haptic event loop (controller Stage F): all 12 players; HapticRouter owns the cluck mask + priority chain.
   for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); if(HapticRouter.maskedImpact((int)snapshot[p*10+4])) mainHandler.postDelayed(()->{ if(focused&&!paused) controllers.feedback.play(player,Feedback.Event.EggImpact); },150); }
   int damaged=0; for(int p=0;p<12;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
@@ -1449,7 +1489,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   super.finish();
  }
  @Override protected void onResume() { super.onResume(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); surface.queueEvent(()->{ last=0; accumulator=0; }); surface.onResume(); } }
- @Override protected void onPause() { framePump=false; Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); boolean saved=persistFight(); android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); } super.onPause(); }
+ @Override protected void onPause() { framePump=false; if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); boolean saved=persistFight(); android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.
