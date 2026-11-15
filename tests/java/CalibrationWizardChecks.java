@@ -73,6 +73,16 @@ public final class CalibrationWizardChecks {
   cx.feedAxes(sample(0,0,0,0,0,0,0,0)); cx.next();
   cx.cancel();
   check(cx.result()==null && !cx.next() && !cx.feedKey(1));
+  MappingProfile inverted=new MappingProfile(DEFAULTS);
+  inverted.invert[0]=true; inverted.invert[3]=true;
+  CalibrationWizard inv=new CalibrationWizard(inverted);
+  inv.feedAxes(sample(0,0,0,0,0,0,0,0)); inv.next();
+  inv.feedAxes(sample(0,0,0,0,0,0,0,0)); inv.next();
+  inv.feedAxes(sample(0,0,0,0,0,0,0,0)); inv.next();
+  for(int i=0;i<MappingProfile.ACTIONS.length;i++) inv.skipButton();
+  inv.next(); inv.next();
+  check(inv.result()!=null && inv.result().invert[0] && !inv.result().invert[1] && !inv.result().invert[2] && inv.result().invert[3]);
+  check(inverted.invert[0] && inverted.invert[3]);
   System.out.println(checks+" calibration wizard checks passed");
  }
 }

@@ -11,6 +11,7 @@
   <activity android:name=".MainActivity" android:exported="false"/>
  <activity android:name="com.ramentime.game.controllers.TriggerActivity" android:exported="false"/>
  <activity android:name="com.ramentime.game.controllers.GameActivity" android:screenOrientation="landscape" android:exported="false"/>
+ <activity android:name="com.ramentime.game.controllers.CalibrationActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="false"/>
  <service android:name="com.ramentime.game.controllers.wireless.RamenPartyService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
  </application>
 </manifest>

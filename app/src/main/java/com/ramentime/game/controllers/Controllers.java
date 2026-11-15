@@ -44,6 +44,11 @@ public final class Controllers implements InputManager.InputDeviceListener {
  }
  public int keyCodeFor(int deviceId,String action) { return profileForDevice(deviceId).binding(action); }
  public MappingProfile globalProfile() { return profiles.global(); }
+ /** Re-read mapping profiles from prefs. The lobby calls this on resume
+  * so a calibration saved by CalibrationActivity takes effect without
+  * an app restart; the binding flow persists immediately, so a reload
+  * never discards unsaved state. Assignments and settings untouched. */
+ public void reloadProfiles() { profiles.loadFrom(prefs.getAll()); }
  /** Drain boss-deferred joins (called on the main thread when the fight
   * ends). Each queued device is re-checked (B-M3 + current fight state)
   * and must still be connected; a device whose fight restarted is

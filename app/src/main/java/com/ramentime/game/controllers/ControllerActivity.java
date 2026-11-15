@@ -97,6 +97,7 @@ public final class ControllerActivity extends Activity {
    String[] actions=MappingProfile.ACTIONS.clone();
    new AlertDialog.Builder(this).setItems(actions,(d,w)->{ controllers.binding=actions[w]; controllers.notice="Press desired controller button for "+actions[w]; schedule(); }).show();
   });
+  button("CALIBRATE CONTROLLER",()->startActivity(new Intent(this,CalibrationActivity.class)));
   button("STOP ALL FEEDBACK",()->controllers.feedback.stopAll());
   root=menu;
   try { System.loadLibrary("ramentime"); nativeReady=true; } catch(UnsatisfiedLinkError e) { nativeReady=false; }
@@ -411,7 +412,7 @@ public final class ControllerActivity extends Activity {
   ArrayList<String> ambiguous=data.getStringArrayListExtra("ambiguous"); if(ambiguous!=null) controllers.ambiguous.addAll(ambiguous); controllers.clearInput();
   loadRoster(); refreshCharacterSelect();
  }
- @Override protected void onResume() { super.onResume(); controllers.start(); }
+ @Override protected void onResume() { super.onResume(); controllers.reloadProfiles(); controllers.start(); }
  @Override protected void onPause() { controllers.close(); handler.removeCallbacks(render); pending=false; super.onPause(); }
  @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); super.onDestroy(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if(!focus && controllers!=null) { controllers.feedback.stopAll(); controllers.clearInput(); } }
