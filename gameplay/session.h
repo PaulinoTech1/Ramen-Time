@@ -401,10 +401,16 @@ struct Session {
   if(!progress.openingVictory) {
    if(progress.defeats==0) return o; // None: the opening guides the player
    o.phase=ObjectivePhase::Recovery;
-   // The recovery line's destination is the Market once the party has
-   // leveled (retry the chicken) and the Canal before that (beat the
-   // Warden to level up); every recovery sub-case points at one of them.
-   o.area=(maxPlayerLevel()>=2)?AreaId::Market:AreaId::Canal;
+   // Boss 2026-11-15: after losing the first boss, the next step is
+   // world building, not another boss fight. Geno's errand sends the
+   // party to Miss Ramen on Southbridge Street to fetch bowls, by the
+   // unguarded west route (Market -> Portland Street -> Southbridge
+   // Street). The errand is done when the Miss Ramen interior sequence
+   // is complete (RTMISSIN, monotonic, already persisted); the
+   // destination then returns to the Market for the rematch. No new
+   // state: the derivation reads only durable records, so a
+   // save/reload reproduces the identical objective.
+   o.area=missInterior.sequenceComplete?AreaId::Market:AreaId::SouthbridgeStreet;
    return o;
   }
   // The campaign order is fixed: seals in registry order, then the final
@@ -442,22 +448,26 @@ struct Session {
   const auto o=objectiveState();
   if(o.phase==ObjectivePhase::None) return "";
   if(o.phase==ObjectivePhase::Recovery) {
-   // Level 2 costs 100 XP. Cooking and Mabel pay 25 each, so they cannot
-   // finish the level. The Kettle Warden's first victory pays 100.
-   if(maxPlayerLevel()>=2)return "Next: Strengthen your bowl and equipment. Retry the chicken at the Market when ready.";
-   const bool canal=world.visits[static_cast<int>(AreaId::Canal)]>0;
-   const bool warden=bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated;
-   if(!canal) {
-    if(world.exploring && world.area!=AreaId::Market)return "Next: Head east to the Market, then take its east gate to the Canal District.";
-    return "Next: Take the east gate to the Canal District.";
+   // Geno's errand (Boss 2026-11-15): fetch bowls from Miss Ramen, the
+   // other ramen shop with a door the party can walk through. The tour
+   // ends with ordering the house bowl, and the tray carries bowls back
+   // to the Market, so the interior sequence completing is the errand
+   // completing. The west route is unguarded at every hop, so the
+   // errand never funnels the party into a boss fight; from the
+   // guarded east pockets the Collect retreat is the way back, and
+   // the Technocopia exit leads to Portland Street.
+   if(missInterior.sequenceComplete) {
+    if(world.area==AreaId::Market) return "Next: Strengthen your bowl and equipment. Retry the chicken at the Market when ready.";
+    if(world.inTechnocopia()) return "Next: The errand is done. Exit to Portland Street and return to the Market, then retry the chicken when ready.";
+    return "Next: The errand is done. Press Collect to return to the Market, then retry the chicken when ready.";
    }
-   // C2: the Warden name shows only once discovered; the guardian
-   // wording keeps the direction without the spoiler.
-   const bool wardenKnown=bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered;
-   if(!warden)return world.area==AreaId::Canal
-    ?(wardenKnown?"Next: The pressure house is on the east side of the Canal. Beat the Kettle Warden. That victory levels you up.":"Next: The pressure house is on the east side of the Canal. Beat the guardian of the pressure house. That victory levels you up.")
-    :(wardenKnown?"Next: Return to the Canal District. The pressure house is on the east side. Beat the Kettle Warden to level up.":"Next: Return to the Canal District. The pressure house is on the east side. Beat the guardian of the pressure house to level up.");
-   return "Next: You still need a level. Take another fight in the Canal District, then return to the Market.";
+   if(world.area==AreaId::SouthbridgeStreet) return "Next: Miss Ramen is the lunch car diner on the west side. Press Confirm to examine it, step inside, and order a bowl to carry back.";
+   if(world.area==AreaId::Market || world.area==AreaId::PortlandStreet || world.area==AreaId::QuinsigamondLake) {
+    const auto dir=firstGateDirection(AreaId::SouthbridgeStreet);
+    return "Next: Geno's errand: fetch bowls from Miss Ramen on Southbridge Street. "+dir+".";
+   }
+   if(world.inTechnocopia()) return "Next: Geno's errand: fetch bowls from Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate.";
+   return "Next: Geno's errand: fetch bowls from Miss Ramen on Southbridge Street. Press Collect to return to the Market, then take the west gate to Portland Street and the south gate.";
   }
   if(o.phase==ObjectivePhase::NextSeal) {
    const auto* bdef=bossDef(o.seal);
@@ -2401,7 +2411,7 @@ struct Session {
   {
    const auto& geno=npcDef(NpcId::Geno);
    ambientText+=std::string("\n")+geno.name+" ("+geno.title+"):\n";
-   ambientText+="That chicken can wait. Take the east gate to the Canal District. The pressure house is on the east side. Beat the Kettle Warden, level up, and return for sovereignty over the Sacred Ajitama.";
+   ambientText+="That chicken can wait. Take the west gate to Portland Street, then the south gate to Southbridge Street.\nMiss Ramen, the old lunch car diner, still serves its house bowl, the #812. Bring bowls back for the party, eat well, and return for sovereignty over the Sacred Ajitama.";
    progress.genoGreeted=false; progress.changed();
    genoScene.begin();
   }
@@ -3621,10 +3631,13 @@ struct Session {
     for(int i=0;i<12;i++) arena.cancelActions(i);
     // The opening defeat sends the player outside (Pixel feedback): no
     // immediate retry at the counter. Chef Geno greets them outside the
-    // Market and tells them to level up at the other ramen shops. The
-    // retry stays available later, from the Market counter. The greeting
-    // covers unfinished opening fights, retries and older imported saves.
-    // Geno repeats the guidance on each loss until the chicken is beaten.
+    // Market with an errand at another ramen shop (Boss 2026-11-15):
+    // fetch bowls from Miss Ramen on Southbridge Street, by the
+    // unguarded west route, and bring them back for the party. The
+    // retry stays available later, from the Market counter. The
+    // greeting covers unfinished opening fights, retries and older
+    // imported saves. Geno repeats the guidance on each loss until
+    // the chicken is beaten.
     if(!progress.openingVictory) {
      meal.counterOpen=false; story.close(); cat.close(); customer.close();
      world.enter(presence);

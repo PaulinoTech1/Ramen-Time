@@ -142,13 +142,16 @@ int main() {
   s.step(idle(),1);
   require(s.explorationGuideText(1).find("AT GATE - Defeat the Kettle Warden to travel to ")!=std::string::npos,"a discovered guard prompts by name");
  }
- // --- C2: the objective gates the Recovery, NextSeal, and SusanoGate names. ---
+ // --- C2: the objective gates the NextSeal and SusanoGate names; the
+ // Recovery objective names no boss at all (Boss 2026-11-15: Geno's
+ // errand at Miss Ramen, not another boss fight). ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
   s.progress.defeats=1; s.world.visits[static_cast<int>(AreaId::Canal)]=1;
-  require(s.explorationGoal().find("guardian of the pressure house")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"the Recovery objective uses guardian wording until discovery");
+  require(s.explorationGoal().find("Geno's errand")!=std::string::npos && s.explorationGoal().find("Miss Ramen")!=std::string::npos && s.explorationGoal().find("Southbridge Street")!=std::string::npos,"the Recovery objective names Geno's errand at Miss Ramen");
+  require(s.explorationGoal().find("Kettle Warden")==std::string::npos && s.explorationGoal().find("guardian of the pressure house")==std::string::npos && s.explorationGoal().find("pressure house")==std::string::npos,"the Recovery objective never funnels the party into the Warden fight");
   discover(s,BossId::KettleWarden);
-  require(s.explorationGoal().find("Beat the Kettle Warden")!=std::string::npos,"the Recovery objective names the Warden once discovered");
+  require(s.explorationGoal().find("Miss Ramen")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"the Recovery objective keeps the errand even once the Warden is discovered");
   HEAP_SESSION(v); exploreIn(v,AreaId::Market,1); v.progress.openingVictory=true;
   require(v.explorationGoal().find("A seal holder waits in Canal District.")!=std::string::npos && v.explorationGoal().find("Seals 0/14")!=std::string::npos && v.explorationGoal().find("Kettle Warden")==std::string::npos,"the NextSeal objective names the district only until discovery");
   discover(v,BossId::KettleWarden);

@@ -1,0 +1,191 @@
+// Post-defeat errand (Boss 2026-11-15): after losing the opening fight,
+// the next step is world building, not another boss fight. Geno's
+// guidance and the Recovery objective send the party to fetch bowls from
+// Miss Ramen on Southbridge Street, by the unguarded west route, and the
+// errand completes when the Miss Ramen interior sequence is done. The
+// derivation reads only durable records (RTPROGRESS defeats/opening
+// victory, RTMISSIN interior sequence, RTWORLD area), so no save record
+// changes and a save/reload reproduces the identical objective. These
+// tests pin the full path: defeat -> clue shown -> task offered -> task
+// state advances through play -> return -> retry. The retry path and the
+// victory path are pinned unchanged.
+#include <iostream>
+#include <string>
+#include <memory>
+#include "gameplay/session.h"
+// Session is 16680 bytes; heap-allocate every test Session (C9-2).
+#define HEAP_SESSION(name) std::unique_ptr<Session> name##__heap=std::make_unique<Session>(); Session& name=*name##__heap
+static int checks{};
+static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
+using namespace ramen;
+using Inputs=std::array<Input,12>;
+static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
+static void exploreIn(Session& s,AreaId area,unsigned presence=1) {
+ s.opening.stage=OpeningStage::Fight;
+ s.progress.beginRun(RunKind::Opening);
+ s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(presence);
+ s.meal.beginFight();
+ s.progress.result=RunResult::Victory;
+ s.world.enter(presence);
+ s.world.area=area;
+}
+// Drive a session into the opening fight.
+static void startOpening(Session& s,unsigned presence=1) {
+ s.opening.stage=OpeningStage::Fight;
+ s.progress.beginRun(RunKind::Opening);
+ s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(presence);
+ s.meal.beginFight();
+}
+// Lose the opening fight (all present players down) and step until the
+// Defeat is observed, the player is forced outside, and the greeting fired.
+static void loseFight(Session& s) {
+ for(int i=0;i<4;i++) if(s.arena.players[i].present) s.arena.players[i].health=0;
+ auto in=idle();
+ for(int t=0;t<15 && !s.genoScene.active;t++) s.step(in,1);
+ for(int t=0;t<390;t++) s.step(in,1);
+ auto confirm=in; confirm[0].interact=true; s.step(confirm,1); s.step(in,1);
+}
+static bool has(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
+static bool lacks(const std::string& text,const char* needle) { return text.find(needle)==std::string::npos; }
+int main() {
+ // --- No defeat, no errand: the opening guides the player. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  require(s.explorationGoal().empty(),"a fresh session shows no objective before the first defeat");
+  require(s.objectiveState().phase==Session::ObjectivePhase::None,"the objective phase is None before the first defeat");
+ }
+ // --- Defeat -> clue shown: Geno's guidance + the objective line. ---
+ {
+  HEAP_SESSION(s); startOpening(s); loseFight(s);
+  require(s.progress.result==RunResult::Defeat,"the opening fight is lost");
+  require(s.world.exploring && s.world.area==AreaId::Market,"losing forces the player outside in the Market");
+  require(s.progress.genoGreeted,"the greeting fired");
+  require(has(s.ambientText,"Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen)"),"the greeting carries Geno's full title");
+  require(has(s.ambientText,"Miss Ramen") && has(s.ambientText,"Southbridge Street"),"the greeting names the shop and the street");
+  require(has(s.ambientText,"west gate") && has(s.ambientText,"south gate"),"the greeting names the west route, gate by gate");
+  require(has(s.ambientText,"#812"),"the greeting names the house bowl to fetch");
+  require(has(s.ambientText,"sovereignty over the Sacred Ajitama"),"the greeting keeps the Sacred Ajitama return");
+  require(lacks(s.ambientText,"Kettle Warden") && lacks(s.ambientText,"pressure house") && lacks(s.ambientText,"Canal District"),"the greeting never names the old boss-fight funnel");
+  const auto goal=s.explorationGoal();
+  require(has(goal,"Geno's errand") && has(goal,"Miss Ramen") && has(goal,"Southbridge Street"),"the objective names the errand, the shop, and the street");
+  require(has(goal,"Take the west gate"),"the objective gives the first gate from the Market");
+  require(lacks(goal,"Kettle Warden") && lacks(goal,"pressure house") && lacks(goal,"Beat the"),"the objective never directs a boss fight");
+  require(s.objectiveState().phase==Session::ObjectivePhase::Recovery,"the objective phase is Recovery after the defeat");
+  require(s.objectiveArea()==AreaId::SouthbridgeStreet,"the objective destination is Southbridge Street");
+  require(s.mapDestinationEffective()==AreaId::SouthbridgeStreet,"the map defaults to the errand destination");
+  require(s.explorationGuideText(1).rfind("Next: Geno's errand",0)==0,"the guide's first line is the errand clue");
+  const auto post=progressText(s.progress,s.meal,1);
+  require(has(post,"DEFEAT RECORDED") && has(post,"Cross: retry"),"the post-fight screen still offers the retry");
+ }
+ // --- The errand route is boss-free; the old route was guarded. ---
+ {
+  const BossProgress fresh;
+  require(livingGateGuard(AreaId::Market,-1,fresh)==BossId::Count,"the Market west gate has no guard");
+  require(livingGateGuard(AreaId::PortlandStreet,-2,fresh)==BossId::Count,"the Portland south gate has no guard");
+  require(livingGateGuard(AreaId::QuinsigamondLake,-1,fresh)==BossId::Count,"the Lake west gate has no guard");
+  require(livingGateGuard(AreaId::Canal,1,fresh)==BossId::KettleWarden,"the old Canal east route is guarded by the Warden");
+ }
+ // --- Errand beats by area, while the tour is incomplete. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1;
+  require(has(s.explorationGoal(),"Take the west gate"),"the Market beat names the west gate");
+  s.world.area=AreaId::PortlandStreet;
+  require(has(s.explorationGoal(),"Take the south gate via Green Street and Franklin Street"),"the Portland beat names the south gate and its street");
+  s.world.area=AreaId::QuinsigamondLake;
+  require(has(s.explorationGoal(),"Take the west gate"),"the Lake beat names the west gate back to Southbridge");
+  s.world.area=AreaId::SouthbridgeStreet;
+  const auto atShop=s.explorationGoal();
+  require(has(atShop,"west side") && has(atShop,"examine it, step inside, and order a bowl"),"the Southbridge beat tells the player what to do at the diner");
+  s.world.area=AreaId::Canal;
+  require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the Canal beat routes through the Collect retreat, not the guarded west gate");
+  s.world.area=AreaId::KelleySquare;
+  require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the Kelley beat routes through the Collect retreat");
+  s.world.area=AreaId::WorcesterCommon;
+  require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the Common beat routes through the Collect retreat");
+  s.world.area=AreaId::NorwichStreet;
+  require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the Norwich beat routes through the Collect retreat");
+  s.world.area=AreaId::TechnocopiaLobby;
+  require(has(s.explorationGoal(),"Exit to Portland Street, then take the south gate"),"the Technocopia beat names the exit and the south gate");
+  s.world.area=AreaId::Market;
+  require(s.objectiveArea()==AreaId::SouthbridgeStreet,"every errand beat plots Southbridge Street on the map");
+ }
+ // --- Task state advances through play: the full Miss Ramen tour. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet,1); s.progress.defeats=1;
+  auto in=idle(); s.step(in,1); // clear the post-enter input hold
+  s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f; // stand at the diner
+  for(int e=0;e<5;e++) {
+   auto talk=idle(); talk[0].interact=true; s.step(talk,1);
+   for(int i=0;i<250;i++) s.step(idle(),1); // let the beat finish
+  }
+  require(s.missRamen.sequenceComplete,"five examines complete the exterior sequence");
+  require(!s.missInterior.sequenceComplete,"the exterior alone does not complete the errand");
+  require(s.objectiveArea()==AreaId::SouthbridgeStreet,"the errand still points at Southbridge Street mid-tour");
+  for(int b=0;b<5;b++) {
+   auto talk=idle(); talk[0].interact=true; s.step(talk,1);
+   for(int i=0;i<250;i++) s.step(idle(),1);
+  }
+  require(s.missInterior.sequenceComplete,"five interior beats complete the tour");
+  require(s.objectiveArea()==AreaId::Market,"the completed errand plots the Market");
+  require(has(s.explorationGoal(),"The errand is done"),"the completed errand names the return");
+  require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the return beat names the Collect retreat");
+  s.world.returnMarket();
+  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment. Retry the chicken at the Market when ready.","back at the Market, the errand hands off to the retry line");
+  // The retrieved bowls persist on the tray (RTMEAL), and eating them
+  // does not regress the errand: completion keys on the tour, not the tray.
+  auto& diner=s.meal.diners[0];
+  require(orderMiss(diner,0)==MealResult::Ordered && diner.missTray[0]==1,"ordering the #812 puts it on the tray");
+  Restaurant restoredMeal;
+  require(loadMealState(saveMealState(s.meal),restoredMeal),"the meal record round-trips");
+  require(restoredMeal.diners[0].missTray[0]==1,"the retrieved bowl survives a save and restore");
+  require(eatMiss(diner,0)==MealResult::Ate && diner.missTrayCount()==0,"eating the bowl empties the tray");
+  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment. Retry the chicken at the Market when ready.","eating the retrieved bowls does not resurrect the errand");
+  // The retry path still works from the counter after the errand.
+  require(s.openCounter(),"the counter opens after returning to the Market");
+  s.restartFight(1);
+  require(s.progress.result==RunResult::Active && s.arena.combat,"the retry restarts a live fight");
+ }
+ // --- The errand survives a save and restore, byte-identical guidance. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1;
+  s.progress.result=RunResult::Defeat; // the consistent post-defeat record (Victory with zero victories fails validProgress)
+  // Walk the errand route through the production travel path: the west
+  // gate to Portland Street, then the south gate to Southbridge Street.
+  s.world.gateCooldown=0;
+  s.world.walkers[0].x=kAreas[static_cast<std::size_t>(AreaId::Market)].westGateX; s.world.walkers[0].z=0.f;
+  require(s.world.travel(0,1),"the party crosses the Market west gate");
+  require(s.world.area==AreaId::PortlandStreet,"the west gate lands on Portland Street");
+  s.world.gateCooldown=0;
+  s.world.walkers[0].x=0.f; s.world.walkers[0].z=kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)].southGateZ;
+  require(s.world.travel(0,1),"the party crosses the Portland south gate");
+  require(s.world.area==AreaId::SouthbridgeStreet,"the south gate lands on Southbridge Street");
+  // Five interior beats through the real state-machine entry point.
+  for(int b=0;b<5;b++) require(s.missInterior.interact(0,1,1),"the interior beat registers");
+  require(s.missInterior.sequenceComplete,"the interior beats complete the tour");
+  const auto goalBefore=s.explorationGoal();
+  const auto savedProgress=saveProgress(s.progress);
+  const auto savedMiss=saveMissRamenInterior(s.missInterior);
+  const auto savedWorld=saveWorld(s.world);
+  require(savedProgress.rfind("RTPROGRESS 4 ",0)==0,"the progress record keeps its version");
+  require(savedMiss.rfind("RTMISSIN 1 ",0)==0,"the interior record keeps its version");
+  require(savedWorld.rfind("RTWORLD 7 ",0)==0,"the world record keeps its version");
+  HEAP_SESSION(r);
+  require(loadProgress(savedProgress,r.progress),"the progress record restores");
+  require(loadMissRamenInterior(savedMiss,r.missInterior),"the interior record restores");
+  require(loadWorld(savedWorld,r.world),"the world record restores");
+  require(r.explorationGoal()==goalBefore,"the restored session derives the identical objective");
+  require(r.objectiveArea()==s.objectiveArea(),"the restored session plots the identical destination");
+ }
+ // --- Winning retires the errand, even mid-tour. ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  s.progress.defeats=1; s.progress.openingVictory=true;
+  const auto goal=s.explorationGoal();
+  require(has(goal,"A seal holder waits in Canal District.") && has(goal,"Seals 0/14"),"victory advances the objective to the seal campaign");
+  require(lacks(goal,"Geno's errand") && lacks(goal,"Miss Ramen"),"victory retires the errand line");
+  require(s.objectiveState().phase==Session::ObjectivePhase::NextSeal,"the objective phase is NextSeal after victory");
+  require(s.objectiveArea()==AreaId::Canal,"the seal campaign plots the Canal");
+ }
+ std::cout<<"post_defeat_errand: "<<checks<<" checks passed\n";
+ return 0;
+}

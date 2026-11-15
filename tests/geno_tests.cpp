@@ -1,9 +1,10 @@
 // Chef Geno (Pixel feedback, Boss 2026-11-08): losing the opening fight
 // forces the player outside the Market, where Chef Geno greets them
-// (title "Tenka Manmen no Hasha · Ajitama Musō no Shinsen") and tells them
-// to get good by beating bosses, cooking bowls, and finishing quests
-// (Feel Alive A30: the old line named unvisitable shops as the leveling
-// path). The first greeting is saved;
+// (title "Tenka Manmen no Hasha · Ajitama Musō no Shinsen") with an
+// errand: fetch bowls from Miss Ramen on Southbridge Street (Boss
+// 2026-11-15: world building, not another boss fight). The roster line
+// still names the real leveling path (Feel Alive A30: bosses, cooking,
+// quests; no unvisitable shop). The first greeting is saved;
 // later defeats still force the player outside and repeat the guidance. The
 // retry stays available later, from the Market counter.
 #include <iostream>
@@ -57,10 +58,10 @@ int main() {
   require(s.progress.genoGreeted,"the greeting fired");
   require(s.ambientText.find("Chef Geno")!=std::string::npos,"the greeting names Chef Geno");
   require(s.ambientText.starts_with("You're cooked\n"),"defeat message precedes Geno's guidance");
-  require(s.ambientText.find("Canal District")!=std::string::npos && s.ambientText.find("sovereignty over the Sacred Ajitama")!=std::string::npos,"Geno explains exploration, leveling and the Sacred Ajitama");
+  require(s.ambientText.find("Southbridge Street")!=std::string::npos && s.ambientText.find("sovereignty over the Sacred Ajitama")!=std::string::npos,"Geno explains the errand, the route, and the Sacred Ajitama");
   require(s.ambientText.find("Tenka Manmen no Hasha")!=std::string::npos,"the greeting shows Geno's title");
-  require(s.ambientText.find("east gate")!=std::string::npos,"the greeting gives a concrete next step");
-  require(s.ambientText.find("pressure house")!=std::string::npos && s.ambientText.find("Kettle Warden")!=std::string::npos,"the greeting names where the first level comes from");
+  require(s.ambientText.find("west gate")!=std::string::npos,"the greeting gives a concrete next step");
+  require(s.ambientText.find("Miss Ramen")!=std::string::npos && s.ambientText.find("#812")!=std::string::npos,"the greeting names the shop and the bowl to fetch");
  }
  // Talking to Geno in the Market shows his full title, not just his name.
  {

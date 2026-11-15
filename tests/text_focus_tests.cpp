@@ -501,9 +501,9 @@ int main() {
    t+=s.genoScene.ticks<360?"\nListen to Chef Geno. Controls are paused.":s.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
    measureBounds(t,ml,mc,mll);
   }
-  require(ml<=8,"the Geno lesson stays within 8 lines (measured 6)");
-  require(mc<=450,"the Geno lesson stays within 450 chars (measured 345)");
-  require(mll<=220,"no Geno line exceeds 220 chars (measured 190)");
+  require(ml<=8,"the Geno lesson stays within 8 lines (measured 7: the errand guidance is two lines)");
+  require(mc<=450,"the Geno lesson stays within 450 chars (measured 429)");
+  require(mll<=220,"no Geno line exceeds 220 chars (measured 169)");
  }
  {
   // The ambient banner: WORCESTER + one transient line, over every
