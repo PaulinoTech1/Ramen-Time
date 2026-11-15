@@ -135,13 +135,13 @@ int main() {
  // --- Structure: layout, dispatch, determinism ---
  {
   const auto calm=buildChickenModel(chicken(1),600,0);
-  require(calm.parts.size()==17,"a calm sculpted phase-1 model has 17 parts");
+  require(calm.parts.size()==18,"a calm sculpted phase-1 model has 18 parts (17 + G5 bar backing)");
   auto mad=chicken(1); mad.enraged=true;
-  require(buildChickenModel(mad,600,0).parts.size()==18,"an enraged phase-1 model adds the hackle part");
+  require(buildChickenModel(mad,600,0).parts.size()==19,"an enraged phase-1 model adds the hackle part");
   auto stun=chicken(1); stun.selfStunned=true;
-  require(buildChickenModel(stun,600,0).parts.size()==20,"a self-stunned phase-1 model adds 3 star parts");
+  require(buildChickenModel(stun,600,0).parts.size()==21,"a self-stunned phase-1 model adds 3 star parts");
   auto worst=chicken(1); worst.enraged=true; worst.selfStunned=true;
-  require(buildChickenModel(worst,600,0).parts.size()==21,"an enraged self-stunned phase-1 model has 21 parts");
+  require(buildChickenModel(worst,600,0).parts.size()==22,"an enraged self-stunned phase-1 model has 22 parts");
   require(buildChickenModel(chicken(1),600,0,0.f,false).parts.size()==16,"the entrance variant drops the health bar part");
   for(int combo=0;combo<4;combo++) {
    auto b=chicken(1); b.enraged=(combo&1)!=0; b.selfStunned=(combo&2)!=0;
@@ -158,7 +158,7 @@ int main() {
   // still the 8x12 sphere, so a validation failure draws exactly
   // what the pre-Stage-C game drew.
   const auto leg=buildLegacyChickenModel(chicken(1),600,0);
-  require(leg.parts.size()==17,"the legacy phase-1 model has 17 parts");
+  require(leg.parts.size()==18,"the legacy phase-1 model has 18 parts (17 + G5 bar backing)");
   require(leg.parts[0].mesh.vertices.size()==8*12*6,"the legacy phase-1 body is still a sphere");
   const auto again=buildChickenModel(chicken(1),600,0);
   require(modelIdentical(calm,again),"the sculpted builder is deterministic");
@@ -250,7 +250,7 @@ int main() {
  // --- Vertex budget: the decided 4000-vertex boss budget (Stage F) ---
  {
   const auto calm=buildChickenModel(chicken(1),600,0);
-  require(modelVerts(calm)==3612,"the calm sculpted phase-1 model is 3612 vertices");
+  require(modelVerts(calm)==3648,"the calm sculpted phase-1 model is 3648 vertices (3612 + 36 for the G5 backing box)");
   require(modelVerts(calm)<=4000,"the sculpted phase-1 model fits the 4000-vertex boss budget");
   require(modelVerts(calm)>modelVerts(buildLegacyChickenModel(chicken(1),600,0)),"the sculpt carries more geometry than the legacy model");
   auto worst=chicken(1); worst.enraged=true; worst.selfStunned=true;
@@ -328,7 +328,7 @@ int main() {
  {
   const auto fight=buildChickenModel(chicken(1),600,0);
   const auto entrance=buildChickenModel(chicken(1),600,0,0.f,false);
-  require(entrance.parts.size()+1==fight.parts.size(),"the entrance variant is the fight model minus one part");
+  require(entrance.parts.size()+2==fight.parts.size(),"the entrance variant is the fight model minus two parts (G5 backing + fill)");
   bool shared=true;
   for(std::size_t i=0;i<entrance.parts.size() && shared;i++) {
    if(entrance.parts[i].mesh.vertices.size()!=fight.parts[i].mesh.vertices.size()) shared=false;
@@ -340,8 +340,65 @@ int main() {
   }
   require(shared,"every shared entrance part is identical to the fight model");
   const auto& bar=fight.parts[fight.parts.size()-1];
-  require(near(bar.roughness,.85f) && bar.textureSlot==-1,"the dropped part is the flat health bar");
+  require(near(bar.roughness,.85f) && bar.textureSlot==-1,"the last dropped part is the flat health bar fill");
   require(modelIdentical(entrance,buildAnimeGoldenModel(chicken(1),600,0,0.f,false)),"the entrance variant comes from the same builder as the fight model");
+ }
+ // --- G5: the health bar normalizes by the fight max, with a backing ---
+ {
+  // The backing is the second-to-last part: full width, dark, flat.
+  const auto calm=buildChickenModel(chicken(1),600,0);
+  const auto& backing=calm.parts[calm.parts.size()-2];
+  const auto bb=meshBounds(backing.mesh);
+  require(near(bb.maxX-bb.minX,2.f,0.05f),"the bar backing spans the full bar width");
+  require(near(backing.r,.12f) && near(backing.g,.1f) && near(backing.b,.1f),"the bar backing is dark");
+  require(near(backing.roughness,.85f) && backing.textureSlot==-1,"the bar backing keeps the flat defaults");
+  // Normalization: the fill width is the health fraction of the full
+  // 2.0 width, never more, in every phase.
+  for(int phase=1;phase<=3;phase++) {
+   const auto full=buildChickenModel(chicken(phase),5550,0,0.f,true,5550);
+   const auto fb=meshBounds(full.parts[full.parts.size()-1].mesh);
+   require(near(fb.maxX-fb.minX,2.f,0.05f),"a full 12-player bar spans the nominal width");
+   const auto half=buildChickenModel(chicken(phase),2775,0,0.f,true,5550);
+   const auto hb=meshBounds(half.parts[half.parts.size()-1].mesh);
+   require(near(hb.maxX-hb.minX,1.f,0.05f),"a half-health 12-player bar is half width");
+   const auto over=buildChickenModel(chicken(phase),9999,0,0.f,true,5550);
+   const auto ob=meshBounds(over.parts[over.parts.size()-1].mesh);
+   require(near(ob.maxX-ob.minX,2.f,0.05f),"health above the max clamps to the full width");
+   const auto unknown=buildChickenModel(chicken(phase),300,0,0.f,true,0);
+   const auto ub=meshBounds(unknown.parts[unknown.parts.size()-1].mesh);
+   require(near(ub.maxX-ub.minX,2.f,0.05f),"a non-positive max shows a full bar");
+  }
+  const auto leg=buildLegacyChickenModel(chicken(1),1950,0,0.f,true,1950);
+  const auto lb=meshBounds(leg.parts[leg.parts.size()-1].mesh);
+  require(near(lb.maxX-lb.minX,2.f,0.05f),"the legacy builder normalizes by the fight max too");
+  // The default max is the solo value: existing calls are unchanged.
+  const auto dflt=buildChickenModel(chicken(1),300,0);
+  const auto db=meshBounds(dflt.parts[dflt.parts.size()-1].mesh);
+  require(near(db.maxX-db.minX,1.f,0.05f),"the default max keeps the solo half-width bar");
+ }
+ // --- G6: the farewell is the fight model, whitened and walking off ---
+ {
+  auto b=chicken(3); b.x=1.f; b.z=-2.f;
+  const auto fight=buildChickenModel(b,0,0,0.f,false);
+  const auto still=buildFarewellChickenModel(b,0.f,0.f,0.f,0);
+  require(still.parts.size()==fight.parts.size(),"an unwhitened farewell has the fight model's parts (no bar)");
+  require(modelIdentical(still,fight),"an unwhitened farewell at zero offset matches the bar-less fight model geometry");
+  bool sameColour=true;
+  for(std::size_t i=0;i<fight.parts.size() && sameColour;i++) sameColour=fight.parts[i].r==still.parts[i].r && fight.parts[i].g==still.parts[i].g && fight.parts[i].b==still.parts[i].b;
+  require(sameColour,"an unwhitened farewell keeps the fight model's colours");
+  auto air=chicken(3); air.x=1.f; air.z=-2.f; air.height=2.f;
+  require(modelIdentical(buildFarewellChickenModel(air,0.f,0.f,0.f,0),fight),"the farewell builds grounded even when the boss died airborne");
+  const auto gone=buildFarewellChickenModel(b,1.f,1.f,5.f,0);
+  for(const auto& part:gone.parts) require(near(part.r,1.f) && near(part.g,1.f) && near(part.b,1.f),"a fully whitened farewell is pure white");
+  const auto fb=modelBounds(fight), gb=modelBounds(gone);
+  require(near(gb.minX-fb.minX,5.f),"the farewell walks right by its offset");
+  require(near(gb.minY-fb.minY,.23f),"the farewell rises 0.23 at full rise");
+  require(near(gb.minZ-fb.minZ,0.f),"the farewell does not drift in z");
+  const auto half=buildFarewellChickenModel(b,.5f,0.f,0.f,0);
+  require(near(half.parts[0].r,fight.parts[0].r+(1.f-fight.parts[0].r)*.5f),"half whitening mixes each channel halfway to white");
+  const auto over=buildFarewellChickenModel(b,5.f,-2.f,0.f,0);
+  for(const auto& part:over.parts) require(part.r<=1.f && part.g<=1.f && part.b<=1.f && part.r>=0.f && part.g>=0.f && part.b>=0.f,"clamped whitening keeps colours in range");
+  require(near(modelBounds(over).minY-fb.minY,0.f),"a negative rise clamps to no lift");
  }
  std::cout<<checks<<" golden phase 1 checks passed\n";
  return 0;

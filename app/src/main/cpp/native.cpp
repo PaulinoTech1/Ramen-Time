@@ -1463,18 +1463,19 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   prevDrawnTick=nowTick;
   float hitFlash=0.f;
   if(haveHit && nowTick>=hitTick && nowTick-hitTick<10) hitFlash=1.f-static_cast<float>(nowTick-hitTick)/10.f;
-  drawModel(ramen::buildChickenModel(boss,arena.targetHealth,arena.ticks,hitFlash)); // The Golden Chicken model (sculpted Phase 1 from Stage C, legacy
-// phases 2/3, flames, stars, wind-up, hit-flash).
+  drawModel(ramen::buildChickenModel(boss,arena.targetHealth,arena.ticks,hitFlash,true,arena.phaseMaxHealth)); // The Golden Chicken model (sculpted phases, flames, stars, wind-up, hit-flash). G5: the in-model health bar normalizes by phaseMaxHealth, so a multiplayer bar cannot overflow the silhouette.
   const float x=boss.x,z=boss.z,h=boss.height;
   if(h>.05f) { ring(x,z,.9f,.07f,.07f,.08f); box(x,.06f,z,.55f,.02f,.4f,.1f,.1f,.11f); }
  } else if(boss.ordinary) { // white ordinary chicken walks away after Poltriumph
   const auto farewell=ramen::chickenFarewell(arena.ticks>=arena.defeatTick?arena.ticks-arena.defeatTick:0);
   if(!farewell.gone) {
-   const float wx=boss.x+farewell.offset,y=.22f+.23f*farewell.rise,w=farewell.white;
-   box(wx,y,boss.z,.35f,.16f+.14f*farewell.rise,.3f,.3f+.67f*w,.75f+.22f*w,.2f+.75f*w);
-   box(wx+.25f,y+.18f+.22f*farewell.rise,boss.z,.15f,.18f,.15f,.3f+.67f*w,.75f+.22f*w,.2f+.75f*w);
-   box(wx+.42f,y+.18f+.22f*farewell.rise,boss.z,.07f,.04f,.06f,1,.6f,.1f);
-   box(wx+.25f,y+.4f+.22f*farewell.rise,boss.z,.05f,.07f,.1f,.85f,.1f,.08f);
+   // G6: the farewell draws the fight model itself, whitened and
+   // walking off (buildFarewellChickenModel), not the box stand-in;
+   // the walk-off timing, rise, whitening, and scream ring are
+   // unchanged. The flat-box fallback below stays for non-farewell
+   // defeats (legacy single-phase fixtures only).
+   const float wx=boss.x+farewell.offset;
+   drawModel(ramen::buildFarewellChickenModel(boss,farewell.white,farewell.rise,farewell.offset,static_cast<int>(arena.ticks)));
    if(farewell.scream) ring(wx,boss.z,1.f+float(arena.ticks-arena.defeatTick-120u)*.03f,1,1,1);
   }
  } else box(boss.x,.3f,boss.z,.8f,.3f,.65f,.85f,.56f,.12f);

@@ -32,25 +32,25 @@ bool modelIdentical(const Model& a,const Model& b) {
 int main() {
  // --- Structure: layout, part budget, validation, determinism ---
  {
-  // Phase 2: 6 flames + 16 core + health bar = 23 calm.
+  // Phase 2: 6 flames + 16 core + G5 backing + health bar = 24 calm.
   const auto calm2=buildChickenModel(chicken(2),600,0);
-  require(calm2.parts.size()==23,"a calm sculpted phase-2 model has 23 parts");
+  require(calm2.parts.size()==24,"a calm sculpted phase-2 model has 24 parts");
   auto mad2=chicken(2); mad2.enraged=true;
-  require(buildChickenModel(mad2,600,0).parts.size()==24,"an enraged phase-2 model adds the hackle part");
+  require(buildChickenModel(mad2,600,0).parts.size()==25,"an enraged phase-2 model adds the hackle part");
   auto stun2=chicken(2); stun2.selfStunned=true;
-  require(buildChickenModel(stun2,600,0).parts.size()==26,"a self-stunned phase-2 model adds 3 star parts");
+  require(buildChickenModel(stun2,600,0).parts.size()==27,"a self-stunned phase-2 model adds 3 star parts");
   auto worst2=chicken(2); worst2.enraged=true; worst2.selfStunned=true;
-  require(buildChickenModel(worst2,600,0).parts.size()==27,"an enraged self-stunned phase-2 model has 27 parts");
+  require(buildChickenModel(worst2,600,0).parts.size()==28,"an enraged self-stunned phase-2 model has 28 parts (at the budget: watch item)");
   require(buildChickenModel(chicken(2),600,0,0.f,false).parts.size()==22,"the phase-2 entrance variant drops the health bar part");
-  // Phase 3: the 16-part core + health bar = 17 calm.
+  // Phase 3: the 16-part core + G5 backing + health bar = 18 calm.
   const auto calm3=buildChickenModel(chicken(3),600,0);
-  require(calm3.parts.size()==17,"a calm sculpted phase-3 model has 17 parts");
+  require(calm3.parts.size()==18,"a calm sculpted phase-3 model has 18 parts");
   auto mad3=chicken(3); mad3.enraged=true;
-  require(buildChickenModel(mad3,600,0).parts.size()==18,"an enraged phase-3 model adds the hackle part");
+  require(buildChickenModel(mad3,600,0).parts.size()==19,"an enraged phase-3 model adds the hackle part");
   auto stun3=chicken(3); stun3.selfStunned=true;
-  require(buildChickenModel(stun3,600,0).parts.size()==20,"a self-stunned phase-3 model adds 3 star parts");
+  require(buildChickenModel(stun3,600,0).parts.size()==21,"a self-stunned phase-3 model adds 3 star parts");
   auto worst3=chicken(3); worst3.enraged=true; worst3.selfStunned=true;
-  require(buildChickenModel(worst3,600,0).parts.size()==21,"an enraged self-stunned phase-3 model has 21 parts");
+  require(buildChickenModel(worst3,600,0).parts.size()==22,"an enraged self-stunned phase-3 model has 22 parts");
   require(buildChickenModel(chicken(3),600,0,0.f,false).parts.size()==16,"the phase-3 entrance variant drops the health bar part");
   for(int phase=2;phase<=3;phase++) for(int combo=0;combo<4;combo++) {
    auto b=chicken(phase); b.enraged=(combo&1)!=0; b.selfStunned=(combo&2)!=0;
@@ -222,9 +222,9 @@ int main() {
  // --- Vertex budget: the decided 4000-vertex boss budget ---
  {
   const auto calm2=buildChickenModel(chicken(2),600,0);
-  require(modelVerts(calm2)==3744,"the calm sculpted phase-2 model is 3744 vertices");
+  require(modelVerts(calm2)==3780,"the calm sculpted phase-2 model is 3780 vertices (3744 + 36 for the G5 backing box)");
   const auto calm3=buildChickenModel(chicken(3),600,0);
-  require(modelVerts(calm3)==3168,"the calm sculpted phase-3 model is 3168 vertices");
+  require(modelVerts(calm3)==3204,"the calm sculpted phase-3 model is 3204 vertices (3168 + 36 for the G5 backing box)");
   for(int phase=2;phase<=3;phase++) {
    auto worst=chicken(phase); worst.enraged=true; worst.selfStunned=true;
    require(modelVerts(buildChickenModel(worst,600,0))<=4000,"the worst-case sculpted model fits the 4000-vertex boss budget");
@@ -298,7 +298,7 @@ int main() {
   for(int phase=2;phase<=3;phase++) {
    const auto fight=buildChickenModel(chicken(phase),600,0);
    const auto entrance=buildChickenModel(chicken(phase),600,0,0.f,false);
-   require(entrance.parts.size()+1==fight.parts.size(),"the entrance variant is the fight model minus one part");
+   require(entrance.parts.size()+2==fight.parts.size(),"the entrance variant is the fight model minus two parts (G5 backing + fill)");
    bool shared=true;
    for(std::size_t i=0;i<entrance.parts.size() && shared;i++) {
     if(entrance.parts[i].mesh.vertices.size()!=fight.parts[i].mesh.vertices.size()) shared=false;

@@ -94,8 +94,9 @@ int main() {
   const auto m=buildChickenModel(chicken(1),600,0);
   // Model transformation milestone (2026-11-12): legs add 2 parts to the
   // old 15 (body, head, beak, 2 eyes, crest, tail, 4 wings, collar,
-  // 2 cheeks, health), so phase 1 is 17 parts.
-  require(m.parts.size()==17,"a phase-1 chicken model has 17 parts");
+  // 2 cheeks, health), so phase 1 is 17 parts, plus the G5 bar
+  // backing = 18.
+  require(m.parts.size()==18,"a phase-1 chicken model has 18 parts");
   // Anime Worcester Stage C: the phase-1 body is a shaped lathe
   // (6 bands x 10 segments + 2 cap fans) plus a breast ellipsoid
   // (5x6), the head is a shaped lathe (5 bands x 8 + 2 caps), and
@@ -105,12 +106,12 @@ int main() {
   require(m.parts[1].mesh.vertices.size()==(5*8*6+2*8*3),"the sculpted phase-1 head is a shaped lathe");
   require(m.parts[5].mesh.vertices.size()==3*(2*5*6+5*3+5*3),"the sculpted phase-1 crest is three swept plumes");
   // Phoenix flames appear only in phase 2 (6 extra parts).
-  // Model transformation milestone (2026-11-12): 17 base parts + 6 flames.
-  require(buildChickenModel(chicken(2),600,0).parts.size()==23,"a Phoenix model adds 6 flame parts");
+  // Model transformation milestone (2026-11-12): 17 base parts + 6 flames, plus the G5 bar backing.
+  require(buildChickenModel(chicken(2),600,0).parts.size()==24,"a Phoenix model adds 6 flame parts");
   // Self-stunned stars appear only when self-stunned (3 extra parts).
   auto s=chicken(1); s.selfStunned=true;
-  // Model transformation milestone (2026-11-12): 17 base parts + 3 stars.
-  require(buildChickenModel(s,600,0).parts.size()==20,"a self-stunned chicken adds 3 star parts");
+  // Model transformation milestone (2026-11-12): 17 base parts + 3 stars, plus the G5 bar backing.
+  require(buildChickenModel(s,600,0).parts.size()==21,"a self-stunned chicken adds 3 star parts");
   // The health bar narrows with targetHealth.
   const auto half=buildChickenModel(chicken(1),300,0);
   const auto hb=meshBounds(half.parts[half.parts.size()-1].mesh);
@@ -146,7 +147,7 @@ int main() {
    require(buildChickenModel(b,600,0).parts.size()<=static_cast<std::size_t>(kGoldenChickenPartBudget),"every Golden phase/state stays under the part budget");
   }
   auto worst=chicken(2); worst.enraged=true; worst.selfStunned=true;
-  require(buildChickenModel(worst,600,0).parts.size()==27,"the worst case (phase 2, enraged, stunned) is 27 parts");
+  require(buildChickenModel(worst,600,0).parts.size()==28,"the worst case (phase 2, enraged, stunned) is 28 parts (at the budget: watch item)");
   // Per-phase silhouettes differ in geometry, not only colour. In phase 2
   // the 6 flames occupy indices 0-5, so the body is index 6, the crest 11,
   // and the tail 12; phases 1 and 3 keep the old indices.

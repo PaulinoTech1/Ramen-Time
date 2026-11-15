@@ -5,9 +5,10 @@
 // part for part (same positions, sizes, and colours), plus the M7/M8
 // additions: a spherical head (not a box), a walk bob, a wind-up pose
 // while the chicken telegraphs, and a cone crest. The ground telegraph
-// rings, the health bars' backdrop, and the farewell chicken stay as
-// box() calls in native.cpp (they are markers and post-fight animation,
-// not the entity model).
+// rings and the health bars' backdrop stay as box() calls in native.cpp
+// (they are markers, not the entity model). The farewell chicken is
+// the fight model itself, whitened and walking off
+// (buildFarewellChickenModel, G6).
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -338,7 +339,20 @@ inline constexpr int kGoldenChickenPartBudget=28;
 // Model transformation milestone (2026-11-12): per-phase silhouettes (G1),
 // facing/legs/enrage/hit-flash (G3), per-part materials (G4). The 3D health
 // bar is untouched (G5 is a separate milestone).
-inline Model buildLegacyChickenModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true) {
+// G5: the boss health bar, shared by all four chicken builders. The
+// fill normalizes by the fight max (600 solo, +450 per extra player),
+// clamped to full, so a multiplayer bar can never overflow the
+// silhouette; a caller with a scaled fight MUST pass the fight max
+// (the 600 default is the solo value). A full-width dark backing is
+// pushed first, so the empty portion reads as a track and the fill
+// stays the last part, preserving the "last part is the health bar"
+// pins. A non-positive max reads as unknown and shows a full bar.
+inline void appendChickenHealthBar(Model& m,float x,float h,float z,int targetHealth,int maxHealth) {
+ const float frac=maxHealth>0?std::clamp(static_cast<float>(targetHealth)/static_cast<float>(maxHealth),0.f,1.f):1.f;
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(1.f,.11f,.11f),x,3.01f+h,z+.02f,0),.12f,.1f,.1f});
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(frac,.09f,.09f),x,3.01f+h,z+.02f,0),.9f,.17f,.12f});
+}
+inline Model buildLegacyChickenModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true,int maxHealth=600) {
  Model m;
  const float x=boss.x, z=boss.z, h=boss.height;
  const bool phoenix=boss.phase==2, polt=boss.phase==3;
@@ -449,9 +463,10 @@ inline Model buildLegacyChickenModel(const GoldenChicken& boss,int targetHealth,
   const float a=static_cast<float>(ticks%90)*.07f+static_cast<float>(s)*2.09f;
   m.parts.push_back(ModelPart{transformMesh(boxMesh(.1f,.1f,.1f),x+std::cos(a)*.5f,3.3f,z+std::sin(a)*.5f,0),1,1,.3f,.4f,0.f,-1});
  }
- // Health bar above the tail (width scales with targetHealth/600).
- // The entrance cinematic draws the chicken without it.
- if(showHealthBar) m.parts.push_back(ModelPart{transformMesh(boxMesh(static_cast<float>(targetHealth)/600.f,.09f,.09f),x,3.01f+h,z+.02f,0),.9f,.17f,.12f});
+ // Health bar above the tail (normalized by the fight max, with a
+ // full-width backing; see appendChickenHealthBar). The entrance
+ // cinematic draws the chicken without it.
+ if(showHealthBar) appendChickenHealthBar(m,x,h,z,targetHealth,maxHealth);
  return m;
 }
 // Anime Worcester Stage C: the sculpted Golden Chicken, Phase 1
@@ -472,7 +487,7 @@ inline Model buildLegacyChickenModel(const GoldenChicken& boss,int targetHealth,
 // showed. The enrage hackle sits against the new back line
 // instead of floating above the old sphere. Everything else keeps
 // the legacy positions, so the fight reads the same.
-inline Model buildAnimeGoldenModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true) {
+inline Model buildAnimeGoldenModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true,int maxHealth=600) {
  Model m;
  const float x=boss.x, z=boss.z, h=boss.height;
  // Facing: yaw from the boss direction, +z when the direction is
@@ -576,7 +591,7 @@ inline Model buildAnimeGoldenModel(const GoldenChicken& boss,int targetHealth,in
   const float a=static_cast<float>(ticks%90)*.07f+static_cast<float>(s)*2.09f;
   m.parts.push_back(ModelPart{transformMesh(boxMesh(.1f,.1f,.1f),x+std::cos(a)*.5f,3.3f,z+std::sin(a)*.5f,0),1,1,.3f,.4f,0.f,-1});
  }
- if(showHealthBar) m.parts.push_back(ModelPart{transformMesh(boxMesh(static_cast<float>(targetHealth)/600.f,.09f,.09f),x,3.01f+h,z+.02f,0),.9f,.17f,.12f});
+ if(showHealthBar) appendChickenHealthBar(m,x,h,z,targetHealth,maxHealth);
  return m;
 }
 // Anime Worcester Stage F: the sculpted Golden Chicken, Phase 2
@@ -594,7 +609,7 @@ inline Model buildAnimeGoldenModel(const GoldenChicken& boss,int targetHealth,in
 // Segment counts are trimmed where the six flame parts demand it
 // (4-segment flames and crest plumes, 7-segment body lathe) so
 // the worst case fits the decided 4000-vertex boss budget.
-inline Model buildAnimePhoenixModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true) {
+inline Model buildAnimePhoenixModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true,int maxHealth=600) {
  Model m;
  const float x=boss.x, z=boss.z, h=boss.height;
  float dx=boss.directionX, dz=boss.directionZ;
@@ -693,7 +708,7 @@ inline Model buildAnimePhoenixModel(const GoldenChicken& boss,int targetHealth,i
   const float a=static_cast<float>(ticks%90)*.07f+static_cast<float>(s)*2.09f;
   m.parts.push_back(ModelPart{transformMesh(boxMesh(.1f,.1f,.1f),x+std::cos(a)*.5f,3.3f,z+std::sin(a)*.5f,0),1,1,.3f,.4f,0.f,-1});
  }
- if(showHealthBar) m.parts.push_back(ModelPart{transformMesh(boxMesh(static_cast<float>(targetHealth)/600.f,.09f,.09f),x,3.01f+h,z+.02f,0),.9f,.17f,.12f});
+ if(showHealthBar) appendChickenHealthBar(m,x,h,z,targetHealth,maxHealth);
  return m;
 }
 // Anime Worcester Stage F: the sculpted Golden Chicken, Phase 3
@@ -707,7 +722,7 @@ inline Model buildAnimePhoenixModel(const GoldenChicken& boss,int targetHealth,i
 // The unstable animation read comes from the silhouette plus the
 // existing movement code: the model adds no new tick-dependent
 // motion (Phase 3 keeps no flap, as in the legacy builder).
-inline Model buildAnimePoltriumphModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true) {
+inline Model buildAnimePoltriumphModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true,int maxHealth=600) {
  Model m;
  const float x=boss.x, z=boss.z, h=boss.height;
  float dx=boss.directionX, dz=boss.directionZ;
@@ -796,7 +811,7 @@ inline Model buildAnimePoltriumphModel(const GoldenChicken& boss,int targetHealt
   const float a=static_cast<float>(ticks%90)*.07f+static_cast<float>(s)*2.09f;
   m.parts.push_back(ModelPart{transformMesh(boxMesh(.1f,.1f,.1f),x+std::cos(a)*.5f,3.3f,z+std::sin(a)*.5f,0),1,1,.3f,.4f,0.f,-1});
  }
- if(showHealthBar) m.parts.push_back(ModelPart{transformMesh(boxMesh(static_cast<float>(targetHealth)/600.f,.09f,.09f),x,3.01f+h,z+.02f,0),.9f,.17f,.12f});
+ if(showHealthBar) appendChickenHealthBar(m,x,h,z,targetHealth,maxHealth);
  return m;
 }
 // Fallback validation for the sculpted Phase 1 model: every part
@@ -842,17 +857,38 @@ inline bool goldenPhase3Valid(const Model& m) {
 // The Golden Chicken dispatcher. Each phase builds its sculpted
 // model and falls back to the legacy builder when validation
 // fails; an out-of-range phase uses the legacy builder directly.
-inline Model buildChickenModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true) {
+inline Model buildChickenModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true,int maxHealth=600) {
  if(boss.phase==1) {
-  Model m=buildAnimeGoldenModel(boss,targetHealth,ticks,hitFlash,showHealthBar);
+  Model m=buildAnimeGoldenModel(boss,targetHealth,ticks,hitFlash,showHealthBar,maxHealth);
   if(goldenPhase1Valid(m)) return m;
  } else if(boss.phase==2) {
-  Model m=buildAnimePhoenixModel(boss,targetHealth,ticks,hitFlash,showHealthBar);
+  Model m=buildAnimePhoenixModel(boss,targetHealth,ticks,hitFlash,showHealthBar,maxHealth);
   if(goldenPhase2Valid(m)) return m;
  } else if(boss.phase==3) {
-  Model m=buildAnimePoltriumphModel(boss,targetHealth,ticks,hitFlash,showHealthBar);
+  Model m=buildAnimePoltriumphModel(boss,targetHealth,ticks,hitFlash,showHealthBar,maxHealth);
   if(goldenPhase3Valid(m)) return m;
  }
- return buildLegacyChickenModel(boss,targetHealth,ticks,hitFlash,showHealthBar);
+ return buildLegacyChickenModel(boss,targetHealth,ticks,hitFlash,showHealthBar,maxHealth);
+}
+
+// G6: the farewell draws the fight model itself, whitened and walking
+// off, instead of the box stand-in, so defeat no longer swaps the
+// model for boxes. The build is grounded (height 0: the old box path
+// also snapped to the floor) with no health bar; the rise is applied
+// as a vertex translation, so the flap/leg pose math cannot change
+// the pose mid-farewell. white/rise/offsetX are chickenFarewell units:
+// white and rise clamp to [0,1], the rise lifts the model 0.23 units
+// at full rise (the old box path's lift), and offsetX walks it right.
+// Colours mix toward white by the same per-channel rule the box path
+// used (c + (1-c)*w), so a fully whitened model is pure white.
+inline Model buildFarewellChickenModel(const GoldenChicken& boss,float white,float rise,float offsetX,int ticks) {
+ GoldenChicken visual=boss; visual.height=0.f;
+ Model m=buildChickenModel(visual,0,ticks,0.f,false);
+ const float w=std::clamp(white,0.f,1.f),lift=.23f*std::clamp(rise,0.f,1.f);
+ for(auto& part:m.parts) {
+  for(auto& v:part.mesh.vertices) { v.x+=offsetX; v.y+=lift; }
+  part.r+=(1.f-part.r)*w; part.g+=(1.f-part.g)*w; part.b+=(1.f-part.b)*w;
+ }
+ return m;
 }
 } // namespace ramen
