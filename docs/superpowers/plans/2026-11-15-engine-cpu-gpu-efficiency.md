@@ -24,9 +24,9 @@
 - Branch `engine-efficiency` from `game/main` (the live game), not from `tpu-upscaler-on-current`. Commit `888aacb` (one vertex upload per frame, shadow pass first) is not in `game/main`; cherry-pick it as the first commit.
 - No ML, LiteRT or upscaler change. UPSCALE stays OFF in every measurement.
 - No gameplay, balance, save-format or JNI packet-size change (132 floats in, 139 out).
-- `HOST_BENCH_CHECKSUM` stays 2626. `tests/profile_bench.cpp` is not edited.
+- `HOST_BENCH_CHECKSUM` stays 2629 (the live game's value after the 2026-11-15 rebase; was 2626). `tests/profile_bench.cpp` is not edited.
 - Android build keeps `-Wall -Wextra -Werror`, arm64-v8a, minSdk 29. Host tests stay MSVC-buildable.
-- Device tests use the side-by-side package `com.ramentime.upscaletest` built with `-PramenDirectNative=true -PramenApplicationId=com.ramentime.upscaletest`. The installed real game is never uninstalled and its data never cleared.
+- Device tests run in RT_2, `com.ramentime.game` (owner's direction, 2026-11-15), built with `-PramenDirectNative=true -PramenApplicationId=com.ramentime.game -PramenVersionCode=26 -PramenVersionName=0.1.26` and installed with `adb install -r`. RT_2 is never uninstalled and its data never cleared; the original `com.ramentime.controllers` is never touched.
 - Tasks 2 to 5 are output-neutral: static-scene screenshots must be byte-identical before and after, except Task 3 (rain), which is compared by eye. Tasks 7 to 9 change the image on purpose and each needs the owner's approval of before-and-after screenshots before it is merged.
 - Every claimed gain is a device measurement recorded in `docs/performance.md` with the scenario, graphics mode, player count and run length. No figure from a paused scene is presented as live performance.
 - Budget for the GPU tasks: worst-scenario frame work (simulation plus scene drawing including GPU completion) at or under 10 ms at the 95th percentile, Android thermal status 0 after a 15 minute run.
@@ -141,7 +141,7 @@ Do this only if Task 1 shows `sim_ms` p95 above 3 ms in any scenario. Otherwise 
 
 - [ ] **Step 1:** Profile the host bench with the 12-player workload under the MSVC profiler; list the top five functions by self time.
 - [ ] **Step 2:** For each, write a host test pinning current behaviour on the inputs the optimisation touches, if none exists.
-- [ ] **Step 3:** Optimise one function at a time (remove per-tick allocation, hoist invariant work, replace quadratic scans with the existing spatial ordering). Run all host suites and confirm the checksum is 2626 after each.
+- [ ] **Step 3:** Optimise one function at a time (remove per-tick allocation, hoist invariant work, replace quadratic scans with the existing spatial ordering). Run all host suites and confirm the checksum is 2629 after each.
 - [ ] **Step 4:** Re-run the 12-player capture. Commit.
 
 **Done when:** `sim_ms` p95 is under 3 ms with 12 players, checksum unchanged.

@@ -103,3 +103,23 @@ Ranking from these runs:
 Limits: the plan asked for six five-minute live scenarios. Only these three runs exist. No controller was attached, so the live run has no players and sits at the market opening text; rain, the ramen counter, 12 players and a regional fight are UNMEASURED. Probe 1 is frozen. The present wait is display back-pressure, not work.
 
 Capture fixes made on the way: `tools/build-native-direct.ps1` did not compile `upscale/gl_upscaler.cpp`, so the test package installed at 06:15 failed to load its library and logged nothing; the live capture now switches profiling on with the `perfProfile` launch extra because the UI dump that located the PROFILE button does not work while the game renders.
+
+
+## Frame-span baseline on RT_2 (2026-11-15, Pixel 10 Pro XL)
+Branch rebased onto the live game at `76e0723` and installed over RT_2 (`com.ramentime.game`, v0.1.26, save kept). -O2, graphics mode 2, 1869x900, UPSCALE OFF, thermal status 0 at start and end of every run. Raw logs: docs/evidence/perf/20261115/rt2-*.log. Milliseconds; p95 and p99 are the worst 120-frame window's.
+
+| Run | Length | Players | sim mean / p95 | scene CPU mean / p95 / p99 / max | present wait mean | model build mean | pack mean | upload bytes/frame | draws |
+|---|---|---|---|---|---|---|---|---|---|
+| Probe 8: Golden Chicken fight, inputs driven | 60 s | 4 | 0.03 / 0.06 | 2.31 / 4.42 / 6.63 / 9.52 | 13.28 | 0.714 | 0.073 | 248,820 | 36 |
+| Probe 1: district fixture, frozen | 60 s | 0 | 0.00 / 0.00 | 2.43 / 3.67 / 4.66 / 5.10 | 13.02 | 0.809 | 0.157 | 470,144 | 28 |
+| Live saved game: Canal Ramen District (Green / Harding link), clear weather, no controller, standing still | 120 s | 0 | 0.06 / 0.14 | 3.32 / 6.19 / 7.10 / 11.94 | 1.32 | 0.687 | 0.568 | 977,808 | 21.6 |
+
+Live run, Java side (600-frame windows): frame callback worst p95 17.6 ms, p99 20.4 ms, max 23.8 ms; java_post worst p95 1.94 ms, max 3.5 ms; 9,848 bytes allocated per frame; 5 collections in 120 s. Native allocations per frame: 0 in all three runs.
+
+What changed against the earlier baseline, and the ranking now:
+1. The live district uploads 978 KB of vertices every frame and spends 1.26 ms building and packing them, of 3.32 ms scene CPU. This is the largest measured cost and the first live-district figure; the earlier live run sat at the market opening and uploaded 1.8 KB. Plan Task 2.
+2. Upload bytes in both probe scenes rose by 70 to 94 percent against the old base (146 KB to 249 KB, 243 KB to 470 KB) with build time unchanged. The live game's commits between `439473f` and `76e0723` added geometry; not yet attributed to a commit.
+3. Java allocation is 9.8 KB per frame with a collection every 24 s, about half the earlier figure; worst frame 23.8 ms against 40 ms. Plan Task 4.
+4. Simulation remains negligible (0.06 ms mean).
+
+Limits: one live scenario only, no controller, player standing still, clear weather. Rain, the ramen counter, 12 players and a regional fight are UNMEASURED. The live run's 1.32 ms present wait against 13 ms in the probes is unexplained and is not presented as a gain.
