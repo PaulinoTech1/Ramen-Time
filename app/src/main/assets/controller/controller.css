@@ -1,0 +1,112 @@
+/* Ramen Time wireless controller page (Milestone B, v1).
+ * Functional minimal: layout-driven controls, Pointer Events, no
+ * frameworks. Full polish is Milestone C. States are never shown by
+ * color alone: every state has a text label and a shape/symbol. */
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #191b22;
+  color: #fff5df;
+  font-family: sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#status {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  padding: 10px 14px;
+  font-size: 16px;
+  line-height: 1.3;
+  background: rgba(25, 27, 34, 0.92);
+  border-bottom: 2px solid #b5892e;
+}
+#status-mark { font-size: 18px; }
+#controls {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+}
+/* The outer box is the hit target: axis-aligned, sized by hitScale.
+ * The inner .visual carries rotation and opacity, so hit testing
+ * follows the spec (axis-aligned bounding box) even when rotated. */
+.control {
+  position: absolute;
+  touch-action: none;
+}
+.visual {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 2px solid #fff5df;
+  background: rgba(51, 72, 95, 0.55);
+  border-radius: 12px;
+}
+.visual.circle { border-radius: 50%; }
+.visual.rounded-rect { border-radius: 12px; }
+.visual .label {
+  font-size: 14px;
+  font-weight: bold;
+  text-align: center;
+  padding: 2px 4px;
+  pointer-events: none;
+  text-shadow: 0 1px 2px #000;
+}
+.control.active .visual {
+  background: rgba(181, 137, 46, 0.75);
+  border-width: 3px;
+}
+/* Sticks: the base is the visual; the nub moves within it. */
+.stick-base { border-radius: 50%; }
+.stick-nub {
+  position: absolute;
+  width: 42%;
+  height: 42%;
+  left: 29%;
+  top: 29%;
+  border-radius: 50%;
+  background: #fff5df;
+  border: 2px solid #191b22;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+/* D-pad: a cross drawn with two bars; the active direction gets a dot. */
+.dpad-cross { background: transparent; border: none; }
+.dpad-bar-h, .dpad-bar-v {
+  position: absolute;
+  background: rgba(51, 72, 95, 0.55);
+  border: 2px solid #fff5df;
+  box-sizing: border-box;
+}
+.dpad-bar-h { left: 0; right: 0; top: 33.3%; bottom: 33.3%; }
+.dpad-bar-v { top: 0; bottom: 0; left: 33.3%; right: 33.3%; }
+.dpad-dot {
+  position: absolute;
+  width: 22%;
+  height: 22%;
+  left: 39%;
+  top: 39%;
+  border-radius: 50%;
+  background: #fff5df;
+  pointer-events: none;
+}
+/* Triggers: a vertical bar; fill height shows the pull amount. */
+.trigger-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0%;
+  background: rgba(181, 137, 46, 0.75);
+  pointer-events: none;
+}

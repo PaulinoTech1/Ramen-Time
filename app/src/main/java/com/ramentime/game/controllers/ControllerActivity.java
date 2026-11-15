@@ -6,6 +6,7 @@ import android.content.*;
 import android.hardware.usb.*;
 import android.view.*;
 import android.widget.*;
+import com.ramentime.game.controllers.wireless.*;
 import java.util.*;
 
 /** Controller lobby and diagnostics; native arena is a separate Activity.
@@ -65,6 +66,7 @@ public final class ControllerActivity extends Activity {
   continueButton=button("Continue game",this::startArena);
   continueButton.post(()->continueButton.requestFocus());
   button("New game",this::showNewGameDialog);
+  button("RAMEN PARTY",this::showPartyPanel);
   settingsButton=button("Controller settings",()->diagnostics.setVisibility(diagnostics.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
   text("Character select");
   charSelect=new LinearLayout(this); charSelect.setOrientation(LinearLayout.VERTICAL); root.addView(charSelect);
@@ -111,6 +113,34 @@ public final class ControllerActivity extends Activity {
   refresh();
  }
  private void startArena() { startArena(false); }
+ private static final int PARTY_PERMISSION_REQUEST=702;
+ private boolean partyPermissionRequested=false,partyStartPending=false;
+ private void showPartyPanel() { new RamenPartyPanel(this,this::startPartyFlow,this::endParty,this::openAppSettings).show(); }
+ private void startPartyFlow() {
+  // Local-network permission (API 36+): request once per Start tap,
+  // never in a loop. A permanent denial ("don't ask again") surfaces
+  // the settings deep-link in the panel instead of re-requesting.
+  if(!RamenPartyHost.permissionRequired() || RamenPartyHost.hasPermission(this)) { startPartyService(); return; }
+  if(partyPermissionRequested && !shouldShowRequestPermissionRationale(android.Manifest.permission.ACCESS_LOCAL_NETWORK)) { RamenPartyHost.notePermissionDenied(); return; }
+  partyPermissionRequested=true;
+  partyStartPending=true;
+  requestPermissions(new String[]{android.Manifest.permission.ACCESS_LOCAL_NETWORK},PARTY_PERMISSION_REQUEST);
+ }
+ private void startPartyService() { startForegroundService(new Intent(this,RamenPartyService.class).setAction(RamenPartyService.ACTION_START)); }
+ private void endParty() { stopService(new Intent(this,RamenPartyService.class)); }
+ private void openAppSettings() {
+  Intent intent=new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+  intent.setData(android.net.Uri.fromParts("package",getPackageName(),null));
+  startActivity(intent);
+ }
+ @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
+  super.onRequestPermissionsResult(request,permissions,results);
+  if(request!=PARTY_PERMISSION_REQUEST) return;
+  boolean granted=results.length>0 && results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED;
+  if(granted && partyStartPending) startPartyService();
+  if(!granted) RamenPartyHost.notePermissionDenied();
+  partyStartPending=false;
+ }
  private void startArena(boolean newGame) {
   Intent intent=new Intent(this,GameActivity.class);
   intent.putExtra("gfxProbe",getIntent().getBooleanExtra("gfxProbe",false));

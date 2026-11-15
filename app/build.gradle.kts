@@ -46,4 +46,13 @@ if (directNative) {
  }
  tasks.named("preBuild").configure { dependsOn(nativeBuild) }
 }
-dependencies { testImplementation("junit:junit:4.13.2") }
+dependencies {
+ testImplementation("junit:junit:4.13.2")
+ // Wireless controllers (Milestone B): WebSocket server + QR codes.
+ // Versions are pinned; slf4j-api is Java-WebSocket's compile-scope
+ // dependency, pinned explicitly so no transitive drift is possible.
+ // No slf4j binding ships (documented NOP decision, docs/wireless/).
+ implementation("org.java-websocket:Java-WebSocket:1.6.0")
+ implementation("org.slf4j:slf4j-api:2.0.13")
+ implementation("io.nayuki:qrcodegen:1.8.0")
+}
