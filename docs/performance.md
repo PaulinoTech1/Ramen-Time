@@ -83,3 +83,23 @@ Two changes, both output-neutral (screenshots of static scenes 0, 2, 4 and 10 ar
 2. Shadow pass before the scene target is touched. The scene target was bound and cleared, then the shadow map was rendered, then the target was rebound, splitting its render pass. The bind and clear are now deferred until the first color draw (`prepareSceneTarget`). Cost of drawing the whole scene including GPU completion (one diagnostic glFinish after the color replay, 4 windows of 120 frames each): scene 0 2.13 to 1.72 ms, scene 4 2.82 to 2.41 ms, scene 1 4.18 to 3.99 ms, scene 8 4.90 to 4.65 ms. Run-to-run spread was about 0.05 ms.
 
 Limits: paused probe scenes only, simulation frozen; no live gameplay, district, rain, power or thermal measurement. GPU timer queries are unsupported on this driver, so GPU cost is inferred from glFinish-bracketed spans, which add their own overhead. The temporary span and glFinish instrumentation was removed after measuring. Not changed because they would alter the image: shadow filtering (4 manual taps) and shadow map size. Remaining measured CPU cost is mostly per-frame model building (`build_mean_ms` 0.6 to 0.8 ms in scenes 1 and 8).
+
+## Frame-span baseline (2026-11-15, Pixel 10 Pro XL)
+Side-by-side test package, -O2, graphics mode 2, 1869x900, UPSCALE OFF, thermal status 0 at start and end of every run. Captured with `tools/perf/capture.sh`; raw logs in docs/evidence/perf/20261115/. Milliseconds; p95 and p99 are the worst 120-frame window's.
+
+| Run | Length | Players | sim mean / p95 | scene CPU mean / p95 / p99 / max | present wait mean | model build mean | upload bytes/frame | draws |
+|---|---|---|---|---|---|---|---|---|
+| Probe 8: Golden Chicken fight, inputs driven | 60 s | 4 | 0.03 / 0.06 | 2.45 / 4.29 / 5.54 / 10.08 | 13.14 | 0.893 | 145,615 | 36 |
+| Probe 1: district fixture, frozen | 60 s | 0 | 0.00 / 0.00 | 2.07 / 3.14 / 4.67 / 4.84 | 13.52 | 0.725 | 242,656 | 19 |
+| Live saved game: market opening, no controller | 120 s | 0 | 0.01 / 0.01 | 0.38 / 0.59 / 1.85 / 2.60 | 15.23 | 0.000 | 1,822 | 3.5 |
+
+Live run, Java side (600-frame windows): frame callback worst p95 18.2 ms, p99 19.6 ms, max 40.0 ms; java_pre worst max 1.3 ms; java_post worst p95 0.78 ms, max 6.7 ms; 18,516 bytes allocated per frame; 10 collections in 120 s. Native allocations per frame: 0 in all three runs.
+
+Ranking from these runs:
+1. Java allocation in the frame loop (18.5 KB per frame, a collection every 12 s, 40 ms worst frame). This is the only measured source of missed frames. Plan Task 4.
+2. Per-frame model building: 0.7 to 0.9 ms, about a third of scene CPU in the two heavy runs, and the source of the 146 to 243 KB uploaded per frame. Plan Task 2.
+3. Simulation is not a cost in anything measured (0.03 ms mean with 4 players), so Task 5's condition is not met so far.
+
+Limits: the plan asked for six five-minute live scenarios. Only these three runs exist. No controller was attached, so the live run has no players and sits at the market opening text; rain, the ramen counter, 12 players and a regional fight are UNMEASURED. Probe 1 is frozen. The present wait is display back-pressure, not work.
+
+Capture fixes made on the way: `tools/build-native-direct.ps1` did not compile `upscale/gl_upscaler.cpp`, so the test package installed at 06:15 failed to load its library and logged nothing; the live capture now switches profiling on with the `perfProfile` launch extra because the UI dump that located the PROFILE button does not work while the game renders.

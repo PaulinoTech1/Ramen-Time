@@ -1296,6 +1296,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   setGraphicsProbeScene(graphicsProbe?getIntent().getIntExtra("gfxProbeScene",0):0);
   if(graphicsProbe) configureProfile(true,true);
+  else if(getIntent().getBooleanExtra("perfProfile",false)) { profiling=true; profileCallbacks=0; configureProfile(true,true); } // capture tools: profiling on without tapping the debug button
   inFortune=fortuneActive();
   if(!ready) rendererFailed("initialization failed");
  }

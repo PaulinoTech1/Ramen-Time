@@ -147,6 +147,7 @@ public final class ControllerActivity extends Activity {
   intent.putExtra("gfxProbe",getIntent().getBooleanExtra("gfxProbe",false));
   intent.putExtra("gfxProbeScene",getIntent().getIntExtra("gfxProbeScene",0));
   intent.putExtra("gfxMode",getIntent().getIntExtra("gfxMode",0));
+  intent.putExtra("perfProfile",getIntent().getBooleanExtra("perfProfile",false));
   intent.putExtra("newGame",newGame); intent.putExtra("campaign",newGame || getSharedPreferences("market-campaign",MODE_PRIVATE).contains("opening"));
   intent.putExtra("identities",controllers.assignments.identities.clone());
   intent.putExtra("devices",controllers.assignments.devices.clone());
