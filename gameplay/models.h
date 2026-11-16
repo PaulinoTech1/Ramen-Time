@@ -54,6 +54,16 @@ inline void animeBackItemLook(int i,float& r,float& g,float& b,float& rough,floa
  const int k=std::clamp(i,0,11);
  r=looks[k][0]; g=looks[k][1]; b=looks[k][2]; rough=looks[k][3]; metal=looks[k][4];
 }
+// Guard shield ring (play-test 2026-11-16): while Guard is held, a
+// bright cyan ring circles the player at waist height. It is round,
+// so it needs no facing rotation and stays a tag-0 status part on the
+// cached path. Both player builders append it after the other status
+// parts, so no tagged part index shifts.
+inline constexpr float kGuardRingR=.36f,kGuardRingG=.86f,kGuardRingB=1.f;
+inline Mesh guardRingMesh(float x,float z) {
+ Mesh ring=rotateMeshX(arcStripMesh(0.f,0.f,0.f,.52f,.52f,0.f,6.2831853f,20,.07f,.04f),1.5707963f); // flat, around the body
+ return transformMesh(ring,x,.62f,z,0);
+}
 inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHealth) {
  Model m;
  float r,g,b; playerColor(i,r,g,b);
@@ -85,7 +95,8 @@ inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHea
  const float swingLeg=4.f*bob; // +/-0.12
  const float swingArm=3.f*bob; // +/-0.09
  const bool dodging=p.dodgeTime>0;
- const float crouch=dodging?0.12f:0.f;
+ const bool bracing=p.guarding && !p.charging && !dodging; // the guard pose; charge and dodge poses win
+ const float crouch=dodging?0.12f:(bracing?0.06f:0.f);
  const float lean=p.charging?0.05f:(dodging?0.08f:0.f); // local +z, toward facing
  const float flen=std::sqrt(p.facingX*p.facingX+p.facingZ*p.facingZ);
  const float rotY=flen>0.001f?std::atan2(p.facingX,p.facingZ):0.f;
@@ -129,6 +140,9 @@ inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHea
   } else if(dodging) {
    am=boxAt(side*.32f,.90f-crouch+bob,swing,.12f,.045f,.05f); // upper, out
    am=mergeMeshes(am,boxAt(side*.52f,.90f-crouch+bob,swing,.12f,.04f,.045f)); // forearm, out
+  } else if(bracing) {
+   am=boxAt(side*.20f,1.00f-crouch+bob,swing+.12f,.045f,.05f,.13f); // upper, forward
+   am=mergeMeshes(am,boxAt(side*.07f,1.12f-crouch+bob,swing+.27f,.13f,.04f,.045f)); // forearm, across the face
   } else {
    am=boxAt(side*.20f,.90f-crouch+bob,swing,.045f,.13f,.05f); // upper, at side
    am=mergeMeshes(am,boxAt(side*.20f,.66f-crouch+bob,swing+.02f,.04f,.12f,.045f)); // forearm, down
@@ -187,6 +201,7 @@ inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHea
  if(p.reviveTicks>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f}); // revive progress
  if(p.charging) m.parts.push_back(ModelPart{transformMesh(boxMesh(.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1}); // charge progress
  if(p.dodgeTime>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.3f,.2f),p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,0),r*.45f,g*.45f,b*.45f}); // dodge ghost
+ if(p.guarding) m.parts.push_back(ModelPart{guardRingMesh(p.x,p.z),kGuardRingR,kGuardRingG,kGuardRingB,.3f}); // guard shield ring
  return m;
 }
 // Anime Worcester figure layout (Stage B prototype, Stage F
@@ -238,7 +253,8 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
  const float swingLeg=4.f*bob;
  const float swingArm=3.f*bob;
  const bool dodging=p.dodgeTime>0;
- const float crouch=dodging?0.12f:0.f;
+ const bool bracing=p.guarding && !p.charging && !dodging; // the guard pose; charge and dodge poses win
+ const float crouch=dodging?0.12f:(bracing?0.06f:0.f);
  const float lean=p.charging?0.05f:(dodging?0.08f:0.f);
  const float flen=std::sqrt(p.facingX*p.facingX+p.facingZ*p.facingZ);
  const float rotY=flen>0.001f?std::atan2(p.facingX,p.facingZ):0.f;
@@ -259,8 +275,8 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
  // 4 the held egg, identical to the legacy builder.
  place(transformMesh(sphereMesh(.08f,4,6),p.facingX*.6f,.35f,p.facingZ*.6f,0),1,1,1,false);
  // 5,6 arms: tapered lathes + mitten hands, posed by state.
- place(animeArmMesh(-1.f,-swingArm,yOff,lean,p.charging,dodging,width,bodyY),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
- place(animeArmMesh(1.f,swingArm,yOff,lean,p.charging,dodging,width,bodyY),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
+ place(animeArmMesh(-1.f,-swingArm,yOff,lean,p.charging,dodging,width,bodyY,bracing),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
+ place(animeArmMesh(1.f,swingArm,yOff,lean,p.charging,dodging,width,bodyY,bracing),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
  // 7 apron: flared panel + symbol relief + waist tie, secondary colour.
  place(transformMesh(animeApronMesh(tmpl.symbol,width,bodyY),0.f,yOff,lean,0),sr*dim,sg*dim,sb*dim,true,kAnimeFabricRough);
  // 8 face: eyes, brows, mouth for the current expression, dark.
@@ -288,6 +304,7 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
  if(p.reviveTicks>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f});
  if(p.charging) m.parts.push_back(ModelPart{transformMesh(boxMesh(.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1});
  if(p.dodgeTime>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.3f,.2f),p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,0),r*.45f,g*.45f,b*.45f});
+ if(p.guarding) m.parts.push_back(ModelPart{guardRingMesh(p.x,p.z),kGuardRingR,kGuardRingG,kGuardRingB,.3f}); // guard shield ring
  return m;
 }
 // The player model dispatcher. Living anime-figure slots build the

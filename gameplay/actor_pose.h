@@ -20,7 +20,7 @@ inline ActorKey actorKey(const Player &p, bool showHealth, bool bossDefeated = f
           float(p.health),
           float(p.poisonDoses),
           float(p.reviveTicks),
-          p.charging ? 1.f : 0.f,
+          (p.charging ? 1.f : 0.f) + (p.guarding ? 2.f : 0.f), // element 4: charging bit 1, guarding bit 2 (the guard pose and ring)
           p.charging ? p.chargeTime : 0.f,
           p.dodgeTime > 0 ? 1.f : 0.f,
           p.dodgeX,

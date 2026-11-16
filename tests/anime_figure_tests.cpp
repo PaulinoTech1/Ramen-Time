@@ -294,6 +294,30 @@ int main() {
   require(actorKey(p,true,false)!=actorKey(c,true,false),"charging changes the cache key");
   require(actorKey(p,true,false)==actorKey(actorBase(p),true,false),"position and facing do not change the cache key");
  }
+ // --- Guard visuals (play-test 2026-11-16): pose, face, ring, cache key ---
+ {
+  auto idle=alivePlayer();
+  auto g=alivePlayer(); g.guarding=true;
+  require(validMesh(animeArmMesh(1.f,0.f,0.f,0.f,false,false,1.f,1.f,true)),"a guarding anime arm is valid");
+  require(playerExpression(g,true,false)==FaceExpression::Determined,"guarding June is Determined");
+  require(actorKey(idle,true,false)!=actorKey(g,true,false),"guarding changes the cache key, so the pose rebuilds");
+  auto cg=alivePlayer(); cg.charging=true; cg.guarding=true; auto c=alivePlayer(); c.charging=true;
+  require(actorKey(cg,true,false)!=actorKey(c,true,false),"guarding while charging still changes the key");
+  require(breathStepFor(g,60,true)==0,"guarding suppresses idle breathing");
+  // The guard arm reaches forward of the body and up to face height.
+  const Mesh arm=animeArmMesh(1.f,0.f,0.f,0.f,false,false,1.f,1.f,true);
+  float maxZ=-9.f,maxY=-9.f; for(const auto& v:arm.vertices) { maxZ=std::max(maxZ,v.z); maxY=std::max(maxY,v.y); }
+  require(maxZ>.35f && maxY>1.15f,"the guard arm is raised in front of the face");
+  // The ring appears only while guarding, as the last part, in the guard colour.
+  for(int slot:{0,5}) {
+   const Model plain=buildPlayerModel(slot,idle,0,true), guarded=buildPlayerModel(slot,g,0,true);
+   require(guarded.parts.size()==plain.parts.size()+1,"guarding adds exactly one part: the shield ring");
+   const auto& ring=guarded.parts.back();
+   require(ring.r==kGuardRingR && ring.g==kGuardRingG && ring.b==kGuardRingB && validMesh(ring.mesh),"the last part is the cyan guard ring");
+  }
+  const Model legacy=buildLegacyPlayerModel(0,g,0,true);
+  require(legacy.parts.back().g==kGuardRingG,"the legacy fallback figure shows the guard ring too");
+ }
  // --- Fallback validation ---
  {
   require(!animeFigureValid(Model{}),"an empty model fails validation");

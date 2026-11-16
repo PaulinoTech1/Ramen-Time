@@ -391,7 +391,10 @@ inline Mesh animeLegMesh(float side,float swing,float lunge,float legDrop,float 
 // rotation, exactly as the legacy builder does. width/bodyY scale
 // the geometry and the shoulder pivot only: swing, yOff, and zOff
 // stay unscaled, so the pose reads identically for every variant.
-inline Mesh animeArmMesh(float side,float swing,float yOff,float zOff,bool charging,bool dodging,float width=1.f,float bodyY=1.f) {
+// Guard (play-test 2026-11-16): both forearms swing forward and in, so
+// the hands cross in front of the face, a brace that reads from the
+// top-down camera. Charge and dodge poses win if they overlap.
+inline Mesh animeArmMesh(float side,float swing,float yOff,float zOff,bool charging,bool dodging,float width=1.f,float bodyY=1.f,bool guarding=false) {
  const float shoulderX=side*0.20f*width, shoulderY=1.12f*bodyY;
  Mesh m=transformMesh(latheMesh({{0.66f*bodyY,0.032f*width},{0.85f*bodyY,0.04f*width},{1.02f*bodyY,0.048f*width},{1.12f*bodyY,0.05f*width}},8),shoulderX,0.f,0.f,0);
  // Hand: a flattened paddle with a thumb bump on the inner side.
@@ -400,6 +403,12 @@ inline Mesh animeArmMesh(float side,float swing,float yOff,float zOff,bool charg
  m=mergeMeshes(m,hand);
  if(charging) m=pivotRotateZ(m,shoulderX,shoulderY,side*2.1f); // raised to head height, matching the legacy charge pose read
  else if(dodging) m=pivotRotateZ(m,shoulderX,shoulderY,side*1.35f); // out to the side, just below horizontal
+ else if(guarding) {
+  m=pivotRotateZ(m,shoulderX,shoulderY,-side*0.38f); // in toward the centre line
+  for(auto& v:m.vertices) v.y-=shoulderY;
+  m=rotateMeshX(m,-1.9f); // forward and a little above horizontal: hands meet in front of the face
+  for(auto& v:m.vertices) v.y+=shoulderY;
+ }
  m=transformMesh(m,0.f,yOff,zOff+swing,0);
  return m;
 }
@@ -955,7 +964,7 @@ inline FaceExpression playerExpression(const Player& p,bool showHealth,bool boss
  (void)showHealth; // Reserved: exploration-only expressions, if a later stage adds one.
  if(p.health<=0) return FaceExpression::Neutral; // downed models have no face
  if(bossDefeated) return FaceExpression::Happy;
- if(p.charging || p.dodgeTime>0) return FaceExpression::Determined;
+ if(p.charging || p.dodgeTime>0 || p.guarding) return FaceExpression::Determined;
  if(p.health<35) return FaceExpression::Hurt;
  return FaceExpression::Neutral;
 }
@@ -993,7 +1002,7 @@ inline int breathStepFor(const Player& p,int ticks,bool animeFigure,bool reduced
  if(!animeFigure || reducedMotion) return 0;
  if(p.health<=0) return 0;
  if(p.vx!=0.f || p.vz!=0.f) return 0; // moving: the walk pose owns the body
- if(p.charging || p.dodgeTime>0.f) return 0; // combat poses own the body
+ if(p.charging || p.dodgeTime>0.f || p.guarding) return 0; // combat poses own the body
  const int cycle=ticks%kBreathCycleTicks;
  const int norm=cycle<0?cycle+kBreathCycleTicks:cycle;
  return norm/(kBreathCycleTicks/kBreathSteps);
