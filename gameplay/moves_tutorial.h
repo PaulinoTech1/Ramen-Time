@@ -20,7 +20,9 @@ namespace ramen {
 // assumes no voice approach. Touch: Guard, Charge, and Aim have no
 // touch input path (controller-only bindings), so those lessons say
 // so plainly and stay skippable; a touch player is never soft-locked.
-enum class TutorialLesson { Move, Aim, Throw, HitTarget, Dodge, Charge, Guard, Pickup, Revive, Cure, SoyCard, Qte, Done };
+// Pickup follows Move (play-test 2026-11-16): the player refills at the
+// pile before any throwing lesson, so eggs are never a mystery.
+enum class TutorialLesson { Move, Pickup, Aim, Throw, HitTarget, Dodge, Charge, Guard, Revive, Cure, SoyCard, Qte, Done };
 inline constexpr int kTutorialLessonCount=12; // Done is the completion card, not a lesson
 struct MovesTutorial {
  bool active{};
@@ -104,7 +106,7 @@ struct MovesTutorial {
   arena.targetHealth=100; // the target is endlessly re-hittable; every lesson starts fresh
   for(unsigned i=0;i<12;i++) if(present(i,presence)) {
    auto& p=arena.players[i];
-   if(lesson==TutorialLesson::Pickup) { p.inventory=4; p.pickupCooldown=1.f; } // room to reload, and time to press Collect first
+   if(lesson==TutorialLesson::Pickup) { p.inventory=0; p.pickupCooldown=1.f; } // empty hands send the player to the pile; time to press Collect first
    else if(p.inventory<4) p.inventory=4; // every lesson starts with ammo
   }
   if(lesson==TutorialLesson::Revive) setupPartner(arena,presence,true);
@@ -153,6 +155,10 @@ struct MovesTutorial {
    if(qte.finished) { qteRan=true; qteSucceeded=qte.succeeded(); advance(arena,presence); }
    return;
   }
+  // Practice never strands an empty hand: outside the Pickup lesson an
+  // empty player is topped back up, so "keep throwing until one lands"
+  // always has eggs to throw.
+  if(lesson!=TutorialLesson::Pickup) for(unsigned i=0;i<12;i++) if(present(i,presence) && arena.players[i].inventory==0) arena.players[i].inventory=4;
   arena.clearEvents(); arena.step(in);
   bool complete=false;
   switch(lesson) {
@@ -198,7 +204,7 @@ struct MovesTutorial {
     if(collectPressTick>=0) {
      auto& p=arena.players[static_cast<std::size_t>(collectPressPlayer)];
      if(p.inventory>collectPressInventory) complete=true;
-     else if(lessonTicks-collectPressTick>60) { p.inventory=4; collectPressTick=-1; collectPressPlayer=-1; } // stale press: room to reload again, press again
+     else if(lessonTicks-collectPressTick>60) { p.inventory=0; collectPressTick=-1; collectPressPlayer=-1; } // stale press: room to reload again, press again
     }
     break;
    }
@@ -251,7 +257,7 @@ inline std::string tutorialText(const MovesTutorial& t) {
    out+=t.chargeReadySeen?"Charged! Release {Charge} to throw a charged egg.":"Hold {Charge} until the charge is ready, then release to throw a charged egg. A charged egg hits harder. (touch: charging has no touch button yet, skip this lesson with {Dodge})";
    break;
   case TutorialLesson::Guard: out+="Guard\nHold {Guard} to brace. Guarding halves boss damage and blocks thrown eggs. (touch: guarding has no touch button yet, skip this lesson with {Dodge})"; break;
-  case TutorialLesson::Pickup: out+="Pick up eggs\nStand by your egg pile and press {Collect} to pick up eggs. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)"; break;
+  case TutorialLesson::Pickup: out+="Pick up eggs\nYou have no eggs yet. Walk back to your egg pile and press {Collect} to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)"; break;
   case TutorialLesson::Revive:
    out+="Revive\n";
    out+=t.partnerSlot>=0?"A training partner is down beside you. Stand next to them and hold {Confirm} to revive them. You must stand still. (touch: hold INTERACT)":"Revive: stand beside a downed teammate and hold {Confirm} to revive them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";

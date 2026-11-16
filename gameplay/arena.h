@@ -25,7 +25,11 @@ constexpr float kStep=1.f/60.f;
 // tick, and cancelActions clears it on disconnect, stun, or cancel.
 // Touch players have no Guard input (the touch bar has no dodge
 // button either); Guard is controller-only.
-struct Input { float x{},z{},aimX{},aimZ{}; bool fire{},connected{}; bool dodge{},charge{},cancel{},interact{},collect{}; bool guard{}; };
+// lockToggle: R3 edge (lock-on toggle); aimHold: L2 held (aim mode). Both act only while a fight target is live (DualSense buttons design, build 1).
+struct Input { float x{},z{},aimX{},aimZ{}; bool fire{},connected{}; bool dodge{},charge{},cancel{},interact{},collect{}; bool guard{}; bool lockToggle{},aimHold{}; };
+inline constexpr float kAimLineMax=8.f;      // the L2 aim line's longest reach, world units
+inline constexpr float kAimWalkFactor=.5f;   // walk speed while holding L2 in a fight
+inline constexpr float kLockStickOverride=.5f; // a right stick past this aims by hand even while locked
 struct Player {
  float x{},z{3.5f},facingX{},facingZ{-1},vx{},vz{};
  int health{100},stunTicks{},poisonDoses{},poisonTicks{},inventory{},chargeTicks{},refillTicks{},reviveTicks{},reviveTarget{-1},reviveProtectionTicks{},stunImmuneTicks{},poisonImmuneTicks{};
@@ -33,6 +37,8 @@ struct Player {
  float chargeTime{},dodgeTime{},dodgeCooldown{},dodgeX{},dodgeZ{};
  bool charging{},chargeBlocked{};
  bool guarding{}; // set from Input::guard every tick; halves boss damage, blocks egg throws
+ bool lockedOn{}; // R3 lock-on: aim follows the fight target; transient, never saved
+ bool aiming{};   // L2 aim-hold this tick (fight only): half walk speed, aim line drawn
  bool present{},connected{},evading{};
  int lastPickupDelta{}; // Batch B/A8: eggs gained by the latest pickup (the ACTUAL delta after the cap clips it), for the +N reload display
  std::uint64_t lastPickupTick{}; // arena tick of the latest pickup; the display window is 60 ticks (see Arena::freshPickupDelta)
@@ -103,6 +109,16 @@ struct Arena {
  std::uint64_t ticks{};
  bool wideArena{};
  int encounterPartySize{1};
+ // The boss a lock-on aims at: the Golden Chicken in a combat arena, or the
+ // regional boss the encounter publishes before each step.
+ bool fightTargetValid{}; float fightTargetX{},fightTargetZ{};
+ // A beaten boss is no target (review finding: rings and half-speed aim lingered on the results screen).
+ bool fightTargetLive() const { return combat?boss.state!=BossState::Defeated:fightTargetValid; }
+ // The regional encounter calls this when its boss is defeated: it stops stepping the arena,
+ // so the per-player lock and aim must be cleared here or they would stay drawn.
+ void endFightTarget() { fightTargetValid=false; for(auto& p:players) { p.lockedOn=false; p.aiming=false; } }
+ float fightTargetPosX() const { return combat?boss.x:fightTargetX; }
+ float fightTargetPosZ() const { return combat?boss.z:fightTargetZ; }
  float playerHalfWidth() const { return wideArena?kMarketPlayerHalfWidth:7.f; }
  float projectileHalfWidth() const { return wideArena?kMarketProjectileHalfWidth:8.f; }
  explicit Arena(bool enableCombat=false):combat(enableCombat),wideArena(enableCombat) { if(combat) targetHealth=600; for(int p=0;p<12;++p) { players[p].x=pad(p); players[p].z=padZ(p); if(combat) players[p].inventory=12; } }
@@ -139,6 +155,10 @@ struct Arena {
   }
   for(int i=0;i<12;++i) {
    auto& p=players[i]; const auto& in=inputs[i]; p.connected=p.present&&in.connected&&p.health>0;
+   // R3 lock-on / L2 aim (DualSense build 1): fight-only, cleared when the fight target goes or the player is down.
+   if(!fightTargetLive() || p.health<=0 || !p.present) p.lockedOn=false;
+   else if(p.connected && in.lockToggle) p.lockedOn=!p.lockedOn;
+   p.aiming=p.connected && in.aimHold && fightTargetLive();
    if(p.stunImmuneTicks>0) --p.stunImmuneTicks;
    p.vx=p.vz=0;
    if(!p.connected) { cancelActions(i); continue; }
@@ -151,6 +171,10 @@ struct Arena {
    float ax=safe(in.aimX),az=safe(in.aimZ),aimLen=std::sqrt(ax*ax+az*az);
    if(aimLen>.15f) { p.facingX=ax/aimLen; p.facingZ=az/aimLen; }
    else if(len>.15f) { const float n=std::sqrt(x*x+z*z); p.facingX=x/n; p.facingZ=z/n; }
+   if(p.lockedOn && aimLen<=kLockStickOverride) { // locked: face the boss unless the right stick aims by hand
+    const float tx=fightTargetPosX()-p.x,tz=fightTargetPosZ()-p.z,td=std::sqrt(tx*tx+tz*tz);
+    if(td>.05f) { p.facingX=tx/td; p.facingZ=tz/td; }
+   }
    p.dodgeCooldown=std::max(0.f,p.dodgeCooldown-kStep);
    if(in.dodge && !in.cancel && p.dodgeTime<=0 && p.dodgeCooldown<=0) {
     const float n=std::sqrt(x*x+z*z);
@@ -162,7 +186,8 @@ struct Arena {
    }
    const float walkSpeed=(soy[i]==Soy::Light?4.6f:soy[i]==Soy::Hearth?3.6f:4.f)*static_cast<float>(build[i].walkPercent)/100.f;
    const float dodgeSpeed=10.f*(build[i].wokHei?1.25f:1.f)*(1.f+static_cast<float>(build[i].masteryDodgeSpeed)/100.f);
-   p.vx=p.dodgeTime>0?p.dodgeX*dodgeSpeed:x*walkSpeed; p.vz=p.dodgeTime>0?p.dodgeZ*dodgeSpeed:z*walkSpeed;
+   const float aimedWalk=p.aiming?walkSpeed*kAimWalkFactor:walkSpeed;
+   p.vx=p.dodgeTime>0?p.dodgeX*dodgeSpeed:x*aimedWalk; p.vz=p.dodgeTime>0?p.dodgeZ*dodgeSpeed:z*aimedWalk;
    p.x=std::clamp(p.x+p.vx*kStep,-playerHalfWidth(),playerHalfWidth()); p.z=std::clamp(p.z+p.vz*kStep,-4.5f,5.f);
    p.evading=p.dodgeTime>0;
    p.dodgeTime=std::max(0.f,p.dodgeTime-kStep);
@@ -362,4 +387,19 @@ struct Arena {
 
  }
 };
+// The L2 aim line's far end: from the player along their facing to the
+// arena's walk bounds (x +/- playerHalfWidth, z -4.5..5), capped at
+// kAimLineMax. Presentation only; the renderer dots the segment.
+inline std::pair<float,float> aimLineEnd(const Arena& a,int player) {
+ const auto& p=a.players[static_cast<std::size_t>(std::clamp(player,0,11))];
+ const float fx=p.facingX,fz=p.facingZ;
+ float t=kAimLineMax;
+ const float hw=a.playerHalfWidth();
+ if(fx>1e-6f) t=std::min(t,(hw-p.x)/fx); else if(fx<-1e-6f) t=std::min(t,(-hw-p.x)/fx);
+ if(fz>1e-6f) t=std::min(t,(5.f-p.z)/fz); else if(fz<-1e-6f) t=std::min(t,(-4.5f-p.z)/fz);
+ t=std::max(0.f,t);
+ return {p.x+fx*t,p.z+fz*t};
+}
+// Concentric lock rings under the boss: the n-th locked player (by slot order) gets the n-th ring.
+inline float lockRingRadius(int lockedOrdinal) { return 0.9f+0.12f*static_cast<float>(std::clamp(lockedOrdinal,0,11)); }
 }

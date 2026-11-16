@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The logo photo's own dark backdrop, so the badge sits the way it does in the source image. -->
+    <color name="ic_launcher_background">#1A1915</color>
+</resources>

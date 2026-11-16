@@ -14,25 +14,26 @@ int main() {
  // 19 globals after the per-player block.
  require(kMaxPlayers==12,"kMaxPlayers is 12");
  require(kPresenceMask==4095u,"presence mask is 12 bits");
- require(kFrameInputStride==11,"input stride is 11 floats");
+ require(kFrameInputStride==13,"input stride is 13 floats (lockToggle, aimHold appended)");
  require(kFrameSnapshotStride==10,"snapshot stride is 10 floats");
  require(kFrameSnapshotGlobals==19,"snapshot carries 19 globals");
- require(kFrameInputSize==132,"input packet is 132 floats");
+ require(kFrameInputSize==156,"input packet is 156 floats");
  require(kFrameSnapshotSize==139,"snapshot packet is 139 floats");
  require(kFrameSnapshotGlobalsBase==120,"globals base is 120");
  require(kFrameMaxSteps==6,"step clamp is 0-6");
  // The guard predicate: the native guard returns silently on
  // mismatch, so the predicate must reject every stale size. The
  // pre-expansion sizes (44/59) are the trap this test exists for.
- require(validFramePacket(132,139),"current sizes pass");
+ require(validFramePacket(156,139),"current sizes pass");
+ require(!validFramePacket(132,139),"the pre-lock-on 132-float input fails");
  require(!validFramePacket(44,59),"pre-expansion sizes fail");
  require(!validFramePacket(44,139),"stale input fails");
- require(!validFramePacket(132,59),"stale snapshot fails");
+ require(!validFramePacket(156,59),"stale snapshot fails");
  require(!validFramePacket(0,0),"empty packets fail");
- require(!validFramePacket(131,139),"one float short fails");
- require(!validFramePacket(133,139),"one float over fails");
- require(!validFramePacket(132,138),"one snapshot float short fails");
- require(!validFramePacket(132,140),"one snapshot float over fails");
+ require(!validFramePacket(155,139),"one float short fails");
+ require(!validFramePacket(157,139),"one float over fails");
+ require(!validFramePacket(156,138),"one snapshot float short fails");
+ require(!validFramePacket(156,140),"one snapshot float over fails");
  require(!validFramePacket(-1,139),"negative input fails");
  // Mask width: bit 11 is the last player bit; bit 12 is never a player.
  require((kPresenceMask&(1u<<11))!=0,"bit 11 is a player bit");
@@ -169,8 +170,8 @@ int main() {
  // Phase J re-verification (2026-11-13): the packet sizes are not just
  // literals, they are DERIVED from the player count and strides, so a
  // future kMaxPlayers change that forgets a size fails here, not
- // silently at the JNI guard. The 132/139 values stay frozen.
- require(kFrameInputSize==kMaxPlayers*kFrameInputStride,"132 = 12 players x 11-float stride");
+ // silently at the JNI guard. The 156/139 values stay frozen (input grew 132->156 for R3 lock-on and L2 aim, 2026-11-16).
+ require(kFrameInputSize==kMaxPlayers*kFrameInputStride,"156 = 12 players x 13-float stride");
  require(kFrameSnapshotSize==kMaxPlayers*kFrameSnapshotStride+kFrameSnapshotGlobals,"139 = 12 players x 10 floats + 19 globals");
  require(kFrameSnapshotGlobalsBase==kMaxPlayers*kFrameSnapshotStride,"globals base 120 = 12 players x 10 floats");
  require(kPresenceMask==(1u<<kMaxPlayers)-1u,"presence mask derives from the player count");

@@ -12,6 +12,7 @@ android {
   targetSdk = 37
   versionCode = providers.gradleProperty("ramenVersionCode").map(String::toInt).getOrElse(20) // override only to update a device install that carries a higher code (RT_2 is 26)
   versionName = providers.gradleProperty("ramenVersionName").getOrElse("0.1.20")
+  manifestPlaceholders["ramenAppLabel"] = providers.gradleProperty("ramenAppLabel").getOrElse("Ramen Time") // RT_2 device builds pass -PramenAppLabel=RT_2
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   ndk { abiFilters += "arm64-v8a" }
   if (!directNative) {

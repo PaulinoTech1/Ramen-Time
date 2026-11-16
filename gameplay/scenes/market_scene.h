@@ -219,20 +219,11 @@ inline Model buildMarketSceneModel() {
  for(int i=0;i<5;i++)
   add.box(-10.f,0.9f+0.65f*static_cast<float>(i),-5.7f,0.6f,0.26f,0.04f,kMarketStallColours[static_cast<std::size_t>(i)]);
  add.box(-10.65f,2.2f,-5.7f,0.05f,1.7f,0.05f,kKitSteelBracket,kMatSteel); // sign spine
- // Roof span: shallow trusses and beams only, y 4.3, no solid slab, so
- // the oblique camera keeps sight lines into the hall.
- for(float tx:{-8.f,-4.f,0.f,4.f,8.f})
-  add.box(tx,4.3f,0,0.12f,0.12f,6.f,kKitSteelBracket,kMatSteel); // truss beams
- add.box(0,4.3f,-3.f,11.f,0.1f,0.12f,kKitSteelBracket,kMatSteel); // long beams
- add.box(0,4.3f,3.f,11.f,0.1f,0.12f,kKitSteelBracket,kMatSteel);
- // Stage D truss dressing (additive): king posts and diagonal
- // struts. Omitted if it ever fails validation; the beams above
- // are the legacy look on their own.
- const auto trussDressing=buildShowcaseTrussDressing();
- if(showcaseValid(trussDressing,kShowcaseTrussBudget)) {
-  for(const auto& p:trussDressing.parts) m.parts.push_back(p);
- }
- // Warm ceiling lanterns hung from the trusses, with light pools below.
+ // Roof span removed (Boss play-test 2026-11-16): the truss beams, long
+ // beams, and Stage D truss dressing sat between the oblique camera and
+ // the arena floor, drawing dark stripes across the first boss fight.
+ // The hall is open above; buildShowcaseTrussDressing is no longer placed.
+ // Warm ceiling lanterns, with light pools below.
  // Stage D hangs sculpted paper lanterns; buildWarmLantern is the
  // verbatim legacy fallback.
  for(const auto& lanternPos : std::array<std::array<float,3>,3>{{

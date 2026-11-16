@@ -137,7 +137,13 @@ int main() {
   acceptOffer(s,1);
   // Move: walk.
   for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].x=1; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::Aim,"walking completes the Move lesson");
+  require(s.tutorial.lesson==TutorialLesson::Pickup,"walking completes the Move lesson, and the egg refill comes next");
+  require(s.arena.players[0].inventory==0,"the Pickup lesson starts with empty hands");
+  // Pickup: steer back to the pad, press Collect, wait for the reload.
+  steerTo(s,Arena::pad(0),Arena::padZ(0),1);
+  for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Pickup;t++) { auto in=idle(); in[0].collect=true; s.step(in,1); }
+  require(s.tutorial.lesson==TutorialLesson::Aim,"pressing Collect at the pile completes the Pickup lesson");
+  require(s.arena.players[0].inventory>0,"the player leaves the Pickup lesson holding eggs");
   // Aim: aim the right stick.
   for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Aim;t++) { auto in=idle(); in[0].aimX=1; s.step(in,1); }
   require(s.tutorial.lesson==TutorialLesson::Throw,"aiming completes the Aim lesson");
@@ -161,11 +167,7 @@ int main() {
   require(s.tutorial.lesson==TutorialLesson::Guard,"releasing a full charge completes the Charge lesson");
   // Guard: hold Guard for half a second.
   for(int t=0;t<40 && s.tutorial.lesson==TutorialLesson::Guard;t++) { auto in=idle(); in[0].guard=true; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::Pickup,"holding Guard completes the Guard lesson");
-  // Pickup: steer back to the pad, press Collect, wait for the reload.
-  steerTo(s,Arena::pad(0),Arena::padZ(0),1);
-  for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Pickup;t++) { auto in=idle(); in[0].collect=true; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::Revive,"pressing Collect at the pile completes the Pickup lesson");
+  require(s.tutorial.lesson==TutorialLesson::Revive,"holding Guard completes the Guard lesson");
   // Revive: hold Confirm beside the downed partner, standing still.
   require(s.tutorial.partnerSlot==1,"the training partner is the lowest unoccupied slot");
   require(s.arena.players[1].present && s.arena.players[1].health==0,"the partner is present and downed");
@@ -209,13 +211,13 @@ int main() {
   Session s=freshGame();
   acceptOffer(s,1);
   skipLesson(s,1);
-  require(s.tutorial.lesson==TutorialLesson::Aim,"Dodge skips the Move lesson");
-  skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
+  require(s.tutorial.lesson==TutorialLesson::Pickup,"Dodge skips the Move lesson");
+  skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::Dodge,"skips walk the lesson list");
   s.step(idle(),1);
   { auto in=idle(); in[0].dodge=true; s.step(in,1); }
   require(s.tutorial.lesson==TutorialLesson::Charge,"Dodge on the Dodge lesson completes it, never skips it");
-  skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
+  skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::SoyCard,"skips reach the soy card");
   skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::Qte,"Dodge skips the soy card");
@@ -224,6 +226,16 @@ int main() {
   require(s.tutorial.lesson==TutorialLesson::Done,"the QTE lesson completes on timeout even with Dodge mashing");
   require(s.tutorial.qteRan,"the timed-out QTE ran to completion");
  }
+ // --- An empty hand is topped up outside the Pickup lesson (play-test 2026-11-16) ---
+ {
+  Session s=freshGame();
+  acceptOffer(s,1);
+  for(int i=0;i<4;i++) skipLesson(s,1); // Move, Pickup, Aim, Throw
+  require(s.tutorial.lesson==TutorialLesson::HitTarget,"skips reach the HitTarget lesson");
+  s.arena.players[0].inventory=0; // every egg missed
+  s.step(idle(),1);
+  require(s.arena.players[0].inventory==4,"HitTarget refills an empty hand so the player can keep throwing");
+ }
  // --- Any present player's success advances; disconnects strand nobody ---
  {
   Session s=freshGame();
@@ -231,7 +243,9 @@ int main() {
   auto gone=idle(); gone[0].connected=false; gone[0].cancel=true;
   for(int t=0;t<10;t++) s.step(gone,3); // P1 gone before the lesson starts
   for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].connected=false; in[0].cancel=true; in[1].x=1; s.step(in,3); }
-  require(s.tutorial.lesson==TutorialLesson::Aim,"a second player advances the lesson after the first disconnects");
+  require(s.tutorial.lesson==TutorialLesson::Pickup,"a second player advances the lesson after the first disconnects");
+  { s.step(idle(),3); auto in=idle(); in[1].dodge=true; s.step(in,3); s.step(idle(),3); }
+  require(s.tutorial.lesson==TutorialLesson::Aim,"the second player can skip the Pickup lesson");
   // Everyone disconnects: no progress, no crash; reconnecting resumes.
   auto allGone=idle(); for(auto& i:allGone) { i.connected=false; i.cancel=true; }
   for(int t=0;t<30;t++) s.step(allGone,3);
@@ -243,7 +257,7 @@ int main() {
  {
   Session s=freshGame();
   acceptOffer(s,4095);
-  for(int i=0;i<8;i++) skipLesson(s,4095); // Move..Pickup
+  for(int i=0;i<8;i++) skipLesson(s,4095); // Move..Guard
   require(s.tutorial.lesson==TutorialLesson::Revive,"skips reach the Revive lesson");
   require(s.tutorial.partnerSlot<0,"a full party has no spare training partner");
   require(contains(tutorialText(s.tutorial),"words only"),"the full-party Revive lesson says it is words only");
@@ -259,7 +273,7 @@ int main() {
   Session s=freshGame();
   acceptOffer(s,1);
   for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].x=1; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::Aim,"the tutorial advanced before the save");
+  require(s.tutorial.lesson==TutorialLesson::Pickup,"the tutorial advanced before the save");
   const auto savedOpening=saveOpeningState(s.opening);
   Session restored;
   MarketOpening opened;

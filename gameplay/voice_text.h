@@ -472,7 +472,80 @@ inline std::string voiceAmbientText(const Session& s) {
 // branches above. The map summary replaces the guide only while
 // exploring: elsewhere the branch content wins (a map opened over
 // dialogue does not silence the story).
+// DIALOGUE ONLY (Boss play-test 2026-11-16: "the speech is driving me
+// crazy, make sure it is just for dialog"). This supersedes the
+// "dialogue and prompts are spoken" principle above: only characters
+// talking speak. Menus, shops, the builder, cooking, the challenge, QTE
+// commands, the tutorial, the map, guide and mission prompts, arrival
+// banners, opening narration and walking prompts, and fight results are
+// all silent. The per-surface helpers above are kept (and still tested)
+// as the source of the dialogue pieces.
+// A speaker line: "NAME: text", where NAME is capitals, spaces, and
+// name punctuation (the ambient-banner convention, see voiceAmbientText).
+inline bool voiceIsSpeakerLine(const std::string& text) {
+ const std::size_t colon=text.find(": ");
+ if(colon==std::string::npos || colon==0 || colon>40) return false;
+ const std::size_t lineEnd=text.find('\n');
+ if(lineEnd!=std::string::npos && lineEnd<colon) return false;
+ bool letter=false;
+ for(std::size_t i=0;i<colon;i++) {
+  const char c=text[i];
+  if(c>='A' && c<='Z') letter=true;
+  else if(c!=' ' && c!='\'' && c!='.' && c!='-' && c!='&') return false;
+ }
+ return letter;
+}
+inline std::string voiceOpeningDialogue(const MarketOpening& o) {
+ if(o.arrivalActive() || o.walking() || o.stage==OpeningStage::Entrance || o.stage==OpeningStage::Fight) return "";
+ if(o.line<0 || o.line>=kOpeningLineCount) return "";
+ const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
+ std::string out=std::string(l.speaker)+": ";
+ if(o.line==kOpeningFirstChoiceLine+1) out+=kOpeningFirstResponses[static_cast<std::size_t>(std::clamp(o.firstChoice,0,3))];
+ else if(o.line==kOpeningSecondChoiceLine+1) out+=kOpeningSecondResponses[static_cast<std::size_t>(std::clamp(o.secondChoice,0,2))];
+ else out+=l.text;
+ return out; // choice options are menu items: silent
+}
+inline std::string voiceWinterDialogue(const WinterRomance& w,const DistrictWorld& world) {
+ if(!world.exploring || world.area!=AreaId::Canal) return "";
+ const bool yearTwo=w.progress.complete() && !w.progress.active;
+ const Narrative& arc=yearTwo?w.continuation:w.progress;
+ if(!arc.active) return ""; // availability and directions are prompts: silent
+ const auto& story=yearTwo?kWinterYearTwo:kWinterStory;
+ const int page=arc.ready?arc.stage:std::max(0,arc.stage-1);
+ if(page<0 || page>=6) return "";
+ return story[static_cast<std::size_t>(page)].text;
+}
+inline std::string voiceCounterDialogue(const Session& s,unsigned presence) {
+ presence&=4095u;
+ if(s.cat.menuOpen) return "";
+ if(s.story.active) return voiceShapeModalText(narrativeText(s.story),true);
+ if(s.customer.open) return voiceShapeModalText(customerText(s.customer),false);
+ if(s.festival.open()) return "";
+ const std::string modal=storyOpenModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay);
+ if(!modal.empty()) return "";
+ return cookGreeting(s.meal,presence,s.progress.openingVictory); // the cook talking; the menu board stays silent
+}
 inline std::string speakableText(const Session& s,unsigned presence) {
+ presence&=4095u;
+ if(s.challenge.open || s.cooking.open || s.builder.open || s.progress.shopOpen) return "";
+ if(s.fortuneBlocking()) {
+  const int page=std::clamp(s.fortune.page,0,2);
+  return kFortuneScene[static_cast<std::size_t>(page)].text;
+ }
+ if(s.tutorial.active) return "";
+ if(s.world.exploring) {
+  if(s.map.open) return "";
+  if(s.genoScene.active) return s.ambientText; // Geno talking; the control hint stays silent
+  if(s.chats.active()) return voiceChatLine(s.chats);
+  if(s.winter.modalActive()) return voiceWinterDialogue(s.winter,s.world);
+  if(!s.ambientText.empty() && s.ambientTextTicks>0 && voiceIsSpeakerLine(s.ambientText)) return s.ambientText;
+  return "";
+ }
+ if(s.meal.counterOpen) return voiceCounterDialogue(s,presence);
+ if(!s.opening.fightReady()) return voiceOpeningDialogue(s.opening);
+ return "";
+}
+inline std::string speakableTextAllSurfaces(const Session& s,unsigned presence) { // pre-2026-11-16 behaviour, kept for the correspondence tests
  presence&=4095u;
  if(s.challenge.open) return voiceChallengeText(s.challenge);
  if(s.cooking.open) return voiceCookingText(s.cooking,presence);

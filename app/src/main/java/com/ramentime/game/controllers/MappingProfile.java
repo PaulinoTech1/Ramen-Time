@@ -11,7 +11,9 @@ import java.util.*;
  * bindings, out-of-range calibration) are repaired to defaults and flagged
  * in {@link #repaired}. Canonical form: fixed field order, Float.toString. */
 public final class MappingProfile {
- public static final String[] ACTIONS={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Explore","Pause","Map","Charge"};
+ // "Lock on" (R3) appended by DualSense build 1, 2026-11-16. New actions are only ever APPENDED:
+ // parse() loads a legacy record one action short by filling the newest binding from its default.
+ public static final String[] ACTIONS={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Explore","Pause","Map","Charge","Lock on"};
  public static final int FORMAT_VERSION=1;
  private static final String PREFIX="MP1";
  public final int[] defaults;
@@ -29,7 +31,7 @@ public final class MappingProfile {
  public static int indexOf(String action) { for(int i=0;i<ACTIONS.length;i++) if(ACTIONS[i].equals(action)) return i; return -1; }
  public int binding(String action) { int i=indexOf(action); if(i<0) throw new IllegalArgumentException("unknown action: "+action); return bindings[i]; }
  public int bindingAt(int index) { return bindings[index]; }
- public String actionFor(int keyCode) { for(int i=0;i<ACTIONS.length;i++) if(bindings[i]==keyCode) return ACTIONS[i]; return null; }
+ public String actionFor(int keyCode) { if(keyCode==0) return null; for(int i=0;i<ACTIONS.length;i++) if(bindings[i]==keyCode) return ACTIONS[i]; return null; } // 0 = unbound, never a button
  public boolean hasOverlap() { for(int i=0;i<bindings.length;i++) for(int j=i+1;j<bindings.length;j++) if(bindings[i]==bindings[j]) return true; return false; }
  /** Bind an action. Rejects a keycode already bound to a DIFFERENT action
   * (keeps the old binding); binding the same key to the same action is a
@@ -50,7 +52,13 @@ public final class MappingProfile {
  public boolean repair() {
   boolean changed=false;
   Set<Integer> seen=new HashSet<>();
-  for(int i=0;i<bindings.length;i++) { if(!seen.add(bindings[i])) { bindings[i]=defaults[i]; changed=true; } }
+  // A later duplicate takes its default when that key is free, else goes unbound (0): resetting to a
+  // taken default would leave the overlap in place (review finding: legacy R3 binding vs Lock on).
+  for(int i=0;i<bindings.length;i++) {
+   if(bindings[i]==0 || seen.add(bindings[i])) continue;
+   boolean defaultTaken=false; for(int j=0;j<bindings.length;j++) if(j!=i && bindings[j]==defaults[i]) defaultTaken=true;
+   bindings[i]=defaultTaken?0:defaults[i]; if(bindings[i]!=0) seen.add(bindings[i]); changed=true;
+  }
   if(!Float.isFinite(deadZone) || deadZone<0 || deadZone>.9f) { deadZone=.2f; changed=true; }
   for(int i=0;i<neutral.length;i++) if(!Float.isFinite(neutral[i]) || neutral[i]<-1 || neutral[i]>1) { neutral[i]=0; changed=true; }
   if(!Float.isFinite(triggerDeadZone) || triggerDeadZone<0 || triggerDeadZone>.5f) { triggerDeadZone=0; changed=true; }
@@ -84,8 +92,14 @@ public final class MappingProfile {
   MappingProfile p=new MappingProfile(defaultKeys);
   try {
    String[] keys=fields[1].split(",",-1);
-   if(keys.length!=ACTIONS.length) return null;
+   final boolean legacy=keys.length==ACTIONS.length-1; // saved before "Lock on" existed
+   if(keys.length!=ACTIONS.length && !legacy) return null;
    for(int i=0;i<keys.length;i++) p.bindings[i]=Integer.parseInt(keys[i]);
+   if(legacy) { // the new action takes its default only when that key is free; a player's own binding is never displaced
+    final int last=ACTIONS.length-1; boolean taken=false;
+    for(int i=0;i<last;i++) taken|=p.bindings[i]==p.defaults[last];
+    p.bindings[last]=taken?0:p.defaults[last];
+   }
    p.deadZone=Float.parseFloat(fields[2]);
    String[] neutrals=fields[3].split(",",-1);
    if(neutrals.length!=4) return null;

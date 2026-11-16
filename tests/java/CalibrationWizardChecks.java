@@ -6,7 +6,7 @@ import java.util.*;
 public final class CalibrationWizardChecks {
  static int checks;
  static void check(boolean pass) { checks++; if(!pass) throw new AssertionError("check "+checks); }
- static final int[] DEFAULTS={96,97,98,99,100,101,102,103,104,105};
+ static final int[] DEFAULTS={96,97,98,99,100,101,102,103,104,105,107}; // 107: Lock on (R3), DualSense build 1
  static Map<Integer,Float> sample(float x,float y,float ax,float ay,float tl,float tr,float hx,float hy) {
   Map<Integer,Float> m=new HashMap<>();
   m.put(NormalizedGamepad.AXIS_X,x); m.put(NormalizedGamepad.AXIS_Y,y);

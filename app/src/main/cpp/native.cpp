@@ -18,6 +18,7 @@
 #include "gameplay/session.h"
 #include "gameplay/qa_lab.h" // RAMEN QA LAB checks (validation P5): scratch-state replay/codec checks, additive JNI only.
 #include "gameplay/voice_text.h" // Voice milestone (C4): speakableText() derivation, refreshed once per frame below
+#include "gameplay/cutaway.h" // world navigation 2026-11-16: buildings in front of a player drop to stubs
 #include "gameplay/save_migration.h"
 #include "gameplay/egg_scatter.h"
 #include "gameplay/farewell.h"
@@ -283,6 +284,26 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,breathStep);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
  flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
 }
+// DualSense build 1: each locked player's ring under the boss (concentric,
+// in the player's identity colour) and each aiming player's dotted line
+// along their aim to aimLineEnd. Flat boxes only; drawn in every boss fight.
+void drawLockAndAim(const ramen::Arena& a,float bossX,float bossZ) {
+ int ordinal=0;
+ for(int i=0;i<12;++i) {
+  const auto& p=a.players[static_cast<std::size_t>(i)];
+  if(!p.present || p.health<=0) continue;
+  float r,g,b; ramen::playerColor(i,r,g,b);
+  if(p.lockedOn) {
+   const float radius=ramen::lockRingRadius(ordinal++);
+   for(int k=0;k<24;k++) { const float angle=float(k)*6.2831853f/24; box(bossX+std::cos(angle)*radius,.03f,bossZ+std::sin(angle)*radius,.05f,.01f,.05f,r,g,b); }
+  }
+  if(p.aiming) {
+   const auto end=ramen::aimLineEnd(a,i);
+   const float dx=end.first-p.x,dz=end.second-p.z,len=std::sqrt(dx*dx+dz*dz);
+   for(float t=.5f;t<=len;t+=.5f) box(p.x+dx/len*t,.03f,p.z+dz/len*t,.04f,.01f,.04f,r,g,b);
+  }
+ }
+}
 // Keys include exactly the inputs used by these visual builders; never save state.
 // One place picks the builder for an area, so the cached path and the
 // graphicsMode<2 fallback can never disagree about which model an area
@@ -324,26 +345,51 @@ struct AreaSceneKey {
  int wetMilli=0;
  bool operator==(const AreaSceneKey& o) const { return area==o.area && wetMilli==o.wetMilli; }
 };
-void drawCachedAreaScene(ramen::AreaId area,float wet) {
+// Cutaway (world navigation design 2026-11-16, section 1): the present
+// walkers' positions this frame, in the current area's local coordinates
+// (the same space the scene builders use).
+struct CutawayPlayers { std::array<float,12> x{},z{}; std::array<bool,12> present{}; };
+CutawayPlayers cutawayPlayers(unsigned presence) {
+ CutawayPlayers p;
+ for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { p.x[i]=session.world.walkers[i].x; p.z[i]=session.world.walkers[i].z; p.present[i]=true; }
+ return p;
+}
+void drawCachedAreaScene(ramen::AreaId area,float wet,unsigned presence) {
  AreaSceneKey key;
  key.area=area;
  key.wetMilli=area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
  static AreaSceneKey oldKey;
+ static ramen::CutawaySplit split;
+ static ramen::CutawayState state;
  static ramen::Model model;
  static bool valid=false;
  static unsigned long long revision=0;
- if(!valid || !(key==oldKey)) {const auto t=ramen::gfxNow();model=buildAreaSceneModel(area,wet,true);ramen::glStats.buildMs+=ramen::gfxNow()-t;oldKey=key;valid=true;revision=nextSlot0Revision();}
+ bool recompose=false;
+ if(!valid || !(key==oldKey)) {const auto t=ramen::gfxNow();split=ramen::splitForCutaway(buildAreaSceneModel(area,wet,true));state.reset(split.groups.size());ramen::glStats.buildMs+=ramen::gfxNow()-t;oldKey=key;valid=true;recompose=true;}
+ // Interiors keep their look (areaUsesCutaway): no presence, so nothing ever stubs there.
+ const auto players=cutawayPlayers(ramen::areaUsesCutaway(area)?presence:0u);
+ if(state.step(split.groups,players.x.data(),players.z.data(),players.present.data(),12)) recompose=true;
+ // Recompose (concatenate prebuilt full/stub parts) only when the stub set changes: never per frame.
+ if(recompose) {const auto t=ramen::gfxNow();model=ramen::composeCutaway(split,state.stubbed);ramen::glStats.buildMs+=ramen::gfxNow()-t;revision=nextSlot0Revision();}
  flushBoxes();gpu.cached(model,ramen::kKitSlotIndex,revision);legacyState();
 }
 // The single area-scene entry point. The cached path runs only at
 // graphicsMode>=2; below mode 2 the same builder draws per frame with
 // drawModel. Technocopia floor 6 uses the low-detail variant on the
 // fallback path (852 tris vs 1472); the cached path uses high detail.
-void drawAreaScene() {
+// Both paths apply the cutaway, so they never disagree.
+void drawAreaScene(unsigned presence) {
  const auto& world=session.world;
  if(world.area==ramen::AreaId::Market) return;
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
- if(graphicsMode>=2) drawCachedAreaScene(world.area,wet); else drawModel(buildAreaSceneModel(world.area,wet,false));
+ if(graphicsMode>=2) { drawCachedAreaScene(world.area,wet,presence); return; }
+ static AreaSceneKey oldKey; static bool valid=false;
+ static ramen::CutawaySplit split; static ramen::CutawayState state;
+ AreaSceneKey key; key.area=world.area; key.wetMilli=world.area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
+ if(!valid || !(key==oldKey)) { split=ramen::splitForCutaway(buildAreaSceneModel(world.area,wet,false)); state.reset(split.groups.size()); oldKey=key; valid=true; }
+ const auto players=cutawayPlayers(ramen::areaUsesCutaway(world.area)?presence:0u);
+ state.step(split.groups,players.x.data(),players.z.data(),players.present.data(),12);
+ drawModel(ramen::composeCutaway(split,state.stubbed));
 }
 // Per-district GPU cache (Engine Round 1, Finding 1): one slot per
 // AreaId holds the district's low-detail scene merged with its vista,
@@ -612,7 +658,7 @@ void drawDistrict(unsigned presence) {
     // Players, roster NPCs, and pedestrians are still not drawn
     // indoors (a pre-existing gap, not Batch C scope); the speakers
     // draw so the wired dialogue has visible speakers.
-    drawAreaScene();
+    drawAreaScene(presence);
     drawWalkups();
   } else {
     // Seamless neighbours (Stream 2): the current area plus each loaded
@@ -700,7 +746,7 @@ void drawDistrict(unsigned presence) {
     // cached variant w15 asked for is the NorwichStreet case in
     // buildAreaSceneModel, keyed by the same AreaSceneKey as every other
     // area, so the shared slot 0 cannot go stale.
-    drawAreaScene();
+    drawAreaScene(presence);
     // w16 vistas (e01 dedupe applied): after the scene, before the details loop.
     // Areas with no vista return an empty model and draw nothing.
     // Portland draws only the w11 Union Station vista (180 tris,
@@ -1251,6 +1297,7 @@ void drawRegionalFight() {
   drawPlayer(i,p,ra.ticks,true,rf.bossState()==(int)ramen::BossState::Defeated); // regional boss fight: health bar shows; victory reads Happy
  }
  const float bx=rf.bossX(),bz=rf.bossZ(),bh=rf.bossHeight();
+ drawLockAndAim(ra,bx,bz); // R3 lock rings, L2 aim line
  const int state=rf.bossState();
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
   for(int i=0;i<32;i++) { const float angle=float(i)*6.2831853f/32; box(x+std::cos(angle)*radius,.08f,z+std::sin(angle)*radius,.075f,.04f,.075f,r,g,b); }
@@ -1411,12 +1458,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(qaRenderArmed) { for(int drain=0; drain<16 && glGetError()!=GL_NO_ERROR; ++drain) {} }
  if(!ramen::validFramePacket(env->GetArrayLength(controls),env->GetArrayLength(output))) return;
  const auto inputStart=profiler.start();
- // 11 floats per player: x,z,aimX,aimZ,fire,connected,dodge,charge,
- // cancel,interact,guard; collect rides in collectMask.
+ // kFrameInputStride (13) floats per player: x,z,aimX,aimZ,fire,connected,dodge,charge,
+ // cancel,interact,guard,lockToggle,aimHold; collect rides in collectMask.
  std::array<float,ramen::kFrameInputSize> raw{}; env->GetFloatArrayRegion(controls,0,ramen::kFrameInputSize,raw.data());
  if(env->ExceptionCheck()) return;
  std::array<ramen::Input,12> inputs{};
- for(int i=0;i<12;++i) inputs[i]={raw[i*11],raw[i*11+1],raw[i*11+2],raw[i*11+3],raw[i*11+4]>.5f,raw[i*11+5]>.5f,raw[i*11+6]>.5f,raw[i*11+7]>.5f,raw[i*11+8]>.5f,raw[i*11+9]>.5f,(collectMask&(1<<i))!=0,raw[i*11+10]>.5f};
+ constexpr int S=ramen::kFrameInputStride;
+ for(int i=0;i<12;++i) inputs[i]={raw[i*S],raw[i*S+1],raw[i*S+2],raw[i*S+3],raw[i*S+4]>.5f,raw[i*S+5]>.5f,raw[i*S+6]>.5f,raw[i*S+7]>.5f,raw[i*S+8]>.5f,raw[i*S+9]>.5f,(collectMask&(1<<i))!=0,raw[i*S+10]>.5f,raw[i*S+11]>.5f,raw[i*S+12]>.5f};
  if(graphicsProbeScene>=2) {
   presence=graphicsProbeScene==2?0:15;
   for(int i=0;i<4;i++) {inputs[i]={};inputs[i].connected=true;}
@@ -1433,7 +1481,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  const double simStart=ramen::gfxNow();
  for(int tick=0;tick<std::clamp(int(steps),0,6);++tick) {
   session.step(inputs,static_cast<unsigned>(presence)&ramen::kPresenceMask,&profiler); // opening -> fight -> ramen counter (Phase 9)
-  for(auto& input:inputs) { input.fire=false; input.dodge=false; input.cancel=false; input.collect=false; }
+  for(auto& input:inputs) { input.fire=false; input.dodge=false; input.cancel=false; input.collect=false; input.lockToggle=false; } // one-shots reach exactly one step
  }
  if(profiler.enabled) { frameStats.sim.add(ramen::gfxNow()-simStart); frameStats.players=std::popcount(static_cast<unsigned>(presence)&ramen::kPresenceMask); }
  // A render that advances no ticks (the pause overlay sets steps=0)
@@ -1511,6 +1559,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   contactShadow(p.x,p.z,.48f,.32f);
   drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated); // M7: the player model (body, spherical head, feet, egg, status, health, markers); arena is the Golden Chicken fight, so the health bar shows; victory reads Happy
  }
+ drawLockAndAim(arena,arena.boss.x,arena.boss.z); // R3 lock rings, L2 aim line
  const auto& boss=arena.boss;
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
   const auto mesh=ramen::telegraphRing(x,z,radius);
