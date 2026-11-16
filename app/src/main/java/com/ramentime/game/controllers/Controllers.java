@@ -27,7 +27,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
  private final SharedPreferences prefs;
  private final Map<String,boolean[]> vibratorCaps=new HashMap<>(); // identity -> {hasVibrator, hasAmplitudeControl}: the Binder vibrator lookup is cached (G-028 B-M2); pruned to the live enumeration in refresh(), invalidated for a device id on onInputDeviceChanged (G-033 L-C1)
  private final Set<String> vibratorLogWarned=new HashSet<>(); // identities whose first vibrator-lookup failure was already logged (G-033 L-C3); pruned with vibratorCaps
- public static final int[] DEFAULT_KEYS={KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_BUTTON_B,KeyEvent.KEYCODE_BUTTON_X,KeyEvent.KEYCODE_BUTTON_Y,KeyEvent.KEYCODE_BUTTON_R1,KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_BUTTON_L2,KeyEvent.KEYCODE_BUTTON_START,KeyEvent.KEYCODE_BUTTON_1,KeyEvent.KEYCODE_BUTTON_R2};
+ public static final int[] DEFAULT_KEYS={KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_BUTTON_B,KeyEvent.KEYCODE_BUTTON_X,KeyEvent.KEYCODE_BUTTON_Y,KeyEvent.KEYCODE_BUTTON_R1,KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_BUTTON_L2,KeyEvent.KEYCODE_BUTTON_START,KeyEvent.KEYCODE_BUTTON_1,KeyEvent.KEYCODE_BUTTON_R2,KeyEvent.KEYCODE_BUTTON_THUMBR}; // THUMBR: "Lock on" (R3), DualSense build 1
  public Controllers(Context c,Runnable changed) {
   this.changed=changed; input=c.getSystemService(InputManager.class); prefs=c.getSharedPreferences("controllers",0);
   Arrays.fill(latest,"No input");

@@ -5,7 +5,7 @@ import java.util.*;
 public final class ProfileStoreChecks {
  static int checks;
  static void check(boolean pass) { checks++; if(!pass) throw new AssertionError("check "+checks); }
- static final int[] DEFAULTS={96,97,98,99,100,101,102,103,104,105};
+ static final int[] DEFAULTS={96,97,98,99,100,101,102,103,104,105,107}; // 107: Lock on (R3), DualSense build 1
  public static void main(String[] args) {
   ProfileStore s=new ProfileStore(DEFAULTS);
   check(s.resolve("nobody")==s.global());

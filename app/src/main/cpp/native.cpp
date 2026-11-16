@@ -284,6 +284,26 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,breathStep);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
  flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
 }
+// DualSense build 1: each locked player's ring under the boss (concentric,
+// in the player's identity colour) and each aiming player's dotted line
+// along their aim to aimLineEnd. Flat boxes only; drawn in every boss fight.
+void drawLockAndAim(const ramen::Arena& a,float bossX,float bossZ) {
+ int ordinal=0;
+ for(int i=0;i<12;++i) {
+  const auto& p=a.players[static_cast<std::size_t>(i)];
+  if(!p.present || p.health<=0) continue;
+  float r,g,b; ramen::playerColor(i,r,g,b);
+  if(p.lockedOn) {
+   const float radius=ramen::lockRingRadius(ordinal++);
+   for(int k=0;k<24;k++) { const float angle=float(k)*6.2831853f/24; box(bossX+std::cos(angle)*radius,.03f,bossZ+std::sin(angle)*radius,.05f,.01f,.05f,r,g,b); }
+  }
+  if(p.aiming) {
+   const auto end=ramen::aimLineEnd(a,i);
+   const float dx=end.first-p.x,dz=end.second-p.z,len=std::sqrt(dx*dx+dz*dz);
+   for(float t=.5f;t<=len;t+=.5f) box(p.x+dx/len*t,.03f,p.z+dz/len*t,.04f,.01f,.04f,r,g,b);
+  }
+ }
+}
 // Keys include exactly the inputs used by these visual builders; never save state.
 // One place picks the builder for an area, so the cached path and the
 // graphicsMode<2 fallback can never disagree about which model an area
@@ -1277,6 +1297,7 @@ void drawRegionalFight() {
   drawPlayer(i,p,ra.ticks,true,rf.bossState()==(int)ramen::BossState::Defeated); // regional boss fight: health bar shows; victory reads Happy
  }
  const float bx=rf.bossX(),bz=rf.bossZ(),bh=rf.bossHeight();
+ drawLockAndAim(ra,bx,bz); // R3 lock rings, L2 aim line
  const int state=rf.bossState();
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
   for(int i=0;i<32;i++) { const float angle=float(i)*6.2831853f/32; box(x+std::cos(angle)*radius,.08f,z+std::sin(angle)*radius,.075f,.04f,.075f,r,g,b); }
@@ -1437,12 +1458,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(qaRenderArmed) { for(int drain=0; drain<16 && glGetError()!=GL_NO_ERROR; ++drain) {} }
  if(!ramen::validFramePacket(env->GetArrayLength(controls),env->GetArrayLength(output))) return;
  const auto inputStart=profiler.start();
- // 11 floats per player: x,z,aimX,aimZ,fire,connected,dodge,charge,
- // cancel,interact,guard; collect rides in collectMask.
+ // kFrameInputStride (13) floats per player: x,z,aimX,aimZ,fire,connected,dodge,charge,
+ // cancel,interact,guard,lockToggle,aimHold; collect rides in collectMask.
  std::array<float,ramen::kFrameInputSize> raw{}; env->GetFloatArrayRegion(controls,0,ramen::kFrameInputSize,raw.data());
  if(env->ExceptionCheck()) return;
  std::array<ramen::Input,12> inputs{};
- for(int i=0;i<12;++i) inputs[i]={raw[i*11],raw[i*11+1],raw[i*11+2],raw[i*11+3],raw[i*11+4]>.5f,raw[i*11+5]>.5f,raw[i*11+6]>.5f,raw[i*11+7]>.5f,raw[i*11+8]>.5f,raw[i*11+9]>.5f,(collectMask&(1<<i))!=0,raw[i*11+10]>.5f};
+ constexpr int S=ramen::kFrameInputStride;
+ for(int i=0;i<12;++i) inputs[i]={raw[i*S],raw[i*S+1],raw[i*S+2],raw[i*S+3],raw[i*S+4]>.5f,raw[i*S+5]>.5f,raw[i*S+6]>.5f,raw[i*S+7]>.5f,raw[i*S+8]>.5f,raw[i*S+9]>.5f,(collectMask&(1<<i))!=0,raw[i*S+10]>.5f,raw[i*S+11]>.5f,raw[i*S+12]>.5f};
  if(graphicsProbeScene>=2) {
   presence=graphicsProbeScene==2?0:15;
   for(int i=0;i<4;i++) {inputs[i]={};inputs[i].connected=true;}
@@ -1459,7 +1481,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  const double simStart=ramen::gfxNow();
  for(int tick=0;tick<std::clamp(int(steps),0,6);++tick) {
   session.step(inputs,static_cast<unsigned>(presence)&ramen::kPresenceMask,&profiler); // opening -> fight -> ramen counter (Phase 9)
-  for(auto& input:inputs) { input.fire=false; input.dodge=false; input.cancel=false; input.collect=false; }
+  for(auto& input:inputs) { input.fire=false; input.dodge=false; input.cancel=false; input.collect=false; input.lockToggle=false; } // one-shots reach exactly one step
  }
  if(profiler.enabled) { frameStats.sim.add(ramen::gfxNow()-simStart); frameStats.players=std::popcount(static_cast<unsigned>(presence)&ramen::kPresenceMask); }
  // A render that advances no ticks (the pause overlay sets steps=0)
@@ -1537,6 +1559,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   contactShadow(p.x,p.z,.48f,.32f);
   drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated); // M7: the player model (body, spherical head, feet, egg, status, health, markers); arena is the Golden Chicken fight, so the health bar shows; victory reads Happy
  }
+ drawLockAndAim(arena,arena.boss.x,arena.boss.z); // R3 lock rings, L2 aim line
  const auto& boss=arena.boss;
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
   const auto mesh=ramen::telegraphRing(x,z,radius);

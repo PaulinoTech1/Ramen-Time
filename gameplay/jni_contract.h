@@ -12,10 +12,10 @@ namespace ramen {
 // sizes against kMaxPlayers so a missed site fails the gate.
 inline constexpr int kMaxPlayers{12};
 inline constexpr unsigned kPresenceMask{(1u<<kMaxPlayers)-1u}; // 4095: presence + collectMask bits
-inline constexpr int kFrameInputStride{11}; // x,z,aimX,aimZ,fire,connected,dodge,charge,cancel,interact,guard; collect rides in collectMask
+inline constexpr int kFrameInputStride{13}; // x,z,aimX,aimZ,fire,connected,dodge,charge,cancel,interact,guard,lockToggle,aimHold; collect rides in collectMask (13 since DualSense build 1: R3 lock-on, L2 aim)
 inline constexpr int kFrameSnapshotStride{10}; // x,z,inventory,health,events,connected,chargeTime,dodgeCooldown,dodgeTime,reviveTicks/90
 inline constexpr int kFrameSnapshotGlobals{19}; // boss/opening/counter/diner/truffle globals after the per-player block
-inline constexpr int kFrameInputSize{kMaxPlayers*kFrameInputStride}; // 132
+inline constexpr int kFrameInputSize{kMaxPlayers*kFrameInputStride}; // 156
 inline constexpr int kFrameSnapshotSize{kMaxPlayers*kFrameSnapshotStride+kFrameSnapshotGlobals}; // 139
 inline constexpr int kFrameSnapshotGlobalsBase{kMaxPlayers*kFrameSnapshotStride}; // 120
 inline constexpr int kFrameMaxSteps{6};

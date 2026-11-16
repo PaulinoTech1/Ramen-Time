@@ -30,7 +30,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int actor=MenuControls.actor(controllers.assignments.devices);
   if(actor==0 && MenuControls.touchFallback(controllers.assignments.devices[0])) touchPlayer=true;
   publish();
-  synchronized(inputLock) { if(command==0) pending[actor*11+4]=1; else touchMenuNav[actor]=command; }
+  synchronized(inputLock) { if(command==0) pending[actor*STRIDE+4]=1; else touchMenuNav[actor]=command; }
   hudDirty=true;
  }
  private boolean graphicsProbe;
@@ -92,7 +92,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // gameplay/jni_contract.h (kFrameInputSize=132, kFrameSnapshotSize=139);
  // the native guard returns silently on mismatch. Phase E routes all
  // 12 slots; publish() fills every assigned slot.
- private final float[] pending=new float[132], controls=new float[132], snapshot=new float[139];
+ // STRIDE 13 since DualSense build 1 (index 11 lockToggle one-shot, 12 aimHold held); kFrameInputSize=156.
+ static final int STRIDE=13;
+ private final float[] pending=new float[12*STRIDE], controls=new float[12*STRIDE], snapshot=new float[139];
+ private final boolean[] exploreKeyHeld=new boolean[12]; // the Explore key (L2) held: aim-hold in fights
  private int presence,collectPending;
  private final boolean[] interacting=new boolean[12];
  private final boolean[] chargeButton=new boolean[12], chargeHeld=new boolean[12], triggerArmed={true,true,true,true,true,true,true,true,true,true,true,true};
@@ -742,16 +745,27 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    for(int p=0;p<12;p++) {
     if(controllers.assignments.identities[p]!=null) presence|=1<<p;
     int id=controllers.assignments.devices[p]; Map<Integer,Float> axes=controllers.axes.getOrDefault(id,Collections.emptyMap());
-    pending[p*11]=axes.getOrDefault(MotionEvent.AXIS_X,0f); pending[p*11+1]=menuActive()?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,0f),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,0f);
-    pending[p*11+2]=axes.getOrDefault(MotionEvent.AXIS_Z,0f); pending[p*11+3]=axes.getOrDefault(MotionEvent.AXIS_RZ,0f);
-    pending[p*11+5]=id>=0?1:0;
-    pending[p*11+9]=interacting[p]?1:0;
-    pending[p*11+7]=chargeHeld[p] && triggerArmed[p]?1:0;
-    pending[p*11+10]=guardHeld[p]?1:0; // Guard is a held input, like charge; never cleared as a one-shot
-    if(id<0 && !(p==0 && touchPlayer)) { collectPending&=~(1<<p); pending[p*11+4]=pending[p*11+6]=pending[p*11+7]=pending[p*11+9]=pending[p*11+10]=0; chargeHeld[p]=chargeButton[p]=interacting[p]=guardHeld[p]=false; pending[p*11+9]=0; if(controllers.assignments.identities[p]!=null) { triggerArmed[p]=false; pending[p*11+8]=1; } }
+    pending[p*STRIDE]=axes.getOrDefault(MotionEvent.AXIS_X,0f); pending[p*STRIDE+1]=menuActive()?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,0f),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,0f);
+    pending[p*STRIDE+2]=axes.getOrDefault(MotionEvent.AXIS_Z,0f); pending[p*STRIDE+3]=axes.getOrDefault(MotionEvent.AXIS_RZ,0f);
+    pending[p*STRIDE+5]=id>=0?1:0;
+    pending[p*STRIDE+9]=interacting[p]?1:0;
+    pending[p*STRIDE+7]=chargeHeld[p] && triggerArmed[p]?1:0;
+    pending[p*STRIDE+10]=guardHeld[p]?1:0; // Guard is a held input, like charge; never cleared as a one-shot
+    pending[p*STRIDE+12]=aimHeld(p)?1:0; // L2 held: aim mode in fights (the native side ignores it elsewhere)
+    if(id<0 && !(p==0 && touchPlayer)) { collectPending&=~(1<<p); pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+7]=pending[p*STRIDE+9]=pending[p*STRIDE+10]=pending[p*STRIDE+11]=pending[p*STRIDE+12]=0; exploreKeyHeld[p]=false; chargeHeld[p]=chargeButton[p]=interacting[p]=guardHeld[p]=false; pending[p*STRIDE+9]=0; if(controllers.assignments.identities[p]!=null) { triggerArmed[p]=false; pending[p*STRIDE+8]=1; } }
    }
    if(touchPlayer && controllers.assignments.devices[0]<0) { presence|=1; pending[0]=touchX; pending[1]=touchZ; pending[5]=1; }
   }
+ }
+ // L2 aim-hold: the left trigger past half travel, or the Explore key held (a remapped or digital L2).
+ private boolean aimHeld(int p) {
+  if(exploreKeyHeld[p]) return true;
+  int id=controllers.assignments.devices[p]; if(id<0) return false;
+  return controllers.axes.getOrDefault(id,Collections.emptyMap()).getOrDefault(MotionEvent.AXIS_LTRIGGER,0f)>=.5f;
+ }
+ // A live boss fight (opening Golden Chicken, rematch, or regional): L2 aims here instead of exploring.
+ private boolean inFight() {
+  return !inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune || regionalActive();
  }
  private float triggerValue(int p) {
   int id=controllers.assignments.devices[p]; InputDevice d=id>=0?InputDevice.getDevice(id):null;
@@ -766,7 +780,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   touchX=touchZ=0;
   Arrays.fill(menuUpHeld,false); Arrays.fill(menuDownHeld,false); Arrays.fill(touchMenuNav,0);
   Arrays.fill(interacting,false); Arrays.fill(chargeHeld,false); Arrays.fill(chargeButton,false); Arrays.fill(triggerArmed,false); Arrays.fill(guardHeld,false);
-  synchronized(inputLock) { collectPending=0; for(int p=0;p<12;p++) { pending[p*11+4]=pending[p*11+6]=pending[p*11+7]=pending[p*11+9]=pending[p*11+10]=0; pending[p*11+8]=1; } }
+  Arrays.fill(exploreKeyHeld,false);
+  synchronized(inputLock) { collectPending=0; for(int p=0;p<12;p++) { pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+7]=pending[p*STRIDE+9]=pending[p*STRIDE+10]=pending[p*STRIDE+11]=pending[p*STRIDE+12]=0; pending[p*STRIDE+8]=1; } }
   controllers.feedback.stopAll(); controllers.clearInput();
  }
  private void updateRendering() {
@@ -1094,7 +1109,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(!focused || mapOpen()) { exploreAxisHeld[p]=false; return; }
   Map<Integer,Float> a=controllers.axes.getOrDefault(controllers.assignments.devices[p],Collections.emptyMap());
   boolean pressed=a.getOrDefault(MotionEvent.AXIS_LTRIGGER,0f)>=.5f;
-  if(pressed && !exploreAxisHeld[p]) { exploreRequested=true; hudDirty=true; }
+  if(pressed && !exploreAxisHeld[p] && !inFight()) { exploreRequested=true; hudDirty=true; } // in a fight L2 is aim-hold (publish packs it), never Explore
   exploreAxisHeld[p]=pressed;
  }
  // Hat-X map cycling (Stage C): edge-triggered, so holding the hat does
@@ -1147,6 +1162,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     chargeHeld[p]=triggerValue(p)>=.2f; publish();
    }
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Guard")) { guardHeld[p]=down; publish(); } // L1 Guard is held, not one-shot (D6)
+   if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Explore")) { exploreKeyHeld[p]=down; publish(); } // L2 held: aim-hold in fights
    if(down && e.getRepeatCount()==0) {
     if(TextHidePolicy.createToggles(e.getKeyCode(),KeyEvent.KEYCODE_BUTTON_SELECT,createBoundToAction(e.getDeviceId()))) toggleTextHidden();
     else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(10); } }
@@ -1159,10 +1175,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) { if(mapToggle(p)) { mapDest=objectiveArea(); mapDestination(10); hudDirty=true; } }
     else if(focused) synchronized(inputLock) {
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Soy sauce")) { openSoyRequested=true; hudDirty=true; }
-     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Explore")) { exploreRequested=true; hudDirty=true; }
+     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Explore") && !inFight()) { exploreRequested=true; hudDirty=true; } // in a fight L2 aims instead
+     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Lock on")) pending[p*STRIDE+11]=1; // R3 lock-on toggle, one-shot
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Collect")) collectPending|=1<<p;
-     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Throw")) pending[p*11+4]=1;
-     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(inSoy) pending[p*11+6]=1; else if(inCounter) { if(counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[p*11+6]=1; hudDirty=true; } else pending[p*11+6]=1; }
+     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Throw")) pending[p*STRIDE+4]=1;
+     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(inSoy) pending[p*STRIDE+6]=1; else if(inCounter) { if(counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[p*STRIDE+6]=1; hudDirty=true; } else pending[p*STRIDE+6]=1; }
     }
    }
   }
@@ -1416,9 +1433,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(openCatRequested) { catRefused=!openCat(); openCatRequested=false; hudDirty=true; }
   if(replayOpening) { startOpening(false); resetArena(); replayOpening=false; }
   int mask,collectMask;
-  synchronized(inputLock) { System.arraycopy(pending,0,controls,0,132); mask=presence; collectMask=steps>0?collectPending:0; if(steps>0) collectPending=0; for(int p=0;p<12;p++) { pending[p*11+8]=0; if(steps>0) pending[p*11+4]=pending[p*11+6]=0; } }
+  synchronized(inputLock) { System.arraycopy(pending,0,controls,0,pending.length); mask=presence; collectMask=steps>0?collectPending:0; if(steps>0) collectPending=0; for(int p=0;p<12;p++) { pending[p*STRIDE+8]=0; if(steps>0) pending[p*STRIDE+4]=pending[p*STRIDE+6]=pending[p*STRIDE+11]=0; } }
   if(steps>0 && menuActive()) synchronized(inputLock) {
-   for(int p=0;p<12;p++) if(touchMenuNav[p]!=0) { controls[p*11+1]=touchMenuNav[p]; touchMenuNav[p]=0; }
+   for(int p=0;p<12;p++) if(touchMenuNav[p]!=0) { controls[p*STRIDE+1]=touchMenuNav[p]; touchMenuNav[p]=0; }
   }
   final boolean fortuneWasActive=inFortune;
   if(graphicsProbe && ++profileCallbacks%120==0) android.util.Log.i("RamenProbe",profileJson());
@@ -1433,12 +1450,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // when an edge exists this frame.
   if(steps>0) {
    boolean collectEdge=false,fireEdge=false;
-   for(int p=0;p<12;p++) { if((collectMask&(1<<p))!=0) collectEdge=true; if(controls[p*11+4]>0) fireEdge=true; }
+   for(int p=0;p<12;p++) { if((collectMask&(1<<p))!=0) collectEdge=true; if(controls[p*STRIDE+4]>0) fireEdge=true; }
    if(collectEdge||fireEdge) {
     boolean domain=domainActive(); int cap=eggCap(); boolean wantFull=false,wantEmpty=false;
     for(int p=0;p<12;p++) {
      if(PickupFeedbackPolicy.fullCue((collectMask&(1<<p))!=0,(int)snapshot[p*10+2],cap,domain)) wantFull=true;
-     if(PickupFeedbackPolicy.emptyCue(controls[p*11+4]>0,(int)snapshot[p*10+2],domain)) wantEmpty=true;
+     if(PickupFeedbackPolicy.emptyCue(controls[p*STRIDE+4]>0,(int)snapshot[p*10+2],domain)) wantEmpty=true;
     }
     if(wantFull) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playPickupFull(); });
     if(wantEmpty) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playEmptyThrow(); });
@@ -1542,7 +1559,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String cine=cinematicText(); if(!cine.isEmpty() && !FightHudPolicy.isLiveQtePrompt(cine)) text.append(cineHud(cine)).append('\n'); // single-surface rule: the central cue carries a live prompt (including tutorial practice), so the body never duplicates it; unlike the fight branch there is no live-fight gate because the cue shows for any live prompt
    if(!walkingScene || paused) text.append(snapshot[126]>=3?"Left stick: walk | Confirm: interact":snapshot[126]<1?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" or "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to skip the entrance (touch: SKIP ARRIVAL).":"");
    // Single-surface rule: the opening names disconnected players only; ready players state nothing (the lobby already taught assignments).
-   boolean[] openingConnected=new boolean[12]; for(int p=0;p<12;p++) openingConnected[p]=controls[p*11+5]>0;
+   boolean[] openingConnected=new boolean[12]; for(int p=0;p<12;p++) openingConnected[p]=controls[p*STRIDE+5]>0;
    String openingDisconnected=HudFocus.disconnectedLine(mask,openingConnected); if(!openingDisconnected.isEmpty()) text.append("\n").append(openingDisconnected);
    final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
   }
@@ -1571,11 +1588,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(liveFightText) {
     String[] tokens=new String[12]; int tokenCount=0;
     int cap=eggCap();
-    for(int p=0;p<12;p++) if((mask&(1<<p))!=0) tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],controls[p*11+5]<=0,pickupDelta(p),cap);
+    for(int p=0;p<12;p++) if((mask&(1<<p))!=0) tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],controls[p*STRIDE+5]<=0,pickupDelta(p),cap);
     if(tokenCount>0) text.append(FightHudPolicy.partyLine(tokens,tokenCount)).append('\n');
    } else {
     for(int p=0;p<12;p++) if((mask&(1<<p))!=0) {
-     text.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*11+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
+     text.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*STRIDE+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
      int pickup=pickupDelta(p); if(pickup>0) text.append(" +").append(pickup);
      if(snapshot[p*10+9]>0) text.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
      text.append('\n');

@@ -4,8 +4,16 @@ import java.util.*;
 public final class MappingProfileChecks {
  static int checks;
  static void check(boolean pass) { checks++; if(!pass) throw new AssertionError("check "+checks); }
- static final int[] DEFAULTS={96,97,98,99,100,101,102,103,104,105};
+ static final int[] DEFAULTS={96,97,98,99,100,101,102,103,104,105,107};
  public static void main(String[] args) {
+  // DualSense build 1: "Lock on" (default R3, keycode 107) is appended as the 11th action.
+  check(MappingProfile.ACTIONS.length==11 && MappingProfile.indexOf("Lock on")==10);
+  // legacy 10-key profile loads with Lock on defaulted
+  MappingProfile legacy=MappingProfile.parse("MP1;96,200,98,99,100,101,102,103,104,105;0.2;0.0,0.0,0.0,0.0;0,0,0,0;0.0",DEFAULTS);
+  check(legacy!=null && legacy.binding("Lock on")==107 && legacy.binding("Dodge")==200 && legacy.binding("Charge")==105);
+  // R3 already bound leaves Lock on unbound
+  MappingProfile taken=MappingProfile.parse("MP1;96,97,98,99,100,101,102,103,107,105;0.2;0.0,0.0,0.0,0.0;0,0,0,0;0.0",DEFAULTS);
+  check(taken!=null && taken.binding("Map")==107 && taken.binding("Lock on")==0);
   MappingProfile p=new MappingProfile(DEFAULTS);
   for(int i=0;i<MappingProfile.ACTIONS.length;i++) check(p.binding(MappingProfile.ACTIONS[i])==DEFAULTS[i]);
   check(!p.hasOverlap() && !p.repaired);
@@ -45,7 +53,7 @@ public final class MappingProfileChecks {
   MappingProfile c=p.copy();
   c.bind("Confirm",300); c.neutral[0]=.9f;
   check(p.binding("Confirm")==96 && p.neutral[0]==.1f);
-  check(p.toString().equals("{Confirm=96, Dodge=200, Collect=98, Soy sauce=99, Throw=100, Guard=101, Explore=102, Pause=103, Map=104, Charge=105}"));
+  check(p.toString().equals("{Confirm=96, Dodge=200, Collect=98, Soy sauce=99, Throw=100, Guard=101, Explore=102, Pause=103, Map=104, Charge=105, Lock on=107}"));
   System.out.println(checks+" mapping profile checks passed");
  }
 }

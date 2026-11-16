@@ -7,7 +7,7 @@ public final class ControllerMapperChecks {
  static int checks;
  static void check(boolean pass) { checks++; if(!pass) throw new AssertionError("check "+checks); }
  static void near(float got,float want) { checks++; if(Math.abs(got-want)>1e-5f) throw new AssertionError("check "+checks+": got "+got+" want "+want); }
- static final int[] DEFAULTS={96,97,98,99,100,101,102,103,104,105};
+ static final int[] DEFAULTS={96,97,98,99,100,101,102,103,104,105,107}; // 107: Lock on (R3), DualSense build 1
  static Map<Integer,Float> raw(Object... kv) { Map<Integer,Float> m=new HashMap<>(); for(int i=0;i<kv.length;i+=2) m.put((Integer)kv[i],((Number)kv[i+1]).floatValue()); return m; }
  static Map<Integer,ControllerMapper.AxisRange> ranges(Object... kv) { Map<Integer,ControllerMapper.AxisRange> m=new HashMap<>(); for(int i=0;i<kv.length;i+=2) m.put((Integer)kv[i],(ControllerMapper.AxisRange)kv[i+1]); return m; }
  static ControllerMapper.AxisRange stick() { return new ControllerMapper.AxisRange(-1,1,0); }

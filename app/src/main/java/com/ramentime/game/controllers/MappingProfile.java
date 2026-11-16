@@ -11,7 +11,9 @@ import java.util.*;
  * bindings, out-of-range calibration) are repaired to defaults and flagged
  * in {@link #repaired}. Canonical form: fixed field order, Float.toString. */
 public final class MappingProfile {
- public static final String[] ACTIONS={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Explore","Pause","Map","Charge"};
+ // "Lock on" (R3) appended by DualSense build 1, 2026-11-16. New actions are only ever APPENDED:
+ // parse() loads a legacy record one action short by filling the newest binding from its default.
+ public static final String[] ACTIONS={"Confirm","Dodge","Collect","Soy sauce","Throw","Guard","Explore","Pause","Map","Charge","Lock on"};
  public static final int FORMAT_VERSION=1;
  private static final String PREFIX="MP1";
  public final int[] defaults;
@@ -84,8 +86,14 @@ public final class MappingProfile {
   MappingProfile p=new MappingProfile(defaultKeys);
   try {
    String[] keys=fields[1].split(",",-1);
-   if(keys.length!=ACTIONS.length) return null;
+   final boolean legacy=keys.length==ACTIONS.length-1; // saved before "Lock on" existed
+   if(keys.length!=ACTIONS.length && !legacy) return null;
    for(int i=0;i<keys.length;i++) p.bindings[i]=Integer.parseInt(keys[i]);
+   if(legacy) { // the new action takes its default only when that key is free; a player's own binding is never displaced
+    final int last=ACTIONS.length-1; boolean taken=false;
+    for(int i=0;i<last;i++) taken|=p.bindings[i]==p.defaults[last];
+    p.bindings[last]=taken?0:p.defaults[last];
+   }
    p.deadZone=Float.parseFloat(fields[2]);
    String[] neutrals=fields[3].split(",",-1);
    if(neutrals.length!=4) return null;
