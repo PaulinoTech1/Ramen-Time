@@ -132,6 +132,15 @@ struct VertexStream {
     for (size_t i = 0; i < commandCount; i++)
       depthRun(commands[i].owner, commands[i]);
   }
+  // Color replay WITHOUT clearing the queue: the GPU timeline load test
+  // (probe launches only) renders the scene pass several times per frame.
+  void replayColor() {
+    if (beforeColorDraw)
+      beforeColorDraw();
+    uploadPending();
+    for (size_t i = 0; i < commandCount; i++)
+      commands[i].run(commands[i].owner, commands[i]);
+  }
   void drain() {
     draw();
     glBindBuffer(GL_ARRAY_BUFFER, buffers[current]);
