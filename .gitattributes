@@ -1,0 +1,4 @@
+# Golden replays are compared byte-for-byte (tests/replay, qa_lab, and the
+# APK asset the QA Lab replays on device). A Windows checkout with
+# core.autocrlf=true rewrote them with CRLF (+615 bytes) and broke both.
+*.replay -text
