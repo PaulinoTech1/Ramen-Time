@@ -328,7 +328,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String cinematicText();
  private native String placeText();
  private native boolean useAntidote(int player);
- private Button qtePrompt,worldPause;
+ private Button qtePrompt,worldPause,textToggle;
+ private boolean textHidden; // TextHidePolicy: Create (or the touch toggle) hides the passive text panel; not saved
  private String lastQte="",qteAction="";
  private volatile boolean genoSceneShown;
  private native int fightMaxHealth();
@@ -615,6 +616,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   FrameLayout.LayoutParams actionLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL); actionScroll=new HorizontalScrollView(this); actionScroll.addView(actions); layout.addView(actionScroll,actionLayout);
   worldPause=new Button(this);worldPause.setText("Pause");worldPause.setTextSize(12);worldPause.setFocusable(false);worldPause.setOnClickListener(v->togglePause());
   FrameLayout.LayoutParams pausePlace=new FrameLayout.LayoutParams(Math.round(80*getResources().getDisplayMetrics().density),Math.round(48*getResources().getDisplayMetrics().density),Gravity.TOP|Gravity.RIGHT);layout.addView(worldPause,pausePlace);
+  // TextHidePolicy (Boss device finding 2026-11-16): a touch toggle beside Pause; controller players use Create.
+  textToggle=new Button(this);textToggle.setAllCaps(false);textToggle.setTextSize(12);textToggle.setText(TextHidePolicy.toggleLabel(false));textToggle.setFocusable(false);textToggle.setTextColor(0xfffff5df);textToggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff30343e));textToggle.setOnClickListener(v->toggleTextHidden());
+  FrameLayout.LayoutParams togglePlace=new FrameLayout.LayoutParams(Math.round(104*getResources().getDisplayMetrics().density),Math.round(48*getResources().getDisplayMetrics().density),Gravity.TOP|Gravity.RIGHT);togglePlace.rightMargin=Math.round(84*getResources().getDisplayMetrics().density);layout.addView(textToggle,togglePlace);
   qtePrompt=new Button(this);qtePrompt.setAllCaps(false);qtePrompt.setTextSize(30);qtePrompt.setTextColor(0xff11151b);qtePrompt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffffd25f));qtePrompt.setVisibility(View.GONE);
   FrameLayout.LayoutParams qteLayout=new FrameLayout.LayoutParams(Math.round(350*getResources().getDisplayMetrics().density),Math.round(180*getResources().getDisplayMetrics().density),Gravity.CENTER);layout.addView(qtePrompt,qteLayout);
   qtePrompt.setOnTouchListener((v,e)->{
@@ -650,7 +654,17 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(isInMultiWindowMode()) { c.show(WindowInsets.Type.systemBars()); return; }
   c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars());
  }
+ private void toggleTextHidden() {
+  textHidden=!textHidden; hudDirty=true;
+  if(hud!=null) showHud(lastHudSource); // re-apply now; the frame loop refreshes the content next
+ }
+ private boolean createBoundToAction(int deviceId) {
+  for(String action:MappingProfile.ACTIONS) if(controllers.keyCodeFor(deviceId,action)==KeyEvent.KEYCODE_BUTTON_SELECT) return true;
+  return false;
+ }
+ private CharSequence lastHudSource="";
  private void showHud(CharSequence text) {
+  lastHudSource=text;
   if(worldPause!=null)worldPause.setVisibility(inWorld && !paused?View.VISIBLE:View.GONE);
   boolean touchMode=true; for(int id:controllers.assignments.devices) touchMode&=id<0;
   boolean combat=!inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune && !paused;
@@ -668,6 +682,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // Single-surface rule: the map replaces the exploration guide when open and never stacks under another surface; touch hints ride only the plain guide.
   boolean mapIsOpen=mapOpen();
   if(HudFocus.mapReplacesBranch(paused,liveFight,inWorld,mapIsOpen)) {hudScroll.setVisibility(View.VISIBLE);text=mapText();}
+  // TextHidePolicy: there is always a way to clear the text; choices (pause, map, menus, conversations) always show.
+  boolean textMenuOpen=inCounter || inSoy || inBuilder || inChallenge || inCooking || inFortune;
+  if(TextHidePolicy.hidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString())) hudScroll.setVisibility(View.GONE);
+  if(textToggle!=null) {
+   boolean offerToggle=!TextHidePolicy.forcedVisible(paused,mapIsOpen,textMenuOpen,text.toString()) && (textHidden || text.length()>0);
+   textToggle.setVisibility(offerToggle?View.VISIBLE:View.GONE); textToggle.setText(TextHidePolicy.toggleLabel(textHidden));
+  }
   hud.controlLabels(action->buttonLabel(controllers.keyCodeFor(-1,action)));
   if(HudFocus.touchHintsAllowed(paused,liveFight,touchMode,inWorld,mapIsOpen,text.toString())) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
   hud.bossMaximum(fightMaxHealth()); boolean hudChanged=!hud.getText().toString().contentEquals(text); if(hudChanged) { hud.setText(text); if(liveFight) hudScroll.scrollTo(0,0); }
@@ -1126,7 +1147,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Guard")) { guardHeld[p]=down; publish(); } // L1 Guard is held, not one-shot (D6)
    if(down && e.getRepeatCount()==0) {
-    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(10); } }
+    if(TextHidePolicy.createToggles(e.getKeyCode(),KeyEvent.KEYCODE_BUTTON_SELECT,createBoundToAction(e.getDeviceId()))) toggleTextHidden();
+    else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(10); } }
     else if(mapOpen()) { // the map is open: D-pad left/right cycles the destination, Dodge or Map closes it (owner only)
      if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT && p==mapOwner()) { mapDest=(mapDest+9)%10; mapDestination(mapDest); hudDirty=true; }
      else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT && p==mapOwner()) { mapDest=(mapDest+1)%10; mapDestination(mapDest); hudDirty=true; }
