@@ -77,6 +77,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private native void setGraphicsBudget(int height);
  private native void setGraphicsProbeScene(int scene);
+ private native void setGpuLoad(int load); // GPU timeline load test multiplier, probe launches only
  private native void setGraphicsMode(int mode);
  private Controllers controllers;
  private GLSurfaceView surface;
@@ -1305,6 +1306,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    restoredFight=null; restoredOpening=null; restoredMeal=null; restoredStory=null; restoredCat=null; restoredWeather=null; restoredCooking=null; restoredCustomer=null; restoredWorld=null; restoredWinter=null; resetRequested=false;
   }
   setGraphicsProbeScene(graphicsProbe?getIntent().getIntExtra("gfxProbeScene",0):0);
+  setGpuLoad(graphicsProbe?getIntent().getIntExtra("gfxGpuLoad",1):1);
   if(graphicsProbe) configureProfile(true,true);
   else if(getIntent().getBooleanExtra("perfProfile",false)) { profiling=true; profileCallbacks=0; configureProfile(true,true); } // capture tools: profiling on without tapping the debug button
   inFortune=fortuneActive();

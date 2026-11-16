@@ -134,3 +134,50 @@ NPCs and pedestrians at graphics mode 2 now keep their mesh in a GPU slot (one p
 
 Before the change, per-call-site logging attributed the 974 KB to roster NPCs (631 KB), walk-up speakers (227 KB) and the pedestrian crowd (117 KB). Frozen probe scenes 1, 3, 5 and 10 are byte-identical before and after. The NPC geometry is pinned by `tests/npc_resident_tests.cpp`: a C++ mirror of the shader transform lands every look where the CPU pose put it. Frame callback and Java allocation are unchanged (9.9 KB per frame, 6 collections), so Task 4 is still open.
 
+
+## GPU completion timeline (2026-11-15, RT_2, Pixel 10 Pro XL)
+
+This Pixel gives no GPU timer and no GPU counters to this game:
+- `GL_EXT_disjoint_timer_query` is absent, so `timer_supported=0`.
+- Android GPU Inspector validation fails 0/62, because the PowerVR counters are blocked.
+- The driver registers no Perfetto `gpu.renderstages` source for a GLES app.
+
+The driver does expose EGL native fences and `EGL_ANDROID_get_frame_timestamps`. The GPU completion timeline uses those two, and it runs only while profiling:
+
+- **Per pass:** one `EGL_SYNC_NATIVE_FENCE_ANDROID` fence after the shadow pass, the scene pass and the present (blit or upscale).
+  - The fence is flushed and dup'd to a sync_file.
+  - The kernel's signal timestamp is read later through `SYNC_IOC_FILE_INFO`, without blocking. Polling latency therefore adds no error.
+  - A pass's time is its fence signal minus the later of its kick and the previous fence's signal (`gameplay/gpu_timeline.h`, `gpu_timeline` suite).
+- **Per frame:** EGL render-complete and display-present times, giving full present-interval coverage from inside the game.
+- **Output:** one `RamenGpu` JSON line per 120 frames. Summarise with `python tools/perf/gpu_timeline_summary.py LOG`.
+- **Self-check:** the `--ei gfxGpuLoad k` probe extra renders the scene pass k times (cleared and flushed each time). The fence-measured scene time must then grow linearly while the other passes stay flat.
+
+Measured at `a57f6a1`: graphics mode 2, UPSCALE off, 20 s per run, thermal status 0. The first window of each run is skipped.
+
+| Probe | GPU busy mean ms | worst p99 | shadow | scene | present | Present p99 ms | Present max ms | Frames >25 ms |
+|---|---|---|---|---|---|---|---|---|
+| 2 empty hall | 2.45 | 3.07 | 0.58 | 0.94 | 0.93 | 16.82 | 16.89 | 0 |
+| 4 hall + 4 players | 2.77 | 3.41 | 0.68 | 1.15 | 0.94 | 16.88 | 16.91 | 0 |
+| 5 | 3.50 | 4.43 | 0.85 | 1.70 | 0.95 | 16.86 | 16.91 | 0 |
+| 8 live 4-player fight | 3.46 | 4.19 | 0.87 | 1.64 | 0.94 | 16.90 | 17.02 | 0 |
+| 10 hall + eggs | 2.89 | 3.53 | 0.57 | 1.39 | 0.93 | 16.83 | 17.11 | 0 |
+| 1 saved fight (see note) | 2.93 | 3.82 | 2.22 | 0.12 | 0.59 | 17.02 | 17.04 | 0 |
+
+Load check: the scene pass for load 1/2/4 measured as follows.
+
+| Probe | ×1 | ×2 | ×4 | Added per extra copy |
+|---|---|---|---|---|
+| 8 | 1.64 | 2.85 | 5.42 ms | 1.21, then 1.28 ms |
+| 2 | 0.94 | 1.46 | 2.77 ms | 0.52, then 0.66 ms |
+
+Shadow and present stayed flat (0.56–0.87 and 0.92–0.95 ms), so the fences track real GPU work.
+
+Present intervals from EGL timestamps (1309 per run) agree with SurfaceFlinger `--latency`. Render-complete after the last submit (0.88–0.92 ms) agrees with the present-pass fence time.
+
+Readings:
+- The GPU is busy 2.5–3.5 ms of each 16.7 ms frame in these fixtures, so about 13 ms is free.
+- A full blit/present pass costs about 0.93 ms at 1869x900 → 2243x1080. That is roughly a quarter of the GPU frame, and is worth a look.
+
+Known limits:
+- **Probe 1 overflows the vertex stream, so it drains mid-frame.** Its colour draws then run before the shadow pass and are counted under the shadow fence. Its total busy time is right; its split is not. It also had 34 of 1320 frames unresolved.
+- **Presentation is still the scene's own fixture.** These are probe scenes, not scenarios B/E, and 20 s runs are not a sustained or thermal claim.

@@ -56,6 +56,7 @@
 #include <bit>
 #include "gl_stats.h"
 #include "gpu_clock.h"
+#include "gpu_timeline_android.h" // GPU completion timeline: per-pass fence times + EGL frame timestamps (profiling only)
 #include "stream.h"
 #include "boxes.h"
 #include "gfx.h"
@@ -85,6 +86,8 @@ GLuint program{},vao{},vbo{},rainVao{},rainVbo{};
 GLint tint{};
 ramen::GpuScene gpu;
 ramen::GpuClock gpuClock;
+ramen::GpuTimeline gpuTimeline;
+int gpuLoad=1; // GPU timeline load test: the probe scene pass runs this many times (gfxGpuLoad extra, probe launches only)
 ramen::FrameStats frameStats;
 ramen::TelemetryRing telemetryRing; // Passive telemetry (P4): off by default, guarded by arenaMutex like profiler.
 // FrameStats window sink: stamps the live Profiler scenario and pushes
@@ -935,7 +938,7 @@ void drawRain() {
  if(!gpu.initialize(shader)) return false;
  ramen::npcMeshCacheInvalidate(); // EGL context (re)created: the CPU-side NPC mesh cache restarts empty, matching the reset GPU state.
  if(graphicsMode>=2 && !gpuBoxes.initialize(shader,&vertexStream)) return false;
- gpuClock.initialize(); frameStats={}; refreshFrameStatsSink(); // P4: initialize() resets FrameStats; re-arm the telemetry sink.
+ gpuTimeline.initialize(); gpuClock.initialize(); frameStats={}; refreshFrameStatsSink(); // P4: initialize() resets FrameStats; re-arm the telemetry sink.
  __android_log_print(ANDROID_LOG_INFO,"RamenGfx","GL_EXT_disjoint_timer_query=%d; nonblocking ring=8 stride=4",gpuClock.supported?1:0);
  // The present blit (render scaling): a fullscreen triangle sampling
  // the offscreen framebuffer. A failure here is not fatal: the frame
@@ -1448,7 +1451,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // queue via voiceEvent(). No JNI frame-contract change.
  session.voice.announce(ramen::speakableText(session,static_cast<unsigned>(presence)&ramen::kPresenceMask));
  const auto renderStart=profiler.start();
- const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; ramen::npcMeshCacheBeginFrame(); if(profiler.enabled || telemetryRing.isEnabled()) gpuClock.begin();
+ const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; ramen::npcMeshCacheBeginFrame(); if(profiler.enabled || telemetryRing.isEnabled()) gpuClock.begin(); if(profiler.enabled) gpuTimeline.beginFrame();
  if(graphicsMode>0) vertexStream.begin();
  currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
  marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active; // the tutorial frames the hall like the fight scene
@@ -1638,9 +1641,18 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  }
  drawRain();
  flushBoxes();
- if(graphicsMode>0) renderShadowMap();
+ if(graphicsMode>0) { renderShadowMap(); if(gpu.shadowReady) gpuTimeline.markPass(0); }
  prepareSceneTarget();
- if(graphicsMode>0) vertexStream.draw();
+ if(graphicsMode>0) {
+  // GPU timeline load test (probe launches only): the scene pass runs
+  // gpuLoad times, each a cleared and flushed render of the same
+  // commands, so the fence-measured scene time must scale with the
+  // multiplier. The final run is the normal one, so the image is unchanged.
+  if(graphicsProbeScene>0) for(int repeat=1;repeat<gpuLoad;++repeat) { sceneTarget.pending=true; vertexStream.replayColor(); glFlush(); }
+  if(graphicsProbeScene>0 && gpuLoad>1) sceneTarget.pending=true;
+  vertexStream.draw();
+ }
+ gpuTimeline.markPass(1);
  // Upscaler milestone 1: present() runs here, in the D10 blit position, so
  // the shadow-map replay and the vertex-stream draw above it land in the
  // scene target; it stays inside the measured CpuRendering scope below.
@@ -1654,6 +1666,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   ramen::glStats.group=ramen::Present;
   glDrawArrays(GL_TRIANGLES,0,3); glDepthMask(GL_TRUE); glEnable(GL_DEPTH_TEST);
  }
+ gpuTimeline.markPass(2);
  // RAMEN QA LAB render probe (P5): capture one armed frame. The
  // draw count is this frame's (gpu.draws was reset at frame
  // start); the error flag was drained at frame start, so a
@@ -1670,6 +1683,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  profiler.finish(ramen::ProfileMetric::CpuRendering,renderStart);
  if(profiler.enabled) frameStats.presentWait.add(ramen::gfxNow()-presentStart);
  if(profiler.enabled || telemetryRing.isEnabled()) frameStats.record(ramen::gfxNow()-renderWallStart,gpuClock.completed.data(),gpuClock.completedCount,graphicsMode,graphicsProbeScene,target.w,target.h);
+ gpuTimeline.endFrame(); if(profiler.enabled || !gpuTimeline.pending.empty()) gpuTimeline.poll(graphicsMode,graphicsProbeScene,graphicsProbeScene>0?gpuLoad:1);
  std::array<float,ramen::kFrameSnapshotSize> snapshot{};
  // Regional fights (D3): the snapshot carries the regional arena's
  // players and the regional boss, not the idle opening arena. The
@@ -2697,6 +2711,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setGraphicsBudget(JNIEnv*,jobject,jint height) { std::lock_guard<std::mutex> lock(arenaMutex); graphicsHeightCap=std::clamp(int(height),360,1080); }
 
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setGraphicsProbeScene(JNIEnv*,jobject,jint scene) { std::lock_guard<std::mutex> lock(arenaMutex); graphicsProbeScene=scene>=0&&scene<=15?int(scene):0; fixtureCycle=0;fixturePrevious=fixtureAccumulator=0;if(graphicsProbeScene>=2) ramen::graphicsFixture(session,graphicsProbeScene); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setGpuLoad(JNIEnv*,jobject,jint load) { std::lock_guard<std::mutex> lock(arenaMutex); gpuLoad=load>=1&&load<=8?int(load):1; }
 
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_counterPanel(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.counterPanel(); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_backToCounter(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.backToCounter(); }
