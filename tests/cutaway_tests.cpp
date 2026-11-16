@@ -6,6 +6,8 @@
 #include <limits>
 #include "../gameplay/cutaway.h"
 #include "../gameplay/scenes/portland_scene.h"
+#include "../gameplay/scenes/southbridge_scene.h"
+#include "../gameplay/scenes/canal_scene.h"
 static int checks{};
 static void require(bool ok,const char* what) { checks++; if(!ok) { std::cout<<"FAIL: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
@@ -35,9 +37,22 @@ int main() {
  {
   Model m;
   m.parts.push_back(boxPart(0,0,0,1,3,1));
-  m.parts.push_back(boxPart(1.03f,0,0,2,3,1)); // touching within 0.05
+  m.parts.push_back(boxPart(1.03f,0,0,2,3,1)); // neighbouring facade, only touching
   const auto split=splitForCutaway(m);
-  require(split.groups.size()==1,"touching tall parts cluster");
+  require(split.groups.size()==2,"touching neighbour facades stay separate (review finding: street-long groups)");
+ }
+ {
+  Model m;
+  m.parts.push_back(boxPart(0,0,0,2,3,2));
+  m.parts.push_back(boxPart(.2f,3,.2f,1.8f,4,1.8f)); // a roof stacked on the same footprint
+  const auto split=splitForCutaway(m);
+  require(split.groups.size()==1,"overlapping stacked parts of one building cluster");
+ }
+ // Interiors keep their look (spec section 1; review finding: the Technocopia shell clustered into one room-sized group).
+ {
+  require(!areaUsesCutaway(AreaId::TechnocopiaLobby) && !areaUsesCutaway(AreaId::TechnocopiaResearch),"Technocopia interiors never use the cutaway");
+  require(!areaUsesCutaway(AreaId::Market),"the Market hall is not an area scene");
+  require(areaUsesCutaway(AreaId::PortlandStreet) && areaUsesCutaway(AreaId::Canal) && areaUsesCutaway(AreaId::SouthbridgeStreet),"outdoor streets use the cutaway");
  }
  {
   Model m;
@@ -129,6 +144,17 @@ int main() {
   require(total==scene.parts.size(),"Portland splits every part exactly once");
   bool low=true; for(const auto& s:split.stub) for(const auto& p:s.parts) for(const auto& v:p.mesh.vertices) low=low && v.y<=kCutawayStubY+1e-5f;
   require(low,"no Portland stub vertex rises above the stub height");
+ }
+ // No group that can block a walker (front edge south of the walk area's north edge, z -3.8)
+ // spans more than half the 14-unit street (review finding 2). The north back row is behind
+ // every walker and never blocks, so its long facades are exempt.
+ {
+  const Model scenes[]={buildPortlandSceneModel(),buildSouthbridgeScene(),buildCanalSceneModel()};
+  for(const auto& scene:scenes) {
+   const auto split=splitForCutaway(scene);
+   float widest=0.f; for(const auto& g:split.groups) if(g.maxZ>-3.8f) widest=std::max(widest,g.maxX-g.minX);
+   require(widest<=7.f,"no group that can block a walker spans more than half the street");
+  }
  }
  std::cout<<"cutaway_tests: "<<checks<<" checks passed\n";
  return 0;

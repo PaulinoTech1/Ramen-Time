@@ -22,8 +22,19 @@ inline constexpr float kCutawayStubY=0.6f;   // stub walls stop at waist height
 inline constexpr float kCutawayTallY=1.2f;   // a part taller than this can hide a player
 inline constexpr int kCutawayHoldFrames=20;  // clear frames before a stub restores (no flicker)
 inline constexpr float kCutawayPlayerHeight=1.5f; // matches camera.h kHeadroom
-inline constexpr float kCutawayClusterSlack=0.05f;
+// Tall parts join one group only when their footprints genuinely overlap
+// by this much on both axes (stacked parts of one building). Neighbouring
+// facades and lamps that merely touch stay separate, so standing behind
+// one building never cuts the whole block (review finding 2026-11-16).
+inline constexpr float kCutawayClusterOverlap=0.1f;
 inline constexpr float kCutawayScreenSlackX=0.2f;
+// Interiors keep their look (spec section 1): the Technocopia shells are
+// one room whose walls surround the player, so a cutaway there would cut
+// the whole room. The Market hall is drawn by drawMarketHall, not as an
+// area scene. Every other area is an outdoor street.
+inline bool areaUsesCutaway(AreaId area) {
+ return area!=AreaId::TechnocopiaLobby && area!=AreaId::TechnocopiaResearch && area!=AreaId::Market && area!=AreaId::Count;
+}
 struct OccluderGroup { float minX{},maxX{},minY{},maxY{},minZ{},maxZ{}; std::vector<std::size_t> parts; };
 struct CutawaySplit { Model base; std::vector<OccluderGroup> groups; std::vector<Model> full; std::vector<Model> stub; };
 namespace cutawayDetail {
@@ -70,7 +81,7 @@ inline CutawaySplit splitForCutaway(const Model& scene) {
  for(std::size_t i=0;i<n;i++) { boxes[i]=partBox(scene.parts[i]); if(boxes[i].valid && boxes[i].maxY>kCutawayTallY) tall.push_back(i); }
  std::vector<std::size_t> parent(n); std::iota(parent.begin(),parent.end(),std::size_t{0});
  for(std::size_t a=0;a<tall.size();a++) for(std::size_t b=a+1;b<tall.size();b++)
-  if(footprintsTouch(boxes[tall[a]],boxes[tall[b]],kCutawayClusterSlack)) parent[findRoot(parent,tall[a])]=findRoot(parent,tall[b]);
+  if(footprintsTouch(boxes[tall[a]],boxes[tall[b]],-kCutawayClusterOverlap)) parent[findRoot(parent,tall[a])]=findRoot(parent,tall[b]);
  CutawaySplit split;
  std::vector<long long> groupOfRoot(n,-1);
  for(std::size_t i:tall) {

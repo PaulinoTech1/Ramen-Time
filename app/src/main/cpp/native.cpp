@@ -346,7 +346,8 @@ void drawCachedAreaScene(ramen::AreaId area,float wet,unsigned presence) {
  static unsigned long long revision=0;
  bool recompose=false;
  if(!valid || !(key==oldKey)) {const auto t=ramen::gfxNow();split=ramen::splitForCutaway(buildAreaSceneModel(area,wet,true));state.reset(split.groups.size());ramen::glStats.buildMs+=ramen::gfxNow()-t;oldKey=key;valid=true;recompose=true;}
- const auto players=cutawayPlayers(presence);
+ // Interiors keep their look (areaUsesCutaway): no presence, so nothing ever stubs there.
+ const auto players=cutawayPlayers(ramen::areaUsesCutaway(area)?presence:0u);
  if(state.step(split.groups,players.x.data(),players.z.data(),players.present.data(),12)) recompose=true;
  // Recompose (concatenate prebuilt full/stub parts) only when the stub set changes: never per frame.
  if(recompose) {const auto t=ramen::gfxNow();model=ramen::composeCutaway(split,state.stubbed);ramen::glStats.buildMs+=ramen::gfxNow()-t;revision=nextSlot0Revision();}
@@ -366,7 +367,7 @@ void drawAreaScene(unsigned presence) {
  static ramen::CutawaySplit split; static ramen::CutawayState state;
  AreaSceneKey key; key.area=world.area; key.wetMilli=world.area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
  if(!valid || !(key==oldKey)) { split=ramen::splitForCutaway(buildAreaSceneModel(world.area,wet,false)); state.reset(split.groups.size()); oldKey=key; valid=true; }
- const auto players=cutawayPlayers(presence);
+ const auto players=cutawayPlayers(ramen::areaUsesCutaway(world.area)?presence:0u);
  state.step(split.groups,players.x.data(),players.z.data(),players.present.data(),12);
  drawModel(ramen::composeCutaway(split,state.stubbed));
 }
