@@ -173,21 +173,47 @@ int main() {
    require(near(meshBounds(half.parts.back().mesh).maxX-meshBounds(half.parts.back().mesh).minX,1.f,0.05f),"the sculpted health bar is half width at half health");
   }
  }
- // --- Phoenix flames: the legacy orbit, sculpted tongues ---
+ // --- Phoenix flames: the Amaterasu shroud (Boss 2026-11-16) ---
+ // The flames coat the body instead of orbiting it. One shared shroud
+ // helper serves both builders, so the sculpted and legacy flame parts
+ // are identical and the anime-to-legacy pop keeps the same flame look.
+ // The damage ring is untouched: flameContact still tests the legacy
+ // orbit, pinned byte-identical in amaterasu_flame_tests.cpp.
  {
   for(int ticks:{0,17,30,59}) {
    const auto m=buildChickenModel(chicken(2),600,ticks);
    const auto leg=buildLegacyChickenModel(chicken(2),600,ticks);
    for(int f=0;f<6;f++) {
-    const auto fb=meshBounds(m.parts[static_cast<std::size_t>(f)].mesh);
-    const auto lb=meshBounds(leg.parts[static_cast<std::size_t>(f)].mesh);
-    require(near((fb.minX+fb.maxX)/2,(lb.minX+lb.maxX)/2,0.01f) && near((fb.minZ+fb.maxZ)/2,(lb.minZ+lb.maxZ)/2,0.01f),"a sculpted flame sits on the legacy orbit centre");
-    require(near((fb.minY+fb.maxY)/2,(lb.minY+lb.maxY)/2,0.01f),"a sculpted flame sits at the legacy orbit height");
-    require(m.parts[static_cast<std::size_t>(f)].mesh.vertices.size()==72,"a sculpted flame is a 4-segment tongue");
+    const auto& fp=m.parts[static_cast<std::size_t>(f)];
+    const auto& lp=leg.parts[static_cast<std::size_t>(f)];
+    require(fp.mesh.vertices.size()==72,"a flame part is two 36-vertex jagged tongues");
+    require(fp.r==.05f && fp.g==.02f && fp.b==.06f && fp.roughness==.3f && fp.metalness==.2f && fp.textureSlot==-1,"a flame part keeps the near-black material");
+    bool same=fp.mesh.vertices.size()==lp.mesh.vertices.size();
+    for(std::size_t k=0;k<fp.mesh.vertices.size() && same;k++) {
+     const auto& x=fp.mesh.vertices[k]; const auto& y=lp.mesh.vertices[k];
+     same=x.x==y.x && x.y==y.y && x.z==y.z && x.nx==y.nx && x.ny==y.ny && x.nz==y.nz && x.u==y.u && x.v==y.v;
+    }
+    require(same && fp.r==lp.r && fp.g==lp.g && fp.b==lp.b,"the sculpted and legacy flame parts are identical");
+    // Body-anchored: the bounds centre sits on the body flank (the
+    // boss stands at z=-2), inside the body radius and off the orbit
+    // ring (.85-.95).
+    const auto fb=meshBounds(fp.mesh);
+    const float cx=(fb.minX+fb.maxX)/2.f, cz=(fb.minZ+fb.maxZ)/2.f+2.f;
+    const float cr=std::sqrt(cx*cx+cz*cz);
+    require(cr>0.3f && cr<0.7f,"a flame part centre sits on the body flank, off the orbit ring");
+    // The base keeps the exact legacy bob formula, no height term: the
+    // flame bottom is the validator span floor (see models.h).
+    const float expectY=1.1f+.35f*std::sin(static_cast<float>(ticks%40)*.157f+static_cast<float>(f))-0.17f;
+    require(near(fb.minY,expectY),"a flame part base follows the legacy bob formula");
    }
   }
+  // Flicker in place: the vertices move with the tick, but the part
+  // centre stays on the body flank instead of travelling the ring.
   const auto t0=buildChickenModel(chicken(2),600,0), t30=buildChickenModel(chicken(2),600,30);
-  require(!near(meshBounds(t0.parts[0].mesh).minX,meshBounds(t30.parts[0].mesh).minX,0.001f),"the flames orbit with the tick");
+  require(!near(meshBounds(t0.parts[0].mesh).minX,meshBounds(t30.parts[0].mesh).minX,0.001f),"the flames move with the tick");
+  const auto b0=meshBounds(t0.parts[0].mesh), b30=meshBounds(t30.parts[0].mesh);
+  const float dcx=(b0.minX+b0.maxX)/2.f-(b30.minX+b30.maxX)/2.f, dcz=(b0.minZ+b0.maxZ)/2.f-(b30.minZ+b30.maxZ)/2.f;
+  require(std::sqrt(dcx*dcx+dcz*dcz)<0.15f,"the flames flicker in place instead of orbiting");
  }
  // --- Fallback validation: accepts every real state, rejects corruption ---
  {

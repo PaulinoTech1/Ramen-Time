@@ -1035,7 +1035,7 @@ void sectionPeriods() {
   // Golden flap: sin over ticks % 120.
   require(findPeriod(kCases[14], 1, BossState::Approach, 600, 720) == 120,
           "section 3: golden phase 1 period must be 120");
-  // Golden flames: (ticks % 60) orbit and (ticks % 40) bob, plus
+  // Golden flames: (ticks % 60) sway and (ticks % 40) bob, plus
   // the 120 flap => lcm 120.
   require(findPeriod(kCases[14], 2, BossState::Approach, 600, 720) == 120,
           "section 3: golden phase 2 period must be 120");
@@ -1323,8 +1323,11 @@ void sectionFacing() {
         // the faced model within 1e-5 (place() rotates by
         // exactly that yaw). The exception is parts placed
         // absolutely, which must be bit-identical across
-        // facings: in these builds (calm, bar off) only the
-        // phase-2 flame parts 0-5.
+        // facings: since the Amaterasu shroud (Boss 2026-11-16)
+        // the phase-2 flames rotate with facing like every
+        // other part, so in these builds (calm, bar off) no part
+        // takes the absolute branch; the guard below stays for
+        // any future absolute part.
         const float yaw = std::atan2(f.first, f.second);
         const float c = std::cos(yaw);
         const float s = std::sin(yaw);
@@ -1869,9 +1872,10 @@ MirrorVert mirrorPose(const MeshVertex& v, int tag, float ax, float ay, float az
 }
 // ---- Section 8b: the Golden phase-2 legacy regime --------------
 // Above h = 1.85 the phase-2 dispatcher returns the legacy model
-// (2004 verts, 22 parts). The legacy regime is live at runtime:
-// the bird flies to 2.2. This section proves the legacy regime
-// has the same slot structure as the anime regime: the same
+// (2220 verts, 22 parts: the Amaterasu shroud raised the legacy
+// flame parts from 36 to 72 vertices each). The legacy regime is
+// live at runtime: the bird flies to 2.2. This section proves
+// the legacy regime has the same slot structure as the anime regime: the same
 // moving set, the same key fields, the same height kinds, and a
 // uniform application that reproduces the dispatched high-h
 // builds from the legacy builder's h = 0 model. The slot key
@@ -1904,7 +1908,7 @@ void sectionLegacyRegime() {
             "section 8b: dispatcher must return anime at h=1.80");
     in.h = 1.85f;
     const Model disp = buildCaseGolden(in);
-    require(modelVerts(disp) == 2004, "section 8b: dispatcher must return legacy at h=1.85");
+    require(modelVerts(disp) == 2220, "section 8b: dispatcher must return legacy at h=1.85");
     require(modelsBitEqual(disp, buildLegacyGoldenP2(in)),
             "section 8b: dispatcher at 1.85 must equal the legacy builder");
   }
@@ -1926,7 +1930,7 @@ void sectionLegacyRegime() {
       if (k != BossMotionKind::Static) {
         legacyMoving.insert(i);
         if (i < 6)
-          require(k == BossMotionKind::TranslateXYZ, "section 8b: legacy flames must orbit");
+          require(k == BossMotionKind::TranslateXYZ, "section 8b: legacy flames must flicker in place");
         else
           require(k == BossMotionKind::TranslateY, "section 8b: legacy wings must flap");
       }

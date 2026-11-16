@@ -369,6 +369,102 @@ inline void appendChickenHealthBar(Model& m,float x,float h,float z,int targetHe
  m.parts.push_back(ModelPart{transformMesh(boxMesh(1.f,.11f,.11f),x,3.01f+h,z+.02f,0),.12f,.1f,.1f});
  m.parts.push_back(ModelPart{transformMesh(boxMesh(frac,.09f,.09f),x,3.01f+h,z+.02f,0),.9f,.17f,.12f});
 }
+// Amaterasu Phase 2 flames (Boss 2026-11-16): the black-flame shroud.
+// Six flame parts coat the body instead of orbiting it: each part is a
+// cluster of two jagged tongues anchored just inside the body surface
+// and leaning outward as they rise, so the flames read as clinging to
+// the bird by silhouette and density, not by colour alone (they stay
+// near-black, .05/.02/.06). ONE helper serves both the legacy and the
+// sculpted builder, so the anime-to-legacy pop at high flight keeps
+// the same flame look (the bodies already coincide: radius .62, head
+// at 1.95).
+//
+// The DAMAGE geometry is NOT here: GoldenChicken::flameContact still
+// tests the legacy orbit ring (radius .95/.85, contact within .25),
+// and these visuals deliberately never call flameX/flameZ. The
+// accepted consequence (Boss decision, recorded in DECISIONS.md):
+// players at the ring take damage from flames they cannot see there,
+// because the visible flames coat the body instead.
+//
+// POP-BOUNDARY CONSTRAINT (do not "fix"): the phase-2 validator
+// bounds the model span, and at flight heights the flame bottom is
+// the span FLOOR (the legs floor the grounded model, but they rise
+// past the flame bottom well below the boundary): the floor is
+// height-fixed while the tail rides height, so the sculpted
+// model goes invalid above h=1.85 and the dispatcher pops to legacy.
+// That boundary is pinned behaviour awaiting a Boss call, so the flame
+// base Y below keeps the EXACT legacy bob formula with NO height term,
+// and no tongue vertex may sit below its base (base y=0, tips strictly
+// upward). Moving the flames with height, or lowering the base, moves
+// the pop boundary.
+// One jagged flame tongue: a double-sided zigzag blade, 36 vertices.
+// Four levels; the centreline offsets zigzag (+,-,+) so the silhouette
+// reads jagged. The tip is a narrow quad, never a degenerate point.
+// lean bends the tip outward along local +z (radial once placed);
+// mirror flips the zigzag so paired tongues do not match. Base at y=0
+// exactly, tip at y=len exactly: no vertex below the base, ever.
+inline Mesh flameTongueMesh(float len,float lean,bool mirror) {
+ static constexpr float frac[4]={0.f,0.38f,0.72f,1.f};
+ static constexpr float halfW[4]={0.085f,0.062f,0.038f,0.008f};
+ static constexpr float off[4]={0.f,0.045f,-0.040f,0.025f};
+ Mesh m;
+ for(int side=0;side<2;side++) {
+  const float z=side==0?0.02f:-0.02f;
+  const float nz=side==0?1.f:-1.f;
+  auto vtx=[&](float x,float y,float zz,float u,float vv) {
+   m.vertices.push_back(MeshVertex{x,y,zz,0.f,0.f,nz,1.f,u,vv});
+  };
+  for(int l=0;l<3;l++) {
+   const float y0=frac[l]*len, y1=frac[l+1]*len;
+   const float o0=mirror?-off[l]:off[l], o1=mirror?-off[l+1]:off[l+1];
+   const float x0l=o0-halfW[l], x0r=o0+halfW[l], x1l=o1-halfW[l+1], x1r=o1+halfW[l+1];
+   const float z0=z+lean*frac[l], z1=z+lean*frac[l+1];
+   // Quad corners: A=(x0l,y0) B=(x0r,y0) C=(x1r,y1) D=(x1l,y1).
+   // Front (+z): CCW from outside. Back (-z): reversed.
+   if(side==0) {
+    vtx(x0l,y0,z0,0.f,frac[l]); vtx(x0r,y0,z0,1.f,frac[l]); vtx(x1r,y1,z1,1.f,frac[l+1]);
+    vtx(x0l,y0,z0,0.f,frac[l]); vtx(x1r,y1,z1,1.f,frac[l+1]); vtx(x1l,y1,z1,0.f,frac[l+1]);
+   } else {
+    vtx(x0l,y0,z0,0.f,frac[l]); vtx(x1r,y1,z1,1.f,frac[l+1]); vtx(x0r,y0,z0,1.f,frac[l]);
+    vtx(x0l,y0,z0,0.f,frac[l]); vtx(x1l,y1,z1,0.f,frac[l+1]); vtx(x1r,y1,z1,1.f,frac[l+1]);
+   }
+  }
+ }
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
+ return m;
+}
+// One flame part: two tongues clustered on the body. Tongue A is long
+// (1.05) at the 60-degree step f, radius .56, base at the part origin;
+// tongue B is shorter (.80) at +28 degrees, radius .48, base raised
+// .10, mirrored zigzag. Both lean outward, so the bases sit just
+// inside the body surface (radius .5-.62 over the flame band) while
+// the tips clear it: embedded bases read as clinging, visible upper
+// tongues read as licking. 72 vertices, the same count the sculpted
+// tongues had, so the sculpted vertex totals do not move. The 1.047
+// step matches the orbit's 60-degree step but is a VISUAL constant:
+// the damage ring and the visuals must never silently follow each
+// other again.
+inline Mesh phoenixFlameClusterMesh(int f) {
+ const float a=static_cast<float>(f)*1.047f;
+ Mesh tongueA=transformMesh(flameTongueMesh(1.05f,0.18f,false),0.56f*std::sin(a),0.f,0.56f*std::cos(a),a);
+ Mesh tongueB=transformMesh(flameTongueMesh(0.80f,0.10f,true),0.48f*std::sin(a+0.489f),0.10f,0.48f*std::cos(a+0.489f),a+0.489f);
+ return mergeMeshes(tongueA,tongueB);
+}
+// The flame base height: the EXACT legacy bob formula, no height term
+// (see the pop-boundary constraint above). The -.17 seats the cluster
+// base where the sculpted tongues sat; the legacy builder uses the
+// same formula now, so both regimes build bit-identical flame parts.
+inline float phoenixFlameBaseY(int f,int ticks) {
+ return 1.1f+.35f*std::sin(static_cast<float>(ticks%40)*.157f+static_cast<float>(f))-0.17f;
+}
+// The in-place flicker sway: a .06-radius circle in LOCAL space (the
+// place lambda rotates it with facing), reusing the orbit's phase
+// structure as a visual constant. The flames flicker in place; they
+// no longer travel around the body.
+inline void phoenixFlameSway(int f,int ticks,float& sx,float& sz) {
+ const float ph=static_cast<float>(f)*1.047f+static_cast<float>(ticks%60)*.105f;
+ sx=0.06f*std::cos(ph); sz=0.06f*std::sin(ph);
+}
 inline Model buildLegacyChickenModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true,int maxHealth=600) {
  Model m;
  const float x=boss.x, z=boss.z, h=boss.height;
@@ -403,13 +499,13 @@ inline Model buildLegacyChickenModel(const GoldenChicken& boss,int targetHealth,
  // The wind-up pose while telegraphing: the wings raise and the head dips.
  const float windup=boss.state==BossState::Telegraph?0.3f:0.f;
  const float headDip=boss.state==BossState::Telegraph?-0.15f:0.f;
- // Phoenix flames: six dark boxes orbiting the body. Absolute placement
- // (the orbit is symmetric, so facing does not move them); low roughness
- // so they catch a specular read. True emissive needs the shader path in
- // docs/design/aaa-lighting-design.md section 4.2 (a follow-up, not this
- // milestone: no shader rewrite here).
+ // Phoenix flames: the Amaterasu shroud (see the helpers above):
+ // six two-tongue clusters coating the body, placed facing-relative
+ // with the in-place flicker sway. The damage ring is untouched
+ // (flameContact still tests the legacy orbit).
  if(phoenix) for(int f=0;f<6;f++) {
-  m.parts.push_back(ModelPart{transformMesh(boxMesh(.14f,.32f,.14f),x+GoldenChicken::flameX(f,ticks),1.1f+.35f*std::sin(static_cast<float>(ticks%40)*.157f+static_cast<float>(f)),z+GoldenChicken::flameZ(f,ticks),0),.05f,.02f,.06f,.3f,.2f,-1});
+  float sx=0.f, sz=0.f; phoenixFlameSway(f,ticks,sx,sz);
+  place(phoenixFlameClusterMesh(f),sx,phoenixFlameBaseY(f,ticks),sz,.05f,.02f,.06f,.3f,.2f,-1);
  }
  // Body (a sphere, not a box) and head.
  place(sphereMesh(bodyR,8,12),0,1+h,0,flash(r),flash(g),flash(bl),polt?.5f:phoenix?.55f:.35f,polt?.15f:phoenix?.25f:.8f,phoenix||polt?-1:static_cast<int>(AtlasTile::Metal));
@@ -614,17 +710,18 @@ inline Model buildAnimeGoldenModel(const GoldenChicken& boss,int targetHealth,in
 // Anime Worcester Stage F: the sculpted Golden Chicken, Phase 2
 // (Phoenix Flower). The same part layout, roles, colours,
 // materials, wind-up, flap, facing, hit-flash exclusions, and
-// health bar as the legacy Phase 2 builder: six orbiting flames
-// first, then body, head, beak, eyes, crest, tail, wings, collar,
-// cheeks, legs, hackle, stars, health bar. The flames are
-// sculpted flame tongues (the orbit motion is unchanged, so the
-// animation signature and the flame-contact geometry stay); the
-// body is a leaner, more upright lathe than Phase 1; the crest is
+// health bar as the legacy Phase 2 builder: six shroud flame
+// clusters first, then body, head, beak, eyes, crest, tail, wings,
+// collar, cheeks, legs, hackle, stars, health bar. The flames are
+// the shared Amaterasu shroud (see the helpers above the legacy
+// builder): two jagged tongues per part, coating the body and
+// flickering in place; the damage ring is untouched. The body is
+// a leaner, more upright lathe than Phase 1; the crest is
 // three long plumes swept back; the tail is a tall rising plume
 // of three feathers. Legacy phase colours and materials are kept
 // exactly: the palette divergence stays an open Boss question.
 // Segment counts are trimmed where the six flame parts demand it
-// (4-segment flames and crest plumes, 7-segment body lathe) so
+// (4-segment crest plumes, 7-segment body lathe) so
 // the worst case fits the decided 4000-vertex boss budget.
 inline Model buildAnimePhoenixModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash=0.f,bool showHealthBar=true,int maxHealth=600) {
  Model m;
@@ -646,11 +743,12 @@ inline Model buildAnimePhoenixModel(const GoldenChicken& boss,int targetHealth,i
  const float windup=boss.state==BossState::Telegraph?0.3f:0.f;
  const float headDip=boss.state==BossState::Telegraph?-0.15f:0.f;
  const float flap=std::sin(static_cast<float>(ticks%120)*.55f)*(h>.1f?.4f:.05f);
- // Flames (parts 0-5): sculpted tongues on the legacy orbit
- // (same centres, same bob, absolute placement, no facing).
+ // Flames (parts 0-5): the Amaterasu shroud, shared with the legacy
+ // builder (see the helpers above): six two-tongue clusters coating
+ // the body, facing-relative, flickering in place.
  for(int f=0;f<6;f++) {
-  const float fy=1.1f+.35f*std::sin(static_cast<float>(ticks%40)*.157f+static_cast<float>(f))-0.17f;
-  m.parts.push_back(ModelPart{transformMesh(featherMesh(0.34f,0.14f,0.06f,4),x+GoldenChicken::flameX(f,ticks),fy,z+GoldenChicken::flameZ(f,ticks),0),.05f,.02f,.06f,.3f,.2f,-1});
+  float sx=0.f, sz=0.f; phoenixFlameSway(f,ticks,sx,sz);
+  place(phoenixFlameClusterMesh(f),sx,phoenixFlameBaseY(f,ticks),sz,.05f,.02f,.06f,.3f,.2f,-1);
  }
  // Body (part 6): a lean upright lathe, 1.24 footprint, plus a
  // breast mass. No Metal tile, matching the legacy Phase 2 body.
