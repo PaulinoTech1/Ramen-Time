@@ -37,7 +37,7 @@ struct GpuScene {
  std::array<LitVertex,capacity> scratch{};
  std::size_t draws{},uploadBytes{};
  struct StaticSlot {GLuint vao{},vbo{};GLsizei count{};unsigned long long revision{};bool valid{},queued{};};
- std::array<StaticSlot,kRenderCacheSlots> caches{};bool eggQueued{};
+ std::array<StaticSlot,kRenderCacheTotalSlots> caches{};bool eggQueued{};
  void beginFrame() {for(auto& cache:caches) cache.queued=false;eggQueued=false;}
  CameraFrame camera{}; float aspect{1},halfHeight{6.4f}; bool indoor{};
  using Compiler=GLuint(*)(GLenum,const char*);
@@ -367,6 +367,8 @@ void main() {
   glStats.group=StaticWorld;
   if(stream) stream->queue(issue,this,0,hallCount,kKindHall); else {uniforms(lit); glBindVertexArray(hallVao); glDrawArrays(GL_TRIANGLES,0,hallCount);} ++draws;
  }
+ // True when slot `index` already holds `revision`, so a caller can skip building the model it would pass to cached().
+ bool cacheCurrent(unsigned index,unsigned long long revision) const { const auto& cache=caches.at(index); return !cacheNeedsUpload(cache.valid,cache.revision,revision); }
  void cached(const Model& m,unsigned index,unsigned long long revision,float x=0,float z=0,float bob=0,float fx=0,float fz=0,bool living=false) {
   auto& cache=caches.at(index);
   if(cacheNeedsUpload(cache.valid,cache.revision,revision)) {
@@ -443,7 +445,7 @@ void main() {
   if(c.kind==kKindShadowBlob || c.kind==kKindEggs) return;
   auto& g=*static_cast<GpuScene*>(owner);
   g.uniformsDepth();
-  if(isActorKind(c.kind)||isDistrictKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d);}
+  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d);}
   if(c.kind==kKindDynamic) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    static constexpr int sizes[6]={3,3,3,1,2,3};
@@ -458,7 +460,7 @@ void main() {
   glDisable(GL_BLEND);glDepthMask(GL_TRUE);
   if(c.kind==kKindEggs) {g.uniforms(g.eggs);glBindVertexArray(g.eggVao);glDrawArraysInstanced(GL_TRIANGLES,0,c.count,kDecorativeEggs);return;}
   g.uniforms(g.lit,c.kind==kKindShadowBlob);
-  if(isActorKind(c.kind)||isDistrictKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d);}
+  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d);}
   if(c.kind==kKindDynamic||c.kind==kKindShadowBlob) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    static constexpr int sizes[6]={3,3,3,1,2,3};

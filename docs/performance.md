@@ -71,3 +71,66 @@ Authoritative evidence: `docs/evidence/profile-phase14-20261107-025035/host-benc
 One host harness working-set sample after all workloads:3727360bytes, including harness/runtime, NOT Android/JVM/GPU memory. Host measurements cannot establish a Pixel advantage, full game frame budget, optimization target or sustained performance. No measured bottleneck was used to change gameplay.
 ## Upscaler milestone 1 (2026-11-14)
 Engine plumbing only, no ML: the scene renders to an offscreen target at an internal resolution and a GPU base upscale presents it (modes Off/GPU/GPU+ML behind a debug button, Off default). cpu_render_submission now includes the upscale pass in the GPU modes, and the scene is rendered at reduced resolution there, so comparisons with earlier figures need the upscale mode recorded alongside the numbers. Device observation to date (Ramen-TPU repository, Pixel 10 Pro XL, static paused scene only): GPU mode rendered at 1122x540 and upscaled to the 2243x1080 surface with no border or offset, survived background and return, and logged no GL errors. Live gameplay, frame time, power, and sustained thermal behavior are UNMEASURED. No frame-rate, GPU-time, or quality claim is made. The 60 FPS target above is a target only.
+
+## Renderer efficiency pass (2026-11-14, Pixel 10 Pro XL)
+Measured on device with an -O2 side-by-side test package in the paused graphics probe, graphics mode 2, 1869x900 internal target, UPSCALE OFF. Raw logs and screenshots are in docs/evidence/gfx/efficiency-20261114/ (local, not committed).
+
+Finding: the `cpu_mean_ms` / "render-submission wall time" of about 15.5 ms is the same in every probe scene (3 to 36 draws). Temporary span timing showed 11 to 14 ms of it is the final blit waiting for a free window buffer (display back-pressure), not rendering work. It must not be read as renderer cost; the 14.6 ms figures in docs/gfx.md include that wait.
+
+Two changes, both output-neutral (screenshots of static scenes 0, 2, 4 and 10 are byte-identical before and after; no GL errors in modes 0, 1 and 2):
+
+1. One vertex upload per frame. The shadow pass and the color pass each uploaded the same staged vertices; the second upload hit a buffer that queued draws already referenced. They now share one upload (`VertexStream::flushStaged`). Upload bytes per frame halved (scene 1: 467.9 to 234.0 KiB; scene 8: 251.5 to 132.3 KiB). CPU time of the color replay step: scene 0 0.95 to 0.24 ms, scene 4 1.35 to 0.34 ms, scene 1 1.8 to 0.8 ms, scene 8 2.2 to 1.2 ms.
+2. Shadow pass before the scene target is touched. The scene target was bound and cleared, then the shadow map was rendered, then the target was rebound, splitting its render pass. The bind and clear are now deferred until the first color draw (`prepareSceneTarget`). Cost of drawing the whole scene including GPU completion (one diagnostic glFinish after the color replay, 4 windows of 120 frames each): scene 0 2.13 to 1.72 ms, scene 4 2.82 to 2.41 ms, scene 1 4.18 to 3.99 ms, scene 8 4.90 to 4.65 ms. Run-to-run spread was about 0.05 ms.
+
+Limits: paused probe scenes only, simulation frozen; no live gameplay, district, rain, power or thermal measurement. GPU timer queries are unsupported on this driver, so GPU cost is inferred from glFinish-bracketed spans, which add their own overhead. The temporary span and glFinish instrumentation was removed after measuring. Not changed because they would alter the image: shadow filtering (4 manual taps) and shadow map size. Remaining measured CPU cost is mostly per-frame model building (`build_mean_ms` 0.6 to 0.8 ms in scenes 1 and 8).
+
+## Frame-span baseline (2026-11-15, Pixel 10 Pro XL)
+Side-by-side test package, -O2, graphics mode 2, 1869x900, UPSCALE OFF, thermal status 0 at start and end of every run. Captured with `tools/perf/capture.sh`; raw logs in docs/evidence/perf/20261115/. Milliseconds; p95 and p99 are the worst 120-frame window's.
+
+| Run | Length | Players | sim mean / p95 | scene CPU mean / p95 / p99 / max | present wait mean | model build mean | upload bytes/frame | draws |
+|---|---|---|---|---|---|---|---|---|
+| Probe 8: Golden Chicken fight, inputs driven | 60 s | 4 | 0.03 / 0.06 | 2.45 / 4.29 / 5.54 / 10.08 | 13.14 | 0.893 | 145,615 | 36 |
+| Probe 1: district fixture, frozen | 60 s | 0 | 0.00 / 0.00 | 2.07 / 3.14 / 4.67 / 4.84 | 13.52 | 0.725 | 242,656 | 19 |
+| Live saved game: market opening, no controller | 120 s | 0 | 0.01 / 0.01 | 0.38 / 0.59 / 1.85 / 2.60 | 15.23 | 0.000 | 1,822 | 3.5 |
+
+Live run, Java side (600-frame windows): frame callback worst p95 18.2 ms, p99 19.6 ms, max 40.0 ms; java_pre worst max 1.3 ms; java_post worst p95 0.78 ms, max 6.7 ms; 18,516 bytes allocated per frame; 10 collections in 120 s. Native allocations per frame: 0 in all three runs.
+
+Ranking from these runs:
+1. Java allocation in the frame loop (18.5 KB per frame, a collection every 12 s, 40 ms worst frame). This is the only measured source of missed frames. Plan Task 4.
+2. Per-frame model building: 0.7 to 0.9 ms, about a third of scene CPU in the two heavy runs, and the source of the 146 to 243 KB uploaded per frame. Plan Task 2.
+3. Simulation is not a cost in anything measured (0.03 ms mean with 4 players), so Task 5's condition is not met so far.
+
+Limits: the plan asked for six five-minute live scenarios. Only these three runs exist. No controller was attached, so the live run has no players and sits at the market opening text; rain, the ramen counter, 12 players and a regional fight are UNMEASURED. Probe 1 is frozen. The present wait is display back-pressure, not work.
+
+Capture fixes made on the way: `tools/build-native-direct.ps1` did not compile `upscale/gl_upscaler.cpp`, so the test package installed at 06:15 failed to load its library and logged nothing; the live capture now switches profiling on with the `perfProfile` launch extra because the UI dump that located the PROFILE button does not work while the game renders.
+
+
+## Frame-span baseline on RT_2 (2026-11-15, Pixel 10 Pro XL)
+Branch rebased onto the live game at `76e0723` and installed over RT_2 (`com.ramentime.game`, v0.1.26, save kept). -O2, graphics mode 2, 1869x900, UPSCALE OFF, thermal status 0 at start and end of every run. Raw logs: docs/evidence/perf/20261115/rt2-*.log. Milliseconds; p95 and p99 are the worst 120-frame window's.
+
+| Run | Length | Players | sim mean / p95 | scene CPU mean / p95 / p99 / max | present wait mean | model build mean | pack mean | upload bytes/frame | draws |
+|---|---|---|---|---|---|---|---|---|---|
+| Probe 8: Golden Chicken fight, inputs driven | 60 s | 4 | 0.03 / 0.06 | 2.31 / 4.42 / 6.63 / 9.52 | 13.28 | 0.714 | 0.073 | 248,820 | 36 |
+| Probe 1: district fixture, frozen | 60 s | 0 | 0.00 / 0.00 | 2.43 / 3.67 / 4.66 / 5.10 | 13.02 | 0.809 | 0.157 | 470,144 | 28 |
+| Live saved game: Canal Ramen District (Green / Harding link), clear weather, no controller, standing still | 120 s | 0 | 0.06 / 0.14 | 3.32 / 6.19 / 7.10 / 11.94 | 1.32 | 0.687 | 0.568 | 977,808 | 21.6 |
+
+Live run, Java side (600-frame windows): frame callback worst p95 17.6 ms, p99 20.4 ms, max 23.8 ms; java_post worst p95 1.94 ms, max 3.5 ms; 9,848 bytes allocated per frame; 5 collections in 120 s. Native allocations per frame: 0 in all three runs.
+
+What changed against the earlier baseline, and the ranking now:
+1. The live district uploads 978 KB of vertices every frame and spends 1.26 ms building and packing them, of 3.32 ms scene CPU. This is the largest measured cost and the first live-district figure; the earlier live run sat at the market opening and uploaded 1.8 KB. Plan Task 2.
+2. Upload bytes in both probe scenes rose by 70 to 94 percent against the old base (146 KB to 249 KB, 243 KB to 470 KB) with build time unchanged. The live game's commits between `439473f` and `76e0723` added geometry; not yet attributed to a commit.
+3. Java allocation is 9.8 KB per frame with a collection every 24 s, about half the earlier figure; worst frame 23.8 ms against 40 ms. Plan Task 4.
+4. Simulation remains negligible (0.06 ms mean).
+
+Limits: one live scenario only, no controller, player standing still, clear weather. Rain, the ramen counter, 12 players and a regional fight are UNMEASURED. The live run's 1.32 ms present wait against 13 ms in the probes is unexplained and is not presented as a gain.
+
+## Resident NPC meshes (Task 2, first step, 2026-11-15, RT_2)
+NPCs and pedestrians at graphics mode 2 now keep their mesh in a GPU slot (one per NPC mesh cache entry) and draw with position and bob as uniforms, instead of being posed on the CPU and uploaded every frame. Same scenario as the RT_2 live run above (Canal district, clear, no controller, standing still, 120 s, thermal 0 to 0). Raw log: docs/evidence/perf/20261115/rt2-live-canal-district-resident-npcs.log.
+
+| | scene CPU mean / p95 / p99 / max | model build + pack mean | upload bytes/frame |
+|---|---|---|---|
+| Before | 3.32 / 6.19 / 7.10 / 11.94 | 1.26 | 977,808 |
+| After | 0.70 / 1.57 / 3.16 / 3.99 | 0.00 | 3,278 |
+
+Before the change, per-call-site logging attributed the 974 KB to roster NPCs (631 KB), walk-up speakers (227 KB) and the pedestrian crowd (117 KB). Frozen probe scenes 1, 3, 5 and 10 are byte-identical before and after. The NPC geometry is pinned by `tests/npc_resident_tests.cpp`: a C++ mirror of the shader transform lands every look where the CPU pose put it. Frame callback and Java allocation are unchanged (9.9 KB per frame, 6 collections), so Task 4 is still open.
+

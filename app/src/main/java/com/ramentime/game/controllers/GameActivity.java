@@ -541,7 +541,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hud.pauseAction(this::togglePause);
   hud.menuAction(this::menuTouch);
   FrameLayout layout=new FrameLayout(this); layout.addView(surface); hudScroll=new ScrollView(this); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,windowHeightPx()/2); layout.addView(hudScroll,hudLayout); layout.setOnApplyWindowInsetsListener((v,insets)->{
-   v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+   if(android.os.Build.VERSION.SDK_INT>=30) { // the camera cutout is always avoided, bars shown or hidden (SafeAreaPolicy)
+    android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()),cut=insets.getInsets(WindowInsets.Type.displayCutout());
+    int[] pad=SafeAreaPolicy.padding(new int[]{bars.left,bars.top,bars.right,bars.bottom},new int[]{cut.left,cut.top,cut.right,cut.bottom});
+    v.setPadding(pad[0],pad[1],pad[2],pad[3]);
+    if(android.os.Build.VERSION.SDK_INT>=31 && actionScroll!=null && actionScroll.getChildCount()>0) { // touch bar ends clear the rounded screen corners
+     android.view.RoundedCorner bl=insets.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT),br=insets.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_RIGHT);
+     View bar=actionScroll.getChildAt(0);
+     bar.setPadding(SafeAreaPolicy.cornerInset(bl==null?0:bl.getRadius(),pad[0]),bar.getPaddingTop(),SafeAreaPolicy.cornerInset(br==null?0:br.getRadius(),pad[2]),bar.getPaddingBottom());
+    }
+   } else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
    return insets;
   });
   LinearLayout actions=new LinearLayout(this);
@@ -556,9 +565,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button collect=new Button(this); collect.setText("PICK UP EGGS"); collect.setFocusable(false); collect.setOnClickListener(v->{ if(!paused && focused) synchronized(inputLock) { if(touchPlayer && controllers.assignments.devices[0]<0) collectPending|=1; } }); actions.addView(collect);
   Button interact=new Button(this); interact.setText("INTERACT"); interact.setFocusable(false); interact.setOnTouchListener((v,e)->{ if(controllers.assignments.devices[0]>=0 || paused || !focused) return false; boolean down=e.getActionMasked()==MotionEvent.ACTION_DOWN,up=e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL; if(!down && !up) return true; touchPlayer=true; synchronized(inputLock) { interacting[0]=down; } publish(); if(up) v.performClick(); return true; }); actions.addView(interact);
   Button dodge=new Button(this); dodge.setText("DODGE / BACK"); dodge.setFocusable(false); dodge.setOnClickListener(v->{ if(!paused && focused) { touchPlayer=controllers.assignments.devices[0]<0; synchronized(inputLock) { if(touchPlayer) { if(inCounter && counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[6]=1; } } hudDirty=true; publish(); } }); actions.addView(dodge);
+  // Ramen Counter sits right after the core actions so it is never cut off at the end of the scrolling bar (Boss 2026-11-15).
+  Button counter=new Button(this); counter.setText("RAMEN COUNTER"); counter.setFocusable(false); counter.setOnClickListener(v->{ if(!paused && focused) { openCounterRequested=true; hudDirty=true; } }); actions.addView(counter);
   Button skip=new Button(this); skip.setText("SKIP ARRIVAL"); skip.setFocusable(false); skip.setOnClickListener(v->{ if(!paused && focused) { surface.queueEvent(()->skipArrival()); surface.requestRender(); } }); actions.addView(skip);
   Button market=new Button(this); market.setText("MARKET OPENING"); market.setFocusable(false); market.setOnClickListener(v->replayOpening()); actions.addView(market);
-  Button counter=new Button(this); counter.setText("RAMEN COUNTER"); counter.setFocusable(false); counter.setOnClickListener(v->{ if(!paused && focused) { openCounterRequested=true; hudDirty=true; } }); actions.addView(counter);
   Button rest=new Button(this); rest.setText("REST UNTIL MORNING"); rest.setFocusable(false); rest.setOnClickListener(v->{ if(!paused && focused) { restRequested=true; hudDirty=true; } }); actions.addView(rest);
   Button sauces=new Button(this); sauces.setText("SOY SAUCES"); sauces.setFocusable(false); sauces.setOnClickListener(v->{ if(!paused&&focused) { openSoyRequested=true; hudDirty=true; } }); actions.addView(sauces);
   Button builder=new Button(this); builder.setText("BOWL BUILDER"); builder.setFocusable(false); builder.setOnClickListener(v->{ if(!paused&&focused) { openBowlBuilderRequested=true; hudDirty=true; } }); actions.addView(builder);
@@ -1296,6 +1306,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   setGraphicsProbeScene(graphicsProbe?getIntent().getIntExtra("gfxProbeScene",0):0);
   if(graphicsProbe) configureProfile(true,true);
+  else if(getIntent().getBooleanExtra("perfProfile",false)) { profiling=true; profileCallbacks=0; configureProfile(true,true); } // capture tools: profiling on without tapping the debug button
   inFortune=fortuneActive();
   if(!ready) rendererFailed("initialization failed");
  }
@@ -1340,8 +1351,17 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(parts.length>3 && !parts[3].isEmpty()) out.append('\n').append(parts[3]);
   return out.toString();
  }
+ // Live-gameplay measurement: Java time before/after the native frame call, and runtime allocation and collection totals per timing window.
+ private long lastJavaPost,windowAllocBytes=-1,windowGcCount=-1;
+ private static long runtimeStat(String name) { try { return Long.parseLong(android.os.Debug.getRuntimeStat(name)); } catch(RuntimeException unavailable) { return -1; } }
+ private String runtimeDelta() {
+  final long bytes=runtimeStat("art.gc.bytes-allocated"),collections=runtimeStat("art.gc.gc-count");
+  final String text=windowAllocBytes<0 || bytes<0?" alloc_bytes_per_frame=unsampled gc_count=unsampled":String.format(java.util.Locale.ROOT," alloc_bytes_per_frame=%.0f gc_count=%d",(bytes-windowAllocBytes)/600.0,collections-windowGcCount);
+  windowAllocBytes=bytes; windowGcCount=collections; return text; // process-wide totals: every thread, not only this one
+ }
  @Override public void onDrawFrame(GL10 gl) {
   if(!ready) return;
+  final long drawStart=System.nanoTime();
   String qte=cinematicText();String qteKey=(paused?"paused:":"")+qte;
   if(!qteKey.equals(lastQte)) {lastQte=qteKey;final String display=qte;runOnUiThread(()->{
    String[] parts=display.split("\n",-1);boolean shown=HudFocus.cueShown(paused,FightHudPolicy.isLiveQtePrompt(display),display);
@@ -1376,6 +1396,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   final boolean fortuneWasActive=inFortune;
   if(graphicsProbe && ++profileCallbacks%120==0) android.util.Log.i("RamenProbe",profileJson());
   long submissionStart=System.nanoTime();try {frame(controls,mask,collectMask,steps,snapshot);} catch(RuntimeException failure) {rendererFailed(failure.toString());return;} long submission=System.nanoTime()-submissionStart;
+  final long afterNative=submissionStart+submission;
  // Join-gate fight signal (Phase E): cached once per frame; the
  // true-to-false edge drains boss-deferred joins on the UI thread.
  boolean fight=bossFightActive();
@@ -1399,8 +1420,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    recordProfileFrame(interval,memory);
    if(profileCallbacks==0) android.util.Log.i("RamenProfile",profileJson());
   }
-  if(!focused || paused) frameTiming.reset();
-  else if(interval>0 && frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); telemetryWindow((int)snapshot[122],Integer.bitCount(mask)); frameTiming.reset(); }
+  if(!focused || paused) { frameTiming.reset(); windowAllocBytes=-1; }
+  else if(interval>0) { frameTiming.recordJava(submissionStart-drawStart,lastJavaPost); // post is the previous frame's: this frame's is not over yet
+   if(frameTiming.record(interval,submission)) { android.util.Log.i("RamenPerf",frameTiming.summary()+runtimeDelta()+" bossState="+(int)snapshot[122]+" players="+Integer.bitCount(mask)); telemetryWindow((int)snapshot[122],Integer.bitCount(mask)); frameTiming.reset(); } }
+  try {
   // Haptic event loop (controller Stage F): all 12 players; HapticRouter owns the cluck mask + priority chain.
   for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); if(HapticRouter.maskedImpact((int)snapshot[p*10+4])) mainHandler.postDelayed(()->{ if(focused&&!paused) controllers.feedback.play(player,Feedback.Event.EggImpact); },150); }
   int damaged=0; for(int p=0;p<12;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
@@ -1513,6 +1536,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(down) text.append("\nHold "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" near a downed teammate to revive.");
    final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
   }
+  } finally { lastJavaPost=System.nanoTime()-afterNative; }
  }
  private byte[] captureFight() {
   // Before the first surface, do not overwrite an existing checkpoint with global defaults.

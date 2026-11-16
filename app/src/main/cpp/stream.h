@@ -26,6 +26,7 @@ struct VertexStream {
   // uploaded range.
   GLintptr uploaded{};
   bool enabled{};
+  void (*beforeColorDraw)(){}; // runs before any color replay, including a mid-frame drain
   struct Command {
     void (*run)(void *, const Command &);
     void *owner;
@@ -112,6 +113,8 @@ struct VertexStream {
     }
   }
   void draw() {
+    if (beforeColorDraw)
+      beforeColorDraw();
     uploadPending();
     for (size_t i = 0; i < commandCount; i++)
       commands[i].run(commands[i].owner, commands[i]);

@@ -1,6 +1,9 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <iomanip>
 #include <limits>
@@ -65,6 +68,32 @@ struct Profiler {
   }
   out<<"Streaming=procedural LOD refresh, not disk I/O; NPC=counter cat/story; physics=whole Arena step incl combat/boss; boss_ai=GoldenChicken step; collision=player separation passes. Instrumentation has overhead; no FPS inference.";
   return out.str();
+ }
+};
+// One frame span (simulation, scene submission, present wait ...) sampled
+// once per frame over a fixed window, for percentiles the running counters
+// above cannot give. Milliseconds. Diagnostic only, fixed storage.
+struct SpanWindow {
+ static constexpr std::size_t kSize=120;
+ struct Summary { std::size_t samples{}; double mean{},p95{},p99{},max{}; };
+ std::array<double,kSize> values{}; std::size_t count{};
+ // Ignored once the window is full, and for negative or non-finite values.
+ void add(double ms) noexcept { if(count<kSize && std::isfinite(ms) && ms>=0) values[count++]=ms; }
+ bool full() const noexcept { return count==kSize; }
+ void clear() noexcept { count=0; }
+ Summary summary() const {
+  Summary s; s.samples=count; if(count==0) return s;
+  auto sorted=values; std::sort(sorted.begin(),sorted.begin()+static_cast<std::ptrdiff_t>(count));
+  double total=0; for(std::size_t i=0;i<count;i++) total+=sorted[i];
+  const auto at=[&](double fraction) { return sorted[static_cast<std::size_t>(std::max(1.0,std::ceil(fraction*static_cast<double>(count))))-1]; };
+  s.mean=total/static_cast<double>(count); s.p95=at(.95); s.p99=at(.99); s.max=sorted[count-1]; return s;
+ }
+ // "name":{...} or "name":null when nothing was sampled (never a measured zero).
+ std::string json(const char* name) const {
+  const auto s=summary(); char text[160];
+  if(s.samples==0) std::snprintf(text,sizeof(text),"\"%s\":null",name);
+  else std::snprintf(text,sizeof(text),"\"%s\":{\"mean\":%.3f,\"p95\":%.3f,\"p99\":%.3f,\"max\":%.3f}",name,s.mean,s.p95,s.p99,s.max);
+  return text;
  }
 };
 struct ProfileSpan {

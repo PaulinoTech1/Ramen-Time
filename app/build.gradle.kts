@@ -7,11 +7,11 @@ android {
  compileSdk = 37
  ndkVersion = "29.0.14206865"
  defaultConfig {
-  applicationId = "com.ramentime.controllers"
+  applicationId = providers.gradleProperty("ramenApplicationId").getOrElse("com.ramentime.controllers") // override only for side-by-side device test builds
   minSdk = 29
   targetSdk = 37
-  versionCode = 20
-  versionName = "0.1.20"
+  versionCode = providers.gradleProperty("ramenVersionCode").map(String::toInt).getOrElse(20) // override only to update a device install that carries a higher code (RT_2 is 26)
+  versionName = providers.gradleProperty("ramenVersionName").getOrElse("0.1.20")
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   ndk { abiFilters += "arm64-v8a" }
   if (!directNative) {
