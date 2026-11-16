@@ -18,6 +18,7 @@
 #include "gameplay/session.h"
 #include "gameplay/qa_lab.h" // RAMEN QA LAB checks (validation P5): scratch-state replay/codec checks, additive JNI only.
 #include "gameplay/voice_text.h" // Voice milestone (C4): speakableText() derivation, refreshed once per frame below
+#include "gameplay/cutaway.h" // world navigation 2026-11-16: buildings in front of a player drop to stubs
 #include "gameplay/save_migration.h"
 #include "gameplay/egg_scatter.h"
 #include "gameplay/farewell.h"
@@ -324,26 +325,50 @@ struct AreaSceneKey {
  int wetMilli=0;
  bool operator==(const AreaSceneKey& o) const { return area==o.area && wetMilli==o.wetMilli; }
 };
-void drawCachedAreaScene(ramen::AreaId area,float wet) {
+// Cutaway (world navigation design 2026-11-16, section 1): the present
+// walkers' positions this frame, in the current area's local coordinates
+// (the same space the scene builders use).
+struct CutawayPlayers { std::array<float,12> x{},z{}; std::array<bool,12> present{}; };
+CutawayPlayers cutawayPlayers(unsigned presence) {
+ CutawayPlayers p;
+ for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { p.x[i]=session.world.walkers[i].x; p.z[i]=session.world.walkers[i].z; p.present[i]=true; }
+ return p;
+}
+void drawCachedAreaScene(ramen::AreaId area,float wet,unsigned presence) {
  AreaSceneKey key;
  key.area=area;
  key.wetMilli=area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
  static AreaSceneKey oldKey;
+ static ramen::CutawaySplit split;
+ static ramen::CutawayState state;
  static ramen::Model model;
  static bool valid=false;
  static unsigned long long revision=0;
- if(!valid || !(key==oldKey)) {const auto t=ramen::gfxNow();model=buildAreaSceneModel(area,wet,true);ramen::glStats.buildMs+=ramen::gfxNow()-t;oldKey=key;valid=true;revision=nextSlot0Revision();}
+ bool recompose=false;
+ if(!valid || !(key==oldKey)) {const auto t=ramen::gfxNow();split=ramen::splitForCutaway(buildAreaSceneModel(area,wet,true));state.reset(split.groups.size());ramen::glStats.buildMs+=ramen::gfxNow()-t;oldKey=key;valid=true;recompose=true;}
+ const auto players=cutawayPlayers(presence);
+ if(state.step(split.groups,players.x.data(),players.z.data(),players.present.data(),12)) recompose=true;
+ // Recompose (concatenate prebuilt full/stub parts) only when the stub set changes: never per frame.
+ if(recompose) {const auto t=ramen::gfxNow();model=ramen::composeCutaway(split,state.stubbed);ramen::glStats.buildMs+=ramen::gfxNow()-t;revision=nextSlot0Revision();}
  flushBoxes();gpu.cached(model,ramen::kKitSlotIndex,revision);legacyState();
 }
 // The single area-scene entry point. The cached path runs only at
 // graphicsMode>=2; below mode 2 the same builder draws per frame with
 // drawModel. Technocopia floor 6 uses the low-detail variant on the
 // fallback path (852 tris vs 1472); the cached path uses high detail.
-void drawAreaScene() {
+// Both paths apply the cutaway, so they never disagree.
+void drawAreaScene(unsigned presence) {
  const auto& world=session.world;
  if(world.area==ramen::AreaId::Market) return;
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
- if(graphicsMode>=2) drawCachedAreaScene(world.area,wet); else drawModel(buildAreaSceneModel(world.area,wet,false));
+ if(graphicsMode>=2) { drawCachedAreaScene(world.area,wet,presence); return; }
+ static AreaSceneKey oldKey; static bool valid=false;
+ static ramen::CutawaySplit split; static ramen::CutawayState state;
+ AreaSceneKey key; key.area=world.area; key.wetMilli=world.area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
+ if(!valid || !(key==oldKey)) { split=ramen::splitForCutaway(buildAreaSceneModel(world.area,wet,false)); state.reset(split.groups.size()); oldKey=key; valid=true; }
+ const auto players=cutawayPlayers(presence);
+ state.step(split.groups,players.x.data(),players.z.data(),players.present.data(),12);
+ drawModel(ramen::composeCutaway(split,state.stubbed));
 }
 // Per-district GPU cache (Engine Round 1, Finding 1): one slot per
 // AreaId holds the district's low-detail scene merged with its vista,
@@ -612,7 +637,7 @@ void drawDistrict(unsigned presence) {
     // Players, roster NPCs, and pedestrians are still not drawn
     // indoors (a pre-existing gap, not Batch C scope); the speakers
     // draw so the wired dialogue has visible speakers.
-    drawAreaScene();
+    drawAreaScene(presence);
     drawWalkups();
   } else {
     // Seamless neighbours (Stream 2): the current area plus each loaded
@@ -700,7 +725,7 @@ void drawDistrict(unsigned presence) {
     // cached variant w15 asked for is the NorwichStreet case in
     // buildAreaSceneModel, keyed by the same AreaSceneKey as every other
     // area, so the shared slot 0 cannot go stale.
-    drawAreaScene();
+    drawAreaScene(presence);
     // w16 vistas (e01 dedupe applied): after the scene, before the details loop.
     // Areas with no vista return an empty model and draw nothing.
     // Portland draws only the w11 Union Station vista (180 tris,
