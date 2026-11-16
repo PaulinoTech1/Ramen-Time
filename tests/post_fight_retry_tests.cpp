@@ -19,6 +19,12 @@ static void winRematch(Session& s,unsigned presence) {
  s.step(idle(),presence);
  require(s.progress.result==RunResult::Victory,"the driven fight records a victory");
  require(!s.progress.retryArmed,"a fresh victory is unarmed");
+ // The first win plays the domain show; dismiss it so the post-fight
+ // screen (and the retry routing) is reached.
+ if(s.domainShowScene.active) {
+  for(int t=0;t<600;t++) s.step(idle(),presence);
+  auto c=idle(); c[0].interact=true; s.step(c,presence); s.step(idle(),presence);
+ }
  s.step(idle(),presence); // release tick: observe() requireReleased, so the next press is a fresh edge
 }
 int main() {

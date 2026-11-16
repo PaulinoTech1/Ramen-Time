@@ -1282,6 +1282,61 @@ void drawBossZones(const ramen::TruffleTyrant&, bool) {}
 // is the remaining presentation follow-up. The HUD (GameActivity)
 // names the boss and its state in text, so the state is never
 // color-only. Called only when session.regionalActive().
+// The domain show (Boss 2026-11-16, R2): the vision Geno, Tenka Manmen
+// no Hasha · Ajitama Musō no Shinsen, shows on the first opening
+// victory. A stylized domain interior, clearly not the world map: a
+// dark void floor, a backdrop wall, and three static domain rings;
+// Geno, Tenka Manmen no Hasha · Ajitama Musō no Shinsen, front-center
+// drawing his blade; all nineteen boss figures standing in two rows,
+// falling and bleaching as the light front passes. The light glow
+// whitens the figures through the builders' hitFlash channel (the same
+// whitening the farewell uses), so the wipe reads by shape and motion,
+// never by color alone.
+void drawDomainShow() {
+ const auto& scene=session.domainShowScene;
+ const auto visual=ramen::domainShowVisual(scene.ticks,session.reducedMotion);
+ auto ring=[](float x,float z,float radius,float r,float g,float b) {
+  for(int i=0;i<32;i++) { const float angle=float(i)*6.2831853f/32; box(x+std::cos(angle)*radius,.08f,z+std::sin(angle)*radius,.075f,.04f,.075f,r,g,b); }
+ };
+ box(0,-.2f,0,14.f,.05f,12.f,.05f,.05f,.10f);
+ box(0,4.f,-7.f,14.f,6.f,.1f,.08f,.06f,.16f);
+ ring(0,0,2.f,.9f,.85f,.6f);
+ ring(0,0,4.f,.7f,.65f,.45f);
+ ring(0,0,6.f,.5f,.45f,.3f);
+ if(visual.lightFront>0.f) ring(ramen::kDomainShowBladeX,ramen::kDomainShowBladeZ,visual.lightFront,1.f,1.f,1.f);
+ drawNpc(ramen::kDomainShowGenoX,ramen::kDomainShowGenoZ,ramen::npcLook(ramen::NpcId::Geno),scene.ticks);
+ drawModel(ramen::buildDomainBladeModel(ramen::kDomainShowBladeX,ramen::kDomainShowBladeY,ramen::kDomainShowBladeZ,visual.bladeDraw,visual.bladeAngle));
+ const int bossTicks=scene.ticks;
+ const float glow=visual.lightGlow;
+ for(int i=0;i<ramen::kBossCount;i++) {
+  const auto slot=ramen::domainShowSlot(i);
+  const float fall=visual.bossFall[static_cast<std::size_t>(i)];
+  ramen::Model m; bool drew=false;
+  switch(static_cast<ramen::BossId>(i)) {
+   case ramen::BossId::KettleWarden: { ramen::KettleWarden b; b.x=slot.x; b.z=slot.z; m=ramen::buildKettleWardenModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::CensusHen: { ramen::CensusHen b; b.x=slot.x; b.z=slot.z; m=ramen::buildCensusHenModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::Glassbeak: { ramen::Glassbeak b; b.x=slot.x; b.z=slot.z; m=ramen::buildGlassbeakModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::RailConductor: { ramen::RailConductor b; b.x=slot.x; b.z=slot.z; m=ramen::buildRailConductorModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::BrineMatriarch: { ramen::BrineMatriarch b; b.x=slot.x; b.z=slot.z; m=ramen::buildBrineMatriarchModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::ChalkComb: { ramen::ChalkComb b; b.x=slot.x; b.z=slot.z; m=ramen::buildChalkCombModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::LatticeBantam: { ramen::LatticeBantam b; b.x=slot.x; b.z=slot.z; m=ramen::buildLatticeBantamModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::BlizzardBroody: { ramen::BlizzardBroody b; b.x=slot.x; b.z=slot.z; m=ramen::buildBlizzardBroodyModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::OrchardHen: { ramen::OrchardHen b; b.x=slot.x; b.z=slot.z; m=ramen::buildOrchardHenModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::ChimneyRooster: { ramen::ChimneyRooster b; b.x=slot.x; b.z=slot.z; m=ramen::buildChimneyRoosterModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::Bellringer: { ramen::Bellringer b; b.x=slot.x; b.z=slot.z; m=ramen::regionalModelsC::buildBellringerModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::ArchivistChick: { ramen::ArchivistChick b; b.x=slot.x; b.z=slot.z; m=ramen::regionalModelsC::buildArchivistChickModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::BrothBroker: { ramen::BrothBroker b; b.x=slot.x; b.z=slot.z; m=ramen::regionalModelsC::buildBrothBrokerModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::LanternFowl: { ramen::LanternFowl b; b.x=slot.x; b.z=slot.z; m=ramen::regionalModelsC::buildLanternFowlModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::GoldenChicken: { ramen::GoldenChicken b; b.x=slot.x; b.z=slot.z; m=ramen::buildChickenModel(b,600,bossTicks,glow,false); drew=true; break; }
+   case ramen::BossId::ChashuEmperor: { ramen::ChashuEmperor b; b.x=slot.x; b.z=slot.z; m=ramen::regionalModelsC::buildChashuEmperorModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::TonkotsuTitan: { ramen::TonkotsuTitan b; b.x=slot.x; b.z=slot.z; m=ramen::regionalModelsC::buildTonkotsuTitanModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::TruffleTyrant: { ramen::TruffleTyrant b; b.x=slot.x; b.z=slot.z; m=ramen::regionalModelsC::buildTruffleTyrantModel(b,bossTicks,glow); drew=true; break; }
+   case ramen::BossId::SusanoChicken: { ramen::SusanoChicken b; b.x=slot.x; b.z=slot.z; const auto sm=ramen::buildSusanoModel(b,bossTicks,glow); if(ramen::susanoModelValid(sm)) { m=sm; drew=true; } break; }
+   default: break;
+  }
+  if(drew) drawModel(ramen::tipDomainShowModel(m,fall));
+ }
+}
 void drawRegionalFight() {
  const auto& rf=*session.regional;
  const auto& ra=rf.arena();
@@ -1538,6 +1593,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(graphicsProbeScene==2) drawMarketHall();
  else if(graphicsProbeScene==4) {drawMarketHall();for(int i=0;i<4;i++) {const auto& p=arena.players[i];contactShadow(p.x,p.z,.48f,.32f);drawPlayer(i,p,arena.ticks,false);}}
  else if(graphicsProbeScene==10) {drawMarketHall();drawEggScatter(1);}
+ else if(session.domainShowScene.active) drawDomainShow(); // the domain show is modal: the vision wins over every scene
  else if(session.regionalActive()) drawRegionalFight(); // the regional fight draws its own arena (D3); it takes precedence over the map, fortune, and world
  else if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
  else if(session.fortuneBlocking()) drawFortune();
@@ -1800,7 +1856,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 // Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cinematicText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.genoScene.active) {if(session.genoScene.armed)text="GENO'S LESSON\nPRESS CONFIRM!";} else if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(session.tutorial.qteVisible()) text=ramen::cinematicDisplay(session.tutorial.qte,ramen::MovesTutorial::practiceDef()); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.domainShowScene.active) {if(session.domainShowScene.armed)text="GENO'S DOMAIN\nPRESS CONFIRM!";} else if(session.genoScene.active) {if(session.genoScene.armed)text="GENO'S LESSON\nPRESS CONFIRM!";} else if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(session.tutorial.qteVisible()) text=ramen::cinematicDisplay(session.tutorial.qte,ramen::MovesTutorial::practiceDef()); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
  return env->NewStringUTF(text.c_str());
 }
 // Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.
@@ -2009,7 +2065,10 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_worldText(JNIEnv* env,jobject,jint presence) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex);
-  if(session.genoScene.active) {
+  if(session.domainShowScene.active) {
+   text="GENO'S DOMAIN\n"+session.ambientText;
+   text+=session.domainShowScene.ticks<ramen::kDomainShowWatchEnd?"\nWatch the vision. Controls are paused.":session.domainShowScene.armed?"\nPress Confirm to see the results.":"\nRelease all controls, then press Confirm to see the results.";
+  } else if(session.genoScene.active) {
    text="GENO'S LESSON\n"+session.ambientText;
    text+=session.genoScene.ticks<360?"\nListen to Chef Geno. Controls are paused.":session.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
   } else if(session.chats.active()) text=ramen::chatText(session.chats);

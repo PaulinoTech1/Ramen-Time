@@ -96,7 +96,7 @@ inline bool allSealsCollected(const BossProgress& p) { return sealCount(p)==kSea
 // (see restForNewDay). A charge cannot be duplicated, stacked, or restored
 // by save/load, and it never recharges during an active boss encounter.
 struct DomainState {
- bool domainUnlocked{}; // false until the Ramen Convergence unlocks it (M10); the lock itself was lifted 2026-11-07
+ bool domainUnlocked{}; // false until the domain show (first opening victory) or the Ramen Convergence unlocks it (M10); the lock itself was lifted 2026-11-07
  int worldDay{1};
  bool domainChargeAvailable{}; // true only when unlocked and unspent today
  int domainLastSpentDay{}; // 0 when no charge has ever been spent
@@ -137,9 +137,12 @@ inline bool loadDomainState(const std::string& text,DomainState& destination) {
 }
 // The Domain unlock gate. This is the ONLY place the lock is enforced.
 // Boss lifted the lock on 2026-11-07 ("Lift the lock so you can
-// continue to build"), so the override is true. No other code path may
-// set domainUnlocked; the unlock call site is the Ramen Convergence
-// (Susano M10), not an ordinary quest or seal step.
+// continue to build"), so the override is true. Two call sites may
+// grant the unlock: the domain show (first opening victory) and the
+// Ramen Convergence (Susano M10); unlockDomain refuses duplicates, so
+// whichever grants first wins and the other grants nothing. No other
+// code path may set domainUnlocked, and neither an ordinary quest nor
+// a seal step unlocks it.
 inline bool domainUnlockOverride{true};
 inline bool unlockDomain(DomainState& d) {
  if(!domainUnlockOverride) return false; // locked only if the override is ever revoked

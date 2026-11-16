@@ -58,6 +58,7 @@
 #include "boss_encounter.h"
 #include "campaign.h"
 #include "convergence.h"
+#include "domain_show.h"
 #include "susano_choice.h"
 #include "camera.h"
 #include "market_space.h"
@@ -709,7 +710,7 @@ struct Session {
  // trigger (its start always succeeds once the guard holds, since
  // no fight is active here and defeat is the guard), the
  // Technocopia doors (same), the Union Station examine, the
- // Convergence and Susano branches (including their host-confirm
+ // Susano and Convergence branches (including their host-confirm
  // inner conditions), the Golden rematch, the fixed landmarks (all
  // unconditional once their guards hold), and the easter eggs. When
  // a new branch is added above the chat branch, it must be added
@@ -739,8 +740,8 @@ struct Session {
   if(area==AreaId::KelleySquare && world.nearPorkHouse(i) && !defeated(BossId::ChashuEmperor)) return true;
   if(area==AreaId::Canal && world.nearBrothLab(i) && !defeated(BossId::TonkotsuTitan)) return true;
   if(area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && !defeated(BossId::TruffleTyrant)) return true;
-  if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceAvailable(bossProgress,domain) && !convergence.complete && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)))) return true;
   if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated && (!susanoChoice.active || hostConfirms(static_cast<int>(i)))) return true;
+  if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceEarned(bossProgress) && !convergence.complete && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)))) return true;
   if(area==AreaId::Market && world.nearGoldenRematch(i) && goldenRematchAvailable(bossProgress)) return true;
   if(area==AreaId::Market && world.nearGreenHillPark(i) && !world.nearGate(i)) return true;
   if(area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) return true;
@@ -1753,6 +1754,13 @@ struct Session {
  // for the renderer. Cleared when the player leaves the area or the text
  // expires; never a quest or a modal.
  GenoScene genoScene{};
+ // The domain show (Boss 2026-11-16, R2): the vision Geno, Tenka Manmen
+ // no Hasha · Ajitama Musō no Shinsen, shows on the first opening
+ // victory. Transient like the lesson; domainShowGranted records
+ // whether THIS run granted the unlock, so the closing line announces
+ // the grant only when it landed.
+ DomainShowScene domainShowScene{};
+ bool domainShowGranted{};
  std::array<bool,12> antidoteHeld{};
  std::string ambientText{};
  int ambientTextTicks{};
@@ -2287,7 +2295,7 @@ struct Session {
   applyBuilds(); return true;
  }
  bool restoreMastery(const std::string& text) { if(profileGoverned()) return true; std::array<TechniqueMastery,12> m; if(!loadMastery(text,m)) return false; if(!noteLegacyRestoreVersion(legacyRecordVersion(text,"RTMASTERY"))) return false; mastery=m; applyBuilds(); return true; }
- void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}transitionCutscene.reset();closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
+ void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}transitionCutscene.reset();closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};domainShowScene=DomainShowScene{};domainShowGranted=false;antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
@@ -2334,7 +2342,7 @@ struct Session {
   if(regional.has_value()) return true;
   return arena.combat && opening.fightReady() && progress.result==RunResult::Active && !fightOver(arena);
  }
- bool counterAllowed() const { return !genoScene.active && opening.fightReady() && encounterEnded(); }
+ bool counterAllowed() const { return !genoScene.active && !domainShowScene.active && opening.fightReady() && encounterEnded(); }
  // Feel Alive Batch E: the moves-tutorial offer is due on arrival
  // page 0 of a fresh campaign, until answered. Returning players
  // (Continue past arrival) never see it; declining is one Confirm.
@@ -2458,6 +2466,29 @@ struct Session {
   }
   ambientTextTicks=1200;
  }
+ // The domain show (Boss 2026-11-16, R2): the first opening victory
+ // plays a vision in which Geno, Tenka Manmen no Hasha · Ajitama Musō
+ // no Shinsen, draws his blade and the light wipes out every boss. The
+ // scene starts at the victory observe transition, before the results
+ // screen; the results follow on dismiss. The unlock lands at the
+ // unlock beat (the Close beat), never at the start: the player watches
+ // the demonstration first, then the grant (or the reprise, when the
+ // Convergence already granted it).
+ void beginDomainShow() {
+  domainShowGranted=false;
+  domainShowScene.begin();
+  setDomainShowLine(DomainShowBeat::Draw);
+ }
+ void setDomainShowLine(DomainShowBeat beat) {
+  const auto& geno=npcDef(NpcId::Geno);
+  ambientText=std::string(geno.name)+" ("+geno.title+"):\n"+domainShowBeatLine(beat,domainShowGranted);
+  ambientTextTicks=1200;
+ }
+ // The unlock beat: unlockDomain refuses duplicates, so whichever path
+ // granted first wins and this call grants nothing when the Convergence
+ // already unlocked the Domain. The return value picks the closing
+ // line (grant vs reprise) and is the only record of this run's grant.
+ void applyDomainShowGrant() { domainShowGranted=unlockDomain(domain); }
  bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; progress.retryArmed=false; // A28: leaving the post-fight screen disarms the retry
   if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; refreshGateGuards(); return true; }
@@ -2588,9 +2619,9 @@ struct Session {
   }
   if(quest==21 && option==2) startHungryFight(presence);
  }
- void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;rearmPhaseCinematics();transitionCutscene.reset();if(fortuneBlocking() || genoScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
+ void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;rearmPhaseCinematics();transitionCutscene.reset();if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
- void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active) return; if(!opening.fightReady()) { rearmPhaseCinematics();transitionCutscene.reset();arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
+ void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; if(!opening.fightReady()) { rearmPhaseCinematics();transitionCutscene.reset();arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
  // Technocopia rewards: granted exactly once when the quest flags say they
  // are due. Ingredients go to all four players (matching the story-quest
  // reward rule); XP goes to each present player. Called from step() so a
@@ -2659,7 +2690,7 @@ struct Session {
  // other level-gated ambient content).
  int maxPlayerLevel() const { int m=1; for(const auto& c:levels) m=std::max(m,c.level); return m; }
  bool useAntidote(unsigned player) {
-  if(player>=12 || genoScene.active || cinematicActive() || fortuneBlocking() || progress.shopOpen || builder.open || !arena.players[player].present) return false;
+  if(player>=12 || genoScene.active || domainShowScene.active || cinematicActive() || fortuneBlocking() || progress.shopOpen || builder.open || !arena.players[player].present) return false;
   auto& p=arena.players[player];auto& d=meal.diners[player];
   if(p.health<=0 || p.poisonDoses==0 || d.antidotes<=0) return false;
   --d.antidotes;p.poisonDoses=0;p.poisonTicks=0;p.events|=16384;progress.changed();return true;
@@ -2699,6 +2730,22 @@ struct Session {
   refreshGateGuards(); // gate guards: fresh before any branch can travel (see refreshGateGuards)
   if(genoScene.active) {
    if(genoScene.step(in,presence)) { progress.genoGreeted=true;progress.changed();world.requireRelease();meal.requireRelease();ambientTextTicks=0; }
+   return;
+  }
+  // The domain show (Boss 2026-11-16, R2): while the vision runs, the
+  // arena freezes and no other branch can fire; the farewell plays
+  // after dismiss, and the results screen follows the dismiss. Beat
+  // changes refresh the line; the Close beat applies the unlock first
+  // so the closing line announces the grant only when it landed. The
+  // dismiss re-requires release so a held Confirm cannot retry the
+  // fight on the first post-dismiss tick.
+  if(domainShowScene.active) {
+   const auto prevBeat=domainShowScene.beat();
+   if(domainShowScene.step(in,presence)) { progress.requireRelease();world.requireRelease();meal.requireRelease();ambientTextTicks=0; }
+   else if(domainShowScene.beat()!=prevBeat) {
+    if(domainShowScene.beat()==DomainShowBeat::Close) applyDomainShowGrant();
+    setDomainShowLine(domainShowScene.beat());
+   }
    return;
   }
   // The camera runs first, from last tick's cinematic state (one tick of
@@ -3233,22 +3280,6 @@ struct Session {
       world.requireRelease(); return;
      }
     }
-    // The Ramen Convergence (Susano M10): Square at the convergence
-    // circle on Worcester Common once all fourteen seals are collected
-    // and the Golden Chicken is beaten. Seven bowls, two seals each;
-    // the seventh bowl unlocks Limitless Ajitama. The only Domain
-    // unlock call site in the game.
-    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceAvailable(bossProgress,domain) && !convergence.complete) {
-     // Host authority (Phase F): bowls 1-6 are a shared ritual, but the
-     // seventh bowl unlocks the Domain, so when governed only the host
-     // slot may offer it. A non-host press is ignored (no consume, no
-     // return): the host's own press later in the same tick still lands.
-     if(!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i))) {
-      convergence.interact(static_cast<int>(i),presence,bossProgress,domain);
-      ambientText=convergence.text(presence); ambientTextTicks=240;
-      world.requireRelease(); return;
-     }
-    }
     // The Susano choice (Susano M11): Square at the convergence circle
     // once the secret gate stands open. The first press offers the
     // choice (the five stages, the crownless bowl, the warning that a
@@ -3258,7 +3289,11 @@ struct Session {
     // while the Susano Chicken is unbeaten: victory is the endgame, so
     // there is no rematch. The accept path starts the fight first and
     // consumes the offer only on success, so a failed start leaves the
-    // offer standing.
+    // offer standing. The choice routes BEFORE the Convergence: since
+    // the R2 decision the ritual can stay runnable after the unlock, so
+    // both branches can be live at once, and the open gate wins the
+    // press. The ritual stays reachable while the gate is closed and
+    // again after Susano is beaten.
     if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated) {
      if(!susanoChoice.active) {
       susanoChoice.offer(static_cast<int>(i));
@@ -3271,6 +3306,25 @@ struct Session {
       bossProgress.susanoChallengeUnlocked=true;
       ambientText="The Susano Chicken wakes in the hidden arena. Five stages stand between the party and the crownless bowl.";
       ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // The Ramen Convergence (Susano M10): Square at the convergence
+    // circle on Worcester Common once all fourteen seals are collected
+    // and the Golden Chicken is beaten. Seven bowls, two seals each;
+    // the seventh bowl unlocks Limitless Ajitama unless the Domain is
+    // already awake (the domain show granted it first), in which case
+    // the ritual still completes and grants nothing. One of two Domain
+    // unlock call sites in the game. Routes after the Susano choice:
+    // when the secret gate stands open the choice wins the press.
+    if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceEarned(bossProgress) && !convergence.complete) {
+     // Host authority (Phase F): bowls 1-6 are a shared ritual, but the
+     // seventh bowl unlocks the Domain, so when governed only the host
+     // slot may offer it. A non-host press is ignored (no consume, no
+     // return): the host's own press later in the same tick still lands.
+     if(!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i))) {
+      convergence.interact(static_cast<int>(i),presence,bossProgress,domain);
+      ambientText=convergence.text(presence); ambientTextTicks=240;
       world.requireRelease(); return;
      }
     }
@@ -3671,7 +3725,14 @@ struct Session {
   }
   if(active) meal.hungerTick(presence);
   if(progress.observe(arena,presence)) {
-   if(progress.result==RunResult::Victory) recordOpeningVictory(presence);
+   if(progress.result==RunResult::Victory) {
+    // The first opening victory (victoryCount 0->1) plays the domain
+    // show; repeat victories show the normal results screen. The
+    // record itself stays victoryCount-only, never defeated.
+    const bool firstOpeningWin=bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].victoryCount==0;
+    recordOpeningVictory(presence);
+    if(firstOpeningWin) beginDomainShow();
+   }
    else if(progress.result==RunResult::Defeat) {
     arena.boss.orbActive=false; arena.boss.clearVolley(); arena.boss.impact=false; for(auto& egg:arena.eggs) egg.active=false;
     for(int i=0;i<12;i++) arena.cancelActions(i);

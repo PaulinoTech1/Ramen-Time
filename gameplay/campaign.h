@@ -42,12 +42,26 @@ inline BossId nextSealBoss(const BossProgress& p) {
 // collected. The Golden Chicken's own record is not consulted here:
 // the rematch is the fight that earns its defeat.
 inline bool goldenRematchAvailable(const BossProgress& p) { return allSealsCollected(p); }
-// The Ramen Convergence (M10) is available once the campaign is complete
-// through the final Golden Chicken and the Domain is still locked. The
-// Convergence itself (M10) performs the unlock via unlockDomain; this
-// predicate only says the party has earned the right to attempt it.
+// The campaign milestone that opens the Ramen Convergence ritual (M10):
+// all fourteen seals collected and the final Golden Chicken beaten.
+// This predicate gates the ritual itself: since the R2 decision (Boss
+// 2026-11-16) the Domain can also unlock at the first opening victory,
+// the ritual stays runnable after an early unlock (its seventh bowl
+// then completes without granting). It deliberately ignores the unlock
+// state; convergenceAvailable below keeps the stricter meaning.
+inline bool convergenceEarned(const BossProgress& p) {
+ return allSealsCollected(p) && p.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated;
+}
+// The Ramen Convergence (M10) is the path to the unlock while the
+// Domain is still locked: the campaign is complete through the final
+// Golden Chicken and the Domain is not yet unlocked. The objective
+// derivation uses this predicate, so a player who unlocked early (the
+// domain show) skips the Convergence phase and proceeds to spend the
+// charge. The Convergence itself (M10) performs the unlock via
+// unlockDomain when the Domain is still locked; this predicate only
+// says the party has earned the right to attempt it for the unlock.
 inline bool convergenceAvailable(const BossProgress& p,const DomainState& d) {
- return allSealsCollected(p) && p.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated && !d.domainUnlocked;
+ return convergenceEarned(p) && !d.domainUnlocked;
 }
 // The Susano secret gate: fourteen seals, the Convergence done (the
 // Domain unlocked), the Domain used on the final Golden Chicken, and the

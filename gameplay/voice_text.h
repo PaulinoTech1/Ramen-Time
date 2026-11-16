@@ -533,6 +533,7 @@ inline std::string speakableText(const Session& s,unsigned presence) {
   return kFortuneScene[static_cast<std::size_t>(page)].text;
  }
  if(s.tutorial.active) return "";
+ if(s.domainShowScene.active) return s.ambientText; // Geno, Tenka Manmen no Hasha · Ajitama Musō no Shinsen, talking; the control hint stays silent
  if(s.world.exploring) {
   if(s.map.open) return "";
   if(s.genoScene.active) return s.ambientText; // Geno talking; the control hint stays silent
@@ -556,12 +557,17 @@ inline std::string speakableTextAllSurfaces(const Session& s,unsigned presence) 
   const auto& node=kFortuneScene[static_cast<std::size_t>(page)];
   return std::string("A RAMEN READING | ")+node.title+"\n"+node.text;
  }
- if(!s.genoScene.active) {
+ if(!s.genoScene.active && !s.domainShowScene.active) {
   const std::string qte=voiceQteText(s);
   if(!qte.empty()) return qte;
  }
  if(s.tutorial.active) return tutorialText(s.tutorial);
  if(s.map.open && s.world.exploring) return voiceMapText(s);
+ if(s.domainShowScene.active) {
+  std::string out="GENO'S DOMAIN\n"+s.ambientText;
+  out+=s.domainShowScene.ticks<kDomainShowWatchEnd?"\nWatch the vision. Controls are paused.":s.domainShowScene.armed?"\nPress Confirm to see the results.":"\nRelease all controls, then press Confirm to see the results.";
+  return out;
+ }
  if(s.world.exploring) {
   if(s.genoScene.active) {
    std::string out="GENO'S LESSON\n"+s.ambientText;

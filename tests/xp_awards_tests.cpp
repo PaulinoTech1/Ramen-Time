@@ -33,6 +33,12 @@ static void winOpening(Session& s,unsigned presence) {
  s.arena.targetHealth=0; s.arena.boss.phase=3; s.arena.poltriumphDefeated=true;
  s.step(idle(),presence);
  require(s.progress.result==RunResult::Victory,"the driven opening fight ends in victory");
+ // The first win plays the domain show; dismiss it so a later driven
+ // fight can start (fight restarts wait for the dismiss).
+ if(s.domainShowScene.active) {
+  for(int t=0;t<600;t++) s.step(idle(),presence);
+  auto c=idle(); c[0].interact=true; s.step(c,presence); s.step(idle(),presence);
+ }
 }
 int main() {
  // --- awardXp: the single entry point ---

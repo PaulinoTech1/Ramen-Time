@@ -1,14 +1,17 @@
-// RAMEN CONVERGENCE (Susano M10). The only Domain unlock call site in
-// the game. Once all fourteen seals are collected and the final Golden
-// Chicken is beaten, the party can begin the Convergence at the
-// convergence circle on Worcester Common: seven bowls, two seals each,
-// one Square press per bowl. The seventh bowl calls unlockDomain and
-// wakes Limitless Ajitama. The ritual is a campaign milestone, not a
-// per-visit examine: steps persist in RTCONVERGE 1, so walking away
-// mid-ritual keeps the gathered seals and the next press resumes where
-// the party left off. No combat, no RNG, no quest, no seal step unlocks
-// the Domain; this is the gate, and the narrative validation suite still
-// asserts no ordinary quest unlocks it.
+// RAMEN CONVERGENCE (Susano M10). One of two Domain unlock call sites
+// in the game (the other is the domain show on the first opening
+// victory; unlock-once across both, Boss 2026-11-16 R2). Once all
+// fourteen seals are collected and the final Golden Chicken is beaten,
+// the party can begin the Convergence at the convergence circle on
+// Worcester Common: seven bowls, two seals each, one Square press per
+// bowl. The seventh bowl calls unlockDomain and wakes Limitless
+// Ajitama, unless the Domain is already awake (then the ritual still
+// completes, granting nothing). The ritual is a campaign milestone,
+// not a per-visit examine: steps persist in RTCONVERGE 1, so walking
+// away mid-ritual keeps the gathered seals and the next press resumes
+// where the party left off. No combat, no RNG, no quest, no seal step
+// unlocks the Domain; this is the gate, and the narrative validation
+// suite still asserts no ordinary quest unlocks it.
 // The eleven registry-only regional chickens (Rail Conductor onward)
 // are not yet playable fights; the Convergence is reachable in play
 // once their milestones land, and host-tested now by constructing the
@@ -55,17 +58,20 @@ struct Convergence {
  }
  // Offer the next bowl. Returns false when an interaction is already
  // active, the player is invalid, the ritual is complete, or the
- // campaign has not earned the Convergence yet. The seventh bowl is the
- // unlock: it calls unlockDomain, the only call site in the game, and
- // only completes when the unlock succeeds.
+ // campaign has not earned the Convergence yet. The seventh bowl is
+ // the unlock: it calls unlockDomain when the Domain is still locked
+ // and only completes when the unlock succeeds; when the Domain is
+ // already awake (the domain show granted it first) the seventh bowl
+ // completes the ritual without granting, so no double grant and no
+ // second charge can ever land.
  bool interact(int player,unsigned presence,BossProgress& p,DomainState& d) {
   if(active || player<0 || player>=12) return false;
-  if(complete || !convergenceAvailable(p,d)) return false;
+  if(complete || !convergenceEarned(p)) return false;
   active=true; activePlayer=player;
   step=stepsDone;
   dialogueTicks=240;
   if(step==stepCount()-1) {
-   if(!unlockDomain(d)) { active=false; activePlayer=-1; return false; }
+   if(!d.domainUnlocked && !unlockDomain(d)) { active=false; activePlayer=-1; return false; }
    complete=true;
   }
   stepsDone=std::min(stepCount(),stepsDone+1);

@@ -38,6 +38,11 @@ int main() {
  require(s.progress.result==RunResult::Victory,"a step-driven victory is recorded");
  require(s.levels[0].level==2 && s.levels[0].xp==0 && s.levels[0].bossWins==1,"the first boss win grants 100 XP and levels player 0 to level 2");
  require(s.levels[1].level==1 && s.levels[1].bossWins==0,"a player who was not present does not level up");
+ // The first win plays the domain show; dismiss it so the repeat fight can start.
+ if(s.domainShowScene.active) {
+  for(int t=0;t<600;t++) s.step(idle(),1);
+  auto c=idle(); c[0].interact=true; s.step(c,1); s.step(idle(),1);
+ }
  s.startHungryFight(1);
  s.arena.targetHealth=0; s.arena.boss.phase=3; s.arena.poltriumphDefeated=true;
  s.step(idle(),1);

@@ -19,10 +19,17 @@ void finishOpening(ramen::Session& s) {
 void winFight(ramen::Session& s) { s.arena.targetHealth=0; s.arena.boss.phase=3; s.arena.poltriumphDefeated=true; s.arena.boss.defeat(); s.arena.boss.ordinary=true; tick(s,idle()); }
 
 void acknowledgeGeno(ramen::Session& s,unsigned mask=15) {
- if(!s.genoScene.active)return;
  std::array<ramen::Input,12> input{};for(auto& p:input)p.connected=true;
- for(int t=0;t<390;t++)s.step(input,mask);
- input[0].interact=true;s.step(input,mask);input[0].interact=false;s.step(input,mask);
+ if(s.genoScene.active) {
+  for(int t=0;t<390;t++)s.step(input,mask);
+  input[0].interact=true;s.step(input,mask);input[0].interact=false;s.step(input,mask);
+ }
+ // The first win plays the domain show instead of the lesson; the same
+ // acknowledgement clears it so the counter can open after the win.
+ if(s.domainShowScene.active) {
+  for(int t=0;t<600;t++)s.step(input,mask);
+  input[0].interact=true;s.step(input,mask);input[0].interact=false;s.step(input,mask);
+ }
 }
 void openCounter(ramen::Session& s,int p=0) { acknowledgeGeno(s); auto in=idle(); in[static_cast<std::size_t>(p)].collect=true; tick(s,in); for(int t=0;t<ramen::kCounterMinTicks;t++) tick(s,idle()); }
 }
@@ -135,7 +142,7 @@ int main() {
   winFight(s); require(ramen::fightOver(s.arena) && s.meal.fightRewarded && s.meal.diners[0].tickets==ramen::kStartTickets+ramen::kWinTickets,"win rewards tickets");
   for(int t=0;t<5000;t++) tick(s,idle()); require(s.meal.diners[0].tickets==14,"reward granted once");
   const int fullness=s.meal.diners[0].fullness; for(int t=0;t<5000;t++) tick(s,idle()); require(s.meal.diners[0].fullness==fullness,"no hunger decay after the fight");
-  { ramen::Session held=s; auto h=idle(); h[0].interact=true; h[0].collect=true; tick(held,h); h[0].collect=false; for(int t=0;t<200;t++) tick(held,h); require(held.meal.counterOpen && held.meal.diners[0].trayCount()==0 && held.meal.diners[0].tickets==14,"held Cross across opening the counter does nothing"); }
+  { ramen::Session held=s; acknowledgeGeno(held); auto h=idle(); h[0].interact=true; h[0].collect=true; tick(held,h); h[0].collect=false; for(int t=0;t<200;t++) tick(held,h); require(held.meal.counterOpen && held.meal.diners[0].trayCount()==0 && held.meal.diners[0].tickets==14,"held Cross across opening the counter does nothing"); }
   openCounter(s); require(s.meal.counterOpen && s.counterAllowed(),"Square opens the counter after the win");
   const auto text=ramen::restaurantText(s.meal,15); require(text.find("P4")!=std::string::npos && text.find("Order Ajitama")!=std::string::npos,"counter HUD per player");
   require(text.find("\n  ")==std::string::npos && text.find("| > Order Ajitama")!=std::string::npos,"each player status, tray, cursor, and result rides one line (A26)");
