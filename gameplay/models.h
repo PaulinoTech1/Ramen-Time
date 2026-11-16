@@ -908,4 +908,21 @@ inline Model buildFarewellChickenModel(const GoldenChicken& boss,float white,flo
  }
  return m;
 }
+// The phase-transition cutscene render: the same visual-copy pattern as
+// the farewell. renderPhase overrides which phase model builds (the old
+// model during the fall/summon/sink beats, the new model from the
+// transform on); wingsRaised renders the windup pose (Telegraph state on
+// the copy only: wings up 0.3, head dipped) for the summon beat; yOffset
+// translates the built vertices after validation, so the sink below the
+// floor can never trip a model validator or touch gameplay height.
+// With no override (renderPhase == boss.phase, no raise, zero offset)
+// the result is exactly buildChickenModel: the helper is the single
+// call site and the inactive path costs one comparison.
+inline Model buildTransitionChickenModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash,int maxHealth,int renderPhase,bool wingsRaised,float yOffset) {
+ GoldenChicken visual=boss; visual.phase=renderPhase;
+ if(wingsRaised) visual.state=BossState::Telegraph;
+ Model m=buildChickenModel(visual,targetHealth,ticks,hitFlash,true,maxHealth);
+ if(yOffset!=0.f) for(auto& part:m.parts) for(auto& v:part.mesh.vertices) v.y+=yOffset;
+ return m;
+}
 } // namespace ramen

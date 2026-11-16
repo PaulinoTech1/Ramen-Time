@@ -1,5 +1,6 @@
 #include "geno_scene.h"
 #pragma once
+#include "transition_cutscene.h"
 #include "moves_tutorial.h"
 #include "opening.h"
 #include "restaurant.h"
@@ -265,6 +266,7 @@ struct Session {
  // a phase transition re-arms). That is the save/resume boundary.
  QteSequence cinematic{};
  const CinematicDef* cinematicDef{};
+ TransitionCutscene transitionCutscene{}; // transient: the phase-transition beat runner (never persisted; see transition_cutscene.h)
  bool cinematicDoneThisEntrance{}; // the Fourth Egg ran once for this entrance
  bool regionalCinematicDoneThisFight{}; // the regional intro ran once for this regional fight
  bool phoenixCinematicDone{}; // the Phoenix awakening ran once for the phase 1 to 2 transition
@@ -1133,7 +1135,7 @@ struct Session {
   ambientText=std::string(def.name)+"\n"+line;
   ambientTextTicks=240;
  }
- bool cinematicActive() const { return cinematicDef!=nullptr && cinematic.active(); }
+ bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }
  // The cinematic camera (M5): follows the active cinematic's timeline,
  // blends back to the gameplay frame over 30 ticks when it ends, and
  // stays at the gameplay frame under reduced motion. Set from Java via
@@ -1597,52 +1599,81 @@ struct Session {
   }
   cinematicDef=nullptr; cinematic.reset();
  }
- // Phase-transition cinematics (Cinematic M15/M16): when the Golden Chicken's
- // health hits zero in phase 1 or 2, the Arena would normally start the
- // transition immediately. Instead the Session starts the phase cinematic
- // first and freezes the Arena until the QTE resolves, so the cinematic
+ // Phase-transition cinematics (Cinematic M15/M16 + the cutscene beats,
+ // Boss 2026-11-16): when the Golden Chicken's health hits zero in
+ // phase 1 or 2, the Session starts the transition CUTSCENE first and
+ // freezes the Arena until the ending QTE resolves, so the cutscene
  // always completes inside the phase that triggered it (the Fourth Egg
- // pattern, applied to transitions). Returns true when a cinematic started.
- bool startPhaseCinematic(unsigned presence) {
+ // pattern, applied to transitions). The cutscene plays its
+ // non-interactive beats (fall, summon/coat or sink/emerge) and then
+ // the ending QTE begins (beginPhaseQte). Returns true when a cutscene
+ // started. Retries replay the cinematics: the done flags reset on
+ // fight start (rearmPhaseCinematics), never anywhere else.
+ void rearmPhaseCinematics() { phoenixCinematicDone=false; poltriumphCinematicDone=false; }
+ bool startPhaseCinematic(const std::array<Input,12>& in,unsigned presence) {
   if(cinematicDef!=nullptr) return false;
   // Projectile damage can start the transition inside Arena::step before
   // Session sees zero HP. Freeze that already-started transition as well.
   const bool transitioning=arena.boss.state==BossState::Transition;
   if(arena.targetHealth>0 && !transitioning) return false;
   if(arena.boss.state==BossState::Defeated) return false;
+  // No living player, no cinematic: with the whole party down the
+  // transition proceeds without beats or prompts and the defeat handoff
+  // resolves on the next tick, instead of stalling ~3 s on a QTE with
+  // no one to answer it. (Connected is not checked: the Arena's
+  // per-player connected flag is only refreshed when the Arena steps,
+  // so it is stale at trigger time. The QTE suspends on disconnect.)
+  bool anyoneAlive=false;
+  for(int i=0;i<12;i++) if((presence&(1u<<i))!=0 && arena.players[i].present && arena.players[i].health>0) anyoneAlive=true;
+  if(!anyoneAlive) return false;
   const int completedPhase=transitioning?arena.boss.transitionTo-1:arena.boss.phase;
+  // The fall renders from the live height when the cinematic starts
+  // before the transition, from the stashed pre-transition height when
+  // the Arena already began it (beginTransition zeroes the live height).
+  const float fallFrom=transitioning?arena.boss.transitionStartHeight:arena.boss.height;
   if(completedPhase==1 && arena.finalPhase>=2 && !phoenixCinematicDone) {
    const auto* def=cinematicDefById("phoenix_awakening");
    if(def==nullptr) return false;
    phoenixCinematicDone=true; phaseCinematicTarget=-1;
-   cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,false);cinematic.stopOnMiss=true;
+   cinematicDef=def; transitionCutscene.begin(1,fallFrom,arena.boss.height,in);
    return true;
   }
   if(completedPhase==2 && arena.finalPhase>=3 && !poltriumphCinematicDone) {
    const auto* def=cinematicDefById("poltriumph");
    if(def==nullptr) return false;
-   // The ricochet target is the nearest living player; the rescuer is a
-   // living player who is not the target. With no living player there is
-   // no one to prompt, so the transition proceeds without a cinematic.
-   // (connected is not checked here: the Arena's per-player connected
-   // flag is only refreshed when the Arena steps, so it is stale at
-   // trigger time. The QTE reads the live inputs each tick and suspends
-   // the prompt if the target is actually disconnected.)
-   int target=-1; float nearest=1e9f;
-   for(int i=0;i<12;i++) if((presence&(1u<<i))!=0 && arena.players[i].present && arena.players[i].health>0) {
-    float dx=arena.players[i].x-arena.boss.x,dz=arena.players[i].z-arena.boss.z,d=dx*dx+dz*dz;
-    if(d<nearest) { nearest=d; target=i; }
-   }
-   if(target<0) return false;
-   int rescuer=-1;
-   for(int i=0;i<12;i++) if(i!=target && (presence&(1u<<i))!=0 && arena.players[i].present && arena.players[i].health>0) { rescuer=i; break; }
-   QtePrompt prompts[5]{}; for(int i=0;i<def->promptCount;i++) prompts[i]=def->prompts[i];
-   prompts[0].targetPlayer=target; // the def carries -1 here: the runtime target is set at trigger time
-   poltriumphCinematicDone=true; phaseCinematicTarget=target;
-   cinematicDef=def; cinematic.setRescuePlayer(rescuer); cinematic.begin(prompts,def->promptCount,false);cinematic.stopOnMiss=true;
+   // No runtime target and no rescuer: the P2 to P3 ending QTE is the
+   // group black-hole mash (Boss 2026-11-16), so every present player
+   // is prompted and the ricochet targeting is gone. The def pointer
+   // stays poltriumph so the freeze branch, the camera timeline, and
+   // the outcome routing are unchanged; beginPhaseQte runs the mash
+   // prompts under it. The registry def keeps its Dodge+Confirm data
+   // (the runner and the acceptance matrix still exercise it); the
+   // Session simply no longer starts those prompts.
+   poltriumphCinematicDone=true; phaseCinematicTarget=-1;
+   cinematicDef=def; transitionCutscene.begin(2,fallFrom,arena.boss.height,in);
    return true;
   }
   return false;
+ }
+ // Begin the ending QTE once the cutscene beats finish (or are skipped).
+ // Phoenix keeps its registry prompts; Poltriumph runs the black-hole
+ // mash prompts under the poltriumph def pointer (see
+ // startPhaseCinematic). The rescue player is cleared for both: no
+ // production path names a rescuer anymore.
+ void beginPhaseQte() {
+  if(cinematicDef==nullptr) return;
+  cinematic.setRescuePlayer(-1);
+  if(std::string(cinematicDef->id)=="poltriumph") {
+   const auto& mash=blackHoleQteDef();
+   cinematic.begin(mash.prompts,mash.promptCount,false); cinematic.stopOnMiss=true;
+  } else {
+   cinematic.begin(cinematicDef->prompts,cinematicDef->promptCount,false); cinematic.stopOnMiss=true;
+  }
+ }
+ // Advance the cutscene beats one tick; when they finish, begin the
+ // ending QTE in the same tick. The QTE itself steps from the next tick.
+ void stepTransitionBeats(const std::array<Input,12>& in,unsigned presence) {
+  if(transitionCutscene.step(in,presence)) beginPhaseQte();
  }
  // The phase-cinematic outcome, applied exactly once when the QTE finishes.
  // Success exempts that player from the transition ring (the ring-dodge
@@ -1666,14 +1697,24 @@ struct Session {
    // failure still does.
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !cinematic.everFairFailed[i]) mask|=1u<<i;
   } else if(id=="poltriumph") {
-   // Targeted prompt: only the ricochet target can dodge the ring, either
-   // by succeeding the Dodge prompt or by being rescued after failing it.
-   // D3: a disconnect-tainted failure does not cost the dodge either.
-   if(phaseCinematicTarget>=0 && (!cinematic.everFairFailed[static_cast<unsigned>(phaseCinematicTarget)] || cinematic.rescueSucceeded)) mask|=1u<<static_cast<unsigned>(phaseCinematicTarget);
+   if(cinematic.promptCount>=1 && cinematic.prompts[0].action==QteAction::Mash) {
+    // Group mash (the P2 to P3 ending QTE since Boss 2026-11-16): every
+    // present player resolves independently, the same rule as Phoenix:
+    // a player with no fair failure dodges the ring. A
+    // disconnect-tainted failure does not cost the dodge (D3/H-2).
+    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && !cinematic.everFairFailed[i]) mask|=1u<<i;
+   } else {
+    // Targeted prompt (the registry def's Dodge+Confirm prompts): only
+    // the ricochet target can dodge the ring, either by succeeding the
+    // Dodge prompt or by being rescued after failing it. D3: a
+    // disconnect-tainted failure does not cost the dodge either.
+    // Retained for the def's prompts; the Session starts the mash now.
+    if(phaseCinematicTarget>=0 && (!cinematic.everFairFailed[static_cast<unsigned>(phaseCinematicTarget)] || cinematic.rescueSucceeded)) mask|=1u<<static_cast<unsigned>(phaseCinematicTarget);
+   }
   }
   arena.boss.ringDodgeMask=mask;
   phaseCinematicTarget=-1;
-  cinematicDef=nullptr; cinematic.reset();
+  cinematicDef=nullptr; cinematic.reset(); transitionCutscene.reset();
  }
  // Regional entrance cinematics (Cinematic M17): when a regional fight
  // starts, the boss's intro QTE runs first and the encounter is frozen
@@ -2246,7 +2287,7 @@ struct Session {
   applyBuilds(); return true;
  }
  bool restoreMastery(const std::string& text) { if(profileGoverned()) return true; std::array<TechniqueMastery,12> m; if(!loadMastery(text,m)) return false; if(!noteLegacyRestoreVersion(legacyRecordVersion(text,"RTMASTERY"))) return false; mastery=m; applyBuilds(); return true; }
- void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
+ void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}transitionCutscene.reset();closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
@@ -2547,9 +2588,9 @@ struct Session {
   }
   if(quest==21 && option==2) startHungryFight(presence);
  }
- void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;if(fortuneBlocking() || genoScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
+ void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;rearmPhaseCinematics();transitionCutscene.reset();if(fortuneBlocking() || genoScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
- void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active) return; if(!opening.fightReady()) { arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
+ void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active) return; if(!opening.fightReady()) { rearmPhaseCinematics();transitionCutscene.reset();arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
  // Technocopia rewards: granted exactly once when the quest flags say they
  // are due. Ingredients go to all four players (matching the story-quest
  // reward rule); XP goes to each present player. Called from step() so a
@@ -2670,9 +2711,11 @@ struct Session {
   camera.update(cinematicDef,cinematic,reducedMotion);
   // Phase-transition cutscene: while the chicken transforms, hold a camera
   // close-up on it (the QTE cinematic has already resolved, so the camera
-  // would otherwise drop back to the gameplay frame). Reduced motion pins
-  // the camera to the gameplay frame instead.
-  if(arena.boss.state==ramen::BossState::Transition && !reducedMotion) camera.holdCloseUp(arena.boss.x,arena.boss.z,1.6f);
+  // would otherwise drop back to the gameplay frame). The cutscene beats
+  // hold the same close-up: the QTE timeline does not drive the camera
+  // until the ending QTE begins. Reduced motion pins the camera to the
+  // gameplay frame instead.
+  if((arena.boss.state==ramen::BossState::Transition || transitionCutscene.inBeats()) && !reducedMotion) camera.holdCloseUp(arena.boss.x,arena.boss.z,1.6f);
   // Seamless exploration follow (Stream 4, decision M-S4): while the
   // party explores with no cinematic and no transition close-up, pan the
   // camera to the party centroid in continuous world coordinates. The
@@ -2789,7 +2832,7 @@ struct Session {
     if(def!=nullptr) { cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,true);cinematic.stopOnMiss=true; }
    }
    // The opening's own fight is the unmodified standard fight: hunger never changes it.
-   if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); applyFourthEggOutcome(presence); }
+   if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); rearmPhaseCinematics(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); applyFourthEggOutcome(presence); }
    return;
   }
   if(world.exploring) {
@@ -3579,11 +3622,14 @@ struct Session {
    }
   }
   if(progress.result==RunResult::Defeat) return; // Joining cannot silently resume a resolved encounter.
-  // Phase-transition cinematics freeze the Arena until the QTE resolves.
-  // The def stays set until the outcome is applied, so this catches the
-  // finished-but-unconsumed state too (QteSequence::active() is false once
-  // the QTE finishes; cinematicDef is the consumption flag).
+  // Phase-transition cutscenes freeze the Arena until the ending QTE
+  // resolves. The def stays set until the outcome is applied, so this
+  // catches the finished-but-unconsumed state too
+  // (QteSequence::active() is false once the QTE finishes; cinematicDef
+  // is the consumption flag). The beats run before the QTE: while the
+  // runner is in beats, the QTE has not begun and only beats advance.
   if(cinematicDef!=nullptr && (std::string(cinematicDef->id)=="phoenix_awakening" || std::string(cinematicDef->id)=="poltriumph")) {
+   if(transitionCutscene.inBeats()) { stepTransitionBeats(in,presence); return; }
    if(!cinematic.finished) stepCinematic(in,presence);
    if(cinematic.finished) applyPhaseCinematicOutcome(presence);
    return;
@@ -3598,7 +3644,7 @@ struct Session {
    if(cinematic.finished)applyBlackHoleQteOutcome(presence);
    return;
   }
-  if(startPhaseCinematic(presence)) { stepCinematic(in,presence); return; }
+  if(startPhaseCinematic(in,presence)) { stepTransitionBeats(in,presence); return; }
   if(startBlackHoleQte(presence)) { stepCinematic(in,presence); return; }
   if(startCloseQte(in,presence)) {stepCinematic(in,presence);return;}
   for(unsigned i=0;i<12;i++) {

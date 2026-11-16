@@ -246,7 +246,9 @@ static void phoenixTests() {
   require(s.arena.boss.ringDodgeMask==2u,"D3 converse: tainted fail + fair fail excludes the player from the dodge");
  }
  {
-  // Poltriumph: a disconnect-tainted target failure keeps the dodge.
+  // Poltriumph (the black-hole group mash): a disconnect-tainted mash
+  // failure keeps the dodge, while the connected players who never
+  // mash fail fairly and lose it.
   Session s; enterEntrance(s); runToFight(s,idle(),7);
   s.arena.boss.enterPhoenix();
   for(int i=0;i<3;i++) s.arena.players[i].health=100;
@@ -254,17 +256,27 @@ static void phoenixTests() {
   s.arena.players[1].x=1; s.arena.players[1].z=0;
   s.arena.players[2].x=-1; s.arena.players[2].z=0;
   s.arena.targetHealth=0; s.step(idle(),7);
-  require(s.phaseCinematicTarget==0,"D3 Poltriumph: the ricochet target is the nearest living player");
+  require(s.phaseCinematicTarget==-1,"D3 Poltriumph: the mash names no ricochet target");
   awaitPrompt(s,7);
+  require(s.cinematic.prompts[0].action==QteAction::Mash,"D3 Poltriumph: the ending QTE is the group mash");
   auto disc=idle(); disc[0].connected=false;
   for(int t=0;t<20;t++) s.step(disc,7);
   int qt=0; for(;qt<300 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),7);
-  require(s.cinematic.state==QteState::ResultAnimation,"D3 Poltriumph: the Dodge prompt resolves on its deadline");
+  require(s.cinematic.state==QteState::ResultAnimation,"D3 Poltriumph: the mash prompt resolves on its deadline");
   require(s.cinematic.everDisconnected[0],"D3 Poltriumph: the prompt records the disconnect");
+  // The fair-failure accumulator runs at the END of ResultAnimation,
+  // so the fairness assertions wait for ReturnToGameplay (the D3
+  // converse pattern); asserting during ResultAnimation reads it
+  // before it runs.
+  qt=0; for(;qt<300 && s.cinematic.state!=QteState::ReturnToGameplay;qt++) s.step(idle(),7);
+  require(s.cinematic.state==QteState::ReturnToGameplay,"D3 Poltriumph: the sequence reaches ReturnToGameplay before the outcome consumes it");
+  require(s.cinematic.everFairFailed[1] && s.cinematic.everFairFailed[2],"D3 Poltriumph: the connected players who never mash fail fairly");
+  require(!s.cinematic.everFairFailed[0],"D3 Poltriumph: the disconnect-tainted failure is not a fair failure");
   awaitFinish(s,7);
-  require(s.arena.boss.ringDodgeMask==1u,"D3 Poltriumph: a tainted target failure keeps the ring dodge");
+  require(s.arena.boss.ringDodgeMask==1u,"D3 Poltriumph: a tainted mash failure keeps the ring dodge");
   qt=0; for(;qt<500 && !(s.arena.boss.phase==3 && s.arena.boss.state==BossState::Approach);qt++) s.step(idle(),7);
-  require(s.arena.players[0].health==100,"D3 Poltriumph: the target takes no ring damage after a tainted failure");
+  require(s.arena.players[0].health==100,"D3 Poltriumph: the disconnected player takes no ring damage after a tainted failure");
+  require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"D3 Poltriumph: the fair failures take the ring damage");
  }
 }
 

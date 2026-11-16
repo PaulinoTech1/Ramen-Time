@@ -81,6 +81,15 @@ struct GoldenChicken {
  std::uint32_t seed{0x52414d45u};
  // Phase transitions (explicit state, not an instant swap).
  int transitionTo{0};
+ // TRANSIENT: the boss height when beginTransition ran. The cutscene
+ // fall beat renders the fall from this height; beginTransition zeroes
+ // the live height, so without the stash the fall would have nothing to
+ // fall from whenever the Arena began the transition before the Session
+ // saw zero HP (the common egg-kill case). Never serialized: the
+ // checkpoint height must stay in [0, 2.2] and this is presentation
+ // state, like the cutscene runner itself. Cleared when the transition
+ // completes or the boss is defeated; read only while Transition.
+ float transitionStartHeight{0.f};
  // Poltriumph ricochet movement.
  float velX{},velZ{}; int rebounds{},wallCooldown{};
  // Combat intelligence: target memory, combo state, observed player behaviour.
@@ -185,6 +194,7 @@ struct GoldenChicken {
  // a telegraphed ring hazard at the end. The boss stays damageable throughout;
  // there is no invulnerability window, hidden or otherwise.
  void beginTransition(int toPhase) {
+  transitionStartHeight=height; // stash BEFORE the zeroing below: the cutscene fall beat renders from here
   clearVolley();
   fireballs={}; blackHoleActive=false; clearHazards();
   transitionTo=toPhase; phase=toPhase; state=BossState::Transition; timer=90;
@@ -194,12 +204,12 @@ struct GoldenChicken {
  void completeTransition() {
   if(transitionTo==2) enterPhoenix();
   else if(transitionTo==3) enterPoltriumph();
-  transitionTo=0;
+  transitionTo=0; transitionStartHeight=0.f;
  }
  bool stuns() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Scream; }
  bool poisons() const { if(phase==3 && (state==BossState::Execute || ringImpact)) return true; if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Peck || attack==BossAttack::RoyalPeck || attack==BossAttack::SpiralPeck || attack==BossAttack::PinballPeck || attack==BossAttack::TerribleGeometry; }
  bool grabs() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Grab; }
- void defeat() { fireballs={}; clearVolley(); if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; ringDodgeMask=0; height=0; clearHazards(); }
+ void defeat() { fireballs={}; clearVolley(); if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; ringDodgeMask=0; height=0; transitionStartHeight=0.f; clearHazards(); }
  // Phase 3 poison pool (Pixel feedback): a peck that lands leaves a toxic pool.
  void placePoisonPool(float px,float pz) {
   int slot=-1;

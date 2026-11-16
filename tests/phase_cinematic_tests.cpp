@@ -1,8 +1,9 @@
 // Phase-transition cinematics (Cinematic M15/M16): the Phoenix awakening
 // and Poltriumph rebound QTEs, driven through Session. The Arena freezes
-// while the QTE runs; success exempts the player from the transition ring
-// (30 damage, radius 3.0); a successful rescue mitigates the target's
-// failure; the ring shake fires on the ring tick.
+// while the cutscene runs; success exempts the player from the transition
+// ring (30 damage, radius 3.0); the Poltriumph ending QTE is the
+// black-hole group mash (12 presses, no ricochet target, no rescue);
+// the ring shake fires on the ring tick.
 #include <iostream>
 #include <string>
 #include "../gameplay/session.h"
@@ -137,28 +138,29 @@ int main() {
   awaitPhaseApproach(s,1,2);
   require(s.arena.players[0].health==70,"a player who fails any Phoenix prompt takes the ring damage");
  }
- // --- Poltriumph: the runtime target is the nearest living player; success exempts only the target ---
+ // --- Poltriumph: the ending QTE is the black-hole group mash; every masher is exempt ---
  {
   Session s; enterEntrance(s); runToFight(s,idle(),7);
   s.arena.boss.enterPhoenix(); // phase 2, so the next transition is 2 to 3
   for(int i=0;i<3;i++) { s.arena.players[i].health=100; }
-  s.arena.players[0].x=0; s.arena.players[0].z=-2; // the target: nearest to the boss
+  s.arena.players[0].x=0; s.arena.players[0].z=-2; // nearest to the boss: no longer a target
   s.arena.players[1].x=1; s.arena.players[1].z=0;
   s.arena.players[2].x=-1; s.arena.players[2].z=0;
   s.arena.targetHealth=0; s.step(idle(),7);
   require(s.cinematicActive(),"the Poltriumph cinematic starts when phase-2 health hits zero");
   require(s.cinematicDef!=nullptr && std::string(s.cinematicDef->id)=="poltriumph","the active cinematic is the Poltriumph rebound");
-  require(s.phaseCinematicTarget==0,"the ricochet target is the nearest living player");
+  require(s.phaseCinematicTarget==-1,"the mash names no ricochet target");
   awaitPrompt(s,7);
-  press(s,1,"dodge"); // only the target dodges
+  require(s.cinematic.promptCount==1 && s.cinematic.prompts[0].action==QteAction::Mash,"the ending QTE is the black-hole mash");
+  require(s.cinematic.prompts[0].mashThreshold==12,"the mash needs twelve presses");
+  for(int k=0;k<12;k++) { auto in=idle(); for(int i=0;i<3;i++) in[static_cast<std::size_t>(i)].dodge=true; s.step(in,7); s.step(idle(),7); }
   awaitFinish(s,7);
   require(s.cinematicDef==nullptr,"the Poltriumph cinematic is consumed when the QTE finishes");
-  require(s.arena.boss.ringDodgeMask==1u,"a Poltriumph success exempts only the ricochet target");
+  require(s.arena.boss.ringDodgeMask==7u,"a mash success exempts every masher");
   awaitPhaseApproach(s,7,3);
-  require(s.arena.players[0].health==100,"the ricochet target takes no ring damage");
-  require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"the other players take the ring damage normally");
+  require(s.arena.players[0].health==100 && s.arena.players[1].health==100 && s.arena.players[2].health==100,"mash success takes no ring damage");
  }
- // --- Poltriumph: one miss lands the hit without a rescue prompt ---
+ // --- Poltriumph: an unanswered mash lands the ring on everyone ---
  {
   Session s; enterEntrance(s); runToFight(s,idle(),7);
   s.arena.boss.enterPhoenix();
@@ -167,30 +169,30 @@ int main() {
   s.arena.players[1].x=1; s.arena.players[1].z=0;
   s.arena.players[2].x=-1; s.arena.players[2].z=0;
   s.arena.targetHealth=0; s.step(idle(),7);
-  require(s.phaseCinematicTarget==0,"the ricochet target is the nearest living player");
+  require(s.phaseCinematicTarget==-1,"the mash names no ricochet target");
   awaitPrompt(s,7);
-  int qt=0; for(;qt<200 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),7); // the target does nothing: the deadline expires
-  require(s.cinematic.state==QteState::ResultAnimation,"the Poltriumph Dodge prompt resolves on its deadline");
-  require(s.cinematic.stopOnMiss && !s.cinematic.rescueAttempted,"the first miss cannot open a rescue prompt");
+  int qt=0; for(;qt<200 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),7); // nobody mashes: the deadline expires
+  require(s.cinematic.state==QteState::ResultAnimation,"the mash prompt resolves on its deadline");
+  require(s.cinematic.stopOnMiss && !s.cinematic.rescueAttempted,"the failed mash opens no rescue prompt");
   awaitFinish(s,7);
-  require(s.arena.boss.ringDodgeMask==0u,"a missed target has no rescue exemption");
+  require(s.arena.boss.ringDodgeMask==0u,"a failed mash exempts nobody");
   awaitPhaseApproach(s,7,3);
-  require(s.arena.players[0].health==51,"the missed target takes one ring hit");
-  require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"the bystanders take the ring damage normally");
+  require(s.arena.players[0].health==51 && s.arena.players[1].health==51 && s.arena.players[2].health==51,"a failed mash takes the ring damage normally");
  }
- // --- Poltriumph solo: no rescuer, the target fails and takes the ring ---
+ // --- Poltriumph solo: eleven presses fail, the ring lands ---
  {
   Session s; enterEntrance(s); runToFight(s,idle(),1);
   s.arena.boss.enterPhoenix();
   s.arena.players[0].health=100; s.arena.players[0].x=0; s.arena.players[0].z=-2;
   s.arena.targetHealth=0; s.step(idle(),1);
-  require(s.phaseCinematicTarget==0,"the solo ricochet target is the only player");
+  require(s.phaseCinematicTarget==-1,"the solo mash names no ricochet target");
   awaitPrompt(s,1);
-  int qt=0; for(;qt<200 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),1); // no dodge: the deadline expires
+  for(int k=0;k<11;k++) { auto in=idle(); in[0].dodge=true; s.step(in,1); s.step(idle(),1); }
+  require(s.cinematic.mashCount(0)==11 && !s.cinematic.results[0].responded,"eleven presses do not resolve the mash");
   awaitFinish(s,1);
-  require(!s.cinematic.rescueSucceeded && s.arena.boss.ringDodgeMask==0u,"with no rescuer a failed target is not exempt");
+  require(!s.cinematic.rescueSucceeded && s.arena.boss.ringDodgeMask==0u,"a failed mash is not exempt");
   awaitPhaseApproach(s,1,3);
-  require(s.arena.players[0].health==70,"a failed solo target takes the ring damage");
+  require(s.arena.players[0].health==70,"a failed solo mash takes the ring damage");
  }
  // --- No cinematic when the fight is a legacy single-phase fixture ---
  {
@@ -204,12 +206,14 @@ int main() {
  // no def Session starts with stopOnMiss has a targeted prompt
  // followed by a non-rescue prompt. The four stopOnMiss start sites
  // are startCloseQte (closeQteDef), startPhaseCinematic for
- // phoenix_awakening and poltriumph, and the Fourth Egg trigger
- // (session.h). A new stopOnMiss start site must add its def here:
- // the pin cannot enumerate start sites mechanically, so this list
- // IS the audit scope and this comment is the maintenance contract.
+ // phoenix_awakening, startPhaseCinematic for poltriumph (which runs
+ // the black-hole mash prompts under the poltriumph def pointer, so
+ // blackHoleQteDef is pinned alongside poltriumph), and the Fourth Egg
+ // trigger (session.h). A new stopOnMiss start site must add its def
+ // here: the pin cannot enumerate start sites mechanically, so this
+ // list IS the audit scope and this comment is the maintenance contract.
  {
-  const CinematicDef* defs[4]={cinematicDefById("fourth_egg"),cinematicDefById("phoenix_awakening"),cinematicDefById("poltriumph"),&Session::closeQteDef()};
+  const CinematicDef* defs[5]={cinematicDefById("fourth_egg"),cinematicDefById("phoenix_awakening"),cinematicDefById("poltriumph"),&Session::blackHoleQteDef(),&Session::closeQteDef()};
   for(const CinematicDef* def:defs) {
    require(def!=nullptr,"the A-A8 pin covers a real def");
    for(int i=0;i+1<def->promptCount;i++) {
