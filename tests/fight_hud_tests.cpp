@@ -211,7 +211,7 @@ int main() {
   exploreIn(s,AreaId::Market,15);
   s.cinematicDef=cinematicDefById("fourth_egg");
   require(s.cinematic.begin(s.cinematicDef->prompts,s.cinematicDef->promptCount,true),"the session QTE begins");
-  const std::string speak=speakableText(s,15);
+  const std::string speak=speakableTextAllSurfaces(s,15);
   const std::string display=cinematicDisplay(s.cinematic,*s.cinematicDef);
   require(speak==display.substr(0,display.find('\n'))+"\nDODGE!","the QTE speakable is the display's title plus command only");
   require(!contains(speak,"1.0") && !contains(speak,"WAIT"),"the countdown and status never speak");
@@ -221,7 +221,7 @@ int main() {
   f.progress.beginRun(RunKind::Opening);
   f.arena=makeOpeningFight(); f.applyBuilds(); f.arena.setPresence(15);
   f.meal.beginFight();
-  require(speakableText(f,15).empty(),"a live fight with no prompt speaks nothing");
+  require(speakableTextAllSurfaces(f,15).empty(),"a live fight with no prompt speaks nothing");
   require(voiceFightText(f,15).empty(),"the fight-result speakable is empty mid-fight");
   require(voiceQteText(f).empty(),"no QTE speakable without a prompt");
   // Results: heading plus the single retry line once the run is

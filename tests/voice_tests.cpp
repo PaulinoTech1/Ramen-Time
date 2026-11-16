@@ -146,29 +146,29 @@ static void testOpening() {
  // Fresh session: dialogue line 0 (the default stage is Dialogue),
  // minus the "Order so far" status line the display appends.
  HEAP_SESSION(s);
- require(speakableText(s,1)==std::string(kOpeningScript[0].speaker)+": "+kOpeningScript[0].text,"opening: fresh session speaks dialogue line 0");
- require(!contains(speakableText(s,1),"Order so far"),"opening: fresh session speakable excludes the order status line");
- require(speakableText(s,1)==voiceOpeningText(s.opening,s.tutorialOfferDue()),"opening: speakable delegates to the opening branch");
+ require(speakableTextAllSurfaces(s,1)==std::string(kOpeningScript[0].speaker)+": "+kOpeningScript[0].text,"opening: fresh session speaks dialogue line 0");
+ require(!contains(speakableTextAllSurfaces(s,1),"Order so far"),"opening: fresh session speakable excludes the order status line");
+ require(speakableTextAllSurfaces(s,1)==voiceOpeningText(s.opening,s.tutorialOfferDue()),"opening: speakable delegates to the opening branch");
  s.opening.stage=OpeningStage::OutsideMarket; s.opening.arrivalPage=kArrivalPages;
- require(speakableText(s,1)=="160 GREEN STREET | Walk through the lit center doorway.","opening: walking outside speaks the green street line");
+ require(speakableTextAllSurfaces(s,1)=="160 GREEN STREET | Walk through the lit center doorway.","opening: walking outside speaks the green street line");
  // Arrival pages: story only, no read-gate footer, offer line on page 0.
  s.opening=MarketOpening::newGame();
  require(s.opening.arrivalActive(),"opening: newGame arms the arrival");
  for(int page=0;page<kArrivalPages;page++) {
   s.opening.arrivalPage=page; s.opening.arrivalTicks=0;
-  const std::string first=speakableText(s,1);
+  const std::string first=speakableTextAllSurfaces(s,1);
   require(first==std::string(kArrivalStory[static_cast<std::size_t>(page)])+(page==0?tutorialOfferLine():""),"opening: arrival page speaks the story (plus the offer on page 0)");
   require(!contains(first,"Page "), "opening: arrival speakable has no page footer");
   s.opening.arrivalTicks=89;
-  require(speakableText(s,1)==first,"opening: arrival speakable is stable before the read gate");
+  require(speakableTextAllSurfaces(s,1)==first,"opening: arrival speakable is stable before the read gate");
   s.opening.arrivalTicks=90;
-  require(speakableText(s,1)==first,"opening: arrival speakable is stable across the read-gate flip (footer excluded)");
+  require(speakableTextAllSurfaces(s,1)==first,"opening: arrival speakable is stable across the read-gate flip (footer excluded)");
   s.opening.arrivalTicks=1000;
-  require(speakableText(s,1)==first,"opening: arrival speakable is stable long after the read gate");
+  require(speakableTextAllSurfaces(s,1)==first,"opening: arrival speakable is stable long after the read gate");
  }
  // The offer line disappears once the tutorial is decided.
  s.opening.arrivalPage=0; s.opening.arrivalTicks=0; s.tutorial.decided=true;
- require(speakableText(s,1)==std::string(kArrivalStory[0]),"opening: no offer line once the tutorial is decided");
+ require(speakableTextAllSurfaces(s,1)==std::string(kArrivalStory[0]),"opening: no offer line once the tutorial is decided");
  s.tutorial.decided=false;
  // Dialogue lines: speaker + text, no "Order so far" status line.
  s.opening.arrivalPage=kArrivalPages; s.opening.stage=OpeningStage::Dialogue;
@@ -266,7 +266,7 @@ static void testTutorial() {
  // resolve with the player's real bindings.
  for(int i=0;i<12;i++) {
   s.tutorial.active=true; s.tutorial.lesson=static_cast<TutorialLesson>(i);
-  const std::string speak=speakableText(s,15);
+  const std::string speak=speakableTextAllSurfaces(s,15);
   require(!speak.empty(),"tutorial: every lesson speaks");
   require(speak==tutorialText(s.tutorial),"tutorial: lesson speakable equals the lesson card");
   requireSubset(speak,tutorialText(s.tutorial),"tutorial: lesson lines appear in the card");
@@ -274,17 +274,17 @@ static void testTutorial() {
  // The charge lesson changes when the ready line appears, and only then.
  s.tutorial.active=true; s.tutorial.lesson=TutorialLesson::Charge;
  s.tutorial.chargeReadySeen=false;
- const std::string before=speakableText(s,15);
+ const std::string before=speakableTextAllSurfaces(s,15);
  s.tutorial.chargeReadySeen=true;
- const std::string after=speakableText(s,15);
+ const std::string after=speakableTextAllSurfaces(s,15);
  require(before!=after,"tutorial: charge ready line changes the speakable once");
  require(after==tutorialText(s.tutorial),"tutorial: charge speakable still equals the card");
  // The done lesson speaks the completion card.
  s.tutorial.lesson=TutorialLesson::Done;
- require(speakableText(s,15)==tutorialText(s.tutorial),"tutorial: done lesson speaks the completion card");
+ require(speakableTextAllSurfaces(s,15)==tutorialText(s.tutorial),"tutorial: done lesson speaks the completion card");
  // Inactive tutorial falls through to the world branch.
  s.tutorial.active=false;
- require(speakableText(s,15)==voiceGuideText(s,15),"tutorial: inactive tutorial falls through to the guide");
+ require(speakableTextAllSurfaces(s,15)==voiceGuideText(s,15),"tutorial: inactive tutorial falls through to the guide");
 }
 static void testChat() {
  HEAP_SESSION(s);
@@ -295,19 +295,19 @@ static void testChat() {
   s.chats.turn.active=true; s.chats.speaker=speaker; s.chats.variant=variant; s.chats.cookOverride=nullptr;
   const std::string expected=kChatLines[static_cast<std::size_t>(speaker)][static_cast<std::size_t>(variant)];
   require(voiceChatLine(s.chats)==expected,"chat: line is verbatim as authored");
-  require(speakableText(s,15)==expected,"chat: chat line wins over the guide");
+  require(speakableTextAllSurfaces(s,15)==expected,"chat: chat line wins over the guide");
   requireSubset(expected,chatText(s.chats),"chat: line appears in the display chat text");
  }
  // The cook's third line excludes the repeated cat safety notice.
  s.chats.turn.active=true; s.chats.speaker=0; s.chats.variant=2; s.chats.cookOverride=nullptr;
- require(!contains(speakableText(s,15),kCatSafetyNotice),"chat: cook third line excludes the safety notice");
+ require(!contains(speakableTextAllSurfaces(s,15),kCatSafetyNotice),"chat: cook third line excludes the safety notice");
  require(contains(chatText(s.chats),kCatSafetyNotice),"chat: display still carries the safety notice (voice-only exclusion)");
  // The cook override replaces the rotating line; it never applies to
  // other speakers.
  s.chats.variant=0; s.chats.cookOverride="OVERRIDE LINE";
- require(speakableText(s,15)=="OVERRIDE LINE","chat: cook override speaks");
+ require(speakableTextAllSurfaces(s,15)=="OVERRIDE LINE","chat: cook override speaks");
  s.chats.speaker=3;
- require(speakableText(s,15)==std::string(kChatLines[3][0]),"chat: override is ignored for other speakers");
+ require(speakableTextAllSurfaces(s,15)==std::string(kChatLines[3][0]),"chat: override is ignored for other speakers");
  s.chats.cookOverride=nullptr;
  // Inactive and out-of-range chats are silent, never out-of-bounds.
  s.chats.turn.active=false;
@@ -321,7 +321,7 @@ static void testChat() {
  // Advance-interrupt end to end: open, speak, acknowledge, fall back.
  s.chats.close();
  require(s.chats.open(0,0),"chat: open succeeds");
- s.voice.announce(speakableText(s,15));
+ s.voice.announce(speakableTextAllSurfaces(s,15));
  require(s.voice.sequence==1 && s.voice.text==std::string(kChatLines[0][0]),"chat: opened line is announced once");
  Inputs in=idle();
  for(int t=0;t<25;t++) s.chats.step(in,15);
@@ -329,7 +329,7 @@ static void testChat() {
  in[0].interact=true;
  s.chats.step(in,15);
  require(!s.chats.active(),"chat: confirm after the minimum ticks closes the chat");
- s.voice.announce(speakableText(s,15));
+ s.voice.announce(speakableTextAllSurfaces(s,15));
  require(s.voice.sequence==2 && s.voice.text==voiceGuideText(s,15),"chat: closing advances to the guide (advance-interrupt)");
 }
 static void testWinter() {
@@ -337,7 +337,7 @@ static void testWinter() {
  exploreIn(s,AreaId::Canal,15);
  s.winter.progress.talk();
  s.winter.progress.stage=0; s.winter.progress.ready=true; s.winter.progress.visits=1;
- const std::string first=speakableText(s,15);
+ const std::string first=speakableTextAllSurfaces(s,15);
  require(contains(first,"TWO BOWLS, ONE WINTER"),"winter: title speaks");
  require(contains(first,"Moment 0 of 6"),"winter: moment position speaks");
  require(contains(first,kWinterStory[0].title),"winter: node title speaks");
@@ -347,29 +347,29 @@ static void testWinter() {
  require(!contains(first,"Cross/R1"),"winter: continue footer is excluded");
  requireSubset(first,winterText(s.winter,s.world,15),"winter: speakable lines appear in the display text");
  s.winter.progress.selection=1;
- const std::string moved=speakableText(s,15);
+ const std::string moved=speakableTextAllSurfaces(s,15);
  require(contains(moved,"Give them room to talk") && !contains(moved,"Listen without interrupting"),"winter: the moved selection speaks alone");
  s.winter.progress.ready=false;
- const std::string reread=speakableText(s,15);
+ const std::string reread=speakableTextAllSurfaces(s,15);
  require(!contains(reread,"Listen without interrupting") && !contains(reread,"Give them room to talk"),"winter: reread has no choices to speak");
  require(contains(reread,kWinterStory[0].text),"winter: reread still speaks the node");
  s.winter.progress.ready=true; s.winter.progress.stage=3;
- require(contains(speakableText(s,15),"Moment 3 of 6"),"winter: later moment position speaks");
- require(contains(speakableText(s,15),kWinterStory[3].text),"winter: later node speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"Moment 3 of 6"),"winter: later moment position speaks");
+ require(contains(speakableTextAllSurfaces(s,15),kWinterStory[3].text),"winter: later node speaks");
  s.winter.progress.stage=kCustomerScenes; s.winter.progress.ready=false;
- const std::string done=speakableText(s,15);
+ const std::string done=speakableTextAllSurfaces(s,15);
  require(contains(done,"STORY COMPLETE - their shared home and Pip's adoption persist."),"winter: completion line speaks");
  requireSubset(done,winterText(s.winter,s.world,15),"winter: completion speakable lines appear in the display text");
  // Year two: the continuation arc, its own table and completion line.
  s.winter.progress.active=false;
  s.winter.continuation.talk();
  s.winter.continuation.stage=2; s.winter.continuation.ready=true; s.winter.continuation.visits=3;
- const std::string yearTwo=speakableText(s,15);
+ const std::string yearTwo=speakableTextAllSurfaces(s,15);
  require(contains(yearTwo,"TWO BOWLS, ANOTHER WINTER"),"winter: year-two title speaks");
  require(contains(yearTwo,"Moment 2 of 6"),"winter: year-two moment position speaks");
  require(contains(yearTwo,kWinterYearTwo[2].text),"winter: year-two node speaks");
  s.winter.continuation.stage=kCustomerScenes; s.winter.continuation.ready=false;
- require(contains(speakableText(s,15),"STORY COMPLETE - their second year, shared home, and Pip's adoption persist."),"winter: year-two completion line speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"STORY COMPLETE - their second year, shared home, and Pip's adoption persist."),"winter: year-two completion line speaks");
  // Inactive arc (direct call): the table line plus the eligibility /
  // proximity line for each state.
  WinterRomance fresh;
@@ -421,12 +421,12 @@ static void testGuide() {
  st.brothWalkers.lastEventDay=st.clock.day; // one walker event per day: block spawns
  Inputs in=idle();
  for(int t=0;t<300;t++) st.step(in,15); // drain any arrival banner
- const std::string base=speakableText(st,15);
+ const std::string base=speakableTextAllSurfaces(st,15);
  st.voice.announce(base);
  for(int t=0;t<3600;t+=60) {
   for(int k=0;k<60;k++) st.step(in,15);
-  require(speakableText(st,15)==base,"guide: speakable is stable over 3600 idle ticks");
-  st.voice.announce(speakableText(st,15));
+  require(speakableTextAllSurfaces(st,15)==base,"guide: speakable is stable over 3600 idle ticks");
+  st.voice.announce(speakableTextAllSurfaces(st,15));
  }
  require(st.voice.sequence==1,"guide: no re-announcement over 3600 idle ticks (clock and status excluded)");
 }
@@ -434,11 +434,11 @@ static void testAmbientAndGeno() {
  HEAP_SESSION(s);
  exploreIn(s,AreaId::Market,15);
  s.ambientText="FERN: The market smells like rain and broth."; s.ambientTextTicks=240;
- require(speakableText(s,15)==s.ambientText,"ambient: ambient line beats the guide");
+ require(speakableTextAllSurfaces(s,15)==s.ambientText,"ambient: ambient line beats the guide");
  s.ambientTextTicks=0;
- require(speakableText(s,15)==voiceGuideText(s,15),"ambient: expired ambient falls back to the guide");
+ require(speakableTextAllSurfaces(s,15)==voiceGuideText(s,15),"ambient: expired ambient falls back to the guide");
  s.ambientText=""; s.ambientTextTicks=240;
- require(speakableText(s,15)==voiceGuideText(s,15),"ambient: empty ambient falls back to the guide");
+ require(speakableTextAllSurfaces(s,15)==voiceGuideText(s,15),"ambient: empty ambient falls back to the guide");
  // Arrival banners speak the area name only (TTS limit fix): the
  // objective/arrival line under the name stays silent, so travel
  // announces the arrival once and nothing more.
@@ -446,34 +446,34 @@ static void testAmbientAndGeno() {
  exploreIn(arr,AreaId::Market,15);
  arr.showArrivalBanner();
  require(arr.ambientTextTicks>0,"ambient: the arrival banner arms its timer");
- require(speakableText(arr,15)==std::string(kAreas[static_cast<std::size_t>(AreaId::Market)].name),"ambient: the arrival banner speaks the area name only");
+ require(speakableTextAllSurfaces(arr,15)==std::string(kAreas[static_cast<std::size_t>(AreaId::Market)].name),"ambient: the arrival banner speaks the area name only");
  require(contains(arr.ambientText,"\n"),"ambient: the banner still carries its second line on display");
  HEAP_SESSION(arrCanal);
  exploreIn(arrCanal,AreaId::Canal,15);
  arrCanal.showArrivalBanner();
- require(speakableText(arrCanal,15)==std::string(kAreas[static_cast<std::size_t>(AreaId::Canal)].name),"ambient: the Canal arrival speaks the Canal name only");
+ require(speakableTextAllSurfaces(arrCanal,15)==std::string(kAreas[static_cast<std::size_t>(AreaId::Canal)].name),"ambient: the Canal arrival speaks the Canal name only");
  // A banner whose first line names a DIFFERENT area is not this
  // area's arrival banner and speaks whole.
  HEAP_SESSION(other);
  exploreIn(other,AreaId::Market,15);
  other.ambientText=std::string(kAreas[static_cast<std::size_t>(AreaId::Canal)].name)+"\nSomething about the Canal.";
  other.ambientTextTicks=240;
- require(speakableText(other,15)==other.ambientText,"ambient: a foreign area name speaks whole");
+ require(speakableTextAllSurfaces(other,15)==other.ambientText,"ambient: a foreign area name speaks whole");
  s.ambientText="GENO: Listen."; s.ambientTextTicks=240;
  s.genoScene.active=true; s.genoScene.ticks=0; s.genoScene.armed=false;
- require(speakableText(s,15)=="GENO'S LESSON\nGENO: Listen.\nListen to Chef Geno. Controls are paused.","geno: lesson speaks with the paused control line");
+ require(speakableTextAllSurfaces(s,15)=="GENO'S LESSON\nGENO: Listen.\nListen to Chef Geno. Controls are paused.","geno: lesson speaks with the paused control line");
  s.genoScene.armed=true;
- require(speakableText(s,15)=="GENO'S LESSON\nGENO: Listen.\nListen to Chef Geno. Controls are paused.","geno: armed lesson inside the listen window still speaks the paused line");
+ require(speakableTextAllSurfaces(s,15)=="GENO'S LESSON\nGENO: Listen.\nListen to Chef Geno. Controls are paused.","geno: armed lesson inside the listen window still speaks the paused line");
  s.genoScene.ticks=400;
- require(speakableText(s,15)=="GENO'S LESSON\nGENO: Listen.\nPress Confirm to explore Worcester.","geno: armed lesson past the listen window speaks the confirm line");
+ require(speakableTextAllSurfaces(s,15)=="GENO'S LESSON\nGENO: Listen.\nPress Confirm to explore Worcester.","geno: armed lesson past the listen window speaks the confirm line");
  s.genoScene.armed=false;
- require(speakableText(s,15)=="GENO'S LESSON\nGENO: Listen.\nRelease all controls, then press Confirm to explore Worcester.","geno: unarmed lesson past the listen window speaks the release line");
+ require(speakableTextAllSurfaces(s,15)=="GENO'S LESSON\nGENO: Listen.\nRelease all controls, then press Confirm to explore Worcester.","geno: unarmed lesson past the listen window speaks the release line");
  s.genoScene.ticks=359;
- require(contains(speakableText(s,15),"Controls are paused."),"geno: tick 359 is still the listen window");
+ require(contains(speakableTextAllSurfaces(s,15),"Controls are paused."),"geno: tick 359 is still the listen window");
  s.genoScene.ticks=360;
- require(contains(speakableText(s,15),"Release all controls"),"geno: tick 360 leaves the listen window");
+ require(contains(speakableTextAllSurfaces(s,15),"Release all controls"),"geno: tick 360 leaves the listen window");
  s.ambientText=""; s.genoScene.ticks=0; s.genoScene.armed=false;
- require(speakableText(s,15)=="GENO'S LESSON\n\nListen to Chef Geno. Controls are paused.","geno: empty ambient keeps the display's composition shape");
+ require(speakableTextAllSurfaces(s,15)=="GENO'S LESSON\n\nListen to Chef Geno. Controls are paused.","geno: empty ambient keeps the display's composition shape");
 }
 static void testFortune() {
  HEAP_SESSION(s);
@@ -484,21 +484,21 @@ static void testFortune() {
   s.fortune.page=page;
   const auto& node=kFortuneScene[static_cast<std::size_t>(page)];
   const std::string expected=std::string("A RAMEN READING | ")+node.title+"\n"+node.text;
-  require(speakableText(s,15)==expected,"fortune: page speaks title plus text");
+  require(speakableTextAllSurfaces(s,15)==expected,"fortune: page speaks title plus text");
   requireSubset(expected,fortuneText(s.fortune),"fortune: speakable lines appear in the display text");
   require(!contains(expected,"Cross/R1"),"fortune: continue footer is excluded");
  }
  s.fortune.page=3;
- require(speakableText(s,15)==voiceGuideText(s,15),"fortune: completed fortune falls through to the guide");
+ require(speakableTextAllSurfaces(s,15)==voiceGuideText(s,15),"fortune: completed fortune falls through to the guide");
  s.fortune.page=99;
  const auto& last=kFortuneScene[2];
- require(speakableText(s,15)==std::string("A RAMEN READING | ")+last.title+"\n"+last.text,"fortune: corrupt page clamps to the last page (the display would read out of bounds)");
+ require(speakableTextAllSurfaces(s,15)==std::string("A RAMEN READING | ")+last.title+"\n"+last.text,"fortune: corrupt page clamps to the last page (the display would read out of bounds)");
  s.fortune.page=0; s.progress.genoGreeted=false; s.world.visited=0;
- require(speakableText(s,15)==voiceGuideText(s,15),"fortune: unestablished page 0 is not blocking");
+ require(speakableTextAllSurfaces(s,15)==voiceGuideText(s,15),"fortune: unestablished page 0 is not blocking");
  s.fortune.page=1;
- require(contains(speakableText(s,15),"A RAMEN READING"),"fortune: page past 0 blocks without establishment");
+ require(contains(speakableTextAllSurfaces(s,15),"A RAMEN READING"),"fortune: page past 0 blocks without establishment");
  s.opening.stage=OpeningStage::OutsideMarket; s.opening.arrivalPage=kArrivalPages; s.world.exploring=false;
- require(speakableText(s,15)=="160 GREEN STREET | Walk through the lit center doorway.","fortune: outside-market stage suppresses the fortune branch");
+ require(speakableTextAllSurfaces(s,15)=="160 GREEN STREET | Walk through the lit center doorway.","fortune: outside-market stage suppresses the fortune branch");
 }
 static void testModalShape() {
  require(voiceShapeModalText("Line one\nCross/R1: back to the counter\nLine two",false)=="Line one\nLine two","shape: Cross/R1 footer dropped");
@@ -525,12 +525,12 @@ static void testChallenge() {
  HEAP_SESSION(s);
  s.opening.stage=OpeningStage::Fight;
  PressureChallenge& c=s.challenge;
- require(speakableText(s,15).empty(),"challenge: closed challenge is silent");
+ require(speakableTextAllSurfaces(s,15).empty(),"challenge: closed challenge is silent");
  c.open=true;
  const char* names[4]={"Pressure (atm): 2","Duration (min): 12","Heating power: 3","Broth volume (cups): 4"};
  for(int cur=0;cur<4;cur++) {
   c.cursor=cur; c.pressure=2; c.duration=12; c.power=3; c.volume=4; c.lastQuality=-1;
-  const std::string speak=speakableText(s,15);
+  const std::string speak=speakableTextAllSurfaces(s,15);
   require(contains(speak,"PRESSURE CHALLENGE"),"challenge: title speaks");
   require(!contains(speak,"Up/Down"),"challenge: header hints excluded");
   require(contains(speak,"The engineers hand you the pressure cooker."),"challenge: flavor speaks");
@@ -543,24 +543,24 @@ static void testChallenge() {
   requireSubset(speak,pressureChallengeText(c),"challenge: speakable lines appear in the display text");
  }
  c.cursor=0; c.pressure=3;
- require(contains(speakableText(s,15),"Pressure (atm): 3"),"challenge: adjusted value speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"Pressure (atm): 3"),"challenge: adjusted value speaks");
  c.lastQuality=85;
- require(contains(speakableText(s,15),"Last run: quality 85/100 (success)"),"challenge: successful run speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"Last run: quality 85/100 (success)"),"challenge: successful run speaks");
  c.lastQuality=40;
- require(contains(speakableText(s,15),"Last run: quality 40/100 (need 70)"),"challenge: failed run speaks");
- require(contains(speakableText(s,15),c.hint()),"challenge: hint speaks after a run");
+ require(contains(speakableTextAllSurfaces(s,15),"Last run: quality 40/100 (need 70)"),"challenge: failed run speaks");
+ require(contains(speakableTextAllSurfaces(s,15),c.hint()),"challenge: hint speaks after a run");
 }
 static void testCooking() {
  HEAP_SESSION(s);
  s.opening.stage=OpeningStage::Fight;
  Cooking& c=s.cooking;
- require(speakableText(s,15).empty(),"cooking: closed cooking is silent");
+ require(speakableTextAllSurfaces(s,15).empty(),"cooking: closed cooking is silent");
  c.open=true;
  c.brothOptions={0,1,2}; c.tareOptions={3,4}; c.oilOptions={-1,6}; c.toppingOptions={-1,5};
  c.orderHint="Mabel's old way";
  c.headCook=0;
  c.stage=CookingStage::Broth; c.cursor=1;
- std::string speak=speakableText(s,15);
+ std::string speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"COOKING AT THE KURU KURU COUNTER"),"cooking: header speaks");
  require(contains(speak,"ORDER: Mabel's old way"),"cooking: order hint speaks");
  require(contains(speak,"Head cook: "+playerLabel(0)),"cooking: head cook speaks");
@@ -573,35 +573,35 @@ static void testCooking() {
  require(!contains(speak,"Selected:"),"cooking: no Selected line");
  requireSubset(speak,cookingText(c,15),"cooking: broth speakable lines appear in the display text");
  c.houseLesson=true;
- require(contains(speakableText(s,15),"house Chintan lesson"),"cooking: house lesson instruction speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"house Chintan lesson"),"cooking: house lesson instruction speaks");
  c.houseLesson=false;
  c.stage=CookingStage::Noodles; c.cursor=2; c.textureTarget=0; c.notice=2;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"STAGE 2 OF 5: NOODLES"),"cooking: noodles heading speaks");
  require(contains(speak,"Target texture: "+std::string(cookingTextureName(0))),"cooking: texture target speaks");
  require(contains(speak,"The last pot scorched past saving."),"cooking: scorch notice speaks");
  c.stage=CookingStage::Heat; c.chosenBroth=0; c.temperature=80; c.doneness=10; c.scorch=0; c.notice=0;
- const std::string heatBase=speakableText(s,15);
+ const std::string heatBase=speakableTextAllSurfaces(s,15);
  require(contains(heatBase,"STAGE 3 OF 5: HEAT"),"cooking: heat heading speaks");
  require(contains(heatBase,"Band "+std::to_string(cookingHeatBandMin(0))+"-"+std::to_string(cookingHeatBandMax(0))),"cooking: heat band speaks");
  require(!contains(heatBase,"Heat [") && !contains(heatBase,"Doneness 10%") && !contains(heatBase,"Scorch 0%"),"cooking: live meter values excluded (the instruction still names the concepts)");
  for(int t:{0,60,80,100}) for(int d:{0,50,100}) for(int sc:{0,30}) {
   c.temperature=t; c.doneness=d; c.scorch=sc;
-  require(speakableText(s,15)==heatBase,"cooking: heat speakable frozen across live values");
+  require(speakableTextAllSurfaces(s,15)==heatBase,"cooking: heat speakable frozen across live values");
  }
  c.chosenBroth=27;
- require(contains(speakableText(s,15),"Band 75-97"),"cooking: special broth band speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"Band 75-97"),"cooking: special broth band speaks");
  c.chosenBroth=0;
  c.stage=CookingStage::Tare; c.cursor=0; c.oilCursor=1; c.notice=1;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"STAGE 4 OF 5: TARE AND SEASONING"),"cooking: tare heading speaks");
  require(contains(speak,kIngredients[3].name) && !contains(speak,kIngredients[4].name),"cooking: only the cursor tare speaks");
  require(contains(speak,"Oil: "+std::string(kIngredients[6].name)),"cooking: selected oil speaks");
  require(contains(speak,"Noodles ready. The cook nods at the pot."),"cooking: noodles-ready notice speaks");
  c.oilCursor=0;
- require(contains(speakableText(s,15),"Oil: none"),"cooking: no oil speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"Oil: none"),"cooking: no oil speaks");
  c.stage=CookingStage::Assembly; c.cursor=0; c.notice=0;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"STAGE 5 OF 5: ASSEMBLY"),"cooking: assembly heading speaks");
  require(contains(speak,"No topping"),"cooking: none topping speaks");
  require(!contains(speak,kIngredients[5].name),"cooking: the unselected topping stays silent");
@@ -609,15 +609,15 @@ static void testCooking() {
  c.stage=CookingStage::Done;
  c.evaluation.grade="S"; c.evaluation.overall=95; c.evaluation.texture=90; c.evaluation.balance=95; c.evaluation.temperature=100; c.evaluation.composition=90; c.evaluation.technique=95;
  c.bowlsCooked=3; c.bestScore=95; c.serveOffered=true;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"YOUR BOWL | S | Overall 95/100"),"cooking: grade speaks");
  require(contains(speak,"Texture 90 | Balance 95"),"cooking: sub-scores speak");
  require(contains(speak,"Bowls cooked: 3 | Best score: 95"),"cooking: bowls summary speaks");
  require(contains(speak,"Confirm: serve it to Mabel"),"cooking: serve prompt speaks");
  c.serveOffered=false;
- require(contains(speakableText(s,15),"Confirm or Circle: back to the counter."),"cooking: keep prompt speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"Confirm or Circle: back to the counter."),"cooking: keep prompt speaks");
  c.stage=CookingStage::Broth; c.restaurantEntry=true; c.competitionEntry=true; c.festivalEntry=true; c.lateNightEntry=true; c.notice=3;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"Signature bowl for the struggling restaurant"),"cooking: restaurant entry speaks");
  require(contains(speak,"Competition entry for the Last Bowl."),"cooking: competition entry speaks");
  require(contains(speak,"Festival amateur competition entry."),"cooking: festival entry speaks");
@@ -628,46 +628,46 @@ static void testBuilder() {
  HEAP_SESSION(s);
  s.opening.stage=OpeningStage::Fight;
  s.builder.open=true;
- require(speakableText(s,15)=="BOWL BUILDER","builder: heading only with no notices");
+ require(speakableTextAllSurfaces(s,15)=="BOWL BUILDER","builder: heading only with no notices");
  std::array<CharacterLevel,12> levels{}; std::array<PlayerLoadout,12> loadouts{}; std::array<TechniqueMastery,12> mastery{};
  for(int n=1;n<=7;n++) {
   s.builder.notice.fill(0); s.builder.notice[1]=n;
-  const std::string speak=speakableText(s,15);
+  const std::string speak=speakableTextAllSurfaces(s,15);
   require(contains(speak,"BOWL BUILDER"),"builder: heading speaks with a notice");
   const std::string display=bowlBuilderText(s.builder,levels,loadouts,15,&mastery);
   const std::string line=speak.substr(speak.find('\n')+1);
   require(contains(display,line.substr(line.find(": ")+2)),"builder: notice text appears in the display text");
  }
  s.builder.notice[1]=99; s.builder.notice[2]=-1;
- require(speakableText(s,15)=="BOWL BUILDER","builder: out-of-range notices ignored");
+ require(speakableTextAllSurfaces(s,15)=="BOWL BUILDER","builder: out-of-range notices ignored");
  s.builder.notice.fill(0); s.builder.notice[0]=1; s.builder.notice[1]=2; s.builder.notice[3]=6;
- const std::string multi=speakableText(s,15);
+ const std::string multi=speakableTextAllSurfaces(s,15);
  require(contains(multi,playerLabel(0)+": Equipped") && contains(multi,playerLabel(1)+": Cannot equip") && contains(multi,playerLabel(3)+": Attribute improved"),"builder: multiple notice lines speak");
  s.builder.notice.fill(0); s.builder.notice[5]=1;
- require(speakableText(s,15)=="BOWL BUILDER","builder: absent player's notice stays silent");
- require(contains(speakableText(s,63),playerLabel(5)+": Equipped"),"builder: present player's notice speaks");
+ require(speakableTextAllSurfaces(s,15)=="BOWL BUILDER","builder: absent player's notice stays silent");
+ require(contains(speakableTextAllSurfaces(s,63),playerLabel(5)+": Equipped"),"builder: present player's notice speaks");
  s.builder.open=false;
- require(speakableText(s,15).empty(),"builder: closed builder is silent");
+ require(speakableTextAllSurfaces(s,15).empty(),"builder: closed builder is silent");
 }
 static void testSoy() {
  HEAP_SESSION(s);
  s.opening.stage=OpeningStage::Fight;
  s.progress.shopOpen=true;
- require(speakableText(s,15)=="SOY SAUCE CASE","soy: heading only with no notices");
+ require(speakableTextAllSurfaces(s,15)=="SOY SAUCE CASE","soy: heading only with no notices");
  for(int n=1;n<=3;n++) {
   s.progress.notice.fill(0); s.progress.notice[0]=n;
-  const std::string speak=speakableText(s,15);
+  const std::string speak=speakableTextAllSurfaces(s,15);
   const std::string display=progressText(s.progress,s.meal,15);
   const std::string line=speak.substr(speak.find('\n')+1);
   require(contains(display,line.substr(line.find(": ")+2)),"soy: notice text appears in the display text");
  }
  s.progress.notice[0]=99;
- require(speakableText(s,15)=="SOY SAUCE CASE","soy: out-of-range notice ignored");
+ require(speakableTextAllSurfaces(s,15)=="SOY SAUCE CASE","soy: out-of-range notice ignored");
  s.progress.notice.fill(0); s.progress.notice[0]=1; s.progress.notice[2]=2;
- const std::string multi=speakableText(s,15);
+ const std::string multi=speakableTextAllSurfaces(s,15);
  require(contains(multi,playerLabel(0)+": Not enough tickets") && contains(multi,playerLabel(2)+": Equipped"),"soy: multiple notice lines speak");
  s.progress.shopOpen=false;
- require(speakableText(s,15).empty(),"soy: closed soy case is silent");
+ require(speakableTextAllSurfaces(s,15).empty(),"soy: closed soy case is silent");
 }
 static void testCat() {
  HEAP_SESSION(s);
@@ -708,8 +708,8 @@ static void testCat() {
  require(contains(voiceCatText(s,15),playerLabel(0)+": You offer a hand;"),"cat: petted result speaks");
  require(contains(voiceCatText(s,15),playerLabel(1)+": The cook's separate cat-safe ramen is eaten."),"cat: fed result speaks");
  requireSubset(voiceCatText(s,15),catText(s.cat,s.story,15,s.catWeather()),"cat: speakable lines appear in the display text");
- require(speakableText(s,15)==voiceCatText(s,15),"cat: counter branch speaks the cat panel alone");
- require(!contains(speakableText(s,15),"Hospital") && !contains(speakableText(s,15),"young man"),"cat: no hospital append on the cat panel");
+ require(speakableTextAllSurfaces(s,15)==voiceCatText(s,15),"cat: counter branch speaks the cat panel alone");
+ require(!contains(speakableTextAllSurfaces(s,15),"Hospital") && !contains(speakableTextAllSurfaces(s,15),"young man"),"cat: no hospital append on the cat panel");
 }
 static void testRestaurant() {
  HEAP_SESSION(s);
@@ -742,38 +742,38 @@ static void testCounter() {
  s.meal.counterOpen=true; s.opening.stage=OpeningStage::Fight; s.world.exploring=false;
  s.story.stage=0;
  s.hospital.stage=HospitalStage::Unseen;
- std::string speak=speakableText(s,15);
+ std::string speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"KURU KURU RAMEN COUNTER"),"counter: restaurant speaks");
  require(contains(speak,"observe the customer"),"counter: story observe prompt speaks");
  require(contains(speak,"The market cat has not arrived yet"),"counter: cat preview speaks");
  require(contains(speak,"Hospital ramen is no good"),"counter: hospital line speaks");
  require(!contains(speak,"WORCESTER WEATHER"),"counter: weather excluded");
  s.customer.open=true;
- require(contains(speakableText(s,15),"MABEL, THE MORNING REGULAR"),"counter: customer panel beats restaurant");
- require(!contains(speakableText(s,15),"KURU KURU RAMEN COUNTER"),"counter: restaurant hidden under customer panel");
- require(!contains(speakableText(s,15),"Hospital ramen is no good"),"counter: hospital does not speak under the customer panel (Batch 2: a panel that owns input owns the display alone)");
+ require(contains(speakableTextAllSurfaces(s,15),"MABEL, THE MORNING REGULAR"),"counter: customer panel beats restaurant");
+ require(!contains(speakableTextAllSurfaces(s,15),"KURU KURU RAMEN COUNTER"),"counter: restaurant hidden under customer panel");
+ require(!contains(speakableTextAllSurfaces(s,15),"Hospital ramen is no good"),"counter: hospital does not speak under the customer panel (Batch 2: a panel that owns input owns the display alone)");
  s.customer.open=false;
  s.festival.stage=FestivalStage::Hub;
- require(contains(speakableText(s,15),"Super Bowl Ramen Festival"),"counter: festival panel beats restaurant");
+ require(contains(speakableTextAllSurfaces(s,15),"Super Bowl Ramen Festival"),"counter: festival panel beats restaurant");
  s.festival.stage=FestivalStage::Closed;
  s.story.active=true; s.story.stage=0; s.story.ready=true; s.story.visits=1;
- require(contains(speakableText(s,15),"THE RIGHT RAMEN"),"counter: story panel beats restaurant");
+ require(contains(speakableTextAllSurfaces(s,15),"THE RIGHT RAMEN"),"counter: story panel beats restaurant");
  s.story.active=false;
  s.cat.menuOpen=true; s.customer.open=true;
- require(contains(speakableText(s,15),"MARKET CAT"),"counter: cat panel beats customer panel");
- require(!contains(speakableText(s,15),"MABEL"),"counter: customer hidden under cat panel");
+ require(contains(speakableTextAllSurfaces(s,15),"MARKET CAT"),"counter: cat panel beats customer panel");
+ require(!contains(speakableTextAllSurfaces(s,15),"MABEL"),"counter: customer hidden under cat panel");
  s.cat.menuOpen=false; s.customer.open=false;
  s.meal.counterOpen=false;
- require(speakableText(s,15).empty(),"counter: closed counter falls through");
+ require(speakableTextAllSurfaces(s,15).empty(),"counter: closed counter falls through");
  s.meal.counterOpen=true;
  s.hospital.stage=HospitalStage::Routine;
- require(contains(speakableText(s,15),"like always"),"counter: hospital routine speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"like always"),"counter: hospital routine speaks");
  s.hospital.stage=HospitalStage::Changed; s.hospital.visitsSinceChange=0;
- require(contains(speakableText(s,15),"SOLO BOWL"),"counter: hospital changed speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"SOLO BOWL"),"counter: hospital changed speaks");
  s.hospital.visitsSinceChange=2;
- require(contains(speakableText(s,15),"He looks tired"),"counter: hospital changed-later speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"He looks tired"),"counter: hospital changed-later speaks");
  s.hospital.stage=HospitalStage::Epilogue;
- require(contains(speakableText(s,15),"eating one bowl quietly"),"counter: hospital epilogue speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"eating one bowl quietly"),"counter: hospital epilogue speaks");
 }
 static void testCounterLadder() {
  // Text-bombardment Batch 2: the counter speakable follows the display
@@ -786,45 +786,45 @@ static void testCounterLadder() {
  s.quests.stages[6]=2; s.quests.choices[6]=0; s.story.visits=7;
  s.storyQuests.debate.begin();
  s.customer.open=true;
- std::string speak=speakableText(s,15);
+ std::string speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"[The Great Ramen Debate]"),"ladder: open modal beats customer panel");
  require(!contains(speak,"MABEL"),"ladder: customer hidden under open modal");
  require(!contains(speak,"Hospital ramen is no good"),"ladder: hospital silent under open modal");
  s.customer.open=false; s.festival.stage=FestivalStage::Hub;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"[The Great Ramen Debate]"),"ladder: open modal beats festival panel");
  require(!contains(speak,"Super Bowl Ramen Festival"),"ladder: festival hidden under open modal");
  s.festival.stage=FestivalStage::Closed;
  s.story.active=true; s.story.stage=0; s.story.ready=true;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"THE RIGHT RAMEN"),"ladder: story beats open modal");
  require(!contains(speak,"[The Great Ramen Debate]"),"ladder: modal hidden under story panel");
  s.story.active=false;
  s.cat.menuOpen=true;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"MARKET CAT"),"ladder: cat beats open modal");
  require(!contains(speak,"[The Great Ramen Debate]"),"ladder: modal hidden under cat panel");
  s.cat.menuOpen=false;
  // The closed modal's entry menu speaks in the default view, with the
  // hospital line and the restaurant: the default rung keeps everything.
  s.storyQuests.debate.close(); s.storyQuests.debate.closedAt=-1;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"[The Great Ramen Debate]"),"ladder: closed modal entry menu speaks in the default view");
  require(contains(speak,"Hospital ramen is no good"),"ladder: hospital speaks in the default view");
  require(contains(speak,"KURU KURU RAMEN COUNTER"),"ladder: restaurant speaks in the default view");
  // A deferred modal speaks its deferral in the default view, never alone.
  s.storyQuests.debate.closedAt=7;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"The debate continues. Come back on another visit."),"ladder: deferral speaks in the default view");
  require(contains(speak,"KURU KURU RAMEN COUNTER"),"ladder: restaurant speaks alongside the deferral");
  // The quest beat line speaks in the default view and goes silent under
  // a panel: the quest text rides the default rung only.
  s.quests.stages[6]=0; s.storyQuests.debate.closedAt=-1;
  s.quests.stages[7]=2; s.quests.choices[7]=1; s.story.visits=1;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"OPTIMAL RAMEN"),"ladder: quest beat speaks in the default view");
  s.customer.open=true;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(!contains(speak,"OPTIMAL RAMEN"),"ladder: quest beat silent under the customer panel");
  require(!contains(speak,"Hospital ramen is no good"),"ladder: hospital silent under the customer panel");
 }
@@ -833,37 +833,37 @@ static void testFestival() {
  s.meal.counterOpen=true; s.opening.stage=OpeningStage::Fight;
  FestivalModal& f=s.festival;
  f.stage=FestivalStage::Hub; f.selection=2;
- std::string speak=speakableText(s,15);
+ std::string speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"Super Bowl Ramen Festival"),"festival: hub header speaks");
  require(contains(speak,"The chicken and the director"),"festival: the hub selection speaks");
  require(!contains(speak,"Amateur competition: cook a bowl") && !contains(speak,"Ingredient tasting") && !contains(speak,"Leave the festival"),"festival: unselected hub options stay silent");
  require(!contains(speak,"Selected:"),"festival: no Selected line");
  require(!contains(speak,"Left stick"),"festival: footer excluded");
  f.stage=FestivalStage::Tasting; f.lastTasted=""; f.lastTastedName="";
- require(contains(speakableText(s,15),"You have tasted them all"),"festival: tasting empty speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"You have tasted them all"),"festival: tasting empty speaks");
  f.lastTasted="shio"; f.lastTastedName="Shio Tare";
- require(contains(speakableText(s,15),"You taste the Shio Tare. It is yours now."),"festival: tasting speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"You taste the Shio Tare. It is yours now."),"festival: tasting speaks");
  f.stage=FestivalStage::Chicken; f.chickenChoice=-1; f.selection=1;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"three-ajitama limit"),"festival: chicken story speaks");
  require(contains(speak,"Side with the organizers"),"festival: chicken selection speaks");
  f.chickenChoice=0;
- require(contains(speakableText(s,15),"The rule is the rule"),"festival: chicken outcome 0 speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"The rule is the rule"),"festival: chicken outcome 0 speaks");
  f.chickenChoice=1;
- require(contains(speakableText(s,15),"I will register"),"festival: chicken outcome 1 speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"I will register"),"festival: chicken outcome 1 speaks");
  f.chickenChoice=2;
- require(contains(speakableText(s,15),"another chicken"),"festival: chicken outcome 2 speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"another chicken"),"festival: chicken outcome 2 speaks");
  f.stage=FestivalStage::Competition; f.selection=0;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  for(const auto& j:kCompetitionJudges) require(contains(speak,j.name),"festival: judge speaks");
  require(contains(speak,"Cook your entry"),"festival: competition selection speaks");
  f.stage=FestivalStage::CompetitionResult; f.pending.scores[0]=70; f.pending.scores[1]=80; f.pending.scores[2]=90; f.pending.overall=80; f.pending.remember=true; f.lastReward="miso"; f.lastRewardName="Miso Tare"; f.selection=1;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"Overall: 80."),"festival: overall score speaks");
  require(contains(speak,"You win the Miso Tare."),"festival: reward speaks");
  require(contains(speak,"Cook another entry"),"festival: result selection speaks");
  f.pending.remember=false;
- require(contains(speakableText(s,15),"Not the highest praise"),"festival: non-remember speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"Not the highest praise"),"festival: non-remember speaks");
  requireSubset(voiceShapeModalText(s.festival.text(),false),s.festival.text(),"festival: speakable lines appear in the display text");
 }
 static void testCustomer() {
@@ -872,41 +872,41 @@ static void testCustomer() {
  Customer& c=s.customer;
  c.open=true;
  c.orderState=0; c.selection=1;
- std::string speak=speakableText(s,15);
+ std::string speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"MABEL, THE MORNING REGULAR"),"customer: header speaks");
  require(contains(speak,"I want the old way"),"customer: order line speaks");
  require(contains(speak,"I'll cook it") && !contains(speak,"Ask what she means by the old way"),"customer: only the selected choice speaks");
  require(!contains(speak,"Selected:"),"customer: no Selected line");
  require(!contains(speak,"Cross/R1"),"customer: footer excluded");
  c.orderState=1;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"Clear and salty, the old way"),"customer: state 1 speaks");
  require(contains(speak,"I'll cook it"),"customer: state 1 action speaks");
  require(!contains(speak,"Selected:"),"customer: lone action has no Selected line");
  c.orderState=2;
- require(contains(speakableText(s,15),"Chintan and shio"),"customer: state 2 speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"Chintan and shio"),"customer: state 2 speaks");
  c.orderState=3;
- require(contains(speakableText(s,15),"That was the old way"),"customer: state 3 speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"That was the old way"),"customer: state 3 speaks");
  c.showVerdict=true; c.verdict="The old way, perfected.";
- require(contains(speakableText(s,15),"The old way, perfected."),"customer: verdict speaks");
- require(!contains(speakableText(s,15),"Cross/R1"),"customer: verdict footer excluded");
+ require(contains(speakableTextAllSurfaces(s,15),"The old way, perfected."),"customer: verdict speaks");
+ require(!contains(speakableTextAllSurfaces(s,15),"Cross/R1"),"customer: verdict footer excluded");
  requireSubset(voiceShapeModalText(customerText(c),false),customerText(c),"customer: speakable lines appear in the display text");
 }
 static void testStoryPanel() {
  HEAP_SESSION(s);
  s.meal.counterOpen=true; s.opening.stage=OpeningStage::Fight;
  s.story.active=true; s.story.stage=0; s.story.ready=true; s.story.visits=1; s.story.selection=0;
- std::string speak=speakableText(s,15);
+ std::string speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"THE RIGHT RAMEN"),"story: title speaks");
  require(contains(speak,kCustomerStory[0].title) && contains(speak,kCustomerStory[0].text),"story: node speaks");
  require(contains(speak,"Ask which special he is considering") && !contains(speak,"Let him compare quietly"),"story: only the selected choice speaks");
  require(!contains(speak,"Selected:"),"story: no Selected line");
  require(!contains(speak,"Cross/R1"),"story: footer excluded");
  s.story.stage=3; s.story.ready=true;
- require(!contains(speakableText(s,15),kCatSafetyNotice),"story: safety notice excluded from the voice");
+ require(!contains(speakableTextAllSurfaces(s,15),kCatSafetyNotice),"story: safety notice excluded from the voice");
  require(contains(narrativeText(s.story),kCatSafetyNotice),"story: display still carries the safety notice");
  s.story.stage=kCustomerScenes; s.story.ready=false;
- require(contains(speakableText(s,15),"QUEST COMPLETE"),"story: completion speaks");
+ require(contains(speakableTextAllSurfaces(s,15),"QUEST COMPLETE"),"story: completion speaks");
  requireSubset(voiceShapeModalText(narrativeText(s.story),true),narrativeText(s.story),"story: speakable lines appear in the display text");
 }
 static void testStoryText() {
@@ -917,12 +917,12 @@ static void testStoryText() {
  for(const auto& def:kStoryQuests) if(def.quest==7) def7=&def;
  require(def7!=nullptr,"storytext: quest 7 def found");
  s.quests.stages[7]=3; s.quests.chosenAt[7]=99; s.quests.choices[7]=1;
- std::string speak=speakableText(s,15);
+ std::string speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,std::string("[")+kQuestRegistry[7].title+"]"),"storytext: result title speaks");
  require(contains(speak,def7->options[0].result),"storytext: result text speaks");
  require(!contains(speak,"Left stick"),"storytext: result footer excluded");
  s.quests.stages[7]=2; s.quests.chosenAt[7]=0; s.quests.choices[7]=0; s.storyQuests.selection=1;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"Choose what happens next:"),"storytext: branch header speaks");
  for(std::size_t oi=0;oi<def7->options.size();oi++) {
   const std::string optText=def7->options[oi].text;
@@ -946,13 +946,13 @@ static void testStoryText() {
  s.story.visits=beatPtr->minVisits;
  s.quests.stages[static_cast<std::size_t>(beatDef->quest)]=2;
  s.quests.choices[static_cast<std::size_t>(beatDef->quest)]=1;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,beatPtr->text),"storytext: beat text speaks");
  s.quests.stages[static_cast<std::size_t>(beatDef->quest)]=0;
  s.quests.choices[static_cast<std::size_t>(beatDef->quest)]=0;
  s.story.visits=100;
  s.quests.stages[6]=2; s.quests.choices[6]=0;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"[The Great Ramen Debate]"),"storytext: debate title speaks");
  require(!contains(speak,"Left stick") && !contains(speak,"Cross/R1"),"storytext: debate footer excluded");
 }
@@ -960,14 +960,14 @@ static void testMap() {
  HEAP_SESSION(s);
  exploreIn(s,AreaId::Market,15);
  s.map.open=true;
- std::string speak=speakableText(s,15);
+ std::string speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"WORLD MAP"),"map: heading speaks");
  require(contains(speak,"Current area: "+std::string(kAreas[static_cast<std::size_t>(AreaId::Market)].name)),"map: current area speaks");
  require(!contains(speak,"???"),"map: unvisited areas stay silent");
  require(!contains(speak,"Cross-street"),"map: cross-streets stay silent");
  s.map.destination=AreaId::Canal;
  s.world.visited|=(1u<<static_cast<unsigned>(AreaId::Canal));
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  const std::string mapDisplay=mapText(s.world,s.bossProgress,s.mapDestinationEffective(),&s.historicalMap);
  require(contains(speak,"Route to "),"map: route speaks");
  for(const auto& line:linesOf(speak)) if(line.rfind("Route to ",0)==0) require(contains(mapDisplay,line),"map: route line appears verbatim in the display text");
@@ -975,27 +975,27 @@ static void testMap() {
  // areas are places passed, and the TTS limit fix silences pass-bys.
  s.world.visited=(1u<<static_cast<unsigned>(AreaId::Count))-1;
  s.map.destination=AreaId::NorwichStreet;
- speak=speakableText(s,15);
+ speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"Route to "+std::string(kAreas[static_cast<std::size_t>(AreaId::NorwichStreet)].name)),"map: the destination speaks");
  require(!contains(speak," -> "),"map: route intermediates never speak");
  require(!contains(speak,"Portland Street - Union Station"),"map: the Portland intermediate stays silent");
  require(!contains(speak,"Worcester Common - Burnside Fountain"),"map: the Common intermediate stays silent");
  require(!contains(speak,"walk ") && !contains(speak,"scooter "),"map: route times stay silent");
  s.map.destination=AreaId::Market;
- require(!contains(speakableText(s,15),"Route to "),"map: no route line for the current area");
+ require(!contains(speakableTextAllSurfaces(s,15),"Route to "),"map: no route line for the current area");
  s.map.open=false;
- require(speakableText(s,15)==voiceGuideText(s,15),"map: closed map falls back to the guide");
+ require(speakableTextAllSurfaces(s,15)==voiceGuideText(s,15),"map: closed map falls back to the guide");
  HEAP_SESSION(o);
  o.map.open=true; o.opening.stage=OpeningStage::Dialogue; o.opening.line=0; o.opening.arrivalPage=kArrivalPages;
- require(speakableText(o,15)==voiceOpeningText(o.opening,o.tutorialOfferDue()),"map: dialogue wins over the map when not exploring");
+ require(speakableTextAllSurfaces(o,15)==voiceOpeningText(o.opening,o.tutorialOfferDue()),"map: dialogue wins over the map when not exploring");
  HEAP_SESSION(m);
  exploreIn(m,AreaId::Market,15);
  m.map.open=true; m.challenge.open=true;
- require(contains(speakableText(m,15),"PRESSURE CHALLENGE"),"map: modal wins over the map");
- require(!contains(speakableText(m,15),"WORLD MAP"),"map: map summary suppressed under a modal");
+ require(contains(speakableTextAllSurfaces(m,15),"PRESSURE CHALLENGE"),"map: modal wins over the map");
+ require(!contains(speakableTextAllSurfaces(m,15),"WORLD MAP"),"map: map summary suppressed under a modal");
  for(int a=0;a<static_cast<int>(AreaId::Count);a++) {
   s.world.area=static_cast<AreaId>(a); s.map.open=true; s.map.destination=static_cast<AreaId>(a);
-  require(contains(speakableText(s,15),"Current area: "+std::string(kAreas[static_cast<std::size_t>(a)].name)),"map: every area names itself");
+  require(contains(speakableTextAllSurfaces(s,15),"Current area: "+std::string(kAreas[static_cast<std::size_t>(a)].name)),"map: every area names itself");
  }
 }
 static void testModalPriority() {
@@ -1004,15 +1004,15 @@ static void testModalPriority() {
  s.challenge.open=true; s.cooking.open=true; s.builder.open=true; s.progress.shopOpen=true;
  s.fortune=FortuneEncounter::mainStory(); s.fortune.page=1; s.progress.genoGreeted=true; s.world.visited=7;
  s.chats.turn.active=true; s.chats.speaker=0; s.chats.variant=0;
- require(contains(speakableText(s,15),"PRESSURE CHALLENGE"),"priority2: challenge beats cooking, builder, soy, fortune, chat");
+ require(contains(speakableTextAllSurfaces(s,15),"PRESSURE CHALLENGE"),"priority2: challenge beats cooking, builder, soy, fortune, chat");
  s.challenge.open=false;
- require(contains(speakableText(s,15),"COOKING AT THE KURU KURU"),"priority2: cooking beats builder, soy, fortune, chat");
+ require(contains(speakableTextAllSurfaces(s,15),"COOKING AT THE KURU KURU"),"priority2: cooking beats builder, soy, fortune, chat");
  s.cooking.open=false;
- require(speakableText(s,15)=="BOWL BUILDER","priority2: builder beats soy, fortune, chat");
+ require(speakableTextAllSurfaces(s,15)=="BOWL BUILDER","priority2: builder beats soy, fortune, chat");
  s.builder.open=false;
- require(speakableText(s,15)=="SOY SAUCE CASE","priority2: soy beats fortune, chat");
+ require(speakableTextAllSurfaces(s,15)=="SOY SAUCE CASE","priority2: soy beats fortune, chat");
  s.progress.shopOpen=false;
- require(contains(speakableText(s,15),"A RAMEN READING"),"priority2: fortune beats chat");
+ require(contains(speakableTextAllSurfaces(s,15),"A RAMEN READING"),"priority2: fortune beats chat");
 }
 static std::string qteExpected(const QteSequence& q,const CinematicDef& def) {
  const std::string display=cinematicDisplay(q,def);
@@ -1029,7 +1029,7 @@ static void testQte() {
  s.cinematicDef=def;
  require(s.cinematic.begin(def->prompts,def->promptCount,true),"qte: sequence begins with the prelude skipped");
  require(s.cinematicActive(),"qte: cinematic is active");
- const std::string prompt=speakableText(s,15);
+ const std::string prompt=speakableTextAllSurfaces(s,15);
  require(prompt==qteExpected(s.cinematic,*def),"qte: prompt speakable is the display's title plus command");
  require(contains(prompt,"DODGE!"),"qte: prompt command speaks");
  require(!contains(prompt,"seconds") && !contains(prompt,"LEFT") && !contains(prompt,"P1:"),"qte: countdown and per-player status never speak");
@@ -1039,7 +1039,7 @@ static void testQte() {
  Inputs in=idle();
  for(int t=0;t<600 && !s.cinematic.finished;t++) {
   const auto st=s.cinematic.state;
-  const std::string speak=speakableText(s,15);
+  const std::string speak=speakableTextAllSurfaces(s,15);
   if(st==QteState::PromptPreparation || st==QteState::AwaitingInput) {
    sawPrep=sawPrep || st==QteState::PromptPreparation;
    sawAwait=sawAwait || st==QteState::AwaitingInput;
@@ -1052,18 +1052,18 @@ static void testQte() {
  }
  require(sawPrep && sawAwait && sawResult,"qte: sequence progressed through preparation, deadline, and result");
  require(s.cinematic.finished,"qte: sequence finished");
- require(speakableText(s,15)==voiceGuideText(s,15),"qte: finished cinematic falls through to the guide");
+ require(speakableTextAllSurfaces(s,15)==voiceGuideText(s,15),"qte: finished cinematic falls through to the guide");
  // The prelude speaks the guide; the prompt speaks only once visible.
  HEAP_SESSION(pre);
  exploreIn(pre,AreaId::Market,15);
  pre.cinematicDef=def;
  require(pre.cinematic.begin(def->prompts,def->promptCount,false),"qte: sequence begins with the prelude");
  require(pre.cinematic.state==QteState::CinematicStart,"qte: prelude starts in CinematicStart");
- require(speakableText(pre,15)==voiceGuideText(pre,15),"qte: prelude speaks the guide, not the prompt");
+ require(speakableTextAllSurfaces(pre,15)==voiceGuideText(pre,15),"qte: prelude speaks the guide, not the prompt");
  bool appeared=false;
  for(int t=0;t<600 && !appeared;t++) { pre.cinematic.step(idle(),15); appeared=pre.cinematic.promptVisible(); }
  require(appeared,"qte: prompt appears after the prelude");
- require(speakableText(pre,15)==qteExpected(pre.cinematic,*def),"qte: prompt speaks once visible");
+ require(speakableTextAllSurfaces(pre,15)==qteExpected(pre.cinematic,*def),"qte: prompt speaks once visible");
  // Multi-prompt: succeeding the first prompt advances to the second.
  const CinematicDef* phoenix=cinematicDefById("phoenix_awakening");
  require(phoenix!=nullptr && phoenix->promptCount==2,"qte: phoenix def has two prompts");
@@ -1078,8 +1078,8 @@ static void testQte() {
  ph.cinematic.step(dodge,15);
  for(int t=0;t<600 && ph.cinematic.current<1 && !ph.cinematic.finished;t++) ph.cinematic.step(idle(),15);
  require(ph.cinematic.current==1,"qte: succeeding the first prompt advances to the second");
- require(speakableText(ph,15)==qteExpected(ph.cinematic,*phoenix),"qte: second prompt speaks its own command");
- require(contains(speakableText(ph,15),"PRESS CONFIRM!"),"qte: second prompt command speaks");
+ require(speakableTextAllSurfaces(ph,15)==qteExpected(ph.cinematic,*phoenix),"qte: second prompt speaks its own command");
+ require(contains(speakableTextAllSurfaces(ph,15),"PRESS CONFIRM!"),"qte: second prompt command speaks");
  // Mash: counts change every press; the speakable never does.
  HEAP_SESSION(mash);
  exploreIn(mash,AreaId::Market,15);
@@ -1092,13 +1092,13 @@ static void testQte() {
  require(mash.cinematic.begin(mashDef.prompts,1,true),"qte: mash sequence begins");
  for(int t=0;t<300 && mash.cinematic.state!=QteState::AwaitingInput;t++) mash.cinematic.step(idle(),15);
  require(mash.cinematic.state==QteState::AwaitingInput,"qte: mash prompt reaches its deadline");
- const std::string mashSpeak=speakableText(mash,15);
+ const std::string mashSpeak=speakableTextAllSurfaces(mash,15);
  require(mashSpeak==qteExpected(mash.cinematic,mashDef),"qte: mash prompt speaks title plus command");
  require(contains(mashSpeak,"MASH DODGE!"),"qte: mash command speaks");
  for(int t=0;t<20;t++) {
   Inputs press=idle(); for(int i=0;i<4;i++) press[i].dodge=(t%2==0);
   mash.cinematic.step(press,15);
-  require(speakableText(mash,15)==mashSpeak,"qte: mash counts never change the speakable");
+  require(speakableTextAllSurfaces(mash,15)==mashSpeak,"qte: mash counts never change the speakable");
  }
  require(mash.cinematic.mashCount(0)>0 && mash.cinematic.mashCount(3)>0,"qte: mash presses were counted for every present player");
  require(mash.cinematic.state==QteState::AwaitingInput,"qte: mash prompt still awaits input below threshold");
@@ -1108,7 +1108,7 @@ static void testQte() {
  }
  for(int t=0;t<120 && mash.cinematic.state!=QteState::ResultAnimation && !mash.cinematic.finished;t++) mash.cinematic.step(idle(),15);
  require(mash.cinematic.state==QteState::ResultAnimation,"qte: mash success reaches the result");
- require(speakableText(mash,15)==mashSpeak.substr(0,mashSpeak.find('\n'))+"\nDODGED!","qte: mash success speaks DODGED!");
+ require(speakableTextAllSurfaces(mash,15)==mashSpeak.substr(0,mashSpeak.find('\n'))+"\nDODGED!","qte: mash success speaks DODGED!");
  // Tutorial practice prompt speaks through the tutorial QTE path.
  HEAP_SESSION(tut);
  exploreIn(tut,AreaId::Market,15);
@@ -1117,81 +1117,81 @@ static void testQte() {
  pp.action=QteAction::Dodge; pp.targetPlayer=-1; pp.windowTicks=60;
  require(tut.tutorial.qte.begin(&pp,1,true),"qte: tutorial practice sequence begins");
  require(tut.tutorial.qteVisible(),"qte: tutorial practice prompt is visible");
- require(speakableText(tut,15)==qteExpected(tut.tutorial.qte,MovesTutorial::practiceDef()),"qte: practice prompt speaks title plus command");
- require(contains(speakableText(tut,15),"DODGE!"),"qte: practice command speaks");
+ require(speakableTextAllSurfaces(tut,15)==qteExpected(tut.tutorial.qte,MovesTutorial::practiceDef()),"qte: practice prompt speaks title plus command");
+ require(contains(speakableTextAllSurfaces(tut,15),"DODGE!"),"qte: practice command speaks");
  // Boss transitions speak their titles; other transitions stay silent.
  HEAP_SESSION(tr);
  tr.opening.stage=OpeningStage::Fight;
  tr.arena.boss.state=BossState::Transition; tr.arena.boss.transitionTo=2;
- require(speakableText(tr,15)=="PHOENIX FLOWER","qte: phase 2 transition speaks its title");
+ require(speakableTextAllSurfaces(tr,15)=="PHOENIX FLOWER","qte: phase 2 transition speaks its title");
  tr.arena.boss.transitionTo=3;
- require(speakableText(tr,15)=="POLTRIUMPH","qte: phase 3 transition speaks its title");
+ require(speakableTextAllSurfaces(tr,15)=="POLTRIUMPH","qte: phase 3 transition speaks its title");
  tr.arena.boss.transitionTo=1;
- require(speakableText(tr,15).empty(),"qte: transition to phase 1 is silent");
+ require(speakableTextAllSurfaces(tr,15).empty(),"qte: transition to phase 1 is silent");
  tr.arena.boss.transitionTo=4;
- require(speakableText(tr,15).empty(),"qte: transition to phase 4 is silent");
+ require(speakableTextAllSurfaces(tr,15).empty(),"qte: transition to phase 4 is silent");
  tr.arena.boss.transitionTo=2;
  tr.regional.emplace(KettleWardenEncounter{BossId::KettleWarden,15});
- require(speakableText(tr,15).empty(),"qte: stale opening transition is silent during a regional fight");
+ require(speakableTextAllSurfaces(tr,15).empty(),"qte: stale opening transition is silent during a regional fight");
  // The Geno branch wins over the QTE overlay when Geno is active.
  HEAP_SESSION(geno);
  exploreIn(geno,AreaId::Market,15);
  geno.cinematicDef=def;
  require(geno.cinematic.begin(def->prompts,def->promptCount,true),"qte: Geno test sequence begins");
  geno.genoScene.active=true; geno.genoScene.armed=true; geno.genoScene.ticks=0; geno.ambientText="GENO: Listen.";
- require(contains(speakableText(geno,15),"GENO'S LESSON"),"qte: Geno branch wins over the QTE overlay");
- require(!contains(speakableText(geno,15),"DODGE!"),"qte: Geno-armed prompt does not speak as a QTE command");
+ require(contains(speakableTextAllSurfaces(geno,15),"GENO'S LESSON"),"qte: Geno branch wins over the QTE overlay");
+ require(!contains(speakableTextAllSurfaces(geno,15),"DODGE!"),"qte: Geno-armed prompt does not speak as a QTE command");
 }
 static void testFight() {
  HEAP_SESSION(s);
  s.opening.stage=OpeningStage::Fight;
  s.arena=makeOpeningFight(); s.arena.setPresence(15);
- require(speakableText(s,15).empty(),"fight: mid-fight is silent");
+ require(speakableTextAllSurfaces(s,15).empty(),"fight: mid-fight is silent");
  for(int hp:{600,300,1}) {
   s.arena.targetHealth=hp;
-  require(speakableText(s,15).empty(),"fight: boss HP never speaks mid-fight");
+  require(speakableTextAllSurfaces(s,15).empty(),"fight: boss HP never speaks mid-fight");
  }
  s.arena.players[0].health=1;
- require(speakableText(s,15).empty(),"fight: player HP never speaks mid-fight");
+ require(speakableTextAllSurfaces(s,15).empty(),"fight: player HP never speaks mid-fight");
  s.arena.players[0].health=100;
  s.arena.targetHealth=0;
- const std::string victory=speakableText(s,15);
+ const std::string victory=speakableTextAllSurfaces(s,15);
  require(contains(victory,"Victory!\nThe chicken returns to normal and leaves."),"fight: victory heading speaks (Java mirror, pinned)");
  require(!contains(victory,"VICTORY RECORDED"),"fight: victory speakable drops the progress first line");
  s.progress.result=RunResult::Victory;
- const std::string victoryRetry=speakableText(s,15);
+ const std::string victoryRetry=speakableTextAllSurfaces(s,15);
  require(contains(victoryRetry,"Cross: retry"),"fight: victory speakable includes the retry line");
  require(!contains(victoryRetry,"VICTORY RECORDED"),"fight: victory retry speakable drops the progress first line");
  s.progress.retryArmed=true;
- const std::string armed=speakableText(s,15);
+ const std::string armed=speakableTextAllSurfaces(s,15);
  require(armed!=victoryRetry && contains(armed,"press again to confirm"),"fight: retry-armed line speaks");
  s.progress.result=RunResult::Defeat; s.arena.targetHealth=300; s.progress.retryArmed=false;
- const std::string defeat=speakableText(s,15);
+ const std::string defeat=speakableTextAllSurfaces(s,15);
  require(contains(defeat,"You're cooked\nYour campaign progress is safe."),"fight: defeat heading speaks (Java mirror, pinned)");
  require(!contains(defeat,"DEFEAT RECORDED"),"fight: defeat speakable drops the progress first line");
  require(contains(defeat,"Cross: retry"),"fight: defeat speakable includes the retry line");
  s.progress.result=RunResult::Active;
  for(auto& p:s.arena.players) if(p.present) p.health=0;
- require(contains(speakableText(s,15),"You're cooked"),"fight: all present players down speaks defeat");
+ require(contains(speakableTextAllSurfaces(s,15),"You're cooked"),"fight: all present players down speaks defeat");
  s.arena.players[0].health=10;
- require(speakableText(s,15).empty(),"fight: one living player silences the defeat");
+ require(speakableTextAllSurfaces(s,15).empty(),"fight: one living player silences the defeat");
  s.arena.setPresence(0);
- require(speakableText(s,15).empty(),"fight: no present players is silent, never a false defeat");
+ require(speakableTextAllSurfaces(s,15).empty(),"fight: no present players is silent, never a false defeat");
  exploreIn(s,AreaId::Market,15);
  s.arena.targetHealth=0;
- require(speakableText(s,15)==voiceGuideText(s,15),"fight: exploring suppresses the fight branch");
+ require(speakableTextAllSurfaces(s,15)==voiceGuideText(s,15),"fight: exploring suppresses the fight branch");
  HEAP_SESSION(r);
  r.opening.stage=OpeningStage::Fight;
  r.regional.emplace(KettleWardenEncounter{BossId::KettleWarden,1});
  r.regional->arena().players[0].health=0;
- require(contains(speakableText(r,15),"You're cooked"),"fight: regional defeat speaks");
+ require(contains(speakableTextAllSurfaces(r,15),"You're cooked"),"fight: regional defeat speaks");
  r.regional->arena().players[0].health=10;
- require(speakableText(r,15).empty(),"fight: regional fight with a living player is silent");
+ require(speakableTextAllSurfaces(r,15).empty(),"fight: regional fight with a living player is silent");
  r.regional->arena().players[0].present=false;
- require(speakableText(r,15).empty(),"fight: regional fight with no present players is silent");
+ require(speakableTextAllSurfaces(r,15).empty(),"fight: regional fight with no present players is silent");
  r.regional->arena().players[0].present=true; r.regional->arena().players[0].health=10;
  r.regional->setBossHealth(0);
- require(speakableText(r,15).empty(),"fight: regional boss at 0 HP with living players stays silent (snapshot rule)");
+ require(speakableTextAllSurfaces(r,15).empty(),"fight: regional boss at 0 HP with living players stays silent (snapshot rule)");
 }
 static void testPriority() {
  HEAP_SESSION(s);
@@ -1203,35 +1203,68 @@ static void testPriority() {
  s.tutorial.active=true; s.tutorial.lesson=TutorialLesson::Move;
  s.genoScene.active=true; s.genoScene.ticks=0; s.ambientText="AMBIENT"; s.ambientTextTicks=240;
  s.chats.turn.active=true; s.chats.speaker=0; s.chats.variant=0;
- require(contains(speakableText(s,15),"A RAMEN READING"),"priority: fortune beats QTE, tutorial, Geno, chat, ambient");
+ require(contains(speakableTextAllSurfaces(s,15),"A RAMEN READING"),"priority: fortune beats QTE, tutorial, Geno, chat, ambient");
  s.fortune.campaign=false;
- require(speakableText(s,15)==tutorialText(s.tutorial),"priority: tutorial beats the Geno-gated QTE and the world chain");
+ require(speakableTextAllSurfaces(s,15)==tutorialText(s.tutorial),"priority: tutorial beats the Geno-gated QTE and the world chain");
  s.tutorial.active=false;
- require(contains(speakableText(s,15),"GENO'S LESSON"),"priority: Geno beats chat and ambient");
+ require(contains(speakableTextAllSurfaces(s,15),"GENO'S LESSON"),"priority: Geno beats chat and ambient");
  s.genoScene.active=false;
- require(contains(speakableText(s,15),"DODGE!"),"priority: QTE beats chat and ambient");
+ require(contains(speakableTextAllSurfaces(s,15),"DODGE!"),"priority: QTE beats chat and ambient");
  s.cinematicDef=nullptr; s.cinematic.reset();
- require(speakableText(s,15)==std::string(kChatLines[0][0]),"priority: chat beats ambient and guide");
+ require(speakableTextAllSurfaces(s,15)==std::string(kChatLines[0][0]),"priority: chat beats ambient and guide");
  s.chats.turn.active=false;
- require(speakableText(s,15)=="AMBIENT","priority: ambient beats guide");
+ require(speakableTextAllSurfaces(s,15)=="AMBIENT","priority: ambient beats guide");
  s.ambientTextTicks=0;
- require(speakableText(s,15)==voiceGuideText(s,15),"priority: guide is the world fallback");
+ require(speakableTextAllSurfaces(s,15)==voiceGuideText(s,15),"priority: guide is the world fallback");
  HEAP_SESSION(w);
  exploreIn(w,AreaId::Canal,15);
  w.winter.progress.talk(); w.winter.progress.stage=0; w.winter.progress.ready=true; w.winter.progress.visits=1;
  w.ambientText="AMBIENT"; w.ambientTextTicks=240;
- require(contains(speakableText(w,15),"TWO BOWLS, ONE WINTER"),"priority: winter beats ambient");
+ require(contains(speakableTextAllSurfaces(w,15),"TWO BOWLS, ONE WINTER"),"priority: winter beats ambient");
  w.chats.turn.active=true; w.chats.speaker=1; w.chats.variant=1;
- require(speakableText(w,15)==std::string(kChatLines[1][1]),"priority: chat beats winter");
+ require(speakableTextAllSurfaces(w,15)==std::string(kChatLines[1][1]),"priority: chat beats winter");
+}
+// Dialogue only (Boss play-test 2026-11-16): characters talking speak; prompts, menus, the
+// tutorial, the map, QTE commands, guide text, arrival banners, and fight results never do.
+static void testDialogueOnly() {
+ HEAP_SESSION(s);
+ exploreIn(s,AreaId::Market,15);
+ require(speakableText(s,15).empty(),"dialogue only: the exploration guide is silent");
+ s.ambientText="Portland Street\nNext: the errand"; s.ambientTextTicks=240;
+ require(speakableText(s,15).empty(),"dialogue only: an arrival banner is silent");
+ s.ambientText="CHEF GENO: Bring the bowls back hot.";
+ require(speakableText(s,15)==s.ambientText,"dialogue only: a speaker banner speaks");
+ s.ambientTextTicks=0;
+ s.chats.turn.active=true; s.chats.speaker=0; s.chats.variant=0;
+ require(speakableText(s,15)==std::string(kChatLines[0][0]),"dialogue only: NPC chat speaks");
+ s.chats.turn.active=false;
+ s.genoScene.active=true; s.genoScene.ticks=0; s.ambientText="GENO: Listen."; s.ambientTextTicks=240;
+ require(speakableText(s,15)=="GENO: Listen.","dialogue only: Geno speaks without the control hint");
+ s.genoScene.active=false;
+ s.tutorial.active=true; s.tutorial.lesson=TutorialLesson::Move;
+ require(speakableText(s,15).empty(),"dialogue only: the tutorial is silent");
+ s.tutorial.active=false;
+ const CinematicDef* def=cinematicDefById("fourth_egg"); s.cinematicDef=def;
+ require(s.cinematic.begin(def->prompts,def->promptCount,true),"dialogue only: QTE begins");
+ require(speakableText(s,15)!="DODGE!" && !contains(speakableText(s,15),"DODGE!"),"dialogue only: QTE commands are silent");
+ s.cinematicDef=nullptr; s.cinematic.reset();
+ HEAP_SESSION(c);
+ c.meal.counterOpen=true; c.opening.stage=OpeningStage::Fight;
+ require(speakableText(c,15)==cookGreeting(c.meal,15,c.progress.openingVictory),"dialogue only: the counter speaks the cook's greeting only, never the menu board");
+ require(!contains(speakableText(c,15),"MENU:"),"dialogue only: the menu board is silent");
+ HEAP_SESSION(f);
+ f.opening.stage=OpeningStage::Fight;
+ require(speakableText(f,15).empty(),"dialogue only: fights are silent");
+ require(voiceIsSpeakerLine("MARA: hi") && voiceIsSpeakerLine("CHEF GENO: hi") && !voiceIsSpeakerLine("Next: go") && !voiceIsSpeakerLine("Portland Street\nNEXT: go"),"speaker lines are capitalised names before a colon on the first line");
 }
 static void testPresenceAndIntegration() {
  HEAP_SESSION(s);
  exploreIn(s,AreaId::Market,15);
- require(speakableText(s,0xFFFFFFFF)==speakableText(s,4095),"presence: garbage bits are masked");
- require(speakableText(s,0xFFFF)==speakableText(s,4095),"presence: high bits are masked");
+ require(speakableTextAllSurfaces(s,0xFFFFFFFF)==speakableTextAllSurfaces(s,4095),"presence: garbage bits are masked");
+ require(speakableTextAllSurfaces(s,0xFFFF)==speakableTextAllSurfaces(s,4095),"presence: high bits are masked");
  require(voiceGuideText(s,0xFFFFFFFF)==voiceGuideText(s,4095),"presence: guide masks garbage bits");
- require(speakableText(s,0)==voiceGuideText(s,0),"presence: zero presence still derives the guide");
- require(speakableText(s,4095)==speakableText(s,4095),"presence: 12-player derivation is deterministic");
+ require(speakableTextAllSurfaces(s,0)==voiceGuideText(s,0),"presence: zero presence still derives the guide");
+ require(speakableTextAllSurfaces(s,4095)==speakableTextAllSurfaces(s,4095),"presence: 12-player derivation is deterministic");
  // A presence change re-derived through the queue (the steps=0 pause
  // render) advances the sequence, so the Java poll speaks the new text
  // on resume; the Batch 3 H1 poll gate relies on this native half.
@@ -1239,22 +1272,22 @@ static void testPresenceAndIntegration() {
  q.meal.counterOpen=true; q.opening.stage=OpeningStage::Fight;
  for(auto& d:q.meal.diners) d.fullness=50;
  q.meal.diners[1].last=MealResult::Ordered; q.meal.diners[1].lastItem=1;
- q.voice.announce(speakableText(q,3));
+ q.voice.announce(speakableTextAllSurfaces(q,3));
  const std::uint64_t before=q.voice.sequence;
  require(contains(q.voice.text,playerLabel(1)+": Ordered"),"pause-resume: P2 result speaks with P2 present");
- q.voice.announce(speakableText(q,1)); // P2 disconnects during the pause
+ q.voice.announce(speakableTextAllSurfaces(q,1)); // P2 disconnects during the pause
  require(q.voice.sequence==before+1,"pause-resume: the presence change advances the sequence exactly once");
  require(!contains(q.voice.text,playerLabel(1)+": Ordered"),"pause-resume: P2 result leaves with P2");
- q.voice.announce(speakableText(q,1));
+ q.voice.announce(speakableTextAllSurfaces(q,1));
  require(q.voice.sequence==before+1,"pause-resume: re-deriving the same presence is a no-op");
  // Rapid modal churn: 100 open/close cycles end consistent.
  HEAP_SESSION(c);
  exploreIn(c,AreaId::Market,15);
  for(int i=0;i<100;i++) {
   c.chats.turn.active=true; c.chats.speaker=i%6; c.chats.variant=i%3;
-  c.voice.announce(speakableText(c,15));
+  c.voice.announce(speakableTextAllSurfaces(c,15));
   c.chats.turn.active=false;
-  c.voice.announce(speakableText(c,15));
+  c.voice.announce(speakableTextAllSurfaces(c,15));
  }
  require(c.voice.text==voiceGuideText(c,15),"churn: 100 chat open/close cycles end on the guide");
  require(c.voice.sequence==200,"churn: every open and close advanced the sequence exactly once");
@@ -1262,27 +1295,27 @@ static void testPresenceAndIntegration() {
  HEAP_SESSION(p);
  std::vector<std::string> script;
  p.opening=MarketOpening::newGame();
- script.push_back(speakableText(p,1));
+ script.push_back(speakableTextAllSurfaces(p,1));
  p.opening.arrivalPage=1;
- script.push_back(speakableText(p,1));
+ script.push_back(speakableTextAllSurfaces(p,1));
  p.opening.arrivalPage=kArrivalPages; p.opening.stage=OpeningStage::Dialogue; p.opening.line=0;
- script.push_back(speakableText(p,1));
+ script.push_back(speakableTextAllSurfaces(p,1));
  p.opening.line=2;
- script.push_back(speakableText(p,1));
+ script.push_back(speakableTextAllSurfaces(p,1));
  p.opening.stage=OpeningStage::Entrance; p.opening.entranceTicks=0;
- script.push_back(speakableText(p,1));
+ script.push_back(speakableTextAllSurfaces(p,1));
  p.opening.stage=OpeningStage::Fight; p.arena=makeOpeningFight(); p.arena.setPresence(1);
- script.push_back(speakableText(p,1));
+ script.push_back(speakableTextAllSurfaces(p,1));
  p.arena.targetHealth=0;
- script.push_back(speakableText(p,1));
+ script.push_back(speakableTextAllSurfaces(p,1));
  exploreIn(p,AreaId::Market,1);
- script.push_back(speakableText(p,1));
+ script.push_back(speakableTextAllSurfaces(p,1));
  p.chats.turn.active=true; p.chats.speaker=0; p.chats.variant=0;
- script.push_back(speakableText(p,1));
+ script.push_back(speakableTextAllSurfaces(p,1));
  p.chats.turn.active=false;
- script.push_back(speakableText(p,1));
+ script.push_back(speakableTextAllSurfaces(p,1));
  p.cooking.open=true;
- script.push_back(speakableText(p,1));
+ script.push_back(speakableTextAllSurfaces(p,1));
  require(script.size()==11,"playthrough: script has eleven frames");
  require(script[5].empty(),"playthrough: the mid-fight frame is silent");
  require(!script[10].empty() && script[10]==voiceCookingText(p.cooking,1),"playthrough: the cooking frame speaks the cooking modal");
@@ -1320,6 +1353,7 @@ int main() {
  testFight();
  testPriority();
  testPresenceAndIntegration();
+ testDialogueOnly();
  std::cout<<"voice_tests: "<<checks<<" checks passed\n";
  return 0;
 }

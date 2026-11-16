@@ -676,7 +676,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu)+"\n\nD-pad: choose. "+"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to select\n"+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
    // Single-surface rule (text-bombardment milestone): save notices live on the pause menu only, never appended to a gameplay surface.
    if(restoreNotices!=null) text=text+"\nSave notices:\n"+restoreNotices;
-   speakPauseMenu(menu);
+   // Dialogue-only speech (Boss play-test 2026-11-16): the pause menu is never spoken; speakPauseMenu stays for a future opt-in.
   }
   if(qtePrompt!=null && paused)qtePrompt.setVisibility(View.GONE);
   // Single-surface rule: the map replaces the exploration guide when open and never stacks under another surface; touch hints ride only the plain guide.
@@ -1114,6 +1114,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // below must consume that press instead of also activating a menu row.
   boolean reclaimArmed=controllers.reclaim>=0; int slotBefore=controllers.assignments.slot(e.getDeviceId());
   controllers.key(e); int p=controllers.assignments.slot(e.getDeviceId());
+  if(e.getKeyCode()==KeyEvent.KEYCODE_BUTTON_SELECT) android.util.Log.i("RamenInput","create action="+e.getAction()+" repeat="+e.getRepeatCount()+" slot="+p+" paused="+paused+" focused="+focused+" bound="+createBoundToAction(e.getDeviceId())+" hidden="+textHidden); // Create-button diagnosis 2026-11-16
   if(paused) {
    if(!focused) return true;
    int key=e.getKeyCode(); boolean down=e.getAction()==KeyEvent.ACTION_DOWN;
