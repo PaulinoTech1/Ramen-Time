@@ -11,6 +11,12 @@
 //   replay_tests --capture tests/replays/opening_fight_600.replay
 // Capture mode writes the file, re-parses it, verifies it, and exits
 // nonzero unless the fresh capture verifies clean.
+//
+// Format versions: v2 (current) records lockToggle + aimHold per slot
+// (14 fields); v1 files (12 fields) still parse and verify, with the
+// two v2 inputs reading as false. The v1 fixture
+// tests/replays/opening_fight_600_v1.replay pins v1 reads; the
+// checked-in golden is v2. Regenerating the golden emits v2.
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -93,8 +99,8 @@ static void formatTests() {
  // parsed fields (incl. tricky floats, bit-exact) survive.
  ReplayFile f;
  f.initial = kReplayInitialFreshFight; f.seed = 0x52414D45u; f.presence = 15; f.ticks = 3;
- Inputs a{}; a[0].x = 0.1f; a[0].z = -1.0f; a[0].aimX = 1e-7f; a[0].aimZ = 123456.75f; a[0].connected = true; a[0].fire = true;
- Inputs b{}; b[3].x = -0.0f; b[3].connected = true; b[3].guard = true;
+ Inputs a{}; a[0].x = 0.1f; a[0].z = -1.0f; a[0].aimX = 1e-7f; a[0].aimZ = 123456.75f; a[0].connected = true; a[0].fire = true; a[0].lockToggle = true;
+ Inputs b{}; b[3].x = -0.0f; b[3].connected = true; b[3].guard = true; b[3].aimHold = true;
  Inputs c{}; c[0].connected = true; c[0].charge = true; c[0].x = 3.4028235e38f;
  f.inputs = {a, b, c};
  f.expects = {{2, 111u}, {3, 222u}};
@@ -107,6 +113,9 @@ static void formatTests() {
  require(std::memcmp(&parsed.inputs[1][3].x, &b[3].x, sizeof(float)) == 0, "negative zero round-trips bit-exactly");
  require(parsed.inputs[2][0].x == 3.4028235e38f, "largest finite float round-trips");
  require(parsed.expects.size() == 2 && parsed.expects[1].tick == 3 && parsed.expects[1].hash == 222u, "parsed expects match");
+ require(text.rfind("RAMENREPLAY 2\n", 0) == 0, "the writer emits the current version (v2)");
+ require(parsed.version == kReplayFormatVersion && parsed.version == 2, "parsed version is the current version (2)");
+ require(parsed.inputs[0][0].lockToggle && parsed.inputs[1][3].aimHold, "v2 lock/aim inputs round-trip");
  // CRLF tolerance: the same text with CRLF endings parses identically.
  std::string crlf;
  for (char ch : text) { if (ch == '\n') crlf += "\r\n"; else crlf += ch; }
@@ -119,7 +128,8 @@ static void formatTests() {
   require(!parseReplay(bad, out, err) && !err.empty(), what);
  };
  rejects("", "empty file rejected");
- rejects("RAMENREPLAY 2\ninitial fresh-fight\nseed 1\npresence 1\nticks 1\n", "wrong version rejected");
+ rejects("RAMENREPLAY 3\ninitial fresh-fight\nseed 1\npresence 1\nticks 1\n", "version 3 rejected");
+ rejects("RAMENREPLAY 0\ninitial fresh-fight\nseed 1\npresence 1\nticks 1\n", "version 0 rejected");
  rejects("RAMENREPLAY 1\ninitial fresh-fight\nseed 4294967296\npresence 1\nticks 1\n", "seed over uint32 rejected");
  rejects("RAMENREPLAY 1\ninitial fresh-fight\nseed 1\npresence 4096\nticks 1\n", "presence over 4095 rejected");
  rejects("RAMENREPLAY 1\ninitial fresh-fight\nseed 1\npresence 1\nticks 0\n", "ticks 0 rejected");
@@ -168,6 +178,30 @@ static void formatTests() {
  {
   // Trailing garbage.
   rejects(text + "garbage\n", "trailing garbage rejected");
+ }
+ {
+  // v1: 12 fields per slot, no lock/aim inputs. A v1 file parses,
+  // reads both v2 inputs as false, and re-serializes as v1,
+  // byte-identically (per-version round-trip).
+  ReplayFile v1 = f; v1.version = 1;
+  const std::string v1text = serializeReplay(v1);
+  require(v1text.rfind("RAMENREPLAY 1\n", 0) == 0, "a version-1 file serializes with the v1 magic");
+  ReplayFile parsedV1;
+  require(parseReplay(v1text, parsedV1, error), "v1 replay text parses");
+  require(parsedV1.version == 1, "parsed v1 version is 1");
+  require(serializeReplay(parsedV1) == v1text, "v1 serialize(parse(serialize(f))) is byte-identical");
+  bool anyLock = false;
+  for (const auto& tick : parsedV1.inputs) for (const auto& slot : tick) anyLock = anyLock || slot.lockToggle || slot.aimHold;
+  require(!anyLock, "v1 inputs read lockToggle/aimHold as false");
+  // Version/field-count mismatches are rejected, not misparsed.
+  std::string v2header = v1text;
+  v2header.replace(0, 13, "RAMENREPLAY 2"); // same 12-field tick lines, v2 magic
+  rejects(v2header, "v2 magic with 12-field tick lines rejected");
+  std::string v1extra = v1text;
+  const auto tickPos = v1extra.find("tick 0 ");
+  const auto eol = v1extra.find('\n', tickPos);
+  v1extra.insert(eol, " 0 0"); // 14-field tick line, v1 magic
+  rejects(v1extra, "v1 magic with 14-field tick lines rejected");
  }
 }
 static void hasherTests() {
@@ -244,6 +278,7 @@ static void hasherTests() {
  exclusion("cinematicDef pointer does not move the hash", [](Session& s) { s.cinematicDef = &Session::closeQteDef(); });
  exclusion("map overlay does not move the hash", [](Session& s) { s.map.open = true; });
  exclusion("builder modal does not move the hash", [](Session& s) { s.builder.open = true; });
+ exclusion("lock-on transient state does not move the hash", [](Session& s) { s.arena.players[0].lockedOn = true; s.arena.players[0].lockTimerTicks = 180; s.arena.players[0].lockCooldownTicks = 120; s.arena.players[0].lockOverrideTicks = 30; s.arena.players[0].lockPrevHealth = 50; s.arena.players[0].aiming = true; });
  // Regional boundary: encounter boss INTERNALS are excluded, the
  // accessors + regional arena are hashed.
  {
@@ -264,6 +299,7 @@ static void workedReplayTests() {
  require(okFile, "checked-in replay file is readable (run from the repo root)");
  ReplayFile file; std::string error;
  require(parseReplay(text, file, error), "checked-in replay parses");
+ require(file.version == kReplayFormatVersion && file.version == 2, "checked-in replay is the current format version (v2)");
  require(file.ticks == kWorkedTicks && file.presence == kWorkedPresence && file.initial == kReplayInitialFreshFight, "checked-in replay header matches the scenario");
  require(file.expects.size() == 10 && file.expects.front().tick == 60 && file.expects.back().tick == 600, "checked-in replay has 10 checkpoints, 60..600");
  const ReplayOutcome outcome = verifyReplay(file);
@@ -312,6 +348,63 @@ static void workedReplayTests() {
   reseeded.seed += 1;
   const ReplayOutcome refused = verifyReplay(reseeded);
   require(!refused.ok && !refused.error.empty() && refused.checkpoints.empty(), "seed mismatch refuses the run before stepping");
+ }
+ // v1 read support: the preserved v1 golden still parses, verifies,
+ // and produces the identical checkpoint hashes as the v2 golden
+ // (same scenario; v1 inputs read lock/aim as false).
+ {
+  bool okV1 = false;
+  const std::string v1text = readFile("tests/replays/opening_fight_600_v1.replay", okV1);
+  require(okV1, "preserved v1 replay fixture is readable");
+  ReplayFile v1file; std::string v1error;
+  require(parseReplay(v1text, v1file, v1error), "v1 replay parses");
+  require(v1file.version == 1, "v1 fixture reports version 1");
+  require(serializeReplay(v1file) == v1text, "v1 fixture re-serializes byte-identically");
+  bool anyLock = false;
+  for (const auto& tick : v1file.inputs) for (const auto& slot : tick) anyLock = anyLock || slot.lockToggle || slot.aimHold;
+  require(!anyLock, "v1 fixture inputs read lock/aim as false");
+  const ReplayOutcome v1outcome = verifyReplay(v1file);
+  require(v1outcome.ok, "v1 replay verifies: every checkpoint hash matches");
+  bool sameExpects = v1file.expects.size() == file.expects.size();
+  for (std::size_t i = 0; sameExpects && i < file.expects.size(); ++i) sameExpects = v1file.expects[i].tick == file.expects[i].tick && v1file.expects[i].hash == file.expects[i].hash;
+  require(sameExpects, "v1 and v2 goldens pin the identical checkpoint hashes");
+  bool sameObserved = v1outcome.checkpoints.size() == outcome.checkpoints.size();
+  for (std::size_t i = 0; sameObserved && i < outcome.checkpoints.size(); ++i) sameObserved = v1outcome.checkpoints[i].observed == outcome.checkpoints[i].observed;
+  require(sameObserved, "v1 and v2 replays observe identical hashes");
+ }
+ // v2 with lock inputs: a scenario that presses R3 and holds L2
+ // captures as v2, verifies, and re-simulates identically by hand.
+ // The same scenario with only the lock/aim inputs removed hashes
+ // differently, proving the v2 fields are live inputs, not padding.
+ {
+  std::vector<Inputs> locked = openingFightInputs(120);
+  locked[0][0].lockToggle = true; locked[0][0].connected = true;
+  for (int t = 10; t < 20; ++t) { locked[static_cast<std::size_t>(t)][0].aimHold = true; locked[static_cast<std::size_t>(t)][0].connected = true; }
+  locked[60][0].lockToggle = true; locked[60][0].connected = true;
+  std::vector<Inputs> unlocked = locked;
+  unlocked[0][0].lockToggle = false;
+  for (int t = 10; t < 20; ++t) unlocked[static_cast<std::size_t>(t)][0].aimHold = false;
+  unlocked[60][0].lockToggle = false;
+  const std::string lockedText = captureReplayText(kReplayInitialFreshFight, kWorkedPresence, locked, 60);
+  require(!lockedText.empty(), "lock-input capture produces a replay");
+  ReplayFile lockedFile; std::string lockedError;
+  require(parseReplay(lockedText, lockedFile, lockedError), "lock-input replay parses");
+  require(lockedFile.version == 2, "lock-input replay is v2");
+  require(lockedFile.inputs[0][0].lockToggle && lockedFile.inputs[10][0].aimHold && lockedFile.inputs[60][0].lockToggle, "parsed lock inputs match the scenario");
+  require(serializeReplay(lockedFile) == lockedText, "v2 lock-input replay round-trips byte-identically");
+  const ReplayOutcome lockedOutcome = verifyReplay(lockedFile);
+  require(lockedOutcome.ok, "lock-input replay verifies");
+  auto heap = std::make_unique<Session>();
+  Session& s = *heap;
+  require(setupReplayInitial(s, lockedFile.initial, lockedFile.presence), "lock-input manual setup succeeds");
+  for (const auto& in : lockedFile.inputs) s.step(in, lockedFile.presence);
+  require(replayStateHash(s) == lockedOutcome.checkpoints.back().observed, "manual loop reaches the lock-input driver final hash");
+  const std::string unlockedText = captureReplayText(kReplayInitialFreshFight, kWorkedPresence, unlocked, 60);
+  ReplayFile unlockedFile; std::string unlockedError;
+  require(parseReplay(unlockedText, unlockedFile, unlockedError), "no-lock replay parses");
+  const ReplayOutcome unlockedOutcome = verifyReplay(unlockedFile);
+  require(unlockedOutcome.ok, "no-lock replay verifies");
+  require(unlockedOutcome.checkpoints.back().observed != lockedOutcome.checkpoints.back().observed, "lock inputs move the final hash (v2 fields are live)");
  }
 }
 int main(int argc, char** argv) {

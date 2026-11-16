@@ -10,21 +10,21 @@ no production code includes `replay.h`, no save format changes, no JNI
 change, and the driver is only `Session::step` calls plus reads through
 the existing save writers.
 
-## Replay file format (RAMENREPLAY v1)
+## Replay file format (RAMENREPLAY v2, v1 reads preserved)
 
 LF lines, single-space tokens, classic locale, `max_digits10` floats
 (exact round-trip). The parser tolerates one trailing `\r` per line
 (CRLF input canonicalizes to LF on re-serialize). Layout, in fixed order:
 
 ```text
-RAMENREPLAY 1
+RAMENREPLAY 2
 initial fresh-fight
 seed 1380011333
 presence 15
 ticks 600
-tick 0 <12 slots x 12 fields>
+tick 0 <12 slots x 14 fields>
 ...
-tick 599 <12 slots x 12 fields>
+tick 599 <12 slots x 14 fields>
 expect 60 3231965190
 ...
 expect 600 2708993041
@@ -41,9 +41,10 @@ expect 600 2708993041
   disagrees with the live seed before stepping; replays never re-seed.
 - `presence`: 12-bit player-presence mask, passed to `Session::step`.
 - `ticks`: exactly this many tick lines follow, numbered `0..ticks-1` in
-  order. Each tick line holds 12 slots in order; each slot holds 12
+  order. Each tick line holds 12 slots in order; each slot holds 14
   fields in `Input` order: `x z aimX aimZ fire connected dodge charge
-  cancel interact collect guard` (floats, then `0`/`1` bools). Inputs are
+  cancel interact collect guard lockToggle aimHold` (floats, then
+  `0`/`1` bools). Inputs are
   DENSE: a release tick is behaviorally significant (requireRelease
   semantics), so every tick is recorded even when nothing changes.
   Non-present slots carry default (disconnected) inputs.
@@ -54,6 +55,20 @@ expect 600 2708993041
 The parser is strict: fixed line order, exact tick counts, exact token
 counts, finite floats only (full consumption), `0`/`1` bools only, and no
 trailing content. Errors name the line number and the reason.
+
+## Version history
+
+- v1: 12 fields per slot (no `lockToggle`/`aimHold`). v1 files still
+  parse and verify: the two v2 inputs read as `false`, so a v1 replay
+  re-simulates exactly as it did before v2 existed. A parsed v1 file
+  re-serializes as v1, byte-identically. The preserved v1 golden
+  `tests/replays/opening_fight_600_v1.replay` pins this; its checkpoint
+  hashes are identical to the v2 golden's.
+- v2 (current): 14 fields per slot, appending `lockToggle` (R3 edge)
+  and `aimHold` (L2 held) so re-simulation reproduces lock/aim behavior.
+  The writer always emits v2 for new captures. Versions outside 1..2
+  are rejected, as are version/field-count mismatches (a v2 magic with
+  12-field tick lines, or a v1 magic with 14-field tick lines).
 
 ## State hash
 
@@ -80,7 +95,11 @@ observation counters; regional-encounter boss INTERNALS (only the
 accessors and the regional arena are hashed: a change confined to boss
 internals moves the hash when it changes an observable outcome);
 profiler/wall-clock/thermal state; `StoryQuestRuntime`/`FestivalModal`
-runtime (no saver exists; outcomes persist via `RTQUEST` marks).
+runtime (no saver exists; outcomes persist via `RTQUEST` marks); R3
+lock-on / L2 aim transient state (`lockedOn`, lock timers, cooldown,
+`aiming`): never serialized, never hashed. Their EFFECTS (facing,
+movement, egg trajectories) land in durable records and hash there; the
+v2 input fields are what make re-simulation reproduce them.
 
 ## Determinism scope
 
@@ -118,7 +137,8 @@ is the behavior change's fingerprint.
 ## What P3 (emulator automation) needs from this
 
 - Consume `.replay` files as the input language: P3 records emulator
-  inputs into this format (dense ticks, same 12-field slots) and verifies
+  inputs into this format (dense ticks, same 14-field v2 slots; v1 files
+  are still accepted) and verifies
   them with `verifyReplay`, or captures expected hashes on host and
   compares against emulator runs.
 - Do NOT compare emulator hashes against host hashes unless the emulator

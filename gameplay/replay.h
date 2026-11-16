@@ -44,6 +44,11 @@
 //   boundary for v1. A dedicated per-boss projection is future work.
 // - Profiler/wall-clock/thermal state: never gameplay inputs. The
 //   driver always steps with profiler=nullptr.
+// - R3 lock-on / L2 aim transient state (lockedOn, lock timers,
+//   cooldown, aiming): never serialized, never hashed. Their EFFECTS
+//   (facing, movement, egg trajectories) land in durable records and
+//   hash there; the v2 input fields (lockToggle, aimHold) are what
+//   make re-simulation reproduce them.
 // - StoryQuestRuntime / FestivalModal runtime state: no saver exists;
 //   their outcomes persist via RTQUEST marks/choices and are hashed
 //   there.
@@ -54,15 +59,15 @@
 // runs the suite (MSVC + g++), and a toolchain divergence fails the
 // suite loudly instead of being papered over.
 //
-// FORMAT (RAMENREPLAY v1, LF lines, single-space tokens, classic
+// FORMAT (RAMENREPLAY v2, LF lines, single-space tokens, classic
 // locale, max_digits10 floats; the writer emits canonical form and the
 // parser accepts only this shape):
-//   RAMENREPLAY 1
+//   RAMENREPLAY 2
 //   initial fresh-fight
 //   seed 1380202309
 //   presence 15
 //   ticks 600
-//   tick 0 <12 slots x 12 fields: x z aimX aimZ fire connected dodge charge cancel interact collect guard>
+//   tick 0 <12 slots x 14 fields: x z aimX aimZ fire connected dodge charge cancel interact collect guard lockToggle aimHold>
 //   ... one tick line per tick, tick numbers 0..ticks-1 in order ...
 //   expect 60 1234567890
 //   ... expect lines, ticks strictly increasing in [1, ticks], the
@@ -71,6 +76,14 @@
 // Inputs are DENSE: every tick carries all 12 slots, because release
 // ticks are behaviorally significant (requireRelease semantics).
 // Non-present slots carry default (all-zero) inputs.
+//
+// V1 READ SUPPORT: RAMENREPLAY 1 files (12 fields per slot, no
+// lockToggle/aimHold) still parse and verify: the two v2 inputs read
+// as false, so a v1 replay re-simulates exactly as it did before v2
+// existed. A parsed v1 file re-serializes as v1, byte-identically; a
+// parsed v2 file re-serializes as v2. The writer always emits the
+// current version for new captures. Versions outside 1..2 are
+// rejected.
 //
 // The seed line records the boss LCG seed read from the constructed
 // initial state; the driver VERIFIES it before stepping and refuses to
@@ -93,7 +106,8 @@
 #include "checkpoint.h"
 #include "session.h"
 namespace ramen {
-inline constexpr int kReplayFormatVersion{1};
+inline constexpr int kReplayFormatVersion{2};
+inline constexpr int kReplayMinSupportedVersion{1}; // v1 files still load and verify; their lock/aim inputs read as false
 inline constexpr const char* kReplayMagic{"RAMENREPLAY"};
 inline constexpr const char* kReplayInitialFresh{"fresh"};
 inline constexpr const char* kReplayInitialFreshFight{"fresh-fight"};
@@ -242,6 +256,7 @@ inline std::string serializeReplay(const ReplayFile& f) {
    s << ' ' << replayFormatFloat(i.x) << ' ' << replayFormatFloat(i.z) << ' ' << replayFormatFloat(i.aimX) << ' ' << replayFormatFloat(i.aimZ)
      << ' ' << (i.fire ? 1 : 0) << ' ' << (i.connected ? 1 : 0) << ' ' << (i.dodge ? 1 : 0) << ' ' << (i.charge ? 1 : 0)
      << ' ' << (i.cancel ? 1 : 0) << ' ' << (i.interact ? 1 : 0) << ' ' << (i.collect ? 1 : 0) << ' ' << (i.guard ? 1 : 0);
+   if (f.version >= 2) s << ' ' << (i.lockToggle ? 1 : 0) << ' ' << (i.aimHold ? 1 : 0); // v2 only: v1 files keep 12 fields per slot
   }
   s << '\n';
  }
@@ -265,8 +280,15 @@ inline bool parseReplay(const std::string& text, ReplayFile& out, std::string& e
  }
  const auto fail = [&error](int lineNo, const std::string& why) { error = "replay line " + std::to_string(lineNo) + ": " + why; return false; };
  if (lines.size() < 5) return fail(1, "file too short for a replay header");
- if (lines[0] != std::string(kReplayMagic) + " " + std::to_string(kReplayFormatVersion)) return fail(1, "bad magic/version (want '" + std::string(kReplayMagic) + " " + std::to_string(kReplayFormatVersion) + "')");
+ int fileVersion = 0;
+ {
+  std::istringstream ls(lines[0]); std::string magic, token; unsigned long long v = 0;
+  if (!(ls >> magic >> token) || magic != kReplayMagic || !replayParseUint(token, v) || v < static_cast<unsigned long long>(kReplayMinSupportedVersion) || v > static_cast<unsigned long long>(kReplayFormatVersion) || (ls >> magic))
+   return fail(1, "bad magic/version (want '" + std::string(kReplayMagic) + " " + std::to_string(kReplayMinSupportedVersion) + "' or '" + std::string(kReplayMagic) + " " + std::to_string(kReplayFormatVersion) + "')");
+  fileVersion = static_cast<int>(v);
+ }
  ReplayFile f;
+ f.version = fileVersion;
  {
   std::istringstream ls(lines[1]); std::string key, name;
   if (!(ls >> key >> name) || key != "initial" || name.empty() || (ls >> key)) return fail(2, "bad initial line");
@@ -303,6 +325,10 @@ inline bool parseReplay(const std::string& text, ReplayFile& out, std::string& e
    for (float* dst : floats) { if (!(ls >> token) || !replayParseFloat(token, *dst)) return fail(lineNo, "bad input float"); }
    bool* bools[8] = {&i.fire, &i.connected, &i.dodge, &i.charge, &i.cancel, &i.interact, &i.collect, &i.guard};
    for (bool* dst : bools) { if (!(ls >> token) || !replayParseBool(token, *dst)) return fail(lineNo, "bad input bool (want 0/1)"); }
+   if (f.version >= 2) { // v2 appends lockToggle + aimHold; v1 files leave both false (Input{} default)
+    bool* v2bools[2] = {&i.lockToggle, &i.aimHold};
+    for (bool* dst : v2bools) { if (!(ls >> token) || !replayParseBool(token, *dst)) return fail(lineNo, "bad input bool (want 0/1)"); }
+   }
   }
   if (ls >> token) return fail(lineNo, "extra tokens on a tick line");
   f.inputs.push_back(in);
@@ -384,7 +410,7 @@ struct ReplayOutcome {
 // (16 KB; the C9-2 stack rule).
 inline ReplayOutcome verifyReplay(const ReplayFile& file) {
  ReplayOutcome outcome;
- if (file.version != kReplayFormatVersion) { outcome.error = "unsupported replay version"; return outcome; }
+ if (file.version < kReplayMinSupportedVersion || file.version > kReplayFormatVersion) { outcome.error = "unsupported replay version"; return outcome; }
  if (file.ticks < 1 || static_cast<int>(file.inputs.size()) != file.ticks) { outcome.error = "input count does not match ticks"; return outcome; }
  if (file.expects.empty() || file.expects.back().tick != file.ticks) { outcome.error = "expect list must end at ticks"; return outcome; }
  auto heap = std::make_unique<Session>();

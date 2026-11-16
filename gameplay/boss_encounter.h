@@ -110,7 +110,13 @@ struct RegionalBossEncounter {
   arena.step(inputs);
   std::array<CombatantView,12> views{};
   for(int i=0;i<12;++i) views[static_cast<std::size_t>(i)]={arena.players[static_cast<std::size_t>(i)].x,arena.players[static_cast<std::size_t>(i)].z,arena.players[static_cast<std::size_t>(i)].connected,arena.players[static_cast<std::size_t>(i)].evading,arena.players[static_cast<std::size_t>(i)].health};
+  const BossState stateBeforeBossStep=boss.state;
   boss.step(views);
+  // A phase transition breaks every lock: completion fires inside
+  // boss.step when the transition timer ends (entry is caught at the
+  // syncPhaseToHealth call below). Single-phase bosses never enter
+  // Transition, so this is a no-op for them.
+  if(stateBeforeBossStep==BossState::Transition && boss.state!=BossState::Transition) arena.clearAllLocks();
   // Suction (Vacuum Snap): pull active eggs toward the suction zone.
   // The velocity change takes effect on the next arena tick.
   if(boss.suctionActive()) {
@@ -187,7 +193,11 @@ struct RegionalBossEncounter {
   // thresholds; single-phase bosses ignore the call. Skipped at zero HP:
   // a killing blow defeats the boss outright instead of starting a
   // transition on a dead boss.
-  if(bossHealth>0) boss.syncPhaseToHealth(bossHealth,bossMaxHealth);
+  if(bossHealth>0) {
+   const BossState stateBeforeSync=boss.state;
+   boss.syncPhaseToHealth(bossHealth,bossMaxHealth);
+   if(stateBeforeSync!=BossState::Transition && boss.state==BossState::Transition) arena.clearAllLocks(); // phase transition entered: every lock breaks
+  }
   // Defeat. A kill that lands mid-transition waits for the transition to
   // finish (the Arena rule: the transition ring still fires), so the
   // state guard mirrors the Arena's targetHealth check.

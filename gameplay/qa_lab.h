@@ -13,7 +13,7 @@
 // contract is untouched.
 //
 // Checks:
-//  - qaRunReplayOnceText: parse one RAMENREPLAY v1 text (strict P2
+//  - qaRunReplayOnceText: parse one RAMENREPLAY v1/v2 text (strict P2
 //    parser, 1 MiB cap) and run it once through verifyReplay on a
 //    scratch Session. The Lab calls it twice and compares the two
 //    runs' checkpoint hashes: determinism is run-vs-run agreement,

@@ -30,6 +30,9 @@ struct Input { float x{},z{},aimX{},aimZ{}; bool fire{},connected{}; bool dodge{
 inline constexpr float kAimLineMax=8.f;      // the L2 aim line's longest reach, world units
 inline constexpr float kAimWalkFactor=.5f;   // walk speed while holding L2 in a fight
 inline constexpr float kLockStickOverride=.5f; // a right stick past this aims by hand even while locked
+inline constexpr int kLockOnDurationTicks=180; // an R3 lock lasts 3s at 60Hz, then auto-clears (retune here)
+inline constexpr int kLockRelockCooldownTicks=120; // ticks after ANY lock end before R3 can lock again (retune here)
+inline constexpr int kLockOverrideBreakTicks=30; // consecutive ticks of manual aim past kLockStickOverride that break a lock (retune here)
 struct Player {
  float x{},z{3.5f},facingX{},facingZ{-1},vx{},vz{};
  int health{100},stunTicks{},poisonDoses{},poisonTicks{},inventory{},chargeTicks{},refillTicks{},reviveTicks{},reviveTarget{-1},reviveProtectionTicks{},stunImmuneTicks{},poisonImmuneTicks{};
@@ -39,6 +42,10 @@ struct Player {
  bool guarding{}; // set from Input::guard every tick; halves boss damage, blocks egg throws
  bool lockedOn{}; // R3 lock-on: aim follows the fight target; transient, never saved
  bool aiming{};   // L2 aim-hold this tick (fight only): half walk speed, aim line drawn
+ int lockTimerTicks{}; // ticks left on the lock (kLockOnDurationTicks at lock-on); 0 when unlocked; transient, never saved
+ int lockCooldownTicks{}; // ticks until R3 can lock again after any lock end; transient, never saved
+ int lockOverrideTicks{}; // consecutive ticks of manual aim past kLockStickOverride while locked; transient, never saved
+ int lockPrevHealth{100}; // health on the previous step, for the damage interrupt; transient, never saved
  bool present{},connected{},evading{};
  int lastPickupDelta{}; // Batch B/A8: eggs gained by the latest pickup (the ACTUAL delta after the cap clips it), for the +N reload display
  std::uint64_t lastPickupTick{}; // arena tick of the latest pickup; the display window is 60 ticks (see Arena::freshPickupDelta)
@@ -116,7 +123,16 @@ struct Arena {
  bool fightTargetLive() const { return combat?boss.state!=BossState::Defeated:fightTargetValid; }
  // The regional encounter calls this when its boss is defeated: it stops stepping the arena,
  // so the per-player lock and aim must be cleared here or they would stay drawn.
- void endFightTarget() { fightTargetValid=false; for(auto& p:players) { p.lockedOn=false; p.aiming=false; } }
+ // R3 lock-on fix: ending a lock for ANY cause starts the per-player
+ // re-lock cooldown. breakLock is the single funnel (expiry, damage,
+ // dodge, toggle-off, target gone, downed, phase transition, and
+ // endFightTarget all go through it), so the cooldown is never skipped.
+ // Calling it on an unlocked player is a no-op: no cooldown starts.
+ void breakLock(Player& p) { if(!p.lockedOn) return; p.lockedOn=false; p.lockTimerTicks=0; p.lockOverrideTicks=0; p.lockCooldownTicks=kLockRelockCooldownTicks; }
+ // A boss phase transition breaks every player's lock at once, without
+ // touching the fight target itself (unlike endFightTarget).
+ void clearAllLocks() { for(auto& p:players) breakLock(p); }
+ void endFightTarget() { fightTargetValid=false; for(auto& p:players) { breakLock(p); p.aiming=false; } }
  float fightTargetPosX() const { return combat?boss.x:fightTargetX; }
  float fightTargetPosZ() const { return combat?boss.z:fightTargetZ; }
  float playerHalfWidth() const { return wideArena?kMarketPlayerHalfWidth:7.f; }
@@ -155,9 +171,29 @@ struct Arena {
   }
   for(int i=0;i<12;++i) {
    auto& p=players[i]; const auto& in=inputs[i]; p.connected=p.present&&in.connected&&p.health>0;
-   // R3 lock-on / L2 aim (DualSense build 1): fight-only, cleared when the fight target goes or the player is down.
-   if(!fightTargetLive() || p.health<=0 || !p.present) p.lockedOn=false;
-   else if(p.connected && in.lockToggle) p.lockedOn=!p.lockedOn;
+   // R3 lock-on / L2 aim (DualSense build 1 + lock-on fix): fight-only.
+   // The lock lasts kLockOnDurationTicks, then auto-clears; taking damage,
+   // starting a dodge, or the fight target going away clears it early, and
+   // every end starts a kLockRelockCooldownTicks cooldown before R3 can
+   // lock again. Damage is detected by comparing health against the
+   // previous tick: every damage source funnels through health, including
+   // the encounter's between-step damage, so a lock broken by damage
+   // clears on the first step after the damage lands. L2 suspends lock
+   // facing (see below) but never breaks the lock and never pauses the
+   // timer. The override counter resets on any tick the player cannot
+   // aim (disconnected or stunned), so only continuous manual aim counts.
+   if(p.lockCooldownTicks>0) --p.lockCooldownTicks;
+   if(p.lockedOn) {
+    if(p.health<p.lockPrevHealth) breakLock(p);
+    else if(--p.lockTimerTicks<=0) breakLock(p);
+   }
+   p.lockPrevHealth=p.health;
+   if(!fightTargetLive() || p.health<=0 || !p.present) breakLock(p);
+   else if(p.connected && in.lockToggle) {
+    if(p.lockedOn) breakLock(p);
+    else if(p.lockCooldownTicks<=0) { p.lockedOn=true; p.lockTimerTicks=kLockOnDurationTicks; p.lockOverrideTicks=0; }
+   }
+   if(!p.connected || p.stunTicks>0) p.lockOverrideTicks=0;
    p.aiming=p.connected && in.aimHold && fightTargetLive();
    if(p.stunImmuneTicks>0) --p.stunImmuneTicks;
    p.vx=p.vz=0;
@@ -171,12 +207,22 @@ struct Arena {
    float ax=safe(in.aimX),az=safe(in.aimZ),aimLen=std::sqrt(ax*ax+az*az);
    if(aimLen>.15f) { p.facingX=ax/aimLen; p.facingZ=az/aimLen; }
    else if(len>.15f) { const float n=std::sqrt(x*x+z*z); p.facingX=x/n; p.facingZ=z/n; }
-   if(p.lockedOn && aimLen<=kLockStickOverride) { // locked: face the boss unless the right stick aims by hand
+   // Sustained manual aim breaks the lock: kLockOverrideBreakTicks
+   // consecutive ticks with the right stick past kLockStickOverride. A
+   // flick past it only overrides facing for that tick; the counter
+   // resets the moment the stick centers (or the player disconnects or
+   // is stunned, handled in the early block above).
+   if(p.lockedOn) {
+    if(aimLen>kLockStickOverride) { if(++p.lockOverrideTicks>=kLockOverrideBreakTicks) breakLock(p); }
+    else p.lockOverrideTicks=0;
+   }
+   if(p.lockedOn && !p.aiming && aimLen<=kLockStickOverride) { // locked: face the boss unless L2 holds aim or the right stick aims by hand
     const float tx=fightTargetPosX()-p.x,tz=fightTargetPosZ()-p.z,td=std::sqrt(tx*tx+tz*tz);
     if(td>.05f) { p.facingX=tx/td; p.facingZ=tz/td; }
    }
    p.dodgeCooldown=std::max(0.f,p.dodgeCooldown-kStep);
    if(in.dodge && !in.cancel && p.dodgeTime<=0 && p.dodgeCooldown<=0) {
+    breakLock(p); // a dodge breaks the lock the tick it starts
     const float n=std::sqrt(x*x+z*z);
     p.dodgeX=n>.15f?x/n:p.facingX; p.dodgeZ=n>.15f?z/n:p.facingZ;
     p.dodgeTime=soy[i]==Soy::Midnight?.25f:.18f; p.dodgeCooldown=(soy[i]==Soy::Light?.55f:.65f)*static_cast<float>(build[i].dodgeCooldownPercent)/100.f; p.events|=8;
@@ -276,15 +322,17 @@ struct Arena {
   }
   if(combat) {
    if(targetHealth<=0 && boss.state!=BossState::Transition && boss.state!=BossState::Defeated) {
-    if(boss.phase==1 && finalPhase>=2) { boss.beginTransition(2); targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
-    else if(boss.phase==2 && finalPhase>=3) { boss.beginTransition(3); targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
+    if(boss.phase==1 && finalPhase>=2) { boss.beginTransition(2); clearAllLocks(); targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
+    else if(boss.phase==2 && finalPhase>=3) { boss.beginTransition(3); clearAllLocks(); targetHealth=phaseMaxHealth; for(auto& e:eggs) e.active=false; for(auto& p:players) if(p.present) p.events|=2048; }
     else { if(boss.state!=BossState::Defeated) defeatTick=ticks; if(boss.phase==3) poltriumphDefeated=true; boss.defeat(); for(auto& p:players) { if(boss.phase!=3) { p.poisonDoses=0; p.poisonTicks=0; } } return; }
    }
    boss.enraged=targetHealth<=phaseMaxHealth/4; // final scream / terrible geometry
    std::array<CombatantView,12> views{};
    for(int i=0;i<12;++i) views[i]={players[i].x,players[i].z,players[i].connected,players[i].evading,players[i].health};
    const float previousHeight=boss.height;
+   const BossState stateBeforeBossStep=boss.state;
    { ProfileSpan ai(profiler,ProfileMetric::BossAi); boss.step(views); }
+   if(stateBeforeBossStep==BossState::Transition && boss.state!=BossState::Transition) clearAllLocks(); // phase transition completed inside boss.step: every lock breaks
    // Ground impact is feedback for the party, independent of taking damage.
    const bool groundImpact=boss.ringImpact || (previousHeight>.05f && boss.height<=.05f)
     || (boss.impact && (boss.attack==BossAttack::Dive || boss.attack==BossAttack::Thunderclap || boss.attack==BossAttack::Teleport));
