@@ -14,5 +14,7 @@ final class SafeAreaPolicy {
  }
  /** Width left for the game after the padding, never negative. */
  static int contentWidth(int windowWidth,int[] padding) { return Math.max(0,windowWidth-padding[0]-padding[2]); }
+ /** Extra inset an edge-hugging bar end needs to clear a rounded screen corner, given the padding that side already has. */
+ static int cornerInset(int cornerRadius,int sidePadding) { return Math.max(0,cornerRadius-Math.max(0,sidePadding)); }
  private static int side(int[] insets,int i) { return insets!=null && insets.length>i ? insets[i] : 0; }
 }

@@ -20,6 +20,11 @@ public final class SafeAreaPolicyChecks {
   check(same(SafeAreaPolicy.padding(new int[]{-5,0,0,0},new int[]{0,-3,0,0}),0,0,0,0),"negative insets clamp to zero");
   check(same(SafeAreaPolicy.padding(null,new int[]{161,0,0,0}),161,0,0,0),"missing bar insets fall back to the cutout alone");
   check(SafeAreaPolicy.contentWidth(100,new int[]{80,0,80,0})==0,"content width never goes negative");
+  // Touch bar ends vs the rounded screen corners (Pixel 10 Pro XL corner radius 123px, dumpsys display): a side already padded for the camera needs no more.
+  check(SafeAreaPolicy.cornerInset(123,0)==123,"the right end, unpadded, clears the 123px rounded corner");
+  check(SafeAreaPolicy.cornerInset(123,161)==0,"the left end is already 161px clear of the corner via the camera padding");
+  check(SafeAreaPolicy.cornerInset(123,100)==23,"a partly padded side tops up to the corner radius");
+  check(SafeAreaPolicy.cornerInset(0,0)==0 && SafeAreaPolicy.cornerInset(-4,0)==0,"square or unknown corners need nothing");
   System.out.println("SafeAreaPolicy checks passed ("+checks+" checks)");
  }
 }
