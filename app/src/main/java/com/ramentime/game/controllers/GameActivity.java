@@ -541,7 +541,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hud.pauseAction(this::togglePause);
   hud.menuAction(this::menuTouch);
   FrameLayout layout=new FrameLayout(this); layout.addView(surface); hudScroll=new ScrollView(this); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,windowHeightPx()/2); layout.addView(hudScroll,hudLayout); layout.setOnApplyWindowInsetsListener((v,insets)->{
-   v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+   if(android.os.Build.VERSION.SDK_INT>=30) { // the camera cutout is always avoided, bars shown or hidden (SafeAreaPolicy)
+    android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()),cut=insets.getInsets(WindowInsets.Type.displayCutout());
+    int[] pad=SafeAreaPolicy.padding(new int[]{bars.left,bars.top,bars.right,bars.bottom},new int[]{cut.left,cut.top,cut.right,cut.bottom});
+    v.setPadding(pad[0],pad[1],pad[2],pad[3]);
+   } else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
    return insets;
   });
   LinearLayout actions=new LinearLayout(this);
