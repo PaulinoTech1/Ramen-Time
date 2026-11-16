@@ -105,7 +105,7 @@ struct RegionalBossEncounter {
  void applySoy(const std::array<Soy,12>& soy) { arena.soy=soy; }
  void step(const std::array<Input,12>& inputs) {
   ++ticks;
-  if(defeated) { arena.fightTargetValid=false; return; }
+  if(defeated) { arena.endFightTarget(); return; }
   arena.fightTargetValid=true; arena.fightTargetX=boss.x; arena.fightTargetZ=boss.z; // R3 lock-on aims at this boss
   arena.step(inputs);
   std::array<CombatantView,12> views{};

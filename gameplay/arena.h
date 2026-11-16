@@ -112,7 +112,11 @@ struct Arena {
  // The boss a lock-on aims at: the Golden Chicken in a combat arena, or the
  // regional boss the encounter publishes before each step.
  bool fightTargetValid{}; float fightTargetX{},fightTargetZ{};
- bool fightTargetLive() const { return combat || fightTargetValid; }
+ // A beaten boss is no target (review finding: rings and half-speed aim lingered on the results screen).
+ bool fightTargetLive() const { return combat?boss.state!=BossState::Defeated:fightTargetValid; }
+ // The regional encounter calls this when its boss is defeated: it stops stepping the arena,
+ // so the per-player lock and aim must be cleared here or they would stay drawn.
+ void endFightTarget() { fightTargetValid=false; for(auto& p:players) { p.lockedOn=false; p.aiming=false; } }
  float fightTargetPosX() const { return combat?boss.x:fightTargetX; }
  float fightTargetPosZ() const { return combat?boss.z:fightTargetZ; }
  float playerHalfWidth() const { return wideArena?kMarketPlayerHalfWidth:7.f; }

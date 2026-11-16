@@ -87,6 +87,19 @@ int main() {
   for(int i=0;i<12;i++) { const float dx=0-px[i],dz=-3-pz[i],n=std::sqrt(dx*dx+dz*dz); ok=ok && a.players[i].lockedOn && (n<.05f || (near(a.players[i].facingX,dx/n,1e-3f) && near(a.players[i].facingZ,dz/n,1e-3f))); }
   require(ok,"twelve players lock independently");
  }
+ // Review finding: once the boss is beaten there is nothing to lock onto or aim at.
+ {
+  Arena a=fight(); a.boss.state=BossState::Defeated;
+  auto in=idle(); in[0].lockToggle=true; in[0].aimHold=true; a.step(in);
+  require(!a.fightTargetLive() && !a.players[0].lockedOn && !a.players[0].aiming,"lock and aim do nothing after the boss is defeated");
+ }
+ {
+  Arena a(false); a.setPresence(3u); a.fightTargetValid=true;
+  auto in=idle(); in[0].lockToggle=true; in[1].aimHold=true; a.step(in);
+  require(a.players[0].lockedOn && a.players[1].aiming,"regional lock and aim are live before the defeat");
+  a.endFightTarget();
+  require(!a.fightTargetValid && !a.players[0].lockedOn && !a.players[1].aiming,"a regional defeat clears every lock and aim");
+ }
  {
   bool rising=true; for(int n=1;n<12;n++) rising=rising && lockRingRadius(n)>lockRingRadius(n-1);
   require(rising && lockRingRadius(11)<2.4f,"ring radii are concentric");

@@ -14,6 +14,7 @@ public final class MappingProfileChecks {
   // R3 already bound leaves Lock on unbound
   MappingProfile taken=MappingProfile.parse("MP1;96,97,98,99,100,101,102,103,107,105;0.2;0.0,0.0,0.0,0.0;0,0,0,0;0.0",DEFAULTS);
   check(taken!=null && taken.binding("Map")==107 && taken.binding("Lock on")==0);
+  check(taken.actionFor(0)==null); // review finding: an unbound action (0, KEYCODE_UNKNOWN) never matches a button
   MappingProfile p=new MappingProfile(DEFAULTS);
   for(int i=0;i<MappingProfile.ACTIONS.length;i++) check(p.binding(MappingProfile.ACTIONS[i])==DEFAULTS[i]);
   check(!p.hasOverlap() && !p.repaired);

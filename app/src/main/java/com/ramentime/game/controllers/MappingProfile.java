@@ -31,7 +31,7 @@ public final class MappingProfile {
  public static int indexOf(String action) { for(int i=0;i<ACTIONS.length;i++) if(ACTIONS[i].equals(action)) return i; return -1; }
  public int binding(String action) { int i=indexOf(action); if(i<0) throw new IllegalArgumentException("unknown action: "+action); return bindings[i]; }
  public int bindingAt(int index) { return bindings[index]; }
- public String actionFor(int keyCode) { for(int i=0;i<ACTIONS.length;i++) if(bindings[i]==keyCode) return ACTIONS[i]; return null; }
+ public String actionFor(int keyCode) { if(keyCode==0) return null; for(int i=0;i<ACTIONS.length;i++) if(bindings[i]==keyCode) return ACTIONS[i]; return null; } // 0 = unbound, never a button
  public boolean hasOverlap() { for(int i=0;i<bindings.length;i++) for(int j=i+1;j<bindings.length;j++) if(bindings[i]==bindings[j]) return true; return false; }
  /** Bind an action. Rejects a keycode already bound to a DIFFERENT action
   * (keeps the old binding); binding the same key to the same action is a
@@ -52,7 +52,13 @@ public final class MappingProfile {
  public boolean repair() {
   boolean changed=false;
   Set<Integer> seen=new HashSet<>();
-  for(int i=0;i<bindings.length;i++) { if(!seen.add(bindings[i])) { bindings[i]=defaults[i]; changed=true; } }
+  // A later duplicate takes its default when that key is free, else goes unbound (0): resetting to a
+  // taken default would leave the overlap in place (review finding: legacy R3 binding vs Lock on).
+  for(int i=0;i<bindings.length;i++) {
+   if(bindings[i]==0 || seen.add(bindings[i])) continue;
+   boolean defaultTaken=false; for(int j=0;j<bindings.length;j++) if(j!=i && bindings[j]==defaults[i]) defaultTaken=true;
+   bindings[i]=defaultTaken?0:defaults[i]; if(bindings[i]!=0) seen.add(bindings[i]); changed=true;
+  }
   if(!Float.isFinite(deadZone) || deadZone<0 || deadZone>.9f) { deadZone=.2f; changed=true; }
   for(int i=0;i<neutral.length;i++) if(!Float.isFinite(neutral[i]) || neutral[i]<-1 || neutral[i]>1) { neutral[i]=0; changed=true; }
   if(!Float.isFinite(triggerDeadZone) || triggerDeadZone<0 || triggerDeadZone>.5f) { triggerDeadZone=0; changed=true; }

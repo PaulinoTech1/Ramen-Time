@@ -764,9 +764,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return controllers.axes.getOrDefault(id,Collections.emptyMap()).getOrDefault(MotionEvent.AXIS_LTRIGGER,0f)>=.5f;
  }
  // A live boss fight (opening Golden Chicken, rematch, or regional): L2 aims here instead of exploring.
- private boolean inFight() {
-  return !inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune || regionalActive();
- }
+ // Uses the GL thread's cached Session::bossFightActive (a live opening/rematch fight or any regional
+ // fight): the post-fight results screen is NOT a fight, so L2 explores there as its HUD says (review finding).
+ private boolean inFight() { return fightActiveCached; }
  private float triggerValue(int p) {
   int id=controllers.assignments.devices[p]; InputDevice d=id>=0?InputDevice.getDevice(id):null;
   if(d==null) return 0;
@@ -1176,7 +1176,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     else if(focused) synchronized(inputLock) {
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Soy sauce")) { openSoyRequested=true; hudDirty=true; }
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Explore") && !inFight()) { exploreRequested=true; hudDirty=true; } // in a fight L2 aims instead
-     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Lock on")) pending[p*STRIDE+11]=1; // R3 lock-on toggle, one-shot
+     if(e.getKeyCode()!=0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Lock on")) pending[p*STRIDE+11]=1; // R3 lock-on toggle, one-shot; an unbound Lock on (0) never matches
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Collect")) collectPending|=1<<p;
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Throw")) pending[p*STRIDE+4]=1;
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(inSoy) pending[p*STRIDE+6]=1; else if(inCounter) { if(counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[p*STRIDE+6]=1; hudDirty=true; } else pending[p*STRIDE+6]=1; }

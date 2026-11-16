@@ -49,6 +49,11 @@ public final class ProfileStoreChecks {
   t.setDeviceProfile("custom-id",custom);
   check(t.resolve("custom-id").binding("Pause")==250);
   check(t.entriesToSave().containsKey("v2.profile.custom-id"));
+  // Review finding: legacy per-action prefs already using R3 (107) must not leave R3 bound twice.
+  ProfileStore r3=new ProfileStore(DEFAULTS);
+  Map<String,Object> legacyR3=new HashMap<>(); legacyR3.put("Map",107);
+  r3.loadFrom(legacyR3);
+  check(r3.global().binding("Map")==107 && r3.global().binding("Lock on")==0 && !r3.global().hasOverlap());
   System.out.println(checks+" profile store checks passed");
  }
 }
