@@ -438,6 +438,115 @@ static void churnTests() {
  }
 }
 
+// --- Video-prefix D3 variants: a disconnect during the video, during
+// the following QTE, and a reconnect-held button at QTE seeding ---
+static void videoPrefixTests() {
+ {
+  // Disconnect DURING the video taints nothing: the QTE begins fresh
+  // (everDisconnected/everFailed all clear at handoff), and both
+  // players can still succeed the Phoenix prompts.
+  Session s; s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),3); stageRing(s,3);
+  s.arena.targetHealth=0; s.step(idle(),3);
+  require(s.videoPending==1,"video D3: the video pends before the disconnect");
+  auto disc=idle(); disc[0].connected=false; disc[0].dodge=true; // held through the disconnect
+  for(int t=0;t<20;t++) s.step(disc,3);
+  require(s.videoPending==1,"video D3: the video waits out the disconnect");
+  auto held=idle(); held[0].dodge=true; // reconnect with the same button still held
+  s.step(held,3);
+  require(s.videoPending==1,"video D3: reconnect-held during the video never skips");
+  require(s.reportVideoEnded(1,0),"video D3: the video completes after the disconnect");
+  bool clean=true;
+  for(int i=0;i<12;i++) clean=clean && !s.cinematic.everDisconnected[static_cast<std::size_t>(i)] && !s.cinematic.everFailed[static_cast<std::size_t>(i)] && !s.cinematic.everFairFailed[static_cast<std::size_t>(i)];
+  require(clean,"video D3: a video-phase disconnect leaves the fresh QTE untainted");
+  awaitPrompt(s,3);
+  auto dodge=idle(); dodge[0].dodge=true; dodge[1].dodge=true; s.step(dodge,3);
+  require(s.cinematic.results[0].success && s.cinematic.results[1].success,"video D3: both players succeed the Dodge prompt after the video-phase disconnect");
+  awaitPrompt(s,3);
+  auto confirm=idle(); confirm[0].interact=true; confirm[1].interact=true; s.step(confirm,3);
+  awaitFinish(s,3);
+  require(s.arena.boss.ringDodgeMask==3u,"video D3: both players dodge the ring after the video-phase disconnect");
+ }
+ {
+  // Disconnect during the FOLLOWING QTE (video prefix + the D3 Phoenix
+  // pattern): the tainted prompt-1 failure keeps the ring dodge.
+  Session s; s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),3); stageRing(s,3);
+  s.arena.targetHealth=0; s.step(idle(),3);
+  require(s.reportVideoEnded(1,0),"video D3 Phoenix: completion hands off");
+  awaitPrompt(s,3);
+  auto disc=idle(); disc[0].connected=false;
+  for(int t=0;t<20;t++) s.step(disc,3);
+  auto dodge=idle(); dodge[0].connected=false; dodge[1].dodge=true; s.step(dodge,3);
+  int qt=0; for(;qt<300 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),3);
+  require(s.cinematic.state==QteState::ResultAnimation,"video D3 Phoenix: the Dodge prompt resolves on its deadline");
+  require(!s.cinematic.results[0].success && s.cinematic.results[1].success,"video D3 Phoenix: the disconnected player fails prompt 1, the survivor succeeds it");
+  require(s.cinematic.everDisconnected[0],"video D3 Phoenix: prompt 1 records the disconnect");
+  awaitPrompt(s,3);
+  require(s.cinematic.current==1,"video D3 Phoenix: the survivor carries the sequence to prompt 2");
+  require(s.cinematic.everFailed[0] && !s.cinematic.everFairFailed[0],"video D3 Phoenix: a tainted failure is recorded in everFailed but not in everFairFailed");
+  auto confirm=idle(); confirm[1].interact=true; s.step(confirm,3);
+  awaitFinish(s,3);
+  require(s.arena.boss.ringDodgeMask==3u,"video D3 Phoenix: a tainted prompt-1 failure keeps the ring dodge");
+  qt=0; for(;qt<500 && !(s.arena.boss.phase==2 && s.arena.boss.state==BossState::Approach);qt++) s.step(idle(),3);
+  require(s.arena.boss.phase==2 && s.arena.boss.state==BossState::Approach,"video D3 Phoenix: the transition completes");
+  require(s.arena.players[0].health==100 && s.arena.players[1].health==100,"video D3 Phoenix: neither player takes ring damage after a tainted failure");
+ }
+ {
+  // Reconnect-held AT SEEDING: P0 disconnects holding dodge through
+  // the QTE prelude, so the seeding tick seeds the button held; on
+  // reconnect the held button resolves nothing, and only a fresh
+  // press after release succeeds.
+  Session s; s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),1); stageRing(s,1);
+  s.arena.targetHealth=0; s.step(idle(),1);
+  require(s.reportVideoEnded(1,0),"video D3 seeding: completion hands off");
+  int qt=0; for(;qt<100 && s.cinematic.state!=QteState::CameraTransition;qt++) s.step(idle(),1);
+  require(s.cinematic.state==QteState::CameraTransition,"video D3 seeding: the prelude reaches CameraTransition");
+  auto grip=idle(); grip[0].connected=false; grip[0].dodge=true;
+  qt=0; for(;qt<100 && s.cinematic.state!=QteState::AwaitingInput;qt++) s.step(grip,1);
+  require(s.cinematic.state==QteState::AwaitingInput,"video D3 seeding: the prompt opens under the disconnect");
+  require(s.cinematic.prev[0].dodge,"video D3 seeding: the seeding tick seeds the held button held");
+  require(s.cinematic.promptTargets[0],"video D3 seeding: the disconnected living player stays a prompt target");
+  auto held=idle(); held[0].dodge=true;
+  s.step(held,1);
+  require(!s.cinematic.results[0].responded,"video D3 seeding: reconnect-held resolves nothing");
+  s.step(idle(),1);
+  require(!s.cinematic.results[0].responded,"video D3 seeding: a release resolves nothing");
+  auto edge=idle(); edge[0].dodge=true; s.step(edge,1);
+  require(s.cinematic.results[0].responded && s.cinematic.results[0].success,"video D3 seeding: a fresh press after release succeeds");
+  awaitFinish(s,1);
+  require(s.cinematicDef==nullptr,"video D3 seeding: the sequence finishes and is consumed");
+ }
+ {
+  // Poltriumph mash, video prefix + D3: a disconnect-tainted mash
+  // failure keeps the dodge while connected non-mashers lose it.
+  Session s; s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),7);
+  s.arena.boss.enterPhoenix();
+  for(int i=0;i<3;i++) s.arena.players[i].health=100;
+  s.arena.players[0].x=0; s.arena.players[0].z=-2;
+  s.arena.players[1].x=1; s.arena.players[1].z=0;
+  s.arena.players[2].x=-1; s.arena.players[2].z=0;
+  s.arena.targetHealth=0; s.step(idle(),7);
+  require(s.videoPending==2,"video D3 mash: the video pends at the P2 to P3 trigger");
+  require(s.reportVideoEnded(2,0),"video D3 mash: completion hands off");
+  require(s.phaseCinematicTarget==-1,"video D3 mash: the mash names no ricochet target");
+  awaitPrompt(s,7);
+  require(s.cinematic.prompts[0].action==QteAction::Mash,"video D3 mash: the ending QTE is the group mash");
+  auto disc=idle(); disc[0].connected=false;
+  for(int t=0;t<20;t++) s.step(disc,7);
+  int qt=0; for(;qt<300 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),7);
+  require(s.cinematic.state==QteState::ResultAnimation,"video D3 mash: the mash prompt resolves on its deadline");
+  require(s.cinematic.everDisconnected[0],"video D3 mash: the prompt records the disconnect");
+  qt=0; for(;qt<300 && s.cinematic.state!=QteState::ReturnToGameplay;qt++) s.step(idle(),7);
+  require(s.cinematic.state==QteState::ReturnToGameplay,"video D3 mash: the sequence reaches ReturnToGameplay before the outcome consumes it");
+  require(s.cinematic.everFairFailed[1] && s.cinematic.everFairFailed[2],"video D3 mash: the connected players who never mash fail fairly");
+  require(!s.cinematic.everFairFailed[0],"video D3 mash: the disconnect-tainted failure is not a fair failure");
+  awaitFinish(s,7);
+  require(s.arena.boss.ringDodgeMask==1u,"video D3 mash: a tainted mash failure keeps the ring dodge");
+  qt=0; for(;qt<500 && !(s.arena.boss.phase==3 && s.arena.boss.state==BossState::Approach);qt++) s.step(idle(),7);
+  require(s.arena.players[0].health==100,"video D3 mash: the disconnected player takes no ring damage after a tainted failure");
+  require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"video D3 mash: the fair failures take the ring damage");
+ }
+}
+
 int main() {
  poisonArenaTests();
  poisonSessionTests();
@@ -448,6 +557,7 @@ int main() {
  regionalIntroTests();
  mashTests();
  churnTests();
+ videoPrefixTests();
  std::cout<<"disconnect_fairness: "<<checks<<" checks passed\n";
  return 0;
 }

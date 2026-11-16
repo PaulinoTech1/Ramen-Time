@@ -324,6 +324,26 @@ static void workedReplayTests() {
   for (const auto& in : file.inputs) s.step(in, file.presence);
   require(replayStateHash(s) == outcome.checkpoints.back().observed, "manual loop reaches the driver final hash");
  }
+ // Video cutscenes: the driver never arms video, so the golden needs
+ // no regeneration. A fresh Session and a setupReplayInitial Session
+ // both default unarmed with nothing pending, and an ARMED manual run
+ // over the golden inputs reaches the identical final hash with the
+ // video phase never entered (the golden run never reaches a phase
+ // transition, so arming is inert for it).
+ {
+  auto fresh = std::make_unique<Session>();
+  require(!fresh->videoArmed && fresh->videoPending == 0, "a fresh Session defaults unarmed with no pending video");
+  auto setup = std::make_unique<Session>();
+  require(setupReplayInitial(*setup, file.initial, file.presence), "replay setup succeeds for the video-default probe");
+  require(!setup->videoArmed && setup->videoPending == 0, "a setupReplayInitial Session defaults unarmed with no pending video");
+  auto armed = std::make_unique<Session>();
+  require(setupReplayInitial(*armed, file.initial, file.presence), "replay setup succeeds for the armed run");
+  armed->videoArmed = true;
+  for (const auto& in : file.inputs) armed->step(in, file.presence);
+  require(armed->videoPending == 0, "the armed golden run never enters the video phase");
+  require(armed->videoArmed, "arming survives the golden run untouched");
+  require(replayStateHash(*armed) == outcome.checkpoints.back().observed, "an armed run over the golden inputs reaches the identical final hash");
+ }
  // Comparison direction: a wrong expected hash fails at that tick.
  {
   ReplayFile wrong = file;

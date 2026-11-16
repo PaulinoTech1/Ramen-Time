@@ -223,6 +223,142 @@ int main() {
    }
   }
  }
+ // --- Video prefix: Phoenix success, same outcome code as the beat path ---
+ {
+  Session s; s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),1); stageRing(s,1);
+  s.arena.targetHealth=0; s.step(idle(),1);
+  require(s.videoPending==1,"video Phoenix: the video pends at the P1 to P2 trigger");
+  require(s.reportVideoEnded(1,0),"video Phoenix: completion hands off to the QTE");
+  require(s.cinematicDef==cinematicDefById("phoenix_awakening"),"video Phoenix: the def pointer is the registry Phoenix def");
+  require(s.cinematic.state==QteState::CinematicStart && s.cinematic.stateTicks==0,"video Phoenix: the QTE opens fresh");
+  require(s.cinematic.promptCount==2 && s.cinematic.prompts[0].action==QteAction::Dodge && s.cinematic.prompts[0].windowTicks==94 && s.cinematic.prompts[1].action==QteAction::Confirm && s.cinematic.prompts[1].windowTicks==74,"video Phoenix: the registry prompts run verbatim");
+  require(s.cinematic.stopOnMiss && s.cinematic.rescuePlayer==-1 && !s.cinematic.rescueAttempted,"video Phoenix: stopOnMiss set, rescue cleared");
+  require(s.phaseCinematicTarget==-1,"video Phoenix: no runtime target");
+  awaitPrompt(s,1);
+  press(s,1,"dodge");
+  require(s.cinematic.results[0].success,"video Phoenix: the Dodge press succeeds");
+  awaitPrompt(s,1);
+  press(s,1,"confirm");
+  require(s.cinematic.results[0].success,"video Phoenix: the Confirm press succeeds");
+  awaitFinish(s,1);
+  require(s.arena.boss.ringDodgeMask==1u,"video Phoenix: success exempts the player from the ring");
+  awaitPhaseApproach(s,1,2);
+  require(s.arena.players[0].health==100,"video Phoenix: success takes no ring damage");
+  require(s.camera.shakeTicks>0,"video Phoenix: the transition ring shakes the camera");
+  s.step(idle(),1);
+  require(s.arena.boss.ringDodgeMask==0u,"video Phoenix: the ring-dodge mask is spent after the ring fires");
+ }
+ // --- Video prefix: Phoenix mask computation (one dodger, two failures) ---
+ {
+  Session s; s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),7); stageRing(s,7);
+  s.arena.targetHealth=0; s.step(idle(),1);
+  require(s.reportVideoEnded(1,0),"video Phoenix mask: completion hands off");
+  awaitPrompt(s,7);
+  auto oneDodger=idle();oneDodger[0].dodge=true;s.step(oneDodger,7);
+  int qt=0; for(;qt<200 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),7);
+  require(s.cinematic.state==QteState::ResultAnimation,"video Phoenix mask: the Dodge prompt resolves on its deadline");
+  require(s.cinematic.results[0].success && !s.cinematic.results[1].success && !s.cinematic.results[2].success,"video Phoenix mask: only the dodger succeeds");
+  awaitPrompt(s,7);
+  require(s.cinematic.everFailed[1] && s.cinematic.everFailed[2],"video Phoenix mask: failed players exhausted their attempt before the next prompt");
+  auto survivor=idle();survivor[0].interact=true;s.step(survivor,7);
+  awaitFinish(s,7);
+  require(s.arena.boss.ringDodgeMask==1u,"video Phoenix mask: only the successful player is exempt");
+  awaitPhaseApproach(s,7,2);
+  require(s.arena.players[0].health==100,"video Phoenix mask: the successful player takes no ring damage");
+  require(s.arena.players[1].health==51 && s.arena.players[2].health==51,"video Phoenix mask: each failing player takes 49 ring damage");
+ }
+ // --- Video prefix: Phoenix stopOnMiss (missed first prompt ends the sequence) ---
+ {
+  Session s; s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),1); stageRing(s,1);
+  s.arena.targetHealth=0; s.step(idle(),1);
+  require(s.reportVideoEnded(1,0),"video Phoenix stopOnMiss: completion hands off");
+  awaitPrompt(s,1);
+  int qt=0; for(;qt<200 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),1);
+  require(s.cinematic.state==QteState::ResultAnimation,"video Phoenix stopOnMiss: the Dodge prompt resolves on its deadline");
+  require(s.cinematic.current==0 && s.cinematic.stopOnMiss,"video Phoenix stopOnMiss: a missed first prompt cannot be retried");
+  awaitFinish(s,1);
+  require(s.arena.boss.ringDodgeMask==0u,"video Phoenix stopOnMiss: a missed prompt exempts nobody");
+  awaitPhaseApproach(s,1,2);
+  require(s.arena.players[0].health==70,"video Phoenix stopOnMiss: the missed prompt takes the ring damage");
+ }
+ // --- Video prefix: Poltriumph mash; the registry prompts are NOT started ---
+ {
+  Session s; s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),7);
+  s.arena.boss.enterPhoenix();
+  for(int i=0;i<3;i++) { s.arena.players[i].health=100; }
+  s.arena.players[0].x=0; s.arena.players[0].z=-2;
+  s.arena.players[1].x=1; s.arena.players[1].z=0;
+  s.arena.players[2].x=-1; s.arena.players[2].z=0;
+  s.arena.targetHealth=0; s.step(idle(),7);
+  require(s.videoPending==2,"video mash: the video pends at the P2 to P3 trigger");
+  require(s.reportVideoEnded(2,0),"video mash: completion hands off");
+  require(s.cinematicDef==cinematicDefById("poltriumph"),"video mash: the def pointer stays poltriumph");
+  require(s.phaseCinematicTarget==-1,"video mash: the mash names no ricochet target");
+  require(s.cinematicDef->promptCount==2 && s.cinematicDef->prompts[0].action==QteAction::Dodge,"video mash: the registry poltriumph def still carries its Dodge+Confirm data");
+  require(s.cinematic.promptCount==1 && s.cinematic.prompts[0].action==QteAction::Mash,"video mash: the registry poltriumph prompts are not started; the mash runs instead");
+  require(s.cinematic.prompts[0].targetPlayer==-1 && s.cinematic.prompts[0].mashThreshold==12 && s.cinematic.prompts[0].windowTicks==150,"video mash: the mash is a group prompt with 12 presses in 150 ticks");
+  require(s.cinematic.stopOnMiss && s.cinematic.rescuePlayer==-1 && !s.cinematic.rescueAttempted && !s.cinematic.rescueSucceeded,"video mash: stopOnMiss set, rescue cleared");
+  awaitPrompt(s,7);
+  for(int k=0;k<12;k++) { auto in=idle(); for(int i=0;i<3;i++) in[static_cast<std::size_t>(i)].dodge=true; s.step(in,7); s.step(idle(),7); }
+  awaitFinish(s,7);
+  require(s.arena.boss.ringDodgeMask==7u,"video mash: success exempts every masher");
+  awaitPhaseApproach(s,7,3);
+  require(s.arena.players[0].health==100 && s.arena.players[1].health==100 && s.arena.players[2].health==100,"video mash: success takes no ring damage");
+ }
+ // --- Video prefix: an unanswered mash lands the ring; no rescue opens ---
+ {
+  Session s; s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),7);
+  s.arena.boss.enterPhoenix();
+  for(int i=0;i<3;i++) { s.arena.players[i].health=100; }
+  s.arena.players[0].x=0; s.arena.players[0].z=-2;
+  s.arena.players[1].x=1; s.arena.players[1].z=0;
+  s.arena.players[2].x=-1; s.arena.players[2].z=0;
+  s.arena.targetHealth=0; s.step(idle(),7);
+  require(s.reportVideoEnded(2,0),"video mash failure: completion hands off");
+  awaitPrompt(s,7);
+  int qt=0; for(;qt<200 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(idle(),7);
+  require(s.cinematic.state==QteState::ResultAnimation,"video mash failure: the mash resolves on its deadline");
+  require(s.cinematic.stopOnMiss && !s.cinematic.rescueAttempted,"video mash failure: the failed mash opens no rescue prompt");
+  awaitFinish(s,7);
+  require(!s.cinematic.rescueSucceeded && s.arena.boss.ringDodgeMask==0u,"video mash failure: a failed mash is not exempt and no rescue succeeded");
+  awaitPhaseApproach(s,7,3);
+  require(s.arena.players[0].health==51 && s.arena.players[1].health==51 && s.arena.players[2].health==51,"video mash failure: the failed mash takes the ring damage");
+ }
+ // --- Video prefix: solo mash, eleven presses fail ---
+ {
+  Session s; s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),1);
+  s.arena.boss.enterPhoenix();
+  s.arena.players[0].health=100; s.arena.players[0].x=0; s.arena.players[0].z=-2;
+  s.arena.targetHealth=0; s.step(idle(),1);
+  require(s.reportVideoEnded(2,0),"video solo mash: completion hands off");
+  awaitPrompt(s,1);
+  for(int k=0;k<11;k++) { auto in=idle(); in[0].dodge=true; s.step(in,1); s.step(idle(),1); }
+  require(s.cinematic.mashCount(0)==11 && !s.cinematic.results[0].responded,"video solo mash: eleven presses do not resolve the mash");
+  awaitFinish(s,1);
+  require(!s.cinematic.rescueSucceeded && s.arena.boss.ringDodgeMask==0u,"video solo mash: a failed mash is not exempt");
+  awaitPhaseApproach(s,1,3);
+  require(s.arena.players[0].health==70,"video solo mash: a failed solo mash takes the ring damage");
+ }
+ // --- Video prefix: disconnect timeout during the mash is non-lethal (D3) ---
+ {
+  Session s; s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),1);
+  s.arena.boss.enterPhoenix();
+  s.arena.players[0].health=100; s.arena.players[0].x=0; s.arena.players[0].z=-2;
+  s.arena.targetHealth=0; s.step(idle(),1);
+  require(s.reportVideoEnded(2,0),"video disconnect-timeout: completion hands off");
+  awaitPrompt(s,1);
+  require(s.cinematic.prompts[0].action==QteAction::Mash,"video disconnect-timeout: the prompt is the mash");
+  auto disc=idle(); disc[0].connected=false;
+  int qt=0; for(;qt<800 && s.cinematic.state==QteState::AwaitingInput;qt++) s.step(disc,1);
+  require(s.cinematic.state==QteState::ResultAnimation,"video disconnect-timeout: the suspended prompt times out");
+  require(s.cinematic.disconnectTimeout && s.cinematic.everDisconnected[0],"video disconnect-timeout: the timeout is recorded with the disconnect");
+  require(s.cinematic.suspendTicks>kQteDisconnectTimeoutTicks,"video disconnect-timeout: the suspend clock passed 600 ticks");
+  require(!s.cinematic.rescueAttempted,"video disconnect-timeout: the timeout opens no rescue");
+  awaitFinish(s,1);
+  require(s.arena.boss.ringDodgeMask==1u,"video disconnect-timeout: the timeout failure keeps the ring dodge");
+  awaitPhaseApproach(s,1,3);
+  require(s.arena.players[0].health==100,"video disconnect-timeout: the timeout failure takes no ring damage");
+ }
  std::cout<<"phase-cinematic: ALL GREEN ("<<checks<<" checks)\n";
  return 0;
 }

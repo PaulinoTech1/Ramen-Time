@@ -86,10 +86,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private HorizontalScrollView actionScroll;
  private volatile boolean walkingScene;
  private final Object inputLock=new Object();
-  // JNI frame contract (expansion Phase D): 12 players x 11 input floats
- // (stride 11, field order unchanged) and 12 x 10 snapshot floats + 19
+  // JNI frame contract (expansion Phase D): 12 players x 13 input floats
+ // (stride 13, field order unchanged) and 12 x 10 snapshot floats + 19
  // globals (globals base 120). These sizes MUST match
- // gameplay/jni_contract.h (kFrameInputSize=132, kFrameSnapshotSize=139);
+ // gameplay/jni_contract.h (kFrameInputSize=156, kFrameSnapshotSize=139);
  // the native guard returns silently on mismatch. Phase E routes all
  // 12 slots; publish() fills every assigned slot.
  // STRIDE 13 since DualSense build 1 (index 11 lockToggle one-shot, 12 aimHold held); kFrameInputSize=156.
@@ -252,6 +252,21 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private MusicController music;
  private CuePlayer cues;
  private VoiceSpeaker voice;
+ // Pre-rendered video cutscenes (opening fight only): a TextureView +
+ // MediaPlayer overlay owned by the Activity/main thread, following
+ // the MusicController ownership pattern. Native owns the phase state
+ // machine (videoPending); Java owns the player and the view. videoActive
+ // is the GL-thread poll state (a request is live) and drives music
+ // silence + cue suppression; the remaining fields are main-thread only
+ // except videoPlayingId, which onResume reads to restart after
+ // backgrounding.
+ private android.view.TextureView videoView;
+ private android.media.MediaPlayer videoPlayer;
+ private android.view.Surface videoSurface;
+ private volatile boolean videoActive;
+ private volatile int videoPlayingId;
+ private int videoStartedId;
+ private boolean videoReported,videoPrepared,videoStartPending,videoPausedForMenu,videoArmedComputed;
  private long lastVoiceSequence=-1,lastVoiceStop=-1;
  private int voicePollFrames;
  private String lastPauseSpoken=null; // pause-menu speech dedup: the last pause speakable spoken; cleared on every resume via updateRendering
@@ -337,8 +352,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile boolean genoSceneShown;
  private native int fightMaxHealth();
  private native int pickupDelta(int player); // Batch B/A8: the latest pickup's actual delta while fresh, else 0
- private native boolean domainActive(); // Stage B: Limitless Ajitama is live on the snapshot arena (pickups suppressed, throws limitless); additive JNI, the 132/139 frame contract is untouched.
- private native int eggCap(); // Stage B: the snapshot arena's egg cap (24 combat, 8 regional); additive JNI, the 132/139 frame contract is untouched.
+ private native boolean domainActive(); // Stage B: Limitless Ajitama is live on the snapshot arena (pickups suppressed, throws limitless); additive JNI, the 156/139 frame contract is untouched.
+ private native int eggCap(); // Stage B: the snapshot arena's egg cap (24 combat, 8 regional); additive JNI, the 156/139 frame contract is untouched.
+ private native int videoRequest(); // Video cutscene: the pending video id (0 none, 1 Depths of Darkness, 2 Void); additive JNI, the 156/139 frame contract is untouched. Polled on the GL thread after frame().
+ private native void videoEnded(int videoId,int reason); // Video cutscene: completion (0) / error (1); GL thread via queueEvent only; additive JNI, the 156/139 frame contract is untouched.
+ private native void setVideoArmed(boolean armed); // Video cutscene: arm the video phase; direct on the GL thread (surface creation) or via queueEvent (resume); additive JNI, the 156/139 frame contract is untouched.
  private native int knownPauseFeatures();
  private native String characterText();
  private native String questJournalText();
@@ -542,6 +560,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(enabled!=null && enabled.length==Assignments.LIMIT) System.arraycopy(enabled,0,controllers.feedback.enabled,0,Assignments.LIMIT);
    if(intensity!=null && intensity.length==Assignments.LIMIT) System.arraycopy(intensity,0,controllers.feedback.intensity,0,Assignments.LIMIT);
   }
+  videoArmedComputed=videoAssetsAvailable(); // both res/raw/ videos openable: arm the video phase (re-asserted on surface creation + resume)
   surface=new GLSurfaceView(this); surface.setEGLContextClientVersion(3); surface.setRenderer(this); surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
   loadDisplaySettings(); initTelemetry();
   hud=new GameHudView(this);
@@ -638,6 +657,19 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(up)v.performClick();return true;
   });
   Button antidote=new Button(this);antidote.setText("Use Antidote");antidote.setFocusable(false);antidote.setAllCaps(false);antidote.setTextSize(12);antidote.setText(HudText.title("Use Antidote"));antidote.setTextColor(0xfffff5df);antidote.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff30343e));antidote.setOnClickListener(v->{if(!paused)surface.queueEvent(()->{useAntidote(MenuControls.actor(controllers.assignments.devices));hudDirty=true;});});actions.addView(antidote);
+  // Video cutscene view: added LAST so it sits above the HUD, the
+  // action bar, and the QTE cue; MATCH_PARENT, GONE when idle. Touches
+  // are consumed silently (no tap-to-skip: skip is controller edges +
+  // on-screen action buttons through the single native scan path).
+  videoView=new android.view.TextureView(this); videoView.setVisibility(View.GONE); videoView.setFocusable(false);
+  videoView.setOnTouchListener((v,e)->true);
+  videoView.setSurfaceTextureListener(new android.view.TextureView.SurfaceTextureListener() {
+   public void onSurfaceTextureAvailable(android.graphics.SurfaceTexture texture,int width,int height) { if(videoStartedId!=0 && videoPlayer==null && videoStartPending) videoStartPlayer(videoStartedId); }
+   public void onSurfaceTextureSizeChanged(android.graphics.SurfaceTexture texture,int width,int height) {}
+   public boolean onSurfaceTextureDestroyed(android.graphics.SurfaceTexture texture) { android.view.Surface doomed=videoSurface; videoSurface=null; if(doomed!=null) { try { doomed.release(); } catch(RuntimeException ignored) {} } return true; }
+   public void onSurfaceTextureUpdated(android.graphics.SurfaceTexture texture) {}
+  });
+  layout.addView(videoView,new FrameLayout.LayoutParams(-1,-1));
   setContentView(layout);
   surface.setOnTouchListener((v,e)->{
    if(e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL) { touchX=touchZ=0; }
@@ -795,7 +827,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(framePump) Choreographer.getInstance().postFrameCallback(renderTick);
   surface.requestRender();
  }
- private void togglePause() { paused=!paused; restartArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); updateRendering(); }
+ private void togglePause() { paused=!paused; restartArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
  private int visiblePauseFeatures() { return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); }
  private boolean restartable() { // Restart fight only restarts the opening fight (Session::restartFight rebuilds the opening arena), so it is offered only while a non-regional fight is paused; exploration, counter, opening scenes, fortune, and regional fights hide it.
   return !inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune && !regionalActive();
@@ -1086,9 +1118,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(android.os.Build.VERSION.SDK_INT>=30) return getWindowManager().getCurrentWindowMetrics().getBounds().height();
   return getResources().getDisplayMetrics().heightPixels;
  }
- private void restartPractice() { cancelControls(); restartPractice=true; paused=false; updateRendering(); }
+ private void restartPractice() { cancelControls(); videoStopSilent(); restartPractice=true; paused=false; updateRendering(); }
  private void showRestartDialog() { android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setMessage("Restart the fight? Fight progress will be lost. Campaign progress is safe.").setPositiveButton("Restart fight",(d,w)->restartPractice()).setNegativeButton("Cancel",null).create(); dialog.show(); Button cancel=dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE); if(cancel!=null) cancel.requestFocus(); }
- private void showReplayOpeningDialog() { android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setMessage("Replay the opening? The current fight will be reset. Campaign progress is safe.").setPositiveButton("Replay opening",(d,w)->{ cancelControls(); replayOpening=true; paused=false; updateRendering(); }).setNegativeButton("Cancel",null).create(); dialog.show(); Button cancel=dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE); if(cancel!=null) cancel.requestFocus(); }
+ private void showReplayOpeningDialog() { android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setMessage("Replay the opening? The current fight will be reset. Campaign progress is safe.").setPositiveButton("Replay opening",(d,w)->{ cancelControls(); videoStopSilent(); replayOpening=true; paused=false; updateRendering(); }).setNegativeButton("Cancel",null).create(); dialog.show(); Button cancel=dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE); if(cancel!=null) cancel.requestFocus(); }
  private void replayOpening() { showReplayOpeningDialog(); }
  @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
   if(controllers!=null && controllers.motion(e)) {
@@ -1186,7 +1218,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return true;
  }
  private byte[] logoRgba; // cached Kuru Kuru logo RGBA, decoded once; null until the first surface creation, or when the asset is missing/corrupt.
- private native boolean uploadLogoTexture(byte[] rgba,int w,int h); // GL-thread-only; additive JNI, the 132/139 frame contract is untouched.
+ private native boolean uploadLogoTexture(byte[] rgba,int w,int h); // GL-thread-only; additive JNI, the 156/139 frame contract is untouched.
  private void uploadLogo() { // GL thread only (called from onSurfaceCreated). Decode failure skips the upload and the sign stays flat red.
   if(logoRgba==null) {
    try(java.io.InputStream in=getAssets().open(LogoTexture.ASSET_PATH)) {
@@ -1203,12 +1235,111 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   if(logoRgba!=null) uploadLogoTexture(logoRgba,LogoTexture.SIZE,LogoTexture.SIZE);
  }
+ // Pre-rendered video cutscenes: the Java playback controller. All
+ // player/view calls run on the main thread (the MusicController
+ // ownership pattern); the GL thread only polls videoRequest() and
+ // posts edge changes here. Every failure reports videoEnded(error)
+ // exactly once and falls back to the beats silently: no black frame,
+ // no spinner, no dialog. No skip hint, no TTS branch, no telemetry.
+ private boolean videoAssetsAvailable() {
+  try {
+   try(android.content.res.AssetFileDescriptor depths=getResources().openRawResourceFd(com.ramentime.game.R.raw.depths_of_darkness)) { if(depths==null) return false; }
+   try(android.content.res.AssetFileDescriptor voidVideo=getResources().openRawResourceFd(com.ramentime.game.R.raw.golden_void)) { if(voidVideo==null) return false; }
+   return true;
+  } catch(Exception error) { android.util.Log.w("RamenVideo","Video assets unavailable; beats will play instead: "+error); return false; }
+ }
+ private void videoAssertArmed() {
+  if(surface==null) return;
+  final boolean armed=videoArmedComputed;
+  try { surface.queueEvent(()->setVideoArmed(armed)); } catch(RuntimeException ignored) { android.util.Log.w("RamenVideo","setVideoArmed could not be queued; beats will play instead"); }
+ }
+ private void videoPoll() {
+  int request=videoRequest();
+  if(request==videoPlayingId) return;
+  videoPlayingId=request; videoActive=request!=0;
+  final int wanted=request;
+  runOnUiThread(()->videoApplyRequest(wanted));
+ }
+ private void videoApplyRequest(int wanted) {
+  if(videoView==null) return;
+  if(wanted!=0 && wanted==videoStartedId && videoPlayer!=null) return; // already playing this video
+  if(wanted==0) { videoStopSilent(); return; } // native skip, handoff, or reset: stop, hide, release, send NOTHING
+  videoStopSilent(); // a previous player is stale; native already moved on, so no report
+  videoStartedId=wanted; videoReported=false; videoPrepared=false; videoPausedForMenu=false; videoStartPending=true;
+  videoView.setVisibility(View.VISIBLE);
+  if(videoView.isAvailable()) videoStartPlayer(wanted); // otherwise onSurfaceTextureAvailable starts it
+ }
+ private void videoStartPlayer(int id) {
+  videoStartPending=false;
+  android.graphics.SurfaceTexture texture=videoView==null?null:videoView.getSurfaceTexture();
+  if(texture==null) { videoFinish(id,1); return; }
+  try {
+   videoSurface=new android.view.Surface(texture);
+   android.media.MediaPlayer player=new android.media.MediaPlayer();
+   player.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build());
+   player.setSurface(videoSurface);
+   try(android.content.res.AssetFileDescriptor fd=getResources().openRawResourceFd(id==1?com.ramentime.game.R.raw.depths_of_darkness:com.ramentime.game.R.raw.golden_void)) {
+    player.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
+   }
+   player.setLooping(false);
+   player.setOnPreparedListener(p->{ if(videoPlayer==p) { videoPrepared=true; if(!videoPausedForMenu) { try { p.start(); } catch(RuntimeException error) { videoFinish(id,1); } } } });
+   player.setOnCompletionListener(p->{ if(videoPlayer==p) videoFinish(id,0); });
+   player.setOnErrorListener((p,what,extra)->{ if(videoPlayer==p) videoFinish(id,1); return true; });
+   videoPlayer=player;
+   player.prepareAsync();
+  } catch(Exception error) { android.util.Log.w("RamenVideo","Video "+id+" could not start; falling back to beats: "+error); videoFinish(id,1); }
+ }
+ private void videoFinish(int id,int reason) { // completion (0) / error (1), exactly once per player; main thread only
+  if(videoReported || id!=videoStartedId) return;
+  videoReported=true;
+  videoReleasePlayer();
+  if(surface==null) return;
+  final int reportId=id,reportReason=reason;
+  try { surface.queueEvent(()->videoEnded(reportId,reportReason)); } catch(RuntimeException ignored) { android.util.Log.w("RamenVideo","videoEnded could not be queued for video "+reportId); }
+ }
+ private void videoStopSilent() { // native-driven stop: release everything, send nothing to native
+  videoReleasePlayer();
+ }
+ private void videoReleasePlayer() {
+  videoStartPending=false; videoPausedForMenu=false; videoPrepared=false;
+  if(videoView!=null) videoView.setVisibility(View.GONE);
+  android.media.MediaPlayer player=videoPlayer; videoPlayer=null;
+  if(player!=null) { try { player.release(); } catch(RuntimeException ignored) {} }
+  android.view.Surface doomed=videoSurface; videoSurface=null;
+  if(doomed!=null) { try { doomed.release(); } catch(RuntimeException ignored) {} }
+  videoStartedId=0; videoReported=false;
+ }
+ private void videoPauseForMenu() { // in-game Pause / focus loss: pause + hide, position retained
+  if(videoStartedId==0) return;
+  // C2: set the flag even before the player exists. A pause issued in
+  // the surface-availability window (request applied, SurfaceTexture
+  // not yet available) must still defer the start until resume:
+  // onPrepared honors the flag and does not start while it is set.
+  videoPausedForMenu=true;
+  if(videoPlayer!=null) { try { if(videoPlayer.isPlaying()) videoPlayer.pause(); } catch(RuntimeException ignored) {} }
+  // INVISIBLE, not GONE: the SurfaceTexture (and the retained player
+  // position) must survive the pause; the pause menu draws below and
+  // shows through. Stopped/idle uses GONE (videoReleasePlayer).
+  if(videoView!=null) videoView.setVisibility(View.INVISIBLE);
+ }
+ private void videoResumeFromMenu() {
+  if(!videoPausedForMenu || videoStartedId==0) return;
+  videoPausedForMenu=false;
+  if(videoView!=null) videoView.setVisibility(View.VISIBLE);
+  if(videoPlayer==null) return; // not created yet (C2): onPrepared starts it now that the pause lifted
+  if(!videoPrepared) return; // still preparing: onPrepared starts it now that the pause lifted
+  try { videoPlayer.start(); } catch(RuntimeException error) { videoFinish(videoStartedId,1); }
+ }
+ private void videoRestartAfterBackground() { // Activity resume: restart from 0 if native still waits; no position is kept
+  if(videoPlayingId!=0 && videoStartedId==0) videoApplyRequest(videoPlayingId);
+ }
  @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
   setGraphicsMode(renderFallback?0:graphicsProbe?getIntent().getIntExtra("gfxMode",2):2);
   ready=initialize(); renderer=GLES30.glGetString(GLES30.GL_RENDERER); android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
   setReducedMotion(controllers.reducedMotion); // cinematic camera reduced motion (M5)
   setRenderQuality(renderQuality); applyUiScale(); // display settings (D8/D11)
   setUpscaleMode(upscaleMode); // Upscaler milestone 1: re-apply the mode after context recreation; the native mode also survives initialize().
+  setVideoArmed(videoArmedComputed); // Video cutscene: re-apply arming after context recreation (GL thread, direct call like the flags above).
   uploadLogo(); // Kuru Kuru logo: re-upload after context recreation; initialize() reset the GL texture and the cached bytes make this cheap.
   if(resetRequested) {
    prepareFortuneRestore(); // data restoration only, rearmed unconditionally below before rendering
@@ -1448,7 +1579,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // PickupFeedbackPolicy). At most one cue of each kind per frame;
   // CuePlayer throttles bound repetition. The two JNIs run only
   // when an edge exists this frame.
-  if(steps>0) {
+  if(steps>0 && !videoActive) {
    boolean collectEdge=false,fireEdge=false;
    for(int p=0;p<12;p++) { if((collectMask&(1<<p))!=0) collectEdge=true; if(controls[p*STRIDE+4]>0) fireEdge=true; }
    if(collectEdge||fireEdge) {
@@ -1457,11 +1588,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      if(PickupFeedbackPolicy.fullCue((collectMask&(1<<p))!=0,(int)snapshot[p*10+2],cap,domain)) wantFull=true;
      if(PickupFeedbackPolicy.emptyCue(controls[p*STRIDE+4]>0,(int)snapshot[p*10+2],domain)) wantEmpty=true;
     }
-    if(wantFull) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playPickupFull(); });
-    if(wantEmpty) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playEmptyThrow(); });
+    if(wantFull) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPickupFull(); });
+    if(wantEmpty) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playEmptyThrow(); });
    }
   }
   long submissionStart=System.nanoTime();try {frame(controls,mask,collectMask,steps,snapshot);} catch(RuntimeException failure) {rendererFailed(failure.toString());return;} long submission=System.nanoTime()-submissionStart;
+  videoPoll(); // Video cutscene: poll the pending request AFTER frame(), on the GL thread; edges drive the player on the main thread.
   final long afterNative=submissionStart+submission;
  // Join-gate fight signal (Phase E): cached once per frame; the
  // true-to-false edge drains boss-deferred joins on the UI thread.
@@ -1493,15 +1625,19 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // Haptic event loop (controller Stage F): all 12 players; HapticRouter owns the cluck mask + priority chain.
   for(int p=0;p<Assignments.LIMIT;p++) { final int player=p; final Feedback.Event event=HapticRouter.resolve((int)snapshot[p*10+4]); if(event!=null) runOnUiThread(()->{ if(!focused || paused) return; controllers.feedback.play(player,event); }); if(HapticRouter.maskedImpact((int)snapshot[p*10+4])) mainHandler.postDelayed(()->{ if(focused&&!paused) controllers.feedback.play(player,Feedback.Event.EggImpact); },150); }
   int damaged=0; for(int p=0;p<12;p++) if(((int)snapshot[p*10+4]&32)!=0) damaged|=1<<p;
-  if(damaged!=0) { final int hitPlayers=damaged; runOnUiThread(()->{ if(focused&&!paused) { hud.damage(hitPlayers,controllers.reducedMotion); if(cues!=null) cues.playDamage(); } }); }
+  if(damaged!=0) { final int hitPlayers=damaged; runOnUiThread(()->{ if(focused&&!paused&&!videoActive) { hud.damage(hitPlayers,controllers.reducedMotion); if(cues!=null) cues.playDamage(); } }); }
   int impactEvents=0; for(int p=0;p<12;p++) impactEvents|=(int)snapshot[p*10+4];
-  if((impactEvents&32768)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playGroundImpact(); });
-  if((impactEvents&65536)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playCluck(); });
-  if((impactEvents&4)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playHit(); });
-  if((impactEvents&1)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playPickup(); });
+  if((impactEvents&32768)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playGroundImpact(); });
+  if((impactEvents&65536)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playCluck(); });
+  if((impactEvents&4)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playHit(); });
+  if((impactEvents&1)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPickup(); });
   walkingScene=!inFortune && (int)snapshot[126]>=3; inOpening=(int)snapshot[126]!=2; inCounter=!inOpening && snapshot[130]>0; inWorld=!inOpening && snapshot[125]==3;
   final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[126],inCounter,inWorld,(int)snapshot[125],snapshot[120]>0);
-  if(musicScene!=lastMusicScene) { lastMusicScene=musicScene; runOnUiThread(()->{ if(music!=null) { if(musicScene==2) music.silence(); else music.scene(musicScene==1); } }); }
+  // Video cutscene (Q4): silence game music while a video is up, for
+  // both videos. The override rides the existing change detector, so
+  // the derived scene restores on handoff with no extra call.
+  final int effectiveMusicScene=videoActive?2:musicScene;
+  if(effectiveMusicScene!=lastMusicScene) { lastMusicScene=effectiveMusicScene; runOnUiThread(()->{ if(music!=null) { if(effectiveMusicScene==2) music.silence(); else music.scene(effectiveMusicScene==1); } }); }
   // Voice milestone (C4): poll the native utterance queue at the HUD cadence (a change flag or every 10th frame). The sequence/stop pair is claimed on this thread so each event is queued once; speech itself runs on the UI thread, like the chat cue.
   // Batch 3 hardening (H1): while paused, the pause menu owns the voice (speakPauseMenu in showHud). The native queue still refreshes on steps=0 renders, so a presence change during the pause is claimed on resume and speaks then; polling here would speak covered content over the menu.
   if(voice!=null && !paused && (hudDirty || ++voicePollFrames%10==0)) {
@@ -1731,10 +1867,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   super.finish();
  }
- @Override protected void onResume() { super.onResume(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); surface.queueEvent(()->{ last=0; accumulator=0; }); surface.onResume(); } }
- @Override protected void onPause() { framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); boolean saved=persistFight(); android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); } super.onPause(); }
- @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
- @Override protected void onDestroy() { if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); super.onDestroy(); }
+ @Override protected void onResume() { super.onResume(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); surface.queueEvent(()->{ last=0; accumulator=0; }); surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
+ @Override protected void onPause() { videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); boolean saved=persistFight(); android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); } super.onPause(); }
+ @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
+ @Override protected void onDestroy() { videoStopSilent(); if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.
  @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null && !graphicsProbe) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",nonEmpty(restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels())); out.putByteArray("loadouts",nonEmpty(restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts())); out.putByteArray("mastery",nonEmpty(restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery())); out.putByteArray("profiles",restoredProfiles!=null?restoredProfiles:resetRequested?null:saveProfiles()); out.putByteArray("campaign",nonEmpty(restoredCampaign!=null?restoredCampaign:resetRequested?null:saveCampaign())); out.putByteArray("creditApplied",restoredCreditLog!=null?restoredCreditLog:resetRequested?null:saveCreditLog()); out.putByteArray("clock",restoredClock!=null?restoredClock:resetRequested?null:saveClock()); out.putByteArray("stuggle",restoredStuggle!=null?restoredStuggle:resetRequested?null:saveStuggle()); out.putByteArray("turtle",restoredTurtle!=null?restoredTurtle:resetRequested?null:saveTurtle()); out.putByteArray("missRamen",restoredMissRamen!=null?restoredMissRamen:resetRequested?null:saveMissRamen()); out.putByteArray("missInterior",restoredMissInterior!=null?restoredMissInterior:resetRequested?null:saveMissInterior()); out.putByteArray("brothWalkers",restoredBrothWalkers!=null?restoredBrothWalkers:resetRequested?null:saveBrothWalkers()); out.putByteArray("npcs",restoredNpcs!=null?restoredNpcs:resetRequested?null:saveNpcs()); out.putByteArray("npcMemory",restoredNpcMemory!=null?restoredNpcMemory:resetRequested?null:saveNpcMemory()); out.putByteArray("technocopia",restoredTechnocopia!=null?restoredTechnocopia:resetRequested?null:saveTechnocopia()); out.putByteArray("boss",restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress()); out.putByteArray("domain",restoredDomain!=null?restoredDomain:resetRequested?null:saveDomain()); out.putByteArray("totalityWall",restoredTotalityWall!=null?restoredTotalityWall:resetRequested?null:saveTotalityWall()); out.putByteArray("worcesterCommon",restoredWorcesterCommon!=null?restoredWorcesterCommon:resetRequested?null:saveWorcesterCommon()); out.putByteArray("unionStation",restoredUnionStation!=null?restoredUnionStation:resetRequested?null:saveUnionStation()); out.putByteArray("mechanicsHall",restoredMechanicsHall!=null?restoredMechanicsHall:resetRequested?null:saveMechanicsHall()); out.putByteArray("blackstoneCanal",restoredBlackstoneCanal!=null?restoredBlackstoneCanal:resetRequested?null:saveBlackstoneCanal()); out.putByteArray("bancroftTower",restoredBancroftTower!=null?restoredBancroftTower:resetRequested?null:saveBancroftTower()); out.putByteArray("greenHillPark",restoredGreenHillPark!=null?restoredGreenHillPark:resetRequested?null:saveGreenHillPark()); out.putByteArray("antiquarianSociety",restoredAntiquarianSociety!=null?restoredAntiquarianSociety:resetRequested?null:saveAntiquarianSociety()); out.putByteArray("historicalEasterEggs",restoredHistoricalEasterEggs!=null?restoredHistoricalEasterEggs:resetRequested?null:saveHistoricalEasterEggs()); out.putByteArray("historicalMap",restoredHistoricalMap!=null?restoredHistoricalMap:resetRequested?null:saveHistoricalMap()); out.putByteArray("bettysExterior",restoredBettysExterior!=null?restoredBettysExterior:resetRequested?null:saveBettysExterior()); out.putByteArray("bettysInterior",restoredBettysInterior!=null?restoredBettysInterior:resetRequested?null:saveBettysInterior()); out.putByteArray("southbridgeNpcs",restoredSouthbridgeNpcs!=null?restoredSouthbridgeNpcs:resetRequested?null:saveSouthbridgeNpcs()); out.putByteArray("historicalNpcs",restoredHistoricalNpcs!=null?restoredHistoricalNpcs:resetRequested?null:saveHistoricalNpcs()); out.putByteArray("convergence",restoredConvergence!=null?restoredConvergence:resetRequested?null:saveConvergence()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("cooking",captureCooking()); out.putByteArray("customer",captureCustomer()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
 }

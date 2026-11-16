@@ -270,5 +270,34 @@ int main(){
  require(s.explorationGoal().find("The Census Hen")!=std::string::npos && s.explorationGoal().find("Seals 1/14")!=std::string::npos,"winning hands the objective to the campaign: the next seal after the beaten Warden");
  require(s.explorationGoal().find("Take the west gate")!=std::string::npos,"the campaign objective points from the Canal back west toward Portland Street");
  require(s.objectiveArea()==AreaId::PortlandStreet,"the objective area follows the next seal");
+ // --- Restart during a LIVE close QTE / black-hole QTE (C5-3): the
+ // restart fix discards the QTE with the fight it belonged to, so no
+ // zombie outcome (close-QTE damage/throw, black-hole downing) may
+ // land on the fresh arena. The phase-QTE variants live in
+ // transition_cutscene_tests. ---
+ Session closeRestart;arm(closeRestart);
+ for(int t=0;t<30 && closeRestart.cinematic.state!=QteState::AwaitingInput;t++)closeRestart.step(in,1);
+ require(closeRestart.cinematic.state==QteState::AwaitingInput,"the close QTE prompt is live before the restart");
+ require(closeRestart.cinematicDef==&Session::closeQteDef(),"the live QTE is the close QTE");
+ closeRestart.restartFight(1);
+ require(closeRestart.cinematicDef==nullptr && closeRestart.cinematic.state==QteState::Inactive && closeRestart.phaseCinematicTarget==-1,"restart discards the live close QTE");
+ require(closeRestart.closeQteCooldown==300,"restart resets the close-QTE cooldown");
+ const int closeTicks=closeRestart.arena.ticks;
+ for(int t=0;t<20;t++)closeRestart.step(in,1);
+ require(closeRestart.arena.ticks>closeTicks,"the fresh fight steps after a close-QTE restart");
+ require(closeRestart.arena.players[0].health==100,"no zombie close-QTE damage lands on the fresh fight");
+ require(closeRestart.cinematicDef==nullptr,"no zombie QTE reappears on the fresh fight");
+ Session bhRestart;armWell(bhRestart,1);
+ bhRestart.step(live(1),1);
+ require(bhRestart.cinematicDef==&Session::blackHoleQteDef() && bhRestart.blackHoleQteFired,"the black-hole mash QTE is live before the restart");
+ awaitPrompt(bhRestart,1);
+ require(bhRestart.cinematic.state==QteState::AwaitingInput,"the black-hole mash prompt is live before the restart");
+ bhRestart.restartFight(1);
+ require(bhRestart.cinematicDef==nullptr && bhRestart.cinematic.state==QteState::Inactive && !bhRestart.blackHoleQteFired,"restart discards the live black-hole QTE and re-arms the trigger");
+ const int bhTicks=bhRestart.arena.ticks;
+ for(int t=0;t<20;t++)bhRestart.step(live(1),1);
+ require(bhRestart.arena.ticks>bhTicks,"the fresh fight steps after a black-hole-QTE restart");
+ require(bhRestart.arena.players[0].health==100,"no zombie black-hole downing lands on the fresh fight");
+ require(bhRestart.cinematicDef==nullptr,"no zombie QTE reappears on the fresh fight");
  std::cout<<"chicken-pressure checks="<<checks<<" PASS\n";
 }

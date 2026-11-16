@@ -35,6 +35,13 @@
 // Determinism: the runner is a pure function of inputs plus state. No
 // RNG, no wall clock. Skip edges come from the recorded input slots, so
 // a replay re-simulates the same beats and the same skip.
+//
+// Pre-rendered video phase: when Session::videoPending is set, the
+// runner stays frozen at Fall (beatTicks 0) while Java plays a
+// wall-clock video, and scanSkip() provides beat-identical skip
+// without advancing beats; jumpToQte() lands the ending-QTE render
+// state on handoff. The video phase is entered only when armed (see
+// session.h); unarmed, this file behaves exactly as before.
 #pragma once
 #include <algorithm>
 #include <array>
@@ -132,6 +139,36 @@ struct TransitionCutscene {
    case TransitionBeat::Emerge: beat=TransitionBeat::Qte; return true;
    default: return false;
   }
+ }
+ // Scan for a skip edge WITHOUT advancing the beats: the pre-rendered
+ // video phase waits on wall-clock playback while the runner stays
+ // frozen at Fall, but skip must behave exactly as during beats. Same
+ // set, same seeding, same presence/connected gating as step(): prev[]
+ // updates for every slot on every scan, so a reconnect with the
+ // button still held cannot phantom-skip, and a disconnect never
+ // stalls the video. Returns true when a skip edge fired. Inactive or
+ // already handed off: returns false and changes nothing, like step().
+ bool scanSkip(const std::array<Input,12>& in,unsigned presence) {
+  if(!inBeats()) return false;
+  presence&=4095u;
+  bool skip=false;
+  for(unsigned i=0;i<12;i++) {
+   const auto& cur=in[i];
+   auto& pv=prev[i];
+   const bool edge=(cur.dodge && !pv.dodge) || (cur.interact && !pv.interact) || (cur.collect && !pv.collect) || (cur.guard && !pv.guard) || (cur.charge && !pv.charge) || (cur.fire && !pv.fire);
+   pv={cur.dodge,cur.interact,cur.collect,cur.guard,cur.charge,cur.fire};
+   if(edge && (presence&(1u<<i))!=0 && cur.connected) skip=true;
+  }
+  return skip;
+ }
+ // Jump the frozen runner to the ending-QTE render state: the video
+ // handoff lands exactly on the beat path's terminal frame (new model,
+ // rendered height 0, no wings, no well, no ring) by preserving the
+ // begin() captures and writing only beat/beatTicks/skipped. Inactive:
+ // no-op.
+ void jumpToQte(bool wasSkipped) {
+  if(!active()) return;
+  beat=TransitionBeat::Qte; beatTicks=0; skipped=wasSkipped;
  }
  // The phase the renderer draws. During the fall, summon, and sink the
  // OLD model renders (the transformation has not happened yet); from the

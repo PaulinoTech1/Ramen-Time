@@ -268,6 +268,20 @@ struct Session {
  QteSequence cinematic{};
  const CinematicDef* cinematicDef{};
  TransitionCutscene transitionCutscene{}; // transient: the phase-transition beat runner (never persisted; see transition_cutscene.h)
+ // Pre-rendered video cutscenes (opening fight only): when armed, the
+ // phase-transition beats are replaced VISUALLY by a wall-clock video
+ // played by Java; the runner stays frozen at Fall until the video
+ // ends, errors, or is skipped. Both fields are transient: never
+ // serialized, never hashed. videoArmed is set ONLY by the
+ // setVideoArmed JNI (default false: host tests, replay, and QA
+ // scratch Sessions never arm, so unarmed behavior is bit-identical
+ // to the beats). videoPending is 0 (none), 1 (Depths of Darkness,
+ // P1 to P2), or 2 (Void, P2 to P3), set ONLY in
+ // startPhaseCinematic. Host tests arm by setting videoArmed
+ // directly (the test equivalent of the JNI); there is no JNI on
+ // the host path.
+ bool videoArmed{false};
+ int videoPending{0};
  bool cinematicDoneThisEntrance{}; // the Fourth Egg ran once for this entrance
  bool regionalCinematicDoneThisFight{}; // the regional intro ran once for this regional fight
  bool phoenixCinematicDone{}; // the Phoenix awakening ran once for the phase 1 to 2 transition
@@ -1637,6 +1651,7 @@ struct Session {
    if(def==nullptr) return false;
    phoenixCinematicDone=true; phaseCinematicTarget=-1;
    cinematicDef=def; transitionCutscene.begin(1,fallFrom,arena.boss.height,in);
+   if(videoArmed) videoPending=1; // the video replaces the beats visually; the runner stays frozen at Fall until handoff or fallback
    return true;
   }
   if(completedPhase==2 && arena.finalPhase>=3 && !poltriumphCinematicDone) {
@@ -1652,6 +1667,7 @@ struct Session {
    // Session simply no longer starts those prompts.
    poltriumphCinematicDone=true; phaseCinematicTarget=-1;
    cinematicDef=def; transitionCutscene.begin(2,fallFrom,arena.boss.height,in);
+   if(videoArmed) videoPending=2; // the video replaces the beats visually; the runner stays frozen at Fall until handoff or fallback
    return true;
   }
   return false;
@@ -1673,8 +1689,47 @@ struct Session {
  }
  // Advance the cutscene beats one tick; when they finish, begin the
  // ending QTE in the same tick. The QTE itself steps from the next tick.
+ // While a video is pending, only the skip scan runs; the beats stay
+ // frozen at Fall (the trigger tick reaches here through the fight
+ // branch, later ticks through the early return at the top of step()).
  void stepTransitionBeats(const std::array<Input,12>& in,unsigned presence) {
+  if(videoPending!=0) { stepVideoPhase(in,presence); return; }
   if(transitionCutscene.step(in,presence)) beginPhaseQte();
+ }
+ // End the video phase: the single handoff site. Jumps the frozen
+ // runner to the ending-QTE render state (preserving the begin()
+ // captures), clears the pending video, and begins the ending QTE
+ // through the existing beginPhaseQte(). Idempotent: with nothing
+ // pending, does nothing, so a stale completion after a native skip
+ // or a reset is a no-op. No input state is cleared here: the QTE's
+ // 75-tick prelude + seeding neutralizes anything held or pressed
+ // during the video (clearing would break the seeding argument).
+ void endVideoPhase(bool skipped) {
+  if(videoPending==0) return;
+  videoPending=0;
+  transitionCutscene.jumpToQte(skipped);
+  beginPhaseQte();
+ }
+ // Report a video ending from Java (the videoEnded JNI calls this
+ // under arenaMutex; host tests call it directly). The id must match
+ // the pending video: stale, duplicate, and wrong-id reports are
+ // no-ops. Reason 0 (completed) hands off to the QTE; reason 1
+ // (error/missing asset) clears the pending video and nothing else,
+ // so the beats run from Fall untouched (the fallback). Any other
+ // reason is a no-op. Returns true when the report was accepted.
+ bool reportVideoEnded(int videoId,int reason) {
+  if(videoPending==0 || videoId!=videoPending) return false;
+  if(reason==0) { endVideoPhase(false); return true; }
+  if(reason==1) { videoPending=0; return true; }
+  return false;
+ }
+ // Advance the video phase one tick: scan for a skip edge only. The
+ // video consumes no sim ticks: this touches no durable field, no
+ // RNG, no arena.ticks, no clock, no weather. A skip edge hands off
+ // to the QTE with skipped=true.
+ void stepVideoPhase(const std::array<Input,12>& in,unsigned presence) {
+  if(videoPending==0) return;
+  if(transitionCutscene.scanSkip(in,presence)) endVideoPhase(true);
  }
  // The phase-cinematic outcome, applied exactly once when the QTE finishes.
  // Success exempts that player from the transition ring (the ring-dodge
@@ -1715,7 +1770,7 @@ struct Session {
   }
   arena.boss.ringDodgeMask=mask;
   phaseCinematicTarget=-1;
-  cinematicDef=nullptr; cinematic.reset(); transitionCutscene.reset();
+  cinematicDef=nullptr; cinematic.reset(); transitionCutscene.reset(); videoPending=0;
  }
  // Regional entrance cinematics (Cinematic M17): when a regional fight
  // starts, the boss's intro QTE runs first and the encounter is frozen
@@ -2295,7 +2350,7 @@ struct Session {
   applyBuilds(); return true;
  }
  bool restoreMastery(const std::string& text) { if(profileGoverned()) return true; std::array<TechniqueMastery,12> m; if(!loadMastery(text,m)) return false; if(!noteLegacyRestoreVersion(legacyRecordVersion(text,"RTMASTERY"))) return false; mastery=m; applyBuilds(); return true; }
- void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}transitionCutscene.reset();closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};domainShowScene=DomainShowScene{};domainShowGranted=false;antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
+ void beginProgressRestore() { if(cinematicDef==&closeQteDef() || cinematicDef==&blackHoleQteDef()){cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;}transitionCutscene.reset();videoPending=0;closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;genoScene=GenoScene{};domainShowScene=DomainShowScene{};domainShowGranted=false;antidoteHeld.fill(true);progress=CampaignProgress{}; if(opening.fightReady()) progress.kind=RunKind::Legacy; }
  bool openSoy() {
   if(builder.open) return false;
   if(progress.shopOpen) { progress.close(); meal.requireRelease(); return true; }
@@ -2619,9 +2674,29 @@ struct Session {
   }
   if(quest==21 && option==2) startHungryFight(presence);
  }
- void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;rearmPhaseCinematics();transitionCutscene.reset();if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
+ // A fresh fight owns no cinematic: the def/QTE/target clear sits with
+ // the runner reset, or a restart mid-cutscene strands the Session: the
+ // def stays set with an unbegun QTE, the runner is reset, and the
+ // freeze branch swallows every step forever (arena ticks frozen, no
+ // re-trigger). Found by the video-cutscene tests 2026-11-16; the
+ // strand pre-exists video (beats strand identically) and is reachable
+ // on device via pause-menu Restart, which has no cinematic guard.
+ void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;rearmPhaseCinematics();transitionCutscene.reset();videoPending=0;cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
- void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; if(!opening.fightReady()) { rearmPhaseCinematics();transitionCutscene.reset();arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
+ void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; if(!opening.fightReady()) { rearmPhaseCinematics();transitionCutscene.reset();videoPending=0;cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
+ // Replay-opening clear (D1, video challenge 2026-11-16): the replay
+ // path (startOpening + resetArena) restarts the opening without
+ // touching cinematic state, so a replay issued while a video was
+ // paused stranded the Session with videoPending set and the opening
+ // frozen at the top-of-step scan branch (the Java player stayed
+ // paused and invisible, with no affordance). The startOpening JNI
+ // calls this clear, with the SAME member list as the restart fix
+ // above. It is deliberately a per-site clear, not a shared helper:
+ // centralizing the cinematic clear is a follow-up (C3), and the
+ // per-site member lists differ. It does not rearm the done flags:
+ // the opening-completion path rearms when the replayed opening
+ // reaches the fight. It does not disarm videoArmed.
+ void clearCinematicStateForReplayOpening() { transitionCutscene.reset(); videoPending=0; cinematicDef=nullptr; cinematic.reset(); phaseCinematicTarget=-1; }
  // Technocopia rewards: granted exactly once when the quest flags say they
  // are due. Ingredients go to all four players (matching the story-quest
  // reward rule); XP goes to each present player. Called from step() so a
@@ -2698,6 +2773,17 @@ struct Session {
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=4095u;
+  // Pre-rendered video cutscene: while a video is pending, the step
+  // performs ONLY the skip-edge scan and returns, before the camera,
+  // weather, and clock block below. The video consumes no sim ticks
+  // (no durable field, no RNG, no arena.ticks, no clock, no weather
+  // advances), so RTCLOCK/RTWEATHER lag a hypothetical beat run by
+  // 1-2 in-game minutes: accepted drift, recorded in DECISIONS (the
+  // replay driver never arms video, so replays are unaffected).
+  // Steps keep flowing (unlike pause), which preserves the Java
+  // one-shot clearing, collectMask delivery, and prepareArenaFrame
+  // behavior exactly as during beats.
+  if(videoPending!=0) { stepVideoPhase(in,presence); return; }
   // NPC interaction selection (Batch 2): the cycle-flick edge tracks
   // EVERY tick, including fights and modals, so a stick held across
   // a branch transition never fires a spurious cycle on return to

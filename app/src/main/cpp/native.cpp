@@ -1902,7 +1902,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setUpscaleMode(JNIEnv*,jobject,jint mode) { std::lock_guard<std::mutex> lock(arenaMutex); if(mode==0) upscaler.setMode(ramen::upscale::Mode::Off); else if(mode==1) upscaler.setMode(ramen::upscale::Mode::GpuOnly); else if(mode==2) upscaler.setMode(ramen::upscale::Mode::GpuPlusModel); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_upscaleText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=upscaler.text(); } return env->NewStringUTF(text.c_str()); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setThermalState(JNIEnv*,jobject,jint status,jfloat headroom) { std::lock_guard<std::mutex> lock(arenaMutex); upscaler.setThermal(ramen::upscale::ThermalSample{status,headroom}); }
-// Kuru Kuru logo texture upload (additive JNI; the 132/139 frame contract
+// Kuru Kuru logo texture upload (additive JNI; the 156/139 frame contract
 // is untouched). GL-thread-only, like initialize()/resize(): NO arenaMutex,
 // because that mutex guards session state, not GL state, and the upload
 // must never land mid-frame. The Java side calls it from onSurfaceCreated
@@ -1939,6 +1939,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_startOpening(JNIEnv*,jobject,jboolean afterOrder) {
  std::lock_guard<std::mutex> lock(arenaMutex);
  if(session.fortuneBlocking()) return;
+ session.clearCinematicStateForReplayOpening(); // D1: a replay mid-video must not strand videoPending/the def (the opening would freeze at the scan branch); same member list as the restart fix, after the fortune guard so a refused replay discards nothing.
  // A pristine (never-fought) legacy checkpoint still gets the opening; only real fight progress is resumed directly.
  const bool progress=arena.boss.phase>1 || arena.targetHealth<600 || arena.poltriumphDefeated;
  session.world.returnMarket();
@@ -2771,7 +2772,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.builder.open?1:0; }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_fightMaxHealth(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.regionalActive()?session.regional->bossMaxHealth():arena.phaseMaxHealth; }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_pickupDelta(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.freshPickupDelta(player); }
-// Stage B additive JNIs (the 132/139 frame contract is untouched): whether Limitless Ajitama is live on the snapshot arena, and that arena's egg cap. The main arena never sets domainActive, so the flag is false outside regional fights.
+// Stage B additive JNIs (the 156/139 frame contract is untouched): whether Limitless Ajitama is live on the snapshot arena, and that arena's egg cap. The main arena never sets domainActive, so the flag is false outside regional fights.
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_domainActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.domainActive; }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_eggCap(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::Arena& a=session.regionalActive()?session.regional->arena():arena; return a.combat?24:8; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_bowlBuilderText(JNIEnv* env,jobject,jint presence) {
@@ -2841,3 +2842,13 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_counterMenuHint(JNIEnv* env,jobject,jint player) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(player>=0 && player<12) text=session.counterMenuHint(static_cast<unsigned>(player)); } return env->NewStringUTF(text.c_str()); }
 
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setGraphicsMode(JNIEnv*,jobject,jint mode) { graphicsMode=std::clamp(int(mode),0,2); }
+
+// Pre-rendered video cutscenes (opening fight only): additive JNIs, the
+// 156/139 frame contract is untouched. videoRequest() is polled on the
+// GL thread after frame(); videoEnded() arrives via queueEvent with id
+// validation in Session::reportVideoEnded (stale/duplicate = no-op);
+// setVideoArmed() arms the phase from asset presence. No snapshot slot,
+// no new event bit, no callback.
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_videoRequest(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return static_cast<jint>(session.videoPending); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_videoEnded(JNIEnv*,jobject,jint videoId,jint reason) { std::lock_guard<std::mutex> lock(arenaMutex); session.reportVideoEnded(static_cast<int>(videoId),static_cast<int>(reason)); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setVideoArmed(JNIEnv*,jobject,jboolean armed) { std::lock_guard<std::mutex> lock(arenaMutex); session.videoArmed=armed; }

@@ -82,6 +82,23 @@ int main() {
  check(run2.ok, "second replay run completes");
  check(run1.observed == run2.observed, "two runs agree on every checkpoint hash (determinism)");
  check(run1.observed == run1.golden, "host run matches the golden hashes (measured g++/MSVC agreement)");
+ // --- video defaults: the Lab's scratch Sessions never arm video ---
+ {
+  auto fresh = std::make_unique<Session>();
+  check(!fresh->videoArmed && fresh->videoPending == 0, "a fresh Session defaults unarmed with no pending video");
+  auto setup = std::make_unique<Session>();
+  if (setupReplayInitial(*setup, kReplayInitialFreshFight, 15)) {
+   check(!setup->videoArmed && setup->videoPending == 0, "a setupReplayInitial Session defaults unarmed with no pending video");
+  } else {
+   check(false, "video-default probe setup");
+  }
+  // Replay-twice determinism is unchanged by the video code: the two
+  // runs above already agree, and neither run can enter the video
+  // phase (the driver never arms it), so no video state exists to
+  // diverge between them.
+  const QaReplayRun run3 = qaRunReplayOnceText(golden);
+  check(run3.ok && run3.observed == run1.observed, "a third replay run agrees with the first two (determinism unchanged)");
+ }
  // --- seed refusal ----------------------------------------------
  std::string wrongSeed = golden;
  const std::string seedLine = "seed 1380011333";

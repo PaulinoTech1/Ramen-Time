@@ -207,6 +207,25 @@ int main() {
   require(active.guest.size()==12,"active profile guest flags are 12");
  }
  require(kCharacterTemplates.size()==12,"character templates are 12");
+ // Video cutscenes (2026-11-16): the 156/139/13 frame contract is
+ // UNCHANGED by the video phase. The video signal is three additive
+ // JNI functions (videoRequest/videoEnded/setVideoArmed in native.cpp
+ // + GameActivity.java), verified by the Android build and the device
+ // smoke test; there is no host-visible JNI symbol table to assert
+ // here, and NO snapshot slot was added or repurposed for video.
+ // The video state lives outside the packet entirely: two transient
+ // Session fields, defaulting to unarmed with nothing pending.
+ require(kFrameInputSize==156 && kFrameSnapshotSize==139 && kFrameInputStride==13,"video era: the 156/139/13 frame contract is unchanged");
+ require(kFrameSnapshotGlobals==19 && kFrameSnapshotGlobalsBase==120,"video era: no snapshot slot was added for video");
+ require(kFrameSnapshotSize==kMaxPlayers*kFrameSnapshotStride+kFrameSnapshotGlobals,"video era: the snapshot size still derives from players x stride + globals");
+ {
+  Session s;
+  require(!s.videoArmed,"video era: videoArmed defaults false");
+  require(s.videoPending==0,"video era: videoPending defaults 0");
+  s.videoArmed=true; s.videoPending=1;
+  require(kFrameInputSize==156 && kFrameSnapshotSize==139,"video era: arming a video changes no contract constant");
+  require(s.videoPending==1,"video era: the pending id is a plain Session field, not packet state");
+ }
  std::cout<<"jni_contract checks="<<checks<<"\n";
  return 0;
 }
