@@ -333,6 +333,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile boolean genoSceneShown;
  private native int fightMaxHealth();
  private native int pickupDelta(int player); // Batch B/A8: the latest pickup's actual delta while fresh, else 0
+ private native boolean domainActive(); // Stage B: Limitless Ajitama is live on the snapshot arena (pickups suppressed, throws limitless); additive JNI, the 132/139 frame contract is untouched.
+ private native int eggCap(); // Stage B: the snapshot arena's egg cap (24 combat, 8 regional); additive JNI, the 132/139 frame contract is untouched.
  private native int knownPauseFeatures();
  private native String characterText();
  private native String questJournalText();
@@ -1397,6 +1399,28 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   final boolean fortuneWasActive=inFortune;
   if(graphicsProbe && ++profileCallbacks%120==0) android.util.Log.i("RamenProbe",profileJson());
+  // Stage B pickup cues: a collect edge at the egg cap plays the
+  // already-full cue and a throw edge with no egg plays the dry
+  // click. Both read the PRE-step snapshot (this frame's grants
+  // have not landed yet, so a pickup granted by this very edge
+  // never reads as "already full") and are suppressed under
+  // Limitless Ajitama (pickups suppressed, throws limitless; see
+  // PickupFeedbackPolicy). At most one cue of each kind per frame;
+  // CuePlayer throttles bound repetition. The two JNIs run only
+  // when an edge exists this frame.
+  if(steps>0) {
+   boolean collectEdge=false,fireEdge=false;
+   for(int p=0;p<12;p++) { if((collectMask&(1<<p))!=0) collectEdge=true; if(controls[p*11+4]>0) fireEdge=true; }
+   if(collectEdge||fireEdge) {
+    boolean domain=domainActive(); int cap=eggCap(); boolean wantFull=false,wantEmpty=false;
+    for(int p=0;p<12;p++) {
+     if(PickupFeedbackPolicy.fullCue((collectMask&(1<<p))!=0,(int)snapshot[p*10+2],cap,domain)) wantFull=true;
+     if(PickupFeedbackPolicy.emptyCue(controls[p*11+4]>0,(int)snapshot[p*10+2],domain)) wantEmpty=true;
+    }
+    if(wantFull) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playPickupFull(); });
+    if(wantEmpty) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playEmptyThrow(); });
+   }
+  }
   long submissionStart=System.nanoTime();try {frame(controls,mask,collectMask,steps,snapshot);} catch(RuntimeException failure) {rendererFailed(failure.toString());return;} long submission=System.nanoTime()-submissionStart;
   final long afterNative=submissionStart+submission;
  // Join-gate fight signal (Phase E): cached once per frame; the
@@ -1434,6 +1458,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if((impactEvents&32768)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playGroundImpact(); });
   if((impactEvents&65536)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playCluck(); });
   if((impactEvents&4)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playHit(); });
+  if((impactEvents&1)!=0) runOnUiThread(()->{ if(focused&&!paused&&cues!=null) cues.playPickup(); });
   walkingScene=!inFortune && (int)snapshot[126]>=3; inOpening=(int)snapshot[126]!=2; inCounter=!inOpening && snapshot[130]>0; inWorld=!inOpening && snapshot[125]==3;
   final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[126],inCounter,inWorld,(int)snapshot[125],snapshot[120]>0);
   if(musicScene!=lastMusicScene) { lastMusicScene=musicScene; runOnUiThread(()->{ if(music!=null) { if(musicScene==2) music.silence(); else music.scene(musicScene==1); } }); }
@@ -1522,7 +1547,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    boolean liveFightText=FightHudPolicy.liveFightText(paused,fightActiveCached,(int)snapshot[125]);
    if(liveFightText) {
     String[] tokens=new String[12]; int tokenCount=0;
-    for(int p=0;p<12;p++) if((mask&(1<<p))!=0) tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],controls[p*11+5]<=0);
+    int cap=eggCap();
+    for(int p=0;p<12;p++) if((mask&(1<<p))!=0) tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],controls[p*11+5]<=0,pickupDelta(p),cap);
     if(tokenCount>0) text.append(FightHudPolicy.partyLine(tokens,tokenCount)).append('\n');
    } else {
     for(int p=0;p<12;p++) if((mask&(1<<p))!=0) {

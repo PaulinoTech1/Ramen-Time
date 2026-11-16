@@ -136,6 +136,16 @@ public final class VirtualHapticsChecks {
   h.feedback().intensity[1] = 0.01f;
   h.playAt(1, Feedback.Event.Dodge, 12000);
   checkWave(h.vibrator(1).testRecorded().get(2), new long[]{1}, new int[]{-1}, "timing clamps to min 1");
+
+  // Stage B: the pickup gets its own light double-tap, distinct
+  // from the single-blip Dodge/ChargeReady. Reset the intensity
+  // the min-1 clamp left behind so the scale is the 0.25 default
+  // again. A recorded waveform is a request, never felt output:
+  // the real feel of the double-tap stays device-owed.
+  h.feedback().intensity[0] = 0.5f;
+  h.playAt(0, Feedback.Event.EggPickup, 13000);
+  checkWave(h.vibrator(0).testRecorded().get(8), new long[]{25, 40, 25}, new int[]{18, 0, 18}, "EggPickup double-tap: round(70*0.25)=18, zeros stay zero");
+  check(!Arrays.equals(h.vibrator(0).testRecorded().get(8).testTimings(), h.vibrator(0).testRecorded().get(0).testTimings()), "EggPickup timings differ from Dodge");
  }
 
  /** H3: the GameActivity loop shape: resolve per player, null skipped,

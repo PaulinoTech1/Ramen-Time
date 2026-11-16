@@ -304,20 +304,25 @@ int main() {
  {
   // The compact line (FightHudPolicy.partyToken/partyLine, pinned
   // authoritatively by FightHudPolicyChecks): one token per present
-  // player, joined with " · ". The longest token is the disconnect
-  // flag (16 chars); the HP form is at most 7 ("P12 400"). Worst
-  // case (all twelve disconnected): 9x15 + 3x16 + 11x3 = 216 chars.
-  // Typical case (all healthy): 9x6 + 3x7 + 11x3 = 108 chars. Four
-  // players: 4x6 + 3x3 = 33 chars. At ~52 chars per rendered body
-  // line (13sp in 340dp), the line wraps to at most five lines
-  // worst-case, three typical, one at four players or fewer.
-  const std::size_t worstChars=9*15+3*16+11*3, typicalChars=9*6+3*7+11*3, fourChars=4*6+3*3;
-  require(worstChars==216,"the twelve-player worst case is 216 chars");
-  require(typicalChars==108,"the twelve-player typical case is 108 chars");
-  require(fourChars==33,"the four-player line is 33 chars");
+  // player, joined with " · ". Stage B (Boss decision D4) restored
+  // the egg count and fresh pickup delta to the token: a living
+  // player shows "E<eggs>/<cap>" plus " +<delta>" while a pickup is
+  // fresh, because the reformat's premise that a 3D +N covered
+  // reload feedback was false (no 3D marker exists). The longest
+  // token is a healthy player at the cap with a fresh delta (17
+  // chars, "P12 400 E24/24 +3"). Worst case (all twelve at the cap
+  // with fresh deltas): 9x16 + 3x17 + 11x3 = 228 chars. Typical
+  // case (all healthy, no fresh delta): 9x13 + 3x14 + 11x3 = 192
+  // chars. Four players: 4x13 + 3x3 = 61 chars. At ~52 chars per
+  // rendered body line (13sp in 340dp), the line wraps to at most
+  // five lines worst-case, four typical, two at four players.
+  const std::size_t worstChars=9*16+3*17+11*3, typicalChars=9*13+3*14+11*3, fourChars=4*13+3*3;
+  require(worstChars==228,"the twelve-player worst case is 228 chars");
+  require(typicalChars==192,"the twelve-player typical case is 192 chars");
+  require(fourChars==61,"the four-player line is 61 chars");
   require((worstChars+51)/52==5,"the worst case wraps to five body lines");
-  require((typicalChars+51)/52==3,"the typical case wraps to three body lines");
-  require((fourChars+51)/52==1,"the four-player line fits one body line");
+  require((typicalChars+51)/52==4,"the typical case wraps to four body lines");
+  require((fourChars+51)/52==2,"the four-player line wraps to two body lines");
   // dp model (calculated from code geometry, Pixel landscape 443dp
   // tall; real heights are device evidence): fixed block 81dp
   // (48 heading + 11 padding + 12 boss status + 10 boss bar) plus
@@ -325,17 +330,22 @@ int main() {
   // same fights measured 110/173/capped-177dp (1/4/12 players, no
   // cinematic in the body). The transient QTE outcome block is
   // unchanged and still caps; the revive prompt adds one line.
+  // Stage B grows the typical twelve-player block from 141dp to
+  // 161dp, still under the 177dp cap; with a revive prompt it
+  // reaches the cap and scrolls, which is the cap's designed
+  // behavior (the title and boss bar stay visible).
   const int fixed=48+11+12+10;
   require(fixed==81,"the fixed live-fight block is 81dp");
-  require(fixed+20==101,"one to four players land at 101dp");
-  require(fixed+3*20==141,"twelve players typically land at 141dp");
-  require(fixed+3*20+20==161,"twelve players with a revive prompt land at 161dp");
+  require(fixed+2*20==121,"four players land at 121dp");
+  require(fixed+4*20==161,"twelve players typically land at 161dp");
+  require(fixed+4*20+20>177,"twelve players with a revive prompt reach the 40% cap");
   require(fixed+5*20>177,"the twelve-player worst case still needs the 40% cap");
-  // Voice: no production native file changes in this fix, so the
-  // mirror cannot drift. voice_text.h reads Session state, never
-  // the Java-composed party text; the compact line's inputs are
-  // snapshot floats and control flags. The voice-mirror block above
-  // re-pins mid-fight silence and result-only speakables.
+  // Voice: Stage B's native additions are two additive JNIs that
+  // read arena flags only, so the mirror cannot drift.
+  // voice_text.h reads Session state, never the Java-composed
+  // party text; the compact line's inputs are snapshot floats and
+  // control flags. The voice-mirror block above re-pins mid-fight
+  // silence and result-only speakables.
  }
  std::cout<<"fight_hud_tests: "<<checks<<" checks passed\n";
  return 0;

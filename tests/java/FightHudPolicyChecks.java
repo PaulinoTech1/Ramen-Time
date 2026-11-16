@@ -68,18 +68,28 @@ public final class FightHudPolicyChecks {
   check(!FightHudPolicy.liveFightText(false,true,1),"victory keeps the full rows");
   check(!FightHudPolicy.liveFightText(false,true,2),"defeat keeps the full rows");
   check(!FightHudPolicy.liveFightText(true,false,1),"paused inactive result keeps the full rows");
-  check(FightHudPolicy.partyToken(0,100,12,false).equals("P1 100"),"healthy token shows P-number and HP");
-  check(FightHudPolicy.partyToken(11,400,3,false).equals("P12 400"),"twelfth slot labels P12");
-  check(FightHudPolicy.partyToken(2,0,5,false).equals("P3 DOWN"),"zero HP reads DOWN");
-  check(FightHudPolicy.partyToken(2,-4,5,false).equals("P3 DOWN"),"negative HP reads DOWN");
-  check(FightHudPolicy.partyToken(4,87,9,true).equals("P5 DISCONNECTED"),"disconnected reads DISCONNECTED");
-  check(FightHudPolicy.partyToken(4,0,9,true).equals("P5 DOWN"),"DOWN wins over DISCONNECTED");
-  check(FightHudPolicy.partyToken(5,64,0,false).equals("P6 64 NO EGGS"),"zero eggs appends NO EGGS");
-  check(FightHudPolicy.partyToken(5,64,-1,false).equals("P6 64 NO EGGS"),"negative eggs appends NO EGGS");
-  check(FightHudPolicy.partyToken(5,64,1,false).equals("P6 64"),"one egg shows no flag");
-  check(FightHudPolicy.partyToken(5,0,0,false).equals("P6 DOWN"),"down with zero eggs reads DOWN only");
-  check(FightHudPolicy.partyToken(5,64,0,true).equals("P6 DISCONNECTED"),"disconnected hides the egg flag");
-  check(FightHudPolicy.partyToken(0,1,0,false).equals("P1 1 NO EGGS"),"one HP still shows its number");
+  check(FightHudPolicy.partyToken(0,100,12,false,0,24).equals("P1 100 E12/24"),"healthy token shows P-number, HP, and eggs");
+  check(FightHudPolicy.partyToken(11,400,3,false,0,24).equals("P12 400 E3/24"),"twelfth slot labels P12");
+  check(FightHudPolicy.partyToken(2,0,5,false,0,24).equals("P3 DOWN"),"zero HP reads DOWN");
+  check(FightHudPolicy.partyToken(2,-4,5,false,0,24).equals("P3 DOWN"),"negative HP reads DOWN");
+  check(FightHudPolicy.partyToken(4,87,9,true,0,24).equals("P5 DISCONNECTED"),"disconnected reads DISCONNECTED");
+  check(FightHudPolicy.partyToken(4,0,9,true,0,24).equals("P5 DOWN"),"DOWN wins over DISCONNECTED");
+  check(FightHudPolicy.partyToken(5,64,0,false,0,24).equals("P6 64 NO EGGS"),"zero eggs appends NO EGGS");
+  check(FightHudPolicy.partyToken(5,64,-1,false,0,24).equals("P6 64 NO EGGS"),"negative eggs appends NO EGGS");
+  check(FightHudPolicy.partyToken(5,64,1,false,0,24).equals("P6 64 E1/24"),"one egg shows its count");
+  check(FightHudPolicy.partyToken(5,0,0,false,0,24).equals("P6 DOWN"),"down with zero eggs reads DOWN only");
+  check(FightHudPolicy.partyToken(5,64,0,true,0,24).equals("P6 DISCONNECTED"),"disconnected hides the egg flag");
+  check(FightHudPolicy.partyToken(0,1,0,false,0,24).equals("P1 1 NO EGGS"),"one HP still shows its number");
+  // Stage B: fresh pickup deltas, the regional cap, defensive clamps.
+  check(FightHudPolicy.partyToken(0,100,12,false,3,24).equals("P1 100 E12/24 +3"),"a fresh pickup appends its delta");
+  check(FightHudPolicy.partyToken(0,100,24,false,1,24).equals("P1 100 E24/24 +1"),"a cap-clipped pickup shows the actual delta");
+  check(FightHudPolicy.partyToken(0,100,6,false,1,8).equals("P1 100 E6/8 +1"),"the regional cap reads 8");
+  check(FightHudPolicy.partyToken(0,100,8,false,0,8).equals("P1 100 E8/8"),"full regional eggs show the cap");
+  check(FightHudPolicy.partyToken(0,100,12,false,0,24).equals("P1 100 E12/24"),"a stale pickup shows no delta");
+  check(FightHudPolicy.partyToken(0,100,12,false,-2,24).equals("P1 100 E12/24"),"a negative delta shows no delta");
+  check(FightHudPolicy.partyToken(0,100,12,false,3,0).equals("P1 100 E12/1 +3"),"a zero cap clamps to one");
+  check(FightHudPolicy.partyToken(2,0,5,false,3,24).equals("P3 DOWN"),"DOWN hides a stale delta");
+  check(FightHudPolicy.partyToken(4,87,9,true,3,24).equals("P5 DISCONNECTED"),"DISCONNECTED hides a stale delta");
   // Join: slot order, separator, empty set, count bound.
   check(FightHudPolicy.partyLine(new String[0],0).equals(""),"no present players compose no line");
   check(FightHudPolicy.partyLine(new String[]{"P1 100"},1).equals("P1 100"),"one token stands alone");
@@ -90,17 +100,21 @@ public final class FightHudPolicyChecks {
   // bodies it (no row views, no party block) during live fights.
   String composed=FightHudPolicy.partyLine(new String[]{"P1 100","P2 87","P3 DOWN","P4 64 NO EGGS","P5 DISCONNECTED"},5);
   check(!HudText.partyLine(composed),"the compact line is not a party-row line");
-  // Character budget: the longest token is the disconnect flag; the
-  // twelve-player worst case wraps to at most five body lines at
-  // ~52 chars per line (13sp in 340dp), inside the 40% cap, and the
-  // typical case fits three wrapped lines.
-  check(FightHudPolicy.partyToken(11,400,0,true).length()==16,"the longest token is sixteen chars");
-  String[] worst=new String[12]; for(int i=0;i<12;i++) worst[i]=FightHudPolicy.partyToken(i,400,0,true);
-  check(FightHudPolicy.partyLine(worst,12).length()==216,"the twelve-player worst case is 216 chars");
-  String[] typical=new String[12]; for(int i=0;i<12;i++) typical[i]=FightHudPolicy.partyToken(i,100,12,false);
-  check(FightHudPolicy.partyLine(typical,12).length()==108,"the twelve-player typical case is 108 chars");
-  String[] four=new String[4]; for(int i=0;i<4;i++) four[i]=FightHudPolicy.partyToken(i,100,12,false);
-  check(FightHudPolicy.partyLine(four,4).length()==33,"the four-player line fits one body line");
+  // Character budget: the longest token is a healthy player at the
+  // cap with a fresh delta; the twelve-player worst case wraps to
+  // five body lines at ~52 chars per line (13sp in 340dp), the
+  // typical case to four, and the four-player line to two. The
+  // typical twelve-player block is 161dp, still under the 177dp
+  // cap; the worst case and a typical case plus a revive prompt
+  // reach the cap and scroll, which is the cap's designed behavior
+  // (the title and boss bar stay visible; the scroll pins to top).
+  check(FightHudPolicy.partyToken(11,400,24,false,3,24).length()==17,"the longest token is seventeen chars");
+  String[] worst=new String[12]; for(int i=0;i<12;i++) worst[i]=FightHudPolicy.partyToken(i,400,24,false,3,24);
+  check(FightHudPolicy.partyLine(worst,12).length()==228,"the twelve-player worst case is 228 chars");
+  String[] typical=new String[12]; for(int i=0;i<12;i++) typical[i]=FightHudPolicy.partyToken(i,100,12,false,0,24);
+  check(FightHudPolicy.partyLine(typical,12).length()==192,"the twelve-player typical case is 192 chars");
+  String[] four=new String[4]; for(int i=0;i<4;i++) four[i]=FightHudPolicy.partyToken(i,100,12,false,0,24);
+  check(FightHudPolicy.partyLine(four,4).length()==61,"the four-player line wraps to two body lines");
   System.out.println("FightHudPolicyChecks: "+checks+" checks passed");
  }
 }

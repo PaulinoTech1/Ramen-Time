@@ -68,6 +68,13 @@ public final class HapticRouterChecks {
   check(HapticRouter.resolve(131072)==Feedback.Event.EggPickup);
   check(HapticRouter.resolve(65536|131072)==Feedback.Event.EggPickup);
   check(HapticRouter.resolve(-1)==Feedback.Event.GroundSlam);
+  // Stage B: the pickup bit has an explicit lowest-priority entry.
+  // It resolves EggPickup with an unknown bit beside it (the pair
+  // sweep above already covers every documented bit beside it),
+  // and the sound-only cluck mask changes nothing.
+  check(HapticRouter.resolve(1|131072)==Feedback.Event.EggPickup);
+  check(HapticRouter.resolve(1|65536|131072)==Feedback.Event.EggPickup);
+  check(HapticRouter.resolve(1|1024|2048|16384)==Feedback.Event.EggPickup);
   // Participant bit test over the whole mask space at 12 players.
   for(int mask=0;mask<4096;mask++) for(int p=0;p<12;p++)
    check(HapticRouter.isParticipant(mask,p)==((mask&(1<<p))!=0));

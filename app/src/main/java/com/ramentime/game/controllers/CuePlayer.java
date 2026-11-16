@@ -15,6 +15,9 @@ final class CuePlayer {
  private long damageAt;
  private long cluckAt;
  private long hitAt;
+ private long pickupAt;
+ private long pickupFullAt;
+ private long emptyAt;
  void playDamage() { long now=SystemClock.uptimeMillis(); if(now-damageAt<100) return; damageAt=now; play(sweep(420,90,120)); }
  /** Sharp bright crack when a player's egg connects with a boss (Batch B/A6): distinct from the damage sweep (lower, longer) and the pop. Throttled so 12 players cannot stack tracks. */
  void playHit() { long now=SystemClock.uptimeMillis(); if(now-hitAt<60) return; hitAt=now; play(concat(tone(2000,25),tone(1400,35))); }
@@ -30,6 +33,12 @@ final class CuePlayer {
  void playPop() { play(pop()); }
  /** A single low impact cue for the shared landing, not one per player. */
  void playGroundImpact() { play(sweep(100,35,180)); }
+ /** Rising load blip when a pickup grants eggs (Dynamic Combat Evolution Stage B): a short upward sweep, distinct from the hit crack (higher, two-tone), the damage sweep (lower, longer), and the pop (a single short tone). Throttled so simultaneous pickups cannot stack tracks; the grant itself is gated per player by the 15-tick refill gate. */
+ void playPickup() { long now=SystemClock.uptimeMillis(); if(now-pickupAt<100) return; pickupAt=now; play(sweep(600,1200,70)); }
+ /** Low double-tap when the pickup button is pressed at the egg cap (Dynamic Combat Evolution Stage B): two low thumps with a silence gap, distinct from the ground impact (a single long sweep) and the damage sweep. Throttled so Square mashing at the cap cannot flood. */
+ void playPickupFull() { long now=SystemClock.uptimeMillis(); if(now-pickupFullAt<300) return; pickupFullAt=now; play(concat(tone(200,35),concat(silence(30),tone(200,35)))); }
+ /** Short dry click when throwing with no egg (Dynamic Combat Evolution Stage B): a brief falling sweep, distinct from the rising pickup sweep and the hit crack. Throttled so repeated empty throws cannot flood. */
+ void playEmptyThrow() { long now=SystemClock.uptimeMillis(); if(now-emptyAt<250) return; emptyAt=now; play(sweep(900,500,40)); }
  /** Menacing boss cluck: three low descending chirps with gaps, throttled
   * so overlapping triggers never stack. Procedural like every other cue;
   * no mute (cues have no mute control; the music mute covers music only).

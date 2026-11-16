@@ -34,16 +34,26 @@ package com.ramentime.game.controllers;
  *    present player gets one token: P-number plus HP, or DOWN, or
  *    DISCONNECTED, with NO EGGS only when the egg count is zero. What
  *    was dropped, and why: names (the lobby taught P-number to
- *    character, and the cue/outcomes already speak P-numbers); egg
- *    counts above zero (no decision changes between 12 and 9 eggs;
- *    zero means go pick up); pickup deltas (the 3D +N over the
- *    player's head already covers reload feedback); revive-progress
- *    percents (the helper knows they are helping; the downed
- *    player's DOWN plus the revive prompt carry the decision).
- *    Result screens keep the full rows (the fight is over; the
- *    arena is idle). The compact line is body text, never a party
- *    row: it carries no "| HP" / "| Eggs" shape, so GameHudView
- *    bodies it and the party block stays gone. */
+ *    character, and the cue/outcomes already speak P-numbers);
+ *    revive-progress percents (the helper knows they are helping; the
+ *    downed player's DOWN plus the revive prompt carry the decision).
+ *    Egg counts and pickup deltas were dropped too, on the stated
+ *    premise that "the 3D +N over the player's head already covers
+ *    reload feedback". That premise was FALSE (Stage A audit verdict
+ *    4): no 3D pickup marker exists, and the +N text append runs only
+ *    in the non-live-fight branch, so a live fight showed no pickup
+ *    feedback at all. Dynamic Combat Evolution Stage B (Boss decision
+ *    D4, 2026-11-15: repair pickup feedback on existing contracts)
+ *    restores both to the token: a living player shows
+ *    "E<eggs>/<cap>" plus " +<delta>" while a pickup is fresh, from
+ *    the authoritative snapshot inventory and the existing
+ *    pickupDelta JNI. The line grows (typical twelve-player case 108
+ *    to 192 chars, four wrapped lines, 161dp: still under the 177dp
+ *    cap; with a revive prompt it reaches the cap and scrolls, which
+ *    is the cap's designed behavior). Result screens keep the full
+ *    rows (the fight is over; the arena is idle). The compact line is
+ *    body text, never a party row: it carries no "| HP" / "| Eggs"
+ *    shape, so GameHudView bodies it and the party block stays gone. */
 final class FightHudPolicy {
  private FightHudPolicy() {}
  /** Fraction of the screen height a live-fight HUD block may cover. */
@@ -67,13 +77,24 @@ final class FightHudPolicy {
   * reports downed players as disconnected in the snapshot, so the
   * caller passes the input-array connected flag and this priority
   * keeps the two states from colliding. A living, connected player
-  * shows HP, plus NO EGGS only when the egg count is zero. Slot is
-  * 0-based; the label is P(slot+1). */
- static String partyToken(int slot,int hp,int eggs,boolean disconnected) {
+  * shows HP plus the egg count against the arena cap ("E12/24"),
+  * plus the fresh pickup delta (" +3") while one is fresh; zero eggs
+  * reads NO EGGS with no count segment (the count is implied).
+  * DOWN and DISCONNECTED hide the egg state: a downed player's eggs
+  * carry no decision, and a disconnected player's snapshot is
+  * stale. Slot is 0-based; the label is P(slot+1). The delta is the
+  * existing pickupDelta JNI value (0 when stale); the cap is the
+  * existing arena rule (24 combat, 8 regional) via the eggCap JNI.
+  * Shape and text only, never color: the egg state is a number, the
+  * empty state is a word, the pickup event is a "+N" suffix. */
+ static String partyToken(int slot,int hp,int eggs,boolean disconnected,int pickupDelta,int eggCap) {
   String who="P"+(slot+1);
   if(hp<=0) return who+" DOWN";
   if(disconnected) return who+" DISCONNECTED";
-  return who+" "+Math.max(0,hp)+(eggs<=0?" NO EGGS":"");
+  if(eggs<=0) return who+" "+Math.max(0,hp)+" NO EGGS";
+  String token=who+" "+Math.max(0,hp)+" E"+Math.max(0,eggs)+"/"+Math.max(1,eggCap);
+  if(pickupDelta>0) token+=" +"+pickupDelta;
+  return token;
  }
  /** The compact party line: the tokens of the present players in slot
   * order, joined with the party separator. An empty set composes to

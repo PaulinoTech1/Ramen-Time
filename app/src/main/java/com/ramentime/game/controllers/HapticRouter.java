@@ -19,8 +19,9 @@ public final class HapticRouter {
   * bits, or the sound-only cluck alone). Priority, highest first:
   * GroundSlam, PlayerThrown, PoisonPeck, PhoenixScream, Cluck,
   * PlayerDamage, EggImpact, EggThrow, Revived, Dodge, ChargeReady,
-  * then EggPickup as the default for pickup, teleport-hit,
-  * phase-change, cured, and any unknown bit. */
+  * then EggPickup as the explicit entry for the pickup bit, with
+  * the same event as the default for teleport-hit, phase-change,
+  * cured, and any unknown bit. */
  public static Feedback.Event resolve(int rawEvents) {
   int events=rawEvents & ~CLUCK_SOUND_BIT;
   if(events==0) return null;
@@ -35,6 +36,13 @@ public final class HapticRouter {
   if((events&(128|256))!=0) return Feedback.Event.Revived;
   if((events&8)!=0) return Feedback.Event.Dodge;
   if((events&16)!=0) return Feedback.Event.ChargeReady;
+  // Stage B: the pickup bit has an explicit lowest-priority entry
+  // instead of reaching EggPickup only through the default below,
+  // so its position is pinned and a future bit cannot silently
+  // change what a pickup feels like. The resolution is identical
+  // to before: the default still covers teleport-hit,
+  // phase-change, cured, and unknown bits with the same event.
+  if((events&1)!=0) return Feedback.Event.EggPickup;
   return Feedback.Event.EggPickup;
  }
  /** True when an egg impact fired for this player this frame but a

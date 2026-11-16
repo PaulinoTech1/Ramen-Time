@@ -34,7 +34,13 @@ public final class AndroidFeedback implements Feedback {
    long[] timings; int[] amplitudes;
    switch(event) {
     case GroundSlam: timings=new long[]{75,35,150}; amplitudes=new int[]{255,0,200}; break;
-    case Dodge: case ChargeReady: case EggPickup: timings=new long[]{25}; amplitudes=new int[]{70}; break;
+    case Dodge: case ChargeReady: timings=new long[]{25}; amplitudes=new int[]{70}; break;
+    // Stage B: the pickup gets its own light double-tap, distinct
+    // from the single-blip Dodge/ChargeReady and the heavier
+    // throw/impact thump. The default-tier bits (teleport-hit,
+    // phase-change, cured, unknown) share it, as they shared the
+    // old blip; the feel is UNVERIFIED until felt on a controller.
+    case EggPickup: timings=new long[]{25,40,25}; amplitudes=new int[]{70,0,70}; break;
     case EggThrow: case EggImpact: case TeleportArrival: timings=new long[]{60}; amplitudes=new int[]{130}; break;
     case ElectricExplosion: case PoisonWarning: timings=new long[]{50,60,50,60,50}; amplitudes=new int[]{180,0,180,0,180}; break;
     case PoisonPeck: timings=new long[]{90,80,40,100,40}; amplitudes=new int[]{230,0,80,0,80}; break;
