@@ -644,7 +644,11 @@ int main() {
    require(w.gateGuarded(1),"the barrier reads the same bit the travel block reads");
    require(!w.travel(0,1),"a blocked gate does not open while its guard lives");
    require(w.area==AreaId::Canal,"the blocked crossing leaves the area unchanged");
-   require(w.gatePrompt(0)=="Defeat the Kettle Warden to travel to Kelley Square - the square, the circle, the negotiations.","the guarded prompt names the guard and the destination");
+   // D1 re-pin (justification: the guarded prompt now states that the
+   // guard waits here in this district, so the requirement is located,
+   // not just named; the guard, the destination, and the block are
+   // unchanged).
+   require(w.gatePrompt(0)=="Defeat the Kettle Warden to travel to Kelley Square - the square, the circle, the negotiations. It waits here in this district.","the guarded prompt names the guard, the destination, and the guard's location");
    require(w.gateLine(0).find("Defeat the Kettle Warden to travel to Kelley Square")!=std::string::npos,"the status line carries the guard prompt too");
    w.gateBlockMask=0; w.gateGuardName[1]=nullptr; w.gateCooldown=0;
    require(w.gatePrompt(0)=="Cross to travel to Kelley Square - the square, the circle, the negotiations.","the prompt returns to normal once the guard falls");

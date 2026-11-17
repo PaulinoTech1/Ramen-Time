@@ -60,6 +60,35 @@ inline bool mapEdge(AreaId a,AreaId b,float& distance) {
  if((a==AreaId::TechnocopiaLobby && b==AreaId::TechnocopiaResearch) || (a==AreaId::TechnocopiaResearch && b==AreaId::TechnocopiaLobby)) { distance=kMapEdgeInterior; return true; }
  return false;
 }
+// The gate-side word for a gateSide code (-1 west, +1 east, -2 south,
+// +2 north), shared by the objective direction and the map route
+// annotation so the two surfaces cannot disagree about a gate's name.
+inline const char* gateSideWord(int side) { return side==-1?"west":side==1?"east":side==-2?"south":side==2?"north":""; }
+// The gate side of one map hop (from -> to), in gateSide codes, or 0
+// when the hop is not a street gate (the Technocopia links). Derived
+// from kAreas, the same table travel() reads, so a hop's side and the
+// gate the party would walk through are the same side.
+inline int mapHopSide(AreaId from,AreaId to) {
+ if(from==AreaId::Count || to==AreaId::Count) return 0;
+ const auto& def=kAreas[static_cast<std::size_t>(from)];
+ if(to==def.west) return -1;
+ if(to==def.east) return 1;
+ if(to==def.south) return -2;
+ if(to==def.north) return 2;
+ return 0;
+}
+// The short district name: the kAreas name up to " - " ("Worcester
+// Common - Burnside Fountain and Turtle Boy" -> "Worcester Common").
+// The objective and map annotations name the district the party stands
+// in; the full kAreas name carries the street description and would
+// bloat a direction line. Derived from kAreas, never a second table,
+// so it cannot drift from the area names.
+inline std::string areaShortName(AreaId area) {
+ if(area==AreaId::Count) return "";
+ const std::string name=kAreas[static_cast<std::size_t>(area)].name;
+ const auto cut=name.find(" - ");
+ return cut==std::string::npos?name:name.substr(0,cut);
+}
 // Route planning (M14): BFS over the map graph. Walking is 0.04
 // units/tick (2.4/s), a scooter is 0.08 (4.8/s, exactly 2x). The times
 // are the walk the player still has to make; the map never teleports.
@@ -235,6 +264,24 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    out+="Route to " + std::string(kAreas[static_cast<std::size_t>(destination)].name) + ": ";
    for(std::size_t i=0;i<route.path.size();i++) { if(i>0) out+=" -> "; out+=kAreas[static_cast<std::size_t>(route.path[i])].name; }
    out+=std::string(" | walk ") + std::to_string(static_cast<int>(std::round(route.walkSeconds))) + "s | scooter " + std::to_string(static_cast<int>(std::round(route.scooterSeconds))) + "s\n";
+   // D1 (area-access audit): the route itself stays the direct BFS
+   // path (mapRoute is a pure graph derivation and never strands the
+   // player: every guard is beatable from its own gate's area), but
+   // every guarded hop on it is annotated on its own line, so the map
+   // no longer directs the player into a shut gate with no warning.
+   // C2 spoiler gating, mirroring the gate prompt: a discovered guard
+   // is named, an undiscovered one stays the generic form, and no
+   // annotation ever reveals a second guard (D2 stays held). One line
+   // per guarded hop keeps every line inside the map line cap.
+   for(std::size_t i=0;i+1<route.path.size();i++) {
+    const int side=mapHopSide(route.path[i],route.path[i+1]);
+    if(side==0) continue;
+    const auto guard=livingGateGuard(route.path[i],side,progress);
+    if(guard==BossId::Count) continue;
+    out+="Guarded gate: ";
+    if(progress.bosses[static_cast<std::size_t>(guard)].discovered) out+="defeat the "+bossShortName(guard)+" first; it guards the "+std::string(gateSideWord(side))+" gate in "+areaShortName(route.path[i])+".\n";
+    else out+="defeat the boss guarding the "+std::string(gateSideWord(side))+" gate in "+areaShortName(route.path[i])+" first.\n";
+   }
   }
   // A19: an empty route is explained, not silent. An unvisited
   // destination is never named (the map shows "???" for it); a visited

@@ -266,9 +266,14 @@ int main(){
  // campaign objective takes over in the same line: the Warden is beaten,
  // so the next seal is the Census Hen (registry order), one seal held,
  // and from the Canal the way to Portland Street is the west gate.
+ // D1 re-pin (justification: the Tonkotsu Titan guards the Canal west
+ // gate and is alive and undiscovered in this state, so the objective
+ // now names the requirement generically instead of directing the
+ // player into the shut gate; the destination and the gate are
+ // unchanged, only the guard-blind direction is gone).
  require(s.explorationGoal().find("Strengthen your bowl")==std::string::npos && s.explorationGoal().find("Retry the chicken")==std::string::npos,"winning retires the opening recovery objective");
  require(s.explorationGoal().find("The Census Hen")!=std::string::npos && s.explorationGoal().find("Seals 1/14")!=std::string::npos,"winning hands the objective to the campaign: the next seal after the beaten Warden");
- require(s.explorationGoal().find("Take the west gate")!=std::string::npos,"the campaign objective points from the Canal back west toward Portland Street");
+ require(s.explorationGoal().find("A boss guards the west gate here in Canal Ramen District. Defeat it first, then take the west gate.")!=std::string::npos,"the campaign objective names the guard requirement from the Canal back west toward Portland Street");
  require(s.objectiveArea()==AreaId::PortlandStreet,"the objective area follows the next seal");
  // --- Restart during a LIVE close QTE / black-hole QTE (C5-3): the
  // restart fix discards the QTE with the fight it belonged to, so no

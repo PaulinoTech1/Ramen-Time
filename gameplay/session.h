@@ -449,17 +449,36 @@ struct Session {
  // "" when already there or unreachable. The route runs over the full
  // map graph, not just visited areas: the objective may point at an area
  // the player has not visited yet, and the first gate is still the way.
+ // D1 (area-access audit): the direction is guard-aware. When a living
+ // guard holds the first-hop gate, the line names the requirement
+ // instead of directing the player into a shut gate: the route is NOT
+ // rerouted around the guard (the guard is the content on the way, and
+ // some destinations have no other route), the requirement is stated.
+ // C2 spoiler gating, mirroring refreshGateGuards/gatePrompt: a
+ // discovered guard is named, an undiscovered one stays generic, and
+ // the first living guard is the only one ever named (D2 stays held).
+ // Callers append "."; both guarded forms are complete sentences that
+ // take the trailing period exactly like the plain direction.
  std::string firstGateDirection(AreaId target) const {
   if(target==AreaId::Count || target==world.area) return "";
   const auto route=mapRoute(world.area,target);
   if(route.path.size()<2) return "";
   const auto next=route.path[1];
   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
-  if(next==def.east) return "Take the east gate";
-  if(next==def.west) return "Take the west gate";
-  if(next==def.south) return std::string("Take the south gate via ")+(def.southStreet?def.southStreet:"");
-  if(next==def.north) return std::string("Take the north gate via ")+(def.northStreet?def.northStreet:"");
-  return "";
+  int side=0; std::string via;
+  if(next==def.east) side=1;
+  else if(next==def.west) side=-1;
+  else if(next==def.south) { side=-2; via=def.southStreet?def.southStreet:""; }
+  else if(next==def.north) { side=2; via=def.northStreet?def.northStreet:""; }
+  else return "";
+  const std::string sideWord=gateSideWord(side);
+  const std::string take="take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
+  const auto guard=livingGateGuard(world.area,side,bossProgress);
+  if(guard==BossId::Count) return "Take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
+  const std::string here=areaShortName(world.area);
+  if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered)
+   return "Defeat the "+bossShortName(guard)+", guarding the "+sideWord+" gate here in "+here+", then "+take;
+  return "A boss guards the "+sideWord+" gate here in "+here+". Defeat it first, then "+take;
  }
  std::string explorationGoal() const {
   const auto o=objectiveState();
@@ -644,8 +663,8 @@ struct Session {
  // area + walker position, in exactly the interact routing loop's order
  // (Kettle Warden first ... Truffle Tyrant last, Golden rematch after
  // the Susano choice), so the prompt names the boss a press would
- // actually challenge. The Rail Conductor has no gate guard: the
- // Conductor guards Portland Street's east gate (see kGateGuards), so a
+ // actually challenge. The Rail Conductor guards Portland Street's
+ // east gate (see kGateGuards), so a
  // press at the platform edge inside the gate trigger challenges the
  // Conductor, and travel through the gate stays blocked until the
  // Conductor is beaten. Returns Count when no boss trigger is under the
@@ -1543,6 +1562,17 @@ struct Session {
     if(domainWon) recordDomainOnFinalGolden(domain);
    }
    regional.reset();
+   // D3 (area-access audit): a fight ends back in live exploration
+   // with the walkers exactly where the fight started and the gate
+   // cooldown frozen at whatever it was (normally 0: it never ticks
+   // during a fight). Without a re-arm, the next exploration tick
+   // travels a party standing in a freshly opened gate zone with zero
+   // input (the Chalk Comb trigger fully covers the Common south gate,
+   // so this was the default outcome there). Re-arm travel()'s own
+   // 30-tick cooldown, the same disarm every other transition uses
+   // (travel, restore, enter), so the party must still be standing in
+   // the gate after the grace window to cross.
+   world.gateCooldown=30;
    world.requireRelease();
    return;
   }
@@ -1550,9 +1580,12 @@ struct Session {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { any=true; living=living||regional->arena().players[i].health>0; }
   if(any && !living) {
    // A wipe records the best stage reached, then resets to stage 1 for
-   // the next attempt; no campaign progress is lost.
+   // the next attempt; no campaign progress is lost. The D3 re-arm
+   // applies here too: the guard still holds its own gate, but another
+   // walker may stand in a different, open gate, and the wipe tail
+   // returns to the same live world with the same frozen cooldown.
    if(regional->id()==BossId::SusanoChicken) recordSusanoBestStage(regional->susanoStage());
-   regional.reset(); world.requireRelease();
+   regional.reset(); world.gateCooldown=30; world.requireRelease();
   }
  }
  // Interactive boss cinematics: the QTE sequence runs while the entrance

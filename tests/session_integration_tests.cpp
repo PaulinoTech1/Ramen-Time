@@ -1434,9 +1434,12 @@ int main() {
    const auto guide=s.explorationGuideText(1);
    require(guide.find("Kettle Warden")<guide.find("AT GATE - Defeat the Census Hen"),"the objective stays first and the guard requirement surfaces below it");
   }
-  // The map route does not know about guards: it still plots the direct
-  // path through a guarded gate. That is the documented limitation; the
-  // guard is beatable from the gate's own area, so the route never
+  // The map route itself stays guard-blind by design: mapRoute is a
+  // pure graph derivation and still plots the direct path through a
+  // guarded gate. The D1 fix annotates the plotted route in mapText
+  // (one "Guarded gate:" line per guarded hop) and names the
+  // requirement in the objective direction, rather than rerouting:
+  // the guard is beatable from the gate's own area, so the route never
   // strands the player, and the guard prompt is the feedback at the gate.
   {
    HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);

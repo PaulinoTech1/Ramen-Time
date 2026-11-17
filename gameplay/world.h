@@ -453,12 +453,15 @@ struct DistrictWorld {
   if(dest==AreaId::Count) return "";
   // Gate guards: a guarded gate names its living guard and the
   // destination instead of the crossing prompt, so the requirement is
-  // visible the moment the player arrives. The name comes from the
-  // transient guard state Session refreshes; with no guard set this is
-  // exactly the unguarded prompt, so unguarded gates read unchanged.
+  // visible the moment the player arrives, and states that the guard
+  // waits here in this district (D1: the requirement is located, not
+  // just named; the guard's trigger overlaps this gate in this area,
+  // so the sentence is true for every table entry). The name comes from
+  // the transient guard state Session refreshes; with no guard set this
+  // is exactly the unguarded prompt, so unguarded gates read unchanged.
   const int idx=gateSideIndex(side);
   const char* guard=idx>=0?gateGuardName[static_cast<std::size_t>(idx)]:nullptr;
-  if(guard!=nullptr && *guard!='\0') return std::string("Defeat the ")+guard+" to travel to "+kAreas[static_cast<std::size_t>(dest)].name+".";
+  if(guard!=nullptr && *guard!='\0') return std::string("Defeat the ")+guard+" to travel to "+kAreas[static_cast<std::size_t>(dest)].name+". It waits here in this district.";
   // "Cross to travel" (no press): seamless gates travel on walking in.
   // The G7 binding-render rationale no longer applies to gates, because
   // no Confirm press is involved; GameActivity's replace() leaves a
