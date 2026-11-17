@@ -856,5 +856,27 @@ int main() {
   if(t%100==0) { DistrictWorld roundtrip; require(loadWorld(saveWorld(soak),roundtrip) && saveWorld(roundtrip)==saveWorld(soak),"soak exact restore and residency rebuild"); }
  }
  require(soak.visits[1]>50,"soak repeatedly traverses connected areas");
+ {
+  // Pixel 0.1.23: crossedGate marks the tick a gate crossing happens.
+  ramen::DistrictWorld crossedW; crossedW.enter(15);
+  require(!crossedW.crossedGate,"a fresh world has crossed no gate");
+  crossedW.step(idle(),15);
+  require(!crossedW.crossedGate,"a step with no travel crosses no gate");
+  const auto& def=ramen::kAreas[static_cast<std::size_t>(crossedW.area)];
+  for(int i=0;i<4;i++) crossedW.walkers[static_cast<std::size_t>(i)]={def.eastGateX,0.f};
+  crossedW.gateCooldown=0;
+  crossedW.step(idle(),15);
+  require(crossedW.crossedGate && crossedW.area==def.east,"the travel tick sets crossedGate");
+  ramen::DistrictWorld crossedRestored;
+  require(loadWorld(saveWorld(crossedW),crossedRestored) && !crossedRestored.crossedGate,"crossedGate is transient: a restore carries no crossing");
+  crossedW.step(idle(),15);
+  require(!crossedW.crossedGate,"the next step clears crossedGate");
+  const auto& def2=ramen::kAreas[static_cast<std::size_t>(crossedW.area)];
+  for(int i=0;i<4;i++) crossedW.walkers[static_cast<std::size_t>(i)]={def2.eastGateX,0.f};
+  crossedW.gateCooldown=30;
+  crossedW.step(idle(),15);
+  require(!crossedW.crossedGate,"a cooldown-blocked gate sets no crossing");
+  require(crossedW.retreatToMarket(15) && crossedW.area==ramen::AreaId::Market && !crossedW.crossedGate,"the safe return is not a gate crossing");
+ }
  std::cout<<"world checks="<<checks<<" PASS; areas=10, detail slots=2, high props=8, mid props=2; no hardware/FPS measurement\n";
 }

@@ -10,12 +10,21 @@ static void require(bool b) {
 }
 int main() {
   for (float shade : {0.f, .2f, .8f, 1.f})
-    for (int tag = 0; tag < 3; tag++) {
-      float encoded = actorShade(shade, tag), decoded = encoded <= -3   ? -encoded - 3
+    for (int tag = 0; tag < 4; tag++) {
+      float encoded = actorShade(shade, tag), decoded = encoded <= -5   ? -encoded - 5
+                                                        : encoded <= -3 ? -encoded - 3
                                                         : encoded <= -1 ? -encoded - 1
                                                                         : encoded;
       require(std::abs(decoded - shade) < .000001f);
     }
+  {
+    Player still{};
+    still.health=100; still.vx=0; still.vz=0;
+    require(actorBob(still,10)==0);
+    Player moving{};
+    moving.health=100; moving.vx=.5f; moving.vz=0;
+    require(actorBob(moving,5)!=0);
+  }
   for (int state = 0; state < 24; state++) {
     Player p;
     p.connected = (state % 2) == 0;

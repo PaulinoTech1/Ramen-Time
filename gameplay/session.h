@@ -1350,6 +1350,7 @@ struct Session {
  // Settings toggle to change it is M11).
  CinematicCamera camera{};
  bool reducedMotion{};
+ bool longerPrompts{};
  // The world map (M12-M14): transient, never saved. One player opens
  // it and owns it; only the owner's Map press (or Dodge) closes it.
  MapState map{};
@@ -1803,6 +1804,7 @@ struct Session {
  // ends on the first step after the QTE resolves.
  void stepCinematic(const std::array<Input,12>& in,unsigned presence) {
   if(cinematicDef==nullptr) return;
+  cinematic.windowBonus=longerPrompts?30:0;
   // M-1 (Grok G-025/G-026): a downed AND disconnected player is not a
   // playable target. They cannot respond and the outcome is moot (0 HP),
   // but presence-only targeting suspends the shared deadline on them
@@ -3980,6 +3982,7 @@ struct Session {
     const auto areaBefore=world.area;
     world.step(in,presence,profiler);
     if(world.area!=areaBefore) showArrivalBanner();
+    if(world.crossedGate) progress.changed();
    }
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }

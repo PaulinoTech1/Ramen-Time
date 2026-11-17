@@ -296,7 +296,7 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
  auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep);
  if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,breathStep);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
- flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
+ flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,session.reducedMotion?0.f:ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
 }
 // DualSense build 1: each locked player's ring under the boss (concentric,
 // in the player's identity colour) and each aiming player's dotted line
@@ -1717,6 +1717,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   }
   if(boss.attack==ramen::BossAttack::Fire) for(int i=1;i<=10;i++) {
    float d=float(i)*.5f;
+   box(boss.x+boss.directionX*d,.08f,boss.z+boss.directionZ*d,.07f,.03f,.07f,1.f,.72f,.16f);
    for(float side:{-1.f,1.f}) box(boss.x+(boss.directionX*.825f-boss.directionZ*.565f*side)*d,.09f,boss.z+(boss.directionZ*.825f+boss.directionX*.565f*side)*d,.08f,.04f,.08f,1,.45f,.1f);
   }
   if(boss.attack==ramen::BossAttack::Orbit) for(int i=0;i<4;i++) { const float a=boss.orbitAngle[i]; box(boss.x+std::cos(a)*1.2f,.3f,boss.z+std::sin(a)*1.2f,.25f,.25f,.25f,.9f,.75f,.2f); }

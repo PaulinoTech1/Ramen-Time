@@ -160,6 +160,20 @@ int main() {
   for(int i=0;i<15;i++) q.step(in,7); // -> AwaitingInput, three players present
   require(cinematicDisplay(q,targeted)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.0\nP2 WAIT","a targeted prompt names only its target");
  }
+ {
+  // Longer prompts: the HUD seconds show the EFFECTIVE window (78+30
+  // = 108 ticks = 1.8 s) both before the deadline starts and while it
+  // counts down, with no jump at the deadline start.
+  const auto* d=cinematicDefById("fourth_egg");
+  QteSequence q; require(q.begin(d->prompts,d->promptCount,true),"the bonused display sequence begins (prelude skipped)");
+  q.windowBonus=30; // after begin, mirroring stepCinematic
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.8","PromptPreparation shows the full effective window, 1.8 s");
+  std::array<Input,12> in{}; for(auto& i:in) i.connected=true;
+  for(int i=0;i<15;i++) q.step(in,1); // -> AwaitingInput
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.8\nP1 WAIT","the countdown starts at the effective window with no jump");
+  for(int i=0;i<30;i++) q.step(in,1);
+  require(cinematicDisplay(q,*d)=="THE GOLDEN CHICKEN IS ABOUT TO STRIKE\nDODGE!\n1.3\nP1 WAIT","30 ticks in, the bonused countdown reads 1.3 s");
+ }
  std::cout<<"cinematic tests: "<<checks<<" checks passed\n";
  return 0;
 }

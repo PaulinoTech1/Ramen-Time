@@ -2,6 +2,7 @@
 #include "restaurant.h"
 #include "profiler.h"
 #include "scooter.h"
+#include <algorithm>
 #include "tether.h"
 #include "boss_registry.h"
 #include <iomanip>
@@ -266,6 +267,7 @@ inline constexpr float kTechnocopiaFloor6ElevatorX=kTechnocopiaElevatorX,kTechno
 // trigger; the east gate (6.5,0) sits 6.5 away. Session still guards
 // the branch with the M2 gate rule for consistency.
 inline constexpr float kAntiquarianX=0.f,kAntiquarianZ=-2.f;
+#include "sites.h"
 struct WorldLandmark { const char* name; const char* blurb; };
 inline constexpr std::array<WorldLandmark,7> kWorldLandmarks{{
  {"Great Bowl Valley","the valley neighborhood, where the broth runs deep"},
@@ -313,6 +315,9 @@ struct DistrictWorld {
  std::array<ChunkDetail,kDetailSlots> details{};
  std::array<bool,12> confirmHeld{};
  int gateCooldown{};
+ // Set on the tick step() crosses a gate, cleared on the next step.
+ // Transient, never saved: saveWorld serializes named fields only.
+ bool crossedGate{};
  // Feel Alive A5: transient tether-clamp observation for the guide.
  // Set when clampToTether holds a mover at the party edge (240 ticks
  // of notice), never saved: the RTWORLD record is unchanged.
@@ -816,6 +821,12 @@ struct DistrictWorld {
  // Street only, radius 2. Norwich Street holds no other landmark, no
  // Easter egg, no boss trigger, and no fixed NPC; the east gate sits
  // 6.5 away, so no gate conflict exists.
+ // The site line for the door this player stands at, or null on open
+ // ground. The table lives in gameplay/sites.h; this is the query.
+ const char* siteLine(unsigned player) const {
+  if(player>=12) return nullptr;
+  return siteLineAt(area,walkers[player].x,walkers[player].z);
+ }
  bool nearAntiquarianSociety(unsigned player) const {
   if(player>=12 || area!=AreaId::NorwichStreet) return false;
   const auto& p=walkers[player];
@@ -895,6 +906,7 @@ struct DistrictWorld {
  bool inTechnocopia() const { return area==AreaId::TechnocopiaLobby || area==AreaId::TechnocopiaResearch; }
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring) return;
+  crossedGate=false;
   gateCooldown=std::max(0,gateCooldown-1);
   if(tetherClampTicks>0) --tetherClampTicks;
   bool travelled=false;
@@ -928,7 +940,7 @@ struct DistrictWorld {
    // Session's interaction routing still runs first and consumes the
    // frame when a landmark/NPC fires, and its nearGate guards keep a
    // gate-zone press from firing an interaction instead of traveling.
-   if(travel(i,presence,profiler)) { travelled=true; break; } // party travels together, at most once/tick
+   if(travel(i,presence,profiler)) { travelled=true; crossedGate=true; break; } // party travels together, at most once/tick
   }
   if(!travelled) refresh(presence,profiler);
  }

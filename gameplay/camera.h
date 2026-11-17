@@ -40,6 +40,10 @@ struct CameraFrame {
  float zoom{1.0f}; // >1 = closer (the renderer's halfZ is divided by zoom)
 };
 inline CameraFrame gameplayCameraFrame() { return CameraFrame{}; }
+// Town is the same oblique view, pulled in so a cook's hat still reads.
+// Gates at x = ±6.5 stay inside a 16:9 frame at this zoom.
+inline constexpr float kTownZoom=1.45f;
+inline CameraFrame townCameraFrame() { CameraFrame f=gameplayCameraFrame(); f.zoom=kTownZoom; return f; }
 inline constexpr int kCameraReturnTicks=30; // smooth return to gameplay after a cinematic
 inline constexpr float kCameraPanXMax=8.f; // the arena is 16 wide
 inline constexpr float kCameraPanZMax=6.f; // the arena is 12 deep
@@ -304,7 +308,7 @@ struct CinematicCamera {
    case QteState::CameraTransition: return moveIn*0.5f+moveIn*0.5f*static_cast<float>(q.stateTicks)/static_cast<float>(kQteCameraTransitionTicks);
    case QteState::PromptPreparation: return spanStart+span*0.2f*static_cast<float>(q.stateTicks)/static_cast<float>(kQtePromptPreparationTicks);
    case QteState::AwaitingInput: {
-    const int w=std::max(1,q.activePrompt().windowTicks);
+    const int w=std::max(1,q.effectiveWindowTicks(q.activePrompt().windowTicks));
     return spanStart+span*(0.2f+0.6f*static_cast<float>(std::min(q.ticksInPrompt,w))/static_cast<float>(w));
    }
    case QteState::ResultAnimation: return spanStart+span*(0.8f+0.2f*static_cast<float>(q.stateTicks)/static_cast<float>(kQteResultAnimationTicks));

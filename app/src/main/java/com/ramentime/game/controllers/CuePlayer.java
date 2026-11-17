@@ -13,6 +13,7 @@ final class CuePlayer {
  private final Handler handler=new Handler(Looper.getMainLooper());
  private boolean closed;
  private long damageAt;
+ private long rainAt;
  private long cluckAt;
  private long hitAt;
  private long pickupAt;
@@ -33,6 +34,10 @@ final class CuePlayer {
  void playPop() { play(pop()); }
  /** A single low impact cue for the shared landing, not one per player. */
  void playGroundImpact() { play(sweep(100,35,180)); }
+ void playThrow() { play(sweep(720,380,70)); }
+ void playDodge() { play(sweep(880,1400,60)); }
+ void playGate() { play(sweep(240,70,160)); }
+ void playRain() { long now=SystemClock.uptimeMillis(); if(now-rainAt<500) return; rainAt=now; play(tone(160,50)); }
  /** Rising load blip when a pickup grants eggs (Dynamic Combat Evolution Stage B): a short upward sweep, distinct from the hit crack (higher, two-tone), the damage sweep (lower, longer), and the pop (a single short tone). Throttled so simultaneous pickups cannot stack tracks; the grant itself is gated per player by the 15-tick refill gate. */
  void playPickup() { long now=SystemClock.uptimeMillis(); if(now-pickupAt<100) return; pickupAt=now; play(sweep(600,1200,70)); }
  /** Low double-tap when the pickup button is pressed at the egg cap (Dynamic Combat Evolution Stage B): two low thumps with a silence gap, distinct from the ground impact (a single long sweep) and the damage sweep. Throttled so Square mashing at the cap cannot flood. */

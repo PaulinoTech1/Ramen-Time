@@ -96,6 +96,7 @@ struct QteSequence {
  QteState state{QteState::Inactive};
  int stateTicks{};
  int ticksInPrompt{}; // deadline clock: only advances while visible and connected
+ int windowBonus{}; // Longer prompts adds this many ticks, still capped at the legal maximum
  int suspendTicks{}; // ticks the active prompt has been suspended by disconnect
  std::array<QtePlayerResult,12> results{};
  std::array<QtePrevInput,12> prev{}; // previous-tick levels of every prompt action, per player
@@ -131,6 +132,13 @@ struct QteSequence {
  void reset() { *this=QteSequence{}; }
  bool active() const { return state!=QteState::Inactive && !finished; }
  const QtePrompt& activePrompt() const { return prompts[static_cast<std::size_t>(current)]; }
+ // The effective deadline window for a prompt: its window plus the
+ // Longer prompts bonus, capped at the legal maximum. Every reader of
+ // a deadline (step, the countdown, the camera, the whole-sequence
+ // bound, the HUD seconds) goes through this one helper, so the bonus
+ // can never move the deadline without moving its displays. With a
+ // zero bonus it returns the window unchanged.
+ int effectiveWindowTicks(int windowTicks) const { return std::min(kQteMaxWindowTicks,windowTicks+windowBonus); }
  // The prompt is on screen (and readable) from PromptPreparation through
  // ResultAnimation. The deadline runs only in AwaitingInput.
  bool promptVisible() const {
@@ -138,7 +146,7 @@ struct QteSequence {
  }
  int deadlineRemaining() const {
   if(state!=QteState::AwaitingInput) return 0;
-  return std::max(0,activePrompt().windowTicks-ticksInPrompt);
+  return std::max(0,effectiveWindowTicks(activePrompt().windowTicks)-ticksInPrompt);
  }
  bool succeeded() const { return finished && !anyFailure; }
  bool failed() const { return finished && anyFailure; }
@@ -249,7 +257,8 @@ struct QteSequence {
     if(stopOnMiss && pr.targetPlayer>=0 && anyFailure) {state=QteState::ResultAnimation;stateTicks=0;return;}
     ++ticksInPrompt;
     if(allResponded) { state=QteState::ResultAnimation; stateTicks=0; return; }
-    if(ticksInPrompt>=pr.windowTicks) {
+    const int window=effectiveWindowTicks(pr.windowTicks);
+    if(ticksInPrompt>=window) {
      for(unsigned i=0;i<12;i++) if(promptTargets[i] && (presence&(1u<<i))!=0 && !results[i].responded) { results[i].responded=true; results[i].success=false; }
      anyFailure=true; state=QteState::ResultAnimation; stateTicks=0;
     }
@@ -368,6 +377,11 @@ struct QteSequence {
   if(pr.action==QteAction::HoldRelease) {
    const bool wasArmed=holdArmed[static_cast<std::size_t>(player)];
    if(!wasArmed && chargeReleased) holdArmed[static_cast<std::size_t>(player)]=true; // a stale hold must be released and re-pressed
+   // The cap below is a saturation bound for the held-tick counter,
+   // not the deadline: the only reader compares the count against
+   // holdTicks, and begin() requires holdTicks < windowTicks, so the
+   // hold stays reachable with or without the window bonus. The
+   // deadline itself lives in step(), via effectiveWindowTicks.
    if(holdArmed[static_cast<std::size_t>(player)] && in.charge) holdTicksHeld[static_cast<std::size_t>(player)]=std::min(pr.windowTicks,holdTicksHeld[static_cast<std::size_t>(player)]+1);
    if(chargeReleased && wasArmed) { // the release that arms the hold does not itself resolve the prompt
     r.responded=true; r.success=holdTicksHeld[static_cast<std::size_t>(player)]>=pr.holdTicks;
@@ -382,10 +396,15 @@ struct QteSequence {
  }
 };
 // The number of ticks a finished sequence needs at most: every state has
-// a bounded duration and every prompt ends at its deadline.
+// a bounded duration and every prompt ends at its deadline. The bound
+// applies the effective window PER PROMPT: the sequence's current bonus
+// is added to each prompt's window and each sum is capped separately at
+// the legal maximum, matching what step() enforces prompt by prompt.
+// Production re-derives the bonus from the Longer prompts flag before
+// every step, so the bonus is constant across the prompts of one run.
 inline int qteMaxTicks(const QteSequence& q) {
  int total=0;
- for(int i=0;i<q.promptCount;i++) total+=kQtePromptPreparationTicks+q.prompts[static_cast<std::size_t>(i)].windowTicks+kQteResultAnimationTicks;
+ for(int i=0;i<q.promptCount;i++) total+=kQtePromptPreparationTicks+q.effectiveWindowTicks(q.prompts[static_cast<std::size_t>(i)].windowTicks)+kQteResultAnimationTicks;
  return kQteCinematicStartTicks+kQteCameraTransitionTicks+total+1;
 }
 } // namespace ramen

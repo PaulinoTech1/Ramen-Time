@@ -14,6 +14,7 @@ public final class Controllers implements InputManager.InputDeviceListener {
  public final JoinGate joinGate=new JoinGate(); // B-M3 + boss-deferral gate for new joins (Phase E)
  public volatile boolean fightActive=false; // written per frame by GameActivity (GL thread), read on the main thread; the lobby never sets it, so joins are never deferred there
  public boolean reducedMotion=false; // cinematic camera: reduced motion (M5; the Settings toggle is M11)
+ public boolean longerPrompts=false;
  public final Map<Integer,InputDevice> connected=new TreeMap<>();
  public final Map<Integer,Map<Integer,Float>> axes=new HashMap<>();
  public final Set<String> ambiguous=new HashSet<>();
@@ -70,10 +71,11 @@ public final class Controllers implements InputManager.InputDeviceListener {
   deadZone=Math.min(.9f,bounded(prefs.getFloat("v1.deadZone",.2f),.2f));
   feedback.global=bounded(prefs.getFloat("v1.global",.5f),.5f); feedback.globallyEnabled=prefs.getBoolean("v1.globalEnabled",true); feedback.reduced=prefs.getBoolean("v1.reduced",false);
   reducedMotion=prefs.getBoolean("v1.reducedMotion",false);
+  longerPrompts=prefs.getBoolean("v1.longerPrompts",false);
   for(int p=0;p<Assignments.LIMIT;p++) { feedback.enabled[p]=prefs.getBoolean("v1.enabled"+p,true); feedback.intensity[p]=bounded(prefs.getFloat("v1.intensity"+p,.5f),.5f); }
  }
  public void saveSettings() {
-  SharedPreferences.Editor edit=prefs.edit().putFloat("v1.deadZone",deadZone).putFloat("v1.global",feedback.global).putBoolean("v1.globalEnabled",feedback.globallyEnabled).putBoolean("v1.reduced",feedback.reduced).putBoolean("v1.reducedMotion",reducedMotion);
+  SharedPreferences.Editor edit=prefs.edit().putFloat("v1.deadZone",deadZone).putFloat("v1.global",feedback.global).putBoolean("v1.globalEnabled",feedback.globallyEnabled).putBoolean("v1.reduced",feedback.reduced).putBoolean("v1.reducedMotion",reducedMotion).putBoolean("v1.longerPrompts",longerPrompts);
   for(int p=0;p<Assignments.LIMIT;p++) edit.putBoolean("v1.enabled"+p,feedback.enabled[p]).putFloat("v1.intensity"+p,feedback.intensity[p]); edit.apply();
  }
  public static boolean gamepad(InputDevice d) { return d!=null && !d.isVirtual() && (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK)); }

@@ -18,6 +18,7 @@ int main() {
  {
   const auto f=gameplayCameraFrame();
   require(gameplayFrame(f),"the gameplay frame reproduces the current projection constants exactly");
+  require(near(townCameraFrame().zoom,kTownZoom) && townCameraFrame().zoom>1.f && townCameraFrame().zoom<=kCameraZoomMax,"town moves the camera closer without leaving the zoom limit");
   require(near(cameraFrameForPose(CameraPose{}).panX,0) && near(cameraFrameForPose(CameraPose{}).tiltY,0.8f),"the gameplay pose converts to the gameplay frame");
  }
  // --- No cinematic: the camera stays at the gameplay frame ---
@@ -107,6 +108,34 @@ int main() {
   CameraPose far; far.tx=100; far.tz=-100; far.zoom=5;
   const auto f=cameraFrameForPose(far);
   require(near(f.panX,kCameraPanXMax) && near(f.panZ,-kCameraPanZMax) && near(f.zoom,kCameraZoomMax),"a far-outside pose is clamped to the arena bounds and the zoom range");
+ }
+ // --- The camera timeline follows the EFFECTIVE window under Longer prompts ---
+ {
+  const auto* d=cinematicDefById("fourth_egg");
+  const auto* tl=cameraTimelineById(kCameraTimelines.data(),static_cast<int>(kCameraTimelines.size()),d->cameraTimeline);
+  require(tl!=nullptr,"the Fourth Egg timeline exists for the progress test");
+  auto runToTick=[d](int bonus,int awaitTicks) {
+   CinematicCamera cam; QteSequence q; q.begin(d->prompts,d->promptCount,true);
+   q.windowBonus=bonus; // after begin, mirroring stepCinematic
+   for(int i=0;i<15;i++) { q.step(idle(),15); cam.update(d,q,false); }
+   require(q.state==QteState::AwaitingInput,"the prompt is live before the progress read");
+   for(int i=0;i<awaitTicks;i++) { q.step(idle(),15); cam.update(d,q,false); }
+   require(q.ticksInPrompt==awaitTicks,"the run sat the expected ticks into the prompt");
+   return cam.frame();
+  };
+  const auto bonused=runToTick(30,12);
+  const auto plain=runToTick(0,12);
+  // One prompt: progress = 0.5 + 0.5*(0.2 + 0.6*ticks/effective
+  // window). At 12 ticks the bonused run (78+30=108) reads progress
+  // 0.6333 and the plain run (78) reads 0.6462, both inside the
+  // timeline's interpolating span (ticks 114 and 116 of 180; past
+  // tick 120 the timeline holds its last key, so a later probe could
+  // not tell the two apart). The bonused camera must sit at the
+  // effective-window pose, behind the plain camera.
+  const float expected=0.5f+0.5f*(0.2f+0.6f*(12.f/108.f));
+  const auto want=cameraFrameForPose(cameraPoseAtProgress(*tl,expected));
+  require(near(bonused.zoom,want.zoom) && near(bonused.panZ,want.panZ),"the bonused camera sits at the effective-window progress, not the base-window progress");
+  require(bonused.zoom>plain.zoom,"the bonused timeline runs slower than the plain timeline at the same tick");
  }
  std::cout<<"camera tests: "<<checks<<" checks passed\n";
 }

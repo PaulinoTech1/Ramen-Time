@@ -295,7 +295,7 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  }
  s+=QteSequence::promptText(q.activePrompt().action);
  s+="\n";
- const int ticks=q.state==QteState::AwaitingInput?q.deadlineRemaining():q.activePrompt().windowTicks;
+ const int ticks=q.state==QteState::AwaitingInput?q.deadlineRemaining():q.effectiveWindowTicks(q.activePrompt().windowTicks);
  char buf[16];
  std::snprintf(buf,sizeof(buf),"%d.%d",ticks/60,(ticks%60)/6);
  s+=buf;

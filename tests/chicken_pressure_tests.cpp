@@ -304,5 +304,20 @@ int main(){
  require(bhRestart.arena.ticks>bhTicks,"the fresh fight steps after a black-hole-QTE restart");
  require(bhRestart.arena.players[0].health==100,"no zombie black-hole downing lands on the fresh fight");
  require(bhRestart.cinematicDef==nullptr,"no zombie QTE reappears on the fresh fight");
+ // --- Longer prompts (Pixel 0.1.23): the session flag reaches the cinematic QTE as a 30-tick bonus. ---
+ {
+  Session def; require(!def.longerPrompts,"longer prompts default off");
+  Session longer; longer.longerPrompts=true;
+  QtePrompt p{QteAction::Dodge,-1,60,0,false};
+  require(longer.cinematic.begin(&p,1),"the wiring probe begins a prompt");
+  longer.cinematicDef=&Session::closeQteDef();
+  longer.stepCinematic(in,1);
+  require(longer.cinematic.windowBonus==30,"the flag sets the 30-tick bonus before the QTE steps");
+  Session plain;
+  require(plain.cinematic.begin(&p,1),"the unflagged probe begins a prompt");
+  plain.cinematicDef=&Session::closeQteDef();
+  plain.stepCinematic(in,1);
+  require(plain.cinematic.windowBonus==0,"without the flag the bonus stays zero");
+ }
  std::cout<<"chicken-pressure checks="<<checks<<" PASS\n";
 }

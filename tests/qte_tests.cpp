@@ -606,6 +606,92 @@ int main() {
   require(q.succeeded() && !q.failed(),"succeed-then-disconnect finishes as a success");
   require(q.everDisconnected[0],"the H-2 everDisconnected protection still records the disconnect");
  }
+ // --- Longer prompts (Pixel 0.1.23): windowBonus extends the deadline, capped at the legal maximum ---
+ {
+  QteSequence q; QtePrompt p{QteAction::Dodge,-1,60,0,false};
+  require(q.windowBonus==0,"a fresh sequence carries no window bonus");
+  q.begin(&p,1);
+  // begin() resets the sequence, so the bonus is applied after begin, the
+  // way stepCinematic re-derives it before every step.
+  q.windowBonus=30;
+  runTo(q,QteState::AwaitingInput);
+  for(int i=0;i<59;i++) q.step(idle(),1);
+  require(q.state==QteState::AwaitingInput && q.ticksInPrompt==59,"the deadline runs 59 ticks into the bonused window");
+  for(int i=0;i<30;i++) q.step(idle(),1);
+  require(q.state==QteState::AwaitingInput && q.ticksInPrompt==89,"the bonus holds the prompt 29 ticks past the base window");
+  q.step(idle(),1);
+  require(q.state==QteState::ResultAnimation && q.anyFailure,"the prompt fails exactly at the extended deadline");
+  runToFinish(q);
+  require(q.failed(),"an unanswered bonused prompt finishes as a failure");
+ }
+ {
+  // The cap: a 150-tick mash window plus 30 gains only 6 ticks, never past 156.
+  QteSequence q; QtePrompt p{QteAction::Mash,-1,150,0,false}; p.mashThreshold=12;
+  q.begin(&p,1);
+  q.windowBonus=30; // after begin: begin() resets the sequence (see above).
+  runTo(q,QteState::AwaitingInput);
+  for(int i=0;i<155;i++) q.step(idle(),1);
+  require(q.state==QteState::AwaitingInput && q.ticksInPrompt==155,"the capped window holds to 156 ticks");
+  q.step(idle(),1);
+  require(q.state==QteState::ResultAnimation && q.anyFailure,"the prompt fails exactly at the capped deadline");
+  runToFinish(q);
+ }
+ // --- The effective window: one helper for the deadline, the countdown, and the bound ---
+ {
+  QtePrompt p{QteAction::Dodge,-1,60,0,false};
+  QteSequence q; q.begin(&p,1);
+  require(q.effectiveWindowTicks(60)==60,"with no bonus the effective window is the window");
+  q.windowBonus=30; // after begin, mirroring stepCinematic
+  require(q.effectiveWindowTicks(60)==90,"a 30-tick bonus extends a 60-tick window to 90");
+  require(q.effectiveWindowTicks(150)==156,"the bonus caps at the legal maximum of 156");
+  runTo(q,QteState::AwaitingInput);
+  require(q.deadlineRemaining()==90,"the countdown starts at the effective window, not the base window");
+  for(int i=0;i<59;i++) q.step(idle(),1);
+  require(q.deadlineRemaining()==31,"59 ticks in, 31 ticks of the bonused deadline remain");
+  for(int i=0;i<30;i++) q.step(idle(),1);
+  require(q.state==QteState::AwaitingInput && q.deadlineRemaining()==1,"the countdown reaches 1 tick at the extended deadline");
+  q.step(idle(),1);
+  require(q.state==QteState::ResultAnimation,"the prompt fails exactly when the bonused countdown hits zero");
+  runToFinish(q);
+  require(q.failed(),"an unanswered bonused prompt finishes as a failure");
+ }
+ {
+  // The cap, read through the countdown: 150 plus 30 caps at 156.
+  QtePrompt p{QteAction::Mash,-1,150,0,false}; p.mashThreshold=12;
+  QteSequence q; q.begin(&p,1); q.windowBonus=30;
+  runTo(q,QteState::AwaitingInput);
+  require(q.deadlineRemaining()==156,"the capped countdown starts at 156");
+ }
+ {
+  // qteMaxTicks applies the effective window per prompt, each capped
+  // separately: 60 ticks of prelude, then prep + effective window +
+  // result per prompt, plus 1. Two 60-tick prompts: 60 + 2*(15+90+30)
+  // + 1 = 331 with the bonus, 271 without it.
+  QtePrompt ps[2]={{QteAction::Dodge,-1,60,0,false},{QteAction::Confirm,-1,60,0,false}};
+  QteSequence q; q.begin(ps,2);
+  require(qteMaxTicks(q)==271,"with no bonus the bound is the base sum, 271");
+  q.windowBonus=30;
+  require(qteMaxTicks(q)==331,"with the bonus the bound sums the effective window per prompt, 331");
+  QtePrompt capped[2]={{QteAction::Mash,-1,150,0,false},{QteAction::Dodge,-1,60,0,false}};
+  capped[0].mashThreshold=12;
+  QteSequence q2; q2.begin(capped,2); q2.windowBonus=30;
+  require(qteMaxTicks(q2)==397,"each prompt caps separately: 60 + (15+156+30) + (15+90+30) + 1 = 397");
+  int steps=0; while(!q2.finished && steps<qteMaxTicks(q2)+10) { q2.step(idle(),1); ++steps; }
+  require(q2.finished && steps<=qteMaxTicks(q2),"an unanswered bonused two-prompt sequence terminates within its bound");
+ }
+ {
+  // HoldRelease under the bonus: the deadline extends, the hold still
+  // resolves, and the held-tick counter still saturates at the base
+  // window (the clamp is not the deadline; see qte.h).
+  QtePrompt p{QteAction::HoldRelease,-1,60,30,false};
+  QteSequence q; q.begin(&p,1); q.windowBonus=30;
+  runTo(q,QteState::AwaitingInput);
+  auto hold=idle(); hold[0].charge=true;
+  for(int i=0;i<70;i++) q.step(hold,1); // past the base 60, inside the effective 90
+  require(q.state==QteState::AwaitingInput && q.holdTicksHeld[0]==60,"the hold survives past the base window and the counter saturates at 60");
+  q.step(idle(),1); // release
+  require(q.results[0].responded && q.results[0].success,"releasing after a long bonused hold succeeds");
+ }
  std::cout<<"qte tests: "<<checks<<" checks passed\n";
  return 0;
 }
