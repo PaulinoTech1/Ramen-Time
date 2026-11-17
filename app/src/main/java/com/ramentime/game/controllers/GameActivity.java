@@ -1011,6 +1011,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(qaLabSelection==3) { pausePanel=3; settingsSelection=6; controllers.reclaim=-1; return; } // Back returns to the Settings row that opened the Lab
   startQaCheck(QaLabPolicy.CHECKS[qaLabSelection]);
  }
+ // Lint ThreadConstraint false positive: the worker below calls runRenderCheck, which only
+ // touches the GLSurfaceView through requestRender()/queueEvent(), both documented thread-safe.
+ @android.annotation.SuppressLint("ThreadConstraint")
  private void startQaCheck(String checkId) {
   if(!qaLabRunner.start(checkId)) return; // already running, or not a check
   final int generation=qaLabRunner.generation();
@@ -1243,8 +1246,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // no spinner, no dialog. No skip hint, no TTS branch, no telemetry.
  private boolean videoAssetsAvailable() {
   try {
-   try(android.content.res.AssetFileDescriptor depths=getResources().openRawResourceFd(com.ramentime.game.R.raw.depths_of_darkness)) { if(depths==null) return false; }
-   try(android.content.res.AssetFileDescriptor voidVideo=getResources().openRawResourceFd(com.ramentime.game.R.raw.golden_void)) { if(voidVideo==null) return false; }
+   // Ids come from CutsceneVideos; builds without the videos (controller diagnostics) report 0.
+   final int depthsId=com.ramentime.game.CutsceneVideos.resourceId(1),voidId=com.ramentime.game.CutsceneVideos.resourceId(2);
+   if(depthsId==0 || voidId==0) return false;
+   try(android.content.res.AssetFileDescriptor depths=getResources().openRawResourceFd(depthsId)) { if(depths==null) return false; }
+   try(android.content.res.AssetFileDescriptor voidVideo=getResources().openRawResourceFd(voidId)) { if(voidVideo==null) return false; }
    return true;
   } catch(Exception error) { android.util.Log.w("RamenVideo","Video assets unavailable; beats will play instead: "+error); return false; }
  }
@@ -1273,12 +1279,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   videoStartPending=false;
   android.graphics.SurfaceTexture texture=videoView==null?null:videoView.getSurfaceTexture();
   if(texture==null) { videoFinish(id,1); return; }
+  final int resourceId=com.ramentime.game.CutsceneVideos.resourceId(id);
+  if(resourceId==0) { videoFinish(id,1); return; } // no such video in this build: beats play instead
   try {
    videoSurface=new android.view.Surface(texture);
    android.media.MediaPlayer player=new android.media.MediaPlayer();
    player.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build());
    player.setSurface(videoSurface);
-   try(android.content.res.AssetFileDescriptor fd=getResources().openRawResourceFd(id==1?com.ramentime.game.R.raw.depths_of_darkness:com.ramentime.game.R.raw.golden_void)) {
+   try(android.content.res.AssetFileDescriptor fd=getResources().openRawResourceFd(resourceId)) {
     player.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
    }
    player.setLooping(false);

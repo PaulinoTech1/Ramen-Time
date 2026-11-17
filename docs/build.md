@@ -20,11 +20,25 @@ Wrapper baseline failed writing ~/.gradle wrapper lock. Invoking installed Gradl
 
 # Android build (current)
 
+Quick gate (all Java/Android checks in one command; exit 0 only if all pass):
+
+```powershell
+powershell -File tools/java-gate.ps1   # optional: -Keystore PATH
+```
+
+It runs the Gradle gate below, tests/run-controllers-compile.cmd and tests/run-virtual-gamepad.cmd.
+Rules that keep it green:
+
+- Signing: app/build.gradle.kts never generates a key. Pass -PramenDebugKeystore (or set RAMEN_DEBUG_KEYSTORE) to the existing Pixel debug key; on PS5Killer that is ~/.android/debug.keystore, the signer of RT_2.
+- GameActivity is also compiled outside :app (:controller-diagnostics, run-controllers-compile.cmd, build-controller-diagnostics.ps1), where there is no com.ramentime.game.R. Never reference R from the controllers package; go through a small app-side class and give the diagnostics build a stand-in with the same API, as CutsceneVideos does (app/src/main/java/com/ramentime/game/ and controller-diagnostics/src/main/java/com/ramentime/game/).
+- Controller sources for the non-Gradle builds come from tools/list-controller-sources.ps1 (the whole package), so new files need no list edits.
+- tests/java/ is the Gradle unit-test source set (real android.jar). Files that need the fake-Android stubs go in tests/java-virtual/.
+
 Official Gradle/CMake succeeds with the existing toolchain; historical bootstrap failures are not current instructions. Preserve app/build.gradle.kts repairs. Android only; no clean or install is part of verification.
 
 ```powershell
 $env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
-.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :controller-diagnostics:assembleDebug --console=plain
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :controller-diagnostics:assembleDebug --console=plain -PramenDebugKeystore=$env:USERPROFILE\.android\debug.keystore
 foreach($t in 'host','arena','boss','cooperative','phoenix','poltriumph','checkpoint','pickup','collision3d','opening','restaurant','upscale-manifest','upscale-selection','upscale-miss-policy','upscale-thermal-policy','upscale-gl'){ cmd /c "tests\run-$t.cmd" }
 # Or run the evidence-preserving wrapper (optional -RerunTasks):
 powershell -File tools/verify-gameplay.ps1 -Label restaurant

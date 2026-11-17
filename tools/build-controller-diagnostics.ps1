@@ -14,12 +14,17 @@ function Invoke-Tool {
  & $Command
  if($LASTEXITCODE -ne 0) { throw "Tool failed: $Command, exit $LASTEXITCODE" }
 }
-$sources = Get-ChildItem "$PSScriptRoot/../app/src/main/java/com/ramentime/game/controllers/*.java" | Select-Object -ExpandProperty FullName
-Invoke-Tool { & "$java/javac.exe" --release 17 -encoding UTF-8 -classpath $android -d "$build/classes" $sources
+# Whole controllers package (incl. wireless/) + the diagnostics CutsceneVideos stand-in,
+# listed by the same helper as tests/run-controllers-compile.cmd, so new files are never missed.
+Invoke-Tool { & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/list-controller-sources.ps1" "$build/sources.txt" }
+# The wireless package needs the three pinned jars (SHA-1 verified, cached in .tools/wireless-jars).
+Push-Location "$PSScriptRoot/.."; try { Invoke-Tool { & powershell -NoProfile -ExecutionPolicy Bypass -File "tools/fetch-wireless-jars.ps1" } } finally { Pop-Location }
+$wirelessJars = @("Java-WebSocket-1.6.0.jar","qrcodegen-1.8.0.jar","slf4j-api-2.0.13.jar") | ForEach-Object { (Resolve-Path "$PSScriptRoot/../.tools/wireless-jars/$_").Path }
+Invoke-Tool { & "$java/javac.exe" --release 17 -encoding UTF-8 -classpath (@($android) + $wirelessJars -join ';') -d "$build/classes" "@$build/sources.txt"
  }
 Invoke-Tool { & "$java/jar.exe" --create --file "$build/classes.jar" -C "$build/classes" .
  }
-Invoke-Tool { & "$bt/d8.bat" --min-api 29 --lib $android --output "$build/dex" "$build/classes.jar"
+Invoke-Tool { & "$bt/d8.bat" --min-api 29 --lib $android --output "$build/dex" "$build/classes.jar" $wirelessJars
  }
 $manifest = Get-Content "$PSScriptRoot/../controller-diagnostics/src/main/AndroidManifest.xml" -Raw
 # Single version source for the installed game package (com.ramentime.controllers):

@@ -172,7 +172,12 @@ MotionRange), android/view/KeyEvent.java (constants, test
 constructor, keyCodeToString), android/view/MotionEvent.java
 (constants, test constructor, axis map).
 
-### 2.5 Harness (tests/java/)
+### 2.5 Harness (tests/java-virtual/)
+
+The harness lives in its own folder, not tests/java/: tests/java/ is
+also Gradle's unit-test source set (app/build.gradle.kts), which compiles
+against the real android.jar, where these stub-only classes cannot
+compile. Keep stub-dependent files here.
 
 VirtualGamepad.java: FakeContext, pad attach/detach/change with
 listener firing, key press/release, motion send, clock control,
