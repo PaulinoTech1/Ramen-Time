@@ -75,7 +75,8 @@ public final class VirtualGamepadChecks {
   check(KeyEvent.KEYCODE_BUTTON_R2 == 105, "BUTTON_R2 value");
   check(KeyEvent.KEYCODE_BUTTON_START == 108, "BUTTON_START value");
   check(KeyEvent.KEYCODE_BUTTON_1 == 188, "BUTTON_1 value");
-  int[] expected = {96, 97, 99, 100, 103, 102, 104, 108, 188, 105};
+  check(KeyEvent.KEYCODE_BUTTON_THUMBR == 107, "BUTTON_THUMBR value");
+  int[] expected = {96, 97, 99, 100, 103, 102, 104, 108, 188, 105, 107}; // 107: R3 lock-on (d1bdb73)
   check(Arrays.equals(Controllers.DEFAULT_KEYS, expected), "DEFAULT_KEYS order");
   check(InputDevice.SOURCE_GAMEPAD == 0x401, "SOURCE_GAMEPAD value");
   check(InputDevice.SOURCE_JOYSTICK == 0x01000010, "SOURCE_JOYSTICK value");
@@ -523,7 +524,7 @@ public final class VirtualGamepadChecks {
   check(wizard.feedKey(97), "Dodge keeps its key");
   check(wizard.skipButton(), "Collect skipped, keeps its binding");
   check(wizard.currentButtonAction().equals("Soy sauce"), "skip advances");
-  int[] rest = {200, 201, 202, 203, 204, 205, 206};
+  int[] rest = {200, 201, 202, 203, 204, 205, 206, 207}; // 207: the R3 lock-on button (d1bdb73)
   for (int code : rest) check(wizard.feedKey(code), "button bound to " + code);
   check(wizard.step() == CalibrationWizard.Step.DPAD, "buttons complete to DPAD");
   check(wizard.feedAxes(VirtualGamepad.axisOf(MotionEvent.AXIS_HAT_X, 1.0f)), "D-pad sample");

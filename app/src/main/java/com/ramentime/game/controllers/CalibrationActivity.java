@@ -62,7 +62,7 @@ public final class CalibrationActivity extends Activity implements InputManager.
   ScrollView scroll=new ScrollView(this);
   LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(20,20,20,20);
   root.setBackgroundColor(0xff191b22); scroll.addView(root); setContentView(scroll);
-  TextView title=new TextView(this); title.setText("Calibrate controller"); title.setTextSize(28); title.setTextColor(0xffffd27d); title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0)); root.addView(title);
+  TextView title=new TextView(this); title.setText("Calibrate controller"); title.setTextSize(28); title.setTextColor(0xffffd27d); title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)); root.addView(title);
   pickerLayout=new LinearLayout(this); pickerLayout.setOrientation(LinearLayout.VERTICAL); root.addView(pickerLayout);
   pickerNotice=textIn(pickerLayout,"Choose a connected controller to calibrate. Calibration is per controller: other controllers keep their own settings.");
   pickerList=new LinearLayout(this); pickerList.setOrientation(LinearLayout.VERTICAL); pickerLayout.addView(pickerList);

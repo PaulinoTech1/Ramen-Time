@@ -61,7 +61,7 @@ public final class ControllerActivity extends Activity {
   }
   ScrollView scroll=new ScrollView(this); root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(20,20,20,20); scroll.addView(root); setContentView(scroll);
   root.setBackgroundColor(0xff191b22);
-  TextView gameTitle=text("Ramen Time"); gameTitle.setTextSize(32); gameTitle.setTextColor(0xffffd27d); gameTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+  TextView gameTitle=text("Ramen Time"); gameTitle.setTextSize(32); gameTitle.setTextColor(0xffffd27d); gameTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
   heading=text("Gather your party");
   continueButton=button("Continue game",this::startArena);
   continueButton.post(()->continueButton.requestFocus());
