@@ -98,6 +98,19 @@ void telemetryFrameSink(const ramen::FrameWindowSummary& summary,void* context) 
  auto* ring=static_cast<ramen::TelemetryRing*>(context);
  if(ring!=nullptr) ring->push(ramen::makeFrameWindowRecord(summary,profiler.scenario));
 }
+// Per-frame JNI strings (engine efficiency): a polled text getter called every frame
+// would allocate a new Java String each call. cachedJString returns the previous
+// String object while the text is unchanged, so steady frames allocate nothing.
+struct CachedJString { std::mutex lock; std::string text; jstring global=nullptr; };
+jstring cachedJString(JNIEnv* env,CachedJString& cache,const std::string& text) {
+ std::lock_guard<std::mutex> guard(cache.lock);
+ if(cache.global!=nullptr && cache.text==text) return static_cast<jstring>(env->NewLocalRef(cache.global));
+ jstring fresh=env->NewStringUTF(text.c_str()); if(fresh==nullptr) return nullptr;
+ if(cache.global!=nullptr) env->DeleteGlobalRef(cache.global);
+ cache.global=static_cast<jstring>(env->NewGlobalRef(fresh)); cache.text=text;
+ return fresh;
+}
+CachedJString cinematicTextCache;
 // Re-arm the FrameStats sink after any frameStats={} reset. Callers
 // hold arenaMutex, except initialize() which runs on the GL thread
 // before any frame. The sink is live only while telemetry is enabled.
@@ -1857,7 +1870,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 // Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cinematicText(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.domainShowScene.active) {if(session.domainShowScene.armed)text="GENO'S DOMAIN\nPRESS CONFIRM!";} else if(session.genoScene.active) {if(session.genoScene.armed)text="GENO'S LESSON\nPRESS CONFIRM!";} else if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(session.tutorial.qteVisible()) text=ramen::cinematicDisplay(session.tutorial.qte,ramen::MovesTutorial::practiceDef()); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
- return env->NewStringUTF(text.c_str());
+ return cachedJString(env,cinematicTextCache,text);
 }
 // Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_characterText(JNIEnv* env,jobject) {

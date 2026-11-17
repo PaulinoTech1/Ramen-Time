@@ -348,7 +348,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean useAntidote(int player);
  private Button qtePrompt,worldPause,textToggle;
  private boolean textHidden; // TextHidePolicy: Create (or the touch toggle) hides the passive text panel; not saved
- private String lastQte="",qteAction="";
+ private String lastQte="",qteAction=""; private boolean lastQtePaused;
  private volatile boolean genoSceneShown;
  private native int fightMaxHealth();
  private native int pickupDelta(int player); // Batch B/A8: the latest pickup's actual delta while fresh, else 0
@@ -1545,8 +1545,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override public void onDrawFrame(GL10 gl) {
   if(!ready) return;
   final long drawStart=System.nanoTime();
-  String qte=cinematicText();String qteKey=(paused?"paused:":"")+qte;
-  if(!qteKey.equals(lastQte)) {lastQte=qteKey;final String display=qte;runOnUiThread(()->{
+  // Per-frame allocation: cinematicText() returns the same cached String while the text is
+  // unchanged (native cachedJString), and the paused flag is compared directly instead of
+  // concatenating a "paused:" key every frame.
+  String qte=cinematicText();
+  if(paused!=lastQtePaused || !qte.equals(lastQte)) {lastQte=qte;lastQtePaused=paused;final String display=qte;runOnUiThread(()->{
    String[] parts=display.split("\n",-1);boolean shown=HudFocus.cueShown(paused,FightHudPolicy.isLiveQtePrompt(display),display);
    qtePrompt.setVisibility(shown?View.VISIBLE:View.GONE);
    if(shown) {

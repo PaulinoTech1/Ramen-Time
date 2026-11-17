@@ -5,7 +5,12 @@ if(ANDROID)
  add_library(ramentime SHARED app/src/main/cpp/native.cpp app/src/main/cpp/upscale/gl_upscaler.cpp)
  target_include_directories(ramentime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
  target_link_libraries(ramentime GLESv3 EGL log)
- target_link_options(ramentime PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,relro,-z,now")
+ # Engine optimization: AGP builds the debug variant (the one installed on the Pixel)
+ # with CMAKE_BUILD_TYPE=Debug, whose flags carry no -O, so the engine shipped at -O0.
+ # Set it on the target so every variant gets it. Keep in step with tools/build-native-direct.ps1.
+ # No -ffast-math / -ffp-contract change: float results must stay as the host replays expect.
+ target_compile_options(ramentime PRIVATE -O2 -fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections)
+ target_link_options(ramentime PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,relro,-z,now" "-Wl,--gc-sections" "-Wl,--icf=safe")
 else()
  enable_testing()
  add_executable(chicken_pressure_tests tests/chicken_pressure_tests.cpp)
