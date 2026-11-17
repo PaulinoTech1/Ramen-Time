@@ -289,7 +289,7 @@ int main() {
  // The restored counter visit activates story quests; a pending branch
  // (Perfect Pressure, the Debate, Topology of Rain at visit 7) holds the
  // counter until the player chooses, so resolve them before walking away.
- for(int drain=0; drain<5 && storyPending(copy.quests,copy.story.visits,StoryTrigger::Counter)!=nullptr; drain++) {
+ for(int drain=0; drain<5 && storyPendingQuest(copy.quests,copy.story.visits,StoryTrigger::Counter)!=-1; drain++) {
   copy.step(idle(),15);
   auto choose=idle(); choose[0].interact=true; copy.step(choose,15);
  }

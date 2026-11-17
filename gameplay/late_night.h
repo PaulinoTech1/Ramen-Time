@@ -16,19 +16,27 @@
 // Chain state lives in QuestLog.marks[13] (the per-quest scratch byte,
 // persisted in RTQUEST): step 0 Rumor, 1 Saw the light, 2 Cooked (the
 // branch is open). The choice and the Midnight Shoyu reward flow through
-// storyChoose, which guards against a second grant.
+// storyChoose, which guards against a second grant. The step mask lives
+// in the quest record's branch stage advanceParam; lateNightChainStep
+// reads it from the stage definition (R1 M5 step 4).
 #include <array>
 #include <string>
 #include "arena.h"
+#include "quest_records.h"
 #include "quests.h"
 namespace ramen {
 // 2:13 AM is minuteOfDay 133; the shop is gone by 3:00 AM (180).
 inline constexpr int kLateNightOpenMinute=133;
 inline constexpr int kLateNightCloseMinute=180;
 inline bool lateNightShopOpen(int minuteOfDay) { return minuteOfDay>=kLateNightOpenMinute && minuteOfDay<kLateNightCloseMinute; }
-// Chain state (QuestLog.marks[13]).
-inline constexpr int kLateNightStepMask=3;
-inline int lateNightChainStep(const QuestLog& log) { return static_cast<int>(log.marks[13]) & kLateNightStepMask; }
+// Chain state (QuestLog.marks[13]). The step mask is the branch
+// stage advanceParam in the quest record; the accessor reads it
+// from the stage definition. A missing record reads step 0.
+inline int lateNightChainStep(const QuestLog& log) {
+ const QuestRecord* rec=questRecord(13);
+ const QuestStageDef* branch=rec!=nullptr?questStage(*rec,rec->dialogueHooks.branchStage):nullptr;
+ return static_cast<int>(log.marks[13]) & (branch!=nullptr?branch->advanceParam:0);
+}
 inline void lateNightSetSawLight(QuestLog& log) { log.marks[13]=1; }
 inline void lateNightSetCooked(QuestLog& log) { log.marks[13]=2; }
 enum class LateNightStage { Closed, Rumor, Shop, Branch };

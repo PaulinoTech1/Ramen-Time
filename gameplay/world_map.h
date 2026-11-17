@@ -316,14 +316,25 @@ inline BossId livingGateGuard(AreaId area,int side,const BossProgress& progress)
  for(const auto& g:kGateGuards) if(g.area==area && g.side==side && !progress.bosses[static_cast<std::size_t>(g.boss)].defeated) return g.boss;
  return BossId::Count;
 }
+// A quest marker for the text map (R1 M4 Change 2): the area it
+// belongs under plus the pre-composed line content (shape, quest
+// title, current objective, from gameplay/quest_markers.h). The map
+// only places these lines; it never composes marker content, so the
+// resolver stays the single home for quest target display. Markers
+// are additive: boss lines render exactly as before, and a null
+// marker list renders the map byte-identical to the no-marker form.
+struct MapQuestMarker { AreaId area; std::string line; };
 // The text map (M12): the areas west-to-east, the player's current area,
 // the boss markers per area (a boss shows as its name once discovered,
 // as "???" before, and as "beaten" once defeated), and the route to the
 // destination when one is set. Susano never appears unless discovered.
 // The historical section (Historical Worcester M15) lists discovered
 // historical sites per visited district when a HistoricalMap is passed;
-// callers without one get the map without it.
-inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr) {
+// callers without one get the map without it. Quest markers, when
+// passed, render under their areas after the boss lines; markers for
+// unvisited areas never print, because the area loop skips unvisited
+// areas before reaching them.
+inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr,const std::vector<MapQuestMarker>* questMarkers=nullptr) {
  std::string out="WORLD MAP (no fast travel; walk or scooter)\n";
  // F2: the seal count rides the map header, so the remaining set is
  // visible without opening the pause menu. The purpose sentence runs
@@ -350,6 +361,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
    const auto& bdef=bossDef(bid);
    out+=std::string("    ") + bdef->displayName + (rec.defeated?" (beaten)":" (challenge)") + "\n";
   }
+  if(questMarkers!=nullptr) for(const auto& m:*questMarkers) if(m.area==id) out+=std::string("    ")+m.line+"\n";
   if(id==AreaId::NorwichStreet) out+="    Filming location: Dead City (2024).\n";
   if(def.south!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.south)))) out+=std::string("    Cross-street: ")+def.southStreet+" to "+kAreas[static_cast<std::size_t>(def.south)].name+".\n";
   if(def.north!=AreaId::Count && (world.visited&(1u<<static_cast<unsigned>(def.north)))) out+=std::string("    Cross-street: ")+def.northStreet+" to "+kAreas[static_cast<std::size_t>(def.north)].name+".\n";

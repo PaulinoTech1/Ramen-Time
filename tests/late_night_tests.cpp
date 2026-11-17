@@ -18,29 +18,32 @@ static ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening
 // victory, stopping when the wanted quest is pending. Mirrors story_tests.
 static void drainUntil(ramen::QuestLog& log,ramen::CampaignProgress& progress,int clock,ramen::StoryTrigger trigger,int want) {
  for(int i=0;i<24;i++) {
-  const auto* def=ramen::storyPending(log,clock,trigger);
-  if(!def) { require(false,"drain ran out of pending branches"); return; }
-  if(def->quest==want) return;
+  const int quest=ramen::storyPendingQuest(log,clock,trigger);
+  if(quest<0) { require(false,"drain ran out of pending branches"); return; }
+  if(quest==want) return;
   bool done=false;
-  for(int o=0;o<ramen::storyOptionCount(*def);o++) {
-   if(def->options[static_cast<std::size_t>(o)].needsVictory) continue;
-   if(ramen::storyChoose(log,progress,*def,o,clock,false)) { done=true; break; }
+  for(int o=0;o<ramen::storyOptionCount(quest);o++) {
+   const auto* opt=ramen::storyOption(quest,o);
+   if(opt!=nullptr && opt->needsVictory) continue;
+   if(ramen::storyChoose(log,progress,quest,o,clock,false)) { done=true; break; }
   }
   require(done,"drain resolves an earlier branch");
  }
  require(false,"drain did not reach the wanted branch");
 }
 static std::array<const char*,2> beats13() {
- const auto* def=ramen::storyDef(13);
- return {{def->beats[0].text,def->beats[1].text}};
+ const auto* rec=ramen::questRecord(13);
+ return {{ramen::questStage(*rec,0)->text,ramen::questStage(*rec,1)->text}};
 }
 static std::array<const char*,3> options13() {
- const auto* def=ramen::storyDef(13);
- return {{def->options[0].text,def->options[1].text,def->options[2].text}};
+ const auto* rec=ramen::questRecord(13);
+ const auto* branch=ramen::questStage(*rec,rec->dialogueHooks.branchStage);
+ const auto off=static_cast<std::size_t>(branch->optionsOffset);
+ return {{ramen::kQuestOptions[off].text,ramen::kQuestOptions[off+1].text,ramen::kQuestOptions[off+2].text}};
 }
 int main() {
  using namespace ramen;
- require(validStoryQuests(),"story quest defs still valid with the late-night chain");
+ require(validQuestRecords(),"story quest records still valid with the late-night chain");
  // --- The clock gate ---
  require(lateNightShopOpen(133),"2:13 AM (minute 133) is open");
  require(lateNightShopOpen(150),"2:30 AM is open");
@@ -104,7 +107,7 @@ int main() {
   QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
   storySync(log,3,StoryTrigger::Market);
   drainUntil(log,progress,3,StoryTrigger::Market,13);
-  require(storyPending(log,3,StoryTrigger::Market)!=nullptr && storyPending(log,3,StoryTrigger::Market)->quest==13,"A: the late-night chain is pending at visit 3");
+  require(storyPendingQuest(log,3,StoryTrigger::Market)==13,"A: the late-night chain is pending at visit 3");
   require(has(storyText(log,3,StoryTrigger::Market,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition,&runtime.lateNight,480),"Go at 2:13 AM"),"A: the Rumor menu renders");
   // Wrong hour first: the modal opens but does not advance.
   require(storyStep(runtime,inputWith(false),1,log,progress,3,StoryTrigger::Market,false,480),"A: late-night modal opens at the wrong hour");
@@ -127,7 +130,7 @@ int main() {
   require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Midnight)))!=0,"A: the pop-up grants Midnight Shoyu");
   require(has(storyText(log,4,StoryTrigger::Market,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition,&runtime.lateNight,133),"pop-up"),"A: the result shows on the next visit");
   require(!has(storyText(log,5,StoryTrigger::Market,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition,&runtime.lateNight,133),"pop-up"),"A: the result is gone the visit after");
-  require(!storyChoose(log,progress,*storyDef(13),0,4,false),"A: a completed late-night shop cannot be chosen again");
+  require(!storyChoose(log,progress,13,0,4,false),"A: a completed late-night shop cannot be chosen again");
  }
  // --- Integration: the underground competition (option 2) ---
  {
@@ -151,7 +154,7 @@ int main() {
   QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
   storySync(log,40,StoryTrigger::Market);
   drainUntil(log,progress,40,StoryTrigger::Market,13);
-  require(storyPending(log,40,StoryTrigger::Market)!=nullptr && storyPending(log,40,StoryTrigger::Market)->quest==13,"C: the chain is still pending at visit 40");
+  require(storyPendingQuest(log,40,StoryTrigger::Market)==13,"C: the chain is still pending at visit 40");
   require(lateNightChainStep(log)==0,"C: many visits later, the chain has not advanced on its own");
   require(has(storyText(log,40,StoryTrigger::Market,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition,&runtime.lateNight,480),"Go at 2:13 AM"),"C: at visit 40 the modal is still at Rumor, not the branch");
   require(!has(storyText(log,40,StoryTrigger::Market,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition,&runtime.lateNight,480),"It was a pop-up"),"C: the branch options are not shown before the chain is played");
@@ -162,7 +165,7 @@ int main() {
   s.world.area=AreaId::Market; s.clock.minuteOfDay=133; // 2:13 AM
   storySync(s.quests,3,StoryTrigger::Market);
   drainUntil(s.quests,s.progress,3,StoryTrigger::Market,13);
-  require(storyPending(s.quests,3,StoryTrigger::Market)!=nullptr && storyPending(s.quests,3,StoryTrigger::Market)->quest==13,"S: the late-night chain is pending");
+  require(storyPendingQuest(s.quests,3,StoryTrigger::Market)==13,"S: the late-night chain is pending");
   // The Market story check runs in the Session step (world.exploring, Market).
   s.world.visits[0]=3; s.storyQuests.lastMarketVisit=2;
   s.step(idle(15),15); // release

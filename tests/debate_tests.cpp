@@ -16,7 +16,7 @@ static void leaveCounter(ramen::Session& s) { s.meal.counterOpen=false; }
 int main() {
  using namespace ramen;
  require(validDebate(),"debate evidence is a bijection: one correct support per position");
- require(validStoryQuests(),"story quest defs still valid with the debate modal");
+ require(validQuestRecords(),"story quest records still valid with the debate modal");
  // --- Debate modal unit: nav, position, support, collapse, dismiss ---
  {
   Debate d;
@@ -55,8 +55,8 @@ int main() {
  {
   QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
   storySync(log,7,StoryTrigger::Counter);
-  require(storyChoose(log,progress,*storyDef(7),0,7,false),"A: Perfect Pressure resolved first");
-  require(storyPending(log,7,StoryTrigger::Counter)!=nullptr && storyPending(log,7,StoryTrigger::Counter)->quest==6,"A: the Debate is pending at visit 7");
+  require(storyChoose(log,progress,7,0,7,false),"A: Perfect Pressure resolved first");
+  require(storyPendingQuest(log,7,StoryTrigger::Counter)==6,"A: the Debate is pending at visit 7");
   require(has(storyText(log,7,StoryTrigger::Counter,false,0),"Choose what happens next"),"A: without a debate the plain branch menu renders");
   require(has(storyText(log,7,StoryTrigger::Counter,false,0,&runtime.debate),"Make your argument"),"A: with a debate the Position menu renders");
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"A: debate modal opens");
@@ -67,13 +67,13 @@ int main() {
   require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Dialectic)))!=0,"A: Dialectic Shoyu granted");
   require(has(storyText(log,8,StoryTrigger::Counter,false,0,&runtime.debate),"For the best reasoning"),"A: the result shows on the next visit");
   require(!has(storyText(log,9,StoryTrigger::Counter,false,0,&runtime.debate),"For the best reasoning"),"A: the result is gone the visit after");
-  require(!storyChoose(log,progress,*storyDef(6),0,8,false),"A: a completed debate cannot be chosen again");
+  require(!storyChoose(log,progress,6,0,8,false),"A: a completed debate cannot be chosen again");
  }
  // --- Integration: stalemate (position 1 + support 1) grants nothing ---
  {
   QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
   storySync(log,7,StoryTrigger::Counter);
-  require(storyChoose(log,progress,*storyDef(7),0,7,false),"B: Perfect Pressure resolved first");
+  require(storyChoose(log,progress,7,0,7,false),"B: Perfect Pressure resolved first");
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"B: debate modal opens");
   { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"B: position moves to the reasonable case"); }
   require(storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"B: position 1 argued");
@@ -87,7 +87,7 @@ int main() {
  {
   QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
   storySync(log,7,StoryTrigger::Counter);
-  require(storyChoose(log,progress,*storyDef(7),0,7,false),"C: Perfect Pressure resolved first");
+  require(storyChoose(log,progress,7,0,7,false),"C: Perfect Pressure resolved first");
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"C: debate modal opens");
   // Nav up twice: 0 wraps to Not now (3), then to the chickens (2).
   for(int i=0;i<2;i++) { auto nav=inputWith(false,-1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"C: position wraps up"); require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"C: position release"); }
@@ -102,7 +102,7 @@ int main() {
  {
   QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
   storySync(log,7,StoryTrigger::Counter);
-  require(storyChoose(log,progress,*storyDef(7),0,7,false),"D: Perfect Pressure resolved first");
+  require(storyChoose(log,progress,7,0,7,false),"D: Perfect Pressure resolved first");
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"D: debate modal opens");
   require(storyStep(runtime,inputWith(true),1,log,progress,7,StoryTrigger::Counter,false),"D: position 0 argued");
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"D: support release");
@@ -125,7 +125,7 @@ int main() {
  {
   QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
   storySync(log,7,StoryTrigger::Counter);
-  require(storyChoose(log,progress,*storyDef(7),0,7,false),"E: Perfect Pressure resolved first");
+  require(storyChoose(log,progress,7,0,7,false),"E: Perfect Pressure resolved first");
   require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"E: debate modal opens");
   require(has(storyText(log,7,StoryTrigger::Counter,false,0,&runtime.debate),"Not now"),"E: the Position menu offers Not now");
   for(int i=0;i<3;i++) { auto nav=inputWith(false,1.f); require(storyStep(runtime,nav,1,log,progress,7,StoryTrigger::Counter,false),"E: nav to Not now"); require(storyStep(runtime,inputWith(false),1,log,progress,7,StoryTrigger::Counter,false),"E: nav release"); }
@@ -147,13 +147,13 @@ int main() {
   leaveCounter(s); require(s.openCounter() && s.story.visits==2,"S: visit 2");
   leaveCounter(s); require(s.openCounter() && s.story.visits==3,"S: visit 3");
   leaveCounter(s); require(s.openCounter() && s.story.visits==4,"S: visit 4");
-  require(storyPending(s.quests,4,StoryTrigger::Counter)!=nullptr && storyPending(s.quests,4,StoryTrigger::Counter)->quest==7,"S: visit 4: Perfect Pressure pending");
+  require(storyPendingQuest(s.quests,4,StoryTrigger::Counter)==7,"S: visit 4: Perfect Pressure pending");
   s.step(inputWith(false),15); s.step(inputWith(true),15);
   require(s.quests.stages[7]==3,"S: Perfect Pressure resolved in the Session");
   leaveCounter(s); require(s.openCounter() && s.story.visits==5,"S: visit 5");
   leaveCounter(s); require(s.openCounter() && s.story.visits==6,"S: visit 6");
   leaveCounter(s); require(s.openCounter() && s.story.visits==7,"S: visit 7");
-  require(storyPending(s.quests,7,StoryTrigger::Counter)!=nullptr && storyPending(s.quests,7,StoryTrigger::Counter)->quest==6,"S: visit 7: the Debate is pending");
+  require(storyPendingQuest(s.quests,7,StoryTrigger::Counter)==6,"S: visit 7: the Debate is pending");
   // Quest 7's Perfect Pressure challenge modal is still open from visit 4
   // (it reopens on every counter visit until completed); dodge it first,
   // then the debate modal opens on the next frame.

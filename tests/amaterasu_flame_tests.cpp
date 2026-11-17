@@ -443,7 +443,7 @@ int main() {
   TransitionCutscene s;
   s.begin(1,0.f,0.f,idle());
   while(s.beat!=TransitionBeat::Summon) s.step(idle(),1);
-  auto skipIn=idle(); skipIn[0].dodge=true;
+  auto skipIn=idle(); skipIn[0].aimHold=true;
   require(s.step(skipIn,1),"a fresh edge skips the beats");
   require(s.beat==TransitionBeat::Qte && s.skipped,"the skip lands on the QTE");
   require(flamePartCount(render(s,1,600))==6,"a skipped cutscene shows the shroud");

@@ -12,37 +12,46 @@ namespace ramen {
 // Categories are bit flags; a quest may carry several.
 inline constexpr unsigned kQuestHappy=1u,kQuestSad=2u,kQuestAmbiguous=4u,kQuestCrazy=8u,kQuestRomantic=16u;
 enum class QuestLength { Micro, Short, Medium, Long };
-// Day 3 G3: hint is display-only (where to go next). QuestDef is a static
-// constexpr registry; it is never serialized (saveQuests writes only the
-// QuestLog's stages/endings/achievements/choices/marks/chosenAt), so
-// adding this field changes no save record and no save version.
-struct QuestDef { const char* id; const char* title; unsigned categories; QuestLength length; const char* soyReward; const char* achievement; const char* hint; };
+// R1 M5 step 5 deleted QuestDef.hint (Day 3 G3's display-only where
+// line): the journal stopped reading it in M3 and no production code
+// read it. QuestDef is a static constexpr registry; it is never
+// serialized (saveQuests writes only the QuestLog's
+// stages/endings/achievements/choices/marks/chosenAt), so removing
+// the field changes no save record and no save version.
+struct QuestDef { const char* id; const char* title; unsigned categories; QuestLength length; const char* soyReward; const char* achievement; };
 inline constexpr int kQuestCount=24;
+// FROZEN TEST ORACLE, not a home: kQuestRegistry is retained solely
+// so cross-check tests can verify the quest record table
+// (kQuestRecords) against independent data. It is not to be read by
+// production code outside its validator; the journal, derivation,
+// guidance, and story engine read the records, never this registry.
+// Retirement is a later-milestone decision. Do not extend it with
+// new fields or new readers.
 inline constexpr std::array<QuestDef,kQuestCount> kQuestRegistry{{
- {"solo_bowl","Solo Bowl",kQuestSad|kQuestAmbiguous,QuestLength::Long,"","Solo Bowl","Kuru Kuru counter - the young man who orders two bowls to go, over repeated visits."},
- {"right_ramen","The Right Ramen",kQuestHappy|kQuestAmbiguous,QuestLength::Long,"","","Kuru Kuru counter - the customer checking the specials board for the right ramen."},
- {"soft_soul","The Soft Soul",kQuestAmbiguous|kQuestHappy,QuestLength::Medium,"","Quiet Kindness","Worcester Public Market entrance - the woman reading ramen divination."},
- {"two_bowls_winter","Two Bowls in Winter",kQuestRomantic|kQuestHappy,QuestLength::Long,"","Warmth for Two","Worcester Public Market - Mira and Eli, across visits through the seasons."},
- {"topology_rain","The Topology of Rain",kQuestCrazy|kQuestAmbiguous,QuestLength::Medium,"","Base Rate","Kuru Kuru counter - the mathematician predicting rain, from the fourth visit."},
- {"last_noodle","The Last Noodle",kQuestSad|kQuestAmbiguous,QuestLength::Long,"","The Last Noodle","Kuru Kuru counter - the student with forty noodle categories, from the seventh visit."},
- {"great_debate","The Great Ramen Debate",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Dialectic Shoyu","","Kuru Kuru counter - the university teams arguing the four-ajitama rule, from the fourth visit."},
- {"perfect_pressure","The Perfect Pressure",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Convection Shoyu","","Kuru Kuru counter - the engineers with the pressure cooker and the optimal-ramen spreadsheet."},
- {"stolen_broth","The Stolen Broth",kQuestAmbiguous|kQuestHappy,QuestLength::Medium,"Open Broth Shoyu","","Kuru Kuru counter - the restaurant owner whose broth recipe leaked, from the tenth visit."},
- {"medicinal_bowl","The Medicinal Bowl",kQuestSad|kQuestHappy,QuestLength::Long,"Antivenom Shoyu","","Kuru Kuru counter - the medical-school researcher studying ramen ingredients, from the tenth visit."},
- {"listening_bowl","The Listening Bowl",kQuestAmbiguous|kQuestHappy,QuestLength::Short,"","","Kuru Kuru counter - the practitioner who listens instead of ordering, from the thirteenth visit."},
- {"fourth_egg","Fourth Egg Syndrome",kQuestCrazy,QuestLength::Medium,"Static Shoyu","","Kuru Kuru counter - the activists with the flowchart to liberate a restaurant, from the thirteenth visit."},
- {"alleyway_chairman","The Alleyway Chairman",kQuestCrazy|kQuestHappy,QuestLength::Medium,"","Chairman of the Alley","Worcester Public Market - the cat in the alleyway."},
- {"restaurant_213","The Restaurant at 2:13 AM",kQuestCrazy|kQuestAmbiguous,QuestLength::Medium,"Midnight Shoyu","","Worcester Public Market, late at night - the shop that opens at 2:13 AM."},
- {"unfinished_table","The Unfinished Table",kQuestSad|kQuestRomantic,QuestLength::Long,"","","Kuru Kuru counter - the older customer who orders the same bowl every week, from the sixteenth visit."},
- {"saved_restaurant","The Ramen That Saved the Restaurant",kQuestHappy|kQuestSad,QuestLength::Long,"Hearth Shoyu","","Kuru Kuru counter - the struggling restaurant owner doing the math on a napkin."},
- {"impossible_order","The Impossible Ramen Order",kQuestCrazy,QuestLength::Short,"","Technically Ramen","Kuru Kuru counter - the customer with the impossible order."},
- {"noodles_storm","Noodles in the Storm",kQuestHappy,QuestLength::Medium,"Storm Shoyu","","Kuru Kuru counter - the delivery riders out in the storm, from the twentieth visit."},
- {"broth_orchestra","The Broth Orchestra",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Resonant Shoyu","","Kuru Kuru counter - the music student composing for a broth orchestra, from the twenty-third visit."},
- {"fourth_chair","The Fourth Chair",kQuestRomantic|kQuestSad|kQuestAmbiguous,QuestLength::Long,"","The Fourth Chair","Kuru Kuru counter - the four friends, one chair now empty, from the twenty-third visit."},
- {"recipe_gone","The Recipe of Someone Who Is Gone",kQuestSad|kQuestHappy,QuestLength::Medium,"","","Kuru Kuru counter - the chef whose recipe is gone."},
- {"chicken_sitin","The Great Chicken Sit-In",kQuestCrazy,QuestLength::Medium,"Shellguard Shoyu","","Worcester Public Market - the protesters staging the chicken sit-in."},
- {"ramen_never_arrived","The Ramen That Never Arrived",kQuestAmbiguous|kQuestSad,QuestLength::Medium,"","","Kuru Kuru counter - the employee holding a bowl for a customer who never arrived, from the twenty-seventh visit."},
- {"last_bowl","The Last Bowl of Worcester",kQuestHappy|kQuestCrazy,QuestLength::Long,"Harmony Shoyu","","Kuru Kuru counter - the elderly chef and the last bowl of Worcester."},
+ {"solo_bowl","Solo Bowl",kQuestSad|kQuestAmbiguous,QuestLength::Long,"","Solo Bowl"},
+ {"right_ramen","The Right Ramen",kQuestHappy|kQuestAmbiguous,QuestLength::Long,"",""},
+ {"soft_soul","The Soft Soul",kQuestAmbiguous|kQuestHappy,QuestLength::Medium,"","Quiet Kindness"},
+ {"two_bowls_winter","Two Bowls in Winter",kQuestRomantic|kQuestHappy,QuestLength::Long,"","Warmth for Two"},
+ {"topology_rain","The Topology of Rain",kQuestCrazy|kQuestAmbiguous,QuestLength::Medium,"","Base Rate"},
+ {"last_noodle","The Last Noodle",kQuestSad|kQuestAmbiguous,QuestLength::Long,"","The Last Noodle"},
+ {"great_debate","The Great Ramen Debate",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Dialectic Shoyu",""},
+ {"perfect_pressure","The Perfect Pressure",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Convection Shoyu",""},
+ {"stolen_broth","The Stolen Broth",kQuestAmbiguous|kQuestHappy,QuestLength::Medium,"Open Broth Shoyu",""},
+ {"medicinal_bowl","The Medicinal Bowl",kQuestSad|kQuestHappy,QuestLength::Long,"Antivenom Shoyu",""},
+ {"listening_bowl","The Listening Bowl",kQuestAmbiguous|kQuestHappy,QuestLength::Short,"",""},
+ {"fourth_egg","Fourth Egg Syndrome",kQuestCrazy,QuestLength::Medium,"Static Shoyu",""},
+ {"alleyway_chairman","The Alleyway Chairman",kQuestCrazy|kQuestHappy,QuestLength::Medium,"","Chairman of the Alley"},
+ {"restaurant_213","The Restaurant at 2:13 AM",kQuestCrazy|kQuestAmbiguous,QuestLength::Medium,"Midnight Shoyu",""},
+ {"unfinished_table","The Unfinished Table",kQuestSad|kQuestRomantic,QuestLength::Long,"",""},
+ {"saved_restaurant","The Ramen That Saved the Restaurant",kQuestHappy|kQuestSad,QuestLength::Long,"Hearth Shoyu",""},
+ {"impossible_order","The Impossible Ramen Order",kQuestCrazy,QuestLength::Short,"","Technically Ramen"},
+ {"noodles_storm","Noodles in the Storm",kQuestHappy,QuestLength::Medium,"Storm Shoyu",""},
+ {"broth_orchestra","The Broth Orchestra",kQuestCrazy|kQuestHappy,QuestLength::Medium,"Resonant Shoyu",""},
+ {"fourth_chair","The Fourth Chair",kQuestRomantic|kQuestSad|kQuestAmbiguous,QuestLength::Long,"","The Fourth Chair"},
+ {"recipe_gone","The Recipe of Someone Who Is Gone",kQuestSad|kQuestHappy,QuestLength::Medium,"",""},
+ {"chicken_sitin","The Great Chicken Sit-In",kQuestCrazy,QuestLength::Medium,"Shellguard Shoyu",""},
+ {"ramen_never_arrived","The Ramen That Never Arrived",kQuestAmbiguous|kQuestSad,QuestLength::Medium,"",""},
+ {"last_bowl","The Last Bowl of Worcester",kQuestHappy|kQuestCrazy,QuestLength::Long,"Harmony Shoyu",""},
 }};
 // The 11 quest soy sauces are data only until their quests arrive. They must
 // stay mechanically distinct from the 7 shop sauces (soy.h): Antivenom is
@@ -101,7 +110,6 @@ inline bool validQuestDefs() {
  for(int i=0;i<kQuestCount;i++) {
   const auto& q=kQuestRegistry[static_cast<std::size_t>(i)];
   if(!q.id || !*q.id || !q.title || !*q.title || q.categories==0 || q.categories>31u) return false;
-  if(!q.hint || !*q.hint) return false; // Day 3 G3: every quest names where to go next
   for(int j=i+1;j<kQuestCount;j++) if(std::string(q.id)==kQuestRegistry[static_cast<std::size_t>(j)].id) return false;
   if(q.achievement && *q.achievement) {
    bool known=false; for(const auto* a:kAchievementNames) if(std::string(q.achievement)==a) known=true;

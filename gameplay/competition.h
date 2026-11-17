@@ -14,21 +14,38 @@
 // says 'remember'). The judging itself is transient: the judges' scores
 // are shown in the modal when the bowl is cooked, and only the praise flag
 // persists. The choice and the Harmony Shoyu reward flow through
-// storyChoose, which still guards against a second grant.
+// storyChoose, which still guards against a second grant. The step
+// mask and the praise flag bit live in the quest record's branch
+// and result stage advanceParams; the accessors read them from the
+// stage definitions (R1 M5 step 4).
 #include <array>
 #include <string>
 #include "arena.h"
 #include "cooking.h"
+#include "quest_records.h"
 #include "quests.h"
 namespace ramen {
-// Chain state (QuestLog.marks[23]).
-inline constexpr int kCompetitionStepMask=3;
-inline constexpr int kCompetitionRemember=4;
+// Chain state (QuestLog.marks[23]). The step mask is the branch
+// stage advanceParam and the praise flag bit is the result stage
+// advanceParam in the quest record; the accessors read them from
+// the stage definitions. A missing record reads step 0, no praise.
 inline constexpr int kCompetitionRememberThreshold=75; // a Good bowl or better earns the highest praise
-inline int competitionChainStep(const QuestLog& log) { return static_cast<int>(log.marks[23]) & kCompetitionStepMask; }
-inline bool competitionEarnedPraise(const QuestLog& log) { return (static_cast<int>(log.marks[23]) & kCompetitionRemember)!=0; }
+inline int competitionChainStep(const QuestLog& log) {
+ const QuestRecord* rec=questRecord(23);
+ const QuestStageDef* branch=rec!=nullptr?questStage(*rec,rec->dialogueHooks.branchStage):nullptr;
+ return static_cast<int>(log.marks[23]) & (branch!=nullptr?branch->advanceParam:0);
+}
+inline bool competitionEarnedPraise(const QuestLog& log) {
+ const QuestRecord* rec=questRecord(23);
+ const QuestStageDef* result=rec!=nullptr?questStage(*rec,rec->dialogueHooks.resultStage):nullptr;
+ return result!=nullptr && (static_cast<int>(log.marks[23]) & result->advanceParam)!=0;
+}
 inline void competitionSetRegistered(QuestLog& log) { log.marks[23]=1; }
-inline void competitionSetJudged(QuestLog& log,bool remember) { log.marks[23]=static_cast<std::uint8_t>(2 | (remember?kCompetitionRemember:0)); }
+inline void competitionSetJudged(QuestLog& log,bool remember) {
+ const QuestRecord* rec=questRecord(23);
+ const QuestStageDef* result=rec!=nullptr?questStage(*rec,rec->dialogueHooks.resultStage):nullptr;
+ log.marks[23]=static_cast<std::uint8_t>(2 | (remember && result!=nullptr?result->advanceParam:0));
+}
 // The judges. Weights sum to 100 per judge and are shown to the player
 // before cooking, so the criteria are transparent. Technique (the engineer
 // score) is 10 / 30 / 10: the craft judge values it, the other two do not

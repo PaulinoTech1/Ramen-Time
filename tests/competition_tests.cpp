@@ -17,25 +17,28 @@ static ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening
 // victory, stopping when the wanted quest is pending. Mirrors story_tests.
 static void drainUntil(ramen::QuestLog& log,ramen::CampaignProgress& progress,int clock,ramen::StoryTrigger trigger,int want) {
  for(int i=0;i<24;i++) {
-  const auto* def=ramen::storyPending(log,clock,trigger);
-  if(!def) { require(false,"drain ran out of pending branches"); return; }
-  if(def->quest==want) return;
+  const int quest=ramen::storyPendingQuest(log,clock,trigger);
+  if(quest<0) { require(false,"drain ran out of pending branches"); return; }
+  if(quest==want) return;
   bool done=false;
-  for(int o=0;o<ramen::storyOptionCount(*def);o++) {
-   if(def->options[static_cast<std::size_t>(o)].needsVictory) continue;
-   if(ramen::storyChoose(log,progress,*def,o,clock,false)) { done=true; break; }
+  for(int o=0;o<ramen::storyOptionCount(quest);o++) {
+   const auto* opt=ramen::storyOption(quest,o);
+   if(opt!=nullptr && opt->needsVictory) continue;
+   if(ramen::storyChoose(log,progress,quest,o,clock,false)) { done=true; break; }
   }
   require(done,"drain resolves an earlier branch");
  }
  require(false,"drain did not reach the wanted branch");
 }
 static std::array<const char*,4> beats23() {
- const auto* def=ramen::storyDef(23);
- return {{def->beats[0].text,def->beats[1].text,def->beats[2].text,def->beats[3].text}};
+ const auto* rec=ramen::questRecord(23);
+ return {{ramen::questStage(*rec,0)->text,ramen::questStage(*rec,1)->text,ramen::questStage(*rec,2)->text,ramen::questStage(*rec,3)->text}};
 }
 static std::array<const char*,5> options23() {
- const auto* def=ramen::storyDef(23);
- return {{def->options[0].text,def->options[1].text,def->options[2].text,def->options[3].text,def->options[4].text}};
+ const auto* rec=ramen::questRecord(23);
+ const auto* branch=ramen::questStage(*rec,rec->dialogueHooks.branchStage);
+ const auto off=static_cast<std::size_t>(branch->optionsOffset);
+ return {{ramen::kQuestOptions[off].text,ramen::kQuestOptions[off+1].text,ramen::kQuestOptions[off+2].text,ramen::kQuestOptions[off+3].text,ramen::kQuestOptions[off+4].text}};
 }
 static ramen::BowlEvaluation bowl(int texture,int balance,int temperature,int composition,int technique) {
  ramen::BowlEvaluation e; e.texture=texture; e.balance=balance; e.temperature=temperature; e.composition=composition; e.technique=technique; e.overall=(texture+balance+temperature+composition+technique)/5; return e;
@@ -43,7 +46,7 @@ static ramen::BowlEvaluation bowl(int texture,int balance,int temperature,int co
 int main() {
  using namespace ramen;
  require(validCompetition(),"competition weights sum to 100 per judge and Technique is not decisive");
- require(validStoryQuests(),"story quest defs still valid with the competition chain");
+ require(validQuestRecords(),"story quest records still valid with the competition chain");
  // --- Judging: a balanced bowl beats an engineer bowl ---
  {
   const auto balanced=judgeCompetitionBowl(bowl(80,80,80,80,80));
@@ -137,7 +140,7 @@ int main() {
   QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
   storySync(log,30,StoryTrigger::Counter);
   drainUntil(log,progress,30,StoryTrigger::Counter,23);
-  require(storyPending(log,30,StoryTrigger::Counter)!=nullptr && storyPending(log,30,StoryTrigger::Counter)->quest==23,"A: the competition chain is pending at visit 30");
+  require(storyPendingQuest(log,30,StoryTrigger::Counter)==23,"A: the competition chain is pending at visit 30");
   require(has(storyText(log,30,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition),"Register for the competition"),"A: the Register menu renders");
   require(storyStep(runtime,inputWith(false),1,log,progress,30,StoryTrigger::Counter,false),"A: competition modal opens");
   require(storyStep(runtime,inputWith(true),1,log,progress,30,StoryTrigger::Counter,false),"A: registered");
@@ -159,7 +162,7 @@ int main() {
   require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Harmony)))!=0,"A: the highest praise grants Harmony Shoyu");
   require(has(storyText(log,31,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition),"remember"),"A: the result shows on the next visit");
   require(!has(storyText(log,32,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition),"remember"),"A: the result is gone the visit after");
-  require(!storyChoose(log,progress,*storyDef(23),4,31,false),"A: a completed competition cannot be chosen again");
+  require(!storyChoose(log,progress,23,4,31,false),"A: a completed competition cannot be chosen again");
  }
  // --- Integration: weak entry, the bittersweet retirement stays possible ---
  {
@@ -186,7 +189,7 @@ int main() {
   QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
   storySync(log,40,StoryTrigger::Counter);
   drainUntil(log,progress,40,StoryTrigger::Counter,23);
-  require(storyPending(log,40,StoryTrigger::Counter)!=nullptr && storyPending(log,40,StoryTrigger::Counter)->quest==23,"C: the chain is still pending at visit 40");
+  require(storyPendingQuest(log,40,StoryTrigger::Counter)==23,"C: the chain is still pending at visit 40");
   require(competitionChainStep(log)==0,"C: ten visits later, the chain has not advanced on its own");
   require(has(storyText(log,40,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition),"Register for the competition"),"C: at visit 40 the modal is still at Register, not the branch");
   require(!has(storyText(log,40,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant,&runtime.competition),"Your bowl earns the highest praise"),"C: the branch options are not shown before the chain is played");
@@ -198,7 +201,7 @@ int main() {
   s.story.visits=30;
   storySync(s.quests,30,StoryTrigger::Counter);
   drainUntil(s.quests,s.progress,30,StoryTrigger::Counter,23);
-  require(storyPending(s.quests,30,StoryTrigger::Counter)!=nullptr && storyPending(s.quests,30,StoryTrigger::Counter)->quest==23,"S: the competition chain is pending");
+  require(storyPendingQuest(s.quests,30,StoryTrigger::Counter)==23,"S: the competition chain is pending");
   // Register.
   s.step(inputWith(false),15); s.step(inputWith(true),15);
   require(competitionChainStep(s.quests)==1,"S: registered in the Session");

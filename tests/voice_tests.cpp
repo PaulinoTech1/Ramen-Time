@@ -913,20 +913,19 @@ static void testStoryText() {
  HEAP_SESSION(s);
  s.meal.counterOpen=true; s.opening.stage=OpeningStage::Fight;
  s.story.visits=100;
- const StoryQuestDef* def7=nullptr;
- for(const auto& def:kStoryQuests) if(def.quest==7) def7=&def;
- require(def7!=nullptr,"storytext: quest 7 def found");
+ const auto* rec7=questRecord(7);
+ require(rec7!=nullptr,"storytext: quest 7 record found");
+ const auto* branch7=questStage(*rec7,rec7->dialogueHooks.branchStage);
  s.quests.stages[7]=3; s.quests.chosenAt[7]=99; s.quests.choices[7]=1;
  std::string speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,std::string("[")+kQuestRegistry[7].title+"]"),"storytext: result title speaks");
- require(contains(speak,def7->options[0].result),"storytext: result text speaks");
+ require(contains(speak,kQuestOptions[static_cast<std::size_t>(branch7->optionsOffset)].result),"storytext: result text speaks");
  require(!contains(speak,"Left stick"),"storytext: result footer excluded");
  s.quests.stages[7]=2; s.quests.chosenAt[7]=0; s.quests.choices[7]=0; s.storyQuests.selection=1;
  speak=speakableTextAllSurfaces(s,15);
  require(contains(speak,"Choose what happens next:"),"storytext: branch header speaks");
- for(std::size_t oi=0;oi<def7->options.size();oi++) {
-  const std::string optText=def7->options[oi].text;
-  if(optText.empty()) continue;
+ for(int oi=0;oi<branch7->optionCount;oi++) {
+  const std::string optText=kQuestOptions[static_cast<std::size_t>(branch7->optionsOffset+oi)].text;
   if(oi==1) require(contains(speak,optText),"storytext: the branch selection speaks");
   else require(!contains(speak,optText),"storytext: unselected branch options stay silent");
  }
@@ -936,20 +935,21 @@ static void testStoryText() {
  // Beats render only for stage-2 quests NOT at branch (a choice already
  // made keeps storyAtBranch false); modal quests 6/13/15/23 render their
  // beats inside their modals, never here.
- const StoryQuestDef* beatDef=nullptr; const StoryBeat* beatPtr=nullptr;
- for(const auto& def:kStoryQuests) {
-  if(def.trigger!=StoryTrigger::Counter || def.quest==6 || def.quest==13 || def.quest==15 || def.quest==23) continue;
-  for(const auto& beat:def.beats) if(beat.text[0]!=0) { beatDef=&def; beatPtr=&beat; break; }
-  if(beatDef) break;
+ int beatQuest=-1; const QuestStageDef* beatStage=nullptr;
+ for(int quest:kStoryQuestOrder) {
+  const auto* rec=questRecord(quest);
+  if(rec==nullptr || rec->trigger!=QuestTrigger::Counter || quest==6 || quest==13 || quest==15 || quest==23) continue;
+  for(int st=0;st<rec->stageCount;st++) { const auto* stage=questStage(*rec,st); if(stage->advanceKind==StageAdvance::Visit && stage->text[0]!=0) { beatQuest=quest; beatStage=stage; break; } }
+  if(beatStage!=nullptr) break;
  }
- require(beatDef!=nullptr && beatPtr!=nullptr,"storytext: beat def found");
- s.story.visits=beatPtr->minVisits;
- s.quests.stages[static_cast<std::size_t>(beatDef->quest)]=2;
- s.quests.choices[static_cast<std::size_t>(beatDef->quest)]=1;
+ require(beatQuest>=0 && beatStage!=nullptr,"storytext: beat stage found");
+ s.story.visits=beatStage->advanceParam;
+ s.quests.stages[static_cast<std::size_t>(beatQuest)]=2;
+ s.quests.choices[static_cast<std::size_t>(beatQuest)]=1;
  speak=speakableTextAllSurfaces(s,15);
- require(contains(speak,beatPtr->text),"storytext: beat text speaks");
- s.quests.stages[static_cast<std::size_t>(beatDef->quest)]=0;
- s.quests.choices[static_cast<std::size_t>(beatDef->quest)]=0;
+ require(contains(speak,beatStage->text),"storytext: beat text speaks");
+ s.quests.stages[static_cast<std::size_t>(beatQuest)]=0;
+ s.quests.choices[static_cast<std::size_t>(beatQuest)]=0;
  s.story.visits=100;
  s.quests.stages[6]=2; s.quests.choices[6]=0;
  speak=speakableTextAllSurfaces(s,15);

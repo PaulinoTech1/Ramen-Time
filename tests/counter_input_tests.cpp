@@ -138,7 +138,7 @@ int main() {
   for(auto& p:s.arena.players) p.health=0;
   s.fortune.campaign=true; s.fortune.page=3; s.beginExploration(15);
   bool ok=s.openCounter(); for(int v=0;v<3 && ok;v++) { s.meal.counterOpen=false; ok=s.openCounter(); }
-  check(ok && storyPending(s.quests,4,StoryTrigger::Counter)!=nullptr && storyPending(s.quests,4,StoryTrigger::Counter)->quest==7); // reach the q7 branch on visit 4
+  check(ok && storyPendingQuest(s.quests,4,StoryTrigger::Counter)==7); // reach the q7 branch on visit 4
   rt008Tick(s,rt008Idle(),15); auto in=rt008Idle(); in[0].interact=true; rt008Tick(s,in,15); rt008Tick(s,rt008Idle(),15);
   check(s.quests.stages[7]==3 && s.challenge.open && s.pressureChallengePending && !rt008OwnsPressureRewards(s.loadouts[0])); // q7 choice opens the challenge with rewards withheld
   const std::string q=saveQuests(s.quests), l=saveLoadouts(s.loadouts), n=saveNarrative(s.story);

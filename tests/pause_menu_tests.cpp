@@ -67,18 +67,27 @@ int main() {
   log.discover(7); log.activate(7);
   const auto two=questJournalText(log);
   require(two.find("[*]")!=std::string::npos,"an active quest is marked");
-  // --- Day 3 G3: every known quest names where to go next ---
+  // --- Day 3 G3: every known quest names where to go next (R1 M3:
+  // the where line comes from the target resolver, not the registry
+  // hint prose; the registry still carries hints until M5 deletes the
+  // parallel copies, so the validity assertion below still holds).
+  // Completed entries list below the divider with ending and result
+  // text instead of a where line (Change 2); active entries keep the
+  // where line. ---
   require(ramen::validQuestDefs(),"every quest definition carries a hint (the registry is invalid without one)");
-  require(one.find("-> Kuru Kuru counter - the young man who orders two bowls to go, over repeated visits.")!=std::string::npos,"a known quest shows its hint below its title");
-  require(two.find("-> Kuru Kuru counter - the engineers with the pressure cooker and the optimal-ramen spreadsheet.")!=std::string::npos,"an active quest shows its hint too");
+  require(one.find("Ending: Ambiguous")!=std::string::npos,"a completed quest shows its ending below the divider");
+  require(one.find("The young man sits alone, eating one bowl quietly.")!=std::string::npos,"a completed quest shows its result text below the divider");
+  require(one.find("--- Completed ---")!=std::string::npos,"the completed divider separates finished quests");
+  require(two.find("-> The engineers, in the Market")!=std::string::npos,"an active quest shows its where line too");
   QuestLog hidden; hidden.discover(0);
   const auto hiddenText=questJournalText(hidden);
-  require(hiddenText.find("Perfect Pressure")==std::string::npos && hiddenText.find("engineers")==std::string::npos,"an undiscovered quest stays hidden entirely, hint included");
-  // The hints are registry data, never saved state: a save/reload of the
-  // log reproduces the identical journal text.
+  require(hiddenText.find("Perfect Pressure")==std::string::npos && hiddenText.find("engineers")==std::string::npos,"an undiscovered quest stays hidden entirely, where line included");
+  // The where lines are resolver data from the static records, never
+  // saved state: a save/reload of the log reproduces the identical
+  // journal text.
   QuestLog reloaded{};
   require(ramen::loadQuests(ramen::saveQuests(log),reloaded),"the journal log round-trips");
-  require(questJournalText(reloaded)==two,"the reloaded journal shows the identical hints");
+  require(questJournalText(reloaded)==two,"the reloaded journal shows the identical where lines");
  }
  std::cout<<"pause menu tests: "<<checks<<" checks passed\n";
 }

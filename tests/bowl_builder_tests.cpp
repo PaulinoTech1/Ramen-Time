@@ -185,7 +185,7 @@ int main() {
   s.grantStoryLoadoutRewards(23);
   require(ownsBowl(s,0,"imperial"),"Last Bowl grants the Imperial Bowl");
   require(!ownsBowl(s,0,"legendary_worcester"),"Legendary bowl is NOT granted by one quest alone");
-  for(const auto& def:kStoryQuests) s.quests.stages[static_cast<std::size_t>(def.quest)]=3;
+  for(int quest:kStoryQuestOrder) s.quests.stages[static_cast<std::size_t>(quest)]=3;
   s.grantStoryLoadoutRewards(23);
   require(ownsBowl(s,0,"legendary_worcester"),"completing all 20 story quests grants the Legendary Worcester Bowl");
  }

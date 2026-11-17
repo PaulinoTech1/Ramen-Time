@@ -104,7 +104,7 @@ int main() {
    // A pending data-driven story branch (Perfect Pressure at visit 4,
    // Topology of Rain at visit 6) holds the counter until the player
    // chooses; resolve it with the default option before leaving.
-   for(int drain=0; drain<5 && storyPending(s.quests,s.story.visits,StoryTrigger::Counter)!=nullptr; drain++) {
+   for(int drain=0; drain<5 && storyPendingQuest(s.quests,s.story.visits,StoryTrigger::Counter)!=-1; drain++) {
     s.step(idle(),15);
     auto choose=idle(); choose[0].interact=true; s.step(choose,15);
    }

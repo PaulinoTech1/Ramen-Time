@@ -126,9 +126,12 @@ inline std::string voiceWinterText(const WinterRomance& w,const DistrictWorld& w
  return out;
 }
 // The exploration guide speakable: the guide head's prompts, in the
-// same order explorationGuideText() composes them (objective, boss
-// prompts, selection line, talk prompts, chat prompts, walk-up prompts,
-// first-time hints, retreat line). Excluded: the nearby profiles
+// same order explorationGuideText() composes them (objective,
+// story-quest line, boss prompts, selection line, talk prompts, chat
+// prompts, walk-up prompts, first-time hints, retreat line). The
+// story-quest line is the same helper the visual guide calls, with
+// the same persisted inputs, so voice and screen agree on whether
+// the line is present. Excluded: the nearby profiles
 // (presence facts that flicker as walkers move), the clock line
 // (advances constantly), the tether line (status), the area detail
 // below the head (per-player status that changes every step), and the
@@ -148,6 +151,8 @@ inline std::string voiceGuideText(const Session& s,unsigned presence) {
   head+=part;
  };
  add(s.explorationGoal());
+ const QuestDerivationInputs questIn{s.quests,s.story,s.hospital,s.fortune,s.winter,s.world};
+ add(storyQuestGuidanceLine(questIn,&s.bossProgress,s.world.area));
  add(s.bossPromptLines(presence));
  add(s.selectionPromptLines(presence));
  add(s.npcPromptLines(presence));
@@ -400,6 +405,8 @@ inline std::string voiceRestaurantText(const Session& s,unsigned presence) {
 // input owns the display alone). The weather line the Java counter
 // branch prepends is excluded (its intensity/wetness change over
 // time: status, like the clock).
+// R1 M5: voice reads the single stage renderer directly. Queue,
+// pacing, and interruption rules are untouched by the re-point.
 inline std::string voiceCounterText(const Session& s,unsigned presence) {
  presence&=4095u;
  if(s.cat.menuOpen) return voiceCatText(s,presence);
@@ -410,7 +417,7 @@ inline std::string voiceCounterText(const Session& s,unsigned presence) {
   if(!out.empty()) out+="\n";
   out+=part;
  };
- const std::string modal=storyOpenModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay);
+ const std::string modal=storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay);
  if(s.story.active) add(voiceShapeModalText(narrativeText(s.story),true));
  else if(!modal.empty()) add(voiceShapeModalText(modal,false));
  else if(s.customer.open) add(voiceShapeModalText(customerText(s.customer),false));
@@ -420,7 +427,7 @@ inline std::string voiceCounterText(const Session& s,unsigned presence) {
   add(voiceShapeModalText(narrativeText(s.story),true));
   add(voiceCatText(s,presence));
   add(hospitalText(s.hospital));
-  add(voiceShapeModalText(storyText(s.quests,s.story.visits,StoryTrigger::Counter,s.weather.raining(),s.storyQuests.selection,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay),false));
+  add(voiceShapeModalText(storyTextFromStages(s.quests,s.story.visits,StoryTrigger::Counter,s.weather.raining(),s.storyQuests.selection,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay),false));
  }
  return out;
 }
@@ -521,7 +528,7 @@ inline std::string voiceCounterDialogue(const Session& s,unsigned presence) {
  if(s.story.active) return voiceShapeModalText(narrativeText(s.story),true);
  if(s.customer.open) return voiceShapeModalText(customerText(s.customer),false);
  if(s.festival.open()) return "";
- const std::string modal=storyOpenModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay);
+ const std::string modal=storyModalText(s.quests,s.story.visits,StoryTrigger::Counter,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay);
  if(!modal.empty()) return "";
  return cookGreeting(s.meal,presence,s.progress.openingVictory); // the cook talking; the menu board stays silent
 }

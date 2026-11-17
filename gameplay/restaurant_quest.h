@@ -14,20 +14,37 @@
 // persisted in RTQUEST): bits 0-1 the step (0 Discover, 1 Tasted,
 // 2 Entered), bit 2 the entry bowl was Solid+. The modal itself is
 // transient, never persisted. The choice and the Hearth Shoyu reward flow
-// through storyChoose, which still guards against a second grant.
+// through storyChoose, which still guards against a second grant. The step
+// mask and the solid flag bit live in the quest record's branch and
+// result stage advanceParams; the accessors read them from the stage
+// definitions (R1 M5 step 4).
 #include <array>
 #include <string>
 #include "arena.h"
+#include "quest_records.h"
 #include "quests.h"
 namespace ramen {
-// Chain state (QuestLog.marks[15]).
-inline constexpr int kRestaurantStepMask=3;
-inline constexpr int kRestaurantSolidBowl=4;
+// Chain state (QuestLog.marks[15]). The step mask is the branch
+// stage advanceParam and the solid flag bit is the result stage
+// advanceParam in the quest record; the accessors read them from
+// the stage definitions. A missing record reads step 0, not solid.
 inline constexpr int kRestaurantMinSolidOverall=60;
-inline int restaurantChainStep(const QuestLog& log) { return static_cast<int>(log.marks[15]) & kRestaurantStepMask; }
-inline bool restaurantEntrySolid(const QuestLog& log) { return (static_cast<int>(log.marks[15]) & kRestaurantSolidBowl)!=0; }
+inline int restaurantChainStep(const QuestLog& log) {
+ const QuestRecord* rec=questRecord(15);
+ const QuestStageDef* branch=rec!=nullptr?questStage(*rec,rec->dialogueHooks.branchStage):nullptr;
+ return static_cast<int>(log.marks[15]) & (branch!=nullptr?branch->advanceParam:0);
+}
+inline bool restaurantEntrySolid(const QuestLog& log) {
+ const QuestRecord* rec=questRecord(15);
+ const QuestStageDef* result=rec!=nullptr?questStage(*rec,rec->dialogueHooks.resultStage):nullptr;
+ return result!=nullptr && (static_cast<int>(log.marks[15]) & result->advanceParam)!=0;
+}
 inline void restaurantSetTasted(QuestLog& log) { log.marks[15]=1; }
-inline void restaurantSetEntered(QuestLog& log,bool solid) { log.marks[15]=static_cast<std::uint8_t>(2 | (solid?kRestaurantSolidBowl:0)); }
+inline void restaurantSetEntered(QuestLog& log,bool solid) {
+ const QuestRecord* rec=questRecord(15);
+ const QuestStageDef* result=rec!=nullptr?questStage(*rec,rec->dialogueHooks.resultStage):nullptr;
+ log.marks[15]=static_cast<std::uint8_t>(2 | (solid && result!=nullptr?result->advanceParam:0));
+}
 inline const char* restaurantGrade(int overall) {
  if(overall>=90) return "Exceptional";
  if(overall>=75) return "Good bowl";
@@ -138,7 +155,11 @@ struct RestaurantModal {
 };
 inline bool validRestaurantQuest() {
  // The chain encoding fits the one scratch byte: step 0-2 in bits 0-1,
- // the solid flag in bit 2; no other bits are used.
- return (kRestaurantStepMask==3) && (kRestaurantSolidBowl==4) && (kRestaurantMinSolidOverall==60);
+ // the solid flag in bit 2; no other bits are used. The encoding
+ // lives in the quest record's stage definitions (R1 M5 step 4).
+ const QuestRecord* rec=questRecord(15);
+ const QuestStageDef* branch=rec!=nullptr?questStage(*rec,rec->dialogueHooks.branchStage):nullptr;
+ const QuestStageDef* result=rec!=nullptr?questStage(*rec,rec->dialogueHooks.resultStage):nullptr;
+ return branch!=nullptr && result!=nullptr && (branch->advanceParam==3) && (result->advanceParam==4) && (kRestaurantMinSolidOverall==60);
 }
 }

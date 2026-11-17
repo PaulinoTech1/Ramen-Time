@@ -6,8 +6,14 @@
 // Domain unlock, and the hand-built quests (Solo Bowl, Right Ramen, Soft
 // Soul, Two Bowls in Winter) are exactly the four not covered by the
 // data-driven story engine.
+//
+// R1 M5 step 5: the story quests are read from the quest records
+// (gameplay/quest_records.h) and the typed option rewards; the
+// deleted story table is gone. Coverage is unchanged: every
+// section below checks the same property over the records.
 #include "gameplay/session.h"
 #include "gameplay/story_quests.h"
+#include "gameplay/quest_records.h"
 #include "gameplay/quests.h"
 #include "gameplay/winter_romance.h"
 #include "gameplay/soy.h"
@@ -25,7 +31,7 @@ bool isQuestSoy(const std::string& name) { for(const auto* s:ramen::kQuestSoyNam
 int main() {
  using namespace ramen;
  // 1. The story engine's own definitions are valid.
- require(validStoryQuests(),"story quest definitions are valid");
+ require(validQuestRecords(),"story quest records are valid");
  require(validateStoryDefinitions(kWinterStory,kCustomerTransitions),"Year One winter romance definitions are valid");
  require(validateStoryDefinitions(kWinterYearTwo,kCustomerTransitions),"Year Two winter romance definitions are valid");
  // 2. Registry: 24 unique ids, 24 unique titles, non-empty titles, valid lengths.
@@ -51,18 +57,25 @@ int main() {
  }
  // 4. Every story quest option reward is real: empty, a valid soy, or a valid achievement.
  // No reward mentions Domain (Domain Expansion stays LOCKED; no story unlocks it).
- for(const auto& def:kStoryQuests) {
-  require(def.npc && *def.npc,"every story quest names an NPC");
-  require(std::string(kQuestRegistry[static_cast<std::size_t>(def.quest)].title).size()>0,"every story quest maps to a titled registry quest");
-  for(const auto& beat:def.beats) {
-   if(beat.text && *beat.text) require(beat.minVisits>=0,"a story beat's minimum visit is not negative");
+ for(int quest:kStoryQuestOrder) {
+  const auto* rec=questRecord(quest);
+  require(rec!=nullptr && rec->defaultTarget.key && *rec->defaultTarget.key,"every story quest names an NPC");
+  require(std::string(kQuestRegistry[static_cast<std::size_t>(quest)].title).size()>0,"every story quest maps to a titled registry quest");
+  for(int st=0;st<rec->stageCount;st++) {
+   const auto* stage=questStage(*rec,st);
+   if(stage->advanceKind==StageAdvance::Visit && stage->text[0]!=0) require(stage->advanceParam>=0,"a story beat's minimum visit is not negative");
   }
-  for(const auto& opt:def.options) {
-   if(!opt.text || !*opt.text) continue;
+  const auto* branch=questStage(*rec,rec->dialogueHooks.branchStage);
+  for(int o=0;o<branch->optionCount;o++) {
+   const auto& opt=kQuestOptions[static_cast<std::size_t>(branch->optionsOffset+o)];
    require(opt.ending>=0 && opt.ending<=5,"every story option ending is a valid code (0 none, 1 Happy, 2 Sad, 3 Ambiguous, 4 Crazy, 5 Romantic)");
-   if(opt.reward && *opt.reward) {
-    require(isSoy(opt.reward) || isAchievement(opt.reward),"every story option reward is a real soy sauce or a real achievement");
-    require(std::string(opt.reward).find("Domain")==std::string::npos,"no story option grants a Domain unlock");
+   if(opt.reward.soy!=-1) {
+    require(opt.reward.soy>0 && opt.reward.soy<static_cast<int>(kSoy.size()),"every story option soy reward is a real soy sauce");
+    require(std::string(kSoy[static_cast<std::size_t>(opt.reward.soy)].name).find("Domain")==std::string::npos,"no story option grants a Domain unlock");
+   }
+   if(opt.reward.achievement!=-1) {
+    require(opt.reward.achievement>=0 && opt.reward.achievement<kAchievementCount,"every story option achievement reward is a real achievement");
+    require(std::string(kAchievementNames[static_cast<std::size_t>(opt.reward.achievement)]).find("Domain")==std::string::npos,"no story option grants a Domain unlock");
    }
   }
  }
@@ -71,7 +84,7 @@ int main() {
  // Winter) are the only ones outside the engine.
  {
   std::set<int> covered;
-  for(const auto& def:kStoryQuests) covered.insert(def.quest);
+  for(int quest:kStoryQuestOrder) covered.insert(quest);
   require(covered.size()==20,"twenty data-driven story quests");
   for(int i=4;i<kQuestCount;i++) require(covered.count(i)==1,"every registry quest from index 4 on is covered by the story engine");
   for(int i=0;i<4;i++) require(covered.count(i)==0,"the four hand-built quests are outside the data-driven engine");
@@ -81,10 +94,14 @@ int main() {
  // and every registry soyReward matches a story option reward for that quest.
  {
   std::set<std::string> granted;
-  for(const auto& def:kStoryQuests) for(const auto& opt:def.options) if(opt.reward && *opt.reward && isSoy(opt.reward)) granted.insert(opt.reward);
+  for(int quest:kStoryQuestOrder) {
+   const auto* rec=questRecord(quest);
+   const auto* branch=questStage(*rec,rec->dialogueHooks.branchStage);
+   for(int o=0;o<branch->optionCount;o++) { const auto& opt=kQuestOptions[static_cast<std::size_t>(branch->optionsOffset+o)]; if(opt.reward.soy!=-1) granted.insert(kSoy[static_cast<std::size_t>(opt.reward.soy)].name); }
+  }
   for(const auto* s:kQuestSoyNames) require(granted.count(s)==1,"every quest sauce is granted by exactly one story quest option set");
-  for(const auto& def:kStoryQuests) {
-   const auto& reg=kQuestRegistry[static_cast<std::size_t>(def.quest)];
+  for(int quest:kStoryQuestOrder) {
+   const auto& reg=kQuestRegistry[static_cast<std::size_t>(quest)];
    if(reg.soyReward && *reg.soyReward) require(granted.count(reg.soyReward)==1,"a registry soy reward is granted by the story engine for that quest");
   }
  }
@@ -95,7 +112,11 @@ int main() {
  // behaviorally in secret_ending_tests, here it is counted as a source).
  {
   std::set<std::string> granted;
-  for(const auto& def:kStoryQuests) for(const auto& opt:def.options) if(opt.reward && *opt.reward && isAchievement(opt.reward)) granted.insert(opt.reward);
+  for(int quest:kStoryQuestOrder) {
+   const auto* rec=questRecord(quest);
+   const auto* branch=questStage(*rec,rec->dialogueHooks.branchStage);
+   for(int o=0;o<branch->optionCount;o++) { const auto& opt=kQuestOptions[static_cast<std::size_t>(branch->optionsOffset+o)]; if(opt.reward.achievement!=-1) granted.insert(kAchievementNames[static_cast<std::size_t>(opt.reward.achievement)]); }
+  }
   for(int i=0;i<kQuestCount;i++) { const auto& q=kQuestRegistry[static_cast<std::size_t>(i)]; if(q.achievement && *q.achievement) granted.insert(q.achievement); }
   granted.insert("The Fifth Bowl");
   for(const auto* a:kAchievementNames) require(granted.count(a)==1,"every achievement is obtainable");
@@ -111,7 +132,7 @@ int main() {
  {
   const int rewardQuests[]={7,8,9,11,15,17,23};
   for(int q:rewardQuests) {
-   bool found=false; for(const auto& def:kStoryQuests) if(def.quest==q) found=true;
+   const auto* rec=questRecord(q); const bool found=rec!=nullptr && rec->kind==QuestKind::Story;
    require(found,"every Bowl Builder quest reward references a real story quest");
   }
   require(bowlIndex("forged_iron")>=0 && bowlIndex("artisan")>=0 && bowlIndex("imperial")>=0 && bowlIndex("legendary_worcester")>=0 && bowlIndex("reinforced_street")>=0 && bowlIndex("master_chef")>=0,"every Bowl Builder quest bowl exists in the catalog");
@@ -131,7 +152,7 @@ int main() {
   s.grantStoryLoadoutRewards(23);
   require(s.loadouts[0].ownedBowls & (1u<<static_cast<unsigned>(bowlIndex("imperial"))),"Last Bowl grants the Imperial Bowl");
   // All 20 quests complete grants the Legendary Worcester Bowl.
-  for(const auto& def:kStoryQuests) s.quests.stages[static_cast<std::size_t>(def.quest)]=3;
+  for(int quest:kStoryQuestOrder) s.quests.stages[static_cast<std::size_t>(quest)]=3;
   s.grantStoryLoadoutRewards(23);
   require(s.loadouts[0].ownedBowls & (1u<<static_cast<unsigned>(bowlIndex("legendary_worcester"))),"completing all 20 story quests grants the Legendary Worcester Bowl");
  }

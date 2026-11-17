@@ -51,6 +51,7 @@
 #include "gameplay/pedestrians.h"
 #include "gameplay/walkup_speakers.h"
 #include "gameplay/pause_menu.h"
+#include "gameplay/quest_markers.h" // R1 M4: quest marker lines for the map text JNI below
 #include "gameplay/telegraph_ring.h"
 #include "gameplay/boss_disc.h"
 #include "upscale/gl_upscaler.h" // Upscaler milestone 1: scene target + base upscale (NullBackend only; no ML)
@@ -1865,7 +1866,12 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
  return env->NewStringUTF(text.c_str());
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_questJournalText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::questJournalText(session.quests); }
+ // R1 M3: the journal reads records plus stage views plus the target
+ // resolver, so it needs the live drivers, world, boss progress, and
+ // reward ownership, not just the log. NEEDS ANDROID BUILD + DEVICE
+ // CHECK (native.cpp is not host-compiled): IMPLEMENTED_UNVERIFIED
+ // until a PC/Android build compiles this call site.
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; const ramen::QuestJournalContext ctx{in,&session.bossProgress,&session.progress,&session.loadouts}; text=ramen::questJournalText(ctx); }
  return env->NewStringUTF(text.c_str());
 }
 // World map (M12-M14): toggle (single owner), open state, text, destination.
@@ -1873,7 +1879,12 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapToggle(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); if(!session.map.open && (!(session.knownPauseFeatures()&(1u<<4)) || session.mapBlocked())) return false; return ramen::toggleMap(session.map,static_cast<int>(player)); }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_mapOwner(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.map.owner; }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapOpen(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.map.open; }
-extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::mapText(session.world,session.bossProgress,session.mapDestinationEffective(),&session.historicalMap); } return env->NewStringUTF(text.c_str()); }
+// M4 Change 2: quest markers ride the map text. The marker lines are
+// derived from the quest records through the target resolver (see
+// gameplay/quest_markers.h); mapText places them under their areas.
+// NEEDS ANDROID BUILD + DEVICE CHECK (native.cpp is not host-compiled):
+// IMPLEMENTED_UNVERIFIED until a PC/Android build compiles this call site.
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; const auto markers=ramen::questMapMarkers(in,&session.bossProgress); text=ramen::mapText(session.world,session.bossProgress,session.mapDestinationEffective(),&session.historicalMap,&markers); } return env->NewStringUTF(text.c_str()); }
 // Day 3 G3: the objective area for Java's map cursor, so D-pad cycling
 // starts from the plotted objective instead of from nothing. -1 when
 // there is no objective (fresh game, campaign complete). The C++
@@ -1958,7 +1969,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    // customer/festival panels the counter menu opens). A panel or modal
    // that owns input owns the display alone; only the default view
    // carries the hospital line and the quest text.
-   const std::string modal=ramen::storyOpenModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay);
+   const std::string modal=ramen::storyModalText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay);
    if(session.cat.menuOpen) text=ramen::catText(session.cat,session.story,masked,session.catWeather());
    else if(session.story.active) text=ramen::narrativeText(session.story);
    else if(!modal.empty()) text=modal;
@@ -2007,6 +2018,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::lock_guard<std::mutex> lock(arenaMutex);
  if(!ramen::loadNarrative(text,session.story)) return false;
  if(!meal.counterOpen) session.story.close();
+ session.syncHandBuiltQuestMirrors(); // R1 M2: re-derive the quest 1 mirror after restore.
  return true;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginStoryRestore(JNIEnv*,jobject) {
@@ -2206,7 +2218,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreWinter(JNIEnv* env,jobject,jbyteArray data) {
  if(!data) return false; const jsize size=env->GetArrayLength(data); if(size<=0 || size>4096) return false;
  std::string text(static_cast<std::size_t>(size),'\0'); env->GetByteArrayRegion(data,0,size,reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false;
- std::lock_guard<std::mutex> lock(arenaMutex); return ramen::loadWinter(text,session.winter);
+ std::lock_guard<std::mutex> lock(arenaMutex); const bool ok=ramen::loadWinter(text,session.winter); if(ok) session.syncHandBuiltQuestMirrors(); return ok;
 }
 // Section20 main-story gate: independent record, no optional return/explanation API.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginFortuneRestore(JNIEnv*,jobject) {
@@ -2226,7 +2238,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreFortune(JNIEnv* env,jobject,jbyteArray data) {
  if(!data) return false; const jsize size=env->GetArrayLength(data); if(size<=0 || size>128) return false;
  std::string text(static_cast<std::size_t>(size),'\0'); env->GetByteArrayRegion(data,0,size,reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false;
- std::lock_guard<std::mutex> lock(arenaMutex); return ramen::loadFortune(text,session.fortune);
+ std::lock_guard<std::mutex> lock(arenaMutex); const bool ok=ramen::loadFortune(text,session.fortune); if(ok) session.syncHandBuiltQuestMirrors(); return ok;
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openNpcChat(JNIEnv*,jobject,jint presence) {
  std::lock_guard<std::mutex> lock(arenaMutex); return session.openNpcChat(static_cast<unsigned>(presence)&ramen::kPresenceMask);
@@ -2256,7 +2268,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  // H4: the quest restore completes the RTQUEST + loadouts pair (loadouts
  // restore earlier in the Java sequence), so derive the pending Perfect
  // Pressure challenge here. No save record is added.
- std::lock_guard<std::mutex> lock(arenaMutex); const bool ok=ramen::loadQuests(text,session.quests); if(ok) session.derivePressureChallengePending(); return ok;
+ std::lock_guard<std::mutex> lock(arenaMutex); const bool ok=ramen::loadQuests(text,session.quests); if(ok) { session.derivePressureChallengePending(); session.syncHandBuiltQuestMirrors(); } return ok;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginHospitalRestore(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); session.beginHospitalRestore();

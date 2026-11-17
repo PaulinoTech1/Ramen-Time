@@ -17,30 +17,33 @@ static ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening
 // victory, stopping when the wanted quest is pending. Mirrors story_tests.
 static void drainUntil(ramen::QuestLog& log,ramen::CampaignProgress& progress,int clock,ramen::StoryTrigger trigger,int want) {
  for(int i=0;i<24;i++) {
-  const auto* def=ramen::storyPending(log,clock,trigger);
-  if(!def) { require(false,"drain ran out of pending branches"); return; }
-  if(def->quest==want) return;
+  const int quest=ramen::storyPendingQuest(log,clock,trigger);
+  if(quest<0) { require(false,"drain ran out of pending branches"); return; }
+  if(quest==want) return;
   bool done=false;
-  for(int o=0;o<ramen::storyOptionCount(*def);o++) {
-   if(def->options[static_cast<std::size_t>(o)].needsVictory) continue;
-   if(ramen::storyChoose(log,progress,*def,o,clock,false)) { done=true; break; }
+  for(int o=0;o<ramen::storyOptionCount(quest);o++) {
+   const auto* opt=ramen::storyOption(quest,o);
+   if(opt!=nullptr && opt->needsVictory) continue;
+   if(ramen::storyChoose(log,progress,quest,o,clock,false)) { done=true; break; }
   }
   require(done,"drain resolves an earlier branch");
  }
  require(false,"drain did not reach the wanted branch");
 }
 static std::array<const char*,3> beats15() {
- const auto* def=ramen::storyDef(15);
- return {{def->beats[0].text,def->beats[1].text,def->beats[2].text}};
+ const auto* rec=ramen::questRecord(15);
+ return {{ramen::questStage(*rec,0)->text,ramen::questStage(*rec,1)->text,ramen::questStage(*rec,2)->text}};
 }
 static std::array<const char*,4> options15() {
- const auto* def=ramen::storyDef(15);
- return {{def->options[0].text,def->options[1].text,def->options[2].text,def->options[3].text}};
+ const auto* rec=ramen::questRecord(15);
+ const auto* branch=ramen::questStage(*rec,rec->dialogueHooks.branchStage);
+ const auto off=static_cast<std::size_t>(branch->optionsOffset);
+ return {{ramen::kQuestOptions[off].text,ramen::kQuestOptions[off+1].text,ramen::kQuestOptions[off+2].text,ramen::kQuestOptions[off+3].text}};
 }
 int main() {
  using namespace ramen;
  require(validRestaurantQuest(),"restaurant chain encoding fits the one scratch byte");
- require(validStoryQuests(),"story quest defs still valid with the restaurant chain");
+ require(validQuestRecords(),"story quest records still valid with the restaurant chain");
  // --- Chain state helpers ---
  {
   QuestLog log;
@@ -108,7 +111,7 @@ int main() {
   QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
   storySync(log,16,StoryTrigger::Counter);
   drainUntil(log,progress,16,StoryTrigger::Counter,15);
-  require(storyPending(log,16,StoryTrigger::Counter)!=nullptr && storyPending(log,16,StoryTrigger::Counter)->quest==15,"A: the restaurant chain is pending at visit 16");
+  require(storyPendingQuest(log,16,StoryTrigger::Counter)==15,"A: the restaurant chain is pending at visit 16");
   require(has(storyText(log,16,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant),"Taste the food"),"A: the Taste menu renders");
   require(storyStep(runtime,inputWith(false),1,log,progress,16,StoryTrigger::Counter,false),"A: restaurant modal opens");
   require(storyStep(runtime,inputWith(true),1,log,progress,16,StoryTrigger::Counter,false),"A: tasted");
@@ -129,7 +132,7 @@ int main() {
   require((progress.owned[0]&(1u<<static_cast<unsigned>(Soy::Hearth)))!=0,"A: Recovery grants Hearth Shoyu");
   require(has(storyText(log,17,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant),"dining room fills"),"A: the result shows on the next visit");
   require(!has(storyText(log,18,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant),"dining room fills"),"A: the result is gone the visit after");
-  require(!storyChoose(log,progress,*storyDef(15),0,17,false),"A: a completed restaurant quest cannot be chosen again");
+  require(!storyChoose(log,progress,15,0,17,false),"A: a completed restaurant quest cannot be chosen again");
  }
  // --- Integration: weak bowl, Closure (the bittersweet ending) ---
  {
@@ -158,7 +161,7 @@ int main() {
   QuestLog log; CampaignProgress progress; StoryQuestRuntime runtime;
   storySync(log,30,StoryTrigger::Counter);
   drainUntil(log,progress,30,StoryTrigger::Counter,15);
-  require(storyPending(log,30,StoryTrigger::Counter)!=nullptr && storyPending(log,30,StoryTrigger::Counter)->quest==15,"C: the chain is still pending at visit 30");
+  require(storyPendingQuest(log,30,StoryTrigger::Counter)==15,"C: the chain is still pending at visit 30");
   require(restaurantChainStep(log)==0,"C: fourteen visits later, the chain has not advanced on its own");
   require(has(storyText(log,30,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant),"Taste the food"),"C: at visit 30 the modal is still at Taste, not the branch");
   require(!has(storyText(log,30,StoryTrigger::Counter,false,0,&runtime.debate,&runtime.restaurant),"Recovery"),"C: the branch options are not shown before the chain is played");
@@ -172,7 +175,7 @@ int main() {
   s.story.visits=16;
   storySync(s.quests,16,StoryTrigger::Counter);
   drainUntil(s.quests,s.progress,16,StoryTrigger::Counter,15);
-  require(storyPending(s.quests,16,StoryTrigger::Counter)!=nullptr && storyPending(s.quests,16,StoryTrigger::Counter)->quest==15,"S: the restaurant chain is pending");
+  require(storyPendingQuest(s.quests,16,StoryTrigger::Counter)==15,"S: the restaurant chain is pending");
   // Taste.
   s.step(inputWith(false),15); s.step(inputWith(true),15);
   require(restaurantChainStep(s.quests)==1,"S: tasted in the Session");

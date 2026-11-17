@@ -1,0 +1,130 @@
+// Quest markers and the story-quest guidance line (R1 data model,
+// step M4 Change 2, Option A). Both surfaces read the quest record
+// table plus the single stage view accessor, and every name, place,
+// and marker shape comes from the target resolver. No surface here
+// reads a naming table, a district string, or a boss record for
+// display: gating lives in the resolver, and these helpers only
+// decide whether a resolved target earns a line.
+//
+// The story line (design 3.3): when the party stands in a story
+// quest's trigger area and the quest is at its branch or has a
+// current beat, the guide shows ONE line naming the quest and its
+// current stage objective. "Current beat" is the Option A reading
+// of the design's "unviewed beat": no seen ledger persists (design
+// L1), so a beat counts when it is the current fine stage and its
+// clock threshold has been reached, the same recap semantics the
+// journal uses (rule A2). The first due quest in registry order
+// wins; the line never appears twice.
+//
+// Quest markers (design 3.2): each active quest with a resolvable,
+// discovered target contributes one marker. Markers for targets in
+// unvisited areas are suppressed, not question-marked. Every marker
+// names the quest and its current objective, shape plus text, never
+// hue alone, reusing the resolver marker vocabulary. All R1 markers
+// share one small shape class: no emphasis or pinning
+// differentiation, which R2 decides. Markers are additive: the map
+// places them under their areas and the boss lines are untouched.
+//
+// No save, JNI, combat, canon, or mission change: both helpers are
+// pure display derivation over persisted state.
+#pragma once
+#include <string>
+#include <vector>
+#include "quest_targets.h"
+#include "quest_views.h"
+#include "world_map.h"
+namespace ramen {
+// questViewTarget and questTriggerArea live in quest_views.h (their
+// single home); both consumers include it.
+// The current stage objective with {target} filled from the resolved
+// target name. The stage objectiveText wins when present, else the
+// record objectiveTemplate. The name only fills the placeholder:
+// the template grammar expects a subject ("The mathematician
+// predicts rain"), and the place rides the marker's area section or
+// the guide's location, never inside the sentence.
+inline std::string questObjectiveText(const QuestRecord& rec,const QuestStageView& view,const ResolvedTarget& resolved) {
+ const char* tmpl=nullptr;
+ if(view.stage!=nullptr && view.stage->objectiveText!=nullptr && view.stage->objectiveText[0]!=0) tmpl=view.stage->objectiveText;
+ else tmpl=rec.objectiveTemplate;
+ if(tmpl==nullptr || *tmpl==0) return "";
+ std::string out=tmpl;
+ const std::string key="{target}";
+ std::size_t pos=0;
+ while((pos=out.find(key,pos))!=std::string::npos) { out.replace(pos,key.size(),resolved.name); pos+=resolved.name.size(); }
+ return out;
+}
+// Whether the story-quest guidance line is due for one quest:
+// a story quest, active, the party standing in its trigger area,
+// and the quest at its branch (the view's branchPending) or with a
+// current beat (the fine stage is a Visit stage whose threshold the
+// clock has reached). Hand-built quests never qualify: the design
+// names story quests only.
+inline bool storyQuestLineDue(const QuestRecord& rec,const QuestStageView& view,int clock,AreaId currentArea) {
+ if(rec.kind!=QuestKind::Story) return false;
+ if(view.lifecycle!=2) return false;
+ const AreaId trigger=questTriggerArea(rec);
+ if(trigger==AreaId::Count || currentArea!=trigger) return false;
+ if(view.branchPending) return true;
+ if(view.stage!=nullptr && view.stage->advanceKind==StageAdvance::Visit && view.stage->advanceParam<=clock) return true;
+ return false;
+}
+// The story-quest guidance line, or "" when no story quest is due.
+// The target resolves with standard (not directed) gating, and a
+// gated or unresolved target skips the quest: the line never names
+// a suppressed place. The objective is the current stage objective
+// resolved from the record, identical in shape at a branch and at a
+// beat: the branch choice itself is the modal's content, not the
+// guide's.
+inline std::string storyQuestGuidanceLine(const QuestDerivationInputs& in,const BossProgress* bosses,AreaId currentArea) {
+ for(int q=0;q<kQuestCount;q++) {
+  const QuestStageView view=questStageView(q,in);
+  if(view.record==nullptr) continue;
+  if(!storyQuestLineDue(*view.record,view,questClockForRecord(*view.record,in),currentArea)) continue;
+  const QuestTargetContext ctx{&in.world,bosses,questTriggerArea(*view.record),false};
+  const ResolvedTarget resolved=resolveQuestTarget(questViewTarget(*view.record,view),ctx);
+  if(!resolved.resolved || resolved.gated) continue;
+  const std::string objective=questObjectiveText(*view.record,view,resolved);
+  if(objective.empty()) continue;
+  return std::string("Story quest: ")+view.record->title+". "+objective;
+ }
+ return "";
+}
+// Marker eligibility: active, resolvable, discovered. A gated
+// resolution (an undiscovered boss, an unvisited area, a scrubbed
+// name) suppresses the marker entirely, and a target with no area
+// has no place on the map. areaVisited is the resolver's own visit
+// predicate, evaluated by the caller over the resolved area.
+inline bool questMarkerEligible(const QuestStageView& view,const ResolvedTarget& resolved,bool areaVisited) {
+ if(view.lifecycle!=2) return false;
+ if(!resolved.resolved || resolved.gated) return false;
+ if(resolved.area==AreaId::Count || !areaVisited) return false;
+ return true;
+}
+// One marker line, shape plus text, never hue alone. The shape is
+// the resolver's marker vocabulary; the text names the quest and
+// its current objective. "" when the objective is empty: no marker
+// without a referent. The map adds the indent when it places the
+// line under its area.
+inline std::string questMarkerText(const QuestRecord& rec,const QuestStageView& view,const ResolvedTarget& resolved) {
+ const std::string objective=questObjectiveText(rec,view,resolved);
+ if(objective.empty()) return "";
+ return std::string(resolved.marker)+" "+rec.title+": "+objective;
+}
+// All quest markers for the map, in registry order. Each active
+// quest contributes at most one marker, positioned by its resolved
+// target area.
+inline std::vector<MapQuestMarker> questMapMarkers(const QuestDerivationInputs& in,const BossProgress* bosses) {
+ std::vector<MapQuestMarker> markers;
+ for(int q=0;q<kQuestCount;q++) {
+  const QuestStageView view=questStageView(q,in);
+  if(view.record==nullptr || view.lifecycle!=2) continue;
+  const QuestTargetContext ctx{&in.world,bosses,questTriggerArea(*view.record),false};
+  const ResolvedTarget resolved=resolveQuestTarget(questViewTarget(*view.record,view),ctx);
+  if(!questMarkerEligible(view,resolved,targetAreaVisited(ctx,resolved.area))) continue;
+  const std::string text=questMarkerText(*view.record,view,resolved);
+  if(text.empty()) continue;
+  markers.push_back(MapQuestMarker{resolved.area,text});
+ }
+ return markers;
+}
+} // namespace ramen

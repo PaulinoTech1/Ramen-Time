@@ -63,13 +63,14 @@ void govern(Session& s,ProfileId& a,ProfileId& b) {
 }
 void drainUntil(QuestLog& log,CampaignProgress& progress,int clock,StoryTrigger trigger,int want) {
  for(int i=0;i<24;i++) {
-  const auto* def=storyPending(log,clock,trigger);
-  if(!def) { require(false,"drain ran out of pending branches"); return; }
-  if(def->quest==want) return;
+  const int quest=storyPendingQuest(log,clock,trigger);
+  if(quest<0) { require(false,"drain ran out of pending branches"); return; }
+  if(quest==want) return;
   bool done=false;
-  for(int o=0;o<storyOptionCount(*def);o++) {
-   if(def->options[static_cast<std::size_t>(o)].needsVictory) continue;
-   if(storyChoose(log,progress,*def,o,clock,false)) { done=true; break; }
+  for(int o=0;o<storyOptionCount(quest);o++) {
+   const auto* opt=storyOption(quest,o);
+   if(opt!=nullptr && opt->needsVictory) continue;
+   if(storyChoose(log,progress,quest,o,clock,false)) { done=true; break; }
   }
   require(done,"drain resolves an earlier branch");
  }
@@ -87,7 +88,7 @@ int main() {
  {
   QuestLog log; CampaignProgress progress;
   storySync(log,1,StoryTrigger::Counter);
-  require(storyPending(log,4,StoryTrigger::Counter)!=nullptr && storyPending(log,4,StoryTrigger::Counter)->quest==7,"visit 4: Perfect Pressure is pending");
+  require(storyPendingQuest(log,4,StoryTrigger::Counter)==7,"visit 4: Perfect Pressure is pending");
   StoryQuestRuntime runtime;
   require(storyStep(runtime,idle(),4095,log,progress,4,StoryTrigger::Counter,false,480,0),"the story modal consumes the frame");
   require(log.stages[7]==2,"the choice is unresolved before any confirm");
@@ -103,7 +104,7 @@ int main() {
   require(storyStep(runtime,press(0),4095,log,progress,4,StoryTrigger::Counter,false,480,0),"the host confirm resolves");
   require(log.stages[7]==3 && runtime.lastChoiceQuest==7 && runtime.lastChoiceOption==0 && runtime.lastChoicePlayer==0,"the host resolve records quest, option, and slot attribution");
   require(!storyStep(runtime,press(3),4095,log,progress,4,StoryTrigger::Counter,false,480,0),"a resolved choice never re-fires for another player");
-  require(!storyChoose(log,progress,*storyDef(7),0,4,false),"a completed quest cannot be chosen again");
+  require(!storyChoose(log,progress,7,0,4,false),"a completed quest cannot be chosen again");
  }
  // --- Legacy any-player rule when ungoverned ---
  {
@@ -175,7 +176,7 @@ int main() {
   QuestLog log; CampaignProgress progress;
   storySync(log,7,StoryTrigger::Counter);
   drainUntil(log,progress,7,StoryTrigger::Counter,6);
-  require(storyPending(log,7,StoryTrigger::Counter)->quest==6,"visit 7: the Debate is pending");
+  require(storyPendingQuest(log,7,StoryTrigger::Counter)==6,"visit 7: the Debate is pending");
   StoryQuestRuntime runtime;
   require(storyStep(runtime,idle(),4095,log,progress,7,StoryTrigger::Counter,false,480,0),"the debate modal opens through storyStep");
   storyStep(runtime,press(2),4095,log,progress,7,StoryTrigger::Counter,false,480,0);
@@ -193,7 +194,7 @@ int main() {
   storyStep(runtime,idle(),4095,log,progress,7,StoryTrigger::Counter,false,480,0);
   storyStep(runtime,press(0),4095,log,progress,7,StoryTrigger::Counter,false,480,0);
   require(log.stages[6]==3 && runtime.lastChoiceQuest==6 && runtime.lastChoicePlayer==0,"the wrapper records the host slot on resolve");
-  require(!storyChoose(log,progress,*storyDef(6),0,7,false),"the resolved debate cannot be chosen again");
+  require(!storyChoose(log,progress,6,0,7,false),"the resolved debate cannot be chosen again");
  }
  // --- Susano choice: confirm records who accepted ---
  {

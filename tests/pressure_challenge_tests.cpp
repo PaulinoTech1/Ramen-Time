@@ -29,7 +29,7 @@ static Session choosePerfectPressure() {
  s.meal.counterOpen=false; require(s.openCounter(),"counter opens (visit 2)");
  s.meal.counterOpen=false; require(s.openCounter(),"counter opens (visit 3)");
  s.meal.counterOpen=false; require(s.openCounter(),"counter opens (visit 4)");
- require(storyPending(s.quests,4,StoryTrigger::Counter)!=nullptr && storyPending(s.quests,4,StoryTrigger::Counter)->quest==7,"visit 4: Perfect Pressure branch pending");
+ require(storyPendingQuest(s.quests,4,StoryTrigger::Counter)==7,"visit 4: Perfect Pressure branch pending");
  auto in=idle(); in[0].interact=false; tick(s,in,15);
  in=idle(); in[0].interact=true; tick(s,in,15); tick(s,idle(),15);
  require(s.quests.stages[7]==3,"q7 completes on the choice");
@@ -163,10 +163,12 @@ int main() {
   // The narrative branches are preserved: all three q7 options still
   // grant Convection Shoyu, and the beats are unchanged. The model still
   // never tastes the result; the player now cooks with it instead.
-  const auto* def=storyDef(7);
-  require(def!=nullptr && def->trigger==StoryTrigger::Counter,"q7 is still a counter quest");
-  require(std::string(def->options[0].reward)=="Convection Shoyu" && std::string(def->options[1].reward)=="Convection Shoyu" && std::string(def->options[2].reward)=="Convection Shoyu","all three q7 options still grant Convection Shoyu");
-  require(std::string(def->beats[0].text).find("OPTIMAL RAMEN")!=std::string::npos && std::string(def->beats[2].text).find("spreadsheet")!=std::string::npos,"the q7 beats are unchanged (the model still never tastes the result)");
+  const auto* rec=questRecord(7);
+  require(rec!=nullptr && rec->trigger==QuestTrigger::Counter,"q7 is still a counter quest");
+  const auto* branch=questStage(*rec,rec->dialogueHooks.branchStage);
+  const int shoyu=static_cast<int>(soyByName("Convection Shoyu"));
+  require(kQuestOptions[static_cast<std::size_t>(branch->optionsOffset)].reward.soy==shoyu && kQuestOptions[static_cast<std::size_t>(branch->optionsOffset+1)].reward.soy==shoyu && kQuestOptions[static_cast<std::size_t>(branch->optionsOffset+2)].reward.soy==shoyu,"all three q7 options still grant Convection Shoyu");
+  require(std::string(questStage(*rec,0)->text).find("OPTIMAL RAMEN")!=std::string::npos && std::string(questStage(*rec,2)->text).find("spreadsheet")!=std::string::npos,"the q7 beats are unchanged (the model still never tastes the result)");
   // The heat band is a property of the chosen broth.
   require(cookingHeatBandMin(27)==75 && cookingHeatBandMax(27)==97,"the pressure broth cooks in a wider band (75-97)");
   require(cookingHeatBandMin(22)==80 && cookingHeatBandMax(22)==95,"every other broth keeps 80-95");

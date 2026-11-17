@@ -15,6 +15,9 @@
 #include "quests.h"
 #include "hospital.h"
 #include "story_quests.h"
+#include "quest_views.h"
+#include "quest_targets.h"
+#include "quest_markers.h"
 #include "loadouts.h"
 #include "mastery.h"
 #include "save_separation.h"
@@ -511,6 +514,17 @@ struct Session {
    // the Technocopia exit leads to Portland Street. F12: the display
    // lines say "The errand", never the bare name (the Geno lesson
    // itself already carries the full title).
+   // M4: the errand place name composes through the target resolver
+   // (a directed Circle target: the Miss Ramen door), never from a
+   // second copy of the place prose. Directed resolution names the
+   // destination even before the area is visited, as the errand
+   // lines always have. The route and tour prose below is unchanged,
+   // and the errand keeps its existing explorationGoal handling: no
+   // campaign record exists until M7.
+   const QuestTargetContext errandCtx{&world,&bossProgress,AreaId::Count,true};
+   const ResolvedTarget errand=resolveQuestTarget(QuestTarget{TargetKind::Circle,0,1,0,nullptr},errandCtx);
+   const std::string errandName=errand.name;
+   const std::string errandPlace=errand.name+" "+errand.areaPhrase;
    std::string line;
    if(missInterior.sequenceComplete) {
     // F9: the retry steps name the Collect return and the counter
@@ -519,13 +533,13 @@ struct Session {
     else if(world.inTechnocopia()) line="Next: The errand is done. Exit to Portland Street and return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.";
     else line="Next: The errand is done. Press Collect to return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.";
    }
-   else if(world.area==AreaId::SouthbridgeStreet) line="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm five times to finish examining the outside, then five more times inside to finish the tour. Do not leave Southbridge Street until the tour is done. After the tour, the ordering menu sells bowls to carry back.";
+   else if(world.area==AreaId::SouthbridgeStreet) line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm five times to finish examining the outside, then five more times inside to finish the tour. Do not leave Southbridge Street until the tour is done. After the tour, the ordering menu sells bowls to carry back.";
    else if(world.area==AreaId::Market || world.area==AreaId::PortlandStreet || world.area==AreaId::QuinsigamondLake) {
     const auto dir=firstGateDirection(AreaId::SouthbridgeStreet);
-    line="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. "+dir+".";
+    line="Next: The errand: fetch bowls from "+errandPlace+". "+dir+".";
    }
-   else if(world.inTechnocopia()) line="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate.";
-   else line="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Press Collect to return to the Market, then take the west gate to Portland Street and the south gate.";
+   else if(world.inTechnocopia()) line="Next: The errand: fetch bowls from "+errandPlace+". Exit to Portland Street, then take the south gate.";
+   else line="Next: The errand: fetch bowls from "+errandPlace+". Press Collect to return to the Market, then take the west gate to Portland Street and the south gate.";
    // F14 (append only): seals earned before the opening victory stay
    // visible on the Recovery line. Recovery implies !openingVictory,
    // so the seal count is the whole condition here. The phase reorder
@@ -535,34 +549,43 @@ struct Session {
    return line;
   }
   if(o.phase==ObjectivePhase::NextSeal) {
-   const auto* bdef=bossDef(o.seal);
-   const auto district=bdef?bdef->district:"Worcester";
-   // C2: an undiscovered seal holder is named by district only.
-   const bool sealKnown=bossProgress.bosses[static_cast<std::size_t>(o.seal)].discovered;
-   const auto name=sealKnown?(bdef?bdef->displayName:"the next seal"):"A seal holder";
-   const auto venue=bossVenue(o.seal);
+   // M4: the seal target, venue, district, and area phrase all come
+   // from the target resolver (a directed BossGate target), never
+   // from the registry or the naming tables directly. C2 gating
+   // lives in the resolver: an undiscovered seal holder resolves to
+   // the generic name, while the district and venue (place prose)
+   // still show. Directed resolution names the destination area
+   // even before it is visited, as the seal lines always have. The
+   // sentence shapes below (F2 remote, F15 in-area) are unchanged.
+   const QuestTargetContext sealCtx{&world,&bossProgress,AreaId::Count,true};
+   const ResolvedTarget seal=resolveQuestTarget(QuestTarget{TargetKind::BossGate,0,static_cast<int>(o.seal),0,nullptr},sealCtx);
+   const bool sealKnown=targetBossDiscovered(sealCtx,o.seal);
+   const std::string name=seal.name;
+   const std::string district=seal.district;
+   const std::string areaPhrase=seal.areaPhrase;
    const auto sealsText=std::string("Seals ")+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+". ";
    // Defensive fallback (unreachable for regionals: every seal holder
    // has a venue): the old district-only in-area form.
-   if(o.area==world.area && venue==nullptr) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+std::string(district)+". "+sealsText+"It is here in "+std::string(district)+". Press Confirm to challenge it.";
+   if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Press Confirm to challenge it.";
    if(o.area==world.area) {
     // F15: the venue locates the trigger in-area. The venue names a
     // place, never a boss, so the undiscovered form stays C2-safe.
-    return std::string("Next: ")+name+(sealKnown?" holds a seal at the ":" waits at the ")+venue+", here "+areaShortPhrase(o.area)+". "+sealsText+"Walk to the "+venue+" and press Confirm to challenge it.";
+    return std::string("Next: ")+name+(sealKnown?" holds a seal at the ":" waits at the ")+seal.venue+", here "+areaPhrase+". "+sealsText+"Walk to the "+seal.venue+" and press Confirm to challenge it.";
    }
    // F2: the district plus the navigable area name, so the player
    // need not translate vocabularies against the map. When the
    // district IS the area name (Canal District, Worcester Common,
    // Quinsigamond Lake) the area phrase would repeat it, so the
-   // district-only form stands.
+   // district-only form stands; the dedup verdict comes from the
+   // resolver.
    std::string line=std::string("Next: ")+name;
-   if(std::string(district)==guidanceAreaName(o.area)) line+=sealKnown?" holds a seal in ":" waits in ";
+   if(seal.districtIsAreaName) line+=sealKnown?" holds a seal in ":" waits in ";
    else line+=sealKnown?" holds a seal at ":" waits at ";
    line+=district;
-   if(std::string(district)!=guidanceAreaName(o.area)) { line+=", "; line+=areaShortPhrase(o.area); }
+   if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; }
    line+="."; line+=" "+sealsText;
    const auto dir=firstGateDirection(o.area);
-   if(dir.empty()) { line+="Travel to "+std::string(district); if(std::string(district)!=guidanceAreaName(o.area)) { line+=", "; line+=areaShortPhrase(o.area); } line+="."; }
+   if(dir.empty()) { line+="Travel to "+district; if(!seal.districtIsAreaName) { line+=", "; line+=areaPhrase; } line+="."; }
    else line+=dir+".";
    return line;
   }
@@ -1226,6 +1249,13 @@ struct Session {
   std::string head;
   const auto goal=explorationGoal();
   if(!goal.empty()) head=goal;
+  // M4 Change 2 (design 3.3): the story-quest guidance line. One
+  // line, directly after the campaign objective, naming the first
+  // due story quest and its current stage objective. It rides the
+  // guide head only while exploring, like the objective line.
+  const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
+  const auto storyLine=storyQuestGuidanceLine(questIn,&bossProgress,world.area);
+  if(!storyLine.empty()) { if(!head.empty()) head+="\n"; head+=storyLine; }
   // Day 3 G11: the boss prompt sits before the gate prompt: bosses
   // route before travel, so in the rare lens where a walker stands at
   // both a boss trigger and a gate, the press action reads first, ahead
@@ -2618,7 +2648,7 @@ struct Session {
   if(cat.menuOpen) return 2;
   if(story.active) return 3;
   if(customer.open) return 4;
-  if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return 5;
+  if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) return 5;
   return 1;
  }
  bool backToCounter() {
@@ -2704,7 +2734,7 @@ struct Session {
   if(festival.open()) return "Close the festival first.";
   if(winter.modalActive()) return "Close the winter event first.";
   if(chats.active()) return "Close the chat first.";
-  if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return "A story moment is waiting at the counter.";
+  if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) return "A story moment is waiting at the counter.";
   return "";
  }
  // A15: why openCounter() would refuse, mirroring exploreRefusalReason.
@@ -2766,11 +2796,11 @@ struct Session {
  // already unlocked the Domain. The return value picks the closing
  // line (grant vs reprise) and is the only record of this run's grant.
  void applyDomainShowGrant() { domainShowGranted=unlockDomain(domain); }
- bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr) return false; progress.retryArmed=false; // A28: leaving the post-fight screen disarms the retry
+ bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) return false; progress.retryArmed=false; // A28: leaving the post-fight screen disarms the retry
   if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; refreshGateGuards(); return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
- bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&4095u); if(opened) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } return opened; }
+ bool openWinter(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || !world.exploring || world.area!=AreaId::Canal) return false; winter.arrive(world.visits[1]); const bool opened=winter.open(world,presence&4095u); if(opened) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,static_cast<int>(i),clock.day); } syncHandBuiltQuestMirrors(); return opened; }
  void beginWorldRestore() { world=DistrictWorld{}; }
  void beginWeatherRestore() { weather=Weather{}; }
  void beginCatRestore() { cat=MarketCat{}; }
@@ -2805,6 +2835,7 @@ struct Session {
   // prediction against the actual outdoor weather.
   storySync(quests,story.visits,StoryTrigger::Counter);
   storyObserveRain(quests,story.visits,weather.raining());
+  syncHandBuiltQuestMirrors(); // R1 M2: quest 1 follows the counter visit; quests 2 and 3 re-sync idempotently.
  } return true; }
  // C9-1 safe return (Boss decision 2026-11-12): the party walks back
  // to the Worcester Public Market from any outdoor area. The escape
@@ -2853,7 +2884,7 @@ struct Session {
   if(allStoryQuestsComplete()) for(auto& l:loadouts) grantBowl(l,"legendary_worcester");
  }
  bool allStoryQuestsComplete() const {
-  for(const auto& def:kStoryQuests) if(quests.stages[static_cast<std::size_t>(def.quest)]!=3) return false;
+  for(int quest:kStoryQuestOrder) if(quests.stages[static_cast<std::size_t>(quest)]!=3) return false;
   return true;
  }
  // H4 (G-006 section 5, G-008 T1): pressureChallengePending is transient
@@ -2876,6 +2907,16 @@ struct Session {
   if(quests.choices[7]==0) return;
   for(const auto& l:loadouts) if(loadoutMissingPressureRewards(l)) { pressureChallengePending=true; pressureChallengeClosedAtCounter=false; return; }
  }
+ // R1 M2: the driver mirrors for quests 1..3, the single writer of
+ // stages 1..3 (discover/activate only; see gameplay/quest_views.h).
+ // Called on counter visits, fortune and winter steps, and after each
+ // driver/quest restore (native.cpp), so a torn bundle self-heals. It
+ // is idempotent and a no-op on fresh driver state; it is
+ // replay-hash-neutral ONLY for replays whose paths never trigger a
+ // mirror (mirrors intentionally advance QuestLog.stages, hence
+ // saveQuests output, when a driver has advanced). Quest 0 keeps its
+ // own mirror in openCounter.
+ void syncHandBuiltQuestMirrors() { mirrorHandBuiltQuests(quests,story,fortune,winter); }
  void storyChoiceFight(unsigned presence) {
   if(storyQuests.lastChoiceQuest==-1) return;
   const int quest=storyQuests.lastChoiceQuest, option=storyQuests.lastChoiceOption;
@@ -3087,6 +3128,7 @@ struct Session {
     opening.requireRelease(); meal.requireRelease(); story.requireRelease(); cat.requireRelease();
     world.requireRelease(); winter.progress.requireRelease(); winter.continuation.requireRelease();
    }
+   syncHandBuiltQuestMirrors(); // R1 M2: quest 2 follows the fortune page.
    return; // No ordering/combat/economy/story/care/travel can run through the mandatory encounter.
   }
   // Leave-after-defeat re-entry: always re-enter exploration, but fire
@@ -3198,10 +3240,11 @@ struct Session {
    if(world.area==AreaId::Canal) {
     winter.arrive(world.visits[1]); const bool wasWinter=winter.modalActive();
     winter.step(in,presence,world); // covered by CPU Simulation; preserve original counter-only NPC metric scope
+    syncHandBuiltQuestMirrors(); // R1 M2: quest 3 follows the winter arc.
     if(wasWinter || winter.modalActive()) { world.requireRelease(); return; }
    }
    if(world.area==AreaId::Market && world.visits[0]!=storyQuests.lastMarketVisit) { storyQuests.lastMarketVisit=world.visits[0]; storySync(quests,world.visits[0],StoryTrigger::Market); }
-   if(storyPending(quests,world.visits[0],StoryTrigger::Market)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
+   if(storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
    // Phase 9: the shop at 2:13 AM asked for a bowl for the chef. Open
    // the cooking modal flagged as the late-night entry (never a Mabel
    // serve); the bowl is recorded as cooked on completion. The Market is
@@ -3865,6 +3908,16 @@ struct Session {
      const auto line=memoryDialogue(npcMemory,subject,memorySnapshot());
      const auto& def=npcDef(near); std::string displayName=def.name; if(def.title!=nullptr && *def.title) { displayName+=" ("; displayName+=def.title; displayName+=")"; }
      if(line.line!=nullptr) { ambientText=displayName+": "+line.line; ambientTextTicks=240; acknowledgeMemoryLine(subject,line); world.requireRelease(); return; }
+     // R1 coherence G4 (design 2.6, pattern P15): stage-gated quest
+     // dialogue overrides, consulted after the memory line check and
+     // before the rotating lines. The helper applies the quest-stage
+     // check (discovered quests only, at the current fine stage).
+     // With zero entries the lookup returns null and this branch
+     // never fires, so roster talk output is unchanged; when entries
+     // exist, the override replaces the rotating line for that talk
+     // without consuming rotation (see questDialogueOverrideForNpc).
+     const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
+     if(const char* overrideLine=questDialogueOverrideForNpc(near,questIn)) { ambientText=displayName+": "+overrideLine; ambientTextTicks=240; world.requireRelease(); return; }
      ambientText=displayName+": "+npcs.talk(near); ambientTextTicks=240;
      world.requireRelease(); return;
      }
@@ -3928,7 +3981,7 @@ struct Session {
     world.step(in,presence,profiler);
     if(world.area!=areaBefore) showArrivalBanner();
    }
-   if(world.exploring && world.area==AreaId::Canal) winter.arrive(world.visits[1]); return;
+   if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
   // The counter anti-mash clock measures frames spent at the counter, not meal.step calls:
   // the cat menu, the customer story, and a pending story branch all consume the frame,
@@ -3938,8 +3991,9 @@ struct Session {
    if(cat.menuOpen) { cat.stepMenu(in,presence,story,meal); meal.requireRelease(); story.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
    const bool wasStory=story.active;
    { ProfileSpan npc(profiler,ProfileMetric::Npc); story.step(in,presence); }
+   syncHandBuiltQuestMirrors(); // R1 M2: quest 1 follows narrative acknowledgements at the counter.
    if(wasStory || story.active) { meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
-   if(storyPending(quests,story.visits,StoryTrigger::Counter)!=nullptr && storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
+   if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1 && storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
    // Phase 6: the restaurant chain asked for a signature bowl. Open the
    // cooking modal flagged as the competition entry (never a Mabel serve);
    // the bowl's overall is recorded on completion below.
