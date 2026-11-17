@@ -69,7 +69,7 @@ static bool weatherEqual(const Weather& a,const Weather& b) { return a.phase==b.
 static bool cameraEqual(const CameraFrame& a,const CameraFrame& b) { return a.zoom==b.zoom && a.panX==b.panX && a.panZ==b.panZ && a.tiltY==b.tiltY && a.tiltZ==b.tiltZ && a.offsetY==b.offsetY; }
 static bool runnerEqual(const TransitionCutscene& a,const TransitionCutscene& b) {
  if(a.beat!=b.beat || a.beatTicks!=b.beatTicks || a.fromPhase!=b.fromPhase || a.fallFromHeight!=b.fallFromHeight || a.baseHeight!=b.baseHeight || a.skipped!=b.skipped) return false;
- for(int i=0;i<12;i++) { const auto& x=a.prev[static_cast<std::size_t>(i)]; const auto& y=b.prev[static_cast<std::size_t>(i)]; if(x.dodge!=y.dodge||x.interact!=y.interact||x.collect!=y.collect||x.guard!=y.guard||x.charge!=y.charge||x.fire!=y.fire) return false; }
+ for(int i=0;i<12;i++) { const auto& x=a.prev[static_cast<std::size_t>(i)]; const auto& y=b.prev[static_cast<std::size_t>(i)]; if(x.aimHold!=y.aimHold) return false; }
  return true;
 }
 static bool qteEqual(const QteSequence& a,const QteSequence& b) {
@@ -164,59 +164,64 @@ int main() {
   require(c.beat==TransitionBeat::Summon,"the stashed Fall ends into the Summon");
   near(c.renderYOffset(),0.f,"the stashed Fall lands on the ground");
  }
- // --- Skip: every member of the skip set, from every beat ---
+ // --- Skip: L2 (aimHold) is the only skip button, from every beat ---
  {
-  const char* names[6]={"dodge","interact","collect","guard","charge","fire"};
-  for(int m=0;m<6;m++) {
-   for(int beat=0;beat<3;beat++) {
-    TransitionCutscene c; auto in=idle();
-    c.begin(1,0.f,0.f,in);
-    for(int b=0;b<beat;b++) { int t=0; for(;t<c.beatDuration();t++) c.step(in,1); }
-    auto edge=idle();
-    if(m==0) edge[0].dodge=true; else if(m==1) edge[0].interact=true; else if(m==2) edge[0].collect=true;
-    else if(m==3) edge[0].guard=true; else if(m==4) edge[0].charge=true; else edge[0].fire=true;
-    require(c.step(edge,1),"a skip edge ends the beats");
-    require(c.beat==TransitionBeat::Qte && c.skipped,"the skip hands off to the QTE");
-    require(c.renderPhase(1)==2,"a skip snaps the transformation complete");
-    (void)names;
-   }
+  for(int beat=0;beat<3;beat++) {
+   TransitionCutscene c; auto in=idle();
+   c.begin(1,0.f,0.f,in);
+   for(int b=0;b<beat;b++) { int t=0; for(;t<c.beatDuration();t++) c.step(in,1); }
+   auto edge=idle(); edge[0].aimHold=true;
+   require(c.step(edge,1),"an L2 edge ends the beats");
+   require(c.beat==TransitionBeat::Qte && c.skipped,"the skip hands off to the QTE");
+   require(c.renderPhase(1)==2,"a skip snaps the transformation complete");
   }
+ }
+ // --- Skip: mashing the action buttons never skips (Boss 2026-11-17) ---
+ {
+  TransitionCutscene c; auto in=idle();
+  c.begin(1,0.f,0.f,in);
+  for(int t=0;t<20;t++) {
+   auto mash=idle();
+   if(t%2==0) { mash[0].dodge=true; mash[0].interact=true; mash[0].collect=true; mash[0].guard=true; mash[0].charge=true; mash[0].fire=true; }
+   require(!c.step(mash,1),"mashing the action buttons never skips");
+  }
+  require(c.inBeats() && !c.skipped,"the beats keep running through a mash");
  }
  // --- Skip: held at begin, non-members, disconnect, presence ---
  {
-  TransitionCutscene c; auto held=idle(); held[0].dodge=true; held[0].interact=true;
-  c.begin(1,0.f,0.f,held); // buttons held from before the cutscene seed the detectors
-  require(!c.step(held,1),"a held button never skips");
+  TransitionCutscene c; auto held=idle(); held[0].aimHold=true; held[0].interact=true;
+  c.begin(1,0.f,0.f,held); // L2 held to aim from before the cutscene seeds the detector
+  require(!c.step(held,1),"a held L2 never skips");
   auto rel=idle(); require(!c.step(rel,1),"a release never skips");
-  auto edge=idle(); edge[0].dodge=true;
-  require(c.step(edge,1),"a fresh press after release skips");
+  auto edge=idle(); edge[0].aimHold=true;
+  require(c.step(edge,1),"a fresh L2 press after release skips");
  }
  {
   TransitionCutscene c; auto in=idle();
   c.begin(1,0.f,0.f,in);
   auto cancel=idle(); cancel[0].cancel=true; // cancel is the disconnect marker, not a player button
   require(!c.step(cancel,1),"cancel never skips");
-  auto sticks=idle(); sticks[0].lockToggle=true; sticks[0].aimHold=true; sticks[0].x=1.f; sticks[0].z=-1.f;
+  auto sticks=idle(); sticks[0].lockToggle=true; sticks[0].x=1.f; sticks[0].z=-1.f;
   require(!c.step(sticks,1),"stick clicks and stick axes never skip");
   require(c.beat==TransitionBeat::Fall,"non-skip inputs leave the beats running");
-  auto disc=idle(); disc[0].connected=false; disc[0].dodge=true;
+  auto disc=idle(); disc[0].connected=false; disc[0].aimHold=true;
   require(!c.step(disc,1),"a disconnected player's edge never skips");
   // A reconnect with the button still held cannot phantom-skip: the
   // detectors tracked the levels across the disconnect, with no
   // intervening release. (Any idle step in between WOULD reset the
   // detector: a release followed by a press is a genuine fresh edge.)
-  auto held=idle(); held[0].dodge=true;
-  require(!c.step(held,1),"a held button after reconnect never skips");
+  auto held=idle(); held[0].aimHold=true;
+  require(!c.step(held,1),"a held L2 after reconnect never skips");
   auto rel=idle(); require(!c.step(rel,1),"a release never skips");
-  auto edge=idle(); edge[0].dodge=true;
-  require(c.step(edge,1),"a fresh press after release skips");
+  auto edge=idle(); edge[0].aimHold=true;
+  require(c.step(edge,1),"a fresh L2 press after release skips");
  }
  {
   // A non-present player's edge never skips, in a separate runner so
   // the absent slot's levels cannot contaminate the present slot.
   TransitionCutscene c; auto in=idle();
   c.begin(1,0.f,0.f,in);
-  auto absent=idle(); absent[3].dodge=true;
+  auto absent=idle(); absent[3].aimHold=true;
   require(!c.step(absent,1),"a non-present player's edge never skips");
   require(c.beat==TransitionBeat::Fall,"a non-present edge leaves the beats running");
  }
@@ -228,7 +233,7 @@ int main() {
   require(c.beat==TransitionBeat::Sink && c.wellActive(),"the Sink is running");
   for(t=0;t<10;t++) c.step(in,1);
   require(c.renderYOffset()<0.f,"the model is partway down");
-  auto edge=idle(); edge[0].interact=true;
+  auto edge=idle(); edge[0].aimHold=true;
   require(c.step(edge,1),"a skip edge ends the Sink");
   require(!c.wellActive() && c.renderYOffset()==0.f && c.renderPhase(2)==3,"the skip closes the well and shows the new model grounded");
  }
@@ -236,7 +241,7 @@ int main() {
  {
   TransitionCutscene c; auto in=idle();
   c.begin(1,0.f,0.f,in);
-  auto edge=idle(); edge[0].dodge=true; c.step(edge,1);
+  auto edge=idle(); edge[0].aimHold=true; c.step(edge,1);
   require(c.beat==TransitionBeat::Qte,"skipped to the QTE phase");
   require(!c.step(edge,1) && !c.step(idle(),1),"the runner ignores input once handed off");
  }
@@ -356,8 +361,8 @@ int main() {
   HEAP_SESSION(s); enterEntrance(s); runToFight(s,idle(),1); stageRing(s,1);
   s.arena.targetHealth=0; s.step(idle(),1);
   require(s.transitionCutscene.inBeats(),"the beats are running");
-  auto edge=idle(); edge[0].interact=true; s.step(edge,1);
-  require(!s.transitionCutscene.inBeats() && s.transitionCutscene.skipped,"one edge skips the remaining beats");
+  auto edge=idle(); edge[0].aimHold=true; s.step(edge,1);
+  require(!s.transitionCutscene.inBeats() && s.transitionCutscene.skipped,"one L2 edge skips the remaining beats");
   require(s.cinematic.state!=QteState::Inactive,"the QTE begins on the skip tick");
   awaitPrompt(s,1);
   auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,1);
@@ -490,7 +495,7 @@ int main() {
    HEAP_SESSION(s); enterEntrance(s); runToFight(s,idle(),1);
    s.arena.boss.height=1.2f;
    s.arena.targetHealth=0; s.step(idle(),1);
-   auto edge=idle(); edge[0].dodge=true; s.step(edge,1); // skip the beats on the same tick in both runs
+   auto edge=idle(); edge[0].aimHold=true; s.step(edge,1); // skip the beats on the same tick in both runs
    awaitPrompt(s,1);
    auto dodge=idle(); dodge[0].dodge=true; s.step(dodge,1);
    awaitPrompt(s,1);
@@ -547,10 +552,10 @@ int main() {
   // skip on it.
   HEAP_SESSION(held); held.videoArmed=true; enterEntrance(held); runToFight(held,idle(),1);
   held.arena.boss.height=1.8f; held.arena.targetHealth=0;
-  auto grip=idle(); grip[0].dodge=true; grip[0].interact=true;
+  auto grip=idle(); grip[0].aimHold=true; grip[0].interact=true;
   held.step(grip,1);
-  require(held.videoPending==1,"video: a button held on the trigger tick does not skip");
-  require(held.transitionCutscene.prev[0].dodge && held.transitionCutscene.prev[0].interact && !held.transitionCutscene.prev[0].fire,"video: prev is seeded from the trigger tick inputs");
+  require(held.videoPending==1,"video: L2 held on the trigger tick does not skip");
+  require(held.transitionCutscene.prev[0].aimHold,"video: prev is seeded from the trigger tick inputs");
   // Unarmed control: the default Session runs the beats exactly as
   // before, and the trigger tick advances the first beat tick.
   HEAP_SESSION(plain); stageTrigger(plain,false,0,1);
@@ -595,23 +600,21 @@ int main() {
  // --- Video (V3): skip-scan parity at the runner level ---
  {
   // scanSkip on an inactive runner, and after the handoff, is a no-op.
-  TransitionCutscene dead; auto in=idle(); in[0].dodge=true;
+  TransitionCutscene dead; auto in=idle(); in[0].aimHold=true;
   require(!dead.scanSkip(in,1) && !dead.active(),"video scan: an inactive runner never reports a skip");
   TransitionCutscene done; done.begin(1,0.f,0.f,idle()); done.jumpToQte(false);
   require(!done.scanSkip(in,1) && done.beat==TransitionBeat::Qte,"video scan: a handed-off runner never reports a skip");
   // jumpToQte on an inactive runner is a no-op.
   TransitionCutscene noop; noop.jumpToQte(true);
   require(!noop.active(),"video scan: jumpToQte on an inactive runner changes nothing");
-  // Every skip-set member skips from the scan, and the scan itself
-  // never advances the beats or jumps: the caller hands off.
-  for(int m=0;m<6;m++) {
+  // L2 skips from the scan, and the scan itself never advances the
+  // beats or jumps: the caller hands off.
+  {
    TransitionCutscene c; c.begin(1,1.8f,1.8f,idle());
    require(!c.scanSkip(idle(),1),"video scan: idle scans never skip");
    require(c.beat==TransitionBeat::Fall && c.beatTicks==0,"video scan: idle scans never advance the beats");
-   auto edge=idle();
-   if(m==0) edge[0].dodge=true; else if(m==1) edge[0].interact=true; else if(m==2) edge[0].collect=true;
-   else if(m==3) edge[0].guard=true; else if(m==4) edge[0].charge=true; else edge[0].fire=true;
-   require(c.scanSkip(edge,1),"video scan: every skip-set member skips");
+   auto edge=idle(); edge[0].aimHold=true;
+   require(c.scanSkip(edge,1),"video scan: L2 skips");
    require(c.beat==TransitionBeat::Fall && c.beatTicks==0 && !c.skipped,"video scan: the scan reports the edge without jumping");
    c.jumpToQte(true);
    require(c.beat==TransitionBeat::Qte && c.beatTicks==0 && c.skipped,"video scan: jumpToQte lands the QTE state");
@@ -623,68 +626,77 @@ int main() {
    TransitionCutscene c; c.begin(1,0.f,0.f,idle());
    auto cancel=idle(); cancel[0].cancel=true;
    require(!c.scanSkip(cancel,1),"video scan: cancel never skips");
-   auto sticks=idle(); sticks[0].lockToggle=true; sticks[0].aimHold=true; sticks[0].x=1.f; sticks[0].z=-1.f; sticks[0].aimX=-1.f; sticks[0].aimZ=1.f;
-   require(!c.scanSkip(sticks,1),"video scan: lockToggle, aimHold, and axes never skip");
+   auto sticks=idle(); sticks[0].lockToggle=true; sticks[0].x=1.f; sticks[0].z=-1.f; sticks[0].aimX=-1.f; sticks[0].aimZ=1.f;
+   require(!c.scanSkip(sticks,1),"video scan: lockToggle and axes never skip");
+   for(int t=0;t<20;t++) {
+    auto mash=idle();
+    if(t%2==0) { mash[0].dodge=true; mash[0].interact=true; mash[0].collect=true; mash[0].guard=true; mash[0].charge=true; mash[0].fire=true; }
+    require(!c.scanSkip(mash,1),"video scan: mashing the action buttons never skips");
+   }
    require(c.beat==TransitionBeat::Fall && c.beatTicks==0,"video scan: non-skip inputs leave the runner frozen");
   }
   // Held before the trigger, reconnect-held, disconnected, non-present.
   {
-   TransitionCutscene c; auto grip=idle(); grip[0].dodge=true; grip[0].fire=true;
+   TransitionCutscene c; auto grip=idle(); grip[0].aimHold=true; grip[0].fire=true;
    c.begin(1,0.f,0.f,grip);
    require(!c.scanSkip(grip,1),"video scan: held-before-trigger never skips");
-   auto disc=idle(); disc[0].connected=false; disc[0].dodge=true;
+   auto disc=idle(); disc[0].connected=false; disc[0].aimHold=true;
    require(!c.scanSkip(disc,1),"video scan: a disconnected edge never skips");
-   auto held=idle(); held[0].dodge=true;
+   auto held=idle(); held[0].aimHold=true;
    require(!c.scanSkip(held,1),"video scan: reconnect-held never skips");
    require(!c.scanSkip(idle(),1),"video scan: a release never skips");
-   auto edge=idle(); edge[0].dodge=true;
+   auto edge=idle(); edge[0].aimHold=true;
    require(c.scanSkip(edge,1),"video scan: a fresh press after release skips");
   }
   {
    TransitionCutscene c; c.begin(1,0.f,0.f,idle());
-   auto absent=idle(); absent[3].dodge=true;
+   auto absent=idle(); absent[3].aimHold=true;
    require(!c.scanSkip(absent,1),"video scan: a non-present edge never skips");
   }
   {
    // Separate runner: a scan with presence 1 would consume slot 11's
    // edge into prev[] before the presence-4095 scan ever sees it.
    TransitionCutscene c; c.begin(1,0.f,0.f,idle());
-   auto slot11=idle(); slot11[11].dodge=true;
+   auto slot11=idle(); slot11[11].aimHold=true;
    require(c.scanSkip(slot11,4095),"video scan: slot 11 skips when present");
   }
   {
    TransitionCutscene c; c.begin(1,0.f,0.f,idle());
-   auto slot11=idle(); slot11[11].dodge=true;
+   auto slot11=idle(); slot11[11].aimHold=true;
    require(!c.scanSkip(slot11,1),"video scan: slot 11 needs presence to skip");
   }
  }
  // --- Video (V3): skip parity through Session::step during the video ---
  {
-  for(int m=0;m<6;m++) {
+  {
    HEAP_SESSION(s); stageTrigger(s,true,0,1);
-   auto edge=idle();
-   if(m==0) edge[0].dodge=true; else if(m==1) edge[0].interact=true; else if(m==2) edge[0].collect=true;
-   else if(m==3) edge[0].guard=true; else if(m==4) edge[0].charge=true; else edge[0].fire=true;
+   auto edge=idle(); edge[0].aimHold=true;
    s.step(edge,1);
-   require(s.videoPending==0 && s.transitionCutscene.skipped && s.transitionCutscene.beat==TransitionBeat::Qte,"video: every skip-set member skips through Session::step");
+   require(s.videoPending==0 && s.transitionCutscene.skipped && s.transitionCutscene.beat==TransitionBeat::Qte,"video: L2 skips through Session::step");
    require(s.cinematic.state!=QteState::Inactive,"video: the skip hands off to the QTE in the same tick");
   }
   {
    HEAP_SESSION(s); stageTrigger(s,true,0,1);
    auto cancel=idle(); cancel[0].cancel=true; s.step(cancel,1);
    require(s.videoPending==1,"video: cancel never skips through Session::step");
-   auto sticks=idle(); sticks[0].lockToggle=true; sticks[0].aimHold=true; sticks[0].x=1.f; s.step(sticks,1);
-   require(s.videoPending==1,"video: mode controls and axes never skip through Session::step");
-   auto disc=idle(); disc[0].connected=false; disc[0].dodge=true; s.step(disc,1);
+   auto sticks=idle(); sticks[0].lockToggle=true; sticks[0].x=1.f; s.step(sticks,1);
+   require(s.videoPending==1,"video: lock-on and axes never skip through Session::step");
+   for(int t=0;t<20;t++) {
+    auto mash=idle();
+    if(t%2==0) { mash[0].dodge=true; mash[0].interact=true; mash[0].collect=true; mash[0].guard=true; mash[0].charge=true; mash[0].fire=true; }
+    s.step(mash,1);
+   }
+   require(s.videoPending==1,"video: mashing the action buttons never skips through Session::step");
+   auto disc=idle(); disc[0].connected=false; disc[0].aimHold=true; s.step(disc,1);
    require(s.videoPending==1,"video: a disconnected edge never skips through Session::step");
-   auto absent=idle(); absent[3].dodge=true; s.step(absent,1);
+   auto absent=idle(); absent[3].aimHold=true; s.step(absent,1);
    require(s.videoPending==1,"video: a non-present edge never skips through Session::step");
   }
   {
    HEAP_SESSION(s); s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),4095);
    s.arena.boss.height=1.8f; s.arena.targetHealth=0; s.step(idle(),4095);
    require(s.videoPending==1,"video: 12-player trigger enters the video phase");
-   auto edge=idle(); edge[11].fire=true; s.step(edge,4095);
+   auto edge=idle(); edge[11].aimHold=true; s.step(edge,4095);
    require(s.videoPending==0 && s.transitionCutscene.skipped,"video: slot 11 skips through Session::step");
   }
  }
@@ -756,7 +768,7 @@ int main() {
  {
   HEAP_SESSION(s); s.videoArmed=true; enterEntrance(s); runToFight(s,idle(),1); stageRing(s,1);
   s.arena.boss.height=1.8f; s.arena.targetHealth=0;
-  auto grip=idle(); grip[0].dodge=true;
+  auto grip=idle(); grip[0].aimHold=true;
   s.step(grip,1); // trigger tick with the button held: prev seeds held
   require(s.videoPending==1,"video fallback: a button held at the trigger tick does not skip");
   const auto triggerArena=saveArenaState(s.arena);
@@ -801,7 +813,7 @@ int main() {
   require(!s.reportVideoEnded(2,0),"video idempotency: a wrong-id completion is rejected");
   require(!s.reportVideoEnded(0,0),"video idempotency: a zero-id completion is rejected");
   HEAP_SESSION(skip); stageTrigger(skip,true,0,1);
-  auto edge=idle(); edge[0].dodge=true; skip.step(edge,1);
+  auto edge=idle(); edge[0].aimHold=true; skip.step(edge,1);
   require(skip.transitionCutscene.skipped,"video idempotency: the skip hands off first");
   for(int t=0;t<5;t++) skip.step(idle(),1);
   require(!skip.reportVideoEnded(1,0),"video idempotency: a completion after a skip is rejected");
@@ -826,7 +838,7 @@ int main() {
  {
   // Skip-then-complete: the skip wins, the completion is stale.
   HEAP_SESSION(a); stageTrigger(a,true,0,1);
-  auto edge=idle(); edge[0].interact=true; a.step(edge,1);
+  auto edge=idle(); edge[0].aimHold=true; a.step(edge,1);
   require(a.transitionCutscene.skipped && a.videoPending==0,"video end-frame: the skip hands off");
   require(!a.reportVideoEnded(1,0),"video end-frame: the completion after the skip is stale");
   for(int t=0;t<5;t++) a.step(idle(),1);
@@ -836,7 +848,8 @@ int main() {
   HEAP_SESSION(b); stageTrigger(b,true,0,1);
   require(b.reportVideoEnded(1,0),"video end-frame: the completion hands off");
   require(!b.transitionCutscene.skipped,"video end-frame: a completion is not a skip");
-  b.step(edge,1);
+  auto both=edge; both[0].interact=true; both[0].dodge=true; // L2 plus prompt buttons: none may leak
+  b.step(both,1);
   require(!b.transitionCutscene.skipped && b.transitionCutscene.beat==TransitionBeat::Qte,"video end-frame: the edge after completion never re-hands-off");
   require(b.cinematic.state==QteState::CinematicStart && b.cinematic.stateTicks==1,"video end-frame: the QTE prelude advances exactly one tick");
   awaitPrompt(b,1);
@@ -932,7 +945,7 @@ int main() {
   const auto qf=r.camera.frame();
   require(qf.zoom==base.zoom && qf.panX==base.panX && qf.panZ==base.panZ,"video reduced-motion: the camera stays pinned during the following QTE");
   HEAP_SESSION(sk); sk.reducedMotion=true; stageTrigger(sk,true,0,1);
-  auto edge=idle(); edge[0].dodge=true; sk.step(edge,1);
+  auto edge=idle(); edge[0].aimHold=true; sk.step(edge,1);
   require(sk.transitionCutscene.skipped && sk.videoPending==0,"video reduced-motion: skip works identically");
  }
  // --- Video (V11): 12-player video + mash ---
@@ -974,15 +987,15 @@ int main() {
  // --- Video (V13): disconnect during the video, reconnect-held, then D3 in the following QTE ---
  {
   HEAP_SESSION(s); stageTrigger(s,true,0,1);
-  auto disc=idle(); disc[0].connected=false; disc[0].dodge=true;
+  auto disc=idle(); disc[0].connected=false; disc[0].aimHold=true;
   for(int t=0;t<50;t++) s.step(disc,1);
   require(s.videoPending==1 && !s.transitionCutscene.skipped,"video disconnect: a disconnected-only player never stalls or skips the video");
-  auto held=idle(); held[0].dodge=true;
+  auto held=idle(); held[0].aimHold=true;
   s.step(held,1);
   require(s.videoPending==1,"video disconnect: reconnect-held never skips");
   s.step(idle(),1);
   require(s.videoPending==1,"video disconnect: a release never skips");
-  auto edge=idle(); edge[0].dodge=true; s.step(edge,1);
+  auto edge=idle(); edge[0].aimHold=true; s.step(edge,1);
   require(s.videoPending==0 && s.transitionCutscene.skipped,"video disconnect: a fresh press after reconnect skips");
   // D3 after a video prefix: the disconnect-tainted Phoenix failure
   // keeps the ring dodge (the full variants live in
@@ -1020,12 +1033,12 @@ int main() {
   const auto before=s.transitionCutscene.prev;
   const auto frozenArena=saveArenaState(s.arena);
   const long frozenClock=clockTotal(s.clock); const auto frozenWeather=s.weather; const auto frozenFrame=s.camera.frame();
-  auto edge=idle(); edge[0].dodge=true; edge[0].fire=true;
+  auto edge=idle(); edge[0].aimHold=true; edge[0].fire=true;
   for(int t=0;t<10;t++) s.observeCinematicPresence(edge,1);
   s.observeCinematicPresence(edge,0);
   require(s.videoPending==1 && s.transitionCutscene.beat==TransitionBeat::Fall && s.transitionCutscene.beatTicks==0,"video steps=0: renders never advance the video phase");
   bool prevSame=true;
-  for(int i=0;i<12;i++) { const auto& x=s.transitionCutscene.prev[static_cast<std::size_t>(i)]; const auto& y=before[static_cast<std::size_t>(i)]; prevSame=prevSame && x.dodge==y.dodge && x.interact==y.interact && x.collect==y.collect && x.guard==y.guard && x.charge==y.charge && x.fire==y.fire; }
+  for(int i=0;i<12;i++) { const auto& x=s.transitionCutscene.prev[static_cast<std::size_t>(i)]; const auto& y=before[static_cast<std::size_t>(i)]; prevSame=prevSame && x.aimHold==y.aimHold; }
   require(prevSame,"video steps=0: renders never touch the skip detectors");
   require(saveArenaState(s.arena)==frozenArena && clockTotal(s.clock)==frozenClock && weatherEqual(s.weather,frozenWeather) && cameraEqual(s.camera.frame(),frozenFrame),"video steps=0: renders change no sim state");
   s.step(edge,1);
@@ -1092,8 +1105,8 @@ int main() {
   // pressed through the QTE prelude (which reads no input) count for
   // nothing either.
   HEAP_SESSION(t); stageTrigger(t,true,0,2);
-  auto edge=idle(); edge[0].dodge=true; t.step(edge,1);
-  require(t.videoPending==0 && t.transitionCutscene.skipped,"C5-1: the first connected edge skips the video");
+  auto edge=idle(); edge[0].aimHold=true; t.step(edge,1);
+  require(t.videoPending==0 && t.transitionCutscene.skipped,"C5-1: the first connected L2 edge skips the video");
   for(int k=0;k<20;k++) { auto press=idle(); press[0].dodge=true; t.step(press,1); t.step(idle(),1); }
   awaitPrompt(t,1);
   require(t.cinematic.mashCount(0)==0 && !t.cinematic.results[0].responded,"C5-1: prelude presses count nothing at the prompt");
@@ -1263,7 +1276,7 @@ int main() {
   // input set, so the Session-level pins below go through the
   // handoff-tick QTE state and the trigger-tick edge timing.)
   TransitionCutscene c; c.begin(1,1.8f,1.8f,idle());
-  auto edge=idle(); edge[0].dodge=true;
+  auto edge=idle(); edge[0].aimHold=true;
   require(c.scanSkip(edge,1),"C5-6: the first scan reports the edge");
   require(!c.scanSkip(edge,1),"C5-6: a second scan with the same inputs reports nothing (prev consumed)");
   require(c.beat==TransitionBeat::Fall && c.beatTicks==0 && !c.skipped,"C5-6: scans never advance the beats or jump");
@@ -1281,7 +1294,7 @@ int main() {
   // stepped tick skips.
   HEAP_SESSION(t); t.videoArmed=true; enterEntrance(t); runToFight(t,idle(),1); stageRing(t,1);
   t.arena.boss.height=1.8f; t.arena.targetHealth=0;
-  auto grip=idle(); grip[0].dodge=true;
+  auto grip=idle(); grip[0].aimHold=true;
   t.step(grip,1);
   require(t.videoPending==1,"C5-6: the trigger tick seeds the hold and does not skip");
   t.step(grip,1);

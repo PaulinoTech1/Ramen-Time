@@ -16,12 +16,15 @@
 // pattern in models.h), the well is a transient Session flag drawn by
 // native.cpp at the boss position, and the boss state is never touched.
 //
-// Skip: any mapped action button fresh edge, read native-side during
-// non-interactive beats, skips the remaining beats and starts the ending
-// QTE. The skip set is the button actions (dodge, interact, collect,
-// guard, charge, fire). Cancel is NOT a player button (Java sets it on
-// device disconnect) and never skips; lockToggle/aimHold are mode
-// controls, not action buttons, and never skip; stick axes never skip
+// Skip: a fresh L2 edge (aimHold), read native-side during the
+// non-interactive beats or the video, skips the remaining beats and
+// starts the ending QTE. L2 is the ONLY skip button (Boss 2026-11-17):
+// mashing the action buttons (dodge, interact, collect, guard, charge,
+// fire) through a phase change ate the Depths video in 0.09 s on the
+// Pixel, so action buttons never skip. L2 held to aim when the phase
+// ends is seeded held, so only a release and a fresh press skips.
+// Cancel is NOT a player button (Java sets it on device disconnect)
+// and never skips; lockToggle never skips; stick axes never skip
 // (a held stick must not eat the cutscene). Once the ending QTE prompt
 // is live it is NOT skippable: the runner has handed off to QteSequence
 // and edges belong to the prompt. Pause freezes beats because the Java
@@ -59,10 +62,10 @@ inline constexpr int kTransitionEmergeTicks=45; // the deranged rise (0.75 s)
 // 4.0 units tall, so a 4.0 render offset submerges any valid model fully
 // below the floor plane. Pinned against the anime builders in tests.
 inline constexpr float kTransitionSinkDepth=4.f;
-// Previous-tick levels of the skip set, per player. Seeded from the
-// trigger tick's inputs so a button held from before the cutscene never
+// Previous-tick level of the skip button (L2), per player. Seeded from
+// the trigger tick's inputs so L2 held from before the cutscene never
 // counts as a skip edge (the QTE's seeding rule, applied to beats).
-struct TransitionSkipPrev { bool dodge{}, interact{}, collect{}, guard{}, charge{}, fire{}; };
+struct TransitionSkipPrev { bool aimHold{}; };
 enum class TransitionBeat { Inactive, Fall, Summon, Transform, Sink, Emerge, Qte };
 struct TransitionCutscene {
  TransitionBeat beat{TransitionBeat::Inactive};
@@ -93,7 +96,22 @@ struct TransitionCutscene {
   seedPrev(in);
  }
  void seedPrev(const std::array<Input,12>& in) {
-  for(int i=0;i<12;i++) prev[static_cast<std::size_t>(i)]={in[static_cast<std::size_t>(i)].dodge,in[static_cast<std::size_t>(i)].interact,in[static_cast<std::size_t>(i)].collect,in[static_cast<std::size_t>(i)].guard,in[static_cast<std::size_t>(i)].charge,in[static_cast<std::size_t>(i)].fire};
+  for(int i=0;i<12;i++) prev[static_cast<std::size_t>(i)]={in[static_cast<std::size_t>(i)].aimHold};
+ }
+ // One scan of every slot: updates prev[] for every slot (so a reconnect
+ // with L2 still held cannot phantom-skip) and reports whether any
+ // present, connected player made a fresh L2 edge.
+ bool skipEdge(const std::array<Input,12>& in,unsigned presence) {
+  presence&=4095u;
+  bool skip=false;
+  for(unsigned i=0;i<12;i++) {
+   const auto& cur=in[i];
+   auto& pv=prev[i];
+   const bool edge=cur.aimHold && !pv.aimHold;
+   pv={cur.aimHold};
+   if(edge && (presence&(1u<<i))!=0 && cur.connected) skip=true;
+  }
+  return skip;
  }
  int beatDuration() const {
   switch(beat) {
@@ -118,16 +136,7 @@ struct TransitionCutscene {
  // returns false and changes nothing.
  bool step(const std::array<Input,12>& in,unsigned presence) {
   if(!inBeats()) return false;
-  presence&=4095u;
-  bool skip=false;
-  for(unsigned i=0;i<12;i++) {
-   const auto& cur=in[i];
-   auto& pv=prev[i];
-   const bool edge=(cur.dodge && !pv.dodge) || (cur.interact && !pv.interact) || (cur.collect && !pv.collect) || (cur.guard && !pv.guard) || (cur.charge && !pv.charge) || (cur.fire && !pv.fire);
-   pv={cur.dodge,cur.interact,cur.collect,cur.guard,cur.charge,cur.fire};
-   if(edge && (presence&(1u<<i))!=0 && cur.connected) skip=true;
-  }
-  if(skip) { skipped=true; beat=TransitionBeat::Qte; beatTicks=0; return true; }
+  if(skipEdge(in,presence)) { skipped=true; beat=TransitionBeat::Qte; beatTicks=0; return true; }
   ++beatTicks;
   if(beatTicks<beatDuration()) return false;
   beatTicks=0;
@@ -150,16 +159,7 @@ struct TransitionCutscene {
  // already handed off: returns false and changes nothing, like step().
  bool scanSkip(const std::array<Input,12>& in,unsigned presence) {
   if(!inBeats()) return false;
-  presence&=4095u;
-  bool skip=false;
-  for(unsigned i=0;i<12;i++) {
-   const auto& cur=in[i];
-   auto& pv=prev[i];
-   const bool edge=(cur.dodge && !pv.dodge) || (cur.interact && !pv.interact) || (cur.collect && !pv.collect) || (cur.guard && !pv.guard) || (cur.charge && !pv.charge) || (cur.fire && !pv.fire);
-   pv={cur.dodge,cur.interact,cur.collect,cur.guard,cur.charge,cur.fire};
-   if(edge && (presence&(1u<<i))!=0 && cur.connected) skip=true;
-  }
-  return skip;
+  return skipEdge(in,presence);
  }
  // Jump the frozen runner to the ending-QTE render state: the video
  // handoff lands exactly on the beat path's terminal frame (new model,

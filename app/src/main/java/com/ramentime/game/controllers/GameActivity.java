@@ -659,8 +659,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button antidote=new Button(this);antidote.setText("Use Antidote");antidote.setFocusable(false);antidote.setAllCaps(false);antidote.setTextSize(12);antidote.setText(HudText.title("Use Antidote"));antidote.setTextColor(0xfffff5df);antidote.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff30343e));antidote.setOnClickListener(v->{if(!paused)surface.queueEvent(()->{useAntidote(MenuControls.actor(controllers.assignments.devices));hudDirty=true;});});actions.addView(antidote);
   // Video cutscene view: added LAST so it sits above the HUD, the
   // action bar, and the QTE cue; MATCH_PARENT, GONE when idle. Touches
-  // are consumed silently (no tap-to-skip: skip is controller edges +
-  // on-screen action buttons through the single native scan path).
+  // are consumed silently (no tap-to-skip: skip is a fresh L2 edge only,
+  // through the single native scan path; action buttons never skip).
   videoView=new android.view.TextureView(this); videoView.setVisibility(View.GONE); videoView.setFocusable(false);
   videoView.setOnTouchListener((v,e)->true);
   videoView.setSurfaceTextureListener(new android.view.TextureView.SurfaceTextureListener() {
