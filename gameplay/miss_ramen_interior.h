@@ -99,7 +99,7 @@ struct MissRamenInterior {
   const auto& f=kMissMenu[static_cast<std::size_t>(item)];
   switch(r) {
    case MealResult::Ordered: return std::string("Ordered ")+f.name+".";
-   case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+f.name+".";
+   case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+f.name+". Win fights to earn tickets.";
    case MealResult::TrayFull: return "Your tray is full (6 bowls). Eat something first.";
    case MealResult::Ate: return std::string("Ate ")+f.name+". Fullness "+std::to_string(d.fullness)+".";
    case MealResult::TooFull: return std::string("Too full to eat the ")+f.name+". It stays on your tray.";

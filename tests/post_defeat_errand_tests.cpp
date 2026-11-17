@@ -67,13 +67,13 @@ int main() {
   require(has(s.ambientText,"sovereignty over the Sacred Ajitama"),"the greeting keeps the Sacred Ajitama return");
   require(lacks(s.ambientText,"Kettle Warden") && lacks(s.ambientText,"pressure house") && lacks(s.ambientText,"Canal District"),"the greeting never names the old boss-fight funnel");
   const auto goal=s.explorationGoal();
-  require(has(goal,"Geno's errand") && has(goal,"Miss Ramen") && has(goal,"Southbridge Street"),"the objective names the errand, the shop, and the street");
+  require(has(goal,"The errand") && has(goal,"Miss Ramen") && has(goal,"Southbridge Street"),"the objective names the errand, the shop, and the street");
   require(has(goal,"Take the west gate"),"the objective gives the first gate from the Market");
   require(lacks(goal,"Kettle Warden") && lacks(goal,"pressure house") && lacks(goal,"Beat the"),"the objective never directs a boss fight");
   require(s.objectiveState().phase==Session::ObjectivePhase::Recovery,"the objective phase is Recovery after the defeat");
   require(s.objectiveArea()==AreaId::SouthbridgeStreet,"the objective destination is Southbridge Street");
   require(s.mapDestinationEffective()==AreaId::SouthbridgeStreet,"the map defaults to the errand destination");
-  require(s.explorationGuideText(1).rfind("Next: Geno's errand",0)==0,"the guide's first line is the errand clue");
+  require(s.explorationGuideText(1).rfind("Next: The errand",0)==0,"the guide's first line is the errand clue");
   const auto post=progressText(s.progress,s.meal,1);
   require(has(post,"DEFEAT RECORDED") && has(post,"Cross: retry"),"the post-fight screen still offers the retry");
  }
@@ -95,7 +95,7 @@ int main() {
   require(has(s.explorationGoal(),"Take the west gate"),"the Lake beat names the west gate back to Southbridge");
   s.world.area=AreaId::SouthbridgeStreet;
   const auto atShop=s.explorationGoal();
-  require(has(atShop,"west side") && has(atShop,"examine it, step inside, and order a bowl"),"the Southbridge beat tells the player what to do at the diner");
+  require(has(atShop,"west side") && has(atShop,"Press Confirm five times to finish examining the outside, then five more times inside to finish the tour."),"the Southbridge beat tells the player what to do at the diner");
   s.world.area=AreaId::Canal;
   require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the Canal beat routes through the Collect retreat, not the guarded west gate");
   s.world.area=AreaId::KelleySquare;
@@ -130,7 +130,7 @@ int main() {
   require(has(s.explorationGoal(),"The errand is done"),"the completed errand names the return");
   require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the return beat names the Collect retreat");
   s.world.returnMarket();
-  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment. Retry the chicken at the Market when ready.","back at the Market, the errand hands off to the retry line");
+  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment. At the ramen counter, choose \"Challenge the Golden Chicken again\" when ready.","back at the Market, the errand hands off to the retry line");
   // The retrieved bowls persist on the tray (RTMEAL), and eating them
   // does not regress the errand: completion keys on the tour, not the tray.
   auto& diner=s.meal.diners[0];
@@ -139,7 +139,7 @@ int main() {
   require(loadMealState(saveMealState(s.meal),restoredMeal),"the meal record round-trips");
   require(restoredMeal.diners[0].missTray[0]==1,"the retrieved bowl survives a save and restore");
   require(eatMiss(diner,0)==MealResult::Ate && diner.missTrayCount()==0,"eating the bowl empties the tray");
-  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment. Retry the chicken at the Market when ready.","eating the retrieved bowls does not resurrect the errand");
+  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment. At the ramen counter, choose \"Challenge the Golden Chicken again\" when ready.","eating the retrieved bowls does not resurrect the errand");
   // The retry path still works from the counter after the errand.
   require(s.openCounter(),"the counter opens after returning to the Market");
   s.restartFight(1);

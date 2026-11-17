@@ -252,12 +252,12 @@ int main(){
  // where the intent survives (one concrete destination, no impossible
  // gate instruction), and pins the errand's independence from Warden
  // state and party level where the old intent is gone.
- s.progress.defeats=1;require(s.explorationGoal().find("Geno's errand")!=std::string::npos && s.explorationGoal().find("west gate")!=std::string::npos && s.explorationGoal().find("Southbridge Street")!=std::string::npos,"defeat gives one concrete next destination");
+ s.progress.defeats=1;require(s.explorationGoal().find("The errand")!=std::string::npos && s.explorationGoal().find("west gate")!=std::string::npos && s.explorationGoal().find("Southbridge Street")!=std::string::npos,"defeat gives one concrete next destination");
  s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; s.world.visits[static_cast<int>(AreaId::Canal)]=1;s.world.area=AreaId::Canal;require(s.explorationGoal().find("Press Collect to return to the Market")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"the Canal visit routes the errand home first and names no fight, even discovered");
  Session west;west.progress.defeats=1;west.world.exploring=true;west.world.area=AreaId::WorcesterCommon;{ const auto g=west.explorationGoal(); require(g.find("Press Collect")!=std::string::npos && g.find("west gate")>g.find("Press Collect"),"a party west of the Market is routed home first, and only then told the gate"); }
- auto& warden=s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)]; warden.encountered=true; warden.bestPhase=1; warden.defeated=true; require(s.explorationGoal().find("Geno's errand")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"a beaten Warden leaves the errand unchanged: the objective never depended on the fight");
+ auto& warden=s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)]; warden.encountered=true; warden.bestPhase=1; warden.defeated=true; require(s.explorationGoal().find("The errand")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"a beaten Warden leaves the errand line intact apart from the seal count: the objective never funnels the fight");
  { const auto before=s.explorationGoal(); s.levels[1].level=2; require(s.explorationGoal()==before,"leveling a party member leaves the errand objective unchanged"); }
- s.levels[0].level=1;require(s.explorationGoal().find("Geno's errand")!=std::string::npos,"the errand objective does not depend on any one member's level");
+ s.levels[0].level=1;require(s.explorationGoal().find("The errand")!=std::string::npos,"the errand objective does not depend on any one member's level");
  s.progress.openingVictory=true;
  // C2: the next seal must be discovered for the campaign objective
  // to name it; the Warden's defeat does not discover the Census Hen.

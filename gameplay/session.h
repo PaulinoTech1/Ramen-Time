@@ -480,6 +480,23 @@ struct Session {
    return "Defeat the "+bossShortName(guard)+", guarding the "+sideWord+" gate here in "+here+", then "+take;
   return "A boss guards the "+sideWord+" gate here in "+here+". Defeat it first, then "+take;
  }
+ // F11 direction clause for the endgame objective lines: from the
+ // Technocopia interiors the hop is the exit plus the first gate from
+ // Portland Street (the interior has no street gate, so a direction
+ // computed from here would be empty and the line would end ". .");
+ // elsewhere it is the first gate from here. "" when already in the
+ // target area. Includes its trailing period when non-empty.
+ std::string directionClause(AreaId target) const {
+  if(target==world.area) return "";
+  if(world.inTechnocopia()) {
+   auto dir=firstHopGateText(AreaId::PortlandStreet,target);
+   if(dir.empty()) return "Exit to Portland Street.";
+   if(dir[0]>='A' && dir[0]<='Z') dir[0]=static_cast<char>(dir[0]-'A'+'a');
+   return "Exit to Portland Street, then "+dir+".";
+  }
+  const auto dir=firstGateDirection(target);
+  return dir.empty()?"":(dir+".");
+ }
  std::string explorationGoal() const {
   const auto o=objectiveState();
   if(o.phase==ObjectivePhase::None) return "";
@@ -491,19 +508,31 @@ struct Session {
    // completing. The west route is unguarded at every hop, so the
    // errand never funnels the party into a boss fight; from the
    // guarded east pockets the Collect retreat is the way back, and
-   // the Technocopia exit leads to Portland Street.
+   // the Technocopia exit leads to Portland Street. F12: the display
+   // lines say "The errand", never the bare name (the Geno lesson
+   // itself already carries the full title).
+   std::string line;
    if(missInterior.sequenceComplete) {
-    if(world.area==AreaId::Market) return "Next: Strengthen your bowl and equipment. Retry the chicken at the Market when ready.";
-    if(world.inTechnocopia()) return "Next: The errand is done. Exit to Portland Street and return to the Market, then retry the chicken when ready.";
-    return "Next: The errand is done. Press Collect to return to the Market, then retry the chicken when ready.";
+    // F9: the retry steps name the Collect return and the counter
+    // action, not just "retry the chicken".
+    if(world.area==AreaId::Market) line="Next: Strengthen your bowl and equipment. At the ramen counter, choose \"Challenge the Golden Chicken again\" when ready.";
+    else if(world.inTechnocopia()) line="Next: The errand is done. Exit to Portland Street and return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.";
+    else line="Next: The errand is done. Press Collect to return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.";
    }
-   if(world.area==AreaId::SouthbridgeStreet) return "Next: Miss Ramen is the lunch car diner on the west side. Press Confirm to examine it, step inside, and order a bowl to carry back.";
-   if(world.area==AreaId::Market || world.area==AreaId::PortlandStreet || world.area==AreaId::QuinsigamondLake) {
+   else if(world.area==AreaId::SouthbridgeStreet) line="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm five times to finish examining the outside, then five more times inside to finish the tour. Do not leave Southbridge Street until the tour is done. After the tour, the ordering menu sells bowls to carry back.";
+   else if(world.area==AreaId::Market || world.area==AreaId::PortlandStreet || world.area==AreaId::QuinsigamondLake) {
     const auto dir=firstGateDirection(AreaId::SouthbridgeStreet);
-    return "Next: Geno's errand: fetch bowls from Miss Ramen on Southbridge Street. "+dir+".";
+    line="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. "+dir+".";
    }
-   if(world.inTechnocopia()) return "Next: Geno's errand: fetch bowls from Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate.";
-   return "Next: Geno's errand: fetch bowls from Miss Ramen on Southbridge Street. Press Collect to return to the Market, then take the west gate to Portland Street and the south gate.";
+   else if(world.inTechnocopia()) line="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate.";
+   else line="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Press Collect to return to the Market, then take the west gate to Portland Street and the south gate.";
+   // F14 (append only): seals earned before the opening victory stay
+   // visible on the Recovery line. Recovery implies !openingVictory,
+   // so the seal count is the whole condition here. The phase reorder
+   // (NextSeal once seals exist) needs Boss's word and is NOT assumed.
+   const int seals=sealCount(bossProgress);
+   if(seals>0) line+=" Seals: "+std::to_string(seals)+"/"+std::to_string(kSealCount)+".";
+   return line;
   }
   if(o.phase==ObjectivePhase::NextSeal) {
    const auto* bdef=bossDef(o.seal);
@@ -511,31 +540,82 @@ struct Session {
    // C2: an undiscovered seal holder is named by district only.
    const bool sealKnown=bossProgress.bosses[static_cast<std::size_t>(o.seal)].discovered;
    const auto name=sealKnown?(bdef?bdef->displayName:"the next seal"):"A seal holder";
-   auto line=std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+std::string(district)+". Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+". ";
-   if(o.area==world.area) line+="It is here in "+std::string(district)+". Press Confirm to challenge it.";
-   else { const auto dir=firstGateDirection(o.area); line+=dir.empty()?("Travel to "+std::string(district)+"."):(dir+"."); }
+   const auto venue=bossVenue(o.seal);
+   const auto sealsText=std::string("Seals ")+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+". ";
+   // Defensive fallback (unreachable for regionals: every seal holder
+   // has a venue): the old district-only in-area form.
+   if(o.area==world.area && venue==nullptr) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+std::string(district)+". "+sealsText+"It is here in "+std::string(district)+". Press Confirm to challenge it.";
+   if(o.area==world.area) {
+    // F15: the venue locates the trigger in-area. The venue names a
+    // place, never a boss, so the undiscovered form stays C2-safe.
+    return std::string("Next: ")+name+(sealKnown?" holds a seal at the ":" waits at the ")+venue+", here "+areaShortPhrase(o.area)+". "+sealsText+"Walk to the "+venue+" and press Confirm to challenge it.";
+   }
+   // F2: the district plus the navigable area name, so the player
+   // need not translate vocabularies against the map. When the
+   // district IS the area name (Canal District, Worcester Common,
+   // Quinsigamond Lake) the area phrase would repeat it, so the
+   // district-only form stands.
+   std::string line=std::string("Next: ")+name;
+   if(std::string(district)==guidanceAreaName(o.area)) line+=sealKnown?" holds a seal in ":" waits in ";
+   else line+=sealKnown?" holds a seal at ":" waits at ";
+   line+=district;
+   if(std::string(district)!=guidanceAreaName(o.area)) { line+=", "; line+=areaShortPhrase(o.area); }
+   line+="."; line+=" "+sealsText;
+   const auto dir=firstGateDirection(o.area);
+   if(dir.empty()) { line+="Travel to "+std::string(district); if(std::string(district)!=guidanceAreaName(o.area)) { line+=", "; line+=areaShortPhrase(o.area); } line+="."; }
+   else line+=dir+".";
    return line;
   }
   if(o.phase==ObjectivePhase::GoldenRematch) {
    if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Press Confirm to challenge it again.";
-   return "Next: All fourteen seals are collected. Return to the Worcester Public Market for the final Golden Chicken rematch. "+firstGateDirection(o.area)+".";
+   std::string line="Next: All fourteen seals are collected. Return to the Worcester Public Market for the final Golden Chicken rematch.";
+   const auto clause=directionClause(o.area);
+   if(!clause.empty()) line+=" "+clause;
+   return line;
   }
   if(o.phase==ObjectivePhase::Convergence) {
-   if(o.area==world.area) return "Next: Begin the Ramen Convergence here at Worcester Common. Press Confirm to begin it.";
-   return "Next: Begin the Ramen Convergence at Worcester Common. "+firstGateDirection(o.area)+".";
+   // F7: the purpose (wake the Domain), the seven-bowl structure, and
+   // the circle location, so the ritual is playable from guidance
+   // alone. F11: the remote direction rides directionClause.
+   if(o.area==world.area) return "Next: Begin the Ramen Convergence here at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side. Press Confirm at the circle to offer the next bowl.";
+   std::string line="Next: Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side.";
+   const auto clause=directionClause(o.area);
+   if(!clause.empty()) line+=" "+clause;
+   return line;
   }
   if(o.phase==ObjectivePhase::DomainCharge) {
-   if(o.area==world.area) return "Next: The Domain is awake. Spend its charge on the final Golden Chicken here in the Market.";
-   return "Next: The Domain is awake. Return to the Worcester Public Market and spend its charge on the final Golden Chicken. "+firstGateDirection(o.area)+".";
+   // F1: the charge step names the rematch-again, the spend input, the
+   // gate condition, and the spent-charge rest path. The spent variant
+   // branches on canUseDomain (unlock + unspent charge): in this phase
+   // the Domain is always unlocked, so a false read means spent today.
+   // F7: the early-unlock note appends whenever the Domain woke without
+   // the ritual (the domain show), so the player is told the ritual is
+   // not needed to open the gate. Composed with F1 in this branch.
+   std::string line;
+   if(!canUseDomain(domain)) line="Next: The Domain charge is spent for today. Rest until morning at the ramen counter to restore it, then challenge the Golden Chicken again and press Confirm during the fight to spend it.";
+   else if(o.area==world.area) line="Next: The Domain is awake. Challenge the Golden Chicken again here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.";
+   else {
+    line="Next: The Domain is awake. Return to the Worcester Public Market, challenge the Golden Chicken again, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.";
+    const auto clause=directionClause(o.area);
+    if(!clause.empty()) line+=" "+clause;
+   }
+   if(domain.domainUnlocked && !convergence.complete) line+=" The Domain already woke at your first victory, so the Convergence ritual is not needed to open the gate.";
+   return line;
   }
   if(o.phase==ObjectivePhase::SusanoGate) {
    // C2: the Susano name shows only once the offer was shown.
    if(!bossProgress.susanoDiscovered) {
     if(o.area==world.area) return "Next: The secret gate stands open here at Worcester Common. Face what waits beyond it.";
-    return "Next: The secret gate stands open at Worcester Common. Face what waits beyond it. "+firstGateDirection(o.area)+".";
+    std::string line="Next: The secret gate stands open at Worcester Common. Face what waits beyond it.";
+    const auto clause=directionClause(o.area);
+    if(!clause.empty()) line+=" "+clause;
+    return line;
    }
    if(o.area==world.area) return "Next: The secret gate stands open here at Worcester Common. Face the Susano Chicken.";
-   return "Next: The secret gate stands open at Worcester Common. Face the Susano Chicken. "+firstGateDirection(o.area)+".";
+   std::string line="Next: The secret gate stands open at Worcester Common. Face the Susano Chicken.";
+   const auto clause=directionClause(o.area);
+   if(!clause.empty()) line+=" "+clause;
+   return line;
   }
   return "The crownless bowl is claimed. Fourteen seals, every gate open. Worcester is yours.";
  }
@@ -712,11 +792,68 @@ struct Session {
    if(spot==BossId::GoldenChicken) {
     if(!goldenRematchAvailable(bossProgress)) continue;
     line="Press Confirm to challenge the Golden Chicken again.";
+    // F1: in the DomainCharge phase with a live charge, the rematch
+    // prompt names the spend input too. When the charge is spent the
+    // second sentence would lie (a press spends nothing), so the
+    // plain line stands and the objective carries the rest path.
+    if(objectiveState().phase==ObjectivePhase::DomainCharge && canUseDomain(domain)) line+=" Press Confirm during the fight to spend the Domain charge.";
    } else {
     if(bossProgress.bosses[static_cast<std::size_t>(spot)].defeated) continue;
     // C2: an undiscovered boss shows no name; the prompt stays generic
     // so the interaction is discoverable without the spoiler.
     line=bossProgress.bosses[static_cast<std::size_t>(spot)].discovered?std::string("Press Confirm to challenge the ")+bossShortName(spot)+".":"Press Confirm to challenge the boss here.";
+   }
+   if(!out.empty()) out+="\n";
+   out+=playerLabel(i)+": "+line;
+  }
+  return out;
+ }
+ // Whether a boss trigger under this player would claim their Confirm
+ // press (the bossPromptLines guards): bosses route before the
+ // Convergence circle, so a claimed player reads the boss line, never
+ // a circle line that the press would not honor. The circle (5,-2) and
+ // the glass garden (5,2) triggers touch at (5,0), so the overlap is
+ // real, not theoretical.
+ bool bossSpotClaimsPress(unsigned i) const {
+  const auto spot=bossSpotAt(i);
+  if(spot==BossId::Count) return false;
+  if(spot==BossId::GoldenChicken) return goldenRematchAvailable(bossProgress);
+  return !bossProgress.bosses[static_cast<std::size_t>(spot)].defeated;
+ }
+ // F16: one prompt line per present player standing at the convergence
+ // circle while the ritual or the secret-gate choice is live, mirroring
+ // bossPromptLines' per-player composition. The branch order mirrors
+ // the interact routing loop exactly: the open gate wins the press over
+ // the ritual, and a non-host press against an active offer falls
+ // through to the ritual when the ritual would claim it. Host-only
+ // steps surface as notes, never as actionable lines for players whose
+ // press would be ignored: the seventh bowl and the choice accept are
+ // host-gated only when the session is profile-governed (hostConfirms
+ // is always true ungoverned, so solo play reads no host note).
+ std::string circlePromptLines(unsigned presence) const {
+  std::string out;
+  if(world.area!=AreaId::WorcesterCommon) return out;
+  const bool governed=profileGoverned();
+  const bool gateLive=susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated;
+  const bool convLive=convergenceEarned(bossProgress) && !convergence.complete;
+  if(!gateLive && !convLive) return out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   if(!world.nearConvergenceCircle(i)) continue;
+   if(bossSpotClaimsPress(i)) continue;
+   const bool convClaimable=convLive && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)));
+   std::string line;
+   if(gateLive && !susanoChoice.active) {
+    line="Press Confirm at the convergence circle to face the choice at the secret gate.";
+   } else if(gateLive && hostConfirms(static_cast<int>(i))) {
+    line="Press Confirm at the convergence circle to face the choice at the secret gate.";
+    if(governed) line+=" (The host accepts the choice.)";
+   } else if(convClaimable) {
+    line="Press Confirm at the convergence circle to offer Convergence bowl "+std::to_string(std::min(convergence.stepsDone+1,Convergence::stepCount()))+" of 7.";
+    if(governed && convergence.nextUnlocks()) line+=" (The host offers the seventh bowl.)";
+   } else if(gateLive) {
+    line="The host accepts the choice.";
+   } else {
+    line="The host offers the seventh bowl.";
    }
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": "+line;
@@ -1096,6 +1233,12 @@ struct Session {
   // below it; the crossing itself needs no press.
   const auto bosses=bossPromptLines(presence);
   if(!bosses.empty()) { if(!head.empty()) head+="\n"; head+=bosses; }
+  // F16: the convergence-circle prompts ride with the boss prompts
+  // (both are Confirm actions at a trigger; bosses route first, so
+  // bosses read first, and the circle helper suppresses itself where
+  // a boss trigger claims the press).
+  const auto circles=circlePromptLines(presence);
+  if(!circles.empty()) { if(!head.empty()) head+="\n"; head+=circles; }
   // NPC interaction selection (Batch 2): players with two or more
   // talk candidates read the selection line here, first among the
   // talk prompts; their individual chat/NPC/walk-up lines are
@@ -1498,6 +1641,28 @@ struct Session {
   awardVictoryXp(presence,repeat);
   grantVictoryCredit(BossId::GoldenChicken,r.victoryCount,presence,false);
  }
+ // F10: the victory banner text for a regional-fight victory, pure over
+ // post-victory state (call after recordRegionalVictory, so the seal
+ // count includes this seal and the defeated pig no longer guards).
+ // Regional wins name the seal count; pig wins name the opened gate
+ // only when the pig guarded a gate per kGateGuards and no living
+ // guard remains on it; a Domain Golden win that JUST opened the gate
+ // names the gate (a repeat win after the gate stands open reads the
+ // plain beaten line, since the opening moment has passed). The
+ // Susano victory keeps its own banner (recordSusanoVictory) and never
+ // reaches this helper.
+ std::string victoryBannerText(BossId id,bool domainWon,bool gateJustOpened) const {
+  const auto* def=bossDef(id);
+  const std::string name=def&&def->displayName?def->displayName:"";
+  if(domainWon && gateJustOpened) return "The secret gate stands open at Worcester Common. Face what waits beyond it.";
+  if(def!=nullptr && std::string(def->tier)=="regional") return name+" is beaten. Seals "+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+".";
+  if(def!=nullptr && std::string(def->tier)=="pig") {
+   bool guarded=false,open=true;
+   for(const auto& g:kGateGuards) if(g.boss==id) { guarded=true; if(livingGateGuard(g.area,g.side,bossProgress)!=BossId::Count) open=false; }
+   if(guarded && open) return name+" is beaten. No seal, but the gate it guarded stands open.";
+  }
+  return name+" is beaten.";
+ }
  // Step an active regional fight. On victory the progress is recorded and
  // the party returns to exploration where the fight started. On a party
  // wipe the fight ends with no progress lost; the boss resets and can be
@@ -1558,8 +1723,21 @@ struct Session {
     recordSusanoVictory(presence);
    } else {
     const bool domainWon=regional->id()==BossId::GoldenChicken && regional->arena().domainActive;
-    recordRegionalVictory(regional->id(),presence);
+    const bool gateWasOpen=susanoGateOpen(bossProgress,domain);
+    const auto wonId=regional->id();
+    recordRegionalVictory(wonId,presence);
     if(domainWon) recordDomainOnFinalGolden(domain);
+    // F10: the victory banner rides ambientText for 240 ticks, the
+    // same transient path as the arrival banner. It OVERWRITES any
+    // live ambient text: ambientTextTicks decays only in the exploring
+    // branch, so text set before or during the fight (the fight-start
+    // announcement, the LIMITLESS spend line) is still live at the
+    // victory tick, and yielding to it would suppress exactly the
+    // gate-opening announcement. Every other claim site overwrites;
+    // only the low-priority arrival banner yields. Transient only:
+    // never saved, decays on the exploring ticks after the fight.
+    ambientText=victoryBannerText(wonId,domainWon,domainWon && !gateWasOpen && susanoGateOpen(bossProgress,domain));
+    ambientTextTicks=240;
    }
    regional.reset();
    // D3 (area-access audit): a fight ends back in live exploration
@@ -2548,7 +2726,18 @@ struct Session {
   {
    const auto& geno=npcDef(NpcId::Geno);
    ambientText+=std::string("\n")+geno.name+" ("+geno.title+"):\n";
-   ambientText+="That chicken can wait. Take the west gate to Portland Street, then the south gate to Southbridge Street.\nMiss Ramen, the old lunch car diner, still serves its house bowl, the #812. Bring bowls back for the party, eat well, and return for sovereignty over the Sacred Ajitama.";
+   // F4: after a second defeat with the errand already complete
+   // (RTMISSIN sequenceComplete, durable), the lesson no longer
+   // re-sends the party to Miss Ramen; it names the retry instead.
+   // The body never re-mentions the name bare (the header carries the
+   // full title). F5: the errand-open body says the tour must finish
+   // before bowls can be ordered, matching what the tour grants.
+   // ADAPTATION (flagged for Boss): the audit's variant said "the
+   // bowls are fetched", but sequenceComplete does not imply bowls on
+   // a tray (ordering is separate and ticket-gated), so this variant
+   // claims only that the errand is done.
+   if(missInterior.sequenceComplete) ambientText+="That chicken can wait. The errand is done. Eat well at the counter, strengthen your bowl and equipment, and return for sovereignty over the Sacred Ajitama when ready.";
+   else ambientText+="That chicken can wait. Take the west gate to Portland Street, then the south gate to Southbridge Street.\nMiss Ramen, the old lunch car diner, still serves its house bowl, the #812. Finish the tour, then order bowls to carry back for the party, eat well, and return for sovereignty over the Sacred Ajitama.";
    progress.genoGreeted=false; progress.changed();
    genoScene.begin();
   }
@@ -3536,10 +3725,14 @@ struct Session {
       ambientText=missInterior.orderText(meal,presence); ambientTextTicks=240;
      } else if(missRamen.sequenceComplete) {
       missInterior.interact(static_cast<int>(i),world.visits[7],presence);
-      ambientText=missInterior.text(presence); ambientTextTicks=240;
+      // F5: the tour beat counts, at the routing site only (the beat
+      // texts themselves are unchanged). The count is the per-visit
+      // counter after this press, capped at the step count; leaving
+      // Southbridge Street starts a new visit and restarts it.
+      ambientText=missInterior.text(presence)+"\nTour beat "+std::to_string(std::min(missInterior.interactionsThisVisit,MissRamenInterior::stepCount()))+" of "+std::to_string(MissRamenInterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=240;
      } else {
       missRamen.interact(static_cast<int>(i),world.visits[7],presence);
-      ambientText=missRamen.text(presence); ambientTextTicks=240;
+      ambientText=missRamen.text(presence)+"\nExamine "+std::to_string(std::min(missRamen.interactionsThisVisit,MissRamenExterior::stepCount()))+" of "+std::to_string(MissRamenExterior::stepCount())+". Stay on Southbridge Street until the tour is done; leaving restarts the count."; ambientTextTicks=240;
      }
      world.requireRelease(); return;
     }

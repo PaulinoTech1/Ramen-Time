@@ -122,6 +122,95 @@ inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_c
  route.scooterSeconds=route.distance/4.8f;
  return route;
 }
+// First-hop gate wording from one area toward another over the full
+// graph, or "" when already there, unreachable, or the origin has no
+// street gate (the Technocopia interiors). Session::directionClause
+// (the Technocopia path) and the map's unvisited-destination line share
+// this derivation, so the two surfaces cannot disagree about the hop.
+// firstGateDirection is guard-aware (D1) and intentionally separate.
+// Guard behavior is NOT here: F3 (guard-aware routing) lives in the
+// areas batch and composes with whatever this returns.
+inline std::string firstHopGateText(AreaId from,AreaId target) {
+ if(target==AreaId::Count || target==from) return "";
+ const auto route=mapRoute(from,target);
+ if(route.path.size()<2) return "";
+ const auto next=route.path[1];
+ const auto& def=kAreas[static_cast<std::size_t>(from)];
+ if(next==def.east) return "Take the east gate";
+ if(next==def.west) return "Take the west gate";
+ if(next==def.south) return std::string("Take the south gate via ")+(def.southStreet?def.southStreet:"");
+ if(next==def.north) return std::string("Take the north gate via ")+(def.northStreet?def.northStreet:"");
+ return "";
+}
+// Guidance venue + short area names (UX workstream 2, F2/F15): the
+// shared display table for the NextSeal objective line. Venues are the
+// worldText landmark labels (lowercase, no article): every venue here
+// is the label the guide body already shows for the discovered boss,
+// so the objective and the guide name the same place. Returns nullptr
+// for bosses with no venue (Golden, pigs, Susano, Count): the NextSeal
+// line only ever names regional chickens, and callers fall back to the
+// district form when no venue exists. C2-safe: a venue names a place,
+// never a boss.
+inline const char* bossVenue(BossId id) {
+ switch(id) {
+  case BossId::KettleWarden: return "pressure house";
+  case BossId::CensusHen: return "ledger office";
+  case BossId::Glassbeak: return "glass garden";
+  case BossId::RailConductor: return "Union Station platform";
+  case BossId::BrineMatriarch: return "lake shallows";
+  case BossId::ChalkComb: return "geometry hall";
+  case BossId::LatticeBantam: return "machine shop";
+  case BossId::BlizzardBroody: return "Elm Park snowfield";
+  case BossId::OrchardHen: return "orchard";
+  case BossId::ChimneyRooster: return "chimneyworks";
+  case BossId::Bellringer: return "bell tower";
+  case BossId::ArchivistChick: return "library stacks";
+  case BossId::BrothBroker: return "trading floor";
+  case BossId::LanternFowl: return "lantern house";
+  default: return nullptr;
+ }
+}
+// Short area names for the NextSeal objective line: kAreas names carry
+// subtitles ("Portland Street - Union Station link, Technocopia") that
+// do not fit a one-line objective. These are the bare names the
+// objective lines already used as literals. Named guidanceAreaName,
+// not areaShortName: the D1 areaShortName derives from kAreas and
+// disagrees here (Canal is "Canal Ramen District" there, "Canal
+// District" here, matching the district strings this compares
+// against), so the two derivations stay separate on purpose.
+inline const char* guidanceAreaName(AreaId id) {
+ switch(id) {
+  case AreaId::Market: return "the Market";
+  case AreaId::Canal: return "Canal District";
+  case AreaId::KelleySquare: return "Kelley Square";
+  case AreaId::WorcesterCommon: return "Worcester Common";
+  case AreaId::PortlandStreet: return "Portland Street";
+  case AreaId::TechnocopiaLobby: return "Technocopia Lobby";
+  case AreaId::TechnocopiaResearch: return "Technocopia Research";
+  case AreaId::SouthbridgeStreet: return "Southbridge Street";
+  case AreaId::NorwichStreet: return "Norwich Street";
+  case AreaId::QuinsigamondLake: return "Quinsigamond Lake";
+  default: return "Worcester";
+ }
+}
+// The area as a prepositional phrase ("on Portland Street", "in the
+// Market"): one preposition does not fit every area, so the phrase is
+// tabled with the name instead of composed.
+inline const char* areaShortPhrase(AreaId id) {
+ switch(id) {
+  case AreaId::Market: return "in the Market";
+  case AreaId::Canal: return "in the Canal District";
+  case AreaId::KelleySquare: return "at Kelley Square";
+  case AreaId::WorcesterCommon: return "on Worcester Common";
+  case AreaId::PortlandStreet: return "on Portland Street";
+  case AreaId::TechnocopiaLobby: return "in the Technocopia lobby";
+  case AreaId::TechnocopiaResearch: return "on the Technocopia research floor";
+  case AreaId::SouthbridgeStreet: return "on Southbridge Street";
+  case AreaId::NorwichStreet: return "on Norwich Street";
+  case AreaId::QuinsigamondLake: return "at Quinsigamond Lake";
+  default: return "in Worcester";
+ }
+}
 // Which area a boss's arena is in (M13). Only the seven built bosses have
 // a map area; the other regional chickens' districts (Clark, WPI, and the
 // rest) are not in the 10-area world yet, so they are undiscovered on the
@@ -236,6 +325,15 @@ inline BossId livingGateGuard(AreaId area,int side,const BossProgress& progress)
 // callers without one get the map without it.
 inline std::string mapText(const DistrictWorld& world,const BossProgress& progress,AreaId destination=AreaId::Count,const HistoricalMap* hist=nullptr) {
  std::string out="WORLD MAP (no fast travel; walk or scooter)\n";
+ // F2: the seal count rides the map header, so the remaining set is
+ // visible without opening the pause menu. The purpose sentence runs
+ // only while seals remain: once all fourteen are collected the
+ // rematch is already open and the instruction would be stale. No
+ // boss names here (C2): discovered boss lines below already list
+ // names per area.
+ out+="Seals: "+std::to_string(sealCount(progress))+"/"+std::to_string(kSealCount);
+ if(!allSealsCollected(progress)) out+=". Defeat the seal holders to open the final Golden Chicken rematch";
+ out+=".\n";
  // The outdoor chain west to east, then the Technocopia interiors.
  static constexpr AreaId order[10]={AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
  for(const auto id:order) {
@@ -286,7 +384,28 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
   // A19: an empty route is explained, not silent. An unvisited
   // destination is never named (the map shows "???" for it); a visited
   // but unreachable one is named, since the map already shows its name.
-  else if((world.visited&(1u<<static_cast<unsigned>(destination)))==0) out+="No route: that district is unvisited.\n";
+  // F8: for an unvisited destination the map now gives the first hop
+  // from the full graph (the plain first-hop derivation), naming no
+  // unvisited area.
+  // Interiors have no street gate: the first hop there is the
+  // elevator or the exit, from the full route's second node.
+  else if((world.visited&(1u<<static_cast<unsigned>(destination)))==0) {
+   std::string hop=firstHopGateText(world.area,destination);
+   if(hop.empty() && world.inTechnocopia()) {
+    const auto full=mapRoute(world.area,destination);
+    if(full.path.size()>=2) {
+     if(full.path[1]==AreaId::TechnocopiaLobby) hop="Take the elevator to the lobby";
+     else if(full.path[1]==AreaId::TechnocopiaResearch) hop="Take the elevator to floor 6";
+     else if(full.path[1]==AreaId::PortlandStreet) hop="Exit to Portland Street";
+    }
+   }
+   out+="No route yet: that district is unvisited.";
+   if(!hop.empty()) {
+    if(hop[0]>='A' && hop[0]<='Z') hop[0]=static_cast<char>(hop[0]-'A'+'a');
+    out+=" From here, "+hop+".";
+   }
+   out+="\n";
+  }
   else out+="No route to "+std::string(kAreas[static_cast<std::size_t>(destination)].name)+".\n";
  }
  return out;

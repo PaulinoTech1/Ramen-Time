@@ -43,7 +43,7 @@ inline constexpr int kArrivalPages=3,kArrivalReadTicks=90;
 inline constexpr std::array<const char*,kArrivalPages> kArrivalStory{{
  "You came for lunch.\nSaturday in Worcester. Steam blurs the Market windows. Somewhere inside, a stack of bowls settles with a clatter.",
  "The lunch rush.\nA courier slips through the queue with both hands full. Someone calls an order from the counter. The Market carries on around you.",
- "Follow the steam.\nKuru Kuru is still taking orders. Go inside and find the counter."
+ "Follow the steam.\nKuru Kuru is still taking orders. Go inside and find the counter.\nBeyond lunch, fourteen seal holders wait across Worcester, and the final Golden Chicken rematch waits behind them."
 }};
 struct MarketOpening {
  int arrivalPage{kArrivalPages},arrivalTicks{};

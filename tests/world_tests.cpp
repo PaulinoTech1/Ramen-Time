@@ -760,7 +760,7 @@ int main() {
    require(vguide.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide keeps its area detail below the objective");
    // Standing in the target area names the fight, not a gate.
    v.world.area=AreaId::Canal; v.world.refresh(1);
-   require(v.explorationGoal().find("It is here in Canal District. Press Confirm to challenge it.")!=std::string::npos,"the objective names the fight when the player stands in its area");
+   require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house and press Confirm to challenge it.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
    // Out of order: defeating the last seal first does not move the objective.
    Session o; o.world.enter(1); o.progress.openingVictory=true;
    o.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
@@ -782,16 +782,16 @@ int main() {
    // Rematch beaten, Domain locked: the Convergence at the Common.
    { auto& gld=r.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }
    r.world.area=AreaId::Market; r.world.refresh(1);
-   require(r.explorationGoal().find("Begin the Ramen Convergence at Worcester Common.")!=std::string::npos,"a beaten Golden Chicken opens the Convergence objective");
+   require(r.explorationGoal().find("Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side.")!=std::string::npos,"a beaten Golden Chicken opens the Convergence objective");
    require(r.explorationGoal().find("Take the west gate")!=std::string::npos,"the Convergence points west from the Market through Portland Street");
    require(r.objectiveArea()==AreaId::WorcesterCommon,"the Convergence objective area is the Common");
    // Domain unlocked but the charge not yet spent on the final Golden:
    // the gate is not open, so the objective is the charge, not the gate.
-   r.domain.domainUnlocked=true;
-   require(r.explorationGoal().find("The Domain is awake. Spend its charge on the final Golden Chicken here in the Market.")!=std::string::npos,"an unlocked Domain without a spent charge points at the charge, never at a closed gate");
+   r.domain.domainUnlocked=true; r.domain.domainChargeAvailable=true; // unlockDomain grants the charge with the unlock
+   require(r.explorationGoal().find("The Domain is awake. Challenge the Golden Chicken again here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate.")!=std::string::npos,"an unlocked Domain without a spent charge points at the charge, never at a closed gate");
    require(r.objectiveArea()==AreaId::Market,"the charge objective area is the Market");
    r.world.area=AreaId::WorcesterCommon; r.world.refresh(1);
-   require(r.explorationGoal().find("The Domain is awake. Return to the Worcester Public Market and spend its charge on the final Golden Chicken. Take the east gate.")!=std::string::npos,"the charge objective points back east from the Common when the player is elsewhere");
+   require(r.explorationGoal().find("The Domain is awake. Return to the Worcester Public Market, challenge the Golden Chicken again, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate. Take the east gate.")!=std::string::npos,"the charge objective points back east from the Common when the player is elsewhere");
    r.world.area=AreaId::Market; r.world.refresh(1);
    // Gate open: face Susano at the Common. Then the campaign is complete.
    r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1;

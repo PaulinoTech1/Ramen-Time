@@ -148,7 +148,7 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
   s.progress.defeats=1; s.world.visits[static_cast<int>(AreaId::Canal)]=1;
-  require(s.explorationGoal().find("Geno's errand")!=std::string::npos && s.explorationGoal().find("Miss Ramen")!=std::string::npos && s.explorationGoal().find("Southbridge Street")!=std::string::npos,"the Recovery objective names Geno's errand at Miss Ramen");
+  require(s.explorationGoal().find("The errand")!=std::string::npos && s.explorationGoal().find("Miss Ramen")!=std::string::npos && s.explorationGoal().find("Southbridge Street")!=std::string::npos,"the Recovery objective names the errand at Miss Ramen");
   require(s.explorationGoal().find("Kettle Warden")==std::string::npos && s.explorationGoal().find("guardian of the pressure house")==std::string::npos && s.explorationGoal().find("pressure house")==std::string::npos,"the Recovery objective never funnels the party into the Warden fight");
   discover(s,BossId::KettleWarden);
   require(s.explorationGoal().find("Miss Ramen")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"the Recovery objective keeps the errand even once the Warden is discovered");

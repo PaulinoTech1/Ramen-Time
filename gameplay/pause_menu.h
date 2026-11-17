@@ -77,7 +77,7 @@ inline std::string questJournalText(const QuestLog& log) {
   out+="\n";
  }
  if(known==0) out+="No quests discovered yet.\n";
- else out+=std::string("Complete: ") + std::to_string(done) + "/" + std::to_string(known) + "\n";
+ else out+=std::string("Complete: ") + std::to_string(done) + "/" + std::to_string(known) + " known, of " + std::to_string(kQuestCount) + " quests.\n";
  return out;
 }
 } // namespace ramen

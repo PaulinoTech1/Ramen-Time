@@ -191,7 +191,7 @@ inline std::string resultText(const Diner& d) {
  const char* item=d.lastItem==-2?"Antidote":d.lastItem>=0 && d.lastItem<kFoodCount?kMenu[static_cast<std::size_t>(d.lastItem)].name:"";
  switch(d.last) {
   case MealResult::Ordered: return std::string("Ordered ")+item+".";
-  case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+item+".";
+  case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+item+". Win fights to earn tickets.";
   case MealResult::TrayFull: return "Your tray is full (6 items). Eat something first.";
   case MealResult::Ate: return std::string("Ate ")+item+". Fullness "+std::to_string(d.fullness)+".";
   case MealResult::TooFull: return std::string("Too full to eat the ")+item+". It stays on your tray.";

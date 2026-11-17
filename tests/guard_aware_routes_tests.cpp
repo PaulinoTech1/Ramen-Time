@@ -166,13 +166,21 @@ int main() {
   // Convergence from the Canal: the first hop runs east (Kettle
   // beaten), so the living Titan on the west gate stays silent.
   { auto& gld=r.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }
-  require(has(r.explorationGoal(),"Begin the Ramen Convergence at Worcester Common. Take the east gate."),"Convergence: the open east hop stays plain with an off-route guard alive");
+  // Merge re-pin (justification: the F7 Convergence line now carries the
+  // purpose and seven-bowl structure, so the old two-sentence form is
+  // gone; the east hop stays the plain direction, which is what this pin
+  // documents, and the off-route Titan stays silent).
+  require(has(r.explorationGoal(),"Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side. Take the east gate."),"Convergence: the open east hop stays plain with an off-route guard alive");
   // DomainCharge from the Canal: the Titan, discovered, is named.
   r.domain.domainUnlocked=true;
+  r.domain.domainChargeAvailable=true; // the F1 available variant needs the charge (unlockDomain grants it; the default false would read the spent line, which carries no direction)
   r.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].discovered=true;
-  require(has(r.explorationGoal(),"The Domain is awake. Return to the Worcester Public Market and spend its charge on the final Golden Chicken. Defeat the Tonkotsu Titan, guarding the west gate here in Canal Ramen District, then take the west gate."),"DomainCharge: the discovered Titan is named");
+  // Merge re-pin (justification: the F1 DomainCharge line now names the
+  // rematch-again, the spend input, and the gate condition; the Titan
+  // direction clause is unchanged, which is what this pin documents).
+  require(has(r.explorationGoal(),"The Domain is awake. Return to the Worcester Public Market, challenge the Golden Chicken again, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate. Defeat the Tonkotsu Titan, guarding the west gate here in Canal Ramen District, then take the west gate."),"DomainCharge: the discovered Titan is named");
   // SusanoGate from Kelley: the north hop is open, so the line stays plain.
-  r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1;
+  r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1; r.domain.domainChargeAvailable=false; // the charge was spent on the final Golden day, so the constructed state stays valid
   r.world.area=AreaId::KelleySquare; r.world.refresh(1);
   require(has(r.explorationGoal(),"Take the north gate via Main Street."),"SusanoGate: the open north hop stays plain");
   // Recovery (the Miss Ramen errand) never meets a guard: plain as before.
@@ -207,10 +215,13 @@ int main() {
   BossProgress kp; kp.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true;
   const std::string canal=mapText(c,kp,AreaId::KelleySquare,nullptr);
   require(countOf(canal,"Guarded gate:")==1 && has(canal,"Guarded gate: defeat the Kettle Warden first; it guards the east gate in Canal Ramen District."),"map: a single guarded hop annotates once");
-  // Unvisited destinations keep the no-route line, with no annotation.
+  // Unvisited destinations keep the no-route line plus the F8 first hop, with no annotation.
   DistrictWorld u; u.enter(1); u.area=AreaId::Market; u.visited=1u;
   const std::string unvisited=mapText(u,fresh,AreaId::NorwichStreet,nullptr);
-  require(has(unvisited,"No route: that district is unvisited.") && !has(unvisited,"Guarded gate:"),"map: an unvisited destination keeps the no-route line");
+  // Merge re-pin (justification: the F8 unvisited line now reads "No
+  // route yet" plus the plain first hop from the full graph; no guarded
+  // annotation appears, which is what this pin documents).
+  require(has(unvisited,"No route yet: that district is unvisited. From here, take the west gate.") && !has(unvisited,"Guarded gate:"),"map: an unvisited destination keeps the no-route line plus the first hop");
   // Annotation lines stay short: the route line already runs long, so
   // the annotations ride their own lines inside the map line cap.
   std::size_t at=0;

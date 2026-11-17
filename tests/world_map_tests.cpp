@@ -134,7 +134,7 @@ int main() {
   BossProgress bp;
   const auto silent=mapText(w,bp,AreaId::Canal);
   require(silent.find("Route to ")==std::string::npos,"no route line for an unvisited destination");
-  require(silent.find("No route: that district is unvisited.")!=std::string::npos,"an unvisited destination explains the missing route");
+  require(silent.find("No route yet: that district is unvisited. From here, take the east gate.")!=std::string::npos,"an unvisited destination explains the missing route and names the first hop");
   require(silent.find("Canal")==std::string::npos,"the explanation never names the unvisited district");
   w.visited|=(1u<<static_cast<unsigned>(AreaId::NorwichStreet)); // visited but unreachable: the Common between is unvisited
   const auto cut=mapText(w,bp,AreaId::NorwichStreet);

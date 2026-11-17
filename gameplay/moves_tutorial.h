@@ -240,8 +240,8 @@ struct MovesTutorial {
 inline std::string tutorialText(const MovesTutorial& t) {
  std::string out="MOVES PRACTICE\n";
  if(t.lesson==TutorialLesson::Done) {
-  if(t.qteRan) out+=t.qteSucceeded?"Practice prompts: clean. You answered both.\n":"Practice prompts: one got away. In a real fight, a missed prompt means a hit.\n";
-  out+="You know the moves.\n{Map} opens the world map. {Explore} leaves the Market to explore Worcester. In the world, {Dodge} rides the scooter (2x speed). {Pause} pauses.\nPress {Confirm} to start lunch.";
+  if(t.qteRan) out+=t.qteSucceeded?"Practice prompts: clean. Every prompt was answered.\n":"Practice prompts: a prompt was missed. In a real fight, a missed prompt means a hit.\n";
+  out+="You know the moves.\nThe campaign: defeat the fourteen seal holders across Worcester, then return for the final Golden Chicken rematch.\n{Map} shows the map. {Explore} leaves the Market. {Dodge} mounts or dismounts the scooter (2x walking speed, outdoors only). {Pause} pauses.\nPress {Confirm} to start lunch.";
   return out;
  }
  const int n=static_cast<int>(t.lesson)+1;

@@ -502,7 +502,7 @@ int main() {
    measureBounds(t,ml,mc,mll);
   }
   require(ml<=8,"the Geno lesson stays within 8 lines (measured 7: the errand guidance is two lines)");
-  require(mc<=450,"the Geno lesson stays within 450 chars (measured 429)");
+  require(mc<=480,"the Geno lesson stays within 480 chars (measured 462: the F5 tour-before-order correction adds 33 chars to the errand-open body; flagged for Boss overrule)");
   require(mll<=220,"no Geno line exceeds 220 chars (measured 169)");
  }
  {
