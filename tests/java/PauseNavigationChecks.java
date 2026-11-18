@@ -46,6 +46,46 @@ public final class PauseNavigationChecks {
     check(selection==0 && reached.size()==Integer.bitCount(mask),"every visible action including Restart fight is reachable exactly once in a cycle");
    }
   }
+  // Batch S1: Back to Boss Select rides bit 12, and the suite mask
+  // is Resume/Controller Options/Exit plus Restart/Back-to-Select
+  // only while a fight is live.
+  check(PauseMenu.ENTRIES.length==10,"the pause menu has ten entries with Back to Boss Select");
+  check(PauseMenu.ENTRIES[PauseMenu.BACK_TO_SELECT].equals("Back to Boss Select"),"entry 9 is Back to Boss Select");
+  check(PauseMenu.BACK_TO_SELECT==9,"Back to Boss Select keeps the stable action ID 9");
+  check(PauseMenu.BACK_TO_SELECT_BIT==(1<<12),"Back to Boss Select rides bit 12");
+  check(!PauseMenu.visible(base,PauseMenu.BACK_TO_SELECT),"Back to Boss Select is absent without its bit");
+  check(!PauseMenu.visible(base|(1<<9),PauseMenu.BACK_TO_SELECT),"the canal discovery bit does not surface Back to Boss Select");
+  check(!PauseMenu.visible(base|(1<<8),PauseMenu.BACK_TO_SELECT),"the cat discovery bit does not surface Back to Boss Select");
+  check(!PauseMenu.visible(base|(1<<10),PauseMenu.BACK_TO_SELECT),"the counter discovery bit does not surface Back to Boss Select");
+  check(PauseMenu.visible(base|PauseMenu.BACK_TO_SELECT_BIT,PauseMenu.BACK_TO_SELECT),"the bit 12 flag surfaces Back to Boss Select");
+  check(!PauseMenu.visible(base|PauseMenu.RESTART_BIT,PauseMenu.BACK_TO_SELECT),"the restart bit does not surface Back to Boss Select");
+  check(!PauseMenu.visible(base|PauseMenu.BACK_TO_SELECT_BIT,PauseMenu.RESTART),"the Back-to-Select bit does not surface Restart fight");
+  int suiteSelect=PauseMenu.suiteMask(false);
+  int suiteFight=PauseMenu.suiteMask(true);
+  check(suiteSelect==((1<<0)|(1<<6)|(1<<7)),"the select/results suite mask is Resume, Controller Options, and Exit only");
+  check(suiteFight==(suiteSelect|PauseMenu.RESTART_BIT|PauseMenu.BACK_TO_SELECT_BIT),"the live-fight suite mask adds Restart and Back to Boss Select");
+  for(int action=0;action<PauseMenu.ENTRIES.length;action++) {
+   boolean inSelect=action==0 || action==6 || action==7;
+   check(PauseMenu.visible(suiteSelect,action)==inSelect,"the select suite mask shows only Resume, Controller Options, and Exit");
+   boolean inFight=action==0 || action==6 || action==7 || action==PauseMenu.RESTART || action==PauseMenu.BACK_TO_SELECT;
+   check(PauseMenu.visible(suiteFight,action)==inFight,"the fight suite mask shows the suite entries only");
+  }
+  check(PauseMenu.normalize(PauseMenu.RESTART,suiteSelect)==0,"a stale Restart selection resets to Resume on the select screen");
+  check(PauseMenu.normalize(PauseMenu.BACK_TO_SELECT,suiteSelect)==0,"a stale Back-to-Select selection resets to Resume on the select screen");
+  check(PauseMenu.move(0,-1,suiteFight)==PauseMenu.BACK_TO_SELECT,"up wraps to Back to Boss Select in a live suite fight");
+  check(PauseMenu.move(PauseMenu.RESTART,1,suiteFight)==PauseMenu.BACK_TO_SELECT,"down from Restart fight reaches Back to Boss Select");
+  check(PauseMenu.move(PauseMenu.BACK_TO_SELECT,1,suiteFight)==0,"down wraps past Back to Boss Select to Resume");
+  check(PauseMenu.move(0,-1,suiteSelect)==7,"up wraps to Return to Main Menu on the select screen");
+  for(int direction:new int[]{-1,1}) {
+   int selection=0; java.util.HashSet<Integer> reached=new java.util.HashSet<>();
+   do { reached.add(selection); selection=PauseMenu.move(selection,direction,suiteFight); check(PauseMenu.visible(suiteFight,selection),"suite navigation never selects a hidden option"); } while(selection!=0 && reached.size()<10);
+   check(selection==0 && reached.size()==Integer.bitCount(suiteFight),"every suite fight entry is reachable exactly once in a cycle");
+  }
+  for(int direction:new int[]{-1,1}) {
+   int selection=0; java.util.HashSet<Integer> reached=new java.util.HashSet<>();
+   do { reached.add(selection); selection=PauseMenu.move(selection,direction,suiteSelect); check(PauseMenu.visible(suiteSelect,selection),"select-screen navigation never selects a hidden option"); } while(selection!=0 && reached.size()<10);
+   check(selection==0 && reached.size()==Integer.bitCount(suiteSelect),"every select-screen suite entry is reachable exactly once in a cycle");
+  }
   MenuNavigation nav=new MenuNavigation();
   check(nav.axis(42,1,0,0)==1,"hat down works without a joined player slot");
   check(nav.axis(42,1,0,500)==0,"held hat does not skip entries");

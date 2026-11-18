@@ -3,7 +3,22 @@
 #include "gameplay/historical_landmarks.h"
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <sstream>
+#include <utility>
+// Stack (C9-2): Session is 36656 bytes, and main() declares 25 of
+// them across its blocks, plus the ready-fixture return
+// temporaries and one default-constructed stack temporary.
+// MSVC gives each declaration its own stack slot, with no cross-scope
+// reuse, so the frame totals
+// over 1 MB and overflows the default 1 MB stack (0xC00000FD, zero
+// output; the same binary with an 8 MB stack passes all 4006126
+// checks). Heap-allocate every test Session behind a reference,
+// and fill the ready fixture into the heap object instead of
+// returning it by value: use sites read unchanged, destruction
+// still runs at scope end, and no test semantics change. The
+// in-game Session is a global, so this was never a gameplay crash.
+#define HEAP_SESSION(name) std::unique_ptr<Session> name##__heap=std::make_unique<Session>(); Session& name=*name##__heap
 namespace {
 long checks=0;
 void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"world assertion failed: "<<message<<"\n"; std::exit(1); } }
@@ -49,7 +64,7 @@ void walkToGate(ramen::DistrictWorld& w,unsigned player=0,int side=1) {
  require(false,"gate reachable at walking speed");
 }
 void cross(ramen::DistrictWorld& w,unsigned player=0) { w.step(idle(),15); auto in=idle(); in[player].interact=true; w.step(in,15); w.step(idle(),15); }
-ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0; return s; }
+void readyInto(ramen::Session& s) { s=std::move(*std::make_unique<ramen::Session>()); s.opening=ramen::MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0; }
 ramen::Narrative completed() { ramen::Narrative n; for(int i=0;i<6;i++) { n.emit(ramen::StoryEvent::CounterVisit); n.talk(); require(n.emit(ramen::StoryEvent::Acknowledge),"six original quest encounters complete"); } return n; }
 }
 int main() {
@@ -273,16 +288,16 @@ int main() {
  for(const char* p:{"2 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","0 1 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 5 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 -1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 100001 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 8 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 4 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 nan 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 trailing","1 0 1 1 0 0 0"}) rejects(record(p));
  for(std::size_t i=0;i<saved.size();i++) { auto bad=saved; bad[i]=bad[i]=='8'?'7':'8'; rejects(bad); }
  auto future=saved; future[8]='8'; rejects(future);
- Session fresh; require(!fresh.beginExploration(15),"opening cannot be bypassed"); fresh.opening=MarketOpening::afterOrder(); require(!fresh.beginExploration(15),"live fight cannot be bypassed");
- Session s=ready(); s.story=completed(); s.cat.relationships[1].trust=65; s.cat.customerShared=true; require(s.cat.adopt(1,s.story)==CatResult::Adopted,"adoption fixture"); s.meal.diners[2].tray[1]=1; s.weather.phase=WeatherPhase::Rain; s.weather.wetness=777;
+ HEAP_SESSION(fresh); require(!fresh.beginExploration(15),"opening cannot be bypassed"); fresh.opening=MarketOpening::afterOrder(); require(!fresh.beginExploration(15),"live fight cannot be bypassed");
+ HEAP_SESSION(s); readyInto(s); s.story=completed(); s.cat.relationships[1].trust=65; s.cat.customerShared=true; require(s.cat.adopt(1,s.story)==CatResult::Adopted,"adoption fixture"); s.meal.diners[2].tray[1]=1; s.weather.phase=WeatherPhase::Rain; s.weather.wetness=777;
  s.story.talk(); require(!s.beginExploration(15),"cannot drop active customer dialogue"); s.story.close(); s.cat.menuOpen=true; require(!s.beginExploration(15),"cannot drop active cat menu"); s.cat.close();
  require(s.beginExploration(15),"postfight walking opens"); const auto arena=saveArenaState(s.arena),story=saveNarrative(s.story),meal=saveMealState(s.meal),cat=saveCat(s.cat); Weather expected=s.weather;
  auto cancelled=idle(); cancelled[0].cancel=true; s.prepareArenaFrame(cancelled,1); require(saveArenaState(s.arena)==arena,"world input/presence routing freezes encounter checkpoint even when controllers join/disconnect");
  // Session ownership keeps persistent actors and checkpoint data out of disposable chunk caches.
  for(int t=0;t<1200;t++) { auto input=idle(); input[0].x=t<600?1.f:-1.f; s.step(input,15); expected.step(); if(t%30==0) s.world.unload(); s.world.refresh(15); require(saveArenaState(s.arena)==arena,"unload retains complete three-phase fight checkpoint"); require(saveNarrative(s.story)==story && saveMealState(s.meal)==meal && saveCat(s.cat)==cat,"unload retains story food hunger cat trust/adoption"); require(saveWeather(s.weather)==saveWeather(expected),"weather continues once per walking tick"); }
  s.world.walkers[0]={6.5f,0}; s.world.gateCooldown=0; s.step(idle(),15); in=idle(); in[0].interact=true; s.step(in,15); require(s.world.area==AreaId::Canal,"Session travel wired"); require(!s.openCounter() && !s.openCat(),"Market-only interactions blocked in Canal");
- const auto worldSave=saveWorld(s.world); Session copy=ready(); require(loadArenaState(arena,copy.arena) && loadOpeningState(saveOpeningState(s.opening),copy.opening),"arena/opening records alongside world"); require(loadNarrative(story,copy.story) && loadMealState(meal,copy.meal) && loadCat(cat,copy.cat) && loadWeather(saveWeather(s.weather),copy.weather),"all prior records alongside world"); copy.beginWorldRestore(); require(copy.restoreWorldState(worldSave),"valid Canal world restore"); require(copy.world.area==AreaId::Canal && copy.cat.adopter==1 && copy.story.complete(),"restored unloaded Market still owns adopted cat/customer"); cache(copy.world);
- Session bad=ready(); bad.opening=MarketOpening{}; require(!bad.restoreWorldState(worldSave),"cannot restore exploration over opening"); bad=Session{}; bad.opening=MarketOpening::afterOrder(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over combat"); bad=ready(); bad.openCounter(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over counter");
+ const auto worldSave=saveWorld(s.world); HEAP_SESSION(copy); readyInto(copy); require(loadArenaState(arena,copy.arena) && loadOpeningState(saveOpeningState(s.opening),copy.opening),"arena/opening records alongside world"); require(loadNarrative(story,copy.story) && loadMealState(meal,copy.meal) && loadCat(cat,copy.cat) && loadWeather(saveWeather(s.weather),copy.weather),"all prior records alongside world"); copy.beginWorldRestore(); require(copy.restoreWorldState(worldSave),"valid Canal world restore"); require(copy.world.area==AreaId::Canal && copy.cat.adopter==1 && copy.story.complete(),"restored unloaded Market still owns adopted cat/customer"); cache(copy.world);
+ HEAP_SESSION(bad); readyInto(bad); bad.opening=MarketOpening{}; require(!bad.restoreWorldState(worldSave),"cannot restore exploration over opening"); bad=std::move(*std::make_unique<Session>()); bad.opening=MarketOpening::afterOrder(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over combat"); readyInto(bad); bad.openCounter(); require(!bad.restoreWorldState(worldSave),"cannot restore exploration over counter");
  walkToGate(copy.world,0,-1); copy.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated=true; copy.refreshGateGuards(); // the Canal west return is guarded by the Tonkotsu Titan (gate-guard feature): the return leg defeats it first, so the restaurant-reconnect assertion keeps its meaning
  cross(copy.world); require(copy.world.area==AreaId::Market && copy.openCounter() && !copy.world.exploring,"return reconnects Market restaurant"); require(copy.cat.adopter==1 && copy.story.complete() && copy.weather.raining() && copy.catWeather()==CatWeather::Calm,"Market indoor cat sheltered while weather record and quest stay linked");
  require(copy.openCat() && catText(copy.cat,copy.story,15,copy.catWeather()).find(kCatSafetyNotice)!=std::string::npos,"exact feeding notice remains after reload"); copy.cat.close();
@@ -302,7 +317,7 @@ int main() {
  // A stale guide would name a beaten boss as a challenge, a found plaque
  // as unread, or gates for the area the player just left.
  {
-  Session s; s.world.enter(1);
+  HEAP_SESSION(s); s.world.enter(1);
   const auto market=s.explorationGuideText(1);
   // Day 3 G9/G10: a fresh session prepends the first-time hints; with
   // both hints cleared the guide is exactly the default world text again.
@@ -340,7 +355,7 @@ int main() {
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated=true;
   require(s.explorationGuideText(1).find("Press Confirm to challenge it")==std::string::npos,"a fully liberated Canal offers no challenge");
   // Egg pickup flips only that plaque's line.
-  Session e; e.world.enter(1);
+  HEAP_SESSION(e); e.world.enter(1);
   require(e.explorationGuideText(1).find("Smiley plaque (center)")!=std::string::npos,"the smiley plaque is named until found");
   e.easterEggs.found[0]=true;
   const auto oneEgg=e.explorationGuideText(1);
@@ -353,7 +368,7 @@ int main() {
   const auto canalEgg=e.explorationGuideText(1);
   require(canalEgg.find("Plaques: the canal marker is in the field guide.")!=std::string::npos && canalEgg.find("Blackstone Canal marker: 45 miles")==std::string::npos,"a found canal marker leaves the guide");
   // Endgame progression: rematch, Convergence, secret gate, Susano, in order.
-  Session g; g.world.enter(1);
+  HEAP_SESSION(g); g.world.enter(1);
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") g.bossProgress.bosses[static_cast<std::size_t>(def.id)].defeated=true;
   require(g.explorationGuideText(1).find("All fourteen seals are collected. Press Confirm to challenge it for the final rematch.")!=std::string::npos,"fourteen seals open the final rematch in the guide");
   g.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated=true;
@@ -374,7 +389,7 @@ int main() {
   require(susanoDone.find("Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed")!=std::string::npos,"a fallen Susano closes the gate line");
   require(susanoDone.find("Press Confirm to face the choice")==std::string::npos,"a fallen Susano offers no choice");
   // Door opening: each establishment flips only on its own sequence.
-  Session d; d.world.enter(1); d.world.area=AreaId::SouthbridgeStreet; d.world.refresh(1);
+  HEAP_SESSION(d); d.world.enter(1); d.world.area=AreaId::SouthbridgeStreet; d.world.refresh(1);
   require(d.explorationGuideText(1).find("Miss Ramen (west): a 1948 lunch car, now serving ramen. Blue pillar, striped awning, elevated railroad behind it. Press Confirm to examine it.")!=std::string::npos,"a closed Miss Ramen offers only an examine");
   require(d.explorationGuideText(1).find("door stands open")==std::string::npos,"no door stands open before its sequence completes");
   d.missRamen.sequenceComplete=true;
@@ -383,14 +398,14 @@ int main() {
   d.bettysExterior.sequenceComplete=true;
   require(d.explorationGuideText(1).find("The door stands open. Press Confirm to step inside.")!=std::string::npos,"a completed Betty's exterior opens its door in the guide");
   // Broth Walker arrival and departure flip the Norwich offer.
-  Session n; n.world.enter(1); n.world.area=AreaId::NorwichStreet; n.world.refresh(1);
+  HEAP_SESSION(n); n.world.enter(1); n.world.area=AreaId::NorwichStreet; n.world.refresh(1);
   require(n.explorationGuideText(1).find("offer a bowl")==std::string::npos,"no walker is offered a bowl while none is near");
   n.brothWalkers.stage=BrothWalkerStage::Shuffling;
   require(n.explorationGuideText(1).find("A hungry resident shuffles nearby, arms raised. Press Confirm to offer a bowl.")!=std::string::npos,"an active walker is offered a bowl in the guide");
   n.brothWalkers.stage=BrothWalkerStage::Despawn;
   require(n.explorationGuideText(1).find("offer a bowl")==std::string::npos,"a despawned walker leaves the guide");
   // Gate proximity: the per-player line follows the walker, not the area.
-  Session p; p.world.enter(1);
+  HEAP_SESSION(p); p.world.enter(1);
   p.world.walkers[0]={6.5f,0.f};
   require(p.explorationGuideText(1).find("AT GATE - Cross to travel to Canal Ramen District")!=std::string::npos,"the guide marks a walker standing at the east gate");
   p.world.walkers[0]={0.f,0.f};
@@ -445,7 +460,7 @@ int main() {
    require(areaArrivalLine(AreaId::Count,false).empty(),"Count has no arrival line");
    // The guide's first area line is the arrival line for the area, so the
    // banner and the guide cannot disagree: the refactor must not move a byte.
-   Session a; a.world.enter(1); a.world.area=AreaId::Canal; a.world.refresh(1);
+   HEAP_SESSION(a); a.world.enter(1); a.world.area=AreaId::Canal; a.world.refresh(1);
    require(a.explorationGuideText(1).find(areaArrivalLine(AreaId::Canal,false))!=std::string::npos,"the Canal guide opens on its arrival line");
   }
   {
@@ -473,7 +488,7 @@ int main() {
    // Gate prompt prepend: a walker at a gate reads the prompt at the top
    // of the guide (after the objective), and it clears the moment they
    // step away. Two walkers at different gates get one line each.
-   Session p; p.world.enter(1);
+   HEAP_SESSION(p); p.world.enter(1);
    p.world.walkers[0]={6.5f,0.f}; // Market east gate -> Canal
    const auto atGate=p.explorationGuideText(1);
    require(atGate.find("AT GATE - Cross to travel to Canal Ramen District")!=std::string::npos,"the guide prompts the east-gate destination at the top");
@@ -483,7 +498,7 @@ int main() {
    const auto away=p.explorationGuideText(1);
    require(away.find("AT GATE")==std::string::npos,"the prompt clears the moment the walker leaves the trigger");
    // Two players, two gates, two lines with the right destinations.
-   Session q; q.world.enter(3);
+   HEAP_SESSION(q); q.world.enter(3);
    q.world.walkers[0]={-6.5f,0.f}; // west -> Portland
    q.world.walkers[1]={6.5f,0.f};  // east -> Canal
    const auto both=q.explorationGuideText(3);
@@ -493,7 +508,7 @@ int main() {
    require(one.find("Cross to travel to Portland Street")!=std::string::npos && one.find("Cross to travel to Canal Ramen District")==std::string::npos,"a player outside presence gets no prompt line");
    // Objective + gate prompt together: the objective stays line 1, the
    // gate prompt is line 2, the area detail follows.
-   Session v; v.world.enter(1); v.progress.openingVictory=true;
+   HEAP_SESSION(v); v.world.enter(1); v.progress.openingVictory=true;
    v.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2: the objective names the Warden only once discovered
    v.world.walkers[0]={6.5f,0.f}; // Market east gate -> Canal, the objective's area
    const auto og=v.explorationGuideText(1);
@@ -741,7 +756,7 @@ int main() {
   // not-exploring case, and a save/reload round-trip that must reproduce
   // the identical objective (it is pure over durable saved state).
   {
-   Session f; f.world.enter(1);
+   HEAP_SESSION(f); f.world.enter(1);
    require(f.explorationGoal().empty(),"a fresh game has no objective: the opening guides the player");
    require(f.objectiveArea()==AreaId::Count && f.mapDestinationEffective()==AreaId::Count,"a fresh game plots no default destination");
    // Day 3 G9/G10: with no objective the guide is the first-time hints
@@ -749,7 +764,7 @@ int main() {
    // are the only prepend.
    require(f.explorationGuideText(1)==f.hintLines()+"\n"+clockText(f.clock)+"\n"+worldText(f.world,1),"with no objective the guide is the hints plus the clock line plus the world text");
    // Victory, no seals: the first seal is the Kettle Warden, east of the Market.
-   Session v; v.world.enter(1); v.progress.openingVictory=true;
+   HEAP_SESSION(v); v.world.enter(1); v.progress.openingVictory=true;
    v.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2: the objective names the Warden only once discovered
    const auto first=v.explorationGoal();
    require(first.find("The Kettle Warden")!=std::string::npos && first.find("Seals 0/14")!=std::string::npos,"the first campaign objective names the Kettle Warden and the seal count");
@@ -762,19 +777,19 @@ int main() {
    v.world.area=AreaId::Canal; v.world.refresh(1);
    require(v.explorationGoal().find("The Kettle Warden holds a seal at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house and press Confirm to challenge it.")!=std::string::npos,"the objective names the venue and the walk when the player stands in its area");
    // Out of order: defeating the last seal first does not move the objective.
-   Session o; o.world.enter(1); o.progress.openingVictory=true;
+   HEAP_SESSION(o); o.world.enter(1); o.progress.openingVictory=true;
    o.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
    { auto& lf=o.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)]; lf.defeated=true; lf.encountered=true; lf.bestPhase=1; } // a real defeat records encounter + phase
    require(o.explorationGoal().find("The Kettle Warden")!=std::string::npos && o.explorationGoal().find("Seals 1/14")!=std::string::npos,"an out-of-order last seal leaves the first seal as the objective");
    // All but the last seal: the objective is the one remaining boss.
-   Session t; t.world.enter(1); t.progress.openingVictory=true;
+   HEAP_SESSION(t); t.world.enter(1); t.progress.openingVictory=true;
    t.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].discovered=true; // C2: the objective names the Fowl only once discovered
    for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional" && def.id!=BossId::LanternFowl) { auto& r=t.bossProgress.bosses[static_cast<std::size_t>(def.id)]; r.defeated=true; r.encountered=true; r.bestPhase=1; }
    require(t.explorationGoal().find("The Lantern Fowl")!=std::string::npos && t.explorationGoal().find("Seals 13/14")!=std::string::npos,"thirteen seals leave the Lantern Fowl as the objective");
    require(t.objectiveArea()==AreaId::PortlandStreet,"the last seal's area is Portland Street");
    require(t.explorationGoal().find("Take the west gate")!=std::string::npos,"the last seal points west from the Market to Portland Street");
    // All fourteen seals: the final Golden rematch at the Market.
-   Session r; r.world.enter(1); r.progress.openingVictory=true; r.world.area=AreaId::WorcesterCommon; r.world.refresh(1);
+   HEAP_SESSION(r); r.world.enter(1); r.progress.openingVictory=true; r.world.area=AreaId::WorcesterCommon; r.world.refresh(1);
    for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") { auto& rec=r.bossProgress.bosses[static_cast<std::size_t>(def.id)]; rec.defeated=true; rec.encountered=true; rec.bestPhase=1; }
    require(r.explorationGoal().find("All fourteen seals are collected. Return to the Worcester Public Market for the final Golden Chicken rematch.")!=std::string::npos,"fourteen seals open the final rematch objective");
    require(r.explorationGoal().find("Take the east gate")!=std::string::npos,"the rematch points east from the Common through Portland Street");
@@ -802,21 +817,21 @@ int main() {
    require(r.explorationGoal().find("The crownless bowl is claimed.")!=std::string::npos,"a fallen Susano closes the campaign with a completion line, not a next step");
    require(r.objectiveArea()==AreaId::Count && r.mapDestinationEffective()==AreaId::Count,"a complete campaign plots no default destination");
    // A manual destination always wins; clearing it restores the default.
-   Session m; m.world.enter(1); m.progress.openingVictory=true;
+   HEAP_SESSION(m); m.world.enter(1); m.progress.openingVictory=true;
    require(m.mapDestinationEffective()==AreaId::Canal,"the default destination is the objective area");
    m.map.destination=AreaId::KelleySquare;
    require(m.mapDestinationEffective()==AreaId::KelleySquare,"a manual destination overrides the objective default");
    m.map.destination=AreaId::Count;
    require(m.mapDestinationEffective()==AreaId::Canal,"clearing the manual destination restores the objective default");
    // Not exploring: the guide is the Triangle line and carries no objective.
-   Session u; u.progress.openingVictory=true;
+   HEAP_SESSION(u); u.progress.openingVictory=true;
    u.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
    require(u.explorationGuideText(1).find("Next:")==std::string::npos,"outside exploration the guide carries no objective line");
    require(u.explorationGoal().find("The Kettle Warden")!=std::string::npos,"the objective itself still exists outside exploration (the pause menu shows it)");
    // Save/reload: the objective is pure over durable records, so the
    // reloaded state derives the identical line and area. Seven seals,
    // Domain locked, standing on the Common.
-   Session c; c.world.enter(1); c.progress.openingVictory=true; c.progress.victories=1; c.world.area=AreaId::WorcesterCommon; c.world.refresh(1);
+   HEAP_SESSION(c); c.world.enter(1); c.progress.openingVictory=true; c.progress.victories=1; c.world.area=AreaId::WorcesterCommon; c.world.refresh(1);
    const BossId seven[7]={BossId::KettleWarden,BossId::CensusHen,BossId::Glassbeak,BossId::RailConductor,BossId::BrineMatriarch,BossId::ChalkComb,BossId::LatticeBantam};
    for(const auto id:seven) { auto& r=c.bossProgress.bosses[static_cast<std::size_t>(id)]; r.defeated=true; r.encountered=true; r.bestPhase=1; }
    c.bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].discovered=true; // C2
@@ -826,18 +841,18 @@ int main() {
    BossProgress lb{}; DomainState ld{}; CampaignProgress lp{};
    require(loadBossProgress(savedBosses,lb) && loadDomainState(savedDomain,ld) && loadProgress(savedProgress,lp),"the mid-campaign records round-trip");
    require(saveBossProgress(lb)==savedBosses && saveDomainState(ld)==savedDomain && saveProgress(lp)==savedProgress,"the round-trip is exact");
-   Session c2; c2.bossProgress=lb; c2.domain=ld; c2.progress=lp; c2.world.area=AreaId::WorcesterCommon; c2.world.exploring=true;
+   HEAP_SESSION(c2); c2.bossProgress=lb; c2.domain=ld; c2.progress=lp; c2.world.area=AreaId::WorcesterCommon; c2.world.exploring=true;
    require(c2.explorationGoal()==cgoal,"the reloaded session derives the identical objective line");
    require(c2.objectiveArea()==carea,"the reloaded session plots the identical objective area");
    // The map's route text follows the existing visited-only rule: the
    // route shows for a visited objective area and stays hidden for an
    // unvisited one (the map never leaks an unvisited area), while the
    // guide's objective line names the destination either way.
-   Session q; q.world.enter(1); q.progress.openingVictory=true;
+   HEAP_SESSION(q); q.world.enter(1); q.progress.openingVictory=true;
    q.world.visited|=(1u<<static_cast<unsigned>(AreaId::Canal));
    const auto routed=mapText(q.world,q.bossProgress,q.mapDestinationEffective());
    require(routed.find("Route to Canal Ramen District")!=std::string::npos,"the map routes to a visited objective area");
-   Session q2; q2.world.enter(1); q2.progress.openingVictory=true;
+   HEAP_SESSION(q2); q2.world.enter(1); q2.progress.openingVictory=true;
    const auto unrouted=mapText(q2.world,q2.bossProgress,q2.mapDestinationEffective());
    require(unrouted.find("Route to")==std::string::npos,"the map shows no route to an unvisited objective area");
    require(q2.explorationGoal().find("Canal District")!=std::string::npos,"the guide still names the unvisited objective destination");

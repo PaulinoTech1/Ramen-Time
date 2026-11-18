@@ -117,4 +117,27 @@ final class FightHudPolicy {
  /** Compact party rows: in combat at every count, elsewhere only
   * when more than four rows crowd the panel. */
  static boolean compactRows(boolean combat,int partyCount) { return combat || partyCount>4; }
+ /** The Boss Suite fight timer (Batch S1): arena ticks at 60 Hz to
+  * M:SS.cc, truncated, never rounded up. The same format as the
+  * native formatSuiteTime (gameplay/boss_suite.h), which formats
+  * the latched result time; the two share a core pin set (0, 30,
+  * 59, 60, 90, 3599, 3600, 3661, 60000), with language-specific
+  * edges: Java alone pins 599999 and the negative clamp, native
+  * alone pins 1000000. Negative inputs clamp to zero. The live
+  * suffix rides the fight-branch first line after the HP number;
+  * the timer hides with the text panel (fork default F2). */
+ static String suiteTime(int ticks) {
+  if(ticks<0) ticks=0;
+  int totalSeconds=ticks/60;
+  int minutes=totalSeconds/60;
+  int seconds=totalSeconds%60;
+  int centiseconds=(ticks%60)*100/60;
+  StringBuilder out=new StringBuilder();
+  out.append(minutes).append(':');
+  if(seconds<10) out.append('0');
+  out.append(seconds).append('.');
+  if(centiseconds<10) out.append('0');
+  out.append(centiseconds);
+  return out.toString();
+ }
 }

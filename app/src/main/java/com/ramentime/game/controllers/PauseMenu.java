@@ -7,6 +7,25 @@ final class PauseMenu {
  // cat/canal/counter discovery flags, so the restart entry rides bit 11,
  // set by GameActivity only while a restartable fight is paused (Batch B).
  static final int RESTART_BIT=1<<11;
+ // Back to Boss Select (Batch S1): the suite pause menu's
+ // abandon-fight entry. Like Restart, it has no bit in
+ // knownPauseFeatures: bit 9 is the canal discovery flag, so the
+ // entry rides bit 12, set by GameActivity only while a suite
+ // fight is paused. visible() special-cases it before the generic
+ // (1<<action) check, so the canal flag never surfaces it.
+ static final int BACK_TO_SELECT=9;
+ static final int BACK_TO_SELECT_BIT=1<<12;
+ // The Boss Suite pause mask (Batch S1, fork default F1): Resume,
+ // Controller Options, and Return to Main Menu always; Restart
+ // fight and Back to Boss Select only while a fight is live.
+ // Settings (and the QA Lab row behind it), Character, Bowl
+ // Builder, Journal, and Map stay hidden in suite mode. The mask
+ // is computed in Java from the cached fight flag, never native.
+ static int suiteMask(boolean fightActive) {
+  int mask=(1<<0)|(1<<6)|(1<<7);
+  if(fightActive) mask|=RESTART_BIT|BACK_TO_SELECT_BIT;
+  return mask;
+ }
  // Restart visibility (Batch S0, A7): Restart fight is offered
  // while a fight is paused, opening or regional. The predicate is
  // the modal guards only: a regional fight satisfies the same
@@ -17,9 +36,10 @@ final class PauseMenu {
  static boolean restartable(boolean inOpening,boolean inCounter,boolean inSoy,boolean inBuilder,boolean inChallenge,boolean inCooking,boolean inWorld,boolean inFortune) {
   return !inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune;
  }
- static final String[] ENTRIES={"Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu","Restart fight"};
+ static final String[] ENTRIES={"Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu","Restart fight","Back to Boss Select"};
  static boolean visible(int mask,int action) {
   if(action==RESTART) return (mask&RESTART_BIT)!=0;
+  if(action==BACK_TO_SELECT) return (mask&BACK_TO_SELECT_BIT)!=0;
   return action>=0 && action<ENTRIES.length && (mask&(1<<action))!=0;
  }
  static int normalize(int action,int mask) { return visible(mask,action)?action:0; }

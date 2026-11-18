@@ -108,6 +108,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private final boolean[] interacting=new boolean[12];
  private final boolean[] chargeButton=new boolean[12], chargeHeld=new boolean[12], triggerArmed={true,true,true,true,true,true,true,true,true,true,true,true};
  private volatile boolean restartPractice;
+ private volatile boolean abandonSuiteFightRequested; // Batch S1: Back to Boss Select, consumed on the GL thread in onDrawFrame.
  private boolean touchPlayer;
  private float touchX,touchZ;
  private final boolean[] guardHeld=new boolean[12]; // Guard (L1) is a held input; publish() copies it into pending slot 10 per player
@@ -118,7 +119,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int controllersSelection=0; // Controller Options panel row (D7): one per reclaimable reserved-disconnected slot, plus the final Open-controller-lobby row
  private int uiScale=1, renderQuality=1; // Display settings (0 Small/Performance, 1 Normal/Balanced, 2 Large/Automatic); persisted in the "display" prefs
  private volatile boolean focused=true,paused=false;
- private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-8; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers, 5 QA Lab
+ private int pauseSelection=0,pausePanel=0; // pause menu: selection 0-9; panel 0 none, 1 character, 2 quests, 3 settings, 4 controllers, 5 QA Lab
  private boolean lastHudPaused=false; private int lastHudPausePanel=0; // pause-menu scroll state: entering pause or switching panels resets the scroll to the top (PauseScrollPolicy).
  private boolean restartArmed=false; // Restart fight needs a second Confirm while armed (Batch B/A2)
  private final MenuNavigation menuNavigation=new MenuNavigation();
@@ -351,11 +352,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean restUntilMorning();
  private native void restartFight(int players);
  private native void restartRegionalFight(int players); // Batch S0, A7: additive; restartFight keeps its signature.
- private native void enterBossSuite(); // Batch S0 stub: sets the native stub flag; the session reset is newCampaign/exitBossSuite.
+ private native void restartSuiteFight(int players); // Batch S1: additive; restarts the live suite fight through the guard-free helper.
+ private native void abandonSuiteFight(); // Batch S1: additive; abandons the live suite fight back to the select screen.
+ private native void enterBossSuite(); // Batch S1: idempotent suite entry (priming + preset install); the session reset is newCampaign/exitBossSuite.
  private native void clearBossSuiteStub(); // Batch S0 fix round (G1): campaign-entry clear of the native stub flag only; never resets the session, so the restore overlay and lobby bindings survive.
  private native void exitBossSuite(); // Batch S0 exit hygiene: resets the native session to defaults.
  private native boolean bossSuiteExitRequested(); // Batch S0 stub: the host Back edge asked to leave the suite.
- private native String bossSuiteText(); // Batch S0 stub: the boss list, built native-side from kBossDefs.
+ private native String bossSuiteText(); // Batch S1: the select list or results card, built native-side from kBossDefs.
  private native String openingText();
  private native String cinematicText();
  private native String placeText();
@@ -792,7 +795,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    for(int p=0;p<12;p++) {
     if(controllers.assignments.identities[p]!=null) presence|=1<<p;
     int id=controllers.assignments.devices[p]; Map<Integer,Float> axes=controllers.axes.getOrDefault(id,Collections.emptyMap());
-    pending[p*STRIDE]=axes.getOrDefault(MotionEvent.AXIS_X,0f); pending[p*STRIDE+1]=menuActive()?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,0f),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,0f);
+    pending[p*STRIDE]=axes.getOrDefault(MotionEvent.AXIS_X,0f); pending[p*STRIDE+1]=(menuActive() || (bossSuite && !fightActiveCached))?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,0f),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,0f);
     pending[p*STRIDE+2]=axes.getOrDefault(MotionEvent.AXIS_Z,0f); pending[p*STRIDE+3]=axes.getOrDefault(MotionEvent.AXIS_RZ,0f);
     pending[p*STRIDE+5]=id>=0?1:0;
     pending[p*STRIDE+9]=interacting[p]?1:0;
@@ -843,8 +846,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   surface.requestRender();
  }
  private void togglePause() { paused=!paused; restartArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
- private int visiblePauseFeatures() { return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); }
- private boolean restartable() { return PauseMenu.restartable(inOpening,inCounter,inSoy,inBuilder,inChallenge,inCooking,inWorld,inFortune); } // Batch S0, A7: Restart fight is offered while any fight is paused, opening or regional; the predicate lives in PauseMenu so the Java checks pin it.
+ private int visiblePauseFeatures() { if(bossSuite) return PauseMenu.suiteMask(fightActiveCached); return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); } // Batch S1: the suite mask is computed in Java from the cached fight flag (fork default F1); Settings and the QA Lab row stay hidden in suite mode.
+ private boolean restartable() { return !(bossSuite && !fightActiveCached) && PauseMenu.restartable(inOpening,inCounter,inSoy,inBuilder,inChallenge,inCooking,inWorld,inFortune); } // Batch S0, A7: Restart fight is offered while any fight is paused, opening or regional; the predicate lives in PauseMenu so the Java checks pin it. Batch S1: never offered on the suite select/results screens (no fight is live there).
  private void refreshPauseHud() { hudDirty=true; if(surface!=null) surface.requestRender(); }
  // Voice milestone (C4) Batch 3: the pause menu speaks through the same single voice as the native surfaces. showHud is the choke point: every pause state change funnels through it, and the speakable is derived from the composed menu text, so speech and display cannot drift. The last-spoken dedup mirrors the native VoiceQueue (identical text is a no-op); the mute and the voice toggle gate here exactly as in the native poll.
  private void speakPauseMenu(String menu) {
@@ -887,8 +890,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    case 4: if(mapToggle(0)) { mapDest=-1; togglePause(); } break;
    case 5: pausePanel=3; settingsSelection=0; hudDirty=true; break;
    case 6: pausePanel=4; controllersSelection=0; hudDirty=true; break; // D7: Controller Options is now an in-game panel (reclaim + lobby row); the lobby stays one row away.
-   case 7: finish(); break;
-   case 8: if(restartArmed) { restartArmed=false; restartPractice(); } else restartArmed=true; break;
+   case 7: finish(); break; // in suite mode finish() runs the exitBossSuite hygiene: Return to Main Menu is Exit Suite there (S1).
+   case 8: if(restartArmed) { restartArmed=false; restartPractice(); } else restartArmed=true; break; // Ruling F8: the two-press arm applies in suite mode as well as campaign mode.
+   case 9: if(bossSuite) { abandonSuiteFightRequested=true; togglePause(); } break; // S1: Back to Boss Select abandons the live suite fight; the frame loop consumes the flag on the GL thread.
   }
   refreshPauseHud();
  }
@@ -1199,7 +1203,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   if(p>=0) {
    boolean down=e.getAction()==KeyEvent.ACTION_DOWN;
-   if((menuActive() || !down) && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN)) {
+   if((menuActive() || (bossSuite && !fightActiveCached) || !down) && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN)) {
     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP) menuUpHeld[p]=down; else menuDownHeld[p]=down;
     publish(); return true;
    }
@@ -1269,7 +1273,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void videoAssertArmed() {
   if(surface==null) return;
-  final boolean armed=videoArmedComputed;
+  final boolean armed=videoArmedComputed && !bossSuite; // Batch S1: suite fights never arm videos; beats run, L2-skippable.
   try { surface.queueEvent(()->setVideoArmed(armed)); } catch(RuntimeException ignored) { android.util.Log.w("RamenVideo","setVideoArmed could not be queued; beats will play instead"); }
  }
  private void videoPoll() {
@@ -1360,7 +1364,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   setReducedMotion(controllers.reducedMotion); // cinematic camera reduced motion (M5)
   setRenderQuality(renderQuality); applyUiScale(); // display settings (D8/D11)
   setUpscaleMode(upscaleMode); // Upscaler milestone 1: re-apply the mode after context recreation; the native mode also survives initialize().
-  setVideoArmed(videoArmedComputed); // Video cutscene: re-apply arming after context recreation (GL thread, direct call like the flags above).
+  setVideoArmed(videoArmedComputed && !bossSuite); // Video cutscene: re-apply arming after context recreation (GL thread, direct call like the flags above). Batch S1: suite fights never arm videos.
   uploadLogo(); // Kuru Kuru logo: re-upload after context recreation; initialize() reset the GL texture and the cached bytes make this cheap.
   if(resetRequested) {
    prepareFortuneRestore(); // data restoration only, rearmed unconditionally below before rendering
@@ -1577,7 +1581,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   });}
   long now=System.nanoTime(); long interval=last==0?0:now-last; if(last!=0 && focused && !paused && !graphicsProbe) accumulator+=Math.min(.1,(now-last)/1e9); last=now;
   int steps=focused && !paused && !graphicsProbe?Math.min(6,(int)(accumulator*60)):0; accumulator-=steps/60.0;
-  if(restartPractice) { int players; synchronized(inputLock) { players=presence; } if(regionalActive()) restartRegionalFight(players); else restartFight(players); restartPractice=false; } // Batch S0, A7: the pause menu cannot tell which fight is paused at arm time, so the dispatch reads the live fight kind at consumption time; pause stops stepping, so the kind cannot change between arming and consumption.
+  if(restartPractice) { int players; synchronized(inputLock) { players=presence; } if(bossSuite) restartSuiteFight(players); else if(regionalActive()) restartRegionalFight(players); else restartFight(players); restartPractice=false; } // Batch S0, A7: the pause menu cannot tell which fight is paused at arm time, so the dispatch reads the live fight kind at consumption time; pause stops stepping, so the kind cannot change between arming and consumption. Batch S1: suite fights restart through the guard-free helper, which restarts rematch/Susano fights the campaign restart refuses.
+  if(abandonSuiteFightRequested) { abandonSuiteFight(); abandonSuiteFightRequested=false; hudDirty=true; } // Batch S1: Back to Boss Select abandons the live suite fight; no defeat, no best time.
   if(exploreRequested) { int players; synchronized(inputLock) { players=presence; } exploreRefused=!beginExploration(players); exploreRequested=false; hudDirty=true; }
   if(openSoyRequested) { openSoy(); openSoyRequested=false; hudDirty=true; }
   if(openBowlBuilderRequested) { openBowlBuilder(); openBowlBuilderRequested=false; hudDirty=true; }
@@ -1620,7 +1625,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   long submissionStart=System.nanoTime();try {frame(controls,mask,collectMask,steps,snapshot);} catch(RuntimeException failure) {rendererFailed(failure.toString());return;} long submission=System.nanoTime()-submissionStart;
   videoPoll(); // Video cutscene: poll the pending request AFTER frame(), on the GL thread; edges drive the player on the main thread.
-  if(bossSuite && !suiteExitPosted && bossSuiteExitRequested()) { suiteExitPosted=true; runOnUiThread(()->finish()); } // Boss Suite stub (S0): the host Back edge leaves the suite; finish() runs the exit hygiene before the activity ends.
+  if(bossSuite && !suiteExitPosted && bossSuiteExitRequested()) { suiteExitPosted=true; runOnUiThread(()->finish()); } // Boss Suite (S1): the host Back edge on the select screen leaves the suite; finish() runs the exit hygiene before the activity ends.
   final long afterNative=submissionStart+submission;
  // Join-gate fight signal (Phase E): cached once per frame; the
  // true-to-false edge drains boss-deferred joins on the UI thread.
@@ -1684,8 +1689,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    final boolean voiceSeqChanged=voiceSeq>=0 && voiceSeq!=lastVoiceSequence,voiceStopChanged=voiceStop>=0 && voiceStop!=lastVoiceStop;
    if(voiceSeqChanged || voiceStopChanged) { lastVoiceSequence=voiceSeq; lastVoiceStop=voiceStop; runOnUiThread(()->{ if(voice==null) return; voice.setMuted(music!=null && music.muted()); if(voiceStopChanged) voice.stop(); if(voiceSeqChanged && !voiceText.isEmpty()) voice.speak(VoicePolicy.clean(HudText.readable(voiceText,action->buttonLabel(controllers.keyCodeFor(-1,action))))); }); }
   }
-  if(bossSuite) { // Boss Suite stub (S0): the stub list owns the HUD; the pause overlay still wins when paused, inside showHud.
-   if(hudDirty || ++frames%10==0) { hudDirty=false; final String label=bossSuiteText().replace("Press Dodge","Press "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))); runOnUiThread(()->showHud(label)); }
+  if(bossSuite && !fightActiveCached) { // Boss Suite (S1): the select/results text owns the HUD while no fight is live; suite fights fall through to the fight branch below. The pause overlay still wins when paused, inside showHud.
+   if(hudDirty || ++frames%10==0) { hudDirty=false; final String label=bossSuiteText(); runOnUiThread(()->showHud(label)); }
   }
   else if(inChallenge) {
    if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | PERFECT PRESSURE\n"+pressureChallengeText(); runOnUiThread(()->showHud(label)); }
@@ -1742,7 +1747,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(!inFortune && !inWorld && !inOpening && !inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
    boolean regional=regionalActive();
-   StringBuilder text=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to resume":(regional?regionalBossName()+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+"\n");
+   StringBuilder text=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to resume":(regional?regionalBossName()+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+(bossSuite && !paused && fightActiveCached?" | "+FightHudPolicy.suiteTime((int)snapshot[121]):"")+"\n");
    if(snapshot[125]==1 || snapshot[125]==2) {
     String result=progressText(mask); int firstLine=result.indexOf('\n');
     text.setLength(0);

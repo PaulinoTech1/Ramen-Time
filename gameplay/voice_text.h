@@ -534,7 +534,7 @@ inline std::string voiceCounterDialogue(const Session& s,unsigned presence) {
 }
 inline std::string speakableText(const Session& s,unsigned presence) {
  presence&=4095u;
- if(s.bossSuiteStub) return ""; // Boss Suite stub (S0): the list is not spoken; without this the fresh session's opening dialogue would speak over it.
+ if(s.suite.active) return ""; // Boss Suite (S1): suite TTS is silent everywhere (fork default F3); without this the fresh session's opening dialogue would speak over the select screen.
  if(s.challenge.open || s.cooking.open || s.builder.open || s.progress.shopOpen) return "";
  if(s.fortuneBlocking()) {
   const int page=std::clamp(s.fortune.page,0,2);
@@ -556,6 +556,7 @@ inline std::string speakableText(const Session& s,unsigned presence) {
 }
 inline std::string speakableTextAllSurfaces(const Session& s,unsigned presence) { // pre-2026-11-16 behaviour, kept for the correspondence tests
  presence&=4095u;
+ if(s.suite.active) return ""; // S1: gated on the suite flag like speakableText (the S0 owed item); correspondence tests use non-suite sessions, so they are unaffected.
  if(s.challenge.open) return voiceChallengeText(s.challenge);
  if(s.cooking.open) return voiceCookingText(s.cooking,presence);
  if(s.builder.open) return voiceBuilderText(s,presence);
