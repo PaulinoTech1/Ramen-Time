@@ -45,11 +45,11 @@ inline constexpr std::array<FoodItem,kMissMenuCount> kMissMenu{{
  {"Showroom Special","the premium bowl, showroom diner style",5,42},
  {"Blue Pillar","lighter bowl, named for the blue pillar",3,25},
 }};
-// Cursor actions per player: 0..4 order item, 5..9 eat item, 10 fight again, 11 leave, 12 cook a bowl, 13 talk to Mabel (Phase 3), 14 festival (Phase 9).
-inline constexpr int kCounterActions=2*kFoodCount+6;
-inline constexpr int kActionFightAgain=2*kFoodCount,kActionLeave=2*kFoodCount+1,kActionCook=2*kFoodCount+2,kActionTalk=2*kFoodCount+3,kActionFestival=2*kFoodCount+4,kActionAntidote=2*kFoodCount+5;
+// Cursor actions per player: 0..4 order item, 5..9 eat item, 10 fight again, 11 leave, 12 cook a bowl, 13 talk to Mabel (Phase 3), 14 festival (Phase 9), 15 antidote, 16 rest until morning.
+inline constexpr int kCounterActions=2*kFoodCount+7;
+inline constexpr int kActionFightAgain=2*kFoodCount,kActionLeave=2*kFoodCount+1,kActionCook=2*kFoodCount+2,kActionTalk=2*kFoodCount+3,kActionFestival=2*kFoodCount+4,kActionAntidote=2*kFoodCount+5,kActionRest=2*kFoodCount+6;
 enum class MealResult { None, Ordered, NoTickets, TrayFull, Ate, TooFull, NothingToEat, BadItem };
-enum class CounterAction { None, Leave, FightAgain, Cook, Talk, Festival };
+enum class CounterAction { None, Leave, FightAgain, Cook, Talk, Festival, Rest };
 enum class HungerTier { Starving, Peckish, Satisfied, Full };
 struct FightStart { int health; int eggs; };
 
@@ -140,6 +140,7 @@ struct Restaurant {
    if(d.tickets<2) return d.last=MealResult::NoTickets;
    d.tickets-=2;++d.antidotes;return d.last=MealResult::Ordered;
   }
+  if(action==kActionRest) { out=CounterAction::Rest; return MealResult::None; }
   const int item=action%kFoodCount; d.lastItem=item;
   d.last=action<kFoodCount?order(d,item):eat(d,item); return d.last;
  }
@@ -183,6 +184,7 @@ inline std::string actionLabel(const Diner& d,int action) {
  if(action==kActionCook) return "Cook a bowl at the counter (the cook shows you how)";
  if(action==kActionTalk) return "Talk to Mabel, the morning regular (she wants the old way)";
  if(action==kActionFestival) return "Super Bowl Ramen Festival (competition, tasting, and a chicken)";
+ if(action==kActionRest) return "Rest until morning (a new day begins at 08:00)";
  const auto& f=kMenu[static_cast<std::size_t>(action%kFoodCount)];
  if(action<kFoodCount) return std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")";
  return std::string("Eat ")+f.name+" (have "+std::to_string(d.tray[static_cast<std::size_t>(action%kFoodCount)])+")";

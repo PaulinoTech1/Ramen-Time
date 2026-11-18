@@ -42,6 +42,16 @@ struct Narrative {
  bool ready{},active{}; // ready: this visit's scene has not been acknowledged yet
  int selection{},lineTicks{}; std::array<bool,12> confirmHeld{},navHeld{},talkHeld{};
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); talkHeld.fill(true); }
+ // Seed only the Collect guard from the live input level at counter
+ // entry: a press that begins after entry is fresh, while a level held
+ // at entry stays guarded until release. A slot that cannot talk yet
+ // (absent, disconnected, or Cancel-held) seeds guarded too, so a
+ // join, a reconnect, or a Cancel release on the first counter tick
+ // after entry, while holding Collect, opens nothing without a fresh
+ // press. Later state changes follow the live edge latch in step(),
+ // which rewrites the guard every tick. Confirm and nav keep the
+ // requireRelease default; talk() re-arms all three when a scene opens.
+ void seedTalkRelease(const std::array<Input,12>& in,unsigned presence) { for(unsigned i=0;i<12;i++) talkHeld[i] = !((presence & (1u<<i)) != 0 && in[i].connected && !in[i].cancel) || in[i].collect; }
  bool complete() const { return stage==kCustomerScenes; }
  bool catPresent() const { return stage>0; }
  bool emit(StoryEvent event) {

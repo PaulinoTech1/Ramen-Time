@@ -1986,12 +1986,16 @@ struct Session {
  }
  // The phase-cinematic outcome, applied exactly once when the QTE finishes.
  // Success exempts that player from the transition ring (the ring-dodge
- // mask on the Golden Chicken); a successful rescue mitigates the target's
- // failure the same way. Anyone else takes the ring damage normally: the
- // ring is a party-wide hazard and the QTE only gives the prompted players
- // a way to avoid it (everyone is prompted for the Phoenix; only the
- // ricochet target is prompted for the Poltriumph). A disconnected player
- // takes no damage, as always. Called once; the cinematic is consumed here.
+ // mask on the Golden Chicken): every present player is prompted, for
+ // the Phoenix group prompts and for the Poltriumph group mash alike,
+ // and a player with no fair failure dodges the ring. Anyone else
+ // takes the ring damage normally: the ring is a party-wide hazard
+ // and the QTE only gives the prompted players a way to avoid it.
+ // The targeted branch below (ricochet target plus rescue
+ // mitigation) is retained for the def's prompts only; the Session
+ // starts the mash and names no target or rescuer, so it never runs
+ // in production. A disconnected player takes no damage, as always.
+ // Called once; the cinematic is consumed here.
  void applyPhaseCinematicOutcome(unsigned presence) {
   if(cinematicDef==nullptr) return;
   const std::string id(cinematicDef->id);
@@ -2699,6 +2703,7 @@ struct Session {
   } else if(diner.cursor==kActionFightAgain) selected+="Challenge the Golden Chicken";
   else if(diner.cursor==kActionLeave) selected+="Leave counter";
   else if(diner.cursor==kActionCook) selected+="Cook a bowl";
+  else if(diner.cursor==kActionRest) selected+="Rest until morning";
   else selected+="Talk to Mabel";
   selected+="\n";
   if(diner.fullness>=kTooFullToEat) return selected+"You're full. Fight option selects the chicken challenge.";
@@ -2827,8 +2832,8 @@ struct Session {
   const bool inBossEncounter=regional.has_value() || !encounterEnded();
   return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
  }
- bool openCounter() { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; // A28: leaving the post-fight screen disarms the retry
-  if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
+ bool openCounter(const std::array<Input,12>* in=nullptr,unsigned presence=0) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; // A28: leaving the post-fight screen disarms the retry
+  if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
   // Tasting: each counter visit, every player tastes one new ingredient
   // (in catalog order) they do not own yet. After eight visits the tasting
   // set is complete; the counter is where tasting happens.
@@ -2857,15 +2862,17 @@ struct Session {
  // nor a counter visit, so it grants no tasting, no Solo Bowl day,
  // no seals, and no XP. Availability mirrors beginExploration's
  // modal list: exploring, outside the Market, no fight, no modal,
- // not in an interior (Technocopia, Miss Ramen, Betty's). On any
- // refusal nothing changes. On success the party arrives at the
+ // not in an interior (Technocopia, Betty's), not in the Miss Ramen
+ // ordering menu. An active Miss Ramen tour beat ends on retreat.
+ // On any refusal nothing changes. On success the party arrives at the
  // Market spawn in exploration, and the Collect release guard is
  // set so a held Collect does not open the counter on arrival.
  // No save-format change: the arrival is ordinary RTWORLD state.
  bool retreatToMarket(unsigned presence) {
-  if(!world.exploring || world.area==AreaId::Market || world.inTechnocopia() || missInterior.active || missInterior.ordering || bettysInterior.active) return false;
+  if(!world.exploring || world.area==AreaId::Market || world.inTechnocopia() || missInterior.ordering || bettysInterior.active) return false;
   if(meal.counterOpen || progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || regional.has_value() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active()) return false;
   if(!world.retreatToMarket(presence)) return false;
+  missInterior.endBeat(); // the retreat interrupts the tour beat
   retreatNeedsCollectRelease=true;
   ambientText="The party returns to the Worcester Public Market.";
   ambientTextTicks=240;
@@ -3340,7 +3347,10 @@ struct Session {
     if(wasWinter || winter.modalActive()) { world.requireRelease(); return; }
    }
    if(world.area==AreaId::Market && world.visits[0]!=storyQuests.lastMarketVisit) { storyQuests.lastMarketVisit=world.visits[0]; storySync(quests,world.visits[0],StoryTrigger::Market); }
-   if(storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
+   // A2: the Market branch step runs only in the Market, mirroring the
+   // sync line above. Outside the Market a pending branch must not
+   // consume the frame; the display surface arrives in batch P3.
+   if(world.area==AreaId::Market && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
    // Phase 9: the shop at 2:13 AM asked for a bowl for the chef. Open
    // the cooking modal flagged as the late-night entry (never a Mabel
    // serve); the bowl is recorded as cooked on completion. The Market is
@@ -4066,7 +4076,7 @@ struct Session {
    bool counter=false,retreat=false;
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel && in[i].collect) { if(world.area==AreaId::Market) counter=true; else retreat=true; }
    bool consumed=false;
-   if(counter && !retreatNeedsCollectRelease) { openCounter(); consumed=true; }
+   if(counter && !retreatNeedsCollectRelease) { openCounter(&in,presence); consumed=true; }
    else if(retreat) consumed=retreatToMarket(presence);
    if(!consumed) {
     // Day 3 G5: street-gate travel is the only area change world.step()
@@ -4114,6 +4124,7 @@ struct Session {
    if(action==CounterAction::FightAgain) startHungryFight(presence);
    if(action==CounterAction::Talk) customer.openTalk();
    if(action==CounterAction::Festival) { festival.begin(FestivalStage::Hub); meal.requireRelease(); }
+   if(action==CounterAction::Rest) restUntilMorning();
    if(action==CounterAction::Cook) {
     // Phase 3: the cooking modal shows the active order and offers to
     // serve the finished bowl. The hint is fixed at open: the Talk
@@ -4124,7 +4135,7 @@ struct Session {
    }
    return;
   }
-  if(encounterEnded()) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].collect && !in[i].cancel) { openCounter(); return; }
+  if(encounterEnded()) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected && in[i].collect && !in[i].cancel) { openCounter(&in,presence); return; }
   // Feel Alive A28: the post-fight retry is a two-press confirm step
   // (the A2 pause-menu restart pattern), not a first-edge restart.
   // Any player's stray Confirm used to restart the fight for the

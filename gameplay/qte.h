@@ -35,7 +35,10 @@
 // caller applies the non-lethal outcome); it does not erase it:
 // anyFailure stays true and succeeded() stays false. The rescue prompt
 // is an ordinary prompt (fresh-press, disconnect, and pause rules apply).
-// Reachable only with stopOnMiss=false; no Session caller starts a rescue-bearing def that way today.
+// Reachable only with stopOnMiss=false and a named rescuer. No
+// production Session sequence presents a rescue prompt: the phase QTEs
+// name no rescuer, and the poltriumph path runs the mash prompts, not
+// the rescue-bearing def prompts.
 // Mash prompts (the BlackHole void escape): the player must press Dodge
 // mashThreshold times before the deadline. Only fresh dodge edges count
 // (a held button counts zero, as with every prompt); wrong presses are
@@ -76,7 +79,7 @@ struct QtePrompt {
  int targetPlayer{-1}; // 0-11: one player; -1: every present player (group)
  int windowTicks{60}; // deadline once the prompt is visible
  int holdTicks{0}; // HoldRelease: ticks the hold must be maintained before release
- bool runtimeTarget{}; // the caller sets targetPlayer at trigger time (e.g. Poltriumph's ricochet target)
+ bool runtimeTarget{}; // the caller sets targetPlayer at trigger time (e.g. the close QTE's nearest player). Poltriumph names no target: its ending QTE is the group mash.
  bool rescueOnly{}; // M4: this prompt only runs as a rescue after the previous targeted prompt failed (see QteSequence)
  int mashThreshold{0}; // Mash: fresh dodge presses required before the deadline (must be >=1; ignored by other actions)
 };

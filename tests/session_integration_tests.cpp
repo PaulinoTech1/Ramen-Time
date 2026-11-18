@@ -1528,7 +1528,7 @@ int main() {
    HEAP_SESSION(c); exploreIn(c,AreaId::TechnocopiaResearch,1);
    require(!c.retreatToMarket(1),"the retreat refuses the research floor");
    HEAP_SESSION(d); exploreIn(d,AreaId::SouthbridgeStreet,1); d.missInterior.active=true;
-   require(!d.retreatToMarket(1),"the retreat refuses the Miss Ramen interior");
+   require(d.retreatToMarket(1) && !d.missInterior.active && d.world.area==AreaId::Market,"the retreat interrupts the Miss Ramen tour beat");
    HEAP_SESSION(e); exploreIn(e,AreaId::SouthbridgeStreet,1); e.missInterior.ordering=true;
    require(!e.retreatToMarket(1),"the retreat refuses the Miss Ramen ordering menu");
    HEAP_SESSION(f); exploreIn(f,AreaId::SouthbridgeStreet,1); f.bettysInterior.active=true;

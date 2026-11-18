@@ -96,15 +96,14 @@ inline constexpr std::array<CinematicDef,27> kCinematicDefs{{
  {"phoenix_awakening","golden_chicken","phase_1_to_2","phoenix_reveal",
   {{QteAction::Dodge,-1,94,0,false},{QteAction::Confirm,-1,74,0,false}},2,
   "phoenix_escape","phoenix_strike","begin_phoenix_combat",true},
- // SOMETHING HAS GONE VERY WRONG (Section 8): phase 2 -> 3. Poltriumph
- // ricochets toward one player; that player dodges. The target is
- // chosen at runtime (the ricochet target), so the prompt carries
- // runtimeTarget and the caller sets targetPlayer before begin().
- // Failure can defeat an unprotected character at higher difficulty.
- // M4 rescue: if the target fails, a second present player (named by the
- // caller via setRescuePlayer) gets a 59-tick Confirm prompt to interrupt
- // the boss; a successful rescue mitigates the failure to non-lethal.
- // Reachable only with stopOnMiss=false; Session starts poltriumph with stopOnMiss=true, so the rescue is unreachable in production.
+ // SOMETHING HAS GONE VERY WRONG (Section 8): phase 2 -> 3. This def
+ // keeps the Dodge plus rescue-Confirm data (a runtime-targeted Dodge
+ // prompt plus a rescue-only Confirm prompt) as the QTE
+ // rescue-mechanism fixture. No production sequence starts these
+ // prompts: beginPhaseQte runs the group black-hole mash under this
+ // def pointer, names no target and no rescuer, and clears the
+ // rescue player. The mash prompts every present player; there is
+ // no ricochet target in production.
  {"poltriumph","golden_chicken","phase_2_to_3","poltriumph_rebound",
   {{QteAction::Dodge,-1,78,0,true},{QteAction::Confirm,-1,59,0,false,true}},2,
   "poltriumph_crash","poltriumph_impact","begin_poltriumph_combat",true},

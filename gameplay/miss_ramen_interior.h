@@ -82,14 +82,21 @@ struct MissRamenInterior {
   if(!active) return;
   if(--dialogueTicks<=0) { active=false; activePlayer=-1; }
  }
+ // End the active beat at once: ordering and retreat interrupt it
+ // instead of waiting out its timeout. The beat text was already shown
+ // on the press that started it, so ending the display tail skips no
+ // content; the per-visit count and sequenceComplete are untouched.
+ void endBeat() { active=false; activePlayer=-1; dialogueTicks=0; }
  // Cursor actions: 0..2 order a bowl, 3..5 eat a bowl, 6 leave.
  static int missActionCount() { return 2*kMissMenuCount+1; }
  static int missLeaveAction() { return 2*kMissMenuCount; }
  void requireOrderRelease() { orderConfirmHeld.fill(true); orderNavHeld.fill(true); orderDodgeHeld.fill(true); }
- // Enter the ordering menu. Returns false if the menu is already open, a
- // tour beat is active, or the player slot is invalid.
+ // Enter the ordering menu. Returns false if the menu is already open or
+ // the player slot is invalid. An active tour beat ends: the menu
+ // interrupts the beat instead of refusing silently until it expires.
  bool beginOrder(int player) {
-  if(ordering || active || player<0 || player>=12) return false;
+  if(ordering || player<0 || player>=12) return false;
+  endBeat();
   ordering=true; orderPlayer=player; orderCursor=0; orderTicks=0; lastOrderResult.clear();
   requireOrderRelease();
   return true;
