@@ -2,6 +2,18 @@
 #include "gameplay/checkpoint.h"
 #include <cstdlib>
 #include <iostream>
+#include <memory>
+// Stack (C9-2): Session is 36656 bytes, and main() declares 29 of
+// them, all live at once in the top scope plus the final block,
+// plus two Arenas. MSVC gives each declaration its own stack slot
+// (no cross-scope reuse), so the frame totals over 1 MB and
+// overflows the default 1 MB stack (0xC00000FD, zero output; the
+// same binary with an 8 MB stack passes all 125 checks).
+// Heap-allocate every test Session behind a reference: use sites
+// read unchanged, destruction still runs at scope end, and no
+// test semantics change. The in-game Session is a global, so
+// this was never a gameplay crash.
+#define HEAP_SESSION(name) std::unique_ptr<Session> name##__heap=std::make_unique<Session>(); Session& name=*name##__heap
 using namespace ramen;
 static int checks{};
 static void require(bool ok,const char* why){++checks;if(!ok){std::cerr<<why<<"\n";std::exit(1);}}
@@ -21,7 +33,7 @@ int main(){
  require(GoldenChicken::approachTicks(1)==18 && GoldenChicken::recoveryTicks(1)==18,"shorter approach and recovery increase pressure");
  require(a.targetHealth==600,"aggression does not inflate solo boss health");
  Arena party(true);party.setPresence(15);party.step(in);require(party.phaseMaxHealth==1950,"existing party HP scaling is unchanged");
- Session s;s.opening=MarketOpening::afterOrder();s.fortune.page=3;s.arena.setPresence(1);
+ HEAP_SESSION(s);s.opening=MarketOpening::afterOrder();s.fortune.page=3;s.arena.setPresence(1);
  s.arena.boss.phase=2;s.arena.boss.state=BossState::Approach;s.arena.ticks=0;s.closeQteCooldown=0;
  s.arena.players[0].x=s.arena.boss.x;s.arena.players[0].z=s.arena.boss.z+1.5f;
  for(unsigned seed=0;seed<100;seed++){s.arena.boss.seed=seed;if(s.startCloseQte(in,1))break;}
@@ -41,7 +53,7 @@ int main(){
   for(unsigned seed=0;seed<100;seed++){game.arena.boss.seed=seed;if(game.startCloseQte(in,1))break;}
   require(game.cinematicActive(),"a valid seed starts proximity event");
  };
- Session escaped;arm(escaped);
+ HEAP_SESSION(escaped);arm(escaped);
  for(int t=0;t<20 && escaped.cinematic.state!=QteState::AwaitingInput;t++)escaped.step(in,1);
  auto right=in;switch(escaped.cinematic.activePrompt().action){
   case QteAction::Dodge:right[0].dodge=true;break;
@@ -52,10 +64,10 @@ int main(){
  }
  escaped.step(right,1);for(int t=0;t<100 && escaped.cinematicDef;t++)escaped.step(in,1);
  require(escaped.arena.players[0].health==100 && escaped.arena.players[0].z<0,"success escapes without damage or throw");
- Session lost;arm(lost);auto disconnected=in;disconnected[0].connected=false;
+ HEAP_SESSION(lost);arm(lost);auto disconnected=in;disconnected[0].connected=false;
  for(int t=0;t<800 && lost.cinematicDef;t++)lost.step(disconnected,1);
  require(lost.cinematicDef==nullptr && lost.arena.players[0].health==100,"disconnect timeout does not punish the player");
- Session restored;arm(restored);restored.beginProgressRestore();
+ HEAP_SESSION(restored);arm(restored);restored.beginProgressRestore();
  require(!restored.cinematicActive() && restored.cinematicDef==nullptr && restored.closeQteCooldown==300,"restore discards the transient grab without applying an old penalty");
  // --- Black Hole mash QTE (Boss 2026-11-12): the well freezes, the party
  // mashes out per player, failures are downed into the void. ---
@@ -69,7 +81,7 @@ int main(){
  auto awaitPrompt=[&](Session& game,unsigned presence) { for(int t=0;t<30 && game.cinematic.state!=QteState::AwaitingInput;t++) game.step(live(presence),presence); require(game.cinematic.state==QteState::AwaitingInput,"the mash prompt opens"); };
  auto mash=[&](Session& game,int n,unsigned presence,int player) { for(int i=0;i<n;i++) { auto press=live(presence); press[static_cast<std::size_t>(player)].dodge=true; game.step(press,presence); game.step(live(presence),presence); } };
  auto runOut=[&](Session& game,unsigned presence) { for(int t=0;t<400 && game.cinematicDef;t++) game.step(live(presence),presence); require(game.cinematicDef==nullptr,"the mash QTE is consumed"); };
- Session mashed;armWell(mashed,1);
+ HEAP_SESSION(mashed);armWell(mashed,1);
  mashed.arena.players[0].x=2;mashed.arena.players[0].z=mashed.arena.boss.z;
  mashed.step(live(1),1);
  require(mashed.cinematicDef==&Session::blackHoleQteDef() && mashed.blackHoleQteFired,"an executing BlackHole starts the mash QTE on the next step");
@@ -83,21 +95,21 @@ int main(){
  const float beforePull=mashed.arena.players[0].x;
  for(int t=0;t<30;t++)mashed.step(live(1),1);
  require(mashed.arena.players[0].x<beforePull,"the pull resumes once the QTE resolves");
- Session sucked;armWell(sucked,1);
+ HEAP_SESSION(sucked);armWell(sucked,1);
  sucked.step(live(1),1);awaitPrompt(sucked,1);runOut(sucked,1);
  require(sucked.arena.players[0].health==0,"failing the mash downs the player into the void");
  for(int t=0;t<10 && sucked.progress.result!=RunResult::Defeat;t++)sucked.step(live(1),1);
  require(sucked.progress.result==RunResult::Defeat && sucked.world.exploring,"all players down runs the existing defeat handoff to exploration");
- Session split;armWell(split,3);
+ HEAP_SESSION(split);armWell(split,3);
  split.step(live(3),3);awaitPrompt(split,3);mash(split,12,3,0);runOut(split,3);
  require(split.arena.players[0].health==100 && split.arena.players[1].health==0,"the masher escapes, the silent player is downed");
  require(split.progress.result==RunResult::Active,"one living player keeps the fight running");
- Session gone;armWell(gone,1);
+ HEAP_SESSION(gone);armWell(gone,1);
  gone.step(live(1),1);awaitPrompt(gone,1);
  auto disc=live(1);disc[0].connected=false;
  for(int t=0;t<800 && gone.cinematicDef;t++)gone.step(disc,1);
  require(gone.cinematicDef==nullptr && gone.arena.players[0].health==100,"a disconnect timeout during the mash is non-lethal");
- Session twice;armWell(twice,1);
+ HEAP_SESSION(twice);armWell(twice,1);
  twice.step(live(1),1);awaitPrompt(twice,1);mash(twice,12,1,0);runOut(twice,1);
  for(int t=0;t<50;t++)twice.step(live(1),1);
  require(twice.cinematicDef==nullptr && twice.blackHoleQteFired,"the same well never re-fires the QTE");
@@ -108,7 +120,7 @@ int main(){
  twice.arena.boss.blackHoleActive=true;twice.arena.boss.blackHoleX=twice.arena.boss.x;twice.arena.boss.blackHoleZ=twice.arena.boss.z;
  twice.step(live(1),1);
  require(twice.cinematicDef==&Session::blackHoleQteDef(),"a second BlackHole attack fires the QTE again");
- Session dropped;armWell(dropped,1);dropped.bossCluckCountdown=5;
+ HEAP_SESSION(dropped);armWell(dropped,1);dropped.bossCluckCountdown=5;
  dropped.step(live(1),1);
  require(dropped.cinematicActive(),"the mash QTE is active before the restore");
  dropped.beginProgressRestore();
@@ -120,7 +132,7 @@ int main(){
  // the snapshot. The pause is simulated by calling
  // observeCinematicPresence with the new presence and NO intervening
  // step(), exactly what the zero-step native render does. ---
- Session paused;armWell(paused,3);
+ HEAP_SESSION(paused);armWell(paused,3);
  paused.step(live(3),3);
  require(paused.cinematicDef==&Session::blackHoleQteDef(),"the mash QTE starts for the paused-presence case");
  awaitPrompt(paused,3);
@@ -132,7 +144,7 @@ int main(){
  require(paused.arena.players[0].health==100 && paused.arena.players[1].health==100,"the masher escapes and the leaver is not downed by a prompt they left");
  // Hot swap entirely inside a pause: slot 1 leaves, slot 2 joins.
  // The leaver is removed and the joiner never enters the set.
- Session swapped;armWell(swapped,7);
+ HEAP_SESSION(swapped);armWell(swapped,7);
  swapped.step(live(3),3);
  awaitPrompt(swapped,3);
  swapped.observeCinematicPresence(live(5),5);
@@ -150,7 +162,7 @@ int main(){
  // 600-tick disconnect timeout (which would not consume in time).
  // 145 ticks = 5 remaining in the 150-tick window (Boss device verdict
  // 2026-11-15; was 85 of 90).
- Session late;armWell(late,1);late.step(live(1),1);awaitPrompt(late,1);
+ HEAP_SESSION(late);armWell(late,1);late.step(live(1),1);awaitPrompt(late,1);
  for(int t=0;t<145;t++)late.step(live(1),1);
  require(late.cinematic.ticksInPrompt==145,"the deadline runs 145 ticks before the drop");
  auto lateDisc=live(1);lateDisc[0].connected=false;
@@ -163,7 +175,7 @@ int main(){
  // P1 is at 0 HP with the controller off; P0 is living and silent. The
  // prompt must resolve on the normal deadline (no 600-tick suspend),
  // and P0 must still be judged (no free pass for the group).
- Session hostage;armWell(hostage,3);hostage.arena.players[1].health=0;
+ HEAP_SESSION(hostage);armWell(hostage,3);hostage.arena.players[1].health=0;
  hostage.step(live(3),3);
  require(hostage.cinematicDef==&Session::blackHoleQteDef(),"the mash still starts with a living player present");
  auto hostageIn=live(3);hostageIn[1].connected=false;
@@ -175,7 +187,7 @@ int main(){
  // are not dragged into a back-to-back proximity QTE when the freeze
  // lifts. The cooldown starts at 0 here so the assertion is load
  // bearing: without the fix it would still be 0 after the mash.
- Session cool;armWell(cool,1);cool.closeQteCooldown=0;
+ HEAP_SESSION(cool);armWell(cool,1);cool.closeQteCooldown=0;
  cool.step(live(1),1);awaitPrompt(cool,1);mash(cool,12,1,0);runOut(cool,1);
  require(cool.closeQteCooldown==300,"resolving the mash sets the close-QTE cooldown");
  for(int t=0;t<30;t++)cool.step(live(1),1);
@@ -183,7 +195,7 @@ int main(){
  // L-1: a player who joins during ResultAnimation was never prompted
  // and must not be downed. P0 mashes out; P1's presence bit appears
  // only after the prompt resolves.
- Session joiner;armWell(joiner,1);
+ HEAP_SESSION(joiner);armWell(joiner,1);
  joiner.step(live(1),1);awaitPrompt(joiner,1);mash(joiner,12,1,0);
  require(joiner.cinematic.state==QteState::ResultAnimation,"the prompt resolved before the join");
  for(int t=0;t<5;t++)joiner.step(live(3),3);
@@ -194,7 +206,7 @@ int main(){
  // never saw a fair window and must not be downed. P0 is present from
  // the start and silent (downed); P1's presence bit appears only at
  // tick 88, leaving 2 ticks for 12 presses under the old refresh.
- Session lateJoin;armWell(lateJoin,1);
+ HEAP_SESSION(lateJoin);armWell(lateJoin,1);
  lateJoin.step(live(1),1);awaitPrompt(lateJoin,1);
  for(int t=0;t<88;t++)lateJoin.step(live(1),1);
  require(lateJoin.cinematic.ticksInPrompt==88,"the deadline runs 88 ticks before the join");
@@ -206,7 +218,7 @@ int main(){
  // and must not be downed for the 2-tick leftover window. P0 is
  // present throughout and silent (downed); P1 leaves, returns, and
  // is never judged for the window they missed.
- Session leaveReturn;armWell(leaveReturn,3);
+ HEAP_SESSION(leaveReturn);armWell(leaveReturn,3);
  leaveReturn.step(live(3),3);awaitPrompt(leaveReturn,3);
  for(int t=0;t<10;t++)leaveReturn.step(live(3),3);
  for(int t=0;t<78;t++)leaveReturn.step(live(1),1);
@@ -223,21 +235,21 @@ int main(){
   game.arena.boss.phase=1;game.arena.boss.state=state;game.arena.boss.timer=10000;
   game.arena.players[0].x=5;game.arena.players[0].z=4;game.arena.clearEvents();
  };
- Session clucks;armIdle(clucks,BossState::Approach);clucks.bossCluckCountdown=2;
+ HEAP_SESSION(clucks);armIdle(clucks,BossState::Approach);clucks.bossCluckCountdown=2;
  clucks.step(live(1),1);clucks.step(live(1),1);
  require((clucks.arena.players[0].events&65536)!=0,"the boss clucks after the idle countdown runs out");
  require(clucks.bossCluckCountdown==720,"the cluck interval resets to 720 idle ticks");
  require((clucks.arena.players[0].events&64)==0,"the menacing cluck never sets the Cluck-attack haptic bit");
- Session quiet;armIdle(quiet,BossState::Telegraph);quiet.arena.boss.attack=BossAttack::Cluck;quiet.bossCluckCountdown=1;
+ HEAP_SESSION(quiet);armIdle(quiet,BossState::Telegraph);quiet.arena.boss.attack=BossAttack::Cluck;quiet.bossCluckCountdown=1;
  for(int t=0;t<5;t++)quiet.step(live(1),1);
  require((quiet.arena.players[0].events&65536)==0 && quiet.bossCluckCountdown==1,"a telegraph never clucks and never ticks the countdown");
- Session busy;armIdle(busy,BossState::Execute);busy.arena.boss.attack=BossAttack::Cluck;busy.bossCluckCountdown=1;
+ HEAP_SESSION(busy);armIdle(busy,BossState::Execute);busy.arena.boss.attack=BossAttack::Cluck;busy.bossCluckCountdown=1;
  for(int t=0;t<5;t++)busy.step(live(1),1);
  require((busy.arena.players[0].events&65536)==0 && busy.bossCluckCountdown==1,"execution never clucks and never ticks the countdown");
- Session frozen2;armWell(frozen2,1);frozen2.bossCluckCountdown=1;
+ HEAP_SESSION(frozen2);armWell(frozen2,1);frozen2.bossCluckCountdown=1;
  frozen2.step(live(1),1);awaitPrompt(frozen2,1);mash(frozen2,12,1,0);runOut(frozen2,1);
  require(frozen2.bossCluckCountdown==1 && (frozen2.arena.players[0].events&65536)==0,"the cinematic freeze never ticks the cluck countdown");
- Session fresh;fresh.bossCluckCountdown=5;fresh.blackHoleQteFired=true;fresh.startHungryFight(1);
+ HEAP_SESSION(fresh);fresh.bossCluckCountdown=5;fresh.blackHoleQteFired=true;fresh.startHungryFight(1);
  require(fresh.bossCluckCountdown==360 && !fresh.blackHoleQteFired,"a new fight resets the cluck countdown and the mash flag");
  QtePrompt prompts[2]{{QteAction::Dodge,-1,60},{QteAction::Confirm,-1,60}};
  QteSequence oneMiss;require(oneMiss.begin(prompts,2,true),"two-prompt event is valid");oneMiss.stopOnMiss=true;
@@ -254,7 +266,7 @@ int main(){
  // state and party level where the old intent is gone.
  s.progress.defeats=1;require(s.explorationGoal().find("The errand")!=std::string::npos && s.explorationGoal().find("west gate")!=std::string::npos && s.explorationGoal().find("Southbridge Street")!=std::string::npos,"defeat gives one concrete next destination");
  s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; s.world.visits[static_cast<int>(AreaId::Canal)]=1;s.world.area=AreaId::Canal;require(s.explorationGoal().find("Press Collect to return to the Market")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"the Canal visit routes the errand home first and names no fight, even discovered");
- Session west;west.progress.defeats=1;west.world.exploring=true;west.world.area=AreaId::WorcesterCommon;{ const auto g=west.explorationGoal(); require(g.find("Press Collect")!=std::string::npos && g.find("west gate")>g.find("Press Collect"),"a party west of the Market is routed home first, and only then told the gate"); }
+ HEAP_SESSION(west);west.progress.defeats=1;west.world.exploring=true;west.world.area=AreaId::WorcesterCommon;{ const auto g=west.explorationGoal(); require(g.find("Press Collect")!=std::string::npos && g.find("west gate")>g.find("Press Collect"),"a party west of the Market is routed home first, and only then told the gate"); }
  auto& warden=s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)]; warden.encountered=true; warden.bestPhase=1; warden.defeated=true; require(s.explorationGoal().find("The errand")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"a beaten Warden leaves the errand line intact apart from the seal count: the objective never funnels the fight");
  { const auto before=s.explorationGoal(); s.levels[1].level=2; require(s.explorationGoal()==before,"leveling a party member leaves the errand objective unchanged"); }
  s.levels[0].level=1;require(s.explorationGoal().find("The errand")!=std::string::npos,"the errand objective does not depend on any one member's level");
@@ -280,7 +292,7 @@ int main(){
  // zombie outcome (close-QTE damage/throw, black-hole downing) may
  // land on the fresh arena. The phase-QTE variants live in
  // transition_cutscene_tests. ---
- Session closeRestart;arm(closeRestart);
+ HEAP_SESSION(closeRestart);arm(closeRestart);
  for(int t=0;t<30 && closeRestart.cinematic.state!=QteState::AwaitingInput;t++)closeRestart.step(in,1);
  require(closeRestart.cinematic.state==QteState::AwaitingInput,"the close QTE prompt is live before the restart");
  require(closeRestart.cinematicDef==&Session::closeQteDef(),"the live QTE is the close QTE");
@@ -292,7 +304,7 @@ int main(){
  require(closeRestart.arena.ticks>closeTicks,"the fresh fight steps after a close-QTE restart");
  require(closeRestart.arena.players[0].health==100,"no zombie close-QTE damage lands on the fresh fight");
  require(closeRestart.cinematicDef==nullptr,"no zombie QTE reappears on the fresh fight");
- Session bhRestart;armWell(bhRestart,1);
+ HEAP_SESSION(bhRestart);armWell(bhRestart,1);
  bhRestart.step(live(1),1);
  require(bhRestart.cinematicDef==&Session::blackHoleQteDef() && bhRestart.blackHoleQteFired,"the black-hole mash QTE is live before the restart");
  awaitPrompt(bhRestart,1);
@@ -306,14 +318,14 @@ int main(){
  require(bhRestart.cinematicDef==nullptr,"no zombie QTE reappears on the fresh fight");
  // --- Longer prompts (Pixel 0.1.23): the session flag reaches the cinematic QTE as a 30-tick bonus. ---
  {
-  Session def; require(!def.longerPrompts,"longer prompts default off");
-  Session longer; longer.longerPrompts=true;
+  HEAP_SESSION(def); require(!def.longerPrompts,"longer prompts default off");
+  HEAP_SESSION(longer); longer.longerPrompts=true;
   QtePrompt p{QteAction::Dodge,-1,60,0,false};
   require(longer.cinematic.begin(&p,1),"the wiring probe begins a prompt");
   longer.cinematicDef=&Session::closeQteDef();
   longer.stepCinematic(in,1);
   require(longer.cinematic.windowBonus==30,"the flag sets the 30-tick bonus before the QTE steps");
-  Session plain;
+  HEAP_SESSION(plain);
   require(plain.cinematic.begin(&p,1),"the unflagged probe begins a prompt");
   plain.cinematicDef=&Session::closeQteDef();
   plain.stepCinematic(in,1);

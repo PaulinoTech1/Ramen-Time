@@ -115,6 +115,21 @@ public final class FightHudPolicyChecks {
   check(FightHudPolicy.partyLine(typical,12).length()==192,"the twelve-player typical case is 192 chars");
   String[] four=new String[4]; for(int i=0;i<4;i++) four[i]=FightHudPolicy.partyToken(i,100,12,false,0,24);
   check(FightHudPolicy.partyLine(four,4).length()==61,"the four-player line wraps to two body lines");
+  // Boss Suite timer (Batch S1): ticks to M:SS.cc, truncated, the
+  // shared core pin set plus the Java-only edges (599999 and the
+  // negative clamp); native alone pins 1000000.
+  check(FightHudPolicy.suiteTime(0).equals("0:00.00"),"zero ticks formats zero");
+  check(FightHudPolicy.suiteTime(30).equals("0:00.50"),"thirty ticks formats half a second");
+  check(FightHudPolicy.suiteTime(59).equals("0:00.98"),"fifty-nine ticks truncates to .98");
+  check(FightHudPolicy.suiteTime(60).equals("0:01.00"),"sixty ticks formats one second");
+  check(FightHudPolicy.suiteTime(90).equals("0:01.50"),"ninety ticks formats one and a half seconds");
+  check(FightHudPolicy.suiteTime(3599).equals("0:59.98"),"3599 ticks truncates to 59.98");
+  check(FightHudPolicy.suiteTime(3600).equals("1:00.00"),"3600 ticks formats one minute");
+  check(FightHudPolicy.suiteTime(3661).equals("1:01.01"),"3661 ticks formats 1:01.01");
+  check(FightHudPolicy.suiteTime(60000).equals("16:40.00"),"60000 ticks formats 16:40.00");
+  check(FightHudPolicy.suiteTime(599999).equals("166:39.98"),"599999 ticks formats below the snapshot wrap boundary");
+  check(FightHudPolicy.suiteTime(-1).equals("0:00.00"),"negative ticks clamp to zero");
+  check(FightHudPolicy.suiteTime(-600).equals("0:00.00"),"large negative ticks clamp to zero");
   System.out.println("FightHudPolicyChecks: "+checks+" checks passed");
  }
 }
