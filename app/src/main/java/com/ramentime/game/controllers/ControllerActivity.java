@@ -67,6 +67,8 @@ public final class ControllerActivity extends Activity {
   continueButton.post(()->continueButton.requestFocus());
   button("New game",this::showNewGameDialog);
   button("RAMEN PARTY",this::showPartyPanel);
+  button("BOSS SUITE",this::startBossSuite);
+  text("Spoiler notice: the Boss Suite contains every boss, including late-game encounters.");
   settingsButton=button("Controller settings",()->diagnostics.setVisibility(diagnostics.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
   text("Character select");
   charSelect=new LinearLayout(this); charSelect.setOrientation(LinearLayout.VERTICAL); root.addView(charSelect);
@@ -142,14 +144,18 @@ public final class ControllerActivity extends Activity {
   if(!granted) RamenPartyHost.notePermissionDenied();
   partyStartPending=false;
  }
- private void startArena(boolean newGame) {
+ // The GameActivity launch intent, shared by the campaign and the
+ // Boss Suite: one roster path, so the suite launches with the
+ // lobby roster exactly as the campaign does. The mode extras
+ // (newGame/campaign vs bossSuite) are added by the callers, never
+ // here, so the suite can never carry a newGame extra.
+ private Intent arenaIntent() {
   Intent intent=new Intent(this,GameActivity.class);
   intent.putExtra("gfxProbe",getIntent().getBooleanExtra("gfxProbe",false));
   intent.putExtra("gfxProbeScene",getIntent().getIntExtra("gfxProbeScene",0));
   intent.putExtra("gfxGpuLoad",getIntent().getIntExtra("gfxGpuLoad",1));
   intent.putExtra("gfxMode",getIntent().getIntExtra("gfxMode",0));
   intent.putExtra("perfProfile",getIntent().getBooleanExtra("perfProfile",false));
-  intent.putExtra("newGame",newGame); intent.putExtra("campaign",newGame || getSharedPreferences("market-campaign",MODE_PRIVATE).contains("opening"));
   intent.putExtra("identities",controllers.assignments.identities.clone());
   intent.putExtra("devices",controllers.assignments.devices.clone());
   intent.putStringArrayListExtra("ambiguous",new ArrayList<>(controllers.ambiguous));
@@ -161,6 +167,20 @@ public final class ControllerActivity extends Activity {
   intent.putExtra("intensity",controllers.feedback.intensity.clone());
   intent.putExtra("profileBindings",select.bindings());
   intent.putExtra("hostProfile",select.hostProfile());
+  return intent;
+ }
+ private void startArena(boolean newGame) {
+  Intent intent=arenaIntent();
+  intent.putExtra("newGame",newGame); intent.putExtra("campaign",newGame || getSharedPreferences("market-campaign",MODE_PRIVATE).contains("opening"));
+  startActivityForResult(intent,701);
+ }
+ // Boss Suite (Batch S0, B1): identical roster extras plus
+ // bossSuite=true, and NO newGame extra. The Pause-key lobby
+ // shortcut keeps calling startArena and never enters the suite.
+ private void startBossSuite() {
+  Intent intent=arenaIntent();
+  intent.putExtra("bossSuite",true);
+  intent.putExtra("campaign",false);
   startActivityForResult(intent,701);
  }
  private TextView text(String value) { TextView t=new TextView(this); t.setText(value); t.setTextColor(0xfffff5df); t.setTextSize(16); t.setLineSpacing(6,1.05f); t.setPadding(0,12,0,12); root.addView(t); return t; }

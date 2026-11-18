@@ -21,6 +21,20 @@ public final class PauseNavigationChecks {
   check(!PauseMenu.visible(base,PauseMenu.RESTART),"Restart fight is absent without the restart bit");
   check(!PauseMenu.visible(base|(1<<8),PauseMenu.RESTART),"the cat discovery bit does not surface Restart fight");
   check(PauseMenu.visible(base|PauseMenu.RESTART_BIT,PauseMenu.RESTART),"the restart bit surfaces Restart fight");
+  // Batch S0, A7: Restart fight is offered while any fight is
+  // paused, opening or regional. The predicate is the modal
+  // guards only; a regional fight satisfies the same shape, so
+  // regionalActive is deliberately not an input.
+  check(PauseMenu.restartable(false,false,false,false,false,false,false,false),"a paused fight with no modal open is restartable");
+  check(!PauseMenu.restartable(true,false,false,false,false,false,false,false),"the opening hides Restart fight");
+  check(!PauseMenu.restartable(false,true,false,false,false,false,false,false),"the counter hides Restart fight");
+  check(!PauseMenu.restartable(false,false,true,false,false,false,false,false),"the soy shop hides Restart fight");
+  check(!PauseMenu.restartable(false,false,false,true,false,false,false,false),"the Bowl Builder hides Restart fight");
+  check(!PauseMenu.restartable(false,false,false,false,true,false,false,false),"the pressure challenge hides Restart fight");
+  check(!PauseMenu.restartable(false,false,false,false,false,true,false,false),"cooking hides Restart fight");
+  check(!PauseMenu.restartable(false,false,false,false,false,false,true,false),"exploration hides Restart fight");
+  check(!PauseMenu.restartable(false,false,false,false,false,false,false,true),"fortune hides Restart fight");
+  check(!PauseMenu.restartable(true,true,true,true,true,true,true,true),"every modal open hides Restart fight");
   check(PauseMenu.move(0,-1,base|PauseMenu.RESTART_BIT)==PauseMenu.RESTART,"up wraps to Restart fight when it is visible");
   check(PauseMenu.move(7,1,base|PauseMenu.RESTART_BIT)==PauseMenu.RESTART,"down from Return to Main Menu reaches Restart fight");
   check(PauseMenu.move(PauseMenu.RESTART,1,base|PauseMenu.RESTART_BIT)==0,"down wraps past Restart fight to Resume");

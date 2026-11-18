@@ -287,6 +287,16 @@ struct Session {
  int videoPending{0};
  bool cinematicDoneThisEntrance{}; // the Fourth Egg ran once for this entrance
  bool regionalCinematicDoneThisFight{}; // the regional intro ran once for this regional fight
+ // Boss Suite stub select screen (Batch S0): transient only, never
+ // serialized, never hashed. S1 replaces the stub with the real
+ // state machine; the stub only lists bosses and exits on Back.
+ // bossSuiteStub consumes the frame in step() before the clock,
+ // weather, and Domain-day advances, so the select screen costs
+ // zero world time. exitBossSuite (the JNI) resets the whole
+ // Session to defaults, which clears all three fields.
+ bool bossSuiteStub{false};
+ bool bossSuiteStubDodgeHeld{false}; // the Back edge latch (host slot only)
+ bool bossSuiteStubExitRequested{false}; // Java polls this and finishes after exitBossSuite
  bool phoenixCinematicDone{}; // the Phoenix awakening ran once for the phase 1 to 2 transition
  bool poltriumphCinematicDone{}; // the Poltriumph rebound ran once for the phase 2 to 3 transition
  int phaseCinematicTarget{-1}; // the runtime-targeted player of the active phase cinematic (-1 for group prompts)
@@ -2949,6 +2959,85 @@ struct Session {
  void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;rearmPhaseCinematics();transitionCutscene.reset();videoPending=0;cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
  void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; if(!opening.fightReady()) { rearmPhaseCinematics();transitionCutscene.reset();videoPending=0;cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
+ // REGIONAL RESTART (Batch S0, A7): rebuilds the active regional
+ // fight from the SAME constructor the trigger used, with the same
+ // presence mask and the same builds, without touching boss
+ // progress. The wipe path is unchanged; restart is an additional
+ // option from the pause menu. Returns false (fight intact) when
+ // no regional fight is active, when a scene blocks restarts, or
+ // when the constructor's guards no longer pass. The guards are
+ // pre-checked BEFORE the live fight is discarded, so a refused
+ // restart never strands the player in exploration. The
+ // constructors mark discovery and (for Susano) count the attempt,
+ // so bossProgress is snapshotted before reconstruction and
+ // restored after: RTBOSS is byte-identical across a restart. A
+ // pending regional entrance cinematic is cleared with the old
+ // fight, or the fresh fight would run the stale intro and then
+ // re-arm a second one. Restart drains nothing: mastery XP the
+ // discarded attempt already banked through stepRegionalFight
+ // stays banked, exactly as on a wipe, and a spent Domain charge
+ // is not refunded, exactly as on a wipe.
+ bool restartRegionalFight(unsigned presence) {
+  if(fortuneBlocking() || genoScene.active || domainShowScene.active) return false;
+  if(!regional.has_value()) return false;
+  const BossId id=regional->id();
+  if(id==BossId::GoldenChicken) { if(!goldenRematchAvailable(bossProgress)) return false; }
+  else if(id==BossId::SusanoChicken) { if(!susanoGateOpen(bossProgress,domain) || bossProgress.susanoDefeated) return false; }
+  else if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
+  const BossProgress progressBefore=bossProgress;
+  const bool introPending=cinematicDef!=nullptr && std::string(cinematicDef->trigger)=="regional_entrance";
+  regional.reset();
+  if(introPending) { cinematicDef=nullptr; cinematic.reset(); }
+  bool started=false;
+  if(id==BossId::GoldenChicken) started=startGoldenRematch(presence);
+  else if(id==BossId::SusanoChicken) started=startSusanoFight(presence);
+  else started=startRegionalFight(id,presence);
+  bossProgress=progressBefore;
+  return started;
+ }
+ // BOSS SUITE STUB (Batch S0): the S0 select screen. S1 replaces
+ // this stub with the real state machine. enterBossSuiteStub only
+ // sets the flag and clears stub transient state; Java resets the
+ // session (newCampaign) before entry and after exit
+ // (exitBossSuite), so entry never wipes lobby bindings applied
+ // by the restore block.
+ void enterBossSuiteStub() { bossSuiteStub=true; bossSuiteStubDodgeHeld=false; bossSuiteStubExitRequested=false; }
+ // Campaign-entry clear (Batch S0 fix round, G1): the stub flag is
+ // process-wide native state, and a suite activity that was never
+ // finished (pause, Controller Options, lobby overlay, Continue)
+ // leaves it set on the campaign activity that follows in the same
+ // process, freezing the campaign at the top of step(). The
+ // campaign entry point (GameActivity onSurfaceCreated, !bossSuite)
+ // calls this on every surface creation, symmetric with the
+ // enterBossSuite() arm. It resets ONLY the three stub fields: it
+ // must never reset the session, or the restore overlay and lobby
+ // bindings applied just above the call site would be wiped.
+ void clearBossSuiteStub() { bossSuiteStub=false; bossSuiteStubDodgeHeld=false; bossSuiteStubExitRequested=false; }
+ // The stub list: every boss name and district from kBossDefs, the
+ // single home. No name is restated here. No Geno or Kuru Kuru
+ // text: the suite names bosses only.
+ std::string bossSuiteStubText() const {
+  std::string out="BOSS SUITE\nStub select screen. The full select screen arrives in S1.\n\n";
+  for(const auto& def:kBossDefs) out+=std::string(def.displayName)+" - "+def.district+"\n";
+  out+="\nPress Dodge to return to the start menu.";
+  return out;
+ }
+ // One stub tick: the host slot (lowest present AND connected
+ // slot, recomputed every tick) drives the screen; other players'
+ // inputs are ignored. Presence survives a disconnect, so picking
+ // the lowest present slot alone would strand the screen on a dead
+ // controller; a disconnect hands the screen to the next connected
+ // slot, and a reconnect hands it back. A fresh Dodge edge
+ // requests exit; Java polls bossSuiteStubExitRequested and
+ // finishes the activity after exitBossSuite resets the session.
+ // The stub advances nothing: no clock, no weather, no world.
+ void stepBossSuiteStub(const std::array<Input,12>& in,unsigned presence) {
+  int host=-1;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && in[i].connected) { host=static_cast<int>(i); break; }
+  const bool held=host>=0 && in[static_cast<std::size_t>(host)].dodge;
+  if(held && !bossSuiteStubDodgeHeld) bossSuiteStubExitRequested=true;
+  bossSuiteStubDodgeHeld=held;
+ }
  // Replay-opening clear (D1, video challenge 2026-11-16): the replay
  // path (startOpening + resetArena) restarts the opening without
  // touching cinematic state, so a replay issued while a video was
@@ -3038,6 +3127,11 @@ struct Session {
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=4095u;
+  // Boss Suite stub (Batch S0): the stub select screen consumes the
+  // frame before the video scan, the clock, the weather, and every
+  // branch below, so it costs zero world time. S1 replaces the stub
+  // with the real select state machine.
+  if(bossSuiteStub) { stepBossSuiteStub(in,presence); return; }
   // Pre-rendered video cutscene: while a video is pending, the step
   // performs ONLY the skip-edge scan and returns, before the camera,
   // weather, and clock block below. The video consumes no sim ticks

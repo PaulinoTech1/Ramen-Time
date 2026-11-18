@@ -2017,6 +2017,14 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openCounter(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); if(session.fortuneBlocking()) return false; if(meal.counterOpen) { if(session.cat.menuOpen) return true; if(!session.story.active) session.story.talk(); return true; } return session.openCounter(); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restUntilMorning(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.restUntilMorning(); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_restartFight(JNIEnv*,jobject,jint presence) { std::lock_guard<std::mutex> lock(arenaMutex); session.restartFight(static_cast<unsigned>(presence)&ramen::kPresenceMask); }
+// Regional restart (Batch S0, A7) and Boss Suite stub entry/exit
+// (Batch S0): additive JNIs; the 156/139 frame contract is untouched.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_restartRegionalFight(JNIEnv*,jobject,jint presence) { std::lock_guard<std::mutex> lock(arenaMutex); session.restartRegionalFight(static_cast<unsigned>(presence)&ramen::kPresenceMask); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_enterBossSuite(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.enterBossSuiteStub(); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_clearBossSuiteStub(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.clearBossSuiteStub(); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_exitBossSuite(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session=ramen::Session{}; }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_bossSuiteExitRequested(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.bossSuiteStubExitRequested; }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_bossSuiteText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.bossSuiteStubText(); } return env->NewStringUTF(text.c_str()); }
 // Phase 10: separate story record; older saves need no migration of the existing records.
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveStory(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::saveNarrative(session.story); }

@@ -7,6 +7,16 @@ final class PauseMenu {
  // cat/canal/counter discovery flags, so the restart entry rides bit 11,
  // set by GameActivity only while a restartable fight is paused (Batch B).
  static final int RESTART_BIT=1<<11;
+ // Restart visibility (Batch S0, A7): Restart fight is offered
+ // while a fight is paused, opening or regional. The predicate is
+ // the modal guards only: a regional fight satisfies the same
+ // shape as the opening fight (no modal open, not exploring, not
+ // in the opening), so regionalActive is deliberately not an
+ // input. The dispatch (opening rebuild vs regional rebuild) is
+ // GameActivity's, keyed on regionalActive at consumption time.
+ static boolean restartable(boolean inOpening,boolean inCounter,boolean inSoy,boolean inBuilder,boolean inChallenge,boolean inCooking,boolean inWorld,boolean inFortune) {
+  return !inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune;
+ }
  static final String[] ENTRIES={"Resume","Character","Bowl Builder","Quest Journal","World Map","Settings","Controller Options","Return to Main Menu","Restart fight"};
  static boolean visible(int mask,int action) {
   if(action==RESTART) return (mask&RESTART_BIT)!=0;

@@ -534,6 +534,7 @@ inline std::string voiceCounterDialogue(const Session& s,unsigned presence) {
 }
 inline std::string speakableText(const Session& s,unsigned presence) {
  presence&=4095u;
+ if(s.bossSuiteStub) return ""; // Boss Suite stub (S0): the list is not spoken; without this the fresh session's opening dialogue would speak over it.
  if(s.challenge.open || s.cooking.open || s.builder.open || s.progress.shopOpen) return "";
  if(s.fortuneBlocking()) {
   const int page=std::clamp(s.fortune.page,0,2);

@@ -34,6 +34,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hudDirty=true;
  }
  private boolean graphicsProbe;
+ // Boss Suite (Batch S0): suite mode is derived from the Intent
+ // extra, which survives activity recreation, so rotation during
+ // a suite session keeps suite mode. nativeLoaded gates the
+ // exit-hygiene JNI in finish() when the native library failed to
+ // load. suiteExitPosted keeps the stub-exit poll to one finish().
+ private boolean bossSuite;
+ private boolean nativeLoaded;
+ private boolean suiteExitPosted;
  private volatile boolean renderFallback;
  private void rendererFailed(String reason) {
   android.util.Log.e("RamenGfx","Optimized renderer failed: "+reason);
@@ -342,6 +350,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean openCounter();
  private native boolean restUntilMorning();
  private native void restartFight(int players);
+ private native void restartRegionalFight(int players); // Batch S0, A7: additive; restartFight keeps its signature.
+ private native void enterBossSuite(); // Batch S0 stub: sets the native stub flag; the session reset is newCampaign/exitBossSuite.
+ private native void clearBossSuiteStub(); // Batch S0 fix round (G1): campaign-entry clear of the native stub flag only; never resets the session, so the restore overlay and lobby bindings survive.
+ private native void exitBossSuite(); // Batch S0 exit hygiene: resets the native session to defaults.
+ private native boolean bossSuiteExitRequested(); // Batch S0 stub: the host Back edge asked to leave the suite.
+ private native String bossSuiteText(); // Batch S0 stub: the boss list, built native-side from kBossDefs.
  private native String openingText();
  private native String cinematicText();
  private native String placeText();
@@ -396,16 +410,17 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void frame(float[] input,int players,int collectMask,int steps,float[] output);
  @Override public void onCreate(Bundle saved) {
   super.onCreate(saved);
-  try { System.loadLibrary("ramentime"); }
+  try { System.loadLibrary("ramentime"); nativeLoaded=true; }
   catch(UnsatisfiedLinkError e) { TextView error=new TextView(this); error.setText("Native arena library is missing. Build the game APK with -IncludeNative. Diagnostics remain available via Back."); setContentView(error); return; }
-  graphicsProbe=getIntent().getBooleanExtra("gfxProbe",false); power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
+  graphicsProbe=getIntent().getBooleanExtra("gfxProbe",false); bossSuite=getIntent().getBooleanExtra("bossSuite",false); power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
   checkpointName=getIntent().getBooleanExtra("campaign",false)?"market-campaign":"arena-checkpoint";
-  boolean fresh=!graphicsProbe && saved==null && getIntent().getBooleanExtra("newGame",false);
+  boolean fresh=!bossSuite && !graphicsProbe && saved==null && getIntent().getBooleanExtra("newGame",false); // BOSS SUITE NO-CLEAR GUARD (B6 Layer 1): suite entry must NEVER run the newGame prefs clear below; the !bossSuite term makes that structural, even for an Intent that carries both extras.
   if(fresh) {
    if(!getSharedPreferences(checkpointName,MODE_PRIVATE).edit().clear().commit()) { TextView error=new TextView(this); error.setText("New Game save could not be initialized. Return to controllers and retry."); setContentView(error); return; }
    newCampaign();
   }
-  android.content.SharedPreferences checkpoint=getSharedPreferences(fresh?"new-game-empty":checkpointName,MODE_PRIVATE);
+  if(bossSuite && saved==null) newCampaign(); // Suite entry runs a fresh session WITHOUT clearing prefs: the campaign file is never opened for writing, and the checkpoint below reads from the always-empty prefs. The profiles reads below still run (read-only): the lobby character bindings resolve through the restored roster record.
+  android.content.SharedPreferences checkpoint=getSharedPreferences(fresh||bossSuite?"new-game-empty":checkpointName,MODE_PRIVATE);
   restoredProgress=saved!=null?saved.getByteArray("progress"):null;
   if(restoredProgress==null) { try { String record=checkpoint.getString("progress",null); if(record!=null) restoredProgress=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProgress=null; } }
   restoredLevels=saved!=null?saved.getByteArray("levels"):null;
@@ -829,9 +844,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void togglePause() { paused=!paused; restartArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
  private int visiblePauseFeatures() { return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); }
- private boolean restartable() { // Restart fight only restarts the opening fight (Session::restartFight rebuilds the opening arena), so it is offered only while a non-regional fight is paused; exploration, counter, opening scenes, fortune, and regional fights hide it.
-  return !inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune && !regionalActive();
- }
+ private boolean restartable() { return PauseMenu.restartable(inOpening,inCounter,inSoy,inBuilder,inChallenge,inCooking,inWorld,inFortune); } // Batch S0, A7: Restart fight is offered while any fight is paused, opening or regional; the predicate lives in PauseMenu so the Java checks pin it.
  private void refreshPauseHud() { hudDirty=true; if(surface!=null) surface.requestRender(); }
  // Voice milestone (C4) Batch 3: the pause menu speaks through the same single voice as the native surfaces. showHud is the choke point: every pause state change funnels through it, and the speakable is derived from the composed menu text, so speech and display cannot drift. The last-spoken dedup mirrors the native VoiceQueue (identical text is a no-op); the mute and the voice toggle gate here exactly as in the native poll.
  private void speakPauseMenu(String menu) {
@@ -1486,6 +1499,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    restoredFortune=null;
    restoredFight=null; restoredOpening=null; restoredMeal=null; restoredStory=null; restoredCat=null; restoredWeather=null; restoredCooking=null; restoredCustomer=null; restoredWorld=null; restoredWinter=null; resetRequested=false;
   }
+  if(bossSuite) enterBossSuite(); // Boss Suite stub (S0): arm the native stub flag after the restore block, on every surface creation; entering never resets the session, so lobby bindings applied above survive.
+  else clearBossSuiteStub(); // Campaign entry (S0 fix round, G1): clear a stub flag leaked by an unfinished suite activity in this process, on every surface creation; the clear resets only the three stub fields, never the session, so the restore overlay and lobby bindings applied above survive.
   setGraphicsProbeScene(graphicsProbe?getIntent().getIntExtra("gfxProbeScene",0):0);
   setGpuLoad(graphicsProbe?getIntent().getIntExtra("gfxGpuLoad",1):1);
   if(graphicsProbe) configureProfile(true,true);
@@ -1562,7 +1577,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   });}
   long now=System.nanoTime(); long interval=last==0?0:now-last; if(last!=0 && focused && !paused && !graphicsProbe) accumulator+=Math.min(.1,(now-last)/1e9); last=now;
   int steps=focused && !paused && !graphicsProbe?Math.min(6,(int)(accumulator*60)):0; accumulator-=steps/60.0;
-  if(restartPractice) { int players; synchronized(inputLock) { players=presence; } restartFight(players); restartPractice=false; }
+  if(restartPractice) { int players; synchronized(inputLock) { players=presence; } if(regionalActive()) restartRegionalFight(players); else restartFight(players); restartPractice=false; } // Batch S0, A7: the pause menu cannot tell which fight is paused at arm time, so the dispatch reads the live fight kind at consumption time; pause stops stepping, so the kind cannot change between arming and consumption.
   if(exploreRequested) { int players; synchronized(inputLock) { players=presence; } exploreRefused=!beginExploration(players); exploreRequested=false; hudDirty=true; }
   if(openSoyRequested) { openSoy(); openSoyRequested=false; hudDirty=true; }
   if(openBowlBuilderRequested) { openBowlBuilder(); openBowlBuilderRequested=false; hudDirty=true; }
@@ -1605,6 +1620,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   long submissionStart=System.nanoTime();try {frame(controls,mask,collectMask,steps,snapshot);} catch(RuntimeException failure) {rendererFailed(failure.toString());return;} long submission=System.nanoTime()-submissionStart;
   videoPoll(); // Video cutscene: poll the pending request AFTER frame(), on the GL thread; edges drive the player on the main thread.
+  if(bossSuite && !suiteExitPosted && bossSuiteExitRequested()) { suiteExitPosted=true; runOnUiThread(()->finish()); } // Boss Suite stub (S0): the host Back edge leaves the suite; finish() runs the exit hygiene before the activity ends.
   final long afterNative=submissionStart+submission;
  // Join-gate fight signal (Phase E): cached once per frame; the
  // true-to-false edge drains boss-deferred joins on the UI thread.
@@ -1660,7 +1676,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    final boolean voiceSeqChanged=voiceSeq>=0 && voiceSeq!=lastVoiceSequence,voiceStopChanged=voiceStop>=0 && voiceStop!=lastVoiceStop;
    if(voiceSeqChanged || voiceStopChanged) { lastVoiceSequence=voiceSeq; lastVoiceStop=voiceStop; runOnUiThread(()->{ if(voice==null) return; voice.setMuted(music!=null && music.muted()); if(voiceStopChanged) voice.stop(); if(voiceSeqChanged && !voiceText.isEmpty()) voice.speak(VoicePolicy.clean(HudText.readable(voiceText,action->buttonLabel(controllers.keyCodeFor(-1,action))))); }); }
   }
-  if(inChallenge) {
+  if(bossSuite) { // Boss Suite stub (S0): the stub list owns the HUD; the pause overlay still wins when paused, inside showHud.
+   if(hudDirty || ++frames%10==0) { hudDirty=false; final String label=bossSuiteText().replace("Press Dodge","Press "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))); runOnUiThread(()->showHud(label)); }
+  }
+  else if(inChallenge) {
    if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | PERFECT PRESSURE\n"+pressureChallengeText(); runOnUiThread(()->showHud(label)); }
   }
   else if(inCooking) {
@@ -1811,8 +1830,15 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(restoredFortune!=null) return restoredFortune;
   return resetRequested?null:saveFortune();
  }
+ // Boss Suite no-write guard (Batch S0, B6 Layer 2): the suite
+ // never persists. Every campaign write point calls this helper,
+ // following the graphicsProbe short-circuit precedent, so a
+ // future write point that calls it is guarded by construction.
+ // Display, telemetry, music, and voice prefs are NOT campaign
+ // progress and are deliberately not gated here.
+ private boolean shouldPersist() { return !graphicsProbe && !bossSuite; }
  private void persistFortuneNow() {
-  if(graphicsProbe) return;
+  if(!shouldPersist()) return;
   byte[] record=saveFortune();
   boolean stored=record!=null && getSharedPreferences(checkpointName,MODE_PRIVATE).edit().putString("fortune",android.util.Base64.encodeToString(record,android.util.Base64.NO_WRAP)).commit();
   if(!stored) android.util.Log.w("RamenTime","One-shot completion write failed; lifecycle save will retry");
@@ -1823,7 +1849,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  // lifecycle save commits them. The watermark advances only when the
  // commit succeeds; a failed commit leaves new ids pending.
  private void persistProfiles() {
-  if(graphicsProbe) return;
+  if(!shouldPersist()) return;
   byte[] record=restoredProfiles!=null?restoredProfiles:resetRequested?null:saveProfiles();
   if(record==null) return;
   byte[] credit=restoredCreditLog!=null?restoredCreditLog:resetRequested?null:saveCreditLog();
@@ -1837,7 +1863,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void noteRejected(String message) { android.util.Log.w("RamenTime",message); restoreNotices=restoreNotices==null?message:restoreNotices+"\n"+message; }
  private String lockedReason(int tag) { switch(tag) { case 1<<2: return "visit the ramen counter first"; case 1<<3: return "begin a quest first"; case 1<<4: return "visit the ramen counter or explore a district"; case 1<<8: return "wait for the stray cat to arrive"; case 1<<9: return "visit the Canal first"; case 1<<10: return "finish the fight first"; default: return "keep playing to unlock"; } }
  private boolean persistFight() {
-  if(graphicsProbe) return true;
+  if(!shouldPersist()) return true;
   byte[] state=captureFight(); if(state==null) return true; byte[] market=captureOpening();
   android.content.SharedPreferences.Editor editor=getSharedPreferences(checkpointName,MODE_PRIVATE).edit();
   if(market!=null) editor.putString("opening",android.util.Base64.encodeToString(market,android.util.Base64.NO_WRAP));
@@ -1875,15 +1901,30 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return stored;
  }
  @Override public void finish() {
+  // Boss Suite exit hygiene (Batch S0, B6): every finish path
+  // (pause menu, touch buttons, system Back) funnels through
+  // here, so the native session is reset to defaults BEFORE the
+  // activity ends and no stub transient state can leak into the
+  // next campaign launch in this process. The !isDestroyed guard
+  // (S0 fix round): a finish() posted by the stub-exit poll can
+  // land after rotation destroyed this instance and a new one
+  // recreated the session; a destroyed instance must not reset
+  // the new instance's session.
+  if(bossSuite && nativeLoaded && !isDestroyed()) exitBossSuite();
   if(controllers!=null) {
    Intent result=new Intent(); result.putExtra("identities",controllers.assignments.identities.clone()); result.putExtra("devices",controllers.assignments.devices.clone()); result.putStringArrayListExtra("ambiguous",new ArrayList<>(controllers.ambiguous)); setResult(RESULT_OK,result);
   }
   super.finish();
  }
  @Override protected void onResume() { super.onResume(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); surface.queueEvent(()->{ last=0; accumulator=0; }); surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
- @Override protected void onPause() { videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); boolean saved=persistFight(); android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); } super.onPause(); }
+ @Override protected void onPause() { videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { videoStopSilent(); if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.
- @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null && !graphicsProbe) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",nonEmpty(restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels())); out.putByteArray("loadouts",nonEmpty(restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts())); out.putByteArray("mastery",nonEmpty(restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery())); out.putByteArray("profiles",restoredProfiles!=null?restoredProfiles:resetRequested?null:saveProfiles()); out.putByteArray("campaign",nonEmpty(restoredCampaign!=null?restoredCampaign:resetRequested?null:saveCampaign())); out.putByteArray("creditApplied",restoredCreditLog!=null?restoredCreditLog:resetRequested?null:saveCreditLog()); out.putByteArray("clock",restoredClock!=null?restoredClock:resetRequested?null:saveClock()); out.putByteArray("stuggle",restoredStuggle!=null?restoredStuggle:resetRequested?null:saveStuggle()); out.putByteArray("turtle",restoredTurtle!=null?restoredTurtle:resetRequested?null:saveTurtle()); out.putByteArray("missRamen",restoredMissRamen!=null?restoredMissRamen:resetRequested?null:saveMissRamen()); out.putByteArray("missInterior",restoredMissInterior!=null?restoredMissInterior:resetRequested?null:saveMissInterior()); out.putByteArray("brothWalkers",restoredBrothWalkers!=null?restoredBrothWalkers:resetRequested?null:saveBrothWalkers()); out.putByteArray("npcs",restoredNpcs!=null?restoredNpcs:resetRequested?null:saveNpcs()); out.putByteArray("npcMemory",restoredNpcMemory!=null?restoredNpcMemory:resetRequested?null:saveNpcMemory()); out.putByteArray("technocopia",restoredTechnocopia!=null?restoredTechnocopia:resetRequested?null:saveTechnocopia()); out.putByteArray("boss",restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress()); out.putByteArray("domain",restoredDomain!=null?restoredDomain:resetRequested?null:saveDomain()); out.putByteArray("totalityWall",restoredTotalityWall!=null?restoredTotalityWall:resetRequested?null:saveTotalityWall()); out.putByteArray("worcesterCommon",restoredWorcesterCommon!=null?restoredWorcesterCommon:resetRequested?null:saveWorcesterCommon()); out.putByteArray("unionStation",restoredUnionStation!=null?restoredUnionStation:resetRequested?null:saveUnionStation()); out.putByteArray("mechanicsHall",restoredMechanicsHall!=null?restoredMechanicsHall:resetRequested?null:saveMechanicsHall()); out.putByteArray("blackstoneCanal",restoredBlackstoneCanal!=null?restoredBlackstoneCanal:resetRequested?null:saveBlackstoneCanal()); out.putByteArray("bancroftTower",restoredBancroftTower!=null?restoredBancroftTower:resetRequested?null:saveBancroftTower()); out.putByteArray("greenHillPark",restoredGreenHillPark!=null?restoredGreenHillPark:resetRequested?null:saveGreenHillPark()); out.putByteArray("antiquarianSociety",restoredAntiquarianSociety!=null?restoredAntiquarianSociety:resetRequested?null:saveAntiquarianSociety()); out.putByteArray("historicalEasterEggs",restoredHistoricalEasterEggs!=null?restoredHistoricalEasterEggs:resetRequested?null:saveHistoricalEasterEggs()); out.putByteArray("historicalMap",restoredHistoricalMap!=null?restoredHistoricalMap:resetRequested?null:saveHistoricalMap()); out.putByteArray("bettysExterior",restoredBettysExterior!=null?restoredBettysExterior:resetRequested?null:saveBettysExterior()); out.putByteArray("bettysInterior",restoredBettysInterior!=null?restoredBettysInterior:resetRequested?null:saveBettysInterior()); out.putByteArray("southbridgeNpcs",restoredSouthbridgeNpcs!=null?restoredSouthbridgeNpcs:resetRequested?null:saveSouthbridgeNpcs()); out.putByteArray("historicalNpcs",restoredHistoricalNpcs!=null?restoredHistoricalNpcs:resetRequested?null:saveHistoricalNpcs()); out.putByteArray("convergence",restoredConvergence!=null?restoredConvergence:resetRequested?null:saveConvergence()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("cooking",captureCooking()); out.putByteArray("customer",captureCustomer()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
+ // Boss Suite (Batch S0, B6 Layer 2): in suite mode the record
+ // capture is skipped so no suite record enters the Bundle, while
+ // the roster and UI puts after the records still run: onCreate
+ // reads the roster from the saved Bundle on recreation, so
+ // skipping them would lose the party on rotation.
+ @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(controllers!=null && !graphicsProbe) { if(shouldPersist()) { out.putByteArray("progress",restoredProgress!=null?restoredProgress:resetRequested?null:saveProgress()); out.putByteArray("levels",nonEmpty(restoredLevels!=null?restoredLevels:resetRequested?null:saveLevels())); out.putByteArray("loadouts",nonEmpty(restoredLoadouts!=null?restoredLoadouts:resetRequested?null:saveLoadouts())); out.putByteArray("mastery",nonEmpty(restoredMastery!=null?restoredMastery:resetRequested?null:saveMastery())); out.putByteArray("profiles",restoredProfiles!=null?restoredProfiles:resetRequested?null:saveProfiles()); out.putByteArray("campaign",nonEmpty(restoredCampaign!=null?restoredCampaign:resetRequested?null:saveCampaign())); out.putByteArray("creditApplied",restoredCreditLog!=null?restoredCreditLog:resetRequested?null:saveCreditLog()); out.putByteArray("clock",restoredClock!=null?restoredClock:resetRequested?null:saveClock()); out.putByteArray("stuggle",restoredStuggle!=null?restoredStuggle:resetRequested?null:saveStuggle()); out.putByteArray("turtle",restoredTurtle!=null?restoredTurtle:resetRequested?null:saveTurtle()); out.putByteArray("missRamen",restoredMissRamen!=null?restoredMissRamen:resetRequested?null:saveMissRamen()); out.putByteArray("missInterior",restoredMissInterior!=null?restoredMissInterior:resetRequested?null:saveMissInterior()); out.putByteArray("brothWalkers",restoredBrothWalkers!=null?restoredBrothWalkers:resetRequested?null:saveBrothWalkers()); out.putByteArray("npcs",restoredNpcs!=null?restoredNpcs:resetRequested?null:saveNpcs()); out.putByteArray("npcMemory",restoredNpcMemory!=null?restoredNpcMemory:resetRequested?null:saveNpcMemory()); out.putByteArray("technocopia",restoredTechnocopia!=null?restoredTechnocopia:resetRequested?null:saveTechnocopia()); out.putByteArray("boss",restoredBoss!=null?restoredBoss:resetRequested?null:saveBossProgress()); out.putByteArray("domain",restoredDomain!=null?restoredDomain:resetRequested?null:saveDomain()); out.putByteArray("totalityWall",restoredTotalityWall!=null?restoredTotalityWall:resetRequested?null:saveTotalityWall()); out.putByteArray("worcesterCommon",restoredWorcesterCommon!=null?restoredWorcesterCommon:resetRequested?null:saveWorcesterCommon()); out.putByteArray("unionStation",restoredUnionStation!=null?restoredUnionStation:resetRequested?null:saveUnionStation()); out.putByteArray("mechanicsHall",restoredMechanicsHall!=null?restoredMechanicsHall:resetRequested?null:saveMechanicsHall()); out.putByteArray("blackstoneCanal",restoredBlackstoneCanal!=null?restoredBlackstoneCanal:resetRequested?null:saveBlackstoneCanal()); out.putByteArray("bancroftTower",restoredBancroftTower!=null?restoredBancroftTower:resetRequested?null:saveBancroftTower()); out.putByteArray("greenHillPark",restoredGreenHillPark!=null?restoredGreenHillPark:resetRequested?null:saveGreenHillPark()); out.putByteArray("antiquarianSociety",restoredAntiquarianSociety!=null?restoredAntiquarianSociety:resetRequested?null:saveAntiquarianSociety()); out.putByteArray("historicalEasterEggs",restoredHistoricalEasterEggs!=null?restoredHistoricalEasterEggs:resetRequested?null:saveHistoricalEasterEggs()); out.putByteArray("historicalMap",restoredHistoricalMap!=null?restoredHistoricalMap:resetRequested?null:saveHistoricalMap()); out.putByteArray("bettysExterior",restoredBettysExterior!=null?restoredBettysExterior:resetRequested?null:saveBettysExterior()); out.putByteArray("bettysInterior",restoredBettysInterior!=null?restoredBettysInterior:resetRequested?null:saveBettysInterior()); out.putByteArray("southbridgeNpcs",restoredSouthbridgeNpcs!=null?restoredSouthbridgeNpcs:resetRequested?null:saveSouthbridgeNpcs()); out.putByteArray("historicalNpcs",restoredHistoricalNpcs!=null?restoredHistoricalNpcs:resetRequested?null:saveHistoricalNpcs()); out.putByteArray("convergence",restoredConvergence!=null?restoredConvergence:resetRequested?null:saveConvergence()); out.putByteArray("fight",captureFight()); out.putByteArray("opening",captureOpening()); out.putByteArray("meal",captureMeal()); out.putByteArray("story",captureStory()); out.putByteArray("cat",captureCat()); out.putByteArray("weather",captureWeather()); out.putByteArray("cooking",captureCooking()); out.putByteArray("customer",captureCustomer()); out.putByteArray("world",captureWorld()); out.putByteArray("winter",captureWinter()); out.putByteArray("fortune",captureFortune()); out.putByteArray("chats",captureChats()); } out.putBoolean("paused",paused); out.putBoolean("touchPlayer",touchPlayer); out.putStringArray("identities",controllers.assignments.identities.clone()); out.putIntArray("devices",controllers.assignments.devices.clone()); out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous)); out.putFloat("deadZone",controllers.deadZone); out.putFloat("global",controllers.feedback.global); out.putBoolean("globalEnabled",controllers.feedback.globallyEnabled); out.putBoolean("reduced",controllers.feedback.reduced); out.putBooleanArray("enabled",controllers.feedback.enabled.clone()); out.putFloatArray("intensity",controllers.feedback.intensity.clone()); } }
 }

@@ -89,5 +89,28 @@ int main() {
   require(ramen::loadQuests(ramen::saveQuests(log),reloaded),"the journal log round-trips");
   require(questJournalText(reloaded)==two,"the reloaded journal shows the identical where lines");
  }
+ // --- Batch S0, A7: the native predicates behind Restart fight
+ // visibility during a regional fight. The RESTART bit itself is
+ // Java-side (PauseMenu.RESTART_BIT, pinned by the
+ // PauseNavigationChecks Java checks with the restartable()
+ // truth table); here the native side pins that a regional fight
+ // is active, that the feature mask stays well formed while it
+ // runs, and that a regional restart changes neither the mask nor
+ // the fight's active state. ---
+ {
+  Session s;
+  require(!s.regionalActive(),"no regional fight is active in a fresh session");
+  const unsigned freshFeatures=s.knownPauseFeatures();
+  require((freshFeatures&((1u<<0)|(1u<<1)|(1u<<5)|(1u<<6)|(1u<<7)))==((1u<<0)|(1u<<1)|(1u<<5)|(1u<<6)|(1u<<7)),"the baseline pause entries are known in a fresh session");
+  require(s.startRegionalFight(BossId::CensusHen,1),"the regional fight starts");
+  require(s.regionalActive(),"the regional fight is active for the pause menu");
+  const unsigned fightFeatures=s.knownPauseFeatures();
+  require((fightFeatures&((1u<<0)|(1u<<1)|(1u<<5)|(1u<<6)|(1u<<7)))==((1u<<0)|(1u<<1)|(1u<<5)|(1u<<6)|(1u<<7)),"the baseline pause entries stay known during a regional fight");
+  require(s.restartRegionalFight(1),"the regional restart rebuilds");
+  require(s.regionalActive(),"the rebuilt regional fight is still active for the pause menu");
+  require(s.knownPauseFeatures()==fightFeatures,"a regional restart changes no pause feature");
+  s.regional.reset();
+  require(!s.regionalActive(),"no regional fight is active after the fight ends");
+ }
  std::cout<<"pause menu tests: "<<checks<<" checks passed\n";
 }
