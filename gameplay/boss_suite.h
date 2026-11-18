@@ -15,9 +15,9 @@
 // fixed presets, no Bowl Builder; timer counts fight ticks including
 // beats and QTEs, entrance skipped; beats run, L2-skippable, videos
 // never armed; single-press retry; Golden as two rows (the Opening
-// row arrives in S2; S1 lists the 19 encounter rows only); Susano
-// included; suite pause menu per D-S11(a); lobby roster party size;
-// Domain and hunger disabled. Every default is a flag or a table
+// row landed in S2, live from the start, never a placeholder);
+// Susano included; suite pause menu per D-S11(a); lobby roster
+// party size; Domain and hunger disabled. Every default is a flag or a table
 // here or in Session, never a structural commitment. Fork defaults
 // F1-F7 (S1 prep findings): pause on select/results shows the suite
 // menu without Restart/Back-to-Select; the timer hides with the text
@@ -45,18 +45,29 @@
 #include "mastery.h"
 #include "soy.h"
 namespace ramen {
-// The 19 encounter rows, in registry order: the 14 seals, the Golden
-// Chicken rematch, the 3 pigs, the Susano Chicken. The Opening fight
-// is a 20th row in S2 (a different arena path, not an encounter).
-inline constexpr int kSuiteRowCount=19;
+// Which fight a row launches. Encounter rows run through
+// RegionalFight; the Opening row runs the main-arena fight
+// (makeOpeningFight, 3 phases) through the suite opening handoff.
+enum class SuiteFightKind { Encounter, Opening };
+// The 20 rows, in registry order: the 14 seals, the Golden Chicken
+// opening fight, the Golden Chicken rematch, the 3 pigs, the
+// Susano Chicken. The two Golden rows share the Golden Chicken's
+// registry position (index 14): the Opening row sits at that
+// position and the rematch follows it, so rows after it shift by
+// one from the BossId index. S1 listed the 19 encounter rows
+// only, with no dead Opening placeholder; S2 added the Opening
+// row live.
+inline constexpr int kSuiteRowCount=20;
+inline constexpr int kSuiteOpeningRow=static_cast<int>(BossId::GoldenChicken);
+inline SuiteFightKind suiteRowKind(int index) {
+ if(index==kSuiteOpeningRow) return SuiteFightKind::Opening;
+ return SuiteFightKind::Encounter;
+}
 inline BossId suiteRowBoss(int index) {
  if(index<0 || index>=kSuiteRowCount) return BossId::KettleWarden;
+ if(index>kSuiteOpeningRow) return static_cast<BossId>(index-1);
  return static_cast<BossId>(index);
 }
-// Which fight a row launches. S1 launches Encounter rows only; the
-// Opening kind exists so the phase-count table carries the Opening
-// row's count for S2 without a second table.
-enum class SuiteFightKind { Encounter, Opening };
 // Suite-local phase/stage counts. Opening 3, Rematch 3, Susano 5,
 // every other encounter 1 pool. BossDef carries no phase-count field.
 inline int suitePhaseCount(SuiteFightKind kind,BossId id) {
@@ -73,6 +84,17 @@ inline std::string suiteRowPhaseLabel(BossId id) {
  if(id==BossId::SusanoChicken) return std::to_string(count)+" stages";
  if(count>1) return std::to_string(count)+" phases";
  return "1 pool";
+}
+// The row subtitle for a row of a known kind (S2): the two Golden
+// rows must read differently, or the list shows two identical
+// lines. The Opening row reads "Opening, 3 phases" and the
+// rematch row "Rematch, 3 phases"; every other row reads as the
+// BossId form above. The counts still come from the one
+// suite-local table; there is no second table.
+inline std::string suiteRowPhaseLabel(SuiteFightKind kind,BossId id) {
+ if(kind==SuiteFightKind::Opening) return "Opening, "+std::to_string(suitePhaseCount(kind,id))+" phases";
+ if(id==BossId::GoldenChicken) return "Rematch, "+std::to_string(suitePhaseCount(kind,id))+" phases";
+ return suiteRowPhaseLabel(id);
 }
 // Party presets (D-S3 option b, D-S4 option a). Fixed definitions,
 // not editors. Fresh is the session default, re-installed explicitly
@@ -217,7 +239,7 @@ enum class SuiteScreen { Select=0, Fight=1, Results=2 };
 struct BossSuite {
  bool active{false};
  SuiteScreen screen{SuiteScreen::Select};
- int selection{0}; // 0..18, preserved across host changes
+ int selection{0}; // 0..19, preserved across host changes
  SuiteTier tier{SuiteTier::Fresh};
  int lastHost{-1}; // lowest present AND connected slot, recomputed per tick; -1 when no host
  bool navHeld{false}; // vertical stick/D-pad excursion latch (host only)
@@ -225,19 +247,53 @@ struct BossSuite {
  bool confirmHeld{false}; // Confirm latch (host only)
  bool dodgeHeld{false}; // Dodge latch (host only)
  bool exitRequested{false}; // the select-screen Back edge; Java polls and finishes
+ SuiteFightKind fightKind{SuiteFightKind::Encounter}; // the live fight's kind; Opening runs the main arena, Encounter runs RegionalFight
  BossId fightBoss{BossId::KettleWarden};
  SuiteTier fightTier{SuiteTier::Fresh};
  int fightPartySize{1}; // presence count latched at launch; the best-time key uses the start size (R5)
+ SuiteFightKind resultKind{SuiteFightKind::Encounter}; // the latched result's kind; the Opening and rematch results are different fights
  BossId resultBoss{BossId::KettleWarden};
  bool resultVictory{false};
  std::uint64_t resultTicks{0}; // arena ticks latched BEFORE regional.reset(), else slot 121 falls back to the idle arena
  int resultPhase{0}; // Susano stage or Golden phase at resolution, 0 for single-pool bosses
  int resultPartySize{1};
  SuiteTier resultTier{SuiteTier::Fresh};
- std::array<int,kSuiteRowCount> attempts{};
- std::array<std::array<std::array<std::int64_t,13>,3>,kSuiteRowCount> bestTicks; // [boss][tier][party size 1..12], -1 when none
+ std::array<int,kBossCount> attempts{}; // BossId-keyed; the Opening row counts in openingAttempts below, not here
+ std::array<std::array<std::array<std::int64_t,13>,3>,kBossCount> bestTicks; // [boss][tier][party size 1..12], -1 when none
+ // The Opening fight's own best times and attempt count (S2): the
+ // Opening and the rematch share BossId::GoldenChicken but are
+ // different fights with different timers, so they must not share
+ // a best-time key. Encounter rows keep the BossId-keyed arrays
+ // above; the Opening row uses these, keyed [tier][party size].
+ std::array<std::array<std::int64_t,13>,3> openingBestTicks;
+ int openingAttempts{0};
  BossSuite() {
   for(auto& byBoss:bestTicks) for(auto& byTier:byBoss) byTier.fill(-1);
+  for(auto& byTier:openingBestTicks) byTier.fill(-1);
+ }
+ // The latched result's best time, from the key its kind owns.
+ std::int64_t bestTimeForResult() const {
+  const std::size_t tier=static_cast<std::size_t>(resultTier);
+  const std::size_t party=static_cast<std::size_t>(std::clamp(resultPartySize,1,12));
+  if(resultKind==SuiteFightKind::Opening) return openingBestTicks[tier][party];
+  return bestTicks[static_cast<std::size_t>(resultBoss)][tier][party];
+ }
+ // The latched result's attempt count, from the counter its kind owns.
+ int attemptsForResult() const {
+  if(resultKind==SuiteFightKind::Opening) return openingAttempts;
+  return attempts[static_cast<std::size_t>(resultBoss)];
+ }
+ // Record a victory's best time under the latched result's key.
+ // The one home for the best-time update: both latch paths call
+ // it, so the Opening and encounter keys can never drift apart.
+ void recordResultVictory() {
+  if(!resultVictory) return;
+  const std::size_t tier=static_cast<std::size_t>(resultTier);
+  const std::size_t party=static_cast<std::size_t>(std::clamp(resultPartySize,1,12));
+  std::int64_t& best=resultKind==SuiteFightKind::Opening
+   ? openingBestTicks[tier][party]
+   : bestTicks[static_cast<std::size_t>(resultBoss)][tier][party];
+  if(best<0 || resultTicks<static_cast<std::uint64_t>(best)) best=static_cast<std::int64_t>(resultTicks);
  }
  std::string selectText() const {
   std::string out="BOSS SUITE\n";
@@ -254,7 +310,7 @@ struct BossSuite {
    out+=" - ";
    out+=def&&def->district?def->district:"";
    out+=" - ";
-   out+=suiteRowPhaseLabel(id);
+   out+=suiteRowPhaseLabel(suiteRowKind(i),id);
    out+='\n';
   }
   out+="Press {Confirm}: fight | {Dodge}: leave | Stick left/right: tier";
@@ -266,11 +322,12 @@ struct BossSuite {
   out+=def&&def->displayName?def->displayName:"";
   if(resultVictory) out+=" - Victory in "+formatSuiteTime(resultTicks)+"\n";
   else out+=" - The party fell at "+formatSuiteTime(resultTicks)+"\n";
+  if(resultBoss==BossId::GoldenChicken) out+=resultKind==SuiteFightKind::Opening?"Fight: Opening\n":"Fight: Rematch\n";
   if(resultPhase>=1) {
    out+=resultBoss==BossId::SusanoChicken?"Reached Stage ":"Reached Phase ";
    out+=std::to_string(resultPhase);
    out+=" of ";
-   out+=std::to_string(suitePhaseCount(SuiteFightKind::Encounter,resultBoss));
+   out+=std::to_string(suitePhaseCount(resultKind,resultBoss));
    out+='\n';
   }
   out+="Tier: ";
@@ -279,11 +336,11 @@ struct BossSuite {
   out+=std::to_string(resultPartySize);
   out+=" at start\n";
   // S1 shows the best time only; a best-time delta line is S3 scope.
-  const std::int64_t best=bestTicks[static_cast<std::size_t>(resultBoss)][static_cast<std::size_t>(resultTier)][static_cast<std::size_t>(std::clamp(resultPartySize,1,12))];
+  const std::int64_t best=bestTimeForResult();
   if(best>=0) out+="Best this session: "+formatSuiteTime(static_cast<std::uint64_t>(best))+"\n";
   else out+="No victory yet this session\n";
   out+="Attempts: ";
-  out+=std::to_string(attempts[static_cast<std::size_t>(resultBoss)]);
+  out+=std::to_string(attemptsForResult());
   out+="\nPress {Confirm}: retry | {Dodge}: boss select";
   return out;
  }

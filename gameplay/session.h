@@ -1627,6 +1627,45 @@ struct Session {
   forceCloseMap(map);
   return true;
  }
+ // Start a Boss Suite opening fight (Batch S2): the same handoff
+ // the campaign opening uses (Session::step, opening branch),
+ // minus applyFourthEggOutcome: 8 of its 9 statements, in the
+ // verified order, with NO campaign guards and NO campaign
+ // marking. The statements: progress.beginRun(Opening) (result
+ // Active, required for observe()), rearmPhaseCinematics (required
+ // or phase cinematics never fire), arena=makeOpeningFight()
+ // (Arena{true}, finalPhase 3), applyBuilds(), arena.setPresence(),
+ // meal.beginFight(), story.close(), cat.close(). OMITTED:
+ // applyFourthEggOutcome (no entrance QTE ran; the entrance
+ // cinematic and intro QTE are skipped, D-S7) and
+ // startHungryFight's meal.applyHunger (D-S14, hunger disabled).
+ // The restart-safety preamble mirrors startHungryFight: a fresh
+ // fight owns no cinematic, so a restart mid-cutscene or mid-QTE
+ // rebuilds exactly like a fresh launch instead of stranding the
+ // session on a stale def. The preset install runs AFTER this in
+ // launchSuiteFight (kind Rematch, so the tier soy reads live);
+ // installing first, the kind half of the install would be
+ // undone by beginRun(Opening).
+ // Returns false only when an encounter is already active: an
+ // opening fight never overlaps a regional fight. It does not
+ // refuse a live opening fight (there is no regional to test on
+ // this path); launchSuiteFight owns the double-launch guard,
+ // and restarts rebuild unconditionally, like startHungryFight.
+ bool startSuiteOpeningFight(unsigned presence) {
+  if(regional.has_value()) return false;
+  closeQteCooldown=300; blackHoleQteFired=false; bossCluckCountdown=360;
+  transitionCutscene.reset(); videoPending=0; cinematicDef=nullptr; cinematic.reset(); phaseCinematicTarget=-1;
+  progress.beginRun(RunKind::Opening);
+  rearmPhaseCinematics();
+  arena=makeOpeningFight();
+  applyBuilds();
+  arena.setPresence(presence);
+  meal.beginFight();
+  story.close();
+  cat.close();
+  forceCloseMap(map); // S1 parity with startSuiteEncounter; a no-op when the map is closed
+  return true;
+ }
  // Record a Susano victory: defeat, the crownless bowl reward, best
  // stage 5, and the standard 100 XP per present player. Unlike a
  // regional victory there is no restaurant to liberate (the hidden arena
@@ -2691,7 +2730,7 @@ struct Session {
  // opening walk (stage before Fight) and the counter (which requires
  // encounterEnded) both read false, so joins stay open there.
  bool bossFightActive() const {
-  if(suite.active) return regional.has_value(); // S1: priming makes the opening predicate below true on the select/results screens, and exploring stays false in the suite session, so the suite answers from the fight alone. S2 extends this for opening-suite fights.
+  if(suite.active) return suiteFightLive(); // S1/S2: priming makes the opening predicate below true on the select/results screens, and exploring stays false in the suite session, so the suite answers from the live fight alone: an encounter, or the Opening kind on the fight screen. Select and results read false.
   if(world.exploring) return false;
   if(regional.has_value()) return true;
   return arena.combat && opening.fightReady() && progress.result==RunResult::Active && !fightOver(arena);
@@ -3044,12 +3083,13 @@ struct Session {
   bossProgress=progressBefore;
   return started;
  }
- // BOSS SUITE (Batch S1): the real state machine. The suite runs a
+ // BOSS SUITE (Batch S1, Opening path S2): the real state machine. The suite runs a
  // fresh session (lobby bindings restored read-only at entry) and
  // steps from the top of step(), before the clock, weather, and
  // Domain-day advances, so it costs zero world time. Fights reuse
  // the campaign encounter constructors through startSuiteEncounter
- // (guard-free, no campaign marking); the suite tails suppress
+ // (guard-free, no campaign marking) and the campaign opening
+ // handoff through startSuiteOpeningFight; the suite tails suppress
  // every record* call. Tier presets overwrite the in-memory slot
  // arrays plus progress kind (Rematch) and progress result
  // (Active) deterministically at entry and on every tier switch,
@@ -3108,16 +3148,53 @@ struct Session {
   installSuitePreset(suite.tier);
   syncSuiteMirrors();
  }
+ // True while a suite fight of either kind is live: the fight
+ // screen with a live encounter, or the fight screen on the
+ // Opening kind (the main arena holds that fight, so there is no
+ // regional to test). Select and results read false. The one
+ // predicate for the Java fight flag (bossFightActive), the
+ // launch guard, and the restart guard.
+ bool suiteFightLive() const {
+  if(!suite.active || suite.screen!=SuiteScreen::Fight) return false;
+  if(regional.has_value()) return true;
+  return suite.fightKind==SuiteFightKind::Opening;
+ }
  // Launch a suite fight from the select screen (or the results
  // retry): install the currently selected tier, start the
- // guard-free encounter, latch the fight, count the attempt.
- // Returns false when a fight is already active or the id has no
- // encounter; the screen stays where it was.
- bool launchSuiteFight(BossId id,unsigned presence) {
-  if(!suite.active) return false;
+ // guard-free fight, latch the fight, count the attempt. The
+ // two-argument form launches encounters (the S1 shape); the
+ // kind form launches either kind. Returns false when a fight is
+ // already live, when the suite is inactive, when the Opening
+ // kind names any boss but the Golden Chicken, or when the id
+ // has no encounter; the screen stays where it was.
+ bool launchSuiteFight(BossId id,unsigned presence) { return launchSuiteFight(SuiteFightKind::Encounter,id,presence); }
+ bool launchSuiteFight(SuiteFightKind kind,BossId id,unsigned presence) {
+  if(!suite.active || suiteFightLive()) return false;
+  if(kind==SuiteFightKind::Opening) {
+   if(id!=BossId::GoldenChicken) return false;
+   if(!startSuiteOpeningFight(presence)) return false;
+   // The preset installs AFTER the handoff: beginRun sets kind
+   // Opening, and combatSoy reads None while kind is Opening, so
+   // installing first would silently drop the tier soy. The
+   // install sets kind Rematch (the S1 soy mechanism) and
+   // re-applies builds over the fresh arena. No fight mechanic
+   // reads kind (only combatSoy, observe's openingVictory flag,
+   // and progressText key on it), so the fight itself is the
+   // opening fight, with the tier soy live and openingVictory
+   // staying clear on a suite victory.
+   installSuitePreset(suite.tier);
+   suite.screen=SuiteScreen::Fight;
+   suite.fightKind=SuiteFightKind::Opening;
+   suite.fightBoss=BossId::GoldenChicken;
+   suite.fightTier=suite.tier;
+   suite.fightPartySize=std::max(1,countPresence(presence));
+   suite.openingAttempts++;
+   return true;
+  }
   installSuitePreset(suite.tier);
   if(!startSuiteEncounter(id,presence)) return false;
   suite.screen=SuiteScreen::Fight;
+  suite.fightKind=SuiteFightKind::Encounter;
   suite.fightBoss=id;
   suite.fightTier=suite.tier;
   suite.fightPartySize=std::max(1,countPresence(presence));
@@ -3125,11 +3202,24 @@ struct Session {
   return true;
  }
  // Restart the live suite fight (the restartSuiteFight JNI, from
- // the suite pause menu). The guard-free helper restarts rematch
+ // the suite pause menu). The guard-free helpers restart rematch
  // and Susano fights that restartRegionalFight refuses in a fresh
- // suite session. Returns false unless a suite fight is live.
+ // suite session, and rebuild the opening fight through the same
+ // handoff a fresh launch uses (restarting mid-cutscene or
+ // mid-QTE rebuilds cleanly: the handoff preamble clears the
+ // cinematic state). Returns false unless a suite fight is live.
  bool restartSuiteFight(unsigned presence) {
-  if(!suite.active || suite.screen!=SuiteScreen::Fight || !regional.has_value()) return false;
+  if(!suiteFightLive()) return false;
+  if(suite.fightKind==SuiteFightKind::Opening) {
+   if(!startSuiteOpeningFight(presence)) { suite.screen=SuiteScreen::Select; return false; }
+   installSuitePreset(suite.tier); // restart equals a fresh launch: the same preset, the same construction
+   suite.fightBoss=BossId::GoldenChicken;
+   suite.fightTier=suite.tier;
+   suite.fightPartySize=std::max(1,countPresence(presence));
+   suite.openingAttempts++;
+   return true;
+  }
+  if(!regional.has_value()) return false;
   const BossId id=regional->id();
   regional.reset();
   if(cinematicDef!=nullptr && std::string(cinematicDef->trigger)=="regional_entrance") { cinematicDef=nullptr; cinematic.reset(); } // a pending entrance cinematic must not freeze the restarted fight (the suite skips entrances)
@@ -3144,9 +3234,18 @@ struct Session {
  // Abandon the live suite fight back to the select screen (the
  // abandonSuiteFight JNI, from the suite pause menu). No defeat,
  // no best-time update, no campaign marking: the fight simply
- // ends. Returns false unless a suite fight is live.
+ // ends. An opening fight restores the arena to the fresh
+ // session-default construction (makeOpeningFight), the state a
+ // fresh suite session holds, and the cinematic state clears
+ // with it. Returns false unless a suite fight is live.
  bool abandonSuiteFight() {
   if(!suite.active || suite.screen!=SuiteScreen::Fight) return false;
+  if(suite.fightKind==SuiteFightKind::Opening) {
+   arena=makeOpeningFight();
+   cinematicDef=nullptr; cinematic.reset(); transitionCutscene.reset(); videoPending=0; phaseCinematicTarget=-1;
+   suite.screen=SuiteScreen::Select;
+   return true;
+  }
   regional.reset();
   if(cinematicDef!=nullptr && std::string(cinematicDef->trigger)=="regional_entrance") { cinematicDef=nullptr; cinematic.reset(); }
   suite.screen=SuiteScreen::Select;
@@ -3160,17 +3259,106 @@ struct Session {
  // Called from the suite tails in stepRegionalFight only.
  void latchSuiteResult(bool victory) {
   if(!regional.has_value()) return;
+  suite.resultKind=SuiteFightKind::Encounter;
   suite.resultBoss=regional->id();
   suite.resultVictory=victory;
   suite.resultTicks=regional->arena().ticks;
   suite.resultPhase=regional->susanoStage()>0?regional->susanoStage():regional->bossPhase();
   suite.resultPartySize=suite.fightPartySize;
   suite.resultTier=suite.fightTier;
-  if(victory) {
-   auto& best=suite.bestTicks[static_cast<std::size_t>(suite.resultBoss)][static_cast<std::size_t>(suite.resultTier)][static_cast<std::size_t>(std::clamp(suite.resultPartySize,1,12))];
-   if(best<0 || suite.resultTicks<static_cast<std::uint64_t>(best)) best=static_cast<std::int64_t>(suite.resultTicks);
-  }
+  suite.recordResultVictory();
   suite.screen=SuiteScreen::Results;
+ }
+ // Latch a suite Opening result BEFORE any reset: the arena ticks
+ // and boss phase live on the main arena, and the suite tail must
+ // capture them on the resolving tick. The Opening best-time key
+ // is separate from the rematch key (same BossId, different
+ // fight); recordResultVictory owns the key choice. Called from
+ // the suite tail in stepSuiteOpeningFight only.
+ void latchSuiteOpeningResult(bool victory) {
+  suite.resultKind=SuiteFightKind::Opening;
+  suite.resultBoss=BossId::GoldenChicken;
+  suite.resultVictory=victory;
+  suite.resultTicks=arena.ticks;
+  suite.resultPhase=arena.boss.phase;
+  suite.resultPartySize=suite.fightPartySize;
+  suite.resultTier=suite.fightTier;
+  suite.recordResultVictory();
+  suite.screen=SuiteScreen::Results;
+ }
+ // Step a live suite Opening fight (Batch S2): the campaign
+ // main-fight tail (the branch at the end of step(), after the
+ // counter and retry prelude) with suite tails and suite
+ // per-tick guards. The order mirrors the campaign tail exactly:
+ // phase-cinematic freeze, close/black-hole QTE freeze, phase
+ // cinematic start, QTE starts, antidote plus per-tick soy,
+ // arena step, ring shake, mastery and participation guards,
+ // cluck countdown, observe plus the suite tail. The suite
+ // branch returns before the step head, so none of this runs
+ // through the campaign tail; duplicating the branch order here
+ // (not the fight mechanics, which stay in Arena and the QTE
+ // helpers) is what keeps the suite fight the campaign fight.
+ void stepSuiteOpeningFight(const std::array<Input,12>& in,unsigned presence) {
+  // Defensive: a resolved run never steps again. The latch moves
+  // the screen to Results on the resolving tick, so this only
+  // fires if a caller steps a stale fight directly.
+  if(progress.result!=RunResult::Active) return;
+  if(cinematicDef!=nullptr && (std::string(cinematicDef->id)=="phoenix_awakening" || std::string(cinematicDef->id)=="poltriumph")) {
+   if(transitionCutscene.inBeats()) { stepTransitionBeats(in,presence); return; }
+   if(!cinematic.finished) stepCinematic(in,presence);
+   if(cinematic.finished) applyPhaseCinematicOutcome(presence);
+   return;
+  }
+  if(cinematicDef==&closeQteDef()) {
+   if(!cinematic.finished)stepCinematic(in,presence);
+   if(cinematic.finished)applyCloseQteOutcome(in,presence);
+   return;
+  }
+  if(cinematicDef==&blackHoleQteDef()) {
+   if(!cinematic.finished)stepCinematic(in,presence);
+   if(cinematic.finished)applyBlackHoleQteOutcome(presence);
+   return;
+  }
+  if(startPhaseCinematic(in,presence)) { stepTransitionBeats(in,presence); return; }
+  if(startBlackHoleQte(presence)) { stepCinematic(in,presence); return; }
+  if(startCloseQte(in,presence)) {stepCinematic(in,presence);return;}
+  for(unsigned i=0;i<12;i++) {
+   const bool held=(presence&(1u<<i)) && in[i].connected && !in[i].cancel && in[i].guard && in[i].interact;
+   if(held && !antidoteHeld[i]) useAntidote(i);
+   antidoteHeld[i]=held;arena.soy[i]=progress.combatSoy(i);
+  }
+  arena.step(in);
+  if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)
+  // Suite per-tick guards (S2, mirroring S1's regional guards):
+  // mastery XP banks nothing (zero the accumulators without
+  // granting, so tier builds never drift), participation credit
+  // is never observed, and hunger never ticks (D-S14). There is
+  // no Domain-spend site on the main-arena path: the spend block
+  // lives in stepRegionalFight only, and the main arena never
+  // sets domainActive, so the Domain guard here is structural
+  // and the S2 suite pins the charge intact across the fight.
+  for(auto& row:arena.masteryXp) row.fill(0);
+  if(arena.combat && arena.targetHealth>0 && arena.boss.state!=BossState::Defeated &&
+     (arena.boss.state==BossState::Flight || arena.boss.state==BossState::Approach || arena.boss.state==BossState::Recovery)) {
+   if(--bossCluckCountdown<=0) {
+    bossCluckCountdown=720;
+    for(auto& p:arena.players) if(p.connected) p.events|=65536u;
+   }
+  }
+  if(progress.observe(arena,presence)) {
+   // Suite tail: latch boss, ticks, and phase on the resolving
+   // tick, and suppress every campaign effect of the campaign
+   // tail: no recordOpeningVictory, no beginDomainShow, no
+   // defeat guidance, no world.enter, no meal.reward.
+   // observe() itself moves only the suite-owned progress
+   // counters (victories/defeats/result); kind is Rematch, so
+   // openingVictory stays clear, and the exit reset plus
+   // re-restore erase the counters (pinned by the S2 isolation
+   // extension in the S2 suite).
+   latchSuiteOpeningResult(progress.result==RunResult::Victory);
+  }
+  // No meal.reward: the campaign tail grants win tickets once
+  // poltriumphDefeated lands; the suite grants nothing.
  }
  // One suite tick. The host slot (lowest present AND connected,
  // recomputed every tick) drives the screens; other players'
@@ -3193,7 +3381,10 @@ struct Session {
   suite.lastHost=host;
   if(host<0) {
    syncSuiteMirrors();
-   if(suite.screen==SuiteScreen::Fight && regional.has_value()) { updatePartyCamera(presence); camera.update(cinematicDef,cinematic,reducedMotion); stepRegionalFight(in,presence); }
+   if(suite.screen==SuiteScreen::Fight) {
+    if(regional.has_value()) { updatePartyCamera(presence); camera.update(cinematicDef,cinematic,reducedMotion); stepRegionalFight(in,presence); }
+    else if(suite.fightKind==SuiteFightKind::Opening) { updatePartyCamera(presence); camera.update(cinematicDef,cinematic,reducedMotion); stepSuiteOpeningFight(in,presence); }
+   }
    return;
   }
   const Input& h=in[static_cast<std::size_t>(host)];
@@ -3215,15 +3406,19 @@ struct Session {
    if(navDown) suite.selection=(suite.selection+1)%kSuiteRowCount;
    if(tierLeft) { suite.tier=suiteTierPrev(suite.tier); installSuitePreset(suite.tier); }
    if(tierRight) { suite.tier=suiteTierNext(suite.tier); installSuitePreset(suite.tier); }
-   if(confirmEdge) launchSuiteFight(suiteRowBoss(suite.selection),presence);
+   if(confirmEdge) launchSuiteFight(suiteRowKind(suite.selection),suiteRowBoss(suite.selection),presence);
    if(dodgeEdge && suite.screen==SuiteScreen::Select) suite.exitRequested=true; // Confirm wins a same-tick tie: a launch must not also request exit
   } else if(suite.screen==SuiteScreen::Results) {
-   if(confirmEdge) launchSuiteFight(suite.resultBoss,presence);
+   if(confirmEdge) launchSuiteFight(suite.resultKind,suite.resultBoss,presence);
    if(dodgeEdge && suite.screen==SuiteScreen::Results) suite.screen=SuiteScreen::Select; // Confirm wins a same-tick tie: a retry must not bounce to select and strand the live fight
   } else if(regional.has_value()) {
    updatePartyCamera(presence);
    camera.update(cinematicDef,cinematic,reducedMotion);
    stepRegionalFight(in,presence);
+  } else if(suite.fightKind==SuiteFightKind::Opening) {
+   updatePartyCamera(presence);
+   camera.update(cinematicDef,cinematic,reducedMotion);
+   stepSuiteOpeningFight(in,presence);
   } else {
    suite.screen=SuiteScreen::Select; // the fight ended without a latch (defensive): never strand the suite on a dead fight screen
   }
