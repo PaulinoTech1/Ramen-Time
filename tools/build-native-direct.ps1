@@ -4,6 +4,6 @@ $compiler=Join-Path $Sdk 'ndk/29.0.14206865/toolchains/llvm/prebuilt/windows-x86
 if(!(Test-Path $compiler)) { throw 'Pinned NDK r29 missing' }
 New-Item -ItemType Directory -Force (Split-Path $Output -Parent) | Out-Null
 $root=Split-Path $PSScriptRoot -Parent
-& $compiler --target=aarch64-linux-android29 -std=c++20 -O2 -fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections -Wall -Wextra -Werror -g -fstack-protector-strong -fPIC -shared -static-libstdc++ '-Wl,-z,max-page-size=16384' '-Wl,-z,relro,-z,now' '-Wl,--gc-sections' '-Wl,--icf=safe' -I $root "$root/app/src/main/cpp/native.cpp" "$root/app/src/main/cpp/upscale/gl_upscaler.cpp" -lGLESv3 -lEGL -llog -o $Output
+& $compiler --target=aarch64-linux-android29 -std=c++20 -O2 -flto=thin -mtune=cortex-x4 -fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections -Wall -Wextra -Werror -g -fstack-protector-strong -fPIC -shared -static-libstdc++ '-Wl,-z,max-page-size=16384' '-Wl,-z,relro,-z,now' '-Wl,--gc-sections' '-Wl,--icf=safe' -I $root "$root/app/src/main/cpp/native.cpp" "$root/app/src/main/cpp/upscale/gl_upscaler.cpp" -lGLESv3 -lEGL -llog -o $Output
 if($LASTEXITCODE -ne 0) { throw 'Native compile/link failed' }
 Write-Output "Built native ARM64 library: $Output"

@@ -9,8 +9,12 @@ if(ANDROID)
  # with CMAKE_BUILD_TYPE=Debug, whose flags carry no -O, so the engine shipped at -O0.
  # Set it on the target so every variant gets it. Keep in step with tools/build-native-direct.ps1.
  # No -ffast-math / -ffp-contract change: float results must stay as the host replays expect.
- target_compile_options(ramentime PRIVATE -O2 -fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections)
- target_link_options(ramentime PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,relro,-z,now" "-Wl,--gc-sections" "-Wl,--icf=safe")
+ # ThinLTO + -mtune=cortex-x4 (Pixel 10 Pro XL big core): scheduling only, so the binary still
+ # runs on every arm64 phone. Measured 2026-11-18 on the device replay benchmark
+ # (ReplayDeterminismTest): -O2 6.44 ms, +ThinLTO/-mtune 6.28-6.31 ms, -O3 -mcpu=cortex-x4 6.38 ms
+ # (no gain, larger, armv9-only). All three replayed identical checkpoint hashes.
+ target_compile_options(ramentime PRIVATE -O2 -flto=thin -mtune=cortex-x4 -fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections)
+ target_link_options(ramentime PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,relro,-z,now" "-Wl,--gc-sections" "-Wl,--icf=safe" -flto=thin -O2)
 else()
  enable_testing()
  add_executable(chicken_pressure_tests tests/chicken_pressure_tests.cpp)

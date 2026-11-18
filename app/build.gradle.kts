@@ -52,6 +52,7 @@ dependencies {
  testImplementation("junit:junit:4.13.2")
  // Tier 2 instrumentation smoke test only; never ships in the app APK.
  androidTestImplementation("androidx.test.ext:junit:1.2.1")
+ androidTestImplementation("androidx.test:runner:1.6.2") // provides testInstrumentationRunner (AndroidJUnitRunner); ext:junit does not pull it in
  // Wireless controllers (Milestone B): WebSocket server + QR codes.
  // Versions are pinned; slf4j-api is Java-WebSocket's compile-scope
  // dependency, pinned explicitly so no transitive drift is possible.
