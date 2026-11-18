@@ -7,6 +7,7 @@
 #      :app:testDebugUnitTest :app:lintDebug :controller-diagnostics:assembleDebug
 #   2. tests/run-controllers-compile.cmd   (whole controllers package vs android.jar)
 #   3. tests/run-virtual-gamepad.cmd       (fake-Android harness, tests/java-virtual)
+#   4. tests/run-haptic-router.cmd         (event bits to rumble events, incl. the Living Arena props)
 # Exit code 0 only if every step passes. Nothing is installed on a device.
 #
 # Signing: app/build.gradle.kts never generates a key. The keystore is
@@ -43,6 +44,7 @@ Step 'gradle gate' {
 }
 Step 'controllers compile' { cmd /c tests\run-controllers-compile.cmd }
 Step 'virtual gamepad' { cmd /c tests\run-virtual-gamepad.cmd }
+Step 'haptic router' { cmd /c tests\run-haptic-router.cmd }
 
 Write-Host "`n== java-gate summary"
 $results.GetEnumerator() | ForEach-Object { Write-Host ('  {0,-20} {1}' -f $_.Key, $_.Value) }

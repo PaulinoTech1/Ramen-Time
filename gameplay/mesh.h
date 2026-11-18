@@ -76,7 +76,9 @@ inline constexpr std::array<float,6> kBoxFaceShades{{0.7f,0.85f,0.6f,1.f,0.75f,0
 // constructions per frame before vs after caching; the counters change
 // no geometry and never affect the determinism checksum.
 struct MeshBuildCounters { unsigned long long primitives{}; unsigned long long vertices{}; };
-inline MeshBuildCounters meshBuildCounters;
+// thread_local: model builders may run on JobPool workers (gameplay/job_pool.h); each
+// thread counts its own builds. The GL thread and every host test read their own thread.
+inline thread_local MeshBuildCounters meshBuildCounters;
 inline void meshBuildCountersReset() { meshBuildCounters={}; }
 // A unit box centred at the origin, half-size hs per axis. 36 vertices
 // (12 triangles), face normals. The shade is 1 everywhere (a material

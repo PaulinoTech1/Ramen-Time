@@ -230,7 +230,7 @@ int main() {
   a.players[11].health=42; a.players[11].inventory=5; a.players[11].x=2.5f;
   a.boss.timesTargeted[11]=7;
   const auto text=saveArenaState(a);
-  require(text.rfind("RTARENA 6 ",0)==0,"arena saves at version 6");
+  require(text.rfind("RTARENA 7 ",0)==0,"arena saves at version 7");
   Arena back(false);
   require(loadArenaState(text,back),"arena v6 loads");
   require(back.players[11].health==42 && back.players[11].inventory==5 && back.players[11].x==2.5f,"slot 11 arena player survives");

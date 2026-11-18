@@ -55,6 +55,26 @@ final class CuePlayer {
   play(concat(concat(chirp,chirp),sweep(650,180,90)));
  }
 
+ // Living Arena prop moves: heavier, noisier cues than any egg sound, one per prop.
+ private long propAt;
+ private boolean propThrottled() { long now=SystemClock.uptimeMillis(); if(now-propAt<80) return true; propAt=now; return false; }
+ void playPropGrab() { if(propThrottled()) return; play(mix(sweep(260,620,140),noise(140,.25))); }
+ void playPropSlam() { play(concat(mix(mix(tone(523,260),tone(784,200)),sweep(130,40,260)),mix(noise(220,.6),sweep(90,40,220)))); } // stockpot: metal clang, broth splash
+ void playPropPin() { play(concat(noise(150,.7),mix(sweep(150,45,260),noise(200,.4)))); }                                       // awning: canvas rip, crash
+ void playPropRoll() { play(concat(mix(sweep(85,65,320),noise(320,.2)),mix(sweep(140,40,200),noise(120,.5)))); }               // barrel: rumbling roll, wooden crack
+ void playPropBlaze() { play(concat(sweep(380,1300,130),mix(noise(300,.45),sweep(240,120,300)))); }                             // lantern: swing, then fire
+ void playPropLaunch() { play(concat(sweep(300,900,90),mix(noise(260,.65),sweep(200,45,240)))); }                              // debris: launch, crash
+ void playPropLanding() { play(mix(sweep(95,28,360),noise(300,.55))); }                                                         // the Chicken's thrown prop lands
+ private short[] noise(int ms,double level) {
+  int n=Math.max(1,ms*RATE/1000); short[] out=new short[n]; long seed=0x5DEECE66DL+ms;
+  for(int i=0;i<n;i++) { seed=(seed*0x5DEECE66DL+0xBL)&((1L<<48)-1); double r=((seed>>>17)/(double)(1L<<31))*2-1; double env=Math.min(1.0,i/(0.003*RATE))*Math.pow(1.0-(double)i/n,1.6); out[i]=(short)(r*env*level*0.4*Short.MAX_VALUE); }
+  return out;
+ }
+ private short[] mix(short[] a,short[] b) {
+  short[] out=new short[Math.max(a.length,b.length)];
+  for(int i=0;i<out.length;i++) { int v=(i<a.length?a[i]:0)+(i<b.length?b[i]:0); out[i]=(short)Math.max(Short.MIN_VALUE,Math.min(Short.MAX_VALUE,v)); }
+  return out;
+ }
  private short[] silence(int ms) { return new short[Math.max(1,ms*RATE/1000)]; }
 
  private short[] pop() { return tone(1200,30); }

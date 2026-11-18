@@ -5,6 +5,7 @@ exit codes. This avoids the stalled CMake manifest-link probe on this host.
 """
 import concurrent.futures
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -16,8 +17,14 @@ out.mkdir(parents=True, exist_ok=True)
 build = root / '.tools/h'
 build.mkdir(parents=True, exist_ok=True)
 cmake = (root / 'CMakeLists.txt').read_text()
-targets = dict(re.findall(r'add_executable\((\w+)\s+(tests/[\w/]+\.cpp)\)', cmake))
+# A target may list extra sources after its test file (upscale_gl_tests links gl_upscaler.cpp).
+targets = {name: [main] + extra.split() for name, main, extra in
+           re.findall(r'add_executable\((\w+)\s+(tests/[\w/]+\.cpp)([^)]*)\)', cmake)}
+fake_gl = set(re.findall(r'target_include_directories\((\w+)\s+PRIVATE\s+\$\{CMAKE_CURRENT_SOURCE_DIR\}/tests/fake', cmake))
 suites = re.findall(r'add_test\(NAME\s+([\w-]+)\s+COMMAND\s+(\w+)\)', cmake)
+# --no-wx: keep /W4 but do not fail on warnings (separates real test failures from MSVC warning drift).
+no_wx = "--no-wx" in sys.argv
+sys.argv = [a for a in sys.argv if a != "--no-wx"]
 if len(sys.argv) > 1:
     selected = set(sys.argv[1:])
     suites = [(s, t) for s, t in suites if s in selected]
@@ -34,9 +41,13 @@ def run(suite):
     name, target = suite
     exe = build / (name + '.exe')
     command = ['cl', '/nologo', '/std:c++20', '/EHsc', '/W4', '/WX', '/O2',
-               '/I', str(root), str(root / targets[target]),
+               '/I', str(root), *[str(root / source) for source in targets[target]],
                '/Fe:' + str(exe), '/Fo:' + str(build / (name + '.obj'))]
-    if target in ("stream_tests","gl_state_tests"): command[1:1]=["/I", str(root / "tests/fake")]
+    if no_wx: command.remove('/WX')
+    if target in fake_gl: command[1:1]=["/I", str(root / "tests/fake")]  # host GL stand-ins (CMake lists tests/fake first)
+    if len(targets[target]) > 1:  # several sources: /Fo must name a directory
+        objdir = build / name; objdir.mkdir(exist_ok=True)
+        command = [c if not c.startswith('/Fo:') else '/Fo:' + os.path.join(str(objdir), '') for c in command]
     try:
         compile_result = subprocess.run(command, cwd=root, capture_output=True, timeout=120)
         log = compile_result.stdout + compile_result.stderr

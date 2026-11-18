@@ -34,6 +34,14 @@ public final class AndroidFeedback implements Feedback {
    long[] timings; int[] amplitudes;
    switch(event) {
     case GroundSlam: timings=new long[]{75,35,150}; amplitudes=new int[]{255,0,200}; break;
+    // Living Arena prop moves: one unmistakable shape per prop (UNVERIFIED until felt on a controller).
+    case PropMove: timings=new long[]{35}; amplitudes=new int[]{110}; break;                                         // the grab
+    case PropSlam: timings=new long[]{40,30,220}; amplitudes=new int[]{150,0,255}; break;                             // stockpot: heave, then the slam
+    case PropPin: timings=new long[]{50,30,50,30,170}; amplitudes=new int[]{200,0,200,0,255}; break;                  // awning: rip, rip, crash
+    case PropRoll: timings=new long[]{30,20,30,20,30,20,130}; amplitudes=new int[]{110,0,150,0,190,0,255}; break;     // barrel: rumbling roll into the hit
+    case PropBlaze: timings=new long[]{90,30,250}; amplitudes=new int[]{240,0,110}; break;                            // lantern: the swing, then the burn
+    case PropLaunch: timings=new long[]{50,25,200}; amplitudes=new int[]{255,0,180}; break;                           // debris: launch and crash
+    case PropLanding: timings=new long[]{130,60,90}; amplitudes=new int[]{255,0,140}; break;                          // the Chicken's thrown prop lands
     case Dodge: case ChargeReady: timings=new long[]{25}; amplitudes=new int[]{70}; break;
     // Stage B: the pickup gets its own light double-tap, distinct
     // from the single-blip Dodge/ChargeReady and the heavier

@@ -34,6 +34,14 @@ template<class Archive> void fields(Archive& ar, GoldenChicken& b) {
   ar(b.spiralCX,b.spiralCZ,b.spiralAngle,b.spiralPX,b.spiralPZ,b.pinballArmed,b.pinballRebounds);
  }
 }
+// Living Arena (RTARENA 7): the Market props. Older saves carry none; their
+// default ArenaProps (layoutPhase 0) lays the arena out for the boss phase on
+// the next step. interactLatch is transient and never stored.
+template<class Archive> void fields(Archive& ar, ArenaProps& p) {
+ ar(p.layoutPhase,p.hitStop,p.bossPinTicks,p.bossSlowTicks,p.bossProp,p.bossPropCooldown);
+ for(auto& prop:p.props) ar(prop.kind,prop.state,prop.x,prop.z,prop.vx,prop.vz,prop.tx,prop.tz,prop.timer,prop.user);
+ for(int i=0;i<12;++i) ar(p.moveProp[static_cast<std::size_t>(i)],p.moveTicks[static_cast<std::size_t>(i)]);
+}
 template<class Archive> void fields(Archive& ar, Arena& a) {
  ar(a.targetHealth,a.combat,a.finalPhase,a.ticks);
  if(ar.version>=2) ar(a.poltriumphDefeated,a.defeatTick);
@@ -43,9 +51,10 @@ template<class Archive> void fields(Archive& ar, Arena& a) {
  fields(ar,a.boss);
  if(ar.version>=6) { for(auto& p:a.players) fields(ar,p); } else { for(int i=0;i<4;i++) fields(ar,a.players[static_cast<std::size_t>(i)]); }
  for(auto& e:a.eggs) fields(ar,e);
+ if(ar.version>=7) fields(ar,a.props);
 }
 struct StateWriter {
- int version{6}; std::ostringstream stream;
+ int version{7}; std::ostringstream stream;
  StateWriter() { stream.imbue(std::locale::classic()); stream<<std::setprecision(std::numeric_limits<float>::max_digits10); }
  template<class T> void one(T& v) { if constexpr(std::is_enum_v<T>) stream<<static_cast<int>(v)<<' '; else stream<<v<<' '; }
  template<class... T> void operator()(T&... v) { (one(v),...); }
@@ -82,17 +91,33 @@ inline bool validState(const Arena& a) {
  if(a.garlicMarkTicks<0 || a.garlicMarkTicks>180 || a.burnTicks<0 || a.burnTicks>180 || a.burnTick<0 || a.burnTick>=30 || a.burnDamage<1 || a.burnDamage>2) return false;
  for(const auto& p:a.players) if(p.x< -a.playerHalfWidth() || p.x>a.playerHalfWidth() || p.z< -4.5f || p.z>5 || p.health<0 || p.health>400 || p.inventory<0 || p.inventory>(a.combat?24:8) || p.chargeTicks<0 || p.chargeTicks>60 || p.refillTicks<0 || p.refillTicks>60 || p.reviveTicks<0 || p.reviveTicks>=90 || p.reviveTarget<-1 || p.reviveTarget>11 || p.poisonDoses<0 || p.poisonDoses>2 || p.poisonTicks<0 || p.poisonTicks>=30 || p.stunTicks<0 || p.stunTicks>1000 || p.reviveProtectionTicks<0 || p.reviveProtectionTicks>1000 || p.stunImmuneTicks<0 || p.stunImmuneTicks>1000) return false;
  for(const auto& e:a.eggs) if(e.owner<0 || e.owner>11 || e.age<0 || e.age>3 || e.damage<0 || e.damage>kMaxEggDamage || e.travelTime<=0 || e.travelTime>2 || std::abs(e.x)>100 || std::abs(e.z)>100 || std::abs(e.vx)>100 || std::abs(e.vz)>100 || e.targetHeight<0 || e.targetHeight>10) return false;
+ { // Living Arena props (RTARENA 7)
+  const auto& pr=a.props;
+  if(pr.layoutPhase<0 || pr.layoutPhase>3 || pr.hitStop<0 || pr.hitStop>kPropHitStopTicks || pr.bossPinTicks<0 || pr.bossPinTicks>kAwningPinTicks || pr.bossSlowTicks<0 || pr.bossSlowTicks>kStockpotSlowTicks) return false;
+  if(pr.bossProp< -1 || pr.bossProp>=kArenaPropMax || pr.bossPropCooldown<0 || pr.bossPropCooldown>1000) return false;
+  for(const auto& q:pr.props) {
+   if(static_cast<int>(q.kind)<0 || static_cast<int>(q.kind)>=kPropKinds || static_cast<int>(q.state)<0 || static_cast<int>(q.state)>=kPropStates) return false;
+   if(!std::isfinite(q.x) || !std::isfinite(q.z) || !std::isfinite(q.vx) || !std::isfinite(q.vz) || !std::isfinite(q.tx) || !std::isfinite(q.tz)) return false;
+   if(std::abs(q.x)>13 || std::abs(q.z)>8 || std::abs(q.vx)>1 || std::abs(q.vz)>1 || std::abs(q.tx)>13 || std::abs(q.tz)>8 || q.timer<0 || q.timer>2000 || q.user< -1 || q.user>11) return false;
+  }
+  if(pr.bossProp>=0) { const auto st=pr.props[static_cast<std::size_t>(pr.bossProp)].state; if(st!=PropState::BossReach && st!=PropState::BossFlight) return false; }
+  for(int i=0;i<12;++i) {
+   const int m=pr.moveProp[static_cast<std::size_t>(i)], t=pr.moveTicks[static_cast<std::size_t>(i)];
+   if(m< -1 || m>=kArenaPropMax || t<0 || t>60) return false;
+   if(m>=0) { const auto& q=pr.props[static_cast<std::size_t>(m)]; if(q.user!=i || (q.state!=PropState::InMove && q.state!=PropState::Rolling && q.state!=PropState::Flying && q.state!=PropState::Broken)) return false; }
+  }
+ }
  return true;
 }
 inline std::string saveArenaState(const Arena& arena) {
  Arena copy=arena; StateWriter writer; fields(writer,copy); const auto payload=writer.stream.str();
- return "RTARENA 6 "+std::to_string(stateHash(payload))+"\n"+payload;
+ return "RTARENA 7 "+std::to_string(stateHash(payload))+"\n"+payload;
 }
 inline bool loadArenaState(const std::string& text,Arena& destination) {
  if(text.size()>65536) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream header(text.substr(0,newline)); std::string magic; int version{}; std::uint32_t hash{};
- if(!(header>>magic>>version>>hash) || magic!="RTARENA" || version<1 || version>6) return false;
+ if(!(header>>magic>>version>>hash) || magic!="RTARENA" || version<1 || version>7) return false;
  header>>std::ws; if(!header.eof()) return false;
  const auto payload=text.substr(newline+1); if(stateHash(payload)!=hash) return false;
  Arena candidate; StateReader reader(payload,version); fields(reader,candidate); reader.stream>>std::ws;

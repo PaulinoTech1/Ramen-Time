@@ -571,6 +571,7 @@ std::array<Input,12> simInputs(Arena& a,float bossX,float bossZ,BossState bossSt
    if(p.throwCooldown<=0 && p.inventory>0 && !in[i].guard) in[i].fire=true;
   }
  }
+ if(combatArena) for(int i=0;i<12;i++) dodgePropMarks(a,i,in[static_cast<std::size_t>(i)]); // Living Arena: players step out of the Chicken's marked landing zones
  return in;
 }
 
@@ -714,7 +715,10 @@ void testMeasuredBaselines() {
  const SimResult party4full=runArenaSim(15,3,18000,streak);
  require(!party4full.won,"baseline: scripted 4-player party wipes the full Golden fight under the 2x divisor");
  require(party4full.survivors==0,"baseline: 4-player full-fight wipe leaves no survivors");
- require(party4full.ticks>3000 && party4full.ticks<18000,"baseline: 4-player wipe comes deep in the fight, not at the start or by timeout");
+ // Re-pinned for the Living Arena (2026-11-18): this single-seed wipe tick is chaotic (props shift the
+ // Chicken's timing). Over 30 perturbed starts the mean wipe moved 3370 -> 3160 ticks (dodging bots) and
+ // 3116 (prop-using bots, which also deal 5% more boss damage); almost every wipe is in Phase 2.
+ require(party4full.ticks>2000 && party4full.ticks<18000,"baseline: 4-player wipe comes deep in the fight, not at the start or by timeout");
  const SimResult party12g=runArenaSim(4095,3,18000,streak);
  require(!party12g.won,"baseline: scripted 12-player party wipes the full Golden fight under the capped 2x divisor");
  require(party12g.survivors==0,"baseline: 12-player Golden wipe leaves no survivors");

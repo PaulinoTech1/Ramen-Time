@@ -14,6 +14,8 @@ public final class HapticRouter {
  private HapticRouter() {}
  /** Bit 65536: the menacing boss cluck. Sound only, never a haptic. */
  public static final int CLUCK_SOUND_BIT=65536;
+ /** Living Arena prop bits (gameplay/arena_props.h kEventProp*). */
+ public static final int PROP_MOVE_BIT=1<<17, PROP_SLAM_BIT=1<<18, PROP_PIN_BIT=1<<19, PROP_ROLL_BIT=1<<20, PROP_BLAZE_BIT=1<<21, PROP_LAUNCH_BIT=1<<22, PROP_LANDING_BIT=1<<23;
  /** Resolve raw arena event bits to the one haptic event for this
   * player this frame, or null when nothing haptic remains (zero
   * bits, or the sound-only cluck alone). Priority, highest first:
@@ -26,11 +28,21 @@ public final class HapticRouter {
   int events=rawEvents & ~CLUCK_SOUND_BIT;
   if(events==0) return null;
   if((events&32768)!=0) return Feedback.Event.GroundSlam;
+  // Living Arena prop moves (arena_props.h): each prop's impact has its own
+  // feel. Bits 18..22 are the player's own prop landing; bit 23 is the
+  // Golden Chicken's hurled prop landing near the player.
+  if((events&PROP_SLAM_BIT)!=0) return Feedback.Event.PropSlam;
+  if((events&PROP_PIN_BIT)!=0) return Feedback.Event.PropPin;
+  if((events&PROP_ROLL_BIT)!=0) return Feedback.Event.PropRoll;
+  if((events&PROP_BLAZE_BIT)!=0) return Feedback.Event.PropBlaze;
+  if((events&PROP_LAUNCH_BIT)!=0) return Feedback.Event.PropLaunch;
+  if((events&PROP_LANDING_BIT)!=0) return Feedback.Event.PropLanding;
   if((events&8192)!=0) return Feedback.Event.PlayerThrown;
   if((events&4096)!=0) return Feedback.Event.PoisonPeck;
   if((events&512)!=0) return Feedback.Event.PhoenixScream;
   if((events&64)!=0) return Feedback.Event.Cluck;
   if((events&32)!=0) return Feedback.Event.PlayerDamage;
+  if((events&PROP_MOVE_BIT)!=0) return Feedback.Event.PropMove;
   if((events&4)!=0) return Feedback.Event.EggImpact;
   if((events&2)!=0) return Feedback.Event.EggThrow;
   if((events&(128|256))!=0) return Feedback.Event.Revived;

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include "bosses/golden_chicken.h"
+#include "arena_props.h"
 #include "boss_scaling.h"
 #include "build_types.h"
 #include "collision.h"
@@ -108,6 +109,7 @@ struct Arena {
   masteryCooldown[static_cast<std::size_t>(player)][static_cast<std::size_t>(techIndex)]=kMasteryXpCooldownTicks;
   return true;
  }
+ ArenaProps props; // Living Arena: the Market's props and the Golden Chicken's arena changes (combat arena only; RTARENA 7)
  int targetHealth{100};
  bool combat{}; GoldenChicken boss; int finalPhase{1}; bool poltriumphDefeated{}; std::uint64_t defeatTick{}; // finalPhase: 1 legacy Phase I fixture, 2 adds Phoenix Flower, 3 adds Poltriumph
  // Multiplayer scaling (latched at fight start): 600 solo, +450 per extra player.
@@ -146,7 +148,8 @@ struct Arena {
  bool nearSupply(float x,float z) const { for(int i=0;i<(wideArena?kSupplyCount:8);i++) { float dx=x-supplyX(i),dz=z-supplyZ(i); if(dx*dx+dz*dz<1.5625f) return true; } return false; }
  static float safe(float v) { return std::isfinite(v)?std::clamp(v,-1.f,1.f):0.f; }
  void setPresence(unsigned mask) { for(unsigned i=0;i<12;++i) players[i].present=(mask&(1u<<i))!=0; }
- void cancelActions(int i) { auto& p=players[i]; p.charging=false; p.chargeTime=0; p.chargeTicks=0; p.chargeBlocked=true; p.dodgeTime=0; p.evading=false; p.reviveTicks=0; p.reviveTarget=-1; p.vx=p.vz=0; p.guarding=false; }
+ int damageScaleFor(int i) const { return damageScalePercent(encounterPartySize)*build[static_cast<std::size_t>(i)].bossDamagePercent/100; }
+ void cancelActions(int i) { props.cancelMove(i); auto& p=players[i]; p.charging=false; p.chargeTime=0; p.chargeTicks=0; p.chargeBlocked=true; p.dodgeTime=0; p.evading=false; p.reviveTicks=0; p.reviveTarget=-1; p.vx=p.vz=0; p.guarding=false; }
  void clearEvents() { for(auto& p:players) p.events=0; }
  // Batch B/A8: the latest pickup's actual delta while it is fresh
  // (60 ticks, one second), else 0. Unsigned tick arithmetic makes a
@@ -169,6 +172,8 @@ struct Arena {
    // at whatever the fixture or record says.
    if(targetHealth==600 && n>0) { phaseMaxHealth=scalingHealthFor(goldenOpeningScaling(),n); targetHealth=phaseMaxHealth; }
   }
+  // Living Arena: the Market is laid out for the boss phase, and a prop hit freezes the whole fight briefly (hit-stop).
+  if(combat) { props.ensureLayout(boss.phase); if(props.hitStop>0) { --props.hitStop; return; } }
   for(int i=0;i<12;++i) {
    auto& p=players[i]; const auto& in=inputs[i]; p.connected=p.present&&in.connected&&p.health>0;
    // R3 lock-on / L2 aim (DualSense build 1 + lock-on fix): fight-only.
@@ -200,6 +205,8 @@ struct Arena {
    if(!p.connected) { cancelActions(i); continue; }
    if(p.stunTicks>0) { --p.stunTicks; if(soy[i]==Soy::Dialectic) --p.stunTicks; cancelActions(i); continue; }
    if(in.cancel) cancelActions(i);
+   // Living Arena: a prop signature move locks the player (no walking, throwing or dodging) until it finishes.
+   if(combat && propPlayerStep(*this,i,in.interact && !in.cancel,in.guard || in.fire || in.dodge || p.charging || p.dodgeTime>0)) { p.evading=false; p.guarding=false; continue; }
    p.guarding=in.guard && !in.cancel; // held input: braced this tick unless cancelled
    float x=safe(in.x),z=safe(in.z),len=std::sqrt(x*x+z*z);
    if(len>1) { x/=len; z/=len; }
@@ -331,7 +338,7 @@ struct Arena {
    for(int i=0;i<12;++i) views[i]={players[i].x,players[i].z,players[i].connected,players[i].evading,players[i].health};
    const float previousHeight=boss.height;
    const BossState stateBeforeBossStep=boss.state;
-   { ProfileSpan ai(profiler,ProfileMetric::BossAi); boss.step(views); }
+   if(!props.bossHeld(ticks)) { ProfileSpan ai(profiler,ProfileMetric::BossAi); boss.step(views); } // pinned or reaching: it stands; slowed: every other tick
    if(stateBeforeBossStep==BossState::Transition && boss.state!=BossState::Transition) clearAllLocks(); // phase transition completed inside boss.step: every lock breaks
    // Ground impact is feedback for the party, independent of taking damage.
    const bool groundImpact=boss.ringImpact || (previousHeight>.05f && boss.height<=.05f)
@@ -339,7 +346,7 @@ struct Arena {
    if(groundImpact) for(auto& p:players) if(p.connected) p.events|=32768u;
    for(int i=0;i<12;++i) { auto& p=players[i];
     const bool trappedByFirstPulse=boss.attack==BossAttack::Scream && boss.elapsed==30 && p.stunTicks>0;
-    if(p.connected && !p.evading && !trappedByFirstPulse && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && !(boss.ringImpact && (boss.ringDodgeMask&(1u<<i))!=0) && boss.danger(p.x,p.z)) {
+    if(!props.bossPinned() && p.connected && !p.evading && !trappedByFirstPulse && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && !(boss.ringImpact && (boss.ringDodgeMask&(1u<<i))!=0) && boss.danger(p.x,p.z)) {
      int bossDmg=resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric,boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck);
      // More players bring greater attack pressure, not another HP increase.
      // Latch the party size for this fight; losing a teammate does not lower it.
@@ -380,6 +387,7 @@ struct Arena {
    float dx=boss.blackHoleX-p.x,dz=boss.blackHoleZ-p.z,d2=dx*dx+dz*dz;
    if(d2<=GoldenChicken::kBlackHoleRadius*GoldenChicken::kBlackHoleRadius && d2>0.0001f) { float dd=std::sqrt(d2); p.x=std::clamp(p.x+dx/dd*GoldenChicken::kBlackHolePull,-playerHalfWidth(),playerHalfWidth()); p.z=std::clamp(p.z+dz/dd*GoldenChicken::kBlackHolePull,-4.5f,5.f); }
   }
+  if(combat) propWorldStep(*this); // launched props, the Chicken's reach and throw, burning stalls
   if(combat) { // garlic mark and chili burn tick down; the burn deals damage every 30 ticks
    if(garlicMarkTicks>0) { --garlicMarkTicks; if(garlicMarkTicks==0) garlicMarkCutsDamage=false; }
    if(burnTicks>0) { --burnTicks; if(++burnTick>=30) { burnTick=0; if(targetHealth>0) targetHealth=std::max(0,targetHealth-burnDamage); } }
@@ -413,7 +421,7 @@ struct Arena {
   }
   if((combat && targetHealth>0) || allowRevive) for(int i=0;i<12;i++) {
    auto& helper=players[i]; const auto& in=inputs[i]; int target=-1; float nearest=3.0625f;
-   if(helper.connected && helper.health>0 && helper.stunTicks==0 && in.interact && !in.fire && !in.charge && !in.dodge && !in.cancel && !helper.evading && std::abs(safe(in.x))<.1f && std::abs(safe(in.z))<.1f && (helper.events&(32|2))==0) {
+   if(helper.connected && helper.health>0 && helper.stunTicks==0 && props.moveProp[static_cast<std::size_t>(i)]<0 && in.interact && !in.fire && !in.charge && !in.dodge && !in.cancel && !helper.evading && std::abs(safe(in.x))<.1f && std::abs(safe(in.z))<.1f && (helper.events&(32|2))==0) {
     for(int j=0;j<12;j++) if(i!=j && players[j].present && players[j].health==0) {
      float dx=helper.x-players[j].x,dz=helper.z-players[j].z,d=dx*dx+dz*dz;
      if(d<nearest) { nearest=d; target=j; }

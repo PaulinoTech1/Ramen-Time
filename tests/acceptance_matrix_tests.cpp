@@ -135,6 +135,7 @@ std::array<Input,12> simInputs(Arena& a,float bossX,float bossZ,BossState bossSt
    if(p.throwCooldown<=0 && p.inventory>0 && !in[i].guard) in[i].fire=true;
   }
  }
+ if(combatArena) for(int i=0;i<12;i++) dodgePropMarks(a,i,in[static_cast<std::size_t>(i)]); // Living Arena: players step out of the Chicken's marked landing zones
  return in;
 }
 
@@ -297,7 +298,7 @@ void testFightMatrix() {
  {
   bool s=true;
   const SimResult p4=runArenaSim(15,3,18000,s);
-  require(!p4.won && p4.survivors==0 && p4.ticks>3000,"baseline: 4-player full Golden wipe, deep in the fight");
+  require(!p4.won && p4.survivors==0 && p4.ticks>2000,"baseline: 4-player full Golden wipe, deep in the fight"); // re-pinned for the Living Arena: see boss_scaling_tests testMeasuredBaselines
   const SimResult p12=runArenaSim(4095,3,18000,s);
   require(!p12.won && p12.survivors==0 && p12.ticks>2000,"baseline: 12-player full Golden wipe under the capped divisor");
   const SimResult s12=runSusanoSim(4095,18000);

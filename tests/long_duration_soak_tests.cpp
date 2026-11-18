@@ -620,7 +620,9 @@ static void churnFight() {
  Script script(17);
  int cycles = 0, violations = 0, ticks = 0;
  while (s.progress.result == RunResult::Active && ticks < 20000) {
-  for (int t = 0; t < 150 && s.progress.result == RunResult::Active; t++) {
+  // 100-tick cycles (was 150): the Living Arena props end the random party's fight sooner, and the
+  // check needs at least five mid-fight round trips (which now carry the prop state too).
+  for (int t = 0; t < 100 && s.progress.result == RunResult::Active; t++) {
    s.step(script.prog(15, true), 15);
    ticks++;
    if (!validState(s.arena)) violations++;

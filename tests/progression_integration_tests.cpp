@@ -127,7 +127,7 @@ int main() {
  v.startHungryFight(1);
  require(v.arena.players[0].health==180,"v4: a leveled fight starts at 180 HP");
  const std::string v4=saveArenaState(v.arena);
- require(v4.rfind("RTARENA 6 ",0)==0,"the arena record is version 6");
+ require(v4.rfind("RTARENA 7 ",0)==0,"the arena record is version 7");
  Arena v4restored; require(loadArenaState(v4,v4restored),"v4 roundtrip loads");
  require(v4restored.players[0].health==180,"v4 roundtrip keeps the 180 HP");
  Session v2; v2.opening=MarketOpening::afterOrder(); v2.levels[0]=atLevel(50); v2.levels[0].attributes[attrIndex(Attribute::Vitality)]=20;

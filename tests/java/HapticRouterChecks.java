@@ -65,15 +65,30 @@ public final class HapticRouterChecks {
   for(int x=1;x<65536;x++) check(HapticRouter.resolve(x)!=null);
   // Unknown bits fall through to the default, exactly as the old
   // inline chain did.
-  check(HapticRouter.resolve(131072)==Feedback.Event.EggPickup);
-  check(HapticRouter.resolve(65536|131072)==Feedback.Event.EggPickup);
+  // (Bit 17 became the Living Arena prop-grab bit; bit 24 is the first unknown bit.)
+  check(HapticRouter.resolve(1<<24)==Feedback.Event.EggPickup);
+  check(HapticRouter.resolve(65536|(1<<24))==Feedback.Event.EggPickup);
+  // Living Arena prop moves: each prop impact has its own event, just below GroundSlam;
+  // the grab sits just below PlayerDamage.
+  check(HapticRouter.resolve(HapticRouter.PROP_SLAM_BIT)==Feedback.Event.PropSlam);
+  check(HapticRouter.resolve(HapticRouter.PROP_PIN_BIT)==Feedback.Event.PropPin);
+  check(HapticRouter.resolve(HapticRouter.PROP_ROLL_BIT)==Feedback.Event.PropRoll);
+  check(HapticRouter.resolve(HapticRouter.PROP_BLAZE_BIT)==Feedback.Event.PropBlaze);
+  check(HapticRouter.resolve(HapticRouter.PROP_LAUNCH_BIT)==Feedback.Event.PropLaunch);
+  check(HapticRouter.resolve(HapticRouter.PROP_LANDING_BIT)==Feedback.Event.PropLanding);
+  check(HapticRouter.resolve(HapticRouter.PROP_MOVE_BIT)==Feedback.Event.PropMove);
+  check(HapticRouter.resolve(32768|HapticRouter.PROP_SLAM_BIT)==Feedback.Event.GroundSlam);
+  check(HapticRouter.resolve(32|HapticRouter.PROP_SLAM_BIT)==Feedback.Event.PropSlam);
+  check(HapticRouter.resolve(32|HapticRouter.PROP_MOVE_BIT)==Feedback.Event.PlayerDamage);
+  check(HapticRouter.resolve(4|HapticRouter.PROP_MOVE_BIT)==Feedback.Event.PropMove);
+  check(HapticRouter.resolve(HapticRouter.PROP_SLAM_BIT|HapticRouter.PROP_LANDING_BIT)==Feedback.Event.PropSlam);
   check(HapticRouter.resolve(-1)==Feedback.Event.GroundSlam);
   // Stage B: the pickup bit has an explicit lowest-priority entry.
   // It resolves EggPickup with an unknown bit beside it (the pair
   // sweep above already covers every documented bit beside it),
   // and the sound-only cluck mask changes nothing.
-  check(HapticRouter.resolve(1|131072)==Feedback.Event.EggPickup);
-  check(HapticRouter.resolve(1|65536|131072)==Feedback.Event.EggPickup);
+  check(HapticRouter.resolve(1|(1<<24))==Feedback.Event.EggPickup);
+  check(HapticRouter.resolve(1|65536|(1<<24))==Feedback.Event.EggPickup);
   check(HapticRouter.resolve(1|1024|2048|16384)==Feedback.Event.EggPickup);
   // Participant bit test over the whole mask space at 12 players.
   for(int mask=0;mask<4096;mask++) for(int p=0;p<12;p++)

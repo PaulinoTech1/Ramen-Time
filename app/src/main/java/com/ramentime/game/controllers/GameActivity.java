@@ -1659,6 +1659,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if((impactEvents&4)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playHit(); });
   if((impactEvents&1)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPickup(); });
   if((impactEvents&2)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playThrow(); });
+  // Living Arena prop moves: the grab, each prop's own impact, and the Chicken's thrown prop landing.
+  if((impactEvents&HapticRouter.PROP_MOVE_BIT)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPropGrab(); });
+  if((impactEvents&HapticRouter.PROP_SLAM_BIT)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPropSlam(); });
+  if((impactEvents&HapticRouter.PROP_PIN_BIT)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPropPin(); });
+  if((impactEvents&HapticRouter.PROP_ROLL_BIT)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPropRoll(); });
+  if((impactEvents&HapticRouter.PROP_BLAZE_BIT)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPropBlaze(); });
+  if((impactEvents&HapticRouter.PROP_LAUNCH_BIT)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPropLaunch(); });
+  if((impactEvents&HapticRouter.PROP_LANDING_BIT)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playPropLanding(); });
   if((impactEvents&8)!=0) runOnUiThread(()->{ if(focused&&!paused&&!videoActive&&cues!=null) cues.playDodge(); });
   walkingScene=!inFortune && (int)snapshot[126]>=3; inOpening=(int)snapshot[126]!=2; inCounter=!inOpening && snapshot[130]>0; inWorld=!inOpening && snapshot[125]==3;
   final int musicScene=MusicPolicy.scene(inFortune,(int)snapshot[126],inCounter,inWorld,(int)snapshot[125],snapshot[120]>0);
