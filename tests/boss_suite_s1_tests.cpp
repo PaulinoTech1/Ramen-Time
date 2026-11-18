@@ -1,5 +1,5 @@
 // Boss Suite Batch S1: the suite core. The select state machine
-// (19 encounter rows, tier picker, host rule), the guard-free
+// (20 rows since S2 added the Opening row, tier picker, host rule), the guard-free
 // encounter entry, tier presets, per-tick suppression (Domain,
 // mastery, participation), the timer, results latching, retry and
 // abandon, idempotent entry, camera parity, video disarm, suite
@@ -106,14 +106,29 @@ std::array<std::string,43> allRecords(const Session& s) {
 int main() {
  // --- Row table, phase-count table, row labels ---
  {
-  require(kSuiteRowCount==19,"S1 lists 19 encounter rows");
+  require(kSuiteRowCount==20,"S2 lists 20 rows: 19 encounters plus the Opening fight");
+  require(kSuiteOpeningRow==14,"the Opening row sits at the Golden Chicken registry position");
   for(int i=0;i<kSuiteRowCount;i++) {
    const BossId id=suiteRowBoss(i);
-   require(static_cast<int>(id)==i,"rows follow registry order");
    require(bossDef(id)!=nullptr,"every row resolves a registry definition");
+   if(i<kSuiteOpeningRow) {
+    require(static_cast<int>(id)==i,"rows before the Opening row follow registry order");
+    require(suiteRowKind(i)==SuiteFightKind::Encounter,"rows before the Opening row launch encounters");
+   } else if(i==kSuiteOpeningRow) {
+    require(id==BossId::GoldenChicken,"the Opening row names the Golden Chicken");
+    require(suiteRowKind(i)==SuiteFightKind::Opening,"the Opening row launches the opening fight");
+   } else if(i==kSuiteOpeningRow+1) {
+    require(id==BossId::GoldenChicken,"the row after the Opening row names the Golden Chicken rematch");
+    require(suiteRowKind(i)==SuiteFightKind::Encounter,"the rematch row launches an encounter");
+   } else {
+    require(static_cast<int>(id)==i-1,"rows after the Golden rows shift by one from the BossId index");
+    require(suiteRowKind(i)==SuiteFightKind::Encounter,"rows after the Golden rows launch encounters");
+   }
   }
+  require(suiteRowBoss(kSuiteRowCount-1)==BossId::SusanoChicken,"the last row is Susano");
+  require(suiteRowKind(-1)==SuiteFightKind::Encounter,"an out-of-range row kind reads Encounter");
   require(suiteRowBoss(-1)==BossId::KettleWarden,"an out-of-range row clamps to the first boss");
-  require(suiteRowBoss(19)==BossId::KettleWarden,"an out-of-range row clamps to the first boss");
+  require(suiteRowBoss(20)==BossId::KettleWarden,"an out-of-range row clamps to the first boss");
   require(suitePhaseCount(SuiteFightKind::Opening,BossId::GoldenChicken)==3,"the Opening row carries 3 phases for S2");
   require(suitePhaseCount(SuiteFightKind::Encounter,BossId::GoldenChicken)==3,"the rematch carries 3 phases");
   require(suitePhaseCount(SuiteFightKind::Encounter,BossId::SusanoChicken)==5,"Susano carries 5 stages");
@@ -358,7 +373,7 @@ int main() {
   for(int t=0;t<3;t++) { multi.step(stickSlot(2,1.f,0.f),5); multi.step(idle(),5); }
   require(multi.suite.tier==SuiteTier::Fresh,"a non-host stick never cycles the tier");
  }
- // --- Launch: all 19 paths, HP table, intro skipped, guards bypassed ---
+ // --- Launch: all 20 paths, HP table, intro skipped, guards bypassed ---
  {
   for(int row=0;row<kSuiteRowCount;row++) {
    HEAP_SESSION(s);
@@ -366,6 +381,26 @@ int main() {
    const std::string bossBefore=saveBossProgress(s.bossProgress);
    launchRow(s,1,row);
    const BossId id=suiteRowBoss(row);
+   const SuiteFightKind kind=suiteRowKind(row);
+   if(kind==SuiteFightKind::Opening) {
+    require(!s.regionalActive() && s.arena.combat && s.arena.finalPhase==3,"the Opening row launches the main-arena fight");
+    require(s.suite.fightKind==SuiteFightKind::Opening && s.suite.fightBoss==BossId::GoldenChicken && s.suite.fightTier==SuiteTier::Fresh && s.suite.fightPartySize==1,"the fight latch records kind, boss, tier, and party size");
+    require(s.suite.openingAttempts==1,"launch counts one Opening attempt");
+    require(s.suite.attempts[static_cast<std::size_t>(BossId::GoldenChicken)]==0,"an Opening launch counts no rematch attempt");
+    require(s.arena.ticks==0,"the opening fight starts at tick 0");
+    require(s.bossFightActive(),"bossFightActive is true during the opening fight");
+    for(int t=0;t<10;t++) s.step(idle(),1);
+    require(s.cinematicDef==nullptr,"no entrance cinematic arms during a suite opening fight");
+    require(saveBossProgress(s.bossProgress)==bossBefore,"launch marks no discovery, no encounter, no attempt counter");
+    // Same HP as a fresh campaign opening handoff at the same presence.
+    HEAP_SESSION(campaign);
+    campaign.progress.beginRun(RunKind::Opening); campaign.rearmPhaseCinematics(); campaign.arena=makeOpeningFight(); campaign.applyBuilds(); campaign.arena.setPresence(1); campaign.meal.beginFight(); campaign.story.close(); campaign.cat.close();
+    for(int t=0;t<10;t++) campaign.arena.step(idle());
+    require(s.arena.targetHealth==campaign.arena.targetHealth,"suite opening HP equals campaign HP at the same presence");
+    require(s.arena.phaseMaxHealth==campaign.arena.phaseMaxHealth,"suite opening phase HP equals campaign phase HP");
+    require(s.arena.ticks==campaign.arena.ticks,"suite opening ticks equal campaign ticks");
+    continue;
+   }
    require(s.regionalActive() && s.regional->id()==id,"the row launches its boss");
    require(s.suite.fightBoss==id && s.suite.fightTier==SuiteTier::Fresh && s.suite.fightPartySize==1,"the fight latch records boss, tier, and party size");
    require(s.suite.attempts[static_cast<std::size_t>(id)]==1,"launch counts one attempt");
