@@ -35,7 +35,7 @@ the header wins and this doc is stale.
 | 18 | noodles_storm | Noodles in the Storm | Happy | Medium | Storm Shoyu | Planned |
 | 19 | broth_orchestra | The Broth Orchestra | Crazy, Happy | Medium | Resonant Shoyu | Planned |
 | 20 | fourth_chair | The Fourth Chair | Romantic, Sad, Ambiguous | Long | Achievement: The Fourth Chair | Planned |
-| 21 | recipe_gone | The Recipe of Someone Who Is Gone | Sad, Happy | Medium | Recipe unlock | Planned |
+| 21 | recipe_gone | The Recipe of Someone Who Is Gone | Sad, Happy | Medium | None | Planned |
 | 22 | chicken_sitin | The Great Chicken Sit-In | Crazy | Medium | Shellguard Shoyu | Planned |
 | 23 | ramen_never_arrived | The Ramen That Never Arrived | Ambiguous, Sad | Medium | None | Planned |
 | 24 | last_bowl | The Last Bowl of Worcester | Happy, Crazy | Long | Harmony Shoyu | Planned |

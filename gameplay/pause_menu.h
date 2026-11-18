@@ -86,11 +86,16 @@ inline const char* questEndingName(int ending) {
 // the resolver gating state and the reward ownership records. Null
 // progress/loadouts/bosses mean "unknown": reward parts read as
 // ungranted and boss names stay generic (fail closed).
+// gateUnreachedBeats (Batch D fix F1, default ON) gates unreached
+// beat text at the journal level; only the QuestLog-only overload
+// below opts out, because it has no production caller (see its
+// comment). Production and every context journal keep the default.
 struct QuestJournalContext {
  QuestDerivationInputs derivation;
  const BossProgress* bosses=nullptr;
  const CampaignProgress* progress=nullptr;
  const std::array<PlayerLoadout,12>* loadouts=nullptr;
+ bool gateUnreachedBeats=true;
 };
 // The target a journal entry points at and the trigger area a legacy
 // Npc key resolves in are questViewTarget and questTriggerArea in
@@ -274,6 +279,88 @@ inline std::string questStageDisplayText(const QuestRecord& rec,const QuestStage
  if(view.fine==rec.dialogueHooks.branchStage) return std::string(view.stage->label)+": Choose what happens next.";
  return std::string(view.stage->label);
 }
+// Batch D fix F1: the journal never shows a beat the player has not
+// reached (reframe plan section 6, R4.3, absolute). Derivation still
+// names fine 0 below the first beat (the R1 pin), and guidance,
+// markers, and voice read that view unchanged; the gate lives at the
+// journal level only. The first Visit threshold is scanned from the
+// record stage table exactly as storySync scans it for activation
+// (gameplay/story_quests.h), so in untorn production the gate never
+// fires: storySync activates a story quest only once the clock
+// reaches its first beat. Chain quests gate on the same clock rule.
+inline int questFirstVisitThreshold(const QuestRecord& rec) {
+ for(int s=0;s<rec.stageCount;s++) {
+  const QuestStageDef* stage=questStage(rec,s);
+  if(stage!=nullptr && stage->advanceKind==StageAdvance::Visit) return stage->advanceParam;
+ }
+ return -1;
+}
+inline bool questJournalBeatGated(const QuestRecord& rec,const QuestStageView& view,const QuestJournalContext& ctx) {
+ if(!ctx.gateUnreachedBeats || view.lifecycle!=2 || rec.kind!=QuestKind::Story) return false;
+ const int first=questFirstVisitThreshold(rec);
+ return first>=0 && questClockForRecord(rec,ctx.derivation)<first;
+}
+// Batch D fix F1b: a chain quest with a recorded choice that is still
+// Active (torn choice) shows the intermediate stage, not the branch
+// prompt, mirroring visit-gated torn behavior (where a recorded choice
+// unsets storyAtBranch and the reached beat shows). The display stage
+// is stage 1 (Beat 2), the last pre-branch stage derivation can reach:
+// step 0 maps to stage 0, step 1 to stage 1, and the higher pre-branch
+// stages are modal-only orphans (Batch D fix F3) that the journal must
+// not re-present. Derivation is untouched; this substitution is
+// journal level only.
+inline const QuestStageDef* questJournalDisplayStage(const QuestRecord& rec,const QuestStageView& view,const QuestLog& log) {
+ if(view.stage==nullptr) return nullptr;
+ if(rec.kind!=QuestKind::Story || view.lifecycle!=2 || view.quest<0 || view.quest>=kQuestCount) return view.stage;
+ if(view.quest!=13 && view.quest!=15 && view.quest!=23) return view.stage;
+ if(view.fine!=rec.dialogueHooks.branchStage) return view.stage;
+ if(log.choices[static_cast<std::size_t>(view.quest)]==0) return view.stage;
+ const QuestStageDef* intermediate=questStage(rec,1);
+ return intermediate!=nullptr?intermediate:view.stage;
+}
+// The stage line content for a discovered or active entry, honoring
+// the F1 gate and the F1b substitution. Below the first beat the
+// gated line is the stage label alone: the existing no-invention
+// fallback, with no beat text and no branch prompt.
+inline std::string questJournalStageText(const QuestRecord& rec,const QuestStageView& view,const QuestJournalContext& ctx) {
+ if(view.stage==nullptr) return "";
+ if(view.lifecycle==1) return questStageDisplayText(rec,view);
+ if(view.lifecycle!=2) return "";
+ const QuestStageDef* display=questJournalDisplayStage(rec,view,ctx.derivation.log);
+ if(display==nullptr) return "";
+ if(questJournalBeatGated(rec,view,ctx)) return display->label;
+ if(display==view.stage) return questStageDisplayText(rec,view);
+ QuestStageView shown=view;
+ shown.stage=display;
+ shown.fine=1;
+ return questStageDisplayText(rec,shown);
+}
+// Batch D fix F2: the chain action line. Each (quest, chain step)
+// maps to the VERBATIM first-option label of the modal menu for that
+// step, read from the modal headers, rendered on its own line with no
+// invented prefix ("Next:" stays reserved for next-quest titles).
+// Step 0 is the entry menu, step 1 the cooking menu; step 2 and above
+// is the branch, which shows the branch prompt instead. The Enter
+// (quest 15) and Judged (quest 23) menus are transient runtime
+// sub-states (pendingOverall/hasPending, never persisted), so the
+// step-1 label is the step's entry menu, never the sub-state menu.
+// The action line is not beat text, so the F1 clock gate does not
+// suppress it: it names what to do next, which is its whole purpose.
+inline int questChainStepForJournal(int quest,const QuestLog& log) {
+ if(quest==13) return lateNightChainStep(log);
+ if(quest==15) return restaurantChainStep(log);
+ if(quest==23) return competitionChainStep(log);
+ return -1;
+}
+inline const char* questChainActionLabel(int quest,int step) {
+ if(quest==13 && step==0) return "Go at 2:13 AM"; // late_night.h:122, Rumor entry menu
+ if(quest==13 && step==1) return "Cook a bowl for the chef"; // late_night.h:108, Shop menu
+ if(quest==15 && step==0) return "Taste the food"; // restaurant_quest.h:150, Taste entry menu
+ if(quest==15 && step==1) return "Cook a signature bowl for the competition"; // restaurant_quest.h:125, Help menu
+ if(quest==23 && step==0) return "Register for the competition"; // competition.h:176, Register entry menu
+ if(quest==23 && step==1) return "Cook your competition entry"; // competition.h:149, Cook menu
+ return "";
+}
 // The result text for a completed entry: the chosen option's result
 // for story quests (only when the view says a result is available),
 // the terminal stage text (or completion text, when present) for
@@ -317,8 +404,10 @@ inline std::string questJournalEntryText(const QuestRecord& rec,const QuestStage
   if(!next.empty()) out+="    Next: "+next+"\n";
   return out;
  }
- const std::string stageText=questStageDisplayText(rec,view);
+ const std::string stageText=questJournalStageText(rec,view,ctx);
  if(!stageText.empty()) out+=wrapJournalText(stageText,"    ",140)+"\n";
+ const char* action=view.lifecycle==2?questChainActionLabel(view.quest,questChainStepForJournal(view.quest,ctx.derivation.log)):"";
+ if(action[0]!=0) out+=std::string("    ")+action+"\n";
  const QuestTarget target=questViewTarget(rec,view);
  const QuestTargetContext targetCtx{&ctx.derivation.world,ctx.bosses,questTriggerArea(rec)};
  const std::string where=questJournalWhereLine(resolveQuestTarget(target,targetCtx));
@@ -352,10 +441,18 @@ inline std::string questJournalText(const QuestJournalContext& ctx) {
 // visited (place names show), no boss discovered (boss names stay
 // generic), no reward ownership known (reward parts read pending).
 // Host tests and legacy callers use this shape; production calls the
-// context overload from native.cpp with live Session state, so the
-// gating here never weakens a shipped display. A save/reload of the
-// log reproduces the identical text, as before: the overload builds
-// the same default context every call.
+// context overload from native.cpp with live Session state (the JNI
+// questJournalText builds a QuestJournalContext; no production caller
+// uses this overload, verified in native.cpp), so the gating here
+// never weakens a shipped display. Batch D fix F1 opts this overload
+// out of the unreached-beat gate (gateUnreachedBeats=false): it
+// builds default drivers at clock 0, so gating here would hide beat
+// text from every log-only fixture, including the M0 byte-exact pins
+// in r1_journal_story_tests.cpp, which have no clock input to set.
+// The F1b substitution and the F2 action line still apply through
+// the shared entry function. A save/reload of the log reproduces the
+// identical text, as before: the overload builds the same default
+// context every call.
 inline std::string questJournalText(const QuestLog& log) {
  Narrative narrative;
  HospitalVisitor hospital;
@@ -365,7 +462,8 @@ inline std::string questJournalText(const QuestLog& log) {
  world.visited=(1u<<static_cast<unsigned>(kWorldAreas))-1u;
  BossProgress bosses;
  const QuestDerivationInputs in{log,narrative,hospital,fortune,winter,world};
- const QuestJournalContext ctx{in,&bosses,nullptr,nullptr};
+ QuestJournalContext ctx{in,&bosses,nullptr,nullptr};
+ ctx.gateUnreachedBeats=false;
  return questJournalText(ctx);
 }
 } // namespace ramen

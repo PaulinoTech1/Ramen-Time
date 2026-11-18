@@ -103,7 +103,12 @@ static void storyRewriteTests() {
  // Visit-gated story quests: the journal stage text rewrites as the
  // clock advances, agreeing with the modal at every reachable clock
  // (M2 A2 boundary: beat minVisits are consecutive, branch clock is
- // last beat + 1, so no beat-level recap divergence exists).
+ // last beat + 1, so no beat-level recap divergence exists). Below
+ // the first beat the journal shows the stage label alone (Batch D
+ // fix F1: the journal never shows a beat the player has not
+ // reached); derivation still names fine 0 there, and the modal is
+ // empty, so the journal and the modal diverge only in that the
+ // journal names the unreached stage instead of staying silent.
  for(int q=0;q<kQuestCount;q++) {
   const QuestRecord& rec=kQuestRecords[static_cast<std::size_t>(q)];
   if(rec.kind!=QuestKind::Story) continue;
@@ -111,6 +116,7 @@ static void storyRewriteTests() {
   if(rec.stageCount<=0) continue;
   const int branchClock=storyBranchClock(q);
   const int maxClock=branchClock+1;
+  const int firstBeat=questStage(rec,0)->advanceParam;
   for(int clock=0;clock<=maxClock;clock++) {
    Bundle b; b.activate(q); b.setClock(q,clock);
    const QuestDerivationInputs in{b.log,b.narrative,b.hospital,b.fortune,b.winter,b.world};
@@ -124,18 +130,25 @@ static void storyRewriteTests() {
    } else {
     const QuestStageDef* st=view.stage;
     require(st!=nullptr && st->text[0]!=0,"story: active non-branch stage has text");
-    require(has(unwrapped(text),st->text),"story: journal shows the current stage text");
+    if(clock<firstBeat) {
+     require(has(text,std::string("    ")+st->label+"\n"),"story: below the first beat the journal shows the stage label alone, not the beat");
+     require(!has(unwrapped(text),st->text),"story: below the first beat the journal shows no unreached beat text");
+    } else {
+     require(has(unwrapped(text),st->text),"story: journal shows the current stage text");
+    }
     require(!has(text,"Choose what happens next."),"story: no choice prompt before the branch stage");
     if(!modal.empty()) require(has(modal,st->text),"story: modal agrees with the journal at this clock (A2 boundary)");
-    else require(clock<questStage(rec,0)->advanceParam,"story: an empty modal means no beat is reached yet; the journal defaults to the first beat");
+    else require(clock<firstBeat,"story: an empty modal means no beat is reached yet; the journal shows the label alone");
    }
   }
  }
- // Clock 0: the modal has nothing to say yet, but the journal shows
- // the first beat (derivation defaults to the first stage).
+ // Clock 0: the modal has nothing to say yet, and the journal shows
+ // the first stage label alone (Batch D fix F1; derivation still
+ // defaults to the first stage, the journal gates its text).
  { Bundle b; b.activate(7); b.setClock(7,0);
    const std::string text=b.journal();
-   require(has(text,"Beat 1:"),"story: clock 0 journal defaults to the first beat");
+   require(has(text,"    Beat 1\n"),"story: clock 0 journal shows the first stage label alone");
+   require(!has(unwrapped(text),questStage(kQuestRecords[7],0)->text),"story: clock 0 journal shows no unreached beat text");
    require(storyText(b.log,0,StoryTrigger::Counter,false,0,nullptr,nullptr,nullptr,nullptr,720).empty(),"story: clock 0 modal is empty, the journal is not a modal copy");
  }
 }
@@ -144,11 +157,15 @@ static void chainSplitTests() {
  // A3 semantic split: storyAtBranch is "chain modal pending" and
  // holds at every chain step while active; derivation branchPending
  // is "fine stage IS the branch stage" and holds only at the final
- // step. The journal follows derivation only.
+ // step. The journal follows derivation only, at reached clocks:
+ // every bundle here sets the quest clock to its first beat
+ // threshold, because below the first beat the Batch D F1 gate shows
+ // the stage label alone instead of the step text.
  for(int q:{13,15,23}) {
   const QuestRecord& rec=kQuestRecords[static_cast<std::size_t>(q)];
   for(int step=0;step<=3;step++) {
    Bundle b; b.activate(q);
+   b.setClock(q,questStage(rec,0)->advanceParam);
    b.log.marks[static_cast<std::size_t>(q)]=static_cast<std::uint8_t>(step);
    const QuestDerivationInputs in{b.log,b.narrative,b.hospital,b.fortune,b.winter,b.world};
    const QuestStageView view=questStageView(q,in);

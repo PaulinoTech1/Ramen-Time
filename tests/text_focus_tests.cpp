@@ -445,8 +445,8 @@ int main() {
    log.achievements=0xFFFFFFFFu;
    measureBounds(questJournalText(log),ml,mc,mll);
   }
-  require(ml<=110,"the quest journal stays within 110 lines (measured 106; R1 M3 Change 2 added stage text, the completed divider, and reward lines)");
-  require(mc<=6700,"the quest journal stays within 6700 chars (measured 6570; R1 M3 Change 2 added stage text, the completed divider, and reward lines)");
+  require(ml<=110,"the quest journal stays within 110 lines (measured 105; R1 M3 Change 2 added stage text, the completed divider, and reward lines; Batch D F2 added chain action lines)");
+  require(mc<=6700,"the quest journal stays within 6700 chars (measured 6542; R1 M3 Change 2 added stage text, the completed divider, and reward lines; Batch D F2 added chain action lines)");
   require(mll<=150,"no journal line exceeds 150 chars (measured 144; stage and result text wraps at 140)");
  }
  {
