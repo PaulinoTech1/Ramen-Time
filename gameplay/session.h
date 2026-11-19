@@ -4673,7 +4673,17 @@ struct Session {
    { ProfileSpan npc(profiler,ProfileMetric::Npc); story.step(in,presence); }
    syncHandBuiltQuestMirrors(); // R1 M2: quest 1 follows narrative acknowledgements at the counter.
    if(wasStory || story.active) { meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
-   if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1 && storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
+   if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) {
+    if(storyStep(storyQuests,in,presence,quests,progress,story.visits,StoryTrigger::Counter,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); meal.requireRelease(); if(meal.openTicks<100000) ++meal.openTicks; return; }
+    // F4: a dodge the branch declined is a fresh edge for the counter.
+    // The meal's dodge latch is stale-true from open(): the branch
+    // consumed every frame since, so meal.step never observed a release,
+    // and the consumed path re-arms the latch each tick. Clear it for
+    // the dodging players so the meal step below sees the edge and
+    // closes the counter by its own rule (after the 60-tick guard).
+    // No dodge down, no change: deferred modals fall through unchanged.
+    for(unsigned i=0;i<12;i++) if(in[i].dodge) meal.dodgeHeld[i]=false;
+   }
    // Phase 6: the restaurant chain asked for a signature bowl. Open the
    // cooking modal flagged as the competition entry (never a Mabel serve);
    // the bowl's overall is recorded on completion below.

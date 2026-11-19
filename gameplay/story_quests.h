@@ -75,6 +75,22 @@ inline const QuestOptionDef* storyOption(int quest,int option) {
  if(branchDef==nullptr || option>=branchDef->optionCount) return nullptr;
  return &kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+option)];
 }
+// A branch option is locked when it needs an opening victory the party
+// has not earned. Only Liberation (quest 11, option 0) is locked
+// anywhere in the option table, so every branch has a selectable
+// option; the cursor must never rest on a locked one (F4: the branch
+// opened with the cursor on Liberation, and Confirm on it did nothing).
+inline bool storyOptionLocked(int quest,int option,bool canLiberate) {
+ const QuestOptionDef* opt=storyOption(quest,option);
+ return opt!=nullptr && opt->needsVictory && !canLiberate;
+}
+// First selectable branch option, for the opening cursor and for nav.
+// 0 is the unreachable fallback (no branch is all-locked).
+inline int storyFirstSelectableOption(int quest,bool canLiberate) {
+ const int count=storyOptionCount(quest);
+ for(int i=0;i<count;i++) if(!storyOptionLocked(quest,i,canLiberate)) return i;
+ return 0;
+}
 // Chain modal pending: the branch choice is on offer. Quest 15 (the
 // struggling restaurant), quest 23 (the Last Bowl competition), and
 // quest 13 (the shop at 2:13 AM) are event-gated: pending whenever
@@ -170,7 +186,32 @@ inline StoryQuestState storyQuestState(const QuestLog& log,int quest,int clock) 
 // mode the modal text renders bare, exactly as the deleted mirror
 // renderer did. The beat and option arrays are built here, once, from
 // the Visit stages and the branch option range.
-inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const Debate* debate,const RestaurantModal* restaurant,const CompetitionModal* competition,const LateNightModal* lateNight,int minuteOfDay,bool openOnly,std::string& out) {
+// The generic branch block: the header, the quest 4 rain tally, the
+// options with the selection marker and the victory suffix, and the nav
+// hint. One home for the block: the full renderer and the open-modal
+// entry both read it, so the branch looks the same wherever it shows.
+// Byte-identical to the block the full renderer built inline before.
+inline void storyBranchBlockText(const QuestLog& log,int quest,int clock,int selection,std::string& out) {
+ const QuestRecord* rec=questRecord(quest);
+ const std::string title=rec!=nullptr && rec->title!=nullptr?rec->title:"";
+ const StoryQuestState st=storyQuestState(log,quest,clock);
+ const int branch=rec!=nullptr?rec->dialogueHooks.branchStage:-1;
+ const QuestStageDef* branchDef=branch>=0?questStage(*rec,branch):nullptr;
+ const char* npc=rec!=nullptr && rec->defaultTarget.key!=nullptr?rec->defaultTarget.key:"";
+ out="\n["+title+"] "+std::string(npc)+" asks. Choose what happens next:";
+ if(quest==4) {
+  const int predicted=std::max(0,clock-3),correct=st.marks;
+  out+="\nPredicted rain "+std::to_string(predicted)+" times. It rained "+std::to_string(correct)+" times.";
+ }
+ const int count=branchDef!=nullptr?branchDef->optionCount:0;
+ for(int i=0;i<count;i++) {
+  const auto& opt=kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+i)];
+  out+="\n"+std::string(i==selection?"> ":"  ")+opt.text;
+  if(opt.needsVictory) out+=" (win the opening fight first)";
+ }
+ out+="\nLeft stick up/down: choose | Cross/R1: decide.";
+}
+inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const Debate* debate,const RestaurantModal* restaurant,const CompetitionModal* competition,const LateNightModal* lateNight,int minuteOfDay,bool openOnly,int selection,std::string& out) {
  const QuestRecord* rec=questRecord(quest);
  if(rec==nullptr || rec->kind!=QuestKind::Story) return false;
  const int branch=rec->dialogueHooks.branchStage;
@@ -217,6 +258,20 @@ inline bool storyModalBranchText(const QuestLog& log,int quest,int clock,const D
   out=(openOnly?"":std::string("\n"))+lateNight->text(b,o,minuteOfDay);
   return true;
  }
+ // Generic branches (every other story quest): the same block the full
+ // renderer shows, so a pending branch owns the display alone instead of
+ // trailing the counter text below the visible scroll, where the player
+ // cannot see it (F4). Open-only: the modal entry renders it only while
+ // the branch is pending; full mode never reaches this arm (the full
+ // renderer calls the shared block directly). The leading newline is
+ // stripped so the modal starts on its title like the other modals, and
+ // the back hint names the Circle exit the branch now has.
+ if(openOnly) {
+  if(!storyAtBranch(quest,clock,log)) return false;
+  std::string block; storyBranchBlockText(log,quest,clock,selection,block);
+  out=(block.size()>0 && block[0]=='\n'?block.substr(1):block)+"\nCircle: back.";
+  return true;
+ }
  return false;
 }
 // The single story renderer: the full story text, read from the
@@ -247,20 +302,8 @@ inline std::string storyTextFromStages(const QuestLog& log,int clock,StoryTrigge
   if(st.lifecycle!=2) continue;
   if(st.atBranch) {
    std::string modal;
-   if(storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,false,modal)) { text+=modal; continue; }
-   const char* npc=rec->defaultTarget.key!=nullptr?rec->defaultTarget.key:"";
-   text+="\n["+title+"] "+std::string(npc)+" asks. Choose what happens next:";
-   if(quest==4) {
-    const int predicted=std::max(0,clock-3),correct=st.marks;
-    text+="\nPredicted rain "+std::to_string(predicted)+" times. It rained "+std::to_string(correct)+" times.";
-   }
-   const int count=branchDef!=nullptr?branchDef->optionCount:0;
-   for(int i=0;i<count;i++) {
-    const auto& opt=kQuestOptions[static_cast<std::size_t>(branchDef->optionsOffset+i)];
-    text+="\n"+std::string(i==selection?"> ":"  ")+opt.text;
-    if(opt.needsVictory) text+=" (win the opening fight first)";
-   }
-   text+="\nLeft stick up/down: choose | Cross/R1: decide.";
+   if(storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,false,selection,modal)) { text+=modal; continue; }
+   std::string block; storyBranchBlockText(log,quest,clock,selection,block); text+=block;
    continue;
   }
   // Quest 15 renders its beats inside the restaurant modal, quest 23
@@ -278,13 +321,17 @@ inline std::string storyText(const QuestLog& log,int clock,StoryTrigger trigger,
 }
 // The open-modal-only entry: the first pending quest's modal text
 // alone, through the single renderer. Empty unless the first pending
-// quest is a modal quest with its modal open. Voice and the counter
-// ladder call this; it replaces the deleted mirror renderer.
-inline std::string storyModalText(const QuestLog& log,int clock,StoryTrigger trigger,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480) {
+// quest is at branch: a modal quest renders its open modal, a generic
+// quest renders its branch block with the selection marker and the
+// Circle back hint. Voice and the counter ladder call this; it replaces
+// the deleted mirror renderer. Callers that know the branch cursor pass
+// it as selection; the default 0 keeps the older modal-only callers
+// (whose modals carry their own selection) unchanged.
+inline std::string storyModalText(const QuestLog& log,int clock,StoryTrigger trigger,const Debate* debate=nullptr,const RestaurantModal* restaurant=nullptr,const CompetitionModal* competition=nullptr,const LateNightModal* lateNight=nullptr,int minuteOfDay=480,int selection=0) {
  const int quest=storyPendingQuest(log,clock,trigger);
  if(quest<0) return "";
  std::string out;
- if(!storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,true,out)) return "";
+ if(!storyModalBranchText(log,quest,clock,debate,restaurant,competition,lateNight,minuteOfDay,true,selection,out)) return "";
  return out;
 }
 struct StoryQuestRuntime {
@@ -405,8 +452,8 @@ inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,
  if(quest==15) return restaurantStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==23) return competitionStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==13) return lateNightStep(runtime,in,presence,log,progress,quest,clock,minuteOfDay,canLiberate,hostSlot);
- if(runtime.lastPending!=quest) { runtime.selection=0; runtime.requireRelease(); runtime.lastPending=quest; }
- bool confirm=false; int nav=0; int confirmer=-1;
+ if(runtime.lastPending!=quest) { runtime.selection=storyFirstSelectableOption(quest,canLiberate); runtime.requireRelease(); runtime.lastPending=quest; }
+ bool confirm=false; int nav=0; int confirmer=-1; bool dodge=false;
  for(unsigned i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue;
   const auto& input=in[i];
@@ -418,9 +465,30 @@ inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,
   const int direction=z<-.5f?-1:z>.5f?1:0;
   if(direction!=0 && !runtime.navHeld[i] && nav==0) nav=direction;
   runtime.navHeld[i]=std::abs(z)>.3f;
+  // Dodge is a one-shot (the native frame clears it after one step), so
+  // no held latch is needed: a true level here is a fresh Circle press.
+  if(input.connected && input.dodge) dodge=true;
  }
+ // Circle backs out of the branch (F4): do not consume the frame, so it
+ // falls through to the counter, where Dodge closes it, or to the world,
+ // where Dodge rolls. No choice is recorded, and the branch stays pending
+ // for the next visit. No story branch may trap the player: the modal
+ // quests all offer Not now, and the generic branch offers this exit.
+ // Dodge wins over a same-tick Confirm: backing out is the safe,
+ // non-destructive action, and a mash artifact must never resolve a
+ // story choice by accident.
+ if(dodge) return false;
  const int count=storyOptionCount(quest);
- if(nav!=0 && count>0) runtime.selection=(runtime.selection+nav+count)%count;
+ // Nav skips locked options, so the cursor can never rest on one: the
+ // opening cursor is already the first selectable option, and stepping
+ // past a locked option lands on the next selectable one. (All-locked
+ // cannot happen: only Liberation is locked anywhere in the table, so
+ // the loop always finds a selectable option within one wrap.)
+ if(nav!=0 && count>0) {
+  int next=runtime.selection;
+  for(int step=0;step<count;step++) { next=(next+nav+count)%count; if(!storyOptionLocked(quest,next,canLiberate)) break; }
+  runtime.selection=next;
+ }
  if(confirm && count>0) {
   if(storyChoose(log,progress,quest,runtime.selection,clock,canLiberate)) {
    runtime.lastChoiceQuest=quest; runtime.lastChoiceOption=runtime.selection; runtime.lastChoicePlayer=confirmer;

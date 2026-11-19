@@ -300,12 +300,13 @@ int main() {
    const std::string full=storyOnly(log,7,StoryTrigger::Counter,&d,&r,nullptr,nullptr,480);
    require(full.find("The Great Ramen Debate")!=std::string::npos && full.find("The Ramen That Saved the Restaurant")!=std::string::npos,"first-pending: storyText still concatenates both");
   }
-  // A non-modal pending quest renders no modal: the branch menu stays
-  // in storyText in the default rung.
+  // F2+F3+F4 batch, F4: a non-modal pending quest renders alone
+  // through the modal helper, so the branch is on screen; the full
+  // text still carries the branch menu in the default rung.
   {
    QuestLog log; log.stages[7]=2;
    Debate d; d.begin();
-   require(storyModalText(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480).empty(),"non-modal: a branch menu renders nothing through the helper");
+   require(storyModalText(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480)=="[The Perfect Pressure] The engineers asks. Choose what happens next:\n> Add tasting data to the objective\n  Tell them the model is the achievement\n  Ask a chef to taste it\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","non-modal: a branch menu renders alone through the helper");
    require(storyOnly(log,4,StoryTrigger::Counter,&d,nullptr,nullptr,nullptr,480).find("Choose what happens next:")!=std::string::npos,"non-modal: the branch menu renders through storyText");
   }
  }

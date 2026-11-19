@@ -1199,7 +1199,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      else if(pausePanel==4) activateControllerPanel();
      else if(pausePanel==5) activateQaLabRow();
      else { pausePanel=0; controllers.reclaim=-1; }
-    } else if(key==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(pausePanel==5 && qaLabRunner.isRunning()) qaLabRunner.cancel(); else if(pausePanel!=0) { pausePanel=0; controllers.reclaim=-1; } } // D7: leaving a panel disarms the pause-menu reclaim; Dodge during a Lab check cancels the check
+    } else if(controllers.isBackKey(e.getDeviceId(),key)) { int target=PauseMenu.back(pausePanel,qaLabRunner.isRunning()); if(target==5) qaLabRunner.cancel(); else if(target==PauseMenu.BACK_RESUME) togglePause(); else { pausePanel=target; controllers.reclaim=-1; } } // F3: Back never strands on a remapped profile (isBackKey falls back to the physical Circle button); every panel backs out, the menu list resumes, and the Lab backs out to Settings. D7: leaving a panel disarms the pause-menu reclaim; Dodge during a Lab check cancels the check
     refreshPauseHud();
    }
    return true; // Menu input never reaches combat while paused, even before joining.
@@ -1224,7 +1224,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     else if(mapOpen()) { // the map is open: D-pad left/right cycles the destination, Dodge or Map closes it (owner only)
      if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT && p==mapOwner()) { mapDest=(mapDest+9)%10; mapDestination(mapDest); hudDirty=true; }
      else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT && p==mapOwner()) { mapDest=(mapDest+1)%10; mapDestination(mapDest); hudDirty=true; }
-     else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
+     else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
      else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
     }
     else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) { if(mapToggle(p)) { mapDest=objectiveArea(); mapDestination(10); hudDirty=true; } }
@@ -1234,7 +1234,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      if(e.getKeyCode()!=0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Lock on")) pending[p*STRIDE+11]=1; // R3 lock-on toggle, one-shot; an unbound Lock on (0) never matches
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Collect")) collectPending|=1<<p;
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Throw")) pending[p*STRIDE+4]=1;
-     if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Dodge")) { if(inSoy) pending[p*STRIDE+6]=1; else if(inCounter) { if(counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[p*STRIDE+6]=1; hudDirty=true; } else pending[p*STRIDE+6]=1; }
+     if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) { if(inSoy) pending[p*STRIDE+6]=1; else if(inCounter) { if(counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[p*STRIDE+6]=1; hudDirty=true; } else pending[p*STRIDE+6]=1; } // F3/F4: Circle counts as Dodge even on a pad whose stored profile lost its Dodge binding; at the counter with a story branch pending (panel 5) this dodge reaches the native branch, which lets it fall through to the counter close.
     }
    }
   }

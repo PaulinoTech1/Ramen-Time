@@ -28,6 +28,7 @@ public final class ControllerActivity extends Activity {
  private final CharacterSelect select=new CharacterSelect();
  private LinearLayout charSelect;
  private Button continueButton,settingsButton;
+ private final MenuNavigation lobbyNav=new MenuNavigation(); // F2: one shared nav instance for the lobby D-pad keys and hat/stick axis, so a hat press and its synthesized D-pad key step exactly once.
  private TextView charStatus;
  private boolean nativeReady=false;
  private native boolean profileRosterLoad(byte[] data);
@@ -389,6 +390,17 @@ public final class ControllerActivity extends Activity {
  }
  private boolean focusIn(View ancestor) { View v=getCurrentFocus(); while(v!=null) { if(v==ancestor) return true; android.view.ViewParent p=v.getParent(); if(!(p instanceof View)) return false; v=(View)p; } return false; }
  private void focusCharacterButton(int slot) { String want="P"+(slot+1)+" Change"; for(int i=0;i<charSelect.getChildCount();i++) { View child=charSelect.getChildAt(i); if(child instanceof Button && want.equals(((Button)child).getText().toString())) { child.requestFocus(); return; } } }
+ // Lobby focus movement (F2): move Android focus one step in the given
+ // direction, or onto Continue when nothing holds focus yet. Focus search
+ // only traverses visible views, so the diagnostics rows are reachable
+ // exactly when the panel is open, and hidden rows are never landed on.
+ private void moveLobbyFocus(int direction) {
+  if(direction==0) return;
+  View focus=getCurrentFocus();
+  if(focus==null) { continueButton.requestFocus(); return; }
+  View next=focus.focusSearch(direction<0?View.FOCUS_UP:View.FOCUS_DOWN);
+  if(next!=null) next.requestFocus();
+ }
  @Override public boolean dispatchKeyEvent(KeyEvent e) {
   if(controllers!=null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause") && controllers.assignments.slot(e.getDeviceId())>=0) { startArena(); return true; }
   // Character select by controller: D-pad left/right on a joined
@@ -402,12 +414,30 @@ public final class ControllerActivity extends Activity {
    int slot=controllers.assignments.slot(e.getDeviceId());
    if(slot>=0 && select.cycle(slot,slot,e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT?-1:1)) { boolean wasInList=focusIn(charSelect); refreshCharacterSelect(); if(wasInList) focusCharacterButton(slot); controllers.key(e); return true; }
   }
+  // Lobby focus navigation (F2): D-pad up/down moves focus explicitly
+  // through the shared MenuNavigation, so a hat press and its synthesized
+  // D-pad key step exactly once. The framework path (super, below) never
+  // moved focus for gamepad D-pad events, and the hat path never reached
+  // it at all (Controllers.motion consumes joystick motion). Focus
+  // movement needs no joined slot: moving focus assigns nothing, and an
+  // unjoined pad can navigate to a button and join with X on it. Both
+  // DOWN and UP feed the nav state: without the release the nav latches
+  // the direction and the next press in the same direction never steps.
+  // A duplicate or repeat step is still consumed here, so it cannot fall
+  // through and move focus a second time. Reclaim and remap capture take
+  // precedence, like the Confirm/Dodge block below: a D-pad press during
+  // a capture must reach controllers.key, never move focus.
+  if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN)) {
+   int step=lobbyNav.key(e.getDeviceId(),e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP?-1:1,e.getAction()==KeyEvent.ACTION_DOWN,android.os.SystemClock.uptimeMillis());
+   if(step!=0) moveLobbyFocus(step);
+   return true;
+  }
   // Lobby focus navigation (Batch B/A9): Confirm activates the focused
   // control, Dodge closes the settings panel. Reclaim and remap capture
   // take precedence; unassigned devices fall through to join handling.
   if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && controllers.assignments.slot(e.getDeviceId())>=0) {
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { View focus=getCurrentFocus(); if(focus!=null && focus.isFocusable()) { controllers.key(e); focus.performClick(); return true; } }
-   else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Dodge") && diagnostics!=null && diagnostics.getVisibility()==View.VISIBLE) { controllers.key(e); diagnostics.setVisibility(View.GONE); if(settingsButton!=null) settingsButton.requestFocus(); return true; }
+   else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode()) && diagnostics!=null && diagnostics.getVisibility()==View.VISIBLE) { controllers.key(e); diagnostics.setVisibility(View.GONE); if(settingsButton!=null) settingsButton.requestFocus(); return true; }
   }
   // Controllers.key() returns true for every gamepad event, so the
   // default dispatch (D-pad focus movement, DPAD_CENTER clicks, SeekBar
@@ -415,7 +445,22 @@ public final class ControllerActivity extends Activity {
   boolean handled=controllers.key(e);
   return handled | super.dispatchKeyEvent(e);
  }
- @Override public boolean dispatchGenericMotionEvent(MotionEvent e) { return controllers.motion(e) || super.dispatchGenericMotionEvent(e); }
+ @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+  // Lobby focus navigation (F2): the hat/stick vertical axis moves focus
+  // through the same shared MenuNavigation as the D-pad keys, before
+  // Controllers.motion consumes the event. Without this, hat D-pad input
+  // never reaches any focus path: motion() returns true for joystick
+  // sources, so the framework fallback below never runs for it. Reclaim
+  // and remap capture take precedence, as for the D-pad keys.
+  if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && e.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
+   InputDevice d=InputDevice.getDevice(e.getDeviceId());
+   if(d!=null && Controllers.gamepad(d)) {
+    int step=lobbyNav.axis(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_Y),e.getAxisValue(MotionEvent.AXIS_Y),android.os.SystemClock.uptimeMillis());
+    if(step!=0) moveLobbyFocus(step);
+   }
+  }
+  return controllers.motion(e) || super.dispatchGenericMotionEvent(e);
+ }
  @Override protected void onSaveInstanceState(Bundle out) {
   super.onSaveInstanceState(out);
   out.putStringArray("identities",controllers.assignments.identities.clone());

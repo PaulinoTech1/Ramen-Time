@@ -86,6 +86,25 @@ public final class PauseNavigationChecks {
    do { reached.add(selection); selection=PauseMenu.move(selection,direction,suiteSelect); check(PauseMenu.visible(suiteSelect,selection),"select-screen navigation never selects a hidden option"); } while(selection!=0 && reached.size()<10);
    check(selection==0 && reached.size()==Integer.bitCount(suiteSelect),"every select-screen suite entry is reachable exactly once in a cycle");
   }
+  // F2+F3+F4 batch, F3: Back fires on the profile Dodge binding, or on
+  // the physical Circle button when Circle is otherwise unbound on that
+  // pad (a profile whose Dodge binding was lost or rebound left Circle
+  // dead as Back on that pad only). The panel map: every nested panel
+  // backs to the menu list, except the QA Lab, which backs to Settings,
+  // and a running Lab, which cancels and stays.
+  check(PauseMenu.back(0,false)==PauseMenu.BACK_RESUME,"Circle on the menu list resumes the game");
+  check(PauseMenu.back(1,false)==0,"Circle in Character backs to the menu list");
+  check(PauseMenu.back(2,false)==0,"Circle in Quest Journal backs to the menu list");
+  check(PauseMenu.back(3,false)==0,"Circle in Settings backs to the menu list");
+  check(PauseMenu.back(4,false)==0,"Circle in Controller Options backs to the menu list");
+  check(PauseMenu.back(5,false)==3,"Circle in the idle QA Lab backs to Settings");
+  check(PauseMenu.back(5,true)==5,"Circle in a running QA Lab cancels and stays");
+  int circle=97,cross=99; // KeyEvent.KEYCODE_BUTTON_B / KEYCODE_BUTTON_X
+  check(PauseMenu.isBackKey(circle,circle,circle,false),"Circle backs on its own Dodge binding");
+  check(PauseMenu.isBackKey(cross,cross,circle,false),"a rebound Dodge binding backs on that key");
+  check(PauseMenu.isBackKey(circle,cross,circle,true),"Circle backs when it is otherwise unbound on the pad");
+  check(!PauseMenu.isBackKey(circle,cross,circle,false),"Circle does not back when it is bound to something else");
+  check(PauseMenu.isBackKey(circle,0,circle,true),"Circle backs when the pad has no Dodge binding at all");
   MenuNavigation nav=new MenuNavigation();
   check(nav.axis(42,1,0,0)==1,"hat down works without a joined player slot");
   check(nav.axis(42,1,0,500)==0,"held hat does not skip entries");

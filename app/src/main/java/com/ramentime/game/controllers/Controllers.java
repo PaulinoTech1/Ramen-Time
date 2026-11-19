@@ -44,6 +44,13 @@ public final class Controllers implements InputManager.InputDeviceListener {
   return profiles.global();
  }
  public int keyCodeFor(int deviceId,String action) { return profileForDevice(deviceId).binding(action); }
+ /** The Dodge key for a key event on a device (F3): the profile's
+  * Dodge binding, or the physical Circle button when Circle is otherwise
+  * unbound on that pad (see PauseMenu.isBackKey). It is the predicate
+  * for the UI back sites AND for the gameplay dodge site, where Circle's
+  * default meaning is Dodge, so it must never strand on a remapped or
+  * repaired profile. */
+ public boolean isBackKey(int deviceId,int keyCode) { return PauseMenu.isBackKey(keyCode,keyCodeFor(deviceId,"Dodge"),KeyEvent.KEYCODE_BUTTON_B,profileForDevice(deviceId).actionFor(KeyEvent.KEYCODE_BUTTON_B)==null); }
  public MappingProfile globalProfile() { return profiles.global(); }
  /** Re-read mapping profiles from prefs. The lobby calls this on resume
   * so a calibration saved by CalibrationActivity takes effect without

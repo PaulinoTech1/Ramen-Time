@@ -51,4 +51,30 @@ final class PauseMenu {
   }
   return 0;
  }
+ // Back (Circle/Dodge) target for a pause panel (F3): every nested panel
+ // backs out to the menu list, the menu list backs out of pause entirely
+ // (resume), and a running QA Lab check is cancelled instead of leaving
+ // the panel. The QA Lab backs out to Settings, where it was opened from,
+ // matching its own Back row. BACK_RESUME is the resume signal; the
+ // caller cancels a running Lab check when back() returns the Lab panel.
+ static final int BACK_RESUME=-1;
+ static int back(int panel,boolean labRunning) {
+  if(panel==5 && labRunning) return 5;
+  if(panel==0) return BACK_RESUME;
+  if(panel==5) return 3;
+  return 0;
+ }
+ // Back fires on the profile's Dodge binding, or on the physical Circle
+ // button when Circle is otherwise unbound on that pad. Back must never
+ // strand on a remapped or repaired profile: a pad whose stored profile
+ // lost its Dodge binding (repair-to-unbound) would otherwise have no
+ // working Back key while every other pad works, which is exactly the
+ // one-pad failure F3 reports. A Circle bound to a different action
+ // keeps that action's meaning; the fallback only fires when Circle is
+ // bound to nothing at all. Keycodes are opaque ints here, as in
+ // MappingProfile; the Android layer supplies the KeyEvent values.
+ static boolean isBackKey(int keyCode,int dodgeBinding,int circleKeyCode,boolean circleUnbound) {
+  if(keyCode==dodgeBinding) return true;
+  return circleUnbound && keyCode==circleKeyCode;
+ }
 }

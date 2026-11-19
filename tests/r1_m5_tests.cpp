@@ -188,9 +188,11 @@ int main() {
     require(has(modal,"[The Great Ramen Debate] ") && lacks(modal,"The Ramen That Saved the Restaurant"),"M5: open-only returns the first pending quest's modal");
     const std::string full=storyText(log,7,StoryTrigger::Counter,false,0,&d,&r);
     require(has(full,"The Great Ramen Debate") && has(full,"The Ramen That Saved the Restaurant"),"M5: full text concatenates both modals"); }
-  // A non-modal pending quest renders nothing open-only.
+  // F2+F3+F4 batch, F4: a non-modal pending quest renders alone
+  // open-only. The branch used to sit below the visible scroll of the
+  // full counter text, where the cursor could not reach it.
   { QuestLog log; log.stages[7]=2; Debate d; d.begin();
-    require(storyModalText(log,4,StoryTrigger::Counter,&d).empty(),"M5: non-modal pending quest renders nothing open-only"); }
+    require(storyModalText(log,4,StoryTrigger::Counter,&d)=="[The Perfect Pressure] The engineers asks. Choose what happens next:\n> Add tasting data to the objective\n  Tell them the model is the achievement\n  Ask a chef to taste it\nLeft stick up/down: choose | Cross/R1: decide.\nCircle: back.","M5: non-modal pending quest renders alone open-only"); }
   // Deferrals render nothing open-only and the deferral line in full.
   { QuestLog log; log.stages[6]=2; Debate d; d.closedAt=7;
     require(storyModalText(log,7,StoryTrigger::Counter,&d).empty(),"M5: deferred debate renders nothing open-only");
