@@ -17,8 +17,20 @@ struct CampaignProgress {
  bool observe(const Arena& a,unsigned presence) {
   if(result!=RunResult::Active || !a.combat) return false;
   if(a.poltriumphDefeated && a.boss.phase==3 && a.targetHealth==0) { result=RunResult::Victory; victories=std::min(100000,victories+1); if(kind==RunKind::Opening) openingVictory=true; requireRelease(); changed(); return true; }
-  bool any=false,living=false; for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) { any=true; living=living||a.players[i].health>0; }
-  if(any && !living) { result=RunResult::Defeat; defeats=std::min(100000,defeats+1); requireRelease(); changed(); return true; }
+  // F4 (G-070): a present-but-disconnected slot is not living on its own
+  // (same rule as fightOver). Both production call sites run after
+  // Arena::step, so players[i].connected is fresh this tick; a reserved
+  // slot's health stays above 0 forever (no damage path touches a
+  // disconnected player), so the old health-only reading stalled the
+  // defeat handoff indefinitely. A wipe also needs an actual loss: a party
+  // with nobody down is PAUSED, not wiped (D1: a lone disconnected player
+  // is not a defeat). A never-stepped arena (ticks==0) keeps the old
+  // health-only reading: connected is still its default there, so a direct
+  // caller on a fresh arena sees exactly the old behavior.
+  const bool unstepped=a.ticks==0;
+  bool any=false,down=false,connectedAlive=false;
+  for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) { any=true; down=down||a.players[i].health<=0; connectedAlive=connectedAlive||(a.players[i].health>0 && (unstepped || a.players[i].connected)); }
+  if(any && down && !connectedAlive) { result=RunResult::Defeat; defeats=std::min(100000,defeats+1); requireRelease(); changed(); return true; }
   return false;
  }
  Soy combatSoy(unsigned player) const { return player<12 && kind!=RunKind::Opening?equipped[player]:Soy::None; }

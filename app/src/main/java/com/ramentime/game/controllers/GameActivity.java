@@ -582,6 +582,15 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(enabled!=null && enabled.length==Assignments.LIMIT) System.arraycopy(enabled,0,controllers.feedback.enabled,0,Assignments.LIMIT);
    if(intensity!=null && intensity.length==Assignments.LIMIT) System.arraycopy(intensity,0,controllers.feedback.intensity,0,Assignments.LIMIT);
   }
+  // G-068: a New Game starts with no party. Release reserved slots whose
+  // device is gone (stale identities from earlier virtual pads), so the new
+  // game opening fight does not inherit DISCONNECTED presence. Runs after
+  // the roster restore above, so a device id that no longer resolves reads
+  // devices[i]==-1 here and is released. Continue (fresh=false) and the Boss
+  // Suite keep reservations for reclaim; a rotation (saved!=null) is not
+  // fresh either, so a pad that drops mid-game keeps its reservation. The
+  // stripped roster rides back to the lobby through setResult (see below).
+  if(fresh) controllers.assignments.releaseReserved();
   videoArmedComputed=videoAssetsAvailable(); // both res/raw/ videos openable: arm the video phase (re-asserted on surface creation + resume)
   surface=new GLSurfaceView(this); surface.setEGLContextClientVersion(3); surface.setRenderer(this); surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
   loadDisplaySettings(); initTelemetry();

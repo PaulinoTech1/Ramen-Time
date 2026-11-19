@@ -71,12 +71,26 @@
 #include <optional>
 #include <variant>
 namespace ramen {
-// A fight is over when the final phase is beaten or every present player is down.
+// A fight is over when the final phase is beaten or the party wipes.
+// F4 (G-070): a present-but-disconnected slot is not living on its own.
+// Its pad is gone, so it takes no damage (every damage path requires
+// connected) and its health stays above 0 forever; counting it kept the
+// fight alive with no one able to act, and no one able to revive (revive
+// needs a connected living helper). But a wipe also needs an actual loss:
+// a party with nobody down is PAUSED, not wiped (D1: a lone disconnected
+// player is not a defeat — a dropped controller can never record an unfair
+// defeat — so the fight waits for the reclaim). Wiped, then, is: at least
+// one present player down, and no present player alive-and-connected.
+// Before the Arena's first step the per-player connected flag is still its
+// default (false), so a never-stepped arena (ticks==0) keeps the old
+// health-only reading; after the first step connected is authoritative.
 inline bool fightOver(const Arena& a) {
  if(!a.combat) return false;
  if(a.targetHealth==0) return true;
- bool any=false,living=false; for(const auto& p:a.players) if(p.present) { any=true; living=living||p.health>0; }
- return any && !living;
+ const bool unstepped=a.ticks==0;
+ bool any=false,down=false,connectedAlive=false;
+ for(const auto& p:a.players) if(p.present) { any=true; down=down||p.health<=0; connectedAlive=connectedAlive||(p.health>0 && (unstepped || p.connected)); }
+ return any && down && !connectedAlive;
 }
 // Game flow: guided Market opening (arrival can be skipped) -> fight -> after the fight, the ramen counter loop.
 // Susano M5/M6/M9, Fourteen Seals M1/M2: one active regional fight, whichever regional boss it
@@ -2159,9 +2173,13 @@ struct Session {
    world.requireRelease();
    return;
   }
-  bool any=false,living=false;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { any=true; living=living||regional->arena().players[i].health>0; }
-  if(any && !living) {
+  // F4 (G-070): a present-but-disconnected slot is not living on its own
+  // (same rule as fightOver and CampaignProgress::observe), and a wipe
+  // needs an actual loss (D1: nobody down is a pause, not a wipe). This
+  // tail runs after regional->step, so players[i].connected is fresh.
+  bool any=false,down=false,connectedAlive=false;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { any=true; down=down||regional->arena().players[i].health<=0; connectedAlive=connectedAlive||(regional->arena().players[i].health>0 && regional->arena().players[i].connected); }
+  if(any && down && !connectedAlive) {
    if(suite.active) { latchSuiteResult(false); regional.reset(); return; } // suite tail: latch the defeat; suppress the best-stage record and the gate re-arm
    // A wipe records the best stage reached, then resets to stage 1 for
    // the next attempt; no campaign progress is lost. The D3 re-arm

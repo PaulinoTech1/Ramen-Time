@@ -19,5 +19,14 @@ public final class Assignments {
  }
  public void disconnect(int device) { int p=slot(device); if(p>=0) devices[p]=-1; }
  public void release(int player) { identities[player]=null; devices[player]=-1; }
+ // G-068: release every reserved slot whose device is gone (identity kept,
+ // no live device: a stale reservation, e.g. a virtual pad from an earlier
+ // session that never reconnected). Connected slots are untouched, and a
+ // reserved slot is still reclaimable until this runs. Returns how many
+ // slots were released. New Game is the caller: a fresh campaign starts
+ // with no party, so stale reservations must not ride into the opening
+ // fight as DISCONNECTED presence (boss scaling, HUD, and the wipe check
+ // all count presence). Continue and the Boss Suite never call this.
+ public int releaseReserved() { int n=0; for(int p=0;p<LIMIT;p++) if(identities[p]!=null && devices[p]<0) { release(p); n++; } return n; }
 }
 
