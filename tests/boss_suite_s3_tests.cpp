@@ -28,8 +28,8 @@
 #include <utility>
 #include <vector>
 #include "gameplay/session.h"
-// Stack (C9-2, see boss_suite_s0_tests.cpp): sizeof(Session) is 38,576
-// here (38,552 on the fb41be82 base) and
+// Stack (C9-2, see boss_suite_s0_tests.cpp): sizeof(Session) is 38,592
+// here (38,576 on the 7e903b85 live head; 38,552 on the fb41be82 base) and
 // MSVC gives each declaration its own stack slot, so heap-allocate
 // every test Session behind a reference.
 #define HEAP_SESSION(name) std::unique_ptr<Session> name##__heap=std::make_unique<Session>(); Session& name=*name##__heap

@@ -2224,6 +2224,11 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_worldText(JNIEnv* env,jobject,jint presence) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex);
+  // F1: the pending Market story modal renders here, before the
+  // ambientText fallback, so a branch that owns the frame is visible
+  // instead of hiding behind the stuck return banner. Empty unless a
+  // Market story quest is pending and not deferred this visit.
+  const std::string storyModal=session.marketStoryModalText();
   if(session.domainShowScene.active) {
    text="GENO'S DOMAIN\n"+session.ambientText;
    text+=session.domainShowScene.ticks<ramen::kDomainShowWatchEnd?"\nWatch the vision. Controls are paused.":session.domainShowScene.armed?"\nPress Confirm to see the results.":"\nRelease all controls, then press Confirm to see the results.";
@@ -2232,10 +2237,11 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    text+=session.genoScene.ticks<360?"\nListen to Chef Geno. Controls are paused.":session.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
   } else if(session.chats.active()) text=ramen::chatText(session.chats);
   else if(session.winter.modalActive()) text=ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&ramen::kPresenceMask);
+  else if(!storyModal.empty()) text="WORCESTER\n"+storyModal;
   else if(!session.ambientText.empty() && session.ambientTextTicks>0) text="WORCESTER\n"+session.ambientText;
   // Day 3 G1: the exploration guide is the default in-world content, not
   // a replacement for transient messages. The Geno lesson, NPC chat,
-  // winter modal, and ambientText above still take precedence while present;
+  // winter modal, Market story modal, and ambientText above still take precedence while present;
   // when none is active the guide (area, gates, landmarks, boss spots,
   // plaques, controls) is what the player sees. Derived from live session
   // state by Session::explorationGuideText, the same path host tests cover.

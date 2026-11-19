@@ -3072,6 +3072,24 @@ struct Session {
   ambientTextTicks=240;
   return true;
  }
+ // F1 (Canal retreat softlock): the Market story branch consumes the
+ // exploration frame while pending but renders nowhere in the world
+ // view, so a player who misses the counter-only text sees only the
+ // stuck return banner. These expose the pending branch so native.cpp
+ // can show it. Open iff the party is exploring in the Market and a
+ // Market story quest is pending and not deferred this visit.
+ bool marketStoryModalOpen() const {
+  if(!world.exploring || world.area!=AreaId::Market) return false;
+  const int quest=storyPendingQuest(quests,world.visits[0],StoryTrigger::Market);
+  if(quest<0) return false;
+  if(quest==13) return storyQuests.lateNight.open() || storyQuests.lateNight.deferredAt!=world.visits[0];
+  if(quest==storyQuests.marketDeferredQuest && world.visits[0]==storyQuests.marketDeferredAt) return false;
+  return true;
+ }
+ std::string marketStoryModalText() const {
+  if(!marketStoryModalOpen()) return "";
+  return storyText(quests,world.visits[0],StoryTrigger::Market,false,storyQuests.selection,&storyQuests.debate,&storyQuests.restaurant,&storyQuests.competition,&storyQuests.lateNight,clock.minuteOfDay);
+ }
  // Quest rewards for the Bowl Builder: completing a story quest grants the
  // bowls, techniques, and ingredients its data promises, to all four
  // players (matching the soy grant, which goes to every player). The mapping

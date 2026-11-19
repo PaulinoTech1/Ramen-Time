@@ -338,26 +338,52 @@ struct StoryQuestRuntime {
  int selection{}; std::array<bool,12> confirmHeld{}, navHeld{};
  int lastMarketVisit{}; int lastPending{-1}; int lastChoiceQuest{-1}; int lastChoiceOption{};
  int lastChoicePlayer{-1}; // slot that resolved the last choice (-1: unknown / legacy any-player path)
+ // F1 (Canal retreat softlock): a Market story branch with no input
+ // progress defers itself after kMarketStoryIdleLimit ticks instead of
+ // holding the frame forever. Transient only, never saved; the quest
+ // stays pending and re-opens on the next Market visit.
+ // Fix-round (challenger hole): the idle counter resets on ANY nav edge
+ // (generic path) or ANY selection/stage change (late-night path), so a
+ // trapped player mashing the D-pad/stick starves the escape hatch.
+ // marketOpenTicks counts every tick the branch has been open and is
+ // never reset by nav/selection/stage changes; past
+ // kMarketStoryOpenLimit it defers regardless of input activity.
+ int marketIdleTicks{}; int marketDeferredQuest{-1}; int marketDeferredAt{-1}; int marketOpenTicks{};
  Debate debate; // quest 6 (the Great Ramen Debate) runs its own modal; the rest use selection
  RestaurantModal restaurant; // quest 15 (the struggling restaurant) runs its own modal chain
  CompetitionModal competition; // quest 23 (the Last Bowl competition) runs its own modal chain
  LateNightModal lateNight; // quest 13 (the shop at 2:13 AM) runs its own modal chain
  void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
 };
+// F1: a Market story branch with no input progress for this many
+// ticks (20 s at 60 ticks/s) defers to the next Market visit instead
+// of holding the exploration frame forever. The quest stays pending;
+// nothing is skipped or resolved.
+inline constexpr int kMarketStoryIdleLimit=1200;
+// Fix-round: absolute open-tick cap for the same defer (60 s at
+// 60 ticks/s). The idle limit above resets on any nav edge or
+// selection/stage change, so sustained nav waggle would starve it
+// forever; this cap fires regardless of input activity. Three times
+// the idle limit, so normal play still defers on the fast path.
+inline constexpr int kMarketStoryOpenLimit=3600;
 // Quest 13's chain is event-gated and clock-gated: the player must be at
 // the Market at 2:13 AM (minuteOfDay 133 to 180) to see the shop. The
 // modal opens at the stage matching the chain step. CookRequested closes
 // the story modal so the Session can open the cooking modal; the bowl is
 // recorded by the Session and the modal reopens at Branch. Only a cooked
 // bowl reaches storyChoose.
-inline bool lateNightStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int quest,int clock,int minuteOfDay,bool canLiberate,int hostSlot=-1) {
+inline bool lateNightStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int quest,int clock,int minuteOfDay,bool canLiberate,int hostSlot=-1,bool marketTrigger=false) {
  auto& modal=runtime.lateNight;
  if(!modal.open() && modal.deferredAt==clock) return false;
+ if(runtime.lastPending!=quest) { runtime.marketIdleTicks=0; runtime.marketOpenTicks=0; runtime.lastPending=quest; }
  if(!modal.open()) {
   if(lateNightChainStep(log)==0) modal.begin(LateNightStage::Rumor);
   else if(lateNightChainStep(log)==1) modal.begin(LateNightStage::Shop);
   else modal.begin(LateNightStage::Branch);
  }
+ // F1: snapshot the modal before the step so no-input progress can be
+ // told from a stage/option change below.
+ const auto prevStage=modal.stage; const bool prevNotHere=modal.notHere; const int prevSelection=modal.selection; const int prevOption=modal.option;
  const auto outcome=modal.step(in,presence,clock,minuteOfDay,log,hostSlot);
  if(outcome==LateNightOutcome::CookRequested) { runtime.lastPending=-1; return false; }
  if(outcome==LateNightOutcome::Resolved) {
@@ -368,6 +394,16 @@ inline bool lateNightStep(StoryQuestRuntime& runtime,const std::array<Input,12>&
   return true; // choice failed at branch (should not happen): stay on the modal
  }
  if(outcome==LateNightOutcome::Closed) { runtime.lastPending=-1; return false; }
+ if(marketTrigger) {
+  const bool progressed=modal.stage!=prevStage || modal.notHere!=prevNotHere || modal.selection!=prevSelection || modal.option!=prevOption;
+  if(progressed) runtime.marketIdleTicks=0;
+  else if(++runtime.marketIdleTicks>kMarketStoryIdleLimit) { modal.close(); modal.deferredAt=clock; runtime.lastPending=-1; runtime.marketIdleTicks=0; runtime.marketOpenTicks=0; return false; }
+  // Fix-round: absolute open-tick cap. Nav/selection/stage changes reset
+  // the idle counter above but never this one, so sustained waggle
+  // cannot starve the escape hatch. Same defer as the idle path: the
+  // modal closes, the quest stays pending, it re-opens next visit.
+  if(++runtime.marketOpenTicks>kMarketStoryOpenLimit) { modal.close(); modal.deferredAt=clock; runtime.lastPending=-1; runtime.marketIdleTicks=0; runtime.marketOpenTicks=0; return false; }
+ }
  return true; // Open: the modal consumes the frame
 }
 // Quest 23's chain is event-gated: register, cook an entry, see the
@@ -448,11 +484,14 @@ inline bool debateStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in
 inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,unsigned presence,QuestLog& log,CampaignProgress& progress,int clock,StoryTrigger trigger,bool canLiberate,int minuteOfDay=480,int hostSlot=-1) {
  const int quest=storyPendingQuest(log,clock,trigger);
  if(quest<0) { runtime.lastPending=-1; return false; }
+ // F1: a Market branch deferred this visit stays deferred until the
+ // next visit; the quest stays pending and re-opens then.
+ if(trigger==StoryTrigger::Market && quest==runtime.marketDeferredQuest && clock==runtime.marketDeferredAt) return false;
  if(quest==6) return debateStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==15) return restaurantStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
  if(quest==23) return competitionStep(runtime,in,presence,log,progress,quest,clock,canLiberate,hostSlot);
- if(quest==13) return lateNightStep(runtime,in,presence,log,progress,quest,clock,minuteOfDay,canLiberate,hostSlot);
- if(runtime.lastPending!=quest) { runtime.selection=storyFirstSelectableOption(quest,canLiberate); runtime.requireRelease(); runtime.lastPending=quest; }
+ if(quest==13) return lateNightStep(runtime,in,presence,log,progress,quest,clock,minuteOfDay,canLiberate,hostSlot,trigger==StoryTrigger::Market);
+ if(runtime.lastPending!=quest) { runtime.selection=storyFirstSelectableOption(quest,canLiberate); runtime.requireRelease(); runtime.lastPending=quest; runtime.marketIdleTicks=0; runtime.marketOpenTicks=0; }
  bool confirm=false; int nav=0; int confirmer=-1; bool dodge=false;
  for(unsigned i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue;
@@ -495,6 +534,17 @@ inline bool storyStep(StoryQuestRuntime& runtime,const std::array<Input,12>& in,
    runtime.selection=0; runtime.lastPending=-1; return true;
   }
   return true; // disabled option (needs a victory): consume the input, stay on the choice
+ }
+ // F1: a Market branch with no nav or Confirm progress for
+ // kMarketStoryIdleLimit ticks defers to the next Market visit. The
+ // Counter trigger path is unchanged: it never reaches this block.
+ if(trigger==StoryTrigger::Market) {
+  if(nav!=0) runtime.marketIdleTicks=0;
+  else if(++runtime.marketIdleTicks>kMarketStoryIdleLimit) { runtime.marketDeferredQuest=quest; runtime.marketDeferredAt=clock; runtime.lastPending=-1; runtime.marketIdleTicks=0; runtime.marketOpenTicks=0; return false; }
+  // Fix-round: absolute open-tick cap (see kMarketStoryOpenLimit). Nav
+  // edges reset the idle counter above but never this one, so a trapped
+  // player mashing the D-pad/stick still escapes within 60 s.
+  if(++runtime.marketOpenTicks>kMarketStoryOpenLimit) { runtime.marketDeferredQuest=quest; runtime.marketDeferredAt=clock; runtime.lastPending=-1; runtime.marketIdleTicks=0; runtime.marketOpenTicks=0; return false; }
  }
  return true; // a choice is pending: the modal consumes the frame
 }
