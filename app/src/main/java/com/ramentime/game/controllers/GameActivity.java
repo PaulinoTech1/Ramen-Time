@@ -42,6 +42,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private boolean bossSuite;
  private boolean nativeLoaded;
  private boolean suiteExitPosted;
+ // Boss Suite best times (Batch S3): identity of the last results card augmented plus its displayed text (see suiteResultsDisplay). The frame loop re-polls the suite text every 10 frames, so the prefs read, compute, and write run once per new result; rotation rebuilds the Activity and recomputes from prefs plus the record fingerprint.
+ private String lastSuiteResultKey;
+ private String lastSuiteResultText;
  private volatile boolean renderFallback;
  private void rendererFailed(String reason) {
   android.util.Log.e("RamenGfx","Optimized renderer failed: "+reason);
@@ -1691,7 +1694,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(voiceSeqChanged || voiceStopChanged) { lastVoiceSequence=voiceSeq; lastVoiceStop=voiceStop; runOnUiThread(()->{ if(voice==null) return; voice.setMuted(music!=null && music.muted()); if(voiceStopChanged) voice.stop(); if(voiceSeqChanged && !voiceText.isEmpty()) voice.speak(VoicePolicy.clean(HudText.readable(voiceText,action->buttonLabel(controllers.keyCodeFor(-1,action))))); }); }
   }
   if(bossSuite && !fightActiveCached) { // Boss Suite (S1): the select/results text owns the HUD while no fight is live; suite fights fall through to the fight branch below. The pause overlay still wins when paused, inside showHud.
-   if(hudDirty || ++frames%10==0) { hudDirty=false; final String label=bossSuiteText(); runOnUiThread(()->showHud(label)); }
+   if(hudDirty || ++frames%10==0) { hudDirty=false; final String label=suiteResultsDisplay(bossSuiteText()); runOnUiThread(()->showHud(label)); }
   }
   else if(inChallenge) {
    if(hudDirty || ++frames%10==0) { hudDirty=false; final String label="RAMEN TIME | PERFECT PRESSURE\n"+pressureChallengeText(); runOnUiThread(()->showHud(label)); }
@@ -1866,6 +1869,34 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private byte[] captureFortune() {
   if(restoredFortune!=null) return restoredFortune;
   return resetRequested?null:saveFortune();
+ }
+ // Boss Suite best times (Batch S3, D-S2): read the persisted best for this result from the suite-only prefs file, build the displayed card through BossSuiteTimes, and store a new record. Runs only from the suite HUD branch (bossSuite is true there); the guard below keeps campaign text out even if called elsewhere. The display is computed BEFORE the store, so the delta compares against the prior best, never the just-written one. The latch (lastSuiteResultKey/Text) keeps the once-per-result discipline: the frame loop re-polls every 10 frames. This is the ONLY reader/writer of "boss-suite-times": no campaign code reads it, shouldPersist() never gates it (it is false in suite mode by design), and the newGame prefs clear targets the checkpoint file only, so suite times survive it. A corrupt prefs file fails closed: unreadable values read as no best, a failed write leaves the previous best intact, and nothing here throws into the frame loop.
+ private String suiteResultsDisplay(String text) {
+  if(!bossSuite || text==null) return text==null?"":text;
+  BossSuiteTimes.Result parsed=BossSuiteTimes.parseTrailer(text);
+  if(parsed==null) return BossSuiteTimes.stripTrailer(text);
+  String key=BossSuiteTimes.resultKey(parsed);
+  if(key.equals(lastSuiteResultKey) && lastSuiteResultText!=null) return lastSuiteResultText;
+  android.content.SharedPreferences times=null;
+  Long priorBest=null;
+  String fingerprint=null;
+  boolean schemaOk=true;
+  try {
+   times=getSharedPreferences(BossSuiteTimes.PREFS_NAME,MODE_PRIVATE);
+   int schema=times.getInt(BossSuiteTimes.KEY_SCHEMA,-1);
+   if(schema!=-1 && schema!=BossSuiteTimes.SCHEMA_VERSION) schemaOk=false; // a future schema version: read nothing, write nothing
+   if(schemaOk) {
+    if(times.contains(BossSuiteTimes.bestKey(parsed.row,parsed.tier))) { long stored=times.getLong(BossSuiteTimes.bestKey(parsed.row,parsed.tier),-1); if(stored>=0) priorBest=stored; }
+    fingerprint=times.getString(BossSuiteTimes.recordKey(parsed.row,parsed.tier),null);
+   }
+  } catch(RuntimeException bad) { priorBest=null; fingerprint=null; schemaOk=true; }
+  String shown=BossSuiteTimes.augment(text,priorBest,fingerprint);
+  if(schemaOk && times!=null && BossSuiteTimes.shouldStore(parsed,priorBest)) {
+   try { times.edit().putLong(BossSuiteTimes.bestKey(parsed.row,parsed.tier),parsed.ticks).putString(BossSuiteTimes.recordKey(parsed.row,parsed.tier),BossSuiteTimes.fingerprint(parsed)).putInt(BossSuiteTimes.KEY_SCHEMA,BossSuiteTimes.SCHEMA_VERSION).commit(); } catch(RuntimeException bad) { android.util.Log.w("RamenTime","Boss Suite best time could not be stored; the previous best stands"); }
+  }
+  lastSuiteResultKey=key;
+  lastSuiteResultText=shown;
+  return shown;
  }
  // Boss Suite no-write guard (Batch S0, B6 Layer 2): the suite
  // never persists. Every campaign write point calls this helper,

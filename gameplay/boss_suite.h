@@ -1,10 +1,15 @@
-// Boss Suite (Batch S1): the start-menu boss-rush mode. A BossSuite
-// struct is transient session state, never serialized, never hashed:
-// it holds the select/results screens, the tier picker, the edge
-// latches, and the session-only best times. The Session owns one
-// (gameplay/session.h) and steps it from the top of Session::step,
-// before the clock, weather, and Domain-day advances, so the suite
-// costs zero world time. Fights reuse the campaign encounter
+// Boss Suite (Batch S1, extended in S3): the start-menu boss-rush
+// mode. A BossSuite struct is transient session state, never
+// serialized, never hashed: it holds the select/results screens,
+// the tier picker, the edge latches, and the session-only best
+// times. S3 adds the 20-row persisted-times schema mapping, the
+// preset detail line, the session best-time delta line, and the
+// machine-readable results trailer that feeds the Java-side
+// "boss-suite-times" prefs file (no new JNI; the trailer rides the
+// existing bossSuiteText flow and Java strips it before display).
+// The Session owns one (gameplay/session.h) and steps it from the
+// top of Session::step, before the clock, weather, and Domain-day
+// advances, so the suite costs zero world time. Fights reuse the campaign encounter
 // constructors through the guard-free suite entry point in Session;
 // this header owns only the suite-local data: the row table, the
 // phase-count table (BossDef has no phase-count field), the tier
@@ -67,6 +72,34 @@ inline BossId suiteRowBoss(int index) {
  if(index<0 || index>=kSuiteRowCount) return BossId::KettleWarden;
  if(index>kSuiteOpeningRow) return static_cast<BossId>(index-1);
  return static_cast<BossId>(index);
+}
+// The persisted-times row schema (Batch S3): best times key on
+// (row, tier) over TWENTY rows. The layout is the S2 select/launch
+// row table above: rows 0..13 are the registry encounters in order
+// (the 14 seals), row 14 is the Opening fight, row 15 is the Golden
+// Chicken rematch, and rows 16..19 are the remaining encounters
+// shifted by one from registry order (the 3 pigs, then the Susano
+// Chicken last). The Opening fight shares BossId::GoldenChicken
+// with the rematch row but is a different fight with a different
+// timer, so it needs its own slot. The Java prefs keys derive from
+// these row numbers (see the results trailer in
+// BossSuite::resultsText); the mapping is the single home for row
+// identity on both sides. suiteTimeRowKind/suiteTimeRowBoss read
+// the S2 kind-aware row table; suiteTimeRowFor is the inverse the
+// S2 table lacks (no (kind, boss) to row helper exists there).
+inline constexpr int kSuiteTimeRowCount=20;
+inline SuiteFightKind suiteTimeRowKind(int row) {
+ return suiteRowKind(row);
+}
+inline BossId suiteTimeRowBoss(int row) {
+ return suiteRowBoss(row);
+}
+inline int suiteTimeRowFor(SuiteFightKind kind,BossId id) {
+ if(kind==SuiteFightKind::Opening && id==BossId::GoldenChicken) return kSuiteOpeningRow;
+ const int i=static_cast<int>(id);
+ if(i<0) return 0;
+ if(i>=static_cast<int>(BossId::Count)) return kSuiteTimeRowCount-1;
+ return i<kSuiteOpeningRow?i:i+1;
 }
 // Suite-local phase/stage counts. Opening 3, Rematch 3, Susano 5,
 // every other encounter 1 pool. BossDef carries no phase-count field.
@@ -207,6 +240,36 @@ inline unsigned suiteTierSoyOwned(SuiteTier tier) {
  const Soy soy=suiteTierSoy(tier);
  return 1u|(1u<<static_cast<unsigned>(soy)); // bit 0 (None) is always owned; validProgress requires it
 }
+// The preset detail line for the select screen (Batch S3): the
+// selected tier's defining facts, derived from the SAME tier tables
+// installSuitePreset installs (single home; no duplicated preset
+// data in display strings). Level from suiteTierLevel, bowl name
+// from kBowls via the tier loadout, technique count from the
+// loadout's slotted techniques, mastery tier from the equipped
+// techniques' XP via masteryTier/masteryName, soy name from kSoy
+// via suiteTierSoy. The line follows the tier picker as it cycles.
+inline std::string suiteTierDetailLine(SuiteTier tier) {
+ const CharacterLevel level=suiteTierLevel(tier);
+ const PlayerLoadout loadout=suiteTierLoadout(tier);
+ const TechniqueMastery mst=suiteTierMastery(tier);
+ int techniques=0;
+ int bestXp=0;
+ for(int t:loadout.techniques) if(t>=0 && t<static_cast<int>(mst.xp.size())) { techniques++; bestXp=std::max(bestXp,mst.xp[static_cast<std::size_t>(t)]); }
+ const int bowl=loadout.bowl>=0 && loadout.bowl<static_cast<int>(kBowls.size())?loadout.bowl:0;
+ const Soy soy=suiteTierSoy(tier);
+ const char* soyName=validSoy(soy)?kSoy[static_cast<std::size_t>(soy)].name:"No sauce";
+ std::string out="Level ";
+ out+=std::to_string(level.level);
+ out+=" | ";
+ out+=kBowls[static_cast<std::size_t>(bowl)].name;
+ out+=" | ";
+ out+=std::to_string(techniques);
+ out+=techniques==1?" technique | ":" techniques | ";
+ out+=masteryName(masteryTier(bestXp));
+ out+=" | ";
+ out+=soyName;
+ return out;
+}
 // Ticks (60 Hz) to M:SS.cc, truncated, never rounded up. The same
 // format as FightHudPolicy.suiteTime on the Java side (the live
 // fight HUD); the two share a core pin set (0, 30, 59, 60, 90,
@@ -232,10 +295,12 @@ inline std::string formatSuiteTime(std::uint64_t ticks) {
 enum class SuiteScreen { Select=0, Fight=1, Results=2 };
 // The suite state machine. Transient only: never serialized, never
 // hashed, cleared by the session reset on suite exit and by the
-// campaign-entry clear. Best times live for the session only (the
-// S3 prefs file "boss-suite-times" is not S1 scope); -1 means no
-// victory yet for that boss/tier/party-size key. Abandons record
-// nothing: no defeat, no best time.
+// campaign-entry clear. Best times live for the session only in
+// bestTicks (encounters) and openingBestTicks (the Opening fight);
+// the persisted best lives in the Java-side prefs file
+// "boss-suite-times", fed by the results trailer; see resultsText).
+// -1 means no victory yet for that boss/tier/party-size key.
+// Abandons record nothing: no defeat, no best time.
 struct BossSuite {
  bool active{false};
  SuiteScreen screen{SuiteScreen::Select};
@@ -251,6 +316,7 @@ struct BossSuite {
  BossId fightBoss{BossId::KettleWarden};
  SuiteTier fightTier{SuiteTier::Fresh};
  int fightPartySize{1}; // presence count latched at launch; the best-time key uses the start size (R5)
+ int fightRow{0}; // S3: the persisted-times row for the live fight (0..19, via suiteTimeRowFor); 14 is the Opening row
  SuiteFightKind resultKind{SuiteFightKind::Encounter}; // the latched result's kind; the Opening and rematch results are different fights
  BossId resultBoss{BossId::KettleWarden};
  bool resultVictory{false};
@@ -258,6 +324,8 @@ struct BossSuite {
  int resultPhase{0}; // Susano stage or Golden phase at resolution, 0 for single-pool bosses
  int resultPartySize{1};
  SuiteTier resultTier{SuiteTier::Fresh};
+ int resultRow{0}; // S3: fightRow copied at latch time; the trailer and the persisted-times key read this, never the boss id
+ std::int64_t resultPriorBest{-1}; // S3: the session best BEFORE this result updated it (-1 when none); the session delta line reads this; -1 on defeat (no delta)
  std::array<int,kBossCount> attempts{}; // BossId-keyed; the Opening row counts in openingAttempts below, not here
  std::array<std::array<std::array<std::int64_t,13>,3>,kBossCount> bestTicks; // [boss][tier][party size 1..12], -1 when none
  // The Opening fight's own best times and attempt count (S2): the
@@ -273,10 +341,10 @@ struct BossSuite {
  }
  // The latched result's best time, from the key its kind owns.
  std::int64_t bestTimeForResult() const {
-  const std::size_t tier=static_cast<std::size_t>(resultTier);
+  const std::size_t tierIndex=static_cast<std::size_t>(resultTier);
   const std::size_t party=static_cast<std::size_t>(std::clamp(resultPartySize,1,12));
-  if(resultKind==SuiteFightKind::Opening) return openingBestTicks[tier][party];
-  return bestTicks[static_cast<std::size_t>(resultBoss)][tier][party];
+  if(resultKind==SuiteFightKind::Opening) return openingBestTicks[tierIndex][party];
+  return bestTicks[static_cast<std::size_t>(resultBoss)][tierIndex][party];
  }
  // The latched result's attempt count, from the counter its kind owns.
  int attemptsForResult() const {
@@ -288,11 +356,11 @@ struct BossSuite {
  // it, so the Opening and encounter keys can never drift apart.
  void recordResultVictory() {
   if(!resultVictory) return;
-  const std::size_t tier=static_cast<std::size_t>(resultTier);
+  const std::size_t tierIndex=static_cast<std::size_t>(resultTier);
   const std::size_t party=static_cast<std::size_t>(std::clamp(resultPartySize,1,12));
   std::int64_t& best=resultKind==SuiteFightKind::Opening
-   ? openingBestTicks[tier][party]
-   : bestTicks[static_cast<std::size_t>(resultBoss)][tier][party];
+   ? openingBestTicks[tierIndex][party]
+   : bestTicks[static_cast<std::size_t>(resultBoss)][tierIndex][party];
   if(best<0 || resultTicks<static_cast<std::uint64_t>(best)) best=static_cast<std::int64_t>(resultTicks);
  }
  std::string selectText() const {
@@ -302,6 +370,8 @@ struct BossSuite {
   out+=" | ";
   if(lastHost>=0) { out+='P'; out+=std::to_string(lastHost+1); out+=" chooses\n"; }
   else out+="No controller connected\n";
+  out+=suiteTierDetailLine(tier);
+  out+='\n';
   for(int i=0;i<kSuiteRowCount;i++) {
    const BossId id=suiteRowBoss(i);
    const auto* def=bossDef(id);
@@ -313,7 +383,7 @@ struct BossSuite {
    out+=suiteRowPhaseLabel(suiteRowKind(i),id);
    out+='\n';
   }
-  out+="Press {Confirm}: fight | {Dodge}: leave | Stick left/right: tier";
+  out+="Press {Confirm}: fight | {Dodge}: leave | Up/down: choose | Stick left/right: tier";
   return out;
  }
  std::string resultsText() const {
@@ -335,13 +405,60 @@ struct BossSuite {
   out+=" | Party: ";
   out+=std::to_string(resultPartySize);
   out+=" at start\n";
-  // S1 shows the best time only; a best-time delta line is S3 scope.
+  // The session best line (S1 shape, kept verbatim): Java replaces
+  // this line plus the session delta line below with the persisted
+  // best and the persisted delta (see the trailer contract below).
+  // The session-scoped lines stay as the fail-closed fallback when
+  // the Java augmentation is bypassed, so their wording never
+  // claims a persisted best.
   const std::int64_t best=bestTimeForResult();
   if(best>=0) out+="Best this session: "+formatSuiteTime(static_cast<std::uint64_t>(best))+"\n";
   else out+="No victory yet this session\n";
+  // The session delta line (Batch S3): final vs the session best
+  // BEFORE this attempt, latched by latchSuiteResult (encounter path) or
+  // latchSuiteOpeningResult (Opening path); the mechanism is identical.
+  // Victory only:
+  // a defeat's survival time is not comparable to a victory time,
+  // so no delta is ever computed against it. The four wordings are
+  // part of the Java contract: BossSuiteTimes strips the delta line
+  // (by these exact prefixes) when it substitutes the persisted
+  // lines, so the displayed card never mixes session and persisted
+  // numbers. Keep the prefixes in sync with BossSuiteTimes.java.
+  if(resultVictory) {
+   if(resultPriorBest<0) out+="First victory this session\n";
+   else if(resultTicks<static_cast<std::uint64_t>(resultPriorBest)) out+="New best this session, ahead by "+formatSuiteTime(static_cast<std::uint64_t>(resultPriorBest)-resultTicks)+"\n";
+   else if(resultTicks==static_cast<std::uint64_t>(resultPriorBest)) out+="Tied with the session best\n";
+   else out+="Behind the session best by "+formatSuiteTime(resultTicks-static_cast<std::uint64_t>(resultPriorBest))+"\n";
+  }
   out+="Attempts: ";
   out+=std::to_string(attemptsForResult());
   out+="\nPress {Confirm}: retry | {Dodge}: boss select";
+  // The results trailer (Batch S3): a machine-readable last line
+  // carrying the exact result the Java side persists. No new JNI:
+  // the existing bossSuiteText flow delivers it, and Java strips
+  // it before display, so it never renders. Format (fixed field
+  // order, integer values, no spaces inside values):
+  //   suite-result row=<0..19> tier=<0..2> party=<1..12>
+  //     ticks=<arena ticks> victory=<0|1> attempts=<count>
+  // Row is the persisted-times row (suiteTimeRowFor), NOT the boss
+  // id: the Opening row 14 shares GoldenChicken with the rematch row 15.
+  // Attempts come from the kind-aware accessor, so an Opening
+  // result carries openingAttempts, never the rematch count.
+  // Java validates every field and persists nothing on any
+  // malformed value. Keep the format in sync with
+  // BossSuiteTimes.java and its checks.
+  out+="\nsuite-result row=";
+  out+=std::to_string(resultRow);
+  out+=" tier=";
+  out+=std::to_string(static_cast<int>(resultTier));
+  out+=" party=";
+  out+=std::to_string(resultPartySize);
+  out+=" ticks=";
+  out+=std::to_string(resultTicks);
+  out+=" victory=";
+  out+=resultVictory?"1":"0";
+  out+=" attempts=";
+  out+=std::to_string(attemptsForResult());
   return out;
  }
 };

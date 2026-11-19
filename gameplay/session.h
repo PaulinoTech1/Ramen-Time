@@ -3323,6 +3323,7 @@ struct Session {
    suite.screen=SuiteScreen::Fight;
    suite.fightKind=SuiteFightKind::Opening;
    suite.fightBoss=BossId::GoldenChicken;
+   suite.fightRow=suiteTimeRowFor(kind,id); // S3: the persisted-times row; 14 is the Opening row
    suite.fightTier=suite.tier;
    suite.fightPartySize=std::max(1,countPresence(presence));
    suite.openingAttempts++;
@@ -3333,6 +3334,7 @@ struct Session {
   suite.screen=SuiteScreen::Fight;
   suite.fightKind=SuiteFightKind::Encounter;
   suite.fightBoss=id;
+  suite.fightRow=suiteTimeRowFor(kind,id); // S3: the persisted-times row
   suite.fightTier=suite.tier;
   suite.fightPartySize=std::max(1,countPresence(presence));
   suite.attempts[static_cast<std::size_t>(id)]++;
@@ -3351,6 +3353,7 @@ struct Session {
    if(!startSuiteOpeningFight(presence)) { suite.screen=SuiteScreen::Select; return false; }
    installSuitePreset(suite.tier); // restart equals a fresh launch: the same preset, the same construction
    suite.fightBoss=BossId::GoldenChicken;
+   suite.fightRow=suiteTimeRowFor(suite.fightKind,suite.fightBoss); // S3: restart re-fights the same row; re-derived so restart never depends on launch state
    suite.fightTier=suite.tier;
    suite.fightPartySize=std::max(1,countPresence(presence));
    suite.openingAttempts++;
@@ -3363,6 +3366,7 @@ struct Session {
   installSuitePreset(suite.tier); // restart equals a fresh launch: the same preset, the same construction
   if(!startSuiteEncounter(id,presence)) { suite.screen=SuiteScreen::Select; return false; }
   suite.fightBoss=id;
+  suite.fightRow=suiteTimeRowFor(suite.fightKind,suite.fightBoss); // S3: restart re-fights the same row; re-derived so restart never depends on launch state
   suite.fightTier=suite.tier;
   suite.fightPartySize=std::max(1,countPresence(presence));
   suite.attempts[static_cast<std::size_t>(id)]++;
@@ -3393,7 +3397,10 @@ struct Session {
  // falls back to the idle main arena once the encounter is gone.
  // Victory updates the session-only best time for the
  // boss/tier/start-party-size key; defeat records no best time.
- // Called from the suite tails in stepRegionalFight only.
+ // S3 also latches the persisted-times row (from the fight latch)
+ // and the session best BEFORE the update, which the results
+ // delta line and the trailer read. Called from the suite tails
+ // in stepRegionalFight only.
  void latchSuiteResult(bool victory) {
   if(!regional.has_value()) return;
   suite.resultKind=SuiteFightKind::Encounter;
@@ -3403,6 +3410,8 @@ struct Session {
   suite.resultPhase=regional->susanoStage()>0?regional->susanoStage():regional->bossPhase();
   suite.resultPartySize=suite.fightPartySize;
   suite.resultTier=suite.fightTier;
+  suite.resultRow=suite.fightRow;
+  suite.resultPriorBest=victory?suite.bestTimeForResult():-1; // latched BEFORE the update below, or every delta would read zero; defeat keeps -1: no delta is ever computed for a defeat
   suite.recordResultVictory();
   suite.screen=SuiteScreen::Results;
  }
@@ -3410,8 +3419,10 @@ struct Session {
  // and boss phase live on the main arena, and the suite tail must
  // capture them on the resolving tick. The Opening best-time key
  // is separate from the rematch key (same BossId, different
- // fight); recordResultVictory owns the key choice. Called from
- // the suite tail in stepSuiteOpeningFight only.
+ // fight); recordResultVictory owns the key choice. S3 also latches
+ // the persisted-times row (from the fight latch) and the session
+ // best BEFORE the update, which the results delta line and the
+ // trailer read. Called from the suite tail in stepSuiteOpeningFight only.
  void latchSuiteOpeningResult(bool victory) {
   suite.resultKind=SuiteFightKind::Opening;
   suite.resultBoss=BossId::GoldenChicken;
@@ -3420,6 +3431,8 @@ struct Session {
   suite.resultPhase=arena.boss.phase;
   suite.resultPartySize=suite.fightPartySize;
   suite.resultTier=suite.fightTier;
+  suite.resultRow=suite.fightRow;
+  suite.resultPriorBest=victory?suite.bestTimeForResult():-1; // latched BEFORE the update below, or every delta would read zero; defeat keeps -1: no delta is ever computed for a defeat
   suite.recordResultVictory();
   suite.screen=SuiteScreen::Results;
  }

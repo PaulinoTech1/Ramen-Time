@@ -25,7 +25,7 @@
 #include "gameplay/checkpoint.h"
 #include "gameplay/replay.h"
 #include "gameplay/voice_text.h"
-// Stack: sizeof(Session) is now 36,984; heap-allocate every test
+// Stack: sizeof(Session) is now 38,576; heap-allocate every test
 // Session behind a reference (the HEAP_SESSION precedent from
 // boss_suite_s0_tests.cpp). Never declare a stack Session here.
 #define HEAP_SESSION(name) std::unique_ptr<Session> name##__heap=std::make_unique<Session>(); Session& name=*name##__heap
