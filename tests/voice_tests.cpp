@@ -399,10 +399,10 @@ static void testGuide() {
  require(guide.size()<display.size(),"guide: speakable is strictly smaller than the display guide");
  require(!contains(guide,"Stay together"),"guide: tether status is excluded");
  require(!contains(guide,"Nearby:"),"guide: nearby profiles are excluded");
- require(!contains(guide,"Press Collect to return to the Market."),"guide: no retreat line in the Market");
+ require(!contains(guide,"Press Square (Collect) to return to the Market."),"guide: no retreat line in the Market");
  HEAP_SESSION(c);
  exploreIn(c,AreaId::Canal,15);
- require(contains(voiceGuideText(c,15),"Press Collect to return to the Market."),"guide: retreat line speaks outside the Market");
+ require(contains(voiceGuideText(c,15),"Press Square (Collect) to return to the Market."),"guide: retreat line speaks outside the Market");
  // Gate prompts stay silent (TTS limit fix): standing at a gate names
  // the place beyond it, and speaking that reads every place passed.
  // The display still carries the prompt; only the voice drops it.
@@ -976,7 +976,7 @@ static void testMap() {
  s.world.visited=(1u<<static_cast<unsigned>(AreaId::Count))-1;
  s.map.destination=AreaId::NorwichStreet;
  speak=speakableTextAllSurfaces(s,15);
- require(contains(speak,"Route to "+std::string(kAreas[static_cast<std::size_t>(AreaId::NorwichStreet)].name)),"map: the destination speaks");
+ require(contains(speak,"Route to "+areaShortName(AreaId::NorwichStreet)),"map: the destination speaks");
  require(!contains(speak," -> "),"map: route intermediates never speak");
  require(!contains(speak,"Portland Street - Union Station"),"map: the Portland intermediate stays silent");
  require(!contains(speak,"Worcester Common - Burnside Fountain"),"map: the Common intermediate stays silent");

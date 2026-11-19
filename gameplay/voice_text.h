@@ -159,7 +159,7 @@ inline std::string voiceGuideText(const Session& s,unsigned presence) {
  add(s.chatPromptLines(presence));
  add(s.walkupPromptLines(presence));
  add(s.hintLines());
- if(s.world.area!=AreaId::Market && !s.world.inTechnocopia()) add("Press Collect to return to the Market.");
+ if(s.world.area!=AreaId::Market && !s.world.inTechnocopia()) add("Press Square (Collect) to return to the Market.");
  return head;
 }
 // The opening speakable, mirroring openingText() minus the read-gate
@@ -453,8 +453,8 @@ inline std::string voiceMapText(const Session& s) {
  if(area>=0 && area<static_cast<int>(AreaId::Count)) out+="\nCurrent area: "+std::string(kAreas[static_cast<std::size_t>(area)].name);
  const AreaId dest=s.mapDestinationEffective();
  if(dest!=AreaId::Count && dest!=s.world.area) {
-  const auto route=mapRoute(s.world.area,dest,s.world.visited);
-  if(!route.path.empty()) out+="\nRoute to "+std::string(kAreas[static_cast<std::size_t>(dest)].name);
+  const auto route=objectiveRoute(s.world.area,dest,s.bossProgress,s.world.visited);
+  if(!route.path.empty()) out+="\nRoute to "+areaShortName(dest);
  }
  return out;
 }

@@ -31,7 +31,7 @@ public final class HudFocusChecks {
   check(!HudFocus.isTransientWorldText("Day 2, 08:37\nStay together: the party travels as one."),"clock-first guide is plain");
   check(!HudFocus.isTransientWorldText("WALKING | Worcester Public Market\nLandmarks:"),"guide detail is plain");
   check(!HudFocus.isTransientWorldText("Stay together: the party travels as one."),"tether-first guide is plain");
-  check(!HudFocus.isTransientWorldText("Press Collect to return to the Market."),"retreat-first guide is plain");
+  check(!HudFocus.isTransientWorldText("Press Square (Collect) to return to the Market."),"retreat-first guide is plain");
   check(!HudFocus.isTransientWorldText("WORCESTER"),"WORCESTER without the newline is not the ambient banner");
   check(!HudFocus.isTransientWorldText("GENO'S LESSONS"),"a longer title sharing the prefix is not the Geno branch");
   check(!HudFocus.isTransientWorldText("TWO BOWLS"),"winter title without the comma is not the winter branch");

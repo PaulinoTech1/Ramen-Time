@@ -891,7 +891,7 @@
       "feature": "F29",
       "source_id": "F19",
       "title": "Retreat discoverability",
-      "check": "Explore outside the Market. The guide shows 'Press Collect to return to the Market.' (Technocopia lobby excluded); pressing Collect returns the party to the Market.",
+      "check": "Explore outside the Market. The guide shows 'Press Square (Collect) to return to the Market.' (Technocopia lobby excluded); pressing Collect returns the party to the Market.",
       "device": "Pixel 10 Pro XL, RT_2 build installed by Boss's hand in Android Studio (agents never install)",
       "evidence": "Checklist record: PASS/FAIL/NOT RUN + installed build SHA + one line observed, filed in docs/automation/muse-week/DEVICE_RESULTS.md.",
       "class": "D",

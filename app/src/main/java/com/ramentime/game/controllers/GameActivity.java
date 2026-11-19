@@ -329,6 +329,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String exploreRefusalText();
  private native String counterRefusalText();
  private native String worldText(int players);
+ private native boolean retreatAvailable();
  private native int chatCue();
  private native String voiceEvent(); // Voice milestone (C4): packed "<sequence>\n<stopSequence>\n<text>"
  private native String playerName(int slot);
@@ -779,7 +780,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     ((Button)action).setBackgroundTintList(android.content.res.ColorStateList.valueOf(lockedButton?0xff23262e:0xff30343e));
    }
    if(action instanceof Button && ((Button)action).getText().toString().equalsIgnoreCase("restart fight") && !restartable()) action.setVisibility(View.GONE);
-   if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat")||t.equals("ramen counter")||t.equals("pick up eggs")||t.equals("world map")||t.equals("dodge / back");action.setVisibility(navigation?View.VISIBLE:View.GONE);}
+   if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);if(t.equals("pick up eggs")||t.equals("return to market")){((Button)action).setText(retreatAvailable()?"RETURN TO MARKET":"PICK UP EGGS");t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);}boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat")||t.equals("ramen counter")||t.equals("pick up eggs")||t.equals("return to market")||t.equals("world map")||t.equals("dodge / back");action.setVisibility(navigation?View.VISIBLE:View.GONE);}
    if(action instanceof Button && ((Button)action).getText().toString().equalsIgnoreCase("skip arrival") && snapshot[126]!=1) action.setVisibility(View.GONE);
    if(lockedButton && action.getVisibility()==View.VISIBLE && action instanceof Button) { int tag=(Integer)action.getTag(); StringBuilder names=lockedByBit.get(tag); if(names==null) lockedByBit.put(tag,names=new StringBuilder()); if(names.length()>0) names.append(", "); names.append(((Button)action).getText().toString()); }
   }
@@ -1719,7 +1720,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // the WORLD MAP button instead of a controller keycode.
    // Phase F: "Press Confirm" here stays global on purpose: guide text is untargeted (any player may press). Targeted QTE prompts resolve per-player in cineHud.
    boolean noController=true; for(int id:controllers.assignments.devices) noController&=id<0;
-   final String worldContent=worldText(mask).replace("Press Confirm","Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))).replace("Press Map",noController?"Tap WORLD MAP":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Map")));
+   final String worldContent=worldText(mask).replace("Press Confirm","Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))).replace("Press Collect","Press Square").replace("Press Map",noController?"Tap WORLD MAP":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Map")));
    genoSceneShown=worldContent.startsWith("GENO'S LESSON");
    final String label=worldContent;
    runOnUiThread(()->{ boolean changed=!worldContent.equals(lastWorldContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } } lastWorldContent=worldContent; });

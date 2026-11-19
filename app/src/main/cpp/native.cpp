@@ -19,6 +19,7 @@
 #include "gameplay/qa_lab.h" // RAMEN QA LAB checks (validation P5): scratch-state replay/codec checks, additive JNI only.
 #include "gameplay/voice_text.h" // Voice milestone (C4): speakableText() derivation, refreshed once per frame below
 #include "gameplay/cutaway.h" // world navigation 2026-11-16: buildings in front of a player drop to stubs
+#include "gameplay/material_kit.h" // transformModel for the early-game wayfinding arrow
 #include "gameplay/save_migration.h"
 #include "gameplay/egg_scatter.h"
 #include "gameplay/farewell.h"
@@ -644,6 +645,34 @@ void drawMap() { // the world map schematic (M12): a row of area boxes, west to 
   if(session.historicalMap.discoveredInArea(id)>0) box(x-.6f,.6f,z,.2f,.2f,.2f,1,.75f,.2f); // a discovered historical site is an amber marker (M15)
  }
 }
+void drawWayfindingArrow(unsigned presence) {
+ if(!session.wayfindingArrowVisible()) return;
+ float tx=0,tz=0;
+ if(!session.wayfindingWaypoint(tx,tz)) return;
+ int lead=-1;
+ for(int i=0;i<12;i++) if((presence&(1u<<static_cast<unsigned>(i)))!=0) { lead=i; break; }
+ if(lead<0) return;
+ const auto& p=session.world.walkers[static_cast<std::size_t>(lead)];
+ const float dx=tx-p.x,dz=tz-p.z;
+ const float len=std::sqrt(dx*dx+dz*dz);
+ if(len<ramen::kWayfindingArrowHideRange) return;
+ const float rotY=std::atan2(dx,dz);
+ ramen::Model arrow;
+ ramen::kitDetail::Adder add{arrow};
+ // Chevron pointing +z, high-contrast cream fill with a dark outline
+ // so the shape (not the hue) carries the meaning for colorblind play.
+ const std::array<float,3> fill{0.95f,0.93f,0.82f};
+ const std::array<float,3> edge{0.08f,0.07f,0.06f};
+ add.box(0,0.03f,0.18f,0.16f,0.025f,0.28f,edge);
+ add.box(0,0.045f,0.18f,0.12f,0.02f,0.24f,fill);
+ add.box(0,0.03f,0.48f,0.28f,0.025f,0.14f,edge);
+ add.box(0,0.045f,0.48f,0.22f,0.02f,0.10f,fill);
+ add.box(-0.16f,0.03f,0.36f,0.10f,0.025f,0.12f,edge);
+ add.box(0.16f,0.03f,0.36f,0.10f,0.025f,0.12f,edge);
+ add.box(-0.16f,0.045f,0.36f,0.07f,0.02f,0.09f,fill);
+ add.box(0.16f,0.045f,0.36f,0.07f,0.02f,0.09f,fill);
+ drawModel(ramen::transformModel(arrow,p.x,0.f,p.z,rotY));
+}
 void drawDistrict(unsigned presence) {
   const auto& world = session.world;
   const auto look = ramen::districtLook(world.area);
@@ -962,6 +991,9 @@ void drawDistrict(unsigned presence) {
       crowd.pedestrians[static_cast<std::size_t>(i)].z += off.dz;
     }
     drawPedestrianCrowd(crowd, session.clock.minuteOfDay * 60 + session.clock.tickInMinute);
+    // Early-game wayfinding arrow under the lead present player, drawn
+    // before the bodies so it sits on the ground.
+    drawWayfindingArrow(presence);
     // Players as full models in exploration (PR #3), using the re-haul
     // articulated model via drawPlayer.
     for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) {
@@ -2227,6 +2259,13 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_counterRefusalText(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=session.counterRefusalReason(); }
  return env->NewStringUTF(text.c_str());
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_retreatAvailable(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ return session.world.exploring && session.world.area!=ramen::AreaId::Market
+  && !session.world.inTechnocopia() && !session.chats.active()
+  && !session.winter.modalActive() && !session.fortuneBlocking()
+  && !session.story.active ? JNI_TRUE : JNI_FALSE;
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_worldText(JNIEnv* env,jobject,jint presence) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex);

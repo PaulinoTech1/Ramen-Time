@@ -242,13 +242,13 @@ int main() {
  // --- A25: the retreat line shows away from the Market only. ---
  {
   HEAP_SESSION(m); exploreIn(m,AreaId::Market,1);
-  require(m.explorationGuideText(1).find("Press Collect to return to the Market.")==std::string::npos,"no retreat line in the Market");
+  require(m.explorationGuideText(1).find("Press Square (Collect) to return to the Market.")==std::string::npos,"no retreat line in the Market");
   HEAP_SESSION(c); exploreIn(c,AreaId::Canal,1);
-  require(c.explorationGuideText(1).find("Press Collect to return to the Market.")!=std::string::npos,"the Canal guide names the retreat");
+  require(c.explorationGuideText(1).find("Press Square (Collect) to return to the Market.")!=std::string::npos,"the Canal guide names the retreat");
   HEAP_SESSION(t); exploreIn(t,AreaId::TechnocopiaLobby,1);
-  require(t.explorationGuideText(1).find("Press Collect to return to the Market.")==std::string::npos,"no retreat line in the Technocopia lobby");
+  require(t.explorationGuideText(1).find("Press Square (Collect) to return to the Market.")==std::string::npos,"no retreat line in the Technocopia lobby");
   HEAP_SESSION(u);
-  require(u.explorationGuideText(1).find("Press Collect to return to the Market.")==std::string::npos,"no retreat line outside exploration");
+  require(u.explorationGuideText(1).find("Press Square (Collect) to return to the Market.")==std::string::npos,"no retreat line outside exploration");
  }
  // --- A33: the static block collapses after the first visit. ---
  {

@@ -95,15 +95,15 @@ int main() {
   require(has(s.explorationGoal(),"Take the west gate"),"the Lake beat names the west gate back to Southbridge");
   s.world.area=AreaId::SouthbridgeStreet;
   const auto atShop=s.explorationGoal();
-  require(has(atShop,"west side") && has(atShop,"Press Confirm five times to finish examining the outside, then five more times inside to finish the tour."),"the Southbridge beat tells the player what to do at the diner");
+  require(has(atShop,"west side") && has(atShop,"examine it, step inside, and order a bowl"),"the Southbridge beat tells the player what to do at the diner");
   s.world.area=AreaId::Canal;
-  require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the Canal beat routes through the Collect retreat, not the guarded west gate");
+  require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Canal beat routes through the Collect retreat, not the guarded west gate");
   s.world.area=AreaId::KelleySquare;
-  require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the Kelley beat routes through the Collect retreat");
+  require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Kelley beat routes through the Collect retreat");
   s.world.area=AreaId::WorcesterCommon;
-  require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the Common beat routes through the Collect retreat");
+  require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Common beat routes through the Collect retreat");
   s.world.area=AreaId::NorwichStreet;
-  require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the Norwich beat routes through the Collect retreat");
+  require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Norwich beat routes through the Collect retreat");
   s.world.area=AreaId::TechnocopiaLobby;
   require(has(s.explorationGoal(),"Exit to Portland Street, then take the south gate"),"the Technocopia beat names the exit and the south gate");
   s.world.area=AreaId::Market;
@@ -128,7 +128,7 @@ int main() {
   require(s.missInterior.sequenceComplete,"five interior beats complete the tour");
   require(s.objectiveArea()==AreaId::Market,"the completed errand plots the Market");
   require(has(s.explorationGoal(),"The errand is done"),"the completed errand names the return");
-  require(has(s.explorationGoal(),"Press Collect to return to the Market"),"the return beat names the Collect retreat");
+  require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the return beat names the Collect retreat");
   s.world.returnMarket();
   require(s.explorationGoal()=="Next: Strengthen your bowl and equipment. At the ramen counter, choose \"Challenge the Golden Chicken again\" when ready.","back at the Market, the errand hands off to the retry line");
   // The retrieved bowls persist on the tray (RTMEAL), and eating them

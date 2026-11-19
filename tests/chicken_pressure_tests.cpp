@@ -265,8 +265,8 @@ int main(){
  // gate instruction), and pins the errand's independence from Warden
  // state and party level where the old intent is gone.
  s.progress.defeats=1;require(s.explorationGoal().find("The errand")!=std::string::npos && s.explorationGoal().find("west gate")!=std::string::npos && s.explorationGoal().find("Southbridge Street")!=std::string::npos,"defeat gives one concrete next destination");
- s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; s.world.visits[static_cast<int>(AreaId::Canal)]=1;s.world.area=AreaId::Canal;require(s.explorationGoal().find("Press Collect to return to the Market")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"the Canal visit routes the errand home first and names no fight, even discovered");
- HEAP_SESSION(west);west.progress.defeats=1;west.world.exploring=true;west.world.area=AreaId::WorcesterCommon;{ const auto g=west.explorationGoal(); require(g.find("Press Collect")!=std::string::npos && g.find("west gate")>g.find("Press Collect"),"a party west of the Market is routed home first, and only then told the gate"); }
+ s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; s.world.visits[static_cast<int>(AreaId::Canal)]=1;s.world.area=AreaId::Canal;require(s.explorationGoal().find("Press Square (Collect) to return to the Market")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"the Canal visit routes the errand home first and names no fight, even discovered");
+ HEAP_SESSION(west);west.progress.defeats=1;west.world.exploring=true;west.world.area=AreaId::WorcesterCommon;{ const auto g=west.explorationGoal(); require(g.find("Press Square (Collect)")!=std::string::npos && g.find("west gate")>g.find("Press Square (Collect)"),"a party west of the Market is routed home first, and only then told the gate"); }
  auto& warden=s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)]; warden.encountered=true; warden.bestPhase=1; warden.defeated=true; require(s.explorationGoal().find("The errand")!=std::string::npos && s.explorationGoal().find("Kettle Warden")==std::string::npos,"a beaten Warden leaves the errand line intact apart from the seal count: the objective never funnels the fight");
  { const auto before=s.explorationGoal(); s.levels[1].level=2; require(s.explorationGoal()==before,"leveling a party member leaves the errand objective unchanged"); }
  s.levels[0].level=1;require(s.explorationGoal().find("The errand")!=std::string::npos,"the errand objective does not depend on any one member's level");
@@ -277,15 +277,16 @@ int main(){
  // Day 3 G3: winning retires the opening recovery objective, and the
  // campaign objective takes over in the same line: the Warden is beaten,
  // so the next seal is the Census Hen (registry order), one seal held,
- // and from the Canal the way to Portland Street is the west gate.
- // D1 re-pin (justification: the Tonkotsu Titan guards the Canal west
- // gate and is alive and undiscovered in this state, so the objective
- // now names the requirement generically instead of directing the
- // player into the shut gate; the destination and the gate are
- // unchanged, only the guard-blind direction is gone).
+ // and from the Canal the walkable way to Portland Street is the east
+ // gate, around the still-living Tonkotsu Titan on the west gate.
+ // Wayfinding re-pin (justification: the patch's guard-aware route
+ // prefers the unguarded east detour over naming the Titan on the
+ // shut west gate; the destination is unchanged, only the hop is.
+ // This overturns the D1 re-pin above it, which named the requirement
+ // instead of rerouting; see the DECISIONS draft).
  require(s.explorationGoal().find("Strengthen your bowl")==std::string::npos && s.explorationGoal().find("Retry the chicken")==std::string::npos,"winning retires the opening recovery objective");
  require(s.explorationGoal().find("The Census Hen")!=std::string::npos && s.explorationGoal().find("Seals 1/14")!=std::string::npos,"winning hands the objective to the campaign: the next seal after the beaten Warden");
- require(s.explorationGoal().find("A boss guards the west gate here in Canal Ramen District. Defeat it first, then take the west gate.")!=std::string::npos,"the campaign objective names the guard requirement from the Canal back west toward Portland Street");
+ require(s.explorationGoal().find("Take the east gate")!=std::string::npos && s.explorationGoal().find("Take the west gate")==std::string::npos,"the campaign objective points from the Canal east around the Titan, not west through it toward Portland Street");
  require(s.objectiveArea()==AreaId::PortlandStreet,"the objective area follows the next seal");
  // --- Restart during a LIVE close QTE / black-hole QTE (C5-3): the
  // restart fix discards the QTE with the fight it belonged to, so no

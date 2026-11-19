@@ -505,7 +505,7 @@ struct Session {
  // take the trailing period exactly like the plain direction.
  std::string firstGateDirection(AreaId target) const {
   if(target==AreaId::Count || target==world.area) return "";
-  const auto route=mapRoute(world.area,target);
+  const auto route=objectiveRoute(world.area,target,bossProgress);
   if(route.path.size()<2) return "";
   const auto next=route.path[1];
   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
@@ -517,12 +517,19 @@ struct Session {
   else return "";
   const std::string sideWord=gateSideWord(side);
   const std::string take="take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
+  // Wayfinding (re-base): the first hop warns when it lands in a
+  // sealed pocket (Market east into Canal, Kelley north into the
+  // Common). The warning rides every form, guarded or plain; callers
+  // append "." exactly as before. The guarded forms keep the live
+  // "here in <area>" phrasing (D1 batch), not the patch's shorter
+  // form, so the guard pins read unchanged apart from the warning.
+  const std::string pocketWarn=areaIsExitSealed(route.path[1],bossProgress)?" A boss waits just inside. Press Square to return to the Market if you need to leave":"";
   const auto guard=livingGateGuard(world.area,side,bossProgress);
-  if(guard==BossId::Count) return "Take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
+  if(guard==BossId::Count) return "Take the "+sideWord+" gate"+(via.empty()?"":" via "+via)+pocketWarn;
   const std::string here=areaShortName(world.area);
   if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered)
-   return "Defeat the "+bossShortName(guard)+", guarding the "+sideWord+" gate here in "+here+", then "+take;
-  return "A boss guards the "+sideWord+" gate here in "+here+". Defeat it first, then "+take;
+   return "Defeat the "+bossShortName(guard)+", guarding the "+sideWord+" gate here in "+here+", then "+take+pocketWarn;
+  return "A boss guards the "+sideWord+" gate here in "+here+". Defeat it first, then "+take+pocketWarn;
  }
  // F11 direction clause for the endgame objective lines: from the
  // Technocopia interiors the hop is the exit plus the first gate from
@@ -593,15 +600,32 @@ struct Session {
     // action, not just "retry the chicken".
     if(world.area==AreaId::Market) line="Next: Strengthen your bowl and equipment. At the ramen counter, choose \"Challenge the Golden Chicken again\" when ready.";
     else if(world.inTechnocopia()) line="Next: The errand is done. Exit to Portland Street and return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.";
-    else line="Next: The errand is done. Press Collect to return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.";
+    else line="Next: The errand is done. Press Square (Collect) to return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.";
    }
-   else if(world.area==AreaId::SouthbridgeStreet) line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm five times to finish examining the outside, then five more times inside to finish the tour. Do not leave Southbridge Street until the tour is done. After the tour, the ordering menu sells bowls to carry back.";
+   else if(world.area==AreaId::SouthbridgeStreet) {
+    // Wayfinding (re-base): the patch's shorter diner sentence plus
+    // the remaining-press counter (audit M2), composed with the live
+    // resolver name. The live "Do not leave Southbridge Street until
+    // the tour is done." clause is kept: it is the only line that
+    // tells the player not to abandon the tour mid-way. The "five
+    // times outside / five more times inside" prose is subsumed by
+    // the counter ("Outside examines left: 5 of 5." fresh).
+    line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm to examine it, step inside, and order a bowl to carry back.";
+    if(!missRamen.sequenceComplete) {
+     const int left=std::max(0,MissRamenExterior::stepCount()-missRamen.interactionsThisVisit);
+     line+=" Outside examines left: "+std::to_string(left)+" of "+std::to_string(MissRamenExterior::stepCount())+".";
+    } else if(!missInterior.sequenceComplete) {
+     const int left=std::max(0,MissRamenInterior::stepCount()-missInterior.interactionsThisVisit);
+     line+=" Tour beats left inside: "+std::to_string(left)+" of "+std::to_string(MissRamenInterior::stepCount())+".";
+    }
+    line+=" Do not leave Southbridge Street until the tour is done.";
+   }
    else if(world.area==AreaId::Market || world.area==AreaId::PortlandStreet || world.area==AreaId::QuinsigamondLake) {
     const auto dir=firstGateDirection(AreaId::SouthbridgeStreet);
     line="Next: The errand: fetch bowls from "+errandPlace+". "+dir+".";
    }
    else if(world.inTechnocopia()) line="Next: The errand: fetch bowls from "+errandPlace+". Exit to Portland Street, then take the south gate.";
-   else line="Next: The errand: fetch bowls from "+errandPlace+". Press Collect to return to the Market, then take the west gate to Portland Street and the south gate.";
+   else line="Next: The errand: fetch bowls from "+errandPlace+". Press Square (Collect) to return to the Market, then take the west gate to Portland Street and the south gate.";
    // F14 (append only): seals earned before the opening victory stay
    // visible on the Recovery line. Recovery implies !openingVictory,
    // so the seal count is the whole condition here. The phase reorder
@@ -787,6 +811,46 @@ struct Session {
  AreaId mapDestinationEffective() const {
   return map.destination!=AreaId::Count?map.destination:objectiveArea();
  }
+ // Early-game ground arrow. One derivation for visibility and the
+ // waypoint: host tests and the renderer share this. No save record.
+ bool wayfindingArrowVisible() const {
+  if(!world.exploring) return false;
+  if(map.open) return false;
+  if(regional.has_value()) return false;
+  if(chats.active() || winter.modalActive() || fortuneBlocking() || story.active) return false;
+  if(missInterior.ordering) return false;
+  if(sealCount(bossProgress)>=kWayfindingArrowSealLimit) return false;
+  return true;
+ }
+ // The next hop or in-area objective spot, in the current area
+ // coordinates. False when there is no walkable hop (Collect retreat)
+ // or no objective spot.
+ bool wayfindingWaypoint(float& x,float& z) const {
+  const auto o=objectiveState();
+  if(o.phase==ObjectivePhase::None || o.phase==ObjectivePhase::Complete) {
+   if(world.area==AreaId::Market) { x=0.f; z=-3.5f; return true; }
+   return false;
+  }
+  if(world.inTechnocopia()) return false;
+  if(o.area==world.area) {
+   if(o.phase==ObjectivePhase::Recovery && !missInterior.sequenceComplete) { x=kMissRamenX; z=kMissRamenZ; return true; }
+   if(o.phase==ObjectivePhase::Recovery) { x=0.f; z=-3.5f; return true; }
+   if(o.phase==ObjectivePhase::NextSeal) return bossSpotPosition(o.seal,x,z);
+   if(o.phase==ObjectivePhase::GoldenRematch) return bossSpotPosition(BossId::GoldenChicken,x,z);
+   if(o.phase==ObjectivePhase::Convergence || o.phase==ObjectivePhase::SusanoGate) { x=kConvergenceX; z=kConvergenceZ; return true; }
+   if(o.phase==ObjectivePhase::DomainCharge) { x=0.f; z=-3.5f; return true; }
+   return false;
+  }
+  const auto route=objectiveRoute(world.area,o.area,bossProgress);
+  if(route.path.size()<2) return false;
+  const int side=mapHopSide(world.area,route.path[1]);
+  const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+  if(side==-1) { x=def.westGateX; z=0.f; return true; }
+  if(side==1) { x=def.eastGateX; z=0.f; return true; }
+  if(side==-2) { x=0.f; z=def.southGateZ; return true; }
+  if(side==2) { x=0.f; z=def.northGateZ; return true; }
+  return false;
+ }
  // Day 3 G1: the exploration guide. ramen::worldText() had no production
  // caller: the worldText JNI returned only transient text, so during normal
  // exploration the player saw no guidance at all. This is the SINGLE
@@ -803,7 +867,11 @@ struct Session {
   std::string out;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.nearGate(i)) {
    if(!out.empty()) out+="\n";
-   out+=world.gateLine(i);
+   std::string line=world.gateLine(i);
+   const auto dest=world.gateDestination(i);
+   if(dest!=AreaId::Count && areaIsExitSealed(dest,bossProgress))
+    line+=" A boss waits just inside. Press Square to return to the Market if you need to leave.";
+   out+=line;
   }
   return out;
  }
@@ -1549,7 +1617,7 @@ struct Session {
   }
   // Feel Alive A25: the retreat is taught only by the Market arrival
   // line, so the guide names it while exploring away from the Market.
-  if(world.area!=AreaId::Market && !world.inTechnocopia()) head+="\nPress Collect to return to the Market.";
+  if(world.area!=AreaId::Market && !world.inTechnocopia()) head+="\nPress Square (Collect) to return to the Market.";
   return head+"\n"+guide;
  }
  // Day 3 G5: the arrival banner. Rides the existing transient-text path
@@ -1566,7 +1634,10 @@ struct Session {
   if(!ambientText.empty() && ambientTextTicks>0) return;
   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
   std::string line;
-  if(objectiveArea()==world.area) line=explorationGoal();
+  // Prefer the current objective direction on arrival, even when this
+  // area is only a hop toward it. The generic area line (Portland's
+  // Technocopia entrance) must not hide the next gate for four seconds.
+  line=explorationGoal();
   if(line.empty()) line=areaArrivalLine(world.area,missRamen.sequenceComplete,discoveredBossMask());
   ambientText=std::string(def.name)+"\n"+line;
   ambientTextTicks=240;

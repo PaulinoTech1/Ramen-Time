@@ -102,7 +102,7 @@ stay comparable. F-numbers are new Batch B/C/D/E residuals. Steps marked
   "Stay together: the party travels as one." is present; when a walker is
   clamped, the notice names the held player for 240 ticks.
 - **F19. Retreat discoverability.** Explore outside the Market. PASS: the
-  guide shows "Press Collect to return to the Market." (Technocopia lobby
+  guide shows "Press Square (Collect) to return to the Market." (Technocopia lobby
   excluded); pressing Collect returns the party to the Market.
 - **F20. NPC and chat prompts.** Walk near roster NPCs, Southbridge locals,
   walk-up speakers, and chat spots. PASS: a prompt names the talk target

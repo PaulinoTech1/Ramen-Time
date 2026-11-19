@@ -78,6 +78,13 @@ int main() {
  // Each row drives firstGateDirection at the guard's own gate. The
  // Lantern Fowl row pre-defeats the Census Hen: the table returns the
  // first living guard, so the Fowl is only exposed once the Hen falls.
+ // Wayfinding re-pin: two rows bypass their guard entirely (the
+ // Portland west rows take the unguarded south loop, so the generic /
+ // named forms never appear there), and a direction that lands in a
+ // sealed pocket carries the pocket warning on every form (the Kelley
+ // west row lands in Canal). The warn() suffix below is that warning
+ // under the row's live progress; rows whose destination is never a
+ // pocket read it empty, so their strings are unchanged.
  {
   for(const auto& g:kGateGuards) {
    const auto& def=kAreas[static_cast<std::size_t>(g.area)];
@@ -88,18 +95,37 @@ int main() {
    const std::string plain="Take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
    const std::string generic="A boss guards the "+sideWord+" gate here in "+areaShortName(g.area)+". Defeat it first, then "+take;
    const std::string named="Defeat the "+bossShortName(g.boss)+", guarding the "+sideWord+" gate here in "+areaShortName(g.area)+", then "+take;
+   // The Portland west gate is the one guard with an unguarded
+   // detour: the south loop reaches the Common without the west hop.
+   const bool bypass=g.area==AreaId::PortlandStreet && g.side==-1;
+   const std::string southLoop="Take the south gate via Green Street and Franklin Street";
    HEAP_SESSION(s);
    s.world.area=g.area;
    if(g.boss==BossId::LanternFowl) { auto& census=s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)]; census.defeated=true; census.encountered=true; census.bestPhase=1; }
-   require(s.firstGateDirection(dest)==generic,"undiscovered guard: the generic direction names no boss");
+   auto warn=[&]{ return areaIsExitSealed(dest,s.bossProgress)?" A boss waits just inside. Press Square to return to the Market if you need to leave":""; };
+   if(bypass) {
+    require(s.firstGateDirection(dest)==southLoop,"undiscovered guard: the Portland west rows bypass via the south loop");
+    require(!has(s.firstGateDirection(dest),bossShortName(g.boss).c_str()),"undiscovered guard: the bypass direction carries no boss name");
+    s.bossProgress.bosses[static_cast<std::size_t>(g.boss)].discovered=true;
+    require(s.firstGateDirection(dest)==southLoop,"discovered guard: discovery does not change the bypass");
+    s.bossProgress.bosses[static_cast<std::size_t>(g.boss)].defeated=true;
+    // The Census row still faces the living Lantern Fowl, so the west
+    // hop stays shut and the loop stands; the Lantern row has both
+    // west guards down, so the plain west gate returns (plus the
+    // pocket warning: the Common is still sealed on its other exits).
+    if(g.boss==BossId::CensusHen) require(s.firstGateDirection(dest)==southLoop,"Census beaten, Lantern undiscovered: the bypass stands (D2 held: the second guard is never named)");
+    else require(s.firstGateDirection(dest)==plain+warn(),"defeated guard: the plain direction returns with the pocket warning");
+    continue;
+   }
+   require(s.firstGateDirection(dest)==generic+warn(),"undiscovered guard: the generic direction names no boss");
    require(!has(s.firstGateDirection(dest),bossShortName(g.boss).c_str()),"undiscovered guard: the direction carries no boss name");
    s.bossProgress.bosses[static_cast<std::size_t>(g.boss)].discovered=true;
-   require(s.firstGateDirection(dest)==named,"discovered guard: the direction names the guard and the gate");
+   require(s.firstGateDirection(dest)==named+warn(),"discovered guard: the direction names the guard and the gate");
    s.bossProgress.bosses[static_cast<std::size_t>(g.boss)].defeated=true;
    // The Census row still faces the living Lantern Fowl, so it stays
    // generic (undiscovered second guard); every other row goes plain.
-   if(g.boss==BossId::CensusHen) require(s.firstGateDirection(dest)==generic,"Census beaten, Lantern undiscovered: the direction stays generic (D2 held)");
-   else require(s.firstGateDirection(dest)==plain,"defeated guard: the plain direction returns");
+   if(g.boss==BossId::CensusHen) require(s.firstGateDirection(dest)==generic+warn(),"Census beaten, Lantern undiscovered: the direction stays generic (D2 held)");
+   else require(s.firstGateDirection(dest)==plain+warn(),"defeated guard: the plain direction returns");
   }
  }
  // --- The audit case, through the full objective line ---
@@ -118,12 +144,18 @@ int main() {
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].defeated=true;
   require(has(s.explorationGoal(),"Take the west gate."),"audit case: defeating the guard restores the plain direction");
  }
- // --- No reroute: the direction still points at the guarded gate ---
+ // --- Reroute (wayfinding re-pin): the direction now takes the
+ // unguarded south loop instead of naming the double guard on the
+ // west gate. This overturns the D1 name-don't-reroute pin below it
+ // (the guard is no longer "the content on the way" for this hop);
+ // the reroute is Grok 53347e11 as applied. D1 OVERTURNED (Boss,
+ // 2026-11-19 ~07:50 EST, option (a)): the reroute stands. mapRoute
+ // itself stays the direct BFS path through a guarded gate.
  {
   HEAP_SESSION(s);
   s.world.area=AreaId::PortlandStreet;
   const auto dir=s.firstGateDirection(AreaId::WorcesterCommon);
-  require(has(dir,"west gate") && !has(dir,"south gate"),"double guard alive: the direction points at the guarded west gate, not the long way round");
+  require(has(dir,"south gate") && !has(dir,"west gate"),"double guard alive: the direction takes the south loop, not the guarded west gate");
   const auto route=mapRoute(AreaId::PortlandStreet,AreaId::WorcesterCommon);
   require(route.path.size()==2 && route.path[1]==AreaId::WorcesterCommon,"mapRoute stays the direct BFS path through a guarded gate");
  }
@@ -131,12 +163,12 @@ int main() {
  {
   HEAP_SESSION(s);
   s.world.area=AreaId::Market;
-  require(s.firstGateDirection(AreaId::Canal)=="Take the east gate","unguarded: Market east stays plain");
+  require(s.firstGateDirection(AreaId::Canal)=="Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Market east warns of the sealed pocket it lands in");
   require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the west gate","unguarded: Market west stays plain (rematch excluded)");
   s.world.area=AreaId::PortlandStreet;
   require(s.firstGateDirection(AreaId::SouthbridgeStreet)=="Take the south gate via Green Street and Franklin Street","unguarded: Portland south stays plain with its street");
   s.world.area=AreaId::KelleySquare;
-  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street","unguarded: Kelley north stays plain (Archivist near-miss guards nothing)");
+  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Kelley north warns of the sealed pocket it lands in (Archivist near-miss guards nothing)");
   s.world.area=AreaId::SouthbridgeStreet;
   require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the north gate via Green Street and Franklin Street","unguarded: Southbridge north stays plain");
   require(s.firstGateDirection(AreaId::SouthbridgeStreet).empty(),"same area: no direction");
@@ -149,7 +181,9 @@ int main() {
   HEAP_SESSION(s);
   s.world.area=AreaId::KelleySquare;
   // The Chashu Emperor guards the west gate; the route north is open.
-  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street","a guard on another gate of the same area does not touch the direction");
+  // The north hop still warns of the sealed Common pocket it lands in;
+  // the warning is about the destination, not the origin gate.
+  require(s.firstGateDirection(AreaId::WorcesterCommon)=="Take the north gate via Main Street A boss waits just inside. Press Square to return to the Market if you need to leave","a guard on another gate of the same area does not touch the direction; the pocket warning does");
  }
  // --- Every objective phase that funnels through the direction ---
  // Endgame phases require all fourteen seals, so no regional guard
@@ -158,11 +192,13 @@ int main() {
  // off-route guard never touches the direction.
  {
   // GoldenRematch from the Canal: the west gate is held by the
-  // Tonkotsu Titan (undiscovered), the only way back to the Market.
+  // Tonkotsu Titan (undiscovered), so the guard-aware route walks
+  // east around it instead of naming the requirement. Wayfinding
+  // re-pin: this overturns the D1 name-don't-reroute pin.
   HEAP_SESSION(r);
   r.world.enter(1); r.world.area=AreaId::Canal; r.world.refresh(1);
   r.progress.openingVictory=true; defeatAllRegionals(r.bossProgress);
-  require(has(r.explorationGoal(),"All fourteen seals are collected. Return to the Worcester Public Market for the final Golden Chicken rematch. A boss guards the west gate here in Canal Ramen District. Defeat it first, then take the west gate."),"GoldenRematch: the pig-guarded first hop is named generically");
+  require(has(r.explorationGoal(),"All fourteen seals are collected. Return to the Worcester Public Market for the final Golden Chicken rematch. Take the east gate."),"GoldenRematch: the pig-guarded first hop is bypassed east, not named");
   // Convergence from the Canal: the first hop runs east (Kettle
   // beaten), so the living Titan on the west gate stays silent.
   { auto& gld=r.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)]; gld.defeated=true; gld.encountered=true; gld.bestPhase=3; }
@@ -171,18 +207,22 @@ int main() {
   // gone; the east hop stays the plain direction, which is what this pin
   // documents, and the off-route Titan stays silent).
   require(has(r.explorationGoal(),"Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side. Take the east gate."),"Convergence: the open east hop stays plain with an off-route guard alive");
-  // DomainCharge from the Canal: the Titan, discovered, is named.
+  // DomainCharge from the Canal: the Titan, discovered, is bypassed
+  // east like the rematch hop above (wayfinding re-pin).
   r.domain.domainUnlocked=true;
   r.domain.domainChargeAvailable=true; // the F1 available variant needs the charge (unlockDomain grants it; the default false would read the spent line, which carries no direction)
   r.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].discovered=true;
   // Merge re-pin (justification: the F1 DomainCharge line now names the
-  // rematch-again, the spend input, and the gate condition; the Titan
-  // direction clause is unchanged, which is what this pin documents).
-  require(has(r.explorationGoal(),"The Domain is awake. Return to the Worcester Public Market, challenge the Golden Chicken again, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate. Defeat the Tonkotsu Titan, guarding the west gate here in Canal Ramen District, then take the west gate."),"DomainCharge: the discovered Titan is named");
-  // SusanoGate from Kelley: the north hop is open, so the line stays plain.
+  // rematch-again, the spend input, and the gate condition; the east
+  // detour is unchanged, which is what this pin documents).
+  require(has(r.explorationGoal(),"The Domain is awake. Return to the Worcester Public Market, challenge the Golden Chicken again, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate. Take the east gate."),"DomainCharge: the discovered Titan is bypassed east");
+  // SusanoGate from Kelley: the north hop is open and the Common is no
+  // longer sealed: Glassbeak and the Chalk Comb are beaten, so one open
+  // exit remains even with the Truffle Tyrant alive; no warning appears.
+  // The plain direction stands.
   r.domain.domainActivatedOnFinalGolden=true; r.domain.domainLastSpentDay=1; r.domain.domainChargeAvailable=false; // the charge was spent on the final Golden day, so the constructed state stays valid
   r.world.area=AreaId::KelleySquare; r.world.refresh(1);
-  require(has(r.explorationGoal(),"Take the north gate via Main Street."),"SusanoGate: the open north hop stays plain");
+  require(has(r.explorationGoal(),"Take the north gate via Main Street."),"SusanoGate: the open north hop stays plain once its guards are beaten");
   // Recovery (the Miss Ramen errand) never meets a guard: plain as before.
   HEAP_SESSION(e);
   e.world.enter(1); e.progress.defeats=1;
@@ -193,7 +233,7 @@ int main() {
   DistrictWorld w; w.enter(1); w.area=AreaId::Market; w.visited=0x3FFu;
   BossProgress bp;
   const std::string text=mapText(w,bp,AreaId::NorwichStreet,nullptr);
-  require(has(text,"Route to Norwich Street - Dead City filming location: Worcester Public Ramen Market -> Portland Street - Union Station link, Technocopia -> Worcester Common - Burnside Fountain and Turtle Boy -> Norwich Street - Dead City filming location"),"map: the route line still plots the direct path");
+  require(has(text,"Route to Norwich Street: Worcester Public Ramen Market -> Portland Street -> Worcester Common -> Norwich Street"),"map: the route line plots the guard-aware path in short names (wayfinding re-pin: same hops, short names)");
   require(countOf(text,"Guarded gate:")==2,"map: both guarded hops on the Market-Norwich route are annotated");
   require(has(text,"Guarded gate: defeat the boss guarding the west gate in Portland Street first."),"map: the Portland hop is generic while undiscovered");
   require(has(text,"Guarded gate: defeat the boss guarding the west gate in Worcester Common first."),"map: the Common hop is generic while undiscovered");

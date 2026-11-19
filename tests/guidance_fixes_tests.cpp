@@ -178,7 +178,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1); s.progress.openingVictory=true;
   require(s.explorationGoal()=="Next: A seal holder waits at the pressure house, here in the Canal District. Seals 0/14. Walk to the pressure house and press Confirm to challenge it.","undiscovered Kettle in-area names the pressure house");
   s.world.area=AreaId::Market;
-  require(s.explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate.","same-name district/area keeps the district-only form");
+  require(s.explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","same-name district/area keeps the district-only form");
  }
  {
   // C2 sweep: each seal holder as the undiscovered next seal, from the
@@ -272,17 +272,17 @@ int main() {
   s.world.area=AreaId::TechnocopiaLobby;
   require(has(s.explorationGoal(),"The errand: fetch bowls from Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate."),"Technocopia errand line drops the bare name");
   s.world.area=AreaId::Canal;
-  require(has(s.explorationGoal(),"Press Collect to return to the Market"),"guarded-pocket errand line keeps the retreat");
+  require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"guarded-pocket errand line keeps the retreat");
   require(lacks(s.explorationGoal(),"Geno"),"guarded-pocket errand line mentions no name");
   s.world.area=AreaId::SouthbridgeStreet;
-  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm five times to finish examining the outside, then five more times inside to finish the tour. Do not leave Southbridge Street until the tour is done. After the tour, the ordering menu sells bowls to carry back.","Southbridge objective states the two five-press sequences");
+  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm to examine it, step inside, and order a bowl to carry back. Outside examines left: 5 of 5. Do not leave Southbridge Street until the tour is done.","Southbridge objective states the diner action plus the remaining-press counter (wayfinding re-pin: the five-times prose is subsumed by the counter; the do-not-leave clause is kept)");
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
   s.missInterior.sequenceComplete=true;
   require(s.explorationGoal()=="Next: Strengthen your bowl and equipment. At the ramen counter, choose \"Challenge the Golden Chicken again\" when ready.","errand-done Market line names the counter action");
   s.world.area=AreaId::PortlandStreet;
-  require(s.explorationGoal()=="Next: The errand is done. Press Collect to return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.","errand-done remote line names Collect + the counter action");
+  require(s.explorationGoal()=="Next: The errand is done. Press Square (Collect) to return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.","errand-done remote line names Collect + the counter action");
   s.world.area=AreaId::TechnocopiaResearch;
   require(s.explorationGoal()=="Next: The errand is done. Exit to Portland Street and return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.","errand-done Technocopia line names the exit + the counter action");
   require(lacks(s.explorationGoal(),"Retry the chicken"),"no retry line keeps the old underspecified wording");

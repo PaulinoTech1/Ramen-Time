@@ -705,6 +705,11 @@ add_executable(disconnect_fairness_tests tests/disconnect_fairness_tests.cpp)
 add_executable(post_defeat_errand_tests tests/post_defeat_errand_tests.cpp)
  target_include_directories(post_defeat_errand_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
  add_test(NAME post_defeat_errand COMMAND post_defeat_errand_tests)
+
+add_executable(wayfinding_tests tests/wayfinding_tests.cpp)
+ target_include_directories(wayfinding_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+ add_test(NAME wayfinding_tests COMMAND wayfinding_tests)
+
 add_executable(replay_tests tests/replay_tests.cpp)
  target_include_directories(replay_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
  add_test(NAME replay COMMAND replay_tests)
