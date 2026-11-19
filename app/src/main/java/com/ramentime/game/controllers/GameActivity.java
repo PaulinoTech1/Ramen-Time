@@ -1536,6 +1536,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
  }
  private String cineHud(String raw) {
+  if(FightHudPolicy.isBeatSkipText(raw)) return FightHudPolicy.beatTitle(raw); // beats display: the title reads, the skip token never displays (Batch P2, A10); the fight branch composes the skip line separately
   String[] parts=raw.split("\n",-1);
   if(parts.length<2) return raw;
   String action=parts[1];
@@ -1747,43 +1748,66 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(!inFortune && !inWorld && !inOpening && !inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
    boolean regional=regionalActive();
-   StringBuilder text=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to resume":(regional?regionalBossName()+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+(bossSuite && !paused && fightActiveCached?" | "+FightHudPolicy.suiteTime((int)snapshot[121]):"")+"\n");
+   String bossName=regional?regionalBossName():"";
+   // Fight HUD priority order (Batch P2, A10): the branch composes
+   // four sections in priority order through FightHudPolicy: boss,
+   // party, prompts, transient. There is no priority mechanism;
+   // order IS composition order, and the 40% cap scrolls with the
+   // top pinned, so transient lines drop first and the boss line
+   // never drops. Every pre-existing appended literal below is
+   // unchanged apart from the noted revive change and the Susano
+   // suffix moving to the phase line; the phase and skip lines are
+   // the only additions. The revive prompt loses its leading blank
+   // line (it is no longer last) and gains a trailing newline.
+   StringBuilder boss=new StringBuilder("RAMEN TIME | "+(paused?"PAUSED - Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to resume":(regional?bossName+" HP ":snapshot[124]>=3?"POLTRIUMPH - PHASE III HP ":snapshot[124]>=2?"PHOENIX FLOWER - PHASE II HP ":"THE GOLDEN CHICKEN - PHASE I HP ")+(int)snapshot[120])+(bossSuite && !paused && fightActiveCached?" | "+FightHudPolicy.suiteTime((int)snapshot[121]):"")+"\n");
    if(snapshot[125]==1 || snapshot[125]==2) {
     String result=progressText(mask); int firstLine=result.indexOf('\n');
-    text.setLength(0);
-    text.append(snapshot[125]==1?"Victory!\nThe chicken returns to normal and leaves.\n\n":"You're cooked\nYour campaign progress is safe.\n\n");
-    text.append(firstLine>=0?result.substring(firstLine+1):result);
+    boss.setLength(0);
+    boss.append(snapshot[125]==1?"Victory!\nThe chicken returns to normal and leaves.\n\n":"You're cooked\nYour campaign progress is safe.\n\n");
+    boss.append(firstLine>=0?result.substring(firstLine+1):result);
    }
+   // The phase/stage line reads second in the boss section, from
+   // snapshot slot 124 and the single-home phase-count table
+   // (FightHudPolicy rule 7). Suppressed on result screens.
+   if(snapshot[125]!=1 && snapshot[125]!=2) { String phase=FightHudPolicy.phaseLine(regional,bossName,(int)snapshot[124]); if(!phase.isEmpty()) boss.append(phase).append('\n'); }
 
-   String cine=cinematicText(); if(!cine.isEmpty() && !(fightActiveCached && FightHudPolicy.isLiveQtePrompt(cine))) text.append(cineHud(cine)).append("\n"); // phase cinematics (M15/M16) and regional intros (M17) show their prompt here, except a live QTE prompt during a live fight: the central cue carries it, so the HUD body does not duplicate it (fight-text fix). The opening branch has its own copy
-   if(!regional && (snapshot[125]==1 || snapshot[125]==2)) text.append(buttonLabel(controllers.keyCodeFor(-1,"Explore"))+" (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
-   if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) text.append(reason).append("\n"); }
-   if(counterRefused) { String reason=counterRefusalText(); if(!reason.isEmpty()) text.append(reason).append("\n"); counterRefused=false; }
-   if(paused) text.append("Move: left stick | Aim: right stick | "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" throw | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+" dodge | Hold/release "+buttonLabel(controllers.keyCodeFor(-1,"Charge"))+" charge | "+buttonLabel(controllers.keyCodeFor(-1,"Collect"))+" pickup at piles | "+buttonLabel(controllers.keyCodeFor(-1,"Guard"))+" guard | Hold "+buttonLabel(controllers.keyCodeFor(-1,"Guard"))+" + Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": Antidote | "+buttonLabel(controllers.keyCodeFor(-1,"Soy sauce"))+" soy sauces | "+buttonLabel(controllers.keyCodeFor(-1,"Explore"))+" explore\n");
+   String cine=cinematicText();
+   StringBuilder prompts=new StringBuilder();
+   // One persistent skip line during the transition beats, naming
+   // the player's own Explore binding (FightHudPolicy rule 8). The
+   // beats title rides the transient section below; the token never
+   // displays (cineHud strips it).
+   if(FightHudPolicy.isBeatSkipText(cine)) prompts.append(FightHudPolicy.skipLine(buttonLabel(controllers.keyCodeFor(-1,"Explore")))).append('\n');
+   boolean down=false; for(int p=0;p<12;p++) if((mask&(1<<p))!=0 && snapshot[p*10+3]<=0) down=true;
+   if(down) prompts.append("Hold "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" near a downed teammate to revive.\n");
+   if(paused) prompts.append("Move: left stick | Aim: right stick | "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" throw | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+" dodge | Hold/release "+buttonLabel(controllers.keyCodeFor(-1,"Charge"))+" charge | "+buttonLabel(controllers.keyCodeFor(-1,"Collect"))+" pickup at piles | "+buttonLabel(controllers.keyCodeFor(-1,"Guard"))+" guard | Hold "+buttonLabel(controllers.keyCodeFor(-1,"Guard"))+" + Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": Antidote | "+buttonLabel(controllers.keyCodeFor(-1,"Soy sauce"))+" soy sauces | "+buttonLabel(controllers.keyCodeFor(-1,"Explore"))+" explore\n");
+   if(!regional && (snapshot[125]==1 || snapshot[125]==2)) prompts.append(buttonLabel(controllers.keyCodeFor(-1,"Explore"))+" (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
    // HUD reformat: a live fight shows one compact party line (P-number
    // + HP or flag per present player) instead of a row per player, so
    // the party block is gone and the block lands well under the 40%
    // cap. Result screens keep the full rows. The predicate mirrors
    // showHud's liveFight exactly; paused text is discarded there.
    boolean liveFightText=FightHudPolicy.liveFightText(paused,fightActiveCached,(int)snapshot[125]);
+   StringBuilder party=new StringBuilder();
    if(liveFightText) {
     String[] tokens=new String[12]; int tokenCount=0;
     int cap=eggCap();
     for(int p=0;p<12;p++) if((mask&(1<<p))!=0) tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],controls[p*STRIDE+5]<=0,pickupDelta(p),cap);
-    if(tokenCount>0) text.append(FightHudPolicy.partyLine(tokens,tokenCount)).append('\n');
+    if(tokenCount>0) party.append(FightHudPolicy.partyLine(tokens,tokenCount)).append('\n');
    } else {
     for(int p=0;p<12;p++) if((mask&(1<<p))!=0) {
-     text.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*STRIDE+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
-     int pickup=pickupDelta(p); if(pickup>0) text.append(" +").append(pickup);
-     if(snapshot[p*10+9]>0) text.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
-     text.append('\n');
+     party.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*STRIDE+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
+     int pickup=pickupDelta(p); if(pickup>0) party.append(" +").append(pickup);
+     if(snapshot[p*10+9]>0) party.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
+     party.append('\n');
     }
    }
-   if(paused) text.append(progressText(mask));
-
-   boolean down=false; for(int p=0;p<12;p++) if((mask&(1<<p))!=0 && snapshot[p*10+3]<=0) down=true;
-   if(down) text.append("\nHold "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" near a downed teammate to revive.");
-   final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
+   StringBuilder transientText=new StringBuilder();
+   if(!cine.isEmpty() && !(fightActiveCached && FightHudPolicy.isLiveQtePrompt(cine))) transientText.append(cineHud(cine)).append("\n"); // phase cinematics (M15/M16) and regional intros (M17) show their prompt here, except a live QTE prompt during a live fight: the central cue carries it, so the HUD body does not duplicate it (fight-text fix). The opening branch has its own copy
+   if(exploreRefused) { String reason=exploreRefusalText(); if(!reason.isEmpty()) transientText.append(reason).append("\n"); }
+   if(counterRefused) { String reason=counterRefusalText(); if(!reason.isEmpty()) transientText.append(reason).append("\n"); counterRefused=false; }
+   if(paused) transientText.append(progressText(mask));
+   final String label=profileLabel(FightHudPolicy.composeFightHud(boss.toString(),party.toString(),prompts.toString(),transientText.toString())); runOnUiThread(()->showHud(label));
   }
   } finally { lastJavaPost=System.nanoTime()-afterNative; }
  }

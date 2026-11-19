@@ -198,6 +198,10 @@ int main() {
   require(!s.regionalActive(),"the fight ends on a party wipe");
   require(!census(s).defeated && census(s).victoryCount==0,"a wipe records no defeat and no victory");
   require(census(s).encountered,"the wipe still counts as an encounter");
+  // Batch P2, A8: the wipe return offers the two-press retry, so the
+  // first press arms and the second rebuilds the fight.
+  require(!interactAt(s,-5.f,2.f,15),"the first press after a wipe arms the retry");
+  require(s.regionalWipeRetryArmed,"the retry is armed");
   require(interactAt(s,-5.f,2.f,15),"the Hen can be challenged again after a wipe");
  }
  std::cout<<"census-glassbeak-world tests: "<<checks<<" checks passed\n";

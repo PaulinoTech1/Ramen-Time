@@ -288,6 +288,22 @@ struct Session {
  int videoPending{0};
  bool cinematicDoneThisEntrance{}; // the Fourth Egg ran once for this entrance
  bool regionalCinematicDoneThisFight{}; // the regional intro ran once for this regional fight
+ // Regional wipe retry (Batch P2, A8): transient only, never
+ // serialized, never hashed, never part of the replay digest (the
+ // digest covers save writers only). Set by the regional wipe tail
+ // in stepRegionalFight; the same two-press confirm the opening
+ // fight offers after a defeat (A28), on the wipe return instead
+ // of the post-fight screen. The first Confirm edge at the wiped
+ // boss's trigger arms the offer, the second rebuilds the same
+ // encounter through retryRegionalWipeFight. Leaving the return
+ // disarms (walking away from the trigger) or clears the offer
+ // (travel, the counter, exploration restart, any fight start).
+ // Pause costs no ticks, so the offer survives a pause unchanged;
+ // a modal open/close does not clear it either (bounded by the
+ // zone and area checks at the top of the exploring branch).
+ std::optional<BossId> regionalWipeRetry{};
+ bool regionalWipeRetryArmed{false};
+ AreaId regionalWipeRetryArea{AreaId::Market}; // latched at the wipe; travel clears the offer
  // Boss Suite (Batch S1): the real state machine lives in
  // BossSuite (gameplay/boss_suite.h), stepped from the top of
  // step() before the clock, weather, and Domain-day advances, so
@@ -829,6 +845,13 @@ struct Session {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    const auto spot=bossSpotAt(i);
    if(spot==BossId::Count) continue;
+   // A8: the wiped boss's single-press prompt is suppressed while
+   // the retry offer is live; the retry line at the head of the
+   // guide carries the two-press instruction instead, so at the
+   // wiped boss's trigger, outside an overlapping earlier trigger,
+   // the standing offer is never contradicted by a single-press
+   // line below it.
+   if(regionalWipeRetry.has_value() && spot==*regionalWipeRetry) continue;
    std::string line;
    if(spot==BossId::GoldenChicken) {
     if(!goldenRematchAvailable(bossProgress)) continue;
@@ -861,6 +884,66 @@ struct Session {
   if(spot==BossId::GoldenChicken) return goldenRematchAvailable(bossProgress);
   return !bossProgress.bosses[static_cast<std::size_t>(spot)].defeated;
  }
+ // A8: the boss a Confirm press by this player would challenge
+ // through the interact routing loop, or Count when no boss branch
+ // would fire. Mirrors the routing loop's branch order exactly,
+ // including the guards (undefeated regionals/pigs, rematch
+ // availability, the open Susano gate), so overlaps resolve the
+ // way a real press resolves them: the bell tower and truffle
+ // house discs overlap, and the convergence circle touches the
+ // glass garden, so bossSpotAt alone (first covering trigger,
+ // guards ignored) would misroute presses where an earlier boss
+ // is defeated or a later boss covers the same ground. The Susano
+ // entry mirrors the choice branch's claim: the offer press (any
+ // player) or the accept press (host only). The wipe retry
+ // intercepts only presses this helper maps to the wiped boss;
+ // every other press routes normally. Keep the order in step with
+ // bossSpotAt and the routing loop; the regional wipe retry suite
+ // pins the helper against real driven presses.
+ BossId bossChallengeAt(unsigned i) const {
+  const auto alive=[this](BossId id) { return !bossProgress.bosses[static_cast<std::size_t>(id)].defeated; };
+  if(world.area==AreaId::Canal && world.nearPressureHouse(i) && alive(BossId::KettleWarden)) return BossId::KettleWarden;
+  if(world.area==AreaId::PortlandStreet && world.nearLedgerOffice(i) && alive(BossId::CensusHen)) return BossId::CensusHen;
+  if(world.area==AreaId::PortlandStreet && world.nearRailPlatform(i) && alive(BossId::RailConductor)) return BossId::RailConductor;
+  if(world.area==AreaId::QuinsigamondLake && world.nearLakeShallows(i) && alive(BossId::BrineMatriarch)) return BossId::BrineMatriarch;
+  if(world.area==AreaId::WorcesterCommon && world.nearGeometryHall(i) && alive(BossId::ChalkComb)) return BossId::ChalkComb;
+  if(world.area==AreaId::NorwichStreet && world.nearMachineShop(i) && alive(BossId::LatticeBantam)) return BossId::LatticeBantam;
+  if(world.area==AreaId::WorcesterCommon && world.nearElmPark(i) && alive(BossId::BlizzardBroody)) return BossId::BlizzardBroody;
+  if(world.area==AreaId::QuinsigamondLake && world.nearOrchard(i) && alive(BossId::OrchardHen)) return BossId::OrchardHen;
+  if(world.area==AreaId::SouthbridgeStreet && world.nearChimneyworks(i) && alive(BossId::ChimneyRooster)) return BossId::ChimneyRooster;
+  if(world.area==AreaId::WorcesterCommon && world.nearBellTower(i) && alive(BossId::Bellringer)) return BossId::Bellringer;
+  if(world.area==AreaId::KelleySquare && world.nearLibraryStacks(i) && alive(BossId::ArchivistChick)) return BossId::ArchivistChick;
+  if(world.area==AreaId::Market && world.nearTradingFloor(i) && alive(BossId::BrothBroker)) return BossId::BrothBroker;
+  if(world.area==AreaId::PortlandStreet && world.nearLanternHouse(i) && alive(BossId::LanternFowl)) return BossId::LanternFowl;
+  if(world.area==AreaId::WorcesterCommon && world.nearGlassGarden(i) && alive(BossId::Glassbeak)) return BossId::Glassbeak;
+  if(world.area==AreaId::KelleySquare && world.nearPorkHouse(i) && alive(BossId::ChashuEmperor)) return BossId::ChashuEmperor;
+  if(world.area==AreaId::Canal && world.nearBrothLab(i) && alive(BossId::TonkotsuTitan)) return BossId::TonkotsuTitan;
+  if(world.area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && alive(BossId::TruffleTyrant)) return BossId::TruffleTyrant;
+  if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated && (!susanoChoice.active || hostConfirms(static_cast<int>(i)))) return BossId::SusanoChicken;
+  if(world.area==AreaId::Market && world.nearGoldenRematch(i) && goldenRematchAvailable(bossProgress)) return BossId::GoldenChicken;
+  return BossId::Count;
+ }
+ // A8: whether the wiped boss could be challenged at all right now
+ // (guards only, no position). When false the retry is impossible
+ // and the offer clears instead of lingering.
+ bool wipeRetryChallengeable(BossId id) const {
+  if(id==BossId::GoldenChicken) return goldenRematchAvailable(bossProgress);
+  if(id==BossId::SusanoChicken) return susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated;
+  return !bossProgress.bosses[static_cast<std::size_t>(id)].defeated;
+ }
+ void clearRegionalWipeRetry() { regionalWipeRetry.reset(); regionalWipeRetryArmed=false; }
+ // A8: the retry line for the guide head. Names the boss and the
+ // cost (none: a wipe loses no progress, and the retry keeps
+ // that). "Press Confirm" renders through GameActivity's binding
+ // replace, like every other guide prompt. C2-safe: the wiped
+ // boss was just fought, so it is discovered.
+ std::string regionalWipeRetryLine() const {
+  if(!regionalWipeRetry.has_value()) return {};
+  const auto* def=bossDef(*regionalWipeRetry);
+  const std::string name=def!=nullptr && def->displayName!=nullptr?def->displayName:"";
+  if(regionalWipeRetryArmed) return std::string("Press Confirm again to retry the fight against ")+name+". No progress was lost.";
+  return std::string("The party fell to ")+name+". No progress was lost. Press Confirm to retry the fight.";
+ }
  // F16: one prompt line per present player standing at the convergence
  // circle while the ritual or the secret-gate choice is live, mirroring
  // bossPromptLines' per-player composition. The branch order mirrors
@@ -881,6 +964,13 @@ struct Session {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    if(!world.nearConvergenceCircle(i)) continue;
    if(bossSpotClaimsPress(i)) continue;
+   // A8: while the Susano retry offer is live, a press at the
+   // circle that the choice branch would claim arms or fires the
+   // retry, never the choice or the ritual, so no circle line
+   // reads for this player. A press the choice branch would not
+   // claim (a non-host press against an active offer) still falls
+   // through to the ritual line below, exactly as routing does.
+   if(regionalWipeRetry.has_value() && *regionalWipeRetry==BossId::SusanoChicken && bossChallengeAt(i)==BossId::SusanoChicken) continue;
    const bool convClaimable=convLive && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)));
    std::string line;
    if(gateLive && !susanoChoice.active) {
@@ -1249,7 +1339,8 @@ struct Session {
    defeated(BossId::ArchivistChick),
    defeated(BossId::BrothBroker),
    defeated(BossId::LanternFowl),
-   discoveredBossMask());
+   discoveredBossMask(),
+   regionalWipeRetry.has_value() && *regionalWipeRetry==BossId::SusanoChicken); // A8: the circle body line drops its press clause while the Susano retry is live
   // Day 3 G3: the objective is the first line of the in-world guide, so
   // the player reads what to do next before the area detail. The guide
   // is an exploration HUD surface (the JNI serves it only while in-world),
@@ -1265,8 +1356,16 @@ struct Session {
   // moment a walker enters a trigger and clears the moment they leave,
   // because the guide is re-derived live from walker positions.
   std::string head;
+  // A8: the wipe-retry line reads first, ahead of the objective:
+  // it is the standing offer for the wiped boss, and the wiped
+  // boss's own challenge prompt is suppressed below while the
+  // offer is live. The wording scopes to the wiped boss's
+  // trigger; an overlapping earlier trigger lens is a known edge
+  // not covered here.
+  const auto wipeRetry=regionalWipeRetryLine();
+  if(!wipeRetry.empty()) head=wipeRetry;
   const auto goal=explorationGoal();
-  if(!goal.empty()) head=goal;
+  if(!goal.empty()) { if(!head.empty()) head+="\n"; head+=goal; }
   // M4 Change 2 (design 3.3): the story-quest guidance line. One
   // line, directly after the campaign objective, naming the first
   // due story quest and its current stage objective. It rides the
@@ -1563,6 +1662,7 @@ struct Session {
  bool startRegionalFight(BossId id,unsigned presence) {
   if(regional.has_value()) return false;
   if(bossProgress.bosses[static_cast<std::size_t>(id)].defeated) return false;
+  clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
   if(!constructEncounter(id,presence,false)) return false;
   auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
   r.discovered=true; r.encountered=true;
@@ -1581,6 +1681,7 @@ struct Session {
  bool startGoldenRematch(unsigned presence) {
   if(regional.has_value()) return false;
   if(!goldenRematchAvailable(bossProgress)) return false;
+  clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
   if(!constructEncounter(BossId::GoldenChicken,presence,true)) return false;
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
   r.discovered=true; r.encountered=true;
@@ -1598,6 +1699,7 @@ struct Session {
   if(regional.has_value()) return false;
   if(!susanoGateOpen(bossProgress,domain)) return false;
   if(bossProgress.susanoDefeated) return false;
+  clearRegionalWipeRetry(); // A8: a fight starting ends the wipe return
   if(!constructEncounter(BossId::SusanoChicken,presence,true)) return false;
   auto& r=bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)];
   r.discovered=true; r.encountered=true;
@@ -1884,7 +1986,18 @@ struct Session {
    // walker may stand in a different, open gate, and the wipe tail
    // returns to the same live world with the same frozen cooldown.
    if(regional->id()==BossId::SusanoChicken) recordSusanoBestStage(regional->susanoStage());
+   // A8: offer the two-press retry on the wipe return. The offer
+   // names the wiped boss and lives only in this area, at this
+   // trigger (see the exploring-branch checks). The guide carries
+   // the retry line from the wipe tick: clear the stale fight-start
+   // announcement, whose ticks decay only in the exploring branch
+   // and would otherwise hide the guide for up to 240 ticks after
+   // the wipe. No progress is lost, and the retry keeps that.
+   regionalWipeRetry=regional->id();
+   regionalWipeRetryArmed=false;
+   regionalWipeRetryArea=world.area;
    regional.reset(); world.gateCooldown=30; world.requireRelease();
+   ambientText.clear(); ambientTextTicks=0;
   }
  }
  // Interactive boss cinematics: the QTE sequence runs while the entrance
@@ -2894,7 +3007,7 @@ struct Session {
  // already unlocked the Domain. The return value picks the closing
  // line (grant vs reprise) and is the only record of this run's grant.
  void applyDomainShowGrant() { domainShowGranted=unlockDomain(domain); }
- bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) return false; progress.retryArmed=false; // A28: leaving the post-fight screen disarms the retry
+ bool beginExploration(unsigned presence) { if(progress.shopOpen || builder.open || fortuneBlocking() || !counterAllowed() || story.active || cat.menuOpen || customer.open || cooking.open || challenge.open || festival.open() || winter.modalActive() || chats.active() || storyPendingQuest(quests,story.visits,StoryTrigger::Counter)!=-1) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; leaving for exploration ends the wipe return
   if(!world.exploring) { meal.counterOpen=false; story.close(); cat.close(); customer.close(); world.enter(presence); } return true; }
  bool restoreWorldState(const std::string& text) { DistrictWorld candidate; if(!loadWorld(text,candidate)) return false; if(candidate.exploring && (!counterAllowed() || meal.counterOpen || story.active || cat.menuOpen || customer.open)) return false; world=candidate; refreshGateGuards(); return true; }
  void beginWinterRestore() { winter=WinterRomance{}; }
@@ -2913,7 +3026,7 @@ struct Session {
   const bool inBossEncounter=regional.has_value() || !encounterEnded();
   return restAtCounter(domain,clock,meal.counterOpen,inBossEncounter,modalOpen);
  }
- bool openCounter(const std::array<Input,12>* in=nullptr,unsigned presence=0) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; // A28: leaving the post-fight screen disarms the retry
+ bool openCounter(const std::array<Input,12>* in=nullptr,unsigned presence=0) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; opening the counter ends the wipe return
   if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
   // Tasting: each counter visit, every player tastes one new ingredient
   // (in catalog order) they do not own yet. After eight visits the tasting
@@ -3076,6 +3189,30 @@ struct Session {
   const bool introPending=cinematicDef!=nullptr && std::string(cinematicDef->trigger)=="regional_entrance";
   regional.reset();
   if(introPending) { cinematicDef=nullptr; cinematic.reset(); }
+  bool started=false;
+  if(id==BossId::GoldenChicken) started=startGoldenRematch(presence);
+  else if(id==BossId::SusanoChicken) started=startSusanoFight(presence);
+  else started=startRegionalFight(id,presence);
+  bossProgress=progressBefore;
+  return started;
+ }
+ // A8: rebuild the wiped encounter from the no-fight state, through
+ // the same constructors the A7 restart uses, with the same
+ // snapshot/restore discipline: bossProgress is byte-identical
+ // across the retry (a Susano retry does not count a new attempt),
+ // the entrance cinematic replays, and Susano restarts at stage 1.
+ // Guards mirror restartRegionalFight; on any failure the offer
+ // clears and no fight starts (fail closed). The offer always
+ // clears on entry: a retry press is spent whether or not the
+ // rebuild succeeds, so a stale offer never re-fires.
+ bool retryRegionalWipeFight(unsigned presence) {
+  if(!regionalWipeRetry.has_value()) return false;
+  const BossId id=*regionalWipeRetry;
+  clearRegionalWipeRetry();
+  if(fortuneBlocking() || genoScene.active || domainShowScene.active) return false;
+  if(regional.has_value()) return false;
+  if(!wipeRetryChallengeable(id)) return false;
+  const BossProgress progressBefore=bossProgress;
   bool started=false;
   if(id==BossId::GoldenChicken) started=startGoldenRematch(presence);
   else if(id==BossId::SusanoChicken) started=startSusanoFight(presence);
@@ -3732,6 +3869,21 @@ struct Session {
    return;
   }
   if(world.exploring) {
+   // A8: the wipe-retry offer lives only on the wipe return.
+   // Travel clears it (the latched area no longer matches, which
+   // covers street-gate travel, retreat, and interior entries);
+   // an impossible retry clears it (guards failed); leaving the
+   // trigger zone disarms it, and the offer stays, re-armable on
+   // return. Presence, not connection, decides the zone: a
+   // disconnected player's walker still stands at the trigger.
+   if(regionalWipeRetry.has_value()) {
+    if(world.area!=regionalWipeRetryArea || !wipeRetryChallengeable(*regionalWipeRetry)) clearRegionalWipeRetry();
+    else {
+     bool anyoneAtSpot=false;
+     for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && bossChallengeAt(i)==*regionalWipeRetry) anyoneAtSpot=true;
+     if(!anyoneAtSpot) regionalWipeRetryArmed=false;
+    }
+   }
    if(!progress.openingVictory && progress.result==RunResult::Defeat && !progress.genoGreeted) { openingDefeatGuidance();return; }
    if(chats.active()) { chats.step(in,presence); if(!chats.active()) world.requireRelease(); return; }
    // A10: no Dodge/Collect chat hijack here anymore; chats open on
@@ -3847,6 +3999,18 @@ struct Session {
     if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel || !in[i].interact) continue;
     const bool down=true,edge=down && !world.confirmHeld[i];
     if(!edge) continue;
+    // A8: the regional wipe retry claims the press before every
+    // other branch, but only when the press would challenge the
+    // wiped boss through normal routing (bossChallengeAt). The
+    // first edge arms; the second rebuilds the encounter. A press
+    // anywhere else, or at another boss's trigger, routes
+    // normally. The press is consumed either way, like every
+    // handled interaction, so the same press never also travels.
+    if(regionalWipeRetry.has_value() && bossChallengeAt(i)==*regionalWipeRetry) {
+     if(!regionalWipeRetryArmed) { regionalWipeRetryArmed=true; world.requireRelease(); return; }
+     retryRegionalWipeFight(presence);
+     world.requireRelease(); return;
+    }
     // NPC interaction selection (Batch 2): this press's talk
     // candidates, resolved once. The boss, door, landmark, and egg
     // branches below return on firing without mutating talk state,

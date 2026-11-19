@@ -53,7 +53,41 @@ package com.ramentime.game.controllers;
  *    is the cap's designed behavior). Result screens keep the full
  *    rows (the fight is over; the arena is idle). The compact line is
  *    body text, never a party row: it carries no "| HP" / "| Eggs"
- *    shape, so GameHudView bodies it and the party block stays gone. */
+ *    shape, so GameHudView bodies it and the party block stays gone.
+ * 6. Fight HUD priority order (Batch P2, A10): there is no
+ *    priority-order mechanism in the HUD; order IS composition
+ *    order, and the 40% cap scrolls with the top pinned, so the
+ *    LAST composed lines drop first when the cap binds. The fight
+ *    branch composes in exactly this order, through composeFightHud:
+ *    boss (name + state, then health), party line, prompts, then
+ *    transient messages. The boss line never drops: it is first.
+ *    Result screens keep their existing shape (the result header
+ *    plus its tail is one boss-section unit; the retry line stays
+ *    directly under the header where players learned to read it).
+ * 7. Phase/stage readability (Batch P2, A10): the phase/stage
+ *    number from snapshot slot 124 renders as TEXT ("Phase 2 of 3",
+ *    "Stage 3 of 5"), never as a color change, reading the
+ *    single-home phase-count table in phaseLine. The registry
+ *    carries no phase/stage-count field, so this table is the one
+ *    home the campaign HUD reads; the native phase/stage suite
+ *    pins every boss's count against the encounter definitions
+ *    (Golden 3 phases, Susano 5 stages, every other boss one pool,
+ *    no line). The table keys regional fights on the registry
+ *    display name (the only boss identity Java has); an unknown
+ *    name serves no line rather than a wrong one. If the registry
+ *    ever renames a boss, the line silently disappears: the table
+ *    keys are pinned here and the registry names are pinned
+ *    natively, so a rename breaks loudly on one side or the other.
+ * 8. The cutscene skip line (Batch P2, A10): during the
+ *    transition beats the native side serves the transition title
+ *    plus the content-free skip token (transitionBeatDisplay); the
+ *    fight branch shows the title in the transient section and one
+ *    persistent skip line in the prompts section, naming the
+ *    player's own Explore binding (skipLine). The token never
+ *    matches a live QTE prompt, so the central cue stays hidden
+ *    during the beats, and cineHud strips the token everywhere so
+ *    it never displays raw. QTEs need no new line: the central cue
+ *    already names the exact button per player. */
 final class FightHudPolicy {
  private FightHudPolicy() {}
  /** Fraction of the screen height a live-fight HUD block may cover. */
@@ -139,5 +173,62 @@ final class FightHudPolicy {
   if(centiseconds<10) out.append('0');
   out.append(centiseconds);
   return out.toString();
+ }
+ /** The fight HUD in priority order: boss, party, prompts, transient.
+  * Each section is composed with its own trailing newlines, exactly
+  * as the fight branch appended them before; this only fixes the
+  * order, concatenating the non-empty sections. Null sections read
+  * as empty. The order is the priority: the 40% cap scrolls with
+  * the top pinned, so transient lines drop first and the boss line,
+  * first, never drops. */
+ static String composeFightHud(String boss,String party,String prompts,String transientText) {
+  StringBuilder out=new StringBuilder();
+  if(boss!=null) out.append(boss);
+  if(party!=null) out.append(party);
+  if(prompts!=null) out.append(prompts);
+  if(transientText!=null) out.append(transientText);
+  return out.toString();
+ }
+ /** The content-free skip token the native side serves on the second
+  * line of the transition-beats display text. Shared literal with
+  * transitionBeatDisplay: both sides pin it, so a change breaks
+  * loudly instead of drifting. Never displayed; cineHud strips it. */
+ static final String BEAT_SKIP_TOKEN="SKIPPABLE";
+ /** True when the cinematic text is the transition-beats display: a
+  * title line plus the skip token. Never true for a live QTE prompt,
+  * an outcome, or a single-line title. */
+ static boolean isBeatSkipText(String cine) {
+  if(cine==null) return false;
+  String[] parts=cine.split("\n",-1);
+  return parts.length>=2 && parts[1].equals(BEAT_SKIP_TOKEN);
+ }
+ /** The transition title of beats display text: the first line. Empty
+  * for anything that is not beats display text. */
+ static String beatTitle(String cine) {
+  if(!isBeatSkipText(cine)) return "";
+  return cine.split("\n",-1)[0];
+ }
+ /** The persistent skip line for the prompts section, naming the
+  * player's own Explore binding ("Press L2 to skip" by default).
+  * The binding label comes from the caller (buttonLabel of the
+  * Explore action), so a remapped controller reads its own button. */
+ static String skipLine(String exploreLabel) { return "Press "+exploreLabel+" to skip"; }
+ /** The phase/stage line for the boss section, from snapshot slot
+  * 124 and the single-home phase-count table: "Phase N of 3" for
+  * the Golden Chicken (opening or rematch), "Stage N of 5" for the
+  * Susano Chicken, empty for every other boss (one pool, no line)
+  * and for a non-positive slot value. The current value renders
+  * raw: a value above the total would read "Phase 4 of 3", loud
+  * and honest, rather than a clamped lie. Regional fights key on
+  * the registry display name; the opening fight (regional false)
+  * is always the Golden Chicken, so the name is ignored. */
+ static String phaseLine(boolean regional,String bossName,int slot124) {
+  if(slot124<1) return "";
+  String kind; int total;
+  if(!regional) { kind="Phase"; total=3; }
+  else if("The Golden Chicken".equals(bossName)) { kind="Phase"; total=3; }
+  else if("The Susano Chicken".equals(bossName)) { kind="Stage"; total=5; }
+  else return "";
+  return kind+" "+slot124+" of "+total;
  }
 }

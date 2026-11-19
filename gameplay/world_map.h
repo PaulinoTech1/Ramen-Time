@@ -142,34 +142,9 @@ inline std::string firstHopGateText(AreaId from,AreaId target) {
  if(next==def.north) return std::string("Take the north gate via ")+(def.northStreet?def.northStreet:"");
  return "";
 }
-// Guidance venue + short area names (UX workstream 2, F2/F15): the
-// shared display table for the NextSeal objective line. Venues are the
-// worldText landmark labels (lowercase, no article): every venue here
-// is the label the guide body already shows for the discovered boss,
-// so the objective and the guide name the same place. Returns nullptr
-// for bosses with no venue (Golden, pigs, Susano, Count): the NextSeal
-// line only ever names regional chickens, and callers fall back to the
-// district form when no venue exists. C2-safe: a venue names a place,
-// never a boss.
-inline const char* bossVenue(BossId id) {
- switch(id) {
-  case BossId::KettleWarden: return "pressure house";
-  case BossId::CensusHen: return "ledger office";
-  case BossId::Glassbeak: return "glass garden";
-  case BossId::RailConductor: return "Union Station platform";
-  case BossId::BrineMatriarch: return "lake shallows";
-  case BossId::ChalkComb: return "geometry hall";
-  case BossId::LatticeBantam: return "machine shop";
-  case BossId::BlizzardBroody: return "Elm Park snowfield";
-  case BossId::OrchardHen: return "orchard";
-  case BossId::ChimneyRooster: return "chimneyworks";
-  case BossId::Bellringer: return "bell tower";
-  case BossId::ArchivistChick: return "library stacks";
-  case BossId::BrothBroker: return "trading floor";
-  case BossId::LanternFowl: return "lantern house";
-  default: return nullptr;
- }
-}
+// Guidance venue labels live in the registry (bossVenue /
+// bossVenueHeading in boss_registry.h, the single home since Batch
+// P2, A4); the short area names below stay here with the map.
 // Short area names for the NextSeal objective line: kAreas names carry
 // subtitles ("Portland Street - Union Station link, Technocopia") that
 // do not fit a one-line objective. These are the bare names the

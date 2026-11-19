@@ -48,6 +48,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <string>
 #include "arena.h" // Input
 namespace ramen {
 // Beat durations in ticks (60 Hz). Named constants, pinned in tests, so
@@ -221,4 +222,24 @@ struct TransitionCutscene {
   return -1.f;
  }
 };
+// Display text for the transition beats, for the Java HUD (Batch P2,
+// A10): the transition title plus the skip token, or empty when the
+// beats are not running. The beats carry no QTE prompt (the ending
+// QTE begins only when the beats finish), so cinematicDisplay
+// returns empty throughout the beats and the HUD had no signal that
+// a skippable cutscene was running. The token is content-free: Java
+// strips it, shows the title, and composes the skip line from the
+// player's own Explore binding (FightHudPolicy). The token never
+// matches a QTE action, so the central cue stays hidden during the
+// beats. During the video phase the runner stays frozen at Fall
+// with inBeats() true, so the text is served then too; the video
+// overlay covers the HUD while it plays, and the line reads again
+// the moment the beats resume. An out-of-range transition target
+// serves nothing (fail closed, no title, no token).
+inline std::string transitionBeatDisplay(const TransitionCutscene& t) {
+ if(!t.inBeats()) return "";
+ if(t.transitionTo()==2) return "PHOENIX FLOWER\nSKIPPABLE";
+ if(t.transitionTo()==3) return "POLTRIUMPH\nSKIPPABLE";
+ return "";
+}
 } // namespace ramen

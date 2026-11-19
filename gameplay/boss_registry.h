@@ -10,6 +10,7 @@
 // the generic encounter wrapper in gameplay/boss_encounter.h.
 #pragma once
 #include <array>
+#include <cctype>
 #include <cstdint>
 #include <string>
 namespace ramen {
@@ -95,6 +96,46 @@ inline const char* bossShortNameCStr(BossId id) {
 inline const BossDef* bossDefByIdStr(const std::string& idStr) {
  for(const auto& def:kBossDefs) if(idStr==def.idStr) return &def;
  return nullptr;
+}
+// The single home for boss venue labels (Batch P2, A4; moved from
+// world_map.h, where only the target resolver could reach it). Venues
+// are the worldText landmark labels (lowercase, no article): the
+// guide body, the NextSeal objective line (through the R1 target
+// resolver), and venue-key resolution all read this one table, so
+// every surface names the same place. Returns nullptr for bosses
+// with no venue (Golden, pigs, Susano, Count): callers fall back to
+// the district form, and the guide body keeps the pigs' three
+// headings as their only copy (they have no table entry by design;
+// extending the table would flip resolver place composition for
+// pig targets). C2-safe: a venue names a place, never a boss.
+inline const char* bossVenue(BossId id) {
+ switch(id) {
+  case BossId::KettleWarden: return "pressure house";
+  case BossId::CensusHen: return "ledger office";
+  case BossId::Glassbeak: return "glass garden";
+  case BossId::RailConductor: return "Union Station platform";
+  case BossId::BrineMatriarch: return "lake shallows";
+  case BossId::ChalkComb: return "geometry hall";
+  case BossId::LatticeBantam: return "machine shop";
+  case BossId::BlizzardBroody: return "Elm Park snowfield";
+  case BossId::OrchardHen: return "orchard";
+  case BossId::ChimneyRooster: return "chimneyworks";
+  case BossId::Bellringer: return "bell tower";
+  case BossId::ArchivistChick: return "library stacks";
+  case BossId::BrothBroker: return "trading floor";
+  case BossId::LanternFowl: return "lantern house";
+  default: return nullptr;
+ }
+}
+// The guide-body heading for a boss venue: the venue label with its
+// first letter capitalized ("lantern house" -> "Lantern house").
+// Empty when the boss has no venue.
+inline std::string bossVenueHeading(BossId id) {
+ const char* v=bossVenue(id);
+ if(v==nullptr || v[0]=='\0') return "";
+ std::string h=v;
+ h[0]=static_cast<char>(std::toupper(static_cast<unsigned char>(h[0])));
+ return h;
 }
 // A signature attack definition. `phase` is 0 for single-phase bosses
 // and 1-5 for the Susano Chicken's stages. Timings are in ticks (60/s).

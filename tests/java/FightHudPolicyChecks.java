@@ -2,11 +2,15 @@ package com.ramentime.game.controllers;
 /** Run directly on the host; verifies the live-fight HUD policy without
  * Android mocks. Covers the QTE-prompt partition (the six live actions
  * are cued, never bodied; transition titles and outcomes stay in the
- * body), the 40% height cap arithmetic, and compact party rows. The
- * six live actions mirror QteSequence::promptText natively; the two
- * outcomes mirror voiceIsQtePromptLine's extra members. If either
- * native set changes shape, the native fight_hud suite fails loudly
- * rather than this probe drifting silently. */
+ * body), the 40% height cap arithmetic, compact party rows, the
+ * composition priority order, the phase-count table, and the beats
+ * skip token. The six live actions mirror QteSequence::promptText
+ * natively; the two outcomes mirror voiceIsQtePromptLine's extra
+ * members; the skip token mirrors transitionBeatDisplay. If any
+ * native set changes shape, the native suites fail loudly rather
+ * than this probe drifting silently: the phase_stage_display
+ * suite pins the token, and the fight_hud suite pins the
+ * actions/outcomes. */
 public final class FightHudPolicyChecks {
  private static int checks;
  private static void check(boolean ok,String why) { ++checks; if(!ok) throw new AssertionError(why); }
@@ -130,6 +134,63 @@ public final class FightHudPolicyChecks {
   check(FightHudPolicy.suiteTime(599999).equals("166:39.98"),"599999 ticks formats below the snapshot wrap boundary");
   check(FightHudPolicy.suiteTime(-1).equals("0:00.00"),"negative ticks clamp to zero");
   check(FightHudPolicy.suiteTime(-600).equals("0:00.00"),"large negative ticks clamp to zero");
+  // Priority order (Batch P2, A10): boss, party, prompts, transient.
+  // The order is the priority: the cap scrolls top-pinned, so the
+  // transient section drops first and the boss section never drops.
+  check(FightHudPolicy.composeFightHud("B\n","P\n","R\n","T\n").equals("B\nP\nR\nT\n"),"all four sections compose in priority order");
+  check(FightHudPolicy.composeFightHud("B\n","","R\n","T\n").equals("B\nR\nT\n"),"an empty party section leaves no gap");
+  check(FightHudPolicy.composeFightHud("B\n","P\n","","").equals("B\nP\n"),"empty trailing sections leave no gap");
+  check(FightHudPolicy.composeFightHud("","","","").equals(""),"all empty sections compose empty");
+  check(FightHudPolicy.composeFightHud(null,null,null,null).equals(""),"null sections compose empty");
+  check(FightHudPolicy.composeFightHud("B\n",null,"R\n",null).equals("B\nR\n"),"null sections read as empty");
+  String ordered=FightHudPolicy.composeFightHud("BOSS\n","PARTY\n","PROMPT\n","TRANSIENT\n");
+  check(ordered.indexOf("BOSS")<ordered.indexOf("PARTY") && ordered.indexOf("PARTY")<ordered.indexOf("PROMPT") && ordered.indexOf("PROMPT")<ordered.indexOf("TRANSIENT"),"the boss line reads first and the transient line last");
+  // Phase/stage table (Batch P2, A10): the single home the campaign
+  // HUD reads. Totals mirror the encounter definitions, pinned
+  // natively per boss; the names mirror the registry display names.
+  check(FightHudPolicy.phaseLine(false,"",1).equals("Phase 1 of 3"),"the opening fight reads phase 1 of 3");
+  check(FightHudPolicy.phaseLine(false,"",2).equals("Phase 2 of 3"),"the opening fight reads phase 2 of 3");
+  check(FightHudPolicy.phaseLine(false,"",3).equals("Phase 3 of 3"),"the opening fight reads phase 3 of 3");
+  check(FightHudPolicy.phaseLine(false,null,2).equals("Phase 2 of 3"),"the opening fight ignores the boss name");
+  check(FightHudPolicy.phaseLine(true,"The Golden Chicken",1).equals("Phase 1 of 3"),"the Golden rematch reads phase 1 of 3");
+  check(FightHudPolicy.phaseLine(true,"The Golden Chicken",2).equals("Phase 2 of 3"),"the Golden rematch reads phase 2 of 3");
+  check(FightHudPolicy.phaseLine(true,"The Golden Chicken",3).equals("Phase 3 of 3"),"the Golden rematch reads phase 3 of 3");
+  check(FightHudPolicy.phaseLine(true,"The Susano Chicken",1).equals("Stage 1 of 5"),"Susano reads stage 1 of 5");
+  check(FightHudPolicy.phaseLine(true,"The Susano Chicken",3).equals("Stage 3 of 5"),"Susano reads stage 3 of 5");
+  check(FightHudPolicy.phaseLine(true,"The Susano Chicken",5).equals("Stage 5 of 5"),"Susano reads stage 5 of 5");
+  check(FightHudPolicy.phaseLine(true,"The Kettle Warden",0).equals(""),"a one-pool boss serves no phase line");
+  check(FightHudPolicy.phaseLine(true,"The Kettle Warden",1).equals(""),"a one-pool boss serves no line even with a positive slot value");
+  check(FightHudPolicy.phaseLine(true,"The Truffle Tyrant",0).equals(""),"a pig serves no phase line");
+  check(FightHudPolicy.phaseLine(true,"Bogus",2).equals(""),"an unknown boss name serves no line");
+  check(FightHudPolicy.phaseLine(true,null,2).equals(""),"a null boss name serves no line");
+  check(FightHudPolicy.phaseLine(true,"The Golden Chicken",0).equals(""),"a zero slot value serves no line");
+  check(FightHudPolicy.phaseLine(true,"The Golden Chicken",-1).equals(""),"a negative slot value serves no line");
+  check(FightHudPolicy.phaseLine(true,"The Golden Chicken",4).equals("Phase 4 of 3"),"a value above the total reads raw, never clamped");
+  check(FightHudPolicy.phaseLine(true,"The Susano Chicken",6).equals("Stage 6 of 5"),"a stage above the total reads raw, never clamped");
+  check(!HudText.partyLine(FightHudPolicy.phaseLine(false,"",2)),"the phase line is body text, never a party row");
+  check(!HudText.partyLine(FightHudPolicy.phaseLine(true,"The Susano Chicken",3)),"the stage line is body text, never a party row");
+  // Beats skip token (Batch P2, A10): title plus token, never a live
+  // prompt, never displayed raw. The token literal is shared with
+  // transitionBeatDisplay; both sides pin it.
+  check(FightHudPolicy.BEAT_SKIP_TOKEN.equals("SKIPPABLE"),"the skip token is SKIPPABLE");
+  check(FightHudPolicy.isBeatSkipText("PHOENIX FLOWER\nSKIPPABLE"),"the P1 to P2 beats text carries the token");
+  check(FightHudPolicy.isBeatSkipText("POLTRIUMPH\nSKIPPABLE"),"the P2 to P3 beats text carries the token");
+  check(!FightHudPolicy.isBeatSkipText("PHOENIX FLOWER"),"a single-line title carries no token");
+  check(!FightHudPolicy.isBeatSkipText("TITLE\nDODGE!"),"a live QTE prompt carries no token");
+  check(!FightHudPolicy.isBeatSkipText("TITLE\nSTRUCK!"),"an outcome carries no token");
+  check(!FightHudPolicy.isBeatSkipText(""),"empty text carries no token");
+  check(!FightHudPolicy.isBeatSkipText(null),"null text carries no token");
+  check(!FightHudPolicy.isBeatSkipText("TITLE\nskippable"),"a lowercase token does not match");
+  check(!FightHudPolicy.isBeatSkipText("TITLE\nSKIPPABLE "), "a trailing space breaks the token match");
+  check(!FightHudPolicy.isLiveQtePrompt("PHOENIX FLOWER\nSKIPPABLE"),"beats text is not a live QTE prompt, so the cue stays hidden");
+  check(!FightHudPolicy.isLiveQtePrompt("POLTRIUMPH\nSKIPPABLE"),"beats text is not a live QTE prompt, so the cue stays hidden");
+  check(FightHudPolicy.beatTitle("PHOENIX FLOWER\nSKIPPABLE").equals("PHOENIX FLOWER"),"the beats title strips the token");
+  check(FightHudPolicy.beatTitle("POLTRIUMPH\nSKIPPABLE").equals("POLTRIUMPH"),"the beats title strips the token");
+  check(FightHudPolicy.beatTitle("TITLE\nDODGE!").equals(""),"a non-beats text has no beats title");
+  check(FightHudPolicy.beatTitle(null).equals(""),"null text has no beats title");
+  check(FightHudPolicy.skipLine("L2").equals("Press L2 to skip"),"the skip line names the Explore binding");
+  check(FightHudPolicy.skipLine("X").equals("Press X to skip"),"the skip line follows a remapped binding");
+  check(!HudText.partyLine(FightHudPolicy.skipLine("L2")),"the skip line is body text, never a party row");
   System.out.println("FightHudPolicyChecks: "+checks+" checks passed");
  }
 }

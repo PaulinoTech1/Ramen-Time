@@ -269,13 +269,36 @@ int main() {
   require(!s.bossProgress.susanoDefeated && s.bossProgress.susanoAttemptCount==1,"a wipe records no defeat and keeps the attempt count");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::SusanoChicken)].bestPhase==3,"the Susano record keeps the best phase too");
   require(validBossProgress(s.bossProgress),"the wipe state still validates in RTBOSS");
-  // The choice can be accepted again after a wipe.
+  // Batch P2, A8: the wipe return offers the two-press retry, which
+  // rebuilds the same attempt through the same constructors the
+  // A7 restart uses (guards mirror restartRegionalFight): the
+  // choice is not re-offered (it was already accepted) and the
+  // attempt count does not move. A fresh challenge after leaving
+  // the return still offers the choice and counts a new attempt.
   s.step(idle(),15); // clear the post-fight hold
   s.step(press(0),15);
-  require(s.susanoChoice.active,"the choice is offered again after a wipe");
+  require(!s.susanoChoice.active,"the retry does not re-offer the choice");
+  require(s.regionalWipeRetryArmed,"the first press after a wipe arms the retry");
   s.step(idle(),15);
   s.step(press(0),15);
-  require(s.regional.has_value() && s.bossProgress.susanoAttemptCount==2,"a second attempt starts and counts");
+  require(s.regional.has_value() && s.bossProgress.susanoAttemptCount==1,"the retry rebuilds the same attempt without counting a new one");
+  require(s.regional->susanoStage()==1,"the retried attempt restarts at stage 1");
+  // A second wipe, then leaving the return: the fresh challenge
+  // offers the choice again and counts a new attempt.
+  for(unsigned i=0;i<4;i++) s.regional->arena().players[i].health=0;
+  s.step(idle(),15);
+  require(!s.regional.has_value(),"the second wipe ends the retried fight");
+  require(s.bossProgress.susanoAttemptCount==1,"the second wipe keeps the attempt count");
+  s.world.area=AreaId::Market; // travel clears the retry offer
+  s.step(idle(),15);
+  require(!s.regionalWipeRetry.has_value(),"travel clears the retry offer");
+  s.world.area=AreaId::WorcesterCommon;
+  s.step(idle(),15);
+  s.step(press(0),15);
+  require(s.susanoChoice.active,"the choice is offered again after leaving the return");
+  s.step(idle(),15);
+  s.step(press(0),15);
+  require(s.regional.has_value() && s.bossProgress.susanoAttemptCount==2,"a fresh challenge starts and counts a second attempt");
   require(s.regional->susanoStage()==1,"the second attempt restarts at stage 1");
  }
  // --- Session: the Domain charge spends in the Susano fight and is recorded ---

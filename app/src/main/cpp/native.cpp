@@ -1991,7 +1991,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 // Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cinematicText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.domainShowScene.active) {if(session.domainShowScene.armed)text="GENO'S DOMAIN\nPRESS CONFIRM!";} else if(session.genoScene.active) {if(session.genoScene.armed)text="GENO'S LESSON\nPRESS CONFIRM!";} else if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(session.tutorial.qteVisible()) text=ramen::cinematicDisplay(session.tutorial.qte,ramen::MovesTutorial::practiceDef()); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.domainShowScene.active) {if(session.domainShowScene.armed)text="GENO'S DOMAIN\nPRESS CONFIRM!";} else if(session.genoScene.active) {if(session.genoScene.armed)text="GENO'S LESSON\nPRESS CONFIRM!";} else if(session.transitionCutscene.inBeats()) text=ramen::transitionBeatDisplay(session.transitionCutscene); else if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(session.tutorial.qteVisible()) text=ramen::cinematicDisplay(session.tutorial.qte,ramen::MovesTutorial::practiceDef()); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
  return cachedJString(env,cinematicTextCache,text);
 }
 // Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.
@@ -2031,10 +2031,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 }
 // Regional presentation (D3): whether a regional fight is active and
 // the active boss's display name, for the Java HUD header. The name
-// comes from the boss registry; the Susano fight appends its stage.
+// comes from the boss registry, plain: the Susano stage renders as
+// its own "Stage N of 5" line in the HUD (Batch P2, A10), never as a
+// title suffix, so the two never disagree.
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_regionalActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.regionalActive(); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_regionalBossName(JNIEnv* env,jobject) {
- std::string name; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.regionalActive()) { const auto* def=ramen::bossDef(session.regional->id()); name=def!=nullptr?def->displayName:""; if(session.regional->id()==ramen::BossId::SusanoChicken && session.regional->susanoStage()>0) name+=" - STAGE "+std::to_string(session.regional->susanoStage()); } }
+ std::string name; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.regionalActive()) { const auto* def=ramen::bossDef(session.regional->id()); name=def!=nullptr?def->displayName:""; } }
  return env->NewStringUTF(name.c_str());
 }
 // Render quality (D10): 0 Performance, 1 Balanced, 2 Automatic. The

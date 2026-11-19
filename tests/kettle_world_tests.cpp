@@ -138,8 +138,13 @@ int main() {
   require(!kettle(s).defeated && kettle(s).victoryCount==0,"a wipe records no defeat and no victory");
   require(!kettle(s).defeated && kettle(s).victoryCount==0,"a wipe records no defeat and no victory");
   require(kettle(s).encountered,"the wipe still counts as an encounter");
-  // The Warden can be challenged again after a wipe.
+  // The Warden can be challenged again after a wipe, on the same
+  // two-press retry the opening fight offers (Batch P2, A8): the
+  // first press arms the retry, the second rebuilds the fight.
   s.step(idle(),15); // clear the post-fight hold
+  auto arm=idle(); arm[0].interact=true; s.step(arm,15);
+  require(!s.regionalActive() && s.regionalWipeRetryArmed,"the first press after a wipe arms the retry");
+  s.step(idle(),15);
   auto again=idle(); again[0].interact=true; s.step(again,15);
   require(s.regionalActive(),"the Warden can be challenged again after a wipe");
  }
