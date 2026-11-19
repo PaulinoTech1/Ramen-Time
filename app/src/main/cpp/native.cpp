@@ -2115,6 +2115,12 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     text=ramen::restaurantText(meal,masked,session.progress.openingVictory)+"\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
     text+="\n"+ramen::hospitalText(session.hospital);
     text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay);
+    // Batch E (R3): the arc-quest next-step lines ride the default
+    // view only, after the quest text, derived in
+    // Session::counterQuestHandoffText. Panels and modals above own
+    // the display alone and never see them.
+    const auto handoff=session.counterQuestHandoffText();
+    if(!handoff.empty()) text+="\n"+handoff;
    }
   }
  }
@@ -2928,7 +2934,13 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_openSoy(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.openSoy(); }
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_progressStatus(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.progress.revision*8+(session.progress.shopOpen?4:0)+static_cast<int>(session.progress.result); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_progressText(JNIEnv* env,jobject,jint presence) {
- std::lock_guard<std::mutex> lock(arenaMutex); const auto text=ramen::progressText(session.progress,meal,static_cast<unsigned>(presence)&ramen::kPresenceMask); return env->NewStringUTF(text.c_str());
+ std::lock_guard<std::mutex> lock(arenaMutex); auto text=ramen::progressText(session.progress,meal,static_cast<unsigned>(presence)&ramen::kPresenceMask);
+ // Batch E (R3): the victory handoff rides the results screen only
+ // (a Victory result, never mid-fight and never on a defeat). The
+ // derivation lives in Session::victoryHandoffText; progressText
+ // itself is unchanged, so its host pins still hold.
+ if(session.progress.result==ramen::RunResult::Victory) { const auto handoff=session.victoryHandoffText(); if(!handoff.empty()) { if(!text.empty() && text.back()!='\n') text+='\n'; text+=handoff+"\n"; } }
+ return env->NewStringUTF(text.c_str());
 }
 // Bowl Builder (UNVERIFIED on device: the JNI methods exist, but no Java
 // call site has run on the Pixel yet; the C++ modal is host-verified).

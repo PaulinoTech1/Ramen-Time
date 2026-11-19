@@ -232,6 +232,10 @@ inline std::string voiceFightText(const Session& s,unsigned presence) {
  rest=rest.substr(first+1);
  while(!rest.empty() && (rest.back()=='\n' || rest.back()==' ')) rest.pop_back();
  if(!rest.empty()) out+="\n"+rest;
+ // Batch E (R3): the victory handoff speaks on the victory result,
+ // the same derivation the results screen appends. Defeat results
+ // never carry it.
+ if(outcome==1) { const auto handoff=s.victoryHandoffText(); if(!handoff.empty()) out+="\n"+handoff; }
  return out;
 }
 // Shared shaping for modal display texts (Batch 2): the display text is
@@ -428,6 +432,9 @@ inline std::string voiceCounterText(const Session& s,unsigned presence) {
   add(voiceCatText(s,presence));
   add(hospitalText(s.hospital));
   add(voiceShapeModalText(storyTextFromStages(s.quests,s.story.visits,StoryTrigger::Counter,s.weather.raining(),s.storyQuests.selection,&s.storyQuests.debate,&s.storyQuests.restaurant,&s.storyQuests.competition,&s.storyQuests.lateNight,s.clock.minuteOfDay),false));
+  // Batch E (R3): the arc-quest next-step lines speak last in the
+  // default view, the same derivation the counter JNI appends.
+  add(s.counterQuestHandoffText());
  }
  return out;
 }

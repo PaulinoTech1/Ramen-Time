@@ -443,17 +443,24 @@ struct Session {
  // anywhere displayed. This is now THE single derivation of "what is
  // next": the guide's first line, the pause menu (placeText), and the
  // map's default destination all read it, so the three surfaces cannot
- // disagree. It is pure over durable saved state (progress, bossProgress,
- // domain, world), so a save/reload reproduces the identical objective.
+ // disagree. It is pure over durable saved state (opening, progress,
+ // bossProgress, domain, world), so a save/reload reproduces the
+ // identical objective.
  // Invariants: the line always names a real, reachable next step; it
  // never names a defeated boss or a locked area; the area always matches
  // the line (the map plots exactly where the line points).
+ // Batch E (R3): the None phase is no longer empty. Before the first
+ // fight outcome the line names the current opening step, derived from
+ // the opening stage alone (openingGuidanceLine), and the area is the
+ // Market, where every opening step happens. The phase stays None: no
+ // campaign objective exists yet, and the A7 default still reads the
+ // phase, not the line.
  enum class ObjectivePhase { None, Recovery, NextSeal, GoldenRematch, DomainCharge, Convergence, SusanoGate, Complete };
  struct ObjectiveState { ObjectivePhase phase{ObjectivePhase::None}; BossId seal{BossId::Count}; AreaId area{AreaId::Count}; };
  ObjectiveState objectiveState() const {
   ObjectiveState o;
   if(!progress.openingVictory) {
-   if(progress.defeats==0) return o; // None: the opening guides the player
+   if(progress.defeats==0) { o.area=AreaId::Market; return o; } // None: the opening step names the next move (openingGuidanceLine); the Market is where every opening step happens
    o.phase=ObjectivePhase::Recovery;
    // Boss 2026-11-15: after losing the first boss, the next step is
    // world building, not another boss fight. Geno's errand sends the
@@ -534,9 +541,30 @@ struct Session {
   const auto dir=firstGateDirection(target);
   return dir.empty()?"":(dir+".");
  }
+ // Batch E (R3): the pre-victory guidance line. The None phase yields
+ // one short line naming the current opening step, derived from the
+ // opening stage in the durable RTOPEN record alone, so the guide
+ // head, the pause place line, and the map default destination agree
+ // from the first minute. It never names the tutorial offer: the
+ // offer is transient (tutorialOfferDue reads the undecided flag,
+ // which a Continue resets), so a durable line naming it would lie
+ // after the offer was answered. The offer line itself rides the
+ // arrival text, where the transient predicate already gates it.
+ // No boss name appears: the fight lines say only "fight".
+ std::string openingGuidanceLine() const {
+  if(opening.arrivalActive()) return "Next: Finish the arrival story, then go inside and find the counter.";
+  switch(opening.stage) {
+   case OpeningStage::OutsideMarket: return "Next: Walk through the lit center doorway into the Market.";
+   case OpeningStage::InsideMarket: return "Next: Walk to the north ramen counter and press Confirm to order.";
+   case OpeningStage::Dialogue: return "Next: Order at the counter. Press Confirm to continue.";
+   case OpeningStage::Entrance: return "Next: Watch for the prompt, then fight.";
+   case OpeningStage::Fight: return "Next: Win the fight.";
+  }
+  return "Next: Win the fight.";
+ }
  std::string explorationGoal() const {
   const auto o=objectiveState();
-  if(o.phase==ObjectivePhase::None) return "";
+  if(o.phase==ObjectivePhase::None) return openingGuidanceLine();
   if(o.phase==ObjectivePhase::Recovery) {
    // Geno's errand (Boss 2026-11-15): fetch bowls from Miss Ramen, the
    // other ramen shop with a door the party can walk through. The tour
@@ -675,6 +703,78 @@ struct Session {
    return line;
   }
   return "The crownless bowl is claimed. Fourteen seals, every gate open. Worcester is yours.";
+ }
+ // Batch E (R3): the victory handoff, the symmetric counterpart of
+ // the defeat lesson. The defeat path ends by naming Miss Ramen and
+ // the route; the victory path ends here, naming the counter first
+ // and then the first seal venue. It shows only while the campaign
+ // is in the NextSeal phase and the counter has never been visited
+ // (Narrative.visits is the durable counter-visit count): a player
+ // who already knows the counter needs no ordering, and a player
+ // who won first try reads the counter step before the seal step.
+ // The seal place terms come from the SAME resolver call the
+ // NextSeal branch above makes (a directed BossGate target), so the
+ // venue, district, and area phrase are the NextSeal terms by
+ // construction, including for an undiscovered holder, whose place
+ // prose the objective already shows post-victory. The handoff
+ // never names the holder: the objective line carries the holder
+ // (generic while undiscovered), and this line carries the order.
+ // One derivation, three views: the guide head (below), the
+ // results screen (the progressText JNI appends it), and the fight
+ // speakable (voiceFightText). Pure over durable state.
+ std::string victoryHandoffText() const {
+  const auto o=objectiveState();
+  if(o.phase!=ObjectivePhase::NextSeal || story.visits>0) return "";
+  const QuestTargetContext sealCtx{&world,&bossProgress,AreaId::Count,true};
+  const ResolvedTarget seal=resolveQuestTarget(QuestTarget{TargetKind::BossGate,0,static_cast<int>(o.seal),0,nullptr},sealCtx);
+  if(!seal.resolved || seal.district.empty()) return "First, visit the ramen counter.";
+  const bool here=o.area==world.area;
+  if(world.area==AreaId::Market) {
+   if(o.area==AreaId::Market && seal.hasVenue) return "First, visit the ramen counter. Then walk to the "+seal.venue+" and press Confirm to challenge it.";
+   std::string place=seal.districtIsAreaName?seal.district:seal.district+", "+seal.areaPhrase;
+   std::string line="First, visit the ramen counter. Then go to "+place+".";
+   const auto dir=firstGateDirection(o.area);
+   if(!dir.empty()) line+=" "+dir+".";
+   return line;
+  }
+  if(here && seal.hasVenue) return "First, return to the Market and visit the ramen counter. Then walk to the "+seal.venue+" and press Confirm to challenge it.";
+  const std::string place=seal.districtIsAreaName?seal.district:seal.district+", "+seal.areaPhrase;
+  return "First, return to the Market and visit the ramen counter. Then go to "+place+".";
+ }
+ // Batch E (R3): the counter-visit next-step lines for the arc
+ // quests, Solo Bowl (index 0) and The Right Ramen (index 1). One
+ // line per quest while it is Active, naming what to do next and
+ // where, derived from the R1 record stage: the title and the
+ // current stage objective come from questObjectiveText (the stage
+ // objective wins, else the record template), and the place rides
+ // the resolved target name inside that objective, through the same
+ // resolver the journal and markers use. No hand-written parallel
+ // text exists here: every word but the ": " join comes from the
+ // record or the resolver. A quest whose driver is terminal shows
+ // no line: "keep coming back" would lie once no scene remains
+ // (quest 1 never completes in the log, so the Narrative completion
+ // is the terminal signal; quest 0 completes at the change visit,
+ // and the Epilogue guard covers torn logs). Undiscovered,
+ // discovered-only, and completed quests show no line. Pure over
+ // durable state. Views: the restaurantText JNI default view and
+ // the counter speakable (voiceCounterText).
+ std::string counterQuestHandoffText() const {
+  const QuestDerivationInputs in{quests,story,hospital,fortune,winter,world};
+  std::string out;
+  for(int q=0;q<=1;q++) {
+   const QuestStageView view=questStageView(q,in);
+   if(view.record==nullptr || view.lifecycle!=2) continue;
+   if(q==0 && (hospital.stage==HospitalStage::Changed || hospital.stage==HospitalStage::Epilogue)) continue;
+   if(q==1 && story.complete()) continue;
+   const QuestTargetContext ctx{&world,&bossProgress,questTriggerArea(*view.record),false};
+   const ResolvedTarget resolved=resolveQuestTarget(questViewTarget(*view.record,view),ctx);
+   if(!resolved.resolved || resolved.gated) continue;
+   const std::string objective=questObjectiveText(*view.record,view,resolved);
+   if(objective.empty()) continue;
+   if(!out.empty()) out+="\n";
+   out+=std::string(view.record->title)+": "+objective;
+  }
+  return out;
  }
  // The map's default destination: the objective's area. A manually picked
  // destination always wins; when none is picked the map plots the next
@@ -1346,9 +1446,14 @@ struct Session {
   // is an exploration HUD surface (the JNI serves it only while in-world),
   // so the prepend applies only while exploring: outside exploration the
   // guide is the Triangle/EXPLORE line and the objective belongs to the
-  // pause menu (placeText) instead. When there is no objective (fresh
-  // game, opening still guiding) the guide is exactly worldText, which
-  // the G1 tests assert.
+  // pause menu (placeText) instead. Batch E: the None phase now yields
+  // an opening-step line, so the guide head is never empty for lack of
+  // an objective; in production the player explores only after a fight
+  // outcome, so the None line heads the guide only in constructed
+  // exploring states. The G1 equality pin was replaced, not moved:
+  // the old equality cannot hold anywhere now because the guide
+  // head is never empty, and the Batch E suite (r3_handoff_tests)
+  // pins the new shape instead.
   if(!world.exploring) return guide;
   // Day 3 G6: the gate prompt rides the top of the guide, after the
   // objective line, so a player standing at a gate reads it without
@@ -1373,6 +1478,13 @@ struct Session {
   const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
   const auto storyLine=storyQuestGuidanceLine(questIn,&bossProgress,world.area);
   if(!storyLine.empty()) { if(!head.empty()) head+="\n"; head+=storyLine; }
+  // Batch E (R3): the victory handoff rides after the story line, so
+  // the story line's "directly after the campaign objective" placement
+  // holds whenever the handoff is absent, and the handoff never pushes
+  // the objective or a live prompt out of the first lines. It shows
+  // only in the NextSeal phase before the first counter visit.
+  const auto handoff=victoryHandoffText();
+  if(!handoff.empty()) { if(!head.empty()) head+="\n"; head+=handoff; }
   // Day 3 G11: the boss prompt sits before the gate prompt: bosses
   // route before travel, so in the rare lens where a walker stands at
   // both a boss trigger and a gate, the press action reads first, ahead
@@ -2852,6 +2964,14 @@ struct Session {
  // Feel Alive Batch E: the moves-tutorial offer is due on arrival
  // page 0 of a fresh campaign, until answered. Returning players
  // (Continue past arrival) never see it; declining is one Confirm.
+ // Batch E (R3) decision, documented, no behavior change: the
+ // tutorial offer stays ONE-SHOT within a session. The offer is due
+ // only on arrival page 0 and only while undecided; pressing Confirm
+ // past page 0 loses it for the session, and the tutorial member is
+ // never saved, so a Continue re-arms the offer (the decided flag is
+ // transient). The re-offer question (re-offer until the fight, or a
+ // pause-menu practice entry) stays OPEN for Boss; no re-offer path,
+ // practice entry, or persisted "declined" state is built here.
  bool tutorialOfferDue() const { return !tutorial.active && !tutorial.decided && opening.arrivalActive() && opening.arrivalPage==0; }
  int counterPanel() const {
   if(!meal.counterOpen) return 0;

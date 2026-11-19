@@ -8,7 +8,12 @@
 namespace ramen {
 // Feel Alive Batch E: the focused playable moves tutorial. Transient,
 // never saved: it runs once per fresh campaign, on arrival page 0,
-// using session.arena as a non-combat practice arena. Any present
+// using session.arena as a non-combat practice arena. Batch E (R3)
+// decision, documented: the offer stays one-shot within a session
+// (see Session::tutorialOfferDue); the re-offer question stays open
+// for Boss. The QTE lesson states only code-verified consequences
+// (R6.6.3): practice misses cost nothing, the opening prompt costs
+// 20, and a missed phase prompt can defeat a hurt player. Any present
 // player's success advances a lesson (the opening-dialogue
 // convention). Lessons use the REAL arena and the REAL QTE: the
 // predicates watch arena events, counters, and positions, never
@@ -267,7 +272,7 @@ inline std::string tutorialText(const MovesTutorial& t) {
    out+=t.partnerSlot>=0?"A training partner is poisoned. Stand next to them and hold {Confirm} to cure them. You must stand still. (touch: hold INTERACT)":"Cure: stand beside a poisoned teammate and hold {Confirm} to cure them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
    break;
   case TutorialLesson::SoyCard: out+="Soy sauces\nSoy sauces change how you fight. Open the soy case at the ramen counter after the opening fight with {Soy sauce} (touch: SOY SAUCES). Buy and equip sauces with noodle tickets. The counter cook explains the rest.\nPress {Confirm} to continue."; break;
-  case TutorialLesson::Qte: out+="Quick prompts\nWatch for the big prompt. Press the button it names before time runs out. This one is practice: nothing happens if you miss."; break;
+  case TutorialLesson::Qte: out+="Quick prompts\nWatch for the big prompt. Press the button it names before time runs out.\nThis one is practice: missing here costs nothing. In a real fight, a missed prompt costs health: the opening prompt costs 20, and a missed phase prompt can defeat a hurt player."; break;
   default: break;
  }
  if(t.lesson!=TutorialLesson::Dodge && t.lesson!=TutorialLesson::Qte) out+="\n{Dodge}: skip this lesson";

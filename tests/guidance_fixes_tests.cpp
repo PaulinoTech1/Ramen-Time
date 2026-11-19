@@ -299,7 +299,7 @@ int main() {
   HEAP_SESSION(z); exploreIn(z,AreaId::Market,1); z.progress.defeats=1; z.progress.result=RunResult::Defeat;
   require(lacks(z.explorationGoal(),"Seals:"),"zero seals append nothing");
   HEAP_SESSION(f); exploreIn(f,AreaId::Market,1);
-  require(f.explorationGoal().empty(),"fresh game still shows no objective");
+  require(f.explorationGoal()=="Next: Win the fight.","fresh game shows the opening step: win the fight (Batch E)");
  }
  // --- Second defeat (F4) + lesson bowl wording (F5). ---
  {

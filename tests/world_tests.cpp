@@ -319,11 +319,13 @@ int main() {
  {
   HEAP_SESSION(s); s.world.enter(1);
   const auto market=s.explorationGuideText(1);
-  // Day 3 G9/G10: a fresh session prepends the first-time hints; with
-  // both hints cleared the guide is exactly the default world text again.
-  require(market==s.hintLines()+"\n"+clockText(s.clock)+"\n"+worldText(s.world,1),"a fresh session's guide is the hints plus the clock line plus the default world text");
+  // Day 3 G9/G10: a fresh session prepends the opening-step line (Batch
+  // E: the None phase names the counter) and the first-time hints; with
+  // both hints cleared the guide is the opening line plus the clock
+  // line plus the default world text.
+  require(market=="Next: Order at the counter. Press Confirm to continue.\n"+s.hintLines()+"\n"+clockText(s.clock)+"\n"+worldText(s.world,1),"a fresh session's guide is the opening line plus the hints plus the clock line plus the default world text");
   s.scooterMountedThisSession=true; s.mapOpenedThisSession=true;
-  require(s.explorationGuideText(1)==clockText(s.clock)+"\n"+worldText(s.world,1),"with both hints cleared the guide is the clock line plus the default world text");
+  require(s.explorationGuideText(1)=="Next: Order at the counter. Press Confirm to continue.\n"+clockText(s.clock)+"\n"+worldText(s.world,1),"with both hints cleared the guide is the opening line plus the clock line plus the default world text");
   require(market.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide names the area");
   require(market.find("East gate (right, cyan): Canal Ramen District")!=std::string::npos,"the guide names the east gate destination");
   require(market.find("Press Confirm to challenge it")==std::string::npos,"a fresh guide names no undiscovered boss challenge (C2)");
@@ -757,12 +759,13 @@ int main() {
   // the identical objective (it is pure over durable saved state).
   {
    HEAP_SESSION(f); f.world.enter(1);
-   require(f.explorationGoal().empty(),"a fresh game has no objective: the opening guides the player");
-   require(f.objectiveArea()==AreaId::Count && f.mapDestinationEffective()==AreaId::Count,"a fresh game plots no default destination");
-   // Day 3 G9/G10: with no objective the guide is the first-time hints
-   // plus the clock line plus the world text; the hints and the clock
-   // are the only prepend.
-   require(f.explorationGuideText(1)==f.hintLines()+"\n"+clockText(f.clock)+"\n"+worldText(f.world,1),"with no objective the guide is the hints plus the clock line plus the world text");
+   // Batch E: the None phase names the current opening step (the
+   // default session is mid-dialogue), and plots the Market.
+   require(f.explorationGoal()=="Next: Order at the counter. Press Confirm to continue.","a fresh game names the opening step: order at the counter");
+   require(f.objectiveArea()==AreaId::Market && f.mapDestinationEffective()==AreaId::Market,"a fresh game plots the Market as the default destination");
+   // Day 3 G9/G10: with the opening line heading the guide, the hints
+   // and the clock follow it, then the world text.
+   require(f.explorationGuideText(1)=="Next: Order at the counter. Press Confirm to continue.\n"+f.hintLines()+"\n"+clockText(f.clock)+"\n"+worldText(f.world,1),"the fresh guide is the opening line plus the hints plus the clock line plus the world text");
    // Victory, no seals: the first seal is the Kettle Warden, east of the Market.
    HEAP_SESSION(v); v.world.enter(1); v.progress.openingVictory=true;
    v.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2: the objective names the Warden only once discovered

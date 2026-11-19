@@ -51,7 +51,7 @@ int main() {
  // --- No defeat, no errand: the opening guides the player. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
-  require(s.explorationGoal().empty(),"a fresh session shows no objective before the first defeat");
+  require(s.explorationGoal()=="Next: Win the fight.","a fresh session names the opening step before the first defeat (Batch E)");
   require(s.objectiveState().phase==Session::ObjectivePhase::None,"the objective phase is None before the first defeat");
  }
  // --- Defeat -> clue shown: Geno's guidance + the objective line. ---

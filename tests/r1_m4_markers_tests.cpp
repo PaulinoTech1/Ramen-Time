@@ -109,7 +109,8 @@ int main() {
    require(lines[1]=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 story: the story line rides directly after the objective"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,2); s.story.visits=4;
    const auto lines=linesOf(s.explorationGuideText(15));
-   require(!lines.empty() && lines[0]=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 story: with no objective the story line heads the guide"); }
+   require(lines.size()>=2 && lines[0]=="Next: Win the fight.","m4 story: the opening line heads the guide (Batch E: None yields the fight line)");
+   require(lines[1]=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 story: the story line rides directly after the objective"); }
  // --- The due predicate, directly. ---
  { const QuestRecord* rec=questRecord(4);
    const QuestStageDef* beat=questStage(*rec,0);

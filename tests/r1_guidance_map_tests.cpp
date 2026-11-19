@@ -41,7 +41,7 @@ static void setBoss(BossProgress& p,BossId id,bool discovered,bool defeated) {
 int main() {
  // Guidance: the full campaign phase matrix, phase plus area plus the
  // exact sentence the player reads.
- { auto h=std::make_unique<Session>(); checkGoal(*h,Session::ObjectivePhase::None,AreaId::Count,"","guidance: fresh campaign, no objective"); }
+ { auto h=std::make_unique<Session>(); checkGoal(*h,Session::ObjectivePhase::None,AreaId::Market,"Next: Order at the counter. Press Confirm to continue.","guidance: fresh campaign, the opening step names the counter (Batch E: None yields the opening line)"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; checkGoal(*h,Session::ObjectivePhase::Recovery,AreaId::SouthbridgeStreet,"Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Take the west gate.","guidance: recovery errand from the Market"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::SouthbridgeStreet; checkGoal(*h,Session::ObjectivePhase::Recovery,AreaId::SouthbridgeStreet,"Next: Miss Ramen is the lunch car diner on the west side. Press Confirm five times to finish examining the outside, then five more times inside to finish the tour. Do not leave Southbridge Street until the tour is done. After the tour, the ordering menu sells bowls to carry back.","guidance: recovery errand at Southbridge Street"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->missInterior.sequenceComplete=true; checkGoal(*h,Session::ObjectivePhase::Recovery,AreaId::Market,"Next: Strengthen your bowl and equipment. At the ramen counter, choose \"Challenge the Golden Chicken again\" when ready.","guidance: recovery done, retry from the Market"); }
