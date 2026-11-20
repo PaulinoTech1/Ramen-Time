@@ -2054,9 +2054,39 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
  // reward ownership, not just the log. NEEDS ANDROID BUILD + DEVICE
  // CHECK (native.cpp is not host-compiled): IMPLEMENTED_UNVERIFIED
  // until a PC/Android build compiles this call site.
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; const ramen::QuestJournalContext ctx{in,&session.bossProgress,&session.progress,&session.loadouts}; text=ramen::questJournalText(ctx); }
+ // Batch C (R2): the validated active-quest pick rides the context so
+ // the picked entry carries the " [ACTIVE]" marker; with no pick the
+ // context default (-1) keeps the text byte-identical.
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; ramen::QuestJournalContext ctx{in,&session.bossProgress,&session.progress,&session.loadouts}; ctx.activeQuest=session.validatedActiveQuest(); text=ramen::questJournalText(ctx); }
  return env->NewStringUTF(text.c_str());
 }
+// Batch C (R2): the S2 journal target list (see
+// gameplay/pause_menu.h questJournalTargetsText): one
+// "index,lifecycle,area,visited" line per visible journal entry, in
+// journal order. Additive JNI, following the questJournalText
+// pattern; the 156/139 frame contract is untouched. NEEDS ANDROID
+// BUILD + DEVICE CHECK (native.cpp is not host-compiled):
+// IMPLEMENTED_UNVERIFIED until a PC/Android build compiles this call
+// site.
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_questJournalTargets(JNIEnv* env,jobject) {
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; const ramen::QuestJournalContext ctx{in,&session.bossProgress,&session.progress,&session.loadouts}; text=ramen::questJournalTargetsText(ctx); }
+ return env->NewStringUTF(text.c_str());
+}
+// Batch C (R2): set/clear/toggle the player-picked active quest
+// (transient Session state, never saved). setActiveQuest returns false
+// for an out-of-range, undiscovered, or completed quest.
+// G-1 Ruling 1 (Boss, 2026-11-18): toggleActiveQuest is the
+// Confirm-toggle: Confirm on the already-picked entry clears the
+// pick. It is a separate JNI on Session::toggleActiveQuest, never a
+// branch inside setActiveQuest, so the Map bridge (which calls
+// setActiveQuest) can never clear the pick it just set. Additive
+// JNIs; the 156/139 frame contract is untouched. NEEDS ANDROID BUILD
+// + DEVICE CHECK (native.cpp is not host-compiled):
+// IMPLEMENTED_UNVERIFIED until a PC/Android build compiles these call
+// sites.
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_setActiveQuest(JNIEnv*,jobject,jint quest) { std::lock_guard<std::mutex> lock(arenaMutex); return session.setActiveQuest(static_cast<int>(quest)); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_clearActiveQuest(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.clearActiveQuest(); }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_toggleActiveQuest(JNIEnv*,jobject,jint quest) { std::lock_guard<std::mutex> lock(arenaMutex); return session.toggleActiveQuest(static_cast<int>(quest)); }
 // World map (M12-M14): toggle (single owner), open state, text, destination.
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_knownPauseFeatures(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return static_cast<jint>(session.knownPauseFeatures()); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_mapToggle(JNIEnv*,jobject,jint player) { std::lock_guard<std::mutex> lock(arenaMutex); if(!session.map.open && (!(session.knownPauseFeatures()&(1u<<4)) || session.mapBlocked())) return false; return ramen::toggleMap(session.map,static_cast<int>(player)); }
@@ -2065,9 +2095,12 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 // M4 Change 2: quest markers ride the map text. The marker lines are
 // derived from the quest records through the target resolver (see
 // gameplay/quest_markers.h); mapText places them under their areas.
+// Batch C (R2): the validated pick rides the marker call so the
+// picked quest marker carries the " [ACTIVE]" suffix; with no pick
+// the call is byte-identical.
 // NEEDS ANDROID BUILD + DEVICE CHECK (native.cpp is not host-compiled):
 // IMPLEMENTED_UNVERIFIED until a PC/Android build compiles this call site.
-extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; const auto markers=ramen::questMapMarkers(in,&session.bossProgress); text=ramen::mapText(session.world,session.bossProgress,session.mapDestinationEffective(),&session.historicalMap,&markers); } return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_mapText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const ramen::QuestDerivationInputs in{session.quests,session.story,session.hospital,session.fortune,session.winter,session.world}; const auto markers=ramen::questMapMarkers(in,&session.bossProgress,session.validatedActiveQuest()); text=ramen::mapText(session.world,session.bossProgress,session.mapDestinationEffective(),&session.historicalMap,&markers); } return env->NewStringUTF(text.c_str()); }
 // Day 3 G3: the objective area for Java's map cursor, so D-pad cycling
 // starts from the plotted objective instead of from nothing. -1 when
 // there is no objective (fresh game, campaign complete). The C++
@@ -2076,6 +2109,15 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 // so the manual-pick visited-only gate in mapDestination is untouched.
 // NEEDS ANDROID BUILD + DEVICE CHECK (native.cpp is not host-compiled).
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_objectiveArea(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const auto a=session.objectiveArea(); return a==ramen::AreaId::Count?-1:static_cast<jint>(a); }
+// Batch C (R2): the effective map area for Java's D-pad destination
+// cursor after the journal-to-map bridge, following the objectiveArea
+// pattern: the native mapDestinationEffective() ordinal, or -1 for
+// Count. Java must not re-derive it: the native computation is the
+// single source of truth for the plotted marker. Additive JNI; the
+// 156/139 frame contract is untouched. NEEDS ANDROID BUILD + DEVICE
+// CHECK (native.cpp is not host-compiled): IMPLEMENTED_UNVERIFIED
+// until a PC/Android build compiles this call site.
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_effectiveMapArea(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const auto a=session.mapDestinationEffective(); return a==ramen::AreaId::Count?-1:static_cast<jint>(a); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_mapDestination(JNIEnv*,jobject,jint area) { std::lock_guard<std::mutex> lock(arenaMutex); if(ramen::mapDestinationIndexValid(area) && (area==10 || (session.world.visited&(1u<<static_cast<unsigned>(area))))) session.map.destination=static_cast<ramen::AreaId>(area); // 0..9 are the areas, 10 is Count (clear); out-of-range is ignored
 }
 // Regional presentation (D3): whether a regional fight is active and

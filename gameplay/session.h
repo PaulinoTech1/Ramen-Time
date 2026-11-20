@@ -18,6 +18,7 @@
 #include "quest_views.h"
 #include "quest_targets.h"
 #include "quest_markers.h"
+#include "quest_active.h"
 #include "loadouts.h"
 #include "mastery.h"
 #include "save_separation.h"
@@ -562,6 +563,50 @@ struct Session {
   const auto dir=firstGateDirection(target);
   return dir.empty()?"":(dir+".");
  }
+ // Batch C (R2): the single active objective. The pick is a layer on
+ // top of the pure campaign derivation (D3 option b): with no pick,
+ // explorationGoal and mapDestinationEffective return the campaign
+ // derivation byte-identically. The pick fields are transient, never
+ // saved, and live next to MapState below.
+ QuestDerivationInputs derivationInputs() const { return QuestDerivationInputs{quests,story,hospital,fortune,winter,world}; }
+ // The validated pick (quest_active.h rules 1-3), or -1. No phase
+ // check: a pick set during Recovery stays valid but dormant.
+ int validatedActiveQuest() const { return validateActivePick(ActiveQuestPick{activeQuestPick,activeQuestDefeatsSeen},progress.defeats,derivationInputs()); }
+ // Whether the pick drives guidance right now: validated, and the
+ // phase is not Recovery (Recovery overrides the pick; the pick goes
+ // dormant and reactivates when the phase leaves Recovery).
+ bool activeQuestGuidanceActive() const { return objectiveState().phase!=ObjectivePhase::Recovery && validatedActiveQuest()>=0; }
+ // Set the pick from the journal cursor (any present player, last
+ // pick wins, party-wide: no player argument, no chooser stored, so
+ // disconnect can never clear it). Rejects out-of-range quests and
+ // quests that are undiscovered or completed; accepts during
+ // Recovery (dormant). The defeats count at set time is the defeat
+ // generation: any later defeat invalidates the pick on read.
+ bool setActiveQuest(int quest) {
+  if(quest<0 || quest>=kQuestCount) return false;
+  const QuestStageView view=questStageView(quest,derivationInputs());
+  if(view.lifecycle!=1 && view.lifecycle!=2) return false;
+  activeQuestPick=quest; activeQuestDefeatsSeen=progress.defeats; return true;
+ }
+ // Clear the pick (Continue/restore path, via the clearActiveQuest
+ // JNI). The defeats count is left stale: validation requires a
+ // valid pick first, so staleness is harmless.
+ void clearActiveQuest() { activeQuestPick=-1; }
+ // G-1 Ruling 1 (Boss, 2026-11-18): the Confirm-toggle clear
+ // affordance. Confirm on the already-picked journal entry clears
+ // the pick. The toggle lives HERE, in its own method, never inside
+ // setActiveQuest: the Map bridge calls setActiveQuest and must never
+ // clear the pick it just set. The toggle compares against the
+ // VALIDATED pick, so it agrees with the journal [ACTIVE] marker: a
+ // dormant Recovery pick still toggles (it validates), while a
+ // defeat-stale pick does not (it shows no marker, so Confirm
+ // re-picks it fresh). Returns true when the pick changed (cleared
+ // or newly set), false when the quest was rejected (the same
+ // rejections as setActiveQuest).
+ bool toggleActiveQuest(int quest) {
+  if(quest>=0 && validatedActiveQuest()==quest) { clearActiveQuest(); return true; }
+  return setActiveQuest(quest);
+ }
  // Batch E (R3): the pre-victory guidance line. The None phase yields
  // one short line naming the current opening step, derived from the
  // opening stage in the durable RTOPEN record alone, so the guide
@@ -585,6 +630,23 @@ struct Session {
  }
  std::string explorationGoal() const {
   const auto o=objectiveState();
+  // Batch C (R2): the picked quest replaces the campaign line until
+  // cleared, except in Recovery, where the errand line wins and the
+  // pick is dormant. The campaign body below is otherwise untouched,
+  // and objectiveState/objectiveArea stay pure campaign.
+  if(o.phase!=ObjectivePhase::Recovery) {
+   const int pick=validatedActiveQuest();
+   if(pick>=0) {
+    const auto resolution=resolveActiveQuest(pick,derivationInputs(),&bossProgress,true);
+    if(resolution.view.record!=nullptr) {
+     // No direction clause without an area: directionClause with a
+     // Count area would emit an exit clause from the Technocopia
+     // interiors for no destination.
+     const std::string clause=resolution.resolved.area==AreaId::Count?"":directionClause(resolution.resolved.area);
+     return activeQuestLine(*resolution.view.record,resolution.view,resolution.resolved,clause);
+    }
+   }
+  }
   if(o.phase==ObjectivePhase::None) return openingGuidanceLine();
   if(o.phase==ObjectivePhase::Recovery) {
    // Geno's errand (Boss 2026-11-15): fetch bowls from Miss Ramen, the
@@ -840,8 +902,20 @@ struct Session {
  // second. Transient, never saved: MapState.destination is the only
  // stored destination and Java clears it on map close, so the default
  // recomputes from live campaign state every time the map opens.
+ // Batch C (R2): a validated pick supplies the default instead of
+ // the campaign area (except in Recovery, where the campaign area
+ // wins and the pick is dormant); an unvisited target area lands the
+ // map on the current area, and a target without an area falls back
+ // to the campaign area. Manual precedence is unchanged: a manual
+ // destination never affects the guidance line.
  AreaId mapDestinationEffective() const {
-  return map.destination!=AreaId::Count?map.destination:objectiveArea();
+  if(map.destination!=AreaId::Count) return map.destination;
+  const auto o=objectiveState();
+  if(o.phase==ObjectivePhase::Recovery) return o.area;
+  const int pick=validatedActiveQuest();
+  if(pick<0) return o.area;
+  const auto resolution=resolveActiveQuest(pick,derivationInputs(),&bossProgress,false);
+  return activeEffectiveMapDestination(map.destination,true,resolution.resolved.area,resolution.areaVisited,world.area,o.area);
  }
  // Early-game ground arrow. One derivation for visibility and the
  // waypoint: host tests and the renderer share this. No save record.
@@ -1596,8 +1670,12 @@ struct Session {
   // line, directly after the campaign objective, naming the first
   // due story quest and its current stage objective. It rides the
   // guide head only while exploring, like the objective line.
+  // Batch C (R2): single-active: while the picked quest drives the
+  // guide head, the story line stays out (one quest line, not two).
+  // During Recovery the pick is dormant, so the story line behaves
+  // exactly as today and the Recovery guide is byte-identical.
   const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
-  const auto storyLine=storyQuestGuidanceLine(questIn,&bossProgress,world.area);
+  const auto storyLine=activeQuestGuidanceActive()?std::string{}:storyQuestGuidanceLine(questIn,&bossProgress,world.area);
   if(!storyLine.empty()) { if(!head.empty()) head+="\n"; head+=storyLine; }
   // Batch E (R3): the victory handoff rides after the story line, so
   // the story line's "directly after the campaign objective" placement
@@ -1706,6 +1784,14 @@ struct Session {
  // The world map (M12-M14): transient, never saved. One player opens
  // it and owns it; only the owner's Map press (or Dodge) closes it.
  MapState map{};
+ // Batch C (R2): the player-picked active quest. Transient, never
+ // saved: no save writer reads these fields (verified by grep; see
+ // tests/r2_bridge_tests.cpp B-12), and replayStateHash cannot see
+ // them, exactly like MapState. activeQuestPick is a quest index
+ // 0..23, or -1 for no pick; activeQuestDefeatsSeen is
+ // progress.defeats at set time (the defeat generation).
+ int activeQuestPick{-1};
+ int activeQuestDefeatsSeen{0};
  // Day 3 G9/G10: session-local first-time hint state. Transient, never
  // saved: the scooter hint shows until a player first mounts this
  // session, the map hint until the map is first opened this session.

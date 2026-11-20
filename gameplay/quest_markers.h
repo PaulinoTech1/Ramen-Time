@@ -112,8 +112,13 @@ inline std::string questMarkerText(const QuestRecord& rec,const QuestStageView& 
 }
 // All quest markers for the map, in registry order. Each active
 // quest contributes at most one marker, positioned by its resolved
-// target area.
-inline std::vector<MapQuestMarker> questMapMarkers(const QuestDerivationInputs& in,const BossProgress* bosses) {
+// target area. Batch C (R2): when activeQuest names a marker quest,
+// that marker line gains a " [ACTIVE]" suffix (text emphasis, no new
+// shape, no color); the default -1 keeps no-pick output
+// byte-identical. The caller passes the validated pick; a pick that
+// names a quest with no marker (discovered, gated, unvisited, or
+// no-area) changes nothing.
+inline std::vector<MapQuestMarker> questMapMarkers(const QuestDerivationInputs& in,const BossProgress* bosses,int activeQuest=-1) {
  std::vector<MapQuestMarker> markers;
  for(int q=0;q<kQuestCount;q++) {
   const QuestStageView view=questStageView(q,in);
@@ -123,7 +128,7 @@ inline std::vector<MapQuestMarker> questMapMarkers(const QuestDerivationInputs& 
   if(!questMarkerEligible(view,resolved,targetAreaVisited(ctx,resolved.area))) continue;
   const std::string text=questMarkerText(*view.record,view,resolved);
   if(text.empty()) continue;
-  markers.push_back(MapQuestMarker{resolved.area,text});
+  markers.push_back(MapQuestMarker{resolved.area,q==activeQuest?text+" [ACTIVE]":text});
  }
  return markers;
 }

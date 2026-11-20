@@ -96,6 +96,13 @@ struct QuestJournalContext {
  const CampaignProgress* progress=nullptr;
  const std::array<PlayerLoadout,12>* loadouts=nullptr;
  bool gateUnreachedBeats=true;
+ // Batch C (R2): the validated active-quest pick, or -1 for no pick.
+ // The caller passes the validated pick (Session::validatedActiveQuest
+ // in production); the QuestLog-only overload leaves -1, so it reports
+ // no pick. The entry function shows the marker only for a
+ // Discovered/Active entry naming this quest, so a stale or completed
+ // value can never mark a completed entry.
+ int activeQuest{-1};
 };
 // The target a journal entry points at and the trigger area a legacy
 // Npc key resolves in are questViewTarget and questTriggerArea in
@@ -391,6 +398,10 @@ inline std::string questJournalEntryText(const QuestRecord& rec,const QuestStage
  if(view.lifecycle==3) out+=" (complete)";
  else if(view.lifecycle==2) out+=" (active)";
  else if(view.lifecycle==1) out+=" (discovered)";
+ // Batch C (R2): the active quest marker, text only. Shown only for
+ // a Discovered/Active entry naming the validated pick; with no pick
+ // (-1) the title line is byte-identical to today.
+ if((view.lifecycle==1 || view.lifecycle==2) && ctx.activeQuest==view.quest) out+=" [ACTIVE]";
  out+="\n";
  if(view.lifecycle==3) {
   const int ending=view.quest>=0 && view.quest<kQuestCount?static_cast<int>(ctx.derivation.log.endings[static_cast<std::size_t>(view.quest)]):0;
@@ -435,6 +446,40 @@ inline std::string questJournalText(const QuestJournalContext& ctx) {
  if(done>0) out+="--- Completed ---\n"+completed;
  if(known==0) out+="No quests discovered yet.\n";
  else out+=std::string("Complete: ") + std::to_string(done) + "/" + std::to_string(known) + " known, of " + std::to_string(kQuestCount) + " quests.\n";
+ return out;
+}
+// Batch C (R2): the S2 journal target list, the data path behind the
+// journal cursor. One line per VISIBLE journal entry, in EXACTLY
+// journal order (active/discovered in registry order, then completed
+// in registry order, the same two passes questJournalText builds),
+// so the cursor index and the journal title lines can never disagree.
+// Format per line: "index,lifecycle,area,visited", where lifecycle is
+// 1/2/3 (undiscovered entries never appear), area is the resolved
+// target area ordinal 0..9 or -1 when the resolved target has no
+// area, and visited is 1 when that area is visited, else 0 (0 for
+// area -1). Resolution uses the standard (non-directed) context,
+// matching the journal where line. A gated target still reports its
+// area ordinal: the number feeds destination computation only and is
+// never displayed as a name. Empty journal: empty string. Trailing
+// newline after the last line is part of the format; Java parsing
+// tolerates it. The JNI wrapper (questJournalTargets) is a thin
+// lock-and-call over this function, like questJournalText.
+inline std::string questJournalTargetsText(const QuestJournalContext& ctx) {
+ std::string out;
+ auto emit=[&](bool completedPass) {
+  for(int q=0;q<kQuestCount;q++) {
+   const QuestStageView view=questStageView(q,ctx.derivation);
+   if(view.record==nullptr || view.lifecycle==0) continue;
+   if((view.lifecycle==3)!=completedPass) continue;
+   const QuestTargetContext targetCtx{&ctx.derivation.world,ctx.bosses,questTriggerArea(*view.record)};
+   const ResolvedTarget resolved=resolveQuestTarget(questViewTarget(*view.record,view),targetCtx);
+   const int area=resolved.resolved && resolved.area!=AreaId::Count?static_cast<int>(resolved.area):-1;
+   const int visited=area>=0 && targetAreaVisited(targetCtx,resolved.area)?1:0;
+   out+=std::to_string(q)+","+std::to_string(view.lifecycle)+","+std::to_string(area)+","+std::to_string(visited)+"\n";
+  }
+ };
+ emit(false);
+ emit(true);
  return out;
 }
 // The QuestLog-only overload: default drivers, every area treated as

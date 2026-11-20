@@ -128,6 +128,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private final MenuNavigation menuNavigation=new MenuNavigation();
  private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper()); // delayed masked-impact replay (Batch B/A6)
  private int mapDest=-1; // the map destination (an AreaId ordinal, or -1 for none)
+ private List<JournalBridgePolicy.Target> journalTargets=null; // Batch C (R2): S2 cursor list, parsed from questJournalTargets() on journal-panel entry; the sim is frozen while paused, so the list is stable while paused.
+ private int journalCursor=-1; // Batch C (R2): index into journalTargets, -1 when the list is empty.
+ private boolean journalTargetsLoaded=false; // Batch C (R2): the cursor list is loaded for the current journal-panel visit.
  private boolean ready;
  private volatile boolean resetRequested=true;
  private volatile byte[] restoredFight,restoredOpening;
@@ -381,6 +384,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native int knownPauseFeatures();
  private native String characterText();
  private native String questJournalText();
+ private native String questJournalTargets(); // Batch C (R2): S2 query, one "index,lifecycle,area,visited" line per visible journal entry; additive JNI, the 156/139 frame contract is untouched.
+ private native boolean setActiveQuest(int quest); // Batch C (R2): pick the active quest; additive JNI, the 156/139 frame contract is untouched.
+ private native boolean toggleActiveQuest(int quest); // G-1 Ruling 1 (Boss, 2026-11-18): Confirm-toggle; Confirm on the already-picked entry clears the pick. Separate JNI, never inside setActiveQuest, so the Map bridge cannot clear the pick it just set. Additive JNI, the 156/139 frame contract is untouched.
+ private native void clearActiveQuest(); // Batch C (R2): clear the pick on Continue/restore; additive JNI, the 156/139 frame contract is untouched.
  private native boolean mapToggle(int player);
  private native int mapOwner();
  private native boolean mapOpen();
@@ -388,6 +395,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void mapDestination(int area);
  // Day 3 G3: the objective area for the map cursor (-1 when there is no objective). NEEDS ANDROID BUILD + DEVICE CHECK.
  private native int objectiveArea();
+ private native int effectiveMapArea(); // Batch C (R2): the native effective map area for the bridge D-pad cursor; additive JNI, the 156/139 frame contract is untouched.
  private native void setReducedMotion(boolean reduced);
  private native boolean regionalActive();
  private native String regionalBossName();
@@ -741,6 +749,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
    text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu)+"\n\nD-pad: choose. "+"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to select\n"+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
+   if(pausePanel==2) text+="\nD-pad: choose quest | "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": set/clear active | "+buttonLabel(controllers.keyCodeFor(-1,"Map"))+": open map";
    // Single-surface rule (text-bombardment milestone): save notices live on the pause menu only, never appended to a gameplay surface.
    if(restoreNotices!=null) text=text+"\nSave notices:\n"+restoreNotices;
    // Dialogue-only speech (Boss play-test 2026-11-16): the pause menu is never spoken; speakPauseMenu stays for a future opt-in.
@@ -859,10 +868,29 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(framePump) Choreographer.getInstance().postFrameCallback(renderTick);
   surface.requestRender();
  }
- private void togglePause() { paused=!paused; restartArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
+ private void togglePause() { paused=!paused; if(!paused) { journalTargets=null; journalCursor=-1; journalTargetsLoaded=false; } restartArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
  private int visiblePauseFeatures() { if(bossSuite) return PauseMenu.suiteMask(fightActiveCached); return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); } // Batch S1: the suite mask is computed in Java from the cached fight flag (fork default F1); Settings and the QA Lab row stay hidden in suite mode.
  private boolean restartable() { return !(bossSuite && !fightActiveCached) && PauseMenu.restartable(inOpening,inCounter,inSoy,inBuilder,inChallenge,inCooking,inWorld,inFortune); } // Batch S0, A7: Restart fight is offered while any fight is paused, opening or regional; the predicate lives in PauseMenu so the Java checks pin it. Batch S1: never offered on the suite select/results screens (no fight is live there).
  private void refreshPauseHud() { hudDirty=true; if(surface!=null) surface.requestRender(); }
+ // Batch C (R2): the S2 journal cursor list, loaded once per journal-panel visit (the sim is frozen while paused, so the list is stable while paused) and re-queried on every panel entry. The cursor resets to the first entry on entry and on unpause (see togglePause).
+ private void ensureJournalTargets() {
+  if(journalTargetsLoaded) { journalCursor=JournalBridgePolicy.clampCursor(journalCursor,journalTargets==null?0:journalTargets.size()); return; }
+  journalTargets=JournalBridgePolicy.parseTargets(questJournalTargets());
+  journalCursor=JournalBridgePolicy.resetCursor(journalTargets.size());
+  journalTargetsLoaded=true;
+ }
+ // Batch C (R2): the journal-to-map bridge. The caller chain guarantees paused, journal panel, fresh ACTION_DOWN, and a bound Map key; this method enforces the assigned-slot and cursor-pickability gates, sets the pick, opens the map with the pressing player as owner (skipping the toggle when the map is already open), clears any manual destination a force-close preserved so the effective default recomputes from the live pick, unpauses, and seeds the D-pad cursor from the native effective area. A failed pick or a refused mapToggle aborts without unpausing; a pick set before a refused toggle stays set (the guidance line now shows the quest). No manual destination is ever set here, so the plotted area can never go stale when the pick invalidates.
+ private void runJournalBridge(int p) {
+  if(p<0) return;
+  ensureJournalTargets();
+  if(!JournalBridgePolicy.cursorPickable(journalTargets,journalCursor)) return;
+  if(!setActiveQuest(JournalBridgePolicy.cursorQuest(journalTargets,journalCursor))) return;
+  if(!mapOpen() && !mapToggle(p)) return;
+  mapDestination(10);
+  togglePause();
+  mapDest=effectiveMapArea();
+  refreshPauseHud();
+ }
  // Voice milestone (C4) Batch 3: the pause menu speaks through the same single voice as the native surfaces. showHud is the choke point: every pause state change funnels through it, and the speakable is derived from the composed menu text, so speech and display cannot drift. The last-spoken dedup mirrors the native VoiceQueue (identical text is a no-op); the mute and the voice toggle gate here exactly as in the native poll.
  private void speakPauseMenu(String menu) {
   if(voice==null) return;
@@ -879,16 +907,18 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else if(pausePanel==3) settingsSelection=(settingsSelection+direction+7)%7;
   else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=(controllersSelection+direction+rows)%rows; }
   else if(pausePanel==5) qaLabSelection=(qaLabSelection+direction+4)%4;
+  else if(pausePanel==2) { ensureJournalTargets(); journalCursor=JournalBridgePolicy.moveCursor(journalCursor,direction,journalTargets==null?0:journalTargets.size()); }
   else hudScroll.smoothScrollBy(0,Math.round(direction*64*getResources().getDisplayMetrics().density));
   refreshPauseHud();
  }
  private String pauseMenuText() { // the pause menu: entries with > on the selection, plus the open panel
   int known=visiblePauseFeatures(); pauseSelection=PauseMenu.normalize(pauseSelection,known);
   if(pausePanel==2 && !PauseMenu.visible(known,3)) pausePanel=0;
+  if(pausePanel!=2) journalTargetsLoaded=false;
   StringBuilder m=new StringBuilder("PAUSE MENU (D-pad: move | Press X: select | Circle: back)\n");
   if(pausePanel==0) for(int i=0;i<PauseMenu.ENTRIES.length;i++) { if(PauseMenu.visible(known,i)) m.append(i==pauseSelection?"> ":"  ").append(i==PauseMenu.RESTART && restartArmed?"Restart fight? Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" again":PauseMenu.ENTRIES[i]).append('\n'); }
   else if(pausePanel==1) m.append(characterText());
-  else if(pausePanel==2) m.append(questJournalText());
+  else if(pausePanel==2) { ensureJournalTargets(); m.append(JournalBridgePolicy.markJournalCursor(questJournalText(),journalCursor)); }
   else if(pausePanel==3) m.append(settingsText());
   else if(pausePanel==4) m.append(controllerPanelText());
   else if(pausePanel==5) m.append(qaLabText());
@@ -1209,8 +1239,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
      else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5) toggleTelemetry(); else if(settingsSelection==6) { pausePanel=5; qaLabSelection=0; hudDirty=true; } }
      else if(pausePanel==4) activateControllerPanel();
      else if(pausePanel==5) activateQaLabRow();
+     else if(pausePanel==2) { ensureJournalTargets(); if(JournalBridgePolicy.cursorPickable(journalTargets,journalCursor)) toggleActiveQuest(JournalBridgePolicy.cursorQuest(journalTargets,journalCursor)); } // G-1 Ruling 1 (Boss, 2026-11-18): Confirm toggles the active quest (sets, or clears when the cursor entry is already picked) and stays in the journal; Dodge remains the exit path. The Map bridge still calls setActiveQuest, never the toggle.
      else { pausePanel=0; controllers.reclaim=-1; }
     } else if(controllers.isBackKey(e.getDeviceId(),key)) { int target=PauseMenu.back(pausePanel,qaLabRunner.isRunning()); if(target==5) qaLabRunner.cancel(); else if(target==PauseMenu.BACK_RESUME) togglePause(); else { pausePanel=target; controllers.reclaim=-1; } } // F3: Back never strands on a remapped profile (isBackKey falls back to the physical Circle button); every panel backs out, the menu list resumes, and the Lab backs out to Settings. D7: leaving a panel disarms the pause-menu reclaim; Dodge during a Lab check cancels the check
+    else if(pausePanel==2 && controllers.keyCodeFor(e.getDeviceId(),"Map")!=0 && key==controllers.keyCodeFor(e.getDeviceId(),"Map")) runJournalBridge(p); // Batch C (R2): the journal-to-map bridge; Map in other paused panels keeps its current behavior (consumed, no effect).
     refreshPauseHud();
    }
    return true; // Menu input never reaches combat while paused, even before joining.
@@ -1381,6 +1413,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   setVideoArmed(videoArmedComputed && !bossSuite); // Video cutscene: re-apply arming after context recreation (GL thread, direct call like the flags above). Batch S1: suite fights never arm videos.
   uploadLogo(); // Kuru Kuru logo: re-upload after context recreation; initialize() reset the GL texture and the cached bytes make this cheap.
   if(resetRequested) {
+   boolean restoreHadRecords=JournalBridgePolicy.anyRecordPresent(restoredFight!=null,restoredOpening!=null,restoredMeal!=null,restoredStory!=null,restoredCat!=null,restoredWeather!=null,restoredCooking!=null,restoredCustomer!=null,restoredWorld!=null,restoredWinter!=null,restoredFortune!=null,restoredChats!=null,restoredQuests!=null,restoredHospital!=null,restoredProgress!=null,restoredLevels!=null,restoredLoadouts!=null,restoredMastery!=null,restoredProfiles!=null,restoredCampaign!=null,restoredCreditLog!=null,restoredClock!=null,restoredStuggle!=null,restoredTurtle!=null,restoredMissRamen!=null,restoredMissInterior!=null,restoredTotalityWall!=null,restoredWorcesterCommon!=null,restoredUnionStation!=null,restoredMechanicsHall!=null,restoredHistoricalEasterEggs!=null,restoredHistoricalMap!=null,restoredBlackstoneCanal!=null,restoredBancroftTower!=null,restoredGreenHillPark!=null,restoredAntiquarianSociety!=null,restoredBettysExterior!=null,restoredBettysInterior!=null,restoredConvergence!=null,restoredSouthbridgeNpcs!=null,restoredHistoricalNpcs!=null,restoredBrothWalkers!=null,restoredNpcs!=null,restoredNpcMemory!=null,restoredTechnocopia!=null,restoredBoss!=null,restoredDomain!=null); // Batch C (R2): captured before the restore block consumes the fields; see the clear at the end of this block.
    prepareFortuneRestore(); // data restoration only, rearmed unconditionally below before rendering
    profiling=false; profileCallbacks=0; configureProfile(false,true);
    upscaleMode=0; setUpscaleMode(0); runOnUiThread(()->{ if(upscaleButton!=null) upscaleButton.setText("UPSCALE OFF"); }); // Upscaler milestone 1: a restored session starts in Off mode.
@@ -1515,6 +1548,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    beginFortuneRestore(); // ALWAYS arm the main-story gate, including missing/corrupt/older records.
    if(restoredFortune!=null && !restoreFortune(restoredFortune)) noteRejected("Fortune record rejected; mandatory reading remains pending");
    restoredFortune=null;
+   if(restoreHadRecords) clearActiveQuest(); // Batch C (R2): Continue clears the player-picked active quest (the Session is not reconstructed on restore, so the transient pick would otherwise survive into the loaded campaign). Fresh campaigns and boss-suite entry reconstruct via newCampaign and present no records, so the gate keeps this clear restore-only.
    restoredFight=null; restoredOpening=null; restoredMeal=null; restoredStory=null; restoredCat=null; restoredWeather=null; restoredCooking=null; restoredCustomer=null; restoredWorld=null; restoredWinter=null; resetRequested=false;
   }
   if(bossSuite) enterBossSuite(); // Boss Suite stub (S0): arm the native stub flag after the restore block, on every surface creation; entering never resets the session, so lobby bindings applied above survive.

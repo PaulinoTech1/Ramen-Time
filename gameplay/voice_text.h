@@ -152,7 +152,12 @@ inline std::string voiceGuideText(const Session& s,unsigned presence) {
  };
  add(s.explorationGoal());
  const QuestDerivationInputs questIn{s.quests,s.story,s.hospital,s.fortune,s.winter,s.world};
- add(storyQuestGuidanceLine(questIn,&s.bossProgress,s.world.area));
+ // Batch C (R2): single-active, mirroring the visual guide head: while
+ // the picked quest drives the guide line, the story line stays out of
+ // voice too, so voice and screen keep agreeing on whether the line is
+ // present. During Recovery the pick is dormant and voice behaves
+ // exactly as today.
+ if(!s.activeQuestGuidanceActive()) add(storyQuestGuidanceLine(questIn,&s.bossProgress,s.world.area));
  add(s.bossPromptLines(presence));
  add(s.selectionPromptLines(presence));
  add(s.npcPromptLines(presence));
