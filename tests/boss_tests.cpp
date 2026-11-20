@@ -27,7 +27,7 @@ int main() {
  std::array<ramen::CombatantView,12> views{}; views[0]={0,2,true}; unsigned attacks=0;
  ramen::GoldenChicken seeded,repeat;
  for(int t=0;t<15000;t++) { seeded.step(views); repeat.step(views); check(seeded.x==repeat.x && seeded.z==repeat.z && seeded.state==repeat.state && seeded.attack==repeat.attack); if(seeded.state==ramen::BossState::Telegraph) attacks|=1u<<static_cast<unsigned>(seeded.attack); check(seeded.x>=ramen::GoldenChicken::kMinX && seeded.x<=ramen::GoldenChicken::kMaxX && seeded.z>=-4 && seeded.z<=4.5f && seeded.height>=0 && seeded.height<=2.2f); check(seeded.markX>=ramen::GoldenChicken::kMarkMinX && seeded.markX<=ramen::GoldenChicken::kMarkMaxX && seeded.markZ>=-4 && seeded.markZ<=4.5f); }
- check(attacks==2112527); // P1 pool: Cluck/Fire/Electric/Dive + Orbit/Thunderclap/Scramble/RoyalPeck + TripleVolley (bit 21, Boss 2026-11-12; 15375 + 2097152)
+ check(attacks==14695439); // P1 pool: Cluck/Fire/Electric/Dive + Orbit/Thunderclap/Scramble/RoyalPeck + TripleVolley + ScorchedEarth (bit 22) + EchoCluck (bit 23, Boss 2026-11-19; 2112527 + 4194304 + 8388608)
  seeded.defeat(); check(!seeded.orbActive && !seeded.danger(0,0));
  // Finishing egg cancels an attack before player damage in the same tick.
  ramen::Arena finish(true); finish.setPresence(1); finish.players[0].x=0; finish.players[0].z=-2; finish.targetHealth=10;

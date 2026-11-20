@@ -155,14 +155,14 @@ int main() {
   require(active==0,"fan eggs expire with the volley lifetime");
  }
  // Selection: each new attack appears in its own phase only, and the
- // Phase 1 pool holds all nine entries without overflow.
+ // Phase 1 pool holds all eleven entries without overflow.
  {
   std::array<CombatantView,12> v{}; v[0]={0,2,true}; std::array<int,12> alive{0};
-  GoldenChicken p1; p1.phase=1; p1.closeTicks[0]=200; // RoyalPeck available: the pool is exactly full at 9
+  GoldenChicken p1; p1.phase=1; p1.closeTicks[0]=200; // RoyalPeck available: the pool is exactly full at 11
   int seenVolley=0,seenRoyal=0,seenEmber=0;
   for(int i=0;i<500;i++) { const auto c=p1.selectAttack(v,alive,1,0); if(c==BossAttack::TripleVolley) ++seenVolley; if(c==BossAttack::RoyalPeck) ++seenRoyal; if(c==BossAttack::EmberRing) ++seenEmber; }
   require(seenVolley>0,"Triple Volley is selectable in Phase 1");
-  require(seenRoyal>0,"RoyalPeck still selects with a full 9-entry pool");
+  require(seenRoyal>0,"RoyalPeck still selects with a full 11-entry pool");
   require(seenEmber==0,"Ember Ring is never selected in Phase 1");
   GoldenChicken p2; p2.phase=2; int seenRing=0,seenVolley2=0;
   for(int i=0;i<500;i++) { const auto c=p2.selectAttack(v,alive,1,0); if(c==BossAttack::EmberRing) ++seenRing; if(c==BossAttack::TripleVolley) ++seenVolley2; }

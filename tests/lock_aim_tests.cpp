@@ -132,7 +132,7 @@ int main() {
  {
   Arena a=fight(); auto in=idle(); in[0].lockToggle=true; a.step(in);
   require(a.players[0].lockedOn && a.players[0].lockTimerTicks==kLockOnDurationTicks,"locking starts the 180-tick timer");
-  for(int t=0;t<kLockOnDurationTicks-1;t++) a.step(idle());
+  for(int t=0;t<kLockOnDurationTicks-1;t++) { a.step(idle()); a.players[0].health=100; } // First-fight attacks (Boss 2026-11-19) shifted the boss sequence: Electric now lands on the idle player at t=139 and the damage interrupt breaks the lock. The timer pin needs a damage-free run; the damage interrupt is pinned in its own block below.
   require(a.players[0].lockedOn && a.players[0].lockTimerTicks==1,"the lock is still on with 1 tick left");
   a.step(idle());
   require(!a.players[0].lockedOn,"the lock auto-clears at exactly 180 ticks (ring clears the same tick)");
@@ -159,7 +159,7 @@ int main() {
  // set exactly once (no double-break, no 119 or 240).
  {
   Arena a=fight(); auto in=idle(); in[0].lockToggle=true; a.step(in);
-  for(int t=0;t<kLockOnDurationTicks-1;t++) a.step(idle());
+  for(int t=0;t<kLockOnDurationTicks-1;t++) { a.step(idle()); a.players[0].health=100; } // Same damage-free setup as the expiry block above.
   require(a.players[0].lockTimerTicks==1,"expiry-tick setup: 1 tick left");
   a.players[0].health-=5; a.step(idle());
   require(!a.players[0].lockedOn && a.players[0].lockCooldownTicks==kLockRelockCooldownTicks,"damage on the expiry tick breaks once with a full cooldown");

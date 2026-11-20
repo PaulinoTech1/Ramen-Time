@@ -97,7 +97,7 @@ int main() {
   require(rf.bossTrial()==2 && rf.bossTrialCorrect()==1,"a Judged correct trial reports 2 and 1");
  }
  // --- Attack-index coverage (D7 tripwire): the Java HUD carries one hint
- // per Golden attack, Cluck 0 through TripleVolley 21. If a new attack is
+ // per Golden attack, Cluck 0 through VenomFrenzy 27. If a new attack is
  // added here, the Java attacks[] array and the UNKNOWN ATTACK fallback
  // must be updated with it; a new attack must never silently inherit
  // another attack's guidance.
@@ -107,6 +107,12 @@ int main() {
   require(static_cast<int>(BossAttack::PinballPeck)==18,"Pinball Peck is attack 18");
   require(static_cast<int>(BossAttack::EmberRing)==20,"Ember Ring is attack 20");
   require(static_cast<int>(BossAttack::TripleVolley)==21,"Triple Volley is attack 21");
+  require(static_cast<int>(BossAttack::ScorchedEarth)==22,"Scorched Earth is attack 22");
+  require(static_cast<int>(BossAttack::EchoCluck)==23,"Echo Cluck is attack 23");
+  require(static_cast<int>(BossAttack::PhoenixDive)==24,"Phoenix Dive is attack 24");
+  require(static_cast<int>(BossAttack::AshVolley)==25,"Ash Volley is attack 25");
+  require(static_cast<int>(BossAttack::TriplePeck)==26,"Triple Peck is attack 26");
+  require(static_cast<int>(BossAttack::VenomFrenzy)==27,"Venom Frenzy is attack 27");
  }
  std::cout<<"regional-presentation: ALL GREEN ("<<checks<<" checks)\n";
  return 0;

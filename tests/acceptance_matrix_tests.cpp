@@ -108,10 +108,10 @@ std::array<Input,12> simInputs(Arena& a,float bossX,float bossZ,BossState bossSt
    const float ml=std::sqrt(mx*mx+mz*mz);
    if(ml>0.001f) { mx/=ml; mz/=ml; }
   }
-  for(int h=0;h<4;h++) if(a.boss.hazardActive[h]) {
-   const float hx=p.x-a.boss.hazardX[h],hz=p.z-a.boss.hazardZ[h],hd=hx*hx+hz*hz;
-   if(hd<=1.44f && hd>0.0001f) { const float dd=std::sqrt(hd); mx=hx/dd; mz=hz/dd; }
-  }
+  // Hazard avoidance lives in the final pass below (after
+  // dodgePropMarks), so it also covers the reviver branch above, which
+  // returns early, and so a prop-mark dodge never steers a player into
+  // a hazard. Weak slots stand still by design and are skipped there.
   in[i].x=mx; in[i].z=mz;
   in[i].aimX=dx/d; in[i].aimZ=dz/d;
   bool projectileClose=false;
@@ -136,6 +136,41 @@ std::array<Input,12> simInputs(Arena& a,float bossX,float bossZ,BossState bossSt
   }
  }
  if(combatArena) for(int i=0;i<12;i++) dodgePropMarks(a,i,in[static_cast<std::size_t>(i)]); // Living Arena: players step out of the Chicken's marked landing zones
+ // Hazard avoidance (final movement authority): step out of an active
+ // hazard circle — and route around it — instead of standing in the
+ // flame (Ember Ring flames, Scorched Earth zones, poison pools). The
+ // old in-loop version only fired inside the 1.2 damage radius and was
+ // skipped entirely by the reviver branch above, and a prop-mark dodge
+ // could steer a player back into a zone: measured dwells of 19-37
+ // ticks inside hazards. A human sees the zone and does not walk into
+ // it, and does not stand in fire to revive: steering out stalls the
+ // revive (interact stays set, but the stillness condition fails) until
+ // the zone expires (180 ticks); the downed player takes no hazard
+ // damage while down. Trigger radius
+ // 1.8 (damage radius 1.2 + 0.6 margin); steers from the nearest hazard
+ // in range. Planted exactly underfoot, back away from the boss. Runs
+ // last so it wins over the orbit, refill, telegraph-dodge, and
+ // prop-mark movement. Weak slots stand still by design and are skipped.
+ // Aim, throws, and dodges are untouched.
+ for(int i=0;i<12;i++) {
+  if((presence&(1u<<i))==0 || (weakMask&(1u<<i))!=0) continue;
+  const auto& p=a.players[static_cast<std::size_t>(i)];
+  if(p.health<=0) continue;
+  int best=-1; float bestD2=1e9f;
+  for(int h=0;h<4;h++) if(a.boss.hazardActive[h]) {
+   const float hx=p.x-a.boss.hazardX[h],hz=p.z-a.boss.hazardZ[h],hd=hx*hx+hz*hz;
+   if(hd<=3.24f && hd<bestD2) { bestD2=hd; best=h; }
+  }
+  if(best<0) continue;
+  const float hx=p.x-a.boss.hazardX[best],hz=p.z-a.boss.hazardZ[best];
+  const float dd=std::sqrt(bestD2);
+  if(dd>0.001f) { in[static_cast<std::size_t>(i)].x=hx/dd; in[static_cast<std::size_t>(i)].z=hz/dd; }
+  else {
+   const float bx=p.x-bossX,bz=p.z-bossZ,bl=std::sqrt(bx*bx+bz*bz);
+   if(bl>0.001f) { in[static_cast<std::size_t>(i)].x=bx/bl; in[static_cast<std::size_t>(i)].z=bz/bl; }
+   else { in[static_cast<std::size_t>(i)].x=1.f; in[static_cast<std::size_t>(i)].z=0.f; }
+  }
+ }
  return in;
 }
 

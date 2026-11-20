@@ -1861,10 +1861,15 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    for(int i=0;i<12;i++) if(boss.volleyTargets&(1u<<i)) guide(boss.x,boss.z,boss.mark2X[i],boss.mark2Z[i],r,g,b);
   }
   if(boss.attack==ramen::BossAttack::Peck) ring(boss.x+boss.directionX,boss.z+boss.directionZ,1.2f,.4f,1,.3f);
+  if(boss.attack==ramen::BossAttack::TriplePeck) ring(boss.x+boss.directionX,boss.z+boss.directionZ,1.2f,.4f,1,.3f); // same peck ring, three pulses
   if(boss.attack==ramen::BossAttack::Grab) ring(boss.x+boss.directionX,boss.z+boss.directionZ,1.5f,1,.9f,.9f);
   if(boss.attack==ramen::BossAttack::Charge && boss.state==ramen::BossState::Telegraph) for(int i=1;i<=24;i++) box(boss.x+boss.directionX*float(i)*.5f,.1f,boss.z+boss.directionZ*float(i)*.5f,.12f,.05f,.12f,.4f,1,.3f);
   if(boss.attack==ramen::BossAttack::Dive) {
    ring(boss.markX,boss.markZ,1.6f,1,.3f,.15f);
+   box(boss.markX,.1f,boss.markZ,.8f,.04f,.07f,1,1,1); box(boss.markX,.1f,boss.markZ,.07f,.04f,.8f,1,1,1);
+  }
+  if(boss.attack==ramen::BossAttack::PhoenixDive) { // same marked landing as Dive, black-flame ring
+   ring(boss.markX,boss.markZ,1.6f,.08f,.02f,.1f);
    box(boss.markX,.1f,boss.markZ,.8f,.04f,.07f,1,1,1); box(boss.markX,.1f,boss.markZ,.07f,.04f,.8f,1,1,1);
   }
   if(boss.attack==ramen::BossAttack::Fire) for(int i=1;i<=10;i++) {
@@ -1874,6 +1879,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   }
   if(boss.attack==ramen::BossAttack::Orbit) for(int i=0;i<4;i++) { const float a=boss.orbitAngle[i]; box(boss.x+std::cos(a)*1.2f,.3f,boss.z+std::sin(a)*1.2f,.25f,.25f,.25f,.9f,.75f,.2f); }
   if(boss.attack==ramen::BossAttack::Thunderclap) { ring(boss.x,boss.z,3.f,1,.8f,.1f); if(boss.state==ramen::BossState::Execute) ring(boss.x,boss.z,4.5f,.9f,.3f,.05f); }
+  if(boss.attack==ramen::BossAttack::EchoCluck) { ring(boss.x,boss.z,3.f,1,.8f,.1f); if(boss.state==ramen::BossState::Execute) ring(boss.x,boss.z,4.5f,.9f,.3f,.05f); } // same two-pulse rings as Thunderclap
   if(boss.attack==ramen::BossAttack::Scramble) for(int i=0;i<4;i++) { box(boss.mark2X[i],.1f,boss.mark2Z[i],.8f,.04f,.07f,1,1,1); box(boss.mark2X[i],.1f,boss.mark2Z[i],.07f,.04f,.8f,1,1,1); }
   if(boss.attack==ramen::BossAttack::RoyalPeck) ring(boss.x+boss.directionX*1.4f,boss.z+boss.directionZ*1.4f,1.8f,.9f,.75f,.2f);
   if(boss.attack==ramen::BossAttack::BlackHole) { // Phase 2 black hole: a dark well that pulls players in
@@ -1881,6 +1887,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    else if(boss.blackHoleActive) { box(boss.blackHoleX,.05f,boss.blackHoleZ,3.f,.02f,3.f,.02f,.02f,.05f); ring(boss.blackHoleX,boss.blackHoleZ,3,.12f,.05f,.2f); }
   }
   if(boss.attack==ramen::BossAttack::Feint && boss.state==ramen::BossState::Telegraph) for(int i=0;i<2;i++) box(boss.feintX[i],.4f,boss.feintZ[i],.5f,.5f,.5f,.08f,.02f,.1f);
+  if(boss.attack==ramen::BossAttack::ScorchedEarth && boss.state==ramen::BossState::Telegraph) { // markers at the two plant spots (mark +/- 1.5), clamped exactly like the plant itself; the hazards themselves draw below once planted
+   for(int h=0;h<2;h++) {
+    const float mx=std::clamp(boss.markX+(h==0?-1.5f:1.5f),ramen::GoldenChicken::kMinX,ramen::GoldenChicken::kMaxX);
+    ring(mx,boss.markZ,1.2f,.9f,.3f,.05f);
+   }
+  }
   if(boss.attack==ramen::BossAttack::EmberRing && boss.state==ramen::BossState::Telegraph) { // ring markers at the four plant spots (cardinal points, radius 2.0), clamped to the arena bounds exactly like the plant itself (Grok G-026 L-3); the hazards themselves draw below once planted
    for(int h=0;h<4;h++) {
     const float mx=std::clamp(boss.x+(h==0?2.f:h==1?-2.f:0.f),ramen::GoldenChicken::kMinX,ramen::GoldenChicken::kMaxX);
@@ -1892,7 +1904,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    const float base=std::atan2(boss.directionZ,boss.directionX);
    for(float off:{-0.4363f,0.f,0.4363f}) { const float a=base+off; guide(boss.x,boss.z,boss.x+std::cos(a)*12,boss.z+std::sin(a)*12,.5f,.85f,1.f); }
   }
+  if(boss.attack==ramen::BossAttack::AshVolley && boss.state==ramen::BossState::Telegraph) { // same fixed fan as TripleVolley, burnt-egg colors (Phase 2)
+   const float base=std::atan2(boss.directionZ,boss.directionX);
+   for(float off:{-0.4363f,0.f,0.4363f}) { const float a=base+off; guide(boss.x,boss.z,boss.x+std::cos(a)*12,boss.z+std::sin(a)*12,1.f,.45f,.08f); }
+  }
   if(boss.attack==ramen::BossAttack::FloorFrenzy && boss.state==ramen::BossState::Execute) ring(boss.frenzyX,boss.frenzyZ,1.f,1,.4f,.1f);
+  if(boss.attack==ramen::BossAttack::VenomFrenzy && boss.state==ramen::BossState::Execute) ring(boss.frenzyX,boss.frenzyZ,1.f,.1f,.7f,.2f); // same zone ring, poison green
   if(boss.attack==ramen::BossAttack::SpiralPeck && boss.state==ramen::BossState::Execute) ring(boss.spiralPX,boss.spiralPZ,1.f,.9f,.75f,.2f);
   if(boss.attack==ramen::BossAttack::PinballPeck) { if(boss.state==ramen::BossState::Telegraph) for(int i=1;i<=12;i++) box(boss.x+boss.directionX*float(i)*.5f,.1f,boss.z+boss.directionZ*float(i)*.5f,.12f,.05f,.12f,.9f,.75f,.2f); else if(boss.pinballArmed) ring(boss.x+boss.directionX,boss.z+boss.directionZ,1.2f,.9f,.75f,.2f); }
  }

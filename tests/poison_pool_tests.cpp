@@ -33,7 +33,7 @@ int main() {
   auto in=idle(); a.step(in); a.step(in);
   require(poolCount(a)==1,"pool planted");
   a.boss.phase=1;
-  for(int t=0;t<185;t++) a.step(in);
+  for(int t=0;t<185;t++) { a.players[0].health=100; a.step(in); } // keep the idle player alive: this block measures pool expiry, not survival (retune, Boss 2026-11-19: the new attack mix kills the idle player at t=125, and boss.step returns before the hazard-expiry loop with no living players, freezing the timer at 54)
   require(poolCount(a)==0,"the pool expires after 180 ticks");
  }
  // Standing in a pool adds a poison dose and deals damage.

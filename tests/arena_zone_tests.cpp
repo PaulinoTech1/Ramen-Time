@@ -290,12 +290,29 @@ void goldenDirect() {
  setAttack(BossAttack::SpiralPeck);
  { const auto z=b.visibleZones(); require(z.count==1 && z.shapes[0].x==-2.f && z.shapes[0].radius==1.f,"golden spiral peck"); }
  gridAtImpact();
+ setAttack(BossAttack::EchoCluck);
+ { const auto z=b.visibleZones(); require(z.count==1 && z.shapes[0].radius==3.f,"golden echo cluck early"); }
+ b.elapsed=35;
+ { const auto z=b.visibleZones(); require(z.count==1 && z.shapes[0].radius==4.5f,"golden echo cluck late"); }
+ gridAtImpact();
+ b.markX=1.f; b.markZ=1.f;
+ setAttack(BossAttack::PhoenixDive);
+ { const auto z=b.visibleZones(); require(z.count==1 && z.shapes[0].x==1.f && z.shapes[0].z==1.f && z.shapes[0].radius==1.6f,"golden phoenix dive"); }
+ gridAtImpact();
+ setAttack(BossAttack::TriplePeck);
+ { const auto z=b.visibleZones(); require(z.count==1 && z.shapes[0].x==0.f && z.shapes[0].z==-1.f && z.shapes[0].radius==1.2f,"golden triple peck"); }
+ gridAtImpact();
+ b.frenzyX=2.f; b.frenzyZ=2.f;
+ setAttack(BossAttack::VenomFrenzy);
+ { const auto z=b.visibleZones(); require(z.count==1 && z.shapes[0].x==2.f && z.shapes[0].radius==1.f,"golden venom frenzy"); }
+ gridAtImpact();
  setAttack(BossAttack::Fire);
  { const auto z=b.visibleZones(); require(z.count==1 && z.shapes[0].kind==ZoneKind::Cone && z.shapes[0].radius==5.f && z.shapes[0].param==.68f,"golden fire cone"); }
  gridAtImpact();
  // Attacks with no floor geometry draw nothing: projectiles are visible
- // objects, BlackHole is suction only, Feint deals no damage.
- for(BossAttack a:{BossAttack::Electric,BossAttack::BurntEgg,BossAttack::Orbit,BossAttack::TripleVolley,BossAttack::BlackHole,BossAttack::Feint,BossAttack::EmberRing}) {
+ // objects, BlackHole is suction only, Feint deals no damage. Scorched
+ // Earth hazards and Ash Volley eggs are visible objects too.
+ for(BossAttack a:{BossAttack::Electric,BossAttack::BurntEgg,BossAttack::Orbit,BossAttack::TripleVolley,BossAttack::BlackHole,BossAttack::Feint,BossAttack::EmberRing,BossAttack::ScorchedEarth,BossAttack::AshVolley}) {
   setAttack(a);
   require(b.visibleZones().count==0,"golden non-floor attack draws no zone");
  }

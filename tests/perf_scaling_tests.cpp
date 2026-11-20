@@ -160,10 +160,35 @@ int main() {
       Inputs in{};
       std::uint32_t seed = 17;
       const auto start = Clock::now();
+      std::uint64_t heldTicks = 0, hsTicks = 0, unexplained = 0;
       for (int t = 0; t < kTicks; t++) {
         drive(in, players, seed);
+        // Exact held accounting (retune, Boss 2026-11-19): the arena
+        // skips BossAi when the boss is held at its check (arena.h:341),
+        // which runs after ++ticks, so the pre-step tick is a.ticks+1.
+        // A hold can also start in the player loop (a signature prop
+        // move hits an Awning/Stockpot before the boss check: pin 90 /
+        // slow 180, read back one less after propWorldStep decrements
+        // once), expire during the step (pin/slow decremented by
+        // propWorldStep after the check), or the whole step can return
+        // early on hit-stop (arena.h:176). Post-step bossHeld() alone
+        // misreads all three boundaries by a tick (measured: 8 players,
+        // pin applied t=376, pin expired t=471); the pre-step snapshot
+        // plus these rules classify every tick exactly.
+        const bool heldPre = a.props.bossHeld(a.ticks + 1);
+        const int hsPre = a.props.hitStop;
+        const int prePin = a.props.bossPinTicks, preSlow = a.props.bossSlowTicks;
+        const std::uint64_t tickUsed = a.ticks + 1;
+        const std::uint64_t bc0 = profiler.counters[static_cast<std::size_t>(ProfileMetric::BossAi)].count;
         a.clearEvents();
         a.step(in, &profiler);
+        const bool sampled = profiler.counters[static_cast<std::size_t>(ProfileMetric::BossAi)].count > bc0;
+        if (hsPre > 0) ++hsTicks; // hit-stop freezes the whole step: neither BossAi nor Collision is sampled
+        if (sampled) continue;
+        bool explained = heldPre || hsPre > 0;
+        if (!explained && prePin == 0 && a.props.bossPinTicks == kAwningPinTicks - 1) explained = true;
+        if (!explained && preSlow == 0 && a.props.bossSlowTicks == kStockpotSlowTicks - 1 && (tickUsed & 1u) != 0) explained = true;
+        if (explained) ++heldTicks; else ++unexplained;
       }
       const auto end = Clock::now();
       const std::uint64_t d = arenaDigest(a);
@@ -176,8 +201,8 @@ int main() {
         colUs = meanUs(profiler, ProfileMetric::Collision);
         const auto& boss = profiler.counters[static_cast<std::size_t>(ProfileMetric::BossAi)];
         const auto& col = profiler.counters[static_cast<std::size_t>(ProfileMetric::Collision)];
-        require(boss.count == static_cast<std::uint64_t>(kTicks), "BossAi sampled every arena step");
-        require(col.count == static_cast<std::uint64_t>(kTicks), "Collision sampled every combat step");
+        require(boss.count + heldTicks == static_cast<std::uint64_t>(kTicks) && unexplained == 0, "BossAi sampled every arena step where the boss is not held (pinned/reaching/slowed)");
+        require(col.count + hsTicks == static_cast<std::uint64_t>(kTicks), "Collision sampled every combat step except hit-stop freezes");
         require(!boss.saturated && !col.saturated, "profiler counters not saturated");
       } else {
         digest1 = d;

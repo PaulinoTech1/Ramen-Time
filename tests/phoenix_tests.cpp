@@ -47,14 +47,14 @@ int main() {
    d.boss.phase=2; d.boss.x=0; d.boss.z=0; d.players[0].x=1; d.players[0].z=0;
    d.boss.state=BossState::Execute; d.boss.attack=BossAttack::Scream; d.boss.timer=1; d.step(di);
    check(d.players[0].health==100 && d.players[0].stunTicks==0); }
- // Seeded Phase II: deterministic, only Phoenix attacks, never flies, in bounds, all four attacks appear.
+ // Seeded Phase II: deterministic, only Phoenix attacks, never flies, in bounds, all nine attacks appear. Phoenix Dive is the one airborne attack (height 1.8 in Telegraph, falling to 0 on landing, Boss 2026-11-19).
  { GoldenChicken s,r; s.enterPhoenix(); r.enterPhoenix(); std::array<CombatantView,12> v{}; v[0]={0,2,true}; v[1]={-3,-1,true}; unsigned seen=0;
    for(int t=0;t<20000;t++) { s.step(v); r.step(v);
      check(s.x==r.x && s.z==r.z && s.state==r.state && s.attack==r.attack);
-     check(s.state!=BossState::Flight && s.height==0);
+     check(s.state!=BossState::Flight && (s.height==0 || (s.attack==BossAttack::PhoenixDive && s.height<=1.8f)));
      if(s.state==BossState::Telegraph) { check(s.attack!=BossAttack::Cluck && s.attack!=BossAttack::Electric && s.attack!=BossAttack::Dive); seen|=1u<<static_cast<unsigned>(s.attack); }
      check(s.x>=GoldenChicken::kMarkMinX && s.x<=GoldenChicken::kMarkMaxX && s.z>=-4 && s.z<=4.5f); }
-   check(seen==((1u<<1)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<14)|(1u<<19)|(1u<<20))); // + False Phoenix feint + Ember Ring (bit 20, Boss 2026-11-12)
+   check(seen==((1u<<1)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<14)|(1u<<19)|(1u<<20)|(1u<<24)|(1u<<25))); // + False Phoenix feint + Ember Ring (bit 20, Boss 2026-11-12) + Phoenix Dive (bit 24) + Ash Volley (bit 25, Boss 2026-11-19)
  }
  // Winnability sanity: three inventory cycles cover the 4-player scaled phase max (1950); refills are unlimited.
  check(4*24*10*3>=600+450*3);

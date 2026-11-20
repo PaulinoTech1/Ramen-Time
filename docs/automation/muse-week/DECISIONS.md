@@ -412,3 +412,143 @@ Considered and NOT changed: the QTE anyoneAlive gates (session.h:2289 phase-cine
 Gates on the exact final tree (VM host gate): gate round 1 (v1 rule): BUILD 0, ctest 275/277 (disconnect_fairness D1 + long_duration_soak churn-fight, both addressed above), HOST_BENCH_CHECKSUM=3542, profile_bench 0, replay in the 275. Gate round 2 (final tree, VM host gate, serial build with the build dir outside the tree): CONFIGURE 0, BUILD 0 (zero warnings/errors in the log), ctest 277/277 (100%, 0 failed, 35.16 s), replay PASS (#231), HOST_BENCH_CHECKSUM=3542 (unchanged, no re-baseline), profile_bench exit 0. Two runtime restarts interrupted the gate (17:44 UTC during round 1's build at 95/277; 19:53 UTC during round 2's build at 276/277); the tree was re-verified intact after each (same 11-path diff, sync base_commit 0312cf67) and the incremental build dir resumed, not restarted. Serial build: one TU peaks ~505 MB RSS, available RAM ~740 MB, so -j2 would OOM (matches the Nov 18 -j2 kill). JNI 156/139 + snapshot 139 unchanged (no JNI or save-format change). sizeof(Session) = 38,592, unchanged (F4 adds 0 bytes; measured by probe compile). No charges, no billing changes. Challenger re-check (independent probe C1-C10, both trees; own fresh-build gate 277/277, checksum 3542): APPROVE, no confirmed defect; the vacuous pause is the right call (defeating with nobody down would contradict the D1 pin) and is escapable without a controller (touch Pause buttons + pause-menu reclaim). Coherence re-audit: PASS, no code HOLD items; the defeat handoff after an F4 wipe is the identical path to a normal defeat; per-mission verdicts (lose-first-fight flow, regional wipe flow, New Game fresh-roster flow) all PASS. PC gates (PS5Killer + work PC for Gradle, staged zip SHA-256 7f8e4123ddab043ff8809481817b3c577df427a9fc70127ae20a83f510a3d939, manifest 12/12 matched on both PCs, trees touched to PC time after expand): MSVC full gate 277/277, 0 failed, HOST_BENCH_CHECKSUM=3542 (digests 3502 / 102994 / 3123, all 5/5 repeats identical, matching the VM gate); NDK -fsyntax-only native.cpp exit 0, zero diagnostics (F4_PROBE fired); run-wipe-disconnect.cmd exit 0, 42 checks, zero warnings; run-replay.cmd exit 0, 10/10 checkpoints, 192 checks, MSVC==g++; Java JAVA_EXIT=0 (run-controllers-compile OK with exactly the 5 pre-existing GameActivity deprecation warnings, zero new; run-java-checks all pass, 1046 checks); Gradle BUILD SUCCESSFUL x3 on the work PC (assembleDebug 2m07s 39/39, assembleDebugAndroidTest 39s, testDebugUnitTest 41s) with the existing work-PC debug keystore — PS5Killer has NO debug keystore (C:\Users\muse-build.PS5KILLER\.android\debug.keystore does not exist; Gradle there failed environmentally, KEYSTORE_MISSING, no key created), so the leg ran on the work PC per the fallback rule; APK package com.ramentime.controllers, versionCode 20, versionName 0.1.20 (build.gradle.kts defaults — no version props passed; the standing -PramenVersionCode=26 / -PramenVersionName=0.1.26 override was not applied to this gate run), 33,387,230 B, SHA-256 3bce2bff0cbc0878989c85f5f24c2e583972e5d5825273949d0d384c6faca274; RT_2 signing key never involved. Gate-report verdict PASS. Device-owed: Grok Bot / Boss Pixel repro of the exact lose-first-fight flow with a disconnected slot (defeat → Geno guidance → level up → return), plus a fresh New Game showing no stale DISCONNECTED rows in the lobby/fight; touch Pause reachable mid-fight (vacuous-case escape).
 
 Out of scope (not fixed here): first-fight new attacks (separate approved batch); G-069 12-player pacing + GPU timing; G-066/G-067 Boss Suite selection; G-065 UI defects (N-1..N-4, HUD token, DEV-138).
+
+## First-fight attacks: 6 new Golden Chicken attacks + Scorched Earth retune (2026-11-19/20; base 933437c0)
+
+Base: live head 933437c0 ("F4: wipe/defeat fires with a reserved DISCONNECTED slot + G-068 ghost slots; 277 suites, checksum 3542, replay identical"), verified via GitHub API before work and again before the push. No re-base was needed: live head had not moved.
+
+Boss approvals (all five slate decisions 2026-11-19 ~09:11 EST): (1) slate ALL 6 attacks, no trim; (2) new attacks in BOTH opening and rematch, all rematches the same; (3) damage stays inside phase tiers, Dive 48 stays the ceiling, no harder hit; (4) moves stay telegraphed, teaching follow-up names the new P1 attacks with telegraphs and counterplay (a SEPARATE batch after this landing, not part of this build); (5) accept before/after Golden sims re-baseline WITH EVIDENCE, not a silent re-pin. Boss's reason: the control updates made the boss fight too easy. Later Boss decisions on this batch: option (c), improve the scripted party to step out of hazards (2026-11-19 ~21:53 EST); option (b), retune Scorched Earth (2026-11-19 ~23:09 EST), with the stop rule that if e2e still flips after the retune it comes back to him; approve checksum 3427, the new fingerprint is correct (2026-11-20 ~09:11 EST); WAIVE the Gradle leg for THIS batch only, after hearing the consequences (2026-11-20 ~10:36 EST). One-time waiver, not a rule change; gate discipline stays; the keystore question moves to the next batch.
+
+## The 6 attacks as built
+
+| # | Attack | Phase | Weight | Telegraph | Execute | Damage | Follow-up |
+|---|--------|-------|--------|-----------|---------|--------|-----------|
+| 22 | Scorched Earth | P1 | 3 at build; retuned to 1, see Option (b) | 38 | 30 | 0 (hazard standing damage) | Fire |
+| 23 | Echo Cluck | P1 | 3 | 46 | 45 | 34 then 19 | RoyalPeck |
+| 24 | Phoenix Dive | P2 | 3 | 51 | 30 | 48 (ceiling) | Scream |
+| 25 | Ash Volley | P2 | 3 | 46 | 60 | 22 per egg | Teleport |
+| 26 | Triple Peck | P3 | 3 | 21 | 30 | 18 per hit | Grab |
+| 27 | Venom Frenzy | P3 | multi 7, else near 3 | 38 | 60 | 12 per zone + poison | SpiralPeck |
+
+Weights: flat 3 except Venom Frenzy (`count>1 ? 7 : near ? 3 : 2`, mirroring FloorFrenzy). Pool grown 9 to 11; P1 exactly full at 11 when RoyalPeck is available, P2/P3 at 9. No HP, phase-threshold, approach-speed, recovery-window, 90-tick-transition, or 12-player-scaling change. Enum 22 attacks, Cluck 0 to TripleVolley 21, plus 22-27. New attacks in both opening and rematch; all rematches the same.
+
+Corrections to the brief (coordinator-verified, applied in the build): (1) poisons(): Venom Frenzy was added to poisons(), not FloorFrenzy (the brief mislabeled the existing attack); plus a VenomFrenzy branch in the P3 poison-pool plant and a per-zone re-arm, so each of the four struck zones plants its own pool; TriplePeck got a plant branch at the peck point, like Peck. (2) checkpoint.h (REQUIRED): validState capped BossAttack at 21, so a save made mid-new-attack would have failed validation; bound widened 21 to 27, volley list gains AshVolley; same schema, same fields, RTARENA stays v7, no save-format change. (3) native.cpp telegraph rings/guides for the 6 attacks (Echo Cluck Thunderclap rings, Phoenix Dive Dive mark + black-flame ring, Triple Peck Peck ring, Venom Frenzy FloorFrenzy ring poison green, Ash Volley TripleVolley fan guides burnt colors, Scorched Earth two plant-spot rings); visibleZones() cases for the four floor-geometry attacks. (4) arena.h ground-impact event: Echo Cluck and Phoenix Dive added alongside Thunderclap / Dive / Teleport. (5) D7 tripwire: no Java attacks[] array and no UNKNOWN ATTACK fallback exist anywhere in this tree; no Java change needed; new ordinal pins 22-27 added. (6) Registry: the Golden row still lists 10 established attacks and kAttackDefs stays 81, by precedent; only the enum-density check moves (22 to 28 values, 0..27).
+
+## Before/after evidence (re-baseline, Boss decision 5)
+
+Pinned attack bitmasks (probe_attacks, same loops as the pinned suites): P1 15000-tick 2112527 to 14695439 (bits 0,1,2,3,10,11,12,13,21 plus 22,23; boss_tests.cpp:30); P2 20000-tick 1589362 to 51921010 (plus bits 24,25; phoenix_tests.cpp); P3 30000-tick 492416 to 201819008 (plus bits 26,27; poltriumph_tests.cpp). Each after-value is the before-value plus exactly the two new bits for its phase.
+
+Golden phase-1 outcomes, scripted party, before (933437c0) vs after build (weight 3) vs option (c) variant A vs retune (weight 1):
+
+| n | Before | After build (w3) | Var A (w3) | Retune (w1, landed) |
+|---|------------------|------------------|------------|---------------------|
+| 1 | won, 3056 ticks, 1 surv | won, 2448, 1 surv | won, 2448 | won, 2212, 1 surv |
+| 2 | won, 3351, 2 surv | won, 1596, 2 surv | WIPE, 1966, boss 280 | won, 1790, 2 surv |
+| 3 | won, 1661, 3 surv | WIPE, 2269, boss 170 | won, 2199, 3 surv | won, 1801, 3 surv |
+| 4 | won, 1804, 4 surv | won, 1619, 4 surv | won, 1619, 4 surv | won, 2286, 4 surv |
+| 5 | won, 1663, 4 surv | won, 2989, 2 surv | won, 2989, 2 surv | won, 1672, 5 surv |
+| 6 | won, 1886, 6 surv | won, 1914, 5 surv | won, 1913, 6 surv | won, 1649, 6 surv |
+| 7 | won, 1694, 7 surv | WIPE, 3687, boss 770 | won, 3706, 4 surv | won, 1827, 7 surv |
+| 8 | won, 1919, 7 surv | won, 1865, 6 surv | won, 1906, 8 surv | won, 1682, 8 surv |
+| 9 | won, 1541, 8 surv | won, 1681, 9 surv | won, 1783, 8 surv | won, 1703, 9 surv |
+| 10 | won, 1669, 10 surv | won, 1594, 9 surv | won, 1772, 7 surv | won, 1743, 10 surv |
+| 11 | won, 1728, 10 surv | won, 1884, 11 surv | won, 1884, 11 surv | won, 2130, 7 surv |
+| 12 | won, 2044, 8 surv | won, 1965, 11 surv | won, 1908, 9 surv | won, 1728, 12 surv |
+
+Golden-p1 outcome pin (`g1.won` at every count): ALL 12 WON at weight 1. Full-fight (golden-full) still wipes at every count, before and after (the D6-era pin holds). boss_scaling SIM lines at w1: solo-golden-p1 won 2212, party4-golden-p1 won 2286, party4-golden-full wipe 4212, party12-golden wipe 3817.
+
+End-to-end pin (`r.episodes>=1`), per count:
+
+| n | Before | After build (w3) | Var A (w3) | Retune (w1, landed) |
+|---|--------|------------------|------------|---------------------|
+| 1 | 4 eps, phase 2, 4642 ticks | 1 ep, phase 2, 3187 | 1 ep, phase 2, 2907 | 2 eps, phase 3, 5403 |
+| 4 | 4 eps, phase 2, 4258 ticks | 0 eps, P1 wipe, 1996 | 0 eps, P1 wipe, 2002 | 3 eps, phase 2, 3227 |
+| 12 | 4 eps, phase 2, 3189 ticks | 3 eps, phase 2, 4510 | 2 eps, phase 2, 4605 | 4 eps, phase 2, 3398 |
+
+E2E n=4 resolves 3 episodes at weight 1 (was 0 at weight 3; baseline was 4). The pin as coded (`episodes>=1`) passes. The Fourth Egg episode itself is in NO build's e2e count, including baseline: see the pin-message gap below.
+
+## Option (c): improve the scripted party (Boss 2026-11-19 ~21:53 EST): STOPPED, pins still flip
+
+Correction to the brief: the driver DID have hazard avoidance, but defective in two ways (the reviver branch `continue`d before the hazard block, so a reviver stood still in fire for the 90-tick revive; `dodgePropMarks` ran after simInputs and could steer a player back into a zone). Measured dwells inside active hazards on the unmodified driver: 19-37 ticks; direct hazard damage small (n=3 total 8 HP, n=7 total 12 HP). The fix (test-only, both driver copies): in-loop hazard block removed, final pass added as the single movement authority (trigger radius 1.8, wins over orbit/refill/telegraph-dodge/reviver/prop-mark movement). Variant A (landed in the tree) recovers n=3 and n=7 but trades them for a NEW flip at n=2 (WIPE 1966, boss 280) and leaves e2e n=4 untouched (0 episodes, P1 wipe 2002). Variants B (trigger 1.2, no margin) and C (margin 1.8 + reviver exempt) both worse than A. E2E n=4 attribution, measured: three players die to DIRECT damage (none in a hazard) at fight ticks about 1027/1307/1324 with the boss at 300 HP; the last player becomes sole reviver and sole target, completes zero revives in about 670 ticks, DPS goes to zero, dies just short of the P1 to P2 transition that fires the first episode. Hazard avoidance cannot fix it. No further driver tuning was attempted: three principled variants were measured and none clears all counts, and further fitting would be tuning the driver to the pins. Gate on the variant-A tree: 277/278 (only acceptance_matrix #212, golden-p1 n=2).
+
+## Option (b): retune Scorched Earth (Boss 2026-11-19 ~23:09 EST): BOTH PINS RESTORED
+
+Attribution (damage-attribution probe on the variant-A tree, per-tick damage classified from the arena's own hitMask, fireball activity, hazard state and cooldowns). Hazard standing damage is SMALL, not zero, in the failing runs (challenger correction, 2026-11-20): the probe bucketed hazard ticks landing on the first tick after planting and on cooldown-expiry ticks as OTHER (the arena decrements the cooldown and clears hazardFresh during the step before the hazard loop runs), so hz=0 in the probe lines is a classifier artifact. True hazard damage: at least 8 and at most 24 of 200 at golden-p1 n=2 (4-12 percent); exactly 8 of 400 at e2e n=4 (2 percent). In P1, flame damage is impossible, so the -8 OTHER events can only be hazard standing damage. The killing damage is FIRE (attack 1): golden-p1 n=2 wipe, Fire impact 38 + fireballs 138 of 200 total; e2e n=4 wipe, Fire impact 240 of 400 total (60-point Fire cone hits, 30 base x damageScalePercent 200 percent at n=4). Scorched Earth feeds Fire deterministically: every Scorched cast arms a Fire follow-up (maybeArmCombo, no cooldown gate except comboCooldown). N=2 run: 3 Scorched casts, 5 Fire casts (up to 3 of them follow-ups). E2E n=4 run: 1 Scorched cast, 4 Fire casts. The other 5 attacks were NOT the cause.
+
+The change (production: one line): gameplay/bosses/golden_chicken.h:387, Scorched Earth pool weight 3 to 1 (`add(BossAttack::ScorchedEarth, 1);`). Telegraph 38, execute 30, hazard 8 per 30 ticks / 180-tick life / 2 zones, follow-up Fire all UNCHANGED. The hazard damage number was NOT changed, not because it can move nothing (the -8 tick at t=976 sits within 8 HP of flipping a death at n=2), but because the weight intervention also cuts the Fire follow-ups, which a hazard-damage retune would leave. Weight 1 keeps Scorched in the P1 pool at about 1/31 share; measured across the 12 arena runs, exactly one Scorched cast total (at n=5). Mechanism check: e2e n=4 Fire impact 240 to 150, fireballs 76 to 0, Scorched casts 1 to 0; golden-p1 n=2 fireballs 138 to 19, Scorched casts 3 to 0. Weight 2 was measured first and REJECTED: it restores golden-p1 n=2 (won 1587) but breaks golden-p1 n=4 (WIPE 1670, boss 500; was won 1619) and leaves e2e n=4 at 0 episodes (wipe 1696). The reshuffle is chaotic; weight 2 trades one flip for another.
+
+## E2E pin message gap (pre-existing, follow-up filed, not a blocker)
+
+The e2e pin message says "the end-to-end run resolves at least the Fourth Egg episode", but the Fourth Egg never fires in runSessionFight in any build: the scripted driver sets fire=true on tick 0, skipEntrance() jumps the entrance to its last tick, so the Fourth Egg trigger (entranceTicks >= 135) never sees the Entrance stage. The retuned n=4 run resolves 3 episodes (phoenix_awakening, black_hole_mash, phoenix_close); the baseline's 4 episodes were phoenix_awakening + black_hole_mash x3, also no Fourth Egg. The pin as coded (episodes>=1) passes; the Fourth Egg itself is pinned by its dedicated unit test testSessionQte, which passes. Follow-up filed: fix the driver to let the entrance run, or correct the pin message to what the count measures.
+
+## Replay (regenerated, Boss-approved behavior change)
+
+Tick 60 unchanged; divergence starts at tick 120 (first new-attack selection moves with the weight). Retuned expects: 60:1575681061, 120:3611246694, 180:831927557, 240:3186557865, 300:2852943423, 360:4095136942, 420:1690425439, 480:2006413117, 540:2752808, 600:295548579. Regenerated via `replay_tests --capture tests/replays/opening_fight_600.replay` (210,436 bytes, was 210,440 at weight 3, 210,439 at base); copied byte-identical to app/src/main/assets/replays/opening_fight_600.replay; v1 fixture regenerated the same way (181,636 bytes, was 181,640); qa_lab size pin moved 210440 to 210436. 10/10 checkpoints PASS.
+
+## HOST_BENCH_CHECKSUM re-baseline: 3542 to 3427 (Boss approved 2026-11-20 ~09:11 EST)
+
+Retune: 3427 (digests weather 3502, world 102994, cooperative 3084). Only the cooperative digest moves (3123 to 3084; it runs a 4-player Golden arena). The 2778 re-baseline from the first-fight build (cooperative 3018) is SUPERSEDED by 3427 for this tree. The change is caused by the one-line weight change. tools/gate-report.py default still says 3542 (out of scope for this batch; pass the 3427 anchor explicitly until the default is updated). Gate-report runs for this batch asserted 3427 explicitly and passed.
+
+## Controller-seat ruling (Boss, 2026-11-19 18:00 EST)
+
+Seats only for joined players; a paired but unjoined controller holds NO seat, so 12 virtual pads can join with Boss's DualSense paired; a 13th join attempt is rejected as full. Fix queued on the finishability train (not part of this batch).
+
+## Gradle leg waived for this batch only (Boss, 2026-11-20 ~10:36 EST)
+
+PC gates re-run stopped at Gradle (environmental, not a code failure): :app:assembleDebug fails only on the designed signing gate, no debug.keystore on PS5Killer, none created per C-001; work-PC fallback unreachable (proxy CONNECT failed twice). Boss waived the Gradle leg for THIS batch only, after hearing the consequences (no APK built from this batch on the PC gate; the signing-key question moves to the next batch). One-time waiver, not a rule change; gate discipline unchanged. No keystore was created.
+
+## Gate evidence on the exact final tree
+
+- Challenger re-check APPROVE (2026-11-20 ~00:54 EST): attribution partly refuted (hazard standing damage 8-24, not zero; draft attribution corrected before landing, see Option (b) above); e2e pin as coded restored but the Fourth Egg is in no build's e2e count (driver skips the entrance on tick 0, pre-existing gap, follow-up filed, not a blocker).
+- Coherence re-audit PASS (2026-11-20 ~01:00 EST, report /tmp/coherence-report.txt): no HOLD items in the tree itself; two draft-only HOLDs (the attribution correction and the e2e pin-message gap), both corrected in the draft before landing and carried into this entry. Scope verified independently: 24 modified + 2 added = 26 paths, 0 missing, no stray changes.
+- VM host gate (exact final tree, serial build, build dir outside tree): configure exit 0, build exit 0 with 0 warnings, ctest 278/278 pass (29.03 s), acceptance_matrix passes (78,282 checks), first_fight_attacks passes (82,168 checks), replay 10/10 (192 checks), profile_bench HOST_BENCH_CHECKSUM=3427, JNI 156/139 unchanged, sizeof(Session) unchanged.
+- PC gates re-run (PS5Killer, first-fight-gate-r2, gate-report verdict PASS, 2026-11-20 07:38 UTC): MSVC 278/278, checksum 3427 asserted, zero warnings; NDK exit 0; replay 10/10 (tick 600 = 295548579); run-first-fight-attacks.cmd PASS on real cl (82,168 checks, zero warnings). The C4456 shadowing stop from the first PC run (first_fight_attacks_tests.cpp:159) was fixed at cause by renaming the locals (p1 to p1nr, v to vnr, alive to alivenr; exactly 2 lines changed, no logic change) and the full VM gate re-ran green. Gradle: BLOCKED_NO_KEYSTORE, waived by Boss for this batch only (see above).
+- No Pixel work, no charges, no keystore created.
+
+## Test-only fixes the retune exposed (no game change)
+
+The weight change reshuffles the deterministic choreography, which exposed two exact-count pins that assumed a particular attack sequence. Both are test-accounting artifacts, not game regressions; the underlying behavior was verified correct before fixing the test. (1) poison_pool_tests.cpp, "the pool expires after 180 ticks": under w1 the boss selects Fire and kills the idle player at t=125, and boss.step() returns before the hazard-expiry loop when no players are alive (golden_chicken.h:546), freezing the timer at 54. Fix: restore the player's health to 100 each step in the 185-step loop. Verified: pool expires at t=179. (2) perf_scaling_tests.cpp, BossAi + Collision counts: the first-fight build's post-step held-tick accounting is exact only when no hold boundary falls inside a step. Under w1, at 8 players it reads 504+95=599 (off by one) and Collision reads 594/600. Measured causes, all legitimate Living Arena behavior: an Awning pin applied in the player loop before the boss check; a pin expiring during the step; a 6-tick hit-stop freeze from a prop hit (Collision span sits after the hit-stop early return, arena.h:176/285). Fix: classify every tick exactly (pre-step snapshot of bossHeld(a.ticks+1), hitStop, pin/slow values, plus the two provable boundary rules), require sampled + explained-held == 600 with unexplained == 0, and Collision + hitStopTicks == 600. Measured on all counts: 1: 546+54, 4: 546+54, 8: 504+96, 12: 600+0, unexplained 0 everywhere; Collision 600/600/594+6/600. A plain OR of pre/post held was tried and REJECTED (it overcounts: players=1 t=313, sum 601).
+
+## Findings carried from the build (pre-existing, not introduced here)
+
+- The no-repeat rule, as implemented: selectAttack never returns its last return, but a combo follow-up bypasses selectAttack without updating lastAttack, so the next selection may re-pick the follow-up. Measured on live head: 5 repeats, first at tick 630 (Fire). After the build: 3 repeats, first at tick 9671 (Dive). NO FIX in this build: changing combo bookkeeping is outside the approved slate. The new suite pins the rule as implemented (consecutive selectAttack returns differ, 2000 calls).
+- Phoenix Dive is P2's one airborne attack (brief-explicit): height 1.8 during Phoenix Dive, 0 otherwise, falls to 0 on landing (enterRecovery zeroes it). Consequence, same as the P1 Dive: eggs effectively cannot hit the boss mid-dive. Approved design, not a regression; the new suite pins the height profile.
+- Checkpoint beyond-bound pin moves 22 to 28 (attack bound 21 to 27).
+- Lock_aim expiry blocks: the boss damaging an idle player is correct game behavior; the timer pin needs a damage-free run, so the expiry blocks restore health to 100 after each setup step (test-only).
+- Perf_scaling BossAi count: the new attacks moved the boss into prop-reach range, so it reaches for a prop for 54 ticks and BossAi is legitimately not sampled while held; the fix counts held ticks post-step and requires boss.count + heldTicks == 600.
+
+## Files changed (26 paths + this entry = 27)
+
+- gameplay/bosses/golden_chicken.h: enum + pools + all attack cases (+70/-14); retune weight line :387.
+- gameplay/checkpoint.h: attack bound 21 to 27, volley list +AshVolley (+2/-2, CRLF preserved).
+- gameplay/arena.h: ground-impact +EchoCluck +PhoenixDive (+1/-1).
+- app/src/main/cpp/native.cpp: telegraph rings/guides for the 6 attacks (+17/-0).
+- tests/boss_tests.cpp: P1 bitmask re-pin 2112527 to 14695439.
+- tests/phoenix_tests.cpp: P2 seen re-pin 1589362 to 51921010; P2 height invariant carve-out for Phoenix Dive.
+- tests/poltriumph_tests.cpp: P3 seen re-pin 492416 to 201819008.
+- tests/checkpoint_tests.cpp: beyond-bound pin 22 to 28.
+- tests/first_fight_attacks_tests.cpp: NEW suite (240 lines, 82,168 checks).
+- tests/run-first-fight-attacks.cmd: NEW runner (cloned from run-boss.cmd, CRLF preserved).
+- tests/arena_zone_tests.cpp: zone assertions for the 4 floor attacks; ScorchedEarth + AshVolley in the no-zone set.
+- tests/black_hole_tests.cpp: "9-entry pool" comment to 11-entry.
+- tests/quality_fortress/qf_attack_coverage_tests.cpp: enum density 22 to 28.
+- tests/regional_presentation_tests.cpp: ordinal pins 22-27.
+- tests/lock_aim_tests.cpp: expiry blocks heal per setup step.
+- tests/perf_scaling_tests.cpp: held-tick accounting for the BossAi pin; exact per-tick classification after the retune.
+- tests/qa_lab_tests.cpp: golden replay size pin 210439 to 210440 (build) to 210436 (retune).
+- tests/replays/opening_fight_600.replay: REGENERATED via --capture (210,436 bytes).
+- tests/replays/opening_fight_600_v1.replay: REGENERATED from the new v2 golden (181,636 bytes).
+- app/src/main/assets/replays/opening_fight_600.replay: copy of the regenerated golden (210,436 bytes).
+- tests/acceptance_matrix_tests.cpp: option (c) driver final-pass hazard avoidance.
+- tests/boss_scaling_tests.cpp: option (c) driver final-pass hazard avoidance.
+- tests/poison_pool_tests.cpp: expiry-block health restore (retune fix).
+- CMakeLists.txt: new suite registration (277 to 278).
+- tools/verify-gameplay.ps1: 'first-fight-attacks' runner added.
+- tools/build-and-test.sh: count comment 277 to 278.
+- docs/automation/muse-week/DECISIONS.md: this entry.
+
+## Follow-ups filed (not in this batch)
+
+(i) Fourth Egg e2e driver gap: the e2e pin message names the Fourth Egg, but the Fourth Egg can never fire in runSessionFight (driver sets fire=true on tick 0, skipEntrance() jumps the entrance to its last tick, so the trigger at entranceTicks >= 135 never sees the Entrance stage). Fix the driver to let the entrance run, or correct the pin message to what the count measures. Pre-existing, not a blocker; the Fourth Egg is pinned by its dedicated unit test.
+(ii) tools/gate-report.py default still says 3542: the 3427 anchor must be passed explicitly until the default is updated. Do NOT change gate-report.py in this batch; it is out of scope.
+(iii) P1-attack teaching follow-up (Boss decision 4): name the new P1 attacks with telegraphs and counterplay. Separate batch after landing.

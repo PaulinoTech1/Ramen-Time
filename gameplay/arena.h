@@ -342,7 +342,7 @@ struct Arena {
    if(stateBeforeBossStep==BossState::Transition && boss.state!=BossState::Transition) clearAllLocks(); // phase transition completed inside boss.step: every lock breaks
    // Ground impact is feedback for the party, independent of taking damage.
    const bool groundImpact=boss.ringImpact || (previousHeight>.05f && boss.height<=.05f)
-    || (boss.impact && (boss.attack==BossAttack::Dive || boss.attack==BossAttack::Thunderclap || boss.attack==BossAttack::Teleport));
+    || (boss.impact && (boss.attack==BossAttack::Dive || boss.attack==BossAttack::Thunderclap || boss.attack==BossAttack::Teleport || boss.attack==BossAttack::EchoCluck || boss.attack==BossAttack::PhoenixDive));
    if(groundImpact) for(auto& p:players) if(p.connected) p.events|=32768u;
    for(int i=0;i<12;++i) { auto& p=players[i];
     const bool trappedByFirstPulse=boss.attack==BossAttack::Scream && boss.elapsed==30 && p.stunTicks>0;

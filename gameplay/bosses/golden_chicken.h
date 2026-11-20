@@ -17,7 +17,8 @@ namespace ramen {
 struct CombatantView { float x{},z{}; bool active{}; bool evading{}; int health{100}; };
 enum class BossState { Approach,Telegraph,Execute,Recovery,Defeated,Flight,Transition };
 enum class BossAttack { Cluck,Fire,Electric,Dive,Teleport,Scream,BurntEgg,Peck,Grab,Charge,
-  Orbit,Thunderclap,Scramble,RoyalPeck,Feint,FloorFrenzy,SpiralPeck,TerribleGeometry,PinballPeck,BlackHole,EmberRing,TripleVolley };
+  Orbit,Thunderclap,Scramble,RoyalPeck,Feint,FloorFrenzy,SpiralPeck,TerribleGeometry,PinballPeck,BlackHole,EmberRing,TripleVolley,
+  ScorchedEarth,EchoCluck,PhoenixDive,AshVolley,TriplePeck,VenomFrenzy };
 struct BossTelemetry {
  long attacksInitiated{},attacksHit{},damageDealt{},eggsBlocked{},dodgesSeen{};
  long transitions{},rebounds{},wallStuns{},selfStuns{},combos{},chains{};
@@ -162,8 +163,12 @@ struct GoldenChicken {
    case BossAttack::SpiralPeck: return 38;
    case BossAttack::PinballPeck: return 38;
    case BossAttack::TerribleGeometry: return 26;
+   case BossAttack::ScorchedEarth: return 38;
+   case BossAttack::PhoenixDive: return 51;
+   case BossAttack::TriplePeck: return 21;
+   case BossAttack::VenomFrenzy: return 38;
    case BossAttack::BlackHole: return 45;
-   default: return 46; // Cluck/Fire/Electric/BurntEgg/Orbit/Thunderclap/Scramble/Feint/EmberRing/TripleVolley
+   default: return 46; // Cluck/Fire/Electric/BurntEgg/Orbit/Thunderclap/Scramble/Feint/EmberRing/TripleVolley/EchoCluck/AshVolley
   }
  }
  static int executeTicks(BossAttack a) {
@@ -171,18 +176,23 @@ struct GoldenChicken {
    case BossAttack::Electric: return 60;
    case BossAttack::BurntEgg: return 60;
    case BossAttack::TripleVolley: return 60; // the fan eggs live 60 ticks, like the Electric/BurntEgg volleys
+   case BossAttack::AshVolley: return 60; // same fixed fan as TripleVolley, burnt-egg flavor
    case BossAttack::Charge: return 60;
    case BossAttack::Orbit: return 120; // shorter DPS blackout: the orbiters block eggs for 2s, not 3s
    case BossAttack::Thunderclap: return 45;
+   case BossAttack::EchoCluck: return 45; // delayed second pulse at elapsed 30, like Thunderclap
    case BossAttack::Scream: return 31; // Enraged second pulse at tick 30 must be reachable.
    case BossAttack::Scramble: return 45;
    case BossAttack::FloorFrenzy: return 60;
+   case BossAttack::VenomFrenzy: return 60; // four sequential zones, like FloorFrenzy
    case BossAttack::SpiralPeck: return 90;
    case BossAttack::TerribleGeometry: return 150;
    case BossAttack::PinballPeck: return 90;
    case BossAttack::BlackHole: return 180; // the well pulls for 3s
    case BossAttack::EmberRing: return 30; // the ring plants at Execute entry; the hazards persist 180 ticks
-   case BossAttack::Fire: case BossAttack::Dive: return 30;
+   case BossAttack::Fire: case BossAttack::Dive: case BossAttack::PhoenixDive: return 30;
+   case BossAttack::ScorchedEarth: return 30;
+   case BossAttack::TriplePeck: return 30;
    default: return 1; // Cluck/Scream/Teleport/Peck/Grab/RoyalPeck/Feint
   }
  }
@@ -207,7 +217,7 @@ struct GoldenChicken {
   transitionTo=0; transitionStartHeight=0.f;
  }
  bool stuns() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Scream; }
- bool poisons() const { if(phase==3 && (state==BossState::Execute || ringImpact)) return true; if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Peck || attack==BossAttack::RoyalPeck || attack==BossAttack::SpiralPeck || attack==BossAttack::PinballPeck || attack==BossAttack::TerribleGeometry; }
+ bool poisons() const { if(phase==3 && (state==BossState::Execute || ringImpact)) return true; if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Peck || attack==BossAttack::RoyalPeck || attack==BossAttack::SpiralPeck || attack==BossAttack::PinballPeck || attack==BossAttack::TerribleGeometry || attack==BossAttack::VenomFrenzy; }
  bool grabs() const { if(state==BossState::Transition || ringImpact) return false; return attack==BossAttack::Grab; }
  void defeat() { fireballs={}; clearVolley(); if(phase==3) ordinary=true; selfStunned=false; state=BossState::Defeated; orbActive=false; impact=false; ringImpact=false; blackHoleActive=false; ringDodgeMask=0; height=0; transitionStartHeight=0.f; clearHazards(); }
  // Phase 3 poison pool (Pixel feedback): a peck that lands leaves a toxic pool.
@@ -231,9 +241,11 @@ struct GoldenChicken {
   if(state!=BossState::Execute) return false;
   if(attack==BossAttack::Cluck) return impact && distance2(px,pz,x,z)<=9;
   if(attack==BossAttack::Thunderclap) return impact && distance2(px,pz,x,z)<=(elapsed>=30?20.25f:9.f);
-  if(attack==BossAttack::Dive || attack==BossAttack::Teleport) return impact && distance2(px,pz,markX,markZ)<=2.56f;
+  if(attack==BossAttack::EchoCluck) return impact && distance2(px,pz,x,z)<=(elapsed>=30?20.25f:9.f);
+  if(attack==BossAttack::Dive || attack==BossAttack::Teleport || attack==BossAttack::PhoenixDive) return impact && distance2(px,pz,markX,markZ)<=2.56f;
   if(attack==BossAttack::Scream) return impact && distance2(px,pz,x,z)<=16;
   if(attack==BossAttack::Peck) return impact && distance2(px,pz,x+directionX,z+directionZ)<=1.44f;
+  if(attack==BossAttack::TriplePeck) return impact && distance2(px,pz,x+directionX,z+directionZ)<=1.44f;
   if(attack==BossAttack::RoyalPeck) return impact && distance2(px,pz,x+directionX*1.4f,z+directionZ*1.4f)<=3.24f;
   if(attack==BossAttack::Grab) return impact && distance2(px,pz,x+directionX,z+directionZ)<=2.25f;
   if(attack==BossAttack::Charge || attack==BossAttack::TerribleGeometry) return impact && distance2(px,pz,x,z)<=.81f;
@@ -244,6 +256,7 @@ struct GoldenChicken {
    return false;
   }
   if(attack==BossAttack::FloorFrenzy) return impact && distance2(px,pz,frenzyX,frenzyZ)<=1.f;
+  if(attack==BossAttack::VenomFrenzy) return impact && distance2(px,pz,frenzyX,frenzyZ)<=1.f;
   if(attack==BossAttack::SpiralPeck) return impact && distance2(px,pz,spiralPX,spiralPZ)<=1.f;
   if(attack==BossAttack::Fire) {
    float dx=px-x,dz=pz-z,d2=dx*dx+dz*dz,dot=dx*directionX+dz*directionZ;
@@ -271,15 +284,18 @@ struct GoldenChicken {
   switch(attack) {
    case BossAttack::Cluck: out.add({ZoneKind::Circle,false,x,z,3.f}); break;
    case BossAttack::Thunderclap: out.add({ZoneKind::Circle,false,x,z,elapsed>=30?4.5f:3.f}); break;
-   case BossAttack::Dive: case BossAttack::Teleport: out.add({ZoneKind::Circle,false,markX,markZ,1.6f}); break;
+   case BossAttack::EchoCluck: out.add({ZoneKind::Circle,false,x,z,elapsed>=30?4.5f:3.f}); break;
+   case BossAttack::Dive: case BossAttack::Teleport: case BossAttack::PhoenixDive: out.add({ZoneKind::Circle,false,markX,markZ,1.6f}); break;
    case BossAttack::Scream: out.add({ZoneKind::Circle,false,x,z,4.f}); break;
    case BossAttack::Peck: out.add({ZoneKind::Circle,false,x+directionX,z+directionZ,1.2f}); break;
+   case BossAttack::TriplePeck: out.add({ZoneKind::Circle,false,x+directionX,z+directionZ,1.2f}); break;
    case BossAttack::RoyalPeck: out.add({ZoneKind::Circle,false,x+directionX*1.4f,z+directionZ*1.4f,1.8f}); break;
    case BossAttack::Grab: out.add({ZoneKind::Circle,false,x+directionX,z+directionZ,1.5f}); break;
    case BossAttack::Charge: case BossAttack::TerribleGeometry: out.add({ZoneKind::Circle,false,x,z,.9f}); break;
    case BossAttack::PinballPeck: if(pinballArmed) out.add({ZoneKind::Circle,false,x+directionX,z+directionZ,1.2f}); else out.add({ZoneKind::Circle,false,x,z,.9f}); break;
    case BossAttack::Scramble: for(int i=0;i<markCount;i++) out.add({ZoneKind::Circle,false,mark2X[i],mark2Z[i],1.2f}); break;
    case BossAttack::FloorFrenzy: out.add({ZoneKind::Circle,false,frenzyX,frenzyZ,1.f}); break;
+   case BossAttack::VenomFrenzy: out.add({ZoneKind::Circle,false,frenzyX,frenzyZ,1.f}); break;
    case BossAttack::SpiralPeck: out.add({ZoneKind::Circle,false,spiralPX,spiralPZ,1.f}); break;
    case BossAttack::Fire: out.add({ZoneKind::Cone,false,x,z,5.f,directionX,directionZ,.68f}); break;
    default: break;
@@ -291,8 +307,10 @@ struct GoldenChicken {
   switch(attack) {
    case BossAttack::Cluck: return 41;
    case BossAttack::Thunderclap: return elapsed>=30?19:34;
+   case BossAttack::EchoCluck: return elapsed>=30?19:34; // Thunderclap numbers, delayed second pulse
    case BossAttack::Fire: return 30;
    case BossAttack::Dive: return 48;
+   case BossAttack::PhoenixDive: return 48; // Dive tier, still the fight ceiling
    case BossAttack::Electric: return 26;
    case BossAttack::Teleport: return 36;
    case BossAttack::Scream: return 24;
@@ -309,6 +327,10 @@ struct GoldenChicken {
    case BossAttack::BlackHole: return 0; // pull-only, no damage
    case BossAttack::EmberRing: return 0; // hazard standing damage only, via the hazard loop
    case BossAttack::TripleVolley: return 22; // per egg, BurntEgg tier; volley hits resolve through danger() plus damage()
+   case BossAttack::AshVolley: return 22; // per egg, same fan as TripleVolley
+   case BossAttack::ScorchedEarth: return 0; // hazard standing damage only, via the hazard loop
+   case BossAttack::TriplePeck: return 18; // per hit, Peck tier
+   case BossAttack::VenomFrenzy: return 12; // per zone, plus poison
    default: return 0; // Orbit/Feint deal no damage
   }
  }
@@ -348,8 +370,8 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,12>
  // Weighted, contextual selection. Never uniform random, never a repeat of the
  // immediately previous attack, never an attack the context forbids.
  struct Choice { BossAttack attack; int weight; };
- Choice pool[9]; int n = 0;
- auto add = [&](BossAttack a, int w) { if(w > 0 && n < 9) pool[n++] = {a, w}; };
+ Choice pool[11]; int n = 0;
+ auto add = [&](BossAttack a, int w) { if(w > 0 && n < 11) pool[n++] = {a, w}; };
  float td = std::sqrt(distance2(x, z, players[tgt].x, players[tgt].z));
  bool far = td > 6.f, near = td < 3.f;
  if(phase == 1) {
@@ -361,7 +383,9 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,12>
   add(BossAttack::Thunderclap, near ? 3 : 2);
   add(BossAttack::Scramble, count>1?8:far?3:2); // Spread pressure across a party, not just its nearest player.
   add(BossAttack::RoyalPeck, closeTicks[tgt] >= 120 ? 3 : 0);
-  add(BossAttack::TripleVolley, 3); // Phase 1 pool is now exactly full at 9 entries when RoyalPeck is available; do not add a tenth without growing pool[].
+  add(BossAttack::TripleVolley, 3);
+  add(BossAttack::ScorchedEarth, 1);
+  add(BossAttack::EchoCluck, 3); // Phase 1 pool is now exactly full at 11 entries when RoyalPeck is available (grown from 9 for Scorched Earth + Echo Cluck, Boss 2026-11-19).
  } else if(phase == 2) {
   add(BossAttack::Fire, far ? 5 : 3);
   add(BossAttack::Teleport, far ? 5 : 3);
@@ -370,6 +394,8 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,12>
   add(BossAttack::BlackHole, 3);
   add(BossAttack::Feint, 2);
   add(BossAttack::EmberRing, 3);
+  add(BossAttack::PhoenixDive, 3);
+  add(BossAttack::AshVolley, 3);
  } else {
   add(BossAttack::Peck, near ? 5 : 3);
   add(BossAttack::Grab, near ? 3 : 2);
@@ -378,6 +404,8 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,12>
   add(BossAttack::FloorFrenzy, count>1?7:near?3:2);
   add(BossAttack::SpiralPeck, near ? 3 : 2);
   add(BossAttack::TerribleGeometry, enraged ? 4 : 1);
+  add(BossAttack::TriplePeck, 3);
+  add(BossAttack::VenomFrenzy, count>1?7:near?3:2);
  }
  (void)alive; (void)count;
  int total = 0; for(int i = 0; i < n; ++i) total += pool[i].weight;
@@ -413,7 +441,7 @@ inline void GoldenChicken::startTelegraph(BossAttack a, const std::array<Combata
   for(int i = 0; i < 4; ++i) orbitAngle[i] = base + static_cast<float>(i) * 1.5708f;
   orbitTimer = 180;
  }
- if(a == BossAttack::Scramble || a == BossAttack::FloorFrenzy) {
+ if(a == BossAttack::Scramble || a == BossAttack::FloorFrenzy || a == BossAttack::VenomFrenzy) {
   markCount = 4;
   const float off[4][2] = {{0, 0}, {1.5f, 0}, {-1.5f, 0}, {0, 1.5f}};
   for(int i = 0; i < 4; ++i) {
@@ -460,6 +488,8 @@ inline void GoldenChicken::maybeArmCombo() {
    case BossAttack::Electric: follow = BossAttack::Dive; has = true; break;
    case BossAttack::Dive: follow = BossAttack::Electric; has = true; break;
    case BossAttack::Scramble: follow = BossAttack::Fire; has = true; break;
+   case BossAttack::ScorchedEarth: follow = BossAttack::Fire; has = true; break;
+   case BossAttack::EchoCluck: follow = BossAttack::RoyalPeck; has = true; break;
    default: break;
   }
  } else if(phase == 2) {
@@ -468,6 +498,8 @@ inline void GoldenChicken::maybeArmCombo() {
    case BossAttack::Teleport: follow = BossAttack::Scream; has = true; break;
    case BossAttack::Scream: follow = BossAttack::BurntEgg; has = true; break;
    case BossAttack::BurntEgg: follow = BossAttack::Teleport; has = true; break;
+   case BossAttack::PhoenixDive: follow = BossAttack::Scream; has = true; break;
+   case BossAttack::AshVolley: follow = BossAttack::Teleport; has = true; break;
    default: break;
   }
  } else {
@@ -476,6 +508,8 @@ inline void GoldenChicken::maybeArmCombo() {
    case BossAttack::Grab: follow = BossAttack::PinballPeck; has = true; break;
    case BossAttack::Charge: follow = BossAttack::FloorFrenzy; has = true; break;
    case BossAttack::SpiralPeck: follow = BossAttack::Peck; has = true; break;
+   case BossAttack::TriplePeck: follow = BossAttack::Grab; has = true; break;
+   case BossAttack::VenomFrenzy: follow = BossAttack::SpiralPeck; has = true; break;
    default: break;
   }
  }
@@ -564,7 +598,7 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
   }
   // A player observed dodging during the windup teaches the boss to vary timing.
   for(int i = 0; i < 12; ++i) if(players[i].active && players[i].evading) { dodgedLast[i] = true; ++telemetry.dodgesSeen; }
-  if(attack == BossAttack::Dive) height = 1.8f;
+  if(attack == BossAttack::Dive || attack == BossAttack::PhoenixDive) height = 1.8f;
   if(--timer <= 0) {
    state = BossState::Execute; elapsed = 0; timer = executeTicks(attack); poisonPoolPlanted=false;
    if(attack == BossAttack::BurntEgg) { orbActive = true; orbLife = 60; orbX = orbPreviousX = x; orbZ = orbPreviousZ = z; orbVX = directionX * kBurntStep; orbVZ = directionZ * kBurntStep; }
@@ -590,7 +624,7 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
    if(attack==BossAttack::Fire && phase==1) for(int i=0;i<3;i++) launchFireball(players,float(i-1)*.32f);
    if(attack == BossAttack::Orbit) { orbActive = true; orbLife = 180; }
    if(attack == BossAttack::BlackHole) { blackHoleActive = true; blackHoleX = x; blackHoleZ = z; }
-   if(attack==BossAttack::TripleVolley) {
+   if(attack==BossAttack::TripleVolley || attack==BossAttack::AshVolley) {
     // Fixed fan: three volley eggs at the facing angle plus/minus 25
     // degrees, Electric speed and life. No tracking: the fan is fixed at
     // the Telegraph direction, so the gaps are readable from the guides.
@@ -621,6 +655,17 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
      ++placed;
     }
    }
+   if(attack == BossAttack::ScorchedEarth) {
+    // Same two-zone plant as BurntEgg, fresh-marked so the plant tick
+    // itself does not damage (the EmberRing rule: one tick to step out).
+    int placed = 0;
+    for(int h = 0; h < 4 && placed < 2; ++h) if(!hazardActive[h]) {
+     hazardActive[h] = true; hazardPoison[h] = false; hazardFresh[h] = true; hazardTimer[h] = 180;
+     hazardX[h] = std::clamp(markX + (placed == 0 ? -1.5f : 1.5f), kMinX, kMaxX);
+     hazardZ[h] = std::clamp(markZ, kMinZ, kMaxZ);
+     ++placed;
+    }
+   }
   }
  } else if(state == BossState::Execute) {
   ++elapsed;
@@ -632,6 +677,14 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
   if(attack == BossAttack::Thunderclap) {
    impact = elapsed == 1 || elapsed == 30;
    if(elapsed == 30) hitMask = 0; // delayed second pulse, telegraphed by the ring
+  }
+  if(attack == BossAttack::EchoCluck) {
+   impact = elapsed == 1 || elapsed == 30;
+   if(elapsed == 30) hitMask = 0; // delayed second pulse, telegraphed by the ring
+  }
+  if(attack == BossAttack::TriplePeck) {
+   impact = elapsed == 1 || elapsed == 10 || elapsed == 20;
+   if(elapsed == 10 || elapsed == 20) hitMask = 0; // each peck may hit again
   }
   if(attack == BossAttack::Scramble) impact = elapsed == 30;
   if(attack == BossAttack::Orbit) {
@@ -645,10 +698,11 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
    startTelegraph(real, players, target);
    return;
   }
-  if(attack == BossAttack::FloorFrenzy) {
+  if(attack == BossAttack::FloorFrenzy || attack == BossAttack::VenomFrenzy) {
    if(elapsed == 10 || elapsed == 25 || elapsed == 40 || elapsed == 55) {
     frenzyIndex = std::min(3, (elapsed - 10) / 15);
     frenzyX = mark2X[frenzyIndex]; frenzyZ = mark2Z[frenzyIndex]; impact = true;
+    if(attack == BossAttack::VenomFrenzy) poisonPoolPlanted = false; // each struck zone plants its own poison pool
    } else impact = false;
   }
   if(attack == BossAttack::SpiralPeck) {
@@ -698,7 +752,7 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
    } else { x = nx; z = nz; }
   }
   if(attack == BossAttack::Teleport && elapsed == 1) { x = markX; z = markZ; impact = true; }
-  if(attack == BossAttack::Dive) { x += (markX - x) * .2f; z += (markZ - z) * .2f; height = 1.8f * (1 - static_cast<float>(elapsed) / 30); if(elapsed == 30) { x = markX; z = markZ; impact = true; } }
+  if(attack == BossAttack::Dive || attack == BossAttack::PhoenixDive) { x += (markX - x) * .2f; z += (markZ - z) * .2f; height = 1.8f * (1 - static_cast<float>(elapsed) / 30); if(elapsed == 30) { x = markX; z = markZ; impact = true; } }
   if((attack == BossAttack::Electric || attack == BossAttack::BurntEgg) && orbActive) {
    orbPreviousX = orbX; orbPreviousZ = orbZ; orbX += orbVX; orbZ += orbVZ;
    if(--orbLife <= 0 || std::abs(orbX) > kMarketProjectileHalfWidth || std::abs(orbZ) > 6) orbActive = false;
@@ -712,6 +766,8 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
    poisonPoolPlanted = true;
    float px,pz;
    if(attack == BossAttack::Peck) { px = x + directionX; pz = z + directionZ; }
+   else if(attack == BossAttack::TriplePeck) { px = x + directionX; pz = z + directionZ; }
+   else if(attack == BossAttack::VenomFrenzy) { px = frenzyX; pz = frenzyZ; }
    else if(attack == BossAttack::RoyalPeck) { px = x + directionX * 1.4f; pz = z + directionZ * 1.4f; }
    else if(attack == BossAttack::SpiralPeck) { px = spiralPX; pz = spiralPZ; }
    else if(attack == BossAttack::PinballPeck) { if(pinballArmed) { px = x + directionX; pz = z + directionZ; } else { px = x; pz = z; } }

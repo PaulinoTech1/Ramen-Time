@@ -64,7 +64,7 @@ int main() {
      check(s.x==r.x && s.z==r.z && s.state==r.state && s.attack==r.attack && s.height==0 && s.state!=BossState::Flight);
      if(s.state==BossState::Telegraph) { check(static_cast<unsigned>(s.attack)>=7); seen|=1u<<static_cast<unsigned>(s.attack); }
      check(s.x>=GoldenChicken::kMinX && s.x<=GoldenChicken::kMaxX && s.z>=-4 && s.z<=4.5f); }
-   check(seen==((1u<<7)|(1u<<8)|(1u<<9)|(1u<<15)|(1u<<16)|(1u<<17)|(1u<<18))); // Peck/Grab/Charge + FloorFrenzy/SpiralPeck/TerribleGeometry/PinballPeck
+   check(seen==((1u<<7)|(1u<<8)|(1u<<9)|(1u<<15)|(1u<<16)|(1u<<17)|(1u<<18)|(1u<<26)|(1u<<27))); // Peck/Grab/Charge + FloorFrenzy/SpiralPeck/TerribleGeometry/PinballPeck + Triple Peck (bit 26) + Venom Frenzy (bit 27, Boss 2026-11-19)
  }
  std::cout<<"Poltriumph: I->II->III chain, white ordinary chicken, poison lethality/contagion/cure, grab throw infection, dodge, wall self-stun, seeded 30000-tick determinism PASS ("<<checks<<" checks)\n";
 }
