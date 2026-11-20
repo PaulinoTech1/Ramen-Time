@@ -23,7 +23,7 @@ void walkToCrossGate(ramen::DistrictWorld& w,unsigned player=0,int side=2) {
  // west/east helper in world_tests only walks x.
  const auto start=w.area;
  for(int t=0;t<500;t++) {
-  if(w.area!=start) return; // seamless gates travel on walking in
+  if(w.area!=start) return; // travel during the walk is unexpected after Confirm-to-cross
   const auto& p=w.walkers[player];
   const float tz=side>0?-3.8f:3.8f;
   const float dx=0.f-p.x,dz=tz-p.z;
@@ -89,10 +89,9 @@ int main() {
   require(w.area==AreaId::SouthbridgeStreet && w.visits[7]==2,"Portland Street south returns to Southbridge Street");
   require(near(w.walkers[0].z,-2.3f,0.01f),"arrival is just inside the Southbridge north gate");
   // A held interact at a cross gate never causes travel on its own: the
-  // travel cooldown blocks crossing while it runs, and the button edge
-  // is irrelevant to seamless gates (walking in travels). Step clear of
-  // the gate before the cooldown expires, so the block below still
-  // starts in Southbridge Street.
+  // travel cooldown blocks crossing while it runs, and a fresh Confirm
+  // edge is required after it expires. Step clear of the gate before the
+  // cooldown expires, so the block below still starts in Southbridge Street.
   w.walkers[0]={0.f,-3.8f}; auto in=idle(); in[0].interact=true; for(int t=0;t<26;t++) w.step(in,15);
   require(w.area==AreaId::SouthbridgeStreet,"held interact inside the travel cooldown never travels at a cross gate");
   w.walkers[0]={0.f,0.f}; for(int t=0;t<5;t++) w.step(in,15);

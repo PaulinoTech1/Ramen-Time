@@ -412,7 +412,7 @@ static void testGuide() {
  require(!gate.gatePromptLines(15).empty(),"guide: the gate prompt exists at the gate");
  require(contains(gate.gatePromptLines(15),"Canal Ramen District"),"guide: the gate prompt names the destination");
  require(!contains(voiceGuideText(gate,15),"AT GATE"),"guide: gate prompts stay silent");
- require(!contains(voiceGuideText(gate,15),"Cross to travel"),"guide: no travel-to line speaks at a gate");
+ require(!contains(voiceGuideText(gate,15),"Cross to travel") && !contains(voiceGuideText(gate,15),"Press Confirm to go"),"guide: no travel-to line speaks at a gate");
  require(contains(gate.explorationGuideText(15),"AT GATE"),"guide: the display still carries the gate prompt");
  // Stability: 3600 idle ticks (a full in-game hour of clock advance)
  // must not change the speakable or re-announce.
@@ -446,12 +446,12 @@ static void testAmbientAndGeno() {
  exploreIn(arr,AreaId::Market,15);
  arr.showArrivalBanner();
  require(arr.ambientTextTicks>0,"ambient: the arrival banner arms its timer");
- require(speakableTextAllSurfaces(arr,15)==std::string(kAreas[static_cast<std::size_t>(AreaId::Market)].name),"ambient: the arrival banner speaks the area name only");
+ require(speakableTextAllSurfaces(arr,15)==std::string("Now entering ")+areaShortName(AreaId::Market)+".","ambient: the arrival banner speaks the Now entering line only");
  require(contains(arr.ambientText,"\n"),"ambient: the banner still carries its second line on display");
  HEAP_SESSION(arrCanal);
  exploreIn(arrCanal,AreaId::Canal,15);
  arrCanal.showArrivalBanner();
- require(speakableTextAllSurfaces(arrCanal,15)==std::string(kAreas[static_cast<std::size_t>(AreaId::Canal)].name),"ambient: the Canal arrival speaks the Canal name only");
+ require(speakableTextAllSurfaces(arrCanal,15)==std::string("Now entering ")+areaShortName(AreaId::Canal)+".","ambient: the Canal arrival speaks the Now entering line only");
  // A banner whose first line names a DIFFERENT area is not this
  // area's arrival banner and speaks whole.
  HEAP_SESSION(other);

@@ -51,9 +51,8 @@ int main() {
  }
  require(combinations==24,"all option paths covered");
  { // Chicken entrance follows only the locked order and is
-  // fixed-length unless skipped: idle input runs the full 240 ticks,
-  // a fresh Confirm press skips it (A24, controller parity with the
-  // touch SKIP ARRIVAL button, same skipEntrance()).
+  // fixed-length unless skipped: idle input runs the full 240 ticks;
+  // a Confirm mash does not skip; a one-second Charge hold does.
   MarketOpening o; for(int i=0;i<ramen::kOpeningLineCount;i++) confirm(o,i%4);
   require(o.stage==OpeningStage::Entrance && o.entranceTicks==1,"entrance triggers after order (one release tick elapsed)"); const int already=o.entranceTicks;
   Inputs calm{}; for(auto& i:calm) i.connected=true;
@@ -63,9 +62,14 @@ int main() {
   require(starts==1 && o.fightReady() && ramen::openingText(o).empty(),"idle fight begins exactly once");
   MarketOpening m; for(int i=0;i<ramen::kOpeningLineCount;i++) confirm(m,i%4);
   Inputs mash{}; for(auto& i:mash) { i.connected=true; i.interact=true; i.fire=true; i.collect=true; i.dodge=true; }
-  int skipped=0;
-  for(int t=1;t<=ramen::kOpeningEntranceTicks+500;t++) if(m.step(mash,15)) { skipped++; require(t==1,"a fresh press skips the entrance on the first tick"); }
-  require(skipped==1 && m.fightReady(),"the skipped fight begins exactly once");
+  int mashed=0;
+  for(int t=1;t<=ramen::kOpeningEntranceTicks+500;t++) if(m.step(mash,15)) { mashed++; require(t==ramen::kOpeningEntranceTicks-already,"a Confirm mash does not skip the entrance"); }
+  require(mashed==1 && m.fightReady(),"the mashed Confirm fight still starts at the full entrance length");
+  MarketOpening held; for(int i=0;i<ramen::kOpeningLineCount;i++) confirm(held,i%4);
+  Inputs charge{}; for(auto& i:charge) { i.connected=true; i.charge=true; }
+  int heldStarts=0;
+  for(int t=1;t<=ramen::kOpeningSkipHoldTicks+500;t++) if(held.step(charge,15)) { heldStarts++; require(t==ramen::kOpeningSkipHoldTicks,"a Charge hold skips after one second"); }
+  require(heldStarts==1 && held.fightReady(),"the Charge-hold fight begins exactly once");
  }
  { // Random four-player mashing never reaches the chicken without four ajitama; state always valid and checkpointable.
   std::uint32_t seed=12345; auto next=[&seed]() { seed=seed*1664525u+1013904223u; return seed>>8; };

@@ -471,6 +471,8 @@ inline std::string voiceMapText(const Session& s) {
 inline std::string voiceAmbientText(const Session& s) {
  const int area=static_cast<int>(s.world.area);
  if(area>=0 && area<static_cast<int>(AreaId::Count)) {
+  const std::string entering=std::string("Now entering ")+areaShortName(s.world.area)+".";
+  if(s.ambientText==entering || s.ambientText.rfind(entering+"\n",0)==0) return entering;
   const std::string name=kAreas[static_cast<std::size_t>(area)].name;
   if(s.ambientText==name || s.ambientText.rfind(name+"\n",0)==0) return name;
  }

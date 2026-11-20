@@ -1,6 +1,6 @@
-// Seamless gates (Stream 1): outdoor street gates travel with no button
-// press. Walking into a gate moves the whole party just inside the new
-// area's opposite gate; gateCooldown stops an immediate bounce-back.
+// Seamless gates (Stream 1): outdoor street gates travel on a Confirm
+// press while standing in the trigger. Travel moves the whole party just
+// inside the new area's opposite gate; gateCooldown stops an immediate bounce-back.
 // Technocopia stays interaction-based, the boss-gate-guard rule (which
 // supersedes the M2 gate rule for boss branches) still blocks guarded
 // gates until the guard falls, and a player standing in a gate zone
@@ -20,37 +20,37 @@ using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
 bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
 void settle(DistrictWorld& w,int ticks=31) { for(int t=0;t<ticks;t++) w.step(idle(),15); }
-// Walk east/west with movement input only (never interact/fire) until the
-// area changes (the gate auto-travels) or the gate is reached. Every
-// present walker steers, so the tether never blocks the crossing.
+// Walk east/west until standing in the trigger, then press Confirm to cross.
+// Every present walker steers, so the tether never blocks the crossing.
 void walkGate(DistrictWorld& w,int side=1,unsigned presence=15) {
  const auto start=w.area;
  for(int t=0;t<500;t++) {
   if(w.area!=start) return;
   const auto& def=kAreas[static_cast<std::size_t>(w.area)];
   const float gx=side<0?def.westGateX:def.eastGateX;
-  const auto& p=w.walkers[0]; const float dx=gx-p.x;
-  if(std::abs(dx)<.01f && std::abs(p.z)<.01f) return;
   auto in=idle();
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { const auto& q=w.walkers[i]; in[i].x=std::clamp((gx-q.x)/.04f,-1.f,1.f); in[i].z=std::clamp(-q.z/.04f,-1.f,1.f); }
+  if(w.gateCooldown==0) {
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && w.nearGate(static_cast<int>(i)) && !w.confirmHeld[static_cast<std::size_t>(i)]) { in[i].interact=true; break; }
+  }
   w.step(in,presence);
  }
- require(false,"gate reachable at walking speed with no button press");
+ require(false,"gate reachable and Confirm crosses at walking speed");
 }
-// Walk a cross-street gate (side +2 north, -2 south) the same way.
+// Walk a cross-street gate (side +2 north, -2 south) the same way, then Confirm.
 void walkCrossGate(DistrictWorld& w,int side=2,unsigned presence=15) {
  const auto start=w.area;
  for(int t=0;t<500;t++) {
   if(w.area!=start) return;
-  const auto& p=w.walkers[0];
   const float tz=side>0?-3.8f:3.8f;
-  const float dx=0.f-p.x,dz=tz-p.z;
-  if(std::abs(dx)<.01f && std::abs(dz)<.01f) return;
   auto in=idle();
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { const auto& q=w.walkers[i]; in[i].x=std::clamp((0.f-q.x)/.04f,-1.f,1.f); in[i].z=std::clamp((tz-q.z)/.04f,-1.f,1.f); }
+  if(w.gateCooldown==0) {
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && w.nearGate(static_cast<int>(i)) && !w.confirmHeld[static_cast<std::size_t>(i)]) { in[i].interact=true; break; }
+  }
   w.step(in,presence);
  }
- require(false,"cross-street gate reachable at walking speed with no button press");
+ require(false,"cross-street gate reachable and Confirm crosses at walking speed");
 }
 // travel() repositions all 12 walkers: x = gate-side base +/- 0.8 per
 // row (i/4, inward), z = -.6 + .4 per column (i%4). The base sign gives
@@ -83,20 +83,20 @@ void placeAtGate(Session& s,float x,float z) {
 Inputs press() { auto in=idle(); in[0].interact=true; return in; }
 } // namespace
 int main() {
- // --- East gate: walk across with movement only, no press ---
+ // --- East gate: walk to the trigger and press Confirm ---
  {
   DistrictWorld w; w.enter(15);
   walkGate(w,1);
-  require(w.area==AreaId::Canal && w.visits[1]==1,"walking east out of the Market with no press reaches the Canal");
+  require(w.area==AreaId::Canal && w.visits[1]==1,"walking east out of the Market and pressing Confirm reaches the Canal");
   checkArrival(w,-5.f,-.6f);
   require(w.gateCooldown==30,"travel sets the 30-tick cooldown");
  }
- // --- West gate: the party returns together, again with no press ---
+ // --- West gate: the party returns together, again with Confirm ---
  {
   DistrictWorld w; w.enter(15);
   walkGate(w,1); require(w.area==AreaId::Canal,"Market to Canal");
   walkGate(w,-1);
-  require(w.area==AreaId::Market && w.visits[0]==2,"walking west out of the Canal with no press returns to the Market");
+  require(w.area==AreaId::Market && w.visits[0]==2,"walking west out of the Canal and pressing Confirm returns to the Market");
   checkArrival(w,5.f,-.6f);
  }
  // --- A player other than slot 0 crossing still moves the whole party ---
@@ -108,7 +108,9 @@ int main() {
   for(int t=0;t<500 && w.area==start;t++) {
    const auto& def=kAreas[static_cast<std::size_t>(w.area)];
    const auto& p=w.walkers[3]; const float dx=def.eastGateX-p.x;
-   auto in=idle(); in[3].x=std::clamp(dx/.04f,-1.f,1.f); in[3].z=std::clamp(-p.z/.04f,-1.f,1.f); w.step(in,15);
+   auto in=idle(); in[3].x=std::clamp(dx/.04f,-1.f,1.f); in[3].z=std::clamp(-p.z/.04f,-1.f,1.f);
+   if(w.gateCooldown==0 && w.nearGate(3) && !w.confirmHeld[3]) in[3].interact=true;
+   w.step(in,15);
   }
   require(w.area==AreaId::Canal,"the fourth player crossing the east gate moves the party");
   checkArrival(w,-5.f,-.6f);
@@ -117,33 +119,33 @@ int main() {
  {
   DistrictWorld w; w.enter(4095);
   walkGate(w,1,4095);
-  require(w.area==AreaId::Canal && w.visits[1]==1,"twelve players walking east with no press reach the Canal");
+  require(w.area==AreaId::Canal && w.visits[1]==1,"twelve players walking east and pressing Confirm reach the Canal");
   checkArrival(w,-5.f,-.6f);
   require(w.gateCooldown==30,"travel sets the 30-tick cooldown at twelve players");
   walkGate(w,-1,4095);
   require(w.area==AreaId::Market && w.visits[0]==2,"twelve players walking west return to the Market");
   checkArrival(w,5.f,-.6f);
  }
- // --- Cross-street gates: north and south, both links, no press ---
+ // --- Cross-street gates: north and south, both links, with Confirm ---
  {
   DistrictWorld w; w.enter(15);
   walkGate(w,1); walkGate(w,1); walkGate(w,1);
   require(w.area==AreaId::SouthbridgeStreet,"Market to Southbridge Street via the chain");
   walkCrossGate(w,2);
-  require(w.area==AreaId::PortlandStreet && w.visits[4]==1,"Southbridge Street north to Portland Street via Green and Franklin, no press");
+  require(w.area==AreaId::PortlandStreet && w.visits[4]==1,"Southbridge Street north to Portland Street via Green and Franklin, with Confirm");
   require(near(w.walkers[0].z,2.3f),"arrival is just inside the Portland south gate");
   walkCrossGate(w,-2);
-  require(w.area==AreaId::SouthbridgeStreet && w.visits[7]==2,"Portland Street south returns to Southbridge Street, no press");
+  require(w.area==AreaId::SouthbridgeStreet && w.visits[7]==2,"Portland Street south returns to Southbridge Street, with Confirm");
   require(near(w.walkers[0].z,-2.3f),"arrival is just inside the Southbridge north gate");
   walkGate(w,-1); require(w.area==AreaId::KelleySquare,"Southbridge Street west to Kelley Square");
   walkCrossGate(w,2);
-  require(w.area==AreaId::WorcesterCommon && w.visits[3]==1,"Kelley Square north to the Common via Main Street, no press");
+  require(w.area==AreaId::WorcesterCommon && w.visits[3]==1,"Kelley Square north to the Common via Main Street, with Confirm");
   walkCrossGate(w,-2);
   // Kelley is visited three times in this block: the chain pass-through,
   // the Southbridge return, and this Common return. (The S1 worker's
   // shipped suite pinned 2; that miscount was masked in the integrated
   // tree by the D2 helper timeout and fails in the stream1 tree too.)
-  require(w.area==AreaId::KelleySquare && w.visits[2]==3,"the Common south returns to Kelley Square via Main Street, no press");
+  require(w.area==AreaId::KelleySquare && w.visits[2]==3,"the Common south returns to Kelley Square via Main Street, with Confirm");
   require(saveWorld(w).rfind("RTWORLD 7 ",0)==0,"seamless travel needs no save-format change (still RTWORLD 7)");
  }
  // --- gateCooldown prevents an immediate bounce-back ---
@@ -156,7 +158,9 @@ int main() {
   w.step(idle(),15);
   require(w.area==AreaId::Canal && w.gateCooldown==29,"one tick inside the cooldown does not bounce the party back");
   for(int t=0;t<29;t++) w.step(idle(),15);
-  require(w.area==AreaId::Market,"once the cooldown expires the gate carries the party back with no press");
+  require(w.area==AreaId::Canal && w.gateCooldown==0,"once the cooldown expires, idle does not auto-travel");
+  { auto go=idle(); go[0].interact=true; w.step(go,15); }
+  require(w.area==AreaId::Market,"a Confirm press after the cooldown travels");
   require(w.gateCooldown==30,"the return travel re-arms the cooldown");
   // Idle ticks after arrival never bounce: the party stands 1.5 inside
   // the gate it came through, outside the radius-1 trigger.
@@ -169,7 +173,9 @@ int main() {
   for(int t=0;t<19;t++) fresh.step(idle(),15);
   require(fresh.area==AreaId::Market,"nineteen ticks inside the enter cooldown do not travel");
   fresh.step(idle(),15);
-  require(fresh.area==AreaId::Canal,"the twentieth tick travels with no press");
+  require(fresh.area==AreaId::Market && fresh.gateCooldown==0,"the twentieth tick does not auto-travel");
+  { auto go=idle(); go[0].interact=true; fresh.step(go,15); }
+  require(fresh.area==AreaId::Canal,"a Confirm press after the enter cooldown travels");
  }
  // --- The scooter still mounts/dismounts on dodge; gates ignore it ---
  {
@@ -201,7 +207,7 @@ int main() {
  // The Rail Conductor guards Portland Street's east gate (kGateGuards),
  // so the boss wins the overlap lens: a press at the platform edge
  // challenges the Conductor, and travel stays blocked until it is
- // beaten. After the defeat the gate travels with no press.
+ // beaten. After the defeat a Confirm press travels.
  {
   Session s; exploreIn(s,AreaId::PortlandStreet,15);
   // (6.2, 0.6) is inside both the east gate (0.67) and the platform
@@ -211,12 +217,12 @@ int main() {
   require(s.world.area==AreaId::PortlandStreet,"a press at the guarded gate does not travel while the guard lives");
   require(s.regionalActive() && s.regional->id()==BossId::RailConductor,"the gate press challenges the guarding Rail Conductor");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].discovered,"the gate press discovers the Conductor");
-  // After the Conductor falls, walking into the gate travels.
+  // After the Conductor falls, a Confirm press at the gate travels.
   Session t; exploreIn(t,AreaId::PortlandStreet,15);
   t.bossProgress.bosses[static_cast<std::size_t>(BossId::RailConductor)].defeated=true;
   placeAtGate(t,6.2f,0.6f);
-  t.step(idle(),15);
-  require(t.world.area==AreaId::Market,"walking into the unguarded gate travels with no press");
+  t.step(press(),15);
+  require(t.world.area==AreaId::Market,"a Confirm press at the unguarded gate travels");
   require(!t.regionalActive(),"the beaten platform stays quiet");
  }
  // --- A gate-zone press never fires a nearby landmark examine ---
@@ -256,5 +262,5 @@ int main() {
   require(n.world.area==AreaId::Canal,"a press at the Market east gate travels instead of chatting");
   require(n.npcs.npcs[static_cast<std::size_t>(NpcId::RecipeBroker)].rel.familiarity==familiarity,"the gate press did not talk to Silas");
  }
- std::cout<<"seamless gate checks="<<checks<<" PASS; gates travel with no press, cooldown 30/20, Technocopia and the boss-gate-guard rule unchanged\n";
+ std::cout<<"seamless gate checks="<<checks<<" PASS; gates travel on Confirm, cooldown 30/20, Technocopia and the boss-gate-guard rule unchanged\n";
 }

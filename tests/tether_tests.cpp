@@ -3,9 +3,9 @@
 // The clamp is wired in DistrictWorld::step(): after movement, before the
 // travel check. The settle scenarios use gate-free arrangements (the
 // diagonal arrangement of verification probe 3, or a shifted centroid),
-// so the S1 auto-travel step cannot fire mid-settle. The two
-// grouped-crossing blocks below use the auto-travel form: the settle
-// itself travels once the cooldown expires.
+// so an accidental Confirm at a gate cannot fire mid-settle. The two
+// grouped-crossing blocks below expire the enter cooldown, then press
+// Confirm to travel.
 #include "gameplay/world.h"
 #include "gameplay/arena.h"
 #include <cmath>
@@ -125,15 +125,17 @@ int main() {
   auto in=idle(); in[0].interact=true; w.step(in,15); w.step(idle(),15);
   require(w.area==AreaId::Market,"lone player at the gate cannot cross without the group");
  }
- // All four players crossing a gate together still works: the settle
- // itself travels once the cooldown expires (auto-travel form).
+ // All four players crossing a gate together still works: after the
+ // enter cooldown expires, a Confirm press travels.
  {
   DistrictWorld w; w.enter(15);
   for(int i=0;i<4;i++) w.walkers[static_cast<std::size_t>(i)]={6.f,-.6f+.4f*static_cast<float>(i)};
   settle(w,10,15);
   require(w.walkers[0].x==6.f,"grouped players at the gate are not clamped");
   settle(w,21,15);
-  require(w.area==AreaId::Canal,"grouped party crosses the east gate together with no press");
+  require(w.area==AreaId::Market,"grouped party does not auto-travel when the cooldown expires");
+  { auto go=idle(); go[0].interact=true; w.step(go,15); }
+  require(w.area==AreaId::Canal,"grouped party crosses the east gate together with Confirm");
   for(unsigned i=0;i<4;i++) require(tetherDistance(w.walkers,15,i)<6.0f,"arriving party is grouped inside the tether");
   require(validWorld(w),"arriving world still satisfies the world invariant");
  }
@@ -244,15 +246,17 @@ int main() {
   for(int i=0;i<4;i++) require(w.walkers[static_cast<std::size_t>(i)].x>=4.9f,"split subgroup reaches its +5 target");
   require(w.area==AreaId::Market,"split subgroup never reaches the gate trigger");
  }
- // All twelve players crossing a gate together still works: the settle
- // itself travels once the cooldown expires (auto-travel form).
+ // All twelve players crossing a gate together still works: after the
+ // enter cooldown expires, a Confirm press travels.
  {
   DistrictWorld w; w.enter(4095);
   for(int i=0;i<12;i++) w.walkers[static_cast<std::size_t>(i)]={6.f,-.6f+.4f*static_cast<float>(i%4)};
   settle(w,10,4095);
   require(w.walkers[0].x==6.f,"grouped twelve at the gate are not clamped");
   settle(w,21,4095);
-  require(w.area==AreaId::Canal,"grouped twelve cross the east gate together with no press");
+  require(w.area==AreaId::Market,"grouped twelve do not auto-travel when the cooldown expires");
+  { auto go=idle(); go[0].interact=true; w.step(go,4095); }
+  require(w.area==AreaId::Canal,"grouped twelve cross the east gate together with Confirm");
   for(unsigned i=0;i<12;i++) require(tetherDistance(w.walkers,4095,i)<tetherRadiusForCount(12),"arriving twelve are grouped inside the tether");
   require(validWorld(w),"arriving world still satisfies the world invariant");
  }

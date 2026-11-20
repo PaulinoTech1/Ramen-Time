@@ -272,28 +272,28 @@ int main() {
    at=found+1;
   }
  }
- // --- The gate prompt gains the location sentence (guarded only) ---
+ // --- The gate prompt names the guard, the gate, and the destination (Confirm to cross) ---
  {
   DistrictWorld w; w.enter(1); w.area=AreaId::Canal;
   w.walkers[0]={6.5f,0.f};
   w.gateGuardName[1]="Kettle Warden";
-  require(w.gatePrompt(0)=="Defeat the Kettle Warden to travel to Kelley Square - the square, the circle, the negotiations. It waits here in this district.","gate prompt: the named guard gains the location sentence");
+  require(w.gatePrompt(0)=="The Kettle Warden guards the east gate to Kelley Square.","gate prompt: the named guard names the gate and the destination");
   w.gateGuardName[1]="boss guarding this gate";
-  require(w.gatePrompt(0)=="Defeat the boss guarding this gate to travel to Kelley Square - the square, the circle, the negotiations. It waits here in this district.","gate prompt: the generic guard gains the location sentence");
+  require(w.gatePrompt(0)=="A boss guards the east gate to Kelley Square.","gate prompt: the generic guard names the gate and the destination");
   w.gateGuardName[1]=nullptr;
-  require(w.gatePrompt(0)=="Cross to travel to Kelley Square - the square, the circle, the negotiations.","gate prompt: the unguarded prompt is unchanged");
+  require(w.gatePrompt(0)=="East gate: Kelley Square. Press Confirm to go.","gate prompt: the unguarded prompt is unchanged");
   // Through the real Session derivation: the guide head carries it.
   HEAP_SESSION(s);
   exploreIn(s,AreaId::PortlandStreet,1);
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].discovered=true;
   s.world.walkers[0]={-6.5f,0.f};
   s.step(idle(),1);
-  require(has(s.explorationGuideText(1),"AT GATE - Defeat the Census Hen to travel to Worcester Common - Burnside Fountain and Turtle Boy. It waits here in this district."),"guide: the at-gate prompt carries the location sentence");
+  require(has(s.explorationGuideText(1),"AT GATE - The Census Hen guards the west gate to Worcester Common."),"guide: the at-gate prompt names the guard, the gate, and the destination");
   HEAP_SESSION(m);
   exploreIn(m,AreaId::Market,1);
   m.world.walkers[0]={6.5f,0.f};
   m.step(idle(),1);
-  require(has(m.explorationGuideText(1),"Cross to travel to Canal Ramen District") && !has(m.explorationGuideText(1),"It waits here"),"guide: no location sentence at an unguarded gate");
+  require(has(m.explorationGuideText(1),"East gate: Canal Ramen District. Press Confirm to go.") && !has(m.explorationGuideText(1),"It waits here"),"guide: no location sentence at an unguarded gate");
  }
  std::cout<<"guard_aware_routes checks="<<checks<<" PASS\n";
  return 0;

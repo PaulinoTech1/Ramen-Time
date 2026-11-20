@@ -137,10 +137,10 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,1);
   s.world.walkers[0]={6.5f,0.f}; // the guarded east gate
   s.step(idle(),1); // refreshes the guard state
-  require(s.explorationGuideText(1).find("AT GATE - Defeat the boss guarding this gate to travel to ")!=std::string::npos,"an undiscovered guard prompts generically");
+  require(s.explorationGuideText(1).find("AT GATE - A boss guards the ")!=std::string::npos,"an undiscovered guard prompts generically");
   discover(s,BossId::KettleWarden);
   s.step(idle(),1);
-  require(s.explorationGuideText(1).find("AT GATE - Defeat the Kettle Warden to travel to ")!=std::string::npos,"a discovered guard prompts by name");
+  require(s.explorationGuideText(1).find("AT GATE - The Kettle Warden guards the ")!=std::string::npos,"a discovered guard prompts by name");
  }
  // --- C2: the objective gates the NextSeal and SusanoGate names; the
  // Recovery objective names no boss at all (Boss 2026-11-15: Geno's
@@ -270,12 +270,15 @@ int main() {
   // run unblocked. Susano guards no gate and stays unbeaten: its
   // record has validity coupling a bare defeat would break.
   for(int b=0;b<static_cast<int>(BossId::Count);b++) { const auto id=static_cast<BossId>(b); if(id!=BossId::SusanoChicken) defeat(s,id); }
-  s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; s.step(idle(),1);
+  s.world.walkers[0]={0.f,0.f}; s.step(idle(),1);
+  { auto go=idle(); go[0].interact=true; s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; s.step(go,1); }
   require(s.world.area==AreaId::Canal && s.world.visits[1]==1,"the first crossing reaches the Canal");
   require(s.explorationGuideText(1).find("Hand-authored schematic")!=std::string::npos,"the first Canal arrival shows the full block");
-  s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; s.step(idle(),1);
+  s.world.walkers[0]={0.f,0.f}; s.step(idle(),1);
+  { auto go=idle(); go[0].interact=true; s.world.walkers[0]={6.5f,0.f}; s.world.gateCooldown=0; s.step(go,1); }
   require(s.world.area==AreaId::KelleySquare,"the east crossing reaches Kelley Square");
-  s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; s.step(idle(),1);
+  s.world.walkers[0]={0.f,0.f}; s.step(idle(),1);
+  { auto go=idle(); go[0].interact=true; s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; s.step(go,1); }
   require(s.world.area==AreaId::Canal && s.world.visits[1]==2,"the return crossing reaches the Canal again");
   require(s.explorationGuideText(1).find("Hand-authored schematic")==std::string::npos && s.explorationGuideText(1).find("Landmarks: Great Bowl Valley")!=std::string::npos,"the second Canal arrival shows the collapsed block");
  }

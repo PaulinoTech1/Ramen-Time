@@ -6,6 +6,7 @@
 #include "tether.h"
 #include "boss_registry.h"
 #include <iomanip>
+#include <cstring>
 #include <limits>
 namespace ramen {
 // Two hand-authored subareas of the Canal District, not all Worcester or a surveyed map.
@@ -456,22 +457,29 @@ struct DistrictWorld {
   const auto& def=kAreas[static_cast<std::size_t>(area)];
   const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
   if(dest==AreaId::Count) return "";
-  // Gate guards: a guarded gate names its living guard and the
-  // destination instead of the crossing prompt, so the requirement is
-  // visible the moment the player arrives, and states that the guard
-  // waits here in this district (D1: the requirement is located, not
-  // just named; the guard's trigger overlaps this gate in this area,
-  // so the sentence is true for every table entry). The name comes from
-  // the transient guard state Session refreshes; with no guard set this
-  // is exactly the unguarded prompt, so unguarded gates read unchanged.
+  // Gate guards: a guarded gate names its living guard, the gate, and
+  // the destination instead of the crossing prompt, so the requirement is
+  // visible the moment the player arrives. The name comes from the
+  // transient guard state Session refreshes; with no guard set this is
+  // exactly the unguarded prompt, so unguarded gates read unchanged.
+  // D1 (location): the sentence names the gate itself, so the
+  // requirement stays located, not just named. Session adds the Collect
+  // retreat when the destination is the Market, so this line never tells
+  // the player they must fight to get home.
+  const std::string full=kAreas[static_cast<std::size_t>(dest)].name;
+  const auto cut=full.find(" - ");
+  const std::string shortName=cut==std::string::npos?full:full.substr(0,cut);
+  const char* sideWord=side==-1?"west":side==1?"east":side==-2?"south":"north";
+  const char* sideLabel=side==-1?"West":side==1?"East":side==-2?"South":"North";
   const int idx=gateSideIndex(side);
   const char* guard=idx>=0?gateGuardName[static_cast<std::size_t>(idx)]:nullptr;
-  if(guard!=nullptr && *guard!='\0') return std::string("Defeat the ")+guard+" to travel to "+kAreas[static_cast<std::size_t>(dest)].name+". It waits here in this district.";
-  // "Cross to travel" (no press): seamless gates travel on walking in.
-  // The G7 binding-render rationale no longer applies to gates, because
-  // no Confirm press is involved; GameActivity's replace() leaves a
-  // prompt with no "Press Confirm" untouched.
-  return std::string("Cross to travel to ")+kAreas[static_cast<std::size_t>(dest)].name+".";
+  if(guard!=nullptr && *guard!='\0') {
+   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+shortName+".";
+   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+shortName+".";
+  }
+  // Confirm to cross (Boss, playtest G-054): standing at a gate no
+  // longer travels on walk-in; the prompt names the press.
+  return std::string(sideLabel)+" gate: "+shortName+". Press Confirm to go.";
  }
  // One per-player status line: the prompt at a gate, " walking" away.
  // The guide's trailing status list and Session's prepended prompt use
@@ -904,7 +912,7 @@ struct DistrictWorld {
   gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
  }
  bool inTechnocopia() const { return area==AreaId::TechnocopiaLobby || area==AreaId::TechnocopiaResearch; }
- void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr) {
+ void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr,bool allowStreetTravel=true) {
   if(!exploring) return;
   crossedGate=false;
   gateCooldown=std::max(0,gateCooldown-1);
@@ -912,7 +920,9 @@ struct DistrictWorld {
   bool travelled=false;
   for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
-   const bool down=active && (in[i].interact || in[i].fire); confirmHeld[i]=down;
+   const bool down=active && (in[i].interact || in[i].fire);
+   const bool confirmEdge=down && !confirmHeld[i];
+   confirmHeld[i]=down;
    if(!active) continue;
    // Scooter mount/dismount on the dodge button (free in exploration).
    // Edge-triggered so holding the button does not toggle repeatedly.
@@ -934,13 +944,15 @@ struct DistrictWorld {
    // never reach this. Only the player who just moved is clamped; idle
    // players are never moved by the tether.
    if(clampToTether(walkers,presence,i)) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
-   // Seamless gates: walking into a street gate travels with no button
-   // press; the party travels together, at most once/tick, and
-   // gateCooldown (30 after travel, 20 on enter) stops ping-pong.
+   // Street gates require a fresh Confirm/X press while standing in
+   // the trigger (Boss, playtest G-054). Walking in no longer crosses.
+   // The party travels together, at most once/tick, and gateCooldown
+   // (30 after travel, 20 on enter) stops ping-pong. Session may pass
+   // allowStreetTravel=false when the current objective says to stay.
    // Session's interaction routing still runs first and consumes the
    // frame when a landmark/NPC fires, and its nearGate guards keep a
    // gate-zone press from firing an interaction instead of traveling.
-   if(travel(i,presence,profiler)) { travelled=true; crossedGate=true; break; } // party travels together, at most once/tick
+   if(allowStreetTravel && confirmEdge && travel(i,presence,profiler)) { travelled=true; crossedGate=true; break; } // party travels together, at most once/tick
   }
   if(!travelled) refresh(presence,profiler);
  }
@@ -1037,7 +1049,7 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(w.area==AreaId::NorwichStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the nation's oldest historical society with a national focus. Press Confirm to examine it.\n"; text+=latticeLiberated?bossVenueHeading(BossId::LatticeBantam)+" (south-east): quiet now. The Lattice Bantam is beaten and this machine shop is liberated.\n":discovered(BossId::LatticeBantam)?bossVenueHeading(BossId::LatticeBantam)+" (south-east): the Lattice Bantam checks the load path in the "+std::string(bossVenue(BossId::LatticeBantam))+" here. Press Confirm to challenge it.\n":""; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Press Confirm to offer a bowl.\n"; }
   if(w.area==AreaId::QuinsigamondLake) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+=brineLiberated?bossVenueHeading(BossId::BrineMatriarch)+" (east): quiet now. The Brine Matriarch is beaten and the broth is balanced.\n":discovered(BossId::BrineMatriarch)?bossVenueHeading(BossId::BrineMatriarch)+" (east): the Brine Matriarch tests every bowl's salinity here. Press Confirm to challenge it.\n":""; text+=orchardLiberated?bossVenueHeading(BossId::OrchardHen)+" (north): quiet now. The Orchard Hen is beaten and the scallions are safe.\n":discovered(BossId::OrchardHen)?bossVenueHeading(BossId::OrchardHen)+" (north): the Orchard Hen keeps the ledger in the "+std::string(bossVenue(BossId::OrchardHen))+" here. Press Confirm to challenge it.\n":""; }
  }
- text+="Left stick / lower-left touch: walk. Walk into a gate to move the whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: ";
+ text+="Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.\nDodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).\nPress Map to see the world map (no fast travel; walk or scooter).\nDetail: two detail slots follow the two closest chunks; adjacent areas stay loaded.\nNearest ramen shop: ";
  for(const auto& slot:w.details) if(slot.lod==WorldLod::High && slot.chunk>=0 && slot.chunk<kWorldChunks) text+=kWorldShops[static_cast<std::size_t>(slot.chunk%8)]; // the 8 shops cycle across the 40 chunks; Market/Canal keep their original mapping. (A pre-existing latent OOB: chunk ids run to 39 but the shop list has 8 entries. It only fired once a worldText call happened outside Market/Canal, which Historical Worcester M2 did first.)
  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) text+="\n"+w.gateLine(i);
  return text;

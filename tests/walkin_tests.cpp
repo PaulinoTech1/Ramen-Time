@@ -29,33 +29,38 @@ int main() {
  auto invalid=MarketOpening::newGame(); invalid.stage=OpeningStage::InsideMarket; invalid.walkers[0]={0,-3.5f}; MarketOpening untouched; check(!loadOpeningState(saveOpeningState(invalid),untouched),"reject checkpoint inside counter");
  std::string old="0 0 0 -1 -1 0 0 0"; MarketOpening legacy; check(loadOpeningState("RTOPEN 1 "+std::to_string(openingHash(old))+"\n"+old,legacy),"old checkpoint supported");
  auto skip=MarketOpening::afterOrder(); skip.stage=OpeningStage::Entrance; skip.entranceTicks=0; check(skip.skipEntrance(),"skip permitted in arrival"); check(skip.step(in,1)&&skip.fightReady(),"skip hands off through normal init"); check(!skip.step(in,1)&&!skip.skipEntrance(),"no duplicate init");
- // A24: a fresh Confirm press skips the entrance, like the touch
- // SKIP ARRIVAL button; a held press (the dialogue bleed), a cancel,
- // and a disconnected player cannot skip; any present player may skip.
+ // Skip is a one-second Charge/R2 hold (or a touch long-press on SKIP
+ // ARRIVAL). Confirm/X never skips, so a mash during the counter
+ // conversation cannot drop the party into the fight early.
  {
   auto o=MarketOpening::afterOrder(); o.stage=OpeningStage::Entrance; o.entranceTicks=0;
   std::array<Input,12> idle{}; for(auto& i:idle) i.connected=true;
   check(!o.step(idle,1) && o.stage==OpeningStage::Entrance && o.entranceTicks==1,"idle ticks advance the entrance");
-  auto press=idle; press[0].interact=true;
-  check(o.step(press,1) && o.fightReady(),"a fresh Confirm press skips the entrance");
-  auto held=MarketOpening::afterOrder(); held.stage=OpeningStage::Entrance; held.entranceTicks=0; held.confirmHeld[0]=true; // the dialogue press is still held
-  check(!held.step(press,1) && held.stage==OpeningStage::Entrance,"a held press cannot skip (no dialogue bleed)");
-  check(!held.step(idle,1) && held.stage==OpeningStage::Entrance,"releasing does not skip either");
-  check(held.step(press,1) && held.fightReady(),"release then press skips");
+  auto confirmPress=idle; confirmPress[0].interact=true; confirmPress[0].fire=true;
+  check(!o.step(confirmPress,1) && o.stage==OpeningStage::Entrance,"a fresh Confirm press does not skip the entrance");
+  auto held=MarketOpening::afterOrder(); held.stage=OpeningStage::Entrance; held.entranceTicks=0; held.confirmHeld[0]=true;
+  check(!held.step(confirmPress,1) && held.stage==OpeningStage::Entrance,"a held Confirm from dialogue does not skip");
+  auto charge=idle; charge[0].charge=true;
+  auto skipper=MarketOpening::afterOrder(); skipper.stage=OpeningStage::Entrance; skipper.entranceTicks=0;
+  bool skipped=false; for(int t=1;t<=kOpeningSkipHoldTicks;t++) if(skipper.step(charge,1)) skipped=true;
+  check(skipped && skipper.fightReady(),"holding Charge for one second skips the entrance");
   auto cancelled=MarketOpening::afterOrder(); cancelled.stage=OpeningStage::Entrance; cancelled.entranceTicks=0;
-  auto cancelPress=idle; cancelPress[0].interact=true; cancelPress[0].cancel=true;
-  check(!cancelled.step(cancelPress,1) && cancelled.stage==OpeningStage::Entrance,"cancel blocks the skip");
+  auto cancelPress=idle; cancelPress[0].charge=true; cancelPress[0].cancel=true;
+  bool cancelSkip=false; for(int t=1;t<=kOpeningSkipHoldTicks;t++) if(cancelled.step(cancelPress,1)) cancelSkip=true;
+  check(!cancelSkip && cancelled.stage==OpeningStage::Entrance,"cancel blocks the Charge skip");
   auto ghost=MarketOpening::afterOrder(); ghost.stage=OpeningStage::Entrance; ghost.entranceTicks=0;
-  auto ghostPress=idle; ghostPress[0].connected=false; ghostPress[0].interact=true;
-  check(!ghost.step(ghostPress,1) && ghost.stage==OpeningStage::Entrance,"a disconnected player cannot skip");
+  auto ghostPress=idle; ghostPress[0].connected=false; ghostPress[0].charge=true;
+  bool ghostSkip=false; for(int t=1;t<=kOpeningSkipHoldTicks;t++) if(ghost.step(ghostPress,1)) ghostSkip=true;
+  check(!ghostSkip && ghost.stage==OpeningStage::Entrance,"a disconnected player cannot skip");
   auto second=MarketOpening::afterOrder(); second.stage=OpeningStage::Entrance; second.entranceTicks=0;
-  auto secondPress=idle; secondPress[1].interact=true;
-  check(second.step(secondPress,3) && second.fightReady(),"any present player may skip");
+  auto secondPress=idle; secondPress[1].charge=true;
+  bool secondSkip=false; for(int t=1;t<=kOpeningSkipHoldTicks;t++) if(second.step(secondPress,3)) secondSkip=true;
+  check(secondSkip && second.fightReady(),"any present player may skip with Charge");
   auto dialogue=MarketOpening::afterOrder(); dialogue.stage=OpeningStage::Dialogue;
   check(!dialogue.skipEntrance(),"skipEntrance refuses outside the entrance");
   Session g; g.opening=MarketOpening::afterOrder(); g.opening.stage=OpeningStage::Entrance; g.opening.entranceTicks=0;
-  std::array<Input,12> gin{}; gin[0].connected=true; gin[0].interact=true;
-  g.step(gin,1);
+  std::array<Input,12> gin{}; gin[0].connected=true; gin[0].charge=true;
+  for(int t=0;t<kOpeningSkipHoldTicks;t++) g.step(gin,1);
   check(g.opening.fightReady() && g.arena.targetHealth==600 && g.arena.finalPhase==3,"the controller skip hands off the full fight through the session");
  }
  Session s; s.opening=MarketOpening::newGame(); s.fortune=FortuneEncounter::mainStory(); check(!s.fortuneBlocking(),"control outside before fortune"); s.opening.stage=OpeningStage::InsideMarket; check(!s.fortuneBlocking(),"fortune deferred until the world is established");

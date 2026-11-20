@@ -947,7 +947,7 @@ int main() {
   s.world.walkers[0].x=-6.5f; s.world.walkers[0].z=0.f; // Market west gate -> Portland
   auto go=idle(); go[0].interact=true; s.step(go,1);
   require(s.world.area==AreaId::PortlandStreet,"the party travels to Portland Street");
-  require(s.ambientText.find("Portland Street - Union Station link, Technocopia")!=std::string::npos,"the banner names the area just entered");
+  require(s.ambientText.find("Now entering Portland Street.")!=std::string::npos,"the banner names the area just entered");
   require(s.ambientText.find("Next: Win the fight.")!=std::string::npos,"the banner carries the objective line, not the generic arrival line (wayfinding re-pin: the objective direction now leads on arrival)");
   require(s.ambientText.find("Technocopia entrance (44 Portland Street)")==std::string::npos,"the Technocopia line no longer hides the objective on arrival");
   require(s.ambientTextTicks==240,"the banner lasts four seconds");
@@ -1125,7 +1125,7 @@ int main() {
   require(g.bossSpotAt(0)==BossId::ChalkComb,"the south gate stands inside the geometry hall trigger");
   const auto gg=g.explorationGuideText(1);
   require(gg.find("challenge the Chalk Comb.")<gg.find("AT GATE"),"the boss prompt precedes the gate prompt in the overlap");
-  require(gg.find("AT GATE - Defeat the Chalk Comb to travel to Kelley Square")!=std::string::npos,"the gate prompt names the guard and the destination below the boss prompt");
+  require(gg.find("AT GATE - The Chalk Comb guards the south gate to Kelley Square")!=std::string::npos,"the gate prompt names the guard and the destination below the boss prompt");
   // Two present players at one trigger get one line each; a player
   // outside presence gets no line.
   HEAP_SESSION(p); exploreIn(p,AreaId::Canal,3);
@@ -1218,11 +1218,11 @@ int main() {
     s.world.walkers[0]={c.gx,c.gz};
     s.step(idle(),1); // one step refreshes the guard state
     const auto guarded=s.explorationGuideText(1);
-    require(guarded.find("AT GATE - Defeat the "+guardName+" to travel to ")!=std::string::npos,"the guarded prompt names the guard and the destination");
+    require(guarded.find("AT GATE - The "+guardName+" guards the ")!=std::string::npos,"the guarded prompt names the guard and the destination");
     defeat(s,c.guard);
     s.step(idle(),1);
     const auto open=s.explorationGuideText(1);
-    require(open.find("AT GATE - Cross to travel to ")!=std::string::npos && open.find("Defeat the "+guardName)==std::string::npos,"the prompt returns to normal once the guard falls");
+    require(open.find("Press Confirm to go.")!=std::string::npos && open.find(std::string("The ")+guardName+" guards the ")==std::string::npos,"the prompt returns to normal once the guard falls");
    }
    // Defeat opens the gate: travel works and the arrival banner fires.
    {
@@ -1230,7 +1230,7 @@ int main() {
     s.world.walkers[0]={c.gx,c.gz}; s.world.gateCooldown=0;
     press(s);
     require(s.world.area==c.dest,"the gate opens once its guard falls");
-    require(s.ambientText.find(kAreas[static_cast<std::size_t>(c.dest)].name)!=std::string::npos && s.ambientTextTicks==240,"the arrival banner fires on travel after the guard falls");
+    require(s.ambientText.find(std::string("Now entering ")+areaShortName(c.dest)+".")!=std::string::npos && s.ambientTextTicks==240,"the arrival banner fires on travel after the guard falls");
    }
   }
   // Portland Street's west gate has two guards: blocked while either
@@ -1241,13 +1241,13 @@ int main() {
    s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].discovered=true; s.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].discovered=true; // C2
    s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0;
    s.step(idle(),1);
-   require(s.explorationGuideText(1).find("AT GATE - Defeat the Census Hen to travel to ")!=std::string::npos,"Portland west names the Census Hen first");
+   require(s.explorationGuideText(1).find("AT GATE - The Census Hen guards the west gate")!=std::string::npos,"Portland west names the Census Hen first");
    press(s);
    require(s.world.area==AreaId::PortlandStreet && !s.regionalActive(),"Portland west stays shut while both guards live");
    s.step(idle(),1);
    defeat(s,BossId::CensusHen);
    s.step(idle(),1);
-   require(s.explorationGuideText(1).find("AT GATE - Defeat the Lantern Fowl to travel to ")!=std::string::npos,"Portland west names the Lantern Fowl once the Census Hen falls");
+   require(s.explorationGuideText(1).find("AT GATE - The Lantern Fowl guards the west gate")!=std::string::npos,"Portland west names the Lantern Fowl once the Census Hen falls");
    s.world.gateCooldown=0;
    press(s);
    require(s.world.area==AreaId::PortlandStreet,"Portland west stays shut while the Lantern Fowl lives");
@@ -1281,7 +1281,7 @@ int main() {
    require(r.restoreWorldState(savedWorld),"the guarded-gate world record restores");
    require(r.restoreBossProgress(savedBoss),"the guarded-gate boss record restores");
    require(r.world.gateBlockMask!=0,"the restore refresh rebuilds the block before any step");
-   require(r.explorationGuideText(1).find("Defeat the Kettle Warden to travel to ")!=std::string::npos,"the guard prompt survives the restore");
+   require(r.explorationGuideText(1).find("The Kettle Warden guards the ")!=std::string::npos,"the guard prompt survives the restore");
    r.world.gateCooldown=0; // a load sets the cooldown to 30; clear it so the mask is what blocks
    r.step(idle(),1); // a load also requires a release before the first edge
    press(r);
@@ -1433,7 +1433,7 @@ int main() {
    s.world.walkers[0]={-6.5f,0.f};
    s.step(idle(),1);
    const auto guide=s.explorationGuideText(1);
-   require(guide.find("Kettle Warden")<guide.find("AT GATE - Defeat the Census Hen"),"the objective stays first and the guard requirement surfaces below it");
+   require(guide.find("Kettle Warden")<guide.find("AT GATE - The Census Hen"),"the objective stays first and the guard requirement surfaces below it");
   }
   // The map route itself stays guard-blind by design: mapRoute is a
   // pure graph derivation and still plots the direct path through a

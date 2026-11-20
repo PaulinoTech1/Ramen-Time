@@ -399,6 +399,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean restoreOpening(byte[] data);
  private native void startOpening(boolean afterOrder);
  private native void skipArrival();
+ private long skipArrivalDownMs=0;
  private native void newCampaign();
  private String checkpointName="arena-checkpoint";
  private native byte[] saveArena();
@@ -624,7 +625,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button dodge=new Button(this); dodge.setText("DODGE / BACK"); dodge.setFocusable(false); dodge.setOnClickListener(v->{ if(!paused && focused) { touchPlayer=controllers.assignments.devices[0]<0; synchronized(inputLock) { if(touchPlayer) { if(inCounter && counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[6]=1; } } hudDirty=true; publish(); } }); actions.addView(dodge);
   // Ramen Counter sits right after the core actions so it is never cut off at the end of the scrolling bar (Boss 2026-11-15).
   Button counter=new Button(this); counter.setText("RAMEN COUNTER"); counter.setFocusable(false); counter.setOnClickListener(v->{ if(!paused && focused) { openCounterRequested=true; hudDirty=true; } }); actions.addView(counter);
-  Button skip=new Button(this); skip.setText("SKIP ARRIVAL"); skip.setFocusable(false); skip.setOnClickListener(v->{ if(!paused && focused) { surface.queueEvent(()->skipArrival()); surface.requestRender(); } }); actions.addView(skip);
+  Button skip=new Button(this); skip.setText("SKIP ARRIVAL"); skip.setFocusable(false); skip.setOnClickListener(null); skip.setOnTouchListener((v,e)->{ if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){ skipArrivalDownMs=android.os.SystemClock.uptimeMillis(); return true; } if(e.getAction()==android.view.MotionEvent.ACTION_UP || e.getAction()==android.view.MotionEvent.ACTION_CANCEL){ if(e.getAction()==android.view.MotionEvent.ACTION_UP && !paused && focused && skipArrivalDownMs>0 && android.os.SystemClock.uptimeMillis()-skipArrivalDownMs>=1000L){ surface.queueEvent(()->skipArrival()); surface.requestRender(); } skipArrivalDownMs=0; return true; } return false; }); actions.addView(skip);
   Button market=new Button(this); market.setText("MARKET OPENING"); market.setFocusable(false); market.setOnClickListener(v->replayOpening()); actions.addView(market);
   Button rest=new Button(this); rest.setText("REST UNTIL MORNING"); rest.setFocusable(false); rest.setOnClickListener(v->{ if(!paused && focused) { restRequested=true; hudDirty=true; } }); actions.addView(rest);
   Button sauces=new Button(this); sauces.setText("SOY SAUCES"); sauces.setFocusable(false); sauces.setOnClickListener(v->{ if(!paused&&focused) { openSoyRequested=true; hudDirty=true; } }); actions.addView(sauces);
@@ -1752,7 +1753,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    hudDirty=false;
    StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to resume / "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+" controllers":"")+"\n").append(openingText()).append('\n');
    String cine=cinematicText(); if(!cine.isEmpty() && !FightHudPolicy.isLiveQtePrompt(cine)) text.append(cineHud(cine)).append('\n'); // single-surface rule: the central cue carries a live prompt (including tutorial practice), so the body never duplicates it; unlike the fight branch there is no live-fight gate because the cue shows for any live prompt
-   if(!walkingScene || paused) text.append(snapshot[126]>=3?"Left stick: walk | Confirm: interact":snapshot[126]<1?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" or "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to skip the entrance (touch: SKIP ARRIVAL).":"");
+   if(!walkingScene || paused) text.append(snapshot[126]>=3?"Left stick: walk | Confirm: interact":snapshot[126]<1?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" or "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?"Hold "+buttonLabel(controllers.keyCodeFor(-1,"Charge"))+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue.":"");
    // Single-surface rule: the opening names disconnected players only; ready players state nothing (the lobby already taught assignments).
    boolean[] openingConnected=new boolean[12]; for(int p=0;p<12;p++) openingConnected[p]=controls[p*STRIDE+5]>0;
    String openingDisconnected=HudFocus.disconnectedLine(mask,openingConnected); if(!openingDisconnected.isEmpty()) text.append("\n").append(openingDisconnected);

@@ -99,11 +99,11 @@ int main() {
   s.world.area=AreaId::Canal;
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Canal beat routes through the Collect retreat, not the guarded west gate");
   s.world.area=AreaId::KelleySquare;
-  require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Kelley beat routes through the Collect retreat");
+  require(has(s.explorationGoal(),"Take the east gate") && lacks(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Kelley beat points east to Southbridge, not back through the Market");
   s.world.area=AreaId::WorcesterCommon;
-  require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Common beat routes through the Collect retreat");
+  require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Common beat routes through the Collect retreat: the south gate is guarded");
   s.world.area=AreaId::NorwichStreet;
-  require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Norwich beat routes through the Collect retreat");
+  require(has(s.explorationGoal(),"Take the east gate") && lacks(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Norwich beat points east toward Southbridge; Collect is only used when the first hop is guarded");
   s.world.area=AreaId::TechnocopiaLobby;
   require(has(s.explorationGoal(),"Exit to Portland Street, then take the south gate"),"the Technocopia beat names the exit and the south gate");
   s.world.area=AreaId::Market;

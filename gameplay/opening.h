@@ -17,7 +17,8 @@ enum class OpeningStage { Dialogue, Entrance, Fight, OutsideMarket, InsideMarket
 inline constexpr bool ajitamaEnforcement(int perBowl) { return perBowl>=4; }
 struct OpeningLine { const char* speaker; const char* text; int ajitama; int choices; };
 inline constexpr int kOpeningMinLineTicks=20;   // a held or mashed button cannot fly through the order
-inline constexpr int kOpeningEntranceTicks=240; // 4 s cinematic at 60 Hz; a fresh Confirm press skips it (A24)
+inline constexpr int kOpeningEntranceTicks=240; // 4 s cinematic at 60 Hz
+inline constexpr int kOpeningSkipHoldTicks=60; // hold Charge/R2 for 1 s to skip; Confirm/X never skips
 inline constexpr int kOpeningLineCount=9;
 inline constexpr int kOpeningFirstChoiceLine=2,kOpeningSecondChoiceLine=5;
 inline constexpr std::array<OpeningLine,kOpeningLineCount> kOpeningScript{{
@@ -68,6 +69,7 @@ struct MarketOpening {
  OpeningStage stage{OpeningStage::Dialogue};
  int line{},selection{},firstChoice{-1},secondChoice{-1},ajitama{},lineTicks{},entranceTicks{};
  std::array<bool,12> confirmHeld{},navHeld{};
+ std::array<int,12> skipHold{}; // Charge hold ticks; transient, never saved
  struct Walker { float x{},z{3.5f}; };
  std::array<Walker,12> walkers{{{-1.8f,3.5f},{-.6f,3.5f},{.6f,3.5f},{1.8f,3.5f},{-1.8f,2.3f},{-.6f,2.3f},{.6f,2.3f},{1.8f,2.3f},{-1.8f,1.1f},{-.6f,1.1f},{.6f,1.1f},{1.8f,1.1f}}}; // grid rows z=3.5/2.3/1.1; slots 0-3 keep the authored positions exactly
  int doorCooldown{};
@@ -108,23 +110,25 @@ struct MarketOpening {
  bool fightReady() const { return stage==OpeningStage::Fight; }
  // Only for resuming a fight checkpoint written before the opening existed. The order is still recorded as four ajitama.
  static MarketOpening afterOrder() { MarketOpening o; o.stage=OpeningStage::Fight; o.line=kOpeningLineCount; o.firstChoice=0; o.secondChoice=0; o.ajitama=4; o.entranceTicks=kOpeningEntranceTicks; return o; }
- void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); }
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); skipHold.fill(0); }
  // Advances one 60 Hz tick. Returns true only on the tick the existing fight should begin.
  bool step(const std::array<Input,12>& in,unsigned presence) {
   if(arrivalActive()) {stepArrival(in,presence);return false;}
   if(stage==OpeningStage::Fight) return false;
   if(walking()) { stepWalking(in,presence); return false; }
   if(stage==OpeningStage::Entrance) {
-   // A24: a fresh Confirm press skips the entrance, like the touch
-   // SKIP ARRIVAL button (same skipEntrance()). The shared confirmHeld
-   // array requires a release first, so the press that advanced the
-   // last dialogue line cannot bleed through and skip the cinematic.
+   // Confirm/X (and Throw) only advances dialogue. Skip is a one-second
+   // Charge/R2 hold, or the touch SKIP ARRIVAL long-press, so mashing
+   // Cross during the counter conversation cannot drop the party into
+   // the first fight before the controls are taught.
    bool skip=false;
    for(unsigned i=0;i<12;i++) {
     const bool active=(presence&(1u<<i))!=0 && in[i].connected;
     const bool pressed=active && !in[i].cancel && (in[i].interact || in[i].fire);
-    if(pressed && !confirmHeld[i]) skip=true;
     confirmHeld[i]=pressed;
+    const bool charge=active && !in[i].cancel && in[i].charge;
+    if(charge) { if(skipHold[i]<100000) ++skipHold[i]; if(skipHold[i]>=kOpeningSkipHoldTicks) skip=true; }
+    else skipHold[i]=0;
    }
    if(skip) skipEntrance();
    if(++entranceTicks>=kOpeningEntranceTicks) { entranceTicks=kOpeningEntranceTicks; stage=OpeningStage::Fight; return true; }

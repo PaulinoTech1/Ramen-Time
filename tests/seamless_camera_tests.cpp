@@ -227,7 +227,7 @@ int main() {
   require(near(exploringFrame.panX,0.f) && near(exploringFrame.panZ,1.5f),"the session camera follows the party centroid while exploring");
   require(near(exploringFrame.tiltY,0.8f) && near(exploringFrame.tiltZ,0.55f) && near(exploringFrame.offsetY,-1.6f) && near(exploringFrame.zoom,1),"exploration keeps the fixed oblique projection");
   const float focusBefore=s.camera.explorationCamera().worldFocusX();
-  s.world.walkers[0]={6.5f,0}; s.world.gateCooldown=0; s.step(idle(),15);
+  { auto go=idle(); go[0].interact=true; s.world.walkers[0]={6.5f,0}; s.world.gateCooldown=0; s.step(go,15); }
   auto in=idle(); in[0].interact=true; s.step(in,15);
   require(s.world.area==AreaId::Canal,"session travel wired to the Canal District");
   require(validWorld(s.world),"the session world is valid after the crossing");
@@ -256,7 +256,7 @@ int main() {
   const auto f=s.camera.frame();
   require(near(f.panX,0.f) && near(f.panZ,0.3f),"the session camera follows the 12-player centroid while exploring");
   const float focusBefore=s.camera.explorationCamera().worldFocusX();
-  s.world.walkers[0]={6.5f,0}; s.world.gateCooldown=0; s.step(idle(),4095);
+  { auto go=idle(); go[0].interact=true; s.world.walkers[0]={6.5f,0}; s.world.gateCooldown=0; s.step(go,4095); }
   require(s.world.area==AreaId::Canal,"twelve-player session travel wired to the Canal District");
   s.step(idle(),4095);
   require(s.camera.explorationCamera().worldFocusX()>focusBefore,"the 12-player session camera focus kept moving east across the boundary");
@@ -274,7 +274,7 @@ int main() {
   for(int t=0;t<5;t++) s.step(idle(),15);
   require(s.world.exploring,"exploring with reduced motion");
   require(gameplayFrame(s.camera.frame()),"reduced motion pins the fixed gameplay frame while exploring");
-  s.world.walkers[0]={6.5f,0}; s.world.gateCooldown=0; s.step(idle(),15);
+  { auto go=idle(); go[0].interact=true; s.world.walkers[0]={6.5f,0}; s.world.gateCooldown=0; s.step(go,15); }
   require(s.world.area==AreaId::Canal,"travel still works with reduced motion");
   require(gameplayFrame(s.camera.frame()),"reduced motion still pins the fixed frame after a crossing");
  }

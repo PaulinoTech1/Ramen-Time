@@ -7,12 +7,16 @@
 // Comb trigger fully covers the Common south gate, so this was the
 // default outcome there. The fix re-arms travel()'s own 30-tick gate
 // cooldown in both stepRegionalFight tails (victory and wipe), the
-// same disarm every other transition uses. These tests pin the fix
-// through the real fight paths: the audit repro, a lens gate, both
-// tails, the Golden rematch and Susano (same tails), the double
-// guard, restore and disconnect interplay, and the preserved
-// behaviors (normal travel after the window, the opening-fight and
-// Convergence exclusions, which need no change and get none).
+// same disarm every other transition uses. Gates now also require a
+// fresh Confirm press to cross, so zero-input travel is gone by
+// construction; the window still matters because it blocks a Confirm
+// press during the window, and travel after the window needs the
+// press. These tests pin the fix through the real fight paths: the
+// audit repro, a lens gate, both tails, the Golden rematch and Susano
+// (same tails), the double guard, restore and disconnect interplay,
+// and the preserved behaviors (a Confirm press travels after the
+// window, the opening-fight and Convergence exclusions, which need no
+// change and get none).
 #include <iostream>
 #include <memory>
 #include <string>
@@ -61,14 +65,28 @@ static void wipeFight(Session& s,unsigned presence) {
 }
 // Step idle ticks and require the area to hold for exactly the grace
 // window: 29 ticks at cooldown 30..2, then the 30th tick (cooldown 0)
-// travels. Returns true when the party travelled on the 30th tick.
+// travels on a Confirm press from a player standing at a gate, and
+// re-arms the cooldown. A Confirm press mid-window must not travel:
+// the window holds against a press, not just against idle input.
+// The press comes only from players standing in a gate zone, so a
+// second walker elsewhere (the convergence circle, the shallows)
+// cannot spend it on an interaction instead. Returns true when the
+// party travelled on the 30th tick.
 static bool holdsWindowThenTravels(Session& s,unsigned presence,AreaId start,AreaId dest) {
+ auto gatePress=[&]() {
+  auto go=idle();
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && s.world.gateSide(i)!=0) go[i].interact=true;
+  return go;
+ };
  for(int t=0;t<29;t++) {
-  s.step(idle(),presence);
+  // The mid-window press replaces one idle tick, so the window is
+  // still exactly 29 steps before the cooldown check below.
+  if(t==14) s.step(gatePress(),presence);
+  else s.step(idle(),presence);
   if(s.world.area!=start) return false;
  }
  if(s.world.gateCooldown!=1) return false;
- s.step(idle(),presence);
+ s.step(gatePress(),presence);
  return s.world.area==dest && s.world.gateCooldown==30;
 }
 int main() {
@@ -85,7 +103,7 @@ int main() {
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated,"victory records the Chalk Comb defeat");
   require(s.world.area==AreaId::WorcesterCommon,"the victory step itself does not travel");
   require(s.world.gateCooldown==30,"the victory tail re-arms the 30-tick gate cooldown");
-  require(holdsWindowThenTravels(s,1,AreaId::WorcesterCommon,AreaId::KelleySquare),"29 idle ticks hold the party; the 30th travels and re-arms the cooldown");
+  require(holdsWindowThenTravels(s,1,AreaId::WorcesterCommon,AreaId::KelleySquare),"29 idle ticks hold the party; a Confirm press on the 30th travels and re-arms the cooldown");
  }
  // --- A lens gate: the Kettle Warden at the Canal east gate ---
  {
@@ -143,6 +161,12 @@ int main() {
   const auto& gold=s.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)];
   require(gold.defeated && gold.bestPhase==3,"the rematch victory records defeat at phase 3");
   require(s.world.gateCooldown==30,"the rematch victory re-arms the cooldown");
+  // The rematch is repeatable by design (startGoldenRematch), so a
+  // Confirm press inside its trigger would start it again instead of
+  // travelling. Step clear of the trigger, staying in the gate zone,
+  // so the window test presses a gate, not a fight.
+  s.world.walkers[0]={-6.5f,0.f};
+  require(s.world.nearGate(0) && !s.world.nearGoldenRematch(0),"the walker stands in the gate zone, clear of the rematch trigger");
   require(holdsWindowThenTravels(s,1,AreaId::Market,AreaId::PortlandStreet),"the rematch victory holds the window, then travels");
  }
  // --- Susano rides the same tail; the shape arrives via a second
@@ -208,10 +232,11 @@ int main() {
   require(loadWorld(unsaved,loaded),"the world record loads");
   require(loaded.gateCooldown==30,"a restore always re-arms the 30-tick cooldown");
   require(loaded.walkers[0].x==6.5f && loaded.walkers[0].z==0.f,"a restore keeps the walker in the gate zone");
-  // A lone restored world holds the window, then travels on its own.
+  // A lone restored world holds the window, then travels on a Confirm
+  // press once the window expires.
   for(int t=0;t<29;t++) { loaded.step(idle(),1); require(loaded.area==AreaId::Market,"a restored party holds the window"); }
-  loaded.step(idle(),1);
-  require(loaded.area==AreaId::Canal && loaded.gateCooldown==30,"a restored party travels once the window expires");
+  { auto go=idle(); go[0].interact=true; loaded.step(go,1); }
+  require(loaded.area==AreaId::Canal && loaded.gateCooldown==30,"a restored party travels on a Confirm press once the window expires");
   // Victory, then save, then restore through the production restore
   // path: still disarmed, guard state rebuilt from the records.
   HEAP_SESSION(s);
@@ -232,8 +257,8 @@ int main() {
   require((r.world.gateBlockMask&(1u<<2))==0,"the restored south gate is rebuilt open (Chalk beaten)");
   require((r.world.gateBlockMask&((1u<<0)|(1u<<1)))==((1u<<0)|(1u<<1)),"the restored living guards still hold the east and west gates");
   for(int t=0;t<29;t++) { r.step(idle(),1); require(r.world.area==AreaId::WorcesterCommon,"the restored party holds the window"); }
-  r.step(idle(),1);
-  require(r.world.area==AreaId::KelleySquare,"the restored party travels once the window expires");
+  { auto go=idle(); go[0].interact=true; r.step(go,1); }
+  require(r.world.area==AreaId::KelleySquare,"the restored party travels on a Confirm press once the window expires");
  }
  // --- Disconnect interplay: a disconnected teammate neither triggers
  // travel nor clears the window; reconnecting mid-window keeps the
@@ -257,11 +282,11 @@ int main() {
   require(s.world.gateCooldown==19,"reconnecting mid-window keeps the countdown running");
   for(int t=0;t<18;t++) s.step(idle(),3);
   require(s.world.area==AreaId::WorcesterCommon,"the reconnected party holds the rest of the window");
-  s.step(idle(),3);
-  require(s.world.area==AreaId::KelleySquare,"the reconnected party travels once the window expires");
+  { auto go=idle(); go[0].interact=true; s.step(go,3); }
+  require(s.world.area==AreaId::KelleySquare,"the reconnected party travels on a Confirm press once the window expires");
  }
  // --- The fix delays travel, it never disables it: walking away and
- // back across a freshly opened gate still travels. ---
+ // back across a freshly opened gate still travels on a Confirm press. ---
  {
   HEAP_SESSION(s);
   exploreIn(s,AreaId::WorcesterCommon,1);
@@ -272,15 +297,15 @@ int main() {
   for(int t=0;t<30;t++) s.step(idle(),1);
   require(s.world.area==AreaId::WorcesterCommon && s.world.gateCooldown==0,"walking away holds the party and the window expires");
   s.world.walkers[0]={0.f,3.8f}; // walk back into the open gate
-  s.step(idle(),1);
-  require(s.world.area==AreaId::KelleySquare,"walking back into an open gate travels");
-  // Plain world travel is untouched: enter, drain, walk in, travel.
+  { auto go=idle(); go[0].interact=true; s.step(go,1); }
+  require(s.world.area==AreaId::KelleySquare,"pressing Confirm back in an open gate travels");
+  // Plain world travel is untouched: enter, drain, walk in, press Confirm, travel.
   DistrictWorld w; w.enter(1);
   for(int t=0;t<20;t++) w.step(idle(),1);
   require(w.gateCooldown==0,"the enter cooldown drains");
   w.walkers[0]={6.5f,0.f};
-  w.step(idle(),1);
-  require(w.area==AreaId::Canal && w.gateCooldown==30,"walking into an open gate travels and re-arms the cooldown");
+  { auto go=idle(); go[0].interact=true; w.step(go,1); }
+  require(w.area==AreaId::Canal && w.gateCooldown==30,"pressing Confirm in an open gate travels and re-arms the cooldown");
  }
  // --- Exclusions, pinned unchanged. The opening fight starts from
  // returnMarket (exploring=false, cooldown 20) and exploration resumes

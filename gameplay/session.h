@@ -639,7 +639,25 @@ struct Session {
     line="Next: The errand: fetch bowls from "+errandPlace+". "+dir+".";
    }
    else if(world.inTechnocopia()) line="Next: The errand: fetch bowls from "+errandPlace+". Exit to Portland Street, then take the south gate.";
-   else line="Next: The errand: fetch bowls from "+errandPlace+". Press Square (Collect) to return to the Market, then take the west gate to Portland Street and the south gate.";
+   else {
+    // Recovery detour: when the FIRST hop toward Southbridge is
+    // unguarded (Kelley east, Norwich east), point at that gate
+    // instead of sending the party back through the Market. Canal and
+    // Common still use Collect because the first hop is guarded.
+    // First-hop, not whole-route: the patch's literal
+    // !route.usesGuardedHop would refuse Norwich, whose LATER hop
+    // (Common south, Chalk Comb) is guarded, contradicting the patch's
+    // own commit message and Norwich test, which name Norwich east as
+    // a detour. The first hop is what the direction names; later hops
+    // are re-derived fresh on arrival, so a guarded later hop is
+    // named when the party reaches it, never walked into blind.
+    const auto route=objectiveRoute(world.area,AreaId::SouthbridgeStreet,bossProgress);
+    const auto dir=firstGateDirection(AreaId::SouthbridgeStreet);
+    if(!dir.empty() && !route.path.empty() && route.firstOriginGuard==BossId::Count)
+     line="Next: The errand: fetch bowls from "+errandPlace+". "+dir+".";
+    else
+     line="Next: The errand: fetch bowls from "+errandPlace+". Press Square (Collect) to return to the Market, then take the west gate to Portland Street and the south gate.";
+   }
    // F14 (append only): seals earned before the opening victory stay
    // visible on the Recovery line. Recovery implies !openingVictory,
    // so the seal count is the whole condition here. The phase reorder
@@ -877,14 +895,35 @@ struct Session {
  // the top of the guide. Same derivation as the guide's per-player status
  // lines (DistrictWorld::gateLine), so the prompt and the status cannot
  // disagree.
+ // When the current objective says to stay in this area (the Miss Ramen
+ // tour on Southbridge), street gates refuse a crossing and the prompt
+ // says so. Collect retreat remains the way out. Transient: no save record.
+ std::string stayInAreaReason() const {
+  const auto o=objectiveState();
+  if(o.phase==ObjectivePhase::Recovery && !missInterior.sequenceComplete && world.area==AreaId::SouthbridgeStreet)
+   return "Stay on Southbridge Street until the tour is done.";
+  return "";
+ }
  std::string gatePromptLines(unsigned presence) const {
   std::string out;
+  const auto stay=stayInAreaReason();
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.nearGate(i)) {
    if(!out.empty()) out+="\n";
-   std::string line=world.gateLine(i);
+   const int side=world.gateSide(i);
    const auto dest=world.gateDestination(i);
-   if(dest!=AreaId::Count && areaIsExitSealed(dest,bossProgress))
-    line+=" A boss waits just inside. Press Square to return to the Market if you need to leave.";
+   const auto guard=livingGateGuard(world.area,side,bossProgress);
+   std::string line;
+   if(!stay.empty()) {
+    line=playerLabel(i)+" AT GATE - "+stay+" Press Square (Collect) to return to the Market if you need to leave.";
+   } else if(dest==AreaId::Market && guard!=BossId::Count) {
+    // The walk back is shut, but Collect is the intended way home.
+    // Do not tell the player they must defeat the boss to reach the Market.
+    line=playerLabel(i)+" AT GATE - A boss guards the "+std::string(gateSideWord(side))+" gate. Press Square (Collect) to return to the Market.";
+   } else {
+    line=world.gateLine(i);
+    if(dest!=AreaId::Count && areaIsExitSealed(dest,bossProgress))
+     line+=" A boss waits just inside. Press Square to return to the Market if you need to leave.";
+   }
    out+=line;
   }
   return out;
@@ -1646,14 +1685,13 @@ struct Session {
  // ambientText, so no stale banner can survive a Continue.
  void showArrivalBanner() {
   if(!ambientText.empty() && ambientTextTicks>0) return;
-  const auto& def=kAreas[static_cast<std::size_t>(world.area)];
   std::string line;
   // Prefer the current objective direction on arrival, even when this
   // area is only a hop toward it. The generic area line (Portland's
   // Technocopia entrance) must not hide the next gate for four seconds.
   line=explorationGoal();
   if(line.empty()) line=areaArrivalLine(world.area,missRamen.sequenceComplete,discoveredBossMask());
-  ambientText=std::string(def.name)+"\n"+line;
+  ambientText=std::string("Now entering ")+areaShortName(world.area)+".\n"+line;
   ambientTextTicks=240;
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }
@@ -3172,7 +3210,7 @@ struct Session {
  // The defeat handoff is a story event, not a voluntary menu action.
  // It must not be blocked by a queued counter story; that story remains pending.
  void openingDefeatGuidance() {
-  ambientText="You're cooked\n";
+  ambientText="You're cooked\nLosing the first Golden Chicken is expected. Level up, then come back.\n";
   {
    const auto& geno=npcDef(NpcId::Geno);
    ambientText+=std::string("\n")+geno.name+" ("+geno.title+"):\n";
@@ -4884,7 +4922,7 @@ struct Session {
     // and return before this line, each with its own ambient line — so an
     // area change across this call is exactly one travel. Announce it.
     const auto areaBefore=world.area;
-    world.step(in,presence,profiler);
+    world.step(in,presence,profiler,stayInAreaReason().empty());
     if(world.area!=areaBefore) showArrivalBanner();
     if(world.crossedGate) progress.changed();
    }
