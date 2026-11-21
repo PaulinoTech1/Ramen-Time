@@ -1230,3 +1230,421 @@ now lives under ~/workspace (durable), not /tmp. Affected-suite results
 were re-measured on the rebuilt tree (world 4,006,127, guard_aware_
 routes 116, gate_transition 15, session_integration 649,
 exploration_guide 2554, replay 192, checksum 1361).
+
+## Batch F — R5 local signals (Surfaces 1+2) + leveling on errand completion (2026-11-21; base 8965162e)
+
+Base: live head 8965162e (suite train P3 landed, parent 01921752, 282
+suites, checksum 1361). Batch F delta: 11 paths (listed in Gates) + this
+entry = 12 paths in the push. The original F gates below ran on base
+01921752; the re-base re-gate ran on 8965162e before the push (see
+"Re-base onto 8965162e" and "Push-time gates").
+
+## Batch F — what was built
+
+- Signal vocabulary, defined once in `gameplay/session.h` (`storySignalFor` /
+  `storySignalLine`): `[!]` + `New` for a new story quest or beat this visit,
+  `[?]` + `Ready` for a pending story choice, `[x]` + `Done` for a finished
+  story whose result is readable this visit. Every signal pairs an ASCII
+  symbol with a word (no hue alone) and names its referent in the line
+  ("at the counter" / "at the Market" + "a story choice/beat/result is
+  waiting"). Signals derive from persisted record state at display time
+  (RTQUEST stages/choices/chosenAt, `storyPending`, visit clocks); no
+  parallel "has new content" flag exists.
+- Surface 1 (guide prompt text): `chatPromptLines`, `npcPromptLines`
+  (roster + Southbridge path), and `walkupPromptLines` append the live
+  signal line (`promptSignalSuffix`, Counter-first then Market) when a
+  prompt line was emitted and the player is in the Market area, so the
+  indicator appears exactly when the prompt would appear;
+  selection-suppressed lines carry no signal. Outside the Market the
+  prompts are unchanged. No signal is added to boss spots (disc
+  vocabulary collision, C2 leak risk). Known edge, FIXED by coherence
+  fix F1 (see "Coherence HOLD fixes F1 + F2" below): with several
+  players at different talk spots in the Market, the per-helper suffix
+  still appends once per non-empty prompt block, but the assembled
+  guide and voice surfaces dedupe to one line (first occurrence kept).
+- Surface 2 (counter and Market text): `Session::counterSignalLine()` is
+  appended to the counter text composition (`app/src/main/cpp/native.cpp`)
+  in the default view only (after the quest text and handoff); panels
+  and modals own the display alone and never see it. The Market signal
+  line (`marketSignalLine`) rides the exploration-guide head
+  (`Session::explorationGuideText`) right after the story line, while
+  exploring in the Market only. Head and prompt suffix are complementary:
+  the head carries the Market line, the suffix is Counter-first, so a
+  pending counter choice still surfaces in the Market prompt block.
+- Surfaces 3 (journal badge) and 4 (3D marker) NOT built (Boss-gated).
+- Text-hide: guide signals are guide text and hide with the text-hide
+  toggle. The counter signal line rides the counter text, and the
+  counter is a forced-visible surface under TextHidePolicy (choice
+  surfaces always show), so the counter line shows whenever the
+  counter text shows. That asymmetry follows the pre-existing policy;
+  no TextHide default was changed.
+- No save-format change, no JNI contract change (156/139), no new
+  persisted state. Replay hashes move only on replays exercising a
+  changed path (none expected; verify in the replay gate).
+
+## D7 fork (Boss, still pending) — learned-knowledge principle, gray cases
+
+Design defaults used; never stalled. Boss rules each:
+
+1. Objective line naming a district and venue for an undiscovered seal
+   holder ("A seal holder waits at the pressure house"): UNCHANGED by
+   this batch (pre-existing surface, not gated here).
+2. Arrival page 3 and the tutorial completion card naming fourteen seals
+   and the final rematch before any discovery: UNCHANGED by this batch
+   (pre-existing surfaces, not gated here).
+3. Principle applied to signals: new signals reveal only discovered
+   facts. Undiscovered quest givers show NOTHING (mirror the journal
+   and map). A signal never names a boss, a seal, or a quest title.
+   (This is the U0 option under D8; see below.)
+
+## D8 fork (Boss, still pending) — indicator design and undiscovered givers
+
+Design defaults used; never stalled. Boss rules each:
+
+1. Glyphs/words: `[!]` New / `[?]` Ready / `[x] Done` (ASCII, matching
+   the journal's existing `[X]` completed glyph; the check mark is `[x]`,
+   not a Unicode glyph, so it renders in the existing text pipeline).
+2. Surfaces: guide prompt text (Surface 1) + counter/Market text
+   (Surface 2) only. No journal badge, no 3D marker.
+3. Text-hide interaction: guide signals hide with the text-hide toggle.
+   The counter signal line shows whenever the counter text shows (the
+   counter is forced-visible under TextHidePolicy; no default changed).
+4. Undiscovered-giver rule: U0, nothing. A discovered quest's signal
+   names its venue and kind, never a quest title, boss, or seal.
+5. Proximity radii: unchanged (2 roster/walk-up, 1.2 chat).
+6. Priority when several signals are live at one trigger: Ready, then
+   New, then Done; one line. The counter trigger is checked before the
+   Market trigger on prompt lines.
+7. Scope note: signals cover the 20 data-driven story quests only
+   (`storyPending` + visit clocks). The four hand-built quests (Solo
+   Bowl, The Right Ramen, Two Bowls in Winter, The Soft Soul) have no
+   pending-branch derivation in the current records and show no signal;
+   extending signals to them is R8/hub work, not this batch.
+
+## Leveling option A (Boss decision 2026-11-20 ~18:10 EST)
+
+- Grant: 50 XP (`kMissRamenErrandXp`, `gameplay/miss_ramen_interior.h`)
+  on Miss Ramen errand completion, via the existing `Session::awardXp`
+  entry point, fired exactly once at the `sequenceComplete` false-to-true
+  transition in the Session Miss Ramen interact branch
+  (`gameplay/session.h`, Miss Ramen interior branch).
+- Arithmetic: errand 50 + first Chintan cook 25 + Mabel first service 25
+  = 100 XP = level 2, reaching the level-2 technique unlocks (Tare
+  Reduction, Broth Emulsification) before the rematch.
+- No save-format change: the grant keys off the already-persisted
+  monotonic RTMISSIN `sequenceComplete` flag; no new persisted field,
+  no version bump, no migration. Curve (100 x level), 1-point-per-level
+  rule, D6, and `kMaxEggDamage` untouched. Per-character first-clear
+  ledger stays Boss-gated and is not needed.
+- Limitation (no migration): saves that already completed the errand
+  before this build lands do NOT receive the 50 XP retroactively; a
+  catch-up grant on load would need a persisted granted-flag (a
+  save-format change) or would re-grant on every load. Completions
+  after this build lands grant exactly once, including after a
+  restore of a pre-completion save.
+- Pre-build check: no leveling code had landed since audit head
+  54252d76 (verified in the f-tree: `awardXp` call sites unchanged —
+  boss wins, two Technocopia grants, cooking, customer; no errand grant).
+- Behavior pinned by the suite: a post-completion press opens the
+  ordering menu at once (`beginOrder` interrupts the last beat instead
+  of waiting it out); no second grant ever fires.
+
+## Gates (Batch F tree, base 01921752 + 11 files; live head re-verified 01921752 after all legs)
+
+Batch F delta, exactly 11 paths — MODIFIED (7): `CMakeLists.txt`,
+`app/src/main/cpp/native.cpp`, `gameplay/miss_ramen_interior.h`,
+`gameplay/session.h`, `gameplay/voice_text.h`, `tools/build-and-test.sh`,
+`tools/verify-gameplay.ps1`; ADDED (4): `tests/errand_xp_tests.cpp`,
+`tests/run-errand-xp-tests.cmd`, `tests/run-signal-tests.cmd`,
+`tests/signal_tests.cpp`. Verified with `f-fix-verify-delta.py` on the
+f-tree (0 missing).
+
+- VM host gate: 284/284 ctest passed, 0 failed; `signal_tests` 41
+  checks (pre-fix; 44 after FIX 1 below), `errand_xp` 53 checks, replay #234 passed;
+  HOST_BENCH_CHECKSUM=1361; digests weather 3502, world_traversal
+  102973, cooperative_arena 3084. Log: `~/workspace/f-scratch/f-gate.log`.
+- PC MSVC gate (PS5Killer, staged zip bb01c942..., 8/8 key files
+  hash-verified): 284/284, 0 failed, checksum 1361, zero
+  warning/error lines. Zip: 33,830,120 B.
+- PC NDK `-fsyntax-only` native.cpp: exit 0; BATCHF_PROBE fired;
+  zero real diagnostics (the only error lines are the probe itself).
+- PC replay: 10/10 checkpoints, tick 600 = 295548579 (golden match),
+  192 checks, REPLAY_EXIT=0.
+- PC runners individually: run-signal-tests.cmd exit 0 (41 checks pre-fix;
+  44 after FIX 1); run-errand-xp-tests.cmd exit 0 (53 checks).
+- PC verify-gameplay.ps1: 285 steps, exactly 1 failed, gradle=1 only
+  (designed signing gate, build.gradle.kts:26, BUILD FAILED in 23 s,
+  zero compile errors, no keystore created). Evidence:
+  docs/evidence/batchf-20261121-065512 on the staged tree.
+- Gradle work-PC fallback: GREEN (run 2026-11-21 ~09:42-09:46 EST,
+  after the work PC came back; sshd had stopped after the sleep, Boss
+  restarted it, and Boss hardened the machine ~09:45 EST: hibernation
+  removed, Windows Update revised, RDP as fallback). Staged zip
+  bb01c942... on the work PC (`C:\Users\muse-build\pc-gate\batchf-gradle`),
+  8/8 key files hash-verified, sync base 01921752. Plain run failed in
+  29 s on the designed signing gate (build.gradle.kts:26, no keystore
+  supplied); keystore retry with the EXISTING debug keystore
+  (`$env:USERPROFILE\.android\debug.keystore`, verified present before
+  the run, none created) and `-PramenVersionCode=26
+  -PramenVersionName=0.1.26`: BUILD SUCCESSFUL in 3m 1s, 116 actionable
+  tasks, 116 executed, GRADLE_EXIT=0. APKs (fresh, 09:45 EST):
+  app-debug.apk 33,414,878 B, app-debug-androidTest.apk 2,261,607 B,
+  controller-diagnostics-debug.apk 3,260,388 B, under
+  `C:\Users\muse-build\gradle-build\`. Unit tests 6/6 passed
+  (MusicPolicyTest 3, HostChecksTest 3, 0 failures/errors/skipped).
+  Transient Kotlin daemon warnings in the log ("Daemon compilation
+  failed: null", "Could not close incremental caches") — the build
+  recovered and finished BUILD SUCCESSFUL; non-fatal, noted only.
+  Log: `~/workspace/f-scratch/pc-batchf-gradle-workpc.log`. Note: the
+  wingate Gradle script's APK glob missed these APKs (they live under
+  `gradle-build\app\outputs\apk\`, not directly under `gradle-build\app\`);
+  verified by direct listing instead. P3 overlap: P3's Gradle leg was
+  dispatched ~09:38 EST but no P3 build was running when this leg ran
+  (0 java processes, no P3 staging dir); this leg ran on an idle machine.
+- Coherence gate: PASS. Link: every signal resolves to a record state
+  (pending branch via `storyPendingQuest`, beat via `questStageView`
+  Visit stage, result via `storyQuestState.resultDue`) and names its
+  venue. Orphan: all three vocabulary entries are used by all three
+  surfaces; no surface invents a signal. Duplicate-fact: one emitter
+  (`session.h` storySignalLine), no parallel flag anywhere.
+  Dead-end: every signal leads to an action (open the counter, open
+  the Market modal, read the beat/result text). Drift: derivation at
+  display time only. Reachability: a counter signal implies a prior
+  counter visit; the Market is the spawn area; no positioned-giver
+  signal exists, so no schedule window applies. Cross-system:
+  text-hide (guide hides, counter line shows with the forced-visible
+  counter), no 3D marker (reduced motion N/A), quests party-wide
+  (disconnect cannot strand), replay presentation-only (signals write
+  nothing; the errand grant touches no replay path — replays cover the
+  opening fight only). Thrown-at-the-wall: without the signals, a
+  pending counter choice is invisible in the world until the counter
+  or journal is opened.
+- Challenger: APPROVE-WITH-FIXES — see "Challenger fixes" below. Both
+  fixes applied and re-gated on host AND PC MSVC: signal_tests 44,
+  errand_xp 53, voice_tests 6416, exploration_guide_tests 2554;
+  checksum 1361.
+
+## Challenger fixes (APPROVE-WITH-FIXES, applied by the fix worker)
+
+Challenger verdict: APPROVE-WITH-FIXES. Two fixes, both small and
+precisely specified; everything else verified (delta exactly 11 files,
+gate numbers check out, vocabulary defined once, no parallel flag, U0
+holds, XP fires exactly once, no save-format change, JNI 156/139).
+
+FIX 1 — Market signal line appeared twice in the visual guide
+(cosmetic duplication, reachable in ordinary play). When only a Market
+signal was live and any talk/chat/walk-up prompt was non-empty in the
+Market, `explorationGuideText` contained the identical Market line
+twice: once in the head (`gameplay/session.h:1763`,
+`marketSignalLine()`) and once in the prompt block via
+`promptSignalSuffix`'s Market fallback (`gameplay/session.h:1527-1533`,
+called at :1373, :1408, :1468). The draft's "head and prompt suffix
+are complementary" claim above is FALSE in this case and is corrected
+here: the suffix now carries the counter signal only.
+- (a) `gameplay/session.h`, `promptSignalSuffix`: returns only the
+  counter line; the `return marketSignalLine();` fallback is deleted;
+  the comment now states the suffix carries the counter signal only
+  and the Market line lives in the guide head. Nothing is lost
+  visually: the head already carries the Market line in the same
+  guide text.
+- (b) `gameplay/voice_text.h`, `voiceGuideText`: after the story-quest
+  guidance line, `if(s.world.area==AreaId::Market)
+  add(s.marketSignalLine());`. Required because voice composes the
+  prompt helpers without the visual head; without this, step (a)
+  would silence the Market signal in voice output.
+- (c) `tests/signal_tests.cpp`: line 113 expectation updated (suffix
+  is empty when only a Market signal is live); new regression block
+  counts occurrences of the Market line in `explorationGuideText`
+  (exactly 1) with a Market signal live and a talk prompt non-empty
+  (Geno roster spot), plus the same exact-once check on
+  `voiceGuideText`. Helper `countOccurrences` added; test includes
+  `gameplay/voice_text.h`.
+- Targeted re-run (failed-leg rule, not a full gate): signal_tests,
+  errand_xp, voice_tests, exploration_guide_tests on the host AND PC
+  MSVC (session.h is shared). Results (host, 2026-11-21, fresh build
+  dir — the prior one was wiped in the runtime restart; build exit 0,
+  zero errors/warnings): signal_tests 44 checks passed (was 41: +3 new
+  requires, suffix empty + guide exact-once + voice exact-once);
+  errand_xp 53 checks passed (unchanged); voice_tests 6416 checks
+  passed; exploration_guide_tests 2554 checks passed. PC MSVC re-gate
+  of the same suites COMPLETED with the same numbers: signal_tests 44,
+  errand_xp 53, voice_tests 6416, exploration_guide_tests 2554.
+  Checksum spot check: HOST_BENCH_CHECKSUM=1361 (expected, unchanged —
+  no stop needed); digests weather 3502, world_traversal 102973,
+  cooperative_arena 3084, all matching the pre-fix gate. No deviation.
+
+FIX 2 — Sync file `base_tree` was stale.
+`~/workspace/f-tree/.github-sync.json` said base_tree
+`7bad326bffdea4a9ed908dedffc348d31bb1ac30`, but commit 01921752's
+true tree (verified live via the API) is
+`92586d4889d08a498b5984d2168b5ab99db6ddcd`. Set to the true tree
+and re-read the file to confirm. No test re-run needed for this fix.
+- Deviations / observations (for the coordinator, not blockers):
+  (1) The f-tree did not exist on arrival and the snapshot script left
+  4 files mismatched on its final pass; all 4 were restored
+  individually via the API and the tree was verified zero-diff vs
+  01921752 (plus the sync file, whose base_commit was corrected from
+  2b778419 to 01921752). (2) A runtime restart killed the first VM
+  gate run mid-build and wiped /tmp/f-gate.log; the gate was re-run
+  incrementally from the surviving build dir with a persistent log.
+  (3) The first Confirm after exploreIn is swallowed by the entry
+  release hold (pre-existing; every existing suite steps idle once
+  before pressing; the new suites follow the convention).
+  (4) Multi-player edge: with several players at different talk spots
+  in the Market, the same signal line can appear once per non-empty
+  prompt block (identical lines, not conflicting facts).
+
+## Re-base onto 8965162e (2026-11-21, re-base worker; push worker finalizes)
+
+- Live head re-verified via the API at re-base time: 8965162e, parent
+  01921752, tree 41ef0cd9a271144d725fdba3f3fe416943a5fdae.
+- Re-based tree `~/workspace/f-rebase-tree` built by verified local copy
+  (snapshot of 8965162e from the f-tree, verified zero-diff) plus the
+  11-path F delta. `~/workspace/f-tree` left untouched.
+- Merge: `gameplay/session.h` was the only file both P3 and F modified.
+  Merged with diff3, exit 0, zero conflict markers. P3's change is one
+  comment hunk (B11: display surfaces landed); F's changes are six
+  pure-insertion hunks (signal vocabulary, three prompt call sites,
+  guide-head Market line, errand XP grant). Both-directions proof:
+  re-based tree vs 8965162e = exactly the 11 F files (7 modified + 4
+  added, 0 missing); re-based tree vs f-tree = exactly the 8 P3 files
+  (6 P3-only + merged session.h + P3 DECISIONS.md, which stays at P3's
+  version; F's entry is this draft, landed at push time).
+- Sync file `.github-sync.json` in the re-based tree set to
+  base_commit 8965162eba68eb44c856ee5347ccd2071100f131 and base_tree
+  41ef0cd9a271144d725fdba3f3fe416943a5fdae, re-read and verified against
+  the API commit object.
+- Full VM re-gate from scratch on the re-based tree (build outside the
+  tree, `~/workspace/f-rebase-build`, removed afterward; no artifacts
+  in the tree): cmake exit 0, build exit 0, zero error/warning lines;
+  ctest 284/284 passed, 0 failed; HOST_BENCH_CHECKSUM=1361 (unchanged);
+  digests weather 3502, world_traversal 102973, cooperative_arena 3084;
+  replay 10/10 checkpoints, tick 600 = 295548579, 192 checks; direct
+  check counts signal_tests 44, errand_xp 53, voice_tests 6416,
+  exploration_guide_tests 2554. Log:
+  `~/workspace/f-scratch/f-rebase-gate.log` (gate 2026-11-21 16:46-18:07
+  UTC). Replay-leg note (challenger re-check 2026-11-21 ~13:18 EST): the
+  gate script's direct replay leg exited 1 (`REPLAY_EXIT=1`, `FAIL:
+  checked-in replay file is readable`) because `f-rebase-gate.sh` ran
+  `replay_tests` from `$HOME` instead of the repo root; the binary reads
+  `tests/replays/opening_fight_600.replay` by relative path
+  (`tests/replay_tests.cpp:299`). Re-ran from the repo root: 10/10
+  checkpoints, tick 600 = 295548579, 192 checks passed (log
+  `~/workspace/f-scratch/f-rebase-replay.log`, output appended to
+  `f-rebase-gate.log` lines 1480-1492); ctest #234 replay also passed.
+  The failure was cwd, not game logic; no shipped-script fix is needed
+  (`tools/build-and-test.sh` never invokes `replay_tests` directly). Note: `tools/verify-gameplay.ps1` is Windows-only (gradlew.bat,
+  cmd.exe, Get-CimInstance) and was NOT run on the VM; its VM-side
+  coverage is this full ctest run (same suites, incl. signal/errand).
+  The script itself is unchanged from the F tree (P3 did not touch it).
+  PC legs on the re-based tree (MSVC, verify, replay, Gradle) are owed
+  by the push pipeline, not this VM re-gate.
+
+## Push-time gates on the re-based tree (base 8965162e, verified before push)
+
+- Live head re-verified via the API immediately before push: 8965162e
+  (parent 01921752, tree 41ef0cd9a271144d725fdba3f3fe416943a5fdae).
+  The suite train's A4 part 2 had not moved main.
+- Delta at push time, verified read-only against base 8965162e
+  (`f-fix2-verify-delta.py`): exactly the 11 F paths below (7 modified
+  + 4 added, 0 missing), plus this entry = 12 paths in the push.
+  Sync file `.github-sync.json` reads base_commit
+  8965162eba68eb44c856ee5347ccd2071100f131 and base_tree
+  41ef0cd9a271144d725fdba3f3fe416943a5fdae, matching the API commit
+  object.
+- Targeted host + PC MSVC re-runs after the coherence HOLD fixes
+  F1 + F2, green with identical counts on both: signal_tests 57,
+  errand_xp 53, voice_tests 6416, exploration_guide_tests 2554;
+  checksum 1361.
+- FULL PC GATES on the re-based tree, all six legs green:
+  - MSVC 284/284, zero warnings, gate-report PASS.
+  - NDK `-fsyntax-only` native.cpp: exit 0.
+  - Replay: 10/10 checkpoints, tick 600 = 295548579.
+  - verify-gameplay.ps1: 285 steps, only gradle=1 failed (the
+    designed signing gate).
+  - Gradle via work-PC fallback: BUILD SUCCESSFUL in 2m 17s,
+    116 tasks, unit tests 6/6. APKs: app-debug.apk 33,418,782 B,
+    controller-diagnostics-debug.apk 3,260,388 B.
+  - Checksum 1361 confirmed twice on the PC legs.
+- Checksum 1361 unchanged throughout: original F gate, re-base
+  re-gate, F1/F2 targeted re-runs, and the full PC gates all read
+  1361. No re-baseline. JNI 156/139 unchanged, no save-format change,
+  no keystore created, no PC project-tree writes.
+- Challenger: APPROVE-WITH-FIXES, both fixes applied (see "Challenger
+  fixes" below), plus the draft citation corrections incorporated in
+  this entry as drafted. Coherence: HOLD LIFTED, PASS on the second
+  re-audit after fixes F1 + F2 below.
+
+Push: landed on main 2026-11-21, parent 8965162e. (Landing commit hash
+is recorded in the push verification, not in this entry, which was
+landed as part of the push itself.)
+
+## Coherence HOLD fixes F1 + F2 (fix worker, 2026-11-21, on the re-based tree, base 8965162e)
+
+Coherence re-audit verdict HOLD, two blocking findings, both
+display/voice-only. The full VM gate on this tree was already green
+(ctest 284/284, checksum 1361, replay 10/10); the challenger re-check
+was APPROVE-WITH-FIXES. Both fixes applied below; the f-tree was not
+touched. No push, no DECISIONS.md landing in the tree, no PC work, no
+keystore, no charges. Targeted re-run only (failed-leg rule), build
+outside the tree (~/workspace/f-fix-build, removed afterward); no
+artifacts left in the tree (only the 3 files below changed).
+
+FIX F1 — Counter signal line repeats in guide and voice when two
+prompt blocks are live (duplicate-fact / double-show). With P0 at
+Tess's chat spot and P1 at Geno's roster spot, the chat block and the
+roster block each append promptSignalSuffix, so the assembled guide
+and voice repeated "[?] Ready at the counter: a story choice is
+waiting." twice (3x if all three blocks are live). Fix chosen:
+dedupe at the two assembly sites, keeping the first occurrence; the
+per-helper suffix is untouched, so the per-helper pins at
+signal_tests.cpp:173 (chat), :177 (roster), :181 (walk-up)
+(pre-existing block) still hold.
+- `gameplay/session.h:1543-1562` (comment :1532-1542): new `Session::dedupeRepeatedLine`
+  (static, pure): removes exact duplicate lines of a given line,
+  keeping the first; order and every other line unchanged.
+- `gameplay/session.h:1869`: `explorationGuideText` returns
+  `dedupeRepeatedLine(head+"\n"+guide,counterSignalLine())`.
+- `gameplay/voice_text.h:176`: `voiceGuideText` returns
+  `Session::dedupeRepeatedLine(head,s.counterSignalLine())`.
+- `tests/signal_tests.cpp:138-159`: new two-player Tess+Geno pin
+  (Market, counter signal Ready live, P0 Tess chat spot, P1 Geno
+  roster spot; 6 requires): both prompt lines show, both helper
+  blocks still carry the signal, and the counter line count == 1 in
+  `explorationGuideText` and == 1 in `voiceGuideText`. Pre-fix the
+  counts were 2 and 2 (auditor's executed probe).
+
+FIX F2 — Counter signal never spoken at the counter (link /
+voice-screen agreement). `voiceCounterText`'s header comment says it
+mirrors the counter JNI ladder exactly, but it appended the handoff
+and never called `counterSignalLine()`, while native.cpp:2219-2221
+appends the signal after the handoff in the default view.
+- `gameplay/voice_text.h:456`: in `voiceCounterText`'s default-view
+  else branch, `add(s.counterSignalLine());` after
+  `add(s.counterQuestHandoffText());`. Header comment updated at
+  :419-421 (handoff + counter signal now listed, speaking ONLY in
+  the default view). No other branch changed: panels/modals above
+  already own the display alone.
+- `tests/signal_tests.cpp:196-222`: new counter-voice pin (7
+  requires): New signal (visit 1, no pending branch, no modal) is
+  present in `voiceCounterText` default view; Ready signal (visit 4,
+  generic branch modal open) is absent under the modal (voice
+  non-empty, modal alone); New signal is absent under the customer
+  panel (panel speaks MABEL).
+
+Targeted re-run (host, 2026-11-21, fresh build dir; build exit 0,
+zero error/warning lines): signal_tests 57 checks passed (was 44:
++6 F1 pin, +7 F2 pin); errand_xp 53 checks passed (unchanged);
+voice_tests 6416 checks passed (unchanged);
+exploration_guide_tests 2554 checks passed (unchanged). Checksum
+spot check: HOST_BENCH_CHECKSUM=1361 (expected, unchanged, no stop
+needed); digests weather 3502, world_traversal 102973,
+cooperative_arena 3084, all matching the pre-fix gate. Log:
+~/workspace/f-scratch/f-fix-run.log (build:
+~/workspace/f-scratch/f-fix-build.log).
+- Correction to the draft's "Known edge" above: the "one line per
+  block" multi-player edge is now FIXED at the assembly sites (F1),
+  not a known edge anymore; the per-helper suffix still appends once
+  per live block, and the assembled surfaces dedupe to one line.
+- Deviation: none. Full ctest suite NOT run (failed-leg rule);
+  verify-gameplay.ps1 NOT run (Windows-only); f-tree untouched.

@@ -158,6 +158,11 @@ inline std::string voiceGuideText(const Session& s,unsigned presence) {
  // present. During Recovery the pick is dormant and voice behaves
  // exactly as today.
  if(!s.activeQuestGuidanceActive()) add(storyQuestGuidanceLine(questIn,&s.bossProgress,s.world.area));
+ // Batch F (R5): the Market signal line speaks here. Voice composes
+ // the prompt helpers without the visual guide head, and the prompt
+ // suffix carries the counter signal only, so without this line the
+ // Market signal would be silent in voice output.
+ if(s.world.area==AreaId::Market) add(s.marketSignalLine());
  add(s.bossPromptLines(presence));
  add(s.selectionPromptLines(presence));
  add(s.npcPromptLines(presence));
@@ -165,7 +170,10 @@ inline std::string voiceGuideText(const Session& s,unsigned presence) {
  add(s.walkupPromptLines(presence));
  add(s.hintLines());
  if(s.world.area!=AreaId::Market && !s.world.inTechnocopia()) add("Press Square (Collect) to return to the Market.");
- return head;
+ // Batch F (R5) coherence fix F1: the prompt blocks above each carry
+ // the counter signal line, so with several players at different talk
+ // spots the same line repeats; keep the first occurrence only.
+ return Session::dedupeRepeatedLine(head,s.counterSignalLine());
 }
 // The opening speakable, mirroring openingText() minus the read-gate
 // footer (its "reading..." / "Press X to continue." flip would restart
@@ -408,8 +416,9 @@ inline std::string voiceRestaurantText(const Session& s,unsigned presence) {
 // story panel alone while the story is active; then the open
 // story-quest modal alone; then the customer or festival panel alone;
 // else the restaurant plus the story observe prompt plus the cat
-// preview plus the hospital line plus the quest text. The hospital
-// line and the quest text speak ONLY in the default view, matching
+// preview plus the hospital line plus the quest text plus the handoff
+// and the counter signal line. The hospital line, the quest text, the
+// handoff, and the counter signal speak ONLY in the default view, matching
 // the display (text-bombardment Batch 2: a panel or modal that owns
 // input owns the display alone). The weather line the Java counter
 // branch prepends is excluded (its intensity/wetness change over
@@ -440,6 +449,11 @@ inline std::string voiceCounterText(const Session& s,unsigned presence) {
   // Batch E (R3): the arc-quest next-step lines speak last in the
   // default view, the same derivation the counter JNI appends.
   add(s.counterQuestHandoffText());
+  // Batch F (R5) coherence fix F2: the counter signal line speaks in
+  // the default view, after the handoff, mirroring the counter JNI
+  // (native.cpp: the handoff, then counterSignalLine). Panels and
+  // modals above own the display alone and never see it.
+  add(s.counterSignalLine());
  }
  return out;
 }

@@ -3,8 +3,11 @@
 // as Miss Ramen. An environmental interaction, not an enemy, not a boss, not
 // required for the campaign: Square near the diner, once the exterior
 // sequence is complete (the door stands open), steps inside for one
-// interior beat per press during a visit. No reward, no achievement, no
-// quest. The interior is GAME FICTION: the counter, the stools, the menu
+// interior beat per press during a visit. No achievement, no quest.
+// Batch F, leveling option A (Boss decision 2026-11-20): completing
+// the tour pays 50 XP (kMissRamenErrandXp, granted by Session at the
+// sequenceComplete transition), so errand + first Chintan cook + Mabel
+// first service total 100 XP = level 2 before the rematch. The interior is GAME FICTION: the counter, the stools, the menu
 // board, the cook, and the house bowls are invented for the game; only the
 // car itself (1948, Lunch Car #812, showroom diner, National Register
 // 2003) is a verified fact, and it is recorded as such in the historical
@@ -17,6 +20,11 @@
 #include "restaurant.h"
 #include "world.h"
 namespace ramen {
+// Batch F, leveling option A: the Miss Ramen errand grant, 50 XP, paid
+// once on tour completion (see Session). Sized so errand 50 + first
+// Chintan cook 25 (kCookingFirstBowlXp) + Mabel first service 25
+// (kCustomerFirstServiceXp) = 100 XP = level 2 (xpForLevel(1)).
+inline constexpr int kMissRamenErrandXp=50;
 struct MissRamenInterior {
  // The diner stands on the west side of Southbridge Street.
  float x{kMissRamenX},z{kMissRamenZ};

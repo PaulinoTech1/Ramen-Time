@@ -1366,6 +1366,11 @@ struct Session {
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": Press Confirm to chat with "+std::string(kChatNames[static_cast<std::size_t>(id)])+".";
   }
+  // Batch F (R5): the story signal rides the prompt block when a
+  // prompt line was emitted, so the indicator appears exactly when
+  // the prompt would appear (selection-suppressed lines carry no
+  // signal). promptSignalSuffix is empty outside the Market.
+  if(!out.empty()) { const std::string sig=promptSignalSuffix(); if(!sig.empty()) out+="\n"+sig; }
   return out;
  }
  // Feel Alive A14: one prompt line per present player standing near a
@@ -1396,6 +1401,11 @@ struct Session {
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": Press Confirm to talk to "+name+".";
   }
+  // Batch F (R5): the story signal rides the prompt block when a
+  // prompt line was emitted, so the indicator appears exactly when
+  // the prompt would appear (selection-suppressed lines carry no
+  // signal). promptSignalSuffix is empty outside the Market.
+  if(!out.empty()) { const std::string sig=promptSignalSuffix(); if(!sig.empty()) out+="\n"+sig; }
   return out;
  }
  // Feel Alive A11: the walk-up branch of the interact routing loop,
@@ -1450,6 +1460,103 @@ struct Session {
    if(speaker<0 || interactClaimedAboveWalkups(i)) continue;
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": Press Confirm to talk to "+std::string(walkupName(speaker))+".";
+  }
+  // Batch F (R5): the story signal rides the prompt block when a
+  // prompt line was emitted, so the indicator appears exactly when
+  // the prompt would appear (selection-suppressed lines carry no
+  // signal). promptSignalSuffix is empty outside the Market.
+  if(!out.empty()) { const std::string sig=promptSignalSuffix(); if(!sig.empty()) out+="\n"+sig; }
+  return out;
+ }
+ // Batch F (R5): the signal vocabulary, defined once here and reused
+ // by the prompt helpers, the guide head, and the counter text
+ // (native.cpp). Every signal pairs a symbol with text, uses no hue
+ // alone, and names its venue. Derived from persisted record state at
+ // display time only: storyPendingQuest for a pending branch, the
+ // stage table via questStageView for a beat landing this visit, and
+ // storyQuestState for a result readable this visit. No parallel "has
+ // new content" flag exists anywhere; reading a signal mutates
+ // nothing. Priority at one trigger: Ready, then New, then Done; one
+ // line. Story quests only (kind Story, in kStoryQuestOrder); the four
+ // hand-built quests have no pending-branch derivation and show no
+ // signal. Undiscovered quests show nothing (U0).
+ enum class StorySignalKind { None, New, Ready, Done };
+ struct StorySignal { StorySignalKind kind; bool fresh; };
+ StorySignal storySignalFor(StoryTrigger trigger,int clock) const {
+  if(storyPendingQuest(quests,clock,trigger)>=0) return {StorySignalKind::Ready,false};
+  // New: a beat lands this visit when the fine stage is a Visit stage
+  // whose threshold is this clock. Prefer a first beat over a later
+  // beat; ties go to the first quest in kStoryQuestOrder.
+  const QuestDerivationInputs in=derivationInputs();
+  StorySignal best{StorySignalKind::None,false};
+  for(const int quest:kStoryQuestOrder) {
+   const QuestRecord* rec=questRecord(quest);
+   if(rec==nullptr || rec->kind!=QuestKind::Story || !storyTriggerMatches(*rec,trigger)) continue;
+   const QuestStageView view=questStageView(quest,in);
+   if(view.lifecycle!=2 || view.stage==nullptr || view.stage->advanceKind!=StageAdvance::Visit || view.stage->advanceParam!=clock) continue;
+   bool fresh=true;
+   for(int s=0;s<rec->stageCount;s++) { const QuestStageDef* d=questStage(*rec,s); if(d->advanceKind==StageAdvance::Visit) { fresh=(s==view.fine); break; } }
+   if(best.kind==StorySignalKind::None || (fresh && !best.fresh)) best={StorySignalKind::New,fresh};
+   if(best.kind==StorySignalKind::New && best.fresh) break;
+  }
+  if(best.kind!=StorySignalKind::None) return best;
+  for(const int quest:kStoryQuestOrder) {
+   const QuestRecord* rec=questRecord(quest);
+   if(rec==nullptr || rec->kind!=QuestKind::Story || !storyTriggerMatches(*rec,trigger)) continue;
+   if(storyQuestState(quests,quest,clock).resultDue) return {StorySignalKind::Done,false};
+  }
+  return {StorySignalKind::None,false};
+ }
+ std::string storySignalLine(StoryTrigger trigger,int clock) const {
+  const StorySignal sig=storySignalFor(trigger,clock);
+  const char* venue=trigger==StoryTrigger::Counter?"the counter":"the Market";
+  switch(sig.kind) {
+   case StorySignalKind::New: return std::string("[!] New at ")+venue+(sig.fresh?": a new story is waiting.":": a new story beat is waiting.");
+   case StorySignalKind::Ready: return std::string("[?] Ready at ")+venue+": a story choice is waiting.";
+   case StorySignalKind::Done: return std::string("[x] Done at ")+venue+": a finished story has a result to read.";
+   default: return {};
+  }
+ }
+ std::string counterSignalLine() const { return storySignalLine(StoryTrigger::Counter,story.visits); }
+ std::string marketSignalLine() const { return storySignalLine(StoryTrigger::Market,world.visits[0]); }
+ // The prompt suffix carries the counter signal only: a pending
+ // counter choice (the line names the counter, so the player knows
+ // where to go). It is empty outside the Market, where the prompt
+ // helpers run, and empty when no counter signal is live. The Market
+ // line lives in the guide head (explorationGuideText), not here, so
+ // the Market signal is never duplicated in the guide.
+ std::string promptSignalSuffix() const {
+  if(world.area!=AreaId::Market) return {};
+  return counterSignalLine();
+ }
+ // Batch F (R5) coherence fix F1: dedupe the prompt signal line at the
+ // assembly sites. Each non-empty prompt block (chat, roster, walk-up)
+ // appends promptSignalSuffix, so with two or more players at different
+ // talk spots the assembled guide and voice text repeat the identical
+ // counter line once per live block (2x for Tess+Geno, 3x if all three
+ // blocks are live), breaking the "one line" rule above. The helpers
+ // keep their suffix (their pins still hold); explorationGuideText and
+ // voiceGuideText run the assembled text through this helper, keeping
+ // the first occurrence of the live counter line and dropping later
+ // exact duplicates. Pure: only exact duplicate lines of the given
+ // line are removed; order and every other line are unchanged.
+ static std::string dedupeRepeatedLine(const std::string& text,const std::string& line) {
+  if(line.empty() || text.empty()) return text;
+  std::string out;
+  bool seen=false;
+  std::size_t pos=0;
+  while(pos<text.size()) {
+   const std::size_t nl=text.find('\n',pos);
+   const std::size_t end=(nl==std::string::npos)?text.size():nl;
+   const std::string cur=text.substr(pos,end-pos);
+   if(cur==line) {
+    if(seen) { if(nl==std::string::npos) break; pos=nl+1; continue; }
+    seen=true;
+   }
+   if(!out.empty()) out+="\n";
+   out+=cur;
+   if(nl==std::string::npos) break;
+   pos=nl+1;
   }
   return out;
  }
@@ -1677,6 +1784,13 @@ struct Session {
   const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
   const auto storyLine=activeQuestGuidanceActive()?std::string{}:storyQuestGuidanceLine(questIn,&bossProgress,world.area);
   if(!storyLine.empty()) { if(!head.empty()) head+="\n"; head+=storyLine; }
+  // Batch F (R5): the Market signal line rides the guide head, after
+  // the story line and before the handoff, while exploring the Market
+  // only; the signal is local to its venue. The counter signal never
+  // shows here (the counter text carries it); the prompt suffix below
+  // is Counter-first, so a pending counter choice still surfaces in
+  // the Market prompt block.
+  if(world.area==AreaId::Market) { const auto marketSig=marketSignalLine(); if(!marketSig.empty()) { if(!head.empty()) head+="\n"; head+=marketSig; } }
   // Batch E (R3): the victory handoff rides after the story line, so
   // the story line's "directly after the campaign objective" placement
   // holds whenever the handoff is absent, and the handoff never pushes
@@ -1749,7 +1863,10 @@ struct Session {
   // Feel Alive A25: the retreat is taught only by the Market arrival
   // line, so the guide names it while exploring away from the Market.
   if(world.area!=AreaId::Market && !world.inTechnocopia()) head+="\nPress Square (Collect) to return to the Market.";
-  return head+"\n"+guide;
+  // Batch F (R5) coherence fix F1: the prompt blocks above each carry
+  // the counter signal line, so with several players at different talk
+  // spots the same line repeats; keep the first occurrence only.
+  return dedupeRepeatedLine(head+"\n"+guide,counterSignalLine());
  }
  // Day 3 G5: the arrival banner. Rides the existing transient-text path
  // (ambientText, 240 ticks = 4 s): the worldText JNI shows it while its
@@ -4798,7 +4915,14 @@ struct Session {
       missInterior.beginOrder(static_cast<int>(i));
       ambientText=missInterior.orderText(meal,presence); ambientTextTicks=240;
      } else if(missRamen.sequenceComplete) {
+      const bool wasComplete=missInterior.sequenceComplete;
       missInterior.interact(static_cast<int>(i),world.visits[7],presence);
+      // Batch F, leveling option A (Boss decision 2026-11-20): the
+      // errand pays 50 XP on completion, keyed to the already-persisted
+      // monotonic RTMISSIN sequenceComplete flag. The transition test
+      // makes the grant exactly once; saves completed before this build
+      // landed receive no retroactive grant (no migration exists).
+      if(!wasComplete && missInterior.sequenceComplete) awardXp(presence,kMissRamenErrandXp,false);
       // F5: the tour beat counts, at the routing site only (the beat
       // texts themselves are unchanged). The count is the per-visit
       // counter after this press, capped at the step count; leaving

@@ -2212,6 +2212,12 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
     // the display alone and never see them.
     const auto handoff=session.counterQuestHandoffText();
     if(!handoff.empty()) text+="\n"+handoff;
+    // Batch F (R5): the counter signal line rides the default view
+    // only, after the quest text and handoff, derived from the
+    // counter visit clock in Session::counterSignalLine. Panels and
+    // modals above own the display alone and never see it.
+    const auto counterSig=session.counterSignalLine();
+    if(!counterSig.empty()) text+="\n"+counterSig;
    }
   }
  }
