@@ -516,8 +516,52 @@ struct Session {
  // C2 spoiler gating, mirroring refreshGateGuards/gatePrompt: a
  // discovered guard is named, an undiscovered one stays generic, and
  // the first living guard is the only one ever named (D2 stays held).
+ // B10 (Boss ruling 2026-11-21, option (c)): when the first hop is
+ // guarded, the line also names the second route when one exists
+ // (alternativeRouteClause below), or says the guard is the only way
+ // in when no route avoids the hop at all (the Truffle Tyrant for
+ // Norwich, Boss decision 2026-11-11). A guard with a second route is
+ // avoidable without fighting it; a guard with none is required.
  // Callers append "."; both guarded forms are complete sentences that
  // take the trailing period exactly like the plain direction.
+ // The second-route clause for a guarded first hop (B10, option (c)).
+ // `route` is the chosen route into `target`; its first hop is held
+ // by a living guard. Returns "" when there is nothing honest to add.
+ // A second route is named only over ground the player knows: visited
+ // areas plus the objective's own destination (the objective already
+ // names it), so the clause never leaks an unvisited area name (B11).
+ // The named route is the full hop list in map short names, plus the
+ // sentence for the first guard on it, C2-gated exactly like the main
+ // guard (discovered named, undiscovered generic, first living guard
+ // only). When no second route runs over known ground, the clause
+ // stays silent unless NO route avoids the hop at all, even through
+ // unvisited ground: then the guard is the only way in and the line
+ // says so. A route that exists only through unvisited ground is
+ // neither named nor denied. Like the guarded forms, the clause
+ // carries no trailing period: the caller appends ".".
+ std::string alternativeRouteClause(AreaId target,const ObjectiveRoute& route) const {
+  if(route.path.size()<2) return "";
+  const unsigned known=world.visited|(1u<<static_cast<unsigned>(target));
+  const auto alt=objectiveRoute(world.area,target,bossProgress,known,route.path[1]);
+  if(alt.path.size()>=2) {
+   BossId altGuard=BossId::Count; std::size_t hop=0;
+   for(std::size_t i=0;i+1<alt.path.size();i++) {
+    altGuard=hopOriginGuard(alt.path[i],alt.path[i+1],bossProgress);
+    if(altGuard!=BossId::Count) { hop=i; break; }
+   }
+   if(altGuard==BossId::Count) return ""; // unreachable: while the chosen route is guarded, no unguarded route exists, so any second route is guarded too
+   std::string via;
+   for(std::size_t i=0;i<alt.path.size();i++) { if(i>0) via+=" -> "; via+=areaShortName(alt.path[i]); }
+   const int side2=mapHopSide(alt.path[hop],alt.path[hop+1]);
+   const std::string guardSentence=bossProgress.bosses[static_cast<std::size_t>(altGuard)].discovered
+    ?"The "+bossShortName(altGuard)+" guards the "+std::string(gateSideWord(side2))+" gate in "+areaShortName(alt.path[hop])
+    :"A boss guards the "+std::string(gateSideWord(side2))+" gate in "+areaShortName(alt.path[hop]);
+   return " Or take the long way: "+via+". "+guardSentence;
+  }
+  const auto anyAlt=objectiveRoute(world.area,target,bossProgress,(1u<<static_cast<unsigned>(AreaId::Count))-1u,route.path[1]);
+  if(anyAlt.path.size()<2) return " There is no other way in";
+  return "";
+ }
  std::string firstGateDirection(AreaId target) const {
   if(target==AreaId::Count || target==world.area) return "";
   const auto route=objectiveRoute(world.area,target,bossProgress);
@@ -542,9 +586,12 @@ struct Session {
   const auto guard=livingGateGuard(world.area,side,bossProgress);
   if(guard==BossId::Count) return "Take the "+sideWord+" gate"+(via.empty()?"":" via "+via)+pocketWarn;
   const std::string here=areaShortName(world.area);
+  std::string line;
   if(bossProgress.bosses[static_cast<std::size_t>(guard)].discovered)
-   return "Defeat the "+bossShortName(guard)+", guarding the "+sideWord+" gate here in "+here+", then "+take+pocketWarn;
-  return "A boss guards the "+sideWord+" gate here in "+here+". Defeat it first, then "+take+pocketWarn;
+   line="Defeat the "+bossShortName(guard)+", guarding the "+sideWord+" gate here in "+here+", then "+take;
+  else
+   line="A boss guards the "+sideWord+" gate here in "+here+". Defeat it first, then "+take;
+  return line+alternativeRouteClause(target,route)+pocketWarn;
  }
  // F11 direction clause for the endgame objective lines: from the
  // Technocopia interiors the hop is the exit plus the first gate from

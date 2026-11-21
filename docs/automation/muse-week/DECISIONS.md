@@ -1648,3 +1648,256 @@ cooperative_arena 3084, all matching the pre-fix gate. Log:
   per live block, and the assembled surfaces dedupe to one line.
 - Deviation: none. Full ctest suite NOT run (failed-leg rule);
   verify-gameplay.ps1 NOT run (Windows-only); f-tree untouched.
+
+## Suite train Batch A4 part 2: B10 guard-guidance wording — name both routes into Canal; Truffle Tyrant required for Norwich (Boss ruling 2026-11-21, option (c))
+
+Base: live head 8965162e (P3, 282 suites, checksum 1361). Branch: main.
+Re-base (2026-11-21): main moved while this batch was unpushed: Batch F
+landed as a881d1e4 (R5 local signals + leveling on errand completion, 284
+suites, checksum 1361, parent 8965162e). This batch was re-based onto
+a881d1e4 by verified local copy (snapshot_main_fixed.py, trees-identical
+check: rebased tree == new head + this batch's changes, zero diffs).
+Overlap with Batch F in 5 files, all merged keeping both batches:
+session.h (Batch F R5 signals + XP grant; this batch alternativeRouteClause
++ firstGateDirection clause), CMakeLists.txt (both test blocks),
+build-and-test.sh (suite count 282 -> 285), verify-gameplay.ps1 (runner
+list: this batch's guard-guidance-both-routes + Batch F's signal-tests
+and errand-xp-tests), DECISIONS.md (both entries kept, Batch F first).
+New base a881d1e4, 285 suites, checksum pin 1361 unchanged. The original
+gates below ran on base 8965162e (283 suites); the re-base re-gate ran on
+a881d1e4 (285 suites) — see "Re-base re-gate onto a881d1e4" below.
+Scope: A4 part (2) ONLY, per the B10 ruling (Boss, 2026-11-21 ~12:07 EST,
+option (c), name both routes). A4 part (1) venue-name single home is P2
+(not built); A4 part (3) B11 is P3 (landed 8965162e); S1 one-way guards
+are out of scope (mechanics + open Boss intent question). No guard
+mechanics, no gate behavior, no guard-table change, no save-format
+change, no JNI change, no canon edit.
+
+Evidence re-verified at the live head (not taken from the Beta Leg 3
+report on trust): the guard table gameplay/world_map.h kGateGuards at
+8965162e names Kelley west / Chashu Emperor and Portland east / Rail
+Conductor, exactly as Beta Leg 3 section 4 / R7 read it at 933437c0; a
+host probe at this head confirms objectiveRoute Kelley to Canal =
+direct (guardedHop, firstOriginGuard ChashuEmperor 15), the long way
+Kelley-Southbridge-Portland-Market-Canal crosses Portland-Market
+guarded by RailConductor 3, and Common to Norwich has no other route
+(Norwich degree 1). The old guidance from Kelley at 0 seals read "A
+boss guards the west gate here in Kelley Square. Defeat it first,
+then take the west gate" (Session::firstGateDirection), naming only
+the direct route.
+
+Change (gameplay/world_map.h, gameplay/session.h):
+- objectiveRoute gains an optional avoidHop parameter (default Count):
+  the BFS skips only the edge out of `from` to that area, never the
+  area itself, so a caller can ask for the best route that does not
+  start with a given hop. Default callers read the same route as
+  before.
+- Session::alternativeRouteClause (new, called from firstGateDirection
+  when the first hop is guarded): a second route is named only over
+  ground the player knows (visited areas plus the objective's own
+  destination, which the objective already names), so the clause never
+  leaks an unvisited area name (B11). The named route is the full hop
+  list in map short names, plus the sentence for the first guarded hop
+  on it, C2-gated exactly like the main guard (discovered named,
+  undiscovered generic, first living guard only). When no second route
+  runs over known ground, the clause stays silent unless NO route
+  avoids the hop at all, even through unvisited ground: then the guard
+  is the only way in and the line says "There is no other way in"
+  (Truffle Tyrant for Norwich, Boss decision 2026-11-11: the Tyrant
+  stays a guard, required for Norwich). A route that exists only
+  through unvisited ground is neither named nor denied.
+- The guarded forms themselves are unchanged apart from the appended
+  clause; the gate prompt shape "Defeat the <Boss> to travel to
+  <Area>." (DistrictWorld::gatePrompt) is untouched, as instructed.
+
+Wording, Kelley at 0 seals (both guards discovered): "Defeat the
+Chashu Emperor, guarding the west gate here in Kelley Square, then
+take the west gate Or take the long way: Kelley Square ->
+Southbridge Street -> Portland Street -> Worcester Public Ramen
+Market -> Canal Ramen District. The Rail Conductor guards the east
+gate in Portland Street." (plus the pocket warning when Canal is
+sealed). Undiscovered guards stay generic on both routes. D2 stays
+held per hop: each route names only the first living guard of its own
+first guarded hop; the two guards across the two routes are the
+ruling's own content (direct Chashu Emperor, long way Rail
+Conductor), not a second guard on one gate. Join note: the long-way
+guard sentence runs into the pocket warning with no period ("...in
+Portland Street A boss waits just inside"), matching the existing
+pinned join ("Take the east gate A boss waits just inside.",
+tests/r3_handoff_tests.cpp:283); the clause carries no trailing
+period because the caller appends "." (no ".." anywhere, pinned).
+
+Tests (one new suite, registered per the standing pattern — CMake
+block, run-*.cmd runner, verify-gameplay.ps1 runner name, count
+comment 282 to 283): guard_guidance_both_routes, 24 checks PASS —
+avoidHop edge-only pins (full-graph long way via the Common, known-
+ground long way via Southbridge, Norwich no-route), the B10 exact
+wording over the C2 table on both guards, the objective line naming
+both routes with no doubled period, beating the direct guard
+restoring the plain direction, the unvisited-ground silence case,
+and the Truffle-required objective line (13/14 seals, generic /
+discovered / defeated). Re-pins in existing suites: guard_aware_routes
+Truffle C2 row gains "There is no other way in" (the only C2 row
+that changes; the other eight read unchanged, probe-verified) and
+the audit case pins the sentence in both forms; r1_guidance_map and
+r1_m4_guidance pins read unchanged (Canal-Kelley alt needs unvisited
+ground). Pin counts: guard_guidance_both_routes 24, guard_aware_
+routes 116, r1_guidance_map 113, r1_m4_guidance 1404.
+
+GATES (VM leg exact; PC + Gradle legs below):
+- VM host gate (build dir ~/workspace/a4p2-build-out, from scratch
+  with one runtime-restart resume at 141/283 targets, incremental
+  resume, no --clean): configure exit 0, build exit 0, zero warnings;
+  full ctest 283/283, 0 failed, 80.17 s; HOST_BENCH_CHECKSUM=1361
+  (profile_bench); replay 10/10 checkpoints, tick 600 =
+  295548579, 192 checks, REPLAY_RESULT PASS; jni_contract 162 checks
+  (156/139 unchanged); save_integrity 27548 checks PASS. Affected
+  suites re-measured standalone on the final tree: guard_guidance_
+  both_routes 24, guard_aware_routes 116, r1_guidance_map 113,
+  r1_m4_guidance 1404.
+- PC gates (PS5Killer, staged tree zip SHA-256
+  855a5cdc1e3118de013be0f78dd12e9cea3568916024b331384aab5e3185f39b,
+  manifest 1360/1360 match, 0 missing, 0 extra, sync base_commit
+  8965162e): MSVC full gate exit 0, 283/283 tests passed, 0 failed,
+  zero warnings, HOST_BENCH_CHECKSUM=1361 (pc-a4p2-gate-gate.log);
+  verify-gameplay exit 1 with exactly one failed command, gradle
+  (the designed signing gate, no keystore on PS5Killer; JUnit 0
+  tests because gradle failed before tests, Lint report missing —
+  same shape as P3), all 283 native runners exit 0 (exit-codes.txt,
+  284 entries, only gradle=1), source unchanged during verification
+  True, guard_aware_routes 116 PASS and guard_guidance_both_routes
+  24 PASS on the PC (pc-a4p2-gate-verify.log); replay REPLAY_RESULT PASS, 10/10 checkpoints, tick 600 = 295548579,
+  192 checks (pc-a4p2-gate-verify-utf8.log; the remote
+  pc-a4p2-gate-replay.log was not shipped and pc-replay-run.log is
+  empty); NDK native.cpp compiles clean under
+  NDK clang, NATIVE_CLANG_EXIT=0, probe correctly fails
+  (pc-a4p2-gate-ndk log). The verify wrapper's .done file arrived late (worker-observed on
+  the PC; no shipped log records the wrapper timing): a Gradle daemon
+  java (PID 30112, started 14:21:21, 12 s after the wrapper) held the
+  wrapper's stdout pipe open after the inner script had finished; it
+  was stopped by hand (my run's own residue) and the wrapper then
+  wrote VERIFY_EXIT=1. That exit value is corroborated by
+  exit-codes.txt (284 entries, only gradle=1). No gate
+  result depended on that kill; the inner script had already
+  printed its summary and written exit-codes.txt.
+- Gradle leg (work-PC fallback, staged zip same SHA, manifest
+  1360/1360, shared gradle-build dir cleaned first per the P3
+  lesson — listing showed only generated outputs app,
+  controller-diagnostics, Ramen Time; keystore and staged tree
+  verified intact before and after): plain run exit 1 in 25 s on
+  the designed signing gate, keystore run BUILD SUCCESSFUL in
+  2 m 36 s, 116 actionable tasks, 116 executed,
+  GRADLE_KEYSTORE_EXIT=0, GRADLE_EXIT=0 (pc-gradle-workpc.log).
+  No keystore created, no waiver.
+- Spot-check on the exact final tree (VM, after the entry was
+  completed; the only change since the full build was this entry's
+  docs text, which no binary depends on): HOST_BENCH_CHECKSUM=1361,
+  replay 10/10 checkpoints with tick 600 = 295548579, 192 checks,
+  guard_guidance_both_routes 24 PASS, guard_aware_routes 116 PASS,
+  jni_contract 162 checks.
+
+Coherence self-audit (read-only, on the diff; independent challenger /
+coherence review owed via the coordinator): PASS. No new datum (the
+route string derives from kAreas via areaShortName, the guard
+sentence mirrors the mapText annotation phrasing, "There is no other
+way in" lives in one helper); no orphan (the clause is reachable
+from every guarded firstGateDirection caller and drops with the
+guard); no drift (firstGateDirection stays the single home for the
+guarded direction; gatePrompt, mapText annotations, and
+firstHopGateText unchanged); cross-system: persistence/replay/JNI
+unchanged (no checkpoint, contract, or native.cpp touch; the
+objectiveRoute default keeps every existing caller byte-identical,
+verified by the unchanged r1 pins and the 283/283 gate); removal
+test: removing the batch re-opens the B10 wording gap (Kelley names
+only the direct route, Norwich never says required), so the batch is
+connected, not a pile. OBSERVATION (adjacent surface, out of the
+audited B10 scope, NOT fixed here): the long-way clause names the
+route over known ground, so a player who HAS visited the Common
+gets the Common route named instead of the Southbridge route (BFS
+area order over the full graph); at 0 seals a player who reached Kelley the ordinary way (via
+Southbridge, no Common detour) has not visited the Common, so the
+ruling's Southbridge route is the one named for them; a player who
+detoured into the Common (enterable at 0 seals via Kelley north;
+Collect retreats to the Market) and walked back to Kelley, or any
+later-seal player who has visited the Common, sees the Common route
+instead. That is the router's honest answer for their
+visited ground, not a leak, and needs no scope decision.
+
+Recovery note (2026-11-21): a runtime restart killed the first VM
+build at 141/283 targets. The build dir survived under ~/workspace
+(durable, never /tmp); the build resumed incrementally from the same
+command with no --clean and finished green (283/283). No tree file
+was lost; the snapshot, the edits, and the evidence draft all live
+under ~/workspace.
+
+Re-base re-gate onto a881d1e4 (2026-11-21, Batch F landed while this
+batch was unpushed; re-base worker, no push):
+- Re-base: verified local copy (snapshot_main_fixed.py onto
+  a881d1e4, live head verified twice via the API before the re-base (ref heads/main and
+  the commit object) and once more after all gates, parent 8965162e, tree
+  0046066310d972dad300c22eb7a3dbd8f5449e19). Trees-identical check:
+  rebased tree == new head + this batch's changes, zero diffs.
+  Overlap in 5 files, all merged keeping both batches: session.h
+  (git merge-file, clean: Batch F R5 signals + XP grant and this
+  batch alternativeRouteClause + firstGateDirection clause),
+  CMakeLists.txt (git merge-file, clean: both test blocks),
+  build-and-test.sh (same-line count conflict 282 -> 284 / 283,
+  merged to 285 = 282 + 2 Batch F + 1 this batch),
+  verify-gameplay.ps1 (same-line runner-list conflict, merged by
+  list construction and verified: this batch's
+  guard-guidance-both-routes after guard-aware-routes, Batch F's
+  signal-tests and errand-xp-tests appended at the end),
+  DECISIONS.md (both entries kept, Batch F first). Non-overlap files
+  copied verbatim (world_map.h, guard_aware_routes_tests.cpp, the two
+  new guard-guidance files). add_test count 285 (282 + 2 + 1).
+  .github-sync.json base_commit corrected to a881d1e4, base_tree to
+  00460663, verified against the live ref.
+- VM host gate (build dir ~/workspace/a4p2-build-out, incremental;
+  a runtime restart killed the first build at 23% / 81 targets and
+  the build resumed from the same command with no --clean):
+  configure exit 0, build exit 0, zero warnings; full ctest 285/285,
+  0 failed; HOST_BENCH_CHECKSUM=1361 (profile_bench); replay 10/10
+  checkpoints, tick 600 = 295548579, 192 checks, REPLAY_RESULT PASS;
+  jni_contract 162 checks (156/139 unchanged); save_integrity PASS.
+  New suites on the VM: guard_guidance_both_routes PASS,
+  signal_tests PASS, errand_xp PASS.
+- PC gates (PS5Killer, stage a4p2-rebase-gate, staged zip SHA-256
+  b620d7bbca700e49e1a32f31f0613ee419d89a92ba8cd279b4ae2fed433dd760,
+  manifest 1364/1364 match, 0 missing, 0 extra, sync base_commit
+  a881d1e4): MSVC full gate exit 0, 285/285 tests passed, 0 failed,
+  zero warnings, HOST_BENCH_CHECKSUM=1361; verify-gameplay exit 1
+  with exactly one failed command, gradle (the designed signing
+  gate, no keystore on PS5Killer; JUnit 0, Lint report missing,
+  same shape as P3 and the original A4p2 gate), all 284 native
+  runners exit 0 (exit-codes.txt, 286 entries, only gradle=1),
+  source unchanged during verification True,
+  guard_guidance_both_routes and guard_aware_routes exit 0 on the
+  PC; replay REPLAY_EXIT=0, 10/10 checkpoints, tick 600 =
+  295548579, 192 checks, REPLAY_RESULT PASS; NDK native.cpp compiles
+  clean under NDK clang, NATIVE_CLANG_EXIT=0, probe correctly fails.
+  The verify wrapper's .done file arrived late, same shape as the
+  original gate (worker-observed on the PC; no shipped log records the PID or start time — the PID is corroborated only by the worker's own stop script, ~/workspace/a4p2-pc/stop-java.ps1): a Gradle daemon java (PID 26516, started 15:23:41,
+  the verify run's own residue) held the wrapper's stdout pipe open
+  after the inner script had finished; it was stopped by hand and
+  the wrapper then wrote VERIFY_EXIT=1. That exit value is
+  corroborated by exit-codes.txt (286 entries, only gradle=1). No
+  gate result depended on that kill; the inner script had already
+  printed its summary and written exit-codes.txt.
+- Gradle leg (work-PC fallback, stage a4p2-rebase-gradle, same zip
+  SHA, manifest 1364/1364, shared gradle-build dir cleaned first per
+  the P3 lesson: listing showed only generated outputs app,
+  controller-diagnostics, Ramen Time; keystore and staged tree
+  verified intact before and after): plain run exit 1 in 23 s on
+  the designed signing gate, keystore run BUILD SUCCESSFUL in
+  2 m 30 s, 116 actionable tasks, 116 executed,
+  GRADLE_KEYSTORE_EXIT=0, GRADLE_EXIT=0. No keystore created, no
+  waiver. APK list empty in the log, same as the original A4p2
+  Gradle run (the APK glob paths do not match the redirected build
+  layout); the build itself succeeded with 116 tasks.
+- Suite count changed 283 -> 285 (Batch F +2, this batch +1);
+  checksum pin 1361 unchanged, replay identical. No
+  checksum re-baseline was needed or requested.
+
+Landing commit: [TO FILL after push — P3's entry omitted it; this
+entry names the push hash.]
+

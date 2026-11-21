@@ -346,7 +346,15 @@ struct ObjectiveRoute {
  BossId firstOriginGuard{BossId::Count};
  BossId firstArrivalGuard{BossId::Count};
 };
-inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& progress,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u) {
+// B10 (Boss ruling 2026-11-21, option (c)): avoidHop is the one
+// first-hop area a caller wants a route WITHOUT, so the guidance can
+// name a second route when the first hop is guarded. The exclusion
+// applies only to the edge out of `from` (the root is popped once:
+// prev[from] is set, so it is never re-queued), never to the area
+// itself, which the route may still reach by the long way round.
+// Default Count means no exclusion: every existing caller reads the
+// same route as before.
+inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& progress,unsigned knownAreas=(1u<<static_cast<unsigned>(AreaId::Count))-1u,AreaId avoidHop=AreaId::Count) {
  ObjectiveRoute route;
  auto search=[&](bool allowGuarded,bool avoidOptionalPockets)->bool {
   route=ObjectiveRoute{};
@@ -362,6 +370,7 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
     if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
     if(prev[static_cast<std::size_t>(next)]>=0) continue;
     float d=0; if(!mapEdge(cur,next,d)) continue;
+    if(avoidHop!=AreaId::Count && cur==from && next==avoidHop) continue;
     if(hopOriginGuard(cur,next,progress)!=BossId::Count && !allowGuarded) continue;
     if(avoidOptionalPockets && areaIsExitSealed(next,progress) && next!=to) continue;
     prev[static_cast<std::size_t>(next)]=static_cast<int>(cur);

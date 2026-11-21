@@ -95,6 +95,11 @@ int main() {
    const std::string plain="Take the "+sideWord+" gate"+(via.empty()?"":" via "+via);
    const std::string generic="A boss guards the "+sideWord+" gate here in "+areaShortName(g.area)+". Defeat it first, then "+take;
    const std::string named="Defeat the "+bossShortName(g.boss)+", guarding the "+sideWord+" gate here in "+areaShortName(g.area)+", then "+take;
+   // B10 (A4 part 2): the Truffle Tyrant is the only way into
+   // Norwich (Norwich has no other neighbour), so its rows carry
+   // "There is no other way in"; every other guard has a second
+   // route and reads unchanged.
+   const std::string onlyWay=(g.boss==BossId::TruffleTyrant)?" There is no other way in":"";
    // The Portland west gate is the one guard with an unguarded
    // detour: the south loop reaches the Common without the west hop.
    const bool bypass=g.area==AreaId::PortlandStreet && g.side==-1;
@@ -117,10 +122,10 @@ int main() {
     else require(s.firstGateDirection(dest)==plain+warn(),"defeated guard: the plain direction returns with the pocket warning");
     continue;
    }
-   require(s.firstGateDirection(dest)==generic+warn(),"undiscovered guard: the generic direction names no boss");
+   require(s.firstGateDirection(dest)==generic+onlyWay+warn(),"undiscovered guard: the generic direction names no boss");
    require(!has(s.firstGateDirection(dest),bossShortName(g.boss).c_str()),"undiscovered guard: the direction carries no boss name");
    s.bossProgress.bosses[static_cast<std::size_t>(g.boss)].discovered=true;
-   require(s.firstGateDirection(dest)==named+warn(),"discovered guard: the direction names the guard and the gate");
+   require(s.firstGateDirection(dest)==named+onlyWay+warn(),"discovered guard: the direction names the guard and the gate");
    s.bossProgress.bosses[static_cast<std::size_t>(g.boss)].defeated=true;
    // The Census row still faces the living Lantern Fowl, so it stays
    // generic (undiscovered second guard); every other row goes plain.
@@ -136,11 +141,11 @@ int main() {
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional" && def.id!=BossId::LatticeBantam) { auto& r=s.bossProgress.bosses[static_cast<std::size_t>(def.id)]; r.defeated=true; r.encountered=true; r.bestPhase=1; }
   const auto goal=s.explorationGoal();
   require(has(goal,"Seals 13/14"),"audit case: thirteen seals");
-  require(has(goal,"A boss guards the west gate here in Worcester Common. Defeat it first, then take the west gate."),"audit case: the objective names the guard requirement generically");
+  require(has(goal,"A boss guards the west gate here in Worcester Common. Defeat it first, then take the west gate There is no other way in."),"audit case: the objective names the guard requirement generically");
   require(!has(goal,"Truffle"),"audit case: the undiscovered Truffle Tyrant is never named");
   require(!has(goal,"Take the west gate"),"audit case: the plain direction is gone while the gate is shut");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].discovered=true;
-  require(has(s.explorationGoal(),"Defeat the Truffle Tyrant, guarding the west gate here in Worcester Common, then take the west gate."),"audit case: discovery names the Truffle Tyrant in the objective");
+  require(has(s.explorationGoal(),"Defeat the Truffle Tyrant, guarding the west gate here in Worcester Common, then take the west gate There is no other way in."),"audit case: discovery names the Truffle Tyrant in the objective");
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::TruffleTyrant)].defeated=true;
   require(has(s.explorationGoal(),"Take the west gate."),"audit case: defeating the guard restores the plain direction");
  }
