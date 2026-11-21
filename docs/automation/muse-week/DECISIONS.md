@@ -1898,6 +1898,5 @@ batch was unpushed; re-base worker, no push):
   checksum pin 1361 unchanged, replay identical. No
   checksum re-baseline was needed or requested.
 
-Landing commit: [TO FILL after push — P3's entry omitted it; this
-entry names the push hash.]
+Landing commit: 177f4c57d31e10203f66a7e1fb014e09b8b1571e (pushed 2026-11-21, parent a881d1e4).
 
