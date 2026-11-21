@@ -4,7 +4,7 @@
   "name": "Small Hands",
   "orientation": "landscape",
   "meta": {
-    "description": "Smaller controls close to the bottom corners, for small hands. All ten actions.",
+    "description": "Smaller controls close to the bottom corners, for small hands. All eleven actions.",
     "source": "Ramen Controller Studio preset"
   },
   "controls": [
@@ -249,6 +249,22 @@
       "visible": true,
       "hitScale": 1,
       "action": "Explore",
+      "shape": "circle"
+    },
+    {
+      "id": "lockon-btn",
+      "type": "button",
+      "anchor": "bottom-right",
+      "dx": -0.095,
+      "dy": -0.31,
+      "w": 0.055,
+      "h": 0.13,
+      "rotation": 0,
+      "opacity": 1,
+      "label": "Lock on",
+      "visible": true,
+      "hitScale": 1,
+      "action": "Lock on",
       "shape": "circle"
     }
   ]

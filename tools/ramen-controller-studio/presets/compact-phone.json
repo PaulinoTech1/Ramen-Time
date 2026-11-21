@@ -4,7 +4,7 @@
   "name": "Compact Phone",
   "orientation": "landscape",
   "meta": {
-    "description": "Smaller controls pulled toward the corners, for small phones. All ten actions.",
+    "description": "Smaller controls pulled toward the corners, for small phones. All eleven actions.",
     "source": "Ramen Controller Studio preset"
   },
   "controls": [
@@ -249,6 +249,22 @@
       "visible": true,
       "hitScale": 1,
       "action": "Explore",
+      "shape": "circle"
+    },
+    {
+      "id": "lockon-btn",
+      "type": "button",
+      "anchor": "bottom-right",
+      "dx": -0.095,
+      "dy": -0.32,
+      "w": 0.05,
+      "h": 0.12,
+      "rotation": 0,
+      "opacity": 1,
+      "label": "Lock on",
+      "visible": true,
+      "hitScale": 1,
+      "action": "Lock on",
       "shape": "circle"
     }
   ]

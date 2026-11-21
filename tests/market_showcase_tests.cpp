@@ -221,13 +221,13 @@ int main() {
   require(near(sb.minY,2.3f) && near(sb.maxY,2.9f) && near(sb.minZ,-5.52f) && near(sb.maxZ,-5.28f),"stall sign stays inside the legacy sign envelope");
   require(near(sign.parts[0].r,0.55f) && near(sign.parts[0].g,0.12f),"stall sign keeps the legacy red");
   require(sign.parts[0].textureSlot==-1,"stall sign stays flat");
-  const auto lantern=buildShowcaseStallLantern(0.f);
-  require(lantern.parts.size()==1 && modelTriangleCount(lantern)==48,"stall lantern is 1 part, 48 triangles");
-  require(showcaseValid(lantern,kShowcaseStallLanternBudget),"stall lantern passes its budget gate");
-  const auto lb=modelBounds(lantern);
+  const auto stallLantern=buildShowcaseStallLantern(0.f);
+  require(stallLantern.parts.size()==1 && modelTriangleCount(stallLantern)==48,"stall lantern is 1 part, 48 triangles");
+  require(showcaseValid(stallLantern,kShowcaseStallLanternBudget),"stall lantern passes its budget gate");
+  const auto lb=modelBounds(stallLantern);
   require(near(lb.minY,3.25f) && near(lb.maxY,3.75f) && near(lb.minX,-0.16f) && near(lb.maxX,0.16f),"stall lantern stays inside the legacy lantern-box envelope");
-  require(near(lantern.parts[0].r,1.f) && near(lantern.parts[0].g,0.72f),"stall lantern keeps the legacy warm colour");
-  require(lantern.parts[0].textureSlot==-1,"stall lantern stays flat");
+  require(near(stallLantern.parts[0].r,1.f) && near(stallLantern.parts[0].g,0.72f),"stall lantern keeps the legacy warm colour");
+  require(stallLantern.parts[0].textureSlot==-1,"stall lantern stays flat");
   // Kuru Kuru logo plaque: square, white, slot 16, on the sign front.
   const auto plaque=buildKuruKuruLogoPlaque();
   require(plaque.parts.size()==1 && modelTriangleCount(plaque)==12,"logo plaque is 1 part, 12 triangles");

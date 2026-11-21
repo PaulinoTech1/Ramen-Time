@@ -4,7 +4,7 @@
   "name": "Left-Handed",
   "orientation": "landscape",
   "meta": {
-    "description": "Standard Console mirrored: movement on the right, actions on the left. All ten actions.",
+    "description": "Standard Console mirrored: movement on the right, actions on the left. All eleven actions.",
     "source": "Ramen Controller Studio preset"
   },
   "controls": [
@@ -249,6 +249,22 @@
       "visible": true,
       "hitScale": 1,
       "action": "Explore",
+      "shape": "circle"
+    },
+    {
+      "id": "lockon-btn",
+      "type": "button",
+      "anchor": "bottom-left",
+      "dx": 0.1,
+      "dy": -0.32,
+      "w": 0.06,
+      "h": 0.14,
+      "rotation": 0,
+      "opacity": 1,
+      "label": "Lock on",
+      "visible": true,
+      "hitScale": 1,
+      "action": "Lock on",
       "shape": "circle"
     }
   ]

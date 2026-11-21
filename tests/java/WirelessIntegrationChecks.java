@@ -47,13 +47,13 @@ public final class WirelessIntegrationChecks {
   File expectedFile = findRepoFile("tests/java/fixtures/studio-layout-export-v1.expected.json");
   String fixtureText = new String(Files.readAllBytes(fixtureFile.toPath()), StandardCharsets.UTF_8);
   LayoutFormat.Layout layout = LayoutFormat.parse(fixtureText);
-  check(layout.controls.size() == 15, "fixture has 15 controls, got " + layout.controls.size());
+  check(layout.controls.size() == 16, "fixture has 16 controls, got " + layout.controls.size());
   check(layout.warnings.isEmpty(),
    "fixture parses with zero warnings, got " + layout.warnings.size()
    + (layout.warnings.isEmpty() ? "" : ": " + layout.warnings.get(0).message));
   check("Studio Export Fixture".equals(layout.name), "fixture name is Studio Export Fixture");
 
-  // Every control id is unique, every button action is one of the ten.
+  // Every control id is unique, every button action is one of the eleven.
   Set<String> ids = new HashSet<>();
   Set<String> actions = new HashSet<>();
   int sticks = 0, buttons = 0, dpads = 0, triggers = 0;
@@ -80,10 +80,10 @@ public final class WirelessIntegrationChecks {
      throw new AssertionError("unknown control type in fixture: " + c.type);
    }
   }
-  check(sticks == 2 && buttons == 10 && dpads == 1 && triggers == 2,
-   "fixture shape is 2 sticks + 10 buttons + 1 dpad + 2 triggers");
+  check(sticks == 2 && buttons == 11 && dpads == 1 && triggers == 2,
+   "fixture shape is 2 sticks + 11 buttons + 1 dpad + 2 triggers");
   check(actions.size() == MappingProfile.ACTIONS.length,
-   "fixture buttons cover all 10 actions, got " + actions.size());
+   "fixture buttons cover all 11 actions, got " + actions.size());
   for (String action : MappingProfile.ACTIONS) {
    check(actions.contains(action), "fixture covers action: " + action);
   }
@@ -199,22 +199,25 @@ public final class WirelessIntegrationChecks {
   check(stride[9] == 1f, "stride[9] interact held (Confirm)");
   check(stride[10] == 1f, "stride[10] guard held");
   check(collect, "collect bit set (Collect rising edge)");
-  // The stride is 11 floats, matching the 12x11 = 132-float JNI input
-  // contract: 12 slots of this stride fill the input array exactly.
-  check(stride.length * Assignments.LIMIT == 132, "12 strides fill the 132-float JNI input");
+  // The publish() stride is 11 floats (writeStride requires float[11]);
+  // 12 slots of it total 132 floats. That is NOT the JNI frame contract:
+  // the JNI input is 12 x 13 = 156 floats (kFrameInputSize,
+  // gameplay/jni_contract.h; GameActivity STRIDE=13, indices 11 lockToggle
+  // and 12 aimHold). This check pins the publish-stride arithmetic only.
+  check(stride.length * Assignments.LIMIT == 132, "12 publish strides total 132 floats (JNI frame is 12x13=156)");
 
   // ---- 5. The served layout (single source with the page) parses ----
   File servedFile = findRepoFile("app/src/main/assets/controller/layout.json");
   String servedText = new String(Files.readAllBytes(servedFile.toPath()), StandardCharsets.UTF_8);
   LayoutFormat.Layout served = LayoutFormat.parse(servedText);
-  check(served.controls.size() == 15, "served layout has 15 controls");
+  check(served.controls.size() == 16, "served layout has 16 controls");
   check(served.warnings.isEmpty(), "served layout parses with zero warnings");
   Set<String> servedActions = new HashSet<>();
   for (LayoutFormat.Control c : served.controls) {
    if ("button".equals(c.type)) servedActions.add(c.action);
   }
   check(servedActions.size() == MappingProfile.ACTIONS.length,
-   "served layout covers all 10 actions");
+   "served layout covers all 11 actions");
 
   System.out.println("WirelessIntegrationChecks: " + checks + " checks passed");
  }

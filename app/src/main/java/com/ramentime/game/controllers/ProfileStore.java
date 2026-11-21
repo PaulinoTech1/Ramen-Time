@@ -5,7 +5,7 @@ import java.util.*;
 /** Per-device versioned mapping profiles (Stage C/D), Android-free.
  * Resolution: device profile -> global profile -> built-in defaults (the
  * global profile IS the defaults unless legacy keys migrated into it).
- * Device profiles are complete (all 10 actions, seeded from the current
+ * Device profiles are complete (all 11 actions, seeded from the current
  * resolution at creation) and isolated: editing one never touches another.
  *
  * Persistence contract (the grep gate): the ONLY keys this store writes

@@ -15,10 +15,10 @@ state. Nothing in this format modifies any of those.
 
 ## 1. Action enumeration (authoritative)
 
-Button controls bind actions by name. The names are EXACTLY the ten actions
+Button controls bind actions by name. The names are EXACTLY the eleven actions
 in `MappingProfile.ACTIONS`
 (`app/src/main/java/com/ramentime/game/controllers/MappingProfile.java`),
-verified against code 2026-11-15. Do not rename, do not invent actions, do
+verified against code 2026-11-20. Do not rename, do not invent actions, do
 not add actions here. The enumeration is a serialization of the existing
 actions, not a new input model.
 
@@ -32,11 +32,12 @@ actions, not a new input model.
 8. `Pause`
 9. `Map`
 10. `Charge`
+11. `Lock on`
 
 The Java validator reads this list from `MappingProfile.ACTIONS` directly, so
 the accepted set can never drift from code. The Studio's JavaScript model
-carries a literal copy of the same ten names; drift between the two is caught
-by the shared fixture (section 8), which covers all ten actions and must pass
+carries a literal copy of the same eleven names; drift between the two is caught
+by the shared fixture (section 8), which covers all eleven actions and must pass
 the Java validator.
 
 Analog input is NOT action-bound. Sticks, the D-pad, and triggers carry a
@@ -109,7 +110,7 @@ alternates.
 
 | Field | Type | Required | Default | Rule |
 |---|---|---|---|---|
-| `action` | string | yes | — | One of the ten actions in section 1, exact spelling. |
+| `action` | string | yes | — | One of the eleven actions in section 1, exact spelling. |
 | `shape` | string | no | `"circle"` | `"circle"` or `"rounded-rect"`. Visual only. |
 
 Multiple buttons MAY bind the same action (for example, a large and a small
@@ -256,7 +257,7 @@ parsed models must be identical.
 produced by the Studio's OWN export code path (not hand-written): the
 Standard Console preset, parsed through the Studio model, edited once
 through the model API (renamed, one control nudged, provenance recorded in
-`meta`), and serialized by the Studio export function. It covers all ten
+`meta`), and serialized by the Studio export function. It covers all eleven
 actions, both stick roles, the D-pad, and both trigger sides.
 
 `tests/java/fixtures/studio-layout-export-v1.expected.json` is the expected
@@ -279,12 +280,12 @@ layout is Standard Console.
 
 | Preset | File | Notes |
 |---|---|---|
-| Standard Console | `standard-console.json` | Familiar console layout. All ten actions. Default. |
-| Compact Phone | `compact-phone.json` | Smaller controls, tighter to the corners. All ten actions. |
-| Large Hands | `large-hands.json` | Larger controls, wider spacing. All ten actions. |
-| Small Hands | `small-hands.json` | Smaller controls, closer to the bottom corners. All ten actions. |
-| Left-Handed | `left-handed.json` | Mirrored: sticks and buttons swap sides. All ten actions. |
-| Accessibility | `accessibility.json` | Large buttons, labels on, full opacity, enlarged hitboxes. All ten actions. |
+| Standard Console | `standard-console.json` | Familiar console layout. All eleven actions. Default. |
+| Compact Phone | `compact-phone.json` | Smaller controls, tighter to the corners. All eleven actions. |
+| Large Hands | `large-hands.json` | Larger controls, wider spacing. All eleven actions. |
+| Small Hands | `small-hands.json` | Smaller controls, closer to the bottom corners. All eleven actions. |
+| Left-Handed | `left-handed.json` | Mirrored: sticks and buttons swap sides. All eleven actions. |
+| Accessibility | `accessibility.json` | Large buttons, labels on, full opacity, enlarged hitboxes. All eleven actions. |
 | Minimal Combat | `minimal-combat.json` | Combat essentials only: sticks, Confirm, Dodge, Throw, Guard, Charge, Pause. |
 | Custom | `custom.json` | Minimal starter skeleton for a new layout: two sticks, four buttons. |
 

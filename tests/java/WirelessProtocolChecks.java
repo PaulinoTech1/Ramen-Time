@@ -80,6 +80,7 @@ public final class WirelessProtocolChecks {
    + "{\"id\":\"btn-pause\",\"type\":\"button\",\"action\":\"Pause\"},"
    + "{\"id\":\"btn-map\",\"type\":\"button\",\"action\":\"Map\"},"
    + "{\"id\":\"btn-charge\",\"type\":\"button\",\"action\":\"Charge\"},"
+   + "{\"id\":\"btn-lockon\",\"type\":\"button\",\"action\":\"Lock on\"},"
    + "{\"id\":\"hidden-btn\",\"type\":\"button\",\"action\":\"Confirm\",\"visible\":false}"
    + "]}";
   return LayoutFormat.parse(json);
@@ -226,9 +227,9 @@ public final class WirelessProtocolChecks {
    "{\"v\":1,\"type\":\"input\",\"seq\":4,\"controls\":[{\"id\":\"move\",\"x\":0,\"y\":0,\"value\":0.5}]}",
    "stick with value is non-fatal");
 
-  // ---- resolution: buttons (all 10 actions) ----
+  // ---- resolution: buttons (all 11 actions) ----
   String[] ids = {"btn-confirm", "btn-dodge", "btn-collect", "btn-soy", "btn-throw",
-   "btn-guard", "btn-explore", "btn-pause", "btn-map", "btn-charge"};
+   "btn-guard", "btn-explore", "btn-pause", "btn-map", "btn-charge", "btn-lockon"};
   for (String id : ids) {
    s = resolve(index, "{\"v\":1,\"type\":\"input\",\"seq\":5,\"controls\":[{\"id\":\"" + id
     + "\",\"pressed\":true}]}");

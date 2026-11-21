@@ -40,7 +40,7 @@ var layout = parsed.layout;
 layout.name = 'Studio Export Fixture';
 layout.meta.description = 'Shared fixture for the Milestone B integration test: ' +
   'Standard Console preset, renamed, left stick nudged +0.01 dx, exported by ' +
-  'the Studio export path (gen-fixture.js). Covers all ten actions.';
+  'the Studio export path (gen-fixture.js). Covers all eleven actions.';
 layout.meta.source = 'Ramen Controller Studio export (gen-fixture.js)';
 var stick = null;
 layout.controls.forEach(function (c) { if (c.id === 'stick-left') stick = c; });
@@ -74,4 +74,4 @@ if (!sides.left || !sides.right) fail('fixture is missing a trigger side');
 if (!hasDpad) fail('fixture is missing the D-pad');
 
 fs.writeFileSync(outPath, out);
-console.log('wrote ' + outPath + ' (' + re.layout.controls.length + ' controls, all 10 actions, warning-free)');
+console.log('wrote ' + outPath + ' (' + re.layout.controls.length + ' controls, all 11 actions, warning-free)');

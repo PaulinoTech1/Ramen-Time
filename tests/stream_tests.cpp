@@ -69,19 +69,19 @@ int main() {
   }
   require(draws == 40 && s->orphans == 1);
   s->begin();
-  std::vector<unsigned char> full(size_t(s->capacity), 17);
-  auto first = s->upload(full.data(), s->capacity);
-  s->queue(draw, nullptr, first, 1, 17);
-  unsigned char value = 19;
-  auto offset = s->upload(&value, 1);
+  std::vector<unsigned char> wrapFull(size_t(s->capacity), 17);
+  auto wrapFirst = s->upload(wrapFull.data(), s->capacity);
+  s->queue(draw, nullptr, wrapFirst, 1, 17);
+  unsigned char wrapValue = 19;
+  auto wrapOffset = s->upload(&wrapValue, 1);
   require(s->wraps == 1);
-  s->queue(draw, nullptr, offset, 1, 19);
+  s->queue(draw, nullptr, wrapOffset, 1, 19);
   s->draw();
   s->end();
   require(draws == 42);
   bool rejected = false;
   try {
-    s->upload(full.data(), s->capacity + 1);
+    s->upload(wrapFull.data(), s->capacity + 1);
   } catch (const std::runtime_error &) {
     rejected = true;
   }

@@ -4,7 +4,7 @@
   "name": "Large Hands",
   "orientation": "landscape",
   "meta": {
-    "description": "Larger controls with wider spacing, for large hands. All ten actions.",
+    "description": "Larger controls with wider spacing, for large hands. All eleven actions.",
     "source": "Ramen Controller Studio preset"
   },
   "controls": [
@@ -249,6 +249,22 @@
       "visible": true,
       "hitScale": 1,
       "action": "Explore",
+      "shape": "circle"
+    },
+    {
+      "id": "lockon-btn",
+      "type": "button",
+      "anchor": "bottom-right",
+      "dx": -0.115,
+      "dy": -0.32,
+      "w": 0.07,
+      "h": 0.15,
+      "rotation": 0,
+      "opacity": 1,
+      "label": "Lock on",
+      "visible": true,
+      "hitScale": 1,
+      "action": "Lock on",
       "shape": "circle"
     }
   ]

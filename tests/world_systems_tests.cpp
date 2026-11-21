@@ -320,7 +320,7 @@ int main() {
  // --- Host lifecycle: promotion, override, invalidation ---
  {
   Session s;
-  ProfileId a,b,c;
+  ProfileId a{},b{},c{};
   require(s.profileCreate(0,"Alpha",a) && s.profileCreate(1,"Beta",b) && s.profileCreate(2,"Gamma",c),"three profiles are created");
   require(!s.profileGoverned(),"no bindings yet: ungoverned");
   require(s.hostConfirms(7) && s.storyHostSlot()==-1,"ungoverned: every slot confirms, story routing is legacy");

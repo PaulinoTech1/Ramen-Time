@@ -2506,7 +2506,7 @@
       "feature": "F24",
       "source_id": "C-multitouch",
       "title": "Multitouch virtual controller on a real phone",
-      "check": "All 10 actions reachable on a real phone; multitouch move+attack+charge verified; stick neutral on release; no scroll/zoom interference; reduced-motion + high-contrast modes present.",
+      "check": "All 11 actions reachable on a real phone; multitouch move+attack+charge verified; stick neutral on release; no scroll/zoom interference; reduced-motion + high-contrast modes present.",
       "device": "Pixel 10 Pro XL host + guest smartphone(s) on the same Wi-Fi (browser only, no app, no account)",
       "evidence": "Written observation + screenshots of multitouch play.",
       "class": "E",

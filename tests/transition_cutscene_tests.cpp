@@ -581,7 +581,7 @@ int main() {
  {
   HEAP_SESSION(s); stageTrigger(s,true,0,1);
   const auto frozen=saveArenaState(s.arena);
-  const int frozenTicks=s.arena.ticks;
+  const int frozenTicks=static_cast<int>(s.arena.ticks);
   const auto frozenClock=s.clock; const auto frozenWeather=s.weather;
   const auto frozenSeed=s.arena.boss.seed; const auto frozenFrame=s.camera.frame();
   const auto frozenHash=replayStateHash(s);
@@ -911,7 +911,7 @@ int main() {
   HEAP_SESSION(beats); stageTrigger(beats,false,0,1);
   beats.restartFight(1);
   require(beats.cinematicDef==nullptr && !beats.transitionCutscene.active(),"video retry: restartFight clears the stale cinematic mid-beats");
-  const int ticksBefore=beats.arena.ticks;
+  const int ticksBefore=static_cast<int>(beats.arena.ticks);
   for(int t=0;t<10;t++) beats.step(idle(),1);
   require(beats.arena.ticks>ticksBefore,"video retry: the fight steps again after a mid-beats restart (no strand)");
   beats.arena.targetHealth=0; beats.step(idle(),1);
@@ -1148,7 +1148,7 @@ int main() {
   pre.restartFight(1);
   require(pre.cinematicDef==nullptr && pre.cinematic.state==QteState::Inactive && !pre.transitionCutscene.active() && pre.videoPending==0 && pre.phaseCinematicTarget==-1,"C5-3 prelude: restart discards the live prelude QTE");
   require(!pre.phoenixCinematicDone && !pre.poltriumphCinematicDone,"C5-3 prelude: restart re-arms");
-  const int preTicks=pre.arena.ticks;
+  const int preTicks=static_cast<int>(pre.arena.ticks);
   for(int t=0;t<20;t++) pre.step(idle(),1);
   require(pre.arena.ticks>preTicks,"C5-3 prelude: the fresh fight steps");
   require(pre.arena.boss.ringDodgeMask==0u,"C5-3 prelude: no zombie ring-dodge mask on the fresh fight");
@@ -1162,7 +1162,7 @@ int main() {
   require(live.cinematic.state==QteState::AwaitingInput,"C5-3 live: the prompt is live");
   live.restartFight(1);
   require(live.cinematicDef==nullptr && live.cinematic.state==QteState::Inactive && !live.transitionCutscene.active() && live.videoPending==0 && live.phaseCinematicTarget==-1,"C5-3 live: restart discards the live prompt");
-  const int liveTicks=live.arena.ticks;
+  const int liveTicks=static_cast<int>(live.arena.ticks);
   for(int t=0;t<20;t++) live.step(idle(),1);
   require(live.arena.ticks>liveTicks,"C5-3 live: the fresh fight steps");
   require(live.arena.boss.ringDodgeMask==0u,"C5-3 live: no zombie ring-dodge mask on the fresh fight");

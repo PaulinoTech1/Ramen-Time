@@ -649,3 +649,443 @@ PC gates owed (separate workers): MSVC full gate + .cmd runners (run-r2-active, 
 PC gates stopped on run-r2-journal-query.cmd: C4996 sscanf at tests/r2_journal_query_tests.cpp:45 escalated to C2220 under /W4 /WX. Fixed at cause with a portable sscanf-free parse (parseIntField + parseRow), test-only, one file, no suppression, no _CRT_SECURE_NO_WARNINGS. Re-gate green: VM r2_journal_query 878 checks, checksum 1361; MSVC 282/282 + 1361; journal-query runner exit 0, 878 checks, zero warnings. PC gates otherwise green: 8 of 9 legs before the fix, then the failed leg re-gated; NDK -fsyntax-only pass; replay 10/10; Java all four exit 0; Gradle BUILD SUCCESSFUL 2m14s via the work-PC fallback (existing debug keystore via -PramenDebugKeystore, no key created; RT_2 signer never involved).
 
 Follow-up (not a blocker): run-perf-scaling.cmd fails exit 1, but NOT on sscanf (its sscanf is inside #ifdef __linux__, never compiles under MSVC). It fails on the known pre-existing plain-/W4 /WX header-warning set (models.h:575 C4456 sole C2220, progression.h C4018, walkup_speakers.h C4127, miss_ramen_interior.h C4458, session.h C4458). The runner was never part of the Batch C gate legs and perf_scaling passed the MSVC CMake gate, so it does not block this push. Fix (documented /wd flags or at-cause renames) is a later-batch call.
+
+## Windows-gate fix batch (F1/F2)
+
+Base: live head 52cf6c1f (Batch C, 282 suites, checksum 1361). Branch: main.
+Worker: Windows-gate fix worker, 2026-11-20. Challenger APPROVE-WITH-FIXES
+(all fixes applied); coherence HOLD lifted (see HOLD fixes below). PC gates
+green on the exact final tree except the Gradle leg (see final section).
+
+## Reproduced failure set (STEP 1)
+
+Full `tools/verify-gameplay.ps1 -Label wingate-repro` on PS5Killer against a
+verified snapshot of 52cf6c1f (fresh staging pc-gate/wingate, zip SHA-256
+7b1f001e33a50325031e8647d4adf5e70111afcd70e7fb88e838ced732d0d1cf, zero diffs
+vs GitHub tree). Evidence:
+`~/workspace/wingate-scratch/repro/wingate-repro-20261120-170646/`
+(exit-codes.txt, verification.md, per-runner logs).
+
+**112 failed commands of 280 steps** (111 step failures + 1 profile-JSON
+validation consequence, host-bench failed so profile.log was missing).
+verification.md: "Failed commands: 112, JUnit: 0 tests, Lint: Lint report
+missing, Source unchanged during verification: True".
+
+By cause:
+- gradle: 1. `Build file '...\app\build.gradle.kts' line: 26. What went wrong:
+  Supply ramenDebugKeystore or RAMEN_DEBUG_KEYSTORE pointing to the existing
+  Pixel signing key. No key is generated.` BUILD FAILED in 20s. PS5Killer has
+  NO debug keystore at the standard path (`$env:USERPROFILE\.android\
+  debug.keystore` absent). No listing of `.android` is preserved in the packet, so no claim is made about its other contents; and absence alone would not prove the point in any case, because app/build.gradle.kts:26 requires the ramenDebugKeystore property or RAMEN_DEBUG_KEYSTORE env var and never auto-discovers `~/.android/debug.keystore`. This contradicts C-001's claim that a debug keystore
+  already exists on this PC. Settled decision (Boss, 2026-11-20): Gradle leg
+  runs via the work-PC fallback; no keystore is created.
+- C2220: 97 runners + host-bench (98 C2220 logs total; see below). Decomposition of the 111 step failures: gradle 1 + C2220 runners 97 + host-bench 1 + cl-not-found 7 + C1083 3 + Java 2.
+- cl-not-found: 7 (union-station, mechanics-hall, blackstone-canal,
+  bancroft-tower, green-hill-park, antiquarian-society, historical-map).
+- Java assertions: 2 (layout-format check 1, wireless-checks fixture
+  coverage; both the 11th "Lock on" action).
+- C1083 missing .tools: 3 (host, arena, boss).
+- host-bench: 1 (run-profile-bench.cmd, header warnings).
+
+C2220 detail (definitive, basename-normalized; `~/workspace/wingate-scratch/
+c2220-fixlist.json`, `c2220-headers.json`):
+- Warning sites (instances/runners): walkup_speakers.h:321 C4127, 83 instances in 83 runners;
+  miss_ramen_interior.h:142 C4458 ('z' hides class member), 76+2;
+  progression.h:80 C4018, 76; session.h:3045 C4458 ('arena' hides class
+  member), 40+36 = 76 (two path spellings, same site); models.h:575/703/822/
+  925 C4456 ('s' hides previous local), 7+6 = 13; gfx.h:289 C4458 ('depth'
+  hides class member, app/src/main/cpp/gfx.h), 1 (render-cache).
+- boss_suite.h C4458 (C-001's largest group, 148/74) is GONE; zero mentions
+  in any repro log.
+- Per-runner combos (98 C2220 logs = 97 runners + host-bench; distinct warning codes per repro log): 71 x (C4018, C4127, C4458) (70 runners + host-bench); 10 x (C4456,); 5 x (C4127,); 4 x (C4018, C4127, C4456, C4458) (arrival, counter-input, perf-scaling, progression; perf-scaling matches the Batch C follow-up note exactly); 2 x (C4127, C4456) (anime-qa, npc-resident); 2 x (C4456, C4458) (miss-ramen-interior, render-cache); 1 x (C4018, C4127, C4244, C4458) (chicken-pressure); 1 x (C4458,) (companion-label); 1 x (C4244, C4456) (render-cost); 1 x (C4244,) (transition-cutscene). There is no empty-combo C2220 file; the 3 warning-free files are the C1083 host/arena/boss (see below).
+- 94 runners need documented /wd flags (fixlist: 94 entries carry wd; the other 3 C2220 files are stream, market-showcase, transition-cutscene — see (b)); 9 runners have test-local warnings
+  to fix at cause (3 of those needed only test-local fixes, no NEW /wd added by this batch).
+
+## Fixes
+
+### (a) F1 — the two new Living Arena runners (Claude's C-001 patch)
+
+- `tests/run-job-pool.cmd` (new, verbatim from the C-001 patch): VsDevCmd call
+  + error check + `.tools` mkdir + documented /wd4018 /wd4458 /wd4127 /wd4456
+  for the pre-existing header set via boss_model_set.h + `cl ... /W4 /WX ...
+  tests\job_pool_tests.cpp`. Claude tested it green.
+- `tests/run-arena-props.cmd` (new, verbatim): plain /W4 /WX, no /wd.
+- `tools/verify-gameplay.ps1` line 31: runner list extended at the end with
+  `'historical-npcs'`, `'job-pool'`, `'arena-props'` (after
+  `'r2-journal-query'`). Step count becomes 283 (281 runners + gradle +
+  host-bench). `historical-npcs` was previously an orphaned .cmd with no ps1
+  token although `historical_npcs` is a registered CTest suite
+  (CMakeLists.txt:476-478). job_pool / arena_props were already registered
+  suites (CMakeLists.txt:757-762); F1 adds no suites, count stays 282.
+
+### (b) C2220 — test-local warnings fixed at cause (9 files)
+
+- `tests/chicken_pressure_tests.cpp:303,315`: `static_cast<int>(<var>.arena.
+  ticks)` for closeTicks / bhTicks. `arena.ticks` is `std::uint64_t`
+  (gameplay/arena.h:118); values are small (tens/hundreds), cast is
+  behavior-neutral.
+- `tests/transition_cutscene_tests.cpp:584,914,1151,1165`: same cast for
+  frozenTicks / ticksBefore / preTicks / liveTicks.
+- `tests/render_cost_tests.cpp:272`: `near(static_cast<float>(clap.parts[0].
+  textureSlot),2)`; near is `bool near(float,float,float=0.001f)` (same file
+  :46).
+- `tests/arrival_tests.cpp:43-60` (A23 block): inner `in` -> `gateIn`,
+  `press` -> `gatePress` (outer `in` :8, outer `press` :29).
+- `tests/progression_tests.cpp:60-68` (G8 block): inner `CampaignProgress p;
+  Restaurant meal;` -> `g8Progress` / `g8Meal` (outer :18).
+- `tests/market_showcase_tests.cpp:224`: inner `lantern` -> `stallLantern`
+  (outer :148).
+- `tests/stream_tests.cpp:72-77`: OUTER `full` -> `wrapFull`, `first` ->
+  `wrapFirst`, `value` -> `wrapValue`, `offset` -> `wrapOffset` (uses confined
+  to lines 72-84; inner blocks at 107-108, 173-174, 180-181 keep their names).
+- `tests/miss_ramen_interior_tests.cpp:92-169`: inner renames in four blocks:
+  92-129 `m` -> `ordM`; 131-141 `m` -> `dodgeM`; 143-161 `m` -> `limitM`;
+  163-169 `m` -> `saveM`, `saved` -> `midSaved`, `restored` -> `midRestored`
+  (outer `m` :15 has 56 uses, `saved` :75 has 4, `restored` :77 has 14).
+- `tests/counter_input_tests.cpp:22-72`: OUTER `Session s` -> `Session top`,
+  `std::array<Input,12> in` -> `topIn` (regex on word-boundary uses; comments
+  untouched).
+
+### (b) C2220 — documented /wd flags, P1/S1 precedent (94 runners + profile-bench)
+
+Headers are NOT touched. Each edited runner gets one rem line ABOVE the `cl`
+line naming the exact header sites for that TU, e.g.
+`rem /wd4018 /wd4127 /wd4458: pre-existing warnings in headers this TU
+includes (miss_ramen_interior.h:142 C4458, progression.h:80 C4018,
+session.h:3045 C4458, walkup_speakers.h:321 C4127); the CMake gate sets no
+/WX and tolerates them, and this batch does not touch the headers. /WX still
+applies to everything else.` The `/wd` tokens are inserted after `/WX` on the
+`cl` line. The 2 test-local-only runners with no /wd are stream and market-showcase; transition-cutscene already carried /wd4018 /wd4127 /wd4458 /wd4456 at base (its rem sites were stale — corrected by the tree fix in this batch). Runners needing /wd4456 (13): actor-pose,
+anime-breathing, anime-figure, anime-qa, anime-templates, counter-seats,
+golden-phase1, golden-phases, npc-resident, perf-scaling, player-models,
+render-cache, render-cost. run-perf-scaling.cmd's fix closes the Batch C
+follow-up (same warning class, same five sites).
+- `tests/run-profile-bench.cmd`: mkdir + /wd4018 /wd4127 /wd4458 + rem
+  (progression.h:80, walkup_speakers.h:321, miss_ramen_interior.h:142,
+  session.h:3045).
+
+### (c) VsDevCmd runners (8 files)
+
+Rewritten to the sibling pattern (run-worcester-common.cmd + F1 mkdir):
+VsDevCmd call + `if errorlevel 1 exit /b 1` + `if not exist .tools mkdir
+.tools` + `cl /nologo /std:c++20 /EHsc /W4 /WX /O2 /I . tests\<stem>_tests.cpp
+/Fe:.tools\<stem>_tests.exe /Fo:.tools\<stem>_tests.obj` + error check +
+exe. Leading REM comment preserved in each.
+- tests/run-union-station.cmd, run-mechanics-hall.cmd, run-blackstone-canal.cmd,
+  run-bancroft-tower.cmd, run-green-hill-park.cmd, run-antiquarian-society.cmd,
+  run-historical-map.cmd, run-historical-npcs.cmd (orphan, now also in the ps1).
+
+### (c2) host / arena / boss mkdir + error check
+
+- tests/run-host.cmd, run-arena.cmd, run-boss.cmd: inserted `if errorlevel 1
+  exit /b 1` + `if not exist .tools mkdir .tools` after the VsDevCmd line
+  (mirrors run-boss-feedback.cmd). Fixes the C1083 missing-.tools failures.
+
+### (d) Java assertions — root cause: the Studio drifted from MappingProfile
+
+`MappingProfile.ACTIONS` has 11 entries since the R3 lock-on fix (15dd596a
+appended "Lock on", default R3 keycode 107); legacy 10-key profiles load with
+Lock on defaulted (MappingProfile.java:95). MappingProfileChecks.java:10
+already pins 11. The Studio was the stale source: `tools/ramen-controller-
+studio/layout-model.js` ACTIONS had 10, comment "verified against code
+2026-11-15". The two failing checks still pinned 10 (LayoutFormatChecks
+:36/:61/:73, WirelessIntegrationChecks :85/:216).
+
+Fix chain (option A: bring the Studio up to 11; weakening the coverage pins
+would hide the drift and was rejected):
+- `tools/ramen-controller-studio/layout-model.js`: ACTIONS += 'Lock on'
+  (appended last, matching MappingProfile order); comment date 2026-11-15 ->
+  2026-11-20.
+- Lock on button added to the six full-coverage presets
+  (standard-console, compact-phone, large-hands, small-hands, left-handed,
+  accessibility) via the Studio model API (parse -> append -> serialize;
+  parse+serialize round-trip verified byte-identical on all 8 presets before
+  editing). Placement: the diamond center of the face-button cluster
+  (confirm-btn dx, dodge-btn dy), sized like that preset's face buttons,
+  anchor = the face cluster's anchor (bottom-right; bottom-left for
+  left-handed). Lock on is R3 (right-stick press); the diamond center is the
+  free slot next to the aim stick. Overlap is a W_OVERLAP warning and presets
+  must be warning-free, so the button overlaps nothing (gaps >= 0.005, same
+  tightness as the existing diamond spacing; compact-phone tightest at 0.005).
+  New control id `lockon-btn`, label 'Lock on', shape 'circle'. Each preset's
+  meta description "All ten actions." -> "All eleven actions.".
+  minimal-combat and custom are NOT coverage presets and were left unchanged.
+- `tools/ramen-controller-studio/presets.js` regenerated via gen-presets.py.
+- `tools/ramen-controller-studio/fixture.json` regenerated via
+  `node gen-fixture.js ../../tests/java/fixtures/studio-layout-export-v1.json`
+  (16 controls, all 11 actions, warning-free). gen-fixture.js strings "Covers
+  all ten actions." -> "Covers all eleven actions." and "all 10 actions" ->
+  "all 11 actions".
+- `app/src/main/assets/controller/layout.json` (the served layout, a byte copy
+  of the Standard Console preset): replaced with the updated preset, verified
+  byte-identical.
+- `tests/java/fixtures/studio-layout-export-v1.expected.json`: regenerated via
+  Java LayoutFormat.serialize on PS5Killer (no JDK on the VM); never
+  hand-edited. (RESOLVED: the regenerated file landed in the tree — byte-identical to the fix1 copy, SHA-256 dea79794e98e3ebe898d5a4b272537bdb93894f33024590334664d435c6bbbd8.)
+- `tests/java/LayoutFormatChecks.java`: ACTIONS.length 10 -> 11 (:36), join
+  string + ",Lock on" (:37), preset coverage 10 -> 11 (:61), fixture coverage
+  10 -> 11 (:76), comment "all ten actions" -> "all eleven actions" (:56).
+- `tests/java/WirelessIntegrationChecks.java`: fixture controls 15 -> 16
+  (:50), buttons 10 -> 11 and shape string (:84-85), "all 10 actions" ->
+  "all 11 actions" (:86), served controls 15 -> 16 (:210), "all 10 actions"
+  -> "all 11 actions" (:217), comment "one of the ten" -> "one of the
+  eleven".
+- `tests/java/WirelessProtocolChecks.java`: testLayout() gains btn-lockon
+  (action "Lock on"), ids array gains "btn-lockon", comment "(all 10
+  actions)" -> "(all 11 actions)" (:229). All production code already uses
+  `MappingProfile.ACTIONS.length` generically; no other hardcoded 10s.
+- `app/src/main/java/com/ramentime/game/controllers/MappingProfile.java:7`
+  and `ProfileStore.java:8`: doc comments "all 10 actions" -> "all 11
+  actions" (comment-only, no behavior change).
+- `docs/wireless/layout-format-v1.md` (living spec): §1 "ten actions" ->
+  "eleven", enumeration gains "11. `Lock on`", date 2026-11-15 -> 2026-11-20,
+  "same ten names" -> "same eleven names", "covers all ten" -> "covers all
+  eleven", table rows "All ten actions." -> "All eleven actions." (6 rows).
+- NOT edited (historical records, describe the pre-Lock-on state):
+  `docs/automation/muse-week/DECISIONS.md:176` (Milestone E entry),
+  `docs/automation/muse-week/DECISIONS.md:64` (Phase E entry, "MappingProfile
+  (10 actions…)"), and `docs/phase-e-routing-normalization-calibration.md:158`.
+- Studio self-check: `node studio-verify.js` 283 passed, 1 failed BEFORE the
+  .expected.json regeneration (the single failure was the stale expected file
+  vs the new fixture; expected). (RESOLVED: re-run after the expected file landed reads 284 passed, 0 failed — verified live on the VM during the fix pass.)
+
+### (e) Gradle leg via work-PC fallback — GREEN
+
+Work PC (100.89.136.8, PaulinoPower1) reachable; keystore exists at
+`C:\Users\muse-build\.android\debug.keystore` (KEYSTORE_EXISTS=True). No
+keystore created by this batch. (Scope note: the no-creation claim covers
+this batch only, not the tree — two pre-existing scripts contain
+`keytool -genkeypair`, `tools/build-controller-diagnostics.ps1:74` and
+`tools/build-hw.ps1:33`, byte-identical to base and not invoked by
+`verify-gameplay.ps1`.) Staging pc-gate/wingate-gradle, zip SHA-256
+3465c3c29a029b9738c171163f5e6779c218f74a1b395ea0b09dacb777605022.
+Log: `~/workspace/wingate-scratch/gradle/wingate-gradle-workpc.log`.
+- Plain run (full ps1 arg list, no keystore): exit 1 in 26s on the designed
+  signing gate (app/build.gradle.kts:26, "Supply ramenDebugKeystore or
+  RAMEN_DEBUG_KEYSTORE pointing to the existing Pixel signing key. No key is
+  generated."). Expected.
+- Keystore run (same list + `-PramenDebugKeystore=<keystore>
+  -PramenVersionCode=26 -PramenVersionName=0.1.26`): **BUILD SUCCESSFUL in
+  2m 47s**, GRADLE_KEYSTORE_EXIT=0, 116 actionable tasks, 116 executed. All
+  five tasks ran green: assembleDebug, assembleDebugAndroidTest,
+  testDebugUnitTest, lintDebug, controller-diagnostics:assembleDebug. The
+  diagpins pre-existing failures (unit-test fakes vs real android.jar; lint
+  2 WrongConstant errors) did NOT resurface.
+- Outputs: no APK byte counts are claimed — APK_LIST_START/END in the work-PC log are empty, so the sizes have no source in the packet. (The Gradle build dir is C:\Users\muse-build\gradle-build, not under the staged tree, which is why the tree-local APK listing was empty.) Substantive evidence stands: BUILD SUCCESSFUL in 2m 47s, 116 actionable tasks, 116 executed.
+- Notes only, no failures: GameActivity.java deprecation (pre-existing),
+  WirelessLoadChecks.java deprecation.
+
+## Standalone PS5Killer verification (pre-gate) — GREEN
+
+30 runners on staging pc-gate/wingate-fix1 (zip SHA-256
+41d0ac70e7db851122ca2f5daf11ed0e7fc488fc32a1293c817e010ff939fa91):
+8 VsDevCmd + historical-npcs + host/arena/boss + profile-bench + job-pool +
+arena-props + layout-format + wireless-checks + 14 /wd/test-local spot
+checks (world, perf-scaling, render-cache, stream, market-showcase,
+transition-cutscene, counter-input, chicken-pressure, arrival, progression,
+miss-ramen-interior, render-cost, anime-qa, npc-resident).
+- First round: 26/30 green (4 failures: historical-map, historical-npcs, layout-format, wireless-checks). historical-map and historical-npcs failed on
+  the known header set (progression.h:80 C4018, walkup_speakers.h:321 C4127,
+  miss_ramen_interior.h:142 C4458, session.h:3045 C4458) — the two rewritten
+  VsDevCmd runners had plain /W4 /WX with no /wd; fixed with documented
+  /wd4018 /wd4127 /wd4458 + rem (same P1 precedent). layout-format failed
+  check 45 and wireless-checks failed at WirelessIntegrationChecks.java:31,
+  both on the STALE .expected.json (they ran before GenExpected regenerated
+  it); layout-format re-run after regeneration exit 0.
+- Second round (fix1b, fixed .cmd files uploaded, expected file already
+  regenerated): historical-map 0, historical-npcs 0, wireless-checks 0. No fix1b log is preserved in the packet, so the wireless counts are cited from the rerun1 full run instead (rerun/wireless-checks.log): Protocol 124, Session 196, Proxy 197, Integration 80, all passing. (For the record: repro was 121/196/197 with Integration failing; fix1 was 124/196/197 with Integration failing on the stale expected file.)
+- .expected.json regenerated via Java LayoutFormat.serialize on PS5Killer
+  (GenExpected.java, compiled against the staged tree's layout-format
+  classes); studio-verify.js now 284/284 on the VM.
+
+## VM gate (STEP 3) — GREEN
+
+Full `tools/build-and-test.sh` on the final tree (log
+`~/workspace/wingate-scratch/vm-gate.log` + `vm-gate-resume.log`).
+Run 1 (`--clean`) was SIGTERM-killed at 67% of the build (209 targets) by a
+runtime restart; run 2 resumed incrementally (no --clean) and completed,
+GATE_EXIT=0.
+- ctest: **282/282 passed, 0 failed** ("100% tests passed, 0 tests failed out
+  of 282").
+- HOST_BENCH_CHECKSUM=**1361** (weather 3502, world_traversal 102973,
+  cooperative 3084; each digest stable across all 5 repeats).
+- Zero warning/error lines in the gate log.
+- Replay/JNI detail is NOT from this log: the VM gate log contains no REPLAY_RESULT or GATE_EXIT line (it ends "build-and-test: ALL GREEN"); replay_tests and jni_contract_tests passed here only as part of the 282/282 ctest count. The detailed numbers (replay 10/10 checkpoints, replay_tests 192 checks; jni_contract_tests 162 checks, kFrameInputSize==156, kFrameSnapshotSize==139) come from the rerun1 per-runner logs (see Round 1 below), where replay.log reads "REPLAY_RESULT result=PASS reason=ok".
+- build/ removed from the tree after the gate.
+
+## verify-gameplay.ps1 re-run (STEP 4)
+
+### Round 1 — 3 failed commands of 283 steps (down from 112)
+
+Full re-run on PS5Killer, staging pc-gate/wingate-rerun, zip SHA-256
+3465c3c29a029b9738c171163f5e6779c218f74a1b395ea0b09dacb777605022.
+Evidence: `~/workspace/wingate-scratch/rerun/wingate-rerun-20261120-185954/`
+(exit-codes.txt, verification.md, per-runner logs). verification.md:
+"Failed commands: 3, JUnit: 0 tests, Lint: Lint report missing, Source
+unchanged during verification: True". Non-zero exit codes: gradle=1,
+world-systems=1 (the third count is the profile-JSON validation consequence,
+see below).
+- gradle=1: EXPECTED RESIDUAL. No debug keystore on PS5Killer; the Gradle
+  leg is green via the work-PC fallback (see (e) above). The ps1's gradle
+  step cannot pass on PS5Killer by design.
+- world-systems=1: `tests/world_systems_tests.cpp(331): error C2220:
+  warning C4701: potentially uninitialized local variable 'b' used`. The
+  repro log for this runner showed ONLY the header warnings (no C4701), so
+  the warning may have been latent/masked there and surfaced once the /wd flags
+  silenced the headers — this mechanism is UNPROVEN: the repro log shows no C4701, and nothing in the packet explains why it did not fire there. Root cause, at the test: `ProfileId a,b,c;`
+  (:323) with `profileCreate` calls chained by `&&` — if the first call
+  fails, `b` is never assigned, but `b` is used later unconditionally
+  (`setHostProfile(b)`, `bindSlotProfile(2,b)`). Fix: `ProfileId a{},b{},c{};`
+  (value-init to 0 == kInvalidProfileId; ProfileId is std::uint64_t,
+  gameplay/character_profiles.h:46). Behavior-neutral on the passing path;
+  on a create failure the later calls now fail cleanly instead of reading
+  garbage. VM check: world_systems_tests 176 checks passed.
+- Profile-JSON validation (ps1 :52-59, $failed++ in the catch, no
+  exit-codes line): host-bench itself passed, but the validation threw
+  "Invalid profile diagnostic snapshot". Root cause: the ps1 pins
+  `metrics.Count -eq 11`, but the canonical metric list is now 13
+  (gameplay/profiler.h:17 kProfileNames; `boss_ai` and
+  `collision_separation` were appended by a later batch and are pinned in
+  tests/profile_tests.cpp:69,71 as "new metrics named in order"). The
+  emitted PROFILE_TEST_JSON carries 13 metrics (synthetic_test_data true,
+  persisted false). Fix: ps1 :57 pin 11 -> 13, :58 success message "11
+  metrics" -> "13 metrics". No other place pins 11 metrics.
+- Replay/JNI (this round's per-runner logs, not the VM gate): replay.log reads "REPLAY_RESULT result=PASS reason=ok", 10/10 checkpoints, replay_tests 192 checks passed; jni-contract.log 162 checks, kFrameInputSize==156, kFrameSnapshotSize==139.
+
+### Round 2 — 1 failed command of 283 steps (the documented residual only)
+
+Full re-run on the final tree including both fixes above, staging
+pc-gate/wingate-rerun2, zip SHA-256
+212d96ec951a929f20c59d27795782b98eecd44e49e3657e0798f921f404bab4.
+Evidence: `~/workspace/wingate-scratch/rerun2/` (verification.md,
+exit-codes.txt, world-systems.log, gradle.log, profile-json-validation.txt;
+full per-runner logs remain on the PC at
+pc-gate/wingate-rerun2/tree/docs/evidence/wingate-rerun2-20261120-193125/).
+verification.md: "Failed commands: 1, JUnit: 0 tests, Lint: Lint report
+missing, Source unchanged during verification: True". The single failure is
+gradle=1 (designed signing gate, no keystore on PS5Killer; BUILD FAILED in
+8s). world-systems: 176 checks passed. Profile-JSON validation:
+"Synthetic host-test diagnostic JSON parsed successfully; 13 metrics;
+persisted=false". All 281 runner steps + host-bench green.
+RESIDUAL (documented, by the settled Boss decision): the ps1 gradle step
+cannot pass on PS5Killer because there is no debug keystore there; the
+Gradle leg is green via the work-PC fallback (see (e) above).
+
+## Follow-ups recorded
+
+- run-perf-scaling.cmd fixed by this batch's /wd pass (Batch C follow-up
+  closed).
+- historical-npcs runner added to the ps1 (was orphaned).
+- boss_suite.h C4458 gone since C-001.
+- C-001's claim of an existing PS5Killer debug keystore does not hold for the
+  standard path.
+- `docs/phase-e-routing-normalization-calibration.md:158` "10 actions" line
+  is now stale history (pre-Lock-on); left as a historical record.
+- Standalone-runner fragility (pre-existing design, not a regression, not a
+  landing blocker): 106 `tests/run-*.cmd` runners with a `cl` line have no
+  `mkdir .tools` and would C1083 if run standalone on a fresh tree; the gate
+  works only because the ps1 runs `host` first (verify-gameplay.ps1:31) and
+  run-host.cmd creates `.tools`. Follow-up, not fixed here.
+
+## Coherence HOLD fixes (applied 2026-11-20, post-coherence review)
+
+### Delta vs base 52cf6c1f — CORRECTED to 139 files
+
+The landing record initially claimed 137 files (108 .cmd + 29 others). An
+independent `diff -rq` of the verified 52cf6c1f snapshot vs the tree counts
+**139 files (109 .cmd + 30 others)**. The two files the 137 count missed:
+- `tests/run-transition-cutscene.cmd` (the extra .cmd): its only batch change
+  is a rem-only site correction (stale sites -> progression.h:80,
+  session.h:3045, miss_ramen_interior.h:142, models.h 575/703/822/925); it
+  carries no NEW /wd flag (fixlist entry `wd: []`), so a count built from
+  "94 entries carry wd" misses it. Checked and NOT the cause: both new
+  runners (`run-job-pool.cmd`, `run-arena-props.cmd`) are counted in the 108
+  (94 wd + profile-bench + 8 VsDevCmd + 3 mkdir + 2 new = 108).
+- `docs/validation/device-backlog.json` (the extra other): sole change is
+  line 2509, "All 10 actions" -> "All 11 actions", entered via the post-build
+  cleanup sweep; it is the only non-.cmd diff not described in any fix
+  section above.
+
+### HOLD-1 — Studio README ten -> eleven
+
+`tools/ramen-controller-studio/README.md:43-45`: "All ten actions are
+covered by every preset..." -> "All eleven actions are covered by every
+preset...". Doc-only.
+
+### Stale-rems pass — 28 runners
+
+28 pre-existing runner rems still cited the old header sites
+(progression.h:68, session.h:2166, miss_ramen_interior.h:135; one,
+run-text-focus.cmd, cited session.h:2513) and one (run-amaterasu-flame.cmd)
+also cited models.h 573/701/820/923. Each rem updated to the current sites
+(progression.h:80, session.h:3045, miss_ramen_interior.h:142,
+walkup_speakers.h:321 unchanged, models.h 575/703/822/925), each site
+verified against the actual header line and checked unique in its header
+(session.h has no other `Arena& arena` parameter site; miss_ramen_interior.h
+has no other `const float z`; models.h has exactly the four `for(int s=0`
+sites). The old numbers point at a comment/serialization loop in the current
+tree, confirming staleness. Rem text only; no /wd flag or cl line touched
+(verified: each file differs from base in exactly one rem line). 0 left
+untouched.
+
+### run-job-pool.cmd rem — /wd enumeration
+
+`tests/run-job-pool.cmd:5` now enumerates the cl-line flags:
+`/wd4018 /wd4127 /wd4458 /wd4456`. Note: the fix instruction listed three
+flags, but the actual cl line carries four (including /wd4456, same set as
+run-domain-show.cmd); the rem enumerates all four to match the cl line.
+
+### Re-gate after the HOLD fixes (doc/comment-only changes)
+
+- `node tools/ramen-controller-studio/studio-verify.js`: **284 passed, 0
+  failed** (log `~/workspace/wingate-scratch/holdfix-studio-verify.log`).
+- Checksum spot check on the VM (profile_bench target only, no full ctest):
+  **HOST_BENCH_CHECKSUM=1361** (weather 3502, world_traversal 102973,
+  cooperative 3084, each stable across all 5 repeats; log
+  `~/workspace/wingate-scratch/holdfix-checksum-spot.log`). `build/` removed
+  after the spot check.
+- Post-fix delta vs base: **168 files** (139 batch + 29 HOLD-fix files:
+  the README + the 28 stale-rem runners; the job-pool rem re-edit sits in an
+  already-counted new file).
+
+## Final-tree gates + Gradle waiver (one-time, Boss 2026-11-21 ~04:01 EST)
+
+Final-tree PC gates (round 3, staging pc-gate/wingate-final, zip SHA-256
+cbbea6ff7782eea0cabecae108516954b98163e0da81c9db38d26a4a1c484a0b, 1358/1358
+manifest hashes match, sync base_commit 52cf6c1f): MSVC CMake full gate
+282/282, 0 failed, checksum 1361 (weather 3502, world_traversal 102973,
+cooperative_arena 3084); NDK -fsyntax-only native.cpp exit 0, zero
+diagnostics; replay 10/10 checkpoints, tick 600 = 295548579 matching the VM
+golden; verify-gameplay.ps1 round 3: 1 failed command of 283, only gradle=1
+(the designed signing gate, no keystore on PS5Killer). Evidence:
+~/workspace/wingate-scratch/pc-wingate-final-gate.log,
+pc-wingate-final-gate-report.json, pc-wingate-final-ndk.log,
+pc-wingate-final-replay.log, pc-wingate-final-verify.log. Coordinator
+verified read-only: gate-report.json verdict PASS, ctest 282/282, checksum
+1361 asserted; log SHA-256 values match the JSON; live head still 52cf6c1f
+at push time; tree sync base_commit == live ref.
+
+Gradle leg on the exact final tree: NOT RUN. Work PC 100.89.136.8
+unreachable at gate time (~21:07 EST, 4 SSH attempts failed identically,
+proxy closed during CONNECT; ping from PS5Killer timed out 4/4, 100% loss —
+the work PC is off the tailnet, not a VM-proxy-only fault). No keystore
+created, no PS5Killer Gradle substitution. The round-2 Gradle evidence in
+section (e) above (BUILD SUCCESSFUL 2m47s via work-PC fallback, 116
+actionable tasks) is on the pre-HOLD-fix tree and is NOT final-tree
+evidence; the HOLD fixes after it were doc/comment-only (README + 28
+stale rems + job-pool rem), re-gated by studio-verify.js 284/284 and
+checksum spot check 1361.
+
+GRADLE WAIVED FOR THIS BATCH ONLY (Boss, 2026-11-21 ~04:01 EST, one-time,
+same as the first-fight batch waiver 2026-11-20 ~10:36 EST). The waiver
+covers only this batch; for future batches the Gradle leg resumes via the
+work-PC fallback, and Gradle is never waived on the train's own word.
+Consequence accepted by Boss: this push goes without the Gradle proof that
+the tree builds into an installable APK. The delta's production changes are
+the layout.json asset (verified byte-identical to the regenerated preset;
+covered by studio-verify.js 284/284 and the Java LayoutFormat.serialize
+regeneration on PS5Killer) plus doc comments; there is no production Java,
+manifest, or JNI code change in this batch (the Java changes are test-only
+checks and doc comments), so the unproven surface is the APK assembly
+itself, not a code path. The next batch's Gradle leg (work-PC fallback, once
+the work PC is back) re-proves the tree builds.

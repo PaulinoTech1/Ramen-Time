@@ -300,7 +300,7 @@ int main(){
  closeRestart.restartFight(1);
  require(closeRestart.cinematicDef==nullptr && closeRestart.cinematic.state==QteState::Inactive && closeRestart.phaseCinematicTarget==-1,"restart discards the live close QTE");
  require(closeRestart.closeQteCooldown==300,"restart resets the close-QTE cooldown");
- const int closeTicks=closeRestart.arena.ticks;
+ const int closeTicks=static_cast<int>(closeRestart.arena.ticks);
  for(int t=0;t<20;t++)closeRestart.step(in,1);
  require(closeRestart.arena.ticks>closeTicks,"the fresh fight steps after a close-QTE restart");
  require(closeRestart.arena.players[0].health==100,"no zombie close-QTE damage lands on the fresh fight");
@@ -312,7 +312,7 @@ int main(){
  require(bhRestart.cinematic.state==QteState::AwaitingInput,"the black-hole mash prompt is live before the restart");
  bhRestart.restartFight(1);
  require(bhRestart.cinematicDef==nullptr && bhRestart.cinematic.state==QteState::Inactive && !bhRestart.blackHoleQteFired,"restart discards the live black-hole QTE and re-arms the trigger");
- const int bhTicks=bhRestart.arena.ticks;
+ const int bhTicks=static_cast<int>(bhRestart.arena.ticks);
  for(int t=0;t<20;t++)bhRestart.step(live(1),1);
  require(bhRestart.arena.ticks>bhTicks,"the fresh fight steps after a black-hole-QTE restart");
  require(bhRestart.arena.players[0].health==100,"no zombie black-hole downing lands on the fresh fight");

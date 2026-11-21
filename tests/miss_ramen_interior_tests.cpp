@@ -90,82 +90,82 @@ int main() {
  require(std::string(kMissMenu[2].name)=="Blue Pillar" && kMissMenu[2].cost==3,"the Blue Pillar is the lighter bowl");
  require(MissRamenInterior::missActionCount()==7 && MissRamenInterior::missLeaveAction()==6,"seven cursor actions: order 0-2, eat 3-5, leave 6");
  {
-  MissRamenInterior m; Restaurant meal;
-  require(m.beginOrder(0) && m.ordering && m.orderPlayer==0 && m.orderCursor==0,"beginOrder opens the menu");
-  require(!m.beginOrder(1),"a second beginOrder fails while the menu is open");
-  require(!m.beginOrder(12),"player 12 does not exist");
-  const auto menu=m.orderText(meal,1);
+  MissRamenInterior ordM; Restaurant meal;
+  require(ordM.beginOrder(0) && ordM.ordering && ordM.orderPlayer==0 && ordM.orderCursor==0,"beginOrder opens the menu");
+  require(!ordM.beginOrder(1),"a second beginOrder fails while the menu is open");
+  require(!ordM.beginOrder(12),"player 12 does not exist");
+  const auto menu=ordM.orderText(meal,1);
   require(contains(menu,"MISS RAMEN") && contains(menu,"#812") && contains(menu,"Showroom Special") && contains(menu,"Blue Pillar"),"the menu lists all three bowls");
   require(contains(menu,"JUNE") && contains(menu,"4t") && contains(menu,"5t") && contains(menu,"3t"),"the menu names June and the ticket prices");
   // Order the #812: confirm on cursor 0 deducts tickets and fills the tray.
   auto in=missIdle();
-  for(int t=0;t<25;t++) m.stepOrder(in,1,meal); // clear the release hold, pass the 20-tick min
-  require(m.ordering,"the menu stays open while ordering");
-  in[0].fire=true; m.stepOrder(in,1,meal); // order (edge)
+  for(int t=0;t<25;t++) ordM.stepOrder(in,1,meal); // clear the release hold, pass the 20-tick min
+  require(ordM.ordering,"the menu stays open while ordering");
+  in[0].fire=true; ordM.stepOrder(in,1,meal); // order (edge)
   require(meal.diners[0].tickets==4 && meal.diners[0].missTray[0]==1 && meal.diners[0].missTrayCount()==1,"ordering the #812 costs 4 tickets and fills the tray");
-  require(contains(m.lastOrderResult,"Ordered #812"),"the result names the ordered bowl");
+  require(contains(ordM.lastOrderResult,"Ordered #812"),"the result names the ordered bowl");
   // A held confirm never repeats the purchase.
-  for(int t=0;t<10;t++) m.stepOrder(in,1,meal);
+  for(int t=0;t<10;t++) ordM.stepOrder(in,1,meal);
   require(meal.diners[0].missTray[0]==1 && meal.diners[0].tickets==4,"a held confirm never repeats a purchase");
-  in[0].fire=false; m.stepOrder(in,1,meal); // release
+  in[0].fire=false; ordM.stepOrder(in,1,meal); // release
   // Navigate to the eat action (cursor 3) and eat the #812 for fullness.
-  for(int n=0;n<3;n++) { in[0].z=1; m.stepOrder(in,1,meal); in[0].z=0; m.stepOrder(in,1,meal); }
-  require(m.orderCursor==3,"three nav presses reach the eat action");
-  in[0].fire=true; m.stepOrder(in,1,meal); in[0].fire=false; m.stepOrder(in,1,meal);
+  for(int n=0;n<3;n++) { in[0].z=1; ordM.stepOrder(in,1,meal); in[0].z=0; ordM.stepOrder(in,1,meal); }
+  require(ordM.orderCursor==3,"three nav presses reach the eat action");
+  in[0].fire=true; ordM.stepOrder(in,1,meal); in[0].fire=false; ordM.stepOrder(in,1,meal);
   require(meal.diners[0].missTray[0]==0 && meal.diners[0].fullness==75,"eating the #812 empties the tray and adds 35 fullness");
-  require(contains(m.lastOrderResult,"Ate #812"),"the result names the eaten bowl");
+  require(contains(ordM.lastOrderResult,"Ate #812"),"the result names the eaten bowl");
   // Eating from an empty tray is refused.
-  in[0].fire=true; m.stepOrder(in,1,meal); in[0].fire=false; m.stepOrder(in,1,meal);
-  require(meal.diners[0].fullness==75 && contains(m.lastOrderResult,"No #812"),"eating from an empty tray is refused");
+  in[0].fire=true; ordM.stepOrder(in,1,meal); in[0].fire=false; ordM.stepOrder(in,1,meal);
+  require(meal.diners[0].fullness==75 && contains(ordM.lastOrderResult,"No #812"),"eating from an empty tray is refused");
   // Leave via the cursor: nav to Leave (cursor 6) and confirm.
-  for(int n=0;n<3;n++) { in[0].z=1; m.stepOrder(in,1,meal); in[0].z=0; m.stepOrder(in,1,meal); }
-  require(m.orderCursor==6,"three more nav presses reach Leave");
-  in[0].fire=true; m.stepOrder(in,1,meal); in[0].fire=false; m.stepOrder(in,1,meal);
-  require(!m.ordering,"confirming Leave closes the menu");
-  require(m.orderText(meal,1).empty(),"the menu text clears when the menu closes");
+  for(int n=0;n<3;n++) { in[0].z=1; ordM.stepOrder(in,1,meal); in[0].z=0; ordM.stepOrder(in,1,meal); }
+  require(ordM.orderCursor==6,"three more nav presses reach Leave");
+  in[0].fire=true; ordM.stepOrder(in,1,meal); in[0].fire=false; ordM.stepOrder(in,1,meal);
+  require(!ordM.ordering,"confirming Leave closes the menu");
+  require(ordM.orderText(meal,1).empty(),"the menu text clears when the menu closes");
   // Return: re-entering keeps the tray, tickets, and fullness.
-  require(m.beginOrder(0) && m.ordering,"returning re-opens the menu");
+  require(ordM.beginOrder(0) && ordM.ordering,"returning re-opens the menu");
   require(meal.diners[0].tickets==4 && meal.diners[0].fullness==75,"returning keeps tickets and fullness");
  }
  // Dodge leaves the diner (edge-triggered, 60-tick minimum).
  {
-  MissRamenInterior m; Restaurant meal;
-  require(m.beginOrder(0),"dodge test opens the menu");
+  MissRamenInterior dodgeM; Restaurant meal;
+  require(dodgeM.beginOrder(0),"dodge test opens the menu");
   auto in=missIdle();
-  for(int t=0;t<25;t++) m.stepOrder(in,1,meal);
-  in[0].dodge=true; m.stepOrder(in,1,meal); in[0].dodge=false; m.stepOrder(in,1,meal);
-  require(m.ordering,"dodge before 60 ticks does not close the menu");
-  for(int t=0;t<40;t++) m.stepOrder(in,1,meal); // past 60 ticks
-  in[0].dodge=true; m.stepOrder(in,1,meal); in[0].dodge=false;
-  require(!m.ordering,"dodge after 60 ticks closes the menu");
+  for(int t=0;t<25;t++) dodgeM.stepOrder(in,1,meal);
+  in[0].dodge=true; dodgeM.stepOrder(in,1,meal); in[0].dodge=false; dodgeM.stepOrder(in,1,meal);
+  require(dodgeM.ordering,"dodge before 60 ticks does not close the menu");
+  for(int t=0;t<40;t++) dodgeM.stepOrder(in,1,meal); // past 60 ticks
+  in[0].dodge=true; dodgeM.stepOrder(in,1,meal); in[0].dodge=false;
+  require(!dodgeM.ordering,"dodge after 60 ticks closes the menu");
  }
  // Ticket, tray, and fullness limits are enforced.
  {
-  MissRamenInterior m; Restaurant meal;
+  MissRamenInterior limitM; Restaurant meal;
   meal.diners[0].tickets=0;
-  require(m.beginOrder(0),"limits test opens the menu");
+  require(limitM.beginOrder(0),"limits test opens the menu");
   auto in=missIdle();
-  for(int t=0;t<25;t++) m.stepOrder(in,1,meal);
-  in[0].fire=true; m.stepOrder(in,1,meal); in[0].fire=false; m.stepOrder(in,1,meal);
-  require(meal.diners[0].missTrayCount()==0 && contains(m.lastOrderResult,"Not enough"),"ordering with no tickets is refused");
+  for(int t=0;t<25;t++) limitM.stepOrder(in,1,meal);
+  in[0].fire=true; limitM.stepOrder(in,1,meal); in[0].fire=false; limitM.stepOrder(in,1,meal);
+  require(meal.diners[0].missTrayCount()==0 && contains(limitM.lastOrderResult,"Not enough"),"ordering with no tickets is refused");
   // A full tray refuses the order.
   meal.diners[0].tickets=99; meal.diners[0].tray={2,2,2,0,0}; // 6 Kuru Kuru items
-  in[0].fire=true; m.stepOrder(in,1,meal); in[0].fire=false; m.stepOrder(in,1,meal);
-  require(meal.diners[0].missTrayCount()==0 && contains(m.lastOrderResult,"tray is full"),"ordering with a full tray is refused");
+  in[0].fire=true; limitM.stepOrder(in,1,meal); in[0].fire=false; limitM.stepOrder(in,1,meal);
+  require(meal.diners[0].missTrayCount()==0 && contains(limitM.lastOrderResult,"tray is full"),"ordering with a full tray is refused");
   // Too full to eat: the bowl stays on the tray.
   meal.diners[0].tray={0,0,0,0,0}; meal.diners[0].missTray={0,0,1}; meal.diners[0].fullness=95;
-  for(int n=0;n<5;n++) { in[0].z=1; m.stepOrder(in,1,meal); in[0].z=0; m.stepOrder(in,1,meal); }
-  require(m.orderCursor==5,"five nav presses reach the Blue Pillar eat action");
-  in[0].fire=true; m.stepOrder(in,1,meal); in[0].fire=false; m.stepOrder(in,1,meal);
-  require(meal.diners[0].missTray[2]==1 && meal.diners[0].fullness==95 && contains(m.lastOrderResult,"Too full"),"too full to eat leaves the bowl on the tray");
+  for(int n=0;n<5;n++) { in[0].z=1; limitM.stepOrder(in,1,meal); in[0].z=0; limitM.stepOrder(in,1,meal); }
+  require(limitM.orderCursor==5,"five nav presses reach the Blue Pillar eat action");
+  in[0].fire=true; limitM.stepOrder(in,1,meal); in[0].fire=false; limitM.stepOrder(in,1,meal);
+  require(meal.diners[0].missTray[2]==1 && meal.diners[0].fullness==95 && contains(limitM.lastOrderResult,"Too full"),"too full to eat leaves the bowl on the tray");
  }
  // A mid-order save loads with the menu closed and the tray intact.
  {
-  MissRamenInterior m; Restaurant meal;
-  require(m.beginOrder(0),"save test opens the menu");
-  const auto saved=saveMissRamenInterior(m);
-  MissRamenInterior restored;
-  require(loadMissRamenInterior(saved,restored) && !restored.ordering,"a mid-order save loads with the menu closed");
+  MissRamenInterior saveM; Restaurant meal;
+  require(saveM.beginOrder(0),"save test opens the menu");
+  const auto midSaved=saveMissRamenInterior(saveM);
+  MissRamenInterior midRestored;
+  require(loadMissRamenInterior(midSaved,midRestored) && !midRestored.ordering,"a mid-order save loads with the menu closed");
  }
  std::cout<<"miss-ramen-interior checks="<<checks<<" PASS; 5 interior beats, entry gate in Session, RTMISSIN 1 round-trip, 3-bowl ordering menu\n";
  return 0;

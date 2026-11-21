@@ -18,9 +18,9 @@ var MAX_LABEL = 24;
 var MAX_DEPTH = 32;
 
 /* Action enumeration: EXACTLY MappingProfile.ACTIONS, verified against
- * code 2026-11-15. Do not rename, do not invent actions. */
+ * code 2026-11-20. Do not rename, do not invent actions. */
 var ACTIONS = ['Confirm', 'Dodge', 'Collect', 'Soy sauce', 'Throw',
-  'Guard', 'Explore', 'Pause', 'Map', 'Charge'];
+  'Guard', 'Explore', 'Pause', 'Map', 'Charge', 'Lock on'];
 var TYPES = ['stick', 'button', 'dpad', 'trigger'];
 var ORIENTATIONS = ['landscape', 'portrait', 'any'];
 var STICK_ROLES = ['move', 'aim'];

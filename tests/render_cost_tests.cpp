@@ -269,7 +269,7 @@ int main() {
   const auto clap=buildClapboardFacade(4,2,201);
   require(modelMeshesValid(clap),"the clapboard facade meshes are valid");
   require(modelTriangleCount(clap)==276,"the 4x2 clapboard facade is 276 triangles, same as the brick facade it mirrors");
-  require(!clap.parts.empty() && near(clap.parts[0].textureSlot,2),"the clapboard panel uses the wood atlas tile");
+  require(!clap.parts.empty() && near(static_cast<float>(clap.parts[0].textureSlot),2),"the clapboard panel uses the wood atlas tile");
   require(modelIdentical(clap,buildClapboardFacade(4,2,201)),"the clapboard facade is deterministic");
   const auto cross=buildPaverCrosswalk(3);
   require(modelMeshesValid(cross) && modelTriangleCount(cross)==36,"the paver crosswalk is valid at 36 triangles");

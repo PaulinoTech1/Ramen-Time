@@ -58,17 +58,17 @@ int main() {
  for(int t=0;t<12000;t++) { if(t%1200==0) soak.startHungryFight(15);in=idle();for(auto& input:in) {seed=seed*1664525u+1013904223u;input.x=float(int(seed%3)-1);input.z=float(int((seed>>5)%3)-1);input.aimX=float(int((seed>>8)%3)-1);input.aimZ=float(int((seed>>12)%3)-1);input.fire=seed%7==0;input.charge=seed%5==0;input.dodge=seed%29==0;}acknowledgeGeno(soak);soak.step(in,15);require(validProgress(soak.progress),"four-player progression soak valid");if(t%60==0){Arena checkpoint;CampaignProgress account;require(loadArenaState(saveArenaState(soak.arena),checkpoint)&&loadProgress(saveProgress(soak.progress),account),"upgraded simulation checkpoint roundtrip");}}
  // --- Day 3 G8: the post-fight prompt names the Explore binding. ---
  {
-  CampaignProgress p; Restaurant meal;
-  p.result=RunResult::Victory;
-  const auto victory=progressText(p,meal,1);
+  CampaignProgress g8Progress; Restaurant g8Meal;
+  g8Progress.result=RunResult::Victory;
+  const auto victory=progressText(g8Progress,g8Meal,1);
   require(victory.find("L2: explore")!=std::string::npos,"the victory prompt names L2 for explore");
   require(victory.find("Triangle: explore")==std::string::npos,"the victory prompt never names Triangle for explore");
   require(victory.find("Cross: retry")!=std::string::npos && victory.find("Square: ramen counter")!=std::string::npos,"the retry and counter prompts are unchanged");
-  p.result=RunResult::Defeat;
-  const auto defeat=progressText(p,meal,1);
+  g8Progress.result=RunResult::Defeat;
+  const auto defeat=progressText(g8Progress,g8Meal,1);
   require(defeat.find("L2: explore")!=std::string::npos && defeat.find("Triangle: explore")==std::string::npos,"the defeat prompt names L2 for explore too");
-  p.result=RunResult::Active;
-  require(progressText(p,meal,1).find("retry")==std::string::npos,"an active run shows no post-fight prompt");
+  g8Progress.result=RunResult::Active;
+  require(progressText(g8Progress,g8Meal,1).find("retry")==std::string::npos,"an active run shows no post-fight prompt");
  }
  std::cout<<"Progression checks="<<checks<<" PASS: shop costs/isolation/holds, modifiers, poison/checkpoint bounds, outcome idempotence, saves, defeat-counter-rematch integration\n";
 }

@@ -4,7 +4,7 @@ import java.util.*;
 
 /** One controller's button bindings + stick/trigger calibration (Stage C/D).
  * Android-free: keycodes are opaque ints; the Android layer supplies the
- * KeyEvent defaults. A profile is COMPLETE: all 10 actions always bound.
+ * KeyEvent defaults. A profile is COMPLETE: all 11 actions always bound.
  * Overlap prevention: two actions never share a keycode (bind() rejects).
  * Serialization is strict: a structurally malformed record is dropped
  * wholesale (parse returns null); per-field semantic faults (duplicate

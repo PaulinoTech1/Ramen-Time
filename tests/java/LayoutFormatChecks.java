@@ -33,8 +33,8 @@ public final class LayoutFormatChecks {
  static String button(String extra) { return "{\"id\":\"b\",\"type\":\"button\",\"action\":\"Confirm\""+extra+"}"; }
  public static void main(String[] args) {
   // The action enumeration is MappingProfile.ACTIONS, exactly, in order.
-  check(MappingProfile.ACTIONS.length==10);
-  eq(String.join(",",MappingProfile.ACTIONS),"Confirm,Dodge,Collect,Soy sauce,Throw,Guard,Explore,Pause,Map,Charge");
+  check(MappingProfile.ACTIONS.length==11);
+  eq(String.join(",",MappingProfile.ACTIONS),"Confirm,Dodge,Collect,Soy sauce,Throw,Guard,Explore,Pause,Map,Charge,Lock on");
   // LayoutJson primitives.
   check(LayoutJson.parse("true").equals(Boolean.TRUE));
   check(LayoutJson.parse("null")==null);
@@ -53,12 +53,12 @@ public final class LayoutFormatChecks {
    LayoutFormat.Layout again=LayoutFormat.parse(LayoutFormat.serialize(layout));
    eq(LayoutFormat.serialize(again),LayoutFormat.serialize(layout));
   }
-  // Preset coverage: six presets carry all ten actions.
+  // Preset coverage: six presets carry all eleven actions.
   for(String preset:new String[]{"standard-console","compact-phone","large-hands","small-hands","left-handed","accessibility"}) {
    LayoutFormat.Layout layout=LayoutFormat.parse(read("tools/ramen-controller-studio/presets/"+preset+".json"));
    Set<String> actions=new HashSet<>();
    for(LayoutFormat.Control c:layout.controls) if(c.type.equals("button")) actions.add(c.action);
-   check(actions.size()==10);
+   check(actions.size()==11);
   }
   // Shared fixture: Studio-exported, warning-free, full coverage, recorded edit present.
   String fixture=read("tests/java/fixtures/studio-layout-export-v1.json");
@@ -73,7 +73,7 @@ public final class LayoutFormatChecks {
    if(c.type.equals("dpad")) dpad=true;
    if(c.id.equals("stick-left")) stickDx=c.dx;
   }
-  check(actions.size()==10 && roles.size()==2 && sides.size()==2 && dpad);
+  check(actions.size()==11 && roles.size()==2 && sides.size()==2 && dpad);
   near(stickDx,0.095);
   // Expected parsed form pins the canonical serialization byte-for-byte.
   eq(LayoutFormat.serialize(fx)+"\n",read("tests/java/fixtures/studio-layout-export-v1.expected.json"));

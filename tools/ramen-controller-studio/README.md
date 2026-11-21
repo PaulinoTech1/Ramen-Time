@@ -40,7 +40,7 @@ this directory ships in the game.
   any preset or pasted JSON. Named profiles save layouts in the browser
   (localStorage where available; in-memory fallback on `file://` pages
   where storage is blocked).
-- **8 starter presets** (Standard Console is the default). All ten
+- **8 starter presets** (Standard Console is the default). All eleven
   actions are covered by every preset except Minimal Combat and Custom,
   which are intentional subsets.
 

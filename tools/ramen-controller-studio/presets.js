@@ -7,7 +7,7 @@ var BUILTIN_PRESETS = [
     "name": "Standard Console",
     "orientation": "landscape",
     "meta": {
-      "description": "Familiar console layout. All ten actions. The default layout.",
+      "description": "Familiar console layout. All eleven actions. The default layout.",
       "source": "Ramen Controller Studio preset"
     },
     "controls": [
@@ -253,6 +253,22 @@ var BUILTIN_PRESETS = [
         "hitScale": 1,
         "action": "Explore",
         "shape": "circle"
+      },
+      {
+        "id": "lockon-btn",
+        "type": "button",
+        "anchor": "bottom-right",
+        "dx": -0.1,
+        "dy": -0.32,
+        "w": 0.06,
+        "h": 0.14,
+        "rotation": 0,
+        "opacity": 1,
+        "label": "Lock on",
+        "visible": true,
+        "hitScale": 1,
+        "action": "Lock on",
+        "shape": "circle"
       }
     ]
   },
@@ -262,7 +278,7 @@ var BUILTIN_PRESETS = [
     "name": "Compact Phone",
     "orientation": "landscape",
     "meta": {
-      "description": "Smaller controls pulled toward the corners, for small phones. All ten actions.",
+      "description": "Smaller controls pulled toward the corners, for small phones. All eleven actions.",
       "source": "Ramen Controller Studio preset"
     },
     "controls": [
@@ -508,6 +524,22 @@ var BUILTIN_PRESETS = [
         "hitScale": 1,
         "action": "Explore",
         "shape": "circle"
+      },
+      {
+        "id": "lockon-btn",
+        "type": "button",
+        "anchor": "bottom-right",
+        "dx": -0.095,
+        "dy": -0.32,
+        "w": 0.05,
+        "h": 0.12,
+        "rotation": 0,
+        "opacity": 1,
+        "label": "Lock on",
+        "visible": true,
+        "hitScale": 1,
+        "action": "Lock on",
+        "shape": "circle"
       }
     ]
   },
@@ -517,7 +549,7 @@ var BUILTIN_PRESETS = [
     "name": "Large Hands",
     "orientation": "landscape",
     "meta": {
-      "description": "Larger controls with wider spacing, for large hands. All ten actions.",
+      "description": "Larger controls with wider spacing, for large hands. All eleven actions.",
       "source": "Ramen Controller Studio preset"
     },
     "controls": [
@@ -763,6 +795,22 @@ var BUILTIN_PRESETS = [
         "hitScale": 1,
         "action": "Explore",
         "shape": "circle"
+      },
+      {
+        "id": "lockon-btn",
+        "type": "button",
+        "anchor": "bottom-right",
+        "dx": -0.115,
+        "dy": -0.32,
+        "w": 0.07,
+        "h": 0.15,
+        "rotation": 0,
+        "opacity": 1,
+        "label": "Lock on",
+        "visible": true,
+        "hitScale": 1,
+        "action": "Lock on",
+        "shape": "circle"
       }
     ]
   },
@@ -772,7 +820,7 @@ var BUILTIN_PRESETS = [
     "name": "Small Hands",
     "orientation": "landscape",
     "meta": {
-      "description": "Smaller controls close to the bottom corners, for small hands. All ten actions.",
+      "description": "Smaller controls close to the bottom corners, for small hands. All eleven actions.",
       "source": "Ramen Controller Studio preset"
     },
     "controls": [
@@ -1018,6 +1066,22 @@ var BUILTIN_PRESETS = [
         "hitScale": 1,
         "action": "Explore",
         "shape": "circle"
+      },
+      {
+        "id": "lockon-btn",
+        "type": "button",
+        "anchor": "bottom-right",
+        "dx": -0.095,
+        "dy": -0.31,
+        "w": 0.055,
+        "h": 0.13,
+        "rotation": 0,
+        "opacity": 1,
+        "label": "Lock on",
+        "visible": true,
+        "hitScale": 1,
+        "action": "Lock on",
+        "shape": "circle"
       }
     ]
   },
@@ -1027,7 +1091,7 @@ var BUILTIN_PRESETS = [
     "name": "Left-Handed",
     "orientation": "landscape",
     "meta": {
-      "description": "Standard Console mirrored: movement on the right, actions on the left. All ten actions.",
+      "description": "Standard Console mirrored: movement on the right, actions on the left. All eleven actions.",
       "source": "Ramen Controller Studio preset"
     },
     "controls": [
@@ -1273,6 +1337,22 @@ var BUILTIN_PRESETS = [
         "hitScale": 1,
         "action": "Explore",
         "shape": "circle"
+      },
+      {
+        "id": "lockon-btn",
+        "type": "button",
+        "anchor": "bottom-left",
+        "dx": 0.1,
+        "dy": -0.32,
+        "w": 0.06,
+        "h": 0.14,
+        "rotation": 0,
+        "opacity": 1,
+        "label": "Lock on",
+        "visible": true,
+        "hitScale": 1,
+        "action": "Lock on",
+        "shape": "circle"
       }
     ]
   },
@@ -1282,7 +1362,7 @@ var BUILTIN_PRESETS = [
     "name": "Accessibility",
     "orientation": "landscape",
     "meta": {
-      "description": "Large controls, labels on every control, enlarged hitboxes, gentler stick dead zones. All ten actions.",
+      "description": "Large controls, labels on every control, enlarged hitboxes, gentler stick dead zones. All eleven actions.",
       "source": "Ramen Controller Studio preset"
     },
     "controls": [
@@ -1527,6 +1607,22 @@ var BUILTIN_PRESETS = [
         "visible": true,
         "hitScale": 1.25,
         "action": "Explore",
+        "shape": "circle"
+      },
+      {
+        "id": "lockon-btn",
+        "type": "button",
+        "anchor": "bottom-right",
+        "dx": -0.115,
+        "dy": -0.32,
+        "w": 0.07,
+        "h": 0.15,
+        "rotation": 0,
+        "opacity": 1,
+        "label": "Lock on",
+        "visible": true,
+        "hitScale": 1,
+        "action": "Lock on",
         "shape": "circle"
       }
     ]

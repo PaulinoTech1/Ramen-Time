@@ -41,22 +41,22 @@ int kept=0;for(std::size_t i=0;i<payload.size();i++) if(payload[i]==' ' && ++kep
  // shows the page number and the gate state.
  {
   auto o=MarketOpening::newGame();
-  std::array<Input,12> in{}; in[0].connected=true;
+  std::array<Input,12> gateIn{}; gateIn[0].connected=true;
   require(openingText(o).find("Page 1 of 3")!=std::string::npos && openingText(o).find("reading...")!=std::string::npos,"the first page shows its number and the read gate");
-  for(int t=0;t<10;t++) o.step(in,1);
+  for(int t=0;t<10;t++) o.step(gateIn,1);
   require(o.arrivalPage==0,"no advance before the gate without a press");
-  auto press=in; press[0].interact=true; o.step(press,1);
+  auto gatePress=gateIn; gatePress[0].interact=true; o.step(gatePress,1);
   require(o.arrivalPage==0 && o.arrivalConfirmQueued,"a press during the gate is queued, not dropped");
   require(openingText(o).find("press received, turning the page...")!=std::string::npos,"the footer confirms the queued press");
-  for(int t=0;t<80;t++) o.step(in,1);
+  for(int t=0;t<80;t++) o.step(gateIn,1);
   require(o.arrivalPage==1,"the queued press turns the page when the gate opens, with no second press");
   require(openingText(o).find("Page 2 of 3")!=std::string::npos,"the second page shows its number");
-  for(int t=0;t<90;t++) o.step(in,1);
+  for(int t=0;t<90;t++) o.step(gateIn,1);
   require(o.arrivalPage==1,"the gate alone does not turn the page");
   require(openingText(o).find("Press X to continue.")!=std::string::npos,"an open gate invites the press");
-  o.step(press,1);
+  o.step(gatePress,1);
   require(o.arrivalPage==2 && openingText(o).find("Page 3 of 3")!=std::string::npos,"a press on an open gate turns the page at once");
-  for(int t=0;t<100;t++) o.step(press,1);
+  for(int t=0;t<100;t++) o.step(gatePress,1);
   require(o.arrivalPage==2,"holding Confirm cannot skip the last page");
  }
  std::cout<<"arrival: "<<checks<<" checks PASS\n";
