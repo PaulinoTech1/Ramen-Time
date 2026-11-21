@@ -1125,7 +1125,7 @@ int main() {
   require(g.bossSpotAt(0)==BossId::ChalkComb,"the south gate stands inside the geometry hall trigger");
   const auto gg=g.explorationGuideText(1);
   require(gg.find("challenge the Chalk Comb.")<gg.find("AT GATE"),"the boss prompt precedes the gate prompt in the overlap");
-  require(gg.find("AT GATE - The Chalk Comb guards the south gate to Kelley Square")!=std::string::npos,"the gate prompt names the guard and the destination below the boss prompt");
+  require(gg.find("AT GATE - The Chalk Comb guards the south gate to ???")!=std::string::npos,"the gate prompt names the guard and hides the unvisited destination below the boss prompt");
   // Two present players at one trigger get one line each; a player
   // outside presence gets no line.
   HEAP_SESSION(p); exploreIn(p,AreaId::Canal,3);

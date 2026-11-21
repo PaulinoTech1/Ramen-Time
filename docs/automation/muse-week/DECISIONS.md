@@ -1089,3 +1089,144 @@ manifest, or JNI code change in this batch (the Java changes are test-only
 checks and doc comments), so the unproven surface is the APK assembly
 itself, not a code path. The next batch's Gradle leg (work-PC fallback, once
 the work PC is back) re-proves the tree builds.
+
+## Suite train Batch P3: A4 part (3) — B11 unvisited gate-prompt destination renders "???" (PUSH HELD on Gradle)
+
+Base: live head 01921752 (Windows-gate fix, 282 suites, checksum 1361).
+Branch: main. Scope: A4 part (3) ONLY, per the read-only scope audit on
+01921752. A2 display surface and A9 chat controller path are already in
+the tree (not built); A4 part (1) venue-name single home is covered by
+P2 (not built); A4 part (2) guard-guidance wording (B10) is BLOCKED on a
+Boss ruling that does not exist (not built, wording not guessed); S1
+one-way guards are out of scope (mechanics + open Boss intent question).
+
+Change (gameplay/world.h, DistrictWorld::gatePrompt): when the
+destination area is unvisited, the prompt renders "???" in place of the
+destination short name in all three forms — unguarded ("East gate: ???.
+Press Confirm to go."), generic-guard ("A boss guards the east gate to
+???."), named-guard ("The Kettle Warden guards the east gate to ???.").
+The visited check reads the single home (DistrictWorld::visited bit),
+mirroring the map's "??? (unvisited)" rule (gameplay/world_map.h:431);
+the press text, the side word, and the C2 guard-name rule (discovered
+named, undiscovered generic) are unchanged. gateLine and
+gatePromptLines delegate to gatePrompt, so the guide prepend, the guide
+status list, and the HUD prompt all read the one derivation. No
+save-format change (pure display derivation; replayStateHash cannot see
+guide text), JNI 156/139 unchanged, no guard-mechanics change, no canon
+edit. Comment-only fix (gameplay/session.h:4263-4264): the stale "the
+display surface arrives in batch P3" now states the surfaces landed
+(R2/R4 journal and map, F1 modal).
+
+Tests (no new suite; pins in existing suites): guard_aware_routes gains
+the canonical B11 block — unvisited destination in all three forms
+(named guard, generic guard, unguarded) renders "???", then the same
+three forms with Kelley Square visited name it. Re-pins (destination
+unvisited in setup, expected text now "???"): world_tests (G6 west/east/
+north prompts, gateLine, guide east-gate mark, two-walker prompts,
+objective-area prompt, guarded Canal-east prompt + guard-falls prompt),
+guard_aware_routes guide pins (Census Hen west, Market east),
+gate_transition unguarded Confirm pin, session_integration Chalk Comb
+south-gate overlap pin, voice_tests gate-prompt existence pin
+("East gate: ???. Press Confirm to go."). The two C2 guard pins in
+tests/exploration_guide_tests.cpp:140-143 use prefix matches and
+survive unchanged. Pin counts: guard_aware_routes 116 checks, world
+4,006,127 checks PASS, voice 6416 checks PASS.
+
+GATES (exact final tree, except the Gradle leg — see HOLD below):
+- VM host gate (build dir ~/workspace/p3-build-out, from scratch):
+  build exit 0, zero warnings; full ctest 282/282, 0 failed, 21.02 s
+  (first full run 281/282 with voice failing on the stale pin at
+  tests/voice_tests.cpp:413, fixed test-only, voice leg re-run 6416
+  checks PASS, then a second full ctest 282/282 on the exact final
+  tree); HOST_BENCH_CHECKSUM=1361 (weather 3502, world_traversal
+  102973, cooperative 3084 — profile_bench run on PS5Killer, see
+  pc-p3-gate-gate.log:1182; no VM profile_bench run was captured in
+  the VM logs); replay 10/10 checkpoints, tick 600 =
+  295548579, 192 checks; jni_contract 162 checks (156/139 unchanged);
+  save_integrity 27548 checks PASS. (Replay/JNI/save numbers are in
+  ~/workspace/p3-build-out/Testing/Temporary/LastTest.log — citation
+  corrected 2026-11-21 per challenger F3.)
+- PC gates (PS5Killer, staging pc-gate/p3-gate, zip SHA-256
+  b83ff3d2b144cda596e1799cf4f48b5d84dc20567fb7b9c81c57fb19eb73d678,
+  manifest 1,358 lines, sync base_commit 01921752):
+  MSVC CMake full gate 282/282, 0 failed, checksum 1361, zero
+  warnings, .done=0; NDK -fsyntax-only native.cpp exit 0, zero
+  diagnostics (PC ndk-native.log 0 bytes), probe exit 1 (deliberate
+  negative control, marker P3GATE_PROBE) — leg run 2026-11-21 ~08:17
+  EST on PS5Killer against the re-verified staged tree (1358/1358
+  manifest re-match, sync base_commit 01921752); replay
+  10/10 checkpoints, tick 600 = 295548579 matching the VM golden,
+  192 checks, REPLAY_EXIT=0; verify-gameplay.ps1: 1 failed command,
+  gradle=1 (the designed signing gate, no keystore on PS5Killer; all
+  native runners and Java checks passed). gate-report.json verdict
+  PASS (suites 282/282, checksum 1361, replay PASS, java ABSENT, ndk
+  ABSENT — the report predates the NDK leg; the leg ran after it and
+  is evidenced by pc-p3-gate-ndk.log, see the F1 fix note below).
+  Evidence: ~/workspace/p3-evidence/pc-p3-gate-gate.log,
+  pc-p3-gate-replay.log, pc-p3-gate-verify.log, p3-pc-gate-report.json,
+  pc-p3-gate-ndk.log (NDK leg, F1 fix 2026-11-21);
+  VM logs ~/workspace/p3-gate-build.log, p3-gate-ctest2.log, and
+  ~/workspace/p3-build-out/Testing/Temporary/LastTest.log (replay,
+  JNI, and save numbers — citation corrected per challenger F3; the
+  checksum/digests are PC-evidenced in pc-p3-gate-gate.log:1182).
+  Challenger fix note (2026-11-21, F1/F2/F3): the NDK sentence above
+  originally asserted a leg that had not run; the leg ran 2026-11-21
+  ~08:17 EST (NATIVE_PROBE_EXIT=1, NATIVE_CLANG_EXIT=0, zero
+  diagnostics) and the sentence now states that result with its log
+  cited; the VM-gate citation now points at LastTest.log for the
+  replay/JNI/save numbers and at pc-p3-gate-gate.log for the checksum.
+- Gradle leg: GREEN via the work-PC fallback (2026-11-21, work PC
+  100.89.136.8 back and reachable, SSH echo ok; keystore exists at
+  C:\Users\muse-build\.android\debug.keystore, KEYSTORE_EXISTS=True;
+  no keystore created). Staging pc-gate/p3-gradle, zip SHA-256
+  b83ff3d2b144cda596e1799cf4f48b5d84dc20567fb7b9c81c57fb19eb73d678,
+  manifest 1358/1358 match, 0 missing, 0 extra, sync base_commit
+  01921752. Log: ~/workspace/p3-pc/p3-gradle-workpc-run2.log.
+  Plain run (no keystore): exit 1 in 26s on the designed signing gate
+  (app/build.gradle.kts:26). Expected. Keystore run (same task list +
+  -PramenDebugKeystore=<keystore> -PramenVersionCode=26
+  -PramenVersionName=0.1.26): BUILD SUCCESSFUL in 2m, 116 actionable
+  tasks, 116 executed. All five tasks ran green: assembleDebug,
+  assembleDebugAndroidTest, testDebugUnitTest, lintDebug,
+  controller-diagnostics:assembleDebug. No APK byte counts claimed
+  (APK_LIST_START/END empty in the log; the Gradle build dir is
+  C:\Users\muse-build\gradle-build, not under the staged tree).
+  Run 1 failed on stale Gradle/Kotlin incremental cache in the shared
+  C:\Users\muse-build\gradle-build dir (compileDebugKotlin could not
+  MD5 source-to-output.tab.len, file missing; a cache-consistency
+  failure, no P3 source error); the shared build dir (generated
+  outputs only: app, controller-diagnostics, Ramen Time) was removed
+  and the leg re-run clean — keystore and staged tree verified intact
+  before and after the clean. Run-1 log:
+  ~/workspace/p3-pc/p3-gradle-workpc.log.
+- Spot-check on the exact final tree (VM, 2026-11-21): checksum
+  HOST_BENCH_CHECKSUM=1361 (profile_bench, ~/workspace/p3-build-out);
+  replay 10/10 checkpoints, tick 600 = 295548579, 192 checks PASS
+  (replay_tests from the repo root).
+- PUSHED to main 2026-11-21 (see landing commit below). No waiver
+  was used; the Gradle leg ran for real.
+
+Coherence self-audit (read-only, on the diff; independent challenger /
+coherence review owed via the coordinator): PASS with one observation.
+No new datum, no orphan, no duplicated fact (visited bit has one home;
+"???" adopts the map/journal convention); no drift (prompt derives from
+graph state in one function); cross-system: persistence/replay/JNI
+unchanged (see gates); removal test: removing the batch re-opens the
+prompt/map disagreement, so the batch is connected, not a pile.
+OBSERVATION (adjacent surface, out of the audited B11 scope, NOT fixed
+here): the guide area-detail gate labels (gameplay/world.h:1030-1033,
+the "WALKING |" block: "West gate (left, cyan): <full name>.") still
+name unvisited destinations unconditionally, so the same guide text
+that now hides the destination in the prompt still names it in the
+detail lines. Needs a scope decision before anyone touches it; the
+prompt fix itself is coherent.
+
+Recovery note (2026-11-21): a runtime restart wiped /tmp mid-gate
+(VM full build was at 102/282), destroying the first work tree and
+build dir. The batch was re-based from the verified stage tree
+(~/workspace/ps5killer-stage-tree, blob-verified 1357/1357 zero diffs
+against live 01921752) and every edit re-applied identically; all work
+now lives under ~/workspace (durable), not /tmp. Affected-suite results
+were re-measured on the rebuilt tree (world 4,006,127, guard_aware_
+routes 116, gate_transition 15, session_integration 649,
+exploration_guide 2554, replay 192, checksum 1361).

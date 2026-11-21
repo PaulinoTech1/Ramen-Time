@@ -410,7 +410,7 @@ static void testGuide() {
  exploreIn(gate,AreaId::Market,15);
  gate.world.walkers[0].x=6.5f; gate.world.walkers[0].z=0.f;
  require(!gate.gatePromptLines(15).empty(),"guide: the gate prompt exists at the gate");
- require(contains(gate.gatePromptLines(15),"Canal Ramen District"),"guide: the gate prompt names the destination");
+ require(contains(gate.gatePromptLines(15),"East gate: ???. Press Confirm to go."),"guide: the gate prompt hides the unvisited destination");
  require(!contains(voiceGuideText(gate,15),"AT GATE"),"guide: gate prompts stay silent");
  require(!contains(voiceGuideText(gate,15),"Cross to travel") && !contains(voiceGuideText(gate,15),"Press Confirm to go"),"guide: no travel-to line speaks at a gate");
  require(contains(gate.explorationGuideText(15),"AT GATE"),"guide: the display still carries the gate prompt");

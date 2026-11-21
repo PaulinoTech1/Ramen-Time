@@ -469,17 +469,24 @@ struct DistrictWorld {
   const std::string full=kAreas[static_cast<std::size_t>(dest)].name;
   const auto cut=full.find(" - ");
   const std::string shortName=cut==std::string::npos?full:full.substr(0,cut);
+  // B11: an unvisited destination is never named, mirroring the map's
+  // "??? (unvisited)" rule: the prompt renders "???" in place of the
+  // destination short name in all three forms below, so the first hop
+  // gives the gate and the press, never the name. The guard name still
+  // follows the C2 rule (discovered named, undiscovered generic).
+  const bool destVisited=(visited&(1u<<static_cast<unsigned>(dest)))!=0;
+  const std::string destName=destVisited?shortName:"???";
   const char* sideWord=side==-1?"west":side==1?"east":side==-2?"south":"north";
   const char* sideLabel=side==-1?"West":side==1?"East":side==-2?"South":"North";
   const int idx=gateSideIndex(side);
   const char* guard=idx>=0?gateGuardName[static_cast<std::size_t>(idx)]:nullptr;
   if(guard!=nullptr && *guard!='\0') {
-   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+shortName+".";
-   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+shortName+".";
+   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+destName+".";
+   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+destName+".";
   }
   // Confirm to cross (Boss, playtest G-054): standing at a gate no
   // longer travels on walk-in; the prompt names the press.
-  return std::string(sideLabel)+" gate: "+shortName+". Press Confirm to go.";
+  return std::string(sideLabel)+" gate: "+destName+". Press Confirm to go.";
  }
  // One per-player status line: the prompt at a gate, " walking" away.
  // The guide's trailing status list and Session's prepended prompt use

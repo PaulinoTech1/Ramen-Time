@@ -33,7 +33,7 @@ int main() {
   const auto before=s.world.area;
   s.step(in,1);
   require(s.world.area==before,"walking onto a gate does not change area");
-  require(has(s.gatePromptLines(1),"West gate: Portland Street") && has(s.gatePromptLines(1),"Press Confirm to go"),"the unguarded gate asks for Confirm");
+  require(has(s.gatePromptLines(1),"West gate: ???") && has(s.gatePromptLines(1),"Press Confirm to go"),"the unguarded gate asks for Confirm");
   in[0].interact=true;
   s.world.gateCooldown=0;
   s.step(in,1);

@@ -409,7 +409,7 @@ int main() {
   // Gate proximity: the per-player line follows the walker, not the area.
   HEAP_SESSION(p); p.world.enter(1);
   p.world.walkers[0]={6.5f,0.f};
-  require(p.explorationGuideText(1).find("AT GATE - East gate: Canal Ramen District. Press Confirm to go.")!=std::string::npos,"the guide marks a walker standing at the east gate");
+  require(p.explorationGuideText(1).find("AT GATE - East gate: ???. Press Confirm to go.")!=std::string::npos,"the guide marks a walker standing at the east gate");
   p.world.walkers[0]={0.f,0.f};
   const auto away=p.explorationGuideText(1);
   require(away.find("AT GATE")==std::string::npos && away.find(" walking")!=std::string::npos,"the guide drops the gate mark when the walker steps away");
@@ -422,11 +422,11 @@ int main() {
    // Market: west -> Portland Street, east -> Canal.
    wnr.walkers[0]={-6.5f,0.f};
    require(wnr.gateSide(0)==-1 && wnr.gateDestination(0)==AreaId::PortlandStreet,"the Market west gate leads to Portland Street");
-   require(wnr.gatePrompt(0)=="West gate: Portland Street. Press Confirm to go.","the west-gate prompt names Portland Street and asks for Confirm");
+   require(wnr.gatePrompt(0)=="West gate: ???. Press Confirm to go.","the west-gate prompt hides unvisited Portland Street behind ??? and asks for Confirm");
    wnr.walkers[0]={6.5f,0.f};
    require(wnr.gateDestination(0)==AreaId::Canal,"the Market east gate leads to the Canal");
-   require(wnr.gatePrompt(0).find("Canal Ramen District")!=std::string::npos,"the east-gate prompt names the Canal");
-   require(wnr.gateLine(0).find("AT GATE - East gate: Canal Ramen District. Press Confirm to go.")!=std::string::npos,"the gate status line carries the prompt");
+   require(wnr.gatePrompt(0)=="East gate: ???. Press Confirm to go.","the east-gate prompt hides the unvisited Canal behind ???");
+   require(wnr.gateLine(0).find("AT GATE - East gate: ???. Press Confirm to go.")!=std::string::npos,"the gate status line carries the prompt");
    // Away from any gate: no destination, no prompt, walking status.
    wnr.walkers[0]={0.f,0.f};
    require(wnr.gateSide(0)==0 && wnr.gateDestination(0)==AreaId::Count && wnr.gatePrompt(0).empty(),"away from a gate there is no destination or prompt");
@@ -440,7 +440,7 @@ int main() {
    wnr.area=AreaId::KelleySquare; wnr.refresh(1);
    wnr.walkers[0]={0.f,-3.8f};
    require(wnr.gateSide(0)==2 && wnr.gateDestination(0)==AreaId::WorcesterCommon,"the Kelley Square north gate leads to the Common");
-   require(wnr.gatePrompt(0).find("Worcester Common")!=std::string::npos,"the north-gate prompt names the Common");
+   require(wnr.gatePrompt(0)=="North gate: ???. Press Confirm to go.","the north-gate prompt hides the unvisited Common behind ???");
    // Interiors have no street gates.
    wnr.area=AreaId::TechnocopiaLobby; wnr.refresh(1);
    wnr.walkers[0]={0.f,0.f};
@@ -493,7 +493,7 @@ int main() {
    HEAP_SESSION(pnr); pnr.world.enter(1);
    pnr.world.walkers[0]={6.5f,0.f}; // Market east gate -> Canal
    const auto atGate=pnr.explorationGuideText(1);
-   require(atGate.find("AT GATE - East gate: Canal Ramen District. Press Confirm to go.")!=std::string::npos,"the guide prompts the east-gate destination at the top");
+   require(atGate.find("AT GATE - East gate: ???. Press Confirm to go.")!=std::string::npos,"the guide prompts the east gate at the top");
    // The prompt sits above the area detail: before "WALKING |".
    require(atGate.find("AT GATE")<atGate.find("WALKING |"),"the gate prompt precedes the area detail");
    pnr.world.walkers[0]={0.f,0.f};
@@ -504,10 +504,10 @@ int main() {
    q.world.walkers[0]={-6.5f,0.f}; // west -> Portland
    q.world.walkers[1]={6.5f,0.f};  // east -> Canal
    const auto both=q.explorationGuideText(3);
-   require(both.find("West gate: Portland Street. Press Confirm to go.")!=std::string::npos && both.find("East gate: Canal Ramen District. Press Confirm to go.")!=std::string::npos,"two walkers at two gates get one prompt line each");
+   require(both.find("West gate: ???. Press Confirm to go.")!=std::string::npos && both.find("East gate: ???. Press Confirm to go.")!=std::string::npos,"two walkers at two gates get one prompt line each");
    // A player outside presence gets no prompt line.
    const auto one=q.explorationGuideText(1);
-   require(one.find("West gate: Portland Street. Press Confirm to go.")!=std::string::npos && one.find("East gate: Canal Ramen District. Press Confirm to go.")==std::string::npos,"a player outside presence gets no prompt line");
+   require(one.find("West gate: ???. Press Confirm to go.")!=std::string::npos && one.find("East gate: ???. Press Confirm to go.")==std::string::npos,"a player outside presence gets no prompt line");
    // Objective + gate prompt together: the objective stays line 1, the
    // gate prompt is line 2, the area detail follows.
    HEAP_SESSION(v); v.world.enter(1); v.progress.openingVictory=true;
@@ -516,7 +516,7 @@ int main() {
    const auto og=v.explorationGuideText(1);
    require(og.find("The Kettle Warden")<og.find("AT GATE"),"the objective precedes the gate prompt");
    require(og.find("AT GATE")<og.find("WALKING |"),"the gate prompt precedes the area detail");
-   require(og.find("East gate: Canal Ramen District. Press Confirm to go.")!=std::string::npos,"the prompt names the objective's area as the gate destination");
+   require(og.find("East gate: ???. Press Confirm to go.")!=std::string::npos,"the gate prompt hides the unvisited objective area behind ???");
   }
   // --- Day 3 G11: the boss-spot table is pinned to the triggers. Every
   // table position lies inside its own near* trigger, in the area the
@@ -665,10 +665,10 @@ int main() {
    // guard waits here in this district, so the requirement is located,
    // not just named; the guard, the destination, and the block are
    // unchanged).
-   require(wnr.gatePrompt(0)=="The Kettle Warden guards the east gate to Kelley Square.","the guarded prompt names the guard and the destination");
-   require(wnr.gateLine(0).find("The Kettle Warden guards the east gate to Kelley Square")!=std::string::npos,"the status line carries the guard prompt too");
+   require(wnr.gatePrompt(0)=="The Kettle Warden guards the east gate to ???.","the guarded prompt names the guard and hides the unvisited destination");
+   require(wnr.gateLine(0).find("The Kettle Warden guards the east gate to ???")!=std::string::npos,"the status line carries the guard prompt too");
    wnr.gateBlockMask=0; wnr.gateGuardName[1]=nullptr; wnr.gateCooldown=0;
-   require(wnr.gatePrompt(0)=="East gate: Kelley Square. Press Confirm to go.","the prompt returns to normal once the guard falls");
+   require(wnr.gatePrompt(0)=="East gate: ???. Press Confirm to go.","the prompt returns to normal once the guard falls");
    require(wnr.travel(0,1) && wnr.area==AreaId::KelleySquare,"an open gate travels");
    // The guard state is transient: it is never serialized. A save taken
    // with a block set restores to an open world, byte-identical to a

@@ -4261,7 +4261,8 @@ struct Session {
    if(world.area==AreaId::Market && world.visits[0]!=storyQuests.lastMarketVisit) { storyQuests.lastMarketVisit=world.visits[0]; storySync(quests,world.visits[0],StoryTrigger::Market); }
    // A2: the Market branch step runs only in the Market, mirroring the
    // sync line above. Outside the Market a pending branch must not
-   // consume the frame; the display surface arrives in batch P3.
+   // consume the frame; the display surfaces it awaited have landed
+   // (R2/R4 journal and map, F1 modal).
    if(world.area==AreaId::Market && storyPendingQuest(quests,world.visits[0],StoryTrigger::Market)!=-1 && storyStep(storyQuests,in,presence,quests,progress,world.visits[0],StoryTrigger::Market,progress.openingVictory,clock.minuteOfDay,storyHostSlot())) { storyChoiceFight(presence); world.requireRelease(); return; }
    // Phase 9: the shop at 2:13 AM asked for a bowl for the chef. Open
    // the cooking modal flagged as the late-night entry (never a Mabel
