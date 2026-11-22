@@ -19,6 +19,13 @@ package com.ramentime.game.controllers;
  * never starts with one. If an authored first line changes shape, the
  * native suite fails loudly rather than this policy drifting.</p> */
 final class HudFocus {
+ /** The Geno lesson header, composed natively from the roster def
+  * (H-F4): the lesson header carries Chef Geno's full title. This
+  * matcher keys on the exact header string; if the native header
+  * changes shape, the native suite fails loudly rather than this
+  * policy drifting. The domain header never had a Java matcher and
+  * gains none here. */
+ static final String GENO_LESSON_HEADER="Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Lesson";
  /** The map replaces the branch text only while exploring: the map is
   * the focus the player asked for. Under modals, panels, and fights
   * the branch owns the screen and the map stays hidden until the
@@ -32,7 +39,7 @@ final class HudFocus {
   * plain exploration guide is everything else. */
  static boolean isTransientWorldText(String text) {
   if(text==null) return false;
-  if(text.equals("GENO'S LESSON") || text.startsWith("GENO'S LESSON\n")) return true;
+  if(text.equals(GENO_LESSON_HEADER) || text.startsWith(GENO_LESSON_HEADER+"\n")) return true;
   if(text.equals("CONVERSATION") || text.startsWith("CONVERSATION | ")) return true;
   return text.startsWith("TWO BOWLS, ") || text.startsWith("WORCESTER\n");
  }
@@ -42,14 +49,14 @@ final class HudFocus {
  static boolean touchHintsAllowed(boolean paused,boolean liveFight,boolean touchMode,boolean inWorld,boolean mapOpen,String text) {
   return !paused && !liveFight && touchMode && inWorld && !mapOpen && plainGuide(text);
  }
- /** The Geno lesson's cinematic display: first line GENO'S LESSON.
-  * No cinematic def title is GENO'S LESSON (pinned natively), so the
-  * first line identifies the Geno branch exactly. */
+ /** The Geno lesson's cinematic display: first line the titled lesson
+  * header (H-F4). No cinematic def title equals that header (pinned
+  * natively), so the first line identifies the Geno branch exactly. */
  static boolean isGenoLesson(String cinematicDisplay) {
   if(cinematicDisplay==null) return false;
   int nl=cinematicDisplay.indexOf('\n');
   String first=nl<0?cinematicDisplay:cinematicDisplay.substring(0,nl);
-  return first.equals("GENO'S LESSON");
+  return first.equals(GENO_LESSON_HEADER);
  }
  /** The QTE cue shows for a live prompt unless the Geno lesson owns
   * the prompt: the guide carries the Geno control line, so the cue

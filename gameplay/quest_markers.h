@@ -53,6 +53,47 @@ inline std::string questObjectiveText(const QuestRecord& rec,const QuestStageVie
  while((pos=out.find(key,pos))!=std::string::npos) { out.replace(pos,key.size(),resolved.name); pos+=resolved.name.size(); }
  return out;
 }
+// Teach batch (H-FH-2, M7(c)): the shared next-step pointer for the
+// hand-built arc quests 0-3. One helper serves the counter view
+// (Session::counterQuestHandoffText) and the journal
+// (questJournalEntryText in pause_menu.h), so the two views cannot
+// drift apart: the returned line is "<title>: <objective>" in both.
+// Terminal guards keep completed quests pointer-free (q0 hospital
+// Changed/Epilogue, q1 Narrative complete, q2 Fortune complete, q3
+// Winter first arc complete). Fallback: when the target does not
+// resolve or is gated, the stage objective text renders with an empty
+// place (no invented name, never "???"): the {target} substitution
+// yields a gap where the place stood, trimmed and collapsed here.
+// Story quests 4-23 are out of this mechanism (the journal-to-map
+// bridge covers them).
+inline std::string questNextStepLine(int quest,const QuestDerivationInputs& in,const BossProgress* bosses) {
+ if(quest<0 || quest>3) return "";
+ const QuestStageView view=questStageView(quest,in);
+ if(view.record==nullptr || view.lifecycle!=2) return "";
+ if(quest==0 && (in.hospital.stage==HospitalStage::Changed || in.hospital.stage==HospitalStage::Epilogue)) return "";
+ if(quest==1 && in.narrative.complete()) return "";
+ if(quest==2 && in.fortune.complete()) return "";
+ if(quest==3 && in.winter.progress.complete()) return "";
+ const QuestTargetContext ctx{&in.world,bosses,questTriggerArea(*view.record),false};
+ const ResolvedTarget resolved=resolveQuestTarget(questViewTarget(*view.record,view),ctx);
+ std::string objective;
+ if(resolved.resolved && !resolved.gated) {
+  objective=questObjectiveText(*view.record,view,resolved);
+ } else {
+  const ResolvedTarget empty{};
+  objective=questObjectiveText(*view.record,view,empty);
+  std::string cleaned;
+  bool lastSpace=true;
+  for(char c:objective) {
+   if(c==' ') { if(!lastSpace) cleaned+=' '; lastSpace=true; }
+   else { cleaned+=c; lastSpace=false; }
+  }
+  if(!cleaned.empty() && cleaned.back()==' ') cleaned.pop_back();
+  objective=cleaned;
+ }
+ if(objective.empty()) return "";
+ return std::string(view.record->title)+": "+objective;
+}
 // Whether the story-quest guidance line is due for one quest:
 // a story quest, active, the party standing in its trigger area,
 // and the quest at its branch (the view's branchPending) or with a

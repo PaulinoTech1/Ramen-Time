@@ -130,7 +130,7 @@ int main() {
   require(has(s.explorationGoal(),"The errand is done"),"the completed errand names the return");
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the return beat names the Collect retreat");
   s.world.returnMarket();
-  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment. At the ramen counter, choose \"Challenge the Golden Chicken again\" when ready.","back at the Market, the errand hands off to the retry line");
+  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment: open the Bowl Builder at the ramen counter, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.","back at the Market, the errand hands off to the retry line");
   // The retrieved bowls persist on the tray (RTMEAL), and eating them
   // does not regress the errand: completion keys on the tour, not the tray.
   auto& diner=s.meal.diners[0];
@@ -139,7 +139,7 @@ int main() {
   require(loadMealState(saveMealState(s.meal),restoredMeal),"the meal record round-trips");
   require(restoredMeal.diners[0].missTray[0]==1,"the retrieved bowl survives a save and restore");
   require(eatMiss(diner,0)==MealResult::Ate && diner.missTrayCount()==0,"eating the bowl empties the tray");
-  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment. At the ramen counter, choose \"Challenge the Golden Chicken again\" when ready.","eating the retrieved bowls does not resurrect the errand");
+  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment: open the Bowl Builder at the ramen counter, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.","eating the retrieved bowls does not resurrect the errand");
   // The retry path still works from the counter after the errand.
   require(s.openCounter(),"the counter opens after returning to the Market");
   s.restartFight(1);

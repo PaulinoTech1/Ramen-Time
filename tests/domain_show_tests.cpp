@@ -319,7 +319,7 @@ int main() {
   require(!s.world.exploring,"the scene runs outside exploration");
   require(speakableText(s,1)==s.ambientText,"the voice path speaks the scene line");
   const auto all=speakableTextAllSurfaces(s,1);
-  require(contains(all,"GENO'S DOMAIN"),"the full-surfaces text names the scene");
+  require(contains(all,"Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Domain"),"the full-surfaces text names the scene");
   require(contains(all,s.ambientText.c_str()),"the full-surfaces text carries the scene line");
   dismissDomainShow(s);
  }

@@ -7,11 +7,10 @@
 #include "cinematic.h"
 namespace ramen {
 // Feel Alive Batch E: the focused playable moves tutorial. Transient,
-// never saved: it runs once per fresh campaign, on arrival page 0,
-// using session.arena as a non-combat practice arena. Batch E (R3)
-// decision, documented: the offer stays one-shot within a session
-// (see Session::tutorialOfferDue); the re-offer question stays open
-// for Boss. The QTE lesson states only code-verified consequences
+// never saved: it runs once per fresh campaign, offered on the arrival
+// pages until the opening fight starts (H-FH-1 re-offer; see
+// Session::tutorialOfferDue), using session.arena as a non-combat
+// practice arena. The QTE lesson states only code-verified consequences
 // (R6.6.3): practice misses cost nothing, the opening prompt costs
 // 20, and a missed phase prompt can defeat a hurt player. Any present
 // player's success advances a lesson (the opening-dialogue
@@ -27,8 +26,8 @@ namespace ramen {
 // so plainly and stay skippable; a touch player is never soft-locked.
 // Pickup follows Move (play-test 2026-11-16): the player refills at the
 // pile before any throwing lesson, so eggs are never a mystery.
-enum class TutorialLesson { Move, Pickup, Aim, Throw, HitTarget, Dodge, Charge, Guard, Revive, Cure, SoyCard, Qte, Done };
-inline constexpr int kTutorialLessonCount=12; // Done is the completion card, not a lesson
+enum class TutorialLesson { Move, Pickup, Aim, LockOn, Throw, HitTarget, Dodge, Charge, ChargeTogether, Guard, Revive, Cure, Poison, BossReading, Hunger, Builder, Cooking, SoyCard, VisitClock, Qte, Done };
+inline constexpr int kTutorialLessonCount=20; // Done is the completion card, not a lesson
 struct MovesTutorial {
  bool active{};
  bool decided{}; // the offer was answered by accepting; prevents a re-offer after completion
@@ -38,6 +37,7 @@ struct MovesTutorial {
  std::array<bool,12> offerDodgeHeld{{true,true,true,true,true,true,true,true,true,true,true,true}};
  std::array<bool,12> dodgeHeld{},confirmHeld{};
  std::array<float,12> spawnX{},spawnZ{};
+ std::array<bool,12> antidoteHeld{}; // Poison lesson: Guard+Interact edge tracker (Session::useAntidote shape); practice-only, never touches meal.diners
  int lessonTicks{};
  int guardTicks{}; // consecutive ticks any present player held Guard
  bool chargeReadySeen{}; // the charge lesson reached full charge; the release throw completes it
@@ -46,7 +46,7 @@ struct MovesTutorial {
  int collectPressTick{-1},collectPressPlayer{-1},collectPressInventory{};
  QteSequence qte{};
  bool qteStarted{},qteRan{},qteSucceeded{};
- void requireRelease() { dodgeHeld.fill(true); confirmHeld.fill(true); }
+ void requireRelease() { dodgeHeld.fill(true); confirmHeld.fill(true); antidoteHeld.fill(true); }
  // The offer watch. Returns true on a fresh Dodge edge. Never
  // consumes Confirm: the press falls through to the opening.
  bool offerStep(const std::array<Input,12>& in,unsigned presence) {
@@ -100,8 +100,13 @@ struct MovesTutorial {
  }
  // A card lesson: text plus a Confirm advance (the soy card, the
  // completion card, and the revive/cure fallbacks for a full party).
+ // Teach batch (H-FH-2): the words-only lessons (charge-stack, boss
+ // reading, hunger, Builder, cooking, visit clock) are cards because
+ // the practice arena cannot run their real predicate (no boss, no
+ // counter, no meal state, no second charger).
  bool cardLesson() const {
   if(lesson==TutorialLesson::SoyCard || lesson==TutorialLesson::Done) return true;
+  if(lesson==TutorialLesson::ChargeTogether || lesson==TutorialLesson::BossReading || lesson==TutorialLesson::Hunger || lesson==TutorialLesson::Builder || lesson==TutorialLesson::Cooking || lesson==TutorialLesson::VisitClock) return true;
   if((lesson==TutorialLesson::Revive || lesson==TutorialLesson::Cure) && partnerSlot<0) return true;
   return false;
  }
@@ -116,11 +121,21 @@ struct MovesTutorial {
   }
   if(lesson==TutorialLesson::Revive) setupPartner(arena,presence,true);
   if(lesson==TutorialLesson::Cure) setupPartner(arena,presence,false);
+  // Teach batch (H-FH-2): the Lock-on lesson publishes the practice
+  // target as the fight target on entry only (the practice arena is
+  // non-combat, so R3 does nothing there otherwise); advance() clears
+  // it on leaving the lesson. The Poison lesson poisons every present
+  // player in the practice arena only; the step predicate clears
+  // practice doses itself and never calls Session::useAntidote() or
+  // touches meal.diners.
+  if(lesson==TutorialLesson::LockOn) { arena.fightTargetValid=true; arena.fightTargetX=0; arena.fightTargetZ=-2; }
+  if(lesson==TutorialLesson::Poison) for(unsigned i=0;i<12;i++) if(present(i,presence)) { arena.players[i].poisonDoses=1; arena.players[i].poisonTicks=0; }
   if(lesson==TutorialLesson::Qte) { qte.reset(); qteStarted=false; }
  }
  void advance(Arena& arena,unsigned presence) {
   const bool leavingPartner=lesson==TutorialLesson::Revive || lesson==TutorialLesson::Cure;
   if(leavingPartner) clearPartner(arena);
+  if(lesson==TutorialLesson::LockOn) arena.endFightTarget(); // the practice target publishes only for the Lock-on lesson; later lessons have no phantom target
   if(lesson==TutorialLesson::HitTarget) arena.targetHealth=100; // the target is endlessly re-hittable
   if(lesson==TutorialLesson::Done) { finish(arena); return; }
   lesson=static_cast<TutorialLesson>(static_cast<int>(lesson)+1);
@@ -172,6 +187,9 @@ struct MovesTutorial {
     break;
    case TutorialLesson::Aim:
     for(unsigned i=0;i<12;i++) if(present(i,presence)) { const float ax=Arena::safe(in[i].aimX),az=Arena::safe(in[i].aimZ); if(ax*ax+az*az>.0225f) complete=true; }
+    break;
+   case TutorialLesson::LockOn:
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && arena.players[i].lockedOn) complete=true;
     break;
    case TutorialLesson::Throw:
     for(unsigned i=0;i<12;i++) if(present(i,presence) && (arena.players[i].events&2u)!=0) complete=true;
@@ -225,6 +243,18 @@ struct MovesTutorial {
     complete=total>base;
     break;
    }
+   case TutorialLesson::Poison: {
+    // Practice-only cure: a Guard+Interact edge clears that player's
+    // practice doses/ticks here. It never calls Session::useAntidote()
+    // and never touches meal.diners: the rehearsal consumes no
+    // antidote and spends no tickets; the text states the real cost.
+    for(unsigned i=0;i<12;i++) if(present(i,presence)) {
+     const bool held=in[i].connected && !in[i].cancel && in[i].guard && in[i].interact;
+     if(held && !antidoteHeld[i] && arena.players[i].poisonDoses>0) { arena.players[i].poisonDoses=0; arena.players[i].poisonTicks=0; complete=true; }
+     antidoteHeld[i]=held;
+    }
+    break;
+   }
    default: break;
   }
   if(complete) advance(arena,presence);
@@ -254,6 +284,7 @@ inline std::string tutorialText(const MovesTutorial& t) {
  switch(t.lesson) {
   case TutorialLesson::Move: out+="Walk\nWalk with the left stick. (touch: swipe the left side, or use the direction buttons)"; break;
   case TutorialLesson::Aim: out+="Aim\nAim with the right stick. Your facing follows your aim, and eggs fly where you face. (touch: aiming has no touch button yet, skip this lesson with {Dodge})"; break;
+  case TutorialLesson::LockOn: out+="Lock-on\nPress R3 to lock on to the target. Your aim follows it while the lock holds.\nA lock lasts about 3 seconds. Taking a hit, dodging, or aiming by hand for a while breaks it, and then you wait about 2 seconds before you can lock on again. Hold L2 to aim by hand without breaking the lock. (touch: lock-on has no touch button yet, skip this lesson with {Dodge})"; break;
   case TutorialLesson::Throw: out+="Throw\nPress {Throw} to throw an egg. (touch: tap the right side)"; break;
   case TutorialLesson::HitTarget: out+="Hit the target\nThrow an egg at the practice target ahead of you. The target resets, so keep throwing until one lands."; break;
   case TutorialLesson::Dodge: out+="Dodge\nPress {Dodge} to dodge. A dodge carries you a short distance and avoids hits. (touch: DODGE / BACK)"; break;
@@ -261,6 +292,7 @@ inline std::string tutorialText(const MovesTutorial& t) {
    out+="Charge\n";
    out+=t.chargeReadySeen?"Charged! Release {Charge} to throw a charged egg.":"Hold {Charge} until the charge is ready, then release to throw a charged egg. A charged egg hits harder. (touch: charging has no touch button yet, skip this lesson with {Dodge})";
    break;
+  case TutorialLesson::ChargeTogether: out+="Charge together\nAlone, a charged egg hits for its own damage. With friends, charge together for more: stand touching, start charging within half a second of each other, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack. (This one is words only: a stack needs a real fight and a second charger. Press {Confirm} to continue.)"; break;
   case TutorialLesson::Guard: out+="Guard\nHold {Guard} to brace. Guarding halves boss damage and blocks thrown eggs. (touch: guarding has no touch button yet, skip this lesson with {Dodge})"; break;
   case TutorialLesson::Pickup: out+="Pick up eggs\nYou have no eggs yet. Walk back to your egg pile and press {Collect} to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)"; break;
   case TutorialLesson::Revive:
@@ -271,7 +303,13 @@ inline std::string tutorialText(const MovesTutorial& t) {
    out+="Cure poison\n";
    out+=t.partnerSlot>=0?"A training partner is poisoned. Stand next to them and hold {Confirm} to cure them. You must stand still. (touch: hold INTERACT)":"Cure: stand beside a poisoned teammate and hold {Confirm} to cure them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
    break;
-  case TutorialLesson::SoyCard: out+="Soy sauces\nSoy sauces change how you fight. Open the soy case at the ramen counter after the opening fight with {Soy sauce} (touch: SOY SAUCES). Buy and equip sauces with noodle tickets. The counter cook explains the rest.\nPress {Confirm} to continue."; break;
+  case TutorialLesson::Poison: out+="Poison and antidote\nYou are poisoned. Poison drains 1 health per dose every half second, and at 2 doses it spreads to a teammate standing close to you.\nHold {Guard} and {Confirm} together to cure yourself. In a real fight that spends one antidote, so buy antidotes first: 2 noodle tickets each, up to 6. A teammate can also cure you the way you cured the training partner: stand close and hold {Confirm}."; break;
+  case TutorialLesson::BossReading: out+="Read the boss\nEvery boss attack starts with a short wind-up. The floor shows where the hit lands: a marked shape is damage, so step out of it before it fires.\nAlone, the first Golden Chicken carries 600 health in each of its three phases, 1800 in all. A full-charge egg deals 30, so that is 60 full-charge hits alone. More players, a tougher bird. When the fight changes phase it says so, and every lock breaks.\nSome bosses mark the floor. Throw an egg across a marked panel to vent it before it bursts. Some pull loose eggs toward one point, then fire along a line: do not stand in the line. Some strike a vessel three times: it breaks on the third, so move clear before then.\nPress {Confirm} to continue."; break;
+  case TutorialLesson::Hunger: out+="Eat before a fight\nFood sets how you start a fight. Starving (under 20 fullness): 90 health, 9 eggs. Peckish (20 to 59): 100 health, 12 eggs. Satisfied (60 to 89): 100 health, 14 eggs. Full (90 and up): 100 health, 16 eggs. You start Peckish, and you cannot eat once you are Full. Food slowly drains while you fight, so eat before a rematch, not during one.\nPress {Confirm} to continue."; break;
+  case TutorialLesson::Builder: out+="Strengthen your bowl\n\"Strengthen your bowl and equipment\" means: open the Bowl Builder and spend what you have earned. It has four parts: Bowl, Ingredients, Techniques, and Attributes. Attributes are Vitality (more health), Strength (harder eggs), Agility (faster walking, quicker dodge), Technique (faster charge), Endurance (shorter stuns), Precision (faster eggs), and Culinary Mastery (stronger synergies). Only things you own can be equipped. You earn more from quests, from levels, and from tasting at the counter.\nPress {Confirm} to continue."; break;
+  case TutorialLesson::Cooking: out+="Cook a bowl\nCooking is how you learn recipes, earn experience, and unlock ingredients. Pick a broth, noodles, and tare, then hold {Confirm} to heat the pot and release to cool: keep it in the band and do not let it scorch. The first bowl you finish with each broth earns 25 experience. Cooking costs no tickets and no ingredients. The cook shows you how.\nPress {Confirm} to continue."; break;
+  case TutorialLesson::SoyCard: out+="Soy sauces\nSoy sauces change how you fight. They are not part of this first fight. After it, you will find the soy case: buy sauces with noodle tickets, or earn rarer ones from quests. Each sauce does one thing: read it before you equip it. Light makes you walk faster, Aged makes your eggs hit harder, and Antivenom keeps poison to one dose.\nPress {Confirm} to continue."; break;
+  case TutorialLesson::VisitClock: out+="The story runs on visits\nQuests and regulars run on visits, not on the clock. Every time you come back to the counter, the counter stories move a step: regulars change, quests advance. Other stories move when you return to their places. Coming back is how the story advances. Waiting does not move it.\nPress {Confirm} to continue."; break;
   case TutorialLesson::Qte: out+="Quick prompts\nWatch for the big prompt. Press the button it names before time runs out.\nThis one is practice: missing here costs nothing. In a real fight, a missed prompt costs health: the opening prompt costs 20, and a missed phase prompt can defeat a hurt player."; break;
   default: break;
  }
@@ -280,6 +318,6 @@ inline std::string tutorialText(const MovesTutorial& t) {
 }
 // The offer line, appended to the arrival page text while the offer is due.
 inline std::string tutorialOfferLine() {
- return "\n\nNew here? Press {Dodge} for a minute of moves practice, or press {Confirm} to start lunch.";
+ return "\n\nNew here? Press {Dodge} for moves practice, or press {Confirm} to start lunch.";
 }
 }

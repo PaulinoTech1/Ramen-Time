@@ -721,9 +721,9 @@ struct Session {
    if(missInterior.sequenceComplete) {
     // F9: the retry steps name the Collect return and the counter
     // action, not just "retry the chicken".
-    if(world.area==AreaId::Market) line="Next: Strengthen your bowl and equipment. At the ramen counter, choose \"Challenge the Golden Chicken again\" when ready.";
-    else if(world.inTechnocopia()) line="Next: The errand is done. Exit to Portland Street and return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.";
-    else line="Next: The errand is done. Press Square (Collect) to return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.";
+    if(world.area==AreaId::Market) line="Next: Strengthen your bowl and equipment: open the Bowl Builder at the ramen counter, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
+    else if(world.inTechnocopia()) line="Next: The errand is done. Exit to Portland Street and return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
+    else line="Next: The errand is done. Press Square (Collect) to return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
    }
    else if(world.area==AreaId::SouthbridgeStreet) {
     // Wayfinding (re-base): the patch's shorter diner sentence plus
@@ -906,38 +906,33 @@ struct Session {
   const std::string place=seal.districtIsAreaName?seal.district:seal.district+", "+seal.areaPhrase;
   return "First, return to the Market and visit the ramen counter. Then go to "+place+".";
  }
- // Batch E (R3): the counter-visit next-step lines for the arc
- // quests, Solo Bowl (index 0) and The Right Ramen (index 1). One
- // line per quest while it is Active, naming what to do next and
- // where, derived from the R1 record stage: the title and the
- // current stage objective come from questObjectiveText (the stage
- // objective wins, else the record template), and the place rides
- // the resolved target name inside that objective, through the same
- // resolver the journal and markers use. No hand-written parallel
- // text exists here: every word but the ": " join comes from the
- // record or the resolver. A quest whose driver is terminal shows
- // no line: "keep coming back" would lie once no scene remains
- // (quest 1 never completes in the log, so the Narrative completion
- // is the terminal signal; quest 0 completes at the change visit,
- // and the Epilogue guard covers torn logs). Undiscovered,
- // discovered-only, and completed quests show no line. Pure over
- // durable state. Views: the restaurantText JNI default view and
- // the counter speakable (voiceCounterText).
+ // Batch E (R3), generalized by the teach batch (H-FH-2, M7(c)): the
+ // counter-visit next-step lines for the arc quests 0-3, one line per
+ // quest while it is Active, naming what to do next and where. The
+ // lines come from the shared questNextStepLine helper
+ // (quest_markers.h), so the counter view and the journal render the
+ // same "<title>: <objective>" lines byte-identically: the title and
+ // the current stage objective come from questObjectiveText (the stage
+ // objective wins, else the record template), and the place rides the
+ // resolved target name inside that objective, through the same
+ // resolver the journal and markers use. A quest whose target does not
+ // resolve or is gated renders the fallback (stage objective text with
+ // no place, never an invented name). A quest whose driver is terminal
+ // shows no line: "keep coming back" would lie once no scene remains
+ // (D9-5 completes quests 1-3 in the log, so the terminal guards are
+ // the Narrative/Fortune/Winter completion predicates; quest 0
+ // completes at the change visit, and the Epilogue guard covers torn
+ // logs). Undiscovered, discovered-only, and completed quests show no
+ // line. Pure over durable state. Views: the restaurantText JNI
+ // default view and the counter speakable (voiceCounterText).
  std::string counterQuestHandoffText() const {
   const QuestDerivationInputs in{quests,story,hospital,fortune,winter,world};
   std::string out;
-  for(int q=0;q<=1;q++) {
-   const QuestStageView view=questStageView(q,in);
-   if(view.record==nullptr || view.lifecycle!=2) continue;
-   if(q==0 && (hospital.stage==HospitalStage::Changed || hospital.stage==HospitalStage::Epilogue)) continue;
-   if(q==1 && story.complete()) continue;
-   const QuestTargetContext ctx{&world,&bossProgress,questTriggerArea(*view.record),false};
-   const ResolvedTarget resolved=resolveQuestTarget(questViewTarget(*view.record,view),ctx);
-   if(!resolved.resolved || resolved.gated) continue;
-   const std::string objective=questObjectiveText(*view.record,view,resolved);
-   if(objective.empty()) continue;
+  for(int q=0;q<=3;q++) {
+   const std::string line=questNextStepLine(q,in,&bossProgress);
+   if(line.empty()) continue;
    if(!out.empty()) out+="\n";
-   out+=std::string(view.record->title)+": "+objective;
+   out+=line;
   }
   return out;
  }
@@ -1213,6 +1208,23 @@ struct Session {
    out+=playerLabel(i)+": "+line;
   }
   return out;
+ }
+ // Teach batch (H-FH-2, M5(b)): the named Kettle Warden counterplay
+ // card. It cannot live in the pre-fight tutorial (the Kettle Warden
+ // is undiscovered when the tutorial fires, so naming it there would
+ // violate C2); Lesson 14 teaches the three patterns generically, and
+ // the specific counters, with numbers, ride the guide head here,
+ // once per guide, only when some present player stands at the Kettle
+ // trigger AND the Kettle Warden is discovered AND undefeated.
+ // bossChallengeAt already requires the boss alive; the discovered
+ // flag is the C2 gate. Kettle-only: no other boss gets a card.
+ std::string bossCounterplayCard(unsigned presence) const {
+  bool at=false;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && bossChallengeAt(i)==BossId::KettleWarden) at=true;
+  if(!at) return "";
+  const auto& rec=bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)];
+  if(!rec.discovered || rec.defeated) return "";
+  return "The Kettle Warden seals the vents. Marked floor panels burst for 20 damage unless you vent them: throw an egg across a panel before it bursts. Its suction pulls loose eggs toward one point, then fires along a line at the nearest player: do not stand in the line. Its vessel breaks on the third strike for 25 damage: move clear before then.";
  }
  // Whether a boss trigger under this player would claim their Confirm
  // press (the bossPromptLines guards): bosses route before the
@@ -1852,6 +1864,11 @@ struct Session {
   // below it; the crossing itself needs no press.
   const auto bosses=bossPromptLines(presence);
   if(!bosses.empty()) { if(!head.empty()) head+="\n"; head+=bosses; }
+  // Teach batch (H-FH-2, M5(b)): the named Kettle counterplay card
+  // rides the guide head immediately after the boss prompts, once per
+  // guide (bossCounterplayCard is presence-wide, not per-player).
+  const auto kettle=bossCounterplayCard(presence);
+  if(!kettle.empty()) { if(!head.empty()) head+="\n"; head+=kettle; }
   // F16: the convergence-circle prompts ride with the boss prompts
   // (both are Confirm actions at a trigger; bosses route first, so
   // bosses read first, and the circle helper suppresses itself where
@@ -3387,14 +3404,15 @@ struct Session {
  // page 0 of a fresh campaign, until answered. Returning players
  // (Continue past arrival) never see it; declining is one Confirm.
  // Batch E (R3) decision, documented, no behavior change: the
- // tutorial offer stays ONE-SHOT within a session. The offer is due
- // only on arrival page 0 and only while undecided; pressing Confirm
- // past page 0 loses it for the session, and the tutorial member is
- // never saved, so a Continue re-arms the offer (the decided flag is
- // transient). The re-offer question (re-offer until the fight, or a
- // pause-menu practice entry) stays OPEN for Boss; no re-offer path,
- // practice entry, or persisted "declined" state is built here.
- bool tutorialOfferDue() const { return !tutorial.active && !tutorial.decided && opening.arrivalActive() && opening.arrivalPage==0; }
+ // H-FH-1 (Boss 2026-11-21): the tutorial offer is re-offered within
+ // a session until the opening fight starts. The offer is due while
+ // undecided and the arrival is still showing (any page, not only
+ // page 0), or while the opening fight has not started; pressing
+ // Confirm past page 0 no longer loses it silently for the session.
+ // The tutorial member is never saved, so a Continue re-arms the
+ // offer (the decided flag is transient); no "tutorial declined"
+ // state is persisted (that is a save question, not assumed here).
+ bool tutorialOfferDue() const { return !tutorial.active && !tutorial.decided && opening.arrivalActive(); }
  int counterPanel() const {
   if(!meal.counterOpen) return 0;
   if(cat.menuOpen) return 2;
@@ -3505,7 +3523,14 @@ struct Session {
  // The defeat handoff is a story event, not a voluntary menu action.
  // It must not be blocked by a queued counter story; that story remains pending.
  void openingDefeatGuidance() {
-  ambientText="You're cooked\nLosing the first Golden Chicken is expected. Level up, then come back.\n";
+  ambientText="You're cooked\nLosing the first Golden Chicken is expected. Level up, then come back.";
+  // H-L1 (Boss 2026-11-21): name the errand path while it is still the
+  // way to level up. Once the errand is done (F4: the second-defeat
+  // lesson names no route back), the clause is dropped; the shared
+  // guidance line fires on both defeats, so the gate is the durable
+  // sequenceComplete flag, not the defeat count.
+  if(!missInterior.sequenceComplete) ambientText+=" The Miss Ramen errand is the way to do it.";
+  ambientText+="\n";
   {
    const auto& geno=npcDef(NpcId::Geno);
    ambientText+=std::string("\n")+geno.name+" ("+geno.title+"):\n";
@@ -3519,7 +3544,7 @@ struct Session {
    // bowls are fetched", but sequenceComplete does not imply bowls on
    // a tray (ordering is separate and ticket-gated), so this variant
    // claims only that the errand is done.
-   if(missInterior.sequenceComplete) ambientText+="That chicken can wait. The errand is done. Eat well at the counter, strengthen your bowl and equipment, and return for sovereignty over the Sacred Ajitama when ready.";
+   if(missInterior.sequenceComplete) ambientText+="That chicken can wait. The errand is done. Eat well at the counter, open the Bowl Builder to strengthen your bowl and equipment, and return for sovereignty over the Sacred Ajitama when ready.";
    else ambientText+="That chicken can wait. Take the west gate to Portland Street, then the south gate to Southbridge Street.\nMiss Ramen, the old lunch car diner, still serves its house bowl, the #812. Finish the tour, then order bowls to carry back for the party, eat well, and return for sovereignty over the Sacred Ajitama.";
    progress.genoGreeted=false; progress.changed();
    genoScene.begin();
@@ -3570,6 +3595,7 @@ struct Session {
  }
  bool openCounter(const std::array<Input,12>* in=nullptr,unsigned presence=0) { if(progress.shopOpen || builder.open || fortuneBlocking() || chats.active() || !counterAllowed() || (world.exploring && world.area!=AreaId::Market)) return false; progress.retryArmed=false; clearRegionalWipeRetry(); // A28/A8: leaving the post-fight screen disarms the retry; opening the counter ends the wipe return
   if(world.exploring) world.returnMarket(); if(!meal.counterOpen) { meal.open(); story.emit(StoryEvent::CounterVisit); if(in!=nullptr) story.seedTalkRelease(*in,presence); derivePressureChallengePending(); // H4: a restored q7 choice re-arms the challenge for this visit
+  deriveStoryLoadoutRewards(); // D9-6: a torn q8/q9/q11/q15/q17/q23 completion re-derives its loadout grants for this visit
   // Tasting: each counter visit, every player tastes one new ingredient
   // (in catalog order) they do not own yet. After eight visits the tasting
   // set is complete; the counter is where tasting happens.
@@ -3680,15 +3706,30 @@ struct Session {
   if(quests.choices[7]==0) return;
   for(const auto& l:loadouts) if(loadoutMissingPressureRewards(l)) { pressureChallengePending=true; pressureChallengeClosedAtCounter=false; return; }
  }
+ // D9-6 (Boss 2026-11-22): story loadout rewards are derived from
+ // durable RTQUEST state, modeled exactly on derivePressureChallenge-
+ // Pending (H4). A NEW RTQUEST beside OLD RTLOADOUTs (a rejected
+ // RTLOADOUT falls back to defaults beside a newer RTQUEST) loses the
+ // choice's loadout grants; this re-derives them from quests.stages
+ // alone. Quest 7 is EXCLUDED: its rewards are earned only on Perfect
+ // Pressure challenge success, and H4 re-arms the challenge instead.
+ // Ownership only, never auto-equip; grants are idempotent bit-sets.
+ // Called at each counter visit (openCounter) and after the quest
+ // restore (native.cpp restoreQuests); never during a tick. No save
+ // record is added.
+ void deriveStoryLoadoutRewards() {
+  for(int q:{8,9,11,15,17,23}) if(quests.stages[static_cast<std::size_t>(q)]==3) grantStoryLoadoutRewards(q);
+  if(allStoryQuestsComplete()) for(auto& l:loadouts) grantBowl(l,"legendary_worcester");
+ }
  // R1 M2: the driver mirrors for quests 1..3, the single writer of
- // stages 1..3 (discover/activate only; see gameplay/quest_views.h).
- // Called on counter visits, fortune and winter steps, and after each
- // driver/quest restore (native.cpp), so a torn bundle self-heals. It
- // is idempotent and a no-op on fresh driver state; it is
- // replay-hash-neutral ONLY for replays whose paths never trigger a
- // mirror (mirrors intentionally advance QuestLog.stages, hence
- // saveQuests output, when a driver has advanced). Quest 0 keeps its
- // own mirror in openCounter.
+ // stages 1..3 (discover/activate/complete with the D9-5 ending codes;
+ // see gameplay/quest_views.h). Called on counter visits, fortune and
+ // winter steps, and after each driver/quest restore (native.cpp), so
+ // a torn bundle self-heals. It is idempotent and a no-op on fresh
+ // driver state; it is replay-hash-neutral ONLY for replays whose
+ // paths never trigger a mirror (mirrors intentionally advance
+ // QuestLog.stages, hence saveQuests output, when a driver has
+ // advanced). Quest 0 keeps its own mirror in openCounter.
  void syncHandBuiltQuestMirrors() { mirrorHandBuiltQuests(quests,story,fortune,winter); }
  void storyChoiceFight(unsigned presence) {
   if(storyQuests.lastChoiceQuest==-1) return;
@@ -4423,7 +4464,7 @@ struct Session {
   // Feel Alive Batch E: the moves tutorial consumes the frame while
   // active (pre-fight only; session.arena is its practice arena).
   if(tutorial.active) { tutorial.step(in,presence,arena); return; }
-  // The tutorial offer: a fresh Dodge edge on arrival page 0 accepts.
+  // The tutorial offer: a fresh Dodge edge on any arrival page accepts.
   // Confirm is never consumed here; it falls through to the opening.
   if(tutorialOfferDue() && tutorial.offerStep(in,presence)) { tutorial.begin(presence,arena); return; }
   if(!opening.fightReady()) {

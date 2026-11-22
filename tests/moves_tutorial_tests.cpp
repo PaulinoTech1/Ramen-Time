@@ -74,14 +74,16 @@ int main() {
   s.step(held,1);
   require(s.tutorial.active,"release plus a fresh press accepts");
  }
- // --- Confirm falls through: declining advances the arrival, ending the offer ---
+ // --- H-FH-1: Confirm falls through to the page turn, but the offer is
+ // re-offered on the next arrival page while undecided; paging past
+ // page 0 no longer ends the offer silently for the session. ---
  {
   Session s=freshGame();
   for(int t=0;t<95;t++) s.step(idle(),1); // the read gate opens
   auto in=idle(); in[0].interact=true;
   s.step(in,1);
   require(s.opening.arrivalPage==1,"Confirm turns the arrival page");
-  require(!s.tutorial.active && !s.tutorialOfferDue(),"declining ends the offer without starting the tutorial");
+  require(!s.tutorial.active && s.tutorialOfferDue(),"H-FH-1: turning the page re-offers the tutorial without starting it");
  }
  // --- Device-faithful entry: Java one-shot Dodge pulses through frames ---
  {
@@ -128,7 +130,7 @@ int main() {
  }
  // --- The prompt names the button that works ---
  {
-  require(contains(tutorialOfferLine(),"Press {Dodge} for a minute of moves practice"),"the offer names the Dodge button for entry");
+  require(contains(tutorialOfferLine(),"Press {Dodge} for moves practice"),"the offer names the Dodge button for entry");
   require(contains(tutorialOfferLine(),"{Confirm} to start lunch"),"the offer names Confirm for declining");
  }
  // --- The full lesson walkthrough, solo, through real Session transitions ---
@@ -146,7 +148,15 @@ int main() {
   require(s.arena.players[0].inventory>0,"the player leaves the Pickup lesson holding eggs");
   // Aim: aim the right stick.
   for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Aim;t++) { auto in=idle(); in[0].aimX=1; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::Throw,"aiming completes the Aim lesson");
+  require(s.tutorial.lesson==TutorialLesson::LockOn,"aiming completes the Aim lesson");
+  // Lock-on: the lesson publishes the practice target as the fight
+  // target; one R3 press locks on and completes the lesson, and the
+  // facing snaps toward the target (0,-2).
+  require(s.arena.fightTargetValid && s.arena.fightTargetX==0 && s.arena.fightTargetZ==-2,"the Lock-on lesson publishes the practice target as the fight target");
+  { auto in=idle(); in[0].lockToggle=true; s.step(in,1); }
+  require(s.tutorial.lesson==TutorialLesson::Throw,"pressing R3 locks on and completes the Lock-on lesson");
+  require(!s.arena.fightTargetValid,"leaving the Lock-on lesson clears the fight target");
+  { const auto& p=s.arena.players[0]; const float dx=0-p.x,dz=-2-p.z,dl=std::sqrt(dx*dx+dz*dz); require(dl>0.05f && (p.facingX*dx+p.facingZ*dz)/dl>0.99f,"the lock snaps facing toward the practice target"); }
   // Throw: one egg.
   for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Throw;t++) { auto in=idle(); in[0].fire=true; s.step(in,1); }
   require(s.tutorial.lesson==TutorialLesson::HitTarget,"throwing completes the Throw lesson");
@@ -164,7 +174,11 @@ int main() {
   for(int t=0;t<70;t++) { auto in=idle(); in[0].charge=true; s.step(in,1); }
   require(s.tutorial.chargeReadySeen,"holding Charge reaches full charge");
   for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Charge;t++) s.step(idle(),1);
-  require(s.tutorial.lesson==TutorialLesson::Guard,"releasing a full charge completes the Charge lesson");
+  require(s.tutorial.lesson==TutorialLesson::ChargeTogether,"releasing a full charge completes the Charge lesson");
+  // Charge together: a words-only card; Confirm continues to Guard.
+  s.step(idle(),1);
+  { auto in=idle(); in[0].interact=true; s.step(in,1); }
+  require(s.tutorial.lesson==TutorialLesson::Guard,"Confirm continues past the Charge together card");
   // Guard: hold Guard for half a second.
   for(int t=0;t<40 && s.tutorial.lesson==TutorialLesson::Guard;t++) { auto in=idle(); in[0].guard=true; s.step(in,1); }
   require(s.tutorial.lesson==TutorialLesson::Revive,"holding Guard completes the Guard lesson");
@@ -176,12 +190,24 @@ int main() {
   // Cure: hold Confirm beside the poisoned partner.
   require(s.arena.players[1].poisonDoses==1 && s.arena.players[1].health>0,"the partner is poisoned for the Cure lesson");
   for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Cure;t++) { auto in=idle(); in[0].interact=true; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::SoyCard,"holding Confirm cures the partner");
+  require(s.tutorial.lesson==TutorialLesson::Poison,"holding Confirm cures the partner");
   require(s.tutorial.partnerSlot<0 && !s.arena.players[1].present,"the partner is restored when the lessons end");
-  // Soy card: Confirm advances.
-  s.step(idle(),1);
-  { auto in=idle(); in[0].interact=true; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::Qte,"Confirm advances the soy card");
+  // Poison: the player is poisoned on entry; Guard+Interact cures.
+  require(s.arena.players[0].poisonDoses==1,"the Poison lesson poisons the player on entry");
+  const int antidotesBefore=s.meal.diners[0].antidotes;
+  s.step(idle(),1); // release first: a pre-held combo must not complete the lesson
+  { auto in=idle(); in[0].guard=true; in[0].interact=true; s.step(in,1); }
+  require(s.tutorial.lesson==TutorialLesson::BossReading,"Guard+Interact cures the practice poison and completes the Poison lesson");
+  require(s.arena.players[0].poisonDoses==0,"the practice cure clears the doses");
+  require(s.meal.diners[0].antidotes==antidotesBefore,"the practice cure consumes no antidote");
+  // Cards: BossReading, Hunger, Builder, Cooking, SoyCard, VisitClock.
+  const TutorialLesson cards[6]={TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock};
+  for(int c=0;c<6;c++) {
+   require(s.tutorial.lesson==cards[c],"the card lessons run in order");
+   s.step(idle(),1);
+   { auto in=idle(); in[0].interact=true; s.step(in,1); }
+  }
+  require(s.tutorial.lesson==TutorialLesson::Qte,"Confirm advances the last card to the QTE lesson");
   // QTE: answer both group prompts with fresh pulsed edges.
   for(int t=0;t<900 && s.tutorial.lesson==TutorialLesson::Qte;t++) {
    auto in=idle();
@@ -212,15 +238,17 @@ int main() {
   acceptOffer(s,1);
   skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::Pickup,"Dodge skips the Move lesson");
-  skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
+  skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::Dodge,"skips walk the lesson list");
   s.step(idle(),1);
   { auto in=idle(); in[0].dodge=true; s.step(in,1); }
   require(s.tutorial.lesson==TutorialLesson::Charge,"Dodge on the Dodge lesson completes it, never skips it");
-  skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
+  skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::SoyCard,"skips reach the soy card");
   skipLesson(s,1);
-  require(s.tutorial.lesson==TutorialLesson::Qte,"Dodge skips the soy card");
+  require(s.tutorial.lesson==TutorialLesson::VisitClock,"Dodge skips the soy card");
+  skipLesson(s,1);
+  require(s.tutorial.lesson==TutorialLesson::Qte,"Dodge skips the visit-clock card");
   // The QTE lesson ignores Dodge-skips and completes on timeout.
   for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) { auto in=idle(); in[0].dodge=(t%2==0); s.step(in,1); }
   require(s.tutorial.lesson==TutorialLesson::Done,"the QTE lesson completes on timeout even with Dodge mashing");
@@ -230,7 +258,7 @@ int main() {
  {
   Session s=freshGame();
   acceptOffer(s,1);
-  for(int i=0;i<4;i++) skipLesson(s,1); // Move, Pickup, Aim, Throw
+  for(int i=0;i<5;i++) skipLesson(s,1); // Move, Pickup, Aim, LockOn, Throw
   require(s.tutorial.lesson==TutorialLesson::HitTarget,"skips reach the HitTarget lesson");
   s.arena.players[0].inventory=0; // every egg missed
   s.step(idle(),1);
@@ -251,13 +279,15 @@ int main() {
   for(int t=0;t<30;t++) s.step(allGone,3);
   require(s.tutorial.active && s.tutorial.lesson==TutorialLesson::Aim,"an all-disconnect freeze changes nothing");
   for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Aim;t++) { auto in=idle(); in[1].aimX=1; s.step(in,3); }
-  require(s.tutorial.lesson==TutorialLesson::Throw,"reconnecting resumes the tutorial");
+  require(s.tutorial.lesson==TutorialLesson::LockOn,"reconnecting resumes the tutorial at the Lock-on lesson");
+  { auto in=idle(); in[1].lockToggle=true; s.step(in,3); }
+  require(s.tutorial.lesson==TutorialLesson::Throw,"an R3 press completes the Lock-on lesson");
  }
  // --- A full party turns the partner lessons into cards ---
  {
   Session s=freshGame();
   acceptOffer(s,4095);
-  for(int i=0;i<8;i++) skipLesson(s,4095); // Move..Guard
+  for(int i=0;i<10;i++) skipLesson(s,4095); // Move..Guard
   require(s.tutorial.lesson==TutorialLesson::Revive,"skips reach the Revive lesson");
   require(s.tutorial.partnerSlot<0,"a full party has no spare training partner");
   require(contains(tutorialText(s.tutorial),"words only"),"the full-party Revive lesson says it is words only");
@@ -266,7 +296,19 @@ int main() {
   require(s.tutorial.lesson==TutorialLesson::Cure,"Confirm advances the Revive card");
   s.step(idle(),4095);
   { auto in=idle(); in[0].interact=true; s.step(in,4095); }
-  require(s.tutorial.lesson==TutorialLesson::SoyCard,"Confirm advances the Cure card");
+  require(s.tutorial.lesson==TutorialLesson::Poison,"Confirm advances the Cure card");
+  // The Poison lesson is live even with a full party: every present
+  // player is poisoned, and Guard+Interact cures the presser.
+  require(s.arena.players[0].poisonDoses==1 && s.arena.players[11].poisonDoses==1,"the full-party Poison lesson poisons every present player");
+  s.step(idle(),4095);
+  { auto in=idle(); in[0].guard=true; in[0].interact=true; s.step(in,4095); }
+  require(s.tutorial.lesson==TutorialLesson::BossReading,"Guard+Interact completes the full-party Poison lesson");
+  // The card run to the soy card: BossReading, Hunger, Builder, Cooking.
+  for(int c=0;c<4;c++) {
+   s.step(idle(),4095);
+   { auto in=idle(); in[0].interact=true; s.step(in,4095); }
+  }
+  require(s.tutorial.lesson==TutorialLesson::SoyCard,"Confirm advances the card run to the soy card");
  }
  // --- Save/restore: the tutorial is transient, the offer returns, the opening is intact ---
  {
@@ -286,7 +328,7 @@ int main() {
  {
   Session s=freshGame();
   acceptOffer(s,1);
-  for(int i=0;i<11;i++) skipLesson(s,1); // Move..SoyCard
+  for(int i=0;i<19;i++) skipLesson(s,1); // Move..VisitClock
   for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) s.step(idle(),1); // timeout
   s.step(idle(),1);
   { auto in=idle(); in[0].interact=true; s.step(in,1); }
@@ -303,18 +345,223 @@ int main() {
   acceptOffer(s,1);
   const auto text=tutorialText(s.tutorial);
   require(text.rfind("MOVES PRACTICE\n",0)==0,"the tutorial text starts with its title");
-  require(contains(text,"Lesson 1 of 12"),"the first lesson is numbered");
+  require(contains(text,"Lesson 1 of 20"),"the first lesson is numbered");
   require(contains(text,"{Dodge}: skip this lesson"),"the skip footer names the Dodge binding token");
   require(!contains(text," | "),"tutorial text has no pipe separators");
   const auto offer=tutorialOfferLine();
   require(contains(offer,"{Dodge}") && contains(offer,"{Confirm}"),"the offer line names both bindings as tokens");
-  for(int i=0;i<11;i++) skipLesson(s,1);
+  for(int i=0;i<19;i++) skipLesson(s,1);
   for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) s.step(idle(),1);
   const auto done=tutorialText(s.tutorial);
   require(contains(done,"{Map}") && contains(done,"{Explore}") && contains(done,"{Pause}"),"the completion card explains the map, explore, and pause bindings");
   require(contains(done,"scooter"),"the completion card mentions the scooter");
   require(contains(done,"missed prompt"),"the timed-out QTE reports honestly on the completion card");
   require(!contains(done,"Lesson 13"),"the completion card is not numbered as a lesson");
+ }
+ // --- Teach batch (H-FH-2): lesson count/order, Lock-on mechanics,
+ // Poison mechanics, card-lesson text pins, and the C2 gating sweep. ---
+ {
+  require(kTutorialLessonCount==20,"teach: 20 lessons");
+  // Order and titles, driven through tutorialText directly.
+  const char* titles[20]={"Walk","Pick up eggs","Aim","Lock-on","Throw","Hit the target","Dodge","Charge","Charge together","Guard","Revive","Cure poison","Poison and antidote","Read the boss","Eat before a fight","Strengthen your bowl","Cook a bowl","Soy sauces","The story runs on visits","Quick prompts"};
+  const TutorialLesson order[20]={TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::Aim,TutorialLesson::LockOn,TutorialLesson::Throw,TutorialLesson::HitTarget,TutorialLesson::Dodge,TutorialLesson::Charge,TutorialLesson::ChargeTogether,TutorialLesson::Guard,TutorialLesson::Revive,TutorialLesson::Cure,TutorialLesson::Poison,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock,TutorialLesson::Qte};
+  std::string all;
+  for(int i=0;i<20;i++) {
+   MovesTutorial t; t.lesson=order[i];
+   const auto text=tutorialText(t);
+   require(contains(text,(std::string("Lesson ")+std::to_string(i+1)+" of 20: "+titles[i]).c_str()),"teach: lesson order and title");
+   all+=text+"\n";
+  }
+  MovesTutorial done; done.lesson=TutorialLesson::Done;
+  all+=tutorialText(done);
+  // Cards: the six new words-only lessons plus SoyCard and Done; the
+  // live lessons (Move, LockOn, Poison, QTE) are not cards.
+  for(auto l:{TutorialLesson::ChargeTogether,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::VisitClock,TutorialLesson::SoyCard,TutorialLesson::Done}) {
+   MovesTutorial t; t.lesson=l; require(t.cardLesson(),"teach: the words-only lesson is a card");
+  }
+  for(auto l:{TutorialLesson::Move,TutorialLesson::LockOn,TutorialLesson::Poison,TutorialLesson::Qte}) {
+   MovesTutorial t; t.lesson=l; require(!t.cardLesson(),"teach: the live lesson is not a card");
+  }
+  // Lock-on text: R3/L2 literals (HudText.readable has no Lock-on/Aim
+  // tokens, so the design's literal fallback applies), durations, and
+  // the touch note. No boss/venue/quest name in the lesson itself.
+  {
+   MovesTutorial t; t.lesson=TutorialLesson::LockOn;
+   const auto text=tutorialText(t);
+   require(contains(text,"R3") && contains(text,"L2"),"teach: the Lock-on lesson names R3 and L2 literally");
+   require(contains(text,"3 seconds") && contains(text,"2 seconds"),"teach: the Lock-on lesson states the lock and cooldown durations");
+   require(contains(text,"no touch button"),"teach: the Lock-on lesson says touch has no binding");
+   require(!contains(text,"Golden Chicken") && !contains(text,"Kettle"),"teach: the Lock-on lesson names no boss");
+  }
+  // Charge-together card: touching, half a second, still, max three,
+  // 1.5x, words-only.
+  {
+   MovesTutorial t; t.lesson=TutorialLesson::ChargeTogether;
+   const auto text=tutorialText(t);
+   require(contains(text,"stand touching") && contains(text,"half a second") && contains(text,"stand still"),"teach: the stack card states touching, timing, and stillness");
+   require(contains(text,"three") && contains(text,"1.5"),"teach: the stack card states the three-max and the 1.5x");
+   require(contains(text,"words only") && contains(text,"second charger"),"teach: the stack card says it is words only");
+  }
+  // Poison text: 2-ticket cost, 6-carry cap, half-second tick,
+  // contagion at 2 doses.
+  {
+   MovesTutorial t; t.lesson=TutorialLesson::Poison;
+   const auto text=tutorialText(t);
+   require(contains(text,"2 noodle tickets") && contains(text,"up to 6"),"teach: the Poison lesson states the antidote cost and carry cap");
+   require(contains(text,"every half second") && contains(text,"2 doses"),"teach: the Poison lesson states the tick and contagion");
+  }
+  // Boss-reading card: 600/phase, 1800 total, 30 per hit, 60 hits;
+  // telegraphs, floor shapes, phase/lock-break; the three generic
+  // patterns with no boss name but the Golden Chicken (the numbers
+  // paragraph names the opening fight by design; the sweep below
+  // pins that it appears nowhere else).
+  {
+   MovesTutorial t; t.lesson=TutorialLesson::BossReading;
+   const auto text=tutorialText(t);
+   require(contains(text,"600 health") && contains(text,"1800 in all") && contains(text,"30") && contains(text,"60 full-charge hits"),"teach: the boss card states the 600/1800/30/60 numbers");
+   require(contains(text,"wind-up") && contains(text,"marked shape") && contains(text,"every lock breaks"),"teach: the boss card states telegraphs, floor shapes, and the lock-break");
+   require(contains(text,"vent it") && contains(text,"do not stand in the line") && contains(text,"breaks on the third"),"teach: the boss card states the three generic patterns");
+   require(!contains(text,"Kettle") && !contains(text,"Canal"),"teach: the boss card names no Kettle and no venue");
+  }
+  // Hunger card: the four tier rows match tierOf/fightStartFor.
+  {
+   MovesTutorial t; t.lesson=TutorialLesson::Hunger;
+   const auto text=tutorialText(t);
+   require(contains(text,"Starving (under 20 fullness): 90 health, 9 eggs") && contains(text,"Peckish (20 to 59): 100 health, 12 eggs"),"teach: the hunger card states the Starving and Peckish rows");
+   require(contains(text,"Satisfied (60 to 89): 100 health, 14 eggs") && contains(text,"Full (90 and up): 100 health, 16 eggs"),"teach: the hunger card states the Satisfied and Full rows");
+   require(fightStartFor(tierOf(0)).health==90 && fightStartFor(tierOf(0)).eggs==9,"teach: the Starving row matches fightStartFor");
+   require(fightStartFor(tierOf(40)).health==100 && fightStartFor(tierOf(40)).eggs==12,"teach: the Peckish row matches fightStartFor");
+   require(fightStartFor(tierOf(60)).eggs==14 && fightStartFor(tierOf(90)).eggs==16,"teach: the Satisfied and Full rows match fightStartFor");
+   require(contains(text,"You start Peckish") && contains(text,"cannot eat once you are Full"),"teach: the hunger card states the Peckish start and the too-full bound");
+  }
+  // Builder card: the Bowl Builder, four sections, seven attributes.
+  {
+   MovesTutorial t; t.lesson=TutorialLesson::Builder;
+   const auto text=tutorialText(t);
+   require(contains(text,"Bowl Builder") && contains(text,"Bowl, Ingredients, Techniques, and Attributes"),"teach: the Builder card names the Builder and its four sections");
+   require(contains(text,"Vitality (more health)") && contains(text,"Strength (harder eggs)") && contains(text,"Culinary Mastery (stronger synergies)"),"teach: the Builder card names the attributes with effects");
+  }
+  // Cook card: heat band, hold-to-heat, scorch, 25 XP milestone,
+  // no-ticket/no-ingredient cost. (Design note: the exact lesson text
+  // says "keep it in the band" without the 80-95 numbers; the band
+  // itself is pinned against kCookingHeatBandMin/Max below.)
+  {
+   MovesTutorial t; t.lesson=TutorialLesson::Cooking;
+   const auto text=tutorialText(t);
+   require(contains(text,"hold {Confirm} to heat") && contains(text,"in the band") && contains(text,"scorch"),"teach: the Cook card states hold-to-heat, the band, and scorch");
+   require(kCookingHeatBandMin==80 && kCookingHeatBandMax==95,"teach: the heat band is 80-95");
+   require(contains(text,"25 experience") && contains(text,"no tickets and no ingredients"),"teach: the Cook card states the 25 XP milestone and the zero cost");
+  }
+  // Soy card: no counter reference, no cook promise; exclusion,
+  // buy-vs-earn, three example effects matching kSoy.
+  {
+   MovesTutorial t; t.lesson=TutorialLesson::SoyCard;
+   const auto text=tutorialText(t);
+   require(!contains(text,"counter") && !contains(text,"cook explains"),"teach: the reworded soy lesson drops the counter reference and the cook promise");
+   require(contains(text,"not part of this first fight") && contains(text,"buy sauces with noodle tickets") && contains(text,"earn rarer ones from quests"),"teach: the soy lesson states the exclusion and the buy-vs-earn split");
+   require(contains(text,"Light makes you walk faster") && contains(text,"Aged makes your eggs hit harder") && contains(text,"Antivenom keeps poison to one dose"),"teach: the soy lesson states the three example effects");
+   require(std::string(kSoy[static_cast<std::size_t>(Soy::Light)].effect).find("faster walking")!=std::string::npos,"teach: the Light effect matches kSoy");
+   require(std::string(kSoy[static_cast<std::size_t>(Soy::Aged)].effect).find("25% more damage")!=std::string::npos,"teach: the Aged effect matches kSoy");
+   require(std::string(kSoy[static_cast<std::size_t>(Soy::Antivenom)].effect).find("one dose")!=std::string::npos,"teach: the Antivenom effect matches kSoy");
+  }
+  // Visit-clock card: visits-not-clock, counter-visit advance,
+  // per-place advance, waiting does not advance; no venue/quest/boss.
+  {
+   MovesTutorial t; t.lesson=TutorialLesson::VisitClock;
+   const auto text=tutorialText(t);
+   require(contains(text,"run on visits, not on the clock") && contains(text,"come back to the counter"),"teach: the visit card states visits-not-clock and counter-visit advance");
+   require(contains(text,"return to their places") && contains(text,"Waiting does not move it"),"teach: the visit card states per-place advance and that waiting does not advance it");
+   require(!contains(text,"Kuru Kuru") && !contains(text,"Canal") && !contains(text,"Golden Chicken"),"teach: the visit card names no venue or boss");
+  }
+  // Offer line: no time claim, only Dodge/Confirm.
+  require(!contains(tutorialOfferLine(),"a minute"),"teach: the offer line drops the time claim");
+  require(contains(tutorialOfferLine(),"{Dodge}") && contains(tutorialOfferLine(),"{Confirm}"),"teach: the offer line names only Dodge/Confirm");
+  // Gating sweep: no quest title, no boss name but the Golden Chicken
+  // (Lesson 14's numbers paragraph names the opening fight, and the
+  // Done card's campaign sentence is the D7-3 carve-out), and no venue
+  // label from the quest records appears anywhere in the tutorial.
+  {
+   for(int q=0;q<kQuestCount;q++) require(!contains(all,kQuestRecords[static_cast<std::size_t>(q)].title),"teach sweep: no quest title appears in the tutorial");
+   for(int b=0;b<kBossCount;b++) {
+    const auto* def=bossDef(static_cast<BossId>(b));
+    if(def==nullptr || def->displayName==nullptr) continue;
+    if(std::string(def->displayName).find("Golden Chicken")!=std::string::npos) continue; // the opening fight, named by Lesson 14 and the Done card
+    require(!contains(all,def->displayName),"teach sweep: no other boss name appears in the tutorial");
+   }
+   int golden=0; for(std::size_t at=0;(at=all.find("Golden Chicken",at))!=std::string::npos;at+=1) golden++;
+   require(golden==2,"teach sweep: Golden Chicken appears exactly twice (Lesson 14 numbers, Done card)");
+   for(int q=0;q<kQuestCount;q++) {
+    const auto& rec=kQuestRecords[static_cast<std::size_t>(q)];
+    const auto* tgt=&rec.defaultTarget;
+    if(tgt->kind!=TargetKind::Venue || tgt->key==nullptr) continue;
+    std::string label; bool hp=false; float x=0,z=0;
+    if(!resolveVenueLabel(static_cast<AreaId>(tgt->ref),tgt->key,label,hp,x,z)) continue;
+    require(!contains(all,label.c_str()),"teach sweep: no venue label appears in the tutorial");
+   }
+  }
+  // Lock-on mechanics, direct fixture: lock, auto-clear, cooldown,
+  // damage break, exit clears the target.
+  {
+   Arena arena(false); MovesTutorial t; t.begin(1,arena);
+   t.lesson=TutorialLesson::LockOn; t.enterLesson(arena,1);
+   require(arena.fightTargetValid,"lock-on: the lesson publishes the fight target on entry");
+   { auto in=idle(); in[0].lockToggle=true; t.step(in,1,arena); }
+   require(t.lesson==TutorialLesson::Throw,"lock-on: R3 completes the lesson");
+   require(!arena.fightTargetValid,"lock-on: leaving clears the fight target");
+   // The timers run at the arena level on a fresh lock: publish, lock, idle.
+   Arena a4(false); a4.fightTargetValid=true; a4.fightTargetX=0; a4.fightTargetZ=-2; a4.setPresence(1);
+   { auto in=idle(); in[0].lockToggle=true; a4.step(in); }
+   require(a4.players[0].lockedOn,"lock-on: R3 locks at the arena level");
+   { const auto& p=a4.players[0]; const float dx=0-p.x,dz=-2-p.z,dl=std::sqrt(dx*dx+dz*dz); require(dl>0.05f && (p.facingX*dx+p.facingZ*dz)/dl>0.99f,"lock-on: the lock snaps facing toward the target"); }
+   for(int i=0;i<179;i++) a4.step(idle());
+   require(a4.players[0].lockedOn,"lock-on: the lock holds before 180 ticks");
+   a4.step(idle());
+   require(!a4.players[0].lockedOn && a4.players[0].lockCooldownTicks>0,"lock-on: the lock auto-clears after 180 ticks and starts the cooldown");
+   { auto in=idle(); in[0].lockToggle=true; a4.step(in); }
+   require(!a4.players[0].lockedOn,"lock-on: a toggle inside the 120-tick cooldown does not re-lock");
+   for(int i=0;i<120;i++) a4.step(idle());
+   { auto in=idle(); in[0].lockToggle=true; a4.step(in); }
+   require(a4.players[0].lockedOn,"lock-on: a toggle after the cooldown re-locks");
+   a4.players[0].health=50; // below lockPrevHealth: damage breaks the lock
+   a4.step(idle());
+   require(!a4.players[0].lockedOn,"lock-on: damage breaks the lock");
+   { auto in=idle(); in[0].lockToggle=true; a4.step(in); }
+   require(!a4.players[0].lockedOn,"lock-on: the damage break restarts the cooldown");
+   // Dodge breaks the lock at the arena level (the tutorial step
+   // would skip the lesson instead, so this is arena-only).
+   for(int i=0;i<120;i++) a4.step(idle());
+   { auto in=idle(); in[0].lockToggle=true; a4.step(in); }
+   require(a4.players[0].lockedOn,"lock-on: re-locked for the dodge check");
+   { auto in=idle(); in[0].dodge=true; a4.step(in); }
+   require(!a4.players[0].lockedOn,"lock-on: starting a dodge breaks the lock");
+  }
+  // Poison mechanics, direct fixture: entry poisons, Guard alone and
+  // Interact alone do nothing, a pre-held combo does nothing, a fresh
+  // Guard+Interact edge cures; the poison tick drains 1 HP per dose
+  // every 30 ticks while the lesson runs.
+  {
+   Arena arena(false); MovesTutorial t; t.begin(1,arena);
+   t.lesson=TutorialLesson::Poison; t.enterLesson(arena,1);
+   require(arena.players[0].poisonDoses==1 && arena.players[0].poisonTicks==0,"poison: entry poisons the player");
+   { auto in=idle(); in[0].guard=true; t.step(in,1,arena); }
+   require(t.lesson==TutorialLesson::Poison,"poison: Guard alone does not cure");
+   { auto in=idle(); in[0].interact=true; t.step(in,1,arena); }
+   require(t.lesson==TutorialLesson::Poison,"poison: Interact alone does not cure");
+   t.step(idle(),1,arena); // release
+   { auto in=idle(); in[0].guard=true; in[0].interact=true; t.step(in,1,arena); }
+   require(t.lesson==TutorialLesson::BossReading,"poison: a fresh Guard+Interact edge cures and completes");
+   require(arena.players[0].poisonDoses==0,"poison: the edge clears the doses");
+   // A combo held from before entry never fires (release required).
+   Arena a2(false); MovesTutorial u; u.begin(1,a2);
+   u.lesson=TutorialLesson::Poison; u.enterLesson(a2,1);
+   { auto in=idle(); in[0].guard=true; in[0].interact=true; u.step(in,1,a2); }
+   require(u.lesson==TutorialLesson::Poison && a2.players[0].poisonDoses==1,"poison: a pre-held combo does not cure");
+   // The tick: 30 idle steps drain exactly 1 HP at 1 dose.
+   Arena a3(false); MovesTutorial v; v.begin(1,a3);
+   v.lesson=TutorialLesson::Poison; v.enterLesson(a3,1);
+   for(int i=0;i<30;i++) v.step(idle(),1,a3);
+   require(a3.players[0].health==99 && v.lesson==TutorialLesson::Poison,"poison: 1 HP per dose every 30 ticks while the lesson runs");
+  }
  }
  // --- The practice def is not in the cinematic registry ---
  {

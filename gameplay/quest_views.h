@@ -4,22 +4,26 @@
 // derivation reads only persisted records, so no save writer, loader,
 // version, JNI stride, or replay hash moves.
 //
-// Mirrors (design section 4.2 step M2): quests 1, 2, and 3 follow the
-// quest 0 pattern in Session::openCounter, except they DISCOVER and
-// ACTIVATE ONLY. They never complete: validQuestLog requires an ending
-// code 1..5 for every completed quest, and these three quests have no
-// authored endings. Assigning one (Ambiguous is the quest 0 precedent)
-// is a content call for Boss, flagged in the M2 report, not invented
-// here. A fully advanced driver therefore leaves its quest Active (2)
-// with ending 0, which the validator accepts.
+// Mirrors (design section 4.2 step M2, extended by D9-5): quests 1, 2,
+// and 3 follow the quest 0 pattern in Session::openCounter: they
+// DISCOVER, ACTIVATE, and COMPLETE. Completion carries Boss's ending
+// codes (Q1 Happy=1, Q2 Ambiguous=3, Q3 Romantic=5), each within the
+// record's allowed endings; Q2 grants achievement 6 (Quiet Kindness)
+// and Q3 grants achievement 1 (Warmth for Two) before completing,
+// matching their record rewards (QuestReward{-1,6,...} / {-1,1,...}).
+// Q1 carries kNoReward, so no achievement is granted for it. A fully
+// advanced driver therefore leaves its quest Complete (3) with the
+// ruled ending, which the validator accepts.
 //
-// Mirrors are forward-only (discover/activate refuse regressions), like
-// quest 0. A torn bundle with an advanced driver and a stale log heals
-// upward on the next sync; a stale-high log (stages ahead of the driver,
-// possible only when a newer RTQUEST loads beside an older driver
-// record) is left alone, because downgrading stages without clearing
-// endings could produce a log the loader rejects. The single writer
-// rule holds: in production only these functions write stages 1..3.
+// Mirrors are forward-only (discover/activate/complete refuse
+// regressions), like quest 0. A torn bundle with an advanced driver
+// and a stale log heals upward on the next sync, discover -> activate
+// -> complete in one call; a stale-high log (stages ahead of the
+// driver, possible only when a newer RTQUEST loads beside an older
+// driver record) is left alone, because downgrading stages without
+// clearing endings could produce a log the loader rejects. The single
+// writer rule holds: in production only these functions write stages
+// 1..3.
 //
 // Derivation (design section 5A, rules A1-A5 and A7): deriveFineStage
 // is a pure function over persisted inputs only. It never reads
@@ -47,18 +51,22 @@
 namespace ramen {
 // --- Driver mirrors: quest 1 from Narrative, quest 2 from Fortune,
 // quest 3 from WinterRomance. Each writes only its own QuestLog stage,
-// only forward, only to Discovered (1) or Active (2). ---
+// only forward, to Discovered (1), Active (2), or Complete (3) with
+// the D9-5 ending code. ---
 inline void mirrorRightRamenQuest(QuestLog& log,const Narrative& narrative) {
  if(narrative.visits>0 || narrative.stage>0) log.discover(1);
  if(narrative.stage>0) log.activate(1);
+ if(narrative.complete()) log.complete(1,1); // D9-5: Happy, no achievement (kNoReward)
 }
 inline void mirrorSoftSoulQuest(QuestLog& log,const FortuneEncounter& fortune) {
  if(fortune.page>=1) log.discover(2);
  if(fortune.page>=2) log.activate(2);
+ if(fortune.complete()) { log.unlockAchievement(6); log.complete(2,3); } // D9-5: Ambiguous + Quiet Kindness
 }
 inline void mirrorWinterQuest(QuestLog& log,const WinterRomance& winter) {
  if(winter.progress.visits>0 || winter.progress.stage>0) log.discover(3);
  if(winter.progress.stage>0) log.activate(3);
+ if(winter.progress.complete()) { log.unlockAchievement(1); log.complete(3,5); } // D9-5: Romantic + Warmth for Two; Year Two continues after Q3 completes (Q0 precedent)
 }
 inline void mirrorHandBuiltQuests(QuestLog& log,const Narrative& narrative,const FortuneEncounter& fortune,const WinterRomance& winter) {
  mirrorRightRamenQuest(log,narrative);

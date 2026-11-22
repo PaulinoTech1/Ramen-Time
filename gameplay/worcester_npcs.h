@@ -58,6 +58,14 @@ inline constexpr std::array<NpcDef,9> kNpcDefs{{
   {"\"So, the chicken beat you. Get good.\"","\"Beat the bosses, cook bowls, finish the quests, and level up. That is how Kuru Kuru got good.\"","\"Eat. Train. Kuru Kuru settled first place. Everyone else still has work to do for second. So do you. The chicken will still be here.\"","\"Tenka Manmen no Hasha. Ajitama Musō no Shinsen. That is the way.\""}},
 }};
 inline const NpcDef& npcDef(NpcId id) { return kNpcDefs[static_cast<std::size_t>(id)]; }
+// The titled name, composed from the roster def (R6.10.2): the single
+// home for "Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen)".
+// Scene headers and control lines compose from it; no display site
+// carries its own literal title copy, and no bare possessive display
+// string remains anywhere.
+inline std::string genoTitledName() { const auto& geno=npcDef(NpcId::Geno); return std::string(geno.name)+" ("+geno.title+")"; }
+inline std::string genoSceneHeader(bool domain) { return genoTitledName()+(domain?": Domain":": Lesson"); }
+inline std::string genoPausedLine() { return "Listen to "+genoTitledName()+". Controls are paused."; }
 // The Exploitative Owner's evidence chain: three facts that, together,
 // establish exploitation through credible evidence rather than gossip.
 // Each fact is learned by observing or talking, and each sets an event flag.

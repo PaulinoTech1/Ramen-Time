@@ -373,9 +373,10 @@ void releaseDamage() {
   GoldenChickenEncounter ge(BossId::GoldenChicken,1u);
   require(manualEncounterHit(ge,30,true)==45,"Golden rematch stacked egg deals 45, no window");
  }
- // Ricochet, two phases (the pre-existing 434 bug is NOT fixed here):
- // (a) a maxed stacked egg bounces to 434 and stays stacked; (b) a
- // manual stacked egg at 434 hits for 651.
+ // Ricochet, two phases (the ricochet-434 clamp, teach batch): (a) a
+ // maxed stacked egg bounces to 400, not 434, and stays stacked; (b) a
+ // manual stacked egg at 400 hits for 600. Stored damage is capped at
+ // kMaxEggDamage; the hit-time 1.5x still applies on top.
  {
   // Two players (a stack needs a partner): player 0 maxed, player 1
   // plain; both face +x so the eggs fly to the wall, away from the boss.
@@ -384,9 +385,9 @@ void releaseDamage() {
   Inputs rel=idle(3); rel[0].aimX=1; rel[1].aimX=1; a.step(rel); // release keeping the +x aim
   const ArenaEgg* e=eggFor(a,0); require(e!=nullptr && e->damage==362 && e->stacked,"maxed stacked egg leaves at 362");
   stepN(a,idle(1),40);
-  e=eggFor(a,0); require(e!=nullptr && e->bounced && e->damage==434 && e->stacked,"a maxed stacked egg ricochets to 434 and stays stacked");
+  e=eggFor(a,0); require(e!=nullptr && e->bounced && e->damage==400 && e->stacked,"a maxed stacked egg ricochets to 400 (clamped) and stays stacked");
   Arena b=combat(1);
-  require(manualHit(b,434,true)==651,"a stacked egg at 434 hits for 651");
+  require(manualHit(b,400,true)==600,"a stacked egg at 400 hits for 600");
  }
  // Pressure Double: a stacked full-charge throw consumes 2 eggs, stores
  // the doubled damage, and hits for 1.5x the doubled value.

@@ -146,8 +146,9 @@ static void c1UnionTests() {
    const QuestReward disp=questDisplayReward(*questRecord(6),view,b.log);
    require(disp.soy==-1 && disp.achievement==-1 && disp.bowl==-1 && disp.technique==-1 && disp.ingredient==-1 && disp.seal==-1,"C1: a rewardless option on a no-loadout quest displays no reward");
    require(questRewardDisplay(*questRecord(6),view,b.ctx()).empty(),"C1: no reward line for a rewardless option on a no-loadout quest"); }
- // The fallback path is untouched: unchosen and invalid completions,
- // and active quests, show the record reward exactly as before.
+ // The fallback path is untouched for completions: unchosen and invalid
+ // completions show the record reward exactly as before. Active quests
+ // show no reward before the branch choice (H-F1).
  { Bundle b; b.log.stages[8]=3; b.log.endings[8]=1; b.log.choices[8]=0;
    const QuestDerivationInputs in=b.inputs();
    require(questRewardDisplay(*questRecord(8),questStageView(8,in),b.ctx())=="Reward: Open Broth Shoyu (pending), Artisan Ramen Bowl (pending), Black Garlic Mayu ingredient (pending)","C1: an unchosen quest 8 completion falls back to the record reward");
@@ -156,7 +157,7 @@ static void c1UnionTests() {
    require(questRewardDisplay(*questRecord(8),questStageView(8,inC),c.ctx())=="Reward: Open Broth Shoyu (pending), Artisan Ramen Bowl (pending), Black Garlic Mayu ingredient (pending)","C1: an invalid quest 8 choice falls back to the record reward");
    Bundle d; d.log.stages[8]=2;
    const QuestDerivationInputs inD=d.inputs();
-   require(questRewardDisplay(*questRecord(8),questStageView(8,inD),d.ctx())=="Reward: Open Broth Shoyu (pending), Artisan Ramen Bowl (pending), Black Garlic Mayu ingredient (pending)","C1: an active quest 8 shows the prospective record reward"); }
+   require(questRewardDisplay(*questRecord(8),questStageView(8,inD),d.ctx()).empty(),"H-F1: an active quest 8 shows no prospective record reward before its choice"); }
  // Granted state still reads from the owning records, per part: the
  // quest 7 parts flip to granted as the challenge grants land.
  { Bundle b; b.log.stages[7]=3; b.log.endings[7]=1; b.log.choices[7]=1;

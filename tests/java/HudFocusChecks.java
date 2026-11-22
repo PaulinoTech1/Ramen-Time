@@ -18,8 +18,8 @@ public final class HudFocusChecks {
   check(!HudFocus.mapReplacesBranch(false,false,true,false),"closed map replaces nothing");
   check(!HudFocus.mapReplacesBranch(true,true,false,false),"all-suppressed combination replaces nothing");
   // Transient prefixes: all four world-branch transients.
-  check(HudFocus.isTransientWorldText("GENO'S LESSON\nListen to Chef Geno."),"Geno lesson is transient");
-  check(HudFocus.isTransientWorldText("GENO'S LESSON"),"bare Geno title is transient");
+  check(HudFocus.isTransientWorldText(HudFocus.GENO_LESSON_HEADER+"\nListen to Chef Geno."),"Geno lesson is transient");
+  check(HudFocus.isTransientWorldText(HudFocus.GENO_LESSON_HEADER),"bare Geno title is transient");
   check(HudFocus.isTransientWorldText("CONVERSATION | Mara | #fff | started by P1\n[NEUTRAL] line"),"NPC chat is transient");
   check(HudFocus.isTransientWorldText("CONVERSATION"),"bare conversation title is transient");
   check(HudFocus.isTransientWorldText("TWO BOWLS, ONE WINTER | Canal District\nStory calendar: "),"winter arc one is transient");
@@ -33,12 +33,12 @@ public final class HudFocusChecks {
   check(!HudFocus.isTransientWorldText("Stay together: the party travels as one."),"tether-first guide is plain");
   check(!HudFocus.isTransientWorldText("Press Square (Collect) to return to the Market."),"retreat-first guide is plain");
   check(!HudFocus.isTransientWorldText("WORCESTER"),"WORCESTER without the newline is not the ambient banner");
-  check(!HudFocus.isTransientWorldText("GENO'S LESSONS"),"a longer title sharing the prefix is not the Geno branch");
+  check(!HudFocus.isTransientWorldText(HudFocus.GENO_LESSON_HEADER+"S"),"a longer title sharing the prefix is not the Geno branch");
   check(!HudFocus.isTransientWorldText("TWO BOWLS"),"winter title without the comma is not the winter branch");
   check(!HudFocus.isTransientWorldText("CONVERSATIONS"),"a longer word sharing the prefix is not the chat branch");
-  check(!HudFocus.isTransientWorldText("xGENO'S LESSON"),"transient prefix must lead the text");
+  check(!HudFocus.isTransientWorldText("x"+HudFocus.GENO_LESSON_HEADER),"transient prefix must lead the text");
   check(HudFocus.plainGuide("Next: take the gate."),"plainGuide is the negation for guide text");
-  check(!HudFocus.plainGuide("GENO'S LESSON\nListen."),"plainGuide is the negation for transient text");
+  check(!HudFocus.plainGuide(HudFocus.GENO_LESSON_HEADER+"\nListen."),"plainGuide is the negation for transient text");
   check(HudFocus.plainGuide(null),"null text counts as plain (no transient owns it)");
   // Touch hints: plain guide only, every suppressor independently.
   check(HudFocus.touchHintsAllowed(false,false,true,true,false,"Next: take the gate."),"touch hints ride the plain guide");
@@ -47,26 +47,26 @@ public final class HudFocusChecks {
   check(!HudFocus.touchHintsAllowed(false,false,false,true,false,"Next: take the gate."),"controllers assigned suppresses touch hints");
   check(!HudFocus.touchHintsAllowed(false,false,true,false,false,"Next: take the gate."),"non-world branch suppresses touch hints");
   check(!HudFocus.touchHintsAllowed(false,false,true,true,true,"Next: take the gate."),"open map suppresses touch hints");
-  check(!HudFocus.touchHintsAllowed(false,false,true,true,false,"GENO'S LESSON\nListen."),"Geno lesson suppresses touch hints");
+  check(!HudFocus.touchHintsAllowed(false,false,true,true,false,HudFocus.GENO_LESSON_HEADER+"\nListen."),"Geno lesson suppresses touch hints");
   check(!HudFocus.touchHintsAllowed(false,false,true,true,false,"CONVERSATION | Mara"),"NPC chat suppresses touch hints");
   check(!HudFocus.touchHintsAllowed(false,false,true,true,false,"TWO BOWLS, ONE WINTER | Canal"),"winter modal suppresses touch hints");
   check(!HudFocus.touchHintsAllowed(false,false,true,true,false,"WORCESTER\nMarket"),"ambient banner suppresses touch hints");
   // Geno lesson detection: exact first line only.
-  check(HudFocus.isGenoLesson("GENO'S LESSON\nPRESS CONFIRM!"),"armed Geno prompt is a Geno lesson");
-  check(HudFocus.isGenoLesson("GENO'S LESSON"),"bare Geno title is a Geno lesson");
+  check(HudFocus.isGenoLesson(HudFocus.GENO_LESSON_HEADER+"\nPRESS CONFIRM!"),"armed Geno prompt is a Geno lesson");
+  check(HudFocus.isGenoLesson(HudFocus.GENO_LESSON_HEADER),"bare Geno title is a Geno lesson");
   check(!HudFocus.isGenoLesson(""),"empty display is not a Geno lesson");
   check(!HudFocus.isGenoLesson(null),"null display is not a Geno lesson");
   check(!HudFocus.isGenoLesson("PHOENIX FLOWER"),"transition title is not a Geno lesson");
   check(!HudFocus.isGenoLesson("THE GOLDEN CHICKEN\nPRESS CONFIRM!"),"fight prompt is not a Geno lesson");
-  check(!HudFocus.isGenoLesson("GENO'S LESSONS\nPRESS CONFIRM!"),"longer title is not a Geno lesson");
-  check(!HudFocus.isGenoLesson("\nGENO'S LESSON"),"Geno title on the second line is not a Geno lesson");
-  check(!HudFocus.isGenoLesson("GENO'S LESSON \nPRESS CONFIRM!"),"trailing space breaks the exact title match");
+  check(!HudFocus.isGenoLesson(HudFocus.GENO_LESSON_HEADER+"S\nPRESS CONFIRM!"),"longer title is not a Geno lesson");
+  check(!HudFocus.isGenoLesson("\n"+HudFocus.GENO_LESSON_HEADER),"Geno title on the second line is not a Geno lesson");
+  check(!HudFocus.isGenoLesson(HudFocus.GENO_LESSON_HEADER+" \nPRESS CONFIRM!"),"trailing space breaks the exact title match");
   // Cue gating: live prompt shows unless paused or Geno-owned.
   check(HudFocus.cueShown(false,true,"TITLE\nDODGE!"),"live prompt shows the cue");
   check(!HudFocus.cueShown(true,true,"TITLE\nDODGE!"),"paused hides the cue");
   check(!HudFocus.cueShown(false,false,"TITLE\nDODGE!"),"non-live display hides the cue");
-  check(!HudFocus.cueShown(false,true,"GENO'S LESSON\nPRESS CONFIRM!"),"Geno prompt hides the cue");
-  check(HudFocus.cueShown(false,true,"GENO'S LESSONS\nPRESS CONFIRM!"),"non-Geno title shows the cue");
+  check(!HudFocus.cueShown(false,true,HudFocus.GENO_LESSON_HEADER+"\nPRESS CONFIRM!"),"Geno prompt hides the cue");
+  check(HudFocus.cueShown(false,true,HudFocus.GENO_LESSON_HEADER+"S\nPRESS CONFIRM!"),"non-Geno title shows the cue");
   // Disconnected line: present + disconnected only, slot order, fight token form.
   check(HudFocus.disconnectedLine(0,new boolean[12]).equals(""),"no presence names nobody");
   check(HudFocus.disconnectedLine(4095,new boolean[]{true,true,true,true,true,true,true,true,true,true,true,true}).equals(""),"all connected names nobody");

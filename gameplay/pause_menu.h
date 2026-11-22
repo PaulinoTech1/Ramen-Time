@@ -16,6 +16,7 @@
 #include "progression.h"
 #include "quest_targets.h"
 #include "quest_views.h"
+#include "quest_markers.h"
 #include "quests.h"
 #include "techniques.h"
 namespace ramen {
@@ -132,11 +133,15 @@ inline std::string questJournalWhereLine(const ResolvedTarget& r) {
 // quest with a valid choice, soy and achievement come from the
 // chosen option and bowl, technique, ingredient, and seal come from
 // the record (options never carry a seal part); in every other case
-// the record reward. Quest 7's loadout parts read pending until the
+// the record reward. The choice is recorded at the branch stage, so
+// an active quest with a valid choice already shows the chosen
+// option's reward (H-F1: after the choice, the chosen option's reward
+// shows); a completed quest without a valid choice falls back to the
+// record reward, as before. Quest 7's loadout parts read pending until the
 // pressure challenge grants land, as before. Display only: no grant
 // logic changes here.
 inline QuestReward questDisplayReward(const QuestRecord& rec,const QuestStageView& view,const QuestLog& log) {
- if(rec.kind==QuestKind::Story && view.lifecycle==3 && view.quest>=0 && view.quest<kQuestCount) {
+ if(rec.kind==QuestKind::Story && view.quest>=0 && view.quest<kQuestCount) {
   const int branch=rec.dialogueHooks.branchStage;
   const QuestStageDef* branchDef=branch>=0?questStage(rec,branch):nullptr;
   if(branchDef!=nullptr && branchDef->optionCount>0) {
@@ -190,6 +195,28 @@ inline bool questRewardDisplaySuppressed(const QuestRecord& rec) {
 // boss: the generic form shows until the boss is discovered.
 inline std::string questRewardDisplay(const QuestRecord& rec,const QuestStageView& view,const QuestJournalContext& ctx) {
  if(questRewardDisplaySuppressed(rec)) return "";
+ // H-F1 (R6.1.7), corrected 2026-11-22: the gate is on the OUTCOME
+ // being undiscovered, not on the part being ungranted. An undiscovered
+ // quest shows no reward line (a); a story quest with a branch shows no
+ // reward parts before its choice (b); after the choice the chosen
+ // option's reward shows, and a discovered non-branch quest shows its
+ // determined record reward, in both cases granted or pending per part
+ // (c, d). Quest 0's Solo Bowl achievement is a determined reward, so
+ // a discovered Solo Bowl shows it as (pending) until the mirror
+ // grants it; the earlier shape (pending hidden for every non-branch
+ // quest) was over-broad and contradicted the C8 pin.
+ bool hasBranch=false; bool choiceValid=false;
+ if(rec.kind==QuestKind::Story && view.quest>=0 && view.quest<kQuestCount) {
+  const int branch=rec.dialogueHooks.branchStage;
+  const QuestStageDef* branchDef=branch>=0?questStage(rec,branch):nullptr;
+  if(branchDef!=nullptr && branchDef->optionCount>0) {
+   hasBranch=true;
+   const int choice=static_cast<int>(ctx.derivation.log.choices[static_cast<std::size_t>(view.quest)]);
+   choiceValid=choice>=1 && choice<=branchDef->optionCount;
+  }
+ }
+ if(view.lifecycle==0) return "";
+ if(hasBranch && view.lifecycle!=3 && !choiceValid) return "";
  const QuestReward reward=questDisplayReward(rec,view,ctx.derivation.log);
  const QuestRewardGrantState granted=questRewardGrantState(reward,ctx);
  std::string parts;
@@ -425,6 +452,17 @@ inline std::string questJournalEntryText(const QuestRecord& rec,const QuestStage
  if(!where.empty()) out+="    -> "+where+"\n";
  const std::string reward=questRewardDisplay(rec,view,ctx);
  if(!reward.empty()) out+="    "+reward+"\n";
+ // Teach batch (H-FH-2, M7(c)): the next-step pointer under each Active
+ // hand-built quest entry (0-3). The line is the shared
+ // questNextStepLine, so it is byte-identical to the counter view's
+ // line for the same quest; the "Next: " prefix is the established
+ // marker (pause_menu.h:374 reservation). Completed quests show no
+ // pointer (lifecycle != 2); story quests 4-23 are out of this
+ // mechanism (the journal-to-map bridge covers them).
+ if(view.lifecycle==2 && view.quest>=0 && view.quest<=3) {
+  const std::string next=questNextStepLine(view.quest,ctx.derivation,ctx.bosses);
+  if(!next.empty()) out+="    Next: "+next+"\n";
+ }
  return out;
 }
 

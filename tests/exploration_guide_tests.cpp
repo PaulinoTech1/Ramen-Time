@@ -254,11 +254,14 @@ int main() {
  {
   DistrictWorld w; w.enter(15); w.area=AreaId::Canal; w.visits[1]=1;
   const auto first=worldText(w,15);
-  require(first.find("Hand-authored schematic")!=std::string::npos && first.find("the valley neighborhood")!=std::string::npos && first.find("Woostah, the city of 7 Bowls")!=std::string::npos,"the first visit shows the full static block");
+  // H-F8: the landmark list is cut from the guide, so the first visit
+  // shows the schematic sentence and the Woostah line but no landmark
+  // name or blurb.
+  require(first.find("Hand-authored schematic")!=std::string::npos && first.find("the valley neighborhood")==std::string::npos && first.find("Woostah, the city of 7 Bowls")!=std::string::npos,"H-F8: the first visit shows the schematic and Woostah, no landmark blurb");
   w.visits[1]=2; w.visited|=(1u<<1);
   const auto revisit=guideWithMask(w,15,bit(BossId::KettleWarden));
   require(revisit.find("Hand-authored schematic")==std::string::npos && revisit.find("the valley neighborhood")==std::string::npos && revisit.find("Woostah, the city of 7 Bowls")==std::string::npos,"a revisit drops the schematic, blurbs, and Woostah line");
-  require(revisit.find("Landmarks: Great Bowl Valley, Worcester Broth Center, The Scroll & Bowl Library, Venture Slurp, The Chashu Collective, Bocado Tare Bar, Wachusett Stock Yard.")!=std::string::npos,"a revisit keeps one line of landmark names");
+  require(revisit.find("Landmarks:")==std::string::npos,"H-F8: a revisit keeps no landmark-list line");
   require(revisit.find("East gate (right, cyan)")!=std::string::npos && revisit.find("Kettle Warden enforces")!=std::string::npos,"a revisit keeps gates and boss lines");
   // The collapse follows real travel: the second Canal arrival is
   // short. The route runs Canal -> Kelley -> Canal (both guards
@@ -280,7 +283,7 @@ int main() {
   s.world.walkers[0]={0.f,0.f}; s.step(idle(),1);
   { auto go=idle(); go[0].interact=true; s.world.walkers[0]={-6.5f,0.f}; s.world.gateCooldown=0; s.step(go,1); }
   require(s.world.area==AreaId::Canal && s.world.visits[1]==2,"the return crossing reaches the Canal again");
-  require(s.explorationGuideText(1).find("Hand-authored schematic")==std::string::npos && s.explorationGuideText(1).find("Landmarks: Great Bowl Valley")!=std::string::npos,"the second Canal arrival shows the collapsed block");
+  require(s.explorationGuideText(1).find("Hand-authored schematic")==std::string::npos && s.explorationGuideText(1).find("Landmarks:")==std::string::npos,"H-F8: the second Canal arrival shows the collapsed block, no landmark list");
  }
  // --- A10: Dodge and Collect are never hijacked by chats. ---
  {

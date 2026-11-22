@@ -172,13 +172,16 @@ int main() {
   require(s.mapDestinationEffective()==AreaId::Canal,"none: a manual destination still wins over the default");
   s.map.destination=AreaId::Count;
   // Pages 1 and 2 keep the arrival line: the step has not changed.
+  // H-FH-1: the tutorial offer is re-offered on pages 1 and 2 while
+  // undecided; it ends only when answered or the fight starts.
   turnArrivalPage(s);
   require(s.opening.arrivalPage==1,"none: first page turn lands on page 1");
   require(s.explorationGoal()=="Next: Finish the arrival story, then go inside and find the counter.","none: arrival line holds on page 1");
-  require(!s.tutorialOfferDue(),"none: the tutorial offer is gone past page 0");
+  require(s.tutorialOfferDue(),"H-FH-1: the tutorial offer is re-offered on page 1");
   turnArrivalPage(s);
   require(s.opening.arrivalPage==2,"none: second page turn lands on page 2");
   require(s.explorationGoal()=="Next: Finish the arrival story, then go inside and find the counter.","none: arrival line holds on page 2");
+  require(s.tutorialOfferDue(),"H-FH-1: the tutorial offer is re-offered on page 2");
   turnArrivalPage(s);
   require(s.opening.arrivalPage==kArrivalPages && !s.opening.arrivalActive(),"none: third page turn ends the arrival");
   require(s.explorationGoal()=="Next: Walk through the lit center doorway into the Market.","none: outside line names the doorway");
@@ -473,7 +476,7 @@ int main() {
  {
   MovesTutorial q; q.lesson=TutorialLesson::Qte;
   const std::string lesson=tutorialText(q);
-  require(lesson=="MOVES PRACTICE\nLesson 12 of 12: Quick prompts\nWatch for the big prompt. Press the button it names before time runs out.\nThis one is practice: missing here costs nothing. In a real fight, a missed prompt costs health: the opening prompt costs 20, and a missed phase prompt can defeat a hurt player.","tutorial: the corrected QTE lesson states the verified consequences");
+  require(lesson=="MOVES PRACTICE\nLesson 20 of 20: Quick prompts\nWatch for the big prompt. Press the button it names before time runs out.\nThis one is practice: missing here costs nothing. In a real fight, a missed prompt costs health: the opening prompt costs 20, and a missed phase prompt can defeat a hurt player.","tutorial: the corrected QTE lesson states the verified consequences");
   require(lacks(lesson,"nothing happens"),"tutorial: the false rule is gone");
   require(!hasEmDash(lesson),"tutorial: no em dash in the corrected lesson");
   const auto ls=linesOf(lesson); std::size_t mll=0; for(const auto& l:ls) mll=std::max(mll,l.size());
@@ -485,9 +488,10 @@ int main() {
   require(has(tutorialText(missed),"a missed prompt means a hit"),"tutorial: the Done card keeps its correction");
   MovesTutorial clean; clean.lesson=TutorialLesson::Done; clean.qteRan=true; clean.qteSucceeded=true;
   require(has(tutorialText(clean),"Practice prompts: clean."),"tutorial: the Done card keeps its clean line");
-  // The soy-case lesson is Batch H territory: byte-identical here.
+  // The soy-case lesson is teach-batch territory (H-FH-2): reworded to
+  // drop the counter reference and the cook promise; byte-identical here.
   MovesTutorial soy; soy.lesson=TutorialLesson::SoyCard;
-  require(tutorialText(soy)=="MOVES PRACTICE\nLesson 11 of 12: Soy sauces\nSoy sauces change how you fight. Open the soy case at the ramen counter after the opening fight with {Soy sauce} (touch: SOY SAUCES). Buy and equip sauces with noodle tickets. The counter cook explains the rest.\nPress {Confirm} to continue.\n{Dodge}: skip this lesson","tutorial: the soy lesson is untouched");
+  require(tutorialText(soy)=="MOVES PRACTICE\nLesson 18 of 20: Soy sauces\nSoy sauces change how you fight. They are not part of this first fight. After it, you will find the soy case: buy sauces with noodle tickets, or earn rarer ones from quests. Each sauce does one thing: read it before you equip it. Light makes you walk faster, Aged makes your eggs hit harder, and Antivenom keeps poison to one dose.\nPress {Confirm} to continue.\n{Dodge}: skip this lesson","tutorial: the reworded soy lesson states the exclusion and the buy-vs-earn split");
  }
  // --- Tutorial: the verifying behavior behind the corrected words. ---
  {
@@ -523,14 +527,16 @@ int main() {
   require(p.tutorial.qteRan && !p.tutorial.qteSucceeded,"qte: idle practice misses every prompt");
   require(p.arena.players[0].health==100,"qte: practice misses cost nothing");
  }
- // --- Tutorial offer: the page-0 boundary, one-shot per session, Continue re-arms. ---
+ // --- Tutorial offer: re-offered on every arrival page while undecided
+ // (H-FH-1); it ends when answered or the opening fight starts.
+ // Continue re-arms (the decided flag is transient, never saved). ---
  {
   HEAP_SESSION(s); s.opening=MarketOpening::newGame();
   require(s.tutorialOfferDue(),"offer: due on arrival page 0");
   s.opening.arrivalPage=1;
-  require(!s.tutorialOfferDue(),"offer: not due on page 1");
+  require(s.tutorialOfferDue(),"H-FH-1: the offer is re-offered on page 1");
   s.opening.arrivalPage=2;
-  require(!s.tutorialOfferDue(),"offer: not due on page 2");
+  require(s.tutorialOfferDue(),"H-FH-1: the offer is re-offered on page 2");
   s.opening.arrivalPage=kArrivalPages;
   require(!s.tutorialOfferDue(),"offer: not due after the arrival");
   // Decided (accepted or finished) ends the offer on page 0 itself.
@@ -539,13 +545,13 @@ int main() {
   require(!a.tutorialOfferDue(),"offer: not due while the tutorial runs");
   a.tutorial.finish(a.arena);
   require(!a.tutorialOfferDue(),"offer: not due after the tutorial finishes");
-  // Driven: Confirm past page 0 loses the offer for the session.
+  // Driven: Confirm past page 0 re-offers within the session (H-FH-1).
   HEAP_SESSION(d); d.opening=MarketOpening::newGame();
   require(d.tutorialOfferDue(),"offer: driven session starts with the offer due");
   turnArrivalPage(d);
-  require(!d.tutorialOfferDue(),"offer: driven session loses the offer past page 0");
+  require(d.tutorialOfferDue(),"H-FH-1: driven session keeps the offer past page 0");
   for(int i=0;i<500;i++) d.step(idle(),1);
-  require(!d.tutorialOfferDue(),"offer: the offer never re-arms within the session");
+  require(d.tutorialOfferDue(),"H-FH-1: the offer stays due within the session until answered or the fight starts");
   // Continue re-arms: the decided flag is transient, never saved.
   HEAP_SESSION(c); c.opening=MarketOpening::newGame();
   const auto openRec=saveOpeningState(c.opening);

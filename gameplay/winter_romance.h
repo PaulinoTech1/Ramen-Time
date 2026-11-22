@@ -183,11 +183,19 @@ inline std::string winterText(const WinterRomance& w,const DistrictWorld& world,
   if(arc.complete()) text+=yearTwo?"\nSTORY COMPLETE - their second year, shared home, and Pip's adoption persist.":"\nSTORY COMPLETE - their shared home and Pip's adoption persist.";
  } else {
   text+="Mira and Eli's table is at (-3, 2.4), near Copper Spoon Ramen. Square or CANAL MOMENT nearby: observe.\n";
+  // H-F3: the between-moments line names only the season condition,
+  // never the adoption or the epilogue, until the corresponding moment
+  // is reached. The "Leave and revisit" rule text above is untouched.
   if(yearTwo) {
-   if(!w.eligibleYearTwo()) text+="They are living between visits. Return in "+std::string(kRomanceSeasons[static_cast<std::size_t>(kYearTwoConditions[static_cast<std::size_t>(std::min(5,stage))])])+" for the next Year Two moment; the final epilogue needs a later winter.\n";
+   if(!w.eligibleYearTwo()) text+="They are living between visits. Return in "+std::string(kRomanceSeasons[static_cast<std::size_t>(kYearTwoConditions[static_cast<std::size_t>(std::min(5,stage))])])+" for the next Year Two moment.\n";
    else text+=w.nearby(world,presence)?"A Year Two moment is available here.\n":"Walk toward their table to observe.\n";
-  } else if(!w.eligible()) text+="They are living between visits. Return in "+std::string(kRomanceSeasons[static_cast<std::size_t>(kRomanceConditions[static_cast<std::size_t>(std::min(5,stage))])])+" for the next moment; the adoption also needs their growing bond, and the epilogue a later winter.\n";
+  } else if(!w.eligible()) text+="They are living between visits. Return in "+std::string(kRomanceSeasons[static_cast<std::size_t>(kRomanceConditions[static_cast<std::size_t>(std::min(5,stage))])])+" for the next moment.\n";
   else text+=w.nearby(world,presence)?"A moment is available here.\n":"Walk toward their table to observe.\n";
+  // H-F11: when feeding is unavailable (Pip is full, hunger below 20),
+  // say so: the feed stall was silent, and petting alone still builds
+  // trust. Only once feeding is in play (stage 3+). Trust arithmetic
+  // is unchanged.
+  if(stage>=3 && w.stray.hunger<20) text+="Pip is full for now, so feeding adds no trust.\n";
   if(w.householdAdopted) text+="Pip lives with Mira and Eli; Market cat ID1 and its player bonds are unchanged.\n";
  }
  return text;

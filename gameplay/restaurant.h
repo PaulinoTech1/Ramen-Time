@@ -181,7 +181,7 @@ inline std::string actionLabel(const Diner& d,int action) {
  if(action==kActionAntidote) return "Buy Antidote - 2 tickets (have "+std::to_string(d.antidotes)+"/6; cures poison)";
  if(action==kActionFightAgain) return "Challenge the Golden Chicken again (hunger sets your start)";
  if(action==kActionLeave) return "Leave the counter";
- if(action==kActionCook) return "Cook a bowl at the counter (the cook shows you how)";
+ if(action==kActionCook) return "Cook a bowl at the counter to learn the recipe and earn XP (the cook shows you how)";
  if(action==kActionTalk) return "Talk to Mabel, the morning regular (she wants the old way)";
  if(action==kActionFestival) return "Super Bowl Ramen Festival (competition, tasting, and a chicken)";
  if(action==kActionRest) return "Rest until morning (a new day begins at 08:00)";

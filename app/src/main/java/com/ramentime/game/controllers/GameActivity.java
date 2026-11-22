@@ -1765,7 +1765,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // Phase F: "Press Confirm" here stays global on purpose: guide text is untargeted (any player may press). Targeted QTE prompts resolve per-player in cineHud.
    boolean noController=true; for(int id:controllers.assignments.devices) noController&=id<0;
    final String worldContent=worldText(mask).replace("Press Confirm","Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))).replace("Press Collect","Press Square").replace("Press Map",noController?"Tap WORLD MAP":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Map")));
-   genoSceneShown=worldContent.startsWith("GENO'S LESSON");
+   genoSceneShown=worldContent.startsWith(HudFocus.GENO_LESSON_HEADER);
    final String label=worldContent;
    runOnUiThread(()->{ boolean changed=!worldContent.equals(lastWorldContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } } lastWorldContent=worldContent; });
   }

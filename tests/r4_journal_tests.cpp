@@ -246,16 +246,16 @@ struct Bundle {
 
 static void exactPinTests() {
  { Bundle b; b.visitAll(); b.setStage(7,2); b.narrative.visits=2;
-   require(b.journal()=="QUEST JOURNAL\n [*] The Perfect Pressure (active)\n    Beat 2: They explain the model: energy, time, cost, all minimized. The bowl is the output. One of them says, 'Taste is a variable we have\n    not yet parameterized.'\n    -> The engineers, in the Market\n    Reward: Convection Shoyu (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)\nComplete: 0/1 known, of 24 quests.\n","exact: one active story quest mid-beats"); }
+   require(b.journal()=="QUEST JOURNAL\n [*] The Perfect Pressure (active)\n    Beat 2: They explain the model: energy, time, cost, all minimized. The bowl is the output. One of them says, 'Taste is a variable we have\n    not yet parameterized.'\n    -> The engineers, in the Market\nComplete: 0/1 known, of 24 quests.\n","exact: one active story quest mid-beats"); }
  { Bundle b; b.visitAll(); b.setStage(0,2); b.hospital.stage=HospitalStage::Routine; b.setStage(1,1);
    b.setStage(4,2); b.setStage(7,3,1,0,4,1); b.narrative.visits=6;
-   require(b.journal()=="QUEST JOURNAL\n [*] Solo Bowl (active)\n    Routine: The same young man orders two bowls to go, like always.\n    -> Kuru Kuru counter, in the Market\n    Reward: Solo Bowl achievement (pending)\n [?] The Right Ramen (discovered)\n    The right ramen: A customer at the counter keeps comparing portions, looking for the right ramen. A stray cat keeps finding the warm tile\n    beside his stool.\n    -> Kuru Kuru counter, in the Market\n [*] The Topology of Rain (active)\n    The branch: Choose what happens next.\n    -> The mathematician, in the Market\n    Reward: Base Rate achievement (pending)\n--- Completed ---\n [X] The Perfect Pressure (complete)\n    Ending: Happy\n    They add a column for taste. The next bowl is worse on paper and better in every way that matters. They give you their experimental sauce.\n    Reward: Convection Shoyu (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)\nComplete: 1/4 known, of 24 quests.\n","exact: mixed active, discovered, branch-open, and completed entries with the divider"); }
+   require(b.journal()=="QUEST JOURNAL\n [*] Solo Bowl (active)\n    Routine: The same young man orders two bowls to go, like always.\n    -> Kuru Kuru counter, in the Market\n    Reward: Solo Bowl achievement (pending)\n    Next: Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.\n [?] The Right Ramen (discovered)\n    The right ramen: A customer at the counter keeps comparing portions, looking for the right ramen. A stray cat keeps finding the warm tile\n    beside his stool.\n    -> Kuru Kuru counter, in the Market\n [*] The Topology of Rain (active)\n    The branch: Choose what happens next.\n    -> The mathematician, in the Market\n--- Completed ---\n [X] The Perfect Pressure (complete)\n    Ending: Happy\n    They add a column for taste. The next bowl is worse on paper and better in every way that matters. They give you their experimental sauce.\n    Reward: Convection Shoyu (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)\nComplete: 1/4 known, of 24 quests.\n","exact: mixed active, discovered, branch-open, and completed entries with the divider"); }
  { Bundle b; b.visitAll(); b.setStage(7,2); b.narrative.visits=4;
-   require(b.journal()=="QUEST JOURNAL\n [*] The Perfect Pressure (active)\n    The branch: Choose what happens next.\n    -> The engineers, in the Market\n    Reward: Convection Shoyu (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)\nComplete: 0/1 known, of 24 quests.\n","exact: branch-open entry shows the choice prompt, not a beat"); }
+   require(b.journal()=="QUEST JOURNAL\n [*] The Perfect Pressure (active)\n    The branch: Choose what happens next.\n    -> The engineers, in the Market\nComplete: 0/1 known, of 24 quests.\n","exact: branch-open entry shows the choice prompt, not a beat"); }
  { Bundle b; b.visitAll(); b.setStage(23,2,0,1); b.narrative.visits=30;
-   require(b.journal()=="QUEST JOURNAL\n [*] The Last Bowl of Worcester (active)\n    Beat 2: The competitors arrive: the engineers with their pressure cooker, the mathematician with his rain, the philosopher with his\n    taxonomy, the doctor with her careful data.\n    Cook your competition entry\n    -> The elderly chef, in the Market\n    Reward: Harmony Shoyu (pending), Imperial Ramen Bowl (pending)\nComplete: 0/1 known, of 24 quests.\n","exact: chain quest at an intermediate step shows its mapped stage text plus the verbatim action line"); }
+   require(b.journal()=="QUEST JOURNAL\n [*] The Last Bowl of Worcester (active)\n    Beat 2: The competitors arrive: the engineers with their pressure cooker, the mathematician with his rain, the philosopher with his\n    taxonomy, the doctor with her careful data.\n    Cook your competition entry\n    -> The elderly chef, in the Market\nComplete: 0/1 known, of 24 quests.\n","exact: chain quest at an intermediate step shows its mapped stage text plus the verbatim action line"); }
  { Bundle b; b.visitAll(); b.setStage(9,1);
-   require(b.journal()=="QUEST JOURNAL\n [?] The Medicinal Bowl (discovered)\n    Beat 1: A medical-school researcher studies ramen ingredients with careful words and modest results. A colleague publishes larger claims\n    from more optimistic data.\n    -> The lab researcher, in the Market\n    Reward: Antivenom Shoyu (pending), Kombu ingredient (pending)\nComplete: 0/1 known, of 24 quests.\n","exact: discovered entry shows the record description (R6.1.5 gray case, left as is)"); }
+   require(b.journal()=="QUEST JOURNAL\n [?] The Medicinal Bowl (discovered)\n    Beat 1: A medical-school researcher studies ramen ingredients with careful words and modest results. A colleague publishes larger claims\n    from more optimistic data.\n    -> The lab researcher, in the Market\nComplete: 0/1 known, of 24 quests.\n","exact: discovered entry shows the record description (R6.1.5 gray case, left as is)"); }
  { Bundle b;
    require(b.journal()=="QUEST JOURNAL\nNo quests discovered yet.\n","exact: the empty journal is unchanged"); }
 }
@@ -471,11 +471,13 @@ static void handBuiltMatrixTests() {
 static void fortuneReachableTests() {
  // F4 reachable sequence: fortune page plus mirror sync, the only
  // way quest 2 reaches each lifecycle in untorn production. Page 3
- // plus the mirror yields Active plus the departure text; the
- // prediction is absent at every reachable journal state, because
- // page 1 only discovers (the description shows) and pages 2-3 show
- // the departure text. One-shot gate text is ephemeral: the journal
- // mirrors only the current machine stage.
+ // plus the mirror completes the quest (D9-5: ending 3 Ambiguous,
+ // achievement 6 Quiet Kindness) and the journal shows the departure
+ // text as the completed result; the prediction is absent at every
+ // reachable journal state, because page 1 only discovers (the
+ // description shows) and page 2 shows the departure text. One-shot
+ // gate text is ephemeral: the journal mirrors only the current
+ // machine stage.
  const char* prediction=questStage(kQuestRecords[2],1)->text;
  const char* departure=questStage(kQuestRecords[2],2)->text;
  for(int page=0;page<=3;page++) {
@@ -483,7 +485,7 @@ static void fortuneReachableTests() {
   b.fortune=FortuneEncounter::mainStory(); b.fortune.page=page;
   mirrorSoftSoulQuest(b.log,b.fortune);
   const int lifecycle=static_cast<int>(b.log.stages[2]);
-  require(lifecycle==(page==0?0:page==1?1:2),"fortune reachable: the mirror sets the lifecycle from the page");
+  require(lifecycle==(page==0?0:page==1?1:page==2?2:3),"fortune reachable: the mirror sets the lifecycle from the page (D9-5: page 3 completes)");
   const std::string text=b.journal();
   require(lacks(text,prediction),"fortune reachable: the prediction never appears in a reachable journal state");
   if(page==0) {
@@ -492,17 +494,23 @@ static void fortuneReachableTests() {
    require(has(text,"The Soft Soul (discovered)"),"fortune reachable: page 1 discovers the quest");
    require(has(unwrapped(text),kQuestRecords[2].description),"fortune reachable: page 1 shows the description, not a stage text");
    require(lacks(text,departure),"fortune reachable: page 1 shows no departure text");
-  } else {
-   require(has(text,"The Soft Soul (active)"),"fortune reachable: page 2 and above activate the quest");
+  } else if(page==2) {
+   require(has(text,"The Soft Soul (active)"),"fortune reachable: page 2 activates the quest");
    require(has(unwrapped(text),departure) && countOccurrences(unwrapped(text),departure)==1,"fortune reachable: the journal shows the departure text exactly once");
+  } else {
+   require(has(text,"The Soft Soul (complete)"),"fortune reachable: page 3 completes the quest (D9-5)");
+   require(has(text,"Ending: Ambiguous"),"fortune reachable: page 3 completes with ending 3 (Ambiguous, D9-5)");
+   require(b.log.hasAchievement(6),"fortune reachable: page 3 grants achievement 6 (Quiet Kindness, D9-5)");
+   require(has(unwrapped(text),departure) && countOccurrences(unwrapped(text),departure)==1,"fortune reachable: the completed entry shows the departure text as its result, exactly once");
   }
  }
- // The named case: fortune page 3 plus mirror sync yields Active
- // plus departure text, with the prediction absent.
+ // The named case: fortune page 3 plus mirror sync completes the
+ // quest with ending 3 and achievement 6, showing the departure text
+ // as the result, with the prediction absent.
  { Bundle b; b.visitAll();
    b.fortune=FortuneEncounter::mainStory(); b.fortune.page=3;
    mirrorSoftSoulQuest(b.log,b.fortune);
-   require(b.log.stages[2]==2,"fortune reachable: page 3 plus mirror sync activates the quest");
+   require(b.log.stages[2]==3 && b.log.endings[2]==3 && b.log.hasAchievement(6),"fortune reachable: page 3 plus mirror sync completes the quest with ending 3 and achievement 6");
    const std::string text=unwrapped(b.journal());
    require(has(text,departure),"fortune reachable: page 3 shows the departure text");
    require(lacks(text,prediction),"fortune reachable: page 3 shows no prediction"); }
@@ -900,9 +908,11 @@ static void grayCasePinTests() {
  // resolve: pin the current behavior byte-identically so a later
  // batch cannot mistake a Batch D change for a gray-case ruling.
  { Bundle b; b.visitAll(); b.setStage(23,2);
-   require(has(b.journal(),"Reward: Harmony Shoyu (pending), Imperial Ramen Bowl (pending)"),"gray: the active reward preview is unchanged (R6.1.7, Batch H)"); }
+   // H-F1 (b): an unchosen branch quest shows no reward parts, so the
+   // active preview the gray pin used to record is gone by ruling.
+   require(lacks(b.journal(),"Reward: Harmony Shoyu (pending), Imperial Ramen Bowl (pending)"),"H-F1: the active reward preview is gone before the quest 23 choice"); }
  { Bundle b; b.visitAll(); b.setStage(7,2); b.narrative.visits=2;
-   require(has(b.journal(),"Reward: Convection Shoyu (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)"),"gray: the active record reward preview is unchanged"); }
+   require(lacks(b.journal(),"Reward: Convection Shoyu (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)"),"H-F1: the active record reward preview is gone before the quest 7 choice"); }
  { Bundle b; b.visitAll(); b.setStage(10,2); b.narrative.visits=13;
    require(lacks(b.journal(),"Reward:"),"gray: a rewardless quest shows no reward line"); }
  for(int q:{9,14,15}) {
@@ -1002,7 +1012,10 @@ static void lineBoundSweepTests() {
     if(nl==std::string::npos) break;
     start=nl+1;
    }
-   require(longest<=150,"line bound: no journal line exceeds 150 chars anywhere in the matrix");
+   // Teach batch M7: the next-step pointer under Active hand-built
+   // quests is the longest journal line (the Q3 pointer, 154 chars),
+   // so the bound is 160, not 150.
+   require(longest<=160,"line bound: no journal line exceeds 160 chars anywhere in the matrix");
   }
  }
 }

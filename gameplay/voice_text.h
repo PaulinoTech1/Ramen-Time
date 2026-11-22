@@ -116,13 +116,17 @@ inline std::string voiceWinterText(const WinterRomance& w,const DistrictWorld& w
  }
  std::string out=title+"\nMira and Eli's table is at (-3, 2.4), near Copper Spoon Ramen. Square or CANAL MOMENT nearby: observe.";
  const int stage=std::min(5,std::max(0,arc.stage));
+ // H-F3 (mirror of winterText): the between-moments line names only
+ // the season condition, never the adoption or the epilogue. H-F11
+ // (mirror): when feeding is unavailable, say so.
  if(yearTwo) {
-  if(!w.eligibleYearTwo()) out+="\nThey are living between visits. Return in "+std::string(kRomanceSeasons[static_cast<std::size_t>(kYearTwoConditions[static_cast<std::size_t>(stage)])])+" for the next Year Two moment; the final epilogue needs a later winter.";
+  if(!w.eligibleYearTwo()) out+="\nThey are living between visits. Return in "+std::string(kRomanceSeasons[static_cast<std::size_t>(kYearTwoConditions[static_cast<std::size_t>(stage)])])+" for the next Year Two moment.";
   else out+=w.nearby(world,presence)!=0?"\nA Year Two moment is available here.":"\nWalk toward their table to observe.";
  } else {
-  if(!w.eligible()) out+="\nThey are living between visits. Return in "+std::string(kRomanceSeasons[static_cast<std::size_t>(kRomanceConditions[static_cast<std::size_t>(stage)])])+" for the next moment; the adoption also needs their growing bond, and the epilogue a later winter.";
+  if(!w.eligible()) out+="\nThey are living between visits. Return in "+std::string(kRomanceSeasons[static_cast<std::size_t>(kRomanceConditions[static_cast<std::size_t>(stage)])])+" for the next moment.";
   else out+=w.nearby(world,presence)!=0?"\nA moment is available here.":"\nWalk toward their table to observe.";
  }
+ if(stage>=3 && w.stray.hunger<20) out+="\nPip is full for now, so feeding adds no trust.";
  return out;
 }
 // The exploration guide speakable: the guide head's prompts, in the
@@ -601,14 +605,14 @@ inline std::string speakableTextAllSurfaces(const Session& s,unsigned presence) 
  if(s.tutorial.active) return tutorialText(s.tutorial);
  if(s.map.open && s.world.exploring) return voiceMapText(s);
  if(s.domainShowScene.active) {
-  std::string out="GENO'S DOMAIN\n"+s.ambientText;
+  std::string out=genoSceneHeader(true)+"\n"+s.ambientText;
   out+=s.domainShowScene.ticks<kDomainShowWatchEnd?"\nWatch the vision. Controls are paused.":s.domainShowScene.armed?"\nPress Confirm to see the results.":"\nRelease all controls, then press Confirm to see the results.";
   return out;
  }
  if(s.world.exploring) {
   if(s.genoScene.active) {
-   std::string out="GENO'S LESSON\n"+s.ambientText;
-   out+=s.genoScene.ticks<360?"\nListen to Chef Geno. Controls are paused.":s.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
+   std::string out=genoSceneHeader(false)+"\n"+s.ambientText;
+   out+=s.genoScene.ticks<360?"\n"+genoPausedLine():s.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
    return out;
   }
   if(s.chats.active()) return voiceChatLine(s.chats);

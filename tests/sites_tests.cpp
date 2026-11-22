@@ -26,13 +26,15 @@ int main() {
  require(street.takeElevator(1) && street.area==AreaId::TechnocopiaLobby,"the elevator returns to the lobby");
  street.walkers[0]={-5.f,0.f};
  require(street.nearTechnocopiaExit(0) && street.exitTechnocopia(1) && street.area==AreaId::PortlandStreet,"the lobby exit returns to Portland Street");
- // siteLine: the query over the same table. A door names its boss, open
- // ground and out-of-range slots answer null, and the stoop answers the
- // Technocopia line, not a neighboring door's.
+ // siteLine: the query over the same table. A door names its boss only
+ // once that boss is discovered (H-F7); open ground and out-of-range
+ // slots answer null, and the stoop answers the Technocopia line, not a
+ // neighboring door's. The default mask 0 fails closed.
  DistrictWorld canal; canal.area=AreaId::Canal; canal.exploring=true;
  canal.walkers[0]={kPressureHouseX,kPressureHouseZ};
- const char* pressure=canal.siteLine(0);
- require(pressure && std::strstr(pressure,"Kettle Warden")!=nullptr,"the pressure house line names the Kettle Warden");
+ require(canal.siteLine(0)==nullptr,"an undiscovered boss door returns no line at all");
+ const char* pressure=canal.siteLine(0,1u<<static_cast<unsigned>(BossId::KettleWarden));
+ require(pressure && std::strstr(pressure,"Kettle Warden")!=nullptr,"the pressure house line names the Kettle Warden once discovered");
  canal.walkers[0]={0.f,0.f};
  require(canal.siteLine(0)==nullptr,"open ground has no site line");
  require(canal.siteLine(12)==nullptr,"an out-of-range slot has no site line");
@@ -72,14 +74,14 @@ int main() {
  // first. Probe (-4.3143,3.7142): 0.85 from the Bell, 1.85 from Truffle.
  common.walkers[0]={-4.3143f,3.7142f};
  require(common.nearBellTower(0) && common.nearTruffleHouse(0),"the Bell probe sits in both trigger discs");
- const char* bellLens=common.siteLine(0);
+ const char* bellLens=common.siteLine(0,1u<<static_cast<unsigned>(BossId::Bellringer));
  require(bellLens && std::strstr(bellLens,"Bell tower")!=nullptr,"the Bell overlap lens names the nearest site, the Bell tower");
  // Mechanics Hall (2,-2) vs Elm Park (0,-3.5): pair distance 2.5,
  // midpoint (1,-2.75) equidistant at 1.25. Routing checks Elm first.
  // Probe (0.6,-3.05): 0.75 from Elm Park, 1.75 from Mechanics Hall.
  common.walkers[0]={0.6f,-3.05f};
  require(common.nearElmPark(0) && common.nearMechanicsHall(0),"the Elm probe sits in both trigger discs");
- const char* elmLens=common.siteLine(0);
+ const char* elmLens=common.siteLine(0,1u<<static_cast<unsigned>(BossId::BlizzardBroody));
  require(elmLens && std::strstr(elmLens,"Elm Park")!=nullptr,"the Elm overlap lens names the nearest site, Elm Park");
  std::cout<<"sites checks="<<checks<<" PASS\n";
 }

@@ -200,7 +200,7 @@ int main() {
  // --- Reward display strings, exact, including the seal C2 rule. ---
  { Bundle b; setStage(b.log,6,2);
    const auto text=questRewardDisplay(*questRecord(6),questStageView(6,QuestDerivationInputs{b.log,b.narrative,b.hospital,b.fortune,b.winter,b.world}),contextOf(b));
-   require(text=="Reward: Dialectic Shoyu (pending)","reward display: prospective soy, pending"); }
+   require(text.empty(),"H-F1: an active branch quest shows no reward before its choice"); }
  { Bundle b; setStage(b.log,6,3,1,1); b.progress.grantSoy(Soy::Dialectic);
    const auto text=questRewardDisplay(*questRecord(6),questStageView(6,QuestDerivationInputs{b.log,b.narrative,b.hospital,b.fortune,b.winter,b.world}),contextOf(b));
    require(text=="Reward: Dialectic Shoyu (granted)","reward display: chosen option soy, granted"); }

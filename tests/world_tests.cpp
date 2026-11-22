@@ -93,9 +93,14 @@ int main() {
  probe.walkers[0]={-5.f,-2.f}; require(!probe.nearGreenHillPark(0),"the Golden rematch spot is not the park examine");
  for(const auto& l:kWorldLandmarks) {
   require(l.name!=nullptr && *l.name && l.blurb!=nullptr && *l.blurb,"every landmark has a name and a blurb");
-  require(probeText.find(l.name)!=std::string::npos,"district text lists every landmark");
+  // H-F8: the landmark list is cut from the guide, so no landmark name
+  // or blurb appears in the district text (the table itself is kept).
+  require(probeText.find(l.name)==std::string::npos,"H-F8: the guide names no landmark");
+  require(probeText.find(l.blurb)==std::string::npos,"H-F8: the guide carries no landmark blurb");
  }
- require(probeText.find("Bocado Tare Bar")!=std::string::npos && probeText.find("Chashu Collective")!=std::string::npos && probeText.find("Wachusett Stock Yard")!=std::string::npos,"tare bar, chashu collective and stock yard are on the map");
+ // (H-F8: the old "tare bar, chashu collective and stock yard are on
+ // the map" check is subsumed by the loop above: those three are
+ // landmark-list names, now absent from the guide like the rest.)
  DistrictWorld w; require(validWorld(w) && !w.exploring && w.area==AreaId::Market,"old-save world defaults Market");
  w.enter(15); cache(w); require(!w.travel(0,15),"no remote teleport without walking to gate");
  const float x=w.walkers[2].x; auto in=idle(); in[2].x=1; for(int t=0;t<60;t++) w.step(in,15);
@@ -327,7 +332,7 @@ int main() {
   snr.scooterMountedThisSession=true; snr.mapOpenedThisSession=true;
   require(snr.explorationGuideText(1)=="Next: Order at the counter. Press Confirm to continue.\n"+clockText(snr.clock)+"\n"+worldText(snr.world,1),"with both hints cleared the guide is the opening line plus the clock line plus the default world text");
   require(market.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide names the area");
-  require(market.find("East gate (right, cyan): Canal Ramen District")!=std::string::npos,"the guide names the east gate destination");
+  require(market.find("East gate (right, cyan): ???.")!=std::string::npos,"D7-4: the guide names ??? for the unvisited east gate destination");
   require(market.find("Press Confirm to challenge it")==std::string::npos,"a fresh guide names no undiscovered boss challenge (C2)");
   require(market.find("Square to challenge")==std::string::npos && market.find("Square to examine")==std::string::npos && market.find("Square to read")==std::string::npos,"no guide challenge/examine/read line still names Square");
   require(market.find("Square / RAMEN COUNTER: return to restaurant.")!=std::string::npos,"the counter line keeps its correct Collect name");

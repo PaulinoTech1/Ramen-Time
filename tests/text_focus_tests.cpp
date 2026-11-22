@@ -7,7 +7,7 @@
 // and the measured bounds behind the dump guard (guide, map, and, in
 // later batches, the counter compositions). The Java predicates
 // themselves are pinned by tests/java/HudFocusChecks.java; the two
-// JNI-composed first lines (GENO'S LESSON, WORCESTER) are recorded
+// JNI-composed first lines (Geno lesson header, WORCESTER) are recorded
 // mirror pairs in DECISIONS.md, pinned here through the branch
 // functions the JNI calls. Bounds carry headroom above the measured
 // maxima (guide 55 lines / 3835 chars, map 50 lines / 2346 chars):
@@ -123,7 +123,7 @@ int main() {
     const std::string g=s.explorationGuideText(presence);
     const std::string first=firstLine(g);
     require(!first.empty(),"the guide head is never empty while exploring");
-    require(first!="GENO'S LESSON","the guide never opens with the Geno title");
+    require(first!=genoSceneHeader(false),"the guide never opens with the Geno title");
     require(!startsWith(first,"CONVERSATION | "),"the guide never opens with the chat header");
     require(!startsWith(first,"TWO BOWLS, "),"the guide never opens with the winter title");
     require(first!="WORCESTER","the guide never opens with the ambient banner title");
@@ -147,7 +147,7 @@ int main() {
    Inputs in=idle();
    for(int t=0;t<1200 && q.active();++t) {
     const std::string d=cinematicDisplay(q,def);
-    if(!d.empty()) { ++seen; require(firstLine(d)!="GENO'S LESSON","no cinematic display opens with the Geno title"); }
+    if(!d.empty()) { ++seen; require(firstLine(d)!=genoSceneHeader(false),"no cinematic display opens with the Geno title"); }
     q.step(in,4095);
    }
    require(q.finished,"the sequence finishes under idle input");
@@ -448,7 +448,7 @@ int main() {
   }
   require(ml<=110,"the quest journal stays within 110 lines (measured 105; R1 M3 Change 2 added stage text, the completed divider, and reward lines; Batch D F2 added chain action lines)");
   require(mc<=6700,"the quest journal stays within 6700 chars (measured 6542; R1 M3 Change 2 added stage text, the completed divider, and reward lines; Batch D F2 added chain action lines)");
-  require(mll<=150,"no journal line exceeds 150 chars (measured 144; stage and result text wraps at 140)");
+  require(mll<=160,"no journal line exceeds 160 chars (measured 154; teach batch M7 adds the next-step pointer lines, longest is the Q3 pointer at 154)");
  }
  {
   std::size_t ml=0,mc=0,mll=0;
@@ -462,11 +462,11 @@ int main() {
   require(mc<=550,"chat stays within 550 chars (measured 481)");
   require(mll<=240,"no chat line exceeds 240 chars (measured 213)");
   ml=0; mc=0; mll=0;
-  for(int l=0;l<=12;l++) for(int crs:{0,1}) for(int qte:{0,1}) { MovesTutorial t; t.active=true; t.lesson=static_cast<TutorialLesson>(l); t.chargeReadySeen=crs!=0; t.qteRan=qte!=0; t.qteSucceeded=qte!=0; measureBounds(tutorialText(t),ml,mc,mll); }
+  for(int l=0;l<=20;l++) for(int crs:{0,1}) for(int qte:{0,1}) { MovesTutorial t; t.active=true; t.lesson=static_cast<TutorialLesson>(l); t.chargeReadySeen=crs!=0; t.qteRan=qte!=0; t.qteSucceeded=qte!=0; measureBounds(tutorialText(t),ml,mc,mll); }
   measureBounds(tutorialOfferLine(),ml,mc,mll);
-  require(ml<=6,"tutorial lessons stay within 6 lines (measured 5)");
-  require(mc<=400,"tutorial lessons stay within 400 chars (measured 309)");
-  require(mll<=230,"no tutorial line exceeds 230 chars (measured 211)");
+  require(ml<=8,"tutorial lessons stay within 8 lines (measured 7; teach batch: the Read the boss card is 7 lines)");
+  require(mc<=800,"tutorial lessons stay within 800 chars (measured 764; teach batch: the Read the boss card is the longest lesson text)");
+  require(mll<=520,"no tutorial line exceeds 520 chars (measured 499; teach batch: the Strengthen your bowl attribute line is one long line)");
   ml=0; mc=0; mll=0;
   for(int stage=0;stage<6;stage++) for(int cur=0;cur<6;cur++) for(int serve:{0,1}) for(int entry:{0,1,2}) {
    HEAP_SESSION(s); s.cooking.open=true; s.cooking.stage=static_cast<CookingStage>(stage); s.cooking.cursor=cur; s.cooking.serveOffered=serve!=0; s.cooking.orderHint="Mabel asked for: clear broth, salt tare (Chintan + Shio)"; s.cooking.houseLesson=true; s.cooking.restaurantEntry=entry==1; s.cooking.competitionEntry=entry==2;
@@ -493,19 +493,19 @@ int main() {
   require(mll<=150,"no opening line exceeds 150 chars (measured 130)");
  }
  {
-  // The Geno lesson: the worldText JNI composes GENO'S LESSON + the
-  // defeat-guidance ambient text + one control line. The composition is
-  // mirrored here (the JNI is not host-callable); the voice mirror is
-  // pinned by the voice suite.
+  // The Geno lesson: the worldText JNI composes the Geno lesson header
+  // + the defeat-guidance ambient text + one control line. The
+  // composition is mirrored here (the JNI is not host-callable); the
+  // voice mirror is pinned by the voice suite.
   std::size_t ml=0,mc=0,mll=0;
   for(int ticks:{0,359,360,1000}) for(int armed:{0,1}) {
    HEAP_SESSION(s); s.openingDefeatGuidance(); s.genoScene.ticks=ticks; s.genoScene.armed=armed!=0;
-   std::string t="GENO'S LESSON\n"+s.ambientText;
-   t+=s.genoScene.ticks<360?"\nListen to Chef Geno. Controls are paused.":s.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
+   std::string t=genoSceneHeader(false)+"\n"+s.ambientText;
+   t+=s.genoScene.ticks<360?"\n"+genoPausedLine():s.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
    measureBounds(t,ml,mc,mll);
   }
   require(ml<=8,"the Geno lesson stays within 8 lines (measured 8: the errand guidance is two lines)");
-  require(mc<=550,"the Geno lesson stays within 550 chars (measured 531: includes the first-loss cue; F5 tour-before-order correction adds 33 chars to the errand-open body)");
+  require(mc<=680,"the Geno lesson stays within 680 chars (measured 661: H-F4 full-title header and paused line, H-L1 errand clause)");
   require(mll<=220,"no Geno line exceeds 220 chars (measured 200)");
  }
  {

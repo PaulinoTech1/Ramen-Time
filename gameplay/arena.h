@@ -373,7 +373,7 @@ struct Arena {
     players[e.owner].events|=4; e.active=false; }
    e.x=nx; e.z=nz; e.age+=kStep;
    if(nextHeight<.15f || e.age>=2) e.active=false;
-   else if(std::abs(e.x)>projectileHalfWidth() || std::abs(e.z)>6) { const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(ob.ricochet && !e.bounced) { if(std::abs(e.x)>projectileHalfWidth()) e.vx=-e.vx; if(std::abs(e.z)>6) e.vz=-e.vz; e.bounced=true; if(ob.masteryRicochetDamage>0) e.damage=e.damage*(100+ob.masteryRicochetDamage)/100; e.x=std::clamp(e.x,-projectileHalfWidth(),projectileHalfWidth()); e.z=std::clamp(e.z,-6.f,6.f); } else e.active=false; }
+   else if(std::abs(e.x)>projectileHalfWidth() || std::abs(e.z)>6) { const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(ob.ricochet && !e.bounced) { if(std::abs(e.x)>projectileHalfWidth()) e.vx=-e.vx; if(std::abs(e.z)>6) e.vz=-e.vz; e.bounced=true; if(ob.masteryRicochetDamage>0) e.damage=std::min(kMaxEggDamage,e.damage*(100+ob.masteryRicochetDamage)/100); /* ricochet-434: stored damage never exceeds the checkpoint bound (400); hit-time bonuses still apply on top */ e.x=std::clamp(e.x,-projectileHalfWidth(),projectileHalfWidth()); e.z=std::clamp(e.z,-6.f,6.f); } else e.active=false; }
   }
   if(combat) {
    if(targetHealth<=0 && boss.state!=BossState::Transition && boss.state!=BossState::Defeated) {

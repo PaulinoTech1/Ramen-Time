@@ -138,7 +138,7 @@ static void testQueueDelta() {
  require(g.sequence==3 && g.text=="Next: find the counter.\nP1 (June): talk to Mara.\nTip: Dodge mounts your scooter (2x walking speed).","delta: re-announcing after a stop speaks whole");
  // A surface change with no shared lines speaks whole.
  VoiceQueue s;
- s.announce("GENO'S LESSON\nListen.");
+ s.announce("Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Lesson\nListen.");
  s.announce("WORLD MAP\nCurrent area: Market");
  require(s.sequence==2 && s.text=="WORLD MAP\nCurrent area: Market","delta: a surface change speaks whole");
 }
@@ -151,13 +151,14 @@ static void testOpening() {
  require(speakableTextAllSurfaces(s,1)==voiceOpeningText(s.opening,s.tutorialOfferDue()),"opening: speakable delegates to the opening branch");
  s.opening.stage=OpeningStage::OutsideMarket; s.opening.arrivalPage=kArrivalPages;
  require(speakableTextAllSurfaces(s,1)=="160 GREEN STREET | Walk through the lit center doorway.","opening: walking outside speaks the green street line");
- // Arrival pages: story only, no read-gate footer, offer line on page 0.
+ // Arrival pages: story plus the offer line on every page while due
+ // (H-FH-1 re-offer), no read-gate footer.
  s.opening=MarketOpening::newGame();
  require(s.opening.arrivalActive(),"opening: newGame arms the arrival");
  for(int page=0;page<kArrivalPages;page++) {
   s.opening.arrivalPage=page; s.opening.arrivalTicks=0;
   const std::string first=speakableTextAllSurfaces(s,1);
-  require(first==std::string(kArrivalStory[static_cast<std::size_t>(page)])+(page==0?tutorialOfferLine():""),"opening: arrival page speaks the story (plus the offer on page 0)");
+  require(first==std::string(kArrivalStory[static_cast<std::size_t>(page)])+tutorialOfferLine(),"opening: arrival page speaks the story plus the re-offered tutorial offer");
   require(!contains(first,"Page "), "opening: arrival speakable has no page footer");
   s.opening.arrivalTicks=89;
   require(speakableTextAllSurfaces(s,1)==first,"opening: arrival speakable is stable before the read gate");
@@ -461,19 +462,19 @@ static void testAmbientAndGeno() {
  require(speakableTextAllSurfaces(other,15)==other.ambientText,"ambient: a foreign area name speaks whole");
  s.ambientText="GENO: Listen."; s.ambientTextTicks=240;
  s.genoScene.active=true; s.genoScene.ticks=0; s.genoScene.armed=false;
- require(speakableTextAllSurfaces(s,15)=="GENO'S LESSON\nGENO: Listen.\nListen to Chef Geno. Controls are paused.","geno: lesson speaks with the paused control line");
+ require(speakableTextAllSurfaces(s,15)=="Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Lesson\nGENO: Listen.\nListen to Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen). Controls are paused.","geno: lesson speaks with the paused control line");
  s.genoScene.armed=true;
- require(speakableTextAllSurfaces(s,15)=="GENO'S LESSON\nGENO: Listen.\nListen to Chef Geno. Controls are paused.","geno: armed lesson inside the listen window still speaks the paused line");
+ require(speakableTextAllSurfaces(s,15)=="Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Lesson\nGENO: Listen.\nListen to Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen). Controls are paused.","geno: armed lesson inside the listen window still speaks the paused line");
  s.genoScene.ticks=400;
- require(speakableTextAllSurfaces(s,15)=="GENO'S LESSON\nGENO: Listen.\nPress Confirm to explore Worcester.","geno: armed lesson past the listen window speaks the confirm line");
+ require(speakableTextAllSurfaces(s,15)=="Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Lesson\nGENO: Listen.\nPress Confirm to explore Worcester.","geno: armed lesson past the listen window speaks the confirm line");
  s.genoScene.armed=false;
- require(speakableTextAllSurfaces(s,15)=="GENO'S LESSON\nGENO: Listen.\nRelease all controls, then press Confirm to explore Worcester.","geno: unarmed lesson past the listen window speaks the release line");
+ require(speakableTextAllSurfaces(s,15)=="Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Lesson\nGENO: Listen.\nRelease all controls, then press Confirm to explore Worcester.","geno: unarmed lesson past the listen window speaks the release line");
  s.genoScene.ticks=359;
  require(contains(speakableTextAllSurfaces(s,15),"Controls are paused."),"geno: tick 359 is still the listen window");
  s.genoScene.ticks=360;
  require(contains(speakableTextAllSurfaces(s,15),"Release all controls"),"geno: tick 360 leaves the listen window");
  s.ambientText=""; s.genoScene.ticks=0; s.genoScene.armed=false;
- require(speakableTextAllSurfaces(s,15)=="GENO'S LESSON\n\nListen to Chef Geno. Controls are paused.","geno: empty ambient keeps the display's composition shape");
+ require(speakableTextAllSurfaces(s,15)=="Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Lesson\n\nListen to Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen). Controls are paused.","geno: empty ambient keeps the display's composition shape");
 }
 static void testFortune() {
  HEAP_SESSION(s);
@@ -1139,7 +1140,7 @@ static void testQte() {
  geno.cinematicDef=def;
  require(geno.cinematic.begin(def->prompts,def->promptCount,true),"qte: Geno test sequence begins");
  geno.genoScene.active=true; geno.genoScene.armed=true; geno.genoScene.ticks=0; geno.ambientText="GENO: Listen.";
- require(contains(speakableTextAllSurfaces(geno,15),"GENO'S LESSON"),"qte: Geno branch wins over the QTE overlay");
+ require(contains(speakableTextAllSurfaces(geno,15),"Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Lesson"),"qte: Geno branch wins over the QTE overlay");
  require(!contains(speakableTextAllSurfaces(geno,15),"DODGE!"),"qte: Geno-armed prompt does not speak as a QTE command");
 }
 static void testFight() {
@@ -1207,7 +1208,7 @@ static void testPriority() {
  s.fortune.campaign=false;
  require(speakableTextAllSurfaces(s,15)==tutorialText(s.tutorial),"priority: tutorial beats the Geno-gated QTE and the world chain");
  s.tutorial.active=false;
- require(contains(speakableTextAllSurfaces(s,15),"GENO'S LESSON"),"priority: Geno beats chat and ambient");
+ require(contains(speakableTextAllSurfaces(s,15),"Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen): Lesson"),"priority: Geno beats chat and ambient");
  s.genoScene.active=false;
  require(contains(speakableTextAllSurfaces(s,15),"DODGE!"),"priority: QTE beats chat and ambient");
  s.cinematicDef=nullptr; s.cinematic.reset();

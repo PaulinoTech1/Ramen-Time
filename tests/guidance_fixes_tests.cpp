@@ -280,11 +280,11 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
   s.missInterior.sequenceComplete=true;
-  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment. At the ramen counter, choose \"Challenge the Golden Chicken again\" when ready.","errand-done Market line names the counter action");
+  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment: open the Bowl Builder at the ramen counter, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.","errand-done Market line names the counter action");
   s.world.area=AreaId::PortlandStreet;
-  require(s.explorationGoal()=="Next: The errand is done. Press Square (Collect) to return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.","errand-done remote line names Collect + the counter action");
+  require(s.explorationGoal()=="Next: The errand is done. Press Square (Collect) to return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.","errand-done remote line names Collect + the counter action");
   s.world.area=AreaId::TechnocopiaResearch;
-  require(s.explorationGoal()=="Next: The errand is done. Exit to Portland Street and return to the Market, then at the ramen counter choose \"Challenge the Golden Chicken again\" when ready.","errand-done Technocopia line names the exit + the counter action");
+  require(s.explorationGoal()=="Next: The errand is done. Exit to Portland Street and return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.","errand-done Technocopia line names the exit + the counter action");
   require(lacks(s.explorationGoal(),"Retry the chicken"),"no retry line keeps the old underspecified wording");
  }
  {

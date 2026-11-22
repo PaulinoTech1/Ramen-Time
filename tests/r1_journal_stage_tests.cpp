@@ -291,12 +291,15 @@ static void endingResultTests() {
 }
 
 static void rewardNextTests() {
- { // Reward lines render in the journal, with the granted state.
+ { // Reward lines render in the journal only once the branch choice
+  // is recorded (H-F1); an active quest with no choice shows none.
   Bundle b; b.activate(23);
-  require(has(b.journal(),"Reward: Harmony Shoyu (pending), Imperial Ramen Bowl (pending)"),"reward: journal shows the record reward with pending state");
+  require(!has(b.journal(),"Reward: Harmony Shoyu"),"H-F1: an active quest with no choice shows no reward line");
   require(!has(b.journal(),"Bowl bowl"),"reward: bowl names are not suffixed twice (regression)");
   const QuestRecord& rec=kQuestRecords[23];
   require(rec.reward.soy>=0,"reward: Q23 names a soy reward");
+  b.log.choices[23]=1; // the choice is recorded: the chosen reward shows
+  require(has(b.journal(),"Reward: Harmony Shoyu (pending), Imperial Ramen Bowl (pending)"),"H-F1: after the choice the journal shows the chosen reward with pending state");
   b.progress.owned[0]|=1u<<static_cast<unsigned>(rec.reward.soy);
   require(has(b.journal(),"Harmony Shoyu (granted)"),"reward: granting the soy flips the journal state to granted");
  }
@@ -307,14 +310,17 @@ static void rewardNextTests() {
   Bundle b2; b2.complete(7,1,0);
   require(has(b2.journal(),"Reward: Convection Shoyu (pending), Forged Iron Bowl (pending), Pressure Extraction technique (pending)"),"reward: an unchosen completion falls back to the record reward");
  }
- { // Synthetic chained record: Next shows only on completion.
+ { // Synthetic chained record: the next-QUEST title shows only on
+  // completion; the next-STEP pointer (teach batch M7) shows while
+  // the quest is active, so the two "Next:" lines are pinned apart.
   QuestRecord chained=kQuestRecords[0];
   chained.nextQuest=1;
   Bundle b; b.activate(0);
   QuestDerivationInputs in{b.log,b.narrative,b.hospital,b.fortune,b.winter,b.world};
   QuestStageView view=questStageView(0,in);
   view.record=&chained;
-  require(!has(questJournalEntryText(chained,view,b.ctx()),"Next:"),"next: no Next line while the quest is active");
+  require(!has(questJournalEntryText(chained,view,b.ctx()),"Next: The Right Ramen"),"next: no next-quest title while the quest is active");
+  require(has(questJournalEntryText(chained,view,b.ctx()),"Next: Solo Bowl: Kuru Kuru counter is where the two-bowl order repeats."),"next: the active quest still shows its next-step pointer (teach batch M7)");
   Bundle b2; b2.complete(0,1);
   QuestDerivationInputs in2{b2.log,b2.narrative,b2.hospital,b2.fortune,b2.winter,b2.world};
   QuestStageView view2=questStageView(0,in2);

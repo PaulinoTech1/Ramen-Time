@@ -666,7 +666,7 @@ void drawMap() { // the world map schematic (M12): a row of area boxes, west to 
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0; const bool current=world.area==id; const bool dest=session.mapDestinationEffective()==id; // Day 3 G3: the gold marker plots the effective destination (manual pick, or the objective default when none is picked)
   box(x,current?.5f:.25f,z,1,.5f,1,visited?.2f:.08f,visited?.68f:.1f,visited?.95f:.12f); // visited areas are blue, unvisited are dark
   if(current) box(x,1.1f,z,.3f,.3f,.3f,1,1,1); // the player is a white marker above the current area
-  if(dest) box(x,.9f,z,.5f,.15f,.5f,1,.8f,.2f); // the destination is a gold marker
+  if(dest && visited) box(x,.9f,z,.5f,.15f,.5f,1,.8f,.2f); // H-F6: the destination is a gold marker, visited areas only (the text map withholds an unvisited destination's name)
   for(int bidx=0;bidx<ramen::kBossCount;bidx++) { const auto bid=static_cast<ramen::BossId>(bidx); if(ramen::bossMapArea(bid)!=id) continue; const auto& rec=progress.bosses[static_cast<std::size_t>(bidx)]; if(!rec.discovered) continue; box(x+.6f,.6f,z,.2f,.2f,.2f,rec.defeated?.3f:.9f,rec.defeated?.9f:.17f,.3f); } // a discovered boss is a marker (green beaten, red challenge)
   if(session.historicalMap.discoveredInArea(id)>0) box(x-.6f,.6f,z,.2f,.2f,.2f,1,.75f,.2f); // a discovered historical site is an amber marker (M15)
  }
@@ -2068,7 +2068,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 // Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cinematicText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.domainShowScene.active) {if(session.domainShowScene.armed)text="GENO'S DOMAIN\nPRESS CONFIRM!";} else if(session.genoScene.active) {if(session.genoScene.armed)text="GENO'S LESSON\nPRESS CONFIRM!";} else if(session.transitionCutscene.inBeats()) text=ramen::transitionBeatDisplay(session.transitionCutscene); else if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(session.tutorial.qteVisible()) text=ramen::cinematicDisplay(session.tutorial.qte,ramen::MovesTutorial::practiceDef()); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); if(session.domainShowScene.active) {if(session.domainShowScene.armed)text=ramen::genoSceneHeader(true)+"\nPRESS CONFIRM!";} else if(session.genoScene.active) {if(session.genoScene.armed)text=ramen::genoSceneHeader(false)+"\nPRESS CONFIRM!";} else if(session.transitionCutscene.inBeats()) text=ramen::transitionBeatDisplay(session.transitionCutscene); else if(session.cinematicActive() && session.cinematicDef!=nullptr) text=ramen::cinematicDisplay(session.cinematic,*session.cinematicDef); else if(session.tutorial.qteVisible()) text=ramen::cinematicDisplay(session.tutorial.qte,ramen::MovesTutorial::practiceDef()); else if(arena.boss.state==ramen::BossState::Transition) { if(arena.boss.transitionTo==2) text="PHOENIX FLOWER"; else if(arena.boss.transitionTo==3) text="POLTRIUMPH"; } }
  return cachedJString(env,cinematicTextCache,text);
 }
 // Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.
@@ -2368,11 +2368,11 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
   // Market story quest is pending and not deferred this visit.
   const std::string storyModal=session.marketStoryModalText();
   if(session.domainShowScene.active) {
-   text="GENO'S DOMAIN\n"+session.ambientText;
+   text=ramen::genoSceneHeader(true)+"\n"+session.ambientText;
    text+=session.domainShowScene.ticks<ramen::kDomainShowWatchEnd?"\nWatch the vision. Controls are paused.":session.domainShowScene.armed?"\nPress Confirm to see the results.":"\nRelease all controls, then press Confirm to see the results.";
   } else if(session.genoScene.active) {
-   text="GENO'S LESSON\n"+session.ambientText;
-   text+=session.genoScene.ticks<360?"\nListen to Chef Geno. Controls are paused.":session.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
+   text=ramen::genoSceneHeader(false)+"\n"+session.ambientText;
+   text+=session.genoScene.ticks<360?"\n"+ramen::genoPausedLine():session.genoScene.armed?"\nPress Confirm to explore Worcester.":"\nRelease all controls, then press Confirm to explore Worcester.";
   } else if(session.chats.active()) text=ramen::chatText(session.chats);
   else if(session.winter.modalActive()) text=ramen::winterText(session.winter,session.world,static_cast<unsigned>(presence)&ramen::kPresenceMask);
   else if(!storyModal.empty()) text="WORCESTER\n"+storyModal;
@@ -2557,8 +2557,9 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::string text(static_cast<std::size_t>(size),'\0'); env->GetByteArrayRegion(data,0,size,reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false;
  // H4: the quest restore completes the RTQUEST + loadouts pair (loadouts
  // restore earlier in the Java sequence), so derive the pending Perfect
- // Pressure challenge here. No save record is added.
- std::lock_guard<std::mutex> lock(arenaMutex); const bool ok=ramen::loadQuests(text,session.quests); if(ok) { session.derivePressureChallengePending(); session.syncHandBuiltQuestMirrors(); } return ok;
+ // Pressure challenge here. D9-6: derive the story loadout rewards the
+ // same way, beside it. No save record is added.
+ std::lock_guard<std::mutex> lock(arenaMutex); const bool ok=ramen::loadQuests(text,session.quests); if(ok) { session.derivePressureChallengePending(); session.deriveStoryLoadoutRewards(); session.syncHandBuiltQuestMirrors(); } return ok;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginHospitalRestore(JNIEnv*,jobject) {
  std::lock_guard<std::mutex> lock(arenaMutex); session.beginHospitalRestore();
