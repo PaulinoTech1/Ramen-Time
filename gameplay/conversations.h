@@ -57,8 +57,9 @@ struct NpcChats {
  Narrative turn;
  int speaker{-1},initiator{-1},variant{};
  const char* cookOverride{nullptr}; // NPC-memory line for the Kuru Kuru cook, set by Session when memory selects one; null means use the rotating line
+ const char* momentTitle{nullptr}; // Batch G (R8): quest-3 moment title for Mira/Eli, set by Session at chat open from the last observed winter moment; null means use the rotating line
  bool active() const { return turn.active; }
- void close() { turn.close(); cookOverride=nullptr; }
+ void close() { turn.close(); cookOverride=nullptr; momentTitle=nullptr; }
  static bool within(const DistrictWorld& w,unsigned player,float x,float z) {
   if(player>=12) return false; const auto& p=w.walkers[player]; const float dx=p.x-x,dz=p.z-z; return dx*dx+dz*dz<=1.44f;
  }
@@ -124,7 +125,8 @@ inline std::string nearbyProfiles(const NpcChats& c,const DistrictWorld& w,unsig
 inline std::string chatText(const NpcChats& c) {
  if(!c.active()) return "";
  const auto& style=kChatBubbleStyles[static_cast<std::size_t>(c.speaker)];
- const char* line=(c.speaker==0 && c.cookOverride!=nullptr)?c.cookOverride:kChatLines[static_cast<std::size_t>(c.speaker)][static_cast<std::size_t>(c.variant)];
+ std::string line=(c.speaker==0 && c.cookOverride!=nullptr)?c.cookOverride:kChatLines[static_cast<std::size_t>(c.speaker)][static_cast<std::size_t>(c.variant)];
+ if((c.speaker==1 || c.speaker==2) && c.momentTitle!=nullptr) line=std::string(c.speaker==1?"MIRA: ":"ELI: ")+c.momentTitle; // Batch G (R8): the moment title replaces the rotating line, same "MIRA: "/"ELI: " format as the authored lines
  std::string text=std::string("CONVERSATION | ")+kChatNames[static_cast<std::size_t>(c.speaker)]+" | "+style.colorHex+" | started by P"+std::to_string(c.initiator+1)+"\n["+bubbleToneName(chatTone(c.speaker,c.variant))+"] "+style.glyph+" "+line+"\nCross/R1/right-half tap: continue. Any connected player may continue.";
  if(c.speaker==0 && c.variant==2 && c.cookOverride==nullptr) text+=std::string("\n")+kCatSafetyNotice; return text;
 }

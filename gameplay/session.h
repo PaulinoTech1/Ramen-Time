@@ -2409,6 +2409,13 @@ struct Session {
   // egg throw or damage taken. The Java side reads events only from the
   // main arena today (the regional presentation gap), so nothing is lost.
   regional->arena().clearEvents();
+  // Charge-stack gate (Batch G): the flag is set once per tick by
+  // Session, never by the Arena, and only on a live regional fight.
+  // The entrance-cinematic early returns above freeze the encounter
+  // before this line, so no stack can form while the arena is frozen.
+  // Suite fights leave it false (the suite is a harness, not a live
+  // fight; the suite opening path below likewise never sets it).
+  regional->arena().stackEnabled=!suite.active;
   regional->step(in);
   if(suite.active) {
    // Suite per-tick guard (S1): bank nothing. Zero the arena
@@ -3006,6 +3013,41 @@ struct Session {
   if(npcs.ownerExploitationEstablished() && !knowsFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception))
    recordFact(npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception,NpcKnowledgeSource::Quest,player,clock.day);
  }
+ // Batch G (R8, fork 4): the Kuru Kuru cook's stage-gated line. The
+ // cook is the counter's voice, and the counter is where 19 quests
+ // trigger, so when a counter story quest has a branch choice waiting
+ // or a result to read, he says so instead of his rotating line. The
+ // conditions ARE the R5 signal predicates (Ready/Done at the counter),
+ // so the line and the counter signal can never disagree: branch wins
+ // over result, exactly like the signal priority. Generic shapes only:
+ // no quest is named, no boss/seal/reward is named, and an undiscovered
+ // quest can never trigger either (both predicates read discovered and
+ // active state only). Memory lines still win; the stage moving on is
+ // the discussed mark (no new record).
+ const char* cookQuestStageLine() const {
+  if(storyPendingQuest(quests,story.visits,StoryTrigger::Counter)>=0) return "COOK: A choice is waiting at the counter. Someone left a decision open.";
+  for(const int quest:kStoryQuestOrder) {
+   const QuestRecord* rec=questRecord(quest);
+   if(rec==nullptr || rec->kind!=QuestKind::Story || !storyTriggerMatches(*rec,StoryTrigger::Counter)) continue;
+   if(storyQuestState(quests,quest,story.visits).resultDue) return "COOK: A finished story has a result to read at the counter.";
+  }
+  return nullptr;
+ }
+ // Batch G (R8, fork 4): Mira's and Eli's stage-gated line. Quest 3,
+ // Two Bowls in Winter, is the only quest with driver moments, and the
+ // chat line names the LAST OBSERVED moment (its authored node title),
+ // never the next one: a next-moment title would leak an unobserved
+ // moment, and the between-moments line in winter_romance.h names
+ // adoption/epilogue facts before they are reached (R6.7.5, Batch H
+ // fix), so between moments the speakers fall back to rotating lines.
+ // No new wording: the title is authored modal text. Year Two titles
+ // apply once Year Two moments exist; otherwise the first arc's last
+ // observed moment stands, including the epilogue after completion.
+ const char* winterMomentTitle() const {
+  if(winter.continuation.stage>0) return kWinterYearTwo[static_cast<std::size_t>(std::clamp(winter.continuation.stage-1,0,5))].title;
+  if(winter.progress.stage>0) return kWinterStory[static_cast<std::size_t>(std::clamp(winter.progress.stage-1,0,5))].title;
+  return nullptr;
+ }
  // A chat opened (cook, Mira, or Eli): record the introduction and, for the
  // cook, the memory-selected line. The opening victory means the party
  // ordered four ajitama at his counter, so he knows the usual order.
@@ -3025,10 +3067,13 @@ struct Session {
    if(totalityWall.sequenceComplete) recordFact(npcMemory,MemorySubject::Cook,NpcFact::RecognizedMural,NpcKnowledgeSource::Direct,initiator,clock.day);
    const auto line=memoryDialogue(npcMemory,MemorySubject::Cook,memorySnapshot());
    if(line.line!=nullptr) { chats.cookOverride=line.line; acknowledgeMemoryLine(MemorySubject::Cook,line); }
+   else if(const char* stageLine=cookQuestStageLine()) { chats.cookOverride=stageLine; }
   } else if(chats.speaker==1) {
    recordFact(npcMemory,MemorySubject::Mira,NpcFact::Introduced,NpcKnowledgeSource::Direct,initiator,clock.day);
+   chats.momentTitle=winterMomentTitle();
   } else if(chats.speaker==2) {
    recordFact(npcMemory,MemorySubject::Eli,NpcFact::Introduced,NpcKnowledgeSource::Direct,initiator,clock.day);
+   chats.momentTitle=winterMomentTitle();
   }
  }
  // The Stuggle Brother's Susano recognition is his own bool; mirror it into
@@ -5287,6 +5332,10 @@ struct Session {
    antidoteHeld[i]=held;arena.soy[i]=progress.combatSoy(i);
   }
   const bool active=!fightOver(arena);
+  // Charge-stack gate (Batch G): the flag reads the live fight
+  // predicate, so the opening walk, the counter, QTE/cinematic freezes
+  // (early returns above), and the results screen all read false.
+  arena.stackEnabled=bossFightActive();
   { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in,profiler); }
   if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)
   drainMasteryXp(); // Move the arena's accumulated mastery XP into the Session.
@@ -5311,11 +5360,13 @@ struct Session {
     // record itself stays victoryCount-only, never defeated.
     const bool firstOpeningWin=bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].victoryCount==0;
     recordOpeningVictory(presence);
+    arena.stackEnabled=false; // the fight is over: no stack on the results screen
     if(firstOpeningWin) beginDomainShow();
    }
    else if(progress.result==RunResult::Defeat) {
     arena.boss.orbActive=false; arena.boss.clearVolley(); arena.boss.impact=false; for(auto& egg:arena.eggs) egg.active=false;
     for(int i=0;i<12;i++) arena.cancelActions(i);
+    arena.stackEnabled=false; // the fight is over: charges are cancelled and no stack survives
     // The opening defeat sends the player outside (Pixel feedback): no
     // immediate retry at the counter. Chef Geno greets them outside the
     // Market with an errand at another ramen shop (Boss 2026-11-15):

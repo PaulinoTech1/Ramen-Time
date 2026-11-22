@@ -34,6 +34,19 @@ inline constexpr float kLockStickOverride=.5f; // a right stick past this aims b
 inline constexpr int kLockOnDurationTicks=180; // an R3 lock lasts 3s at 60Hz, then auto-clears (retune here)
 inline constexpr int kLockRelockCooldownTicks=120; // ticks after ANY lock end before R3 can lock again (retune here)
 inline constexpr int kLockOverrideBreakTicks=30; // consecutive ticks of manual aim past kLockStickOverride that break a lock (retune here)
+// Charge-stack (Batch G, Boss 2026-11-16/2026-11-20): in a live boss
+// fight, players charging together deal 1.5x per egg (2 players = 3x
+// total, 3 = 4.5x). All players must be TOUCHING and must START their
+// hard-throw charge near the same time; max 3 per stack; members must
+// stand still (stick input, not position: separation/black-hole/grab
+// movement never breaks a stack). The 1.5x applies at HIT time only:
+// kMaxEggDamage (soy.h) bounds STORED egg damage, so release-time
+// folding is forbidden (a maxed stacked egg would store 543 > 400 and
+// fail checkpoint validation on load). Do NOT silently clamp.
+inline constexpr float kChargeStackTouchDistance=1.0f; // world units, center-to-center; squared compare d2 <= 1.0f
+inline constexpr int kChargeStackStartWindowTicks=30; // 0.5 s at 60 Hz, measured from the seed (first) start tick
+inline constexpr int kChargeStackMaxSize=3; // per stack, not per fight; a 4th charger charges solo
+inline constexpr float kChargeStackStillAxis=0.1f; // per-axis stick magnitude below this = still (revive precedent, arena.h revive block)
 struct Player {
  float x{},z{3.5f},facingX{},facingZ{-1},vx{},vz{};
  int health{100},stunTicks{},poisonDoses{},poisonTicks{},inventory{},chargeTicks{},refillTicks{},reviveTicks{},reviveTarget{-1},reviveProtectionTicks{},stunImmuneTicks{},poisonImmuneTicks{};
@@ -53,6 +66,7 @@ struct Player {
  unsigned events{}; // pickup=1, throw=2, impact=4, dodge=8, charge ready=16, damage=32, cluck=64, revived=128, reviver=256, scream=512, teleport hit=1024, phase change=2048, poison peck=4096, thrown=8192, cured=16384, ground impact=32768, boss cluck sound=65536 (sound only: Java plays the cluck cue and masks this bit out of haptics; never reuse bit 64, which is the Cluck-attack damage haptic)
 };
 struct ArenaEgg { float x{},z{},vx{},vz{},age{}; int owner{}; bool active{}; int damage{10}; float targetHeight{.65f},travelTime{1}; bool fullCharge{}; bool bounced{}; // ricochet: true once the egg has bounced off a wall
+ bool stacked{}; // charge-stack: released as part of a stack (>= 2 grouped); hit-time 1.5x only; NOT serialized (fullCharge precedent), dropped on save/load
  // Release-time assisted vertical aim, followed by gravity. Shared with renderer.
  float heightAt(float time) const {
   const float duration=std::max(.1f,travelTime);
@@ -60,6 +74,13 @@ struct ArenaEgg { float x{},z{},vx{},vz{},age{}; int owner{}; bool active{}; int
   return .65f+vy*time-4.9f*time*time;
  }
 };
+struct Arena; // forward: the grouping derivation is declared here, defined after the struct
+// Charge-stack grouping (Batch G): the single source of truth for the
+// sim bonus and the render cue. Pure function of live arena state:
+// stackEnabled, present/connected/charging, positions, chargeStartTick,
+// stackBroken, ticks. No RNG, no wall clock, no build/soy/boss state.
+struct ChargeStackGroups { std::array<int,12> group{}; std::array<int,12> groupSize{}; }; // group id (0 = ungrouped, assigned in seed order) and group size per slot
+inline ChargeStackGroups chargeStackGroups(const Arena& a);
 struct Arena {
  std::array<Player,12> players{};
  std::array<Soy,12> soy{};
@@ -97,6 +118,17 @@ struct Arena {
  // earns 1 XP it cannot earn again for kMasteryXpCooldownTicks (5s).
  std::array<std::array<int,13>,12> masteryXp{};
  std::array<std::array<int,13>,12> masteryCooldown{};
+ // Charge-stack transient state (Batch G): never serialized (the
+ // checkpoint field list is explicit), reset with every new Arena.
+ // Session sets stackEnabled once per tick while a boss fight is live;
+ // the Arena never sets it itself, and direct-Arena fixtures and the
+ // host bench leave it false, so their behavior is unchanged by
+ // construction. chargeStartTick records the arena tick of the
+ // charging false->true edge (0 = unset); stackBroken latches when a
+ // stack member moves during a charge, until release/cancel.
+ bool stackEnabled{};
+ std::array<std::uint64_t,12> chargeStartTick{};
+ std::array<bool,12> stackBroken{};
  // Grant 1 mastery XP to a player for a technique, if the technique is
  // equipped (techMask) and its cooldown has expired. Returns true when
  // XP was granted. Deterministic; never frame-rate dependent.
@@ -149,7 +181,7 @@ struct Arena {
  static float safe(float v) { return std::isfinite(v)?std::clamp(v,-1.f,1.f):0.f; }
  void setPresence(unsigned mask) { for(unsigned i=0;i<12;++i) players[i].present=(mask&(1u<<i))!=0; }
  int damageScaleFor(int i) const { return damageScalePercent(encounterPartySize)*build[static_cast<std::size_t>(i)].bossDamagePercent/100; }
- void cancelActions(int i) { props.cancelMove(i); auto& p=players[i]; p.charging=false; p.chargeTime=0; p.chargeTicks=0; p.chargeBlocked=true; p.dodgeTime=0; p.evading=false; p.reviveTicks=0; p.reviveTarget=-1; p.vx=p.vz=0; p.guarding=false; }
+ void cancelActions(int i) { props.cancelMove(i); auto& p=players[i]; p.charging=false; p.chargeTime=0; p.chargeTicks=0; p.chargeBlocked=true; p.dodgeTime=0; p.evading=false; p.reviveTicks=0; p.reviveTarget=-1; p.vx=p.vz=0; p.guarding=false; chargeStartTick[static_cast<std::size_t>(i)]=0; stackBroken[static_cast<std::size_t>(i)]=false; }
  void clearEvents() { for(auto& p:players) p.events=0; }
  // Batch B/A8: the latest pickup's actual delta while it is fresh
  // (60 ticks, one second), else 0. Unsigned tick arithmetic makes a
@@ -174,6 +206,15 @@ struct Arena {
   }
   // Living Arena: the Market is laid out for the boss phase, and a prop hit freezes the whole fight briefly (hit-stop).
   if(combat) { props.ensureLayout(boss.phase); if(props.hitStop>0) { --props.hitStop; return; } }
+  // Charge-stack grouping (Batch G): derived ONCE per tick, BEFORE the
+  // per-player loop, from positions/start-ticks as of the START of the
+  // tick, so all releases this tick read the same groups and slot order
+  // cannot change who gets the bonus. Two players releasing on the SAME
+  // tick both get the bonus if grouped at tick start. One-tick
+  // staleness is immaterial: positions move at most ~0.077 units/tick,
+  // far below the 1.0 touching distance; a member who disconnects,
+  // moves, or drops this tick leaves the group on the next tick.
+  const ChargeStackGroups stackGroups=chargeStackGroups(*this);
   for(int i=0;i<12;++i) {
    auto& p=players[i]; const auto& in=inputs[i]; p.connected=p.present&&in.connected&&p.health>0;
    // R3 lock-on / L2 aim (DualSense build 1 + lock-on fix): fight-only.
@@ -233,6 +274,7 @@ struct Arena {
     const float n=std::sqrt(x*x+z*z);
     p.dodgeX=n>.15f?x/n:p.facingX; p.dodgeZ=n>.15f?z/n:p.facingZ;
     p.dodgeTime=soy[i]==Soy::Midnight?.25f:.18f; p.dodgeCooldown=(soy[i]==Soy::Light?.55f:.65f)*static_cast<float>(build[i].dodgeCooldownPercent)/100.f; p.events|=8;
+    if(soy[i]==Soy::Harmony && stackEnabled && p.charging) stackBroken[static_cast<std::size_t>(i)]=true; // Harmony keeps the charge across a dodge, but the dodge moves: the member drops from the stack (bonus-only break) while the solo charge survives. Non-Harmony cancels the charge below, which drops the member by itself.
     if(soy[i]!=Soy::Harmony) { p.charging=false; p.chargeTime=0; p.chargeTicks=0; } p.chargeBlocked=true;
     if(build[i].dodgeCuresPoison && !(combat && boss.phase==3) && p.poisonDoses>0) { --p.poisonDoses; p.events|=16384; grantMastery(i,kTechBlanchAndShock); if(build[i].masteryPoisonImmunity>0) p.poisonImmuneTicks=build[i].masteryPoisonImmunity; }
     grantMastery(i,kTechWokHei); grantMastery(i,kTechNoodleHydration);
@@ -248,9 +290,15 @@ struct Arena {
    bool released=false,fullCharge=false; float power=0; int damage=10;
    if(!p.chargeBlocked && p.dodgeTime<=0 && !in.cancel) {
     if(in.charge && (p.inventory>0 || domainActive)) {
+     const bool wasCharging=p.charging;
      p.charging=true; const int beforeEff=std::min(60,p.chargeTicks*build[i].chargePercent/100); p.chargeTicks=std::min(60,p.chargeTicks+((soy[i]==Soy::Convection&&(ticks%2u)==0)?2:1)); p.chargeTime=static_cast<float>(p.chargeTicks)/60.f;
+     if(stackEnabled) { // charge-stack start edge: the false->true transition records the start tick; a charge started while walking never joins a stack, even if the player stops right after.
+      if(!wasCharging) { chargeStartTick[static_cast<std::size_t>(i)]=ticks; stackBroken[static_cast<std::size_t>(i)]=false; }
+      else if(chargeStartTick[static_cast<std::size_t>(i)]==0) chargeStartTick[static_cast<std::size_t>(i)]=ticks; // lazy seed: a restored charging player (host round-trip) counts as starting "now", so a restored stack re-forms if all members are still charging and touching
+      if(std::abs(safe(in.x))>=kChargeStackStillAxis || std::abs(safe(in.z))>=kChargeStackStillAxis) stackBroken[static_cast<std::size_t>(i)]=true; // stillness is STICK INPUT, not position: separation, black-hole pull, and grab/QTE throws move the body without breaking the stack
+     }
      if(beforeEff<60 && std::min(60,p.chargeTicks*build[i].chargePercent/100)==60) p.events|=16;
-    } else if(p.charging && !p.guarding) { released=true; const int effCharge=std::min(60,p.chargeTicks*build[i].chargePercent/100); power=static_cast<float>(effCharge)/60.f; damage=10+effCharge/3; fullCharge=effCharge>=60; p.charging=false; p.chargeTime=0; p.chargeTicks=0; } // a guarded release is deferred: the charge is kept until Guard lifts
+    } else if(p.charging && !p.guarding) { released=true; const int effCharge=std::min(60,p.chargeTicks*build[i].chargePercent/100); power=static_cast<float>(effCharge)/60.f; damage=10+effCharge/3; fullCharge=effCharge>=60; p.charging=false; p.chargeTime=0; p.chargeTicks=0; chargeStartTick[static_cast<std::size_t>(i)]=0; stackBroken[static_cast<std::size_t>(i)]=false; } // a guarded release is deferred: the charge is kept until Guard lifts
    }
    p.pickupCooldown=std::max(0.f,p.pickupCooldown-kStep);
    p.throwCooldown=std::max(0.f,p.throwCooldown-kStep);
@@ -277,7 +325,7 @@ struct Arena {
     const float speed=(12+6*power)*static_cast<float>(build[i].eggSpeedPercent)/100.f;
     int dmg=eggDamage(soy[i],damage)*build[i].eggDamagePercent/100;
     if(fullCharge) { if(build[i].tareReduction) dmg=dmg*125/100; if(build[i].masteryChargedDamage>0) dmg=dmg*(100+build[i].masteryChargedDamage)/100; if(build[i].darkTare) dmg=dmg*115/100; if(build[i].grandEmulsion) dmg=dmg*125/100; if(build[i].heavyNoodle) dmg=dmg*115/100; if(build[i].heavyMiso) dmg=dmg*115/100; if(build[i].pressureDouble) dmg*=2; }
-    e={p.x,p.z,p.facingX*speed,p.facingZ*speed,0,i,true,dmg}; e.fullCharge=fullCharge;
+    e={p.x,p.z,p.facingX*speed,p.facingZ*speed,0,i,true,dmg}; e.fullCharge=fullCharge; e.stacked=stackGroups.groupSize[static_cast<std::size_t>(i)]>=2; // charge-stack: the egg is stacked iff its releaser was grouped at tick start; stored damage is unchanged (hit-time placement only)
     if(combat) { float targetDX=boss.x-p.x,targetDZ=boss.z-p.z; e.targetHeight=.9f+boss.height; e.travelTime=std::clamp(std::sqrt(targetDX*targetDX+targetDZ*targetDZ)/speed,.1f,2.f); }
     if(!domainActive) { --p.inventory; if(fullCharge && build[i].pressureDouble && p.inventory>0) --p.inventory; } p.throwCooldown=.2f; p.events|=2; break;
    }
@@ -312,7 +360,7 @@ struct Arena {
    const float nx=e.x+e.vx*kStep,nz=e.z+e.vz*kStep;
    const float nextHeight=e.heightAt(e.age+kStep);
    if(combat && boss.orbitBlocks(nx,nz)) { e.active=false; ++boss.telemetry.eggsBlocked; continue; } // Golden Egg Orbit intercepts the throw
-   if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},combat?boss.x:0,combat?boss.z:-2,combat?boss.height:0)) { targetHealth=std::max(0,targetHealth-e.damage); if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-5); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-5); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?2:1; } }
+   if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},combat?boss.x:0,combat?boss.z:-2,combat?boss.height:0)) { targetHealth=std::max(0,targetHealth-(e.stacked?e.damage*3/2:e.damage)); /* charge-stack hit-time 1.5x (integer math, truncation); flat bonuses below stay unmultiplied */ if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-5); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-5); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?2:1; } }
     // Mastery XP: a hit on a valid target (the boss) is a meaningful use.
     // Charged hits train Pressure Extraction and Tare Reduction; any hit
     // trains Chintan Clarification; a bounced hit trains Noodle Fold; a hit
@@ -458,4 +506,43 @@ inline std::pair<float,float> aimLineEnd(const Arena& a,int player) {
 }
 // Concentric lock rings under the boss: the n-th locked player (by slot order) gets the n-th ring.
 inline float lockRingRadius(int lockedOrdinal) { return 0.9f+0.12f*static_cast<float>(std::clamp(lockedOrdinal,0,11)); }
+// Charge-stack grouping (Batch G): first-3-to-start, greedy clique,
+// multiple disjoint stacks. Candidates are present, connected, charging,
+// unbroken members of a stack-enabled arena with a recorded start tick.
+// Sorted by (start tick, slot); the seed is the earliest ungrouped
+// candidate, and a candidate joins iff it started within
+// kChargeStackStartWindowTicks of the SEED (not of the previous member)
+// and is within kChargeStackTouchDistance of EVERY current member
+// (clique: all touching, not a chain). Groups of 1 are not stacks.
+// Re-derived every tick from live state; no persistent group object.
+// Deterministic: no RNG, no wall clock, no uninitialized state.
+inline ChargeStackGroups chargeStackGroups(const Arena& a) {
+ ChargeStackGroups out{};
+ if(!a.stackEnabled) return out;
+ int order[12]; int n=0;
+ for(int i=0;i<12;++i) {
+  const auto& p=a.players[static_cast<std::size_t>(i)];
+  if(!p.present || !p.connected || !p.charging || a.stackBroken[static_cast<std::size_t>(i)] || a.chargeStartTick[static_cast<std::size_t>(i)]==0) continue;
+  order[n++]=i;
+ }
+ for(int i=1;i<n;++i) { const int v=order[i]; int j=i-1; while(j>=0 && a.chargeStartTick[static_cast<std::size_t>(order[j])]>a.chargeStartTick[static_cast<std::size_t>(v)]) { order[j+1]=order[j]; --j; } order[j+1]=v; } // stable insertion sort by start tick (slot order breaks ties)
+ const float touch2=kChargeStackTouchDistance*kChargeStackTouchDistance;
+ int nextGroup=1;
+ for(int s=0;s<n;++s) {
+  const int seed=order[s];
+  if(out.group[static_cast<std::size_t>(seed)]!=0) continue;
+  int members[kChargeStackMaxSize]; int m=0; members[m++]=seed;
+  for(int k=s+1;k<n && m<kChargeStackMaxSize;++k) {
+   const int cand=order[k];
+   if(out.group[static_cast<std::size_t>(cand)]!=0) continue;
+   if(a.chargeStartTick[static_cast<std::size_t>(cand)]-a.chargeStartTick[static_cast<std::size_t>(seed)]>static_cast<std::uint64_t>(kChargeStackStartWindowTicks)) break; // sorted by start tick: every later candidate is further from the seed
+   bool touches=true;
+   for(int j=0;j<m;++j) { const auto& mp=a.players[static_cast<std::size_t>(members[j])]; const auto& cp=a.players[static_cast<std::size_t>(cand)]; const float dx=cp.x-mp.x,dz=cp.z-mp.z; if(dx*dx+dz*dz>touch2) { touches=false; break; } }
+   if(!touches) continue;
+   members[m++]=cand;
+  }
+  if(m>=2) { for(int j=0;j<m;++j) { out.group[static_cast<std::size_t>(members[j])]=nextGroup; out.groupSize[static_cast<std::size_t>(members[j])]=m; } ++nextGroup; }
+ }
+ return out;
+}
 }

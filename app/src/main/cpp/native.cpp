@@ -325,6 +325,32 @@ void drawLockAndAim(const ramen::Arena& a,float bossX,float bossZ) {
   }
  }
 }
+// Charge-stack cue (Batch G): grouped chargers get two flat rings under
+// each member (outer 0.55 + inner 0.35, the stateRings executing shape)
+// plus dotted connectors between members (the aim-line dot language).
+// Group size is encoded by COUNT: 2 members = 1 connector, 3 = 3.
+// Shape/count only, never hue alone: white, matching the charge box.
+// Reads the same chargeStackGroups derivation as the bonus, so the cue
+// and the bonus can never disagree. No cue timer: LOCKED immediately on
+// qualification (a sanctioned option in the design), so the cue appears
+// the tick the group qualifies and disappears the tick it dissolves.
+// Static geometry only: identical under reduced motion. No-op when the
+// flag is false (the derivation returns empty groups).
+void drawChargeStacks(const ramen::Arena& a) {
+ const auto groups=ramen::chargeStackGroups(a);
+ for(int i=0;i<12;++i) {
+  if(groups.groupSize[static_cast<std::size_t>(i)]<2) continue;
+  const auto& p=a.players[static_cast<std::size_t>(i)];
+  for(float radius : {0.55f,0.35f}) for(int k=0;k<24;k++) { const float angle=float(k)*6.2831853f/24; box(p.x+std::cos(angle)*radius,.03f,p.z+std::sin(angle)*radius,.05f,.01f,.05f,1.f,1.f,1.f); }
+ }
+ for(int i=0;i<12;++i) for(int j=i+1;j<12;++j) {
+  if(groups.group[static_cast<std::size_t>(i)]==0 || groups.group[static_cast<std::size_t>(i)]!=groups.group[static_cast<std::size_t>(j)]) continue;
+  const auto& pi=a.players[static_cast<std::size_t>(i)]; const auto& pj=a.players[static_cast<std::size_t>(j)];
+  const float dx=pj.x-pi.x,dz=pj.z-pi.z,len=std::sqrt(dx*dx+dz*dz);
+  if(len<1e-6f) continue;
+  for(float t=.5f;t<len;t+=.5f) box(pi.x+dx/len*t,.03f,pi.z+dz/len*t,.04f,.01f,.04f,1.f,1.f,1.f);
+ }
+}
 // Keys include exactly the inputs used by these visual builders; never save state.
 // One place picks the builder for an area, so the cached path and the
 // graphicsMode<2 fallback can never disagree about which model an area
@@ -1387,6 +1413,7 @@ void drawRegionalFight() {
  }
  const float bx=rf.bossX(),bz=rf.bossZ(),bh=rf.bossHeight();
  drawLockAndAim(ra,bx,bz); // R3 lock rings, L2 aim line
+ drawChargeStacks(ra); // Batch G: charge-stack rings + connectors under grouped chargers
  const int state=rf.bossState();
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
   for(int i=0;i<32;i++) { const float angle=float(i)*6.2831853f/32; box(x+std::cos(angle)*radius,.08f,z+std::sin(angle)*radius,.075f,.04f,.075f,r,g,b); }
@@ -1781,6 +1808,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated); // M7: the player model (body, spherical head, feet, egg, status, health, markers); arena is the Golden Chicken fight, so the health bar shows; victory reads Happy
  }
  drawLockAndAim(arena,arena.boss.x,arena.boss.z); // R3 lock rings, L2 aim line
+ drawChargeStacks(arena); // Batch G: charge-stack rings + connectors under grouped chargers
  const auto& boss=arena.boss;
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
   const auto mesh=ramen::telegraphRing(x,z,radius);

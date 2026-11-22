@@ -143,7 +143,10 @@ struct RegionalBossEncounter {
     // Chashu Emperor's Overheat vent, PIG-01); the build/soy bonuses
     // below are unchanged. The hit is reported after the damage lands,
     // so a cooling egg still earns the vent bonus on the hit that cools.
-    bossHealth=std::max(0,bossHealth-boss.eggDamageTaken(e.damage,e.fullCharge));
+    // Charge-stack (Batch G): the 1.5x applies at HIT time, BEFORE the
+    // boss window (stack-then-boss order), so stored e.damage is
+    // unchanged; flat bonuses below stay unmultiplied.
+    bossHealth=std::max(0,bossHealth-boss.eggDamageTaken(e.stacked?e.damage*3/2:e.damage,e.fullCharge));
     const auto& ob=arena.build[static_cast<std::size_t>(e.owner)];
     if(e.fullCharge && arena.soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) bossHealth=std::max(0,bossHealth-5);
     if(ob.spicyMiso) { const float odx=arena.players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=arena.players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) bossHealth=std::max(0,bossHealth-5); }
