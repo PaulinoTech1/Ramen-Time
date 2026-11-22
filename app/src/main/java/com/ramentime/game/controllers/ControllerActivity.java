@@ -186,7 +186,28 @@ public final class ControllerActivity extends Activity {
  }
  private TextView text(String value) { TextView t=new TextView(this); t.setText(value); t.setTextColor(0xfffff5df); t.setTextSize(16); t.setLineSpacing(6,1.05f); t.setPadding(0,12,0,12); root.addView(t); return t; }
  private TextView textIn(LinearLayout parent,String value) { LinearLayout prev=root; root=parent; TextView t=text(value); root=prev; return t; }
- private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(20); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); final int base=value.equals("Continue game")?0xff2e6b50:0xff33485f; b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(base)); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setOnFocusChangeListener((v,has)->v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?0xffb5892e:base))); b.setOnClickListener(v->action.run()); root.addView(b); return b; }
+ // F2 device path (C1): every lobby button is focusable in touch mode.
+ // The lobby runs in touch mode on a real device after any touch
+ // interaction (a new window inherits the display's touch-mode state),
+ // and View.requestFocus() is a no-op in touch mode unless the view is
+ // focusable in touch mode. Without this, the initial focus on Continue
+ // AND every lobbyNav step's moveLobbyFocus silently fail on device,
+ // while the host (key-injected input, never in touch mode) works and
+ // the pause menu keeps working because it holds selection in an int,
+ // not in View focus. That is the exact device divergence: five hat
+ // presses, no focus, no tint, no scroll (RT_3 0.1.26, twice), while
+ // the same pad moves the pause selection. The hat arrives as
+ // AXIS_HAT_Y motion, which never exits touch mode (only a navigation
+ // key press does, and the framework consumes that first press to
+ // leave touch mode), so the motion path can never establish focus
+ // without this flag. Set here, in the one button factory, so the
+ // whole D-pad chain (main buttons, settings, character select,
+ // diagnostics) stays reachable in both modes. Tradeoff, stated: a
+ // tap on a lobby button now takes focus first, so a touch user taps
+ // twice to activate (first tap focuses); controller navigation is
+ // the supported path (touch-only play is not supported), so the
+ // controller menu working on device outranks the extra tap.
+ private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(20); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); final int base=value.equals("Continue game")?0xff2e6b50:0xff33485f; b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(base)); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?0xffb5892e:base))); b.setOnClickListener(v->action.run()); root.addView(b); return b; }
  private void buttonIn(LinearLayout parent,String value,Runnable action) { LinearLayout prev=root; root=parent; button(value,action); root=prev; }
  private void slider(int initial,java.util.function.IntConsumer change) { SeekBar s=new SeekBar(this); s.setMax(100); s.setProgress(initial); root.addView(s); s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b,int n,boolean user){ if(user) change.accept(n); } public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){} }); }
  private void refresh() {

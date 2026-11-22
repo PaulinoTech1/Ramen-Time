@@ -221,10 +221,12 @@ public final class Controllers implements InputManager.InputDeviceListener {
      // B-M3 + boss deferral (Phase E): the gate applies to NEW joins
      // only, never to reclaims above. Refresh first (G-047 A-E2): a
      // 13th pad's Confirm can arrive before the InputDeviceListener
-     // refresh, and evaluate() ALLOWEDs a device absent from both
-     // registry lists; synchronizing against the live enumeration
-     // first makes the verdict see the rejection instead of taking a
-     // free assignment slot the later synchronize cannot evict.
+     // refresh, and the gate's seat count must come from the live
+     // enumeration. A stale snapshot can over-count seats (a slot
+     // released from the lobby UI leaves the registry's slot field
+     // set until the next synchronize) and refuse a legitimate join,
+     // or under-count them; synchronizing first makes the verdict
+     // read the current occupancy instead of the last listener pass.
      refresh();
      JoinGate.Verdict verdict=joinGate.evaluate(d.getId(),registry,fightActive);
      if(verdict==JoinGate.Verdict.REJECTED_FULL) notice="Registry full: this controller cannot join until a slot frees";

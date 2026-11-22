@@ -26,6 +26,33 @@ public final class LobbyNavigationChecks {
   check(nav.axis(42,0,-.8f,200)==-1,"stick up steps after release");
   check(nav.axis(77,0,0,250)==0,"another controller's neutral does not move the selection");
   check(nav.key(77,1,true,400)==1,"an unjoined controller's D-pad steps too; focus needs no joined slot");
+  // F2 device path (C1): the RT_3 0.1.26 repro pad sends its D-pad as
+  // hat-axis motion ONLY, with no DPAD key events at all (five hat-down
+  // + five hat-up, each with a neutral release, moved no lobby focus
+  // on device while the same pad moved the pause selection). Hat-only
+  // input through one shared nav instance must step once per press.
+  // The View half of the device path (lobby buttons focusable in touch
+  // mode, ControllerActivity.button) is Android View code and is
+  // verified by the device re-test, not by this file; this file pins
+  // the input contract that half is fed.
+  MenuNavigation device=new MenuNavigation();
+  long t=0;
+  for(int i=0;i<5;i++) {
+   check(device.axis(42,1,0,t)==1,"device hat down "+i+" steps");
+   t+=200;
+   check(device.axis(42,0,0,t)==0,"device hat release "+i+" rearms");
+   t+=200;
+  }
+  for(int i=0;i<5;i++) {
+   check(device.axis(42,-1,0,t)==-1,"device hat up "+i+" steps");
+   t+=200;
+   check(device.axis(42,0,0,t)==0,"device hat release "+i+" rearms");
+   t+=200;
+  }
+  // The lobby shares one nav instance across pads: a second pad steps
+  // on its own throttle at the same timestamp the first pad stepped.
+  check(device.axis(42,1,0,t)==1,"first pad steps again");
+  check(device.axis(77,1,0,t)==1,"second pad steps at the same instant");
   System.out.println("Lobby navigation checks="+checks+" PASS");
  }
 }

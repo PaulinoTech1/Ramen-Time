@@ -47,6 +47,7 @@ public final class VirtualGamepadChecks {
   v12JniInputContract();
   v13JoinOnAnyButton();
   v14AmbiguityRecompute();
+  v15ControllerSeats();
   System.out.println(checks + " virtual gamepad checks passed");
  }
 
@@ -171,8 +172,11 @@ public final class VirtualGamepadChecks {
   fresh.confirm(c);
   check(c.assignments.slot(30) == 0, "release frees the slot");
 
-  // A-E2: a 13th pad's Confirm beats the listener refresh; key() must
-  // refresh first so the gate sees the rejection, not a free slot.
+  // A-E2, seat rule (C1, Boss 2026-11-19): a 13th pad's Confirm beats
+  // the listener refresh; key() refreshes first so the gate reads the
+  // live seat count. With 12 attached but NONE joined, seats are free,
+  // so the 13th JOINS even though the registry still rejects it from
+  // its 12 records: the registry cap is bookkeeping, not seats.
   VirtualGamepad.resetStubs();
   FakeContext ctx2 = VirtualGamepad.freshContext();
   Controllers c2 = started(ctx2, new int[1]);
@@ -181,10 +185,34 @@ public final class VirtualGamepadChecks {
   late.attachSilent();
   check(c2.registry.findByDeviceId(13) == null && c2.registry.rejectionReason(13) == null, "13th unseen before its Confirm");
   late.press(c2, KeyEvent.KEYCODE_BUTTON_A);
-  check(c2.assignments.slot(13) < 0, "A-E2: 13th takes no slot");
-  check(c2.notice.contains("Registry full"), "A-E2: registry-full notice");
-  check(ControllerRegistry.REASON_FULL.equals(c2.registry.rejectionReason(13)), "A-E2: registry sees the rejection");
+  check(c2.assignments.slot(13) == 0, "A-E2: 13th joins slot 0 while seats remain");
+  check(c2.notice.equals("Player 1 joined"), "A-E2: join notice");
+  check(ControllerRegistry.REASON_FULL.equals(c2.registry.rejectionReason(13)), "A-E2: registry still sees the rejection");
+  // The join-branch refresh ran BEFORE the join, so the snapshot still
+  // shows the new player unjoined; joinedCount() is exact at the last
+  // synchronize, so the next listener sync must land first.
+  c2.onInputDeviceAdded(13);
+  check(c2.registry.joinedCount() == 1, "A-E2: one seat held");
   check(c2.connected.containsKey(13), "A-E2: key() records the device before refresh");
+  late.release(c2, KeyEvent.KEYCODE_BUTTON_A);
+
+  // A-E2 true-full variant: 12 joined, the 13th Confirm beats the
+  // listener refresh, and the gate still refuses it as full from the
+  // fresh snapshot (12 seats held), not from the rejection alone.
+  VirtualGamepad.resetStubs();
+  FakeContext ctx3 = VirtualGamepad.freshContext();
+  Controllers c3 = started(ctx3, new int[1]);
+  for (int i = 1; i <= 12; i++) {
+   VirtualGamepad p = VirtualGamepad.dualSense(i, "full" + i);
+   p.attach(c3);
+   p.confirm(c3);
+  }
+  VirtualGamepad lateFull = VirtualGamepad.dualSense(13, "full13");
+  lateFull.attachSilent();
+  lateFull.press(c3, KeyEvent.KEYCODE_BUTTON_A);
+  check(c3.assignments.slot(13) < 0, "A-E2 full: 13th takes no slot");
+  check(c3.notice.contains("Registry full"), "A-E2 full: registry-full notice");
+  check(c3.registry.joinedCount() == 12, "A-E2 full: twelve seats held");
  }
 
  /** V3: disconnect reservation, auto-rejoin, explicit reclaim, release. */
@@ -952,5 +980,37 @@ public final class VirtualGamepadChecks {
   twin6.confirm(c);
   check(c.assignments.slot(6) == 0, "explicit reclaim still works under ambiguity");
   check(c.reclaim < 0, "reclaim disarmed after the Confirm press");
+ }
+
+ /** V15: controller seats (C1, Boss 2026-11-19): seats only for joined
+  * players. A paired but unjoined DualSense holds no seat, so 12
+  * virtual pads join with it paired. The accepted tradeoff: once 12
+  * pads hold seats, the DualSense's own join is the 13th and is
+  * rejected as full. */
+ static void v15ControllerSeats() {
+  VirtualGamepad.resetStubs();
+  FakeContext ctx = VirtualGamepad.freshContext();
+  Controllers c = started(ctx, new int[1]);
+  VirtualGamepad dualsense = VirtualGamepad.dualSense(1, "dualsense");
+  dualsense.attach(c);
+  check(c.assignments.slot(1) < 0, "paired DualSense holds no seat");
+  for (int i = 2; i <= 13; i++) {
+   VirtualGamepad pad = VirtualGamepad.dualSense(i, "seat" + i);
+   pad.attach(c);
+   pad.confirm(c);
+   check(c.assignments.slot(i) == i - 2, "pad " + i + " joins slot " + (i - 2));
+  }
+  check(c.registry.size() == 12 && c.registry.rejected().size() == 1, "13 detected devices, 12 registered");
+  // Same snapshot rule as A-E2: the 12th join's refresh ran before the
+  // join, so sync once more before reading the count.
+  c.onInputDeviceAdded(13);
+  check(c.registry.joinedCount() == 12, "twelve seats held");
+  check(c.assignments.slot(13) == 11, "12th pad holds the last seat despite registry rejection");
+  dualsense.confirm(c);
+  check(c.assignments.slot(1) < 0, "DualSense takes no seat once 12 are held");
+  check(c.notice.contains("Registry full"), "13th join refused as full");
+  c.assignments.release(11);
+  dualsense.confirm(c);
+  check(c.assignments.slot(1) == 11, "release frees a seat for the DualSense");
  }
 }

@@ -48,6 +48,22 @@ public final class ControllerRegistry {
   return null;
  }
 
+ /** Seats actually held: registered records plus rejected records whose
+  * slot was set from Assignments at sync time (C1 seat rule, Boss
+  * 2026-11-19: seats only for joined players). A joined device can sit
+  * on the rejected list when later arrivals push it out of the 12-record
+  * registry (V4b: Assignments are authoritative), so counting registered
+  * records alone under-counts; the rejected list carries the same slot
+  * field, and a fresh snapshot lists every live device in exactly one of
+  * the two lists, so this is the exact occupancy at that snapshot. An
+  * unjoined device has slot -1 in both lists and holds no seat. */
+ public int joinedCount() {
+  int n = 0;
+  for (int i = 0; i < size; i++) if (records[i].slot >= 0) n++;
+  for (DeviceRecord r : rejected) if (r.slot >= 0) n++;
+  return n;
+ }
+
  /** Replace the registered set with the currently detected devices.
   * Matching order per observation: same Android device id with the same
   * identity (state carried over); then a reconnect under a new device id

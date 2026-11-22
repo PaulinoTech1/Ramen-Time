@@ -75,6 +75,31 @@ public final class ControllerRegistryChecks {
   check(r.size() == 12 && r.findByDeviceId(13) != null && r.findByDeviceId(5) == null);
   check(r.rejected().size() == 7 && r.rejectionReason(13) == null);
 
+  // C1 seat rule: joinedCount counts seats held, not records. Unjoined
+  // devices hold no seat however full the registry is; a joined device
+  // counts wherever the registry lists it, registered or rejected.
+  ControllerRegistry seats = new ControllerRegistry();
+  seats.synchronize(range(1, 13));
+  check(seats.joinedCount() == 0);
+  ArrayList<DeviceRecord> half = range(1, 13);
+  for (int i = 0; i < 6; i++) half.get(i).slot = i;
+  seats.synchronize(half);
+  check(seats.joinedCount() == 6);
+  ArrayList<DeviceRecord> full = range(1, 13);
+  for (int i = 0; i < 12; i++) full.get(i).slot = i;
+  seats.synchronize(full);
+  check(seats.joinedCount() == 12);
+  // The 13th record is joined but registry-rejected (V4b shape): its
+  // seat still counts, from the rejected list.
+  ArrayList<DeviceRecord> pushed = range(1, 13);
+  pushed.get(12).slot = 0;
+  seats.synchronize(pushed);
+  check(seats.rejected().size() == 1 && seats.rejected().get(0).deviceId == 13);
+  check(seats.joinedCount() == 1);
+  // A disconnect drops the seat with the record.
+  seats.synchronize(range(1, 12));
+  check(seats.joinedCount() == 0);
+
   // Duplicate Android ids in one observation list: first wins, no duplicate record.
   ControllerRegistry dup = new ControllerRegistry();
   ArrayList<DeviceRecord> dups = new ArrayList<>();
