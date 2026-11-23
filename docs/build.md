@@ -1,6 +1,53 @@
-# Existing Pixel game update path
+# RT_2 device APK - current build/install path (2026-11-23, APK leg)
 
-Use tools/prepare-pixel-update.ps1 with the device serial and existing signing key. See [current integration report](pixel-update-integration.md). This targets com.ramentime.controllers; the ordinary app Gradle APK has a different identity and would create a second app. Older build records below are historical.
+The device game is RT_2: package `com.ramentime.game`, label `RT_2`,
+versionCode 26, versionName `0.1.26`. Build it with the `:app` Gradle
+module from the gated tree:
+
+```powershell
+$env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :controller-diagnostics:assembleDebug --console=plain -PramenDebugKeystore=$env:USERPROFILE\.android\debug.keystore -PramenApplicationId=com.ramentime.game -PramenAppLabel=RT_2 -PramenVersionCode=26 -PramenVersionName=0.1.26
+```
+
+Verify the built APK's identity with `aapt2 dump badging` before any
+install: package `com.ramentime.game`, versionCode 26, versionName
+`0.1.26`, label `RT_2`, launcher
+`com.ramentime.game.controllers.ControllerActivity` (`.GameActivity` is
+NOT the launcher). Defaults in `app/build.gradle.kts` stay 20 / `0.1.20`;
+the device build always passes the overrides above (main keeps defaults,
+overrides are build-time - Nov 17 decision).
+
+## Signing fork - read before installing (Boss-gated)
+
+The installed RT_2 is signed with Boss's key, certificate SHA-256
+`8f69835b...9604`. The work-PC fallback keystore
+(`$env:USERPROFILE\.android\debug.keystore`) signs with a different
+certificate, SHA-256 `baea7edf...1921a9a` (verified from the Batch pacing
+APK's v2 signature block). A train-built APK therefore CANNOT update the
+installed RT_2 in place (`adb install -r` fails on the signature
+mismatch). In-place update needs Boss's hand: move the `8f69835b` key
+PC-to-PC, or build/sign the APK himself. A fresh install (uninstall RT_2
+first) would wipe the campaign save and also needs his word. Until then
+the APK leg's output is a verified build, not an installable update.
+No keystore is created by this path; a plain (no-keystore) run still
+fails on the designed signing gate, by design.
+
+## Install (Boss's hand only)
+
+```powershell
+adb -s <device serial> install -r <apk path>
+adb -s <device serial> shell am start -n com.ramentime.game/com.ramentime.game.controllers.ControllerActivity
+```
+
+Never uninstall RT_2, clear its data, or start a New Game as a shortcut.
+After install, pull the installed APK and confirm its SHA-256 matches
+the candidate before playing (the pattern in
+tools/prepare-pixel-update.ps1). Device work is parked; no install is
+part of verification.
+
+## Historical: Existing Pixel game update path (2026-11-08)
+
+Use tools/prepare-pixel-update.ps1 with the device serial and existing signing key. See [current integration report](pixel-update-integration.md). This targets com.ramentime.controllers (the ORIGINAL app, never to be touched) and builds the controller-diagnostics APK; it is the Nov 8 path, NOT the RT_2 path above. Retargeting that script to RT_2 + `:app:assembleDebug` is follow-up work for when device work resumes. Older build records below are historical.
 
 ## Pixel installation verified - 2026-11-08
 
