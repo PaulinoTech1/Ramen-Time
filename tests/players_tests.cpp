@@ -25,8 +25,8 @@ int main() {
  }
  require(std::string(playerName(12)).empty() && playerLabel(12).empty(),"out-of-range player slot has no name");
  // Renderer colors are pinned here: the native renderer draws each player in
- // their color with slot+1 white markers. If these drift, the 3D figure no
- // longer matches the identity.
+ // their color with their number above their head (player_number.h). If
+ // these drift, the 3D figure no longer matches the identity.
  require(kPlayerIdentities[0].r==.2f && kPlayerIdentities[0].g==.68f && kPlayerIdentities[0].b==.95f,"June is the blue player");
  require(kPlayerIdentities[1].r==1.f && kPlayerIdentities[1].g==.52f && kPlayerIdentities[1].b==.18f,"Theo is the orange player");
  require(kPlayerIdentities[2].r==.7f && kPlayerIdentities[2].g==.4f && kPlayerIdentities[2].b==.9f,"Wren is the purple player");

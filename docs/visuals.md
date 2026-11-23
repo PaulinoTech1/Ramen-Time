@@ -44,8 +44,8 @@ head (not a box) and a small walk bob while the player moves. Parts:
 body (player colour, dimmed when disconnected), head (skin-toned
 sphere), feet, held egg (along the facing direction), poison indicator,
 revive progress, charge progress, dodge ghost, health bar (red under 35
-HP), and i+1 white number markers (which identify each player
-independently of colour). A downed player is a low body plus a white
+HP), and the player's number as a 7-segment glyph in the player colour
+on a dark plate (which identifies each player independently of colour). A downed player is a low body plus a white
 cross.
 
 ## Golden Chicken models (M8)

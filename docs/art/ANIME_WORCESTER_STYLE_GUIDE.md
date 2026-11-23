@@ -260,9 +260,10 @@ identity; the Stage F batch authors the full designs):
 Rules: the symbol appears on the character (chest mark, back
 item, or accessory) and in the lobby/character-select
 presentation, so identity survives even when the figure is
-small. The marker-count row above the head (slot+1 white boxes)
-stays: it is the existing non-color identity channel and the
-guide does not remove working accessibility. Animation
+small. The number glyph above the head (7-segment digit in the
+player colour on a dark plate) stays: it is the existing
+non-color identity channel and the guide does not remove working
+accessibility. Animation
 personality (idle posture, walk energy, victory pose) differs
 per character within the shared pose system; it never changes
 timings or collision.
@@ -819,14 +820,16 @@ sculpted model follows. Stage F builds on this section.
   from the profile or gradient so scaled shapes shade
   correctly.
 - Part-index layout is a contract: the tag mapping in
-  `actor_pose.h`, the health/marker append order, and the
+  `actor_pose.h`, the health/number append order, and the
   depth program all assume it. A new part moves all three in
   the same step.
 - Budgets are recorded per element and per model, measured
   by test, never estimated. The decided budgets are players
-  5000, bosses 4000 (Boss, 2026-11-14); June measures 5112
-  and the trim is owed in Stage F (coordination doc,
-  section 3).
+  5100, bosses 4000 (players re-pinned from the Boss-decided
+  5000 of 2026-11-14 by the dots-to-numbers fix, 2026-11-23:
+  June measures 5052 with the number glyph; the re-pin needs
+  Boss's word). Stage F trimmed June to 4980; the 5112 figure
+  was pre-trim.
 - No speculative vocabulary: a builder enters the shared kit
   only when a shipped prototype needs it.
 

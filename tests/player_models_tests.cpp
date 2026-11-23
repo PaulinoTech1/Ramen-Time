@@ -1,14 +1,15 @@
 // Player models, visual re-haul stream w03: articulated four-player
 // models (torso, head, legs, held egg, arms, apron, face, headwear,
-// back item, health bar, identity markers) with walk, idle, charge and
+// back item, health bar, identity number) with walk, idle, charge and
 // dodge poses and facing-dependent geometry. Part layout, living,
 // all slots (Stage F anime figures): 0 torso, 1 head, 2 left leg,
 // 3 right leg, 4 held egg, 5 left arm, 6 right arm, 7 apron, 8 face,
 // 9 headwear, 10 back item, 11 hair, then the health backdrop and
-// fill only when showHealth is true (boss fights), then the markers
-// (i+1), then poison, revive, charge, dodge ghost when the state
-// says so. The legacy layout (11 core parts, no hair) survives only
-// through buildLegacyPlayerModel, the per-template fallback.
+// fill only when showHealth is true (boss fights), then the number
+// glyph (playerNumberPartCount, player_number.h), then poison, revive,
+// charge, dodge ghost when the state says so. The legacy layout (11
+// core parts, no hair) survives only through buildLegacyPlayerModel,
+// the per-template fallback.
 // Downed: 5 parts (low body, white cross, two outstretched arms).
 #include <cmath>
 #include <cstdlib>
@@ -34,23 +35,39 @@ bool meshesValid(const Model& m) {
 Player alivePlayer(int i=0) {
  Player p; p.present=true; p.connected=true; p.x=0; p.z=3.5f; p.health=100; p.facingX=0; p.facingZ=-1; (void)i; return p;
 }
-int whiteMarkersAtHead(const Model& m) {
+int numberPartsAtHead(const Model& m) {
+ // The number glyph (plate + digit segments) sits in the 1.73..2.00 band
+ // at head height: the lowest digit centre is 1.75. The health bar (1.57,
+ // 1.58; 1.6948/1.7048 for tall variants) and the status bars (2.15, 2.4)
+ // sit outside it, so the band count is exactly the glyph part count.
  int n=0;
  for(const auto& part:m.parts) {
-  if(part.r==1.f && part.g==1.f && part.b==1.f && near(centreY(part.mesh),1.85f,0.01f)) ++n;
+  if(centreY(part.mesh)>=1.73f && centreY(part.mesh)<=2.00f) ++n;
  }
  return n;
 }
+bool hasNumberPlateAtHead(const Model& m) {
+ for(const auto& part:m.parts) {
+  if(centreY(part.mesh)>=1.73f && centreY(part.mesh)<=2.00f && part.r==.12f && part.g==.12f && part.b==.12f) return true;
+ }
+ return false;
+}
+bool hasDigitInPlayerColorAtHead(const Model& m,float r,float g,float b) {
+ for(const auto& part:m.parts) {
+  if(centreY(part.mesh)>=1.73f && centreY(part.mesh)<=2.00f && part.r==r && part.g==g && part.b==b) return true;
+ }
+ return false;
+}
 } // namespace
 int main() {
- // --- Per-player part counts: 14 base (12 anime core + health bar) plus i+1 markers ---
+ // --- Per-player part counts: 14 base (12 anime core + health bar) plus the number glyph ---
  {
-  require(buildPlayerModel(0,alivePlayer(),0,true).parts.size()==15,"June has 15 parts (14 base + 1 marker)");
-  require(buildPlayerModel(1,alivePlayer(),0,true).parts.size()==16,"Theo has 16 parts (14 base + 2 markers)");
-  require(buildPlayerModel(2,alivePlayer(),0,true).parts.size()==17,"Wren has 17 parts (14 base + 3 markers)");
-  require(buildPlayerModel(3,alivePlayer(),0,true).parts.size()==18,"Sol has 18 parts (14 base + 4 markers)");
+  require(buildPlayerModel(0,alivePlayer(),0,true).parts.size()==17,"June has 17 parts (14 base + 3 number parts for \"1\")");
+  require(buildPlayerModel(1,alivePlayer(),0,true).parts.size()==20,"Theo has 20 parts (14 base + 6 number parts for \"2\")");
+  require(buildPlayerModel(2,alivePlayer(),0,true).parts.size()==20,"Wren has 20 parts (14 base + 6 number parts for \"3\")");
+  require(buildPlayerModel(3,alivePlayer(),0,true).parts.size()==19,"Sol has 19 parts (14 base + 5 number parts for \"4\")");
  }
- // --- Identity: body colour, apron secondary, headwear, back item, markers ---
+ // --- Identity: body colour, apron secondary, headwear, back item, number ---
  {
   static constexpr float apron[4][3]={{.92f,.94f,.98f},{1.f,.85f,.6f},{.85f,.75f,1.f},{.8f,1.f,.85f}};
   for(int i=0;i<4;i++) {
@@ -62,7 +79,9 @@ int main() {
    require(near(m.parts[7].r,apron[i][0]) && near(m.parts[7].g,apron[i][1]) && near(m.parts[7].b,apron[i][2]),"the apron carries the player's secondary colour");
    require(!(near(m.parts[7].r,r) && near(m.parts[7].g,g) && near(m.parts[7].b,b)),"the apron colour differs from the body colour");
    require(near(m.parts[9].r,r) && near(m.parts[9].g,g) && near(m.parts[9].b,b),"the headwear carries the player's colour");
-   require(whiteMarkersAtHead(m)==i+1,"the white marker count above the head identifies the player");
+   require(numberPartsAtHead(m)==playerNumberPartCount(i+1),"the number glyph above the head has the digit's part count");
+   require(hasNumberPlateAtHead(m),"the number glyph carries its dark plate for contrast");
+   require(hasDigitInPlayerColorAtHead(m,r,g,b),"the number digits carry the player's colour");
   }
   // Headwear silhouettes differ per player: June sculpted band, Theo cap, Wren feather clip, Sol bandana.
   require(buildPlayerModel(0,alivePlayer(),0,true).parts[9].mesh.vertices.size()==300,"June's headband is a sculpted band plus knot and tails");
@@ -159,10 +178,10 @@ int main() {
  {
   for(int i=0;i<4;i++) {
    const auto m=buildPlayerModel(i,alivePlayer(),0,false);
-   const std::size_t firstMarker=usesAnimeFigure(i)?12:11;
-   require(m.parts.size()==(usesAnimeFigure(i)?13:12)+i,"without a fight the model is two parts lighter (no health bar)");
-   require(m.parts[firstMarker].r==1.f && m.parts[firstMarker].g==1.f && m.parts[firstMarker].b==1.f,"without a fight the first marker sits right after the core parts");
-   require(whiteMarkersAtHead(m)==i+1,"the markers still identify the player without the health bar");
+   const std::size_t firstNumber=usesAnimeFigure(i)?12:11;
+   require(m.parts.size()==static_cast<std::size_t>((usesAnimeFigure(i)?12:11)+playerNumberPartCount(i+1)),"without a fight the model is two parts lighter (no health bar)");
+   require(m.parts[firstNumber].r==.12f && m.parts[firstNumber].g==.12f && m.parts[firstNumber].b==.12f,"without a fight the number plate sits right after the core parts");
+   require(numberPartsAtHead(m)==playerNumberPartCount(i+1),"the number glyph still identifies the player without the health bar");
   }
   const auto m=buildPlayerModel(0,alivePlayer(),0,false);
   bool hasHealth=false;
@@ -175,7 +194,7 @@ int main() {
  {
   auto p=alivePlayer(); p.poisonDoses=2; p.charging=true; p.chargeTime=.5f; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   const auto m=buildPlayerModel(0,p,0,true);
-  require(m.parts.size()==15+3,"poison, charge, and dodge-ghost parts appear when the state says so");
+  require(m.parts.size()==17+3,"poison, charge, and dodge-ghost parts appear when the state says so");
   auto q=alivePlayer(); q.connected=false;
   const auto dm=buildPlayerModel(0,q,0,true);
   require(near(dm.parts[0].r,.2f*.35f,0.01f),"a disconnected player is dimmed");
@@ -190,14 +209,16 @@ int main() {
   require(near(centreY(m.parts[3].mesh),.22f) && near(centreY(m.parts[4].mesh),.22f),"the downed arms lie flat at the sides");
  }
  // --- Every part is a valid flat mesh; vertex budget fits the scratch buffer ---
- // All four base counts are anime figures in Stage F (June 4836
- // after the Stage F trim; Theo/Wren/Sol measured). The legacy
- // counts survive only through buildLegacyPlayerModel, pinned in
- // the anime-templates suite. The worst-case scene spans scratch
- // chunks (see render_cost_tests for the chunking justification);
- // the binding bound in production is the 65536-vertex cached slot.
+ // All four base counts are anime figures in Stage F (June 4908
+ // after the Stage F trim plus the player-numbers glyph: the old
+ // 1-marker June was 4836; the "1" glyph is 3 parts, +72 vertices).
+ // The legacy counts survive only through buildLegacyPlayerModel,
+ // pinned in the anime-templates suite. The worst-case scene spans
+ // scratch chunks (see render_cost_tests for the chunking
+ // justification); the binding bound in production is the
+ // 65536-vertex cached slot.
  {
-  static constexpr std::size_t baseVerts[4]={4836,4104,4326,4428};
+  static constexpr std::size_t baseVerts[4]={4908,4248,4434,4464};
   for(int i=0;i<4;i++) {
    const auto m=buildPlayerModel(i,alivePlayer(),0,true);
    require(meshesValid(m),"every player model part is a valid mesh");
@@ -206,20 +227,22 @@ int main() {
   }
   // Worst case: the vertex-heaviest legacy-fallback player (Wren
   // or Sol, via the legacy builder directly) with poison 3, revive,
-  // charge and dodge is 1620 vertices; June in the same state is
-  // 4980 after the Stage F trim. One anime + three legacy-fallback
-  // models plus one boss box and rain fit two 8190-vertex scratch
-  // chunks; the all-anime scene is pinned in render_cost_tests.
+  // charge and dodge is 1728 vertices (slot 2: the "3" glyph is 6
+  // parts where the old 3 markers were 3); June in the same state is
+  // 5052 after the player-numbers glyph (was 4980 with 1 marker).
+  // One anime + three legacy-fallback models plus one boss box and
+  // rain fit two 8190-vertex scratch chunks; the all-anime scene is
+  // pinned in render_cost_tests.
   Player p; p.connected=true; p.health=100; p.charging=true; p.chargeTime=1.f;
   p.poisonDoses=3; p.reviveTicks=45; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   p.x=0; p.z=0; p.facingX=1; p.facingZ=0;
   std::size_t worstLegacy=0;
   for(int i=1;i<4;i++) worstLegacy=std::max(worstLegacy,modelVerts(buildLegacyPlayerModel(i,p,10,true)));
-  require(worstLegacy==1620,"a max-part legacy player model is 1620 vertices");
+  require(worstLegacy==1728,"a max-part legacy player model is 1728 vertices");
   const std::size_t worstAnime=modelVerts(buildPlayerModel(0,p,10,true));
-  require(worstAnime==4980,"a max-part anime-figure player model is 4980 vertices");
+  require(worstAnime==5052,"a max-part anime-figure player model is 5052 vertices");
   const std::size_t worstDynamic=worstAnime+3*worstLegacy+36+192;
-  require(worstDynamic==10068 && worstDynamic<=2*8190,"the worst dynamic scene is 10068 vertices, inside two scratch chunks");
+  require(worstDynamic==10464 && worstDynamic<=2*8190,"the worst dynamic scene is 10464 vertices, inside two scratch chunks");
  }
  std::cout<<"player_models tests: "<<checks<<" checks passed\n";
 }

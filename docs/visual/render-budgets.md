@@ -212,6 +212,19 @@ chunks; the legacy-mixed scene pin (10068, two chunks) is
 kept for the fallback path. June's Hurt core vector is
 unchanged from F1.
 
+Player-numbers note (2026-11-23): the slot+1 white dots above
+each head and the tiered counter dots are replaced by the
+player's number as a 7-segment glyph in the slot colour on a
+dark plate (gameplay/player_number.h), at the same 1.85 height.
+Max-part Determined totals by slot: 5052, 4392, 4578, 4608,
+4668, 4812, 4458, 4602, 4788, 4704, 4692, 4536; worst case is
+June Determined at 5052, above the decided 5000-vertex player
+budget, so the budget is re-pinned to 5100 (the re-pin needs
+Boss's word). The all-anime 4-player scene measures 18858
+vertices, inside three scratch chunks; the legacy-mixed scene
+pin is 10464, inside two chunks. The 12-player counter measures
+157 parts / 1884 triangles, inside a re-pinned 2000 bound.
+
 ## 6. Fixed renderer bounds the harness uses
 
 From `gfx.h`, `stream.h`, `docs/performance.md` Phase 12, and

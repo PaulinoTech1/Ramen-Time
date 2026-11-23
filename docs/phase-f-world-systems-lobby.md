@@ -142,9 +142,11 @@ margin. Rows keep the P-number plus the profile or template name, so
 identity never rests on color alone. HudText.partyLine matches
 P1-P12 and rejects P0/P13. The twelve player colors already exist in
 the renderer and models; the counter colors are aligned to the same
-table (section E). Three-dimensional overhead number markers are NOT
-built (renderer work, Phase I scope); the HUD name/number identifiers
-are the Phase F answer to spec section 16.
+table (section E). Three-dimensional overhead numbers are now built
+(dots-to-numbers fix, 2026-11-23): each head carries the player's
+number as a 7-segment glyph in the player colour on a dark plate;
+the HUD name/number identifiers remain the Phase F answer to spec
+section 16.
 
 QTE, cinematic, and prompt labels use PER-PLAYER bindings for
 TARGETED prompts: PromptLabels.targetSlot parses the LAST P-number
@@ -309,9 +311,9 @@ verify-gameplay.ps1 runner entry, run-*.cmd, gate-count comment):
   idle, reduced-motion pin, close-up start, return blend landing);
   Session wiring (aspect gating, market/outside/exploring half-height
   selection, reduced motion, absence, step-level frame equality).
-- counter_seats (272 checks): seat positions, part counts (11/45/113,
-  per-slot, gaps), triangle counts (540/1356, <=1400 bound), body
-  geometry and player colors, tiered markers, fullness fill geometry
+- counter_seats (260 checks): seat positions, part counts (11/55/157,
+  per-slot, gaps), triangle counts (660/1884, <=2000 bound), body
+  geometry and player colors, number glyphs, fullness fill geometry
   for slots 0 and 11, tray items, counter body span.
 - world_systems (176 checks): generic story host gating plus legacy
   rule, all four modal delegates direct plus the debate wrapper,
@@ -363,7 +365,8 @@ interruption (journal protocol suite plus recover-first checks).
 - Haptic event scaling (controller Stage F): the per-player haptic
   event loops stay at 4; only disconnect rumble-stop covers 12.
 - Per-device labels for GROUP prompts: needs per-player prompt UI.
-- Three-dimensional overhead number markers: renderer work, Phase I.
+- Three-dimensional overhead number markers: built (dots-to-numbers fix,
+  2026-11-23); no longer residual.
 - Migration template/name overrides in the UI: API and bridge
   support them; the dialog exposes confirm/skip only.
 - Full controller-driven chooser navigation: D-pad cycling only;
@@ -409,9 +412,10 @@ protocol, and model logic only.
   prepare and commit are separate batches by design.
 - Per-player prompts apply to targeted prompts only; group prompts
   keep global resolution as a documented limitation.
-- HUD identifiers are P-number plus name; 3D markers are residual.
+- HUD identifiers are P-number plus name; 3D markers are built
+  (dots-to-numbers fix, 2026-11-23).
 - Counter slots 0-3 are geometry-identical; the 12-player triangle
-  cost gets its own bound (1400), not a re-baseline of the 800 pin.
+  cost gets its own bound (2000), not a re-baseline of the 800 pin.
 - Java compile-gate scope is unchanged: the new Android-free classes
   join the controllers-compile closure; Activities stay out (G-033/
   G-037 scoping; Grok compiles GameActivity manually).

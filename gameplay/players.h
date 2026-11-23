@@ -3,10 +3,10 @@
 #include <string>
 namespace ramen {
 // The twelve players are fixed, defined people, not a character creator and not
-// blank slots. Nobody customizes them: each seat has a name, a color, a marker
-// count, and one line of identity. The colors MUST match the renderer's
+// blank slots. Nobody customizes them: each seat has a name, a color, a number,
+// and one line of identity. The colors MUST match the renderer's
 // per-slot colors exactly (native.cpp draws each player in their color with
-// slot+1 white markers above their head); the names only label them. The
+// their number above their head, player_number.h); the names only label them. The
 // twelve MUST match kCharacterTemplates exactly (name, color, blurb);
 // a test pins the agreement so the two tables cannot drift.
 struct PlayerIdentity { const char* name; float r,g,b; const char* blurb; };

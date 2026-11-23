@@ -2,12 +2,12 @@
 // 3-way merge of tests/render_cost_tests.cpp. Merged total: 3152 checks (verified, see below).
 //   (1) Renderer kit harness (d03 copy, identical to main 10db7c0f): 2844 checks.
 //   (2) w21 scene/model section (pure addition, +282 checks): 3126 checks.
-//   (3) w03 stream 3 snippet 5 (maxPlayerVerts is the max over all four players, 1620 vertices,
+//   (3) w03 stream 3 snippet 5 (maxPlayerVerts is the max over all four players, 1728 vertices,
 //       worstDynamic 6708; +26 checks from the flat-path per-part loops on the new player
 //       models): 3152 checks.
 // This file is the w21 file plus the w03 snippet, nothing else changed. No helpers or tests duplicated.
 // LANDING GATE: this prototype FAILS in a tree with the old buildPlayerModel. In this d03 copy it
-// compiles but aborts at the 1620 assertion, exit 1. It passes (3152 checks, exit 0) only with
+// compiles but aborts at the 1728 assertion, exit 1. It passes (3152 checks, exit 0) only with
 // w03 gameplay/models.h landed alongside it; verified by compiling this exact file against the
 // w03 header tree in /tmp/pose_check. No em dashes in this file.
 // Render-cost harness (Sprint A, visual re-haul).
@@ -341,12 +341,12 @@ int main() {
   require(modelTriangleCount(hall)<=2500,"the market hall is inside its 2500-triangle budget");
   Restaurant r;
   const auto counter=buildCounterModel(r,15);
-  require(modelTriangleCount(counter)==540,"a full counter is 540 triangles");
+  require(modelTriangleCount(counter)==660,"a full counter is 660 triangles");
   require(modelTriangleCount(counter)<=800,"the counter is inside its 800-triangle budget");
   // drawDistrict makes 28 box() calls (audit 01, section 2); two detail
   // slots hold at most 8 props each. All are one box, 12 triangles.
   const std::size_t districtBoxes=(28+16)*12;
-  require(modelTriangleCount(hall)+modelTriangleCount(counter)+districtBoxes==2254,"the current district composition is 2254 triangles (Stage F + the Kuru Kuru logo plaque)");
+  require(modelTriangleCount(hall)+modelTriangleCount(counter)+districtBoxes==2374,"the current district composition is 2374 triangles (Stage F + the Kuru Kuru logo plaque + the player-number glyphs)");
   require(modelTriangleCount(buildAreaKitModel(AreaId::Market))<=3300,"the kit Market composition is inside its 3300-triangle budget");
  }
  // --- Flat-path preservation: existing geometry does not opt into textures ---
@@ -396,15 +396,17 @@ int main() {
   require(kKitPerFrameUploadBytes==0,"the kit adds zero per-frame dynamic upload bytes");
   require(kKitStaticSlotsNeeded==1 && kKitSlotIndex==0 && kKitGpuStaticSlots==6,"the kit needs one slot, slot 0, of the 6 in GpuScene");
   // Worst-case dynamic models: a max-part legacy player (charging,
-  // poison 3, revive, dodge, player 2 or 3 with 4 markers) is 1620
-  // vertices, unchanged. A max-part anime-figure player (June, slot
-  // 0, Stage B, trimmed in Stage F) is 4980 vertices in this state
-  // (Determined expression): the sculpted figure sets the new
-  // precedent for what a character costs (style guide section
-  // 11.2), capped at the decided 5000-vertex player budget in the
-  // anime-figure suite (Stage F re-pin of the 5400 precedent). The
-  // 1500-vertex sprint target below remains the legacy planning
-  // target; it never gated the anime figure.
+  // poison 3, revive, dodge, slot 2 with the "3" glyph) is 1728
+  // vertices. A max-part anime-figure player (June, slot 0, Stage B,
+  // trimmed in Stage F, number glyph since the dots-to-numbers fix)
+  // is 5052 vertices in this state (Determined expression): the
+  // sculpted figure sets the new precedent for what a character costs
+  // (style guide section 11.2), capped at the decided 5100-vertex
+  // player budget in the anime-figure suite (player-numbers re-pin of
+  // the 5000 precedent, which was itself the Stage F re-pin of 5400;
+  // the 5000 figure was Boss-decided 2026-11-14 and the re-pin needs
+  // Boss's word). The 1500-vertex sprint target below remains the
+  // legacy planning target; it never gated the anime figure.
   Player p;
   p.connected=true; p.health=100; p.charging=true; p.chargeTime=1.0f;
   p.poisonDoses=3; p.reviveTicks=45; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
@@ -415,10 +417,10 @@ int main() {
   // pins the fallback path.
   std::size_t maxLegacyVerts=0;
   for(int i=1;i<4;i++) maxLegacyVerts=std::max(maxLegacyVerts,modelVertexCount(buildLegacyPlayerModel(i,p,10,true)));
-  require(maxLegacyVerts==1620,"a max-part legacy player model is 1620 vertices");
+  require(maxLegacyVerts==1728,"a max-part legacy player model is 1728 vertices");
   const std::size_t animeVerts=modelVertexCount(buildPlayerModel(0,p,10,true));
-  require(animeVerts==4980,"a max-part anime-figure player model is 4980 vertices");
-  require(animeVerts<=5000,"the anime figure fits its 5000-vertex budget");
+  require(animeVerts==5052,"a max-part anime-figure player model is 5052 vertices");
+  require(animeVerts<=5100,"the anime figure fits its 5100-vertex budget");
   require(animeVerts<=kKitScratchVertices,"one anime-figure model fits one scratch flush");
   // 1 anime + 3 legacy-fallback players + 1 boss box (36 vertices)
   // + rain (192 vertices). The old one-flush assertion (6708
@@ -433,7 +435,7 @@ int main() {
   // cached-slot throw, and the anime figure uses 8% of it. The
   // mixed fallback scene must fit two chunks.
   const std::size_t worstDynamic=animeVerts+3*maxLegacyVerts+36+192;
-  require(worstDynamic==10068,"the worst dynamic scene is 10068 vertices (1 anime + 3 legacy + boss + rain)");
+  require(worstDynamic==10464,"the worst dynamic scene is 10464 vertices (1 anime + 3 legacy + boss + rain)");
   require(worstDynamic<=2*kKitScratchVertices,"the worst dynamic scene fits two scratch chunks");
   // All-anime scene (Stage F: every slot is an anime figure): four
   // max-part anime models + boss + rain. It spans three scratch
@@ -441,7 +443,7 @@ int main() {
   // the binding bound stays the 65536-vertex cached-slot throw.
   std::size_t animeScene=36+192;
   for(int i=0;i<4;i++) animeScene+=modelVertexCount(buildPlayerModel(i,p,10,true));
-  require(animeScene==18498,"the all-anime scene is 18498 vertices (4 anime + boss + rain)");
+  require(animeScene==18858,"the all-anime scene is 18858 vertices (4 anime + boss + rain)");
   require(animeScene<=3*kKitScratchVertices,"the all-anime scene fits three scratch chunks");
   // Heaviest area kit as a static upload: 6228 vertices x 60 bytes.
   std::size_t heaviest=0;

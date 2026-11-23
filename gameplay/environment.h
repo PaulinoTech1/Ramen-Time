@@ -12,6 +12,7 @@
 #include "market_space.h"
 #include <array>
 #include "mesh.h"
+#include "player_number.h"
 #include "restaurant.h"
 #include "scenes/market_showcase.h"
 namespace ramen {
@@ -76,14 +77,17 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
 // The ramen counter (drawCounter without drawMarketHall/drawCustomer,
 // which the caller draws separately). The diners sit at the counter with
 // fullness bars and food trays. Twelve seats (expansion Phase F, D9):
-// slots 0-3 keep their exact authored seats, colors, markers, and
-// fullness geometry, so a 4-player counter is unchanged part for part;
+// slots 0-3 keep their exact authored seats, colors, and fullness
+// geometry, so a 4-player counter is unchanged part for part except the
+// player number glyph (which replaces the dot markers, see below);
 // slots 4-11 extend the row symmetrically at the same 1.2 spacing and
 // the counter body/top extend to cover them. Colors are the 12 player
 // colors (identical to playerColor in models.h, pinned by test).
-// Markers stay a fixed small count per diner: (slot % 4) + 1 dots, in
-// tiers of four (slots 0-3 tier 0, 4-7 tier 1, 8-11 tier 2), so the
-// part count grows linearly instead of triangularly with the slot.
+// Numbers identify the diners: the 7-segment number glyph
+// (player_number.h) sits at 1.85 for every seat, in the diner's color on
+// a dark plate. The old (slot % 4) + 1 dots in tiers of four are gone:
+// the number itself identifies the player, so no tier is needed, and the
+// part count follows playerNumberPartCount instead of the dot count.
 inline constexpr std::array<float,12> kCounterSeatX{{-1.8f,-0.6f,0.6f,1.8f,-3.0f,3.0f,-4.2f,4.2f,-5.4f,5.4f,-6.6f,6.6f}};
 inline Model buildCounterModel(const Restaurant& r,unsigned presence) {
  Model m;
@@ -107,8 +111,7 @@ inline Model buildCounterModel(const Restaurant& r,unsigned presence) {
   add(x,1.3f,z,.23f,.22f,.23f,.85f,.72f,.56f); // head
   add(x-.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f); // left foot
   add(x+.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f); // right foot
-  const int dots=i%4; const float tierY=1.85f+.16f*static_cast<float>(i/4);
-  for(int n=0;n<=dots;n++) add(x+(static_cast<float>(n)-static_cast<float>(dots)/2)*.15f,tierY,z,.045f,.07f,.045f,1,1,1); // markers
+  appendPlayerNumber(m,x,1.85f,z,i+1,c[0],c[1],c[2]); // number, not dots: the digit identifies the diner
   add(x,2.1f,z,.4f,.03f,.05f,.15f,.12f,.1f); // fullness backdrop
   add(x-.4f+.4f*static_cast<float>(d.fullness)/100.f,2.11f,z+.01f,.4f*static_cast<float>(d.fullness)/100.f,.035f,.055f,.95f,.6f,.15f); // fullness fill
   int slot=0;

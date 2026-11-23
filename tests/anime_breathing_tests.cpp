@@ -121,8 +121,8 @@ int main() {
   const Player p=alivePlayer();
   const auto still=buildPlayerModel(0,p,0,true,false,0);
   const auto peak=buildPlayerModel(0,p,0,true,false,8);
-  // Legs (2,3), egg (4), health (12,13), marker (14) never move.
-  for(std::size_t part:{2u,3u,4u,12u,13u,14u})
+  // Legs (2,3), egg (4), health (12,13), number glyph (14,15,16) never move.
+  for(std::size_t part:{2u,3u,4u,12u,13u,14u,15u,16u})
    require(meshIdentical(still.parts[part].mesh,peak.parts[part].mesh),"grounded and HUD parts never move with the breath");
   // Upper parts (0,1,5,6,7,8,9,10,11) shift up by exactly the lift, x/z/normals untouched.
   for(std::size_t part:{0u,1u,5u,6u,7u,8u,9u,10u,11u}) {
@@ -148,10 +148,10 @@ int main() {
    prevY=y;
   }
   require(near(centreY(buildPlayerModel(0,p,0,true,false,15).parts[0].mesh)-centreY(still.parts[0].mesh),breathLift(15),0.00001f),"step 15 sits one lift-step above neutral");
-  // No-health-bar layout breathes the same way (13 parts).
+  // No-health-bar layout breathes the same way (15 parts: 12 core + the 3-part "1" glyph).
   const auto noHud0=buildPlayerModel(0,p,0,false,false,0);
   const auto noHud8=buildPlayerModel(0,p,0,false,false,8);
-  require(noHud0.parts.size()==13 && noHud8.parts.size()==13,"the no-HUD layout keeps 13 parts");
+  require(noHud0.parts.size()==15 && noHud8.parts.size()==15,"the no-HUD layout keeps 15 parts");
   require(meshIdentical(noHud0.parts[2].mesh,noHud8.parts[2].mesh),"legs stay grounded without the HUD too");
   require(centreY(noHud8.parts[0].mesh)>centreY(noHud0.parts[0].mesh),"the torso breathes without the HUD too");
  }

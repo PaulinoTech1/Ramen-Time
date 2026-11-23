@@ -27,14 +27,15 @@ int main() {
   require(near(r2,.7f) && near(b2,.9f),"player 2 (Wren) is purple");
   require(near(g3,.82f) && near(b3,.5f),"player 3 (Sol) is green");
  }
- // --- An alive player model: body, spherical head, feet, egg, health, markers ---
+ // --- An alive player model: body, spherical head, feet, egg, health, number ---
  {
   const auto m=buildPlayerModel(0,alivePlayer(),0,true);
   // Anime figure (Stage B, all slots Stage F): torso, head, 2 legs,
   // egg, 2 arms, apron, face, headwear, back item, hair, health
-  // backdrop, health fill, markers = 15 + i parts. The legacy
-  // layout lives only in buildLegacyPlayerModel (see below).
-  require(m.parts.size()==15,"player 0's model has 15 parts (12 anime core + health bar + marker)");
+  // backdrop, health fill, number glyph = 14 + playerNumberPartCount
+  // parts. The legacy layout lives only in buildLegacyPlayerModel
+  // (see below).
+  require(m.parts.size()==17,"player 0's model has 17 parts (12 anime core + health bar + 3 number parts for \"1\")");
   require(m.parts[0].r==.2f && near(m.parts[0].g,.68f),"the body carries the player's colour");
   require(m.parts[1].mesh.vertices.size()!=6*8*6,"June's head is a shaped lathe, not the old sphere");
   require(m.parts[11].mesh.vertices.size()>0,"June's model has a hair part");
@@ -42,12 +43,12 @@ int main() {
   require(m.parts[4].r>.9f,"the held egg stays the fifth part so facing can place it");
   const auto b=modelBounds(m);
   require(near(b.minX,-.38f,0.05f) && near(b.maxX,.38f,0.05f),"the player model is centred on the player (the health bar sets the x extent)");
-  // Player 3 has 4 markers (i+1), so 18 parts.
-  require(buildPlayerModel(3,alivePlayer(),0,true).parts.size()==18,"player 3's model has 4 number markers");
-  // Legacy identity: the fallback builder keeps the old 14-part
-  // layout plus one marker per extra index.
-  require(buildLegacyPlayerModel(1,alivePlayer(),0,true).parts.size()==15,"the legacy player 1 model has 15 parts (14 + 1 extra marker)");
-  require(buildLegacyPlayerModel(2,alivePlayer(),0,true).parts.size()==16,"the legacy player 2 model has 16 parts (14 + 2 extra markers)");
+  // Player 3's number is "4" (5 parts: plate + 4 segments), so 19 parts.
+  require(buildPlayerModel(3,alivePlayer(),0,true).parts.size()==19,"player 3's model has a 5-part number glyph");
+  // Legacy identity: the fallback builder keeps the old 13-part
+  // layout plus the number glyph.
+  require(buildLegacyPlayerModel(1,alivePlayer(),0,true).parts.size()==19,"the legacy player 1 model has 19 parts (13 + 6 number parts for \"2\")");
+  require(buildLegacyPlayerModel(2,alivePlayer(),0,true).parts.size()==19,"the legacy player 2 model has 19 parts (13 + 6 number parts for \"3\")");
   require(buildLegacyPlayerModel(2,alivePlayer(),0,true).parts[9].mesh.vertices.size()==6*8*6,"the legacy Wren hair is a sphere");
 
  }
@@ -62,7 +63,7 @@ int main() {
  {
   auto p=alivePlayer(); p.poisonDoses=2; p.charging=true; p.chargeTime=.5f; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   const auto m=buildPlayerModel(0,p,0,true);
-  require(m.parts.size()==15+3,"poison, charge, and dodge-ghost parts appear when the state says so");
+  require(m.parts.size()==17+3,"poison, charge, and dodge-ghost parts appear when the state says so");
   auto q=alivePlayer(); q.connected=false;
   const auto dm=buildPlayerModel(0,q,0,true);
   require(near(dm.parts[0].r,.2f*.35f,0.01f),"a disconnected player is dimmed");

@@ -47,18 +47,18 @@ int main() {
   // counter body + top + menu board + 5 menu items + ticket machine x3 = 11.
   require(empty.parts.size()==11,"an empty counter has 11 parts");
   const auto full=buildCounterModel(r,15);
-  // 11 + diners (7+i parts each: body, head, 2 feet, i+1 markers,
-  // fullness backdrop + fill) = 11 + 7+8+9+10 = 45.
-  require(full.parts.size()==45,"a full counter has 45 parts");
-  // The fullness fill narrows with fullness (diner 0's fill is part 11+6).
+  // 11 + diners (6+numberParts each: body, head, 2 feet, number glyph,
+  // fullness backdrop + fill) = 11 + 9+12+12+11 = 55.
+  require(full.parts.size()==55,"a full counter has 55 parts");
+  // The fullness fill narrows with fullness (diner 0's fill is part 11+8).
   auto hungry=r; hungry.diners[0].fullness=50;
   const auto h=buildCounterModel(hungry,1);
-  const auto hb=meshBounds(h.parts[11+6].mesh);
+  const auto hb=meshBounds(h.parts[11+8].mesh);
   require(near(hb.maxX-hb.minX,.4f,0.05f),"a half-full diner's fullness fill is half width");
   // A tray item appears on the counter when the diner has one.
   auto fed=r; fed.diners[0].tray[0]=1;
   const auto f=buildCounterModel(fed,1);
-  require(f.parts.size()==11+7+1,"a tray item adds a part");
+  require(f.parts.size()==11+9+1,"a tray item adds a part");
  }
  std::cout<<"environment tests: "<<checks<<" checks passed\n";
 }

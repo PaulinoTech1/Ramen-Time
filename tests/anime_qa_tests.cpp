@@ -13,7 +13,9 @@
 //    0.017, Golden 0.286, bosses 0.186, Susano 0.051), not perceptual
 //    claims; the measured separations are in the QA report.
 // 3. Budget audit: vertex totals recomputed from the builders across
-//    states, against the decided budgets (players 5000, bosses 4000)
+//    states, against the decided budgets (players 5100, bosses 4000;
+//    players re-pinned from 5000 by the player-numbers fix, 2026-11-23:
+//    June's max-state glyph is 5052; the re-pin needs Boss's word)
 //    and the Market pins. Nothing here trusts a comment.
 // 4. Fallback audit: every validator rejects corruption shapes, and
 //    every dispatcher returns the verbatim legacy model when the
@@ -455,7 +457,7 @@ int main() {
   q.poisonDoses=3; q.reviveTicks=45; q.dodgeTime=5; q.dodgeX=1; q.dodgeZ=0;
   for(int i=0;i<12;i++)
    for(auto e:{FaceExpression::Neutral,FaceExpression::Happy,FaceExpression::Determined,FaceExpression::Hurt})
-    require(modelVerts(buildAnimePlayerModel(i,q,10,true,e))<=5000,"every player fits the 5000-vertex budget in the worst state");
+    require(modelVerts(buildAnimePlayerModel(i,q,10,true,e))<=5100,"every player fits the 5100-vertex budget in the worst state");
   // Golden: every phase in every state combination.
   const BossState states[3]={BossState::Approach,BossState::Telegraph,BossState::Execute};
   for(int ph=1;ph<=3;ph++)

@@ -40,14 +40,14 @@ inline float actorBob(const Player &p, int ticks) {
 // living layout (0 torso, 1 head, 2 left leg, 3 right leg, 4 held egg,
 // 5 left arm, 6 right arm, 7 apron, 8 face, 9 headwear, 10 back item,
 // then the health backdrop and fill only when showHealth is true, then
-// the markers and status parts; downed models are all tag 0). The
+// the number and status parts; downed models are all tag 0). The
 // anime-figure layout (Stage B, June only) adds part 11 (hair) after
 // the back item; animeLayout selects that layout, and the health and
 // later parts shift by one but keep tag 0, so the shift is harmless.
 // Tag 1 bobs and rotates with facing (torso, head, apron, face, headwear,
 // back item, hair); tag 2 is the held egg (facing offset); tags 3/4 swing
 // the legs with/against actor.z; tags 5/6 swing the arms against/with
-// actor.z and bob. Health, markers and status parts are tag 0: they
+// actor.z and bob. Health, number and status parts are tag 0: they
 // stay readable and never rotate, so the health bar's presence never
 // shifts a tagged part's index.
 inline int actorPartTag(size_t part, bool living, bool animeLayout = false) {

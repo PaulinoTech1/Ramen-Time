@@ -71,9 +71,13 @@ The game is meant to be played on a PS5 controller. Boss does not want new HUD f
 
 ### 4. Less on screen
 - **Compact guide by default:** while exploring, the text panel shows only the nearest one or two action prompts (for example "Press X to enter Miss Ramen"). The objective line leaves the panel because the arrow carries it. The full guide stays in the pause menu's Quest Journal and on the map. The panel width drops from 420dp to fit a single compact strip at the top-left.
-- **Player markers:** today the stack of white marker cubes over each head grows with slot number, up to 12 cubes for player 12. It becomes one small marker in the player's identity colour.
+- **Player markers:** each head carries the player's number as a
+  7-segment glyph in the player's identity colour on a dark plate
+  (dots-to-numbers fix, Boss 2026-11-23; the earlier proposal of one
+  small marker in the identity colour alone was superseded, because a
+  colour-only marker would be colour-only identity).
 - **Create still hides the panel completely,** and the forced-visible screens are unchanged. The Create-button fault Boss reported is diagnosed separately (RT_2 v32 logs `RamenInput`).
-- **Tests:** Java checks cover the compact panel's line limit, and a host test checks one marker per player.
+- **Tests:** Java checks cover the compact panel's line limit, and a host test checks one number glyph per player (tests/player_number_tests.cpp).
 
 ## Decided by Boss
 - Cutaway (A) for the blocked view.

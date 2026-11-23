@@ -7,7 +7,8 @@ with those headers, the headers win.
 ## The four players (fixed, not customizable)
 
 Nobody picks a character. Each seat is a defined person with a fixed name,
-color, and marker count (slot+1 white markers above the head). The colors
+color, and number (their 7-segment number glyph above the head, in the
+player colour on a dark plate). The colors
 are pinned in `tests/players_tests.cpp` because the native renderer draws
 each player in their color; if the colors drift, the 3D figure no longer
 matches the identity.

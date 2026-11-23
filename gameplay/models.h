@@ -17,6 +17,7 @@
 #include "bosses/golden_chicken.h"
 #include "character_profiles.h"
 #include "mesh.h"
+#include "player_number.h"
 #include "procedural_textures.h"
 namespace ramen {
 // The twelve player identities, matching the renderer's colours
@@ -103,7 +104,7 @@ inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHea
  // Local-space placement: each part mesh is built at the player origin
  // (front +z), then one transformMesh rotates it by rotY about the
  // player centre and translates it to (p.x, p.z). HUD parts (health,
- // markers, status) skip the rotation so they stay readable.
+ // number, status) skip the rotation so they stay readable.
  auto place=[&](const Mesh& mesh,float cr,float cg,float cb,bool rotate=true,float rough=0.85f,float metal=0.f) {
   m.parts.push_back(ModelPart{transformMesh(mesh,p.x,0.f,p.z,rotate?rotY:0.f),cr,cg,cb,rough,metal,-1});
  };
@@ -195,8 +196,10 @@ inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHea
   m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),p.x,1.57f,p.z,0),.12f,.12f,.12f});
   m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f*static_cast<float>(p.health)/100.f,.025f,.05f),p.x,1.58f,p.z+.01f,0),p.health<35?1.f:.3f,p.health<35?.3f:.9f,.3f});
  }
- // Number of white markers identifies each player independently of colour.
- for(int n=0;n<=i;n++) m.parts.push_back(ModelPart{transformMesh(boxMesh(.045f,.07f,.045f),p.x+(static_cast<float>(n)-static_cast<float>(i)/2)*.15f,1.85f,p.z,0),1,1,1});
+ // Player number above the head: the digit shape carries the identity
+ // (player_number.h). The old slot+1 white dots read at 4 players and
+ // turned to clutter at 12. Undimmed, like the old markers.
+ appendPlayerNumber(m,p.x,1.85f,p.z,i+1,r,g,b);
  if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f}); // poison
  if(p.reviveTicks>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f}); // revive progress
  if(p.charging) m.parts.push_back(ModelPart{transformMesh(boxMesh(.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1}); // charge progress
@@ -216,7 +219,7 @@ inline bool usesAnimeFigure(int slot) { return slot>=0 && slot<12; }
 // templates): the sculpted model from anime_kit.h, in the 12-part
 // anime layout (0 torso, 1 head, 2 left leg, 3 right leg, 4 held
 // egg, 5 left arm, 6 right arm, 7 apron, 8 face, 9 headwear,
-// 10 back item, 11 hair, then the health/marker/status parts
+// 10 back item, 11 hair, then the health/number/status parts
 // exactly as the legacy builder appends them). Per-template
 // identity comes from kCharacterTemplates (symbol id, silhouette
 // variant); hair style, headwear, back item, hair colour, and
@@ -226,10 +229,12 @@ inline bool usesAnimeFigure(int slot) { return slot>=0 && slot<12; }
 // the walk, dodge, and charge exactly, and the actor-pose
 // equivalence test holds. The downed model is shared with the
 // legacy builder (this builder is only called living). HUD part
-// heights and counts are unchanged, except the health bar lifts
+// heights are unchanged, except the health bar lifts
 // for tall variants by the head-top excess so it clears the head
 // exactly as it does for the standard figure, so the health bar,
-// markers, and status bars read exactly as before. breathStep
+// number, and status bars read exactly as before. The number glyph
+// replaces the markers at the same 1.85 height; its part counts are
+// playerNumberPartCount (player_number.h), not slot+1. breathStep
 // (Stage E) is the caller-computed idle-breathing step from
 // breathStepFor: 0 is neutral (no lift, byte-identical to a
 // build without the step). The builder never re-derives the
@@ -299,8 +304,11 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
   m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),p.x,1.57f+barLift,p.z,0),.12f,.12f,.12f});
   m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f*static_cast<float>(p.health)/100.f,.025f,.05f),p.x,1.58f+barLift,p.z+.01f,0),p.health<35?1.f:.3f,p.health<35?.3f:.9f,.3f});
  }
- for(int n=0;n<=i;n++) m.parts.push_back(ModelPart{transformMesh(boxMesh(.045f,.07f,.045f),p.x+(static_cast<float>(n)-static_cast<float>(i)/2)*.15f,1.85f,p.z,0),1,1,1});
- if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f});
+ // Player number above the head (player_number.h): the digit shape
+ // carries the identity; the old slot+1 white dots read at 4 players
+ // and turned to clutter at 12. Undimmed, like the old markers.
+ appendPlayerNumber(m,p.x,1.85f,p.z,i+1,r,g,b);
+ if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f}); // poison
  if(p.reviveTicks>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f});
  if(p.charging) m.parts.push_back(ModelPart{transformMesh(boxMesh(.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1});
  if(p.dodgeTime>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.3f,.2f),p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,0),r*.45f,g*.45f,b*.45f});

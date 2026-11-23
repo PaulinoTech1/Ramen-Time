@@ -59,7 +59,7 @@ NOT TESTED: independent two-controller arena movement, simultaneous throws, R1 m
 
 ## Controls and continuation
 
-Join in lobby with Cross, then START NATIVE ARENA. Cross can also join/reclaim an unambiguous reserved identity within the arena. Left stick moves, right stick aims, R1 throws, Options toggles pause. Touch fallback: drag left half to move P1, tap right half to throw (when P1 has no assigned controller). Number of white markers identifies players independently of color.
+Join in lobby with Cross, then START NATIVE ARENA. Cross can also join/reclaim an unambiguous reserved identity within the arena. Left stick moves, right stick aims, R1 throws, Options toggles pause. Touch fallback: drag left half to move P1, tap right half to throw (when P1 has no assigned controller). Each player's number glyph identifies them independently of color.
 
 Pads regenerate inventory up to 8. Target has 100 HP, ten damage per hit, no health floor and no AI. Target defeat only tips over the practice model; no campaign ending or Domain unlock. Reentering arena starts a fresh session. Player collision, dodging, poison, grabbing, soy progression, save/load and boss phases are not implemented.
 
