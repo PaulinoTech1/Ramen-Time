@@ -164,6 +164,34 @@ int main() {
     "the atmosphere light ambient and diffuse stay in range under every tint");
   }
  }
+ // --- Grayscale ladder (Batch N1, DEV-138/G-065 device numbers) ---
+ {
+  // The host model reproduces the device capture: the amber ring
+  // measures ~181 shaded against the device's ~181, so the shaded
+  // values below are the device values, not a second model.
+  require(near(shadedGrayLuma(kTelegraphAmber)*255.f,181.f,3.f),
+   "amber ring shades to the G-065 device value (~181)");
+  // Execute: the white inner ring clears the device-measured ~80 floor
+  // by far more than the red outer ring's ~30 did, and outshines the
+  // red outer ring, so the execute state reads in grayscale.
+  require(shadedGrayLuma(kTelegraphExecuteInner)*255.f-80.f>=kExecuteInnerMinGraySeparation,
+   "white execute inner ring clears the device floor");
+  require(shadedGrayLuma(kTelegraphExecuteInner)>shadedGrayLuma(kTelegraphRed),
+   "the execute inner ring outshines the red outer ring in grayscale");
+  // Eggs: separated from the amber telegraph ring and still clear of
+  // the floor, so a pickup never reads as a danger zone in grayscale.
+  require((shadedGrayLuma(kTelegraphAmber)-shadedGrayLuma(kEggPickup))*255.f>=kEggAmberMinGraySeparation,
+   "egg pickups separate from the amber telegraph in grayscale");
+  require(shadedGrayLuma(kEggPickup)*255.f-80.f>=kEggFloorMinGraySeparation,
+   "egg pickups stay clear of the floor in grayscale");
+  require(contrastRatio(kEggPickup,kDistrictGround)>=2.0f,
+   "egg pickups keep WCAG contrast against the district ground");
+  require(kEggPickup.r>kEggPickup.g && kEggPickup.g>kEggPickup.b,
+   "egg pickups stay warm in colour (R>G>B)");
+  // The red outer ring is unchanged: its contrast floor still holds.
+  require(telegraphContrast(kTelegraphRed,kDistrictGround,{ {1.f,1.f,1.f},1.f })>=kTelegraphRedMinContrast,
+   "red outer ring keeps its contrast floor (unchanged)");
+ }
  // --- A full frame is valid in every area, at every hour, in rain ---
  {
   const Weather rain=rainWeather();

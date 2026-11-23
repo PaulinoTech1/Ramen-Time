@@ -57,6 +57,7 @@
 #include "gameplay/pause_menu.h"
 #include "gameplay/quest_markers.h" // R1 M4: quest marker lines for the map text JNI below
 #include "gameplay/telegraph_ring.h"
+#include "gameplay/atmosphere.h" // telegraph/egg colours (Batch N1, DEV-138): the ring and egg literals live here, not inline
 #include "gameplay/boss_disc.h"
 #include "upscale/gl_upscaler.h" // Upscaler milestone 1: scene target + base upscale (NullBackend only; no ML)
 #include <bit>
@@ -546,7 +547,7 @@ void drawEggPiles(float fill,int count=ramen::Arena::kSupplyCount) {
  for(int i=0;i<count;i++) {
   float sx=ramen::Arena::supplyX(i),sz=ramen::Arena::supplyZ(i);
   if(i>=4) box(sx,.03f,sz,.85f,.035f,.8f,.55f,.45f,.22f);
-  for(int egg=0;egg<6;egg++) if(float(egg)<fill*6) box(sx+(float(egg%3)-1)*.28f,.22f+float(egg/3)*.16f,sz+(egg/3==0?-.18f:.18f),.1f,.14f,.1f,.97f,.91f,.72f);
+  for(int egg=0;egg<6;egg++) if(float(egg)<fill*6) box(sx+(float(egg%3)-1)*.28f,.22f+float(egg/3)*.16f,sz+(egg/3==0?-.18f:.18f),.1f,.14f,.1f,ramen::kEggPickup.r,ramen::kEggPickup.g,ramen::kEggPickup.b);
  }
 }
 // Phase 8 opening scene: fictional ramen counter, the forced four-ajitama order, then the Golden Chicken drops in.
@@ -1103,7 +1104,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_MainActivity_frame(JNI
   box(0,1.9f,-2.8f,.2f,.15f,.3f,1,.3f,.1f);
   box(0,3,-2,float(simulation.health)/100,.08f,.08f,.8f,.1f,.1f);
  }
- for(const auto& e:simulation.eggs) if(e.active) box(e.x,.5f+2*e.age-2*e.age*e.age,e.z,.12f,.16f,.12f,.95f,.9f,.75f);
+ for(const auto& e:simulation.eggs) if(e.active) box(e.x,.5f+2*e.age-2*e.age*e.age,e.z,.12f,.16f,.12f,ramen::kEggPickup.r,ramen::kEggPickup.g,ramen::kEggPickup.b);
  flushBoxes(); // The last color group would otherwise render one frame late.
  return simulation.inventory*1000+simulation.health;
 }
@@ -1473,7 +1474,14 @@ void drawRegionalFight() {
   // inner ring (stateRings). The amber/red colors stay as redundant
   // coding. The difference is static: no pulsing.
   const auto rings = ramen::stateRings(tele, exec);
-  for (int r = 0; r < rings.count; r++) ring(bx, bz, rings.radii[static_cast<std::size_t>(r)], tele ? 1.f : .9f, tele ? .8f : .2f, tele ? .1f : .1f);
+  for (int r = 0; r < rings.count; r++) {
+   // DEV-138 (Batch N1): the execute inner ring is white, a value
+   // carrier in grayscale; the outer ring keeps the amber/red hue
+   // coding. Telegraphing draws one amber ring; executing draws red
+   // outside, white inside.
+   const ramen::Rgb col=tele?ramen::kTelegraphAmber:(r==0?ramen::kTelegraphRed:ramen::kTelegraphExecuteInner);
+   ring(bx, bz, rings.radii[static_cast<std::size_t>(r)], col.r, col.g, col.b);
+  }
   // Health bar above the boss: dark backing, green fill by HP.
   const float frac=rf.bossMaxHealth()>0?float(rf.bossHealth())/float(rf.bossMaxHealth()):0.f;
   box(bx,bh+2.1f,bz,2.f,.08f,.1f,.12f,.12f,.12f);
@@ -1530,7 +1538,7 @@ void drawRegionalFight() {
  }
  for(const auto& e:ra.eggs) if(e.active) {
   float y=e.heightAt(e.age);
-  box(e.x,y,e.z,.11f,.15f,.11f,.98f,.92f,.76f);
+  box(e.x,y,e.z,.11f,.15f,.11f,ramen::kEggPickup.r,ramen::kEggPickup.g,ramen::kEggPickup.b);
  }
 }
 // Directional shadow map (AAA lighting, Phase 1A): depth-only replay of
@@ -1955,7 +1963,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  else if(boss.orbActive && boss.attack==ramen::BossAttack::Electric) { box(boss.orbX,.65f,boss.orbZ,.25f,.3f,.25f,.6f,.85f,1); ring(boss.orbX,boss.orbZ,.6f,.7f,.9f,1); }
  for(const auto& e:arena.eggs) if(e.active) {
   float y=e.heightAt(e.age);
-  box(e.x,y,e.z,.11f,.15f,.11f,.98f,.92f,.76f);
+  box(e.x,y,e.z,.11f,.15f,.11f,ramen::kEggPickup.r,ramen::kEggPickup.g,ramen::kEggPickup.b);
  }
  }
  if(graphicsProbeScene==1) { // render-only fixture; never steps or saves campaign state

@@ -768,11 +768,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hud.controlLabels(action->buttonLabel(controllers.keyCodeFor(-1,action)));
   if(HudFocus.touchHintsAllowed(paused,liveFight,touchMode,inWorld,mapIsOpen,text.toString())) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
   hud.bossMaximum(fightMaxHealth()); boolean hudChanged=!hud.getText().toString().contentEquals(text); if(hudChanged) { hud.setText(text); if(liveFight) hudScroll.scrollTo(0,0); }
-  // Pause-menu scroll (Boss device finding 2026-11-15: the HUD got in the way when paused and not all options were visible): entering pause or switching panels resets the scroll to the top, the scrollbar never fades while paused, and the selected row scrolls into view whenever the paused text changes. Unpaused behavior is unchanged.
+  // Pause-menu scroll (Boss device finding 2026-11-15: the HUD got in the way when paused and not all options were visible): entering pause or switching panels resets the scroll to the top, the scrollbar never fades while paused, and the selected row scrolls into view on selection moves within a panel. On a reset frame the reset wins and no reveal runs (N-3, G-065): revealing on open scrolled panels down past their head. A pending reveal from an earlier frame is cancelled on reset for the same reason. Unpaused behavior is unchanged.
   boolean pauseScrollReset=PauseScrollPolicy.resetScroll(lastHudPaused,paused,lastHudPausePanel,pausePanel); lastHudPaused=paused; lastHudPausePanel=pausePanel;
-  if(pauseScrollReset) hudScroll.scrollTo(0,0);
+  if(pauseScrollReset) { hudScroll.scrollTo(0,0); hud.cancelReveal(); }
   hudScroll.setScrollbarFadingEnabled(PauseScrollPolicy.scrollbarFading(paused));
-  if(paused && hudChanged) hud.revealSelection(hudScroll);
+  if(PauseScrollPolicy.shouldReveal(paused,hudChanged,pauseScrollReset)) hud.revealSelection(hudScroll);
   float density=getResources().getDisplayMetrics().density;
   int margin=Math.round(12*density),screenWidth=getResources().getDisplayMetrics().widthPixels,screenHeight=getResources().getDisplayMetrics().heightPixels;
   int width=Math.min(screenWidth-margin*2,Math.round((paused || combat?360:420)*density));
@@ -964,7 +964,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void activateControllerPanel() {
   int[] slots=controllerReclaimSlots();
-  if(controllersSelection<slots.length) { int p=slots[controllersSelection]; controllers.reclaim=p; controllers.notice="Awaiting explicit reclaim for P"+(p+1); }
+  if(controllersSelection<slots.length) { controllers.armReclaim(slots[controllersSelection]); }
   else startActivity(new android.content.Intent(this,ControllerActivity.class));
   refreshPauseHud();
  }
@@ -1224,6 +1224,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // reclaim answers to this press inside key(), and the paused branch
   // below must consume that press instead of also activating a menu row.
   boolean reclaimArmed=controllers.reclaim>=0; int slotBefore=controllers.assignments.slot(e.getDeviceId());
+  // N-4 (G-065): an unassigned pad's Confirm on a reclaim row arms the reclaim WITHOUT joining: controllers.key(e) below would join it to a fresh slot first, and a device holding a slot can never answer the reclaim it just armed, so every later X falls through to menu Confirm (re-arm, or the lobby row). The lobby row keeps the normal path: joining, then opening the lobby, is harmless there.
+  if(paused && focused && pausePanel==4 && !reclaimArmed && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm") && slotBefore<0 && controllersSelection<controllerReclaimSlots().length) { activateControllerPanel(); refreshPauseHud(); return true; }
   controllers.key(e); int p=controllers.assignments.slot(e.getDeviceId());
   if(e.getKeyCode()==KeyEvent.KEYCODE_BUTTON_SELECT) android.util.Log.i("RamenInput","create action="+e.getAction()+" repeat="+e.getRepeatCount()+" slot="+p+" paused="+paused+" focused="+focused+" bound="+createBoundToAction(e.getDeviceId())+" hidden="+textHidden); // Create-button diagnosis 2026-11-16
   if(paused) {

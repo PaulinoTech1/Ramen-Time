@@ -93,7 +93,7 @@ public final class ControllerActivity extends Activity {
    button("P"+(i+1)+" STOP",()->controllers.feedback.stop(p));
    CheckBox enabled=new CheckBox(this); enabled.setText("P"+(i+1)+" rumble enabled"); enabled.setChecked(controllers.feedback.enabled[p]); root.addView(enabled); enabled.setOnCheckedChangeListener((b,on)->{ controllers.feedback.enabled[p]=on; controllers.feedback.stop(p); });
    slider(Math.round(controllers.feedback.intensity[p]*100),n->{ controllers.feedback.intensity[p]=n/100f; controllers.feedback.stop(p); });
-   button("P"+(i+1)+" RECLAIM: then press X on matching controller",()->{ controllers.reclaim=p; controllers.notice="Awaiting explicit reclaim for P"+(p+1); schedule(); });
+   Button reclaimButton=button("P"+(i+1)+" RECLAIM: then press X on matching controller",()->{ controllers.armReclaim(p); schedule(); }); reclaimButton.setTag("reclaim:"+p); // N-4: the tag marks the reclaim button for the dispatch pre-check below.
    button("P"+(i+1)+" RELEASE SLOT",()->new AlertDialog.Builder(this).setMessage("Release reserved player identity?").setPositiveButton("Release",(d,w)->{ controllers.feedback.stop(p); controllers.assignments.release(p); controllers.latest[p]="Waiting..."; schedule(); }).setNegativeButton("Cancel",null).show());
   }
   button("REMAP BUTTON ACTION",()->{
@@ -410,6 +410,8 @@ public final class ControllerActivity extends Activity {
    }).setNegativeButton("Cancel",null).show();
  }
  private boolean focusIn(View ancestor) { View v=getCurrentFocus(); while(v!=null) { if(v==ancestor) return true; android.view.ViewParent p=v.getParent(); if(!(p instanceof View)) return false; v=(View)p; } return false; }
+ // N-4: a focused reclaim button carries the "reclaim:<slot>" tag set at creation; the dispatch pre-check below arms from it without joining.
+ private boolean isReclaimButton(View v) { return v instanceof Button && v.getTag() instanceof String && ((String)v.getTag()).startsWith("reclaim:"); }
  private void focusCharacterButton(int slot) { String want="P"+(slot+1)+" Change"; for(int i=0;i<charSelect.getChildCount();i++) { View child=charSelect.getChildAt(i); if(child instanceof Button && want.equals(((Button)child).getText().toString())) { child.requestFocus(); return; } } }
  // Lobby focus movement (F2): move Android focus one step in the given
  // direction, or onto Continue when nothing holds focus yet. Focus search
@@ -460,6 +462,8 @@ public final class ControllerActivity extends Activity {
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { View focus=getCurrentFocus(); if(focus!=null && focus.isFocusable()) { controllers.key(e); focus.performClick(); return true; } }
    else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode()) && diagnostics!=null && diagnostics.getVisibility()==View.VISIBLE) { controllers.key(e); diagnostics.setVisibility(View.GONE); if(settingsButton!=null) settingsButton.requestFocus(); return true; }
   }
+  // N-4 (G-065): an unassigned pad's Confirm on a focused reclaim button arms the reclaim WITHOUT joining, like the pause-panel pre-check in GameActivity: controllers.key(e) below would join it to a fresh slot first, and a device holding a slot can never answer the reclaim it just armed. The click arms via armReclaim (which refuses a held or never-reserved slot, so a stale click after a completed reclaim is a no-op); the press is consumed here so key() never sees it. Other buttons keep the join-then-click path: an unjoined pad joins with X on Continue.
+  if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm") && controllers.assignments.slot(e.getDeviceId())<0 && isReclaimButton(getCurrentFocus())) { getCurrentFocus().performClick(); return true; }
   // Controllers.key() returns true for every gamepad event, so the
   // default dispatch (D-pad focus movement, DPAD_CENTER clicks, SeekBar
   // adjustment) must run explicitly or lobby focus never moves.

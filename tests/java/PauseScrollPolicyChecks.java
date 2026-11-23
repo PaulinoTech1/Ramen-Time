@@ -35,6 +35,22 @@ public final class PauseScrollPolicyChecks {
   check(PauseScrollPolicy.revealScrollY(0,50,300,-50,1000)==0,"a negative offset clamps to zero");
   check(PauseScrollPolicy.revealScrollY(950,980,300,900,1000)==700,"an offset past the end clamps to the last scroll position");
   check(PauseScrollPolicy.revealScrollY(680,710,300,0,1000)==410,"the last menu row scrolls into view from the top");
+  // Reveal on open: the reset wins (N-3). A panel that opens must start at the top, never scrolled down to its selection.
+  check(PauseScrollPolicy.shouldReveal(true,true,false),"a selection move within a panel reveals");
+  check(!PauseScrollPolicy.shouldReveal(true,true,true),"entering pause or switching panels does not reveal on the reset frame");
+  check(!PauseScrollPolicy.shouldReveal(true,false,false),"unchanged text does not reveal");
+  check(!PauseScrollPolicy.shouldReveal(false,true,false),"unpaused text never reveals");
+  // A wrapped selected row reveals whole (N-1): ten chars per visual line, so the row at offsets 20..44 spans lines 2..4.
+  java.util.function.IntUnaryOperator tenPerLine=offset->offset/10;
+  int[] wrapped=PauseScrollPolicy.selectedRowLines(tenPerLine,20,45);
+  check(wrapped[0]==2 && wrapped[1]==4,"a row spanning three visual lines reports its first and last line");
+  int[] single=PauseScrollPolicy.selectedRowLines(tenPerLine,20,25);
+  check(single[0]==2 && single[1]==2,"a single-line row reports the same line twice");
+  int[] newlineEnd=PauseScrollPolicy.selectedRowLines(tenPerLine,20,30);
+  check(newlineEnd[0]==2 && newlineEnd[1]==2,"a row ending on its newline still ends on its own last line, not the next row");
+  // The reveal policy moves the whole multi-line span into view: lines 2..4 (350..470) scroll the minimum to show the last line.
+  check(PauseScrollPolicy.revealScrollY(350,470,300,0,1000)==170,"a wrapped row below the fold scrolls the minimum to show its last line");
+  check(PauseScrollPolicy.revealScrollY(350,570,300,200,1000)==270,"a wrapped row straddling the fold scrolls the minimum to show its last line");
   System.out.println("PauseScrollPolicyChecks: "+checks+" checks passed");
  }
 }

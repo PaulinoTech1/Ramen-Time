@@ -48,6 +48,7 @@ public final class VirtualGamepadChecks {
   v13JoinOnAnyButton();
   v14AmbiguityRecompute();
   v15ControllerSeats();
+  v16ReclaimArm();
   System.out.println(checks + " virtual gamepad checks passed");
  }
 
@@ -1012,5 +1013,38 @@ public final class VirtualGamepadChecks {
   c.assignments.release(11);
   dualsense.confirm(c);
   check(c.assignments.slot(1) == 11, "release frees a seat for the DualSense");
+ }
+
+ /** V16: explicit reclaim arming (N-4, G-065). armReclaim arms only a reserved-disconnected slot; a stale arm attempt after the reclaim completed (the lobby's click following the answering key press) is a no-op, so the reclaim cannot re-arm itself. */
+ static void v16ReclaimArm() {
+  VirtualGamepad.resetStubs();
+  FakeContext ctx = VirtualGamepad.freshContext();
+  Controllers c = started(ctx, new int[1]);
+  check(!c.armReclaim(5), "arming a never-reserved slot refuses");
+  check(c.reclaim < 0, "refused arm leaves no reclaim armed");
+  check(c.notice.contains("no reserved identity"), "refused arm reports the missing reservation");
+  check(!c.armReclaim(-1) && !c.armReclaim(12), "out-of-range arms refuse");
+  VirtualGamepad pad = VirtualGamepad.dualSense(1, "descA");
+  pad.attach(c);
+  pad.confirm(c);
+  check(c.assignments.slot(1) == 0, "pad joins slot 0");
+  check(!c.armReclaim(0), "arming a held slot refuses");
+  check(c.reclaim < 0, "refused arm on a held slot leaves no reclaim armed");
+  check(c.notice.contains("already held"), "refused arm reports the held slot");
+  pad.detach(c);
+  check(c.assignments.devices[0] < 0 && c.assignments.identities[0].equals("1356:3302:descA"), "detach reserves the identity");
+  check(c.armReclaim(0), "arming a reserved-disconnected slot succeeds");
+  check(c.reclaim == 0, "arm sets the reclaim slot");
+  check(c.notice.contains("Awaiting explicit reclaim for P1"), "arm reports the awaited slot");
+  VirtualGamepad back = VirtualGamepad.dualSense(9, "descA");
+  back.attach(c);
+  back.confirm(c);
+  check(c.notice.contains("Slot reclaimed"), "matching identity reclaims after the arm");
+  check(c.assignments.devices[0] == 9, "reclaim attaches the device");
+  check(c.reclaim < 0, "a completed reclaim disarms");
+  // N-4a: the lobby click that follows the answering key press re-arms through the same button; the guard makes it a no-op.
+  check(!c.armReclaim(0), "a stale arm after a completed reclaim refuses");
+  check(c.reclaim < 0, "the stale arm leaves no reclaim armed");
+  check(c.assignments.devices[0] == 9, "the stale arm leaves the reclaimed slot held");
  }
 }

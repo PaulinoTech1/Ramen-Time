@@ -69,6 +69,31 @@ inline constexpr float kAtmosphereInteriorBrightnessMin=0.85f; // interiors stay
 inline constexpr Rgb kTelegraphAmber{1.0f,0.8f,0.1f};
 inline constexpr Rgb kTelegraphRed{0.9f,0.2f,0.1f};
 inline constexpr Rgb kTelegraphGold{0.85f,0.56f,0.12f};
+// Execute inner ring (Batch N1, DEV-138/G-065): the red execute ring
+// reads ~110 in a device grayscale capture against a ~80 floor (only
+// ~30 of separation), so the execute state was FAIL-leaning in
+// grayscale. The outer ring keeps its red (the hue coding and the 1.8
+// WCAG floor below are unchanged); the second, inner ring the execute
+// state already draws (stateRings) is now white, a value carrier that
+// reads ~233 shaded against the ~80 floor. Shape and value carry the
+// state, never hue alone (A21).
+inline constexpr Rgb kTelegraphExecuteInner{1.0f,1.0f,1.0f};
+// World egg pickups (Batch N1, DEV-138/G-065): the old pale cream
+// (0.98, 0.92, 0.76) reads ~181-214 shaded in grayscale, the same
+// band as the amber telegraph ring (~182), so a pickup and a danger
+// zone were indistinguishable without hue. The new mid warm tan reads
+// ~132 shaded: ~50 clear of the amber ring and ~50 clear of the ~80
+// floor, while staying warm (R>G>B) so the pickup still reads as an
+// egg in colour. The pile base (0.55, 0.45, 0.22, ~106 shaded) sits
+// only ~27 below it; shape (eggs are bumps on the flat base) and
+// colour still distinguish them, and the base is not a telegraph, so
+// that gap is accepted. Used by native.cpp at all four world-egg
+// sites (piles, opening in-flight, regional in-flight, opening arena)
+// and by the decorative scatter-egg albedo in app/src/main/cpp/gfx.h
+// (a commented literal copy of this value: the GLSL string cannot
+// take the constant, so keep the two in sync). The HUD egg counter is
+// a text glyph, not a ground pickup, and is unchanged.
+inline constexpr Rgb kEggPickup{0.72f,0.55f,0.26f};
 // The ground a telegraph ring sits on: the district floor in
 // native.cpp drawDistrict, box(0,-.22f,0,8,.2f,6,.27f,.28f,.29f).
 // Market hall floor is (0.25, 0.27, 0.29), darker, so the district
@@ -81,6 +106,13 @@ inline constexpr Rgb kHudBacking{0.12f,0.12f,0.12f};
 inline constexpr float kTelegraphAmberMinContrast=2.0f;
 inline constexpr float kTelegraphRedMinContrast=1.8f;
 inline constexpr float kHudMinContrast=7.0f;
+// Grayscale separation floors (Batch N1, DEV-138/G-065), in shaded
+// 0-255 luma against the device-measured ~80 floor: the white execute
+// inner ring must clear the floor by far more than the red ring's ~30,
+// and the eggs must clear both the amber ring and the floor.
+inline constexpr float kExecuteInnerMinGraySeparation=100.f;
+inline constexpr float kEggAmberMinGraySeparation=40.f;
+inline constexpr float kEggFloorMinGraySeparation=40.f;
 // --- Interiors ---
 // Interiors stay dry: Market hall, Technocopia lobby, Technocopia
 // floor 6. Market is listed here even though Session::inInterior()
@@ -267,6 +299,18 @@ inline float contrastRatio(const Rgb& a,const Rgb& b) {
 inline float telegraphContrast(const Rgb& telegraph,const Rgb& ground,const TimeTint& tint) {
  return contrastRatio(telegraph,tintedColour(ground,tint));
 }
+// Grayscale value (Batch N1, DEV-138): Rec.601 luma of an sRGB colour,
+// the value a device grayscale capture measures. grayLuma is the raw
+// vertex colour; shadedGrayLuma applies the flat top-face shade
+// (litShade(0,1,0) under kDefaultLight), the model for what the fixed
+// oblique camera sees on a flat ring or egg. The model reproduces the
+// G-065 device numbers: amber 181.8 vs ~181 measured, red 92.7 vs ~110
+// (face-blend slop on the small ring boxes), floor 64.8 vs ~80 (fog and
+// capture gamma lift the floor; the separation floors above are pinned
+// against the measured ~80, not the modelled 64.8, so the margins
+// survive it). Values are 0..1; multiply by 255 for the device scale.
+inline float grayLuma(const Rgb& c) { return 0.299f*c.r+0.587f*c.g+0.114f*c.b; }
+inline float shadedGrayLuma(const Rgb& c) { return grayLuma(scaleRgb(c,litShade(0.f,1.f,0.f))); }
 inline float telegraphContrastBothTinted(const Rgb& telegraph,const Rgb& ground,const TimeTint& tint) {
  return contrastRatio(tintedColour(telegraph,tint),tintedColour(ground,tint));
 }

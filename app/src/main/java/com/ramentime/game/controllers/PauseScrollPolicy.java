@@ -7,7 +7,8 @@ package com.ramentime.game.controllers;
  * <ol>
  * <li>Entering pause, or switching pause panels, resets the scroll to the top (resetScroll), so a stale exploration offset never hides the menu head.</li>
  * <li>The scrollbar never fades while paused (scrollbarFading), so the scroll position stays readable for the whole pause.</li>
- * <li>The selected row scrolls into view with minimal movement whenever the paused text changes (revealScrollY): the D-pad selection can never hide below the fold.</li>
+ * <li>The selected row scrolls into view with minimal movement whenever the paused text changes (revealScrollY): the D-pad selection can never hide below the fold. On the frame where the scroll resets (entering pause or switching panels), the reset wins and no reveal runs (shouldReveal): revealing on open scrolled panels down past their head (N-3, G-065), so reveal applies only to selection moves within a panel.</li>
+ * <li>A selected row that wraps to several visual lines at Large UI scale reveals as a whole row (selectedRowLines): the reveal span runs from the row's first visual line to its last, so a wrapped entry never shows only its first line (N-1, G-065).</li>
  * <li>When paused with the action bar hidden (controller play), the panel uses the full window height minus margins (pausedHeightPx); when the bar is visible (touch play, where it carries the MENU: buttons), the old 88dp reserve stands. Unpaused heights are unchanged.</li>
  * </ol> */
 final class PauseScrollPolicy {
@@ -27,6 +28,14 @@ final class PauseScrollPolicy {
  }
  /** True when the scrollbar may fade: everywhere except the pause menu, where the scroll position must stay readable. */
  static boolean scrollbarFading(boolean paused) { return !paused; }
+ /** True when the selected row may be revealed on this frame: paused, the text changed, and the scroll was NOT just reset. On a reset frame (entering pause or switching panels) the reset to the top wins (N-3): revealing there scrolled the panel down past its head to a selection sitting lines below it. */
+ static boolean shouldReveal(boolean paused,boolean hudChanged,boolean scrollReset) { return paused && hudChanged && !scrollReset; }
+ /** Visual line range of the selected row (N-1): the first line from the row's start offset, the last line from its end offset. A row that wraps at Large UI scale spans several visual lines; the reveal must cover all of them, not just the first. lineForOffset is the layout's line lookup (Layout.getLineForOffset on device); the end offset is the row's last character (selectionEnd-1), so an end sitting on the row's newline still resolves to the row's last visual line, never the next row. */
+ static int[] selectedRowLines(java.util.function.IntUnaryOperator lineForOffset,int selectionStart,int selectionEnd) {
+  int first=lineForOffset.applyAsInt(selectionStart);
+  int last=lineForOffset.applyAsInt(Math.max(selectionStart,selectionEnd-1));
+  return new int[]{first,last};
+ }
  /** Minimal-movement scroll offset that makes the span [top,bottom] (content coordinates) fully visible in a viewport of the given height at the given scroll offset, clamped to the content range. A span taller than the viewport aligns its top. The current offset is returned unchanged when the span is already fully visible. */
  static int revealScrollY(int top,int bottom,int viewportHeight,int scrollY,int contentHeight) {
   int maxScroll=Math.max(0,contentHeight-viewportHeight);

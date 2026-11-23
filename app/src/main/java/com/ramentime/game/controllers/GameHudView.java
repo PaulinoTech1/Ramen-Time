@@ -25,6 +25,7 @@ final class GameHudView extends LinearLayout {
  private final Button pauseControl;
  private CharSequence source="";
  private int selectionStart=-1; // char offset of the selected menu row in the body text, recorded by setText (-1: no selection styled); revealSelection scrolls it into view.
+ private int selectionEnd=-1; // char offset just past the selected row's last character, recorded by setText (N-1: the reveal span runs to the row's last visual line, so a wrapped row reveals whole).
  // A18: the action->label function GameActivity supplies (buttonLabel
  // over the global profile). Null until set: lines then render with
  // the default labels, exactly as before.
@@ -75,7 +76,11 @@ final class GameHudView extends LinearLayout {
  void pauseAction(Runnable action) { pauseControl.setOnClickListener(v->action.run()); }
  CharSequence getText() { return source; }
  private android.view.ViewTreeObserver.OnGlobalLayoutListener revealListener;
- /** Scrolls the selected menu row into view inside the given ScrollView (pause menus only: the caller gates on paused). The row is the selection span recorded by setText, so the scrolled row is exactly the styled one; the offset follows PauseScrollPolicy (minimal movement, clamped). A one-shot layout listener waits for the post-setText layout pass: reading the layout synchronously here would see stale line positions from the previous text. The scroll is immediate, never animated, so a fast D-pad repeat never lags behind a trailing animation. */
+ /** Cancels a pending reveal (N-3): the caller calls this when the scroll was just reset to the top, so a listener registered by an earlier frame cannot fire after the reset and scroll the freshly opened panel back down to its selection. */
+ void cancelReveal() {
+  if(revealListener!=null) { body.getViewTreeObserver().removeOnGlobalLayoutListener(revealListener); revealListener=null; }
+ }
+ /** Scrolls the selected menu row into view inside the given ScrollView (pause menus only: the caller gates on paused and on no-reset, PauseScrollPolicy.shouldReveal). The row is the selection span recorded by setText, so the scrolled row is exactly the styled one; the offset follows PauseScrollPolicy (minimal movement, clamped). A one-shot layout listener waits for the post-setText layout pass: reading the layout synchronously here would see stale line positions from the previous text. The scroll is immediate, never animated, so a fast D-pad repeat never lags behind a trailing animation. */
  void revealSelection(android.widget.ScrollView scroll) {
   if(selectionStart<0) return;
   if(revealListener!=null) body.getViewTreeObserver().removeOnGlobalLayoutListener(revealListener);
@@ -83,8 +88,9 @@ final class GameHudView extends LinearLayout {
    body.getViewTreeObserver().removeOnGlobalLayoutListener(revealListener); revealListener=null;
    android.text.Layout layout=body.getLayout();
    if(layout==null || selectionStart<0 || selectionStart>=body.length()) return;
-   int line=layout.getLineForOffset(selectionStart);
-   int top=body.getTop()+layout.getLineTop(line),bottom=body.getTop()+layout.getLineBottom(line);
+   // N-1: the span covers the whole selected row, first visual line to last (a wrapped row at Large UI scale spans several lines); the old code used the first line for both ends, so only the first wrapped line ever came into view.
+   int[] lines=PauseScrollPolicy.selectedRowLines(layout::getLineForOffset,selectionStart,selectionEnd);
+   int top=body.getTop()+layout.getLineTop(lines[0]),bottom=body.getTop()+layout.getLineBottom(lines[1]);
    int viewport=scroll.getHeight()-scroll.getPaddingTop()-scroll.getPaddingBottom();
    int target=PauseScrollPolicy.revealScrollY(top,bottom,viewport,scroll.getScrollY(),getHeight());
    if(target!=scroll.getScrollY()) scroll.scrollTo(0,target);
@@ -135,7 +141,7 @@ final class GameHudView extends LinearLayout {
     content.append(render(line));
    }
   }
-  selectionStart=-1;
+  selectionStart=-1; selectionEnd=-1;
   SpannableStringBuilder styled=new SpannableStringBuilder(content.toString().trim());
   Matcher section=Pattern.compile("(?m)^(Cook|Menu|Kuru Kuru Ramen)$").matcher(styled);
   while(section.find()) {
@@ -144,7 +150,7 @@ final class GameHudView extends LinearLayout {
   }
   Matcher selection=Pattern.compile("(?m)^› .+$").matcher(styled);
   while(selection.find()) {
-   if(selectionStart<0) selectionStart=selection.start();
+   if(selectionStart<0) { selectionStart=selection.start(); selectionEnd=selection.end(); }
    styled.setSpan(new android.text.style.BackgroundColorSpan(0xff33485f),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new ForegroundColorSpan(0xff9ef5ce),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

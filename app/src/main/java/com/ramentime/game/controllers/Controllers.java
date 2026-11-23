@@ -194,6 +194,21 @@ public final class Controllers implements InputManager.InputDeviceListener {
   int p=assignments.slot(id); if(p>=0) feedback.stop(p); axes.remove(id); refresh();
  }
  @Override public void onInputDeviceRemoved(int id) { refresh(); }
+ /** Arm an explicit reclaim for a reserved-disconnected slot (N-4,
+  * G-065): only a slot with a reserved identity and no live device can
+  * be armed. Arming a held or never-reserved slot is a no-op that
+  * reports why, so a stale click after a completed reclaim cannot
+  * re-arm it: the lobby runs controllers.key() AND the focused
+  * button's click for one X press, and without this guard the click
+  * re-arms the reclaim the key press just completed. Both arming sites
+  * (the lobby reclaim button, the pause-menu Controller Options panel)
+  * call this instead of assigning reclaim directly. */
+ public boolean armReclaim(int player) {
+  if(player<0 || player>=Assignments.LIMIT) { notice="No such slot"; return false; }
+  if(assignments.devices[player]>=0) { notice="P"+(player+1)+" is already held"; return false; }
+  if(assignments.identities[player]==null) { notice="P"+(player+1)+" has no reserved identity"; return false; }
+  reclaim=player; notice="Awaiting explicit reclaim for P"+(player+1); return true;
+ }
  public boolean key(KeyEvent e) {
   InputDevice d=InputDevice.getDevice(e.getDeviceId()); if(!gamepad(d)) return false;
   connected.put(d.getId(),d);
