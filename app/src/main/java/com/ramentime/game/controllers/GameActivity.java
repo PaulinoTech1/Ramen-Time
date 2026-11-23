@@ -53,6 +53,35 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else runOnUiThread(()->hud.setText("Renderer could not recover. Return to the lobby and Continue.\n"+reason));
  }
  private final RenderBudget renderBudget=new RenderBudget();
+ private final FramePacing framePacing=new FramePacing(new FramePacingBackend());
+ // Pacing/GPU batch: ADPF PerformanceHintManager hint session + display
+ // priority for the GL thread. The Android calls live in this backend so
+ // FramePacing itself stays Android-free and host-testable; every backend
+ // call is guarded inside FramePacing (any throw disables pacing and the
+ // game continues exactly as before). The session is created in
+ // onSurfaceCreated (GL thread, every re-creation) and closed in
+ // onDestroy; deliberately NOT closed in onPause, because
+ // onSurfaceCreated is not guaranteed on resume and a session that stops
+ // reporting simply stops boosting.
+ private final class FramePacingBackend implements FramePacing.Backend {
+  private android.os.PerformanceHintManager.Session session;
+  public void setThreadPriority() { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY); }
+  public void createSession(int threadId,long targetNanos) {
+   if(android.os.Build.VERSION.SDK_INT<31) return;
+   android.os.PerformanceHintManager manager=getSystemService(android.os.PerformanceHintManager.class);
+   if(manager==null) return;
+   session=manager.createHintSession(new int[]{threadId},targetNanos);
+  }
+  // The SDK_INT>=31 guards below are the codebase guard idiom (cf.
+  // Controllers.java, AndroidFeedback.java) and what lint needs: minSdk
+  // is 29, so the Session calls are NewApi errors without them. They are
+  // runtime-redundant (the session is null below API 31, since
+  // createSession returns early), but they state the API floor at the
+  // call site instead of relying on the null check to carry it.
+  public void updateTarget(long targetNanos) { if(android.os.Build.VERSION.SDK_INT>=31 && session!=null) session.updateTargetWorkDuration(targetNanos); }
+  public void report(long actualNanos) { if(android.os.Build.VERSION.SDK_INT>=31 && session!=null) session.reportActualWorkDuration(actualNanos); }
+  public void closeSession() { if(android.os.Build.VERSION.SDK_INT>=31 && session!=null) { try { session.close(); } catch(RuntimeException ignored) {} finally { session=null; } } }
+ }
  private boolean framePump;
  private long thermalSampleAt=-10000;
  private float lastHeadroom=Float.NaN;
@@ -1407,6 +1436,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(videoPlayingId!=0 && videoStartedId==0) videoApplyRequest(videoPlayingId);
  }
  @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
+  framePacing.attach(android.os.Process.myTid(),renderBudget.fps());
   setGraphicsMode(renderFallback?0:graphicsProbe?getIntent().getIntExtra("gfxMode",2):2);
   ready=initialize(); renderer=GLES30.glGetString(GLES30.GL_RENDERER); android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
   setReducedMotion(controllers.reducedMotion); // cinematic camera reduced motion (M5)
@@ -1675,6 +1705,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
   }
   long submissionStart=System.nanoTime();try {frame(controls,mask,collectMask,steps,snapshot);} catch(RuntimeException failure) {rendererFailed(failure.toString());return;} long submission=System.nanoTime()-submissionStart;
+  framePacing.report(submission,renderBudget.fps());
   videoPoll(); // Video cutscene: poll the pending request AFTER frame(), on the GL thread; edges drive the player on the main thread.
   if(bossSuite && !suiteExitPosted && bossSuiteExitRequested()) { suiteExitPosted=true; runOnUiThread(()->finish()); } // Boss Suite (S1): the host Back edge on the select screen leaves the suite; finish() runs the exit hygiene before the activity ends.
   final long afterNative=submissionStart+submission;
@@ -2034,7 +2065,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override protected void onResume() { super.onResume(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); surface.queueEvent(()->{ last=0; accumulator=0; }); surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
  @Override protected void onPause() { videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
- @Override protected void onDestroy() { videoStopSilent(); if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); super.onDestroy(); }
+ @Override protected void onDestroy() { videoStopSilent(); if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); framePacing.detach(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.
  // Boss Suite (Batch S0, B6 Layer 2): in suite mode the record
  // capture is skipped so no suite record enters the Bundle, while
