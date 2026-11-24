@@ -1799,8 +1799,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    boolean noController=true; for(int id:controllers.assignments.devices) noController&=id<0;
    final String worldContent=worldText(mask).replace("Press Confirm","Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))).replace("Press Collect","Press Square").replace("Press Map",noController?"Tap WORLD MAP":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Map")));
    genoSceneShown=worldContent.startsWith(HudFocus.GENO_LESSON_HEADER);
-   final String label=worldContent;
-   runOnUiThread(()->{ boolean changed=!worldContent.equals(lastWorldContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } } lastWorldContent=worldContent; });
+   // DEV-131: the world branch never read the connected flags, so a pad
+   // that dropped while walking showed no DISCONNECTED token (the lobby
+   // and opening branches already name dropped players). Same flags and
+   // helper as the opening branch; the touch-player carve-out rides in
+   // controls[*+5] (publish() reports a touch P1 as connected).
+   boolean[] worldConnected=new boolean[12]; for(int p=0;p<12;p++) worldConnected[p]=controls[p*STRIDE+5]>0;
+   final String label=HudFocus.worldLabel(worldContent,mask,worldConnected);
+   runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } } lastWorldContent=label; });
   }
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false; boolean counterWasRefused=counterRefused; counterRefused=false;

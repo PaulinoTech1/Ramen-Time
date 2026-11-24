@@ -41,6 +41,8 @@ struct MovesTutorial {
  int lessonTicks{};
  int guardTicks{}; // consecutive ticks any present player held Guard
  bool chargeReadySeen{}; // the charge lesson reached full charge; the release throw completes it
+ bool chargeStuckSeen{}; // a held Charge is being ignored: the arena chargeBlocked latch is set (a dodge while the button was held) and the hold never clears it until released. The lesson text names the release-and-hold-again recovery (DEV-131/DEV-138 batch, hardware Test 04: one R2 hold did not advance Charge).
+ bool antidoteStuckSeen{}; // a held Guard+Confirm is being ignored: the pair was already held when the Poison lesson began, so requireRelease's edge tracker suppresses it until released. The lesson text names the release-and-press-again recovery (same batch: the antidote action was skipped after Revive/Cure, which are completed by holding Confirm).
  int partnerSlot{-1}; // the training-partner slot (lowest non-present slot), or -1 when the party is full
  std::array<int,12> reviveBaseline{},cureBaseline{};
  int collectPressTick{-1},collectPressPlayer{-1},collectPressInventory{};
@@ -65,7 +67,7 @@ struct MovesTutorial {
   arena.allowRevive=true; // the regional-encounter mechanism; the revive/cure block runs here
   arena.targetHealth=100;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { arena.players[i].inventory=4; spawnX[i]=arena.players[i].x; spawnZ[i]=arena.players[i].z; }
-  partnerSlot=-1; guardTicks=0; chargeReadySeen=false; collectPressTick=-1; collectPressPlayer=-1;
+  partnerSlot=-1; guardTicks=0; chargeReadySeen=false; chargeStuckSeen=false; antidoteStuckSeen=false; collectPressTick=-1; collectPressPlayer=-1;
   qte.reset(); qteStarted=false; qteRan=false; qteSucceeded=false;
   requireRelease();
  }
@@ -111,7 +113,7 @@ struct MovesTutorial {
   return false;
  }
  void enterLesson(Arena& arena,unsigned presence) {
-  lessonTicks=0; guardTicks=0; chargeReadySeen=false; collectPressTick=-1; collectPressPlayer=-1;
+  lessonTicks=0; guardTicks=0; chargeReadySeen=false; chargeStuckSeen=false; antidoteStuckSeen=false; collectPressTick=-1; collectPressPlayer=-1;
   requireRelease();
   arena.targetHealth=100; // the target is endlessly re-hittable; every lesson starts fresh
   for(unsigned i=0;i<12;i++) if(present(i,presence)) {
@@ -205,6 +207,14 @@ struct MovesTutorial {
     // completes the lesson, so a dodge-cancel plus a normal throw
     // never counts. chargeReadySeen drives the "Charged!" text.
     for(unsigned i=0;i<12;i++) if(present(i,presence) && (arena.players[i].events&16u)!=0) chargeReadySeen=true;
+    // A held Charge the arena is ignoring: chargeBlocked is set (a
+    // dodge while the button was held) and only a charge-false tick
+    // clears it, so the hold never charges until released. The latch
+    // itself is pinned arena behaviour (charge_stack_tests: a join
+    // straight out of a disconnect never starts); the lesson names
+    // the recovery instead of leaving the player on a dead button.
+    chargeStuckSeen=false;
+    for(unsigned i=0;i<12;i++) if(present(i,presence) && in[i].connected && !in[i].cancel && in[i].charge && arena.players[i].chargeBlocked && !arena.players[i].charging) chargeStuckSeen=true;
     for(const auto& e:arena.eggs) if(e.active && e.fullCharge && e.owner>=0 && e.owner<12 && present(static_cast<unsigned>(e.owner),presence)) complete=true;
     break;
    }
@@ -248,9 +258,17 @@ struct MovesTutorial {
     // practice doses/ticks here. It never calls Session::useAntidote()
     // and never touches meal.diners: the rehearsal consumes no
     // antidote and spends no tickets; the text states the real cost.
+    // A held Guard+Confirm the edge tracker is suppressing: the pair
+    // was already held when the lesson began (carried out of Cure,
+    // which is completed by holding Confirm), so requireRelease filled
+    // antidoteHeld and the hold never fires until released. The
+    // fresh-press rule itself is pinned (a pre-held combo must not
+    // complete the lesson); the lesson names the recovery instead.
+    antidoteStuckSeen=false;
     for(unsigned i=0;i<12;i++) if(present(i,presence)) {
      const bool held=in[i].connected && !in[i].cancel && in[i].guard && in[i].interact;
      if(held && !antidoteHeld[i] && arena.players[i].poisonDoses>0) { arena.players[i].poisonDoses=0; arena.players[i].poisonTicks=0; complete=true; }
+     if(held && antidoteHeld[i] && arena.players[i].poisonDoses>0) antidoteStuckSeen=true;
      antidoteHeld[i]=held;
     }
     break;
@@ -291,6 +309,7 @@ inline std::string tutorialText(const MovesTutorial& t) {
   case TutorialLesson::Charge:
    out+="Charge\n";
    out+=t.chargeReadySeen?"Charged! Release {Charge} to throw a charged egg.":"Hold {Charge} until the charge is ready, then release to throw a charged egg. A charged egg hits harder. (touch: charging has no touch button yet, skip this lesson with {Dodge})";
+   if(t.chargeStuckSeen && !t.chargeReadySeen) out+="\nThat hold is not charging: release {Charge} and hold it again.";
    break;
   case TutorialLesson::ChargeTogether: out+="Charge together\nAlone, a charged egg hits for its own damage. With friends, charge together for more: stand touching, start charging within half a second of each other, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack. (This one is words only: a stack needs a real fight and a second charger. Press {Confirm} to continue.)"; break;
   case TutorialLesson::Guard: out+="Guard\nHold {Guard} to brace. Guarding halves boss damage and blocks thrown eggs. (touch: guarding has no touch button yet, skip this lesson with {Dodge})"; break;
@@ -303,7 +322,11 @@ inline std::string tutorialText(const MovesTutorial& t) {
    out+="Cure poison\n";
    out+=t.partnerSlot>=0?"A training partner is poisoned. Stand next to them and hold {Confirm} to cure them. You must stand still. (touch: hold INTERACT)":"Cure: stand beside a poisoned teammate and hold {Confirm} to cure them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
    break;
-  case TutorialLesson::Poison: out+="Poison and antidote\nYou are poisoned. Poison drains 1 health per dose every half second, and at 2 doses it spreads to a teammate standing close to you.\nHold {Guard} and {Confirm} together to cure yourself. In a real fight that spends one antidote, so buy antidotes first: 2 noodle tickets each, up to 6. A teammate can also cure you the way you cured the training partner: stand close and hold {Confirm}."; break;
+  case TutorialLesson::Poison: {
+   out+="Poison and antidote\nYou are poisoned. Poison drains 1 health per dose every half second, and at 2 doses it spreads to a teammate standing close to you.\nHold {Guard} and {Confirm} together to cure yourself. In a real fight that spends one antidote, so buy antidotes first: 2 noodle tickets each, up to 6. A teammate can also cure you the way you cured the training partner: stand close and hold {Confirm}.";
+   if(t.antidoteStuckSeen) out+="\nThat hold did not count: release {Guard} and {Confirm}, then hold them together again.";
+   break;
+  }
   case TutorialLesson::BossReading: out+="Read the boss\nEvery boss attack starts with a short wind-up. The floor shows where the hit lands: a marked shape is damage, so step out of it before it fires.\nAlone, the first Golden Chicken carries 600 health in each of its three phases, 1800 in all. A full-charge egg deals 30, so that is 60 full-charge hits alone. More players, a tougher bird. When the fight changes phase it says so, and every lock breaks.\nSome bosses mark the floor. Throw an egg across a marked panel to vent it before it bursts. Some pull loose eggs toward one point, then fire along a line: do not stand in the line. Some strike a vessel three times: it breaks on the third, so move clear before then.\nPress {Confirm} to continue."; break;
   case TutorialLesson::Hunger: out+="Eat before a fight\nFood sets how you start a fight. Starving (under 20 fullness): 90 health, 9 eggs. Peckish (20 to 59): 100 health, 12 eggs. Satisfied (60 to 89): 100 health, 14 eggs. Full (90 and up): 100 health, 16 eggs. You start Peckish, and you cannot eat once you are Full. Food slowly drains while you fight, so eat before a rematch, not during one.\nPress {Confirm} to continue."; break;
   case TutorialLesson::Builder: out+="Strengthen your bowl\n\"Strengthen your bowl and equipment\" means: open the Bowl Builder and spend what you have earned. It has four parts: Bowl, Ingredients, Techniques, and Attributes. Attributes are Vitality (more health), Strength (harder eggs), Agility (faster walking, quicker dodge), Technique (faster charge), Endurance (shorter stuns), Precision (faster eggs), and Culinary Mastery (stronger synergies). Only things you own can be equipped. You earn more from quests, from levels, and from tasting at the counter.\nPress {Confirm} to continue."; break;

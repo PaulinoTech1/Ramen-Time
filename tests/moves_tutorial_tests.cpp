@@ -47,6 +47,36 @@ static void skipLesson(Session& s,unsigned presence) {
 static void frame(Session& s,Inputs in,unsigned presence,int steps) {
  for(int t=0;t<steps;t++) { s.step(in,presence); for(auto& i:in) { i.fire=false; i.dodge=false; i.cancel=false; i.collect=false; } }
 }
+// Drive a fresh session to the Charge lesson, the way the walkthrough
+// does. The session arrives in the Charge lesson on the tick the Dodge
+// lesson completes, with dodgeHeld set by requireRelease.
+static void driveToCharge(Session& s) {
+ acceptOffer(s,1);
+ for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].x=1; s.step(in,1); }
+ steerTo(s,Arena::pad(0),Arena::padZ(0),1);
+ for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Pickup;t++) { auto in=idle(); in[0].collect=true; s.step(in,1); }
+ for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Aim;t++) { auto in=idle(); in[0].aimX=1; s.step(in,1); }
+ { auto in=idle(); in[0].lockToggle=true; s.step(in,1); }
+ for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Throw;t++) { auto in=idle(); in[0].fire=true; s.step(in,1); }
+ steerTo(s,0,2,1);
+ { auto in=idle(); in[0].aimX=0; in[0].aimZ=-1; in[0].fire=true; s.step(in,1); }
+ for(int t=0;t<180 && s.tutorial.lesson==TutorialLesson::HitTarget;t++) s.step(idle(),1);
+ s.step(idle(),1);
+ { auto in=idle(); in[0].dodge=true; s.step(in,1); }
+}
+// Continue from the Charge lesson to the Poison lesson, holding Confirm
+// from the Revive lesson onward without ever releasing it, the way a
+// player who revives and cures by holding Confirm arrives at Poison.
+static void driveToPoisonHoldingConfirm(Session& s) {
+ driveToCharge(s);
+ for(int t=0;t<70;t++) { auto in=idle(); in[0].charge=true; s.step(in,1); }
+ for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Charge;t++) s.step(idle(),1);
+ s.step(idle(),1);
+ { auto in=idle(); in[0].interact=true; s.step(in,1); }
+ for(int t=0;t<40 && s.tutorial.lesson==TutorialLesson::Guard;t++) { auto in=idle(); in[0].guard=true; s.step(in,1); }
+ for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Revive;t++) { auto in=idle(); in[0].interact=true; s.step(in,1); }
+ for(int t=0;t<150 && s.tutorial.lesson==TutorialLesson::Cure;t++) { auto in=idle(); in[0].interact=true; s.step(in,1); }
+}
 int main() {
  // --- The offer: due on arrival page 0, accepts on a fresh Dodge edge ---
  {
@@ -263,6 +293,48 @@ int main() {
   s.arena.players[0].inventory=0; // every egg missed
   s.step(idle(),1);
   require(s.arena.players[0].inventory==4,"HitTarget refills an empty hand so the player can keep throwing");
+ }
+ // --- Stuck holds name their recovery (DEV-131/DEV-138 batch, hardware Test 04) ---
+ // Charge: holding R2 across a dodge latches chargeBlocked and the held
+ // R2 is ignored until released. The lesson stays on Charge, the hold
+ // never charges, and the text names the release-and-hold-again
+ // recovery; releasing and holding fresh completes the lesson.
+ {
+  Session s=freshGame();
+  driveToCharge(s);
+  require(s.tutorial.lesson==TutorialLesson::Charge,"the drive reaches the Charge lesson");
+  // Circle held continuously from the Dodge-completion tick (no release
+  // tick in between, or dodgeHeld clears and the next press is a fresh
+  // edge that skips): the held Circle re-dodges when the cooldown
+  // expires, latching chargeBlocked while R2 is still held.
+  for(int t=0;t<130;t++) { auto in=idle(); in[0].charge=true; in[0].dodge=true; s.step(in,1); }
+  require(s.tutorial.lesson==TutorialLesson::Charge,"a held R2 across a dodge does not complete or skip the Charge lesson");
+  require(!s.tutorial.chargeReadySeen && s.arena.players[0].chargeTicks==0 && s.arena.players[0].chargeBlocked,"a held R2 across a dodge never charges");
+  require(s.tutorial.chargeStuckSeen && contains(tutorialText(s.tutorial),"release {Charge} and hold it again"),"the Charge lesson names the release-and-hold-again recovery while the hold is stuck");
+  s.step(idle(),1);
+  for(int t=0;t<70;t++) { auto in=idle(); in[0].charge=true; s.step(in,1); }
+  require(s.tutorial.chargeReadySeen,"releasing and holding Charge fresh reaches full charge");
+  for(int t=0;t<10 && s.tutorial.lesson==TutorialLesson::Charge;t++) s.step(idle(),1);
+  require(s.tutorial.lesson==TutorialLesson::ChargeTogether,"releasing a full charge completes the Charge lesson");
+ }
+ // Poison: carrying the Confirm hold out of Cure (which is completed by
+ // holding Confirm) and adding Guard never fires, because requireRelease
+ // filled antidoteHeld on entry. The lesson stays on Poison, the doses
+ // stay, and the text names the release-and-press-again recovery;
+ // releasing and pressing fresh cures.
+ {
+  Session s=freshGame();
+  driveToPoisonHoldingConfirm(s);
+  require(s.tutorial.lesson==TutorialLesson::Poison,"the drive reaches the Poison lesson with Confirm still held");
+  require(s.arena.players[0].poisonDoses==1,"the Poison lesson poisons the player on entry");
+  for(int t=0;t<30;t++) { auto in=idle(); in[0].guard=true; in[0].interact=true; s.step(in,1); }
+  require(s.tutorial.lesson==TutorialLesson::Poison,"a carried Guard+Confirm hold does not cure the practice poison");
+  require(s.arena.players[0].poisonDoses==1,"the carried hold leaves the doses in place");
+  require(s.tutorial.antidoteStuckSeen && contains(tutorialText(s.tutorial),"release {Guard} and {Confirm}, then hold them together again"),"the Poison lesson names the release-and-press-again recovery while the hold is stuck");
+  s.step(idle(),1);
+  { auto in=idle(); in[0].guard=true; in[0].interact=true; s.step(in,1); }
+  require(s.tutorial.lesson==TutorialLesson::BossReading,"a fresh Guard+Confirm press cures the practice poison");
+  require(s.arena.players[0].poisonDoses==0,"the fresh cure clears the doses");
  }
  // --- Any present player's success advances; disconnects strand nobody ---
  {

@@ -79,4 +79,13 @@ final class HudFocus {
   }
   return out.toString();
  }
+ /** The world label: the world content plus the disconnected line the
+  * opening branch appends, so a pad that drops while walking shows its
+  * token in the world HUD too (DEV-131: the world branch never read
+  * the connected flags, so the token had nowhere to come from). With
+  * no disconnects the label is exactly the world content. */
+ static String worldLabel(String worldContent,int mask,boolean[] connected) {
+  String line=disconnectedLine(mask,connected);
+  return line.isEmpty()?worldContent:worldContent+"\n"+line;
+ }
 }

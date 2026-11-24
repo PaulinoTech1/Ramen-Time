@@ -77,6 +77,14 @@ public final class HudFocusChecks {
   check(HudFocus.disconnectedLine(3,new boolean[]{true,false,true,true,true,true,true,true,true,true,true,true}).equals("P2 DISCONNECTED"),"connected players are skipped");
   check(HudFocus.disconnectedLine(4095,null).equals(""),"null flags name nobody");
   check(HudFocus.disconnectedLine(4096,new boolean[12]).equals(""),"bits above the roster are ignored");
+  // World label (DEV-131): the world HUD appends the same disconnected
+  // line the opening branch appends; with no disconnects it is exactly
+  // the world content.
+  check(HudFocus.worldLabel("Next: take the gate.",0,new boolean[12]).equals("Next: take the gate."),"world label is unchanged with no presence");
+  check(HudFocus.worldLabel("Next: take the gate.",1,new boolean[]{true,true,true,true,true,true,true,true,true,true,true,true}).equals("Next: take the gate."),"world label is unchanged when the present player is connected");
+  check(HudFocus.worldLabel("Next: take the gate.",1,new boolean[12]).equals("Next: take the gate.\nP1 DISCONNECTED"),"world label appends the token for a dropped player");
+  check(HudFocus.worldLabel("Next: take the gate.",5,new boolean[]{false,true,false,false,false,false,false,false,false,false,false,false}).equals("Next: take the gate.\nP1 DISCONNECTED · P3 DISCONNECTED"),"world label joins two dropped players in slot order");
+  check(HudFocus.worldLabel("Next: take the gate.",4095,null).equals("Next: take the gate."),"world label with null flags is unchanged");
   System.out.println("HudFocusChecks: "+checks+" checks passed");
  }
 }

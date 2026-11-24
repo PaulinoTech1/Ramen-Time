@@ -120,7 +120,7 @@ void main() {
 #ifdef EGGS
  pos=p*vec3(.075,.11,.075)+instancePosition;
  normal=normalize(n/vec3(.075,.11,.075));
- albedo=vec3(.72,.55,.26); // kEggPickup (gameplay/atmosphere.h): keep in sync; the CPU egg boxes use the constant.
+ albedo=vec3(.92,.68,.32); // kEggPickup (gameplay/atmosphere.h): keep in sync; the CPU egg boxes use the constant.
  vUv=vec2(0.); vMaterial=vec3(-1.,.85,0.);
 #else
  vUv=uv; vMaterial=material;

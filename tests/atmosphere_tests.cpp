@@ -13,6 +13,32 @@ long checks=0;
 void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"atmosphere assertion failed: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
 bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
+// DEV-138 scatter-egg render model: the GPU EGGS program in
+// app/src/main/cpp/gfx.h, vertex stage. ambient = mix(outdoor, indoor)
+// + rim term (warm lantern pools omitted: they only add light, so
+// pool=0 is the dimmest, worst case); direct = (.82,.68,.46) * band(ndl)
+// with bands 1.0 / 0.68 / 0.42 at ndl thresholds 0.62 / 0.30; total =
+// (ambient + direct) * ao; rendered = albedo * total (materialShade 1,
+// shadow factor 1 on the lit face, specular omitted: at most ~0.011,
+// and omitting it only dims the result). Sun kShadowSunDir
+// (0.35,1,0.65); rim direction (0,0.55,0.85). The normal is normalized
+// here; ao is the contact-AO factor (0.80 at the device-sampled point,
+// 0.838 at the brightest centre).
+Rgb scatterEgg(const Rgb& albedo,bool indoor,float nx,float ny,float nz,float ao) {
+ const float nl=std::sqrt(nx*nx+ny*ny+nz*nz);
+ nx/=nl; ny/=nl; nz/=nl;
+ const float sl=std::sqrt(0.35f*0.35f+1.f+0.65f*0.65f);
+ const float sx=0.35f/sl,sy=1.f/sl,sz=0.65f/sl;
+ const float rl=std::sqrt(0.55f*0.55f+0.85f*0.85f);
+ const float ry=0.55f/rl,rz=0.85f/rl;
+ const float ndl=nx*sx+ny*sy+nz*sz;
+ const float band=ndl>0.62f?1.f:ndl>0.30f?0.68f:0.42f;
+ const float rim=1.f-std::fmax(0.f,ny*ry+nz*rz);
+ Rgb amb=indoor?Rgb{0.34f,0.28f,0.24f}:Rgb{0.28f,0.32f,0.40f};
+ amb.r+=0.09f*rim*rim; amb.g+=0.07f*rim*rim; amb.b+=0.05f*rim*rim;
+ const float tr=(amb.r+0.82f*band)*ao,tg=(amb.g+0.68f*band)*ao,tb=(amb.b+0.46f*band)*ao;
+ return Rgb{std::fmin(1.f,albedo.r*tr),std::fmin(1.f,albedo.g*tg),std::fmin(1.f,albedo.b*tb)};
+}
 Weather rainWeather() {
  Weather w;
  w.phase=WeatherPhase::Rain; w.phaseTicks=0; w.wetness=1000; w.particleTick=0;
@@ -164,33 +190,65 @@ int main() {
     "the atmosphere light ambient and diffuse stay in range under every tint");
   }
  }
- // --- Grayscale ladder (Batch N1, DEV-138/G-065 device numbers) ---
+ // --- DEV-138 rendered-colour contrast (Batch dev138, 2026-11-23) ---
+ // N1 modelled boxes as lit (litShade 0.9138) and scatter eggs as flat;
+ // the device proved both wrong: the ground egg still measured 2.61:1
+ // and the red ring 2.49:1. Boxes render FLAT (tint*shade, top shade
+ // 1.0, so a lit top face renders its albedo exactly), and scatter
+ // eggs render through the GPU EGGS program (gfx.h). The pins below
+ // use those real models against the device-measured Kettle floor
+ // (59,61,66), the ground the hardware protocol samples. The scatter
+ // model is calibrated first: with the pre-fix egg albedo it must
+ // reproduce the device egg sample, or the model has drifted from the
+ // shader and the pins below mean nothing.
  {
-  // The host model reproduces the device capture: the amber ring
-  // measures ~181 shaded against the device's ~181, so the shaded
-  // values below are the device values, not a second model.
-  require(near(shadedGrayLuma(kTelegraphAmber)*255.f,181.f,3.f),
-   "amber ring shades to the G-065 device value (~181)");
-  // Execute: the white inner ring clears the device-measured ~80 floor
-  // by far more than the red outer ring's ~30 did, and outshines the
-  // red outer ring, so the execute state reads in grayscale.
-  require(shadedGrayLuma(kTelegraphExecuteInner)*255.f-80.f>=kExecuteInnerMinGraySeparation,
-   "white execute inner ring clears the device floor");
-  require(shadedGrayLuma(kTelegraphExecuteInner)>shadedGrayLuma(kTelegraphRed),
+  // Calibration: the old egg (0.72,0.55,0.26) under the scatter model
+  // at the device-sampled point (indoor, up normal, AO 0.80) renders
+  // (173,109,38), the device sample (175,109,38) within a few counts.
+  const Rgb calibrated=scatterEgg(Rgb{0.72f,0.55f,0.26f},true,0.f,1.f,0.f,0.80f);
+  require(std::fabs(calibrated.r*255.f-175.f)<=6.f && std::fabs(calibrated.g*255.f-109.f)<=6.f && std::fabs(calibrated.b*255.f-38.f)<=6.f,
+   "scatter model reproduces the device egg sample with the pre-fix albedo");
+  // Red outer ring: the flat top clears 3:1, and so does a 50/50
+  // top/front edge-blend pixel, so the ring reads even on its edges.
+  require(contrastRatio(kTelegraphRed,kKettleFloor)>=kDev138MinContrast,
+   "red outer ring flat top clears 3:1 against the Kettle floor");
+  const Rgb redFront=scaleRgb(kTelegraphRed,0.85f);
+  const Rgb redEdge{(kTelegraphRed.r+redFront.r)*0.5f,(kTelegraphRed.g+redFront.g)*0.5f,(kTelegraphRed.b+redFront.b)*0.5f};
+  require(contrastRatio(redEdge,kKettleFloor)>=kDev138MinContrast,
+   "red outer ring edge blend still clears 3:1 against the Kettle floor");
+  // Ground (scatter) egg: every band-1 surface point, indoor and out,
+  // at the sampled AO values, clears 3:1. Worst is 3.82.
+  const float normals[4][3]={{0.f,1.f,0.f},{0.f,0.8f,0.6f},{0.3f,0.8f,0.5f},{0.f,0.9f,0.44f}};
+  for(bool indoor:{true,false}) for(const auto& n:normals) for(float ao:{0.80f,0.838f}) {
+   require(contrastRatio(scatterEgg(kEggPickup,indoor,n[0],n[1],n[2],ao),kKettleFloor)>=kDev138MinContrast,
+    "scatter egg clears 3:1 at every band-1 point, indoor and outdoor");
+  }
+  // Representative indoor point, by name: (221,135,46), 3.93:1.
+  require(contrastRatio(scatterEgg(kEggPickup,true,0.f,1.f,0.f,0.80f),kKettleFloor)>=kDev138MinContrast,
+   "scatter egg representative indoor point clears 3:1");
+  // Brightest scatter centre stays clear of the amber ring in
+  // grayscale, so a pickup never reads as a danger zone.
+  const float brightLuma=grayLuma(scatterEgg(kEggPickup,true,0.f,1.f,0.f,0.838f))*255.f;
+  require(grayLuma(kTelegraphAmber)*255.f-brightLuma>=40.f,
+   "brightest scatter egg centre stays 40 luma clear of the amber ring");
+  // Pile eggs are flat boxes: top and front both clear 3:1.
+  require(contrastRatio(kEggPickup,kKettleFloor)>=kDev138MinContrast,
+   "pile egg flat top clears 3:1 against the Kettle floor");
+  require(contrastRatio(scaleRgb(kEggPickup,0.85f),kKettleFloor)>=kDev138MinContrast,
+   "pile egg front face clears 3:1 against the Kettle floor");
+  // Amber and white are untouched and still read: amber 7.20, white 10.87.
+  require(contrastRatio(kTelegraphAmber,kKettleFloor)>=7.0f,
+   "amber telegraph still clears 7:1 against the Kettle floor");
+  require(contrastRatio(kTelegraphExecuteInner,kKettleFloor)>=10.0f,
+   "white execute inner ring still clears 10:1 against the Kettle floor");
+  // Execute: the white inner ring clears the Kettle floor by far more
+  // than the red outer ring, so the execute state reads in grayscale.
+  require(grayLuma(kTelegraphExecuteInner)*255.f-grayLuma(kKettleFloor)*255.f>=kExecuteInnerMinGraySeparation,
+   "white execute inner ring clears the Kettle floor in grayscale");
+  require(grayLuma(kTelegraphExecuteInner)>grayLuma(kTelegraphRed),
    "the execute inner ring outshines the red outer ring in grayscale");
-  // Eggs: separated from the amber telegraph ring and still clear of
-  // the floor, so a pickup never reads as a danger zone in grayscale.
-  require((shadedGrayLuma(kTelegraphAmber)-shadedGrayLuma(kEggPickup))*255.f>=kEggAmberMinGraySeparation,
-   "egg pickups separate from the amber telegraph in grayscale");
-  require(shadedGrayLuma(kEggPickup)*255.f-80.f>=kEggFloorMinGraySeparation,
-   "egg pickups stay clear of the floor in grayscale");
-  require(contrastRatio(kEggPickup,kDistrictGround)>=2.0f,
-   "egg pickups keep WCAG contrast against the district ground");
   require(kEggPickup.r>kEggPickup.g && kEggPickup.g>kEggPickup.b,
    "egg pickups stay warm in colour (R>G>B)");
-  // The red outer ring is unchanged: its contrast floor still holds.
-  require(telegraphContrast(kTelegraphRed,kDistrictGround,{ {1.f,1.f,1.f},1.f })>=kTelegraphRedMinContrast,
-   "red outer ring keeps its contrast floor (unchanged)");
  }
  // --- A full frame is valid in every area, at every hour, in rain ---
  {
