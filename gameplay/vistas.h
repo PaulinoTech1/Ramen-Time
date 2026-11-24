@@ -75,11 +75,11 @@ inline constexpr std::array<Vista,5> kVistas{{
  {"elm_park","Elm Park","Elm Park, Worcester, Massachusetts",
   "Elm Park. One of the first public park purchases in the United States, 1854. Distant green mass, no new area.",
   "elmpark-01.jpg, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Elm_Park,_Wooden_Bridge,_Worcester,_MA.JPG",
-  AreaId::WorcesterCommon,-2.f,5.6f,-2.f,2.f,1.f,true,true,false,false},
+  AreaId::WorcesterCommon,-2.f,7.6f,-2.f,2.f,1.f,true,true,false,false},
  {"green_hill_park","Green Hill Park","301 Green Hill Parkway, Worcester, Massachusetts",
   "Green Hill Park, 301 Green Hill Parkway. Worcester's largest park, almost 500 acres. Distant green mass with a park-guide stand at (2,0); no live park shell.",
   "aerial-greenhill.jpg, public domain (USGS), https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export",
-  AreaId::Market,2.f,-5.6f,2.f,0.f,1.f,true,true,false,false},
+  AreaId::Market,2.f,-7.6f,2.f,0.f,1.f,true,true,false,false},
  {"antiquarian_society","American Antiquarian Society","185 Salisbury Street, Worcester, Massachusetts",
   "American Antiquarian Society, 185 Salisbury Street. Founded 1812, Antiquarian Hall completed late 1910. Panel only; the building stands at 185 Salisbury Street, not on Norwich Street.",
   "aas-01.jpg, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:American_Antiquarian_Society.jpg",
@@ -210,7 +210,7 @@ inline bool validVistas() {
   const auto b=modelBounds(placed);
   if(b.minY<-0.001f) return false;
   if(v.distant) {
-   if(!(std::fabs(v.backdropX)>7.f || std::fabs(v.backdropZ)>3.8f)) return false;
+   if(!(std::fabs(v.backdropX)>7.f || std::fabs(v.backdropZ)>5.8f)) return false;
   } else {
    const float w=b.maxX-b.minX;
    if(!(w>0.f && w<=1.2f)) return false;

@@ -64,7 +64,7 @@ int main() {
    const auto m=buildCounterModel(r,1u<<static_cast<unsigned>(i));
    const auto& body=m.parts[11];
    require(near(centerX(body),kCounterSeatX[static_cast<std::size_t>(i)]),"each diner body sits at its seat");
-   require(near(centerZ(body),-2.3f),"each diner body sits at the counter depth");
+   require(near(centerZ(body),-4.3f),"each diner body sits at the counter depth");
    float pr,pg,pb; playerColor(i,pr,pg,pb);
    require(near(body.r,pr) && near(body.g,pg) && near(body.b,pb),"each diner body uses its player color");
   }
@@ -115,7 +115,7 @@ int main() {
   Restaurant r; r.diners[11].tray[0]=1;
   const auto m=buildCounterModel(r,1u<<11);
   require(m.parts.size()==static_cast<std::size_t>(11+dinerParts(11)+1),"a tray item adds a part for slot 11");
-  require(near(centerZ(m.parts.back()),-3.3f),"the tray item sits on the counter");
+  require(near(centerZ(m.parts.back()),-5.3f),"the tray item sits on the counter");
  }
  // --- The counter body spans every seat ---
  {

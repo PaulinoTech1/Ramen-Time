@@ -110,7 +110,7 @@ int main() {
  const auto stop=w.walkers[0]; in=idle(); in[0].x=1; in[0].connected=false; w.step(in,15); require(w.walkers[0].x==stop.x,"disconnect freezes walker");
  in[0].connected=true; w.step(in,14); require(w.walkers[0].x==stop.x,"absent slot cannot walk"); in[0].cancel=true; w.step(in,15); require(w.walkers[0].x==stop.x,"cancelled slot cannot walk");
  in=idle(); in[0].x=std::numeric_limits<float>::quiet_NaN(); in[0].z=std::numeric_limits<float>::infinity(); w.step(in,15); require(validWorld(w) && w.walkers[0].x==stop.x,"invalid input floats neutralized");
- w.walkers[0]={0,-2.85f}; in=idle(); in[0].z=-1; for(int t=0;t<60;t++) w.step(in,15); require(w.walkers[0].z>=-2.9f,"Market counter collision blocker");
+ w.walkers[0]={0,-4.85f}; in=idle(); in[0].z=-1; for(int t=0;t<60;t++) w.step(in,15); require(w.walkers[0].z>=-4.9f,"Market counter collision blocker");
  w.walkers[0]={0,0}; walkToGate(w); cross(w); require(w.area==AreaId::Canal && w.visited==3 && w.visits[1]==1,"walking to the Market east gate and pressing Confirm travels to the Canal with persistent visit"); cache(w);
  // nearGate still reads the gate zone: park at the Canal west gate with
  // the travel cooldown running, so standing there does not bounce back.
@@ -174,21 +174,21 @@ int main() {
  w.walkers[0]={-5.f,2.f}; require(w.nearLedgerOffice(0) && !w.nearUnionStation(0),"the ledger office side is not the station examine");
  w.walkers[0]={0.f,0.f}; require(!w.nearUnionStation(0),"the street center is not the station examine");
  // Technocopia (Day 3 G4): the makerspace entrance on Portland Street's
- // north side, centred on the doorway stoop at (2,-4.5); the lobby exit
+ // north side, centred on the doorway stoop at (2,-6.5); the lobby exit
  // (left) and elevator (right) are the frozen interior triggers.
- w.walkers[0]={2.f,-3.8f}; require(w.nearTechnocopiaEntrance(0) && !w.nearUnionStation(0),"in front of the glass doorway is the Technocopia entrance");
+ w.walkers[0]={2.f,-5.8f}; require(w.nearTechnocopiaEntrance(0) && !w.nearUnionStation(0),"in front of the glass doorway is the Technocopia entrance");
  w.walkers[0]={2.f,-2.f}; require(!w.nearTechnocopiaEntrance(0),"the Salisbury Mansion marker is not the Technocopia entrance");
  w.walkers[0]={5.f,-2.f}; require(!w.nearTechnocopiaEntrance(0),"Union Station is not the Technocopia entrance");
  w.walkers[0]={0.f,0.f}; require(!w.nearTechnocopiaEntrance(0),"the street center is not the Technocopia entrance");
  // Placement rule: the entry centre is more than 2.0 from every other
- // Portland trigger centre (Salisbury 2.50, Union Station 3.91, rail
- // platform 7.16, ledger office 9.55, lantern house 7.43, gates 6.36+).
+ // Portland trigger centre (Salisbury 4.50, Union Station 5.41, rail
+ // platform 9.01, ledger office 11.01, lantern house 8.32, gates 7.91+).
  {
   const float ex=kTechnocopiaEntranceX,ez=kTechnocopiaEntranceZ;
   auto d2=[&](float x,float z) { const float dx=ex-x,dz=ez-z; return dx*dx+dz*dz; };
   require(d2(2.f,-2.f)>4.f && d2(5.f,-2.f)>4.f && d2(5.f,2.f)>4.f && d2(-5.f,2.f)>4.f && d2(-5.f,-2.f)>4.f,"the entry centre clears every Portland landmark, plaque, and boss trigger by more than 2.0");
-  require(d2(6.5f,0.f)>4.f && d2(-6.5f,0.f)>4.f && d2(0.f,3.8f)>4.f,"the entry centre clears every Portland gate by more than 2.0");
-  require(d2(2.f,-2.f)>6.24f && d2(2.f,-2.f)<6.26f,"the entry centre sits exactly 2.50 from the Salisbury marker");
+  require(d2(6.5f,0.f)>4.f && d2(-6.5f,0.f)>4.f && d2(0.f,5.8f)>4.f,"the entry centre clears every Portland gate by more than 2.0");
+  require(d2(2.f,-2.f)>20.24f && d2(2.f,-2.f)<20.26f,"the entry centre sits exactly 4.50 from the Salisbury marker");
  }
  // The entry, exit, and elevator functions refuse the wrong state.
  {
@@ -443,7 +443,7 @@ int main() {
    require(wnr.gateDestination(0)==AreaId::Count,"one step outside the trigger clears the prompt");
    // Cross-street gates: Kelley Square north -> Common via Main Street.
    wnr.area=AreaId::KelleySquare; wnr.refresh(1);
-   wnr.walkers[0]={0.f,-3.8f};
+   wnr.walkers[0]={0.f,-5.8f};
    require(wnr.gateSide(0)==2 && wnr.gateDestination(0)==AreaId::WorcesterCommon,"the Kelley Square north gate leads to the Common");
    require(wnr.gatePrompt(0)=="North gate: ???. Press Confirm to go.","the north-gate prompt hides the unvisited Common behind ???");
    // Interiors have no street gates.

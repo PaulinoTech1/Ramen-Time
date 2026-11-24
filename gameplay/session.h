@@ -1113,8 +1113,8 @@ struct Session {
  // only literals, from the pedestrian keep-out rules (pedestrianClear).
  bool separationClear(float x,float z) const {
   if(!std::isfinite(x) || !std::isfinite(z)) return false;
-  if(std::abs(x)>7.f || std::abs(z)>3.8f) return false;
-  if(world.area==AreaId::Market && std::abs(x)<2.95f && z<-2.9f) return false;
+  if(std::abs(x)>7.f || std::abs(z)>5.8f) return false;
+  if(world.area==AreaId::Market && std::abs(x)<2.95f && z<-4.9f) return false;
   DistrictWorld scratch;
   scratch.area=world.area;
   scratch.walkers[0].x=x;
@@ -1243,11 +1243,14 @@ struct Session {
  // would fire. Mirrors the routing loop's branch order exactly,
  // including the guards (undefeated regionals/pigs, rematch
  // availability, the open Susano gate), so overlaps resolve the
- // way a real press resolves them: the bell tower and truffle
- // house discs overlap, and the convergence circle touches the
- // glass garden, so bossSpotAt alone (first covering trigger,
+ // way a real press resolves them: the convergence circle touches the
+ // glass garden, and the Ledger Office and Lantern House discs touch
+ // on Portland Street, so bossSpotAt alone (first covering trigger,
  // guards ignored) would misroute presses where an earlier boss
- // is defeated or a later boss covers the same ground. The Susano
+ // is defeated or a later boss covers the same ground. (The bell
+ // tower and truffle house discs used to overlap; the walking-space
+ // layout pushed the bell tower to (-4,6.5), 4.61 from the truffle
+ // house, so those two discs are separate now.) The Susano
  // entry mirrors the choice branch's claim: the offer press (any
  // player) or the accept press (host only). The wipe retry
  // intercepts only presses this helper maps to the wiped boss;
@@ -4687,7 +4690,7 @@ struct Session {
     // Truffle House sits 5.10 away, the Convergence circle 7.07 away,
     // Mechanics Hall 5.39 away, Turtle Boy 3.0 away, the Burnside plaque
     // 2.83 away (outside the trigger radius, so the plaque still reads),
-    // and the east gate 7.16 away. The south gate (0,3.8) sits 0.8 away,
+    // and the east gate 7.16 away. The south gate (0,5.8) sits 0.8 away,
     // inside the trigger: the hall fully covers the gate, so the Comb
     // GUARDS the south gate (see kGateGuards) and the party cannot travel
     // to Kelley Square until the Comb is beaten. After the Comb is beaten
@@ -5071,9 +5074,9 @@ struct Session {
     // it, one verified fact per press. LICENSE_PENDING: a reference, not
     // a reproduction; the examine describes facts, never claims a license.
     // A player standing at a gate travels (the NPC rule from M2): the
-    // Southbridge north cross-street gate (0,-3.8) sits 1.8 from the wall
-    // at (0,-2), inside its radius-2 trigger, so without this guard a
-    // north-gate press would examine the wall instead of traveling.
+    // Southbridge north cross-street gate (0,-5.8) sits 3.8 from the wall
+    // at (0,-2), outside its radius-2 trigger, so a north-gate press
+    // travels without this guard; the guard stays as belt-and-braces.
     if(world.area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i) && !world.nearGate(i)) {
      totalityWall.interact(static_cast<int>(i),world.visits[7],presence);
      ambientText=totalityWall.text(presence); ambientTextTicks=240;

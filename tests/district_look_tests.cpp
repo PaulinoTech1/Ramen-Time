@@ -42,11 +42,11 @@ int main() {
  for(int i=0;i<marketLook.count;i++) {
   const auto& m=marketLook.marks[i];
   if(m.r>0.8f && m.g>0.6f && m.b<0.3f) marketYellow=true;
-  // No low mark intrudes on the counter footprint (|x|<2.95, z<-2.9):
+  // No low mark intrudes on the counter footprint (|x|<2.95, z<-4.9):
   // the valance hangs above it (bottom y 2.05), the rest sit south.
   if(m.y-m.sy<1.5f) {
    const float x0=m.x-m.sx, x1=m.x+m.sx, z0=m.z-m.sz;
-   require(!(x1>-2.95f && x0<2.95f && z0<-2.9f),"no low Market mark sits inside the counter footprint");
+   require(!(x1>-2.95f && x0<2.95f && z0<-4.9f),"no low Market mark sits inside the counter footprint");
   }
  }
  require(marketYellow,"the Market carries a yellow identity mark");
@@ -54,7 +54,7 @@ int main() {
  int graniteCurbs=0; bool towpath=false;
  for(int i=0;i<canal.count;i++) {
   const auto& m=canal.marks[i];
-  if(m.r==0.5f && m.g==0.5f && m.b==0.52f && (m.z==3.65f || m.z==-3.65f)) graniteCurbs++;
+  if(m.r==0.5f && m.g==0.5f && m.b==0.52f && (m.z==5.65f || m.z==-5.65f)) graniteCurbs++;
   if(m.r==0.62f && m.g==0.48f && m.z==-2.8f) towpath=true;
  }
  require(graniteCurbs==2,"the Canal carries a granite curb on each long edge");

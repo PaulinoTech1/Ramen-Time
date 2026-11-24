@@ -31,21 +31,21 @@
 // texture is loaded from a file, so the game stays offline-first.
 //
 // Placement rules, all enforced by tests/portland_scene_tests.cpp:
-// - Facades sit outside the walk bounds (z about +/-4.8, world.h
-//   DistrictWorld::buildingZ). The vista sits further out (z 5.6) so
+// - Facades sit outside the walk bounds (z about +/-6.8, world.h
+//   DistrictWorld::buildingZ). The vista sits further out (z 7.6) so
 //   it reads as distant, behind the south facade line.
 // - No prop footprint sits inside a radius-2 trigger, and no prop
 //   sits within 0.3 of a gate plate. The south sidewalk is split
-//   around the south gate plate (x -0.8..0.8, z 3.3..4.3 in native.cpp
-//   drawDistrict), leaving a 0.4 gap on each side.
+//   around the south gate plate (x -1..1, z 5.2..6.4 in native.cpp
+//   drawDistrict), leaving a 0.2 gap on each side.
 // - The Union examine (5,-2) and the rail platform (5,2) are 4.0
 //   apart and the east gate (6.5,0) is 2.5 from the Union examine;
-//   the platform dressing hugs the south facade (z 4.25 and out),
-//   at least 2.25 from the rail platform trigger.
+//   the platform dressing hugs the south facade (z 6.25 and out),
+//   at least 4.25 from the rail platform trigger.
 // - No cars, parked cars, traffic, or car props anywhere (canon).
 // - The Technocopia entrance (44 Portland Street) is the recessed
 //   glass doorway in the Printers Building north facade at x 2,
-//   with a low stoop at (2,-4.5). It does not move: entry stays an
+//   with a low stoop at (2,-6.5). It does not move: entry stays an
 //   interaction, world.h enterTechnocopiaLobby.
 #pragma once
 #include <array>
@@ -72,40 +72,40 @@ inline constexpr std::array<float,3> kPortlandLedgerSpineB{0.20f,0.30f,0.25f};
 inline constexpr std::array<float,3> kPortlandLedgerSpineC{0.30f,0.25f,0.45f};
 inline constexpr std::array<float,3> kPortlandDrawerWood{0.45f,0.30f,0.16f}; // municipal file drawers (kKitMarketWood)
 // Printers Building geometry: 14 wide (x -7..7), 7 stories, plinth
-// 0.6 plus 7 stories of 0.85, parapet to 6.85. North facade, z -4.8,
+// 0.6 plus 7 stories of 0.85, parapet to 6.85. North facade, z -6.8,
 // front toward +z (the street).
 inline constexpr float kPortlandPrintersWidth=14.f;
 inline constexpr float kPortlandPrintersPlinth=0.6f;
 inline constexpr float kPortlandPrintersStoryH=0.85f;
 inline constexpr int kPortlandPrintersStories=7;
-inline constexpr float kPortlandPrintersFacadeZ=-4.8f;
+inline constexpr float kPortlandPrintersFacadeZ=-6.8f;
 inline constexpr float kPortlandEntranceX=2.f; // Technocopia entrance, 44 Portland Street
 inline constexpr float kPortlandLoadingBayX=-3.5f;
 // Union Station vista geometry: reduced silhouette, centre x 4,
-// z 5.6 (behind the south facade line), 5 wide, under 3 high.
+// z 7.6 (behind the south facade line), 5 wide, under 3 high.
 inline constexpr float kPortlandStationX=4.f;
-inline constexpr float kPortlandStationZ=5.6f;
+inline constexpr float kPortlandStationZ=7.6f;
 // A placed prop footprint (ground rect) for the clearance audit.
 // Every part of the scene that reaches the ground is listed here;
 // facade parts share their facade footprint. The tests check each
 // rect against every radius-2 trigger and every gate plate.
 struct PortlandPropFootprint { const char* name; float x; float z; float hx; float hz; };
 inline constexpr std::array<PortlandPropFootprint,15> kPortlandPropFootprints{{
- {"printers facade",0.f,-4.8f,7.f,0.25f},
- {"technocopia entrance stoop",2.f,-4.5f,0.7f,0.25f},
- {"loading bay",-3.5f,-4.8f,1.2f,0.3f},
- {"union station vista",4.f,5.6f,2.5f,0.25f},
- {"ledger office window",-5.f,4.8f,1.1f,0.2f},
- {"ledger file drawers",-3.6f,4.55f,0.6f,0.3f},
- {"south sidewalk west",-4.1f,4.5f,2.9f,0.25f},
- {"south sidewalk east",4.1f,4.5f,2.9f,0.25f},
- {"north sidewalk",0.f,-4.5f,7.f,0.25f},
- {"rail platform metal strip",5.f,4.5f,2.f,0.12f},
- {"platform warning marker west",3.4f,4.5f,0.15f,0.15f},
- {"platform warning marker east",6.3f,4.5f,0.15f,0.15f},
- {"platform wayfinding sign west",4.f,4.6f,0.4f,0.1f},
- {"platform wayfinding sign east",6.f,4.6f,0.4f,0.1f},
- {"platform stair edge",5.f,4.35f,0.9f,0.1f},
+ {"printers facade",0.f,-6.8f,7.f,0.25f},
+ {"technocopia entrance stoop",2.f,-6.5f,0.7f,0.25f},
+ {"loading bay",-3.5f,-6.8f,1.2f,0.3f},
+ {"union station vista",4.f,7.6f,2.5f,0.25f},
+ {"ledger office window",-5.f,6.8f,1.1f,0.2f},
+ {"ledger file drawers",-3.6f,6.55f,0.6f,0.3f},
+ {"south sidewalk west",-4.1f,6.5f,2.9f,0.25f},
+ {"south sidewalk east",4.1f,6.5f,2.9f,0.25f},
+ {"north sidewalk",0.f,-6.5f,7.f,0.25f},
+ {"rail platform metal strip",5.f,6.5f,2.f,0.12f},
+ {"platform warning marker west",3.4f,6.5f,0.15f,0.15f},
+ {"platform warning marker east",6.3f,6.5f,0.15f,0.15f},
+ {"platform wayfinding sign west",4.f,6.6f,0.4f,0.1f},
+ {"platform wayfinding sign east",6.f,6.6f,0.4f,0.1f},
+ {"platform stair edge",5.f,6.35f,0.9f,0.1f},
 }};
 namespace portlandDetail {
 struct Adder {
@@ -151,7 +151,7 @@ inline Model buildPrintersBuildingModel() {
  add.box(kPortlandEntranceX-0.95f,0.9f,z+0.18f,0.1f,0.9f,0.08f,kPortlandConcrete,kMatStone); // jambs
  add.box(kPortlandEntranceX+0.95f,0.9f,z+0.18f,0.1f,0.9f,0.08f,kPortlandConcrete,kMatStone);
  add.box(kPortlandEntranceX,0.85f,z+0.18f,0.65f,0.85f,0.05f,kKitGlassStorefront,kMatGlass); // glass door, portland-05.webp
- add.box(kPortlandEntranceX,0.075f,-4.5f,0.7f,0.075f,0.25f,kPortlandConcrete,kMatStone); // stoop
+ add.box(kPortlandEntranceX,0.075f,-6.5f,0.7f,0.075f,0.25f,kPortlandConcrete,kMatStone); // stoop
  // Window rhythm: 7 bays (x -6..6 step 2), 6 rows (stories 1..6).
  for(int row=1;row<7;row++) {
   const float y=kPortlandPrintersPlinth+static_cast<float>(row)*kPortlandPrintersStoryH+kPortlandPrintersStoryH/2.f;
@@ -202,34 +202,34 @@ inline Model buildPortlandDressingModel() {
  portlandDetail::Adder add{m};
  // Ledger office window: frame, fogged glass, three ledger spines
  // behind the glass, three brass label slots, sill.
- add.box(-5.f,1.1f,4.8f,1.1f,0.9f,0.1f,kKitSteelSash,kMatSteel); // frame
- add.box(-5.f,1.1f,4.68f,0.95f,0.75f,0.03f,kKitGlassFogged,kMatGlass); // glass
+ add.box(-5.f,1.1f,6.8f,1.1f,0.9f,0.1f,kKitSteelSash,kMatSteel); // frame
+ add.box(-5.f,1.1f,6.68f,0.95f,0.75f,0.03f,kKitGlassFogged,kMatGlass); // glass
  const std::array<std::array<float,3>,3> spines{{kPortlandLedgerSpineA,kPortlandLedgerSpineB,kPortlandLedgerSpineC}};
  for(int i=0;i<3;i++) {
   const float x=-5.6f+0.6f*static_cast<float>(i);
-  add.box(x,0.9f,4.72f,0.18f,0.35f,0.05f,spines[static_cast<std::size_t>(i)]); // ledger spines
-  add.box(x,0.55f,4.66f,0.15f,0.04f,0.02f,kPortlandBrass); // brass label slots
+  add.box(x,0.9f,6.72f,0.18f,0.35f,0.05f,spines[static_cast<std::size_t>(i)]); // ledger spines
+  add.box(x,0.55f,6.66f,0.15f,0.04f,0.02f,kPortlandBrass); // brass label slots
  }
- add.box(-5.f,0.18f,4.7f,1.15f,0.05f,0.12f,kKitGraniteCurb,kMatStone); // sill
+ add.box(-5.f,0.18f,6.7f,1.15f,0.05f,0.12f,kKitGraniteCurb,kMatStone); // sill
  // Municipal file drawers: cabinet plus four drawer fronts.
- add.box(-3.6f,0.5f,4.55f,0.6f,0.5f,0.3f,kPortlandDrawerWood,kMatWood); // cabinet
- for(int i=0;i<4;i++) add.box(-3.6f,0.15f+0.23f*static_cast<float>(i),4.26f,0.5f,0.18f,0.03f,kPortlandLedgerPaper); // drawer fronts
+ add.box(-3.6f,0.5f,6.55f,0.6f,0.5f,0.3f,kPortlandDrawerWood,kMatWood); // cabinet
+ for(int i=0;i<4;i++) add.box(-3.6f,0.15f+0.23f*static_cast<float>(i),6.26f,0.5f,0.18f,0.03f,kPortlandLedgerPaper); // drawer fronts
  // Sidewalks: south split around the south gate plate, north along
  // the Printers Building. All flat (0.04 high), like the kit paver
  // crosswalk, so they never block a walking lane.
- add.box(-4.1f,0.02f,4.5f,2.9f,0.02f,0.25f,kKitGroundSidewalk,kMatGround); // south sidewalk west
- add.box(4.1f,0.02f,4.5f,2.9f,0.02f,0.25f,kKitGroundSidewalk,kMatGround); // south sidewalk east
- add.box(0.f,0.02f,-4.5f,7.f,0.02f,0.25f,kKitGroundSidewalk,kMatGround); // north sidewalk
+ add.box(-4.1f,0.02f,6.5f,2.9f,0.02f,0.25f,kKitGroundSidewalk,kMatGround); // south sidewalk west
+ add.box(4.1f,0.02f,6.5f,2.9f,0.02f,0.25f,kKitGroundSidewalk,kMatGround); // south sidewalk east
+ add.box(0.f,0.02f,-6.5f,7.f,0.02f,0.25f,kKitGroundSidewalk,kMatGround); // north sidewalk
  // Rail platform: metal strip, low warning markers, wayfinding
  // signs, concrete stair edge.
- add.box(5.f,0.045f,4.5f,2.f,0.025f,0.12f,kKitStainless,kMatStainless); // platform metal strip
- add.box(3.4f,0.06f,4.5f,0.15f,0.06f,0.15f,kKitSafetyYellow); // low warning markers
- add.box(6.3f,0.06f,4.5f,0.15f,0.06f,0.15f,kKitSafetyYellow);
- add.box(4.f,0.7f,4.6f,0.05f,0.7f,0.05f,kKitSteelBracket,kMatSteel); // wayfinding sign posts
- add.box(6.f,0.7f,4.6f,0.05f,0.7f,0.05f,kKitSteelBracket,kMatSteel);
- add.box(4.f,1.35f,4.6f,0.4f,0.25f,0.03f,kKitHistoryPanel); // wayfinding sign boards
- add.box(6.f,1.35f,4.6f,0.4f,0.25f,0.03f,kKitHistoryPanel);
- add.box(5.f,0.08f,4.35f,0.9f,0.08f,0.1f,kPortlandConcrete,kMatStone); // concrete stair edge
+ add.box(5.f,0.045f,6.5f,2.f,0.025f,0.12f,kKitStainless,kMatStainless); // platform metal strip
+ add.box(3.4f,0.06f,6.5f,0.15f,0.06f,0.15f,kKitSafetyYellow); // low warning markers
+ add.box(6.3f,0.06f,6.5f,0.15f,0.06f,0.15f,kKitSafetyYellow);
+ add.box(4.f,0.7f,6.6f,0.05f,0.7f,0.05f,kKitSteelBracket,kMatSteel); // wayfinding sign posts
+ add.box(6.f,0.7f,6.6f,0.05f,0.7f,0.05f,kKitSteelBracket,kMatSteel);
+ add.box(4.f,1.35f,6.6f,0.4f,0.25f,0.03f,kKitHistoryPanel); // wayfinding sign boards
+ add.box(6.f,1.35f,6.6f,0.4f,0.25f,0.03f,kKitHistoryPanel);
+ add.box(5.f,0.08f,6.35f,0.9f,0.08f,0.1f,kPortlandConcrete,kMatStone); // concrete stair edge
  return m;
 }
 // The whole Portland Street scene: one combined static model per

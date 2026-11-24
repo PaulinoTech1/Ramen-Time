@@ -26,11 +26,11 @@ inline constexpr float kMinLaneWidth = 2.4f; // primary walking lanes stay at le
 struct Vec2 { float x{}, z{}; };
 
 // Standard gate plates (gameplay/world.h, kAreas): west (-6.5,0),
-// east (6.5,0), north (0,-3.8), south (0,3.8). A suite for an area with
+// east (6.5,0), north (0,-5.8), south (0,5.8). A suite for an area with
 // no north or south gate still passes the full set, because the check is
 // distance-based and props are nowhere near the absent gates.
 inline constexpr std::array<Vec2, 4> kStandardGates{{
-    {-6.5f, 0.f}, {6.5f, 0.f}, {0.f, -3.8f}, {0.f, 3.8f}}};
+    {-6.5f, 0.f}, {6.5f, 0.f}, {0.f, -5.8f}, {0.f, 5.8f}}};
 
 inline float distance2d(Vec2 a, Vec2 b) {
   const float dx = a.x - b.x, dz = a.z - b.z;

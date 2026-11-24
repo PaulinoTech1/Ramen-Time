@@ -4,7 +4,7 @@
 // from 03-scene-contract.md section 1 and the placement rules in
 // tests/visual_test_util.h (w22 copy, read-only): radius-2 triggers and
 // NPC talk spots, 0.3 gate clearance, 2.4 central lane, all props above
-// the floor and clear of the counter zone (z < -2.9). Checks are
+// the floor and clear of the counter zone (z < -4.9). Checks are
 // per-vertex, not just per prop centre, so a wide prop cannot lean
 // into a trigger ring. No em dashes in this file by convention.
 #include "gameplay/scenes/market_interior.h"
@@ -70,19 +70,19 @@ int main() {
   check(p.textureSlot>=-1 && p.textureSlot<=7);
  }
  // Bounds: finite, above the floor, below the truss line, inside the
- // hall (x +/-11), and clear of the counter zone (z >= -2.9).
+ // hall (x +/-11), and clear of the counter zone (z >= -4.9).
  const auto b=modelBounds(m);
  check(std::isfinite(b.minX) && std::isfinite(b.maxX) && std::isfinite(b.minY) &&
        std::isfinite(b.maxY) && std::isfinite(b.minZ) && std::isfinite(b.maxZ));
  check(b.minY>=0.f && b.maxY<=4.5f);
- check(b.minZ>=-2.9f && b.maxZ<=3.8f);
+ check(b.minZ>=-4.9f && b.maxZ<=5.8f);
  check(b.minX>=-11.f && b.maxX<=11.f);
  // Per-vertex clearance: >= 2.0 from every trigger and NPC talk spot,
  // >= 0.3 from every gate (contract), >= 1.0 from every gate (design
- // margin), every vertex at z >= -2.9 and y >= 0.
+ // margin), every vertex at z >= -4.9 and y >= 0.
  float minTrigger=1e9f, minGate=1e9f;
  for(const auto& p:m.parts) for(const auto& v:p.mesh.vertices) {
-  check(v.z>=-2.9f && v.y>=0.f);
+  check(v.z>=-4.9f && v.y>=0.f);
   for(const auto& t:kMarketInteriorTriggers)
    minTrigger=std::min(minTrigger,dist2(v.x,v.z,t[0],t[1]));
   for(const auto& n:kMarketInteriorNpcTalkSpots)

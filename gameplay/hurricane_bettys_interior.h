@@ -86,7 +86,7 @@ struct HurricaneBettysInterior {
  }
 };
 inline bool validHurricaneBettysInterior(const HurricaneBettysInterior& m) {
- if(!std::isfinite(m.x) || !std::isfinite(m.z) || std::abs(m.x)>7.f || std::abs(m.z)>3.8f) return false;
+ if(!std::isfinite(m.x) || !std::isfinite(m.z) || std::abs(m.x)>7.f || std::abs(m.z)>5.8f) return false;
  if(m.interactionsThisVisit<0 || m.interactionsThisVisit>100000 || m.totalInteractions<0 || m.totalInteractions>100000) return false;
  if(m.lastVisit<-1 || m.lastVisit>100000) return false;
  if(m.activePlayer<-1 || m.activePlayer>11) return false;

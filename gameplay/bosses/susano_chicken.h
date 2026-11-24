@@ -212,7 +212,7 @@ inline void SusanoChicken::step(const std::array<CombatantView,12>& players) {
  }
 }
 inline bool validSusanoChicken(const SusanoChicken& w) {
- if(!std::isfinite(w.x) || !std::isfinite(w.z) || std::abs(w.x)>7.f || std::abs(w.z)>3.8f) return false;
+ if(!std::isfinite(w.x) || !std::isfinite(w.z) || std::abs(w.x)>7.f || std::abs(w.z)>5.8f) return false;
  if(w.stage<1 || w.stage>5) return false;
  if(w.transitionTo<0 || w.transitionTo>5) return false;
  if(w.timer<0 || w.elapsed<0 || w.target<0 || w.target>11) return false;

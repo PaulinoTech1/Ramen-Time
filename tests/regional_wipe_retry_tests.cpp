@@ -422,24 +422,32 @@ int main() {
   retryByPresses(s,presence);
   require(s.regional->id()==BossId::KettleWarden,"the second retry rebuilds the same encounter");
  }
- // --- Overlap: the bell tower covers the truffle house, but the defeated bell yields ---
+ // --- No overlap: the bell tower no longer covers the truffle house ---
+ // The walking-space layout pushed the bell tower to (-4,6.5), 4.61 from
+ // the truffle house (-5,2), so the two radius-2 discs no longer overlap.
+ // The wipe retry still works at the truffle house alone, and the bell
+ // tower itself stays reachable from the south walk edge.
  {
   HEAP_SESSION(s); const unsigned presence=1;
   s.opening=MarketOpening::afterOrder(); s.world.exploring=true; s.world.area=AreaId::WorcesterCommon;
   auto& bell=s.bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)];
   bell.discovered=true; bell.encountered=true; bell.defeated=true; bell.bestPhase=1;
-  placeAt(s,0,-4.5f,3.25f); // inside both the bell tower and truffle house discs
-  require(s.bossSpotAt(0)==BossId::Bellringer,"bossSpotAt names the first covering trigger, guards ignored");
-  require(s.bossChallengeAt(0)==BossId::TruffleTyrant,"the guarded walk yields the live boss under the overlap");
+  const float bdx=kBellTowerX-kTruffleHouseX,bdz=kBellTowerZ-kTruffleHouseZ;
+  require(bdx*bdx+bdz*bdz>16.f,"the bell tower and truffle house discs no longer overlap");
+  placeAt(s,0,-4.f,5.8f); // 0.7 from the bell tower centre, inside its radius-2 disc
+  require(s.bossSpotAt(0)==BossId::Bellringer,"the bell tower is reachable from the south walk edge");
+  placeAt(s,0,-5.f,2.f); // the truffle house alone; the bell disc no longer reaches here
+  require(s.bossSpotAt(0)==BossId::TruffleTyrant,"bossSpotAt names the truffle house when the walker stands in its disc only");
+  require(s.bossChallengeAt(0)==BossId::TruffleTyrant,"the press challenges the live Truffle Tyrant at its own trigger");
   require(s.startRegionalFight(BossId::TruffleTyrant,presence),"the Truffle Tyrant fight starts");
   wipeFight(s,presence,BossId::TruffleTyrant);
   releaseTick(s,presence);
   pressInteract(s,0,presence);
-  require(s.regionalWipeRetryArmed,"a press in the overlap arms the Truffle retry");
-  require(!s.regionalActive(),"the overlap press does not single-trigger the fight");
+  require(s.regionalWipeRetryArmed,"a press at the truffle house arms the Truffle retry");
+  require(!s.regionalActive(),"the truffle press does not single-trigger the fight");
   releaseTick(s,presence);
   pressInteract(s,0,presence);
-  require(s.regionalActive() && s.regional->id()==BossId::TruffleTyrant,"the second overlap press rebuilds the Truffle fight");
+  require(s.regionalActive() && s.regional->id()==BossId::TruffleTyrant,"the second truffle press rebuilds the Truffle fight");
  }
  // --- Overlap: the convergence circle touches the glass garden ---
  {

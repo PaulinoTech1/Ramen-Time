@@ -39,10 +39,10 @@
 // - Chashu Emperor pork house (-5,-2), Archivist Chick library
 //   stacks (3,-3), Ana and Ben (0,0), Stuggle Brother afternoon
 //   wander, west gate (-6.5,0), east gate (6.5,0), north gate to the
-//   Common (0,-3.8, Main Street).
+//   Common (0,-5.8, Main Street).
 // - The peanut geometry must not block the north gate. The central
 //   cut-through corridor x in [-0.9,0.9] carries the north gate path
-//   from z=-3.8 to the centre, and Ana and Ben stand in it at (0,0).
+//   from z=-5.8 to the centre, and Ana and Ben stand in it at (0,0).
 //   Nothing taller than a flat paver (0.05) sits in that corridor.
 //
 // Clearance rule, stated exactly so the test can enforce it:
@@ -58,9 +58,9 @@
 //   least 2.0 from every frozen trigger and NPC point, and at least
 //   0.3 from every gate plate.
 // - Facades, awnings, conduits, sign mounts, crates, and the scooter
-//   rack sit on the sidewalk strips at z about +/-4.2 to +/-4.8,
-//   outside the walk bounds (x +/-7, z +/-3.8), per the contract.
-//   The three-decker sits further back at z=-5.6, background only.
+//   rack sit on the sidewalk strips at z about +/-6.2 to +/-6.8,
+//   outside the walk bounds (x +/-7, z +/-5.8), per the contract.
+//   The three-decker sits further back at z=-7.6, background only.
 //
 // Budgets (03-scene-contract.md section 3, static cached triangles):
 // - Peanut floor and island kit: under 1,500.
@@ -94,7 +94,7 @@ inline constexpr float kKelleyAnaBenZ=0.f;
 inline constexpr float kKelleyWestGateX=-6.5f;
 inline constexpr float kKelleyEastGateX=6.5f;
 inline constexpr float kKelleyNorthGateX=0.f;
-inline constexpr float kKelleyNorthGateZ=-3.8f;
+inline constexpr float kKelleyNorthGateZ=-5.8f;
 // Central pedestrian cut-through and north gate path: half width 0.9
 // in x. Nothing taller than a flat paver sits inside it.
 inline constexpr float kKelleyCutThroughHalfWidth=0.9f;
@@ -109,15 +109,15 @@ struct KelleyProp {
   float height{};    // top height above the ground
 };
 inline constexpr std::array<KelleyProp,9> kKelleyUprightProps{{
-  {"north food crates", -3.6f, -4.35f, 0.6f, 0.3f, 0.9f},
-  {"south food crates", 3.6f, 4.35f, 0.6f, 0.3f, 0.9f},
-  {"scooter rack and rail", 5.5f, 4.2f, 1.0f, 0.05f, 0.7f},
-  {"north sign gantry post west", -1.2f, -4.4f, 0.06f, 0.06f, 2.8f},
-  {"north sign gantry post east", 1.2f, -4.4f, 0.06f, 0.06f, 2.8f},
-  {"north utility conduit", -3.2f, -4.6f, 0.06f, 0.06f, 2.0f},
-  {"south utility conduit", 3.8f, 4.6f, 0.06f, 0.06f, 2.0f},
-  {"north overhead sign mount", -4.0f, -4.55f, 0.4f, 0.04f, 1.1f},
-  {"south overhead sign mount", 4.0f, 4.55f, 0.4f, 0.04f, 1.1f},
+  {"north food crates", -3.6f, -6.35f, 0.6f, 0.3f, 0.9f},
+  {"south food crates", 3.6f, 6.35f, 0.6f, 0.3f, 0.9f},
+  {"scooter rack and rail", 5.5f, 6.2f, 1.0f, 0.05f, 0.7f},
+  {"north sign gantry post west", -1.2f, -6.4f, 0.06f, 0.06f, 2.8f},
+  {"north sign gantry post east", 1.2f, -6.4f, 0.06f, 0.06f, 2.8f},
+  {"north utility conduit", -3.2f, -6.6f, 0.06f, 0.06f, 2.0f},
+  {"south utility conduit", 3.8f, 6.6f, 0.06f, 0.06f, 2.0f},
+  {"north overhead sign mount", -4.0f, -6.55f, 0.4f, 0.04f, 1.1f},
+  {"south overhead sign mount", 4.0f, 6.55f, 0.4f, 0.04f, 1.1f},
 }};
 // Frozen trigger and NPC points for the clearance audit: pork house,
 // library stacks, and Ana and Ben. Stuggle Brother waypoints are
@@ -216,7 +216,7 @@ inline Model buildKelleyPeanutModel() {
   return m;
 }
 // Perimeter shopfronts: one cached model, under 2,000 triangles.
-// Three compact brick shops per side at z +/-4.8 (outside walk
+// Three compact brick shops per side at z +/-6.8 (outside walk
 // bounds), black projecting awnings, inset fogged restaurant windows,
 // stacked food crates against the facades, red enamel trim at the
 // pork house (west north shop), utility conduits, overhead sign
@@ -226,53 +226,53 @@ inline Model buildKelleyShopfrontModel() {
   Model m;
   kitDetail::Adder add{m};
   // North row, front toward +z (into the square).
-  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::AgeDark,71),-5.f,0,-4.8f);
-  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::AgeLight,83),-1.4f,0,-4.8f);
-  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::Patched,89),2.2f,0,-4.8f);
+  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::AgeDark,71),-5.f,0,-6.8f);
+  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::AgeLight,83),-1.4f,0,-6.8f);
+  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::Patched,89),2.2f,0,-6.8f);
   // South row, front toward -z (into the square), rotated pi.
-  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::AgeLight,101),-5.f,0,4.8f,3.14159f);
-  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::AgeDark,103),-1.4f,0,4.8f,3.14159f);
-  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::Patched,107),2.2f,0,4.8f,3.14159f);
+  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::AgeLight,101),-5.f,0,6.8f,3.14159f);
+  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::AgeDark,103),-1.4f,0,6.8f,3.14159f);
+  kelleyDetail::place(m,buildBrickFacade(3.2f,2,BrickVariant::Patched,107),2.2f,0,6.8f,3.14159f);
   // Projecting black awnings (kelley-02.jpg: CHEF EMPANADA black
   // awning, yellow letters; the kit renders no lettering).
-  kelleyDetail::place(m,buildAwning(2.5f,kKitAwningBlack),-5.f,1.6f,-4.55f);
-  kelleyDetail::place(m,buildAwning(2.5f,kKitAwningBlack),-1.4f,1.6f,-4.55f);
-  kelleyDetail::place(m,buildAwning(2.5f,kKitAwningBlack),-5.f,1.6f,4.55f,3.14159f);
-  kelleyDetail::place(m,buildAwning(2.5f,kKitAwningBlack),2.2f,1.6f,4.55f,3.14159f);
+  kelleyDetail::place(m,buildAwning(2.5f,kKitAwningBlack),-5.f,1.6f,-6.55f);
+  kelleyDetail::place(m,buildAwning(2.5f,kKitAwningBlack),-1.4f,1.6f,-6.55f);
+  kelleyDetail::place(m,buildAwning(2.5f,kKitAwningBlack),-5.f,1.6f,6.55f,3.14159f);
+  kelleyDetail::place(m,buildAwning(2.5f,kKitAwningBlack),2.2f,1.6f,6.55f,3.14159f);
   // Inset restaurant windows (fogged kitchen glass).
-  kelleyDetail::place(m,buildFoggedKitchenWindow(),-1.4f,0.9f,-4.55f);
-  kelleyDetail::place(m,buildFoggedKitchenWindow(),2.2f,0.9f,4.55f,3.14159f);
+  kelleyDetail::place(m,buildFoggedKitchenWindow(),-1.4f,0.9f,-6.55f);
+  kelleyDetail::place(m,buildFoggedKitchenWindow(),2.2f,0.9f,6.55f,3.14159f);
   // Red enamel and ceramic trim at the pork house (west north shop).
-  add.box(-5.f,1.05f,-4.55f,1.6f,0.06f,0.04f,kKitSignBlade);
-  add.box(-6.55f,1.05f,-4.55f,0.06f,0.5f,0.04f,kKitSignBlade);
-  add.box(-3.45f,1.05f,-4.55f,0.06f,0.5f,0.04f,kKitSignBlade);
+  add.box(-5.f,1.05f,-6.55f,1.6f,0.06f,0.04f,kKitSignBlade);
+  add.box(-6.55f,1.05f,-6.55f,0.06f,0.5f,0.04f,kKitSignBlade);
+  add.box(-3.45f,1.05f,-6.55f,0.06f,0.5f,0.04f,kKitSignBlade);
   // Stacked food crates against the facades (three per stack).
-  add.box(-3.9f,0.15f,-4.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
-  add.box(-3.3f,0.15f,-4.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
-  add.box(-3.6f,0.45f,-4.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
-  add.box(3.3f,0.15f,4.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
-  add.box(3.9f,0.15f,4.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
-  add.box(3.6f,0.45f,4.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
+  add.box(-3.9f,0.15f,-6.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
+  add.box(-3.3f,0.15f,-6.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
+  add.box(-3.6f,0.45f,-6.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
+  add.box(3.3f,0.15f,6.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
+  add.box(3.9f,0.15f,6.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
+  add.box(3.6f,0.45f,6.35f,0.3f,0.15f,0.3f,kKitMarketWood,kMatWood);
   // Utility conduits on the facades.
-  kelleyDetail::place(m,buildConduitRun(),-3.2f,0,-4.6f);
-  kelleyDetail::place(m,buildConduitRun(),3.8f,0,4.6f,3.14159f);
+  kelleyDetail::place(m,buildConduitRun(),-3.2f,0,-6.6f);
+  kelleyDetail::place(m,buildConduitRun(),3.8f,0,6.6f,3.14159f);
   // Overhead sign mounts (structural brackets with hung signs).
-  kelleyDetail::place(m,buildSignageBracket(),-4.0f,0,-4.55f);
-  kelleyDetail::place(m,buildSignageBracket(),4.0f,0,4.55f,3.14159f);
+  kelleyDetail::place(m,buildSignageBracket(),-4.0f,0,-6.55f);
+  kelleyDetail::place(m,buildSignageBracket(),4.0f,0,6.55f,3.14159f);
   // Scooter rack and rail, south-east sidewalk (no cars; scooters
   // are the fast travel, see scooter.h).
-  add.box(5.5f,0.35f,4.2f,1.0f,0.05f,0.05f,kKitSteelBracket,kMatSteel);
-  add.box(5.5f,0.1f,4.2f,1.0f,0.1f,0.05f,kKitSteelBracket,kMatSteel);
-  add.box(4.7f,0.35f,4.2f,0.04f,0.35f,0.04f,kKitSteelBracket,kMatSteel);
-  add.box(5.5f,0.35f,4.2f,0.04f,0.35f,0.04f,kKitSteelBracket,kMatSteel);
-  add.box(6.3f,0.35f,4.2f,0.04f,0.35f,0.04f,kKitSteelBracket,kMatSteel);
+  add.box(5.5f,0.35f,6.2f,1.0f,0.05f,0.05f,kKitSteelBracket,kMatSteel);
+  add.box(5.5f,0.1f,6.2f,1.0f,0.1f,0.05f,kKitSteelBracket,kMatSteel);
+  add.box(4.7f,0.35f,6.2f,0.04f,0.35f,0.04f,kKitSteelBracket,kMatSteel);
+  add.box(5.5f,0.35f,6.2f,0.04f,0.35f,0.04f,kKitSteelBracket,kMatSteel);
+  add.box(6.3f,0.35f,6.2f,0.04f,0.35f,0.04f,kKitSteelBracket,kMatSteel);
   // Green highway sign gantry over the north side (I-290, Route
   // 122A, kelley-02.jpg). Posts stand outside the walk bounds; the
   // panels hang overhead, clear of the north gate path.
-  add.box(-1.2f,1.4f,-4.4f,0.06f,1.4f,0.06f,kKitSteelBracket,kMatSteel);
-  add.box(1.2f,1.4f,-4.4f,0.06f,1.4f,0.06f,kKitSteelBracket,kMatSteel);
-  add.box(0,2.9f,-4.4f,0.9f,0.35f,0.04f,std::array<float,3>{0.1f,0.45f,0.25f});
-  add.box(0,2.35f,-4.4f,0.6f,0.2f,0.04f,std::array<float,3>{0.1f,0.45f,0.25f});
+  add.box(-1.2f,1.4f,-6.4f,0.06f,1.4f,0.06f,kKitSteelBracket,kMatSteel);
+  add.box(1.2f,1.4f,-6.4f,0.06f,1.4f,0.06f,kKitSteelBracket,kMatSteel);
+  add.box(0,2.9f,-6.4f,0.9f,0.35f,0.04f,std::array<float,3>{0.1f,0.45f,0.25f});
+  add.box(0,2.35f,-6.4f,0.6f,0.2f,0.04f,std::array<float,3>{0.1f,0.45f,0.25f});
   return m;
 }
 // Three-decker background silhouette: one cached model, under 300
@@ -317,7 +317,7 @@ inline Model buildKelleyThreeDeckerModel() {
 inline Model buildKelleySceneModel() {
   Model m=buildKelleyPeanutModel();
   for(const auto& p:buildKelleyShopfrontModel().parts) m.parts.push_back(p);
-  for(const auto& p:transformModel(buildKelleyThreeDeckerModel(),5.5f,0,-5.6f,0).parts) m.parts.push_back(p);
+  for(const auto& p:transformModel(buildKelleyThreeDeckerModel(),5.5f,0,-7.6f,0).parts) m.parts.push_back(p);
   return m;
 }
 // Placement helpers for the draw path: the three cached models, in
@@ -326,6 +326,6 @@ inline Model buildKelleySceneModel() {
 inline Model buildKelleyPeanutPlaced() { return buildKelleyPeanutModel(); }
 inline Model buildKelleyShopfrontPlaced() { return buildKelleyShopfrontModel(); }
 inline Model buildKelleyThreeDeckerPlaced() {
-  return transformModel(buildKelleyThreeDeckerModel(),5.5f,0,-5.6f,0);
+  return transformModel(buildKelleyThreeDeckerModel(),5.5f,0,-7.6f,0);
 }
 } // namespace ramen

@@ -4,7 +4,7 @@
 // This file only ADDS geometry; it never moves gameplay. Frozen Market
 // gameplay (03-scene-contract.md section 1, gameplay/world.h, gameplay/
 // worcester_npcs.h, gameplay/historical_easter_eggs.h): the counter AABB
-// (blocks |x| < 2.95 at z < -2.9), Golden rematch trigger (-5,-2), Broth
+// (blocks |x| < 2.95 at z < -4.9), Golden rematch trigger (-5,-2), Broth
 // Broker trading floor (5,3), Green Hill Park examine (2,0), smiley plaque
 // (0,2), valentine plaque (3,2), NPCs Mara (0,-2), Okafor (3,-2),
 // Abernathy (-4,2), Silas (5,0), Geno (-3,4), the Cook and Mabel at the
@@ -41,11 +41,11 @@
 //   awnings, a vertical stack of fictional shop signs, and a LOFTS band
 //   above the clerestory.
 // - The five stalls keep the positions of buildMarketHallModel (x -8, -4,
-//   0, 4, 8, z -5). This model does NOT rebuild their counter, awning,
+//   0, 4, 8, z -7). This model does NOT rebuild their counter, awning,
 //   sign, or lantern boxes; it gives each bay identity with a coloured
 //   fascia band proud of the stall front, side posts, and a flat threshold
 //   strip, so nothing is double-drawn.
-// - Counter props sit on the restaurant counter only (z -4.5..-3.3,
+// - Counter props sit on the restaurant counter only (z -6.5..-5.3,
 //   y >= 1.1): menu rails, bottles, tissue boxes, a customer-side ticket
 //   machine, a condiment tray, chopstick holders, a napkin dispenser, and
 //   a back-bar shelf. Nothing in either model sits on the walkable floor
@@ -96,20 +96,20 @@ inline constexpr std::array<std::array<float,3>,5> kMarketStallColours{{
 // Opaque prop footprint: plan-view centre and radius. Floor props stand
 // on walkable floor and must clear every radius-2 trigger, every gate
 // plate plus 0.3, and every Market NPC talk radius (2). Wall props sit
-// outside the walk bounds (x +/-7, z +/-3.8) and are listed separately.
+// outside the walk bounds (x +/-7, z +/-5.8) and are listed separately.
 struct MarketPropFootprint { float x{}, z{}, radius{}; };
 inline constexpr std::array<MarketPropFootprint,3> kMarketSceneFloorProps{{
  {-6.5f,3.6f,0.45f}, // granite planter with greenery, south-west corner
  {-5.8f,3.6f,0.15f}, // yellow bollard, south edge
- {6.5f,-3.6f,0.15f}, // yellow bollard, north-east corner
+ {6.5f,-5.6f,0.15f}, // yellow bollard, north-east corner
 }};
 inline constexpr std::array<MarketPropFootprint,6> kMarketSceneWallProps{{
- {-6.f,-5.45f,1.0f}, // projecting glazed bay
- {-2.f,-5.45f,1.0f}, // projecting glazed bay
- {2.f,-5.45f,1.0f}, // projecting glazed bay
- {6.f,-5.8f,1.0f}, // pedestrian doorway in the north wall
- {-10.f,-5.7f,0.8f}, // vertical stack of fictional shop signs
- {-6.5f,-4.4f,0.45f}, // granite planter, north wall strip
+ {-6.f,-7.45f,1.0f}, // projecting glazed bay
+ {-2.f,-7.45f,1.0f}, // projecting glazed bay
+ {2.f,-7.45f,1.0f}, // projecting glazed bay
+ {6.f,-7.8f,1.0f}, // pedestrian doorway in the north wall
+ {-10.f,-7.7f,0.8f}, // vertical stack of fictional shop signs
+ {-6.5f,-6.4f,0.45f}, // granite planter, north wall strip
 }};
 // Flat floor dressing: centre, half extents, height 0.02, never a blocker.
 // Light pools sit under the hanging lanterns; threshold strips mark each
@@ -119,12 +119,12 @@ inline constexpr std::array<MarketFlatDressing,9> kMarketSceneFlatDressing{{
  {-5.5f,1.0f,1.1f,0.8f}, // warm light pool
  {-1.0f,-1.0f,1.1f,0.8f}, // warm light pool
  {5.5f,-1.0f,1.1f,0.8f}, // warm light pool
- {-8.f,-4.0f,1.5f,0.35f}, // stall threshold strip
- {-4.f,-4.0f,1.5f,0.35f}, // stall threshold strip
- {0.f,-4.0f,1.5f,0.35f}, // stall threshold strip
- {4.f,-4.0f,1.5f,0.35f}, // stall threshold strip
- {8.f,-4.0f,1.5f,0.35f}, // stall threshold strip
- {6.f,-3.7f,1.2f,0.6f}, // rubber entrance mat at the north doorway
+ {-8.f,-6.0f,1.5f,0.35f}, // stall threshold strip
+ {-4.f,-6.0f,1.5f,0.35f}, // stall threshold strip
+ {0.f,-6.0f,1.5f,0.35f}, // stall threshold strip
+ {4.f,-6.0f,1.5f,0.35f}, // stall threshold strip
+ {8.f,-6.0f,1.5f,0.35f}, // stall threshold strip
+ {6.f,-5.7f,1.2f,0.6f}, // rubber entrance mat at the north doorway
 }};
 inline constexpr float kMarketSceneFlatHeight=0.02f;
 // Hall shell and stalls as one cached static model. World space, base
@@ -133,21 +133,21 @@ inline constexpr float kMarketSceneFlatHeight=0.02f;
 inline Model buildMarketSceneModel() {
  Model m;
  kitDetail::Adder add{m};
- // North wall: staggered brick storefront mass, front face z=-5.75.
- add.box(0,1.95f,-5.9f,11.f,1.95f,0.15f,kMarketBrickTan,kMatBrick); // brick panel
- add.box(0,3.97f,-5.9f,11.f,0.08f,0.2f,kKitGraniteCurb,kMatStone); // stone coping
+ // North wall: staggered brick storefront mass, front face z=-7.75.
+ add.box(0,1.95f,-7.9f,11.f,1.95f,0.15f,kMarketBrickTan,kMatBrick); // brick panel
+ add.box(0,3.97f,-7.9f,11.f,0.08f,0.2f,kKitGraniteCurb,kMatStone); // stone coping
  // Clerestory glazing above the stalls, y 3.9..4.6.
  for(float cx:{-7.33f,0.f,7.33f})
-  add.box(cx,4.25f,-5.72f,3.67f,0.35f,0.02f,kKitGlassStorefront,kMatGlass);
- add.box(0,3.92f,-5.7f,11.f,0.06f,0.06f,kKitSteelSash,kMatSteel); // clerestory rails
- add.box(0,4.58f,-5.7f,11.f,0.06f,0.06f,kKitSteelSash,kMatSteel);
- add.box(-3.67f,4.25f,-5.7f,0.08f,0.35f,0.06f,kKitSteelSash,kMatSteel); // mullions
- add.box(3.67f,4.25f,-5.7f,0.08f,0.35f,0.06f,kKitSteelSash,kMatSteel);
+  add.box(cx,4.25f,-7.72f,3.67f,0.35f,0.02f,kKitGlassStorefront,kMatGlass);
+ add.box(0,3.92f,-7.7f,11.f,0.06f,0.06f,kKitSteelSash,kMatSteel); // clerestory rails
+ add.box(0,4.58f,-7.7f,11.f,0.06f,0.06f,kKitSteelSash,kMatSteel);
+ add.box(-3.67f,4.25f,-7.7f,0.08f,0.35f,0.06f,kKitSteelSash,kMatSteel); // mullions
+ add.box(3.67f,4.25f,-7.7f,0.08f,0.35f,0.06f,kKitSteelSash,kMatSteel);
  // LOFTS band above the clerestory, y 4.6..5.6 (market-04.jpg).
- add.box(0,5.1f,-5.9f,11.f,0.5f,0.15f,kMarketBrickGray,kMatBrick);
+ add.box(0,5.1f,-7.9f,11.f,0.5f,0.15f,kMarketBrickGray,kMatBrick);
  for(float wx:{-8.25f,-2.75f,2.75f,8.25f}) {
-  add.box(wx,5.1f,-5.7f,0.5f,0.4f,0.04f,kKitSteelSash,kMatSteel); // loft window frame
-  add.box(wx,5.1f,-5.7f,0.4f,0.32f,0.02f,kKitGlassUpperSash,kMatGlass); // loft glass
+  add.box(wx,5.1f,-7.7f,0.5f,0.4f,0.04f,kKitSteelSash,kMatSteel); // loft window frame
+  add.box(wx,5.1f,-7.7f,0.4f,0.32f,0.02f,kKitGlassUpperSash,kMatGlass); // loft glass
  }
  // Projecting metal-framed glazed bays between the stalls, x -6, -2, 2.
  // Each bay: glass, steel frame, mullions. Front z=-5.07. Stage D
@@ -159,25 +159,25 @@ inline Model buildMarketSceneModel() {
   if(showcaseValid(bayArch,kShowcaseBayArchBudget)) {
    for(const auto& p:bayArch.parts) m.parts.push_back(p);
   } else {
-   add.box(bx,1.7f,-5.45f,0.7f,1.3f,0.35f,kKitGlassStorefront,kMatGlass); // bay glass
+   add.box(bx,1.7f,-7.45f,0.7f,1.3f,0.35f,kKitGlassStorefront,kMatGlass); // bay glass
   }
-  add.box(bx,3.05f,-5.45f,0.75f,0.08f,0.38f,kKitSteelSash,kMatSteel); // frame top
-  add.box(bx,0.35f,-5.45f,0.75f,0.08f,0.38f,kKitSteelSash,kMatSteel); // frame bottom
-  add.box(bx-0.71f,1.7f,-5.45f,0.08f,1.35f,0.38f,kKitSteelSash,kMatSteel); // frame left
-  add.box(bx+0.71f,1.7f,-5.45f,0.08f,1.35f,0.38f,kKitSteelSash,kMatSteel); // frame right
-  add.box(bx,1.7f,-5.095f,0.05f,1.3f,0.015f,kKitSteelSash,kMatSteel); // mullion vertical
-  add.box(bx,1.7f,-5.095f,0.7f,0.05f,0.015f,kKitSteelSash,kMatSteel); // mullion horizontal
+  add.box(bx,3.05f,-7.45f,0.75f,0.08f,0.38f,kKitSteelSash,kMatSteel); // frame top
+  add.box(bx,0.35f,-7.45f,0.75f,0.08f,0.38f,kKitSteelSash,kMatSteel); // frame bottom
+  add.box(bx-0.71f,1.7f,-7.45f,0.08f,1.35f,0.38f,kKitSteelSash,kMatSteel); // frame left
+  add.box(bx+0.71f,1.7f,-7.45f,0.08f,1.35f,0.38f,kKitSteelSash,kMatSteel); // frame right
+  add.box(bx,1.7f,-7.095f,0.05f,1.3f,0.015f,kKitSteelSash,kMatSteel); // mullion vertical
+  add.box(bx,1.7f,-7.095f,0.7f,0.05f,0.015f,kKitSteelSash,kMatSteel); // mullion horizontal
  }
  // Pedestrian-scale doorway in the north wall at x=6, between stalls.
  // Double glass doors with yellow trim, steel jambs and lintel, gold
  // transom band for 160 GREEN STREET (market-04.jpg). The band is a flat
  // gold panel; no lettering is rendered.
- add.box(5.65f,1.05f,-5.68f,0.32f,1.05f,0.04f,kKitGlassStorefront,kMatGlass); // door left
- add.box(6.35f,1.05f,-5.68f,0.32f,1.05f,0.04f,kKitGlassStorefront,kMatGlass); // door right
- add.box(5.25f,1.15f,-5.7f,0.1f,1.15f,0.08f,kKitMarketYellow); // yellow trim jambs
- add.box(6.75f,1.15f,-5.7f,0.1f,1.15f,0.08f,kKitMarketYellow);
- add.box(6.f,2.32f,-5.7f,0.85f,0.1f,0.08f,kKitSteelSash,kMatSteel); // lintel
- add.box(6.f,2.05f,-5.66f,0.7f,0.09f,0.03f,kKitMarketGold); // gold transom band
+ add.box(5.65f,1.05f,-7.68f,0.32f,1.05f,0.04f,kKitGlassStorefront,kMatGlass); // door left
+ add.box(6.35f,1.05f,-7.68f,0.32f,1.05f,0.04f,kKitGlassStorefront,kMatGlass); // door right
+ add.box(5.25f,1.15f,-7.7f,0.1f,1.15f,0.08f,kKitMarketYellow); // yellow trim jambs
+ add.box(6.75f,1.15f,-7.7f,0.1f,1.15f,0.08f,kKitMarketYellow);
+ add.box(6.f,2.32f,-7.7f,0.85f,0.1f,0.08f,kKitSteelSash,kMatSteel); // lintel
+ add.box(6.f,2.05f,-7.66f,0.7f,0.09f,0.03f,kKitMarketGold); // gold transom band
  // Curved yellow awning over the doorway, stepped boxes suggesting the
  // curve, with vegetable illustration tabs on its front edge
  // (market-04.jpg: carrots, peppers, eggplant, tomato). Stage D
@@ -188,13 +188,13 @@ inline Model buildMarketSceneModel() {
  if(showcaseValid(doorAwning,kShowcaseDoorAwningBudget)) {
   for(const auto& p:doorAwning.parts) m.parts.push_back(p);
  } else {
-  add.box(6.f,2.6f,-5.5f,0.9f,0.05f,0.4f,kKitMarketYellow); // canopy
-  add.box(5.15f,2.45f,-5.55f,0.15f,0.2f,0.35f,kKitMarketYellow); // side drops
-  add.box(6.85f,2.45f,-5.55f,0.15f,0.2f,0.35f,kKitMarketYellow);
-  add.box(5.4f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetableOrange); // carrot tab
-  add.box(5.8f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetableGreen); // pepper tab
-  add.box(6.2f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetablePurple); // eggplant tab
-  add.box(6.6f,2.62f,-5.08f,0.12f,0.1f,0.02f,kMarketVegetableRed); // tomato tab
+  add.box(6.f,2.6f,-7.5f,0.9f,0.05f,0.4f,kKitMarketYellow); // canopy
+  add.box(5.15f,2.45f,-7.55f,0.15f,0.2f,0.35f,kKitMarketYellow); // side drops
+  add.box(6.85f,2.45f,-7.55f,0.15f,0.2f,0.35f,kKitMarketYellow);
+  add.box(5.4f,2.62f,-7.08f,0.12f,0.1f,0.02f,kMarketVegetableOrange); // carrot tab
+  add.box(5.8f,2.62f,-7.08f,0.12f,0.1f,0.02f,kMarketVegetableGreen); // pepper tab
+  add.box(6.2f,2.62f,-7.08f,0.12f,0.1f,0.02f,kMarketVegetablePurple); // eggplant tab
+  add.box(6.6f,2.62f,-7.08f,0.12f,0.1f,0.02f,kMarketVegetableRed); // tomato tab
  }
  // Kuru Kuru Market-front plaque: the same logo, large, above the
  // entrance doorway on the Green Street face (Boss device finding
@@ -212,13 +212,13 @@ inline Model buildMarketSceneModel() {
   if(showcaseValid(flank,kShowcaseFlankAwningBudget)) {
    for(const auto& p:flank.parts) m.parts.push_back(p);
   } else {
-   add.box(ax,3.25f,-5.45f,0.85f,0.05f,0.4f,kKitMarketRedAwning);
+   add.box(ax,3.25f,-7.45f,0.85f,0.05f,0.4f,kKitMarketRedAwning);
   }
  }
  // Vertical stack of five fictional shop signs on the north wall, x=-10.
  for(int i=0;i<5;i++)
-  add.box(-10.f,0.9f+0.65f*static_cast<float>(i),-5.7f,0.6f,0.26f,0.04f,kMarketStallColours[static_cast<std::size_t>(i)]);
- add.box(-10.65f,2.2f,-5.7f,0.05f,1.7f,0.05f,kKitSteelBracket,kMatSteel); // sign spine
+  add.box(-10.f,0.9f+0.65f*static_cast<float>(i),-7.7f,0.6f,0.26f,0.04f,kMarketStallColours[static_cast<std::size_t>(i)]);
+ add.box(-10.65f,2.2f,-7.7f,0.05f,1.7f,0.05f,kKitSteelBracket,kMatSteel); // sign spine
  // Roof span removed (Boss play-test 2026-11-16): the truss beams, long
  // beams, and Stage D truss dressing sat between the oblique camera and
  // the arena floor, drawing dark stripes across the first boss fight.
@@ -239,16 +239,16 @@ inline Model buildMarketSceneModel() {
  add.box(-1.0f,0.02f,-1.0f,1.1f,0.02f,0.8f,kMarketLightPool);
  add.box(5.5f,0.02f,-1.0f,1.1f,0.02f,0.8f,kMarketLightPool);
  // Rubber entrance mat at the north doorway (flat, height 0.02).
- add.box(6.f,0.02f,-3.7f,1.2f,0.02f,0.6f,kMarketEntranceMat);
+ add.box(6.f,0.02f,-5.7f,1.2f,0.02f,0.6f,kMarketEntranceMat);
  // Five visibly separate counter bays: coloured fascia band proud of
  // each stall front, side posts, and a flat threshold strip.
  for(int i=0;i<5;i++) {
   const float x=kMarketSceneStallX[static_cast<std::size_t>(i)];
   const auto& c=kMarketStallColours[static_cast<std::size_t>(i)];
-  add.box(x,0.65f,-4.38f,1.6f,0.09f,0.03f,c); // fascia band
-  add.box(x-1.68f,0.7f,-4.42f,0.07f,0.7f,0.07f,kKitMarketWood); // side posts
-  add.box(x+1.68f,0.7f,-4.42f,0.07f,0.7f,0.07f,kKitMarketWood);
-  add.box(x,0.02f,-4.0f,1.5f,0.02f,0.35f,kMarketTilePale); // threshold strip
+  add.box(x,0.65f,-6.38f,1.6f,0.09f,0.03f,c); // fascia band
+  add.box(x-1.68f,0.7f,-6.42f,0.07f,0.7f,0.07f,kKitMarketWood); // side posts
+  add.box(x+1.68f,0.7f,-6.42f,0.07f,0.7f,0.07f,kKitMarketWood);
+  add.box(x,0.02f,-6.0f,1.5f,0.02f,0.35f,kMarketTilePale); // threshold strip
   // Stage D stall valance (additive): a scalloped strip hanging
   // under the fascia band. Omitted if it ever fails validation.
   const auto valance=buildShowcaseStallValance(x,c);
@@ -270,13 +270,13 @@ inline Model buildMarketSceneModel() {
    kKitTreeCanopy[0],kKitTreeCanopy[1],kKitTreeCanopy[2],kMatFoliage.rough,kMatFoliage.metal,kMatFoliage.tex});
  };
  planter(-6.5f,3.6f);
- planter(-6.5f,-4.4f);
+ planter(-6.5f,-6.4f);
  auto bollard=[&](float x,float z) {
   m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.12f,0.6f,6),x,0.3f,z,0),
    kKitMarketYellow[0],kKitMarketYellow[1],kKitMarketYellow[2],kMatSteel.rough,kMatSteel.metal,kMatSteel.tex});
  };
  bollard(-5.8f,3.6f);
- bollard(6.5f,-3.6f);
+ bollard(6.5f,-5.6f);
  return m;
 }
 // Counter props as a second cached static model: menu rails, bottles,
@@ -287,8 +287,8 @@ inline Model buildMarketCounterPropsModel() {
  Model m;
  kitDetail::Adder add{m};
  // Menu rails along the counter top.
- add.box(-1.5f,1.22f,-3.5f,0.6f,0.03f,0.04f,kKitStainless,kMatStainless);
- add.box(1.5f,1.22f,-3.5f,0.6f,0.03f,0.04f,kKitStainless,kMatStainless);
+ add.box(-1.5f,1.22f,-5.5f,0.6f,0.03f,0.04f,kKitStainless,kMatStainless);
+ add.box(1.5f,1.22f,-5.5f,0.6f,0.03f,0.04f,kKitStainless,kMatStainless);
  // Bottles on the counter top. Stage D sculpts them into
  // lathe-turned bottles with necks; the cylinder below is the
  // verbatim legacy fallback.
@@ -298,38 +298,38 @@ inline Model buildMarketCounterPropsModel() {
  const std::array<float,6> bottleX{{-2.2f,-1.4f,-0.6f,0.6f,1.4f,2.2f}};
  for(int i=0;i<6;i++) {
   const auto& c=bottleColours[static_cast<std::size_t>(i)];
-  const auto bottle=buildShowcaseBottle(bottleX[static_cast<std::size_t>(i)],1.18f,-3.5f,c);
+  const auto bottle=buildShowcaseBottle(bottleX[static_cast<std::size_t>(i)],1.18f,-5.5f,c);
   if(showcaseValid(bottle,kShowcaseBottleBudget)) {
    for(const auto& p:bottle.parts) m.parts.push_back(p);
   } else {
-   m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.07f,0.3f,6),bottleX[static_cast<std::size_t>(i)],1.33f,-3.5f,0),
+   m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.07f,0.3f,6),bottleX[static_cast<std::size_t>(i)],1.33f,-5.5f,0),
     c[0],c[1],c[2],kMatGlass.rough,kMatGlass.metal,kMatGlass.tex});
   }
  }
  // Tissue boxes.
  for(float tx:{-1.8f,0.f,1.8f})
-  add.box(tx,1.25f,-3.75f,0.28f,0.14f,0.18f,kMarketPaperWhite);
+  add.box(tx,1.25f,-5.75f,0.28f,0.14f,0.18f,kMarketPaperWhite);
  // Customer-side ticket machine on the counter top.
- add.box(2.4f,1.4f,-3.6f,0.18f,0.22f,0.15f,kKitStainless,kMatStainless); // body
- add.box(2.4f,1.5f,-3.44f,0.12f,0.03f,0.02f,kKitSignBacking); // ticket slot
- add.box(2.4f,1.32f,-3.44f,0.05f,0.05f,0.02f,kMarketVegetableRed); // button
+ add.box(2.4f,1.4f,-5.6f,0.18f,0.22f,0.15f,kKitStainless,kMatStainless); // body
+ add.box(2.4f,1.5f,-5.44f,0.12f,0.03f,0.02f,kKitSignBacking); // ticket slot
+ add.box(2.4f,1.32f,-5.44f,0.05f,0.05f,0.02f,kMarketVegetableRed); // button
  // Condiment tray with two jars.
- add.box(-0.9f,1.22f,-3.85f,0.35f,0.03f,0.12f,kKitMarketWood,kMatWood); // tray
+ add.box(-0.9f,1.22f,-5.85f,0.35f,0.03f,0.12f,kKitMarketWood,kMatWood); // tray
  for(float jx:{-1.1f,-0.7f})
-  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.06f,0.16f,6),jx,1.32f,-3.85f,0),
+  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.06f,0.16f,6),jx,1.32f,-5.85f,0),
    kMarketBottleAmber[0],kMarketBottleAmber[1],kMarketBottleAmber[2],kMatGlass.rough,kMatGlass.metal,kMatGlass.tex});
  // Chopstick holders.
  for(float hx:{0.9f,1.15f})
-  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.05f,0.18f,6),hx,1.27f,-3.5f,0),
+  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.05f,0.18f,6),hx,1.27f,-5.5f,0),
    kKitMarketWood[0],kKitMarketWood[1],kKitMarketWood[2],kMatWood.rough,kMatWood.metal,kMatWood.tex});
  // Napkin dispenser.
- add.box(-2.4f,1.28f,-3.7f,0.12f,0.1f,0.18f,kKitStainless,kMatStainless);
+ add.box(-2.4f,1.28f,-5.7f,0.12f,0.1f,0.18f,kKitStainless,kMatStainless);
  // Back-bar shelf rails with jars, clear of the menu board (y 2.0..2.5)
  // and the counter ticket machine (x +/-0.3, y 0.4..1.94).
- add.box(-1.95f,1.85f,-4.2f,0.25f,0.03f,0.12f,kKitSteelBracket,kMatSteel); // shelves
- add.box(1.95f,1.85f,-4.2f,0.25f,0.03f,0.12f,kKitSteelBracket,kMatSteel);
+ add.box(-1.95f,1.85f,-6.2f,0.25f,0.03f,0.12f,kKitSteelBracket,kMatSteel); // shelves
+ add.box(1.95f,1.85f,-6.2f,0.25f,0.03f,0.12f,kKitSteelBracket,kMatSteel);
  for(float jx:{-2.15f,-1.75f,1.75f,2.15f})
-  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.07f,0.2f,6),jx,1.95f,-4.2f,0),
+  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.07f,0.2f,6),jx,1.95f,-6.2f,0),
    kKitGlassStorefront[0],kKitGlassStorefront[1],kKitGlassStorefront[2],kMatGlass.rough,kMatGlass.metal,kMatGlass.tex});
  return m;
 }

@@ -120,7 +120,7 @@ inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.
 // boundaries, with no snap.
 //
 // The problem: walker positions are per-area local coordinates (x in
-// [-7,7], z in [-3.8,3.8]), and gate travel teleports the party from one
+// [-7,7], z in [-5.8,5.8]), and gate travel teleports the party from one
 // area's gate to the adjacent area's opposite gate (Market east gate +6.5
 // -> Canal west gate -5). A camera that panned to the local centroid
 // would snap ~11.5 units west on every eastward crossing.
@@ -129,7 +129,7 @@ inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.
 // centroid expressed in that frame; offset converts the current area's
 // local coordinates into it. On a gate crossing the offset is shifted by
 // the gate transform (east/west: 13 units, the gate-to-gate pitch;
-// north/south: 7.6 units), so the world focus moves only by the party's
+// north/south: 11.6 units), so the world focus moves only by the party's
 // own movement that tick. The rendered frame is the focus re-expressed in
 // the current area's local coordinates, so the existing renderer (which
 // draws the current area in local coordinates) needs no change. The
@@ -141,13 +141,16 @@ inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.
 // to the counter) are scene changes, not walks through a gate: the camera
 // re-anchors there (a cut), exactly as the world teleports the party.
 inline constexpr float kWorldGatePitchX=13.f; // east gate +6.5 to west gate -6.5
-inline constexpr float kWorldGatePitchZ=7.6f; // south gate +3.8 to north gate -3.8
+inline constexpr float kWorldGatePitchZ=11.6f; // south gate +5.8 to north gate -5.8
 // The exploration pan clamp: the view center may sit past the walk edge
-// (x +/-7, z +/-3.8) into the adjacent area's strip, so it is the camera
+// (x +/-7, z +/-5.8) into the adjacent area's strip, so it is the camera
 // bounds (+/-8, +/-6), not the walk bounds. The world focus itself is
 // never clamped: it runs the whole chain.
 inline constexpr float kExplorationPanXMax=kCameraPanXMax;
-inline constexpr float kExplorationPanZMax=kCameraPanZMax;
+// The exploration pan bound is NOT the arena bound (kCameraPanZMax=6,
+// the 12-deep fight arena): the walk edge is z +/-5.8 and the centre
+// may sit 2.2 past it into the adjacent strip, as before (3.8 -> 6).
+inline constexpr float kExplorationPanZMax=8.0f;
 struct ExplorationCamera {
  bool anchored{};
  AreaId area{AreaId::Market};

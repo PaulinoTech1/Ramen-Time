@@ -145,10 +145,10 @@ int main() {
    for(const auto& g:gates)
     require(boxDist(g[0],g[1],b)>=kCanalSceneGateClearance,"no above-ground part comes within 0.3 of a gate plate");
    if(b.maxY>1.f)
-    require(std::min(std::fabs(b.minZ),std::fabs(b.maxZ))>=3.8f-0.001f,"tall parts stay outside the walk bounds");
+    require(std::min(std::fabs(b.minZ),std::fabs(b.maxZ))>=5.8f-0.001f,"tall parts stay outside the walk bounds");
   }
   const auto bounds=modelBounds(scene);
-  require(near(bounds.minZ,-5.15f,0.35f) && near(bounds.maxZ,5.05f,0.35f),"the scene spans both facade planes and no further");
+  require(near(bounds.minZ,-7.15f,0.35f) && near(bounds.maxZ,7.05f,0.35f),"the scene spans both facade planes and no further");
   require(bounds.minY>=-0.05f,"no scene part sinks below the paving");
  }
  std::cout<<"canal_scene_tests passed ("<<checks<<" checks)\n";

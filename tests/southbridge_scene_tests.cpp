@@ -98,7 +98,7 @@ int main() {
   const auto& def=kAreas[static_cast<std::size_t>(AreaId::SouthbridgeStreet)];
   require(def.id==AreaId::SouthbridgeStreet,"the Southbridge area definition is itself");
   require(near(def.westGateX,-6.5f) && near(def.eastGateX,6.5f),"the west and east gates stay at (-6.5,0) and (6.5,0)");
-  require(def.north==AreaId::PortlandStreet && near(def.northGateZ,-3.8f),"the north gate still leads to Portland Street at (0,-3.8)");
+  require(def.north==AreaId::PortlandStreet && near(def.northGateZ,-5.8f),"the north gate still leads to Portland Street at (0,-5.8)");
   require(def.northStreet!=nullptr && std::strcmp(def.northStreet,"Green Street and Franklin Street")==0,"the north gate is still Green Street and Franklin Street");
   require(def.south==AreaId::Count,"Southbridge Street still has no south gate");
   require(near(kSouthbridgeMissX,kMissRamenX) && near(kSouthbridgeTotalityX,kTotalityWallX) && near(kSouthbridgeBettysX,kHurricaneBettysX),"each facade is centred on its own trigger x");

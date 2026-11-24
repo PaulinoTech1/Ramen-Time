@@ -50,7 +50,7 @@ int main() {
   // --- Bounds: peanut stays in the plaza, shops on the sidewalks, decker behind the north row ---
   {
     const auto pb=modelBounds(peanut);
-    require(pb.minX>=-7.f && pb.maxX<=7.f && pb.minZ>=-3.8f && pb.maxZ<=3.8f,"the peanut kit stays inside the walk bounds");
+    require(pb.minX>=-7.f && pb.maxX<=7.f && pb.minZ>=-5.8f && pb.maxZ<=5.8f,"the peanut kit stays inside the walk bounds");
     require(pb.minY>=-0.02f && pb.maxY<=0.85f,"the peanut kit is low ground kit, at most 0.85 high at a grass tuft");
     const auto sb=modelBounds(shops);
     require(sb.minZ<=-4.9f && sb.maxZ>=4.9f,"the shopfronts span both sidewalk strips");
@@ -92,7 +92,7 @@ int main() {
     const auto& def=kAreas[static_cast<std::size_t>(AreaId::KelleySquare)];
     require(def.west==AreaId::Canal && def.east==AreaId::SouthbridgeStreet,"Kelley Square keeps its west and east gates");
     require(near(def.westGateX,kKelleyWestGateX) && near(def.eastGateX,kKelleyEastGateX),"the west and east gates stay at x +/-6.5");
-    require(def.north==AreaId::WorcesterCommon && near(def.northGateZ,kKelleyNorthGateZ),"the north gate stays at z=-3.8 to the Common");
+    require(def.north==AreaId::WorcesterCommon && near(def.northGateZ,kKelleyNorthGateZ),"the north gate stays at z=-5.8 to the Common");
     require(def.northStreet!=nullptr && std::string(def.northStreet)=="Main Street","the north gate stays on Main Street");
     require(def.south==AreaId::Count,"Kelley Square has no south gate");
   }
@@ -125,10 +125,15 @@ int main() {
   }
   // --- The north gate path stays clear ---
   // Gate approach: no part taller than a flat paver overlaps the
-  // corridor x [-0.9,0.9], z [-3.8,-2.0] in any of the three models.
+  // corridor x [-0.9,0.9], z [-5.8,-4.0] in any of the three models.
+  // The corridor's north edge is inset 0.01: the north-row awnings end
+  // exactly on the walk edge (-5.8), the same 0.25 overhang past the
+  // facade face as on the base, where float rounding put the awning
+  // just outside the corridor; the inset keeps that boundary touch
+  // from counting as a block, and any real intrusion still fails.
   for(const auto* model:{&peanut,&shops,&scene}) {
     for(const auto& p:model->parts)
-      require(!tallOverlap(p,-kKelleyCutThroughHalfWidth,kKelleyCutThroughHalfWidth,-3.8f,-2.0f,kKelleyFlatMaxHeight+0.01f),"no tall part blocks the north gate approach corridor");
+      require(!tallOverlap(p,-kKelleyCutThroughHalfWidth,kKelleyCutThroughHalfWidth,-5.79f,-4.0f,kKelleyFlatMaxHeight+0.01f),"no tall part blocks the north gate approach corridor");
   }
   // Central lane: no tall part is centred in x [-0.6,0.6], z [-0.6,0.6],
   // so Ana and Ben at (0,0) and the cut-through stay open.
@@ -156,10 +161,10 @@ int main() {
     require(std::fabs(prop.z)>=4.f,"every upright prop sits on a sidewalk strip outside the walk bounds");
   }
   // Spot checks on the audited distances, so a broken helper cannot pass
-  // silently: the north crates are 2.20 from the pork house, the scooter
-  // rack is 4.32 from the east gate centre.
-  require(near(kelleyPropPointDistance(kKelleyUprightProps[0],kPorkHouseX,kPorkHouseZ),2.2f,0.05f),"the north crates sit 2.20 from the pork house");
-  require(near(dist(kKelleyUprightProps[2].x,kKelleyUprightProps[2].z,kKelleyEastGateX,0.f),4.32f,0.05f),"the scooter rack sits 4.32 from the east gate");
+  // silently: the north crates are 4.13 from the pork house, the scooter
+  // rack is 6.28 from the east gate centre.
+  require(near(kelleyPropPointDistance(kKelleyUprightProps[0],kPorkHouseX,kPorkHouseZ),4.13f,0.05f),"the north crates sit 4.13 from the pork house");
+  require(near(dist(kKelleyUprightProps[2].x,kKelleyUprightProps[2].z,kKelleyEastGateX,0.f),6.28f,0.05f),"the scooter rack sits 6.28 from the east gate");
   // No cars: the scene is built only from kit and mesh primitives, and
   // the kit builder inventory names no vehicle (asserted in the
   // render-cost harness); here assert the scene has no part taller
@@ -168,7 +173,7 @@ int main() {
   {
     const auto b=modelBounds(scene);
     require(b.maxY<=3.5f,"the whole scene tops out below 3.5, no vehicle-scale mass");
-    require(b.maxX-b.minX<=14.5f && b.maxZ-b.minZ<=11.5f,"the whole scene stays inside the plaza plus sidewalk strips");
+    require(b.maxX-b.minX<=14.5f && b.maxZ-b.minZ<=15.5f,"the whole scene stays inside the plaza plus sidewalk strips");
   }
   std::cout<<"kelley_scene tests: "<<checks<<" checks passed\n";
 }

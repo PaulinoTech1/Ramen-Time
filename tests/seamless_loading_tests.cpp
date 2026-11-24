@@ -62,7 +62,7 @@ int main() {
  require(kDetailSlots==2,"exactly two procedural detail slots, unchanged");
  require(kWorldChunks==40 && kChunksPerArea==4,"forty chunks, four per area");
  // Adjacent areas tile edge-to-edge on the 8x6 district floor.
- require(areaNeighborOffset(AreaId::Market,AreaId::Canal)==std::pair<float,float>{8.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::PortlandStreet)==std::pair<float,float>{-8.f,0.f} && areaNeighborOffset(AreaId::KelleySquare,AreaId::WorcesterCommon)==std::pair<float,float>{0.f,-6.f} && areaNeighborOffset(AreaId::WorcesterCommon,AreaId::KelleySquare)==std::pair<float,float>{0.f,6.f} && areaNeighborOffset(AreaId::Market,AreaId::Market)==std::pair<float,float>{0.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::KelleySquare)==std::pair<float,float>{0.f,0.f},"neighbour offsets are east/west 8, south/north 6, self and non-neighbour zero");
+ require(areaNeighborOffset(AreaId::Market,AreaId::Canal)==std::pair<float,float>{8.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::PortlandStreet)==std::pair<float,float>{-8.f,0.f} && areaNeighborOffset(AreaId::KelleySquare,AreaId::WorcesterCommon)==std::pair<float,float>{0.f,-14.6f} && areaNeighborOffset(AreaId::WorcesterCommon,AreaId::KelleySquare)==std::pair<float,float>{0.f,14.6f} && areaNeighborOffset(AreaId::Market,AreaId::Market)==std::pair<float,float>{0.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::KelleySquare)==std::pair<float,float>{0.f,0.f},"neighbour offsets are east/west 8, south/north 14.6, self and non-neighbour zero");
  DistrictWorld w; w.enter(kAll);
  // In the Market, both neighbours load; two hops away stays unloaded.
  require(loadedIn(w,AreaId::Market)==3,"the current area keeps three loaded chunks");

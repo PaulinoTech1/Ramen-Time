@@ -80,29 +80,29 @@ struct NorwichSceneProp {
  bool flatGround{false};
 };
 // Every prop footprint in the scene, for the trigger and gate audit in
-// tests/norwich_scene_tests.cpp. Facade walls sit at z about +/-4.8,
-// outside the walk bounds (x +/-7, z +/-3.8); the two facade bodies are
+// tests/norwich_scene_tests.cpp. Facade walls sit at z about +/-6.8,
+// outside the walk bounds (x +/-7, z +/-5.8); the two facade bodies are
 // the street boundary itself and are audited as the north and south
 // facade entries below, not as walk-space props.
 inline constexpr std::array<NorwichSceneProp,19> kNorwichSceneProps{{
- {"north facade",0.f,-4.8f,3.5f,0.15f,false},
- {"south facade",0.f,4.8f,3.5f,0.15f,false},
- {"repaired stone band",0.f,-4.62f,3.f,0.1f,false},
- {"north service door",-4.5f,-4.55f,1.15f,0.15f,false},
- {"iron fire escape",4.5f,-4.5f,0.75f,0.4f,false},
- {"north wall light west",-2.f,-4.58f,0.1f,0.1f,false},
- {"north wall light east",2.f,-4.58f,0.1f,0.1f,false},
- {"south service door",-5.f,4.55f,1.15f,0.15f,false},
- {"mail and notice slots",-5.f,4.42f,0.2f,0.05f,false},
- {"basement window well west",-3.2f,4.55f,0.4f,0.1f,false},
- {"basement window well east",-1.8f,4.55f,0.4f,0.1f,false},
- {"south wall light",0.5f,4.58f,0.1f,0.1f,false},
- {"alley module",-5.9f,-4.5f,0.65f,0.35f,false},
- {"AAS placard",-1.5f,-4.3f,0.4f,0.25f,false},
+ {"north facade",0.f,-6.8f,3.5f,0.15f,false},
+ {"south facade",0.f,6.8f,3.5f,0.15f,false},
+ {"repaired stone band",0.f,-6.62f,3.f,0.1f,false},
+ {"north service door",-4.5f,-6.55f,1.15f,0.15f,false},
+ {"iron fire escape",4.5f,-6.5f,0.75f,0.4f,false},
+ {"north wall light west",-2.f,-6.58f,0.1f,0.1f,false},
+ {"north wall light east",2.f,-6.58f,0.1f,0.1f,false},
+ {"south service door",-5.f,6.55f,1.15f,0.15f,false},
+ {"mail and notice slots",-5.f,6.42f,0.2f,0.05f,false},
+ {"basement window well west",-3.2f,6.55f,0.4f,0.1f,false},
+ {"basement window well east",-1.8f,6.55f,0.4f,0.1f,false},
+ {"south wall light",0.5f,6.58f,0.1f,0.1f,false},
+ {"alley module",-5.9f,-6.5f,0.65f,0.35f,false},
+ {"AAS placard",-1.5f,-6.3f,0.4f,0.25f,false},
  {"film stand",5.4f,3.5f,0.35f,0.1f,false},
  {"Main Street vista",8.5f,0.1f,0.3f,1.75f,false},
- {"north sidewalk slab",0.f,-4.2f,6.f,0.6f,true},
- {"south sidewalk slab",0.f,4.2f,6.f,0.6f,true},
+ {"north sidewalk slab",0.f,-6.2f,6.f,0.6f,true},
+ {"south sidewalk slab",0.f,6.2f,6.f,0.6f,true},
  {"patched utility trench",-2.f,3.9f,2.f,0.25f,true},
 }};
 // Diagonal drainage: two thin rotated ground strips near the north
@@ -114,7 +114,7 @@ inline constexpr std::array<NorwichDrainSegment,2> kNorwichSceneDrains{{
  {4.5f,-3.4f,0.3f,2.5f},
 }};
 inline constexpr float kNorwichSceneSunlitBandX=-5.5f;
-inline constexpr float kNorwichSceneSunlitBandZ=-3.95f;
+inline constexpr float kNorwichSceneSunlitBandZ=-5.95f;
 namespace norwichDetail {
 inline void addBox(Model& m,float x,float y,float z,float hx,float hy,float hz,const std::array<float,3>& c,KitMaterial mat=kMatFlat) {
  m.parts.push_back(ModelPart{transformMesh(boxMesh(hx,hy,hz),x,y,z,0),c[0],c[1],c[2],mat.rough,mat.metal,mat.tex});
@@ -134,34 +134,34 @@ inline Model buildNorwichSceneModel(bool includeFilmStand=true) {
  // Two facades. Width 7 keeps the kit bay count at 5, the same part
  // count as width 6, so the wider street wall costs nothing. North is
  // the lighter aged brick, south the darker aged brick.
- addPlaced(m,buildBrickFacade(7,3,BrickVariant::AgeLight,163),0,0,-4.8f);
- addPlaced(m,buildBrickFacade(7,3,BrickVariant::AgeDark,173),0,0,4.8f,3.14159f);
+ addPlaced(m,buildBrickFacade(7,3,BrickVariant::AgeLight,163),0,0,-6.8f);
+ addPlaced(m,buildBrickFacade(7,3,BrickVariant::AgeDark,173),0,0,6.8f,3.14159f);
  // North facade dressing: repaired stone band, service door, iron
  // fire-escape suggestion, low-profile wall lights.
- addBox(m,0,2.6f,-4.62f,3.f,0.06f,0.04f,kKitCivicStone,kMatStone); // repaired stone band
- addPlaced(m,buildRecessedDoorway(),-4.5f,0,-4.55f); // service door
- addBox(m,4.5f,2.2f,-4.5f,0.7f,0.06f,0.35f,kKitSteelBracket,kMatSteel); // fire-escape platform
- addBox(m,4.5f,2.9f,-4.82f,0.7f,0.04f,0.04f,kKitSteelBracket,kMatSteel); // top rail
- addBox(m,4.5f,2.55f,-4.82f,0.7f,0.04f,0.04f,kKitSteelBracket,kMatSteel); // mid rail
- addBox(m,3.85f,2.55f,-4.82f,0.05f,0.35f,0.05f,kKitSteelBracket,kMatSteel); // rail posts
- addBox(m,5.15f,2.55f,-4.82f,0.05f,0.35f,0.05f,kKitSteelBracket,kMatSteel);
- addBox(m,-2.f,2.f,-4.58f,0.08f,0.12f,0.06f,kKitLanternWarm); // low-profile wall lights
- addBox(m,2.f,2.f,-4.58f,0.08f,0.12f,0.06f,kKitLanternWarm);
+ addBox(m,0,2.6f,-6.62f,3.f,0.06f,0.04f,kKitCivicStone,kMatStone); // repaired stone band
+ addPlaced(m,buildRecessedDoorway(),-4.5f,0,-6.55f); // service door
+ addBox(m,4.5f,2.2f,-6.5f,0.7f,0.06f,0.35f,kKitSteelBracket,kMatSteel); // fire-escape platform
+ addBox(m,4.5f,2.9f,-6.82f,0.7f,0.04f,0.04f,kKitSteelBracket,kMatSteel); // top rail
+ addBox(m,4.5f,2.55f,-6.82f,0.7f,0.04f,0.04f,kKitSteelBracket,kMatSteel); // mid rail
+ addBox(m,3.85f,2.55f,-6.82f,0.05f,0.35f,0.05f,kKitSteelBracket,kMatSteel); // rail posts
+ addBox(m,5.15f,2.55f,-6.82f,0.05f,0.35f,0.05f,kKitSteelBracket,kMatSteel);
+ addBox(m,-2.f,2.f,-6.58f,0.08f,0.12f,0.06f,kKitLanternWarm); // low-profile wall lights
+ addBox(m,2.f,2.f,-6.58f,0.08f,0.12f,0.06f,kKitLanternWarm);
  // South facade dressing: service door (west half, clear of the machine
  // shop trigger), mail and notice slots on it, basement window wells,
  // one low-profile wall light.
- addPlaced(m,buildRecessedDoorway(),-5.f,0,4.55f,3.14159f); // service door
- addBox(m,-5.f,1.f,4.42f,0.18f,0.04f,0.02f,kKitSteelGrate,kMatSteel); // mail slot
- addBox(m,-5.f,1.3f,4.42f,0.18f,0.06f,0.02f,kKitSignPlaque); // notice slot
- addBox(m,-3.2f,0.15f,4.55f,0.4f,0.15f,0.1f,kKitSteelSash,kMatSteel); // basement window wells
- addBox(m,-1.8f,0.15f,4.55f,0.4f,0.15f,0.1f,kKitGlassUpperSash,kMatGlass);
- addBox(m,0.5f,2.f,4.58f,0.08f,0.12f,0.06f,kKitLanternWarm); // low-profile wall light
+ addPlaced(m,buildRecessedDoorway(),-5.f,0,6.55f,3.14159f); // service door
+ addBox(m,-5.f,1.f,6.42f,0.18f,0.04f,0.02f,kKitSteelGrate,kMatSteel); // mail slot
+ addBox(m,-5.f,1.3f,6.42f,0.18f,0.06f,0.02f,kKitSignPlaque); // notice slot
+ addBox(m,-3.2f,0.15f,6.55f,0.4f,0.15f,0.1f,kKitSteelSash,kMatSteel); // basement window wells
+ addBox(m,-1.8f,0.15f,6.55f,0.4f,0.15f,0.1f,kKitGlassUpperSash,kMatGlass);
+ addBox(m,0.5f,2.f,6.58f,0.08f,0.12f,0.06f,kKitLanternWarm); // low-profile wall light
  // Ground dressing, all flat and walkable: narrow sidewalk slabs with
  // curb stone seams on both curbs, diagonal drainage near the north
  // curb, a patched utility trench on the south curb, and a pale sunlit
  // band where daylight slices in at the west end.
- addPlaced(m,buildSidewalkSlab(12),0,0,-4.2f);
- addPlaced(m,buildSidewalkSlab(12),0,0,4.2f,3.14159f);
+ addPlaced(m,buildSidewalkSlab(12),0,0,-6.2f);
+ addPlaced(m,buildSidewalkSlab(12),0,0,6.2f,3.14159f);
  for(const auto& d:kNorwichSceneDrains) {
   Model strip;
   addBox(strip,0,0.02f,0,d.halfLength,0.01f,0.08f,kKitGroundAsphalt,kMatGround);
@@ -172,14 +172,14 @@ inline Model buildNorwichSceneModel(bool includeFilmStand=true) {
  // Alley module: a shallow threshold at the closed west end, a dark
  // recessed opening in the north facade line, and one stone jamb.
  // A threshold, not a gate: the west endpoint stays closed.
- addBox(m,-6.f,0.03f,-4.35f,0.5f,0.03f,0.35f,kKitGroundSidewalk,kMatGround); // shallow alley threshold
- addBox(m,-6.f,0.9f,-4.68f,0.45f,0.9f,0.06f,kKitSignBacking); // dark recessed opening
- addBox(m,-5.45f,0.9f,-4.6f,0.08f,0.9f,0.12f,kKitCivicStone,kMatStone); // stone jamb
+ addBox(m,-6.f,0.03f,-6.35f,0.5f,0.03f,0.35f,kKitGroundSidewalk,kMatGround); // shallow alley threshold
+ addBox(m,-6.f,0.9f,-6.68f,0.45f,0.9f,0.06f,kKitSignBacking); // dark recessed opening
+ addBox(m,-5.45f,0.9f,-6.6f,0.08f,0.9f,0.12f,kKitCivicStone,kMatStone); // stone jamb
  // AAS placard: museum-style framed panel on a freestanding pedestal
  // against the north facade, labelled with the true 185 Salisbury
  // Street location (see kNorwichAasPlacardLocation).
- addPlaced(m,buildHistoryPedestal(),-1.5f,0,-4.3f);
- addBox(m,-1.5f,0.92f,-4.2f,0.3f,0.04f,0.02f,kKitSignPlaque); // brass label strip
+ addPlaced(m,buildHistoryPedestal(),-1.5f,0,-6.3f);
+ addBox(m,-1.5f,0.92f,-6.2f,0.3f,0.04f,0.02f,kKitSignPlaque); // brass label strip
  // Optional film stand: discreet removable interpretive stand with a
  // torn fictional production notice for the 2024 temporary production.
  if(includeFilmStand) {

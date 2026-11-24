@@ -172,7 +172,7 @@ int main() {
  // --- Everything stays inside the scene envelope ---
  for(const auto& m:{a,b,disc}) for(const auto& p:m.parts) {
   const auto bb=meshBounds(p.mesh);
-  require(bb.minX>=-9.f && bb.maxX<=8.f && bb.minZ>=-5.f && bb.maxZ<=5.f && bb.maxY<=5.5f,"every part stays inside the scene envelope");
+  require(bb.minX>=-9.f && bb.maxX<=8.f && bb.minZ>=-7.f && bb.maxZ<=7.f && bb.maxY<=5.5f,"every part stays inside the scene envelope");
  }
  std::cout<<"common scene tests: "<<checks<<" checks passed\n";
 }

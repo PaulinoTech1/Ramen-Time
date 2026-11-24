@@ -288,7 +288,7 @@ int main() {
     const auto& other=kWalkupSpots[static_cast<std::size_t>(j)];
     require(d2(spot.x,spot.z,other.x,other.z)>4.f,"every speaker is more than 2.0 from every other speaker in its area");
    }
-   if(spot.area==AreaId::Market) require(!(std::abs(spot.x)<2.95f && spot.z<-2.9f),"the Market speaker stands clear of the counter");
+   if(spot.area==AreaId::Market) require(!(std::abs(spot.x)<2.95f && spot.z<-4.9f),"the Market speaker stands clear of the counter");
    const bool outdoor=spot.area!=AreaId::TechnocopiaLobby && spot.area!=AreaId::TechnocopiaResearch;
    if(outdoor) require(d2(spot.x,spot.z,-2.5f,-2.5f)>4.f,"every outdoor speaker is more than 2.0 from the pedestrian last-resort spawn");
   }

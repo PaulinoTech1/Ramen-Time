@@ -152,7 +152,7 @@ struct BrothWalkers {
    if(best>=4.f) {
     const float dx=tx-walker.x,dz=tz-walker.z;
     const float len=std::sqrt(dx*dx+dz*dz);
-    if(len>0.001f) { walker.x=std::clamp(walker.x+dx/len*walker.speed,-7.f,7.f); walker.z=std::clamp(walker.z+dz/len*walker.speed,-3.8f,3.8f); }
+    if(len>0.001f) { walker.x=std::clamp(walker.x+dx/len*walker.speed,-7.f,7.f); walker.z=std::clamp(walker.z+dz/len*walker.speed,-5.8f,5.8f); }
    }
   } else if(stage==BrothWalkerStage::OffscreenResolution) {
    // Shuffle toward the ramen shop, then leave. No punishment for being
@@ -160,7 +160,7 @@ struct BrothWalkers {
    const float dx=-5.f-walker.x,dz=-2.f-walker.z;
    const float len=std::sqrt(dx*dx+dz*dz);
    if(len<1.f) { stage=BrothWalkerStage::Despawn; stageTicks=0; }
-   else if(len>0.001f) { walker.x=std::clamp(walker.x+dx/len*0.02f,-7.f,7.f); walker.z=std::clamp(walker.z+dz/len*0.02f,-3.8f,3.8f); }
+   else if(len>0.001f) { walker.x=std::clamp(walker.x+dx/len*0.02f,-7.f,7.f); walker.z=std::clamp(walker.z+dz/len*0.02f,-5.8f,5.8f); }
   } else if(stage==BrothWalkerStage::NormalPedestrian) {
    // Fed and ordinary again: stroll toward the east gate, then leave.
    walker.x=std::clamp(walker.x+0.02f,-7.f,7.f);
@@ -238,7 +238,7 @@ inline bool validBrothWalkers(const BrothWalkers& b) {
  if(b.lastEventDay<0 || b.lastEventDay>100000) return false;
  if(b.totalEvents<0 || b.totalEvents>100000) return false;
  if(b.fedCount<0 || b.fedCount>1) return false;
- if(!std::isfinite(b.walker.x) || !std::isfinite(b.walker.z) || std::abs(b.walker.x)>7.f || std::abs(b.walker.z)>3.8f) return false;
+ if(!std::isfinite(b.walker.x) || !std::isfinite(b.walker.z) || std::abs(b.walker.x)>7.f || std::abs(b.walker.z)>5.8f) return false;
  if(b.walker.speed<0.001f || b.walker.speed>0.04f) return false;
  if(b.walker.dialogueId<0 || b.walker.dialogueId>5) return false;
  if(b.stageTicks<0 || b.dialogueTicks<0) return false;

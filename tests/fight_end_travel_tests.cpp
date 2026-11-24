@@ -95,7 +95,7 @@ int main() {
   HEAP_SESSION(s);
   exploreIn(s,AreaId::WorcesterCommon,1);
   s.step(idle(),1); // clear the post-enter hold
-  s.world.walkers[0]={0.f,3.8f};
+  s.world.walkers[0]={0.f,5.8f};
   require(s.world.nearGeometryHall(0) && s.world.nearGate(0),"the walker stands in the trigger and the gate zone at once");
   auto press=idle(); press[0].interact=true; s.step(press,1);
   require(s.regionalActive() && s.regional->id()==BossId::ChalkComb,"the press starts the Chalk Comb fight from the gate zone");
@@ -122,7 +122,7 @@ int main() {
  {
   HEAP_SESSION(s);
   exploreIn(s,AreaId::WorcesterCommon,1);
-  s.world.walkers[0]={0.f,3.8f};
+  s.world.walkers[0]={0.f,5.8f};
   require(s.startRegionalFight(BossId::ChalkComb,1),"the Chalk Comb fight starts");
   wipeFight(s,1);
   require(!s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated,"a wipe records no defeat");
@@ -241,7 +241,7 @@ int main() {
   // path: still disarmed, guard state rebuilt from the records.
   HEAP_SESSION(s);
   exploreIn(s,AreaId::WorcesterCommon,1);
-  s.world.walkers[0]={0.f,3.8f};
+  s.world.walkers[0]={0.f,5.8f};
   require(s.startRegionalFight(BossId::ChalkComb,1),"the Chalk Comb fight starts for the restore case");
   winFight(s,1);
   // exploreIn teleports without marking the area visited; travel would
@@ -266,7 +266,7 @@ int main() {
  {
   HEAP_SESSION(s);
   exploreIn(s,AreaId::WorcesterCommon,3);
-  s.world.walkers[0]={0.f,3.8f};
+  s.world.walkers[0]={0.f,5.8f};
   s.world.walkers[1]={0.f,0.f};
   require(s.startRegionalFight(BossId::ChalkComb,3),"the Chalk Comb fight starts at 2 players");
   s.regionalCinematicDoneThisFight=true;
@@ -290,13 +290,13 @@ int main() {
  {
   HEAP_SESSION(s);
   exploreIn(s,AreaId::WorcesterCommon,1);
-  s.world.walkers[0]={0.f,3.8f};
+  s.world.walkers[0]={0.f,5.8f};
   require(s.startRegionalFight(BossId::ChalkComb,1),"the Chalk Comb fight starts");
   winFight(s,1);
   s.world.walkers[0]={0.f,0.f}; // walk away during the window
   for(int t=0;t<30;t++) s.step(idle(),1);
   require(s.world.area==AreaId::WorcesterCommon && s.world.gateCooldown==0,"walking away holds the party and the window expires");
-  s.world.walkers[0]={0.f,3.8f}; // walk back into the open gate
+  s.world.walkers[0]={0.f,5.8f}; // walk back into the open gate
   { auto go=idle(); go[0].interact=true; s.step(go,1); }
   require(s.world.area==AreaId::KelleySquare,"pressing Confirm back in an open gate travels");
   // Plain world travel is untouched: enter, drain, walk in, press Confirm, travel.

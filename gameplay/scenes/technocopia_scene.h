@@ -171,14 +171,14 @@ inline void addElevator(Model& m) {
  add.box(5.1f,0.012f,0,0.05f,0.012f,1.f,kKitSafetyYellow); // safety edge, flat
 }
 // Shared interior shell: floor, four walls. Walls sit outside the walk
-// bounds (x +/-7, z +/-3.8); the floor spans the full 16 by 7.6.
+// bounds (x +/-7, z +/-5.8); the floor spans the full 16 by 11.6.
 inline void addInteriorShell(Model& m) {
  technocopiaDetail::Adder add{m};
- add.box(0,-0.02f,0,8.f,0.02f,3.8f,kKitGroundIndoor,kMatGround); // cementitious floor
- add.box(0,2.f,-3.95f,8.f,2.f,0.15f,kKitGroundSidewalk,kMatStone); // north wall
- add.box(0,2.f,3.95f,8.f,2.f,0.15f,kKitGroundSidewalk,kMatStone); // south wall
- add.box(-8.f,2.f,0,0.15f,2.f,3.8f,kKitGroundSidewalk,kMatStone); // west wall
- add.box(8.f,2.f,0,0.15f,2.f,3.8f,kKitGroundSidewalk,kMatStone); // east wall
+ add.box(0,-0.02f,0,8.f,0.02f,5.8f,kKitGroundIndoor,kMatGround); // cementitious floor
+ add.box(0,2.f,-5.95f,8.f,2.f,0.15f,kKitGroundSidewalk,kMatStone); // north wall
+ add.box(0,2.f,5.95f,8.f,2.f,0.15f,kKitGroundSidewalk,kMatStone); // south wall
+ add.box(-8.f,2.f,0,0.15f,2.f,5.8f,kKitGroundSidewalk,kMatStone); // west wall
+ add.box(8.f,2.f,0,0.15f,2.f,5.8f,kKitGroundSidewalk,kMatStone); // east wall
 }
 } // namespace technocopiaDetail
 // One reusable lobby prop, local space, base at y = 0, front toward +z.
@@ -230,16 +230,16 @@ inline Model buildTechnocopiaLobbyShellModel() {
  add.box(2.5f,1.85f,-3.73f,0.6f,0.04f,0.02f,kKitSignFascia); // directory lines, fictional names
  add.box(2.5f,1.6f,-3.73f,0.5f,0.04f,0.02f,kKitSignFascia);
  add.box(2.5f,1.35f,-3.73f,0.55f,0.04f,0.02f,kKitSignFascia);
- add.box(0,3.f,-3.85f,5.f,0.6f,0.04f,kKitGlassStorefront,kMatGlass); // high glazing band
- for(float x:{-2.5f,0.f,2.5f}) add.box(x,3.f,-3.85f,0.05f,0.6f,0.05f,kKitSteelSash,kMatSteel); // glazing mullions
+ add.box(0,3.f,-5.85f,5.f,0.6f,0.04f,kKitGlassStorefront,kMatGlass); // high glazing band
+ for(float x:{-2.5f,0.f,2.5f}) add.box(x,3.f,-5.85f,0.05f,0.6f,0.05f,kKitSteelSash,kMatSteel); // glazing mullions
  add.box(0,3.2f,-3.f,7.f,0.06f,0.06f,kKitIndustryConduit,kMatSteel); // sprinkler pipe
  for(float x:{-4.f,0.f,4.f}) add.box(x,3.2f,-2.94f,0.08f,0.08f,0.04f,kKitSteelBracket,kMatSteel); // pipe clips
  add.box(-2.f,2.8f,3.78f,0.4f,0.25f,0.04f,kKitIndustryVent,kMatSteel); // ventilation register
- add.box(-2.f,2.65f,3.82f,0.3f,0.03f,0.02f,kKitSteelGrate,kMatSteel); // register slat
- add.box(-2.f,2.95f,3.82f,0.3f,0.03f,0.02f,kKitSteelGrate,kMatSteel); // register slat
+ add.box(-2.f,2.65f,5.82f,0.3f,0.03f,0.02f,kKitSteelGrate,kMatSteel); // register slat
+ add.box(-2.f,2.95f,5.82f,0.3f,0.03f,0.02f,kKitSteelGrate,kMatSteel); // register slat
  add.box(3.f,0.4f,3.78f,0.12f,0.12f,0.03f,kKitHistoryPanel); // electrical outlet
- add.box(3.f,0.4f,3.82f,0.08f,0.08f,0.02f,kKitSteelBracket,kMatSteel); // outlet cover plate
- for(float x:{-3.f,3.f}) add.box(x,3.85f,0,0.15f,0.15f,3.8f,kKitSteelBracket,kMatSteel); // ceiling beams
+ add.box(3.f,0.4f,5.82f,0.08f,0.08f,0.02f,kKitSteelBracket,kMatSteel); // outlet cover plate
+ for(float x:{-3.f,3.f}) add.box(x,3.85f,0,0.15f,0.15f,5.8f,kKitSteelBracket,kMatSteel); // ceiling beams
  add.box(-3.f,1.25f,2.5f,0.25f,1.25f,0.25f,kKitCivicStone,kMatStone); // square column west
  add.box(3.f,1.25f,2.5f,0.25f,1.25f,0.25f,kKitCivicStone,kMatStone); // square column east
  technocopiaDetail::addElevator(m);
@@ -348,10 +348,10 @@ inline Model buildTechnocopiaFloor6ShellModel() {
  technocopiaDetail::Adder add{m};
  technocopiaDetail::addInteriorShell(m);
  technocopiaDetail::addElevator(m);
- add.box(0,2.7f,-3.85f,6.f,0.8f,0.04f,kKitGlassStorefront,kMatGlass); // high glazing, north
- for(float x:{-4.8f,-2.4f,0.f,2.4f,4.8f}) add.box(x,2.7f,-3.85f,0.05f,0.8f,0.05f,kKitSteelSash,kMatSteel); // glazing mullions
- add.box(0,2.7f,3.85f,6.f,0.8f,0.04f,kKitGlassStorefront,kMatGlass); // high glazing, south
- for(float x:{-3.f,0.f,3.f}) add.box(x,2.7f,3.85f,0.05f,0.8f,0.05f,kKitSteelSash,kMatSteel);
+ add.box(0,2.7f,-5.85f,6.f,0.8f,0.04f,kKitGlassStorefront,kMatGlass); // high glazing, north
+ for(float x:{-4.8f,-2.4f,0.f,2.4f,4.8f}) add.box(x,2.7f,-5.85f,0.05f,0.8f,0.05f,kKitSteelSash,kMatSteel); // glazing mullions
+ add.box(0,2.7f,5.85f,6.f,0.8f,0.04f,kKitGlassStorefront,kMatGlass); // high glazing, south
+ for(float x:{-3.f,0.f,3.f}) add.box(x,2.7f,5.85f,0.05f,0.8f,0.05f,kKitSteelSash,kMatSteel);
  for(const auto& c:kTechnocopiaFloor6Placements) {
   if(c.topY!=2.5f) continue; // columns only; benches are stations, not shell
   add.box(c.x,1.25f,c.z,0.25f,1.25f,0.25f,kKitCivicStone,kMatStone); // robust square column

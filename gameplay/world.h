@@ -43,27 +43,31 @@ inline constexpr int kWorldAreas=10,kChunksPerArea=4,kWorldChunks=40,kDetailSlot
 // Portland Street (Main and Franklin Streets Historic District). The
 // Green Street link is drawn from Southbridge Street's north edge as a
 // condensed-map shortcut: Green Street proper starts at Kelley Square,
-// one area north of where the game draws it. North is z=-3.8, south is
-// z=+3.8, both at x=0; a cross-street gate is the same radius-1 trigger
+// one area north of where the game draws it. North is z=-5.8, south is
+// z=+5.8, both at x=0; a cross-street gate is the same radius-1 trigger
 // as a west/east gate, and gateSide returns -2 (south) / +2 (north).
 struct AreaDefinition { AreaId id; const char* name; AreaId west; AreaId east; float westGateX; float eastGateX; AreaId south; AreaId north; const char* southStreet; const char* northStreet; float southGateZ; float northGateZ; };
 inline constexpr std::array<AreaDefinition,10> kAreas{{
  {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.5f,6.5f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
  {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.5f,6.5f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
- {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::SouthbridgeStreet,-6.5f,6.5f,AreaId::Count,AreaId::WorcesterCommon,nullptr,"Main Street",0.f,-3.8f},
- {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::NorwichStreet,AreaId::PortlandStreet,-6.5f,6.5f,AreaId::KelleySquare,AreaId::Count,"Main Street",nullptr,3.8f,0.f},
- {AreaId::PortlandStreet,"Portland Street - Union Station link, Technocopia",AreaId::WorcesterCommon,AreaId::Market,-6.5f,6.5f,AreaId::SouthbridgeStreet,AreaId::Count,"Green Street and Franklin Street",nullptr,3.8f,0.f},
+ {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::SouthbridgeStreet,-6.5f,6.5f,AreaId::Count,AreaId::WorcesterCommon,nullptr,"Main Street",0.f,-5.8f},
+ {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::NorwichStreet,AreaId::PortlandStreet,-6.5f,6.5f,AreaId::KelleySquare,AreaId::Count,"Main Street",nullptr,5.8f,0.f},
+ {AreaId::PortlandStreet,"Portland Street - Union Station link, Technocopia",AreaId::WorcesterCommon,AreaId::Market,-6.5f,6.5f,AreaId::SouthbridgeStreet,AreaId::Count,"Green Street and Franklin Street",nullptr,5.8f,0.f},
  {AreaId::TechnocopiaLobby,"Technocopia Lobby - 44 Portland Street, ground floor",AreaId::Count,AreaId::Count,0.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
  {AreaId::TechnocopiaResearch,"Technocopia Ramen Research - Floor 6",AreaId::Count,AreaId::Count,0.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
- {AreaId::SouthbridgeStreet,"Southbridge Street - Miss Ramen and Hurricane Betty's",AreaId::KelleySquare,AreaId::QuinsigamondLake,-6.5f,6.5f,AreaId::Count,AreaId::PortlandStreet,nullptr,"Green Street and Franklin Street",0.f,-3.8f},
+ {AreaId::SouthbridgeStreet,"Southbridge Street - Miss Ramen and Hurricane Betty's",AreaId::KelleySquare,AreaId::QuinsigamondLake,-6.5f,6.5f,AreaId::Count,AreaId::PortlandStreet,nullptr,"Green Street and Franklin Street",0.f,-5.8f},
  {AreaId::NorwichStreet,"Norwich Street - Dead City filming location",AreaId::Count,AreaId::WorcesterCommon,0.f,6.5f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
  {AreaId::QuinsigamondLake,"Quinsigamond Lake - the lake shallows, where the broth is tested",AreaId::SouthbridgeStreet,AreaId::Count,-6.5f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f}
 }};
 // World-space offset of a directly adjacent area relative to its neighbour:
 // areas tile edge-to-edge, because the district floor drawDistrict lays
-// down is 8 wide (x) by 6 deep (z). A west/east neighbour's centre is 8
-// away in x, a south/north neighbour's centre 6 away in z, so the two
-// floors meet at a shared seam with no void between them. The renderer
+// down is 8 wide (x) by 14.6 deep (z) in half-extents (8, 7.3). A
+// west/east neighbour's centre is 8 away in x, a south/north
+// neighbour's centre 14.6 away in z, so the two floors meet at a
+// shared seam with no void between them. The z pitch is 2F+1.0 (F=6.8
+// the facade offset): the two facing facade rows stand 1.0 apart
+// across the seam instead of overlapping in plan (the old 6 pitch put
+// a neighbour's row at |z|=1.2, inside the walk rect). The renderer
 // draws a loaded neighbour at this offset, and DistrictWorld::refresh
 // measures chunk distance in the same world space. A non-neighbour (or
 // the area itself) offsets to (0,0); only the current area and its direct
@@ -72,8 +76,8 @@ inline std::pair<float,float> areaNeighborOffset(AreaId from,AreaId to) {
  const auto& def=kAreas[static_cast<std::size_t>(from)];
  if(to==def.west) return {-8.f,0.f};
  if(to==def.east) return {8.f,0.f};
- if(to==def.south) return {0.f,6.f};
- if(to==def.north) return {0.f,-6.f};
+ if(to==def.south) return {0.f,14.6f};
+ if(to==def.north) return {0.f,-14.6f};
  return {0.f,0.f};
 }
 inline constexpr std::array<const char*,8> kWorldShops{{
@@ -210,9 +214,9 @@ inline constexpr float kGreenHillParkX=2.f,kGreenHillParkZ=0.f;
 // the west gate (-6.5,0), so no gate conflict exists; the lake holds no
 // other landmark, egg, or fixed NPC. Square here challenges the Matriarch.
 inline constexpr float kLakeShallowsX=5.f,kLakeShallowsZ=2.f;
-// The Chalk Comb's geometry hall: Worcester Common south side (0,3),
+// The Chalk Comb's geometry hall: Worcester Common south side (0,5),
 // toward Main Street and Clark University.
-inline constexpr float kGeometryHallX=0.f,kGeometryHallZ=3.f;
+inline constexpr float kGeometryHallX=0.f,kGeometryHallZ=5.f;
 // The Lattice Bantam's machine shop: Norwich Street (3,3), toward
 // Worcester Polytechnic Institute.
 inline constexpr float kMachineShopX=3.f,kMachineShopZ=3.f;
@@ -225,9 +229,9 @@ inline constexpr float kOrchardX=3.f,kOrchardZ=-3.f;
 // The Chimney Rooster's Vernon Hill chimneyworks: Southbridge Street
 // (0,3), toward Vernon Hill.
 inline constexpr float kChimneyworksX=0.f,kChimneyworksZ=3.f;
-// The Bellringer's Holy Cross bell tower: Worcester Common (-4,4.5),
+// The Bellringer's Holy Cross bell tower: Worcester Common (-4,6.5),
 // toward the College of the Holy Cross.
-inline constexpr float kBellTowerX=-4.f,kBellTowerZ=4.5f;
+inline constexpr float kBellTowerX=-4.f,kBellTowerZ=6.5f;
 // The Archivist Chick's downtown library stacks: Kelley Square (3,-3),
 // toward the downtown library.
 inline constexpr float kLibraryStacksX=3.f,kLibraryStacksZ=-3.f;
@@ -239,15 +243,15 @@ inline constexpr float kTradingFloorX=5.f,kTradingFloorZ=3.f;
 inline constexpr float kLanternHouseX=-5.f,kLanternHouseZ=-2.f;
 // Technocopia (Day 3 G4): the makerspace at 44 Portland Street. The
 // entrance is the recessed glass doorway in the Printers Building north
-// facade at x = 2, with a low stoop at (2,-4.5) (scenes/portland_scene.h:
-// kPortlandEntranceX, stoop at (2,-4.5)). The entry trigger is centred
-// on the stoop, outside the walk bound (z = -3.8), like the bell tower
-// trigger (-4,4.5) on the Common: the player stands at z = -3.8,
+// facade at x = 2, with a low stoop at (2,-6.5) (scenes/portland_scene.h:
+// kPortlandEntranceX, stoop at (2,-6.5)). The entry trigger is centred
+// on the stoop, outside the walk bound (z = -5.8), like the bell tower
+// trigger (-4,6.5) on the Common: the player stands at z = -5.8,
 // 0.7 from the centre. Clearances from the entry centre: the Salisbury
-// Mansion marker (2,-2) 2.50 away, Union Station (5,-2) 3.91, the east
-// gate (6.5,0) 6.36, the lantern house (-5,-2) 7.43, the rail platform
-// (5,2) 7.16, the ledger office (-5,2) 9.55, the west gate 9.62, the
-// south gate (0,3.8) 8.54, so no landmark, plaque, egg, or gate conflict
+// Mansion marker (2,-2) 4.50 away, Union Station (5,-2) 5.41, the east
+// gate (6.5,0) 7.91, the lantern house (-5,-2) 8.32, the rail platform
+// (5,2) 9.01, the ledger office (-5,2) 11.01, the west gate 10.70, the
+// south gate (0,5.8) 12.46, so no landmark, plaque, egg, or gate conflict
 // exists and no gate guard is needed. The lobby exit (left, -5,0) and
 // the elevator (right, 5,0) are the frozen centres from
 // scenes/technocopia_scene.h; both floors share the elevator trigger.
@@ -255,7 +259,7 @@ inline constexpr float kLanternHouseX=-5.f,kLanternHouseZ=-2.f;
 // elevator spawns at x = 5, inside the elevator trigger; requireRelease
 // keeps the entering press from firing the exit or elevator, so a second
 // deliberate press is needed to turn straight around.
-inline constexpr float kTechnocopiaEntranceX=2.f,kTechnocopiaEntranceZ=-4.5f;
+inline constexpr float kTechnocopiaEntranceX=2.f,kTechnocopiaEntranceZ=-6.5f;
 inline constexpr float kTechnocopiaLobbyExitX=-5.f,kTechnocopiaLobbyExitZ=0.f;
 inline constexpr float kTechnocopiaElevatorX=5.f,kTechnocopiaElevatorZ=0.f;
 inline constexpr float kTechnocopiaLobbyElevatorX=kTechnocopiaElevatorX,kTechnocopiaLobbyElevatorZ=kTechnocopiaElevatorZ;
@@ -343,8 +347,8 @@ struct DistrictWorld {
  void unload() { lod.fill(WorldLod::Unloaded); for(auto& slot:details) slot=ChunkDetail{}; }
  void requireRelease() { confirmHeld.fill(true); scooterHeld.fill(true); }
  static float chunkX(int id) { return (id%2)==0?-4.f:4.f; }
- static float chunkZ(int id) { return (id%4)<2?-3.f:3.f; }
- static float buildingZ(int id) { return (id%4)<2?-4.8f:4.8f; }
+ static float chunkZ(int id) { return (id%4)<2?-7.3f:7.3f; }
+ static float buildingZ(int id) { return (id%4)<2?-6.8f:6.8f; }
  void build(ChunkDetail& slot,int id,WorldLod level) {
   slot=ChunkDetail{}; slot.chunk=id; slot.lod=level;
   const float x=chunkX(id),z=buildingZ(id),front=z<0?z+.75f:z-.75f;
@@ -418,7 +422,7 @@ struct DistrictWorld {
  void returnMarket() { dismountAll(); exploring=false; area=AreaId::Market; unload(); gateCooldown=20; requireRelease(); }
  // Which street gate a player stands at: -1 west, +1 east, -2 south,
  // +2 north, 0 none. Interiors have no street gates, so this is always
- // 0 there. Cross-street gates (M8) sit at x=0, z=+/-3.8, radius 1, the
+ // 0 there. Cross-street gates (M8) sit at x=0, z=+/-5.8, radius 1, the
  // same trigger size as the west/east gates.
  // The gateBlockMask / gateGuardName slot for a gateSide code: west 0,
  // east 1, south 2, north 3; -1 for no gate. Session's refresh and the
@@ -645,12 +649,12 @@ struct DistrictWorld {
   return dx*dx+dz*dz<=4.f;
  }
  // The Chalk Comb's geometry hall (Fourteen Seals M3): Worcester Common
-// only, radius 2, at (0,3) on the Common's south side, toward Main Street
-// and Clark University. The Truffle House sits 5.10 away, the Convergence
-// circle 7.07 away, Mechanics Hall 5.39 away, Turtle Boy 3.0 away, the
-// Burnside plaque 2.83 away (outside the trigger radius, so the plaque
-// still reads from its own spot), and the east gate 7.16 away. The SOUTH
-// gate (0,3.8) sits 0.8 away, inside the trigger: the hall fully covers
+// only, radius 2, at (0,5) on the Common's south side, toward Main Street
+// and Clark University. The Truffle House sits 5.83 away, the Convergence
+// circle 8.60 away, Mechanics Hall 7.28 away, Turtle Boy 5.0 away, the
+// Burnside plaque 4.47 away (outside the trigger radius, so the plaque
+// still reads from its own spot), and the east gate 8.20 away. The SOUTH
+// gate (0,5.8) sits 0.8 away, inside the trigger: the hall fully covers
 // the gate, so the Chalk Comb GUARDS the south gate (see kGateGuards in
 // world_map.h) and the party cannot travel to Kelley Square until the
 // Comb is beaten. An earlier comment claimed no gate conflict exists
@@ -736,7 +740,7 @@ struct DistrictWorld {
  // itself is not a modeled area; the bell tower is a bell tower at Holy
  // Cross, reached by a short walk west from the Common, and the trigger
  // sits on the Common's south-west side to make that walk legible. The
- // Truffle House sits 2.69 away, the Elm Park marker egg 3.20 away, the
+ // Truffle House sits 4.61 away, the Elm Park marker egg 4.92 away, the
  // geometry hall 4.27 away, and the south gate to Kelley Square 4.06
  // away, so no landmark, plaque, or gate conflict exists and no gate
  // guard is needed.
@@ -943,8 +947,8 @@ struct DistrictWorld {
    float x=Arena::safe(in[i].x),z=Arena::safe(in[i].z); const float length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
    // Walking is direct; the scooter accelerates and coasts (momentum).
    scooters[i].step(x,z);
-   float nx=std::clamp(walkers[i].x+scooters[i].displacementX(),-7.f,7.f),nz=std::clamp(walkers[i].z+scooters[i].displacementZ(),-3.8f,3.8f);
-   if(area==AreaId::Market && std::abs(nx)<2.95f && nz< -2.9f) { if(walkers[i].z< -2.9f) nx=walkers[i].x; else nz=-2.9f; } // simple counter AABB; buildings are outside walk bounds
+   float nx=std::clamp(walkers[i].x+scooters[i].displacementX(),-7.f,7.f),nz=std::clamp(walkers[i].z+scooters[i].displacementZ(),-5.8f,5.8f);
+   if(area==AreaId::Market && std::abs(nx)<2.95f && nz< -4.9f) { if(walkers[i].z< -4.9f) nx=walkers[i].x; else nz=-4.9f; } // simple counter AABB; buildings are outside walk bounds
    walkers[i].x=nx; walkers[i].z=nz;
    // Player tether (gameplay/tether.h): after movement, before the travel
    // check, so a lone player at a gate with the group far behind is
@@ -970,7 +974,7 @@ inline bool validWorld(const DistrictWorld& w) {
  const int area=static_cast<int>(w.area);
  if(area<0 || area>=10 || (w.visited&~1023u)!=0 || (w.visited&1u)==0 || (w.visited&(1u<<static_cast<unsigned>(area)))==0 || (!w.exploring && area!=0)) return false;
  for(int i=0;i<10;i++) if(w.visits[static_cast<std::size_t>(i)]<0 || w.visits[static_cast<std::size_t>(i)]>100000 || (((w.visited&(1u<<static_cast<unsigned>(i)))!=0)!=(w.visits[static_cast<std::size_t>(i)]>0))) return false;
- for(const auto& p:w.walkers) if(!std::isfinite(p.x) || !std::isfinite(p.z) || std::abs(p.x)>7.f || std::abs(p.z)>3.8f) return false;
+ for(const auto& p:w.walkers) if(!std::isfinite(p.x) || !std::isfinite(p.z) || std::abs(p.x)>7.f || std::abs(p.z)>5.8f) return false;
  for(const auto& s:w.scooters) if(!validScooter(s)) return false;
  if(w.inTechnocopia()) for(const auto& s:w.scooters) if(s.riding) return false;
  return true;

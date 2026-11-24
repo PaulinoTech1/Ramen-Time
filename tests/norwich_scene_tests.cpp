@@ -57,7 +57,7 @@ int main() {
  // vista sits beyond the east gate, nothing escapes the street.
  const auto b=modelBounds(withStand);
  require(near(b.minX,-7.5f) && near(b.maxX,8.85f),"the Norwich model spans x -7.5 to 8.85, sunlit band to vista");
- require(near(b.minZ,-5.05f) && near(b.maxZ,5.05f),"the Norwich model spans z -5.05 to 5.05, facade corner return to corner return");
+ require(near(b.minZ,-7.05f) && near(b.maxZ,7.05f),"the Norwich model spans z -7.05 to 7.05, facade corner return to corner return");
  require(near(b.minY,0.f,0.05f),"the Norwich model starts at the ground");
  // --- Frozen gameplay, asserted against gameplay/world.h constants ---
  require(kAntiquarianX==0.f && kAntiquarianZ==-2.f,"the AAS examine stays at (0,-2)");
@@ -85,12 +85,12 @@ int main() {
   // The gate plate must stay clear by 0.3 for every prop, facades included.
   require(distRectToRect(p.x,p.z,p.hx,p.hz,gateX,gateZ,gateHx,gateHz)>=0.3f,"no prop sits within 0.3 of the east gate plate");
   if(name=="north facade" || name=="south facade") {
-   // Boundary walls, not walk-space props: they sit at z about +/-4.8,
-   // outside the walk bounds (z +/-3.8) per DistrictWorld::buildingZ.
+   // Boundary walls, not walk-space props: they sit at z about +/-6.8,
+   // outside the walk bounds (z +/-5.8) per DistrictWorld::buildingZ.
    // The south wall is necessarily within 2.0 in plan of the machine
    // shop trigger at (3,3), which sits 0.8 from the walk bound; the
    // wall cannot be stood on and cannot swallow the trigger.
-   require(std::fabs(p.z)-p.hz>=3.8f,"each facade wall sits outside the walk bounds");
+   require(std::fabs(p.z)-p.hz>=5.8f,"each facade wall sits outside the walk bounds");
    continue;
   }
   if(p.flatGround) {

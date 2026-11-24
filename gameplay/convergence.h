@@ -94,7 +94,7 @@ struct Convergence {
  }
 };
 inline bool validConvergence(const Convergence& c) {
- if(!std::isfinite(c.x) || !std::isfinite(c.z) || std::abs(c.x)>7.f || std::abs(c.z)>3.8f) return false;
+ if(!std::isfinite(c.x) || !std::isfinite(c.z) || std::abs(c.x)>7.f || std::abs(c.z)>5.8f) return false;
  if(c.stepsDone<0 || c.stepsDone>Convergence::stepCount()) return false;
  if(c.complete && c.stepsDone!=Convergence::stepCount()) return false;
  if(!c.complete && c.stepsDone>=Convergence::stepCount()) return false;
