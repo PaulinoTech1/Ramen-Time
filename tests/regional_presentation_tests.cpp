@@ -1,9 +1,11 @@
 // Regional presentation (Operation Big Screen D3 / Operation Make It
 // Work section 3): the RegionalFight accessors the Android renderer and
 // HUD consume must report the LIVE encounter, not the opening arena.
-// The renderer draws the regional arena, the boss at its live position,
-// and the health bar from these values; the HUD names the boss from the
-// registry (bossDef displayName), never from a hardcoded Java string.
+// The renderer draws the regional arena and the boss at its live
+// position; the top-of-screen HUD bar reads boss HP from these values
+// (no overhead bar is drawn above the boss); the HUD names the boss
+// from the registry (bossDef displayName), never from a hardcoded
+// Java string.
 #include <cstdlib>
 #include <iostream>
 #include <string>

@@ -1354,7 +1354,7 @@ void drawBossZones(const ramen::TruffleTyrant&, bool) {}
 // used to render the stale opening scene during a regional fight (the
 // frame function only drew session.arena). This draws the regional
 // arena instead: the party's player models, the in-flight eggs, the
-// supply piles, a boss box with a state ring and a health bar. The
+// supply piles, a boss box with a state ring. The
 // boss box is generic (one box, not a per-boss model) and the ring
 // marks the boss's state, not the exact danger zone: the per-attack
 // telegraph geometry (lanes, corridors, circles) is not drawn yet and
@@ -1431,7 +1431,7 @@ void drawRegionalFight() {
   const bool tele=state==(int)ramen::BossState::Telegraph, exec=state==(int)ramen::BossState::Execute;
   // Per-boss models (Sprint B groups A/B/C): draw the boss model when one
   // exists for this encounter; otherwise keep the generic box below.
-  // The telegraph/execute ring and health bar after this block are unchanged.
+  // The telegraph/execute ring after this block is unchanged.
   bool drewBossModel=false;
   const int bossTicks=static_cast<int>(ra.ticks);
   // Draw-layer transient hit tracker (Batch B/A6): the regional
@@ -1482,10 +1482,6 @@ void drawRegionalFight() {
    const ramen::Rgb col=tele?ramen::kTelegraphAmber:(r==0?ramen::kTelegraphRed:ramen::kTelegraphExecuteInner);
    ring(bx, bz, rings.radii[static_cast<std::size_t>(r)], col.r, col.g, col.b);
   }
-  // Health bar above the boss: dark backing, green fill by HP.
-  const float frac=rf.bossMaxHealth()>0?float(rf.bossHealth())/float(rf.bossMaxHealth()):0.f;
-  box(bx,bh+2.1f,bz,2.f,.08f,.1f,.12f,.12f,.12f);
-  if(frac>0) box(bx-(1.f-frac),bh+2.1f,bz,2.f*frac,.08f,.1f,.2f,.8f,.3f);
  }
  // PIG-03: the Truffle Tyrant's trial plates and aroma cloud. Only the
  // Tyrant presents a trial; every other boss skips this block. The
@@ -1856,7 +1852,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   float hitFlash=0.f;
   if(haveHit && nowTick>=hitTick && nowTick-hitTick<10) hitFlash=1.f-static_cast<float>(nowTick-hitTick)/10.f;
   if(cutsceneActive) hitFlash=0.f; // the cutscene owns the presentation: the frozen arena tick would pin the flash at full for the whole cinematic
-  drawModel(ramen::buildTransitionChickenModel(boss,arena.targetHealth,arena.ticks,hitFlash,arena.phaseMaxHealth,session.transitionCutscene.renderPhase(boss.phase),session.transitionCutscene.wingsRaised(),cutsceneYOffset)); // The Golden Chicken model (sculpted phases, flames, stars, wind-up, hit-flash). G5: the in-model health bar normalizes by phaseMaxHealth, so a multiplayer bar cannot overflow the silhouette. During a transition cutscene the render phase, windup pose, and Y offset come from the beat runner (the old model falls, the new model emerges; the sink is a render offset, never gameplay height). Inactive, the helper is exactly buildChickenModel.
+  drawModel(ramen::buildTransitionChickenModel(boss,arena.targetHealth,arena.ticks,hitFlash,arena.phaseMaxHealth,session.transitionCutscene.renderPhase(boss.phase),session.transitionCutscene.wingsRaised(),cutsceneYOffset)); // The Golden Chicken model (sculpted phases, flames, stars, wind-up, hit-flash). The fight model carries no overhead health bar: the top-of-screen HUD bar is the boss bar. During a transition cutscene the render phase, windup pose, and Y offset come from the beat runner (the old model falls, the new model emerges; the sink is a render offset, never gameplay height). Inactive, the helper is exactly buildChickenModel.
   const float x=boss.x,z=boss.z,h=renderHeight;
   if(h>.05f) { ring(x,z,.9f,.07f,.07f,.08f); box(x,.06f,z,.55f,.02f,.4f,.1f,.1f,.11f); }
  } else if(boss.ordinary) { // white ordinary chicken walks away after Poltriumph

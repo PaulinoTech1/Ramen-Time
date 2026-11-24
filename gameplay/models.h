@@ -1022,12 +1022,14 @@ inline Model buildFarewellChickenModel(const GoldenChicken& boss,float white,flo
 // translates the built vertices after validation, so the sink below the
 // floor can never trip a model validator or touch gameplay height.
 // With no override (renderPhase == boss.phase, no raise, zero offset)
-// the result is exactly buildChickenModel: the helper is the single
-// call site and the inactive path costs one comparison.
+// the result is exactly buildChickenModel with the overhead bar
+// suppressed: the fight model carries no health bar, because the
+// top-of-screen HUD bar is the boss bar (the same suppression the
+// entrance, the regional rematch, and the domain show already use).
 inline Model buildTransitionChickenModel(const GoldenChicken& boss,int targetHealth,int ticks,float hitFlash,int maxHealth,int renderPhase,bool wingsRaised,float yOffset) {
  GoldenChicken visual=boss; visual.phase=renderPhase;
  if(wingsRaised) visual.state=BossState::Telegraph;
- Model m=buildChickenModel(visual,targetHealth,ticks,hitFlash,true,maxHealth);
+ Model m=buildChickenModel(visual,targetHealth,ticks,hitFlash,false,maxHealth);
  if(yOffset!=0.f) for(auto& part:m.parts) for(auto& v:part.mesh.vertices) v.y+=yOffset;
  return m;
 }

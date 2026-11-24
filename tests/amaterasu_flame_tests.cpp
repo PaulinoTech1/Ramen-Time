@@ -479,7 +479,7 @@ int main() {
   TransitionCutscene off;
   require(!off.active(),"the fresh runner is inactive");
   const auto tm=buildTransitionChickenModel(boss,600,600,0.f,600,off.renderPhase(2),off.wingsRaised(),off.renderYOffset());
-  const auto dm=buildChickenModel(boss,600,600,0.f,true,600);
+  const auto dm=buildChickenModel(boss,600,600,0.f,false,600);
   require(modelIdentical(tm,dm),"the inactive transition render equals the fight model");
  }
  std::cout<<checks<<" amaterasu flame checks passed\n";

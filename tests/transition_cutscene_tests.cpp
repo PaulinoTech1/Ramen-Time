@@ -435,7 +435,7 @@ int main() {
   GoldenChicken b; b.phase=1; b.state=BossState::Approach; b.height=0;
   GoldenChicken b2; b2.phase=2; b2.state=BossState::Approach; b2.height=0;
   const auto m1=buildTransitionChickenModel(b,600,30,0.f,600,1,false,0.f);
-  const auto d1=buildChickenModel(b,600,30,0.f,true,600);
+  const auto d1=buildChickenModel(b,600,30,0.f,false,600);
   require(m1.parts.size()==d1.parts.size(),"the inactive helper builds the same part count");
   bool same=true;
   for(std::size_t i=0;i<m1.parts.size() && same;i++) {
@@ -447,7 +447,7 @@ int main() {
   }
   require(same,"the inactive helper is exactly buildChickenModel");
   const auto over=buildTransitionChickenModel(b,600,30,0.f,600,2,false,0.f);
-  const auto direct=buildChickenModel(b2,600,30,0.f,true,600);
+  const auto direct=buildChickenModel(b2,600,30,0.f,false,600);
   require(over.parts.size()==direct.parts.size(),"the phase override builds the new phase's parts");
   const auto bbOver=modelBounds(over), bbDirect=modelBounds(direct);
   require(bbOver.minX==bbDirect.minX && bbOver.maxY==bbDirect.maxY,"the phase override matches the direct build");
@@ -455,7 +455,7 @@ int main() {
   require(bbOver.maxY!=bb1.maxY || bbOver.minX!=bb1.minX,"the override model differs from the old phase model");
   GoldenChicken tele; tele.phase=1; tele.state=BossState::Telegraph; tele.height=0;
   const auto raised=buildTransitionChickenModel(b,600,30,0.f,600,1,true,0.f);
-  const auto teleDirect=buildChickenModel(tele,600,30,0.f,true,600);
+  const auto teleDirect=buildChickenModel(tele,600,30,0.f,false,600);
   require(raised.parts.size()==teleDirect.parts.size(),"the windup build matches the Telegraph build's parts");
   const auto bbRaised=modelBounds(raised), bbTele=modelBounds(teleDirect);
   require(bbRaised.maxY==bbTele.maxY && bbRaised.minY==bbTele.minY,"wingsRaised renders the windup pose");
