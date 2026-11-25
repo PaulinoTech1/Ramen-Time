@@ -509,6 +509,18 @@ struct Arena {
 
  }
 };
+// Thrown-egg presentation (tutorial rework, Boss 2026-11-24): the one
+// shared derivation of which eggs are drawn in flight, so every scene
+// that steps an Arena draws its thrown eggs the same way. The
+// tutorial scene once omitted the draw entirely and thrown eggs were
+// invisible there while the fight scenes drew them; deriving the
+// draw list here keeps the scenes from drifting apart again.
+struct ThrownEggDraw { float x{},y{},z{}; bool fullCharge{}; };
+inline int thrownEggDraws(const Arena& a,std::array<ThrownEggDraw,64>& out) {
+ int n=0;
+ for(const auto& e:a.eggs) if(e.active) out[static_cast<std::size_t>(n++)]={e.x,e.heightAt(e.age),e.z,e.fullCharge};
+ return n;
+}
 // The L2 aim line's far end: from the player along their facing to the
 // arena's walk bounds (x +/- playerHalfWidth, z -4.5..5), capped at
 // kAimLineMax. Presentation only; the renderer dots the segment.

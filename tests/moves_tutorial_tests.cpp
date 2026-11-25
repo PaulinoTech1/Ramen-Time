@@ -32,11 +32,16 @@ static void steerTo(Session& s,float tx,float tz,unsigned presence,int cap=600) 
   s.step(in,presence);
  }
 }
-// Skip the current lesson with a Dodge edge (release tick first).
+// Skip the current lesson deliberately (tutorial rework, Boss
+// 2026-11-24): Dodge never skips. A card advances on the Confirm
+// edge; a live lesson skips on a fresh Confirm hold of
+// kTutorialSkipHoldTicks. The release tick first makes the press a
+// fresh edge; ticks after the advance cannot chain into the next
+// lesson because entry requires a fresh edge again.
 static void skipLesson(Session& s,unsigned presence) {
  s.step(idle(),presence);
- auto in=idle(); in[0].dodge=true;
- s.step(in,presence);
+ auto in=idle(); in[0].interact=true;
+ for(int t=0;t<kTutorialSkipHoldTicks+10;t++) s.step(in,presence);
  s.step(idle(),presence);
 }
 // Device-faithful frame: native.cpp clears dodge/fire/cancel/collect
@@ -262,27 +267,71 @@ int main() {
   require(masteryClean,"the tutorial grants no mastery XP");
   require(s.progress.result==RunResult::Active,"the tutorial records no fight result");
  }
- // --- Skip behavior: Dodge skips every lesson except Dodge and QTE ---
+ // --- Skip behavior (tutorial rework, Boss 2026-11-24): Dodge never
+ // skips or advances a lesson; a deliberate Confirm hold skips a live
+ // lesson and a Confirm edge advances a card. ---
  {
   Session s=freshGame();
   acceptOffer(s,1);
   skipLesson(s,1);
-  require(s.tutorial.lesson==TutorialLesson::Pickup,"Dodge skips the Move lesson");
+  require(s.tutorial.lesson==TutorialLesson::Pickup,"a deliberate Confirm hold skips the Move lesson");
   skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::Dodge,"skips walk the lesson list");
   s.step(idle(),1);
   { auto in=idle(); in[0].dodge=true; s.step(in,1); }
-  require(s.tutorial.lesson==TutorialLesson::Charge,"Dodge on the Dodge lesson completes it, never skips it");
+  require(s.tutorial.lesson==TutorialLesson::Charge,"Dodge on the Dodge lesson completes it through the taught action");
   skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1);
   require(s.tutorial.lesson==TutorialLesson::SoyCard,"skips reach the soy card");
   skipLesson(s,1);
-  require(s.tutorial.lesson==TutorialLesson::VisitClock,"Dodge skips the soy card");
+  require(s.tutorial.lesson==TutorialLesson::VisitClock,"Confirm advances the soy card");
   skipLesson(s,1);
-  require(s.tutorial.lesson==TutorialLesson::Qte,"Dodge skips the visit-clock card");
-  // The QTE lesson ignores Dodge-skips and completes on timeout.
+  require(s.tutorial.lesson==TutorialLesson::Qte,"Confirm advances the visit-clock card");
+  // The QTE lesson ignores Dodge mashing and completes on timeout.
   for(int t=0;t<600 && s.tutorial.lesson==TutorialLesson::Qte;t++) { auto in=idle(); in[0].dodge=(t%2==0); s.step(in,1); }
   require(s.tutorial.lesson==TutorialLesson::Done,"the QTE lesson completes on timeout even with Dodge mashing");
   require(s.tutorial.qteRan,"the timed-out QTE ran to completion");
+ }
+ // --- Rework regression: Circle (Dodge) mashing never advances a lesson ---
+ {
+  Session s=freshGame();
+  acceptOffer(s,1);
+  // Twenty fresh Dodge pulses on the Move lesson: still Move.
+  for(int p=0;p<20;p++) { auto in=idle(); in[0].dodge=true; s.step(in,1); s.step(idle(),1); }
+  require(s.tutorial.lesson==TutorialLesson::Move,"Circle mashing does not advance the Move lesson");
+  // Mixed adversarial input on Pickup: Dodge pulses plus Fire pulses
+  // (no eggs to throw) never advance it either.
+  skipLesson(s,1);
+  require(s.tutorial.lesson==TutorialLesson::Pickup,"the deliberate hold reaches Pickup");
+  for(int p=0;p<20;p++) { auto in=idle(); in[0].dodge=true; in[0].fire=true; s.step(in,1); s.step(idle(),1); }
+  require(s.tutorial.lesson==TutorialLesson::Pickup,"mixed Dodge and Fire mashing does not advance the Pickup lesson");
+  // Dodge pulses on a card lesson do not advance it; a Confirm edge does.
+  skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); skipLesson(s,1); // Pickup, Aim, LockOn, Throw, HitTarget, Dodge
+  require(s.tutorial.lesson==TutorialLesson::Charge,"holds walk to the Charge lesson");
+  skipLesson(s,1);
+  require(s.tutorial.lesson==TutorialLesson::ChargeTogether,"the hold reaches the Charge together card");
+  for(int p=0;p<20;p++) { auto in=idle(); in[0].dodge=true; s.step(in,1); s.step(idle(),1); }
+  require(s.tutorial.lesson==TutorialLesson::ChargeTogether,"Circle mashing does not advance a card lesson");
+  s.step(idle(),1);
+  { auto in=idle(); in[0].interact=true; s.step(in,1); }
+  require(s.tutorial.lesson==TutorialLesson::Guard,"a Confirm edge advances the card");
+ }
+ // --- Rework regression: the deliberate skip needs a fresh 120-tick hold ---
+ {
+  Session s=freshGame();
+  acceptOffer(s,1);
+  s.step(idle(),1);
+  auto held=idle(); held[0].interact=true;
+  for(int t=0;t<kTutorialSkipHoldTicks-1;t++) s.step(held,1);
+  require(s.tutorial.lesson==TutorialLesson::Move,"119 held ticks do not skip");
+  s.step(held,1);
+  require(s.tutorial.lesson==TutorialLesson::Pickup,"the 120th held tick skips");
+  // A hold carried into the lesson (no fresh edge) never skips, even
+  // held far past the threshold: the press above is still down.
+  for(int t=0;t<240;t++) s.step(held,1);
+  require(s.tutorial.lesson==TutorialLesson::Pickup,"a carried Confirm hold never skips");
+  s.step(idle(),1);
+  for(int t=0;t<kTutorialSkipHoldTicks;t++) s.step(held,1);
+  require(s.tutorial.lesson==TutorialLesson::Aim,"release plus a fresh hold skips");
  }
  // --- An empty hand is topped up outside the Pickup lesson (play-test 2026-11-16) ---
  {
@@ -292,7 +341,7 @@ int main() {
   require(s.tutorial.lesson==TutorialLesson::HitTarget,"skips reach the HitTarget lesson");
   s.arena.players[0].inventory=0; // every egg missed
   s.step(idle(),1);
-  require(s.arena.players[0].inventory==4,"HitTarget refills an empty hand so the player can keep throwing");
+  require(s.arena.players[0].inventory>=4,"HitTarget refills an empty hand so the player can keep throwing"); // the top-up grants 4; standing on the pad, the arena refill may add one more
  }
  // --- Stuck holds name their recovery (DEV-131/DEV-138 batch, hardware Test 04) ---
  // Charge: holding R2 across a dodge latches chargeBlocked and the held
@@ -303,10 +352,10 @@ int main() {
   Session s=freshGame();
   driveToCharge(s);
   require(s.tutorial.lesson==TutorialLesson::Charge,"the drive reaches the Charge lesson");
-  // Circle held continuously from the Dodge-completion tick (no release
-  // tick in between, or dodgeHeld clears and the next press is a fresh
-  // edge that skips): the held Circle re-dodges when the cooldown
-  // expires, latching chargeBlocked while R2 is still held.
+  // Circle held continuously from the Dodge-completion tick: the held
+  // Circle re-dodges when the cooldown expires, latching
+  // chargeBlocked while R2 is still held. (Dodge no longer skips, so
+  // the lesson stays on Charge either way; the latch is the pin.)
   for(int t=0;t<130;t++) { auto in=idle(); in[0].charge=true; in[0].dodge=true; s.step(in,1); }
   require(s.tutorial.lesson==TutorialLesson::Charge,"a held R2 across a dodge does not complete or skip the Charge lesson");
   require(!s.tutorial.chargeReadySeen && s.arena.players[0].chargeTicks==0 && s.arena.players[0].chargeBlocked,"a held R2 across a dodge never charges");
@@ -344,8 +393,8 @@ int main() {
   for(int t=0;t<10;t++) s.step(gone,3); // P1 gone before the lesson starts
   for(int t=0;t<60 && s.tutorial.lesson==TutorialLesson::Move;t++) { auto in=idle(); in[0].connected=false; in[0].cancel=true; in[1].x=1; s.step(in,3); }
   require(s.tutorial.lesson==TutorialLesson::Pickup,"a second player advances the lesson after the first disconnects");
-  { s.step(idle(),3); auto in=idle(); in[1].dodge=true; s.step(in,3); s.step(idle(),3); }
-  require(s.tutorial.lesson==TutorialLesson::Aim,"the second player can skip the Pickup lesson");
+  { s.step(idle(),3); auto in=idle(); in[1].interact=true; for(int t=0;t<kTutorialSkipHoldTicks;t++) s.step(in,3); s.step(idle(),3); }
+  require(s.tutorial.lesson==TutorialLesson::Aim,"the second player can skip the Pickup lesson with a deliberate hold");
   // Everyone disconnects: no progress, no crash; reconnecting resumes.
   auto allGone=idle(); for(auto& i:allGone) { i.connected=false; i.cancel=true; }
   for(int t=0;t<30;t++) s.step(allGone,3);
@@ -418,7 +467,8 @@ int main() {
   const auto text=tutorialText(s.tutorial);
   require(text.rfind("MOVES PRACTICE\n",0)==0,"the tutorial text starts with its title");
   require(contains(text,"Lesson 1 of 20"),"the first lesson is numbered");
-  require(contains(text,"{Dodge}: skip this lesson"),"the skip footer names the Dodge binding token");
+  require(contains(text,"Hold {Confirm} to skip this lesson"),"the skip footer names the deliberate Confirm hold");
+  require(!contains(text,"{Dodge}: skip"),"no lesson names Dodge as the skip");
   require(!contains(text," | "),"tutorial text has no pipe separators");
   const auto offer=tutorialOfferLine();
   require(contains(offer,"{Dodge}") && contains(offer,"{Confirm}"),"the offer line names both bindings as tokens");
@@ -633,6 +683,65 @@ int main() {
    v.lesson=TutorialLesson::Poison; v.enterLesson(a3,1);
    for(int i=0;i<30;i++) v.step(idle(),1,a3);
    require(a3.players[0].health==99 && v.lesson==TutorialLesson::Poison,"poison: 1 HP per dose every 30 ticks while the lesson runs");
+  }
+ }
+ // --- Tutorial rework (Boss 2026-11-24): thrown eggs render, every
+ // taught button has a large animated visual, and each lesson names
+ // its live environment. ---
+ {
+  // Thrown eggs: the shared draw derivation lists exactly the active
+  // eggs, in flight, so every scene drawing through it shows them.
+  {
+   Arena arena(false); MovesTutorial t; t.begin(1,arena);
+   t.lesson=TutorialLesson::Throw; t.enterLesson(arena,1);
+   std::array<ThrownEggDraw,64> draws{};
+   require(thrownEggDraws(arena,draws)==0,"rework: no eggs in flight before the throw");
+   { auto in=idle(); in[0].aimX=0; in[0].aimZ=-1; in[0].fire=true; t.step(in,1,arena); }
+   require(t.lesson==TutorialLesson::HitTarget,"rework: the throw completes the Throw lesson");
+   const int n=thrownEggDraws(arena,draws);
+   require(n==1,"rework: the thrown egg is in the draw list");
+   require(draws[0].y>0.15f && draws[0].y<3.f && std::isfinite(draws[0].x) && std::isfinite(draws[0].z),"rework: the drawn egg is in flight above the floor");
+   for(int i=0;i<180;i++) t.step(idle(),1,arena);
+   require(thrownEggDraws(arena,draws)==0,"rework: a spent egg leaves the draw list");
+  }
+  // Button visuals: every lesson maps to a button; every button
+  // builds a large glyph; the press animation moves geometry; the
+  // shapes are pairwise distinct (shape and position, never colour).
+  {
+   auto signature=[](const Model& m) {
+    std::string sig=std::to_string(m.parts.size());
+    for(const auto& p:m.parts) { const auto b=meshBounds(p.mesh); sig+="|"+std::to_string(static_cast<int>(std::lround((b.minX+b.maxX)*50.f)))+","+std::to_string(static_cast<int>(std::lround((b.minY+b.maxY)*50.f)))+","+std::to_string(static_cast<int>(std::lround((b.minZ+b.maxZ)*50.f))); }
+    return sig;
+   };
+   const TutorialButton buttons[10]={TutorialButton::LeftStick,TutorialButton::RightStick,TutorialButton::Collect,TutorialButton::LockOn,TutorialButton::Throw,TutorialButton::Dodge,TutorialButton::Charge,TutorialButton::Guard,TutorialButton::Confirm,TutorialButton::GuardConfirm};
+   std::string sigs[10];
+   for(int i=0;i<10;i++) {
+    const auto m=buildTutorialButtonModel(buttons[i],0,0,3.05f,-3.2f);
+    require(m.parts.size()>=10,"rework: the button glyph has a plate, brackets, and a shape");
+    float minX=1e9f,maxX=-1e9f,minY=1e9f,maxY=-1e9f;
+    for(const auto& p:m.parts) { const auto b=meshBounds(p.mesh); minX=std::min(minX,b.minX); maxX=std::max(maxX,b.maxX); minY=std::min(minY,b.minY); maxY=std::max(maxY,b.maxY); }
+    require(maxX-minX>=1.6f && maxY-minY>=1.6f,"rework: the button glyph is large (at least 1.6 world units)");
+    const auto m2=buildTutorialButtonModel(buttons[i],30,0,3.05f,-3.2f);
+    require(m2.parts.size()==m.parts.size(),"rework: the animation never changes the part count");
+    require(signature(m)!=signature(m2),"rework: the button glyph animates between press phases");
+    sigs[i]=signature(m);
+   }
+   for(int i=0;i<10;i++) for(int j=i+1;j<10;j++) require(sigs[i]!=sigs[j],"rework: every button shape is distinct");
+   const TutorialLesson order[20]={TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::Aim,TutorialLesson::LockOn,TutorialLesson::Throw,TutorialLesson::HitTarget,TutorialLesson::Dodge,TutorialLesson::Charge,TutorialLesson::ChargeTogether,TutorialLesson::Guard,TutorialLesson::Revive,TutorialLesson::Cure,TutorialLesson::Poison,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock,TutorialLesson::Qte};
+   for(int i=0;i<20;i++) { MovesTutorial t; t.lesson=order[i]; require(tutorialButtonFor(t)!=TutorialButton::None,"rework: every lesson has a button visual"); }
+   MovesTutorial done; done.lesson=TutorialLesson::Done;
+   require(tutorialButtonFor(done)==TutorialButton::Confirm,"rework: the completion card shows Confirm");
+   require(tutorialButtonPress(0)==0.f && tutorialButtonPress(30)==1.f && tutorialButtonPress(60)==0.f,"rework: the press cycle is a 60-tick triangle wave");
+  }
+  // Environment: each lesson names what is actually in the practice
+  // scene (market hall, stalls, piles, pads, target, partner).
+  {
+   const char* env[20]={"market hall practice space","stack of eggs by your colored pad","practice target stands ahead","bar sits above it","cross the practice space","bar above it empties","open floor","practice target ahead","neither is in this practice space","target ahead does not attack","down on the floor beside you","stands poisoned beside you","practice only","No boss is here","no food in this practice space","Builder is not in this practice space","no pot in this practice space","No soy case stands in this practice space","still in the practice space","big button picture above the practice target"};
+   const TutorialLesson order[20]={TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::Aim,TutorialLesson::LockOn,TutorialLesson::Throw,TutorialLesson::HitTarget,TutorialLesson::Dodge,TutorialLesson::Charge,TutorialLesson::ChargeTogether,TutorialLesson::Guard,TutorialLesson::Revive,TutorialLesson::Cure,TutorialLesson::Poison,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock,TutorialLesson::Qte};
+   for(int i=0;i<20;i++) { MovesTutorial t; t.lesson=order[i]; t.partnerSlot=1; require(contains(tutorialText(t),env[i]),"rework: the lesson names its live environment"); }
+   MovesTutorial move; move.lesson=TutorialLesson::Move;
+   require(contains(tutorialText(move),"stalls line the back wall") && contains(tutorialText(move),"egg piles sit by the colored pads"),"rework: the first lesson describes the whole practice scene");
+   for(int i=0;i<20;i++) { MovesTutorial t; t.lesson=order[i]; require(!contains(tutorialText(t),"{Dodge}: skip"),"rework: no lesson offers Dodge as the skip"); }
   }
  }
  // --- The practice def is not in the cinematic registry ---

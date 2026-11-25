@@ -550,6 +550,15 @@ void drawEggPiles(float fill,int count=ramen::Arena::kSupplyCount) {
   for(int egg=0;egg<6;egg++) if(float(egg)<fill*6) box(sx+(float(egg%3)-1)*.28f,.22f+float(egg/3)*.16f,sz+(egg/3==0?-.18f:.18f),.1f,.14f,.1f,ramen::kEggPickup.r,ramen::kEggPickup.g,ramen::kEggPickup.b);
  }
 }
+// Thrown eggs in flight (tutorial rework, Boss 2026-11-24): every
+// scene that steps an Arena draws its thrown eggs through this one
+// helper, fed by the shared thrownEggDraws derivation. The tutorial
+// scene once omitted the draw and thrown eggs were invisible there.
+void drawThrownEggs(const ramen::Arena& a) {
+ std::array<ramen::ThrownEggDraw,64> draws{};
+ const int n=ramen::thrownEggDraws(a,draws);
+ for(int i=0;i<n;i++) box(draws[static_cast<std::size_t>(i)].x,draws[static_cast<std::size_t>(i)].y,draws[static_cast<std::size_t>(i)].z,.11f,.15f,.11f,ramen::kEggPickup.r,ramen::kEggPickup.g,ramen::kEggPickup.b);
+}
 // Phase 8 opening scene: fictional ramen counter, the forced four-ajitama order, then the Golden Chicken drops in.
 // Feel Alive Batch E: the moves-tutorial scene. The practice arena in
 // the market hall: egg piles, the players on their pads, and the
@@ -578,6 +587,11 @@ void drawTutorial() {
  const float frac=std::clamp(float(arena.targetHealth)/100.f,0.f,1.f);
  box(0,2.1f,-2,2.f,.08f,.1f,.12f,.12f,.12f);
  if(frac>0) box(-(1.f-frac),2.1f,-2,2.f*frac,.08f,.1f,.2f,.8f,.3f);
+ drawThrownEggs(arena); // thrown eggs are visible in flight here, through the shared draw
+ // The large button picture for the current lesson (Boss 2026-11-24):
+ // a 1.7-unit glyph above the practice target, animated by the lesson
+ // tick; static under reduced motion.
+ drawModel(ramen::buildTutorialButtonModel(ramen::tutorialButtonFor(session.tutorial),session.reducedMotion?0:session.tutorial.lessonTicks,0.f,3.05f,-3.2f));
 }
 void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
  if(o.walking()) {
@@ -1532,10 +1546,7 @@ void drawRegionalFight() {
    box(zone.x,.06f,zone.z,.5f,.03f,.5f,.85f,.8f,.6f);
   }
  }
- for(const auto& e:ra.eggs) if(e.active) {
-  float y=e.heightAt(e.age);
-  box(e.x,y,e.z,.11f,.15f,.11f,ramen::kEggPickup.r,ramen::kEggPickup.g,ramen::kEggPickup.b);
- }
+ drawThrownEggs(ra);
 }
 // Directional shadow map (AAA lighting, Phase 1A): depth-only replay of
 // the queued stream commands. Only GpuScene and GpuBoxes commands cast;
@@ -1957,10 +1968,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  }
  if(boss.orbActive && boss.attack==ramen::BossAttack::BurntEgg) { box(boss.orbX,.65f,boss.orbZ,.25f,.3f,.25f,.2f,.1f,.05f); ring(boss.orbX,boss.orbZ,.6f,1.f,.45f,.08f); }
  else if(boss.orbActive && boss.attack==ramen::BossAttack::Electric) { box(boss.orbX,.65f,boss.orbZ,.25f,.3f,.25f,.6f,.85f,1); ring(boss.orbX,boss.orbZ,.6f,.7f,.9f,1); }
- for(const auto& e:arena.eggs) if(e.active) {
-  float y=e.heightAt(e.age);
-  box(e.x,y,e.z,.11f,.15f,.11f,ramen::kEggPickup.r,ramen::kEggPickup.g,ramen::kEggPickup.b);
- }
+ drawThrownEggs(arena);
  }
  if(graphicsProbeScene==1) { // render-only fixture; never steps or saves campaign state
   drawEggScatter(1);

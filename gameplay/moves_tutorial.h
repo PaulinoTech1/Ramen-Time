@@ -5,6 +5,7 @@
 #include "arena.h"
 #include "qte.h"
 #include "cinematic.h"
+#include "mesh.h"
 namespace ramen {
 // Feel Alive Batch E: the focused playable moves tutorial. Transient,
 // never saved: it runs once per fresh campaign, offered on the arrival
@@ -28,6 +29,11 @@ namespace ramen {
 // pile before any throwing lesson, so eggs are never a mystery.
 enum class TutorialLesson { Move, Pickup, Aim, LockOn, Throw, HitTarget, Dodge, Charge, ChargeTogether, Guard, Revive, Cure, Poison, BossReading, Hunger, Builder, Cooking, SoyCard, VisitClock, Qte, Done };
 inline constexpr int kTutorialLessonCount=20; // Done is the completion card, not a lesson
+// Tutorial rework (Boss 2026-11-24): Dodge (Circle) never advances or
+// skips a lesson. A live lesson is skipped only by a deliberate fresh
+// Confirm hold of this many ticks (2 s at 60 Hz); card lessons advance
+// on a Confirm edge. Dodge mashing cannot trigger either path.
+inline constexpr int kTutorialSkipHoldTicks=120;
 struct MovesTutorial {
  bool active{};
  bool decided{}; // the offer was answered by accepting; prevents a re-offer after completion
@@ -35,7 +41,10 @@ struct MovesTutorial {
  // The offer watch: a dodge held from before the offer must not
  // accept it, so the held state starts all-true (release required).
  std::array<bool,12> offerDodgeHeld{{true,true,true,true,true,true,true,true,true,true,true,true}};
- std::array<bool,12> dodgeHeld{},confirmHeld{};
+ std::array<bool,12> dodgeHeld{},confirmHeld{},interactHeld{};
+ int skipHoldTicks{}; // consecutive ticks of a fresh Confirm hold toward a deliberate skip
+ bool skipFresh{}; // a fresh Confirm edge was seen this lesson; a carried hold never skips
+ std::array<float,12> moveWalked{},movePrevX{},movePrevZ{}; // Move lesson: distance walked on non-dodging ticks; dodge displacement never completes it
  std::array<float,12> spawnX{},spawnZ{};
  std::array<bool,12> antidoteHeld{}; // Poison lesson: Guard+Interact edge tracker (Session::useAntidote shape); practice-only, never touches meal.diners
  int lessonTicks{};
@@ -48,7 +57,7 @@ struct MovesTutorial {
  int collectPressTick{-1},collectPressPlayer{-1},collectPressInventory{};
  QteSequence qte{};
  bool qteStarted{},qteRan{},qteSucceeded{};
- void requireRelease() { dodgeHeld.fill(true); confirmHeld.fill(true); antidoteHeld.fill(true); }
+ void requireRelease() { dodgeHeld.fill(true); confirmHeld.fill(true); antidoteHeld.fill(true); interactHeld.fill(true); skipHoldTicks=0; skipFresh=false; }
  // The offer watch. Returns true on a fresh Dodge edge. Never
  // consumes Confirm: the press falls through to the opening.
  bool offerStep(const std::array<Input,12>& in,unsigned presence) {
@@ -66,7 +75,7 @@ struct MovesTutorial {
   arena.setPresence(presence&4095u);
   arena.allowRevive=true; // the regional-encounter mechanism; the revive/cure block runs here
   arena.targetHealth=100;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { arena.players[i].inventory=4; spawnX[i]=arena.players[i].x; spawnZ[i]=arena.players[i].z; }
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { arena.players[i].inventory=4; spawnX[i]=arena.players[i].x; spawnZ[i]=arena.players[i].z; movePrevX[i]=arena.players[i].x; movePrevZ[i]=arena.players[i].z; moveWalked[i]=0; }
   partnerSlot=-1; guardTicks=0; chargeReadySeen=false; chargeStuckSeen=false; antidoteStuckSeen=false; collectPressTick=-1; collectPressPlayer=-1;
   qte.reset(); qteStarted=false; qteRan=false; qteSucceeded=false;
   requireRelease();
@@ -148,17 +157,30 @@ struct MovesTutorial {
   presence&=4095u;
   // prepareArenaFrame resets presence every frame; re-assert the partner.
   if(partnerSlot>=0) arena.players[static_cast<std::size_t>(partnerSlot)].present=true;
-  bool dodgeEdge=false,confirmEdge=false;
+  bool dodgeEdge=false,confirmEdge=false,interactEdge=false,interactAny=false;
   for(unsigned i=0;i<12;i++) {
    const bool connected=present(i,presence) && in[i].connected && !in[i].cancel;
    const bool dodgeDown=connected && in[i].dodge;
    dodgeEdge=dodgeEdge||(dodgeDown && !dodgeHeld[i]); dodgeHeld[i]=dodgeDown;
    const bool confirmDown=connected && (in[i].interact || in[i].fire);
    confirmEdge=confirmEdge||(confirmDown && !confirmHeld[i]); confirmHeld[i]=confirmDown;
+   const bool interactDown=connected && in[i].interact;
+   interactEdge=interactEdge||(interactDown && !interactHeld[i]); interactHeld[i]=interactDown;
+   interactAny=interactAny||interactDown;
   }
-  // Skip: a fresh Dodge edge skips the lesson, except the Dodge lesson
-  // (Dodge completes it) and the QTE lesson (its timeout completes it).
-  if(dodgeEdge && lesson!=TutorialLesson::Dodge && lesson!=TutorialLesson::Qte) { advance(arena,presence); return; }
+  (void)dodgeEdge; // Dodge never advances the tutorial (Boss 2026-11-24): it only dodges in the practice arena, and completes the Dodge lesson through the arena event below.
+  // Deliberate skip (live lessons only): a fresh Confirm press, then a
+  // continuous hold of kTutorialSkipHoldTicks. A hold carried into the
+  // lesson never counts (requireRelease fills interactHeld, so no
+  // edge fires until release and a fresh press). Revive/Cure complete
+  // at 90 ticks, before the 120-tick skip can fire, so the taught
+  // action always wins over the skip. Card lessons advance on the
+  // Confirm edge below; the QTE lesson completes on its timeout.
+  if(!cardLesson() && lesson!=TutorialLesson::Qte) {
+   if(interactEdge) { skipFresh=true; skipHoldTicks=0; }
+   if(skipFresh && interactAny) { if(++skipHoldTicks>=kTutorialSkipHoldTicks) { advance(arena,presence); return; } }
+   else if(!interactAny) skipHoldTicks=0;
+  }
   if(lessonTicks<100000) ++lessonTicks;
   if(cardLesson()) {
    arena.clearEvents(); arena.step(in); // the practice space stays alive behind the card
@@ -185,7 +207,11 @@ struct MovesTutorial {
   bool complete=false;
   switch(lesson) {
    case TutorialLesson::Move:
-    for(unsigned i=0;i<12;i++) if(present(i,presence)) { const float dx=arena.players[i].x-spawnX[i],dz=arena.players[i].z-spawnZ[i]; if(dx*dx+dz*dz>.25f) complete=true; }
+    // Only stick walking counts: distance is accumulated on ticks
+    // where the player is not dodging, so Circle mashing (which
+    // displaces the player through the dodge) can never complete the
+    // lesson that teaches walking.
+    for(unsigned i=0;i<12;i++) if(present(i,presence)) { const auto& p=arena.players[i]; const float dx=p.x-movePrevX[i],dz=p.z-movePrevZ[i]; if(!p.evading) moveWalked[i]+=std::sqrt(dx*dx+dz*dz); movePrevX[i]=p.x; movePrevZ[i]=p.z; if(moveWalked[i]>.5f) complete=true; }
     break;
    case TutorialLesson::Aim:
     for(unsigned i=0;i<12;i++) if(present(i,presence)) { const float ax=Arena::safe(in[i].aimX),az=Arena::safe(in[i].aimZ); if(ax*ax+az*az>.0225f) complete=true; }
@@ -287,6 +313,108 @@ struct MovesTutorial {
   return def;
  }
 };
+// Large button visuals (Boss 2026-11-24): every taught button gets a
+// large animated glyph in the practice scene, not text alone. The
+// glyph is built from the game's box-segment vocabulary (the
+// player_number precedent): a dark plate with a white shape glyph in
+// the x-y plane facing the fixed oblique camera. Identity is carried
+// by SHAPE and POSITION (ring, cross, square outline, shoulder plate
+// with left/right notch ticks, stick disc with an orbiting dot); the
+// HUD text names the player's real binding beside it. Colour is never
+// the only channel: every glyph is white on the same dark plate. The
+// animation is a deterministic press cycle of lessonTicks: the glyph
+// face sinks toward the plate and the corner brackets breathe
+// outward, so the motion reads by position, not by a colour pulse.
+// The renderer passes tick 0 under reduced motion (a static glyph).
+enum class TutorialButton { None, LeftStick, RightStick, Collect, LockOn, Throw, Dodge, Charge, Guard, Confirm, GuardConfirm };
+inline TutorialButton tutorialButtonFor(const MovesTutorial& t) {
+ switch(t.lesson) {
+  case TutorialLesson::Move: return TutorialButton::LeftStick;
+  case TutorialLesson::Pickup: return TutorialButton::Collect;
+  case TutorialLesson::Aim: return TutorialButton::RightStick;
+  case TutorialLesson::LockOn: return TutorialButton::LockOn;
+  case TutorialLesson::Throw: case TutorialLesson::HitTarget: return TutorialButton::Throw;
+  case TutorialLesson::Dodge: return TutorialButton::Dodge;
+  case TutorialLesson::Charge: case TutorialLesson::ChargeTogether: return TutorialButton::Charge;
+  case TutorialLesson::Guard: return TutorialButton::Guard;
+  case TutorialLesson::Revive: case TutorialLesson::Cure: return TutorialButton::Confirm;
+  case TutorialLesson::Poison: return TutorialButton::GuardConfirm;
+  case TutorialLesson::Qte:
+   if(t.qteStarted && t.qte.active() && t.qte.activePrompt().action==QteAction::Confirm) return TutorialButton::Confirm;
+   return TutorialButton::Dodge; // the first practice prompt is Dodge
+  case TutorialLesson::BossReading: case TutorialLesson::Hunger: case TutorialLesson::Builder:
+  case TutorialLesson::Cooking: case TutorialLesson::SoyCard: case TutorialLesson::VisitClock:
+  case TutorialLesson::Done: return TutorialButton::Confirm;
+ }
+ return TutorialButton::None;
+}
+// The press phase of the glyph animation: 0 (released) to 1 (fully
+// pressed) over a 60-tick cycle, a triangle wave of the lesson tick.
+inline float tutorialButtonPress(int ticks) {
+ const int phase=((ticks%60)+60)%60;
+ return phase<30?static_cast<float>(phase)/30.f:static_cast<float>(60-phase)/30.f;
+}
+inline Model buildTutorialButtonModel(TutorialButton button,int ticks,float cx,float cy,float cz) {
+ Model m;
+ if(button==TutorialButton::None) return m;
+ const float press=tutorialButtonPress(ticks);
+ auto add=[&](float x,float y,float z,float hx,float hy,float hz,float r,float g,float b) {
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(hx,hy,hz),cx+x,cy+y,cz+z,0),r,g,b});
+ };
+ // The plate: 1.7 x 1.7 world units, dark like the number plates.
+ add(0,0,0,.85f,.85f,.05f,.12f,.12f,.12f);
+ // Corner brackets breathe outward with the press phase.
+ const float br=.72f+press*.07f;
+ for(float sx:{-1.f,1.f}) for(float sy:{-1.f,1.f}) {
+  add(sx*br,sy*(br-.14f),.07f,.05f,.16f,.03f,.75f,.75f,.75f);
+  add(sx*(br-.14f),sy*br,.07f,.16f,.05f,.03f,.75f,.75f,.75f);
+ }
+ const float fz=.10f+(1.f-press)*.07f; // the glyph face sinks toward the plate as it presses
+ const float wr=.95f,wg=.95f,wb=.92f;
+ auto ring=[&](float ox,float oy,float radius,int n,float boxHalf) {
+  for(int i=0;i<n;i++) { const float a=static_cast<float>(i)*6.2831853f/static_cast<float>(n); add(ox+std::cos(a)*radius,oy+std::sin(a)*radius,fz,boxHalf,boxHalf,.03f,wr,wg,wb); }
+ };
+ auto cross=[&](float ox,float oy,float step) {
+  for(int k=-4;k<=4;k++) { add(ox+static_cast<float>(k)*step,oy+static_cast<float>(k)*step,fz,.07f,.07f,.03f,wr,wg,wb); if(k!=0) add(ox+static_cast<float>(k)*step,oy-static_cast<float>(k)*step,fz,.07f,.07f,.03f,wr,wg,wb); }
+ };
+ auto shoulder=[&](float ox,float oy,float plateHY,int ticks2,float side) {
+  add(ox,oy+.18f,fz,.52f,plateHY,.03f,wr,wg,wb); // the shoulder plate
+  for(int i=0;i<ticks2;i++) add(ox+side*(.34f-static_cast<float>(i)*.2f),oy-.22f,fz,.06f,.12f,.03f,wr,wg,wb); // notch ticks on the button's own side
+ };
+ auto stick=[&](float ox,float oy,float markerSide) {
+  ring(ox,oy,.42f,12,.07f);
+  const float a=static_cast<float>(((ticks%60)+60)%60)*6.2831853f/60.f;
+  add(ox+std::cos(a)*.2f,oy+std::sin(a)*.2f,fz+.02f,.09f,.09f,.03f,wr,wg,wb); // the orbiting stick dot
+  add(ox+markerSide*.58f,oy+.58f,fz,.06f,.06f,.03f,wr,wg,wb); // position marker: left stick top-left, right stick top-right
+ };
+ switch(button) {
+  case TutorialButton::Dodge: ring(0,0,.45f,12,.075f); break; // Circle: a ring
+  case TutorialButton::Confirm: cross(0,0,.11f); break; // Cross: an X
+  case TutorialButton::Collect: // Square: a square outline
+   add(0,.4f,fz,.46f,.07f,.03f,wr,wg,wb); add(0,-.4f,fz,.46f,.07f,.03f,wr,wg,wb);
+   add(-.4f,0,fz,.07f,.46f,.03f,wr,wg,wb); add(.4f,0,fz,.07f,.46f,.03f,wr,wg,wb);
+   break;
+  case TutorialButton::Throw: shoulder(0,0,.16f,1,1.f); break; // R1: right shoulder, one tick
+  case TutorialButton::Guard: shoulder(0,0,.16f,1,-1.f); break; // L1: left shoulder, one tick
+  case TutorialButton::Charge: { // R2: taller right shoulder; the fill bar rises with the press cycle
+   shoulder(0,.08f,.28f,2,1.f);
+   const float fill=.05f+press*.4f;
+   add(0,-.52f+fill/2,fz,.4f,fill/2,.03f,wr,wg,wb);
+   break;
+  }
+  case TutorialButton::LockOn: // R3: stick disc with a centre dot inside a ring
+   ring(0,0,.48f,12,.06f); ring(0,0,.26f,8,.06f); add(0,0,fz+.02f,.09f,.09f,.03f,wr,wg,wb);
+   break;
+  case TutorialButton::LeftStick: stick(0,0,-1.f); break;
+  case TutorialButton::RightStick: stick(0,0,1.f); break;
+  case TutorialButton::GuardConfirm: // L1 + Cross: two small glyphs with a plus bar between
+   shoulder(-.42f,.05f,.1f,1,-1.f); cross(.42f,0,.06f);
+   add(0,0,fz,.05f,.16f,.03f,wr,wg,wb); add(0,0,fz,.16f,.05f,.03f,wr,wg,wb);
+   break;
+  case TutorialButton::None: break;
+ }
+ return m;
+}
 // The tutorial text for the opening-text surface. First line is the
 // title; {Action} tokens render through HudText.readable with the
 // player's real bindings. No " | " separators (readable rewrites them).
@@ -300,43 +428,43 @@ inline std::string tutorialText(const MovesTutorial& t) {
  const int n=static_cast<int>(t.lesson)+1;
  out+="Lesson "+std::to_string(n)+" of "+std::to_string(kTutorialLessonCount)+": ";
  switch(t.lesson) {
-  case TutorialLesson::Move: out+="Walk\nWalk with the left stick. (touch: swipe the left side, or use the direction buttons)"; break;
-  case TutorialLesson::Aim: out+="Aim\nAim with the right stick. Your facing follows your aim, and eggs fly where you face. (touch: aiming has no touch button yet, skip this lesson with {Dodge})"; break;
-  case TutorialLesson::LockOn: out+="Lock-on\nPress R3 to lock on to the target. Your aim follows it while the lock holds.\nA lock lasts about 3 seconds. Taking a hit, dodging, or aiming by hand for a while breaks it, and then you wait about 2 seconds before you can lock on again. Hold L2 to aim by hand without breaking the lock. (touch: lock-on has no touch button yet, skip this lesson with {Dodge})"; break;
-  case TutorialLesson::Throw: out+="Throw\nPress {Throw} to throw an egg. (touch: tap the right side)"; break;
-  case TutorialLesson::HitTarget: out+="Hit the target\nThrow an egg at the practice target ahead of you. The target resets, so keep throwing until one lands."; break;
-  case TutorialLesson::Dodge: out+="Dodge\nPress {Dodge} to dodge. A dodge carries you a short distance and avoids hits. (touch: DODGE / BACK)"; break;
+  case TutorialLesson::Move: out+="Walk\nYou are in the market hall practice space: stalls line the back wall, egg piles sit by the colored pads, and the practice target stands ahead.\nWalk with the left stick. (touch: swipe the left side, or use the direction buttons)"; break;
+  case TutorialLesson::Aim: out+="Aim\nAim with the right stick. Your facing follows your aim, and eggs fly where you face. The practice target stands ahead of you. (touch: aiming has no touch button yet; hold INTERACT to skip this lesson)"; break;
+  case TutorialLesson::LockOn: out+="Lock-on\nPress R3 to lock on to the practice target ahead of you; its bar sits above it. Your aim follows it while the lock holds.\nA lock lasts about 3 seconds. Taking a hit, dodging, or aiming by hand for a while breaks it, and then you wait about 2 seconds before you can lock on again. Hold L2 to aim by hand without breaking the lock. (touch: lock-on has no touch button yet; hold INTERACT to skip this lesson)"; break;
+  case TutorialLesson::Throw: out+="Throw\nPress {Throw} to throw an egg. Watch it cross the practice space toward where you face. (touch: tap the right side)"; break;
+  case TutorialLesson::HitTarget: out+="Hit the target\nThrow an egg at the practice target ahead of you. The bar above it empties as eggs land. The target resets, so keep throwing until one lands."; break;
+  case TutorialLesson::Dodge: out+="Dodge\nPress {Dodge} to dodge. The practice space is open floor, and a dodge carries you a short distance across it and avoids hits. (touch: DODGE / BACK)"; break;
   case TutorialLesson::Charge:
    out+="Charge\n";
-   out+=t.chargeReadySeen?"Charged! Release {Charge} to throw a charged egg.":"Hold {Charge} until the charge is ready, then release to throw a charged egg. A charged egg hits harder. (touch: charging has no touch button yet, skip this lesson with {Dodge})";
+   out+=t.chargeReadySeen?"Charged! Release {Charge} to throw a charged egg toward the practice target ahead.":"Hold {Charge} until the charge is ready, then release to throw a charged egg toward the practice target ahead. A charged egg hits harder. (touch: charging has no touch button yet; hold INTERACT to skip this lesson)";
    if(t.chargeStuckSeen && !t.chargeReadySeen) out+="\nThat hold is not charging: release {Charge} and hold it again.";
    break;
-  case TutorialLesson::ChargeTogether: out+="Charge together\nAlone, a charged egg hits for its own damage. With friends, charge together for more: stand touching, start charging within half a second of each other, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack. (This one is words only: a stack needs a real fight and a second charger. Press {Confirm} to continue.)"; break;
-  case TutorialLesson::Guard: out+="Guard\nHold {Guard} to brace. Guarding halves boss damage and blocks thrown eggs. (touch: guarding has no touch button yet, skip this lesson with {Dodge})"; break;
-  case TutorialLesson::Pickup: out+="Pick up eggs\nYou have no eggs yet. Walk back to your egg pile and press {Collect} to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)"; break;
+  case TutorialLesson::ChargeTogether: out+="Charge together\nAlone, a charged egg hits for its own damage. With friends, charge together for more: stand touching, start charging within half a second of each other, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack. (This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press {Confirm} to continue.)"; break;
+  case TutorialLesson::Guard: out+="Guard\nHold {Guard} to brace. Guarding halves boss damage and blocks thrown eggs. Nothing in this practice space hits you; the target ahead does not attack. (touch: guarding has no touch button yet; hold INTERACT to skip this lesson)"; break;
+  case TutorialLesson::Pickup: out+="Pick up eggs\nYou have no eggs yet. Your egg pile is the stack of eggs by your colored pad. Walk back to it and press {Collect} to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)"; break;
   case TutorialLesson::Revive:
    out+="Revive\n";
-   out+=t.partnerSlot>=0?"A training partner is down beside you. Stand next to them and hold {Confirm} to revive them. You must stand still. (touch: hold INTERACT)":"Revive: stand beside a downed teammate and hold {Confirm} to revive them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
+   out+=t.partnerSlot>=0?"A training partner is down on the floor beside you. Stand next to them and hold {Confirm} to revive them. You must stand still. (touch: hold INTERACT)":"Revive: stand beside a downed teammate and hold {Confirm} to revive them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
    break;
   case TutorialLesson::Cure:
    out+="Cure poison\n";
-   out+=t.partnerSlot>=0?"A training partner is poisoned. Stand next to them and hold {Confirm} to cure them. You must stand still. (touch: hold INTERACT)":"Cure: stand beside a poisoned teammate and hold {Confirm} to cure them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
+   out+=t.partnerSlot>=0?"A training partner stands poisoned beside you. Stand next to them and hold {Confirm} to cure them. You must stand still. (touch: hold INTERACT)":"Cure: stand beside a poisoned teammate and hold {Confirm} to cure them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
    break;
   case TutorialLesson::Poison: {
-   out+="Poison and antidote\nYou are poisoned. Poison drains 1 health per dose every half second, and at 2 doses it spreads to a teammate standing close to you.\nHold {Guard} and {Confirm} together to cure yourself. In a real fight that spends one antidote, so buy antidotes first: 2 noodle tickets each, up to 6. A teammate can also cure you the way you cured the training partner: stand close and hold {Confirm}.";
+   out+="Poison and antidote\nYou are poisoned. Poison drains 1 health per dose every half second, and at 2 doses it spreads to a teammate standing close to you. This poison is practice only and stays in this space.\nHold {Guard} and {Confirm} together to cure yourself. In a real fight that spends one antidote, so buy antidotes first: 2 noodle tickets each, up to 6. A teammate can also cure you the way you cured the training partner: stand close and hold {Confirm}.";
    if(t.antidoteStuckSeen) out+="\nThat hold did not count: release {Guard} and {Confirm}, then hold them together again.";
    break;
   }
-  case TutorialLesson::BossReading: out+="Read the boss\nEvery boss attack starts with a short wind-up. The floor shows where the hit lands: a marked shape is damage, so step out of it before it fires.\nAlone, the first Golden Chicken carries 600 health in each of its three phases, 1800 in all. A full-charge egg deals 30, so that is 60 full-charge hits alone. More players, a tougher bird. When the fight changes phase it says so, and every lock breaks.\nSome bosses mark the floor. Throw an egg across a marked panel to vent it before it bursts. Some pull loose eggs toward one point, then fire along a line: do not stand in the line. Some strike a vessel three times: it breaks on the third, so move clear before then.\nPress {Confirm} to continue."; break;
-  case TutorialLesson::Hunger: out+="Eat before a fight\nFood sets how you start a fight. Starving (under 20 fullness): 90 health, 9 eggs. Peckish (20 to 59): 100 health, 12 eggs. Satisfied (60 to 89): 100 health, 14 eggs. Full (90 and up): 100 health, 16 eggs. You start Peckish, and you cannot eat once you are Full. Food slowly drains while you fight, so eat before a rematch, not during one.\nPress {Confirm} to continue."; break;
-  case TutorialLesson::Builder: out+="Strengthen your bowl\n\"Strengthen your bowl and equipment\" means: open the Bowl Builder and spend what you have earned. It has four parts: Bowl, Ingredients, Techniques, and Attributes. Attributes are Vitality (more health), Strength (harder eggs), Agility (faster walking, quicker dodge), Technique (faster charge), Endurance (shorter stuns), Precision (faster eggs), and Culinary Mastery (stronger synergies). Only things you own can be equipped. You earn more from quests, from levels, and from tasting at the counter.\nPress {Confirm} to continue."; break;
-  case TutorialLesson::Cooking: out+="Cook a bowl\nCooking is how you learn recipes, earn experience, and unlock ingredients. Pick a broth, noodles, and tare, then hold {Confirm} to heat the pot and release to cool: keep it in the band and do not let it scorch. The first bowl you finish with each broth earns 25 experience. Cooking costs no tickets and no ingredients. The cook shows you how.\nPress {Confirm} to continue."; break;
-  case TutorialLesson::SoyCard: out+="Soy sauces\nSoy sauces change how you fight. They are not part of this first fight. After it, you will find the soy case: buy sauces with noodle tickets, or earn rarer ones from quests. Each sauce does one thing: read it before you equip it. Light makes you walk faster, Aged makes your eggs hit harder, and Antivenom keeps poison to one dose.\nPress {Confirm} to continue."; break;
-  case TutorialLesson::VisitClock: out+="The story runs on visits\nQuests and regulars run on visits, not on the clock. Every time you come back to the counter, the counter stories move a step: regulars change, quests advance. Other stories move when you return to their places. Coming back is how the story advances. Waiting does not move it.\nPress {Confirm} to continue."; break;
-  case TutorialLesson::Qte: out+="Quick prompts\nWatch for the big prompt. Press the button it names before time runs out.\nThis one is practice: missing here costs nothing. In a real fight, a missed prompt costs health: the opening prompt costs 20, and a missed phase prompt can defeat a hurt player."; break;
+  case TutorialLesson::BossReading: out+="Read the boss\nEvery boss attack starts with a short wind-up. The floor shows where the hit lands: a marked shape is damage, so step out of it before it fires. No boss is here.\nAlone, the first Golden Chicken carries 600 health in each of its three phases, 1800 in all. A full-charge egg deals 30, so that is 60 full-charge hits alone. More players, a tougher bird. When the fight changes phase it says so, and every lock breaks.\nSome bosses mark the floor. Throw an egg across a marked panel to vent it before it bursts. Some pull loose eggs toward one point, then fire along a line: do not stand in the line. Some strike a vessel three times: it breaks on the third, so move clear before then.\nPress {Confirm} to continue."; break;
+  case TutorialLesson::Hunger: out+="Eat before a fight\nFood sets how you start a fight. Starving (under 20 fullness): 90 health, 9 eggs. Peckish (20 to 59): 100 health, 12 eggs. Satisfied (60 to 89): 100 health, 14 eggs. Full (90 and up): 100 health, 16 eggs. You start Peckish, and you cannot eat once you are Full. Food slowly drains while you fight, so eat before a rematch, not during one. There is no food in this practice space.\nPress {Confirm} to continue."; break;
+  case TutorialLesson::Builder: out+="Strengthen your bowl\n\"Strengthen your bowl and equipment\" means: open the Bowl Builder and spend what you have earned. It has four parts: Bowl, Ingredients, Techniques, and Attributes. Attributes are Vitality (more health), Strength (harder eggs), Agility (faster walking, quicker dodge), Technique (faster charge), Endurance (shorter stuns), Precision (faster eggs), and Culinary Mastery (stronger synergies). Only things you own can be equipped. You earn more from quests, from levels, and from tasting at the counter.\nThe Builder is not in this practice space. Press {Confirm} to continue."; break;
+  case TutorialLesson::Cooking: out+="Cook a bowl\nCooking is how you learn recipes, earn experience, and unlock ingredients. Pick a broth, noodles, and tare, then hold {Confirm} to heat the pot and release to cool: keep it in the band and do not let it scorch. The first bowl you finish with each broth earns 25 experience. Cooking costs no tickets and no ingredients. The cook shows you how.\nThere is no pot in this practice space. Press {Confirm} to continue."; break;
+  case TutorialLesson::SoyCard: out+="Soy sauces\nSoy sauces change how you fight. They are not part of this first fight. After it, you will find the soy case: buy sauces with noodle tickets, or earn rarer ones from quests. Each sauce does one thing: read it before you equip it. Light makes you walk faster, Aged makes your eggs hit harder, and Antivenom keeps poison to one dose.\nNo soy case stands in this practice space. Press {Confirm} to continue."; break;
+  case TutorialLesson::VisitClock: out+="The story runs on visits\nQuests and regulars run on visits, not on the clock. Every time you come back to the counter, the counter stories move a step: regulars change, quests advance. Other stories move when you return to their places. Coming back is how the story advances. Waiting does not move it.\nYou are still in the practice space. Press {Confirm} to continue."; break;
+  case TutorialLesson::Qte: out+="Quick prompts\nWatch for the big prompt and the big button picture above the practice target. Press the button it names before time runs out.\nThis one is practice: missing here costs nothing. In a real fight, a missed prompt costs health: the opening prompt costs 20, and a missed phase prompt can defeat a hurt player."; break;
   default: break;
  }
- if(t.lesson!=TutorialLesson::Dodge && t.lesson!=TutorialLesson::Qte) out+="\n{Dodge}: skip this lesson";
+ if(!t.cardLesson() && t.lesson!=TutorialLesson::Qte && t.lesson!=TutorialLesson::Done) out+="\nHold {Confirm} to skip this lesson";
  return out;
 }
 // The offer line, appended to the arrival page text while the offer is due.
