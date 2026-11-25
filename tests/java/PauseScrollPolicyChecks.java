@@ -51,6 +51,24 @@ public final class PauseScrollPolicyChecks {
   // The reveal policy moves the whole multi-line span into view: lines 2..4 (350..470) scroll the minimum to show the last line.
   check(PauseScrollPolicy.revealScrollY(350,470,300,0,1000)==170,"a wrapped row below the fold scrolls the minimum to show its last line");
   check(PauseScrollPolicy.revealScrollY(350,570,300,200,1000)==270,"a wrapped row straddling the fold scrolls the minimum to show its last line");
+  // Paused width (Large UI FAIL 3, device run 2026-11-24: the list opened below the fold at font_scale 1.3): the old 360dp cap is a portrait-phone width in a 2404px landscape window. At the device geometry the text column grows 810px to 1492px, about 61 chars per line at Large, so the head above the first menu row is place 1 line + Next 5 lines + weather 1 + blanks 2 = 9 body lines, about 590px, plus the title row about 141px: the first row opens at about 731px against a 1022px viewport, with Resume, Character and Bowl Builder on glass. At the old width the same head is about 13 lines and Resume starts at about 994px, its bottom past the fold.
+  check(PauseScrollPolicy.pausedWidthPx(2404,2.4375f,29)==1560,"Pixel 10 Pro XL landscape: the paused card caps at 640dp");
+  check(PauseScrollPolicy.pausedWidthPx(1080,2.4375f,29)==1022,"portrait: the screen width binds before the 640dp cap");
+  check(PauseScrollPolicy.pausedWidthPx(800,2.0f,24)==752,"a small window binds on the screen width");
+  check(PauseScrollPolicy.pausedWidthPx(4000,3.0f,36)==1920,"a wide window binds on the 640dp cap");
+  check(PauseScrollPolicy.pausedWidthPx(2404,2.4375f,29)-Math.round(360*2.4375f)==682,"landscape gains 682px of card width over the old 360dp cap");
+  // Scrollbar wake (Large UI FAIL 1): the bar must be woken while paused, not merely unfaded. setScrollbarFadingEnabled(false) only stops future fades; a bar that already faded out before pause stays OFF until awakenScrollBars() runs, and with the fade duration at zero the woken bar stays visible.
+  check(PauseScrollPolicy.scrollbarAwaken(true),"the scrollbar is woken while paused");
+  check(!PauseScrollPolicy.scrollbarAwaken(false),"the scrollbar is not woken when unpaused");
+  // Pinned footer (Large UI FAIL 2): the hints are chrome, not scrollable content, so they ride below the ScrollView and are always on glass while paused. The scroll area gives up exactly the footer's measured height (200px here stands for a three-line footer at Large; the exact value is measured on device each frame), so the card footprint is unchanged.
+  check(PauseScrollPolicy.footerPinned(true),"the footer is pinned while paused");
+  check(!PauseScrollPolicy.footerPinned(false),"the footer is not pinned when unpaused");
+  check(PauseScrollPolicy.pausedContentHeightPx(1022,200,2.4375f)==822,"controller landscape: the scroll area gives up the footer strip");
+  check(PauseScrollPolicy.pausedContentHeightPx(866,200,2.4375f)==666,"touch landscape: the 88dp reserve stands and the footer strip still comes off the scroll area");
+  check(PauseScrollPolicy.pausedContentHeightPx(1022,0,2.4375f)==1022,"no footer means no strip");
+  check(PauseScrollPolicy.pausedContentHeightPx(200,200,2.0f)==200,"the 100dp floor holds when the footer would eat the whole panel");
+  check(PauseScrollPolicy.pausedContentHeightPx(1260,200,3.5f)==1060,"a taller paused panel gives up the same strip");
+  check(PauseScrollPolicy.pausedContentHeightPx(1022,200,2.4375f)+200==1022,"scroll area plus footer equals the paused height: the card footprint is unchanged");
   System.out.println("PauseScrollPolicyChecks: "+checks+" checks passed");
  }
 }

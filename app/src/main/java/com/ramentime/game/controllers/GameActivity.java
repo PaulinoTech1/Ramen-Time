@@ -122,7 +122,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private Controllers controllers;
  private GLSurfaceView surface;
  private GameHudView hud;
- private ScrollView hudScroll;
+ private PauseScrollView hudScroll;
+ private TextView pauseFooter; // pinned pause footer (Large UI FAIL 2): the hints live outside the ScrollView so they are always on glass while paused.
  private HorizontalScrollView actionScroll;
  private volatile boolean walkingScene;
  private final Object inputLock=new Object();
@@ -635,7 +636,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hud=new GameHudView(this);
   hud.pauseAction(this::togglePause);
   hud.menuAction(this::menuTouch);
-  FrameLayout layout=new FrameLayout(this); layout.addView(surface); hudScroll=new ScrollView(this); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,windowHeightPx()/2); layout.addView(hudScroll,hudLayout); layout.setOnApplyWindowInsetsListener((v,insets)->{
+  FrameLayout layout=new FrameLayout(this); layout.addView(surface); hudScroll=new PauseScrollView(this); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,windowHeightPx()/2); layout.addView(hudScroll,hudLayout); pauseFooter=new TextView(this); pauseFooter.setTextSize(14); pauseFooter.setTextColor(0xfffff5df); float footerDensity=getResources().getDisplayMetrics().density; pauseFooter.setPadding(Math.round(14*footerDensity),Math.round(8*footerDensity),Math.round(14*footerDensity),Math.round(10*footerDensity)); android.graphics.drawable.GradientDrawable footerPanel=new android.graphics.drawable.GradientDrawable(); footerPanel.setColor(0xed191b22); footerPanel.setCornerRadii(new float[]{0,0,0,0,12*footerDensity,12*footerDensity,12*footerDensity,12*footerDensity}); pauseFooter.setBackground(footerPanel); pauseFooter.setVisibility(View.GONE); layout.addView(pauseFooter); layout.setOnApplyWindowInsetsListener((v,insets)->{
    if(android.os.Build.VERSION.SDK_INT>=30) { // the camera cutout is always avoided, bars shown or hidden (SafeAreaPolicy)
     android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()),cut=insets.getInsets(WindowInsets.Type.displayCutout());
     int[] pad=SafeAreaPolicy.padding(new int[]{bars.left,bars.top,bars.right,bars.bottom},new int[]{cut.left,cut.top,cut.right,cut.bottom});
@@ -774,11 +775,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   boolean combat=!inOpening && !inCounter && !inSoy && !inBuilder && !inChallenge && !inCooking && !inWorld && !inFortune && !paused;
   boolean liveFight=combat && fightActiveCached; // Fight-text fix: only a live fight gets the capped, unsupplemented HUD; result screens keep the full text.
   hudScroll.setVisibility(!paused && inWorld && text.length()==0?View.GONE:View.VISIBLE);
+  String pauseFooterText=null; // pinned footer (Large UI FAIL 2): the hints live outside the ScrollView so they are always on glass; null unless paused.
   if(paused) {
    String pauseWeather=weatherText();int detail=pauseWeather.indexOf('|');if(detail>=0)pauseWeather=pauseWeather.substring(0,detail).trim();pauseWeather=HudText.title(pauseWeather.replace("WORCESTER WEATHER: ","Weather: "));
    String menu=pauseMenuText(); int heading=menu.indexOf('\n');
-   text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu)+"\n\nD-pad: choose. "+"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to select\n"+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
-   if(pausePanel==2) text+="\nD-pad: choose quest | "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": set/clear active | "+buttonLabel(controllers.keyCodeFor(-1,"Map"))+": open map";
+   // Footer hints are chrome, not scrollable content: they ride the pinned footer view below the ScrollView (PauseScrollPolicy.footerPinned), never the scrolling body, so they stay on glass even when the menu content is taller than the viewport. The panel-2 quest line rides with them; save notices stay in the scrolling body (single-surface rule: they live on the pause menu only).
+   pauseFooterText="D-pad: choose. "+"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to select\n"+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+": back\nMap button: world map | Dodge in the world: scooter (2x speed)";
+   if(pausePanel==2) pauseFooterText+="\nD-pad: choose quest | "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": set/clear active | "+buttonLabel(controllers.keyCodeFor(-1,"Map"))+": open map";
+   text="Paused\n"+placeText()+"\n"+pauseWeather+"\n\n"+(heading>=0?menu.substring(heading+1):menu);
    // Single-surface rule (text-bombardment milestone): save notices live on the pause menu only, never appended to a gameplay surface.
    if(restoreNotices!=null) text=text+"\nSave notices:\n"+restoreNotices;
    // Dialogue-only speech (Boss play-test 2026-11-16): the pause menu is never spoken; speakPauseMenu stays for a future opt-in.
@@ -801,20 +805,38 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   boolean pauseScrollReset=PauseScrollPolicy.resetScroll(lastHudPaused,paused,lastHudPausePanel,pausePanel); lastHudPaused=paused; lastHudPausePanel=pausePanel;
   if(pauseScrollReset) { hudScroll.scrollTo(0,0); hud.cancelReveal(); }
   hudScroll.setScrollbarFadingEnabled(PauseScrollPolicy.scrollbarFading(paused));
+  // Scrollbar never visible during pause (Large UI FAIL 1): setScrollbarFadingEnabled(false) only stops FUTURE fades, so a bar that already faded out before pause stays OFF until something awakens it. Waking it on every paused frame makes it visible, and with the fade duration at zero it stays visible (PauseScrollPolicy.scrollbarAwaken). The wake goes through PauseScrollView: View.awakenScrollBars() is protected API and cannot be called from GameActivity.
+  if(PauseScrollPolicy.scrollbarAwaken(paused)) hudScroll.wakeScrollbar();
+  // Pinned footer (Large UI FAIL 2): text and visibility follow the pause state; the height is measured below so the scroll area can give up exactly its strip.
+  if(pauseFooter!=null) {
+   boolean showFooter=PauseScrollPolicy.footerPinned(paused);
+   if(showFooter && pauseFooterText!=null && !pauseFooter.getText().toString().contentEquals(pauseFooterText)) pauseFooter.setText(pauseFooterText);
+   pauseFooter.setVisibility(showFooter?View.VISIBLE:View.GONE);
+  }
   if(PauseScrollPolicy.shouldReveal(paused,hudChanged,pauseScrollReset)) hud.revealSelection(hudScroll);
   float density=getResources().getDisplayMetrics().density;
   int margin=Math.round(12*density),screenWidth=getResources().getDisplayMetrics().widthPixels,screenHeight=getResources().getDisplayMetrics().heightPixels;
-  int width=Math.min(screenWidth-margin*2,Math.round((paused || combat?360:420)*density));
+  // Paused width (Large UI FAIL 3): the old 360dp cap wasted the landscape window and wrapped the Next paragraph to most of the card, pushing the menu list below the fold. The paused card caps at 640dp (PauseScrollPolicy.pausedWidthPx); combat keeps 360dp, unpaused keeps 420dp.
+  int width=paused?PauseScrollPolicy.pausedWidthPx(screenWidth,density,margin):Math.min(screenWidth-margin*2,Math.round((combat?360:420)*density));
   int gravity=combat?Gravity.TOP|Gravity.CENTER_HORIZONTAL:Gravity.TOP|Gravity.LEFT;
   // Fight-text fix: a live fight caps the HUD block at 40% of the screen height (FightHudPolicy), measured against the composed content so short content keeps its wrap height and tall content scrolls instead of covering the arena. Result screens and menus keep the old heights; showHud re-clamps every update.
   boolean assigned=!touchMode;
   int height;
+  // Pinned footer (Large UI FAIL 2): the scroll area gives up exactly the footer's measured height, so the card's total footprint is unchanged and the footer sits directly below the scroll area, above the touch action bar.
+  int footerPx=0;
+  if(paused && pauseFooter!=null && pauseFooter.getVisibility()==View.VISIBLE) { pauseFooter.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)); footerPx=pauseFooter.getMeasuredHeight(); }
   if(liveFight) { hud.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)); height=FightHudPolicy.clampHeight(hud.getMeasuredHeight(),FightHudPolicy.combatCapPx(screenHeight)); }
-  else if(paused) height=PauseScrollPolicy.pausedHeightPx(screenHeight,density,margin,!assigned); // Pause-menu scroll: full height minus margins when the action bar is hidden (controller play); the old 88dp reserve when it is visible (touch play).
+  else if(paused) height=PauseScrollPolicy.pausedContentHeightPx(PauseScrollPolicy.pausedHeightPx(screenHeight,density,margin,!assigned),footerPx,density); // Pause-menu scroll: full height minus margins when the action bar is hidden (controller play); the old 88dp reserve when it is visible (touch play); minus the pinned footer strip.
   else height=combat?android.view.ViewGroup.LayoutParams.WRAP_CONTENT:Math.max(Math.round(100*density),screenHeight-Math.round(88*density));
   FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)hudScroll.getLayoutParams();
   if(params.height!=height || params.width!=width || params.gravity!=gravity) {
    params.width=width; params.height=height; params.gravity=gravity; params.setMargins(margin,margin,margin,margin); hudScroll.setLayoutParams(params);
+  }
+  if(paused && pauseFooter!=null) {
+   FrameLayout.LayoutParams footerParams=(FrameLayout.LayoutParams)pauseFooter.getLayoutParams();
+   if(footerParams.width!=width || footerParams.height!=ViewGroup.LayoutParams.WRAP_CONTENT || footerParams.gravity!=gravity || footerParams.topMargin!=margin+height || footerParams.leftMargin!=margin || footerParams.rightMargin!=margin) {
+    footerParams.width=width; footerParams.height=ViewGroup.LayoutParams.WRAP_CONTENT; footerParams.gravity=gravity; footerParams.setMargins(margin,margin+height,margin,margin); pauseFooter.setLayoutParams(footerParams);
+   }
   }
   int known=visiblePauseFeatures(); LinearLayout actions=(LinearLayout)actionScroll.getChildAt(0);
   java.util.Map<Integer,StringBuilder> lockedByBit=new java.util.LinkedHashMap<>();
@@ -1045,7 +1067,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   try { telemetryStore.append(TelemetryRecords.timingWindow(++telemetryTimingSeq,600,frameTiming.intervalPercentile(.5),frameTiming.intervalPercentile(.95),frameTiming.intervalPercentile(.99),frameTiming.intervalPercentile(1),frameTiming.submissionPercentile(.5),frameTiming.submissionPercentile(.95),frameTiming.submissionPercentile(.99),bossState,players,System.currentTimeMillis())+"\n"); } catch(RuntimeException ignored) {}
  }
  private float uiScaleTextSize() { return uiScale==0?14f:uiScale==2?20f:16f; }
- private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) hud.setTextSize(uiScaleTextSize()); }); }
+ private void applyUiScale() { runOnUiThread(()->{ if(hud!=null) hud.setTextSize(uiScaleTextSize()); if(pauseFooter!=null) pauseFooter.setTextSize(14f*uiScaleTextSize()/16f); }); }
  private void cycleUiScale() { uiScale=(uiScale+1)%3; saveDisplaySettings(); applyUiScale(); hudDirty=true; }
  private void cycleRenderQuality() { renderQuality=(renderQuality+1)%3; saveDisplaySettings(); setRenderQuality(renderQuality); hudDirty=true; }
  private String settingsText() {

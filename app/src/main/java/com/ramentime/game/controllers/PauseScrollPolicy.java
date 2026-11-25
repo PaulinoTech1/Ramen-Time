@@ -10,6 +10,9 @@ package com.ramentime.game.controllers;
  * <li>The selected row scrolls into view with minimal movement whenever the paused text changes (revealScrollY): the D-pad selection can never hide below the fold. On the frame where the scroll resets (entering pause or switching panels), the reset wins and no reveal runs (shouldReveal): revealing on open scrolled panels down past their head (N-3, G-065), so reveal applies only to selection moves within a panel.</li>
  * <li>A selected row that wraps to several visual lines at Large UI scale reveals as a whole row (selectedRowLines): the reveal span runs from the row's first visual line to its last, so a wrapped entry never shows only its first line (N-1, G-065).</li>
  * <li>When paused with the action bar hidden (controller play), the panel uses the full window height minus margins (pausedHeightPx); when the bar is visible (touch play, where it carries the MENU: buttons), the old 88dp reserve stands. Unpaused heights are unchanged.</li>
+ * <li>The scrollbar is woken while paused (scrollbarAwaken): setScrollbarFadingEnabled(false) only stops future fades, so a bar that already faded out before pause stays OFF until something awakens it; GameActivity calls awakenScrollBars() on every paused frame, and with the fade duration at zero the woken bar stays visible.</li>
+ * <li>The footer hints are pinned below the scroll area (footerPinned, pausedContentHeightPx): the footer is chrome, not scrollable content. On open both the head (N-3) and the footer must be on glass, which is impossible inside one scrolling view when the content is taller than the viewport, so the footer lives in its own view below the ScrollView; the scroll area gives up exactly the footer's measured height, floored at the 100dp minimum, and the card's total footprint is unchanged.</li>
+ * <li>The paused card is wide in landscape (pausedWidthPx): the old 360dp cap was a portrait-phone width and wasted the landscape window, wrapping the Next paragraph to most of the card at Large UI scale and pushing the menu list below the fold. The paused cap is 640dp, so the same paragraph wraps to about five lines and the first rows open above the fold. Combat keeps 360dp; unpaused keeps 420dp.</li>
  * </ol> */
 final class PauseScrollPolicy {
  private PauseScrollPolicy() {}
@@ -21,6 +24,20 @@ final class PauseScrollPolicy {
  static int pausedHeightPx(int screenHeightPx,float density,int marginPx,boolean actionBarVisible) {
   int reserve=actionBarVisible?Math.round(ACTION_BAR_RESERVE_DP*density):marginPx*2;
   return Math.max(Math.round(MIN_HEIGHT_DP*density),screenHeightPx-reserve);
+ }
+ /** Paused HUD width cap, in dp: the old 360dp cap was a portrait-phone width and wasted the landscape window. */
+ static final int PAUSED_WIDTH_DP=640;
+ /** Paused HUD width in pixels: the full width minus margins, capped at 640dp. At Pixel 10 Pro XL landscape (2404px, density 2.4375, 29px margins) this is 1560px, so the Next paragraph wraps to about five lines instead of seven and the first menu rows open above the fold; in portrait the screen width binds first. */
+ static int pausedWidthPx(int screenWidthPx,float density,int marginPx) {
+  return Math.min(screenWidthPx-marginPx*2,Math.round(PAUSED_WIDTH_DP*density));
+ }
+ /** True when the scrollbar must be woken: while paused. setScrollbarFadingEnabled(false) only stops future fades; a bar that already faded out before pause stays OFF until something awakens it, and with the fade duration at zero an awakened bar stays visible. */
+ static boolean scrollbarAwaken(boolean paused) { return paused; }
+ /** True when the footer hints are pinned below the scroll area: while paused. The footer is chrome, not scrollable content, so it lives outside the ScrollView and is always on glass. */
+ static boolean footerPinned(boolean paused) { return paused; }
+ /** Paused scroll-area height once the pinned footer takes its strip: the paused height minus the footer's measured height, never below the 100dp floor. The footer sits directly below the scroll area, so the card's total footprint is unchanged. */
+ static int pausedContentHeightPx(int pausedHeightPx,int footerPx,float density) {
+  return Math.max(Math.round(MIN_HEIGHT_DP*density),pausedHeightPx-footerPx);
  }
  /** True when the scroll position must reset to the top: entering pause, or switching pause panels while paused. Leaving pause, and staying on one panel, keep the offset. */
  static boolean resetScroll(boolean wasPaused,boolean paused,int lastPanel,int panel) {
