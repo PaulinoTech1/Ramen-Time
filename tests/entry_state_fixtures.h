@@ -22,12 +22,34 @@ struct EntryState {
   Session (*build)();
 };
 
+// A save-valid campaign identity. A campaign with id 0 is "no campaign" and
+// its record is rejected by loadCampaign by design, so every fixture that is
+// meant to persist must carry one. QA Lab uses the same convention.
+inline void identifyCampaign(Session& s) { s.campaign.campaignId = 1; }
+
+// A Victory result is only save-valid with at least one recorded victory.
+inline void recordVictory(Session& s) {
+  s.progress.result = RunResult::Victory;
+  s.progress.victories = 1;
+}
+
+// Mirrors the game's own arrival bookkeeping (World::step area change): the
+// area's visited bit is set and its visit count increments. validWorld
+// requires the bit and the count to agree, and Market visited for every run.
+inline void visitArea(Session& s, AreaId area) {
+  const auto index = static_cast<std::size_t>(area);
+  s.world.visited |= 1u << static_cast<unsigned>(area);
+  s.world.visits[index] = s.world.visits[index] + 1;
+  s.world.area = area;
+}
+
 // Market opening complete, Worcester Public Market, counter open for a meal.
 inline Session entryCounterOpen() {
   Session s;
+  identifyCampaign(s);
   s.fortune.page = 3;
   s.opening = MarketOpening::afterOrder();
-  s.progress.result = RunResult::Victory;
+  recordVictory(s);
   s.arena.targetHealth = 0;
   s.meal.open();
   return s;
@@ -36,6 +58,7 @@ inline Session entryCounterOpen() {
 // Boss fight at phase 1 (Cluck), presence mask 15 (players 0-3), Opening arena.
 inline Session entryArenaBossPhase1() {
   Session s;
+  identifyCampaign(s);
   s.fortune.page = 3;
   s.opening = MarketOpening::afterOrder();
   s.arena = makeOpeningFight();
@@ -65,6 +88,7 @@ inline Session entryArenaBossPhase3() {
 // Exploring, inside the Market, presence mask 15 (post-Opening).
 inline Session entryMarketExplore() {
   Session s;
+  identifyCampaign(s);
   s.fortune.page = 3;
   s.opening = MarketOpening::afterOrder();
   s.opening.stage = OpeningStage::Fight;
@@ -73,16 +97,17 @@ inline Session entryMarketExplore() {
   s.applyBuilds();
   s.arena.setPresence(15);
   s.meal.beginFight();
-  s.progress.result = RunResult::Victory;
+  recordVictory(s);
   s.world.enter(15);
-  s.world.area = AreaId::Market;
+  visitArea(s, AreaId::Market);
   return s;
 }
 
-// Exploring, in the Canal, 15 players present (post-Opening).
+// Exploring, in the Canal, presence mask 15 (post-Opening). Canal is visited
+// through the same bookkeeping as the game's own area change.
 inline Session entryCanalExplore() {
   Session s = entryMarketExplore();
-  s.world.area = AreaId::Canal;
+  visitArea(s, AreaId::Canal);
   return s;
 }
 
