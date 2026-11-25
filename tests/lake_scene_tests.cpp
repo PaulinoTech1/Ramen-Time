@@ -83,7 +83,7 @@ int main() {
    const auto b=meshBounds(p.mesh);
    const auto c=lakePartCentre(p);
    if(lakePartIsWater(p)) {
-    require(b.minZ>=kLakeWaterlineZ-0.001f,"water-flagged geometry stays south of the waterline at z 5.8");
+    require(b.minZ>=kLakeWaterlineZ-0.001f,"water-flagged geometry stays south of the waterline at z 6.1");
     require(!(std::fabs(c[0])<=kLakeWalkHalfX && std::fabs(c[2])<=kLakeWalkHalfZ),"no water-flagged part centre sits inside the walkable area");
    }
   }

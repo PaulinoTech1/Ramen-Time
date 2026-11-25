@@ -104,7 +104,7 @@ int main() {
  // A clamped player can still move along the circle. The centroid sits
  // at (0,1): the same relative geometry as onCircle(), shifted south so
  // the slide starts 1.12 from the east gate and moves away from it, and
- // never touches the z=3.8 wall. The unshifted form auto-travels.
+ // never touches the z=6.1 wall. The unshifted form auto-travels.
  {
   DistrictWorld w; w.enter(15);
   w.walkers[0]={6.f,1.f}; w.walkers[1]={-2.f,1.f}; w.walkers[2]={-2.f,1.f}; w.walkers[3]={-2.f,1.f};

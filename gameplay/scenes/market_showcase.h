@@ -214,16 +214,16 @@ inline bool showcaseValid(const Model& m,std::size_t maxTris) {
 inline Model buildShowcaseDoorAwning() {
  Model m;
  kitDetail::Adder add{m};
- add.mesh(transformMesh(canopyMesh(1.8f,0.35f,0.6f,6),6.f,2.45f,-7.65f,0),kKitMarketYellow[0],kKitMarketYellow[1],kKitMarketYellow[2]);
- add.box(5.15f,2.45f,-7.55f,0.15f,0.2f,0.35f,kKitMarketYellow); // side drops, as legacy
- add.box(6.85f,2.45f,-7.55f,0.15f,0.2f,0.35f,kKitMarketYellow);
- add.mesh(transformMesh(scallopStripMesh(1.8f,0.10f,0.08f,4,4,0.02f),6.f,2.45f,-7.04f,0),kKitMarketYellow[0],kKitMarketYellow[1],kKitMarketYellow[2]);
+ add.mesh(transformMesh(canopyMesh(1.8f,0.35f,0.6f,6),6.f,2.45f,-7.95f,0),kKitMarketYellow[0],kKitMarketYellow[1],kKitMarketYellow[2]);
+ add.box(5.15f,2.45f,-7.85f,0.15f,0.2f,0.35f,kKitMarketYellow); // side drops, as legacy
+ add.box(6.85f,2.45f,-7.85f,0.15f,0.2f,0.35f,kKitMarketYellow);
+ add.mesh(transformMesh(scallopStripMesh(1.8f,0.10f,0.08f,4,4,0.02f),6.f,2.45f,-7.34f,0),kKitMarketYellow[0],kKitMarketYellow[1],kKitMarketYellow[2]);
  const std::array<std::array<float,3>,4> tabs{{
   {{0.95f,0.55f,0.15f}},{{0.35f,0.60f,0.25f}},{{0.45f,0.30f,0.55f}},{{0.85f,0.25f,0.15f}}}};
  const std::array<float,4> tabX{{5.4f,5.8f,6.2f,6.6f}};
  for(int i=0;i<4;i++) {
   const auto& c=tabs[static_cast<std::size_t>(i)];
-  add.box(tabX[static_cast<std::size_t>(i)],2.36f,-7.015f,0.12f,0.1f,0.02f,c); // carrot, pepper, eggplant, tomato
+  add.box(tabX[static_cast<std::size_t>(i)],2.36f,-7.315f,0.12f,0.1f,0.02f,c); // carrot, pepper, eggplant, tomato
  }
  return m;
 }
@@ -233,7 +233,7 @@ inline Model buildShowcaseDoorAwning() {
 inline Model buildShowcaseFlankAwning(float x) {
  Model m;
  kitDetail::Adder add{m};
- add.mesh(transformMesh(canopyMesh(1.7f,0.2f,0.6f,5),x,3.15f,-7.75f,0),kKitMarketRedAwning[0],kKitMarketRedAwning[1],kKitMarketRedAwning[2]);
+ add.mesh(transformMesh(canopyMesh(1.7f,0.2f,0.6f,5),x,3.15f,-8.05f,0),kKitMarketRedAwning[0],kKitMarketRedAwning[1],kKitMarketRedAwning[2]);
  return m;
 }
 // One glazed bay, sculpted: arched glass panel recessed in the
@@ -243,9 +243,9 @@ inline Model buildShowcaseFlankAwning(float x) {
 inline Model buildShowcaseBayArch(float bx) {
  Model m;
  kitDetail::Adder add{m};
- add.mesh(transformMesh(archPanelMesh(1.4f,2.25f,0.4f,6,0.04f),bx,0.4f,-7.30f,0),kKitGlassStorefront[0],kKitGlassStorefront[1],kKitGlassStorefront[2],kMatGlass);
+ add.mesh(transformMesh(archPanelMesh(1.4f,2.25f,0.4f,6,0.04f),bx,0.4f,-7.6f,0),kKitGlassStorefront[0],kKitGlassStorefront[1],kKitGlassStorefront[2],kMatGlass);
  const float pi=3.14159265f;
- add.mesh(arcStripMesh(bx,2.65f,-7.06f,0.7f,0.4f,0.f,pi,5,0.08f,0.03f),kKitSteelSash[0],kKitSteelSash[1],kKitSteelSash[2],kMatSteel);
+ add.mesh(arcStripMesh(bx,2.65f,-7.36f,0.7f,0.4f,0.f,pi,5,0.08f,0.03f),kKitSteelSash[0],kKitSteelSash[1],kKitSteelSash[2],kMatSteel);
  return m;
 }
 // A hanging paper lantern: lathe-turned body with pole ends, cap,
@@ -300,7 +300,7 @@ inline Model buildShowcaseTrussDressing() {
 inline Model buildShowcaseStallValance(float x,const std::array<float,3>& colour) {
  Model m;
  kitDetail::Adder add{m};
- add.mesh(transformMesh(scallopStripMesh(3.2f,0.16f,0.10f,4,4,0.02f),x,0.56f,-6.33f,0),colour[0],colour[1],colour[2]);
+ add.mesh(transformMesh(scallopStripMesh(3.2f,0.16f,0.10f,4,4,0.02f),x,0.56f,-6.63f,0),colour[0],colour[1],colour[2]);
  return m;
 }
 // A counter bottle: lathe-turned body, shoulder, neck, and lip.
@@ -322,8 +322,8 @@ inline Model buildShowcaseBottle(float x,float y,float z,const std::array<float,
 inline Model buildShowcaseStallAwning(float x) {
  Model m;
  kitDetail::Adder add{m};
- add.mesh(transformMesh(canopyMesh(3.4f,0.16f,1.4f,5),x,1.27f,-7.7f,0),0.8f,0.62f,0.35f);
- add.mesh(transformMesh(scallopStripMesh(3.4f,0.08f,0.05f,4,3,0.02f),x,1.27f,-6.32f,0),0.8f,0.62f,0.35f);
+ add.mesh(transformMesh(canopyMesh(3.4f,0.16f,1.4f,5),x,1.27f,-8.0f,0),0.8f,0.62f,0.35f);
+ add.mesh(transformMesh(scallopStripMesh(3.4f,0.08f,0.05f,4,3,0.02f),x,1.27f,-6.62f,0),0.8f,0.62f,0.35f);
  return m;
 }
 // One stall sign: an arched-top panel in the legacy red, inside
@@ -333,7 +333,7 @@ inline Model buildShowcaseStallAwning(float x) {
 inline Model buildShowcaseStallSign(float x) {
  Model m;
  kitDetail::Adder add{m};
- add.mesh(transformMesh(archPanelMesh(3.0f,0.45f,0.15f,6,0.24f),x,2.3f,-7.4f,0),0.55f,0.12f,0.1f);
+ add.mesh(transformMesh(archPanelMesh(3.0f,0.45f,0.15f,6,0.24f),x,2.3f,-7.7f,0),0.55f,0.12f,0.1f);
  return m;
 }
 // The Kuru Kuru logo plaque: a square plaque on the CENTER stall sign
@@ -357,14 +357,14 @@ inline Model buildShowcaseStallSign(float x) {
 inline Model buildKuruKuruLogoPlaque() {
  Model m;
  kitDetail::Adder add{m};
- add.box(0.f,2.6f,-7.275f,0.29f,0.29f,0.015f,std::array<float,3>{1.f,1.f,1.f},kMatLogo);
+ add.box(0.f,2.6f,-7.575f,0.29f,0.29f,0.015f,std::array<float,3>{1.f,1.f,1.f},kMatLogo);
  return m;
 }
 // The Kuru Kuru Market-front plaque: the same logo, large, above the
 // entrance doorway on the Green Street face (the north wall IS the
 // Market front: market_scene.h). A square plaque, 0.95 x 0.95,
 // centred on the doorway axis (x 6) at y 3.33, its front face at
-// z -7.73, just proud of the brick panel face (z -7.75), its back
+// z -8.03, just proud of the brick panel face (z -8.05), its back
 // embedded in the panel. The site is the only large clear square on
 // the face: it clears the door awning top (y 2.80) below, the
 // clerestory rail (y 3.86) above, and the neighbouring stall signs
@@ -382,7 +382,7 @@ inline Model buildKuruKuruLogoPlaque() {
 inline Model buildKuruKuruFrontPlaque() {
  Model m;
  kitDetail::Adder add{m};
- add.box(6.f,3.33f,-7.745f,0.475f,0.475f,0.015f,std::array<float,3>{1.f,1.f,1.f},kMatLogo);
+ add.box(6.f,3.33f,-8.045f,0.475f,0.475f,0.015f,std::array<float,3>{1.f,1.f,1.f},kMatLogo);
  return m;
 }
 // One stall lantern: a lathe-turned lantern in the legacy warm
@@ -393,7 +393,7 @@ inline Model buildKuruKuruFrontPlaque() {
 inline Model buildShowcaseStallLantern(float x) {
  Model m;
  kitDetail::Adder add{m};
- add.mesh(transformMesh(latheMesh({{3.25f,0.f},{3.30f,0.10f},{3.42f,0.16f},{3.58f,0.16f},{3.70f,0.10f},{3.75f,0.f}},6),x,0.f,-7.3f,0),1.f,0.72f,0.3f);
+ add.mesh(transformMesh(latheMesh({{3.25f,0.f},{3.30f,0.10f},{3.42f,0.16f},{3.58f,0.16f},{3.70f,0.10f},{3.75f,0.f}},6),x,0.f,-7.6f,0),1.f,0.72f,0.3f);
  return m;
 }
 } // namespace ramen

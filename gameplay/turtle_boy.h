@@ -73,7 +73,7 @@ struct TurtleBoy {
  }
 };
 inline bool validTurtleBoy(const TurtleBoy& t) {
- if(!std::isfinite(t.x) || !std::isfinite(t.z) || std::abs(t.x)>7.f || std::abs(t.z)>5.8f) return false;
+ if(!std::isfinite(t.x) || !std::isfinite(t.z) || std::abs(t.x)>7.f || std::abs(t.z)>6.1f) return false;
  if(t.interactionsThisVisit<0 || t.interactionsThisVisit>100000 || t.totalInteractions<0 || t.totalInteractions>100000) return false;
  if(t.lastVisit<-1 || t.lastVisit>100000) return false;
  if(t.activePlayer<-1 || t.activePlayer>11) return false;

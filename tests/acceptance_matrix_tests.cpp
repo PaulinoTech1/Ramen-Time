@@ -698,7 +698,7 @@ void testJoinLeave() {
     for(int i=0;i<12;i++) {
      const auto& wk=w.walkers[static_cast<std::size_t>(i)];
      require(std::isfinite(wk.x) && std::isfinite(wk.z),"walkers stay finite as the party grows");
-     require(std::abs(wk.x)<=7.f && std::abs(wk.z)<=5.8f,"walkers stay in bounds as the party grows");
+     require(std::abs(wk.x)<=7.f && std::abs(wk.z)<=6.1f,"walkers stay in bounds as the party grows");
     }
    }
    require(countBits(p)==12,"the exploration party grows to 12");

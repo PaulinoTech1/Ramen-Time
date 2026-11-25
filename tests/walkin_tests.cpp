@@ -26,7 +26,7 @@ int main() {
  for(int q=0;q<100;q++) check(ajitamaEnforcement(q)==(q>=4),"per bowl threshold"); check(!ajitamaEnforcement(1)&&!ajitamaEnforcement(3),"multiple permitted bowls not aggregated");
  for(auto stage:{OpeningStage::OutsideMarket,OpeningStage::InsideMarket}) { auto o=MarketOpening::newGame(); o.stage=stage; MarketOpening dest; check(loadOpeningState(saveOpeningState(o),dest)&&dest.stage==stage,"new checkpoint roundtrip"); }
  auto edge=MarketOpening::newGame(); edge.stage=OpeningStage::InsideMarket; edge.walkers[0]={-4,1.8000002f}; MarketOpening roundtrip; check(loadOpeningState(saveOpeningState(edge),roundtrip) && roundtrip.walkers[0].z==edge.walkers[0].z,"collision-edge float persistence exact");
- auto invalid=MarketOpening::newGame(); invalid.stage=OpeningStage::InsideMarket; invalid.walkers[0]={0,-4.9f}; MarketOpening untouched; check(!loadOpeningState(saveOpeningState(invalid),untouched),"reject checkpoint inside counter");
+ auto invalid=MarketOpening::newGame(); invalid.stage=OpeningStage::InsideMarket; invalid.walkers[0]={0,-5.2f}; MarketOpening untouched; check(!loadOpeningState(saveOpeningState(invalid),untouched),"reject checkpoint inside counter");
  std::string old="0 0 0 -1 -1 0 0 0"; MarketOpening legacy; check(loadOpeningState("RTOPEN 1 "+std::to_string(openingHash(old))+"\n"+old,legacy),"old checkpoint supported");
  auto skip=MarketOpening::afterOrder(); skip.stage=OpeningStage::Entrance; skip.entranceTicks=0; check(skip.skipEntrance(),"skip permitted in arrival"); check(skip.step(in,1)&&skip.fightReady(),"skip hands off through normal init"); check(!skip.step(in,1)&&!skip.skipEntrance(),"no duplicate init");
  // Skip is a one-second Charge/R2 hold (or a touch long-press on SKIP

@@ -71,7 +71,7 @@ inline const char* siteLineAt(AreaId area,float x,float z,unsigned bossDiscovere
  return (bossDiscovered&(1u<<static_cast<unsigned>(best->boss)))!=0?best->line:nullptr;
 }
 inline bool siteReachable(float x,float z) {
- const float cx=std::clamp(x,-7.f,7.f), cz=std::clamp(z,-5.8f,5.8f);
+ const float cx=std::clamp(x,-7.f,7.f), cz=std::clamp(z,-6.1f,6.1f);
  const float dx=x-cx,dz=z-cz;
  return dx*dx+dz*dz<=4.f;
 }

@@ -190,11 +190,11 @@ int main() {
   // Empty lists clear; a null list with a nonzero count does not.
   require(streetClearsPoints(0.f,0.f,0.3f,nullptr,0),"an empty clearance list clears");
   require(!streetClearsPoints(0.f,0.f,0.3f,nullptr,1),"a null list with a nonzero count does not clear");
-  // Walk bounds: a prop radius that would cross x +/-7 or z +/-5.8 fails.
+  // Walk bounds: a prop radius that would cross x +/-7 or z +/-6.1 fails.
   require(streetWithinWalkBounds(0.f,0.f,0.3f),"a centred prop is inside the walk bounds");
   require(!streetWithinWalkBounds(6.9f,0.f,0.3f),"a prop crossing the east walk edge is outside the walk bounds");
-  require(!streetWithinWalkBounds(0.f,5.7f,0.3f),"a prop crossing the south walk edge is outside the walk bounds");
-  require(streetWithinWalkBounds(-7.f,5.8f,0.f),"a zero-radius point on the walk corner is inside");
+  require(!streetWithinWalkBounds(0.f,6.0f,0.3f),"a prop crossing the south walk edge is outside the walk bounds");
+  require(streetWithinWalkBounds(-7.f,6.1f,0.f),"a zero-radius point on the walk corner is inside");
   // Lane edges: a prop whose z interval ends exactly at the lane edge
   // keeps the lane clear; one centred on the lane does not.
   require(streetKeepsPrimaryLaneClear(1.5f,0.3f),"a prop at z 1.5 with half depth 0.3 keeps the lane clear");
@@ -202,9 +202,9 @@ int main() {
   require(!streetKeepsPrimaryLaneClear(0.f,0.3f),"a prop at z 0 does not keep the lane clear");
   require(!streetKeepsPrimaryLaneClear(1.0f,0.3f),"a prop at z 1.0 with half depth 0.3 does not keep the lane clear");
   // Facades sit outside the walk bounds.
-  require(streetFacadeOutsideWalkBounds(6.8f,0.15f),"a facade at z 6.8 sits outside the walk bounds");
-  require(streetFacadeOutsideWalkBounds(-6.8f,0.15f),"a facade at z -6.8 sits outside the walk bounds");
-  require(!streetFacadeOutsideWalkBounds(5.8f,0.15f),"a facade at z 5.8 does not sit outside the walk bounds");
+  require(streetFacadeOutsideWalkBounds(7.1f,0.15f),"a facade at z 7.1 sits outside the walk bounds");
+  require(streetFacadeOutsideWalkBounds(-7.1f,0.15f),"a facade at z -7.1 sits outside the walk bounds");
+  require(!streetFacadeOutsideWalkBounds(6.1f,0.15f),"a facade at z 6.1 does not sit outside the walk bounds");
   // Footprint radius from a built model: bench and bollard.
   require(near(streetPropRadius(buildBollard()),0.14f),"the bollard footprint radius is 0.14");
   require(near(streetPropRadius(buildBench()),0.92f),"the bench footprint radius is 0.92");

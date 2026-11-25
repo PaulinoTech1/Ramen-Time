@@ -76,12 +76,12 @@ int main() {
     require(assertNoPropInTrigger({{3.f, 0.f}}, triggers, 2.f), "the same prop passes the default radius");
   }
   // Gate clearance against the standard gates (-6.5,0), (6.5,0),
-  // (0,-5.8), (0,5.8), plus the explicit-gates overload.
+  // (0,-6.1), (0,6.1), plus the explicit-gates overload.
   {
     require(!assertClearOfGates({{6.5f, 0.f}}), "prop on the east gate fails");
     require(!assertClearOfGates({{-6.5f, 0.f}}), "prop on the west gate fails");
-    require(!assertClearOfGates({{0.f, 5.8f}}), "prop on the south gate fails");
-    require(!assertClearOfGates({{0.f, -5.8f}}), "prop on the north gate fails");
+    require(!assertClearOfGates({{0.f, 6.1f}}), "prop on the south gate fails");
+    require(!assertClearOfGates({{0.f, -6.1f}}), "prop on the north gate fails");
     require(!assertClearOfGates({{6.29f, 0.f}}), "prop 0.29 from a gate fails");
     require(assertClearOfGates({{6.2f, 0.f}}), "prop exactly 0.3 from a gate passes");
     require(assertClearOfGates({{0.f, 0.f}}), "prop at the centre passes");

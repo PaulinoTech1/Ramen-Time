@@ -343,8 +343,8 @@ int main() {
             "the drawn spot is outside the Market trigger rings");
     require(s.easterEggs.nearestEgg(fx, fz, AreaId::Market) < 0,
             "the drawn spot is outside every egg disc");
-    require(std::abs(fx) <= 7.f && std::abs(fz) <= 5.8f, "the drawn spot stays in bounds");
-    require(!(std::abs(fx) < 2.95f && fz < -4.9f), "the drawn spot stays out of the counter zone");
+    require(std::abs(fx) <= 7.f && std::abs(fz) <= 6.1f, "the drawn spot stays in bounds");
+    require(!(std::abs(fx) < 2.95f && fz < -5.2f), "the drawn spot stays out of the counter zone");
     // The simulated crowd is untouched: only the draw offset moved.
     require(s.pedestrians.pedestrians[0].x == mara.x && s.pedestrians.pedestrians[0].z == mara.z,
             "refreshing offsets never moves the simulated crowd");

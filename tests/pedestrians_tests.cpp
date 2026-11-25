@@ -170,7 +170,7 @@ int main() {
    require(part.roughness>=0.f && part.roughness<=1.f && part.metalness>=0.f && part.metalness<=1.f,"every crowd part carries PBR-lite params in range");
   }
   const auto bounds=modelBounds(all);
-  require(bounds.minX>=-7.f && bounds.maxX<=7.f && bounds.minZ>=-5.8f && bounds.maxZ<=5.8f,"the crowd model stays inside the walk bounds");
+  require(bounds.minX>=-7.f && bounds.maxX<=7.f && bounds.minZ>=-6.1f && bounds.maxZ<=6.1f,"the crowd model stays inside the walk bounds");
   require(bounds.maxY<=2.f,"the crowd model stays below the player marker height");
   for(int i=0;i<c.count;i++) {
    const Model one=buildPedestrianModel(c.pedestrians[static_cast<std::size_t>(i)],c.looks[static_cast<std::size_t>(i)],10);

@@ -36,7 +36,7 @@ int main() {
  const auto bounds=modelBounds(shell);
  require(bounds.minX>=-11.f && bounds.maxX<=11.f,"shell stays inside the hall width");
  require(bounds.minY>=0.f && bounds.maxY<=5.6f,"shell stays inside the hall height");
- require(bounds.minZ>=-8.1f && bounds.maxZ<=6.1f,"shell stays inside the hall depth (north wall panel sits 0.8 past the floor edge at -7.3, like the existing back wall)");
+ require(bounds.minZ>=-8.4f && bounds.maxZ<=6.1f,"shell stays inside the hall depth (north wall panel sits 0.8 past the floor edge at -7.6, like the existing back wall)");
  // --- Five stalls, distinct identities, frozen positions ---
  require(kMarketSceneStallCount==5,"the 5 stalls stay");
  require(near(kMarketSceneStallX[0],-8.f) && near(kMarketSceneStallX[1],-4.f) && near(kMarketSceneStallX[2],0.f) && near(kMarketSceneStallX[3],4.f) && near(kMarketSceneStallX[4],8.f),"stall x positions are -8, -4, 0, 4, 8 as in buildMarketHallModel");
@@ -44,11 +44,11 @@ int main() {
   require(kMarketStallColours[static_cast<std::size_t>(i)]!=kMarketStallColours[static_cast<std::size_t>(j)],"each stall bay has a distinct fascia colour");
  // --- Counter props sit on the counter only, never on the floor ---
  const auto propsBounds=modelBounds(props);
- require(propsBounds.minZ>=-6.5f && propsBounds.maxZ<=-5.3f,"counter props stay behind the counter front, on or behind the counter top");
+ require(propsBounds.minZ>=-6.8f && propsBounds.maxZ<=-5.6f,"counter props stay behind the counter front, on or behind the counter top");
  require(propsBounds.minY>=1.1f,"counter props sit on the counter top, never on the floor");
  for(const auto& part:props.parts) {
   const auto pb=meshBounds(part.mesh);
-  require(pb.minZ>=-6.5f && pb.maxZ<=-5.3f,"every counter prop part stays on the counter");
+  require(pb.minZ>=-6.8f && pb.maxZ<=-5.6f,"every counter prop part stays on the counter");
   require(pb.minY>=1.1f,"every counter prop part stays above the counter top");
  }
  // --- Frozen gameplay coordinates, asserted against world.h constants ---
@@ -89,16 +89,16 @@ int main() {
   require(dist2(prop.x,prop.z,marketDef.eastGateX,0.f)>=(1.f+0.3f+prop.radius)*(1.f+0.3f+prop.radius),"no floor prop sits within 0.3 of the east gate plate");
   for(const auto& e:expectedNpcs)
    require(dist2(prop.x,prop.z,e[0],e[1])>=(2.f+prop.radius)*(2.f+prop.radius),"no floor prop sits inside an NPC talk radius");
-  require(!(std::fabs(prop.x)<2.95f && prop.z<-4.9f),"no floor prop sits inside the counter AABB");
+  require(!(std::fabs(prop.x)<2.95f && prop.z<-5.2f),"no floor prop sits inside the counter AABB");
  }
  // --- Wall props sit outside the walk bounds ---
  for(const auto& prop:kMarketSceneWallProps)
-  require(std::fabs(prop.x)-prop.radius>7.f || std::fabs(prop.z)-prop.radius>5.8f,"every wall prop sits outside the walk bounds");
+  require(std::fabs(prop.x)-prop.radius>7.f || std::fabs(prop.z)-prop.radius>6.1f,"every wall prop sits outside the walk bounds");
  // --- Flat dressing is flat and inside the hall ---
  require(kMarketSceneFlatDressing.size()==9,"flat dressing list has 3 light pools, 5 threshold strips, and 1 mat");
  require(near(kMarketSceneFlatHeight,0.02f),"flat dressing is 0.02 high, never a blocker");
  for(const auto& flat:kMarketSceneFlatDressing) {
-  require(std::fabs(flat.x)+flat.hx<=11.f && std::fabs(flat.z)+flat.hz<=7.3f,"flat dressing stays inside the hall floor");
+  require(std::fabs(flat.x)+flat.hx<=11.f && std::fabs(flat.z)+flat.hz<=7.6f,"flat dressing stays inside the hall floor");
   require(flat.hx>0.f && flat.hz>0.f,"flat dressing has a real footprint");
  }
  std::cout<<"market-scene: all "<<checks<<" checks passed (shell "<<shellTris<<" tris, props "<<propsTris<<" tris)\n";

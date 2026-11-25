@@ -5,14 +5,14 @@
 // customer-side interior dressing only. It only ADDS geometry; it never
 // moves gameplay. Frozen Market gameplay (03-scene-contract.md section 1,
 // gameplay/world.h, gameplay/worcester_npcs.h): the counter AABB (blocks
-// |x| < 2.95 at z < -4.9), Golden rematch trigger (-5,-2), Broth Broker
+// |x| < 2.95 at z < -5.2), Golden rematch trigger (-5,-2), Broth Broker
 // trading floor (5,3), Green Hill Park examine (2,0), smiley plaque (0,2),
 // valentine plaque (3,2), NPCs Mara (0,-2), Okafor (3,-2), Abernathy
 // (-4,2), Silas (5,0), Geno (-3,4), the Cook and Mabel at the counter,
 // west gate (-6.5,0), east gate (6.5,0), the 240 eggs, the 5 stalls.
 // The Cook, Mabel, fortune panel, and cat panel have no fixed world
-// trigger coordinates in the headers; they live at the counter (z < -4.9),
-// so every prop here, at z >= -4.9, is clear of them by construction.
+// trigger coordinates in the headers; they live at the counter (z < -5.2),
+// so every prop here, at z >= -5.2, is clear of them by construction.
 // No cars. No save format change. Graphics only.
 //
 // Reference gap (areas.md section 1): no Market interior photo exists.
@@ -29,32 +29,32 @@
 //
 // Placement rules (03-scene-contract.md global rules, and the placement
 // rules in tests/visual_test_util.h, w22 copy, read-only):
-// - Every prop vertex sits at z >= -4.9, clear of the counter zone.
+// - Every prop vertex sits at z >= -5.2, clear of the counter zone.
 //   The counter top and front face are w07 territory; nothing here
-//   touches the counter, its top, or the diner row at z -4.3.
+//   touches the counter, its top, or the diner row at z -4.6.
 // - Every prop vertex sits at plan distance >= 2.0 from every radius-2
 //   trigger and every NPC talk spot (talk radius 2), and >= 0.3 from
 //   every gate plate. The test asserts this per vertex, not just per
 //   prop center, so a wide prop cannot lean into a trigger ring.
 // - Floor props stay out of the central gate-to-gate lane (z -1.2..1.2
 //   below y 2.3), so the primary walking lane keeps its 2.4 clearance.
-//   Floor props line the counter front (north strip, z about -4.45)
+//   Floor props line the counter front (north strip, z about -4.75)
 //   or the south and east edges, where the floor is clear.
 // - Hanging lanterns hang at w07 lantern height (y 3.35, suspension
 //   line to y 4.4, the truss line) above the crate stacks, at plan
 //   positions that also clear every trigger and NPC.
 // - The diner row (buildCounterModel: seated diners at x -1.8, -0.6,
-//   0.6, 1.8, z -4.3) rules out stools at the counter: a stool under a
+//   0.6, 1.8, z -4.6) rules out stools at the counter: a stool under a
 //   diner seat would sit inside Mara's and Okafor's talk radii. No
 //   stools are built here.
 // - Stall frames: the five stall fronts themselves are the w07 shell
-//   (fascia bands at z -6.38). These frames stand on the customer side
+//   (fascia bands at z -6.68). These frames stand on the customer side
 //   of the counter as approach arches, because the counter zone plus
 //   the Mara, Okafor, and Golden trigger rings leave no legal floor
 //   for a frame at a stall front itself. Only two approach spots are
-//   clear: (-2.5,-4.45) and (5.7,-4.45).
+//   clear: (-2.5,-4.75) and (5.7,-4.75).
 // - Menu board: a floor-standing easel, not the counter menu board
-//   (buildCounterModel already has one at (0,2.25,-6.15)). Abstract
+//   (buildCounterModel already has one at (0,2.25,-6.45)). Abstract
 //   pale bars only; no readable real text is rendered anywhere.
 // - Steam wisps are small pale boxes, an abstract steam marker, not
 //   particles: the pipeline has no alpha or particle path for them.
@@ -110,9 +110,9 @@ inline constexpr std::array<std::array<float,2>,2> kMarketInteriorGates{{
 // centre-based clearance check. The steam wisps share the hot crate
 // stack centre, so they add no eighth centre.
 inline constexpr std::array<std::array<float,2>,7> kMarketInteriorPropCentres{{
- {{-2.5f,-4.45f}}, // stall approach arch A
- {{5.7f,-4.45f}}, // stall approach arch B
- {{6.9f,-4.5f}}, // floor menu board easel
+ {{-2.5f,-4.75f}}, // stall approach arch A
+ {{5.7f,-4.75f}}, // stall approach arch B
+ {{6.9f,-4.8f}}, // floor menu board easel
  {{-6.6f,2.5f}}, // produce crate stack, south-west
  {{7.f,1.5f}}, // hot crate stack, south-east
  {{-6.6f,2.5f}}, // hanging lantern over the produce stack
@@ -124,13 +124,13 @@ inline constexpr std::array<std::array<float,2>,7> kMarketInteriorPropCentres{{
 // space, base at y=0, front toward +z; place with the (x, z) centre.
 // Stage F: the posts are lathe-turned (foot and capital swelling to
 // 0.04, inside the legacy box envelope, so the north post still clears
-// z -4.9) and the sign is an arched panel inside the legacy envelope.
+// z -5.2) and the sign is an arched panel inside the legacy envelope.
 // 6 parts, 146 triangles.
 inline Model buildMarketStallFrame(float x,float z,const std::array<float,3>& signColour) {
  Model m;
  kitDetail::Adder add{m};
  // Posts at z -0.4 and +0.4 relative to the arch centre: the north
- // post stays clear of z -4.9 (its north face is at z -4.89).
+ // post stays clear of z -5.2 (its north face is at z -5.19).
  const auto post=latheMesh({{0.f,0.03f},{0.08f,0.04f},{0.15f,0.03f},{0.75f,0.03f},{0.82f,0.04f},{0.90f,0.03f}},4);
  add.mesh(transformMesh(post,x,0.f,z-0.4f,0),kKitMarketWood[0],kKitMarketWood[1],kKitMarketWood[2],kMatWood); // north post
  add.mesh(transformMesh(post,x,0.f,z+0.4f,0),kKitMarketWood[0],kKitMarketWood[1],kKitMarketWood[2],kMatWood); // south post
@@ -209,9 +209,9 @@ inline Model buildMarketCounterDressing() {
  auto addModel=[&](const Model& part) {
   for(const auto& p:part.parts) m.parts.push_back(p);
  };
- addModel(buildMarketStallFrame(-2.5f,-4.45f,kKitMarketYellow)); // arch A, yellow
- addModel(buildMarketStallFrame(5.7f,-4.45f,kKitMarketRedAwning)); // arch B, red
- addModel(buildMarketMenuBoard(6.9f,-4.5f));
+ addModel(buildMarketStallFrame(-2.5f,-4.75f,kKitMarketYellow)); // arch A, yellow
+ addModel(buildMarketStallFrame(5.7f,-4.75f,kKitMarketRedAwning)); // arch B, red
+ addModel(buildMarketMenuBoard(6.9f,-4.8f));
  return m;
 }
 // Combined Market interior detail props as one cached static model:

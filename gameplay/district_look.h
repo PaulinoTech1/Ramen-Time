@@ -24,7 +24,7 @@ inline DistrictLook districtLook(AreaId area) {
    add({0.f,0.02f,3.3f, 6.0f,0.02f,0.25f, 0.85f,0.65f,0.15f});
    add({-6.0f,0.15f,3.5f, 0.8f,0.15f,0.5f, 0.25f,0.45f,0.25f});
    add({6.0f,0.15f,3.5f, 0.8f,0.15f,0.5f, 0.25f,0.45f,0.25f});
-   add({0.f,2.2f,-5.2f, 5.0f,0.15f,0.3f, 0.9f,0.7f,0.2f});
+   add({0.f,2.2f,-5.5f, 5.0f,0.15f,0.3f, 0.9f,0.7f,0.2f});
    break;
   case AreaId::Canal:
    look.groundR=0.24f; look.groundG=0.30f; look.groundB=0.36f; look.facadeR=0.48f;
@@ -33,15 +33,15 @@ inline DistrictLook districtLook(AreaId area) {
    // with granite edges at z=-2; the old marks overlapped it, the slab
    // interpenetrating it at (0,-2) and the strip crossing over it at
    // (2.4,-2). Only the tan south-edge strip remains here.
-   add({0.f,0.02f,7.2f, 1.1f,0.02f,0.2f, 0.62f,0.48f,0.27f});
+   add({0.f,0.02f,7.5f, 1.1f,0.02f,0.2f, 0.62f,0.48f,0.27f});
    // Batch C SC4: the Canal had one mark. Granite curbs along both
    // long edges and a tan towpath strip north of the buried inlay:
    // the district reads as a canal-side walk. All three clear the
-   // inlay region in z (the curbs at |z| 5.35..5.95, the towpath at
+   // inlay region in z (the curbs at |z| 5.65..6.25, the towpath at
    // z -3.1..-2.5 against the inlay's -2.125..-1.875), so the D7
    // no-overlap pin below still holds.
-   add({0.f,0.04f,-5.65f, 6.5f,0.03f,0.3f, 0.5f,0.5f,0.52f});
-   add({0.f,0.04f,5.65f, 6.5f,0.03f,0.3f, 0.5f,0.5f,0.52f});
+   add({0.f,0.04f,-5.95f, 6.5f,0.03f,0.3f, 0.5f,0.5f,0.52f});
+   add({0.f,0.04f,5.95f, 6.5f,0.03f,0.3f, 0.5f,0.5f,0.52f});
    add({0.f,0.03f,-2.8f, 6.0f,0.02f,0.3f, 0.62f,0.48f,0.27f});
    break;
   case AreaId::WorcesterCommon:

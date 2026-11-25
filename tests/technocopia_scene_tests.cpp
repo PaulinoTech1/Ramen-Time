@@ -99,10 +99,10 @@ int main() {
   for(const auto& part:lobby.parts) require(part.textureSlot>=-1 && part.textureSlot<8,"lobby texture slots stay in the atlas");
   for(const auto& part:floor6.parts) require(part.textureSlot>=-1 && part.textureSlot<8,"floor 6 texture slots stay in the atlas");
   // Both scenes stay inside the interior shell (walls at x +/-8.15,
-  // z +/-6.1, top at 4.0).
+  // z +/-6.4, top at 4.0).
   const auto lb=modelBounds(lobby), fb=modelBounds(floor6);
-  require(lb.minX>=-8.15f && lb.maxX<=8.15f && lb.minZ>=-6.1f && lb.maxZ<=6.1f && lb.maxY<=4.05f,"the lobby stays inside its shell");
-  require(fb.minX>=-8.15f && fb.maxX<=8.15f && fb.minZ>=-6.1f && fb.maxZ<=6.1f && fb.maxY<=4.05f,"floor 6 stays inside its shell");
+  require(lb.minX>=-8.15f && lb.maxX<=8.15f && lb.minZ>=-6.4f && lb.maxZ<=6.4f && lb.maxY<=4.05f,"the lobby stays inside its shell");
+  require(fb.minX>=-8.15f && fb.maxX<=8.15f && fb.minZ>=-6.4f && fb.maxZ<=6.4f && fb.maxY<=4.05f,"floor 6 stays inside its shell");
   // Recognition anchors: elevator shaft, dark stair-core door, and
   // reception table in the lobby; elevator shaft on floor 6.
   require(hasPartAt(lobby,6.6f,0.f),"the lobby shows the elevator shaft on the right");

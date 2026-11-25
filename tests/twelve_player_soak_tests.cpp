@@ -78,7 +78,7 @@ std::uint64_t worldSoak() {
   if(t%250==0) {
    for(const auto& wk:w.walkers) {
     require(std::isfinite(wk.x) && std::isfinite(wk.z),"world soak walkers stay finite");
-    require(std::abs(wk.x)<=7.f && std::abs(wk.z)<=5.8f,"world soak walkers stay in bounds");
+    require(std::abs(wk.x)<=7.f && std::abs(wk.z)<=6.1f,"world soak walkers stay in bounds");
    }
   }
  }

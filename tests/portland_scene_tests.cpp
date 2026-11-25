@@ -60,10 +60,10 @@ int main() {
   const auto b=modelBounds(m);
   require(near(b.minX,-7.12f) && near(b.maxX,7.12f),"the Printers Building spans x -7..7 plus proud piers (7.12)");
   require(near(b.maxY,6.85f,0.01f),"the Printers Building is seven stories plus parapet (6.85 high)");
-  require(b.minZ<-6.9f && b.maxZ>-6.3f,"the Printers Building sits on the north facade line (z -6.8)");
+  require(b.minZ<-7.2f && b.maxZ>-6.6f,"the Printers Building sits on the north facade line (z -7.1)");
   // Window rhythm: 42 windows (7 bays by 6 rows) above the ground
   // floor, each a steel frame plus glass, so the frame count is 42.
-  int frames=0; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near(pb.maxX-pb.minX,1.1f,0.01f) && near(pb.maxY-pb.minY,0.76f,0.01f) && near(pb.minZ,-6.67f,0.05f)) frames++; }
+  int frames=0; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near(pb.maxX-pb.minX,1.1f,0.01f) && near(pb.maxY-pb.minY,0.76f,0.01f) && near(pb.minZ,-6.97f,0.05f)) frames++; }
   require(frames==42,"the Printers Building has 42 steel-sash windows (7 bays by 6 rows)");
   // Three module variants: 14 plain (frame plus glass), 14 mullion,
   // 14 sill. Mullions are the narrow vertical boxes, sills the wide
@@ -72,7 +72,7 @@ int main() {
   require(mullions==14,"14 windows carry the mullion module variant");
   require(sills==14,"14 windows carry the sill module variant");
   // Technocopia entrance: glass door at x 2 on the north facade.
-  bool entrance=false; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near((pb.minX+pb.maxX)/2.f,kPortlandEntranceX) && near((pb.minY+pb.maxY)/2.f,0.85f) && near(pb.minZ,-6.67f,0.05f)) entrance=true; }
+  bool entrance=false; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near((pb.minX+pb.maxX)/2.f,kPortlandEntranceX) && near((pb.minY+pb.maxY)/2.f,0.85f) && near(pb.minZ,-6.97f,0.05f)) entrance=true; }
   require(entrance,"the Technocopia entrance glass door sits at x 2 on the north facade");
  }
  // --- Union Station vista: reduced silhouette, distant, pale ---
@@ -81,7 +81,7 @@ int main() {
   const auto b=modelBounds(m);
   require(near(b.minX,1.5f) && near(b.maxX,6.5f),"the Union Station vista is 5 wide, centred on x 4");
   require(b.maxY<3.f,"the Union Station vista stays under 3 high (reduced silhouette, never a full facade)");
-  require(b.minZ>7.3f && b.maxZ<7.9f,"the Union Station vista sits behind the south facade line (z 7.6)");
+  require(b.minZ>7.6f && b.maxZ<8.2f,"the Union Station vista sits behind the south facade line (z 7.9)");
   // Pale classical mass: the main mass part is pale, not brick red.
   bool pale=false; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near(pb.maxY-pb.minY,2.f,0.01f) && p.r>0.8f && p.g>0.8f) pale=true; }
   require(pale,"the Union Station main mass is pale white terra-cotta");
@@ -94,9 +94,9 @@ int main() {
   const auto m=buildPortlandDressingModel();
   const auto b=modelBounds(m);
   require(b.minX<-6.f && b.maxX>6.f,"the dressing spans both ends of the street");
-  require(b.minZ>-6.8f && b.maxZ<=6.9f,"the dressing sits on the facades and sidewalks, never mid-street");
+  require(b.minZ>-7.1f && b.maxZ<=7.2f,"the dressing sits on the facades and sidewalks, never mid-street");
   // Three ledger spines behind glass plus three brass label slots.
-  int spines=0,brass=0,drawers=0; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near(pb.maxY-pb.minY,0.7f,0.01f) && near(pb.minZ,6.67f,0.05f)) spines++; if(near(pb.maxX-pb.minX,0.3f,0.01f) && p.r>0.7f && p.g>0.5f && p.g<0.7f) brass++; if(near(pb.maxX-pb.minX,1.f,0.01f) && near(pb.maxY-pb.minY,0.36f,0.01f)) drawers++; }
+  int spines=0,brass=0,drawers=0; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near(pb.maxY-pb.minY,0.7f,0.01f) && near(pb.minZ,6.97f,0.05f)) spines++; if(near(pb.maxX-pb.minX,0.3f,0.01f) && p.r>0.7f && p.g>0.5f && p.g<0.7f) brass++; if(near(pb.maxX-pb.minX,1.f,0.01f) && near(pb.maxY-pb.minY,0.36f,0.01f)) drawers++; }
   require(spines==3,"three ledger spines sit behind the ledger office glass");
   require(brass==3,"three brass label slots sit under the ledgers");
   require(drawers==4,"four municipal file drawer fronts sit beside the ledger window");
@@ -105,7 +105,7 @@ int main() {
   require(signs==2,"two wayfinding signs stand at the rail platform");
  }
  // --- Frozen gameplay: trigger coordinates unchanged; the gates and the
- // Technocopia stoop moved with the walking-space layout (+2.0 in z) ---
+ // Technocopia stoop moved with the walking-space layout (+2.3 in z) ---
  {
   require(kUnionStationX==5.f && kUnionStationZ==-2.f,"Union Station examine stays at (5,-2)");
   require(kRailPlatformX==5.f && kRailPlatformZ==2.f,"Rail Conductor platform stays at (5,2)");
@@ -114,7 +114,7 @@ int main() {
   require(kUnionStationX-kRailPlatformX==0.f && kRailPlatformZ-kUnionStationZ==4.f,"Union examine and rail platform stay 4.0 apart");
   const auto& def=kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)];
   require(def.westGateX==-6.5f && def.eastGateX==6.5f,"west and east gates stay at x -6.5 and 6.5");
-  require(def.southGateZ==5.8f,"south gate stays at z 5.8");
+  require(def.southGateZ==6.1f,"south gate stays at z 6.1");
   require(def.south==AreaId::SouthbridgeStreet && def.southStreet!=nullptr && std::strcmp(def.southStreet,"Green Street and Franklin Street")==0,"south gate still leads to Southbridge Street via Green Street and Franklin Street");
   require(kUnionStationX+1.5f==def.eastGateX,"east gate stays 2.5 from the Union examine");
   const auto& lobby=kAreas[static_cast<std::size_t>(AreaId::TechnocopiaLobby)];
@@ -136,10 +136,10 @@ int main() {
   w.walkers[0]={0.f,0.f}; require(!w.nearUnionStation(0) && !w.nearRailPlatform(0) && !w.nearLedgerOffice(0) && !w.nearLanternHouse(0),"no Portland trigger fires from the street centre");
   // Technocopia (Day 3 G4): the entry trigger stays centred on the
   // doorway stoop, clear of every other Portland trigger.
-  require(kTechnocopiaEntranceX==kPortlandEntranceX && kTechnocopiaEntranceZ==-6.5f,"the Technocopia entry trigger stays centred on the doorway stoop");
+  require(kTechnocopiaEntranceX==kPortlandEntranceX && kTechnocopiaEntranceZ==-6.8f,"the Technocopia entry trigger stays centred on the doorway stoop");
   require(kTechnocopiaLobbyExitX==-5.f && kTechnocopiaLobbyExitZ==0.f,"the lobby exit stays at (-5,0)");
   require(kTechnocopiaElevatorX==5.f && kTechnocopiaElevatorZ==0.f,"the elevator stays at (5,0) on both floors");
-  w.walkers[0]={2.f,-5.8f}; require(w.nearTechnocopiaEntrance(0) && !w.nearUnionStation(0),"nearTechnocopiaEntrance fires in front of the doorway");
+  w.walkers[0]={2.f,-6.1f}; require(w.nearTechnocopiaEntrance(0) && !w.nearUnionStation(0),"nearTechnocopiaEntrance fires in front of the doorway");
   w.walkers[0]={2.f,-2.f}; require(!w.nearTechnocopiaEntrance(0),"nearTechnocopiaEntrance does not fire at the Salisbury marker");
   w.area=AreaId::TechnocopiaLobby;
   w.walkers[0]={-5.f,0.f}; require(w.nearTechnocopiaExit(0) && !w.nearTechnocopiaElevator(0),"nearTechnocopiaExit fires on the lobby's west side");
@@ -155,8 +155,8 @@ int main() {
   const float triggers[][2]={{5.f,-2.f},{5.f,2.f},{-5.f,2.f},{-5.f,-2.f},{2.f,-2.f}};
   // Gate plates from native.cpp drawDistrict: west/east plates are
   // 1.0 wide in x and 1.6 in z at (+/-6.5,0); the south plate is 1.6
-  // wide in x and 1.0 in z at (0,5.8).
-  const float gates[][4]={{-6.5f,0.f,0.5f,0.8f},{6.5f,0.f,0.5f,0.8f},{0.f,5.8f,0.8f,0.5f}};
+  // wide in x and 1.0 in z at (0,6.1).
+  const float gates[][4]={{-6.5f,0.f,0.5f,0.8f},{6.5f,0.f,0.5f,0.8f},{0.f,6.1f,0.8f,0.5f}};
   for(const auto& f:kPortlandPropFootprints) {
    for(const auto& t:triggers) {
     const float d=pointRectDist(t[0],t[1],f.x,f.z,f.hx,f.hz);
@@ -167,12 +167,12 @@ int main() {
     require(d>=0.3f,"no prop footprint sits within 0.3 of a gate plate");
    }
   }
-  // The Technocopia entry trigger (2,-6.5) is deliberately NOT in the
+  // The Technocopia entry trigger (2,-6.8) is deliberately NOT in the
   // list above: its own building facade, stoop, and the flat north
   // sidewalk sit at the centre. No other footprint may come within 2.
   for(const auto& f:kPortlandPropFootprints) {
    if(std::strcmp(f.name,"printers facade")==0 || std::strcmp(f.name,"technocopia entrance stoop")==0 || std::strcmp(f.name,"north sidewalk")==0) continue;
-   const float d=pointRectDist(2.f,-6.5f,f.x,f.z,f.hx,f.hz);
+   const float d=pointRectDist(2.f,-6.8f,f.x,f.z,f.hx,f.hz);
    require(d>2.f,"no prop other than the facade, the stoop, and the flat sidewalk sits inside the Technocopia entry trigger");
   }
   // The footprint list covers the built scene: every dressing and

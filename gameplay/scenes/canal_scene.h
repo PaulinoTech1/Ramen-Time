@@ -60,9 +60,9 @@ inline constexpr std::size_t kCanalSceneFacadeBudget=3500;
 inline constexpr std::size_t kCanalSceneMicroPropsBudget=400;
 inline constexpr std::size_t kCanalSceneMicroPropKinds=8;
 // Facade planes sit outside the walk bounds (walk bounds x +/-7,
-// z +/-5.8; facades at z about +/-6.8, DistrictWorld::buildingZ).
-inline constexpr float kCanalSceneNorthZ=-6.8f;
-inline constexpr float kCanalSceneSouthZ=6.8f;
+// z +/-6.1; facades at z about +/-7.1, DistrictWorld::buildingZ).
+inline constexpr float kCanalSceneNorthZ=-7.1f;
+inline constexpr float kCanalSceneSouthZ=7.1f;
 // The buried canal trace in the paving runs along x at z=-2, through the
 // canal marker egg (0,-2) and between the two boss houses, as flat blue
 // stone. It is a design device, not a real street marking.
@@ -81,26 +81,26 @@ inline constexpr std::array<float,3> kCanalStain{0.16f,0.17f,0.18f};
 struct CanalPropPlacement { float x; float z; const char* kind; };
 inline constexpr std::array<CanalPropPlacement,30> kCanalScenePropPlacements{{
  // Micro-props, 8 kinds, 13 repeats.
- {5.5f,-6.0f,"drain"}, {-2.f,5.9f,"drain"},
- {-4.f,-6.6f,"meter"}, {4.f,6.6f,"meter"},
- {1.f,-6.6f,"plaque"}, {-1.f,6.6f,"plaque"},
- {-5.5f,-6.6f,"conduit"},
- {5.5f,-6.5f,"loading sill"},
- {2.f,-6.6f,"vent"},
- {1.f,-6.6f,"gutter"}, {-1.f,6.6f,"gutter"},
- {4.5f,-6.6f,"patched brick"}, {-4.5f,6.6f,"patched brick"},
+ {5.5f,-6.3f,"drain"}, {-2.f,6.2f,"drain"},
+ {-4.f,-6.9f,"meter"}, {4.f,6.9f,"meter"},
+ {1.f,-6.9f,"plaque"}, {-1.f,6.9f,"plaque"},
+ {-5.5f,-6.9f,"conduit"},
+ {5.5f,-6.8f,"loading sill"},
+ {2.f,-6.9f,"vent"},
+ {1.f,-6.9f,"gutter"}, {-1.f,6.9f,"gutter"},
+ {4.5f,-6.9f,"patched brick"}, {-4.5f,6.9f,"patched brick"},
  // Kettle Warden pressure house dressing, east facade face.
- {5.f,-6.55f,"vent hood"}, {5.f,-6.6f,"hood vent"},
- {4.2f,-6.55f,"gauge"}, {4.7f,-6.55f,"gauge"},
- {5.8f,-6.55f,"pipe"}, {6.1f,-6.55f,"pipe"},
- {3.6f,-6.55f,"lockwheel"}, {6.4f,-6.55f,"placard"},
+ {5.f,-6.85f,"vent hood"}, {5.f,-6.9f,"hood vent"},
+ {4.2f,-6.85f,"gauge"}, {4.7f,-6.85f,"gauge"},
+ {5.8f,-6.85f,"pipe"}, {6.1f,-6.85f,"pipe"},
+ {3.6f,-6.85f,"lockwheel"}, {6.4f,-6.85f,"placard"},
  // Tonkotsu Titan broth lab dressing, west facade face.
- {-5.f,-6.55f,"service stair"}, {-6.2f,-6.3f,"access lid"},
- {-4.3f,-6.6f,"schematic signs"},
+ {-5.f,-6.85f,"service stair"}, {-6.2f,-6.6f,"access lid"},
+ {-4.3f,-6.9f,"schematic signs"},
  // Facades and the service passage between the north mills.
- {-3.75f,-6.8f,"mill facade"}, {3.75f,-6.8f,"mill facade"},
- {0.f,6.8f,"storefront"}, {-4.5f,6.8f,"brick flank"}, {4.5f,6.8f,"brick flank"},
- {0.f,-6.7f,"service passage"},
+ {-3.75f,-7.1f,"mill facade"}, {3.75f,-7.1f,"mill facade"},
+ {0.f,7.1f,"storefront"}, {-4.5f,7.1f,"brick flank"}, {4.5f,7.1f,"brick flank"},
+ {0.f,-7.0f,"service passage"},
 }};
 // The 8 micro-prop kinds, each present at least once in the placements.
 inline constexpr std::array<const char*,kCanalSceneMicroPropKinds> kCanalMicroPropKinds{{
@@ -127,28 +127,28 @@ inline Model buildCanalFacadesModel() {
  place(buildBrickFacade(6.5f,4,BrickVariant::AgeDark,31),-3.75f,0,kCanalSceneNorthZ);
  place(buildBrickFacade(6.5f,3,BrickVariant::Soot,47),3.75f,0,kCanalSceneNorthZ);
  // Service passage doorway, recessed into the gap between the mills.
- place(buildRecessedDoorway(),0,0,-6.7f);
+ place(buildRecessedDoorway(),0,0,-7.0f);
  // South storefront variant plus brick flanks, facing the street.
  place(buildBrickFacade(5.f,2,BrickVariant::Patched,59),0,0,kCanalSceneSouthZ,3.14159f);
  place(buildBrickFacade(4.f,2,BrickVariant::AgeLight,71),-4.5f,0,kCanalSceneSouthZ,3.14159f);
  place(buildBrickFacade(4.f,2,BrickVariant::AgeDark,83),4.5f,0,kCanalSceneSouthZ,3.14159f);
  // Newer retail glazing at street level on the storefront, with a
  // projecting awning over it.
- canalDetail::addBox(m,0,1.0f,6.62f,2.2f,0.55f,0.03f,kKitGlassStorefront,kMatGlass);
- place(buildAwning(3.f),0,1.6f,6.65f);
+ canalDetail::addBox(m,0,1.0f,6.92f,2.2f,0.55f,0.03f,kKitGlassStorefront,kMatGlass);
+ place(buildAwning(3.f),0,1.6f,6.95f);
  // Buried canal trace: flat blue stone inlay with granite edge strips.
  canalDetail::addBox(m,0,0.01f,kCanalSceneInlayZ,7.f,0.01f,0.25f,kCanalInlayBlue,kMatStone);
  canalDetail::addBox(m,0,0.008f,kCanalSceneInlayZ-0.3f,7.f,0.008f,0.05f,kKitGraniteCurb,kMatStone);
  canalDetail::addBox(m,0,0.008f,kCanalSceneInlayZ+0.3f,7.f,0.008f,0.05f,kKitGraniteCurb,kMatStone);
  // Granite curbs along both facade bases, split at the passage gap.
  for(float side:{-1.f,1.f}) {
-  canalDetail::addBox(m,side*3.75f,0.06f,-6.55f,3.25f,0.06f,0.06f,kKitGraniteCurb,kMatStone);
-  canalDetail::addBox(m,side*3.75f,0.06f,6.55f,3.25f,0.06f,0.06f,kKitGraniteCurb,kMatStone);
+  canalDetail::addBox(m,side*3.75f,0.06f,-6.85f,3.25f,0.06f,0.06f,kKitGraniteCurb,kMatStone);
+  canalDetail::addBox(m,side*3.75f,0.06f,6.85f,3.25f,0.06f,0.06f,kKitGraniteCurb,kMatStone);
  }
  return m;
 }
 // Kettle Warden pressure house dressing, east end of the north facade
-// face (z about -6.55, 4.55 or more from the pressure house trigger at
+// face (z about -6.85, 4.85 or more from the pressure house trigger at
 // (5,-2)): thermally stained vent hood, boiler gauges, jacketed pipes,
 // lockwheel, pressure placard, puddle stains below the drain run. The
 // placard is a blank panel; its wording lives in examine text.
@@ -156,32 +156,32 @@ inline Model buildCanalPressureHouseModel() {
  Model m;
  kitDetail::Adder add{m};
  // Thermally stained vent hood with a slatted vent below it.
- add.box(5.f,1.9f,-6.55f,0.6f,0.35f,0.15f,kKitBrickSoot);
- add.box(5.f,1.55f,-6.5f,0.65f,0.05f,0.2f,kKitSteelBracket,kMatSteel);
+ add.box(5.f,1.9f,-6.85f,0.6f,0.35f,0.15f,kKitBrickSoot);
+ add.box(5.f,1.55f,-6.8f,0.65f,0.05f,0.2f,kKitSteelBracket,kMatSteel);
  auto vent=buildVent();
- for(const auto& p:transformModel(vent,5.f,1.2f,-6.6f,0.f).parts) m.parts.push_back(p);
+ for(const auto& p:transformModel(vent,5.f,1.2f,-6.9f,0.f).parts) m.parts.push_back(p);
  // Boiler gauges: two dial faces with needles.
  for(float gx:{4.2f,4.7f}) {
-  add.box(gx,1.0f,-6.55f,0.09f,0.09f,0.03f,kKitHistoryPanel);
-  add.box(gx,1.0f,-6.51f,0.05f,0.01f,0.02f,kKitBrickSoot);
+  add.box(gx,1.0f,-6.85f,0.09f,0.09f,0.03f,kKitHistoryPanel);
+  add.box(gx,1.0f,-6.81f,0.05f,0.01f,0.02f,kKitBrickSoot);
  }
  // Jacketed pipes with bands, running up the facade face.
  for(float px:{5.8f,6.1f}) {
-  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.07f,2.2f,8),px,1.1f,-6.55f,0),
+  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.07f,2.2f,8),px,1.1f,-6.85f,0),
    kKitIndustryConduit[0],kKitIndustryConduit[1],kKitIndustryConduit[2],kMatSteel.rough,kMatSteel.metal,kMatSteel.tex});
-  add.box(px,0.6f,-6.55f,0.1f,0.025f,0.1f,kKitSteelBracket,kMatSteel);
-  add.box(px,1.6f,-6.55f,0.1f,0.025f,0.1f,kKitSteelBracket,kMatSteel);
+  add.box(px,0.6f,-6.85f,0.1f,0.025f,0.1f,kKitSteelBracket,kMatSteel);
+  add.box(px,1.6f,-6.85f,0.1f,0.025f,0.1f,kKitSteelBracket,kMatSteel);
  }
  // Lockwheel: rim, hub, two spokes, flat against the facade face.
- add.box(3.6f,1.0f,-6.55f,0.225f,0.225f,0.02f,kKitSteelSash,kMatSteel);
- add.box(3.6f,1.0f,-6.52f,0.05f,0.05f,0.02f,kKitSteelBracket,kMatSteel);
- add.box(3.6f,1.0f,-6.53f,0.2f,0.025f,0.02f,kKitSteelBracket,kMatSteel);
- add.box(3.6f,1.0f,-6.53f,0.025f,0.2f,0.02f,kKitSteelBracket,kMatSteel);
+ add.box(3.6f,1.0f,-6.85f,0.225f,0.225f,0.02f,kKitSteelSash,kMatSteel);
+ add.box(3.6f,1.0f,-6.82f,0.05f,0.05f,0.02f,kKitSteelBracket,kMatSteel);
+ add.box(3.6f,1.0f,-6.83f,0.2f,0.025f,0.02f,kKitSteelBracket,kMatSteel);
+ add.box(3.6f,1.0f,-6.83f,0.025f,0.2f,0.02f,kKitSteelBracket,kMatSteel);
  // Pressure placard, blank panel (see the lock-count note above).
- add.box(6.4f,1.3f,-6.55f,0.2f,0.25f,0.03f,kKitSignPlaque);
+ add.box(6.4f,1.3f,-6.85f,0.2f,0.25f,0.03f,kKitSignPlaque);
  // Puddle stains below the drain run, flat on the paving.
- add.box(4.9f,0.006f,-6.05f,0.35f,0.006f,0.25f,kCanalStain);
- add.box(6.1f,0.006f,-6.05f,0.3f,0.006f,0.2f,kCanalStain);
+ add.box(4.9f,0.006f,-6.35f,0.35f,0.006f,0.25f,kCanalStain);
+ add.box(6.1f,0.006f,-6.35f,0.3f,0.006f,0.2f,kCanalStain);
  return m;
 }
 // Tonkotsu Titan broth lab dressing, west end of the north facade face
@@ -193,15 +193,15 @@ inline Model buildCanalBrothLabModel() {
  kitDetail::Adder add{m};
  // Battered lower service stair, steps descending toward the street.
  auto stair=buildStairStoop();
- for(const auto& p:transformModel(stair,-5.f,0,-6.55f,0.f).parts) m.parts.push_back(p);
+ for(const auto& p:transformModel(stair,-5.f,0,-6.85f,0.f).parts) m.parts.push_back(p);
  // Riveted access lid, flat on the paving west of the stair.
- m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.35f,0.04f,8),-6.2f,0.02f,-6.3f,0),
+ m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.35f,0.04f,8),-6.2f,0.02f,-6.6f,0),
   kKitSteelGrate[0],kKitSteelGrate[1],kKitSteelGrate[2],kMatSteel.rough,kMatSteel.metal,kMatSteel.tex});
  for(float rx:{-1.f,1.f}) for(float rz:{-1.f,1.f})
-  add.box(-6.2f+rx*0.25f,0.04f,-6.3f+rz*0.25f,0.03f,0.005f,0.03f,kKitSteelSash,kMatSteel);
+  add.box(-6.2f+rx*0.25f,0.04f,-6.6f+rz*0.25f,0.03f,0.005f,0.03f,kKitSteelSash,kMatSteel);
  // Schematic signs, two blank panels stacked on the facade face.
- add.box(-4.3f,1.2f,-6.6f,0.3f,0.35f,0.02f,kKitHistoryPanel);
- add.box(-4.3f,1.7f,-6.6f,0.3f,0.25f,0.02f,kKitHistoryPanel);
+ add.box(-4.3f,1.2f,-6.9f,0.3f,0.35f,0.02f,kKitHistoryPanel);
+ add.box(-4.3f,1.7f,-6.9f,0.3f,0.25f,0.02f,kKitHistoryPanel);
  return m;
 }
 // The 8 micro-props as instanced repeats: drain, meter, plaque, conduit,
@@ -214,26 +214,26 @@ inline Model buildCanalMicroPropsModel() {
   for(const auto& p:transformModel(part,x,y,z,rotY).parts) m.parts.push_back(p);
  };
  // Drain grates, flat on the paving.
- place(buildDrainGrille(),5.5f,0,-6.0f);
- place(buildDrainGrille(),-2.f,0,5.9f);
+ place(buildDrainGrille(),5.5f,0,-6.3f);
+ place(buildDrainGrille(),-2.f,0,6.2f);
  // Meters on the facade faces.
- canalDetail::addBox(m,-4.f,0.3f,-6.6f,0.12f,0.3f,0.03f,kKitSteelBracket,kMatSteel);
- canalDetail::addBox(m,4.f,0.3f,6.6f,0.12f,0.3f,0.03f,kKitSteelBracket,kMatSteel);
+ canalDetail::addBox(m,-4.f,0.3f,-6.9f,0.12f,0.3f,0.03f,kKitSteelBracket,kMatSteel);
+ canalDetail::addBox(m,4.f,0.3f,6.9f,0.12f,0.3f,0.03f,kKitSteelBracket,kMatSteel);
  // Wall plaques, blank panels.
- canalDetail::addBox(m,1.f,0.4f,-6.6f,0.2f,0.25f,0.015f,kKitSignPlaque);
- canalDetail::addBox(m,-1.f,0.4f,6.6f,0.2f,0.25f,0.015f,kKitSignPlaque);
+ canalDetail::addBox(m,1.f,0.4f,-6.9f,0.2f,0.25f,0.015f,kKitSignPlaque);
+ canalDetail::addBox(m,-1.f,0.4f,6.9f,0.2f,0.25f,0.015f,kKitSignPlaque);
  // Conduit run up the west facade face.
- place(buildConduitRun(),-5.5f,0,-6.6f);
+ place(buildConduitRun(),-5.5f,0,-6.9f);
  // Loading sill and hoist on the east facade face.
- place(buildLoadingSillHoist(),5.5f,0,-6.5f);
+ place(buildLoadingSillHoist(),5.5f,0,-6.8f);
  // Vent on the north facade face.
- place(buildVent(),2.f,1.5f,-6.6f);
+ place(buildVent(),2.f,1.5f,-6.9f);
  // Gutters along both facade faces.
- place(buildGutter(4.f),1.f,0.05f,-6.6f);
- place(buildGutter(4.f),-1.f,0.05f,6.6f);
+ place(buildGutter(4.f),1.f,0.05f,-6.9f);
+ place(buildGutter(4.f),-1.f,0.05f,6.9f);
  // Patched brick on both facade faces.
- canalDetail::addBox(m,4.5f,0.5f,-6.6f,0.3f,0.25f,0.03f,kKitBrickPatched,kMatBrick);
- canalDetail::addBox(m,-4.5f,0.5f,6.6f,0.3f,0.25f,0.03f,kKitBrickPatched,kMatBrick);
+ canalDetail::addBox(m,4.5f,0.5f,-6.9f,0.3f,0.25f,0.03f,kKitBrickPatched,kMatBrick);
+ canalDetail::addBox(m,-4.5f,0.5f,6.9f,0.3f,0.25f,0.03f,kKitBrickPatched,kMatBrick);
  return m;
 }
 // One combined static model per area: facades, both boss dressings, and

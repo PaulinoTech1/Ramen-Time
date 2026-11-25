@@ -184,6 +184,6 @@ struct AmbientPedestrian {
  }
 };
 inline bool validPedestrian(const AmbientPedestrian& p) {
- return std::isfinite(p.x) && std::isfinite(p.z) && std::abs(p.x)<=7.f && std::abs(p.z)<=5.8f && std::isfinite(p.waypointX) && std::isfinite(p.waypointZ) && p.pauseTicks>=0;
+ return std::isfinite(p.x) && std::isfinite(p.z) && std::abs(p.x)<=7.f && std::abs(p.z)<=6.1f && std::isfinite(p.waypointX) && std::isfinite(p.waypointZ) && p.pauseTicks>=0;
 }
 }

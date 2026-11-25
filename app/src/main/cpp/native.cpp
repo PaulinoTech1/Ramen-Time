@@ -589,8 +589,8 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
    for(int k=-3;k<=3;k++) box(float(k)*2,.08f,3,.6f,.02f,.05f,1,.85f,.45f);
   }
   if(inside) {
-   box(0,.55f,-5.6f,2.6f,.55f,.4f,.36f,.2f,.11f); box(0,1.13f,-5.6f,2.75f,.05f,.48f,.82f,.66f,.42f);
-   box(0,1.5f,-6.2f,.24f,.6f,.2f,.92f,.87f,.75f);
+   box(0,.55f,-5.9f,2.6f,.55f,.4f,.36f,.2f,.11f); box(0,1.13f,-5.9f,2.75f,.05f,.48f,.82f,.66f,.42f);
+   box(0,1.5f,-6.5f,.24f,.6f,.2f,.92f,.87f,.75f);
    for(float tx:{-8.f,-4.f,4.f,8.f}) for(float tz:{-1.f,1.f}) { box(tx,.5f,tz,.75f,.08f,.5f,.62f,.4f,.22f); box(tx,.22f,tz,.12f,.22f,.12f,.3f,.22f,.15f); }
    box(0,.04f,4.4f,1.2f,.025f,.2f,.3f,.78f,.8f);
   }
@@ -602,12 +602,12 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
  }
  drawMarketHall();
  const float progress=o.entranceProgress();
- box(0,.55f,-5.6f,2.6f,.55f,.4f,.36f,.2f,.11f); box(0,1.13f,-5.6f,2.75f,.05f,.48f,.82f,.66f,.42f);
- box(0,2.25f,-6.15f,1.6f,.25f,.06f,.75f,.14f,.1f);
- box(0,.95f,-6.25f,.3f,.55f,.25f,.92f,.92f,.9f); box(0,1.72f,-6.25f,.22f,.22f,.22f,.85f,.7f,.55f); box(0,2.04f,-6.25f,.25f,.12f,.25f,1,1,1);
- box(0,1.27f,-5.45f,.38f,.1f,.32f,.65f,.15f,.1f);
+ box(0,.55f,-5.9f,2.6f,.55f,.4f,.36f,.2f,.11f); box(0,1.13f,-5.9f,2.75f,.05f,.48f,.82f,.66f,.42f);
+ box(0,2.25f,-6.45f,1.6f,.25f,.06f,.75f,.14f,.1f);
+ box(0,.95f,-6.55f,.3f,.55f,.25f,.92f,.92f,.9f); box(0,1.72f,-6.55f,.22f,.22f,.22f,.85f,.7f,.55f); box(0,2.04f,-6.55f,.25f,.12f,.25f,1,1,1);
+ box(0,1.27f,-5.75f,.38f,.1f,.32f,.65f,.15f,.1f);
  for(int k=0;k<o.ajitama;k++) {
-  float ex=-.24f+.16f*float(k),ey=1.42f,ez=-5.45f;
+  float ex=-.24f+.16f*float(k),ey=1.42f,ez=-5.75f;
   if(progress>.66f) { const float s=(progress-.66f)/.34f,a=float(k)*1.57f+.8f; ex+=std::cos(a)*5*s; ez+=std::sin(a)*2*s+4*s; ey=std::max(.15f,1.42f+2*s-3.3f*s*s); }
   box(ex,ey,ez,.08f,.07f,.08f,1,.78f,.25f);
  }
@@ -757,8 +757,8 @@ void drawDistrict(unsigned presence) {
         const auto off = ramen::areaNeighborOffset(world.area, neighbour);
         const float ox = off.first, oz = off.second;
         const auto nlook = ramen::districtLook(neighbour);
-        box(ox, -.22f, oz, 8, .2f, 7.3f, nlook.groundR, nlook.groundG, nlook.groundB);
-        box(ox, -.01f, 2.74f + oz, 8, .004f, 4.56f, nlook.groundR - .08f * wet, nlook.groundG - .06f * wet, nlook.groundB - .03f * wet);
+        box(ox, -.22f, oz, 8, .2f, 7.6f, nlook.groundR, nlook.groundG, nlook.groundB);
+        box(ox, -.01f, 2.85f + oz, 8, .004f, 4.75f, nlook.groundR - .08f * wet, nlook.groundG - .06f * wet, nlook.groundB - .03f * wet);
         drawAreaSceneAt(neighbour, ox, oz, wet);
         // Engine Round 1: at graphicsMode>=2 the vista rides inside
         // the district cache entry drawn above (or the fail-closed
@@ -783,8 +783,8 @@ void drawDistrict(unsigned presence) {
             box(ramen::DistrictWorld::chunkX(id) + ox, .9f, ramen::DistrictWorld::buildingZ(id) + oz, 2.1f, .9f, .7f, nlook.facadeR, nlook.facadeG, nlook.facadeB);
       }
     }
-    box(0, -.22f, 0, 8, .2f, 7.3f, look.groundR, look.groundG, look.groundB);
-    box(0, -.01f, 2.74f, 8, .004f, 4.56f, look.groundR - .08f * wet, look.groundG - .06f * wet, look.groundB - .03f * wet);
+    box(0, -.22f, 0, 8, .2f, 7.6f, look.groundR, look.groundG, look.groundB);
+    box(0, -.01f, 2.85f, 8, .004f, 4.75f, look.groundR - .08f * wet, look.groundG - .06f * wet, look.groundB - .03f * wet);
     if (world.area == ramen::AreaId::QuinsigamondLake) {
       // w13 lake-first: intentionally empty. This branch
       // exists so the generic non-Market dressing below does NOT run on
@@ -793,9 +793,9 @@ void drawDistrict(unsigned presence) {
       // drawAreaScene() dispatch below.
     } else if (world.area == ramen::AreaId::Market) {
       // Original courtyard scale and customer/cat location, simplified walk-mode furniture.
-      box(0, .3f, -7.8f, 8, .3f, .12f, .19f, .25f, .29f);
-      box(0, .55f, -5.6f, 2.6f, .55f, .4f, .36f, .2f, .11f);
-      box(0, 1.13f, -5.6f, 2.75f, .05f, .48f, .82f, .66f, .42f);
+      box(0, .3f, -8.1f, 8, .3f, .12f, .19f, .25f, .29f);
+      box(0, .55f, -5.9f, 2.6f, .55f, .4f, .36f, .2f, .11f);
+      box(0, 1.13f, -5.9f, 2.75f, .05f, .48f, .82f, .66f, .42f);
       drawCustomer();
     } else if (world.area == ramen::AreaId::Canal) {
       // Copper Spoon belongs to the Canal link only. Other districts keep their own landmarks.

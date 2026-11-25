@@ -113,7 +113,7 @@ int main() {
  const auto& def=kAreas[static_cast<std::size_t>(AreaId::WorcesterCommon)];
  require(near(kCommonSceneGates[0].x,def.westGateX) && near(kCommonSceneGates[0].z,0.f),"the west gate is at (-6.5,0)");
  require(near(kCommonSceneGates[1].x,def.eastGateX) && near(kCommonSceneGates[1].z,0.f),"the east gate is at (6.5,0)");
- require(near(kCommonSceneGates[2].x,0.f) && near(kCommonSceneGates[2].z,def.southGateZ),"the south gate to Kelley Square is at (0,3.8)");
+ require(near(kCommonSceneGates[2].x,0.f) && near(kCommonSceneGates[2].z,def.southGateZ),"the south gate to Kelley Square is at (0,6.1)");
  require(def.south==AreaId::KelleySquare,"the south gate leads to Kelley Square");
  require(def.southStreet!=nullptr && std::string(def.southStreet)=="Main Street","the south gate street is Main Street");
  // --- Clear rings around triggers, and clear gate plates ---
@@ -172,7 +172,7 @@ int main() {
  // --- Everything stays inside the scene envelope ---
  for(const auto& m:{a,b,disc}) for(const auto& p:m.parts) {
   const auto bb=meshBounds(p.mesh);
-  require(bb.minX>=-9.f && bb.maxX<=8.f && bb.minZ>=-7.f && bb.maxZ<=7.f && bb.maxY<=5.5f,"every part stays inside the scene envelope");
+  require(bb.minX>=-9.f && bb.maxX<=8.f && bb.minZ>=-7.3f && bb.maxZ<=7.3f && bb.maxY<=5.5f,"every part stays inside the scene envelope");
  }
  std::cout<<"common scene tests: "<<checks<<" checks passed\n";
 }

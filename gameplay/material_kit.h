@@ -20,7 +20,7 @@
 //   (03-scene-contract.md). Only buildFountainBasin emits it.
 // - No save format change: the kit is visual only. RTWORLD stays version 6.
 // - No gameplay move: kit placements in buildAreaKitModel sit outside the
-//   walk bounds (facades at z about +/-6.8) and are reference layouts for
+//   walk bounds (facades at z about +/-7.1) and are reference layouts for
 //   the harness. Sprint B/C places them against the trigger audit.
 //
 // Cache slot scheme (decided in Sprint A, per 03-scene-contract.md):
@@ -524,7 +524,7 @@ inline constexpr std::size_t kKitTotalBudget=25000;
 inline constexpr std::size_t kKitConvergenceDiscBudget=400;
 // One combined static model per area, built only from kit builders.
 // Placements are reference layouts outside the walk bounds (facades at
-// z about +/-6.8); Sprint B/C places them against the trigger audit.
+// z about +/-7.1); Sprint B/C places them against the trigger audit.
 inline Model buildAreaKitModel(AreaId area) {
  Model m;
  auto place=[&](const Model& part,float x,float y,float z,float rotY=0.f) {
@@ -535,73 +535,73 @@ inline Model buildAreaKitModel(AreaId area) {
  };
  switch(area) {
  case AreaId::Market:
-  place(buildBrickFacade(6,3,BrickVariant::AgeLight,11),0,0,-6.8f);
-  place(buildBrickFacade(6,3,BrickVariant::AgeDark,23),0,0,6.8f,3.14159f);
-  place(buildAwning(3),-3,1.6f,-6.55f); // yellow Market awning, market-04.jpg
-  place(buildAwning(2.5f,kKitMarketRedAwning),3,1.6f,-6.55f); // red flanking awning
-  place(buildSignageBracket(),3,2.2f,-6.6f);
-  place(buildBladeSign(),-5,2.0f,-6.6f);
+  place(buildBrickFacade(6,3,BrickVariant::AgeLight,11),0,0,-7.1f);
+  place(buildBrickFacade(6,3,BrickVariant::AgeDark,23),0,0,7.1f,3.14159f);
+  place(buildAwning(3),-3,1.6f,-6.85f); // yellow Market awning, market-04.jpg
+  place(buildAwning(2.5f,kKitMarketRedAwning),3,1.6f,-6.85f); // red flanking awning
+  place(buildSignageBracket(),3,2.2f,-6.9f);
+  place(buildBladeSign(),-5,2.0f,-6.9f);
   place(buildMarketStool(),-1.5f,0,-3.2f);
   place(buildMarketStool(),0,0,-3.2f);
   place(buildMarketStool(),1.5f,0,-3.2f);
-  place(buildMenuBoard(),2.5f,1.2f,-6.5f);
-  place(buildWarmLantern(),-4,2.8f,-6.5f);
-  place(buildWarmLantern(),4,2.8f,-6.5f);
-  place(buildSidewalkSlab(14),0,0,-6.2f);
+  place(buildMenuBoard(),2.5f,1.2f,-6.8f);
+  place(buildWarmLantern(),-4,2.8f,-6.8f);
+  place(buildWarmLantern(),4,2.8f,-6.8f);
+  place(buildSidewalkSlab(14),0,0,-6.5f);
   break;
  case AreaId::Canal:
-  place(buildBrickFacade(6,3,BrickVariant::AgeDark,31),-3.5f,0,-6.8f);
-  place(buildBrickFacade(6,3,BrickVariant::Soot,47),3.5f,0,-6.8f);
-  place(buildBrickFacade(4,2,BrickVariant::Patched,59),0,0,6.8f,3.14159f);
-  place(buildLoadingSillHoist(),5.5f,0,-6.5f);
-  place(buildConduitRun(),-5.5f,0,-6.6f);
-  place(buildDrainGrille(),0,0,-6.0f);
+  place(buildBrickFacade(6,3,BrickVariant::AgeDark,31),-3.5f,0,-7.1f);
+  place(buildBrickFacade(6,3,BrickVariant::Soot,47),3.5f,0,-7.1f);
+  place(buildBrickFacade(4,2,BrickVariant::Patched,59),0,0,7.1f,3.14159f);
+  place(buildLoadingSillHoist(),5.5f,0,-6.8f);
+  place(buildConduitRun(),-5.5f,0,-6.9f);
+  place(buildDrainGrille(),0,0,-6.3f);
   place(buildHistoryPedestal(),-2,0,-3.5f);
-  place(buildVent(),2,1.5f,-6.6f);
-  boxAt(-4,0.3f,-6.6f,0.15f,0.2f,0.05f,kKitSteelBracket,kMatSteel); // meter
-  boxAt(-1,0.4f,-6.6f,0.2f,0.25f,0.03f,kKitSignPlaque); // plaque
-  place(buildGutter(4),1,0.05f,-6.6f);
-  boxAt(4.5f,0.5f,-6.6f,0.3f,0.25f,0.03f,kKitBrickPatched,kMatBrick); // patched brick
+  place(buildVent(),2,1.5f,-6.9f);
+  boxAt(-4,0.3f,-6.9f,0.15f,0.2f,0.05f,kKitSteelBracket,kMatSteel); // meter
+  boxAt(-1,0.4f,-6.9f,0.2f,0.25f,0.03f,kKitSignPlaque); // plaque
+  place(buildGutter(4),1,0.05f,-6.9f);
+  boxAt(4.5f,0.5f,-6.9f,0.3f,0.25f,0.03f,kKitBrickPatched,kMatBrick); // patched brick
   break;
  case AreaId::KelleySquare:
-  place(buildBrickFacade(4,2,BrickVariant::AgeLight,71),-4,0,-6.8f);
-  place(buildBrickFacade(4,2,BrickVariant::Patched,83),4,0,6.8f,3.14159f);
-  place(buildClapboardFacade(4,3,97),0,0,-6.8f); // gray clapboard three-decker, kelley-02.jpg
-  boxAt(-0.9f,3.4f,-6.6f,0.5f,0.05f,0.3f,kKitMarketWood,kMatWood); // stacked porches
-  boxAt(0.9f,3.4f,-6.6f,0.5f,0.05f,0.3f,kKitMarketWood,kMatWood);
-  boxAt(0,2.3f,-6.6f,0.5f,0.05f,0.3f,kKitMarketWood,kMatWood);
-  place(buildAwning(2.5f,kKitAwningBlack),-4,1.6f,-6.55f); // black storefront awning, kelley-02.jpg
+  place(buildBrickFacade(4,2,BrickVariant::AgeLight,71),-4,0,-7.1f);
+  place(buildBrickFacade(4,2,BrickVariant::Patched,83),4,0,7.1f,3.14159f);
+  place(buildClapboardFacade(4,3,97),0,0,-7.1f); // gray clapboard three-decker, kelley-02.jpg
+  boxAt(-0.9f,3.4f,-6.9f,0.5f,0.05f,0.3f,kKitMarketWood,kMatWood); // stacked porches
+  boxAt(0.9f,3.4f,-6.9f,0.5f,0.05f,0.3f,kKitMarketWood,kMatWood);
+  boxAt(0,2.3f,-6.9f,0.5f,0.05f,0.3f,kKitMarketWood,kMatWood);
+  place(buildAwning(2.5f,kKitAwningBlack),-4,1.6f,-6.85f); // black storefront awning, kelley-02.jpg
   place(buildPaverCrosswalk(3),-2.5f,0,0); // red brick paver crosswalks, kelley-02.jpg
   place(buildPaverCrosswalk(3),2.5f,0,0);
   place(buildTreePlanter(),5.5f,0,-3.0f);
   place(buildLowWallPlanter(3),-5.5f,0,3.0f);
-  place(buildSidewalkSlab(10),0,0,6.2f);
+  place(buildSidewalkSlab(10),0,0,6.5f);
   break;
  case AreaId::WorcesterCommon:
-  place(buildCivicFacade(8,3,101),0,0,-6.8f); // City Hall silhouette
+  place(buildCivicFacade(8,3,101),0,0,-7.1f); // City Hall silhouette
   place(buildFountainBasin(),-2,0,0);
   place(buildHistoryPedestal(),2,0,-2);
   place(buildHistoryPedestal(),-4,0,2);
   place(buildTreePlanter(),5.5f,0,-3.0f);
   place(buildTreePlanter(),-5.5f,0,3.0f);
-  place(buildSidewalkSlab(10),0,0,-6.2f);
-  place(buildSidewalkSlab(10),0,0,6.2f);
+  place(buildSidewalkSlab(10),0,0,-6.5f);
+  place(buildSidewalkSlab(10),0,0,6.5f);
   break;
  case AreaId::PortlandStreet:
-  place(buildBrickFacade(6,4,BrickVariant::AgeDark,113),-3,0,-6.8f); // Printers modules
-  place(buildBrickFacade(6,4,BrickVariant::AgeDark,127),3,0,-6.8f);
-  place(buildCivicFacade(6,2,131),0,0,6.8f,3.14159f); // Union Station vista
+  place(buildBrickFacade(6,4,BrickVariant::AgeDark,113),-3,0,-7.1f); // Printers modules
+  place(buildBrickFacade(6,4,BrickVariant::AgeDark,127),3,0,-7.1f);
+  place(buildCivicFacade(6,2,131),0,0,7.1f,3.14159f); // Union Station vista
   place(buildHistoryPedestal(),-5,0,2); // ledger office dressing
   place(buildSillCoping(3),-5,0,3.0f);
   place(buildDrainGrille(),5,0,3.0f);
   break;
  case AreaId::TechnocopiaLobby:
-  place(buildRecessedDoorway(),0,0,-6.8f);
-  place(buildStairStoop(),-3,0,-6.0f);
+  place(buildRecessedDoorway(),0,0,-7.1f);
+  place(buildStairStoop(),-3,0,-6.3f);
   place(buildFloorPlate(),2,0,-3.5f);
-  place(buildCableTray(4),0,2.5f,-6.6f);
-  place(buildConduitRun(),5,0,-6.6f);
-  place(buildVent(),-5,0.5f,-6.6f);
+  place(buildCableTray(4),0,2.5f,-6.9f);
+  place(buildConduitRun(),5,0,-6.9f);
+  place(buildVent(),-5,0.5f,-6.9f);
   place(buildHistoryPedestal(),4,0,3.0f); // wall directory
   boxAt(-4,0.3f,3.0f,0.4f,0.3f,0.3f,kKitSafetyYellow); // closed delivery tote, safety yellow
   place(buildMarketStool(),3,0,2.0f); // rolling stool
@@ -621,22 +621,22 @@ inline Model buildAreaKitModel(AreaId area) {
   place(buildConduitRun(),-6,0,-3.5f);
   break;
  case AreaId::SouthbridgeStreet:
-  place(buildBrickFacade(4,2,BrickVariant::AgeLight,139),-5,0,-6.8f); // Miss Ramen
-  place(buildBrickFacade(6,2,BrickVariant::Patched,149),0,0,-6.8f); // Totality wall
-  boxAt(0,1.8f,-6.6f,1.2f,0.8f,0.03f,kKitSignBlade); // original placeholder mural
-  place(buildBrickFacade(4,2,BrickVariant::AgeDark,157),5,0,6.8f,3.14159f); // Betty's
+  place(buildBrickFacade(4,2,BrickVariant::AgeLight,139),-5,0,-7.1f); // Miss Ramen
+  place(buildBrickFacade(6,2,BrickVariant::Patched,149),0,0,-7.1f); // Totality wall
+  boxAt(0,1.8f,-6.9f,1.2f,0.8f,0.03f,kKitSignBlade); // original placeholder mural
+  place(buildBrickFacade(4,2,BrickVariant::AgeDark,157),5,0,7.1f,3.14159f); // Betty's
   place(buildLunchCar(),-2,0,3.0f);
-  place(buildNeonTower(),6.5f,0,-6.6f); // neon tower, southbridge-03.jpg and southbridge-04.jpg
-  place(buildBladeSign(),4,2.0f,-6.6f);
-  place(buildAwning(3,kKitMarketRedAwning),-5,1.6f,-6.55f);
+  place(buildNeonTower(),6.5f,0,-6.9f); // neon tower, southbridge-03.jpg and southbridge-04.jpg
+  place(buildBladeSign(),4,2.0f,-6.9f);
+  place(buildAwning(3,kKitMarketRedAwning),-5,1.6f,-6.85f);
   place(buildDrainGrille(),2,0,3.5f);
   boxAt(-1,0.3f,3.5f,0.08f,0.3f,0.08f,kKitSteelBracket,kMatSteel); // bollards
   boxAt(0,0.3f,3.5f,0.08f,0.3f,0.08f,kKitSteelBracket,kMatSteel);
   boxAt(1,0.3f,3.5f,0.08f,0.3f,0.08f,kKitSteelBracket,kMatSteel);
   break;
  case AreaId::NorwichStreet:
-  place(buildBrickFacade(4,3,BrickVariant::AgeLight,163),-3,0,-6.8f);
-  place(buildBrickFacade(4,3,BrickVariant::AgeDark,173),3,0,6.8f,3.14159f);
+  place(buildBrickFacade(4,3,BrickVariant::AgeLight,163),-3,0,-7.1f);
+  place(buildBrickFacade(4,3,BrickVariant::AgeDark,173),3,0,7.1f,3.14159f);
   place(buildSillCoping(2),-5,0,-3.0f); // alley module
   place(buildDrainGrille(),-5,0,-2.0f);
   place(buildHistoryPedestal(),0,0,-3.0f); // AAS placard
@@ -644,12 +644,12 @@ inline Model buildAreaKitModel(AreaId area) {
   boxAt(5,0.2f,3.0f,0.05f,0.2f,0.05f,kKitSteelBracket,kMatSteel);
   break;
  case AreaId::QuinsigamondLake:
-  boxAt(0,0.02f,3.5f,7.0f,0.02f,2.0f,kKitLakeWater,kMatWater); // water plane
-  place(buildShoreStones(181),-4,0,4.5f);
-  place(buildLowDock(),4,0,4.0f);
-  place(buildReeds(),-2,0,4.8f);
-  place(buildRowingBuoy(),6,0,3.5f);
-  place(buildFloorPlate(),5,0,4.5f); // brine platform dressing
+  boxAt(0,0.02f,3.8f,7.0f,0.02f,2.0f,kKitLakeWater,kMatWater); // water plane
+  place(buildShoreStones(181),-4,0,4.8f);
+  place(buildLowDock(),4,0,4.3f);
+  place(buildReeds(),-2,0,5.1f);
+  place(buildRowingBuoy(),6,0,3.8f);
+  place(buildFloorPlate(),5,0,4.8f); // brine platform dressing
   break;
  case AreaId::Count:
   break;
@@ -657,9 +657,9 @@ inline Model buildAreaKitModel(AreaId area) {
  // Lake brine dressing needs two jars and a gauge; they are boxes and a
  // cylinder placed directly, after the switch, to keep the case tidy.
  if(area==AreaId::QuinsigamondLake) {
-  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.08f,0.3f,6),5.4f,0.35f,4.5f,0),kKitStainless[0],kKitStainless[1],kKitStainless[2],kMatStainless.rough,kMatStainless.metal,kMatStainless.tex}); // gauge
-  boxAt(4.6f,0.25f,4.5f,0.08f,0.15f,0.08f,kKitGlassStorefront,kMatGlass); // sampling jars
-  boxAt(4.8f,0.25f,4.5f,0.08f,0.15f,0.08f,kKitGlassStorefront,kMatGlass);
+  m.parts.push_back(ModelPart{transformMesh(cylinderMesh(0.08f,0.3f,6),5.4f,0.35f,4.8f,0),kKitStainless[0],kKitStainless[1],kKitStainless[2],kMatStainless.rough,kMatStainless.metal,kMatStainless.tex}); // gauge
+  boxAt(4.6f,0.25f,4.8f,0.08f,0.15f,0.08f,kKitGlassStorefront,kMatGlass); // sampling jars
+  boxAt(4.8f,0.25f,4.8f,0.08f,0.15f,0.08f,kKitGlassStorefront,kMatGlass);
  }
  return m;
 }

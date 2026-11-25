@@ -30,19 +30,19 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
  auto add=[&](float x,float y,float z,float hx,float hy,float hz,float r,float g,float b) {
   m.parts.push_back(ModelPart{transformMesh(boxMesh(hx,hy,hz),x,y,z,0),r,g,b});
  };
- add(0,-.22f,0,kMarketFloorHalfWidth,.2f,7.3f,.25f,.27f,.29f); // floor
+ add(0,-.22f,0,kMarketFloorHalfWidth,.2f,7.6f,.25f,.27f,.29f); // floor
  if(wet>0.f) {
-  add(0,-.015f,2.74f,kMarketFloorHalfWidth,.004f,4.56f,.25f-.08f*wet,.27f-.06f*wet,.29f-.03f*wet); // wet sheen
+  add(0,-.015f,2.85f,kMarketFloorHalfWidth,.004f,4.75f,.25f-.08f*wet,.27f-.06f*wet,.29f-.03f*wet); // wet sheen
   for(int i=0;i<3;i++) add(-5.f+5.f*static_cast<float>(i),.035f,1.5f+static_cast<float>(i),.55f*wet,.003f,.16f*wet,.23f,.31f,.39f); // puddles
  }
  for(std::size_t i=0;i<kMarketHallTiles.size();i++) {
   const float tw=tileWet[i];
   add(static_cast<float>(kMarketHallTiles[i][0]),0,static_cast<float>(kMarketHallTiles[i][1]),.98f,.015f,.98f,.31f-.1f*tw,.32f-.08f*tw,.33f-.04f*tw);
  }
- add(0,.6f,-7.8f,kMarketFloorHalfWidth,.65f,.15f,.19f,.25f,.29f); // back wall
- for(float side:{-1.f,1.f}) add(side*kMarketFloorHalfWidth,.6f,0,.15f,.65f,7.3f,.19f,.25f,.29f);
+ add(0,.6f,-8.1f,kMarketFloorHalfWidth,.65f,.15f,.19f,.25f,.29f); // back wall
+ for(float side:{-1.f,1.f}) add(side*kMarketFloorHalfWidth,.6f,0,.15f,.65f,7.6f,.19f,.25f,.29f);
  for(int x=-8;x<=8;x+=4) { // five stalls
-  add(static_cast<float>(x),.65f,-7,1.6f,.65f,.6f,.28f,.15f,.09f); // counter (verbatim: furniture flatness is correct)
+  add(static_cast<float>(x),.65f,-7.3,1.6f,.65f,.6f,.28f,.15f,.09f); // counter (verbatim: furniture flatness is correct)
   // Stage F sculpts the awning, sign, and lantern through the
   // showcase builders, each gated by showcaseValid with the
   // verbatim legacy box as the fallback, so the hall can never
@@ -51,13 +51,13 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
   if(showcaseValid(stallAwning,kShowcaseStallAwningBudget)) {
    for(const auto& p:stallAwning.parts) m.parts.push_back(p);
   } else {
-   add(static_cast<float>(x),1.35f,-7,1.7f,.08f,.7f,.8f,.62f,.35f); // awning
+   add(static_cast<float>(x),1.35f,-7.3,1.7f,.08f,.7f,.8f,.62f,.35f); // awning
   }
   const auto stallSign=buildShowcaseStallSign(static_cast<float>(x));
   if(showcaseValid(stallSign,kShowcaseStallSignBudget)) {
    for(const auto& p:stallSign.parts) m.parts.push_back(p);
   } else {
-   add(static_cast<float>(x),2.6f,-7.4f,1.5f,.3f,.12f,.55f,.12f,.1f); // sign
+   add(static_cast<float>(x),2.6f,-7.7f,1.5f,.3f,.12f,.55f,.12f,.1f); // sign
   }
   if(x==0) { // Kuru Kuru logo plaque: center stall only, gated like the other sculpted cores; a failed gate omits the plaque and the sign stays flat red.
    const auto logoPlaque=buildKuruKuruLogoPlaque();
@@ -69,7 +69,7 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
   if(showcaseValid(stallLantern,kShowcaseStallLanternBudget)) {
    for(const auto& p:stallLantern.parts) m.parts.push_back(p);
   } else {
-   add(static_cast<float>(x),3.5f,-7.3f,.16f,.25f,.16f,1,.72f,.3f); // lantern
+   add(static_cast<float>(x),3.5f,-7.6f,.16f,.25f,.16f,1,.72f,.3f); // lantern
   }
  }
  return m;
@@ -94,19 +94,19 @@ inline Model buildCounterModel(const Restaurant& r,unsigned presence) {
  auto add=[&](float x,float y,float z,float hx,float hy,float hz,float cr,float cg,float cb) {
   m.parts.push_back(ModelPart{transformMesh(boxMesh(hx,hy,hz),x,y,z,0),cr,cg,cb});
  };
- add(0,.55f,-5.6f,6.9f,.55f,.4f,.36f,.2f,.11f); // counter body
- add(0,1.13f,-5.6f,7.05f,.05f,.48f,.82f,.66f,.42f); // counter top
- add(0,2.25f,-6.15f,1.6f,.25f,.06f,.75f,.14f,.1f); // menu board
- for(int k=0;k<kFoodCount;k++) add(-1.2f+.6f*static_cast<float>(k),2.25f,-6.08f,.22f,.12f,.02f,.95f,.9f,.75f);
- add(0,.95f,-6.25f,.3f,.55f,.25f,.92f,.92f,.9f); // ticket machine
- add(0,1.72f,-6.25f,.22f,.22f,.22f,.85f,.7f,.55f);
- add(0,2.04f,-6.25f,.25f,.12f,.25f,1,1,1);
+ add(0,.55f,-5.9f,6.9f,.55f,.4f,.36f,.2f,.11f); // counter body
+ add(0,1.13f,-5.9f,7.05f,.05f,.48f,.82f,.66f,.42f); // counter top
+ add(0,2.25f,-6.45f,1.6f,.25f,.06f,.75f,.14f,.1f); // menu board
+ for(int k=0;k<kFoodCount;k++) add(-1.2f+.6f*static_cast<float>(k),2.25f,-6.38f,.22f,.12f,.02f,.95f,.9f,.75f);
+ add(0,.95f,-6.55f,.3f,.55f,.25f,.92f,.92f,.9f); // ticket machine
+ add(0,1.72f,-6.55f,.22f,.22f,.22f,.85f,.7f,.55f);
+ add(0,2.04f,-6.55f,.25f,.12f,.25f,1,1,1);
  static constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
  static constexpr float food[kFoodCount][3]={{1,.78f,.25f},{.45f,.25f,.12f},{.9f,.55f,.2f},{.92f,.88f,.75f},{.55f,.75f,.35f}};
  for(int i=0;i<12;i++) {
   if((presence&(1u<<i))==0) continue;
   const auto& c=colors[i]; const auto& d=r.diners[static_cast<std::size_t>(i)];
-  const float x=kCounterSeatX[static_cast<std::size_t>(i)], z=-4.3f;
+  const float x=kCounterSeatX[static_cast<std::size_t>(i)], z=-4.6f;
   add(x,.65f,z,.27f,.5f,.25f,c[0],c[1],c[2]); // seated body
   add(x,1.3f,z,.23f,.22f,.23f,.85f,.72f,.56f); // head
   add(x-.16f,.18f,z,.1f,.18f,.18f,.1f,.13f,.18f); // left foot
@@ -116,7 +116,7 @@ inline Model buildCounterModel(const Restaurant& r,unsigned presence) {
   add(x-.4f+.4f*static_cast<float>(d.fullness)/100.f,2.11f,z+.01f,.4f*static_cast<float>(d.fullness)/100.f,.035f,.055f,.95f,.6f,.15f); // fullness fill
   int slot=0;
   for(int k=0;k<kFoodCount;k++) for(int n=0;n<d.tray[static_cast<std::size_t>(k)];n++,slot++)
-   add(x-.25f+.1f*static_cast<float>(slot),1.25f,-5.3f,.045f,.05f,.045f,food[k][0],food[k][1],food[k][2]); // tray items
+   add(x-.25f+.1f*static_cast<float>(slot),1.25f,-5.6f,.045f,.05f,.045f,food[k][0],food[k][1],food[k][2]); // tray items
  }
  return m;
 }

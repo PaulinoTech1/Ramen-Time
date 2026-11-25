@@ -185,7 +185,7 @@ int main() {
  {
   Session s; exploreIn(s,AreaId::WorcesterCommon,1);
   s.step(idle(),1); // clear the post-enter hold
-  s.world.walkers[0].x=0; s.world.walkers[0].z=3;
+  s.world.walkers[0].x=0; s.world.walkers[0].z=3.5f;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
   require(s.regionalActive() && s.regional->id()==BossId::ChalkComb,"Square at the geometry hall starts the Chalk Comb fight");
@@ -221,7 +221,7 @@ int main() {
   Session s2; exploreIn(s2,AreaId::WorcesterCommon,1);
   s2.bossProgress=s.bossProgress;
   s2.step(idle(),1);
-  s2.world.walkers[0].x=0; s2.world.walkers[0].z=3;
+  s2.world.walkers[0].x=0; s2.world.walkers[0].z=3.5f;
   auto press=idle(); press[0].interact=true;
   s2.step(press,1);
   require(!s2.regionalActive(),"a beaten Comb cannot be challenged again");

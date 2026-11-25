@@ -42,7 +42,7 @@ void walkCrossGate(DistrictWorld& w,int side=2,unsigned presence=15) {
  const auto start=w.area;
  for(int t=0;t<500;t++) {
   if(w.area!=start) return;
-  const float tz=side>0?-5.8f:5.8f;
+  const float tz=side>0?-6.1f:6.1f;
   auto in=idle();
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { const auto& q=w.walkers[i]; in[i].x=std::clamp((0.f-q.x)/.04f,-1.f,1.f); in[i].z=std::clamp((tz-q.z)/.04f,-1.f,1.f); }
   if(w.gateCooldown==0) {
@@ -133,10 +133,10 @@ int main() {
   require(w.area==AreaId::SouthbridgeStreet,"Market to Southbridge Street via the chain");
   walkCrossGate(w,2);
   require(w.area==AreaId::PortlandStreet && w.visits[4]==1,"Southbridge Street north to Portland Street via Green and Franklin, with Confirm");
-  require(near(w.walkers[0].z,4.3f),"arrival is just inside the Portland south gate");
+  require(near(w.walkers[0].z,4.6f),"arrival is just inside the Portland south gate");
   walkCrossGate(w,-2);
   require(w.area==AreaId::SouthbridgeStreet && w.visits[7]==2,"Portland Street south returns to Southbridge Street, with Confirm");
-  require(near(w.walkers[0].z,-4.3f),"arrival is just inside the Southbridge north gate");
+  require(near(w.walkers[0].z,-4.6f),"arrival is just inside the Southbridge north gate");
   walkGate(w,-1); require(w.area==AreaId::KelleySquare,"Southbridge Street west to Kelley Square");
   walkCrossGate(w,2);
   require(w.area==AreaId::WorcesterCommon && w.visits[3]==1,"Kelley Square north to the Common via Main Street, with Confirm");
@@ -190,7 +190,7 @@ int main() {
  {
   DistrictWorld w; w.enter(15);
   w.area=AreaId::PortlandStreet; w.visited|=1u<<4; w.visits[4]=1;
-  w.walkers[0]={2.f,-5.8f}; // the Technocopia entrance stoop, 44 Portland Street
+  w.walkers[0]={2.f,-6.1f}; // the Technocopia entrance stoop, 44 Portland Street
   for(int t=0;t<60;t++) w.step(idle(),15);
   require(w.area==AreaId::PortlandStreet,"standing at the Technocopia entrance with no press does not enter the lobby");
   require(w.enterTechnocopiaLobby(15),"the interaction still enters the lobby");
@@ -227,8 +227,8 @@ int main() {
  }
  // --- A gate-zone press never fires a nearby landmark examine ---
  {
-  // Totality wall: the north gate moved to (0,-5.8), so (0,-3.0) is now
-  // 2.8 from the gate (outside its radius-1 trigger) and 1.0 from the
+  // Totality wall: the north gate moved to (0,-6.1), so (0,-3.0) is now
+  // 3.1 from the gate (outside its radius-1 trigger) and 1.0 from the
   // wall (inside its radius-2 disc). The gate no longer shadows the
   // wall: the press examines it instead of travelling.
   Session s; exploreIn(s,AreaId::SouthbridgeStreet,15);

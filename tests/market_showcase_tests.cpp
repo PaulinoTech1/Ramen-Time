@@ -128,7 +128,7 @@ int main() {
  {
   const auto b=modelBounds(door);
   require(near(b.minX,5.0f) && near(b.maxX,7.0f),"door awning spans the doorway including the side drops");
-  require(b.maxZ>-7.1f,"door awning front lip sits proud of the wall");
+  require(b.maxZ>-7.4f,"door awning front lip sits proud of the wall");
   require(b.minY>=2.2f && b.maxY<=2.85f,"door awning stays above the lintel");
  }
  const auto flank=buildShowcaseFlankAwning(-6.f);
@@ -143,7 +143,7 @@ int main() {
   require(near(glass.minY,0.4f),"bay glass meets the frame bottom");
   const auto stripB=meshBounds(bay.parts[1].mesh);
   require(stripB.maxY>2.9f && stripB.minY<2.75f,"bay arch strip follows the arch crown");
-  require(stripB.maxZ>-7.05f,"bay arch strip sits proud of the frame front");
+  require(stripB.maxZ>-7.35f,"bay arch strip sits proud of the frame front");
  }
  const auto lantern=buildShowcaseLantern();
  require(lantern.parts.size()==4 && modelTriangleCount(lantern)==96,"lantern is 4 parts, 96 triangles");
@@ -191,7 +191,7 @@ int main() {
  require(showcaseValid(valance,kShowcaseValanceBudget),"stall valance passes its budget gate");
  {
   const auto b=modelBounds(valance);
-  require(near(b.maxZ,-6.32f),"stall valance sits proud of the slat panel and fascia fronts");
+  require(near(b.maxZ,-6.62f),"stall valance sits proud of the slat panel and fascia fronts");
   require(near(b.maxY,0.56f) && near(b.minY,0.30f),"stall valance hangs under the fascia band");
  }
  const auto bottle=buildShowcaseBottle(0.f,1.18f,-3.5f,kMarketBottleGreen);
@@ -211,14 +211,14 @@ int main() {
   require(showcaseValid(awning,kShowcaseStallAwningBudget),"stall awning passes its budget gate");
   require(modelIdentical(awning,buildShowcaseStallAwning(0.f)),"stall awning builds deterministically");
   const auto ab=modelBounds(awning);
-  require(near(ab.maxY,1.43f) && near(ab.minZ,-7.7f) && near(ab.maxZ,-6.3f),"stall awning stays inside the legacy slab envelope");
+  require(near(ab.maxY,1.43f) && near(ab.minZ,-8.0f) && near(ab.maxZ,-6.6f),"stall awning stays inside the legacy slab envelope");
   require(near(awning.parts[0].r,0.8f) && near(awning.parts[0].g,0.62f),"stall awning keeps the legacy gold");
   for(const auto& p:awning.parts) require(p.textureSlot==-1,"stall awning parts stay flat");
   const auto sign=buildShowcaseStallSign(0.f);
   require(sign.parts.size()==1 && modelTriangleCount(sign)==18,"stall sign is 1 part, 18 triangles");
   require(showcaseValid(sign,kShowcaseStallSignBudget),"stall sign passes its budget gate");
   const auto sb=modelBounds(sign);
-  require(near(sb.minY,2.3f) && near(sb.maxY,2.9f) && near(sb.minZ,-7.52f) && near(sb.maxZ,-7.28f),"stall sign stays inside the legacy sign envelope");
+  require(near(sb.minY,2.3f) && near(sb.maxY,2.9f) && near(sb.minZ,-7.82f) && near(sb.maxZ,-7.58f),"stall sign stays inside the legacy sign envelope");
   require(near(sign.parts[0].r,0.55f) && near(sign.parts[0].g,0.12f),"stall sign keeps the legacy red");
   require(sign.parts[0].textureSlot==-1,"stall sign stays flat");
   const auto stallLantern=buildShowcaseStallLantern(0.f);
@@ -234,7 +234,7 @@ int main() {
   require(showcaseValid(plaque,kShowcaseLogoPlaqueBudget),"logo plaque passes its budget gate");
   require(modelIdentical(plaque,buildKuruKuruLogoPlaque()),"logo plaque builds deterministically");
   const auto qb=modelBounds(plaque);
-  require(near(qb.minX,-0.29f) && near(qb.maxX,0.29f) && near(qb.minY,2.31f) && near(qb.maxY,2.89f) && near(qb.minZ,-7.29f) && near(qb.maxZ,-7.26f),"logo plaque is a 0.58 square centred on the sign front, proud of the sign face");
+  require(near(qb.minX,-0.29f) && near(qb.maxX,0.29f) && near(qb.minY,2.31f) && near(qb.maxY,2.89f) && near(qb.minZ,-7.59f) && near(qb.maxZ,-7.56f),"logo plaque is a 0.58 square centred on the sign front, proud of the sign face");
   require(near(plaque.parts[0].r,1.f) && near(plaque.parts[0].g,1.f) && near(plaque.parts[0].b,1.f),"logo plaque keeps a white base");
   require(plaque.parts[0].textureSlot==kLogoTextureSlot,"logo plaque uses the logo texture slot");
   { // The front face spans the full 0..1 UV quad, unmirrored
@@ -254,7 +254,7 @@ int main() {
   require(showcaseValid(frontPlaque,kShowcaseLogoPlaqueBudget),"front plaque passes its budget gate");
   require(modelIdentical(frontPlaque,buildKuruKuruFrontPlaque()),"front plaque builds deterministically");
   const auto fb=modelBounds(frontPlaque);
-  require(near(fb.minX,5.525f) && near(fb.maxX,6.475f) && near(fb.minY,2.855f) && near(fb.maxY,3.805f) && near(fb.minZ,-7.76f) && near(fb.maxZ,-7.73f),"front plaque is a 0.95 square centred on the doorway axis, proud of the brick face");
+  require(near(fb.minX,5.525f) && near(fb.maxX,6.475f) && near(fb.minY,2.855f) && near(fb.maxY,3.805f) && near(fb.minZ,-8.06f) && near(fb.maxZ,-8.03f),"front plaque is a 0.95 square centred on the doorway axis, proud of the brick face");
   require(near(frontPlaque.parts[0].r,1.f) && near(frontPlaque.parts[0].g,1.f) && near(frontPlaque.parts[0].b,1.f),"front plaque keeps a white base");
   require(frontPlaque.parts[0].textureSlot==kLogoTextureSlot,"front plaque uses the logo texture slot");
   { // Same UV orientation as the stall plaque: full quad, unmirrored.
@@ -273,14 +273,14 @@ int main() {
   require(fb.minX>5.5f && fb.maxX<6.5f,"front plaque clears the neighbouring stall signs on both sides");
   // Hall integration: the hall model carries the sculpted cores,
   // not the legacy boxes. The centre stall lantern is a 144-vertex
-  // lathe at (0, 3.5, -7.3); the legacy box had 36 vertices.
+  // lathe at (0, 3.5, -7.6); the legacy box had 36 vertices.
   std::array<float,kMarketHallTiles.size()> dry{}; dry.fill(0);
   const auto hall=buildMarketHallModel(0,dry);
   bool foundLantern=false, foundValance=false;
   for(const auto& p:hall.parts) {
    const auto pb=meshBounds(p.mesh);
    if(p.mesh.vertices.size()==144 && near(pb.minY,3.25f) && near(pb.maxY,3.75f) && near((pb.minX+pb.maxX)/2,0.f)) foundLantern=true;
-   if(p.mesh.vertices.size()==144 && near(pb.maxY,1.27f,0.01f) && near((pb.minX+pb.maxX)/2,0.f) && pb.minZ>-6.4f) foundValance=true;
+   if(p.mesh.vertices.size()==144 && near(pb.maxY,1.27f,0.01f) && near((pb.minX+pb.maxX)/2,0.f) && pb.minZ>-6.7f) foundValance=true;
   }
   require(foundLantern,"the hall carries the sculpted stall lantern");
   require(foundValance,"the hall carries the sculpted stall valance");
@@ -289,7 +289,7 @@ int main() {
   for(const auto& p:hall.parts) if(p.textureSlot==kLogoTextureSlot) {
    hallPlaques++;
    const auto pb=meshBounds(p.mesh);
-   require(near((pb.minX+pb.maxX)/2,0.f) && near(pb.maxZ,-7.26f),"the hall logo plaque sits on the center stall sign");
+   require(near((pb.minX+pb.maxX)/2,0.f) && near(pb.maxZ,-7.56f),"the hall logo plaque sits on the center stall sign");
   }
   require(hallPlaques==1,"the hall carries exactly one logo plaque");
   // The scene shell carries exactly one logo plaque, the
@@ -300,7 +300,7 @@ int main() {
   for(const auto& p:sceneShell.parts) if(p.textureSlot==kLogoTextureSlot) {
    shellPlaques++;
    const auto pb=meshBounds(p.mesh);
-   require(near((pb.minX+pb.maxX)/2,6.f) && near(pb.maxZ,-7.73f),"the scene logo plaque sits above the entrance doorway");
+   require(near((pb.minX+pb.maxX)/2,6.f) && near(pb.maxZ,-8.03f),"the scene logo plaque sits above the entrance doorway");
   }
   require(shellPlaques==1,"the scene shell carries exactly one logo plaque");
   require(hallPlaques+shellPlaques==2,"the Market composition carries two logo plaques, stall + front");
@@ -343,9 +343,9 @@ int main() {
   const auto b=modelBounds(shell);
   require(b.minX>=-11.f && b.maxX<=11.f,"shell stays inside the hall width");
   require(b.minY>=0.f && b.maxY<=5.6f,"shell stays inside the hall height");
-  require(b.minZ>=-8.1f && b.maxZ<=6.1f,"shell stays inside the hall depth");
+  require(b.minZ>=-8.4f && b.maxZ<=6.1f,"shell stays inside the hall depth");
   const auto pb=modelBounds(props);
-  require(pb.minZ>=-6.5f && pb.maxZ<=-5.3f,"counter props stay on the counter");
+  require(pb.minZ>=-6.8f && pb.maxZ<=-5.6f,"counter props stay on the counter");
   require(pb.minY>=1.1f,"counter props sit on the counter top, never on the floor");
  }
  // Cache bound: the merged Market static model (shell + polish)
@@ -390,7 +390,7 @@ int main() {
    {0.f,0.02f,3.3f, 6.0f,0.02f,0.25f, 0.85f,0.65f,0.15f},
    {-6.0f,0.15f,3.5f, 0.8f,0.15f,0.5f, 0.25f,0.45f,0.25f},
    {6.0f,0.15f,3.5f, 0.8f,0.15f,0.5f, 0.25f,0.45f,0.25f},
-   {0.f,2.2f,-5.2f, 5.0f,0.15f,0.3f, 0.9f,0.7f,0.2f}}};
+   {0.f,2.2f,-5.5f, 5.0f,0.15f,0.3f, 0.9f,0.7f,0.2f}}};
   for(int i=0;i<4;i++) {
    const auto& got=look.marks[static_cast<std::size_t>(i)];
    const auto& want=expected[static_cast<std::size_t>(i)];
@@ -426,7 +426,7 @@ int main() {
   }
   for(const auto& part:props.parts) {
    const auto pb=meshBounds(part.mesh);
-   require(pb.minZ>=-6.5f && pb.maxZ<=-5.3f,"every counter prop part stays on the counter");
+   require(pb.minZ>=-6.8f && pb.maxZ<=-5.6f,"every counter prop part stays on the counter");
    require(pb.minY>=1.1f,"every counter prop part stays above the counter top");
   }
  }

@@ -107,7 +107,7 @@ struct BlackstoneCanal {
  }
 };
 inline bool validBlackstoneCanal(const BlackstoneCanal& c) {
- if(!std::isfinite(c.x) || !std::isfinite(c.z) || std::abs(c.x)>7.f || std::abs(c.z)>5.8f) return false;
+ if(!std::isfinite(c.x) || !std::isfinite(c.z) || std::abs(c.x)>7.f || std::abs(c.z)>6.1f) return false;
  if(c.interactionsThisVisit<0 || c.interactionsThisVisit>100000 || c.totalInteractions<0 || c.totalInteractions>100000) return false;
  if(c.lastVisit<-1 || c.lastVisit>100000) return false;
  if(c.activePlayer<-1 || c.activePlayer>11) return false;

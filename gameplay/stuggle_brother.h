@@ -200,7 +200,7 @@ struct StuggleBrother {
 inline bool validStuggle(const StuggleBrother& b) {
  const int a=static_cast<int>(b.activity);
  if(a<0 || a>9) return false;
- if(!std::isfinite(b.x) || !std::isfinite(b.z) || std::abs(b.x)>7.f || std::abs(b.z)>5.8f) return false;
+ if(!std::isfinite(b.x) || !std::isfinite(b.z) || std::abs(b.x)>7.f || std::abs(b.z)>6.1f) return false;
  if(!std::isfinite(b.waypointX) || !std::isfinite(b.waypointZ)) return false;
  if(b.activityTicks<0 || b.encounterTicks<0 || b.cooldownTicks<0 || b.dialogueTicks<0) return false;
  if(b.lastEncounterVisit<-1 || b.lastEncounterVisit>100000 || b.lastEncounterDay<-1 || b.lastEncounterDay>100000) return false;
