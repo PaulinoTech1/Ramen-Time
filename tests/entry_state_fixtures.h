@@ -33,7 +33,7 @@ inline Session entryCounterOpen() {
   return s;
 }
 
-// Boss fight at phase 1 (Cluck), 15 players present, Opening arena.
+// Boss fight at phase 1 (Cluck), presence mask 15 (players 0-3), Opening arena.
 inline Session entryArenaBossPhase1() {
   Session s;
   s.fortune.page = 3;
@@ -46,7 +46,23 @@ inline Session entryArenaBossPhase1() {
   return s;
 }
 
-// Exploring, inside the Market, 15 players present (post-Opening).
+// Boss fight at phase 2 (Scream), presence mask 15.
+inline Session entryArenaBossPhase2() {
+  Session s = entryArenaBossPhase1();
+  s.arena.boss.phase = 2;
+  s.arena.boss.attack = BossAttack::Scream;
+  return s;
+}
+
+// Boss fight at phase 3 (TerribleGeometry), presence mask 15.
+inline Session entryArenaBossPhase3() {
+  Session s = entryArenaBossPhase1();
+  s.arena.boss.phase = 3;
+  s.arena.boss.attack = BossAttack::TerribleGeometry;
+  return s;
+}
+
+// Exploring, inside the Market, presence mask 15 (post-Opening).
 inline Session entryMarketExplore() {
   Session s;
   s.fortune.page = 3;
@@ -73,6 +89,8 @@ inline Session entryCanalExplore() {
 inline constexpr EntryState kEntryStates[] = {
     {"counter-open", 1, entryCounterOpen},
     {"arena-boss-phase1", 1, entryArenaBossPhase1},
+    {"arena-boss-phase2", 1, entryArenaBossPhase2},
+    {"arena-boss-phase3", 1, entryArenaBossPhase3},
     {"market-explore", 1, entryMarketExplore},
     {"canal-explore", 1, entryCanalExplore},
 };

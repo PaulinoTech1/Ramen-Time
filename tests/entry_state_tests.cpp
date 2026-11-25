@@ -26,11 +26,23 @@ void check(bool ok, const std::string& name) {
   }
 }
 
+// setPresence(15) is a bitmask: players 0-3 present, the rest absent.
+int presentPlayers(const Session& s) {
+  int n = 0;
+  for (const auto& p : s.arena.players) n += p.present ? 1 : 0;
+  return n;
+}
+
+bool bossIs(const Session& s, int phase, BossAttack attack) {
+  return s.arena.boss.state == BossState::Execute && s.arena.boss.phase == phase &&
+         s.arena.boss.attack == attack && presentPlayers(s) == 4;
+}
+
 bool stateMatches(const char* id, const Session& s) {
   if (std::strcmp(id, "counter-open") == 0) return s.meal.counterOpen;
-  if (std::strcmp(id, "arena-boss-phase1") == 0)
-    return s.arena.boss.state == BossState::Execute && s.arena.boss.phase == 1 &&
-           s.arena.boss.attack == BossAttack::Cluck;
+  if (std::strcmp(id, "arena-boss-phase1") == 0) return bossIs(s, 1, BossAttack::Cluck);
+  if (std::strcmp(id, "arena-boss-phase2") == 0) return bossIs(s, 2, BossAttack::Scream);
+  if (std::strcmp(id, "arena-boss-phase3") == 0) return bossIs(s, 3, BossAttack::TerribleGeometry);
   if (std::strcmp(id, "market-explore") == 0) return s.world.area == AreaId::Market;
   if (std::strcmp(id, "canal-explore") == 0) return s.world.area == AreaId::Canal;
   return false;  // unknown id: the registry and this table must be updated together
@@ -64,7 +76,21 @@ int main() {
     int failed = 0;
     const bool roundTrip = qaCodecRoundTripSession(src, dst, detail, passed, failed);
     check(roundTrip && failed == 0, name + ": save codec round-trip (" + detail + ")");
+    check(passed > 0, name + ": at least one save record was exercised");
     check(stateMatches(e.id, dst), name + ": named state survives the round-trip");
+
+    // 4. Determinism: a second, independent build must produce the same
+    // codec result record for record. A fixture that depends on hidden
+    // state (uninitialised fields, wall clock, global counters) fails here.
+    const Session again = e.build();
+    Session dst2;
+    std::string detail2;
+    int passed2 = 0;
+    int failed2 = 0;
+    const bool roundTrip2 = qaCodecRoundTripSession(again, dst2, detail2, passed2, failed2);
+    check(roundTrip2 == roundTrip && passed2 == passed && failed2 == failed,
+          name + ": two independent builds agree on record counts");
+    check(detail2 == detail, name + ": two independent builds produce identical codec detail");
   }
 
   std::printf("%d entry-state checks passed\n", checks - failures);

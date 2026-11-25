@@ -65,11 +65,17 @@ def load_registry(path):
 def load_exit_codes(evidence_dir):
     path = os.path.join(evidence_dir, "exit-codes.txt")
     codes = {}
-    for line in read_text(path).splitlines():
+    for lineno, line in enumerate(read_text(path).splitlines(), 1):
         if "=" not in line:
             continue
         name, _, code = line.rpartition("=")
-        codes[name.strip()] = int(code.strip())
+        name, code = name.strip(), code.strip()
+        if not name:
+            raise ValueError(f"{path}:{lineno}: missing test name")
+        try:
+            codes[name] = int(code)
+        except ValueError:
+            raise ValueError(f"{path}:{lineno}: exit code for {name} is not an integer: {code!r}") from None
     return codes
 
 
@@ -118,8 +124,20 @@ def main(argv=None):
     parser.add_argument("--evidence", required=True)
     args = parser.parse_args(argv)
 
-    registry = load_registry(args.registry)
-    codes = load_exit_codes(args.evidence)
+    try:
+        registry = load_registry(args.registry)
+    except (OSError, ValueError) as exc:
+        sys.stdout.write(f"suite: FAILED  [cannot read registry: {exc}]\n")
+        return 1
+    try:
+        codes = load_exit_codes(args.evidence)
+    except (OSError, ValueError) as exc:
+        sys.stdout.write(f"suite: FAILED  [cannot read evidence: {exc}]\n")
+        return 1
+    if not codes:
+        # An empty run must never read as green: zero failures from zero tests is not a pass.
+        sys.stdout.write(f"suite: FAILED  [no test exit codes in {args.evidence}]\n")
+        return 1
     rows = classify(registry, codes, args.evidence)
 
     counts = {}
