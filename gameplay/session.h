@@ -1095,8 +1095,8 @@ struct Session {
    figures.push_back(SeparationFigure{kSeparationWalkupBase+s,spot.x,spot.z,true});
   }
   if(world.area==AreaId::Market) {
-   figures.push_back(SeparationFigure{kSeparationMarketRegular,5.f,2.f,true});
-   figures.push_back(SeparationFigure{kSeparationMarketCook,0.f,-3.3f,true});
+   figures.push_back(SeparationFigure{kSeparationMarketRegular,kMarketRegularX,kMarketRegularZ,true});
+   figures.push_back(SeparationFigure{kSeparationMarketCook,kMarketCookX,kMarketCookZ,true});
   }
   for(int i=0;i<pedestrians.count;i++) {
    const auto& p=pedestrians.pedestrians[static_cast<std::size_t>(i)];

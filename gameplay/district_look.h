@@ -24,7 +24,7 @@ inline DistrictLook districtLook(AreaId area) {
    add({0.f,0.02f,3.3f, 6.0f,0.02f,0.25f, 0.85f,0.65f,0.15f});
    add({-6.0f,0.15f,3.5f, 0.8f,0.15f,0.5f, 0.25f,0.45f,0.25f});
    add({6.0f,0.15f,3.5f, 0.8f,0.15f,0.5f, 0.25f,0.45f,0.25f});
-   add({0.f,2.2f,-5.5f, 5.0f,0.15f,0.3f, 0.9f,0.7f,0.2f});
+   add({kMarketCounterValance.x,kMarketCounterValance.y,kMarketCounterValance.z, kMarketCounterValance.hx,kMarketCounterValance.hy,kMarketCounterValance.hz, 0.9f,0.7f,0.2f});
    break;
   case AreaId::Canal:
    look.groundR=0.24f; look.groundG=0.30f; look.groundB=0.36f; look.facadeR=0.48f;

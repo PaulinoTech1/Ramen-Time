@@ -1,4 +1,5 @@
 #pragma once
+#include "market_space.h" // counter geometry constants for district_look.h, included inside namespace ramen below
 #include "restaurant.h"
 #include "profiler.h"
 #include "scooter.h"

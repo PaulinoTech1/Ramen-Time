@@ -589,7 +589,7 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
    for(int k=-3;k<=3;k++) box(float(k)*2,.08f,3,.6f,.02f,.05f,1,.85f,.45f);
   }
   if(inside) {
-   box(0,.55f,-5.9f,2.6f,.55f,.4f,.36f,.2f,.11f); box(0,1.13f,-5.9f,2.75f,.05f,.48f,.82f,.66f,.42f);
+   box(ramen::kMarketCounterBody.x,ramen::kMarketCounterBody.y,ramen::kMarketCounterBody.z,ramen::kMarketCounterBody.hx,ramen::kMarketCounterBody.hy,ramen::kMarketCounterBody.hz,.36f,.2f,.11f); box(ramen::kMarketCounterTop.x,ramen::kMarketCounterTop.y,ramen::kMarketCounterTop.z,ramen::kMarketCounterTop.hx,ramen::kMarketCounterTop.hy,ramen::kMarketCounterTop.hz,.82f,.66f,.42f);
    box(0,1.5f,-6.5f,.24f,.6f,.2f,.92f,.87f,.75f);
    for(float tx:{-8.f,-4.f,4.f,8.f}) for(float tz:{-1.f,1.f}) { box(tx,.5f,tz,.75f,.08f,.5f,.62f,.4f,.22f); box(tx,.22f,tz,.12f,.22f,.12f,.3f,.22f,.15f); }
    box(0,.04f,4.4f,1.2f,.025f,.2f,.3f,.78f,.8f);
@@ -602,7 +602,7 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
  }
  drawMarketHall();
  const float progress=o.entranceProgress();
- box(0,.55f,-5.9f,2.6f,.55f,.4f,.36f,.2f,.11f); box(0,1.13f,-5.9f,2.75f,.05f,.48f,.82f,.66f,.42f);
+ box(ramen::kMarketCounterBody.x,ramen::kMarketCounterBody.y,ramen::kMarketCounterBody.z,ramen::kMarketCounterBody.hx,ramen::kMarketCounterBody.hy,ramen::kMarketCounterBody.hz,.36f,.2f,.11f); box(ramen::kMarketCounterTop.x,ramen::kMarketCounterTop.y,ramen::kMarketCounterTop.z,ramen::kMarketCounterTop.hx,ramen::kMarketCounterTop.hy,ramen::kMarketCounterTop.hz,.82f,.66f,.42f);
  box(0,2.25f,-6.45f,1.6f,.25f,.06f,.75f,.14f,.1f);
  box(0,.95f,-6.55f,.3f,.55f,.25f,.92f,.92f,.9f); box(0,1.72f,-6.55f,.22f,.22f,.22f,.85f,.7f,.55f); box(0,2.04f,-6.55f,.25f,.12f,.25f,1,1,1);
  box(0,1.27f,-5.75f,.38f,.1f,.32f,.65f,.15f,.1f);
@@ -636,8 +636,8 @@ void drawCustomer() {
  // The single quest cat now uses persistent Phase 11 state; customer story owns its beats.
  const auto& n=session.story;
  if(n.visits==0) return;
- box(4.1f,.65f,-2.8f,.28f,.5f,.25f,.38f,.4f,.43f);
- box(4.1f,1.3f,-2.8f,.23f,.22f,.23f,.78f,.64f,.5f);
+ box(ramen::kMarketCustomerX,.65f,ramen::kMarketCustomerZ,.28f,.5f,.25f,.38f,.4f,.43f);
+ box(ramen::kMarketCustomerX,1.3f,ramen::kMarketCustomerZ,.23f,.22f,.23f,.78f,.64f,.5f);
  box(4.1f,1.1f,-3.5f,.65f,.05f,.4f,.42f,.28f,.16f);
  box(4.1f,1.22f,-3.5f,.18f,.08f,.18f,.8f,.78f,.68f);
  if(n.catPresent()) {
@@ -794,8 +794,8 @@ void drawDistrict(unsigned presence) {
     } else if (world.area == ramen::AreaId::Market) {
       // Original courtyard scale and customer/cat location, simplified walk-mode furniture.
       box(0, .3f, -8.1f, 8, .3f, .12f, .19f, .25f, .29f);
-      box(0, .55f, -5.9f, 2.6f, .55f, .4f, .36f, .2f, .11f);
-      box(0, 1.13f, -5.9f, 2.75f, .05f, .48f, .82f, .66f, .42f);
+      box(ramen::kMarketCounterBody.x, ramen::kMarketCounterBody.y, ramen::kMarketCounterBody.z, ramen::kMarketCounterBody.hx, ramen::kMarketCounterBody.hy, ramen::kMarketCounterBody.hz, .36f, .2f, .11f);
+      box(ramen::kMarketCounterTop.x, ramen::kMarketCounterTop.y, ramen::kMarketCounterTop.z, ramen::kMarketCounterTop.hx, ramen::kMarketCounterTop.hy, ramen::kMarketCounterTop.hz, .82f, .66f, .42f);
       drawCustomer();
     } else if (world.area == ramen::AreaId::Canal) {
       // Copper Spoon belongs to the Canal link only. Other districts keep their own landmarks.
@@ -1003,9 +1003,9 @@ void drawDistrict(unsigned presence) {
       const auto cookOff = session.npcSeparationOffset(ramen::kSeparationMarketCook);
       const auto regLook = ramen::marketRegularLook();
       const auto cookLook = ramen::marketCookLook();
-      if (ramen::npcVisible(5.f + regOff.dx, 2.f + regOff.dz, regLook.height, currentCameraFrame, aspect, marketProjection)) drawNpc(5.f + regOff.dx, 2.f + regOff.dz, regLook, npcTicks);
-      box(5.4f + regOff.dx, .7f, 2.f + regOff.dz, .2f, .08f, .2f, .8f, .58f, .2f);
-      if (ramen::npcVisible(0 + cookOff.dx, -3.3f + cookOff.dz, cookLook.height, currentCameraFrame, aspect, marketProjection)) drawNpc(0 + cookOff.dx, -3.3f + cookOff.dz, cookLook, npcTicks);
+      if (ramen::npcVisible(ramen::kMarketRegularX + regOff.dx, ramen::kMarketRegularZ + regOff.dz, regLook.height, currentCameraFrame, aspect, marketProjection)) drawNpc(ramen::kMarketRegularX + regOff.dx, ramen::kMarketRegularZ + regOff.dz, regLook, npcTicks);
+      box(ramen::kMarketRegularX + .4f + regOff.dx, .7f, ramen::kMarketRegularZ + regOff.dz, .2f, .08f, .2f, .8f, .58f, .2f);
+      if (ramen::npcVisible(ramen::kMarketCookX + cookOff.dx, ramen::kMarketCookZ + cookOff.dz, cookLook.height, currentCameraFrame, aspect, marketProjection)) drawNpc(ramen::kMarketCookX + cookOff.dx, ramen::kMarketCookZ + cookOff.dz, cookLook, npcTicks);
       if (session.fortune.complete()) box(-5, .025f, 2, .65f, .02f, .5f, .48f, .46f, .42f);  // empty panel; the woman never returns
     }
     // City-life pedestrians (visual ambience only): the crowd is empty in
