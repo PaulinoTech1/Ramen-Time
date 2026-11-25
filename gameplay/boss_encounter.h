@@ -96,6 +96,7 @@ struct RegionalBossEncounter {
   arena.targetHealth=0; // disable the practice target: eggs must hit the boss
   arena.setPresence(presenceMask);
   arena.allowRevive=capabilities.allowRevive;
+  arena.separateParty=true; // regional fights separate players like combat arenas (device finding 2026-11-24: without this, two players could share a spot and their overhead numbers overlapped exactly)
   int n=0; for(unsigned i=0;i<12;i++) if((presenceMask&(1u<<i))!=0) ++n;
   bossMaxHealth=baseHealth+perPlayer*std::max(0,n-1);
   bossHealth=bossMaxHealth;

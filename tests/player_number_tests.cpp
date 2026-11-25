@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include "gameplay/camera.h"
 #include "gameplay/environment.h"
 #include "gameplay/models.h"
 #include "gameplay/player_number.h"
@@ -222,6 +223,28 @@ int main() {
   const auto m=buildPlayerModel(0,p,0,true);
   require(m.parts.size()==5,"a downed player is still the 5-part model");
   require(noWhiteInBand(m),"a downed player has no number glyph at head height");
+ }
+ // --- Digits cannot overlap at the enforced separation ---
+ {
+  // Two-digit glyphs are the widest case: digit centres pitch 0.22 apart
+  // and each digit spans 0.10 half-width (segment offset 0.08 + half-width
+  // 0.02), so the glyph spans x ±0.21 and two glyphs overlap in screen x
+  // only when |dx| < 0.42. Vertically the digits span y ±0.12 at depth
+  // ±0.0225, and the oblique projection (tiltY 0.8, tiltZ 0.55) puts two
+  // glyphs in the same screen band only when |dz| < 0.3941. The largest
+  // squared distance at which both hold is 0.3317, below the 0.64^2 =
+  // 0.4096 the separation rule enforces in every fight — so two digits
+  // can never overlap (device finding 2026-11-24, Kettle Warden P10/P12).
+  // The dark plates can still touch in a thin diagonal wedge; plates are
+  // one colour, so no identity is lost there.
+  const float digitHalfX=kPlayerNumberPitch/2+.08f+.02f;
+  const float digitHalfY=.10f+.02f;
+  const auto frame=gameplayCameraFrame();
+  const float screenHalfY=digitHalfY*frame.tiltY+kPlayerNumberDigitHZ*frame.tiltZ;
+  const float maxDx=2*digitHalfX, maxDz=2*screenHalfY/frame.tiltZ;
+  require(near(digitHalfX,.21f),"the widest two-digit glyph spans x ±0.21");
+  require(near(maxDz,.3941f,0.001f),"two glyphs share a screen band only when |dz| < 0.3941");
+  require(maxDx*maxDx+maxDz*maxDz<.4096f,"the digit-overlap region lies inside the 0.64 separation: digits can never overlap in a fight");
  }
  std::cout<<"player_number tests: "<<checks<<" checks passed\n";
 }

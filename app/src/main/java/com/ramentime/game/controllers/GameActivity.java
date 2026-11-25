@@ -816,8 +816,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(PauseScrollPolicy.shouldReveal(paused,hudChanged,pauseScrollReset)) hud.revealSelection(hudScroll);
   float density=getResources().getDisplayMetrics().density;
   int margin=Math.round(12*density),screenWidth=getResources().getDisplayMetrics().widthPixels,screenHeight=getResources().getDisplayMetrics().heightPixels;
-  // Paused width (Large UI FAIL 3): the old 360dp cap wasted the landscape window and wrapped the Next paragraph to most of the card, pushing the menu list below the fold. The paused card caps at 640dp (PauseScrollPolicy.pausedWidthPx); combat keeps 360dp, unpaused keeps 420dp.
-  int width=paused?PauseScrollPolicy.pausedWidthPx(screenWidth,density,margin):Math.min(screenWidth-margin*2,Math.round((combat?360:420)*density));
+  // Paused width (Large UI FAIL 3): the old 360dp cap wasted the landscape window and wrapped the Next paragraph to most of the card, pushing the menu list below the fold. The paused card caps at 640dp (PauseScrollPolicy.pausedWidthPx); unpaused keeps 420dp.
+  // 12-player visual fix (device finding 2026-11-24): a live fight used the 360dp combat width, at which the worst-case twelve-player party line wraps to five lines (228 chars) and its fifth line — carrying P12's egg count — falls below the 40% cap with the scroll pinned to the top. Combat now uses the same 420dp as the rest of the unpaused HUD, so the worst case wraps to four lines (161dp) and stays inside the cap.
+  int width=paused?PauseScrollPolicy.pausedWidthPx(screenWidth,density,margin):Math.min(screenWidth-margin*2,Math.round(420*density));
   int gravity=combat?Gravity.TOP|Gravity.CENTER_HORIZONTAL:Gravity.TOP|Gravity.LEFT;
   // Fight-text fix: a live fight caps the HUD block at 40% of the screen height (FightHudPolicy), measured against the composed content so short content keeps its wrap height and tall content scrolls instead of covering the arena. Result screens and menus keep the old heights; showHud re-clamps every update.
   boolean assigned=!touchMode;

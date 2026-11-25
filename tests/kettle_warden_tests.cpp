@@ -181,5 +181,25 @@ int main() {
   enc.step(idle());
   require(enc.bossHealth==hp,"a defeated encounter is inert");
  }
+ // --- Regional separation: stacked players part, digits cannot overlap ---
+ {
+  // The encounter runs a non-combat arena, so the combat-only separation
+  // never ran there: two players could share a spot and their overhead
+  // numbers overlapped exactly (device finding 2026-11-24, Kettle Warden
+  // at 12 players). The encounter sets separateParty, so the 0.64 rule
+  // applies here too; the practice target stays disabled (0) and the
+  // arena stays non-combat.
+  KettleWardenEncounter enc(BossId::KettleWarden,400,300,4095);
+  require(enc.arena.separateParty,"a regional encounter separates its party");
+  require(!enc.arena.combat && enc.arena.targetHealth==0,"the regional arena is non-combat with the practice target disabled");
+  enc.arena.players[9].x=0; enc.arena.players[9].z=3.5f;
+  enc.arena.players[11].x=0; enc.arena.players[11].z=3.5f;
+  enc.step(idle());
+  const float dx=enc.arena.players[9].x-enc.arena.players[11].x,dz=enc.arena.players[9].z-enc.arena.players[11].z;
+  require(dx*dx+dz*dz>=.4096f,"two players stacked in the Kettle Warden fight separate to 0.64 in one step");
+  for(int i=0;i<59;i++) enc.step(idle());
+  const float dx2=enc.arena.players[9].x-enc.arena.players[11].x,dz2=enc.arena.players[9].z-enc.arena.players[11].z;
+  require(dx2*dx2+dz2*dz2>=.4096f,"the separation holds across sixty fight ticks");
+ }
  std::cout<<"kettle_warden checks="<<checks<<" PASS\n"; return 0;
 }

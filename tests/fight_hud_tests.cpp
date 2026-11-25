@@ -246,13 +246,14 @@ int main() {
  // --- Combat body budget: the measured inputs behind the HUD cap ---
  {
   // Pre-fix worst case, from the bounds above: a 4-line cinematic
-  // block (status line wrapping to 3 rendered lines at 13sp in 340dp,
-  // for 6 rendered lines) + 2 refusal lines + 1 revive line = 9
-  // rendered body lines, plus up to 12 party rows, with no height
-  // bound: past the full screen height. Post-fix the live prompt
-  // leaves the body (the cue carries it), so a live fight's body is
-  // at most a transition title + 2 refusals + 1 revive = 4 lines, and
-  // the 40% cap binds the block regardless of row count.
+  // block (status line wrapping to 3 rendered lines at 13sp in the
+  // pre-fix 340dp body, for 6 rendered lines) + 2 refusal lines + 1
+  // revive line = 9 rendered body lines, plus up to 12 party rows,
+  // with no height bound: past the full screen height. Post-fix the
+  // live prompt leaves the body (the cue carries it), so a live
+  // fight's body is at most a transition title + 2 refusals + 1
+  // revive = 4 lines, and the 40% cap binds the block regardless
+  // of row count.
   const std::size_t cineRendered=6,refusals=2,revive=1;
   require(cineRendered+refusals+revive==9,"the pre-fix body budget is nine rendered lines");
   const std::size_t postFixBody=1+refusals+revive;
@@ -313,16 +314,20 @@ int main() {
   // chars, "P12 400 E24/24 +3"). Worst case (all twelve at the cap
   // with fresh deltas): 9x16 + 3x17 + 11x3 = 228 chars. Typical
   // case (all healthy, no fresh delta): 9x13 + 3x14 + 11x3 = 192
-  // chars. Four players: 4x13 + 3x3 = 61 chars. At ~52 chars per
-  // rendered body line (13sp in 340dp), the line wraps to at most
-  // five lines worst-case, four typical, two at four players.
+  // chars. Four players: 4x13 + 3x3 = 61 chars. At ~61 chars per
+  // rendered body line (13sp in 400dp: the live-fight HUD widened
+  // from 360dp to 420dp for the 12-player visual fix, device finding
+  // 2026-11-24 — the worst case wrapped to five lines at 360dp and
+  // its fifth line, carrying P12's egg count, fell below the 40% cap
+  // with the scroll pinned to the top), the line wraps to at most
+  // four lines worst-case, four typical, one at four players.
   const std::size_t worstChars=9*16+3*17+11*3, typicalChars=9*13+3*14+11*3, fourChars=4*13+3*3;
   require(worstChars==228,"the twelve-player worst case is 228 chars");
   require(typicalChars==192,"the twelve-player typical case is 192 chars");
   require(fourChars==61,"the four-player line is 61 chars");
-  require((worstChars+51)/52==5,"the worst case wraps to five body lines");
-  require((typicalChars+51)/52==4,"the typical case wraps to four body lines");
-  require((fourChars+51)/52==2,"the four-player line wraps to two body lines");
+  require((worstChars+60)/61==4,"the worst case wraps to four body lines");
+  require((typicalChars+60)/61==4,"the typical case wraps to four body lines");
+  require((fourChars+60)/61==1,"the four-player line fits one body line");
   // dp model (calculated from code geometry, Pixel landscape 443dp
   // tall; real heights are device evidence): fixed block 81dp
   // (48 heading + 11 padding + 12 boss status + 10 boss bar) plus
@@ -330,16 +335,17 @@ int main() {
   // same fights measured 110/173/capped-177dp (1/4/12 players, no
   // cinematic in the body). The transient QTE outcome block is
   // unchanged and still caps; the revive prompt adds one line.
-  // Stage B grows the typical twelve-player block from 141dp to
-  // 161dp, still under the 177dp cap; with a revive prompt it
-  // reaches the cap and scrolls, which is the cap's designed
-  // behavior (the title and boss bar stay visible).
+  // The widened HUD lands the typical and worst twelve-player blocks
+  // at 161dp, under the 177dp cap; with a revive prompt it reaches
+  // the cap and scrolls, which is the cap's designed behavior (the
+  // title and boss bar stay visible, and the prompt — composed after
+  // the party line — is what drops, never a player's egg count).
   const int fixed=48+11+12+10;
   require(fixed==81,"the fixed live-fight block is 81dp");
-  require(fixed+2*20==121,"four players land at 121dp");
+  require(fixed+1*20==101,"four players land at 101dp");
   require(fixed+4*20==161,"twelve players typically land at 161dp");
+  require(fixed+4*20<=177,"the twelve-player worst case stays under the 40% cap");
   require(fixed+4*20+20>177,"twelve players with a revive prompt reach the 40% cap");
-  require(fixed+5*20>177,"the twelve-player worst case still needs the 40% cap");
   // Voice: Stage B's native additions are two additive JNIs that
   // read arena flags only, so the mirror cannot drift.
   // voice_text.h reads Session state, never the Java-composed

@@ -45,6 +45,15 @@ public final class ControllerActivity extends Activity {
  private native String migrationRecover(String roster,String journal,String backup,String applied,int mask);
  private native boolean migrationVerify(String bundle,String roster,String applied,boolean journalPresent);
  private void schedule() { if(!pending) { pending=true; handler.postDelayed(render,100); } }
+ // Pre-Android 11 (SDK<30) has no WindowInsets.Type: the legacy
+ // system-window insets are the only API on those devices, deprecated
+ // since API 30. Suppressed here so the lobby adds no new deprecation
+ // warnings (the arena's identical legacy branch carries the 4
+ // pre-existing ones); the call itself is the correct API for SDK<30.
+ @SuppressWarnings("deprecation")
+ private static int[] legacyLobbyPadding(android.view.WindowInsets insets) {
+  return new int[]{20+insets.getSystemWindowInsetLeft(),20+insets.getSystemWindowInsetTop(),20+insets.getSystemWindowInsetRight(),20+insets.getSystemWindowInsetBottom()};
+ }
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
   controllers=new Controllers(this,this::schedule);
@@ -61,6 +70,21 @@ public final class ControllerActivity extends Activity {
    if(ambiguous!=null) controllers.ambiguous.addAll(ambiguous);
   }
   ScrollView scroll=new ScrollView(this); root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(20,20,20,20); scroll.addView(root); setContentView(scroll);
+  // Lobby safe area (device finding 2026-11-24): the lobby drew under the
+  // status bar, so the "Ramen Time" title at y=20px sat under the system
+  // icons (14-lobby.xml: title bounds [20,20][1060,149]). The root keeps
+  // its 20px base margin and adds the safe-area inset on top, the same
+  // SafeAreaPolicy the arena uses, so the title starts below the status
+  // bar and the last row clears the gesture bar. The listener reads the
+  // root field at fire time (after onCreate it is the outer layout).
+  scroll.setOnApplyWindowInsetsListener((v,insets)->{
+   if(android.os.Build.VERSION.SDK_INT>=30) {
+    android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()),cut=insets.getInsets(WindowInsets.Type.displayCutout());
+    int[] pad=SafeAreaPolicy.withBase(SafeAreaPolicy.padding(new int[]{bars.left,bars.top,bars.right,bars.bottom},new int[]{cut.left,cut.top,cut.right,cut.bottom}),20);
+    root.setPadding(pad[0],pad[1],pad[2],pad[3]);
+   } else { int[] pad=legacyLobbyPadding(insets); root.setPadding(pad[0],pad[1],pad[2],pad[3]); }
+   return insets;
+  });
   root.setBackgroundColor(0xff191b22);
   TextView gameTitle=text("Ramen Time"); gameTitle.setTextSize(32); gameTitle.setTextColor(0xffffd27d); gameTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
   heading=text("Gather your party");

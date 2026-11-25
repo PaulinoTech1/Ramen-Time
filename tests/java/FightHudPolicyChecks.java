@@ -106,19 +106,24 @@ public final class FightHudPolicyChecks {
   check(!HudText.partyLine(composed),"the compact line is not a party-row line");
   // Character budget: the longest token is a healthy player at the
   // cap with a fresh delta; the twelve-player worst case wraps to
-  // five body lines at ~52 chars per line (13sp in 340dp), the
-  // typical case to four, and the four-player line to two. The
-  // typical twelve-player block is 161dp, still under the 177dp
-  // cap; the worst case and a typical case plus a revive prompt
-  // reach the cap and scroll, which is the cap's designed behavior
-  // (the title and boss bar stay visible; the scroll pins to top).
+  // four body lines at ~61 chars per line (13sp in 400dp: the
+  // live-fight HUD widened from 360dp to 420dp for the 12-player
+  // visual fix, device finding 2026-11-24 — at 340dp the worst case
+  // wrapped to five lines and its fifth line, carrying P12's egg
+  // count, fell below the 40% cap with the scroll pinned to the
+  // top), the typical case to four, and the four-player line to
+  // one. The twelve-player block is 161dp typical and worst-case,
+  // still under the 177dp cap; a typical case plus a revive prompt
+  // reaches the cap and scrolls, which is the cap's designed
+  // behavior (the title and boss bar stay visible; the scroll pins
+  // to top).
   check(FightHudPolicy.partyToken(11,400,24,false,3,24).length()==17,"the longest token is seventeen chars");
   String[] worst=new String[12]; for(int i=0;i<12;i++) worst[i]=FightHudPolicy.partyToken(i,400,24,false,3,24);
   check(FightHudPolicy.partyLine(worst,12).length()==228,"the twelve-player worst case is 228 chars");
   String[] typical=new String[12]; for(int i=0;i<12;i++) typical[i]=FightHudPolicy.partyToken(i,100,12,false,0,24);
   check(FightHudPolicy.partyLine(typical,12).length()==192,"the twelve-player typical case is 192 chars");
   String[] four=new String[4]; for(int i=0;i<4;i++) four[i]=FightHudPolicy.partyToken(i,100,12,false,0,24);
-  check(FightHudPolicy.partyLine(four,4).length()==61,"the four-player line wraps to two body lines");
+  check(FightHudPolicy.partyLine(four,4).length()==61,"the four-player line is 61 chars and fits one body line");
   // Boss Suite timer (Batch S1): ticks to M:SS.cc, truncated, the
   // shared core pin set plus the Java-only edges (599999 and the
   // negative clamp); native alone pins 1000000.

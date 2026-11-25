@@ -54,6 +54,29 @@ int main() {
  dodge.cancelActions(0); require(dodge.players[0].dodgeTime==0);
  for(int t=0;t<50;t++) { di[0].dodge=false; dodge.step(di); }
  di[0].dodge=true; di[0].cancel=true; dodge.step(di); require(dodge.players[0].dodgeTime==0);
- std::cout<<"Dodge direction/cooldown/cancel, charge hold/release/damage, cancellation and reconnect without ghost throw PASS\n";
+ // Regional separation (12-player visual fix, device finding 2026-11-24,
+ // Kettle Warden at 12 players): a non-combat arena with separateParty
+ // separates two stacked players to the 0.64 combat rule in one step;
+ // a non-combat arena without the flag leaves them stacked, including
+ // the tutorial shape (allowRevive on, target at 100 HP). Revive still
+ // completes at 0.64 apart (its radius is 1.75).
+ for(auto& i:in) { i={}; i.connected=true; }
+ ramen::Arena regional; regional.separateParty=true; regional.setPresence(4095);
+ regional.players[9].x=0; regional.players[9].z=3.5f; regional.players[11].x=0; regional.players[11].z=3.5f;
+ regional.step(in);
+ { float dx=regional.players[9].x-regional.players[11].x,dz=regional.players[9].z-regional.players[11].z; require(dx*dx+dz*dz>=.4096f); }
+ ramen::Arena plain; plain.setPresence(4095);
+ plain.players[9].x=0; plain.players[9].z=3.5f; plain.players[11].x=0; plain.players[11].z=3.5f;
+ plain.step(in); require(plain.players[9].x==plain.players[11].x && plain.players[9].z==plain.players[11].z);
+ ramen::Arena tutorial; tutorial.allowRevive=true; tutorial.targetHealth=100; tutorial.setPresence(4095);
+ tutorial.players[9].x=0; tutorial.players[9].z=3.5f; tutorial.players[11].x=0; tutorial.players[11].z=3.5f;
+ tutorial.step(in); require(tutorial.players[9].x==tutorial.players[11].x && tutorial.players[9].z==tutorial.players[11].z);
+ ramen::Arena revive; revive.separateParty=true; revive.allowRevive=true; revive.setPresence(3);
+ revive.players[0].health=0; revive.players[0].x=0; revive.players[0].z=3.5f;
+ revive.players[1].health=100; revive.players[1].x=0; revive.players[1].z=3.5f;
+ std::array<ramen::Input,12> ri{}; for(auto& i:ri) i.connected=true; ri[1].interact=true;
+ for(int t=0;t<100;t++) revive.step(ri);
+ require(revive.players[0].health==50);
+ std::cout<<"Regional separation: stacked players part to 0.64 in one step, tutorial shape untouched, revive completes at 0.64 PASS\n";
  std::cout<<"Arena: independent movement/inventories/events, disconnect freeze, renewable ammo, target defeat, pool exhaustion, deterministic 4-player input, bounds, invalid floats, swept hits PASS\n";
 }

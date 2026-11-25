@@ -102,6 +102,17 @@ struct Arena {
  // arena never ran it. The encounter sets this true; the opening and
  // practice arenas leave it false, so their behavior is unchanged.
  bool allowRevive{};
+ // Player-player separation in regional fights (12-player visual fix,
+ // device finding 2026-11-24, Kettle Warden at 12 players): the combat
+ // arena has always separated players to 0.64 (collision.h), so two
+ // overhead numbers can never share a spot. Regional encounters run a
+ // non-combat arena, so they never separated: two players could stand
+ // on the same point and their 7-segment digits overlapped exactly.
+ // The encounter sets this true; the tutorial practice arena leaves it
+ // false (it also sets allowRevive, so allowRevive alone cannot gate
+ // this). Transient, never serialized (checkpoint.h uses an explicit
+ // field list), reset with every new Arena like allowRevive.
+ bool separateParty{};
  // Participation-credit observation counters (expansion Phase H):
  // monotonic per-encounter counts of completed revives, completed
  // poison cures, and guard-halved damage hits, per player slot.
@@ -330,7 +341,14 @@ struct Arena {
     if(!domainActive) { --p.inventory; if(fullCharge && build[i].pressureDouble && p.inventory>0) --p.inventory; } p.throwCooldown=.2f; p.events|=2; break;
    }
   }
-  if(combat) { ProfileSpan collision(profiler,ProfileMetric::Collision);
+  // Player separation runs in combat arenas and in regional fights
+  // (separateParty, set by the encounter): the same 0.64 rule in both,
+  // so two players can never share a spot in any fight and their
+  // overhead numbers can never overlap. The practice/tutorial arena
+  // leaves separateParty false. separateBoss keeps its own guard
+  // (targetHealth>0), so it stays a no-op in regional arenas, where
+  // the encounter disables the practice target.
+  if(combat || separateParty) { ProfileSpan collision(profiler,ProfileMetric::Collision);
    for(int pass=0;pass<12;++pass) {
    for(int i=0;i<12;i++) {
     auto& p=players[i]; if(!p.connected || p.evading) continue;
