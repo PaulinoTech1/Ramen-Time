@@ -1113,8 +1113,8 @@ struct Session {
  // only literals, from the pedestrian keep-out rules (pedestrianClear).
  bool separationClear(float x,float z) const {
   if(!std::isfinite(x) || !std::isfinite(z)) return false;
-  if(std::abs(x)>7.f || std::abs(z)>6.1f) return false;
-  if(world.area==AreaId::Market && std::abs(x)<2.95f && z<-5.2f) return false;
+  if(std::abs(x)>7.f || std::abs(z)>9.28f) return false;
+  if(world.area==AreaId::Market && std::abs(x)<2.95f && z<-8.38f) return false;
   DistrictWorld scratch;
   scratch.area=world.area;
   scratch.walkers[0].x=x;
@@ -1249,7 +1249,7 @@ struct Session {
  // guards ignored) would misroute presses where an earlier boss
  // is defeated or a later boss covers the same ground. (The bell
  // tower and truffle house discs used to overlap; the walking-space
- // layout pushed the bell tower to (-4,6.8), 4.90 from the truffle
+ // layout pushed the bell tower to (-4,9.98), 4.90 from the truffle
  // house, so those two discs are separate now.) The Susano
  // entry mirrors the choice branch's claim: the offer press (any
  // player) or the accept press (host only). The wipe retry
@@ -4690,7 +4690,7 @@ struct Session {
     // Truffle House sits 5.10 away, the Convergence circle 7.07 away,
     // Mechanics Hall 5.39 away, Turtle Boy 3.0 away, the Burnside plaque
     // 2.83 away (outside the trigger radius, so the plaque still reads),
-    // and the east gate 7.16 away. The south gate (0,6.1) sits 0.8 away,
+    // and the east gate 7.16 away. The south gate (0,9.28) sits 0.8 away,
     // inside the trigger: the hall fully covers the gate, so the Comb
     // GUARDS the south gate (see kGateGuards) and the party cannot travel
     // to Kelley Square until the Comb is beaten. After the Comb is beaten
@@ -5074,7 +5074,7 @@ struct Session {
     // it, one verified fact per press. LICENSE_PENDING: a reference, not
     // a reproduction; the examine describes facts, never claims a license.
     // A player standing at a gate travels (the NPC rule from M2): the
-    // Southbridge north cross-street gate (0,-6.1) sits 4.1 from the wall
+    // Southbridge north cross-street gate (0,-9.28) sits 7.28 from the wall
     // at (0,-2), outside its radius-2 trigger, so a north-gate press
     // travels without this guard; the guard stays as belt-and-braces.
     if(world.area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i) && !world.nearGate(i)) {

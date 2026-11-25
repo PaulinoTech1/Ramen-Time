@@ -22,7 +22,7 @@
 //   radius-2 trigger, roster NPC talk spot, and walk-up speaker spot
 //   (distance at least 2.0), out of the central circle (radius 1.5,
 //   Turtle Boy), at least 1.3 from every gate centre (gate radius 1
-//   plus 0.3), and out of the Market counter zone (z < -5.2). Every position a pedestrian ever
+//   plus 0.3), and out of the Market counter zone (z < -8.38). Every position a pedestrian ever
 //   occupies passes pedestrianClear; every step candidate is checked
 //   before it is taken, so the invariant holds for any number of ticks.
 // - Cap: kMaxPedestriansPerArea = 4 per outdoor area, 0 in the
@@ -109,7 +109,7 @@ inline bool pedestrianClear(AreaId area,float x,float z) {
  if(std::abs(x)>6.5f || std::abs(z)>3.5f) return false;
  if(std::abs(z)<1.2f) return false; // the primary walking lane, 2.4 wide
  if(x*x+z*z<2.25f) return false; // the central circle, radius 1.5
- if(area==AreaId::Market && z<-5.2f) return false; // the counter zone
+ if(area==AreaId::Market && z<-8.38f) return false; // the counter zone
  for(const auto& k:kPedestrianKeepOuts) {
   if(k.area!=area) continue;
   const float dx=x-k.x,dz=z-k.z;

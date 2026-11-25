@@ -423,7 +423,7 @@ int main() {
   require(s.regional->id()==BossId::KettleWarden,"the second retry rebuilds the same encounter");
  }
  // --- No overlap: the bell tower no longer covers the truffle house ---
- // The walking-space layout pushed the bell tower to (-4,6.8), 4.90 from
+ // The walking-space layout pushed the bell tower to (-4,9.98), 8.04 from
  // the truffle house (-5,2), so the two radius-2 discs no longer overlap.
  // The wipe retry still works at the truffle house alone, and the bell
  // tower itself stays reachable from the south walk edge.
@@ -434,7 +434,7 @@ int main() {
   bell.discovered=true; bell.encountered=true; bell.defeated=true; bell.bestPhase=1;
   const float bdx=kBellTowerX-kTruffleHouseX,bdz=kBellTowerZ-kTruffleHouseZ;
   require(bdx*bdx+bdz*bdz>16.f,"the bell tower and truffle house discs no longer overlap");
-  placeAt(s,0,-4.f,6.1f); // 0.7 from the bell tower centre, inside its radius-2 disc
+  placeAt(s,0,-4.f,9.28f); // 0.7 from the bell tower centre, inside its radius-2 disc
   require(s.bossSpotAt(0)==BossId::Bellringer,"the bell tower is reachable from the south walk edge");
   placeAt(s,0,-5.f,2.f); // the truffle house alone; the bell disc no longer reaches here
   require(s.bossSpotAt(0)==BossId::TruffleTyrant,"bossSpotAt names the truffle house when the walker stands in its disc only");

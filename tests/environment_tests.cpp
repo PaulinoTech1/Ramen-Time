@@ -27,9 +27,9 @@ int main() {
   // floor + 33 tiles + back wall + 2 side walls + 5 stalls x 5 parts + the center-stall Kuru Kuru logo plaque = 63 (Stage F: the sculpted awning adds a valance part per stall).
   require(m.parts.size()==63,"a dry market hall has 63 parts");
   const auto b=modelBounds(m);
-  require(near(b.minX,-11.15f) && near(b.maxX,11.15f) && near(b.minZ,-8.25f) && near(b.maxZ,7.6f),"the market hall floor spans the arena");
+  require(near(b.minX,-11.15f) && near(b.maxX,11.15f) && near(b.minZ,-11.43f) && near(b.maxZ,10.78f),"the market hall floor spans the arena");
   // The five stalls sit at x = -8, -4, 0, 4, 8.
-  int stalls=0; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near(pb.minY,0) && near(pb.maxY,1.3f,0.05f) && near(pb.minZ,-7.9f,0.05f)) stalls++; }
+  int stalls=0; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near(pb.minY,0) && near(pb.maxY,1.3f,0.05f) && near(pb.minZ,-11.08f,0.05f)) stalls++; }
   require(stalls==5,"the market hall has five stall counters");
   // Wet: +1 sheen + 3 puddles = 67 parts, and the sheen darkens with wetness.
   const auto w=buildMarketHallModel(0.5f,dry);

@@ -35,7 +35,7 @@ struct MechanicsHall {
  // examines the hall; Turtle Boy (0,0) sits 2.83 away and routes first
  // at the statue; the Convergence circle (5,-2) sits 3.0 away and
  // routes before the landmarks. The Common has no north gate: its
- // gates are west (-6.5,0), east (6.5,0), and south (0,6.1, Main
+ // gates are west (-6.5,0), east (6.5,0), and south (0,9.28, Main
  // Street to Kelley Square). The nearest gate, east, sits 4.92 away,
  // well outside the radius-2 trigger, so no gate conflict exists;
  // Session still guards this branch with the M2 gate rule for
@@ -104,7 +104,7 @@ struct MechanicsHall {
  }
 };
 inline bool validMechanicsHall(const MechanicsHall& m) {
- if(!std::isfinite(m.x) || !std::isfinite(m.z) || std::abs(m.x)>7.f || std::abs(m.z)>6.1f) return false;
+ if(!std::isfinite(m.x) || !std::isfinite(m.z) || std::abs(m.x)>7.f || std::abs(m.z)>9.28f) return false;
  if(m.interactionsThisVisit<0 || m.interactionsThisVisit>100000 || m.totalInteractions<0 || m.totalInteractions>100000) return false;
  if(m.lastVisit<-1 || m.lastVisit>100000) return false;
  if(m.activePlayer<-1 || m.activePlayer>11) return false;

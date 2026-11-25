@@ -18,7 +18,7 @@ namespace ramen {
 //
 // Radius: kPlayerTetherRadius = 6.0 world units is the base value, used
 // for parties of 4 or fewer (the S3 calibration, bit-identical). The
-// walkable area is x in [-7,7], z in [-6.1,6.1] (14 by 12.2 units), so
+// walkable area is x in [-7,7], z in [-9.28,9.28] (14 by 18.56 units), so
 // 6.0 is about 43% of the area width: the party can spread across most
 // of an area and still reach a gate together, but a lone player cannot
 // reach a gate (at x = +/-6.5, gate trigger radius 1) while the centroid

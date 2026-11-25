@@ -128,7 +128,7 @@ int main() {
    const float d1=std::sqrt((w[0].x-m.walker.x)*(w[0].x-m.walker.x)+(w[0].z-m.walker.z)*(w[0].z-m.walker.z));
    require(d1<d0,"the walker shuffles toward the player");
    require(d0-d1<=0.15f,"the shuffle is slow: at most ~0.01 units per tick");
-   require(m.walker.x>=-7.f && m.walker.x<=7.f && m.walker.z>=-6.1f && m.walker.z<=6.1f,"the walker stays in the district");
+   require(m.walker.x>=-7.f && m.walker.x<=7.f && m.walker.z>=-9.28f && m.walker.z<=9.28f,"the walker stays in the district");
    (void)x0; (void)z0;
   }
   stepN(b,240,near,15);
@@ -149,7 +149,7 @@ int main() {
  // BrothRequest, so the ignore timer runs out uninterrupted.
  {
   BrothWalkers b; forceSpawn(b,AreaId::NorwichStreet);
-  auto far=walkersAt(7,6.1f);
+  auto far=walkersAt(7,9.28f);
   stepN(b,600,far,15);
   require(b.stage==BrothWalkerStage::OffscreenResolution && b.resolved,"600 ticks ignored resolves offscreen");
   require(b.fedCount==0,"ignoring the walker grants nothing and punishes nothing");
@@ -188,7 +188,7 @@ int main() {
   require(saveBrothWalkers(restored)==before,"a rejected load preserves state");
   require(!loadBrothWalkers("",restored) && !loadBrothWalkers(std::string(1025,'x'),restored),"empty and oversized records are rejected");
   BrothWalkers d; forceSpawn(d,AreaId::PortlandStreet);
-  stepN(d,1000,walkersAt(-7,-6.1f),15);
+  stepN(d,1000,walkersAt(-7,-9.28f),15);
   require(!d.active(),"a finished event saves as inactive");
   const auto done=saveBrothWalkers(d);
   BrothWalkers back;

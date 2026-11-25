@@ -57,7 +57,7 @@ int main() {
  // vista sits beyond the east gate, nothing escapes the street.
  const auto b=modelBounds(withStand);
  require(near(b.minX,-7.5f) && near(b.maxX,8.85f),"the Norwich model spans x -7.5 to 8.85, sunlit band to vista");
- require(near(b.minZ,-7.35f) && near(b.maxZ,7.35f),"the Norwich model spans z -7.35 to 7.35, facade corner return to corner return");
+ require(near(b.minZ,-10.53f) && near(b.maxZ,10.53f),"the Norwich model spans z -10.53 to 10.53, facade corner return to corner return");
  require(near(b.minY,0.f,0.05f),"the Norwich model starts at the ground");
  // --- Frozen gameplay, asserted against gameplay/world.h constants ---
  require(kAntiquarianX==0.f && kAntiquarianZ==-2.f,"the AAS examine stays at (0,-2)");
@@ -90,7 +90,7 @@ int main() {
    // The south wall is necessarily within 2.0 in plan of the machine
    // shop trigger at (3,3), which sits 0.8 from the walk bound; the
    // wall cannot be stood on and cannot swallow the trigger.
-   require(std::fabs(p.z)-p.hz>=6.1f,"each facade wall sits outside the walk bounds");
+   require(std::fabs(p.z)-p.hz>=9.28f,"each facade wall sits outside the walk bounds");
    continue;
   }
   if(p.flatGround) {

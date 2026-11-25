@@ -145,14 +145,14 @@ int main() {
   bool low=true; for(const auto& s:split.stub) for(const auto& p:s.parts) for(const auto& v:p.mesh.vertices) low=low && v.y<=kCutawayStubY+1e-5f;
   require(low,"no Portland stub vertex rises above the stub height");
  }
- // No group that can block a walker (front edge south of the walk area's north edge, z -6.1)
+ // No group that can block a walker (front edge south of the walk area's north edge, z -9.28)
  // spans more than half the 14-unit street (review finding 2). The north back row is behind
  // every walker and never blocks, so its long facades are exempt.
  {
   const Model scenes[]={buildPortlandSceneModel(),buildSouthbridgeScene(),buildCanalSceneModel()};
   for(const auto& scene:scenes) {
    const auto split=splitForCutaway(scene);
-   float widest=0.f; for(const auto& g:split.groups) if(g.maxZ>-6.1f) widest=std::max(widest,g.maxX-g.minX);
+   float widest=0.f; for(const auto& g:split.groups) if(g.maxZ>-9.28f) widest=std::max(widest,g.maxX-g.minX);
    require(widest<=7.f,"no group that can block a walker spans more than half the street");
   }
  }

@@ -12,12 +12,12 @@ int main() {
   seen[static_cast<int>(site.area)]=true;
  }
  for(int i=0;i<10;i++) require(seen[i],"every area has a door");
- // The Technocopia door is the authored entrance (2,-6.8); the standable
- // stoop at z=-6.1 sits inside its trigger, clear of Union Station and
+ // The Technocopia door is the authored entrance (2,-9.98); the standable
+ // stoop at z=-9.28 sits inside its trigger, clear of Union Station and
  // every gate. The branch door literal (0,-2) conflicts with the
  // entrance trigger and is not used.
  DistrictWorld street; street.area=AreaId::PortlandStreet; street.exploring=true;
- street.walkers[0]={kTechnocopiaEntranceX,-6.1f};
+ street.walkers[0]={kTechnocopiaEntranceX,-9.28f};
  require(street.nearTechnocopiaEntrance(0) && !street.nearUnionStation(0) && !street.nearGate(0),"the Technocopia door is its own spot on Portland Street");
  require(street.enterTechnocopiaLobby(1),"the lobby can be entered from that door");
  require(street.area==AreaId::TechnocopiaLobby && street.nearTechnocopiaElevator(0)==false,"arrival in the lobby is the exit side, not the elevator");
@@ -39,7 +39,7 @@ int main() {
  require(canal.siteLine(0)==nullptr,"open ground has no site line");
  require(canal.siteLine(12)==nullptr,"an out-of-range slot has no site line");
  DistrictWorld portland; portland.area=AreaId::PortlandStreet; portland.exploring=true;
- portland.walkers[0]={kTechnocopiaEntranceX,-6.1f};
+ portland.walkers[0]={kTechnocopiaEntranceX,-9.28f};
  const char* stoop=portland.siteLine(0);
  require(stoop && std::strstr(stoop,"Technocopia")!=nullptr,"the Technocopia stoop returns the Technocopia line");
  // G1: the three Technocopia interior doors sit on their named
@@ -70,7 +70,7 @@ int main() {
  // Truffle house (-5,2) vs Bell tower (-4,6.8): pair distance 4.90, so
  // the discs no longer overlap (the walking-space layout pushed the bell
  // tower north). Each disc routes to its own boss.
- common.walkers[0]={-4.f,6.1f}; // inside the bell tower disc only, from the south walk edge
+ common.walkers[0]={-4.f,9.28f}; // inside the bell tower disc only, from the south walk edge
  require(common.nearBellTower(0) && !common.nearTruffleHouse(0),"the bell tower disc is separate from the truffle house disc");
  const char* bellLine=common.siteLine(0,1u<<static_cast<unsigned>(BossId::Bellringer));
  require(bellLine && std::strstr(bellLine,"Bell tower")!=nullptr,"the bell tower disc names the Bell tower");

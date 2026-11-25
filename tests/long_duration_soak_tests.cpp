@@ -289,8 +289,8 @@ static bool walkToGate(Session& s, float tx, float tz, unsigned presence, int ca
 // the party spawns inside a trigger disc, so presses are withheld until
 // the party is at the target). A stall burst dismisses a modal only
 // while the centroid is frozen. The arrival radius is per target: the
-// entrance stoop (2,-6.8) sits outside the walkable z-range (clamped at
-// -6.1), so the party arrives 0.7 away, well inside the radius-2 entry
+// entrance stoop (2,-9.98) sits outside the walkable z-range (clamped at
+// -9.28), so the party arrives 0.7 away, well inside the radius-2 entry
 // disc; the elevator and exit triggers are reachable directly.
 static bool walkToPoint(Session& s, float tx, float tz, float radius, unsigned presence, int cap) {
  const AreaId start = s.world.area;
@@ -334,18 +334,18 @@ static void directedTour() {
  mark();
  const struct Leg { float x, z; AreaId to; const char* name; } legs[] = {
    {-6.5f, 0, AreaId::PortlandStreet, "Market->Portland"},
-   {0, 6.1f, AreaId::SouthbridgeStreet, "Portland->Southbridge"},
+   {0, 9.28f, AreaId::SouthbridgeStreet, "Portland->Southbridge"},
    {6.5f, 0, AreaId::QuinsigamondLake, "Southbridge->Lake"},
    {-6.5f, 0, AreaId::SouthbridgeStreet, "Lake->Southbridge"},
    {-6.5f, 0, AreaId::KelleySquare, "Southbridge->Kelley"},
-   {0, -6.1f, AreaId::WorcesterCommon, "Kelley->Common"},
+   {0, -9.28f, AreaId::WorcesterCommon, "Kelley->Common"},
    {-6.5f, 0, AreaId::NorwichStreet, "Common->Norwich"},
    {6.5f, 0, AreaId::WorcesterCommon, "Norwich->Common"},
    {6.5f, 0, AreaId::PortlandStreet, "Common->Portland"},
    {6.5f, 0, AreaId::Market, "Portland->Market"},
    {6.5f, 0, AreaId::Canal, "Market->Canal"},
    {6.5f, 0, AreaId::KelleySquare, "Canal->Kelley"},
-   {0, -6.1f, AreaId::WorcesterCommon, "Kelley->Common"},
+   {0, -9.28f, AreaId::WorcesterCommon, "Kelley->Common"},
    {6.5f, 0, AreaId::PortlandStreet, "Common->Portland"},
  };
  for (const auto& leg : legs) {
@@ -360,9 +360,9 @@ static void directedTour() {
   Session dst; std::string detail;
   require(roundTripOk(s, dst, detail), "tour: mid-tour round-trip: " + detail);
  }
- // Technocopia: entrance (2,-6.8) -> lobby -> elevator (5,0) -> research
+ // Technocopia: entrance (2,-9.98) -> lobby -> elevator (5,0) -> research
  // -> elevator (5,0) -> lobby -> exit (-5,0) -> Portland.
- require(walkToPoint(s, 2, -6.8f, 1.0f, 15, 1500), "tour: the party reaches the Technocopia entrance");
+ require(walkToPoint(s, 2, -9.98f, 1.0f, 15, 1500), "tour: the party reaches the Technocopia entrance");
  require(pressUntilTravel(s, 15, 1200), "tour: the entrance press enters the lobby");
  require(s.world.area == AreaId::TechnocopiaLobby, "tour: the party is in the Technocopia lobby");
  require(validWorld(s.world), "tour: validWorld in the lobby");

@@ -340,7 +340,7 @@ inline bool validWalkupSpeakers() {
   if(lineCount<2 || lineCount>3) return false;
   const char* lib=kWalkupLiberatedLines[static_cast<std::size_t>(i)];
   if(lib==nullptr || !*lib) return false;
-  if(std::abs(spot.x)>7.f || std::abs(spot.z)>6.1f) return false;
+  if(std::abs(spot.x)>7.f || std::abs(spot.z)>9.28f) return false;
  }
  return true;
 }

@@ -25,7 +25,7 @@
 //
 // Placement rule (03-scene-contract.md section 4): the Common is the
 // densest area, 5 boss triggers plus 4 landmark examines plus 3 plaques
-// in one 16 by 12.2 space. Every raised part (maxY above 0.1) is either
+// in one 16 by 18.56 space. Every raised part (maxY above 0.1) is either
 // owned by a trigger, meaning its XZ centre sits within that trigger's
 // marker radius (1.5 for the fountain basin, 1.6 for the Convergence
 // disc, 0.6 elsewhere), or clear, meaning its XZ centre sits at least
@@ -81,7 +81,7 @@ struct CommonSceneGate { const char* name; float x; float z; };
 inline constexpr std::array<CommonSceneGate,3> kCommonSceneGates{{
  {"west gate",-6.5f,0.f},
  {"east gate",6.5f,0.f},
- {"south gate to Kelley Square",0.f,6.1f},
+ {"south gate to Kelley Square",0.f,9.28f},
 }};
 // Local palette additions, grounded in the reference pack.
 inline constexpr std::array<float,3> kCommonSnow{0.92f,0.94f,0.97f};
@@ -182,10 +182,10 @@ inline Model buildCommonPathsMonumentsTreesModel() {
  commonSceneDetail::addTree(m,3.5f,-3.5f,0.25f,-0.25f);
  commonSceneDetail::addTree(m,2.5f,3.5f,0.20f,0.28f);
  // --- Low stone monument forms, outside the walk bounds ---
- commonSceneDetail::addMonument(m,-3.f,-6.6f);
- commonSceneDetail::addMonument(m,3.f,-6.6f);
- commonSceneDetail::addMonument(m,3.f,6.6f);
- commonSceneDetail::addMonument(m,5.5f,6.6f);
+ commonSceneDetail::addMonument(m,-3.f,-9.78f);
+ commonSceneDetail::addMonument(m,3.f,-9.78f);
+ commonSceneDetail::addMonument(m,3.f,9.78f);
+ commonSceneDetail::addMonument(m,5.5f,9.78f);
  // --- Iron rail segments flanking the City Hall paving ---
  for(float rz:{-2.f,2.f}) {
   add.box(-7.5f,0.25f,rz-0.5f,0.03f,0.25f,0.03f,kKitSteelBracket,kMatSteel);
@@ -204,13 +204,13 @@ inline Model buildCommonPathsMonumentsTreesModel() {
  // --- Chalk Comb geometry hall at (0,5.3) ---
  add.box(kGeometryHallX,0.4f,kGeometryHallZ,0.4f,0.3f,0.25f,kKitCivicStone,kMatStone);
  add.mesh(transformMesh(coneMesh(0.45f,0.35f,4),kGeometryHallX,0.9f,kGeometryHallZ,0),kKitGraniteCurb[0],kKitGraniteCurb[1],kKitGraniteCurb[2],kMatStone);
- add.box(-0.3f,0.4f,5.58f,0.04f,0.3f,0.04f,kKitHistoryPedestal,kMatStone);
- add.box(0.3f,0.4f,5.58f,0.04f,0.3f,0.04f,kKitHistoryPedestal,kMatStone);
+ add.box(-0.3f,0.4f,8.76f,0.04f,0.3f,0.04f,kKitHistoryPedestal,kMatStone);
+ add.box(0.3f,0.4f,8.76f,0.04f,0.3f,0.04f,kKitHistoryPedestal,kMatStone);
  // --- Blizzard Broody snowfield at (0,-3.5) ---
  add.mesh(transformMesh(cylinderMesh(0.8f,0.04f,12),kElmParkX,0.02f,kElmParkZ,0),kCommonSnow[0],kCommonSnow[1],kCommonSnow[2],kMatGround);
  add.mesh(transformMesh(sphereMesh(0.25f,4,6),-0.3f,0.25f,kElmParkZ,0),kCommonSnowMound[0],kCommonSnowMound[1],kCommonSnowMound[2],kMatGround);
  add.mesh(transformMesh(sphereMesh(0.25f,4,6),0.3f,0.25f,kElmParkZ,0),kCommonSnowMound[0],kCommonSnowMound[1],kCommonSnowMound[2],kMatGround);
- // --- Bellringer bell tower at (-4,6.8), beyond the south edge ---
+ // --- Bellringer bell tower at (-4,9.98), beyond the south edge ---
  add.box(kBellTowerX,0.075f,kBellTowerZ,0.35f,0.075f,0.35f,kKitHistoryPedestal,kMatStone);
  add.box(kBellTowerX,1.0f,kBellTowerZ,0.25f,0.8f,0.25f,kKitBrickAgeDark,kMatBrick);
  add.mesh(transformMesh(coneMesh(0.45f,0.5f,8),kBellTowerX,2.05f,kBellTowerZ,0),kKitSteelSash[0],kKitSteelSash[1],kKitSteelSash[2],kMatSteel);

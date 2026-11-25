@@ -149,7 +149,7 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet);
   auto in=idle(); s.step(in,15); // clear the post-enter input hold
-  s.world.walkers[0].x=2.f; s.world.walkers[0].z=-6.1f; // in front of the glass doorway
+  s.world.walkers[0].x=2.f; s.world.walkers[0].z=-9.28f; // in front of the glass doorway
   auto enter=idle(); enter[0].interact=true; s.step(enter,15);
   require(s.world.area==AreaId::TechnocopiaLobby,"pressing Confirm at the doorway enters the lobby");
   require(s.world.walkers[0].x==-5.f,"entry spawns the party on the lobby's west side");
@@ -163,7 +163,9 @@ int main() {
   require(s.world.area==AreaId::PortlandStreet,"a second press at the spawn exits to Portland Street");
   require(s.world.walkers[0].x==5.f,"the exit spawns the party on Portland Street's east side");
   // Fire alone does not enter: the doorway is an interact (Confirm) spot.
-  s.world.walkers[0].x=2.f; s.world.walkers[0].z=-6.1f;
+  // The whole present party parks at the doorway: the tether would reel
+  // in a lone walker parked this far from the east-side exit spawn.
+  for(int i=0;i<4;i++) s.world.walkers[static_cast<std::size_t>(i)]={2.f,-9.28f};
   s.step(idle(),15);
   auto fire=idle(); fire[0].fire=true; s.step(fire,15);
   require(s.world.area==AreaId::PortlandStreet,"fire at the doorway does not enter");
@@ -230,7 +232,7 @@ int main() {
   // The entrance itself is reachable from the walk edge: standing at
   // (2,-6.1) is 0.70 from the stoop, inside its radius-2 disc.
   for(int i=0;i<250;i++) s.step(idle(),15);
-  s.world.walkers[0].x=2.f; s.world.walkers[0].z=-6.1f;
+  s.world.walkers[0].x=2.f; s.world.walkers[0].z=-9.28f;
   auto enter=idle(); enter[0].interact=true; s.step(enter,15);
   require(s.world.area==AreaId::TechnocopiaLobby,"the entrance routes from the walk edge");
   // Union Station stays examinable from its own spot. The whole present
@@ -1010,7 +1012,7 @@ int main() {
   for(int i=0;i<25;i++) { auto i0=idle(); f.step(i0,15); }
   defeat(f,BossId::ChashuEmperor);
   f.world.walkers[0].x=-6.5f; f.world.walkers[0].z=0.f; // west -> Canal
-  f.world.walkers[1].x=0.f; f.world.walkers[1].z=-6.1f; // north -> Worcester Common
+  f.world.walkers[1].x=0.f; f.world.walkers[1].z=-9.28f; // north -> Worcester Common
   auto fgo=idle(); fgo[0].interact=true; f.step(fgo,15);
   require(f.world.area==AreaId::Canal,"the lowest-index press travels the party");
   require(f.ambientText.find("Canal Ramen District")!=std::string::npos && f.ambientText.find("Worcester Common")==std::string::npos,"the banner names the travelled destination only");
@@ -1023,7 +1025,7 @@ int main() {
   m.missInterior.sequenceComplete=true; m.missInterior.interactionsThisVisit=5;
   auto open=idle(); open[0].interact=true; m.step(open,15);
   require(m.missInterior.ordering,"the Miss Ramen menu opens for the modal check");
-  m.world.walkers[0].x=0.f; m.world.walkers[0].z=-6.1f; // Southbridge north gate -> Portland
+  m.world.walkers[0].x=0.f; m.world.walkers[0].z=-9.28f; // Southbridge north gate -> Portland
   auto mgo=idle(); mgo[0].interact=true; m.step(mgo,15);
   require(m.world.area==AreaId::SouthbridgeStreet && m.missInterior.ordering,"no travel happens while the ordering menu is open");
   require(m.ambientText.find("Portland Street")==std::string::npos,"no banner fires while a modal is open");
@@ -1103,7 +1105,7 @@ int main() {
   // Each disc routes to its own boss; no point sits in both.
   HEAP_SESSION(o); exploreIn(o,AreaId::WorcesterCommon,1);
   o.bossProgress.bosses[static_cast<std::size_t>(BossId::Bellringer)].discovered=true; // C2
-  o.world.walkers[0]={-4.f,6.1f}; // inside the bell tower disc only, from the south walk edge
+  o.world.walkers[0]={-4.f,9.28f}; // inside the bell tower disc only, from the south walk edge
   require(o.bossSpotAt(0)==BossId::Bellringer,"the bell tower disc names the Bellringer");
   require(o.explorationGuideText(1).find("challenge the Bellringer.")!=std::string::npos,"the bell tower prompt names the Bellringer");
   o.world.walkers[0]={-5.f,2.f}; // the truffle house alone
@@ -1132,7 +1134,7 @@ int main() {
   // guard requirement (one idle step refreshes the guard state first).
   HEAP_SESSION(g); exploreIn(g,AreaId::WorcesterCommon,1);
   g.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].discovered=true; // C2
-  g.world.walkers[0]={0.f,6.1f}; // the south gate, inside the geometry hall disc
+  g.world.walkers[0]={0.f,9.28f}; // the south gate, inside the geometry hall disc
   g.step(idle(),1);
   require(g.bossSpotAt(0)==BossId::ChalkComb,"the south gate stands inside the geometry hall trigger");
   const auto gg=g.explorationGuideText(1);
@@ -1186,7 +1188,7 @@ int main() {
    {AreaId::KelleySquare,BossId::ChashuEmperor,-6.5f,0.f,-6.02f,-0.64f,-6.9f,0.3f,AreaId::Canal,true},
    {AreaId::WorcesterCommon,BossId::TruffleTyrant,-6.5f,0.f,-6.02f,0.64f,-6.9f,-0.3f,AreaId::NorwichStreet,true},
    {AreaId::WorcesterCommon,BossId::Glassbeak,6.5f,0.f,6.02f,0.64f,6.9f,-0.3f,AreaId::PortlandStreet,true},
-   {AreaId::WorcesterCommon,BossId::ChalkComb,0.f,6.1f,0.f,6.1f,0.f,0.f,AreaId::KelleySquare,false},
+   {AreaId::WorcesterCommon,BossId::ChalkComb,0.f,9.28f,0.f,9.28f,0.f,0.f,AreaId::KelleySquare,false},
    {AreaId::PortlandStreet,BossId::RailConductor,6.5f,0.f,6.02f,0.64f,6.9f,-0.3f,AreaId::Market,true},
   };
   const auto drain=[&](Session& s) { for(int t=0;t<25;t++) s.step(idle(),1); };
@@ -1345,11 +1347,11 @@ int main() {
     {AreaId::Market,6.5f,0.f,AreaId::Canal},
     {AreaId::Market,-6.5f,0.f,AreaId::PortlandStreet},
     {AreaId::KelleySquare,6.5f,0.f,AreaId::SouthbridgeStreet},
-    {AreaId::KelleySquare,0.f,-6.1f,AreaId::WorcesterCommon},
-    {AreaId::PortlandStreet,0.f,6.1f,AreaId::SouthbridgeStreet},
+    {AreaId::KelleySquare,0.f,-9.28f,AreaId::WorcesterCommon},
+    {AreaId::PortlandStreet,0.f,9.28f,AreaId::SouthbridgeStreet},
     {AreaId::SouthbridgeStreet,-6.5f,0.f,AreaId::KelleySquare},
     {AreaId::SouthbridgeStreet,6.5f,0.f,AreaId::QuinsigamondLake},
-    {AreaId::SouthbridgeStreet,0.f,-6.1f,AreaId::PortlandStreet},
+    {AreaId::SouthbridgeStreet,0.f,-9.28f,AreaId::PortlandStreet},
     {AreaId::NorwichStreet,6.5f,0.f,AreaId::WorcesterCommon},
    };
    for(const auto& g:open) {
@@ -1407,16 +1409,16 @@ int main() {
    leg(6.5f,0.f,BossId::Count,AreaId::Canal);            // Market east: open
    leg(6.5f,0.f,BossId::KettleWarden,AreaId::KelleySquare);
    leg(6.5f,0.f,BossId::Count,AreaId::SouthbridgeStreet); // Kelley east: open
-   leg(0.f,-6.1f,BossId::Count,AreaId::PortlandStreet);   // Southbridge north: open
+   leg(0.f,-9.28f,BossId::Count,AreaId::PortlandStreet);   // Southbridge north: open
    leg(-6.5f,0.f,BossId::CensusHen,AreaId::WorcesterCommon); // Portland west: both guards
    leg(-6.5f,0.f,BossId::TruffleTyrant,AreaId::NorwichStreet);
    leg(6.5f,0.f,BossId::Count,AreaId::WorcesterCommon);   // Norwich east: open
-   leg(0.f,6.1f,BossId::ChalkComb,AreaId::KelleySquare,false); // Common south: full coverage
-   leg(0.f,-6.1f,BossId::Count,AreaId::WorcesterCommon);  // Kelley north: open
+   leg(0.f,9.28f,BossId::ChalkComb,AreaId::KelleySquare,false); // Common south: full coverage
+   leg(0.f,-9.28f,BossId::Count,AreaId::WorcesterCommon);  // Kelley north: open
    leg(6.5f,0.f,BossId::Glassbeak,AreaId::PortlandStreet);
    leg(6.5f,0.f,BossId::RailConductor,AreaId::Market);
    leg(-6.5f,0.f,BossId::Count,AreaId::PortlandStreet);   // Market west: open (Golden exclusion)
-   leg(0.f,6.1f,BossId::Count,AreaId::SouthbridgeStreet); // Portland south: open
+   leg(0.f,9.28f,BossId::Count,AreaId::SouthbridgeStreet); // Portland south: open
    leg(6.5f,0.f,BossId::Count,AreaId::QuinsigamondLake);  // Southbridge east: open
    leg(-6.5f,0.f,BossId::Count,AreaId::SouthbridgeStreet);// Lake west: open
    leg(-6.5f,0.f,BossId::Count,AreaId::KelleySquare);     // Southbridge west: open

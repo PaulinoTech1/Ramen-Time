@@ -42,7 +42,7 @@ void gatherAtNorthGate(DistrictWorld& w) { const auto& d=kAreas[static_cast<std:
 void gatherAtSouthGate(DistrictWorld& w) { const auto& d=kAreas[static_cast<std::size_t>(w.area)]; for(int i=0;i<12;i++) w.walkers[static_cast<std::size_t>(i)]={-.6f+.4f*static_cast<float>(i%4),d.southGateZ}; }
 void requireNoStrand(const DistrictWorld& w,const char* what) {
  require(validWorld(w),what);
- for(const auto& p:w.walkers) require(std::isfinite(p.x) && std::isfinite(p.z) && std::abs(p.x)<=7.f && std::abs(p.z)<=6.1f,"every walker is in walk bounds in the new area");
+ for(const auto& p:w.walkers) require(std::isfinite(p.x) && std::isfinite(p.z) && std::abs(p.x)<=7.f && std::abs(p.z)<=9.28f,"every walker is in walk bounds in the new area");
 }
 Session ready() { Session s; s.opening=MarketOpening::afterOrder(); s.arena.setPresence(15); for(auto& p:s.arena.players) p.health=0; return s; }
 } // namespace
@@ -109,11 +109,11 @@ int main() {
   require(w.travel(0,15),"party at the north gate travels up Main Street");
   require(w.area==AreaId::WorcesterCommon,"crossed into Worcester Common");
   cam.update(w,15);
-  // North crossing: the centroid went from (0, -6.1) to (0, 4.6) local,
-  // which is -1.5 in world z (the north/south pitch is 12.2).
+  // North crossing: the centroid went from (0, -9.28) to (0, 7.78) local,
+  // which is -1.5 in world z (the north/south pitch is 18.56).
   require(near(cam.worldFocusZ()-beforeZ,-1.5f),"north crossing moves the world focus by the party's own step, not the local teleport");
   require(std::abs(cam.worldFocusZ()-beforeZ)<=2.f,"no snap on the cross-street crossing");
-  require(near(cam.frame(gameplayCameraFrame()).panZ,4.6f),"the rendered frame followed the party into the Common");
+  require(near(cam.frame(gameplayCameraFrame()).panZ,7.78f),"the rendered frame followed the party into the Common");
   requireNoStrand(w,"world valid after the north crossing, no player stranded");
   // And back south (Common -> Kelley Square).
   gatherAtSouthGate(w); cam.update(w,15);

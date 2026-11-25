@@ -604,7 +604,7 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
   }
   if(inside) {
    box(ramen::kMarketCounterBody.x,ramen::kMarketCounterBody.y,ramen::kMarketCounterBody.z,ramen::kMarketCounterBody.hx,ramen::kMarketCounterBody.hy,ramen::kMarketCounterBody.hz,.36f,.2f,.11f); box(ramen::kMarketCounterTop.x,ramen::kMarketCounterTop.y,ramen::kMarketCounterTop.z,ramen::kMarketCounterTop.hx,ramen::kMarketCounterTop.hy,ramen::kMarketCounterTop.hz,.82f,.66f,.42f);
-   box(0,1.5f,-6.5f,.24f,.6f,.2f,.92f,.87f,.75f);
+   box(0,1.5f,-9.68f,.24f,.6f,.2f,.92f,.87f,.75f);
    for(float tx:{-8.f,-4.f,4.f,8.f}) for(float tz:{-1.f,1.f}) { box(tx,.5f,tz,.75f,.08f,.5f,.62f,.4f,.22f); box(tx,.22f,tz,.12f,.22f,.12f,.3f,.22f,.15f); }
    box(0,.04f,4.4f,1.2f,.025f,.2f,.3f,.78f,.8f);
   }
@@ -617,11 +617,11 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
  drawMarketHall();
  const float progress=o.entranceProgress();
  box(ramen::kMarketCounterBody.x,ramen::kMarketCounterBody.y,ramen::kMarketCounterBody.z,ramen::kMarketCounterBody.hx,ramen::kMarketCounterBody.hy,ramen::kMarketCounterBody.hz,.36f,.2f,.11f); box(ramen::kMarketCounterTop.x,ramen::kMarketCounterTop.y,ramen::kMarketCounterTop.z,ramen::kMarketCounterTop.hx,ramen::kMarketCounterTop.hy,ramen::kMarketCounterTop.hz,.82f,.66f,.42f);
- box(0,2.25f,-6.45f,1.6f,.25f,.06f,.75f,.14f,.1f);
- box(0,.95f,-6.55f,.3f,.55f,.25f,.92f,.92f,.9f); box(0,1.72f,-6.55f,.22f,.22f,.22f,.85f,.7f,.55f); box(0,2.04f,-6.55f,.25f,.12f,.25f,1,1,1);
- box(0,1.27f,-5.75f,.38f,.1f,.32f,.65f,.15f,.1f);
+ box(0,2.25f,-9.63f,1.6f,.25f,.06f,.75f,.14f,.1f);
+ box(0,.95f,-9.73f,.3f,.55f,.25f,.92f,.92f,.9f); box(0,1.72f,-9.73f,.22f,.22f,.22f,.85f,.7f,.55f); box(0,2.04f,-9.73f,.25f,.12f,.25f,1,1,1);
+ box(0,1.27f,-8.93f,.38f,.1f,.32f,.65f,.15f,.1f);
  for(int k=0;k<o.ajitama;k++) {
-  float ex=-.24f+.16f*float(k),ey=1.42f,ez=-5.75f;
+  float ex=-.24f+.16f*float(k),ey=1.42f,ez=-8.93f;
   if(progress>.66f) { const float s=(progress-.66f)/.34f,a=float(k)*1.57f+.8f; ex+=std::cos(a)*5*s; ez+=std::sin(a)*2*s+4*s; ey=std::max(.15f,1.42f+2*s-3.3f*s*s); }
   box(ex,ey,ez,.08f,.07f,.08f,1,.78f,.25f);
  }
@@ -771,8 +771,8 @@ void drawDistrict(unsigned presence) {
         const auto off = ramen::areaNeighborOffset(world.area, neighbour);
         const float ox = off.first, oz = off.second;
         const auto nlook = ramen::districtLook(neighbour);
-        box(ox, -.22f, oz, 8, .2f, 7.6f, nlook.groundR, nlook.groundG, nlook.groundB);
-        box(ox, -.01f, 2.85f + oz, 8, .004f, 4.75f, nlook.groundR - .08f * wet, nlook.groundG - .06f * wet, nlook.groundB - .03f * wet);
+        box(ox, -.22f, oz, 8, .2f, 10.78f, nlook.groundR, nlook.groundG, nlook.groundB);
+        box(ox, -.01f, 4.44f + oz, 8, .004f, 6.34f, nlook.groundR - .08f * wet, nlook.groundG - .06f * wet, nlook.groundB - .03f * wet);
         drawAreaSceneAt(neighbour, ox, oz, wet);
         // Engine Round 1: at graphicsMode>=2 the vista rides inside
         // the district cache entry drawn above (or the fail-closed
@@ -797,8 +797,8 @@ void drawDistrict(unsigned presence) {
             box(ramen::DistrictWorld::chunkX(id) + ox, .9f, ramen::DistrictWorld::buildingZ(id) + oz, 2.1f, .9f, .7f, nlook.facadeR, nlook.facadeG, nlook.facadeB);
       }
     }
-    box(0, -.22f, 0, 8, .2f, 7.6f, look.groundR, look.groundG, look.groundB);
-    box(0, -.01f, 2.85f, 8, .004f, 4.75f, look.groundR - .08f * wet, look.groundG - .06f * wet, look.groundB - .03f * wet);
+    box(0, -.22f, 0, 8, .2f, 10.78f, look.groundR, look.groundG, look.groundB);
+    box(0, -.01f, 4.44f, 8, .004f, 6.34f, look.groundR - .08f * wet, look.groundG - .06f * wet, look.groundB - .03f * wet);
     if (world.area == ramen::AreaId::QuinsigamondLake) {
       // w13 lake-first: intentionally empty. This branch
       // exists so the generic non-Market dressing below does NOT run on
@@ -807,7 +807,7 @@ void drawDistrict(unsigned presence) {
       // drawAreaScene() dispatch below.
     } else if (world.area == ramen::AreaId::Market) {
       // Original courtyard scale and customer/cat location, simplified walk-mode furniture.
-      box(0, .3f, -8.1f, 8, .3f, .12f, .19f, .25f, .29f);
+      box(0, .3f, -11.28f, 8, .3f, .12f, .19f, .25f, .29f);
       box(ramen::kMarketCounterBody.x, ramen::kMarketCounterBody.y, ramen::kMarketCounterBody.z, ramen::kMarketCounterBody.hx, ramen::kMarketCounterBody.hy, ramen::kMarketCounterBody.hz, .36f, .2f, .11f);
       box(ramen::kMarketCounterTop.x, ramen::kMarketCounterTop.y, ramen::kMarketCounterTop.z, ramen::kMarketCounterTop.hx, ramen::kMarketCounterTop.hy, ramen::kMarketCounterTop.hz, .82f, .66f, .42f);
       drawCustomer();
@@ -1244,7 +1244,7 @@ void drawArenaDressing(ramen::BossId id) {
    box(7.5f,1.f,-5.f,.2f,2.f,.2f,.25f,.2f,.15f); box(7.5f,2.2f,-5.f,.6f,.7f,.6f,.95f,.65f,.25f);
    box(-7.5f,1.f,3.5f,.2f,2.f,.2f,.25f,.2f,.15f); box(-7.5f,2.2f,3.5f,.6f,.7f,.6f,.95f,.65f,.25f);
    box(7.5f,1.f,3.5f,.2f,2.f,.2f,.25f,.2f,.15f); box(7.5f,2.2f,3.5f,.6f,.7f,.6f,.95f,.65f,.25f);
-   box(0,1.5f,-6.5f,10.f,3.f,.4f,.35f,.28f,.2f);
+   box(0,1.5f,-9.68f,10.f,3.f,.4f,.35f,.28f,.2f);
    break;
   case ramen::BossId::GoldenChicken: // Worcester Public Market arena: market floor, aisle runner, stalls, sign.
    box(0,.01f,0,14,.02f,9.5f,.5f,.42f,.3f);
@@ -1277,7 +1277,7 @@ void drawArenaDressing(ramen::BossId id) {
    box(0,.01f,0,14,.02f,9.5f,.45f,.12f,.16f);
    box(0,.015f,-4.2f,14,.01f,.2f,.8f,.65f,.25f); box(0,.015f,4.7f,14,.01f,.2f,.8f,.65f,.25f);
    box(-6.5f,1.5f,-5.5f,.8f,3.f,.8f,.85f,.8f,.7f); box(6.5f,1.5f,-5.5f,.8f,3.f,.8f,.85f,.8f,.7f);
-   box(0,1.5f,-6.5f,10.f,3.f,.4f,.5f,.35f,.3f);
+   box(0,1.5f,-9.68f,10.f,3.f,.4f,.5f,.35f,.3f);
    box(0,3.4f,-3.f,1.2f,.3f,1.2f,.85f,.7f,.3f); box(0,4.2f,-3.f,.12f,1.4f,.12f,.6f,.55f,.4f);
    break;
   case ramen::BossId::SusanoChicken: // Hidden arena: dark stone, bone-line motif, broken pillars, armory rack.

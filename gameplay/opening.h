@@ -78,7 +78,7 @@ struct MarketOpening {
  bool nearCounter(unsigned i) const { return i<12 && stage==OpeningStage::InsideMarket && std::abs(walkers[i].x)<2.5f && walkers[i].z< -1.5f; }
  static bool blockedWalking(bool inside,float x,float z) {
    if(!inside) return z< -3.2f && std::abs(x)>1.2f;
-   if(std::abs(x)<2.95f && z< -5.1f) return true;
+   if(std::abs(x)<2.95f && z< -8.28f) return true;
    for(float tx:{-8.f,-4.f,4.f,8.f}) for(float tz:{-1.f,1.f}) if(std::abs(x-tx)<1.05f && std::abs(z-tz)<.8f) return true;
    return false;
  }

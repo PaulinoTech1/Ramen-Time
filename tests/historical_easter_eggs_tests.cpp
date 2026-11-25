@@ -29,7 +29,7 @@ int main() {
   require(reg!=nullptr,"every egg links to a registry fact");
   require(reg->verification==HistoricalVerification::SourceVerified,"every egg fact is source-verified");
   require(std::string(reg->fact).find("currently operating")==std::string::npos,"no egg fact asserts a current operating status");
-  require(std::abs(e.x)<=7.f && std::abs(e.z)<=6.1f,"every egg stands inside the walk bounds");
+  require(std::abs(e.x)<=7.f && std::abs(e.z)<=9.28f,"every egg stands inside the walk bounds");
  }
  require(easterEggDefById("smiley")!=nullptr && easterEggDefById("unknown")==nullptr && easterEggDefById(nullptr)==nullptr,"egg lookup resolves known ids and rejects the rest");
  // Key facts: registry and plaque text agree on the numbers and names.

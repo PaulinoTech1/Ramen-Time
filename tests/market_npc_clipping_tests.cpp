@@ -71,7 +71,7 @@ int main() {
  // poke south of that face or wider than it, or the picture and the
  // collision disagree about where the counter is.
  for(const auto& b:{kMarketCounterBody,kMarketCounterTop}) {
-  require(b.z+b.hz<-5.2f,"counter box front stays north of the AABB face z -5.2");
+  require(b.z+b.hz<-8.38f,"counter box front stays north of the AABB face z -8.38");
   require(b.hx<=2.95f,"counter box stays inside the AABB half width 2.95");
  }
  // --- Every authored Market figure clears the counter ---
@@ -103,7 +103,7 @@ int main() {
  // occluded by the counter body: the fix clears figures on the walk
  // lines, it does not make the counter transparent.
  {
-  const float x=0.f,z=-6.6f,y=0.8f;
+  const float x=0.f,z=-9.78f,y=0.8f;
   require(screenOverlaps(x,z,y,kMarketCounterBody,cam),"a point behind the counter overlaps it on screen");
   require(depthKey(kMarketCounterBody.z+kMarketCounterBody.hz,kMarketCounterBody.y+kMarketCounterBody.hy,cam)>depthKey(z+kFigureHalfDepth,y,cam),"the counter still occludes a point behind it");
  }

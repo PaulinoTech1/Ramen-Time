@@ -100,10 +100,10 @@ int main() {
  // stay narrow enough not to block a walking lane.
  {
   const auto* elm=vistaById(VistaId::ElmPark);
-  require(elm->distant && near(elm->backdropX,-2.f) && near(elm->backdropZ,7.9f),"Elm Park backdrop sits beyond the Common facade line");
+  require(elm->distant && near(elm->backdropX,-2.f) && near(elm->backdropZ,11.08f),"Elm Park backdrop sits beyond the Common facade line");
   require(near(elm->examineX,-2.f) && near(elm->examineZ,2.f),"Elm Park examine stays at (-2,2)");
   const auto* gh=vistaById(VistaId::GreenHillPark);
-  require(gh->distant && near(gh->backdropX,2.f) && near(gh->backdropZ,-7.9f),"Green Hill Park backdrop sits beyond the Market facade line");
+  require(gh->distant && near(gh->backdropX,2.f) && near(gh->backdropZ,-11.08f),"Green Hill Park backdrop sits beyond the Market facade line");
   require(near(gh->examineX,2.f) && near(gh->examineZ,0.f),"Green Hill Park guide stand stays at (2,0)");
   const auto* banc=vistaById(VistaId::BancroftTower);
   require(!banc->distant && near(banc->backdropX,-4.f) && near(banc->backdropZ,0.f),"Bancroft Tower relief sits at (-4,0)");
@@ -114,7 +114,7 @@ int main() {
   for(int i=0;i<kVistaCount;i++) {
    const auto* v=vistaById(static_cast<VistaId>(i));
    if(v->distant) {
-    require(std::fabs(v->backdropX)>7.f || std::fabs(v->backdropZ)>6.1f,"a distant vista backdrop is outside the walk bounds");
+    require(std::fabs(v->backdropX)>7.f || std::fabs(v->backdropZ)>9.28f,"a distant vista backdrop is outside the walk bounds");
    } else {
     const auto b=modelBounds(vistaPlacedModel(static_cast<VistaId>(i)));
     require(b.maxX-b.minX<=1.2f,"a relief vista is at most 1.2 units wide");

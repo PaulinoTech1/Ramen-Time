@@ -187,7 +187,7 @@ int main() {
  {
   Session s; exploreIn(s,AreaId::WorcesterCommon,1);
   s.step(idle(),1); // clear the post-enter hold
-  s.world.walkers[0].x=-4; s.world.walkers[0].z=4.8f;
+  s.world.walkers[0].x=-4; s.world.walkers[0].z=7.98f;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
   require(s.regionalActive() && s.regional->id()==BossId::Bellringer,"Square at the bell tower starts the Bellringer fight");
@@ -201,10 +201,10 @@ int main() {
   require(text.find("Bellringer returns every echo")!=std::string::npos,"Worcester Common names the bell tower challenge");
   require(validCinematicRegistry(),"the cinematic registry validates with the bellringer_intro");
   require(cinematicDefById("bellringer_intro")!=nullptr,"the bellringer_intro cinematic exists");
-  // The geometry hall (0,3.5) still works: it sits 4.27 from the bell tower trigger.
+  // The geometry hall (0,8.48) still works: it sits 4.27 from the bell tower trigger.
   Session s2; exploreIn(s2,AreaId::WorcesterCommon,1);
   s2.step(idle(),1);
-  s2.world.walkers[0].x=0; s2.world.walkers[0].z=3.5f;
+  s2.world.walkers[0].x=0; s2.world.walkers[0].z=6.68f;
   auto press2=idle(); press2[0].interact=true;
   s2.step(press2,1);
   require(s2.regionalActive() && s2.regional->id()==BossId::ChalkComb,"Square at the geometry hall starts the Chalk Comb fight, not the Bellringer");
@@ -230,7 +230,7 @@ int main() {
   Session s2; exploreIn(s2,AreaId::WorcesterCommon,1);
   s2.bossProgress=s.bossProgress;
   s2.step(idle(),1);
-  s2.world.walkers[0].x=-4; s2.world.walkers[0].z=4.8f;
+  s2.world.walkers[0].x=-4; s2.world.walkers[0].z=7.98f;
   auto press=idle(); press[0].interact=true;
   s2.step(press,1);
   require(!s2.regionalActive(),"a beaten Bellringer cannot be challenged again");

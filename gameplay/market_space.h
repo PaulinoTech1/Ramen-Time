@@ -11,16 +11,16 @@ inline constexpr float kMarketMarkHalfWidth=10.2f;
 // (native.cpp drawDistrict, district_look.h valance mark) and the
 // NPC-clipping regression suite read the same boxes. Centre plus half
 // extents, matching the box() convention. The counter body and top sit
-// inside the world.h counter AABB (blocks |x| < 2.95 at z < -5.2); the
+// inside the world.h counter AABB (blocks |x| < 2.95 at z < -8.38); the
 // valance hangs above them. No Market figure draw position may sit
 // inside the body/top footprints or lose the oblique depth order to
 // these boxes: the 2026-11-24 screenshot artifact was the cook's torso
 // clipped by the counter top slab when the pre-walking-space counter
 // footprint covered the cook's spot.
 struct MarketCounterBox { float x{},y{},z{},hx{},hy{},hz{}; };
-inline constexpr MarketCounterBox kMarketCounterBody{0.f,.55f,-5.9f,2.6f,.55f,.4f};
-inline constexpr MarketCounterBox kMarketCounterTop{0.f,1.13f,-5.9f,2.75f,.05f,.48f};
-inline constexpr MarketCounterBox kMarketCounterValance{0.f,2.2f,-5.5f,5.f,.15f,.3f};
+inline constexpr MarketCounterBox kMarketCounterBody{0.f,.55f,-9.08f,2.6f,.55f,.4f};
+inline constexpr MarketCounterBox kMarketCounterTop{0.f,1.13f,-9.08f,2.75f,.05f,.48f};
+inline constexpr MarketCounterBox kMarketCounterValance{0.f,2.2f,-8.68f,5.f,.15f,.3f};
 // Market figure draw positions that live outside the roster and walk-up
 // tables: the cook and the regular (session.h separation figures,
 // native.cpp drawDistrict) and the story customer (native.cpp

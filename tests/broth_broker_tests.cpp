@@ -197,7 +197,7 @@ int main() {
   // The counter still works: it sits 9.60 from the trading floor trigger.
   Session s2; exploreIn(s2,AreaId::Market,1);
   s2.step(idle(),1);
-  s2.world.walkers[0].x=0; s2.world.walkers[0].z=-5.2f;
+  s2.world.walkers[0].x=0; s2.world.walkers[0].z=-8.38f;
   auto press2=idle(); press2[0].interact=true;
   s2.step(press2,1);
   require(!s2.regionalActive(),"Square at the counter does not start the Broker fight");

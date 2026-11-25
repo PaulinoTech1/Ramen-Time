@@ -33,15 +33,15 @@ inline DistrictLook districtLook(AreaId area) {
    // with granite edges at z=-2; the old marks overlapped it, the slab
    // interpenetrating it at (0,-2) and the strip crossing over it at
    // (2.4,-2). Only the tan south-edge strip remains here.
-   add({0.f,0.02f,7.5f, 1.1f,0.02f,0.2f, 0.62f,0.48f,0.27f});
+   add({0.f,0.02f,10.68f, 1.1f,0.02f,0.2f, 0.62f,0.48f,0.27f});
    // Batch C SC4: the Canal had one mark. Granite curbs along both
    // long edges and a tan towpath strip north of the buried inlay:
    // the district reads as a canal-side walk. All three clear the
-   // inlay region in z (the curbs at |z| 5.65..6.25, the towpath at
+   // inlay region in z (the curbs at |z| 8.83..9.43, the towpath at
    // z -3.1..-2.5 against the inlay's -2.125..-1.875), so the D7
    // no-overlap pin below still holds.
-   add({0.f,0.04f,-5.95f, 6.5f,0.03f,0.3f, 0.5f,0.5f,0.52f});
-   add({0.f,0.04f,5.95f, 6.5f,0.03f,0.3f, 0.5f,0.5f,0.52f});
+   add({0.f,0.04f,-9.13f, 6.5f,0.03f,0.3f, 0.5f,0.5f,0.52f});
+   add({0.f,0.04f,9.13f, 6.5f,0.03f,0.3f, 0.5f,0.5f,0.52f});
    add({0.f,0.03f,-2.8f, 6.0f,0.02f,0.3f, 0.62f,0.48f,0.27f});
    break;
   case AreaId::WorcesterCommon:

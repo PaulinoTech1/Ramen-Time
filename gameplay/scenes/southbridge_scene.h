@@ -46,9 +46,9 @@
 //   Miss Ramen (-5,-2, interior entry), Totality wall (0,-2),
 //   Hurricane Betty's (5,-2, interior entry), Chimney Rooster
 //   chimneyworks (0,3), west gate (-6.5,0), east gate (6.5,0), north gate
-//   to Portland Street (0,-6.1, Green Street and Franklin Street).
-// Facades sit outside the walk bounds at z about -7.1 (north row) and
-// +7.1 (south dressing), staggered a little per storefront. No prop
+//   to Portland Street (0,-9.28, Green Street and Franklin Street).
+// Facades sit outside the walk bounds at z about -10.28 (north row) and
+// +10.28 (south dressing), staggered a little per storefront. No prop
 // sits inside a radius-2 trigger or within 0.3 of a gate plate. No cars.
 // Graphics only: no save-format changes, no gameplay changes.
 #pragma once
@@ -62,15 +62,15 @@ inline constexpr std::size_t kSouthbridgeLunchCarBudget=800;
 // Placement, in world space. Facades face +z (toward the street); the
 // south dressing faces -z. Setbacks are staggered per storefront.
 inline constexpr float kSouthbridgeMissX=-5.f;
-inline constexpr float kSouthbridgeMissZ=-7.25f;
+inline constexpr float kSouthbridgeMissZ=-10.43f;
 inline constexpr float kSouthbridgeTotalityX=0.f;
-inline constexpr float kSouthbridgeTotalityZ=-7.15f;
+inline constexpr float kSouthbridgeTotalityZ=-10.33f;
 inline constexpr float kSouthbridgeBettysX=5.f;
-inline constexpr float kSouthbridgeBettysZ=-7.1f;
+inline constexpr float kSouthbridgeBettysZ=-10.28f;
 inline constexpr float kSouthbridgeChimneyX=2.5f;
-inline constexpr float kSouthbridgeChimneyZ=7.1f;
+inline constexpr float kSouthbridgeChimneyZ=10.28f;
 inline constexpr float kSouthbridgeSouthWallX=-3.5f;
-inline constexpr float kSouthbridgeSouthWallZ=7.1f;
+inline constexpr float kSouthbridgeSouthWallZ=10.28f;
 // Mural rights status, tracked as an asset field. The placeholder is
 // original geometric art, never the protected original.
 enum class MuralRightsStatus { OriginalPlaceholder, LicensedReproduction, RightsNotCleared };

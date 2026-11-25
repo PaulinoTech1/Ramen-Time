@@ -25,7 +25,7 @@ void walkToCrossGate(ramen::DistrictWorld& w,unsigned player=0,int side=2) {
  for(int t=0;t<500;t++) {
   if(w.area!=start) return; // travel during the walk is unexpected after Confirm-to-cross
   const auto& p=w.walkers[player];
-  const float tz=side>0?-6.1f:6.1f;
+  const float tz=side>0?-9.28f:9.28f;
   const float dx=0.f-p.x,dz=tz-p.z;
   if(std::abs(dx)<.01f && std::abs(dz)<.01f) return;
   auto in=idle();
@@ -59,14 +59,14 @@ int main() {
  // --- gateSide: -2 south, +2 north, 0 where there is no cross gate ---
  {
   DistrictWorld w; w.enter(15); w.area=AreaId::SouthbridgeStreet;
-  w.walkers[0]={0.f,-6.1f}; require(w.gateSide(0)==2 && w.nearGate(0),"the Southbridge north gate reads +2");
-  w.walkers[0]={0.f,6.1f}; require(w.gateSide(0)==0 && !w.nearGate(0),"Southbridge Street has no south gate");
+  w.walkers[0]={0.f,-9.28f}; require(w.gateSide(0)==2 && w.nearGate(0),"the Southbridge north gate reads +2");
+  w.walkers[0]={0.f,9.28f}; require(w.gateSide(0)==0 && !w.nearGate(0),"Southbridge Street has no south gate");
   w.walkers[0]={0.f,0.f}; require(w.gateSide(0)==0,"mid-street is no gate");
-  w.area=AreaId::PortlandStreet; w.walkers[0]={0.f,6.1f}; require(w.gateSide(0)==-2 && w.nearGate(0),"the Portland south gate reads -2");
-  w.area=AreaId::KelleySquare; w.walkers[0]={0.f,-6.1f}; require(w.gateSide(0)==2,"the Kelley north gate reads +2");
-  w.area=AreaId::WorcesterCommon; w.walkers[0]={0.f,6.1f}; require(w.gateSide(0)==-2,"the Common south gate reads -2");
-  w.area=AreaId::Market; w.walkers[0]={0.f,-6.1f}; require(w.gateSide(0)==0,"the Market has no cross-street gate");
-  w.area=AreaId::TechnocopiaLobby; w.walkers[0]={0.f,-6.1f}; require(w.gateSide(0)==0,"the interiors have no gates at all");
+  w.area=AreaId::PortlandStreet; w.walkers[0]={0.f,9.28f}; require(w.gateSide(0)==-2 && w.nearGate(0),"the Portland south gate reads -2");
+  w.area=AreaId::KelleySquare; w.walkers[0]={0.f,-9.28f}; require(w.gateSide(0)==2,"the Kelley north gate reads +2");
+  w.area=AreaId::WorcesterCommon; w.walkers[0]={0.f,9.28f}; require(w.gateSide(0)==-2,"the Common south gate reads -2");
+  w.area=AreaId::Market; w.walkers[0]={0.f,-9.28f}; require(w.gateSide(0)==0,"the Market has no cross-street gate");
+  w.area=AreaId::TechnocopiaLobby; w.walkers[0]={0.f,-9.28f}; require(w.gateSide(0)==0,"the interiors have no gates at all");
  }
  // --- Walking the cross-streets: both links, both directions ---
  {
@@ -83,16 +83,16 @@ int main() {
   // Southbridge Street north to Portland Street via Green and Franklin.
   walkToCrossGate(w,0,2); cross(w);
   require(w.area==AreaId::PortlandStreet && (w.visited&16u)!=0 && w.visits[4]==1,"Southbridge Street north to Portland Street with persistent visit");
-  require(near(w.walkers[0].z,4.6f,0.01f) && std::abs(w.walkers[0].x)<=0.61f,"arrival is just inside the Portland south gate");
+  require(near(w.walkers[0].z,7.78f,0.01f) && std::abs(w.walkers[0].x)<=0.61f,"arrival is just inside the Portland south gate");
   // Back south to Southbridge Street.
   walkToCrossGate(w,0,-2); cross(w);
   require(w.area==AreaId::SouthbridgeStreet && w.visits[7]==2,"Portland Street south returns to Southbridge Street");
-  require(near(w.walkers[0].z,-4.6f,0.01f),"arrival is just inside the Southbridge north gate");
+  require(near(w.walkers[0].z,-7.78f,0.01f),"arrival is just inside the Southbridge north gate");
   // A held interact at a cross gate never causes travel on its own: the
   // travel cooldown blocks crossing while it runs, and a fresh Confirm
   // edge is required after it expires. Step clear of the gate before the
   // cooldown expires, so the block below still starts in Southbridge Street.
-  w.walkers[0]={0.f,-6.1f}; auto in=idle(); in[0].interact=true; for(int t=0;t<26;t++) w.step(in,15);
+  w.walkers[0]={0.f,-9.28f}; auto in=idle(); in[0].interact=true; for(int t=0;t<26;t++) w.step(in,15);
   require(w.area==AreaId::SouthbridgeStreet,"held interact inside the travel cooldown never travels at a cross gate");
   w.walkers[0]={0.f,0.f}; for(int t=0;t<5;t++) w.step(in,15);
   require(w.area==AreaId::SouthbridgeStreet,"stepping clear of the gate keeps the party in Southbridge Street");
@@ -149,7 +149,7 @@ int main() {
   Session s=ready();
   require(s.beginExploration(15),"postfight walking opens");
   s.world.area=AreaId::SouthbridgeStreet; s.world.visited|=1u<<7; s.world.visits[7]=1;
-  s.world.walkers[0]={0.f,-6.1f}; s.world.gateCooldown=0;
+  for(int i=0;i<4;i++) s.world.walkers[static_cast<std::size_t>(i)]={0.f,-9.28f}; s.world.gateCooldown=0;
   s.step(idle(),15); auto in=idle(); in[0].interact=true; s.step(in,15);
   require(s.world.area==AreaId::PortlandStreet,"a press at the Southbridge north gate travels to Portland Street");
   require(s.totalityWall.interactionsThisVisit==0,"the gate press did not examine the Totality wall");
@@ -158,7 +158,7 @@ int main() {
   s.step(idle(),15); in=idle(); in[0].interact=true; s.step(in,15);
   require(s.world.area==AreaId::PortlandStreet,"standing at the wall in Portland Street does nothing to the area");
   // Walk back south, then examine the wall from the wall itself.
-  s.world.walkers[0]={0.f,6.1f}; s.world.gateCooldown=0;
+  for(int i=0;i<4;i++) s.world.walkers[static_cast<std::size_t>(i)]={0.f,9.28f}; s.world.gateCooldown=0;
   s.step(idle(),15); in=idle(); in[0].interact=true; s.step(in,15);
   require(s.world.area==AreaId::SouthbridgeStreet,"Portland Street south returns to Southbridge Street");
   s.step(idle(),15);

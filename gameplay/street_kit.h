@@ -82,9 +82,9 @@ inline constexpr std::size_t kStreetKitDemoBudget=1100;
 inline constexpr float kStreetTriggerRadius=2.0f;
 inline constexpr float kStreetGateClearance=0.3f;
 inline constexpr float kStreetWalkHalfX=7.0f;
-inline constexpr float kStreetWalkHalfZ=6.1f;
+inline constexpr float kStreetWalkHalfZ=9.28f;
 inline constexpr float kStreetPrimaryLaneHalfWidth=1.2f; // 2.4 unit lane, centred on z=0
-inline constexpr float kStreetFacadeMinOut=6.1f; // facades sit outside walk bounds
+inline constexpr float kStreetFacadeMinOut=9.28f; // facades sit outside walk bounds
 
 // --- Lanterns ---
 // Freestanding post lantern: concrete base, steel post, side arm, warm
@@ -350,12 +350,12 @@ inline bool streetKeepsPrimaryLaneClear(float z,float halfDepth) {
  return (z+halfDepth<=-kStreetPrimaryLaneHalfWidth)||(z-halfDepth>=kStreetPrimaryLaneHalfWidth);
 }
 // A street prop sits inside the walk bounds when its whole footprint
-// radius fits in x +/-7, z +/-6.1.
+// radius fits in x +/-7, z +/-9.28.
 inline bool streetWithinWalkBounds(float x,float z,float propRadius) {
  return x-propRadius>=-kStreetWalkHalfX && x+propRadius<=kStreetWalkHalfX &&
         z-propRadius>=-kStreetWalkHalfZ && z+propRadius<=kStreetWalkHalfZ;
 }
-// A facade sits outside the walk bounds when its z face clears z +/-6.1.
+// A facade sits outside the walk bounds when its z face clears z +/-9.28.
 inline bool streetFacadeOutsideWalkBounds(float z,float halfDepth) {
  return std::fabs(z)-halfDepth>=kStreetFacadeMinOut;
 }
