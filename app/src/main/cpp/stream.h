@@ -44,6 +44,27 @@ struct VertexStream {
       drain();
     commands[commandCount++] = {run, owner, offset, count, kind, r, g, b, a, d};
   }
+  // Renderer R2 (coalesce): when the last queued command has the same run,
+  // owner and kind, carries no payload, and its vertices end exactly at
+  // `offset`, grow it by `count` vertices instead of queueing another draw.
+  // Only for non-instanced commands of `stride`-byte vertices: the merged
+  // draw rasterizes the same primitives, in the same order, with the same
+  // state. A drain in between leaves no last command, so nothing merges
+  // across one.
+  bool extendLast(void (*run)(void *, const Command &), const void *owner, int kind, GLintptr offset,
+                  GLsizei count, GLsizeiptr stride) {
+    if (!commandCount)
+      return false;
+    auto &last = commands[commandCount - 1];
+    if (last.run != run || last.owner != owner || last.kind != kind)
+      return false;
+    if (last.r != 0 || last.g != 0 || last.b != 0 || last.a != 0 || last.d != 0)
+      return false;
+    if (last.offset + GLintptr(last.count) * stride != offset)
+      return false;
+    last.count += count;
+    return true;
+  }
   void initialize() {
     buffers = {};
     fences = {};

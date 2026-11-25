@@ -173,6 +173,7 @@ void main() {
     auto &g = *static_cast<GpuBoxes *>(owner);
     if (!g.depthProg)
       return;
+    glStats.group = ShadowDepth; // R0: depth draws count in their own group
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
     glUseProgram(g.depthProg);

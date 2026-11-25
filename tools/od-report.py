@@ -38,11 +38,11 @@ def summarize(folder):
     keys = ['draws_mean', 'uploads_mean', 'upload_bytes_mean', 'program_calls_mean', 'vao_calls_mean',
             'buffer_calls_mean', 'texture_calls_mean', 'fbo_calls_mean', 'build_mean_ms', 'pack_mean_ms', 'box_mean_ms']
     counts = {k: statistics.mean(r[k] for r in rows) for k in keys}
-    for key in ('allocations_mean','allocated_bytes_mean'):
+    for key in ('allocations_mean','allocated_bytes_mean','uniform_calls_mean','state_skips_mean'):
         readings=[r[key] for r in rows if key in r]
         counts[key]=statistics.mean(readings) if readings else None
     groups=[r['draws_by_group'] for r in rows if 'draws_by_group' in r]
-    counts['draws_by_group_mean']=[statistics.mean(r[i] for r in groups) for i in range(8)] if groups else None
+    counts['draws_by_group_mean']=[(statistics.mean(vals) if (vals:=[r[i] for r in groups if i<len(r)]) else None) for i in range(9)] if groups else None  # index 8: shadow-depth draws (renderer R0); older captures have 8 entries
     gpu_n = sum(r['gpu_samples'] for r in rows)
     gpu = sum(r['gpu_span_mean_ms']*r['gpu_samples'] for r in rows)/gpu_n if gpu_n else None
     memory = []
