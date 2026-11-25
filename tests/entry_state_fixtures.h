@@ -1,0 +1,82 @@
+// Entry-state fixture library (async validation spec, build step 1).
+//
+// Every test that needs a non-trivial starting point names one of these
+// states instead of replaying earlier content. A fixture is plain seeded
+// data: it is built in RAM from the same field sets the existing host
+// suites already use, it writes no save file, and it changes no save
+// format. A fixture whose state stops round-tripping through the codec is
+// a filed defect, and only the tests that name that fixture are affected.
+//
+// Adding a state: append one entry to kEntryStates with a NEW id and
+// version 1. Changing a state's contents means bumping its version, so a
+// registry entry can name the exact fixture it was observed under.
+#pragma once
+#include "gameplay/session.h"
+#include <cstddef>
+
+namespace ramen {
+
+struct EntryState {
+  const char* id;
+  int version;
+  Session (*build)();
+};
+
+// Market opening complete, Worcester Public Market, counter open for a meal.
+inline Session entryCounterOpen() {
+  Session s;
+  s.fortune.page = 3;
+  s.opening = MarketOpening::afterOrder();
+  s.progress.result = RunResult::Victory;
+  s.arena.targetHealth = 0;
+  s.meal.open();
+  return s;
+}
+
+// Boss fight at phase 1 (Cluck), 15 players present, Opening arena.
+inline Session entryArenaBossPhase1() {
+  Session s;
+  s.fortune.page = 3;
+  s.opening = MarketOpening::afterOrder();
+  s.arena = makeOpeningFight();
+  s.arena.setPresence(15);
+  s.arena.boss.state = BossState::Execute;
+  s.arena.boss.phase = 1;
+  s.arena.boss.attack = BossAttack::Cluck;
+  return s;
+}
+
+// Exploring, inside the Market, 15 players present (post-Opening).
+inline Session entryMarketExplore() {
+  Session s;
+  s.fortune.page = 3;
+  s.opening = MarketOpening::afterOrder();
+  s.opening.stage = OpeningStage::Fight;
+  s.progress.beginRun(RunKind::Opening);
+  s.arena = makeOpeningFight();
+  s.applyBuilds();
+  s.arena.setPresence(15);
+  s.meal.beginFight();
+  s.progress.result = RunResult::Victory;
+  s.world.enter(15);
+  s.world.area = AreaId::Market;
+  return s;
+}
+
+// Exploring, in the Canal, 15 players present (post-Opening).
+inline Session entryCanalExplore() {
+  Session s = entryMarketExplore();
+  s.world.area = AreaId::Canal;
+  return s;
+}
+
+inline constexpr EntryState kEntryStates[] = {
+    {"counter-open", 1, entryCounterOpen},
+    {"arena-boss-phase1", 1, entryArenaBossPhase1},
+    {"market-explore", 1, entryMarketExplore},
+    {"canal-explore", 1, entryCanalExplore},
+};
+
+inline constexpr std::size_t kEntryStateCount = sizeof(kEntryStates) / sizeof(kEntryStates[0]);
+
+}  // namespace ramen
