@@ -162,16 +162,16 @@ int main() {
     s.world.walkers[0].x = 0.f;
     s.world.walkers[0].z = -1.f; // 1.0 unit from Mara (within prewarmRadius 4.5)
 
-    std::array<float, ramen::kNpcBrainInputFloats> enc{};
+    std::array<float, ramen::kNpcBrainInputFloats> sessionEnc{};
     // With TPU unavailable (default), poll returns -1 and consume returns nullptr (zero replay impact)
-    assert(s.pollNpcTpuPrewarm(1u, 1000, enc) == -1);
+    assert(s.pollNpcTpuPrewarm(1u, 1000, sessionEnc) == -1);
     assert(s.npcTpu.consumeDialogueLine(0, false, 1000) == nullptr);
 
     // Enable TPU -> poll admits pre-warm for Mara (slot 0)
     s.npcTpu.setAvailable(true);
-    const int slot = s.pollNpcTpuPrewarm(1u, 2000, enc);
+    const int slot = s.pollNpcTpuPrewarm(1u, 2000, sessionEnc);
     assert(slot == 0);
-    assert(enc[0] == 1.0f); // Speaker 0 one-hot
+    assert(sessionEnc[0] == 1.0f); // Speaker 0 one-hot
 
     // Build logits favoring a valid Mara entry from kNpcBrainDialogueEntries
     int maraIdxA = -1, maraIdxB = -1;
