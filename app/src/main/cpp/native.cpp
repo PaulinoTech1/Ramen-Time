@@ -2231,7 +2231,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 // Mode values 0/1/2 map to Off/GpuOnly/GpuPlusModel; anything else is ignored.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setUpscaleMode(JNIEnv*,jobject,jint mode) { std::lock_guard<std::mutex> lock(arenaMutex); if(mode==0) upscaler.setMode(ramen::upscale::Mode::Off); else if(mode==1) upscaler.setMode(ramen::upscale::Mode::GpuOnly); else if(mode==2) upscaler.setMode(ramen::upscale::Mode::GpuPlusModel); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_upscaleText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=upscaler.text(); } return env->NewStringUTF(text.c_str()); }
-extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setThermalState(JNIEnv*,jobject,jint status,jfloat headroom) { std::lock_guard<std::mutex> lock(arenaMutex); upscaler.setThermal(ramen::upscale::ThermalSample{status,headroom}); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setThermalState(JNIEnv*,jobject,jint status,jfloat headroom) { std::lock_guard<std::mutex> lock(arenaMutex); upscaler.setThermal(ramen::upscale::ThermalSample{status,headroom}); session.npcTpu.setThermalStatus(static_cast<int>(status)); }
 // Kuru Kuru logo texture upload (additive JNI; the 156/139 frame contract
 // is untouched). GL-thread-only, like initialize()/resize(): NO arenaMutex,
 // because that mutex guards session state, not GL state, and the upload
@@ -3225,3 +3225,51 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_videoRequest(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return static_cast<jint>(session.videoPending); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_videoEnded(JNIEnv*,jobject,jint videoId,jint reason) { std::lock_guard<std::mutex> lock(arenaMutex); session.reportVideoEnded(static_cast<int>(videoId),static_cast<int>(reason)); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setVideoArmed(JNIEnv*,jobject,jboolean armed) { std::lock_guard<std::mutex> lock(arenaMutex); session.videoArmed=armed; }
+
+// Option 1B Tensor G5 NPC Social Brain (additive JNIs; the 156/139 frame contract
+// and all save schemas stay untouched). pollNpcTpuRequest runs on the GL thread at
+// HUD cadence (every 10 exploring non-combat frames); submitNpcTpuOutput arrives from
+// the dedicated background TPU worker thread under arenaMutex.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setNpcTpuAvailable(JNIEnv*,jobject,jboolean available) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ session.npcTpu.setAvailable(available!=0);
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_pollNpcTpuRequest(JNIEnv* env,jobject,jint presence,jlong nowMs,jfloatArray inputOut) {
+ if(!inputOut || env->GetArrayLength(inputOut)<ramen::kNpcBrainInputFloats) return -1;
+ std::array<float,ramen::kNpcBrainInputFloats> encoded{};
+ int slot=-1;
+ {
+  std::lock_guard<std::mutex> lock(arenaMutex);
+  slot=session.pollNpcTpuPrewarm(static_cast<unsigned>(presence),static_cast<std::uint64_t>(nowMs<0?0:nowMs),encoded);
+ }
+ if(slot>=0) {
+  env->SetFloatArrayRegion(inputOut,0,ramen::kNpcBrainInputFloats,encoded.data());
+  if(env->ExceptionCheck()) return -1;
+ }
+ return static_cast<jint>(slot);
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_submitNpcTpuOutput(JNIEnv* env,jobject,jint speakerSlot,jlong nowMs,jfloatArray logitsIn,jfloat latencyMs) {
+ if(!logitsIn || env->GetArrayLength(logitsIn)<ramen::kNpcBrainOutputFloats) return JNI_FALSE;
+ std::array<float,ramen::kNpcBrainOutputFloats> raw{};
+ env->GetFloatArrayRegion(logitsIn,0,ramen::kNpcBrainOutputFloats,raw.data());
+ if(env->ExceptionCheck()) return JNI_FALSE;
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ return session.submitNpcTpuOutput(static_cast<int>(speakerSlot),static_cast<std::uint64_t>(nowMs<0?0:nowMs),raw,static_cast<float>(latencyMs))?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_npcTpuVoiceProsody(JNIEnv* env,jobject,jlong nowMs,jfloatArray out2) {
+ if(!out2 || env->GetArrayLength(out2)<2) return;
+ std::array<float,2> prosody{1.0f,1.0f};
+ {
+  std::lock_guard<std::mutex> lock(arenaMutex);
+  prosody=session.npcTpu.activeVoiceProsody(static_cast<std::uint64_t>(nowMs<0?0:nowMs));
+ }
+ env->SetFloatArrayRegion(out2,0,2,prosody.data());
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_npcTpuStatusText(JNIEnv* env,jobject) {
+ std::string text;
+ {
+  std::lock_guard<std::mutex> lock(arenaMutex);
+  text=session.npcTpu.statusText();
+ }
+ return env->NewStringUTF(text.c_str());
+}

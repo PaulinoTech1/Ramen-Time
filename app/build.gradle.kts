@@ -38,6 +38,8 @@ android {
  }
  sourceSets { getByName("test") { java.srcDir("../tests/java") } }
  testOptions { unitTests.isReturnDefaultValues = true }
+ androidResources { noCompress += "tflite" }
+ packaging { jniLibs { useLegacyPackaging = true } }
 }
 if (directNative) {
  val nativeBuild = tasks.register<Exec>("buildPixelNative") {
@@ -60,4 +62,8 @@ dependencies {
  implementation("org.java-websocket:Java-WebSocket:1.6.0")
  implementation("org.slf4j:slf4j-api:2.0.13")
  implementation("io.nayuki:qrcodegen:1.8.0")
+ // Option 1B Tensor G5 (buenos_b0) SRAM-resident NPC Social Brain runtime.
+ // Fail-closed on non-Tensor devices via LiteRtNpcBackend -> deterministic fallback.
+ implementation("com.google.ai.edge.litert:litert:2.3.2")
+ implementation("com.google.ai.edge.litert:litert-npu-runtime-google-tensor:2.3.2")
 }
