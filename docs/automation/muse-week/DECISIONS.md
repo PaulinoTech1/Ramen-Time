@@ -2146,3 +2146,11 @@ Landing commit: f83358a225b04a4c8df4c75d79f1c8a901fa2e4d (pushed 2026-11-25, par
   - Push discipline: live head verified at 9d007528 via the GitHub API immediately before pushing; .github-sync.json base_commit/base_tree match the live commit object; build/ parked outside the repo before pushing and restored after. Code commit verified on live main before this DECISIONS follow-up: parent 9d007528, file list exactly the 3 fight-HUD paths above.
 
 Landing commit: bf2e998e50b811f8d21e89bed44447a50a7e5c15 (pushed 2026-11-26, parent 9d007528b3defbad6a675d6506a66c2d68d8e577).
+
+## 2026-11-26 NPC Social Brain merged-head verification fix
+
+Merged head 57e3b307 verified with one Gradle failure: LiteRT API metadata is Kotlin 2.4.0 while AGP 9.5 built-in Kotlin defaults to 2.2.10. Fix commit 8cc5a75e declares Kotlin Gradle plugin 2.4.0 on the root buildscript classpath; no metadata suppression. Registration parity added: tests/run-npc-tpu-brain.cmd, tools/verify-gameplay.ps1 npc-tpu-brain runner, tools/build-and-test.sh count 295. Test source rename sessionEnc removes C4456 under the standalone runner.
+
+Gates on fix tree: VM 295/295 checksum 1361; PS5Killer MSVC 295/295 checksum 1361 plus runner rerun pass; NDK exit 0; work-PC Gradle BUILD SUCCESSFUL, badging com.ramentime.controllers 20/0.1.20, signer baea7edf recorded only; coherence PASS. Challenger deviation: in-process verification from gate logs plus targeted probes, no independent challenger at depth 2.
+
+Invariants: frame packet 156/139 unchanged; JNI surface 255 to 260 from merged NPC bridge; snapshot 139 and save schema unchanged; version defaults remain 20/0.1.20. Determinism contract: backend-unavailable fallback is bit-for-bit; active backend influence is ambient dialogue only under canon masks, never quest or memory authority. Model SHA-256 2c8e7a03eff2f3257e94af05ca6cbefd3bd69c560940fc7e69167569052e53d3; vocab SHA-256 308418bab521a652dbe2aa3aafca7c31e682709354aa9a265402d8ae38bddfce unchanged. Device evidence owed: provenanced install validation of NPC prewarm lines, thermal gate, D1 HUD retest, Golden phases 2-3, charge-stack cue.
