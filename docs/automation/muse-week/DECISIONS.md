@@ -2154,3 +2154,28 @@ Merged head 57e3b307 verified with one Gradle failure: LiteRT API metadata is Ko
 Gates on fix tree: VM 295/295 checksum 1361; PS5Killer MSVC 295/295 checksum 1361 plus runner rerun pass; NDK exit 0; work-PC Gradle BUILD SUCCESSFUL, badging com.ramentime.controllers 20/0.1.20, signer baea7edf recorded only; coherence PASS. Challenger deviation: in-process verification from gate logs plus targeted probes, no independent challenger at depth 2.
 
 Invariants: frame packet 156/139 unchanged; JNI surface 255 to 260 from merged NPC bridge; snapshot 139 and save schema unchanged; version defaults remain 20/0.1.20. Determinism contract: backend-unavailable fallback is bit-for-bit; active backend influence is ambient dialogue only under canon masks, never quest or memory authority. Model SHA-256 2c8e7a03eff2f3257e94af05ca6cbefd3bd69c560940fc7e69167569052e53d3; vocab SHA-256 308418bab521a652dbe2aa3aafca7c31e682709354aa9a265402d8ae38bddfce unchanged. Device evidence owed: provenanced install validation of NPC prewarm lines, thermal gate, D1 HUD retest, Golden phases 2-3, charge-stack cue.
+
+## 2026-11-26 hardware findings fix batch
+
+Base c4b30db404749af05d9f955b0ad7e8fe3270c800 (295 suites, checksum 1361). Source: Boss session evidence from provenanced c4b30db4 play, controllers 0.1.50, font scale 1.3. Fixes only from hardware-validated findings, each code-confirmed before repair.
+
+- F1 confirmed: Kuru Kuru counter could not eat carried Miss Ramen bowls. Counter now has eat-Miss actions for carried missTray bowls, routed to the existing eatMiss path. Cursor and lastItem encodings are UI-only; no save-format change.
+- F2 confirmed: counter Selected label fell through to Talk to Mabel for EatMiss, Talk, Festival, and Antidote rows. Explicit branches now cover every counter action.
+- F3 confirmed: selection reveal ran only for paused panels and did not recognize counter, Miss, Bowl Builder, or choice cursor markers. HudText now exposes selection spans, GameHudView records them, PauseScrollPolicy reveals the changed cursor segment, and GameActivity widens cursor panels to the 640dp cap. Bowl Builder emits a text cursor marker on the selected item. Fight and menu width budgets account for fontScale; the 40 percent fight height cap is unchanged. D1 device retest remains owed.
+- F4 confirmed as guidance text, not an XP grant bug: grants match design at errand 50 XP, first cook 25 XP, Mabel first service 25 XP, total 100 XP for Level 2. Defeat guidance now names the full path, including the mid-path variant.
+- Session B O1 confirmed: NPC brain lines could double the speaker name. Runtime now strips the vocab speaker prefix before session display.
+- Session B O2 confirmed in Narrative: a fresh confirm edge inside the counter minimum-tick window could be consumed by the edge latch. Narrative now queues one fresh edge; held-from-entry input still does not queue, and the counter purchase gate is unchanged.
+- Session A O1 confirmed: Boss Suite Results is a choice surface but was not forced visible when HUD text was hidden. TextHidePolicy now treats suite select and results as menu-open surfaces.
+- Session A O2 confirmed: suite pause panel showed campaign objective copy. Suite states now show suite-specific next-step copy.
+- Session A O3 confirmed: a fresh Confirm edge on the Fight to Results transition tick could be consumed by the latch. BossSuite now queues that transition-tick edge and retries after a 20-tick dwell; held-from-before input still does not queue.
+- Session B O3 opening-fight grace and O4 gate visibility: report only, no design change without Boss word.
+
+Gates: VM 295/295, checksum 1361; PS5Killer MSVC 295/295, checksum 1361, 0 warnings; NDK probe fired and real native TU CLANG_EXIT=0; Java checks exit 0 (HudTextChecks 49, PauseScrollPolicyChecks 59, FightHudPolicyChecks 186, TextHidePolicyChecks 16); work-PC Gradle BUILD SUCCESSFUL in 2m 3s, GRADLE_EXIT=0, APK 49,137,374 B, SHA-256 08c9efa85a78739d7dbd0ecd8293e4aa96d3b2a70a1ea3d4a4e7fa1541040ec9, badging com.ramentime.controllers versionCode 20 versionName 0.1.20, signer baea7edf recorded only. Coherence PASS on the exact push tree. Challenger deviation: in-process verification from gate logs plus targeted probes, no independent challenger at depth 2.
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum 1361; version defaults unchanged at 20/0.1.20. No keystore created, no waiver, no charges, no installs, no Pixel contact.
+
+Device evidence owed after Boss-hand provenanced install: D1 retest at font scale 1.3 and 1.0; F1 counter-eat path with carried Miss bowls; F3 counter, Miss menu, Bowl Builder, and choice panels at font scale 1.3 and Large UI; NPC prewarm and thermal validation; actorbatch ON capture; Golden phases 2-3.
+
+Push discipline: live head verified at c4b30db4 via the GitHub API immediately before pushing; .github-sync.json base_commit and base_tree match the live commit object; build/ parked outside the repo before pushing and restored after. Code commit verified on live main before this DECISIONS follow-up: parent c4b30db4, file list exactly the 24 hardware-fix paths.
+
+Landing commit: d8ab279877f0fef6e3da37d27cc0bff9aaacad98 (pushed 2026-11-26, parent c4b30db404749af05d9f955b0ad7e8fe3270c800).
