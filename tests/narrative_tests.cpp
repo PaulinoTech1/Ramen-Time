@@ -148,5 +148,17 @@ int main() {
    if(t%127==0) { Narrative restored; require(loadNarrative(saveNarrative(n),restored),"soak restore"); n=restored; }
   }
  }
+ // O2 (hardware session 2026-11-26): a fresh confirm tap inside the
+ // min-tick window is honored when the window expires instead of
+ // being eaten by the edge latch; a level held from entry stays dead.
+ { Narrative n; n.emit(StoryEvent::CounterVisit); n.talk();
+  auto in=idle(); for(int t=0;t<5;t++) n.step(in,1);
+  in[0].interact=true; n.step(in,1); in[0].interact=false; n.step(in,1);
+  require(n.active && n.stage==0,"O2: the tap does not fire inside the min-tick window");
+  for(int t=0;t<kCounterMinTicks;t++) n.step(in,1);
+  require(n.stage==1 && !n.active,"O2: the queued fresh tap acknowledges when the window expires"); }
+ { Narrative n; n.emit(StoryEvent::CounterVisit); n.talk();
+  auto in=idle(); in[0].interact=true; for(int t=0;t<kCounterMinTicks+5;t++) n.step(in,1);
+  require(n.active && n.stage==0,"O2: a confirm level held from entry never acknowledges"); }
  std::cout<<"narrative tests: "<<checks<<" checks passed\n";
 }

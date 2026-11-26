@@ -53,6 +53,25 @@ public final class HudTextChecks {
   check(HudText.readable("{BOGUS} stays.").equals("{BOGUS} stays."),"an unknown brace token is never rewritten");
   check(HudText.readable("[SHOUT] Press {Confirm}!").equals("Press X!"),"a tone tag strips beside a token");
   check(HudText.readable("Lesson 1 of 12: Walk").equals("Lesson 1 of 12: Walk"),"tutorial lesson headings pass through unchanged");
+  // F3 cursor spans (hardware session 2026-11-26): every cursor panel reports a span; fight and plain text report none.
+  String miss="MISS RAMEN\nP1 June Fullness 39 PECKISH\n  > Order #812 - 4 tickets";
+  int[] missSpan=HudText.selectionSpan(miss);
+  check(missSpan!=null && miss.substring(missSpan[0],missSpan[1]).startsWith("  > Order #812"),"the Miss cursor line is the span");
+  String counter="P1 June Fullness 39 PECKISH  ·  Tickets 0  ·  Tray 2/6: #812 x2  ·  > Eat #812 (have 2)";
+  int[] counterSpan=HudText.selectionSpan(counter);
+  check(counterSpan!=null && counter.substring(counterSpan[0],counterSpan[1]).startsWith("> Eat #812"),"the rendered counter cursor segment is the span");
+  String builder="BOWL BUILDER\nP1 June  ·  Bowl: > Ceramic  ·  Slots 2";
+  int[] builderSpan=HudText.selectionSpan(builder);
+  check(builderSpan!=null && builder.substring(builderSpan[0],builderSpan[1]).startsWith("> Ceramic"),"the Bowl Builder cursor segment is the span");
+  String choice="Story\n› Ask which special he is considering\n  Let him compare quietly";
+  int[] choiceSpan=HudText.selectionSpan(choice);
+  check(choiceSpan!=null && choice.substring(choiceSpan[0],choiceSpan[1]).startsWith("› Ask"),"the choice cursor row is the span");
+  check(HudText.selectionSpan("P1 June  ·  HP 35  ·  Eggs 14")==null,"fight text has no cursor span");
+  check(HudText.selectionSpan("Cole: Dry off inside for a minute.")==null,"plain dialogue has no cursor span");
+  String before="BOWL BUILDER\nP1 June  ·  Bowl: > Ceramic\nP2 Theo  ·  Bowl: > Stone";
+  String after="BOWL BUILDER\nP1 June  ·  Bowl: > Ceramic\nP2 Theo  ·  Bowl: > Iron";
+  int[] changed=HudText.changedSelectionSpan(before,after);
+  check(changed!=null && after.substring(changed[0],changed[1]).startsWith("> Iron"),"the reveal targets the cursor segment that changed");
   System.out.println("HUD text checks="+checks+" PASS");
  }
 }

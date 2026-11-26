@@ -677,6 +677,14 @@ struct Session {
   return "Next: Win the fight.";
  }
  std::string explorationGoal() const {
+  // Session A O2 (2026-11-26): the suite pause panel showed campaign
+  // copy ("Next: The errand...") because this line read campaign
+  // objectives in suite mode. The suite names its own next step.
+  if(suite.active) {
+   if(suite.screen==SuiteScreen::Results) return "Next: Retry the fight, or return to boss select.";
+   if(suite.screen==SuiteScreen::Fight) return "Next: Win the fight.";
+   return "Next: Pick a boss to fight.";
+  }
   const auto o=objectiveState();
   // Batch C (R2): the picked quest replaces the campaign line until
   // cleared, except in Recovery, where the errand line wins and the
@@ -3527,8 +3535,8 @@ struct Session {
   if(shortcut==4) diner.cursor=kActionFightAgain;
   else if(shortcut==3) {
    int food=-1; for(int i=0;i<kFoodCount;i++) if(diner.tray[static_cast<std::size_t>(i)]>0) { food=i; break; }
-   if(food<0) return false;
-   diner.cursor=kFoodCount+food;
+   if(food>=0) diner.cursor=kFoodCount+food;
+   else { int miss=-1; for(int i=0;i<kMissMenuCount;i++) if(diner.missTray[static_cast<std::size_t>(i)]>0) { miss=i; break; } if(miss<0) return false; diner.cursor=kActionEatMissBase+miss; }
   } else return false;
   meal.confirmHeld[player]=true; meal.navHeld[player]=true; return true;
  }
@@ -3542,9 +3550,15 @@ struct Session {
   } else if(diner.cursor<2*kFoodCount) {
    const int food=diner.cursor-kFoodCount;
    selected+="Eat "+std::string(kMenu[static_cast<std::size_t>(food)].name)+" ("+std::to_string(diner.tray[static_cast<std::size_t>(food)])+" in tray)";
+  } else if(diner.cursor>=kActionEatMissBase && diner.cursor<kActionEatMissBase+kMissMenuCount) {
+   const int food=diner.cursor-kActionEatMissBase;
+   selected+="Eat "+std::string(kMissMenu[static_cast<std::size_t>(food)].name)+" ("+std::to_string(diner.missTray[static_cast<std::size_t>(food)])+" in tray)";
   } else if(diner.cursor==kActionFightAgain) selected+="Challenge the Golden Chicken";
   else if(diner.cursor==kActionLeave) selected+="Leave counter";
   else if(diner.cursor==kActionCook) selected+="Cook a bowl";
+  else if(diner.cursor==kActionTalk) selected+="Talk to Mabel";
+  else if(diner.cursor==kActionFestival) selected+="Super Bowl Ramen Festival";
+  else if(diner.cursor==kActionAntidote) selected+="Buy Antidote (2 tickets)";
   else if(diner.cursor==kActionRest) selected+="Rest until morning";
   else selected+="Talk to Mabel";
   selected+="\n";
@@ -3617,7 +3631,8 @@ struct Session {
   // lesson names no route back), the clause is dropped; the shared
   // guidance line fires on both defeats, so the gate is the durable
   // sequenceComplete flag, not the defeat count.
-  if(!missInterior.sequenceComplete) ambientText+=" The Miss Ramen errand is the way to do it.";
+  if(!missInterior.sequenceComplete) ambientText+=" Errand 50 XP, first cook 25, Mabel once 25: 100 XP, Level 2.";
+  else { bool midPath=false; for(const auto& c:levels) if(c.level<2 && c.xp>0) midPath=true; if(midPath) ambientText+=" Errand paid 50 XP; first cook 25, Mabel once 25: 100 XP, Level 2."; }
   ambientText+="\n";
   {
    const auto& geno=npcDef(NpcId::Geno);
@@ -4240,6 +4255,7 @@ struct Session {
   const bool dodgeEdge=h.dodge && !suite.dodgeHeld;
   suite.confirmHeld=h.interact;
   suite.dodgeHeld=h.dodge;
+  const SuiteScreen screenBefore=suite.screen;
   if(suite.screen==SuiteScreen::Select) {
    if(navUp) suite.selection=(suite.selection+kSuiteRowCount-1)%kSuiteRowCount;
    if(navDown) suite.selection=(suite.selection+1)%kSuiteRowCount;
@@ -4248,7 +4264,13 @@ struct Session {
    if(confirmEdge) launchSuiteFight(suiteRowKind(suite.selection),suiteRowBoss(suite.selection),presence);
    if(dodgeEdge && suite.screen==SuiteScreen::Select) suite.exitRequested=true; // Confirm wins a same-tick tie: a launch must not also request exit
   } else if(suite.screen==SuiteScreen::Results) {
-   if(confirmEdge) launchSuiteFight(suite.resultKind,suite.resultBoss,presence);
+   if(suite.resultsTicks<100000) ++suite.resultsTicks;
+   // Session A O3: a fresh Confirm edge on the transition tick was
+   // consumed by the latch while the screen still read Fight, so the
+   // first X on Results was sometimes ignored. The queued edge
+   // retries after a short dwell; a level held from before the
+   // transition never queues (no edge on that tick).
+   if(confirmEdge || (suite.pendingRetry && suite.resultsTicks>=20)) { suite.pendingRetry=false; launchSuiteFight(suite.resultKind,suite.resultBoss,presence); }
    if(dodgeEdge && suite.screen==SuiteScreen::Results) suite.screen=SuiteScreen::Select; // Confirm wins a same-tick tie: a retry must not bounce to select and strand the live fight
   } else if(regional.has_value()) {
    updatePartyCamera(presence);
@@ -4261,6 +4283,7 @@ struct Session {
   } else {
    suite.screen=SuiteScreen::Select; // the fight ended without a latch (defensive): never strand the suite on a dead fight screen
   }
+  if(screenBefore==SuiteScreen::Fight && suite.screen==SuiteScreen::Results) { suite.resultsTicks=0; if(confirmEdge) suite.pendingRetry=true; }
   syncSuiteMirrors();
  }
  // The suite text for the Java HUD ladder: the results card on the

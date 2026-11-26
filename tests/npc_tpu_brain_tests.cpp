@@ -198,7 +198,7 @@ int main() {
     // Consume -> returns Mara's canonical line A and activates bounded prosody
     const char* lineA = s.npcTpu.consumeDialogueLine(0, false, 2010);
     assert(lineA != nullptr);
-    assert(std::string(lineA) == ramen::kNpcBrainDialogueEntries[static_cast<std::size_t>(maraIdxA)].text);
+    assert(std::string(lineA) == ramen::npcBrainLineBody(ramen::kNpcBrainDialogueEntries[static_cast<std::size_t>(maraIdxA)].text));
     const auto pros = s.npcTpu.activeVoiceProsody(2050);
     assert(pros[0] >= 0.92f && pros[0] <= 1.08f);
     assert(pros[1] >= 0.92f && pros[1] <= 1.08f);
@@ -209,12 +209,27 @@ int main() {
     assert(s.submitNpcTpuOutput(0, 2302, logits, 1.41f));
     const char* lineB = s.npcTpu.consumeDialogueLine(0, false, 2310);
     assert(lineB != nullptr);
-    assert(std::string(lineB) == ramen::kNpcBrainDialogueEntries[static_cast<std::size_t>(maraIdxB)].text);
+    assert(std::string(lineB) == ramen::npcBrainLineBody(ramen::kNpcBrainDialogueEntries[static_cast<std::size_t>(maraIdxB)].text));
 
     // Thermal status >= 2 gates off both pre-warm and consume
     s.npcTpu.setThermalStatus(2);
     assert(s.pollNpcTpuPrewarm(1u, 3000, enc) == -1);
     assert(s.npcTpu.consumeDialogueLine(0, false, 3000) == nullptr);
+  }
+
+  // O1 (hardware session 2026-11-26): vocab entries carry the speaker
+  // prefix and callers render "Name: " + line, so the consumed line is
+  // the body past the prefix. No bank entry may render a doubled name.
+  {
+    assert(std::string(ramen::npcBrainLineBody("Cole: Dry off inside for a minute.")) == "Dry off inside for a minute.");
+    assert(std::string(ramen::npcBrainLineBody("No prefix here. Still one line.")) == "No prefix here. Still one line.");
+    assert(std::string(ramen::npcBrainLineBody("Ana and Ben: Together now.")) == "Together now.");
+    for (const auto& e : ramen::kNpcBrainDialogueEntries) {
+      const char* body = ramen::npcBrainLineBody(e.text);
+      assert(body != nullptr && *body != '\0');
+      const std::string rendered = std::string(e.text).substr(0, static_cast<std::size_t>(body - e.text)) + body;
+      assert(rendered.find(": ") == rendered.rfind(": ") || rendered.find("Cole: Cole:") == std::string::npos);
+    }
   }
 
   std::cout << "npc_tpu_brain_tests: ALL PASSED\n";

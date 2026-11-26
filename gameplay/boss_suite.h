@@ -310,6 +310,8 @@ struct BossSuite {
  bool navHeld{false}; // vertical stick/D-pad excursion latch (host only)
  bool tierHeld{false}; // horizontal stick excursion latch (host only)
  bool confirmHeld{false}; // Confirm latch (host only)
+ bool pendingRetry{false}; // transient: a fresh Confirm edge on the Fight->Results transition tick, honored after a short Results dwell (Session A O3)
+ int resultsTicks{0}; // ticks since the Results latch, for the pending-retry dwell
  bool dodgeHeld{false}; // Dodge latch (host only)
  bool exitRequested{false}; // the select-screen Back edge; Java polls and finishes
  SuiteFightKind fightKind{SuiteFightKind::Encounter}; // the live fight's kind; Opening runs the main arena, Encounter runs RegionalFight

@@ -933,6 +933,31 @@ int main() {
   h.step(idle(),1); // release
   confirmStep(h,1);
   require(h.suite.screen==SuiteScreen::Fight,"a fresh Confirm edge retries");
+  // Session A O3: a fresh Confirm edge ON the resolution tick queues
+  // a retry after the Results dwell instead of being eaten by the
+  // latch; a level held from before the transition never queues.
+  HEAP_SESSION(q);
+  q.enterBossSuite();
+  require(q.launchSuiteFight(BossId::KettleWarden,1),"the fight starts");
+  q.regional->setBossHealth(0);
+  q.step(pressSlot(0,true,false),1); // fresh edge on the resolving tick
+  require(q.suite.screen==SuiteScreen::Results,"the resolution tick still lands on Results");
+  for(int t=0;t<30;t++) q.step(idle(),1);
+  require(q.suite.screen==SuiteScreen::Fight,"the queued transition-tick Confirm retries after the dwell");
+  HEAP_SESSION(hh);
+  hh.enterBossSuite();
+  require(hh.launchSuiteFight(BossId::KettleWarden,1),"the fight starts");
+  auto heldEarly=idle(); heldEarly[0].interact=true;
+  for(int t=0;t<5;t++) hh.step(heldEarly,1); // edge lands mid-fight, latch tracks the hold
+  hh.regional->setBossHealth(0);
+  hh.step(heldEarly,1);
+  require(hh.suite.screen==SuiteScreen::Results,"the held Confirm still resolves the victory");
+  for(int t=0;t<30;t++) hh.step(heldEarly,1);
+  require(hh.suite.screen==SuiteScreen::Results,"a Confirm held from before the transition never queues a retry");
+  // Session A O2: the suite objective line names the suite's next
+  // step, never campaign copy.
+  require(hh.explorationGoal().find("Retry the fight")!=std::string::npos,"suite Results objective names the retry");
+  require(hh.explorationGoal().find("errand")==std::string::npos,"suite objective carries no campaign errand copy");
   // A held Dodge across the wipe does not bounce to select.
   HEAP_SESSION(d);
   d.enterBossSuite();

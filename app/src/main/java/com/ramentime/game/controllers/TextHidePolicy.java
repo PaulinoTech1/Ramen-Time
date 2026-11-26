@@ -14,6 +14,8 @@ final class TextHidePolicy {
  static boolean forcedVisible(boolean paused,boolean mapOpen,boolean menuOpen,String text) {
   return paused || mapOpen || menuOpen || (text!=null && text.startsWith("CONVERSATION"));
  }
+ /** True when the Boss Suite select/results card is the menu surface (Session A O1, 2026-11-26): suite mode with no live fight. The card needs the text to make a choice (retry/select), so it is a menu surface for forcedVisible; before this, hiding the HUD text during a suite fight left Results invisible and its retry prompt unreadable. */
+ static boolean suiteMenuOpen(boolean bossSuite,boolean fightActive) { return bossSuite && !fightActive; }
  /** True when the panel is hidden this frame. */
  static boolean hidden(boolean textHidden,boolean paused,boolean mapOpen,boolean menuOpen,String text) {
   return textHidden && !forcedVisible(paused,mapOpen,menuOpen,text);

@@ -15,6 +15,22 @@
 
 namespace ramen {
 
+// Vocab dialogue entries carry their speaker prefix ("Cole: ...") because
+// the bank is also the training/eval corpus. Callers render
+// "Name: " + line, so consumeDialogueLine returns the body past the
+// prefix; returning the raw entry doubled the name on device
+// ("Cole: Cole: ...", hardware finding O1, 2026-11-26). The prefix is
+// the text before the first ": " when it reads as a name (no sentence
+// punctuation, bounded length); anything else returns unchanged.
+inline const char* npcBrainLineBody(const char* text) {
+  if (text == nullptr) return nullptr;
+  for (int i = 0; text[i] != '\0' && i < 48; ++i) {
+    if (text[i] == '.' || text[i] == '!' || text[i] == '?') return text;
+    if (text[i] == ':' && text[i + 1] == ' ') return text + i + 2;
+  }
+  return text;
+}
+
 struct NpcTpuRuntime {
   bool tpuAvailable{false};
   int thermalStatus{0}; // Android PowerManager thermal status (0=NONE..6=SHUTDOWN)
@@ -128,6 +144,8 @@ struct NpcTpuRuntime {
     if (entry.speakerSlot != speakerSlot) return nullptr;
     if (entry.liberatedOnly && !areaLiberated) return nullptr;
     if (entry.text == nullptr || !*entry.text) return nullptr;
+    const char* body = npcBrainLineBody(entry.text);
+    if (body == nullptr || !*body) return nullptr;
 
     recentDialogueIds[static_cast<std::size_t>(recentCursor % 4)] = id;
     recentCursor = (recentCursor + 1) % 4;
@@ -137,7 +155,7 @@ struct NpcTpuRuntime {
     // Invalidate cache after consumption so the next interaction after cooldown picks a fresh line.
     gov.hasCached = false;
     gov.cachedSpeakerSlot = -1;
-    return entry.text;
+    return body;
   }
 
   // Bounded subtle prosody multipliers around VoiceSpeaker's baseline (rate=1.25x, pitch=1.0).

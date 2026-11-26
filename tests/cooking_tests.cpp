@@ -279,11 +279,11 @@ int main() {
   auto in=idle(1); in[0].collect=true; s.step(in,1);
   require(s.meal.counterOpen,"collect after the fight opens the counter");
   for(int i=0;i<25;i++) s.step(idle(1),1); // past the counter anti-mash clock
-  // Navigate the counter cursor to Cook (action 12) and open the modal.
+  // Navigate the counter cursor to Cook and open the modal.
   const int start=s.meal.diners[0].cursor;
-  const int downs=(12-start+14)%14;
+  const int downs=(kActionCook-start+kCounterActions)%kCounterActions;
   for(int i=0;i<downs;i++) { auto d=idle(1); d[0].z=1.f; s.step(d,1); s.step(idle(1),1); }
-  require(s.meal.diners[0].cursor==12,"the cursor reaches the Cook action");
+  require(s.meal.diners[0].cursor==kActionCook,"the cursor reaches the Cook action");
   s.step(idle(1),1);
   auto conf=idle(1); conf[0].interact=true; s.step(conf,1); s.step(idle(1),1);
   require(s.cooking.open,"the Cook action opens the cooking modal");
@@ -347,7 +347,7 @@ int main() {
   auto in2=idle(1); in2[0].collect=true; s2.step(in2,1);
   for(int i=0;i<25;i++) s2.step(idle(1),1);
   const int start2=s2.meal.diners[0].cursor;
-  const int downs2=(12-start2+14)%14;
+  const int downs2=(kActionCook-start2+kCounterActions)%kCounterActions;
   for(int i=0;i<downs2;i++) { auto d=idle(1); d[0].z=1.f; s2.step(d,1); s2.step(idle(1),1); }
   s2.step(idle(1),1);
   auto conf3=idle(1); conf3[0].interact=true; s2.step(conf3,1); s2.step(idle(1),1);

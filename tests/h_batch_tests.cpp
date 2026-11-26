@@ -233,11 +233,13 @@ int main() {
  // --- H-L1: the defeat guidance names the Miss Ramen errand path. ---
  { HEAP_SESSION(s);
    s.openingDefeatGuidance();
-   require(has(s.ambientText,"The Miss Ramen errand is the way to do it."),"H-L1: the defeat line names the errand path"); }
+   require(has(s.ambientText,"Errand 50 XP, first cook 25, Mabel once 25: 100 XP, Level 2."),"H-L1/F4: the defeat line names the full Level 2 path, not the errand alone"); }
  { HEAP_SESSION(s); // second defeat, errand done (F4): the lesson names no route back
    s.missInterior.sequenceComplete=true;
    s.openingDefeatGuidance();
-   require(lacks(s.ambientText,"The Miss Ramen errand is the way to do it."),"H-L1/F4: the second-defeat lesson names no route back once the errand is done");
+   require(lacks(s.ambientText,"Errand 50 XP, first cook"),"H-L1/F4: the second-defeat lesson does not re-send the party to Miss Ramen once the errand is done");
+   s.levels[0].xp=50; s.openingDefeatGuidance();
+   require(has(s.ambientText,"Errand paid 50 XP; first cook 25, Mabel once 25: 100 XP, Level 2."),"H-L1/F4: mid-path (errand paid, still Level 1) the lesson names the remaining 50 XP");
    require(has(s.ambientText,"That chicken can wait. The errand is done."),"H-L1/F4: the second-defeat lesson names the done errand"); }
  // --- H-F13: counter-Leave surface trace. After Leave from the
  // post-victory counter (not exploring), the guide names the Explore

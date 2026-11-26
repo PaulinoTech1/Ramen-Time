@@ -110,7 +110,9 @@ final class FightHudPolicy {
  static final int COMBAT_WIDTH_DP=640;
  /** The live-fight HUD card width in pixels: the 640dp cap bounded
   * by the screen width minus both margins, never below 1px. */
- static int combatWidthPx(int screenWidthPx,float density,int marginPx) { return Math.max(1,Math.min(screenWidthPx-marginPx*2,Math.round(COMBAT_WIDTH_DP*density))); }
+ static int combatWidthPx(int screenWidthPx,float density,int marginPx) { return combatWidthPx(screenWidthPx,density,marginPx,1f); }
+ /** Font-scale-aware width (D1 hypothesis, 2026-11-26): sp text grows with the system fontScale while a dp width cap does not, so at fontScale 1.3 the party line wrapped past the 40% height cap. Scaling the width cap by fontScale (never below the 1.0 budget) preserves the chars-per-line the dp budget assumed; screen margins still win. The 40% height cap is unchanged; D1 device retest remains owed. */
+ static int combatWidthPx(int screenWidthPx,float density,int marginPx,float fontScale) { float scale=Math.max(1f,fontScale); return Math.max(1,Math.min(screenWidthPx-marginPx*2,Math.round(COMBAT_WIDTH_DP*scale*density))); }
  /** The separator between party tokens in the compact live-fight line. */
  static final String PARTY_SEPARATOR=" · ";
  /** True when the fight branch composes the compact party line: the

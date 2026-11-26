@@ -74,6 +74,9 @@ public final class FightHudPolicyChecks {
   check(FightHudPolicy.combatWidthPx(20,1f,12)==1,"a window narrower than its margins still yields 1px");
   check(FightHudPolicy.combatWidthPx(0,1f,12)==1,"zero width still yields 1px");
   check(FightHudPolicy.combatWidthPx(986,0f,12)==1,"zero density still yields 1px");
+  check(FightHudPolicy.combatWidthPx(2404,2.4375f,29,1.3f)==2028,"fontScale 1.3 scales the fight width cap to preserve chars per line");
+  check(FightHudPolicy.combatWidthPx(2404,2.4375f,29,0.85f)==1560,"fontScale below 1 never narrows the fight card");
+  check(FightHudPolicy.combatWidthPx(986,1f,12,1.3f)==832,"fontScale scaling still respects the screen margins");
   // Compact rows: combat at every count, elsewhere only above four.
   for(int n=0;n<=12;n++) check(FightHudPolicy.compactRows(true,n),"combat rows are compact at "+n+" players");
   check(!FightHudPolicy.compactRows(false,0),"zero rows are roomy outside combat");
