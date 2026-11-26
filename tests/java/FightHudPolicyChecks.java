@@ -57,6 +57,23 @@ public final class FightHudPolicyChecks {
   check(FightHudPolicy.clampHeight(0,432)==0,"empty content measures zero");
   check(FightHudPolicy.clampHeight(-5,432)==0,"negative content clamps to zero");
   check(FightHudPolicy.clampHeight(100,0)==0,"zero cap yields zero height");
+
+  // Fight-HUD width (Boss directive 2026-11-26): the live-fight card
+  // spreads to a 640dp cap so fight text wraps less and intrudes
+  // less into the playable space; margins still bound narrow
+  // windows. At the 13sp body size the 420dp card fits ~61 chars
+  // per body line (400dp inner); the 640dp card fits ~94 (620dp
+  // inner), so the 228-char twelve-player worst case drops from
+  // four party lines to three and the 192-char typical case from
+  // four to three, while one- and four-player lines stay one line.
+  check(FightHudPolicy.COMBAT_WIDTH_DP==640,"the live-fight width cap is 640dp");
+  check(FightHudPolicy.combatWidthPx(986,1f,12)==640,"a 986dp landscape window caps the fight card at 640dp");
+  check(FightHudPolicy.combatWidthPx(2404,2.4375f,29)==1560,"a Pixel-density landscape window caps at 640dp in pixels");
+  check(FightHudPolicy.combatWidthPx(500,1f,12)==476,"a narrow window is bounded by its margins");
+  check(FightHudPolicy.combatWidthPx(420,1f,12)==396,"a 420dp window keeps the old inner width");
+  check(FightHudPolicy.combatWidthPx(20,1f,12)==1,"a window narrower than its margins still yields 1px");
+  check(FightHudPolicy.combatWidthPx(0,1f,12)==1,"zero width still yields 1px");
+  check(FightHudPolicy.combatWidthPx(986,0f,12)==1,"zero density still yields 1px");
   // Compact rows: combat at every count, elsewhere only above four.
   for(int n=0;n<=12;n++) check(FightHudPolicy.compactRows(true,n),"combat rows are compact at "+n+" players");
   check(!FightHudPolicy.compactRows(false,0),"zero rows are roomy outside combat");
