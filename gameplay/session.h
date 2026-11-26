@@ -57,6 +57,7 @@
 #include "npc_selection.h"
 #include "voice_queue.h"
 #include "npc_memory.h"
+#include "npc_tpu_brain_runtime.h"
 #include "technocopia.h"
 #include "boss_progress.h"
 #include "boss_encounter.h"
@@ -2095,6 +2096,90 @@ struct Session {
  // NPC memory (The People Remember): supplementary facts only. Authoritative
  // story state stays in its own modules; see gameplay/npc_memory.h.
  NpcMemoryStore npcMemory{};
+ // Option 1B Tensor G5 NPC Social Brain (transient, never saved): pre-warms on
+ // proximity (<=4.5 units), locks idle in combat and at thermal_status>=2, and
+ // never overrides authoritative memoryDialogue() or quest overrides.
+ NpcTpuRuntime npcTpu{};
+ bool areaLiberatedForBrain(AreaId area) const {
+  std::array<bool,static_cast<std::size_t>(kBossCount)> defeatedMask{};
+  for(int b=0;b<kBossCount;b++) defeatedMask[static_cast<std::size_t>(b)]=bossProgress.bosses[static_cast<std::size_t>(b)].defeated;
+  return walkupAreaLiberated(area,defeatedMask,progress.openingVictory,technocopia.ramenExeStage);
+ }
+ NpcBrainContext buildNpcBrainContext(int speakerSlot,unsigned presence) const {
+  NpcBrainContext ctx{};
+  ctx.speakerSlot=speakerSlot;
+  ctx.areaIdx=std::clamp(static_cast<int>(world.area),0,9);
+  ctx.areaLiberated=areaLiberatedForBrain(world.area);
+  ctx.clockHour=clock.hour();
+  ctx.clockMinute=clock.minute();
+  ctx.worldDay=clock.day;
+  ctx.weatherPhase=std::clamp(static_cast<int>(weather.phase),0,3);
+  ctx.wetness=std::clamp(static_cast<float>(weather.wetness)/1000.f,0.f,1.f);
+  ctx.outdoors=outdoors();
+  int pc=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++pc;
+  ctx.playerCount=std::clamp(pc,1,4);
+  ctx.goldenVictory=progress.openingVictory;
+  ctx.bossProgressRatio=std::clamp(static_cast<float>(sealCount(bossProgress))/14.f,0.f,1.f);
+  if(speakerSlot>=0 && speakerSlot<kNpcCount) {
+   const auto id=static_cast<NpcId>(speakerSlot);
+   const auto& st=npcs.npcs[static_cast<std::size_t>(speakerSlot)];
+   ctx.familiarity=st.rel.familiarity;
+   ctx.trust=st.rel.trust;
+   ctx.respect=st.rel.respect;
+   ctx.resentment=st.rel.resentment;
+   ctx.mood=st.mood;
+   ctx.variationPhase=st.lineIndex;
+   const auto subj=memorySubjectForNpc(id);
+   if(subj<MemorySubject::Count) {
+    ctx.speakerTier=static_cast<int>(memorySubjectTier(subj));
+    const auto& rec=npcMemory.records[static_cast<std::size_t>(subj)];
+    ctx.knownFacts=rec.facts;
+    ctx.rumoredFacts=rec.rumored;
+   }
+  } else if(speakerSlot>=15 && speakerSlot<15+kWalkupSpeakerCount) {
+   const int wIdx=speakerSlot-15;
+   ctx.speakerTier=0;
+   ctx.variationPhase=walkups.lineIndex[static_cast<std::size_t>(wIdx)];
+  }
+  return ctx;
+ }
+ int pollNpcTpuPrewarm(unsigned presence,std::uint64_t nowMs,std::array<float,kNpcBrainInputFloats>& outInput) {
+  const bool inCombat=bossFightActive() || !world.exploring || suite.active;
+  int nearestSlot=-1;
+  float nearestDist=1e9f;
+  if(!inCombat) {
+   presence&=4095u;
+   for(unsigned i=0;i<12;i++) {
+    if((presence&(1u<<i))==0) continue;
+    const float px=world.walkers[i].x,pz=world.walkers[i].z;
+    if(!std::isfinite(px) || !std::isfinite(pz)) continue;
+    for(int k=0;k<kNpcCount;k++) {
+     const auto id=static_cast<NpcId>(k);
+     if(!npcs.present(id)) continue;
+     const auto& def=npcDef(id);
+     const float dist=std::hypot(px-def.x,pz-def.z);
+     if(dist<nearestDist) { nearestDist=dist; nearestSlot=npcBrainSlotForRoster(id); }
+    }
+    for(int s=0;s<kWalkupSpeakerCount;s++) {
+     const auto& spot=kWalkupSpots[static_cast<std::size_t>(s)];
+     if(spot.area!=world.area) continue;
+     const float dist=std::hypot(px-spot.x,pz-spot.z);
+     if(dist<nearestDist) { nearestDist=dist; nearestSlot=npcBrainSlotForWalkup(s); }
+    }
+   }
+  }
+  const NpcBrainContext ctx=nearestSlot>=0?buildNpcBrainContext(nearestSlot,presence):NpcBrainContext{};
+  if(npcTpu.tryStartPrewarm(nowMs,inCombat,nearestSlot,nearestDist,ctx,outInput)) return nearestSlot;
+  return -1;
+ }
+ bool submitNpcTpuOutput(int speakerSlot,std::uint64_t nowMs,const std::array<float,kNpcBrainOutputFloats>& rawLogits,float latencyMs) {
+  bool authActive=false;
+  if(speakerSlot>=0 && speakerSlot<kNpcCount) {
+   const auto subj=memorySubjectForNpc(static_cast<NpcId>(speakerSlot));
+   if(subj<MemorySubject::Count) authActive=memoryDialogue(npcMemory,subj,memorySnapshot()).line!=nullptr;
+  }
+  return npcTpu.submitLogits(speakerSlot,nowMs,rawLogits,latencyMs,authActive);
+ }
  // Transient Stuggle follow-up state (not saved): whether this visit's shout
  // is a repeat encounter, and whether its memory follow-up already showed.
  bool stuggleRepeatFollowUp{};
@@ -5209,7 +5294,9 @@ struct Session {
      // without consuming rotation (see questDialogueOverrideForNpc).
      const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
      if(const char* overrideLine=questDialogueOverrideForNpc(near,questIn)) { ambientText=displayName+": "+overrideLine; ambientTextTicks=240; world.requireRelease(); return; }
-     ambientText=displayName+": "+npcs.talk(near); ambientTextTicks=240;
+     const char* baseLine=npcs.talk(near);
+     const char* tpuLine=npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs);
+     ambientText=displayName+": "+(tpuLine!=nullptr?tpuLine:baseLine); ambientTextTicks=240;
      world.requireRelease(); return;
      }
     }
@@ -5238,7 +5325,11 @@ struct Session {
      const int speaker=resolvedId;
      std::array<bool,static_cast<std::size_t>(kBossCount)> defeatedMask{};
      for(int b=0;b<kBossCount;b++) defeatedMask[static_cast<std::size_t>(b)]=bossProgress.bosses[static_cast<std::size_t>(b)].defeated;
-     ambientText=std::string(walkupName(speaker))+": "+walkups.talk(speaker,walkupAreaLiberated(walkupArea(speaker),defeatedMask,progress.openingVictory,technocopia.ramenExeStage)); ambientTextTicks=240;
+     const bool areaLib=walkupAreaLiberated(walkupArea(speaker),defeatedMask,progress.openingVictory,technocopia.ramenExeStage);
+     const bool firstLib=areaLib && !walkups.liberatedShown[static_cast<std::size_t>(speaker)];
+     const char* baseLine=walkups.talk(speaker,areaLib);
+     const char* tpuLine=firstLib?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForWalkup(speaker),areaLib,npcTpu.lastPollMs);
+     ambientText=std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?tpuLine:baseLine); ambientTextTicks=240;
      world.requireRelease(); return;
     }
     if(world.area==AreaId::KelleySquare && stuggle.present && stuggle.nearestPlayerDistance(world.walkers,presence)<=2.f) {
