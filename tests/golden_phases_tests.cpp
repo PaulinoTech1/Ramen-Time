@@ -248,9 +248,9 @@ int main() {
  // --- Vertex budget: the decided 4000-vertex boss budget ---
  {
   const auto calm2=buildChickenModel(chicken(2),600,0);
-  require(modelVerts(calm2)==3780,"the calm sculpted phase-2 model is 3780 vertices (3744 + 36 for the G5 backing box)");
+  require(modelVerts(calm2)==3516,"the calm sculpted phase-2 model is 3516 vertices (3480 + 36 for the G5 backing box)");
   const auto calm3=buildChickenModel(chicken(3),600,0);
-  require(modelVerts(calm3)==3204,"the calm sculpted phase-3 model is 3204 vertices (3168 + 36 for the G5 backing box)");
+  require(modelVerts(calm3)==2940,"the calm sculpted phase-3 model is 2940 vertices (2904 + 36 for the G5 backing box)");
   for(int phase=2;phase<=3;phase++) {
    auto worst=chicken(phase); worst.enraged=true; worst.selfStunned=true;
    require(modelVerts(buildChickenModel(worst,600,0))<=4000,"the worst-case sculpted model fits the 4000-vertex boss budget");

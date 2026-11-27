@@ -30,24 +30,29 @@ struct GpuBoxes {
 layout(location=0) in vec3 corner; layout(location=1) in float shade;
 layout(location=2) in vec3 position; layout(location=3) in vec3 size;
 layout(location=4) in vec3 tint;
-uniform vec4 camera; uniform vec3 projection; uniform mat4 shadowMatrix; out vec3 color; out vec4 shadowCoord;
+uniform vec4 camera; uniform vec3 projection; uniform mat4 shadowMatrix; out vec3 color; out vec4 shadowCoord; out float shadowNdl;
 void main() { vec3 p=position+corner*size;
+ // Face normal from the face shade (kCubeShade order -z,+z,-y,+y,+x,-x),
+ // so the fragment bias slopes like the model path instead of base-only.
+ vec3 n=shade>.925?vec3(0.,1.,0.):shade>.8?vec3(0.,0.,1.):shade>.725?vec3(1.,0.,0.):shade>.675?vec3(0.,0.,-1.):shade>.625?vec3(-1.,0.,0.):vec3(0.,-1.,0.);
+ shadowNdl=max(0.,dot(n,normalize(SHADOW_SUN_DIR)));
  gl_Position=vec4((p.x-camera.x)*projection.y,(p.y*camera.z-(p.z-camera.y)*camera.w+projection.x)*projection.z,(-(p.z-camera.y)*camera.z-p.y*camera.w)/20.,1.);
  shadowCoord=shadowMatrix*vec4(p,1.);
  color=tint*shade; })GLSL";
     const std::string fs = std::string("#version 300 es\nprecision mediump float;\n") + shadowShaderDefines() + R"GLSL(
-in vec3 color; in vec4 shadowCoord; uniform sampler2D shadowMap; uniform float shadowOn; out vec4 pixel;
+in vec3 color; in vec4 shadowCoord; in float shadowNdl; uniform sampler2D shadowMap; uniform float shadowOn; out vec4 pixel;
 void main() {
  float shadowFactor=1.;
  if(shadowOn>.5) {
   vec3 sc=shadowCoord.xyz/shadowCoord.w*.5+.5;
   if(all(greaterThanEqual(sc,vec3(0.)))&&all(lessThanEqual(sc,vec3(1.)))) {
-   float o=SHADOW_TEXEL*.5;
+   float bias=SHADOW_BIAS_BASE+SHADOW_BIAS_SLOPE*(1.-clamp(shadowNdl,0.,1.));
+   float o=SHADOW_TEXEL*SHADOW_PCF_RADIUS;
    float lit=0.;
-   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(-o,-o)).r);
-   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(o,-o)).r);
-   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(-o,o)).r);
-   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(o,o)).r);
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(-o,-o)).r);
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(o,-o)).r);
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(-o,o)).r);
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(o,o)).r);
    shadowFactor=mix(SHADOW_FLOOR,1.,lit*.25);
   }
  }
@@ -132,6 +137,39 @@ void main() {
           glDeleteShader(f);
       }
     }
+    // Pipeline warm: one masked instanced draw through each program,
+    // so the first box draw of a gameplay frame never pays backend
+    // preparation. State is restored; issue() re-sets the instance
+    // attribute pointers on every draw.
+    {
+      GLint viewport[4];
+      glGetIntegerv(GL_VIEWPORT, viewport);
+      const bool depthWas = glIsEnabled(GL_DEPTH_TEST) == GL_TRUE;
+      // The cube mesh buffer doubles as the warm instance source:
+      // the masked draw reads one instance from it and writes
+      // nothing, so no extra buffer is allocated.
+      glBindBuffer(GL_ARRAY_BUFFER, mesh);
+      glBindVertexArray(vao);
+      for (GLuint a = 2; a < 5; a++)
+        glVertexAttribPointer(a, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float),
+                              reinterpret_cast<void *>((a - 2) * 3 * sizeof(float)));
+      glViewport(0, 0, 1, 1);
+      glDisable(GL_DEPTH_TEST);
+      glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+      glDepthMask(GL_FALSE);
+      glUseProgram(program);
+      glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_BYTE, nullptr, 1);
+      if (depthProg) {
+        glUseProgram(depthProg);
+        glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_BYTE, nullptr, 1);
+      }
+      glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+      glDepthMask(GL_TRUE);
+      glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+      if (depthWas)
+        glEnable(GL_DEPTH_TEST);
+      glBindVertexArray(0);
+    }
     return glGetError() == GL_NO_ERROR;
   }
   void flush() {
@@ -173,6 +211,7 @@ void main() {
     auto &g = *static_cast<GpuBoxes *>(owner);
     if (!g.depthProg)
       return;
+    glStats.group = ShadowDepth; // R0: depth draws count in their own group
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
     glUseProgram(g.depthProg);

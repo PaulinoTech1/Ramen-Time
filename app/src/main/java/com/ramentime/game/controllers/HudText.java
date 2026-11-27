@@ -16,6 +16,48 @@ final class HudText {
   return first.replace(" - Phase ","  ·  Phase ").replace(" | ","  ·  ");
  }
  static boolean partyLine(String line) { return line.matches("P(1[0-2]|[1-9]) .*\\| HP .*\\| Eggs .*"); }
+ // Cursor span for scroll reveal (hardware finding F3, 2026-11-26): the
+ // pause menus mark the selected row with a leading marker line; the
+ // Miss Ramen order menu ends with a two-space cursor line; the Kuru
+ // counter carries the cursor inline after the tray segment. Returns
+ // {start,end} char offsets into text, or null when no cursor is
+ // present (fight text, plain dialogue), so reveal and menu widening
+ // never touch surfaces without a cursor. Priority: pause marker,
+ // then the Miss cursor line, then the first counter cursor segment
+ // (the pinned Selected hint names the acting player's action; the
+ // reveal keeps the first cursor segment on glass).
+ static int[] selectionSpan(String text) {
+  java.util.regex.Matcher pause=java.util.regex.Pattern.compile("(?m)^› .+$").matcher(text);
+  if(pause.find()) return new int[]{pause.start(),pause.end()};
+  java.util.regex.Matcher miss=java.util.regex.Pattern.compile("(?m)^  > .+$").matcher(text);
+  if(miss.find()) return new int[]{miss.start(),miss.end()};
+  int seg=text.indexOf("| > ");
+  if(seg>=0) { int end=text.indexOf('\n',seg); return new int[]{seg+2,end<0?text.length():end}; }
+  int rendered=text.indexOf("·  > ");
+  if(rendered>=0) { int end=text.indexOf('\n',rendered); return new int[]{rendered+3,end<0?text.length():end}; }
+  if(text.contains("BOWL BUILDER")) { int b=text.indexOf(": > "); if(b>=0) { int end=text.indexOf('\n',b); return new int[]{b+2,end<0?text.length():end}; } }
+  return null;
+ }
+ // Change-aware cursor span (F3): with several players on one panel,
+ // the cursor that moved is the one to reveal. Returns the cursor
+ // segment on the first line that differs from the previous text
+ // when that line carries a marker; otherwise the plain span.
+ static int[] changedSelectionSpan(String previous,String text) {
+  if(previous!=null && !previous.isEmpty()) {
+   String[] before=previous.split("\n",-1),after=text.split("\n",-1);
+   int offset=0;
+   for(int i=0;i<after.length;i++) {
+    if(i>=before.length || !after[i].equals(before[i])) {
+     int[] span=selectionSpan(after[i]);
+     if(span==null && text.contains("BOWL BUILDER")) { int b=after[i].indexOf(": > "); if(b>=0) span=new int[]{b+2,after[i].length()}; }
+     if(span!=null) return new int[]{offset+span[0],offset+span[1]};
+     break;
+    }
+    offset+=after[i].length()+1;
+   }
+  }
+  return selectionSpan(text);
+ }
  // Default control labels (the DEFAULT_KEYS bindings): the one-argument
  // readable() renders exactly as before. Callers with live bindings
  // pass an action->label function (GameActivity's buttonLabel over the

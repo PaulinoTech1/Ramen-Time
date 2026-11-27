@@ -69,6 +69,14 @@ public final class PauseScrollPolicyChecks {
   check(PauseScrollPolicy.pausedContentHeightPx(200,200,2.0f)==200,"the 100dp floor holds when the footer would eat the whole panel");
   check(PauseScrollPolicy.pausedContentHeightPx(1260,200,3.5f)==1060,"a taller paused panel gives up the same strip");
   check(PauseScrollPolicy.pausedContentHeightPx(1022,200,2.4375f)+200==1022,"scroll area plus footer equals the paused height: the card footprint is unchanged");
+  // Menu reveal + width (hardware finding F3, 2026-11-26): unpaused cursor panels reveal their cursor on text change; surfaces without a cursor never do.
+  check(PauseScrollPolicy.shouldRevealMenu(true,true),"a menu cursor reveals on text change");
+  check(!PauseScrollPolicy.shouldRevealMenu(true,false),"unchanged menu text does not reveal");
+  check(!PauseScrollPolicy.shouldRevealMenu(false,true),"a surface without a cursor never reveals");
+  check(PauseScrollPolicy.menuWidthPx(2404,2.4375f,29)==1560,"menu panels take the 640dp landscape cap");
+  check(PauseScrollPolicy.menuWidthPx(1080,2.4375f,29)==1022,"portrait menu width binds on the screen");
+  check(PauseScrollPolicy.menuWidthPx(2404,2.4375f,29,1.3f)==2028,"fontScale 1.3 scales the menu width cap");
+  check(PauseScrollPolicy.menuWidthPx(2404,2.4375f,29,0.85f)==1560,"fontScale below 1 never narrows the menu card");
   System.out.println("PauseScrollPolicyChecks: "+checks+" checks passed");
  }
 }

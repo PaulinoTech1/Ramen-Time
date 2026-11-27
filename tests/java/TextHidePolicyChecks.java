@@ -12,6 +12,10 @@ public final class TextHidePolicyChecks {
   check(!TextHidePolicy.hidden(true,true,false,false,guide),"the pause menu always shows");
   check(!TextHidePolicy.hidden(true,false,true,false,guide),"the map always shows");
   check(!TextHidePolicy.hidden(true,false,false,true,guide),"counter, shop, builder, cooking and fortune menus always show");
+  check(TextHidePolicy.suiteMenuOpen(true,false),"suite select/results is a menu surface");
+  check(!TextHidePolicy.suiteMenuOpen(true,true),"a live suite fight is not a menu surface");
+  check(!TextHidePolicy.suiteMenuOpen(false,false),"campaign play is not a suite menu surface");
+  check(!TextHidePolicy.hidden(true,false,false,TextHidePolicy.suiteMenuOpen(true,false),guide),"suite Results always shows so its retry prompt stays readable");
   check(!TextHidePolicy.hidden(true,false,false,false,"CONVERSATION | Geno"),"world conversations always show");
   check(!TextHidePolicy.hidden(true,false,false,false,null) || TextHidePolicy.hidden(true,false,false,false,null),"null text never throws");
   // The Create button.

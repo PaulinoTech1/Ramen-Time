@@ -24,6 +24,7 @@ final class GameHudView extends LinearLayout {
  private final LinearLayout party;
  private final Button pauseControl;
  private CharSequence source="";
+ private String prevStyled=""; // previous styled body text: the reveal targets the cursor segment on the line that changed (F3 multiplayer panels)
  private int selectionStart=-1; // char offset of the selected menu row in the body text, recorded by setText (-1: no selection styled); revealSelection scrolls it into view.
  private int selectionEnd=-1; // char offset just past the selected row's last character, recorded by setText (N-1: the reveal span runs to the row's last visual line, so a wrapped row reveals whole).
  // A18: the action->label function GameActivity supplies (buttonLabel
@@ -81,6 +82,7 @@ final class GameHudView extends LinearLayout {
   if(revealListener!=null) { body.getViewTreeObserver().removeOnGlobalLayoutListener(revealListener); revealListener=null; }
  }
  /** Scrolls the selected menu row into view inside the given ScrollView (pause menus only: the caller gates on paused and on no-reset, PauseScrollPolicy.shouldReveal). The row is the selection span recorded by setText, so the scrolled row is exactly the styled one; the offset follows PauseScrollPolicy (minimal movement, clamped). A one-shot layout listener waits for the post-setText layout pass: reading the layout synchronously here would see stale line positions from the previous text. The scroll is immediate, never animated, so a fast D-pad repeat never lags behind a trailing animation. */
+ boolean hasSelection() { return selectionStart>=0; }
  void revealSelection(android.widget.ScrollView scroll) {
   if(selectionStart<0) return;
   if(revealListener!=null) body.getViewTreeObserver().removeOnGlobalLayoutListener(revealListener);
@@ -143,6 +145,9 @@ final class GameHudView extends LinearLayout {
   }
   selectionStart=-1; selectionEnd=-1;
   SpannableStringBuilder styled=new SpannableStringBuilder(content.toString().trim());
+  int[] cursorSpan=HudText.changedSelectionSpan(prevStyled,styled.toString());
+  if(cursorSpan!=null) { selectionStart=cursorSpan[0]; selectionEnd=cursorSpan[1]; }
+  prevStyled=styled.toString();
   Matcher section=Pattern.compile("(?m)^(Cook|Menu|Kuru Kuru Ramen)$").matcher(styled);
   while(section.find()) {
    styled.setSpan(new ForegroundColorSpan(GOLD),section.start(),section.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -150,7 +155,6 @@ final class GameHudView extends LinearLayout {
   }
   Matcher selection=Pattern.compile("(?m)^› .+$").matcher(styled);
   while(selection.find()) {
-   if(selectionStart<0) { selectionStart=selection.start(); selectionEnd=selection.end(); }
    styled.setSpan(new android.text.style.BackgroundColorSpan(0xff33485f),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new ForegroundColorSpan(0xff9ef5ce),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

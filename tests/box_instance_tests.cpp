@@ -59,5 +59,17 @@ int main() {
   require(!boxVisible({1000, 0, 0, 1, 1, 1, 1, 1, 1}, c, 2, 6.4f));
   require(boxVisible({0, 0, 0, 1000, 1, 1000, 1, 1, 1}, c, 2, 6.4f));
   require(boxVisible({0, 0, 0, 0, 0, 0, 1, 1, 1}, c, 2, 6.4f));
+  // Shadow reach: a tall caster just past the sun-side edge casts
+  // into view and stays queued; a short one at the same spot is
+  // culled, and a tall caster on the far side casts away.
+  const CameraFrame g = gameplayCameraFrame();
+  require(boxVisible({13.5f, 2.f, 0, .5f, 1.f, .5f, 1, 1, 1}, g, 2, 6.4f));
+  require(!boxVisible({13.5f, .2f, 0, .5f, .2f, .5f, 1, 1, 1}, g, 2, 6.4f));
+  require(!boxVisible({-13.5f, 2.f, 0, .5f, 1.f, .5f, 1, 1, 1}, g, 2, 6.4f));
+  // Face NdotL for the box slope bias mirrors the shader table.
+  require(cubeFaceNdl(1.f) > .8f && cubeFaceNdl(1.f) < .81f);
+  require(cubeFaceNdl(.85f) > .52f && cubeFaceNdl(.85f) < .53f);
+  require(cubeFaceNdl(.75f) > .28f && cubeFaceNdl(.75f) < .29f);
+  require(cubeFaceNdl(.7f) == 0.f && cubeFaceNdl(.65f) == 0.f && cubeFaceNdl(.6f) == 0.f);
   std::cout << checks << " box instance checks passed\n";
 }

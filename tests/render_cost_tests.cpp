@@ -181,7 +181,7 @@ int main() {
   require(near(box.vertices[0].u,0) && near(box.vertices[0].v,0),"the first box vertex sits at UV (0,0)");
   for(const auto& v:box.vertices) require(v.u>=0 && v.u<=1 && v.v>=0 && v.v<=1,"every box UV is in 0..1");
   const auto sphere=sphereMesh(1,8,12);
-  require(sphere.vertices.size()==8*12*6,"a sphere mesh has lat*lon*6 vertices");
+  require(sphere.vertices.size()==12*(6*8-6),"a sphere mesh has lon*(6*lat-6) vertices (pole fans, no degenerate pole triangles)");
   require(validMesh(sphere),"a sphere mesh is valid");
   float minV=1, maxV=0;
   for(const auto& v:sphere.vertices) { require(v.u>=0 && v.u<=1 && v.v>=0 && v.v<=1,"every sphere UV is in 0..1"); minV=std::min(minV,v.v); maxV=std::max(maxV,v.v); }
@@ -254,7 +254,7 @@ int main() {
   const auto stones=buildShoreStones(19);
   require(modelMeshesValid(stones) && modelDiffers(stones,buildShoreStones(20)),"shore stones vary by seed");
   const auto tree=buildTreePlanter();
-  require(modelMeshesValid(tree) && modelTriangleCount(tree)==248,"the tree planter is valid at 248 triangles");
+  require(modelMeshesValid(tree) && modelTriangleCount(tree)==216,"the tree planter is valid at 216 triangles");
   for(const auto& builder:{buildBrickFacade(6,3,BrickVariant::AgeLight,11),buildCivicFacade(4,3,101),buildSidewalkSlab(6),buildSteelSashWindow(),buildSillCoping(3),buildRecessedDoorway(),buildAwning(3),buildLowWallPlanter(3),buildDrainGrille(),buildSignageBracket(),buildTreePlanter(),buildLoadingSillHoist(),buildStairStoop(),buildMarketStool(),buildMenuBoard(),buildWarmLantern(),buildConduitRun(),buildCableTray(3),buildFloorPlate(),buildLowDock(),buildReeds(),buildRowingBuoy(),buildHistoryPedestal(),buildBladeSign(),buildFoggedKitchenWindow(),buildVent(),buildGutter(3),buildFountainBasin(),buildLunchCar(),buildClapboardFacade(4,2,201),buildPaverCrosswalk(3),buildNeonTower()}) {
    require(modelMeshesValid(builder),"every kit primitive is valid");
    const auto b=modelBounds(builder);
@@ -310,8 +310,8 @@ int main() {
  {
   const auto demo=buildFullKitDemo();
   require(modelMeshesValid(demo),"the demo meshes are valid");
-  require(modelTriangleCount(demo)==2528,"the demo is 2528 triangles");
-  require(modelVertexCount(demo)==7584,"the demo is 7584 vertices");
+  require(modelTriangleCount(demo)==2400,"the demo is 2400 triangles");
+  require(modelVertexCount(demo)==7200,"the demo is 7200 vertices");
   require(modelVertexCount(demo)<=kKitScratchVertices,"the demo fits the 8190-vertex scratch capacity");
   require(modelVertexCount(demo)<kKitStaticCacheVertexLimit,"the demo is far below the cached() throw bound");
  }
@@ -328,7 +328,7 @@ int main() {
    require(modelVertexCount(m)<kKitStaticCacheVertexLimit,"every area kit is below the cached() throw bound");
    total+=modelTriangleCount(m);
   }
-  require(total==12652,"all ten area kits total 12652 triangles");
+  require(total==12448,"all ten area kits total 12448 triangles");
   require(total<=kKitTotalBudget,"the ten area kits total under the 25000-triangle budget");
   const auto disc=buildConvergenceDisc();
   require(modelTriangleCount(disc)==264 && modelTriangleCount(disc)<=kKitConvergenceDiscBudget,"the Convergence disc is 264 triangles, under its 400 budget");
@@ -396,10 +396,11 @@ int main() {
   require(kKitPerFrameUploadBytes==0,"the kit adds zero per-frame dynamic upload bytes");
   require(kKitStaticSlotsNeeded==1 && kKitSlotIndex==0 && kKitGpuStaticSlots==6,"the kit needs one slot, slot 0, of the 6 in GpuScene");
   // Worst-case dynamic models: a max-part legacy player (charging,
-  // poison 3, revive, dodge, slot 2 with the "3" glyph) is 1728
+  // poison 3, revive, dodge, slot 2 with the "3" glyph) is 1632
   // vertices. A max-part anime-figure player (June, slot 0, Stage B,
   // trimmed in Stage F, number glyph since the dots-to-numbers fix)
-  // is 5052 vertices in this state (Determined expression): the
+  // is 4620 vertices in this state (Determined expression, after the
+  // G1 pole-fan sphere savings): the
   // sculpted figure sets the new precedent for what a character costs
   // (style guide section 11.2), capped at the decided 5100-vertex
   // player budget in the anime-figure suite (player-numbers re-pin of
@@ -417,9 +418,9 @@ int main() {
   // pins the fallback path.
   std::size_t maxLegacyVerts=0;
   for(int i=1;i<4;i++) maxLegacyVerts=std::max(maxLegacyVerts,modelVertexCount(buildLegacyPlayerModel(i,p,10,true)));
-  require(maxLegacyVerts==1728,"a max-part legacy player model is 1728 vertices");
+  require(maxLegacyVerts==1632,"a max-part legacy player model is 1632 vertices");
   const std::size_t animeVerts=modelVertexCount(buildPlayerModel(0,p,10,true));
-  require(animeVerts==5052,"a max-part anime-figure player model is 5052 vertices");
+  require(animeVerts==4620,"a max-part anime-figure player model is 4620 vertices");
   require(animeVerts<=5100,"the anime figure fits its 5100-vertex budget");
   require(animeVerts<=kKitScratchVertices,"one anime-figure model fits one scratch flush");
   // 1 anime + 3 legacy-fallback players + 1 boss box (36 vertices)
@@ -435,7 +436,7 @@ int main() {
   // cached-slot throw, and the anime figure uses 8% of it. The
   // mixed fallback scene must fit two chunks.
   const std::size_t worstDynamic=animeVerts+3*maxLegacyVerts+36+192;
-  require(worstDynamic==10464,"the worst dynamic scene is 10464 vertices (1 anime + 3 legacy + boss + rain)");
+  require(worstDynamic==9744,"the worst dynamic scene is 9744 vertices (1 anime + 3 legacy + boss + rain)");
   require(worstDynamic<=2*kKitScratchVertices,"the worst dynamic scene fits two scratch chunks");
   // All-anime scene (Stage F: every slot is an anime figure): four
   // max-part anime models + boss + rain. It spans three scratch
@@ -443,7 +444,7 @@ int main() {
   // the binding bound stays the 65536-vertex cached-slot throw.
   std::size_t animeScene=36+192;
   for(int i=0;i<4;i++) animeScene+=modelVertexCount(buildPlayerModel(i,p,10,true));
-  require(animeScene==18858,"the all-anime scene is 18858 vertices (4 anime + boss + rain)");
+  require(animeScene==17334,"the all-anime scene is 17334 vertices (4 anime + boss + rain)");
   require(animeScene<=3*kKitScratchVertices,"the all-anime scene fits three scratch chunks");
   // Heaviest area kit as a static upload: 6228 vertices x 60 bytes.
   std::size_t heaviest=0;
@@ -600,6 +601,7 @@ int main() {
   require(defines.find("SHADOW_SUN_DIR vec3(0.35,1.0,0.65)") != std::string::npos, "shadow: shader defines carry the sun direction");
   require(defines.find("SHADOW_BIAS_BASE 0.0015") != std::string::npos, "shadow: shader defines carry the base bias");
   require(defines.find("SHADOW_FLOOR 0.2") != std::string::npos, "shadow: shader defines carry the shadow floor");
+  require(defines.find("SHADOW_PCF_RADIUS 1.0") != std::string::npos, "shadow: shader defines carry the PCF radius");
   // LookAt: orthonormal basis (rows are the axes), target in front,
   // degenerate straight-down light falls back and stays finite.
   {

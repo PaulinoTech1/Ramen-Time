@@ -41,7 +41,8 @@ struct Narrative {
  int stage{},visits{}; unsigned events{},flags{}; // events is the durable acknowledged-node ledger
  bool ready{},active{}; // ready: this visit's scene has not been acknowledged yet
  int selection{},lineTicks{}; std::array<bool,12> confirmHeld{},navHeld{},talkHeld{};
- void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); talkHeld.fill(true); }
+ bool pendingConfirm{}; // transient: a fresh confirm edge inside the min-tick window, honored when the window expires (O2)
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); talkHeld.fill(true); pendingConfirm=false; }
  // Seed only the Collect guard from the live input level at counter
  // entry: a press that begins after entry is fresh, while a level held
  // at entry stays guarded until release. A slot that cannot talk yet
@@ -82,8 +83,14 @@ struct Narrative {
    navHeld[i]=std::abs(z)>.3f;
   }
   if(!active) { if(talkEdge) talk(); return; }
-  if(stage==0 && ready && nav!=0) selection=(selection+nav+2)%2;
-  if(confirm && lineTicks>=kCounterMinTicks) { if(!emit(StoryEvent::Acknowledge)) close(); }
+  if(stage==0 && ready && nav!=0) { selection=(selection+nav+2)%2; pendingConfirm=false; }
+  // O2 (hardware session 2026-11-26): a fresh confirm tap inside the
+  // min-tick window was consumed by the edge latch and lost, so a
+  // single X press on a just-opened dialogue line did nothing. A fresh
+  // edge (never a level held from entry: requireRelease seeds the
+  // latch) is queued and honored when the window expires.
+  if(confirm && lineTicks<kCounterMinTicks) pendingConfirm=true;
+  if((confirm || pendingConfirm) && lineTicks>=kCounterMinTicks) { pendingConfirm=false; if(!emit(StoryEvent::Acknowledge)) close(); }
  }
 };
 inline bool validNarrative(const Narrative& n) {

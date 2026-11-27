@@ -135,15 +135,15 @@ int main() {
   // Sculpted part identity: lathes, heads, beaks, eyes, plumes.
   require(ka.parts[0].mesh.vertices.size()==288 && ka.parts[4].mesh.vertices.size()==144,"the sculpted Kettle boiler and hood are lathes");
   require(ka.parts[13].mesh.vertices.size()==72 && ka.parts[20].mesh.vertices.size()==72,"the sculpted Kettle feathers and crest are plumes");
-  require(ka.parts[16].mesh.vertices.size()==564 && ka.parts[17].mesh.vertices.size()==162 && ka.parts[18].mesh.vertices.size()==90,"the sculpted Kettle head, beak, and eye are shaped");
+  require(ka.parts[16].mesh.vertices.size()==528 && ka.parts[17].mesh.vertices.size()==162 && ka.parts[18].mesh.vertices.size()==60,"the sculpted Kettle head, beak, and eye are shaped");
   require(ca.parts[9].mesh.vertices.size()==240 && ca.parts[12].mesh.vertices.size()==144,"the sculpted Census torso and wings are shaped");
-  require(ca.parts[14].mesh.vertices.size()==564 && ca.parts[15].mesh.vertices.size()==162 && ca.parts[25].mesh.vertices.size()==72,"the sculpted Census head, beak, and crest are shaped");
+  require(ca.parts[14].mesh.vertices.size()==528 && ca.parts[15].mesh.vertices.size()==162 && ca.parts[25].mesh.vertices.size()==72,"the sculpted Census head, beak, and crest are shaped");
   require(ga.parts[0].mesh.vertices.size()==96 && ga.parts[2].mesh.vertices.size()==180,"the sculpted Glassbeak body and head are faceted lathes");
   require(ga.parts[3].mesh.vertices.size()==162 && ga.parts[6].mesh.vertices.size()==48 && ga.parts[11].mesh.vertices.size()==48,"the sculpted Glassbeak beak and shards are shaped");
-  require(ra.parts[2].mesh.vertices.size()==192 && ra.parts[4].mesh.vertices.size()==564,"the sculpted Rail body and head are shaped");
-  require(ra.parts[8].mesh.vertices.size()==162 && ra.parts[9].mesh.vertices.size()==90,"the sculpted Rail beak and eye are shaped");
-  require(ba.parts[3].mesh.vertices.size()==240 && ba.parts[4].mesh.vertices.size()==180 && ba.parts[5].mesh.vertices.size()==564,"the sculpted Brine body, belly, and head are shaped");
-  require(ba.parts[10].mesh.vertices.size()==90 && ba.parts[12].mesh.vertices.size()==162,"the sculpted Brine eye and beak are shaped");
+  require(ra.parts[2].mesh.vertices.size()==192 && ra.parts[4].mesh.vertices.size()==528,"the sculpted Rail body and head are shaped");
+  require(ra.parts[8].mesh.vertices.size()==162 && ra.parts[9].mesh.vertices.size()==60,"the sculpted Rail beak and eye are shaped");
+  require(ba.parts[3].mesh.vertices.size()==240 && ba.parts[4].mesh.vertices.size()==144 && ba.parts[5].mesh.vertices.size()==528,"the sculpted Brine body, belly, and head are shaped");
+  require(ba.parts[10].mesh.vertices.size()==60 && ba.parts[12].mesh.vertices.size()==162,"the sculpted Brine eye and beak are shaped");
   // Verbatim props: identical vertex geometry between legacy and
   // sculpted builds at the same tick and state.
   auto samePart=[&](const Model& a,const Model& b,std::size_t i) {
@@ -183,8 +183,8 @@ int main() {
   // Budgets: exact totals, all inside the decided 4000-vertex boss
   // budget, and far under the cached-slot bound.
   auto totalVerts=[&](const Model& m) { std::size_t n=0; for(const auto& p:m.parts) n+=p.mesh.vertices.size(); return n; };
-  require(totalVerts(ka)==3054 && totalVerts(ca)==2238 && totalVerts(ga)==1578,"sculpted group A totals are pinned (Kettle, Census, Glassbeak)");
-  require(totalVerts(ra)==1986 && totalVerts(ba)==3258,"sculpted group A totals are pinned (Rail, Brine)");
+  require(totalVerts(ka)==2862 && totalVerts(ca)==2142 && totalVerts(ga)==1470,"sculpted group A totals are pinned (Kettle, Census, Glassbeak)");
+  require(totalVerts(ra)==1890 && totalVerts(ba)==3078,"sculpted group A totals are pinned (Rail, Brine)");
   for(const auto* m:{&ka,&ca,&ga,&ra,&ba}) {
    require(totalVerts(*m)<=4000,"a sculpted group A model fits the 4000-vertex boss budget");
    require(totalVerts(*m)<65536,"a sculpted group A model fits the cached-slot bound");
@@ -236,8 +236,8 @@ int main() {
    require(near(meshBounds(buildAnimeBrineMatriarchModel(bb,0).parts[5].mesh).minY-meshBounds(ba.parts[5].mesh).minY,0.12f,0.01f),"the sculpted Brine head rises 0.12 on telegraph");
   }
   // Legacy identity: the fallback builders keep their exact totals.
-  require(totalVerts(kl)==2064 && totalVerts(cl)==1284 && totalVerts(gl)==1356,"legacy group A totals are pinned (Kettle, Census, Glassbeak)");
-  require(totalVerts(rl)==1320 && totalVerts(bl)==2904,"legacy group A totals are pinned (Rail, Brine)");
+  require(totalVerts(kl)==1920 && totalVerts(cl)==1236 && totalVerts(gl)==1260,"legacy group A totals are pinned (Kettle, Census, Glassbeak)");
+  require(totalVerts(rl)==1272 && totalVerts(bl)==2712,"legacy group A totals are pinned (Rail, Brine)");
  }
  // Deterministic: the same boss and tick build the same model twice.
  {

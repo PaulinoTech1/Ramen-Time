@@ -87,7 +87,14 @@ package com.ramentime.game.controllers;
  *    matches a live QTE prompt, so the central cue stays hidden
  *    during the beats, and cineHud strips the token everywhere so
  *    it never displays raw. QTEs need no new line: the central cue
- *    already names the exact button per player. */
+ *    already names the exact button per player.
+ * 9. Fight-HUD width (Boss directive 2026-11-26): a live fight
+ *    spreads the HUD card wider (combatWidthPx, 640dp cap) so the
+ *    party line and fight text wrap less and the block occupies
+ *    less vertical space over the arena. Fight HUD only: result
+ *    screens, menus, pause, lobby, world, and tutorial surfaces
+ *    keep their existing widths. The 40% height cap and top-pinned
+ *    scroll are unchanged, so the boss line still never drops. */
 final class FightHudPolicy {
  private FightHudPolicy() {}
  /** Fraction of the screen height a live-fight HUD block may cover. */
@@ -96,6 +103,16 @@ final class FightHudPolicy {
  static int combatCapPx(int screenHeightPx) { return Math.max(1,Math.round(screenHeightPx*COMBAT_CAP_FRACTION)); }
  /** The HUD block height for composed content under the cap. */
  static int clampHeight(int contentPx,int capPx) { return Math.max(0,Math.min(contentPx,capPx)); }
+ /** Width cap for the live-fight HUD card, in dp. Wider than the
+  * 420dp unpaused card so live-fight text wraps less and the block
+  * intrudes less into the playable space; screen margins still win
+  * on narrow windows. */
+ static final int COMBAT_WIDTH_DP=640;
+ /** The live-fight HUD card width in pixels: the 640dp cap bounded
+  * by the screen width minus both margins, never below 1px. */
+ static int combatWidthPx(int screenWidthPx,float density,int marginPx) { return combatWidthPx(screenWidthPx,density,marginPx,1f); }
+ /** Font-scale-aware width (D1 hypothesis, 2026-11-26): sp text grows with the system fontScale while a dp width cap does not, so at fontScale 1.3 the party line wrapped past the 40% height cap. Scaling the width cap by fontScale (never below the 1.0 budget) preserves the chars-per-line the dp budget assumed; screen margins still win. The 40% height cap is unchanged; D1 device retest remains owed. */
+ static int combatWidthPx(int screenWidthPx,float density,int marginPx,float fontScale) { float scale=Math.max(1f,fontScale); return Math.max(1,Math.min(screenWidthPx-marginPx*2,Math.round(COMBAT_WIDTH_DP*scale*density))); }
  /** The separator between party tokens in the compact live-fight line. */
  static final String PARTY_SEPARATOR=" · ";
  /** True when the fight branch composes the compact party line: the

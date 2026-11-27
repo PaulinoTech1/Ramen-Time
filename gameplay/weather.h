@@ -57,6 +57,20 @@ inline RainBatch rainBatch(const Weather& weather,float aspect) {
  }
  return batch;
 }
+// Wetness rebuild quantization: the wet hall and lake scenes rebuild
+// and re-upload their merged models whenever wetness moves, which is
+// every tick while raining (+2) and through ~1000 drying ticks (-1).
+// Quantizing the rebuild key to 20-milli steps bounds rebuilds to
+// 101 per full wet/dry cycle; endpoints stay exact (0 dry, 1000
+// saturated) and the rendered value moves by at most 0.01.
+inline constexpr int kWetnessQuantumMilli=20;
+inline int quantizedWetnessKey(int wetness) {
+ const int clamped=std::clamp(wetness,0,1000);
+ return (clamped+kWetnessQuantumMilli/2)/kWetnessQuantumMilli;
+}
+inline float quantizedWetnessValue(int wetness) {
+ return static_cast<float>(quantizedWetnessKey(wetness)*kWetnessQuantumMilli)/1000.f;
+}
 inline bool validWeather(const Weather& w) {
  const int phase=static_cast<int>(w.phase);
  return phase>=0 && phase<=3 && w.phaseTicks>=0 && w.phaseTicks<w.duration() && w.wetness>=0 && w.wetness<=1000 && w.particleTick>=0 && w.particleTick<3600;

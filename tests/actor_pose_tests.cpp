@@ -89,8 +89,65 @@ int main() {
     p.facingX = -1;
     require(key == actorKey(p,true));
     require(key != actorKey(p,false)); // the flag alone changes the key, so the cache rebuilds on fight entry/exit
-    p.health--;
-    require(key != actorKey(p,true));
+    // Resident bars: continuous values never rebuild. Health moves
+    // inside one side of the low threshold, charge progress, revive
+    // progress, and the breath step all leave the key unchanged;
+    // crossing the threshold rebuilds (fill colour and diamond).
+    p.health = 80;
+    p.reviveTicks = 37;
+    auto barKey = actorKey(p,true);
+    p.health = 90;
+    require(barKey == actorKey(p,true));
+    p.health = 34;
+    require(barKey != actorKey(p,true));
+    p.health = 80;
+    p.chargeTime = .9f;
+    require(barKey == actorKey(p,true));
+    p.reviveTicks = 80;
+    require(barKey == actorKey(p,true));
+    p.reviveTicks = 0;
+    require(barKey != actorKey(p,true)); // the revive bar part leaves the model
+    require(actorKey(p,true,false,3) == actorKey(p,true,false,9));
+  }
+  // Resident equivalence: a resident base build (full-width fills,
+  // breath step 0) under the shader replica (bar scale by fraction,
+  // breath lift as the breath uniform's upper-body y) reproduces the direct build at the same
+  // state and breath step, vertex for vertex.
+  for (int slot : {0, 1, 4, 7}) {
+    Player p;
+    p.connected = true;
+    p.health = 62;
+    p.x = 1.5f; p.z = -2.f;
+    p.facingX = .6f; p.facingZ = .8f;
+    p.charging = true; p.chargeTime = .45f;
+    p.reviveTicks = 37;
+    const int step = 5;
+    auto expected = buildPlayerModel(slot, p, 0, true, false, step);
+    auto base = buildPlayerModel(slot, actorBase(p), 0, true, false, 0, true);
+    require(expected.parts.size() == base.parts.size());
+    const auto bars = actorBarFractions(p);
+    const float bob = breathLift(step); // idle: actorBob is 0
+    for (size_t part = 0; part < base.parts.size(); part++) {
+      const int tag = actorTagForPart(base.parts[part], part, true, usesAnimeFigure(slot));
+      for (size_t i = 0; i < base.parts[part].mesh.vertices.size(); i++) {
+        auto v = base.parts[part].mesh.vertices[i];
+        if (tag == 17) v.x *= bars[0];
+        else if (tag == 18) v.x *= bars[1];
+        else if (tag == 19) v.x *= bars[2];
+        if (tag == 1 || (tag >= 3 && tag <= 6)) {
+          const float len = std::sqrt(p.facingX * p.facingX + p.facingZ * p.facingZ);
+          const float c = p.facingZ / len, s = p.facingX / len;
+          const float rx = v.x * c + v.z * s, rz = -v.x * s + v.z * c;
+          v.x = rx; v.z = rz;
+        }
+        v.x += p.x + (tag == 2 ? p.facingX * .6f : 0);
+        v.z += p.z + (tag == 2 ? p.facingZ * .6f : 0);
+        if (tag == 1 || tag == 5 || tag == 6) v.y += bob;
+        auto e = expected.parts[part].mesh.vertices[i];
+        require(std::abs(v.x - e.x) < .00001f && std::abs(v.y - e.y) < .00001f &&
+                std::abs(v.z - e.z) < .00001f);
+      }
+    }
   }
   std::cout << checks << " actor pose checks passed\n";
 }

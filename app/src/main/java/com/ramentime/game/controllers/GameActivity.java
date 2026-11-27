@@ -297,6 +297,17 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private MusicController music;
  private CuePlayer cues;
  private VoiceSpeaker voice;
+ // Option 1B Tensor G5 SRAM-resident NPC Social Brain (6.30 MiB INT8, <=4 Hz governor cap).
+ // Owned by GameActivity like VoiceSpeaker/MusicController; fail-closed on non-Tensor devices.
+ private NpcTpuBrain npcTpuBrain;
+ private final float[] npcTpuInput=new float[NpcTpuBrain.INPUT_FLOATS];
+ private final float[] npcTpuProsody=new float[]{1.0f,1.0f};
+ private int npcTpuPollFrames;
+ private native void setNpcTpuAvailable(boolean available);
+ private native int pollNpcTpuRequest(int presence,long nowMs,float[] inputOut);
+ private native boolean submitNpcTpuOutput(int speakerSlot,long nowMs,float[] logitsIn,float latencyMs);
+ private native void npcTpuVoiceProsody(long nowMs,float[] out2);
+ private native String npcTpuStatusText();
  // Pre-rendered video cutscenes (opening fight only): a TextureView +
  // MediaPlayer overlay owned by the Activity/main thread, following
  // the MusicController ownership pattern. Native owns the phase state
@@ -606,6 +617,19 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   catch(RuntimeException error) { cues=null; }
   try { voice=new VoiceSpeaker(this); }
   catch(RuntimeException error) { voice=null; }
+  try {
+   npcTpuBrain=NpcTpuBrain.createDefault(this,new NpcTpuBrain.Listener() {
+    @Override public void onReadyChanged(boolean isReady) {
+     if(nativeLoaded) setNpcTpuAvailable(isReady);
+    }
+    @Override public void onInferenceComplete(int speakerSlot,float[] logits552,float latencyMs) {
+     if(nativeLoaded) submitNpcTpuOutput(speakerSlot,android.os.SystemClock.uptimeMillis(),logits552,latencyMs);
+    }
+   });
+  } catch(RuntimeException error) {
+   npcTpuBrain=null;
+   if(nativeLoaded) setNpcTpuAvailable(false);
+  }
   controllers=new Controllers(this,this::publish);
   Bundle source=saved!=null?saved:getIntent().getExtras();
   if(source!=null) {
@@ -792,7 +816,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   boolean mapIsOpen=mapOpen();
   if(HudFocus.mapReplacesBranch(paused,liveFight,inWorld,mapIsOpen)) {hudScroll.setVisibility(View.VISIBLE);text=mapText();}
   // TextHidePolicy: there is always a way to clear the text; choices (pause, map, menus, conversations) always show.
-  boolean textMenuOpen=inCounter || inSoy || inBuilder || inChallenge || inCooking || inFortune;
+  boolean textMenuOpen=inCounter || inSoy || inBuilder || inChallenge || inCooking || inFortune || TextHidePolicy.suiteMenuOpen(bossSuite,fightActiveCached);
   if(TextHidePolicy.hidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString())) hudScroll.setVisibility(View.GONE);
   if(textToggle!=null) {
    boolean offerToggle=!TextHidePolicy.forcedVisible(paused,mapIsOpen,textMenuOpen,text.toString()) && (textHidden || text.length()>0);
@@ -813,12 +837,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(showFooter && pauseFooterText!=null && !pauseFooter.getText().toString().contentEquals(pauseFooterText)) pauseFooter.setText(pauseFooterText);
    pauseFooter.setVisibility(showFooter?View.VISIBLE:View.GONE);
   }
-  if(PauseScrollPolicy.shouldReveal(paused,hudChanged,pauseScrollReset)) hud.revealSelection(hudScroll);
+  if(PauseScrollPolicy.shouldReveal(paused,hudChanged,pauseScrollReset) || PauseScrollPolicy.shouldRevealMenu(hud.hasSelection(),hudChanged)) hud.revealSelection(hudScroll);
   float density=getResources().getDisplayMetrics().density;
   int margin=Math.round(12*density),screenWidth=getResources().getDisplayMetrics().widthPixels,screenHeight=getResources().getDisplayMetrics().heightPixels;
   // Paused width (Large UI FAIL 3): the old 360dp cap wasted the landscape window and wrapped the Next paragraph to most of the card, pushing the menu list below the fold. The paused card caps at 640dp (PauseScrollPolicy.pausedWidthPx); unpaused keeps 420dp.
+  // Fight-HUD widening (Boss directive 2026-11-26): a live fight spreads to the 640dp FightHudPolicy cap so fight text wraps less and the block intrudes less into the playable space; result screens and every non-fight surface keep 420dp.
   // 12-player visual fix (device finding 2026-11-24): a live fight used the 360dp combat width, at which the worst-case twelve-player party line wraps to five lines (228 chars) and its fifth line — carrying P12's egg count — falls below the 40% cap with the scroll pinned to the top. Combat now uses the same 420dp as the rest of the unpaused HUD, so the worst case wraps to four lines (161dp) and stays inside the cap.
-  int width=paused?PauseScrollPolicy.pausedWidthPx(screenWidth,density,margin):Math.min(screenWidth-margin*2,Math.round(420*density));
+  float fontScale=getResources().getConfiguration().fontScale;
+  int width=paused?PauseScrollPolicy.pausedWidthPx(screenWidth,density,margin):liveFight?FightHudPolicy.combatWidthPx(screenWidth,density,margin,fontScale):hud.hasSelection()?PauseScrollPolicy.menuWidthPx(screenWidth,density,margin,fontScale):Math.min(screenWidth-margin*2,Math.round(420*density));
   int gravity=combat?Gravity.TOP|Gravity.CENTER_HORIZONTAL:Gravity.TOP|Gravity.LEFT;
   // Fight-text fix: a live fight caps the HUD block at 40% of the screen height (FightHudPolicy), measured against the composed content so short content keeps its wrap height and tall content scrolls instead of covering the arena. Result screens and menus keep the old heights; showHud re-clamps every update.
   boolean assigned=!touchMode;
@@ -1785,6 +1811,13 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // the derived scene restores on handoff with no extra call.
   final int effectiveMusicScene=videoActive?2:musicScene;
   if(effectiveMusicScene!=lastMusicScene) { lastMusicScene=effectiveMusicScene; runOnUiThread(()->{ if(music!=null) { if(effectiveMusicScene==2) music.silence(); else music.scene(effectiveMusicScene==1); } }); }
+  // Option 1B Tensor G5 NPC Social Brain: proximity pre-warm poll at HUD cadence (every 10 exploring
+  // non-combat frames). Non-blocking: governor enforces combat rail-idle lock, thermal status < 2,
+  // proximity radius <= 4.5 (cancel > 5.5), and <= 4 Hz burst cap; worker thread runs TPU off-GL.
+  if(npcTpuBrain!=null && npcTpuBrain.isReady() && inWorld && !paused && !fightActiveCached && ++npcTpuPollFrames%10==0) {
+   final int npcSlot=pollNpcTpuRequest(mask,android.os.SystemClock.uptimeMillis(),npcTpuInput);
+   if(npcSlot>=0) npcTpuBrain.submitAsync(npcSlot,npcTpuInput);
+  }
   // Voice milestone (C4): poll the native utterance queue at the HUD cadence (a change flag or every 10th frame). The sequence/stop pair is claimed on this thread so each event is queued once; speech itself runs on the UI thread, like the chat cue.
   // Batch 3 hardening (H1): while paused, the pause menu owns the voice (speakPauseMenu in showHud). The native queue still refreshes on steps=0 renders, so a presence change during the pause is claimed on resume and speaks then; polling here would speak covered content over the menu.
   if(voice!=null && !paused && (hudDirty || ++voicePollFrames%10==0)) {
@@ -1792,7 +1825,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    final long voiceSeq=VoicePolicy.parseSequence(voiceEventText),voiceStop=VoicePolicy.parseStop(voiceEventText);
    final String voiceText=VoicePolicy.parseText(voiceEventText);
    final boolean voiceSeqChanged=voiceSeq>=0 && voiceSeq!=lastVoiceSequence,voiceStopChanged=voiceStop>=0 && voiceStop!=lastVoiceStop;
-   if(voiceSeqChanged || voiceStopChanged) { lastVoiceSequence=voiceSeq; lastVoiceStop=voiceStop; runOnUiThread(()->{ if(voice==null) return; voice.setMuted(music!=null && music.muted()); if(voiceStopChanged) voice.stop(); if(voiceSeqChanged && !voiceText.isEmpty()) voice.speak(VoicePolicy.clean(HudText.readable(voiceText,action->buttonLabel(controllers.keyCodeFor(-1,action))))); }); }
+   if(voiceSeqChanged || voiceStopChanged) {
+    lastVoiceSequence=voiceSeq; lastVoiceStop=voiceStop;
+    float rateMul=1.0f,pitchMul=1.0f;
+    if(inWorld && voiceSeqChanged && !voiceText.isEmpty() && npcTpuBrain!=null && npcTpuBrain.isReady()) {
+     npcTpuVoiceProsody(android.os.SystemClock.uptimeMillis(),npcTpuProsody);
+     rateMul=npcTpuProsody[0]; pitchMul=npcTpuProsody[1];
+    }
+    final float speakRate=rateMul,speakPitch=pitchMul;
+    runOnUiThread(()->{ if(voice==null) return; voice.setMuted(music!=null && music.muted()); if(voiceStopChanged) voice.stop(); if(voiceSeqChanged && !voiceText.isEmpty()) voice.speak(VoicePolicy.clean(HudText.readable(voiceText,action->buttonLabel(controllers.keyCodeFor(-1,action)))),speakRate,speakPitch); });
+   }
   }
   if(bossSuite && !fightActiveCached) { // Boss Suite (S1): the select/results text owns the HUD while no fight is live; suite fights fall through to the fight branch below. The pause overlay still wins when paused, inside showHud.
    if(hudDirty || ++frames%10==0) { hudDirty=false; final String label=suiteResultsDisplay(bossSuiteText()); runOnUiThread(()->showHud(label)); }
@@ -2094,7 +2136,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  @Override protected void onResume() { super.onResume(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); surface.queueEvent(()->{ last=0; accumulator=0; }); surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
  @Override protected void onPause() { videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
- @Override protected void onDestroy() { videoStopSilent(); if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); framePacing.detach(); super.onDestroy(); }
+ @Override protected void onDestroy() { videoStopSilent(); if(npcTpuBrain!=null) { npcTpuBrain.close(); npcTpuBrain=null; } if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); framePacing.detach(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.
  // Boss Suite (Batch S0, B6 Layer 2): in suite mode the record
  // capture is skipped so no suite record enters the Bundle, while

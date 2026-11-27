@@ -275,5 +275,25 @@ int main() {
   std::array<Input,12> in{}; in[0].connected=true; for(int t=0;t<5;t++) s.step(in,1);
   check(loaded && s.meal.counterOpen && s.meal.diners[0].tray[0]==6 && s.meal.diners[0].missTrayCount()==0 && s.meal.diners[0].antidotes==2 && missFull && v3.rfind("RTMEAL 4 ",0)==0 && re);
  }
+ // F1/F2 (hardware session 2026-11-26): a Miss Ramen bowl carried back
+ // can be eaten at the Kuru counter, and the Selected line names every
+ // counter action. Party state mirrors the session: PECKISH, 0 tickets,
+ // uneaten #812 bowls on the Miss tray.
+ {
+  Session s; s.fortune.page=3; s.opening=MarketOpening::afterOrder(); s.progress.result=RunResult::Victory; s.arena.targetHealth=0; s.meal.open();
+  auto& d=s.meal.diners[0]; d.fullness=39; d.tickets=0; d.missTray[0]=2;
+  check(tierOf(d.fullness)==HungerTier::Peckish);
+  check(s.focusCounterAction(0,3) && d.cursor==kActionEatMissBase); // Choose food selects the carried bowl's Eat action
+  check(s.counterMenuHint(0).find("Selected: Eat #812 (2 in tray)")!=std::string::npos);
+  std::array<Input,12> in{}; in[0].connected=true; for(int t=0;t<25;t++) s.step(in,1);
+  in[0].fire=true; s.step(in,1); in[0].fire=false; s.step(in,1);
+  check(d.missTray[0]==1 && d.fullness==74 && tierOf(d.fullness)==HungerTier::Satisfied && d.tickets==0);
+  check(resultText(d).find("Ate #812")!=std::string::npos);
+  d.cursor=kActionAntidote; check(s.counterMenuHint(0).find("Selected: Buy Antidote")!=std::string::npos);
+  d.cursor=kActionFestival; check(s.counterMenuHint(0).find("Selected: Super Bowl Ramen Festival")!=std::string::npos);
+  d.cursor=kActionTalk; check(s.counterMenuHint(0).find("Selected: Talk to Mabel")!=std::string::npos);
+  d.cursor=kActionEatMissBase+1; check(s.counterMenuHint(0).find("Selected: Eat Showroom Special")!=std::string::npos);
+  check(actionLabel(d,kActionEatMissBase).find("Eat #812 (have 1)")!=std::string::npos);
+ }
  std::printf("%d counter-input checks passed\n",checks);
 }

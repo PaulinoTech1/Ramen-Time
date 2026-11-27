@@ -48,8 +48,8 @@ int main() {
  // Exact triangle counts, so a silent geometry change is caught.
  require(modelTriangleCount(buildBancroftTowerVista())==108,"Bancroft Tower relief is 108 triangles");
  require(modelTriangleCount(buildMechanicsHallVista())==96,"Mechanics Hall relief is 96 triangles");
- require(modelTriangleCount(buildElmParkVista())==264,"Elm Park green mass is 264 triangles");
- require(modelTriangleCount(buildGreenHillParkVista())==276,"Green Hill Park green mass is 276 triangles");
+ require(modelTriangleCount(buildElmParkVista())==228,"Elm Park green mass is 228 triangles");
+ require(modelTriangleCount(buildGreenHillParkVista())==236,"Green Hill Park green mass is 236 triangles");
  require(modelTriangleCount(buildAntiquarianSocietyVista())==120,"AAS panel is 120 triangles");
  // Background-only: not walkable, not a trigger.
  for(int i=0;i<kVistaCount;i++) {
@@ -154,13 +154,13 @@ int main() {
    const auto m=buildAreaVistaModel(area);
    require(modelMeshesValid(m),"every area vista model is valid");
    total+=modelTriangleCount(m);
-   if(area==AreaId::WorcesterCommon) require(modelTriangleCount(m)==108+96+264,"the Common vista total is 468 triangles");
-   if(area==AreaId::Market) require(modelTriangleCount(m)==276,"the Market vista total is 276 triangles");
+   if(area==AreaId::WorcesterCommon) require(modelTriangleCount(m)==108+96+228,"the Common vista total is 432 triangles");
+   if(area==AreaId::Market) require(modelTriangleCount(m)==236,"the Market vista total is 236 triangles");
    if(area==AreaId::NorwichStreet) require(modelTriangleCount(m)==120,"the Norwich vista total is 120 triangles");
    if(area!=AreaId::WorcesterCommon && area!=AreaId::Market && area!=AreaId::NorwichStreet)
     require(modelTriangleCount(m)==0,"areas without a vista get no vista geometry");
   }
-  require(total==864,"all five vistas total 864 triangles");
+  require(total==788,"all five vistas total 788 triangles");
  }
  std::cout<<"vistas: "<<checks<<" checks passed\n";
  return 0;

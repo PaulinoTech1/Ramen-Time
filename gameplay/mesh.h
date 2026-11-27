@@ -107,24 +107,37 @@ inline Mesh boxMesh(float hx,float hy,float hz) {
  return m;
 }
 // A UV sphere (lat/long), radius r, latSegments x lonSegments quads.
-// Vertex count = latSegments * lonSegments * 6. Normals are the radial
-// direction; the shade is flat 1 (M10 shades it from the normal).
+// Vertex count = lonSegments * (6 * latSegments - 6): the two pole
+// bands are fans of lonSegments triangles each, the middle bands are
+// quads. The naive quad grid emitted one degenerate (zero-area)
+// triangle per pole segment; the fans emit exactly the triangles the
+// grid rasterized, in the same order with the same per-segment pole
+// UVs, so the rendered surface is unchanged and only the wasted pole
+// vertices are gone (4x6: 144 -> 108, 6x8: 288 -> 240, 8x12: 576 ->
+// 504). Normals are the radial direction; the shade is flat 1 (M10
+// shades it from the normal). latSegments >= 2 (every caller).
 inline Mesh sphereMesh(float r,int latSegments=8,int lonSegments=12) {
  Mesh m;
  const float pi=3.14159265f;
- for(int la=0;la<latSegments;la++) {
+ auto pt=[&](int la,int lo) {
+  const float t=pi*static_cast<float>(la)/static_cast<float>(latSegments);
+  const float p=2.f*pi*static_cast<float>(lo)/static_cast<float>(lonSegments);
+  const float x=std::sin(t)*std::cos(p), y=std::cos(t), z=std::sin(t)*std::sin(p);
+  return MeshVertex{x*r,y*r,z*r,x,y,z,1.f,p/(2.f*pi),t/pi};
+ };
+ for(int lo=0;lo<lonSegments;lo++) {
+  const auto b=pt(0,lo+1), d=pt(1,lo+1), c=pt(1,lo);
+  m.vertices.insert(m.vertices.end(),{b,d,c});
+ }
+ for(int la=1;la<latSegments-1;la++) {
   for(int lo=0;lo<lonSegments;lo++) {
-   const float t0=pi*static_cast<float>(la)/static_cast<float>(latSegments);
-   const float t1=pi*static_cast<float>(la+1)/static_cast<float>(latSegments);
-   const float p0=2.f*pi*static_cast<float>(lo)/static_cast<float>(lonSegments);
-   const float p1=2.f*pi*static_cast<float>(lo+1)/static_cast<float>(lonSegments);
-   auto pt=[&](float t,float p) {
-    const float x=std::sin(t)*std::cos(p), y=std::cos(t), z=std::sin(t)*std::sin(p);
-    return MeshVertex{x*r,y*r,z*r,x,y,z,1.f,p/(2.f*pi),t/pi};
-   };
-   const auto a=pt(t0,p0), b=pt(t0,p1), c=pt(t1,p0), d=pt(t1,p1);
+   const auto a=pt(la,lo), b=pt(la,lo+1), c=pt(la+1,lo), d=pt(la+1,lo+1);
    m.vertices.insert(m.vertices.end(),{a,b,c,b,d,c});
   }
+ }
+ for(int lo=0;lo<lonSegments;lo++) {
+  const auto a=pt(latSegments-1,lo), b=pt(latSegments-1,lo+1), c=pt(latSegments,lo);
+  m.vertices.insert(m.vertices.end(),{a,b,c});
  }
  ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
  return m;
@@ -207,7 +220,7 @@ inline Mesh mergeMeshes(const Mesh& a,const Mesh& b) {
 // for the Kuru Kuru logo texture. Defaults reproduce the
 // old flat-colour look exactly: no texture, rough dielectric. Existing
 // builders keep working unchanged; only the kit opts parts into textures.
-struct ModelPart { Mesh mesh; float r{}, g{}, b{}; float roughness{0.85f}, metalness{0.f}; int textureSlot{-1}; };
+struct ModelPart { Mesh mesh; float r{}, g{}, b{}; float roughness{0.85f}, metalness{0.f}; int textureSlot{-1}; int poseTag{0}; };
 // Sentinel textureSlot for the Kuru Kuru logo texture (GL_TEXTURE2, see
 // uploadLogoTexture in gfx.h): NOT an atlas tile. The fragment shader
 // branches on this value BEFORE the atlas lookup (16 would otherwise

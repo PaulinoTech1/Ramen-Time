@@ -57,7 +57,7 @@ int main() {
   // Relief vertex counts, in kProfileSymbols order: bowl, moon,
   // feather, star, lantern, wave, flame, leaf, sun, spoon, egg,
   // chopsticks. The apron panel + tie baseline is 276 vertices.
-  static constexpr std::size_t reliefVerts[12]={72,60,90,60,96,72,90,126,96,120,144,96};
+  static constexpr std::size_t reliefVerts[12]={72,60,90,60,96,72,90,126,96,96,108,96};
   for(int s=0;s<12;s++) {
    const auto r=animeSymbolReliefMesh(s);
    require(validMesh(r),"every symbol relief is a valid mesh");
@@ -80,7 +80,7 @@ int main() {
   for(int i=0;i<12;i++) {
    require(usesAnimeFigure(i),"every slot uses the anime figure");
    const auto m=buildPlayerModel(i,alivePlayer(),0,true);
-   require(m.parts.size()==static_cast<std::size_t>(14+playerNumberPartCount(i+1)),"the fight model is 12 core + health bar + number glyph");
+   require(m.parts.size()==static_cast<std::size_t>(15+playerNumberPartCount(i+1)),"the fight model is 12 core + health bar + number glyph");
    const auto e=buildPlayerModel(i,alivePlayer(),0,false);
    require(e.parts.size()==static_cast<std::size_t>(12+playerNumberPartCount(i+1)),"the exploration model drops the health bar");
    float r,g,b; playerColor(i,r,g,b);
@@ -131,7 +131,7 @@ int main() {
    const float expect=tmpl.silhouette==1?1.57f+0.1248f:1.57f;
    const auto bb=meshBounds(m.parts[12].mesh);
    require(near((bb.minY+bb.maxY)/2,expect,0.002f),"the health backdrop sits at the variant bar height");
-   const auto mb=meshBounds(m.parts[14].mesh);
+   const auto mb=meshBounds(m.parts[15].mesh);
    require(near((mb.minY+mb.maxY)/2,1.85f,0.01f),"the first number part (plate) stays at head height");
   }
  }
@@ -148,7 +148,7 @@ int main() {
   Player q; q.connected=true; q.health=100; q.charging=true; q.chargeTime=1.f;
   q.poisonDoses=3; q.reviveTicks=45; q.dodgeTime=5; q.dodgeX=1; q.dodgeZ=0;
   // Max-part Determined totals, measured, in slot order.
-  static constexpr std::size_t worstDetermined[12]={5052,4392,4578,4608,4668,4812,4458,4602,4788,4704,4692,4536};
+  static constexpr std::size_t worstDetermined[12]={4620,4056,4218,4212,4296,4368,4146,4290,4428,4224,4188,4176};
   for(int i=0;i<12;i++) {
    for(auto e:{FaceExpression::Neutral,FaceExpression::Happy,FaceExpression::Determined,FaceExpression::Hurt}) {
     const auto m=buildAnimePlayerModel(i,q,10,true,e);
@@ -160,7 +160,7 @@ int main() {
   // June byte-identity: the Hurt core vector is unchanged by the
   // Stage F refactor (F1 trim already applied).
   const auto june=buildAnimePlayerModel(0,q,10,true,FaceExpression::Hurt);
-  static constexpr std::size_t juneCore[12]={384,564,384,384,144,408,408,348,384,300,216,816};
+  static constexpr std::size_t juneCore[12]={384,528,348,348,108,348,348,348,336,300,180,696};
   for(int i=0;i<12;i++) require(june.parts[static_cast<std::size_t>(i)].mesh.vertices.size()==juneCore[i],"June's Hurt core vector is unchanged");
  }
  // --- Distinctness: hair, headwear, back item, and core signatures ---
@@ -202,14 +202,14 @@ int main() {
   require(!animeFigureValid(emptyPart),"an empty part fails validation");
   // The legacy builder is byte-identical: part counts for all
   // slots, vertex counts for the three measured slots.
-  static constexpr std::size_t legacyBase[4]={0,1476,1584,1512};
+  static constexpr std::size_t legacyBase[4]={0,1428,1488,1428};
   for(int i=0;i<12;i++) {
    const auto legacy=buildLegacyPlayerModel(i,alivePlayer(),0,true);
-   require(legacy.parts.size()==static_cast<std::size_t>(13+playerNumberPartCount(i+1)),"the legacy model keeps its 11-core layout");
+   require(legacy.parts.size()==static_cast<std::size_t>(14+playerNumberPartCount(i+1)),"the legacy model keeps its 11-core layout");
    require(modelIdentical(legacy,buildLegacyPlayerModel(i,alivePlayer(),0,true)),"the legacy build is deterministic");
    if(i>=1 && i<4) require(modelVerts(legacy)==legacyBase[i],"the legacy vertex count matches the re-pinned glyph total");
   }
-  require(buildLegacyPlayerModel(0,alivePlayer(),0,true).parts.size()==16,"the legacy slot-0 model still has 16 parts");
+  require(buildLegacyPlayerModel(0,alivePlayer(),0,true).parts.size()==17,"the legacy slot-0 model still has 17 parts");
  }
  // --- Expressions + breathing apply to non-June slots (Pax) ---
  {

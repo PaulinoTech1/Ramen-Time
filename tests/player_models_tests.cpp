@@ -60,12 +60,12 @@ bool hasDigitInPlayerColorAtHead(const Model& m,float r,float g,float b) {
 }
 } // namespace
 int main() {
- // --- Per-player part counts: 14 base (12 anime core + health bar) plus the number glyph ---
+ // --- Per-player part counts: 15 base (12 anime core + health backdrop/fill/tick) plus the number glyph ---
  {
-  require(buildPlayerModel(0,alivePlayer(),0,true).parts.size()==17,"June has 17 parts (14 base + 3 number parts for \"1\")");
-  require(buildPlayerModel(1,alivePlayer(),0,true).parts.size()==20,"Theo has 20 parts (14 base + 6 number parts for \"2\")");
-  require(buildPlayerModel(2,alivePlayer(),0,true).parts.size()==20,"Wren has 20 parts (14 base + 6 number parts for \"3\")");
-  require(buildPlayerModel(3,alivePlayer(),0,true).parts.size()==19,"Sol has 19 parts (14 base + 5 number parts for \"4\")");
+  require(buildPlayerModel(0,alivePlayer(),0,true).parts.size()==18,"June has 18 parts (15 base + 3 number parts for \"1\")");
+  require(buildPlayerModel(1,alivePlayer(),0,true).parts.size()==21,"Theo has 21 parts (15 base + 6 number parts for \"2\")");
+  require(buildPlayerModel(2,alivePlayer(),0,true).parts.size()==21,"Wren has 21 parts (15 base + 6 number parts for \"3\")");
+  require(buildPlayerModel(3,alivePlayer(),0,true).parts.size()==20,"Sol has 20 parts (15 base + 5 number parts for \"4\")");
  }
  // --- Identity: body colour, apron secondary, headwear, back item, number ---
  {
@@ -74,7 +74,7 @@ int main() {
    const auto m=buildPlayerModel(i,alivePlayer(),0,true);
    float r,g,b; playerColor(i,r,g,b);
    require(m.parts[0].r==r && m.parts[0].g==g && m.parts[0].b==b,"the torso carries the player's colour");
-   require(m.parts[1].mesh.vertices.size()!=6*8*6,"the head is a shaped lathe, not the old sphere");
+   require(m.parts[1].mesh.vertices.size()!=8*(6*6-6),"the head is a shaped lathe, not the old sphere");
    require(m.parts[1].r==.85f && near(m.parts[1].g,.72f),"the head is skin-toned");
    require(near(m.parts[7].r,apron[i][0]) && near(m.parts[7].g,apron[i][1]) && near(m.parts[7].b,apron[i][2]),"the apron carries the player's secondary colour");
    require(!(near(m.parts[7].r,r) && near(m.parts[7].g,g) && near(m.parts[7].b,b)),"the apron colour differs from the body colour");
@@ -89,16 +89,16 @@ int main() {
   require(buildPlayerModel(2,alivePlayer(),0,true).parts[9].mesh.vertices.size()==108,"Wren's feather clip is a vane plus a pin");
   require(buildPlayerModel(3,alivePlayer(),0,true).parts[9].mesh.vertices.size()==180,"Sol's bandana is a wide band plus a knot and tail");
   // Back items differ per player: June spoon, Theo towel, Wren notebook, Sol ladle.
-  require(buildPlayerModel(0,alivePlayer(),0,true).parts[10].mesh.vertices.size()==216,"June's tasting spoon is a handle plus a bowl");
+  require(buildPlayerModel(0,alivePlayer(),0,true).parts[10].mesh.vertices.size()==180,"June's tasting spoon is a handle plus a bowl");
   require(buildPlayerModel(1,alivePlayer(),0,true).parts[10].mesh.vertices.size()==108,"Theo's towel is a draped cloth plus a fold");
   require(buildPlayerModel(2,alivePlayer(),0,true).parts[10].mesh.vertices.size()==120,"Wren's notebook is a cover plus pages plus a spine");
-  require(buildPlayerModel(3,alivePlayer(),0,true).parts[10].mesh.vertices.size()==216,"Sol's ladle is a handle plus a bowl");
+  require(buildPlayerModel(3,alivePlayer(),0,true).parts[10].mesh.vertices.size()==180,"Sol's ladle is a handle plus a bowl");
   require(!near(buildPlayerModel(0,alivePlayer(),0,true).parts[10].r,buildPlayerModel(2,alivePlayer(),0,true).parts[10].r,0.01f),"the spoon and the notebook differ in colour as well as shape");
  }
  // --- The held egg sits in front of the player along the facing direction ---
  {
   const auto m=buildPlayerModel(0,alivePlayer(),0,true);
-  require(m.parts[4].mesh.vertices.size()==4*6*6,"the held egg is a sphere");
+  require(m.parts[4].mesh.vertices.size()==6*(6*4-6),"the held egg is a pole-fan sphere");
   require(m.parts[4].r==1.f && m.parts[4].g==1.f && m.parts[4].b==1.f,"the held egg is white");
   // Default facing (0,-1): the egg is 0.6 behind in z, at hand height.
   require(near(centreX(m.parts[4].mesh),0.f) && near(centreZ(m.parts[4].mesh),3.5f-.6f) && near(centreY(m.parts[4].mesh),.35f),"the egg sits 0.6 along the facing direction at hand height");
@@ -173,6 +173,17 @@ int main() {
   require(near(hm.parts[13].r,1.f),"a low-health player's health fill is red");
   const auto hb=meshBounds(hm.parts[13].mesh);
   require(near(hb.maxX-hb.minX,.38f*.2f*2,0.05f),"the health fill width scales with health");
+  // G1 shape cues: the white threshold tick stands at the 35 HP fill
+  // edge and rises past the backdrop; the low-health diamond appears
+  // only under 35 HP. Shape and position carry the state.
+  require(m.parts[14].r==1.f && m.parts[14].g==1.f && m.parts[14].b==1.f,"the threshold tick is white");
+  const auto tb=meshBounds(m.parts[14].mesh);
+  require(near((tb.minX+tb.maxX)/2,.133f,0.005f),"the tick stands at the 35 HP fill edge");
+  require(near(tb.maxY-tb.minY,.10f,0.005f),"the tick rises past the backdrop height");
+  require(m.parts[15].r==.12f,"at full health the part after the tick is the number plate, no diamond");
+  require(hm.parts[15].r==1.f && hm.parts[15].mesh.vertices.size()==24,"a low-health player carries the white diamond marker");
+  const auto db=meshBounds(hm.parts[15].mesh);
+  require(near((db.minX+db.maxX)/2,.26f,0.01f),"the diamond sits right of the bar");
  }
  // --- Outside a boss fight the health bar is gone: two fewer parts ---
  {
@@ -188,13 +199,13 @@ int main() {
   for(const auto& part:m.parts) if(near(centreY(part.mesh),1.57f,0.01f) || near(centreY(part.mesh),1.58f,0.01f)) hasHealth=true;
   require(!hasHealth,"no part sits at the health bar height outside a fight");
   const auto fm=buildPlayerModel(0,alivePlayer(),0,true);
-  require(fm.parts.size()==m.parts.size()+2,"a fight adds exactly the backdrop and the fill");
+  require(fm.parts.size()==m.parts.size()+3,"a fight adds exactly the backdrop, the fill, and the tick");
  }
  // --- Status parts appear only when the state says so; disconnect dims ---
  {
   auto p=alivePlayer(); p.poisonDoses=2; p.charging=true; p.chargeTime=.5f; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   const auto m=buildPlayerModel(0,p,0,true);
-  require(m.parts.size()==17+3,"poison, charge, and dodge-ghost parts appear when the state says so");
+  require(m.parts.size()==18+3,"poison, charge, and dodge-ghost parts appear when the state says so");
   auto q=alivePlayer(); q.connected=false;
   const auto dm=buildPlayerModel(0,q,0,true);
   require(near(dm.parts[0].r,.2f*.35f,0.01f),"a disconnected player is dimmed");
@@ -218,7 +229,7 @@ int main() {
  // justification); the binding bound in production is the
  // 65536-vertex cached slot.
  {
-  static constexpr std::size_t baseVerts[4]={4908,4248,4434,4464};
+  static constexpr std::size_t baseVerts[4]={4476,3912,4074,4068};
   for(int i=0;i<4;i++) {
    const auto m=buildPlayerModel(i,alivePlayer(),0,true);
    require(meshesValid(m),"every player model part is a valid mesh");
@@ -227,9 +238,9 @@ int main() {
   }
   // Worst case: the vertex-heaviest legacy-fallback player (Wren
   // or Sol, via the legacy builder directly) with poison 3, revive,
-  // charge and dodge is 1728 vertices (slot 2: the "3" glyph is 6
+  // charge and dodge is 1632 vertices (slot 2: the "3" glyph is 6
   // parts where the old 3 markers were 3); June in the same state is
-  // 5052 after the player-numbers glyph (was 4980 with 1 marker).
+  // 4620 after the G1 pole-fan sphere savings (was 5052).
   // One anime + three legacy-fallback models plus one boss box and
   // rain fit two 8190-vertex scratch chunks; the all-anime scene is
   // pinned in render_cost_tests.
@@ -238,11 +249,22 @@ int main() {
   p.x=0; p.z=0; p.facingX=1; p.facingZ=0;
   std::size_t worstLegacy=0;
   for(int i=1;i<4;i++) worstLegacy=std::max(worstLegacy,modelVerts(buildLegacyPlayerModel(i,p,10,true)));
-  require(worstLegacy==1728,"a max-part legacy player model is 1728 vertices");
+  require(worstLegacy==1632,"a max-part legacy player model is 1632 vertices");
   const std::size_t worstAnime=modelVerts(buildPlayerModel(0,p,10,true));
-  require(worstAnime==5052,"a max-part anime-figure player model is 5052 vertices");
+  require(worstAnime==4620,"a max-part anime-figure player model is 4620 vertices");
   const std::size_t worstDynamic=worstAnime+3*worstLegacy+36+192;
-  require(worstDynamic==10464 && worstDynamic<=2*8190,"the worst dynamic scene is 10464 vertices, inside two scratch chunks");
+  require(worstDynamic==9744 && worstDynamic<=2*8190,"the worst dynamic scene is 9744 vertices, inside two scratch chunks");
+  // G1: the low-health diamond is the only health-dependent part, so
+  // the true worst case is the same state at 34 HP.
+  p.health=34;
+  const std::size_t worstLow=modelVerts(buildPlayerModel(0,p,10,true));
+  require(worstLow==4644 && worstLow<=5100,"a max-part low-health anime player is 4644 vertices, inside the 5100 budget");
+  // The guard ring (240 vertices) is the one status part the older
+  // worst-state constructions omitted; pin the true builder worst
+  // case with it present so the budget claim covers every part.
+  p.guarding=true;
+  const std::size_t worstGuard=modelVerts(buildPlayerModel(0,p,10,true));
+  require(worstGuard==4884 && worstGuard<=5100,"a max-part low-health guarding anime player is 4884 vertices, inside the 5100 budget");
  }
  std::cout<<"player_models tests: "<<checks<<" checks passed\n";
 }

@@ -44,12 +44,21 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
  }
  synchronized void setMuted(boolean value) { if(muted!=value) { muted=value; if(muted) stop(); } }
  synchronized void speak(String text) {
+  speak(text,1.0f,1.0f);
+ }
+ synchronized void speak(String text,float rateScale,float pitchScale) {
   if(closed || text==null || text.isEmpty()) return;
   if(!enabled || muted) { pending=null; return; }
   if(!VoicePolicy.shouldSpeak(enabled,muted,ready,closed)) { pending=text; return; }
   pending=null;
   if(tts==null) return;
-  try { tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,UTTERANCE_ID); } catch(RuntimeException ignored) { /* silence */ }
+  float r=Float.isFinite(rateScale)?Math.max(0.92f,Math.min(1.08f,rateScale)):1.0f;
+  float p=Float.isFinite(pitchScale)?Math.max(0.92f,Math.min(1.08f,pitchScale)):1.0f;
+  try {
+   tts.setSpeechRate(VoicePolicy.SPEECH_RATE*r);
+   tts.setPitch(p);
+   tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,UTTERANCE_ID);
+  } catch(RuntimeException ignored) { /* silence */ }
  }
  synchronized void stop() {
   pending=null;

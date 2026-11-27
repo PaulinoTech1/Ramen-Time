@@ -57,9 +57,9 @@ int main() {
  require(brineTris<kLakeBrineBudget,"brine platform dressing is under 500 triangles");
  require(totalTris<kLakeAreaBudget,"the combined lake kit is under the 2,300 area budget");
  require(waterTris==168,"water model triangle count is the documented 168");
- require(bankTris==700,"bank model triangle count is the documented 700");
+ require(bankTris==628,"bank model triangle count is the documented 628");
  require(brineTris==252,"brine model triangle count is the documented 252");
- require(totalTris==1120,"combined lake triangle count is the documented 1,120");
+ require(totalTris==1048,"combined lake triangle count is the documented 1,048");
  require(modelVertexCount(clear)<kKitStaticCacheVertexLimit,"the lake kit fits the static cache vertex limit");
  // --- Frozen gameplay: trigger coordinates are unchanged, read from world.h ---
  require(near(lakeBrineX(),kLakeShallowsX) && near(lakeBrineZ(),kLakeShallowsZ),"the brine shallows accessor matches world.h");

@@ -156,7 +156,7 @@ int main() {
   require(near(b.minY,0.30f) && near(b.maxY,1.05f),"lantern spans tassel tip to cord top, the buildWarmLantern anchor");
  }
  const auto planter=buildShowcasePlanter(-6.5f,3.6f);
- require(planter.parts.size()==3 && modelTriangleCount(planter)==96,"planter is 3 parts, 96 triangles");
+ require(planter.parts.size()==3 && modelTriangleCount(planter)==88,"planter is 3 parts, 88 triangles");
  require(showcaseValid(planter,kShowcasePlanterBudget),"planter passes its budget gate");
  {
   const auto& urn=planter.parts[0].mesh;

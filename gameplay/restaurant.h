@@ -45,9 +45,10 @@ inline constexpr std::array<FoodItem,kMissMenuCount> kMissMenu{{
  {"Showroom Special","the premium bowl, showroom diner style",5,42},
  {"Blue Pillar","lighter bowl, named for the blue pillar",3,25},
 }};
-// Cursor actions per player: 0..4 order item, 5..9 eat item, 10 fight again, 11 leave, 12 cook a bowl, 13 talk to Mabel (Phase 3), 14 festival (Phase 9), 15 antidote, 16 rest until morning.
-inline constexpr int kCounterActions=2*kFoodCount+7;
-inline constexpr int kActionFightAgain=2*kFoodCount,kActionLeave=2*kFoodCount+1,kActionCook=2*kFoodCount+2,kActionTalk=2*kFoodCount+3,kActionFestival=2*kFoodCount+4,kActionAntidote=2*kFoodCount+5,kActionRest=2*kFoodCount+6;
+// Cursor actions per player: 0..4 order item, 5..9 eat item, 10..12 eat a carried Miss Ramen bowl, 13 fight again, 14 leave, 15 cook a bowl, 16 talk to Mabel (Phase 3), 17 festival (Phase 9), 18 antidote, 19 rest until morning. The eat-Miss actions sit with the other Eat actions so a bowl carried back from Miss Ramen can be eaten at this counter (hardware finding F1, 2026-11-26: eatMiss was reachable only inside Miss Ramen, stranding the party PECKISH with uneaten bowls). Cursor values are UI only and never persisted, so the special actions shifting by kMissMenuCount is save-safe.
+inline constexpr int kActionEatMissBase=2*kFoodCount;
+inline constexpr int kCounterActions=2*kFoodCount+kMissMenuCount+7;
+inline constexpr int kActionFightAgain=kActionEatMissBase+kMissMenuCount,kActionLeave=kActionFightAgain+1,kActionCook=kActionFightAgain+2,kActionTalk=kActionFightAgain+3,kActionFestival=kActionFightAgain+4,kActionAntidote=kActionFightAgain+5,kActionRest=kActionFightAgain+6;
 enum class MealResult { None, Ordered, NoTickets, TrayFull, Ate, TooFull, NothingToEat, BadItem };
 enum class CounterAction { None, Leave, FightAgain, Cook, Talk, Festival, Rest };
 enum class HungerTier { Starving, Peckish, Satisfied, Full };
@@ -141,6 +142,7 @@ struct Restaurant {
    d.tickets-=2;++d.antidotes;return d.last=MealResult::Ordered;
   }
   if(action==kActionRest) { out=CounterAction::Rest; return MealResult::None; }
+  if(action>=kActionEatMissBase && action<kActionEatMissBase+kMissMenuCount) { const int item=action-kActionEatMissBase; d.lastItem=kFoodCount+item; d.last=eatMiss(d,item); return d.last; }
   const int item=action%kFoodCount; d.lastItem=item;
   d.last=action<kFoodCount?order(d,item):eat(d,item); return d.last;
  }
@@ -185,12 +187,13 @@ inline std::string actionLabel(const Diner& d,int action) {
  if(action==kActionTalk) return "Talk to Mabel, the morning regular (she wants the old way)";
  if(action==kActionFestival) return "Super Bowl Ramen Festival (competition, tasting, and a chicken)";
  if(action==kActionRest) return "Rest until morning (a new day begins at 08:00)";
+ if(action>=kActionEatMissBase && action<kActionEatMissBase+kMissMenuCount) { const int item=action-kActionEatMissBase; return std::string("Eat ")+kMissMenu[static_cast<std::size_t>(item)].name+" (have "+std::to_string(d.missTray[static_cast<std::size_t>(item)])+")"; }
  const auto& f=kMenu[static_cast<std::size_t>(action%kFoodCount)];
  if(action<kFoodCount) return std::string("Order ")+f.name+" - "+std::to_string(f.cost)+" ticket"+(f.cost==1?"":"s")+", +"+std::to_string(f.fullness)+" fullness ("+f.blurb+")";
  return std::string("Eat ")+f.name+" (have "+std::to_string(d.tray[static_cast<std::size_t>(action%kFoodCount)])+")";
 }
 inline std::string resultText(const Diner& d) {
- const char* item=d.lastItem==-2?"Antidote":d.lastItem>=0 && d.lastItem<kFoodCount?kMenu[static_cast<std::size_t>(d.lastItem)].name:"";
+ const char* item=d.lastItem==-2?"Antidote":d.lastItem>=0 && d.lastItem<kFoodCount?kMenu[static_cast<std::size_t>(d.lastItem)].name:d.lastItem>=kFoodCount && d.lastItem<kFoodCount+kMissMenuCount?kMissMenu[static_cast<std::size_t>(d.lastItem-kFoodCount)].name:"";
  switch(d.last) {
   case MealResult::Ordered: return std::string("Ordered ")+item+".";
   case MealResult::NoTickets: return std::string("Not enough noodle tickets for ")+item+". Win fights to earn tickets.";

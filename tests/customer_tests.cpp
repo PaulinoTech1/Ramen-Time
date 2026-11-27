@@ -133,11 +133,11 @@ int main() {
   auto in=idle(1); in[0].collect=true; s.step(in,1);
   require(s.meal.counterOpen,"collect after the fight opens the counter");
   for(int i=0;i<25;i++) s.step(idle(1),1); // past the counter anti-mash clock
-  // Navigate the counter cursor to Talk (action 13) and open the modal.
+  // Navigate the counter cursor to Talk and open the modal.
   const int start=s.meal.diners[0].cursor;
-  const int downs=(13-start+14)%14;
+  const int downs=(kActionTalk-start+kCounterActions)%kCounterActions;
   for(int i=0;i<downs;i++) { auto d=idle(1); d[0].z=1.f; s.step(d,1); s.step(idle(1),1); }
-  require(s.meal.diners[0].cursor==13,"the cursor reaches the Talk action");
+  require(s.meal.diners[0].cursor==kActionTalk,"the cursor reaches the Talk action");
   s.step(idle(1),1);
   auto conf=idle(1); conf[0].interact=true; s.step(conf,1); s.step(idle(1),1);
   require(s.customer.open,"the Talk action opens the customer modal");
@@ -147,9 +147,9 @@ int main() {
   require(s.customer.open && s.customer.orderState==2,"clarifying leaves the modal open on the explicit order");
   pressS(); // "I'll cook it"
   require(!s.customer.open && s.customer.orderState==2,"confirming the explicit order closes and takes it");
-  // Navigate up once to Cook (action 12) and open the cooking modal.
+  // Navigate up once to Cook and open the cooking modal.
   auto up=idle(1); up[0].z=-1.f; s.step(up,1); s.step(idle(1),1);
-  require(s.meal.diners[0].cursor==12,"the cursor moves up to the Cook action");
+  require(s.meal.diners[0].cursor==kActionCook,"the cursor moves up to the Cook action");
   s.step(idle(1),1);
   auto conf2=idle(1); conf2[0].interact=true; s.step(conf2,1); s.step(idle(1),1);
   require(s.cooking.open,"the Cook action opens the cooking modal");

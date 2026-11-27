@@ -122,7 +122,7 @@ inline std::string bowlBuilderText(const BowlBuilder& b,const std::array<Charact
   text+=playerLabel(i)+" | "+sectionName+": ";
   const auto list=b.currentList(l,b.section[i]);
   if(list.empty()) text+="nothing owned yet";
-  else {
+  else { text+="> "; // cursor marker on the selected item (F3: the HUD reveal scrolls this segment into view)
    const int item=list[static_cast<std::size_t>(b.cursor[i]%static_cast<int>(list.size()))];
    if(b.section[i]==0) { const auto& d=kBowls[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.specialization+" | Slots "+std::to_string(d.slots)+" | Capacity "+std::to_string(d.capacity); }
    else if(b.section[i]==1) { const auto& d=kIngredients[static_cast<std::size_t>(item)]; text+=std::string(d.name)+" | "+d.effect+" | Cost "+std::to_string(d.capacityCost); }

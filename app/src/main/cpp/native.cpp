@@ -62,6 +62,7 @@
 #include "upscale/gl_upscaler.h" // Upscaler milestone 1: scene target + base upscale (NullBackend only; no ML)
 #include <bit>
 #include "gl_stats.h"
+#include "render_switches.h" // renderer R-series fallback switches (debug.ramen.* properties)
 #include "gpu_clock.h"
 #include "gpu_timeline_android.h" // GPU completion timeline: per-pass fence times + EGL frame timestamps (profiling only)
 #include "stream.h"
@@ -138,6 +139,7 @@ void prepareSceneTarget() {
  glClearColor(.025f,.035f,.055f,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
 }
 ramen::GpuBoxes gpuBoxes;
+bool actorBatchOrder=false; // landed OFF pending Boss device screenshot approval (clustered-pixel check); debug.ramen.actorbatch=1 enables // renderer R2: the Golden Chicken seat loop draws pads, shadows, players as three runs (debug.ramen.actorbatch)
 void legacyState() { if(graphicsMode>0) return; glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo); }
 float aspect=1;
 // Render scaling (DM-06 / D10): the window size, the quality preset
@@ -303,8 +305,41 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
  auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep);
- if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,breathStep);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
- flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,session.reducedMotion?0.f:ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
+ // Resident build: breath step 0 and full-width bar fills; the
+ // breath lift rides its own uniform (upper-body y only, never
+ // the limb swing actor.z drives) and the bar fractions ride the
+ // bars uniform, so neither rebuilds the cached model.
+ if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,0,true);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
+ const auto bars=ramen::actorBarFractions(player);
+ flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,session.reducedMotion?0.f:ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0,0,bars[0],bars[1],bars[2],ramen::breathLift(breathStep));legacyState();
+}
+// Renderer R4 (bossresident): the Golden Chicken from a GPU-resident model,
+// built once per visual state and posed by the shader (gameplay/boss_resident.h),
+// instead of rebuilt and uploaded every frame. The first draw of each visual
+// state self-checks the decomposition against this frame's real build; a
+// state the check rejects, and anything the resident layout does not cover
+// (the self-stun stars, an unknown phase), returns false and the caller draws
+// the per-frame model as before. debug.ramen.bossresident=0 turns it off.
+bool drawResidentChicken(const ramen::GoldenChicken& boss,int targetHealth,int ticks,float hitFlash,int maxHealth,int renderPhase,bool wingsRaised,float yOffset) {
+ if(graphicsMode<2 || !gpu.bossReady || !ramen::bossResidentEligible(boss,renderPhase)) return false;
+ struct Entry { int status{}; ramen::Model model; unsigned long long revision{}; }; // status: 0 untried, 1 resident, -1 per-frame
+ static std::array<Entry,ramen::kBossResidentKeys> entries;
+ static unsigned long long revisions=0;
+ const auto key=ramen::bossResidentKey(boss,renderPhase,wingsRaised);
+ auto& entry=entries.at(static_cast<std::size_t>(key.index()));
+ const auto pose=ramen::bossResidentPose(boss,ticks,hitFlash,yOffset,renderPhase);
+ if(entry.status==0) {
+  const double t=ramen::gfxNow();
+  const auto canonical=ramen::bossCanonicalModel(boss,targetHealth,maxHealth,renderPhase,wingsRaised);
+  bool ok=canonical.parts.size()==ramen::bossResidentPartCount(renderPhase,boss.enraged);
+  if(ok) { entry.model=ramen::bossTaggedModel(canonical,renderPhase); ok=ramen::bossResidentMatches(ramen::buildTransitionChickenModel(boss,targetHealth,ticks,hitFlash,maxHealth,renderPhase,wingsRaised,yOffset),entry.model,pose); }
+  ramen::glStats.buildMs+=ramen::gfxNow()-t;
+  entry.status=ok?1:-1; entry.revision=++revisions;
+  if(!ok) { entry.model={}; __android_log_print(ANDROID_LOG_WARN,"RamenGfx","boss resident state %d failed its self-check; drawing it per frame",key.index()); }
+ }
+ if(entry.status<0) return false;
+ flushBoxes(); const bool drawn=gpu.residentBoss(entry.model,entry.revision,pose); legacyState();
+ return drawn;
 }
 // DualSense build 1: each locked player's ring under the boss (concentric,
 // in the player's identity colour) and each aiming player's dotted line
@@ -405,7 +440,7 @@ CutawayPlayers cutawayPlayers(unsigned presence) {
 void drawCachedAreaScene(ramen::AreaId area,float wet,unsigned presence) {
  AreaSceneKey key;
  key.area=area;
- key.wetMilli=area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
+ key.wetMilli=area==ramen::AreaId::QuinsigamondLake?ramen::quantizedWetnessKey(static_cast<int>(wet*1000.f))*ramen::kWetnessQuantumMilli:0;
  static AreaSceneKey oldKey;
  static ramen::CutawaySplit split;
  static ramen::CutawayState state;
@@ -433,7 +468,7 @@ void drawAreaScene(unsigned presence) {
  if(graphicsMode>=2) { drawCachedAreaScene(world.area,wet,presence); return; }
  static AreaSceneKey oldKey; static bool valid=false;
  static ramen::CutawaySplit split; static ramen::CutawayState state;
- AreaSceneKey key; key.area=world.area; key.wetMilli=world.area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
+ AreaSceneKey key; key.area=world.area; key.wetMilli=world.area==ramen::AreaId::QuinsigamondLake?ramen::quantizedWetnessKey(static_cast<int>(wet*1000.f))*ramen::kWetnessQuantumMilli:0;
  if(!valid || !(key==oldKey)) { split=ramen::splitForCutaway(buildAreaSceneModel(world.area,wet,false)); state.reset(split.groups.size()); oldKey=key; valid=true; }
  const auto players=cutawayPlayers(ramen::areaUsesCutaway(world.area)?presence:0u);
  state.step(split.groups,players.x.data(),players.z.data(),players.present.data(),12);
@@ -466,7 +501,7 @@ void drawCachedNeighborScene(ramen::AreaId area,float ox,float oz,float wet) {
  auto& entry=entries.at(static_cast<std::size_t>(area));
  AreaSceneKey key;
  key.area=area;
- key.wetMilli=area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
+ key.wetMilli=area==ramen::AreaId::QuinsigamondLake?ramen::quantizedWetnessKey(static_cast<int>(wet*1000.f))*ramen::kWetnessQuantumMilli:0;
  if(!entry.valid||!(key==entry.key)) {const auto t=ramen::gfxNow();entry.model=ramen::mergeModels(buildAreaSceneModel(area,wet,false),ramen::buildAreaVistaModel(area));ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;entry.tagSafe=districtModelTagSafe(entry.model);++entry.revision;}
  if(!entry.tagSafe) {
   drawModel(ramen::transformModel(buildAreaSceneModel(area,wet,false),ox,0.f,oz,0.f));
@@ -503,9 +538,14 @@ void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
 // which is untouched.
 const ramen::Model& mergedMarketStatic() { static const ramen::Model merged=ramen::mergeModels(ramen::buildMarketSceneModel(),ramen::buildMarketPolishModel()); return merged; }
 void drawCachedWetHall(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
+ // Quantized rebuild key (weather.h): the merged hall rebuilds at
+ // most 51 times per wetness cycle instead of every tick.
+ const float qWet=ramen::quantizedWetnessValue(static_cast<int>(wet*1000.f));
+ std::array<float,ramen::kMarketHallTiles.size()> qTiles{};
+ for(std::size_t i=0;i<tileWet.size();i++) qTiles[i]=ramen::quantizedWetnessValue(static_cast<int>(tileWet[i]*1000.f));
  static std::array<float,ramen::kMarketHallTiles.size()> old{};static float oldWet=-1;
  static ramen::Model model;static bool valid=false;static unsigned long long revision=0;
- if(!valid||oldWet!=wet||old!=tileWet) {const auto t=ramen::gfxNow();model=ramen::mergeModels(ramen::buildMarketHallModel(wet,tileWet),mergedMarketStatic());ramen::glStats.buildMs+=ramen::gfxNow()-t;oldWet=wet;old=tileWet;valid=true;++revision;}
+ if(!valid||oldWet!=qWet||old!=qTiles) {const auto t=ramen::gfxNow();model=ramen::mergeModels(ramen::buildMarketHallModel(qWet,qTiles),mergedMarketStatic());ramen::glStats.buildMs+=ramen::gfxNow()-t;oldWet=qWet;old=qTiles;valid=true;++revision;}
  flushBoxes();gpu.cached(model,1,revision);legacyState();
 }
 // Original placeholder market geometry; not a reconstruction of the real market.
@@ -1055,6 +1095,9 @@ void drawRain() {
 }
 }extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_MainActivity_initialize(JNIEnv*,jobject) {
  ramen::glState.reset(graphicsMode>=2);
+ ramen::glState.frameCache=ramen::glState.enabled && ramen::rendererSwitch("framecache",true); // R1; 0 = previous call sequence
+ gpu.coalesce=ramen::rendererSwitch("coalesce",true); actorBatchOrder=ramen::rendererSwitch("actorbatch",false); // default OFF pending Boss screenshot; setprop debug.ramen.actorbatch=1 enables // R2
+ __android_log_print(ANDROID_LOG_INFO,"RamenGfx","renderer switches: framecache=%d coalesce=%d actorbatch=%d",ramen::glState.frameCache?1:0,gpu.coalesce?1:0,actorBatchOrder?1:0);
  // Previous context resources are reclaimed with their EGL context.
  const char* vs="#version 300 es\nlayout(location=0) in vec3 p; layout(location=1) in float shade; out float brightness; void main(){brightness=shade; gl_Position=vec4(p,1.0);}";
  const char* fs="#version 300 es\nprecision mediump float; uniform vec3 tint; in float brightness; out vec4 color; void main(){color=vec4(tint*brightness,1.0);}";
@@ -1074,7 +1117,10 @@ void drawRain() {
  vertexStream.enabled=graphicsMode>0;
  if(vertexStream.enabled) vertexStream.initialize(); vertexStream.beforeColorDraw=prepareSceneTarget;
  gpu.stream=vertexStream.enabled?&vertexStream:nullptr;gpu.residentActors=graphicsMode>=2;
+ gpu.copyBuffer=&glCopyBufferSubData; gpu.seatDraw=ramen::rendererSwitch("seatdraw",true); // R3: one draw per run of seats
+ gpu.bossResident=ramen::rendererSwitch("bossresident",true); // R4: the Golden Chicken posed on the GPU
  if(!gpu.initialize(shader)) return false;
+ __android_log_print(ANDROID_LOG_INFO,"RamenGfx","renderer switches: seatdraw=%d (ready=%d) bossresident=%d (ready=%d)",gpu.seatDraw?1:0,gpu.seatReady?1:0,gpu.bossResident?1:0,gpu.bossReady?1:0);
  ramen::npcMeshCacheInvalidate(); // EGL context (re)created: the CPU-side NPC mesh cache restarts empty, matching the reset GPU state.
  if(graphicsMode>=2 && !gpuBoxes.initialize(shader,&vertexStream)) return false;
  gpuTimeline.initialize(); gpuClock.initialize(); frameStats={}; refreshFrameStatsSink(); // P4: initialize() resets FrameStats; re-arm the telemetry sink.
@@ -1100,6 +1146,23 @@ void drawRain() {
     glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,4*sizeof(float),reinterpret_cast<const void*>(2*sizeof(float))); glEnableVertexAttribArray(1);
    }
   } else { if(bv) glDeleteShader(bv); if(bf) glDeleteShader(bf); blitProgram=0; }
+ }
+ // Legacy and blit pipeline warm: one masked draw each, so their
+ // first gameplay use never pays backend preparation. The scene and
+ // box paths warm inside their own initialize calls.
+ {
+  GLint viewport[4]; glGetIntegerv(GL_VIEWPORT,viewport);
+  const bool depthWas=glIsEnabled(GL_DEPTH_TEST)==GL_TRUE;
+  glViewport(0,0,1,1); glDisable(GL_DEPTH_TEST);
+  glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE); glDepthMask(GL_FALSE);
+  static const float warmTri[]={0,0,0,1, 0,0,0,1, 0,0,0,1};
+  glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
+  glBufferSubData(GL_ARRAY_BUFFER,0,sizeof(warmTri),warmTri);
+  glDrawArrays(GL_TRIANGLES,0,3);
+  if(blitProgram) { glUseProgram(blitProgram); glBindVertexArray(blitVao); glDrawArrays(GL_TRIANGLES,0,3); }
+  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE); glDepthMask(GL_TRUE);
+  glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+  if(depthWas) glEnable(GL_DEPTH_TEST);
  }
  legacyState();
  __android_log_print(ANDROID_LOG_INFO,"RamenGfx","GPU %s | %s | %s; ES3 instancing and vertex lighting active",glGetString(GL_VENDOR),glGetString(GL_RENDERER),glGetString(GL_VERSION));
@@ -1815,6 +1878,21 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  drawEggPiles(1);
 
  constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
+ if(actorBatchOrder) {
+  // Renderer R2: every pad, then every contact shadow, then every player,
+  // instead of pad/shadow/player per seat. The 12 pads join one box batch
+  // (each shadow and player used to flush it) and the 12 shadows become
+  // adjacent stream commands that merge into one draw (GpuScene::coalesce).
+  // Same draws, same state; only the order across seats changes. The image
+  // is unchanged because pads and players are opaque and depth-tested and
+  // the shadow plane (y .035) lies below every pad top (y .065); the only
+  // exceptions are exact depth ties between a pad and a player, and player
+  // geometry below y .035 inside a later seat's shadow (before: darkened by
+  // seat order; now: never). debug.ramen.actorbatch=1 enables this order; the landed default is off (the old order) pending Boss device screenshot approval.
+  for(int i=0;i<12;++i) { const auto& c=colors[i]; box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f); }
+  for(int i=0;i<12;++i) { const auto& p=arena.players[i]; if(p.present) contactShadow(p.x,p.z,.48f,.32f); }
+  for(int i=0;i<12;++i) { const auto& p=arena.players[i]; if(p.present) drawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated); } // M7 (below)
+ } else
  for(int i=0;i<12;++i) {
   const auto& p=arena.players[i]; const auto& c=colors[i];
   box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f);
@@ -1863,6 +1941,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   float hitFlash=0.f;
   if(haveHit && nowTick>=hitTick && nowTick-hitTick<10) hitFlash=1.f-static_cast<float>(nowTick-hitTick)/10.f;
   if(cutsceneActive) hitFlash=0.f; // the cutscene owns the presentation: the frozen arena tick would pin the flash at full for the whole cinematic
+  if(!drawResidentChicken(boss,arena.targetHealth,arena.ticks,hitFlash,arena.phaseMaxHealth,session.transitionCutscene.renderPhase(boss.phase),session.transitionCutscene.wingsRaised(),cutsceneYOffset)) // R4: the GPU-resident chicken first; else the per-frame build below
   drawModel(ramen::buildTransitionChickenModel(boss,arena.targetHealth,arena.ticks,hitFlash,arena.phaseMaxHealth,session.transitionCutscene.renderPhase(boss.phase),session.transitionCutscene.wingsRaised(),cutsceneYOffset)); // The Golden Chicken model (sculpted phases, flames, stars, wind-up, hit-flash). The fight model carries no overhead health bar: the top-of-screen HUD bar is the boss bar. During a transition cutscene the render phase, windup pose, and Y offset come from the beat runner (the old model falls, the new model emerges; the sink is a render offset, never gameplay height). Inactive, the helper is exactly buildChickenModel.
   const float x=boss.x,z=boss.z,h=renderHeight;
   if(h>.05f) { ring(x,z,.9f,.07f,.07f,.08f); box(x,.06f,z,.55f,.02f,.4f,.1f,.1f,.11f); }
@@ -1980,7 +2059,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  }
  drawRain();
  flushBoxes();
- if(graphicsMode>0) { renderShadowMap(); if(gpu.shadowReady) gpuTimeline.markPass(0); }
+ if(graphicsMode>0) { gpu.prepareDraws(); renderShadowMap(); if(gpu.shadowReady) gpuTimeline.markPass(0); } // prepareDraws: R3 packs changed seats before any pass
  prepareSceneTarget();
  if(graphicsMode>0) {
   // GPU timeline load test (probe launches only): the scene pass runs
@@ -2179,7 +2258,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 // Mode values 0/1/2 map to Off/GpuOnly/GpuPlusModel; anything else is ignored.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setUpscaleMode(JNIEnv*,jobject,jint mode) { std::lock_guard<std::mutex> lock(arenaMutex); if(mode==0) upscaler.setMode(ramen::upscale::Mode::Off); else if(mode==1) upscaler.setMode(ramen::upscale::Mode::GpuOnly); else if(mode==2) upscaler.setMode(ramen::upscale::Mode::GpuPlusModel); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_upscaleText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=upscaler.text(); } return env->NewStringUTF(text.c_str()); }
-extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setThermalState(JNIEnv*,jobject,jint status,jfloat headroom) { std::lock_guard<std::mutex> lock(arenaMutex); upscaler.setThermal(ramen::upscale::ThermalSample{status,headroom}); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setThermalState(JNIEnv*,jobject,jint status,jfloat headroom) { std::lock_guard<std::mutex> lock(arenaMutex); upscaler.setThermal(ramen::upscale::ThermalSample{status,headroom}); session.npcTpu.setThermalStatus(static_cast<int>(status)); }
 // Kuru Kuru logo texture upload (additive JNI; the 156/139 frame contract
 // is untouched). GL-thread-only, like initialize()/resize(): NO arenaMutex,
 // because that mutex guards session state, not GL state, and the upload
@@ -3173,3 +3252,51 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_videoRequest(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return static_cast<jint>(session.videoPending); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_videoEnded(JNIEnv*,jobject,jint videoId,jint reason) { std::lock_guard<std::mutex> lock(arenaMutex); session.reportVideoEnded(static_cast<int>(videoId),static_cast<int>(reason)); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setVideoArmed(JNIEnv*,jobject,jboolean armed) { std::lock_guard<std::mutex> lock(arenaMutex); session.videoArmed=armed; }
+
+// Option 1B Tensor G5 NPC Social Brain (additive JNIs; the 156/139 frame contract
+// and all save schemas stay untouched). pollNpcTpuRequest runs on the GL thread at
+// HUD cadence (every 10 exploring non-combat frames); submitNpcTpuOutput arrives from
+// the dedicated background TPU worker thread under arenaMutex.
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setNpcTpuAvailable(JNIEnv*,jobject,jboolean available) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ session.npcTpu.setAvailable(available!=0);
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_pollNpcTpuRequest(JNIEnv* env,jobject,jint presence,jlong nowMs,jfloatArray inputOut) {
+ if(!inputOut || env->GetArrayLength(inputOut)<ramen::kNpcBrainInputFloats) return -1;
+ std::array<float,ramen::kNpcBrainInputFloats> encoded{};
+ int slot=-1;
+ {
+  std::lock_guard<std::mutex> lock(arenaMutex);
+  slot=session.pollNpcTpuPrewarm(static_cast<unsigned>(presence),static_cast<std::uint64_t>(nowMs<0?0:nowMs),encoded);
+ }
+ if(slot>=0) {
+  env->SetFloatArrayRegion(inputOut,0,ramen::kNpcBrainInputFloats,encoded.data());
+  if(env->ExceptionCheck()) return -1;
+ }
+ return static_cast<jint>(slot);
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_submitNpcTpuOutput(JNIEnv* env,jobject,jint speakerSlot,jlong nowMs,jfloatArray logitsIn,jfloat latencyMs) {
+ if(!logitsIn || env->GetArrayLength(logitsIn)<ramen::kNpcBrainOutputFloats) return JNI_FALSE;
+ std::array<float,ramen::kNpcBrainOutputFloats> raw{};
+ env->GetFloatArrayRegion(logitsIn,0,ramen::kNpcBrainOutputFloats,raw.data());
+ if(env->ExceptionCheck()) return JNI_FALSE;
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ return session.submitNpcTpuOutput(static_cast<int>(speakerSlot),static_cast<std::uint64_t>(nowMs<0?0:nowMs),raw,static_cast<float>(latencyMs))?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_npcTpuVoiceProsody(JNIEnv* env,jobject,jlong nowMs,jfloatArray out2) {
+ if(!out2 || env->GetArrayLength(out2)<2) return;
+ std::array<float,2> prosody{1.0f,1.0f};
+ {
+  std::lock_guard<std::mutex> lock(arenaMutex);
+  prosody=session.npcTpu.activeVoiceProsody(static_cast<std::uint64_t>(nowMs<0?0:nowMs));
+ }
+ env->SetFloatArrayRegion(out2,0,2,prosody.data());
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_npcTpuStatusText(JNIEnv* env,jobject) {
+ std::string text;
+ {
+  std::lock_guard<std::mutex> lock(arenaMutex);
+  text=session.npcTpu.statusText();
+ }
+ return env->NewStringUTF(text.c_str());
+}

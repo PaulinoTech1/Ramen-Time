@@ -165,9 +165,9 @@ int main() {
   const auto toa=buildAnimeTonkotsuTitanModel(tonk,0), tol=buildLegacyTonkotsuTitanModel(tonk,0);
   const auto tra=buildAnimeTruffleTyrantModel(truf,0), trl=buildLegacyTruffleTyrantModel(truf,0);
   require(bea.parts[4].mesh.vertices.size()==240 && bea.parts[9].mesh.vertices.size()==144,"the sculpted Bellringer bell and chicken body are lathes");
-  require(bea.parts[10].mesh.vertices.size()==564 && bea.parts[11].mesh.vertices.size()==162,"the sculpted Bellringer head and beak are shaped");
-  require(ara.parts[0].mesh.vertices.size()==240 && ara.parts[1].mesh.vertices.size()==564,"the sculpted Archivist body and head are shaped");
-  require(bra.parts[4].mesh.vertices.size()==240 && bra.parts[5].mesh.vertices.size()==564,"the sculpted Broker body and head are shaped");
+  require(bea.parts[10].mesh.vertices.size()==528 && bea.parts[11].mesh.vertices.size()==162,"the sculpted Bellringer head and beak are shaped");
+  require(ara.parts[0].mesh.vertices.size()==240 && ara.parts[1].mesh.vertices.size()==528,"the sculpted Archivist body and head are shaped");
+  require(bra.parts[4].mesh.vertices.size()==240 && bra.parts[5].mesh.vertices.size()==528,"the sculpted Broker body and head are shaped");
   require(laa.parts[0].mesh.vertices.size()==432 && laa.parts[10].mesh.vertices.size()==144,"the sculpted Lantern body and side lanterns are ribbed lathes");
   require(cha.parts[0].mesh.vertices.size()==240 && cha.parts[1].mesh.vertices.size()==240 && cha.parts[2].mesh.vertices.size()==108 && cha.parts[3].mesh.vertices.size()==48,"the sculpted Chashu body, head, snout, and ear are shaped");
   require(toa.parts[2].mesh.vertices.size()==240 && toa.parts[3].mesh.vertices.size()==240 && toa.parts[4].mesh.vertices.size()==108 && toa.parts[5].mesh.vertices.size()==48,"the sculpted Tonkotsu body, head, snout, and ear are shaped");
@@ -235,8 +235,8 @@ int main() {
    require(colorMatch(buildAnimeTruffleTyrantModel(ty,30,fl),buildLegacyTruffleTyrantModel(ty,30,fl)),"Truffle colours and materials match legacy");
   }
   auto totalVerts=[&](const Model& m) { std::size_t n=0; for(const auto& p:m.parts) n+=p.mesh.vertices.size(); return n; };
-  require(totalVerts(bea)==2418 && totalVerts(ara)==1344 && totalVerts(bra)==1524 && totalVerts(laa)==2232,"sculpted group C totals are pinned (Bellringer, Archivist, Broker, Lantern)");
-  require(totalVerts(cha)==2172 && totalVerts(toa)==1968 && totalVerts(tra)==2304,"sculpted group C totals are pinned (Chashu, Tonkotsu, Truffle)");
+  require(totalVerts(bea)==2334 && totalVerts(ara)==1308 && totalVerts(bra)==1488 && totalVerts(laa)==2136,"sculpted group C totals are pinned (Bellringer, Archivist, Broker, Lantern)");
+  require(totalVerts(cha)==2172 && totalVerts(toa)==1812 && totalVerts(tra)==2304,"sculpted group C totals are pinned (Chashu, Tonkotsu, Truffle)");
   for(const auto* m:{&bea,&ara,&bra,&laa,&cha,&toa,&tra}) {
    require(totalVerts(*m)<=4000,"a sculpted group C model fits the 4000-vertex boss budget");
    require(totalVerts(*m)<65536,"a sculpted group C model fits the cached-slot bound");
@@ -290,8 +290,8 @@ int main() {
    LanternFowl lt=lant; lt.state=BossState::Telegraph;
    require(modelsDiffer(buildAnimeLanternFowlModel(lant,0),buildAnimeLanternFowlModel(lt,0)),"a telegraphing sculpted Lantern Fowl opens its great eye");
   }
-  require(totalVerts(bel)==2064 && totalVerts(arl)==1116 && totalVerts(brl)==1296 && totalVerts(lal)==2664,"legacy group C totals are pinned (Bellringer, Archivist, Broker, Lantern)");
-  require(totalVerts(chl)==2484 && totalVerts(tol)==1992 && totalVerts(trl)==2664,"legacy group C totals are pinned (Chashu, Tonkotsu, Truffle)");
+  require(totalVerts(bel)==1920 && totalVerts(arl)==1020 && totalVerts(brl)==1200 && totalVerts(lal)==2400,"legacy group C totals are pinned (Bellringer, Archivist, Broker, Lantern)");
+  require(totalVerts(chl)==2364 && totalVerts(tol)==1740 && totalVerts(trl)==2496,"legacy group C totals are pinned (Chashu, Tonkotsu, Truffle)");
  }
  // Hit flash (Batch B/A6): full flash brightens every part without
  // changing the part count; over-range input clamps to full flash;
