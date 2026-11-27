@@ -26,12 +26,12 @@ int main() {
  // --- Derived bounds: gameplay frame, Pixel landscape, outdoor ---
  {
   const auto b=npcViewBounds(gameplay(),kPixelAspect,false,1.f);
-  require(near(b.xMin,-14.65f) && near(b.xMax,14.65f),"Pixel landscape x bounds are +/-14.65 (halfW 14.25 + 0.40 margin)");
-  require(near(b.zMin,-14.90f) && near(b.zMax,11.67f),"Pixel landscape z bounds are [-14.90, 11.67] (feet bottom edge, head top edge)");
+  require(near(b.xMin,-14.65f) && near(b.xMax,15.27f),"Pixel landscape x bounds are [-14.65, 15.27] (halfW 14.25 + 0.40 margin + 0.62 shadow reach)");
+  require(near(b.zMin,-14.90f) && near(b.zMax,12.83f),"Pixel landscape z bounds are [-14.90, 12.83] (feet bottom edge, head top edge + 1.16 shadow reach)");
   // 16:9 landscape: same halfH (6.4), narrower halfW.
   const auto w=npcViewBounds(gameplay(),16.f/9.f,false,1.f);
-  require(near(w.xMin,-11.78f) && near(w.xMax,11.78f),"16:9 x bounds are +/-11.78");
-  require(near(w.zMin,-14.90f) && near(w.zMax,11.67f),"16:9 z bounds match the Pixel (same halfH)");
+  require(near(w.xMin,-11.78f) && near(w.xMax,12.40f),"16:9 x bounds are [-11.78, 12.40]");
+  require(near(w.zMin,-14.90f) && near(w.zMax,12.83f),"16:9 z bounds match the Pixel (same halfH)");
   // Market/arena base is narrower vertically: halfH 5.6 at Pixel aspect.
   require(near(lodHalfHeight(kPixelAspect,1.f,true),5.6f),"Market halfH is 5.6 at Pixel aspect");
   require(near(lodHalfHeight(kPixelAspect,1.f,false),6.4f),"outdoor halfH is 6.4 at Pixel aspect");
@@ -106,21 +106,27 @@ int main() {
   require(npcVisible(-6.5f,-3.5f,1.f,f,kPixelAspect,false),"arena corner (-6.5, -3.5) is visible at zoom 1");
   // X edges: bounds are +/-14.65 at Pixel aspect.
   require(npcVisible(14.6f,0,1.f,f,kPixelAspect,false),"x = 14.6 is inside (edge margin keeps it)");
-  require(!npcVisible(14.7f,0,1.f,f,kPixelAspect,false),"x = 14.7 is outside");
+  require(npcVisible(14.7f,0,1.f,f,kPixelAspect,false),"x = 14.7 is inside the shadow reach");
+  require(!npcVisible(15.4f,0,1.f,f,kPixelAspect,false),"x = 15.4 is outside");
   require(!npcVisible(-14.7f,0,1.f,f,kPixelAspect,false),"x = -14.7 is outside");
   // Z edges: bounds are [-14.90, 11.67] at height scale 1.
   require(npcVisible(0,11.6f,1.f,f,kPixelAspect,false),"z = 11.6 is inside");
-  require(!npcVisible(0,11.7f,1.f,f,kPixelAspect,false),"z = 11.7 is outside at height scale 1");
+  require(npcVisible(0,11.7f,1.f,f,kPixelAspect,false),"z = 11.7 is inside the shadow reach at height scale 1");
+  require(!npcVisible(0,13.0f,1.f,f,kPixelAspect,false),"z = 13.0 is outside at height scale 1");
   require(npcVisible(0,-14.8f,1.f,f,kPixelAspect,false),"z = -14.8 is inside");
   require(!npcVisible(0,-14.95f,1.f,f,kPixelAspect,false),"z = -14.95 is outside");
   // Height margin: a taller character's head reaches further up-screen,
-  // so its zMax is further out (11.87 at scale 1.08 vs 11.67 at 1.0).
+  // so its zMax is further out (13.12 at scale 1.08 vs 12.83 at 1.0,
+  // shadow reach included).
   require(npcVisible(0,11.7f,1.08f,f,kPixelAspect,false),"z = 11.7 is visible for a taller character (scale 1.08)");
-  require(!npcVisible(0,11.9f,1.08f,f,kPixelAspect,false),"z = 11.9 is outside even at scale 1.08");
-  // Zoom sensitivity: at zoom 2 the window is half as wide.
+  require(npcVisible(0,13.0f,1.08f,f,kPixelAspect,false),"z = 13.0 is visible at scale 1.08 through the shadow reach");
+  require(!npcVisible(0,13.3f,1.08f,f,kPixelAspect,false),"z = 13.3 is outside even at scale 1.08");
+  // Zoom sensitivity: at zoom 2 the window is half as wide; the
+  // shadow reach (0.62) still extends the sun-side bound to 8.15.
   CameraFrame close=gameplay(); close.zoom=2.f;
   require(npcVisible(7.4f,0,1.f,close,kPixelAspect,false),"x = 7.4 is visible at zoom 2");
-  require(!npcVisible(7.6f,0,1.f,close,kPixelAspect,false),"x = 7.6 is culled at zoom 2");
+  require(npcVisible(7.6f,0,1.f,close,kPixelAspect,false),"x = 7.6 is visible at zoom 2 through the shadow reach");
+  require(!npcVisible(8.3f,0,1.f,close,kPixelAspect,false),"x = 8.3 is culled at zoom 2");
   require(npcVisible(0,0,1.f,close,kPixelAspect,false),"centre stays visible at zoom 2");
   // Pan sensitivity: a cinematic pan to x = 8 shifts the window right.
   CameraFrame pan=gameplay(); pan.panX=8.f;
@@ -132,8 +138,8 @@ int main() {
   require(npcVisible(0,0,1.f,panZ,kPixelAspect,false),"z = 0 is visible with panZ 6");
   // Market/arena projection is narrower: x = 13 is visible outdoors
   // but culled in the Market at the same frame.
-  require(npcVisible(13.f,0,1.f,f,kPixelAspect,false),"x = 13 is visible outdoors");
-  require(!npcVisible(13.f,0,1.f,f,kPixelAspect,true),"x = 13 is culled under the Market projection");
+  require(npcVisible(13.7f,0,1.f,f,kPixelAspect,false),"x = 13.7 is visible outdoors");
+  require(!npcVisible(13.7f,0,1.f,f,kPixelAspect,true),"x = 13.7 is culled under the Market projection");
   // Non-finite input is never visible; the full decision culls it.
   const float nan=std::numeric_limits<float>::quiet_NaN();
   require(!npcVisible(nan,0,1.f,f,kPixelAspect,false),"NaN x is never visible");
@@ -172,15 +178,16 @@ int main() {
  // Separation offsets reach kMaxSeparationOffset (0.5), which exceeds
  // both cull margins, so npcVisible MUST be called on the
  // separation-offset draw position, never the authored position:
- // at zoom 2 the x bound is 7.52, and a figure authored at 7.4
- // with a +0.5 offset draws at 7.9, outside. These pins fix the
- // boundary arithmetic the native.cpp call sites rely on.
+ // at zoom 2 the x bound is 8.15 (shadow reach included), and a
+ // figure authored at 7.9 with a +0.5 offset draws at 8.4,
+ // outside. These pins fix the boundary arithmetic the native.cpp
+ // call sites rely on.
  {
   CameraFrame close=gameplay(); close.zoom=2.f;
-  require(npcVisible(7.4f,0,1.f,close,kPixelAspect,false),"authored x = 7.4 is visible at zoom 2");
-  require(!npcVisible(7.9f,0,1.f,close,kPixelAspect,false),"offset x = 7.9 (authored 7.4 + 0.5 separation) is culled at zoom 2");
-  require(!npcVisible(7.6f,0,1.f,close,kPixelAspect,false),"authored x = 7.6 alone culls at zoom 2 (bound 7.52)");
-  require(npcVisible(7.1f,0,1.f,close,kPixelAspect,false),"offset x = 7.1 (authored 7.6 - 0.5 separation) is visible at zoom 2");
+  require(npcVisible(7.9f,0,1.f,close,kPixelAspect,false),"authored x = 7.9 is visible at zoom 2");
+  require(!npcVisible(8.4f,0,1.f,close,kPixelAspect,false),"offset x = 8.4 (authored 7.9 + 0.5 separation) is culled at zoom 2");
+  require(!npcVisible(8.2f,0,1.f,close,kPixelAspect,false),"authored x = 8.2 alone culls at zoom 2 (bound 8.15)");
+  require(npcVisible(7.7f,0,1.f,close,kPixelAspect,false),"offset x = 7.7 (authored 8.2 - 0.5 separation) is visible at zoom 2");
  }
  // --- Figure extents fit inside the cull margins ---
  // Every drawable NPC/pedestrian figure, built at the origin, must

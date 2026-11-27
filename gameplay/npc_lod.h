@@ -99,6 +99,7 @@
 #include <cmath>
 #include "camera.h"
 #include "market_space.h"
+#include "shadow_map.h"
 namespace ramen {
 // A character's top extent, before the height scale: the tallest
 // LOD 0 feature is the chef hat / tall hat at ~1.71 (cylinder centre
@@ -152,9 +153,13 @@ inline NpcViewBounds npcViewBounds(const CameraFrame& frame,float aspect,bool ma
  const float top=npcTopHeight(heightScale);
  NpcViewBounds b;
  b.xMin=frame.panX-halfW-kCullMarginX;
- b.xMax=frame.panX+halfW+kCullMarginX;
+ // Shadow reach: a character just past the sun-side edge casts
+ // into view (shadow displacement -sun.xz/sun.y * top), so the
+ // sun-side bounds extend by that displacement; the far side
+ // keeps the plain margin because shadows fall away from it.
+ b.xMax=frame.panX+halfW+kCullMarginX+kShadowSunDir[0]/kShadowSunDir[1]*top;
  b.zMin=frame.panZ+(frame.offsetY-halfH)/tiltZ-kCullMarginZ;
- b.zMax=frame.panZ+(top*tiltY+frame.offsetY+halfH)/tiltZ+kCullMarginZ;
+ b.zMax=frame.panZ+(top*tiltY+frame.offsetY+halfH)/tiltZ+kCullMarginZ+kShadowSunDir[2]/kShadowSunDir[1]*top;
  return b;
 }
 // Pure culling test: true when any part of the character (feet to

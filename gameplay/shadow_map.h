@@ -19,6 +19,7 @@ namespace ramen {
 inline constexpr float kShadowSunDir[3] = {0.35f, 1.0f, 0.65f};
 inline constexpr int kShadowMapSize = 1024; // depth texture edge, texels
 inline constexpr int kShadowPcfTaps = 4;    // 2x2 manual taps in the shader
+inline constexpr float kShadowPcfRadius = 1.0f; // tap offset in texels (was 0.5: same taps, softer edge)
 inline constexpr float kShadowBiasBase = 0.0015f;  // depth units, facing surfaces
 inline constexpr float kShadowBiasSlope = 0.0035f; // added as surfaces turn away
 inline constexpr float kShadowFloor = 0.2f;        // direct light kept in shadow
@@ -46,6 +47,7 @@ inline std::string shadowShaderDefines() {
  d += "#define SHADOW_BIAS_SLOPE " + num(kShadowBiasSlope) + "\n";
  d += "#define SHADOW_FLOOR " + num(kShadowFloor) + "\n";
  d += "#define SHADOW_TEXEL " + num(shadowTexelSize(kShadowMapSize)) + "\n";
+ d += "#define SHADOW_PCF_RADIUS " + num(kShadowPcfRadius) + "\n";
  return d;
 }
 // Cheap slope-scale bias from the existing normal/light dot product:

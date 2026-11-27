@@ -1,5 +1,6 @@
 #pragma once
 #include "camera.h"
+#include "shadow_map.h"
 #include <array>
 #include <cmath>
 namespace ramen {
@@ -38,13 +39,41 @@ inline constexpr CubeData indexedCube() {
   return out;
 }
 inline bool boxVisible(const BoxInstance &b, const CameraFrame &c, float aspect, float half) {
-  const float x = (b.x - c.panX) / (half * aspect), ex = std::abs(b.sx) / (half * aspect);
-  const float y = (b.y * c.tiltY - (b.z - c.panZ) * c.tiltZ + c.offsetY) / half;
-  const float ey = (std::abs(b.sy * c.tiltY) + std::abs(b.sz * c.tiltZ)) / half;
-  const float z = (-(b.z - c.panZ) * c.tiltY - b.y * c.tiltZ) / 20;
-  const float ez = (std::abs(b.sz * c.tiltY) + std::abs(b.sy * c.tiltZ)) / 20;
-  constexpr float margin = .00001f;
-  return !(x + ex < -1 - margin || x - ex > 1 + margin || y + ey < -1 - margin ||
-           y - ey > 1 + margin || z + ez < -1 - margin || z - ez > 1 + margin);
+  auto intersects = [&](float cx, float cz) {
+    const float x = (cx - c.panX) / (half * aspect), ex = std::abs(b.sx) / (half * aspect);
+    const float y = (b.y * c.tiltY - (cz - c.panZ) * c.tiltZ + c.offsetY) / half;
+    const float ey = (std::abs(b.sy * c.tiltY) + std::abs(b.sz * c.tiltZ)) / half;
+    const float z = (-(cz - c.panZ) * c.tiltY - b.y * c.tiltZ) / 20;
+    const float ez = (std::abs(b.sz * c.tiltY) + std::abs(b.sy * c.tiltZ)) / 20;
+    constexpr float margin = .00001f;
+    return !(x + ex < -1 - margin || x - ex > 1 + margin || y + ey < -1 - margin ||
+             y - ey > 1 + margin || z + ez < -1 - margin || z - ez > 1 + margin);
+  };
+  if (intersects(b.x, b.z))
+    return true;
+  // Shadow reach: the box top's shadow lands displaced by
+  // -sun.xz/sun.y * topHeight, so an off-screen caster on the sun
+  // side still shadows the screen edge. Without this the shadow
+  // frustum margin never sees the caster and edge shadows pop.
+  const float top = b.y + std::abs(b.sy);
+  if (top <= 0.f)
+    return false;
+  return intersects(b.x - kShadowSunDir[0] / kShadowSunDir[1] * top,
+                    b.z - kShadowSunDir[2] / kShadowSunDir[1] * top);
+}
+// Face normal dot sun for a cube face shade (kCubeShade order
+// -z,+z,-y,+y,+x,-x), mirroring the box vertex shader's slope bias.
+inline float cubeFaceNdl(float shade) {
+  const float len = std::sqrt(kShadowSunDir[0] * kShadowSunDir[0] +
+                              kShadowSunDir[1] * kShadowSunDir[1] +
+                              kShadowSunDir[2] * kShadowSunDir[2]);
+  float ndl = 0.f;
+  if (shade > .925f)
+    ndl = kShadowSunDir[1] / len;
+  else if (shade > .8f)
+    ndl = kShadowSunDir[2] / len;
+  else if (shade > .725f)
+    ndl = kShadowSunDir[0] / len;
+  return std::clamp(ndl, 0.f, 1.f);
 }
 } // namespace ramen

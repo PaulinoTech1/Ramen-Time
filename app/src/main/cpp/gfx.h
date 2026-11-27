@@ -322,7 +322,7 @@ void main() {
   vec3 sc=shadowCoord.xyz/shadowCoord.w*.5+.5;
   if(all(greaterThanEqual(sc,vec3(0.)))&&all(lessThanEqual(sc,vec3(1.)))) {
    float bias=SHADOW_BIAS_BASE+SHADOW_BIAS_SLOPE*(1.-clamp(shadowNdl,0.,1.));
-   float o=SHADOW_TEXEL*.5;
+   float o=SHADOW_TEXEL*SHADOW_PCF_RADIUS;
    float lit=0.;
    lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(-o,-o)).r);
    lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(o,-o)).r);

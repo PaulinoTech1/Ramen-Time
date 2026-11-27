@@ -30,24 +30,29 @@ struct GpuBoxes {
 layout(location=0) in vec3 corner; layout(location=1) in float shade;
 layout(location=2) in vec3 position; layout(location=3) in vec3 size;
 layout(location=4) in vec3 tint;
-uniform vec4 camera; uniform vec3 projection; uniform mat4 shadowMatrix; out vec3 color; out vec4 shadowCoord;
+uniform vec4 camera; uniform vec3 projection; uniform mat4 shadowMatrix; out vec3 color; out vec4 shadowCoord; out float shadowNdl;
 void main() { vec3 p=position+corner*size;
+ // Face normal from the face shade (kCubeShade order -z,+z,-y,+y,+x,-x),
+ // so the fragment bias slopes like the model path instead of base-only.
+ vec3 n=shade>.925?vec3(0.,1.,0.):shade>.8?vec3(0.,0.,1.):shade>.725?vec3(1.,0.,0.):shade>.675?vec3(0.,0.,-1.):shade>.625?vec3(-1.,0.,0.):vec3(0.,-1.,0.);
+ shadowNdl=max(0.,dot(n,normalize(SHADOW_SUN_DIR)));
  gl_Position=vec4((p.x-camera.x)*projection.y,(p.y*camera.z-(p.z-camera.y)*camera.w+projection.x)*projection.z,(-(p.z-camera.y)*camera.z-p.y*camera.w)/20.,1.);
  shadowCoord=shadowMatrix*vec4(p,1.);
  color=tint*shade; })GLSL";
     const std::string fs = std::string("#version 300 es\nprecision mediump float;\n") + shadowShaderDefines() + R"GLSL(
-in vec3 color; in vec4 shadowCoord; uniform sampler2D shadowMap; uniform float shadowOn; out vec4 pixel;
+in vec3 color; in vec4 shadowCoord; in float shadowNdl; uniform sampler2D shadowMap; uniform float shadowOn; out vec4 pixel;
 void main() {
  float shadowFactor=1.;
  if(shadowOn>.5) {
   vec3 sc=shadowCoord.xyz/shadowCoord.w*.5+.5;
   if(all(greaterThanEqual(sc,vec3(0.)))&&all(lessThanEqual(sc,vec3(1.)))) {
-   float o=SHADOW_TEXEL*.5;
+   float bias=SHADOW_BIAS_BASE+SHADOW_BIAS_SLOPE*(1.-clamp(shadowNdl,0.,1.));
+   float o=SHADOW_TEXEL*SHADOW_PCF_RADIUS;
    float lit=0.;
-   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(-o,-o)).r);
-   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(o,-o)).r);
-   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(-o,o)).r);
-   lit+=step(sc.z-SHADOW_BIAS_BASE,texture(shadowMap,sc.xy+vec2(o,o)).r);
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(-o,-o)).r);
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(o,-o)).r);
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(-o,o)).r);
+   lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(o,o)).r);
    shadowFactor=mix(SHADOW_FLOOR,1.,lit*.25);
   }
  }

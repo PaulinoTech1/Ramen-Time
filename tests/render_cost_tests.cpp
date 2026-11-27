@@ -601,6 +601,7 @@ int main() {
   require(defines.find("SHADOW_SUN_DIR vec3(0.35,1.0,0.65)") != std::string::npos, "shadow: shader defines carry the sun direction");
   require(defines.find("SHADOW_BIAS_BASE 0.0015") != std::string::npos, "shadow: shader defines carry the base bias");
   require(defines.find("SHADOW_FLOOR 0.2") != std::string::npos, "shadow: shader defines carry the shadow floor");
+  require(defines.find("SHADOW_PCF_RADIUS 1.0") != std::string::npos, "shadow: shader defines carry the PCF radius");
   // LookAt: orthonormal basis (rows are the axes), target in front,
   // degenerate straight-down light falls back and stays finite.
   {
