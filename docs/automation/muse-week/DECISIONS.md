@@ -2245,3 +2245,19 @@ Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum 
 Device evidence owed after Boss-hand provenanced install: shadow edge and contact screenshots against the pre-G3 build; box and model luminance comparison in shadow; edge pop check at screen borders with tall casters off-screen. No fidelity claim beyond the shader terms above until screenshots land.
 
 Landing commit: c279a86eaddec3ff75687f1a68ffc7a9d953ce2b (pushed 2026-11-27, parent 76959948e6eba57bb28c053e2fd86c6d7433d358, 8 paths).
+
+## 2026-11-27 graphics G4: regional contact-shadow run
+
+Base 1a53bb81e3429691c5ebc434ae0e2370c240652a (295 suites, checksum 1361). Sprint item 4 (regional seat batching): regional players already seat-batch through queueSeat and pads already draw as one box batch; what regional lacked against the Golden R2 order was the contact-shadow run, so regional actors lost grounding whenever the shadow map latched failed and the boss had no height-scaled blob.
+
+- drawRegionalFight now queues every present player's blob (0.48x0.32) and the boss blob (1.1x0.7 at 0.28/(1+height), gated on boss alive and not defeated) adjacently between the pads and the players, exactly the Golden actorbatch order. The blob plane (y .035) sits below every pad top (y .065); the ordering argument is the R2 one.
+- Host pins (render_cache_tests section 9b): 13 adjacent blobs coalesce into one kKindShadowBlob command carrying 780 vertices; depth replay draws none of them (blobs never cast); with coalesce off the run falls back to 13 commands, so the off path is pinned too. render_cache passes 710 checks.
+- The regional boss model still rebuilds per frame through drawModel; a resident regional boss is a larger decomposition across 19 builders and stays provisioned separately.
+
+Gates: VM 295/295, checksum 1361; PS5Killer MSVC 295/295, checksum 1361, done=0; NDK probe fired and native.cpp exit 0; Java exit 0; work-PC Gradle BUILD SUCCESSFUL, GRADLE_EXIT=0, badging com.ramentime.controllers versionCode 20 versionName 0.1.20. Coherence PASS on the exact push tree: no new data surface, blobs derive from existing player and boss positions through the single contactShadow helper, draw-layer only. Challenger deviation: in-process verification from gate logs plus targeted probes, no independent challenger at depth 2.
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum 1361; version defaults unchanged at 20/0.1.20; vertex budgets unchanged. No keystore created, no waiver, no charges, no installs, no Pixel contact.
+
+Device evidence owed after Boss-hand provenanced install: regional-fight screenshot showing players and boss grounded by the blob run; renderer A/B per the sprint procedure with the regional scene added to the actorbatch ON capture set.
+
+Landing commit: b63cdf36d77620c66817d40397b821baa1cdbc44 (pushed 2026-11-27, parent 1a53bb81e3429691c5ebc434ae0e2370c240652a, 2 paths).
