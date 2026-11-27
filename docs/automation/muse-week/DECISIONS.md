@@ -2179,3 +2179,19 @@ Device evidence owed after Boss-hand provenanced install: D1 retest at font scal
 Push discipline: live head verified at c4b30db4 via the GitHub API immediately before pushing; .github-sync.json base_commit and base_tree match the live commit object; build/ parked outside the repo before pushing and restored after. Code commit verified on live main before this DECISIONS follow-up: parent c4b30db4, file list exactly the 24 hardware-fix paths.
 
 Landing commit: d8ab279877f0fef6e3da37d27cc0bff9aaacad98 (pushed 2026-11-26, parent c4b30db404749af05d9f955b0ad7e8fe3270c800).
+
+## 2026-11-26 graphics G1: sphere pole fans and health-bar shape cues
+
+Base d81dfc8f83e50a8cd94cac85b7c5e7d992680755 (295 suites, checksum 1361). Boss continuous graphics order 2026-11-26 16:39 EST, refined sprint scope 17:06 EST. Players batch first: vertex reallocation plus a low-health shape cue, correctness before speed.
+
+- sphereMesh now emits pole fans instead of degenerate pole quads: lonSegments * (6 * latSegments - 6) vertices (4x6: 144 to 108; 6x8: 288 to 240; 8x12: 576 to 504). A host replica proved the rasterized triangles and per-segment pole UVs are unchanged; only zero-area pole triangles are removed. Scatter eggs drop 192 to 144 vertices each; worst anime player 5052 to 4620 vertices.
+- Health bar gains shape cues through one helper (appendPlayerHealthBar, kPlayerHealthLowThreshold 35): a white tick at the 35 HP fill edge and a white diamond marker below 35 HP. Low health is decodable from shape and position; the red fill stays redundant coding. Worst case with the diamond is 4644 vertices; with the guard ring also present, 4884, inside the 5100 budget. The guard-ring worst state, previously unconstructed by the budget tests, is now pinned.
+- Pin updates across 21 suites record the measured sphere and part-count deltas (boss totals, scene triangle counts, face construction offsets). No budget, threshold, or look value changed.
+
+Gates: VM 295/295, checksum 1361; PS5Killer MSVC 295/295, checksum 1361; NDK probe fired and native.cpp syntax exit 0; Java exit 0; work-PC Gradle BUILD SUCCESSFUL, GRADLE_EXIT=0, badging com.ramentime.controllers versionCode 20 versionName 0.1.20. Coherence PASS on the exact push tree: no new data surface, the low-health threshold is single-sourced, cues derive from existing health state. Challenger deviation: in-process verification from gate logs plus targeted probes (sphere area replica at six resolutions, budget pins), no independent challenger at depth 2.
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum 1361; version defaults unchanged at 20/0.1.20; player budget 5100 and boss budget 4000 hold. No keystore created, no waiver, no charges, no installs, no Pixel contact.
+
+Device evidence owed after Boss-hand provenanced install: health tick and diamond readability in a boss fight; renderer A/B per the sprint procedure (actorbatch stays OFF by default pending Boss screenshot approval).
+
+Landing commit: 347dbb8b674ad07340611b325c848185ab21bd4f (pushed 2026-11-26, parent d81dfc8f83e50a8cd94cac85b7c5e7d992680755, 23 paths).
