@@ -2212,3 +2212,19 @@ Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum 
 Device evidence owed after Boss-hand provenanced install: RamenFrame uploads and build means during charge, revive, and HP-change scenes against the 0.1.48 baseline; frame p95/p99 before/after. No tail improvement is claimed from host gates.
 
 Landing commit: 3c71005b9923ca96b17bf0be3e3d6d580ab53414 (pushed 2026-11-26, parent e44504c34cd15d4cf40478b41e94a87ea4b8d243, 9 paths).
+
+## 2026-11-27 graphics G2b: pipeline prewarm and wetness quantization
+
+Base bfa413453f6eae05cecdf184eacedcde9db543b1 (295 suites, checksum 1361). Sprint item 2 (frame-time tail), second half: move one-time pipeline costs out of gameplay frames and bound the wetness rebuild tail. Host analysis named the candidates; no tail improvement is claimed without device numbers.
+
+- The shadow map is created during GpuScene::initialize and the warm triangle draws through the depth program into it, so neither FBO creation nor the depth pipeline's first use lands in a gameplay frame. GpuBoxes warms its color and depth programs with one masked instanced draw each (the cube mesh buffer doubles as the instance source). The legacy and blit programs each get one masked draw in native initialize. All warm draws restore viewport, masks, and depth state.
+- Wetness rebuild quantization (gameplay/weather.h): the wet hall and lake rebuild keys quantize wetness to 20-milli steps, bounding rebuilds to 101 per wet/dry cycle instead of every tick (measured 451 over 20000 ticks against a 505 bound). Endpoints stay exact; rendered wetness moves by at most 0.01.
+- Fixture note: the boxes warm block first allocated its own instance buffer, which shifted the mathadv fixture's fake-GL ids into a collision with its hardcoded VAO 52 and broke run-to-run determinism; reusing the mesh buffer removed the shift and determinism holds.
+
+Gates: VM 295/295, checksum 1361; PS5Killer MSVC 295/295, checksum 1361; NDK probe fired and native.cpp syntax exit 0; Java exit 0; work-PC Gradle BUILD SUCCESSFUL, GRADLE_EXIT=0, badging com.ramentime.controllers versionCode 20 versionName 0.1.20. Coherence PASS on the exact push tree. Challenger deviation: in-process verification from gate logs plus targeted probes, no independent challenger at depth 2.
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum 1361; version defaults unchanged at 20/0.1.20. No keystore created, no waiver, no charges, no installs, no Pixel contact.
+
+Device evidence owed after Boss-hand provenanced install: frame p95/p99 and longest-frame before/after against the 0.1.48 Golden 12P baseline (p50 16.7, p95 24.3, p99 34.5, longest 154.8 ms); RamenFrame build/upload means during rain.
+
+Landing commit: 2cddd14b58d85a8c5c04f8773179c8d1c50cb967 (pushed 2026-11-27, parent bfa413453f6eae05cecdf184eacedcde9db543b1, 6 paths).
