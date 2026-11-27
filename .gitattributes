@@ -2,3 +2,9 @@
 # APK asset the QA Lab replays on device). A Windows checkout with
 # core.autocrlf=true rewrote them with CRLF (+615 bytes) and broke both.
 *.replay -text
+
+# Java checks compare these JSON files byte for byte against serializer output,
+# which is always LF. A Windows checkout with core.autocrlf=true wrote CRLF and
+# made every preset and fixture comparison fail (layout-format, wireless-checks).
+tools/ramen-controller-studio/presets/*.json text eol=lf
+tests/java/fixtures/*.json text eol=lf

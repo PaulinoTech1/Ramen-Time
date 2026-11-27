@@ -584,7 +584,23 @@ public final class WirelessLoadChecks {
   * frames never applying, and monotonic per-slot sequences. A reader
   * thread per client drains error replies so socket buffers cannot
   * stall the server. Measures offered/applied/dropped + applied/sec. */
- static void phaseFlood() throws Exception {
+ /** Waits until every connection's applied-message count is unchanged across two
+ *  250 ms samples. Bounded: a backlog that never drains fails the check. */
+static WirelessDiagnostics.Snapshot awaitDrained() throws InterruptedException {
+ long deadline = System.currentTimeMillis() + 15000;
+ Map<Integer, Long> prev = null;
+ while (true) {
+  Thread.sleep(250);
+  WirelessDiagnostics.Snapshot cur = snapshot();
+  Map<Integer, Long> now = new HashMap<>();
+  for (WirelessDiagnostics.ConnectionView v : cur.connections) now.put(v.sessionId, v.messages);
+  if (prev != null && now.equals(prev)) return cur;
+  if (System.currentTimeMillis() > deadline) throw new AssertionError("flood: backlog did not drain within 15 s");
+  prev = now;
+ }
+}
+
+static void phaseFlood() throws Exception {
   resetParty("flood");
   List<Approved> clients = new ArrayList<>();
   try {
@@ -652,8 +668,10 @@ public final class WirelessLoadChecks {
    go.countDown();
    for (Thread t : senders) t.join(30000);
    long floodEndMs = System.currentTimeMillis();
-   Thread.sleep(500); // drain: decoder workers finish the tail
-   WirelessDiagnostics.Snapshot snap = snapshot();
+   // Drain until the message counters stop moving: the decoder backlog can
+   // outlast any fixed delay (a 500 ms sleep let frames land after the
+   // baseline was taken, failing the stale-replay probe on session 302).
+   WirelessDiagnostics.Snapshot snap = awaitDrained();
    stop.set(true);
    for (Thread t : readers) t.join(5000);
    check(failure.get() == null, "flood: no sender/reader thread failed: " + failure.get());
