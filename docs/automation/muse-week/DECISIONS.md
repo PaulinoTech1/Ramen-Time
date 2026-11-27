@@ -2195,3 +2195,20 @@ Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum 
 Device evidence owed after Boss-hand provenanced install: health tick and diamond readability in a boss fight; renderer A/B per the sprint procedure (actorbatch stays OFF by default pending Boss screenshot approval).
 
 Landing commit: 347dbb8b674ad07340611b325c848185ab21bd4f (pushed 2026-11-26, parent d81dfc8f83e50a8cd94cac85b7c5e7d992680755, 23 paths).
+
+## 2026-11-26 graphics G2a: resident bar fills and breath uniform
+
+Base e44504c34cd15d4cf40478b41e94a87ea4b8d243 (295 suites, checksum 1361). Sprint item 2 (frame-time tail), first half: remove the per-frame cache rebuilds the player audit measured (every HP change rebuilt and re-uploaded one player and repacked all seats; charging rebuilt every frame; idle players rebuilt in the same frame at each breath step).
+
+- Resident builds carry the health, charge, and revive fills at full width under pose tags 17-19 (ModelPart.poseTag, actorTagForPart); the vertex shader scales x by per-frame fractions from actorBarFractions, in both the color and depth variants and through the seat batch. ActorKey keeps only discrete geometry changes: the low-health bit (fill colour and diamond flip at 35), the revive-active bit, poison doses, dodge, guard, expression, connection, showHealth.
+- The breath lift rides its own uniform (upper-body y on tags 1, 5, 6). It deliberately does not ride actor.z: the walk bob drives limb swing, so folding the lift into it would swing the legs. The first VM run caught the stale key pin, and the fix exposed the swing coupling before landing.
+- G1 correction: the health threshold tick moves from x+.0665 to x+.133, the true 35 HP fill edge (the fill half-width is .38, so the G1 tick marked 17.5 HP).
+- Equivalence: actor_pose replica pins resident builds against direct builds vertex for vertex (212318 checks); anime_breathing pins resident breath equivalence at all 16 steps (297835 checks). Low-mode per-frame builds keep the exact old geometry.
+
+Gates: VM 295/295, checksum 1361; PS5Killer MSVC 295/295, checksum 1361; NDK probe fired and native.cpp syntax exit 0; Java exit 0; work-PC Gradle BUILD SUCCESSFUL, GRADLE_EXIT=0, badging com.ramentime.controllers versionCode 20 versionName 0.1.20. Coherence PASS on the exact push tree. Challenger deviation: in-process verification from gate logs plus targeted probes, no independent challenger at depth 2.
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum 1361; version defaults unchanged at 20/0.1.20; vertex budgets unchanged. No keystore created, no waiver, no charges, no installs, no Pixel contact.
+
+Device evidence owed after Boss-hand provenanced install: RamenFrame uploads and build means during charge, revive, and HP-change scenes against the 0.1.48 baseline; frame p95/p99 before/after. No tail improvement is claimed from host gates.
+
+Landing commit: 3c71005b9923ca96b17bf0be3e3d6d580ab53414 (pushed 2026-11-26, parent e44504c34cd15d4cf40478b41e94a87ea4b8d243, 9 paths).
