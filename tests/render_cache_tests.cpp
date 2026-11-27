@@ -523,6 +523,44 @@ int main() {
           "color pass still runs all 13 commands after depth replay");
   require(stream.commandCount == 0u, "color pass consumes the queue");
 
+  // ---- 9b. Contact-shadow run: 12 player blobs + boss blob coalesce ----
+  // Sprint item 4 queues the regional blobs adjacently (pads, blobs,
+  // players), the Golden actorbatch order. The run must stay one
+  // kKindShadowBlob command, depth replay must draw none of it, and
+  // coalesce off must fall back to one command per blob.
+  rec::clear();
+  gpu.beginFrame();
+  stream.begin();
+  for (int s = 0; s < 12; s++)
+    gpu.shadow(float(s), -1.0f, 0.48f, 0.32f);
+  gpu.shadow(0.0f, -2.0f, 1.1f, 0.7f, 0.28f);
+  require(stream.commandCount == 1u, "13 adjacent blobs coalesce into one command");
+  require(stream.commands[0].kind == kKindShadowBlob, "blob run queues the shadow-blob kind");
+  require(stream.commands[0].count == 13 * 60, "blob run carries 13 discs of 60 vertices");
+  {
+    const std::size_t blobDepthMark = rec::events.size();
+    stream.replayDepth(GpuScene::issueDepth);
+    require(countKind(blobDepthMark, 0) == 0, "depth replay draws no contact blobs");
+    require(stream.commandCount == 1u, "blob depth replay does not consume the queue");
+  }
+  {
+    const std::size_t blobColorMark = rec::events.size();
+    stream.draw();
+    require(countKind(blobColorMark, 0) == 1, "color pass draws the blob run once");
+  }
+  stream.end();
+  require(stream.commandCount == 0u, "blob color pass consumes the queue");
+  gpu.coalesce = false;
+  gpu.beginFrame();
+  stream.begin();
+  for (int s = 0; s < 12; s++)
+    gpu.shadow(float(s), -1.0f, 0.48f, 0.32f);
+  gpu.shadow(0.0f, -2.0f, 1.1f, 0.7f, 0.28f);
+  require(stream.commandCount == 13u, "coalesce off queues one command per blob");
+  stream.draw();
+  stream.end();
+  gpu.coalesce = true;
+
   // ---- 10. No-stream fallback: cached() draws immediately ----
   rec::clear();
   gpu.stream = nullptr;

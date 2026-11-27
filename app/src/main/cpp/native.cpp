@@ -1485,11 +1485,21 @@ void drawRegionalFight() {
  // per-player strips as the opening fight) instead of staying invisible.
  constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
  for(int i=0;i<12;++i) { const auto& c=colors[i]; box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f); }
+ // Sprint item 4 (regional seat batching): the contact-shadow run the
+ // Golden actorbatch order already uses. Every present player's blob,
+ // then the boss blob at its flight height, queued adjacently between
+ // the pads and the players so the stream coalesces them into one
+ // draw (kKindShadowBlob; depth replay excludes blobs, so they never
+ // cast). Regional actors previously had no blob at all, so a latched
+ // shadow-map failure left them ungrounded; the blob plane (y .035)
+ // sits below every pad top (y .065), same ordering argument as R2.
+ const float bx=rf.bossX(),bz=rf.bossZ(),bh=rf.bossHeight();
+ for(int i=0;i<12;++i) { const auto& p=ra.players[i]; if(p.present) contactShadow(p.x,p.z,.48f,.32f); }
+ if(rf.bossHealth()>0 && rf.bossState()!=(int)ramen::BossState::Defeated) contactShadow(bx,bz,1.1f,.7f,.28f/(1.f+bh));
  for(int i=0;i<12;++i) {
   const auto& p=ra.players[i]; if(!p.present) continue;
   drawPlayer(i,p,ra.ticks,true,rf.bossState()==(int)ramen::BossState::Defeated); // regional boss fight: health bar shows; victory reads Happy
  }
- const float bx=rf.bossX(),bz=rf.bossZ(),bh=rf.bossHeight();
  drawLockAndAim(ra,bx,bz); // R3 lock rings, L2 aim line
  drawChargeStacks(ra); // Batch G: charge-stack rings + connectors under grouped chargers
  const int state=rf.bossState();
