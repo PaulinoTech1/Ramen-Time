@@ -91,6 +91,9 @@ check("tools\\known-failures.py" in gate_text, "gate: known-failures.py step not
 check("$runnerFailed++" in gate_text, "gate: runner exit codes are not counted via $runnerFailed")
 check("$runnerFailed=0" in gate_text, "gate: $runnerFailed is not initialised before the runner loop")
 check("known-failure-verdict.txt" in gate_text, "gate: verdict file is not surfaced")
+# JUnit totals must come only from results written by this run (stale XML once reported as current).
+check("$gateStart=Get-Date" in gate_text, "gate: run start time is not recorded")
+check("LastWriteTime -ge $gateStart" in gate_text, "gate: JUnit totals are not limited to this run's results")
 
 # Registry: parses, and every row names a test the gate runs.
 try:
