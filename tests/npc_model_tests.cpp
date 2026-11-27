@@ -156,24 +156,24 @@ int main() {
    const auto& look=npcLook(static_cast<NpcId>(i));
    const Model m=buildNpcModel(0,0,look,0);
    require(m.parts[0].mesh.vertices.size()==384,"the NPC torso is the sculpted lathe");
-   require(m.parts[1].mesh.vertices.size()==564,"the NPC head is the shaped lathe, not a sphere");
-   require(m.parts[2].mesh.vertices.size()==384 && m.parts[3].mesh.vertices.size()==384,"the NPC legs are sculpted");
-   require(m.parts[4].mesh.vertices.size()==408 && m.parts[5].mesh.vertices.size()==408,"the NPC arms are sculpted");
+   require(m.parts[1].mesh.vertices.size()==528,"the NPC head is the shaped lathe, not a sphere");
+   require(m.parts[2].mesh.vertices.size()==348 && m.parts[3].mesh.vertices.size()==348,"the NPC legs are sculpted");
+   require(m.parts[4].mesh.vertices.size()==348 && m.parts[5].mesh.vertices.size()==348,"the NPC arms are sculpted");
    const std::size_t faceIdx=look.front==NpcFront::None?6:7;
-   require(m.parts[faceIdx].mesh.vertices.size()==372,"the NPC face is the Neutral anime face");
+   require(m.parts[faceIdx].mesh.vertices.size()==324,"the NPC face is the Neutral anime face");
    require(near(m.parts[0].roughness,kAnimeFabricRough),"the torso uses the fabric material");
    require(near(m.parts[1].roughness,kAnimeSkinRough),"the head uses the skin material");
   }
   // Builder counts for the NPC-only vocabulary.
-  require(animeNpcHairMesh().vertices.size()==504,"the NPC hair builder count is pinned");
+  require(animeNpcHairMesh().vertices.size()==420,"the NPC hair builder count is pinned");
   require(animeFlatCapMesh().vertices.size()==180,"the flat cap builder count is pinned");
   require(animeWideBrimMesh().vertices.size()==216,"the wide-brim builder count is pinned");
   require(animeChefHatMesh().vertices.size()==360,"the chef hat builder count is pinned");
   require(animeHoodMesh().vertices.size()==324,"the hood builder count is pinned");
   require(animeBandMesh().vertices.size()==120,"the band builder count is pinned");
   require(animeNpcApronMesh().vertices.size()==276,"the NPC apron is the panel + tie, no relief");
-  require(animeScarfMesh().vertices.size()==252,"the scarf builder count is pinned");
-  require(animeTieMesh().vertices.size()==144,"the tie builder count is pinned");
+  require(animeScarfMesh().vertices.size()==228,"the scarf builder count is pinned");
+  require(animeTieMesh().vertices.size()==120,"the tie builder count is pinned");
   require(animeSatchelMesh().vertices.size()==108,"the satchel builder count is pinned");
   require(animeCaneMesh(0.f).vertices.size()==108,"the cane builder count is pinned");
   // Headwear, front, and back builders are pairwise distinct by
@@ -218,7 +218,7 @@ int main() {
   for(int i=0;i<kSouthbridgeNpcCount;i++) check(southbridgeNpcLook(static_cast<SouthbridgeNpcId>(i)));
   check(marketRegularLook());
   check(marketCookLook());
-  require(worst==3876,"the worst named look is Geno at 3876 vertices");
+  require(worst==3564,"the worst named look is Geno, Tenka Manmen no Hasha · Ajitama Musō no Shinsen, at 3564 vertices");
  }
  // --- Fallback validation rejects bad models ---
  {
@@ -246,7 +246,7 @@ int main() {
    for(const auto& part:legacy.parts) require(validMesh(part.mesh),"every legacy part is a valid mesh");
   }
   const Model geno=buildLegacyNpcModel(0,0,npcLook(NpcId::Geno),0);
-  require(geno.parts[1].mesh.vertices.size()==288,"the legacy head is still the 6x8 sphere");
+  require(geno.parts[1].mesh.vertices.size()==240,"the legacy head is still the 6x8 sphere");
   require(geno.parts[0].mesh.vertices.size()==72,"the legacy torso is still two boxes");
   // The default look builds 7 sculpted parts, never blank.
   require(buildNpcModel(0,0,NpcLook{},0).parts.size()==7,"the default look builds the 7-part base");

@@ -37,8 +37,8 @@ bool meshEqual(const Mesh& a,const Mesh& b) {
 } // namespace
 int main() {
  // --- Structure: fixed layout, part budget, validation ---
- const std::size_t kStageTotals[5]={3732,3972,3804,3684,3960};
- const std::size_t kCoreCounts[16]={564,288,198,90,90,270,360,180,180,270,270,96,90,90,252,252};
+ const std::size_t kStageTotals[5]={3468,3636,3540,3420,3696};
+ const std::size_t kCoreCounts[16]={528,288,198,60,60,270,360,180,180,270,270,96,60,60,198,198};
  for(int st=1;st<=5;st++) {
   const auto m=buildSusanoModel(susano(st),0,0.f);
   require(m.parts.size()==kSusanoModelParts,"the Susano model has 20 parts in every stage");
@@ -88,7 +88,7 @@ int main() {
   // Stage 2: the sheath blades cross (tips past the centre line).
   const auto lb=meshBounds(staged[1].parts[16].mesh), rb=meshBounds(staged[1].parts[17].mesh);
   require(lb.maxX>0.f && rb.minX<0.f,"the sheath blades cross");
-  require(staged[1].parts[18].mesh.vertices.size()==144 && staged[1].parts[19].mesh.vertices.size()==144,"the pauldrons are flattened spheres");
+  require(staged[1].parts[18].mesh.vertices.size()==108 && staged[1].parts[19].mesh.vertices.size()==108,"the pauldrons are flattened spheres");
   // Stage 3: the beam tops the scales, pans hang below it.
   const auto beam=meshBounds(staged[2].parts[16].mesh), panL=meshBounds(staged[2].parts[17].mesh), panR=meshBounds(staged[2].parts[18].mesh);
   require(beam.minY>panL.maxY && beam.minY>panR.maxY,"the scales beam tops the pans");

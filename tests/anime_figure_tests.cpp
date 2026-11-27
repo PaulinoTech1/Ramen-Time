@@ -165,7 +165,7 @@ int main() {
  // --- June model structure: 12 core parts + HUD, in order ---
  {
   const auto m=buildPlayerModel(0,alivePlayer(),0,true);
-  require(m.parts.size()==17,"June's model has 17 parts (12 core + health backdrop + fill + 3 number parts for \"1\")");
+  require(m.parts.size()==18,"June's model has 18 parts (12 core + health backdrop + fill + tick + 3 number parts for \"1\")");
   require(m.parts[0].r==.2f && near(m.parts[0].g,.68f),"the torso carries June's blue");
   require(near(m.parts[0].roughness,kAnimeFabricRough),"the torso uses the fabric material");
   require(m.parts[1].r==.85f && near(m.parts[1].g,.72f),"the head is skin-toned");
@@ -187,7 +187,7 @@ int main() {
   for(int i=1;i<12;i++) require(usesAnimeFigure(i),"every slot uses the anime figure in Stage F");
   // The legacy builder is intact as the fallback target.
   const auto legacy=buildLegacyPlayerModel(0,alivePlayer(),0,true);
-  require(legacy.parts.size()==16,"the legacy slot-0 model still has 16 parts (11 core + health bar + 3 number parts)");
+  require(legacy.parts.size()==17,"the legacy slot-0 model still has 17 parts (11 core + health bar + tick + 3 number parts)");
   // Disconnected dimming matches the legacy pattern: clothing and
   // hair dim, the head does not.
   auto q=alivePlayer(); q.connected=false;
@@ -224,27 +224,27 @@ int main() {
   const auto happy=animeFaceMesh(FaceExpression::Happy);
   const auto determined=animeFaceMesh(FaceExpression::Determined);
   const auto hurt=animeFaceMesh(FaceExpression::Hurt);
-  require(neutral.vertices.size()==372,"the Neutral face has 372 vertices");
+  require(neutral.vertices.size()==324,"the Neutral face has 324 vertices");
   require(happy.vertices.size()==228,"the Happy face has 228 vertices (closed-arc eyes, no pupils)");
-  require(determined.vertices.size()==372,"the Determined face has 372 vertices");
-  require(hurt.vertices.size()==384,"the Hurt face has 384 vertices");
-  // Construction order: eyes (264), brows (72), mouth (rest). The
+  require(determined.vertices.size()==324,"the Determined face has 324 vertices");
+  require(hurt.vertices.size()==336,"the Hurt face has 336 vertices");
+  // Construction order: eyes (216), brows (72), mouth (rest). The
   // eyes are identical across Neutral/Determined; the brows differ.
   bool eyesSame=true;
-  for(std::size_t i=0;i<264;i++) eyesSame=eyesSame && neutral.vertices[i].x==determined.vertices[i].x && neutral.vertices[i].y==determined.vertices[i].y;
+  for(std::size_t i=0;i<216;i++) eyesSame=eyesSame && neutral.vertices[i].x==determined.vertices[i].x && neutral.vertices[i].y==determined.vertices[i].y;
   require(eyesSame,"Neutral and Determined share the same eyes");
   bool browsDiffer=false;
-  for(std::size_t i=264;i<336;i++) browsDiffer=browsDiffer || neutral.vertices[i].x!=determined.vertices[i].x || neutral.vertices[i].y!=determined.vertices[i].y;
+  for(std::size_t i=216;i<288;i++) browsDiffer=browsDiffer || neutral.vertices[i].x!=determined.vertices[i].x || neutral.vertices[i].y!=determined.vertices[i].y;
   require(browsDiffer,"Neutral and Determined differ in the brows");
-  // Brow slant probe: left brow vertices 264..299. Inner third
+  // Brow slant probe: left brow vertices 216..251. Inner third
   // (max x) vs outer third (min x): Determined inner drops,
   // Neutral is level, Hurt inner rises.
   auto slant=[&](const Mesh& f) {
    float innerY=0, outerY=0; int ni=0, no=0;
    float minX=1e9f, maxX=-1e9f;
-   for(std::size_t i=264;i<300;i++) { minX=std::min(minX,f.vertices[i].x); maxX=std::max(maxX,f.vertices[i].x); }
+   for(std::size_t i=216;i<252;i++) { minX=std::min(minX,f.vertices[i].x); maxX=std::max(maxX,f.vertices[i].x); }
    const float third=(maxX-minX)/3;
-   for(std::size_t i=264;i<300;i++) {
+   for(std::size_t i=216;i<252;i++) {
     if(f.vertices[i].x>maxX-third) { innerY+=f.vertices[i].y; ni++; }
     if(f.vertices[i].x<minX+third) { outerY+=f.vertices[i].y; no++; }
    }

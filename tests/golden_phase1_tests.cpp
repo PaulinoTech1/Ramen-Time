@@ -159,7 +159,7 @@ int main() {
   // what the pre-Stage-C game drew.
   const auto leg=buildLegacyChickenModel(chicken(1),600,0);
   require(leg.parts.size()==18,"the legacy phase-1 model has 18 parts (17 + G5 bar backing)");
-  require(leg.parts[0].mesh.vertices.size()==8*12*6,"the legacy phase-1 body is still a sphere");
+  require(leg.parts[0].mesh.vertices.size()==12*(6*8-6),"the legacy phase-1 body is still a sphere");
   const auto again=buildChickenModel(chicken(1),600,0);
   require(modelIdentical(calm,again),"the sculpted builder is deterministic");
  }
@@ -250,7 +250,7 @@ int main() {
  // --- Vertex budget: the decided 4000-vertex boss budget (Stage F) ---
  {
   const auto calm=buildChickenModel(chicken(1),600,0);
-  require(modelVerts(calm)==3648,"the calm sculpted phase-1 model is 3648 vertices (3612 + 36 for the G5 backing box)");
+  require(modelVerts(calm)==3384,"the calm sculpted phase-1 model is 3384 vertices (3348 + 36 for the G5 backing box)");
   require(modelVerts(calm)<=4000,"the sculpted phase-1 model fits the 4000-vertex boss budget");
   require(modelVerts(calm)>modelVerts(buildLegacyChickenModel(chicken(1),600,0)),"the sculpt carries more geometry than the legacy model");
   auto worst=chicken(1); worst.enraged=true; worst.selfStunned=true;

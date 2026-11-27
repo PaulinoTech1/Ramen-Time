@@ -65,6 +65,24 @@ inline Mesh guardRingMesh(float x,float z) {
  Mesh ring=rotateMeshX(arcStripMesh(0.f,0.f,0.f,.52f,.52f,0.f,6.2831853f,20,.07f,.04f),1.5707963f); // flat, around the body
  return transformMesh(ring,x,.62f,z,0);
 }
+// Player health bar (graphics batch G1): dark backdrop, fill, a white
+// threshold tick, and a white diamond marker at low health. The fill
+// is centred, so its right edge sits at x + 0.19 * health / 100; the
+// tick stands at the 35 HP edge (x + 0.0665) and rises past the
+// backdrop top and bottom, so "below the tick" reads by position
+// alone. Under 35 HP a small octahedron diamond appears right of the
+// bar: shape carries the low-health state, the red fill stays
+// redundant. Both player builders append through this one helper so
+// the bar can never drift between them. Parts: backdrop, fill, tick,
+// then the diamond only when health < 35.
+inline constexpr float kPlayerHealthLowThreshold=35.f;
+inline void appendPlayerHealthBar(Model& m,float x,float z,float barY,int health) {
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),x,barY,z,0),.12f,.12f,.12f});
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f*static_cast<float>(health)/100.f,.025f,.05f),x,barY+.01f,z+.01f,0),health<35?1.f:.3f,health<35?.3f:.9f,.3f});
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.012f,.05f,.05f),x+.0665f,barY+.01f,z+.02f,0),1.f,1.f,1.f});
+ if(static_cast<float>(health)<kPlayerHealthLowThreshold)
+  m.parts.push_back(ModelPart{transformMesh(sphereMesh(.045f,2,4),x+.26f,barY+.01f,z+.01f,0),1.f,1.f,1.f});
+}
 inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHealth) {
  Model m;
  float r,g,b; playerColor(i,r,g,b);
@@ -189,13 +207,10 @@ inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHea
   back=mergeMeshes(back,transformMesh(sphereMesh(.06f,4,6),0,.97f-crouch+bob,-.17f+lean,0)); // ladle bowl
   place(back,.45f,.30f,.16f);
  }
- // Health bar: a dark backdrop plus the fill (red under 35 HP, green otherwise).
- // Shown only in boss fights; exploration and the opening hide it, so the
- // figure reads clean outside a fight.
- if(showHealth) {
-  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),p.x,1.57f,p.z,0),.12f,.12f,.12f});
-  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f*static_cast<float>(p.health)/100.f,.025f,.05f),p.x,1.58f,p.z+.01f,0),p.health<35?1.f:.3f,p.health<35?.3f:.9f,.3f});
- }
+ // Health bar: backdrop, fill, threshold tick, low-health diamond
+ // (appendPlayerHealthBar). Shown only in boss fights; exploration
+ // and the opening hide it, so the figure reads clean outside a fight.
+ if(showHealth) appendPlayerHealthBar(m,p.x,p.z,1.57f,p.health);
  // Player number above the head: the digit shape carries the identity
  // (player_number.h). The old slot+1 white dots read at 4 players and
  // turned to clutter at 12. Undimmed, like the old markers.
@@ -300,10 +315,7 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
  // it clears the head exactly as it does for the standard figure;
  // standard, broad, and compact figures keep the legacy heights.
  const float barLift=std::max(0.f,headPlaceY+kAnimeHeadHeight/2*headY-(kAnimeHeadY+kAnimeHeadHeight/2));
- if(showHealth) {
-  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),p.x,1.57f+barLift,p.z,0),.12f,.12f,.12f});
-  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f*static_cast<float>(p.health)/100.f,.025f,.05f),p.x,1.58f+barLift,p.z+.01f,0),p.health<35?1.f:.3f,p.health<35?.3f:.9f,.3f});
- }
+ if(showHealth) appendPlayerHealthBar(m,p.x,p.z,1.57f+barLift,p.health);
  // Player number above the head (player_number.h): the digit shape
  // carries the identity; the old slot+1 white dots read at 4 players
  // and turned to clutter at 12. Undimmed, like the old markers.

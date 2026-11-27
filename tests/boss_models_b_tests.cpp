@@ -194,14 +194,14 @@ int main() {
   const auto bla=buildAnimeBlizzardBroodyModel(BlizzardBroody{},0), bll=buildLegacyBlizzardBroodyModel(BlizzardBroody{},0);
   const auto ora=buildAnimeOrchardHenModel(OrchardHen{},0), orl=buildLegacyOrchardHenModel(OrchardHen{},0);
   const auto cha2=buildAnimeChimneyRoosterModel(ChimneyRooster{},0), chl2=buildLegacyChimneyRoosterModel(ChimneyRooster{},0);
-  require(cha.parts[0].mesh.vertices.size()==240 && cha.parts[1].mesh.vertices.size()==564,"the sculpted Chalk body and head are shaped");
-  require(cha.parts[2].mesh.vertices.size()==162 && cha.parts[3].mesh.vertices.size()==90 && cha.parts[16].mesh.vertices.size()==144 && cha.parts[19].mesh.vertices.size()==144,"the sculpted Chalk beak, eye, tail, and wing are shaped");
-  require(laa.parts[1].mesh.vertices.size()==144 && laa.parts[2].mesh.vertices.size()==162 && laa.parts[3].mesh.vertices.size()==90,"the sculpted Lattice head, beak, and eye are shaped");
-  require(bla.parts[0].mesh.vertices.size()==240 && bla.parts[1].mesh.vertices.size()==108 && bla.parts[2].mesh.vertices.size()==564,"the sculpted Blizzard body, neck, and head are shaped");
+  require(cha.parts[0].mesh.vertices.size()==240 && cha.parts[1].mesh.vertices.size()==528,"the sculpted Chalk body and head are shaped");
+  require(cha.parts[2].mesh.vertices.size()==162 && cha.parts[3].mesh.vertices.size()==60 && cha.parts[16].mesh.vertices.size()==144 && cha.parts[19].mesh.vertices.size()==144,"the sculpted Chalk beak, eye, tail, and wing are shaped");
+  require(laa.parts[1].mesh.vertices.size()==144 && laa.parts[2].mesh.vertices.size()==162 && laa.parts[3].mesh.vertices.size()==60,"the sculpted Lattice head, beak, and eye are shaped");
+  require(bla.parts[0].mesh.vertices.size()==240 && bla.parts[1].mesh.vertices.size()==108 && bla.parts[2].mesh.vertices.size()==528,"the sculpted Blizzard body, neck, and head are shaped");
   require(bla.parts[3].mesh.vertices.size()==162 && bla.parts[6].mesh.vertices.size()==72 && bla.parts[7].mesh.vertices.size()==48 && bla.parts[11].mesh.vertices.size()==144,"the sculpted Blizzard beak, crown, crystal, and wing are shaped");
-  require(ora.parts[0].mesh.vertices.size()==240 && ora.parts[1].mesh.vertices.size()==564,"the sculpted Orchard body and head are shaped");
+  require(ora.parts[0].mesh.vertices.size()==240 && ora.parts[1].mesh.vertices.size()==528,"the sculpted Orchard body and head are shaped");
   require(ora.parts[2].mesh.vertices.size()==162 && ora.parts[5].mesh.vertices.size()==72 && ora.parts[6].mesh.vertices.size()==72 && ora.parts[16].mesh.vertices.size()==144,"the sculpted Orchard beak, comb, tail, and wing are shaped");
-  require(cha2.parts[0].mesh.vertices.size()==240 && cha2.parts[1].mesh.vertices.size()==564,"the sculpted Chimney body and head are shaped");
+  require(cha2.parts[0].mesh.vertices.size()==240 && cha2.parts[1].mesh.vertices.size()==528,"the sculpted Chimney body and head are shaped");
   require(cha2.parts[2].mesh.vertices.size()==162 && cha2.parts[5].mesh.vertices.size()==72 && cha2.parts[12].mesh.vertices.size()==72 && cha2.parts[18].mesh.vertices.size()==144,"the sculpted Chimney beak, comb, tail, and wing are shaped");
   auto samePart=[&](const Model& a,const Model& b,std::size_t i) {
    if(a.parts[i].mesh.vertices.size()!=b.parts[i].mesh.vertices.size()) return false;
@@ -237,8 +237,8 @@ int main() {
    require(colorMatch(buildAnimeChimneyRoosterModel(rb,30,fl),buildLegacyChimneyRoosterModel(rb,30,fl)),"Chimney colours and materials match legacy");
   }
   auto totalVerts=[&](const Model& m) { std::size_t n=0; for(const auto& p:m.parts) n+=p.mesh.vertices.size(); return n; };
-  require(totalVerts(cha)==2046 && totalVerts(laa)==1674 && totalVerts(bla)==2550,"sculpted group B totals are pinned (Chalk, Lattice, Blizzard)");
-  require(totalVerts(ora)==2370 && totalVerts(cha2)==2334,"sculpted group B totals are pinned (Orchard, Chimney)");
+  require(totalVerts(cha)==1950 && totalVerts(laa)==1506 && totalVerts(bla)==2346,"sculpted group B totals are pinned (Chalk, Lattice, Blizzard)");
+  require(totalVerts(ora)==2166 && totalVerts(cha2)==2166,"sculpted group B totals are pinned (Orchard, Chimney)");
   for(const auto* m:{&cha,&laa,&bla,&ora,&cha2}) {
    require(totalVerts(*m)<=4000,"a sculpted group B model fits the 4000-vertex boss budget");
    require(totalVerts(*m)<65536,"a sculpted group B model fits the cached-slot bound");
@@ -296,8 +296,8 @@ int main() {
     require(tx>=pb.minX && tx<=pb.maxX && tz>=pb.minZ && tz<=pb.maxZ && ty>=pb.minY && ty<=pb.maxY,"a Chimney ember tip sits on its tail plume");
    }
   }
-  require(totalVerts(chl)==1044 && totalVerts(lal)==1332 && totalVerts(bll)==2016,"legacy group B totals are pinned (Chalk, Lattice, Blizzard)");
-  require(totalVerts(orl)==1848 && totalVerts(chl2)==1812,"legacy group B totals are pinned (Orchard, Chimney)");
+  require(totalVerts(chl)==996 && totalVerts(lal)==1224 && totalVerts(bll)==1788,"legacy group B totals are pinned (Chalk, Lattice, Blizzard)");
+  require(totalVerts(orl)==1620 && totalVerts(chl2)==1620,"legacy group B totals are pinned (Orchard, Chimney)");
  }
  // Hit flash (Batch B/A6): full flash brightens every part without
  // changing the part count; over-range input clamps to full flash;

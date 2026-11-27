@@ -115,7 +115,7 @@ int main() {
   require(modelDiffers(bench,flat),"the two bench variants differ");
   require(modelTriangleCount(bench)!=modelTriangleCount(flat),"the two bench variants have different triangle counts");
   const auto planter=buildPlanter(1.6f);
-  requireProp(planter,108,kStreetPlanterBudget,"the planter is valid at 108 triangles, under its 120 budget");
+  requireProp(planter,84,kStreetPlanterBudget,"the planter is valid at 84 triangles, under its 120 budget");
   require(hasColour(planter,kKitTreeCanopy),"the planter has green shrubs");
   const auto strip=buildCrosswalkStrip(1.0f);
   requireProp(strip,12,kStreetCrosswalkStripBudget,"one crosswalk strip is valid at 12 triangles");
@@ -222,9 +222,9 @@ int main() {
  {
   const auto demo=buildStreetKitDemo();
   require(modelMeshesValid(demo),"the street kit demo meshes are valid");
-  require(modelTriangleCount(demo)==956,"the street kit demo is 956 triangles");
+  require(modelTriangleCount(demo)==932,"the street kit demo is 932 triangles");
   require(modelTriangleCount(demo)<=kStreetKitDemoBudget,"the street kit demo is inside its 1100-triangle budget");
-  require(modelVertexCount(demo)==2868,"the street kit demo is 2868 vertices");
+  require(modelVertexCount(demo)==2796,"the street kit demo is 2796 vertices");
   require(modelVertexCount(demo)<=kKitScratchVertices,"the street kit demo fits the 8190-vertex scratch capacity");
   require(modelIdentical(demo,buildStreetKitDemo()),"the street kit demo is deterministic");
  }

@@ -32,7 +32,7 @@ int main() {
  // --- A sphere mesh: vertex count, bounds, radial normals ---
  {
   const auto m=sphereMesh(2,8,12);
-  require(m.vertices.size()==8*12*6,"a sphere mesh has lat*lon*6 vertices");
+  require(m.vertices.size()==12*(6*8-6),"a sphere mesh has lon*(6*lat-6) vertices (pole fans, no degenerate pole triangles)");
   require(validMesh(m),"a sphere mesh is valid");
   const auto b=meshBounds(m);
   require(near(b.minX,-2,0.05f) && near(b.maxX,2,0.05f) && near(b.minY,-2,0.05f) && near(b.maxY,2,0.05f),"a radius-2 sphere mesh spans -2..2");

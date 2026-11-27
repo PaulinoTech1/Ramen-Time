@@ -1904,11 +1904,11 @@ void sectionLegacyRegime() {
     in.phase = 2;
     in.ticks = 601;
     in.h = 1.80f;
-    require(modelVerts(buildCaseGolden(in)) == 3708,
+    require(modelVerts(buildCaseGolden(in)) == 3444,
             "section 8b: dispatcher must return anime at h=1.80");
     in.h = 1.85f;
     const Model disp = buildCaseGolden(in);
-    require(modelVerts(disp) == 2220, "section 8b: dispatcher must return legacy at h=1.85");
+    require(modelVerts(disp) == 2040, "section 8b: dispatcher must return legacy at h=1.85");
     require(modelsBitEqual(disp, buildLegacyGoldenP2(in)),
             "section 8b: dispatcher at 1.85 must equal the legacy builder");
   }

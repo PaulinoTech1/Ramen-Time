@@ -34,9 +34,9 @@ int main() {
   // Triangle counting follows the mesh builders: box 12, sphere 192.
   {
     require(modelTriangles(oneBox(1.f, 0.f, 0.f)) == 12, "one box part is 12 triangles");
-    require(modelTriangles(oneSphere(1.f, 0.f, 0.f)) == 192, "8x12 sphere is 192 triangles");
+    require(modelTriangles(oneSphere(1.f, 0.f, 0.f)) == 168, "8x12 sphere is 168 triangles");
     Model both = mergeModels(oneBox(1.f, 0.f, 0.f), oneSphere(0.f, 1.f, 0.f));
-    require(modelTriangles(both) == 204, "merged model counts both parts");
+    require(modelTriangles(both) == 180, "merged model counts both parts");
     require(modelTriangles(Model{}) == 0, "empty model is 0 triangles");
   }
   // Budget: part count, triangle count, mesh validity, colour range.

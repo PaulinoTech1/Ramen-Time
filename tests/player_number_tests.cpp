@@ -131,16 +131,16 @@ int main() {
    float r,g,b; playerColor(i,r,g,b);
    for(bool fight:{true,false}) {
     const auto m=buildPlayerModel(i,alivePlayer(),0,fight);
-    const std::size_t first=fight?14:12;
-    require(m.parts.size()==static_cast<std::size_t>((fight?14:12)+playerNumberPartCount(i+1)),"the anime model carries the number glyph");
+    const std::size_t first=fight?15:12;
+    require(m.parts.size()==static_cast<std::size_t>((fight?15:12)+playerNumberPartCount(i+1)),"the anime model carries the number glyph");
     require(decodeGlyph(m,first,playerNumberPartCount(i+1),0.f,1.85f,r,g,b,false)==i+1,"the anime number decodes from geometry alone");
     require(decodeGlyph(m,first,playerNumberPartCount(i+1),0.f,1.85f,r,g,b,true)==i+1,"the anime number digits carry the player colour");
     require(m.parts[first].r==.12f,"the anime number plate is dark");
     require(near(centreY(m.parts[first].mesh),1.85f,0.01f),"the anime number sits at the authored height");
     require(noWhiteInBand(m),"no white dot remains above an anime player's head");
     const auto l=buildLegacyPlayerModel(i,alivePlayer(),0,fight);
-    const std::size_t lfirst=fight?13:11;
-    require(l.parts.size()==static_cast<std::size_t>((fight?13:11)+playerNumberPartCount(i+1)),"the legacy model carries the number glyph");
+    const std::size_t lfirst=fight?14:11;
+    require(l.parts.size()==static_cast<std::size_t>((fight?14:11)+playerNumberPartCount(i+1)),"the legacy model carries the number glyph");
     require(decodeGlyph(l,lfirst,playerNumberPartCount(i+1),0.f,1.85f,r,g,b,false)==i+1,"the legacy number decodes from geometry alone");
     require(decodeGlyph(l,lfirst,playerNumberPartCount(i+1),0.f,1.85f,r,g,b,true)==i+1,"the legacy number digits carry the player colour");
     require(noWhiteInBand(l),"no white dot remains above a legacy player's head");
@@ -150,15 +150,15 @@ int main() {
   // the health bar even for the tall variants (Theo, Noor, Ciel).
   for(int i=9;i<12;i++) {
    const auto m=buildPlayerModel(i,alivePlayer(),0,true);
-   require(near(centreX(m.parts[14].mesh),0.f,0.01f),"a two-digit plate centers on the player");
+   require(near(centreX(m.parts[15].mesh),0.f,0.01f),"a two-digit plate centers on the player");
    float lowest=10.f;
-   for(int n=1;n<playerNumberPartCount(i+1);n++) lowest=std::min(lowest,minY(m.parts[14+static_cast<std::size_t>(n)].mesh));
+   for(int n=1;n<playerNumberPartCount(i+1);n++) lowest=std::min(lowest,minY(m.parts[15+static_cast<std::size_t>(n)].mesh));
    require(lowest>maxY(m.parts[12].mesh),"the digits clear the health bar top");
   }
   for(int i:{1,4,8}) {
    const auto m=buildPlayerModel(i,alivePlayer(),0,true);
    float lowest=10.f;
-   for(int n=1;n<playerNumberPartCount(i+1);n++) lowest=std::min(lowest,minY(m.parts[14+static_cast<std::size_t>(n)].mesh));
+   for(int n=1;n<playerNumberPartCount(i+1);n++) lowest=std::min(lowest,minY(m.parts[15+static_cast<std::size_t>(n)].mesh));
    require(lowest>maxY(m.parts[12].mesh),"a tall variant's digits clear its lifted health bar");
   }
  }
@@ -210,11 +210,11 @@ int main() {
   auto p=alivePlayer(); p.poisonDoses=2; p.charging=true; p.chargeTime=.5f; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   const auto m=buildPlayerModel(0,p,0,true);
   float r,g,b; playerColor(0,r,g,b);
-  require(decodeGlyph(m,14,playerNumberPartCount(1),0.f,1.85f,r,g,b,false)==1,"the number still decodes mid-fight with status parts present");
+  require(decodeGlyph(m,15,playerNumberPartCount(1),0.f,1.85f,r,g,b,false)==1,"the number still decodes mid-fight with status parts present");
   auto q=alivePlayer(); q.connected=false;
   const auto dm=buildPlayerModel(0,q,0,true);
   require(near(dm.parts[0].r,.2f*.35f,0.01f),"a disconnected player's body dims");
-  require(decodeGlyph(dm,14,playerNumberPartCount(1),0.f,1.85f,r,g,b,true)==1,"a disconnected player's number stays undimmed, like the old markers");
+  require(decodeGlyph(dm,15,playerNumberPartCount(1),0.f,1.85f,r,g,b,true)==1,"a disconnected player's number stays undimmed, like the old markers");
   require(modelIdentical(m,buildPlayerModel(0,p,0,true)),"the number build is deterministic");
  }
  // --- Downed players carry no number ---
