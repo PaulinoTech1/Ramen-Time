@@ -78,5 +78,24 @@ int main() {
   Weather roundtrip; require(loadWeather(saveWeather(soak),roundtrip) && saveWeather(roundtrip)==saveWeather(soak),"weather soak persistence");
   if(t%1000==0) checkBatch(soak,2.f);
  }
+ // Wetness rebuild quantization: endpoints exact, monotone, value
+ // error at most half a quantum, and a full wet/dry cycle rebuilds
+ // at most 101 times instead of every tick.
+ require(quantizedWetnessKey(0)==0 && quantizedWetnessValue(0)==0.f,"dry stays dry under quantization");
+ require(quantizedWetnessKey(1000)==50 && quantizedWetnessValue(1000)==1.f,"saturated stays saturated under quantization");
+ require(quantizedWetnessKey(-5)==0 && quantizedWetnessKey(5000)==50,"quantization clamps out-of-range wetness");
+ for(int w=0;w<1000;w++) {
+  require(quantizedWetnessKey(w)<=quantizedWetnessKey(w+1),"quantized key is monotone");
+  require(std::abs(quantizedWetnessValue(w)-static_cast<float>(w)/1000.f)<=0.0101f,"quantized value stays within half a quantum");
+ }
+ {
+  Weather cycle; int rebuilds=0,lastKey=-1;
+  for(int t=0;t<20000;t++) {
+   cycle.step();
+   const int key=quantizedWetnessKey(cycle.wetness);
+   if(key!=lastKey) { rebuilds++; lastKey=key; }
+  }
+  require(rebuilds<=505,"20000 ticks rebuild at most 101 times per wet/dry cycle under quantization");
+ }
  std::cout<<"weather checks="<<checks<<" PASS; max rain lines=96, vertex upload=3072 bytes; no hardware/FPS measurement\n";
 }

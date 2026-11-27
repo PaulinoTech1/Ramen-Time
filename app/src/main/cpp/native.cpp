@@ -440,7 +440,7 @@ CutawayPlayers cutawayPlayers(unsigned presence) {
 void drawCachedAreaScene(ramen::AreaId area,float wet,unsigned presence) {
  AreaSceneKey key;
  key.area=area;
- key.wetMilli=area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
+ key.wetMilli=area==ramen::AreaId::QuinsigamondLake?ramen::quantizedWetnessKey(static_cast<int>(wet*1000.f))*ramen::kWetnessQuantumMilli:0;
  static AreaSceneKey oldKey;
  static ramen::CutawaySplit split;
  static ramen::CutawayState state;
@@ -468,7 +468,7 @@ void drawAreaScene(unsigned presence) {
  if(graphicsMode>=2) { drawCachedAreaScene(world.area,wet,presence); return; }
  static AreaSceneKey oldKey; static bool valid=false;
  static ramen::CutawaySplit split; static ramen::CutawayState state;
- AreaSceneKey key; key.area=world.area; key.wetMilli=world.area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
+ AreaSceneKey key; key.area=world.area; key.wetMilli=world.area==ramen::AreaId::QuinsigamondLake?ramen::quantizedWetnessKey(static_cast<int>(wet*1000.f))*ramen::kWetnessQuantumMilli:0;
  if(!valid || !(key==oldKey)) { split=ramen::splitForCutaway(buildAreaSceneModel(world.area,wet,false)); state.reset(split.groups.size()); oldKey=key; valid=true; }
  const auto players=cutawayPlayers(ramen::areaUsesCutaway(world.area)?presence:0u);
  state.step(split.groups,players.x.data(),players.z.data(),players.present.data(),12);
@@ -501,7 +501,7 @@ void drawCachedNeighborScene(ramen::AreaId area,float ox,float oz,float wet) {
  auto& entry=entries.at(static_cast<std::size_t>(area));
  AreaSceneKey key;
  key.area=area;
- key.wetMilli=area==ramen::AreaId::QuinsigamondLake?static_cast<int>(wet*1000.f):0;
+ key.wetMilli=area==ramen::AreaId::QuinsigamondLake?ramen::quantizedWetnessKey(static_cast<int>(wet*1000.f))*ramen::kWetnessQuantumMilli:0;
  if(!entry.valid||!(key==entry.key)) {const auto t=ramen::gfxNow();entry.model=ramen::mergeModels(buildAreaSceneModel(area,wet,false),ramen::buildAreaVistaModel(area));ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;entry.tagSafe=districtModelTagSafe(entry.model);++entry.revision;}
  if(!entry.tagSafe) {
   drawModel(ramen::transformModel(buildAreaSceneModel(area,wet,false),ox,0.f,oz,0.f));
@@ -538,9 +538,14 @@ void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
 // which is untouched.
 const ramen::Model& mergedMarketStatic() { static const ramen::Model merged=ramen::mergeModels(ramen::buildMarketSceneModel(),ramen::buildMarketPolishModel()); return merged; }
 void drawCachedWetHall(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
+ // Quantized rebuild key (weather.h): the merged hall rebuilds at
+ // most 51 times per wetness cycle instead of every tick.
+ const float qWet=ramen::quantizedWetnessValue(static_cast<int>(wet*1000.f));
+ std::array<float,ramen::kMarketHallTiles.size()> qTiles{};
+ for(std::size_t i=0;i<tileWet.size();i++) qTiles[i]=ramen::quantizedWetnessValue(static_cast<int>(tileWet[i]*1000.f));
  static std::array<float,ramen::kMarketHallTiles.size()> old{};static float oldWet=-1;
  static ramen::Model model;static bool valid=false;static unsigned long long revision=0;
- if(!valid||oldWet!=wet||old!=tileWet) {const auto t=ramen::gfxNow();model=ramen::mergeModels(ramen::buildMarketHallModel(wet,tileWet),mergedMarketStatic());ramen::glStats.buildMs+=ramen::gfxNow()-t;oldWet=wet;old=tileWet;valid=true;++revision;}
+ if(!valid||oldWet!=qWet||old!=qTiles) {const auto t=ramen::gfxNow();model=ramen::mergeModels(ramen::buildMarketHallModel(qWet,qTiles),mergedMarketStatic());ramen::glStats.buildMs+=ramen::gfxNow()-t;oldWet=qWet;old=qTiles;valid=true;++revision;}
  flushBoxes();gpu.cached(model,1,revision);legacyState();
 }
 // Original placeholder market geometry; not a reconstruction of the real market.
@@ -1141,6 +1146,23 @@ void drawRain() {
     glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,4*sizeof(float),reinterpret_cast<const void*>(2*sizeof(float))); glEnableVertexAttribArray(1);
    }
   } else { if(bv) glDeleteShader(bv); if(bf) glDeleteShader(bf); blitProgram=0; }
+ }
+ // Legacy and blit pipeline warm: one masked draw each, so their
+ // first gameplay use never pays backend preparation. The scene and
+ // box paths warm inside their own initialize calls.
+ {
+  GLint viewport[4]; glGetIntegerv(GL_VIEWPORT,viewport);
+  const bool depthWas=glIsEnabled(GL_DEPTH_TEST)==GL_TRUE;
+  glViewport(0,0,1,1); glDisable(GL_DEPTH_TEST);
+  glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE); glDepthMask(GL_FALSE);
+  static const float warmTri[]={0,0,0,1, 0,0,0,1, 0,0,0,1};
+  glUseProgram(program); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
+  glBufferSubData(GL_ARRAY_BUFFER,0,sizeof(warmTri),warmTri);
+  glDrawArrays(GL_TRIANGLES,0,3);
+  if(blitProgram) { glUseProgram(blitProgram); glBindVertexArray(blitVao); glDrawArrays(GL_TRIANGLES,0,3); }
+  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE); glDepthMask(GL_TRUE);
+  glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+  if(depthWas) glEnable(GL_DEPTH_TEST);
  }
  legacyState();
  __android_log_print(ANDROID_LOG_INFO,"RamenGfx","GPU %s | %s | %s; ES3 instancing and vertex lighting active",glGetString(GL_VENDOR),glGetString(GL_RENDERER),glGetString(GL_VERSION));

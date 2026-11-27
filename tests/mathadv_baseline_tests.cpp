@@ -180,6 +180,8 @@ void glViewport(GLint, GLint, GLsizei, GLsizei) {}
 void glDisable(GLenum) { ++rec::total.disableCalls; }
 void glEnable(GLenum) { ++rec::total.enableCalls; }
 void glDepthMask(GLboolean) { ++rec::total.depthMask; }
+void glColorMask(GLboolean, GLboolean, GLboolean, GLboolean) {}
+void glDeleteBuffers(GLsizei, const GLuint*) {}
 void glBlendFunc(GLenum, GLenum) { ++rec::total.blendFunc; }
 void glFinish() {}
 GLuint glCreateProgram() { return programNext++; }

@@ -132,6 +132,39 @@ void main() {
           glDeleteShader(f);
       }
     }
+    // Pipeline warm: one masked instanced draw through each program,
+    // so the first box draw of a gameplay frame never pays backend
+    // preparation. State is restored; issue() re-sets the instance
+    // attribute pointers on every draw.
+    {
+      GLint viewport[4];
+      glGetIntegerv(GL_VIEWPORT, viewport);
+      const bool depthWas = glIsEnabled(GL_DEPTH_TEST) == GL_TRUE;
+      // The cube mesh buffer doubles as the warm instance source:
+      // the masked draw reads one instance from it and writes
+      // nothing, so no extra buffer is allocated.
+      glBindBuffer(GL_ARRAY_BUFFER, mesh);
+      glBindVertexArray(vao);
+      for (GLuint a = 2; a < 5; a++)
+        glVertexAttribPointer(a, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float),
+                              reinterpret_cast<void *>((a - 2) * 3 * sizeof(float)));
+      glViewport(0, 0, 1, 1);
+      glDisable(GL_DEPTH_TEST);
+      glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+      glDepthMask(GL_FALSE);
+      glUseProgram(program);
+      glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_BYTE, nullptr, 1);
+      if (depthProg) {
+        glUseProgram(depthProg);
+        glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_BYTE, nullptr, 1);
+      }
+      glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+      glDepthMask(GL_TRUE);
+      glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+      if (depthWas)
+        glEnable(GL_DEPTH_TEST);
+      glBindVertexArray(0);
+    }
     return glGetError() == GL_NO_ERROR;
   }
   void flush() {

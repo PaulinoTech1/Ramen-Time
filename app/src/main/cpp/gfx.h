@@ -418,7 +418,22 @@ void main() {
   const float origin[3]={0,0,0}; uniforms(eggs);
   glBindVertexArray(eggVao); glBindBuffer(GL_ARRAY_BUFFER,eggInstances);
   glBufferSubData(GL_ARRAY_BUFFER,0,sizeof(origin),origin);
-  glDrawArraysInstanced(GL_TRIANGLES,0,eggCount,1); glFinish();
+  glDrawArraysInstanced(GL_TRIANGLES,0,eggCount,1);
+  // Depth path warm: create the shadow map now (not on the first
+  // shadow frame) and draw the warm triangle through the depth
+  // program into it, so neither FBO creation nor the depth
+  // pipeline's first use lands inside a gameplay frame.
+  if(depth && ensureShadowMap()) {
+   GLint boundFbo=0; glGetIntegerv(GL_FRAMEBUFFER_BINDING,&boundFbo);
+   glBindFramebuffer(GL_FRAMEBUFFER,shadowFbo);
+   glViewport(0,0,kShadowMapSize,kShadowMapSize);
+   glDepthMask(GL_TRUE);
+   uniformsDepth(); glBindVertexArray(vao);
+   glDrawArrays(GL_TRIANGLES,0,3);
+   glBindFramebuffer(GL_FRAMEBUFFER,boundFbo);
+   glViewport(0,0,1,1);
+  }
+  glFinish();
   glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
   if(depth) glEnable(GL_DEPTH_TEST);
   draws=uploadBytes=0;
