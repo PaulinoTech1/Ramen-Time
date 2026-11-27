@@ -42,7 +42,7 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
  add(0,.6f,-11.28f,kMarketFloorHalfWidth,.65f,.15f,.19f,.25f,.29f); // back wall
  for(float side:{-1.f,1.f}) add(side*kMarketFloorHalfWidth,.6f,0,.15f,.65f,10.78f,.19f,.25f,.29f);
  for(int x=-8;x<=8;x+=4) { // five stalls
-  add(static_cast<float>(x),.65f,-10.48,1.6f,.65f,.6f,.28f,.15f,.09f); // counter (verbatim: furniture flatness is correct)
+  add(static_cast<float>(x),.65f,-10.48f,1.6f,.65f,.6f,.28f,.15f,.09f); // counter (verbatim: furniture flatness is correct)
   // Stage F sculpts the awning, sign, and lantern through the
   // showcase builders, each gated by showcaseValid with the
   // verbatim legacy box as the fallback, so the hall can never
@@ -51,7 +51,7 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
   if(showcaseValid(stallAwning,kShowcaseStallAwningBudget)) {
    for(const auto& p:stallAwning.parts) m.parts.push_back(p);
   } else {
-   add(static_cast<float>(x),1.35f,-10.48,1.7f,.08f,.7f,.8f,.62f,.35f); // awning
+   add(static_cast<float>(x),1.35f,-10.48f,1.7f,.08f,.7f,.8f,.62f,.35f); // awning
   }
   const auto stallSign=buildShowcaseStallSign(static_cast<float>(x));
   if(showcaseValid(stallSign,kShowcaseStallSignBudget)) {

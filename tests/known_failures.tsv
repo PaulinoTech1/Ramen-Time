@@ -1,0 +1,18 @@
+# Known-failure registry (async validation spec, step 2).
+#
+# One row per confirmed, filed defect whose test is allowed to keep failing
+# while the defect is being fixed. A registered failure does not stop the
+# run. The suite stays green only while the failure matches the signature
+# below exactly.
+#
+# Columns (tab separated):
+#   test        the gate runner name from verify-gameplay.ps1, e.g. qa-lab
+#   defect_id   the remediation ticket, e.g. RT-014
+#   signature   the exact text after "FAIL: " in that test's log
+#
+# A row FAILS the suite when: the signature changes, or the test starts
+# passing (the fix landed; delete the row in the same change as the fix).
+# Checked by tools/known-failures.py. Do not add a row without a filed
+# defect and a reproducer.
+#
+# test	defect_id	signature

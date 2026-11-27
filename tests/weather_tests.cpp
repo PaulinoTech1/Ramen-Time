@@ -84,9 +84,9 @@ int main() {
  require(quantizedWetnessKey(0)==0 && quantizedWetnessValue(0)==0.f,"dry stays dry under quantization");
  require(quantizedWetnessKey(1000)==50 && quantizedWetnessValue(1000)==1.f,"saturated stays saturated under quantization");
  require(quantizedWetnessKey(-5)==0 && quantizedWetnessKey(5000)==50,"quantization clamps out-of-range wetness");
- for(int w=0;w<1000;w++) {
-  require(quantizedWetnessKey(w)<=quantizedWetnessKey(w+1),"quantized key is monotone");
-  require(std::abs(quantizedWetnessValue(w)-static_cast<float>(w)/1000.f)<=0.0101f,"quantized value stays within half a quantum");
+ for(int q=0;q<1000;q++) {
+  require(quantizedWetnessKey(q)<=quantizedWetnessKey(q+1),"quantized key is monotone");
+  require(std::abs(quantizedWetnessValue(q)-static_cast<float>(q)/1000.f)<=0.0101f,"quantized value stays within half a quantum");
  }
  {
   Weather cycle; int rebuilds=0,lastKey=-1;
