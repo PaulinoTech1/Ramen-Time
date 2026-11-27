@@ -178,7 +178,7 @@ int main() {
   // only under 35 HP. Shape and position carry the state.
   require(m.parts[14].r==1.f && m.parts[14].g==1.f && m.parts[14].b==1.f,"the threshold tick is white");
   const auto tb=meshBounds(m.parts[14].mesh);
-  require(near((tb.minX+tb.maxX)/2,.0665f,0.005f),"the tick stands at the 35 HP fill edge");
+  require(near((tb.minX+tb.maxX)/2,.133f,0.005f),"the tick stands at the 35 HP fill edge");
   require(near(tb.maxY-tb.minY,.10f,0.005f),"the tick rises past the backdrop height");
   require(m.parts[15].r==.12f,"at full health the part after the tick is the number plate, no diamond");
   require(hm.parts[15].r==1.f && hm.parts[15].mesh.vertices.size()==24,"a low-health player carries the white diamond marker");

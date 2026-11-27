@@ -47,9 +47,9 @@ struct GpuScene {
  GLuint seatVao{},seatVbo{};
  std::array<GLint,kRenderCacheActorSlots> seatStart{};
  std::array<GLsizei,kRenderCacheActorSlots> seatCount{};
- struct SeatBatch { unsigned mask{}; int last{-1}; std::array<float,kRenderCacheActorSlots*5> pose{}; };
+ struct SeatBatch { unsigned mask{}; int last{-1}; std::array<float,kRenderCacheActorSlots*9> pose{}; }; // per slot: x, z, bob, fx, fz, bar health, bar charge, bar revive, breath lift
  std::array<SeatBatch,16> seatBatches{}; std::size_t seatBatchCount{};
- struct SeatLocations { GLint batch{-1}; std::array<GLint,kRenderCacheActorSlots> actor{},facing{},start{}; };
+ struct SeatLocations { GLint batch{-1}; std::array<GLint,kRenderCacheActorSlots> actor{},facing{},start{},bars{},breath{}; };
  SeatLocations seatLocations[2]{}; // 0: lit, 1: depth
  bool seatWanted() const { return seatDraw && copyBuffer && residentActors && stream; }
  // Renderer R4 (bossresident): the Golden Chicken drawn from a cache slot
@@ -69,9 +69,9 @@ struct GpuScene {
  // only once the map has rendered this frame; shadowFailed latches a
  // creation/compile failure so the game keeps today's rendering.
  GLuint depth{};GLuint shadowTex{},shadowFbo{};ShadowMatrix shadowMatrix=shadowIdentity();bool shadowReady{},shadowFailed{};
- struct DepthLocations { GLint shadowMatrix,actor,facing; };
+ struct DepthLocations { GLint shadowMatrix,actor,facing,bars,breath; };
  DepthLocations depthLocations{};
- struct Locations { GLint cam,projection,indoor,shadow,actor,facing,atlas,texturesOn,shadowMatrix,shadowMap,shadowOn,logoTex,logoOn; };
+ struct Locations { GLint cam,projection,indoor,shadow,actor,facing,atlas,texturesOn,shadowMatrix,shadowMap,shadowOn,logoTex,logoOn,bars,breath; };
  Locations locations[2]{};
  GLsizei hallCount{},eggCount{};
  float lastEggProgress=std::numeric_limits<float>::quiet_NaN();
@@ -139,8 +139,12 @@ uniform vec2 facing;
 uniform float seatBatch;
 uniform vec3 seatActor[12];
 uniform vec2 seatFacing[12];
+uniform vec3 seatBars[12];
+uniform float seatBreath[12];
 uniform int seatStart[12];
 #endif
+uniform vec3 bars; // resident bar fractions: health, charge, revive (tags 17-19)
+uniform float breath; // idle breath lift: upper-body y only (tags 1, 5, 6), never limb swing
 #ifdef RESIDENT_BOSS
 // Renderer R4 (bossresident): the Golden Chicken built once per visual state
 // at the origin facing +z (tick 0, no flash); tags 7-16 pose it here. The
@@ -164,10 +168,12 @@ void main() {
  vec3 pos=p, normal=n, albedo=base;
  #ifdef RESIDENT_ACTORS
  #ifdef SEAT_BATCH
- vec3 seatPose=actor; vec2 seatTurn=facing;
- if(seatBatch>.5) { int s=0; for(int k=1;k<12;k++) if(gl_VertexID>=seatStart[k]) s=k; seatPose=seatActor[s]; seatTurn=seatFacing[s]; }
+ vec3 seatPose=actor; vec2 seatTurn=facing; vec3 seatBar=bars; float seatBreathLift=breath;
+ if(seatBatch>.5) { int s=0; for(int k=1;k<12;k++) if(gl_VertexID>=seatStart[k]) s=k; seatPose=seatActor[s]; seatTurn=seatFacing[s]; seatBar=seatBars[s]; seatBreathLift=seatBreath[s]; }
  #define actor seatPose
  #define facing seatTurn
+ #define bars seatBar
+ #define breath seatBreathLift
  #endif
  // Tag decode: tag 0 is flat shade in [0,1]; tag t>=1 is encoded as
  // -(2t-1)-shade. Tag 1 bobs and rotates with facing; tag 2 is the
@@ -188,11 +194,14 @@ void main() {
   if(tag==7||tag==9||tag==10) albedo=min(vec3(1.),albedo+bossB.w*(1.-albedo)*.8);
  } else {
  #endif
+ if(tag==17) pos.x*=bars.x;
+ else if(tag==18) pos.x*=bars.y;
+ else if(tag==19) pos.x*=bars.z;
  if(tag==3) pos.z+=4.*actor.z;
  else if(tag==4) pos.z-=4.*actor.z;
  else if(tag==5) pos.z-=3.*actor.z;
  else if(tag==6) pos.z+=3.*actor.z;
- if(tag==1||tag>=3) {
+ if(tag==1||(tag>=3&&tag<=6)) {
   float fl=length(facing);
   if(fl>.001) {
    float c=facing.y/fl, s=facing.x/fl;
@@ -203,7 +212,7 @@ void main() {
   }
  }
  pos.xz+=actor.xy;
- if(tag==1||tag==5||tag==6) pos.y+=actor.z;
+ if(tag==1||tag==5||tag==6) pos.y+=actor.z+breath;
  if(tag==2) pos.xz+=facing*.6;
  #ifdef RESIDENT_BOSS
  }
@@ -211,6 +220,8 @@ void main() {
  #ifdef SEAT_BATCH
  #undef actor
  #undef facing
+ #undef bars
+ #undef breath
  #endif
  #else
  float materialShade=shade;
@@ -334,7 +345,7 @@ void main() {
    if(kind) eggs=prog; else lit=prog;
    if(!kind) seatLocations[0]=seatWanted()?seatLocationsFor(prog):SeatLocations{};
    if(!kind) bossLocations[0]=bossWanted()?bossLocationsFor(prog):BossLocations{};
-   locations[kind]={glGetUniformLocation(prog,"cam"),glGetUniformLocation(prog,"projection"),glGetUniformLocation(prog,"indoor"),glGetUniformLocation(prog,"shadow"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing"),glGetUniformLocation(prog,"albedoAtlas"),glGetUniformLocation(prog,"texturesOn"),glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"shadowMap"),glGetUniformLocation(prog,"shadowOn"),glGetUniformLocation(prog,"logoTex"),glGetUniformLocation(prog,"logoOn")};
+   locations[kind]={glGetUniformLocation(prog,"cam"),glGetUniformLocation(prog,"projection"),glGetUniformLocation(prog,"indoor"),glGetUniformLocation(prog,"shadow"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing"),glGetUniformLocation(prog,"albedoAtlas"),glGetUniformLocation(prog,"texturesOn"),glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"shadowMap"),glGetUniformLocation(prog,"shadowOn"),glGetUniformLocation(prog,"logoTex"),glGetUniformLocation(prog,"logoOn"),glGetUniformLocation(prog,"bars"),glGetUniformLocation(prog,"breath")};
   }
   // Depth-only program: the same vertex body with SHADOW_DEPTH, so
   // posed models cast posed shadows. A compile/link failure disables
@@ -347,7 +358,7 @@ void main() {
    if(v && f) {
     GLuint prog=glCreateProgram(); glAttachShader(prog,v); glAttachShader(prog,f); glLinkProgram(prog); glDeleteShader(v); glDeleteShader(f);
     GLint ok=0; glGetProgramiv(prog,GL_LINK_STATUS,&ok);
-    if(ok) { depth=prog; depthLocations={glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing")}; seatLocations[1]=seatWanted()?seatLocationsFor(prog):SeatLocations{}; bossLocations[1]=bossWanted()?bossLocationsFor(prog):BossLocations{}; }
+    if(ok) { depth=prog; depthLocations={glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing"),glGetUniformLocation(prog,"bars"),glGetUniformLocation(prog,"breath")}; seatLocations[1]=seatWanted()?seatLocationsFor(prog):SeatLocations{}; bossLocations[1]=bossWanted()?bossLocationsFor(prog):BossLocations{}; }
     else { char msg[1024]; glGetProgramInfoLog(prog,1024,nullptr,msg); __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","%s",msg); glDeleteProgram(prog); }
    } else { if(v) glDeleteShader(v); if(f) glDeleteShader(f); }
    if(!depth&&dropVariants()) return initialize(shader); // a failed variant must not cost the shadows
@@ -441,7 +452,7 @@ void main() {
   glUniform3f(loc.projection,camera.offsetY,1.f/(halfHeight*aspect),1.f/halfHeight);
   glUniform1f(loc.indoor,indoor?1.f:0.f);
   glUniform1f(loc.shadow,shadow?1.f:0.f);
-  glUniform3f(loc.actor,0,0,0);glUniform2f(loc.facing,0,0);
+  glUniform3f(loc.actor,0,0,0);glUniform2f(loc.facing,0,0); if(loc.bars>=0) glUniform3f(loc.bars,1,1,1); if(loc.breath>=0) glUniform1f(loc.breath,0.f);
   if(seatReady&&prog==lit) glUniform1f(seatLocations[0].batch,0.f);
   if(loc.atlas>=0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,albedoAtlas); glUniform1i(loc.atlas,0); }
   if(loc.texturesOn>=0) glUniform1f(loc.texturesOn,hasAtlas?1.f:0.f);
@@ -484,14 +495,14 @@ void main() {
  }
  // True when slot `index` already holds `revision`, so a caller can skip building the model it would pass to cached().
  bool cacheCurrent(unsigned index,unsigned long long revision) const { const auto& cache=caches.at(index); return !cacheNeedsUpload(cache.valid,cache.revision,revision); }
- void cached(const Model& m,unsigned index,unsigned long long revision,float x=0,float z=0,float bob=0,float fx=0,float fz=0,bool living=false,GLintptr payload=0) {
+ void cached(const Model& m,unsigned index,unsigned long long revision,float x=0,float z=0,float bob=0,float fx=0,float fz=0,bool living=false,GLintptr payload=0,float barHealth=1,float barCharge=1,float barRevive=1,float breathLift=0) {
   auto& cache=caches.at(index);
   if(cacheNeedsUpload(cache.valid,cache.revision,revision)) {
    if(stream&&cache.queued) stream->drain();cache.queued=false;
    std::vector<LitVertex> packed;
    for(size_t pi=0;pi<m.parts.size();pi++) {const auto& part=m.parts[pi];for(const auto& v:part.mesh.vertices) {
     if(packed.size()>=65536) throw std::runtime_error("Static model exceeds bounded cache");
-    auto vertex=litVertex(v,part);if(isActorCacheIndex(index)) {int tag=actorPartTag(pi,living,usesAnimeFigure(int(index)-kRenderCacheStaticSlots));vertex.shade=actorShade(vertex.shade,tag);} packed.push_back(vertex);
+    auto vertex=litVertex(v,part);if(isActorCacheIndex(index)) {int tag=actorTagForPart(part,pi,living,usesAnimeFigure(int(index)-kRenderCacheStaticSlots));vertex.shade=actorShade(vertex.shade,tag);} packed.push_back(vertex);
    }}
    if(!cache.vao) {glGenVertexArrays(1,&cache.vao);glGenBuffers(1,&cache.vbo);}
    glBindVertexArray(cache.vao);glBindBuffer(GL_ARRAY_BUFFER,cache.vbo);
@@ -502,8 +513,8 @@ void main() {
    if(isActorCacheIndex(index)) seatDirty=true;
   }
   glStats.group=isActorCacheIndex(index)?Models:StaticWorld;
-  if(stream&&seatReady&&isActorCacheIndex(index)&&queueSeat(index-unsigned(kRenderCacheStaticSlots),x,z,bob,fx,fz)) {cache.queued=true;++draws;return;}
-  if(stream) {stream->queue(issue,this,payload,cache.count,kindForCacheIndex(index),x,z,bob,fx,fz);cache.queued=true;}else {uniforms(lit);glBindVertexArray(cache.vao);glDrawArrays(GL_TRIANGLES,0,cache.count);} ++draws;
+  if(stream&&seatReady&&isActorCacheIndex(index)&&queueSeat(index-unsigned(kRenderCacheStaticSlots),x,z,bob,fx,fz,barHealth,barCharge,barRevive,breathLift)) {cache.queued=true;++draws;return;}
+  if(stream) {stream->queue(issue,this,payload,cache.count,kindForCacheIndex(index),x,z,bob,fx,fz,barHealth,barCharge,barRevive,breathLift);cache.queued=true;}else {uniforms(lit); if(locations[0].bars>=0) glUniform3f(locations[0].bars,barHealth,barCharge,barRevive); if(locations[0].breath>=0) glUniform1f(locations[0].breath,breathLift); glBindVertexArray(cache.vao);glDrawArrays(GL_TRIANGLES,0,cache.count);} ++draws;
  }
  static SeatLocations seatLocationsFor(GLuint prog) {
   SeatLocations s; s.batch=glGetUniformLocation(prog,"seatBatch");
@@ -512,6 +523,8 @@ void main() {
    s.actor[size_t(k)]=glGetUniformLocation(prog,("seatActor"+i).c_str());
    s.facing[size_t(k)]=glGetUniformLocation(prog,("seatFacing"+i).c_str());
    s.start[size_t(k)]=glGetUniformLocation(prog,("seatStart"+i).c_str());
+   s.bars[size_t(k)]=glGetUniformLocation(prog,("seatBars"+i).c_str());
+   s.breath[size_t(k)]=glGetUniformLocation(prog,("seatBreath"+i).c_str());
   }
   return s;
  }
@@ -519,14 +532,14 @@ void main() {
  // driver may drop it; every other location must exist.
  static bool seatLocationsValid(const SeatLocations& s) {
   if(s.batch<0) return false;
-  for(int k=0;k<kRenderCacheActorSlots;k++) if(s.actor[size_t(k)]<0||s.facing[size_t(k)]<0||(k&&s.start[size_t(k)]<0)) return false;
+  for(int k=0;k<kRenderCacheActorSlots;k++) if(s.actor[size_t(k)]<0||s.facing[size_t(k)]<0||s.bars[size_t(k)]<0||s.breath[size_t(k)]<0||(k&&s.start[size_t(k)]<0)) return false;
   return true;
  }
  // Joins the last queued command when it is a seat batch of this scene whose
  // last slot is lower, so a batch always draws in queue order; otherwise
  // opens a new batch. False when the per-frame record table is full: the
  // caller then queues the seat the old way.
- bool queueSeat(unsigned slot,float x,float z,float bob,float fx,float fz) {
+ bool queueSeat(unsigned slot,float x,float z,float bob,float fx,float fz,float barHealth=1,float barCharge=1,float barRevive=1,float breathLift=0) {
   SeatBatch* b=nullptr;
   if(stream->commandCount) {
    const auto& last=stream->commands[stream->commandCount-1];
@@ -538,8 +551,8 @@ void main() {
    stream->queue(issue,this,GLintptr(at),0,kKindSeatBatch);
   }
   b->mask|=1u<<slot; b->last=int(slot);
-  const float p[5]={x,z,bob,fx,fz};
-  for(std::size_t i=0;i<5;i++) b->pose[slot*5+i]=p[i];
+  const float p[9]={x,z,bob,fx,fz,barHealth,barCharge,barRevive,breathLift};
+  for(std::size_t i=0;i<9;i++) b->pose[slot*9+i]=p[i];
   return true;
  }
  // Packs every valid actor slot, in slot order, into seatVbo: orphan (no
@@ -577,8 +590,8 @@ void main() {
   for(int k=0;k<kRenderCacheActorSlots;k++) {
    glUniform1i(loc.start[size_t(k)],seatStart[size_t(k)]);
    if(!(b.mask&(1u<<k))) continue;
-   const float* p=&b.pose[size_t(k)*5];
-   glUniform3f(loc.actor[size_t(k)],p[0],p[1],p[2]); glUniform2f(loc.facing[size_t(k)],p[3],p[4]);
+   const float* p=&b.pose[size_t(k)*9];
+   glUniform3f(loc.actor[size_t(k)],p[0],p[1],p[2]); glUniform2f(loc.facing[size_t(k)],p[3],p[4]); glUniform3f(loc.bars[size_t(k)],p[5],p[6],p[7]); glUniform1f(loc.breath[size_t(k)],p[8]);
   }
   glBindVertexArray(seatVao);
   GLint runStart=0; GLsizei runCount=0;
@@ -664,7 +677,7 @@ void main() {
  void uniformsDepth() {
   glUseProgram(depth);
   glUniformMatrix4fv(depthLocations.shadowMatrix,1,GL_FALSE,shadowMatrix.m);
-  glUniform3f(depthLocations.actor,0,0,0); glUniform2f(depthLocations.facing,0,0);
+  glUniform3f(depthLocations.actor,0,0,0); glUniform2f(depthLocations.facing,0,0); if(depthLocations.bars>=0) glUniform3f(depthLocations.bars,1,1,1); if(depthLocations.breath>=0) glUniform1f(depthLocations.breath,0.f);
   if(seatReady) glUniform1f(seatLocations[1].batch,0.f);
  }
  // Depth-only twin of issue(): same bindings, depth program, no
@@ -679,7 +692,7 @@ void main() {
   g.uniformsDepth();
   if(c.kind==kKindSeatBatch) {g.drawSeats(c,g.seatLocations[1]);return;}
   if(c.kind==kKindBoss) g.bossUniforms(c,g.bossLocations[1]);
-  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d);}
+  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d); if(g.depthLocations.bars>=0) glUniform3f(g.depthLocations.bars,c.e,c.f,c.h); if(g.depthLocations.breath>=0) glUniform1f(g.depthLocations.breath,c.i);}
   if(c.kind==kKindDynamic) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    static constexpr int sizes[6]={3,3,3,1,2,3};
@@ -696,7 +709,7 @@ void main() {
   g.uniforms(g.lit,c.kind==kKindShadowBlob);
   if(c.kind==kKindSeatBatch) {g.drawSeats(c,g.seatLocations[0]);return;}
   if(c.kind==kKindBoss) g.bossUniforms(c,g.bossLocations[0]);
-  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d);}
+  if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d); if(g.locations[0].bars>=0) glUniform3f(g.locations[0].bars,c.e,c.f,c.h); if(g.locations[0].breath>=0) glUniform1f(g.locations[0].breath,c.i);}
   if(c.kind==kKindDynamic||c.kind==kKindShadowBlob) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
    static constexpr int sizes[6]={3,3,3,1,2,3};

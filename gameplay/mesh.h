@@ -220,7 +220,7 @@ inline Mesh mergeMeshes(const Mesh& a,const Mesh& b) {
 // for the Kuru Kuru logo texture. Defaults reproduce the
 // old flat-colour look exactly: no texture, rough dielectric. Existing
 // builders keep working unchanged; only the kit opts parts into textures.
-struct ModelPart { Mesh mesh; float r{}, g{}, b{}; float roughness{0.85f}, metalness{0.f}; int textureSlot{-1}; };
+struct ModelPart { Mesh mesh; float r{}, g{}, b{}; float roughness{0.85f}, metalness{0.f}; int textureSlot{-1}; int poseTag{0}; };
 // Sentinel textureSlot for the Kuru Kuru logo texture (GL_TEXTURE2, see
 // uploadLogoTexture in gfx.h): NOT an atlas tile. The fragment shader
 // branches on this value BEFORE the atlas lookup (16 would otherwise

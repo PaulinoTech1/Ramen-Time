@@ -1,8 +1,9 @@
 // Anime Worcester Stage E: idle breathing on the anime-figure path, and
-// the Stage E shared-vocabulary consolidation. Breathing rides the
-// cache key (ActorKey element 11), not the shader tags: the Stage B
-// verdict stands (actor.z drives both bob and limb swing, so no tag
-// can lift the chest without swinging the legs). The derivation is
+// the Stage E shared-vocabulary consolidation. On the resident path
+// breathing rides its own shader uniform (upper-body y on tags 1, 5,
+// 6 only), never the cache key and never actor.z: the Stage B verdict
+// stands (actor.z drives both bob and limb swing, so folding the lift
+// into it would swing the legs). The derivation is
 // quantized (15 ticks per step, 16 steps over a 240-tick breath),
 // the builder lifts only the upper-body parts through the existing
 // yOff channel, and step 0 is exactly neutral. Legacy figures never
@@ -168,26 +169,27 @@ int main() {
   Player moving=alivePlayer(); moving.vx=0.5f;
   require(modelIdentical(buildPlayerModel(0,moving,37,true,false,0),buildPlayerModel(0,moving,37,true,false,0)),"a moving build is deterministic");
  }
- // --- Cache key: the step is element 11, everything else unchanged ---
+ // --- Cache key: the step never rebuilds (resident breath uniform) ---
  {
   const Player p=alivePlayer();
   const auto key=actorKey(p,true);
   require(key.size()==12,"ActorKey carries 12 floats");
-  require(key[11]==0.f,"the default breath step is 0");
+  require(key[11]==0.f,"element 11 stays neutral");
   require(actorKey(p,true,false,0)==actorKey(p,true),"an explicit step 0 equals the default key");
-  require(actorKey(p,true,false,8)!=actorKey(p,true,false,0),"the breath step changes the key, so the cache rebuilds");
-  require(actorKey(p,true,false,8)[11]==8.f,"the step rides element 11");
+  require(actorKey(p,true,false,8)==actorKey(p,true,false,0),"the breath step leaves the key unchanged, so the cache never rebuilds for breathing");
+  require(actorKey(p,true,false,8)[11]==0.f,"the step no longer rides element 11");
   Player moved=p; moved.x+=3.f; moved.z-=2.f; moved.facingX=-1.f; moved.vx+=0.1f;
   require(actorKey(p,true,false,8)==actorKey(moved,true,false,8),"position, facing, and velocity still do not change the key");
   require(actorKey(p,false,false,8)!=actorKey(p,true,false,8),"showHealth still changes the key");
   require(actorKey(p,true,true,8)!=actorKey(p,true,false,8),"the victory flag still changes the key");
  }
  // --- Cached/direct equivalence WITH breathing (the resident path) ---
- // The cached build (actorBase, ticks 0) plus the shader-equivalent
- // transform must reproduce the direct build at every breath step:
- // the lift is baked identically in both, and the shader never sees
- // the breath. Mirrors actor_pose_tests' shaderVertex with an idle
- // player (bob 0), so any lift leak into the shader path would fail.
+ // The resident build (actorBase, breath step 0, full-width bars)
+ // plus the shader-equivalent transform must reproduce the direct
+ // build at every breath step: the lift enters only as the breath
+ // uniform's upper-body y, and actor.z (walk bob, 0 for this idle
+ // player) never carries it, so the legs cannot swing. Mirrors
+ // actor_pose_tests' shaderVertex.
  {
   for(int step=0;step<16;step++) {
    for(int facing=0;facing<2;facing++) {
@@ -195,17 +197,21 @@ int main() {
     p.x=2.5f; p.z=-1.5f;
     p.facingX=facing==0?0.6f:-0.8f; p.facingZ=facing==0?0.8f:0.6f;
     const auto expected=buildPlayerModel(0,p,37,true,false,step);
-    const auto base=buildPlayerModel(0,actorBase(p),0,true,false,step);
+    const auto base=buildPlayerModel(0,actorBase(p),0,true,false,0,true);
     require(expected.parts.size()==base.parts.size(),"breathing keeps the part count in both paths");
     for(std::size_t part=0;part<base.parts.size();part++) {
-     const int tag=actorPartTag(part,true,usesAnimeFigure(0));
+     const int tag=actorTagForPart(base.parts[part],part,true,usesAnimeFigure(0));
+     const auto bars=actorBarFractions(p);
      auto shaderVertex=[&](MeshVertex v) {
       const float bob=actorBob(p,37);
+      if(tag==17) v.x*=bars[0];
+      else if(tag==18) v.x*=bars[1];
+      else if(tag==19) v.x*=bars[2];
       if(tag==3) v.z+=4.f*bob;
       else if(tag==4) v.z-=4.f*bob;
       else if(tag==5) v.z-=3.f*bob;
       else if(tag==6) v.z+=3.f*bob;
-      if(tag==1 || tag>=3) {
+      if(tag==1 || (tag>=3 && tag<=6)) {
        const float len=std::sqrt(p.facingX*p.facingX+p.facingZ*p.facingZ);
        if(len>.001f) {
         const float c=p.facingZ/len, s=p.facingX/len;
@@ -217,7 +223,7 @@ int main() {
       }
       v.x+=p.x+(tag==2?p.facingX*.6f:0);
       v.z+=p.z+(tag==2?p.facingZ*.6f:0);
-      if(tag==1 || tag==5 || tag==6) v.y+=bob;
+      if(tag==1 || tag==5 || tag==6) v.y+=bob+breathLift(step);
       return v;
      };
      for(std::size_t i=0;i<base.parts[part].mesh.vertices.size();i++) {

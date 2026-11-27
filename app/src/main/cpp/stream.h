@@ -34,15 +34,18 @@ struct VertexStream {
     GLsizei count;
     int kind;
     float r{}, g{}, b{}, a{}, d{};
+    float e{}, f{}, h{}; // resident bar fractions (health, charge, revive) for actor kinds
+    float i{}; // breath lift for actor kinds (upper-body y only, never limb swing)
   };
   std::array<Command, 2048> commands{};
   size_t commandCount{};
   std::array<unsigned char, capacity> staging{};
   void queue(void (*run)(void *, const Command &), void *owner, GLintptr offset, GLsizei count,
-             int kind, float r = 0, float g = 0, float b = 0, float a = 0, float d = 0) {
+             int kind, float r = 0, float g = 0, float b = 0, float a = 0, float d = 0,
+             float e = 1, float f = 1, float h = 1, float i = 0) {
     if (commandCount == commands.size())
       drain();
-    commands[commandCount++] = {run, owner, offset, count, kind, r, g, b, a, d};
+    commands[commandCount++] = {run, owner, offset, count, kind, r, g, b, a, d, e, f, h, i};
   }
   // Renderer R2 (coalesce): when the last queued command has the same run,
   // owner and kind, carries no payload, and its vertices end exactly at

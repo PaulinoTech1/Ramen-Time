@@ -76,14 +76,19 @@ inline Mesh guardRingMesh(float x,float z) {
 // the bar can never drift between them. Parts: backdrop, fill, tick,
 // then the diamond only when health < 35.
 inline constexpr float kPlayerHealthLowThreshold=35.f;
-inline void appendPlayerHealthBar(Model& m,float x,float z,float barY,int health) {
+inline void appendPlayerHealthBar(Model& m,float x,float z,float barY,int health,bool residentBars=false) {
  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),x,barY,z,0),.12f,.12f,.12f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f*static_cast<float>(health)/100.f,.025f,.05f),x,barY+.01f,z+.01f,0),health<35?1.f:.3f,health<35?.3f:.9f,.3f});
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.012f,.05f,.05f),x+.0665f,barY+.01f,z+.02f,0),1.f,1.f,1.f});
+ // Resident builds carry the fill at full width under pose tag 17;
+ // the vertex shader scales x by the health fraction per frame, so
+ // an HP change no longer rebuilds the cached model.
+ ModelPart fill{transformMesh(boxMesh(residentBars?.38f:.38f*static_cast<float>(health)/100.f,.025f,.05f),x,barY+.01f,z+.01f,0),health<35?1.f:.3f,health<35?.3f:.9f,.3f};
+ if(residentBars) fill.poseTag=17;
+ m.parts.push_back(fill);
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.012f,.05f,.05f),x+.133f,barY+.01f,z+.02f,0),1.f,1.f,1.f});
  if(static_cast<float>(health)<kPlayerHealthLowThreshold)
   m.parts.push_back(ModelPart{transformMesh(sphereMesh(.045f,2,4),x+.26f,barY+.01f,z+.01f,0),1.f,1.f,1.f});
 }
-inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHealth) {
+inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool residentBars=false) {
  Model m;
  float r,g,b; playerColor(i,r,g,b);
  // Per-player secondary (apron) colours, distinct from the body colour
@@ -210,14 +215,14 @@ inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHea
  // Health bar: backdrop, fill, threshold tick, low-health diamond
  // (appendPlayerHealthBar). Shown only in boss fights; exploration
  // and the opening hide it, so the figure reads clean outside a fight.
- if(showHealth) appendPlayerHealthBar(m,p.x,p.z,1.57f,p.health);
+ if(showHealth) appendPlayerHealthBar(m,p.x,p.z,1.57f,p.health,residentBars);
  // Player number above the head: the digit shape carries the identity
  // (player_number.h). The old slot+1 white dots read at 4 players and
  // turned to clutter at 12. Undimmed, like the old markers.
  appendPlayerNumber(m,p.x,1.85f,p.z,i+1,r,g,b);
  if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f}); // poison
- if(p.reviveTicks>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f}); // revive progress
- if(p.charging) m.parts.push_back(ModelPart{transformMesh(boxMesh(.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1}); // charge progress
+ if(p.reviveTicks>0) { ModelPart bar{transformMesh(boxMesh(residentBars?.4f:.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f}; if(residentBars) bar.poseTag=19; m.parts.push_back(bar); } // revive progress
+ if(p.charging) { ModelPart bar{transformMesh(boxMesh(residentBars?.35f:.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1}; if(residentBars) bar.poseTag=18; m.parts.push_back(bar); } // charge progress
  if(p.dodgeTime>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.3f,.2f),p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,0),r*.45f,g*.45f,b*.45f}); // dodge ghost
  if(p.guarding) m.parts.push_back(ModelPart{guardRingMesh(p.x,p.z),kGuardRingR,kGuardRingG,kGuardRingB,.3f}); // guard shield ring
  return m;
@@ -255,7 +260,7 @@ inline bool usesAnimeFigure(int slot) { return slot>=0 && slot<12; }
 // build without the step). The builder never re-derives the
 // breathing gate: the cached path builds from actorBase, whose
 // velocity is zero, so gating here would breathe while walking.
-inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHealth,FaceExpression expr,int breathStep=0) {
+inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHealth,FaceExpression expr,int breathStep=0,bool residentBars=false) {
  Model m;
  float r,g,b; playerColor(i,r,g,b);
  static constexpr float secondary[12][3]={{.92f,.94f,.98f},{1.f,.85f,.6f},{.85f,.75f,1.f},{.8f,1.f,.85f},{.968f,.968f,.952f},{.62f,.82f,.82f},{.96f,.66f,.68f},{.648f,.768f,.712f},{.848f,.944f,1.f},{.96f,.72f,.84f},{.82f,.752f,.68f},{.84f,.96f,.7f}};
@@ -315,14 +320,14 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
  // it clears the head exactly as it does for the standard figure;
  // standard, broad, and compact figures keep the legacy heights.
  const float barLift=std::max(0.f,headPlaceY+kAnimeHeadHeight/2*headY-(kAnimeHeadY+kAnimeHeadHeight/2));
- if(showHealth) appendPlayerHealthBar(m,p.x,p.z,1.57f+barLift,p.health);
+ if(showHealth) appendPlayerHealthBar(m,p.x,p.z,1.57f+barLift,p.health,residentBars);
  // Player number above the head (player_number.h): the digit shape
  // carries the identity; the old slot+1 white dots read at 4 players
  // and turned to clutter at 12. Undimmed, like the old markers.
  appendPlayerNumber(m,p.x,1.85f,p.z,i+1,r,g,b);
  if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f}); // poison
- if(p.reviveTicks>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f});
- if(p.charging) m.parts.push_back(ModelPart{transformMesh(boxMesh(.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1});
+ if(p.reviveTicks>0) { ModelPart bar{transformMesh(boxMesh(residentBars?.4f:.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f}; if(residentBars) bar.poseTag=19; m.parts.push_back(bar); }
+ if(p.charging) { ModelPart bar{transformMesh(boxMesh(residentBars?.35f:.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1}; if(residentBars) bar.poseTag=18; m.parts.push_back(bar); }
  if(p.dodgeTime>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.3f,.2f),p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,0),r*.45f,g*.45f,b*.45f});
  if(p.guarding) m.parts.push_back(ModelPart{guardRingMesh(p.x,p.z),kGuardRingR,kGuardRingG,kGuardRingB,.3f}); // guard shield ring
  return m;
@@ -336,12 +341,12 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
 // same derivation, so the cache rebuilds on victory. breathStep is forwarded to the anime builder only;
 // the legacy builder never sees it, so legacy figures are
 // byte-identical for any step value.
-inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool bossDefeated=false,int breathStep=0) {
+inline Model buildPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool bossDefeated=false,int breathStep=0,bool residentBars=false) {
  if(p.health>0 && usesAnimeFigure(i)) {
-  Model m=buildAnimePlayerModel(i,p,ticks,showHealth,playerExpression(p,showHealth,bossDefeated),breathStep);
+  Model m=buildAnimePlayerModel(i,p,ticks,showHealth,playerExpression(p,showHealth,bossDefeated),breathStep,residentBars);
   if(animeFigureValid(m)) return m;
  }
- return buildLegacyPlayerModel(i,p,ticks,showHealth);
+ return buildLegacyPlayerModel(i,p,ticks,showHealth,residentBars);
 }
 // Phase colours for the Golden Chicken: golden (phase 1), Phoenix black
 // flames (phase 2), Poltriumph green (phase 3).

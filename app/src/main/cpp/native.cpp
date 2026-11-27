@@ -305,8 +305,13 @@ void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
  auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep);
- if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,breathStep);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
- flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,session.reducedMotion?0.f:ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0);legacyState();
+ // Resident build: breath step 0 and full-width bar fills; the
+ // breath lift rides its own uniform (upper-body y only, never
+ // the limb swing actor.z drives) and the bar fractions ride the
+ // bars uniform, so neither rebuilds the cached model.
+ if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,0,true);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
+ const auto bars=ramen::actorBarFractions(player);
+ flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,session.reducedMotion?0.f:ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0,0,bars[0],bars[1],bars[2],ramen::breathLift(breathStep));legacyState();
 }
 // Renderer R4 (bossresident): the Golden Chicken from a GPU-resident model,
 // built once per visual state and posed by the shader (gameplay/boss_resident.h),
