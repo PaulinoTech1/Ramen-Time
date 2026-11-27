@@ -2228,3 +2228,20 @@ Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum 
 Device evidence owed after Boss-hand provenanced install: frame p95/p99 and longest-frame before/after against the 0.1.48 Golden 12P baseline (p50 16.7, p95 24.3, p99 34.5, longest 154.8 ms); RamenFrame build/upload means during rain.
 
 Landing commit: 2cddd14b58d85a8c5c04f8773179c8d1c50cb967 (pushed 2026-11-27, parent bfa413453f6eae05cecdf184eacedcde9db543b1, 6 paths).
+
+## 2026-11-27 graphics G3: shadow PCF widening, box slope bias, caster shadow-reach culling
+
+Base 76959948e6eba57bb28c053e2fd86c6d7433d358 (295 suites, checksum 1361). Sprint item 3 (fidelity batch spending GPU headroom), shadow half: soften shadow edges at zero extra taps, give boxes the slope bias models already had, and stop culling off-screen casters whose shadows land on screen. Height-range tightening stays out: the exhaustive max-height sweep has not run, so kShadowMaxHeight stays 12.
+
+- PCF radius: kShadowPcfRadius 1.0 texel in gameplay/shadow_map.h, emitted as SHADOW_PCF_RADIUS; model and box PCF taps widen from plus/minus 0.5 texel to plus/minus 1.0 texel at the same four taps. Edge softening with no extra texture fetches.
+- Box slope bias: the box vertex shader derives a face normal from the face shade (kCubeShade order -z, +z, -y, +y, +x, -x) and passes shadowNdl; the fragment bias is base plus slope times (1 - clamped NdotL), matching the model path. cubeFaceNdl in gameplay/box_instance.h mirrors the table for host pins. Box floor semantics unchanged pending device evidence.
+- Caster shadow-reach culling: boxVisible keeps the screen test and adds a shadow-reach test; an off-screen box stays queued when its shadow-displaced center (displaced by -sun.xz/sun.y times top height) intersects the screen. Tall sun-side casters stay; short and far-side casters remain culled. npcViewBounds extends only the sun-side bounds by the same displacement at npcTopHeight (xMax +0.62, zMax +1.16 at height scale 1); far-side bounds keep the plain margins.
+- Targeted pins: box_instance 21989 checks, npc_lod 437 checks, render_cost 6224 checks, including tall-caster-visible and short-caster-culled cases.
+
+Gates: VM 295/295, checksum 1361; PS5Killer MSVC 295/295, checksum 1361; NDK probe fired and native.cpp exit 0; Java exit 0; work-PC Gradle BUILD SUCCESSFUL in 2m 5s, GRADLE_EXIT=0, badging com.ramentime.controllers versionCode 20 versionName 0.1.20. Coherence PASS on the exact push tree: shadow constants stay single-sourced in shadow_map.h, culling expansion derives from the same sun constants, no new data surface. Challenger deviation: in-process verification from gate logs plus targeted probes, no independent challenger at depth 2.
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum 1361; version defaults unchanged at 20/0.1.20; vertex budgets unchanged. No keystore created, no waiver, no charges, no installs, no Pixel contact.
+
+Device evidence owed after Boss-hand provenanced install: shadow edge and contact screenshots against the pre-G3 build; box and model luminance comparison in shadow; edge pop check at screen borders with tall casters off-screen. No fidelity claim beyond the shader terms above until screenshots land.
+
+Landing commit: c279a86eaddec3ff75687f1a68ffc7a9d953ce2b (pushed 2026-11-27, parent 76959948e6eba57bb28c053e2fd86c6d7433d358, 8 paths).
