@@ -81,11 +81,13 @@ int main() {
   require(!s.ambientText.empty() && s.ambientTextTicks==240,"return banner set on arrival");
   s.step(idle(),3); // first Market tick: the branch opens
   require(s.marketStoryModalOpen(),"quest-13 branch owns the frame after arrival");
+  require(s.choiceModalActive(),"the open Market branch is a choice modal: Java routes the D-pad hat to its choices (0.1.51 finding 1)");
   require(!s.marketStoryModalText().empty(),"branch text renders in the world view");
   require(s.marketStoryModalText().find("2:13")!=std::string::npos,"branch text names the 2:13 AM shop");
   pressX(s,3,0); // Rumor: first effective Confirm notes the wrong hour
   pressX(s,3,0); // second Confirm defers to the next visit
   require(!s.marketStoryModalOpen(),"two Confirms dismiss the branch");
+  require(!s.choiceModalActive(),"a dismissed branch hands the vertical axis back to walking");
   require(s.marketStoryModalText().empty(),"no branch text once deferred");
   require(s.quests.choices[13]==0 && s.quests.stages[13]==2,"dismissal defers; the quest stays pending");
   require(walksRight(s,3),"P1 walks after the branch is dismissed");
