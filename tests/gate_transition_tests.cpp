@@ -80,6 +80,8 @@ int main() {
  {
   HEAP_SESSION(s); s.progress.defeats=1; s.progress.result=RunResult::Defeat; s.openingDefeatGuidance();
   require(has(s.ambientText,"You're cooked") && has(s.ambientText,"Losing the first Golden Chicken is expected") && has(s.ambientText,"Level up"),"defeat guidance says the first loss is expected and leveling up is the way back");
+  s.progress.defeats=2; s.openingDefeatGuidance();
+  require(has(s.ambientText,"You're cooked") && lacks(s.ambientText,"Losing the first Golden Chicken is expected") && has(s.ambientText,"still too strong") && has(s.ambientText,"Level up"),"a rematch loss does not call itself the expected first loss");
  }
 
  std::cout<<"gate_transition: "<<checks<<" checks passed\n";

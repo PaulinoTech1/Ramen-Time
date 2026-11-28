@@ -109,6 +109,8 @@ public final class FightHudPolicyChecks {
   check(FightHudPolicy.partyToken(0,100,24,false,1,24).equals("P1 100 E24/24 +1"),"a cap-clipped pickup shows the actual delta");
   check(FightHudPolicy.partyToken(0,100,6,false,1,8).equals("P1 100 E6/8 +1"),"the regional cap reads 8");
   check(FightHudPolicy.partyToken(0,100,8,false,0,8).equals("P1 100 E8/8"),"full regional eggs show the cap");
+  check(FightHudPolicy.partyToken(0,100,12,false,0,8).equals("P1 100 E12"),"the 12-egg regional start above the cap shows no cap (device: E12/8)");
+  check(FightHudPolicy.partyToken(0,100,9,false,0,8).equals("P1 100 E9"),"one above the cap still shows no cap");
   check(FightHudPolicy.partyToken(0,100,12,false,0,24).equals("P1 100 E12/24"),"a stale pickup shows no delta");
   check(FightHudPolicy.partyToken(0,100,12,false,-2,24).equals("P1 100 E12/24"),"a negative delta shows no delta");
   check(FightHudPolicy.partyToken(0,100,12,false,3,0).equals("P1 100 E12/1 +3"),"a zero cap clamps to one");

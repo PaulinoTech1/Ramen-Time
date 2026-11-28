@@ -2975,6 +2975,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_Contro
 }
 // Boss-fight gate (expansion Phase E): the Java join-deferral gate
 // reads this once per frame (cached) and defers new joins while true.
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_choiceModalActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.choiceModalActive(); } // Session 0.1.51 finding 1: additive JNI, the 156/139 frame contract is untouched
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_bossFightActive(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); return session.bossFightActive(); }
 // Living Worcester / boss records (RTCLOCK, RTSTUGGLE, RTTURTLE, RTMISSRAMEN, RTMISSIN, RTNPC,
 // RTTECHNO, RTBOSS, RTDOMAIN). Independent bounded records; an older save

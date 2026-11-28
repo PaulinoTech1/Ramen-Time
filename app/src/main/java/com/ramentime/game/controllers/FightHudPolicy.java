@@ -135,7 +135,8 @@ final class FightHudPolicy {
   * carry no decision, and a disconnected player's snapshot is
   * stale. Slot is 0-based; the label is P(slot+1). The delta is the
   * existing pickupDelta JNI value (0 when stale); the cap is the
-  * existing arena rule (24 combat, 8 regional) via the eggCap JNI.
+  * existing arena rule (24 combat, 8 regional) via the eggCap JNI;
+  * a count above the cap (the 12-egg regional start) shows no cap.
   * Shape and text only, never color: the egg state is a number, the
   * empty state is a word, the pickup event is a "+N" suffix. */
  static String partyToken(int slot,int hp,int eggs,boolean disconnected,int pickupDelta,int eggCap) {
@@ -143,7 +144,11 @@ final class FightHudPolicy {
   if(hp<=0) return who+" DOWN";
   if(disconnected) return who+" DISCONNECTED";
   if(eggs<=0) return who+" "+Math.max(0,hp)+" NO EGGS";
-  String token=who+" "+Math.max(0,hp)+" E"+Math.max(0,eggs)+"/"+Math.max(1,eggCap);
+  // Session 0.1.51 finding 4: regional fights start at 12 eggs above
+  // their 8-egg refill cap (both pinned: egg_guarantee, arena_lethality),
+  // and "E12/8" read as a HUD bug. Above the cap the count stands alone;
+  // the "/cap" returns once the piles can refill it.
+  String token=who+" "+Math.max(0,hp)+" E"+Math.max(0,eggs)+(eggCap>0 && eggs>eggCap?"":"/"+Math.max(1,eggCap));
   if(pickupDelta>0) token+=" +"+pickupDelta;
   return token;
  }

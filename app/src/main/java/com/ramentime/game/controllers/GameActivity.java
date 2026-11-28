@@ -147,6 +147,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private final boolean[] guardHeld=new boolean[12]; // Guard (L1) is a held input; publish() copies it into pending slot 10 per player
  private final boolean[] exploreAxisHeld=new boolean[12]; // per-player left-trigger edge state for axis-only Explore (Stage C)
  private int mapHatDir=0; // last hat-X direction while the map is open (edge-triggered cycling, Stage C)
+ private volatile boolean choiceModalCached=false; // last frame's choiceModalActive(), read by the input packer (GL thread write, UI thread read)
  private volatile boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E) and the live-fight HUD cap in showHud (volatile: written on the GL thread, read on the UI thread)
  private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice, 5 Passive telemetry, 6 RAMEN QA LAB
  private int controllersSelection=0; // Controller Options panel row (D7): one per reclaimable reserved-disconnected slot, plus the final Open-controller-lobby row
@@ -199,6 +200,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean restoreCreditLog(byte[] record);
  private native boolean bindSlotProfile(int slot,long id);
  private native boolean setHostProfile(long id);
+ private native boolean choiceModalActive(); // Session 0.1.51 finding 1: a story/chat choice modal is open (D-pad hat drives its choices)
  private native boolean bossFightActive(); // join-deferral gate signal (Phase E)
  private native void beginClockRestore();
  private native byte[] saveClock();
@@ -896,7 +898,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    for(int p=0;p<12;p++) {
     if(controllers.assignments.identities[p]!=null) presence|=1<<p;
     int id=controllers.assignments.devices[p]; Map<Integer,Float> axes=controllers.axes.getOrDefault(id,Collections.emptyMap());
-    pending[p*STRIDE]=axes.getOrDefault(MotionEvent.AXIS_X,0f); pending[p*STRIDE+1]=(menuActive() || (bossSuite && !fightActiveCached))?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,0f),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,0f);
+    pending[p*STRIDE]=axes.getOrDefault(MotionEvent.AXIS_X,0f); pending[p*STRIDE+1]=(menuActive() || choiceModalCached || (bossSuite && !fightActiveCached))?MenuControls.vertical(axes.getOrDefault(MotionEvent.AXIS_Y,0f),axes.getOrDefault(MotionEvent.AXIS_HAT_Y,0f),menuUpHeld[p],menuDownHeld[p]):axes.getOrDefault(MotionEvent.AXIS_Y,0f);
     pending[p*STRIDE+2]=axes.getOrDefault(MotionEvent.AXIS_Z,0f); pending[p*STRIDE+3]=axes.getOrDefault(MotionEvent.AXIS_RZ,0f);
     pending[p*STRIDE+5]=id>=0?1:0;
     pending[p*STRIDE+9]=interacting[p]?1:0;
@@ -1763,6 +1765,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  boolean fight=bossFightActive();
  if(fightActiveCached && !fight) runOnUiThread(()->{ if(controllers!=null) controllers.drainDeferredJoins(); });
  fightActiveCached=fight; controllers.fightActive=fight;
+ choiceModalCached=choiceModalActive();
   inFortune=fortuneActive();
   int progress=progressStatus(); inSoy=(progress&4)!=0;
   inBuilder=bowlBuilderStatus()!=0;

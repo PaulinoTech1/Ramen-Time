@@ -367,8 +367,31 @@ public final class ControllerActivity extends Activity {
   AlertDialog dialog=new AlertDialog.Builder(this).setMessage("Start a new game? Your saved campaign will be erased. This cannot be undone.")
    .setPositiveButton("Start new game",(d,w)->startArena(true)).setNegativeButton("Cancel",null).create();
   dialog.show();
+  hatNavigate(dialog);
   Button cancel=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
   if(cancel!=null) cancel.requestFocus();
+ }
+ // Session 0.1.51 finding 1: an AlertDialog is its own window, so the
+ // lobby's hat path (dispatchGenericMotionEvent below) never sees D-pad
+ // hat motion while one is up, and the framework did not move focus for
+ // it either: only the stick stepped between Cancel and Start new game.
+ // The listener sits on the buttons because joystick motion goes to the
+ // focused view first. A hat step moves focus and is consumed, so a
+ // framework-synthesized D-pad key cannot step a second time; stick
+ // motion is left alone and keeps the framework path.
+ private static void hatNavigate(AlertDialog dialog) {
+  final MenuNavigation horizontal=new MenuNavigation(),vertical=new MenuNavigation();
+  View.OnGenericMotionListener listener=(v,e)->{
+   if(!e.isFromSource(InputDevice.SOURCE_JOYSTICK) || e.getAction()!=MotionEvent.ACTION_MOVE) return false;
+   long now=SystemClock.uptimeMillis();
+   int x=horizontal.axis(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_X),0f,now);
+   int y=vertical.axis(e.getDeviceId(),e.getAxisValue(MotionEvent.AXIS_HAT_Y),0f,now);
+   if(x==0 && y==0) return Math.abs(e.getAxisValue(MotionEvent.AXIS_HAT_X))>.5f || Math.abs(e.getAxisValue(MotionEvent.AXIS_HAT_Y))>.5f; // a held hat stays consumed
+   View next=x<0?v.focusSearch(View.FOCUS_LEFT):x>0?v.focusSearch(View.FOCUS_RIGHT):y<0?v.focusSearch(View.FOCUS_UP):v.focusSearch(View.FOCUS_DOWN);
+   if(next!=null) next.requestFocus();
+   return true;
+  };
+  for(int which:new int[]{AlertDialog.BUTTON_NEGATIVE,AlertDialog.BUTTON_POSITIVE,AlertDialog.BUTTON_NEUTRAL}) { Button b=dialog.getButton(which); if(b!=null) b.setOnGenericMotionListener(listener); }
  }
  private void showDeleteDialog(CharacterSelect.Entry entry) {
   if(!nativeReady) { charStatus.setText("Character profiles need the native library."); return; }

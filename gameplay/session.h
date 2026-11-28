@@ -3489,6 +3489,12 @@ struct Session {
  // stage, the run is undecided, and the arena fight is not over. The
  // opening walk (stage before Fight) and the counter (which requires
  // encounterEnded) both read false, so joins stay open there.
+ // Session 0.1.51 finding 1: a dialogue modal whose choices are read from
+ // the vertical axis (Input::z). Java merges the D-pad hat into that axis
+ // while this is true, as it already does for the counter menus; during
+ // exploration the axis otherwise means walking, so the hat was dropped
+ // and only the stick moved a story choice.
+ bool choiceModalActive() const { return story.active || chats.active() || customer.open || cat.menuOpen || winter.modalActive() || festival.open(); }
  bool bossFightActive() const {
   if(suite.active) return suiteFightLive(); // S1/S2: priming makes the opening predicate below true on the select/results screens, and exploring stays false in the suite session, so the suite answers from the live fight alone: an encounter, or the Opening kind on the fight screen. Select and results read false.
   if(world.exploring) return false;
@@ -3625,7 +3631,12 @@ struct Session {
  // The defeat handoff is a story event, not a voluntary menu action.
  // It must not be blocked by a queued counter story; that story remains pending.
  void openingDefeatGuidance() {
-  ambientText="You're cooked\nLosing the first Golden Chicken is expected. Level up, then come back.";
+  // Session 0.1.51 finding 3: only the first loss is "expected". A
+  // rematch loss (progress.defeats counts every campaign defeat) gets
+  // its own line instead of repeating the first-loss lesson.
+  ambientText=progress.defeats>1
+   ? "You're cooked\nThe Golden Chicken is still too strong. Level up, then come back."
+   : "You're cooked\nLosing the first Golden Chicken is expected. Level up, then come back.";
   // H-L1 (Boss 2026-11-21): name the errand path while it is still the
   // way to level up. Once the errand is done (F4: the second-defeat
   // lesson names no route back), the clause is dropped; the shared
