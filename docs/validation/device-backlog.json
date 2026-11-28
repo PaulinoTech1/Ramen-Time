@@ -368,12 +368,32 @@
       "device": "Pixel 10 Pro XL, RT_2 build installed by Boss's hand in Android Studio (agents never install)",
       "evidence": "FrameTiming/FrameStats captures per scenario, labeled with what each number actually measures.",
       "class": "C",
-      "status": "NOT_EVIDENCED",
+      "status": "EVIDENCED",
       "source": "docs/validation/mathadv-phase0-baseline.md §7",
       "blocked_by": "",
       "blocked_reason": "",
-      "evidence_record": null,
-      "evidence_history": []
+      "evidence_record": {
+        "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-handsoff-0.1.53/session-report.md",
+        "evidence_sha256": "bdf82960f85e0656bbb58f0e7461d4d1ee638e077c44b0166007e1a2ce8c3b56",
+        "commit": "298c3f915076f2d81d8be920e3575fb8be568a37",
+        "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+        "outcome": "PARTIAL (scenario B only, substitutes labelled): RamenPerf FrameTiming callback p50 16.67 / p95 17.53 / p99 18.08 ms (medians, 17 windows), worst 23.9 ms; NOT presented frame time. Scenario E NOT RUN.\r",
+        "notes": "Boss directed Claude-driven device testing (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section. Re-marked after a wording fix in the report (probe output location); observations unchanged.",
+        "recorded_at_utc": "2026-11-28T07:57:27Z",
+        "recorded_by": "Claude (4 virtual uhid pads, Boss-directed)"
+      },
+      "evidence_history": [
+        {
+          "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-handsoff-0.1.53/session-report.md",
+          "evidence_sha256": "b617e2b1466feb21a30e0f7affa87446d91c1cb2bc40af8352879fe3b2d65df0",
+          "commit": "298c3f915076f2d81d8be920e3575fb8be568a37",
+          "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+          "outcome": "PARTIAL (scenario B only, substitutes labelled): RamenPerf FrameTiming callback p50 16.67 / p95 17.53 / p99 18.08 ms (medians, 17 windows), worst 23.9 ms; NOT presented frame time. Scenario E NOT RUN.",
+          "notes": "Boss directed Claude-driven device testing (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section.",
+          "recorded_at_utc": "2026-11-28T07:57:00Z",
+          "recorded_by": "Claude (4 virtual uhid pads, Boss-directed)"
+        }
+      ]
     },
     {
       "id": "DEV-023",
@@ -453,12 +473,32 @@
       "device": "Pixel 10 Pro XL, RT_2 build installed by Boss's hand in Android Studio (agents never install)",
       "evidence": "Per-scenario frame-time captures + a written attainment statement with the measurement method named.",
       "class": "C",
-      "status": "NOT_EVIDENCED",
+      "status": "EVIDENCED",
       "source": "docs/validation/mathadv-phase0-baseline.md §7",
       "blocked_by": "",
       "blocked_reason": "",
-      "evidence_record": null,
-      "evidence_history": []
+      "evidence_record": {
+        "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-handsoff-0.1.53/session-report.md",
+        "evidence_sha256": "bdf82960f85e0656bbb58f0e7461d4d1ee638e077c44b0166007e1a2ce8c3b56",
+        "commit": "298c3f915076f2d81d8be920e3575fb8be568a37",
+        "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+        "outcome": "PARTIAL: scenario B (Market, 4 players exploring) holds 60 Hz (59.97-60.01 Hz in 17/17 windows, 0 frames >50 ms). Scenario E NOT RUN. 4-player fights with button mashing do NOT sustain 60: recurring 60-110 ms frames from the audio-cue stall (report section 3).\r",
+        "notes": "Boss directed Claude-driven device testing (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section. Re-marked after a wording fix in the report (probe output location); observations unchanged.",
+        "recorded_at_utc": "2026-11-28T07:57:27Z",
+        "recorded_by": "Claude (4 virtual uhid pads, Boss-directed)"
+      },
+      "evidence_history": [
+        {
+          "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-handsoff-0.1.53/session-report.md",
+          "evidence_sha256": "b617e2b1466feb21a30e0f7affa87446d91c1cb2bc40af8352879fe3b2d65df0",
+          "commit": "298c3f915076f2d81d8be920e3575fb8be568a37",
+          "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+          "outcome": "PARTIAL: scenario B (Market, 4 players exploring) holds 60 Hz (59.97-60.01 Hz in 17/17 windows, 0 frames >50 ms). Scenario E NOT RUN. 4-player fights with button mashing do NOT sustain 60: recurring 60-110 ms frames from the audio-cue stall (report section 3).",
+          "notes": "Boss directed Claude-driven device testing (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section.",
+          "recorded_at_utc": "2026-11-28T07:57:00Z",
+          "recorded_by": "Claude (4 virtual uhid pads, Boss-directed)"
+        }
+      ]
     },
     {
       "id": "DEV-028",
@@ -640,11 +680,20 @@
       "device": "Pixel 10 Pro XL, RT_2 build installed by Boss's hand in Android Studio (agents never install)",
       "evidence": "Checklist record: PASS/FAIL/NOT RUN + installed build SHA + one line observed, filed in docs/automation/muse-week/DEVICE_RESULTS.md.",
       "class": "D",
-      "status": "NOT_EVIDENCED",
+      "status": "EVIDENCED",
       "source": "docs/automation/muse-week/FEEL_ALIVE_DEVICE_CHECKLIST.md",
       "blocked_by": "",
       "blocked_reason": "",
-      "evidence_record": null,
+      "evidence_record": {
+        "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-play-0.1.52/session-report.md",
+        "evidence_sha256": "ebb47fd4bb07cc0b2f4b68ff9d086c67b47569f052b91091e6cb10df0f1600a4",
+        "commit": "222a72f46dd966eaad3222488743030827f6795d",
+        "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+        "outcome": "PARTIAL: lost twice; lesson shown both times (second with the rematch line). Immediate acknowledge (no 6.5 s wait) and 30-tick mash gate NOT MEASURED.",
+        "notes": "Boss explicitly directed the install and Claude-driven play (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section.",
+        "recorded_at_utc": "2026-11-28T07:24:42Z",
+        "recorded_by": "Claude (8 virtual uhid pads, Boss-directed install and play)"
+      },
       "evidence_history": []
     },
     {
@@ -691,12 +740,42 @@
       "device": "Pixel 10 Pro XL, RT_2 build installed by Boss's hand in Android Studio (agents never install)",
       "evidence": "Checklist record: PASS/FAIL/NOT RUN + installed build SHA + one line observed, filed in docs/automation/muse-week/DEVICE_RESULTS.md.",
       "class": "D",
-      "status": "NOT_EVIDENCED",
+      "status": "EVIDENCED",
       "source": "docs/automation/muse-week/FEEL_ALIVE_DEVICE_CHECKLIST.md",
       "blocked_by": "",
       "blocked_reason": "",
-      "evidence_record": null,
-      "evidence_history": []
+      "evidence_record": {
+        "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-handsoff-0.1.53/session-report.md",
+        "evidence_sha256": "bdf82960f85e0656bbb58f0e7461d4d1ee638e077c44b0166007e1a2ce8c3b56",
+        "commit": "298c3f915076f2d81d8be920e3575fb8be568a37",
+        "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+        "outcome": "Controller path PASS: dialog appears, hat focuses CANCEL first and moves one button per press (0.1.52 session), CANCEL closes it and Continue restores the same campaign (this session). Touch path NOT RUN.\r",
+        "notes": "Boss directed Claude-driven device testing (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section. Re-marked after a wording fix in the report (probe output location); observations unchanged.",
+        "recorded_at_utc": "2026-11-28T07:57:27Z",
+        "recorded_by": "Claude (4 virtual uhid pads, Boss-directed)"
+      },
+      "evidence_history": [
+        {
+          "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-play-0.1.52/session-report.md",
+          "evidence_sha256": "ebb47fd4bb07cc0b2f4b68ff9d086c67b47569f052b91091e6cb10df0f1600a4",
+          "commit": "222a72f46dd966eaad3222488743030827f6795d",
+          "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+          "outcome": "PARTIAL: controller path PASS (dialog shows; first hat press focuses CANCEL; hat moves one button per press). Touch path and Cancel-leaves-campaign-untouched NOT RUN.",
+          "notes": "Boss explicitly directed the install and Claude-driven play (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section.",
+          "recorded_at_utc": "2026-11-28T07:24:41Z",
+          "recorded_by": "Claude (8 virtual uhid pads, Boss-directed install and play)"
+        },
+        {
+          "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-handsoff-0.1.53/session-report.md",
+          "evidence_sha256": "b617e2b1466feb21a30e0f7affa87446d91c1cb2bc40af8352879fe3b2d65df0",
+          "commit": "298c3f915076f2d81d8be920e3575fb8be568a37",
+          "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+          "outcome": "Controller path PASS: dialog appears, hat focuses CANCEL first and moves one button per press (0.1.52 session), CANCEL closes it and Continue restores the same campaign (this session). Touch path NOT RUN.",
+          "notes": "Boss directed Claude-driven device testing (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section.",
+          "recorded_at_utc": "2026-11-28T07:57:00Z",
+          "recorded_by": "Claude (4 virtual uhid pads, Boss-directed)"
+        }
+      ]
     },
     {
       "id": "DEV-042",
@@ -1116,11 +1195,20 @@
       "device": "Pixel 10 Pro XL, RT_2 build installed by Boss's hand in Android Studio (agents never install)",
       "evidence": "Checklist record: PASS/FAIL/NOT RUN + installed build SHA + one line observed, filed in docs/automation/muse-week/DEVICE_RESULTS.md.",
       "class": "D",
-      "status": "NOT_EVIDENCED",
+      "status": "EVIDENCED",
       "source": "docs/automation/muse-week/FEEL_ALIVE_DEVICE_CHECKLIST.md",
       "blocked_by": "",
       "blocked_reason": "",
-      "evidence_record": null,
+      "evidence_record": {
+        "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-play-0.1.52/session-report.md",
+        "evidence_sha256": "ebb47fd4bb07cc0b2f4b68ff9d086c67b47569f052b91091e6cb10df0f1600a4",
+        "commit": "222a72f46dd966eaad3222488743030827f6795d",
+        "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+        "outcome": "PARTIAL: hat up/down steps lobby focus one button per press; X activates; heading documents controls. Gold tint, Dodge-closes-settings, left/right character cycling NOT CHECKED.",
+        "notes": "Boss explicitly directed the install and Claude-driven play (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section.",
+        "recorded_at_utc": "2026-11-28T07:24:42Z",
+        "recorded_by": "Claude (8 virtual uhid pads, Boss-directed install and play)"
+      },
       "evidence_history": []
     },
     {
@@ -2221,12 +2309,42 @@
       "device": "Pixel 10 Pro XL, RT_2 build installed by Boss's hand in Android Studio (agents never install)",
       "evidence": "Written observation naming the build SHA + screenshots of each named behavior.",
       "class": "D",
-      "status": "NOT_EVIDENCED",
+      "status": "EVIDENCED",
       "source": "docs/automation/muse-week/DECISIONS.md (fight-text + text-bombardment entries)",
       "blocked_by": "",
       "blocked_reason": "",
-      "evidence_record": null,
-      "evidence_history": []
+      "evidence_record": {
+        "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-handsoff-0.1.53/session-report.md",
+        "evidence_sha256": "bdf82960f85e0656bbb58f0e7461d4d1ee638e077c44b0166007e1a2ce8c3b56",
+        "commit": "298c3f915076f2d81d8be920e3575fb8be568a37",
+        "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+        "outcome": "PARTIAL (4 and 8 players): one-line party HUD with arena visible at 4 players (ab0-a) and 8 players (DOWN token, +N delta, regional E12 / E1/8). 1/12 players, active QTE, DISCONNECTED, NO EGGS, revive NOT COVERED.\r",
+        "notes": "Boss directed Claude-driven device testing (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section. Re-marked after a wording fix in the report (probe output location); observations unchanged.",
+        "recorded_at_utc": "2026-11-28T07:57:28Z",
+        "recorded_by": "Claude (4 virtual uhid pads, Boss-directed)"
+      },
+      "evidence_history": [
+        {
+          "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-play-0.1.52/session-report.md",
+          "evidence_sha256": "ebb47fd4bb07cc0b2f4b68ff9d086c67b47569f052b91091e6cb10df0f1600a4",
+          "commit": "298c3f915076f2d81d8be920e3575fb8be568a37",
+          "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+          "outcome": "PARTIAL (8 players): compact one-line party HUD, DOWN token, +N delta, arena visible (fight1 on 0.1.52, kw1/kw2 on 0.1.53). 1/4/12 players, QTE, DISCONNECTED, NO EGGS, revive NOT COVERED.",
+          "notes": "Boss explicitly directed the install and Claude-driven play (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section.",
+          "recorded_at_utc": "2026-11-28T07:24:42Z",
+          "recorded_by": "Claude (8 virtual uhid pads, Boss-directed install and play)"
+        },
+        {
+          "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-28-handsoff-0.1.53/session-report.md",
+          "evidence_sha256": "b617e2b1466feb21a30e0f7affa87446d91c1cb2bc40af8352879fe3b2d65df0",
+          "commit": "298c3f915076f2d81d8be920e3575fb8be568a37",
+          "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+          "outcome": "PARTIAL (4 and 8 players): one-line party HUD with arena visible at 4 players (ab0-a) and 8 players (DOWN token, +N delta, regional E12 / E1/8). 1/12 players, active QTE, DISCONNECTED, NO EGGS, revive NOT COVERED.",
+          "notes": "Boss directed Claude-driven device testing (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section.",
+          "recorded_at_utc": "2026-11-28T07:57:00Z",
+          "recorded_by": "Claude (4 virtual uhid pads, Boss-directed)"
+        }
+      ]
     },
     {
       "id": "DEV-132",
@@ -2425,11 +2543,20 @@
       "device": "Pixel 10 Pro XL, RT_2 build installed by Boss's hand in Android Studio (agents never install)",
       "evidence": "Written observation naming the build SHA + screenshots of each named behavior.",
       "class": "D",
-      "status": "NOT_EVIDENCED",
+      "status": "EVIDENCED",
       "source": "docs/automation/muse-week/DECISIONS.md (post-defeat guidance entry)",
       "blocked_by": "",
       "blocked_reason": "",
-      "evidence_record": null,
+      "evidence_record": {
+        "evidence_path": "C:/Users/Public/ramen-time-evidence/ramen-time-2026-11-27-play-0.1.51/session-report.md",
+        "evidence_sha256": "96e869f9b28f157b7fa9e5ccf4d0374350e981022e251148bc9d2626c69b10b1",
+        "commit": "42c0468a8cc1ed38f6d0e4550b29ab24080996c9",
+        "device": "Pixel 10 Pro XL 58270DLCQ004Q8 (wireless adb)",
+        "outcome": "PASS (flow and clues): loss lesson, west route, Portland/south gate, Southbridge 5-examine tour, #812 order, errand-done return, counter retry; frames 06-36,f1. Voice and first-time confusion not evaluated.",
+        "notes": "Boss explicitly directed the install and Claude-driven play (overrides the backlog's Boss-hand default). Workspace evidence on PS5Killer; see the report's 'Backlog evidence' section.",
+        "recorded_at_utc": "2026-11-28T07:24:41Z",
+        "recorded_by": "Claude (8 virtual uhid pads, Boss-directed install and play)"
+      },
       "evidence_history": []
     },
     {
