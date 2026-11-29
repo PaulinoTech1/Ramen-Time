@@ -2277,3 +2277,81 @@ Gates (merged-head verification on 15573623, snapshot 1410 blobs zero diffs): VM
 Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum 1361; version defaults unchanged at 20/0.1.20. No keystore created, no waiver, no charges, no installs, no Pixel contact.
 
 Landing commit: 1557362381adb48c4a9af420a29cad0c6a1c19ab (merge of PR #10 by Boss, 2026-11-27, parents 6e03536709375fcb2e184edfaa3395704fc7531c and 8f53b16bd14ce96fd8ce5fda0026e886ef676b56, 17 paths). This entry is the DECISIONS follow-up; the merge itself carried none.
+
+---
+
+## 2026-11-28 fix batch: D-pad dialogs, rematch wording, E12 display (0.1.51 findings)
+
+Base 42c0468a8cc1ed38f6d0e4550b29ab24080996c9. Fixes from the 0.1.51 device session,
+built by the PS5Killer agent on branch fix-session-0151-findings (2 commits, 8 files)
+and device-verified on 0.1.53 before integration. Boss ordered integration through
+the gate train on 2026-11-28; main reached 298c3f915076f2d81d8be920e3575fb8be568a37
+by an external move during the integration worker run, not by a train push.
+
+- D-pad hat now navigates the New Game confirm dialog (hat listener on the dialog
+  buttons) and story choices, including the Market 2:13 AM branch, which never sets
+  story.active and needed its own modal check.
+- Rematch-loss lesson: first-loss wording only on the first defeat; later defeats
+  read that the Golden Chicken is still too strong.
+- Kettle Warden HUD: no "/cap" shown when eggs exceed a positive cap, so the fight
+  opens as E12 instead of E12/8. Display only; the regional egg cap stays 8 and no
+  gameplay capacity changed. Raising the cap to 12 was tried and reverted: it broke
+  egg_guarantee and arena_lethality.
+- Pad-to-slot order finding withdrawn: a daemon-restart tester artifact. With no
+  daemon restart, pad 1 stayed P1 across activities.
+
+Device evidence (0.1.53, APK SHA-256
+ae9a5e67ba01ecb3e7a88f2ea059e83d603a97562a4012b5ee0f56d0577e16b0, save kept):
+New Game hat PASS, Market story hat PASS, rematch wording PASS, E12 display PASS.
+Scoped to those four checks; no broader device claim.
+
+Gates on the exact tree: VM 296/296, checksum 1361; NDK PASS; Java PASS; work-PC
+Gradle PASS; coherence PASS. MSVC: exact-tree PS5Killer run 2026-11-29 on the
+CuePlayer held tree (base 62058679, game code identical to 298c3f9, native files
+byte-identical): 296/296, checksum 1361, exit 0. This run discharges the 298c3f9
+exact-tree MSVC debt; the branch report's MSVC result was not reused.
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum
+1361; version defaults unchanged at 20/0.1.20. No keystore created, no waiver, no
+charges, no installs by Muse.
+
+Landing commit: 298c3f915076f2d81d8be920e3575fb8be568a37 (main, external move
+2026-11-28, parent 42c0468a). This entry is the DECISIONS follow-up; the move
+itself carried none. Main then advanced to
+620586794030a4559afbc60f6812ae201961577b (device-backlog evidence only).
+
+---
+
+## 2026-11-28 CuePlayer: cue playback off the UI thread
+
+Base 620586794030a4559afbc60f6812ae201961577b. Fight stutter traced on device to
+CuePlayer building a MODE_STATIC AudioTrack per cue on the UI thread, blocking in
+synchronous audioserver binder calls inside long frames. Boss queued the fix batch
+on 2026-11-28.
+
+- Cue playback moved to a dedicated ramen-cues thread with one long-lived
+  MODE_STREAM track; no per-cue AudioTrack creation remains.
+- Sounds and throttles preserved. The cue queue is bounded at 16 with a
+  coalesce/evict/drop policy, covered by CueMixerChecks (344 checks).
+- No native files touched, so the MSVC run on this tree also covers the 298c3f9
+  exact-tree MSVC debt above.
+- Challenger: an independent challenger verified the design and caught two
+  blockers, both patched and re-verified. The gate-resume challenger was
+  in-process; that deviation is recorded here rather than presented as an
+  independent pass.
+
+Gates on the exact held tree: VM 296/296, checksum 1361; Java PASS including 344
+CueMixer checks; NDK PASS; work-PC Gradle PASS; coherence PASS. MSVC: exact-tree
+PS5Killer run 2026-11-29: 296/296, checksum 1361, exit 0.
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum
+1361; version defaults unchanged at 20/0.1.20. No keystore created, no waiver, no
+charges, no installs by Muse.
+
+Device evidence owed after Boss-hand install: logcat-only fight run showing
+whether frames over 50 ms reproduce, and cue audibility in live play. No stutter
+fix is claimed until that device run lands.
+
+Landing commit: ed99468ba9be1654de68387b3ab4b09a63fa716d (main, parent
+620586794030a4559afbc60f6812ae201961577b, 4 paths). This entry lands as the
+DECISIONS follow-up commit.
