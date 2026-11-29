@@ -2355,3 +2355,48 @@ fix is claimed until that device run lands.
 Landing commit: ed99468ba9be1654de68387b3ab4b09a63fa716d (main, parent
 620586794030a4559afbc60f6812ae201961577b, 4 paths). This entry lands as the
 DECISIONS follow-up commit.
+
+---
+
+## 2026-11-28 walking seam: neighbour floor overlap z-fighting
+
+Base 620586794030a4559afbc60f6812ae201961577b (landed on
+4aef3ba39db6c7ca104f754a3991fe6998271f62 after the CuePlayer landing, per
+Boss's sequential order CuePlayer, seam, Miss). The 0.1.53 device session
+reproduced dense 1-2 px green/dark stripes at the Portland park/street seam
+(party at about x 4.0, z 9.28), static under a still camera for 70 s and
+unchanged by pausing. Boss queued the fix batch on 2026-11-28.
+
+Root cause: box() sizes are half-extents, so each district floor spans x ±8
+with top y=-0.02, but the east/west neighbour offset was 8. Neighbour floors
+therefore overlapped by 8 units with exactly coplanar tops: z-fighting.
+Portland's west neighbour WorcesterCommon has green ground against Portland's
+dark ground, matching the reproduced stripes.
+
+- gameplay/world.h: east/west neighbour offsets -8/8 to -16/16, so neighbour
+  floors abut instead of overlapping.
+- tests/seamless_loading_tests.cpp: offset pins updated, plus a permanent
+  regression asserting neighbour floor rects never overlap with positive area
+  (touching edges allowed). The regression fails at the old offset 8.
+- tests/walking_space_tests.cpp: eastOff pin 8 to 16.
+
+Gates on the exact re-based tree: VM 296/296, checksum 1361; PS5Killer MSVC
+296/296, checksum 1361, exit 0; Java PASS; NDK PASS (native ARM64 library
+built, exit 0); work-PC Gradle BUILD SUCCESSFUL (gameplay/world.h is a native
+build input, so the fallback leg ran); coherence PASS (one geometry constant
+plus test pins and the regression; no new data surface; walking bounds and
+seamless loading derive from the same offset source). The VM gate was re-run
+fresh after a runtime restart interrupted the first attempt; no interrupted
+result was trusted.
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139; checksum
+1361; version defaults unchanged at 20/0.1.20. No keystore created, no waiver, no
+charges, no installs by Muse.
+
+Device evidence owed after Boss-hand install: Portland seam retest at the same
+spot (camera still 70 s, pause and area-leave checks). No fix is claimed on
+glass until that retest lands.
+
+Landing commit: 29237a182461e8b7c4a3145c162d7975aad35a3d (main, parent
+4aef3ba39db6c7ca104f754a3991fe6998271f62, 3 paths). This entry lands as the
+DECISIONS follow-up commit.
