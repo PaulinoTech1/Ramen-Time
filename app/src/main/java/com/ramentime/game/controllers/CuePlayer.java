@@ -1,118 +1,162 @@
 package com.ramentime.game.controllers;
 import android.media.*;
 import android.os.*;
+import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Synthesized short sound cues, no audio assets: each NPC has a distinct blip
  * (pitch + length come from the C++ bubble model via GameActivity.chatCue()),
  * plus a bubble pop and an eating slurp. Everything is generated PCM, so the
  * game stays offline and asset-free. Errors yield silence, like the music
  * controller: gameplay never depends on a cue playing.
+ *
+ * Playback runs on a dedicated audio thread (2026-11-28 trace fix): the old
+ * per-cue static AudioTrack was built on the main thread, and its
+ * synchronous audioserver binder calls stalled UI-paced rendering for
+ * 29-213 ms under multi-pad input. Now callers only pass the CueMixer
+ * throttle gate and offer to its bounded queue; synthesis, the single
+ * long-lived MODE_STREAM track, and every AudioTrack call happen on the
+ * audio thread. GameActivity focus/pause gating at the call sites is
+ * unchanged, and render pacing (renderTick/requestRender) is untouched.
  */
 final class CuePlayer {
- private static final int RATE=22050;
- private final Handler handler=new Handler(Looper.getMainLooper());
- private boolean closed;
- private long damageAt;
- private long rainAt;
- private long cluckAt;
- private long hitAt;
- private long pickupAt;
- private long pickupFullAt;
- private long emptyAt;
- void playDamage() { long now=SystemClock.uptimeMillis(); if(now-damageAt<100) return; damageAt=now; play(sweep(420,90,120)); }
- /** Sharp bright crack when a player's egg connects with a boss (Batch B/A6): distinct from the damage sweep (lower, longer) and the pop. Throttled so 12 players cannot stack tracks. */
- void playHit() { long now=SystemClock.uptimeMillis(); if(now-hitAt<60) return; hitAt=now; play(concat(tone(2000,25),tone(1400,35))); }
+ private final Object lock=new Object();
+ private final CueMixer.Gate gate=new CueMixer.Gate();
+ private final CueMixer.Queue queue=new CueMixer.Queue();
+ private final HandlerThread thread;
+ private final Handler audio;
+ private final AtomicBoolean closeOnce=new AtomicBoolean();
+ private volatile boolean closed;
+ // Audio-thread confined: track, voices, block, running.
+ private AudioTrack track;
+ private final ArrayList<CueMixer.Voice> voices=new ArrayList<>();
+ private final short[] block=new short[CueMixer.BLOCK_FRAMES];
+ private boolean running;
+ private final Runnable pump=new Runnable() {
+  @Override public void run() {
+   if(closed || running) return;
+   running=true;
+   try {
+    CueMixer.startPending(queue,voices);
+    if(voices.isEmpty()) { pauseTrack(); running=false; return; }
+    if(!ensureTrack()) { voices.clear(); running=false; if(queue.size()>0) audio.post(this); return; }
+    CueMixer.mixBlock(block,voices);
+    if(!writeBlock()) { releaseTrack(); voices.clear(); running=false; if(queue.size()>0) audio.post(this); return; }
+   } catch(RuntimeException ignored) { releaseTrack(); voices.clear(); running=false; return; }
+   if(!voices.isEmpty() || queue.size()>0) { running=false; audio.post(this); }
+   else { pauseTrack(); running=false; }
+  }
+ };
+ private final Runnable teardown=() -> { voices.clear(); releaseTrack(); };
+ CuePlayer() {
+  thread=new HandlerThread("ramen-cues");
+  thread.start();
+  audio=new Handler(thread.getLooper());
+ }
+ void playDamage() { offer(CueMixer.Kind.DAMAGE,0,0); }
+ /** Sharp bright crack when a player's egg connects with a boss (Batch B/A6): distinct from the damage sweep (lower, longer) and the pop. Throttled so 12 players cannot stack cues. */
+ void playHit() { offer(CueMixer.Kind.HIT,0,0); }
 
  /** Pop + the speaker's blip, played when a conversation bubble opens. */
  void playChatCue(int hz,int ms) {
   if(hz<=0 || ms<=0) return;
-  play(concat(pop(),tone(hz,ms)));
+  offer(CueMixer.Kind.CHAT,hz,ms);
  }
  /** Descending sweep for eating a bowl at the counter. */
- void playSlurp() { play(sweep(800,300,250)); }
+ void playSlurp() { offer(CueMixer.Kind.SLURP,0,0); }
  /** Single short pop, e.g. a bubble closing. */
- void playPop() { play(pop()); }
+ void playPop() { offer(CueMixer.Kind.POP,0,0); }
  /** A single low impact cue for the shared landing, not one per player. */
- void playGroundImpact() { play(sweep(100,35,180)); }
- void playThrow() { play(sweep(720,380,70)); }
- void playDodge() { play(sweep(880,1400,60)); }
- void playGate() { play(sweep(240,70,160)); }
- void playRain() { long now=SystemClock.uptimeMillis(); if(now-rainAt<500) return; rainAt=now; play(tone(160,50)); }
- /** Rising load blip when a pickup grants eggs (Dynamic Combat Evolution Stage B): a short upward sweep, distinct from the hit crack (higher, two-tone), the damage sweep (lower, longer), and the pop (a single short tone). Throttled so simultaneous pickups cannot stack tracks; the grant itself is gated per player by the 15-tick refill gate. */
- void playPickup() { long now=SystemClock.uptimeMillis(); if(now-pickupAt<100) return; pickupAt=now; play(sweep(600,1200,70)); }
+ void playGroundImpact() { offer(CueMixer.Kind.GROUND_IMPACT,0,0); }
+ void playThrow() { offer(CueMixer.Kind.THROW,0,0); }
+ void playDodge() { offer(CueMixer.Kind.DODGE,0,0); }
+ void playGate() { offer(CueMixer.Kind.GATE,0,0); }
+ void playRain() { offer(CueMixer.Kind.RAIN,0,0); }
+ /** Rising load blip when a pickup grants eggs (Dynamic Combat Evolution Stage B): a short upward sweep, distinct from the hit crack (higher, two-tone), the damage sweep (lower, longer), and the pop (a single short tone). Throttled so simultaneous pickups cannot stack cues; the grant itself is gated per player by the 15-tick refill gate. */
+ void playPickup() { offer(CueMixer.Kind.PICKUP,0,0); }
  /** Low double-tap when the pickup button is pressed at the egg cap (Dynamic Combat Evolution Stage B): two low thumps with a silence gap, distinct from the ground impact (a single long sweep) and the damage sweep. Throttled so Square mashing at the cap cannot flood. */
- void playPickupFull() { long now=SystemClock.uptimeMillis(); if(now-pickupFullAt<300) return; pickupFullAt=now; play(concat(tone(200,35),concat(silence(30),tone(200,35)))); }
+ void playPickupFull() { offer(CueMixer.Kind.PICKUP_FULL,0,0); }
  /** Short dry click when throwing with no egg (Dynamic Combat Evolution Stage B): a brief falling sweep, distinct from the rising pickup sweep and the hit crack. Throttled so repeated empty throws cannot flood. */
- void playEmptyThrow() { long now=SystemClock.uptimeMillis(); if(now-emptyAt<250) return; emptyAt=now; play(sweep(900,500,40)); }
+ void playEmptyThrow() { offer(CueMixer.Kind.EMPTY_THROW,0,0); }
  /** Menacing boss cluck: three low descending chirps with gaps, throttled
   * so overlapping triggers never stack. Procedural like every other cue;
   * no mute (cues have no mute control; the music mute covers music only).
   * This is the boss's idle-window SOUND, distinct from the Cluck attack,
   * the Cluck-attack damage haptic, and Feedback.Event.Cluck. */
- void playCluck() {
-  long now=SystemClock.uptimeMillis(); if(now-cluckAt<500) return; cluckAt=now;
-  short[] chirp=concat(sweep(700,200,70),silence(40));
-  play(concat(concat(chirp,chirp),sweep(650,180,90)));
- }
+ void playCluck() { offer(CueMixer.Kind.CLUCK,0,0); }
 
  // Living Arena prop moves: heavier, noisier cues than any egg sound, one per prop.
- private long propAt;
- private boolean propThrottled() { long now=SystemClock.uptimeMillis(); if(now-propAt<80) return true; propAt=now; return false; }
- void playPropGrab() { if(propThrottled()) return; play(mix(sweep(260,620,140),noise(140,.25))); }
- void playPropSlam() { play(concat(mix(mix(tone(523,260),tone(784,200)),sweep(130,40,260)),mix(noise(220,.6),sweep(90,40,220)))); } // stockpot: metal clang, broth splash
- void playPropPin() { play(concat(noise(150,.7),mix(sweep(150,45,260),noise(200,.4)))); }                                       // awning: canvas rip, crash
- void playPropRoll() { play(concat(mix(sweep(85,65,320),noise(320,.2)),mix(sweep(140,40,200),noise(120,.5)))); }               // barrel: rumbling roll, wooden crack
- void playPropBlaze() { play(concat(sweep(380,1300,130),mix(noise(300,.45),sweep(240,120,300)))); }                             // lantern: swing, then fire
- void playPropLaunch() { play(concat(sweep(300,900,90),mix(noise(260,.65),sweep(200,45,240)))); }                              // debris: launch, crash
- void playPropLanding() { play(mix(sweep(95,28,360),noise(300,.55))); }                                                         // the Chicken's thrown prop lands
- private short[] noise(int ms,double level) {
-  int n=Math.max(1,ms*RATE/1000); short[] out=new short[n]; long seed=0x5DEECE66DL+ms;
-  for(int i=0;i<n;i++) { seed=(seed*0x5DEECE66DL+0xBL)&((1L<<48)-1); double r=((seed>>>17)/(double)(1L<<31))*2-1; double env=Math.min(1.0,i/(0.003*RATE))*Math.pow(1.0-(double)i/n,1.6); out[i]=(short)(r*env*level*0.4*Short.MAX_VALUE); }
-  return out;
- }
- private short[] mix(short[] a,short[] b) {
-  short[] out=new short[Math.max(a.length,b.length)];
-  for(int i=0;i<out.length;i++) { int v=(i<a.length?a[i]:0)+(i<b.length?b[i]:0); out[i]=(short)Math.max(Short.MIN_VALUE,Math.min(Short.MAX_VALUE,v)); }
-  return out;
- }
- private short[] silence(int ms) { return new short[Math.max(1,ms*RATE/1000)]; }
-
- private short[] pop() { return tone(1200,30); }
- private short[] tone(int hz,int ms) {
-  int n=Math.max(1,ms*RATE/1000); short[] out=new short[n];
-  for(int i=0;i<n;i++) {
-   double t=(double)i/RATE;
-   double env=Math.min(1.0,i/(0.005*RATE))*(1.0-(double)i/n); // 5ms attack, linear decay
-   out[i]=(short)(Math.sin(2*Math.PI*hz*t)*env*0.4*Short.MAX_VALUE);
+ void playPropGrab() { offer(CueMixer.Kind.PROP_GRAB,0,0); }
+ void playPropSlam() { offer(CueMixer.Kind.PROP_SLAM,0,0); } // stockpot: metal clang, broth splash
+ void playPropPin() { offer(CueMixer.Kind.PROP_PIN,0,0); } // awning: canvas rip, crash
+ void playPropRoll() { offer(CueMixer.Kind.PROP_ROLL,0,0); } // barrel: rumbling roll, wooden crack
+ void playPropBlaze() { offer(CueMixer.Kind.PROP_BLAZE,0,0); } // lantern: swing, then fire
+ void playPropLaunch() { offer(CueMixer.Kind.PROP_LAUNCH,0,0); } // debris: launch, crash
+ void playPropLanding() { offer(CueMixer.Kind.PROP_LANDING,0,0); } // the Chicken's thrown prop lands
+ /** Caller-thread dispatch: throttle gate plus bounded-queue offer under
+  * one short lock, then a Handler post. No synthesis and no AudioTrack
+  * work runs here, so a cue can never stall the UI thread in audioserver. */
+ private void offer(CueMixer.Kind kind,int hz,int ms) {
+  if(closed) return;
+  synchronized(lock) {
+   if(closed) return;
+   if(!gate.tryAcquire(kind,SystemClock.uptimeMillis())) return;
+   CueMixer.Offer result=queue.offer(kind,hz,ms);
+   if(result==CueMixer.Offer.DROPPED || result==CueMixer.Offer.COALESCED) return;
   }
-  return out;
+  audio.post(pump);
  }
- private short[] sweep(int fromHz,int toHz,int ms) {
-  int n=Math.max(1,ms*RATE/1000); short[] out=new short[n]; double phase=0;
-  for(int i=0;i<n;i++) {
-   double frac=(double)i/n, hz=fromHz+(toHz-fromHz)*frac;
-   phase+=2*Math.PI*hz/RATE;
-   double env=Math.min(1.0,i/(0.01*RATE))*(1.0-frac*0.7);
-   out[i]=(short)(Math.sin(phase)*env*0.4*Short.MAX_VALUE);
-  }
-  return out;
- }
- private short[] concat(short[] a,short[] b) {
-  short[] out=new short[a.length+b.length];
-  System.arraycopy(a,0,out,0,a.length); System.arraycopy(b,0,out,a.length,b.length);
-  return out;
- }
- private void play(short[] pcm) {
-  if(closed || pcm==null || pcm.length==0) return;
+ /** Builds the one streaming track on first use (audio thread only).
+  * Returns false on any failure; the cue path then stays silent and the
+  * next cue retries, matching the old errors-yield-silence contract. */
+ private boolean ensureTrack() {
+  if(track!=null) return true;
   try {
-   AudioTrack track=new AudioTrack.Builder()
+   int min=AudioTrack.getMinBufferSize(CueMixer.RATE,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT);
+   int bytes=Math.max(min,CueMixer.BLOCK_FRAMES*2*4);
+   track=new AudioTrack.Builder()
     .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-    .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-    .setBufferSizeInBytes(pcm.length*2).setTransferMode(AudioTrack.MODE_STATIC).build();
-   track.write(pcm,0,pcm.length);
+    .setAudioFormat(new AudioFormat.Builder().setSampleRate(CueMixer.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+    .setBufferSizeInBytes(bytes).setTransferMode(AudioTrack.MODE_STREAM).build();
+   if(track.getState()!=AudioTrack.STATE_INITIALIZED) { releaseTrack(); return false; }
    track.play();
-   handler.postDelayed(() -> { try { track.stop(); track.release(); } catch(RuntimeException ignored) {} }, pcm.length*1000/RATE+50);
-  } catch(RuntimeException ignored) { /* silence */ }
+   return true;
+  } catch(RuntimeException ignored) { releaseTrack(); return false; }
  }
- void close() { closed=true; }
+ private void pauseTrack() {
+  if(track==null) return;
+  try { if(track.getPlayState()==AudioTrack.PLAYSTATE_PLAYING) track.pause(); } catch(RuntimeException ignored) { releaseTrack(); }
+ }
+ /** Blocking write on the audio thread; the write paces the pump to real
+  * time. Partial writes resume; a negative result drops the track. */
+ private boolean writeBlock() {
+  try {
+   if(track.getPlayState()!=AudioTrack.PLAYSTATE_PLAYING) track.play();
+   int off=0;
+   while(off<block.length) {
+    int wrote=track.write(block,off,block.length-off);
+    if(wrote<0) return false;
+    off+=wrote;
+   }
+   return true;
+  } catch(RuntimeException ignored) { return false; }
+ }
+ private void releaseTrack() {
+  if(track==null) return;
+  try { track.stop(); } catch(RuntimeException ignored) {}
+  try { track.release(); } catch(RuntimeException ignored) {}
+  track=null;
+ }
+ /** Stops accepting cues, drops pending and sounding cues, releases the
+  * track on the audio thread, and quits that thread. Idempotent and
+  * binder-free on the calling thread: teardown is posted, never joined.
+  * Called from GameActivity.onDestroy. */
+ void close() {
+  if(!closeOnce.compareAndSet(false,true)) return;
+  closed=true;
+  synchronized(lock) { queue.clear(); }
+  audio.removeCallbacks(pump);
+  audio.post(teardown);
+  thread.quitSafely();
+ }
 }

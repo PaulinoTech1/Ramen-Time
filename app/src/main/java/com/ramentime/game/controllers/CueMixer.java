@@ -1,0 +1,206 @@
+package com.ramentime.game.controllers;
+import java.util.ArrayList;
+import java.util.List;
+/** Android-free core for the synthesized sound cues: cue kinds with
+ * their throttle intervals and queue priorities, the bounded pending
+ * queue, the PCM recipes, and the summing mixer. CuePlayer owns the
+ * Android side (one streaming AudioTrack on a dedicated audio
+ * thread); everything testable without android.jar lives here so
+ * tests/java/CueMixerChecks.java can pin it on the PC.
+ *
+ * Why this exists (2026-11-28 trace): the old CuePlayer built a
+ * MODE_STATIC AudioTrack per cue on the main thread. Under a 4-pad
+ * mash every long frame (46-226 ms) had the UI thread blocked in a
+ * synchronous audioserver binder call (29-213 ms) while the GL
+ * thread slept, because rendering is paced from the UI thread. The
+ * fix keeps synthesis and playback off the calling thread: callers
+ * only pass the throttle gate and offer to the bounded queue, and
+ * the audio thread synthesizes and mixes into one long-lived
+ * MODE_STREAM track. SoundPool cannot load raw synthesized PCM
+ * without files or resources, so the streaming mixer is the
+ * smallest design that preserves the asset-free cues.
+ *
+ * Queue policy (bounded, never blocks the caller): at most
+ * CAPACITY cues wait to start. A throttled kind already pending
+ * coalesces (the duplicate offer is dropped; the throttle already
+ * bounds its rate, so a second pending copy is stale). When the
+ * queue is full, an incoming cue evicts the oldest lowest-priority
+ * pending cue only if its own priority is strictly higher;
+ * otherwise the incoming cue is dropped. At most MAX_VOICES cues
+ * sound at once; the rest wait in the queue. CAPACITY 16 covers a
+ * 12-player simultaneous burst plus margin; beyond that a cue
+ * would start stale, so dropping it preserves latency. */
+final class CueMixer {
+ private CueMixer() {}
+ static final int RATE=22050;
+ static final int CAPACITY=16;
+ static final int MAX_VOICES=8;
+ static final int BLOCK_FRAMES=256;
+ /** Cue kinds. throttleMs 0 means unthrottled, exactly as the
+  * pre-mixer CuePlayer behaved (only PROP_GRAB carries the shared
+  * 80 ms prop throttle; the other prop cues stay unthrottled).
+  * Priority orders queue eviction only: 3 combat feedback, 2
+  * gameplay feedback, 1 ambient/UI, 0 rain. */
+ enum Kind {
+  DAMAGE(100,3), HIT(60,3), CHAT(0,1), SLURP(0,1), POP(0,1),
+  GROUND_IMPACT(0,3), THROW(0,2), DODGE(0,2), GATE(0,2), RAIN(500,0),
+  PICKUP(100,2), PICKUP_FULL(300,2), EMPTY_THROW(250,2), CLUCK(500,3),
+  PROP_GRAB(80,2), PROP_SLAM(0,2), PROP_PIN(0,2), PROP_ROLL(0,2),
+  PROP_BLAZE(0,2), PROP_LAUNCH(0,2), PROP_LANDING(0,2);
+  final int throttleMs;
+  final int priority;
+  Kind(int throttleMs,int priority) { this.throttleMs=throttleMs; this.priority=priority; }
+ }
+ /** Per-kind throttle gate. The caller supplies the clock reading
+  * (SystemClock.uptimeMillis on device) so checks can drive it
+  * deterministically. Semantics match the old fields: last starts
+  * at 0 and an offer inside the interval is refused without
+  * moving the timestamp. Not thread-safe; CuePlayer serializes
+  * gate and queue offers under one lock. */
+ static final class Gate {
+  private final long[] last=new long[Kind.values().length];
+  boolean tryAcquire(Kind kind,long nowMs) {
+   if(kind.throttleMs<=0) return true;
+   int i=kind.ordinal();
+   if(nowMs-last[i]<kind.throttleMs) return false;
+   last[i]=nowMs;
+   return true;
+  }
+ }
+ enum Offer { ACCEPTED, COALESCED, DROPPED, EVICTED }
+ static final class Request {
+  final Kind kind;
+  final int hz;
+  final int ms;
+  Request(Kind kind,int hz,int ms) { this.kind=kind; this.hz=hz; this.ms=ms; }
+ }
+ /** Bounded pending-cue queue; see the class policy. Offers never
+  * synthesize and never block: synthesis happens only when the
+  * audio thread starts voices from polled requests. Methods are
+  * synchronized because caller threads offer while the audio
+  * thread polls; every critical section is a few list operations. */
+ static final class Queue {
+  private final ArrayList<Request> pending=new ArrayList<>();
+  synchronized Offer offer(Kind kind,int hz,int ms) {
+   if(kind.throttleMs>0) {
+    for(Request r:pending) if(r.kind==kind) return Offer.COALESCED;
+   }
+   if(pending.size()<CAPACITY) { pending.add(new Request(kind,hz,ms)); return Offer.ACCEPTED; }
+   int lowest=0;
+   for(int i=1;i<pending.size();i++) if(pending.get(i).kind.priority<pending.get(lowest).kind.priority) lowest=i;
+   if(kind.priority<=pending.get(lowest).kind.priority) return Offer.DROPPED;
+   pending.remove(lowest);
+   pending.add(new Request(kind,hz,ms));
+   return Offer.EVICTED;
+  }
+  synchronized Request poll() { return pending.isEmpty()?null:pending.remove(0); }
+  synchronized int size() { return pending.size(); }
+  synchronized void clear() { pending.clear(); }
+  synchronized Kind[] snapshotKinds() {
+   Kind[] out=new Kind[pending.size()];
+   for(int i=0;i<out.length;i++) out[i]=pending.get(i).kind;
+   return out;
+  }
+ }
+ static final class Voice {
+  final short[] pcm;
+  final Kind kind;
+  int pos;
+  Voice(short[] pcm,Kind kind) { this.pcm=pcm; this.kind=kind; }
+  boolean finished() { return pos>=pcm.length; }
+ }
+ /** Starts voices from the queue until MAX_VOICES sound or the
+  * queue empties. This is the only synthesis point, so a caller
+  * thread that merely offers never pays for PCM generation. */
+ static void startPending(Queue queue,List<Voice> voices) {
+  while(voices.size()<MAX_VOICES) {
+   Request r=queue.poll();
+   if(r==null) return;
+   short[] pcm=synth(r.kind,r.hz,r.ms);
+   if(pcm.length>0) voices.add(new Voice(pcm,r.kind));
+  }
+ }
+ static short clip(int v) { return (short)Math.max(Short.MIN_VALUE,Math.min(Short.MAX_VALUE,v)); }
+ /** Mixes one block: each frame sums the sounding voices and
+  * clips to the PCM16 range, so stacked cues saturate instead of
+  * wrapping. Finished voices are removed. Fills every frame of
+  * out, silence when no voice sounds. */
+ static void mixBlock(short[] out,List<Voice> voices) {
+  for(int f=0;f<out.length;f++) {
+   int sum=0;
+   for(Voice v:voices) if(v.pos<v.pcm.length) sum+=v.pcm[v.pos];
+   out[f]=clip(sum);
+   for(Voice v:voices) if(v.pos<v.pcm.length) v.pos++;
+  }
+  for(int i=voices.size()-1;i>=0;i--) if(voices.get(i).finished()) voices.remove(i);
+ }
+ static int frames(int ms) { return Math.max(1,ms*RATE/1000); }
+ /** The cue recipes, byte-identical PCM to the pre-mixer
+  * CuePlayer: same tone/sweep/noise/mix/concat generation, moved
+  * here unchanged so the audio thread can run them. */
+ static short[] synth(Kind kind,int hz,int ms) {
+  switch(kind) {
+   case DAMAGE: return sweep(420,90,120);
+   case HIT: return concat(tone(2000,25),tone(1400,35));
+   case CHAT: return concat(pop(),tone(hz,ms));
+   case SLURP: return sweep(800,300,250);
+   case POP: return pop();
+   case GROUND_IMPACT: return sweep(100,35,180);
+   case THROW: return sweep(720,380,70);
+   case DODGE: return sweep(880,1400,60);
+   case GATE: return sweep(240,70,160);
+   case RAIN: return tone(160,50);
+   case PICKUP: return sweep(600,1200,70);
+   case PICKUP_FULL: return concat(tone(200,35),concat(silence(30),tone(200,35)));
+   case EMPTY_THROW: return sweep(900,500,40);
+   case CLUCK: {
+    short[] chirp=concat(sweep(700,200,70),silence(40));
+    return concat(concat(chirp,chirp),sweep(650,180,90));
+   }
+   case PROP_GRAB: return mix(sweep(260,620,140),noise(140,.25));
+   case PROP_SLAM: return concat(mix(mix(tone(523,260),tone(784,200)),sweep(130,40,260)),mix(noise(220,.6),sweep(90,40,220)));
+   case PROP_PIN: return concat(noise(150,.7),mix(sweep(150,45,260),noise(200,.4)));
+   case PROP_ROLL: return concat(mix(sweep(85,65,320),noise(320,.2)),mix(sweep(140,40,200),noise(120,.5)));
+   case PROP_BLAZE: return concat(sweep(380,1300,130),mix(noise(300,.45),sweep(240,120,300)));
+   case PROP_LAUNCH: return concat(sweep(300,900,90),mix(noise(260,.65),sweep(200,45,240)));
+   case PROP_LANDING: return mix(sweep(95,28,360),noise(300,.55));
+   default: return new short[0];
+  }
+ }
+ private static short[] noise(int ms,double level) {
+  int n=Math.max(1,ms*RATE/1000); short[] out=new short[n]; long seed=0x5DEECE66DL+ms;
+  for(int i=0;i<n;i++) { seed=(seed*0x5DEECE66DL+0xBL)&((1L<<48)-1); double r=((seed>>>17)/(double)(1L<<31))*2-1; double env=Math.min(1.0,i/(0.003*RATE))*Math.pow(1.0-(double)i/n,1.6); out[i]=(short)(r*env*level*0.4*Short.MAX_VALUE); }
+  return out;
+ }
+ private static short[] mix(short[] a,short[] b) {
+  short[] out=new short[Math.max(a.length,b.length)];
+  for(int i=0;i<out.length;i++) { int v=(i<a.length?a[i]:0)+(i<b.length?b[i]:0); out[i]=(short)Math.max(Short.MIN_VALUE,Math.min(Short.MAX_VALUE,v)); }
+  return out;
+ }
+ private static short[] silence(int ms) { return new short[Math.max(1,ms*RATE/1000)]; }
+ private static short[] pop() { return tone(1200,30); }
+ private static short[] tone(int hz,int ms) {
+  int n=Math.max(1,ms*RATE/1000); short[] out=new short[n];
+  for(int i=0;i<n;i++) {
+   double t=(double)i/RATE;
+   double env=Math.min(1.0,i/(0.005*RATE))*(1.0-(double)i/n); // 5ms attack, linear decay
+   out[i]=(short)(Math.sin(2*Math.PI*hz*t)*env*0.4*Short.MAX_VALUE);
+  }
+  return out;
+ }
+ private static short[] sweep(int fromHz,int toHz,int ms) {
+  int n=Math.max(1,ms*RATE/1000); short[] out=new short[n]; double phase=0;
+  for(int i=0;i<n;i++) {
+   double frac=(double)i/n, hz=fromHz+(toHz-fromHz)*frac;
+   phase+=2*Math.PI*hz/RATE;
+   double env=Math.min(1.0,i/(0.01*RATE))*(1.0-frac*0.7);
+   out[i]=(short)(Math.sin(phase)*env*0.4*Short.MAX_VALUE);
+  }
+  return out;
+ }
+ private static short[] concat(short[] a,short[] b) {
+  short[] out=new short[a.length+b.length];
+  System.arraycopy(a,0,out,0,a.length); System.arraycopy(b,0,out,a.length,b.length);
+  return out;
+ }
+}
