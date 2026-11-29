@@ -61,8 +61,29 @@ int main() {
  using namespace ramen;
  require(kDetailSlots==2,"exactly two procedural detail slots, unchanged");
  require(kWorldChunks==40 && kChunksPerArea==4,"forty chunks, four per area");
- // Adjacent areas tile edge-to-edge on the 8x6 district floor.
- require(areaNeighborOffset(AreaId::Market,AreaId::Canal)==std::pair<float,float>{8.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::PortlandStreet)==std::pair<float,float>{-8.f,0.f} && areaNeighborOffset(AreaId::KelleySquare,AreaId::WorcesterCommon)==std::pair<float,float>{0.f,-21.56f} && areaNeighborOffset(AreaId::WorcesterCommon,AreaId::KelleySquare)==std::pair<float,float>{0.f,21.56f} && areaNeighborOffset(AreaId::Market,AreaId::Market)==std::pair<float,float>{0.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::KelleySquare)==std::pair<float,float>{0.f,0.f},"neighbour offsets are east/west 8, south/north 21.56, self and non-neighbour zero");
+ // Adjacent areas tile edge-to-edge on the 16x21.56 district floor
+ // (half-extents 8, 10.78, the box drawDistrict lays down).
+ require(areaNeighborOffset(AreaId::Market,AreaId::Canal)==std::pair<float,float>{16.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::PortlandStreet)==std::pair<float,float>{-16.f,0.f} && areaNeighborOffset(AreaId::KelleySquare,AreaId::WorcesterCommon)==std::pair<float,float>{0.f,-21.56f} && areaNeighborOffset(AreaId::WorcesterCommon,AreaId::KelleySquare)==std::pair<float,float>{0.f,21.56f} && areaNeighborOffset(AreaId::Market,AreaId::Market)==std::pair<float,float>{0.f,0.f} && areaNeighborOffset(AreaId::Market,AreaId::KelleySquare)==std::pair<float,float>{0.f,0.f},"neighbour offsets are east/west 16, south/north 21.56, self and non-neighbour zero");
+ // Permanent seam regression (2026-11-28 walking-seam z-fight): every
+ // neighbour floor rect must tile edge-to-edge with the current floor:
+ // touching edges allowed, positive-area overlap never, so coplanar
+ // floor tops cannot z-fight. The tiling-axis offset is exactly twice
+ // the floor half-extent on that axis.
+ {
+  constexpr float kFloorHalfX=8.f,kFloorHalfZ=10.78f;
+  for(const auto& def:kAreas) {
+   const AreaId neighbours[4]={def.west,def.east,def.south,def.north};
+   for(const auto neighbour:neighbours) {
+    if(neighbour==AreaId::Count) continue;
+    const auto off=areaNeighborOffset(def.id,neighbour);
+    const float overlapX=2.f*kFloorHalfX-std::abs(off.first);
+    const float overlapZ=2.f*kFloorHalfZ-std::abs(off.second);
+    require(!(overlapX>0.f && overlapZ>0.f),"neighbour floor rects never overlap with positive area");
+    if(neighbour==def.west || neighbour==def.east) require(std::abs(off.first)==2.f*kFloorHalfX && off.second==0.f,"east/west offset is exactly twice the floor half-extent");
+    if(neighbour==def.south || neighbour==def.north) require(std::abs(off.second)==2.f*kFloorHalfZ && off.first==0.f,"south/north offset is exactly twice the floor half-extent");
+   }
+  }
+ }
  DistrictWorld w; w.enter(kAll);
  // In the Market, both neighbours load; two hops away stays unloaded.
  require(loadedIn(w,AreaId::Market)==3,"the current area keeps three loaded chunks");
@@ -70,15 +91,16 @@ int main() {
  require(allUnloaded(w,AreaId::KelleySquare) && allUnloaded(w,AreaId::WorcesterCommon) && allUnloaded(w,AreaId::NorwichStreet) && allUnloaded(w,AreaId::SouthbridgeStreet) && allUnloaded(w,AreaId::QuinsigamondLake) && allUnloaded(w,AreaId::TechnocopiaLobby) && allUnloaded(w,AreaId::TechnocopiaResearch),"areas two hops away and the interiors stay unloaded from the Market");
  // The nearest chunk of a neighbour earns Mid when it beats the current
  // area's Low chunk: the party at the east gate (6,0) sees Canal chunk 4
- // at Mid, while Portland's nearest chunks only tie the Low chunk and
- // stay Low. The current area still holds exactly one High and one Mid.
+ // at Mid, while Portland's nearest chunks sit farther than the Low
+ // chunk and stay Low. The current area still holds exactly one High
+ // and one Mid.
  {
   for(auto& p:w.walkers) p={6.f,0.f}; w.refresh(kAll);
   int high=0,mid=0; for(int id=0;id<4;id++) { high+=w.lod[static_cast<std::size_t>(id)]==WorldLod::High; mid+=w.lod[static_cast<std::size_t>(id)]==WorldLod::Mid; }
   require(high==1 && mid==1,"one High and one Mid in the current area at the east gate");
   require(w.lod[4]==WorldLod::Mid,"the Canal chunk nearest the east gate earns Mid");
   require(w.lod[6]==WorldLod::Low,"only the nearest chunk of a neighbour earns Mid");
-  require(w.lod[17]==WorldLod::Low && w.lod[19]==WorldLod::Low,"the Portland chunks nearest the party only tie the Low chunk, so they stay Low");
+  require(w.lod[17]==WorldLod::Low && w.lod[19]==WorldLod::Low,"the Portland chunks nearest the party sit farther than the Low chunk, so they stay Low");
  }
  // Leaving an area does not immediately unload it: walk east to the Canal
  // and the Market stays loaded behind the party, while Portland Street,
@@ -126,5 +148,5 @@ int main() {
   require(loadedIn(t,AreaId::TechnocopiaResearch)==3,"the research floor keeps three loaded chunks");
   require(allUnloaded(t,AreaId::TechnocopiaLobby),"the elevator unloads the lobby behind the party");
  }
- std::cout<<"seamless loading checks="<<checks<<" PASS; detail slots=2, neighbour pitch 8x6, interiors unloaded\n";
+ std::cout<<"seamless loading checks="<<checks<<" PASS; detail slots=2, neighbour pitch 16x21.56, interiors unloaded\n";
 }

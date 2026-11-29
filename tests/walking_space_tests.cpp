@@ -69,13 +69,14 @@ int main() {
    if(def.west!=AreaId::Count) require(near(def.westGateX,-6.5f),"a west gate sits at x -6.5");
    if(def.east!=AreaId::Count) require(near(def.eastGateX,6.5f),"an east gate sits at x 6.5");
   }
-  // Neighbour offsets: east/west 8, south/north 21.56.
+  // Neighbour offsets: east/west 16, south/north 21.56 (twice the
+  // district floor half-extents 8, 10.78, so floors tile edge-to-edge).
   const auto southOff=areaNeighborOffset(AreaId::PortlandStreet,AreaId::SouthbridgeStreet);
   require(near(southOff.first,0.f) && near(southOff.second,21.56f),"a south neighbour sits 21.56 away in z");
   const auto northOff=areaNeighborOffset(AreaId::SouthbridgeStreet,AreaId::PortlandStreet);
   require(near(northOff.first,0.f) && near(northOff.second,-21.56f),"a north neighbour sits 21.56 away in z");
   const auto eastOff=areaNeighborOffset(AreaId::Market,AreaId::Canal);
-  require(near(eastOff.first,8.f) && near(eastOff.second,0.f),"an east neighbour sits 8 away in x");
+  require(near(eastOff.first,16.f) && near(eastOff.second,0.f),"an east neighbour sits 16 away in x");
  }
  // --- Neighbour facades stay outside the walk rect ---
  {

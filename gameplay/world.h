@@ -62,8 +62,8 @@ inline constexpr std::array<AreaDefinition,10> kAreas{{
 }};
 // World-space offset of a directly adjacent area relative to its neighbour:
 // areas tile edge-to-edge, because the district floor drawDistrict lays
-// down is 8 wide (x) by 21.56 deep (z) in half-extents (8, 10.78). A
-// west/east neighbour's centre is 8 away in x, a south/north
+// down is 16 wide (x) by 21.56 deep (z), in half-extents (8, 10.78). A
+// west/east neighbour's centre is 16 away in x, a south/north
 // neighbour's centre 21.56 away in z, so the two floors meet at a
 // shared seam with no void between them. The z pitch is 2F+1.0 (F=10.28
 // the facade offset): the two facing facade rows stand 1.0 apart
@@ -75,8 +75,8 @@ inline constexpr std::array<AreaDefinition,10> kAreas{{
 // neighbours are ever placed, so that fallback is never drawn.
 inline std::pair<float,float> areaNeighborOffset(AreaId from,AreaId to) {
  const auto& def=kAreas[static_cast<std::size_t>(from)];
- if(to==def.west) return {-8.f,0.f};
- if(to==def.east) return {8.f,0.f};
+ if(to==def.west) return {-16.f,0.f};
+ if(to==def.east) return {16.f,0.f};
  if(to==def.south) return {0.f,21.56f};
  if(to==def.north) return {0.f,-21.56f};
  return {0.f,0.f};
