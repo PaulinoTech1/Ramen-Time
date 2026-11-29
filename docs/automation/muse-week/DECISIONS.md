@@ -2400,3 +2400,60 @@ glass until that retest lands.
 Landing commit: 29237a182461e8b7c4a3145c162d7975aad35a3d (main, parent
 4aef3ba39db6c7ca104f754a3991fe6998271f62, 3 paths). This entry lands as the
 DECISIONS follow-up commit.
+
+---
+
+## 2026-11-28 Miss Ramen D-pad and walker separation
+
+Base 620586794030a4559afbc60f6812ae201961577b (landed on
+aa8eb9d4eff4f79a43a1224bc5c43a22b54b536d after the walking-seam landing, per
+Boss's sequential order CuePlayer, seam, Miss). The 0.1.53 device session
+found the Miss Ramen order cursor dead on the D-pad (stick worked) and
+walkers stacking on one spot. Boss approved the batch on 2026-11-28.
+
+D-pad root cause: Session::choiceModalActive() did not include
+missInterior.ordering, so the D-pad hat never folded into menu navigation
+while ordering, and digital DPAD keys did not accept the choice-modal
+state either.
+
+- gameplay/session.h: choiceModalActive() now includes missInterior.ordering.
+- GameActivity.java: digital DPAD up/down accept choiceModalCached, the
+  same cached predicate the hat path uses.
+- gameplay/walker_separation.h (new): deterministic soft push-apart for
+  overlapping walkers, target separation 0.36, max 0.02 per tick,
+  mover-only displacement (idle players are never pushed), inactive in
+  fights and menus by construction.
+- gameplay/world.h: separation wired after movement in DistrictWorld::step,
+  skipped on travel ticks, re-clamped to the walk bounds and the Market
+  counter front, the same limits movement applies.
+- Tests: miss_ramen_interior, world, canal_retreat, scooter,
+  street_connectivity, and seamless_loading pins updated for separated
+  bodies (the seamless gate helper now uses travel's own gate-trigger rule
+  instead of the exact gate centre). Suite count stays 296.
+
+Checksum: walker separation changes 4-player traversal trajectories in the
+host bench, moving HOST_BENCH_CHECKSUM 1361 to 1727. The bench was not
+adjusted to hide the move. Boss approved the re-baseline on 2026-11-29
+14:21 EST, scoped to this batch only, to the exact bench value on the
+re-based tree (1727, verified at gate time). Uplift trees keep checksum
+1361 until they re-base onto this head.
+
+Gates on the exact re-based tree: VM 296/296, checksum 1727; PS5Killer MSVC
+296/296, checksum 1727, exit 0; Java PASS; NDK PASS (native ARM64 syntax
+check exit 0, probe rejected); work-PC Gradle BUILD SUCCESSFUL; coherence
+PASS (ordering state keeps its one home and joins the existing
+choice-modal predicate; separation is a pure function of walkers, presence,
+and movers; no save, snapshot, or JNI surface changed).
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139;
+checksum 1727 (re-baselined by Boss's approval above, this batch only);
+version defaults unchanged at 20/0.1.20. No keystore created, no waiver, no
+charges, no installs by Muse.
+
+Device evidence owed after Boss-hand install: Miss Ramen order cursor moves
+on the D-pad, and walker separation feel at target 0.36 with mover-only
+push. No fix is claimed on glass until that device run lands.
+
+Landing commit: dcbc97384fbd5b88cd86fc9764ce6e99e6ed18ce (main, parent
+aa8eb9d4eff4f79a43a1224bc5c43a22b54b536d, 10 paths). This entry lands as the
+DECISIONS follow-up commit.
