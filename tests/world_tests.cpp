@@ -52,7 +52,7 @@ void walkToGate(ramen::DistrictWorld& w,unsigned player=0,int side=1) {
   const auto& def=ramen::kAreas[static_cast<std::size_t>(w.area)];
   const float gx=side<0?def.westGateX:def.eastGateX;
   const auto& p=w.walkers[player]; const float dx=gx-p.x;
-  if(std::abs(dx)<.01f && std::abs(p.z)<.01f) return; // at the gate: a guard blocks travel, or the cooldown is still running
+  if(w.gateSide(player)==side && w.gateCooldown==0) return; // in the gate trigger zone (travel's own rule): separated bodies cannot share the exact gate centre, and the zone is what Confirm-to-cross reads; a guard or cooldown may still block the crossing itself
   auto in=idle();
   // The player tether (gameplay/tether.h) blocks a lone player from
   // crossing while the group is far behind, so the whole present party
@@ -103,6 +103,7 @@ int main() {
  // landmark-list names, now absent from the guide like the rest.)
  DistrictWorld w; require(validWorld(w) && !w.exploring && w.area==AreaId::Market,"old-save world defaults Market");
  w.enter(15); cache(w); require(!w.travel(0,15),"no remote teleport without walking to gate");
+ w.walkers[3]={1.8f,5.f}; // clear slot 2's lane: this pin measures pure walk speed, and walker separation legitimately nudges a walker who reaches a teammate (pinned separately below)
  const float x=w.walkers[2].x; auto in=idle(); in[2].x=1; for(int t=0;t<60;t++) w.step(in,15);
  require(std::abs(w.walkers[2].x-x-2.4f)<.001f && w.walkers[0].x== -1.8f,"per-slot 2.4 units/sec walking only");
  const auto before=w.walkers[1]; in=idle(); in[1].x=1; in[1].z=1; for(int t=0;t<60;t++) w.step(in,15);
@@ -905,6 +906,67 @@ int main() {
   crossedW.step(blockedPress,15);
   require(!crossedW.crossedGate,"a cooldown-blocked gate sets no crossing");
   require(crossedW.retreatToMarket(15) && crossedW.area==ramen::AreaId::Market && !crossedW.crossedGate,"the safe return is not a gate crossing");
+ }
+ {
+  // Walker separation (Boss-approved 2026-11-28): a moving walker
+  // who reaches a stacked teammate is nudged apart; idle bodies
+  // are obstacles and never displaced (the tether's idle rule);
+  // separated walkers, absent slots, and non-exploring steps are
+  // untouched. The push is a pure function of walkers + presence
+  // + movers, so identical setups give bit-identical results.
+  auto sepDist=[](const DistrictWorld& w,unsigned a,unsigned b) { const float dx=w.walkers[b].x-w.walkers[a].x,dz=w.walkers[b].z-w.walkers[a].z; return std::sqrt(dx*dx+dz*dz); };
+  // One mover walks east out of an exact stack: the mover
+  // separates, the idle teammate never moves.
+  DistrictWorld sepW; sepW.enter(3); // two present players
+  sepW.walkers[0]={0.f,0.f}; sepW.walkers[1]={0.f,0.f}; // exact stack
+  auto east=idle(); east[0].x=1;
+  sepW.step(east,3);
+  require(sepDist(sepW,0,1)>0.04f,"separation: a mover leaves a stack faster than walking alone (walk step plus bounded push)");
+  require(sepW.walkers[0].x<=0.04f+kWalkerSeparationMaxStep+1e-6f,"separation: one tick moves a walker at most the walk step plus the bounded push");
+  require(sepW.walkers[1].x==0.f && sepW.walkers[1].z==0.f,"separation: the idle teammate is never displaced");
+  for(int t=0;t<60;t++) sepW.step(east,3);
+  require(sepDist(sepW,0,1)>=kWalkerSeparationDistance-0.02f,"separation: the mover ends clear of the stack");
+  require(sepW.walkers[1].x==0.f && sepW.walkers[1].z==0.f,"separation: the idle teammate still has not moved");
+  require(validWorld(sepW),"separation: pushed walkers stay in bounds");
+  // Determinism: the same stack stepped the same way lands bit-identical.
+  DistrictWorld sepW2; sepW2.enter(3);
+  sepW2.walkers[0]={0.f,0.f}; sepW2.walkers[1]={0.f,0.f};
+  for(int t=0;t<61;t++) sepW2.step(east,3);
+  require(sepW2.walkers[0].x==sepW.walkers[0].x && sepW2.walkers[0].z==sepW.walkers[0].z && sepW2.walkers[1].x==sepW.walkers[1].x && sepW2.walkers[1].z==sepW.walkers[1].z,"separation: identical inputs give bit-identical positions");
+  // Both movers stacked and walking together separate from each other.
+  DistrictWorld pairW; pairW.enter(3);
+  pairW.walkers[0]={0.f,0.f}; pairW.walkers[1]={0.f,0.f};
+  auto bothEast=idle(); bothEast[0].x=1; bothEast[1].x=1;
+  for(int t=0;t<60;t++) pairW.step(bothEast,3);
+  require(sepDist(pairW,0,1)>=kWalkerSeparationDistance-0.02f,"separation: two movers walking together end separated");
+  // Idle stack: nobody moves, so nobody is displaced.
+  DistrictWorld idleStackW; idleStackW.enter(3);
+  idleStackW.walkers[0]={0.f,0.f}; idleStackW.walkers[1]={0.f,0.f};
+  for(int t=0;t<60;t++) idleStackW.step(idle(),3);
+  require(idleStackW.walkers[0].x==0.f && idleStackW.walkers[1].x==0.f,"separation: an idle stack is left alone until someone moves");
+  // Already separated: no movement at all.
+  DistrictWorld farW; farW.enter(3);
+  farW.walkers[0]={-2.f,0.f}; farW.walkers[1]={2.f,0.f};
+  farW.step(east,3);
+  require(std::abs(farW.walkers[0].x-(-2.f+0.04f))<1e-6f && farW.walkers[1].x==2.f,"separation: separated walkers get no push");
+  // Absent slots neither push nor are pushed: one present player
+  // on an absent player's spot walks the plain walk step.
+  DistrictWorld soloW; soloW.enter(1);
+  soloW.walkers[0]={0.f,0.f}; soloW.walkers[1]={0.f,0.f};
+  soloW.step(east,1);
+  require(std::abs(soloW.walkers[0].x-0.04f)<1e-6f && soloW.walkers[0].z==0.f,"separation: an absent slot does not push the present player");
+  // Three-way moving stack spreads every pair.
+  DistrictWorld trioW; trioW.enter(7);
+  trioW.walkers[0]={1.f,1.f}; trioW.walkers[1]={1.f,1.f}; trioW.walkers[2]={1.f,1.f};
+  auto trioEast=idle(); trioEast[0].x=1; trioEast[1].x=1; trioEast[2].x=1;
+  for(int t=0;t<120;t++) trioW.step(trioEast,7);
+  require(sepDist(trioW,0,1)>0.2f && sepDist(trioW,0,2)>0.2f && sepDist(trioW,1,2)>0.2f,"separation: a three-way moving stack spreads every pair");
+  // Not exploring: step() returns early, no separation (menus and
+  // the counter never reach the push; fights step the Arena).
+  DistrictWorld idleW; idleW.enter(3); idleW.exploring=false;
+  idleW.walkers[0]={0.f,0.f}; idleW.walkers[1]={0.f,0.f};
+  idleW.step(east,3);
+  require(idleW.walkers[0].x==0.f && idleW.walkers[1].x==0.f,"separation: a non-exploring step never separates");
  }
  std::cout<<"world checks="<<checks<<" PASS; areas=10, detail slots=2, high props=8, mid props=2; no hardware/FPS measurement\n";
 }

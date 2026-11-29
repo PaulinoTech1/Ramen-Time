@@ -120,6 +120,14 @@ int main() {
   // Leave via the cursor: nav to Leave (cursor 6) and confirm.
   for(int n=0;n<3;n++) { in[0].z=1; ordM.stepOrder(in,1,meal); in[0].z=0; ordM.stepOrder(in,1,meal); }
   require(ordM.orderCursor==6,"three more nav presses reach Leave");
+  // Hat-up value (z=-1, what Java's MenuControls.vertical emits for
+  // D-pad up) steps back and wraps: cursor 6 -> 5 -> ... -> 0 -> 6.
+  in[0].z=-1; ordM.stepOrder(in,1,meal); in[0].z=0; ordM.stepOrder(in,1,meal);
+  require(ordM.orderCursor==5,"a hat-up press steps the cursor back");
+  for(int n=0;n<5;n++) { in[0].z=-1; ordM.stepOrder(in,1,meal); in[0].z=0; ordM.stepOrder(in,1,meal); }
+  require(ordM.orderCursor==0,"five more hat-up presses reach the first action");
+  in[0].z=-1; ordM.stepOrder(in,1,meal); in[0].z=0; ordM.stepOrder(in,1,meal);
+  require(ordM.orderCursor==6,"hat-up wraps from the first action to Leave");
   in[0].fire=true; ordM.stepOrder(in,1,meal); in[0].fire=false; ordM.stepOrder(in,1,meal);
   require(!ordM.ordering,"confirming Leave closes the menu");
   require(ordM.orderText(meal,1).empty(),"the menu text clears when the menu closes");

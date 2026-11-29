@@ -270,6 +270,32 @@ int main() {
   require(held==1500,"counter: branch never defers under 1500 idle ticks");
   require(log.choices[6]==0 && log.stages[6]==2,"counter: the quest stays pending");
  }
+ // --- 11. Miss Ramen ordering is a choice modal (0.1.53 hardware finding). ---
+ // The order menu reads nav from Input::z like the story choices, but
+ // choiceModalActive() did not include missInterior.ordering, so Java
+ // never folded the D-pad hat into z while ordering: the stick moved
+ // the cursor, the D-pad did not. Pin the gate and the folded-hat
+ // values (MenuControls.vertical maps hat to exactly +-1, pinned in
+ // MenuControlsChecks) driving the cursor through Session::step.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet,1);
+  require(!s.choiceModalActive(),"miss: no choice modal before ordering");
+  require(s.missInterior.beginOrder(0),"miss: ordering opens");
+  require(s.choiceModalActive(),"miss: the open order menu is a choice modal: Java routes the D-pad hat to its cursor (0.1.53 finding)");
+  s.step(idle(),1); // clear the require-release nav hold
+  auto hatDown=idle(); hatDown[0].z=1.0f; // folded D-pad down
+  s.step(hatDown,1);
+  require(s.missInterior.orderCursor==1,"miss: D-pad down moves the order cursor");
+  s.step(idle(),1);
+  auto hatUp=idle(); hatUp[0].z=-1.0f; // folded D-pad up
+  s.step(hatUp,1);
+  require(s.missInterior.orderCursor==0,"miss: D-pad up moves the order cursor back");
+  s.step(idle(),1);
+  s.step(hatUp,1);
+  require(s.missInterior.orderCursor==MissRamenInterior::missLeaveAction(),"miss: D-pad up wraps to Leave");
+  s.missInterior.closeOrder();
+  require(!s.choiceModalActive(),"miss: closing the menu hands the vertical axis back to walking");
+ }
  std::cout<<"canal_retreat checks="<<checks<<" OK\n";
  return 0;
 }

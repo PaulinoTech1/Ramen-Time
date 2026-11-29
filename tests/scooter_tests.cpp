@@ -49,6 +49,7 @@ int main() {
  // --- DistrictWorld: mount/dismount on dodge, 2x travel, auto-dismount ---
  {
   DistrictWorld w; w.enter(15);
+  for(int i=1;i<4;i++) w.walkers[static_cast<std::size_t>(i)].z=5.f; // clear slot 0's lane: these pins measure pure walk/ride speed, and walker separation legitimately nudges a walker who reaches a teammate
   auto in=idle();
   // Walk east for 60 ticks: 2.4 units.
   in[0].x=1;

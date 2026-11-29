@@ -1331,7 +1331,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   if(p>=0) {
    boolean down=e.getAction()==KeyEvent.ACTION_DOWN;
-   if((menuActive() || (bossSuite && !fightActiveCached) || !down) && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN)) {
+   if((menuActive() || choiceModalCached || (bossSuite && !fightActiveCached) || !down) && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN)) { // choiceModalCached: digital D-pad keys set the same menu held flags the hat folds into, so choice modals (incl. Miss Ramen ordering) accept them too
     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP) menuUpHeld[p]=down; else menuDownHeld[p]=down;
     publish(); return true;
    }

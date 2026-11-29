@@ -48,7 +48,7 @@ void walkToGate(ramen::DistrictWorld& w,unsigned player=0,int side=1) {
   const auto& def=ramen::kAreas[static_cast<std::size_t>(w.area)];
   const float gx=side<0?def.westGateX:def.eastGateX;
   const auto& p=w.walkers[player]; const float dx=gx-p.x;
-  if(std::abs(dx)<.01f && std::abs(p.z)<.01f) return;
+  if(w.gateSide(player)==side && w.gateCooldown==0) return; // in the gate trigger zone (travel's own rule): separated bodies cannot share the exact gate centre
   auto in=idle();
   for(unsigned i=0;i<12;i++) if((kAll&(1u<<i))!=0) { const auto& q=w.walkers[i]; in[i].x=std::clamp((gx-q.x)/.04f,-1.f,1.f); in[i].z=std::clamp(-q.z/.04f,-1.f,1.f); }
   w.step(in,kAll);

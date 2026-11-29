@@ -27,7 +27,7 @@ void walkToCrossGate(ramen::DistrictWorld& w,unsigned player=0,int side=2) {
   const auto& p=w.walkers[player];
   const float tz=side>0?-9.28f:9.28f;
   const float dx=0.f-p.x,dz=tz-p.z;
-  if(std::abs(dx)<.01f && std::abs(dz)<.01f) return;
+  if(w.gateSide(player)==side && w.gateCooldown==0) return; // in the cross-gate trigger zone (travel's own rule): separated bodies cannot share the exact gate centre
   auto in=idle();
   // The player tether (gameplay/tether.h) blocks a lone player from
   // crossing while the group is far behind, so the whole present party
@@ -74,7 +74,7 @@ int main() {
   // Chain east to Southbridge Street first (the M2 route).
   auto walkEast=[&](int side=1) {
    const auto start=w.area;
-   for(int t=0;t<500;t++) { if(w.area!=start) return; const auto& def=kAreas[static_cast<std::size_t>(w.area)]; const float gx=side<0?def.westGateX:def.eastGateX; const auto& p=w.walkers[0]; const float dx=gx-p.x; if(std::abs(dx)<.01f && std::abs(p.z)<.01f) return; auto in=idle(); for(unsigned i=0;i<12;i++) if((15u&(1u<<i))!=0) { const auto& q=w.walkers[i]; in[i].x=std::clamp((gx-q.x)/.04f,-1.f,1.f); in[i].z=std::clamp(-q.z/.04f,-1.f,1.f); } w.step(in,15); }
+   for(int t=0;t<500;t++) { if(w.area!=start) return; const auto& def=kAreas[static_cast<std::size_t>(w.area)]; const float gx=side<0?def.westGateX:def.eastGateX; const auto& p=w.walkers[0]; const float dx=gx-p.x; if(w.gateSide(0)==side && w.gateCooldown==0) return; auto in=idle(); /* gate trigger zone arrival, as in walkToCrossGate */ for(unsigned i=0;i<12;i++) if((15u&(1u<<i))!=0) { const auto& q=w.walkers[i]; in[i].x=std::clamp((gx-q.x)/.04f,-1.f,1.f); in[i].z=std::clamp(-q.z/.04f,-1.f,1.f); } w.step(in,15); }
    require(false,"east/west gate reachable");
   };
   walkEast(); cross(w); require(w.area==AreaId::Canal,"Market to Canal");

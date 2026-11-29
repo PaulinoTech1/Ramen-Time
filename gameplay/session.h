@@ -3496,7 +3496,7 @@ struct Session {
  // and only the stick moved a story choice. The Market story branch (the
  // 2:13 AM shop, the device case) never sets story.active; it is the
  // inline modal marketStoryModalOpen() reports.
- bool choiceModalActive() const { return story.active || marketStoryModalOpen() || chats.active() || customer.open || cat.menuOpen || winter.modalActive() || festival.open(); }
+ bool choiceModalActive() const { return story.active || marketStoryModalOpen() || chats.active() || customer.open || cat.menuOpen || winter.modalActive() || festival.open() || missInterior.ordering; } // Miss Ramen ordering (0.1.53 hardware finding): the order menu reads nav from the same vertical axis, so it is a choice modal for hat routing; without this term the D-pad hat never folded while ordering and only the stick moved the cursor
  bool bossFightActive() const {
   if(suite.active) return suiteFightLive(); // S1/S2: priming makes the opening predicate below true on the select/results screens, and exploring stays false in the suite session, so the suite answers from the live fight alone: an encounter, or the Opening kind on the fight screen. Select and results read false.
   if(world.exploring) return false;

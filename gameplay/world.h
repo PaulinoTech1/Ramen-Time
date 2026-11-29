@@ -5,6 +5,7 @@
 #include "scooter.h"
 #include <algorithm>
 #include "tether.h"
+#include "walker_separation.h"
 #include "boss_registry.h"
 #include <iomanip>
 #include <cstring>
@@ -932,6 +933,7 @@ struct DistrictWorld {
   gateCooldown=std::max(0,gateCooldown-1);
   if(tetherClampTicks>0) --tetherClampTicks;
   bool travelled=false;
+  const auto preMoveWalkers=walkers; // separation mover mask: whose position movement changed this tick
   for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
    const bool down=active && (in[i].interact || in[i].fire);
@@ -967,6 +969,27 @@ struct DistrictWorld {
    // frame when a landmark/NPC fires, and its nearGate guards keep a
    // gate-zone press from firing an interaction instead of traveling.
    if(allowStreetTravel && confirmEdge && travel(i,presence,profiler)) { travelled=true; crossedGate=true; break; } // party travels together, at most once/tick
+  }
+  // Walker separation (gameplay/walker_separation.h): after every
+  // present player has moved, nudge overlapping bodies apart so
+  // walkers do not stack on one spot. Skipped on a travel tick:
+  // travel just placed the party on its authored spawn grid.
+  // step() already returned early while !exploring, and Session
+  // routes menu/modal frames away from here, so fights and menus
+  // never separate. The push re-clamps to the walk bounds and the
+  // Market counter front, the same limits movement applies.
+  unsigned movers=0;
+  for(unsigned i=0;i<12;i++) if(walkers[i].x!=preMoveWalkers[i].x || walkers[i].z!=preMoveWalkers[i].z) movers|=1u<<i;
+  const auto prePushWalkers=walkers;
+  if(!travelled && separateWalkers(walkers,presence,movers)) {
+   for(unsigned i=0;i<12;i++) {
+    if((presence&(1u<<i))==0) continue;
+    walkers[i].x=std::clamp(walkers[i].x,-7.f,7.f); walkers[i].z=std::clamp(walkers[i].z,-9.28f,9.28f);
+    if(area==AreaId::Market && std::abs(walkers[i].x)<2.95f && walkers[i].z< -8.38f) {
+     if(std::abs(prePushWalkers[i].x)<2.95f && prePushWalkers[i].z< -8.38f) walkers[i].x=prePushWalkers[i].x; // already inside the counter zone before the push: mirror movement, which freezes x there and lets z run to the bound
+     else { const float penZ=-8.38f-walkers[i].z,penX=2.95f-std::abs(walkers[i].x); if(penZ<=penX) walkers[i].z=-8.38f; else walkers[i].x=walkers[i].x<0?-2.95f:2.95f; } // pushed in from outside: exit by the nearer edge, so the clamp never moves a walker farther than the push did
+    }
+   }
   }
   if(!travelled) refresh(presence,profiler);
  }
