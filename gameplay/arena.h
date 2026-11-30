@@ -47,6 +47,20 @@ inline constexpr float kChargeStackTouchDistance=1.0f; // world units, center-to
 inline constexpr int kChargeStackStartWindowTicks=30; // 0.5 s at 60 Hz, measured from the seed (first) start tick
 inline constexpr int kChargeStackMaxSize=3; // per stack, not per fight; a 4th charger charges solo
 inline constexpr float kChargeStackStillAxis=0.1f; // per-axis stick magnitude below this = still (revive precedent, arena.h revive block)
+// Charge-stack cue geometry (presentation only; drawChargeStacks in
+// native.cpp). Device finding 2026-11-28: at radii 0.55/0.35 the rings
+// and connectors hid under the grouped bodies and spawn-pad crates, so
+// only a floor arc read on glass. The outer ring now clears the body
+// footprint (members stand within kChargeStackTouchDistance of each
+// other), segments are thicker, four short tick posts lift the cue
+// above floor clutter, and connectors carry at least two dots at the
+// maximum member distance. Shape/count/position only, never hue.
+inline constexpr float kChargeStackCueOuterRadius=0.85f;
+inline constexpr float kChargeStackCueInnerRadius=0.55f;
+inline constexpr float kChargeStackCueSegment=0.07f; // ring segment box half-extent
+inline constexpr float kChargeStackCueTickHeight=0.18f; // tick post height above the floor ring
+inline constexpr float kChargeStackCueDotSpacing=0.25f; // connector dot spacing along the member axis
+inline constexpr float kChargeStackCueDot=0.05f; // connector dot box half-extent
 struct Player {
  float x{},z{3.5f},facingX{},facingZ{-1},vx{},vz{};
  int health{100},stunTicks{},poisonDoses{},poisonTicks{},inventory{},chargeTicks{},refillTicks{},reviveTicks{},reviveTarget{-1},reviveProtectionTicks{},stunImmuneTicks{},poisonImmuneTicks{};

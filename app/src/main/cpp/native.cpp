@@ -362,8 +362,8 @@ void drawLockAndAim(const ramen::Arena& a,float bossX,float bossZ) {
  }
 }
 // Charge-stack cue (Batch G): grouped chargers get two flat rings under
-// each member (outer 0.55 + inner 0.35, the stateRings executing shape)
-// plus dotted connectors between members (the aim-line dot language).
+// each member (outer + inner, the stateRings executing shape) plus
+// dotted connectors between members (the aim-line dot language).
 // Group size is encoded by COUNT: 2 members = 1 connector, 3 = 3.
 // Shape/count only, never hue alone: white, matching the charge box.
 // Reads the same chargeStackGroups derivation as the bonus, so the cue
@@ -372,19 +372,24 @@ void drawLockAndAim(const ramen::Arena& a,float bossX,float bossZ) {
 // the tick the group qualifies and disappears the tick it dissolves.
 // Static geometry only: identical under reduced motion. No-op when the
 // flag is false (the derivation returns empty groups).
+// Geometry lives in arena.h (kChargeStackCue*): the 2026-11-28 device
+// session found the original 0.55/0.35 rings occluded by the grouped
+// bodies and spawn-pad crates, so the outer ring clears the body
+// footprint and four tick posts lift the cue above floor clutter.
 void drawChargeStacks(const ramen::Arena& a) {
  const auto groups=ramen::chargeStackGroups(a);
  for(int i=0;i<12;++i) {
   if(groups.groupSize[static_cast<std::size_t>(i)]<2) continue;
   const auto& p=a.players[static_cast<std::size_t>(i)];
-  for(float radius : {0.55f,0.35f}) for(int k=0;k<24;k++) { const float angle=float(k)*6.2831853f/24; box(p.x+std::cos(angle)*radius,.03f,p.z+std::sin(angle)*radius,.05f,.01f,.05f,1.f,1.f,1.f); }
+  for(float radius : {ramen::kChargeStackCueOuterRadius,ramen::kChargeStackCueInnerRadius}) for(int k=0;k<24;k++) { const float angle=float(k)*6.2831853f/24; box(p.x+std::cos(angle)*radius,.03f,p.z+std::sin(angle)*radius,ramen::kChargeStackCueSegment,.01f,ramen::kChargeStackCueSegment,1.f,1.f,1.f); }
+  for(int k=0;k<4;k++) { const float angle=float(k)*1.5707963f; box(p.x+std::cos(angle)*ramen::kChargeStackCueOuterRadius,.03f+ramen::kChargeStackCueTickHeight/2,p.z+std::sin(angle)*ramen::kChargeStackCueOuterRadius,ramen::kChargeStackCueSegment,ramen::kChargeStackCueTickHeight/2,ramen::kChargeStackCueSegment,1.f,1.f,1.f); }
  }
  for(int i=0;i<12;++i) for(int j=i+1;j<12;++j) {
   if(groups.group[static_cast<std::size_t>(i)]==0 || groups.group[static_cast<std::size_t>(i)]!=groups.group[static_cast<std::size_t>(j)]) continue;
   const auto& pi=a.players[static_cast<std::size_t>(i)]; const auto& pj=a.players[static_cast<std::size_t>(j)];
   const float dx=pj.x-pi.x,dz=pj.z-pi.z,len=std::sqrt(dx*dx+dz*dz);
   if(len<1e-6f) continue;
-  for(float t=.5f;t<len;t+=.5f) box(pi.x+dx/len*t,.03f,pi.z+dz/len*t,.04f,.01f,.04f,1.f,1.f,1.f);
+  for(float t=ramen::kChargeStackCueDotSpacing;t<len;t+=ramen::kChargeStackCueDotSpacing) box(pi.x+dx/len*t,.03f,pi.z+dz/len*t,ramen::kChargeStackCueDot,.01f,ramen::kChargeStackCueDot,1.f,1.f,1.f);
  }
 }
 // Keys include exactly the inputs used by these visual builders; never save state.

@@ -654,8 +654,20 @@ void replayHash() {
  }
 }
 }
+void cueGeometry() {
+ // Presentation pins (2026-11-28 device finding: rings occluded by
+ // bodies/crates). The outer ring must clear half the touch distance
+ // so it reads past the member bodies, stay inside the touch distance
+ // so neighbouring groups stay distinct, and the connector spacing
+ // must put at least two dots between members at maximum distance.
+ require(kChargeStackCueOuterRadius>kChargeStackTouchDistance/2,"cue outer ring clears the body footprint");
+ require(kChargeStackCueOuterRadius<kChargeStackTouchDistance,"cue outer ring stays inside the touch distance");
+ require(kChargeStackCueInnerRadius<kChargeStackCueOuterRadius,"cue inner ring inside the outer ring");
+ require(kChargeStackCueDotSpacing*3<=kChargeStackTouchDistance,"connector carries at least two dots at max member distance");
+ require(kChargeStackCueTickHeight>0,"cue tick posts rise above the floor ring");
+}
 int main() {
- soloPins(); formation(); standStill(); releaseDamage(); interruption(); lockOn(); gatePins(); cueDerivation(); replayHash();
+ soloPins(); formation(); standStill(); releaseDamage(); interruption(); lockOn(); gatePins(); cueDerivation(); cueGeometry(); replayHash();
  std::cout<<"charge-stack checks="<<checks<<" PASS\n";
  return 0;
 }
