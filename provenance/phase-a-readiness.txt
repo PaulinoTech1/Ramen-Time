@@ -1,0 +1,25 @@
+Ramen Time hwval 97f16fd3 - Phase A readiness (2026-11-30, PS5Killer, user ps5killer\ps5killer)
+
+Source zip      C:\Users\muse-build.PS5KILLER\pc-gate\ramen-time-main-97f16fd3.zip
+Zip SHA-256     NOT VERIFIED - access denied to that profile from ps5killer; expected 472e643580bebce68288c0991146cea64d24eeb1079cca0ade769633512fdf64
+Substitute      Boss said "verify and build it": tree exported from local git commit instead of the zip
+Commit          97f16fd38463376fea661dcf7f8504a972167a39 (= game/main at 10:15 EST), tree bf09a46535ef5d413ee0a86f76ff697b59af503e
+Export          git -c core.autocrlf=false archive --format=tar 97f16fd | tar -x  (raw blob bytes)
+Tree            C:\Users\PS5Killer\rt-trees\hwval-97f16fd3-20261130-1019 (fresh, created 10:19 EST)
+Tree check      1413/1413 files hash to their committed blob (git hash-object --no-filters); 0 mismatches; no extra files
+Added files     local.properties (sdk.dir=C:/Users/PS5Killer/AppData/Local/Android/Sdk) only
+Touch           all files set to PC time 2026-11-30 10:20 EST before build
+
+Build command   .\gradlew.bat :app:assembleDebug --console=plain "-PramenDebugKeystore=%USERPROFILE%\.android\debug.keystore" "-PramenVersionCode=54" "-PramenVersionName=0.1.54"
+Build result    BUILD SUCCESSFUL in 1m 24s, exit 0 (10:20:16-10:21:41 EST); configureCMakeDebug + buildCMakeDebug[arm64-v8a] ran fresh
+
+APK             C:\Users\PS5Killer\rt-trees\hwval-97f16fd3-20261130-1019\app\build\outputs\apk\debug\app-debug.apk (49150150 bytes)
+APK SHA-256     b125fa635c46f33858d5e9f07e885810cd8ac98b2019840881926b6defc0ebec
+Signer SHA-256  6c323ad905305ca6175973e15ca6e235a5ed12b5308db630a3a60645020ac617 (CN=Android Debug; v2 only; same cert as the 0.1.54 install)
+Package         com.ramentime.controllers
+Label           Ramen Time
+versionName     0.1.54
+versionCode     54 (same stamp as the installed 0.1.54 from 122f821)
+Launcher        com.ramentime.game.controllers.ControllerActivity
+ABI             arm64-v8a
+Status          Stopped before install. Phase B not started.
