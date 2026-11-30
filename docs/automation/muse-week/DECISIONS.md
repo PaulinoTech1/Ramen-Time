@@ -2630,3 +2630,47 @@ claimed on glass until that device run lands.
 Landing commit: G1 a1ffeb1da23ef5a64cc1c9240b4d05cfa354cec6 (parent
 97f16fd38463376fea661dcf7f8504a972167a39, 2 paths). This entry lands as the
 DECISIONS follow-up commit.
+
+## 2026-11-30 G1 follow-up: resident bar tags vs the boss branch
+
+Boss directed on 2026-11-30 after the post-G1 0.1.55 build (cb7f26aa):
+"land the shader fix first and rebuild 0.1.55". Cause, found from the
+0.1.54 device frames and the code: the renderer R4 vertex branch for the
+resident Golden Chicken (gfx.h, `#ifdef RESIDENT_BOSS`) claimed every pose
+tag >= 7, but the G2a resident bar fills use tags 17 (health), 18
+(charge) and 19 (revive). bossWanted() is bossResident && residentActors
+&& stream, a global switch that is on by default, so in every scene those
+fills took the boss transform and were drawn inside the boss instead of
+over the player. This is why the health fill never showed at any HP and
+the revive bar was missing on device; a1ffeb1's raised fill cannot show
+while the shader misroutes it. The CPU shader twins (actor_pose_tests,
+anime_breathing_tests) copy only the non-boss branch, so no test saw it.
+
+Fix: the guard is now `tag>=7&&tag<=16`; the bar scaling in the else
+branch is unchanged. a1ffeb1's bar geometry is unchanged.
+
+Tests: new suite player_health_bar (CMake + tests/run-player-health-bar.cmd)
+reads the shipped gfx.h guard, evaluates it for tags 0-19 (boss tags 7-16
+in, player tags 0-6 and bar tags 17-19 out), checks the tag 17-19 bar
+scaling follows it, and checks that no resident player part carries a tag
+in 7-16 (12 slots; healthy, low, charging, reviving, downed; through
+actorTagForPart as the GPU cache packs it). It fails on cb7f26aa's shader
+("the resident bar tags 17-19 ... never take the boss branch") and passes
+with the fix.
+
+Gates on PS5Killer: MSVC CMake ctest 297/297; run-player-health-bar.cmd
+/W4 /WX 2421 checks; NDK direct ARM64 -Werror build exit 0. Not run: VM
+gate, HOST_BENCH checksum, Java, coherence, independent challenger. GLSL
+compiles only on device; if it failed, dropVariants() falls back.
+
+Invariants: no save-format, JNI, snapshot, or input change; no geometry
+change; version defaults unchanged. No keystore read, no installs.
+
+Device evidence owed after Boss-hand install: HP 100/40/6/2 at 1 and 4
+players with the fill visible and scaling with HP, the diamond readable,
+the tick at 35 HP; the charge bar while charging and the revive bar while
+reviving.
+
+Landing commit: 2787d54c36fd5b2fd33e43a2fa58fb7e46d7f764 (parent
+cb7f26aa982e97df38b08944c58563496194107a, 4 paths). This entry lands as the
+DECISIONS follow-up commit.
