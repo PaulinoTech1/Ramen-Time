@@ -160,6 +160,17 @@ final class GameHudView extends LinearLayout {
    styled.setSpan(new StyleSpan(Typeface.BOLD),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new RelativeSizeSpan(1.3f),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
+  // F2 (2026-11-28): inline cursor segments (bare counter, Miss
+  // order, Bowl Builder) get the same selection styling as
+  // leading-marker rows; the marker glyph plus bold and size carry
+  // the cue, never hue alone.
+  int[] recordedSpan=selectionStart>=0?new int[]{selectionStart,selectionEnd}:null;
+  if(HudText.styleSelectionSpan(styled.toString(),recordedSpan)) {
+   styled.setSpan(new android.text.style.BackgroundColorSpan(0xff33485f),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new ForegroundColorSpan(0xff9ef5ce),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new StyleSpan(Typeface.BOLD),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new RelativeSizeSpan(1.3f),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  }
   Matcher prompt=Pattern.compile("(?m)^.*(?:DODGE!|DODGE LEFT!|DODGE RIGHT!|PRESS CONFIRM!|HOLD, THEN RELEASE!|DODGED!|STRUCK!).*$").matcher(styled);
   while(prompt.find()) {
    styled.setSpan(new ForegroundColorSpan(GOLD),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

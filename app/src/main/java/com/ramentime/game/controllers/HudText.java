@@ -58,6 +58,17 @@ final class HudText {
   }
   return selectionSpan(text);
  }
+ // Selection styling eligibility (F2, hardware session 2026-11-28):
+ // sub-panel rows carry a leading marker that GameHudView already
+ // styles as a full row; the bare counter, Miss order, and Bowl
+ // Builder cursors ride inline after a separator and got no styling,
+ // so the selected action read as plain body text. The recorded
+ // cursor span is style-eligible exactly when it is not one of those
+ // leading-marker rows.
+ static boolean styleSelectionSpan(String text,int[] span) {
+  if(text==null || span==null || span.length<2 || span[0]<0 || span[1]<=span[0] || span[1]>text.length()) return false;
+  return text.charAt(span[0])!='›';
+ }
  // Default control labels (the DEFAULT_KEYS bindings): the one-argument
  // readable() renders exactly as before. Callers with live bindings
  // pass an action->label function (GameActivity's buttonLabel over the

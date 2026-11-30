@@ -72,6 +72,13 @@ public final class HudTextChecks {
   String after="BOWL BUILDER\nP1 June  ·  Bowl: > Ceramic\nP2 Theo  ·  Bowl: > Iron";
   int[] changed=HudText.changedSelectionSpan(before,after);
   check(changed!=null && after.substring(changed[0],changed[1]).startsWith("> Iron"),"the reveal targets the cursor segment that changed");
+  // F2 styling eligibility: inline cursor segments style like rows; leading-marker rows are already styled.
+  check(HudText.styleSelectionSpan(counter,counterSpan),"the bare counter cursor segment is style-eligible");
+  check(HudText.styleSelectionSpan(miss,missSpan),"the Miss cursor segment is style-eligible");
+  check(HudText.styleSelectionSpan(builder,builderSpan),"the Bowl Builder cursor segment is style-eligible");
+  check(!HudText.styleSelectionSpan(choice,choiceSpan),"a leading-marker row is already styled as a row");
+  check(!HudText.styleSelectionSpan(counter,null),"no span means no styling");
+  check(!HudText.styleSelectionSpan("plain",new int[]{0,99}),"an out-of-range span means no styling");
   System.out.println("HUD text checks="+checks+" PASS");
  }
 }
