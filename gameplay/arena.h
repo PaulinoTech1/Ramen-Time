@@ -550,6 +550,13 @@ inline std::pair<float,float> aimLineEnd(const Arena& a,int player) {
 }
 // Concentric lock rings under the boss: the n-th locked player (by slot order) gets the n-th ring.
 inline float lockRingRadius(int lockedOrdinal) { return 0.9f+0.12f*static_cast<float>(std::clamp(lockedOrdinal,0,11)); }
+// Aim-line cue geometry (presentation only; drawLockAndAim in
+// native.cpp). Dots every 0.25 units with a raised end tick so the
+// line's far end reads past floor clutter and bodies, matching the
+// charge-stack cue treatment. Shape/position only.
+inline constexpr float kAimLineDotSpacing=0.25f;
+inline constexpr float kAimLineDot=0.05f; // dot box half-extent
+inline constexpr float kAimLineEndTickHeight=0.18f; // end tick post height
 // Charge-stack grouping (Batch G): first-3-to-start, greedy clique,
 // multiple disjoint stacks. Candidates are present, connected, charging,
 // unbroken members of a stack-enabled arena with a recorded start tick.

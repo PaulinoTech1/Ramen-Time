@@ -357,7 +357,10 @@ void drawLockAndAim(const ramen::Arena& a,float bossX,float bossZ) {
   if(p.aiming) {
    const auto end=ramen::aimLineEnd(a,i);
    const float dx=end.first-p.x,dz=end.second-p.z,len=std::sqrt(dx*dx+dz*dz);
-   for(float t=.5f;t<=len;t+=.5f) box(p.x+dx/len*t,.03f,p.z+dz/len*t,.04f,.01f,.04f,r,g,b);
+   if(len>1e-6f) {
+    for(float t=ramen::kAimLineDotSpacing;t<=len;t+=ramen::kAimLineDotSpacing) box(p.x+dx/len*t,.03f,p.z+dz/len*t,ramen::kAimLineDot,.01f,ramen::kAimLineDot,r,g,b);
+    box(end.first,.03f+ramen::kAimLineEndTickHeight/2,end.second,ramen::kAimLineDot,ramen::kAimLineEndTickHeight/2,ramen::kAimLineDot,r,g,b);
+   }
   }
  }
 }

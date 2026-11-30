@@ -88,6 +88,8 @@ int main() {
   a.players[0].facingX=0; a.players[0].facingZ=-1;
   const auto f=aimLineEnd(a,0);
   require(near(f.first,0.f) && near(f.second,-4.5f),"aim line ends at the arena edge (z)");
+  require(kAimLineDotSpacing>0 && kAimLineDotSpacing<=0.25f,"aim line dots are dense enough to read as a line");
+  require(kAimLineEndTickHeight>0,"aim line end tick rises above the floor dots");
  }
  {
   Arena a=fight(4095u); a.boss.x=0; a.boss.z=-3;
