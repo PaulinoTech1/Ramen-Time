@@ -2457,3 +2457,49 @@ push. No fix is claimed on glass until that device run lands.
 Landing commit: dcbc97384fbd5b88cd86fc9764ce6e99e6ed18ce (main, parent
 aa8eb9d4eff4f79a43a1224bc5c43a22b54b536d, 10 paths). This entry lands as the
 DECISIONS follow-up commit.
+
+## 2026-11-29 graphical uplift Train B (B1-B3): cue and gauge legibility
+
+Boss authorized a second graphical uplift sprint on 2026-11-29 with both
+trains running until 2026-11-30 09:00 EST. Train B (presentation) landed
+three small batches on top of the Miss landing, re-based by verified local
+copy onto 6b922974 (Miss and Train B paths disjoint; blob-verified diff of
+exactly the six Train B paths).
+
+B1 (charge-stack cue geometry): the 2026-11-28 device session found the
+charge-stack rings and connectors occluded by grouped bodies and spawn-pad
+crates. Cue geometry now lives in arena.h constants (outer radius 0.85,
+inner 0.55, four tick posts, connector dots every 0.25); drawChargeStacks
+consumes them and charge_stack_tests pins the relations. The cue still
+reads chargeStackGroups, the same derivation as the damage bonus.
+
+B2 (heat gauge order): the cook modal emitted the live heat gauge after
+the instruction prose, below the fold at font scale 1.3 on device. The
+Heat stage now emits the gauge line directly under the stage header;
+cooking_tests pins gauge-before-prose. Text order only.
+
+B3 (aim-line cue): aim dots every 0.25 units (was 0.5) with a raised end
+tick marking the far end by position and height; geometry in arena.h
+constants, lock_aim_tests pins density and tick height. aimLineEnd and
+lock logic unchanged.
+
+Gates on the exact re-based tree: VM 296/296, checksum 1727; PS5Killer
+MSVC 296/296, checksum 1727, exit 0; Java PASS; NDK PASS (native ARM64
+syntax check exit 0, probe rejected); work-PC Gradle BUILD SUCCESSFUL;
+coherence PASS (one home per fact, derivations unchanged, shape and
+position only, no save, snapshot, or JNI surface changed).
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139;
+checksum 1727 (Miss re-baseline, carried forward); actorbatch OFF; version
+defaults unchanged. No keystore created, no waiver, no charges, no
+installs by Muse.
+
+Device evidence owed after Boss-hand install: charge-stack cue
+readability in a live grouped fight, heat gauge on glass at font 1.3, and
+aim-line end tick readability. No fix is claimed on glass until that
+device run lands.
+
+Landing commits: B1 d9deae4faaff3048a3233d0e6f8b879f8f12ef86 (parent
+6b922974, 3 paths), B2 a8d6a234df5e3a5088440e4c723cf7d7aed31e01 (2 paths),
+B3 41022941fe1dd19add7e8f628453e541490f637d (3 paths). This entry lands
+as the DECISIONS follow-up commit.
