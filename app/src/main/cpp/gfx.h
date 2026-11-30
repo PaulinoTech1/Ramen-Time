@@ -183,7 +183,7 @@ void main() {
  float materialShade=shade;
  if(shade<=-1.) { tag=int(-shade-1.)/2+1; materialShade=-shade-float(2*tag-1); }
  #ifdef RESIDENT_BOSS
- if(tag>=7) { // 7 rigid+flash, 8 rigid, 9 wing flap+flash, 10 leg+flash, 11-16 flame 0-5 (boss_resident.h)
+ if(tag>=7&&tag<=16) { // 7 rigid+flash, 8 rigid, 9 wing flap+flash, 10 leg+flash, 11-16 flame 0-5 (boss_resident.h); 17-19 are the player bar fills below
   if(tag>=11) pos+=bossFlame[tag-11];
   if(tag==9) pos.y+=bossB.y;
   float brx=pos.x*bossA.z+pos.z*bossA.w, brz=-pos.x*bossA.w+pos.z*bossA.z;
