@@ -2595,3 +2595,38 @@ check. No visual win is claimed on glass until that device run lands.
 Landing commits: A1R 126d799da16348eded67ea86c888bd1c6c49955a (parent
 a36f78ef, 2 paths), A2 5eb0755439001cdda3566b29be2dbc8074541314 (parent
 126d799d, 4 paths). This entry lands as the DECISIONS follow-up commit.
+
+## 2026-11-30 G1 health-bar readability fix
+
+Boss approved the G1 push and build on 2026-11-30 11:40 EST after the
+0.1.54 device session found the health fill invisible and the low-health
+diamond unreadable. Cause: the fill top was exactly coplanar with the
+backdrop top, and the diamond sat inside the backdrop with only 0.02 above
+its top.
+
+Fix geometry: the fill stands 0.015 above the backdrop top and 0.020 proud
+in front; the 35 HP tick center remains at x 0.133, with its top 0.020
+above the fill top and front 0.010 proud; the diamond is enlarged and moved
+so its top is 0.105 above the backdrop top, its front is 0.050 proud, and
+its width is 0.140. Vertex counts are unchanged, and the resident fill
+still uses poseTag 17.
+
+Gates on the exact tree: VM 296/296, checksum 1727; PS5Killer MSVC
+296/296, checksum 1727, done marker 0; Java PASS; NDK PASS (native ARM64
+syntax exit 0, probe rejected); work-PC Gradle BUILD SUCCESSFUL,
+GRADLE_EXIT=0; coherence PASS; independent challenger PASS on diff path
+set, geometry margins, gate logs, and hard bounds.
+
+Invariants: no save-format change; no JNI, snapshot, or input changes;
+frame packet 156/139; snapshot 139; checksum 1727; actorbatch OFF; version
+defaults unchanged. No keystore created, no waiver, no charges, no installs
+by Muse.
+
+Device evidence owed after Boss-hand install: HP 100/40/6/2 screenshots at
+1-player and 4-player, with the fill visible, the diamond readable by
+shape, and the tick still at the 35 HP position. No readability fix is
+claimed on glass until that device run lands.
+
+Landing commit: G1 a1ffeb1da23ef5a64cc1c9240b4d05cfa354cec6 (parent
+97f16fd38463376fea661dcf7f8504a972167a39, 2 paths). This entry lands as the
+DECISIONS follow-up commit.
