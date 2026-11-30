@@ -588,10 +588,31 @@ int main() {
   require(near(shadowLength(sunN), 1.0f, 0.001f), "shadow: sun direction normalizes to unit length");
   require(kShadowSunDir[0] == 0.35f && kShadowSunDir[1] == 1.0f && kShadowSunDir[2] == 0.65f, "shadow: sun direction matches the shader literal");
   require(near(shadowBias(1.0f), kShadowBiasBase), "shadow: bias at full facing is the base");
-  require(near(shadowBias(0.0f), kShadowBiasBase + kShadowBiasSlope), "shadow: bias at zero facing is base+slope");
+  require(near(shadowBias(0.0f), kShadowBiasBase + kShadowBiasSlope * kShadowBiasTanCap), "shadow: bias at zero facing is base+slope*cap");
   require(shadowBias(0.0f) > shadowBias(0.5f) && shadowBias(0.5f) > shadowBias(1.0f), "shadow: bias decreases as surfaces face the sun");
   require(shadowBias(2.0f) == shadowBias(1.0f) && shadowBias(-1.0f) == shadowBias(0.0f), "shadow: bias clamps its input");
-  require(kShadowBiasBase > 0.0f && kShadowBiasBase + kShadowBiasSlope < 0.01f, "shadow: bias stays in a sane band");
+  require(kShadowBiasBase > 0.0f && kShadowBiasBase + kShadowBiasSlope * kShadowBiasTanCap < 0.01f, "shadow: bias stays in a sane band");
+  // Bias calibration (A2): the depth error a receiver sees across the
+  // PCF footprint grows with tan(angle to sun), not linearly with
+  // (1-ndl). Measured on the gameplay fit: texel ~0.045 world units,
+  // depth range ~42.3, so the 1.5-texel footprint needs ~0.0016*tan
+  // of normalized-depth bias. A linear (1-ndl) term under-covers
+  // below ndl ~0.4, the grazing band where boss flank striping was
+  // seen on device (cause unconfirmed; device screenshots still owed).
+  {
+   const ShadowFit calFit = shadowFit(gameplayCameraFrame(), 2.22f, 6.4f, kShadowMapSize);
+   require(calFit.valid, "shadow: calibration fit is valid");
+   const float calRange = calFit.farPlane - calFit.nearPlane;
+   const float calTexel = std::max(calFit.texelWorldX, calFit.texelWorldY);
+   const float needPerTan = 1.5f * calTexel / calRange;
+   require(kShadowBiasSlope >= needPerTan, "shadow: slope coefficient covers the 1.5-texel footprint per unit tan");
+   for(float ndl : {0.25f, 0.3f, 0.4f, 0.5f, 0.7f}) {
+    const float tanT = std::sqrt(1.0f - ndl * ndl) / ndl;
+    require(shadowBias(ndl) >= needPerTan * tanT, "shadow: bias covers the PCF footprint at grazing angles");
+   }
+   require(shadowBias(0.0f) < 0.01f, "shadow: capped bias stays under the peter-pan bound");
+   require(shadowBias(sunN.y) <= 0.0035f, "shadow: ground contact bias stays small (no detached contact shadows)");
+  }
   require(kShadowFloor > 0.0f && kShadowFloor < 1.0f, "shadow: floor is a partial keep");
   require(kShadowMapSize == 1024 && near(shadowTexelSize(kShadowMapSize), 1.0f / 1024.0f, 0.000001f), "shadow: map size and texel size agree");
   require(kShadowPcfTaps == 4, "shadow: PCF tap count is 4");
@@ -600,6 +621,8 @@ int main() {
   const std::string defines = shadowShaderDefines();
   require(defines.find("SHADOW_SUN_DIR vec3(0.35,1.0,0.65)") != std::string::npos, "shadow: shader defines carry the sun direction");
   require(defines.find("SHADOW_BIAS_BASE 0.0015") != std::string::npos, "shadow: shader defines carry the base bias");
+  require(defines.find("SHADOW_BIAS_SLOPE 0.0019") != std::string::npos, "shadow: shader defines carry the tan slope bias");
+  require(defines.find("SHADOW_BIAS_TAN_CAP 4.2") != std::string::npos, "shadow: shader defines carry the tan cap");
   require(defines.find("SHADOW_FLOOR 0.2") != std::string::npos, "shadow: shader defines carry the shadow floor");
   require(defines.find("SHADOW_PCF_RADIUS 1.0") != std::string::npos, "shadow: shader defines carry the PCF radius");
   // LookAt: orthonormal basis (rows are the axes), target in front,

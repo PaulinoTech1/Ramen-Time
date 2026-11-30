@@ -21,7 +21,8 @@ inline constexpr int kShadowMapSize = 1024; // depth texture edge, texels
 inline constexpr int kShadowPcfTaps = 4;    // 2x2 manual taps in the shader
 inline constexpr float kShadowPcfRadius = 1.0f; // tap offset in texels (was 0.5: same taps, softer edge)
 inline constexpr float kShadowBiasBase = 0.0015f;  // depth units, facing surfaces
-inline constexpr float kShadowBiasSlope = 0.0035f; // added as surfaces turn away
+inline constexpr float kShadowBiasSlope = 0.0019f; // per unit tan(angle to sun); covers the 1.5-texel PCF footprint (A2)
+inline constexpr float kShadowBiasTanCap = 4.2f;   // tan cap: max bias 0.0095, under the peter-pan bound
 inline constexpr float kShadowFloor = 0.2f;        // direct light kept in shadow
 inline constexpr float kShadowFrustumMargin = 2.0f; // world units, off-screen casters
 inline constexpr float kShadowMinHeight = -1.0f;    // below the lowest floor
@@ -45,15 +46,22 @@ inline std::string shadowShaderDefines() {
  d += "#define SHADOW_SUN_DIR vec3(" + num(kShadowSunDir[0]) + "," + num(kShadowSunDir[1]) + "," + num(kShadowSunDir[2]) + ")\n";
  d += "#define SHADOW_BIAS_BASE " + num(kShadowBiasBase) + "\n";
  d += "#define SHADOW_BIAS_SLOPE " + num(kShadowBiasSlope) + "\n";
+ d += "#define SHADOW_BIAS_TAN_CAP " + num(kShadowBiasTanCap) + "\n";
  d += "#define SHADOW_FLOOR " + num(kShadowFloor) + "\n";
  d += "#define SHADOW_TEXEL " + num(shadowTexelSize(kShadowMapSize)) + "\n";
  d += "#define SHADOW_PCF_RADIUS " + num(kShadowPcfRadius) + "\n";
  return d;
 }
-// Cheap slope-scale bias from the existing normal/light dot product:
-// facing surfaces get the base, surfaces turned away get up to base+slope.
+// Slope-scale bias from the existing normal/light dot product. The
+// depth error across the PCF footprint grows with tan(angle to sun),
+// so the slope term is tan-based, not linear in (1-ndl): a linear
+// term under-covers grazing receivers (measured on the gameplay fit,
+// A2). The tan cap bounds the total under 0.01 normalized depth so
+// contact shadows stay attached. Host mirror of the shader formula.
 inline float shadowBias(float ndl) {
- return kShadowBiasBase + kShadowBiasSlope * (1.0f - std::clamp(ndl, 0.0f, 1.0f));
+ const float c = std::clamp(ndl, 0.0f, 1.0f);
+ const float tanT = std::sqrt(std::max(0.0f, 1.0f - c * c)) / std::max(c, 0.001f);
+ return kShadowBiasBase + kShadowBiasSlope * std::min(tanT, kShadowBiasTanCap);
 }
 
 struct ShadowVec3 { float x{}, y{}, z{}; };

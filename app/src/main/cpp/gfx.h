@@ -321,7 +321,7 @@ void main() {
  if(shadowOn>.5) {
   vec3 sc=shadowCoord.xyz/shadowCoord.w*.5+.5;
   if(all(greaterThanEqual(sc,vec3(0.)))&&all(lessThanEqual(sc,vec3(1.)))) {
-   float bias=SHADOW_BIAS_BASE+SHADOW_BIAS_SLOPE*(1.-clamp(shadowNdl,0.,1.));
+   float bc=clamp(shadowNdl,0.,1.); float bias=SHADOW_BIAS_BASE+SHADOW_BIAS_SLOPE*min(sqrt(max(0.,1.-bc*bc))/max(bc,.001),SHADOW_BIAS_TAN_CAP);
    float o=SHADOW_TEXEL*SHADOW_PCF_RADIUS;
    float lit=0.;
    lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(-o,-o)).r);
