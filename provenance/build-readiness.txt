@@ -1,0 +1,30 @@
+Ramen Time 0.1.55 hardware-test build, fe463ceb (2026-11-30, PS5Killer, user ps5killer\ps5killer)
+
+Why this build  Boss: "land the shader fix first and rebuild 0.1.55". Supersedes the cb7f26aa 0.1.55 APK (52dc0ec6...c5fc).
+Source zip      none for fe463ce. The requested cb7f26aa zip (expected 21a48d28...0fb0) was unreadable from ps5killer
+                (access denied); built from the local git commit instead, as Boss accepted for 97f16fd3.
+Commit          fe463cebcfe43f5b8c21c7b30b9f1fe0e0bd912a (= game/main 12:16 EST), tree 844469c1b364c0b8d59dda8445e884daf5b2429f
+                = cb7f26aa + 2787d54 (fix: keep resident bar tags 17-19 out of the RESIDENT_BOSS branch) + fe463ce (docs)
+Export          git -c core.autocrlf=false archive --format=tar fe463ce | tar -x  (raw blob bytes)
+Tree            C:\Users\PS5Killer\rt-trees\hwval-fe463ceb-20261130-1216 (fresh)
+Tree check      1415/1415 files hash to their committed blob; 0 mismatches; no extra files
+Added files     local.properties (sdk.dir) only
+Touch           all files set to PC time 2026-11-30 12:16 EST before build
+
+Build command   .\gradlew.bat :app:assembleDebug --console=plain "-PramenDebugKeystore=%USERPROFILE%\.android\debug.keystore" "-PramenVersionCode=55" "-PramenVersionName=0.1.55"
+Build result    BUILD SUCCESSFUL in 1m 2s, exit 0 (12:16:31-12:17:35 EST); configureCMakeDebug + buildCMakeDebug[arm64-v8a] ran fresh
+
+APK             C:\Users\PS5Killer\rt-trees\hwval-fe463ceb-20261130-1216\app\build\outputs\apk\debug\app-debug.apk (49150174 bytes)
+APK SHA-256     448139004e9369aff7ef2e22bdcbf1a32f24725012ca35b329a26cc284ab0118
+Signer SHA-256  6c323ad905305ca6175973e15ca6e235a5ed12b5308db630a3a60645020ac617 (CN=Android Debug; v2) - MATCHES required 6C323AD9...AC617
+Package         com.ramentime.controllers
+Label           Ramen Time
+versionName     0.1.55
+versionCode     55
+Launcher        com.ramentime.game.controllers.ControllerActivity
+ABI             arm64-v8a
+Shader check    lib/arm64-v8a/libramentime.so contains "if(tag>=7&&tag<=16)" once and the old "if(tag>=7) {" zero times
+Status          Stopped before install.
+
+Host gates for 2787d54 (PS5Killer): MSVC CMake ctest 297/297; run-player-health-bar.cmd /W4 /WX 2421 checks (fails on
+cb7f26aa's shader as intended); NDK direct ARM64 -Werror exit 0. GLSL compiles only on device. Host-green is not device proof.
