@@ -2539,3 +2539,59 @@ device run lands.
 
 Landing commit: B4 4896697f7277348a9f5548a722b3dc9ab7e563a2 (parent
 a9d89fa0, 3 paths). This entry lands as the DECISIONS follow-up commit.
+
+## 2026-11-30 graphical uplift Train A (A1R+A2): shadow height and bias
+
+Boss authorized a second graphical uplift sprint on 2026-11-29 with both
+trains running until 2026-11-30 09:00 EST. Train A (renderer core) landed
+A1R and A2 after Boss gave explicit go-ahead on 2026-11-30 03:11 EST to
+proceed with the A1R+A2 rebase, gates, and push despite the earlier system
+execution-risk flag. The stack was re-based by verified local copy onto
+live main a36f78ef30318a4f8ad9472ac85b917eaf4d4b57. That external base move
+from 122f821c touched only tests/seamless_loading_tests.cpp (unused p/dx
+dropped in walkToGate for MSVC /WX; no behaviour change), disjoint from the
+A stack. Blob-verified diff vs a36f78ef was exactly the four stack paths:
+gameplay/shadow_map.h, tests/render_cost_tests.cpp,
+app/src/main/cpp/gfx.h, and app/src/main/cpp/boxes.h.
+
+A1R (shadow height tightening): kShadowMaxHeight tightened 12.0 to 10.5.
+kShadowMinHeight stays -1.0, so the height span is 11.5. The tallest
+measured caster is the backdrop wall top at 10.0; render_cost pins the
+11.5 span, max-height coverage above 10.0, and the wall-top point inside
+NDC. All height consumers derive from the single kShadowMaxHeight
+constant.
+
+A2 (shadow receiver bias calibration): measured on the gameplay fit,
+texel about 0.0455 world units and depth range about 42.25, so the
+1.5-texel PCF footprint needs about 0.00161*tan of normalized-depth bias.
+The old linear term under-covered below ndl about 0.4 (ratio 0.77 at ndl
+0.3, 0.42 at 0.15), the grazing band where boss diagonal striping was seen
+on device; the device cause remains unconfirmed. Bias is now
+0.0015 + 0.0019 * min(tan, 4.2). Slope 0.0019 covers the measured need;
+max bias 0.00948 stays under the 0.01 peter-pan bound; ground contact bias
+0.00290 is pinned at or below 0.0035. Host shadowBias() and both GLSL
+sites use the identical formula, with constants single-sourced through
+shadowShaderDefines().
+
+Gates on the exact re-based tree: VM 296/296, checksum 1727; PS5Killer
+MSVC 296/296, checksum 1727, done marker 0 (SSH session dropped after
+completion; PC logs and done marker verified); Java PASS; NDK PASS (native
+ARM64 syntax exit 0, probe rejected); work-PC Gradle BUILD SUCCESSFUL,
+GRADLE_EXIT=0 (APK_MISSING is the harness path-check quirk; verdict rests
+on BUILD SUCCESSFUL and exit 0); coherence PASS; independent challenger
+PASS on diff path sets, bias parity and single-sourcing, gate logs, and
+hard bounds.
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139;
+checksum 1727 (Miss re-baseline, carried forward); actorbatch OFF; version
+defaults unchanged. No keystore created, no waiver, no charges, no
+installs by Muse.
+
+Device evidence owed after Boss-hand install: tall-caster clipping check
+at the tightened 10.5 height, boss diagonal striping before/after
+screenshots, grazing-surface acne check, and contact-shadow attachment
+check. No visual win is claimed on glass until that device run lands.
+
+Landing commits: A1R 126d799da16348eded67ea86c888bd1c6c49955a (parent
+a36f78ef, 2 paths), A2 5eb0755439001cdda3566b29be2dbc8074541314 (parent
+126d799d, 4 paths). This entry lands as the DECISIONS follow-up commit.
