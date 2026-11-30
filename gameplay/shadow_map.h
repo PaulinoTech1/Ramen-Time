@@ -25,7 +25,7 @@ inline constexpr float kShadowBiasSlope = 0.0035f; // added as surfaces turn awa
 inline constexpr float kShadowFloor = 0.2f;        // direct light kept in shadow
 inline constexpr float kShadowFrustumMargin = 2.0f; // world units, off-screen casters
 inline constexpr float kShadowMinHeight = -1.0f;    // below the lowest floor
-inline constexpr float kShadowMaxHeight = 12.0f;    // above the tallest caster
+inline constexpr float kShadowMaxHeight = 10.5f;    // above the tallest caster (backdrop wall top 10.0, native.cpp)
 inline constexpr float kShadowWorldX = 24.0f; // frustum clamp, world units
 inline constexpr float kShadowWorldZ = 20.0f;
 

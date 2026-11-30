@@ -639,6 +639,16 @@ int main() {
    }
    const ShadowVec3 center = shadowTransformPoint(fit.matrix, ShadowVec3{frame.panX, 0.0f, frame.panZ});
    require(std::fabs(center.x) <= 1.0f && std::fabs(center.y) <= 1.0f && std::fabs(center.z) <= 1.0f, "shadow: view center maps inside NDC");
+   // Depth-range tightening (A1): the tallest measured caster is the
+   // backdrop wall top at y=10.0 (native.cpp box y=4, sy=6); the next
+   // tallest are the opening drop-in (8.21), the egg arc top (7.00),
+   // and the Portland scene (6.85). kShadowMaxHeight covers the wall
+   // with a 0.5 margin, and the height span is pinned so a future
+   // taller caster must re-derive it instead of silently clipping.
+   require(kShadowMaxHeight == 10.5f && near(kShadowMaxHeight - kShadowMinHeight, 11.5f), "shadow: height span is the tightened 11.5");
+   require(kShadowMaxHeight > 10.0f, "shadow: max height covers the tallest measured caster (wall top 10.0)");
+   const ShadowVec3 wallTop = shadowTransformPoint(fit.matrix, ShadowVec3{frame.panX, 10.0f, -8.0f});
+   require(std::fabs(wallTop.x) <= 1.001f && std::fabs(wallTop.y) <= 1.001f && std::fabs(wallTop.z) <= 1.001f, "shadow: tallest caster top (wall, y=10) lands inside NDC");
   }
   // Texel snapping: bounds stay texel-aligned and stepwise over a pan sweep.
   {
