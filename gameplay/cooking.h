@@ -377,8 +377,12 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
   if(c.notice==2) text+="The last pot scorched past saving. The cook shakes her head, tips it out, and hands you fresh noodles. Try again.\n";
  } else if(c.stage==CookingStage::Heat) {
   std::string bar; for(int i=0;i<20;i++) bar+=c.temperature>=i*5+5?'#':'-';
-  text+="STAGE 3 OF 5: HEAT | Hold Confirm to heat, release to cool | Circle: leave\nKeep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).\n";
+  text+="STAGE 3 OF 5: HEAT | Hold Confirm to heat, release to cool | Circle: leave\n";
+  // Gauge first: at font 1.3 the instruction prose pushed the live
+  // gauge below the fold (2026-11-28 device finding), so the line the
+  // player must watch sits directly under the stage header.
   text+="Heat ["+bar+"] "+std::to_string(c.temperature)+" | Band "+std::to_string(cookingHeatBandMin(c.chosenBroth))+"-"+std::to_string(cookingHeatBandMax(c.chosenBroth))+" | Doneness "+std::to_string(c.doneness)+"% | Scorch "+std::to_string(c.scorch)+"%\n";
+  text+="Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).\n";
  } else if(c.stage==CookingStage::Tare) {
   text+="STAGE 4 OF 5: TARE AND SEASONING | Up/Down: tare | Left/Right: aromatic oil | Confirm: next | Circle: leave\nPick the tare. Left/Right picks an oil from your pantry, or none.\n";
   text+=listLine(c.tareOptions,c.cursor)+"\nOil: ";

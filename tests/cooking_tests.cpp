@@ -232,6 +232,12 @@ int main() {
   pressConfirm(c,1); pressConfirm(c,1); // broth, noodles (Standard texture)
   require(c.stage==CookingStage::Heat,"the modal reaches heat");
   require(c.temperature==80,"the pot starts simmering at 80, in the band");
+  { // Gauge-above-prose pin (2026-11-28 device finding: gauge below the fold at font 1.3)
+   const std::string heatText=cookingText(c,1);
+   const std::size_t gaugeAt=heatText.find("Heat [");
+   const std::size_t proseAt=heatText.find("Keep the broth in the band");
+   require(gaugeAt!=std::string::npos && proseAt!=std::string::npos && gaugeAt<proseAt,"the live heat gauge sits above the instruction prose");
+  }
   for(int i=0;i<20;i++) c.step(idle(1),1); // release: the pot cools below the band
   require(c.temperature<80,"releasing cools the pot below the band");
   const int coldDoneness=c.doneness;
