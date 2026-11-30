@@ -2503,3 +2503,39 @@ Landing commits: B1 d9deae4faaff3048a3233d0e6f8b879f8f12ef86 (parent
 6b922974, 3 paths), B2 a8d6a234df5e3a5088440e4c723cf7d7aed31e01 (2 paths),
 B3 41022941fe1dd19add7e8f628453e541490f637d (3 paths). This entry lands
 as the DECISIONS follow-up commit.
+
+## Train B B4: inline cursor selection styling (2026-11-29)
+
+F2 defect: HUD selection emphasis (background, foreground, bold, 1.3
+size) was applied only to leading-marker cursor rows. Bare cursors on
+the counter, Miss order, and Bowl Builder surfaces showed only a marker
+glyph, so the selected row carried no inline emphasis on those
+surfaces.
+
+Fix design: HudText.styleSelectionSpan marks a recorded cursor span
+style-eligible when it is not a leading-marker row; GameHudView.setText
+applies the existing selection spans to that span, reusing the exact
+palette of the leading-marker row styling. Eligibility has one home in
+HudText; selectionSpan and changedSelectionSpan are untouched, so the
+recorded span that drives scroll reveal is the same span now styled.
+The cursor keeps its marker glyph and gains bold plus size; no mechanic,
+save, JNI, or snapshot change. tests/java/HudTextChecks.java pins
+eligibility for the bare counter, Miss order, and Bowl Builder segments
+and ineligibility for leading-marker rows and invalid spans.
+
+Gates on the exact tree: VM 296/296, checksum 1727; PS5Killer MSVC
+296/296, checksum 1727; Java PASS (HUD text checks=55); NDK PASS;
+work-PC Gradle BUILD SUCCESSFUL; coherence PASS; independent challenger
+PASS.
+
+Invariants: no save-format change; frame packet 156/139; snapshot 139;
+checksum 1727 (Miss re-baseline, carried forward); actorbatch OFF;
+version defaults unchanged. No keystore created, no waiver, no charges,
+no installs by Muse.
+
+Device evidence owed after the sprint-close install: bare-counter
+selection readability on glass. No fix is claimed on glass until that
+device run lands.
+
+Landing commit: B4 4896697f7277348a9f5548a722b3dc9ab7e563a2 (parent
+a9d89fa0, 3 paths). This entry lands as the DECISIONS follow-up commit.
