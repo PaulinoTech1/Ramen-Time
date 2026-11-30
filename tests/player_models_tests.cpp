@@ -168,22 +168,36 @@ int main() {
  {
   const auto m=buildPlayerModel(0,alivePlayer(),0,true);
   require(m.parts[12].r==.12f && m.parts[12].g==.12f,"the health backdrop is dark");
+  const auto bb=meshBounds(m.parts[12].mesh);
+  const auto fb=meshBounds(m.parts[13].mesh);
+  require(fb.maxY>bb.maxY+.01f,"the health fill top stands proud of the backdrop top");
+  require(fb.maxZ>bb.maxZ+.015f,"the health fill front stands proud of the backdrop front");
+  const auto rm=buildPlayerModel(0,alivePlayer(),0,true,false,0,true);
+  require(rm.parts[13].poseTag==17,"the resident health fill keeps pose tag 17");
+  const auto rfb=meshBounds(rm.parts[13].mesh);
+  require(near(rfb.maxY,fb.maxY,0.001f) && near(rfb.maxZ,fb.maxZ,0.001f),"the resident health fill keeps the proud geometry the shader scales");
   auto h=alivePlayer(); h.health=20;
   const auto hm=buildPlayerModel(0,h,0,true);
   require(near(hm.parts[13].r,1.f),"a low-health player's health fill is red");
   const auto hb=meshBounds(hm.parts[13].mesh);
   require(near(hb.maxX-hb.minX,.38f*.2f*2,0.05f),"the health fill width scales with health");
+  require(hb.maxY>bb.maxY+.01f && hb.maxZ>bb.maxZ+.015f,"the low-health fill stays proud of the backdrop");
   // G1 shape cues: the white threshold tick stands at the 35 HP fill
-  // edge and rises past the backdrop; the low-health diamond appears
-  // only under 35 HP. Shape and position carry the state.
+  // edge and rises past the backdrop and fill; the low-health diamond
+  // appears only under 35 HP and clears the backdrop silhouette.
+  // Shape and position carry the state.
   require(m.parts[14].r==1.f && m.parts[14].g==1.f && m.parts[14].b==1.f,"the threshold tick is white");
   const auto tb=meshBounds(m.parts[14].mesh);
   require(near((tb.minX+tb.maxX)/2,.133f,0.005f),"the tick stands at the 35 HP fill edge");
-  require(near(tb.maxY-tb.minY,.10f,0.005f),"the tick rises past the backdrop height");
+  require(near(tb.maxY-tb.minY,.11f,0.005f),"the tick rises past the backdrop height");
+  require(tb.maxY>fb.maxY+.015f && tb.maxZ>fb.maxZ+.005f,"the tick stands proud of the fill");
   require(m.parts[15].r==.12f,"at full health the part after the tick is the number plate, no diamond");
   require(hm.parts[15].r==1.f && hm.parts[15].mesh.vertices.size()==24,"a low-health player carries the white diamond marker");
   const auto db=meshBounds(hm.parts[15].mesh);
-  require(near((db.minX+db.maxX)/2,.26f,0.01f),"the diamond sits right of the bar");
+  require(near((db.minX+db.maxX)/2,.34f,0.01f),"the diamond sits at the bar's right end");
+  require(db.maxY>bb.maxY+.09f,"the diamond clears the backdrop top");
+  require(db.maxZ>bb.maxZ+.04f,"the diamond stands proud of the backdrop front");
+  require(db.maxX-db.minX>.13f && db.maxY-db.minY>.13f,"the diamond is large enough to read by shape");
  }
  // --- Outside a boss fight the health bar is gone: two fewer parts ---
  {

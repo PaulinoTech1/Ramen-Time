@@ -70,23 +70,26 @@ inline Mesh guardRingMesh(float x,float z) {
 // is centred, so its right edge sits at x + 0.19 * health / 100; the
 // tick stands at the 35 HP edge (x + 0.0665) and rises past the
 // backdrop top and bottom, so "below the tick" reads by position
-// alone. Under 35 HP a small octahedron diamond appears right of the
-// bar: shape carries the low-health state, the red fill stays
-// redundant. Both player builders append through this one helper so
-// the bar can never drift between them. Parts: backdrop, fill, tick,
-// then the diamond only when health < 35.
+// alone. The fill stands proud of the backdrop top and front faces:
+// a coplanar fill top z-fights the backdrop and disappears on
+// device. Under 35 HP an octahedron diamond sits above the bar's
+// right end, clear of the backdrop silhouette: shape carries the
+// low-health state, the red fill stays redundant. Both player
+// builders append through this one helper so the bar can never drift
+// between them. Parts: backdrop, fill, tick, then the diamond only
+// when health < 35.
 inline constexpr float kPlayerHealthLowThreshold=35.f;
 inline void appendPlayerHealthBar(Model& m,float x,float z,float barY,int health,bool residentBars=false) {
  m.parts.push_back(ModelPart{transformMesh(boxMesh(.38f,.035f,.05f),x,barY,z,0),.12f,.12f,.12f});
  // Resident builds carry the fill at full width under pose tag 17;
  // the vertex shader scales x by the health fraction per frame, so
  // an HP change no longer rebuilds the cached model.
- ModelPart fill{transformMesh(boxMesh(residentBars?.38f:.38f*static_cast<float>(health)/100.f,.025f,.05f),x,barY+.01f,z+.01f,0),health<35?1.f:.3f,health<35?.3f:.9f,.3f};
+ ModelPart fill{transformMesh(boxMesh(residentBars?.38f:.38f*static_cast<float>(health)/100.f,.03f,.05f),x,barY+.02f,z+.02f,0),health<35?1.f:.3f,health<35?.3f:.9f,.3f};
  if(residentBars) fill.poseTag=17;
  m.parts.push_back(fill);
- m.parts.push_back(ModelPart{transformMesh(boxMesh(.012f,.05f,.05f),x+.133f,barY+.01f,z+.02f,0),1.f,1.f,1.f});
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(.012f,.055f,.05f),x+.133f,barY+.015f,z+.03f,0),1.f,1.f,1.f});
  if(static_cast<float>(health)<kPlayerHealthLowThreshold)
-  m.parts.push_back(ModelPart{transformMesh(sphereMesh(.045f,2,4),x+.26f,barY+.01f,z+.01f,0),1.f,1.f,1.f});
+  m.parts.push_back(ModelPart{transformMesh(sphereMesh(.07f,2,4),x+.34f,barY+.07f,z+.03f,0),1.f,1.f,1.f});
 }
 inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool residentBars=false) {
  Model m;
