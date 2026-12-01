@@ -2674,3 +2674,60 @@ reviving.
 Landing commit: 2787d54c36fd5b2fd33e43a2fa58fb7e46d7f764 (parent
 cb7f26aa982e97df38b08944c58563496194107a, 4 paths). This entry lands as the
 DECISIONS follow-up commit.
+
+## 2026-12-01 DEV-131: disconnected token derivation and placement
+
+Root cause, two parts, both in the form landed 2026-11-24
+(166d3e179a7d1b62b8a97477072d526cafa4522a). Placement: the world HUD
+appended the DISCONNECTED line after the whole world guide
+(HudFocus.worldLabel), below the fold of the scrollable HUD card, so a
+pad that dropped while walking showed touch controls and no visible
+token. Derivation: the line read the frame input flags
+(controls[*+5]), and publish() reports a touch-driven P1 as connected
+to the simulation, so a pad-joined P1 whose pad dropped read as
+connected while touch fallback carried its input. The frame flags
+cannot tell a dropped pad from touch play.
+
+Fix: disconnected is now an assignment fact, not an input fact.
+HudFocus.disconnected(identity, device) is true when a slot identity
+is reserved but no device is assigned, the lobby's derivation
+(LobbyRows.slotStatus reads the same state as "Reconnect your
+controller"). A touch-only P1 holds no reserved identity and never
+reads as disconnected; reconnect, reclaim, and release clear the
+state at its source. HudFocus.withDisconnected inserts the token
+line directly under the text's title line, so it is the first body
+line and stays on glass without scrolling. GameActivity applies it
+in the world, counter, and opening branches, and the fight party
+token and result rows read HudFocus.disconnected. HudFocus.worldLabel
+and the mask-plus-flags disconnectedLine form are removed. No native
+input flag change; simulation semantics unchanged.
+
+Regression test: HudFocusChecks pins the derivation sequence (touch
+only, dropped pad, reconnect clears, repeated disconnect, release),
+slot-order joining including all twelve, null and short arrays, and
+the placement regression: the token rides under the title before the
+guide detail, single-line and empty text carry it as the body, null
+text stays null, and a reconnected guide drops it.
+
+Gates: VM ctest 297/297, HOST_BENCH_CHECKSUM=1727; Java checks pass,
+HudFocusChecks 71; independent challenger PASS; PS5Killer
+controllers-compile PASS (70 controller sources, real compile, 5
+pre-existing deprecation warnings, zero new) with run-java-checks
+HudFocusChecks 71; PS5Killer MSVC ctest 297/297, checksum 1727.
+
+Invariants: no save-format change; no JNI, snapshot, canon,
+settings, signing, or renderer change; version defaults unchanged.
+No installs by Muse.
+
+Device retest owed on the signer-correct candidate: drop a joined
+pad while walking and confirm the DISCONNECTED token is visible
+under the guide title without scrolling, confirm touch-only play
+shows no token, and confirm reconnect clears the token. No
+readability claim is made on glass until that device run lands.
+
+Landing commit: 85dc6b2241618c5e039e161a5d02b5bda4a08ecb (parent
+fe463cebcfe43f5b8c21c7b30b9f1fe0e0bd912a, 3 paths:
+app/src/main/java/com/ramentime/game/controllers/HudFocus.java,
+app/src/main/java/com/ramentime/game/controllers/GameActivity.java,
+tests/java/HudFocusChecks.java). This entry lands as the DECISIONS
+follow-up commit.
