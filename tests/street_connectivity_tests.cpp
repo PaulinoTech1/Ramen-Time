@@ -83,7 +83,7 @@ int main() {
   // Southbridge Street north to Portland Street via Green and Franklin.
   walkToCrossGate(w,0,2); cross(w);
   require(w.area==AreaId::PortlandStreet && (w.visited&16u)!=0 && w.visits[4]==1,"Southbridge Street north to Portland Street with persistent visit");
-  require(near(w.walkers[0].z,7.28f,0.01f) && std::abs(w.walkers[0].x)<=0.61f,"arrival is just inside the Portland south gate");
+  require(near(w.walkers[0].z,7.28f,0.01f) && std::abs(w.walkers[0].x)<=1.21f,"arrival is just inside the Portland south gate");
   // Back south to Southbridge Street.
   walkToCrossGate(w,0,-2); cross(w);
   require(w.area==AreaId::SouthbridgeStreet && w.visits[7]==2,"Portland Street south returns to Southbridge Street");

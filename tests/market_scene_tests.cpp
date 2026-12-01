@@ -56,7 +56,7 @@ int main() {
  require(near(kTradingFloorX,5.f) && near(kTradingFloorZ,3.f),"Broth Broker floor stays at (5,3)");
  require(near(kGreenHillParkX,2.f) && near(kGreenHillParkZ,0.f),"Green Hill examine stays at (2,0)");
  const auto& marketDef=kAreas[static_cast<std::size_t>(AreaId::Market)];
- require(near(marketDef.westGateX,-6.5f) && near(marketDef.eastGateX,6.5f),"west gate stays at (-6.5,0) and east gate at (6.5,0)");
+ require(near(marketDef.westGateX,-6.f) && near(marketDef.eastGateX,6.f),"west gate stays at (-6,0) and east gate at (6,0)");
  const auto& smiley=kHistoricalEasterEggs[static_cast<std::size_t>(EasterEggId::Smiley)];
  const auto& valentines=kHistoricalEasterEggs[static_cast<std::size_t>(EasterEggId::Valentines)];
  require(near(smiley.x,0.f) && near(smiley.z,2.f),"smiley plaque stays at (0,2)");

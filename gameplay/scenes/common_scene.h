@@ -79,8 +79,8 @@ inline constexpr std::array<CommonSceneTrigger,13> kCommonSceneTriggers{{
 }};
 struct CommonSceneGate { const char* name; float x; float z; };
 inline constexpr std::array<CommonSceneGate,3> kCommonSceneGates{{
- {"west gate",-6.5f,0.f},
- {"east gate",6.5f,0.f},
+ {"west gate",-6.f,0.f},
+ {"east gate",6.f,0.f},
  {"south gate to Kelley Square",0.f,8.78f},
 }};
 // Local palette additions, grounded in the reference pack.
@@ -201,7 +201,7 @@ inline Model buildCommonPathsMonumentsTreesModel() {
  add.box(kTruffleHouseX,0.35f,kTruffleHouseZ,0.35f,0.25f,0.3f,kKitMarketWood,kMatWood);
  add.mesh(transformMesh(coneMesh(0.55f,0.4f,4),kTruffleHouseX,0.8f,kTruffleHouseZ,0),kKitBrickSoot[0],kKitBrickSoot[1],kKitBrickSoot[2]);
  add.box(kTruffleHouseX,0.28f,kTruffleHouseZ+0.32f,0.1f,0.18f,0.03f,kKitSteelSash,kMatSteel);
- // --- Chalk Comb geometry hall at (0,5.3) ---
+ // --- Chalk Comb geometry hall at the south gate ---
  add.box(kGeometryHallX,0.4f,kGeometryHallZ,0.4f,0.3f,0.25f,kKitCivicStone,kMatStone);
  add.mesh(transformMesh(coneMesh(0.45f,0.35f,4),kGeometryHallX,0.9f,kGeometryHallZ,0),kKitGraniteCurb[0],kKitGraniteCurb[1],kKitGraniteCurb[2],kMatStone);
  add.box(-0.3f,0.4f,8.76f,0.04f,0.3f,0.04f,kKitHistoryPedestal,kMatStone);

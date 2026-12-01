@@ -97,7 +97,7 @@ int main() {
   require(near(kChimneyworksX,0.f) && near(kChimneyworksZ,3.f),"the Chimney Rooster chimneyworks stays at (0,3)");
   const auto& def=kAreas[static_cast<std::size_t>(AreaId::SouthbridgeStreet)];
   require(def.id==AreaId::SouthbridgeStreet,"the Southbridge area definition is itself");
-  require(near(def.westGateX,-6.5f) && near(def.eastGateX,6.5f),"the west and east gates stay at (-6.5,0) and (6.5,0)");
+  require(near(def.westGateX,-6.f) && near(def.eastGateX,6.f),"the west and east gates stay at (-6,0) and (6,0)");
   require(def.north==AreaId::PortlandStreet && near(def.northGateZ,-8.78f),"the north gate still leads to Portland Street at (0,-8.78)");
   require(def.northStreet!=nullptr && std::strcmp(def.northStreet,"Green Street and Franklin Street")==0,"the north gate is still Green Street and Franklin Street");
   require(def.south==AreaId::Count,"Southbridge Street still has no south gate");

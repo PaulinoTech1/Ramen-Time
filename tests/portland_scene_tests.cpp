@@ -113,10 +113,10 @@ int main() {
   require(kLanternHouseX==-5.f && kLanternHouseZ==-2.f,"Lantern Fowl lantern house stays at (-5,-2)");
   require(kUnionStationX-kRailPlatformX==0.f && kRailPlatformZ-kUnionStationZ==4.f,"Union examine and rail platform stay 4.0 apart");
   const auto& def=kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)];
-  require(def.westGateX==-6.5f && def.eastGateX==6.5f,"west and east gates stay at x -6.5 and 6.5");
+  require(def.westGateX==-6.f && def.eastGateX==6.f,"west and east gates stay at x -6 and 6");
   require(def.southGateZ==8.78f,"south gate stays at z 8.78");
   require(def.south==AreaId::SouthbridgeStreet && def.southStreet!=nullptr && std::strcmp(def.southStreet,"Green Street and Franklin Street")==0,"south gate still leads to Southbridge Street via Green Street and Franklin Street");
-  require(kUnionStationX+1.5f==def.eastGateX,"east gate stays 2.5 from the Union examine");
+  require(kUnionStationX+1.f==def.eastGateX,"east gate stays 2.24 from the Union examine");
   const auto& lobby=kAreas[static_cast<std::size_t>(AreaId::TechnocopiaLobby)];
   require(std::strstr(lobby.name,"44 Portland Street")!=nullptr,"Technocopia lobby stays at 44 Portland Street");
   require(kPortlandEntranceX==2.f,"the Technocopia entrance doorway stays at x 2");
@@ -154,9 +154,9 @@ int main() {
   // lantern house, Salisbury marker.
   const float triggers[][2]={{5.f,-2.f},{5.f,2.f},{-5.f,2.f},{-5.f,-2.f},{2.f,-2.f}};
   // Gate plates from native.cpp drawDistrict: west/east plates are
-  // 1.0 wide in x and 1.6 in z at (+/-6.5,0); the south plate is 1.6
-  // wide in x and 1.0 in z at (0,6.1).
-  const float gates[][4]={{-6.5f,0.f,0.5f,0.8f},{6.5f,0.f,0.5f,0.8f},{0.f,8.78f,0.8f,0.5f}};
+  // 1.0 wide in x and 1.6 in z at (+/-6,0); the south plate is 1.6
+  // wide in x and 1.0 in z at (0,8.78).
+  const float gates[][4]={{-6.f,0.f,0.5f,0.8f},{6.f,0.f,0.5f,0.8f},{0.f,8.78f,0.8f,0.5f}};
   for(const auto& f:kPortlandPropFootprints) {
    for(const auto& t:triggers) {
     const float d=pointRectDist(t[0],t[1],f.x,f.z,f.hx,f.hz);

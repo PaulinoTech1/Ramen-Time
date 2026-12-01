@@ -60,14 +60,15 @@ int main() {
    require(near(w.walkers[0].x,-7.f),"walking west clamps at x -7");
   }
  }
- // --- The gates sit on the new rect, and the pitch follows them ---
+ // --- The gates sit inside the rect, and the pitch follows them ---
  {
   require(near(kWorldGatePitchZ,17.56f),"the north/south gate pitch is 17.56");
+  require(near(kWorldGatePitchX,12.f),"the east/west gate pitch is 12");
   for(const auto& def:kAreas) {
    if(def.south!=AreaId::Count) require(near(def.southGateZ,8.78f),"a south gate sits at z 8.78, inside the walk edge");
    if(def.north!=AreaId::Count) require(near(def.northGateZ,-8.78f),"a north gate sits at z -8.78, inside the walk edge");
-   if(def.west!=AreaId::Count) require(near(def.westGateX,-6.5f),"a west gate sits at x -6.5");
-   if(def.east!=AreaId::Count) require(near(def.eastGateX,6.5f),"an east gate sits at x 6.5");
+   if(def.west!=AreaId::Count) require(near(def.westGateX,-6.f),"a west gate sits at x -6, inside the walk edge");
+   if(def.east!=AreaId::Count) require(near(def.eastGateX,6.f),"an east gate sits at x 6, inside the walk edge");
   }
   // Neighbour offsets: east/west 16, south/north 21.56 (twice the
   // district floor half-extents 8, 10.78, so floors tile edge-to-edge).

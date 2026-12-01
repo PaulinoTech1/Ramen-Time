@@ -64,7 +64,7 @@ int main() {
  require(kMachineShopX==3.f && kMachineShopZ==3.f,"the Lattice Bantam machine shop stays at (3,3)");
  const auto& def=kAreas[static_cast<std::size_t>(AreaId::NorwichStreet)];
  require(def.west==AreaId::Count && def.westGateX==0.f,"Norwich Street has no west gate: the west endpoint is closed");
- require(def.east==AreaId::WorcesterCommon && def.eastGateX==6.5f,"the east gate to the Common stays at 6.5");
+ require(def.east==AreaId::WorcesterCommon && def.eastGateX==6.f,"the east gate to the Common stays at 6");
  require(def.south==AreaId::Count && def.north==AreaId::Count,"Norwich Street has no cross-street gate");
  DistrictWorld w;
  w.exploring=true; w.area=AreaId::NorwichStreet;
@@ -75,9 +75,9 @@ int main() {
  w.walkers[0]={0.f,1.f};
  require(!w.nearAntiquarianSociety(0) && !w.nearMachineShop(0),"the street centre south is near neither trigger");
  // --- Prop audit: clear of both radius-2 triggers and the gate plate ---
- // East gate plate in native.cpp drawDistrict: box(6.5, y, 0, 0.5, y, 0.8),
+ // East gate plate in native.cpp drawDistrict: box(6, y, 0, 0.5, y, 0.8),
  // so the plate rect is x 6.0 to 7.0, z -0.8 to 0.8.
- constexpr float gateX=6.5f, gateZ=0.f, gateHx=0.5f, gateHz=0.8f;
+ constexpr float gateX=6.f, gateZ=0.f, gateHx=0.5f, gateHz=0.8f;
  for(const auto& p:kNorwichSceneProps) {
   require(p.name!=nullptr && *p.name!='\0',"every audited prop is named");
   const std::string name(p.name);

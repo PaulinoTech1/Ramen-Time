@@ -122,8 +122,8 @@ int main() {
  require(near(kCommonSceneTriggers[12].x,-2.f) && near(kCommonSceneTriggers[12].z,2.f),"the Elm Park marker is at (-2,2)");
  // --- Frozen gates, asserted against the area definition ---
  const auto& def=kAreas[static_cast<std::size_t>(AreaId::WorcesterCommon)];
- require(near(kCommonSceneGates[0].x,def.westGateX) && near(kCommonSceneGates[0].z,0.f),"the west gate is at (-6.5,0)");
- require(near(kCommonSceneGates[1].x,def.eastGateX) && near(kCommonSceneGates[1].z,0.f),"the east gate is at (6.5,0)");
+ require(near(kCommonSceneGates[0].x,def.westGateX) && near(kCommonSceneGates[0].z,0.f),"the west gate is at (-6,0)");
+ require(near(kCommonSceneGates[1].x,def.eastGateX) && near(kCommonSceneGates[1].z,0.f),"the east gate is at (6,0)");
  require(near(kCommonSceneGates[2].x,0.f) && near(kCommonSceneGates[2].z,def.southGateZ),"the south gate to Kelley Square is at (0,8.78)");
  require(def.south==AreaId::KelleySquare,"the south gate leads to Kelley Square");
  require(def.southStreet!=nullptr && std::string(def.southStreet)=="Main Street","the south gate street is Main Street");

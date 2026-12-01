@@ -103,8 +103,8 @@ inline constexpr std::array<std::array<float,2>,5> kMarketInteriorNpcTalkSpots{{
  {{-3.f,4.f}}, // Geno
 }};
 inline constexpr std::array<std::array<float,2>,2> kMarketInteriorGates{{
- {{-6.5f,0.f}}, // west gate
- {{6.5f,0.f}}, // east gate
+ {{-6.f,0.f}}, // west gate
+ {{6.f,0.f}}, // east gate
 }};
 // Plan centres of the seven prop groups in the combined model, for the
 // centre-based clearance check. The steam wisps share the hot crate

@@ -52,15 +52,15 @@ void walkCrossGate(DistrictWorld& w,int side=2,unsigned presence=15) {
  }
  require(false,"cross-street gate reachable and Confirm crosses at walking speed");
 }
-// travel() repositions all 12 walkers: x = gate-side base +/- 0.8 per
-// row (i/4, inward), z = -.6 + .4 per column (i%4). The base sign gives
-// the row direction: a west-side arrival (-5) steps +0.8 per row, an
-// east-side arrival (5) steps -0.8.
+// travel() repositions all 12 walkers: x = gate-side base +/- 1.0 per
+// row (i/4, inward), z = -1.2 + .8 per column (i%4). The base sign gives
+// the row direction: a west-side arrival (-4.5) steps +1.0 per row, an
+// east-side arrival (4.5) steps -1.0.
 void checkArrival(DistrictWorld& w,float x,float z0) {
- const float row=x<0.f?.8f:-.8f;
+ const float row=x<0.f?1.f:-1.f;
  for(int i=0;i<12;i++) {
   require(near(w.walkers[static_cast<std::size_t>(i)].x,x+row*static_cast<float>(i/4)),"the whole party arrives just inside the opposite gate");
-  require(near(w.walkers[static_cast<std::size_t>(i)].z,z0+.4f*static_cast<float>(i%4)),"arriving walkers spread along the gate");
+  require(near(w.walkers[static_cast<std::size_t>(i)].z,z0+.8f*static_cast<float>(i%4)),"arriving walkers spread along the gate");
  }
  require(validWorld(w),"the arrived world stays valid");
 }
@@ -88,7 +88,7 @@ int main() {
   DistrictWorld w; w.enter(15);
   walkGate(w,1);
   require(w.area==AreaId::Canal && w.visits[1]==1,"walking east out of the Market and pressing Confirm reaches the Canal");
-  checkArrival(w,-5.f,-.6f);
+  checkArrival(w,-4.5f,-1.2f);
   require(w.gateCooldown==30,"travel sets the 30-tick cooldown");
  }
  // --- West gate: the party returns together, again with Confirm ---
@@ -97,7 +97,7 @@ int main() {
   walkGate(w,1); require(w.area==AreaId::Canal,"Market to Canal");
   walkGate(w,-1);
   require(w.area==AreaId::Market && w.visits[0]==2,"walking west out of the Canal and pressing Confirm returns to the Market");
-  checkArrival(w,5.f,-.6f);
+  checkArrival(w,4.5f,-1.2f);
  }
  // --- A player other than slot 0 crossing still moves the whole party ---
  {
@@ -113,18 +113,18 @@ int main() {
    w.step(in,15);
   }
   require(w.area==AreaId::Canal,"the fourth player crossing the east gate moves the party");
-  checkArrival(w,-5.f,-.6f);
+  checkArrival(w,-4.5f,-1.2f);
  }
  // --- Twelve players cross together: grouped walk, full formation ---
  {
   DistrictWorld w; w.enter(4095);
   walkGate(w,1,4095);
   require(w.area==AreaId::Canal && w.visits[1]==1,"twelve players walking east and pressing Confirm reach the Canal");
-  checkArrival(w,-5.f,-.6f);
+  checkArrival(w,-4.5f,-1.2f);
   require(w.gateCooldown==30,"travel sets the 30-tick cooldown at twelve players");
   walkGate(w,-1,4095);
   require(w.area==AreaId::Market && w.visits[0]==2,"twelve players walking west return to the Market");
-  checkArrival(w,5.f,-.6f);
+  checkArrival(w,4.5f,-1.2f);
  }
  // --- Cross-street gates: north and south, both links, with Confirm ---
  {
@@ -153,7 +153,7 @@ int main() {
   DistrictWorld w; w.enter(15);
   walkGate(w,1); require(w.area==AreaId::Canal,"Market to Canal");
   // Stand at the return gate while the travel cooldown is still running.
-  w.walkers[0]={-6.5f,0.f};
+  w.walkers[0]={-6.f,0.f};
   require(w.gateCooldown==30,"the fresh arrival still holds the travel cooldown");
   w.step(idle(),15);
   require(w.area==AreaId::Canal && w.gateCooldown==29,"one tick inside the cooldown does not bounce the party back");
@@ -168,7 +168,7 @@ int main() {
   require(w.area==AreaId::Market,"standing still after arrival never retriggers travel");
   // The enter cooldown (20) behaves the same way.
   DistrictWorld fresh; fresh.enter(15);
-  fresh.walkers[0]={6.5f,0.f};
+  fresh.walkers[0]={6.f,0.f};
   require(fresh.gateCooldown==20,"entering sets the 20-tick cooldown");
   for(int t=0;t<19;t++) fresh.step(idle(),15);
   require(fresh.area==AreaId::Market,"nineteen ticks inside the enter cooldown do not travel");
@@ -258,7 +258,7 @@ int main() {
   require(n.beginExploration(15),"postfight walking opens");
   n.clock.minuteOfDay=720; // noon: Silas (10:00-16:00) is present
   n.world.walkers[0]={0.f,0.f}; n.step(idle(),15);
-  n.world.walkers[0]={6.5f,0.f}; n.world.gateCooldown=0;
+  n.world.walkers[0]={6.f,0.f}; n.world.gateCooldown=0;
   const int familiarity=n.npcs.npcs[static_cast<std::size_t>(NpcId::RecipeBroker)].rel.familiarity;
   n.step(press(),15);
   require(n.world.area==AreaId::Canal,"a press at the Market east gate travels instead of chatting");

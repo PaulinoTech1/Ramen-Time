@@ -52,7 +52,7 @@ int main() {
   require(near(kBrothLabX,-5.f) && near(kBrothLabZ,-2.f),"the Tonkotsu Titan broth lab stays at (-5,-2)");
   require(near(kBlackstoneCanalX,-5.f) && near(kBlackstoneCanalZ,2.f),"the Blackstone Canal examine stays at (-5,2)");
   const auto& canal=kAreas[static_cast<std::size_t>(AreaId::Canal)];
-  require(near(canal.westGateX,-6.5f) && near(canal.eastGateX,6.5f),"the Canal gates stay at (-6.5,0) and (6.5,0)");
+  require(near(canal.westGateX,-6.f) && near(canal.eastGateX,6.f),"the Canal gates stay at (-6,0) and (6,0)");
   require(near(dist(3.f,2.f,5.f,2.f),2.f),"Vance at (3,2) is exactly 2.0 from the old east canal spot (5,2), which is why the examine stays west");
   require(near(dist(3.f,2.f,kBlackstoneCanalX,kBlackstoneCanalZ),8.f),"Vance is 8.0 from the west canal examine, outside its radius-2 trigger");
  }
@@ -123,7 +123,7 @@ int main() {
  // Placement audit: no prop centre inside a radius-2 trigger or within
  // 0.3 of a gate plate.
  {
-  const std::array<std::array<float,2>,2> gates{{{-6.5f,0.f},{6.5f,0.f}}};
+  const std::array<std::array<float,2>,2> gates{{{-6.f,0.f},{6.f,0.f}}};
   for(const auto& p:kCanalScenePropPlacements) {
    for(const auto& t:triggers)
     require(dist(p.x,p.z,t[0],t[1])>=kCanalSceneTriggerRadius-0.001f,"no prop sits inside a radius-2 trigger");
@@ -136,7 +136,7 @@ int main() {
  // by its XZ bounding box, and every tall part stays outside the walk
  // bounds so the lanes and the boss telegraphs stay readable.
  {
-  const std::array<std::array<float,2>,2> gates{{{-6.5f,0.f},{6.5f,0.f}}};
+  const std::array<std::array<float,2>,2> gates{{{-6.f,0.f},{6.f,0.f}}};
   for(const auto& part:scene.parts) {
    const auto b=meshBounds(part.mesh);
    if(b.maxY<=0.05f) continue; // flat ground dressing: inlay, stains, lid, grates

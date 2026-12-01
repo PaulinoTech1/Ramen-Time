@@ -271,15 +271,23 @@ static void exploreWander() {
 // quest waiting for Confirm; that is expected modal behavior).
 static bool walkToGate(Session& s, float tx, float tz, unsigned presence, int cap) {
  const AreaId start = s.world.area;
+ float lastCx = 0, lastCz = 0; int still = 0;
  for (int t = 0; t < cap; t++) {
   float cx = 0, cz = 0; int n = 0;
   for (unsigned i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) { cx += s.world.walkers[i].x; cz += s.world.walkers[i].z; n++; }
   cx /= (float)n; cz /= (float)n;
+  if (std::abs(cx - lastCx) < 0.01f && std::abs(cz - lastCz) < 0.01f) still++; else still = 0;
+  lastCx = cx; lastCz = cz;
   const float dx = tx - cx, dz = tz - cz;
   const float d = std::sqrt(dx * dx + dz * dz);
   Inputs in = idleInputs(presence);
   if (d > 0.05f) for (unsigned i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) { in[i].x = dx / d; in[i].z = dz / d; }
-  if (t % 30 == 10) for (unsigned i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) in[i].interact = true;
+  // Press only from a walker standing in the gate disc: an all-party
+  // press lets a landmark claim (slot 0 at Hurricane Betty's) win the
+  // tick and starve the gate travel. The stall burst presses everyone
+  // to advance a modal.
+  if (t % 16 == 0) for (unsigned i = 0; i < 12; i++) if ((presence & (1u << i)) != 0 && s.world.nearGate(i)) in[i].interact = true;
+  if (still > 150 && t % 30 == 10) for (unsigned i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) in[i].interact = true;
   s.step(in, presence);
   if (s.world.area != start) return true;
  }
@@ -333,20 +341,20 @@ static void directedTour() {
  const auto mark = [&]() { visited |= 1u << (int)s.world.area; };
  mark();
  const struct Leg { float x, z; AreaId to; const char* name; } legs[] = {
-   {-6.5f, 0, AreaId::PortlandStreet, "Market->Portland"},
-   {0, 9.28f, AreaId::SouthbridgeStreet, "Portland->Southbridge"},
-   {6.5f, 0, AreaId::QuinsigamondLake, "Southbridge->Lake"},
-   {-6.5f, 0, AreaId::SouthbridgeStreet, "Lake->Southbridge"},
-   {-6.5f, 0, AreaId::KelleySquare, "Southbridge->Kelley"},
-   {0, -9.28f, AreaId::WorcesterCommon, "Kelley->Common"},
-   {-6.5f, 0, AreaId::NorwichStreet, "Common->Norwich"},
-   {6.5f, 0, AreaId::WorcesterCommon, "Norwich->Common"},
-   {6.5f, 0, AreaId::PortlandStreet, "Common->Portland"},
-   {6.5f, 0, AreaId::Market, "Portland->Market"},
-   {6.5f, 0, AreaId::Canal, "Market->Canal"},
-   {6.5f, 0, AreaId::KelleySquare, "Canal->Kelley"},
-   {0, -9.28f, AreaId::WorcesterCommon, "Kelley->Common"},
-   {6.5f, 0, AreaId::PortlandStreet, "Common->Portland"},
+   {-6.f, 0, AreaId::PortlandStreet, "Market->Portland"},
+   {0, 8.78f, AreaId::SouthbridgeStreet, "Portland->Southbridge"},
+   {6.f, 0, AreaId::QuinsigamondLake, "Southbridge->Lake"},
+   {-6.f, 0, AreaId::SouthbridgeStreet, "Lake->Southbridge"},
+   {-6.f, 0, AreaId::KelleySquare, "Southbridge->Kelley"},
+   {0, -8.78f, AreaId::WorcesterCommon, "Kelley->Common"},
+   {-6.f, 0, AreaId::NorwichStreet, "Common->Norwich"},
+   {6.f, 0, AreaId::WorcesterCommon, "Norwich->Common"},
+   {6.f, 0, AreaId::PortlandStreet, "Common->Portland"},
+   {6.f, 0, AreaId::Market, "Portland->Market"},
+   {6.f, 0, AreaId::Canal, "Market->Canal"},
+   {6.f, 0, AreaId::KelleySquare, "Canal->Kelley"},
+   {0, -8.78f, AreaId::WorcesterCommon, "Kelley->Common"},
+   {6.f, 0, AreaId::PortlandStreet, "Common->Portland"},
  };
  for (const auto& leg : legs) {
   require(walkToGate(s, leg.x, leg.z, 15, 3000), std::string("tour: leg ") + leg.name + " travels");
@@ -378,7 +386,7 @@ static void directedTour() {
  require(walkToPoint(s, -5, 0, 0.3f, 15, 1500), "tour: the party reaches the lobby exit");
  require(pressUntilTravel(s, 15, 1200), "tour: the exit press returns to Portland Street");
  require(s.world.area == AreaId::PortlandStreet, "tour: the party is back on Portland Street");
- require(walkToGate(s, 6.5f, 0, 15, 3000), "tour: Portland->Market return leg travels");
+ require(walkToGate(s, 6.f, 0, 15, 3000), "tour: Portland->Market return leg travels");
  require(s.world.area == AreaId::Market, "tour: the party finishes in the Market");
  mark();
  require(visited == (1u << (int)AreaId::Count) - 1, "tour: all 10 areas visited (mask " + std::to_string(visited) + ")");

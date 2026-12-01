@@ -52,16 +52,16 @@ inline constexpr int kWorldAreas=10,kChunksPerArea=4,kWorldChunks=40,kDetailSlot
 // west/east gate, and gateSide returns -2 (south) / +2 (north).
 struct AreaDefinition { AreaId id; const char* name; AreaId west; AreaId east; float westGateX; float eastGateX; AreaId south; AreaId north; const char* southStreet; const char* northStreet; float southGateZ; float northGateZ; };
 inline constexpr std::array<AreaDefinition,10> kAreas{{
- {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.5f,6.5f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
- {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.5f,6.5f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
- {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::SouthbridgeStreet,-6.5f,6.5f,AreaId::Count,AreaId::WorcesterCommon,nullptr,"Main Street",0.f,-8.78f},
- {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::NorwichStreet,AreaId::PortlandStreet,-6.5f,6.5f,AreaId::KelleySquare,AreaId::Count,"Main Street",nullptr,8.78f,0.f},
- {AreaId::PortlandStreet,"Portland Street - Union Station link, Technocopia",AreaId::WorcesterCommon,AreaId::Market,-6.5f,6.5f,AreaId::SouthbridgeStreet,AreaId::Count,"Green Street and Franklin Street",nullptr,8.78f,0.f},
+ {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.f,6.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
+ {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.f,6.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
+ {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::SouthbridgeStreet,-6.f,6.f,AreaId::Count,AreaId::WorcesterCommon,nullptr,"Main Street",0.f,-8.78f},
+ {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::NorwichStreet,AreaId::PortlandStreet,-6.f,6.f,AreaId::KelleySquare,AreaId::Count,"Main Street",nullptr,8.78f,0.f},
+ {AreaId::PortlandStreet,"Portland Street - Union Station link, Technocopia",AreaId::WorcesterCommon,AreaId::Market,-6.f,6.f,AreaId::SouthbridgeStreet,AreaId::Count,"Green Street and Franklin Street",nullptr,8.78f,0.f},
  {AreaId::TechnocopiaLobby,"Technocopia Lobby - 44 Portland Street, ground floor",AreaId::Count,AreaId::Count,0.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
  {AreaId::TechnocopiaResearch,"Technocopia Ramen Research - Floor 6",AreaId::Count,AreaId::Count,0.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
- {AreaId::SouthbridgeStreet,"Southbridge Street - Miss Ramen and Hurricane Betty's",AreaId::KelleySquare,AreaId::QuinsigamondLake,-6.5f,6.5f,AreaId::Count,AreaId::PortlandStreet,nullptr,"Green Street and Franklin Street",0.f,-8.78f},
- {AreaId::NorwichStreet,"Norwich Street - Dead City filming location",AreaId::Count,AreaId::WorcesterCommon,0.f,6.5f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
- {AreaId::QuinsigamondLake,"Quinsigamond Lake - the lake shallows, where the broth is tested",AreaId::SouthbridgeStreet,AreaId::Count,-6.5f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f}
+ {AreaId::SouthbridgeStreet,"Southbridge Street - Miss Ramen and Hurricane Betty's",AreaId::KelleySquare,AreaId::QuinsigamondLake,-6.f,6.f,AreaId::Count,AreaId::PortlandStreet,nullptr,"Green Street and Franklin Street",0.f,-8.78f},
+ {AreaId::NorwichStreet,"Norwich Street - Dead City filming location",AreaId::Count,AreaId::WorcesterCommon,0.f,6.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
+ {AreaId::QuinsigamondLake,"Quinsigamond Lake - the lake shallows, where the broth is tested",AreaId::SouthbridgeStreet,AreaId::Count,-6.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f}
 }};
 // World-space offset of a directly adjacent area relative to its neighbour:
 // areas tile edge-to-edge, because the district floor drawDistrict lays
@@ -118,7 +118,7 @@ inline constexpr float kTruffleHouseX=-5.f,kTruffleHouseZ=2.f;
 // the floor where the opening fight was won. Square here challenges the
 // Golden Chicken once all fourteen seals are collected. Clear of the
 // Market NPCs (Mara at (0,-2), Okafor at (3,-2), Abernathy at (-4,2),
-// Silas at (5,0)). The west gate (-6.5,0) sits 2.50 away, so the rematch
+// Silas at (5,0)). The west gate (-6,0) sits 2.24 away, so the rematch
 // disc and the gate disc overlap in a lens, but the rematch is
 // deliberately NOT a gate guard (see kGateGuards in world_map.h): it
 // opens only after all fourteen seals, so guarding would seal the direct
@@ -138,7 +138,7 @@ inline constexpr float kHurricaneBettysX=5.f,kHurricaneBettysZ=-2.f;
 inline constexpr float kTotalityWallX=0.f,kTotalityWallZ=-2.f;
 // The Ramen Convergence (Susano M10): east side of Worcester Common,
 // north of the glass garden, clear of the Turtle Boy statue at the
-// center (0,0) and of the east gate (6.5,0). Square here begins the
+// center (0,0) and of the east gate (6,0). Square here begins the
 // Convergence once all fourteen seals are collected and the Golden
 // Chicken is beaten; seven bowls, two seals each, unlock Limitless Ajitama.
 inline constexpr float kConvergenceX=5.f,kConvergenceZ=-2.f;
@@ -150,12 +150,12 @@ inline constexpr float kWorcesterCommonX=-5.f,kWorcesterCommonZ=-2.f;
 // Union Station (Historical Worcester M10): the 1911 station, examined
 // from Portland Street's east side north, clear of the Census Hen's
 // ledger office west (-5,2) and of the Salisbury Mansion marker (2,-2).
-// The east gate (6.5,0) sits 2.5 away, so Session guards the branch
+// The east gate (6,0) sits 2.24 away, so Session guards the branch
 // with the M2 gate rule exactly as the Totality wall and the Common do.
 inline constexpr float kUnionStationX=5.f,kUnionStationZ=-2.f;
 // The Rail Conductor's platform (Fourteen Seals M1): Portland Street's
 // east side south (5,2), the station's south platform. 4.0 from the
-// Union Station examine (5,-2) and 2.5 from the east gate (6.5,0), so
+// Union Station examine (5,-2) and 2.24 from the east gate (6,0), so
 // the Conductor GUARDS the east gate (see kGateGuards in world_map.h):
 // the party cannot travel to the Market until the Conductor is beaten,
 // the fight routes before the examine and before travel, and the old M2
@@ -166,8 +166,8 @@ inline constexpr float kRailPlatformX=5.f,kRailPlatformZ=2.f;
 // Main Street side of the Common next to City Hall. Clear of the 1850
 // convention marker (-2,-2) by 4.0, the Burnside plaque (2,1) by 3.0,
 // Turtle Boy (0,0) by 2.83, and the Convergence circle (5,-2) by 3.0.
-// The Common has no north gate; the nearest gate, east (6.5,0), sits
-// 4.92 away, well outside the radius-2 trigger, so no gate conflict
+// The Common has no north gate; the nearest gate, east (6,0), sits
+// 4.47 away, well outside the radius-2 trigger, so no gate conflict
 // exists. Session still guards the branch with the M2 gate rule for
 // consistency with the other landmarks.
 inline constexpr float kMechanicsHallX=2.f,kMechanicsHallZ=-2.f;
@@ -182,8 +182,8 @@ inline constexpr float kMechanicsHallX=2.f,kMechanicsHallZ=-2.f;
 // first; the Kettle Warden's pressure house (5,-2) sits 10.8 away; the
 // canal marker egg (0,-2) sits 6.4 away and the fixed landmarks route
 // before the eggs; Priya stands at (0,2), 5.0 away, Dev at (-3,0), 2.83
-// away, and the landmarks route before NPC talk. The west gate (-6.5,0)
-// sits 2.5 away, inside the trigger's reach for a player standing at
+// away, and the landmarks route before NPC talk. The west gate (-6,0)
+// sits 2.24 away, inside the trigger's reach for a player standing at
 // the gate, so Session guards this branch with the M2 gate rule exactly
 // as Union Station does.
 inline constexpr float kBlackstoneCanalX=-5.f,kBlackstoneCanalZ=2.f;
@@ -196,7 +196,7 @@ inline constexpr float kBlackstoneCanalX=-5.f,kBlackstoneCanalZ=2.f;
 // marker (-2,-2) sit 2.83 away and the fixed landmarks route before
 // the eggs; Turtle Boy (0,0) sits 4.0 away; the Convergence circle
 // (5,-2) and the glass garden (5,2) sit 9.22 away. The west gate
-// (-6.5,0) sits 2.5 away: the gate's radius-1 zone and the tower's
+// (-6,0) sits 2.0 away: the gate's radius-1 zone and the tower's
 // radius-2 zone overlap, so Session guards this branch with the M2
 // gate rule exactly as the Common, the station, and the canal do.
 inline constexpr float kBancroftTowerX=-4.f,kBancroftTowerZ=0.f;
@@ -208,14 +208,14 @@ inline constexpr float kBancroftTowerX=-4.f,kBancroftTowerZ=0.f;
 // Silas (5,0) sits 3.0 away; the Golden Chicken rematch (-5,-2)
 // sits 7.28 away and its boss trigger routes first; the Smiley
 // plaque (0,2) sits 2.83 away and the Valentines plaque (3,2) 2.24
-// away, both outside the egg radius of 1.5. The east gate (6.5,0)
-// sits 4.5 away, well outside the trigger, so no gate conflict
+// away, both outside the egg radius of 1.5. The east gate (6,0)
+// sits 4.0 away, well outside the trigger, so no gate conflict
 // exists; Session still guards the branch with the M2 gate rule for
 // consistency with the other landmarks.
 inline constexpr float kGreenHillParkX=2.f,kGreenHillParkZ=0.f;
 // The Brine Matriarch's lake shallows (Fourteen Seals M2): Quinsigamond
-// Lake's east side south (5,2), the broth-testing platform. 11.5 from
-// the west gate (-6.5,0), so no gate conflict exists; the lake holds no
+// Lake's east side south (5,2), the broth-testing platform. 11.18 from
+// the west gate (-6,0), so no gate conflict exists; the lake holds no
 // other landmark, egg, or fixed NPC. Square here challenges the Matriarch.
 inline constexpr float kLakeShallowsX=5.f,kLakeShallowsZ=2.f;
 // The Chalk Comb's geometry hall: Worcester Common south side (0,5.3),
@@ -273,7 +273,7 @@ inline constexpr float kTechnocopiaFloor6ElevatorX=kTechnocopiaElevatorX,kTechno
 // (0,-2), the condensed-map stand-in for 185 Salisbury Street.
 // Norwich Street holds no other landmark, no Easter egg, no boss
 // trigger, and no fixed NPC, so nothing overlaps the radius-2
-// trigger; the east gate (6.5,0) sits 6.5 away. Session still guards
+// trigger; the east gate (6,0) sits 6.32 away. Session still guards
 // the branch with the M2 gate rule for consistency.
 inline constexpr float kAntiquarianX=0.f,kAntiquarianZ=-2.f;
 #include "sites.h"
@@ -609,7 +609,7 @@ struct DistrictWorld {
  // Mechanics Hall (Historical Worcester M11): Worcester Common only,
  // radius 2. The Convention marker sits 4.0 away and the Burnside
  // plaque 3.0 away, so the fixed landmarks route before the eggs; the
- // nearest gate, east (6.5,0), sits 4.92 away, well outside the
+ // nearest gate, east (6,0), sits 4.47 away, well outside the
  // trigger, so no gate conflict exists.
  bool nearMechanicsHall(unsigned player) const {
   if(player>=12 || area!=AreaId::WorcesterCommon) return false;
@@ -807,7 +807,7 @@ struct DistrictWorld {
  // modeled area; the trading floor is a trading floor on Shrewsbury
  // Street, reached by a short walk east from the Market, and the
  // trigger sits on the Market's south-east side to make that walk
- // legible. The counter sits 9.60 away, the east gate to Canal 3.35
+ // legible. The counter sits 9.60 away, the east gate to Canal 3.16
  // away, and the west gate to Portland Street 11.40 away, so no
  // landmark, plaque, or gate conflict exists and no gate guard is
  // needed.
@@ -823,8 +823,8 @@ struct DistrictWorld {
  // modeled area; the stacks are library stacks at the downtown library,
  // reached by a short walk north from Kelley Square, and the trigger
  // sits on the square's north-east side to make that walk legible. The
- // pork house sits 8.06 away, the west gate to Canal 9.96 away, the
- // east gate to Southbridge Street 4.61 away, and the north gate to
+ // pork house sits 8.06 away, the west gate to Canal 9.49 away, the
+ // east gate to Southbridge Street 4.24 away, and the north gate to
  // Worcester Common 6.51 away, so no landmark, plaque, or gate conflict
  // exists and no gate guard is needed.
  bool nearLibraryStacks(unsigned player) const {
@@ -843,7 +843,7 @@ struct DistrictWorld {
  // American Antiquarian Society (Historical Worcester M14): Norwich
  // Street only, radius 2. Norwich Street holds no other landmark, no
  // Easter egg, no boss trigger, and no fixed NPC; the east gate sits
- // 6.5 away, so no gate conflict exists.
+ // 6.32 away, so no gate conflict exists.
  // The site line for the door this player stands at, or null on open
  // ground. The table lives in gameplay/sites.h; this is the query.
  // H-F7: boss doors gate on discovery (mask) and the rematch door on
@@ -868,10 +868,10 @@ struct DistrictWorld {
   std::array<WorldWalker,12> out{};
   if(side==2 || side==-2) {
    const float gate=side==2?arrived.southGateZ:arrived.northGateZ;
-   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={-.6f+.4f*static_cast<float>(i%4),gate+(gate<0?1.5f:-1.5f)+(gate<0?.8f:-.8f)*static_cast<float>(i/4)};
+   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={-1.2f+.8f*static_cast<float>(i%4),gate+(gate<0?1.5f:-1.5f)+(gate<0?1.f:-1.f)*static_cast<float>(i/4)};
   } else {
    const float gate=side<0?arrived.eastGateX:arrived.westGateX;
-   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={gate+(gate<0?1.5f:-1.5f)+(gate<0?.8f:-.8f)*static_cast<float>(i/4),-.6f+.4f*static_cast<float>(i%4)};
+   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={gate+(gate<0?1.5f:-1.5f)+(gate<0?1.f:-1.f)*static_cast<float>(i/4),-1.2f+.8f*static_cast<float>(i%4)};
   }
   return out;
  }
@@ -887,7 +887,7 @@ struct DistrictWorld {
   const int side=gateSide(player);
   if(side==0) return false;
   // Gate guards: the block lives in the travel path itself, not in
-  // prompt order. At the 2.5-apart lenses part of the gate trigger lies
+  // prompt order. At the 2.24-apart lenses part of the gate trigger lies
   // outside the boss trigger, and standing there must still not cross
   // while the guard lives; the mask bit covers the whole gate trigger.
   const int idx=gateSideIndex(side);

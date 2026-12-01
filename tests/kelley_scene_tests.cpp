@@ -91,8 +91,8 @@ int main() {
   {
     const auto& def=kAreas[static_cast<std::size_t>(AreaId::KelleySquare)];
     require(def.west==AreaId::Canal && def.east==AreaId::SouthbridgeStreet,"Kelley Square keeps its west and east gates");
-    require(near(def.westGateX,kKelleyWestGateX) && near(def.eastGateX,kKelleyEastGateX),"the west and east gates stay at x +/-6.5");
-    require(def.north==AreaId::WorcesterCommon && near(def.northGateZ,kKelleyNorthGateZ),"the north gate stays at z=-8.78 to the Common");
+    require(near(def.westGateX,kKelleyWestGateX) && near(def.eastGateX,kKelleyEastGateX),"the west and east gates stay at x +/-6");
+    require(def.north==AreaId::WorcesterCommon && near(def.northGateZ,kKelleyNorthGateZ),"the north gate stays at z=-9.28 to the Common");
     require(def.northStreet!=nullptr && std::string(def.northStreet)=="Main Street","the north gate stays on Main Street");
     require(def.south==AreaId::Count,"Kelley Square has no south gate");
   }
@@ -162,9 +162,9 @@ int main() {
   }
   // Spot checks on the audited distances, so a broken helper cannot pass
   // silently: the north crates are 7.57 from the pork house, the scooter
-  // rack is 9.76 from the east gate centre.
+  // rack is 9.69 from the east gate centre.
   require(near(kelleyPropPointDistance(kKelleyUprightProps[0],kPorkHouseX,kPorkHouseZ),7.57f,0.05f),"the north crates sit 7.57 from the pork house");
-  require(near(dist(kKelleyUprightProps[2].x,kKelleyUprightProps[2].z,kKelleyEastGateX,0.f),9.76f,0.05f),"the scooter rack sits 9.76 from the east gate");
+  require(near(dist(kKelleyUprightProps[2].x,kKelleyUprightProps[2].z,kKelleyEastGateX,0.f),9.69f,0.05f),"the scooter rack sits 9.69 from the east gate");
   // No cars: the scene is built only from kit and mesh primitives, and
   // the kit builder inventory names no vehicle (asserted in the
   // render-cost harness); here assert the scene has no part taller

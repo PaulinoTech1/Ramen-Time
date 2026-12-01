@@ -438,9 +438,9 @@ int main() {
    require(wnr.gateSide(0)==0 && wnr.gateDestination(0)==AreaId::Count && wnr.gatePrompt(0).empty(),"away from a gate there is no destination or prompt");
    require(wnr.gateLine(0).find(" walking")!=std::string::npos && wnr.gateLine(0).find("AT GATE")==std::string::npos,"away from a gate the status line says walking");
    // Boundary: the trigger is radius 1, so 1.0 inside counts, 1.01 out does not.
-   wnr.walkers[0]={-5.5f,0.f};
+   wnr.walkers[0]={-5.f,0.f};
    require(wnr.gateDestination(0)==AreaId::PortlandStreet,"the trigger boundary counts as inside");
-   wnr.walkers[0]={-5.49f,0.f};
+   wnr.walkers[0]={-4.99f,0.f};
    require(wnr.gateDestination(0)==AreaId::Count,"one step outside the trigger clears the prompt");
    // Cross-street gates: Kelley Square north -> Common via Main Street.
    wnr.area=AreaId::KelleySquare; wnr.refresh(1);
@@ -616,9 +616,9 @@ int main() {
    int portlandWest=0;
    for(const auto& gnr:kGateGuards) if(gnr.area==AreaId::PortlandStreet && gnr.side==-1) portlandWest++;
    require(portlandWest==2,"Portland west has two guards (Census Hen, Lantern Fowl)");
-   // The two near-misses are absent: 3.10 and 3.35 clear the 3.0 sum.
-   require(!inTable(AreaId::KelleySquare,2,BossId::ArchivistChick),"the Archivist Chick does not guard the Kelley north gate (3.10)");
-   require(!inTable(AreaId::Market,1,BossId::BrothBroker),"the Broth Broker does not guard the Market east gate (3.35)");
+   // The near-misses are absent: 3.16 and 6.51 clear the 3.0 sum.
+   require(!inTable(AreaId::KelleySquare,2,BossId::ArchivistChick),"the Archivist Chick does not guard the Kelley north gate (6.51)");
+   require(!inTable(AreaId::Market,1,BossId::BrothBroker),"the Broth Broker does not guard the Market east gate (3.16)");
    // livingGateGuard: fresh progress names the guard; defeat clears it;
    // Portland west names the Census Hen first, then the Lantern Fowl.
    BossProgress freshnr;

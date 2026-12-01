@@ -46,10 +46,11 @@ inline void forceCloseMap(MapState& m) { m.open=false; m.owner=-1; }
 // Street and Franklin Street between Southbridge Street and Portland
 // Street) plus the Technocopia links (the lobby and research floor have
 // no west/east gates; they are reached from Portland Street). Edge
-// distances are in world units: 13 for a gate-to-gate outdoor edge
-// (-6.5 to +6.5), 2 for the lobby/elevator. A cross-street edge is also
-// 13: it is one street-length walk between districts, the same
-// abstraction as a gate-to-gate edge.
+// distances are in world units: 13 for a gate-to-gate outdoor edge,
+// 2 for the lobby/elevator. A cross-street edge is also 13: it is one
+// street-length walk between districts, the same abstraction as a
+// gate-to-gate edge. The 13 is the route-time abstraction, not the
+// literal camera gate pitch.
 inline constexpr float kMapEdgeOutdoor=13.f, kMapEdgeInterior=2.f;
 inline bool mapEdge(AreaId a,AreaId b,float& distance) {
  if(a==b) return false;
@@ -256,16 +257,16 @@ inline bool bossSpotPosition(BossId id,float& x,float& z) {
 // (trigger radius 2 + gate radius 1, so overlap iff the centres are
 // 3.0 or less apart: the triggers are inclusive, so discs touching at
 // exactly 3.0 overlap too. No pair sits on the boundary (closest in
-// 0.30, closest out 3.35), so the strict test comparison agrees),
+// 0.30, closest out 3.16), so the strict test comparison agrees),
 // verified against bossSpotPosition and kAreas; the
 // world tests recompute every overlap from those same constants and
 // assert this table matches exactly, so the table cannot drift from the
 // triggers. The near-misses are deliberately absent: the Broth Broker
-// sits 3.35 from the Market's east gate and the Archivist Chick 4.61
+// sits 3.16 from the Market's east gate and the Archivist Chick 4.24
 // from Kelley Square's east gate (6.51 from its north gate), so no
 // near-miss disc touches its gate.
 // The Golden Chicken rematch is deliberately absent too, although its
-// trigger sits 2.50 from the Market's west gate: the rematch opens only
+// trigger sits 2.24 from the Market's west gate: the rematch opens only
 // after all fourteen seals, so guarding would seal the direct
 // Market-to-Portland link for the whole campaign behind a boss the party
 // cannot challenge yet, and the prompt would name a victory the opening
@@ -276,15 +277,15 @@ inline bool bossSpotPosition(BossId id,float& x,float& z) {
 // (RTBOSS 1); no new save record exists for guards.
 struct GateGuard { AreaId area; int side; BossId boss; };
 inline constexpr std::array<GateGuard,9> kGateGuards{{
- {AreaId::Canal,1,BossId::KettleWarden},         // pressure house (5,-2), 2.50 from the east gate
- {AreaId::PortlandStreet,-1,BossId::CensusHen},  // ledger office (-5,2), 2.50 from the west gate
- {AreaId::WorcesterCommon,1,BossId::Glassbeak},  // glass garden (5,2), 2.50 from the east gate
- {AreaId::PortlandStreet,1,BossId::RailConductor}, // rail platform (5,2), 2.50 from the east gate
+ {AreaId::Canal,1,BossId::KettleWarden},         // pressure house (5,-2), 2.24 from the east gate
+ {AreaId::PortlandStreet,-1,BossId::CensusHen},  // ledger office (-5,2), 2.24 from the west gate
+ {AreaId::WorcesterCommon,1,BossId::Glassbeak},  // glass garden (5,2), 2.24 from the east gate
+ {AreaId::PortlandStreet,1,BossId::RailConductor}, // rail platform (5,2), 2.24 from the east gate
  {AreaId::WorcesterCommon,-2,BossId::ChalkComb}, // geometry hall (0,8.48), 0.30 from the south gate: full coverage
- {AreaId::PortlandStreet,-1,BossId::LanternFowl},// lantern house (-5,-2), 2.50 from the west gate: second guard
- {AreaId::KelleySquare,-1,BossId::ChashuEmperor},// pork house (-5,-2), 2.50 from the west gate
- {AreaId::Canal,-1,BossId::TonkotsuTitan},       // broth lab (-5,-2), 2.50 from the west gate
- {AreaId::WorcesterCommon,-1,BossId::TruffleTyrant}, // truffle house (-5,2), 2.50 from the west gate
+ {AreaId::PortlandStreet,-1,BossId::LanternFowl},// lantern house (-5,-2), 2.24 from the west gate: second guard
+ {AreaId::KelleySquare,-1,BossId::ChashuEmperor},// pork house (-5,-2), 2.24 from the west gate
+ {AreaId::Canal,-1,BossId::TonkotsuTitan},       // broth lab (-5,-2), 2.24 from the west gate
+ {AreaId::WorcesterCommon,-1,BossId::TruffleTyrant}, // truffle house (-5,2), 2.24 from the west gate
 }};
 // The first living guard of a gate, in table order. Returns Count when
 // the gate has no guard or every guard is beaten.

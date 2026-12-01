@@ -999,12 +999,12 @@ int main() {
   auto dgo=idle(); dgo[0].interact=true; dgo[1].connected=false; d.step(dgo,3);
   require(d.world.area==AreaId::PortlandStreet,"the party travels with a player disconnected");
   require(d.ambientText.find("Portland Street")!=std::string::npos,"the banner fires with a player disconnected");
-  require(d.world.walkers[1].x==5.f,"the disconnected player's walker travels with the party");
+  require(d.world.walkers[1].x==4.5f,"the disconnected player's walker travels with the party");
   // Four players at different gates: the banner names the gate actually
   // travelled through, not just any gate a player stands at. Kelley
   // Square's west and north gates are 7.53 apart, so both stands fit
   // inside the tether (radius 6.0 at 4); the Market's west/east pair is
-  // 13 apart and the tether reels the west stand out of its trigger
+  // 12 apart and the tether reels the west stand out of its trigger
   // before the travel check. The Chashu Emperor guards Kelley's west
   // gate, so it must fall first; this block tests the banner, not the
   // guard.
@@ -1183,13 +1183,13 @@ int main() {
   // Portland west (two guards) gets its own block below.
   struct GuardCase { AreaId area; BossId guard; float gx,gz,lx,lz,ox,oz; AreaId dest; bool hasOutside; };
   static constexpr GuardCase cases[7]{
-   {AreaId::Canal,BossId::KettleWarden,6.5f,0.f,6.02f,-0.64f,6.9f,0.3f,AreaId::KelleySquare,true},
-   {AreaId::Canal,BossId::TonkotsuTitan,-6.5f,0.f,-6.02f,-0.64f,-6.9f,0.3f,AreaId::Market,true},
-   {AreaId::KelleySquare,BossId::ChashuEmperor,-6.5f,0.f,-6.02f,-0.64f,-6.9f,0.3f,AreaId::Canal,true},
-   {AreaId::WorcesterCommon,BossId::TruffleTyrant,-6.5f,0.f,-6.02f,0.64f,-6.9f,-0.3f,AreaId::NorwichStreet,true},
-   {AreaId::WorcesterCommon,BossId::Glassbeak,6.5f,0.f,6.02f,0.64f,6.9f,-0.3f,AreaId::PortlandStreet,true},
-   {AreaId::WorcesterCommon,BossId::ChalkComb,0.f,9.28f,0.f,9.28f,0.f,0.f,AreaId::KelleySquare,false},
-   {AreaId::PortlandStreet,BossId::RailConductor,6.5f,0.f,6.02f,0.64f,6.9f,-0.3f,AreaId::Market,true},
+   {AreaId::Canal,BossId::KettleWarden,6.f,0.f,6.02f,-0.64f,6.9f,0.3f,AreaId::KelleySquare,true},
+   {AreaId::Canal,BossId::TonkotsuTitan,-6.f,0.f,-6.02f,-0.64f,-6.9f,0.3f,AreaId::Market,true},
+   {AreaId::KelleySquare,BossId::ChashuEmperor,-6.f,0.f,-6.02f,-0.64f,-6.9f,0.3f,AreaId::Canal,true},
+   {AreaId::WorcesterCommon,BossId::TruffleTyrant,-6.f,0.f,-6.02f,0.64f,-6.9f,-0.3f,AreaId::NorwichStreet,true},
+   {AreaId::WorcesterCommon,BossId::Glassbeak,6.f,0.f,6.02f,0.64f,6.9f,-0.3f,AreaId::PortlandStreet,true},
+   {AreaId::WorcesterCommon,BossId::ChalkComb,0.f,8.78f,0.f,8.78f,0.f,0.f,AreaId::KelleySquare,false},
+   {AreaId::PortlandStreet,BossId::RailConductor,6.f,0.f,6.02f,0.64f,6.9f,-0.3f,AreaId::Market,true},
   };
   const auto drain=[&](Session& s) { for(int t=0;t<25;t++) s.step(idle(),1); };
   const auto press=[&](Session& s) { auto go=idle(); go[0].interact=true; s.step(go,1); };

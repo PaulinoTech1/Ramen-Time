@@ -118,7 +118,7 @@ int main() {
  // A lone player at a gate with the group far behind cannot cross alone.
  {
   DistrictWorld w; w.enter(15);
-  w.walkers[0]={6.5f,0.f}; w.walkers[1]={-5.f,-.6f}; w.walkers[2]={-5.f,.2f}; w.walkers[3]={-5.f,.6f};
+  w.walkers[0]={6.f,0.f}; w.walkers[1]={-5.f,-.6f}; w.walkers[2]={-5.f,.2f}; w.walkers[3]={-5.f,.6f};
   settle(w,31,15);
   require(w.walkers[0].x<5.5f,"lone player at the east gate is clamped well short of the gate trigger");
   require(w.walkers[1].x==-5.f && w.walkers[2].x==-5.f && w.walkers[3].x==-5.f,"the group behind never moves");

@@ -66,7 +66,7 @@ int main() {
  require(near(kLakeShallowsX,5.f) && near(kLakeShallowsZ,2.f),"the Brine Matriarch shallows are still (5,2)");
  require(near(lakeOrchardX(),kOrchardX) && near(lakeOrchardZ(),kOrchardZ),"the orchard accessor matches world.h");
  require(near(kOrchardX,3.f) && near(kOrchardZ,-3.f),"the Orchard Hen orchard is still (3,-3)");
- require(near(lakeWestGateX(),-6.5f) && near(lakeWestGateZ(),0.f),"the west gate to Southbridge Street is still (-6.5,0)");
+ require(near(lakeWestGateX(),-6.f) && near(lakeWestGateZ(),0.f),"the west gate to Southbridge Street is still (-6,0)");
  require(kAreas[static_cast<std::size_t>(AreaId::QuinsigamondLake)].west==AreaId::SouthbridgeStreet,"the lake west gate still leads to Southbridge Street");
  require(kAreas[static_cast<std::size_t>(AreaId::QuinsigamondLake)].east==AreaId::Count,"the lake has no east gate");
  // A walker standing on each trigger is recognised by world.h, so the
@@ -75,7 +75,7 @@ int main() {
   DistrictWorld w; w.exploring=true; w.area=AreaId::QuinsigamondLake;
   w.walkers[0]={kLakeShallowsX,kLakeShallowsZ}; require(w.nearLakeShallows(0),"standing at (5,2) is at the shallows");
   w.walkers[0]={kOrchardX,kOrchardZ}; require(w.nearOrchard(0),"standing at (3,-3) is at the orchard");
-  w.walkers[0]={-6.5f,0.f}; require(w.gateSide(0)==-1,"standing at (-6.5,0) is at the west gate");
+  w.walkers[0]={-6.f,0.f}; require(w.gateSide(0)==-1,"standing at (-6,0) is at the west gate");
  }
  // --- Land and water separation: no water-flagged geometry in the walkable area ---
  for(const auto& m:{water,bank,brine}) {
@@ -109,7 +109,7 @@ int main() {
    require(lakeCentreClearOfTriggers(c[0],c[2]),"every part centre is clear of both triggers and the west gate");
    require(dist2(c[0],c[2],kLakeShallowsX,kLakeShallowsZ)>=4.f,"every part centre is at least 2 from the shallows trigger");
    require(dist2(c[0],c[2],kOrchardX,kOrchardZ)>=4.f,"every part centre is at least 2 from the orchard trigger");
-   require(dist2(c[0],c[2],-6.5f,0.f)>=0.09f,"every part centre is at least 0.3 from the west gate plate");
+   require(dist2(c[0],c[2],-6.f,0.f)>=0.09f,"every part centre is at least 0.3 from the west gate plate");
   }
  }
  // Discrete props under one unit across must be fully clear by

@@ -41,7 +41,7 @@ struct CameraFrame {
 };
 inline CameraFrame gameplayCameraFrame() { return CameraFrame{}; }
 // Town is the same oblique view, pulled in so a cook's hat still reads.
-// Gates at x = ±6.5 stay inside a 16:9 frame at this zoom.
+// Gates at x = ±6 stay inside a 16:9 frame at this zoom.
 inline constexpr float kTownZoom=1.45f;
 inline CameraFrame townCameraFrame() { CameraFrame f=gameplayCameraFrame(); f.zoom=kTownZoom; return f; }
 inline constexpr int kCameraReturnTicks=30; // smooth return to gameplay after a cinematic
@@ -121,14 +121,14 @@ inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.
 //
 // The problem: walker positions are per-area local coordinates (x in
 // [-7,7], z in [-9.28,9.28]), and gate travel teleports the party from one
-// area's gate to the adjacent area's opposite gate (Market east gate +6.5
-// -> Canal west gate -5). A camera that panned to the local centroid
-// would snap ~11.5 units west on every eastward crossing.
+// area's gate to the adjacent area's opposite gate (Market east gate +6
+// -> Canal west gate arrival -4.5). A camera that panned to the local
+// centroid would snap ~10.5 units west on every eastward crossing.
 //
 // The fix: the camera keeps a persistent world frame. focus is the party
 // centroid expressed in that frame; offset converts the current area's
 // local coordinates into it. On a gate crossing the offset is shifted by
-// the gate transform (east/west: 13 units, the gate-to-gate pitch;
+// the gate transform (east/west: 12 units, the gate-to-gate pitch;
 // north/south: 17.56 units), so the world focus moves only by the party's
 // own movement that tick. The rendered frame is the focus re-expressed in
 // the current area's local coordinates, so the existing renderer (which
@@ -140,7 +140,7 @@ inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.
 // Non-gate area changes (Technocopia entry/exit, the elevator, returning
 // to the counter) are scene changes, not walks through a gate: the camera
 // re-anchors there (a cut), exactly as the world teleports the party.
-inline constexpr float kWorldGatePitchX=13.f; // east gate +6.5 to west gate -6.5
+inline constexpr float kWorldGatePitchX=12.f; // east gate +6 to west gate -6
 inline constexpr float kWorldGatePitchZ=17.56f; // south gate +8.78 to north gate -8.78
 // The exploration pan clamp: the view center may sit past the walk edge
 // (x +/-7, z +/-9.28) into the adjacent area's strip, so it is the camera

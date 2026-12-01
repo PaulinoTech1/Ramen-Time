@@ -4778,7 +4778,7 @@ struct Session {
     // The Rail Conductor (Fourteen Seals M1): Square at the Union Station
     // platform (Portland Street east side south) challenges the Conductor.
     // Routes before the Union Station examine: the platform sits 4.0 from
-    // the station marker. The east gate (6.5,0) sits 2.5 away, so the
+    // the station marker. The east gate (6,0) sits 2.24 away, so the
     // Conductor GUARDS the east gate (see kGateGuards): the boss wins the
     // overlap lens (no !nearGate guard on this branch anymore; the M2 gate
     // rule is superseded for boss branches) and travel through the gate
@@ -4794,7 +4794,7 @@ struct Session {
     // The Brine Matriarch (Fourteen Seals M2): Square in the Quinsigamond
     // Lake shallows (east side south) challenges the Matriarch. The lake
     // holds no other landmark, egg, or fixed NPC, and the west gate
-    // (-6.5,0) sits 11.5 away, so no gate guard is needed. After the
+    // (-6,0) sits 11.18 away, so no gate guard is needed. After the
     // Matriarch is beaten the shallows are quiet.
     if(world.area==AreaId::QuinsigamondLake && world.nearLakeShallows(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrineMatriarch)].defeated) {
      if(startRegionalFight(BossId::BrineMatriarch,presence)) {
@@ -4909,8 +4909,8 @@ struct Session {
     // a short walk north from Kelley Square; the library itself is not
     // a modeled area, so the trigger sits on the square's north-east
     // side to make that walk legible. The pork house sits 8.06 away,
-    // the west gate to Canal 9.96 away, the east gate to Southbridge
-    // Street 4.61 away, and the north gate to Worcester Common 6.51
+    // the west gate to Canal 9.49 away, the east gate to Southbridge
+    // Street 4.24 away, and the north gate to Worcester Common 6.51
     // away, so no landmark, plaque, or gate conflict exists. After the
     // Archivist is beaten the record is closed.
     if(world.area==AreaId::KelleySquare && world.nearLibraryStacks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].defeated) {
@@ -4926,7 +4926,7 @@ struct Session {
     // Street, a short walk east from the Market; Shrewsbury Street
     // itself is not a modeled area, so the trigger sits on the Market's
     // south-east side to make that walk legible. The counter sits 9.60
-    // away, the east gate to Canal 3.35 away, and the west gate to
+    // away, the east gate to Canal 3.16 away, and the west gate to
     // Portland Street 11.40 away, so no landmark, plaque, or gate
     // conflict exists. After the Broker is beaten the chart is still.
     if(world.area==AreaId::Market && world.nearTradingFloor(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) {
@@ -5001,7 +5001,7 @@ struct Session {
     // Street's east side north examines the 1911 station, one verified
     // fact per press. The Census Hen routes first; the Salisbury
     // Mansion marker sits 3.0 away and the fixed landmarks route before
-    // the eggs; the east gate (6.5,0) sits 2.5 away, so the M2 gate rule
+    // the eggs; the east gate (6,0) sits 2.24 away, so the M2 gate rule
     // guards this branch exactly as the Totality wall and the Common do.
     if(world.area==AreaId::PortlandStreet && world.nearUnionStation(i) && !world.nearGate(i)) {
      unionStation.interact(static_cast<int>(i),world.visits[4],presence);
@@ -5119,8 +5119,8 @@ struct Session {
     // Worcester Common (Historical Worcester M9): Square at the City Hall
     // steps examines the Common, one verified fact per press. Boss
     // triggers and the Convergence route first, so a press at the (-5,0)
-    // midpoint challenges the Truffle Tyrant; the west gate (-6.5,0) sits
-    // 2.5 from the steps, so the M2 gate rule guards this branch exactly
+    // midpoint challenges the Truffle Tyrant; the west gate (-6,0) sits
+    // 2.24 from the steps, so the M2 gate rule guards this branch exactly
     // as the Totality wall does.
     if(world.area==AreaId::WorcesterCommon && worcesterCommon.nearCommon(world.walkers,i) && !world.nearGate(i)) {
      worcesterCommon.interact(static_cast<int>(i),world.visits[3],presence);
@@ -5134,7 +5134,7 @@ struct Session {
     // away and the Burnside plaque 3.0 away, so the fixed landmarks
     // route before the eggs; Turtle Boy sits 2.83 away and routes first
     // at the statue. The Common has no north gate and the nearest gate,
-    // east (6.5,0), sits 4.92 away, well outside the trigger, so no
+    // east (6,0), sits 4.47 away, well outside the trigger, so no
     // gate conflict exists; the M2 gate guard is kept for consistency
     // with the other landmarks.
     if(world.area==AreaId::WorcesterCommon && world.nearMechanicsHall(i) && !world.nearGate(i)) {
@@ -5149,7 +5149,7 @@ struct Session {
     // sits 2.24 away and routes before this branch; the Elm Park marker
     // and the 1850 convention marker sit 2.83 away and the fixed
     // landmarks route before the eggs; Turtle Boy sits 4.0 away and
-    // routes first at the statue. The west gate (-6.5,0) sits 2.5 away,
+    // routes first at the statue. The west gate (-6,0) sits 2.0 away,
     // so the gate's radius-1 zone and the tower's radius-2 zone
     // overlap, and the M2 gate rule guards this branch exactly as the
     // Common, the station, and the canal do.
@@ -5231,7 +5231,7 @@ struct Session {
     // challenges the Titan; the canal marker sits 6.4 away and the
     // fixed landmarks route before the eggs; Priya stands 5.0 away,
     // Dev 2.83 away, and the landmarks route before NPC talk. The
-    // west gate (-6.5,0) sits 2.5 away, inside the trigger's reach
+    // west gate (-6,0) sits 2.24 away, inside the trigger's reach
     // for a player standing at the gate, so the M2 gate rule guards
     // this branch exactly as Union Station does.
     if(world.area==AreaId::Canal && world.nearBlackstoneCanal(i) && !world.nearGate(i)) {
@@ -5244,7 +5244,7 @@ struct Session {
     // learned society, one verified fact per press. Norwich Street
     // holds no other landmark, no Easter egg, no boss trigger, and
     // no fixed NPC, so nothing overlaps the trigger; the east gate
-    // sits 6.5 away, so no gate conflict exists. The Broth Walkers
+    // sits 6.32 away, so no gate conflict exists. The Broth Walkers
     // spawn here, but the fixed landmarks route before them. The M2
     // gate guard is kept for consistency with the other landmarks.
     if(world.area==AreaId::NorwichStreet && world.nearAntiquarianSociety(i) && !world.nearGate(i)) {
