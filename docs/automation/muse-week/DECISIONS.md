@@ -2779,3 +2779,42 @@ Landing commits: c0edb9255fcbf6309b8f65c71b04534f4cad6939
 11b9356e38a67c8e5daf6f9561c727a1bffe6966 (stray .tools class
 files removed, GameActivity CRLF restored). This entry lands as
 the DECISIONS follow-up commit.
+
+## 2026-12-01 connector enlargement: scoped checksum re-baseline 1727 to 346
+
+Boss directive 2026-12-01 07:15 EST: between-area connector
+spaces are cramped; enlarge them (open areas were already
+enlarged 2026-11-25; connectors were not covered). Boss split
+2026-12-01 11:32 EST held this batch out of the demo subset.
+Boss authorized landing 2026-12-01 14:00 EST only if integrated
+re-measurement on the landed subset reproduced exactly
+HOST_BENCH_CHECKSUM=346 with all gates green.
+
+Change: east/west gates +/-6.5 to +/-6.0, kWorldGatePitchX 12,
+arrival formation widened (rows 1.5/2.5/3.5, cross -1.2..1.2).
+Usable east/west trigger disc 2.5274 to 3.1416 sq units
+(+24.3%); arrival footprint 2.88 to 7.20 sq units (+150%).
+Guard effect unchanged by recomputation: 10 overlaps including
+the Golden exclusion, 9 guard entries across 8 guarded gates,
+Portland west guarded by Census Hen and Lantern Fowl, Truffle
+guard kept, Broth Broker still out at d2=10.0. Tether lone-runner
+stall preserved.
+
+Checksum: the bench world digest includes arrival x after an
+east/west crossing. Scoped re-baseline under Boss's enlargement
+directive: old 1727, new 346. Isolation: subset batches verified
+1727 before this change; integrated re-measurement on the landed
+subset reproduced exactly 346 on VM and PS5Killer MSVC with all
+gates green (298/298 both legs, NDK, controllers compile, Java
+legs, coherence, challenger probes). No other checksum-moving
+change is bundled.
+
+Invariants otherwise held: no save-format change (43 records),
+snapshot 139, JNI 156/139, input stride 13, kMaxPlayers 12.
+Wednesday demo stays installed 0.1.55/fe463ceb. Device proof for
+enlarged connectors is owed Thursday after Boss installs; no
+install by Muse.
+
+Landing commit: e0d7a5ec8af2789d77f341658a4e669dcfd5a3bc
+(parent 7be259fffad3d1c4e672cebf8f3c29d79fdc5124, 24 paths).
+This entry lands as the DECISIONS follow-up commit.
