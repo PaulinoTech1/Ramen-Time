@@ -1867,13 +1867,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    boolean noController=true; for(int id:controllers.assignments.devices) noController&=id<0;
    final String worldContent=worldText(mask).replace("Press Confirm","Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))).replace("Press Collect","Press Square").replace("Press Map",noController?"Tap WORLD MAP":"Press "+buttonLabel(controllers.keyCodeFor(-1,"Map")));
    genoSceneShown=worldContent.startsWith(HudFocus.GENO_LESSON_HEADER);
-   // DEV-131: the world branch never read the connected flags, so a pad
-   // that dropped while walking showed no DISCONNECTED token (the lobby
-   // and opening branches already name dropped players). Same flags and
-   // helper as the opening branch; the touch-player carve-out rides in
-   // controls[*+5] (publish() reports a touch P1 as connected).
-   boolean[] worldConnected=new boolean[12]; for(int p=0;p<12;p++) worldConnected[p]=controls[p*STRIDE+5]>0;
-   final String label=HudFocus.worldLabel(worldContent,mask,worldConnected);
+   // DEV-131: the disconnected token rides directly under the guide's
+   // title line (HudFocus.withDisconnected), derived from the slot
+   // assignments. The earlier form appended it after the whole guide,
+   // below the fold, and read the frame input flags, which report a
+   // touch-driven P1 as connected even after its pad dropped.
+   final String label=HudFocus.withDisconnected(worldContent,controllers.assignments.identities,controllers.assignments.devices);
    runOnUiThread(()->{ boolean changed=!label.equals(lastWorldContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(worldContent.startsWith("CONVERSATION") && cues!=null) { int cue=chatCue(); if(cue!=0) cues.playChatCue(cue>>>16,cue&0xffff); } } lastWorldContent=label; });
   }
   else if(!inFortune && !inWorld && inCounter && (hudDirty || ++frames%10==0)) {
@@ -1888,17 +1887,15 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    else if(exploreReason.isEmpty()) text.append("\nPress "+buttonLabel(controllers.keyCodeFor(-1,"Explore"))+" to leave the market.");
    if(catRefused) text.append("\nCat interaction needs an open counter, the stray to have arrived, and customer dialogue closed.");
    if(counterWasRefused) { String reason=counterRefusalText(); if(!reason.isEmpty()) text.append("\n").append(reason); }
-   final String label=profileLabel(text.toString()); runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!counterContent.equals(lastCounterContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(counterContent.contains("Ate ") && cues!=null) cues.playSlurp(); } lastCounterContent=counterContent; } });
+   final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->{ if(!hud.getText().toString().equals(label)) { boolean changed=!counterContent.equals(lastCounterContent); showHud(label); if(changed) { hudScroll.scrollTo(0,0); if(counterContent.contains("Ate ") && cues!=null) cues.playSlurp(); } lastCounterContent=counterContent; } });
   }
   else if(!inFortune && !inWorld && !inCounter && inOpening && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
    StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to resume / "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+" controllers":"")+"\n").append(openingText()).append('\n');
    String cine=cinematicText(); if(!cine.isEmpty() && !FightHudPolicy.isLiveQtePrompt(cine)) text.append(cineHud(cine)).append('\n'); // single-surface rule: the central cue carries a live prompt (including tutorial practice), so the body never duplicates it; unlike the fight branch there is no live-fight gate because the cue shows for any live prompt
    if(!walkingScene || paused) text.append(snapshot[126]>=3?"Left stick: walk | Confirm: interact":snapshot[126]<1?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" or "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?"Hold "+buttonLabel(controllers.keyCodeFor(-1,"Charge"))+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue.":"");
-   // Single-surface rule: the opening names disconnected players only; ready players state nothing (the lobby already taught assignments).
-   boolean[] openingConnected=new boolean[12]; for(int p=0;p<12;p++) openingConnected[p]=controls[p*STRIDE+5]>0;
-   String openingDisconnected=HudFocus.disconnectedLine(mask,openingConnected); if(!openingDisconnected.isEmpty()) text.append("\n").append(openingDisconnected);
-   final String label=profileLabel(text.toString()); runOnUiThread(()->showHud(label));
+   // Single-surface rule: the opening names disconnected players only; ready players state nothing (the lobby already taught assignments). The token rides under the title line, as in the world branch (DEV-131).
+   final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->showHud(label));
   }
   else if(!inFortune && !inWorld && !inOpening && !inCounter && (hudDirty || ++frames%10==0)) {
    hudDirty=false;
@@ -1947,11 +1944,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(liveFightText) {
     String[] tokens=new String[12]; int tokenCount=0;
     int cap=eggCap();
-    for(int p=0;p<12;p++) if((mask&(1<<p))!=0) tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],controls[p*STRIDE+5]<=0,pickupDelta(p),cap);
+    for(int p=0;p<12;p++) if((mask&(1<<p))!=0) tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],HudFocus.disconnected(controllers.assignments.identities[p],controllers.assignments.devices[p]),pickupDelta(p),cap);
     if(tokenCount>0) party.append(FightHudPolicy.partyLine(tokens,tokenCount)).append('\n');
    } else {
     for(int p=0;p<12;p++) if((mask&(1<<p))!=0) {
-     party.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":controls[p*STRIDE+5]>0?"":" DISCONNECTED").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
+     party.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":HudFocus.disconnected(controllers.assignments.identities[p],controllers.assignments.devices[p])?" DISCONNECTED":"").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
      int pickup=pickupDelta(p); if(pickup>0) party.append(" +").append(pickup);
      if(snapshot[p*10+9]>0) party.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
      party.append('\n');

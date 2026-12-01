@@ -65,27 +65,46 @@ final class HudFocus {
  static boolean cueShown(boolean paused,boolean liveQtePrompt,String cinematicDisplay) {
   return !paused && liveQtePrompt && !isGenoLesson(cinematicDisplay);
  }
- /** The opening branch names disconnected players only, one token per
-  * player in slot order: "P3 DISCONNECTED · P7 DISCONNECTED". Ready
-  * players state nothing (the lobby already taught assignments). The
+ /** A slot is disconnected when its identity is reserved but no device
+  * is assigned (the lobby's derivation: LobbyRows.slotStatus reads the
+  * same state as "Reconnect your controller"). This is an assignment
+  * fact, not an input fact: publish() reports a touch-driven P1 as
+  * connected to the simulation, so the frame input flags cannot tell
+  * a dropped pad from touch play. A touch-only P1 holds no reserved
+  * identity and never reads as disconnected; a pad-joined P1 whose
+  * pad dropped keeps the token while touch fallback carries input,
+  * because the slot is still reserved. Reconnect, reclaim, and
+  * release all clear the state at its source, so the token clears on
+  * the next HUD refresh with no extra bookkeeping. */
+ static boolean disconnected(String identity,int device) {
+  return identity!=null && device<0;
+ }
+ /** The disconnected line: one token per disconnected slot in slot
+  * order, "P3 DISCONNECTED · P7 DISCONNECTED". Connected and absent
+  * slots state nothing (the lobby already taught assignments). The
   * token form matches the fight party line's DISCONNECTED token. */
- static String disconnectedLine(int mask,boolean[] connected) {
-  if(connected==null) return "";
+ static String disconnectedLine(String[] identities,int[] devices) {
+  if(identities==null || devices==null) return "";
   StringBuilder out=new StringBuilder();
-  for(int p=0;p<12;p++) {
-   if((mask&(1<<p))==0 || connected[p]) continue;
+  int slots=Math.min(Math.min(identities.length,devices.length),12);
+  for(int p=0;p<slots;p++) {
+   if(!disconnected(identities[p],devices[p])) continue;
    if(out.length()>0) out.append(" · ");
    out.append("P").append(p+1).append(" DISCONNECTED");
   }
   return out.toString();
  }
- /** The world label: the world content plus the disconnected line the
-  * opening branch appends, so a pad that drops while walking shows its
-  * token in the world HUD too (DEV-131: the world branch never read
-  * the connected flags, so the token had nowhere to come from). With
-  * no disconnects the label is exactly the world content. */
- static String worldLabel(String worldContent,int mask,boolean[] connected) {
-  String line=disconnectedLine(mask,connected);
-  return line.isEmpty()?worldContent:worldContent+"\n"+line;
+ /** The text with the disconnected line inserted directly under its
+  * title line, so the token is the first body line and stays on glass
+  * without scrolling (DEV-131: the line used to ride at the end of
+  * the world guide, below the fold of the scrollable HUD card, so a
+  * pad that dropped while walking showed touch controls and no
+  * visible token). With no disconnects the text is unchanged. */
+ static String withDisconnected(String text,String[] identities,int[] devices) {
+  String line=disconnectedLine(identities,devices);
+  if(line.isEmpty() || text==null) return text;
+  int split=text.indexOf('\n');
+  if(split<0) return text.isEmpty()?"\n"+line:text+"\n"+line;
+  return text.substring(0,split+1)+line+"\n"+text.substring(split+1);
  }
 }

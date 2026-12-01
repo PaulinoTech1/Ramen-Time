@@ -67,24 +67,39 @@ public final class HudFocusChecks {
   check(!HudFocus.cueShown(false,false,"TITLE\nDODGE!"),"non-live display hides the cue");
   check(!HudFocus.cueShown(false,true,HudFocus.GENO_LESSON_HEADER+"\nPRESS CONFIRM!"),"Geno prompt hides the cue");
   check(HudFocus.cueShown(false,true,HudFocus.GENO_LESSON_HEADER+"S\nPRESS CONFIRM!"),"non-Geno title shows the cue");
-  // Disconnected line: present + disconnected only, slot order, fight token form.
-  check(HudFocus.disconnectedLine(0,new boolean[12]).equals(""),"no presence names nobody");
-  check(HudFocus.disconnectedLine(4095,new boolean[]{true,true,true,true,true,true,true,true,true,true,true,true}).equals(""),"all connected names nobody");
-  check(HudFocus.disconnectedLine(1,new boolean[12]).equals("P1 DISCONNECTED"),"lone disconnected player is named");
-  check(HudFocus.disconnectedLine(5,new boolean[]{false,true,false,false,false,false,false,false,false,false,false,false}).equals("P1 DISCONNECTED · P3 DISCONNECTED"),"two disconnected players join in slot order");
-  check(HudFocus.disconnectedLine(4095,new boolean[12]).equals("P1 DISCONNECTED · P2 DISCONNECTED · P3 DISCONNECTED · P4 DISCONNECTED · P5 DISCONNECTED · P6 DISCONNECTED · P7 DISCONNECTED · P8 DISCONNECTED · P9 DISCONNECTED · P10 DISCONNECTED · P11 DISCONNECTED · P12 DISCONNECTED"),"all twelve disconnected join in slot order");
-  check(HudFocus.disconnectedLine(2,new boolean[12]).equals("P2 DISCONNECTED"),"absent players are skipped even when flagged disconnected");
-  check(HudFocus.disconnectedLine(3,new boolean[]{true,false,true,true,true,true,true,true,true,true,true,true}).equals("P2 DISCONNECTED"),"connected players are skipped");
-  check(HudFocus.disconnectedLine(4095,null).equals(""),"null flags name nobody");
-  check(HudFocus.disconnectedLine(4096,new boolean[12]).equals(""),"bits above the roster are ignored");
-  // World label (DEV-131): the world HUD appends the same disconnected
-  // line the opening branch appends; with no disconnects it is exactly
-  // the world content.
-  check(HudFocus.worldLabel("Next: take the gate.",0,new boolean[12]).equals("Next: take the gate."),"world label is unchanged with no presence");
-  check(HudFocus.worldLabel("Next: take the gate.",1,new boolean[]{true,true,true,true,true,true,true,true,true,true,true,true}).equals("Next: take the gate."),"world label is unchanged when the present player is connected");
-  check(HudFocus.worldLabel("Next: take the gate.",1,new boolean[12]).equals("Next: take the gate.\nP1 DISCONNECTED"),"world label appends the token for a dropped player");
-  check(HudFocus.worldLabel("Next: take the gate.",5,new boolean[]{false,true,false,false,false,false,false,false,false,false,false,false}).equals("Next: take the gate.\nP1 DISCONNECTED · P3 DISCONNECTED"),"world label joins two dropped players in slot order");
-  check(HudFocus.worldLabel("Next: take the gate.",4095,null).equals("Next: take the gate."),"world label with null flags is unchanged");
+  // Disconnected derivation (DEV-131): a reserved identity with no
+  // device is disconnected. A touch-only P1 holds no identity, so
+  // touch play alone never reads as a disconnect; a pad-joined slot
+  // whose pad dropped stays disconnected while touch fallback
+  // carries input. Reconnect, repeated disconnect, and release are
+  // one state sequence with no bookkeeping to stick.
+  check(!HudFocus.disconnected(null,-1),"touch-only slot is not disconnected");
+  check(HudFocus.disconnected("pad",-1),"reserved slot with no device is disconnected");
+  check(!HudFocus.disconnected("pad",7),"reserved slot with a device is connected");
+  String[] ids=new String[12]; int[] devs=new int[12]; java.util.Arrays.fill(devs,-1);
+  check(HudFocus.disconnectedLine(ids,devs).equals(""),"no reserved identities name nobody");
+  ids[0]="pad0"; check(HudFocus.disconnectedLine(ids,devs).equals("P1 DISCONNECTED"),"lone dropped pad is named");
+  devs[0]=7; check(HudFocus.disconnectedLine(ids,devs).equals(""),"reconnect clears the token");
+  devs[0]=-1; check(HudFocus.disconnectedLine(ids,devs).equals("P1 DISCONNECTED"),"repeated disconnect names the slot again");
+  ids[0]=null; check(HudFocus.disconnectedLine(ids,devs).equals(""),"released slot names nobody");
+  ids[0]="pad0"; ids[2]="pad2"; devs[1]=9; ids[1]="pad1";
+  check(HudFocus.disconnectedLine(ids,devs).equals("P1 DISCONNECTED · P3 DISCONNECTED"),"two dropped pads join in slot order, connected slot skipped");
+  for(int i=0;i<12;i++) { ids[i]="pad"+i; devs[i]=-1; }
+  check(HudFocus.disconnectedLine(ids,devs).equals("P1 DISCONNECTED · P2 DISCONNECTED · P3 DISCONNECTED · P4 DISCONNECTED · P5 DISCONNECTED · P6 DISCONNECTED · P7 DISCONNECTED · P8 DISCONNECTED · P9 DISCONNECTED · P10 DISCONNECTED · P11 DISCONNECTED · P12 DISCONNECTED"),"all twelve dropped pads join in slot order");
+  check(HudFocus.disconnectedLine(null,devs).equals(""),"null identities name nobody");
+  check(HudFocus.disconnectedLine(ids,null).equals(""),"null devices name nobody");
+  check(HudFocus.disconnectedLine(new String[]{"pad"},new int[]{-1,5}).equals("P1 DISCONNECTED"),"short arrays name only their slots");
+  // Placement (DEV-131 regression): the token is the first body line,
+  // directly under the title, never after the guide detail where the
+  // scrollable card folds it off glass.
+  String guide="Next: take the gate.\nWALKING | Worcester Public Market\nLandmarks: Market Square.\nP1 June walking";
+  check(HudFocus.withDisconnected(guide,new String[12],devs).equals(guide),"guide is unchanged with no disconnects");
+  String[] solo=new String[12]; solo[0]="pad0";
+  check(HudFocus.withDisconnected(guide,solo,devs).equals("Next: take the gate.\nP1 DISCONNECTED\nWALKING | Worcester Public Market\nLandmarks: Market Square.\nP1 June walking"),"token rides under the title, before the guide detail");
+  check(HudFocus.withDisconnected("Next: take the gate.",solo,devs).equals("Next: take the gate.\nP1 DISCONNECTED"),"single-line text gains the token as its body");
+  check(HudFocus.withDisconnected("",solo,devs).equals("\nP1 DISCONNECTED"),"empty text carries the token as its body");
+  check(HudFocus.withDisconnected(null,solo,devs)==null,"null text stays null");
+  devs[0]=3; check(HudFocus.withDisconnected(guide,solo,devs).equals(guide),"reconnected guide drops the token");
   System.out.println("HudFocusChecks: "+checks+" checks passed");
  }
 }
