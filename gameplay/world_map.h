@@ -256,13 +256,14 @@ inline bool bossSpotPosition(BossId id,float& x,float& z) {
 // (trigger radius 2 + gate radius 1, so overlap iff the centres are
 // 3.0 or less apart: the triggers are inclusive, so discs touching at
 // exactly 3.0 overlap too. No pair sits on the boundary (closest in
-// 2.50, closest out 3.10), so the strict test comparison agrees),
+// 0.30, closest out 3.35), so the strict test comparison agrees),
 // verified against bossSpotPosition and kAreas; the
 // world tests recompute every overlap from those same constants and
 // assert this table matches exactly, so the table cannot drift from the
-// triggers. The two near-misses are deliberately absent: the Archivist
-// Chick sits 3.10 from Kelley Square's north gate and the Broth Broker
-// 3.35 from the Market's east gate, so neither disc touches its gate.
+// triggers. The near-misses are deliberately absent: the Broth Broker
+// sits 3.35 from the Market's east gate and the Archivist Chick 4.61
+// from Kelley Square's east gate (6.51 from its north gate), so no
+// near-miss disc touches its gate.
 // The Golden Chicken rematch is deliberately absent too, although its
 // trigger sits 2.50 from the Market's west gate: the rematch opens only
 // after all fourteen seals, so guarding would seal the direct
@@ -279,7 +280,7 @@ inline constexpr std::array<GateGuard,9> kGateGuards{{
  {AreaId::PortlandStreet,-1,BossId::CensusHen},  // ledger office (-5,2), 2.50 from the west gate
  {AreaId::WorcesterCommon,1,BossId::Glassbeak},  // glass garden (5,2), 2.50 from the east gate
  {AreaId::PortlandStreet,1,BossId::RailConductor}, // rail platform (5,2), 2.50 from the east gate
- {AreaId::WorcesterCommon,-2,BossId::ChalkComb}, // geometry hall (0,3), 0.80 from the south gate: full coverage
+ {AreaId::WorcesterCommon,-2,BossId::ChalkComb}, // geometry hall (0,8.48), 0.30 from the south gate: full coverage
  {AreaId::PortlandStreet,-1,BossId::LanternFowl},// lantern house (-5,-2), 2.50 from the west gate: second guard
  {AreaId::KelleySquare,-1,BossId::ChashuEmperor},// pork house (-5,-2), 2.50 from the west gate
  {AreaId::Canal,-1,BossId::TonkotsuTitan},       // broth lab (-5,-2), 2.50 from the west gate
@@ -300,7 +301,10 @@ inline BossId livingGateGuard(AreaId area,int side,const BossProgress& progress)
 // post-first-loss errand and the first seal, then it turns off.
 // A single constant: hide once sealCount is at least this many.
 inline constexpr int kWayfindingArrowSealLimit=1;
-inline constexpr float kWayfindingArrowHideRange=1.5f;
+// Hide only inside the radius-1 gate trigger: at 1.5 the arrow vanished
+// half a unit before the prompt zone, leaving the last stretch to a
+// gate unguided when text was hidden.
+inline constexpr float kWayfindingArrowHideRange=0.9f;
 // Origin-side and arrival-side living guards for one map hop. A
 // Technocopia link has no street gate and therefore no guard.
 inline BossId hopOriginGuard(AreaId from,AreaId to,const BossProgress& progress) {

@@ -61,7 +61,18 @@ void requireModelSound(const Model& m,const char* what) {
 void requireRingAndGates(const Model& m) {
  for(const auto& p:m.parts) {
   if(partMaxY(p)>0.1f) require(ownedByAnyTrigger(p)||clearOfAllTriggers(p),"a raised part is owned by a trigger or clear of every trigger");
-  for(const auto& g:kCommonSceneGates) require(partClosestXZ(p,g.x,g.z)>=0.3f,"no part sits within 0.3 of a gate plate");
+  for(const auto& g:kCommonSceneGates) {
+   // The Chalk Comb geometry hall marker sits on the south gate it
+   // guards (full coverage by design), so its own marker parts are
+   // exempt from that gate's plate clearance; every other part and
+   // gate keeps the 0.3 rule.
+   bool guardMarker=false;
+   for(const auto& t:kCommonSceneTriggers) {
+    const float dx=t.x-g.x,dz=t.z-g.z;
+    if(dx*dx+dz*dz<=0.1f && centreDistXZ(p,t.x,t.z)<=triggerRadius(t)) guardMarker=true;
+   }
+   if(!guardMarker) require(partClosestXZ(p,g.x,g.z)>=0.3f,"no part sits within 0.3 of a gate plate");
+  }
  }
 }
 } // namespace
@@ -113,7 +124,7 @@ int main() {
  const auto& def=kAreas[static_cast<std::size_t>(AreaId::WorcesterCommon)];
  require(near(kCommonSceneGates[0].x,def.westGateX) && near(kCommonSceneGates[0].z,0.f),"the west gate is at (-6.5,0)");
  require(near(kCommonSceneGates[1].x,def.eastGateX) && near(kCommonSceneGates[1].z,0.f),"the east gate is at (6.5,0)");
- require(near(kCommonSceneGates[2].x,0.f) && near(kCommonSceneGates[2].z,def.southGateZ),"the south gate to Kelley Square is at (0,6.1)");
+ require(near(kCommonSceneGates[2].x,0.f) && near(kCommonSceneGates[2].z,def.southGateZ),"the south gate to Kelley Square is at (0,8.78)");
  require(def.south==AreaId::KelleySquare,"the south gate leads to Kelley Square");
  require(def.southStreet!=nullptr && std::string(def.southStreet)=="Main Street","the south gate street is Main Street");
  // --- Clear rings around triggers, and clear gate plates ---

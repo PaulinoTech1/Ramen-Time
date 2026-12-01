@@ -415,6 +415,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean useAntidote(int player);
  private Button qtePrompt,worldPause,textToggle;
  private boolean textHidden; // TextHidePolicy: Create (or the touch toggle) hides the passive text panel; not saved
+ private boolean textToggleOffered; // last showHud offer verdict; the input path gates controller focus on it
+ private boolean textToggleFocused; // controller focus sits on the toggle (D-pad focuses, Confirm activates); cleared when the offer ends or the toggle fires
  private String lastQte="",qteAction=""; private boolean lastQtePaused;
  private volatile boolean genoSceneShown;
  private native int fightMaxHealth();
@@ -615,7 +617,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   touchPlayer=saved!=null?saved.getBoolean("touchPlayer"):checkpoint.getBoolean("touchPlayer",false);
   try { music=new MusicController(this); music.scene(false); }
   catch(RuntimeException error) { music=null; android.util.Log.w("RamenMusic","Music initialization unavailable; continuing silently"); }
-  try { cues=new CuePlayer(); }
+  try { cues=new CuePlayer(this); }
   catch(RuntimeException error) { cues=null; }
   try { voice=new VoiceSpeaker(this); }
   catch(RuntimeException error) { voice=null; }
@@ -786,8 +788,18 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars());
  }
  private void toggleTextHidden() {
-  textHidden=!textHidden; hudDirty=true;
+  textHidden=!textHidden; textToggleFocused=false; hudDirty=true;
   if(hud!=null) showHud(lastHudSource); // re-apply now; the frame loop refreshes the content next
+ }
+ // The toggle button's presentation from the offer/focus state (TextHidePolicy): visibility, the
+ // focus-marker label, and a tint change as the redundant cue. Called by showHud every frame and
+ // by the input path when focus moves, so the two never disagree.
+ private void refreshTextToggle() {
+  if(textToggle==null) return;
+  if(!textToggleOffered) textToggleFocused=false;
+  textToggle.setVisibility(textToggleOffered?View.VISIBLE:View.GONE);
+  textToggle.setText(TextHidePolicy.focusLabel(textHidden,textToggleFocused));
+  textToggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(textToggleFocused?0xff33485f:0xff30343e));
  }
  private boolean createBoundToAction(int deviceId) {
   for(String action:MappingProfile.ACTIONS) if(controllers.keyCodeFor(deviceId,action)==KeyEvent.KEYCODE_BUTTON_SELECT) return true;
@@ -820,10 +832,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // TextHidePolicy: there is always a way to clear the text; choices (pause, map, menus, conversations) always show.
   boolean textMenuOpen=inCounter || inSoy || inBuilder || inChallenge || inCooking || inFortune || TextHidePolicy.suiteMenuOpen(bossSuite,fightActiveCached);
   if(TextHidePolicy.hidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString())) hudScroll.setVisibility(View.GONE);
-  if(textToggle!=null) {
-   boolean offerToggle=!TextHidePolicy.forcedVisible(paused,mapIsOpen,textMenuOpen,text.toString()) && (textHidden || text.length()>0);
-   textToggle.setVisibility(offerToggle?View.VISIBLE:View.GONE); textToggle.setText(TextHidePolicy.toggleLabel(textHidden));
-  }
+  textToggleOffered=TextHidePolicy.offered(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
+  refreshTextToggle();
   hud.controlLabels(action->buttonLabel(controllers.keyCodeFor(-1,action)));
   if(HudFocus.touchHintsAllowed(paused,liveFight,touchMode,inWorld,mapIsOpen,text.toString())) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
   hud.bossMaximum(fightMaxHealth()); boolean hudChanged=!hud.getText().toString().contentEquals(text); if(hudChanged) { hud.setText(text); if(liveFight) hudScroll.scrollTo(0,0); }
@@ -1329,6 +1339,20 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
    return true; // Menu input never reaches combat while paused, even before joining.
   }
+  // TextHidePolicy controller access (Boss device finding 2026-12-01): Create toggles from any
+  // gamepad, joined or not (the slot gate below silently dropped it before joining), and while
+  // the toggle button is offered, D-pad up/down focuses it and Confirm activates it, so a pad
+  // with Create bound to an action still has a controller path. The offered states exclude every
+  // menu and map surface, so focus never steals a menu key; an activating Confirm is consumed
+  // here and never publishes an interact.
+  if(e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0) {
+   if(TextHidePolicy.createToggles(e.getKeyCode(),KeyEvent.KEYCODE_BUTTON_SELECT,createBoundToAction(e.getDeviceId()))) { toggleTextHidden(); return true; }
+   if(!menuActive() && !choiceModalCached && !(bossSuite && !fightActiveCached) && !mapOpen()) {
+    if(TextHidePolicy.confirmActivates(textToggleFocused,textToggleOffered,e.getKeyCode(),controllers.keyCodeFor(e.getDeviceId(),"Confirm"))) { toggleTextHidden(); return true; } // Confirm first: a profile with Confirm on the D-pad still activates on the second press
+    if(TextHidePolicy.focusKey(e.getKeyCode(),KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN,textToggleOffered)) { textToggleFocused=true; refreshTextToggle(); return true; }
+    if(textToggleFocused && controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) { textToggleFocused=false; refreshTextToggle(); } // Back drops focus; the dodge below still runs
+   }
+  }
   if(p>=0) {
    boolean down=e.getAction()==KeyEvent.ACTION_DOWN;
    if((menuActive() || choiceModalCached || (bossSuite && !fightActiveCached) || !down) && (e.getKeyCode()==KeyEvent.KEYCODE_DPAD_UP || e.getKeyCode()==KeyEvent.KEYCODE_DPAD_DOWN)) { // choiceModalCached: digital D-pad keys set the same menu held flags the hat folds into, so choice modals (incl. Miss Ramen ordering) accept them too
@@ -1344,8 +1368,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Guard")) { guardHeld[p]=down; publish(); } // L1 Guard is held, not one-shot (D6)
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Explore")) { exploreKeyHeld[p]=down; publish(); } // L2 held: aim-hold in fights
    if(down && e.getRepeatCount()==0) {
-    if(TextHidePolicy.createToggles(e.getKeyCode(),KeyEvent.KEYCODE_BUTTON_SELECT,createBoundToAction(e.getDeviceId()))) toggleTextHidden();
-    else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(10); } }
+    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(10); } }
     else if(mapOpen()) { // the map is open: D-pad left/right cycles the destination, Dodge or Map closes it (owner only)
      if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT && p==mapOwner()) { mapDest=(mapDest+9)%10; mapDestination(mapDest); hudDirty=true; }
      else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT && p==mapOwner()) { mapDest=(mapDest+1)%10; mapDestination(mapDest); hudDirty=true; }

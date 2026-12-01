@@ -114,7 +114,7 @@ int main() {
   require(kUnionStationX-kRailPlatformX==0.f && kRailPlatformZ-kUnionStationZ==4.f,"Union examine and rail platform stay 4.0 apart");
   const auto& def=kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)];
   require(def.westGateX==-6.5f && def.eastGateX==6.5f,"west and east gates stay at x -6.5 and 6.5");
-  require(def.southGateZ==9.28f,"south gate stays at z 9.28");
+  require(def.southGateZ==8.78f,"south gate stays at z 8.78");
   require(def.south==AreaId::SouthbridgeStreet && def.southStreet!=nullptr && std::strcmp(def.southStreet,"Green Street and Franklin Street")==0,"south gate still leads to Southbridge Street via Green Street and Franklin Street");
   require(kUnionStationX+1.5f==def.eastGateX,"east gate stays 2.5 from the Union examine");
   const auto& lobby=kAreas[static_cast<std::size_t>(AreaId::TechnocopiaLobby)];
@@ -156,7 +156,7 @@ int main() {
   // Gate plates from native.cpp drawDistrict: west/east plates are
   // 1.0 wide in x and 1.6 in z at (+/-6.5,0); the south plate is 1.6
   // wide in x and 1.0 in z at (0,6.1).
-  const float gates[][4]={{-6.5f,0.f,0.5f,0.8f},{6.5f,0.f,0.5f,0.8f},{0.f,9.28f,0.8f,0.5f}};
+  const float gates[][4]={{-6.5f,0.f,0.5f,0.8f},{6.5f,0.f,0.5f,0.8f},{0.f,8.78f,0.8f,0.5f}};
   for(const auto& f:kPortlandPropFootprints) {
    for(const auto& t:triggers) {
     const float d=pointRectDist(t[0],t[1],f.x,f.z,f.hx,f.hz);

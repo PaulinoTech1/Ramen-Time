@@ -9,6 +9,7 @@
 // tests pin the full path: defeat -> clue shown -> task offered -> task
 // state advances through play -> return -> retry. The retry path and the
 // victory path are pinned unchanged.
+#include <cmath>
 #include <iostream>
 #include <string>
 #include <memory>
@@ -175,6 +176,66 @@ int main() {
   require(loadWorld(savedWorld,r.world),"the world record restores");
   require(r.explorationGoal()==goalBefore,"the restored session derives the identical objective");
   require(r.objectiveArea()==s.objectiveArea(),"the restored session plots the identical destination");
+ }
+ // --- The route is walkable end to end (Boss 2026-12-01 playtest:
+ // "I couldn't get to miss ramen for the bowls on the first quest").
+ // The blocks above teleport to gate centers; this block walks the
+ // party through production Session::step inputs: Market spawn ->
+ // west gate -> Portland Street -> south gate -> Southbridge Street
+ // -> diner tour, asserting the guidance derivation names the correct
+ // next action at every hop. Three route facts are pinned with it:
+ // the north/south gate discs sit inside the walk rect (a disc
+ // centered on the edge loses half its trigger to the clamp), the
+ // wayfinding arrow stays up until the walker is inside the trigger
+ // disc (hide range below the trigger radius), and a press in the
+ // diner/west-gate overlap examines during the Recovery stay instead
+ // of dying between the gate rule and the stay block.
+ {
+  require(kWayfindingArrowHideRange<1.f,"the arrow hides only inside the gate trigger radius");
+  for(const auto& def:kAreas) {
+   if(def.south!=AreaId::Count) require(def.southGateZ<=8.78f,"a south gate disc sits inside the walk rect");
+   if(def.north!=AreaId::Count) require(def.northGateZ>=-8.78f,"a north gate disc sits inside the walk rect");
+  }
+  HEAP_SESSION(s); startOpening(s); loseFight(s);
+  require(s.world.exploring && s.world.area==AreaId::Market,"the walk starts in the Market after the loss");
+  auto walkTo=[&](float tx,float tz,int maxTicks) {
+   for(int t=0;t<maxTicks;t++) {
+    const auto& w=s.world.walkers[0];
+    const float dx=tx-w.x,dz=tz-w.z,d=std::sqrt(dx*dx+dz*dz);
+    if(d<0.1f) return true;
+    auto in=idle(); in[0].x=dx/d; in[0].z=dz/d; s.step(in,1);
+   }
+   return false;
+  };
+  auto press=[&]() { auto in=idle(); in[0].interact=true; s.step(in,1); s.step(idle(),1); };
+  const auto& market=kAreas[static_cast<std::size_t>(AreaId::Market)];
+  require(has(s.explorationGoal(),"Take the west gate"),"the Market hop names the west gate");
+  float wx=0,wz=0;
+  require(s.wayfindingWaypoint(wx,wz) && wx==market.westGateX && wz==0.f,"the Market waypoint is the west gate");
+  require(walkTo(market.westGateX,0.f,3000),"the party walks to the Market west gate");
+  require(s.world.nearGate(0) && s.world.gateSide(0)==-1,"the west gate trigger holds the walker");
+  require(has(s.gatePromptLines(1),"Press Confirm to go"),"the west gate prompt names the press");
+  press();
+  require(s.world.area==AreaId::PortlandStreet,"the west gate press crosses to Portland Street");
+  const auto& portland=kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)];
+  require(has(s.explorationGoal(),"Take the south gate"),"the Portland hop names the south gate");
+  require(s.wayfindingWaypoint(wx,wz) && wx==0.f && wz==portland.southGateZ,"the Portland waypoint is the south gate");
+  require(walkTo(0.f,portland.southGateZ,4000),"the party walks to the Portland south gate");
+  require(s.world.nearGate(0) && s.world.gateSide(0)==-2,"the south gate trigger holds the walker");
+  require(has(s.gatePromptLines(1),"Press Confirm to go"),"the south gate prompt names the press");
+  press();
+  require(s.world.area==AreaId::SouthbridgeStreet,"the south gate press crosses to Southbridge Street");
+  require(has(s.explorationGoal(),"west side"),"the Southbridge hop names the diner side");
+  require(s.wayfindingWaypoint(wx,wz) && wx==kMissRamenX && wz==kMissRamenZ,"the Southbridge waypoint is the diner");
+  require(walkTo(-6.f,-0.5f,4000),"the party walks to the diner/gate overlap");
+  require(s.missRamen.nearDiner(s.world.walkers,0) && s.world.nearGate(0),"the overlap point is inside both triggers");
+  press();
+  require(s.world.area==AreaId::SouthbridgeStreet && s.missRamen.interactionsThisVisit==1,"the overlap press examines during the stay instead of dying");
+  require(walkTo(kMissRamenX,kMissRamenZ,4000),"the party walks to the diner");
+  require(s.missRamen.nearDiner(s.world.walkers,0) && !s.world.nearGate(0),"the diner trigger holds the walker clear of the gate");
+  for(int e=0;e<9;e++) press();
+  require(s.missRamen.sequenceComplete && s.missInterior.sequenceComplete,"the walked presses finish the tour");
+  require(has(s.explorationGoal(),"The errand is done"),"the completed walk names the return");
  }
  // --- Winning retires the errand, even mid-tour. ---
  {

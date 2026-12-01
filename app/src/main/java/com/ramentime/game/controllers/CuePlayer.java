@@ -1,4 +1,5 @@
 package com.ramentime.game.controllers;
+import android.content.Context;
 import android.media.*;
 import android.os.*;
 import java.util.ArrayList;
@@ -25,6 +26,11 @@ final class CuePlayer {
  private final CueMixer.Queue queue=new CueMixer.Queue();
  private final HandlerThread thread;
  private final Handler audio;
+ private AudioManager audioManager=null; // assigned in the constructor; null until then so the teardown lambda captures definitely-assigned fields
+ private AudioDeviceCallback routeCallback=null;
+ private int[] routeKey=new int[0];
+ private int underrunSteps;
+ private int lastUnderrunCount;
  private final AtomicBoolean closeOnce=new AtomicBoolean();
  private volatile boolean closed;
  // Audio-thread confined: track, voices, block, running.
@@ -42,16 +48,53 @@ final class CuePlayer {
     if(!ensureTrack()) { voices.clear(); running=false; if(queue.size()>0) audio.post(this); return; }
     CueMixer.mixBlock(block,voices);
     if(!writeBlock()) { releaseTrack(); voices.clear(); running=false; if(queue.size()>0) audio.post(this); return; }
+    if(noteUnderruns()) releaseTrack(); // starved on this route: rebuild larger next block, voices keep their place
    } catch(RuntimeException ignored) { releaseTrack(); voices.clear(); running=false; return; }
    if(!voices.isEmpty() || queue.size()>0) { running=false; audio.post(this); }
    else { pauseTrack(); running=false; }
   }
  };
- private final Runnable teardown=() -> { voices.clear(); releaseTrack(); };
- CuePlayer() {
-  thread=new HandlerThread("ramen-cues");
+ private final Runnable teardown=() -> {
+  if(audioManager!=null && routeCallback!=null) { try { audioManager.unregisterAudioDeviceCallback(routeCallback); } catch(RuntimeException ignored) {} }
+  voices.clear(); releaseTrack();
+ };
+ CuePlayer(Context context) {
+  thread=new HandlerThread("ramen-cues",android.os.Process.THREAD_PRIORITY_AUDIO);
   thread.start();
   audio=new Handler(thread.getLooper());
+  AudioManager manager=null;
+  if(context!=null) { try { manager=(AudioManager)context.getSystemService(Context.AUDIO_SERVICE); } catch(RuntimeException ignored) { manager=null; } }
+  audioManager=manager;
+  routeKey=sinkIds();
+  routeCallback=new AudioDeviceCallback() {
+   @Override public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) { onRouteChanged(); }
+   @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) { onRouteChanged(); }
+  };
+  if(audioManager!=null) { try { audioManager.registerAudioDeviceCallback(routeCallback,audio); } catch(RuntimeException ignored) {} }
+ }
+ /** Sink device ids for the route policy; a failed query keeps the last known route. */
+ private int[] sinkIds() {
+  if(audioManager==null) return routeKey;
+  try {
+   AudioDeviceInfo[] devices=audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+   int count=0;
+   for(AudioDeviceInfo device:devices) if(device.isSink()) count++;
+   int[] ids=new int[count];
+   int at=0;
+   for(AudioDeviceInfo device:devices) if(device.isSink()) ids[at++]=device.getId();
+   return ids;
+  } catch(RuntimeException ignored) { return routeKey; }
+ }
+ /** Route change on the audio thread: a track built for the old route is released so the
+  * next block renegotiates buffer and sample rate for the new route (external output). */
+ private void onRouteChanged() {
+  if(closed) return;
+  int[] next=sinkIds();
+  if(AudioRoutePolicy.shouldRebuildCueTrack(track!=null,routeKey,next)) {
+   releaseTrack();
+   routeKey=next;
+   if(!voices.isEmpty() || queue.size()>0) audio.post(pump);
+  } else routeKey=next;
  }
  void playDamage() { offer(CueMixer.Kind.DAMAGE,0,0); }
  /** Sharp bright crack when a player's egg connects with a boss (Batch B/A6): distinct from the damage sweep (lower, longer) and the pop. Throttled so 12 players cannot stack cues. */
@@ -113,13 +156,15 @@ final class CuePlayer {
   if(track!=null) return true;
   try {
    int min=AudioTrack.getMinBufferSize(CueMixer.RATE,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT);
-   int bytes=Math.max(min,CueMixer.BLOCK_FRAMES*2*4);
+   int bytes=AudioRoutePolicy.cueBufferBytes(min,CueMixer.RATE,CueMixer.BLOCK_FRAMES,2,underrunSteps);
    track=new AudioTrack.Builder()
     .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
     .setAudioFormat(new AudioFormat.Builder().setSampleRate(CueMixer.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
     .setBufferSizeInBytes(bytes).setTransferMode(AudioTrack.MODE_STREAM).build();
    if(track.getState()!=AudioTrack.STATE_INITIALIZED) { releaseTrack(); return false; }
    track.play();
+   lastUnderrunCount=track.getUnderrunCount();
+   routeKey=sinkIds();
    return true;
   } catch(RuntimeException ignored) { releaseTrack(); return false; }
  }
@@ -141,11 +186,25 @@ final class CuePlayer {
    return true;
   } catch(RuntimeException ignored) { return false; }
  }
+ /** True when the track starved since the last block: the cushion grows one step and the
+  * caller rebuilds the track at the larger size. */
+ private boolean noteUnderruns() {
+  if(track==null) return false;
+  try {
+   int count=track.getUnderrunCount();
+   int delta=count-lastUnderrunCount;
+   lastUnderrunCount=count;
+   if(delta<=0) return false;
+   underrunSteps=AudioRoutePolicy.nextUnderrunSteps(underrunSteps,delta);
+   return true;
+  } catch(RuntimeException ignored) { return false; }
+ }
  private void releaseTrack() {
   if(track==null) return;
   try { track.stop(); } catch(RuntimeException ignored) {}
   try { track.release(); } catch(RuntimeException ignored) {}
   track=null;
+  lastUnderrunCount=0;
  }
  /** Stops accepting cues, drops pending and sounding cues, releases the
   * track on the audio thread, and quits that thread. Idempotent and

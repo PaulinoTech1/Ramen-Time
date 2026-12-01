@@ -92,7 +92,7 @@ int main() {
     const auto& def=kAreas[static_cast<std::size_t>(AreaId::KelleySquare)];
     require(def.west==AreaId::Canal && def.east==AreaId::SouthbridgeStreet,"Kelley Square keeps its west and east gates");
     require(near(def.westGateX,kKelleyWestGateX) && near(def.eastGateX,kKelleyEastGateX),"the west and east gates stay at x +/-6.5");
-    require(def.north==AreaId::WorcesterCommon && near(def.northGateZ,kKelleyNorthGateZ),"the north gate stays at z=-9.28 to the Common");
+    require(def.north==AreaId::WorcesterCommon && near(def.northGateZ,kKelleyNorthGateZ),"the north gate stays at z=-8.78 to the Common");
     require(def.northStreet!=nullptr && std::string(def.northStreet)=="Main Street","the north gate stays on Main Street");
     require(def.south==AreaId::Count,"Kelley Square has no south gate");
   }

@@ -62,10 +62,10 @@ int main() {
  }
  // --- The gates sit on the new rect, and the pitch follows them ---
  {
-  require(near(kWorldGatePitchZ,18.56f),"the north/south gate pitch is 18.56");
+  require(near(kWorldGatePitchZ,17.56f),"the north/south gate pitch is 17.56");
   for(const auto& def:kAreas) {
-   if(def.south!=AreaId::Count) require(near(def.southGateZ,9.28f),"a south gate sits at z 9.28");
-   if(def.north!=AreaId::Count) require(near(def.northGateZ,-9.28f),"a north gate sits at z -9.28");
+   if(def.south!=AreaId::Count) require(near(def.southGateZ,8.78f),"a south gate sits at z 8.78, inside the walk edge");
+   if(def.north!=AreaId::Count) require(near(def.northGateZ,-8.78f),"a north gate sits at z -8.78, inside the walk edge");
    if(def.west!=AreaId::Count) require(near(def.westGateX,-6.5f),"a west gate sits at x -6.5");
    if(def.east!=AreaId::Count) require(near(def.eastGateX,6.5f),"an east gate sits at x 6.5");
   }

@@ -81,7 +81,7 @@ struct CommonSceneGate { const char* name; float x; float z; };
 inline constexpr std::array<CommonSceneGate,3> kCommonSceneGates{{
  {"west gate",-6.5f,0.f},
  {"east gate",6.5f,0.f},
- {"south gate to Kelley Square",0.f,9.28f},
+ {"south gate to Kelley Square",0.f,8.78f},
 }};
 // Local palette additions, grounded in the reference pack.
 inline constexpr std::array<float,3> kCommonSnow{0.92f,0.94f,0.97f};

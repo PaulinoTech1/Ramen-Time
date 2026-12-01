@@ -109,11 +109,11 @@ int main() {
   require(w.travel(0,15),"party at the north gate travels up Main Street");
   require(w.area==AreaId::WorcesterCommon,"crossed into Worcester Common");
   cam.update(w,15);
-  // North crossing: the centroid went from (0, -9.28) to (0, 7.78) local,
-  // which is -1.5 in world z (the north/south pitch is 18.56).
+  // North crossing: the centroid went from (0, -8.78) to (0, 7.28) local,
+  // which is -1.5 in world z (the north/south pitch is 17.56).
   require(near(cam.worldFocusZ()-beforeZ,-1.5f),"north crossing moves the world focus by the party's own step, not the local teleport");
   require(std::abs(cam.worldFocusZ()-beforeZ)<=2.f,"no snap on the cross-street crossing");
-  require(near(cam.frame(gameplayCameraFrame()).panZ,7.78f),"the rendered frame followed the party into the Common");
+  require(near(cam.frame(gameplayCameraFrame()).panZ,7.28f),"the rendered frame followed the party into the Common");
   requireNoStrand(w,"world valid after the north crossing, no player stranded");
   // And back south (Common -> Kelley Square).
   gatherAtSouthGate(w); cam.update(w,15);

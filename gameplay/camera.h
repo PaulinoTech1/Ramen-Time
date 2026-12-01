@@ -129,7 +129,7 @@ inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.
 // centroid expressed in that frame; offset converts the current area's
 // local coordinates into it. On a gate crossing the offset is shifted by
 // the gate transform (east/west: 13 units, the gate-to-gate pitch;
-// north/south: 18.56 units), so the world focus moves only by the party's
+// north/south: 17.56 units), so the world focus moves only by the party's
 // own movement that tick. The rendered frame is the focus re-expressed in
 // the current area's local coordinates, so the existing renderer (which
 // draws the current area in local coordinates) needs no change. The
@@ -141,7 +141,7 @@ inline float visibleHalfWidth(float aspect,float zoom) { return std::max(6.4f,9.
 // to the counter) are scene changes, not walks through a gate: the camera
 // re-anchors there (a cut), exactly as the world teleports the party.
 inline constexpr float kWorldGatePitchX=13.f; // east gate +6.5 to west gate -6.5
-inline constexpr float kWorldGatePitchZ=18.56f; // south gate +9.28 to north gate -9.28
+inline constexpr float kWorldGatePitchZ=17.56f; // south gate +8.78 to north gate -8.78
 // The exploration pan clamp: the view center may sit past the walk edge
 // (x +/-7, z +/-9.28) into the adjacent area's strip, so it is the camera
 // bounds (+/-8, +/-6), not the walk bounds. The world focus itself is

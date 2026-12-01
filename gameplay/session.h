@@ -1415,7 +1415,7 @@ struct Session {
   if(area==AreaId::WorcesterCommon && worcesterCommon.nearCommon(world.walkers,i) && !world.nearGate(i)) return true;
   if(area==AreaId::WorcesterCommon && world.nearMechanicsHall(i) && !world.nearGate(i)) return true;
   if(area==AreaId::WorcesterCommon && world.nearBancroftTower(i) && !world.nearGate(i)) return true;
-  if(area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && !world.nearGate(i)) return true;
+  if(area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty())) return true;
   if(area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i) && !world.nearGate(i)) return true;
   if(area==AreaId::SouthbridgeStreet && bettysExterior.nearBettys(world.walkers,i) && !world.nearGate(i)) return true;
   if(area==AreaId::Canal && world.nearBlackstoneCanal(i) && !world.nearGate(i)) return true;
@@ -4811,7 +4811,7 @@ struct Session {
     // Truffle House sits 5.10 away, the Convergence circle 7.07 away,
     // Mechanics Hall 5.39 away, Turtle Boy 3.0 away, the Burnside plaque
     // 2.83 away (outside the trigger radius, so the plaque still reads),
-    // and the east gate 7.16 away. The south gate (0,9.28) sits 0.8 away,
+    // and the east gate 7.16 away. The south gate (0,8.78) sits 0.3 away,
     // inside the trigger: the hall fully covers the gate, so the Comb
     // GUARDS the south gate (see kGateGuards) and the party cannot travel
     // to Kelley Square until the Comb is beaten. After the Comb is beaten
@@ -4910,7 +4910,7 @@ struct Session {
     // a modeled area, so the trigger sits on the square's north-east
     // side to make that walk legible. The pork house sits 8.06 away,
     // the west gate to Canal 9.96 away, the east gate to Southbridge
-    // Street 4.61 away, and the north gate to Worcester Common 3.10
+    // Street 4.61 away, and the north gate to Worcester Common 6.51
     // away, so no landmark, plaque, or gate conflict exists. After the
     // Archivist is beaten the record is closed.
     if(world.area==AreaId::KelleySquare && world.nearLibraryStacks(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::ArchivistChick)].defeated) {
@@ -5166,8 +5166,11 @@ struct Session {
     // The interior is game fiction (counter, stools, menu, cook);
     // only the car itself is a verified fact. The diner trigger overlaps
     // the west gate (G-008 T3: (-6,-0.5) is inside both radii), so the M2
-    // gate rule guards this branch: a player at the gate travels.
-    if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && !world.nearGate(i)) {
+    // gate rule guards this branch: a player at the gate travels. The
+    // exception is the Recovery stay: while stayInAreaReason blocks the
+    // crossing, a press in the overlap examines the diner instead of
+    // dying between the gate rule and the stay block.
+    if(world.area==AreaId::SouthbridgeStreet && missRamen.nearDiner(world.walkers,i) && (!world.nearGate(i) || !stayInAreaReason().empty())) {
      if(missRamen.sequenceComplete && missInterior.sequenceComplete) {
       missInterior.beginOrder(static_cast<int>(i));
       ambientText=missInterior.orderText(meal,presence); ambientTextTicks=240;
@@ -5195,7 +5198,7 @@ struct Session {
     // it, one verified fact per press. LICENSE_PENDING: a reference, not
     // a reproduction; the examine describes facts, never claims a license.
     // A player standing at a gate travels (the NPC rule from M2): the
-    // Southbridge north cross-street gate (0,-9.28) sits 7.28 from the wall
+    // Southbridge north cross-street gate (0,-8.78) sits 6.78 from the wall
     // at (0,-2), outside its radius-2 trigger, so a north-gate press
     // travels without this guard; the guard stays as belt-and-braces.
     if(world.area==AreaId::SouthbridgeStreet && totalityWall.nearWall(world.walkers,i) && !world.nearGate(i)) {

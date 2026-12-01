@@ -19,6 +19,7 @@
 #include "gameplay/qa_lab.h" // RAMEN QA LAB checks (validation P5): scratch-state replay/codec checks, additive JNI only.
 #include "gameplay/voice_text.h" // Voice milestone (C4): speakableText() derivation, refreshed once per frame below
 #include "gameplay/cutaway.h" // world navigation 2026-11-16: buildings in front of a player drop to stubs
+#include "gameplay/transition_residency.h" // fix batch 0606: adjacent-area prefetch decisions
 #include "gameplay/material_kit.h" // transformModel for the early-game wayfinding arrow
 #include "gameplay/save_migration.h"
 #include "gameplay/egg_scatter.h"
@@ -416,26 +417,29 @@ ramen::Model buildAreaSceneModel(ramen::AreaId area,float wet,bool highDetail) {
  }
  return ramen::Model{};
 }
-// Slot 0 is shared by the Market counter (drawCachedCounter) and the
-// per-area scene (drawCachedAreaScene). gpu.cached() re-uploads only
-// when the revision differs from the slot's stored revision, so two
-// independent per-function counters starting at 1 would skip the first
-// scene upload after a counter upload and draw the wrong model. One
-// monotonic revision source for the whole slot fixes it: every slot-0
-// user takes its revision from nextSlot0Revision() when it rebuilds.
+// Slot 0 belongs to the Market counter (drawCachedCounter) alone:
+// the per-area scene moved to the district slots (transition
+// residency below). The counter keeps its monotonic revision
+// source so its rebuilds always re-upload.
 unsigned long long nextSlot0Revision() {
  static unsigned long long revision=0;
  return ++revision;
 }
-// Rebuild key for the slot-0 scene: the area, and the lake wetness (the
-// lake water colour keys on wet). Nothing else varies: the Common disc
-// is drawn separately per frame, the film stand is always on,
-// Technocopia detail is fixed true on the cached path.
+// Rebuild key for a district scene: the area, and the lake wetness
+// (the lake water colour keys on wet). Nothing else varies: the
+// Common disc is drawn separately per frame, the film stand is
+// always on, Technocopia detail is fixed true on the cached path.
 struct AreaSceneKey {
  ramen::AreaId area=ramen::AreaId::Count;
  int wetMilli=0;
  bool operator==(const AreaSceneKey& o) const { return area==o.area && wetMilli==o.wetMilli; }
 };
+AreaSceneKey areaSceneKeyFor(ramen::AreaId area,float wet) {
+ AreaSceneKey key;
+ key.area=area;
+ key.wetMilli=area==ramen::AreaId::QuinsigamondLake?ramen::quantizedWetnessKey(static_cast<int>(wet*1000.f))*ramen::kWetnessQuantumMilli:0;
+ return key;
+}
 // Cutaway (world navigation design 2026-11-16, section 1): the present
 // walkers' positions this frame, in the current area's local coordinates
 // (the same space the scene builders use).
@@ -445,89 +449,119 @@ CutawayPlayers cutawayPlayers(unsigned presence) {
  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { p.x[i]=session.world.walkers[i].x; p.z[i]=session.world.walkers[i].z; p.present[i]=true; }
  return p;
 }
-void drawCachedAreaScene(ramen::AreaId area,float wet,unsigned presence) {
- AreaSceneKey key;
- key.area=area;
- key.wetMilli=area==ramen::AreaId::QuinsigamondLake?ramen::quantizedWetnessKey(static_cast<int>(wet*1000.f))*ramen::kWetnessQuantumMilli:0;
- static AreaSceneKey oldKey;
- static ramen::CutawaySplit split;
- static ramen::CutawayState state;
- static ramen::Model model;
- static bool valid=false;
- static unsigned long long revision=0;
- bool recompose=false;
- if(!valid || !(key==oldKey)) {const auto t=ramen::gfxNow();split=ramen::splitForCutaway(buildAreaSceneModel(area,wet,true));state.reset(split.groups.size());ramen::glStats.buildMs+=ramen::gfxNow()-t;oldKey=key;valid=true;recompose=true;}
+// Transition residency (fix batch 0606, loading): one district
+// entry per area holds the CPU models for both GPU roles. The
+// neighbor role is the low-detail scene merged with the vista; the
+// current role is the composed cutaway model merged with the
+// vista. The district GPU slot holds one role at a time under a
+// single per-entry revision counter, so revision equality always
+// means the same model. The prefetch driver (below the hall code)
+// chunk-uploads the destination's current role during the gate
+// approach, so the crossing frame itself uploads nothing; after a
+// crossing the old area draws its resident current-role model at
+// the neighbor offset while its neighbor role prefetches. The
+// tag-0 guard stays fail-closed: a model that does not pack with
+// shade > -1 falls back to per-frame drawModel for that role.
+bool districtModelTagSafe(const ramen::Model& m) {
+ for(const auto& part:m.parts) for(const auto& v:part.mesh.vertices) if(!(v.shade>-1.f)) return false;
+ return true;
+}
+struct DistrictEntry {
+ AreaSceneKey key; bool keyValid{};
+ ramen::Model vista; bool vistaValid{};
+ ramen::CutawaySplit split; ramen::CutawayState cutState; bool splitValid{};
+ ramen::Model neighborModel; unsigned long long neighborRevision{}; bool neighborValid{}; bool neighborTagSafe{true};
+ ramen::Model currentModel; unsigned long long currentRevision{}; std::uint64_t currentStubMask{}; bool currentValid{}; bool currentTagSafe{true};
+ unsigned long long revision{};
+ int gpuRole{}; // 0 none, 1 neighbor, 2 current
+};
+std::array<DistrictEntry,static_cast<std::size_t>(ramen::AreaId::Count)>& districtEntries() {
+ static std::array<DistrictEntry,static_cast<std::size_t>(ramen::AreaId::Count)> entries;
+ return entries;
+}
+DistrictEntry& districtEntry(ramen::AreaId area) { return districtEntries().at(static_cast<std::size_t>(area)); }
+void ensureDistrictKey(DistrictEntry& entry,ramen::AreaId area,float wet) {
+ const auto key=areaSceneKeyFor(area,wet);
+ if(!entry.keyValid || !(key==entry.key)) { entry.key=key;entry.keyValid=true;entry.neighborValid=false;entry.currentValid=false;entry.splitValid=false; }
+ if(!entry.vistaValid) { entry.vista=ramen::buildAreaVistaModel(area);entry.vistaValid=true; }
+}
+void ensureDistrictSplit(DistrictEntry& entry,ramen::AreaId area,float wet) {
+ ensureDistrictKey(entry,area,wet);
+ if(!entry.splitValid) {const auto t=ramen::gfxNow();entry.split=ramen::splitForCutaway(buildAreaSceneModel(area,wet,true));entry.cutState.reset(entry.split.groups.size());ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.splitValid=true;entry.currentValid=false;}
+}
+void ensureNeighborModel(DistrictEntry& entry,ramen::AreaId area,float wet) {
+ ensureDistrictKey(entry,area,wet);
+ if(!entry.neighborValid) {const auto t=ramen::gfxNow();entry.neighborModel=ramen::mergeModels(buildAreaSceneModel(area,wet,false),entry.vista);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.neighborTagSafe=districtModelTagSafe(entry.neighborModel);entry.neighborRevision=++entry.revision;entry.neighborValid=true;}
+}
+void composeCurrentModel(DistrictEntry& entry,const std::vector<bool>& stubbed) {
+ const auto t=ramen::gfxNow();entry.currentModel=ramen::mergeModels(ramen::composeCutaway(entry.split,stubbed),entry.vista);ramen::glStats.buildMs+=ramen::gfxNow()-t;
+ entry.currentTagSafe=districtModelTagSafe(entry.currentModel);entry.currentStubMask=ramen::stubMask(stubbed);entry.currentRevision=++entry.revision;entry.currentValid=true;
+}
+// Draw the current area from its district slot. Returns true when
+// the resident path handled the scene and its vista.
+bool drawCurrentDistrict(ramen::AreaId area,float wet,unsigned presence) {
+ auto& entry=districtEntry(area);
+ ensureDistrictSplit(entry,area,wet);
  // Interiors keep their look (areaUsesCutaway): no presence, so nothing ever stubs there.
  const auto players=cutawayPlayers(ramen::areaUsesCutaway(area)?presence:0u);
- if(state.step(split.groups,players.x.data(),players.z.data(),players.present.data(),12)) recompose=true;
+ const bool changed=entry.cutState.step(entry.split.groups,players.x.data(),players.z.data(),players.present.data(),12);
  // Recompose (concatenate prebuilt full/stub parts) only when the stub set changes: never per frame.
- if(recompose) {const auto t=ramen::gfxNow();model=ramen::composeCutaway(split,state.stubbed);ramen::glStats.buildMs+=ramen::gfxNow()-t;revision=nextSlot0Revision();}
- flushBoxes();gpu.cached(model,ramen::kKitSlotIndex,revision);legacyState();
+ if(!entry.currentValid || changed || ramen::stubMask(entry.cutState.stubbed)!=entry.currentStubMask) composeCurrentModel(entry,entry.cutState.stubbed);
+ if(!entry.currentTagSafe) {
+  drawModel(ramen::composeCutaway(entry.split,entry.cutState.stubbed));
+  if(!entry.vista.parts.empty()) drawModel(entry.vista);
+  return true;
+ }
+ flushBoxes();gpu.cached(entry.currentModel,ramen::districtCacheIndex(static_cast<unsigned>(area)),entry.currentRevision,0.f,0.f);entry.gpuRole=2;legacyState();
+ return true;
+}
+void drawNeighborDistrict(ramen::AreaId area,float ox,float oz,float wet) {
+ auto& entry=districtEntry(area);
+ ensureNeighborModel(entry,area,wet);
+ const unsigned slot=ramen::districtCacheIndex(static_cast<unsigned>(area));
+ if(!entry.neighborTagSafe) {
+  drawModel(ramen::transformModel(buildAreaSceneModel(area,wet,false),ox,0.f,oz,0.f));
+  if(!entry.vista.parts.empty()) drawModel(ramen::transformModel(entry.vista,ox,0.f,oz,0.f));
+  return;
+ }
+ // Interim after a crossing: the slot still holds the current-role
+ // model. Draw it resident at the neighbor offset while the
+ // prefetch driver chunk-uploads the neighbor role.
+ if(entry.gpuRole==2 && entry.currentValid && gpu.cacheCurrent(slot,entry.currentRevision)) {
+  flushBoxes();gpu.cached(entry.currentModel,slot,entry.currentRevision,ox,oz);legacyState();
+  return;
+ }
+ flushBoxes();gpu.cached(entry.neighborModel,slot,entry.neighborRevision,ox,oz);entry.gpuRole=1;legacyState();
 }
 // The single area-scene entry point. The cached path runs only at
 // graphicsMode>=2; below mode 2 the same builder draws per frame with
 // drawModel. Technocopia floor 6 uses the low-detail variant on the
 // fallback path (852 tris vs 1472); the cached path uses high detail.
 // Both paths apply the cutaway, so they never disagree.
-void drawAreaScene(unsigned presence) {
+bool drawAreaScene(unsigned presence) {
  const auto& world=session.world;
- if(world.area==ramen::AreaId::Market) return;
+ if(world.area==ramen::AreaId::Market) return false;
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
- if(graphicsMode>=2) { drawCachedAreaScene(world.area,wet,presence); return; }
+ if(graphicsMode>=2) return drawCurrentDistrict(world.area,wet,presence);
  static AreaSceneKey oldKey; static bool valid=false;
  static ramen::CutawaySplit split; static ramen::CutawayState state;
- AreaSceneKey key; key.area=world.area; key.wetMilli=world.area==ramen::AreaId::QuinsigamondLake?ramen::quantizedWetnessKey(static_cast<int>(wet*1000.f))*ramen::kWetnessQuantumMilli:0;
+ const AreaSceneKey key=areaSceneKeyFor(world.area,wet);
  if(!valid || !(key==oldKey)) { split=ramen::splitForCutaway(buildAreaSceneModel(world.area,wet,false)); state.reset(split.groups.size()); oldKey=key; valid=true; }
  const auto players=cutawayPlayers(ramen::areaUsesCutaway(world.area)?presence:0u);
  state.step(split.groups,players.x.data(),players.z.data(),players.present.data(),12);
  drawModel(ramen::composeCutaway(split,state.stubbed));
+ return false;
 }
-// Per-district GPU cache (Engine Round 1, Finding 1): one slot per
-// AreaId holds the district's low-detail scene merged with its vista,
-// UNTRANSFORMED, and draws with the neighbour offset on the actor
-// uniforms (translation only). The buffer is re-uploaded only when
-// the entry's key changes (area, or lake wetness); the offset is a
-// per-draw uniform, so walking between areas never re-uploads a
-// district whose geometry did not change. The slot-0 current-area
-// path is untouched (high detail, its own key). Entries use the same
-// AreaSceneKey as drawCachedAreaScene, so the lake wetness rule
-// cannot drift between the two paths. The tag-0 guard is fail-closed:
-// district geometry must pack with shade > -1 or the shader's
-// pose/tag decode would misread it; a violating model falls back to
-// the dynamic path for that frame, exactly as before, instead of
-// corrupting the draw. All current builders pack shade exactly 1.0
-// (host-pinned in district_cache_tests); the guard exists for future
-// builders and Forge-built district assets, which share this Model /
-// LitVertex contract and must honour the same precondition.
-bool districtModelTagSafe(const ramen::Model& m) {
- for(const auto& part:m.parts) for(const auto& v:part.mesh.vertices) if(!(v.shade>-1.f)) return false;
- return true;
-}
-void drawCachedNeighborScene(ramen::AreaId area,float ox,float oz,float wet) {
- struct Entry { AreaSceneKey key; ramen::Model model; bool valid{}; bool tagSafe{true}; unsigned long long revision{}; };
- static std::array<Entry,static_cast<std::size_t>(ramen::AreaId::Count)> entries;
- auto& entry=entries.at(static_cast<std::size_t>(area));
- AreaSceneKey key;
- key.area=area;
- key.wetMilli=area==ramen::AreaId::QuinsigamondLake?ramen::quantizedWetnessKey(static_cast<int>(wet*1000.f))*ramen::kWetnessQuantumMilli:0;
- if(!entry.valid||!(key==entry.key)) {const auto t=ramen::gfxNow();entry.model=ramen::mergeModels(buildAreaSceneModel(area,wet,false),ramen::buildAreaVistaModel(area));ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;entry.tagSafe=districtModelTagSafe(entry.model);++entry.revision;}
- if(!entry.tagSafe) {
-  drawModel(ramen::transformModel(buildAreaSceneModel(area,wet,false),ox,0.f,oz,0.f));
-  const auto vista=ramen::buildAreaVistaModel(area);
-  if(!vista.parts.empty()) drawModel(ramen::transformModel(vista,ox,0.f,oz,0.f));
-  return;
- }
- flushBoxes();gpu.cached(entry.model,ramen::districtCacheIndex(static_cast<unsigned>(area)),entry.revision,ox,oz);legacyState();
-}
-// Adjacent-area scene (Stream 2): the same builder as the current area's
-// fallback path, translated to the neighbour's world offset. At
-// graphicsMode>=2 the district cache holds it (see above) and the
-// vista rides in the same entry; below mode 2 the scene draws per
-// frame here and the vista draws per frame in drawDistrict, exactly
-// as before. Market returns an empty model, same as drawAreaScene.
+// Adjacent-area scene (Stream 2): the same builder as the current
+// area's fallback path, translated to the neighbour's world offset.
+// At graphicsMode>=2 the district entry holds it (see the residency
+// block above) and the vista rides in the same entry; below mode 2
+// the scene draws per frame here and the vista draws per frame in
+// drawDistrict, exactly as before. Market returns an empty model,
+// same as drawAreaScene.
 void drawAreaSceneAt(ramen::AreaId area,float ox,float oz,float wet) {
  if(area==ramen::AreaId::Market||area==ramen::AreaId::Count) return;
- if(graphicsMode>=2) {drawCachedNeighborScene(area,ox,oz,wet);return;}
+ if(graphicsMode>=2) {drawNeighborDistrict(area,ox,oz,wet);return;}
  drawModel(ramen::transformModel(buildAreaSceneModel(area,wet,false),ox,0.f,oz,0.f));
 }
 void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
@@ -545,30 +579,82 @@ void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
 // polish fits); the w21 harness guards buildMarketHallModel directly,
 // which is untouched.
 const ramen::Model& mergedMarketStatic() { static const ramen::Model merged=ramen::mergeModels(ramen::buildMarketSceneModel(),ramen::buildMarketPolishModel()); return merged; }
-void drawCachedWetHall(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
- // Quantized rebuild key (weather.h): the merged hall rebuilds at
- // most 51 times per wetness cycle instead of every tick.
+// Wet hall model + revision, shared by the draw and the prefetch
+// driver so both name the same revision. Quantized rebuild key
+// (weather.h): the merged hall rebuilds at most 51 times per
+// wetness cycle instead of every tick.
+std::pair<const ramen::Model*,unsigned long long> wetHallModelFor(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
  const float qWet=ramen::quantizedWetnessValue(static_cast<int>(wet*1000.f));
  std::array<float,ramen::kMarketHallTiles.size()> qTiles{};
  for(std::size_t i=0;i<tileWet.size();i++) qTiles[i]=ramen::quantizedWetnessValue(static_cast<int>(tileWet[i]*1000.f));
  static std::array<float,ramen::kMarketHallTiles.size()> old{};static float oldWet=-1;
  static ramen::Model model;static bool valid=false;static unsigned long long revision=0;
  if(!valid||oldWet!=qWet||old!=qTiles) {const auto t=ramen::gfxNow();model=ramen::mergeModels(ramen::buildMarketHallModel(qWet,qTiles),mergedMarketStatic());ramen::glStats.buildMs+=ramen::gfxNow()-t;oldWet=qWet;old=qTiles;valid=true;++revision;}
- flushBoxes();gpu.cached(model,1,revision);legacyState();
+ return {&model,revision};
 }
-// Original placeholder market geometry; not a reconstruction of the real market.
-void drawMarketHall() {
- const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
- std::array<float,ramen::kMarketHallTiles.size()> tileWet{};
- for(std::size_t i=0;i<ramen::kMarketHallTiles.size();i++) tileWet[i]=session.localWeather().surfaceWetness(float(ramen::kMarketHallTiles[i][0]),float(ramen::kMarketHallTiles[i][1]));
+void drawCachedWetHall(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
+ const auto wetHall=wetHallModelFor(wet,tileWet);
+ flushBoxes();gpu.cached(*wetHall.first,1,wetHall.second);legacyState();
+}
+const ramen::Model& dryHallModel() {
  static const auto dryHall=[] {
   auto hall=ramen::buildMarketHallModel(0,{}); auto dress=ramen::marketDress();
   for(auto& part:dress.parts) hall.parts.push_back(std::move(part));
   for(const auto& part:mergedMarketStatic().parts) hall.parts.push_back(part);
   return hall;
  }();
- if(wet==0 && std::all_of(tileWet.begin(),tileWet.end(),[](float value){ return value==0; })) { flushBoxes(); gpu.hall(dryHall); legacyState(); }
+ return dryHall;
+}
+std::array<float,ramen::kMarketHallTiles.size()> marketTileWet() {
+ std::array<float,ramen::kMarketHallTiles.size()> tileWet{};
+ for(std::size_t i=0;i<ramen::kMarketHallTiles.size();i++) tileWet[i]=session.localWeather().surfaceWetness(float(ramen::kMarketHallTiles[i][0]),float(ramen::kMarketHallTiles[i][1]));
+ return tileWet;
+}
+void drawMarketHall() {
+ const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
+ const auto tileWet=marketTileWet();
+ if(wet==0 && std::all_of(tileWet.begin(),tileWet.end(),[](float value){ return value==0; })) { flushBoxes(); gpu.hall(dryHallModel()); legacyState(); }
  else if(graphicsMode>=2) drawCachedWetHall(wet,tileWet); else drawModel(ramen::mergeModels(ramen::buildMarketHallModel(wet,tileWet),mergedMarketStatic()));
+}
+// Prefetch driver (transition residency): one chunk per frame,
+// destination current role first, then the Market hall, then stale
+// neighbor roles. Runs before any district draw queues against the
+// slots it touches, so a completed chunk swaps in the same frame.
+void driveTransitionPrefetch(unsigned presence) {
+ if(graphicsMode<2) return;
+ const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
+ const auto target=ramen::transitionPrefetchTarget(session.world,presence,session.bossProgress);
+ if(target.area!=ramen::AreaId::Count && target.area!=ramen::AreaId::Market) {
+  auto& entry=districtEntry(target.area);
+  ensureDistrictSplit(entry,target.area,wet);
+  const auto stubbed=ramen::arrivalStubbed(entry.split,entry.cutState,target.side,ramen::kAreas[static_cast<std::size_t>(target.area)],presence);
+  if(!entry.currentValid || ramen::stubMask(stubbed)!=entry.currentStubMask) composeCurrentModel(entry,stubbed);
+  const unsigned slot=ramen::districtCacheIndex(static_cast<unsigned>(target.area));
+  if(entry.currentTagSafe && !gpu.cacheCurrent(slot,entry.currentRevision)) {
+   if(gpu.cachedPrefetch(entry.currentModel,slot,entry.currentRevision,ramen::kTransitionPrefetchChunkVerts)) entry.gpuRole=2;
+   return;
+  }
+ }
+ if(target.area==ramen::AreaId::Market) {
+  const auto tileWet=marketTileWet();
+  const bool dry=wet==0 && std::all_of(tileWet.begin(),tileWet.end(),[](float value){ return value==0; });
+  if(dry) gpu.prefetchHall(dryHallModel(),ramen::kTransitionPrefetchChunkVerts);
+  else { const auto wetHall=wetHallModelFor(wet,tileWet); gpu.cachedPrefetch(*wetHall.first,1,wetHall.second,ramen::kTransitionPrefetchChunkVerts); }
+  return; // one chunk per frame total: the hall prefetch is this frame's chunk (or already resident); stale neighbor roles wait for a later frame
+ }
+ const auto& def=ramen::kAreas[static_cast<std::size_t>(session.world.area)];
+ const ramen::AreaId neighbours[4]={def.west,def.east,def.south,def.north};
+ for(const auto neighbour:neighbours) {
+  if(neighbour==ramen::AreaId::Count || neighbour==ramen::AreaId::Market) continue;
+  auto& entry=districtEntry(neighbour);
+  if(entry.gpuRole!=2) continue;
+  ensureNeighborModel(entry,neighbour,wet);
+  const unsigned slot=ramen::districtCacheIndex(static_cast<unsigned>(neighbour));
+  if(entry.neighborTagSafe && !gpu.cacheCurrent(slot,entry.neighborRevision)) {
+   if(gpu.cachedPrefetch(entry.neighborModel,slot,entry.neighborRevision,ramen::kTransitionPrefetchChunkVerts)) entry.gpuRole=1;
+   return;
+  }
+ }
 }
 // The woman and fallen ramen exist only during this one main-story encounter.
 void drawFortune() {
@@ -796,6 +882,7 @@ void drawDistrict(unsigned presence) {
     // Players, roster NPCs, and pedestrians are still not drawn
     // indoors (a pre-existing gap, not Batch C scope); the speakers
     // draw so the wired dialogue has visible speakers.
+    driveTransitionPrefetch(presence);
     drawAreaScene(presence);
     drawWalkups();
   } else {
@@ -807,6 +894,7 @@ void drawDistrict(unsigned presence) {
     // dressing, the Convergence disc, NPCs, pedestrians and players stay
     // current-area only, so no gate plate or resident is ever duplicated
     // onto the next street. The fixed oblique camera is untouched.
+    driveTransitionPrefetch(presence);
     {
       const auto& areaDef = ramen::kAreas[static_cast<std::size_t>(world.area)];
       const ramen::AreaId neighbours[4] = {areaDef.west, areaDef.east, areaDef.south, areaDef.north};
@@ -824,7 +912,7 @@ void drawDistrict(unsigned presence) {
         drawAreaSceneAt(neighbour, ox, oz, wet);
         // Engine Round 1: at graphicsMode>=2 the vista rides inside
         // the district cache entry drawn above (or the fail-closed
-        // fallback inside drawCachedNeighborScene); below mode 2 it
+        // fallback inside drawNeighborDistrict); below mode 2 it
         // draws per frame here, exactly as before.
         if(graphicsMode<2) {
           const auto vista = ramen::buildAreaVistaModel(neighbour);
@@ -878,19 +966,18 @@ void drawDistrict(unsigned presence) {
         box(x + .27f, .6f, z, .04f, .07f, .07f, .6f, .55f, .45f);
       }
     }
-    // Single per-area cached scene dispatch (slot 0), before
-    // the details loop. Covers Canal, Kelley, Common, Portland,
-    // Southbridge, Norwich, and Lake; no-op in the Market. The Norwich
-    // cached variant w15 asked for is the NorwichStreet case in
-    // buildAreaSceneModel, keyed by the same AreaSceneKey as every other
-    // area, so the shared slot 0 cannot go stale.
-    drawAreaScene(presence);
+    // Single per-area scene dispatch, before the details loop.
+    // Covers Canal, Kelley, Common, Portland, Southbridge, Norwich,
+    // and Lake; no-op in the Market. At graphicsMode>=2 the district
+    // entry draws the current role (scene plus vista resident); the
+    // separate vista draw below then runs only on the fallback path.
+    const bool sceneResident = drawAreaScene(presence);
     // w16 vistas (e01 dedupe applied): after the scene, before the details loop.
     // Areas with no vista return an empty model and draw nothing.
     // Portland draws only the w11 Union Station vista (180 tris,
     // inside the Portland scene); the w16 Union copy was dropped at
     // integration (e01: duplicate, wrong side, plainer model).
-    {
+    if (!sceneResident) {
       const auto vista = ramen::buildAreaVistaModel(world.area);
       if (!vista.parts.empty()) drawModel(vista);
     }

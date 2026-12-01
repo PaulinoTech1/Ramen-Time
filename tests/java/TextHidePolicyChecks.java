@@ -23,6 +23,27 @@ public final class TextHidePolicyChecks {
   check(!TextHidePolicy.createToggles(109,109,true),"Create mapped to an action keeps that action");
   check(!TextHidePolicy.createToggles(96,109,false),"other buttons never toggle the text");
   check(TextHidePolicy.toggleLabel(true).equals("Show text") && TextHidePolicy.toggleLabel(false).equals("Hide text"),"the touch toggle names what it does");
+  // Controller-only access (Boss device finding 2026-12-01: the hide-text button was not
+  // accessible by the controller). Keycodes are opaque ints here: D-pad up 19, down 20,
+  // Confirm (BUTTON_A) 96, Create (BUTTON_SELECT) 109.
+  check(TextHidePolicy.offered(false,false,false,false,guide),"the toggle is offered over passive guide text");
+  check(TextHidePolicy.offered(true,false,false,false,""),"the toggle stays offered while text is hidden, so it can be shown again");
+  check(!TextHidePolicy.offered(false,false,false,false,""),"no toggle when there is no text to hide");
+  check(!TextHidePolicy.offered(true,true,false,false,guide),"no toggle while paused: the menu always shows");
+  check(!TextHidePolicy.offered(true,false,true,false,guide),"no toggle while the map is open");
+  check(!TextHidePolicy.offered(true,false,false,true,guide),"no toggle over a choice menu");
+  check(!TextHidePolicy.offered(true,false,false,false,"CONVERSATION | Geno"),"no toggle over a conversation");
+  check(TextHidePolicy.focusKey(19,19,20,true) && TextHidePolicy.focusKey(20,19,20,true),"D-pad up/down focus the offered toggle");
+  check(!TextHidePolicy.focusKey(19,19,20,false),"D-pad never focuses a toggle that is not offered");
+  check(!TextHidePolicy.focusKey(96,19,20,true),"Confirm is not a focus key");
+  check(TextHidePolicy.confirmActivates(true,true,96,96),"Confirm activates the focused, offered toggle");
+  check(!TextHidePolicy.confirmActivates(false,true,96,96),"Confirm does not activate an unfocused toggle");
+  check(!TextHidePolicy.confirmActivates(true,false,96,96),"Confirm does not activate a toggle whose offer ended");
+  check(!TextHidePolicy.confirmActivates(true,true,97,96),"other buttons never activate the toggle");
+  // The regression: Create bound to an action used to leave no controller path at all.
+  check(!TextHidePolicy.createToggles(109,109,true) && TextHidePolicy.confirmActivates(true,true,96,96),"a pad with Create bound still reaches the toggle by D-pad focus plus Confirm");
+  check(TextHidePolicy.focusLabel(false,true).equals("> Hide text") && TextHidePolicy.focusLabel(true,true).equals("> Show text"),"focus is carried by a text marker, not colour alone");
+  check(TextHidePolicy.focusLabel(false,false).equals("Hide text"),"the unfocused label is unchanged");
   System.out.println("TextHidePolicyChecks: "+checks+" checks passed");
  }
 }

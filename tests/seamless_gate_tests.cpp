@@ -133,10 +133,10 @@ int main() {
   require(w.area==AreaId::SouthbridgeStreet,"Market to Southbridge Street via the chain");
   walkCrossGate(w,2);
   require(w.area==AreaId::PortlandStreet && w.visits[4]==1,"Southbridge Street north to Portland Street via Green and Franklin, with Confirm");
-  require(near(w.walkers[0].z,7.78f),"arrival is just inside the Portland south gate");
+  require(near(w.walkers[0].z,7.28f),"arrival is just inside the Portland south gate");
   walkCrossGate(w,-2);
   require(w.area==AreaId::SouthbridgeStreet && w.visits[7]==2,"Portland Street south returns to Southbridge Street, with Confirm");
-  require(near(w.walkers[0].z,-7.78f),"arrival is just inside the Southbridge north gate");
+  require(near(w.walkers[0].z,-7.28f),"arrival is just inside the Southbridge north gate");
   walkGate(w,-1); require(w.area==AreaId::KelleySquare,"Southbridge Street west to Kelley Square");
   walkCrossGate(w,2);
   require(w.area==AreaId::WorcesterCommon && w.visits[3]==1,"Kelley Square north to the Common via Main Street, with Confirm");

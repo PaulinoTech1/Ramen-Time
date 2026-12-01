@@ -4,6 +4,7 @@
 #include <array>
 #include <limits>
 #include <string>
+#include <utility>
 #include "gameplay/visuals.h"
 #include "gameplay/procedural_textures.h"
 #include "stream.h"
@@ -77,7 +78,12 @@ struct GpuScene {
  float lastEggProgress=std::numeric_limits<float>::quiet_NaN();
  std::array<LitVertex,capacity> scratch{};
  std::size_t draws{},uploadBytes{};
- struct StaticSlot {GLuint vao{},vbo{};GLsizei count{};unsigned long long revision{};bool valid{},queued{};};
+ struct StaticSlot {GLuint vao{},vbo{};GLsizei count{};unsigned long long revision{};bool valid{},queued{};
+  // Chunked prefetch state (transition residency): the alternate
+  // VAO/VBO pair receives glBufferSubData chunks across frames and
+  // swaps in only when complete and the slot is not queued.
+  GLuint altVao{},altVbo{};unsigned long long pendingRevision{};int pendingUploaded{},pendingTotal{};bool pendingValid{};std::vector<LitVertex> pendingPacked;};
+ GLuint hallAltVao{},hallAltVbo{};int hallPendingUploaded{},hallPendingTotal{};bool hallPendingValid{};std::vector<LitVertex> hallPendingPacked;
  std::array<StaticSlot,kRenderCacheTotalSlots+1> caches{};bool eggQueued{}; // +1: the R4 boss slot (kBossCacheIndex)
  // Also the start of the GL frame cache's frame (renderer R1, gl_stats.h
  // GlState::beginFrame): every GameActivity frame calls this before any
@@ -112,7 +118,7 @@ struct GpuScene {
   if(shadowFbo) { glDeleteFramebuffers(1,&shadowFbo); shadowFbo=0; }
   if(shadowTex) { glDeleteTextures(1,&shadowTex); shadowTex=0; }
   shadowReady=false; shadowFailed=false; depth=0;
-  hallCount=0; lastEggProgress=std::numeric_limits<float>::quiet_NaN();
+  hallCount=0; hallAltVao=0; hallAltVbo=0; hallPendingUploaded=0; hallPendingTotal=0; hallPendingValid=false; hallPendingPacked.clear(); lastEggProgress=std::numeric_limits<float>::quiet_NaN();
   const std::string body=R"GLSL(
 layout(location=0) in vec3 p;
 layout(location=1) in vec3 n;
@@ -497,6 +503,17 @@ void main() {
   }
   dynamicDraw(at);
  }
+ // Pack a static model for a cache slot, applying the actor tag
+ // rule for actor slots. Shared by cached() and cachedPrefetch()
+ // so the two upload paths can never pack differently.
+ std::vector<LitVertex> packStaticModel(const Model& m,unsigned index,bool living=false) {
+  std::vector<LitVertex> packed;
+  for(size_t pi=0;pi<m.parts.size();pi++) {const auto& part=m.parts[pi];for(const auto& v:part.mesh.vertices) {
+   if(packed.size()>=65536) throw std::runtime_error("Static model exceeds bounded cache");
+   auto vertex=litVertex(v,part);if(isActorCacheIndex(index)) {int tag=actorTagForPart(part,pi,living,usesAnimeFigure(int(index)-kRenderCacheStaticSlots));vertex.shade=actorShade(vertex.shade,tag);} packed.push_back(vertex);
+  }}
+  return packed;
+ }
  void hall(const Model& m) {
   if(!hallCount) {
    std::vector<LitVertex> packed;
@@ -504,6 +521,7 @@ void main() {
    glBindVertexArray(hallVao); glBindBuffer(GL_ARRAY_BUFFER,hallVbo);
    glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(packed.size()*sizeof(LitVertex)),packed.data(),GL_STATIC_DRAW); attributes();
    hallCount=static_cast<GLsizei>(packed.size()); uploadBytes+=packed.size()*sizeof(LitVertex);
+   hallPendingValid=false; hallPendingPacked.clear();
   }
   glStats.group=StaticWorld;
   if(stream) stream->queue(issue,this,0,hallCount,kKindHall); else {uniforms(lit); glBindVertexArray(hallVao); glDrawArrays(GL_TRIANGLES,0,hallCount);} ++draws;
@@ -514,11 +532,10 @@ void main() {
   auto& cache=caches.at(index);
   if(cacheNeedsUpload(cache.valid,cache.revision,revision)) {
    if(stream&&cache.queued) stream->drain();cache.queued=false;
-   std::vector<LitVertex> packed;
-   for(size_t pi=0;pi<m.parts.size();pi++) {const auto& part=m.parts[pi];for(const auto& v:part.mesh.vertices) {
-    if(packed.size()>=65536) throw std::runtime_error("Static model exceeds bounded cache");
-    auto vertex=litVertex(v,part);if(isActorCacheIndex(index)) {int tag=actorTagForPart(part,pi,living,usesAnimeFigure(int(index)-kRenderCacheStaticSlots));vertex.shade=actorShade(vertex.shade,tag);} packed.push_back(vertex);
-   }}
+   // An immediate upload supersedes any chunked prefetch: a stale
+   // pending swap must never overwrite the newer revision.
+   cache.pendingValid=false;cache.pendingPacked.clear();
+   const std::vector<LitVertex> packed=packStaticModel(m,index,living);
    if(!cache.vao) {glGenVertexArrays(1,&cache.vao);glGenBuffers(1,&cache.vbo);}
    glBindVertexArray(cache.vao);glBindBuffer(GL_ARRAY_BUFFER,cache.vbo);
    glBufferData(GL_ARRAY_BUFFER,packed.size()*sizeof(LitVertex),packed.data(),GL_STATIC_DRAW);attributes();
@@ -526,10 +543,80 @@ void main() {
    cache.count=static_cast<GLsizei>(packed.size());cache.revision=revision;cache.valid=true;
    uploadBytes+=packed.size()*sizeof(LitVertex);
    if(isActorCacheIndex(index)) seatDirty=true;
-  }
+  } else if(cache.pendingValid && cache.pendingRevision==revision) { cache.pendingValid=false;cache.pendingPacked.clear(); }
   glStats.group=isActorCacheIndex(index)?Models:StaticWorld;
   if(stream&&seatReady&&isActorCacheIndex(index)&&queueSeat(index-unsigned(kRenderCacheStaticSlots),x,z,bob,fx,fz,barHealth,barCharge,barRevive,breathLift)) {cache.queued=true;++draws;return;}
   if(stream) {stream->queue(issue,this,payload,cache.count,kindForCacheIndex(index),x,z,bob,fx,fz,barHealth,barCharge,barRevive,breathLift);cache.queued=true;}else {uniforms(lit); if(locations[0].bars>=0) glUniform3f(locations[0].bars,barHealth,barCharge,barRevive); if(locations[0].breath>=0) glUniform1f(locations[0].breath,breathLift); glBindVertexArray(cache.vao);glDrawArrays(GL_TRIANGLES,0,cache.count);} ++draws;
+ }
+ // Chunked prefetch (transition residency): upload at most
+ // chunkVerts of `revision` into the slot's alternate VBO and swap
+ // it in when complete. Returns true when the slot holds
+ // `revision`. The swap never runs under a queued draw: callers
+ // drive prefetch before queueing draws against the slot, and a
+ // queued slot defers the swap to a later call. The alternate
+ // buffer is allocated once per pending revision; each call moves
+ // at most chunkVerts through glBufferSubData, so no crossing
+ // frame pays a full glBufferData realloc for a prefetched model.
+ bool cachedPrefetch(const Model& m,unsigned index,unsigned long long revision,int chunkVerts) {
+  auto& cache=caches.at(index);
+  if(!cacheNeedsUpload(cache.valid,cache.revision,revision)) { cache.pendingValid=false;cache.pendingPacked.clear(); return true; }
+  if(cache.queued) return false;
+  if(chunkVerts<=0) return false;
+  if(!cache.pendingValid || cache.pendingRevision!=revision) {
+   cache.pendingPacked=packStaticModel(m,index);
+   cache.pendingTotal=static_cast<int>(cache.pendingPacked.size());cache.pendingUploaded=0;cache.pendingRevision=revision;cache.pendingValid=true;
+   if(!cache.altVao) {glGenVertexArrays(1,&cache.altVao);glGenBuffers(1,&cache.altVbo);}
+   glBindVertexArray(cache.altVao);glBindBuffer(GL_ARRAY_BUFFER,cache.altVbo);
+   glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(std::max(1,cache.pendingTotal))*static_cast<GLsizeiptr>(sizeof(LitVertex)),nullptr,GL_STATIC_DRAW);attributes();
+   if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Static GPU prefetch allocation failed");
+  }
+  const int left=cache.pendingTotal-cache.pendingUploaded;
+  const int n=left<chunkVerts?left:chunkVerts;
+  if(n>0) {
+   glBindVertexArray(cache.altVao);glBindBuffer(GL_ARRAY_BUFFER,cache.altVbo);
+   glBufferSubData(GL_ARRAY_BUFFER,static_cast<GLintptr>(cache.pendingUploaded)*static_cast<GLintptr>(sizeof(LitVertex)),static_cast<GLsizeiptr>(n)*static_cast<GLsizeiptr>(sizeof(LitVertex)),cache.pendingPacked.data()+cache.pendingUploaded);
+   if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Static GPU prefetch upload failed");
+   cache.pendingUploaded+=n;uploadBytes+=static_cast<std::size_t>(n)*sizeof(LitVertex);
+  }
+  if(cache.pendingUploaded>=cache.pendingTotal) {
+   std::swap(cache.vao,cache.altVao);std::swap(cache.vbo,cache.altVbo);
+   cache.count=static_cast<GLsizei>(cache.pendingTotal);cache.revision=cache.pendingRevision;cache.valid=true;
+   cache.pendingValid=false;cache.pendingPacked.clear();
+   if(isActorCacheIndex(index)) seatDirty=true;
+   return true;
+  }
+  return false;
+ }
+ // Dry-hall prefetch: the same chunked pattern for the hall VAO,
+ // so the first Market entry does not pay the full hall upload.
+ // hall() completes immediately if entered before this finishes.
+ bool prefetchHall(const Model& m,int chunkVerts) {
+  if(hallCount) { hallPendingValid=false;hallPendingPacked.clear(); return true; }
+  if(chunkVerts<=0) return false;
+  if(!hallPendingValid) {
+   hallPendingPacked.clear();
+   for(const auto& part:m.parts) for(const auto& v:part.mesh.vertices) hallPendingPacked.push_back(litVertex(v,part));
+   hallPendingTotal=static_cast<int>(hallPendingPacked.size());hallPendingUploaded=0;hallPendingValid=true;
+   if(!hallAltVao) {glGenVertexArrays(1,&hallAltVao);glGenBuffers(1,&hallAltVbo);}
+   glBindVertexArray(hallAltVao);glBindBuffer(GL_ARRAY_BUFFER,hallAltVbo);
+   glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(std::max(1,hallPendingTotal))*static_cast<GLsizeiptr>(sizeof(LitVertex)),nullptr,GL_STATIC_DRAW);attributes();
+   if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Hall prefetch allocation failed");
+  }
+  const int left=hallPendingTotal-hallPendingUploaded;
+  const int n=left<chunkVerts?left:chunkVerts;
+  if(n>0) {
+   glBindVertexArray(hallAltVao);glBindBuffer(GL_ARRAY_BUFFER,hallAltVbo);
+   glBufferSubData(GL_ARRAY_BUFFER,static_cast<GLintptr>(hallPendingUploaded)*static_cast<GLintptr>(sizeof(LitVertex)),static_cast<GLsizeiptr>(n)*static_cast<GLsizeiptr>(sizeof(LitVertex)),hallPendingPacked.data()+hallPendingUploaded);
+   if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Hall prefetch upload failed");
+   hallPendingUploaded+=n;uploadBytes+=static_cast<std::size_t>(n)*sizeof(LitVertex);
+  }
+  if(hallPendingUploaded>=hallPendingTotal) {
+   std::swap(hallVao,hallAltVao);std::swap(hallVbo,hallAltVbo);
+   hallCount=static_cast<GLsizei>(hallPendingTotal);
+   hallPendingValid=false;hallPendingPacked.clear();
+   return true;
+  }
+  return false;
  }
  static SeatLocations seatLocationsFor(GLuint prog) {
   SeatLocations s; s.batch=glGetUniformLocation(prog,"seatBatch");

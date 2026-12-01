@@ -94,7 +94,7 @@ inline constexpr float kKelleyAnaBenZ=0.f;
 inline constexpr float kKelleyWestGateX=-6.5f;
 inline constexpr float kKelleyEastGateX=6.5f;
 inline constexpr float kKelleyNorthGateX=0.f;
-inline constexpr float kKelleyNorthGateZ=-9.28f;
+inline constexpr float kKelleyNorthGateZ=-8.78f;
 // Central pedestrian cut-through and north gate path: half width 0.9
 // in x. Nothing taller than a flat paver sits inside it.
 inline constexpr float kKelleyCutThroughHalfWidth=0.9f;

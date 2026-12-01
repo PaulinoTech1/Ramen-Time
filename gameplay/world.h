@@ -45,19 +45,21 @@ inline constexpr int kWorldAreas=10,kChunksPerArea=4,kWorldChunks=40,kDetailSlot
 // Portland Street (Main and Franklin Streets Historic District). The
 // Green Street link is drawn from Southbridge Street's north edge as a
 // condensed-map shortcut: Green Street proper starts at Kelley Square,
-// one area north of where the game draws it. North is z=-9.28, south is
-// z=+9.28, both at x=0; a cross-street gate is the same radius-1 trigger
-// as a west/east gate, and gateSide returns -2 (south) / +2 (north).
+// one area north of where the game draws it. The north gate is z=-8.78
+// and the south gate z=+8.78, both at x=0 and inside the walk edge
+// (z=+/-9.28) so the radius-1 trigger disc is not half-clipped by the
+// clamp; a cross-street gate is the same radius-1 trigger as a
+// west/east gate, and gateSide returns -2 (south) / +2 (north).
 struct AreaDefinition { AreaId id; const char* name; AreaId west; AreaId east; float westGateX; float eastGateX; AreaId south; AreaId north; const char* southStreet; const char* northStreet; float southGateZ; float northGateZ; };
 inline constexpr std::array<AreaDefinition,10> kAreas{{
  {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.5f,6.5f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
  {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.5f,6.5f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
- {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::SouthbridgeStreet,-6.5f,6.5f,AreaId::Count,AreaId::WorcesterCommon,nullptr,"Main Street",0.f,-9.28f},
- {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::NorwichStreet,AreaId::PortlandStreet,-6.5f,6.5f,AreaId::KelleySquare,AreaId::Count,"Main Street",nullptr,9.28f,0.f},
- {AreaId::PortlandStreet,"Portland Street - Union Station link, Technocopia",AreaId::WorcesterCommon,AreaId::Market,-6.5f,6.5f,AreaId::SouthbridgeStreet,AreaId::Count,"Green Street and Franklin Street",nullptr,9.28f,0.f},
+ {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::SouthbridgeStreet,-6.5f,6.5f,AreaId::Count,AreaId::WorcesterCommon,nullptr,"Main Street",0.f,-8.78f},
+ {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::NorwichStreet,AreaId::PortlandStreet,-6.5f,6.5f,AreaId::KelleySquare,AreaId::Count,"Main Street",nullptr,8.78f,0.f},
+ {AreaId::PortlandStreet,"Portland Street - Union Station link, Technocopia",AreaId::WorcesterCommon,AreaId::Market,-6.5f,6.5f,AreaId::SouthbridgeStreet,AreaId::Count,"Green Street and Franklin Street",nullptr,8.78f,0.f},
  {AreaId::TechnocopiaLobby,"Technocopia Lobby - 44 Portland Street, ground floor",AreaId::Count,AreaId::Count,0.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
  {AreaId::TechnocopiaResearch,"Technocopia Ramen Research - Floor 6",AreaId::Count,AreaId::Count,0.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
- {AreaId::SouthbridgeStreet,"Southbridge Street - Miss Ramen and Hurricane Betty's",AreaId::KelleySquare,AreaId::QuinsigamondLake,-6.5f,6.5f,AreaId::Count,AreaId::PortlandStreet,nullptr,"Green Street and Franklin Street",0.f,-9.28f},
+ {AreaId::SouthbridgeStreet,"Southbridge Street - Miss Ramen and Hurricane Betty's",AreaId::KelleySquare,AreaId::QuinsigamondLake,-6.5f,6.5f,AreaId::Count,AreaId::PortlandStreet,nullptr,"Green Street and Franklin Street",0.f,-8.78f},
  {AreaId::NorwichStreet,"Norwich Street - Dead City filming location",AreaId::Count,AreaId::WorcesterCommon,0.f,6.5f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
  {AreaId::QuinsigamondLake,"Quinsigamond Lake - the lake shallows, where the broth is tested",AreaId::SouthbridgeStreet,AreaId::Count,-6.5f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f}
 }};
@@ -424,7 +426,7 @@ struct DistrictWorld {
  void returnMarket() { dismountAll(); exploring=false; area=AreaId::Market; unload(); gateCooldown=20; requireRelease(); }
  // Which street gate a player stands at: -1 west, +1 east, -2 south,
  // +2 north, 0 none. Interiors have no street gates, so this is always
- // 0 there. Cross-street gates (M8) sit at x=0, z=+/-9.28, radius 1, the
+ // 0 there. Cross-street gates (M8) sit at x=0, z=+/-8.78, radius 1, the
  // same trigger size as the west/east gates.
  // The gateBlockMask / gateGuardName slot for a gateSide code: west 0,
  // east 1, south 2, north 3; -1 for no gate. Session's refresh and the
@@ -656,7 +658,7 @@ struct DistrictWorld {
 // circle 8.85 away, Mechanics Hall 7.57 away, Turtle Boy 8.48 away, the
 // Burnside plaque 4.74 away (outside the trigger radius, so the plaque
 // still reads from its own spot), and the east gate 8.39 away. The SOUTH
-// gate (0,9.28) sits 0.8 away, inside the trigger: the hall fully covers
+// gate (0,8.78) sits 0.3 away, inside the trigger: the hall fully covers
 // the gate, so the Chalk Comb GUARDS the south gate (see kGateGuards in
 // world_map.h) and the party cannot travel to Kelley Square until the
 // Comb is beaten. An earlier comment claimed no gate conflict exists
@@ -823,7 +825,7 @@ struct DistrictWorld {
  // sits on the square's north-east side to make that walk legible. The
  // pork house sits 8.06 away, the west gate to Canal 9.96 away, the
  // east gate to Southbridge Street 4.61 away, and the north gate to
- // Worcester Common 3.10 away, so no landmark, plaque, or gate conflict
+ // Worcester Common 6.51 away, so no landmark, plaque, or gate conflict
  // exists and no gate guard is needed.
  bool nearLibraryStacks(unsigned player) const {
   if(player>=12 || area!=AreaId::KelleySquare) return false;
@@ -856,6 +858,30 @@ struct DistrictWorld {
   const float dx=p.x-kAntiquarianX,dz=p.z-kAntiquarianZ;
   return dx*dx+dz*dz<=4.f;
  }
+ // Arrival formation for a gate crossing: the positions travel()
+ // places the party at just inside the gate it came through. One
+ // home for the formation so the transition prefetch simulation
+ // (transition_residency.h) lands on the same positions the
+ // crossing produces. West/east arrivals spread along z;
+ // cross-street arrivals spread along x.
+ static std::array<WorldWalker,12> arrivalFormation(int side,const AreaDefinition& arrived) {
+  std::array<WorldWalker,12> out{};
+  if(side==2 || side==-2) {
+   const float gate=side==2?arrived.southGateZ:arrived.northGateZ;
+   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={-.6f+.4f*static_cast<float>(i%4),gate+(gate<0?1.5f:-1.5f)+(gate<0?.8f:-.8f)*static_cast<float>(i/4)};
+  } else {
+   const float gate=side<0?arrived.eastGateX:arrived.westGateX;
+   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={gate+(gate<0?1.5f:-1.5f)+(gate<0?.8f:-.8f)*static_cast<float>(i/4),-.6f+.4f*static_cast<float>(i%4)};
+  }
+  return out;
+ }
+ // The Portland Street spawn formation after exiting Technocopia,
+ // shared by exitTechnocopia and the transition prefetch simulation.
+ static std::array<WorldWalker,12> portlandExitFormation() {
+  std::array<WorldWalker,12> out{};
+  for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={5.f-.8f*static_cast<float>(i/4),-.6f+.4f*static_cast<float>(i%4)};
+  return out;
+ }
  bool travel(unsigned player,unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring || player>=12 || (presence&(1u<<player))==0 || gateCooldown>0) return false;
   const int side=gateSide(player);
@@ -873,13 +899,7 @@ struct DistrictWorld {
   // on the opposite side of the new area. West/east arrivals spread along
   // z; cross-street arrivals spread along x.
   const auto& arrived=kAreas[index];
-  if(side==2 || side==-2) {
-   const float gate=side==2?arrived.southGateZ:arrived.northGateZ;
-   for(int i=0;i<12;i++) walkers[static_cast<std::size_t>(i)]={-.6f+.4f*static_cast<float>(i%4),gate+(gate<0?1.5f:-1.5f)+(gate<0?.8f:-.8f)*static_cast<float>(i/4)};
-  } else {
-   const float gate=side<0?arrived.eastGateX:arrived.westGateX;
-   for(int i=0;i<12;i++) walkers[static_cast<std::size_t>(i)]={gate+(gate<0?1.5f:-1.5f)+(gate<0?.8f:-.8f)*static_cast<float>(i/4),-.6f+.4f*static_cast<float>(i%4)};
-  }
+  walkers=arrivalFormation(side,arrived);
   gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
  }
  // Technocopia interiors are entered by interaction, not by a street gate.
@@ -900,14 +920,14 @@ struct DistrictWorld {
   else if(area==AreaId::TechnocopiaResearch) area=AreaId::TechnocopiaLobby;
   else return false;
   const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
-  for(int i=0;i<12;i++) walkers[static_cast<std::size_t>(i)]={5.f-.8f*static_cast<float>(i/4),-.6f+.4f*static_cast<float>(i%4)};
+  walkers=portlandExitFormation();
   gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
  }
  bool exitTechnocopia(unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring || area!=AreaId::TechnocopiaLobby) return false;
   area=AreaId::PortlandStreet;
   const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
-  for(int i=0;i<12;i++) walkers[static_cast<std::size_t>(i)]={5.f-.8f*static_cast<float>(i/4),-.6f+.4f*static_cast<float>(i%4)};
+  walkers=portlandExitFormation();
   gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
  }
  // C9-1 safe return: the party walks back to the Market from any
