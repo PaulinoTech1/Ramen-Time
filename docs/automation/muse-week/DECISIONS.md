@@ -2731,3 +2731,51 @@ app/src/main/java/com/ramentime/game/controllers/HudFocus.java,
 app/src/main/java/com/ramentime/game/controllers/GameActivity.java,
 tests/java/HudFocusChecks.java). This entry lands as the DECISIONS
 follow-up commit.
+
+## 2026-12-01 fix batch 0606 subset: Miss Ramen route, transition residency, external audio, hide-text controller access
+
+Boss split approved 2026-12-01 11:32 EST: land the demo-critical
+checksum-neutral subset first; connector enlargement (batch 5)
+held out. Boss authorized batch 5 at 14:00 EST only if integrated
+re-measurement on the landed subset reproduces exactly
+HOST_BENCH_CHECKSUM=346 with all gates green; device proof moves
+to Thursday retest after Boss installs. Wednesday demo stays
+installed 0.1.55/fe463ceb.
+
+Subset contents: Miss Ramen first-quest reachability (N/S gates
+inside the rect at +/-8.78, wayfinding arrow hide range 0.9,
+diner/west-gate overlap press accepted during the Recovery stay;
+walking regression test through production Session::step);
+area-transition residency (per-area CPU split cache, current
+model in the district slot, approach prefetch chunked at 3072
+verts/frame with one chunk per frame total, Market hall prefetch;
+transition_residency suite); external-audio route handling
+(AudioRoutePolicy single home, route-change rebuilds for cue
+track and music player, underrun cushion growth, audio-priority
+pump); hide-text controller access (D-pad focus plus Confirm
+activation, Create from any gamepad, bound-Create profiles keep
+the focus path; no stride/JNI change).
+
+Gates: VM ctest 298/298, HOST_BENCH_CHECKSUM=1727; PS5Killer MSVC
+ctest 298/298, checksum 1727; NDK both routes PASS; Android
+controllers compile PASS; Java legs PASS (TextHide 33,
+AudioRoute 32, CueMixer 344, virtual 3137/132); coherence PASS;
+challenger probes PASS. The bounded prefetch discrepancy (hall
+final chunk falling through to one more upload) was closed with
+a return after the hall chunk upload; reruns hold 1727 on VM and
+MSVC.
+
+Invariants: no save-format change (43 records), snapshot 139,
+JNI 156/139, input stride 13, kMaxPlayers 12, checksum 1727.
+No installs by Muse.
+
+Device retest owed on the signer-correct candidate (Thursday
+install, Boss's hand): Miss Ramen route with text shown and
+hidden, area-transition frame times, desktop-mode external
+audio with mid-play route switches, hide-text controller access.
+
+Landing commits: c0edb9255fcbf6309b8f65c71b04534f4cad6939
+(parent 84cbb5e2aa6fc2e50aeee16048eb15aed392bb6e), cleanup
+11b9356e38a67c8e5daf6f9561c727a1bffe6966 (stray .tools class
+files removed, GameActivity CRLF restored). This entry lands as
+the DECISIONS follow-up commit.
