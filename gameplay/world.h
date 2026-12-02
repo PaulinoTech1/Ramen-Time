@@ -252,10 +252,10 @@ inline constexpr float kLanternHouseX=-5.f,kLanternHouseZ=-2.f;
 // on the stoop, outside the walk bound (z = -9.28), like the bell tower
 // trigger (-4,9.98) on the Common: the player stands at z = -9.28,
 // 0.7 from the centre. Clearances from the entry centre: the Salisbury
-// Mansion marker (2,-2) 7.98 away, Union Station (5,-2) 5.66, the east
-// gate (6.5,0) 8.15, the lantern house (-5,-2) 8.49, the rail platform
-// (5,2) 9.30, the ledger office (-5,2) 11.24, the west gate 10.89, the
-// south gate (0,9.28) 13.05, so no landmark, plaque, egg, or gate conflict
+// Mansion marker (2,-2) 7.98 away, Union Station (5,-2) 8.53, the east
+// gate (6,0) 10.75, the lantern house (-5,-2) 10.62, the rail platform
+// (5,2) 12.35, the ledger office (-5,2) 13.88, the west gate 12.79, the
+// south gate (0,8.78) 18.87, so no landmark, plaque, egg, or gate conflict
 // exists and no gate guard is needed. The lobby exit (left, -5,0) and
 // the elevator (right, 5,0) are the frozen centres from
 // scenes/technocopia_scene.h; both floors share the elevator trigger.
@@ -772,9 +772,9 @@ struct DistrictWorld {
   return dx*dx+dz*dz<=4.f;
  }
  // Technocopia (Day 3 G4): the makerspace entrance on Portland Street
- // only, radius 2, centred on the doorway stoop at (2,-4.5). The
- // Salisbury Mansion marker (2,-2) sits 2.50 away, Union Station (5,-2)
- // 3.91, the east gate (6.5,0) 6.36, so the trigger captures the
+ // only, radius 2, centred on the doorway stoop at (2,-9.98). The
+ // Salisbury Mansion marker (2,-2) sits 7.98 away, Union Station (5,-2)
+ // 8.53, the east gate (6,0) 10.75, so the trigger captures the
  // doorway without capturing the marker, the station, or any gate.
  bool nearTechnocopiaEntrance(unsigned player) const {
   if(player>=12 || area!=AreaId::PortlandStreet) return false;

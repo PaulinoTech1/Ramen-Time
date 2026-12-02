@@ -395,11 +395,13 @@ int main() {
   require(kKitDrawsPerFrame==1,"the kit adds one cached draw per frame");
   require(kKitPerFrameUploadBytes==0,"the kit adds zero per-frame dynamic upload bytes");
   require(kKitStaticSlotsNeeded==1 && kKitSlotIndex==0 && kKitGpuStaticSlots==6,"the kit needs one slot, slot 0, of the 6 in GpuScene");
-  // Worst-case dynamic models: a max-part legacy player (charging,
-  // poison 3, revive, dodge, slot 2 with the "3" glyph) is 1632
+  // Worst-case dynamic models (2026-12-01 re-pin: the charge and revive
+  // progress bars gained 36-vertex backdrop tracks, +72 in this state):
+  // a max-part legacy player (charging,
+  // poison 3, revive, dodge, slot 2 with the "3" glyph) is 1704
   // vertices. A max-part anime-figure player (June, slot 0, Stage B,
   // trimmed in Stage F, number glyph since the dots-to-numbers fix)
-  // is 4620 vertices in this state (Determined expression, after the
+  // is 4692 vertices in this state (Determined expression, after the
   // G1 pole-fan sphere savings): the
   // sculpted figure sets the new precedent for what a character costs
   // (style guide section 11.2), capped at the decided 5100-vertex
@@ -418,9 +420,9 @@ int main() {
   // pins the fallback path.
   std::size_t maxLegacyVerts=0;
   for(int i=1;i<4;i++) maxLegacyVerts=std::max(maxLegacyVerts,modelVertexCount(buildLegacyPlayerModel(i,p,10,true)));
-  require(maxLegacyVerts==1632,"a max-part legacy player model is 1632 vertices");
+  require(maxLegacyVerts==1704,"a max-part legacy player model is 1704 vertices");
   const std::size_t animeVerts=modelVertexCount(buildPlayerModel(0,p,10,true));
-  require(animeVerts==4620,"a max-part anime-figure player model is 4620 vertices");
+  require(animeVerts==4692,"a max-part anime-figure player model is 4692 vertices");
   require(animeVerts<=5100,"the anime figure fits its 5100-vertex budget");
   require(animeVerts<=kKitScratchVertices,"one anime-figure model fits one scratch flush");
   // 1 anime + 3 legacy-fallback players + 1 boss box (36 vertices)
@@ -436,7 +438,7 @@ int main() {
   // cached-slot throw, and the anime figure uses 8% of it. The
   // mixed fallback scene must fit two chunks.
   const std::size_t worstDynamic=animeVerts+3*maxLegacyVerts+36+192;
-  require(worstDynamic==9744,"the worst dynamic scene is 9744 vertices (1 anime + 3 legacy + boss + rain)");
+  require(worstDynamic==10032,"the worst dynamic scene is 10032 vertices (1 anime + 3 legacy + boss + rain)");
   require(worstDynamic<=2*kKitScratchVertices,"the worst dynamic scene fits two scratch chunks");
   // All-anime scene (Stage F: every slot is an anime figure): four
   // max-part anime models + boss + rain. It spans three scratch
@@ -444,7 +446,7 @@ int main() {
   // the binding bound stays the 65536-vertex cached-slot throw.
   std::size_t animeScene=36+192;
   for(int i=0;i<4;i++) animeScene+=modelVertexCount(buildPlayerModel(i,p,10,true));
-  require(animeScene==17334,"the all-anime scene is 17334 vertices (4 anime + boss + rain)");
+  require(animeScene==17622,"the all-anime scene is 17622 vertices (4 anime + boss + rain)");
   require(animeScene<=3*kKitScratchVertices,"the all-anime scene fits three scratch chunks");
   // Heaviest area kit as a static upload: 6228 vertices x 60 bytes.
   std::size_t heaviest=0;

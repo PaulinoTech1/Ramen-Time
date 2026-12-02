@@ -2818,3 +2818,35 @@ install by Muse.
 Landing commit: e0d7a5ec8af2789d77f341658a4e669dcfd5a3bc
 (parent 7be259fffad3d1c4e672cebf8f3c29d79fdc5124, 24 paths).
 This entry lands as the DECISIONS follow-up commit.
+
+## 2026-12-01 DEV-138: execute-ring contrast exception
+
+Boss decided on 2026-11-30 to accept the DEV-138 red execute ring
+with a recorded exception if the inner carrier reads clean on the
+installed build, instead of running a brighten batch. The
+2026-12-01 validation measured the red ring at 2.83:1 on the
+Golden floor with the yellow inner carrier at 6.46:1; the earlier
+demo validation measured red 2.63:1 with the white cross carrier
+at 9.75:1. The host model pins the red flat top at 3.61:1 against
+the Kettle floor (59,61,66); the Golden floor (75,67,53) is the
+surface that pulls the device reading below the 3:1 floor.
+
+Decision: accept. The red ring alone sits below 3:1 on the Golden
+floor, and the execute read is carried by the inner carrier (white
+cross 9.75:1, yellow inner 6.46:1) by shape and contrast, never by
+red-versus-green hue. No brighten batch is authorized by this
+record; reopening DEV-138 needs Boss's fresh word.
+
+Gates: paperwork only; no code, asset, or test change. The
+measurements above are the 2026-12-01 validation readings on
+0.1.55/fe463ceb, recorded in the validation report.
+
+Invariants: no save-format change; no JNI, snapshot, canon,
+settings, signing, or renderer change. No installs by Muse.
+
+Device retest owed: none unless Boss reopens DEV-138. A future
+brighten batch would need a fresh device measurement of both the
+red ring and the inner carrier on the Golden floor.
+
+Landing commit: pending (coordinator serializes landing; this
+entry is the DECISIONS record and carries no code paths).

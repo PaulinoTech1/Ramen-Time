@@ -148,7 +148,7 @@ int main() {
   Player q; q.connected=true; q.health=100; q.charging=true; q.chargeTime=1.f;
   q.poisonDoses=3; q.reviveTicks=45; q.dodgeTime=5; q.dodgeX=1; q.dodgeZ=0;
   // Max-part Determined totals, measured, in slot order.
-  static constexpr std::size_t worstDetermined[12]={4620,4056,4218,4212,4296,4368,4146,4290,4428,4224,4188,4176};
+  static constexpr std::size_t worstDetermined[12]={4692,4128,4290,4284,4368,4440,4218,4362,4500,4296,4260,4248}; // 2026-12-01: +72 each for the charge/revive backdrop tracks
   for(int i=0;i<12;i++) {
    for(auto e:{FaceExpression::Neutral,FaceExpression::Happy,FaceExpression::Determined,FaceExpression::Hurt}) {
     const auto m=buildAnimePlayerModel(i,q,10,true,e);

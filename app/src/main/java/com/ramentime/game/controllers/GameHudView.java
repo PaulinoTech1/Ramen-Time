@@ -44,34 +44,34 @@ final class GameHudView extends LinearLayout {
  private int maximum=600;
  private float textScale=1;
  void setTextSize(float sp) { textScale=sp/16f; setText(source); }
- private static final int GOLD=0xffffd27d,CREAM=0xfffff5df;
  GameHudView(Context context) {
   super(context); setOrientation(VERTICAL); setPadding(dp(14),dp(10),dp(14),dp(12));
-  GradientDrawable panel=new GradientDrawable(); panel.setColor(0xed191b22); panel.setCornerRadius(dp(12)); panel.setStroke(dp(1),0x997f6a49); setBackground(panel);
+  GradientDrawable panel=new GradientDrawable(); panel.setColor(GlassTextStylePolicy.PANEL_ARGB); panel.setCornerRadius(dp(GlassTextStylePolicy.PANEL_CORNER_DP)); panel.setStroke(dp(GlassTextStylePolicy.PANEL_STROKE_DP),GlassTextStylePolicy.PANEL_STROKE_ARGB); setBackground(panel); setElevation(dp(GlassTextStylePolicy.PANEL_ELEVATION_DP));
   LinearLayout heading=new LinearLayout(context); heading.setGravity(android.view.Gravity.CENTER_VERTICAL); addView(heading);
-  title=label(18,GOLD); title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  pauseControl=new Button(context); pauseControl.setAllCaps(false); pauseControl.setTextSize(11); pauseControl.setFocusable(false); pauseControl.setMinWidth(0); pauseControl.setMinimumWidth(0); heading.addView(pauseControl,new LinearLayout.LayoutParams(dp(76),dp(48)));
-  bossStatus=label(11,0xffd8d0c0); addView(bossStatus);
-  bossBar=new ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal); bossBar.setProgressTintList(ColorStateList.valueOf(0xffeaa04c)); bossBar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff47404a));
+  title=label(18,GlassTextStylePolicy.GOLD_ARGB); title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  pauseControl=new Button(context); pauseControl.setAllCaps(false); pauseControl.setTextSize(11); pauseControl.setFocusable(false); pauseControl.setMinWidth(0); pauseControl.setMinimumWidth(0); glassButton(pauseControl); heading.addView(pauseControl,new LinearLayout.LayoutParams(dp(76),dp(48)));
+  bossStatus=label(11,GlassTextStylePolicy.MUTED_ARGB); addView(bossStatus);
+  bossBar=new ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal); bossBar.setProgressTintList(ColorStateList.valueOf(0xffeaa04c)); bossBar.setProgressBackgroundTintList(ColorStateList.valueOf(GlassTextStylePolicy.BAR_TRACK_ARGB));
   LayoutParams bar=new LayoutParams(-1,dp(7)); bar.topMargin=dp(5); bar.bottomMargin=dp(9); addView(bossBar,bar);
-  body=label(14,CREAM); body.setLineSpacing(dp(3),1.1f); addView(body);
-  damageLabel=label(14,0xffffaa99); damageLabel.setTypeface(Typeface.DEFAULT_BOLD); damageLabel.setVisibility(GONE); addView(damageLabel);
+  body=label(14,GlassTextStylePolicy.CREAM_ARGB); body.setLineSpacing(dp(3),1.1f); addView(body);
+  damageLabel=label(14,GlassTextStylePolicy.DAMAGE_ARGB); damageLabel.setTypeface(Typeface.DEFAULT_BOLD); damageLabel.setVisibility(GONE); addView(damageLabel);
   party=new LinearLayout(context); party.setOrientation(VERTICAL); LayoutParams players=new LayoutParams(-1,-2); players.topMargin=dp(8); addView(party,players);
-  menuActor=label(11,CREAM); menuActor.setVisibility(GONE); addView(menuActor);
+  menuActor=label(11,GlassTextStylePolicy.CREAM_ARGB); menuActor.setVisibility(GONE); addView(menuActor);
   menuBar=new LinearLayout(context); menuBar.setVisibility(GONE); addView(menuBar);
   String[] labels={"Up","Select","Down","Back to counter"}; int[] commands={-1,0,1,2};
   Button back=null;
-  for(int i=0;i<labels.length;i++) { final int command=commands[i]; Button button=new Button(context); button.setText(labels[i]); button.setAllCaps(false); button.setTextSize(11); button.setFocusable(false); button.setMinWidth(0); button.setMinimumWidth(0); button.setPadding(dp(3),0,dp(3),0); button.setOnClickListener(v->menuAction.accept(command)); menuBar.addView(button,new LayoutParams(0,dp(48),1)); if(command==2) back=button; }
-  counterHint=label(13,GOLD); counterHint.setVisibility(GONE); addView(counterHint);
+  for(int i=0;i<labels.length;i++) { final int command=commands[i]; Button button=new Button(context); button.setText(labels[i]); button.setAllCaps(false); button.setTextSize(11); button.setFocusable(false); button.setMinWidth(0); button.setMinimumWidth(0); button.setPadding(dp(3),0,dp(3),0); glassButton(button); button.setOnClickListener(v->menuAction.accept(command)); menuBar.addView(button,new LayoutParams(0,dp(48),1)); if(command==2) back=button; }
+  counterHint=label(13,GlassTextStylePolicy.GOLD_ARGB); counterHint.setVisibility(GONE); addView(counterHint);
   counterBar=new LinearLayout(context); counterBar.setVisibility(GONE); addView(counterBar);
   String[] shortcuts={"Choose food","Fight option"};
-  for(int i=0;i<2;i++) { final int command=i+3; Button button=new Button(context); button.setText(shortcuts[i]); button.setAllCaps(false); button.setTextSize(12); button.setFocusable(false); button.setOnClickListener(v->menuAction.accept(command)); counterBar.addView(button,new LayoutParams(0,dp(48),1)); }
+  for(int i=0;i<2;i++) { final int command=i+3; Button button=new Button(context); button.setText(shortcuts[i]); button.setAllCaps(false); button.setTextSize(12); button.setFocusable(false); glassButton(button); button.setOnClickListener(v->menuAction.accept(command)); counterBar.addView(button,new LayoutParams(0,dp(48),1)); }
   removeView(counterHint); removeView(counterBar); addView(counterHint,1); addView(counterBar,2);
   menuBack=back;
   removeView(menuActor); removeView(menuBar); addView(menuActor,1); addView(menuBar,2);
   setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
  }
  private int dp(int value) { return Math.round(value*getResources().getDisplayMetrics().density); }
+ private void glassButton(Button button) { button.setTextColor(GlassTextStylePolicy.CREAM_ARGB); button.setBackgroundTintList(ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB)); button.setElevation(dp(GlassTextStylePolicy.BUTTON_ELEVATION_DP)); }
  private TextView label(int sp,int color) { TextView v=new TextView(getContext()); v.setTextSize(sp); v.setTextColor(color); v.setFontFeatureSettings("tnum"); return v; }
  void bossMaximum(int value) { maximum=Math.max(1,value); }
  void pauseAction(Runnable action) { pauseControl.setOnClickListener(v->action.run()); }
@@ -130,12 +130,12 @@ final class GameHudView extends LinearLayout {
   for(int i=1;i<lines.length;i++) {
    String line=lines[i];
    if(HudText.partyLine(line)) {
-    TextView player=label(12,CREAM); player.setPadding(dp(8),dp(crowded?3:5),dp(8),dp(crowded?3:5)); player.setBackgroundColor(0xff2c303a);
+    TextView player=label(12,GlassTextStylePolicy.CREAM_ARGB); player.setPadding(dp(8),dp(crowded?3:5),dp(8),dp(crowded?3:5)); player.setBackgroundColor(GlassTextStylePolicy.ROW_ARGB);
     Matcher stats=Pattern.compile("^(P(1[0-2]|[1-9]) .*?) \\| HP (\\d+) \\| Eggs (\\d+)(.*)$").matcher(line);
     if(stats.matches()) {
      player.setText(stats.group(1)+(combat||crowded?"   ·   ":"\n")+stats.group(3)+" HP   ·   "+stats.group(4)+" eggs"+render(stats.group(5)));
      player.setTextSize((combat||crowded?11:12)*textScale);
-     if(Integer.parseInt(stats.group(3))==0) player.setTextColor(0xffff9b88);
+     if(Integer.parseInt(stats.group(3))==0) player.setTextColor(GlassTextStylePolicy.DOWN_ARGB);
     } else player.setText(render(line));
     LayoutParams slot=new LayoutParams(-1,-2); slot.topMargin=dp(crowded?2:3); party.addView(player,slot);
    } else {
@@ -150,13 +150,13 @@ final class GameHudView extends LinearLayout {
   prevStyled=styled.toString();
   Matcher section=Pattern.compile("(?m)^(Cook|Menu|Kuru Kuru Ramen)$").matcher(styled);
   while(section.find()) {
-   styled.setSpan(new ForegroundColorSpan(GOLD),section.start(),section.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new ForegroundColorSpan(GlassTextStylePolicy.GOLD_ARGB),section.start(),section.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),section.start(),section.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
   Matcher selection=Pattern.compile("(?m)^› .+$").matcher(styled);
   while(selection.find()) {
-   styled.setSpan(new android.text.style.BackgroundColorSpan(0xff33485f),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-   styled.setSpan(new ForegroundColorSpan(0xff9ef5ce),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new android.text.style.BackgroundColorSpan(GlassTextStylePolicy.SELECTION_ARGB),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new ForegroundColorSpan(GlassTextStylePolicy.SELECTION_TEXT_ARGB),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new RelativeSizeSpan(1.3f),selection.start(),selection.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
@@ -166,14 +166,14 @@ final class GameHudView extends LinearLayout {
   // the cue, never hue alone.
   int[] recordedSpan=selectionStart>=0?new int[]{selectionStart,selectionEnd}:null;
   if(HudText.styleSelectionSpan(styled.toString(),recordedSpan)) {
-   styled.setSpan(new android.text.style.BackgroundColorSpan(0xff33485f),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-   styled.setSpan(new ForegroundColorSpan(0xff9ef5ce),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new android.text.style.BackgroundColorSpan(GlassTextStylePolicy.SELECTION_ARGB),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new ForegroundColorSpan(GlassTextStylePolicy.SELECTION_TEXT_ARGB),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new RelativeSizeSpan(1.3f),selectionStart,selectionEnd,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
   Matcher prompt=Pattern.compile("(?m)^.*(?:DODGE!|DODGE LEFT!|DODGE RIGHT!|PRESS CONFIRM!|HOLD, THEN RELEASE!|DODGED!|STRUCK!).*$").matcher(styled);
   while(prompt.find()) {
-   styled.setSpan(new ForegroundColorSpan(GOLD),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   styled.setSpan(new ForegroundColorSpan(GlassTextStylePolicy.GOLD_ARGB),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new RelativeSizeSpan(1.35f),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    styled.setSpan(new StyleSpan(Typeface.BOLD),prompt.start(),prompt.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }

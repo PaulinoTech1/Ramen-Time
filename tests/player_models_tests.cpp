@@ -141,11 +141,33 @@ int main() {
  {
   auto charge=alivePlayer(); charge.charging=true; charge.chargeTime=.5f; charge.facingX=0; charge.facingZ=1;
   const auto im=buildPlayerModel(0,alivePlayer(),0,true), cm=buildPlayerModel(0,charge,0,true);
-  require(cm.parts.size()==im.parts.size()+1,"charging adds only the charge-progress part");
+  require(cm.parts.size()==im.parts.size()+2,"charging adds the charge backdrop and fill parts");
+  // Progress-bar regression (2026-12-01): the fill rides a dark full-width track, so the
+  // fraction reads separably; a trackless fill was not readable on glass.
+  const auto& cBack=cm.parts[cm.parts.size()-2], &cFill=cm.parts[cm.parts.size()-1];
+  require(cBack.r==.12f && cBack.g==.12f && cBack.b==.12f,"the charge track is the dark backdrop");
+  require(near(meshBounds(cBack.mesh).maxX-meshBounds(cBack.mesh).minX,.7f,0.01f),"the charge track spans the full charge width");
+  require(cFill.r==1.f && cFill.g==1.f && cFill.b==1.f,"the charge fill stays white");
+  require(near(meshBounds(cFill.mesh).maxX-meshBounds(cFill.mesh).minX,.35f,0.01f),"at half charge the fill spans half the track");
+  require(centreZ(cFill.mesh)>centreZ(cBack.mesh),"the charge fill stands proud of the track front face");
+  auto chargeFull=charge; chargeFull.chargeTime=1.f;
+  const auto cfm=buildPlayerModel(0,chargeFull,0,true);
+  require(near(meshBounds(cfm.parts[cfm.parts.size()-1].mesh).maxX-meshBounds(cfm.parts[cfm.parts.size()-1].mesh).minX,.7f,0.01f),"at full charge the fill spans the whole track");
   const auto ia=meshBounds(im.parts[6].mesh), ca=meshBounds(cm.parts[6].mesh);
   require(near(ca.maxY-ia.maxY,.31f,0.02f),"a charging right arm raises above the idle arm");
   const auto it=meshBounds(im.parts[0].mesh), ct=meshBounds(cm.parts[0].mesh);
   require(near(ct.maxZ-it.maxZ,.05f,0.01f),"a charging torso leans 0.05 toward the facing direction");
+ }
+ // --- Revive progress: the same tracked bar shape as charge ---
+ {
+  auto revive=alivePlayer(); revive.reviveTicks=45;
+  const auto im=buildPlayerModel(0,alivePlayer(),0,true), rm=buildPlayerModel(0,revive,0,true);
+  require(rm.parts.size()==im.parts.size()+2,"reviving adds the revive backdrop and fill parts");
+  const auto& rBack=rm.parts[rm.parts.size()-2], &rFill=rm.parts[rm.parts.size()-1];
+  require(rBack.r==.12f && rBack.g==.12f && rBack.b==.12f,"the revive track is the dark backdrop");
+  require(near(meshBounds(rBack.mesh).maxX-meshBounds(rBack.mesh).minX,.8f,0.01f),"the revive track spans the full revive width");
+  require(near(meshBounds(rFill.mesh).maxX-meshBounds(rFill.mesh).minX,.4f,0.01f),"at 45 of 90 ticks the revive fill spans half the track");
+  require(centreZ(rFill.mesh)>centreZ(rBack.mesh),"the revive fill stands proud of the track front face");
  }
  // --- Facing changes geometry: apron, face and egg follow the facing direction ---
  // June's apron wraps the torso (it is not the legacy front panel), so
@@ -219,7 +241,7 @@ int main() {
  {
   auto p=alivePlayer(); p.poisonDoses=2; p.charging=true; p.chargeTime=.5f; p.dodgeTime=5; p.dodgeX=1; p.dodgeZ=0;
   const auto m=buildPlayerModel(0,p,0,true);
-  require(m.parts.size()==18+3,"poison, charge, and dodge-ghost parts appear when the state says so");
+  require(m.parts.size()==18+4,"poison, charge track and fill, and dodge-ghost parts appear when the state says so");
   auto q=alivePlayer(); q.connected=false;
   const auto dm=buildPlayerModel(0,q,0,true);
   require(near(dm.parts[0].r,.2f*.35f,0.01f),"a disconnected player is dimmed");
@@ -252,9 +274,10 @@ int main() {
   }
   // Worst case: the vertex-heaviest legacy-fallback player (Wren
   // or Sol, via the legacy builder directly) with poison 3, revive,
-  // charge and dodge is 1632 vertices (slot 2: the "3" glyph is 6
-  // parts where the old 3 markers were 3); June in the same state is
-  // 4620 after the G1 pole-fan sphere savings (was 5052).
+  // charge and dodge is 1704 vertices (slot 2: the "3" glyph is 6
+  // parts where the old 3 markers were 3; the charge and revive
+  // backdrop tracks add 36 vertices each, 2026-12-01); June in the
+  // same state is 4692 after the G1 pole-fan sphere savings.
   // One anime + three legacy-fallback models plus one boss box and
   // rain fit two 8190-vertex scratch chunks; the all-anime scene is
   // pinned in render_cost_tests.
@@ -263,22 +286,22 @@ int main() {
   p.x=0; p.z=0; p.facingX=1; p.facingZ=0;
   std::size_t worstLegacy=0;
   for(int i=1;i<4;i++) worstLegacy=std::max(worstLegacy,modelVerts(buildLegacyPlayerModel(i,p,10,true)));
-  require(worstLegacy==1632,"a max-part legacy player model is 1632 vertices");
+  require(worstLegacy==1704,"a max-part legacy player model is 1704 vertices");
   const std::size_t worstAnime=modelVerts(buildPlayerModel(0,p,10,true));
-  require(worstAnime==4620,"a max-part anime-figure player model is 4620 vertices");
+  require(worstAnime==4692,"a max-part anime-figure player model is 4692 vertices");
   const std::size_t worstDynamic=worstAnime+3*worstLegacy+36+192;
-  require(worstDynamic==9744 && worstDynamic<=2*8190,"the worst dynamic scene is 9744 vertices, inside two scratch chunks");
+  require(worstDynamic==10032 && worstDynamic<=2*8190,"the worst dynamic scene is 10032 vertices, inside two scratch chunks");
   // G1: the low-health diamond is the only health-dependent part, so
   // the true worst case is the same state at 34 HP.
   p.health=34;
   const std::size_t worstLow=modelVerts(buildPlayerModel(0,p,10,true));
-  require(worstLow==4644 && worstLow<=5100,"a max-part low-health anime player is 4644 vertices, inside the 5100 budget");
+  require(worstLow==4716 && worstLow<=5100,"a max-part low-health anime player is 4716 vertices, inside the 5100 budget");
   // The guard ring (240 vertices) is the one status part the older
   // worst-state constructions omitted; pin the true builder worst
   // case with it present so the budget claim covers every part.
   p.guarding=true;
   const std::size_t worstGuard=modelVerts(buildPlayerModel(0,p,10,true));
-  require(worstGuard==4884 && worstGuard<=5100,"a max-part low-health guarding anime player is 4884 vertices, inside the 5100 budget");
+  require(worstGuard==4956 && worstGuard<=5100,"a max-part low-health guarding anime player is 4956 vertices, inside the 5100 budget");
  }
  std::cout<<"player_models tests: "<<checks<<" checks passed\n";
 }

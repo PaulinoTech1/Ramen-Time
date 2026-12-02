@@ -428,6 +428,20 @@ int main() {
   }
   require(swept>2000 && skipped<swept,"the sweep covered the grid in both states");
  }
+ // --- Technocopia doors name their Confirm action (fix batch 0606). ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet,1);
+  s.world.walkers[0]={2.f,-9.f};
+  require(s.explorationGuideText(1).find("Press Confirm to enter Technocopia.")!=std::string::npos,"the guide names the Technocopia entrance at its trigger");
+  s.world.walkers[0]={0.f,0.f};
+  require(s.explorationGuideText(1).find("Press Confirm to enter Technocopia.")==std::string::npos,"the entrance prompt clears away from the trigger");
+  s.world.area=AreaId::TechnocopiaLobby; s.world.walkers[0]={-3.f,0.f};
+  require(s.explorationGuideText(1).find("Press Confirm to leave Technocopia.")!=std::string::npos,"the guide names the lobby exit at its trigger");
+  s.world.walkers[0]={3.f,0.f};
+  require(s.explorationGuideText(1).find("Press Confirm to ride the elevator to floor 6.")!=std::string::npos,"the guide names the lobby elevator at its trigger");
+  s.world.area=AreaId::TechnocopiaResearch; s.world.walkers[0]={3.f,0.f};
+  require(s.explorationGuideText(1).find("Press Confirm to ride the elevator to the lobby.")!=std::string::npos,"the guide names the floor 6 elevator at its trigger");
+ }
  std::cout<<"exploration guide checks passed: "<<checks<<"\n";
  return 0;
 }

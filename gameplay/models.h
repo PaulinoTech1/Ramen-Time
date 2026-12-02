@@ -91,6 +91,18 @@ inline void appendPlayerHealthBar(Model& m,float x,float z,float barY,int health
  if(static_cast<float>(health)<kPlayerHealthLowThreshold)
   m.parts.push_back(ModelPart{transformMesh(sphereMesh(.07f,2,4),x+.34f,barY+.07f,z+.03f,0),1.f,1.f,1.f});
 }
+// Charge and revive progress bars (device finding 2026-12-01: the charge fill did not read
+// separably on glass). A fill with no track carries no full-scale reference, so the fraction
+// cannot be read; the health bar above reads because its dark backdrop is the track. These
+// bars take the same shape: a dark backdrop at the full width, the fill proud of its front
+// face (the G1 z-fight lesson), centred so the resident shader's pos.x scaling matches the
+// per-frame build exactly. Both player builders append through this one helper.
+inline void appendPlayerProgressBar(Model& m,float x,float z,float fraction,float fullWidth,float r,float g,float b,int poseTag,bool residentBars) {
+ m.parts.push_back(ModelPart{transformMesh(boxMesh(fullWidth,.035f,.05f),x,2.15f,z,0),.12f,.12f,.12f});
+ ModelPart fill{transformMesh(boxMesh(residentBars?fullWidth:fullWidth*fraction,.03f,.05f),x,2.17f,z+.02f,0),r,g,b};
+ if(residentBars) fill.poseTag=poseTag;
+ m.parts.push_back(fill);
+}
 inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHealth,bool residentBars=false) {
  Model m;
  float r,g,b; playerColor(i,r,g,b);
@@ -224,8 +236,8 @@ inline Model buildLegacyPlayerModel(int i,const Player& p,int ticks,bool showHea
  // turned to clutter at 12. Undimmed, like the old markers.
  appendPlayerNumber(m,p.x,1.85f,p.z,i+1,r,g,b);
  if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f}); // poison
- if(p.reviveTicks>0) { ModelPart bar{transformMesh(boxMesh(residentBars?.4f:.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f}; if(residentBars) bar.poseTag=19; m.parts.push_back(bar); } // revive progress
- if(p.charging) { ModelPart bar{transformMesh(boxMesh(residentBars?.35f:.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1}; if(residentBars) bar.poseTag=18; m.parts.push_back(bar); } // charge progress
+ if(p.reviveTicks>0) appendPlayerProgressBar(m,p.x,p.z,static_cast<float>(p.reviveTicks)/90.f,.4f,.8f,1,.8f,19,residentBars); // revive progress
+ if(p.charging) appendPlayerProgressBar(m,p.x,p.z,p.chargeTime,.35f,1,1,1,18,residentBars); // charge progress
  if(p.dodgeTime>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.3f,.2f),p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,0),r*.45f,g*.45f,b*.45f}); // dodge ghost
  if(p.guarding) m.parts.push_back(ModelPart{guardRingMesh(p.x,p.z),kGuardRingR,kGuardRingG,kGuardRingB,.3f}); // guard shield ring
  return m;
@@ -329,8 +341,8 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
  // and turned to clutter at 12. Undimmed, like the old markers.
  appendPlayerNumber(m,p.x,1.85f,p.z,i+1,r,g,b);
  if(p.poisonDoses>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.12f*static_cast<float>(p.poisonDoses),.08f,.12f),p.x,2.4f,p.z,0),.3f,.9f,.2f}); // poison
- if(p.reviveTicks>0) { ModelPart bar{transformMesh(boxMesh(residentBars?.4f:.4f*static_cast<float>(p.reviveTicks)/90.f,.035f,.06f),p.x,2.15f,p.z,0),.8f,1,.8f}; if(residentBars) bar.poseTag=19; m.parts.push_back(bar); }
- if(p.charging) { ModelPart bar{transformMesh(boxMesh(residentBars?.35f:.35f*p.chargeTime,.035f,.06f),p.x,2.15f,p.z,0),1,1,1}; if(residentBars) bar.poseTag=18; m.parts.push_back(bar); }
+ if(p.reviveTicks>0) appendPlayerProgressBar(m,p.x,p.z,static_cast<float>(p.reviveTicks)/90.f,.4f,.8f,1,.8f,19,residentBars);
+ if(p.charging) appendPlayerProgressBar(m,p.x,p.z,p.chargeTime,.35f,1,1,1,18,residentBars);
  if(p.dodgeTime>0) m.parts.push_back(ModelPart{transformMesh(boxMesh(.2f,.3f,.2f),p.x-p.dodgeX*.5f,.5f,p.z-p.dodgeZ*.5f,0),r*.45f,g*.45f,b*.45f});
  if(p.guarding) m.parts.push_back(ModelPart{guardRingMesh(p.x,p.z),kGuardRingR,kGuardRingG,kGuardRingB,.3f}); // guard shield ring
  return m;

@@ -53,6 +53,32 @@ public final class PromptLabelsChecks {
   check(PromptLabels.cueTextSizeSp("P1 DONE P2 WAIT P3 OFF P4 DONE\nP5 WAIT")==24f,"two status lines shrink the cue to 24sp");
   check(PromptLabels.cueTextSizeSp("a\nb\nc")==20f,"three status lines shrink the cue to 20sp");
   check(PromptLabels.cueTextSizeSp("a\nb\nc\nd")==20f,"four status lines stay at the 20sp floor");
+  // QTE button glyphs (Boss playtest 2026-12-01: a visual representation of the button, not
+  // just the word). Keycodes are Android KeyEvent values: BUTTON_A 96 (Cross), BUTTON_B 97
+  // (Circle), BUTTON_Y 100 (Triangle), BUTTON_L1 102, BUTTON_R2 105, DPAD_UP 19.
+  PromptLabels.Glyph dodge=PromptLabels.glyphFor("DODGE!",97,"Circle");
+  check(dodge.shape==PromptLabels.GlyphShape.FACE_CIRCLE && dodge.symbol.equals("○") && dodge.label.equals("Circle") && dodge.instruction.equals("Press"),"default Dodge shows the Circle cap");
+  PromptLabels.Glyph confirm=PromptLabels.glyphFor("PRESS CONFIRM!",96,"X");
+  check(confirm.shape==PromptLabels.GlyphShape.FACE_CIRCLE && confirm.symbol.equals("×") && confirm.label.equals("X") && confirm.instruction.equals("Press"),"default Confirm shows the Cross cap");
+  PromptLabels.Glyph left=PromptLabels.glyphFor("DODGE LEFT!",0,"");
+  check(left.shape==PromptLabels.GlyphShape.STICK && left.symbol.equals("◀") && left.label.equals("Left stick") && left.instruction.equals("Move left"),"DirectionLeft shows the left stick arrow");
+  PromptLabels.Glyph right=PromptLabels.glyphFor("DODGE RIGHT!",0,"");
+  check(right.shape==PromptLabels.GlyphShape.STICK && right.symbol.equals("▶") && right.label.equals("Left stick") && right.instruction.equals("Move right"),"DirectionRight shows the right stick arrow");
+  PromptLabels.Glyph hold=PromptLabels.glyphFor("HOLD, THEN RELEASE!",105,"R2");
+  check(hold.shape==PromptLabels.GlyphShape.TRIGGER && hold.label.equals("R2") && hold.instruction.equals("Hold, then release") && hold.holdRelease,"default HoldRelease shows the R2 trigger with the hold-release mark");
+  PromptLabels.Glyph remappedConfirm=PromptLabels.glyphFor("PRESS CONFIRM!",100,"Triangle");
+  check(remappedConfirm.shape==PromptLabels.GlyphShape.FACE_CIRCLE && remappedConfirm.symbol.equals("△") && remappedConfirm.label.equals("Triangle"),"a remapped Confirm shows the Triangle cap, not Cross");
+  PromptLabels.Glyph remappedDodge=PromptLabels.glyphFor("DODGE!",102,"L1");
+  check(remappedDodge.shape==PromptLabels.GlyphShape.SHOULDER && remappedDodge.label.equals("L1"),"a remapped Dodge shows the L1 shoulder cap");
+  PromptLabels.Glyph remappedHold=PromptLabels.glyphFor("HOLD, THEN RELEASE!",97,"Circle");
+  check(remappedHold.shape==PromptLabels.GlyphShape.FACE_CIRCLE && remappedHold.symbol.equals("○") && remappedHold.holdRelease,"a remapped Charge keeps the hold-release mark on its new cap");
+  PromptLabels.Glyph dpadConfirm=PromptLabels.glyphFor("PRESS CONFIRM!",19,"DPAD_UP");
+  check(dpadConfirm.shape==PromptLabels.GlyphShape.DPAD && dpadConfirm.symbol.equals("▲"),"Confirm on the D-pad shows the D-pad cap");
+  PromptLabels.Glyph mash=PromptLabels.glyphFor("MASH DODGE!",97,"Circle");
+  check(mash.shape==PromptLabels.GlyphShape.FACE_CIRCLE && mash.instruction.equals("Mash") && mash.repeat==3,"Mash shows the Dodge cap with the repeat mark");
+  check(confirm.text().equals("× X") && dodge.text().equals("○ Circle") && hold.text().equals("R2"),"glyph text carries symbol plus label, once for label-symbol caps");
+  check(PromptLabels.glyphFor("BOGUS",96,"X")==null,"an unknown action has no glyph");
+  check(PromptLabels.glyphFor(null,96,"X")==null,"a null action has no glyph");
   System.out.println("PromptLabels checks="+checks+" PASS");
  }
 }

@@ -414,6 +414,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native String placeText();
  private native boolean useAntidote(int player);
  private Button qtePrompt,worldPause,textToggle;
+ private String lastQteGlyphKey=""; // QTE glyph identity on the cue; the drawable is rebuilt only when it changes
  private boolean textHidden; // TextHidePolicy: Create (or the touch toggle) hides the passive text panel; not saved
  private boolean textToggleOffered; // last showHud offer verdict; the input path gates controller focus on it
  private boolean textToggleFocused; // controller focus sits on the toggle (D-pad focuses, Confirm activates); cleared when the offer ends or the toggle fires
@@ -664,7 +665,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   hud=new GameHudView(this);
   hud.pauseAction(this::togglePause);
   hud.menuAction(this::menuTouch);
-  FrameLayout layout=new FrameLayout(this); layout.addView(surface); hudScroll=new PauseScrollView(this); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,windowHeightPx()/2); layout.addView(hudScroll,hudLayout); pauseFooter=new TextView(this); pauseFooter.setTextSize(14); pauseFooter.setTextColor(0xfffff5df); float footerDensity=getResources().getDisplayMetrics().density; pauseFooter.setPadding(Math.round(14*footerDensity),Math.round(8*footerDensity),Math.round(14*footerDensity),Math.round(10*footerDensity)); android.graphics.drawable.GradientDrawable footerPanel=new android.graphics.drawable.GradientDrawable(); footerPanel.setColor(0xed191b22); footerPanel.setCornerRadii(new float[]{0,0,0,0,12*footerDensity,12*footerDensity,12*footerDensity,12*footerDensity}); pauseFooter.setBackground(footerPanel); pauseFooter.setVisibility(View.GONE); layout.addView(pauseFooter); layout.setOnApplyWindowInsetsListener((v,insets)->{
+  FrameLayout layout=new FrameLayout(this); layout.addView(surface); hudScroll=new PauseScrollView(this); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,windowHeightPx()/2); layout.addView(hudScroll,hudLayout); pauseFooter=new TextView(this); pauseFooter.setTextSize(14); pauseFooter.setTextColor(GlassTextStylePolicy.CREAM_ARGB); float footerDensity=getResources().getDisplayMetrics().density; pauseFooter.setPadding(Math.round(14*footerDensity),Math.round(8*footerDensity),Math.round(14*footerDensity),Math.round(10*footerDensity)); android.graphics.drawable.GradientDrawable footerPanel=new android.graphics.drawable.GradientDrawable(); footerPanel.setColor(GlassTextStylePolicy.PANEL_ARGB); footerPanel.setCornerRadii(new float[]{0,0,0,0,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity}); pauseFooter.setBackground(footerPanel); pauseFooter.setElevation(GlassTextStylePolicy.PANEL_ELEVATION_DP*footerDensity); pauseFooter.setVisibility(View.GONE); layout.addView(pauseFooter); layout.setOnApplyWindowInsetsListener((v,insets)->{
    if(android.os.Build.VERSION.SDK_INT>=30) { // the camera cutout is always avoided, bars shown or hidden (SafeAreaPolicy)
     android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()),cut=insets.getInsets(WindowInsets.Type.displayCutout());
     int[] pad=SafeAreaPolicy.padding(new int[]{bars.left,bars.top,bars.right,bars.bottom},new int[]{cut.left,cut.top,cut.right,cut.bottom});
@@ -730,16 +731,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    else if(actionName.equals("RAMEN COUNTER") || actionName.equals("EXPLORE DISTRICT")) discovery=1<<10;
    if(discovery!=0) { action.setTag(discovery); action.setVisibility(View.GONE); }
    action.setAllCaps(false); action.setTextSize(12);
-   action.setText(HudText.title(action.getText().toString())); action.setTextColor(0xfffff5df);
-   action.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff30343e));
+   action.setText(HudText.title(action.getText().toString())); action.setTextColor(GlassTextStylePolicy.CREAM_ARGB);
+   action.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB)); action.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));
   }
   FrameLayout.LayoutParams actionLayout=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL); actionScroll=new HorizontalScrollView(this); actionScroll.addView(actions); layout.addView(actionScroll,actionLayout);
-  worldPause=new Button(this);worldPause.setText("Pause");worldPause.setTextSize(12);worldPause.setFocusable(false);worldPause.setOnClickListener(v->togglePause());
+  worldPause=new Button(this);worldPause.setText("Pause");worldPause.setTextSize(12);worldPause.setFocusable(false);worldPause.setTextColor(GlassTextStylePolicy.CREAM_ARGB);worldPause.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));worldPause.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));worldPause.setOnClickListener(v->togglePause());
   FrameLayout.LayoutParams pausePlace=new FrameLayout.LayoutParams(Math.round(80*getResources().getDisplayMetrics().density),Math.round(48*getResources().getDisplayMetrics().density),Gravity.TOP|Gravity.RIGHT);layout.addView(worldPause,pausePlace);
   // TextHidePolicy (Boss device finding 2026-11-16): a touch toggle beside Pause; controller players use Create.
-  textToggle=new Button(this);textToggle.setAllCaps(false);textToggle.setTextSize(12);textToggle.setText(TextHidePolicy.toggleLabel(false));textToggle.setFocusable(false);textToggle.setTextColor(0xfffff5df);textToggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff30343e));textToggle.setOnClickListener(v->toggleTextHidden());
+  textToggle=new Button(this);textToggle.setAllCaps(false);textToggle.setTextSize(12);textToggle.setText(TextHidePolicy.toggleLabel(false));textToggle.setFocusable(false);textToggle.setTextColor(GlassTextStylePolicy.CREAM_ARGB);textToggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));textToggle.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));textToggle.setOnClickListener(v->toggleTextHidden());
   FrameLayout.LayoutParams togglePlace=new FrameLayout.LayoutParams(Math.round(104*getResources().getDisplayMetrics().density),Math.round(48*getResources().getDisplayMetrics().density),Gravity.TOP|Gravity.RIGHT);togglePlace.rightMargin=Math.round(84*getResources().getDisplayMetrics().density);layout.addView(textToggle,togglePlace);
-  qtePrompt=new Button(this);qtePrompt.setAllCaps(false);qtePrompt.setTextSize(30);qtePrompt.setTextColor(0xff11151b);qtePrompt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffffd25f));qtePrompt.setVisibility(View.GONE);
+  qtePrompt=new Button(this);qtePrompt.setAllCaps(false);qtePrompt.setTextSize(30);qtePrompt.setTextColor(GlassTextStylePolicy.QTE_TEXT_ARGB);qtePrompt.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.QTE_ARGB));qtePrompt.setElevation(Math.round(GlassTextStylePolicy.QTE_ELEVATION_DP*getResources().getDisplayMetrics().density));qtePrompt.setVisibility(View.GONE);
   FrameLayout.LayoutParams qteLayout=new FrameLayout.LayoutParams(Math.round(350*getResources().getDisplayMetrics().density),Math.round(180*getResources().getDisplayMetrics().density),Gravity.CENTER);layout.addView(qtePrompt,qteLayout);
   qtePrompt.setOnTouchListener((v,e)->{
    if(paused || !focused)return true;
@@ -754,7 +755,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
    if(up)v.performClick();return true;
   });
-  Button antidote=new Button(this);antidote.setText("Use Antidote");antidote.setFocusable(false);antidote.setAllCaps(false);antidote.setTextSize(12);antidote.setText(HudText.title("Use Antidote"));antidote.setTextColor(0xfffff5df);antidote.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff30343e));antidote.setOnClickListener(v->{if(!paused)surface.queueEvent(()->{useAntidote(MenuControls.actor(controllers.assignments.devices));hudDirty=true;});});actions.addView(antidote);
+  Button antidote=new Button(this);antidote.setText("Use Antidote");antidote.setFocusable(false);antidote.setAllCaps(false);antidote.setTextSize(12);antidote.setText(HudText.title("Use Antidote"));antidote.setTextColor(GlassTextStylePolicy.CREAM_ARGB);antidote.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));antidote.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));antidote.setOnClickListener(v->{if(!paused)surface.queueEvent(()->{useAntidote(MenuControls.actor(controllers.assignments.devices));hudDirty=true;});});actions.addView(antidote);
   // Video cutscene view: added LAST so it sits above the HUD, the
   // action bar, and the QTE cue; MATCH_PARENT, GONE when idle. Touches
   // are consumed silently (no tap-to-skip: skip is a fresh L2 edge only,
@@ -799,7 +800,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(!textToggleOffered) textToggleFocused=false;
   textToggle.setVisibility(textToggleOffered?View.VISIBLE:View.GONE);
   textToggle.setText(TextHidePolicy.focusLabel(textHidden,textToggleFocused));
-  textToggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(textToggleFocused?0xff33485f:0xff30343e));
+  textToggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(textToggleFocused?GlassTextStylePolicy.BUTTON_FOCUS_ARGB:GlassTextStylePolicy.BUTTON_ARGB));
  }
  private boolean createBoundToAction(int deviceId) {
   for(String action:MappingProfile.ACTIONS) if(controllers.keyCodeFor(deviceId,action)==KeyEvent.KEYCODE_BUTTON_SELECT) return true;
@@ -885,8 +886,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(action instanceof Button) {
     String label=((Button)action).getText().toString();
     action.setEnabled((!genoSceneShown || label.toLowerCase(java.util.Locale.ROOT).contains("pause") || label.equalsIgnoreCase("Interact")) && !lockedButton);
-    ((Button)action).setTextColor(lockedButton?0xff7a7a7a:0xfffff5df);
-    ((Button)action).setBackgroundTintList(android.content.res.ColorStateList.valueOf(lockedButton?0xff23262e:0xff30343e));
+    ((Button)action).setTextColor(lockedButton?GlassTextStylePolicy.LOCKED_TEXT_ARGB:GlassTextStylePolicy.CREAM_ARGB);
+    ((Button)action).setBackgroundTintList(android.content.res.ColorStateList.valueOf(lockedButton?GlassTextStylePolicy.BUTTON_LOCKED_ARGB:GlassTextStylePolicy.BUTTON_ARGB));
    }
    if(action instanceof Button && ((Button)action).getText().toString().equalsIgnoreCase("restart fight") && !restartable()) action.setVisibility(View.GONE);
    if(inWorld && action instanceof Button) {String t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);if(t.equals("pick up eggs")||t.equals("return to market")){((Button)action).setText(retreatAvailable()?"RETURN TO MARKET":"PICK UP EGGS");t=((Button)action).getText().toString().toLowerCase(java.util.Locale.ROOT);}boolean navigation=t.equals("left")||t.equals("right")||t.equals("up")||t.equals("down")||t.equals("interact")||t.equals("npc chat")||t.equals("ramen counter")||t.equals("pick up eggs")||t.equals("return to market")||t.equals("world map")||t.equals("dodge / back");action.setVisibility(navigation?View.VISIBLE:View.GONE);}
@@ -1689,6 +1690,101 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    default: return KeyEvent.keyCodeToString(keycode);
   }
  }
+ // QTE button glyph (Boss playtest 2026-12-01: prompts need a visual representation of the
+ // button, not just the word). The cap drawable is the primary representation; the cue text
+ // carries symbol plus label plus the instruction word as the secondary label. Shapes are
+ // drawn geometrically (cross, ring, square, triangle, shoulder ticks, stick ring, D-pad plus)
+ // mirroring the tutorial button model's vocabulary, so no font glyph carries the meaning and
+ // colour never does either.
+ private void setQteGlyph(PromptLabels.Glyph glyph) {
+  String key=glyph==null?"":glyph.shape+"|"+glyph.symbol+"|"+glyph.label+"|"+glyph.holdRelease+"|"+glyph.repeat;
+  if(key.equals(lastQteGlyphKey)) return;
+  lastQteGlyphKey=key;
+  if(glyph==null) { qtePrompt.setCompoundDrawables(null,null,null,null); return; }
+  int size=Math.round(56*getResources().getDisplayMetrics().density);
+  QteGlyphDrawable drawable=new QteGlyphDrawable(glyph);
+  drawable.setBounds(0,0,size,size);
+  qtePrompt.setCompoundDrawablePadding(Math.round(8*getResources().getDisplayMetrics().density));
+  qtePrompt.setCompoundDrawables(drawable,null,null,null);
+ }
+ private static final class QteGlyphDrawable extends android.graphics.drawable.Drawable {
+  private final PromptLabels.Glyph glyph;
+  private final android.graphics.Paint stroke=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  private final android.graphics.Paint fill=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  private final android.graphics.Paint text=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  QteGlyphDrawable(PromptLabels.Glyph glyph) {
+   this.glyph=glyph;
+   stroke.setStyle(android.graphics.Paint.Style.STROKE); stroke.setColor(GlassTextStylePolicy.QTE_TEXT_ARGB); stroke.setStrokeCap(android.graphics.Paint.Cap.ROUND); stroke.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+   fill.setStyle(android.graphics.Paint.Style.FILL); fill.setColor(0x40ffffff);
+   text.setColor(GlassTextStylePolicy.QTE_TEXT_ARGB); text.setTextAlign(android.graphics.Paint.Align.CENTER); text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+  }
+  @Override public void draw(android.graphics.Canvas canvas) {
+   android.graphics.Rect b=getBounds();
+   float w=b.width(),h=b.height(),cx=b.left+w/2f,cy=b.top+h/2f,u=Math.min(w,h);
+   stroke.setStrokeWidth(Math.max(2f,u*0.055f));
+   android.graphics.RectF cap=new android.graphics.RectF(b.left+u*0.06f,b.top+u*0.06f,b.right-u*0.06f,b.bottom-u*0.06f);
+   switch(glyph.shape) {
+    case FACE_CIRCLE: canvas.drawOval(cap,fill); canvas.drawOval(cap,stroke); faceSymbol(canvas,cx,cy,u); break;
+    case STICK: canvas.drawOval(cap,fill); canvas.drawOval(cap,stroke); stickSymbol(canvas,cx,cy,u); break;
+    case SHOULDER: shoulder(canvas,cap,u,false); break;
+    case TRIGGER: shoulder(canvas,cap,u,true); break;
+    case PILL: { android.graphics.RectF pill=new android.graphics.RectF(cap.left,cy-u*0.20f,cap.right,cy+u*0.20f); canvas.drawRoundRect(pill,u*0.20f,u*0.20f,fill); canvas.drawRoundRect(pill,u*0.20f,u*0.20f,stroke); capText(canvas,cx,cy,u*0.30f); break; }
+    case DPAD: dpad(canvas,cx,cy,u); break;
+    default: canvas.drawRoundRect(cap,u*0.16f,u*0.16f,fill); canvas.drawRoundRect(cap,u*0.16f,u*0.16f,stroke); capText(canvas,cx,cy,u*0.34f); break;
+   }
+   if(glyph.holdRelease) { // down chevron then up chevron at the cap foot: press, then let go
+    float y=b.bottom-u*0.10f;
+    canvas.drawLine(cx-u*0.18f,y-u*0.08f,cx-u*0.09f,y,stroke); canvas.drawLine(cx-u*0.09f,y,cx,y-u*0.08f,stroke);
+    canvas.drawLine(cx+u*0.02f,y,cx+u*0.11f,y-u*0.08f,stroke); canvas.drawLine(cx+u*0.11f,y-u*0.08f,cx+u*0.20f,y,stroke);
+   }
+   if(glyph.repeat>1) { // repeat dots: the same press, again
+    float y=b.top+u*0.10f;
+    for(int i=0;i<glyph.repeat;i++) canvas.drawCircle(cx+(i-(glyph.repeat-1)/2f)*u*0.16f,y,u*0.035f,text);
+   }
+  }
+  private void faceSymbol(android.graphics.Canvas canvas,float cx,float cy,float u) {
+   float r=u*0.24f;
+   if(glyph.symbol.equals("×")) { canvas.drawLine(cx-r,cy-r,cx+r,cy+r,stroke); canvas.drawLine(cx-r,cy+r,cx+r,cy-r,stroke); }
+   else if(glyph.symbol.equals("○")) canvas.drawCircle(cx,cy,r,stroke);
+   else if(glyph.symbol.equals("□")) canvas.drawRect(cx-r,cy-r,cx+r,cy+r,stroke);
+   else if(glyph.symbol.equals("△")) { android.graphics.Path tri=new android.graphics.Path(); tri.moveTo(cx,cy-r); tri.lineTo(cx+r,cy+r*0.8f); tri.lineTo(cx-r,cy+r*0.8f); tri.close(); canvas.drawPath(tri,stroke); }
+   else capText(canvas,cx,cy,u*0.34f);
+  }
+  private void stickSymbol(android.graphics.Canvas canvas,float cx,float cy,float u) {
+   if(glyph.symbol.equals("◀") || glyph.symbol.equals("▶")) {
+    float dir=glyph.symbol.equals("◀")?-1f:1f;
+    android.graphics.Path arrow=new android.graphics.Path();
+    arrow.moveTo(cx+dir*u*0.24f,cy); arrow.lineTo(cx-dir*u*0.16f,cy-u*0.20f); arrow.lineTo(cx-dir*u*0.16f,cy+u*0.20f); arrow.close();
+    canvas.drawPath(arrow,text);
+   } else { canvas.drawCircle(cx,cy,u*0.24f,stroke); canvas.drawCircle(cx,cy,u*0.07f,text); }
+  }
+  private void shoulder(android.graphics.Canvas canvas,android.graphics.RectF cap,float u,boolean trigger) {
+   android.graphics.RectF body=new android.graphics.RectF(cap.left,cap.top+u*0.14f,cap.right,cap.bottom-(trigger?u*0.20f:u*0.26f));
+   canvas.drawRoundRect(body,u*0.14f,u*0.14f,fill); canvas.drawRoundRect(body,u*0.14f,u*0.14f,stroke);
+   capText(canvas,(body.left+body.right)/2f,(body.top+body.bottom)/2f,u*0.30f);
+   float side=glyph.label.startsWith("L")?-1f:1f; // notch ticks on the button's own side, as in the tutorial model
+   int ticks=trigger?2:1;
+   for(int i=0;i<ticks;i++) { float x=(body.left+body.right)/2f+side*(u*0.30f-i*u*0.16f); canvas.drawLine(x,body.bottom+u*0.05f,x,body.bottom+u*0.16f,stroke); }
+  }
+  private void dpad(android.graphics.Canvas canvas,float cx,float cy,float u) {
+   float arm=u*0.15f,reach=u*0.40f;
+   android.graphics.Path plus=new android.graphics.Path();
+   plus.moveTo(cx-arm,cy-reach); plus.lineTo(cx+arm,cy-reach); plus.lineTo(cx+arm,cy-arm); plus.lineTo(cx+reach,cy-arm);
+   plus.lineTo(cx+reach,cy+arm); plus.lineTo(cx+arm,cy+arm); plus.lineTo(cx+arm,cy+reach); plus.lineTo(cx-arm,cy+reach);
+   plus.lineTo(cx-arm,cy+arm); plus.lineTo(cx-reach,cy+arm); plus.lineTo(cx-reach,cy-arm); plus.lineTo(cx-arm,cy-arm); plus.close();
+   canvas.drawPath(plus,fill); canvas.drawPath(plus,stroke);
+   float dx=glyph.symbol.equals("◀")?-1f:glyph.symbol.equals("▶")?1f:0f,dy=glyph.symbol.equals("▲")?-1f:glyph.symbol.equals("▼")?1f:0f;
+   canvas.drawCircle(cx+dx*u*0.24f,cy+dy*u*0.24f,u*0.06f,text);
+  }
+  private void capText(android.graphics.Canvas canvas,float cx,float cy,float size) {
+   text.setTextSize(size);
+   android.graphics.Paint.FontMetrics fm=text.getFontMetrics();
+   canvas.drawText(glyph.label,cx,cy-(fm.ascent+fm.descent)/2f,text);
+  }
+  @Override public void setAlpha(int alpha) { stroke.setAlpha(alpha); fill.setAlpha(alpha); text.setAlpha(alpha); }
+  @Override public void setColorFilter(android.graphics.ColorFilter colorFilter) { stroke.setColorFilter(colorFilter); fill.setColorFilter(colorFilter); text.setColorFilter(colorFilter); }
+  @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+ }
  private String cineHud(String raw) {
   if(FightHudPolicy.isBeatSkipText(raw)) return FightHudPolicy.beatTitle(raw); // beats display: the title reads, the skip token never displays (Batch P2, A10); the fight branch composes the skip line separately
   String[] parts=raw.split("\n",-1);
@@ -1699,9 +1795,12 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   int targetSlot=PromptLabels.targetSlot(parts[0]);
   int targetDevice=targetSlot>=0?controllers.assignments.devices[targetSlot]:-1;
   String mappedAction=PromptLabels.actionFor(action);
-  if(action.equals("DODGE LEFT!")) button="Left stick left";
+  int glyphKey=mappedAction!=null?controllers.keyCodeFor(targetDevice,mappedAction):0;
+  PromptLabels.Glyph glyph=PromptLabels.glyphFor(action,glyphKey,mappedAction!=null?buttonLabel(glyphKey):"");
+  if(glyph!=null) button=glyph.text()+(glyph.holdRelease?" (hold, then release)":"");
+  else if(action.equals("DODGE LEFT!")) button="Left stick left";
   else if(action.equals("DODGE RIGHT!")) button="Left stick right";
-  else if(mappedAction!=null) button=buttonLabel(controllers.keyCodeFor(targetDevice,mappedAction))+(mappedAction.equals("Charge")?" (hold, then release)":"");
+  else if(mappedAction!=null) button=buttonLabel(glyphKey)+(mappedAction.equals("Charge")?" (hold, then release)":"");
   StringBuilder out=new StringBuilder(parts[0]).append('\n').append(action);
   if(!button.isEmpty()) out.append(" [").append(button).append(']');
   if(parts.length>2 && !parts[2].isEmpty()) out.append('\n').append(parts[2]).append(" SECONDS");
@@ -1732,7 +1831,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     promptLayout.width=Math.round(350*density);promptLayout.height=Math.round(180*density);
     promptLayout.gravity=Gravity.CENTER;
     promptLayout.setMargins(0,0,0,0);qtePrompt.setLayoutParams(promptLayout);
-    qteAction=parts[1];String mapped=cineHud(display);int promptSlot=PromptLabels.targetSlot(parts[0]);int promptDevice=promptSlot>=0?controllers.assignments.devices[promptSlot]:-1;String promptAction=PromptLabels.actionFor(qteAction);String button=qteAction.equals("DODGE LEFT!")?"Move left":qteAction.equals("DODGE RIGHT!")?"Move right":"Charge".equals(promptAction)?"Hold "+buttonLabel(controllers.keyCodeFor(promptDevice,"Charge"))+", then release":qteAction.equals("MASH DODGE!")?"Mash "+buttonLabel(controllers.keyCodeFor(promptDevice,"Dodge")):promptAction!=null?"Press "+buttonLabel(controllers.keyCodeFor(promptDevice,promptAction)):"Hold "+buttonLabel(controllers.keyCodeFor(promptDevice,"Charge"))+", then release";String cueStatus=parts.length>3?PromptLabels.wrapStatus(parts[3]):"";qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(cueStatus));qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")+button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(cueStatus.isEmpty()?"":"\n"+cueStatus));qtePrompt.setContentDescription("Quick time event: "+mapped);}
+    qteAction=parts[1];String mapped=cineHud(display);int promptSlot=PromptLabels.targetSlot(parts[0]);int promptDevice=promptSlot>=0?controllers.assignments.devices[promptSlot]:-1;String promptAction=PromptLabels.actionFor(qteAction);int promptKey=promptAction!=null?controllers.keyCodeFor(promptDevice,promptAction):0;PromptLabels.Glyph glyph=PromptLabels.glyphFor(qteAction,promptKey,promptAction!=null?buttonLabel(promptKey):"");String button=glyph!=null?glyph.text()+"\n"+glyph.instruction:qteAction.equals("DODGE LEFT!")?"Move left":qteAction.equals("DODGE RIGHT!")?"Move right":"Charge".equals(promptAction)?"Hold "+buttonLabel(controllers.keyCodeFor(promptDevice,"Charge"))+", then release":qteAction.equals("MASH DODGE!")?"Mash "+buttonLabel(controllers.keyCodeFor(promptDevice,"Dodge")):promptAction!=null?"Press "+buttonLabel(controllers.keyCodeFor(promptDevice,promptAction)):"Hold "+buttonLabel(controllers.keyCodeFor(promptDevice,"Charge"))+", then release";String cueStatus=parts.length>3?PromptLabels.wrapStatus(parts[3]):"";qtePrompt.setTextSize(PromptLabels.cueTextSizeSp(cueStatus));setQteGlyph(glyph);qtePrompt.setText((parts[0].startsWith("PHOENIX FLOWER - P")?parts[0].substring(parts[0].lastIndexOf("P"))+"\n":"")+button+(parts.length>2?"\n"+parts[2]+" seconds":"")+(cueStatus.isEmpty()?"":"\n"+cueStatus));qtePrompt.setContentDescription("Quick time event: "+mapped);}
   });}
   long now=System.nanoTime(); long interval=last==0?0:now-last; if(last!=0 && focused && !paused && !graphicsProbe) accumulator+=Math.min(.1,(now-last)/1e9); last=now;
   int steps=focused && !paused && !graphicsProbe?Math.min(6,(int)(accumulator*60)):0; accumulator-=steps/60.0;

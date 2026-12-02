@@ -36,6 +36,66 @@ final class PromptLabels {
    default: return null;
   }
  }
+ /** Button-cap shapes for QTE glyphs. The shape vocabulary mirrors the tutorial button model
+  * (gameplay/moves_tutorial.h buildTutorialButtonModel: ring, cross, square outline, shoulder
+  * plate with ticks, stick ring) so the cue and the tutorial teach the same shapes; the cue
+  * renders them as an Android drawable because the tutorial model is a native 3D surface and
+  * carries default bindings only, while the cue must follow the player's current mapping. */
+ enum GlyphShape { FACE_CIRCLE, SHOULDER, TRIGGER, PILL, STICK, DPAD, GENERIC_CAP }
+ /** One QTE glyph: the button cap shape, the symbol drawn on it, the button's text label, and
+  * the secondary instruction word. Shape, symbol, and text travel together; colour never
+  * carries the meaning alone. */
+ static final class Glyph {
+  final GlyphShape shape; final String symbol; final String label; final String instruction;
+  final boolean holdRelease; final int repeat;
+  Glyph(GlyphShape shape,String symbol,String label,String instruction,boolean holdRelease,int repeat) {
+   this.shape=shape; this.symbol=symbol; this.label=label; this.instruction=instruction;
+   this.holdRelease=holdRelease; this.repeat=repeat;
+  }
+  /** The glyph as text: symbol plus label (the drawable cap carries the same symbol). Caps
+   * whose symbol is the label itself (shoulders, triggers, pills) read once. */
+  String text() { return symbol.equals(label)?label:symbol+" "+label; }
+ }
+ // Android gamepad keycode values (KeyEvent), named here so glyph selection stays Android-free:
+ // the caller passes the resolved binding keycode and its buttonLabel text.
+ private static final int KEY_BUTTON_A=96,KEY_BUTTON_B=97,KEY_BUTTON_X=99,KEY_BUTTON_Y=100;
+ private static final int KEY_BUTTON_L1=102,KEY_BUTTON_R1=103,KEY_BUTTON_L2=104,KEY_BUTTON_R2=105;
+ private static final int KEY_BUTTON_THUMBL=106,KEY_BUTTON_THUMBR=107,KEY_BUTTON_START=108,KEY_BUTTON_SELECT=109,KEY_BUTTON_MODE=110;
+ private static final int KEY_DPAD_UP=19,KEY_DPAD_DOWN=20,KEY_DPAD_LEFT=21,KEY_DPAD_RIGHT=22;
+ /** The glyph for a QTE action under the player's current mapping. keyCode and label are the
+  * resolved binding for actionFor(qteAction) on the prompt's device (target slot or global);
+  * stick directions ignore them (the stick is not a remappable action). Null for an unknown
+  * action, so the caller keeps its word-only fallback. */
+ static Glyph glyphFor(String qteAction,int keyCode,String label) {
+  if(qteAction==null) return null;
+  switch(qteAction) {
+   case "DODGE LEFT!": return new Glyph(GlyphShape.STICK,"◀","Left stick","Move left",false,1);
+   case "DODGE RIGHT!": return new Glyph(GlyphShape.STICK,"▶","Left stick","Move right",false,1);
+   case "DODGE!": return buttonGlyph(keyCode,label,"Press",false,1);
+   case "PRESS CONFIRM!": return buttonGlyph(keyCode,label,"Press",false,1);
+   case "MASH DODGE!": return buttonGlyph(keyCode,label,"Mash",false,3);
+   case "HOLD, THEN RELEASE!": return buttonGlyph(keyCode,label,"Hold, then release",true,1);
+   default: return null;
+  }
+ }
+ private static Glyph buttonGlyph(int keyCode,String label,String instruction,boolean holdRelease,int repeat) {
+  String safeLabel=label==null||label.isEmpty()?"Button":label;
+  switch(keyCode) {
+   case KEY_BUTTON_A: return new Glyph(GlyphShape.FACE_CIRCLE,"×",safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_B: return new Glyph(GlyphShape.FACE_CIRCLE,"○",safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_X: return new Glyph(GlyphShape.FACE_CIRCLE,"□",safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_Y: return new Glyph(GlyphShape.FACE_CIRCLE,"△",safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_L1: case KEY_BUTTON_R1: return new Glyph(GlyphShape.SHOULDER,safeLabel,safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_L2: case KEY_BUTTON_R2: return new Glyph(GlyphShape.TRIGGER,safeLabel,safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_THUMBL: case KEY_BUTTON_THUMBR: return new Glyph(GlyphShape.STICK,"◎",safeLabel,instruction,holdRelease,repeat);
+   case KEY_BUTTON_START: case KEY_BUTTON_SELECT: case KEY_BUTTON_MODE: return new Glyph(GlyphShape.PILL,safeLabel,safeLabel,instruction,holdRelease,repeat);
+   case KEY_DPAD_UP: return new Glyph(GlyphShape.DPAD,"▲",safeLabel,instruction,holdRelease,repeat);
+   case KEY_DPAD_DOWN: return new Glyph(GlyphShape.DPAD,"▼",safeLabel,instruction,holdRelease,repeat);
+   case KEY_DPAD_LEFT: return new Glyph(GlyphShape.DPAD,"◀",safeLabel,instruction,holdRelease,repeat);
+   case KEY_DPAD_RIGHT: return new Glyph(GlyphShape.DPAD,"▶",safeLabel,instruction,holdRelease,repeat);
+   default: return new Glyph(GlyphShape.GENERIC_CAP,safeLabel,safeLabel,instruction,holdRelease,repeat);
+  }
+ }
  /** Wrap a per-player QTE status line into groups of 4 players per
   * line so the 12-player status stays readable inside the fixed
   * 350x180dp cue (Feel Alive Batch E). The status is space-separated

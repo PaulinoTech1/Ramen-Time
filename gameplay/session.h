@@ -1357,6 +1357,27 @@ struct Session {
   }
   return out;
  }
+ // Technocopia doors (fix batch 0606): one prompt line per present
+ // player standing at a door trigger, mirroring the routing
+ // predicates exactly. The entrance, lobby exit, and elevator are
+ // Confirm actions routed before talk; without these lines a player
+ // at the stoop is never told the door opens. A boss-claimed press
+ // reads the boss line instead, as with the circle prompts.
+ std::string doorPromptLines(unsigned presence) const {
+  std::string out;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   if(bossSpotClaimsPress(i)) continue;
+   std::string line;
+   if(world.area==AreaId::PortlandStreet && world.nearTechnocopiaEntrance(i)) line="Press Confirm to enter Technocopia.";
+   else if(world.area==AreaId::TechnocopiaLobby && world.nearTechnocopiaExit(i)) line="Press Confirm to leave Technocopia.";
+   else if(world.area==AreaId::TechnocopiaLobby && world.nearTechnocopiaElevator(i)) line="Press Confirm to ride the elevator to floor 6.";
+   else if(world.area==AreaId::TechnocopiaResearch && world.nearTechnocopiaElevator(i)) line="Press Confirm to ride the elevator to the lobby.";
+   else continue;
+   if(!out.empty()) out+="\n";
+   out+=playerLabel(i)+": "+line;
+  }
+  return out;
+ }
  // Feel Alive A10: the chat branch of the interact routing loop,
  // shared by the loop, the chat prompt, and the NPC prompt
  // suppression, so all three agree on which press opens a chat.
@@ -1887,6 +1908,10 @@ struct Session {
   // a boss trigger claims the press).
   const auto circles=circlePromptLines(presence);
   if(!circles.empty()) { if(!head.empty()) head+="\n"; head+=circles; }
+  // Technocopia door prompts ride with the other trigger prompts:
+  // doors route before talk, so they read before the talk prompts.
+  const auto doors=doorPromptLines(presence);
+  if(!doors.empty()) { if(!head.empty()) head+="\n"; head+=doors; }
   // NPC interaction selection (Batch 2): players with two or more
   // talk candidates read the selection line here, first among the
   // talk prompts; their individual chat/NPC/walk-up lines are
@@ -4958,15 +4983,13 @@ struct Session {
     // advertised in worldText and routed by the map, but no production
     // code called enterTechnocopiaLobby / takeElevator / exitTechnocopia,
     // so the door never opened. The entry trigger is the stoop at the
-    // Printers Building glass doorway (2,-4.5); the Salisbury Mansion
-    // marker (2,-2) sits 2.50 away, Union Station (5,-2) 3.91, the east
-    // gate (6.5,0) 6.36, so no landmark, plaque, or gate conflict exists
+    // Printers Building glass doorway (2,-9.98); the Salisbury Mansion
+    // marker (2,-2) sits 7.98 away, Union Station (5,-2) 8.53, the east
+    // gate (6,0) 10.75, so no landmark, plaque, or gate conflict exists
     // and no gate guard is needed. The entry routes before the Union
-    // Station examine: the two radius-2 discs overlap in a small lens
-    // around (3.5,-3.25), and a player on the north sidewalk in front of
-    // the glass door is entering, not examining the station; the station
-    // stays examinable from its own spot at (5,-2), outside the entry
-    // disc. The lobby exit (left, -5,0) and elevator (right, 5,0) are
+    // Station examine in code order, but the two radius-2 discs do not
+    // overlap; the station stays examinable from its own spot at (5,-2),
+    // outside the entry disc. The lobby exit (left, -5,0) and elevator (right, 5,0) are
     // 10 apart, so they never overlap; the floor 6 elevator shares the
     // (5,0) trigger. Entry spawns the party at x = -5, inside the exit
     // trigger, and the elevator spawns at x = 5, inside the elevator
