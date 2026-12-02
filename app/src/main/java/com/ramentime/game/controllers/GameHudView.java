@@ -70,6 +70,8 @@ final class GameHudView extends LinearLayout {
   removeView(menuActor); removeView(menuBar); addView(menuActor,1); addView(menuBar,2);
   setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
  }
+ /** Remediation (51998551 partial Sheet 4): hidden HUD text is fully hidden, accessibility included. While the text toggle hides the panel, the whole HUD subtree leaves the accessibility tree so no hidden text node is published; showing the text restores normal accessibility importance. */
+ void setAccessibilityHidden(boolean hidden) { setImportantForAccessibility(hidden?View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS:View.IMPORTANT_FOR_ACCESSIBILITY_YES); }
  private int dp(int value) { return Math.round(value*getResources().getDisplayMetrics().density); }
  private void glassButton(Button button) { button.setTextColor(GlassTextStylePolicy.CREAM_ARGB); button.setBackgroundTintList(ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB)); button.setElevation(dp(GlassTextStylePolicy.BUTTON_ELEVATION_DP)); }
  private TextView label(int sp,int color) { TextView v=new TextView(getContext()); v.setTextSize(sp); v.setTextColor(color); v.setFontFeatureSettings("tnum"); return v; }

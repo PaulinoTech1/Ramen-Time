@@ -832,12 +832,15 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(HudFocus.mapReplacesBranch(paused,liveFight,inWorld,mapIsOpen)) {hudScroll.setVisibility(View.VISIBLE);text=mapText();}
   // TextHidePolicy: there is always a way to clear the text; choices (pause, map, menus, conversations) always show.
   boolean textMenuOpen=inCounter || inSoy || inBuilder || inChallenge || inCooking || inFortune || TextHidePolicy.suiteMenuOpen(bossSuite,fightActiveCached);
-  if(TextHidePolicy.hidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString())) hudScroll.setVisibility(View.GONE);
+  // Remediation (51998551 partial Sheet 4): hidden text is fully hidden. While the toggle hides the panel, no touch/locked text is appended into the HUD, the published HUD text is cleared, and the HUD subtree leaves the accessibility tree; pause/map/menu states force visible above, so they restore publication and accessibility.
+  boolean hudHidden=TextHidePolicy.hidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
+  if(hudHidden) hudScroll.setVisibility(View.GONE);
+  hud.setAccessibilityHidden(TextHidePolicy.accessibilityHidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString()));
   textToggleOffered=TextHidePolicy.offered(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   refreshTextToggle();
   hud.controlLabels(action->buttonLabel(controllers.keyCodeFor(-1,action)));
-  if(HudFocus.touchHintsAllowed(paused,liveFight,touchMode,inWorld,mapIsOpen,text.toString())) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
-  hud.bossMaximum(fightMaxHealth()); boolean hudChanged=!hud.getText().toString().contentEquals(text); if(hudChanged) { hud.setText(text); if(liveFight) hudScroll.scrollTo(0,0); }
+  if(!hudHidden && HudFocus.touchHintsAllowed(paused,liveFight,touchMode,inWorld,mapIsOpen,text.toString())) { text=text+"\nTouch: tap the right side to throw eggs."; if(lockedSummary!=null) text=text+"\n"+lockedSummary; }
+  hud.bossMaximum(fightMaxHealth()); boolean hudChanged=!hud.getText().toString().contentEquals(hudHidden?"":text); if(hudChanged) { hud.setText(hudHidden?"":text); if(liveFight) hudScroll.scrollTo(0,0); }
   // Pause-menu scroll (Boss device finding 2026-11-15: the HUD got in the way when paused and not all options were visible): entering pause or switching panels resets the scroll to the top, the scrollbar never fades while paused, and the selected row scrolls into view on selection moves within a panel. On a reset frame the reset wins and no reveal runs (N-3, G-065): revealing on open scrolled panels down past their head. A pending reveal from an earlier frame is cancelled on reset for the same reason. Unpaused behavior is unchanged.
   boolean pauseScrollReset=PauseScrollPolicy.resetScroll(lastHudPaused,paused,lastHudPausePanel,pausePanel); lastHudPaused=paused; lastHudPausePanel=pausePanel;
   if(pauseScrollReset) { hudScroll.scrollTo(0,0); hud.cancelReveal(); }

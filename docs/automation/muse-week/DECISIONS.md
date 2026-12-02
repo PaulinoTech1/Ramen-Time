@@ -2850,3 +2850,41 @@ red ring and the inner carrier on the Golden floor.
 
 Landing commit: pending (coordinator serializes landing; this
 entry is the DECISIONS record and carries no code paths).
+
+## 51998551 partial-test remediations (2026-12-02)
+
+Boss ordered the partial-test remediations from the 51998551
+hardware validation fixed in the repo and staged on PS5Killer for
+later hardware validation. Two code fixes land; the glass-text
+partial needs no code change.
+
+Decision: (1) Gate prompt lines in explorationGuideText ride
+immediately after the boss prompt lines, before NPC talk, chat,
+and walk-up lines, so guarded-gate feedback cannot be buried
+under talk lines in the guide head. Boss-before-gate precedence
+and the objective-first order are unchanged. (2) Hidden HUD text
+is fully hidden: while the text toggle hides the panel, no
+touch/locked text is appended into the HUD, the published HUD
+text is cleared, and the HUD subtree leaves the accessibility
+tree (TextHidePolicy.accessibilityHidden mirrors the hidden
+verdict; GameHudView.setAccessibilityHidden applies it). Pause,
+map, and menu surfaces force visible and restore publication
+and accessibility. (3) Glass text: host contrast recomputation
+(GlassTextStyleChecks) stays green at the 4.5:1 floors, so no
+glass code change; the bright/dark device comparison remains
+owed by later validation.
+
+Regression coverage: session integration test for a guarded
+gate with an NPC talk line present (gate line precedes talk
+lines, crossing stays blocked); TextHidePolicyChecks pin the
+accessibility-hidden contract across passive and forced-visible
+surfaces.
+
+Invariants: no save-format change; no JNI or snapshot stride
+change; no canon, settings, signing, billing, or renderer
+change. HOST_BENCH_CHECKSUM stays 346. No Pixel install in this
+batch; device proof for Sheets 4, 6, and 7 remains owed by
+later hardware validation on the staged build.
+
+Landing commit: pending (this entry lands with the remediation
+code paths).

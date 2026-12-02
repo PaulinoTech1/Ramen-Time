@@ -24,6 +24,10 @@ final class TextHidePolicy {
  static boolean hidden(boolean textHidden,boolean paused,boolean mapOpen,boolean menuOpen,String text) {
   return textHidden && !forcedVisible(paused,mapOpen,menuOpen,text);
  }
+ /** Remediation (51998551 partial Sheet 4): hidden text is fully hidden, so the same verdict removes the HUD subtree from the accessibility tree; every forced-visible surface restores it. */
+ static boolean accessibilityHidden(boolean textHidden,boolean paused,boolean mapOpen,boolean menuOpen,String text) {
+  return hidden(textHidden,paused,mapOpen,menuOpen,text);
+ }
  /** The Create button toggles the text unless the player has mapped an action onto it. */
  static boolean createToggles(int keyCode,int createKeyCode,boolean createBoundToAction) {
   return keyCode==createKeyCode && !createBoundToAction;

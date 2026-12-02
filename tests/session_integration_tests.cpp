@@ -1279,6 +1279,24 @@ int main() {
    ll.world.walkers[0]={-6.02f,-0.64f}; ll.world.gateCooldown=0; press(ll);
    require(ll.regionalActive(),"the Lantern lens challenges the Lantern Fowl");
   }
+  // Remediation (51998551 partial Sheet 6): guarded-gate feedback must
+  // not be buried under NPC talk lines in the guide head. P1 stands at
+  // the Canal east gate (Kettle Warden guard) while P2 stands by Vance,
+  // so the guide carries both a gate line and a talk line; the gate
+  // line reads first and the crossing stays blocked.
+  {
+   HEAP_SESSION(s); exploreIn(s,AreaId::Canal,3);
+   s.clock.minuteOfDay=600; // 10:00, Vance is present
+   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
+   s.world.walkers[0]={6.5f,0.f}; s.world.walkers[1]={3.f,2.f}; s.world.gateCooldown=0;
+   s.step(idle(),3);
+   const auto guide=s.explorationGuideText(3);
+   const auto gatePos=guide.find("AT GATE - ");
+   const auto talkPos=guide.find("Confirm to talk");
+   require(gatePos!=std::string::npos && talkPos!=std::string::npos && gatePos<talkPos,"the guarded gate line precedes NPC talk lines in the guide head");
+   auto go=idle(); go[0].interact=true; s.step(go,3);
+   require(s.world.area==AreaId::Canal,"the guarded crossing remains blocked while the guard lives");
+  }
   // Save/reload: a living guard still blocks after a Continue, and a
   // beaten guard stays beaten. The guard state itself is never saved;
   // the refresh after each restore rebuilds it from RTBOSS + RTWORLD.

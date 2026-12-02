@@ -17,6 +17,12 @@ public final class TextHidePolicyChecks {
   check(!TextHidePolicy.suiteMenuOpen(false,false),"campaign play is not a suite menu surface");
   check(!TextHidePolicy.hidden(true,false,false,TextHidePolicy.suiteMenuOpen(true,false),guide),"suite Results always shows so its retry prompt stays readable");
   check(!TextHidePolicy.hidden(true,false,false,false,"CONVERSATION | Geno"),"world conversations always show");
+  // Remediation (51998551 partial Sheet 4): hidden text is fully hidden, accessibility included.
+  check(TextHidePolicy.accessibilityHidden(true,false,false,false,guide),"hidden passive text leaves the accessibility tree");
+  check(!TextHidePolicy.accessibilityHidden(true,true,false,false,guide),"the pause menu restores accessibility");
+  check(!TextHidePolicy.accessibilityHidden(true,false,true,false,guide),"the map restores accessibility");
+  check(!TextHidePolicy.accessibilityHidden(true,false,false,true,guide),"choice menus restore accessibility");
+  check(!TextHidePolicy.accessibilityHidden(false,false,false,false,guide),"shown text stays in the accessibility tree");
   check(!TextHidePolicy.hidden(true,false,false,false,null) || TextHidePolicy.hidden(true,false,false,false,null),"null text never throws");
   // The Create button.
   check(TextHidePolicy.createToggles(109,109,false),"Create toggles the text");

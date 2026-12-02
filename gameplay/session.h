@@ -1897,6 +1897,14 @@ struct Session {
   // below it; the crossing itself needs no press.
   const auto bosses=bossPromptLines(presence);
   if(!bosses.empty()) { if(!head.empty()) head+="\n"; head+=bosses; }
+  // Remediation (51998551 partial Sheet 6): gate prompts ride
+  // immediately after the boss prompts, before every talk/chat/
+  // walk-up line, so guarded-gate feedback can never be buried under
+  // NPC talk lines in the guide head (the Portland west guard line
+  // was lost behind a talk prompt on device). Boss-before-gate
+  // precedence above is unchanged: bosses still route first.
+  const auto gates=gatePromptLines(presence);
+  if(!gates.empty()) { if(!head.empty()) head+="\n"; head+=gates; }
   // Teach batch (H-FH-2, M5(b)): the named Kettle counterplay card
   // rides the guide head immediately after the boss prompts, once per
   // guide (bossCounterplayCard is presence-wide, not per-player).
@@ -1934,11 +1942,9 @@ struct Session {
   if(!chatsPrompt.empty()) { if(!head.empty()) head+="\n"; head+=chatsPrompt; }
   // Feel Alive A11: walk-up talk prompts ride with the chat prompts
   // (both are Confirm actions; walk-ups route after roster talk, so
-  // they read after the NPC and chat lines, before the gates).
+  // they read after the NPC and chat lines).
   const auto walkupsPrompt=walkupPromptLines(presence);
   if(!walkupsPrompt.empty()) { if(!head.empty()) head+="\n"; head+=walkupsPrompt; }
-  const auto gates=gatePromptLines(presence);
-  if(!gates.empty()) { if(!head.empty()) head+="\n"; head+=gates; }
   // Day 3 G9/G10: the first-time hints sit after the action prompts, so
   // they never push the objective or a live prompt out of the first
   // lines, and before the area detail, so a new player reads them
