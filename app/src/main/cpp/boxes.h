@@ -19,6 +19,7 @@ struct GpuBoxes {
   ShadowMatrix shadowMatrix = shadowIdentity();
   GLuint shadowTex{};
   bool shadowReady{};
+  bool v5CvxBias{false}; // renderer V5: NaN-safe vertex-hoisted CVX-Bias (debug.ramen.v5_shadow_cvx)
   VertexStream *stream{};
   CameraFrame camera{};
   float aspect = 1, half = 6.4f;
@@ -26,28 +27,50 @@ struct GpuBoxes {
     stream = source;
     count = culled = 0;
     shadowReady = false; shadowTex = 0; depthProg = 0;
-    const std::string vs = std::string("#version 300 es\n") + shadowShaderDefines() + R"GLSL(
+    const std::string v5Def = v5CvxBias ? "#define V5_CVX_BIAS_HOIST\n" : "";
+    const std::string vs = std::string("#version 300 es\n") + v5Def + shadowShaderDefines() + R"GLSL(
 layout(location=0) in vec3 corner; layout(location=1) in float shade;
 layout(location=2) in vec3 position; layout(location=3) in vec3 size;
 layout(location=4) in vec3 tint;
 uniform vec4 camera; uniform vec3 projection; uniform mat4 shadowMatrix; out vec3 color; out vec4 shadowCoord; out float shadowNdl;
+#ifdef V5_CVX_BIAS_HOIST
+out highp float vCvxBias;
+#endif
 void main() { vec3 p=position+corner*size;
  // Face normal from the face shade (kCubeShade order -z,+z,-y,+y,+x,-x),
  // so the fragment bias slopes like the model path instead of base-only.
  vec3 n=shade>.925?vec3(0.,1.,0.):shade>.8?vec3(0.,0.,1.):shade>.725?vec3(1.,0.,0.):shade>.675?vec3(0.,0.,-1.):shade>.625?vec3(-1.,0.,0.):vec3(0.,-1.,0.);
- shadowNdl=max(0.,dot(n,normalize(SHADOW_SUN_DIR)));
+ float rawNdl=dot(n,normalize(SHADOW_SUN_DIR));
+ shadowNdl=max(0.,rawNdl);
+#ifdef V5_CVX_BIAS_HOIST
+ highp float cvxT2=1.+SHADOW_BIAS_TAN_CAP*SHADOW_BIAS_TAN_CAP;
+ highp float cvxCStar=inversesqrt(cvxT2);
+ highp float cvxSlope=-(cvxT2/cvxCStar)/SHADOW_BIAS_TAN_CAP;
+ highp float cvxC=clamp(rawNdl,-1.,1.);
+ highp float cvxF=(cvxC<cvxCStar)?(SHADOW_BIAS_TAN_CAP+cvxSlope*(cvxC-cvxCStar)):(sqrt(max(0.,1.-cvxC*cvxC))/cvxC);
+ vCvxBias=SHADOW_BIAS_BASE+SHADOW_BIAS_SLOPE*cvxF+0.00001;
+#endif
  gl_Position=vec4((p.x-camera.x)*projection.y,(p.y*camera.z-(p.z-camera.y)*camera.w+projection.x)*projection.z,(-(p.z-camera.y)*camera.z-p.y*camera.w)/20.,1.);
  shadowCoord=shadowMatrix*vec4(p,1.);
  color=tint*shade; })GLSL";
-    const std::string fs = std::string("#version 300 es\nprecision mediump float;\n") + shadowShaderDefines() + R"GLSL(
-in vec3 color; in vec4 shadowCoord; in float shadowNdl; uniform sampler2D shadowMap; uniform float shadowOn; out vec4 pixel;
+    const std::string fs = std::string("#version 300 es\nprecision mediump float;\n") + v5Def + shadowShaderDefines() + R"GLSL(
+in vec3 color; in highp vec4 shadowCoord; in float shadowNdl;
+#ifdef V5_CVX_BIAS_HOIST
+in highp float vCvxBias;
+#endif
+uniform sampler2D shadowMap; uniform float shadowOn; out vec4 pixel;
 void main() {
  float shadowFactor=1.;
  if(shadowOn>.5) {
-  vec3 sc=shadowCoord.xyz/shadowCoord.w*.5+.5;
+  highp vec3 sc=shadowCoord.xyz/shadowCoord.w*.5+.5;
   if(all(greaterThanEqual(sc,vec3(0.)))&&all(lessThanEqual(sc,vec3(1.)))) {
-   float bc=clamp(shadowNdl,0.,1.); float bias=SHADOW_BIAS_BASE+SHADOW_BIAS_SLOPE*min(sqrt(max(0.,1.-bc*bc))/max(bc,.001),SHADOW_BIAS_TAN_CAP);
-   float o=SHADOW_TEXEL*SHADOW_PCF_RADIUS;
+#ifdef V5_CVX_BIAS_HOIST
+   highp float bMax=SHADOW_BIAS_BASE+SHADOW_BIAS_SLOPE*SHADOW_BIAS_TAN_CAP;
+   highp float bias=clamp(vCvxBias,SHADOW_BIAS_BASE,bMax);
+#else
+   highp float bc=clamp(shadowNdl,0.,1.); highp float bias=SHADOW_BIAS_BASE+SHADOW_BIAS_SLOPE*min(sqrt(max(0.,1.-bc*bc))/max(bc,.001),SHADOW_BIAS_TAN_CAP);
+#endif
+   highp float o=SHADOW_TEXEL*SHADOW_PCF_RADIUS;
    float lit=0.;
    lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(-o,-o)).r);
    lit+=step(sc.z-bias,texture(shadowMap,sc.xy+vec2(o,-o)).r);

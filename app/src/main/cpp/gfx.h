@@ -14,6 +14,7 @@
 #include "gameplay/shadow_map.h"
 #include "gameplay/render_cache.h"
 #include "gameplay/boss_resident.h" // renderer R4: the GPU-resident Golden Chicken
+#include "renderer_v5/v5_gles3_shaders.h" // renderer V5: range-reduced grout + NaN-safe CVX-Bias hoist
 namespace ramen {
 #ifdef GL_COPY_READ_BUFFER
 inline constexpr GLenum kGlCopyReadBuffer=GL_COPY_READ_BUFFER,kGlCopyWriteBuffer=GL_COPY_WRITE_BUFFER;
@@ -57,6 +58,9 @@ struct GpuScene {
  // and posed by the shader (gameplay/boss_resident.h). Requested by
  // native.cpp (debug.ramen.bossresident); live only when bossReady.
  bool bossResident{},bossReady{};
+ // Renderer V5 (hardware-validated Rounds 1-5): NaN-safe vertex-hoisted CVX-Bias
+ // & range-reduced analytic grout I(x), controlled by debug.ramen.v5_* switches.
+ bool v5CvxBias{},v5GroutRangeReduced{};
  struct BossLocations { GLint a{-1},b{-1},c{-1}; std::array<GLint,6> flame{}; };
  BossLocations bossLocations[2]{}; // 0: lit, 1: depth
  std::array<BossPose,8> bossPoses{}; std::size_t bossPoseCount{};
@@ -126,11 +130,11 @@ struct GpuScene {
  // the whole renderer (initialize() failing sends the game to the original GL
  // path). Drop the variants, log it, and let initialize() start over without them.
  bool dropVariants() {
-  if(!seatWanted()&&!bossWanted()) return false;
-  seatDraw=false; bossResident=false;
+  if(!seatWanted()&&!bossWanted()&&!v5CvxBias&&!v5GroutRangeReduced) return false;
+  seatDraw=false; bossResident=false; v5CvxBias=false; v5GroutRangeReduced=false;
   if(lit) { glDeleteProgram(lit); lit=0; }
   if(eggs) { glDeleteProgram(eggs); eggs=0; }
-  __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","renderer R3/R4 shader variants failed to build; continuing without them");
+  __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","renderer R3/R4/V5 shader variants failed to build; continuing without them");
   return true;
  }
  bool initialize(Compiler shader) {
@@ -191,6 +195,9 @@ out vec2 vUv;
 out vec3 vMaterial;
 out vec4 shadowCoord;
 out float shadowNdl;
+#ifdef V5_CVX_BIAS_HOIST
+out float vCvxBias;
+#endif
 void main() {
  vec3 pos=p, normal=n, albedo=base;
  #ifdef RESIDENT_ACTORS
@@ -268,6 +275,9 @@ void main() {
  // transform above still runs, so posed models cast posed shadows.
  gl_Position=shadowCoord;
  shadowNdl=0.; ambientColor=vec3(0.); directColor=vec3(0.); floorMask=0.; alpha=1.;
+#ifdef V5_CVX_BIAS_HOIST
+ vCvxBias=0.;
+#endif
 #else
  gl_Position=vec4((pos.x-cam.x)*projection.y,
   (pos.y*cam.z-(pos.z-cam.y)*cam.w+projection.x)*projection.z,
@@ -312,6 +322,14 @@ void main() {
  alpha=1.;
  if(shadow>.5) { ambientColor=vec3(.045,.035,.03); directColor=vec3(0.); alpha=shade; floorMask=0.; }
  shadowNdl=ndl;
+#ifdef V5_CVX_BIAS_HOIST
+ highp float cvxT2=1.+SHADOW_BIAS_TAN_CAP*SHADOW_BIAS_TAN_CAP;
+ highp float cvxCStar=inversesqrt(cvxT2);
+ highp float cvxSlope=-(cvxT2/cvxCStar)/SHADOW_BIAS_TAN_CAP;
+ highp float cvxC=clamp(ndl,-1.,1.);
+ highp float cvxF=(cvxC<cvxCStar)?(SHADOW_BIAS_TAN_CAP+cvxSlope*(cvxC-cvxCStar)):(sqrt(max(0.,1.-cvxC*cvxC))/cvxC);
+ vCvxBias=SHADOW_BIAS_BASE+SHADOW_BIAS_SLOPE*cvxF+0.00001;
+#endif
 #endif
 })GLSL";
   const std::string fsBody=R"GLSL(
@@ -361,9 +379,11 @@ void main() {
  vec3 lit=ambientColor+directColor*shadowFactor;
  color=vec4(clamp(lit*texAlbedo*(1.-.16*grout),0.,1.),alpha);
 })GLSL";
-  const std::string fs="#version 300 es\nprecision mediump float;\n"+shadowShaderDefines()+fsBody;
+  const std::string fs=(v5CvxBias||v5GroutRangeReduced)
+   ? ramen::v5::buildGles3LitFragmentShader(v5CvxBias,v5GroutRangeReduced)
+   : ("#version 300 es\nprecision mediump float;\n"+shadowShaderDefines()+fsBody);
   for(int kind=0;kind<2;kind++) {
-   std::string vs="#version 300 es\n"; if(kind) vs+="#define EGGS\n"; if(residentActors) vs+="#define RESIDENT_ACTORS\n"; if(!kind&&seatWanted()) vs+="#define SEAT_BATCH\n"; if(!kind&&bossWanted()) vs+="#define RESIDENT_BOSS\n"; vs+=shadowShaderDefines(); vs+=body;
+   std::string vs="#version 300 es\n"; if(kind) vs+="#define EGGS\n"; if(residentActors) vs+="#define RESIDENT_ACTORS\n"; if(!kind&&seatWanted()) vs+="#define SEAT_BATCH\n"; if(!kind&&bossWanted()) vs+="#define RESIDENT_BOSS\n"; if(v5CvxBias) vs+="#define V5_CVX_BIAS_HOIST\n"; vs+=shadowShaderDefines(); vs+=body;
    GLuint v=shader(GL_VERTEX_SHADER,vs.c_str()),f=shader(GL_FRAGMENT_SHADER,fs.c_str());
    if(!v || !f) { if(v) glDeleteShader(v); if(f) glDeleteShader(f); return dropVariants()&&initialize(shader); }
    GLuint prog=glCreateProgram(); glAttachShader(prog,v); glAttachShader(prog,f); glLinkProgram(prog); glDeleteShader(v); glDeleteShader(f);

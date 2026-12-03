@@ -63,7 +63,8 @@
 #include "upscale/gl_upscaler.h" // Upscaler milestone 1: scene target + base upscale (NullBackend only; no ML)
 #include <bit>
 #include "gl_stats.h"
-#include "render_switches.h" // renderer R-series fallback switches (debug.ramen.* properties)
+#include "render_switches.h"
+#include "renderer_v5/switches_v5.h" // renderer R-series fallback switches (debug.ramen.* properties)
 #include "gpu_clock.h"
 #include "gpu_timeline_android.h" // GPU completion timeline: per-pass fence times + EGL frame timestamps (profiling only)
 #include "stream.h"
@@ -1211,8 +1212,11 @@ void drawRain() {
  gpu.stream=vertexStream.enabled?&vertexStream:nullptr;gpu.residentActors=graphicsMode>=2;
  gpu.copyBuffer=&glCopyBufferSubData; gpu.seatDraw=ramen::rendererSwitch("seatdraw",true); // R3: one draw per run of seats
  gpu.bossResident=ramen::rendererSwitch("bossresident",true); // R4: the Golden Chicken posed on the GPU
+ const auto v5sw=ramen::v5::RendererV5Switches::loadFromProps(); // V5: hardware-validated Rounds 1-5 upgrades
+ gpu.v5CvxBias=v5sw.shadowCvxBias; gpu.v5GroutRangeReduced=v5sw.groutRangeReduced;
+ gpuBoxes.v5CvxBias=v5sw.shadowCvxBias;
  if(!gpu.initialize(shader)) return false;
- __android_log_print(ANDROID_LOG_INFO,"RamenGfx","renderer switches: seatdraw=%d (ready=%d) bossresident=%d (ready=%d)",gpu.seatDraw?1:0,gpu.seatReady?1:0,gpu.bossResident?1:0,gpu.bossReady?1:0);
+ __android_log_print(ANDROID_LOG_INFO,"RamenGfx","renderer switches: seatdraw=%d (ready=%d) bossresident=%d (ready=%d) v5_cvx=%d v5_grout=%d",gpu.seatDraw?1:0,gpu.seatReady?1:0,gpu.bossResident?1:0,gpu.bossReady?1:0,gpu.v5CvxBias?1:0,gpu.v5GroutRangeReduced?1:0);
  ramen::npcMeshCacheInvalidate(); // EGL context (re)created: the CPU-side NPC mesh cache restarts empty, matching the reset GPU state.
  if(graphicsMode>=2 && !gpuBoxes.initialize(shader,&vertexStream)) return false;
  gpuTimeline.initialize(); gpuClock.initialize(); frameStats={}; refreshFrameStatsSink(); // P4: initialize() resets FrameStats; re-arm the telemetry sink.

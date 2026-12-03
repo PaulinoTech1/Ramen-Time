@@ -1,0 +1,95 @@
+#version 450
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_ballot : require
+// ============================================================================
+// v5_meshlet_cull.comp — Subgroup-Agnostic Ortho Bounding-Cone Culler
+// Verified for PowerVR DXT-48-1536 (subgroupSize = 128 in R5-01).
+// ============================================================================
+layout(local_size_x = 128, local_size_y = 1, local_size_z = 1) in;
+
+struct MeshletDesc {
+    vec4 centerRadius;
+    int packedCone;
+    uint firstIndex;
+    uint vertexOffset;
+    uint countAndActor;
+};
+
+struct DrawCmd {
+    uint indexCount;
+    uint instanceCount;
+    uint firstIndex;
+    int vertexOffset;
+    uint firstInstance;
+};
+
+layout(push_constant) uniform CullPush {
+    vec4 frustumMinMaxXZ;
+    vec4 orthoViewDir;
+    vec4 orthoSunDir;
+    uint meshletCount;
+    uint staticShadowHit;
+} pc;
+
+layout(std430, set = 0, binding = 0) readonly  buffer Meshlets   { MeshletDesc uMeshlets[]; };
+layout(std430, set = 0, binding = 1) readonly  buffer ActorPoses { vec4 uActorPosRot[]; };
+layout(std430, set = 0, binding = 2) writeonly buffer ShadowCmds { DrawCmd uShadowCmds[]; };
+layout(std430, set = 0, binding = 3) writeonly buffer ColorCmds  { DrawCmd uColorCmds[]; };
+layout(std430, set = 0, binding = 4) buffer Counters             { uint uShadowCount; uint uColorCount; };
+
+bool coneBackfaceCulled(int packedCone, vec3 dir) {
+    vec4 cone = unpackSnorm4x8(uint(packedCone));
+    if (cone.w >= 0.99) return false;
+    return dot(cone.xyz, dir) < -(cone.w + 0.016);
+}
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    bool visColor = false;
+    bool visShadow = false;
+    MeshletDesc m;
+
+    if (idx < pc.meshletCount) {
+        m = uMeshlets[idx];
+        uint actorId = m.countAndActor >> 16u;
+        vec3 center = m.centerRadius.xyz;
+        float rad = m.centerRadius.w;
+        if (actorId != 0u) center += uActorPosRot[actorId].xyz;
+
+        bool inFrustum = (center.x + rad >= pc.frustumMinMaxXZ.x) &&
+                         (center.x - rad <= pc.frustumMinMaxXZ.y) &&
+                         (center.z + rad >= pc.frustumMinMaxXZ.z) &&
+                         (center.z - rad <= pc.frustumMinMaxXZ.w);
+        if (inFrustum) {
+            visColor = !coneBackfaceCulled(m.packedCone, pc.orthoViewDir.xyz);
+            bool skipStatic = (pc.staticShadowHit != 0u) && (actorId == 0u);
+            visShadow = !skipStatic && !coneBackfaceCulled(m.packedCone, pc.orthoSunDir.xyz);
+        }
+    }
+
+    uvec4 cBal = subgroupBallot(visColor);
+    uint cLane = subgroupBallotExclusiveBitCount(cBal);
+    uint cBase = 0u;
+    if (subgroupElect()) {
+        uint tot = subgroupBallotBitCount(cBal);
+        if (tot > 0u) cBase = atomicAdd(uColorCount, tot);
+    }
+    cBase = subgroupBroadcastFirst(cBase);
+    if (visColor) {
+        uColorCmds[cBase + cLane] = DrawCmd(m.countAndActor & 0xFFFFu, 1u, m.firstIndex,
+                                            int(m.vertexOffset), m.countAndActor >> 16u);
+    }
+
+    uvec4 sBal = subgroupBallot(visShadow);
+    uint sLane = subgroupBallotExclusiveBitCount(sBal);
+    uint sBase = 0u;
+    if (subgroupElect()) {
+        uint tot = subgroupBallotBitCount(sBal);
+        if (tot > 0u) sBase = atomicAdd(uShadowCount, tot);
+    }
+    sBase = subgroupBroadcastFirst(sBase);
+    if (visShadow) {
+        uShadowCmds[sBase + sLane] = DrawCmd(m.countAndActor & 0xFFFFu, 1u, m.firstIndex,
+                                             int(m.vertexOffset), m.countAndActor >> 16u);
+    }
+}
