@@ -39,6 +39,8 @@
 #include "gameplay/scenes/market_scene.h"
 #include "gameplay/shadow_map.h"
 #include "gameplay/visuals.h"
+#include "gameplay/render_cache.h"
+#include <vector>
 namespace {
 long checks=0;
 void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"render_cost assertion failed: "<<what<<"\n"; std::exit(1); } }
@@ -56,6 +58,45 @@ bool modelIdentical(const Model& a,const Model& b) {
  return true;
 }
 bool modelDiffers(const Model& a,const Model& b) { return !modelIdentical(a,b); }
+// --- R1 residency upload accounting (Market hall Layer A / Layer B) ---
+// Host mirror of the GpuScene counters in gfx.h: Layer A uploads once
+// per GL context (constant revision), Layer B uploads once per weather
+// key change. cacheNeedsUpload is the shared policy (render_cache.h),
+// so this replay exercises the same decision cached() makes on device.
+struct HallUploadSim {
+ bool layerAValid{}; unsigned long long layerARevision{};
+ bool layerBValid{}; unsigned long long layerBRevision{};
+ std::size_t layerAUploads{}, layerABytes{};
+ std::size_t layerBUploads{}, layerBBytes{}, lastLayerBBytes{};
+ void present(const Model& layerA,const Model& layerB,unsigned long long weatherKey) {
+  constexpr unsigned long long kLayerARevision=1; // weather-independent: never bumps
+  if(cacheNeedsUpload(layerAValid,layerARevision,kLayerARevision)) {
+   ++layerAUploads; layerABytes+=modelVertexCount(layerA)*sizeof(LitVertex);
+   layerAValid=true; layerARevision=kLayerARevision;
+  }
+  if(cacheNeedsUpload(layerBValid,layerBRevision,weatherKey)) {
+   const std::size_t bytes=modelVertexCount(layerB)*sizeof(LitVertex);
+   ++layerBUploads; layerBBytes+=bytes; lastLayerBBytes=bytes;
+   layerBValid=true; layerBRevision=weatherKey;
+  }
+ }
+};
+Model weatherLayer(float wet) {
+ std::array<float,kMarketHallTiles.size()> tiles{}; tiles.fill(wet);
+ return buildMarketHallWeatherModel(wet,tiles);
+}
+bool packedStreamIdentical(const Model& a,const Model& b) {
+ std::vector<LitVertex> pa, pb;
+ for(const auto& part:a.parts) for(const auto& v:part.mesh.vertices) pa.push_back(litVertex(v,part));
+ for(const auto& part:b.parts) for(const auto& v:part.mesh.vertices) pb.push_back(litVertex(v,part));
+ if(pa.size()!=pb.size()) return false;
+ for(std::size_t i=0;i<pa.size();i++) {
+  const auto& x=pa[i]; const auto& y=pb[i];
+  if(x.x!=y.x || x.y!=y.y || x.z!=y.z || x.nx!=y.nx || x.ny!=y.ny || x.nz!=y.nz || x.r!=y.r || x.g!=y.g || x.b!=y.b || x.shade!=y.shade || x.u!=y.u || x.v!=y.v || x.texSlot!=y.texSlot || x.roughness!=y.roughness || x.metalness!=y.metalness) return false;
+ }
+ return true;
+}
+
 // --- Scene and model budgets (w21, streams 3-20 deliverables) ---
 // This section is the SCENE and MODEL harness. It does not duplicate the
 // kit harness above: it takes a Model as input and checks it against a
@@ -337,7 +378,7 @@ int main() {
  {
   std::array<float,kMarketHallTiles.size()> dry{}; dry.fill(0);
   const auto hall=buildMarketHallModel(0,dry);
-  require(modelTriangleCount(hall)==1186,"the dry market hall is 1186 triangles (Stage F sculpted stall cores + the 12-triangle Kuru Kuru logo plaque)");
+  require(modelTriangleCount(hall)==2158,"the dry market hall is 2158 triangles (Stage F sculpted stall cores + the 12-triangle Kuru Kuru logo plaque + 972 triangles of R1 Layer A marketDress)");
   require(modelTriangleCount(hall)<=2500,"the market hall is inside its 2500-triangle budget");
   Restaurant r;
   const auto counter=buildCounterModel(r,15);
@@ -346,7 +387,7 @@ int main() {
   // drawDistrict makes 28 box() calls (audit 01, section 2); two detail
   // slots hold at most 8 props each. All are one box, 12 triangles.
   const std::size_t districtBoxes=(28+16)*12;
-  require(modelTriangleCount(hall)+modelTriangleCount(counter)+districtBoxes==2374,"the current district composition is 2374 triangles (Stage F + the Kuru Kuru logo plaque + the player-number glyphs)");
+  require(modelTriangleCount(hall)+modelTriangleCount(counter)+districtBoxes==3346,"the current district composition is 3346 triangles (Stage F + the Kuru Kuru logo plaque + the player-number glyphs + R1 Layer A marketDress)");
   require(modelTriangleCount(buildAreaKitModel(AreaId::Market))<=3300,"the kit Market composition is inside its 3300-triangle budget");
  }
  // --- Flat-path preservation: existing geometry does not opt into textures ---
@@ -893,6 +934,44 @@ int main() {
    require(!shadowFit(gameplayCameraFrame(), -1.0f, 6.4f, kShadowMapSize).valid, "shadow: negative aspect is invalid");
   }
   std::cout<<"render_cost shadow: fit/bias/snap checks passed\n";
+ }
+ // --- R1 residency: upload accounting over a weather replay ---
+ {
+  constexpr std::size_t kOldWetHallUploadBytes=1019520; // audit: 16992 vertices x 60 bytes at 50 percent wetness
+  require(sizeof(LitVertex)==60,"a GPU vertex is 60 bytes for upload accounting");
+  const auto layerA=buildMarketHallStaticModel();
+  const std::size_t layerABytes=modelVertexCount(layerA)*sizeof(LitVertex);
+  require(layerABytes>0,"Layer A has upload bytes to record");
+  HallUploadSim sim;
+  // Replay dry -> damp -> wet -> wet (same key) -> dry. Keys stand in
+  // for quantized wetness revisions: a repeated key must not re-upload.
+  struct Step { float wet; unsigned long long key; const char* name; };
+  const Step replay[5]={{0.f,1,"dry"},{0.25f,2,"damp"},{0.5f,3,"wet"},{0.5f,3,"wet again"},{0.f,4,"dry again"}};
+  std::size_t expectedLayerBUploads=0; unsigned long long seenKey=0; bool seenAny=false;
+  for(const auto& step:replay) {
+   const auto layerB=weatherLayer(step.wet);
+   const std::size_t layerBBytes=modelVertexCount(layerB)*sizeof(LitVertex);
+   require(layerBBytes<kOldWetHallUploadBytes,"Layer B bytes per key change stay strictly below the old 1019520-byte wet hall upload");
+   const bool keyChange=!seenAny || step.key!=seenKey;
+   sim.present(layerA,layerB,step.key);
+   if(keyChange) { ++expectedLayerBUploads; require(sim.lastLayerBBytes==layerBBytes,"the recorded Layer B bytes match the uploaded weather layer"); }
+   require(sim.layerAUploads==1,"Layer A upload count stays 1 per GL context across the replay");
+   seenKey=step.key; seenAny=true;
+   std::cout<<"render_cost r1: "<<step.name<<" key "<<step.key<<" layerB "<<layerBBytes<<" bytes, layerA uploads "<<sim.layerAUploads<<"\n";
+  }
+  require(sim.layerAUploads==1,"Layer A uploads exactly once per GL context across the whole replay");
+  require(sim.layerABytes==layerABytes,"Layer A recorded bytes equal one Layer A upload");
+  require(sim.layerBUploads==expectedLayerBUploads && sim.layerBUploads==4,"Layer B uploads once per distinct key change (4 of 5 replay steps)");
+  require(sim.layerBBytes<4*kOldWetHallUploadBytes,"total Layer B replay bytes stay below four old wet hall uploads");
+  require(sim.lastLayerBBytes==modelVertexCount(weatherLayer(0.f))*sizeof(LitVertex),"the last recorded Layer B bytes are the final dry key change");
+  // A fresh GL context re-uploads Layer A once, then holds again.
+  HallUploadSim fresh;
+  fresh.present(layerA,weatherLayer(0.5f),3);
+  fresh.present(layerA,weatherLayer(0.f),4);
+  require(fresh.layerAUploads==1 && fresh.layerBUploads==2,"a fresh context uploads Layer A once and Layer B per key change");
+  // Layer A packed triangle stream is bit-identical across the cycle.
+  require(packedStreamIdentical(layerA,buildMarketHallStaticModel()),"the Layer A packed triangle stream is identical before and after a weather cycle");
+  require(modelVertexCount(weatherLayer(0.5f))>0,"the wet Layer B carries weather geometry");
  }
  std::cout<<"render_cost: "<<checks<<" checks passed\n";
  return 0;

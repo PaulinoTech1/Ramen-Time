@@ -12,6 +12,7 @@
 #include "market_space.h"
 #include <array>
 #include "mesh.h"
+#include "visuals.h"
 #include "player_number.h"
 #include "restaurant.h"
 #include "scenes/market_showcase.h"
@@ -25,20 +26,15 @@ inline constexpr auto kMarketHallTiles=[] {
  for(int ix=0;ix<11;ix++) for(int iz=0;iz<6;iz++) if((ix+iz)%2==0) tiles[at++]={-10+ix*2,-5+iz*2};
  return tiles;
 }();
-inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTiles.size()>& tileWet) {
+// R1 residency split: Layer A is the weather-independent hall shell,
+// stalls, signs, lanterns, and all marketDress joinery/trim. It is built
+// once and kept resident by the renderer across weather changes.
+inline Model buildMarketHallStaticModel() {
  Model m;
  auto add=[&](float x,float y,float z,float hx,float hy,float hz,float r,float g,float b) {
   m.parts.push_back(ModelPart{transformMesh(boxMesh(hx,hy,hz),x,y,z,0),r,g,b});
  };
  add(0,-.22f,0,kMarketFloorHalfWidth,.2f,10.78f,.25f,.27f,.29f); // floor
- if(wet>0.f) {
-  add(0,-.015f,4.44f,kMarketFloorHalfWidth,.004f,6.34f,.25f-.08f*wet,.27f-.06f*wet,.29f-.03f*wet); // wet sheen
-  for(int i=0;i<3;i++) add(-5.f+5.f*static_cast<float>(i),.035f,1.5f+static_cast<float>(i),.55f*wet,.003f,.16f*wet,.23f,.31f,.39f); // puddles
- }
- for(std::size_t i=0;i<kMarketHallTiles.size();i++) {
-  const float tw=tileWet[i];
-  add(static_cast<float>(kMarketHallTiles[i][0]),0,static_cast<float>(kMarketHallTiles[i][1]),.98f,.015f,.98f,.31f-.1f*tw,.32f-.08f*tw,.33f-.04f*tw);
- }
  add(0,.6f,-11.28f,kMarketFloorHalfWidth,.65f,.15f,.19f,.25f,.29f); // back wall
  for(float side:{-1.f,1.f}) add(side*kMarketFloorHalfWidth,.6f,0,.15f,.65f,10.78f,.19f,.25f,.29f);
  for(int x=-8;x<=8;x+=4) { // five stalls
@@ -72,7 +68,33 @@ inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTi
    add(static_cast<float>(x),3.5f,-10.78f,.16f,.25f,.16f,1,.72f,.3f); // lantern
   }
  }
+ const auto dress=marketDress();
+ for(const auto& part:dress.parts) m.parts.push_back(part);
  return m;
+}
+// Layer B is only the weather-varying floor surfaces: wet sheen, puddles,
+// and the checker tiles whose colour follows per-tile surface wetness.
+inline Model buildMarketHallWeatherModel(float wet,const std::array<float,kMarketHallTiles.size()>& tileWet) {
+ Model m;
+ auto add=[&](float x,float y,float z,float hx,float hy,float hz,float r,float g,float b) {
+  m.parts.push_back(ModelPart{transformMesh(boxMesh(hx,hy,hz),x,y,z,0),r,g,b});
+ };
+ if(wet>0.f) {
+  add(0,-.015f,4.44f,kMarketFloorHalfWidth,.004f,6.34f,.25f-.08f*wet,.27f-.06f*wet,.29f-.03f*wet); // wet sheen
+  for(int i=0;i<3;i++) add(-5.f+5.f*static_cast<float>(i),.035f,1.5f+static_cast<float>(i),.55f*wet,.003f,.16f*wet,.23f,.31f,.39f); // puddles
+ }
+ for(std::size_t i=0;i<kMarketHallTiles.size();i++) {
+  const float tw=tileWet[i];
+  add(static_cast<float>(kMarketHallTiles[i][0]),0,static_cast<float>(kMarketHallTiles[i][1]),.98f,.015f,.98f,.31f-.1f*tw,.32f-.08f*tw,.33f-.04f*tw);
+ }
+ return m;
+}
+inline Model buildMarketHallWeatherModel(float wet,float tileWet) {
+ std::array<float,kMarketHallTiles.size()> tiles{}; tiles.fill(tileWet);
+ return buildMarketHallWeatherModel(wet,tiles);
+}
+inline Model buildMarketHallModel(float wet,const std::array<float,kMarketHallTiles.size()>& tileWet) {
+ return mergeModels(buildMarketHallStaticModel(),buildMarketHallWeatherModel(wet,tileWet));
 }
 // The ramen counter (drawCounter without drawMarketHall/drawCustomer,
 // which the caller draws separately). The diners sit at the counter with

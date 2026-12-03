@@ -5,12 +5,56 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <vector>
 #include "gameplay/environment.h"
+#include "gameplay/visuals.h"
 namespace {
 long checks=0;
 void require(bool v,const char* what) { ++checks; if(!v) { std::cerr<<"environment assertion failed: "<<what<<"\n"; std::exit(1); } }
 using namespace ramen;
 bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
+// --- R1 residency helpers (Market hall Layer A / Layer B split) ---
+// Layer A is buildMarketHallStaticModel(): weather-independent shell
+// plus dressing. Layer B is buildMarketHallWeatherModel(wet, tileWet):
+// weather surfaces only. Part identity is exact: same vertex stream,
+// same colour, same material. The builders are deterministic, so a
+// detail part carried into Layer A matches marketDress() bit for bit.
+bool partIdentical(const ModelPart& a,const ModelPart& b) {
+ if(a.r!=b.r || a.g!=b.g || a.b!=b.b || a.roughness!=b.roughness || a.metalness!=b.metalness || a.textureSlot!=b.textureSlot) return false;
+ if(a.mesh.vertices.size()!=b.mesh.vertices.size()) return false;
+ for(std::size_t i=0;i<a.mesh.vertices.size();i++) {
+  const auto& x=a.mesh.vertices[i]; const auto& y=b.mesh.vertices[i];
+  if(x.x!=y.x || x.y!=y.y || x.z!=y.z || x.nx!=y.nx || x.ny!=y.ny || x.nz!=y.nz || x.shade!=y.shade || x.u!=y.u || x.v!=y.v) return false;
+ }
+ return true;
+}
+bool modelStreamIdentical(const Model& a,const Model& b) {
+ if(a.parts.size()!=b.parts.size()) return false;
+ for(std::size_t i=0;i<a.parts.size();i++) if(!partIdentical(a.parts[i],b.parts[i])) return false;
+ return true;
+}
+// Multiset subset: every part of needle occurs in haystack, each
+// haystack part matched at most once. Returns the matched count.
+std::size_t matchedParts(const Model& needle,const Model& haystack) {
+ std::vector<bool> used(haystack.parts.size(),false);
+ std::size_t matched=0;
+ for(const auto& part:needle.parts) {
+  for(std::size_t i=0;i<haystack.parts.size();i++) {
+   if(!used[i] && partIdentical(part,haystack.parts[i])) { used[i]=true; ++matched; break; }
+  }
+ }
+ return matched;
+}
+std::size_t vertexCountOf(const Model& m) {
+ std::size_t n=0; for(const auto& part:m.parts) n+=part.mesh.vertices.size(); return n;
+}
+// Single call site for the weather-layer contract, so the tile
+// argument shape has one home in this suite.
+Model weatherLayer(float wet) {
+ std::array<float,kMarketHallTiles.size()> tiles{}; tiles.fill(wet);
+ return buildMarketHallWeatherModel(wet,tiles);
+}
+
 } // namespace
 int main() {
  // --- The tile list is the 24 loop tiles, in loop order ---
@@ -24,21 +68,49 @@ int main() {
  {
   std::array<float,kMarketHallTiles.size()> dry{}; dry.fill(0);
   const auto m=buildMarketHallModel(0,dry);
-  // floor + 33 tiles + back wall + 2 side walls + 5 stalls x 5 parts + the center-stall Kuru Kuru logo plaque = 63 (Stage F: the sculpted awning adds a valance part per stall).
-  require(m.parts.size()==63,"a dry market hall has 63 parts");
+  // R1 composition: Layer A (111 parts: floor + back wall + 2 side walls + 5 stalls x 5 parts + the center-stall Kuru Kuru logo plaque + 81 dress) + Layer B dry tiles (33) = 144.
+  require(m.parts.size()==144,"a dry market hall has 144 parts");
   const auto b=modelBounds(m);
-  require(near(b.minX,-11.15f) && near(b.maxX,11.15f) && near(b.minZ,-11.43f) && near(b.maxZ,10.78f),"the market hall floor spans the arena");
+  require(near(b.minX,-11.15f) && near(b.maxX,11.15f) && near(b.minZ,-11.44f) && near(b.maxZ,10.78f),"the market hall floor spans the arena");
   // The five stalls sit at x = -8, -4, 0, 4, 8.
   int stalls=0; for(const auto& p:m.parts) { const auto pb=meshBounds(p.mesh); if(near(pb.minY,0) && near(pb.maxY,1.3f,0.05f) && near(pb.minZ,-11.08f,0.05f)) stalls++; }
   require(stalls==5,"the market hall has five stall counters");
-  // Wet: +1 sheen + 3 puddles = 67 parts, and the sheen darkens with wetness.
+  // Wet: Layer A (111) + Layer B wet (33 tiles + 1 sheen + 3 puddles) = 148 parts, and the sheen darkens with wetness.
   const auto w=buildMarketHallModel(0.5f,dry);
-  require(w.parts.size()==67,"a wet market hall adds the sheen and three puddles");
-  require(w.parts[1].r<0.25f,"the wet sheen is darker than the dry floor");
+  require(w.parts.size()==148,"a wet market hall adds the sheen and three puddles");
+  require(w.parts[111].r<0.25f,"the wet sheen is darker than the dry floor");
   // A wet tile is darker than a dry one.
   std::array<float,kMarketHallTiles.size()> wetTiles{}; wetTiles.fill(0); wetTiles[0]=1;
   const auto wt=buildMarketHallModel(0,wetTiles);
-  require(wt.parts[1].r<0.31f,"a wet tile is darker than a dry tile");
+  require(wt.parts[111].r<0.31f,"a wet tile is darker than a dry tile");
+ }
+ // --- R1 residency: Layer A carries all 81 detail parts, weather-free ---
+ {
+  const auto dress=marketDress();
+  require(dress.parts.size()==81,"marketDress has 81 detail parts (1 beam + 5 stalls x 16)");
+  require(vertexCountOf(dress)==2916,"the 81 detail parts hold 2916 vertices");
+  const auto layerA=buildMarketHallStaticModel();
+  require(!layerA.parts.empty(),"Layer A is not empty");
+  require(matchedParts(dress,layerA)==81,"Layer A contains all 81 marketDress detail parts");
+  require(modelStreamIdentical(layerA,buildMarketHallStaticModel()),"Layer A build is deterministic and weather-independent");
+  // Layer B is weather surfaces only: no detail part leaks into it.
+  const auto layerBWet=weatherLayer(0.5f);
+  require(matchedParts(dress,layerBWet)==0,"Layer B contains no marketDress detail part");
+  require(!modelStreamIdentical(weatherLayer(0.f),layerBWet),"Layer B changes between dry and wet");
+ }
+ // --- R1 residency replay: dry -> damp -> wet -> dry keeps every detail ---
+ {
+  const auto dress=marketDress();
+  const auto layerABefore=buildMarketHallStaticModel();
+  const float replay[4]={0.f,0.25f,0.5f,0.f};
+  for(float wet:replay) {
+   const auto composed=mergeModels(buildMarketHallStaticModel(),weatherLayer(wet));
+   require(matchedParts(dress,composed)==81,"all 81 detail parts are present in every replay state");
+   require(matchedParts(layerABefore,composed)==layerABefore.parts.size(),"the whole Layer A is present in every replay state");
+  }
+  const auto layerAAfter=buildMarketHallStaticModel();
+  require(modelStreamIdentical(layerABefore,layerAAfter),"the Layer A triangle stream is identical before and after a weather cycle");
+  require(vertexCountOf(layerABefore)==vertexCountOf(layerAAfter),"the Layer A vertex count is unchanged by a weather cycle");
  }
  // --- The counter: no diners, then a full party ---
  {

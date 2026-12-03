@@ -573,37 +573,33 @@ void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
  flushBoxes();gpu.cached(model,0,revision);legacyState();
 }
 // Market static dressing: the w07 scene plus the w24 polish, merged once.
-// Stage D measured totals: shell 2278 + polish 2088 = 4366 tris merged,
-// 5050 with the 684-triangle hall, vs the 2500 hall+stalls planning
-// target: the overrun is accepted (no selective merge of the full
-// polish fits); the w21 harness guards buildMarketHallModel directly,
-// which is untouched.
+// R1 residency: Layer A is the weather-independent hall shell/dressing
+// (buildMarketHallStaticModel, including marketDress) plus this scene and
+// polish. It is drawn through gpu.hall(), whose hallCount is reset by
+// GpuScene::initialize(), so Layer A uploads once per GL context and is not
+// rebuilt or re-uploaded when weather changes. Layer B is only the weather
+// surfaces and uses static slot 1; it is rebuilt only when the quantized
+// wetness key changes. The weather layer is queued before Layer A to
+// preserve the pre-R1 overlap order of floor tiles/puddles ahead of the
+// scene/polish flat dressing; depth resolves the shell either way.
 const ramen::Model& mergedMarketStatic() { static const ramen::Model merged=ramen::mergeModels(ramen::buildMarketSceneModel(),ramen::buildMarketPolishModel()); return merged; }
-// Wet hall model + revision, shared by the draw and the prefetch
+const ramen::Model& marketHallLayerA() { static const ramen::Model layerA=ramen::mergeModels(ramen::buildMarketHallStaticModel(),mergedMarketStatic()); return layerA; }
+// Weather-layer model + revision, shared by the draw and the prefetch
 // driver so both name the same revision. Quantized rebuild key
-// (weather.h): the merged hall rebuilds at most 51 times per
+// (weather.h): the weather layer rebuilds at most 51 times per
 // wetness cycle instead of every tick.
-std::pair<const ramen::Model*,unsigned long long> wetHallModelFor(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
+std::pair<const ramen::Model*,unsigned long long> weatherHallModelFor(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
  const float qWet=ramen::quantizedWetnessValue(static_cast<int>(wet*1000.f));
  std::array<float,ramen::kMarketHallTiles.size()> qTiles{};
  for(std::size_t i=0;i<tileWet.size();i++) qTiles[i]=ramen::quantizedWetnessValue(static_cast<int>(tileWet[i]*1000.f));
  static std::array<float,ramen::kMarketHallTiles.size()> old{};static float oldWet=-1;
  static ramen::Model model;static bool valid=false;static unsigned long long revision=0;
- if(!valid||oldWet!=qWet||old!=qTiles) {const auto t=ramen::gfxNow();model=ramen::mergeModels(ramen::buildMarketHallModel(qWet,qTiles),mergedMarketStatic());ramen::glStats.buildMs+=ramen::gfxNow()-t;oldWet=qWet;old=qTiles;valid=true;++revision;}
+ if(!valid||oldWet!=qWet||old!=qTiles) {const auto t=ramen::gfxNow();model=ramen::buildMarketHallWeatherModel(qWet,qTiles);ramen::glStats.buildMs+=ramen::gfxNow()-t;oldWet=qWet;old=qTiles;valid=true;++revision;}
  return {&model,revision};
 }
-void drawCachedWetHall(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
- const auto wetHall=wetHallModelFor(wet,tileWet);
- flushBoxes();gpu.cached(*wetHall.first,1,wetHall.second);legacyState();
-}
-const ramen::Model& dryHallModel() {
- static const auto dryHall=[] {
-  auto hall=ramen::buildMarketHallModel(0,{}); auto dress=ramen::marketDress();
-  for(auto& part:dress.parts) hall.parts.push_back(std::move(part));
-  for(const auto& part:mergedMarketStatic().parts) hall.parts.push_back(part);
-  return hall;
- }();
- return dryHall;
+void drawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
+ const auto weatherHall=weatherHallModelFor(wet,tileWet);
+ flushBoxes();gpu.cached(*weatherHall.first,1,weatherHall.second);gpu.hall(marketHallLayerA());legacyState();
 }
 std::array<float,ramen::kMarketHallTiles.size()> marketTileWet() {
  std::array<float,ramen::kMarketHallTiles.size()> tileWet{};
@@ -613,8 +609,7 @@ std::array<float,ramen::kMarketHallTiles.size()> marketTileWet() {
 void drawMarketHall() {
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
  const auto tileWet=marketTileWet();
- if(wet==0 && std::all_of(tileWet.begin(),tileWet.end(),[](float value){ return value==0; })) { flushBoxes(); gpu.hall(dryHallModel()); legacyState(); }
- else if(graphicsMode>=2) drawCachedWetHall(wet,tileWet); else drawModel(ramen::mergeModels(ramen::buildMarketHallModel(wet,tileWet),mergedMarketStatic()));
+ drawCachedMarketHall(wet,tileWet);
 }
 // Prefetch driver (transition residency): one chunk per frame,
 // destination current role first, then the Market hall, then stale
@@ -636,10 +631,12 @@ void driveTransitionPrefetch(unsigned presence) {
   }
  }
  if(target.area==ramen::AreaId::Market) {
+  // R1 residency: warm Layer A into the hall VAO first, then the
+  // current weather layer into slot 1. One chunk per frame total.
+  if(!gpu.hallCount) { gpu.prefetchHall(marketHallLayerA(),ramen::kTransitionPrefetchChunkVerts); return; }
   const auto tileWet=marketTileWet();
-  const bool dry=wet==0 && std::all_of(tileWet.begin(),tileWet.end(),[](float value){ return value==0; });
-  if(dry) gpu.prefetchHall(dryHallModel(),ramen::kTransitionPrefetchChunkVerts);
-  else { const auto wetHall=wetHallModelFor(wet,tileWet); gpu.cachedPrefetch(*wetHall.first,1,wetHall.second,ramen::kTransitionPrefetchChunkVerts); }
+  const auto weatherHall=weatherHallModelFor(wet,tileWet);
+  gpu.cachedPrefetch(*weatherHall.first,1,weatherHall.second,ramen::kTransitionPrefetchChunkVerts);
   return; // one chunk per frame total: the hall prefetch is this frame's chunk (or already resident); stale neighbor roles wait for a later frame
  }
  const auto& def=ramen::kAreas[static_cast<std::size_t>(session.world.area)];

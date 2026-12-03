@@ -78,6 +78,27 @@ struct GpuScene {
  float lastEggProgress=std::numeric_limits<float>::quiet_NaN();
  std::array<LitVertex,capacity> scratch{};
  std::size_t draws{},uploadBytes{};
+ // R1 Market hall residency accounting (host batch 2026-12-03).
+ // Cumulative per GL context, unlike uploadBytes which native.cpp
+ // zeroes every frame: these counters survive frames and reset only
+ // in initialize(), when a fresh context invalidates every upload.
+ // Layer A is the weather-independent hall shell plus dressing,
+ // uploaded through hall() (or completed by prefetchHall()). Layer B
+ // is the weather surfaces, uploaded through cached() on the hall
+ // weather slot (or completed by cachedPrefetch() on that slot).
+ // Counting only: no draw order, revision, or buffer behavior
+ // changes here.
+ static constexpr unsigned kHallWeatherCacheIndex=1; // render_cache.h: static slot 1 is the wet hall
+ std::size_t hallLayerAUploadCount{},hallLayerAUploadBytes{};
+ std::size_t hallLayerBUploadCount{},hallLayerBUploadBytes{},hallLastLayerBBytes{};
+ void noteHallLayerAUpload(std::size_t bytes) { ++hallLayerAUploadCount; hallLayerAUploadBytes+=bytes; }
+ void noteHallLayerBUpload(std::size_t bytes) { ++hallLayerBUploadCount; hallLayerBUploadBytes+=bytes; hallLastLayerBBytes=bytes; }
+ std::size_t hallLayerAUploads() const { return hallLayerAUploadCount; }
+ std::size_t hallLayerABytes() const { return hallLayerAUploadBytes; }
+ std::size_t hallLayerBUploads() const { return hallLayerBUploadCount; }
+ std::size_t hallLayerBBytes() const { return hallLayerBUploadBytes; }
+ std::size_t hallLayerBLastBytes() const { return hallLastLayerBBytes; }
+ void resetHallUploadAccounting() { hallLayerAUploadCount=hallLayerAUploadBytes=hallLayerBUploadCount=hallLayerBUploadBytes=hallLastLayerBBytes=0; }
  struct StaticSlot {GLuint vao{},vbo{};GLsizei count{};unsigned long long revision{};bool valid{},queued{};
   // Chunked prefetch state (transition residency): the alternate
   // VAO/VBO pair receives glBufferSubData chunks across frames and
@@ -114,7 +135,7 @@ struct GpuScene {
  }
  bool initialize(Compiler shader) {
   // Handles are context-owned; a fresh context never reuses old numeric IDs.
-  caches={};
+  caches={}; resetHallUploadAccounting();
   if(shadowFbo) { glDeleteFramebuffers(1,&shadowFbo); shadowFbo=0; }
   if(shadowTex) { glDeleteTextures(1,&shadowTex); shadowTex=0; }
   shadowReady=false; shadowFailed=false; depth=0;
@@ -520,7 +541,7 @@ void main() {
    for(const auto& part:m.parts) for(const auto& v:part.mesh.vertices) packed.push_back(litVertex(v,part));
    glBindVertexArray(hallVao); glBindBuffer(GL_ARRAY_BUFFER,hallVbo);
    glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(packed.size()*sizeof(LitVertex)),packed.data(),GL_STATIC_DRAW); attributes();
-   hallCount=static_cast<GLsizei>(packed.size()); uploadBytes+=packed.size()*sizeof(LitVertex);
+   hallCount=static_cast<GLsizei>(packed.size()); uploadBytes+=packed.size()*sizeof(LitVertex); noteHallLayerAUpload(packed.size()*sizeof(LitVertex));
    hallPendingValid=false; hallPendingPacked.clear();
   }
   glStats.group=StaticWorld;
@@ -541,7 +562,7 @@ void main() {
    glBufferData(GL_ARRAY_BUFFER,packed.size()*sizeof(LitVertex),packed.data(),GL_STATIC_DRAW);attributes();
    if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Static GPU model upload failed");
    cache.count=static_cast<GLsizei>(packed.size());cache.revision=revision;cache.valid=true;
-   uploadBytes+=packed.size()*sizeof(LitVertex);
+   uploadBytes+=packed.size()*sizeof(LitVertex); if(index==kHallWeatherCacheIndex) noteHallLayerBUpload(packed.size()*sizeof(LitVertex));
    if(isActorCacheIndex(index)) seatDirty=true;
   } else if(cache.pendingValid && cache.pendingRevision==revision) { cache.pendingValid=false;cache.pendingPacked.clear(); }
   glStats.group=isActorCacheIndex(index)?Models:StaticWorld;
@@ -581,14 +602,15 @@ void main() {
   if(cache.pendingUploaded>=cache.pendingTotal) {
    std::swap(cache.vao,cache.altVao);std::swap(cache.vbo,cache.altVbo);
    cache.count=static_cast<GLsizei>(cache.pendingTotal);cache.revision=cache.pendingRevision;cache.valid=true;
+   if(index==kHallWeatherCacheIndex) noteHallLayerBUpload(static_cast<std::size_t>(cache.pendingTotal)*sizeof(LitVertex));
    cache.pendingValid=false;cache.pendingPacked.clear();
    if(isActorCacheIndex(index)) seatDirty=true;
    return true;
   }
   return false;
  }
- // Dry-hall prefetch: the same chunked pattern for the hall VAO,
- // so the first Market entry does not pay the full hall upload.
+ // Layer A hall prefetch: the same chunked pattern for the hall VAO,
+ // so the first Market entry does not pay the full Layer A upload.
  // hall() completes immediately if entered before this finishes.
  bool prefetchHall(const Model& m,int chunkVerts) {
   if(hallCount) { hallPendingValid=false;hallPendingPacked.clear(); return true; }
@@ -612,7 +634,7 @@ void main() {
   }
   if(hallPendingUploaded>=hallPendingTotal) {
    std::swap(hallVao,hallAltVao);std::swap(hallVbo,hallAltVbo);
-   hallCount=static_cast<GLsizei>(hallPendingTotal);
+   hallCount=static_cast<GLsizei>(hallPendingTotal); noteHallLayerAUpload(static_cast<std::size_t>(hallPendingTotal)*sizeof(LitVertex));
    hallPendingValid=false;hallPendingPacked.clear();
    return true;
   }

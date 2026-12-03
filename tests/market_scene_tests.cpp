@@ -7,7 +7,10 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <vector>
 #include "gameplay/scenes/market_scene.h"
+#include "gameplay/environment.h"
+#include "gameplay/visuals.h"
 #include "gameplay/world.h"
 #include "gameplay/worcester_npcs.h"
 #include "gameplay/historical_easter_eggs.h"
@@ -17,6 +20,31 @@ void require(bool ok,const char* why) { ++checks; if(!ok) { std::cerr<<"market-s
 using namespace ramen;
 bool near(float a,float b,float eps=0.001f) { return std::fabs(a-b)<=eps; }
 float dist2(float x1,float z1,float x2,float z2) { const float dx=x1-x2,dz=z1-z2; return dx*dx+dz*dz; }
+// R1 residency helpers: exact part identity, as in environment_tests.
+bool partIdentical(const ModelPart& a,const ModelPart& b) {
+ if(a.r!=b.r || a.g!=b.g || a.b!=b.b || a.roughness!=b.roughness || a.metalness!=b.metalness || a.textureSlot!=b.textureSlot) return false;
+ if(a.mesh.vertices.size()!=b.mesh.vertices.size()) return false;
+ for(std::size_t i=0;i<a.mesh.vertices.size();i++) {
+  const auto& x=a.mesh.vertices[i]; const auto& y=b.mesh.vertices[i];
+  if(x.x!=y.x || x.y!=y.y || x.z!=y.z || x.nx!=y.nx || x.ny!=y.ny || x.nz!=y.nz || x.shade!=y.shade || x.u!=y.u || x.v!=y.v) return false;
+ }
+ return true;
+}
+std::size_t matchedParts(const Model& needle,const Model& haystack) {
+ std::vector<bool> used(haystack.parts.size(),false);
+ std::size_t matched=0;
+ for(const auto& part:needle.parts) {
+  for(std::size_t i=0;i<haystack.parts.size();i++) {
+   if(!used[i] && partIdentical(part,haystack.parts[i])) { used[i]=true; ++matched; break; }
+  }
+ }
+ return matched;
+}
+Model weatherLayer(float wet) {
+ std::array<float,kMarketHallTiles.size()> tiles{}; tiles.fill(wet);
+ return buildMarketHallWeatherModel(wet,tiles);
+}
+
 } // namespace
 int main() {
  const Model shell=buildMarketSceneModel();
@@ -100,6 +128,24 @@ int main() {
  for(const auto& flat:kMarketSceneFlatDressing) {
   require(std::fabs(flat.x)+flat.hx<=11.f && std::fabs(flat.z)+flat.hz<=10.78f,"flat dressing stays inside the hall floor");
   require(flat.hx>0.f && flat.hz>0.f,"flat dressing has a real footprint");
+ }
+ // --- R1 residency: hall layers compose with the scene, detail persists ---
+ {
+  const auto layerA=buildMarketHallStaticModel();
+  require(modelMeshesValid(layerA),"Layer A meshes are valid (unit normals, UVs in 0..1)");
+  const auto layerABounds=modelBounds(layerA);
+  require(near(layerABounds.minX,-11.15f) && near(layerABounds.maxX,11.15f) && near(layerABounds.minZ,-11.44f) && near(layerABounds.maxZ,10.78f),"Layer A spans the hall floor (dress beam sets the -11.44 north edge)");
+  const auto dress=marketDress();
+  require(dress.parts.size()==81,"marketDress has 81 detail parts");
+  const float replay[4]={0.f,0.25f,0.5f,0.f};
+  for(float wet:replay) {
+   const auto layerB=weatherLayer(wet);
+   require(modelMeshesValid(layerB),"Layer B meshes are valid in every replay state");
+   // Full Market composition: resident hall layers plus the scene shell.
+   const auto composed=mergeModels(mergeModels(layerA,layerB),shell);
+   require(matchedParts(dress,composed)==81,"all 81 detail parts persist in the composed Market in every replay state");
+   require(matchedParts(shell,composed)==shell.parts.size(),"the scene shell persists alongside the hall layers in every replay state");
+  }
  }
  std::cout<<"market-scene: all "<<checks<<" checks passed (shell "<<shellTris<<" tris, props "<<propsTris<<" tris)\n";
  return 0;
