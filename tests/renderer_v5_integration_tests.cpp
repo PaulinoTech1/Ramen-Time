@@ -351,6 +351,52 @@ int main() {
             "square extent is never treated as swapped");
   }
 
+  // Exterior ground defect (device 2026-12-04): Vulkan rendered the
+  // Market exterior black while lit models drew. Every missing
+  // surface (district ground, guide bar, district marks) is box()
+  // geometry; the box shader negates clip Y, so its emitted top and
+  // front faces wind counter-clockwise in framebuffer coordinates
+  // (negative signed area) and the box pipelines must pair backface
+  // culling with VK_FRONT_FACE_COUNTER_CLOCKWISE. Pin both halves:
+  // the district ground/guide boxes pass the emission gate, and the
+  // shader face winding is counter-clockwise.
+  {
+    const ramen::CameraFrame cam = ramen::gameplayCameraFrame();
+    const float aspect = 2243.0f / 1080.0f;
+    const float half = 6.4f;
+    const ramen::BoxInstance ground{0.f, -.22f, 0.f, 8.f, .2f, 10.78f, .3f, .3f, .3f};
+    require(ramen::boxVisible(ground, cam, aspect, half),
+            "district ground box passes the Vulkan emission gate");
+    const ramen::BoxInstance guideStrip{0.f, .1f, 0.f, 6.f, .02f, .12f, .9f, .7f, .1f};
+    require(ramen::boxVisible(guideStrip, cam, aspect, half),
+            "guide strip box passes the Vulkan emission gate");
+
+    // Replicate v5_box_3face.vert for the first triangle of the top
+    // face (lp = (uv.x, +1, -uv.y)) and front face (lp = (uv.x,
+    // uv.y, +1)) at unit half-extents, identity clip rotation.
+    const float q[3][2] = {{-1.f, -1.f}, {1.f, -1.f}, {1.f, 1.f}};
+    auto signedArea = [&](bool topFace) {
+      float px[3], py[3];
+      for (int i = 0; i < 3; ++i) {
+        const float wx = q[i][0];
+        const float wy = topFace ? 1.f : q[i][1];
+        const float wz = topFace ? -q[i][1] : 1.f;
+        px[i] = (wx - cam.panX) / (half * aspect);
+        py[i] = -((wy * cam.tiltY - (wz - cam.panZ) * cam.tiltZ + cam.offsetY) / half);
+      }
+      float area = 0.f;
+      for (int i = 0; i < 3; ++i) {
+        const int j = (i + 1) % 3;
+        area += px[i] * py[j] - px[j] * py[i];
+      }
+      return area * 0.5f;
+    };
+    require(signedArea(true) < 0.f,
+            "box top face winds counter-clockwise in framebuffer coordinates");
+    require(signedArea(false) < 0.f,
+            "box front face winds counter-clockwise in framebuffer coordinates");
+  }
+
   std::cout << "renderer_v5_integration_tests: ALL " << gChecks << " checks passed!\n";
   return 0;
 }

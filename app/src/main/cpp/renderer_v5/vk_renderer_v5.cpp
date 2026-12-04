@@ -924,9 +924,16 @@ struct VkRendererV5::Impl {
       VkPipelineDynamicStateCreateInfo dsci{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, nullptr, 0, 2, dyns};
       VkPipelineRasterizationStateCreateInfo rs = vkInit<VkPipelineRasterizationStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO);
       rs.lineWidth = 1.0f;
-      // R5-03 proved VK_CULL_MODE_BACK_BIT + VK_FRONT_FACE_CLOCKWISE yields 0/10.48M diff!
+      // R5-03 proved backface culling with the harness clip convention.
+      // The in-game box shader negates clip Y (logicalClip.y =
+      // -projected.y), which flips winding: the emitted top/front
+      // faces have negative signed area in framebuffer coordinates,
+      // i.e. counter-clockwise front faces. Pairing them with
+      // CLOCKWISE culled every box face on device (2026-12-04:
+      // district ground, guide bar, and marks missing while lit
+      // models, drawn with cull NONE, rendered).
       rs.cullMode = cullBack ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE;
-      rs.frontFace = VK_FRONT_FACE_CLOCKWISE;
+      rs.frontFace = cullBack ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
       VkPipelineMultisampleStateCreateInfo ms = vkInit<VkPipelineMultisampleStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO);
       ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
       VkPipelineDepthStencilStateCreateInfo dss = vkInit<VkPipelineDepthStencilStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO);

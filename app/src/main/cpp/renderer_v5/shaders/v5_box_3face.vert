@@ -1,8 +1,11 @@
 #version 450
 // ============================================================================
 // v5_box_3face.vert — Production 3-Face Analytic Box Puller (Vulkan 1.1+)
-// R5-03 proved 0 / 10,485,760 pixel mismatches vs 6-face VBO when paired with
-// VK_CULL_MODE_BACK_BIT + VK_FRONT_FACE_CLOCKWISE (Vulkan Y-down clip space).
+// R5-03 proved 0 / 10,485,760 pixel mismatches vs 6-face VBO with backface
+// culling. In-game pairing is VK_CULL_MODE_BACK_BIT +
+// VK_FRONT_FACE_COUNTER_CLOCKWISE: logicalClip negates projected Y below,
+// so the emitted faces wind counter-clockwise in framebuffer coordinates
+// (the R5-03 harness emitted clip Y un-negated).
 // Emits ONLY the 3 front-facing faces (18 verts/box = 6 tris), zero VBO/EBO!
 // ============================================================================
 
