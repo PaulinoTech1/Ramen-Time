@@ -30,6 +30,11 @@ struct VkRendererV5Stats {
   uint32_t boxesDrawn{0};
   uint32_t splitVertices{0};
   uint32_t splitIndices{0};
+  uint32_t residentUploads{0};
+  uint32_t residentResets{0};
+  uint32_t contactShadows{0};
+  bool hasAtlas{false};
+  bool hasLogo{false};
   double vrsReductionFrac{0.0};
   double lastGpuMs{-1.0};
 };
@@ -57,6 +62,20 @@ class VkRendererV5 {
              bool animeLayout = false,
              int bossPhase = 1);
   void box(const ramen::BoxInstance& b, float yawRad = 0.0f);
+  // Batch B scene parity: resident slots (upload once per revision, draw
+  // many frames), atlas/logo upload, contact shadows.
+  bool residentModel(uint32_t slot, uint64_t revision, const ramen::Model& model,
+                     TagSource tagSource = TagSource::StaticWorld,
+                     bool playerLiving = true,
+                     bool animeLayout = false,
+                     int bossPhase = 1);
+  void drawResident(uint32_t slot);
+  // Batch C: true when the slot already holds this revision (no upload
+  // needed); lets callers mirror the GLES cacheCurrent interim draws.
+  bool residentCurrent(uint32_t slot, uint64_t revision) const;
+  void contactShadow(float x, float z, float rx, float rz, float opacity = 0.22f);
+  bool uploadAtlas(const uint8_t* rgba, int w, int h);
+  bool uploadLogo(const uint8_t* rgba, int w, int h);
   void markDynamicScreenRect(int px0, int py0, int px1, int py1);
   void end();
 

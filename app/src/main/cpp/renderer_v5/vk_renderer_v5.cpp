@@ -18,7 +18,10 @@
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
+#include <unordered_map>
 #include <vector>
+
+#include "gameplay/procedural_textures.h"
 
 namespace ramen::v5 {
 namespace {
@@ -77,6 +80,14 @@ struct DrawBatch {
   uint32_t indexCount{};
   int32_t vertexOffset{};
   FrameUboGpu ubo{};
+  bool resident{false}; // Batch B: indices/vertices live in the resident buffers
+};
+
+struct ResidentSlot {
+  uint64_t revision{0};
+  uint32_t vOff{0}, iOff{0}, vCount{0}, iCount{0};
+  Aabb3 bounds{};
+  bool valid{false};
 };
 
 } // namespace
@@ -132,6 +143,11 @@ struct VkRendererV5::Impl {
   VkImage mainDepth{}, shadowImg{}, whiteImg{};
   VkDeviceMemory mainDepthMem{}, shadowMem{}, whiteMem{};
   VkImageView mainDepthView{}, shadowView{}, whiteView{};
+  // Batch B atlas/logo (bindings 1/2; whiteImg until uploaded)
+  VkImage atlasImg{}, logoImg{};
+  VkDeviceMemory atlasMem{}, logoMem{};
+  VkImageView atlasView{}, logoView{};
+  bool hasAtlas{false}, hasLogo{false};
   VkSampler linearSampler{}, nearestSampler{};
 
   // Unified host-visible coherent buffers for split-stream + 3-face boxes + UBO ring
@@ -143,6 +159,15 @@ struct VkRendererV5::Impl {
   BoxRecordPre32* boxMap{};
   uint8_t* uboMap{};
   uint32_t uboStride{256u};
+  // Batch B resident arena: packed once per (slot, revision), drawn by range
+  VkBuffer resPosBuf{}, resAttrBuf{}, resIdxBuf{};
+  VkDeviceMemory resPosMem{}, resAttrMem{}, resIdxMem{};
+  PosVertex8* resPosMap{};
+  AttrVertex16* resAttrMap{};
+  uint16_t* resIdxMap{};
+  uint32_t resVertCursor{0}, resIdxCursor{0};
+  std::unordered_map<uint32_t, ResidentSlot> residentSlots;
+  uint32_t residentUploads{0}, residentResets{0}, contactShadowCount{0};
 
   VkDescriptorPool descPool{};
   VkDescriptorSetLayout litDsl{}, boxDsl{};
@@ -253,12 +278,15 @@ struct VkRendererV5::Impl {
       };
       killImg(shadowImg, shadowMem, shadowView);
       killImg(whiteImg, whiteMem, whiteView);
+      killImg(atlasImg, atlasMem, atlasView);
+      killImg(logoImg, logoMem, logoView);
       auto killBuf = [&](VkBuffer& b, VkDeviceMemory& m) {
         if (b) vkDestroyBuffer(device, b, nullptr); b = {};
         if (m) vkFreeMemory(device, m, nullptr); m = {};
       };
       killBuf(posBuf, posMem); killBuf(attrBuf, attrMem); killBuf(idxBuf, idxMem);
       killBuf(boxBuf, boxMem); killBuf(uboBuf, uboMem);
+      killBuf(resPosBuf, resPosMem); killBuf(resAttrBuf, resAttrMem); killBuf(resIdxBuf, resIdxMem);
       if (qPool) vkDestroyQueryPool(device, qPool, nullptr); qPool = {};
       if (cmdPool) vkDestroyCommandPool(device, cmdPool, nullptr); cmdPool = {};
       if (imageAvail) vkDestroySemaphore(device, imageAvail, nullptr); imageAvail = {};
@@ -268,6 +296,80 @@ struct VkRendererV5::Impl {
     if (surface) vkDestroySurfaceKHR(instance, surface, nullptr); surface = {};
     if (instance) vkDestroyInstance(instance, nullptr); instance = {};
     if (window) ANativeWindow_release(window); window = {};
+  }
+
+  // Batch B: staging upload into binding 1 (atlas) or 2 (logo). One-time
+  // command on the graphics queue, waited idle; uploads happen at init or
+  // surface-created, never mid-frame. Returns false on any failure and
+  // leaves the previous texture (or white fallback) bound.
+  bool uploadTexture(const uint8_t* rgba, int w, int h, bool logo) {
+    if (!device || !rgba || w < 1 || h < 1 || w > 4096 || h > 4096) return false;
+    if (logo && (w > 1024 || h > 1024 || (w & (w - 1)) != 0 || (h & (h - 1)) != 0)) return false;
+    VkBuffer stageBuf{}; VkDeviceMemory stageMem{}; void* stageMap{};
+    VkImage img{}; VkDeviceMemory mem{}; VkImageView view{};
+    VkCommandBuffer up{};
+    try {
+      const VkDeviceSize bytes = static_cast<VkDeviceSize>(w) * static_cast<VkDeviceSize>(h) * 4u;
+      createBuf(bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, stageBuf, stageMem, &stageMap);
+      std::memcpy(stageMap, rgba, static_cast<size_t>(bytes));
+      createImg(static_cast<uint32_t>(w), static_cast<uint32_t>(h), VK_FORMAT_R8G8B8A8_UNORM,
+                VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, VK_IMAGE_ASPECT_COLOR_BIT, img, mem, view);
+      VkCommandBufferAllocateInfo cbai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, nullptr,
+                                       cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1};
+      vkCheck(vkAllocateCommandBuffers(device, &cbai, &up), "allocUploadCmd");
+      VkCommandBufferBeginInfo bi = vkInit<VkCommandBufferBeginInfo>(VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO);
+      bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+      vkCheck(vkBeginCommandBuffer(up, &bi), "beginUploadCmd");
+      auto barrier = [&](VkImageLayout from, VkImageLayout to, VkAccessFlags src, VkAccessFlags dst,
+                         VkPipelineStageFlags srcStage, VkPipelineStageFlags dstStage) {
+        VkImageMemoryBarrier b = vkInit<VkImageMemoryBarrier>(VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER);
+        b.oldLayout = from; b.newLayout = to;
+        b.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED; b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        b.image = img; b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        b.srcAccessMask = src; b.dstAccessMask = dst;
+        vkCmdPipelineBarrier(up, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &b);
+      };
+      barrier(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0,
+              VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+      VkBufferImageCopy region{};
+      region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+      region.imageExtent = {static_cast<uint32_t>(w), static_cast<uint32_t>(h), 1};
+      vkCmdCopyBufferToImage(up, stageBuf, img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+      barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+              VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
+              VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+      vkCheck(vkEndCommandBuffer(up), "endUploadCmd");
+      VkSubmitInfo si = vkInit<VkSubmitInfo>(VK_STRUCTURE_TYPE_SUBMIT_INFO);
+      si.commandBufferCount = 1; si.pCommandBuffers = &up;
+      vkCheck(vkQueueSubmit(queue, 1, &si, VK_NULL_HANDLE), "submitUpload");
+      vkCheck(vkQueueWaitIdle(queue), "uploadWaitIdle");
+    } catch (...) {
+      if (up) vkFreeCommandBuffers(device, cmdPool, 1, &up);
+      if (view) vkDestroyImageView(device, view, nullptr);
+      if (img) vkDestroyImage(device, img, nullptr);
+      if (mem) vkFreeMemory(device, mem, nullptr);
+      if (stageBuf) vkDestroyBuffer(device, stageBuf, nullptr);
+      if (stageMem) vkFreeMemory(device, stageMem, nullptr);
+      return false;
+    }
+    vkFreeCommandBuffers(device, cmdPool, 1, &up);
+    vkDestroyBuffer(device, stageBuf, nullptr);
+    vkFreeMemory(device, stageMem, nullptr);
+    // Swap in the new texture (queue is idle, so destroying the old is safe).
+    VkImage& oldImg = logo ? logoImg : atlasImg;
+    VkDeviceMemory& oldMem = logo ? logoMem : atlasMem;
+    VkImageView& oldView = logo ? logoView : atlasView;
+    if (oldView) vkDestroyImageView(device, oldView, nullptr);
+    if (oldImg) vkDestroyImage(device, oldImg, nullptr);
+    if (oldMem) vkFreeMemory(device, oldMem, nullptr);
+    oldImg = img; oldMem = mem; oldView = view;
+    VkDescriptorImageInfo info{linearSampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, litSet,
+                               logo ? 2u : 1u, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                               &info, nullptr, nullptr};
+    vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
+    return true;
   }
 
   void createSwapchain(uint32_t reqW, uint32_t reqH) {
@@ -482,6 +584,9 @@ struct VkRendererV5::Impl {
     createBuf(kMaxIndices * sizeof(uint16_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT, idxBuf, idxMem, reinterpret_cast<void**>(&idxMap));
     createBuf(kMaxBoxes * sizeof(BoxRecordPre32), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, boxBuf, boxMem, reinterpret_cast<void**>(&boxMap));
     createBuf(static_cast<VkDeviceSize>(kMaxUboSlots) * uboStride, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, uboBuf, uboMem, reinterpret_cast<void**>(&uboMap));
+    createBuf(kMaxVerts * sizeof(PosVertex8), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, resPosBuf, resPosMem, reinterpret_cast<void**>(&resPosMap));
+    createBuf(kMaxVerts * sizeof(AttrVertex16), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, resAttrBuf, resAttrMem, reinterpret_cast<void**>(&resAttrMap));
+    createBuf(kMaxIndices * sizeof(uint16_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT, resIdxBuf, resIdxMem, reinterpret_cast<void**>(&resIdxMap));
 
     // Descriptors & Layouts
     VkDescriptorSetLayoutBinding litBinds[4] = {
@@ -598,9 +703,16 @@ struct VkRendererV5::Impl {
     vkDestroyShaderModule(device, mBoxV, nullptr);
     vkDestroyShaderModule(device, mBoxF, nullptr);
 
+    // Batch B: procedural albedo atlas, same generator the GLES path uses.
+    // A failed upload leaves hasAtlas false and every part renders flat.
+    {
+      const auto atlas = ramen::buildAlbedoAtlas();
+      hasAtlas = uploadTexture(atlas.rgba.data(), atlas.width, atlas.height, false);
+    }
+
     __android_log_print(ANDROID_LOG_INFO, "RamenV5",
-                        "Initialized VkRendererV5 on %s (sg=%u attachVrs=%d imgCompCtrl=%d)",
-                        props.deviceName, st.subgroupSize, int(hasAttachVrs), int(hasImgCompCtrl));
+                        "Initialized VkRendererV5 on %s (sg=%u attachVrs=%d imgCompCtrl=%d atlas=%d)",
+                        props.deviceName, st.subgroupSize, int(hasAttachVrs), int(hasImgCompCtrl), int(hasAtlas));
   }
 };
 
@@ -645,6 +757,8 @@ void VkRendererV5::camera(const ramen::CameraFrame& c, float aspect, float halfH
   p->curUbo.projection[2] = 1.0f / p->curHalf;
   p->curUbo.projection[3] = 1.0f / 26.0f;
   p->curUbo.boundsMin[3] = indoor ? 1.0f : 0.0f;
+  p->curUbo.dynShadowMask[2] = p->hasAtlas ? 1u : 0u; // texturesOn
+  p->curUbo.dynShadowMask[3] = p->hasLogo ? 1u : 0u;  // logoOn
   p->dirtyRing.beginFrame(c.panX, c.panZ, halfHeight);
 }
 
@@ -677,7 +791,7 @@ void VkRendererV5::setBossPose(const ramen::BossPose& bp) {
 
 void VkRendererV5::model(const ramen::Model& m, TagSource tagSource, bool playerLiving,
                          bool animeLayout, int bossPhase) {
-  if (!p->frameActive || p->batches.size() >= Impl::kMaxUboSlots) return;
+  if (!p->frameActive || p->batches.size() >= Impl::kMaxUboSlots / 2) return; // upper half stages shadow UBOs
   SplitMesh sm = packModelSplitStream(m, tagSource, playerLiving, animeLayout, bossPhase);
   if (sm.pos.empty() || sm.indices.empty()) return;
   if (p->vertCursor + sm.pos.size() > Impl::kMaxVerts ||
@@ -717,9 +831,13 @@ void VkRendererV5::end() {
   if (!p->frameActive) return;
   p->frameActive = false;
 
-  // Stage dynamic UBOs for all split-stream batches
+  // Stage dynamic UBOs for all split-stream batches (color slots first,
+  // shadow slots after: same UBO with bars.w = 1, the vertex shadow mode)
   for (size_t i = 0; i < p->batches.size(); ++i) {
     std::memcpy(p->uboMap + i * p->uboStride, &p->batches[i].ubo, sizeof(FrameUboGpu));
+    FrameUboGpu shd = p->batches[i].ubo;
+    shd.bars[3] = 1.0f;
+    std::memcpy(p->uboMap + (p->batches.size() + i) * p->uboStride, &shd, sizeof(FrameUboGpu));
   }
 
   VkCommandBufferBeginInfo bi = vkInit<VkCommandBufferBeginInfo>(VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO);
@@ -749,6 +867,23 @@ void VkRendererV5::end() {
       vkCmdBindDescriptorSets(p->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p->boxLayout, 0, 1, &p->boxSet, 0, nullptr);
       vkCmdPushConstants(p->cmd, p->boxLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(BoxPushGpu), &bpc);
       vkCmdDraw(p->cmd, p->boxCursor * 18u, 1, 0, 0);
+    }
+    if (!p->batches.empty()) {
+      vkCmdBindPipeline(p->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p->litShadowPipe);
+      int boundRes = -1;
+      for (size_t i = 0; i < p->batches.size(); ++i) {
+        const int res = p->batches[i].resident ? 1 : 0;
+        if (res != boundRes) {
+          VkBuffer vbs[2] = {res ? p->resPosBuf : p->posBuf, res ? p->resAttrBuf : p->attrBuf};
+          VkDeviceSize offs[2] = {0, 0};
+          vkCmdBindVertexBuffers(p->cmd, 0, 2, vbs, offs);
+          vkCmdBindIndexBuffer(p->cmd, res ? p->resIdxBuf : p->idxBuf, 0, VK_INDEX_TYPE_UINT16);
+          boundRes = res;
+        }
+        uint32_t dynOff = static_cast<uint32_t>(p->batches.size() + i) * p->uboStride;
+        vkCmdBindDescriptorSets(p->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p->litLayout, 0, 1, &p->litSet, 1, &dynOff);
+        vkCmdDrawIndexed(p->cmd, p->batches[i].indexCount, 1, p->batches[i].firstIndex, p->batches[i].vertexOffset, 0);
+      }
     }
     vkCmdEndRenderPass(p->cmd);
 
@@ -780,11 +915,16 @@ void VkRendererV5::end() {
 
   if (!p->batches.empty()) {
     vkCmdBindPipeline(p->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p->litColorPipe);
-    VkBuffer vbs[2] = {p->posBuf, p->attrBuf};
-    VkDeviceSize offs[2] = {0, 0};
-    vkCmdBindVertexBuffers(p->cmd, 0, 2, vbs, offs);
-    vkCmdBindIndexBuffer(p->cmd, p->idxBuf, 0, VK_INDEX_TYPE_UINT16);
+    int boundRes = -1;
     for (size_t i = 0; i < p->batches.size(); ++i) {
+      const int res = p->batches[i].resident ? 1 : 0;
+      if (res != boundRes) {
+        VkBuffer vbs[2] = {res ? p->resPosBuf : p->posBuf, res ? p->resAttrBuf : p->attrBuf};
+        VkDeviceSize offs[2] = {0, 0};
+        vkCmdBindVertexBuffers(p->cmd, 0, 2, vbs, offs);
+        vkCmdBindIndexBuffer(p->cmd, res ? p->resIdxBuf : p->idxBuf, 0, VK_INDEX_TYPE_UINT16);
+        boundRes = res;
+      }
       uint32_t dynOff = static_cast<uint32_t>(i) * p->uboStride;
       vkCmdBindDescriptorSets(p->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p->litLayout, 0, 1, &p->litSet, 1, &dynOff);
       vkCmdDrawIndexed(p->cmd, p->batches[i].indexCount, 1, p->batches[i].firstIndex, p->batches[i].vertexOffset, 0);
@@ -808,10 +948,99 @@ void VkRendererV5::end() {
   (void)vkQueuePresentKHR(p->queue, &pi);
 
   p->dirtyRing.commitImagePainted(p->acquiredIndex);
+  p->st.residentUploads = p->residentUploads;
+  p->st.residentResets = p->residentResets;
+  p->st.contactShadows = p->contactShadowCount;
+  p->st.hasAtlas = p->hasAtlas;
+  p->st.hasLogo = p->hasLogo;
   p->st.boxesDrawn = p->boxCursor;
   p->st.splitVertices = p->vertCursor;
   p->st.splitIndices = p->idxCursor;
   p->st.vrsReductionFrac = p->vrsMap.fragmentReductionFraction();
+}
+
+bool VkRendererV5::residentModel(uint32_t slot, uint64_t revision, const ramen::Model& m,
+                                 TagSource tagSource, bool playerLiving, bool animeLayout, int bossPhase) {
+  if (!p->device) return false;
+  auto it = p->residentSlots.find(slot);
+  if (it != p->residentSlots.end() && it->second.valid && it->second.revision == revision) return true;
+  SplitMesh sm = packModelSplitStream(m, tagSource, playerLiving, animeLayout, bossPhase);
+  if (sm.pos.empty() || sm.indices.empty()) return false;
+  if (sm.pos.size() > Impl::kMaxVerts || sm.indices.size() > Impl::kMaxIndices) return false;
+  if (p->resVertCursor + sm.pos.size() > Impl::kMaxVerts ||
+      p->resIdxCursor + sm.indices.size() > Impl::kMaxIndices) {
+    // Batch C: never reset mid-frame. Batches already queued this frame
+    // hold arena offsets; overwriting them would corrupt those draws.
+    // Fail the upload instead; every caller falls back to a per-frame
+    // model() draw, and the reset happens on a later non-frame call.
+    if (p->frameActive) return false;
+    // Arena full: reset and let callers re-upload on their next draw.
+    p->residentSlots.clear();
+    p->resVertCursor = 0;
+    p->resIdxCursor = 0;
+    ++p->residentResets;
+  }
+  ResidentSlot rs{};
+  rs.revision = revision;
+  rs.vOff = p->resVertCursor;
+  rs.iOff = p->resIdxCursor;
+  rs.vCount = static_cast<uint32_t>(sm.pos.size());
+  rs.iCount = static_cast<uint32_t>(sm.indices.size());
+  rs.bounds = sm.bounds;
+  rs.valid = true;
+  std::memcpy(p->resPosMap + rs.vOff, sm.pos.data(), sm.pos.size() * sizeof(PosVertex8));
+  std::memcpy(p->resAttrMap + rs.vOff, sm.attr.data(), sm.attr.size() * sizeof(AttrVertex16));
+  std::memcpy(p->resIdxMap + rs.iOff, sm.indices.data(), sm.indices.size() * sizeof(uint16_t));
+  p->resVertCursor += rs.vCount;
+  p->resIdxCursor += rs.iCount;
+  p->residentSlots[slot] = rs;
+  ++p->residentUploads;
+  return true;
+}
+
+bool VkRendererV5::residentCurrent(uint32_t slot, uint64_t revision) const {
+  auto it = p->residentSlots.find(slot);
+  return it != p->residentSlots.end() && it->second.valid && it->second.revision == revision;
+}
+
+void VkRendererV5::drawResident(uint32_t slot) {
+  if (!p->frameActive || p->batches.size() >= Impl::kMaxUboSlots / 2) return;
+  auto it = p->residentSlots.find(slot);
+  if (it == p->residentSlots.end() || !it->second.valid) return;
+  const ResidentSlot& rs = it->second;
+  DrawBatch b{};
+  b.firstIndex = rs.iOff;
+  b.indexCount = rs.iCount;
+  b.vertexOffset = static_cast<int32_t>(rs.vOff);
+  b.ubo = p->curUbo;
+  const Vec3 ext = rs.bounds.extent();
+  b.ubo.boundsMin[0] = rs.bounds.minP.x; b.ubo.boundsMin[1] = rs.bounds.minP.y; b.ubo.boundsMin[2] = rs.bounds.minP.z;
+  b.ubo.boundsExt[0] = ext.x; b.ubo.boundsExt[1] = ext.y; b.ubo.boundsExt[2] = ext.z;
+  b.resident = true;
+  p->batches.push_back(b);
+}
+
+void VkRendererV5::contactShadow(float x, float z, float rx, float rz, float opacity) {
+  if (!p->frameActive) return;
+  // Static-world tags (0) ride the actor-pose offset in the vertex shader;
+  // zero the pose for this batch so the disc stays where it was placed.
+  const float savedPose[4] = {p->curUbo.actorPose[0], p->curUbo.actorPose[1],
+                              p->curUbo.actorPose[2], p->curUbo.actorPose[3]};
+  p->curUbo.actorPose[0] = p->curUbo.actorPose[1] = p->curUbo.actorPose[2] = p->curUbo.actorPose[3] = 0.0f;
+  model(buildContactShadowModel(x, z, rx, rz, opacity), TagSource::StaticWorld);
+  p->curUbo.actorPose[0] = savedPose[0]; p->curUbo.actorPose[1] = savedPose[1];
+  p->curUbo.actorPose[2] = savedPose[2]; p->curUbo.actorPose[3] = savedPose[3];
+  ++p->contactShadowCount;
+}
+
+bool VkRendererV5::uploadAtlas(const uint8_t* rgba, int w, int h) {
+  p->hasAtlas = p->uploadTexture(rgba, w, h, false);
+  return p->hasAtlas;
+}
+
+bool VkRendererV5::uploadLogo(const uint8_t* rgba, int w, int h) {
+  p->hasLogo = p->uploadTexture(rgba, w, h, true);
+  return p->hasLogo;
 }
 
 std::string VkRendererV5::deviceName() const { return p->props.deviceName; }

@@ -28,6 +28,7 @@
 #include "gameplay/actor_pose.h"
 #include "gameplay/boss_resident.h"
 #include "gameplay/models.h"
+#include "gameplay/render_cache.h"
 #include "gameplay/renderer_v5_types.h"
 
 namespace {
@@ -213,9 +214,62 @@ int main() {
     require(!sw.specSphGauss, "specSphGauss defaults OFF per R5-06 (native pow wins)");
     require(!sw.vulkanBackend, "vulkan_backend defaults OFF (GLES stays the shipping backend until the Pixel A/B)");
 
+    // Batch B contact-shadow disc: two rings at the GLES blob height,
+    // bounds matching the requested ellipse, darker center than edge.
+    const ramen::Model disc = buildContactShadowModel(2.0f, -1.0f, 0.48f, 0.32f, 0.22f);
+    require(disc.parts.size() == 2, "contact disc has inner and outer rings");
+    require(disc.parts[0].mesh.vertices.size() == 60, "contact disc inner ring is 20 triangles");
+    require(disc.parts[1].mesh.vertices.size() == 120, "contact disc outer ring is 40 triangles");
+    require(disc.parts[0].r < disc.parts[1].r, "contact disc center is darker than edge");
+    float minX = 1e9f, maxX = -1e9f, minZ = 1e9f, maxZ = -1e9f;
+    bool allBlobHeight = true;
+    for (const auto& part : disc.parts)
+      for (const auto& v : part.mesh.vertices) {
+        minX = std::min(minX, v.x); maxX = std::max(maxX, v.x);
+        minZ = std::min(minZ, v.z); maxZ = std::max(maxZ, v.z);
+        allBlobHeight = allBlobHeight && v.y == 0.035f && v.ny == 1.0f;
+      }
+    require(allBlobHeight, "contact disc sits at the GLES blob height with up normals");
+    require(std::abs(minX - 1.52f) < 1e-4f && std::abs(maxX - 2.48f) < 1e-4f, "contact disc x bounds match rx");
+    require(std::abs(minZ + 1.32f) < 1e-4f && std::abs(maxZ + 0.68f) < 1e-4f, "contact disc z bounds match rz");
+    require(buildContactShadowModel(0.0f, 0.0f, 0.0f, 1.0f, 0.22f).parts.empty(), "contact disc rejects degenerate radii");
+
     const std::string fs = buildGles3LitFragmentShader(true, true);
     require(fs.find("V5_CVX_BIAS_HOIST") != std::string::npos, "GLES3 shader has CVX hoist");
     require(fs.find("V5_GROUT_RANGE_REDUCED") != std::string::npos, "GLES3 shader has range-reduced grout");
+  }
+
+  // Batch C: Vulkan resident slot layout. The R1 hall Layer A slot
+  // must not collide with any GLES render-cache index range the
+  // Vulkan mirrors reuse (static counter/weather, actors, districts,
+  // NPCs) or the boss resident base.
+  require(ramen::v5::kVkHallLayerASlot >= 4096u + 1024u,
+          "hall Layer A slot clears the boss resident range");
+  require(ramen::npcCacheIndex(63) < 4096u, "NPC slots clear the boss base");
+  require(ramen::districtCacheIndex(9) < static_cast<unsigned>(ramen::kRenderCacheNpcIndexBase),
+          "district slots clear the NPC range");
+  require(ramen::actorCacheIndex(11) < ramen::districtCacheIndex(0),
+          "actor slots clear the district range");
+
+  // Batch C: the Vulkan pack path preserves every part of a
+  // multi-part static model (the R1 hall draws the same Model object
+  // as GLES; 81 dress parts must survive packing as 81 triangles).
+  {
+    ramen::Model hall;
+    for (int i = 0; i < 81; ++i) {
+      ramen::ModelPart part;
+      part.r = 0.5f; part.g = 0.4f; part.b = 0.3f;
+      const float x = static_cast<float>(i) * 0.1f;
+      part.mesh.vertices = {{x, 0.f, 0.f, 0.f, 1.f, 0.f, 0.5f, 0.f, 0.f},
+                            {x + 0.05f, 0.05f, 0.f, 0.f, 1.f, 0.f, 0.5f, 0.f, 0.f},
+                            {x, 0.f, 0.05f, 0.f, 1.f, 0.f, 0.5f, 0.f, 0.f}};
+      hall.parts.push_back(part);
+    }
+    const auto packed = ramen::v5::packModelSplitStream(hall);
+    require(packed.indices.size() == 81u * 3u,
+            "81-part static model packs to 81 triangles");
+    require(packed.pos.size() == 81u * 3u,
+            "81-part static model keeps every vertex");
   }
 
   std::cout << "renderer_v5_integration_tests: ALL " << gChecks << " checks passed!\n";

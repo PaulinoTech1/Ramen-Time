@@ -444,6 +444,12 @@ inline std::pair<uint8_t, float> decodeRamenTagAndShade(float rawShade, int expl
   return {static_cast<uint8_t>(0), std::clamp(rawShade, 0.0f, 1.0f)};
 }
 
+// Batch C: dedicated Vulkan resident slot for the R1 Market hall
+// Layer A (weather-independent shell/dressing). Sits outside every
+// GLES render-cache index range (static 0-1, actors 2-13, districts
+// 14-23, NPCs 25-88) and the boss resident base (4096+).
+inline constexpr uint32_t kVkHallLayerASlot = 8192u;
+
 enum class TagSource {
   StaticWorld = 0,
   ResidentPlayer = 1,
@@ -701,5 +707,52 @@ struct DynamicShadowMask64 {
     return (mask & (1ULL << (y * 8 + x))) != 0ULL;
   }
 };
+
+
+// ============================================================================
+// 10. Contact-shadow disc (Batch B): world-space ellipse at the GLES blob
+// height (y 0.035), two albedo rings approximating the GLES radial alpha
+// fade (center opacity, edge 0) without a blend pipeline. Pure/host-safe.
+// ============================================================================
+inline Model buildContactShadowModel(float x, float z, float rx, float rz, float opacity) {
+  Model out;
+  if (!(rx > 0.0f) || !(rz > 0.0f)) return out;
+  const float op = std::clamp(opacity, 0.0f, 1.0f);
+  constexpr int kSegments = 20;
+  constexpr float kY = 0.035f;
+  auto vert = [](float vx, float vz) {
+    MeshVertex v{};
+    v.x = vx; v.y = kY; v.z = vz;
+    v.nx = 0.0f; v.ny = 1.0f; v.nz = 0.0f;
+    v.shade = 1.0f;
+    return v;
+  };
+  auto ringPt = [&](int i, float scale) {
+    const float a = static_cast<float>(i) * 6.2831853f / static_cast<float>(kSegments);
+    return vert(x + std::cos(a) * rx * scale, z + std::sin(a) * rz * scale);
+  };
+  ModelPart inner{};
+  inner.r = inner.g = inner.b = std::clamp(0.55f * (1.0f - op), 0.02f, 0.55f);
+  inner.roughness = 1.0f;
+  for (int i = 0; i < kSegments; ++i) {
+    inner.mesh.vertices.push_back(vert(x, z));
+    inner.mesh.vertices.push_back(ringPt(i, 0.55f));
+    inner.mesh.vertices.push_back(ringPt(i + 1, 0.55f));
+  }
+  ModelPart outer{};
+  outer.r = outer.g = outer.b = std::clamp(0.55f * (1.0f - op * 0.35f), 0.02f, 0.55f);
+  outer.roughness = 1.0f;
+  for (int i = 0; i < kSegments; ++i) {
+    outer.mesh.vertices.push_back(ringPt(i, 0.55f));
+    outer.mesh.vertices.push_back(ringPt(i, 1.0f));
+    outer.mesh.vertices.push_back(ringPt(i + 1, 1.0f));
+    outer.mesh.vertices.push_back(ringPt(i, 0.55f));
+    outer.mesh.vertices.push_back(ringPt(i + 1, 1.0f));
+    outer.mesh.vertices.push_back(ringPt(i + 1, 0.55f));
+  }
+  out.parts.push_back(inner);
+  out.parts.push_back(outer);
+  return out;
+}
 
 } // namespace ramen::v5

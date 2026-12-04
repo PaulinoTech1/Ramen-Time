@@ -254,12 +254,39 @@ void flushBoxBatch(const float* vertices,std::size_t vertexCount,float r,float g
 }
 
 ramen::BoxBatch<> boxBatch(flushBoxBatch,nullptr);
-void flushBoxes() { if(graphicsMode>=2) {gpuBoxes.flush();legacyState();} else boxBatch.flush(); }
+#if defined(RAMEN_BUILD_VULKAN_V5)
+// Batch C: the shared draw helpers branch to these Vulkan mirrors when
+// the Vulkan backend is active, so every scene function reuses the
+// exact GLES derivations. Definitions sit in the Vulkan sections
+// below; on the GLES path vulkanBackendActive() is false and the
+// original bodies run unchanged.
+void vkBox(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b);
+void vkModel(const ramen::Model& model);
+bool vkDrawResidentNpc(const ramen::NpcMeshCacheEntry& entry,float x,float z,float bob);
+void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated);
+void drawEggPiles(float fill,int count);
+void drawLockAndAim(const ramen::Arena& a,float bossX,float bossZ);
+void drawChargeStacks(const ramen::Arena& a);
+void drawThrownEggs(const ramen::Arena& a);
+void drawMarketHall();
+#endif
+void flushBoxes() {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) return; // Vulkan boxes submit immediately; nothing to flush
+#endif
+ if(graphicsMode>=2) {gpuBoxes.flush();legacyState();} else boxBatch.flush();
+}
 void box(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) { vkBox(x,y,z,sx,sy,sz,r,g,b); return; }
+#endif
  const double t=ramen::gfxNow(); if(graphicsMode>=2) gpuBoxes.add({x,y,z,sx,sy,sz,r,g,b}); else boxBatch.addBox(x,y,z,sx,sy,sz,r,g,b,currentCameraFrame,aspect,viewHalfHeight()); ramen::glStats.boxMs+=ramen::gfxNow()-t;
 }
 // One flat trajectory guide; extra co-op lanes do not add dozens of boxes.
 void guide(float x,float z,float tx,float tz,float r,float g,float b) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) return; // Batch D: legacy guide quads have no Vulkan pipeline yet
+#endif
  const float dx=tx-x,dz=tz-z,length=std::hypot(dx,dz); if(length<.001f) return;
  const float sx=-dz/length*.06f,sz=dx/length*.06f;
  const float corners[4][2]={{x+sx,z+sz},{x-sx,z-sz},{tx-sx,tz-sz},{tx+sx,tz+sz}};
@@ -280,7 +307,12 @@ void guide(float x,float z,float tx,float tz,float r,float g,float b) {
 // The engine worker pool (Living Arena, 4 cores): the GL thread plus 3 workers.
 // Created on first use; see gameplay/job_pool.h for the determinism contract.
 ramen::JobPool& jobPool() { static ramen::JobPool pool(3); return pool; }
-void drawModel(const ramen::Model& model) { const double t=ramen::gfxNow(); flushBoxes(); gpu.model(model); legacyState(); ramen::glStats.packMs+=ramen::gfxNow()-t; }
+void drawModel(const ramen::Model& model) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) { vkModel(model); return; }
+#endif
+ const double t=ramen::gfxNow(); flushBoxes(); gpu.model(model); legacyState(); ramen::glStats.packMs+=ramen::gfxNow()-t;
+}
 template<class Builder> void drawBuilt(Builder make) { const double t=ramen::gfxNow(); auto model=make(); ramen::glStats.buildMs+=ramen::gfxNow()-t; drawModel(model); }
 #define drawModel(expression) drawBuilt([&]{ return expression; })
 // NPCs and pedestrians at graphicsMode>=2: the figure's mesh lives in a
@@ -291,6 +323,9 @@ template<class Builder> void drawBuilt(Builder make) { const double t=ramen::gfx
 // A mesh the shader's tag encoding cannot carry returns false and the
 // caller draws it the old way. Below mode 2 nothing changes.
 bool drawResidentNpc(const ramen::NpcMeshCacheEntry& entry,float x,float z,float bob) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) return vkDrawResidentNpc(entry,x,z,bob);
+#endif
  static std::array<unsigned long long,ramen::kNpcMeshCacheCapacity> unsafeSequence{};
  const std::size_t slot=ramen::npcMeshCacheSlot(entry);
  const unsigned index=ramen::npcCacheIndex(static_cast<unsigned>(slot));
@@ -318,9 +353,22 @@ void drawPedestrianCrowd(const ramen::PedestrianCrowd& crowd,int ticks) {
   if(!drawResidentNpc(ramen::npcMeshCacheEntryPedestrian(look),p.x,p.z,ramen::pedestrianBob(p,ticks))) drawModel(ramen::cachedPedestrianModel(p,look,ticks));
  }
 }
-void contactShadow(float x,float z,float rx,float rz,float opacity=.22f) { flushBoxes(); gpu.shadow(x,z,rx,rz,opacity); legacyState(); }
-void drawEggScatter(float progress) { flushBoxes(); gpu.scatter(progress); legacyState(); }
+void contactShadow(float x,float z,float rx,float rz,float opacity=.22f) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) { vkRenderer->contactShadow(x,z,rx,rz,opacity); return; }
+#endif
+ flushBoxes(); gpu.shadow(x,z,rx,rz,opacity); legacyState();
+}
+void drawEggScatter(float progress) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) return; // Batch D: egg scatter pipeline not wired yet
+#endif
+ flushBoxes(); gpu.scatter(progress); legacyState();
+}
 void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) { vkDrawPlayer(index,player,ticks,showHealth,bossDefeated); return; }
+#endif
  // Idle breathing (Stage E): one derivation, threaded to the cache key
  // and to both builders, so the key and the model can never disagree.
  // The gate reads the REAL player (velocity, combat state, reduced
@@ -366,6 +414,128 @@ bool drawResidentChicken(const ramen::GoldenChicken& boss,int targetHealth,int t
  flushBoxes(); const bool drawn=gpu.residentBoss(entry.model,entry.revision,pose); legacyState();
  return drawn;
 }
+
+#if defined(RAMEN_BUILD_VULKAN_V5)
+// Vulkan wiring Batch B: resident actors + boss residency + contact
+// shadows on the Vulkan backend. Mirrors the GLES resident logic above
+// (same cache keys, revisions, and boss self-check) with separate Vulkan
+// cache state, so a mid-session Vulkan->GLES fallback never sees stale
+// GLES revisions. GLES helpers above are untouched.
+void vkBox(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b) {
+ vkRenderer->box({x,y,z,sx,sy,sz,r,g,b});
+}
+// Static-world model draw: zero the actor pose first (the vertex shader
+// offsets every non-boss tag by actorPose.xy), matching the GLES
+// drawModel world-space contract.
+void vkModel(const ramen::Model& model) {
+ vkRenderer->setActorPose(0.f,0.f,0.f,0.f,0.f,0.f);
+ vkRenderer->model(model,ramen::v5::TagSource::StaticWorld);
+}
+// Batch C: NPC resident draw, mirroring drawResidentNpc with separate
+// Vulkan unsafe-sequence state. Same slot index space, same sequence
+// revision, same tagSafe fail-closed fallback to the per-frame model.
+bool vkDrawResidentNpc(const ramen::NpcMeshCacheEntry& entry,float x,float z,float bob) {
+ static std::array<unsigned long long,ramen::kNpcMeshCacheCapacity> unsafeSequence{};
+ const std::size_t slot=ramen::npcMeshCacheSlot(entry);
+ const unsigned index=ramen::npcCacheIndex(static_cast<unsigned>(slot));
+ if(unsafeSequence.at(slot)==entry.sequence) return false;
+ if(!vkRenderer->residentCurrent(index,entry.sequence)) {
+  const auto resident=ramen::npcResidentMesh(entry);
+  if(!resident.tagSafe) { unsafeSequence.at(slot)=entry.sequence; return false; }
+  if(!vkRenderer->residentModel(index,entry.sequence,resident.model)) return false;
+ }
+ vkRenderer->setActorPose(x,z,bob,0.f,0.f,0.f);
+ vkRenderer->drawResident(index);
+ return true;
+}
+void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false) {
+ const int breathStep=ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
+ const auto bars=ramen::actorBarFractions(player);
+ vkRenderer->setActorPose(player.x,player.z,session.reducedMotion?0.f:ramen::actorBob(player,ticks),ramen::breathLift(breathStep),player.facingX,player.facingZ,bars[0],bars[1],bars[2]);
+ if(graphicsMode<2) { vkRenderer->model(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep),ramen::v5::TagSource::ResidentPlayer,player.health>0,ramen::usesAnimeFigure(index)); return; }
+ struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
+ static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
+ auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep);
+ if(!entry.valid||entry.key!=key) {entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,0,true);entry.key=key;entry.valid=true;++entry.revision;}
+ const unsigned slot=ramen::actorCacheIndex(unsigned(index));
+ if(vkRenderer->residentModel(slot,entry.revision,entry.model,ramen::v5::TagSource::ResidentPlayer,player.health>0,ramen::usesAnimeFigure(index))) vkRenderer->drawResident(slot);
+ else vkRenderer->model(entry.model,ramen::v5::TagSource::ResidentPlayer,player.health>0,ramen::usesAnimeFigure(index));
+}
+bool vkDrawResidentChicken(const ramen::GoldenChicken& boss,int targetHealth,int ticks,float hitFlash,int maxHealth,int renderPhase,bool wingsRaised,float yOffset) {
+ if(graphicsMode<2 || !ramen::bossResidentEligible(boss,renderPhase)) return false;
+ struct Entry { int status{}; ramen::Model model; unsigned long long revision{}; };
+ static std::array<Entry,ramen::kBossResidentKeys> entries;
+ static unsigned long long revisions=0;
+ const auto key=ramen::bossResidentKey(boss,renderPhase,wingsRaised);
+ auto& entry=entries.at(static_cast<std::size_t>(key.index()));
+ const auto pose=ramen::bossResidentPose(boss,ticks,hitFlash,yOffset,renderPhase);
+ if(entry.status==0) {
+  const auto canonical=ramen::bossCanonicalModel(boss,targetHealth,maxHealth,renderPhase,wingsRaised);
+  bool ok=canonical.parts.size()==ramen::bossResidentPartCount(renderPhase,boss.enraged);
+  if(ok) { entry.model=ramen::bossTaggedModel(canonical,renderPhase); ok=ramen::bossResidentMatches(ramen::buildTransitionChickenModel(boss,targetHealth,ticks,hitFlash,maxHealth,renderPhase,wingsRaised,yOffset),entry.model,pose); }
+  entry.status=ok?1:-1; entry.revision=++revisions;
+  if(!ok) entry.model={};
+ }
+ if(entry.status<0) return false;
+ const unsigned slot=4096u+static_cast<unsigned>(key.index());
+ if(!vkRenderer->residentModel(slot,entry.revision,entry.model,ramen::v5::TagSource::ResidentBoss,true,false,renderPhase)) return false;
+ vkRenderer->setBossPose(pose);
+ vkRenderer->drawResident(slot);
+ return true;
+}
+float vkBossHitFlash(const ramen::Arena& arena,bool cutsceneActive) {
+ static int prevDrawnHealth=-1; static decltype(arena.ticks) prevDrawnTick=0, hitTick=0; static bool haveHit=false;
+ const auto nowTick=arena.ticks;
+ if(prevDrawnHealth<0 || nowTick<prevDrawnTick || nowTick-prevDrawnTick>120 || arena.targetHealth>prevDrawnHealth) { prevDrawnHealth=arena.targetHealth; haveHit=false; hitTick=nowTick; }
+ else if(arena.targetHealth<prevDrawnHealth) { hitTick=nowTick; haveHit=true; prevDrawnHealth=arena.targetHealth; }
+ prevDrawnTick=nowTick;
+ float hitFlash=0.f;
+ if(haveHit && nowTick>=hitTick && nowTick-hitTick<10) hitFlash=1.f-static_cast<float>(nowTick-hitTick)/10.f;
+ if(cutsceneActive) hitFlash=0.f;
+ return hitFlash;
+}
+// Batch B Vulkan fight scene, completed in Batch C: R1 Market hall,
+// egg piles, lock/aim + charge-stack box cues, thrown eggs, pads,
+// contact shadows, resident players, resident boss. Egg scatter and
+// arena props stay Batch D; the GLES scene chain below is untouched.
+void vkDrawFightScene() {
+ const ramen::ShadowFit fit=ramen::shadowFit(currentCameraFrame,aspect,viewHalfHeight(),ramen::kShadowMapSize);
+ vkRenderer->setShadow(fit.matrix,fit.valid && graphicsMode>0);
+ drawMarketHall(); // R1 residency under Vulkan (Batch C)
+ drawEggPiles(1,ramen::Arena::kSupplyCount);
+ constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
+ for(int i=0;i<12;++i) {
+  const auto& p=arena.players[i]; const auto& c=colors[i];
+  vkRenderer->box({ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f});
+  if(!p.present) continue;
+  vkRenderer->contactShadow(p.x,p.z,.48f,.32f);
+  vkDrawPlayer(i,p,arena.ticks,true,arena.boss.state==ramen::BossState::Defeated);
+ }
+ drawLockAndAim(arena,arena.boss.x,arena.boss.z); // box cues; box() branches to Vulkan
+ drawChargeStacks(arena);
+ drawThrownEggs(arena);
+ const auto& boss=arena.boss;
+ const bool cutsceneActive=session.transitionCutscene.active();
+ const float cutsceneYOffset=cutsceneActive?session.transitionCutscene.renderYOffset():0.f;
+ const float renderHeight=std::max(0.f,boss.height+cutsceneYOffset);
+ if(arena.targetHealth>0 || cutsceneActive) {
+  vkRenderer->contactShadow(boss.x,boss.z,1.1f,.7f,.28f/(1.f+renderHeight));
+  const float hitFlash=vkBossHitFlash(arena,cutsceneActive);
+  const int renderPhase=session.transitionCutscene.renderPhase(boss.phase);
+  const bool wingsRaised=session.transitionCutscene.wingsRaised();
+  if(!vkDrawResidentChicken(boss,arena.targetHealth,arena.ticks,hitFlash,arena.phaseMaxHealth,renderPhase,wingsRaised,cutsceneYOffset)) {
+   vkRenderer->setActorPose(0.f,0.f,0.f,0.f,0.f,0.f);
+   vkRenderer->model(ramen::buildTransitionChickenModel(boss,arena.targetHealth,arena.ticks,hitFlash,arena.phaseMaxHealth,renderPhase,wingsRaised,cutsceneYOffset),ramen::v5::TagSource::StaticWorld);
+  }
+ } else if(boss.ordinary) {
+  const auto farewell=ramen::chickenFarewell(arena.ticks>=arena.defeatTick?arena.ticks-arena.defeatTick:0);
+  if(!farewell.gone) {
+   vkRenderer->setActorPose(0.f,0.f,0.f,0.f,0.f,0.f);
+   vkRenderer->model(ramen::buildFarewellChickenModel(boss,farewell.white,farewell.rise,farewell.offset,static_cast<int>(arena.ticks)),ramen::v5::TagSource::StaticWorld);
+  }
+ } else vkRenderer->box({boss.x,.3f,boss.z,.8f,.3f,.65f,.85f,.56f,.12f});
+}
+#endif
 // DualSense build 1: each locked player's ring under the boss (concentric,
 // in the player's identity colour) and each aiming player's dotted line
 // along their aim to aimLineEnd. Flat boxes only; drawn in every boss fight.
@@ -523,7 +693,16 @@ void composeCurrentModel(DistrictEntry& entry,const std::vector<bool>& stubbed) 
 }
 // Draw the current area from its district slot. Returns true when
 // the resident path handled the scene and its vista.
+#if defined(RAMEN_BUILD_VULKAN_V5)
+bool vkDrawCurrentDistrict(ramen::AreaId area,float wet,unsigned presence);
+void vkDrawNeighborDistrict(ramen::AreaId area,float ox,float oz,float wet);
+void vkDrawCachedCounter(const ramen::Restaurant& r,unsigned presence);
+void vkDrawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet);
+#endif
 bool drawCurrentDistrict(ramen::AreaId area,float wet,unsigned presence) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) return vkDrawCurrentDistrict(area,wet,presence);
+#endif
  auto& entry=districtEntry(area);
  ensureDistrictSplit(entry,area,wet);
  // Interiors keep their look (areaUsesCutaway): no presence, so nothing ever stubs there.
@@ -540,6 +719,9 @@ bool drawCurrentDistrict(ramen::AreaId area,float wet,unsigned presence) {
  return true;
 }
 void drawNeighborDistrict(ramen::AreaId area,float ox,float oz,float wet) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) { vkDrawNeighborDistrict(area,ox,oz,wet); return; }
+#endif
  auto& entry=districtEntry(area);
  ensureNeighborModel(entry,area,wet);
  const unsigned slot=ramen::districtCacheIndex(static_cast<unsigned>(area));
@@ -589,6 +771,9 @@ void drawAreaSceneAt(ramen::AreaId area,float ox,float oz,float wet) {
  drawModel(ramen::transformModel(buildAreaSceneModel(area,wet,false),ox,0.f,oz,0.f));
 }
 void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) { vkDrawCachedCounter(r,presence); return; }
+#endif
  static std::array<int,1+12*(1+ramen::kFoodCount)> old{};
  static ramen::Model model;static bool valid=false;static unsigned long long revision=0;
  std::array<int,1+12*(1+ramen::kFoodCount)> key{};key[0]=int(presence);size_t at=1;
@@ -622,6 +807,9 @@ std::pair<const ramen::Model*,unsigned long long> weatherHallModelFor(float wet,
  return {&model,revision};
 }
 void drawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) { vkDrawCachedMarketHall(wet,tileWet); return; }
+#endif
  const auto weatherHall=weatherHallModelFor(wet,tileWet);
  flushBoxes();gpu.cached(*weatherHall.first,1,weatherHall.second);gpu.hall(marketHallLayerA());legacyState();
 }
@@ -640,6 +828,9 @@ void drawMarketHall() {
 // neighbor roles. Runs before any district draw queues against the
 // slots it touches, so a completed chunk swaps in the same frame.
 void driveTransitionPrefetch(unsigned presence) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) return; // Batch C uploads on draw; chunked prefetch is a Batch D refinement
+#endif
  if(graphicsMode<2) return;
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
  const auto target=ramen::transitionPrefetchTarget(session.world,presence,session.bossProgress);
@@ -1209,6 +1400,85 @@ void drawRain() {
  glDepthMask(GL_FALSE);submitLegacy(batch.vertices.data(),batch.count,.42f,.62f,.82f,true);glDepthMask(GL_TRUE);
  glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);
 }
+
+#if defined(RAMEN_BUILD_VULKAN_V5)
+// Vulkan wiring Batch C: world scene parity. District residency, the
+// Market counter slot, and the R1 hall layers mirror their GLES
+// counterparts with the same CPU derivations (shared DistrictEntry
+// models, weatherHallModelFor revisions, marketHallLayerA) and
+// separate Vulkan GPU-role state, so a mid-session Vulkan->GLES
+// fallback never sees stale GLES slot roles. Resident uploads happen
+// on draw (no chunked prefetch yet); every resident draw falls back
+// to the per-frame model() path when the arena cannot take it.
+bool vkDrawCurrentDistrict(ramen::AreaId area,float wet,unsigned presence) {
+ auto& entry=districtEntry(area);
+ ensureDistrictSplit(entry,area,wet);
+ const auto players=cutawayPlayers(ramen::areaUsesCutaway(area)?presence:0u);
+ const bool changed=entry.cutState.step(entry.split.groups,players.x.data(),players.z.data(),players.present.data(),12);
+ if(!entry.currentValid || changed || ramen::stubMask(entry.cutState.stubbed)!=entry.currentStubMask) composeCurrentModel(entry,entry.cutState.stubbed);
+ if(!entry.currentTagSafe) {
+  drawModel(ramen::composeCutaway(entry.split,entry.cutState.stubbed));
+  if(!entry.vista.parts.empty()) drawModel(entry.vista);
+  return true;
+ }
+ const unsigned slot=ramen::districtCacheIndex(static_cast<unsigned>(area));
+ if(vkRenderer->residentModel(slot,entry.currentRevision,entry.currentModel)) {
+  vkRenderer->setActorPose(0.f,0.f,0.f,0.f,0.f,0.f);
+  vkRenderer->drawResident(slot);
+ } else drawModel(entry.currentModel);
+ return true;
+}
+void vkDrawNeighborDistrict(ramen::AreaId area,float ox,float oz,float wet) {
+ auto& entry=districtEntry(area);
+ ensureNeighborModel(entry,area,wet);
+ const unsigned slot=ramen::districtCacheIndex(static_cast<unsigned>(area));
+ if(!entry.neighborTagSafe) {
+  drawModel(ramen::transformModel(buildAreaSceneModel(area,wet,false),ox,0.f,oz,0.f));
+  if(!entry.vista.parts.empty()) drawModel(ramen::transformModel(entry.vista,ox,0.f,oz,0.f));
+  return;
+ }
+ // Interim after a crossing: the slot still holds the current-role
+ // model; draw it resident at the neighbor offset (same rule as GLES).
+ if(entry.currentValid && vkRenderer->residentCurrent(slot,entry.currentRevision)) {
+  vkRenderer->setActorPose(ox,oz,0.f,0.f,0.f,0.f);
+  vkRenderer->drawResident(slot);
+  return;
+ }
+ if(vkRenderer->residentModel(slot,entry.neighborRevision,entry.neighborModel)) {
+  vkRenderer->setActorPose(ox,oz,0.f,0.f,0.f,0.f);
+  vkRenderer->drawResident(slot);
+ } else drawModel(ramen::transformModel(entry.neighborModel,ox,0.f,oz,0.f));
+}
+void vkDrawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
+ static std::array<int,1+12*(1+ramen::kFoodCount)> old{};
+ static ramen::Model model;static bool valid=false;static unsigned long long revision=0;
+ std::array<int,1+12*(1+ramen::kFoodCount)> key{};key[0]=int(presence);size_t at=1;
+ for(const auto& diner:r.diners) {key[at++]=diner.fullness;for(int item:diner.tray) key[at++]=item;}
+ if(!valid||key!=old) {model=ramen::mergeModels(ramen::mergeModels(ramen::buildCounterModel(r,presence),ramen::buildMarketCounterPropsModel()),ramen::buildMarketInteriorModel());old=key;valid=true;++revision;}
+ if(vkRenderer->residentModel(0,revision,model)) {
+  vkRenderer->setActorPose(0.f,0.f,0.f,0.f,0.f,0.f);
+  vkRenderer->drawResident(0);
+ } else drawModel(model);
+}
+// R1 residency under Vulkan: Layer B (weather surfaces, slot 1) draws
+// before Layer A (hall shell/dressing incl. the 81 marketDress parts,
+// dedicated slot), matching the GLES queue order. Layer A uploads
+// once per VkRenderer lifetime (constant revision; an arena reset
+// re-uploads on the next draw); Layer B re-uploads only when the
+// quantized weather revision changes. Both draw the same Model
+// objects as GLES, so part presence matches by construction.
+void vkDrawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallTiles.size()>& tileWet) {
+ const auto weatherHall=weatherHallModelFor(wet,tileWet);
+ if(vkRenderer->residentModel(1,weatherHall.second,*weatherHall.first)) {
+  vkRenderer->setActorPose(0.f,0.f,0.f,0.f,0.f,0.f);
+  vkRenderer->drawResident(1);
+ } else drawModel(*weatherHall.first);
+ if(vkRenderer->residentModel(ramen::v5::kVkHallLayerASlot,1,marketHallLayerA())) {
+  vkRenderer->setActorPose(0.f,0.f,0.f,0.f,0.f,0.f);
+  vkRenderer->drawResident(ramen::v5::kVkHallLayerASlot);
+ } else drawModel(marketHallLayerA());
+}
+#endif
 }extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_MainActivity_initialize(JNIEnv*,jobject) {
  ramen::glState.reset(graphicsMode>=2);
  ramen::glState.frameCache=ramen::glState.enabled && ramen::rendererSwitch("framecache",true); // R1; 0 = previous call sequence
@@ -1998,8 +2268,33 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   applyCameraPunch(currentCameraFrame);
 #if defined(RAMEN_BUILD_VULKAN_V5)
   try {
+   marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active; // same derivation as the GLES branch (district NPC culling reads it)
+   ramen::npcMeshCacheBeginFrame(); // CPU cache frame tick, same as the GLES branch
    vkRenderer->begin(windowW,windowH);
    vkRenderer->camera(currentCameraFrame,aspect,viewHalfHeight(),!session.outdoors());
+   { // Batch C: shadow fit + wide floor/backdrop, mirroring the GLES frame prologue
+    const ramen::ShadowFit fit=ramen::shadowFit(currentCameraFrame,aspect,viewHalfHeight(),ramen::kShadowMapSize);
+    vkRenderer->setShadow(fit.matrix,fit.valid && graphicsMode>0);
+    const float halfW=ramen::visibleHalfWidth(aspect,currentCameraFrame.zoom);
+    const float cx=currentCameraFrame.panX;
+    box(cx,-.25f,0,halfW+1.f,.05f,10.f,.10f,.11f,.14f);
+    box(cx,4.f,-8.f,halfW+1.f,6.f,.1f,.14f,.18f,.26f);
+   }
+   // Batch C: scene dispatch mirrors the GLES order below. The scene
+   // functions compose the branched draw helpers, so derivations are
+   // identical; rain and egg scatter stay Batch D (no Vulkan pipeline).
+   if(graphicsProbeScene==2) drawMarketHall();
+   else if(graphicsProbeScene==4) {drawMarketHall();for(int i=0;i<4;i++) {const auto& p=arena.players[i];contactShadow(p.x,p.z,.48f,.32f);drawPlayer(i,p,arena.ticks,false);}}
+   else if(graphicsProbeScene==10) drawMarketHall(); // egg scatter is Batch D
+   else if(session.domainShowScene.active) drawDomainShow();
+   else if(session.regionalActive()) drawRegionalFight();
+   else if(session.map.open) drawMap();
+   else if(session.fortuneBlocking()) drawFortune();
+   else if(session.world.exploring) drawDistrict(static_cast<unsigned>(presence)&ramen::kPresenceMask);
+   else if(session.tutorial.active) drawTutorial();
+   else if(!opening.fightReady()) drawOpening(opening,static_cast<unsigned>(presence)&ramen::kPresenceMask);
+   else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask);
+   else vkDrawFightScene();
    vkRenderer->end();
   } catch(const std::exception& error) {
    __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","Vulkan frame failure, falling back to GLES: %s",error.what());
@@ -2462,6 +2757,9 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  std::vector<unsigned char> bytes(static_cast<std::size_t>(len));
  env->GetByteArrayRegion(rgba,0,len,reinterpret_cast<jbyte*>(bytes.data()));
  if(env->ExceptionCheck()) return false;
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) return vkRenderer->uploadLogo(bytes.data(),w,h);
+#endif
  return gpu.uploadLogo(bytes.data(),w,h);
 }
 // Reduced-motion setting for the cinematic camera (M5): when set, the
