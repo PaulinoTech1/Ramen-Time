@@ -1107,7 +1107,10 @@ void VkRendererV5::begin(int width, int height) {
     acq = vkAcquireNextImageKHR(p->device, p->swapchain, UINT64_MAX, p->imageAvail,
                                 VK_NULL_HANDLE, &p->acquiredIndex);
   }
-  if (acq == VK_SUBOPTIMAL_KHR) p->swapchainDirty = true;
+  // SUBOPTIMAL is expected permanently when preTransform (IDENTITY) differs
+  // from the surface currentTransform; the image is still usable and the
+  // compositor performs the rotation, so it must not force recreation.
+  // Only OUT_OF_DATE (handled above) recreates.
   if (acq != VK_SUCCESS && acq != VK_SUBOPTIMAL_KHR) {
     if (acq == VK_ERROR_DEVICE_LOST) { p->deviceLost = true; p->st.deviceLost = true; }
     vkCheck(acq, "acquireNextImage");
@@ -1498,7 +1501,9 @@ void VkRendererV5::end() {
   pi.swapchainCount = 1; pi.pSwapchains = &p->swapchain; pi.pImageIndices = &p->acquiredIndex;
   const VkResult presR = vkQueuePresentKHR(p->queue, &pi);
   if (presR == VK_ERROR_DEVICE_LOST) { p->deviceLost = true; p->st.deviceLost = true; }
-  else if (presR == VK_ERROR_OUT_OF_DATE_KHR || presR == VK_SUBOPTIMAL_KHR) p->swapchainDirty = true;
+  else if (presR == VK_ERROR_OUT_OF_DATE_KHR) p->swapchainDirty = true;
+  // SUBOPTIMAL present: same permanent IDENTITY-vs-ROTATE case as acquire;
+  // usable image, no recreation.
 
   p->dirtyRing.commitImagePainted(p->acquiredIndex);
   p->st.residentUploads = p->residentUploads;
