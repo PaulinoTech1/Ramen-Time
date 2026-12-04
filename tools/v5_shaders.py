@@ -21,6 +21,8 @@ SHADERS = [
     ("v5_box_3face.vert", "v5_box_3face_vert"),
     ("v5_box_3face.frag", "v5_box_3face_frag"),
     ("v5_meshlet_cull.comp", "v5_meshlet_cull_comp"),
+    ("v5_contact.vert", "v5_contact_vert"),
+    ("v5_contact.frag", "v5_contact_frag"),
 ]
 
 

@@ -755,4 +755,56 @@ inline Model buildContactShadowModel(float x, float z, float rx, float rz, float
   return out;
 }
 
+
+// ============================================================================
+// 11. Batch E host helpers: mip chains, VRS texel resampling, contact discs,
+// meshlet frustum test (CPU mirrors of the GPU paths, unit-tested host-side)
+// ============================================================================
+inline uint32_t mipLevelsFor(int w, int h) {
+  int m = std::max(w, h);
+  uint32_t levels = 1;
+  while (m > 1) { m >>= 1; ++levels; }
+  return levels;
+}
+
+// Rate byte for a screen pixel, from the CPU-stamped tile map. The map is
+// stamped on a 32px grid over the surface; attachment texels resample it.
+inline uint8_t vrsRateAtPixel(const VrsTileMap& map, int px, int py, int tilePx = 32) {
+  const int tx = std::clamp(px / tilePx, 0, VrsTileMap::kTilesX - 1);
+  const int ty = std::clamp(py / tilePx, 0, VrsTileMap::kTilesY - 1);
+  return map.rates[ty * VrsTileMap::kTilesX + tx];
+}
+
+struct ContactDiscVert {
+  float x{0.0f}, y{0.0f}, z{0.0f}, alpha{0.0f};
+};
+
+// Triangle-fan disc for the blend pipeline: center alpha = opacity, rim 0,
+// matching the GLES radial fade the two-ring model approximated.
+inline std::vector<ContactDiscVert> buildContactDiscVerts(float x, float z, float rx, float rz,
+                                                          float opacity) {
+  std::vector<ContactDiscVert> out;
+  if (!(rx > 0.0f) || !(rz > 0.0f)) return out;
+  const float op = std::clamp(opacity, 0.0f, 1.0f);
+  constexpr int kSegments = 20;
+  constexpr float kY = 0.035f;
+  auto rim = [&](int i) {
+    const float a = static_cast<float>(i) * 6.2831853f / static_cast<float>(kSegments);
+    return ContactDiscVert{x + std::cos(a) * rx, kY, z + std::sin(a) * rz, 0.0f};
+  };
+  for (int i = 0; i < kSegments; ++i) {
+    out.push_back(ContactDiscVert{x, kY, z, op});
+    out.push_back(rim(i));
+    out.push_back(rim(i + 1));
+  }
+  return out;
+}
+
+// CPU mirror of the meshlet shader frustum test (XZ ortho bounds).
+inline bool meshletFrustumVisible(float cx, float cz, float radius,
+                                  float minX, float maxX, float minZ, float maxZ) {
+  return (cx + radius >= minX) && (cx - radius <= maxX) &&
+         (cz + radius >= minZ) && (cz - radius <= maxZ);
+}
+
 } // namespace ramen::v5

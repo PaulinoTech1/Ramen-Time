@@ -269,6 +269,7 @@ void drawLockAndAim(const ramen::Arena& a,float bossX,float bossZ);
 void drawChargeStacks(const ramen::Arena& a);
 void drawThrownEggs(const ramen::Arena& a);
 void drawMarketHall();
+template<class Ring> void drawArenaProps(const ramen::Arena& a,Ring&& ring);
 #endif
 void flushBoxes() {
 #if defined(RAMEN_BUILD_VULKAN_V5)
@@ -285,7 +286,10 @@ void box(float x,float y,float z,float sx,float sy,float sz,float r,float g,floa
 // One flat trajectory guide; extra co-op lanes do not add dozens of boxes.
 void guide(float x,float z,float tx,float tz,float r,float g,float b) {
 #if defined(RAMEN_BUILD_VULKAN_V5)
- if(vulkanBackendActive()) return; // Batch D: legacy guide quads have no Vulkan pipeline yet
+ if(vulkanBackendActive()) { // Batch D: guide strip as one yaw-rotated flat box (shader R maps local +x to (cos,-sin))
+  const float dx=tx-x,dz=tz-z,length=std::hypot(dx,dz); if(length<.001f) return;
+  vkRenderer->box({(x+tx)*.5f,.1f,(z+tz)*.5f,length,.02f,.12f,r,g,b},std::atan2(-dz,dx)); return;
+ }
 #endif
  const float dx=tx-x,dz=tz-z,length=std::hypot(dx,dz); if(length<.001f) return;
  const float sx=-dz/length*.06f,sz=dx/length*.06f;
@@ -361,7 +365,10 @@ void contactShadow(float x,float z,float rx,float rz,float opacity=.22f) {
 }
 void drawEggScatter(float progress) {
 #if defined(RAMEN_BUILD_VULKAN_V5)
- if(vulkanBackendActive()) return; // Batch D: egg scatter pipeline not wired yet
+ if(vulkanBackendActive()) { // Batch D: 240 decorative eggs as box instances at the shared scatterEgg positions
+  for(int i=0;i<ramen::kDecorativeEggs;i++) { const auto e=ramen::scatterEgg(i,progress); vkBox(e.x,e.y,e.z,.1f,.14f,.1f,ramen::kEggPickup.r,ramen::kEggPickup.g,ramen::kEggPickup.b); }
+  return;
+ }
 #endif
  flushBoxes(); gpu.scatter(progress); legacyState();
 }
@@ -415,6 +422,136 @@ bool drawResidentChicken(const ramen::GoldenChicken& boss,int targetHealth,int t
  return drawn;
 }
 
+// Living Arena drawing (gameplay/arena_props.h, arena_props_model.h). Presentation
+// only: reads the authoritative Arena, never writes it. Prop models build on the
+// JobPool (one slot per prop), then draw here in prop order.
+struct PropEffect { float x{},z{}; int kind{}; int age{}; bool active{}; }; // kind 0..4: a prop's impact; 5: the Chicken's thrown prop landing
+std::array<PropEffect,12> propEffects{};
+float cameraPunch=0.f; // decays every frame; set by prop impacts
+void spawnPropEffect(float x,float z,int kind) {
+ auto* slot=&propEffects[0];
+ for(auto& e:propEffects) { if(!e.active) { slot=&e; break; } if(e.age>slot->age) slot=&e; }
+ *slot={x,z,kind,0,true};
+ cameraPunch=std::max(cameraPunch,kind==5?.75f:1.f);
+}
+void applyCameraPunch(ramen::CameraFrame& frame) {
+ static unsigned long long punchFrame=0; ++punchFrame;
+ if(cameraPunch<.01f) { cameraPunch=0.f; return; }
+ frame.offsetY+=cameraPunch*.16f*std::sin(static_cast<float>(punchFrame)*1.9f);
+ frame.panX+=cameraPunch*.08f*std::sin(static_cast<float>(punchFrame)*2.7f);
+ frame.zoom*=1.f+cameraPunch*.04f;
+ cameraPunch*=.8f;
+}
+template<class Ring> void drawArenaProps(const ramen::Arena& a,Ring&& ring) {
+ constexpr int K=ramen::kArenaPropMax;
+ static std::array<ramen::PropPose,K> poses; static std::array<ramen::Model,K> models; static std::array<ramen::PropCue,K> cues;
+ static std::array<ramen::PropState,K> lastState{}; static std::array<float,K*2> lastXZ{}; static std::array<int,K> lastKind{};
+ static bool tracking=false; static decltype(a.ticks) lastTick=0;
+ // The wake-up wave: a new fight, a restore, or a phase that reshapes the Market.
+ static int lastLayout=-1; static decltype(a.ticks) wakeStart=0;
+ if(a.ticks<lastTick || a.ticks-lastTick>120) tracking=false;
+ if(!tracking || a.props.layoutPhase!=lastLayout) { wakeStart=a.ticks; lastLayout=a.props.layoutPhase; }
+ const auto wakeSpan=static_cast<decltype(a.ticks)>(K*ramen::kPropWakeStagger+ramen::kPropWakeTicks);
+ const int wakeAge=a.ticks-wakeStart<wakeSpan?static_cast<int>(a.ticks-wakeStart):-1;
+ const double buildStart=ramen::gfxNow();
+ jobPool().parallelFor(K,[&](int k) { const auto s=static_cast<std::size_t>(k); ramen::buildPropSlot(a,k,poses[s],models[s],wakeAge,&cues[s]); });
+ ramen::glStats.buildMs+=ramen::gfxNow()-buildStart;
+ // Impacts: a prop that just broke out of a move or a flight, or the Chicken's throw landing.
+ // The tracker resyncs on a tick rewind or jump (a new fight, a restore) without effects.
+ lastTick=a.ticks;
+ for(int k=0;k<K;++k) {
+  const auto& prop=a.props.props[static_cast<std::size_t>(k)];
+  const auto was=lastState[static_cast<std::size_t>(k)];
+  if(tracking && prop.state!=was) {
+   const bool spent=prop.state==ramen::PropState::Broken && (was==ramen::PropState::InMove || was==ramen::PropState::Rolling || was==ramen::PropState::Flying);
+   if(spent) spawnPropEffect(lastXZ[static_cast<std::size_t>(k*2)],lastXZ[static_cast<std::size_t>(k*2+1)],lastKind[static_cast<std::size_t>(k)]);
+   if(was==ramen::PropState::BossFlight) spawnPropEffect(prop.x,prop.z,5);
+  }
+  lastState[static_cast<std::size_t>(k)]=prop.state; lastKind[static_cast<std::size_t>(k)]=static_cast<int>(prop.kind);
+  const auto& pose=poses[static_cast<std::size_t>(k)];
+  lastXZ[static_cast<std::size_t>(k*2)]=pose.visible?pose.x:prop.x; lastXZ[static_cast<std::size_t>(k*2+1)]=pose.visible?pose.z:prop.z;
+ }
+ tracking=true;
+ for(int k=0;k<K;++k) {
+  const auto& pose=poses[static_cast<std::size_t>(k)];
+  if(!pose.visible) continue;
+  contactShadow(pose.x,pose.z,.55f,.4f,.2f/(1.f+pose.y));
+  drawModel(models[static_cast<std::size_t>(k)]);
+ }
+ const float pulse=.5f+.5f*std::sin(static_cast<float>(a.ticks)*.18f);
+ // "This is usable" cues: the wave's gold ring and rising sparks, the gleam's
+ // star glint, and the invitation ring that grows as a player comes into reach.
+ for(int k=0;k<K;++k) {
+  const auto& cue=cues[static_cast<std::size_t>(k)]; const auto& pose=poses[static_cast<std::size_t>(k)];
+  if(!pose.visible) continue;
+  const auto& prop=a.props.props[static_cast<std::size_t>(k)];
+  const float top=ramen::propTopHeight(prop.kind)+pose.y;
+  if(cue.wake>=0.f) {
+   const float w=cue.wake;
+   ring(prop.x,prop.z,.35f+.9f*w,1.f,.82f*(1.f-.4f*w),.22f*(1.f-w));
+   for(int j=0;j<4;++j) {
+    const float ang=static_cast<float>(j)*1.5708f+static_cast<float>(k);
+    const float s=.07f*(1.f-w);
+    box(pose.x+std::cos(ang)*.35f,top*.4f+w*1.6f,pose.z+std::sin(ang)*.35f,s,s,s,1.f,.88f,.35f);
+   }
+  }
+  if(cue.gleam>0.f) { // a four-point star catching the light at the prop's top
+   const float g=cue.gleam, y=top+.12f;
+   box(pose.x,y,pose.z,.16f*g,.02f,.02f,1.f,.95f,.65f); box(pose.x,y,pose.z,.02f,.16f*g,.02f,1.f,.95f,.65f);
+  }
+  if(cue.invite>0.f && cue.invite<1.f) {
+   const float v=cue.invite;
+   ring(prop.x,prop.z,.3f+.45f*v,.25f+.75f*v,.2f+.62f*v,.05f+.15f*v);
+  }
+ }
+ // The prompt: the prop a player can use right now lights up gold, with a marker over it.
+ for(int i=0;i<12;++i) {
+  const auto& p=a.players[static_cast<std::size_t>(i)];
+  if(!p.present || !p.connected || p.health<=0 || a.props.moveProp[static_cast<std::size_t>(i)]>=0) continue;
+  int best=-1; float bestD=0;
+  for(int k=0;k<K;++k) {
+   const auto& prop=a.props.props[static_cast<std::size_t>(k)];
+   if(prop.state!=ramen::PropState::Idle && prop.state!=ramen::PropState::BossReach) continue;
+   const float reach=ramen::kPropMoves[static_cast<std::size_t>(prop.kind)].reach;
+   const float d=ramen::propDistance2(p.x,p.z,prop.x,prop.z);
+   if(d<=reach*reach && (best<0 || d<bestD)) { best=k; bestD=d; }
+  }
+  if(best<0) continue;
+  const auto& prop=a.props.props[static_cast<std::size_t>(best)];
+  ring(prop.x,prop.z,.75f+.12f*pulse,1.f,.82f,.2f);
+  ring(prop.x,prop.z,.55f,1.f,.95f,.6f);
+  const float bob=2.25f+.12f*std::sin(static_cast<float>(a.ticks)*.15f);
+  box(prop.x,bob,prop.z,.13f,.13f,.13f,1.f,.85f,.25f); box(prop.x,bob-.22f,prop.z,.05f,.08f,.05f,1.f,.85f,.25f);
+ }
+ // The Chicken's throw: the marked landing zone from the first tick of the reach; the inner ring closes as it comes.
+ for(int k=0;k<K;++k) {
+  const auto& prop=a.props.props[static_cast<std::size_t>(k)];
+  if(prop.state!=ramen::PropState::BossReach && prop.state!=ramen::PropState::BossFlight) continue;
+  const float total=static_cast<float>(ramen::kBossReachTicks+ramen::kBossFlightTicks);
+  const float done=(prop.state==ramen::PropState::BossReach?static_cast<float>(prop.timer):static_cast<float>(ramen::kBossReachTicks+prop.timer))/total;
+  ring(prop.tx,prop.tz,ramen::kBossLandingRadius,1.f,.18f,.12f);
+  ring(prop.tx,prop.tz,std::max(.12f,ramen::kBossLandingRadius*(1.f-done)),1.f,.55f,.2f);
+  box(prop.tx,.08f,prop.tz,.9f,.03f,.06f,1.f,.25f,.15f); box(prop.tx,.08f,prop.tz,.06f,.03f,.9f,1.f,.25f,.15f);
+  if(prop.state==ramen::PropState::BossReach) ring(prop.x,prop.z,.85f,1.f,.25f*pulse,.1f); // what it is reaching for: grab it first to deny the throw
+ }
+ // Impact effects: expanding rings and flying chunks, colored per prop.
+ static constexpr float effectColor[6][3]={{.85f,.6f,.22f},{.95f,.92f,.88f},{.4f,.24f,.12f},{1.f,.45f,.1f},{.45f,.4f,.36f},{1.f,.2f,.1f}};
+ for(auto& e:propEffects) {
+  if(!e.active) continue;
+  const auto& c=effectColor[std::clamp(e.kind,0,5)];
+  const float age=static_cast<float>(e.age);
+  ring(e.x,e.z,.4f+age*.2f,c[0],c[1],c[2]);
+  if(e.age<10) ring(e.x,e.z,.25f+age*.32f,1.f,1.f,.95f); // the first flash
+  for(int j=0;j<8;++j) {
+   const float ang=static_cast<float>(j)*.785398f+static_cast<float>(e.kind);
+   const float dist=age*(.1f+.03f*static_cast<float>(j%3)), y=.3f+age*.16f-.011f*age*age;
+   if(y<0.f) continue;
+   const float s=.09f*(1.f-age/28.f);
+   box(e.x+std::cos(ang)*dist,y,e.z+std::sin(ang)*dist,s,s,s,c[0],c[1],c[2]);
+  }
+  if(++e.age>=28) e.active=false;
+ }
+}
 #if defined(RAMEN_BUILD_VULKAN_V5)
 // Vulkan wiring Batch B: resident actors + boss residency + contact
 // shadows on the Vulkan backend. Mirrors the GLES resident logic above
@@ -514,6 +651,13 @@ void vkDrawFightScene() {
  drawLockAndAim(arena,arena.boss.x,arena.boss.z); // box cues; box() branches to Vulkan
  drawChargeStacks(arena);
  drawThrownEggs(arena);
+ // Batch D: Living Arena props. drawArenaProps draws through the
+ // branched helpers (contactShadow/drawModel/box); the ring cue uses
+ // flat boxes like the Vulkan lock rings above.
+ auto ring=[](float x,float z,float radius,float r,float g,float b) {
+  for(int k=0;k<24;k++) { const float angle=float(k)*6.2831853f/24; vkBox(x+std::cos(angle)*radius,.03f,z+std::sin(angle)*radius,.05f,.01f,.05f,r,g,b); }
+ };
+ if(arena.combat) drawArenaProps(arena,ring);
  const auto& boss=arena.boss;
  const bool cutsceneActive=session.transitionCutscene.active();
  const float cutsceneYOffset=cutsceneActive?session.transitionCutscene.renderYOffset():0.f;
@@ -829,7 +973,36 @@ void drawMarketHall() {
 // slots it touches, so a completed chunk swaps in the same frame.
 void driveTransitionPrefetch(unsigned presence) {
 #if defined(RAMEN_BUILD_VULKAN_V5)
- if(vulkanBackendActive()) return; // Batch C uploads on draw; chunked prefetch is a Batch D refinement
+ if(vulkanBackendActive()) { // Batch D: chunked prefetch parity. Same target order as GLES (destination current, hall, stale neighbors), one resident role uploaded per frame ahead of the draw that needs it.
+  if(graphicsMode<2) return;
+  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
+  const auto target=ramen::transitionPrefetchTarget(session.world,presence,session.bossProgress);
+  if(target.area!=ramen::AreaId::Count && target.area!=ramen::AreaId::Market) {
+   auto& entry=districtEntry(target.area);
+   ensureDistrictSplit(entry,target.area,wet);
+   const auto stubbed=ramen::arrivalStubbed(entry.split,entry.cutState,target.side,ramen::kAreas[static_cast<std::size_t>(target.area)],presence);
+   if(!entry.currentValid || ramen::stubMask(stubbed)!=entry.currentStubMask) composeCurrentModel(entry,stubbed);
+   const unsigned slot=ramen::districtCacheIndex(static_cast<unsigned>(target.area));
+   if(entry.currentTagSafe && !vkRenderer->residentCurrent(slot,entry.currentRevision)) { vkRenderer->residentModel(slot,entry.currentRevision,entry.currentModel); return; }
+  }
+  if(target.area==ramen::AreaId::Market) {
+   if(!vkRenderer->residentCurrent(ramen::v5::kVkHallLayerASlot,1)) { vkRenderer->residentModel(ramen::v5::kVkHallLayerASlot,1,marketHallLayerA()); return; }
+   const auto tileWet=marketTileWet();
+   const auto weatherHall=weatherHallModelFor(wet,tileWet);
+   vkRenderer->residentModel(1,weatherHall.second,*weatherHall.first);
+   return;
+  }
+  const auto& def=ramen::kAreas[static_cast<std::size_t>(session.world.area)];
+  const ramen::AreaId neighbours[4]={def.west,def.east,def.south,def.north};
+  for(const auto neighbour:neighbours) {
+   if(neighbour==ramen::AreaId::Count || neighbour==ramen::AreaId::Market) continue;
+   auto& entry=districtEntry(neighbour);
+   ensureNeighborModel(entry,neighbour,wet);
+   const unsigned slot=ramen::districtCacheIndex(static_cast<unsigned>(neighbour));
+   if(entry.neighborTagSafe && !vkRenderer->residentCurrent(slot,entry.neighborRevision)) { vkRenderer->residentModel(slot,entry.neighborRevision,entry.neighborModel); return; }
+  }
+  return;
+ }
 #endif
  if(graphicsMode<2) return;
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
@@ -1395,6 +1568,12 @@ void drawDistrict(unsigned presence) {
 }
 void drawRain() {
  if(!session.outdoors() || session.weather.particleCount()==0) return;
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) { // Batch D: rain drops as thin boxes at the shared weather positions (GLES draws clip-space lines; box streaks are the Vulkan equivalent)
+  for(int i=0;i<session.weather.particleCount();i++) { const auto d=session.weather.drop(i); vkBox(d.x,std::min(6.f,d.y+.09f),d.z,.02f,.18f,.02f,.42f,.62f,.82f); }
+  return;
+ }
+#endif
  flushBoxes();
  const auto batch=ramen::rainBatch(session.weather,aspect);
  glDepthMask(GL_FALSE);submitLegacy(batch.vertices.data(),batch.count,.42f,.62f,.82f,true);glDepthMask(GL_TRUE);
@@ -2082,136 +2261,6 @@ void renderShadowMap() {
  gpu.shadowReady=true; gpuBoxes.shadowReady=true;
 }
 
-// Living Arena drawing (gameplay/arena_props.h, arena_props_model.h). Presentation
-// only: reads the authoritative Arena, never writes it. Prop models build on the
-// JobPool (one slot per prop), then draw here in prop order.
-struct PropEffect { float x{},z{}; int kind{}; int age{}; bool active{}; }; // kind 0..4: a prop's impact; 5: the Chicken's thrown prop landing
-std::array<PropEffect,12> propEffects{};
-float cameraPunch=0.f; // decays every frame; set by prop impacts
-void spawnPropEffect(float x,float z,int kind) {
- auto* slot=&propEffects[0];
- for(auto& e:propEffects) { if(!e.active) { slot=&e; break; } if(e.age>slot->age) slot=&e; }
- *slot={x,z,kind,0,true};
- cameraPunch=std::max(cameraPunch,kind==5?.75f:1.f);
-}
-void applyCameraPunch(ramen::CameraFrame& frame) {
- static unsigned long long punchFrame=0; ++punchFrame;
- if(cameraPunch<.01f) { cameraPunch=0.f; return; }
- frame.offsetY+=cameraPunch*.16f*std::sin(static_cast<float>(punchFrame)*1.9f);
- frame.panX+=cameraPunch*.08f*std::sin(static_cast<float>(punchFrame)*2.7f);
- frame.zoom*=1.f+cameraPunch*.04f;
- cameraPunch*=.8f;
-}
-template<class Ring> void drawArenaProps(const ramen::Arena& a,Ring&& ring) {
- constexpr int K=ramen::kArenaPropMax;
- static std::array<ramen::PropPose,K> poses; static std::array<ramen::Model,K> models; static std::array<ramen::PropCue,K> cues;
- static std::array<ramen::PropState,K> lastState{}; static std::array<float,K*2> lastXZ{}; static std::array<int,K> lastKind{};
- static bool tracking=false; static decltype(a.ticks) lastTick=0;
- // The wake-up wave: a new fight, a restore, or a phase that reshapes the Market.
- static int lastLayout=-1; static decltype(a.ticks) wakeStart=0;
- if(a.ticks<lastTick || a.ticks-lastTick>120) tracking=false;
- if(!tracking || a.props.layoutPhase!=lastLayout) { wakeStart=a.ticks; lastLayout=a.props.layoutPhase; }
- const auto wakeSpan=static_cast<decltype(a.ticks)>(K*ramen::kPropWakeStagger+ramen::kPropWakeTicks);
- const int wakeAge=a.ticks-wakeStart<wakeSpan?static_cast<int>(a.ticks-wakeStart):-1;
- const double buildStart=ramen::gfxNow();
- jobPool().parallelFor(K,[&](int k) { const auto s=static_cast<std::size_t>(k); ramen::buildPropSlot(a,k,poses[s],models[s],wakeAge,&cues[s]); });
- ramen::glStats.buildMs+=ramen::gfxNow()-buildStart;
- // Impacts: a prop that just broke out of a move or a flight, or the Chicken's throw landing.
- // The tracker resyncs on a tick rewind or jump (a new fight, a restore) without effects.
- lastTick=a.ticks;
- for(int k=0;k<K;++k) {
-  const auto& prop=a.props.props[static_cast<std::size_t>(k)];
-  const auto was=lastState[static_cast<std::size_t>(k)];
-  if(tracking && prop.state!=was) {
-   const bool spent=prop.state==ramen::PropState::Broken && (was==ramen::PropState::InMove || was==ramen::PropState::Rolling || was==ramen::PropState::Flying);
-   if(spent) spawnPropEffect(lastXZ[static_cast<std::size_t>(k*2)],lastXZ[static_cast<std::size_t>(k*2+1)],lastKind[static_cast<std::size_t>(k)]);
-   if(was==ramen::PropState::BossFlight) spawnPropEffect(prop.x,prop.z,5);
-  }
-  lastState[static_cast<std::size_t>(k)]=prop.state; lastKind[static_cast<std::size_t>(k)]=static_cast<int>(prop.kind);
-  const auto& pose=poses[static_cast<std::size_t>(k)];
-  lastXZ[static_cast<std::size_t>(k*2)]=pose.visible?pose.x:prop.x; lastXZ[static_cast<std::size_t>(k*2+1)]=pose.visible?pose.z:prop.z;
- }
- tracking=true;
- for(int k=0;k<K;++k) {
-  const auto& pose=poses[static_cast<std::size_t>(k)];
-  if(!pose.visible) continue;
-  contactShadow(pose.x,pose.z,.55f,.4f,.2f/(1.f+pose.y));
-  drawModel(models[static_cast<std::size_t>(k)]);
- }
- const float pulse=.5f+.5f*std::sin(static_cast<float>(a.ticks)*.18f);
- // "This is usable" cues: the wave's gold ring and rising sparks, the gleam's
- // star glint, and the invitation ring that grows as a player comes into reach.
- for(int k=0;k<K;++k) {
-  const auto& cue=cues[static_cast<std::size_t>(k)]; const auto& pose=poses[static_cast<std::size_t>(k)];
-  if(!pose.visible) continue;
-  const auto& prop=a.props.props[static_cast<std::size_t>(k)];
-  const float top=ramen::propTopHeight(prop.kind)+pose.y;
-  if(cue.wake>=0.f) {
-   const float w=cue.wake;
-   ring(prop.x,prop.z,.35f+.9f*w,1.f,.82f*(1.f-.4f*w),.22f*(1.f-w));
-   for(int j=0;j<4;++j) {
-    const float ang=static_cast<float>(j)*1.5708f+static_cast<float>(k);
-    const float s=.07f*(1.f-w);
-    box(pose.x+std::cos(ang)*.35f,top*.4f+w*1.6f,pose.z+std::sin(ang)*.35f,s,s,s,1.f,.88f,.35f);
-   }
-  }
-  if(cue.gleam>0.f) { // a four-point star catching the light at the prop's top
-   const float g=cue.gleam, y=top+.12f;
-   box(pose.x,y,pose.z,.16f*g,.02f,.02f,1.f,.95f,.65f); box(pose.x,y,pose.z,.02f,.16f*g,.02f,1.f,.95f,.65f);
-  }
-  if(cue.invite>0.f && cue.invite<1.f) {
-   const float v=cue.invite;
-   ring(prop.x,prop.z,.3f+.45f*v,.25f+.75f*v,.2f+.62f*v,.05f+.15f*v);
-  }
- }
- // The prompt: the prop a player can use right now lights up gold, with a marker over it.
- for(int i=0;i<12;++i) {
-  const auto& p=a.players[static_cast<std::size_t>(i)];
-  if(!p.present || !p.connected || p.health<=0 || a.props.moveProp[static_cast<std::size_t>(i)]>=0) continue;
-  int best=-1; float bestD=0;
-  for(int k=0;k<K;++k) {
-   const auto& prop=a.props.props[static_cast<std::size_t>(k)];
-   if(prop.state!=ramen::PropState::Idle && prop.state!=ramen::PropState::BossReach) continue;
-   const float reach=ramen::kPropMoves[static_cast<std::size_t>(prop.kind)].reach;
-   const float d=ramen::propDistance2(p.x,p.z,prop.x,prop.z);
-   if(d<=reach*reach && (best<0 || d<bestD)) { best=k; bestD=d; }
-  }
-  if(best<0) continue;
-  const auto& prop=a.props.props[static_cast<std::size_t>(best)];
-  ring(prop.x,prop.z,.75f+.12f*pulse,1.f,.82f,.2f);
-  ring(prop.x,prop.z,.55f,1.f,.95f,.6f);
-  const float bob=2.25f+.12f*std::sin(static_cast<float>(a.ticks)*.15f);
-  box(prop.x,bob,prop.z,.13f,.13f,.13f,1.f,.85f,.25f); box(prop.x,bob-.22f,prop.z,.05f,.08f,.05f,1.f,.85f,.25f);
- }
- // The Chicken's throw: the marked landing zone from the first tick of the reach; the inner ring closes as it comes.
- for(int k=0;k<K;++k) {
-  const auto& prop=a.props.props[static_cast<std::size_t>(k)];
-  if(prop.state!=ramen::PropState::BossReach && prop.state!=ramen::PropState::BossFlight) continue;
-  const float total=static_cast<float>(ramen::kBossReachTicks+ramen::kBossFlightTicks);
-  const float done=(prop.state==ramen::PropState::BossReach?static_cast<float>(prop.timer):static_cast<float>(ramen::kBossReachTicks+prop.timer))/total;
-  ring(prop.tx,prop.tz,ramen::kBossLandingRadius,1.f,.18f,.12f);
-  ring(prop.tx,prop.tz,std::max(.12f,ramen::kBossLandingRadius*(1.f-done)),1.f,.55f,.2f);
-  box(prop.tx,.08f,prop.tz,.9f,.03f,.06f,1.f,.25f,.15f); box(prop.tx,.08f,prop.tz,.06f,.03f,.9f,1.f,.25f,.15f);
-  if(prop.state==ramen::PropState::BossReach) ring(prop.x,prop.z,.85f,1.f,.25f*pulse,.1f); // what it is reaching for: grab it first to deny the throw
- }
- // Impact effects: expanding rings and flying chunks, colored per prop.
- static constexpr float effectColor[6][3]={{.85f,.6f,.22f},{.95f,.92f,.88f},{.4f,.24f,.12f},{1.f,.45f,.1f},{.45f,.4f,.36f},{1.f,.2f,.1f}};
- for(auto& e:propEffects) {
-  if(!e.active) continue;
-  const auto& c=effectColor[std::clamp(e.kind,0,5)];
-  const float age=static_cast<float>(e.age);
-  ring(e.x,e.z,.4f+age*.2f,c[0],c[1],c[2]);
-  if(e.age<10) ring(e.x,e.z,.25f+age*.32f,1.f,1.f,.95f); // the first flash
-  for(int j=0;j<8;++j) {
-   const float ang=static_cast<float>(j)*.785398f+static_cast<float>(e.kind);
-   const float dist=age*(.1f+.03f*static_cast<float>(j%3)), y=.3f+age*.16f-.011f*age*age;
-   if(y<0.f) continue;
-   const float s=.09f*(1.f-age/28.f);
-   box(e.x+std::cos(ang)*dist,y,e.z+std::sin(ang)*dist,s,s,s,c[0],c[1],c[2]);
-  }
-  if(++e.age>=28) e.active=false;
- }
-}
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_frame(JNIEnv* env,jobject,jfloatArray controls,jint presence,jint collectMask,jint steps,jfloatArray output) try {
  std::lock_guard<std::mutex> lock(arenaMutex);
  // RAMEN QA LAB render probe (P5): drain stale GL errors at frame
@@ -2740,7 +2789,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 // arenaMutex; the Java side calls them on the GL thread (queueEvent, or
 // directly from onSurfaceCreated) so a mode change never lands mid-frame.
 // Mode values 0/1/2 map to Off/GpuOnly/GpuPlusModel; anything else is ignored.
-extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setUpscaleMode(JNIEnv*,jobject,jint mode) { std::lock_guard<std::mutex> lock(arenaMutex); if(mode==0) upscaler.setMode(ramen::upscale::Mode::Off); else if(mode==1) upscaler.setMode(ramen::upscale::Mode::GpuOnly); else if(mode==2) upscaler.setMode(ramen::upscale::Mode::GpuPlusModel); }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setUpscaleMode(JNIEnv*,jobject,jint mode) { std::lock_guard<std::mutex> lock(arenaMutex); if(mode==0) upscaler.setMode(ramen::upscale::Mode::Off); else if(mode==1) upscaler.setMode(ramen::upscale::Mode::GpuOnly); else if(mode==2) upscaler.setMode(ramen::upscale::Mode::GpuPlusModel);
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vkRenderer) vkRenderer->setUpscaleMode(mode);
+#endif
+}
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_upscaleText(JNIEnv* env,jobject) { std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=upscaler.text(); } return env->NewStringUTF(text.c_str()); }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setThermalState(JNIEnv*,jobject,jint status,jfloat headroom) { std::lock_guard<std::mutex> lock(arenaMutex); upscaler.setThermal(ramen::upscale::ThermalSample{status,headroom}); session.npcTpu.setThermalStatus(static_cast<int>(status)); }
 // Kuru Kuru logo texture upload (additive JNI; the 156/139 frame contract

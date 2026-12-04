@@ -272,6 +272,36 @@ int main() {
             "81-part static model keeps every vertex");
   }
 
+  // Batch E host helpers: mip chains, VRS resampling, contact discs, meshlet frustum.
+  {
+    require(ramen::v5::mipLevelsFor(256, 256) == 9u, "256 atlas has 9 mip levels");
+    require(ramen::v5::mipLevelsFor(1024, 512) == 11u, "1024 logo has 11 mip levels");
+    require(ramen::v5::mipLevelsFor(1, 1) == 1u, "1x1 has one mip level");
+    require(ramen::v5::mipLevelsFor(100, 50) == 7u, "100x50 has 7 mip levels");
+
+    ramen::v5::VrsTileMap map{};
+    map.clear(ramen::v5::kVrs2x2);
+    map.stampFinePixelRect(0, 0, 64, 64);
+    require(ramen::v5::vrsRateAtPixel(map, 16, 16) == ramen::v5::kVrs1x1,
+            "dynamic rect stamps fine rate");
+    require(ramen::v5::vrsRateAtPixel(map, 1200, 540) == ramen::v5::kVrs2x2,
+            "static area keeps coarse rate");
+
+    const auto disc = ramen::v5::buildContactDiscVerts(1.0f, 2.0f, 0.5f, 0.25f, 0.8f);
+    require(disc.size() == 60u, "contact disc is a 20-segment fan");
+    require(disc[0].alpha == 0.8f && disc[1].alpha == 0.0f,
+            "contact disc fades center to rim");
+    require(ramen::v5::buildContactDiscVerts(0.0f, 0.0f, 0.0f, 1.0f, 0.5f).empty(),
+            "degenerate contact disc is empty");
+
+    require(ramen::v5::meshletFrustumVisible(0.0f, 0.0f, 1.0f, -5.0f, 5.0f, -5.0f, 5.0f),
+            "centered meshlet is visible");
+    require(!ramen::v5::meshletFrustumVisible(20.0f, 0.0f, 1.0f, -5.0f, 5.0f, -5.0f, 5.0f),
+            "off-screen meshlet is culled");
+    require(ramen::v5::meshletFrustumVisible(5.5f, 0.0f, 1.0f, -5.0f, 5.0f, -5.0f, 5.0f),
+            "edge-overlapping meshlet stays visible");
+  }
+
   std::cout << "renderer_v5_integration_tests: ALL " << gChecks << " checks passed!\n";
   return 0;
 }

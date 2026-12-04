@@ -35,6 +35,9 @@ struct VkRendererV5Stats {
   uint32_t contactShadows{0};
   bool hasAtlas{false};
   bool hasLogo{false};
+  bool upscaleActive{false};
+  bool deviceLost{false};
+  uint32_t meshletDispatches{0};
   double vrsReductionFrac{0.0};
   double lastGpuMs{-1.0};
 };
@@ -77,6 +80,10 @@ class VkRendererV5 {
   bool uploadAtlas(const uint8_t* rgba, int w, int h);
   bool uploadLogo(const uint8_t* rgba, int w, int h);
   void markDynamicScreenRect(int px0, int py0, int px1, int py1);
+  // Batch E: mirrors the GLES upscale modes (0 Off, 1 GpuOnly, 2 GpuPlusModel).
+  // Vulkan has no model backend, so mode 2 renders native, like GLES
+  // internalSize with backendReady=false.
+  void setUpscaleMode(int mode);
   void end();
 
   std::string deviceName() const;
