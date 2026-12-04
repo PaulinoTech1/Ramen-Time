@@ -20,6 +20,7 @@ struct RendererV5Switches {
   bool cpuVrsMap{true};          // debug.ramen.v5_cpu_vrs (CPU-stamped 1,827B attachment VRS, R5-05)
   bool dirtyAgeRing{true};       // debug.ramen.v5_dirty_age_ring (out-of-order safe dirty ring, R5-08)
   bool specSphGauss{false};      // debug.ramen.v5_spec_sphgauss (OFF by default per R5-06: native pow wins!)
+  bool vulkanBackend{false};     // debug.ramen.vulkan_backend (0 = GLES default, 1 = Vulkan; chosen once at surface creation)
 
   static RendererV5Switches loadFromProps() {
     RendererV5Switches s;
@@ -31,6 +32,7 @@ struct RendererV5Switches {
     s.cpuVrsMap          = ramen::rendererSwitch("v5_cpu_vrs", true);
     s.dirtyAgeRing       = ramen::rendererSwitch("v5_dirty_age_ring", true);
     s.specSphGauss       = ramen::rendererSwitch("v5_spec_sphgauss", false);
+    s.vulkanBackend      = ramen::rendererSwitch("vulkan_backend", false);
     return s;
   }
 };

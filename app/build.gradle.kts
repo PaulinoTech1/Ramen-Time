@@ -16,7 +16,7 @@ android {
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   ndk { abiFilters += "arm64-v8a" }
   if (!directNative) {
-   externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-Wall", "-Wextra", "-Werror", "-fstack-protector-strong") } }
+   externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-Wall", "-Wextra", "-Werror", "-fstack-protector-strong"); arguments += "-DRAMEN_BUILD_VULKAN_V5=ON" } } // Vulkan wiring Batch A: ship both backends; debug.ramen.vulkan_backend selects at surface creation, GLES default
   }
  }
  signingConfigs {

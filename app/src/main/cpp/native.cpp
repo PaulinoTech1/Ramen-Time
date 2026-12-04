@@ -1,6 +1,11 @@
 #include <jni.h>
 #include <GLES3/gl3.h>
 #include <android/log.h>
+#if defined(RAMEN_BUILD_VULKAN_V5)
+#include <memory>
+#include <android/native_window_jni.h>
+#include "app/src/main/cpp/renderer_v5/vk_renderer_v5.h"
+#endif
 #include "gameplay/simulation.h"
 #include "gameplay/jni_contract.h" // frame packet sizes: the Java arrays must match (see docs/phase-d-native-expansion.md)
 #include "gameplay/arena.h"
@@ -95,6 +100,24 @@ ramen::ProfileScenario profileScenario(unsigned presence) {
 GLuint program{},vao{},vbo{},rainVao{},rainVbo{};
 GLint tint{};
 ramen::GpuScene gpu;
+// Vulkan wiring Batch A: the render backend is chosen once at surface
+// creation (debug.ramen.vulkan_backend, GLES default). Vulkan state exists
+// only in RAMEN_BUILD_VULKAN_V5 builds; the GLES path is unchanged.
+enum class RenderBackend { Gles, Vulkan };
+RenderBackend renderBackend=RenderBackend::Gles;
+bool vulkanDead=false; // session latch: set on any Vulkan failure, GLES for the rest of the session
+#if defined(RAMEN_BUILD_VULKAN_V5)
+std::unique_ptr<ramen::v5::VkRendererV5> vkRenderer;
+ANativeWindow* vkWindow=nullptr;
+#endif
+bool vulkanBackendWanted() {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ return !vulkanDead && ramen::v5::RendererV5Switches::loadFromProps().vulkanBackend;
+#else
+ return false;
+#endif
+}
+bool vulkanBackendActive() { return renderBackend==RenderBackend::Vulkan && !vulkanDead; }
 ramen::GpuClock gpuClock;
 ramen::GpuTimeline gpuTimeline;
 int gpuLoad=1; // GPU timeline load test: the probe scene pass runs this many times (gfxGpuLoad extra, probe launches only)
@@ -1287,8 +1310,47 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
  return upscaler.initialize()?JNI_TRUE:JNI_FALSE; // Upscaler milestone 1: rebuilds every GL object; the mode survives context loss.
 } catch(const std::exception& error) {__android_log_print(ANDROID_LOG_ERROR,"RamenGfx","initialization failure: %s",error.what());return JNI_FALSE;}
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_resize(JNIEnv* env,jobject object,jint w,jint h) {
+ if(vulkanBackendActive()) { aspect=h>0?float(w)/float(h):1; windowW=w>0?w:1; windowH=h>0?h:1; session.setViewAspect(aspect); return; } // Vulkan owns presentation; begin() recreates the swapchain on extent change
  Java_com_ramentime_game_MainActivity_resize(env,object,w,h);
  upscaler.resize({w,h}); // Upscaler milestone 1: reallocates the scene target; aspect stays computed from the surface size.
+}
+// Vulkan wiring Batch A (additive JNIs; the 156/139 frame contract is untouched).
+// Java asks once before creating its surface: true means build the Vulkan
+// SurfaceView path, false keeps the GLSurfaceView/EGL path byte-identical.
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_vulkanBackendSelected(JNIEnv*,jobject) { return vulkanBackendWanted()?JNI_TRUE:JNI_FALSE; }
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_vulkanBackendActive(JNIEnv*,jobject) { return vulkanBackendActive()?JNI_TRUE:JNI_FALSE; }
+// Surface handoff: the Java Surface becomes the ANativeWindow the Vulkan
+// swapchain presents to. Fail-closed: any init failure destroys partial
+// Vulkan state, latches Vulkan dead for the session, and returns false so
+// Java recreates the surface on GLES in the same surface-created callback.
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_vulkanSurfaceCreated(JNIEnv* env,jobject,jobject surface) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(!vulkanBackendWanted() || surface==nullptr) return JNI_FALSE;
+ ANativeWindow* window=ANativeWindow_fromSurface(env,surface);
+ if(window==nullptr) { vulkanDead=true; return JNI_FALSE; }
+ try {
+  vkRenderer=std::make_unique<ramen::v5::VkRendererV5>();
+  vkRenderer->initialize(window); // vkCheck throws stay inside this try; nothing crosses the JNI boundary
+ } catch(const std::exception& error) {
+  __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","Vulkan init failure, falling back to GLES: %s",error.what());
+  vkRenderer.reset(); ANativeWindow_release(window); vulkanDead=true; renderBackend=RenderBackend::Gles; return JNI_FALSE;
+ } catch(...) {
+  __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","Vulkan init failure (unknown), falling back to GLES");
+  vkRenderer.reset(); ANativeWindow_release(window); vulkanDead=true; renderBackend=RenderBackend::Gles; return JNI_FALSE;
+ }
+ vkWindow=window; renderBackend=RenderBackend::Vulkan;
+ __android_log_print(ANDROID_LOG_INFO,"RamenGfx","Vulkan backend active: %s",vkRenderer->deviceName().c_str());
+ return JNI_TRUE;
+#else
+ (void)env; (void)surface; return JNI_FALSE;
+#endif
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_vulkanSurfaceDestroyed(JNIEnv*,jobject) {
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ vkRenderer.reset(); // swapchain teardown runs before the window is released
+ if(vkWindow!=nullptr) { ANativeWindow_release(vkWindow); vkWindow=nullptr; }
+#endif
+ renderBackend=RenderBackend::Gles; // no surface owns presentation until the next surface-created chooses again
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_resetArena(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); if(!session.fortuneBlocking()) arena=makeArena(); }
 // Arena identity (Arena + Boss Combat Milestone Phase 2a): per-arena
@@ -1885,7 +1947,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // RAMEN QA LAB render probe (P5): drain stale GL errors at frame
  // start when armed, so the captured flag belongs to this frame.
  // Bounded: a pathological driver cannot spin the frame.
- if(qaRenderArmed) { for(int drain=0; drain<16 && glGetError()!=GL_NO_ERROR; ++drain) {} }
+ if(qaRenderArmed && !vulkanBackendActive()) { for(int drain=0; drain<16 && glGetError()!=GL_NO_ERROR; ++drain) {} }
  if(!ramen::validFramePacket(env->GetArrayLength(controls),env->GetArrayLength(output))) return;
  const auto inputStart=profiler.start();
  // kFrameInputStride (13) floats per player: x,z,aimX,aimZ,fire,connected,dodge,charge,
@@ -1928,6 +1990,26 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  // and host-tested (gameplay/voice_text.h); the Java poll reads the
  // queue via voiceEvent(). No JNI frame-contract change.
  session.voice.announce(ramen::speakableText(session,static_cast<unsigned>(presence)&ramen::kPresenceMask));
+ if(vulkanBackendActive()) {
+  // Batch A: surface ownership + swapchain present only; scene parity
+  // (models, boxes, rain, residency) lands in later batches. Simulation
+  // above and the snapshot below run unchanged on both backends.
+  currentCameraFrame=session.camera.frame();
+  applyCameraPunch(currentCameraFrame);
+#if defined(RAMEN_BUILD_VULKAN_V5)
+  try {
+   vkRenderer->begin(windowW,windowH);
+   vkRenderer->camera(currentCameraFrame,aspect,viewHalfHeight(),!session.outdoors());
+   vkRenderer->end();
+  } catch(const std::exception& error) {
+   __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","Vulkan frame failure, falling back to GLES: %s",error.what());
+   vkRenderer.reset(); vulkanDead=true; renderBackend=RenderBackend::Gles; // Java polls vulkanBackendActive() and recreates the surface on GLES
+  } catch(...) {
+   __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","Vulkan frame failure (unknown), falling back to GLES");
+   vkRenderer.reset(); vulkanDead=true; renderBackend=RenderBackend::Gles;
+  }
+#endif
+ } else {
  const auto renderStart=profiler.start();
  const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; ramen::npcMeshCacheBeginFrame(); if(profiler.enabled || telemetryRing.isEnabled()) gpuClock.begin(); if(profiler.enabled) gpuTimeline.beginFrame();
  if(graphicsMode>0) vertexStream.begin();
@@ -2208,6 +2290,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(profiler.enabled) frameStats.presentWait.add(ramen::gfxNow()-presentStart);
  if(profiler.enabled || telemetryRing.isEnabled()) frameStats.record(ramen::gfxNow()-renderWallStart,gpuClock.completed.data(),gpuClock.completedCount,graphicsMode,graphicsProbeScene,target.w,target.h);
  gpuTimeline.endFrame(); if(profiler.enabled || !gpuTimeline.pending.empty()) gpuTimeline.poll(graphicsMode,graphicsProbeScene,graphicsProbeScene>0?gpuLoad:1);
+ } // end GLES render branch (Vulkan branch above presents through the swapchain)
  std::array<float,ramen::kFrameSnapshotSize> snapshot{};
  // Regional fights (D3): the snapshot carries the regional arena's
  // players and the regional boss, not the idle opening arena. The

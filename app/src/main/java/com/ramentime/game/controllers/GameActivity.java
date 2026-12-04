@@ -49,7 +49,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void rendererFailed(String reason) {
   android.util.Log.e("RamenGfx","Optimized renderer failed: "+reason);
   ready=false;
-  if(!renderFallback) {renderFallback=true;runOnUiThread(()->{android.widget.Toast.makeText(this,"Renderer recovery: using the original OpenGL path",android.widget.Toast.LENGTH_LONG).show();surface.onPause();surface.onResume();});}
+  if(!renderFallback) {renderFallback=true;runOnUiThread(()->{android.widget.Toast.makeText(this,"Renderer recovery: using the original OpenGL path",android.widget.Toast.LENGTH_LONG).show();if(surface!=null){surface.onPause();surface.onResume();}});}
   else runOnUiThread(()->hud.setText("Renderer could not recover. Return to the lobby and Continue.\n"+reason));
  }
  private final RenderBudget renderBudget=new RenderBudget();
@@ -90,7 +90,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private final android.os.PowerManager.OnThermalStatusChangedListener thermalListener=status->applyThermal(status,lastHeadroom);
  private final Choreographer.FrameCallback renderTick=new Choreographer.FrameCallback() {
   public void doFrame(long time) {
-   if(!framePump || surface==null) return;
+   if(!framePump || (surface==null && vulkanSurface==null)) return;
    long now=android.os.SystemClock.uptimeMillis();
    if(now-thermalSampleAt>=10000) {
     thermalSampleAt=now;
@@ -100,18 +100,19 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     }
    }
    int fps=renderBudget.fps();
-   if(android.os.Build.VERSION.SDK_INT>=30 && hintedFps!=fps && surface.getHolder().getSurface().isValid()) {
-    surface.getHolder().getSurface().setFrameRate(fps,Surface.FRAME_RATE_COMPATIBILITY_DEFAULT); hintedFps=fps;
+   android.view.SurfaceHolder activeHolder=surface!=null?surface.getHolder():(vulkanSurface!=null?vulkanSurface.getHolder():null);
+   if(android.os.Build.VERSION.SDK_INT>=30 && hintedFps!=fps && activeHolder!=null && activeHolder.getSurface().isValid()) {
+    activeHolder.getSurface().setFrameRate(fps,Surface.FRAME_RATE_COMPATIBILITY_DEFAULT); hintedFps=fps;
    }
-   if(renderBudget.due(time)) surface.requestRender();
+   if(renderBudget.due(time)) requestFrame();
    Choreographer.getInstance().postFrameCallback(this);
   }
  };
  private void applyThermal(int status,float headroom) {
   renderBudget.thermal(status,headroom,android.os.SystemClock.uptimeMillis());
   int cap=renderBudget.heightCap();
-  if(surface!=null && appliedCap!=cap) { appliedCap=cap; surface.queueEvent(()->setGraphicsBudget(cap)); }
-  if(surface!=null) surface.queueEvent(()->setThermalState(status,headroom)); // Upscaler milestone 1: forward the existing thermal sample to the upscaler.
+  if(appliedCap!=cap) { appliedCap=cap; queueRenderEvent(()->setGraphicsBudget(cap)); }
+  queueRenderEvent(()->setThermalState(status,headroom)); // Upscaler milestone 1: forward the existing thermal sample to the upscaler.
   android.util.Log.i("RamenThermal","status="+status+" headroom="+headroom+" fpsCap="+renderBudget.fps()+" heightCap="+cap);
   if(telemetryEnabled && telemetryStore!=null) { try { telemetryStore.append(TelemetryRecords.thermal(++telemetryThermalSeq,status,headroom,renderBudget.fps(),cap,System.currentTimeMillis())+"\n"); } catch(RuntimeException ignored) {} }
  }
@@ -121,6 +122,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void setGraphicsMode(int mode);
  private Controllers controllers;
  private GLSurfaceView surface;
+ private android.view.SurfaceView vulkanSurface; // Vulkan wiring Batch A: non-null only on the Vulkan surface path
+ private android.os.HandlerThread renderThread;
+ private android.os.Handler renderHandler;
+ private volatile boolean vulkanActive;
+ private android.widget.FrameLayout rootLayout;
  private GameHudView hud;
  private PauseScrollView hudScroll;
  private TextView pauseFooter; // pinned pause footer (Large UI FAIL 2): the hints live outside the ScrollView so they are always on glass while paused.
@@ -470,6 +476,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void resize(int w,int h);
  private native void resetArena();
  private native void frame(float[] input,int players,int collectMask,int steps,float[] output);
+ private native boolean vulkanBackendSelected(); // Vulkan wiring Batch A: debug.ramen.vulkan_backend, asked once before surface creation
+ private native boolean vulkanBackendActive();
+ private native boolean vulkanSurfaceCreated(android.view.Surface surface);
+ private native void vulkanSurfaceDestroyed();
  @Override public void onCreate(Bundle saved) {
   super.onCreate(saved);
   try { System.loadLibrary("ramentime"); nativeLoaded=true; }
@@ -660,12 +670,19 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // stripped roster rides back to the lobby through setResult (see below).
   if(fresh) controllers.assignments.releaseReserved();
   videoArmedComputed=videoAssetsAvailable(); // both res/raw/ videos openable: arm the video phase (re-asserted on surface creation + resume)
-  surface=new GLSurfaceView(this); surface.setEGLContextClientVersion(3); surface.setRenderer(this); surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
+  if(vulkanBackendSelected()) { // Vulkan wiring Batch A: the backend is chosen once, before surface creation; GLES keeps the GLSurfaceView path
+   vulkanSurface=new android.view.SurfaceView(this);
+   vulkanSurface.getHolder().addCallback(new android.view.SurfaceHolder.Callback() {
+    public void surfaceCreated(android.view.SurfaceHolder holder) { startVulkanRenderThread(holder.getSurface()); }
+    public void surfaceChanged(android.view.SurfaceHolder holder,int format,int w,int h) { queueRenderEvent(()->resize(w,h)); }
+    public void surfaceDestroyed(android.view.SurfaceHolder holder) { stopVulkanRenderThread(); }
+   });
+  } else { surface=new GLSurfaceView(this); surface.setEGLContextClientVersion(3); surface.setRenderer(this); surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY); }
   loadDisplaySettings(); initTelemetry();
   hud=new GameHudView(this);
   hud.pauseAction(this::togglePause);
   hud.menuAction(this::menuTouch);
-  FrameLayout layout=new FrameLayout(this); layout.addView(surface); hudScroll=new PauseScrollView(this); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,windowHeightPx()/2); layout.addView(hudScroll,hudLayout); pauseFooter=new TextView(this); pauseFooter.setTextSize(14); pauseFooter.setTextColor(GlassTextStylePolicy.CREAM_ARGB); float footerDensity=getResources().getDisplayMetrics().density; pauseFooter.setPadding(Math.round(14*footerDensity),Math.round(8*footerDensity),Math.round(14*footerDensity),Math.round(10*footerDensity)); android.graphics.drawable.GradientDrawable footerPanel=new android.graphics.drawable.GradientDrawable(); footerPanel.setColor(GlassTextStylePolicy.PANEL_ARGB); footerPanel.setCornerRadii(new float[]{0,0,0,0,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity}); pauseFooter.setBackground(footerPanel); pauseFooter.setElevation(GlassTextStylePolicy.PANEL_ELEVATION_DP*footerDensity); pauseFooter.setVisibility(View.GONE); layout.addView(pauseFooter); layout.setOnApplyWindowInsetsListener((v,insets)->{
+  FrameLayout layout=new FrameLayout(this); rootLayout=layout; layout.addView(vulkanSurface!=null?vulkanSurface:surface); hudScroll=new PauseScrollView(this); hudScroll.addView(hud); FrameLayout.LayoutParams hudLayout=new FrameLayout.LayoutParams(-1,windowHeightPx()/2); layout.addView(hudScroll,hudLayout); pauseFooter=new TextView(this); pauseFooter.setTextSize(14); pauseFooter.setTextColor(GlassTextStylePolicy.CREAM_ARGB); float footerDensity=getResources().getDisplayMetrics().density; pauseFooter.setPadding(Math.round(14*footerDensity),Math.round(8*footerDensity),Math.round(14*footerDensity),Math.round(10*footerDensity)); android.graphics.drawable.GradientDrawable footerPanel=new android.graphics.drawable.GradientDrawable(); footerPanel.setColor(GlassTextStylePolicy.PANEL_ARGB); footerPanel.setCornerRadii(new float[]{0,0,0,0,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity,GlassTextStylePolicy.PANEL_CORNER_DP*footerDensity}); pauseFooter.setBackground(footerPanel); pauseFooter.setElevation(GlassTextStylePolicy.PANEL_ELEVATION_DP*footerDensity); pauseFooter.setVisibility(View.GONE); layout.addView(pauseFooter); layout.setOnApplyWindowInsetsListener((v,insets)->{
    if(android.os.Build.VERSION.SDK_INT>=30) { // the camera cutout is always avoided, bars shown or hidden (SafeAreaPolicy)
     android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()),cut=insets.getInsets(WindowInsets.Type.displayCutout());
     int[] pad=SafeAreaPolicy.padding(new int[]{bars.left,bars.top,bars.right,bars.bottom},new int[]{cut.left,cut.top,cut.right,cut.bottom});
@@ -692,7 +709,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button dodge=new Button(this); dodge.setText("DODGE / BACK"); dodge.setFocusable(false); dodge.setOnClickListener(v->{ if(!paused && focused) { touchPlayer=controllers.assignments.devices[0]<0; synchronized(inputLock) { if(touchPlayer) { if(inCounter && counterPanel>=2 && counterPanel<=4) counterBackRequested=true; else pending[6]=1; } } hudDirty=true; publish(); } }); actions.addView(dodge);
   // Ramen Counter sits right after the core actions so it is never cut off at the end of the scrolling bar (Boss 2026-11-15).
   Button counter=new Button(this); counter.setText("RAMEN COUNTER"); counter.setFocusable(false); counter.setOnClickListener(v->{ if(!paused && focused) { openCounterRequested=true; hudDirty=true; } }); actions.addView(counter);
-  Button skip=new Button(this); skip.setText("SKIP ARRIVAL"); skip.setFocusable(false); skip.setOnClickListener(null); skip.setOnTouchListener((v,e)->{ if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){ skipArrivalDownMs=android.os.SystemClock.uptimeMillis(); return true; } if(e.getAction()==android.view.MotionEvent.ACTION_UP || e.getAction()==android.view.MotionEvent.ACTION_CANCEL){ if(e.getAction()==android.view.MotionEvent.ACTION_UP && !paused && focused && skipArrivalDownMs>0 && android.os.SystemClock.uptimeMillis()-skipArrivalDownMs>=1000L){ surface.queueEvent(()->skipArrival()); surface.requestRender(); } skipArrivalDownMs=0; return true; } return false; }); actions.addView(skip);
+  Button skip=new Button(this); skip.setText("SKIP ARRIVAL"); skip.setFocusable(false); skip.setOnClickListener(null); skip.setOnTouchListener((v,e)->{ if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){ skipArrivalDownMs=android.os.SystemClock.uptimeMillis(); return true; } if(e.getAction()==android.view.MotionEvent.ACTION_UP || e.getAction()==android.view.MotionEvent.ACTION_CANCEL){ if(e.getAction()==android.view.MotionEvent.ACTION_UP && !paused && focused && skipArrivalDownMs>0 && android.os.SystemClock.uptimeMillis()-skipArrivalDownMs>=1000L){ queueRenderEvent(()->skipArrival()); requestFrame(); } skipArrivalDownMs=0; return true; } return false; }); actions.addView(skip);
   Button market=new Button(this); market.setText("MARKET OPENING"); market.setFocusable(false); market.setOnClickListener(v->replayOpening()); actions.addView(market);
   Button rest=new Button(this); rest.setText("REST UNTIL MORNING"); rest.setFocusable(false); rest.setOnClickListener(v->{ if(!paused && focused) { restRequested=true; hudDirty=true; } }); actions.addView(rest);
   Button sauces=new Button(this); sauces.setText("SOY SAUCES"); sauces.setFocusable(false); sauces.setOnClickListener(v->{ if(!paused&&focused) { openSoyRequested=true; hudDirty=true; } }); actions.addView(sauces);
@@ -706,10 +723,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); if(voice!=null) voice.setMuted(music.muted()); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); });
   musicButton.setOnLongClickListener(v->{ new android.app.AlertDialog.Builder(this).setTitle("Music credits (CC0)").setMessage(MusicController.CREDITS).setPositiveButton("OK",null).show(); return true; }); actions.addView(musicButton);
   Button profile=new Button(this); profile.setText("PROFILE OFF"); profile.setFocusable(false);
-  profile.setOnClickListener(v->{ profiling=!profiling; profile.setText(profiling?"PROFILE ON (hold: reset)":"PROFILE OFF"); final boolean enabled=profiling; surface.queueEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); surface.requestRender(); });
-  profile.setOnLongClickListener(v->{ final boolean enabled=profiling; surface.queueEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); surface.requestRender(); return true; }); actions.addView(profile);
+  profile.setOnClickListener(v->{ profiling=!profiling; profile.setText(profiling?"PROFILE ON (hold: reset)":"PROFILE OFF"); final boolean enabled=profiling; queueRenderEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); requestFrame(); });
+  profile.setOnLongClickListener(v->{ final boolean enabled=profiling; queueRenderEvent(()->{ configureProfile(enabled,true); profileCallbacks=0; hudDirty=true; }); requestFrame(); return true; }); actions.addView(profile);
   upscaleButton=new Button(this); upscaleButton.setText("UPSCALE OFF"); upscaleButton.setFocusable(false);
-  upscaleButton.setOnClickListener(v->{ upscaleMode=(upscaleMode+1)%3; upscaleButton.setText(upscaleMode==0?"UPSCALE OFF":upscaleMode==1?"UPSCALE GPU":"UPSCALE GPU+ML"); final int mode=upscaleMode; surface.queueEvent(()->{ setUpscaleMode(mode); hudDirty=true; }); surface.requestRender(); }); actions.addView(upscaleButton);
+  upscaleButton.setOnClickListener(v->{ upscaleMode=(upscaleMode+1)%3; upscaleButton.setText(upscaleMode==0?"UPSCALE OFF":upscaleMode==1?"UPSCALE GPU":"UPSCALE GPU+ML"); final int mode=upscaleMode; queueRenderEvent(()->{ setUpscaleMode(mode); hudDirty=true; }); requestFrame(); }); actions.addView(upscaleButton);
   Button pause=new Button(this); pause.setText("PAUSE / RESUME"); pause.setFocusable(false); pause.setOnClickListener(v->togglePause()); actions.addView(pause);
   Button resume=new Button(this); resume.setText("MENU: RESUME"); resume.setFocusable(false); resume.setOnClickListener(v->{ if(paused) togglePause(); }); actions.addView(resume);
   Button character=new Button(this); character.setText("MENU: CHARACTER"); character.setFocusable(false); character.setOnClickListener(v->{ if(paused) { pausePanel=1; controllers.reclaim=-1; refreshPauseHud(); } }); actions.addView(character);
@@ -755,7 +772,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
    if(up)v.performClick();return true;
   });
-  Button antidote=new Button(this);antidote.setText("Use Antidote");antidote.setFocusable(false);antidote.setAllCaps(false);antidote.setTextSize(12);antidote.setText(HudText.title("Use Antidote"));antidote.setTextColor(GlassTextStylePolicy.CREAM_ARGB);antidote.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));antidote.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));antidote.setOnClickListener(v->{if(!paused)surface.queueEvent(()->{useAntidote(MenuControls.actor(controllers.assignments.devices));hudDirty=true;});});actions.addView(antidote);
+  Button antidote=new Button(this);antidote.setText("Use Antidote");antidote.setFocusable(false);antidote.setAllCaps(false);antidote.setTextSize(12);antidote.setText(HudText.title("Use Antidote"));antidote.setTextColor(GlassTextStylePolicy.CREAM_ARGB);antidote.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GlassTextStylePolicy.BUTTON_ARGB));antidote.setElevation(Math.round(GlassTextStylePolicy.BUTTON_ELEVATION_DP*getResources().getDisplayMetrics().density));antidote.setOnClickListener(v->{if(!paused)queueRenderEvent(()->{useAntidote(MenuControls.actor(controllers.assignments.devices));hudDirty=true;});});actions.addView(antidote);
   // Video cutscene view: added LAST so it sits above the HUD, the
   // action bar, and the QTE cue; MATCH_PARENT, GONE when idle. Touches
   // are consumed silently (no tap-to-skip: skip is a fresh L2 edge only,
@@ -770,16 +787,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   });
   layout.addView(videoView,new FrameLayout.LayoutParams(-1,-1));
   setContentView(layout);
-  surface.setOnTouchListener((v,e)->{
-   if(e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL) { touchX=touchZ=0; }
-   else if(e.getActionMasked()==MotionEvent.ACTION_DOWN && e.getX()>v.getWidth()/2f && (touchPlayer || inOpening || inCounter || inWorld || inFortune) && controllers.assignments.devices[0]<0) { touchPlayer=true; synchronized(inputLock) { pending[4]=1; } }
-   else if(e.getX()<v.getWidth()/2f && controllers.assignments.devices[0]<0) {
-    touchPlayer=true;
-    touchX=Math.max(-1,Math.min(1,(e.getX()/v.getWidth()-.25f)*6));
-    touchZ=Math.max(-1,Math.min(1,(e.getY()/v.getHeight()-.6f)*4));
-   }
-   publish(); return true;
-  });
+  installSurfaceTouchListener(surface!=null?surface:vulkanSurface);
   publish();
  }
  private void immersiveGame() { // desktop windows keep their system bars (D2); phone fullscreen hides them
@@ -954,18 +962,18 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void updateRendering() {
   if(!paused) lastPauseSpoken=null; // re-pausing re-speaks the selection; every resume path funnels through here
   if(!paused && controllers!=null) controllers.reclaim=-1; // D7: an armed pause-menu reclaim never survives unpausing: a stale arm would suppress join-on-any-button for every unassigned controller until answered.
-  if(surface==null) return;
+  if(surface==null && vulkanSurface==null) return; // Vulkan wiring Batch A fix: the pump must start on the Vulkan path too (surface stays null there); queueRenderEvent/requestFrame already route by backend
   boolean running=focused&&!paused; hudDirty=true; if(music!=null) music.active(running);
-  if(running) surface.queueEvent(()->{ last=0; accumulator=0; });
+  if(running) queueRenderEvent(()->{ last=0; accumulator=0; });
   framePump=focused && (!paused || graphicsProbe);
   Choreographer.getInstance().removeFrameCallback(renderTick); renderBudget.resetClock();
   if(framePump) Choreographer.getInstance().postFrameCallback(renderTick);
-  surface.requestRender();
+  requestFrame();
  }
  private void togglePause() { paused=!paused; if(!paused) { journalTargets=null; journalCursor=-1; journalTargetsLoaded=false; } restartArmed=false; menuNavigation.reset(); cancelControls(); if(paused && voice!=null) voice.stop(); if(paused) videoPauseForMenu(); else videoResumeFromMenu(); updateRendering(); }
  private int visiblePauseFeatures() { if(bossSuite) return PauseMenu.suiteMask(fightActiveCached); return (resetRequested?PauseMenu.BASELINE:knownPauseFeatures()) | (restartable()?PauseMenu.RESTART_BIT:0); } // Batch S1: the suite mask is computed in Java from the cached fight flag (fork default F1); Settings and the QA Lab row stay hidden in suite mode.
  private boolean restartable() { return !(bossSuite && !fightActiveCached) && PauseMenu.restartable(inOpening,inCounter,inSoy,inBuilder,inChallenge,inCooking,inWorld,inFortune); } // Batch S0, A7: Restart fight is offered while any fight is paused, opening or regional; the predicate lives in PauseMenu so the Java checks pin it. Batch S1: never offered on the suite select/results screens (no fight is live there).
- private void refreshPauseHud() { hudDirty=true; if(surface!=null) surface.requestRender(); }
+ private void refreshPauseHud() { hudDirty=true; requestFrame(); }
  // Batch C (R2): the S2 journal cursor list, loaded once per journal-panel visit (the sim is frozen while paused, so the list is stable while paused) and re-queried on every panel entry. The cursor resets to the first entry on entry and on unpause (see togglePause).
  private void ensureJournalTargets() {
   if(journalTargetsLoaded) { journalCursor=JournalBridgePolicy.clampCursor(journalCursor,journalTargets==null?0:journalTargets.size()); return; }
@@ -1228,7 +1236,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   String result=null;
   while(true) {
    if(qaLabRunner.cancelRequested()) { restoreProbeScene(); return cancelledQaVerdict(); }
-   try { surface.requestRender(); } catch(RuntimeException ignored) {}
+   try { requestFrame(); } catch(RuntimeException ignored) {}
    result=qaRenderProbeResult();
    if(result!=null && "1".equals(QaLabRunner.parseResultLine(result).get("captured"))) break;
    if(System.currentTimeMillis()>=deadline) break;
@@ -1240,14 +1248,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void restoreProbeScene() {
   runOnGlThreadAndWait(()->setGraphicsProbeScene(0),2000);
-  try { surface.requestRender(); } catch(RuntimeException ignored) {} // repaint the normal scene
+  try { requestFrame(); } catch(RuntimeException ignored) {} // repaint the normal scene
  }
  private boolean runOnGlThreadAndWait(Runnable task,long timeoutMs) {
   // Bounded: a gone surface or a stuck GL thread reports ERROR,
   // never hangs the panel. The task runs on the GL thread, so
   // scene changes stay ordered with frames.
   final Object gate=new Object(); final boolean[] done={false};
-  try { surface.queueEvent(()->{ try { task.run(); } finally { synchronized(gate) { done[0]=true; gate.notifyAll(); } } }); }
+  try { queueRenderEvent(()->{ try { task.run(); } finally { synchronized(gate) { done[0]=true; gate.notifyAll(); } } }); }
   catch(RuntimeException ignored) { return false; }
   long deadline=System.currentTimeMillis()+timeoutMs;
   synchronized(gate) {
@@ -1429,7 +1437,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void videoAssertArmed() {
   if(surface==null) return;
   final boolean armed=videoArmedComputed && !bossSuite; // Batch S1: suite fights never arm videos; beats run, L2-skippable.
-  try { surface.queueEvent(()->setVideoArmed(armed)); } catch(RuntimeException ignored) { android.util.Log.w("RamenVideo","setVideoArmed could not be queued; beats will play instead"); }
+  try { queueRenderEvent(()->setVideoArmed(armed)); } catch(RuntimeException ignored) { android.util.Log.w("RamenVideo","setVideoArmed could not be queued; beats will play instead"); }
  }
  private void videoPoll() {
   int request=videoRequest();
@@ -1475,7 +1483,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   videoReleasePlayer();
   if(surface==null) return;
   final int reportId=id,reportReason=reason;
-  try { surface.queueEvent(()->videoEnded(reportId,reportReason)); } catch(RuntimeException ignored) { android.util.Log.w("RamenVideo","videoEnded could not be queued for video "+reportId); }
+  try { queueRenderEvent(()->videoEnded(reportId,reportReason)); } catch(RuntimeException ignored) { android.util.Log.w("RamenVideo","videoEnded could not be queued for video "+reportId); }
  }
  private void videoStopSilent() { // native-driven stop: release everything, send nothing to native
   videoReleasePlayer();
@@ -1513,15 +1521,52 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private void videoRestartAfterBackground() { // Activity resume: restart from 0 if native still waits; no position is kept
   if(videoPlayingId!=0 && videoStartedId==0) videoApplyRequest(videoPlayingId);
  }
- @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) {
+ private void queueRenderEvent(Runnable task) { if(surface!=null) surface.queueEvent(task); else if(renderHandler!=null) renderHandler.post(task); } // Vulkan wiring Batch A: render-thread queue mirrors GLSurfaceView.queueEvent
+ private void requestFrame() { if(surface!=null) surface.requestRender(); else if(renderHandler!=null) renderHandler.post(this::drawFrame); }
+ private void startVulkanRenderThread(android.view.Surface nativeSurface) {
+  renderThread=new android.os.HandlerThread("RamenRender"); renderThread.start(); renderHandler=new android.os.Handler(renderThread.getLooper());
+  renderHandler.post(()->{ if(vulkanSurfaceCreated(nativeSurface)) { vulkanActive=true; surfaceReady(false); } else runOnUiThread(this::fallbackToGlSurface); });
+ }
+ private void stopVulkanRenderThread() {
+  if(renderHandler==null) return;
+  final android.os.HandlerThread thread=renderThread; final android.os.Handler handler=renderHandler;
+  renderHandler=null; renderThread=null;
+  handler.post(()->{ vulkanActive=false; ready=false; vulkanSurfaceDestroyed(); thread.quitSafely(); });
+ }
+ private void installSurfaceTouchListener(android.view.View target) { // the surface touch path (touch move + tap-to-interact), shared by onCreate and the GLES fallback view
+  target.setOnTouchListener((v,e)->{
+   if(e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL) { touchX=touchZ=0; }
+   else if(e.getActionMasked()==MotionEvent.ACTION_DOWN && e.getX()>v.getWidth()/2f && (touchPlayer || inOpening || inCounter || inWorld || inFortune) && controllers.assignments.devices[0]<0) { touchPlayer=true; synchronized(inputLock) { pending[4]=1; } }
+   else if(e.getX()<v.getWidth()/2f && controllers.assignments.devices[0]<0) {
+    touchPlayer=true;
+    touchX=Math.max(-1,Math.min(1,(e.getX()/v.getWidth()-.25f)*6));
+    touchZ=Math.max(-1,Math.min(1,(e.getY()/v.getHeight()-.6f)*4));
+   }
+   publish(); return true;
+  });
+ }
+ private void fallbackToGlSurface() { // UI thread: Vulkan failed closed; recreate the surface on GLES and run the original path
+  if(surface!=null) return;
+  stopVulkanRenderThread();
+  if(vulkanSurface!=null && rootLayout!=null) rootLayout.removeView(vulkanSurface);
+  vulkanSurface=null;
+  surface=new GLSurfaceView(this); surface.setEGLContextClientVersion(3); surface.setRenderer(this); surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
+  if(rootLayout!=null) rootLayout.addView(surface,0);
+  installSurfaceTouchListener(surface); updateRendering(); // Vulkan wiring Batch A fix: the recovered GLES surface must be touch-live and pump-live, not just present
+  android.util.Log.i("RamenTime","Renderer: Vulkan unavailable, using the OpenGL path");
+ }
+ @Override public void onSurfaceCreated(GL10 gl,EGLConfig config) { surfaceReady(true); }
+ // Vulkan wiring Batch A: the surface-ready sequence (restores, settings)
+ // is backend-shared; only GL-context work is guarded by glContext.
+ private void surfaceReady(boolean glContext) {
   framePacing.attach(android.os.Process.myTid(),renderBudget.fps());
   setGraphicsMode(renderFallback?0:graphicsProbe?getIntent().getIntExtra("gfxMode",2):2);
-  ready=initialize(); renderer=GLES30.glGetString(GLES30.GL_RENDERER); android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
+  ready=glContext?initialize():true; renderer=glContext?GLES30.glGetString(GLES30.GL_RENDERER):"Vulkan"; android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
   setReducedMotion(controllers.reducedMotion); // cinematic camera reduced motion (M5)
   setRenderQuality(renderQuality); applyUiScale(); // display settings (D8/D11)
   setUpscaleMode(upscaleMode); // Upscaler milestone 1: re-apply the mode after context recreation; the native mode also survives initialize().
   setVideoArmed(videoArmedComputed && !bossSuite); // Video cutscene: re-apply arming after context recreation (GL thread, direct call like the flags above). Batch S1: suite fights never arm videos.
-  uploadLogo(); // Kuru Kuru logo: re-upload after context recreation; initialize() reset the GL texture and the cached bytes make this cheap.
+  if(glContext) uploadLogo(); // Kuru Kuru logo: re-upload after context recreation; initialize() reset the GL texture and the cached bytes make this cheap.
   if(resetRequested) {
    boolean restoreHadRecords=JournalBridgePolicy.anyRecordPresent(restoredFight!=null,restoredOpening!=null,restoredMeal!=null,restoredStory!=null,restoredCat!=null,restoredWeather!=null,restoredCooking!=null,restoredCustomer!=null,restoredWorld!=null,restoredWinter!=null,restoredFortune!=null,restoredChats!=null,restoredQuests!=null,restoredHospital!=null,restoredProgress!=null,restoredLevels!=null,restoredLoadouts!=null,restoredMastery!=null,restoredProfiles!=null,restoredCampaign!=null,restoredCreditLog!=null,restoredClock!=null,restoredStuggle!=null,restoredTurtle!=null,restoredMissRamen!=null,restoredMissInterior!=null,restoredTotalityWall!=null,restoredWorcesterCommon!=null,restoredUnionStation!=null,restoredMechanicsHall!=null,restoredHistoricalEasterEggs!=null,restoredHistoricalMap!=null,restoredBlackstoneCanal!=null,restoredBancroftTower!=null,restoredGreenHillPark!=null,restoredAntiquarianSociety!=null,restoredBettysExterior!=null,restoredBettysInterior!=null,restoredConvergence!=null,restoredSouthbridgeNpcs!=null,restoredHistoricalNpcs!=null,restoredBrothWalkers!=null,restoredNpcs!=null,restoredNpcMemory!=null,restoredTechnocopia!=null,restoredBoss!=null,restoredDomain!=null); // Batch C (R2): captured before the restore block consumes the fields; see the clear at the end of this block.
    prepareFortuneRestore(); // data restoration only, rearmed unconditionally below before rendering
@@ -1818,7 +1863,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   final String text=windowAllocBytes<0 || bytes<0?" alloc_bytes_per_frame=unsampled gc_count=unsampled":String.format(java.util.Locale.ROOT," alloc_bytes_per_frame=%.0f gc_count=%d",(bytes-windowAllocBytes)/600.0,collections-windowGcCount);
   windowAllocBytes=bytes; windowGcCount=collections; return text; // process-wide totals: every thread, not only this one
  }
- @Override public void onDrawFrame(GL10 gl) {
+ @Override public void onDrawFrame(GL10 gl) { drawFrame(); }
+ private void drawFrame() {
   if(!ready) return;
   final long drawStart=System.nanoTime();
   // Per-frame allocation: cinematicText() returns the same cached String while the text is
@@ -1881,6 +1927,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    }
   }
   long submissionStart=System.nanoTime();try {frame(controls,mask,collectMask,steps,snapshot);} catch(RuntimeException failure) {rendererFailed(failure.toString());return;} long submission=System.nanoTime()-submissionStart;
+  if(vulkanActive && !vulkanBackendActive()) { vulkanActive=false; runOnUiThread(this::fallbackToGlSurface); return; } // Vulkan died mid-session: recreate the surface on GLES
   framePacing.report(submission,renderBudget.fps());
   videoPoll(); // Video cutscene: poll the pending request AFTER frame(), on the GL thread; edges drive the player on the main thread.
   if(bossSuite && !suiteExitPosted && bossSuiteExitRequested()) { suiteExitPosted=true; runOnUiThread(()->finish()); } // Boss Suite (S1): the host Back edge on the select screen leaves the suite; finish() runs the exit hygiene before the activity ends.
@@ -2258,8 +2305,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   super.finish();
  }
- @Override protected void onResume() { super.onResume(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); surface.queueEvent(()->{ last=0; accumulator=0; }); surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
- @Override protected void onPause() { videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
+ @Override protected void onResume() { super.onResume(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); queueRenderEvent(()->{ last=0; accumulator=0; }); if(surface!=null) surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
+ @Override protected void onPause() { videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); if(surface!=null) surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
  @Override protected void onDestroy() { videoStopSilent(); if(npcTpuBrain!=null) { npcTpuBrain.close(); npcTpuBrain=null; } if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); framePacing.detach(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.

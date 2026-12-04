@@ -211,6 +211,7 @@ int main() {
     const RendererV5Switches sw = RendererV5Switches::loadFromProps();
     require(sw.splitStream && sw.box3Face && sw.groutRangeReduced && sw.shadowCvxBias, "V5 switches default on");
     require(!sw.specSphGauss, "specSphGauss defaults OFF per R5-06 (native pow wins)");
+    require(!sw.vulkanBackend, "vulkan_backend defaults OFF (GLES stays the shipping backend until the Pixel A/B)");
 
     const std::string fs = buildGles3LitFragmentShader(true, true);
     require(fs.find("V5_CVX_BIAS_HOIST") != std::string::npos, "GLES3 shader has CVX hoist");
