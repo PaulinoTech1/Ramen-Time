@@ -66,6 +66,7 @@ struct alignas(16) FrameUboGpu {
   float biasParams[4]{ramen::kShadowBiasBase, ramen::kShadowBiasSlope,
                       ramen::kShadowBiasTanCap, ramen::kShadowFloor};
   uint32_t dynShadowMask[4]{0u, 0u, 0u, 0u};
+  float clipRot[4]{1.0f, 0.0f, 0.0f, 1.0f}; // logical->framebuffer clip rotation
 };
 
 struct alignas(16) BoxPushGpu {
@@ -73,6 +74,7 @@ struct alignas(16) BoxPushGpu {
   float projection[4]{};
   float viewDir[4]{};
   float shadowMatrix[16]{};
+  float clipRot[4]{1.0f, 0.0f, 0.0f, 1.0f};
 };
 
 struct DrawBatch {
@@ -105,6 +107,7 @@ struct CullPushGpu {
 struct ContactPushGpu {
   float cam[4]{};
   float projection[4]{};
+  float clipRot[4]{1.0f, 0.0f, 0.0f, 1.0f};
 };
 
 } // namespace
@@ -143,6 +146,9 @@ struct VkRendererV5::Impl {
 
   VkSwapchainKHR swapchain{};
   VkExtent2D extent{};
+  VkExtent2D logicalExtent{}; // window size in logical orientation (VRS resample)
+  float clipRot[4]{1.0f, 0.0f, 0.0f, 1.0f};
+  uint32_t lastReqW{0}, lastReqH{0};
   VkFormat surfaceFormat{VK_FORMAT_R8G8B8A8_UNORM};
   std::vector<VkImage> swapImages;
   std::vector<VkImageView> swapViews;
@@ -495,6 +501,25 @@ struct VkRendererV5::Impl {
     VkSurfaceCapabilitiesKHR caps{};
     vkCheck(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, surface, &caps), "surfaceCaps");
     extent = (caps.currentExtent.width != UINT32_MAX) ? caps.currentExtent : VkExtent2D{reqW, reqH};
+    // Surface pre-transform (device defect 2026-12-04): claiming the
+    // surface rotation as pre-applied while rendering upright logical
+    // content presented the scene rotated 90 degrees. Choose IDENTITY
+    // when the extent already matches the logical window (compositor
+    // rotates like GLES); when the fixed extent is the swapped logical
+    // size the swapchain lives in natural orientation, so keep the
+    // surface transform and rotate clip coordinates by its inverse.
+    const SurfaceTransformChoice tfChoice = chooseSurfaceTransform(
+        caps.supportedTransforms, caps.currentTransform,
+        caps.currentExtent.width != UINT32_MAX, caps.currentExtent.width,
+        caps.currentExtent.height, reqW, reqH);
+    clipRot[0] = tfChoice.clipRotation.m00; clipRot[1] = tfChoice.clipRotation.m01;
+    clipRot[2] = tfChoice.clipRotation.m10; clipRot[3] = tfChoice.clipRotation.m11;
+    logicalExtent = tfChoice.naturalExtent ? VkExtent2D{extent.height, extent.width} : extent;
+    __android_log_print(ANDROID_LOG_INFO, "RamenV5",
+                        "swapchain req=%ux%u capsExtent=%ux%u extent=%ux%u currentTransform=%u supported=%u preTransform=%u natural=%d",
+                        reqW, reqH, caps.currentExtent.width, caps.currentExtent.height,
+                        extent.width, extent.height, caps.currentTransform,
+                        caps.supportedTransforms, tfChoice.preTransform, int(tfChoice.naturalExtent));
     uint32_t imgCount = std::max(3u, caps.minImageCount);
     if (caps.maxImageCount > 0) imgCount = std::min(imgCount, caps.maxImageCount);
 
@@ -510,7 +535,7 @@ struct VkRendererV5::Impl {
                      (blitSupported ? static_cast<VkImageUsageFlags>(VK_IMAGE_USAGE_TRANSFER_DST_BIT)
                                     : VkImageUsageFlags{0});
     sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    sci.preTransform = caps.currentTransform;
+    sci.preTransform = static_cast<VkSurfaceTransformFlagBitsKHR>(tfChoice.preTransform);
     sci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     sci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
     sci.clipped = VK_TRUE;
@@ -1067,8 +1092,9 @@ void VkRendererV5::begin(int width, int height) {
   // Batch E device-lost: a lost device is terminal for this renderer;
   // throwing latches the native fallback to GLES (no crash path).
   if (p->deviceLost) throw std::runtime_error("vulkan device lost");
-  if (!p->swapchain || p->swapchainDirty || p->extent.width != w || p->extent.height != h) {
+  if (!p->swapchain || p->swapchainDirty || p->lastReqW != w || p->lastReqH != h) {
     p->createSwapchain(w, h);
+    p->lastReqW = w; p->lastReqH = h;
   }
   const VkResult waitR = vkWaitForFences(p->device, 1, &p->inFlight, VK_TRUE, UINT64_MAX);
   if (waitR == VK_ERROR_DEVICE_LOST) { p->deviceLost = true; p->st.deviceLost = true; }
@@ -1108,6 +1134,7 @@ void VkRendererV5::camera(const ramen::CameraFrame& c, float aspect, float halfH
   p->curUbo.boundsMin[3] = indoor ? 1.0f : 0.0f;
   p->curUbo.dynShadowMask[2] = p->hasAtlas ? 1u : 0u; // texturesOn
   p->curUbo.dynShadowMask[3] = p->hasLogo ? 1u : 0u;  // logoOn
+  std::memcpy(p->curUbo.clipRot, p->clipRot, sizeof(p->clipRot));
   p->dirtyRing.beginFrame(c.panX, c.panZ, halfHeight);
 }
 
@@ -1228,15 +1255,24 @@ void VkRendererV5::end() {
   std::memcpy(bpc.projection, p->curUbo.projection, 16);
   bpc.viewDir[0] = 0.0f; bpc.viewDir[1] = p->curCam.tiltZ; bpc.viewDir[2] = p->curCam.tiltY;
   std::memcpy(bpc.shadowMatrix, p->curUbo.shadowMatrix, 64);
+  std::memcpy(bpc.clipRot, p->clipRot, sizeof(p->clipRot));
 
   // Batch E: VRS attachment upload (CPU-stamped map resampled to texels).
   if (p->vrsActive && p->vrsStageMap) {
     for (uint32_t ty = 0; ty < p->vrsExtent.height; ++ty) {
       for (uint32_t tx = 0; tx < p->vrsExtent.width; ++tx) {
-        const int px = static_cast<int>((tx * p->vrsTexel.width + p->vrsTexel.width / 2u) *
-                                        p->extent.width / std::max(1u, p->renderExtent.width));
-        const int py = static_cast<int>((ty * p->vrsTexel.height + p->vrsTexel.height / 2u) *
-                                        p->extent.height / std::max(1u, p->renderExtent.height));
+        // Texel center in framebuffer clip, mapped back to logical
+        // surface pixels through the transpose of the clip rotation
+        // (orthogonal), so CPU-stamped rates land on the right texels
+        // under a rotated swapchain too.
+        const float fx = 2.0f * (static_cast<float>(tx * p->vrsTexel.width + p->vrsTexel.width / 2u) /
+                                 static_cast<float>(std::max(1u, p->renderExtent.width))) - 1.0f;
+        const float fy = 2.0f * (static_cast<float>(ty * p->vrsTexel.height + p->vrsTexel.height / 2u) /
+                                 static_cast<float>(std::max(1u, p->renderExtent.height))) - 1.0f;
+        const float lx = p->clipRot[0] * fx + p->clipRot[2] * fy;
+        const float ly = p->clipRot[1] * fx + p->clipRot[3] * fy;
+        const int px = static_cast<int>((lx * 0.5f + 0.5f) * static_cast<float>(std::max(1u, p->logicalExtent.width)));
+        const int py = static_cast<int>((ly * 0.5f + 0.5f) * static_cast<float>(std::max(1u, p->logicalExtent.height)));
         p->vrsStageMap[ty * p->vrsExtent.width + tx] = vrsRateAtPixel(p->vrsMap, px, py);
       }
     }
@@ -1403,6 +1439,7 @@ void VkRendererV5::end() {
     ContactPushGpu cpc{};
     std::memcpy(cpc.cam, p->curUbo.cam, 16);
     std::memcpy(cpc.projection, p->curUbo.projection, 16);
+    std::memcpy(cpc.clipRot, p->clipRot, sizeof(p->clipRot));
     vkCmdBindPipeline(p->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, p->contactPipe);
     vkCmdPushConstants(p->cmd, p->contactLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(ContactPushGpu), &cpc);
     VkBuffer cvb = p->contactBuf; VkDeviceSize coff = 0;

@@ -32,6 +32,7 @@ layout(set = 0, binding = 0) uniform FrameUbo {
     mat4 shadowMatrix;
     vec4 biasParams;     // b0, b1, tauMax, shadowFloor
     uvec4 dynShadowMask; // xy = 64-bit dynamic shadow mask, z = texturesOn, w = logoOn
+    vec4 clipRot;        // logical->framebuffer clip rotation (surface pre-transform inverse)
 } u;
 
 layout(location = 0) out vec3 vAmbient;
@@ -118,7 +119,10 @@ void main() {
         (pos.y * u.cam.z - (pos.z - u.cam.y) * u.cam.w + u.projection.x) * u.projection.z,
         (-(pos.z - u.cam.y) * u.cam.z - pos.y * u.cam.w) * u.projection.w
     );
-    gl_Position = vec4(projected.x, -projected.y, projected.z * 0.5 + 0.5, 1.0);
+    vec2 logicalClip = vec2(projected.x, -projected.y);
+    vec2 fbClip = vec2(u.clipRot.x * logicalClip.x + u.clipRot.y * logicalClip.y,
+                       u.clipRot.z * logicalClip.x + u.clipRot.w * logicalClip.y);
+    gl_Position = vec4(fbClip, projected.z * 0.5 + 0.5, 1.0);
 
     vec3 lightDir = normalize(vec3(0.35, 1.0, 0.65));
     float ndlRaw = dot(normal, lightDir);

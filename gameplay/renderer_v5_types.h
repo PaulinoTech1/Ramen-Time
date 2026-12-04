@@ -807,4 +807,71 @@ inline bool meshletFrustumVisible(float cx, float cz, float radius,
          (cz + radius >= minZ) && (cz - radius <= maxZ);
 }
 
+// Surface pre-transform handling (device defect 2026-12-04: the swapchain
+// claimed the surface rotation as pre-applied while the shaders emitted
+// upright logical clip coordinates, so the compositor presented the scene
+// rotated 90 degrees with sprites flattened to streaks). The renderer
+// works in logical clip space (x right, y down, matching the GLES
+// projection after the Vulkan y flip). When the swapchain extent is in
+// natural (unrotated) orientation, the shaders rotate logical clip into
+// framebuffer clip with the inverse of the surface transform so the
+// compositor rotation restores the upright logical image. When the extent
+// already matches the logical window, IDENTITY pre-transform lets the
+// compositor handle rotation exactly like the GLES path.
+// Transform bit values mirror VkSurfaceTransformFlagBitsKHR.
+inline constexpr uint32_t kSurfaceTransformIdentity = 0x00000001u;
+inline constexpr uint32_t kSurfaceTransformRotate90 = 0x00000002u;
+inline constexpr uint32_t kSurfaceTransformRotate180 = 0x00000004u;
+inline constexpr uint32_t kSurfaceTransformRotate270 = 0x00000008u;
+inline constexpr uint32_t kSurfaceTransformHorizontalMirror = 0x00000010u;
+inline constexpr uint32_t kSurfaceTransformHorizontalMirrorRotate90 = 0x00000020u;
+inline constexpr uint32_t kSurfaceTransformHorizontalMirrorRotate180 = 0x00000040u;
+inline constexpr uint32_t kSurfaceTransformHorizontalMirrorRotate270 = 0x00000080u;
+
+struct ClipRotation {
+  float m00{1.0f}, m01{0.0f}, m10{0.0f}, m11{1.0f};
+};
+
+// Inverse of the surface transform: maps logical clip (x right, y down)
+// to framebuffer clip. The surface transform maps framebuffer (natural)
+// coordinates to logical display coordinates; ROTATE_90 maps (x,y) to
+// (y,-x), so the inverse maps (x,y) to (-y,x).
+inline ClipRotation clipRotationForSurfaceTransform(uint32_t transform) {
+  switch (transform) {
+    case kSurfaceTransformRotate90: return ClipRotation{0.0f, -1.0f, 1.0f, 0.0f};
+    case kSurfaceTransformRotate180: return ClipRotation{-1.0f, 0.0f, 0.0f, -1.0f};
+    case kSurfaceTransformRotate270: return ClipRotation{0.0f, 1.0f, -1.0f, 0.0f};
+    case kSurfaceTransformHorizontalMirror: return ClipRotation{-1.0f, 0.0f, 0.0f, 1.0f};
+    case kSurfaceTransformHorizontalMirrorRotate90: return ClipRotation{0.0f, 1.0f, 1.0f, 0.0f};
+    case kSurfaceTransformHorizontalMirrorRotate180: return ClipRotation{1.0f, 0.0f, 0.0f, -1.0f};
+    case kSurfaceTransformHorizontalMirrorRotate270: return ClipRotation{0.0f, -1.0f, -1.0f, 0.0f};
+    case kSurfaceTransformIdentity:
+    default: return ClipRotation{};
+  }
+}
+
+struct SurfaceTransformChoice {
+  uint32_t preTransform{kSurfaceTransformIdentity};
+  ClipRotation clipRotation{};
+  bool naturalExtent{false};
+};
+
+// capsFixed: VkSurfaceCapabilitiesKHR.currentExtent is a fixed extent
+// (width != UINT32_MAX). capsW/capsH are that extent; reqW/reqH are the
+// logical window size from the surface callback. A fixed extent equal to
+// the swapped logical size means the swapchain lives in natural
+// orientation: keep the surface transform and rotate clip coordinates.
+// Otherwise prefer IDENTITY so the compositor rotates like GLES.
+inline SurfaceTransformChoice chooseSurfaceTransform(uint32_t supportedTransforms,
+                                                     uint32_t currentTransform,
+                                                     bool capsFixed, uint32_t capsW, uint32_t capsH,
+                                                     uint32_t reqW, uint32_t reqH) {
+  const bool swapped = capsFixed && reqW != reqH && capsW == reqH && capsH == reqW;
+  if (!swapped && (supportedTransforms & kSurfaceTransformIdentity) != 0u) {
+    return SurfaceTransformChoice{kSurfaceTransformIdentity, ClipRotation{}, false};
+  }
+  return SurfaceTransformChoice{currentTransform,
+                                clipRotationForSurfaceTransform(currentTransform), swapped};
+}
+
 } // namespace ramen::v5

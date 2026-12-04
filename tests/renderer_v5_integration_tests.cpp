@@ -302,6 +302,55 @@ int main() {
             "edge-overlapping meshlet stays visible");
   }
 
+  // Surface pre-transform fix (device defect 2026-12-04): the Pixel
+  // landscape surface (2404x1080 logical, ROTATION_90) presented the
+  // Vulkan scene rotated 90 degrees because the swapchain claimed the
+  // surface rotation as pre-applied while shaders emitted upright
+  // logical clip. The choice helper must pick IDENTITY when the fixed
+  // extent already matches the logical window, and the inverse clip
+  // rotation when the fixed extent is the swapped (natural) size.
+  {
+    using namespace ramen::v5;
+    const uint32_t all = kSurfaceTransformIdentity | kSurfaceTransformRotate90 |
+                         kSurfaceTransformRotate180 | kSurfaceTransformRotate270;
+    const auto logical = chooseSurfaceTransform(all, kSurfaceTransformRotate90,
+                                                true, 2404, 1080, 2404, 1080);
+    require(logical.preTransform == kSurfaceTransformIdentity && !logical.naturalExtent,
+            "logical extent chooses IDENTITY pre-transform");
+    require(logical.clipRotation.m00 == 1.0f && logical.clipRotation.m11 == 1.0f &&
+            logical.clipRotation.m01 == 0.0f && logical.clipRotation.m10 == 0.0f,
+            "logical extent keeps identity clip rotation");
+
+    const auto natural = chooseSurfaceTransform(all, kSurfaceTransformRotate90,
+                                                true, 1080, 2404, 2404, 1080);
+    require(natural.preTransform == kSurfaceTransformRotate90 && natural.naturalExtent,
+            "swapped extent keeps the surface transform");
+    // Logical right (1,0) must land on framebuffer down (0,1): the
+    // ROTATE_90 surface maps framebuffer down to display right.
+    const float fx = natural.clipRotation.m00 * 1.0f + natural.clipRotation.m01 * 0.0f;
+    const float fy = natural.clipRotation.m10 * 1.0f + natural.clipRotation.m11 * 0.0f;
+    require(fx == 0.0f && fy == 1.0f, "ROTATE_90 clip rotation maps logical right to framebuffer down");
+    // Logical down (0,1) must land on framebuffer left (-1,0).
+    const float gx = natural.clipRotation.m00 * 0.0f + natural.clipRotation.m01 * 1.0f;
+    const float gy = natural.clipRotation.m10 * 0.0f + natural.clipRotation.m11 * 1.0f;
+    require(gx == -1.0f && gy == 0.0f, "ROTATE_90 clip rotation maps logical down to framebuffer left");
+
+    const auto r270 = clipRotationForSurfaceTransform(kSurfaceTransformRotate270);
+    require(r270.m00 == 0.0f && r270.m01 == 1.0f && r270.m10 == -1.0f && r270.m11 == 0.0f,
+            "ROTATE_270 clip rotation is the inverse rotation");
+    const auto r180 = clipRotationForSurfaceTransform(kSurfaceTransformRotate180);
+    require(r180.m00 == -1.0f && r180.m11 == -1.0f, "ROTATE_180 clip rotation flips both axes");
+    const auto noIdentity = chooseSurfaceTransform(kSurfaceTransformRotate90,
+                                                   kSurfaceTransformRotate90,
+                                                   true, 2404, 1080, 2404, 1080);
+    require(noIdentity.preTransform == kSurfaceTransformRotate90,
+            "missing IDENTITY support falls back to the surface transform");
+    const auto square = chooseSurfaceTransform(all, kSurfaceTransformRotate90,
+                                               true, 1080, 1080, 1080, 1080);
+    require(square.preTransform == kSurfaceTransformIdentity && !square.naturalExtent,
+            "square extent is never treated as swapped");
+  }
+
   std::cout << "renderer_v5_integration_tests: ALL " << gChecks << " checks passed!\n";
   return 0;
 }

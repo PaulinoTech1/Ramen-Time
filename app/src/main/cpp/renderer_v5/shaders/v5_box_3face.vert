@@ -18,6 +18,7 @@ layout(push_constant) uniform BoxPush {
     vec4 projection; // offsetY, invHalfW, invHalfH, invDepthDiv (1/20 or 1/26)
     vec4 viewDir;    // xyz = ortho view dir (0, tiltZ, tiltY), w = passMode (0=color, 1=shadow)
     mat4 shadowMatrix;
+    vec4 clipRot;    // logical->framebuffer clip rotation (surface pre-transform inverse)
 } pc;
 
 layout(location = 0) out vec3 vColor;
@@ -86,7 +87,10 @@ void main() {
         (wp.y * pc.cam.z - (wp.z - pc.cam.y) * pc.cam.w + pc.projection.x) * pc.projection.z,
         (-(wp.z - pc.cam.y) * pc.cam.z - wp.y * pc.cam.w) * pc.projection.w
     );
-    gl_Position = vec4(projected.x, -projected.y, projected.z * 0.5 + 0.5, 1.0);
+    vec2 logicalClip = vec2(projected.x, -projected.y);
+    vec2 fbClip = vec2(pc.clipRot.x * logicalClip.x + pc.clipRot.y * logicalClip.y,
+                       pc.clipRot.z * logicalClip.x + pc.clipRot.w * logicalClip.y);
+    gl_Position = vec4(fbClip, projected.z * 0.5 + 0.5, 1.0);
     vColor = b.colorAndPad.rgb * faceShade;
     vShadowUv = vec3(sc.xy / max(sc.w, 1e-6) * 0.5 + 0.5, sc.z / max(sc.w, 1e-6));
 
