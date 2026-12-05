@@ -193,7 +193,7 @@ int main() {
   for(const auto& m:markers) { if(has(m.line," [ACTIVE]")) { ++activeLines; if(m.area==AreaId::Canal) canalActive=true; } }
   require(activeLines==1,"B-15: exactly one marker line carries [ACTIVE]");
   require(canalActive,"B-15: the [ACTIVE] marker sits under Canal");
-  require(h->explorationGoal()=="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Take the west gate.","B-15: guidance is the errand line during dormancy");
+  require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate.","B-15: guidance is the errand line during dormancy");
   require(h->mapDestinationEffective()==AreaId::SouthbridgeStreet,"B-15: map default is the campaign area during dormancy");
  }
  // Voice/screen agreement (DEV-4): the story line is suppressed in
@@ -202,7 +202,7 @@ int main() {
   auto dueStory=[]() { auto h=phaseFixture(2); setLifecycle(*h,4,2); h->story.visits=4; setLifecycle(*h,0,2); return h; };
   { auto h=dueStory(); const std::string voice=voiceGuideText(*h,1); require(has(voice,"Story quest: The Topology of Rain"),"voice: story line spoken with no pick"); }
   { auto h=dueStory(); require(h->setActiveQuest(0),"voice: set"); const std::string voice=voiceGuideText(*h,1); require(has(voice,"Next: Solo Bowl."),"voice: quest line spoken with a pick"); require(lacks(voice,"Story quest:"),"voice: story line suppressed with a pick"); }
-  { auto h=phaseFixture(1); setLifecycle(*h,4,2); h->story.visits=4; setLifecycle(*h,0,2); require(h->setActiveQuest(0),"voice: set during Recovery"); const std::string voice=voiceGuideText(*h,1); require(has(voice,"Story quest: The Topology of Rain"),"voice: story line spoken during Recovery dormancy"); require(has(voice,"The errand: fetch bowls from Miss Ramen"),"voice: errand line spoken during dormancy"); }
+  { auto h=phaseFixture(1); setLifecycle(*h,4,2); h->story.visits=4; setLifecycle(*h,0,2); require(h->setActiveQuest(0),"voice: set during Recovery"); const std::string voice=voiceGuideText(*h,1); require(has(voice,"Story quest: The Topology of Rain"),"voice: story line spoken during Recovery dormancy"); require(has(voice,"The errand: finish the tour at Miss Ramen"),"voice: errand line spoken during dormancy"); }
  }
  std::cout<<"r2_bridge: "<<checks<<" checks passed\n";
  return 0;

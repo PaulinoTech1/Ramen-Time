@@ -112,5 +112,24 @@ int main() {
   s.regional.reset();
   require(!s.regionalActive(),"no regional fight is active after the fight ends");
  }
+ // --- F1: the Recovery campaign journal entry and its cursor line.
+ // Derived by Session (objectiveState/explorationGoal), passed via
+ // the context; no quest record, no persisted state.
+ {
+  Session s; s.progress.defeats=1;
+  const QuestDerivationInputs in{s.quests,s.story,s.hospital,s.fortune,s.winter,s.world};
+  QuestJournalContext ctx{in,&s.bossProgress,&s.progress,&s.loadouts};
+  require(questJournalText(ctx).find("The errand")==std::string::npos,"f1: no Recovery entry without the derived flag");
+  ctx.recoveryActive=s.recoveryObjectiveActive();
+  ctx.recoveryArea=s.objectiveState().area;
+  ctx.recoveryNext=s.explorationGoal();
+  const std::string text=questJournalText(ctx);
+  require(text.find(" [*] The errand (active)")!=std::string::npos,"f1: Recovery entry lists in the journal");
+  require(text.find(ctx.recoveryNext)!=std::string::npos,"f1: journal body is the guide head line");
+  require(text.find("No quests discovered yet")==std::string::npos,"f1: Recovery entry replaces the empty-journal line");
+  const std::string targets=questJournalTargetsText(ctx);
+  const std::string expect="-1,2,"+std::to_string(static_cast<int>(AreaId::SouthbridgeStreet))+",0\n";
+  require(targets.rfind(expect,0)==0,"f1: targets query heads with the campaign cursor line");
+ }
  std::cout<<"pause menu tests: "<<checks<<" checks passed\n";
 }

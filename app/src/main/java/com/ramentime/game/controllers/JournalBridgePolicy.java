@@ -53,7 +53,9 @@ final class JournalBridgePolicy {
     int lifecycle=Integer.parseInt(parts[1]);
     int area=Integer.parseInt(parts[2]);
     int visited=Integer.parseInt(parts[3]);
-    if(quest<0 || quest>=24) continue;
+    // Quest -1 is the Recovery campaign entry (F1): cursor-visible,
+    // never pickable (cursorPickable requires quest>=0).
+    if(quest<-1 || quest>=24) continue;
     if(lifecycle<1 || lifecycle>3) continue;
     if(area<-1 || area>9) continue;
     if(visited!=0 && visited!=1) continue;
@@ -77,7 +79,7 @@ final class JournalBridgePolicy {
  /** True when the cursor entry exists and is pickable. */
  static boolean cursorPickable(List<Target> targets,int cursor) {
   if(targets==null || cursor<0 || cursor>=targets.size()) return false;
-  return isPickable(targets.get(cursor).lifecycle);
+  return targets.get(cursor).quest>=0 && isPickable(targets.get(cursor).lifecycle);
  }
 
  /** Move the cursor one step with wrap. An empty list yields -1; a

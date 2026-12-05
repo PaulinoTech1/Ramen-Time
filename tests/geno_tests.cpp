@@ -1,7 +1,7 @@
 // Chef Geno (Pixel feedback, Boss 2026-11-08): losing the opening fight
 // forces the player outside the Market, where Chef Geno greets them
 // (title "Tenka Manmen no Hasha · Ajitama Musō no Shinsen") with an
-// errand: fetch bowls from Miss Ramen on Southbridge Street (Boss
+// errand: finish the tour at Miss Ramen on Southbridge Street (Boss
 // 2026-11-15: world building, not another boss fight). The roster line
 // still names the real leveling path (Feel Alive A30: bosses, cooking,
 // quests; no unvisitable shop). The first greeting is saved;
@@ -73,6 +73,7 @@ int main() {
   s.step(idle(),1); // release tick
   auto talk=idle(); talk[0].interact=true; s.step(talk,1);
   require(s.ambientText.find("Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen)")!=std::string::npos,"talking to Geno shows his full title");
+  require(s.ambientText.find("The errand first")!=std::string::npos && s.ambientText.find("west gate")!=std::string::npos,"F4: Geno points at the errand during Recovery");
  }
  // Every game line that names Geno carries his full title.
  {

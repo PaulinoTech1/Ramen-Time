@@ -267,15 +267,15 @@ int main() {
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
   const auto goal=s.explorationGoal();
-  require(has(goal,"Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Take the west gate."),"errand line drops the bare name");
+  require(has(goal,"Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate."),"errand line drops the bare name");
   require(lacks(goal,"Geno"),"errand line mentions no name at all");
   s.world.area=AreaId::TechnocopiaLobby;
-  require(has(s.explorationGoal(),"The errand: fetch bowls from Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate."),"Technocopia errand line drops the bare name");
+  require(has(s.explorationGoal(),"The errand: finish the tour at Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate."),"Technocopia errand line drops the bare name");
   s.world.area=AreaId::Canal;
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"guarded-pocket errand line keeps the retreat");
   require(lacks(s.explorationGoal(),"Geno"),"guarded-pocket errand line mentions no name");
   s.world.area=AreaId::SouthbridgeStreet;
-  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm to examine it, step inside, and order a bowl to carry back. Outside examines left: 5 of 5. Do not leave Southbridge Street until the tour is done.","Southbridge objective states the diner action plus the remaining-press counter (wayfinding re-pin: the five-times prose is subsumed by the counter; the do-not-leave clause is kept)");
+  require(s.explorationGoal()=="Next: Miss Ramen is the lunch car diner on the west side. Press Confirm to examine it, step inside, and finish the tour. Outside examines left: 5 of 5. Do not leave Southbridge Street until the tour is done.","Southbridge objective states the diner action plus the remaining-press counter (wayfinding re-pin: the five-times prose is subsumed by the counter; the do-not-leave clause is kept)");
  }
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
@@ -286,6 +286,15 @@ int main() {
   s.world.area=AreaId::TechnocopiaResearch;
   require(s.explorationGoal()=="Next: The errand is done. Exit to Portland Street and return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.","errand-done Technocopia line names the exit + the counter action");
   require(lacks(s.explorationGoal(),"Retry the chicken"),"no retry line keeps the old underspecified wording");
+ }
+ {
+  // F6: mid-path to level 2, the errand-done line names the
+  // remaining designed XP steps; at level 2 the clause drops.
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1; s.progress.result=RunResult::Defeat;
+  s.missInterior.sequenceComplete=true; s.levels[0].level=1; s.levels[0].xp=50;
+  require(has(s.explorationGoal(),"First cook 25 XP and Mabel's first service 25 XP reach Level 2."),"errand-done line names the level-2 XP steps mid-path");
+  s.levels[0].level=2;
+  require(lacks(s.explorationGoal(),"reach Level 2"),"errand-done line drops the XP steps at level 2");
  }
  {
   // F14 append: seals before the opening victory ride the Recovery
@@ -299,13 +308,13 @@ int main() {
   HEAP_SESSION(z); exploreIn(z,AreaId::Market,1); z.progress.defeats=1; z.progress.result=RunResult::Defeat;
   require(lacks(z.explorationGoal(),"Seals:"),"zero seals append nothing");
   HEAP_SESSION(f); exploreIn(f,AreaId::Market,1);
-  require(f.explorationGoal()=="Next: Win the fight.","fresh game shows the opening step: win the fight (Batch E)");
+  require(f.explorationGoal()=="Next: Fight.","fresh game shows the opening step: the fight (Batch E)");
  }
  // --- Second defeat (F4) + lesson bowl wording (F5). ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); s.progress.defeats=1;
   s.openingDefeatGuidance();
-  require(has(s.ambientText,"Take the west gate to Portland Street") && has(s.ambientText,"Finish the tour, then order bowls to carry back for the party"),"first-defeat lesson names the tour-then-order path");
+  require(has(s.ambientText,"Take the west gate to Portland Street, then the south gate to Southbridge Street") && has(s.ambientText,"Finish the tour, eat well"),"first-defeat lesson names the tour path");
   require(lacks(s.ambientText,"Bring bowls back"),"first-defeat lesson drops the inaccurate bowl promise");
   require(has(s.ambientText,"Tenka Manmen no Hasha"),"lesson header carries the full title");
   require(s.ambientTextTicks==1200,"lesson keeps its 1200-tick display");

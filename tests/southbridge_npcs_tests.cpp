@@ -173,6 +173,19 @@ int main() {
   require(s.npcs.ownerExploitationEstablished(),"all three facts establish the exploitation chain");
   require(knowsFact(s.npcMemory,MemorySubject::Vance,NpcFact::ExposedDeception),"the Vance ExposedDeception memory fact is set once the chain completes");
  }
+ // --- F4: during Recovery, June points at the tour state ---
+ {
+  Session s; exploreIn(s,AreaId::SouthbridgeStreet);
+  s.clock.minuteOfDay=12*60; s.progress.defeats=1; s.step(idle(),15);
+  talkTo(s,-2.5f,-2.f);
+  require(s.ambientText.find("Start with the car outside")!=std::string::npos,"F4: June points at the exterior examines first");
+  s.missRamen.sequenceComplete=true; s.step(idle(),15);
+  talkTo(s,-2.5f,-2.f);
+  require(s.ambientText.find("Tour beats left inside: 5")!=std::string::npos,"F4: June counts the interior beats left");
+  s.missInterior.sequenceComplete=true; s.step(idle(),15);
+  talkTo(s,-2.5f,-2.f);
+  require(s.ambientText.find("Tour's done")!=std::string::npos,"F4: June names the finished tour");
+ }
  std::cout<<"southbridge-npcs checks="<<checks<<" PASS; 4 locals, evidence chain, RTSBNPC 1 round-trip\n";
  return 0;
 }

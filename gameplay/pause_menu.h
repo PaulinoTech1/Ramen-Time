@@ -104,6 +104,15 @@ struct QuestJournalContext {
  // Discovered/Active entry naming this quest, so a stale or completed
  // value can never mark a completed entry.
  int activeQuest{-1};
+ // Intuitiveness (F1): the Recovery campaign objective, derived by
+ // Session::objectiveState/explorationGoal and passed in by the
+ // caller (the single derivation stays in Session). While active,
+ // the journal synthesizes a campaign entry and the targets query
+ // emits its matching cursor line (quest -1: visible, never
+ // pickable). Defaults keep every existing caller byte-identical.
+ bool recoveryActive=false;
+ AreaId recoveryArea=AreaId::Count;
+ std::string recoveryNext;
 };
 // The target a journal entry points at and the trigger area a legacy
 // Npc key resolves in are questViewTarget and questTriggerArea in
@@ -470,6 +479,14 @@ inline std::string questJournalText(const QuestJournalContext& ctx) {
  std::string out="QUEST JOURNAL\n";
  std::string active,completed;
  int done=0,known=0;
+ // Intuitiveness (F1): the Recovery campaign entry heads the active
+ // section. Its body is the guide head's own line (ctx.recoveryNext,
+ // Session::explorationGoal), so journal and guide cannot disagree.
+ // It is not one of the 24 quest records and stays out of the count.
+ if(ctx.recoveryActive) {
+  active+=" [*] The errand (active)\n";
+  if(!ctx.recoveryNext.empty()) active+=wrapJournalText(ctx.recoveryNext,"    ",140)+"\n";
+ }
  for(int q=0;q<kQuestCount;q++) {
   const QuestStageView view=questStageView(q,ctx.derivation);
   if(view.record==nullptr || view.lifecycle==0) continue;
@@ -482,8 +499,8 @@ inline std::string questJournalText(const QuestJournalContext& ctx) {
  }
  out+=active;
  if(done>0) out+="--- Completed ---\n"+completed;
- if(known==0) out+="No quests discovered yet.\n";
- else out+=std::string("Complete: ") + std::to_string(done) + "/" + std::to_string(known) + " known, of " + std::to_string(kQuestCount) + " quests.\n";
+ if(known==0 && !ctx.recoveryActive) out+="No quests discovered yet.\n";
+ else if(known>0) out+=std::string("Complete: ") + std::to_string(done) + "/" + std::to_string(known) + " known, of " + std::to_string(kQuestCount) + " quests.\n";
  return out;
 }
 // Batch C (R2): the S2 journal target list, the data path behind the
@@ -504,6 +521,16 @@ inline std::string questJournalText(const QuestJournalContext& ctx) {
 // lock-and-call over this function, like questJournalText.
 inline std::string questJournalTargetsText(const QuestJournalContext& ctx) {
  std::string out;
+ // Intuitiveness (F1): the Recovery campaign entry's cursor line,
+ // first in journal order. Quest -1 marks a campaign entry: the
+ // cursor can rest on it, Confirm and the bridge treat it as
+ // unpickable (JournalBridgePolicy requires quest>=0 to pick).
+ if(ctx.recoveryActive) {
+  const QuestTargetContext recoveryCtx{&ctx.derivation.world,ctx.bosses,AreaId::Count};
+  const int area=ctx.recoveryArea!=AreaId::Count?static_cast<int>(ctx.recoveryArea):-1;
+  const int visited=area>=0 && targetAreaVisited(recoveryCtx,ctx.recoveryArea)?1:0;
+  out+="-1,2,"+std::to_string(area)+","+std::to_string(visited)+"\n";
+ }
  auto emit=[&](bool completedPass) {
   for(int q=0;q<kQuestCount;q++) {
    const QuestStageView view=questStageView(q,ctx.derivation);
@@ -545,7 +572,7 @@ inline std::string questJournalText(const QuestLog& log) {
  world.visited=(1u<<static_cast<unsigned>(kWorldAreas))-1u;
  BossProgress bosses;
  const QuestDerivationInputs in{log,narrative,hospital,fortune,winter,world};
- QuestJournalContext ctx{in,&bosses,nullptr,nullptr};
+ QuestJournalContext ctx{in,&bosses,nullptr,nullptr,true,-1,false,AreaId::Count,""};
  ctx.gateUnreachedBeats=false;
  return questJournalText(ctx);
 }

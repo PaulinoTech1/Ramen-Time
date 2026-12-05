@@ -2065,7 +2065,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    hudDirty=false;
    StringBuilder text=new StringBuilder("RAMEN TIME | WORCESTER PUBLIC MARKET"+(paused?" | PAUSED - Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" to resume / "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+" controllers":"")+"\n").append(openingText()).append('\n');
    String cine=cinematicText(); if(!cine.isEmpty() && !FightHudPolicy.isLiveQtePrompt(cine)) text.append(cineHud(cine)).append('\n'); // single-surface rule: the central cue carries a live prompt (including tutorial practice), so the body never duplicates it; unlike the fight branch there is no live-fight gate because the cue shows for any live prompt
-   if(!walkingScene || paused) text.append(snapshot[126]>=3?"Left stick: walk | Confirm: interact":snapshot[126]<1?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" or "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?"Hold "+buttonLabel(controllers.keyCodeFor(-1,"Charge"))+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue.":"");
+   // Intuitiveness (F5): the walking footer names movement input
+   // during unpaused walking too, so declining the tutorial offer
+   // never leaves movement unnamed.
+   if(snapshot[126]>=3) text.append("Left stick: walk | Confirm: interact");
+   else if(!walkingScene || paused) text.append(snapshot[126]<1?"Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" or "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" (touch: tap right side): continue | Left stick up/down: choose":snapshot[126]==1?"Hold "+buttonLabel(controllers.keyCodeFor(-1,"Charge"))+" to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue.":"");
    // Single-surface rule: the opening names disconnected players only; ready players state nothing (the lobby already taught assignments). The token rides under the title line, as in the world branch (DEV-131).
    final String label=profileLabel(HudFocus.withDisconnected(text.toString(),controllers.assignments.identities,controllers.assignments.devices)); runOnUiThread(()->showHud(label));
   }

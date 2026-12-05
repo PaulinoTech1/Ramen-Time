@@ -84,7 +84,7 @@ int main() {
   }
   // Campaign literals, no pick (R1 M0 pins, repeated as identity pins).
   { auto h=std::make_unique<Session>(); require(h->explorationGoal()=="Next: Order at the counter. Press Confirm to continue.","D-1: None line is the opening line (Batch E: None yields the opening line)"); }
-  { auto h=std::make_unique<Session>(); h->progress.defeats=1; require(h->explorationGoal()=="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Take the west gate.","D-1: Recovery line"); }
+  { auto h=std::make_unique<Session>(); h->progress.defeats=1; require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate.","D-1: Recovery line"); }
   { auto h=nextSeal(); require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","D-1: NextSeal line"); }
   { auto h=nextSeal(); grantSeals(*h); require(h->explorationGoal()=="Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Press Confirm to challenge it again.","D-1: GoldenRematch line"); }
   { auto h=nextSeal(); grantSeals(*h); grantGoldenDefeat(*h); require(h->explorationGoal()=="Next: Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side. Take the west gate.","D-1: Convergence line"); }
@@ -145,7 +145,7 @@ int main() {
    require(h->setActiveQuest(4),"D-7: setter accepts during Recovery");
    require(h->validatedActiveQuest()==4,"D-7: pick stays valid during dormancy");
    require(!h->activeQuestGuidanceActive(),"D-7: guidance dormant in Recovery");
-   require(h->explorationGoal()=="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Take the west gate.","D-7: errand line during dormancy");
+   require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate.","D-7: errand line during dormancy");
    require(h->mapDestinationEffective()==AreaId::SouthbridgeStreet,"D-7: campaign map default during dormancy");
    h->progress.openingVictory=true; h->progress.victories=1;
    require(h->activeQuestGuidanceActive(),"D-7: reactivated after the phase change");
@@ -230,7 +230,7 @@ int main() {
   { auto h=dueStory(); require(h->setActiveQuest(0),"D-12: set other quest"); const std::string guide=h->explorationGuideText(1); require(has(guide,"Next: Solo Bowl."),"D-12: quest line shows with a pick"); require(lacks(guide,"Story quest:"),"D-12: story line suppressed with a pick"); }
   { auto h=dueStory(); require(h->setActiveQuest(4),"D-12: set the due quest itself"); const std::string guide=h->explorationGuideText(1); require(has(guide,"Next: The Topology of Rain."),"D-12: due quest line shows as the active line"); require(lacks(guide,"Story quest:"),"D-12: story line suppressed when its own quest is picked"); }
   { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.exploring=true; setLifecycle(*h,4,2); h->story.visits=4; setLifecycle(*h,0,2); require(h->setActiveQuest(0),"D-12: set during Recovery");
-    const std::string guide=h->explorationGuideText(1); require(has(guide,"The errand: fetch bowls from Miss Ramen"),"D-12: errand line during dormancy"); require(has(guide,"Story quest: The Topology of Rain"),"D-12: story line stays during Recovery dormancy"); }
+    const std::string guide=h->explorationGuideText(1); require(has(guide,"The errand: finish the tour at Miss Ramen"),"D-12: errand line during dormancy"); require(has(guide,"Story quest: The Topology of Rain"),"D-12: story line stays during Recovery dormancy"); }
   { auto neverPicked=dueStory(); auto clearedPick=dueStory(); require(clearedPick->setActiveQuest(0),"D-12 cleared: set"); clearedPick->clearActiveQuest();
     const std::string clearedGuide=clearedPick->explorationGuideText(1); const std::string freshGuide=neverPicked->explorationGuideText(1);
     require(clearedGuide==freshGuide,"D-12 cleared: guide equals the never-picked guide");

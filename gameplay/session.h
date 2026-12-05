@@ -480,7 +480,7 @@ struct Session {
    o.phase=ObjectivePhase::Recovery;
    // Boss 2026-11-15: after losing the first boss, the next step is
    // world building, not another boss fight. Geno's errand sends the
-   // party to Miss Ramen on Southbridge Street to fetch bowls, by the
+   // party to Miss Ramen on Southbridge Street to finish the tour, by the
    // unguarded west route (Market -> Portland Street -> Southbridge
    // Street). The errand is done when the Miss Ramen interior sequence
    // is complete (RTMISSIN, monotonic, already persisted); the
@@ -594,6 +594,30 @@ struct Session {
    line="A boss guards the "+sideWord+" gate here in "+here+". Defeat it first, then "+take;
   return line+alternativeRouteClause(target,route)+pocketWarn;
  }
+ // Intuitiveness (F7): the whole route gate by gate, composed from
+ // objectiveRoute's path and each hop's gate side, for lines that
+ // name the full route (the Geno lesson). Derived, never restated:
+ // "Take the west gate to Portland Street, then the south gate to
+ // Southbridge Street". "" when no route or already there.
+ std::string routeGateText(AreaId target) const {
+  if(target==AreaId::Count || target==world.area) return "";
+  const auto route=objectiveRoute(world.area,target,bossProgress);
+  if(route.path.size()<2) return "";
+  std::string out;
+  for(std::size_t hop=0;hop+1<route.path.size();hop++) {
+   const auto& def=kAreas[static_cast<std::size_t>(route.path[hop])];
+   const auto next=route.path[hop+1];
+   int side=0;
+   if(next==def.east) side=1;
+   else if(next==def.west) side=-1;
+   else if(next==def.south) side=-2;
+   else if(next==def.north) side=2;
+   else return "";
+   if(hop==0) out+="Take the "+std::string(gateSideWord(side))+" gate to "+areaShortName(next);
+   else out+=", then the "+std::string(gateSideWord(side))+" gate to "+areaShortName(next);
+  }
+  return out;
+ }
  // F11 direction clause for the endgame objective lines: from the
  // Technocopia interiors the hop is the exit plus the first gate from
  // Portland Street (the interior has no street gate, so a direction
@@ -672,9 +696,19 @@ struct Session {
    case OpeningStage::InsideMarket: return "Next: Walk to the north ramen counter and press Confirm to order.";
    case OpeningStage::Dialogue: return "Next: Order at the counter. Press Confirm to continue.";
    case OpeningStage::Entrance: return "Next: Watch for the prompt, then fight.";
-   case OpeningStage::Fight: return "Next: Win the fight.";
+   case OpeningStage::Fight: return "Next: Fight.";
   }
-  return "Next: Win the fight.";
+  return "Next: Fight.";
+ }
+ // Intuitiveness (F1): the Recovery campaign objective as journal and
+ // map surfaces read it. One derivation (objectiveState), no record,
+ // no persisted state: the journal entry and map marker synthesize
+ // from this while the phase is Recovery, so they cannot drift from
+ // the guide head.
+ bool recoveryObjectiveActive() const { return objectiveState().phase==ObjectivePhase::Recovery; }
+ std::string recoveryObjectiveShort() const {
+  if(!recoveryObjectiveActive()) return "";
+  return missInterior.sequenceComplete?"Prepare at the Market counter for the rematch":"Finish the Miss Ramen tour";
  }
  std::string explorationGoal() const {
   // Session A O2 (2026-11-26): the suite pause panel showed campaign
@@ -705,11 +739,10 @@ struct Session {
   }
   if(o.phase==ObjectivePhase::None) return openingGuidanceLine();
   if(o.phase==ObjectivePhase::Recovery) {
-   // Geno's errand (Boss 2026-11-15): fetch bowls from Miss Ramen, the
-   // other ramen shop with a door the party can walk through. The tour
-   // ends with ordering the house bowl, and the tray carries bowls back
-   // to the Market, so the interior sequence completing is the errand
-   // completing. The west route is unguarded at every hop, so the
+   // Geno's errand (Boss 2026-11-15): finish the Miss Ramen tour, the
+   // other ramen shop with a door the party can walk through. The
+   // interior sequence completing is the errand completing; ordering
+   // bowls is a separate post-tour menu and is never required. The west route is unguarded at every hop, so the
    // errand never funnels the party into a boss fight; from the
    // guarded east pockets the Collect retreat is the way back, and
    // the Technocopia exit leads to Portland Street. F12: the display
@@ -733,6 +766,12 @@ struct Session {
     if(world.area==AreaId::Market) line="Next: Strengthen your bowl and equipment: open the Bowl Builder at the ramen counter, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
     else if(world.inTechnocopia()) line="Next: The errand is done. Exit to Portland Street and return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
     else line="Next: The errand is done. Press Square (Collect) to return to the Market, then open the Bowl Builder at the ramen counter to strengthen your bowl and equipment, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.";
+    // Intuitiveness (F6): while a party member is mid-path to level 2,
+    // name the remaining designed XP steps (first cook, Mabel's first
+    // service), reusing the defeat lesson's derivation, so a
+    // guidance-following player does not reach the rematch at level 1.
+    bool midPath=false; for(const auto& c:levels) if(c.level<2 && c.xp>0) midPath=true;
+    if(midPath) line+=" First cook 25 XP and Mabel's first service 25 XP reach Level 2.";
    }
    else if(world.area==AreaId::SouthbridgeStreet) {
     // Wayfinding (re-base): the patch's shorter diner sentence plus
@@ -742,7 +781,7 @@ struct Session {
     // tells the player not to abandon the tour mid-way. The "five
     // times outside / five more times inside" prose is subsumed by
     // the counter ("Outside examines left: 5 of 5." fresh).
-    line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm to examine it, step inside, and order a bowl to carry back.";
+    line="Next: "+errandName+" is the lunch car diner on the west side. Press Confirm to examine it, step inside, and finish the tour.";
     if(!missRamen.sequenceComplete) {
      const int left=std::max(0,MissRamenExterior::stepCount()-missRamen.interactionsThisVisit);
      line+=" Outside examines left: "+std::to_string(left)+" of "+std::to_string(MissRamenExterior::stepCount())+".";
@@ -754,9 +793,9 @@ struct Session {
    }
    else if(world.area==AreaId::Market || world.area==AreaId::PortlandStreet || world.area==AreaId::QuinsigamondLake) {
     const auto dir=firstGateDirection(AreaId::SouthbridgeStreet);
-    line="Next: The errand: fetch bowls from "+errandPlace+". "+dir+".";
+    line="Next: The errand: finish the tour at "+errandPlace+". "+dir+".";
    }
-   else if(world.inTechnocopia()) line="Next: The errand: fetch bowls from "+errandPlace+". Exit to Portland Street, then take the south gate.";
+   else if(world.inTechnocopia()) line="Next: The errand: finish the tour at "+errandPlace+". Exit to Portland Street, then take the south gate.";
    else {
     // Recovery detour: when the FIRST hop toward Southbridge is
     // unguarded (Kelley east, Norwich east), point at that gate
@@ -772,9 +811,9 @@ struct Session {
     const auto route=objectiveRoute(world.area,AreaId::SouthbridgeStreet,bossProgress);
     const auto dir=firstGateDirection(AreaId::SouthbridgeStreet);
     if(!dir.empty() && !route.path.empty() && route.firstOriginGuard==BossId::Count)
-     line="Next: The errand: fetch bowls from "+errandPlace+". "+dir+".";
+     line="Next: The errand: finish the tour at "+errandPlace+". "+dir+".";
     else
-     line="Next: The errand: fetch bowls from "+errandPlace+". Press Square (Collect) to return to the Market, then take the west gate to Portland Street and the south gate.";
+     line="Next: The errand: finish the tour at "+errandPlace+". Press Square (Collect) to return to the Market, then take the west gate to Portland Street and the south gate.";
    }
    // F14 (append only): seals earned before the opening victory stay
    // visible on the Recovery line. Recovery implies !openingVictory,
@@ -3696,7 +3735,13 @@ struct Session {
    // a tray (ordering is separate and ticket-gated), so this variant
    // claims only that the errand is done.
    if(missInterior.sequenceComplete) ambientText+="That chicken can wait. The errand is done. Eat well at the counter, open the Bowl Builder to strengthen your bowl and equipment, and return for sovereignty over the Sacred Ajitama when ready.";
-   else ambientText+="That chicken can wait. Take the west gate to Portland Street, then the south gate to Southbridge Street.\nMiss Ramen, the old lunch car diner, still serves its house bowl, the #812. Finish the tour, then order bowls to carry back for the party, eat well, and return for sovereignty over the Sacred Ajitama.";
+   else {
+    // Intuitiveness (F7): the route composes from the same first-hop
+    // derivation the guide head uses, never a hand-restated copy; the
+    // guide carries later hops on arrival.
+    const auto genoDir=routeGateText(AreaId::SouthbridgeStreet);
+    ambientText+="That chicken can wait. "+(genoDir.empty()?std::string("Head to Southbridge Street"):genoDir)+".\nMiss Ramen, the old lunch car diner, still serves its house bowl, the #812. Finish the tour, eat well, and return for sovereignty over the Sacred Ajitama.";
+   }
    progress.genoGreeted=false; progress.changed();
    genoScene.begin();
   }
@@ -5327,6 +5372,17 @@ struct Session {
      const auto nearSb=static_cast<SouthbridgeNpcId>(resolvedId);
      if(!world.nearGate(i)) {
       recordSouthbridgeTalkMemory(nearSb,static_cast<int>(i));
+      // Intuitiveness (F4): during Recovery, June points at the tour
+      // state instead of rotating lines; rotation is not consumed.
+      // Counts reuse the guide head's derivation.
+      if(nearSb==SouthbridgeNpcId::JuneCook && recoveryObjectiveActive()) {
+       std::string juneLine;
+       if(missInterior.sequenceComplete) juneLine="\"Tour's done. Order when you're ready.\"";
+       else if(!missRamen.sequenceComplete) juneLine="\"Start with the car outside. Look it over proper, then step inside.\"";
+       else { const int left=std::max(0,MissRamenInterior::stepCount()-missInterior.interactionsThisVisit); juneLine="\"Tour beats left inside: "+std::to_string(left)+". Keep going.\""; }
+       ambientText=std::string(southbridgeNpcDef(nearSb).name)+": "+juneLine; ambientTextTicks=240;
+       world.requireRelease(); return;
+      }
       // Historical NPCs (M16): the local's rotating line, then one
       // history remark when they know something about this street.
       std::string talkText=std::string(southbridgeNpcDef(nearSb).name)+": "+southbridgeNpcs.talk(nearSb);
@@ -5366,6 +5422,16 @@ struct Session {
      // without consuming rotation (see questDialogueOverrideForNpc).
      const QuestDerivationInputs questIn{quests,story,hospital,fortune,winter,world};
      if(const char* overrideLine=questDialogueOverrideForNpc(near,questIn)) { ambientText=displayName+": "+overrideLine; ambientTextTicks=240; world.requireRelease(); return; }
+     // Intuitiveness (F4): during Recovery, Geno points at the errand
+     // instead of rotating roster lines. Derived from objectiveState
+     // and the same first-hop direction the guide uses; rotation is
+     // not consumed, matching the override contract above.
+     if(near==NpcId::Geno && recoveryObjectiveActive()) {
+      std::string genoLine;
+      if(missInterior.sequenceComplete) genoLine="\"The errand is done. Eat, strengthen your bowl, then challenge the chicken again.\"";
+      else { const auto genoDir=firstGateDirection(AreaId::SouthbridgeStreet); genoLine="\"The errand first. "+(genoDir.empty()?std::string("Head to Southbridge Street"):genoDir+" toward Southbridge Street")+", and finish the Miss Ramen tour.\""; }
+      ambientText=displayName+": "+genoLine; ambientTextTicks=240; world.requireRelease(); return;
+     }
      const char* baseLine=npcs.talk(near);
      const char* tpuLine=npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs);
      ambientText=displayName+": "+(tpuLine!=nullptr?tpuLine:baseLine); ambientTextTicks=240;

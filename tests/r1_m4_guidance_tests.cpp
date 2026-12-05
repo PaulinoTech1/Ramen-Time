@@ -116,15 +116,15 @@ int main() {
  // are the old code's sentences: the resolver composes the same
  // place name ("Miss Ramen on Southbridge Street").
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::TechnocopiaResearch;
-   require(h->explorationGoal()=="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate.","m4: recovery errand from the research floor"); }
+   require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate.","m4: recovery errand from the research floor"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::TechnocopiaLobby;
-   require(h->explorationGoal()=="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate.","m4: recovery errand from the lobby"); }
+   require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Exit to Portland Street, then take the south gate.","m4: recovery errand from the lobby"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::QuinsigamondLake;
-   require(h->explorationGoal()=="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Take the west gate.","m4: recovery errand from the lake"); }
+   require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate.","m4: recovery errand from the lake"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::PortlandStreet;
-   require(h->explorationGoal()=="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Take the south gate via Green Street and Franklin Street.","m4: recovery errand from Portland Street"); }
+   require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the south gate via Green Street and Franklin Street.","m4: recovery errand from Portland Street"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::NorwichStreet;
-   require(h->explorationGoal()=="Next: The errand: fetch bowls from Miss Ramen on Southbridge Street. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","m4: recovery errand from Norwich Street"); }
+   require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","m4: recovery errand from Norwich Street"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; defeatRecord(*h,BossId::KettleWarden);
    requireNoBossName(h->explorationGoal(),"m4: recovery line with an early seal names no boss"); }
  // Direction pins (the M0 matrix pins all eight; these two anchor

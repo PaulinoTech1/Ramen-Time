@@ -159,8 +159,17 @@ inline std::string questMarkerText(const QuestRecord& rec,const QuestStageView& 
 // byte-identical. The caller passes the validated pick; a pick that
 // names a quest with no marker (discovered, gated, unvisited, or
 // no-area) changes nothing.
-inline std::vector<MapQuestMarker> questMapMarkers(const QuestDerivationInputs& in,const BossProgress* bosses,int activeQuest=-1) {
+inline std::vector<MapQuestMarker> questMapMarkers(const QuestDerivationInputs& in,const BossProgress* bosses,int activeQuest=-1,AreaId recoveryArea=AreaId::Count,const std::string& recoveryObjective="") {
  std::vector<MapQuestMarker> markers;
+ // Intuitiveness (F1): the Recovery campaign marker, derived by
+ // Session::objectiveState/recoveryObjectiveShort and passed in.
+ // Same eligibility as quest markers: a marker for an unvisited
+ // area is suppressed (the map destination already plots the
+ // errand); defaults keep existing callers byte-identical.
+ if(recoveryArea!=AreaId::Count && !recoveryObjective.empty()) {
+  const QuestTargetContext recoveryCtx{&in.world,bosses,AreaId::Count,false};
+  if(targetAreaVisited(recoveryCtx,recoveryArea)) markers.push_back(MapQuestMarker{recoveryArea,"* The errand: "+recoveryObjective});
+ }
  for(int q=0;q<kQuestCount;q++) {
   const QuestStageView view=questStageView(q,in);
   if(view.record==nullptr || view.lifecycle!=2) continue;

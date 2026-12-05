@@ -1,6 +1,6 @@
 // Post-defeat errand (Boss 2026-11-15): after losing the opening fight,
 // the next step is world building, not another boss fight. Geno's
-// guidance and the Recovery objective send the party to fetch bowls from
+// guidance and the Recovery objective send the party to finish the tour at
 // Miss Ramen on Southbridge Street, by the unguarded west route, and the
 // errand completes when the Miss Ramen interior sequence is done. The
 // derivation reads only durable records (RTPROGRESS defeats/opening
@@ -52,7 +52,7 @@ int main() {
  // --- No defeat, no errand: the opening guides the player. ---
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
-  require(s.explorationGoal()=="Next: Win the fight.","a fresh session names the opening step before the first defeat (Batch E)");
+  require(s.explorationGoal()=="Next: Fight.","a fresh session names the opening step before the first defeat (Batch E)");
   require(s.objectiveState().phase==Session::ObjectivePhase::None,"the objective phase is None before the first defeat");
  }
  // --- Defeat -> clue shown: Geno's guidance + the objective line. ---
@@ -96,7 +96,7 @@ int main() {
   require(has(s.explorationGoal(),"Take the west gate"),"the Lake beat names the west gate back to Southbridge");
   s.world.area=AreaId::SouthbridgeStreet;
   const auto atShop=s.explorationGoal();
-  require(has(atShop,"west side") && has(atShop,"examine it, step inside, and order a bowl"),"the Southbridge beat tells the player what to do at the diner");
+  require(has(atShop,"west side") && has(atShop,"examine it, step inside, and finish the tour"),"the Southbridge beat tells the player what to do at the diner");
   s.world.area=AreaId::Canal;
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Canal beat routes through the Collect retreat, not the guarded west gate");
   s.world.area=AreaId::KelleySquare;
@@ -131,7 +131,7 @@ int main() {
   require(has(s.explorationGoal(),"The errand is done"),"the completed errand names the return");
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the return beat names the Collect retreat");
   s.world.returnMarket();
-  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment: open the Bowl Builder at the ramen counter, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.","back at the Market, the errand hands off to the retry line");
+  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment: open the Bowl Builder at the ramen counter, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready. First cook 25 XP and Mabel's first service 25 XP reach Level 2.","back at the Market, the errand hands off to the retry line");
   // The retrieved bowls persist on the tray (RTMEAL), and eating them
   // does not regress the errand: completion keys on the tour, not the tray.
   auto& diner=s.meal.diners[0];
@@ -140,7 +140,7 @@ int main() {
   require(loadMealState(saveMealState(s.meal),restoredMeal),"the meal record round-trips");
   require(restoredMeal.diners[0].missTray[0]==1,"the retrieved bowl survives a save and restore");
   require(eatMiss(diner,0)==MealResult::Ate && diner.missTrayCount()==0,"eating the bowl empties the tray");
-  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment: open the Bowl Builder at the ramen counter, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready.","eating the retrieved bowls does not resurrect the errand");
+  require(s.explorationGoal()=="Next: Strengthen your bowl and equipment: open the Bowl Builder at the ramen counter, eat until Satisfied, then choose \"Challenge the Golden Chicken again\" when ready. First cook 25 XP and Mabel's first service 25 XP reach Level 2.","eating the retrieved bowls does not resurrect the errand");
   // The retry path still works from the counter after the errand.
   require(s.openCounter(),"the counter opens after returning to the Market");
   s.restartFight(1);

@@ -109,7 +109,7 @@ int main() {
    require(lines[1]=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 story: the story line rides directly after the objective"); }
  { HEAP_SESSION(s); exploreIn(s,AreaId::Market); setStage(s.quests,4,2); s.story.visits=4;
    const auto lines=linesOf(s.explorationGuideText(15));
-   require(lines.size()>=2 && lines[0]=="Next: Win the fight.","m4 story: the opening line heads the guide (Batch E: None yields the fight line)");
+   require(lines.size()>=2 && lines[0]=="Next: Fight.","m4 story: the opening line heads the guide (Batch E: None yields the fight line)");
    require(lines[1]=="Story quest: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","m4 story: the story line rides directly after the objective"); }
  // --- The due predicate, directly. ---
  { const QuestRecord* rec=questRecord(4);
@@ -269,6 +269,24 @@ int main() {
    require(storyLineCount(s)==1,"m4 c2: all quests active still shows one story line");
    require(!questTextNamesBoss(storyLineOf(s).c_str()),"m4 c2: guide story line names no boss");
    require(lacks(storyLineOf(s),"???"),"m4 c2: guide story line never question-marks");
+ }
+ // --- F1: the Recovery campaign marker. Derived by Session and
+ // passed in; same visited-area eligibility as quest markers.
+ { HEAP_SESSION(s); s.progress.defeats=1;
+   require(s.recoveryObjectiveActive(),"f1: Recovery active after a defeat");
+   require(s.recoveryObjectiveShort()=="Finish the Miss Ramen tour","f1: short objective names the tour");
+   s.missInterior.sequenceComplete=true;
+   require(s.recoveryObjectiveShort()=="Prepare at the Market counter for the rematch","f1: short objective follows the errand state");
+ }
+ { QuestLog log; Narrative narrative; HospitalVisitor hospital; FortuneEncounter fortune; WinterRomance winter; DistrictWorld world; BossProgress bosses;
+   world.visited=1u<<static_cast<unsigned>(AreaId::SouthbridgeStreet); world.area=AreaId::Market;
+   const QuestDerivationInputs in{log,narrative,hospital,fortune,winter,world};
+   const auto markers=questMapMarkers(in,&bosses,-1,AreaId::SouthbridgeStreet,"Finish the Miss Ramen tour");
+   require(markers.size()==1 && markers[0].area==AreaId::SouthbridgeStreet && markers[0].line=="* The errand: Finish the Miss Ramen tour","f1: Recovery marker resolves to the errand objective");
+   world.visited=1u<<static_cast<unsigned>(AreaId::Market);
+   const QuestDerivationInputs in2{log,narrative,hospital,fortune,winter,world};
+   require(questMapMarkers(in2,&bosses,-1,AreaId::SouthbridgeStreet,"Finish the Miss Ramen tour").empty(),"f1: Recovery marker suppressed for an unvisited area");
+   require(questMapMarkers(in,&bosses).empty(),"f1: default call stays byte-identical (no Recovery marker)");
  }
  std::cout<<"r1_m4_markers: "<<checks<<" checks passed\n";
  return 0;

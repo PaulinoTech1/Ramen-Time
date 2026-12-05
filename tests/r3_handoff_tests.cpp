@@ -208,7 +208,7 @@ int main() {
   require(s.explorationGoal()=="Next: Watch for the prompt, then fight.","none: entrance line names the prompt and the fight");
   ticks=0; for(;ticks<2000 && !s.opening.fightReady();ticks++) s.step(idle(),1);
   require(s.opening.fightReady(),"none: the driven entrance reaches the fight");
-  require(s.explorationGoal()=="Next: Win the fight.","none: fight line names the fight");
+  require(s.explorationGoal()=="Next: Fight.","none: fight line names the fight");
   require(s.objectiveState().phase==Session::ObjectivePhase::None,"none: phase stays None through the whole opening");
  }
  // --- None phase: constructed stages, including the default session shape. ---
@@ -218,11 +218,11 @@ int main() {
   HEAP_SESSION(e); e.opening.stage=OpeningStage::Entrance; e.opening.entranceTicks=100;
   require(e.explorationGoal()=="Next: Watch for the prompt, then fight.","none: mid-entrance reads the entrance line");
   HEAP_SESSION(f); f.opening=MarketOpening::afterOrder();
-  require(f.explorationGoal()=="Next: Win the fight.","none: legacy fight checkpoint reads the fight line");
+  require(f.explorationGoal()=="Next: Fight.","none: legacy fight checkpoint reads the fight line");
  }
  // --- None phase: no boss name, no undiscovered place, no em dash, no Geno mention. ---
  {
-  const char* lines[]={"Next: Finish the arrival story, then go inside and find the counter.","Next: Walk through the lit center doorway into the Market.","Next: Walk to the north ramen counter and press Confirm to order.","Next: Order at the counter. Press Confirm to continue.","Next: Watch for the prompt, then fight.","Next: Win the fight."};
+  const char* lines[]={"Next: Finish the arrival story, then go inside and find the counter.","Next: Walk through the lit center doorway into the Market.","Next: Walk to the north ramen counter and press Confirm to order.","Next: Order at the counter. Press Confirm to continue.","Next: Watch for the prompt, then fight.","Next: Fight."};
   for(const char* line:lines) {
    for(int b=0;b<static_cast<int>(BossId::Count);b++) require(lacks(line,bossShortName(static_cast<BossId>(b))),"none: no boss name in the opening lines");
    require(lacks(line,"???"),"none: no suppressed place marker in the opening lines");
@@ -237,7 +237,7 @@ int main() {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1); // None phase, Fight stage, exploring: synthetic, labels the guide agreement.
   require(s.objectiveState().phase==Session::ObjectivePhase::None,"guide: constructed exploring state is None phase");
   const auto guide=s.explorationGuideText(1);
-  require(linesOf(guide)[0]=="Next: Win the fight.","guide: the opening line heads the guide");
+  require(linesOf(guide)[0]=="Next: Fight.","guide: the opening line heads the guide");
   require(s.objectiveArea()==AreaId::Market && s.mapDestinationEffective()==AreaId::Market,"guide: map default agrees with the line");
  }
  // --- None phase: Continue mid-arc restores the identical line from durable state alone. ---
@@ -610,7 +610,7 @@ int main() {
   require(has(s.ambientText,"Tenka Manmen no Hasha"),"defeat: the lesson header carries the full title");
   require(has(s.ambientText,"Take the west gate to Portland Street, then the south gate to Southbridge Street."),"defeat: the lesson names the route");
   require(has(s.ambientText,"Miss Ramen") && has(s.ambientText,"#812"),"defeat: the lesson names Miss Ramen and the house bowl");
-  require(has(s.ambientText,"Finish the tour, then order bowls to carry back for the party"),"defeat: the lesson names the tour-then-order path");
+  require(has(s.ambientText,"Finish the tour, eat well"),"defeat: the lesson names the tour path");
   require(s.genoScene.active,"defeat: the lesson scene starts");
   HEAP_SESSION(done); done.progress.defeats=2; done.missInterior.sequenceComplete=true;
   done.openingDefeatGuidance();

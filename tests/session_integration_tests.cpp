@@ -956,7 +956,7 @@ int main() {
   auto go=idle(); go[0].interact=true; s.step(go,1);
   require(s.world.area==AreaId::PortlandStreet,"the party travels to Portland Street");
   require(s.ambientText.find("Now entering Portland Street.")!=std::string::npos,"the banner names the area just entered");
-  require(s.ambientText.find("Next: Win the fight.")!=std::string::npos,"the banner carries the objective line, not the generic arrival line (wayfinding re-pin: the objective direction now leads on arrival)");
+  require(s.ambientText.find("Next: Fight.")!=std::string::npos,"the banner carries the objective line, not the generic arrival line (wayfinding re-pin: the objective direction now leads on arrival)");
   require(s.ambientText.find("Technocopia entrance (44 Portland Street)")==std::string::npos,"the Technocopia line no longer hides the objective on arrival");
   require(s.ambientTextTicks==240,"the banner lasts four seconds");
   // It fires exactly once: sixty idle ticks later the same banner is still
