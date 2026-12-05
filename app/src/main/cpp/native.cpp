@@ -263,7 +263,7 @@ ramen::BoxBatch<> boxBatch(flushBoxBatch,nullptr);
 void vkBox(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b);
 void vkModel(const ramen::Model& model);
 bool vkDrawResidentNpc(const ramen::NpcMeshCacheEntry& entry,float x,float z,float bob);
-void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated);
+void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false,const ramen::WalkCycle* walk=nullptr);
 void drawEggPiles(float fill,int count);
 void drawLockAndAim(const ramen::Arena& a,float bossX,float bossZ);
 void drawChargeStacks(const ramen::Arena& a);
@@ -399,26 +399,35 @@ void drawEggScatter(float progress) {
 #endif
  flushBoxes(); gpu.scatter(progress); legacyState();
 }
-void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false) {
+void drawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false,const ramen::WalkCycle* walk=nullptr) {
 #if defined(RAMEN_BUILD_VULKAN_V5)
- if(vulkanBackendActive()) { vkDrawPlayer(index,player,ticks,showHealth,bossDefeated); return; }
+ if(vulkanBackendActive()) { vkDrawPlayer(index,player,ticks,showHealth,bossDefeated,walk); return; }
 #endif
  // Idle breathing (Stage E): one derivation, threaded to the cache key
  // and to both builders, so the key and the model can never disagree.
  // The gate reads the REAL player (velocity, combat state, reduced
  // motion); the cached build sees actorBase, so it must not re-derive.
- const int breathStep=ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
+ const int breathStep=walk&&walk->weight>0.f?0:ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
+ const auto pose=walk?ramen::playerWalkPose(index,*walk,session.reducedMotion):ramen::WalkPose{};
+ if(walk&&graphicsMode<2) {drawModel(ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)));return;}
  if(graphicsMode<2) {drawModel(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep));return;} // low-detail path: the same builder, drawn per frame
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
- auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep);
+ auto& entry=cached.at(size_t(index));const auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep,walk!=nullptr);
  // Resident build: breath step 0 and full-width bar fills; the
  // breath lift rides its own uniform (upper-body y only, never
  // the limb swing actor.z drives) and the bar fractions ride the
  // bars uniform, so neither rebuilds the cached model.
- if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,0,true);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
- const auto bars=ramen::actorBarFractions(player);
- flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,session.reducedMotion?0.f:ramen::actorBob(player,ticks),player.facingX,player.facingZ,player.health>0,0,bars[0],bars[1],bars[2],ramen::breathLift(breathStep));legacyState();
+ if(!entry.valid||entry.key!=key) {const auto t=ramen::gfxNow();entry.model=walk?ramen::walkingPlayerBase(index,player):ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,0,true);ramen::glStats.buildMs+=ramen::gfxNow()-t;entry.key=key;entry.valid=true;++entry.revision;}
+ const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player);
+ const float swing=walk?pose.swing:session.reducedMotion?0.f:ramen::actorBob(player,ticks);
+ flushBoxes();gpu.cached(entry.model,ramen::actorCacheIndex(unsigned(index)),entry.revision,player.x,player.z,swing,player.facingX,player.facingZ,player.health>0,0,bars[0],bars[1],bars[2],ramen::breathLift(breathStep));legacyState();
+}
+void drawWalker(int index,float x,float z,int ticks,const ramen::WalkCycle& walk) {
+ ramen::Player player;
+ player.connected=true; player.present=true; player.health=100;
+ player.x=x; player.z=z; player.facingX=walk.facingX; player.facingZ=walk.facingZ;
+ drawPlayer(index,player,ticks,false,false,&walk);
 }
 // Renderer R4 (bossresident): the Golden Chicken from a GPU-resident model,
 // built once per visual state and posed by the shader (gameplay/boss_resident.h),
@@ -613,15 +622,19 @@ bool vkDrawResidentNpc(const ramen::NpcMeshCacheEntry& entry,float x,float z,flo
  vkRenderer->drawResident(index);
  return true;
 }
-void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated=false) {
- const int breathStep=ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
- const auto bars=ramen::actorBarFractions(player);
- vkRenderer->setActorPose(player.x,player.z,session.reducedMotion?0.f:ramen::actorBob(player,ticks),ramen::breathLift(breathStep),player.facingX,player.facingZ,bars[0],bars[1],bars[2]);
- if(graphicsMode<2) { vkRenderer->model(ramen::buildPlayerModel(index,player,ticks,showHealth,bossDefeated,breathStep),ramen::v5::TagSource::ResidentPlayer,player.health>0,ramen::usesAnimeFigure(index)); return; }
+void vkDrawPlayer(int index,const ramen::Player& player,int ticks,bool showHealth,bool bossDefeated,const ramen::WalkCycle* walk) {
+ const int breathStep=walk&&walk->weight>0.f?0:ramen::breathStepFor(player,ticks,ramen::usesAnimeFigure(index),session.reducedMotion);
+ const auto pose=walk?ramen::playerWalkPose(index,*walk,session.reducedMotion):ramen::WalkPose{};
+ if(graphicsMode<2) {
+  vkModel(walk?ramen::posedWalkingPlayer(index,player,pose,ramen::breathLift(breathStep)):ramen::buildPlayerModel(index,player,session.reducedMotion?0:ticks,showHealth,bossDefeated,breathStep));
+  return;
+ }
+ const auto bars=walk?std::array<float,3>{pose.leftLift,pose.rightLift,pose.bodyScale}:ramen::actorBarFractions(player);
+ vkRenderer->setActorPose(player.x,player.z,walk?pose.swing:session.reducedMotion?0.f:ramen::actorBob(player,ticks),ramen::breathLift(breathStep),player.facingX,player.facingZ,bars[0],bars[1],bars[2]);
  struct Cached {bool valid{};ramen::ActorKey key{};ramen::Model model;unsigned long long revision{};};
  static std::array<Cached,ramen::kRenderCacheActorSlots> cached;
- auto& entry=cached.at(size_t(index));auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep);
- if(!entry.valid||entry.key!=key) {entry.model=ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,0,true);entry.key=key;entry.valid=true;++entry.revision;}
+ auto& entry=cached.at(size_t(index));const auto key=ramen::actorKey(player,showHealth,bossDefeated,breathStep,walk!=nullptr);
+ if(!entry.valid||entry.key!=key) {entry.model=walk?ramen::walkingPlayerBase(index,player):ramen::buildPlayerModel(index,ramen::actorBase(player),0,showHealth,bossDefeated,0,true);entry.key=key;entry.valid=true;++entry.revision;}
  const unsigned slot=ramen::actorCacheIndex(unsigned(index));
  if(vkRenderer->residentModel(slot,entry.revision,entry.model,ramen::v5::TagSource::ResidentPlayer,player.health>0,ramen::usesAnimeFigure(index))) vkRenderer->drawResident(slot);
  else vkRenderer->model(entry.model,ramen::v5::TagSource::ResidentPlayer,player.health>0,ramen::usesAnimeFigure(index));
@@ -967,7 +980,11 @@ void drawCachedCounter(const ramen::Restaurant& r,unsigned presence) {
 // preserve the pre-R1 overlap order of floor tiles/puddles ahead of the
 // scene/polish flat dressing; depth resolves the shell either way.
 const ramen::Model& mergedMarketStatic() { static const ramen::Model merged=ramen::mergeModels(ramen::buildMarketSceneModel(),ramen::buildMarketPolishModel()); return merged; }
-const ramen::Model& marketHallLayerA() { static const ramen::Model layerA=ramen::mergeModels(ramen::buildMarketHallStaticModel(),mergedMarketStatic()); return layerA; }
+const ramen::Model& marketHallLayerA() {
+ static const ramen::Model layerA=ramen::mergeModels(
+  ramen::mergeModels(ramen::buildMarketHallStaticModel(),mergedMarketStatic()),ramen::buildMarketDisplayModel());
+ return layerA;
+}
 // Weather-layer model + revision, shared by the draw and the prefetch
 // driver so both name the same revision. Quantized rebuild key
 // (weather.h): the weather layer rebuilds at most 51 times per
@@ -1153,25 +1170,34 @@ void drawTutorial() {
   drawModel(cachedBtnModel);
  }
 }
+void drawMarketArrival() {
+ static const auto exterior=ramen::buildMarketArrivalModel();
+ // Market uses the dedicated hall cache. Its district slot is free for the opening facade.
+ constexpr auto slot=ramen::districtCacheIndex(static_cast<unsigned>(ramen::AreaId::Market));
+#if defined(RAMEN_BUILD_VULKAN_V5)
+ if(vulkanBackendActive()) {
+  if(vkRenderer->residentModel(slot,1,exterior)) {
+   vkRenderer->setActorPose(0.f,0.f,0.f,0.f,0.f,0.f);
+   vkRenderer->drawResident(slot);
+  } else (drawModel)(exterior);
+  return;
+ }
+#endif
+ if(graphicsMode>=2) { flushBoxes(); gpu.cached(exterior,slot,1); legacyState(); }
+ else (drawModel)(exterior);
+}
 void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
  if(o.walking()) {
   const bool inside=o.stage==ramen::OpeningStage::InsideMarket;
-  if(inside) drawMarketHall(); else {
-   box(0,0,0,7,.03f,5,.26f,.29f,.31f); box(0,.04f,2,7,.04f,1,.55f,.55f,.51f);
-   box(-4,1.5f,-4.4f,2.7f,1.5f,.35f,.5f,.25f,.14f); box(4,1.5f,-4.4f,2.7f,1.5f,.35f,.5f,.25f,.14f);
-   box(0,3.1f,-4.4f,6.7f,.25f,.4f,.76f,.58f,.32f); box(0,.05f,-3.5f,1.15f,.04f,.4f,.3f,.78f,.8f);
-   for(int k=-3;k<=3;k++) box(float(k)*2,.08f,3,.6f,.02f,.05f,1,.85f,.45f);
-  }
+  if(inside) drawMarketHall(); else drawMarketArrival();
   if(inside) {
    box(ramen::kMarketCounterBody.x,ramen::kMarketCounterBody.y,ramen::kMarketCounterBody.z,ramen::kMarketCounterBody.hx,ramen::kMarketCounterBody.hy,ramen::kMarketCounterBody.hz,.36f,.2f,.11f); box(ramen::kMarketCounterTop.x,ramen::kMarketCounterTop.y,ramen::kMarketCounterTop.z,ramen::kMarketCounterTop.hx,ramen::kMarketCounterTop.hy,ramen::kMarketCounterTop.hz,.82f,.66f,.42f);
    box(0,1.5f,-9.68f,.24f,.6f,.2f,.92f,.87f,.75f);
    for(float tx:{-8.f,-4.f,4.f,8.f}) for(float tz:{-1.f,1.f}) { box(tx,.5f,tz,.75f,.08f,.5f,.62f,.4f,.22f); box(tx,.22f,tz,.12f,.22f,.12f,.3f,.22f,.15f); }
    box(0,.04f,4.4f,1.2f,.025f,.2f,.3f,.78f,.8f);
   }
-  for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) {
-   ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=o.walkers[i].x; actor.z=o.walkers[i].z; actor.facingZ=1.f;
-   drawPlayer(static_cast<int>(i),actor,0,false); // opening walk: no fight, no health bar
-  }
+  for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) contactShadow(o.walkers[i].x,o.walkers[i].z,.31f,.24f,.22f);
+  for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) drawWalker(static_cast<int>(i),o.walkers[i].x,o.walkers[i].z,o.walkTicks,o.walkCycles[i]);
   return;
  }
  drawMarketHall();
@@ -1190,8 +1216,13 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
   if((presence&(1u<<i))==0) continue;
   const float qx=-1.8f+1.2f*float(i%4),qz=-2.3f+1.2f*float(i/4);
   const float x=qx+(ramen::Arena::pad(i)-qx)*retreat,z=qz+(ramen::Arena::padZ(i)-qz)*retreat;
-  ramen::Player actor; actor.connected=true; actor.present=true; actor.health=100; actor.x=x; actor.z=z; actor.facingZ=1.f;
-  drawPlayer(i,actor,0,false); // opening entrance: no fight, no health bar
+  ramen::WalkCycle walk;
+  if(retreat>0.f) {
+   const float dx=ramen::Arena::pad(i)-qx,dz=ramen::Arena::padZ(i)-qz;
+   walk.step(dx*retreat,dz*retreat,true,.05f);
+   walk.weight=std::clamp(12.f*std::min(retreat,1.f-retreat),0.f,1.f);
+  }
+  drawWalker(i,x,z,o.entranceTicks,walk);
  }
  if(progress>.33f) {
   // Anime Worcester Stage C: the entrance draws the same sculpted
@@ -1616,14 +1647,14 @@ void drawDistrict(unsigned presence) {
     // Early-game wayfinding arrow under the lead present player, drawn
     // before the bodies so it sits on the ground.
     drawWayfindingArrow(presence);
+    for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) {
+      contactShadow(world.walkers[i].x,world.walkers[i].z,.31f,.24f,.22f);
+    }
     // Players as full models in exploration (PR #3), using the re-haul
     // articulated model via drawPlayer.
     for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) {
       const auto& p = world.walkers[static_cast<std::size_t>(i)];
-      ramen::Player actor;
-      actor.connected = true; actor.present = true; actor.health = 100;
-      actor.x = p.x; actor.z = p.z; actor.facingZ = 1.f;
-      drawPlayer(i, actor, npcTicks, false); // exploration: no fight, no health bar; npcTicks drives idle breathing (the synthetic actors have zero velocity, so the walk bob stays 0 and nothing else reads ticks here)
+      drawWalker(i,p.x,p.z,npcTicks,world.walkCycles[static_cast<std::size_t>(i)]);
     }
   }
 }

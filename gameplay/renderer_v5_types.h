@@ -224,7 +224,7 @@ inline float groutCoverageRangeReduced(float x, float fw, float halfWidth = 0.01
 // Proven 7.34-9.10x faster than 60B LitVertex in R5-09 (de-confounded factorial).
 struct alignas(8) PosVertex8 {
   uint16_t px, py, pz;  // 0..5 : AABB-normalized UNORM16 local position
-  uint8_t poseTag;      // 6    : Exact Ramen Time pose tag 0..19 (7..16 boss, 17..19 bars)
+  uint8_t poseTag;      // 6    : 7..16 boss, 17..19 bars, 20..24 street gait
   uint8_t flags;        // 7    : bit0=floorCandidate, bit1=hitFlashExclude
 };
 static_assert(sizeof(PosVertex8) == 8, "PosVertex8 must be 8 bytes (8 per 64B cache line)");
@@ -434,7 +434,7 @@ inline void optimizeVertexFetch(std::vector<uint16_t>& indices,
 // Decodes tag encoded via actorShade() OR uses explicit part tag
 inline std::pair<uint8_t, float> decodeRamenTagAndShade(float rawShade, int explicitTag) {
   if (explicitTag > 0) {
-    return {static_cast<uint8_t>(std::clamp(explicitTag, 0, 19)), std::clamp(rawShade, 0.0f, 1.0f)};
+    return {static_cast<uint8_t>(std::clamp(explicitTag, 0, 24)), std::clamp(rawShade, 0.0f, 1.0f)};
   }
   if (rawShade <= -1.0f) {
     const int tag = static_cast<int>(-rawShade - 1.0f) / 2 + 1;

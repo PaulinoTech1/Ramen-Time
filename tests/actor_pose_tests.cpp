@@ -1,4 +1,7 @@
 #include "gameplay/actor_pose.h"
+#include "gameplay/opening.h"
+#include "gameplay/renderer_v5_types.h"
+#include "gameplay/world.h"
 #include <cstdlib>
 #include <iostream>
 using namespace ramen;
@@ -147,6 +150,54 @@ int main() {
         require(std::abs(v.x - e.x) < .00001f && std::abs(v.y - e.y) < .00001f &&
                 std::abs(v.z - e.z) < .00001f);
       }
+    }
+  }
+  {
+    MarketOpening opening=MarketOpening::newGame();
+    std::array<Input,12> input{};
+    input[0].connected=true; input[0].x=1.f;
+    opening.walkers[0].x=6.6f;
+    opening.stepWalking(input,1);
+    require(opening.walkCycles[0].weight==0.f);
+    input[0].x=-1.f;
+    for(int i=0;i<5;++i) opening.stepWalking(input,1);
+    require(opening.walkCycles[0].facingX<-.99f && opening.walkCycles[0].weight>.95f);
+    input[0].x=0.f;
+    const float stoppedPhase=opening.walkCycles[0].phase;
+    for(int i=0;i<5;++i) opening.stepWalking(input,1);
+    require(opening.walkCycles[0].phase==stoppedPhase && opening.walkCycles[0].weight==0.f);
+
+    DistrictWorld world;
+    world.enter(1u<<11);
+    input[11].connected=true; input[11].z=-1.f;
+    world.step(input,1u<<11);
+    require(world.walkCycles[11].weight>0.f && world.walkCycles[11].facingZ<-.99f);
+    require(world.walkCycles[0].weight==0.f);
+    input[11].dodge=true;
+    world.step(input,1u<<11);
+    require(world.scooters[11].riding && world.walkCycles[11].weight==0.f);
+    world.enter(1u<<11);
+    require(world.walkCycles[11].phase==0.f);
+  }
+  {
+    WalkCycle cycle;
+    cycle.phase=1.5707963f; cycle.weight=1.f;
+    Player player;
+    player.health=100; player.connected=true; player.facingZ=1.f;
+    for(int slot=0;slot<12;++slot) {
+      const auto pose=playerWalkPose(slot,cycle,false);
+      const auto lifted=posedWalkingPlayer(slot,player,pose,0.f);
+      require(meshBounds(lifted.parts[2].mesh).minY>.10f);
+      require(std::abs(meshBounds(lifted.parts[3].mesh).minY)<.001f);
+      require(modelPartsValid(lifted));
+      const auto still=posedWalkingPlayer(slot,player,playerWalkPose(slot,cycle,true),0.f);
+      require(std::abs(meshBounds(still.parts[2].mesh).minY)<.001f);
+      const auto base=walkingPlayerBase(slot,player);
+      const auto packed=v5::packModelSplitStream(base,v5::TagSource::ResidentPlayer,true,true);
+      for(int tag:{20,21,22,23,24}) {
+        require(std::any_of(packed.pos.begin(),packed.pos.end(),[&](const auto& v){return v.poseTag==tag;}));
+      }
+      require(actorKey(player,false,false,0,true)!=actorKey(player,false,false,0,false));
     }
   }
   std::cout << checks << " actor pose checks passed\n";

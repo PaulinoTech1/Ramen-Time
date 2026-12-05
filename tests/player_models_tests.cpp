@@ -269,7 +269,10 @@ int main() {
   for(int i=0;i<4;i++) {
    const auto m=buildPlayerModel(i,alivePlayer(),0,true);
    require(meshesValid(m),"every player model part is a valid mesh");
-   for(const auto& part:m.parts) require(part.textureSlot==-1,"a player model part stays flat (no texture slot)");
+   require(m.parts[0].textureSlot==static_cast<int>(AtlasTile::Jacket),"the jacket uses its fabric atlas tile");
+   require(m.parts[2].textureSlot==static_cast<int>(AtlasTile::Footwear) && m.parts[3].textureSlot==m.parts[2].textureSlot,"both legs use the footwear atlas tile");
+   require(m.parts[7].textureSlot==static_cast<int>(AtlasTile::Apron),"the apron uses its stitched fabric atlas tile");
+   for(std::size_t part=12;part<m.parts.size();++part) require(m.parts[part].textureSlot==-1,"player indicators stay flat");
    require(modelVerts(m)==baseVerts[i],"the per-player vertex count matches the budget");
   }
   // Worst case: the vertex-heaviest legacy-fallback player (Wren

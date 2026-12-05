@@ -2,6 +2,8 @@ plugins { id("com.android.application") }
 // Restricted Windows sessions may deny Ninja's process-pipe setup. The
 // explicit fallback compiles the same source with the existing pinned NDK tool.
 val directNative = providers.gradleProperty("ramenDirectNative").map(String::toBoolean).getOrElse(false)
+val emulatorQa = providers.gradleProperty("ramenEmulatorQa").map(String::toBoolean).getOrElse(false)
+require(!directNative || !emulatorQa) { "The direct native build targets the ARM64 Pixel. Emulator QA uses CMake." }
 android {
  namespace = "com.ramentime.game"
  compileSdk = 37
@@ -14,7 +16,7 @@ android {
   versionName = providers.gradleProperty("ramenVersionName").getOrElse("0.1.20")
   manifestPlaceholders["ramenAppLabel"] = providers.gradleProperty("ramenAppLabel").getOrElse("Ramen Time") // RT_2 device builds pass -PramenAppLabel=RT_2
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-  ndk { abiFilters += "arm64-v8a" }
+  ndk { abiFilters += if (emulatorQa) "x86_64" else "arm64-v8a" }
   if (!directNative) {
    externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-Wall", "-Wextra", "-Werror", "-fstack-protector-strong"); arguments += "-DRAMEN_BUILD_VULKAN_V5=ON" } } // Vulkan wiring Batch A: ship both backends; debug.ramen.vulkan_backend selects at surface creation, GLES default
   }

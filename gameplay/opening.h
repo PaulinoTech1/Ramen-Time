@@ -1,4 +1,5 @@
 #pragma once
+#include "walk_cycle.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -71,6 +72,8 @@ struct MarketOpening {
  std::array<bool,12> confirmHeld{},navHeld{};
  std::array<int,12> skipHold{}; // Charge hold ticks; transient, never saved
  struct Walker { float x{},z{3.5f}; };
+ std::array<WalkCycle,12> walkCycles{};
+ int walkTicks{};
  std::array<Walker,12> walkers{{{-1.8f,3.5f},{-.6f,3.5f},{.6f,3.5f},{1.8f,3.5f},{-1.8f,2.3f},{-.6f,2.3f},{.6f,2.3f},{1.8f,2.3f},{-1.8f,1.1f},{-.6f,1.1f},{.6f,1.1f},{1.8f,1.1f}}}; // grid rows z=3.5/2.3/1.1; slots 0-3 keep the authored positions exactly
  int doorCooldown{};
  static MarketOpening newGame() { MarketOpening o; o.stage=OpeningStage::OutsideMarket;o.arrivalPage=0; o.requireRelease(); return o; }
@@ -91,17 +94,20 @@ struct MarketOpening {
   if(!blocked(p.x,nz)) p.z=nz;
  }
  void stepWalking(const std::array<Input,12>& in,unsigned presence) {
+  walkTicks=(walkTicks+1)%3600;
   doorCooldown=std::max(0,doorCooldown-1);
   for(unsigned i=0;i<12;i++) {
    const auto& input=in[i]; const bool active=(presence&(1u<<i))!=0 && input.connected && !input.cancel;
    const bool pressed=active && (input.interact || input.fire),edge=pressed && !confirmHeld[i]; confirmHeld[i]=pressed;
-   if(!active) continue;
+   if(!active) { walkCycles[i].step(0.f,0.f,true,.05f); continue; }
    float x=Arena::safe(input.x),z=Arena::safe(input.z),length=std::sqrt(x*x+z*z); if(length>1) { x/=length; z/=length; }
+   const auto before=walkers[i];
    moveWalker(i,x*.05f,z*.05f);
+   walkCycles[i].step(walkers[i].x-before.x,walkers[i].z-before.z,true,.05f);
    if(doorCooldown==0 && std::abs(walkers[i].x)<1.2f && ((stage==OpeningStage::OutsideMarket && walkers[i].z< -3.3f) || (stage==OpeningStage::InsideMarket && walkers[i].z>4.3f))) {
     const bool entering=stage==OpeningStage::OutsideMarket; stage=entering?OpeningStage::InsideMarket:OpeningStage::OutsideMarket;
     for(unsigned j=0;j<12;j++) walkers[j]={-.9f+.6f*float(j%4),entering?3.5f-1.2f*float(j/4):-2.3f+1.2f*float(j/4)};
-    doorCooldown=30; requireRelease(); return; // one whole-party transition per tick
+    walkCycles={}; doorCooldown=30; requireRelease(); return; // one whole-party transition per tick
    }
    if(edge && nearCounter(i)) { stage=OpeningStage::Dialogue; lineTicks=0; requireRelease(); return; }
   }
