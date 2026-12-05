@@ -39,15 +39,28 @@ inline constexpr CubeData indexedCube() {
   return out;
 }
 inline bool boxVisible(const BoxInstance &b, const CameraFrame &c, float aspect, float half) {
+  const float invHalf = 1.f / half;
+  const float invHalfX = invHalf / aspect;
+  constexpr float kInv20 = 0.05f;
+  constexpr float margin = .00001f;
+  const float ex = std::abs(b.sx) * invHalfX;
+  const float ey = (std::abs(b.sy * c.tiltY) + std::abs(b.sz * c.tiltZ)) * invHalf;
+  const float ez = (std::abs(b.sz * c.tiltY) + std::abs(b.sy * c.tiltZ)) * kInv20;
+  const float yBase = b.y * c.tiltY + c.offsetY;
+  const float zBase = -b.y * c.tiltZ;
+  const float limX = 1.f + margin + ex;
+  const float limY = 1.f + margin + ey;
+  const float limZ = 1.f + margin + ez;
   auto intersects = [&](float cx, float cz) {
-    const float x = (cx - c.panX) / (half * aspect), ex = std::abs(b.sx) / (half * aspect);
-    const float y = (b.y * c.tiltY - (cz - c.panZ) * c.tiltZ + c.offsetY) / half;
-    const float ey = (std::abs(b.sy * c.tiltY) + std::abs(b.sz * c.tiltZ)) / half;
-    const float z = (-(cz - c.panZ) * c.tiltY - b.y * c.tiltZ) / 20;
-    const float ez = (std::abs(b.sz * c.tiltY) + std::abs(b.sy * c.tiltZ)) / 20;
-    constexpr float margin = .00001f;
-    return !(x + ex < -1 - margin || x - ex > 1 + margin || y + ey < -1 - margin ||
-             y - ey > 1 + margin || z + ez < -1 - margin || z - ez > 1 + margin);
+    const float x = (cx - c.panX) * invHalfX;
+    if (!(std::abs(x) <= limX))
+      return false;
+    const float dz = cz - c.panZ;
+    const float y = (yBase - dz * c.tiltZ) * invHalf;
+    if (!(std::abs(y) <= limY))
+      return false;
+    const float z = (-dz * c.tiltY + zBase) * kInv20;
+    return std::abs(z) <= limZ;
   };
   if (intersects(b.x, b.z))
     return true;
@@ -58,8 +71,9 @@ inline bool boxVisible(const BoxInstance &b, const CameraFrame &c, float aspect,
   const float top = b.y + std::abs(b.sy);
   if (top <= 0.f)
     return false;
-  return intersects(b.x - kShadowSunDir[0] / kShadowSunDir[1] * top,
-                    b.z - kShadowSunDir[2] / kShadowSunDir[1] * top);
+  constexpr float kSunShiftX = kShadowSunDir[0] / kShadowSunDir[1];
+  constexpr float kSunShiftZ = kShadowSunDir[2] / kShadowSunDir[1];
+  return intersects(b.x - kSunShiftX * top, b.z - kSunShiftZ * top);
 }
 // Face normal dot sun for a cube face shade (kCubeShade order
 // -z,+z,-y,+y,+x,-x), mirroring the box vertex shader's slope bias.

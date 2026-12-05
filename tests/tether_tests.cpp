@@ -17,10 +17,15 @@ void require(bool v,const char* message) { ++checks; if(!v) { std::cerr<<"tether
 bool near(float a,float b,float eps=0.001f) { return std::abs(a-b)<=eps; }
 using Inputs=std::array<ramen::Input,12>;
 Inputs idle() { Inputs in{}; for(auto& p:in) p.connected=true; return in; }
+// Participation (traversability fix 2026-12-05): only players who
+// have given input anchor the tether. One input tick from every
+// present slot makes the whole party anchoring participants.
+void participate(ramen::DistrictWorld& w,unsigned presence) { auto in=idle(); for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) in[i].x=1.f; w.step(in,presence); }
 // Three players parked at (-2,0) and one at (6,0): the centroid is
 // (0,0), so the lone player sits exactly on the tether circle.
 ramen::DistrictWorld onCircle() {
  ramen::DistrictWorld w; w.enter(15);
+ participate(w,15);
  w.walkers[0]={6.f,0.f}; w.walkers[1]={-2.f,0.f}; w.walkers[2]={-2.f,0.f}; w.walkers[3]={-2.f,0.f};
  return w;
 }
@@ -75,6 +80,7 @@ int main() {
  // ticks converge onto the radius.
  {
   DistrictWorld w; w.enter(15);
+  { auto pin=idle(); for(unsigned i=0;i<4;i++) pin[i].x=1.f; w.step(pin,15); } // all four participate, so all anchor the tether
   w.walkers[0]={6.f,3.f}; w.walkers[1]={-3.f,-1.5f}; w.walkers[2]={-3.f,-1.5f}; w.walkers[3]={-3.f,-1.5f};
   require(tetherDistance(w.walkers,15,0)>6.0f,"diagonal lone player starts beyond the radius");
   w.step(idle(),15);
@@ -107,6 +113,7 @@ int main() {
  // never touches the z=6.1 wall. The unshifted form auto-travels.
  {
   DistrictWorld w; w.enter(15);
+  participate(w,15);
   w.walkers[0]={6.f,1.f}; w.walkers[1]={-2.f,1.f}; w.walkers[2]={-2.f,1.f}; w.walkers[3]={-2.f,1.f};
   auto in=idle(); in[0].z=1;
   for(int t=0;t<60;t++) w.step(in,15);
@@ -118,6 +125,7 @@ int main() {
  // A lone player at a gate with the group far behind cannot cross alone.
  {
   DistrictWorld w; w.enter(15);
+  participate(w,15);
   w.walkers[0]={6.f,0.f}; w.walkers[1]={-5.f,-.6f}; w.walkers[2]={-5.f,.2f}; w.walkers[3]={-5.f,.6f};
   settle(w,31,15);
   require(w.walkers[0].x<5.5f,"lone player at the east gate is clamped well short of the gate trigger");
@@ -186,6 +194,7 @@ int main() {
   const auto first=run(),second=run();
   for(int i=0;i<12;i++) require(first[static_cast<std::size_t>(i)].x==second[static_cast<std::size_t>(i)].x && first[static_cast<std::size_t>(i)].z==second[static_cast<std::size_t>(i)].z,"identical tether scenario replays bit-identically");
   DistrictWorld w; w.enter(15);
+  participate(w,5);
   w.walkers[0]={7.f,0.f}; w.walkers[1]={7.f,0.f}; w.walkers[2]={-7.f,0.f}; w.walkers[3]={7.f,0.f};
   w.step(idle(),5); // presence 0101: anchor is the mean of players 0 and 2
   require(near(w.walkers[0].x,6.f) && near(w.walkers[2].x,-6.5f),"presence-masked centroid clamps players 0 and 2, in order");
@@ -205,6 +214,7 @@ int main() {
  // point the 4-player calibration holds; a fixed 6.0 would stall at 1.5.
  {
   DistrictWorld w; w.enter(4095);
+  participate(w,4095);
   for(int i=0;i<12;i++) w.walkers[static_cast<std::size_t>(i)]={-5.f,0.f};
   auto in=idle(); in[0].x=1;
   for(int t=0;t<500;t++) w.step(in,4095);
@@ -215,6 +225,7 @@ int main() {
  // 4-player lone-runner stall through the wired path: same x=3 point.
  {
   DistrictWorld w; w.enter(15);
+  participate(w,15);
   for(int i=0;i<4;i++) w.walkers[static_cast<std::size_t>(i)]={-5.f,0.f};
   auto in=idle(); in[0].x=1;
   for(int t=0;t<500;t++) w.step(in,15);
@@ -225,6 +236,7 @@ int main() {
  // short of the trigger, and a press cannot cross without the group.
  {
   DistrictWorld w; w.enter(4095);
+  participate(w,4095);
   w.walkers[0]={6.5f,0.f};
   for(int i=1;i<12;i++) w.walkers[static_cast<std::size_t>(i)]={-5.f,-.6f+.12f*static_cast<float>(i)};
   settle(w,31,4095);
@@ -240,6 +252,7 @@ int main() {
  // auto-travel step cannot fire; the x-geometry is identical to z=0.
  {
   DistrictWorld w; w.enter(4095);
+  participate(w,4095);
   for(int i=0;i<12;i++) w.walkers[static_cast<std::size_t>(i)]={-5.f,2.5f};
   auto in=idle(); for(int i=0;i<4;i++) in[static_cast<std::size_t>(i)].x=1;
   for(int t=0;t<500;t++) w.step(in,4095);

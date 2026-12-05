@@ -1000,6 +1000,10 @@ struct Session {
   }
   const auto route=objectiveRoute(world.area,o.area,bossProgress);
   if(route.path.size()<2) return false;
+  // Return-to-Market hops held by a living guard: the guidance text
+  // names Collect as the way home, so the arrow must not route the
+  // player into the guarded gate (challenger F3, 2026-12-05).
+  if(o.area==AreaId::Market && route.firstOriginGuard!=BossId::Count) return false;
   const int side=mapHopSide(world.area,route.path[1]);
   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
   if(side==-1) { x=def.westGateX; z=0.f; return true; }
@@ -1964,7 +1968,7 @@ struct Session {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) presentCount++;
   if(presentCount>1) {
    head+="\n";
-   if(world.tetherClampTicks>0 && world.lastTetherClampPlayer>=0) head+="Stay together: "+playerLabel(static_cast<unsigned>(world.lastTetherClampPlayer))+" was held at the party edge.";
+   if(world.tetherClampTicks>0 && world.lastTetherClampPlayer>=0) head+="Stay together: "+playerLabel(static_cast<unsigned>(world.lastTetherClampPlayer))+" was held at the party edge. Move the party together; a teammate who stops moving stops holding the party.";
    else head+="Stay together: the party travels as one.";
   }
   // Feel Alive A25: the retreat is taught only by the Market arrival

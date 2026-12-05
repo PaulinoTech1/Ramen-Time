@@ -136,6 +136,7 @@ void glVertexAttribPointer(GLuint, GLint, GLenum, GLboolean, GLsizei, const void
   ++rec::total.attribPointer;
 }
 void glEnableVertexAttribArray(GLuint) { ++rec::total.enableAttrib; }
+void glDisableVertexAttribArray(GLuint) {}
 void glVertexAttribDivisor(GLuint, GLuint) { ++rec::total.attribDivisor; }
 GLenum glGetError() { return GL_NO_ERROR; }
 void glUniform1f(GLint, GLfloat) { ++rec::total.uniform1f; }

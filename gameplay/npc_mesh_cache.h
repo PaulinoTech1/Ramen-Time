@@ -78,6 +78,9 @@
 #include <cstring>
 #include <utility>
 #include <vector>
+#if defined(__ARM_FEATURE_CRC32)
+#include <arm_acle.h>
+#endif
 #include "mesh.h"
 #include "npc_models.h"
 #include "pedestrians.h"
@@ -183,16 +186,21 @@ struct NpcMeshCacheStats {
 // build; see npcMeshBobWeights.
 struct NpcMeshCacheEntry {
  bool valid{};
+ std::uint32_t keyHash{};
  NpcMeshKey key{};
  Model model{};
  std::vector<std::vector<std::uint8_t>> bobWeights{};
  unsigned long long sequence{};
 };
+inline constexpr std::size_t kNpcMeshHashBuckets=256; // power of two, 4 * capacity (25% max load, 4 L1D cache lines)
 struct NpcMeshCache {
  std::array<NpcMeshCacheEntry,kNpcMeshCacheCapacity> entries{};
+ std::array<std::int8_t,kNpcMeshHashBuckets> hashIndex{};
  std::size_t count{};
+ std::size_t fifoHead{};
  unsigned long long sequence{};
  NpcMeshCacheStats stats{};
+ NpcMeshCache() { hashIndex.fill(-1); }
 };
 // One instance program-wide (function-local static in an inline
 // function). Single-threaded render path only; no locking.
@@ -217,7 +225,9 @@ inline void npcMeshCacheBeginFrame() {
 inline void npcMeshCacheInvalidate() {
  auto& c=npcMeshCache();
  for(auto& e:c.entries) e=NpcMeshCacheEntry{};
+ c.hashIndex.fill(-1);
  c.count=0;
+ c.fifoHead=0;
  npcMeshCacheBeginFrame();
 }
 // Derive the bob weights for a look: build it flat (bob 0) and with
@@ -246,14 +256,46 @@ inline std::vector<std::vector<std::uint8_t>> npcMeshBobWeights(const Model& fla
  }
  return weights;
 }
+namespace detail {
+// Fast internal table hash for O(1) cache lookup (key identity is always exact operator==).
+// npcMeshKeyHash() stays the full FNV-1a digest pinned by tests and logging.
+inline std::uint32_t npcMeshFastHash(const NpcMeshKey& k) {
+ std::uint32_t rb{}, gb{}, bb{}, hb{}, fb{};
+ std::memcpy(&rb,&k.r,4); std::memcpy(&gb,&k.g,4); std::memcpy(&bb,&k.b,4);
+ std::memcpy(&hb,&k.height,4); std::memcpy(&fb,&k.facing,4);
+#if defined(__ARM_FEATURE_CRC32)
+ // Round 3 bare-metal ARMv9.2 hardware CRC32CW instruction (1-cycle pipelined avalanche).
+ std::uint32_t h=__crc32cw(0x9E3779B1u,static_cast<std::uint32_t>(k.kind)|(static_cast<std::uint32_t>(k.lod)<<8u));
+ h=__crc32cw(h,rb); h=__crc32cw(h,gb); h=__crc32cw(h,bb);
+ h=__crc32cw(h,hb); h=__crc32cw(h,fb);
+ h=__crc32cw(h,static_cast<std::uint32_t>(k.headwear)|(static_cast<std::uint32_t>(k.accessory)<<16u));
+ return h;
+#else
+ std::uint32_t h=static_cast<std::uint32_t>(k.kind)^(static_cast<std::uint32_t>(k.lod)*0x9E3779B1u);
+ h^=rb*0x85EBCA77u; h^=gb*0xC2B2AE3Du; h^=bb*0x27D4EB2Fu;
+ h^=hb*0x165667B1u; h^=fb*0x9E3779B1u;
+ h^=static_cast<std::uint32_t>(k.headwear)*0x85EBCA77u;
+ h^=static_cast<std::uint32_t>(k.accessory)*0xC2B2AE3Du;
+ h^=h>>16;
+ return h;
+#endif
+}
+} // namespace detail
 // Lookup: hit returns the cached entry, miss returns nullptr. Both
 // outcomes are counted; callers that only probe (tests) use this
 // directly and read the counters at defined points.
 inline const NpcMeshCacheEntry* npcMeshCacheFindEntry(const NpcMeshKey& key) {
  auto& c=npcMeshCache();
- for(const auto& e:c.entries) {
-  if(!e.valid) continue;
-  if(e.key==key) { ++c.stats.hits; return &e; }
+ if(c.count>0) {
+  const std::uint32_t h=detail::npcMeshFastHash(key);
+  std::size_t b=static_cast<std::size_t>(h)&(kNpcMeshHashBuckets-1);
+  for(std::size_t probe=0;probe<kNpcMeshHashBuckets;++probe) {
+   const std::int8_t slot=c.hashIndex[b];
+   if(slot<0) break;
+   const auto& e=c.entries[static_cast<std::size_t>(slot)];
+   if(e.valid && e.keyHash==h && e.key==key) { ++c.stats.hits; return &e; }
+   b=(b+1)&(kNpcMeshHashBuckets-1);
+  }
  }
  ++c.stats.misses;
  return nullptr;
@@ -263,6 +305,37 @@ inline const Model* npcMeshCacheFind(const NpcMeshKey& key) {
  return e ? &e->model : nullptr;
 }
 namespace detail {
+// O(1) Knuth backward-shift deletion on open-addressed linear-probing table:
+// removes `slotIdx` with zero tombstones and zero full-table rebuild.
+inline void npcMeshCacheEraseHash(NpcMeshCache& c,std::uint32_t oldHash,std::int8_t slotIdx) {
+ constexpr std::size_t kMask=kNpcMeshHashBuckets-1;
+ std::size_t pos=static_cast<std::size_t>(oldHash)&kMask;
+ for(std::size_t p=0;p<kNpcMeshHashBuckets;++p) {
+  if(c.hashIndex[pos]==slotIdx) break;
+  if(c.hashIndex[pos]<0) return;
+  pos=(pos+1)&kMask;
+ }
+ if(c.hashIndex[pos]!=slotIdx) return;
+ std::size_t cur=(pos+1)&kMask;
+ while(c.hashIndex[cur]>=0) {
+  const std::int8_t s=c.hashIndex[cur];
+  const std::size_t home=static_cast<std::size_t>(c.entries[static_cast<std::size_t>(s)].keyHash)&kMask;
+  const std::size_t distPos=(pos-home)&kMask;
+  const std::size_t distCur=(cur-home)&kMask;
+  if(distPos<distCur) {
+   c.hashIndex[pos]=s;
+   pos=cur;
+  }
+  cur=(cur+1)&kMask;
+ }
+ c.hashIndex[pos]=-1;
+}
+inline void npcMeshCacheInsertHash(NpcMeshCache& c,std::uint32_t h,std::int8_t slotIdx) {
+ constexpr std::size_t kMask=kNpcMeshHashBuckets-1;
+ std::size_t b=static_cast<std::size_t>(h)&kMask;
+ while(c.hashIndex[b]>=0) b=(b+1)&kMask;
+ c.hashIndex[b]=slotIdx;
+}
 // Insert a freshly built local model with its bob weights,
 // evicting the oldest-inserted entry (FIFO, deterministic) when
 // full. Returns a reference into the cache array; use it at once
@@ -271,19 +344,23 @@ namespace detail {
 inline const NpcMeshCacheEntry& npcMeshCacheInsert(const NpcMeshKey& key,Model model,
                                                    std::vector<std::vector<std::uint8_t>> weights) {
  auto& c=npcMeshCache();
- for(auto& e:c.entries) {
-  if(e.valid) continue;
-  e.valid=true; e.key=key; e.model=std::move(model);
-  e.bobWeights=std::move(weights); e.sequence=++c.sequence; ++c.count;
+ const std::uint32_t h=npcMeshFastHash(key);
+ if(c.count<kNpcMeshCacheCapacity) {
+  const std::size_t i=c.count++;
+  auto& e=c.entries[i];
+  e.valid=true; e.keyHash=h; e.key=key; e.model=std::move(model);
+  e.bobWeights=std::move(weights); e.sequence=++c.sequence;
+  npcMeshCacheInsertHash(c,h,static_cast<std::int8_t>(i));
   return e;
  }
- std::size_t victim=0;
- for(std::size_t i=1;i<c.entries.size();i++)
-  if(c.entries[i].sequence<c.entries[victim].sequence) victim=i;
+ const std::size_t victim=c.fifoHead;
+ c.fifoHead=(victim+1)%kNpcMeshCacheCapacity;
  auto& e=c.entries[victim];
- e.key=key; e.model=std::move(model);
+ npcMeshCacheEraseHash(c,e.keyHash,static_cast<std::int8_t>(victim));
+ e.keyHash=h; e.key=key; e.model=std::move(model);
  e.bobWeights=std::move(weights); e.sequence=++c.sequence;
  ++c.stats.evictions;
+ npcMeshCacheInsertHash(c,h,static_cast<std::int8_t>(victim));
  return e;
 }
 // Charge a cache-miss build to the frame counters. The
@@ -309,11 +386,11 @@ inline const NpcMeshCacheEntry& npcMeshCacheBuildNpcEntry(const NpcMeshKey& key,
  NpcLook local=look; local.facing=0.f;
  const unsigned long long primBefore=meshBuildCounters.primitives;
  const unsigned long long vertsBefore=meshBuildCounters.vertices;
- const Model flat=buildNpcModel(0.f,0.f,local,0);
+ Model flat=buildNpcModel(0.f,0.f,local,0);
  const Model bobbed=buildNpcModel(0.f,0.f,local,kNpcMeshBobProbeTicks);
  auto weights=npcMeshBobWeights(flat,bobbed);
  npcMeshCacheChargeBuild(primBefore,vertsBefore);
- return npcMeshCacheInsert(key,flat,std::move(weights));
+ return npcMeshCacheInsert(key,std::move(flat),std::move(weights));
 }
 // Same for a pedestrian look, from a dummy pedestrian at the
 // origin, unpaused, ticks=0 (bob 0).
@@ -323,11 +400,11 @@ inline const NpcMeshCacheEntry& npcMeshCacheBuildPedestrianEntry(const NpcMeshKe
  atOrigin.x=0.f; atOrigin.z=0.f; atOrigin.pauseTicks=0;
  const unsigned long long primBefore=meshBuildCounters.primitives;
  const unsigned long long vertsBefore=meshBuildCounters.vertices;
- const Model flat=buildPedestrianModel(atOrigin,look,0);
+ Model flat=buildPedestrianModel(atOrigin,look,0);
  const Model bobbed=buildPedestrianModel(atOrigin,look,kNpcMeshBobProbeTicks);
  auto weights=npcMeshBobWeights(flat,bobbed);
  npcMeshCacheChargeBuild(primBefore,vertsBefore);
- return npcMeshCacheInsert(key,flat,std::move(weights));
+ return npcMeshCacheInsert(key,std::move(flat),std::move(weights));
 }
 } // namespace detail
 // The cached entry behind an NPC look, building it on a miss. Pose
@@ -376,20 +453,24 @@ namespace detail {
 // bit-identical to a fresh build and weight-1 vertices within one
 // float ulp (the fresh builder adds the bob before the height
 // scale, the pose adds bob * height after it).
-inline ModelPart npcMeshPosePart(const ModelPart& part,const std::vector<std::uint8_t>& weights,
-                                 float tx,float bobY,float tz,float facing) {
- const float c=std::cos(facing), s=std::sin(facing);
- Mesh out;
- out.vertices.reserve(part.mesh.vertices.size());
- for(std::size_t k=0;k<part.mesh.vertices.size();k++) {
-  const auto& v=part.mesh.vertices[k];
-  const float w=(k<weights.size() && weights[k]!=0) ? 1.f : 0.f;
-  const float nx=v.nx*c+v.nz*s, nz=-v.nx*s+v.nz*c;
-  out.vertices.push_back(MeshVertex{
-   v.x*c+v.z*s+tx, v.y+bobY*w, -v.x*s+v.z*c+tz,
-   nx, v.ny, nz, v.shade, v.u, v.v});
+inline ModelPart npcMeshPosePartCS(const ModelPart& part,const std::vector<std::uint8_t>& weights,
+                                   float tx,float bobY,float tz,float c,float s,bool rotated) {
+ Mesh out=part.mesh;
+ transformMeshInPlace(out,tx,0.f,tz,c,s,1.f,rotated);
+ if(bobY!=0.f && !weights.empty()) {
+  const std::size_t n=std::min(out.vertices.size(),weights.size());
+  MeshVertex* verts=out.vertices.data();
+  const std::uint8_t* w=weights.data();
+  for(std::size_t k=0;k<n;++k) {
+   if(w[k]) verts[k].y+=bobY;
+  }
  }
  return ModelPart{std::move(out),part.r,part.g,part.b,part.roughness,part.metalness,part.textureSlot};
+}
+inline ModelPart npcMeshPosePart(const ModelPart& part,const std::vector<std::uint8_t>& weights,
+                                 float tx,float bobY,float tz,float facing) {
+ const bool rotated=(facing!=0.f);
+ return npcMeshPosePartCS(part,weights,tx,bobY,tz,rotated?std::cos(facing):1.f,rotated?std::sin(facing):0.f,rotated);
 }
 } // namespace detail
 // Pose a cached local NPC model: translate to (x, z), add the idle
@@ -400,17 +481,19 @@ inline Model poseNpcModel(const NpcMeshCacheEntry& entry,const NpcLook& look,flo
  Model out;
  out.parts.reserve(entry.model.parts.size());
  const float bobY=npcIdleBob(ticks)*look.height;
+ const bool rotated=(look.facing!=0.f);
+ const float c=rotated?std::cos(look.facing):1.f, s=rotated?std::sin(look.facing):0.f;
  std::size_t verts=0;
  for(std::size_t i=0;i<entry.model.parts.size();i++) {
   const auto& part=entry.model.parts[i];
   verts+=part.mesh.vertices.size();
   static const std::vector<std::uint8_t> emptyWeights;
   const auto& weights=(i<entry.bobWeights.size()) ? entry.bobWeights[i] : emptyWeights;
-  out.parts.push_back(detail::npcMeshPosePart(part,weights,x,bobY,z,look.facing));
+  out.parts.push_back(detail::npcMeshPosePartCS(part,weights,x,bobY,z,c,s,rotated));
  }
- auto& s=npcMeshCacheStats();
- s.frameVerticesPosed+=verts;
- s.frameUploadBytes+=verts*kNpcMeshUploadBytesPerVertex;
+ auto& st=npcMeshCacheStats();
+ st.frameVerticesPosed+=verts;
+ st.frameUploadBytes+=verts*kNpcMeshUploadBytesPerVertex;
  return out;
 }
 // Pose a cached local pedestrian model: translate to the
@@ -426,11 +509,11 @@ inline Model posePedestrianModel(const NpcMeshCacheEntry& entry,const AmbientPed
   verts+=part.mesh.vertices.size();
   static const std::vector<std::uint8_t> emptyWeights;
   const auto& weights=(i<entry.bobWeights.size()) ? entry.bobWeights[i] : emptyWeights;
-  out.parts.push_back(detail::npcMeshPosePart(part,weights,p.x,bobY,p.z,0.f));
+  out.parts.push_back(detail::npcMeshPosePartCS(part,weights,p.x,bobY,p.z,1.f,0.f,false));
  }
- auto& s=npcMeshCacheStats();
- s.frameVerticesPosed+=verts;
- s.frameUploadBytes+=verts*kNpcMeshUploadBytesPerVertex;
+ auto& st=npcMeshCacheStats();
+ st.frameVerticesPosed+=verts;
+ st.frameUploadBytes+=verts*kNpcMeshUploadBytesPerVertex;
  return out;
 }
 // One cached NPC figure at (x, z): the drawDistrict replacement for
@@ -447,9 +530,10 @@ inline Model cachedPedestrianModel(const AmbientPedestrian& p,const PedestrianLo
 inline Model cachedPedestrianCrowdModel(const PedestrianCrowd& c,int ticks) {
  Model out;
  for(int i=0;i<c.count;i++) {
-  const Model one=cachedPedestrianModel(c.pedestrians[static_cast<std::size_t>(i)],
-                                        c.looks[static_cast<std::size_t>(i)],ticks);
-  out.parts.insert(out.parts.end(),one.parts.begin(),one.parts.end());
+  Model one=cachedPedestrianModel(c.pedestrians[static_cast<std::size_t>(i)],
+                                  c.looks[static_cast<std::size_t>(i)],ticks);
+  out.parts.reserve(out.parts.size()+one.parts.size());
+  out.parts.insert(out.parts.end(),std::make_move_iterator(one.parts.begin()),std::make_move_iterator(one.parts.end()));
  }
  return out;
 }

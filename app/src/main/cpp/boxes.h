@@ -2,12 +2,14 @@
 #include <string>
 #include "gameplay/box_instance.h"
 #include "gameplay/shadow_map.h"
+#include "gameplay/tensor_g5_engine.h"
 #include "stream.h"
 namespace ramen {
 struct GpuBoxes {
   static constexpr size_t capacity = 512;
   std::array<BoxInstance, capacity> pending{};
-  size_t count{}, culled{};
+  std::array<BoxInstance, g5::BoxCullSoA::kMaxBatch> intake{};
+  size_t count{}, intakeCount{}, culled{};
   GLuint program{}, vao{}, mesh{}, indices{};
   GLint cameraLoc{}, projectionLoc{};
   // Directional shadow map (Phase 1A): boxes cast via depthProg and
@@ -23,9 +25,10 @@ struct GpuBoxes {
   VertexStream *stream{};
   CameraFrame camera{};
   float aspect = 1, half = 6.4f;
+  g5::BoxCullSoA cullSoa{};
   bool initialize(GLuint (*compile)(GLenum, const char *), VertexStream *source) {
     stream = source;
-    count = culled = 0;
+    count = intakeCount = culled = 0;
     shadowReady = false; shadowTex = 0; depthProg = 0;
     const std::string v5Def = v5CvxBias ? "#define V5_CVX_BIAS_HOIST\n" : "";
     const std::string vs = std::string("#version 300 es\n") + v5Def + shadowShaderDefines() + R"GLSL(
@@ -195,12 +198,43 @@ void main() {
     }
     return glGetError() == GL_NO_ERROR;
   }
-  void flush() {
+  void flushPending() {
     if (!count)
       return;
     auto offset = stream->upload(pending.data(), count * sizeof(BoxInstance));
     stream->queue(issue, this, offset, static_cast<GLsizei>(count), 0);
     count = 0;
+  }
+  // Theorem 3: every live box, including single add() calls, is culled by the
+  // 8-wide SoA kernel. Intake fills to one batch, then visible boxes land in
+  // pending. flush() drains a partial batch first.
+  void cullIntake() {
+    if (!intakeCount)
+      return;
+    for (size_t i = 0; i < intakeCount; ++i) {
+      const auto &b = intake[i];
+      cullSoa.x[i] = b.x;
+      cullSoa.y[i] = b.y;
+      cullSoa.z[i] = b.z;
+      cullSoa.sx[i] = b.sx;
+      cullSoa.sy[i] = b.sy;
+      cullSoa.sz[i] = b.sz;
+    }
+    std::array<std::uint8_t, g5::BoxCullSoA::kMaxBatch> vis{};
+    const size_t kept = g5::cullBoxesSoA(cullSoa, intakeCount, camera, aspect, half, vis.data());
+    culled += intakeCount - kept;
+    for (size_t i = 0; i < intakeCount; ++i) {
+      if (!vis[i])
+        continue;
+      if (count == capacity)
+        flushPending();
+      pending[count++] = intake[i];
+    }
+    intakeCount = 0;
+  }
+  void flush() {
+    cullIntake();
+    flushPending();
   }
   static void issue(void *owner, const VertexStream::Command &c) {
     auto &g = *static_cast<GpuBoxes *>(owner);
@@ -247,13 +281,13 @@ void main() {
     glDrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_BYTE, nullptr, c.count);
   }
   void add(const BoxInstance &b) {
-    if (!boxVisible(b, camera, aspect, half)) {
-      ++culled;
-      return;
-    }
-    if (count == capacity)
-      flush();
-    pending[count++] = b;
+    intake[intakeCount++] = b;
+    if (intakeCount == g5::BoxCullSoA::kMaxBatch)
+      cullIntake();
+  }
+  void addBatch(const BoxInstance *boxes, size_t n) {
+    for (size_t i = 0; i < n; ++i)
+      add(boxes[i]);
   }
 };
 } // namespace ramen

@@ -1,8 +1,12 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
+#if defined(__ARM_NEON) || defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 #include "bosses/golden_chicken.h"
 #include "arena_props.h"
 #include "boss_scaling.h"
@@ -239,9 +243,14 @@ struct Arena {
   // staleness is immaterial: positions move at most ~0.077 units/tick,
   // far below the 1.0 touching distance; a member who disconnects,
   // moves, or drops this tick leaves the group on the next tick.
-  const ChargeStackGroups stackGroups=chargeStackGroups(*this);
+  const ChargeStackGroups stackGroups=stackEnabled?chargeStackGroups(*this):ChargeStackGroups{};
+  std::uint32_t presentMask=0u;
+  std::uint32_t connectedMask=0u;
   for(int i=0;i<12;++i) {
-   auto& p=players[i]; const auto& in=inputs[i]; p.connected=p.present&&in.connected&&p.health>0;
+   auto& p=players[i]; const auto& in=inputs[i];
+   if(p.present) presentMask|=(1u<<static_cast<unsigned>(i));
+   p.connected=p.present&&in.connected&&p.health>0;
+   if(p.connected) connectedMask|=(1u<<static_cast<unsigned>(i));
    // R3 lock-on / L2 aim (DualSense build 1 + lock-on fix): fight-only.
    // The lock lasts kLockOnDurationTicks, then auto-clears; taking damage,
    // starting a dodge, or the fight target going away clears it early, and
@@ -274,12 +283,12 @@ struct Arena {
    // Living Arena: a prop signature move locks the player (no walking, throwing or dodging) until it finishes.
    if(combat && propPlayerStep(*this,i,in.interact && !in.cancel,in.guard || in.fire || in.dodge || p.charging || p.dodgeTime>0)) { p.evading=false; p.guarding=false; continue; }
    p.guarding=in.guard && !in.cancel; // held input: braced this tick unless cancelled
-   float x=safe(in.x),z=safe(in.z),len=std::sqrt(x*x+z*z);
+   float x=safe(in.x),z=safe(in.z),len=(x==0.f && z==0.f)?0.f:std::sqrt(x*x+z*z);
    if(len>1) { x/=len; z/=len; }
 
-   float ax=safe(in.aimX),az=safe(in.aimZ),aimLen=std::sqrt(ax*ax+az*az);
+   float ax=safe(in.aimX),az=safe(in.aimZ),aimLen=(ax==0.f && az==0.f)?0.f:std::sqrt(ax*ax+az*az);
    if(aimLen>.15f) { p.facingX=ax/aimLen; p.facingZ=az/aimLen; }
-   else if(len>.15f) { const float n=std::sqrt(x*x+z*z); p.facingX=x/n; p.facingZ=z/n; }
+   else if(len>.15f) { const float n=(len<=1.f)?len:std::sqrt(x*x+z*z); p.facingX=x/n; p.facingZ=z/n; }
    // Sustained manual aim breaks the lock: kLockOverrideBreakTicks
    // consecutive ticks with the right stick past kLockStickOverride. A
    // flick past it only overrides facing for that tick; the counter
@@ -336,13 +345,8 @@ struct Arena {
    // exactly the working piles, so drawn supply == working supply in
    // every arena. The combat branch is untouched (piles + collect only),
    // and the regional grant stays +1/s with cap 8, so pacing is unchanged.
-   const bool nearSource=combat?nearSupply(p.x,p.z):(nearSupply(p.x,p.z)||dx*dx+dz*dz<1.f);
-   // Under Limitless Ajitama (domainActive) throws are limitless and the
-   // inventory stays untouched (domain_wiring pin); the Domain itself is
-   // the egg guarantee for that fight, so pickups are suppressed rather
-   // than also granting eggs. domainActive is never set on the combat
-   // arena, so the combat branch is unaffected.
-   if(!domainActive && (!combat || (in.collect && !in.cancel)) && nearSource && (combat?p.refillTicks==0:p.pickupCooldown<=0) && p.inventory<(combat?24:8)) {
+   if(!domainActive && (!combat || (in.collect && !in.cancel)) && (combat?p.refillTicks==0:p.pickupCooldown<=0) && p.inventory<(combat?24:8)
+      && (combat?nearSupply(p.x,p.z):(nearSupply(p.x,p.z)||dx*dx+dz*dz<1.f))) {
     const int beforePickup=p.inventory; p.inventory=std::min(combat?24:8,p.inventory+(combat?3:1)+build[i].pickupBonus); p.lastPickupDelta=p.inventory-beforePickup; p.lastPickupTick=ticks; p.pickupCooldown=(combat?.25f:1.f)*(build[i].miseEnPlace?.75f:1.f)*(1.f-static_cast<float>(build[i].masteryPickupCooldown)/100.f); p.refillTicks=combat?15:0; p.events|=1; grantMastery(i,kTechMiseEnPlace); grantMastery(i,kTechKaedama);
     if(build[i].healOnPickup>0) p.health=std::min(build[i].maxHealth,p.health+build[i].healOnPickup);
    }
@@ -363,20 +367,44 @@ struct Arena {
   // (targetHealth>0), so it stays a no-op in regional arenas, where
   // the encounter disables the practice target.
   if(combat || separateParty) { ProfileSpan collision(profiler,ProfileMetric::Collision);
-   for(int pass=0;pass<12;++pass) {
-   for(int i=0;i<12;i++) {
-    auto& p=players[i]; if(!p.connected || p.evading) continue;
-    if(targetHealth>0 && boss.height<=.6f) separateBoss(p.x,p.z,boss.x,boss.z,playerHalfWidth());
-    for(int j=i+1;j<12;j++) if(players[j].connected && !players[j].evading) separatePlayers(p.x,p.z,players[j].x,players[j].z,playerHalfWidth());
-   }
+   int active[12]; int activeCount=0;
+   for(int i=0;i<12;i++) if(players[i].connected && !players[i].evading) active[activeCount++]=i;
+   const bool checkBoss=targetHealth>0 && boss.height<=.6f;
+   if(activeCount>0 && (checkBoss || activeCount>1)) {
+    const float hw=playerHalfWidth();
+    for(int pass=0;pass<12;++pass) {
+     bool moved=false;
+     for(int ai=0;ai<activeCount;ai++) {
+      auto& p=players[active[ai]];
+      if(checkBoss) {
+       const float ox=p.x,oz=p.z;
+       separateBoss(p.x,p.z,boss.x,boss.z,hw);
+       if(p.x!=ox || p.z!=oz) moved=true;
+      }
+      for(int aj=ai+1;aj<activeCount;aj++) {
+       auto& q=players[active[aj]];
+       const float ox=p.x,oz=p.z,qx=q.x,qz=q.z;
+       separatePlayers(p.x,p.z,q.x,q.z,hw);
+       if(p.x!=ox || p.z!=oz || q.x!=qx || q.z!=qz) moved=true;
+      }
+     }
+     if(!moved) break;
+    }
    }
   }
   // A short, bounded sidestep reacts to an approaching projectile. No
   // evasion during telegraphs, execution or recovery: committed attacks
   // and recovery remain reliable punish windows, with unchanged hitboxes.
+  // Round 5: Single stateless scan builds a 64-bit activeEggMask once per tick,
+  // avoiding two full 64-slot scans across sidestep & update loops (bit-identical).
+  std::uint64_t activeEggMask=0ull;
+  for(std::size_t ei=0;ei<eggs.size();++ei) {
+   if(eggs[ei].active) activeEggMask|=(1ull<<ei);
+  }
   const bool mobileWindup=boss.state==BossState::Telegraph && boss.timer>30 && (boss.attack==BossAttack::Fire || boss.attack==BossAttack::Electric || boss.attack==BossAttack::BurntEgg);
-  if(combat && targetHealth>0 && ticks%72u<24u && (boss.state==BossState::Approach || boss.state==BossState::Flight || mobileWindup)) {
-   for(const auto& e:eggs) if(e.active) {
+  if(activeEggMask && combat && targetHealth>0 && ticks%72u<24u && (boss.state==BossState::Approach || boss.state==BossState::Flight || mobileWindup)) {
+   for(std::uint64_t em=activeEggMask;em;em&=(em-1ull)) {
+    const auto& e=eggs[static_cast<std::size_t>(std::countr_zero(em))];
     const float speed2=e.vx*e.vx+e.vz*e.vz;
     if(speed2<.01f) continue;
     const float t=((boss.x-e.x)*e.vx+(boss.z-e.z)*e.vz)/speed2;
@@ -388,7 +416,8 @@ struct Arena {
     break; // One movement per simulation tick, independent of egg count.
    }
   }
-  for(auto& e:eggs) if(e.active) {
+  for(std::uint64_t em=activeEggMask;em;em&=(em-1ull)) {
+   auto& e=eggs[static_cast<std::size_t>(std::countr_zero(em))];
    const float nx=e.x+e.vx*kStep,nz=e.z+e.vz*kStep;
    const float nextHeight=e.heightAt(e.age+kStep);
    if(combat && boss.orbitBlocks(nx,nz)) { e.active=false; ++boss.telemetry.eggsBlocked; continue; } // Golden Egg Orbit intercepts the throw
@@ -424,7 +453,8 @@ struct Arena {
    const bool groundImpact=boss.ringImpact || (previousHeight>.05f && boss.height<=.05f)
     || (boss.impact && (boss.attack==BossAttack::Dive || boss.attack==BossAttack::Thunderclap || boss.attack==BossAttack::Teleport || boss.attack==BossAttack::EchoCluck || boss.attack==BossAttack::PhoenixDive));
    if(groundImpact) for(auto& p:players) if(p.connected) p.events|=32768u;
-   for(int i=0;i<12;++i) { auto& p=players[i];
+   for(std::uint32_t cm=connectedMask;cm;cm&=(cm-1u)) {
+    const int i=std::countr_zero(cm); auto& p=players[i];
     const bool trappedByFirstPulse=boss.attack==BossAttack::Scream && boss.elapsed==30 && p.stunTicks>0;
     if(!props.bossPinned() && p.connected && !p.evading && !trappedByFirstPulse && p.reviveProtectionTicks==0 && (boss.hitMask&(1u<<i))==0 && !(boss.ringImpact && (boss.ringDodgeMask&(1u<<i))!=0) && boss.danger(p.x,p.z)) {
      int bossDmg=resistantDamage(soy[i],boss.damage(),boss.attack==BossAttack::Fire||boss.attack==BossAttack::BurntEgg,boss.attack==BossAttack::Electric,boss.attack==BossAttack::PinballPeck||boss.attack==BossAttack::SpiralPeck);
@@ -448,7 +478,8 @@ struct Arena {
   }
 
   if(combat) for(auto& f:boss.fireballs) if(f.active) {
-   for(int i=0;i<12;i++) { auto& p=players[i];
+   for(std::uint32_t cm=connectedMask;cm;cm&=(cm-1u)) {
+    const int i=std::countr_zero(cm); auto& p=players[i];
     if(!p.connected || p.health<=0 || p.evading || p.reviveProtectionTicks>0) continue;
     float dx=f.x-f.previousX,dz=f.z-f.previousZ,den=dx*dx+dz*dz;
     float t=den>0?std::clamp(((p.x-f.previousX)*dx+(p.z-f.previousZ)*dz)/den,0.f,1.f):0;
@@ -462,8 +493,9 @@ struct Arena {
     p.health=std::max(0,p.health-damage); p.events|=32; cancelActions(i); f.active=false; break;
    }
   }
-  if(combat) for(int i=0;i<12;++i) { auto& p=players[i]; // black hole: a small gravity well (Phase 2) pulls players toward it; dodge twice to escape
-   if(!p.connected || p.health<=0 || !boss.blackHoleActive) continue;
+  if(combat && boss.blackHoleActive) for(std::uint32_t cm=connectedMask;cm;cm&=(cm-1u)) {
+   const int i=std::countr_zero(cm); auto& p=players[i]; // black hole: a small gravity well (Phase 2) pulls players toward it; dodge twice to escape
+   if(!p.connected || p.health<=0) continue;
    float dx=boss.blackHoleX-p.x,dz=boss.blackHoleZ-p.z,d2=dx*dx+dz*dz;
    if(d2<=GoldenChicken::kBlackHoleRadius*GoldenChicken::kBlackHoleRadius && d2>0.0001f) { float dd=std::sqrt(d2); p.x=std::clamp(p.x+dx/dd*GoldenChicken::kBlackHolePull,-playerHalfWidth(),playerHalfWidth()); p.z=std::clamp(p.z+dz/dd*GoldenChicken::kBlackHolePull,-4.5f,5.f); }
   }
@@ -472,11 +504,27 @@ struct Arena {
    if(garlicMarkTicks>0) { --garlicMarkTicks; if(garlicMarkTicks==0) garlicMarkCutsDamage=false; }
    if(burnTicks>0) { --burnTicks; if(++burnTick>=30) { burnTick=0; if(targetHealth>0) targetHealth=std::max(0,targetHealth-burnDamage); } }
   }
-  if(combat) for(int i=0;i<12;++i) { auto& p=players[i]; // ash hazards: 8 damage per 30 ticks standing in flame
+  if(combat) for(std::uint32_t cm=connectedMask;cm;cm&=(cm-1u)) {
+   const int i=std::countr_zero(cm); auto& p=players[i]; // ash hazards: 8 damage per 30 ticks standing in flame
    if(!p.connected || p.health<=0) continue;
    if(hazardCooldown[i]>0) --hazardCooldown[i];
    if(p.poisonImmuneTicks>0) --p.poisonImmuneTicks;
-   for(int t=0;t<13;t++) if(masteryCooldown[static_cast<std::size_t>(i)][static_cast<std::size_t>(t)]>0) --masteryCooldown[static_cast<std::size_t>(i)][static_cast<std::size_t>(t)];
+   {
+    int* mc=masteryCooldown[static_cast<std::size_t>(i)].data();
+#if defined(__ARM_NEON) || defined(__aarch64__)
+    // Round 5: Zero-branch NEON 13-element cooldown decrement; skips L1D write-back when all 0!
+    const int32x4_t c0=vld1q_s32(mc), c1=vld1q_s32(mc+4), c2=vld1q_s32(mc+8);
+    if(vmaxvq_u32(vreinterpretq_u32_s32(vorrq_s32(vorrq_s32(c0,c1),c2)))!=0u) {
+     const int32x4_t vOne=vdupq_n_s32(1), vZero=vdupq_n_s32(0);
+     vst1q_s32(mc,   vmaxq_s32(vsubq_s32(c0,vOne),vZero));
+     vst1q_s32(mc+4, vmaxq_s32(vsubq_s32(c1,vOne),vZero));
+     vst1q_s32(mc+8, vmaxq_s32(vsubq_s32(c2,vOne),vZero));
+    }
+    if(mc[12]>0) --mc[12];
+#else
+    for(int t=0;t<13;t++) if(mc[t]>0) --mc[t];
+#endif
+   }
    const bool flame=boss.flameContact(p.x,p.z,ticks) && !p.evading && p.reviveProtectionTicks==0;
    bool inHazard=flame,inPoison=false,inNonFresh=flame;
    for(int h=0;h<4;++h) if(boss.hazardActive[h]) { float dx=p.x-boss.hazardX[h],dz=p.z-boss.hazardZ[h]; if(dx*dx+dz*dz<=1.44f) { inHazard=true; if(boss.hazardPoison[h]) inPoison=true; if(!boss.hazardFresh[h]) inNonFresh=true; } }
@@ -493,23 +541,25 @@ struct Arena {
    } else if(inPoison) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; p.health=std::max(0,p.health-4); } else { p.health=std::max(0,p.health-(soy[i]==Soy::Hearth?4:8)); if(boss.phase==3) {p.poisonDoses=std::min(2,p.poisonDoses+1);p.events|=4096;} } p.events|=32; hazardCooldown[i]=30; if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
   }
   for(auto& p:players) if(p.reviveProtectionTicks>0) --p.reviveProtectionTicks;
-  for(int i=0;i<12;i++) { auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses. Phase 3 (F1): ungated from combat-only so regional poison (Census Red Tape, Truffle Aromatic Overload) actually ticks; the encounter caps regional doses at 1, so contagion stays combat-only in practice.
+  for(std::uint32_t pm=presentMask;pm;pm&=(pm-1u)) {
+   const int i=std::countr_zero(pm); auto& p=players[i]; // poison: 1 HP per dose every 30 ticks until cured; contagious at 2 doses. Phase 3 (F1): ungated from combat-only so regional poison (Census Red Tape, Truffle Aromatic Overload) actually ticks; the encounter caps regional doses at 1, so contagion stays combat-only in practice.
    if(!combat && p.connected && p.health>0 && p.poisonImmuneTicks>0) --p.poisonImmuneTicks; // regional immunity ticks down here (the combat path decrements it in the ash-hazard block above); without this a dodge-cure would grant permanent regional immunity.
    if(!p.present || !p.connected || p.health<=0 || p.poisonDoses==0) continue; // D1: a disconnected player's poison neither ticks nor spreads, matching every other damage path; doses stay intact and resume on reconnect, so a dropped controller can never record an unfair defeat.
    if(++p.poisonTicks>=30) { p.poisonTicks=0; if(soy[i]!=Soy::Garlic || ((ticks/30u)&1u)!=0) { p.health=std::max(0,p.health-p.poisonDoses); p.events|=32; } if(p.health==0) { if(!(combat && boss.phase==3)) p.poisonDoses=0; cancelActions(i); } }
-   if(combat && p.poisonDoses>=2) for(int j=0;j<12;j++) if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } } // contagion stays combat-only: regional doses cap at 1, so it cannot trigger in a regional fight, and spreading in non-combat arenas stalls the cure channel (save_progression fixture). Targets are connected-gated (D1, same as the grab contagion above): a disconnected player cannot be infected while dropped.
+   if(combat && p.poisonDoses>=2) for(std::uint32_t jm=connectedMask;jm;jm&=(jm-1u)) { const int j=std::countr_zero(jm); if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=.81f) { players[j].poisonDoses=1; players[j].events|=4096; } } } // contagion stays combat-only: regional doses cap at 1, so it cannot trigger in a regional fight, and spreading in non-combat arenas stalls the cure channel (save_progression fixture). Targets are connected-gated (D1, same as the grab contagion above): a disconnected player cannot be infected while dropped.
   }
-  if((combat && targetHealth>0) || allowRevive) for(int i=0;i<12;i++) {
+  if((combat && targetHealth>0) || allowRevive) for(std::uint32_t pm=presentMask;pm;pm&=(pm-1u)) {
+   const int i=std::countr_zero(pm);
    auto& helper=players[i]; const auto& in=inputs[i]; int target=-1; float nearest=3.0625f;
    if(helper.connected && helper.health>0 && helper.stunTicks==0 && props.moveProp[static_cast<std::size_t>(i)]<0 && in.interact && !in.fire && !in.charge && !in.dodge && !in.cancel && !helper.evading && std::abs(safe(in.x))<.1f && std::abs(safe(in.z))<.1f && (helper.events&(32|2))==0) {
-    for(int j=0;j<12;j++) if(i!=j && players[j].present && players[j].health==0) {
+    for(std::uint32_t jm=presentMask;jm;jm&=(jm-1u)) { const int j=std::countr_zero(jm); if(i!=j && players[j].present && players[j].health==0) {
      float dx=helper.x-players[j].x,dz=helper.z-players[j].z,d=dx*dx+dz*dz;
      if(d<nearest) { nearest=d; target=j; }
-    }
-    if(target<0 && !(combat && boss.phase==3)) for(int j=0;j<12;j++) if(i!=j && players[j].present && players[j].health>0 && players[j].poisonDoses>0) {
+    } }
+    if(target<0 && !(combat && boss.phase==3)) for(std::uint32_t jm=presentMask;jm;jm&=(jm-1u)) { const int j=std::countr_zero(jm); if(i!=j && players[j].present && players[j].health>0 && players[j].poisonDoses>0) {
      float dx=helper.x-players[j].x,dz=helper.z-players[j].z,d=dx*dx+dz*dz;
      if(d<nearest) { nearest=d; target=j; }
-    }
+    } }
    }
    if(target<0) { helper.reviveTicks=0; helper.reviveTarget=-1; continue; }
    if(helper.reviveTarget!=target) { helper.reviveTarget=target; helper.reviveTicks=0; }

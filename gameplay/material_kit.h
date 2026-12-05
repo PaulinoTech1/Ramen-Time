@@ -156,8 +156,24 @@ inline bool modelMeshesValid(const Model& m) {
 // Place a local-space model in the world: translate, rotate about Y.
 inline Model transformModel(const Model& m,float tx,float ty,float tz,float rotY,float scale=1.f) {
  Model out;
- for(const auto& p:m.parts) out.parts.push_back(ModelPart{transformMesh(p.mesh,tx,ty,tz,rotY,scale),p.r,p.g,p.b,p.roughness,p.metalness,p.textureSlot});
+ out.parts.reserve(m.parts.size());
+ const bool rotated=(rotY!=0.f);
+ const float c=rotated?std::cos(rotY):1.f, s=rotated?std::sin(rotY):0.f;
+ for(const auto& p:m.parts) {
+  Mesh mesh=p.mesh;
+  transformMeshInPlace(mesh,tx,ty,tz,c,s,scale,rotated);
+  out.parts.push_back(ModelPart{std::move(mesh),p.r,p.g,p.b,p.roughness,p.metalness,p.textureSlot});
+ }
  return out;
+}
+inline Model transformModel(Model&& m,float tx,float ty,float tz,float rotY,float scale=1.f) {
+ const bool rotated=(rotY!=0.f);
+ const float c=rotated?std::cos(rotY):1.f, s=rotated?std::sin(rotY):0.f;
+ for(auto& p:m.parts) {
+  transformMeshInPlace(p.mesh,tx,ty,tz,c,s,scale,rotated);
+  p.poseTag=0;
+ }
+ return std::move(m);
 }
 namespace kitDetail {
 // Local add helpers shared by the builders below.
@@ -171,6 +187,9 @@ struct Adder {
  }
  void mesh(const Mesh& mesh,float r,float g,float b,KitMaterial mat=kMatFlat) {
   m.parts.push_back(ModelPart{mesh,r,g,b,mat.rough,mat.metal,mat.tex});
+ }
+ void mesh(Mesh&& mesh,float r,float g,float b,KitMaterial mat=kMatFlat) {
+  m.parts.push_back(ModelPart{std::move(mesh),r,g,b,mat.rough,mat.metal,mat.tex});
  }
 };
 } // namespace kitDetail

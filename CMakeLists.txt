@@ -18,8 +18,10 @@ if(ANDROID)
  # runs on every arm64 phone. Measured 2026-11-18 on the device replay benchmark
  # (ReplayDeterminismTest): -O2 6.44 ms, +ThinLTO/-mtune 6.28-6.31 ms, -O3 -mcpu=cortex-x4 6.38 ms
  # (no gain, larger, armv9-only). All three replayed identical checkpoint hashes.
- target_compile_options(ramentime PRIVATE -O2 -flto=thin -mtune=cortex-x4 -fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections)
- target_link_options(ramentime PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,relro,-z,now" "-Wl,--gc-sections" "-Wl,--icf=safe" -flto=thin -O2)
+ # Pixel 10 Pro XL pursuit: ARMv9.2 Tensor G5, matching tools/build-native-direct.ps1.
+ # -mcpu=cortex-x4 drops ARMv8.0 portability on purpose.
+ target_compile_options(ramentime PRIVATE -O3 -mcpu=cortex-x4 -flto=thin -ffp-contract=off -fno-math-errno -fno-trapping-math -fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections -Wall -Wextra -Werror)
+ target_link_options(ramentime PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,relro,-z,now" "-Wl,--gc-sections" "-Wl,--icf=safe" -flto=thin -O3)
 else()
  enable_testing()
  add_executable(chicken_pressure_tests tests/chicken_pressure_tests.cpp)
@@ -736,6 +738,9 @@ add_executable(wayfinding_tests tests/wayfinding_tests.cpp)
 add_executable(gate_transition_tests tests/gate_transition_tests.cpp)
  target_include_directories(gate_transition_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
  add_test(NAME gate_transition_tests COMMAND gate_transition_tests)
+add_executable(traversability_tests tests/traversability_tests.cpp)
+ target_include_directories(traversability_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+ add_test(NAME traversability_tests COMMAND traversability_tests)
 
 add_executable(replay_tests tests/replay_tests.cpp)
  target_include_directories(replay_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -932,6 +937,12 @@ add_test(NAME npc_tpu_brain COMMAND npc_tpu_brain_tests)
 add_executable(renderer_v5_integration_tests tests/renderer_v5_integration_tests.cpp) # renderer V5 hardware-validated integration contract
 target_include_directories(renderer_v5_integration_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME renderer_v5_integration COMMAND renderer_v5_integration_tests)
+add_executable(tensor_g5_engine_tests tests/tensor_g5_engine_tests.cpp) # Tensor G5 C++20 engine theorems & SIMD parity
+target_include_directories(tensor_g5_engine_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME tensor_g5_engine COMMAND tensor_g5_engine_tests)
+add_executable(tensor_g5_nextgen_tests tests/tensor_g5_nextgen_tests.cpp) # Tensor G5 Next-Gen Frontier suite (Frontiers 6-10)
+target_include_directories(tensor_g5_nextgen_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME tensor_g5_nextgen COMMAND tensor_g5_nextgen_tests)
 add_executable(profile_bench tests/profile_bench.cpp)
  target_include_directories(profile_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
  if(WIN32)
