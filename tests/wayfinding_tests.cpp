@@ -136,6 +136,12 @@ int main() {
   require(std::sqrt(dx*dx+dz*dz)<kWayfindingArrowHideRange,"standing on the waypoint is inside the hide range");
   s.world.area=AreaId::SouthbridgeStreet;
   require(s.wayfindingWaypoint(x,z) && std::fabs(x-kMissRamenX)<0.01f && std::fabs(z-kMissRamenZ)<0.01f,"on Southbridge the arrow points at Miss Ramen");
+  // Dots P1-2 (2026-12-05): in Canal pre-tour the Recovery objective
+  // is Southbridge and the first hop is guarded, so the guidance
+  // names Collect to the Market; the arrow must agree and hide
+  // instead of pointing at the guarded gate.
+  s.world.area=AreaId::Canal; s.refreshGateGuards();
+  require(!s.wayfindingWaypoint(x,z),"from Canal pre-tour the arrow hides rather than pointing at the guarded first hop");
   s.map.open=true;
   require(!s.wayfindingArrowVisible(),"the arrow hides while the map is open");
   s.map.open=false;

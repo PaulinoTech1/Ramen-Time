@@ -1039,10 +1039,12 @@ struct Session {
   }
   const auto route=objectiveRoute(world.area,o.area,bossProgress);
   if(route.path.size()<2) return false;
-  // Return-to-Market hops held by a living guard: the guidance text
-  // names Collect as the way home, so the arrow must not route the
-  // player into the guarded gate (challenger F3, 2026-12-05).
-  if(o.area==AreaId::Market && route.firstOriginGuard!=BossId::Count) return false;
+  // First hops held by a living guard: the guidance derivation never
+  // directs the player at a guarded first-hop gate (the Recovery
+  // detour names Collect to the Market instead), so the arrow must
+  // not route the player into that gate for any objective
+  // (challenger F3, 2026-12-05; Dots P1-2, 2026-12-05).
+  if(route.firstOriginGuard!=BossId::Count) return false;
   const int side=mapHopSide(world.area,route.path[1]);
   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
   if(side==-1) { x=def.westGateX; z=0.f; return true; }
