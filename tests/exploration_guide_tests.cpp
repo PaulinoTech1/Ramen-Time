@@ -173,6 +173,7 @@ int main() {
   require(s.explorationGuideText(1).find("Stay together")==std::string::npos,"a solo guide carries no stay-together line");
   HEAP_SESSION(p); exploreIn(p,AreaId::Market,3);
   require(p.explorationGuideText(3).find("Stay together: the party travels as one.")!=std::string::npos,"a co-op guide states the stay-together rule");
+  { auto pin=idle(); pin[0].x=-1.f; pin[1].x=1.f; p.step(pin,3); } // both players participate, so both anchor the tether
   p.world.walkers[0]={-7.f,0.f}; p.world.walkers[1]={7.f,0.f};
   p.step(idle(),3);
   require(p.world.tetherClampTicks==240 && p.world.lastTetherClampPlayer==1,"a spread party clamps and the observation records the last mover held");

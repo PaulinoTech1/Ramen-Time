@@ -332,6 +332,35 @@ struct DistrictWorld {
  // of notice), never saved: the RTWORLD record is unchanged.
  unsigned tetherClampTicks{};
  int lastTetherClampPlayer{-1};
+ // Tether participation (traversability fix 2026-12-05): the tether
+ // centroid anchors only on players who have given input in the
+ // current area. A present-but-never-driven slot (an idle virtual
+ // pad) must not anchor the group: with idle slots anchoring, the
+ // centroid sat at the arrival formation and the clamp stalled the
+ // driven player short of the cross-street gate discs (disc edge
+ // 7.78 from center, stall near 7.05-7.36), making Portland's south
+ // gate and the first quest unreachable. A participant who stops
+ // giving input decays out of the anchor set after 10 s and a
+ // disconnected participant leaves it at once (challenger re-check
+ // 2026-12-05), so a drive-once-then-idle slot cannot re-create
+ // the stall; travel re-places the whole party, so nobody is left
+ // behind in place. Transient, never saved; reset whenever the
+ // party is re-placed (travel, enter, retreat, Technocopia moves).
+ std::array<bool,12> tetherParticipated{};
+ // Idle decay: a participant who gives no input for this many ticks
+ // (10 s at 60 Hz) stops anchoring, and a disconnected participant
+ // stops anchoring at once. Drive-once-then-idle slots otherwise
+ // re-create the stall the participation mask fixed (challenger
+ // re-check 2026-12-05). Travel re-places the whole party, so an
+ // idle or dropped teammate is carried, never abandoned in place.
+ static constexpr unsigned kTetherIdleDecayTicks=600;
+ std::array<unsigned,12> tetherIdleTicks{};
+ void resetTetherParticipation() { tetherParticipated.fill(false); tetherIdleTicks.fill(0); }
+ unsigned tetherAnchorMask(unsigned presence,unsigned mover,const std::array<Input,12>& in) const {
+  unsigned mask=0;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && (i==mover || (tetherParticipated[i] && in[i].connected && tetherIdleTicks[i]<kTetherIdleDecayTicks))) mask|=1u<<i;
+  return mask;
+ }
  // Gate guards (Boss directive 2026-11-11): transient, set by Session
  // from kGateGuards + boss progress (refreshGateGuards), never saved
  // (saveWorld/loadWorld serialize named fields only, so these reset to
@@ -422,8 +451,8 @@ struct DistrictWorld {
   for(int i=0;i<2;i++) { auto& slot=details[static_cast<std::size_t>(i)]; const int id=loaded[static_cast<std::size_t>(i)]; const auto level=lod[static_cast<std::size_t>(id)]; if(slot.chunk!=id || slot.lod!=level) build(slot,id,level); }
  }
  void dismountAll() { for(auto& s:scooters) s.dismount(); }
- void enter(unsigned presence) { exploring=true; gateCooldown=20; requireRelease(); refresh(presence); }
- void returnMarket() { dismountAll(); exploring=false; area=AreaId::Market; unload(); gateCooldown=20; requireRelease(); }
+ void enter(unsigned presence) { exploring=true; gateCooldown=20; requireRelease(); resetTetherParticipation(); refresh(presence); }
+ void returnMarket() { dismountAll(); exploring=false; area=AreaId::Market; unload(); gateCooldown=20; requireRelease(); resetTetherParticipation(); }
  // Which street gate a player stands at: -1 west, +1 east, -2 south,
  // +2 north, 0 none. Interiors have no street gates, so this is always
  // 0 there. Cross-street gates (M8) sit at x=0, z=+/-8.78, radius 1, the
@@ -900,7 +929,7 @@ struct DistrictWorld {
   // z; cross-street arrivals spread along x.
   const auto& arrived=kAreas[index];
   walkers=arrivalFormation(side,arrived);
-  gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
+  gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  // Technocopia interiors are entered by interaction, not by a street gate.
  // The lobby is entered from Portland Street; the research floor by the
@@ -911,7 +940,7 @@ struct DistrictWorld {
   area=AreaId::TechnocopiaLobby;
   const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
   for(int i=0;i<12;i++) walkers[static_cast<std::size_t>(i)]={-5.f+.8f*static_cast<float>(i/4),-.6f+.4f*static_cast<float>(i%4)};
-  gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
+  gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  bool takeElevator(unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring) return false;
@@ -921,14 +950,14 @@ struct DistrictWorld {
   else return false;
   const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
   walkers=portlandExitFormation();
-  gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
+  gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  bool exitTechnocopia(unsigned presence,Profiler* profiler=nullptr) {
   if(!exploring || area!=AreaId::TechnocopiaLobby) return false;
   area=AreaId::PortlandStreet;
   const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
   walkers=portlandExitFormation();
-  gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
+  gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  // C9-1 safe return: the party walks back to the Market from any
  // outdoor area, ignoring gates and guards. Follows travel()'s
@@ -944,7 +973,7 @@ struct DistrictWorld {
   area=AreaId::Market;
   const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
   for(int i=0;i<12;i++) walkers[static_cast<std::size_t>(i)]={-1.8f+1.2f*static_cast<float>(i%4),1.5f-1.2f*static_cast<float>(i/4)};
-  gateCooldown=30; requireRelease(); refresh(presence,profiler); return true;
+  gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  bool inTechnocopia() const { return area==AreaId::TechnocopiaLobby || area==AreaId::TechnocopiaResearch; }
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr,bool allowStreetTravel=true) {
@@ -956,6 +985,8 @@ struct DistrictWorld {
   const auto preMoveWalkers=walkers; // separation mover mask: whose position movement changed this tick
   for(unsigned i=0;i<12;i++) {
    const bool active=(presence&(1u<<i))!=0 && in[i].connected && !in[i].cancel;
+   if(active && (std::abs(Arena::safe(in[i].x))>0.3f || std::abs(Arena::safe(in[i].z))>0.3f || in[i].interact || in[i].fire || in[i].dodge || in[i].charge || in[i].collect || in[i].guard)) { tetherParticipated[i]=true; tetherIdleTicks[i]=0; }
+   else if(tetherIdleTicks[i]<1000000) ++tetherIdleTicks[i];
    const bool down=active && (in[i].interact || in[i].fire);
    const bool confirmEdge=down && !confirmHeld[i];
    confirmHeld[i]=down;
@@ -979,7 +1010,7 @@ struct DistrictWorld {
    // returns early while !exploring, so the counter and the opening walk
    // never reach this. Only the player who just moved is clamped; idle
    // players are never moved by the tether.
-   if(clampToTether(walkers,presence,i)) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
+   if(clampToTether(walkers,tetherAnchorMask(presence,i,in),i)) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
    // Street gates require a fresh Confirm/X press while standing in
    // the trigger (Boss, playtest G-054). Walking in no longer crosses.
    // The party travels together, at most once/tick, and gateCooldown

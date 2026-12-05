@@ -10,11 +10,19 @@ namespace ramen {
 // move toward the anchor or along the circle; only outward movement is
 // blocked.
 //
-// Anchor: the centroid (mean x, mean z) of the players whose presence
-// bit is set. Absent slots do not anchor the group, but a present-but-
-// disconnected player's position still does: the group cannot abandon a
-// teammate by walking away from them, and idle players are never moved
-// by the tether (only the player who just moved is clamped).
+// Anchor: the centroid (mean x, mean z) of the players in the anchor
+// mask the caller passes. DistrictWorld passes its participation
+// mask (players who have given input in the current area, plus the
+// mover): a present-but-never-driven slot does not anchor, because
+// idle slots anchoring at the arrival formation stalled the driven
+// player short of the cross-street gate discs and made the first
+// quest unreachable (traversability fix 2026-12-05). A participant
+// who stops giving input decays out of the anchor set after 10 s
+// and a disconnected participant leaves it at once, so a
+// drive-once-then-idle slot cannot re-create the stall; travel
+// re-places the whole party, so nobody is left behind in place.
+// Idle players are never moved by the tether (only the player who
+// just moved is clamped).
 //
 // Radius: kPlayerTetherRadius = 6.0 world units is the base value, used
 // for parties of 4 or fewer (the S3 calibration, bit-identical). The
