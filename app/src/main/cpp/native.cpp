@@ -271,6 +271,20 @@ void drawThrownEggs(const ramen::Arena& a);
 void drawMarketHall();
 template<class Ring> void drawArenaProps(const ramen::Arena& a,Ring&& ring);
 #endif
+inline bool timingStatsActive() { return profiler.enabled || telemetryRing.isEnabled(); }
+template<int N> struct CircleLut { std::array<float,static_cast<std::size_t>(N+1)> c{}, s{}; };
+template<int N> const CircleLut<N>& circleLut() {
+ static const CircleLut<N> lut=[]{
+  CircleLut<N> t;
+  for(int i=0;i<=N;++i) {
+   const float a=static_cast<float>(i)*6.2831853f/static_cast<float>(N);
+   t.c[static_cast<std::size_t>(i)]=std::cos(a);
+   t.s[static_cast<std::size_t>(i)]=std::sin(a);
+  }
+  return t;
+ }();
+ return lut;
+}
 void flushBoxes() {
 #if defined(RAMEN_BUILD_VULKAN_V5)
  if(vulkanBackendActive()) return; // Vulkan boxes submit immediately; nothing to flush
@@ -281,7 +295,11 @@ void box(float x,float y,float z,float sx,float sy,float sz,float r,float g,floa
 #if defined(RAMEN_BUILD_VULKAN_V5)
  if(vulkanBackendActive()) { vkBox(x,y,z,sx,sy,sz,r,g,b); return; }
 #endif
- const double t=ramen::gfxNow(); if(graphicsMode>=2) gpuBoxes.add({x,y,z,sx,sy,sz,r,g,b}); else boxBatch.addBox(x,y,z,sx,sy,sz,r,g,b,currentCameraFrame,aspect,viewHalfHeight()); ramen::glStats.boxMs+=ramen::gfxNow()-t;
+ const bool timed=timingStatsActive();
+ const double t=timed?ramen::gfxNow():0.0;
+ if(graphicsMode>=2) gpuBoxes.add({x,y,z,sx,sy,sz,r,g,b});
+ else boxBatch.addBox(x,y,z,sx,sy,sz,r,g,b,currentCameraFrame,aspect,viewHalfHeight());
+ if(timed) ramen::glStats.boxMs+=ramen::gfxNow()-t;
 }
 // One flat trajectory guide; extra co-op lanes do not add dozens of boxes.
 void guide(float x,float z,float tx,float tz,float r,float g,float b) {
@@ -315,9 +333,18 @@ void drawModel(const ramen::Model& model) {
 #if defined(RAMEN_BUILD_VULKAN_V5)
  if(vulkanBackendActive()) { vkModel(model); return; }
 #endif
- const double t=ramen::gfxNow(); flushBoxes(); gpu.model(model); legacyState(); ramen::glStats.packMs+=ramen::gfxNow()-t;
+ const bool timed=timingStatsActive();
+ const double t=timed?ramen::gfxNow():0.0;
+ flushBoxes(); gpu.model(model); legacyState();
+ if(timed) ramen::glStats.packMs+=ramen::gfxNow()-t;
 }
-template<class Builder> void drawBuilt(Builder make) { const double t=ramen::gfxNow(); auto model=make(); ramen::glStats.buildMs+=ramen::gfxNow()-t; drawModel(model); }
+template<class Builder> void drawBuilt(Builder make) {
+ const bool timed=timingStatsActive();
+ const double t=timed?ramen::gfxNow():0.0;
+ auto model=make();
+ if(timed) ramen::glStats.buildMs+=ramen::gfxNow()-t;
+ drawModel(model);
+}
 #define drawModel(expression) drawBuilt([&]{ return expression; })
 // NPCs and pedestrians at graphicsMode>=2: the figure's mesh lives in a
 // GPU cache slot (one per npc_mesh_cache entry, uploaded when the
@@ -453,9 +480,10 @@ template<class Ring> void drawArenaProps(const ramen::Arena& a,Ring&& ring) {
  if(!tracking || a.props.layoutPhase!=lastLayout) { wakeStart=a.ticks; lastLayout=a.props.layoutPhase; }
  const auto wakeSpan=static_cast<decltype(a.ticks)>(K*ramen::kPropWakeStagger+ramen::kPropWakeTicks);
  const int wakeAge=a.ticks-wakeStart<wakeSpan?static_cast<int>(a.ticks-wakeStart):-1;
- const double buildStart=ramen::gfxNow();
- jobPool().parallelFor(K,[&](int k) { const auto s=static_cast<std::size_t>(k); ramen::buildPropSlot(a,k,poses[s],models[s],wakeAge,&cues[s]); });
- ramen::glStats.buildMs+=ramen::gfxNow()-buildStart;
+ const bool timed=timingStatsActive();
+ const double buildStart=timed?ramen::gfxNow():0.0;
+ jobPool().parallelForGuided(K,[&](int k) { const auto s=static_cast<std::size_t>(k); ramen::buildPropSlot(a,k,poses[s],models[s],wakeAge,&cues[s]); },1,2);
+ if(timed) ramen::glStats.buildMs+=ramen::gfxNow()-buildStart;
  // Impacts: a prop that just broke out of a move or a flight, or the Chicken's throw landing.
  // The tracker resyncs on a tick rewind or jump (a new fight, a restore) without effects.
  lastTick=a.ticks;
@@ -691,7 +719,8 @@ void drawLockAndAim(const ramen::Arena& a,float bossX,float bossZ) {
   float r,g,b; ramen::playerColor(i,r,g,b);
   if(p.lockedOn) {
    const float radius=ramen::lockRingRadius(ordinal++);
-   for(int k=0;k<24;k++) { const float angle=float(k)*6.2831853f/24; box(bossX+std::cos(angle)*radius,.03f,bossZ+std::sin(angle)*radius,.05f,.01f,.05f,r,g,b); }
+   const auto& lut=circleLut<24>();
+   for(int k=0;k<24;k++) { const std::size_t idx=static_cast<std::size_t>(k); box(bossX+lut.c[idx]*radius,.03f,bossZ+lut.s[idx]*radius,.05f,.01f,.05f,r,g,b); }
   }
   if(p.aiming) {
    const auto end=ramen::aimLineEnd(a,i);
@@ -723,8 +752,10 @@ void drawChargeStacks(const ramen::Arena& a) {
  for(int i=0;i<12;++i) {
   if(groups.groupSize[static_cast<std::size_t>(i)]<2) continue;
   const auto& p=a.players[static_cast<std::size_t>(i)];
-  for(float radius : {ramen::kChargeStackCueOuterRadius,ramen::kChargeStackCueInnerRadius}) for(int k=0;k<24;k++) { const float angle=float(k)*6.2831853f/24; box(p.x+std::cos(angle)*radius,.03f,p.z+std::sin(angle)*radius,ramen::kChargeStackCueSegment,.01f,ramen::kChargeStackCueSegment,1.f,1.f,1.f); }
-  for(int k=0;k<4;k++) { const float angle=float(k)*1.5707963f; box(p.x+std::cos(angle)*ramen::kChargeStackCueOuterRadius,.03f+ramen::kChargeStackCueTickHeight/2,p.z+std::sin(angle)*ramen::kChargeStackCueOuterRadius,ramen::kChargeStackCueSegment,ramen::kChargeStackCueTickHeight/2,ramen::kChargeStackCueSegment,1.f,1.f,1.f); }
+  const auto& lut=circleLut<24>();
+  for(float radius : {ramen::kChargeStackCueOuterRadius,ramen::kChargeStackCueInnerRadius}) for(int k=0;k<24;k++) { const std::size_t idx=static_cast<std::size_t>(k); box(p.x+lut.c[idx]*radius,.03f,p.z+lut.s[idx]*radius,ramen::kChargeStackCueSegment,.01f,ramen::kChargeStackCueSegment,1.f,1.f,1.f); }
+  static constexpr float kCard[4][2]={{1.f,0.f},{0.f,1.f},{-1.f,0.f},{0.f,-1.f}};
+  for(int k=0;k<4;k++) { box(p.x+kCard[k][0]*ramen::kChargeStackCueOuterRadius,.03f+ramen::kChargeStackCueTickHeight/2,p.z+kCard[k][1]*ramen::kChargeStackCueOuterRadius,ramen::kChargeStackCueSegment,ramen::kChargeStackCueTickHeight/2,ramen::kChargeStackCueSegment,1.f,1.f,1.f); }
  }
  for(int i=0;i<12;++i) for(int j=i+1;j<12;++j) {
   if(groups.group[static_cast<std::size_t>(i)]==0 || groups.group[static_cast<std::size_t>(i)]!=groups.group[static_cast<std::size_t>(j)]) continue;
@@ -1109,8 +1140,18 @@ void drawTutorial() {
  drawThrownEggs(arena); // thrown eggs are visible in flight here, through the shared draw
  // The large button picture for the current lesson (Boss 2026-11-24):
  // a 1.7-unit glyph above the practice target, animated by the lesson
- // tick; static under reduced motion.
- drawModel(ramen::buildTutorialButtonModel(ramen::tutorialButtonFor(session.tutorial),session.reducedMotion?0:session.tutorial.lessonTicks,0.f,3.05f,-3.2f));
+ // tick; static under reduced motion. Cached when button & tick match.
+ {
+  const auto btn=ramen::tutorialButtonFor(session.tutorial);
+  const int animTick=session.reducedMotion?0:session.tutorial.lessonTicks;
+  static int cachedBtn=-1, cachedTick=-1;
+  static ramen::Model cachedBtnModel;
+  if(cachedBtn!=static_cast<int>(btn) || cachedTick!=animTick) {
+   cachedBtnModel=ramen::buildTutorialButtonModel(btn,animTick,0.f,3.05f,-3.2f);
+   cachedBtn=static_cast<int>(btn); cachedTick=animTick;
+  }
+  drawModel(cachedBtnModel);
+ }
 }
 void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
  if(o.walking()) {
@@ -1217,20 +1258,24 @@ void drawWayfindingArrow(unsigned presence) {
  const float len=std::sqrt(dx*dx+dz*dz);
  if(len<ramen::kWayfindingArrowHideRange) return;
  const float rotY=std::atan2(dx,dz);
- ramen::Model arrow;
- ramen::kitDetail::Adder add{arrow};
  // Chevron pointing +z, high-contrast cream fill with a dark outline
  // so the shape (not the hue) carries the meaning for colorblind play.
- const std::array<float,3> fill{0.95f,0.93f,0.82f};
- const std::array<float,3> edge{0.08f,0.07f,0.06f};
- add.box(0,0.03f,0.18f,0.16f,0.025f,0.28f,edge);
- add.box(0,0.045f,0.18f,0.12f,0.02f,0.24f,fill);
- add.box(0,0.03f,0.48f,0.28f,0.025f,0.14f,edge);
- add.box(0,0.045f,0.48f,0.22f,0.02f,0.10f,fill);
- add.box(-0.16f,0.03f,0.36f,0.10f,0.025f,0.12f,edge);
- add.box(0.16f,0.03f,0.36f,0.10f,0.025f,0.12f,edge);
- add.box(-0.16f,0.045f,0.36f,0.07f,0.02f,0.09f,fill);
- add.box(0.16f,0.045f,0.36f,0.07f,0.02f,0.09f,fill);
+ // Canonical geometry built once instead of rebuilding 8 box meshes every frame.
+ static const ramen::Model arrow=[]{
+  ramen::Model m;
+  ramen::kitDetail::Adder add{m};
+  const std::array<float,3> fill{0.95f,0.93f,0.82f};
+  const std::array<float,3> edge{0.08f,0.07f,0.06f};
+  add.box(0,0.03f,0.18f,0.16f,0.025f,0.28f,edge);
+  add.box(0,0.045f,0.18f,0.12f,0.02f,0.24f,fill);
+  add.box(0,0.03f,0.48f,0.28f,0.025f,0.14f,edge);
+  add.box(0,0.045f,0.48f,0.22f,0.02f,0.10f,fill);
+  add.box(-0.16f,0.03f,0.36f,0.10f,0.025f,0.12f,edge);
+  add.box(0.16f,0.03f,0.36f,0.10f,0.025f,0.12f,edge);
+  add.box(-0.16f,0.045f,0.36f,0.07f,0.02f,0.09f,fill);
+  add.box(0.16f,0.045f,0.36f,0.07f,0.02f,0.09f,fill);
+  return m;
+ }();
  drawModel(ramen::transformModel(arrow,p.x,0.f,p.z,rotY));
 }
 void drawDistrict(unsigned presence) {
@@ -1468,8 +1513,10 @@ void drawDistrict(unsigned presence) {
     // one-slot merged buildCommonSceneModel, and slot 1 is the wet hall.
     if (world.area == ramen::AreaId::WorcesterCommon &&
         (ramen::convergenceAvailable(session.bossProgress, session.domain) ||
-         session.convergence.complete))
-      drawModel(ramen::buildCommonConvergenceDisc(true));
+         session.convergence.complete)) {
+      static const ramen::Model disc = ramen::buildCommonConvergenceDisc(true);
+      drawModel(disc);
+    }
     // Day 3 G11: boss-spot floor discs. One flat disc at each trigger
     // centre in the current area. Feel Alive A20: the challengeable /
     // beaten distinction is SHAPE, never hue alone (red-green
@@ -1544,14 +1591,28 @@ void drawDistrict(unsigned presence) {
     }
     // City-life pedestrians (visual ambience only): the crowd is empty in
     // Technocopia interiors, so this draws nothing there. The separation
-    // offsets apply to a local copy: the simulated crowd is never moved.
-    auto crowd = session.pedestrians;
-    for (int i = 0; i < crowd.count; i++) {
-      const auto off = session.npcSeparationOffset(ramen::kSeparationPedestrianBase + i);
-      crowd.pedestrians[static_cast<std::size_t>(i)].x += off.dx;
-      crowd.pedestrians[static_cast<std::size_t>(i)].z += off.dz;
+    // offsets apply at draw time without mutating or copying the crowd on
+    // the resident path.
+    if (graphicsMode >= 2) {
+      const auto& peds = session.pedestrians;
+      for (int i = 0; i < peds.count; i++) {
+        const auto& p = peds.pedestrians[static_cast<std::size_t>(i)];
+        const auto& pedLook = peds.looks[static_cast<std::size_t>(i)];
+        const auto off = session.npcSeparationOffset(ramen::kSeparationPedestrianBase + i);
+        if (!drawResidentNpc(ramen::npcMeshCacheEntryPedestrian(pedLook), p.x + off.dx, p.z + off.dz, ramen::pedestrianBob(p, npcTicks))) {
+          auto shifted = p; shifted.x += off.dx; shifted.z += off.dz;
+          drawModel(ramen::cachedPedestrianModel(shifted, pedLook, npcTicks));
+        }
+      }
+    } else {
+      auto crowd = session.pedestrians;
+      for (int i = 0; i < crowd.count; i++) {
+        const auto off = session.npcSeparationOffset(ramen::kSeparationPedestrianBase + i);
+        crowd.pedestrians[static_cast<std::size_t>(i)].x += off.dx;
+        crowd.pedestrians[static_cast<std::size_t>(i)].z += off.dz;
+      }
+      drawPedestrianCrowd(crowd, npcTicks);
     }
-    drawPedestrianCrowd(crowd, session.clock.minuteOfDay * 60 + session.clock.tickInMinute);
     // Early-game wayfinding arrow under the lead present player, drawn
     // before the bodies so it sits on the ground.
     drawWayfindingArrow(presence);
@@ -1980,8 +2041,12 @@ void drawZoneShape(const ramen::ZoneShape& s, bool exec) {
    box(s.x-e,y,s.z,.12f,h,2.f*e,r,g,b); box(s.x+e,y,s.z,.12f,h,2.f*e,r,g,b);
    box(s.x,y,s.z,.5f,h,.12f,r,g,b); box(s.x,y,s.z,.12f,h,.5f,r,g,b);
   } else {
-   for(int i=0;i<16;i++) { const float a=float(i)*6.2831853f/16; dot(s.x+std::cos(a)*s.radius,s.z+std::sin(a)*s.radius,.13f); }
-   if(exec) for(int i=0;i<10;i++) { const float a=float(i)*6.2831853f/10; dot(s.x+std::cos(a)*s.radius*.65f,s.z+std::sin(a)*s.radius*.65f,.11f); }
+   const auto& lut16=circleLut<16>();
+   for(int i=0;i<16;i++) { const std::size_t idx=static_cast<std::size_t>(i); dot(s.x+lut16.c[idx]*s.radius,s.z+lut16.s[idx]*s.radius,.13f); }
+   if(exec) {
+    const auto& lut10=circleLut<10>();
+    for(int i=0;i<10;i++) { const std::size_t idx=static_cast<std::size_t>(i); dot(s.x+lut10.c[idx]*s.radius*.65f,s.z+lut10.s[idx]*s.radius*.65f,.11f); }
+   }
    dot(s.x,s.z,.18f);
   }
  } else if(s.kind==ramen::ZoneKind::BarX || s.kind==ramen::ZoneKind::BarZ) {
@@ -2015,12 +2080,13 @@ void drawZoneShape(const ramen::ZoneShape& s, bool exec) {
   dot(s.x,s.z,.18f);
  } else if(s.kind==ramen::ZoneKind::Wedge) {
   const float half=std::acos(s.param); // half-angle in radians
+  const float centerAng=std::atan2(s.z2,s.x2);
   for(int k=-1;k<=1;k++) { // center ray plus both edge rays
-   const float a=std::atan2(s.z2,s.x2)+float(k)*half;
+   const float a=centerAng+float(k)*half;
    const float dx=std::cos(a), dz=std::sin(a);
    for(int i=1;i<=5;i++) { const float d=s.radius*float(i)/5.f; dot(s.x+dx*d,s.z+dz*d,.13f); }
   }
-  for(int i=0;i<=4;i++) { const float a=std::atan2(s.z2,s.x2)-half+2.f*half*float(i)/4.f; dot(s.x+std::cos(a)*s.radius,s.z+std::sin(a)*s.radius,.13f); }
+  for(int i=0;i<=4;i++) { const float a=centerAng-half+2.f*half*float(i)/4.f; dot(s.x+std::cos(a)*s.radius,s.z+std::sin(a)*s.radius,.13f); }
   dot(s.x,s.z,.18f);
  }
 }
@@ -2059,7 +2125,17 @@ void drawDomainShow() {
  const auto& scene=session.domainShowScene;
  const auto visual=ramen::domainShowVisual(scene.ticks,session.reducedMotion);
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
-  for(int i=0;i<32;i++) { const float angle=float(i)*6.2831853f/32; box(x+std::cos(angle)*radius,.08f,z+std::sin(angle)*radius,.075f,.04f,.075f,r,g,b); }
+  const auto& lut=circleLut<32>();
+  if(graphicsMode>=2) {
+   const bool timed=timingStatsActive();
+   const double t=timed?ramen::gfxNow():0.0;
+   std::array<ramen::BoxInstance,32> batch{};
+   for(int i=0;i<32;i++) { const std::size_t idx=static_cast<std::size_t>(i); batch[idx]={x+lut.c[idx]*radius,.08f,z+lut.s[idx]*radius,.075f,.04f,.075f,r,g,b}; }
+   gpuBoxes.addBatch(batch.data(),batch.size());
+   if(timed) ramen::glStats.boxMs+=ramen::gfxNow()-t;
+   return;
+  }
+  for(int i=0;i<32;i++) { const std::size_t idx=static_cast<std::size_t>(i); box(x+lut.c[idx]*radius,.08f,z+lut.s[idx]*radius,.075f,.04f,.075f,r,g,b); }
  };
  box(0,-.2f,0,14.f,.05f,12.f,.05f,.05f,.10f);
  box(0,4.f,-7.f,14.f,6.f,.1f,.08f,.06f,.16f);
@@ -2074,12 +2150,13 @@ void drawDomainShow() {
  // 4-core build (Living Arena): the nineteen figures build in parallel on the JobPool,
  // each into its own slot (buildBossFigure is pure), then draw here in boss order.
  static std::array<ramen::Model,ramen::kBossCount> figures; static std::array<bool,ramen::kBossCount> drew;
- const double buildStart=ramen::gfxNow();
- jobPool().parallelFor(ramen::kBossCount,[&](int i) {
+ const bool timed=timingStatsActive();
+ const double buildStart=timed?ramen::gfxNow():0.0;
+ jobPool().parallelForGuided(ramen::kBossCount,[&](int i) {
   const auto slot=ramen::domainShowSlot(i);
   drew[static_cast<std::size_t>(i)]=ramen::buildBossFigure(i,slot.x,slot.z,bossTicks,glow,figures[static_cast<std::size_t>(i)]);
- });
- ramen::glStats.buildMs+=ramen::gfxNow()-buildStart;
+ },1,2);
+ if(timed) ramen::glStats.buildMs+=ramen::gfxNow()-buildStart;
  for(int i=0;i<ramen::kBossCount;i++) if(drew[static_cast<std::size_t>(i)]) drawModel(ramen::tipDomainShowModel(figures[static_cast<std::size_t>(i)],visual.bossFall[static_cast<std::size_t>(i)]));
 }
 void drawRegionalFight() {
@@ -2111,7 +2188,17 @@ void drawRegionalFight() {
  drawChargeStacks(ra); // Batch G: charge-stack rings + connectors under grouped chargers
  const int state=rf.bossState();
  auto ring=[](float x,float z,float radius,float r,float g,float b) {
-  for(int i=0;i<32;i++) { const float angle=float(i)*6.2831853f/32; box(x+std::cos(angle)*radius,.08f,z+std::sin(angle)*radius,.075f,.04f,.075f,r,g,b); }
+  const auto& lut=circleLut<32>();
+  if(graphicsMode>=2) {
+   const bool timed=timingStatsActive();
+   const double t=timed?ramen::gfxNow():0.0;
+   std::array<ramen::BoxInstance,32> batch{};
+   for(int i=0;i<32;i++) { const std::size_t idx=static_cast<std::size_t>(i); batch[idx]={x+lut.c[idx]*radius,.08f,z+lut.s[idx]*radius,.075f,.04f,.075f,r,g,b}; }
+   gpuBoxes.addBatch(batch.data(),batch.size());
+   if(timed) ramen::glStats.boxMs+=ramen::gfxNow()-t;
+   return;
+  }
+  for(int i=0;i<32;i++) { const std::size_t idx=static_cast<std::size_t>(i); box(x+lut.c[idx]*radius,.08f,z+lut.s[idx]*radius,.075f,.04f,.075f,r,g,b); }
  };
  // Phase 2b: draw the sim's own danger zones (visibleZones) under the boss
  // model and rings. Bellringer/Truffle overloads are no-ops; their bespoke
@@ -2263,6 +2350,8 @@ void renderShadowMap() {
 
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_frame(JNIEnv* env,jobject,jfloatArray controls,jint presence,jint collectMask,jint steps,jfloatArray output) try {
  std::lock_guard<std::mutex> lock(arenaMutex);
+ static int tensorG5Pinned=0;
+ if(!tensorG5Pinned) { ramen::g5::pinTensorG5MainX4(); tensorG5Pinned=1; }
  // RAMEN QA LAB render probe (P5): drain stale GL errors at frame
  // start when armed, so the captured flag belongs to this frame.
  // Bounded: a pathological driver cannot spin the frame.
@@ -2355,7 +2444,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
 #endif
  } else {
  const auto renderStart=profiler.start();
- const double renderWallStart=ramen::gfxNow(); ramen::glStats={}; ramen::npcMeshCacheBeginFrame(); if(profiler.enabled || telemetryRing.isEnabled()) gpuClock.begin(); if(profiler.enabled) gpuTimeline.beginFrame();
+ const double renderWallStart=ramen::gfxNow();
+ // FTZ/DN for render and mesh prep only. Simulation above already stepped.
+ // Released before the gameplay snapshot so subnormal sim state is copied as stored.
+ ramen::g5::ScopedTensorG5Fpcr renderFpcr;
+ ramen::glStats={}; ramen::npcMeshCacheBeginFrame(); if(profiler.enabled || telemetryRing.isEnabled()) gpuClock.begin(); if(profiler.enabled) gpuTimeline.beginFrame();
  if(graphicsMode>0) vertexStream.begin();
  currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
  applyCameraPunch(currentCameraFrame); // Living Arena: a prop impact punches the camera (presentation only)
@@ -2634,6 +2727,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(profiler.enabled) frameStats.presentWait.add(ramen::gfxNow()-presentStart);
  if(profiler.enabled || telemetryRing.isEnabled()) frameStats.record(ramen::gfxNow()-renderWallStart,gpuClock.completed.data(),gpuClock.completedCount,graphicsMode,graphicsProbeScene,target.w,target.h);
  gpuTimeline.endFrame(); if(profiler.enabled || !gpuTimeline.pending.empty()) gpuTimeline.poll(graphicsMode,graphicsProbeScene,graphicsProbeScene>0?gpuLoad:1);
+ renderFpcr.release();
  } // end GLES render branch (Vulkan branch above presents through the swapchain)
  std::array<float,ramen::kFrameSnapshotSize> snapshot{};
  // Regional fights (D3): the snapshot carries the regional arena's

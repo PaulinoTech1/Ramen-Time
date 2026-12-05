@@ -157,6 +157,7 @@ void glVertexAttribPointer(GLuint, GLint, GLenum, GLboolean, GLsizei, const void
   ++rec::total.attribPointer;
 }
 void glEnableVertexAttribArray(GLuint) { ++rec::total.enableAttrib; }
+void glDisableVertexAttribArray(GLuint) {}
 void glVertexAttribDivisor(GLuint, GLuint) { ++rec::total.attribDivisor; }
 GLenum glGetError() { return GL_NO_ERROR; }
 void glUniform1f(GLint, GLfloat) { ++rec::total.uniform1f; }
@@ -639,7 +640,7 @@ MeasuredFrame scenarioA(FrameDrive& drive) {
   const auto cold = drive.finishFrame();
   const unsigned long long coldUpload = drive.frameTotals.bufferDataBytes + drive.frameTotals.bufferSubDataBytes;
   printCount("A", "cold_frame_upload_bytes", coldUpload);
-  require(coldUpload == modelVerts(hall) * sizeof(LitVertex), "A1: cold hall upload is verts*60");
+  require(coldUpload == modelVerts(hall) * sizeof(g5::CompactLitVertex), "A1: cold hall upload is verts*32 compact vertices");
   // A1 steady: the hall draws from its VAO, zero upload.
   resetWarm();
   drive.beginFrame();
@@ -1352,8 +1353,8 @@ void churnProbe() {
               << (d.uniform1f + d.uniform1i + d.uniform2f + d.uniform3f + d.uniform4f + d.uniformMatrix)
               << " attrib_pointers=" << d.attribPointer << " programs=" << d.useProgram
               << " vaos=" << d.bindVao << " draws=" << d.draws << "\n";
-    require(c.attribPointer == 6, "M2: a dynamic color draw re-specifies all 6 attrib pointers");
-    require(d.attribPointer == 6, "M2: a dynamic depth draw re-specifies all 6 attrib pointers");
+    require(c.attribPointer == 7, "M2: a dynamic color draw re-specifies the 7 compact attrib pointers");
+    require(d.attribPointer == 7, "M2: a dynamic depth draw re-specifies the 7 compact attrib pointers");
   }
   {
     auto driveStorage = std::make_unique<FrameDrive>();

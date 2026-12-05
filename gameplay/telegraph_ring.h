@@ -8,16 +8,31 @@ struct RingVertex { float x,y,z; };
 inline constexpr int kRingSegments=32;
 using RingVertices=std::array<RingVertex,kRingSegments*6>;
 inline RingVertices telegraphRing(float x,float z,float radius) {
+ struct RingLut {
+  std::array<float,static_cast<std::size_t>(kRingSegments+1)> c{}, s{};
+ };
+ static const RingLut lut = [] {
+  RingLut t;
+  for(int i=0;i<=kRingSegments;i++) {
+   const float a=float(i)*6.2831853f/float(kRingSegments);
+   t.c[static_cast<std::size_t>(i)]=std::cos(a);
+   t.s[static_cast<std::size_t>(i)]=std::sin(a);
+  }
+  return t;
+ }();
  RingVertices out{};
  const float inner=std::max(0.f,radius-.075f),outer=radius+.075f;
  for(int i=0;i<kRingSegments;i++) {
-  const float a=float(i)*6.2831853f/float(kRingSegments),b=float(i+1)*6.2831853f/float(kRingSegments);
-  const RingVertex v[4]={{x+std::cos(a)*inner,.12f,z+std::sin(a)*inner},
-   {x+std::cos(a)*outer,.12f,z+std::sin(a)*outer},
-   {x+std::cos(b)*outer,.12f,z+std::sin(b)*outer},
-   {x+std::cos(b)*inner,.12f,z+std::sin(b)*inner}};
-  constexpr int indices[]={0,1,2,0,2,3};
-  for(int j=0;j<6;j++) out[static_cast<std::size_t>(i*6+j)]=v[indices[j]];
+  const std::size_t idx=static_cast<std::size_t>(i);
+  const float ca=lut.c[idx], sa=lut.s[idx];
+  const float cb=lut.c[idx+1], sb=lut.s[idx+1];
+  const RingVertex v0{x+ca*inner,.12f,z+sa*inner};
+  const RingVertex v1{x+ca*outer,.12f,z+sa*outer};
+  const RingVertex v2{x+cb*outer,.12f,z+sb*outer};
+  const RingVertex v3{x+cb*inner,.12f,z+sb*inner};
+  const std::size_t base=idx*6;
+  out[base]=v0; out[base+1]=v1; out[base+2]=v2;
+  out[base+3]=v0; out[base+4]=v2; out[base+5]=v3;
  }
  return out;
 }

@@ -136,6 +136,7 @@ void glVertexAttribPointer(GLuint, GLint, GLenum, GLboolean, GLsizei, const void
   ++rec::total.attribPointer;
 }
 void glEnableVertexAttribArray(GLuint) { ++rec::total.enableAttrib; }
+void glDisableVertexAttribArray(GLuint) {}
 void glVertexAttribDivisor(GLuint, GLuint) { ++rec::total.attribDivisor; }
 GLenum glGetError() { return GL_NO_ERROR; }
 void glUniform1f(GLint, GLfloat) { ++rec::total.uniform1f; }
@@ -271,7 +272,7 @@ int main() {
    require(calls<=4,"prefetch completes within the chunk plan");
    require(rec::total.bufferSubDataBytes<=static_cast<unsigned long long>(calls)*184320ull,"subdata bytes stay within the per-frame chunk bound");
   }
-  require(rec::total.bufferSubDataBytes==10104ull*60ull,"prefetch uploads the whole model exactly once");
+  require(rec::total.bufferSubDataBytes==10104ull*32ull,"prefetch uploads the whole model exactly once"); // CompactLitVertex stride
   require(gpu.cacheCurrent(slot,7),"the slot holds the prefetched revision");
   const auto dataCalls=rec::total.bufferDataCalls;
   const auto subBytes=rec::total.bufferSubDataBytes;

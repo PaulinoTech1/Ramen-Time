@@ -39,8 +39,10 @@ inline NpcResidentMesh npcResidentMesh(const NpcMeshCacheEntry& entry) {
  NpcResidentMesh out;
  out.model.parts.reserve(entry.model.parts.size());
  static const std::vector<std::uint8_t> noWeights;
+ const bool rotated=(entry.key.facing!=0.f);
+ const float c=rotated?std::cos(entry.key.facing):1.f, s=rotated?std::sin(entry.key.facing):0.f;
  for(std::size_t i=0;i<entry.model.parts.size();i++) {
-  ModelPart part=detail::npcMeshPosePart(entry.model.parts[i],noWeights,0.f,0.f,0.f,entry.key.facing);
+  ModelPart part=detail::npcMeshPosePartCS(entry.model.parts[i],noWeights,0.f,0.f,0.f,c,s,rotated);
   const auto& weights=(i<entry.bobWeights.size()) ? entry.bobWeights[i] : noWeights;
   for(std::size_t k=0;k<part.mesh.vertices.size();k++) {
    auto& v=part.mesh.vertices[k];

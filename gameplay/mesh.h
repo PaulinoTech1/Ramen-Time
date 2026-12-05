@@ -13,7 +13,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
+#include <iterator>
 #include <vector>
+#if defined(__ARM_NEON) || defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 namespace ramen {
 struct MeshVertex {
  float x{}, y{}, z{}; // position in model space
@@ -84,26 +89,44 @@ inline void meshBuildCountersReset() { meshBuildCounters={}; }
 // (12 triangles), face normals. The shade is 1 everywhere (a material
 // multiplier); the M10 light model provides the per-face variation.
 inline Mesh boxMesh(float hx,float hy,float hz) {
- static constexpr int faces[]={0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4};
- static constexpr float corners[8][3]={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
- // Face normals for the 6 faces in the faces[] order: -z, +z, -y, +y,
- // +x, -x (verified against the corner coordinates: face 0 is all z=-1,
- // face 1 all z=+1, face 2 all y=-1, face 3 all y=+1, face 4 all x=+1,
- // face 5 all x=-1).
- static constexpr float normals[6][3]={{0,0,-1},{0,0,1},{0,-1,0},{0,1,0},{1,0,0},{-1,0,0}};
+ // Round 4: Precomputed compile-time unit box (36 verts = 1,296 B bulk memcpy + scale,
+ // zero branches, zero UV divisions, zero push_back capacity checks; bit-identical).
+ static constexpr auto kUnitBox=[]() {
+  constexpr int faces[]={0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4};
+  constexpr float corners[8][3]={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
+  constexpr float normals[6][3]={{0,0,-1},{0,0,1},{0,-1,0},{0,1,0},{1,0,0},{-1,0,0}};
+  std::array<MeshVertex,36> out{};
+  for(int i=0;i<36;++i) {
+   const auto& c=corners[faces[i]];
+   const int face=i/6;
+   float u=0, v=0;
+   if(face<2) { u=(c[0]+1)/2; v=(c[1]+1)/2; }
+   else if(face<4) { u=(c[0]+1)/2; v=(c[2]+1)/2; }
+   else { u=(c[2]+1)/2; v=(c[1]+1)/2; }
+   out[static_cast<std::size_t>(i)]=MeshVertex{c[0],c[1],c[2],normals[face][0],normals[face][1],normals[face][2],1.f,u,v};
+  }
+  return out;
+ }();
  Mesh m;
- for(int i=0;i<36;i++) {
-  const auto& c=corners[faces[i]];
-  const int face=i/6;
-  // Planar UVs, 0..1 across each face (-z/+z: u=x, v=y; -y/+y: u=x, v=z;
-  // +x/-x: u=z, v=y). One atlas tile maps to one face.
-  float u=0, v=0;
-  if(face<2) { u=(c[0]+1)/2; v=(c[1]+1)/2; }
-  else if(face<4) { u=(c[0]+1)/2; v=(c[2]+1)/2; }
-  else { u=(c[2]+1)/2; v=(c[1]+1)/2; }
-  m.vertices.push_back(MeshVertex{c[0]*hx,c[1]*hy,c[2]*hz,normals[face][0],normals[face][1],normals[face][2],1.f,u,v});
+ m.vertices.resize(36);
+ MeshVertex* dst=m.vertices.data();
+ std::memcpy(dst,kUnitBox.data(),sizeof(kUnitBox));
+#if defined(__ARM_NEON) || defined(__aarch64__)
+ // Round 5: 4-vertex unrolled NEON scale on [x,y,z,nx] * [hx,hy,hz,1.0] (leaves nx bit-exact!).
+ const float sArr[4]={hx,hy,hz,1.f};
+ const float32x4_t vS=vld1q_f32(sArr);
+ for(int i=0;i<36;i+=4) {
+  vst1q_f32(&dst[i].x,   vmulq_f32(vld1q_f32(&dst[i].x),   vS));
+  vst1q_f32(&dst[i+1].x, vmulq_f32(vld1q_f32(&dst[i+1].x), vS));
+  vst1q_f32(&dst[i+2].x, vmulq_f32(vld1q_f32(&dst[i+2].x), vS));
+  vst1q_f32(&dst[i+3].x, vmulq_f32(vld1q_f32(&dst[i+3].x), vS));
  }
- ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
+#else
+ for(int i=0;i<36;++i) {
+  dst[i].x*=hx; dst[i].y*=hy; dst[i].z*=hz;
+ }
+#endif
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=36;
  return m;
 }
 // A UV sphere (lat/long), radius r, latSegments x lonSegments quads.
@@ -118,28 +141,59 @@ inline Mesh boxMesh(float hx,float hy,float hz) {
 // shades it from the normal). latSegments >= 2 (every caller).
 inline Mesh sphereMesh(float r,int latSegments=8,int lonSegments=12) {
  Mesh m;
- const float pi=3.14159265f;
- auto pt=[&](int la,int lo) {
-  const float t=pi*static_cast<float>(la)/static_cast<float>(latSegments);
-  const float p=2.f*pi*static_cast<float>(lo)/static_cast<float>(lonSegments);
-  const float x=std::sin(t)*std::cos(p), y=std::cos(t), z=std::sin(t)*std::sin(p);
-  return MeshVertex{x*r,y*r,z*r,x,y,z,1.f,p/(2.f*pi),t/pi};
+ if(latSegments<2 || lonSegments<=0) { ++meshBuildCounters.primitives; return m; }
+ const std::size_t total=static_cast<std::size_t>(lonSegments)*static_cast<std::size_t>(6*latSegments-6);
+ m.vertices.resize(total);
+ MeshVertex* dst=m.vertices.data();
+ constexpr float pi=3.14159265f;
+ const float invLat=1.f/static_cast<float>(latSegments);
+ const float invLon=1.f/static_cast<float>(lonSegments);
+ constexpr int kStackMax=64;
+ float stackSinT[kStackMax+1], stackCosT[kStackMax+1], stackV[kStackMax+1];
+ float stackSinP[kStackMax+1], stackCosP[kStackMax+1], stackU[kStackMax+1];
+ std::vector<float> heapLat, heapLon;
+ float* sinT=stackSinT; float* cosT=stackCosT; float* vCoord=stackV;
+ float* sinP=stackSinP; float* cosP=stackCosP; float* uCoord=stackU;
+ if(latSegments>kStackMax) {
+  const std::size_t n=static_cast<std::size_t>(latSegments+1);
+  heapLat.resize(n*3); sinT=heapLat.data(); cosT=sinT+n; vCoord=cosT+n;
+ }
+ if(lonSegments>kStackMax) {
+  const std::size_t n=static_cast<std::size_t>(lonSegments+1);
+  heapLon.resize(n*3); sinP=heapLon.data(); cosP=sinP+n; uCoord=cosP+n;
+ }
+ for(int la=0;la<=latSegments;la++) {
+  const float frac=static_cast<float>(la)*invLat;
+  const float t=pi*frac;
+  sinT[la]=std::sin(t); cosT[la]=std::cos(t); vCoord[la]=frac;
+ }
+ for(int lo=0;lo<=lonSegments;lo++) {
+  const float frac=static_cast<float>(lo)*invLon;
+  const float p=2.f*pi*frac;
+  sinP[lo]=std::sin(p); cosP[lo]=std::cos(p); uCoord[lo]=frac;
+ }
+ auto pt=[&](int la,int lo) -> MeshVertex {
+  const float x=sinT[la]*cosP[lo], y=cosT[la], z=sinT[la]*sinP[lo];
+  return MeshVertex{x*r,y*r,z*r,x,y,z,1.f,uCoord[lo],vCoord[la]};
  };
  for(int lo=0;lo<lonSegments;lo++) {
-  const auto b=pt(0,lo+1), d=pt(1,lo+1), c=pt(1,lo);
-  m.vertices.insert(m.vertices.end(),{b,d,c});
+  *dst++=pt(0,lo+1);
+  *dst++=pt(1,lo+1);
+  *dst++=pt(1,lo);
  }
  for(int la=1;la<latSegments-1;la++) {
   for(int lo=0;lo<lonSegments;lo++) {
    const auto a=pt(la,lo), b=pt(la,lo+1), c=pt(la+1,lo), d=pt(la+1,lo+1);
-   m.vertices.insert(m.vertices.end(),{a,b,c,b,d,c});
+   *dst++=a; *dst++=b; *dst++=c;
+   *dst++=b; *dst++=d; *dst++=c;
   }
  }
  for(int lo=0;lo<lonSegments;lo++) {
-  const auto a=pt(latSegments-1,lo), b=pt(latSegments-1,lo+1), c=pt(latSegments,lo);
-  m.vertices.insert(m.vertices.end(),{a,b,c});
+  *dst++=pt(latSegments-1,lo);
+  *dst++=pt(latSegments-1,lo+1);
+  *dst++=pt(latSegments,lo);
  }
- ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=total;
  return m;
 }
 // A cylinder along Y, radius r, height h, segments sides. Caps included.
@@ -147,26 +201,36 @@ inline Mesh sphereMesh(float r,int latSegments=8,int lonSegments=12) {
 // cap = 4 triangles = 12 vertices per segment).
 inline Mesh cylinderMesh(float r,float h,int segments=12) {
  Mesh m;
- const float pi=3.14159265f;
+ if(segments<=0) { ++meshBuildCounters.primitives; return m; }
+ const std::size_t total=static_cast<std::size_t>(segments)*12;
+ m.vertices.resize(total);
+ MeshVertex* dst=m.vertices.data();
+ constexpr float pi=3.14159265f;
+ constexpr float invTwoPi=1.f/(2.f*pi);
+ const float y0=-h*0.5f, y1=h*0.5f;
+ const float step=2.f*pi/static_cast<float>(segments);
+ float a0=0.f, nx0=1.f, nz0=0.f;
  for(int i=0;i<segments;i++) {
-  const float a0=2.f*pi*static_cast<float>(i)/static_cast<float>(segments);
-  const float a1=2.f*pi*static_cast<float>(i+1)/static_cast<float>(segments);
-  const float x0=std::cos(a0)*r, z0=std::sin(a0)*r, x1=std::cos(a1)*r, z1=std::sin(a1)*r;
-  const float nx0=std::cos(a0), nz0=std::sin(a0), nx1=std::cos(a1), nz1=std::sin(a1);
-  const float y0=-h/2, y1=h/2;
-  // Side: u wraps 0..1 around the cylinder, v runs 0..1 up its height.
-  // Caps: planar UVs from the disc position, 0..1 across the cap.
-  const float ua0=a0/(2.f*pi), ua1=a1/(2.f*pi);
-  const float pu0=(nx0+1)/2, pv0=(nz0+1)/2, pu1=(nx1+1)/2, pv1=(nz1+1)/2;
-  m.vertices.insert(m.vertices.end(),{
-   MeshVertex{x0,y0,z0,nx0,0,nz0,1.f,ua0,0},MeshVertex{x1,y0,z1,nx1,0,nz1,1.f,ua1,0},MeshVertex{x0,y1,z0,nx0,0,nz0,1.f,ua0,1},
-   MeshVertex{x1,y0,z1,nx1,0,nz1,1.f,ua1,0},MeshVertex{x1,y1,z1,nx1,0,nz1,1.f,ua1,1},MeshVertex{x0,y1,z0,nx0,0,nz0,1.f,ua0,1},
-   // Top cap (normal +y), bottom cap (normal -y). The light darkens the
-   // bottom cap; no stored shade is needed.
-   MeshVertex{0,y1,0,0,1,0,1.f,.5f,.5f},MeshVertex{x0,y1,z0,0,1,0,1.f,pu0,pv0},MeshVertex{x1,y1,z1,0,1,0,1.f,pu1,pv1},
-   MeshVertex{0,y0,0,0,-1,0,1.f,.5f,.5f},MeshVertex{x1,y0,z1,0,-1,0,1.f,pu1,pv1},MeshVertex{x0,y0,z0,0,-1,0,1.f,pu0,pv0}});
+  const float a1=step*static_cast<float>(i+1);
+  const float nx1=std::cos(a1), nz1=std::sin(a1);
+  const float x0=nx0*r, z0=nz0*r, x1=nx1*r, z1=nz1*r;
+  const float ua0=a0*invTwoPi, ua1=a1*invTwoPi;
+  const float pu0=(nx0+1)*0.5f, pv0=(nz0+1)*0.5f, pu1=(nx1+1)*0.5f, pv1=(nz1+1)*0.5f;
+  *dst++=MeshVertex{x0,y0,z0,nx0,0,nz0,1.f,ua0,0};
+  *dst++=MeshVertex{x1,y0,z1,nx1,0,nz1,1.f,ua1,0};
+  *dst++=MeshVertex{x0,y1,z0,nx0,0,nz0,1.f,ua0,1};
+  *dst++=MeshVertex{x1,y0,z1,nx1,0,nz1,1.f,ua1,0};
+  *dst++=MeshVertex{x1,y1,z1,nx1,0,nz1,1.f,ua1,1};
+  *dst++=MeshVertex{x0,y1,z0,nx0,0,nz0,1.f,ua0,1};
+  *dst++=MeshVertex{0,y1,0,0,1,0,1.f,.5f,.5f};
+  *dst++=MeshVertex{x0,y1,z0,0,1,0,1.f,pu0,pv0};
+  *dst++=MeshVertex{x1,y1,z1,0,1,0,1.f,pu1,pv1};
+  *dst++=MeshVertex{0,y0,0,0,-1,0,1.f,.5f,.5f};
+  *dst++=MeshVertex{x1,y0,z1,0,-1,0,1.f,pu1,pv1};
+  *dst++=MeshVertex{x0,y0,z0,0,-1,0,1.f,pu0,pv0};
+  a0=a1; nx0=nx1; nz0=nz1;
  }
- ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=total;
  return m;
 }
 // A cone along Y, base radius r, height h, apex at +h/2. Segments sides.
@@ -174,44 +238,109 @@ inline Mesh cylinderMesh(float r,float h,int segments=12) {
 // triangles = 6 vertices per segment).
 inline Mesh coneMesh(float r,float h,int segments=12) {
  Mesh m;
- const float pi=3.14159265f;
+ if(segments<=0) { ++meshBuildCounters.primitives; return m; }
+ const std::size_t total=static_cast<std::size_t>(segments)*6;
+ m.vertices.resize(total);
+ MeshVertex* dst=m.vertices.data();
+ constexpr float pi=3.14159265f;
+ constexpr float invTwoPi=1.f/(2.f*pi);
  const float slope=r/h; // the side normal tilts outward by atan(slope)
  const float inv=1.f/std::sqrt(1.f+slope*slope);
+ const float ny=slope*inv;
+ const float y0=-h*0.5f, y1=h*0.5f;
+ const float step=2.f*pi/static_cast<float>(segments);
+ float a0=0.f, c0=1.f, s0=0.f;
  for(int i=0;i<segments;i++) {
-  const float a0=2.f*pi*static_cast<float>(i)/static_cast<float>(segments);
-  const float a1=2.f*pi*static_cast<float>(i+1)/static_cast<float>(segments);
-  const float x0=std::cos(a0)*r, z0=std::sin(a0)*r, x1=std::cos(a1)*r, z1=std::sin(a1)*r;
-  const float nx0=std::cos(a0)*inv, nz0=std::sin(a0)*inv, ny=slope*inv;
-  const float nx1=std::cos(a1)*inv, nz1=std::sin(a1)*inv;
-  const float y0=-h/2, y1=h/2;
-  // Side: u wraps 0..1 around the cone, v runs 0..1 up its height; the
-  // apex takes the mid u of its segment. Base: planar UVs like a cap.
-  const float ua0=a0/(2.f*pi), ua1=a1/(2.f*pi), uam=(ua0+ua1)/2;
-  const float pu0=(std::cos(a0)+1)/2, pv0=(std::sin(a0)+1)/2, pu1=(std::cos(a1)+1)/2, pv1=(std::sin(a1)+1)/2;
-  m.vertices.insert(m.vertices.end(),{
-   MeshVertex{x0,y0,z0,nx0,ny,nz0,1.f,ua0,0},MeshVertex{x1,y0,z1,nx1,ny,nz1,1.f,ua1,0},MeshVertex{0,y1,0,0,1,0,1.f,uam,1},
-   MeshVertex{0,y0,0,0,-1,0,1.f,.5f,.5f},MeshVertex{x1,y0,z1,0,-1,0,1.f,pu1,pv1},MeshVertex{x0,y0,z0,0,-1,0,1.f,pu0,pv0}});
+  const float a1=step*static_cast<float>(i+1);
+  const float c1=std::cos(a1), s1=std::sin(a1);
+  const float x0=c0*r, z0=s0*r, x1=c1*r, z1=s1*r;
+  const float nx0=c0*inv, nz0=s0*inv;
+  const float nx1=c1*inv, nz1=s1*inv;
+  const float ua0=a0*invTwoPi, ua1=a1*invTwoPi, uam=(ua0+ua1)*0.5f;
+  const float pu0=(c0+1)*0.5f, pv0=(s0+1)*0.5f, pu1=(c1+1)*0.5f, pv1=(s1+1)*0.5f;
+  *dst++=MeshVertex{x0,y0,z0,nx0,ny,nz0,1.f,ua0,0};
+  *dst++=MeshVertex{x1,y0,z1,nx1,ny,nz1,1.f,ua1,0};
+  *dst++=MeshVertex{0,y1,0,0,1,0,1.f,uam,1};
+  *dst++=MeshVertex{0,y0,0,0,-1,0,1.f,.5f,.5f};
+  *dst++=MeshVertex{x1,y0,z1,0,-1,0,1.f,pu1,pv1};
+  *dst++=MeshVertex{x0,y0,z0,0,-1,0,1.f,pu0,pv0};
+  a0=a1; c0=c1; s0=s1;
  }
- ++meshBuildCounters.primitives; meshBuildCounters.vertices+=m.vertices.size();
+ ++meshBuildCounters.primitives; meshBuildCounters.vertices+=total;
  return m;
 }
 // Translate, rotate about Y (radians), then scale (uniform). Rotation is
 // applied before translation; the normal rotates with the mesh.
-inline Mesh transformMesh(const Mesh& m,float tx,float ty,float tz,float rotY,float scale=1.f) {
- Mesh out=m;
- const float c=std::cos(rotY), s=std::sin(rotY);
- for(auto& v:out.vertices) {
+inline void transformMeshInPlace(Mesh& m,float tx,float ty,float tz,float c,float s,float scale,bool rotated) {
+ if(!rotated) {
+  if(scale==1.f) {
+   for(auto& v:m.vertices) { v.x+=tx; v.y+=ty; v.z+=tz; }
+  } else {
+   for(auto& v:m.vertices) { v.x=v.x*scale+tx; v.y=v.y*scale+ty; v.z=v.z*scale+tz; }
+  }
+  return;
+ }
+ MeshVertex* verts=m.vertices.data();
+ const std::size_t count=m.vertices.size();
+ std::size_t i=0;
+#if defined(__ARM_NEON) || defined(__aarch64__)
+ const float scaleArr[2]={scale,1.f};
+ const float txArr[2]={tx,0.f};
+ const float tyArr[2]={ty,0.f};
+ const float tzArr[2]={tz,0.f};
+ const float32x2_t vScale=vld1_f32(scaleArr);
+ const float32x2_t vTx=vld1_f32(txArr);
+ const float32x2_t vTy=vld1_f32(tyArr);
+ const float32x2_t vTz=vld1_f32(tzArr);
+ const float32x2_t vc=vdup_n_f32(c);
+ const float32x2_t vs=vdup_n_f32(s);
+ for(;i+4<=count;i+=4) {
+  if(i+16<count) asm volatile("prfm pstl1keep, [%0]" :: "r"(verts+i+16));
+  float32x2x3_t a=vld3_f32(&verts[i].x);
+  float32x2x3_t b=vld3_f32(&verts[i+1].x);
+  float32x2x3_t c2=vld3_f32(&verts[i+2].x);
+  float32x2x3_t d=vld3_f32(&verts[i+3].x);
+  auto rot=[&](float32x2x3_t& v) {
+   const float32x2_t x=vmul_f32(v.val[0],vScale), y=vfma_f32(vTy,v.val[1],vScale), z=vmul_f32(v.val[2],vScale);
+   v.val[0]=vfma_f32(vfma_f32(vTx,x,vc),z,vs); v.val[1]=y; v.val[2]=vfms_f32(vfma_f32(vTz,z,vc),x,vs);
+  };
+  rot(a); rot(b); rot(c2); rot(d);
+  vst3_f32(&verts[i].x,a);
+  vst3_f32(&verts[i+1].x,b);
+  vst3_f32(&verts[i+2].x,c2);
+  vst3_f32(&verts[i+3].x,d);
+ }
+#endif
+ for(;i<count;++i) {
+  auto& v=verts[i];
   const float x=v.x*scale, y=v.y*scale, z=v.z*scale;
   v.x=x*c+z*s+tx; v.y=y+ty; v.z=-x*s+z*c+tz;
   const float nx=v.nx*c+v.nz*s, nz=-v.nx*s+v.nz*c;
   v.nx=nx; v.nz=nz;
  }
+}
+inline Mesh transformMesh(const Mesh& m,float tx,float ty,float tz,float rotY,float scale=1.f) {
+ Mesh out=m;
+ const bool rotated=(rotY!=0.f);
+ transformMeshInPlace(out,tx,ty,tz,rotated?std::cos(rotY):1.f,rotated?std::sin(rotY):0.f,scale,rotated);
  return out;
 }
+inline Mesh transformMesh(Mesh&& m,float tx,float ty,float tz,float rotY,float scale=1.f) {
+ const bool rotated=(rotY!=0.f);
+ transformMeshInPlace(m,tx,ty,tz,rotated?std::cos(rotY):1.f,rotated?std::sin(rotY):0.f,scale,rotated);
+ return std::move(m);
+}
 inline Mesh mergeMeshes(const Mesh& a,const Mesh& b) {
- Mesh out=a;
+ Mesh out;
+ out.vertices.reserve(a.vertices.size()+b.vertices.size());
+ out.vertices.insert(out.vertices.end(),a.vertices.begin(),a.vertices.end());
  out.vertices.insert(out.vertices.end(),b.vertices.begin(),b.vertices.end());
  return out;
+}
+inline Mesh mergeMeshes(Mesh&& a,const Mesh& b) {
+ a.vertices.reserve(a.vertices.size()+b.vertices.size());
+ a.vertices.insert(a.vertices.end(),b.vertices.begin(),b.vertices.end());
+ return std::move(a);
 }
 // A Model is a list of mesh parts, each with its own colour and material.
 // Material params (PBR-lite): roughness 0..1 (0 glossy, 1 matte),
@@ -230,8 +359,27 @@ struct ModelPart { Mesh mesh; float r{}, g{}, b{}; float roughness{0.85f}, metal
 inline constexpr int kLogoTextureSlot=16;
 struct Model { std::vector<ModelPart> parts{}; };
 inline Model mergeModels(const Model& a,const Model& b) {
- Model out=a;
+ Model out;
+ out.parts.reserve(a.parts.size()+b.parts.size());
+ out.parts.insert(out.parts.end(),a.parts.begin(),a.parts.end());
  out.parts.insert(out.parts.end(),b.parts.begin(),b.parts.end());
+ return out;
+}
+inline Model mergeModels(Model&& a,const Model& b) {
+ a.parts.reserve(a.parts.size()+b.parts.size());
+ a.parts.insert(a.parts.end(),b.parts.begin(),b.parts.end());
+ return std::move(a);
+}
+inline Model mergeModels(Model&& a,Model&& b) {
+ a.parts.reserve(a.parts.size()+b.parts.size());
+ a.parts.insert(a.parts.end(),std::make_move_iterator(b.parts.begin()),std::make_move_iterator(b.parts.end()));
+ return std::move(a);
+}
+inline Model mergeModels(const Model& a,Model&& b) {
+ Model out;
+ out.parts.reserve(a.parts.size()+b.parts.size());
+ out.parts.insert(out.parts.end(),a.parts.begin(),a.parts.end());
+ out.parts.insert(out.parts.end(),std::make_move_iterator(b.parts.begin()),std::make_move_iterator(b.parts.end()));
  return out;
 }
 // Hit flash (Batch B/A6): mix every part colour toward white by the

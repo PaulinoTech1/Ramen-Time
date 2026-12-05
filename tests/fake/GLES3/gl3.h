@@ -48,10 +48,12 @@ inline constexpr GLenum GL_STATIC_DRAW = 8, GL_DYNAMIC_DRAW = 9, GL_FLOAT = 10, 
                         GL_UNSIGNED_SHORT = 32, GL_FRAMEBUFFER = 33, GL_FRAMEBUFFER_BINDING = 34,
                         GL_FRAMEBUFFER_COMPLETE = 35, GL_LINK_STATUS = 36, GL_NONE = 37,
                         GL_ONE_MINUS_SRC_ALPHA = 38, GL_SRC_ALPHA = 39, GL_VERTEX_SHADER = 40,
-                        GL_FRAGMENT_SHADER = 41, GL_VIEWPORT = 42, GL_ELEMENT_ARRAY_BUFFER = 48;
+                        GL_FRAGMENT_SHADER = 41, GL_VIEWPORT = 42, GL_ELEMENT_ARRAY_BUFFER = 48,
+                        GL_SHORT = 49, GL_BYTE = 50;
 void glGenVertexArrays(GLsizei, GLuint *);
 void glVertexAttribPointer(GLuint, GLint, GLenum, GLboolean, GLsizei, const void *);
 void glEnableVertexAttribArray(GLuint);
+void glDisableVertexAttribArray(GLuint);
 void glVertexAttribDivisor(GLuint, GLuint);
 GLenum glGetError();
 void glUniform1f(GLint, GLfloat);

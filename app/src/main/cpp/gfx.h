@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 #include "gameplay/visuals.h"
+#include "gameplay/tensor_g5_engine.h"
 #include "gameplay/procedural_textures.h"
 #include "stream.h"
 #include "gameplay/actor_pose.h"
@@ -33,7 +34,7 @@ static_assert(kKindBoss==kKindNpcLast+1 && kKindBoss<kKindSeatBatch,"the boss ki
 // One directional shadow map (AAA lighting, Phase 1A): a depth-only
 // replay of the queued stream commands; see gameplay/shadow_map.h.
 struct GpuScene {
- static constexpr std::size_t capacity=8190; // whole triangles, ~480 KiB (8190 vertices x 60 bytes)
+ static constexpr std::size_t capacity=8190; // whole triangles; GPU vertices are 32 B CompactLitVertex
  VertexStream* stream{};bool residentActors{};
  bool coalesce=true; // renderer R2: merge adjacent same-kind dynamic draws (debug.ramen.coalesce=0: off)
  // Renderer R3 (seatdraw): the actor slots (players) packed into one buffer
@@ -81,6 +82,18 @@ struct GpuScene {
  GLsizei hallCount{},eggCount{};
  float lastEggProgress=std::numeric_limits<float>::quiet_NaN();
  std::array<LitVertex,capacity> scratch{};
+ // Frame-scoped staging for the 32 B GPU format. One heap block, reset each
+ // frame: dynamic draws never allocate a std::vector. The CPU scratch above
+ // stays LitVertex so brace-initialized shadows and the warmup triangle keep
+ // exact authoring floats until compactFromLit quantizes them at upload.
+ g5::LinearArena frameArena{capacity * sizeof(g5::CompactLitVertex) + 256};
+ using GpuVertex = g5::CompactLitVertex;
+ static GpuVertex compactOf(const LitVertex& v) noexcept {
+  return g5::compactFromLit(v.x,v.y,v.z,v.nx,v.ny,v.nz,v.r,v.g,v.b,v.shade,v.u,v.v,v.texSlot,v.roughness,v.metalness);
+ }
+ static GpuVertex compactOf(const MeshVertex& v,float r,float g,float b,float shade,float tile,float rough,float metal) noexcept {
+  return g5::compactFromLit(v.x,v.y,v.z,v.nx,v.ny,v.nz,r,g,b,shade,v.u,v.v,tile,rough,metal);
+ }
  std::size_t draws{},uploadBytes{};
  // R1 Market hall residency accounting (host batch 2026-12-03).
  // Cumulative per GL context, unlike uploadBytes which native.cpp
@@ -107,24 +120,37 @@ struct GpuScene {
   // Chunked prefetch state (transition residency): the alternate
   // VAO/VBO pair receives glBufferSubData chunks across frames and
   // swaps in only when complete and the slot is not queued.
-  GLuint altVao{},altVbo{};unsigned long long pendingRevision{};int pendingUploaded{},pendingTotal{};bool pendingValid{};std::vector<LitVertex> pendingPacked;};
- GLuint hallAltVao{},hallAltVbo{};int hallPendingUploaded{},hallPendingTotal{};bool hallPendingValid{};std::vector<LitVertex> hallPendingPacked;
+  GLuint altVao{},altVbo{};unsigned long long pendingRevision{};int pendingUploaded{},pendingTotal{};bool pendingValid{};std::vector<GpuVertex> pendingPacked;};
+ GLuint hallAltVao{},hallAltVbo{};int hallPendingUploaded{},hallPendingTotal{};bool hallPendingValid{};std::vector<GpuVertex> hallPendingPacked;
  std::array<StaticSlot,kRenderCacheTotalSlots+1> caches{};bool eggQueued{}; // +1: the R4 boss slot (kBossCacheIndex)
  // Also the start of the GL frame cache's frame (renderer R1, gl_stats.h
  // GlState::beginFrame): every GameActivity frame calls this before any
  // uniform, texture, blend or depth-mask call.
- void beginFrame() {for(auto& cache:caches) cache.queued=false;eggQueued=false;seatBatchCount=0;bossPoseCount=0;glState.beginFrame();}
+ void beginFrame() {frameArena.reset();for(auto& cache:caches) cache.queued=false;eggQueued=false;seatBatchCount=0;bossPoseCount=0;glState.beginFrame();}
  CameraFrame camera{}; float aspect{1},halfHeight{6.4f}; bool indoor{};
  using Compiler=GLuint(*)(GLenum,const char*);
+ // CompactLitVertex attribute layout. Location 4 stays free for the egg
+ // instance stream (a separate buffer, divisor 1). Offsets match the
+ // static_asserts on CompactLitVertex.
+ static void bindCompactAttribs(GLintptr base) {
+  const GLsizei stride=static_cast<GLsizei>(sizeof(GpuVertex));
+  const auto at=[&](GLuint index,GLint size,GLenum type,GLboolean norm,GLintptr offset) {
+   glVertexAttribPointer(index,size,type,norm,stride,reinterpret_cast<const void*>(base+offset));
+   glEnableVertexAttribArray(index);
+   glVertexAttribDivisor(index,0);
+  };
+  at(0,3,GL_FLOAT,GL_FALSE,0);
+  at(1,2,GL_SHORT,GL_TRUE,12);
+  at(2,4,GL_UNSIGNED_BYTE,GL_TRUE,16);
+  at(3,2,GL_UNSIGNED_SHORT,GL_TRUE,20);
+  at(5,1,GL_BYTE,GL_FALSE,24);
+  at(6,2,GL_UNSIGNED_BYTE,GL_TRUE,25);
+  at(7,1,GL_UNSIGNED_BYTE,GL_FALSE,27);
+ }
  static void attributes() {
-  // LitVertex is 15 floats: pos 0..2, normal 3..5, base 6..8, shade 9,
-  // uv 10..11, material (tile, roughness, metalness) 12..14.
-  static constexpr int sizes[6]={3,3,3,1,2,3};
-  static constexpr int offsets[6]={0,3,6,9,10,12};
-  for(GLuint i=0;i<6;i++) {
-   glVertexAttribPointer(i,sizes[i],GL_FLOAT,GL_FALSE,sizeof(LitVertex),reinterpret_cast<const void*>(offsets[i]*sizeof(float)));
-   glEnableVertexAttribArray(i);
-  }
+  bindCompactAttribs(0);
+  glDisableVertexAttribArray(4);
+  glVertexAttribDivisor(4,0);
  }
  // Renderers R3/R4: a shader variant the driver will not build must not cost
  // the whole renderer (initialize() failing sends the game to the original GL
@@ -146,15 +172,21 @@ struct GpuScene {
   hallCount=0; hallAltVao=0; hallAltVbo=0; hallPendingUploaded=0; hallPendingTotal=0; hallPendingValid=false; hallPendingPacked.clear(); lastEggProgress=std::numeric_limits<float>::quiet_NaN();
   const std::string body=R"GLSL(
 layout(location=0) in vec3 p;
-layout(location=1) in vec3 n;
-layout(location=2) in vec3 base;
-layout(location=3) in float shade;
+layout(location=1) in vec2 octN;
+layout(location=2) in vec4 baseShade;
+layout(location=3) in vec2 uvPacked;
 #ifdef EGGS
 layout(location=4) in vec3 instancePosition;
 #else
-layout(location=4) in vec2 uv;
-layout(location=5) in vec3 material; // x: atlas tile (-1 flat), y: roughness, z: metalness
+layout(location=5) in float atlasTile;
+layout(location=6) in vec2 roughMetal;
+layout(location=7) in float poseFlags;
 #endif
+highp vec3 decodeOctSnorm16(highp vec2 e) {
+ highp vec3 n=vec3(e,1.-abs(e.x)-abs(e.y));
+ if(n.z<0.) n.xy=(vec2(1.)-abs(e.yx))*vec2(e.x>=0.?1.:-1.,e.y>=0.?1.:-1.);
+ return normalize(n);
+}
 uniform vec4 cam; // pan x/z, tilt y/z
 uniform vec3 projection; // offset y, reciprocal half width/height
 uniform float indoor;
@@ -199,7 +231,12 @@ out float shadowNdl;
 out float vCvxBias;
 #endif
 void main() {
- vec3 pos=p, normal=n, albedo=base;
+ vec3 pos=p, normal=decodeOctSnorm16(octN), albedo=baseShade.rgb;
+ float materialShade=baseShade.a;
+#ifndef EGGS
+ vec2 uv=uvPacked*4.;
+ vec3 material=vec3(atlasTile,roughMetal);
+#endif
  #ifdef RESIDENT_ACTORS
  #ifdef SEAT_BATCH
  vec3 seatPose=actor; vec2 seatTurn=facing; vec3 seatBar=bars; float seatBreathLift=breath;
@@ -209,13 +246,14 @@ void main() {
  #define bars seatBar
  #define breath seatBreathLift
  #endif
- // Tag decode: tag 0 is flat shade in [0,1]; tag t>=1 is encoded as
- // -(2t-1)-shade. Tag 1 bobs and rotates with facing; tag 2 is the
- // held egg (facing offset); tags 3/4 swing the legs with/against
- // actor.z; tags 5/6 swing the arms against/with actor.z and bob.
+ // Pose tag is CompactLitVertex::flags (actorShade's old negative encoding
+ // does not fit in UNORM8). Tag 1 bobs and rotates with facing; tag 2 is
+ // the held egg; tags 3/4 swing the legs; tags 5/6 swing the arms and bob.
+#ifdef EGGS
  int tag=0;
- float materialShade=shade;
- if(shade<=-1.) { tag=int(-shade-1.)/2+1; materialShade=-shade-float(2*tag-1); }
+#else
+ int tag=int(poseFlags+.5);
+#endif
  #ifdef RESIDENT_BOSS
  if(tag>=7&&tag<=16) { // 7 rigid+flash, 8 rigid, 9 wing flap+flash, 10 leg+flash, 11-16 flame 0-5 (boss_resident.h); 17-19 are the player bar fills below
   if(tag>=11) pos+=bossFlame[tag-11];
@@ -257,12 +295,10 @@ void main() {
  #undef bars
  #undef breath
  #endif
- #else
- float materialShade=shade;
  #endif
 #ifdef EGGS
  pos=p*vec3(.075,.11,.075)+instancePosition;
- normal=normalize(n/vec3(.075,.11,.075));
+ normal=normalize(normal/vec3(.075,.11,.075));
  albedo=vec3(.92,.68,.32); // kEggPickup (gameplay/atmosphere.h): keep in sync; the CPU egg boxes use the constant.
  vUv=vec2(0.); vMaterial=vec3(-1.,.85,0.);
 #else
@@ -320,7 +356,7 @@ void main() {
  directColor=(albedo*direct*(1.-metalness)*ao+specular)*materialShade;
  floorMask=step(.9,normal.y)*step(-.05,pos.y)*step(pos.y,.06);
  alpha=1.;
- if(shadow>.5) { ambientColor=vec3(.045,.035,.03); directColor=vec3(0.); alpha=shade; floorMask=0.; }
+ if(shadow>.5) { ambientColor=vec3(.045,.035,.03); directColor=vec3(0.); alpha=materialShade; floorMask=0.; }
  shadowNdl=ndl;
 #ifdef V5_CVX_BIAS_HOIST
  highp float cvxT2=1.+SHADOW_BIAS_TAN_CAP*SHADOW_BIAS_TAN_CAP;
@@ -435,9 +471,9 @@ void main() {
   glGenVertexArrays(1,&hallVao); glGenBuffers(1,&hallVbo);
   glGenVertexArrays(1,&eggVao); glBindVertexArray(eggVao); glGenBuffers(1,&eggMeshVbo); glBindBuffer(GL_ARRAY_BUFFER,eggMeshVbo);
   const auto mesh=sphereMesh(1,4,8); eggCount=static_cast<GLsizei>(mesh.vertices.size());
-  std::vector<LitVertex> packed; packed.reserve(mesh.vertices.size());
-  for(const auto& v:mesh.vertices) packed.push_back(litVertex(v,1,1,1));
-  glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(packed.size()*sizeof(LitVertex)),packed.data(),GL_STATIC_DRAW); attributes();
+  std::vector<GpuVertex> packed; packed.reserve(mesh.vertices.size());
+  for(const auto& v:mesh.vertices) packed.push_back(compactOf(litVertex(v,1,1,1)));
+  glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(packed.size()*sizeof(GpuVertex)),packed.data(),GL_STATIC_DRAW); attributes();
   glGenBuffers(1,&eggInstances); glBindBuffer(GL_ARRAY_BUFFER,eggInstances);
   glBufferData(GL_ARRAY_BUFFER,kDecorativeEggs*3*sizeof(float),nullptr,GL_DYNAMIC_DRAW);
   glVertexAttribPointer(4,3,GL_FLOAT,GL_FALSE,3*sizeof(float),nullptr); glEnableVertexAttribArray(4); glVertexAttribDivisor(4,1);
@@ -446,7 +482,7 @@ void main() {
   seatReady=false; seatDirty=true; seatStart={}; seatCount={}; seatBatchCount=0; seatVao=seatVbo=0;
   if(seatWanted()) {
    glGenVertexArrays(1,&seatVao); glBindVertexArray(seatVao); glGenBuffers(1,&seatVbo); glBindBuffer(GL_ARRAY_BUFFER,seatVbo);
-   glBufferData(GL_ARRAY_BUFFER,sizeof(LitVertex),nullptr,GL_DYNAMIC_DRAW); attributes();
+   glBufferData(GL_ARRAY_BUFFER,sizeof(GpuVertex),nullptr,GL_DYNAMIC_DRAW); attributes();
    seatReady=seatLocationsValid(seatLocations[0]) && (!depth||seatLocationsValid(seatLocations[1]));
   }
   // Renderer R4: any missing boss uniform keeps bossReady false (per-frame chicken).
@@ -456,7 +492,7 @@ void main() {
   // Warm all three paths before gameplay starts, on one backbuffer pixel.
   // This is the sole explicit finish; the live frame path never waits on it.
   GLint viewport[4]; glGetIntegerv(GL_VIEWPORT,viewport);
-  const bool depth=glIsEnabled(GL_DEPTH_TEST)==GL_TRUE;
+  const bool depthWasOn=glIsEnabled(GL_DEPTH_TEST)==GL_TRUE;
   glViewport(0,0,1,1); glDisable(GL_DEPTH_TEST);
   scratch[0]={-20,-20,0,0,1,0,1,1,1,1,0,0,-1,.85f,0};
   scratch[1]={20,-20,0,0,1,0,1,1,1,1,0,0,-1,.85f,0};
@@ -482,7 +518,7 @@ void main() {
   }
   glFinish();
   glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
-  if(depth) glEnable(GL_DEPTH_TEST);
+  if(depthWasOn) glEnable(GL_DEPTH_TEST);
   draws=uploadBytes=0;
   return glGetError()==GL_NO_ERROR;
  }
@@ -526,42 +562,75 @@ void main() {
  }
  void dynamicDraw(std::size_t count,bool shadow=false) {
   if(!count) return;
+  GpuVertex* staged=frameArena.allocate<GpuVertex>(count);
+  if(!staged) { frameArena.reset(); staged=frameArena.allocate<GpuVertex>(count); }
+  if(!staged) return;
+  for(std::size_t i=0;i<count;++i) staged[i]=compactOf(scratch[i]);
   glStats.group=shadow?Shadows:Models;
+  const auto bytes=static_cast<GLsizeiptr>(count*sizeof(GpuVertex));
   if(!stream) {uniforms(lit,shadow); glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER,vbo);}
   if(stream) {
-   auto offset=stream->upload(scratch.data(),static_cast<GLsizeiptr>(count*sizeof(LitVertex)));
+   auto offset=stream->upload(staged,bytes);
    const int kind=shadow?kKindShadowBlob:kKindDynamic;
-   if(!(coalesce&&stream->extendLast(issue,this,kind,offset,static_cast<GLsizei>(count),static_cast<GLsizeiptr>(sizeof(LitVertex))))) stream->queue(issue,this,offset,static_cast<GLsizei>(count),kind);
-   ++draws;uploadBytes+=count*sizeof(LitVertex);return;
-  } else glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(count*sizeof(LitVertex)),scratch.data());
-  glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(count)); ++draws; uploadBytes+=count*sizeof(LitVertex);
+   if(!(coalesce&&stream->extendLast(issue,this,kind,offset,static_cast<GLsizei>(count),static_cast<GLsizeiptr>(sizeof(GpuVertex))))) stream->queue(issue,this,offset,static_cast<GLsizei>(count),kind);
+   ++draws;uploadBytes+=static_cast<std::size_t>(bytes);return;
+  } else glBufferSubData(GL_ARRAY_BUFFER,0,bytes,staged);
+  glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(count)); ++draws; uploadBytes+=static_cast<std::size_t>(bytes);
  }
  void model(const Model& m) {
   std::size_t at=0;
-  for(const auto& part:m.parts) for(const auto& v:part.mesh.vertices) {
-   scratch[at++]=litVertex(v,part);
-   if(at==capacity) { dynamicDraw(at); at=0; }
+  for(const auto& part:m.parts) {
+   const float pr=part.r, pg=part.g, pb=part.b;
+   const float texSlot=static_cast<float>(part.textureSlot);
+   const float rough=part.roughness, metal=part.metalness;
+   for(const auto& v:part.mesh.vertices) {
+    scratch[at++]={v.x,v.y,v.z,v.nx,v.ny,v.nz,pr,pg,pb,v.shade,v.u,v.v,texSlot,rough,metal};
+    if(at==capacity) { dynamicDraw(at); at=0; }
+   }
   }
   dynamicDraw(at);
  }
  // Pack a static model for a cache slot, applying the actor tag
  // rule for actor slots. Shared by cached() and cachedPrefetch()
  // so the two upload paths can never pack differently.
- std::vector<LitVertex> packStaticModel(const Model& m,unsigned index,bool living=false) {
-  std::vector<LitVertex> packed;
-  for(size_t pi=0;pi<m.parts.size();pi++) {const auto& part=m.parts[pi];for(const auto& v:part.mesh.vertices) {
-   if(packed.size()>=65536) throw std::runtime_error("Static model exceeds bounded cache");
-   auto vertex=litVertex(v,part);if(isActorCacheIndex(index)) {int tag=actorTagForPart(part,pi,living,usesAnimeFigure(int(index)-kRenderCacheStaticSlots));vertex.shade=actorShade(vertex.shade,tag);} packed.push_back(vertex);
-  }}
+ std::vector<GpuVertex> packStaticModel(const Model& m,unsigned index,bool living=false) {
+  std::size_t total=0;
+  for(const auto& part:m.parts) {
+   total+=part.mesh.vertices.size();
+   if(total>65536) throw std::runtime_error("Static model exceeds bounded cache");
+  }
+  std::vector<GpuVertex> packed;
+  packed.reserve(total);
+  const bool actorSlot=isActorCacheIndex(index);
+  const bool anime=actorSlot && usesAnimeFigure(int(index)-kRenderCacheStaticSlots);
+  for(size_t pi=0;pi<m.parts.size();pi++) {
+   const auto& part=m.parts[pi];
+   const int tag=actorSlot?actorTagForPart(part,pi,living,anime):0;
+   const float pr=part.r, pg=part.g, pb=part.b;
+   const float texSlot=static_cast<float>(part.textureSlot);
+   const float rough=part.roughness, metal=part.metalness;
+   for(const auto& v:part.mesh.vertices) {
+    const float vertexShade=actorSlot?actorShade(v.shade,tag):v.shade;
+    packed.push_back(compactOf(v,pr,pg,pb,vertexShade,texSlot,rough,metal));
+   }
+  }
   return packed;
  }
  void hall(const Model& m) {
   if(!hallCount) {
-   std::vector<LitVertex> packed;
-   for(const auto& part:m.parts) for(const auto& v:part.mesh.vertices) packed.push_back(litVertex(v,part));
+   std::size_t total=0;
+   for(const auto& part:m.parts) total+=part.mesh.vertices.size();
+   std::vector<GpuVertex> packed;
+   packed.reserve(total);
+   for(const auto& part:m.parts) {
+    const float pr=part.r, pg=part.g, pb=part.b;
+    const float texSlot=static_cast<float>(part.textureSlot);
+    const float rough=part.roughness, metal=part.metalness;
+    for(const auto& v:part.mesh.vertices) packed.push_back(compactOf(v,pr,pg,pb,v.shade,texSlot,rough,metal));
+   }
    glBindVertexArray(hallVao); glBindBuffer(GL_ARRAY_BUFFER,hallVbo);
-   glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(packed.size()*sizeof(LitVertex)),packed.data(),GL_STATIC_DRAW); attributes();
-   hallCount=static_cast<GLsizei>(packed.size()); uploadBytes+=packed.size()*sizeof(LitVertex); noteHallLayerAUpload(packed.size()*sizeof(LitVertex));
+   glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(packed.size()*sizeof(GpuVertex)),packed.data(),GL_STATIC_DRAW); attributes();
+   hallCount=static_cast<GLsizei>(packed.size()); uploadBytes+=packed.size()*sizeof(GpuVertex); noteHallLayerAUpload(packed.size()*sizeof(GpuVertex));
    hallPendingValid=false; hallPendingPacked.clear();
   }
   glStats.group=StaticWorld;
@@ -576,13 +645,13 @@ void main() {
    // An immediate upload supersedes any chunked prefetch: a stale
    // pending swap must never overwrite the newer revision.
    cache.pendingValid=false;cache.pendingPacked.clear();
-   const std::vector<LitVertex> packed=packStaticModel(m,index,living);
+   const std::vector<GpuVertex> packed=packStaticModel(m,index,living);
    if(!cache.vao) {glGenVertexArrays(1,&cache.vao);glGenBuffers(1,&cache.vbo);}
    glBindVertexArray(cache.vao);glBindBuffer(GL_ARRAY_BUFFER,cache.vbo);
-   glBufferData(GL_ARRAY_BUFFER,packed.size()*sizeof(LitVertex),packed.data(),GL_STATIC_DRAW);attributes();
+   glBufferData(GL_ARRAY_BUFFER,packed.size()*sizeof(GpuVertex),packed.data(),GL_STATIC_DRAW);attributes();
    if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Static GPU model upload failed");
    cache.count=static_cast<GLsizei>(packed.size());cache.revision=revision;cache.valid=true;
-   uploadBytes+=packed.size()*sizeof(LitVertex); if(index==kHallWeatherCacheIndex) noteHallLayerBUpload(packed.size()*sizeof(LitVertex));
+   uploadBytes+=packed.size()*sizeof(GpuVertex); if(index==kHallWeatherCacheIndex) noteHallLayerBUpload(packed.size()*sizeof(GpuVertex));
    if(isActorCacheIndex(index)) seatDirty=true;
   } else if(cache.pendingValid && cache.pendingRevision==revision) { cache.pendingValid=false;cache.pendingPacked.clear(); }
   glStats.group=isActorCacheIndex(index)?Models:StaticWorld;
@@ -608,21 +677,21 @@ void main() {
    cache.pendingTotal=static_cast<int>(cache.pendingPacked.size());cache.pendingUploaded=0;cache.pendingRevision=revision;cache.pendingValid=true;
    if(!cache.altVao) {glGenVertexArrays(1,&cache.altVao);glGenBuffers(1,&cache.altVbo);}
    glBindVertexArray(cache.altVao);glBindBuffer(GL_ARRAY_BUFFER,cache.altVbo);
-   glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(std::max(1,cache.pendingTotal))*static_cast<GLsizeiptr>(sizeof(LitVertex)),nullptr,GL_STATIC_DRAW);attributes();
+   glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(std::max(1,cache.pendingTotal))*static_cast<GLsizeiptr>(sizeof(GpuVertex)),nullptr,GL_STATIC_DRAW);attributes();
    if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Static GPU prefetch allocation failed");
   }
   const int left=cache.pendingTotal-cache.pendingUploaded;
   const int n=left<chunkVerts?left:chunkVerts;
   if(n>0) {
    glBindVertexArray(cache.altVao);glBindBuffer(GL_ARRAY_BUFFER,cache.altVbo);
-   glBufferSubData(GL_ARRAY_BUFFER,static_cast<GLintptr>(cache.pendingUploaded)*static_cast<GLintptr>(sizeof(LitVertex)),static_cast<GLsizeiptr>(n)*static_cast<GLsizeiptr>(sizeof(LitVertex)),cache.pendingPacked.data()+cache.pendingUploaded);
+   glBufferSubData(GL_ARRAY_BUFFER,static_cast<GLintptr>(cache.pendingUploaded)*static_cast<GLintptr>(sizeof(GpuVertex)),static_cast<GLsizeiptr>(n)*static_cast<GLsizeiptr>(sizeof(GpuVertex)),cache.pendingPacked.data()+cache.pendingUploaded);
    if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Static GPU prefetch upload failed");
-   cache.pendingUploaded+=n;uploadBytes+=static_cast<std::size_t>(n)*sizeof(LitVertex);
+   cache.pendingUploaded+=n;uploadBytes+=static_cast<std::size_t>(n)*sizeof(GpuVertex);
   }
   if(cache.pendingUploaded>=cache.pendingTotal) {
    std::swap(cache.vao,cache.altVao);std::swap(cache.vbo,cache.altVbo);
    cache.count=static_cast<GLsizei>(cache.pendingTotal);cache.revision=cache.pendingRevision;cache.valid=true;
-   if(index==kHallWeatherCacheIndex) noteHallLayerBUpload(static_cast<std::size_t>(cache.pendingTotal)*sizeof(LitVertex));
+   if(index==kHallWeatherCacheIndex) noteHallLayerBUpload(static_cast<std::size_t>(cache.pendingTotal)*sizeof(GpuVertex));
    cache.pendingValid=false;cache.pendingPacked.clear();
    if(isActorCacheIndex(index)) seatDirty=true;
    return true;
@@ -636,25 +705,33 @@ void main() {
   if(hallCount) { hallPendingValid=false;hallPendingPacked.clear(); return true; }
   if(chunkVerts<=0) return false;
   if(!hallPendingValid) {
+   std::size_t total=0;
+   for(const auto& part:m.parts) total+=part.mesh.vertices.size();
    hallPendingPacked.clear();
-   for(const auto& part:m.parts) for(const auto& v:part.mesh.vertices) hallPendingPacked.push_back(litVertex(v,part));
+   hallPendingPacked.reserve(total);
+   for(const auto& part:m.parts) {
+    const float pr=part.r, pg=part.g, pb=part.b;
+    const float texSlot=static_cast<float>(part.textureSlot);
+    const float rough=part.roughness, metal=part.metalness;
+    for(const auto& v:part.mesh.vertices) hallPendingPacked.push_back(compactOf(v,pr,pg,pb,v.shade,texSlot,rough,metal));
+   }
    hallPendingTotal=static_cast<int>(hallPendingPacked.size());hallPendingUploaded=0;hallPendingValid=true;
    if(!hallAltVao) {glGenVertexArrays(1,&hallAltVao);glGenBuffers(1,&hallAltVbo);}
    glBindVertexArray(hallAltVao);glBindBuffer(GL_ARRAY_BUFFER,hallAltVbo);
-   glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(std::max(1,hallPendingTotal))*static_cast<GLsizeiptr>(sizeof(LitVertex)),nullptr,GL_STATIC_DRAW);attributes();
+   glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(std::max(1,hallPendingTotal))*static_cast<GLsizeiptr>(sizeof(GpuVertex)),nullptr,GL_STATIC_DRAW);attributes();
    if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Hall prefetch allocation failed");
   }
   const int left=hallPendingTotal-hallPendingUploaded;
   const int n=left<chunkVerts?left:chunkVerts;
   if(n>0) {
    glBindVertexArray(hallAltVao);glBindBuffer(GL_ARRAY_BUFFER,hallAltVbo);
-   glBufferSubData(GL_ARRAY_BUFFER,static_cast<GLintptr>(hallPendingUploaded)*static_cast<GLintptr>(sizeof(LitVertex)),static_cast<GLsizeiptr>(n)*static_cast<GLsizeiptr>(sizeof(LitVertex)),hallPendingPacked.data()+hallPendingUploaded);
+   glBufferSubData(GL_ARRAY_BUFFER,static_cast<GLintptr>(hallPendingUploaded)*static_cast<GLintptr>(sizeof(GpuVertex)),static_cast<GLsizeiptr>(n)*static_cast<GLsizeiptr>(sizeof(GpuVertex)),hallPendingPacked.data()+hallPendingUploaded);
    if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Hall prefetch upload failed");
-   hallPendingUploaded+=n;uploadBytes+=static_cast<std::size_t>(n)*sizeof(LitVertex);
+   hallPendingUploaded+=n;uploadBytes+=static_cast<std::size_t>(n)*sizeof(GpuVertex);
   }
   if(hallPendingUploaded>=hallPendingTotal) {
    std::swap(hallVao,hallAltVao);std::swap(hallVbo,hallAltVbo);
-   hallCount=static_cast<GLsizei>(hallPendingTotal); noteHallLayerAUpload(static_cast<std::size_t>(hallPendingTotal)*sizeof(LitVertex));
+   hallCount=static_cast<GLsizei>(hallPendingTotal); noteHallLayerAUpload(static_cast<std::size_t>(hallPendingTotal)*sizeof(GpuVertex));
    hallPendingValid=false;hallPendingPacked.clear();
    return true;
   }
@@ -708,14 +785,14 @@ void main() {
   GLsizeiptr total=0;
   for(int k=0;k<kRenderCacheActorSlots;k++) { const auto& c=caches[actorCacheIndex(unsigned(k))]; if(c.valid) total+=c.count; }
   glBindBuffer(kGlCopyWriteBuffer,seatVbo);
-  glBufferData(kGlCopyWriteBuffer,std::max<GLsizeiptr>(1,total)*GLsizeiptr(sizeof(LitVertex)),nullptr,GL_DYNAMIC_DRAW);
+  glBufferData(kGlCopyWriteBuffer,std::max<GLsizeiptr>(1,total)*GLsizeiptr(sizeof(GpuVertex)),nullptr,GL_DYNAMIC_DRAW);
   GLint at=0;
   for(int k=0;k<kRenderCacheActorSlots;k++) {
    const auto& c=caches[actorCacheIndex(unsigned(k))];
    seatStart[size_t(k)]=at; seatCount[size_t(k)]=c.valid?c.count:0;
    if(!seatCount[size_t(k)]) continue;
    glBindBuffer(kGlCopyReadBuffer,c.vbo);
-   copyBuffer(kGlCopyReadBuffer,kGlCopyWriteBuffer,0,GLintptr(at)*GLintptr(sizeof(LitVertex)),GLsizeiptr(c.count)*GLsizeiptr(sizeof(LitVertex)));
+   copyBuffer(kGlCopyReadBuffer,kGlCopyWriteBuffer,0,GLintptr(at)*GLintptr(sizeof(GpuVertex)),GLsizeiptr(c.count)*GLsizeiptr(sizeof(GpuVertex)));
    at+=c.count;
   }
   // An empty slot takes the next packed slot's start, so the shader's
@@ -839,9 +916,7 @@ void main() {
   if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d); if(g.depthLocations.bars>=0) glUniform3f(g.depthLocations.bars,c.e,c.f,c.h); if(g.depthLocations.breath>=0) glUniform1f(g.depthLocations.breath,c.i);}
   if(c.kind==kKindDynamic) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
-   static constexpr int sizes[6]={3,3,3,1,2,3};
-   static constexpr int offsets[6]={0,3,6,9,10,12};
-   for(GLuint i=0;i<6;i++) glVertexAttribPointer(i,sizes[i],GL_FLOAT,GL_FALSE,sizeof(LitVertex),reinterpret_cast<void*>(c.offset+offsets[i]*sizeof(float)));
+   bindCompactAttribs(c.offset);
   } else glBindVertexArray(c.kind==kKindHall?g.hallVao:g.caches[size_t(cacheIndexForKind(c.kind))].vao);
   glDrawArrays(GL_TRIANGLES,0,c.count);
  }
@@ -856,20 +931,28 @@ void main() {
   if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d); if(g.locations[0].bars>=0) glUniform3f(g.locations[0].bars,c.e,c.f,c.h); if(g.locations[0].breath>=0) glUniform1f(g.locations[0].breath,c.i);}
   if(c.kind==kKindDynamic||c.kind==kKindShadowBlob) {
    glBindVertexArray(g.vao);glBindBuffer(GL_ARRAY_BUFFER,g.stream->buffers[g.stream->current]);
-   static constexpr int sizes[6]={3,3,3,1,2,3};
-   static constexpr int offsets[6]={0,3,6,9,10,12};
-   for(GLuint i=0;i<6;i++) glVertexAttribPointer(i,sizes[i],GL_FLOAT,GL_FALSE,sizeof(LitVertex),reinterpret_cast<void*>(c.offset+offsets[i]*sizeof(float)));
+   bindCompactAttribs(c.offset);
    if(c.kind==kKindShadowBlob) {glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);}
   } else glBindVertexArray(c.kind==kKindHall?g.hallVao:g.caches[size_t(cacheIndexForKind(c.kind))].vao);
   glDrawArrays(GL_TRIANGLES,0,c.count);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
  }
  void shadow(float x,float z,float rx,float rz,float opacity=.22f) {
   constexpr int segments=20;
+  struct ShadowLut { std::array<float,segments+1> c{}, s{}; };
+  static const ShadowLut lut=[]{
+   ShadowLut t;
+   for(int i=0;i<=segments;i++) {
+    const float a=float(i)*6.2831853f/segments;
+    t.c[static_cast<std::size_t>(i)]=std::cos(a);
+    t.s[static_cast<std::size_t>(i)]=std::sin(a);
+   }
+   return t;
+  }();
   for(int i=0;i<segments;i++) {
-   const float a=float(i)*6.2831853f/segments,b=float(i+1)*6.2831853f/segments;
+   const std::size_t idx=static_cast<std::size_t>(i);
    scratch[i*3]={x,.035f,z,0,1,0,1,1,1,opacity,0,0,-1,.85f,0};
-   scratch[i*3+1]={x+std::cos(a)*rx,.035f,z+std::sin(a)*rz,0,1,0,1,1,1,0,0,0,-1,.85f,0};
-   scratch[i*3+2]={x+std::cos(b)*rx,.035f,z+std::sin(b)*rz,0,1,0,1,1,1,0,0,0,-1,.85f,0};
+   scratch[i*3+1]={x+lut.c[idx]*rx,.035f,z+lut.s[idx]*rz,0,1,0,1,1,1,0,0,0,-1,.85f,0};
+   scratch[i*3+2]={x+lut.c[idx+1]*rx,.035f,z+lut.s[idx+1]*rz,0,1,0,1,1,1,0,0,0,-1,.85f,0};
   }
   if(!stream) {glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_FALSE);}
   dynamicDraw(segments*3,true);

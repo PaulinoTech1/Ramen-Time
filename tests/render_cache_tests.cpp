@@ -9,6 +9,7 @@
 #include <android/log.h>
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -113,6 +114,8 @@ void glUseProgram(GLuint) {}
 void glBindTexture(GLenum, GLuint) {}
 void glVertexAttribPointer(GLuint, GLint, GLenum, GLboolean, GLsizei, const void*) {}
 void glEnableVertexAttribArray(GLuint) {}
+void glDisableVertexAttribArray(GLuint) {}
+void glVertexAttribDivisor(GLuint, GLuint) {}
 GLenum glGetError() { return GL_NO_ERROR; }
 void glUniform1f(GLint, GLfloat) {}
 void glUniform1i(GLint, GLint) {}
@@ -710,11 +713,22 @@ int main() {
     for (const auto& part : dmodels[0].parts)
       for (const auto& v : part.mesh.vertices) authored.push_back(litVertex(v, part));
     const auto& bytes = rec::lastBytes[c.vbo];
-    require(bytes.size() == authored.size() * sizeof(LitVertex),
-            "district upload size matches the packed model");
-    require(bytes.size() > 0 &&
-                std::memcmp(bytes.data(), authored.data(), bytes.size()) == 0,
-            "district upload holds untransformed tag-0 vertices verbatim");
+    require(bytes.size() == authored.size() * sizeof(g5::CompactLitVertex),
+            "district upload size matches the packed compact model");
+    require(bytes.size() > 0, "district upload is non-empty");
+    const auto* packed = reinterpret_cast<const g5::CompactLitVertex*>(bytes.data());
+    for (std::size_t i = 0; i < authored.size(); ++i) {
+      require(packed[i].x == authored[i].x && packed[i].y == authored[i].y && packed[i].z == authored[i].z,
+              "district compact upload keeps fp32 positions");
+      require(packed[i].flags == 0, "district compact upload is tag 0");
+      float nx = 0, ny = 0, nz = 0;
+      g5::decodeOctNormal(packed[i].octNx, packed[i].octNy, nx, ny, nz);
+      const float alen = std::sqrt(authored[i].nx * authored[i].nx + authored[i].ny * authored[i].ny + authored[i].nz * authored[i].nz);
+      if (alen > 1e-5f) {
+        const float dot = nx * (authored[i].nx / alen) + ny * (authored[i].ny / alen) + nz * (authored[i].nz / alen);
+        require(dot > 0.99999f, "district octahedral normal stays within the compact error bound");
+      }
+    }
     for (const auto& v : authored)
       require(v.shade == 1.f, "district authored shade is flat 1.0 (tag 0)");
   }

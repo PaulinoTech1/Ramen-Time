@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 namespace ramen {
@@ -118,35 +119,57 @@ template <typename ClearFn>
 std::array<SeparationOffset, kSeparationSlots> solveNpcSeparation(
     const std::vector<SeparationFigure>& figures, ClearFn&& clear) {
   std::array<SeparationOffset, kSeparationSlots> out{};
-  std::vector<SeparationFigure> fs;
-  fs.reserve(figures.size());
-  std::array<bool, kSeparationSlots> seen{};
+  // Stack-allocated filtering + insertion sort by slot: zero heap allocations,
+  // O(N) when inputs arrive in slot order (Session::separationFigures).
+  SeparationFigure fs[kSeparationSlots];
+  std::uint64_t seenMask = 0;
+  std::size_t n = 0;
+  bool sorted = true;
+  int lastSlot = -1;
   for (const auto& f : figures) {
     if (f.slot < 0 || f.slot >= kSeparationSlots) continue;
     if (!std::isfinite(f.x) || !std::isfinite(f.z)) continue;
-    if (seen[static_cast<std::size_t>(f.slot)]) continue;
-    seen[static_cast<std::size_t>(f.slot)] = true;
-    fs.push_back(f);
+    const std::uint64_t bit = std::uint64_t(1) << static_cast<unsigned>(f.slot);
+    if (seenMask & bit) continue;
+    seenMask |= bit;
+    if (f.slot < lastSlot) sorted = false;
+    lastSlot = f.slot;
+    fs[n++] = f;
   }
-  std::sort(fs.begin(), fs.end(),
-            [](const SeparationFigure& a, const SeparationFigure& b) { return a.slot < b.slot; });
-  std::vector<float> ox(fs.size(), 0.f), oz(fs.size(), 0.f);
+  if (n <= 1) return out;
+  if (!sorted) {
+    for (std::size_t i = 1; i < n; ++i) {
+      const SeparationFigure key = fs[i];
+      std::size_t j = i;
+      while (j > 0 && fs[j - 1].slot > key.slot) {
+        fs[j] = fs[j - 1];
+        --j;
+      }
+      fs[j] = key;
+    }
+  }
+
+  float ox[kSeparationSlots];
+  float oz[kSeparationSlots];
+  for (std::size_t i = 0; i < n; ++i) { ox[i] = 0.f; oz[i] = 0.f; }
   const float minD2 = kMinSeparation * kMinSeparation;
+  constexpr float kMaxOff2 = kMaxSeparationOffset * kMaxSeparationOffset;
   // (1) Ring seeding for exact-coincidence groups. After the slot
   // sort, identical positions sit consecutively.
   constexpr float kPi = 3.1415926535f;
-  for (std::size_t g = 0; g < fs.size();) {
+  std::size_t movable[kSeparationSlots];
+  for (std::size_t g = 0; g < n;) {
     std::size_t h = g + 1;
-    while (h < fs.size() && fs[h].x == fs[g].x && fs[h].z == fs[g].z) h++;
+    while (h < n && fs[h].x == fs[g].x && fs[h].z == fs[g].z) h++;
     if (h - g > 1) {
-      std::vector<std::size_t> movable;
+      std::size_t movableCount = 0;
       int fixedCount = 0;
       for (std::size_t k = g; k < h; k++) {
         if (fs[k].fixed) fixedCount++;
-        else movable.push_back(k);
+        else movable[movableCount++] = k;
       }
-      if (!movable.empty()) {
-        const int m = static_cast<int>(movable.size());
+      if (movableCount > 0) {
+        const int m = static_cast<int>(movableCount);
         const float radius =
             fixedCount > 0
                 ? kMaxSeparationOffset
@@ -159,24 +182,29 @@ std::array<SeparationOffset, kSeparationSlots> solveNpcSeparation(
             kPi / 180.f;
         for (int k = 0; k < m; k++) {
           const float ang = phase + 2.f * kPi * static_cast<float>(k) / static_cast<float>(m);
-          ox[movable[static_cast<std::size_t>(k)]] = radius * std::cos(ang);
-          oz[movable[static_cast<std::size_t>(k)]] = radius * std::sin(ang);
+          const std::size_t idx = movable[static_cast<std::size_t>(k)];
+          ox[idx] = radius * std::cos(ang);
+          oz[idx] = radius * std::sin(ang);
         }
       }
     }
     g = h;
   }
   // (2) Pairwise relaxation with a per-pass cap: capping only at the
-  // end would collapse the separation the passes built.
+  // end would collapse the separation the passes built. Early-exits as
+  // soon as a pass finds zero overlapping pairs (remaining passes are no-ops).
   for (int it = 0; it < kSeparationIterations; it++) {
-    for (std::size_t i = 0; i < fs.size(); i++) {
-      for (std::size_t j = i + 1; j < fs.size(); j++) {
-        if (fs[i].fixed && fs[j].fixed) continue;
-        const float ax = fs[i].x + ox[i], az = fs[i].z + oz[i];
+    bool anyOverlap = false;
+    for (std::size_t i = 0; i < n; i++) {
+      const bool iFixed = fs[i].fixed;
+      for (std::size_t j = i + 1; j < n; j++) {
+        if (iFixed && fs[j].fixed) continue;
+        const float curAx = fs[i].x + ox[i], curAz = fs[i].z + oz[i];
         const float bx = fs[j].x + ox[j], bz = fs[j].z + oz[j];
-        float dx = bx - ax, dz = bz - az;
+        float dx = bx - curAx, dz = bz - curAz;
         const float d2 = dx * dx + dz * dz;
         if (d2 >= minD2) continue;
+        anyOverlap = true;
         const float d = std::sqrt(d2);
         if (d < kNearCoincident) {
           // Near-coincident: the delta direction is meaningless, so
@@ -192,7 +220,7 @@ std::array<SeparationOffset, kSeparationSlots> solveNpcSeparation(
           dz /= d;
         }
         const float deficit = kMinSeparation - d;
-        if (fs[i].fixed) {
+        if (iFixed) {
           ox[j] += dx * deficit;
           oz[j] += dz * deficit;
         } else if (fs[j].fixed) {
@@ -207,9 +235,11 @@ std::array<SeparationOffset, kSeparationSlots> solveNpcSeparation(
         }
       }
     }
-    for (std::size_t k = 0; k < fs.size(); k++) {
+    if (!anyOverlap) break;
+    for (std::size_t k = 0; k < n; k++) {
+      if (fs[k].fixed) continue;
       const float m2 = ox[k] * ox[k] + oz[k] * oz[k];
-      if (m2 > kMaxSeparationOffset * kMaxSeparationOffset) {
+      if (m2 > kMaxOff2) {
         const float m = std::sqrt(m2);
         ox[k] = ox[k] / m * kMaxSeparationOffset;
         oz[k] = oz[k] / m * kMaxSeparationOffset;
@@ -219,10 +249,11 @@ std::array<SeparationOffset, kSeparationSlots> solveNpcSeparation(
   // Cap, then clamp. The cap runs before the clamp so the clamp tests
   // the position that would actually draw.
   const float scales[4] = {1.f, 0.5f, 0.25f, 0.f};
-  for (std::size_t k = 0; k < fs.size(); k++) {
+  for (std::size_t k = 0; k < n; k++) {
     float mx = ox[k], mz = oz[k];
+    if (mx == 0.f && mz == 0.f) continue;
     const float m2 = mx * mx + mz * mz;
-    if (m2 > kMaxSeparationOffset * kMaxSeparationOffset) {
+    if (m2 > kMaxOff2) {
       const float m = std::sqrt(m2);
       mx = mx / m * kMaxSeparationOffset;
       mz = mz / m * kMaxSeparationOffset;
