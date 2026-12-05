@@ -298,27 +298,27 @@ inline Model buildAnimePlayerModel(int i,const Player& p,int ticks,bool showHeal
  const float lean=p.charging?0.05f:(dodging?0.08f:0.f);
  const float flen=std::sqrt(p.facingX*p.facingX+p.facingZ*p.facingZ);
  const float rotY=flen>0.001f?std::atan2(p.facingX,p.facingZ):0.f;
- auto place=[&](const Mesh& mesh,float cr,float cg,float cb,bool rotate=true,float rough=0.85f,float metal=0.f) {
-  m.parts.push_back(ModelPart{transformMesh(mesh,p.x,0.f,p.z,rotate?rotY:0.f),cr,cg,cb,rough,metal,-1});
+ auto place=[&](const Mesh& mesh,float cr,float cg,float cb,bool rotate=true,float rough=0.85f,float metal=0.f,int tile=-1) {
+  m.parts.push_back(ModelPart{transformMesh(mesh,p.x,0.f,p.z,rotate?rotY:0.f),cr,cg,cb,rough,metal,tile});
  };
  const float yOff=bob-crouch+breathLift(breathStep);
  // 0 torso: tapered lathe, identity colour, fabric material.
- place(transformMesh(animeTorsoMesh(width,bodyY),0.f,yOff,lean,0),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
+ place(transformMesh(animeTorsoMesh(width,bodyY),0.f,yOff,lean,0),r*dim,g*dim,b*dim,true,kAnimeFabricRough,0.f,static_cast<int>(AtlasTile::Jacket));
  // 1 head: shaped lathe + nose hint, skin material (not dimmed,
  // matching the legacy head).
  place(transformMesh(animeHeadMesh(width,headY),0.f,headPlaceY+yOff,kAnimeHeadZ+lean,0),.85f,.72f,.56f,true,kAnimeSkinRough);
  // 2,3 legs: tapered lathes + shaped shoes. No bob/crouch (legs
  // stay grounded), only the dodge drop, as in the legacy builder.
  const float legDrop=dodging?0.04f:0.f;
- place(animeLegMesh(-1.f,swingLeg,dodging?.08f:0.f,legDrop,width,bodyY),.1f,.13f,.18f);
- place(animeLegMesh(1.f,-swingLeg,dodging?-.08f:0.f,legDrop,width,bodyY),.1f,.13f,.18f);
+ place(animeLegMesh(-1.f,swingLeg,dodging?.08f:0.f,legDrop,width,bodyY),.17f,.23f,.30f,true,.69f,0.f,static_cast<int>(AtlasTile::Footwear));
+ place(animeLegMesh(1.f,-swingLeg,dodging?-.08f:0.f,legDrop,width,bodyY),.17f,.23f,.30f,true,.69f,0.f,static_cast<int>(AtlasTile::Footwear));
  // 4 the held egg, identical to the legacy builder.
  place(transformMesh(sphereMesh(.08f,4,6),p.facingX*.6f,.35f,p.facingZ*.6f,0),1,1,1,false);
  // 5,6 arms: tapered lathes + mitten hands, posed by state.
  place(animeArmMesh(-1.f,-swingArm,yOff,lean,p.charging,dodging,width,bodyY,bracing),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
  place(animeArmMesh(1.f,swingArm,yOff,lean,p.charging,dodging,width,bodyY,bracing),r*dim,g*dim,b*dim,true,kAnimeFabricRough);
  // 7 apron: flared panel + symbol relief + waist tie, secondary colour.
- place(transformMesh(animeApronMesh(tmpl.symbol,width,bodyY),0.f,yOff,lean,0),sr*dim,sg*dim,sb*dim,true,kAnimeFabricRough);
+ place(transformMesh(animeApronMesh(tmpl.symbol,width,bodyY),0.f,yOff,lean,0),sr*dim,sg*dim,sb*dim,true,kAnimeFabricRough,0.f,static_cast<int>(AtlasTile::Apron));
  // 8 face: eyes, brows, mouth for the current expression, dark.
  place(transformMesh(animeFaceMesh(expr,width,headY),0.f,headPlaceY+yOff,kAnimeHeadZ+lean,0),.08f,.08f,.08f);
  // 9 headwear: the template's piece, identity colour.

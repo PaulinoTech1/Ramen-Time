@@ -273,7 +273,25 @@ void main() {
  else if(tag==4) pos.z-=4.*actor.z;
  else if(tag==5) pos.z-=3.*actor.z;
  else if(tag==6) pos.z+=3.*actor.z;
- if(tag==1||(tag>=3&&tag<=6)) {
+ // Street gait uses actor.z for stride and the unused bar channels for
+ // left/right foot lift and body scale. The depth pass runs this too.
+ if(tag==21||tag==22) {
+  float hip=.72*bars.z;
+  float lift=tag==21?bars.x:bars.y, swing=tag==21?actor.z:-actor.z;
+  float weight=clamp(1.-pos.y/hip,0.,1.);
+  pos.yz+=weight*vec2(lift,swing);
+  if(weight>0.&&weight<1.) {
+   normal.y=(normal.y+swing/hip*normal.z)/(1.-lift/hip);
+   normal=normalize(normal);
+  }
+ } else if(tag==23||tag==24) {
+  float shoulder=1.12*bars.z, angle=(tag==23?1.:-1.)*actor.z*1.7;
+  float c=cos(angle),s=sin(angle);
+  mat2 turn=mat2(c,s,-s,c);
+  pos.yz=turn*(pos.yz-vec2(shoulder,0.))+vec2(shoulder,0.);
+  normal.yz=turn*normal.yz;
+ }
+ if(tag==1||(tag>=3&&tag<=6)||(tag>=20&&tag<=24)) {
   float fl=length(facing);
   if(fl>.001) {
    float c=facing.y/fl, s=facing.x/fl;
@@ -285,6 +303,7 @@ void main() {
  }
  pos.xz+=actor.xy;
  if(tag==1||tag==5||tag==6) pos.y+=actor.z+breath;
+ if(tag==20||tag==23||tag==24) pos.y+=(bars.x+bars.y)*.24+breath;
  if(tag==2) pos.xz+=facing*.6;
  #ifdef RESIDENT_BOSS
  }
@@ -320,23 +339,26 @@ void main() {
   (-(pos.z-cam.y)*cam.z-pos.y*cam.w)/20.,1.);
  vec3 lightDir=normalize(SHADOW_SUN_DIR);
  float ndl=max(0.,dot(normal,lightDir));
- float band=ndl>.62?1.:ndl>.30?.68:.42;
- vec3 ambient=mix(vec3(.28,.32,.40),vec3(.34,.28,.24),indoor);
- vec3 direct=vec3(.82,.68,.46)*band;
+ float band=.30+.31*smoothstep(.22,.35,ndl)+.39*smoothstep(.57,.72,ndl);
+ vec3 sky=mix(vec3(.25,.34,.49),vec3(.35,.31,.28),indoor);
+ vec3 bounce=mix(vec3(.20,.22,.33),vec3(.29,.22,.20),indoor);
+ vec3 ambient=mix(bounce,sky,clamp(normal.y*.5+.5,0.,1.));
+ vec3 direct=mix(vec3(.82,.77,.65),vec3(.91,.73,.48),indoor)*band;
  // Three broad vertex-lit warm pools approximate the existing lanterns.
  for(int i=0;i<3;i++) {
   vec3 d=pos-vec3(float(i-1)*6.,2.8,-4.8);
   float pool=max(0.,1.-dot(d,d)/24.);
-  ambient+=vec3(.19,.095,.025)*pool*pool*indoor;
+  ambient+=vec3(.25,.12,.043)*pool*pool*indoor;
  }
- float rim=1.-max(0.,dot(normal,normalize(vec3(0.,.55,.85))));
- ambient+=vec3(.09,.07,.05)*rim*rim;
+ vec3 viewDir=normalize(vec3(0.,cam.w,cam.z));
+ float rim=1.-max(0.,dot(normal,viewDir));
+ float edgeLight=smoothstep(.62,.94,rim)*smoothstep(-.12,.72,normal.y);
+ ambient+=mix(vec3(.075,.12,.20),vec3(.18,.11,.065),indoor)*edgeLight;
  // PBR-lite: dielectric diffuse plus a small Blinn-Phong specular from
  // roughness/metalness. The view direction is derived from the tilt
  // uniforms: depth decreases toward the camera along (0, tiltZ, tiltY).
  // For the old flat default (roughness .85, metalness 0) the added
  // specular is at most about .011, so existing geometry keeps its look.
- vec3 viewDir=normalize(vec3(0.,cam.w,cam.z));
  vec3 halfDir=normalize(lightDir+viewDir);
  float roughness=clamp(vMaterial.y,0.,1.);
  float metalness=clamp(vMaterial.z,0.,1.);
@@ -388,7 +410,7 @@ void main() {
  if(vMaterial.x==16.) texAlbedo=logoOn>.5?texture(logoTex,vUv).rgb:vec3(0.55,0.12,0.10);
  else if(vMaterial.x>=0. && texturesOn>.5) {
   vec2 tileXY=vec2(mod(vMaterial.x,4.),floor(vMaterial.x/4.));
-  texAlbedo=texture(albedoAtlas,(tileXY+vUv)*.25).rgb;
+  texAlbedo=texture(albedoAtlas,(tileXY+mix(vec2(.5/64.),vec2(63.5/64.),clamp(vUv,0.,1.)))*.25).rgb;
  }
  vec2 tile=world.xz*.5;
  vec2 edge=abs(fract(tile+.5)-.5);

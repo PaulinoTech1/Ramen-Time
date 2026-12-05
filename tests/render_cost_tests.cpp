@@ -395,21 +395,22 @@ int main() {
   for(int i=0;i<4;i++) {
    Player p; p.connected=true; p.health=100; p.x=0; p.z=0; p.facingX=1;
    const auto m=buildPlayerModel(i,p,10,true);
-   for(const auto& part:m.parts) require(part.textureSlot==-1,"a player model part stays flat");
+   for(std::size_t part=0;part<m.parts.size();++part) {
+    const bool textured=m.parts[part].textureSlot>=0;
+    require(textured==(part==0||part==2||part==3||part==7),"only the authored clothing and shoe surfaces use atlas detail");
+   }
   }
   Player downed; downed.health=0;
   for(const auto& part:buildPlayerModel(0,downed,10,true).parts) require(part.textureSlot==-1,"a downed player model part stays flat");
   std::array<float,kMarketHallTiles.size()> dry{}; dry.fill(0);
-  // Kuru Kuru milestone: the hall carries exactly one textured part,
-  // the center-stall logo plaque (slot 16, white base); every other
-  // hall part stays flat, as before. Same exception shape as the
-  // Golden body below: one deliberate opt-in, documented here.
-  int logoParts=0;
+  int logoParts=0, ceramicParts=0;
   for(const auto& part:buildMarketHallModel(0,dry).parts) {
    if(part.textureSlot==kLogoTextureSlot) { logoParts++; require(part.r==1.f && part.g==1.f && part.b==1.f,"the logo plaque keeps a white base"); }
-   else require(part.textureSlot==-1,"a market hall part stays flat");
+   else if(part.textureSlot==static_cast<int>(AtlasTile::Ceramic)) ++ceramicParts;
+   else require(part.textureSlot==-1,"other dry hall parts keep their authored materials");
   }
   require(logoParts==1,"the hall carries exactly one logo plaque part");
+  require(ceramicParts==static_cast<int>(kMarketHallTiles.size()),"checker tiles use the ceramic atlas tile");
   // Market-front milestone: the scene shell carries exactly one
   // textured part, the front plaque above the entrance doorway
   // (slot 16, white base). The shell's other parts are not

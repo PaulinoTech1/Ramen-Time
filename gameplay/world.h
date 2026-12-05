@@ -1,4 +1,5 @@
 #pragma once
+#include "walk_cycle.h"
 #include "market_space.h" // counter geometry constants for district_look.h, included inside namespace ramen below
 #include "restaurant.h"
 #include "profiler.h"
@@ -315,6 +316,7 @@ struct DistrictWorld {
  bool exploring{}; AreaId area{AreaId::Market}; unsigned visited{1};
  std::array<int,10> visits{{1,0,0,0,0,0,0,0,0,0}};
  std::array<WorldWalker,12> walkers{};
+ std::array<WalkCycle,12> walkCycles{};
  // Scooters (one per player, owned from the opening). No cars exist in
  // Ramen Time; scooters are the fast travel. See gameplay/scooter.h.
  std::array<Scooter,12> scooters{};
@@ -355,7 +357,7 @@ struct DistrictWorld {
  // idle or dropped teammate is carried, never abandoned in place.
  static constexpr unsigned kTetherIdleDecayTicks=600;
  std::array<unsigned,12> tetherIdleTicks{};
- void resetTetherParticipation() { tetherParticipated.fill(false); tetherIdleTicks.fill(0); }
+ void resetTetherParticipation() { tetherParticipated.fill(false); tetherIdleTicks.fill(0); walkCycles={}; }
  unsigned tetherAnchorMask(unsigned presence,unsigned mover,const std::array<Input,12>& in) const {
   unsigned mask=0;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && (i==mover || (tetherParticipated[i] && in[i].connected && tetherIdleTicks[i]<kTetherIdleDecayTicks))) mask|=1u<<i;
@@ -990,7 +992,7 @@ struct DistrictWorld {
    const bool down=active && (in[i].interact || in[i].fire);
    const bool confirmEdge=down && !confirmHeld[i];
    confirmHeld[i]=down;
-   if(!active) continue;
+   if(!active) { walkCycles[i].step(0.f,0.f,!scooters[i].riding,kWalkSpeedPerTick); continue; }
    // Scooter mount/dismount on the dodge button (free in exploration).
    // Edge-triggered so holding the button does not toggle repeatedly.
    const bool scooterDown=in[i].dodge, scooterEdge=scooterDown && !scooterHeld[i]; scooterHeld[i]=scooterDown;
@@ -1011,6 +1013,7 @@ struct DistrictWorld {
    // never reach this. Only the player who just moved is clamped; idle
    // players are never moved by the tether.
    if(clampToTether(walkers,tetherAnchorMask(presence,i,in),i)) { tetherClampTicks=240; lastTetherClampPlayer=static_cast<int>(i); }
+   walkCycles[i].step(walkers[i].x-preMoveWalkers[i].x,walkers[i].z-preMoveWalkers[i].z,!scooters[i].riding,kWalkSpeedPerTick);
    // Street gates require a fresh Confirm/X press while standing in
    // the trigger (Boss, playtest G-054). Walking in no longer crosses.
    // The party travels together, at most once/tick, and gateCooldown

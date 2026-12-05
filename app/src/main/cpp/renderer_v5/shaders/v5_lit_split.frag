@@ -66,7 +66,8 @@ void main() {
     } else if (vTexSlotPlus1 > 0u && u.dynShadowMask.z != 0u) {
         float slot = float(vTexSlotPlus1 - 1u);
         vec2 tileXY = vec2(mod(slot, 4.0), floor(slot * 0.25));
-        texAlbedo = texture(uAlbedoAtlas, (tileXY + vUv) * 0.25).rgb;
+        vec2 tileUv = mix(vec2(0.5 / 64.0), vec2(63.5 / 64.0), clamp(vUv, 0.0, 1.0));
+        texAlbedo = texture(uAlbedoAtlas, (tileXY + tileUv) * 0.25).rgb;
     }
 
     float grout = 0.0;

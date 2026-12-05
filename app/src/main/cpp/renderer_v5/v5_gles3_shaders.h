@@ -62,7 +62,8 @@ void main() {
   if (vMaterial.x == 16.0) texAlbedo = (logoOn > 0.5) ? texture(logoTex, vUv).rgb : vec3(0.55, 0.12, 0.10);
   else if (vMaterial.x >= 0.0 && texturesOn > 0.5) {
     vec2 tileXY = vec2(mod(vMaterial.x, 4.0), floor(vMaterial.x * 0.25));
-    texAlbedo = texture(albedoAtlas, (tileXY + vUv) * 0.25).rgb;
+    vec2 tileUv = mix(vec2(0.5 / 64.0), vec2(63.5 / 64.0), clamp(vUv, 0.0, 1.0));
+    texAlbedo = texture(albedoAtlas, (tileXY + tileUv) * 0.25).rgb;
   }
 
   float grout = 0.0;

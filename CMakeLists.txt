@@ -21,7 +21,10 @@ if(ANDROID)
  # (no gain, larger, armv9-only). All three replayed identical checkpoint hashes.
  # Pixel 10 Pro XL pursuit: ARMv9.2 Tensor G5, matching tools/build-native-direct.ps1.
  # -mcpu=cortex-x4 drops ARMv8.0 portability on purpose.
- target_compile_options(ramentime PRIVATE -O3 -mcpu=cortex-x4 -flto=thin -ffp-contract=off -fno-math-errno -fno-trapping-math -fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections -Wall -Wextra -Werror)
+ target_compile_options(ramentime PRIVATE -O3 -flto=thin -ffp-contract=off -fno-math-errno -fno-trapping-math -fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections -Wall -Wextra -Werror)
+ if(ANDROID_ABI STREQUAL "arm64-v8a")
+  target_compile_options(ramentime PRIVATE -mcpu=cortex-x4)
+ endif()
  target_link_options(ramentime PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,relro,-z,now" "-Wl,--gc-sections" "-Wl,--icf=safe" -flto=thin -O3)
 else()
  enable_testing()

@@ -83,6 +83,16 @@ int main() {
   std::array<float,kMarketHallTiles.size()> wetTiles{}; wetTiles.fill(0); wetTiles[0]=1;
   const auto wt=buildMarketHallModel(0,wetTiles);
   require(wt.parts[111].r<0.31f,"a wet tile is darker than a dry tile");
+  require(wt.parts[111].roughness<m.parts[111].roughness,"a wet tile reflects a sharper highlight");
+  require(wt.parts[111].textureSlot==static_cast<int>(AtlasTile::Ceramic),"wet tiles keep their ceramic pattern");
+ }
+ {
+  const auto displays=buildMarketDisplayModel();
+  const auto bounds=modelBounds(displays);
+  require(bounds.minZ>=-11.f && bounds.maxZ<-9.28f,"stall displays stay beyond the walking space");
+  require(modelPartsValid(displays) && vertexCountOf(displays)<=3600,"resident displays have valid meshes and a bounded triangle count");
+  const auto arrival=buildMarketArrivalModel();
+  require(modelPartsValid(arrival) && vertexCountOf(arrival)<=2880,"the opening facade and skyline stay within 960 triangles");
  }
  // --- R1 residency: Layer A carries all 81 detail parts, weather-free ---
  {

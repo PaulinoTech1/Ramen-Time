@@ -1,5 +1,6 @@
 #pragma once
 #include "models.h"
+#include "walk_cycle.h"
 namespace ramen {
 // Only attributes which change player geometry/materials belong in the key.
 // Position, walk bob and facing are vertex-shader transforms, not cache dirtiness.
@@ -22,7 +23,7 @@ namespace ramen {
 // expression, 12 with the Stage E breathing step; elements 1, 3, 5,
 // and 11 became discrete or neutral when the bars went resident.
 using ActorKey = std::array<float, 12>;
-inline ActorKey actorKey(const Player &p, bool showHealth, bool bossDefeated = false, int breathStep = 0) {
+inline ActorKey actorKey(const Player &p, bool showHealth, bool bossDefeated = false, int breathStep = 0, bool walkingLayout = false) {
   (void)breathStep; // the lift rides the bob uniform, never the key
   return {p.connected ? 1.f : 0.f,
           static_cast<float>(p.health) < kPlayerHealthLowThreshold ? 1.f : 0.f, // element 1: low-health bit (fill colour + diamond)
@@ -35,7 +36,7 @@ inline ActorKey actorKey(const Player &p, bool showHealth, bool bossDefeated = f
           p.dodgeZ,
           showHealth ? 1.f : 0.f,
           static_cast<float>(playerExpression(p, showHealth, bossDefeated)),
-          0.f}; // element 11: breathing rides the bob uniform now
+          walkingLayout ? 1.f : 0.f};
 }
 // Per-frame bar fractions for the resident fills (tags 17-19),
 // matching the builders' width formulas exactly.
@@ -83,5 +84,59 @@ inline float actorShade(float shade, int tag) {
 // over the index-derived tag; every other part keeps its index tag.
 inline int actorTagForPart(const ModelPart &part, size_t index, bool living, bool animeLayout = false) {
   return part.poseTag > 0 ? part.poseTag : actorPartTag(index, living, animeLayout);
+}
+
+inline WalkPose playerWalkPose(int slot,const WalkCycle& cycle,bool reducedMotion) {
+  float bodyScale,width,headScale;
+  animeSilhouetteScales(kCharacterTemplates.at(static_cast<std::size_t>(slot)).silhouette,bodyScale,width,headScale);
+  return walkingPose(cycle,bodyScale,reducedMotion);
+}
+
+inline Model walkingPlayerBase(int slot,const Player& player) {
+  Model model=buildPlayerModel(slot,actorBase(player),0,false);
+  for(std::size_t i=0;i<model.parts.size();++i) {
+    const int tag=actorPartTag(i,true,true);
+    if(tag==1) model.parts[i].poseTag=20;
+    if(tag>=3 && tag<=6) model.parts[i].poseTag=18+tag;
+  }
+  return model;
+}
+
+// CPU fallback for the same local deformation used by both GPU backends.
+inline Model posedWalkingPlayer(int slot,const Player& player,const WalkPose& pose,float breath) {
+  Model model=walkingPlayerBase(slot,player);
+  const float yaw=std::atan2(player.facingX,player.facingZ);
+  const float bodyLift=(pose.leftLift+pose.rightLift)*.24f+breath;
+  for(std::size_t i=0;i<model.parts.size();++i) {
+    auto& part=model.parts[i];
+    const int tag=actorTagForPart(part,i,true,true);
+    if(tag==21 || tag==22) {
+      const float hip=.72f*pose.bodyScale;
+      const float lift=tag==21?pose.leftLift:pose.rightLift;
+      const float swing=tag==21?pose.swing:-pose.swing;
+      for(auto& v:part.mesh.vertices) {
+        const float weight=std::clamp(1.f-v.y/hip,0.f,1.f);
+        v.y+=weight*lift;
+        v.z+=weight*swing;
+        if(weight>0.f && weight<1.f) {
+          v.ny=(v.ny+swing/hip*v.nz)/(1.f-lift/hip);
+          const float length=std::sqrt(v.nx*v.nx+v.ny*v.ny+v.nz*v.nz);
+          v.nx/=length; v.ny/=length; v.nz/=length;
+        }
+      }
+    } else if(tag==23 || tag==24) {
+      const float shoulder=1.12f*pose.bodyScale;
+      const float angle=(tag==23?-1.f:1.f)*pose.swing*1.7f;
+      for(auto& v:part.mesh.vertices) v.y-=shoulder;
+      part.mesh=rotateMeshX(part.mesh,-angle);
+      for(auto& v:part.mesh.vertices) v.y+=shoulder;
+    }
+    const bool upper=tag==20 || tag==23 || tag==24;
+    const float eggOffset=tag==2?.6f:0.f;
+    part.mesh=transformMesh(std::move(part.mesh),player.x+eggOffset*player.facingX,
+                            upper?bodyLift:0.f,player.z+eggOffset*player.facingZ,tag>=20?yaw:0.f);
+    part.poseTag=0;
+  }
+  return model;
 }
 } // namespace ramen

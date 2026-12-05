@@ -11,7 +11,7 @@
 // ============================================================================
 
 layout(location = 0) in vec4  inPosNormTag; // u16x3 normalized [0,1] + u16 raw tag/flags via packed attrib
-layout(location = 1) in uvec2 inTagFlags;   // x = poseTag (0..19), y = flags
+layout(location = 1) in uvec2 inTagFlags;   // x = poseTag (0..24), y = flags
 layout(location = 2) in vec2  inOctNorm;    // snorm8x2 octahedral normal
 layout(location = 3) in vec4  inColorShade; // unorm8x4 r,g,b,shade
 layout(location = 4) in vec2  inUv;         // float16x2 UV
@@ -86,7 +86,26 @@ void main() {
         else if (tag == 4u)  pos.z -= 4.0 * u.actorPose.z;
         else if (tag == 5u)  pos.z -= 3.0 * u.actorPose.z;
         else if (tag == 6u)  pos.z += 3.0 * u.actorPose.z;
-        if (tag == 1u || (tag >= 3u && tag <= 6u)) {
+        // Street gait shares the actor and bar channels with the GLES path.
+        if (tag == 21u || tag == 22u) {
+            float hip = 0.72 * u.bars.z;
+            float lift = tag == 21u ? u.bars.x : u.bars.y;
+            float swing = tag == 21u ? u.actorPose.z : -u.actorPose.z;
+            float weight = clamp(1.0 - pos.y / hip, 0.0, 1.0);
+            pos.yz += weight * vec2(lift, swing);
+            if (weight > 0.0 && weight < 1.0) {
+                normal.y = (normal.y + swing / hip * normal.z) / (1.0 - lift / hip);
+                normal = normalize(normal);
+            }
+        } else if (tag == 23u || tag == 24u) {
+            float shoulder = 1.12 * u.bars.z;
+            float angle = (tag == 23u ? 1.0 : -1.0) * u.actorPose.z * 1.7;
+            float c = cos(angle), s = sin(angle);
+            mat2 turn = mat2(c, s, -s, c);
+            pos.yz = turn * (pos.yz - vec2(shoulder, 0.0)) + vec2(shoulder, 0.0);
+            normal.yz = turn * normal.yz;
+        }
+        if (tag == 1u || (tag >= 3u && tag <= 6u) || (tag >= 20u && tag <= 24u)) {
             float fl = length(u.actorFacingBar.xy);
             if (fl > 0.001) {
                 float c = u.actorFacingBar.y / fl;
@@ -101,6 +120,7 @@ void main() {
         }
         pos.xz += u.actorPose.xy;
         if (tag == 1u || tag == 5u || tag == 6u) pos.y += u.actorPose.z + u.actorPose.w;
+        if (tag == 20u || tag == 23u || tag == 24u) pos.y += (u.bars.x + u.bars.y) * 0.24 + u.actorPose.w;
         if (tag == 2u) pos.xz += u.actorFacingBar.xy * 0.6;
     }
 
@@ -127,20 +147,23 @@ void main() {
     vec3 lightDir = normalize(vec3(0.35, 1.0, 0.65));
     float ndlRaw = dot(normal, lightDir);
     float ndl = max(0.0, ndlRaw);
-    float band = (ndl > 0.62) ? 1.0 : ((ndl > 0.30) ? 0.68 : 0.42);
+    float band = 0.30 + 0.31 * smoothstep(0.22, 0.35, ndl) + 0.39 * smoothstep(0.57, 0.72, ndl);
     float indoor = u.boundsMin.w;
-    vec3 ambient = mix(vec3(0.28, 0.32, 0.40), vec3(0.34, 0.28, 0.24), indoor);
-    vec3 direct = vec3(0.82, 0.68, 0.46) * band;
+    vec3 sky = mix(vec3(0.25, 0.34, 0.49), vec3(0.35, 0.31, 0.28), indoor);
+    vec3 bounce = mix(vec3(0.20, 0.22, 0.33), vec3(0.29, 0.22, 0.20), indoor);
+    vec3 ambient = mix(bounce, sky, clamp(normal.y * 0.5 + 0.5, 0.0, 1.0));
+    vec3 direct = mix(vec3(0.82, 0.77, 0.65), vec3(0.91, 0.73, 0.48), indoor) * band;
     for (int i = 0; i < 3; ++i) {
         vec3 d = pos - vec3(float(i - 1) * 6.0, 2.8, -4.8);
         float pool = max(0.0, 1.0 - dot(d, d) / 24.0);
-        ambient += vec3(0.19, 0.095, 0.025) * pool * pool * indoor;
+        ambient += vec3(0.25, 0.12, 0.043) * pool * pool * indoor;
     }
-    float rim = 1.0 - max(0.0, dot(normal, normalize(vec3(0.0, 0.55, 0.85))));
-    ambient += vec3(0.09, 0.07, 0.05) * rim * rim;
+    vec3 viewDir = normalize(vec3(0.0, u.cam.w, u.cam.z));
+    float rim = 1.0 - max(0.0, dot(normal, viewDir));
+    float edgeLight = smoothstep(0.62, 0.94, rim) * smoothstep(-0.12, 0.72, normal.y);
+    ambient += mix(vec3(0.075, 0.12, 0.20), vec3(0.18, 0.11, 0.065), indoor) * edgeLight;
 
     // R5-06 validated: native pow(ndh, shininess) beats Remez/Lyon/HalfOct in speed & accuracy!
-    vec3 viewDir = normalize(vec3(0.0, u.cam.w, u.cam.z));
     vec3 halfDir = normalize(lightDir + viewDir);
     float roughness = clamp(inMatSlot.x, 0.0, 1.0);
     float metalness = clamp(inMatSlot.y, 0.0, 1.0);

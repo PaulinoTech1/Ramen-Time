@@ -380,7 +380,13 @@ inline Mesh animeLegMesh(float side,float swing,float lunge,float legDrop,float 
  // the dodge drop, only the thigh and shin do, and the anime shoe
  // must keep the same contract or the dodge sinks it below the floor
  // (Stage G: the shoe dipped to -0.04 in every slot while dodging).
- m=mergeMeshes(m,transformMesh(ellipsoidMesh(0.055f*width,0.04f*bodyY,0.10f*width,4,6),side*0.085f*width,0.04f*bodyY,swing+lunge+0.03f,0));
+ for(auto& v:m.vertices) v.v=.27f+.69f*v.v;
+ Mesh shoe=transformMesh(ellipsoidMesh(0.055f*width,0.04f*bodyY,0.10f*width,4,6),side*0.085f*width,0.04f*bodyY,swing+lunge+0.03f,0);
+ for(auto& v:shoe.vertices) {
+  v.v=.03f+.20f*std::clamp(v.y/(.08f*bodyY),0.f,1.f);
+  v.shade*=.80f+.20f*std::max(0.f,v.ny);
+ }
+ m=mergeMeshes(m,shoe);
  return m;
 }
 // One arm: a tapered lathe from shoulder to wrist plus a shaped
@@ -525,10 +531,12 @@ inline Mesh animeApronMesh(int symbol=0,float width=1.f,float bodyY=1.f) {
  Mesh m=latheMesh({{0.70f*bodyY,0.165f*width},{0.82f*bodyY,0.145f*width},{0.94f*bodyY,0.15f*width},{1.06f*bodyY,0.165f*width},{1.14f*bodyY,0.175f*width}},8,1.05f,0.78f,pi*0.19f,pi*0.81f);
  // Symbol relief: the template's mark on the chest, base embedded
  // in the apron, rim proud of it.
+ const auto fabricVertices=m.vertices.size();
  m=mergeMeshes(m,transformMesh(scaleMesh(animeSymbolReliefMesh(symbol),width,width,width),0.f,1.0f*bodyY,0.12f*width,0));
  // Waist tie: a band around the back at the waist plus a knot.
  m=mergeMeshes(m,latheMesh({{0.84f*bodyY,0.128f*width},{0.88f*bodyY,0.128f*width}},8,1.05f,0.78f,pi*1.05f,pi*1.95f));
  m=mergeMeshes(m,transformMesh(boxMesh(0.03f*width,0.025f*bodyY,0.02f*width),0.f,0.86f*bodyY,-0.115f*width,0));
+ for(std::size_t i=fabricVertices;i<m.vertices.size();++i) { m.vertices[i].u=.5f; m.vertices[i].v=.84f; }
  return m;
 }
 // Headband: a band around the head, head-local, sitting proud of
