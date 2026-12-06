@@ -1,0 +1,82 @@
+#pragma once
+// Per-asset Forge boss entry points (one TU per asset under
+// gameplay/forge_bosses/). Generated glue; the asset headers themselves
+// are verbatim Ramen Forge Mode A exports.
+#include "gameplay/mesh.h"
+namespace ramen::forge_bosses {
+bool pose_kettle_warden(int clip,float seconds,Model& out);
+int clipCount_kettle_warden();
+int findClip_kettle_warden(const char* id);
+bool pose_census_hen(int clip,float seconds,Model& out);
+int clipCount_census_hen();
+int findClip_census_hen(const char* id);
+bool pose_glassbeak(int clip,float seconds,Model& out);
+int clipCount_glassbeak();
+int findClip_glassbeak(const char* id);
+bool pose_rail_conductor(int clip,float seconds,Model& out);
+int clipCount_rail_conductor();
+int findClip_rail_conductor(const char* id);
+bool pose_brine_matriarch(int clip,float seconds,Model& out);
+int clipCount_brine_matriarch();
+int findClip_brine_matriarch(const char* id);
+bool pose_chalk_comb(int clip,float seconds,Model& out);
+int clipCount_chalk_comb();
+int findClip_chalk_comb(const char* id);
+bool pose_lattice_bantam(int clip,float seconds,Model& out);
+int clipCount_lattice_bantam();
+int findClip_lattice_bantam(const char* id);
+bool pose_blizzard_broody(int clip,float seconds,Model& out);
+int clipCount_blizzard_broody();
+int findClip_blizzard_broody(const char* id);
+bool pose_orchard_hen(int clip,float seconds,Model& out);
+int clipCount_orchard_hen();
+int findClip_orchard_hen(const char* id);
+bool pose_chimney_rooster(int clip,float seconds,Model& out);
+int clipCount_chimney_rooster();
+int findClip_chimney_rooster(const char* id);
+bool pose_bellringer(int clip,float seconds,Model& out);
+int clipCount_bellringer();
+int findClip_bellringer(const char* id);
+bool pose_archivist_chick(int clip,float seconds,Model& out);
+int clipCount_archivist_chick();
+int findClip_archivist_chick(const char* id);
+bool pose_broth_broker(int clip,float seconds,Model& out);
+int clipCount_broth_broker();
+int findClip_broth_broker(const char* id);
+bool pose_lantern_fowl(int clip,float seconds,Model& out);
+int clipCount_lantern_fowl();
+int findClip_lantern_fowl(const char* id);
+bool pose_golden_chicken_phase1(int clip,float seconds,Model& out);
+int clipCount_golden_chicken_phase1();
+int findClip_golden_chicken_phase1(const char* id);
+bool pose_golden_chicken_phase2(int clip,float seconds,Model& out);
+int clipCount_golden_chicken_phase2();
+int findClip_golden_chicken_phase2(const char* id);
+bool pose_golden_chicken_phase3(int clip,float seconds,Model& out);
+int clipCount_golden_chicken_phase3();
+int findClip_golden_chicken_phase3(const char* id);
+bool pose_chashu_emperor(int clip,float seconds,Model& out);
+int clipCount_chashu_emperor();
+int findClip_chashu_emperor(const char* id);
+bool pose_tonkotsu_titan(int clip,float seconds,Model& out);
+int clipCount_tonkotsu_titan();
+int findClip_tonkotsu_titan(const char* id);
+bool pose_truffle_tyrant(int clip,float seconds,Model& out);
+int clipCount_truffle_tyrant();
+int findClip_truffle_tyrant(const char* id);
+bool pose_susano_stage1(int clip,float seconds,Model& out);
+int clipCount_susano_stage1();
+int findClip_susano_stage1(const char* id);
+bool pose_susano_stage2(int clip,float seconds,Model& out);
+int clipCount_susano_stage2();
+int findClip_susano_stage2(const char* id);
+bool pose_susano_stage3(int clip,float seconds,Model& out);
+int clipCount_susano_stage3();
+int findClip_susano_stage3(const char* id);
+bool pose_susano_stage4(int clip,float seconds,Model& out);
+int clipCount_susano_stage4();
+int findClip_susano_stage4(const char* id);
+bool pose_susano_stage5(int clip,float seconds,Model& out);
+int clipCount_susano_stage5();
+int findClip_susano_stage5(const char* id);
+} // namespace ramen::forge_bosses

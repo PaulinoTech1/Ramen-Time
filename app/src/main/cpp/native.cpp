@@ -42,6 +42,7 @@
 #include "gameplay/bosses/regional_models_c.h"
 #include "gameplay/bosses/susano_model.h"
 #include "gameplay/boss_model_set.h"
+#include "gameplay/forge_boss_models.h" // Forge boss visuals (visual only; procedural models stay the fallback)
 #include "gameplay/job_pool.h"
 #include "gameplay/arena_props_model.h"
 #include "gameplay/scenes/market_scene.h"
@@ -2261,7 +2262,24 @@ void drawRegionalFight() {
   prevRegionalTick=nowRegionalTick;
   float hitFlash=0.f;
   if(haveRegionalHit && nowRegionalTick>=regionalHitTick && nowRegionalTick-regionalHitTick<10) hitFlash=1.f-static_cast<float>(nowRegionalTick-regionalHitTick)/10.f;
-  if(const auto* e=std::get_if<ramen::KettleWardenEncounter>(&rf.enc)) { drawModel(ramen::buildKettleWardenModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
+  {
+   // Forge boss visual (visual only): keyed off the registry boss id,
+   // drawn through the same dynamic model path. Any failure leaves
+   // drewBossModel false and the procedural chain below draws instead.
+   ramen::BossId forgeId=ramen::BossId::Count; int forgeVariant=0;
+   const std::size_t encIndex=rf.enc.index();
+   if(encIndex<14) forgeId=static_cast<ramen::BossId>(encIndex);
+   else if(encIndex<17) forgeId=static_cast<ramen::BossId>(encIndex+1); // pigs: variant order 14-16 -> BossId 15-17
+   else if(encIndex==17) forgeId=ramen::BossId::GoldenChicken;
+   else if(encIndex==18) forgeId=ramen::BossId::SusanoChicken;
+   int forgeAttack=std::visit([](const auto& e)->int{ if constexpr (std::is_same_v<std::decay_t<decltype(e)>,ramen::SusanoChickenEncounter>) return 0; else return static_cast<int>(e.boss.attack); },rf.enc);
+   if(const auto* ge=std::get_if<ramen::GoldenChickenEncounter>(&rf.enc)) forgeVariant=ge->boss.phase;
+   else if(const auto* se=std::get_if<ramen::SusanoChickenEncounter>(&rf.enc)) { forgeVariant=se->boss.stage; if(se->boss.attack!=nullptr) { const auto stageAttacks=ramen::SusanoChicken::stageAttacks(se->boss.stage); for(int i=0;i<4;i++) if(stageAttacks[static_cast<std::size_t>(i)]==se->boss.attack) forgeAttack=i; } }
+   ramen::Model forgeModel;
+   if(ramen::forgeBossModel(forgeId,forgeVariant,forgeAttack,static_cast<ramen::BossState>(state),bossTicks,hitFlash,bx,bh,bz,forgeModel)) { drawModel(forgeModel); drewBossModel=true; }
+  }
+  if(drewBossModel) {}
+  else if(const auto* e=std::get_if<ramen::KettleWardenEncounter>(&rf.enc)) { drawModel(ramen::buildKettleWardenModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
   else if(const auto* e=std::get_if<ramen::CensusHenEncounter>(&rf.enc)) { drawModel(ramen::buildCensusHenModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
   else if(const auto* e=std::get_if<ramen::GlassbeakEncounter>(&rf.enc)) { drawModel(ramen::buildGlassbeakModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
   else if(const auto* e=std::get_if<ramen::RailConductorEncounter>(&rf.enc)) { drawModel(ramen::buildRailConductorModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }
