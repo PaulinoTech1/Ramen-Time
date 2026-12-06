@@ -150,6 +150,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private volatile boolean abandonSuiteFightRequested; // Batch S1: Back to Boss Select, consumed on the GL thread in onDrawFrame.
  private boolean touchPlayer;
  private float touchX,touchZ;
+ private int touchDirectionMask; // held touch-move buttons (LEFT=1, UP=2, DOWN=4, RIGHT=8); recomputed on release so one button cannot zero another held direction
  private final boolean[] guardHeld=new boolean[12]; // Guard (L1) is a held input; publish() copies it into pending slot 10 per player
  private final boolean[] exploreAxisHeld=new boolean[12]; // per-player left-trigger edge state for axis-only Explore (Stage C)
  private int mapHatDir=0; // last hat-X direction while the map is open (edge-triggered cycling, Stage C)
@@ -696,11 +697,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    return insets;
   });
   LinearLayout actions=new LinearLayout(this);
-  String[] moveLabels={"LEFT","UP","DOWN","RIGHT"}; float[] mx={-1,0,0,1},mz={0,-1,1,0};
+  String[] moveLabels={"LEFT","UP","DOWN","RIGHT"};
   for(int direction=0;direction<4;direction++) { final int d=direction; Button move=new Button(this); move.setText(moveLabels[d]); move.setFocusable(false);
    move.setOnTouchListener((v,e)->{ if(controllers.assignments.devices[0]>=0 || paused || !focused) return false;
-    if(e.getActionMasked()==MotionEvent.ACTION_DOWN) { touchPlayer=true; touchX=mx[d]; touchZ=mz[d]; publish(); }
-    if(e.getActionMasked()==MotionEvent.ACTION_UP || e.getActionMasked()==MotionEvent.ACTION_CANCEL) { touchX=touchZ=0; publish(); }
+    int action=e.getActionMasked(); boolean down=action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN,up=action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP || action==MotionEvent.ACTION_CANCEL;
+    if(down) { touchPlayer=true; if(v.getParent()!=null) v.getParent().requestDisallowInterceptTouchEvent(true); touchDirectionMask|=1<<d; }
+    else if(up) { touchDirectionMask&=~(1<<d); if(touchDirectionMask==0 && v.getParent()!=null) v.getParent().requestDisallowInterceptTouchEvent(false); }
+    else return true;
+    touchX=((touchDirectionMask&8)!=0?1:0)-((touchDirectionMask&1)!=0?1:0); touchZ=((touchDirectionMask&4)!=0?1:0)-((touchDirectionMask&2)!=0?1:0); publish();
     return true; }); actions.addView(move);
   }
   Button restart=new Button(this); restart.setText("RESTART FIGHT"); restart.setFocusable(false); restart.setOnClickListener(v->showRestartDialog()); actions.addView(restart);
@@ -952,7 +956,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return chargeButton[p]?1:0;
  }
  private void cancelControls() {
-  touchX=touchZ=0;
+  touchX=touchZ=0; touchDirectionMask=0;
   Arrays.fill(menuUpHeld,false); Arrays.fill(menuDownHeld,false); Arrays.fill(touchMenuNav,0);
   Arrays.fill(interacting,false); Arrays.fill(chargeHeld,false); Arrays.fill(chargeButton,false); Arrays.fill(triggerArmed,false); Arrays.fill(guardHeld,false);
   Arrays.fill(exploreKeyHeld,false);

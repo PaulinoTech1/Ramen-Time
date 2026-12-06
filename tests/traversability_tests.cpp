@@ -49,6 +49,24 @@ static void pressConfirm(Session& s,unsigned presence,unsigned player=0) {
  s.world.gateCooldown=0;
  auto in=idle(); in[player].interact=true; s.step(in,presence);
 }
+// Touch-button-shaped walk: one axis at a time, full deflection, the
+// way sequential LEFT/DOWN holds deliver movement. The proportional
+// walkTo above proves the logic path; this proves the same leg under
+// single-axis delivery (the Southbridge device stall layer).
+static bool walkAxisTo(Session& s,unsigned presence,unsigned player,float tx,float tz,float r,int ticks=4000) {
+ for(int t=0;t<ticks;t++) {
+  const auto& p=s.world.walkers[player];
+  const float dx=tx-p.x,dz=tz-p.z;
+  if(std::sqrt(dx*dx+dz*dz)<=r) return true;
+  auto in=idle();
+  if(std::fabs(dx)>r) in[player].x=dx>0?1.f:-1.f;
+  else in[player].z=dz>0?1.f:-1.f;
+  s.step(in,presence);
+ }
+ const auto& p=s.world.walkers[player];
+ const float dx=tx-p.x,dz=tz-p.z;
+ return std::sqrt(dx*dx+dz*dz)<=r;
+}
 static bool has(const std::string& text,const char* needle) { return text.find(needle)!=std::string::npos; }
 int main() {
  // The first-quest route, walked end to end at three party sizes.
@@ -62,6 +80,14 @@ int main() {
   require(s.world.area==AreaId::SouthbridgeStreet,"south gate crossing reaches Southbridge Street");
   require(walkTo(s,presence,0,kMissRamenX,kMissRamenZ,1.9f),"Miss Ramen diner is walkable from the Southbridge arrival");
   require(s.missRamen.nearDiner(s.world.walkers,0),"the walk ends inside the diner trigger");
+ }
+ // The Southbridge arrival -> diner leg under single-axis delivery:
+ // sequential full-deflection holds, solo and with idle slots present.
+ for(unsigned presence : {1u,4095u}) {
+  HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet,presence);
+  s.world.walkers[0]={-1.2f,-7.28f}; // Portland south-gate arrival cell
+  require(walkAxisTo(s,presence,0,kMissRamenX,kMissRamenZ,1.9f),"single-axis holds walk the Southbridge arrival to the diner");
+  require(s.missRamen.nearDiner(s.world.walkers,0),"the single-axis walk ends inside the diner trigger");
  }
  // Every player slot can be the driven walker to the south gate.
  for(unsigned player=0;player<12;player++) {
@@ -120,19 +146,28 @@ int main() {
   }
   require(s.world.gateSide(0)==-2,"a disconnected participant stops anchoring at once");
  }
- // Guidance names the next hop at every route stage.
+ // Guidance names the next hop at every route stage, and the ground
+ // arrow points at that same hop (one derivation, two surfaces).
  {
   HEAP_SESSION(s); exploreIn(s,AreaId::Market,1u);
+  float wx=0.f,wz=0.f;
   require(has(s.explorationGoal(),"west gate"),"Market guidance names the west gate hop");
+  require(s.wayfindingWaypoint(wx,wz) && std::fabs(wx-kAreas[static_cast<std::size_t>(AreaId::Market)].westGateX)<0.01f && std::fabs(wz)<0.01f,"Market arrow points at the west gate the guidance names");
   s.world.area=AreaId::PortlandStreet; s.refreshGateGuards();
   require(has(s.explorationGoal(),"south gate"),"Portland guidance names the south gate hop");
+  require(s.wayfindingWaypoint(wx,wz) && std::fabs(wx)<0.01f && std::fabs(wz-kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)].southGateZ)<0.01f,"Portland arrow points at the south gate the guidance names");
   s.world.area=AreaId::SouthbridgeStreet; s.refreshGateGuards();
   require(has(s.explorationGoal(),"lunch car diner"),"Southbridge guidance names the diner objective");
+  require(s.wayfindingWaypoint(wx,wz) && std::fabs(wx-kMissRamenX)<0.01f && std::fabs(wz-kMissRamenZ)<0.01f,"Southbridge arrow points at the diner the guidance names");
   // Return leg: the Rail-guarded east gate is not the way home;
-  // text says Collect, so the arrow shows no walkable hop.
+  // text says Collect, so the arrow shows no walkable hop from
+  // Southbridge (first walking hop unguarded, return still Collect)
+  // or from Portland (first hop itself guarded).
   s.missInterior.sequenceComplete=true;
+  s.refreshGateGuards();
+  require(!s.wayfindingWaypoint(wx,wz),"return arrow does not point north from Southbridge while guidance names Collect");
+  require(has(s.explorationGoal(),"Collect"),"Southbridge return guidance names Collect");
   s.world.area=AreaId::PortlandStreet; s.refreshGateGuards();
-  float wx=0.f,wz=0.f;
   require(!s.wayfindingWaypoint(wx,wz),"return arrow does not route into the Rail-guarded gate");
   require(has(s.explorationGoal(),"Collect"),"return guidance names Collect");
  }

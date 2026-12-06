@@ -1039,6 +1039,12 @@ struct Session {
   }
   const auto route=objectiveRoute(world.area,o.area,bossProgress);
   if(route.path.size()<2) return false;
+  // Post-tour Recovery: the guidance names Collect outside the Market
+  // (the walking return runs into the Rail-guarded Portland east
+  // gate), so the arrow must not point at the first walking hop from
+  // Southbridge or any other non-Market area. The Market same-area
+  // branch above still points at the counter.
+  if(o.phase==ObjectivePhase::Recovery && missInterior.sequenceComplete) return false;
   // First hops held by a living guard: the guidance derivation never
   // directs the player at a guarded first-hop gate (the Recovery
   // detour names Collect to the Market instead), so the arrow must
