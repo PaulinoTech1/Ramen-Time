@@ -5,13 +5,42 @@ package com.ramentime.game.controllers;
  * decisions: when speech is allowed, how the packed native event is
  * read, and how display text is shaped for the ear. */
 final class VoicePolicy {
- /** Speech rate for the one reading voice: 1.25x. The engine default
-  * (1.0x) read too slowly in Boss's playthrough (2026-11-14): long
-  * lines dragged, and a slow re-read of a whole page is what made
-  * the menu chatter unbearable. 1.25x is the single rate for every
-  * surface, applied by the speaker at init; the voice, pitch, and
-  * gating are unchanged. Pinned by VoicePolicyChecks. */
- static final float SPEECH_RATE=1.25f;
+ /** Natural reading cadence: 1.05x speed with a slightly warmer 0.96f
+  * base pitch. The old 1.25x rate introduced robotic time-stretching
+  * artifacts on Android TTS; 1.05x stays brisk without sounding synthetic. */
+ static final float SPEECH_RATE=1.05f;
+ static final float BASE_PITCH=0.96f;
+ /** Rank candidate Android TTS voices so the speaker automatically picks
+  * the most natural, high-quality local neural English voice instead of
+  * the robotic engine default. Returns -1 for unusable voices. */
+ static int scoreVoice(String name,String language,String country,int quality,boolean networkRequired,boolean notInstalled) {
+  if(notInstalled || language==null || !language.equalsIgnoreCase("en")) return -1;
+  int score=0;
+  // Offline-first: strongly prefer installed on-device voices.
+  if(!networkRequired) score+=1000;
+  if("US".equalsIgnoreCase(country)) score+=200;
+  else if("GB".equalsIgnoreCase(country) || "AU".equalsIgnoreCase(country) || "CA".equalsIgnoreCase(country)) score+=120;
+  else score+=60;
+  // Android Voice.QUALITY_* constants: VERY_HIGH=500, HIGH=400, NORMAL=300.
+  if(quality>=500) score+=400;
+  else if(quality>=400) score+=250;
+  else if(quality>=300) score+=80;
+  String lower=name==null?"":name.toLowerCase(java.util.Locale.ROOT);
+  // Prefer Google's warmer modern local neural voice profiles on Pixel.
+  if(lower.contains("-local")) score+=80;
+  if(lower.contains("-tpf-") || lower.contains("-iom-") || lower.contains("-tpd-")) score+=140;
+  else if(lower.contains("-sfg-") || lower.contains("-iob-") || lower.contains("-iol-")) score+=110;
+  // Penalize legacy/robotic concatenative voices.
+  if(lower.contains("espeak") || lower.contains("pico") || lower.contains("legacy") || lower.contains("compact")) score-=350;
+  return score;
+ }
+ /** Friendly short label for a TTS voice in the Settings panel. */
+ static String voiceDisplayName(String voiceName,int index) {
+  if(voiceName==null || voiceName.isEmpty()) return "Natural "+(index+1);
+  String lower=voiceName.toLowerCase(java.util.Locale.ROOT);
+  String region=lower.contains("en-us")?"US":lower.contains("en-gb")?"UK":lower.contains("en-au")?"AU":"EN";
+  return "Natural "+(index+1)+" ("+region+")";
+ }
  static boolean shouldSpeak(boolean enabled,boolean muted,boolean ready,boolean closed) { return enabled && !muted && ready && !closed; }
  /** The packed native event is "<sequence>\n<stopSequence>\n<text>".
   * Malformed input yields -1 (sequence/stop) or "" (text): the poll

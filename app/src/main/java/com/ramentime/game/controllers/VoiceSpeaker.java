@@ -2,35 +2,29 @@ package com.ramentime.game.controllers;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.util.Log;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
-/** One on-device reading voice for all game text (Voice milestone, C4;
- * Boss decision 2026-11-14: on-device TTS, same voice for everything).
- * Owned by GameActivity like MusicController and CuePlayer. Errors yield
- * silence, like the other audio owners: gameplay never depends on the
- * voice, and a missing TTS engine leaves the game fully playable.
- *
- * Gating (proposed defaults, recorded in DECISIONS.md as PROPOSED
- * awaiting Boss correction): the voice honors the music mute AND has
- * its own toggle, defaulting to ON, in the Settings panel. The toggle
- * lives in a "voice-settings" prefs file, never in the checkpoint save.
- * Muting or toggling off stops in-flight speech at once; re-enabling
- * does not replay the current line (the next new line speaks).
- *
- * One voice, literally: a fixed rate (VoicePolicy.SPEECH_RATE, 1.25x)
- * and pitch, the engine default voice, QUEUE_FLUSH on every utterance
- * (one at a time; a new line interrupts the current one). No
- * per-speaker variation, no queue.
- * Utterances that arrive before the engine finishes initializing are
- * held as ONE pending utterance (the latest wins); if the engine never
- * initializes, the pending utterance is dropped on close. */
+import java.util.Set;
+/** On-device reading voice for all game text (Voice milestone, C4).
+ * Upgraded to automatically select the highest-quality local neural
+ * English voice installed on the device (avoiding the robotic engine
+ * default), with a natural 1.05x cadence, warm 0.96f base pitch, and
+ * an in-Settings voice cycler persisted in "voice-settings". */
 final class VoiceSpeaker implements TextToSpeech.OnInitListener {
  private static final String PREFS="voice-settings";
+ private static final String PREF_VOICE="voice_name";
  private static final String UTTERANCE_ID="ramen-line";
+ private static final int MAX_VOICES=6;
  private final Context context;
  private TextToSpeech tts;
  private boolean enabled,muted,ready,closed,loggedMissing;
  private String pending;
+ private final List<Voice> naturalVoices=new ArrayList<>();
+ private int activeVoiceIndex=-1;
  VoiceSpeaker(Context owner) {
   context=owner;
   enabled=owner.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean("enabled",true);
@@ -41,6 +35,20 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
   enabled=!enabled;
   context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putBoolean("enabled",enabled).apply();
   if(!enabled) stop();
+ }
+ synchronized String currentVoiceLabel() {
+  if(naturalVoices.isEmpty() || activeVoiceIndex<0 || activeVoiceIndex>=naturalVoices.size()) return "Default";
+  return VoicePolicy.voiceDisplayName(naturalVoices.get(activeVoiceIndex).getName(),activeVoiceIndex);
+ }
+ synchronized void cycleVoice() {
+  if(tts==null || !ready || naturalVoices.size()<=1) return;
+  activeVoiceIndex=(activeVoiceIndex+1)%naturalVoices.size();
+  Voice chosen=naturalVoices.get(activeVoiceIndex);
+  try {
+   tts.setVoice(chosen);
+   context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putString(PREF_VOICE,chosen.getName()).apply();
+  } catch(RuntimeException ignored) { return; }
+  if(enabled && !muted) speak("Voice changed to "+currentVoiceLabel()+".");
  }
  synchronized void setMuted(boolean value) { if(muted!=value) { muted=value; if(muted) stop(); } }
  synchronized void speak(String text) {
@@ -56,13 +64,49 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
   float p=Float.isFinite(pitchScale)?Math.max(0.92f,Math.min(1.08f,pitchScale)):1.0f;
   try {
    tts.setSpeechRate(VoicePolicy.SPEECH_RATE*r);
-   tts.setPitch(p);
+   tts.setPitch(Math.max(0.86f,Math.min(1.08f,VoicePolicy.BASE_PITCH*p)));
    tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,UTTERANCE_ID);
   } catch(RuntimeException ignored) { /* silence */ }
  }
  synchronized void stop() {
   pending=null;
   if(tts!=null && ready) { try { tts.stop(); } catch(RuntimeException ignored) { /* silence */ } }
+ }
+ private void selectBestNaturalVoice() {
+  naturalVoices.clear();
+  activeVoiceIndex=-1;
+  if(tts==null) return;
+  try {
+   Set<Voice> available=tts.getVoices();
+   if(available==null || available.isEmpty()) return;
+   List<Voice> scored=new ArrayList<>();
+   for(Voice v:available) {
+    if(v==null || v.getLocale()==null) continue;
+    boolean notInstalled=v.getFeatures()!=null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
+    int s=VoicePolicy.scoreVoice(v.getName(),v.getLocale().getLanguage(),v.getLocale().getCountry(),v.getQuality(),v.isNetworkConnectionRequired(),notInstalled);
+    if(s>=0) scored.add(v);
+   }
+   Collections.sort(scored,(a,b)->{
+    boolean aMissing=a.getFeatures()!=null && a.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
+    boolean bMissing=b.getFeatures()!=null && b.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
+    int sa=VoicePolicy.scoreVoice(a.getName(),a.getLocale().getLanguage(),a.getLocale().getCountry(),a.getQuality(),a.isNetworkConnectionRequired(),aMissing);
+    int sb=VoicePolicy.scoreVoice(b.getName(),b.getLocale().getLanguage(),b.getLocale().getCountry(),b.getQuality(),b.isNetworkConnectionRequired(),bMissing);
+    if(sb!=sa) return Integer.compare(sb,sa);
+    return a.getName().compareTo(b.getName());
+   });
+   for(int i=0;i<scored.size() && i<MAX_VOICES;i++) naturalVoices.add(scored.get(i));
+   if(naturalVoices.isEmpty()) return;
+   String saved=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString(PREF_VOICE,null);
+   activeVoiceIndex=0;
+   if(saved!=null) {
+    for(int i=0;i<naturalVoices.size();i++) {
+     if(saved.equals(naturalVoices.get(i).getName())) { activeVoiceIndex=i; break; }
+    }
+   }
+   tts.setVoice(naturalVoices.get(activeVoiceIndex));
+  } catch(RuntimeException error) {
+   Log.w("RamenVoice","Voice ranking fallback: "+error.getClass().getSimpleName());
+  }
  }
  @Override public synchronized void onInit(int status) {
   if(closed) return;
@@ -77,8 +121,9 @@ final class VoiceSpeaker implements TextToSpeech.OnInitListener {
     int fallback=tts.setLanguage(Locale.getDefault());
     if(fallback==TextToSpeech.LANG_MISSING_DATA || fallback==TextToSpeech.LANG_NOT_SUPPORTED) { /* keep the engine default voice */ }
    }
+   selectBestNaturalVoice();
    tts.setSpeechRate(VoicePolicy.SPEECH_RATE);
-   tts.setPitch(1.0f);
+   tts.setPitch(VoicePolicy.BASE_PITCH);
    tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
   } catch(RuntimeException error) { ready=false; return; }
   ready=true;

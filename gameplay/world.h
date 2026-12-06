@@ -52,17 +52,19 @@ inline constexpr int kWorldAreas=10,kChunksPerArea=4,kWorldChunks=40,kDetailSlot
 // clamp; a cross-street gate is the same radius-1 trigger as a
 // west/east gate, and gateSide returns -2 (south) / +2 (north).
 struct AreaDefinition { AreaId id; const char* name; AreaId west; AreaId east; float westGateX; float eastGateX; AreaId south; AreaId north; const char* southStreet; const char* northStreet; float southGateZ; float northGateZ; };
+inline constexpr float kGateTriggerRadius=1.45f;
+inline constexpr float kGateTriggerRadiusSq=kGateTriggerRadius*kGateTriggerRadius;
 inline constexpr std::array<AreaDefinition,10> kAreas{{
- {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.f,6.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
- {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.f,6.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
+ {AreaId::Market,"Worcester Public Ramen Market",AreaId::PortlandStreet,AreaId::Canal,-6.f,6.f,AreaId::QuinsigamondLake,AreaId::Count,"Shrewsbury Street",nullptr,8.78f,0.f},
+ {AreaId::Canal,"Canal Ramen District - Green / Harding link",AreaId::Market,AreaId::KelleySquare,-6.f,6.f,AreaId::NorwichStreet,AreaId::Count,"Foster Street",nullptr,8.78f,0.f},
  {AreaId::KelleySquare,"Kelley Square - the square, the circle, the negotiations",AreaId::Canal,AreaId::SouthbridgeStreet,-6.f,6.f,AreaId::Count,AreaId::WorcesterCommon,nullptr,"Main Street",0.f,-8.78f},
  {AreaId::WorcesterCommon,"Worcester Common - Burnside Fountain and Turtle Boy",AreaId::NorwichStreet,AreaId::PortlandStreet,-6.f,6.f,AreaId::KelleySquare,AreaId::Count,"Main Street",nullptr,8.78f,0.f},
  {AreaId::PortlandStreet,"Portland Street - Union Station link, Technocopia",AreaId::WorcesterCommon,AreaId::Market,-6.f,6.f,AreaId::SouthbridgeStreet,AreaId::Count,"Green Street and Franklin Street",nullptr,8.78f,0.f},
  {AreaId::TechnocopiaLobby,"Technocopia Lobby - 44 Portland Street, ground floor",AreaId::Count,AreaId::Count,0.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
  {AreaId::TechnocopiaResearch,"Technocopia Ramen Research - Floor 6",AreaId::Count,AreaId::Count,0.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
  {AreaId::SouthbridgeStreet,"Southbridge Street - Miss Ramen and Hurricane Betty's",AreaId::KelleySquare,AreaId::QuinsigamondLake,-6.f,6.f,AreaId::Count,AreaId::PortlandStreet,nullptr,"Green Street and Franklin Street",0.f,-8.78f},
- {AreaId::NorwichStreet,"Norwich Street - Dead City filming location",AreaId::Count,AreaId::WorcesterCommon,0.f,6.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f},
- {AreaId::QuinsigamondLake,"Quinsigamond Lake - the lake shallows, where the broth is tested",AreaId::SouthbridgeStreet,AreaId::Count,-6.f,0.f,AreaId::Count,AreaId::Count,nullptr,nullptr,0.f,0.f}
+ {AreaId::NorwichStreet,"Norwich Street - Dead City filming location",AreaId::Count,AreaId::WorcesterCommon,0.f,6.f,AreaId::Count,AreaId::Canal,nullptr,"Foster Street",0.f,-8.78f},
+ {AreaId::QuinsigamondLake,"Quinsigamond Lake - the lake shallows, where the broth is tested",AreaId::SouthbridgeStreet,AreaId::Count,-6.f,0.f,AreaId::Count,AreaId::Market,nullptr,"Shrewsbury Street",0.f,-8.78f}
 }};
 // World-space offset of a directly adjacent area relative to its neighbour:
 // areas tile edge-to-edge, because the district floor drawDistrict lays
@@ -453,8 +455,8 @@ struct DistrictWorld {
   for(int i=0;i<2;i++) { auto& slot=details[static_cast<std::size_t>(i)]; const int id=loaded[static_cast<std::size_t>(i)]; const auto level=lod[static_cast<std::size_t>(id)]; if(slot.chunk!=id || slot.lod!=level) build(slot,id,level); }
  }
  void dismountAll() { for(auto& s:scooters) s.dismount(); }
- void enter(unsigned presence) { exploring=true; gateCooldown=20; requireRelease(); resetTetherParticipation(); refresh(presence); }
- void returnMarket() { dismountAll(); exploring=false; area=AreaId::Market; unload(); gateCooldown=20; requireRelease(); resetTetherParticipation(); }
+ void enter(unsigned presence) { exploring=true; gateCooldown=12; requireRelease(); resetTetherParticipation(); refresh(presence); }
+ void returnMarket() { dismountAll(); exploring=false; area=AreaId::Market; unload(); gateCooldown=12; requireRelease(); resetTetherParticipation(); }
  // Which street gate a player stands at: -1 west, +1 east, -2 south,
  // +2 north, 0 none. Interiors have no street gates, so this is always
  // 0 there. Cross-street gates (M8) sit at x=0, z=+/-8.78, radius 1, the
@@ -472,10 +474,10 @@ struct DistrictWorld {
   if(player>=12) return 0;
   const auto& p=walkers[player];
   const auto& def=kAreas[static_cast<std::size_t>(area)];
-  if(def.west!=AreaId::Count) { const float dx=p.x-def.westGateX; if(dx*dx+p.z*p.z<=1.f) return -1; }
-  if(def.east!=AreaId::Count) { const float dx=p.x-def.eastGateX; if(dx*dx+p.z*p.z<=1.f) return 1; }
-  if(def.south!=AreaId::Count) { const float dz=p.z-def.southGateZ; if(p.x*p.x+dz*dz<=1.f) return -2; }
-  if(def.north!=AreaId::Count) { const float dz=p.z-def.northGateZ; if(p.x*p.x+dz*dz<=1.f) return 2; }
+  if(def.west!=AreaId::Count) { const float dx=p.x-def.westGateX; if(dx*dx+p.z*p.z<=kGateTriggerRadiusSq) return -1; }
+  if(def.east!=AreaId::Count) { const float dx=p.x-def.eastGateX; if(dx*dx+p.z*p.z<=kGateTriggerRadiusSq) return 1; }
+  if(def.south!=AreaId::Count) { const float dz=p.z-def.southGateZ; if(p.x*p.x+dz*dz<=kGateTriggerRadiusSq) return -2; }
+  if(def.north!=AreaId::Count) { const float dz=p.z-def.northGateZ; if(p.x*p.x+dz*dz<=kGateTriggerRadiusSq) return 2; }
   return 0;
  }
  bool nearGate(unsigned player) const { return gateSide(player)!=0; }
@@ -520,8 +522,8 @@ struct DistrictWorld {
   const int idx=gateSideIndex(side);
   const char* guard=idx>=0?gateGuardName[static_cast<std::size_t>(idx)]:nullptr;
   if(guard!=nullptr && *guard!='\0') {
-   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+destName+".";
-   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+destName+".";
+   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+destName+". Press Confirm to challenge it.";
+   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+destName+". Press Confirm to challenge it.";
   }
   // Confirm to cross (Boss, playtest G-054): standing at a gate no
   // longer travels on walk-in; the prompt names the press.
@@ -931,7 +933,7 @@ struct DistrictWorld {
   // z; cross-street arrivals spread along x.
   const auto& arrived=kAreas[index];
   walkers=arrivalFormation(side,arrived);
-  gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
+  gateCooldown=15; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  // Technocopia interiors are entered by interaction, not by a street gate.
  // The lobby is entered from Portland Street; the research floor by the

@@ -39,8 +39,8 @@ int main() {
   const auto r=mapRoute(AreaId::Market,AreaId::KelleySquare);
   require(r.path.size()==3 && r.path[0]==AreaId::Market && r.path[1]==AreaId::Canal && r.path[2]==AreaId::KelleySquare,"the Market-to-Kelley route goes via the Canal");
   require(near(r.distance,26),"the Market-to-Kelley route is 26 units");
-  require(near(r.walkSeconds,26/2.4f,0.01f),"walking 26 units takes 26/2.4 seconds");
-  require(near(r.scooterSeconds,26/4.8f,0.01f),"a scooter takes half the walking time (2x speed)");
+  require(near(r.walkSeconds,26/3.6f,0.01f),"walking 26 units takes 26/3.6 seconds");
+  require(near(r.scooterSeconds,26/7.2f,0.01f),"a scooter takes half the walking time (2x speed)");
   const auto t=mapRoute(AreaId::Market,AreaId::TechnocopiaResearch);
   require(t.path.size()==4 && t.path[1]==AreaId::PortlandStreet && t.path[2]==AreaId::TechnocopiaLobby,"the Market-to-Floor-6 route goes via Portland Street and the lobby");
   require(near(t.distance,13+2+2),"the Market-to-Floor-6 route is 17 units");
@@ -58,27 +58,27 @@ int main() {
   const auto s=mapRoute(AreaId::Market,AreaId::SouthbridgeStreet);
   require(s.path.size()==3 && s.path[1]==AreaId::PortlandStreet && s.path[2]==AreaId::SouthbridgeStreet,"the Market-to-Southbridge route goes via Portland Street and the cross-street (M8)");
   require(near(s.distance,26),"the Market-to-Southbridge route is 26 units");
-  require(near(s.walkSeconds,26/2.4f,0.01f),"walking 26 units takes 26/2.4 seconds");
-  require(near(s.scooterSeconds,26/4.8f,0.01f),"a scooter halves the Southbridge walk");
+  require(near(s.walkSeconds,26/3.6f,0.01f),"walking 26 units takes 26/3.6 seconds");
+  require(near(s.scooterSeconds,26/7.2f,0.01f),"a scooter halves the Southbridge walk");
   // Norwich Street (Broth Walkers): west of Worcester Common.
   require(mapEdge(AreaId::WorcesterCommon,AreaId::NorwichStreet,e) && near(e,13),"Worcester Common and Norwich Street are joined by an outdoor edge (13 units)");
   require(!mapEdge(AreaId::Market,AreaId::NorwichStreet,e),"Market and Norwich Street are not directly joined");
   const auto n=mapRoute(AreaId::Market,AreaId::NorwichStreet);
-  require(n.path.size()==4 && n.path[1]==AreaId::PortlandStreet && n.path[2]==AreaId::WorcesterCommon && n.path[3]==AreaId::NorwichStreet,"the Market-to-Norwich route goes via Portland Street and the Common");
-  require(near(n.distance,39),"the Market-to-Norwich route is 39 units");
+  require(n.path.size()==3 && n.path[1]==AreaId::Canal && n.path[2]==AreaId::NorwichStreet,"Market reaches Norwich via the new Canal link");
+  require(near(n.distance,26),"the Market-to-Norwich route is 26 units");
   const auto ns=mapRoute(AreaId::NorwichStreet,AreaId::SouthbridgeStreet);
-  require(ns.path.size()==4 && ns.path[1]==AreaId::WorcesterCommon && ns.path[2]==AreaId::KelleySquare && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route goes via the Common and Kelley Square (M8 Main Street)");
-  require(near(ns.distance,39),"the Norwich-to-Southbridge route is 39 units via Main Street, not 78 round the chain");
+  require(ns.path.size()==4 && (ns.path[1]==AreaId::Canal || ns.path[1]==AreaId::WorcesterCommon) && ns.path[2]==AreaId::KelleySquare && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route goes through Kelley Square");
+  require(near(ns.distance,39),"the Norwich-to-Southbridge route is 39 units");
   // Quinsigamond Lake (Fourteen Seals M2): east of Southbridge Street,
   // the east end of the chain.
   require(mapEdge(AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,e) && near(e,13),"Southbridge Street and Quinsigamond Lake are joined by an outdoor edge (13 units)");
-  require(!mapEdge(AreaId::Market,AreaId::QuinsigamondLake,e),"Market and the lake are not directly joined");
+  require(mapEdge(AreaId::Market,AreaId::QuinsigamondLake,e) && near(e,13),"Market and the lake are directly joined");
   const auto l=mapRoute(AreaId::Market,AreaId::QuinsigamondLake);
-  require(l.path.size()==4 && l.path[1]==AreaId::PortlandStreet && l.path[2]==AreaId::SouthbridgeStreet && l.path[3]==AreaId::QuinsigamondLake,"the Market-to-lake route goes via Portland Street and the cross-street");
-  require(near(l.distance,39),"the Market-to-lake route is 39 units");
+  require(l.path.size()==2 && l.path.back()==AreaId::QuinsigamondLake,"Market has a direct route to the lake");
+  require(near(l.distance,13),"the Market-to-lake route is 13 units");
   const auto nl=mapRoute(AreaId::NorwichStreet,AreaId::QuinsigamondLake);
-  require(nl.path.size()==5 && nl.path[1]==AreaId::WorcesterCommon && nl.path[2]==AreaId::KelleySquare && nl.path[3]==AreaId::SouthbridgeStreet && nl.path[4]==AreaId::QuinsigamondLake,"the Norwich-to-lake route goes via the Common, Kelley Square, and Main Street");
-  require(near(nl.distance,52),"the Norwich-to-lake route is 52 units");
+  require(nl.path.size()==4 && nl.path[1]==AreaId::Canal && nl.path[2]==AreaId::Market && nl.path.back()==AreaId::QuinsigamondLake,"Norwich reaches the lake via Canal and Market");
+  require(near(nl.distance,39),"the Norwich-to-lake route is 39 units");
  }
  // --- Destination indices (Operation Big Screen D13): the native
  // no-destination sentinel is AreaId::Count (10), not 9. Index 9 is
@@ -120,8 +120,8 @@ int main() {
   w.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare));
   const auto routed=mapText(w,p,AreaId::KelleySquare);
   require(routed.find("Route to Kelley Square")!=std::string::npos,"the map shows the route to the destination");
-  require(routed.find("walk 11s")!=std::string::npos,"the route shows the walking time (26 units / 2.4 = 11s)");
-  require(routed.find("scooter 5s")!=std::string::npos,"the route shows the scooter time (26 units / 4.8 = 5s)");
+  require(routed.find("walk 7s")!=std::string::npos,"the route shows the walking time (26 units / 3.6 = 7s)");
+  require(routed.find("scooter 4s")!=std::string::npos,"the route shows the scooter time (26 units / 7.2 = 4s)");
  }
  // --- A19: a forced close keeps the destination; an empty route is explained, not silent ---
  {

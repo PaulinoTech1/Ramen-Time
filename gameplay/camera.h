@@ -42,7 +42,7 @@ struct CameraFrame {
 inline CameraFrame gameplayCameraFrame() { return CameraFrame{}; }
 // Town is the same oblique view, pulled in so a cook's hat still reads.
 // Gates at x = ±6 stay inside a 16:9 frame at this zoom.
-inline constexpr float kTownZoom=1.45f;
+inline constexpr float kTownZoom=1.18f; // pulled out from 1.45f so districts and street gates read open and navigable
 inline CameraFrame townCameraFrame() { CameraFrame f=gameplayCameraFrame(); f.zoom=kTownZoom; return f; }
 inline constexpr int kCameraReturnTicks=30; // smooth return to gameplay after a cinematic
 inline constexpr float kCameraPanXMax=8.f; // the arena is 16 wide

@@ -1487,9 +1487,9 @@ void drawDistrict(unsigned presence) {
       const float gate = gates[gi];
       const bool live = gateLive(gi == 0 ? -1 : 1);
       const float r = live ? .45f : .2f, g = live ? 1.f : .75f, b = live ? 1.f : .8f;
-      box(gate, .025f, 0, .6f, .025f, 1.f, r, g, b);
-      box(gate, .8f, -.9f, .14f, .8f, .14f, r, g, b);
-      box(gate, .8f, .9f, .14f, .8f, .14f, r, g, b);
+      box(gate, .025f, 0, .8f, .025f, 1.4f, r, g, b);
+      box(gate, .8f, -1.35f, .14f, .8f, .14f, r, g, b);
+      box(gate, .8f, 1.35f, .14f, .8f, .14f, r, g, b);
       // A36 (Batch C): a guarded gate is visibly shut. The barrier is a
       // horizontal beam joining the posts, a center stile, and a low
       // threshold bar, in dark iron grey: the gateway reads filled
@@ -1508,23 +1508,23 @@ void drawDistrict(unsigned presence) {
       const float gate = areaDef.southGateZ;
       const bool live = gateLive(-2);
       const float r = live ? 1.f : .8f, g = live ? .85f : .6f, b = live ? .45f : .2f;
-      box(0, .025f, gate, 1.f, .025f, .6f, r, g, b);
-      box(-.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
-      box(.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
+      box(0, .025f, gate, 1.4f, .025f, .8f, r, g, b);
+      box(-1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
+      box(1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
       // A36: the same barrier, rotated with the gate (see the west/east block).
       if (world.gateGuarded(-2)) {
-        box(0, 1.f, gate, .9f, .12f, .12f, .25f, .25f, .28f);
+        box(0, 1.f, gate, 1.3f, .12f, .12f, .25f, .25f, .28f);
         box(0, .5f, gate, .12f, .5f, .12f, .25f, .25f, .28f);
-        box(0, .12f, gate, .9f, .12f, .12f, .25f, .25f, .28f);
+        box(0, .12f, gate, 1.3f, .12f, .12f, .25f, .25f, .28f);
       }
     }
     if (areaDef.north != ramen::AreaId::Count) {
       const float gate = areaDef.northGateZ;
       const bool live = gateLive(2);
       const float r = live ? 1.f : .8f, g = live ? .85f : .6f, b = live ? .45f : .2f;
-      box(0, .025f, gate, 1.f, .025f, .6f, r, g, b);
-      box(-.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
-      box(.9f, .8f, gate, .14f, .8f, .14f, r, g, b);
+      box(0, .025f, gate, 1.4f, .025f, .8f, r, g, b);
+      box(-1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
+      box(1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
       // A36: the same barrier, rotated with the gate (see the west/east block).
       if (world.gateGuarded(2)) {
         box(0, 1.f, gate, .9f, .12f, .12f, .25f, .25f, .28f);

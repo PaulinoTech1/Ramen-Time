@@ -14,7 +14,15 @@ public final class VoicePolicyChecks {
   // Speech rate: the one reading voice runs at 1.25x (Boss playthrough
   // 2026-11-14: the 1.0x default read too slowly). One named constant,
   // applied by the speaker at init.
-  check(VoicePolicy.SPEECH_RATE==1.25f,"speech rate is 1.25x");
+  check(VoicePolicy.SPEECH_RATE==1.05f,"speech rate is natural 1.05x");
+  check(VoicePolicy.BASE_PITCH==0.96f,"base pitch is warm 0.96f");
+  int neuralLocal=VoicePolicy.scoreVoice("en-us-x-tpf-local","en","US",500,false,false);
+  int roboticLegacy=VoicePolicy.scoreVoice("en-us-espeak-legacy","en","US",300,false,false);
+  int networkOnly=VoicePolicy.scoreVoice("en-us-x-tpf-network","en","US",500,true,false);
+  check(neuralLocal>roboticLegacy,"local neural voice outranks robotic legacy voice");
+  check(neuralLocal>networkOnly,"offline local neural voice outranks network voice");
+  check(VoicePolicy.scoreVoice("en-us-x-tpf-local","en","US",500,false,true)==-1,"uninstalled voice is rejected");
+  check(VoicePolicy.voiceDisplayName("en-us-x-tpf-local",0).equals("Natural 1 (US)"),"friendly voice label formats cleanly");
   // shouldSpeak: the full gating truth table in the meaningful cells.
   check(VoicePolicy.shouldSpeak(true,false,true,false),"speaks when enabled, unmuted, ready, open");
   check(!VoicePolicy.shouldSpeak(false,false,true,false),"toggle off silences");

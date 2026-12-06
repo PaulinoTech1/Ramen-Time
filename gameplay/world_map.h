@@ -119,8 +119,8 @@ inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_c
   if(cur==from) break;
  }
  route.distance=dist[static_cast<std::size_t>(to)];
- route.walkSeconds=route.distance/2.4f;
- route.scooterSeconds=route.distance/4.8f;
+ route.walkSeconds=route.distance/(kWalkSpeedPerTick*60.f);
+ route.scooterSeconds=route.distance/(kScooterSpeedPerTick*60.f);
  return route;
 }
 // First-hop gate wording from one area toward another over the full
@@ -389,8 +389,8 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
    if(cur==from) break;
   }
   route.distance=dist[static_cast<std::size_t>(to)];
-  route.walkSeconds=route.distance/2.4f;
-  route.scooterSeconds=route.distance/4.8f;
+  route.walkSeconds=route.distance/(kWalkSpeedPerTick*60.f);
+  route.scooterSeconds=route.distance/(kScooterSpeedPerTick*60.f);
   return true;
  };
  if(!search(false,true)) {

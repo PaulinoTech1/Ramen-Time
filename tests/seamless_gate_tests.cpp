@@ -89,7 +89,7 @@ int main() {
   walkGate(w,1);
   require(w.area==AreaId::Canal && w.visits[1]==1,"walking east out of the Market and pressing Confirm reaches the Canal");
   checkArrival(w,-4.5f,-1.2f);
-  require(w.gateCooldown==30,"travel sets the 30-tick cooldown");
+  require(w.gateCooldown==15,"travel sets the 15-tick cooldown");
  }
  // --- West gate: the party returns together, again with Confirm ---
  {
@@ -121,7 +121,7 @@ int main() {
   walkGate(w,1,4095);
   require(w.area==AreaId::Canal && w.visits[1]==1,"twelve players walking east and pressing Confirm reach the Canal");
   checkArrival(w,-4.5f,-1.2f);
-  require(w.gateCooldown==30,"travel sets the 30-tick cooldown at twelve players");
+  require(w.gateCooldown==15,"travel sets the 15-tick cooldown at twelve players");
   walkGate(w,-1,4095);
   require(w.area==AreaId::Market && w.visits[0]==2,"twelve players walking west return to the Market");
   checkArrival(w,4.5f,-1.2f);
@@ -154,26 +154,26 @@ int main() {
   walkGate(w,1); require(w.area==AreaId::Canal,"Market to Canal");
   // Stand at the return gate while the travel cooldown is still running.
   w.walkers[0]={-6.f,0.f};
-  require(w.gateCooldown==30,"the fresh arrival still holds the travel cooldown");
+  require(w.gateCooldown==15,"the fresh arrival still holds the travel cooldown");
   w.step(idle(),15);
-  require(w.area==AreaId::Canal && w.gateCooldown==29,"one tick inside the cooldown does not bounce the party back");
-  for(int t=0;t<29;t++) w.step(idle(),15);
+  require(w.area==AreaId::Canal && w.gateCooldown==14,"one tick inside the cooldown does not bounce the party back");
+  for(int t=0;t<14;t++) w.step(idle(),15);
   require(w.area==AreaId::Canal && w.gateCooldown==0,"once the cooldown expires, idle does not auto-travel");
   { auto go=idle(); go[0].interact=true; w.step(go,15); }
   require(w.area==AreaId::Market,"a Confirm press after the cooldown travels");
-  require(w.gateCooldown==30,"the return travel re-arms the cooldown");
+  require(w.gateCooldown==15,"the return travel re-arms the cooldown");
   // Idle ticks after arrival never bounce: the party stands 1.5 inside
-  // the gate it came through, outside the radius-1 trigger.
+  // the gate it came through, outside the 1.45-unit trigger.
   for(int t=0;t<60;t++) w.step(idle(),15);
   require(w.area==AreaId::Market,"standing still after arrival never retriggers travel");
-  // The enter cooldown (20) behaves the same way.
+  // The enter cooldown (12) behaves the same way.
   DistrictWorld fresh; fresh.enter(15);
   fresh.walkers[0]={6.f,0.f};
-  require(fresh.gateCooldown==20,"entering sets the 20-tick cooldown");
-  for(int t=0;t<19;t++) fresh.step(idle(),15);
-  require(fresh.area==AreaId::Market,"nineteen ticks inside the enter cooldown do not travel");
+  require(fresh.gateCooldown==12,"entering sets the 12-tick cooldown");
+  for(int t=0;t<11;t++) fresh.step(idle(),15);
+  require(fresh.area==AreaId::Market,"eleven ticks inside the enter cooldown do not travel");
   fresh.step(idle(),15);
-  require(fresh.area==AreaId::Market && fresh.gateCooldown==0,"the twentieth tick does not auto-travel");
+  require(fresh.area==AreaId::Market && fresh.gateCooldown==0,"the twelfth tick does not auto-travel");
   { auto go=idle(); go[0].interact=true; fresh.step(go,15); }
   require(fresh.area==AreaId::Canal,"a Confirm press after the enter cooldown travels");
  }
@@ -228,7 +228,7 @@ int main() {
  // --- A gate-zone press never fires a nearby landmark examine ---
  {
   // Totality wall: the north gate moved to (0,-6.1), so (0,-3.0) is now
-  // 3.1 from the gate (outside its radius-1 trigger) and 1.0 from the
+  // 3.1 from the gate (outside its 1.45-unit trigger) and 1.0 from the
   // wall (inside its radius-2 disc). The gate no longer shadows the
   // wall: the press examines it instead of travelling.
   Session s; exploreIn(s,AreaId::SouthbridgeStreet,15);
@@ -264,5 +264,5 @@ int main() {
   require(n.world.area==AreaId::Canal,"a press at the Market east gate travels instead of chatting");
   require(n.npcs.npcs[static_cast<std::size_t>(NpcId::RecipeBroker)].rel.familiarity==familiarity,"the gate press did not talk to Silas");
  }
- std::cout<<"seamless gate checks="<<checks<<" PASS; gates travel on Confirm, cooldown 30/20, Technocopia and the boss-gate-guard rule unchanged\n";
+ std::cout<<"seamless gate checks="<<checks<<" PASS; gates travel on Confirm, cooldown 15/12, Technocopia and the boss-gate-guard rule unchanged\n";
 }

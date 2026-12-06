@@ -12,10 +12,10 @@ namespace ramen {
 // Each player owns and rides independently. The scooter is the player's from
 // the opening (parked at the Market); there is no boss gate or grind to obtain
 // basic mobility.
-inline constexpr float kWalkSpeedPerTick=0.04f; // 2.4 world units/sec at 60 ticks/sec.
-inline constexpr float kScooterSpeedPerTick=0.08f; // 4.8 units/sec: 2.0x walking.
-inline constexpr float kScooterAccel=0.15f; // per-tick approach toward target velocity.
-inline constexpr float kScooterBrake=0.85f; // per-tick velocity retention with no input.
+inline constexpr float kWalkSpeedPerTick=0.06f; // 3.6 world units/sec at 60 ticks/sec (opened up for smoother travel).
+inline constexpr float kScooterSpeedPerTick=0.12f; // 7.2 units/sec: 2.0x walking.
+inline constexpr float kScooterAccel=0.22f; // snappier ramp-up toward target velocity.
+inline constexpr float kScooterBrake=0.80f; // tighter coast-down so stopping at gates/landmarks is crisp.
 struct Scooter {
  bool owned{true};
  bool riding{};

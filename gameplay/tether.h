@@ -54,13 +54,13 @@ namespace ramen {
 // tether cannot touch a fight. No tether state is serialized: the
 // clamp is a pure function of the walkers and the presence mask, so
 // save/load formats are unchanged.
-inline constexpr float kPlayerTetherRadius=6.0f;
+inline constexpr float kPlayerTetherRadius=8.0f;
 // Effective tether radius for a party of presentCount present players:
-// the 6.0 base for 4 or fewer, then 8*(n-1)/n. presentCount 0 returns
-// the base (unused: no centroid exists with no present player).
+// the 8.0 base for 4 or fewer, then 10*(n-1)/n so larger co-op parties
+// can spread across open districts comfortably without hitting invisible walls.
 inline float tetherRadiusForCount(unsigned presentCount) {
  if(presentCount<=4) return kPlayerTetherRadius;
- return 8.0f*static_cast<float>(presentCount-1)/static_cast<float>(presentCount);
+ return 10.0f*static_cast<float>(presentCount-1)/static_cast<float>(presentCount);
 }
 // Centroid of the present players. Returns false (and leaves cx/cz
 // untouched) when no presence bit is set.

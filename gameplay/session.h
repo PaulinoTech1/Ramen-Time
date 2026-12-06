@@ -320,6 +320,32 @@ struct Session {
  std::optional<BossId> regionalWipeRetry{};
  bool regionalWipeRetryArmed{false};
  AreaId regionalWipeRetryArea{AreaId::Market}; // latched at the wipe; travel clears the offer
+ // Gate boss encounters (transient, never saved): tracks open-gate crossings so
+ // interacting with a gate sometimes triggers a surprise regional boss ambush,
+ // spaced out so it never happens on the first crossing or back-to-back.
+ unsigned gateInteractions{};
+ unsigned lastGateAmbushAt{};
+ // Picks an undefeated regional boss for an occasional open-gate ambush, or
+ // BossId::Count when this gate crossing should be peaceful travel.
+ BossId gateAmbushBoss(AreaId from,int side,AreaId dest) const {
+  if(dest==AreaId::Count || dest==AreaId::Market) return BossId::Count; // heading home to the Market is always safe
+  if(gateInteractions<1) return BossId::Count; // first gate crossing stays peaceful
+  if(lastGateAmbushAt>0 && (gateInteractions-lastGateAmbushAt)<3) return BossId::Count; // never back-to-back
+  const unsigned h=(gateInteractions*2654435761u)^(static_cast<unsigned>(from)*31u)^(static_cast<unsigned>(dest)*17u)^static_cast<unsigned>(side+4);
+  const bool roll=((h%4u)==0u) || ((gateInteractions-lastGateAmbushAt)>=4);
+  if(!roll) return BossId::Count;
+  // Prefer an undefeated regional boss in the destination area, else the current area.
+  for(int pass=0;pass<2;pass++) {
+   const AreaId targetArea=(pass==0)?dest:from;
+   for(int b=0;b<kBossCount;b++) {
+    const auto id=static_cast<BossId>(b);
+    if(id==BossId::GoldenChicken || id==BossId::SusanoChicken) continue;
+    if(bossProgress.bosses[static_cast<std::size_t>(b)].defeated) continue;
+    if(bossMapArea(id)==targetArea) return id;
+   }
+  }
+  return BossId::Count;
+ }
  // Boss Suite (Batch S1): the real state machine lives in
  // BossSuite (gameplay/boss_suite.h), stepped from the top of
  // step() before the clock, weather, and Domain-day advances, so
@@ -5505,10 +5531,49 @@ struct Session {
     // can make — the Technocopia entries run in the routing loop above
     // and return before this line, each with its own ambient line — so an
     // area change across this call is exactly one travel. Announce it.
-    const auto areaBefore=world.area;
-    world.step(in,presence,profiler,stayInAreaReason().empty());
-    if(world.area!=areaBefore) showArrivalBanner();
-    if(world.crossedGate) progress.changed();
+    // Gate boss interaction: pressing Confirm/Fire while standing at a street
+    // gate either directly challenges the living gate guard (instead of leaving
+    // the player stuck at a locked barrier) OR occasionally springs a surprise
+    // regional boss ambush on an open gate.
+    bool gateBossStarted=false;
+    if(world.gateCooldown==0 && stayInAreaReason().empty()) {
+     for(unsigned i=0;i<12;i++) {
+      if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel) continue;
+      const bool down=in[i].interact || in[i].fire;
+      const bool edge=down && !world.confirmHeld[i];
+      if(!edge) continue;
+      const int side=world.gateSide(i);
+      if(side==0) continue;
+      const auto dest=world.gateDestination(i);
+      const auto guard=livingGateGuard(world.area,side,bossProgress);
+      if(guard!=BossId::Count) {
+       if(startRegionalFight(guard,presence)) {
+        ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate! Defeat it to pass.";
+        ambientTextTicks=240;
+        world.requireRelease();
+        gateBossStarted=true;
+        break;
+       }
+      } else {
+       ++gateInteractions;
+       const auto ambush=gateAmbushBoss(world.area,side,dest);
+       if(ambush!=BossId::Count && startRegionalFight(ambush,presence)) {
+        lastGateAmbushAt=gateInteractions;
+        ambientText="Gate ambush! The "+bossShortName(ambush)+" challenges you at the "+std::string(gateSideWord(side))+" gate!";
+        ambientTextTicks=240;
+        world.requireRelease();
+        gateBossStarted=true;
+        break;
+       }
+      }
+     }
+    }
+    if(!gateBossStarted) {
+     const auto areaBefore=world.area;
+     world.step(in,presence,profiler,stayInAreaReason().empty());
+     if(world.area!=areaBefore) showArrivalBanner();
+     if(world.crossedGate) progress.changed();
+    }
    }
    if(world.exploring && world.area==AreaId::Canal) { winter.arrive(world.visits[1]); syncHandBuiltQuestMirrors(); } return;
   }
