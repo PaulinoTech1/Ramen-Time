@@ -2888,3 +2888,30 @@ later hardware validation on the staged build.
 
 Landing commit: pending (this entry lands with the remediation
 code paths).
+
+## 2026-12-06 12-player Pixel Boss Suite bench: 0.1.65 / 0.1.66 / 0.1.67
+
+Hardware run on the physical Pixel 10 Pro XL with 12 virtual HID pads,
+Kettle Warden then Blizzard Broody, on three builds landed the same
+evening. 0.1.67 is the overhaul slice, f2ce0a5. Its installed APK sha256
+164c9805...339e matches a clean f2ce0a5 build. The report and data are in
+docs/validation/hardware/2026-12-06-boss-suite-pixel/.
+
+Result: all three builds hold 60 Hz at 12 players, with 0 present
+intervals over 1.5 vsync and thermal status 0. Open regression: 0.1.67
+per-frame upload is 277-325 KiB against 102-118 KiB on 0.1.66, with
+roughly +65 % scene CPU. The cause is not verified (hypothesis:
+drawBossArenaVenue on the per-frame dynamic path). GPU busy and draws
+improve because Boss Suite fights no longer draw the floor egg scatter.
+
+Host gate (MSVC Release, full ctest): main 32890c9 is already red in 40
+of 304 suites, including a restaurant_tests hang. f2ce0a5 newly failed
+orchard_hen and fourteen_seals_integration because of stale (5,2) Brine
+shallows coordinates. Those are fixed test-only in the landing commit, so
+the overhaul adds no new failures and fixes lake_scene_tests.
+
+Device evidence owed: 1- and 4-player runs of the same bench
+(tools/ramen-npad-bench.py), the overhaul feature screenshots once the
+tutorial and dialogue policy are wired in, and physical-controller
+acceptance (DEV-159). No device-backlog item is marked evidenced by this
+run.
