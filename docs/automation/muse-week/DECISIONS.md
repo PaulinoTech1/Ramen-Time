@@ -2983,3 +2983,26 @@ Owed: a pixel-diff A/B with debug.ramen.forgemorph 0/1 on a deterministic
 scene, if one is wanted; optional keyframe prefetch at fight start if the
 first-use GPU spikes matter; Vulkan backend parity (it keeps the CPU
 model).
+
+---
+
+## 2026-12-06 — PLAY-SOLO-1 Phase 0: Solo Baseline Audit (`play-solo-phase-0`)
+
+Base: `game/main` @ `4d453df`. No gameplay, simulation, save-format, or JNI changes.
+
+Files added/changed:
+- `tests/solo_path_probe.cpp`: deterministic host solo route & combat baseline harness (`presence = 1u`, competent scripted combat policy, New Game -> Opening -> Recovery -> Seals 1–5 audit; executable only, not a ctest gate yet).
+- `tests/party_text_sweep_tests.cpp`: host sweep over 1,424 count-1 strings across all player-facing surfaces and the 512-line NPC TPU brain bank (promoted to a ctest gate in Phase 1).
+- `CMakeLists.txt`: added `solo_path_probe` and `party_text_sweep_tests` host executable targets.
+- `docs/validation/solo-baseline-2026-12-06.md`: full baseline report (verified leads, per-boss solo bot times, critical-path hazards, 38-item Phase 1 text-sweep worklist).
+
+Gates actually executed (host MSVC Release):
+- `opening_tests.exe`: PASS (511,044 checks).
+- `solo_path_probe.exe`: PASS (Opening Golden Chicken wiped solo bot at 39.3 s in Phase 2; regional Seals 1–5 won solo by scripted bot in 28.9–46.5 s with zero revive margin; 0 hard geometric soft-locks on Recovery or Seals 1–5; 3 unprompted open-gate ambushes fired on Seals 2, 3, and 5; 3 stacked Market modals fired on Seal 5; Wave 2 Elm Park / Shrewsbury mismatches confirmed; 0/9 roster NPCs present 18:00–06:59 confirmed).
+- `party_text_sweep_tests.exe`: PASS (1,424 count-1 strings inspected; 78 raw hits -> 36 C++ + 2 Java actionable Phase 1 worklist sites, including unconditional `COMPANION:` lines in all 13 landmark scenes and plural `cooks` in 5 boss dialogue lines).
+
+Invariants: zero gameplay headers modified; `HOST_BENCH_CHECKSUM` untouched; save formats and JNI untouched.
+
+Owed:
+- Device baseline capture on Pixel 10 Pro XL (0.1.68-forgemorph, 1 virtual pad): solo lobby landscape screenshot, opening dialogue screenshots, and one opening-fight recording (pending Boss confirmation that phone is free).
+- Boss decisions D-1 through D-7 before Phase 2/3 implementation.
