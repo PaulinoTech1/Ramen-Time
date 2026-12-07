@@ -78,12 +78,11 @@ int main() {
  require(common.nearTruffleHouse(0) && !common.nearBellTower(0),"the truffle house disc is separate from the bell tower disc");
  const char* truffleLine=common.siteLine(0,1u<<static_cast<unsigned>(BossId::TruffleTyrant));
  require(truffleLine && std::strstr(truffleLine,"Truffle house")!=nullptr,"the truffle house disc names the Truffle house");
- // Mechanics Hall (2,-2) vs Elm Park (0,-3.5): pair distance 2.5,
- // midpoint (1,-2.75) equidistant at 1.25. Routing checks Elm first.
- // Probe (0.6,-3.05): 0.75 from Elm Park, 1.75 from Mechanics Hall.
- common.walkers[0]={0.6f,-3.05f};
- require(common.nearElmPark(0) && common.nearMechanicsHall(0),"the Elm probe sits in both trigger discs");
- const char* elmLens=common.siteLine(0,1u<<static_cast<unsigned>(BossId::BlizzardBroody));
- require(elmLens && std::strstr(elmLens,"Elm Park")!=nullptr,"the Elm overlap lens names the nearest site, Elm Park");
+ // D-5 (PLAY-SOLO-1): Blizzard Broody moved into AreaId::ElmPark.
+ DistrictWorld elm; elm.enter(1); elm.area=AreaId::ElmPark;
+ elm.walkers[0]={kElmParkX,kElmParkZ};
+ require(elm.nearElmPark(0),"the Elm Park snowfield trigger lives in AreaId::ElmPark");
+ const char* elmLine=elm.siteLine(0,1u<<static_cast<unsigned>(BossId::BlizzardBroody));
+ require(elmLine && std::strstr(elmLine,"Elm Park")!=nullptr,"the Elm Park site line names Elm Park");
  std::cout<<"sites checks="<<checks<<" PASS\n";
 }

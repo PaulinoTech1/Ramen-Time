@@ -332,6 +332,12 @@ struct Session {
  // spaced out so it never happens on the first crossing or back-to-back.
  unsigned gateInteractions{};
  unsigned lastGateAmbushAt{};
+ // D-4 (PLAY-SOLO-1): transient open-gate ambush offer so players can always
+ // Confirm to fight or Dodge (Circle) to decline and cross safely.
+ std::optional<BossId> pendingGateAmbush{};
+ int pendingGateAmbushSide{};
+ AreaId pendingGateAmbushArea{AreaId::Market};
+ std::array<bool,12> ambushDeclineDodgeHeld{};
  // Street pets (neighborhood Worcester cats & dogs) and district ramen shop
  // cooldowns — purely transient, zero save-format changes.
  StreetPets streetPets{};
@@ -344,8 +350,11 @@ struct Session {
  CoopActionState coop{};
  // Picks an undefeated regional boss for an occasional open-gate ambush, or
  // BossId::Count when this gate crossing should be peaceful travel.
- BossId gateAmbushBoss(AreaId from,int side,AreaId dest) const {
+ // D-4 (PLAY-SOLO-1): solo players get no open-gate ambushes during Recovery
+ // or on the early critical path before Seal 3 (3 seals earned).
+ BossId gateAmbushBoss(AreaId from,int side,AreaId dest,unsigned presence=15u) const {
   if(dest==AreaId::Count || dest==AreaId::Market) return BossId::Count; // heading home to the Market is always safe
+  if(partyView(presence).humans<=1 && (!progress.openingVictory || sealCount(bossProgress)<3)) return BossId::Count;
   if(gateInteractions<2) return BossId::Count; // first gate crossing stays peaceful
   if(lastGateAmbushAt>0 && (gateInteractions-lastGateAmbushAt)<3) return BossId::Count; // never back-to-back
   const unsigned h=(gateInteractions*2654435761u)^(static_cast<unsigned>(from)*31u)^(static_cast<unsigned>(dest)*17u)^static_cast<unsigned>(side+4);
@@ -1256,12 +1265,12 @@ struct Session {
   if(world.area==AreaId::QuinsigamondLake && world.nearLakeShallows(player)) return BossId::BrineMatriarch;
   if(world.area==AreaId::WorcesterCommon && world.nearGeometryHall(player)) return BossId::ChalkComb;
   if(world.area==AreaId::NorwichStreet && world.nearMachineShop(player)) return BossId::LatticeBantam;
-  if(world.area==AreaId::WorcesterCommon && world.nearElmPark(player)) return BossId::BlizzardBroody;
+  if(world.area==AreaId::ElmPark && world.nearElmPark(player)) return BossId::BlizzardBroody;
   if(world.area==AreaId::QuinsigamondLake && world.nearOrchard(player)) return BossId::OrchardHen;
   if(world.area==AreaId::SouthbridgeStreet && world.nearChimneyworks(player)) return BossId::ChimneyRooster;
   if(world.area==AreaId::WorcesterCommon && world.nearBellTower(player)) return BossId::Bellringer;
   if(world.area==AreaId::KelleySquare && world.nearLibraryStacks(player)) return BossId::ArchivistChick;
-  if(world.area==AreaId::Market && world.nearTradingFloor(player)) return BossId::BrothBroker;
+  if(world.area==AreaId::ShrewsburyStreet && world.nearTradingFloor(player)) return BossId::BrothBroker;
   if(world.area==AreaId::PortlandStreet && world.nearLanternHouse(player)) return BossId::LanternFowl;
   if(world.area==AreaId::WorcesterCommon && world.nearGlassGarden(player)) return BossId::Glassbeak;
   if(world.area==AreaId::KelleySquare && world.nearPorkHouse(player)) return BossId::ChashuEmperor;
@@ -1368,12 +1377,12 @@ struct Session {
   if(world.area==AreaId::QuinsigamondLake && world.nearLakeShallows(i) && alive(BossId::BrineMatriarch)) return BossId::BrineMatriarch;
   if(world.area==AreaId::WorcesterCommon && world.nearGeometryHall(i) && alive(BossId::ChalkComb)) return BossId::ChalkComb;
   if(world.area==AreaId::NorwichStreet && world.nearMachineShop(i) && alive(BossId::LatticeBantam)) return BossId::LatticeBantam;
-  if(world.area==AreaId::WorcesterCommon && world.nearElmPark(i) && alive(BossId::BlizzardBroody)) return BossId::BlizzardBroody;
+  if(world.area==AreaId::ElmPark && world.nearElmPark(i) && alive(BossId::BlizzardBroody)) return BossId::BlizzardBroody;
   if(world.area==AreaId::QuinsigamondLake && world.nearOrchard(i) && alive(BossId::OrchardHen)) return BossId::OrchardHen;
   if(world.area==AreaId::SouthbridgeStreet && world.nearChimneyworks(i) && alive(BossId::ChimneyRooster)) return BossId::ChimneyRooster;
   if(world.area==AreaId::WorcesterCommon && world.nearBellTower(i) && alive(BossId::Bellringer)) return BossId::Bellringer;
   if(world.area==AreaId::KelleySquare && world.nearLibraryStacks(i) && alive(BossId::ArchivistChick)) return BossId::ArchivistChick;
-  if(world.area==AreaId::Market && world.nearTradingFloor(i) && alive(BossId::BrothBroker)) return BossId::BrothBroker;
+  if(world.area==AreaId::ShrewsburyStreet && world.nearTradingFloor(i) && alive(BossId::BrothBroker)) return BossId::BrothBroker;
   if(world.area==AreaId::PortlandStreet && world.nearLanternHouse(i) && alive(BossId::LanternFowl)) return BossId::LanternFowl;
   if(world.area==AreaId::WorcesterCommon && world.nearGlassGarden(i) && alive(BossId::Glassbeak)) return BossId::Glassbeak;
   if(world.area==AreaId::KelleySquare && world.nearPorkHouse(i) && alive(BossId::ChashuEmperor)) return BossId::ChashuEmperor;
@@ -1507,12 +1516,12 @@ struct Session {
   if(area==AreaId::QuinsigamondLake && world.nearLakeShallows(i) && !defeated(BossId::BrineMatriarch)) return true;
   if(area==AreaId::WorcesterCommon && world.nearGeometryHall(i) && !defeated(BossId::ChalkComb)) return true;
   if(area==AreaId::NorwichStreet && world.nearMachineShop(i) && !defeated(BossId::LatticeBantam)) return true;
-  if(area==AreaId::WorcesterCommon && world.nearElmPark(i) && !defeated(BossId::BlizzardBroody)) return true;
+  if(area==AreaId::ElmPark && world.nearElmPark(i) && !defeated(BossId::BlizzardBroody)) return true;
   if(area==AreaId::QuinsigamondLake && world.nearOrchard(i) && !defeated(BossId::OrchardHen)) return true;
   if(area==AreaId::SouthbridgeStreet && world.nearChimneyworks(i) && !defeated(BossId::ChimneyRooster)) return true;
   if(area==AreaId::WorcesterCommon && world.nearBellTower(i) && !defeated(BossId::Bellringer)) return true;
   if(area==AreaId::KelleySquare && world.nearLibraryStacks(i) && !defeated(BossId::ArchivistChick)) return true;
-  if(area==AreaId::Market && world.nearTradingFloor(i) && !defeated(BossId::BrothBroker)) return true;
+  if(area==AreaId::ShrewsburyStreet && world.nearTradingFloor(i) && !defeated(BossId::BrothBroker)) return true;
   if(area==AreaId::PortlandStreet && world.nearLanternHouse(i) && !defeated(BossId::LanternFowl)) return true;
   if(area==AreaId::PortlandStreet && world.nearTechnocopiaEntrance(i)) return true;
   if(area==AreaId::TechnocopiaLobby && world.nearTechnocopiaExit(i)) return true;
@@ -5008,7 +5017,7 @@ struct Session {
     // both sit 2.5 away, Turtle Boy 3.5 away, and the geometry hall 6.5
     // away, so no landmark, plaque, or gate conflict exists. After the
     // Broody is beaten the snowfield is quiet.
-    if(world.area==AreaId::WorcesterCommon && world.nearElmPark(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated) {
+    if(world.area==AreaId::ElmPark && world.nearElmPark(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated) {
      if(startRegionalFight(BossId::BlizzardBroody,presence)) {
       ambientText="The Blizzard Broody does not turn. \"Still warm. ... You've done well. For once, a chicken does not insult the player.\"";
       ambientTextTicks=240;
@@ -5089,7 +5098,7 @@ struct Session {
     // away, the east gate to Canal 3.16 away, and the west gate to
     // Portland Street 11.40 away, so no landmark, plaque, or gate
     // conflict exists. After the Broker is beaten the chart is still.
-    if(world.area==AreaId::Market && world.nearTradingFloor(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) {
+    if(world.area==AreaId::ShrewsburyStreet && world.nearTradingFloor(i) && !bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) {
      if(startRegionalFight(BossId::BrothBroker,presence)) {
       ambientText="The Broth Broker drums his belly. \"Broth futures, priced on nothing. A temporary correction, I assure you.\"";
       ambientTextTicks=240;
@@ -5609,10 +5618,37 @@ struct Session {
     // area change across this call is exactly one travel. Announce it.
     // Gate boss interaction: pressing Confirm/Fire while standing at a street
     // gate either directly challenges the living gate guard (instead of leaving
-    // the player stuck at a locked barrier) OR occasionally springs a surprise
-    // regional boss ambush on an open gate.
+    // the player stuck at a locked barrier) OR occasionally offers a regional
+    // boss ambush on an open gate (D-4: always decline-able via Dodge/Circle;
+    // disabled solo until Seal 3 is earned).
     bool gateBossStarted=false;
-    if(world.gateCooldown==0 && stayInAreaReason().empty()) {
+    if(pendingGateAmbush.has_value()) {
+     bool anyoneAtAmbushGate=false;
+     for(unsigned i=0;i<12;i++) {
+      if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel) { ambushDeclineDodgeHeld[i]=false; continue; }
+      const bool dodgeDown=in[i].dodge;
+      const bool dodgeEdge=dodgeDown && !ambushDeclineDodgeHeld[i];
+      ambushDeclineDodgeHeld[i]=dodgeDown;
+      if(world.area==pendingGateAmbushArea && world.gateSide(i)==pendingGateAmbushSide) {
+       anyoneAtAmbushGate=true;
+       if(dodgeEdge) {
+        pendingGateAmbush.reset();
+        lastGateAmbushAt=gateInteractions;
+        ambientText="You slip past the ambush and keep moving.";
+        ambientTextTicks=180;
+        const auto areaBefore=world.area;
+        if(world.travel(i,presence,profiler)) { if(world.area!=areaBefore) showArrivalBanner(); if(world.crossedGate) progress.changed(); }
+        world.requireRelease();
+        gateBossStarted=true;
+        break;
+       }
+      }
+     }
+     if(!gateBossStarted && (!anyoneAtAmbushGate || world.area!=pendingGateAmbushArea)) pendingGateAmbush.reset();
+    } else {
+     for(unsigned i=0;i<12;i++) ambushDeclineDodgeHeld[i]=((presence&(1u<<i))!=0 && in[i].connected && in[i].dodge);
+    }
+    if(!gateBossStarted && world.gateCooldown==0 && stayInAreaReason().empty()) {
      for(unsigned i=0;i<12;i++) {
       if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel) continue;
       const bool down=in[i].interact || in[i].fire;
@@ -5623,6 +5659,7 @@ struct Session {
       const auto dest=world.gateDestination(i);
       const auto guard=livingGateGuard(world.area,side,bossProgress);
       if(guard!=BossId::Count) {
+       pendingGateAmbush.reset();
        if(startRegionalFight(guard,presence)) {
         ambientText="The "+bossShortName(guard)+" blocks the "+std::string(gateSideWord(side))+" gate! Defeat it to pass.";
         ambientTextTicks=240;
@@ -5630,13 +5667,26 @@ struct Session {
         gateBossStarted=true;
         break;
        }
-      } else {
-       ++gateInteractions;
-       const auto ambush=gateAmbushBoss(world.area,side,dest);
-       if(ambush!=BossId::Count && startRegionalFight(ambush,presence)) {
-        lastGateAmbushAt=gateInteractions;
+      } else if(pendingGateAmbush.has_value() && pendingGateAmbushArea==world.area && pendingGateAmbushSide==side) {
+       const BossId ambush=*pendingGateAmbush;
+       pendingGateAmbush.reset();
+       lastGateAmbushAt=gateInteractions;
+       if(startRegionalFight(ambush,presence)) {
         ambientText="Gate ambush! The "+bossShortName(ambush)+" challenges you at the "+std::string(gateSideWord(side))+" gate!";
         ambientTextTicks=240;
+        world.requireRelease();
+        gateBossStarted=true;
+        break;
+       }
+      } else {
+       ++gateInteractions;
+       const auto ambush=gateAmbushBoss(world.area,side,dest,presence);
+       if(ambush!=BossId::Count) {
+        pendingGateAmbush=ambush;
+        pendingGateAmbushSide=side;
+        pendingGateAmbushArea=world.area;
+        ambientText="Gate ambush! The "+bossShortName(ambush)+" waits beyond the "+std::string(gateSideWord(side))+" gate. Press Confirm to fight, or Dodge (Circle) to slip past.";
+        ambientTextTicks=300;
         world.requireRelease();
         gateBossStarted=true;
         break;

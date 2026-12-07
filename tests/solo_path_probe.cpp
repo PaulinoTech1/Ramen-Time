@@ -500,7 +500,18 @@ RouteAuditResult navigateToArea(Session& s, AreaId target, BossId objectiveSeal,
   // Press Confirm at the gate!
   pressConfirm(s, totalTicks);
 
-  // Check if an open-gate ambush or guard fight started!
+  // D-4: If an optional open-gate ambush prompt was offered (only after Seal 3),
+  // decline cleanly with Dodge (Circle) to verify the escape hatch works!
+  if (s.pendingGateAmbush.has_value()) {
+   const BossId offered = *s.pendingGateAmbush;
+   r.log.push_back("AMBUSH_OFFERED (declinable): " + bossShortName(offered) + " -> pressing Dodge to slip past");
+   Inputs dec = makeIdle(1u);
+   dec[0].dodge = true;
+   s.step(dec, 1u); ++totalTicks;
+   s.step(makeIdle(1u), 1u); ++totalTicks;
+  }
+
+  // Check if an unprompted open-gate ambush or guard fight started!
   if (s.regional.has_value()) {
    const BossId ambushId = s.regional->id();
    ++r.ambushes;

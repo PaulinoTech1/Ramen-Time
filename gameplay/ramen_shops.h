@@ -24,7 +24,7 @@ struct DistrictRamenShop {
 };
 inline constexpr int kDistrictShopCount=10;
 inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamenShops{{
- {AreaId::Market, 5.f, 3.f, BossId::BrothBroker,
+ {AreaId::ShrewsburyStreet, 5.f, 3.f, BossId::BrothBroker,
   "Shrewsbury Exchange Noodle Bar", "Chef Elena", "Golden Tare Market Bowl",
   "Chef Elena: Welcome back to the Market! Here's a steaming Golden Tare Bowl — on the house for Worcester's finest.",
   35, 15},

@@ -83,39 +83,69 @@ int main() {
     require(s.ambientText.find("blocks the east gate") != std::string::npos, "guarded gate sets gate-block callout");
   }
 
-  // 5. Interacting with OPEN gates normally travels, and sometimes triggers a Gate Ambush Boss Fight
+  // 5. D-4 (PLAY-SOLO-1): Solo players get NO open-gate ambushes before Seal 3;
+  //    once 3+ seals are earned, open-gate ambushes offer a Confirm-to-fight / Dodge-to-decline prompt.
   {
     Session s;
     exploreIn(s, AreaId::Market);
+    s.progress.openingVictory = true;
 
-    // First crossing: Market -> Canal (east gate, open) must be peaceful travel
-    s.world.walkers[0] = {6.0f, 0.0f};
+    // Early solo (0 seals): 6 open-gate crossings stay completely ambush-free!
     std::array<Input, 12> in{};
     in[0].connected = true;
     in[0].interact = true;
-    s.step(in, 1u);
-    require(!s.regional.has_value(), "first open gate crossing is peaceful");
-    require(s.world.area == AreaId::Canal, "first open gate crossing arrives in Canal");
-
-    // Continue crossing open gates until an ambush fires (must fire within a few crossings)
-    bool ambushFired = false;
-    for (int attempt = 0; attempt < 6 && !ambushFired; ++attempt) {
+    for (int attempt = 0; attempt < 6; ++attempt) {
       s.world.gateCooldown = 0;
       s.world.confirmHeld.fill(false);
-      if (s.world.area == AreaId::Canal) {
-        s.world.walkers[0] = {0.0f, 8.78f}; // Canal south gate -> NorwichStreet (open)
-      } else if (s.world.area == AreaId::NorwichStreet) {
-        s.world.walkers[0] = {0.0f, -8.78f}; // Norwich north gate -> Canal (open)
-      } else {
-        s.world.walkers[0] = {0.0f, 8.78f};
-      }
+      if (s.world.area == AreaId::Market) s.world.walkers[0] = {6.0f, 0.0f};
+      else if (s.world.area == AreaId::Canal) s.world.walkers[0] = {0.0f, 8.78f};
+      else if (s.world.area == AreaId::NorwichStreet) s.world.walkers[0] = {0.0f, -8.78f};
+      else s.world.walkers[0] = {6.0f, 0.0f};
       s.step(in, 1u);
-      if (s.regional.has_value()) {
-        ambushFired = true;
-        require(s.ambientText.find("Gate ambush!") != std::string::npos, "open-gate ambush sets Gate ambush callout");
+      require(!s.regional.has_value() && !s.pendingGateAmbush.has_value(), "solo before Seal 3 gets no open-gate ambush");
+    }
+
+    // After Seal 3 (3 seals earned): open-gate ambush offers prompt -> Dodge declines, Confirm accepts.
+    s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated = true;
+    s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].defeated = true;
+    s.bossProgress.bosses[static_cast<std::size_t>(BossId::Glassbeak)].defeated = true;
+    s.gateInteractions = 2;
+    s.lastGateAmbushAt = 0;
+    s.world.area = AreaId::Canal;
+    bool ambushOffered = false;
+    for (int attempt = 0; attempt < 6 && !ambushOffered; ++attempt) {
+      s.world.gateCooldown = 0;
+      s.world.confirmHeld.fill(false);
+      if (s.world.area == AreaId::Canal) s.world.walkers[0] = {0.0f, 8.78f};
+      else if (s.world.area == AreaId::NorwichStreet) s.world.walkers[0] = {0.0f, -8.78f};
+      else s.world.walkers[0] = {0.0f, 8.78f};
+      s.step(in, 1u);
+      if (s.pendingGateAmbush.has_value()) {
+        ambushOffered = true;
+        require(s.ambientText.find("Gate ambush!") != std::string::npos, "open-gate ambush offer sets Gate ambush callout");
+        require(s.ambientText.find("Dodge") != std::string::npos, "open-gate ambush offer names Dodge decline");
+        // Decline with Dodge -> crosses peacefully without starting a fight!
+        const AreaId fromArea = s.world.area;
+        std::array<Input, 12> dec{}; dec[0].connected = true; dec[0].dodge = true;
+        s.step(dec, 1u);
+        require(!s.regional.has_value() && !s.pendingGateAmbush.has_value(), "Dodge declines open-gate ambush cleanly");
+        require(s.world.area != fromArea, "declining ambush still crosses the open gate");
       }
     }
-    require(ambushFired, "interacting with open gates sometimes triggers a boss fight");
+    require(ambushOffered, "open-gate ambush offer fires after Seal 3");
+
+    // Verify Confirm on a pending ambush offer starts the fight!
+    s.lastGateAmbushAt = 0;
+    s.gateInteractions = 6;
+    s.world.area = AreaId::Canal;
+    s.world.gateCooldown = 0;
+    s.world.confirmHeld.fill(false);
+    s.world.walkers[0] = {0.0f, 8.78f};
+    s.step(in, 1u);
+    require(s.pendingGateAmbush.has_value(), "second ambush arms offer");
+    s.world.confirmHeld.fill(false);
+    s.step(in, 1u);
+    require(s.regional.has_value() && s.ambientText.find("Gate ambush!") != std::string::npos, "Confirm on pending ambush starts the fight");
   }
 
   std::printf("open_world_gate_boss_tests: %d checks passed\n", gChecks);

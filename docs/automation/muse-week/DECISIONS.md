@@ -3031,3 +3031,24 @@ Gates actually executed:
 - `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (no simulation changes).
 
 Owed: Android NDK build + device before/after screenshots (completed with Phase 4 APK install).
+
+---
+
+## 2026-12-06 — PLAY-SOLO-1 Phase 2: Concrete Solo Path (`play-solo-phase-2`)
+
+Base: `play-solo-phase-1` (`c93deca`). Applies Boss-approved decisions D-4, D-5, D-6, D-7. Zero save-format or JNI packet changes.
+
+Files added/changed:
+- `gameplay/session.h`:
+  - **D-4:** `gateAmbushBoss` disables solo open-gate ambushes during Recovery and before Seal 3 (`sealCount < 3`); added transient `pendingGateAmbush` offer so players can always Confirm to fight or press Dodge (Circle) to slip past cleanly.
+  - **D-5:** moved `BlizzardBroody` triggers/prompts to `AreaId::ElmPark` and `BrothBroker` triggers/prompts to `AreaId::ShrewsburyStreet`.
+- `gameplay/world_map.h`, `gameplay/world.h`, `gameplay/sites.h`, `gameplay/ramen_shops.h`: aligned `bossMapArea`, `nearElmPark`, `nearTradingFloor`, `kSites`, `worldText`, and `Shrewsbury Exchange Noodle Bar` with `AreaId::ElmPark` and `AreaId::ShrewsburyStreet`.
+- `gameplay/worcester_npcs.h`: extended evening/night roster hours (`Geno` 0–24, `Mara` 8–22, `Okafor` 10–21, `Dev` 9–23, `Priya` 11–22; `Ana & Ben` kept 12–18 per existing test pin) so 18:00+ never leaves a solo player with 0/9 NPCs.
+- `tests/open_world_gate_boss_tests.cpp`, `tests/solo_path_probe.cpp`, `tests/sites_tests.cpp`, `tests/world_tests.cpp`, `CMakeLists.txt`: updated tests for D-4 & D-5 and wired `open_world_gate_boss` into ctest.
+- `docs/validation/solo-acceptance-script.md`: numbered first-10-minutes acceptance script covering opening, defeat→Recovery→rematch, and win→Seal 1 (target 15–25 min solo, D-6/D-7).
+
+Gates actually executed:
+- `open_world_gate_boss_tests`: PASS (31 checks — proves 0 solo ambushes before Seal 3, Dodge declines ambush cleanly, Confirm starts ambush fight).
+- `sites_tests`: PASS (99 checks).
+- `party_text_sweep_tests`: PASS (611 unit checks + 1,422 count-1 strings, 0 violations).
+- `solo_path_probe`: PASS (0 soft-locks, 0 unprompted ambushes on Recovery & Seals 1–5, declinable ambush verified on Seal 4, 0 Wave 2 area mismatches, 5/9 NPCs present at 18:00).

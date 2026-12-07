@@ -38,11 +38,11 @@ struct NpcDef {
  const char* lines[4]; // dialogue, in ordinary language
 };
 inline constexpr std::array<NpcDef,9> kNpcDefs{{
- {NpcId::KindEmployee,"kind_employee","Mara (Kind Employee)",nullptr,AreaId::Market,0.f,-2.f,8,16,"Thoughtful, occasionally impatient. Remembers regulars.",
+ {NpcId::KindEmployee,"kind_employee","Mara (Kind Employee)",nullptr,AreaId::Market,0.f,-2.f,8,22,"Thoughtful, occasionally impatient. Remembers regulars.",
   {"\"The usual.\"","\"Extra scallions?\"","\"Okafor says his broth is the best in the Market. I asked him whether Chef Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen) agrees. He went back to his pot.\"","\"Give me a minute, we're slammed. I'll get to you.\""}},
- {NpcId::UnfriendlyChef,"unfriendly_chef","Chef Okafor (Unfriendly Chef)",nullptr,AreaId::Market,3.f,-2.f,10,18,"Abrasive, generous. Criticizes directly, then teaches.",
+ {NpcId::UnfriendlyChef,"unfriendly_chef","Chef Okafor (Unfriendly Chef)",nullptr,AreaId::Market,3.f,-2.f,10,21,"Abrasive, generous. Criticizes directly, then teaches.",
   {"\"Those are terrible.\"","\"My broth is the best in this Market. The others are still learning.\"","\"Now do it again.\"","\"I don't have time to be nice. I have time to show you once.\""}},
- {NpcId::TiredEmployee,"tired_employee","Dev (Tired Employee)",nullptr,AreaId::Canal,-3.f,0.f,9,17,"Reserved, weary. Ordinary happiness and boredom.",
+ {NpcId::TiredEmployee,"tired_employee","Dev (Tired Employee)",nullptr,AreaId::Canal,-3.f,0.f,9,23,"Reserved, weary. Ordinary happiness and boredom.",
   {"\"Long.\"","\"No. That's what's making it long.\"","\"Pretty good, actually.\"","\"Nope.\""}},
  {NpcId::StubbornRegular,"stubborn_regular","Mr. Abernathy (Stubborn Regular)",nullptr,AreaId::Market,-4.f,2.f,7,12,"Difficult, consistent. No redemption arc; still has friends.",
   {"\"The noodles used to be better.\"","\"We've used the same recipe for twelve years.\"","\"Exactly.\"","\"Don't change the menu on my account. You'll do it anyway.\""}},
@@ -52,9 +52,9 @@ inline constexpr std::array<NpcDef,9> kNpcDefs{{
   {"\"You have an exceptional palate. I knew that immediately.\"","\"Two exceptional palates in one afternoon. What are the odds?\"","\"This recipe is exclusive. Nobody else in Worcester has it.\"","\"I never said it was mine. I said it was available.\""}},
  {NpcId::EstablishedCouple,"established_couple","Ana and Ben (Established Couple)",nullptr,AreaId::KelleySquare,0.f,0.f,12,18,"Affectionate, imperfect. Ordinary romance, already established.",
   {"\"You said you weren't hungry.\"","\"I wasn't.\"","\"You're eating my noodles.\"","\"I changed my mind.\""}},
- {NpcId::ConditionalFriend,"conditional_friend","Priya (Conditional Friend)",nullptr,AreaId::Canal,0.f,2.f,11,17,"Helpful when it costs little; hesitant when it threatens her success.",
+ {NpcId::ConditionalFriend,"conditional_friend","Priya (Conditional Friend)",nullptr,AreaId::Canal,0.f,2.f,11,22,"Helpful when it costs little; hesitant when it threatens her success.",
   {"\"I can lend you the kombu, sure.\"","\"Actually, I need it for my own batch this week.\"","\"I want to help. I just can't this time.\"","\"Ask me again next week. Maybe.\""}},
- {NpcId::Geno,"geno","Chef Geno","Tenka Manmen no Hasha · Ajitama Musō no Shinsen",AreaId::Market,-3.f,4.f,8,18,"Gruff, exacting. A master who teaches by telling you to get good.",
+ {NpcId::Geno,"geno","Chef Geno","Tenka Manmen no Hasha · Ajitama Musō no Shinsen",AreaId::Market,-3.f,4.f,0,24,"Gruff, exacting. A master who teaches by telling you to get good.",
   {"\"So, the chicken beat you. Get good.\"","\"Beat the bosses, cook bowls, finish the quests, and level up. That is how Kuru Kuru got good.\"","\"Eat. Train. Kuru Kuru settled first place. Everyone else still has work to do for second. So do you. The chicken will still be here.\"","\"Tenka Manmen no Hasha. Ajitama Musō no Shinsen. That is the way.\""}},
 }};
 inline const NpcDef& npcDef(NpcId id) { return kNpcDefs[static_cast<std::size_t>(id)]; }

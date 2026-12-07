@@ -350,8 +350,8 @@ int main() {
   require(canal.find("Broth Broker")==std::string::npos,"the Canal guide drops the Market-only Broker line");
   require(canal.find("Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Press Confirm to challenge it.")!=std::string::npos,"the Canal guide offers the Warden challenge");
   require(canal.find("Blackstone Canal marker")!=std::string::npos,"the Canal guide names the unread canal marker");
-  snr.world.area=AreaId::Market; snr.world.refresh(1);
-  require(snr.explorationGuideText(1).find("Broth Broker")!=std::string::npos,"returning to the Market restores the Broker line");
+  snr.world.area=AreaId::ShrewsburyStreet; snr.world.refresh(1);
+  require(snr.explorationGuideText(1).find("Broth Broker")!=std::string::npos,"entering Shrewsbury Street shows the Broker line");
   // Boss defeat flips only that boss's line.
   snr.world.area=AreaId::Canal; snr.world.refresh(1);
   snr.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
@@ -544,12 +544,12 @@ int main() {
    checkSpot(BossId::BrineMatriarch,&DistrictWorld::nearLakeShallows,AreaId::QuinsigamondLake);
    checkSpot(BossId::ChalkComb,&DistrictWorld::nearGeometryHall,AreaId::WorcesterCommon);
    checkSpot(BossId::LatticeBantam,&DistrictWorld::nearMachineShop,AreaId::NorwichStreet);
-   checkSpot(BossId::BlizzardBroody,&DistrictWorld::nearElmPark,AreaId::WorcesterCommon);
+   checkSpot(BossId::BlizzardBroody,&DistrictWorld::nearElmPark,AreaId::ElmPark);
    checkSpot(BossId::OrchardHen,&DistrictWorld::nearOrchard,AreaId::QuinsigamondLake);
    checkSpot(BossId::ChimneyRooster,&DistrictWorld::nearChimneyworks,AreaId::SouthbridgeStreet);
    checkSpot(BossId::Bellringer,&DistrictWorld::nearBellTower,AreaId::WorcesterCommon);
    checkSpot(BossId::ArchivistChick,&DistrictWorld::nearLibraryStacks,AreaId::KelleySquare);
-   checkSpot(BossId::BrothBroker,&DistrictWorld::nearTradingFloor,AreaId::Market);
+   checkSpot(BossId::BrothBroker,&DistrictWorld::nearTradingFloor,AreaId::ShrewsburyStreet);
    checkSpot(BossId::LanternFowl,&DistrictWorld::nearLanternHouse,AreaId::PortlandStreet);
    checkSpot(BossId::GoldenChicken,&DistrictWorld::nearGoldenRematch,AreaId::Market);
    checkSpot(BossId::ChashuEmperor,&DistrictWorld::nearPorkHouse,AreaId::KelleySquare);

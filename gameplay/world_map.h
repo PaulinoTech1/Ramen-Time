@@ -205,12 +205,12 @@ inline AreaId bossMapArea(BossId id) {
   case BossId::BrineMatriarch: return AreaId::QuinsigamondLake;
   case BossId::ChalkComb: return AreaId::WorcesterCommon;
   case BossId::LatticeBantam: return AreaId::NorwichStreet;
-  case BossId::BlizzardBroody: return AreaId::WorcesterCommon;
+  case BossId::BlizzardBroody: return AreaId::ElmPark;
   case BossId::OrchardHen: return AreaId::QuinsigamondLake;
   case BossId::ChimneyRooster: return AreaId::SouthbridgeStreet;
   case BossId::Bellringer: return AreaId::WorcesterCommon;
   case BossId::ArchivistChick: return AreaId::KelleySquare;
-  case BossId::BrothBroker: return AreaId::Market;
+  case BossId::BrothBroker: return AreaId::ShrewsburyStreet;
   case BossId::LanternFowl: return AreaId::PortlandStreet;
   case BossId::GoldenChicken: return AreaId::Market;
   case BossId::ChashuEmperor: return AreaId::KelleySquare;
