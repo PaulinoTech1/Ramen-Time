@@ -716,6 +716,13 @@ void testJoinLeave() {
    require(!probe.bossFightActive(),"no fight runs on a fresh session");
    probe.world.enter(presence);
    require(!probe.bossFightActive(),"exploration is never a fight");
+   // Pixel cert D7 (2026-12-07): gate guards and ambushes start a
+   // regional fight from inside exploration and world.exploring stays
+   // set, so the predicate must answer from the live encounter first,
+   // or the Java HUD never enters the compact live-fight card.
+   require(probe.startRegionalFight(BossId::KettleWarden,presence),"a gate fight starts from exploration");
+   require(probe.world.exploring,"a gate fight leaves the world exploring underneath");
+   require(probe.bossFightActive(),"a regional fight started from exploration reads as a live fight");
    Session s;
    s.opening.stage=OpeningStage::Fight;
    s.progress.beginRun(RunKind::Opening);

@@ -41,15 +41,16 @@ public final class FightHudPolicyChecks {
   check(!FightHudPolicy.isLiveQtePrompt("DODGE!\n1.0"),"action on the title line is not a live prompt");
   check(!FightHudPolicy.isLiveQtePrompt("TITLE\n1.0\nDODGE!"),"action on the third line is not a live prompt");
   check(!FightHudPolicy.isLiveQtePrompt("TITLE\nPRESS CONFIRM"),"action without the bang is not a live prompt");
-  // Cap arithmetic: 40% of the screen height, never below 1px.
-  check(FightHudPolicy.COMBAT_CAP_FRACTION==0.40f,"the cap fraction is 40%");
-  check(FightHudPolicy.combatCapPx(1080)==432,"1080px screen caps at 432px");
-  check(FightHudPolicy.combatCapPx(443)==177,"443dp-tall landscape caps at 177dp");
-  check(FightHudPolicy.combatCapPx(986)==394,"986dp-tall portrait caps at 394dp");
+  // Cap arithmetic: 30% of the screen height (Pixel cert D7 boss-fight
+  // strip, down from 40%), never below 1px.
+  check(FightHudPolicy.COMBAT_CAP_FRACTION==0.30f,"the cap fraction is 30%");
+  check(FightHudPolicy.combatCapPx(1080)==324,"1080px screen caps at 324px");
+  check(FightHudPolicy.combatCapPx(443)==133,"443dp-tall landscape caps at 133dp");
+  check(FightHudPolicy.combatCapPx(986)==296,"986dp-tall portrait caps at 296dp");
   check(FightHudPolicy.combatCapPx(0)==1,"zero height still yields a 1px cap");
   check(FightHudPolicy.combatCapPx(-50)==1,"negative height still yields a 1px cap");
   check(FightHudPolicy.combatCapPx(1)==1,"1px height yields a 1px cap");
-  check(FightHudPolicy.combatCapPx(10)==4,"10px height caps at 4px");
+  check(FightHudPolicy.combatCapPx(10)==3,"10px height caps at 3px");
   // Clamp: short content keeps its height, tall content is capped.
   check(FightHudPolicy.clampHeight(100,432)==100,"short content keeps its height");
   check(FightHudPolicy.clampHeight(500,432)==432,"tall content is capped");
@@ -66,17 +67,20 @@ public final class FightHudPolicyChecks {
   // inner), so the 228-char twelve-player worst case drops from
   // four party lines to three and the 192-char typical case from
   // four to three, while one- and four-player lines stay one line.
-  check(FightHudPolicy.COMBAT_WIDTH_DP==640,"the live-fight width cap is 640dp");
-  check(FightHudPolicy.combatWidthPx(986,1f,12)==640,"a 986dp landscape window caps the fight card at 640dp");
-  check(FightHudPolicy.combatWidthPx(2404,2.4375f,29)==1560,"a Pixel-density landscape window caps at 640dp in pixels");
+  // Pixel cert D7 (2026-12-07): the boss-fight strip widens the cap to
+  // 960dp (~143 chars per line), so the twelve-player worst case wraps
+  // to two lines and the strip fits the lower 30% height cap.
+  check(FightHudPolicy.COMBAT_WIDTH_DP==960,"the live-fight width cap is 960dp");
+  check(FightHudPolicy.combatWidthPx(986,1f,12)==960,"a 986dp landscape window caps the fight card at 960dp");
+  check(FightHudPolicy.combatWidthPx(2404,2.4375f,29)==2340,"a Pixel-density landscape window caps at 960dp in pixels");
   check(FightHudPolicy.combatWidthPx(500,1f,12)==476,"a narrow window is bounded by its margins");
   check(FightHudPolicy.combatWidthPx(420,1f,12)==396,"a 420dp window keeps the old inner width");
   check(FightHudPolicy.combatWidthPx(20,1f,12)==1,"a window narrower than its margins still yields 1px");
   check(FightHudPolicy.combatWidthPx(0,1f,12)==1,"zero width still yields 1px");
   check(FightHudPolicy.combatWidthPx(986,0f,12)==1,"zero density still yields 1px");
-  check(FightHudPolicy.combatWidthPx(2404,2.4375f,29,1.3f)==2028,"fontScale 1.3 scales the fight width cap to preserve chars per line");
-  check(FightHudPolicy.combatWidthPx(2404,2.4375f,29,0.85f)==1560,"fontScale below 1 never narrows the fight card");
-  check(FightHudPolicy.combatWidthPx(986,1f,12,1.3f)==832,"fontScale scaling still respects the screen margins");
+  check(FightHudPolicy.combatWidthPx(2404,2.4375f,29,1.3f)==2346,"fontScale 1.3 scales the fight width cap until the margins bound it");
+  check(FightHudPolicy.combatWidthPx(2404,2.4375f,29,0.85f)==2340,"fontScale below 1 never narrows the fight card");
+  check(FightHudPolicy.combatWidthPx(986,1f,12,1.3f)==962,"fontScale scaling still respects the screen margins");
   // Compact rows: combat at every count, elsewhere only above four.
   for(int n=0;n<=12;n++) check(FightHudPolicy.compactRows(true,n),"combat rows are compact at "+n+" players");
   check(!FightHudPolicy.compactRows(false,0),"zero rows are roomy outside combat");

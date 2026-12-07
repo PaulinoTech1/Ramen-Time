@@ -3985,8 +3985,12 @@ struct Session {
  bool choiceModalActive() const { return story.active || marketStoryModalOpen() || chats.active() || customer.open || cat.menuOpen || winter.modalActive() || festival.open() || missInterior.ordering; } // Miss Ramen ordering (0.1.53 hardware finding): the order menu reads nav from the same vertical axis, so it is a choice modal for hat routing; without this term the D-pad hat never folded while ordering and only the stick moved the cursor
  bool bossFightActive() const {
   if(suite.active) return suiteFightLive(); // S1/S2: priming makes the opening predicate below true on the select/results screens, and exploring stays false in the suite session, so the suite answers from the live fight alone: an encounter, or the Opening kind on the fight screen. Select and results read false.
-  if(world.exploring) return false;
+  // Regional first (Pixel cert D7, 2026-12-07): gate guards and ambushes
+  // start a regional fight from inside exploration and leave
+  // world.exploring set underneath, so the exploring check below would
+  // hide a live gate fight from the Java combat HUD and the join gate.
   if(regional.has_value()) return true;
+  if(world.exploring) return false;
   return arena.combat && opening.fightReady() && progress.result==RunResult::Active && (!fightOver(arena) || companions.secondWindPending(arena,lastPresenceMask));
  }
  bool counterAllowed() const { return !genoScene.active && !domainShowScene.active && opening.fightReady() && encounterEnded(); }

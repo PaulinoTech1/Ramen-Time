@@ -93,12 +93,20 @@ package com.ramentime.game.controllers;
  *    party line and fight text wrap less and the block occupies
  *    less vertical space over the arena. Fight HUD only: result
  *    screens, menus, pause, lobby, world, and tutorial surfaces
- *    keep their existing widths. The 40% height cap and top-pinned
- *    scroll are unchanged, so the boss line still never drops. */
+ *    keep their existing widths. The height cap and top-pinned
+ *    scroll keep the boss line from ever dropping.
+ * 10. Boss-fight strip (Pixel cert D7, 2026-12-07): owner directive
+ *    "the hud in a boss fight should show the minimal information
+ *    possible and be wider". The card widens to a 960dp cap (near
+ *    full width on a landscape phone, a wide top strip on 1080p HDMI)
+ *    and the height cap drops from 40% to 30%: at 960dp the 228-char
+ *    twelve-player worst case wraps to two body lines, so boss,
+ *    phase, party, and one prompt still fit and only transient lines
+ *    scroll. */
 final class FightHudPolicy {
  private FightHudPolicy() {}
  /** Fraction of the screen height a live-fight HUD block may cover. */
- static final float COMBAT_CAP_FRACTION=0.40f;
+ static final float COMBAT_CAP_FRACTION=0.30f;
  /** The live-fight cap in pixels for a screen of the given height. */
  static int combatCapPx(int screenHeightPx) { return Math.max(1,Math.round(screenHeightPx*COMBAT_CAP_FRACTION)); }
  /** The HUD block height for composed content under the cap. */
@@ -107,8 +115,8 @@ final class FightHudPolicy {
   * 420dp unpaused card so live-fight text wraps less and the block
   * intrudes less into the playable space; screen margins still win
   * on narrow windows. */
- static final int COMBAT_WIDTH_DP=640;
- /** The live-fight HUD card width in pixels: the 640dp cap bounded
+ static final int COMBAT_WIDTH_DP=960;
+ /** The live-fight HUD card width in pixels: the 960dp cap bounded
   * by the screen width minus both margins, never below 1px. */
  static int combatWidthPx(int screenWidthPx,float density,int marginPx) { return combatWidthPx(screenWidthPx,density,marginPx,1f); }
  /** Font-scale-aware width (D1 hypothesis, 2026-11-26): sp text grows with the system fontScale while a dp width cap does not, so at fontScale 1.3 the party line wrapped past the 40% height cap. Scaling the width cap by fontScale (never below the 1.0 budget) preserves the chars-per-line the dp budget assumed; screen margins still win. The 40% height cap is unchanged; D1 device retest remains owed. */
