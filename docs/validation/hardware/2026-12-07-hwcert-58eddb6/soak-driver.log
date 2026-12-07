@@ -1,0 +1,35 @@
+17:09:59 battery=65% batt_temp=27.9C thermal_status=0 skin=[('', '', '37.082207', 'VIRTUAL'), ('', '', '29.621063', 'VIRTUAL'), ('', '', '4798000', 'gpu')]
+
+t=36s iter=10
+t=71s iter=20
+t=105s iter=30
+t=141s iter=40
+t=176s iter=50
+t=211s iter=60
+t=247s iter=70
+t=282s iter=80
+t=316s iter=90
+t=352s iter=100
+t=387s iter=110
+t=422s iter=120
+MID 17:17:32 battery=62% batt_temp=28.8C thermal_status=0 skin=[('', '', '37.082207', 'VIRTUAL'), ('', '', '30.189138', 'VIRTUAL'), ('', '', '4798000', 'gpu')]
+17:17:32 shot soak-mid.png
+
+t=460s iter=130
+t=499s iter=140
+t=533s iter=150
+t=569s iter=160
+t=604s iter=170
+t=639s iter=180
+t=675s iter=190
+t=710s iter=200
+t=745s iter=210
+t=781s iter=220
+t=816s iter=230
+t=851s iter=240
+t=886s iter=250
+END 17:25:00 neutral
+17:25:00 battery=60% batt_temp=29.2C thermal_status=0 skin=[('', '', '37.082207', 'VIRTUAL'), ('', '', '30.586802', 'VIRTUAL'), ('', '', '4798000', 'gpu')]
+17:25:01 shot soak-end.png
+17:25:01 logcat logcat-soak.txt 8503 bytes
+

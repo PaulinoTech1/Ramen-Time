@@ -1,0 +1,7 @@
+--------- beginning of main
+12-07 16:46:17.025 I/RamenGfx(32247): renderer switches: framecache=1 coalesce=1 actorbatch=0
+12-07 16:46:17.167 I/RamenGfx(32247): renderer switches: seatdraw=1 (ready=1) bossresident=1 (ready=1) forgemorph=1 (ready=1) v5_cvx=1 v5_grout=1
+12-07 16:46:17.185 I/RamenGfx(32247): GL_EXT_disjoint_timer_query=0; nonblocking ring=8 stride=4
+12-07 16:46:17.189 I/RamenGfx(32247): GPU Imagination Technologies | PowerVR D-Series DXT-48-1536 | OpenGL ES 3.2 build 26.1@6967606; ES3 instancing and vertex lighting active
+12-07 16:46:17.193 I/RamenTime(32247): Renderer: PowerVR D-Series DXT-48-1536
+12-07 16:46:27.340 I/RamenPerf(32247): n=600 callbackHz=60.05 callback_ms p50=16.676 p95=17.248 p99=17.659 max=18.254 JNI_submission_ms p50=1.111 p95=1.427 p99=4.779 java_pre_ms p50=0.022 p95=0.058 max=0.092 java_post_ms p50=0.068 p95=0.318 max=0.742 alloc_bytes_per_frame=unsampled gc_count=unsampled bossState=5 players=2
