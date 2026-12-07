@@ -8,7 +8,7 @@ import android.widget.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Isolated manual experiment: no forced claim, no background game integration. */
+/** Isolated manual experiment: forced USB HID claim only as a fallback, no background game integration. */
 public final class TriggerActivity extends Activity {
  private UsbManager usb;
  private TextView status;
@@ -25,7 +25,7 @@ public final class TriggerActivity extends Activity {
   super.onCreate(saved); usb=getSystemService(UsbManager.class);
   LinearLayout layout=new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL); layout.setPadding(24,30,24,20);
   setContentView(layout);
-  TextView title=new TextView(this); title.setText("RAMEN TIME - EXPERIMENTAL L2/R2\nUSB device selection is separate from player assignment.\nLow resistance for 1.5 seconds, then reset. Firmware compatibility is unverified.\nIf the app or reset fails, unplug/reconnect the controller to clear resistance. No input-driver takeover is attempted."); layout.addView(title);
+  TextView title=new TextView(this); title.setText("RAMEN TIME - EXPERIMENTAL L2/R2\nUSB device selection is separate from player assignment.\nLow resistance for 1.5 seconds, then reset. Firmware compatibility is unverified.\nIf the app or reset fails, unplug/reconnect the controller to clear resistance. If needed, the USB HID interface is taken over (Bluetooth input is unaffected)."); layout.addView(title);
   devices=new Spinner(this); layout.addView(devices);
   status=new TextView(this); layout.addView(status);
   add(layout,"REFRESH USB DEVICES",this::refresh);
@@ -62,11 +62,19 @@ public final class TriggerActivity extends Activity {
     hid=findHid(d); if(hid==null) { message("BLOCKED: no HID interface"); return; }
     active=usb.openDevice(d); if(active==null) { message("BLOCKED: USB open failed"); return; }
     // HID SET_REPORT(Output report 2), interface recipient, 250ms bounded I/O.
-    // Intentionally do NOT claim/detach the kernel HID interface.
+    // Try without claiming first; the forced claim below is the fallback.
     int n=send(TriggerReport.create(left,right,true));
     if(n!=48) {
      claimed=active.claimInterface(hid,false);
-     if(!claimed) { message("BLOCKED: SET_REPORT returned "+n+"/48; non-forced HID claim denied. Input driver not detached."); stop(); return; }
+     // Bluetooth-first fallback (2026-12-07 Pixel test): with the pad paired over
+     // Bluetooth, gameplay input arrives on the Bluetooth HID device and the USB
+     // HID interface only carries charge/audio, yet the kernel HID driver still
+     // holds it, so the non-forced claim is denied. Detach the kernel driver from
+     // the USB interface only (releaseInterface reattaches it; unplug also clears).
+     boolean forced=false;
+     if(!claimed) { claimed=active.claimInterface(hid,true); forced=claimed; }
+     if(!claimed) { message("BLOCKED: SET_REPORT returned "+n+"/48; HID claim denied even when forced. Input driver not detached."); stop(); return; }
+     if(forced) android.util.Log.i("RamenTrigger","USB HID interface claimed with force (kernel driver detached from USB only)");
      for(int i=0;i<hid.getEndpointCount();i++) {
       UsbEndpoint ep=hid.getEndpoint(i);
       if(ep.getDirection()==UsbConstants.USB_DIR_OUT && ep.getType()==UsbConstants.USB_ENDPOINT_XFER_INT) { output=ep; break; }

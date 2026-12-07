@@ -155,6 +155,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private final boolean[] exploreAxisHeld=new boolean[12]; // per-player left-trigger edge state for axis-only Explore (Stage C)
  private int mapHatDir=0; // last hat-X direction while the map is open (edge-triggered cycling, Stage C)
  private volatile boolean choiceModalCached=false; // last frame's choiceModalActive(), read by the input packer (GL thread write, UI thread read)
+ private volatile DualSenseTriggers triggers; // USB-C DualSense R2 resistance; null until onResume
+ private int triggerSlot=-1,triggerSlotFrames=60; // GL thread only
+ private int dualSenseSlot() { for(int p=0;p<Assignments.LIMIT;p++) { int id=controllers.assignments.devices[p]; if(id<0) continue; InputDevice d=InputDevice.getDevice(id); if(d!=null && TriggerFeelPolicy.isDualSense(d.getVendorId(),d.getProductId())) return p; } return -1; }
  private volatile boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E) and the live-fight HUD cap in showHud (volatile: written on the GL thread, read on the UI thread)
  private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice, 5 Voice style, 6 Character voices, 7 Passive telemetry, 8 RAMEN QA LAB
  private int controllersSelection=0; // Controller Options panel row (D7): one per reclaimable reserved-disconnected slot, plus the final Open-controller-lobby row
@@ -2033,6 +2036,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  boolean fight=bossFightActive();
  if(fightActiveCached && !fight) runOnUiThread(()->{ if(controllers!=null) controllers.drainDeferredJoins(); });
  fightActiveCached=fight; controllers.fightActive=fight;
+ // DualSense R2 resistance (USB-C): follows the assigned DualSense player's
+ // throw charge (snapshot slot p*10+6) during a live fight; off elsewhere.
+ { DualSenseTriggers t=triggers; if(t!=null) { if(++triggerSlotFrames>=60) { triggerSlotFrames=0; triggerSlot=dualSenseSlot(); } float triggerCharge=triggerSlot>=0?snapshot[triggerSlot*10+6]:0f; t.setRightForce(triggerSlot<0?0:TriggerFeelPolicy.rightForce(fight,paused||!focused,triggerCharge)); } }
  choiceModalCached=choiceModalActive();
   inFortune=fortuneActive();
   int progress=progressStatus(); inSoy=(progress&4)!=0;
@@ -2421,10 +2427,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   }
   super.finish();
  }
- @Override protected void onResume() { super.onResume(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); queueRenderEvent(()->{ last=0; accumulator=0; }); if(surface!=null) surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
- @Override protected void onPause() { videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); if(surface!=null) surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
+ @Override protected void onResume() { super.onResume(); if(triggers==null) triggers=new DualSenseTriggers(this); triggers.start(); if(power!=null) power.addThermalStatusListener(getMainExecutor(),thermalListener); if(controllers!=null) { controllers.start(); queueRenderEvent(()->{ last=0; accumulator=0; }); if(surface!=null) surface.onResume(); } videoAssertArmed(); videoRestartAfterBackground(); }
+ @Override protected void onPause() { if(triggers!=null) triggers.stop(); videoStopSilent(); framePump=false; qaLabRunner.cancel(); if(telemetryEnabled) telemetryDrainToStore(); Choreographer.getInstance().removeFrameCallback(renderTick); if(power!=null) power.removeThermalStatusListener(thermalListener); if(music!=null) music.active(false); if(voice!=null) voice.stop(); focused=false; if(controllers!=null) { cancelControls(); controllers.close(); if(surface!=null) surface.onPause(); boolean saved=persistFight(); if(!bossSuite) android.widget.Toast.makeText(this,saved?"Saved.":"Save failed; your progress may be lost.",android.widget.Toast.LENGTH_SHORT).show(); /* Suite mode suppresses the toast: the suite deliberately saves nothing, so "Saved." would be a lie. */ } super.onPause(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); focused=focus; if(focus) immersiveGame(); if(!focus) videoPauseForMenu(); else if(!paused) videoResumeFromMenu(); if(!focus && controllers!=null) cancelControls(); updateRendering(); }
- @Override protected void onDestroy() { videoStopSilent(); if(npcTpuBrain!=null) { npcTpuBrain.close(); npcTpuBrain=null; } if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); framePacing.detach(); super.onDestroy(); }
+ @Override protected void onDestroy() { if(triggers!=null) { triggers.shutdown(); triggers=null; } videoStopSilent(); if(npcTpuBrain!=null) { npcTpuBrain.close(); npcTpuBrain=null; } if(music!=null) music.close(); if(cues!=null) cues.close(); if(voice!=null) voice.close(); framePacing.detach(); super.onDestroy(); }
  private static byte[] nonEmpty(byte[] record) { return record!=null && record.length>0?record:null; } // Phase H: a suppressed legacy save (empty array) must not reach the Bundle; null falls back to the stored fossil on restore.
  // Boss Suite (Batch S0, B6 Layer 2): in suite mode the record
  // capture is skipped so no suite record enters the Bundle, while
