@@ -75,6 +75,7 @@
 #include "wooboxes.h"
 #include "egg_scatter_policy.h"
 #include "boss_arenas.h"
+#include "arena_mechanics.h"
 #include "tutorial_boss.h"
 #include "coop_actions.h"
 #include "campaign.h"
@@ -2890,11 +2891,13 @@ struct Session {
    const int hpBefore=regional->bossHealth();
    regional->step(effIn);
    stepLiveCoopActions(regional->arena(),effIn,companions.effectivePresence(presence));
+   stepArenaMechanics(regional->id(),regional->arena(),companions.effectivePresence(presence));
    companions.stepSelfCure(regional->arena());
    companions.observeBossDamage(regional->arena(),hpBefore,regional->bossHealth());
   } else {
    regional->step(in);
    stepLiveCoopActions(regional->arena(),in,presence);
+   stepArenaMechanics(regional->id(),regional->arena(),presence);
   }
   if(suite.active) {
    // Suite per-tick guard (S1): bank nothing. Zero the arena

@@ -2290,6 +2290,20 @@ void drawBossArenaVenue(ramen::BossId id) {
   const auto& st = spec.structures[static_cast<std::size_t>(si)];
   box(st.x, st.y, st.z, st.hx, st.hy, st.hz, st.r, st.g, st.b);
  }
+ // AAA Slices 2.2 & 5.1: Live interactive arena hazard telegraphs & ice sheen
+ const std::uint64_t arenaTicks = session.regionalActive() ? session.regional->arena().ticks : session.arena.ticks;
+ const auto mech = ramen::evaluateArenaMechanics(id, arenaTicks);
+ if (mech.icePatchActive) {
+  box(0.f, 0.02f, 0.f, 2.6f, 0.015f, 2.0f, 0.72f, 0.88f, 0.96f);
+ }
+ for (int zi = 0; zi < mech.zoneCount; ++zi) {
+  const auto& z = mech.zones[static_cast<std::size_t>(zi)];
+  if (z.phase == ramen::ArenaHazardPhase::Idle) continue;
+  const bool active = (z.phase == ramen::ArenaHazardPhase::Active);
+  const float pulse = active ? 1.0f : (0.55f + 0.35f * std::abs(std::sin(static_cast<float>(arenaTicks) * 0.25f)));
+  const float h = active ? 0.14f : 0.03f;
+  box(z.x, h, z.z, z.hx, h, z.hz, z.r * pulse, z.g * pulse, z.b * pulse);
+ }
 }
 // AAA Slice 1.1: Practice Rooster visual arena — rattling silhouette, telegraph
 // oscillation, vulnerable recovery lean, overhead HP bar, glowing egg rack.
