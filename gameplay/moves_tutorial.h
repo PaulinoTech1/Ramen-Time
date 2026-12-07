@@ -72,6 +72,8 @@ struct MovesTutorial {
  void begin(unsigned presence,Arena& arena) {
   active=true; decided=true; lesson=TutorialLesson::Move; lessonTicks=0;
   arena=Arena(false); // the practice arena: target at (0,-2), pads, no boss
+  arena.targetMoves=true;
+  arena.resetTargetStats();
   arena.setPresence(presence&4095u);
   arena.allowRevive=true; // the regional-encounter mechanism; the revive/cure block runs here
   arena.targetHealth=100;
@@ -82,6 +84,8 @@ struct MovesTutorial {
  }
  void finish(Arena& arena) {
   clearPartner(arena); qte.reset();
+  arena.targetMoves=false;
+  arena.resetTargetStats();
   active=false; decided=true; lesson=TutorialLesson::Done;
  }
  bool present(unsigned i,unsigned presence) const { return i<12 && (presence&(1u<<i))!=0; }

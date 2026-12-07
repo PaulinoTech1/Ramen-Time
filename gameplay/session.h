@@ -76,6 +76,10 @@
 #include "egg_scatter_policy.h"
 #include "boss_arenas.h"
 #include "arena_mechanics.h"
+#include "living_events.h"
+#include "target_challenge.h"
+#include "coop_emotes.h"
+#include "boss_modifiers.h"
 #include "tutorial_boss.h"
 #include "coop_actions.h"
 #include "campaign.h"
@@ -398,8 +402,18 @@ struct Session {
  void setProgressionV2(bool enabled) { progressionV2Enabled=enabled; }
  KaedamaState kaedama{};
  unsigned districtShopsTastedMask{0u};
+ // AAA Wave 2 Slice 6: moving-target / Practice Rooster hit banner
+ std::string tutorialTargetHitBanner() const {
+  if(tutorial.active && arena.lastTargetHitTicks>0) return arena.targetHitCallout();
+  if(tutorialBoss.active && tutorialBoss.lastHitTicks>0) return tutorialBoss.lastHitCallout();
+  return "";
+ }
  ShopBuffKind activeShopBuff{ShopBuffKind::None};
  int activeShopBuffTicks{0};
+ // AAA Wave 2 Slice 9: Ajitama Accuracy Challenge, floating co-op emotes & Chef's Special modifiers
+ TargetChallenge targetChallenge{};
+ CoopEmotes coopEmotes{};
+ BossModifier bossModifier{BossModifier::Standard};
  // AAA Slice 4: seamless open-street gate crossing & Hold-to-Mash accessibility
  // (both default false in host tests so HOST_BENCH_CHECKSUM=3329 and legacy gate tests stay bit-identical;
  // autoCrossOpenStreets is enabled on Android in native.cpp initialize()).
@@ -486,12 +500,15 @@ struct Session {
     targetArena.players[i].z=std::clamp(targetArena.players[i].z+targetArena.grabArcVz[i],-4.5f,5.f);
    }
   }
+  coopEmotes.tick();
+  const bool wasFlow=coop.brothFlowActive();
   coop.tickTimers();
   for(unsigned i=0;i<12;i++) {
    targetArena.reviveCoverActive[i]=coop.hasReviveCover(static_cast<int>(i));
    if((effectivePresence&(1u<<i))==0 || !in[i].connected || in[i].cancel) continue;
-   const auto& p=targetArena.players[i];
+   auto& p=targetArena.players[i];
    if(p.health<=0) continue;
+   if(coop.brothFlowActive()) p.throwCooldown=std::min(p.throwCooldown,0.12f);
    const int sharedTo=coop.tryShareEgg(targetArena,effectivePresence,static_cast<int>(i),in[i].guard,in[i].interact);
    if(sharedTo>=0) {
     ambientText=playerLabel(i)+" shared an egg with "+playerLabel(static_cast<unsigned>(sharedTo))+"!";
@@ -503,9 +520,27 @@ struct Session {
    }
    if((p.events&8u)!=0 && targetArena.boss.state==BossState::Telegraph) {
     coop.triggerSetupOpening(static_cast<int>(i));
-    ambientText="TEAM OPENING +25%!";
+    coopEmotes.trigger(static_cast<int>(i),CoopEmoteKind::NiceDodge);
+    const int bonusPct=(bossModifier==BossModifier::DoubleSetup)?50:kCoopSetupBonusPercent;
+    targetArena.teamSetupBonusPercent=bonusPct;
+    targetArena.teamSetupCreator=static_cast<int>(i);
+    ambientText="TEAM OPENING +"+std::to_string(bonusPct)+"%!";
     ambientTextTicks=90;
    }
+  }
+  if(!wasFlow && coop.brothFlowActive()) {
+   ambientText="BROTH FLOW ACTIVE! Party throws & stagger surging!";
+   ambientTextTicks=150;
+  }
+  if(bossModifier==BossModifier::SpeedBroth && targetArena.bossStaggerTicks==0 && (targetArena.ticks%20u)==0u) {
+   targetArena.bossStaggerMeter=std::min(99,targetArena.bossStaggerMeter+2);
+  }
+  if(coop.setupWindowTicks>0) {
+   targetArena.teamSetupBonusPercent=(bossModifier==BossModifier::DoubleSetup)?50:kCoopSetupBonusPercent;
+   targetArena.teamSetupCreator=coop.setupCreator;
+  } else {
+   targetArena.teamSetupBonusPercent=0;
+   targetArena.teamSetupCreator=-1;
   }
   if(coop.setupWindowTicks>0 && coop.setupCreator>=0) {
    targetArena.teamSetupBonusPercent=kCoopSetupBonusPercent;
@@ -2337,6 +2372,8 @@ struct Session {
   // Technocopia entrance) must not hide the next gate for four seconds.
   line=explorationGoal();
   if(line.empty()) line=areaArrivalLine(world.area,missRamen.sequenceComplete,discoveredBossMask());
+  const auto ev=evaluateLivingEvent(world.area,clock.minuteOfDay);
+  if(ev.active) line+=std::string("\n[")+ev.title+"] "+ev.description;
   ambientText=std::string("Now entering ")+areaShortName(world.area)+".\n"+line;
   ambientTextTicks=240;
  }
@@ -4859,6 +4896,9 @@ struct Session {
    if(tutorialBoss.tick(in,eff,arena)) {
     ambientText=PracticeRoosterTutorial::outroLine();
     ambientTextTicks=240;
+   } else if(tutorialBoss.lastHitTicks==90) {
+    ambientText=tutorialBoss.lastHitCallout();
+    ambientTextTicks=120;
    }
    return;
   }
@@ -5045,7 +5085,23 @@ struct Session {
   if(pressureChallengePending && meal.counterOpen && !pressureChallengeClosedAtCounter) { challenge.openChallenge(); return; }
   // Feel Alive Batch E: the moves tutorial consumes the frame while
   // active (pre-fight only; session.arena is its practice arena).
-  if(tutorial.active) { tutorial.step(in,presence,arena); return; }
+  if(targetChallenge.active) {
+   arena.setPresence(presence&4095u);
+   arena.step(in,profiler);
+   targetChallenge.step(arena,presence&4095u,reducedMotion);
+   ambientText=targetChallenge.bannerText();
+   ambientTextTicks=90;
+   return;
+  }
+  if(tutorial.active) {
+   arena.targetReducedMotion=reducedMotion;
+   tutorial.step(in,presence,arena);
+   if(arena.lastTargetHitTicks==90) {
+    ambientText=arena.targetHitCallout();
+    ambientTextTicks=120;
+   }
+   return;
+  }
   // The tutorial offer: a fresh Dodge edge on any arrival page accepts.
   // Confirm is never consumed here; it falls through to the opening.
   if(tutorialOfferDue() && tutorial.offerStep(in,presence)) { tutorial.begin(presence,arena); return; }
@@ -5204,6 +5260,7 @@ struct Session {
    for(unsigned pi=0;pi<12;pi++) { petPx[pi]=world.walkers[pi].x; petPz[pi]=world.walkers[pi].z; }
    streetPets.step(petPx,petPz,presence);
    coop.tickTimers();
+   coopEmotes.tick();
    for(unsigned ri=0;ri<12;ri++) {
     if((presence&(1u<<ri))!=0 && in[ri].connected && !in[ri].cancel && in[ri].guard && in[ri].dodge) {
      if(coop.regroupPartyToLeader(world,presence,static_cast<int>(ri))) {

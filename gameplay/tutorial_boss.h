@@ -37,6 +37,9 @@ struct PracticeRoosterTutorial {
  int recoveryTicks{};
  int ticks{};
  int skipHoldTicks{};
+ int lastHitPlayer{-1};
+ int lastHitTicks{0};
+ std::array<int,12> hitCounts{};
  bool movedOk{};
  bool threwHitOk{};
  bool readTelegraphOk{};
@@ -55,7 +58,12 @@ struct PracticeRoosterTutorial {
   bossHp = kPracticeRoosterMaxHp;
   bossX = 0.f; bossZ = -2.2f;
   telegraphTicks = 0; recoveryTicks = 0; ticks = 0; skipHoldTicks = 0;
+  lastHitPlayer = -1; lastHitTicks = 0; hitCounts.fill(0);
   movedOk = false; threwHitOk = false; readTelegraphOk = false; helpOrRecoverOk = false;
+ }
+ std::string lastHitCallout() const {
+  if (lastHitPlayer < 0 || lastHitPlayer >= 12 || lastHitTicks <= 0) return "";
+  return "P" + std::to_string(lastHitPlayer + 1) + " HIT THE PRACTICE ROOSTER!";
  }
  void retry() { start(); }
  bool skip() {
@@ -89,6 +97,22 @@ struct PracticeRoosterTutorial {
  bool tick(const std::array<Input,12>& in, unsigned presence, Arena& arena) {
   if (!active) return false;
   ++ticks;
+  if (lastHitTicks > 0) --lastHitTicks;
+  bool eggHit = false;
+  for (auto& e : arena.eggs) {
+   if (!e.active) continue;
+   const float nx = e.x + e.vx * kStep, nz = e.z + e.vz * kStep;
+   const float nh = e.heightAt(e.age + kStep);
+   if (hitsChicken3D({e.x, e.heightAt(e.age), e.z}, {nx, nh, nz}, bossX, bossZ, 0.f)) {
+    if (e.owner >= 0 && e.owner < 12) {
+     lastHitPlayer = e.owner;
+     lastHitTicks = 90;
+     ++hitCounts[static_cast<std::size_t>(e.owner)];
+    }
+    e.active = false;
+    eggHit = true;
+   }
+  }
   bool anyMove = false, anyThrow = false, anyDodge = false, anyGuard = false, anySkipHold = false;
   for (unsigned i = 0; i < 12; ++i) {
    if ((presence & (1u << i)) == 0 || !in[i].connected || in[i].cancel) continue;
@@ -118,7 +142,7 @@ struct PracticeRoosterTutorial {
   if (step == TutorialStep::MoveAndFace && anyMove) {
    movedOk = true;
    step = TutorialStep::CollectAndThrow;
-  } else if (step == TutorialStep::CollectAndThrow && anyThrow) {
+  } else if (step == TutorialStep::CollectAndThrow && (eggHit || anyThrow)) {
    threwHitOk = true;
    bossHp = std::max(60, bossHp - 30);
    telegraphTicks = kPracticeRoosterTelegraphTicks;
@@ -132,7 +156,7 @@ struct PracticeRoosterTutorial {
    for (unsigned i = 0; i < 12; ++i)
     if ((presence & (1u << i)) != 0) arena.players[i].health = std::min(100, arena.players[i].health + 15);
    step = TutorialStep::WinAndContinue;
-  } else if (step == TutorialStep::WinAndContinue && anyThrow) {
+  } else if (step == TutorialStep::WinAndContinue && (eggHit || anyThrow)) {
    bossHp = std::max(0, bossHp - 35);
    if (bossHp == 0) {
     active = false;

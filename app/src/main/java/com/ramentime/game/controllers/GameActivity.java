@@ -437,6 +437,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void setSoloOptions(boolean crew,boolean secondWind); // PLAY-SOLO-1 (Phase 3): additive JNI, 156/139 frame contract untouched.
  private native int companionMask();
  private native int activeBossArenaCue();
+ private native int tutorialHitCue();
+ private native boolean staggerCueActive();
+ private native void startTargetChallenge();
+ private native String cycleBossModifier();
  private boolean soloCrewEnabled=true,soloSecondWindEnabled=false;
  private native int knownPauseFeatures();
  private native String characterText();
@@ -838,6 +842,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private long lastDialogueShownMs=0L;
  private long activeDialogueUntilMs=0L;
  private int lastBossCueCode=-1;
+ private int lastTutorialHitCue=-1;
+ private boolean lastStaggerCue=false;
  private void showHud(CharSequence text) {
   lastHudSource=text;
   if(worldPause!=null)worldPause.setVisibility(inWorld && !paused?View.VISIBLE:View.GONE);
@@ -884,6 +890,19 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    float d=getResources().getDisplayMetrics().density;
    liquidGlassDialogueBg.setColor(LiquidGlassDialoguePolicy.activeFillArgb(highContrastUi));
    liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(LiquidGlassDialoguePolicy.DIALOGUE_STROKE_DP*d)),speakerChanged && LiquidGlassDialoguePolicy.speakerPulseDurationMs(reducedMotionUi)>0?LiquidGlassDialoguePolicy.SPEAKER_TEXT_ARGB:LiquidGlassDialoguePolicy.DIALOGUE_RIM_ARGB);
+   int hitCue=tutorialHitCue();
+   if(hitCue>=0 && hitCue!=lastTutorialHitCue) {
+    int pSlot=hitCue>>1;
+    boolean charged=(hitCue&1)!=0;
+    if(focused && !paused && !videoActive && cues!=null) cues.playTargetHit(charged);
+    if(liquidGlassDialogueBg!=null && LiquidGlassDialoguePolicy.speakerPulseDurationMs(reducedMotionUi)>0) {
+     liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(LiquidGlassDialoguePolicy.DIALOGUE_STROKE_DP*d)),LiquidGlassDialoguePolicy.targetHitAccentArgb(pSlot));
+    }
+   }
+   lastTutorialHitCue=hitCue;
+   boolean staggerNow=staggerCueActive();
+   if(staggerNow && !lastStaggerCue && focused && !paused && !videoActive && cues!=null) cues.playStaggerChime();
+   lastStaggerCue=staggerNow;
    if(hud.getBackground()!=liquidGlassDialogueBg) hud.setBackground(liquidGlassDialogueBg);
   }
   int bossCue=activeBossArenaCue();

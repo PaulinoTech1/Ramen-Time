@@ -37,7 +37,12 @@ inline constexpr int kPetInteractCooldown=120;
 struct StreetPets {
  AreaId area{AreaId::Count};
  int count{};
+ unsigned befriendedAreasMask{0u}; // AAA Wave 2 Slice 8: persistent-in-session pet recognition across districts
  std::array<StreetPet,kMaxStreetPets> pets{};
+ bool areaBefriended(AreaId a) const {
+  const int idx=static_cast<int>(a);
+  return idx>=0 && idx<16 && (befriendedAreasMask&(1u<<static_cast<unsigned>(idx)))!=0u;
+ }
  // Keep pets out of street gates and the Market counter so they never crowd
  // doorways or steal a gate press.
  static bool petSpotClear(AreaId a,float x,float z) {
@@ -149,11 +154,17 @@ struct StreetPets {
  std::string pet(int index,int player,bool raining=false) {
   if(index<0 || index>=count) return "";
   auto& p=pets[static_cast<std::size_t>(index)];
+  const int aIdx=static_cast<int>(area);
+  const bool returning=(aIdx>=0 && aIdx<16) && (befriendedAreasMask&(1u<<static_cast<unsigned>(aIdx)))!=0u;
+  if(aIdx>=0 && aIdx<16) befriendedAreasMask|=(1u<<static_cast<unsigned>(aIdx));
   p.petAnimTicks=kPetAnimDurationTicks;
   p.pettingPlayer=player;
   p.petCooldown=kPetInteractCooldown;
   if(p.kind==PetKind::Dog) { p.followPlayer=player; p.followTicks=240; }
   p.vx=0.f; p.vz=0.f;
+  if(returning) {
+   return std::string(p.name)+" the "+p.breed+" remembers your last visit and trots right over!";
+  }
   if(p.kind==PetKind::Dog)
    return raining
     ? std::string("You pet ")+p.name+" the "+p.breed+". Wet fur, happy tail wagging right through the Worcester rain!"

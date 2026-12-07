@@ -47,7 +47,8 @@ final class CueMixer {
   PICKUP(100,2), PICKUP_FULL(300,2), EMPTY_THROW(250,2), CLUCK(500,3),
   PROP_GRAB(80,2), PROP_SLAM(0,2), PROP_PIN(0,2), PROP_ROLL(0,2),
   PROP_BLAZE(0,2), PROP_LAUNCH(0,2), PROP_LANDING(0,2),
-  BOSS_CUE(450,2), PET_CHIME(300,1), CHEF_CHIME(350,1), SCOOTER_BELL(350,1), REVIVE_CHIME(300,3);
+  BOSS_CUE(450,2), PET_CHIME(300,1), CHEF_CHIME(350,1), SCOOTER_BELL(350,1), REVIVE_CHIME(300,3),
+  TARGET_HIT(40,3), STAGGER_CHIME(250,3);
   final int throttleMs;
   final int priority;
   Kind(int throttleMs,int priority) { this.throttleMs=throttleMs; this.priority=priority; }
@@ -170,6 +171,8 @@ final class CueMixer {
    case CHEF_CHIME: return concat(tone(523,60),tone(659,80));
    case SCOOTER_BELL: return concat(tone(1760,45),concat(silence(25),tone(2093,70)));
    case REVIVE_CHIME: return concat(tone(440,55),concat(tone(554,55),tone(659,90)));
+   case TARGET_HIT: return targetHitPcm(hz!=0);
+   case STAGGER_CHIME: return staggerChimePcm();
    default: return new short[0];
   }
  }
@@ -196,6 +199,14 @@ final class CueMixer {
    case 17: return concat(tone(988,65),tone(1318,95)); // TruffleTyrant: cloche lift
    default: return mix(tone(220,280),mix(tone(330,240),sweep(440,880,260))); // SusanoChicken: susano resonance
   }
+ }
+ /** AAA Wave 2 Slice 6: Crisp harmonic ping when a thrown egg hits the tutorial target. */
+ static short[] targetHitPcm(boolean charged) {
+  return charged ? concat(tone(880, 45), tone(1320, 85)) : tone(740, 65);
+ }
+ /** AAA Wave 2 Slice 7: Rising golden chime when a boss enters Stagger! */
+ static short[] staggerChimePcm() {
+  return concat(tone(523, 55), concat(tone(659, 55), tone(1046, 120)));
  }
  private static short[] noise(int ms,double level) {
   int n=Math.max(1,ms*RATE/1000); short[] out=new short[n]; long seed=0x5DEECE66DL+ms;

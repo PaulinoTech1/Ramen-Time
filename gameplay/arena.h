@@ -189,6 +189,32 @@ struct Arena {
  int bossHitFlashTicks{0};
  std::array<int,12> grabArcTicks{};
  std::array<float,12> grabArcVx{}, grabArcVz{};
+ // AAA Wave 2 Slice 6: moving non-combat tutorial target & party-wide hit attribution
+ bool targetMoves{false};
+ bool targetReducedMotion{false};
+ float targetX{0.f}, targetZ{-2.f};
+ int lastTargetHitPlayer{-1}, lastTargetHitTicks{0};
+ bool lastTargetHitCharged{false};
+ std::array<int,12> targetHitCounts{};
+ // AAA Wave 2 Slice 7: boss stagger choreography (threshold 100 -> 150-tick +30% damage window)
+ int bossStaggerMeter{0};
+ int bossStaggerTicks{0};
+ void resetTargetStats() { targetX=0.f; targetZ=-2.f; lastTargetHitPlayer=-1; lastTargetHitTicks=0; lastTargetHitCharged=false; targetHitCounts.fill(0); }
+ std::string targetHitCallout() const {
+  if(lastTargetHitPlayer<0 || lastTargetHitPlayer>=12 || lastTargetHitTicks<=0) return "";
+  std::string out="P"+std::to_string(lastTargetHitPlayer+1)+" HIT THE TARGET!";
+  if(lastTargetHitCharged) out+=" (CHARGED!)";
+  int scorers=0;
+  for(int i=0;i<12;++i) if(targetHitCounts[static_cast<std::size_t>(i)]>0) ++scorers;
+  if(scorers>=2) {
+   out+=" | Hits:";
+   for(int i=0;i<12;++i) {
+    const int c=targetHitCounts[static_cast<std::size_t>(i)];
+    if(c>0) out+=" P"+std::to_string(i+1)+"="+std::to_string(c);
+   }
+  }
+  return out;
+ }
  // The boss a lock-on aims at: the Golden Chicken in a combat arena, or the
  // regional boss the encounter publishes before each step.
  bool fightTargetValid{}; float fightTargetX{},fightTargetZ{};
@@ -206,8 +232,8 @@ struct Arena {
  // touching the fight target itself (unlike endFightTarget).
  void clearAllLocks() { for(auto& p:players) breakLock(p); }
  void endFightTarget() { fightTargetValid=false; for(auto& p:players) { breakLock(p); p.aiming=false; } }
- float fightTargetPosX() const { return combat?boss.x:fightTargetX; }
- float fightTargetPosZ() const { return combat?boss.z:fightTargetZ; }
+ float fightTargetPosX() const { return combat?boss.x:(targetMoves?targetX:fightTargetX); }
+ float fightTargetPosZ() const { return combat?boss.z:(targetMoves?targetZ:fightTargetZ); }
  float playerHalfWidth() const { return wideArena?kMarketPlayerHalfWidth:7.f; }
  float projectileHalfWidth() const { return wideArena?kMarketProjectileHalfWidth:8.f; }
  explicit Arena(bool enableCombat=false):combat(enableCombat),wideArena(enableCombat) { if(combat) targetHealth=600; for(int p=0;p<12;++p) { players[p].x=pad(p); players[p].z=padZ(p); if(combat) players[p].inventory=12; } }
@@ -246,6 +272,18 @@ struct Arena {
   }
   // Living Arena: the Market is laid out for the boss phase, and a prop hit freezes the whole fight briefly (hit-stop).
   if(combat) { props.ensureLayout(boss.phase); if(props.hitStop>0) { --props.hitStop; return; } }
+  if(lastTargetHitTicks>0) --lastTargetHitTicks;
+  if(bossStaggerTicks>0) --bossStaggerTicks;
+  if(!combat && targetMoves) {
+   const float t=static_cast<float>(ticks);
+   if(targetReducedMotion) {
+    targetX=std::sin(t*0.010f)*1.4f;
+    targetZ=-2.0f;
+   } else {
+    targetX=std::sin(t*0.025f)*3.2f;
+    targetZ=-2.0f+std::sin(t*0.050f)*0.9f;
+   }
+  }
   // Charge-stack grouping (Batch G): derived ONCE per tick, BEFORE the
   // per-player loop, from positions/start-ticks as of the START of the
   // tick, so all releases this tick read the same groups and slot order
@@ -432,7 +470,27 @@ struct Arena {
    const float nx=e.x+e.vx*kStep,nz=e.z+e.vz*kStep;
    const float nextHeight=e.heightAt(e.age+kStep);
    if(combat && boss.orbitBlocks(nx,nz)) { e.active=false; ++boss.telemetry.eggsBlocked; continue; } // Golden Egg Orbit intercepts the throw
-   if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},combat?boss.x:0,combat?boss.z:-2,combat?boss.height:0)) { int hitDmg=(e.stacked?e.damage*3/2:e.damage); if(teamSetupBonusPercent>0 && e.owner!=teamSetupCreator) { hitDmg=hitDmg*(100+teamSetupBonusPercent)/100; teamSetupBonusPercent=0; teamSetupCreator=-1; } targetHealth=std::max(0,targetHealth-hitDmg); if(combatJuiceEnabled) { bossHitFlashTicks=6; if(e.fullCharge && hitStopTicks==0) hitStopTicks=3; } /* charge-stack hit-time 1.5x (integer math, truncation); flat bonuses below stay unmultiplied */ if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-5); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-5); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?2:1; } }
+   const float tx=combat?boss.x:(targetMoves?targetX:0.f);
+   const float tz=combat?boss.z:(targetMoves?targetZ:-2.f);
+   if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},tx,tz,combat?boss.height:0)) {
+    int hitDmg=(e.stacked?e.damage*3/2:e.damage);
+    if(teamSetupBonusPercent>0 && e.owner!=teamSetupCreator) { hitDmg=hitDmg*(100+teamSetupBonusPercent)/100; teamSetupBonusPercent=0; teamSetupCreator=-1; }
+    if(combat && combatJuiceEnabled) {
+     if(bossStaggerTicks>0) {
+      hitDmg=hitDmg*130/100;
+     } else {
+      bossStaggerMeter+=e.fullCharge?30:10;
+      if(bossStaggerMeter>=100) { bossStaggerMeter=0; bossStaggerTicks=150; }
+     }
+    }
+    targetHealth=std::max(0,targetHealth-hitDmg);
+    if(!combat && e.owner>=0 && e.owner<12) {
+     lastTargetHitPlayer=e.owner;
+     lastTargetHitTicks=90;
+     lastTargetHitCharged=e.fullCharge;
+     ++targetHitCounts[static_cast<std::size_t>(e.owner)];
+    }
+    if(combatJuiceEnabled) { bossHitFlashTicks=6; if(e.fullCharge && hitStopTicks==0) hitStopTicks=3; } /* charge-stack hit-time 1.5x (integer math, truncation); flat bonuses below stay unmultiplied */ if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-5); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-5); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?2:1; } }
     // Mastery XP: a hit on a valid target (the boss) is a meaningful use.
     // Charged hits train Pressure Extraction and Tare Reduction; any hit
     // trains Chintan Clarification; a bounced hit trains Noodle Fold; a hit

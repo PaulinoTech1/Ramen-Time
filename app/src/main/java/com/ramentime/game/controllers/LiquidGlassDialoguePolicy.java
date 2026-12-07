@@ -72,4 +72,14 @@ final class LiquidGlassDialoguePolicy {
   }
   return true;
  }
+ /** AAA Wave 2 Slice 6: Player-slot accent tint for tutorial target hit rim highlights. */
+ static int targetHitAccentArgb(int playerSlot) {
+  final int[] palette = {
+   0xFF33ADEF, 0xFFFF852E, 0xFFB366E6, 0xFF4DD180,
+   0xFFEBEBE0, 0xFF0D8C8C, 0xFFE62633, 0xFF1F6B47,
+   0xFF9EDBFF, 0xFFE64D99, 0xFF8C6133, 0xFF99E640
+  };
+  if (playerSlot < 0 || playerSlot >= palette.length) return DIALOGUE_RIM_ARGB;
+  return palette[playerSlot];
+ }
 }

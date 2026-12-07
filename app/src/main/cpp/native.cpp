@@ -1150,16 +1150,35 @@ void drawTutorial() {
   contactShadow(p.x,p.z,.48f,.32f);
   drawPlayer(i,p,arena.ticks,true);
  }
- // The practice target: a post with a round-ish top plate at the
- // arena's non-combat hit point, plus a health bar that empties as
- // eggs land and refills when the lesson resets it.
- contactShadow(0,-2,.6f,.4f);
- box(0,.5f,-2,.18f,1.f,.18f,.4f,.28f,.16f);
- box(0,1.05f,-2,.8f,.12f,.8f,.85f,.6f,.25f);
- box(0,1.35f,-2,.5f,.5f,.5f,.9f,.65f,.15f);
+ // AAA Wave 2 Slice 6: moving practice target at live (arena.targetX, arena.targetZ),
+ // or Ajitama Accuracy Challenge target when session.targetChallenge.active.
+ const bool chalActive = session.targetChallenge.active;
+ const float tx = chalActive ? session.targetChallenge.targetX : (arena.targetMoves ? arena.targetX : 0.f);
+ const float tz = chalActive ? session.targetChallenge.targetZ : (arena.targetMoves ? arena.targetZ : -2.f);
+ const bool hitFlash = arena.lastTargetHitTicks > 66 && arena.lastTargetHitPlayer >= 0 && arena.lastTargetHitPlayer < 12;
+ const float wobbleX = hitFlash ? std::sin(static_cast<float>(arena.lastTargetHitTicks) * 1.3f) * 0.14f : 0.f;
+ const float px = tx + wobbleX;
+ const float* hitCol = (arena.lastTargetHitTicks > 0 && arena.lastTargetHitPlayer >= 0 && arena.lastTargetHitPlayer < 12)
+  ? colors[arena.lastTargetHitPlayer] : nullptr;
+ contactShadow(px,tz,.6f,.4f);
+ box(px,.5f,tz,.18f,1.f,.18f,.4f,.28f,.16f);
+ box(px,1.05f,tz,.8f,.12f,.8f, hitCol ? hitCol[0] : .85f, hitCol ? hitCol[1] : .6f, hitCol ? hitCol[2] : .25f);
+ box(px,1.35f,tz,.5f,.5f,.5f, hitFlash ? 1.f : .9f, hitFlash ? .95f : .65f, hitFlash ? .65f : .15f);
+ if (hitCol != nullptr) {
+  box(px, 0.04f, tz, 1.05f, 0.025f, 1.05f, hitCol[0], hitCol[1], hitCol[2]);
+  box(px + 0.42f, 1.68f, tz, 0.14f, 0.14f, 0.14f, hitCol[0], hitCol[1], hitCol[2]);
+ }
+ if (chalActive && session.targetChallenge.goldenWindow) {
+  box(px, 0.05f, tz, 1.35f, 0.03f, 1.35f, 0.98f, 0.84f, 0.22f);
+ }
+ if (hitFlash) {
+  const float sparkRise = static_cast<float>(90 - arena.lastTargetHitTicks) * 0.03f;
+  box(px - 0.36f, 1.45f + sparkRise, tz + 0.12f, 0.10f, 0.10f, 0.10f, 1.0f, 0.92f, 0.35f);
+  box(px + 0.36f, 1.55f + sparkRise, tz - 0.12f, 0.10f, 0.10f, 0.10f, 1.0f, 0.72f, 0.28f);
+ }
  const float frac=std::clamp(float(arena.targetHealth)/100.f,0.f,1.f);
- box(0,2.1f,-2,2.f,.08f,.1f,.12f,.12f,.12f);
- if(frac>0) box(-(1.f-frac),2.1f,-2,2.f*frac,.08f,.1f,.2f,.8f,.3f);
+ box(px,2.1f,tz,2.f,.08f,.1f,.12f,.12f,.12f);
+ if(frac>0) box(px-(1.f-frac),2.1f,tz,2.f*frac,.08f,.1f, hitCol ? hitCol[0] : .2f, hitCol ? hitCol[1] : .8f, hitCol ? hitCol[2] : .3f);
  drawThrownEggs(arena); // thrown eggs are visible in flight here, through the shared draw
  // The large button picture for the current lesson (Boss 2026-11-24):
  // a 1.7-unit glyph above the practice target, animated by the lesson
@@ -2398,9 +2417,11 @@ void drawTutorialBoss(unsigned presence) {
  const float leanZ = (tb.recoveryTicks > 0) ? 0.28f : 0.f;
  const float rx = tb.bossX + rattleX, rz = tb.bossZ + leanZ;
  contactShadow(rx, rz, 0.62f, 0.48f, 0.26f);
- const float bodyR = (tb.telegraphTicks > 0) ? 0.98f : 0.86f;
- const float bodyG = (tb.telegraphTicks > 0) ? 0.42f : 0.32f;
- const float bodyB = (tb.telegraphTicks > 0) ? 0.14f : 0.18f;
+ constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
+ const bool roosterFlash = tb.lastHitTicks > 66 && tb.lastHitPlayer >= 0 && tb.lastHitPlayer < 12;
+ const float bodyR = roosterFlash ? colors[tb.lastHitPlayer][0] : ((tb.telegraphTicks > 0) ? 0.98f : 0.86f);
+ const float bodyG = roosterFlash ? colors[tb.lastHitPlayer][1] : ((tb.telegraphTicks > 0) ? 0.42f : 0.32f);
+ const float bodyB = roosterFlash ? colors[tb.lastHitPlayer][2] : ((tb.telegraphTicks > 0) ? 0.14f : 0.18f);
  box(rx, 0.65f, rz, 0.48f, 0.46f, 0.40f, bodyR, bodyG, bodyB);
  box(rx, 1.24f, rz + 0.14f, 0.26f, 0.24f, 0.26f, 0.94f, 0.86f, 0.72f);
  box(rx, 1.54f, rz + 0.14f, 0.10f, 0.14f, 0.22f, 0.92f, 0.16f, 0.14f);
@@ -2442,6 +2463,13 @@ void drawRegionalFight() {
   }
   if (session.coop.setupWindowTicks > 0) {
    box(rf.bossX(), 0.06f, rf.bossZ(), 1.45f, 0.04f, 1.45f, 0.98f, 0.84f, 0.22f);
+  }
+ }
+ // AAA Wave 2 Slice 7: orbiting golden stagger stars when boss is staggered
+ if (ra.bossStaggerTicks > 0) {
+  for (int s = 0; s < 3; ++s) {
+   const float a = static_cast<float>(ra.ticks) * 0.16f + static_cast<float>(s) * 2.0943951f;
+   box(rf.bossX() + std::cos(a) * 0.72f, 2.05f, rf.bossZ() + std::sin(a) * 0.72f, 0.14f, 0.14f, 0.14f, 0.99f, 0.86f, 0.24f);
   }
  }
  // Sprint item 4 (regional seat batching): the contact-shadow run the
@@ -2735,7 +2763,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    else if(session.map.open) drawMap();
    else if(session.fortuneBlocking()) drawFortune();
    else if(session.world.exploring) drawDistrict(drawMask);
-   else if(session.tutorial.active) drawTutorial();
+   else if(session.tutorial.active || session.targetChallenge.active) drawTutorial();
    else if(!opening.fightReady()) drawOpening(opening,drawMask);
    else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask);
    else vkDrawFightScene();
@@ -2851,6 +2879,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   flushBoxes(); submitLegacy(vertices.data(),mesh.size(),r,g,b);
  };
  if(arena.combat) drawArenaProps(arena,ring); // Living Arena: the Market's props, the prompts, the Chicken's marked throws, impacts
+ if(boss.staggered() || arena.bossStaggerTicks>0) {
+  for(int s=0;s<3;++s) {
+   const float a=static_cast<float>(arena.ticks)*0.16f+static_cast<float>(s)*2.0943951f;
+   box(boss.x+std::cos(a)*0.78f,2.15f+boss.height,boss.z+std::sin(a)*0.78f,0.14f,0.14f,0.14f,0.99f,0.86f,0.24f);
+  }
+ }
  const bool cutsceneActive=session.transitionCutscene.active();
  const float cutsceneYOffset=cutsceneActive?session.transitionCutscene.renderYOffset():0.f;
  const float renderHeight=std::max(0.f,boss.height+cutsceneYOffset); // the shadow and the airborne marker follow the RENDERED model, not the frozen gameplay height
@@ -4093,6 +4127,31 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
   return (id<<1)|tel;
  }
  return -1;
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_tutorialHitCue(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ if(session.tutorial.active && session.arena.lastTargetHitTicks==90 && session.arena.lastTargetHitPlayer>=0) {
+  return (session.arena.lastTargetHitPlayer<<1)|(session.arena.lastTargetHitCharged?1:0);
+ }
+ if(session.tutorialBoss.active && session.tutorialBoss.lastHitTicks==90 && session.tutorialBoss.lastHitPlayer>=0) {
+  return (session.tutorialBoss.lastHitPlayer<<1);
+ }
+ return -1;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_staggerCueActive(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ if(session.bossFightActive() && session.arena.bossStaggerTicks==150) return JNI_TRUE;
+ if(session.regionalActive() && session.regional->arena().bossStaggerTicks==150) return JNI_TRUE;
+ return JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_startTargetChallenge(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ session.targetChallenge.start();
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_cycleBossModifier(JNIEnv* env,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ session.bossModifier=ramen::cycleBossModifier(session.bossModifier);
+ return env->NewStringUTF(ramen::bossModifierLabel(session.bossModifier));
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginTechnocopiaRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginTechnocopiaRestore(); }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveTechnocopia(JNIEnv* env,jobject) {

@@ -141,6 +141,8 @@ final class CuePlayer {
  void playChefChime() { offer(CueMixer.Kind.CHEF_CHIME,0,0); }
  void playScooterBell() { offer(CueMixer.Kind.SCOOTER_BELL,0,0); }
  void playReviveChime() { offer(CueMixer.Kind.REVIVE_CHIME,0,0); }
+ void playTargetHit(boolean charged) { offer(CueMixer.Kind.TARGET_HIT,charged?1:0,0); }
+ void playStaggerChime() { offer(CueMixer.Kind.STAGGER_CHIME,0,0); }
  /** Caller-thread dispatch: throttle gate plus bounded-queue offer under
   * one short lock, then a Handler post. No synthesis and no AudioTrack
   * work runs here, so a cue can never stall the UI thread in audioserver. */

@@ -24,15 +24,30 @@ struct CoopActionState {
  int totalShares{};
  int totalSetups{};
  int totalRegroups{};
+ // AAA Wave 2 Slice 7: Party Broth Flow meter (filled by shares, setups, and revive cover -> 480-tick flow)
+ int brothFlowMeter{0};
+ int brothFlowTicks{0};
+ bool brothFlowActive() const { return brothFlowTicks > 0; }
+ void addBrothFlow(int amount) {
+  if (amount <= 0 || brothFlowTicks > 0) return;
+  brothFlowMeter += amount;
+  if (brothFlowMeter >= 100) {
+   brothFlowMeter = 0;
+   brothFlowTicks = 480;
+  }
+ }
  void resetForFight() {
   reviveCoverTicks.fill(0);
   setupWindowTicks = 0;
   setupCreator = -1;
   shareLatch.fill(false);
+  brothFlowMeter = 0;
+  brothFlowTicks = 0;
  }
  void tickTimers() {
   for (auto& t : reviveCoverTicks) if (t > 0) --t;
   if (setupWindowTicks > 0) { --setupWindowTicks; if (setupWindowTicks == 0) setupCreator = -1; }
+  if (brothFlowTicks > 0) --brothFlowTicks;
  }
  // 1. Help Up & Cover: deterministic nearest downed teammate (ties break by lowest slot).
  int nearestDownedTeammate(const Arena& arena, unsigned presence, int helper) const {
@@ -55,6 +70,7 @@ struct CoopActionState {
   if (target < 0) return false;
   reviveCoverTicks[static_cast<std::size_t>(helper)] = kCoopReviveCoverTicks;
   reviveCoverTicks[static_cast<std::size_t>(target)] = kCoopReviveCoverTicks;
+  addBrothFlow(25);
   return true;
  }
  bool hasReviveCover(int player) const {
@@ -82,6 +98,7 @@ struct CoopActionState {
   --g.inventory;
   ++arena.players[static_cast<std::size_t>(best)].inventory;
   ++totalShares;
+  addBrothFlow(35);
   return best;
  }
  // 3. Set Up a Teammate: dodging a telegraphed strike creates a team opening.
@@ -90,6 +107,7 @@ struct CoopActionState {
   setupCreator = creator;
   setupWindowTicks = kCoopSetupWindowTicks;
   ++totalSetups;
+  addBrothFlow(40);
  }
  int applySetupBonusDamage(int attacker, int baseDamage) {
   if (setupWindowTicks <= 0 || attacker < 0 || attacker >= 12 || attacker == setupCreator) return baseDamage;
