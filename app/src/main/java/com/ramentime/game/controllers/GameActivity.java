@@ -436,6 +436,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native void setVideoArmed(boolean armed); // Video cutscene: arm the video phase; direct on the GL thread (surface creation) or via queueEvent (resume); additive JNI, the 156/139 frame contract is untouched.
  private native void setSoloOptions(boolean crew,boolean secondWind); // PLAY-SOLO-1 (Phase 3): additive JNI, 156/139 frame contract untouched.
  private native int companionMask();
+ private native int activeBossArenaCue();
  private boolean soloCrewEnabled=true,soloSecondWindEnabled=false;
  private native int knownPauseFeatures();
  private native String characterText();
@@ -826,6 +827,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private CharSequence lastHudSource="";
  private android.graphics.drawable.GradientDrawable liquidGlassDialogueBg=null;
+ private boolean highContrastUi=false;
+ private boolean reducedMotionUi=false;
+ private String lastDialogueSpeaker="";
+ private int lastDialoguePriority=0;
+ private String lastDialogueText="";
+ private long lastDialogueShownMs=0L;
+ private long activeDialogueUntilMs=0L;
+ private int lastBossCueCode=-1;
  private void showHud(CharSequence text) {
   lastHudSource=text;
   if(worldPause!=null)worldPause.setVisibility(inWorld && !paused?View.VISIBLE:View.GONE);
@@ -855,15 +864,34 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   boolean hudHidden=TextHidePolicy.hidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   if(hudHidden) hudScroll.setVisibility(View.GONE);
   else if(!paused && !liveFight && text.length()>0) {
+   String rawStr=text.toString();
+   int prio=inOpening?LiquidGlassDialoguePolicy.PRIORITY_STORY_NPC:(bossSuite?LiquidGlassDialoguePolicy.PRIORITY_BOSS_DIALOGUE:LiquidGlassDialoguePolicy.PRIORITY_AMBIENT_BANTER);
+   long nowMs=android.os.SystemClock.uptimeMillis();
+   if(LiquidGlassDialoguePolicy.shouldDisplay(prio,rawStr,nowMs,lastDialoguePriority,lastDialogueText,activeDialogueUntilMs,lastDialogueText,lastDialogueShownMs)) {
+    lastDialoguePriority=prio; lastDialogueText=rawStr; lastDialogueShownMs=nowMs; activeDialogueUntilMs=nowMs+2200L;
+   }
+   String speaker=VoicePolicy.extractSpeaker(rawStr);
+   boolean speakerChanged=speaker!=null && !speaker.isEmpty() && !speaker.equals(lastDialogueSpeaker);
+   if(speaker!=null && !speaker.isEmpty()) lastDialogueSpeaker=speaker;
    if(liquidGlassDialogueBg==null) {
     float d=getResources().getDisplayMetrics().density;
     liquidGlassDialogueBg=new android.graphics.drawable.GradientDrawable();
-    liquidGlassDialogueBg.setColor(LiquidGlassDialoguePolicy.activeFillArgb(false));
-    liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(LiquidGlassDialoguePolicy.DIALOGUE_STROKE_DP*d)),LiquidGlassDialoguePolicy.DIALOGUE_RIM_ARGB);
     liquidGlassDialogueBg.setCornerRadius(LiquidGlassDialoguePolicy.DIALOGUE_CORNER_DP*d);
    }
-   if(hudScroll.getBackground()!=liquidGlassDialogueBg) hudScroll.setBackground(liquidGlassDialogueBg);
+   float d=getResources().getDisplayMetrics().density;
+   liquidGlassDialogueBg.setColor(LiquidGlassDialoguePolicy.activeFillArgb(highContrastUi));
+   liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(LiquidGlassDialoguePolicy.DIALOGUE_STROKE_DP*d)),speakerChanged && LiquidGlassDialoguePolicy.speakerPulseDurationMs(reducedMotionUi)>0?LiquidGlassDialoguePolicy.SPEAKER_TEXT_ARGB:LiquidGlassDialoguePolicy.DIALOGUE_RIM_ARGB);
+   if(hud.getBackground()!=liquidGlassDialogueBg) hud.setBackground(liquidGlassDialogueBg);
   }
+  int bossCue=activeBossArenaCue();
+  if(bossCue>=0 && bossCue!=lastBossCueCode) {
+   int bIdx=bossCue>>1;
+   boolean telegraph=(bossCue&1)!=0;
+   if(telegraph || (lastBossCueCode>>1)!=bIdx) {
+    if(focused && !paused && !videoActive && cues!=null) cues.playBossSignatureCue(bIdx);
+   }
+  }
+  lastBossCueCode=bossCue;
   hud.setAccessibilityHidden(TextHidePolicy.accessibilityHidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString()));
   textToggleOffered=TextHidePolicy.offered(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   refreshTextToggle();

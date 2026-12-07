@@ -180,6 +180,15 @@ struct Arena {
  bool wideArena{};
  int encounterPartySize{1};
  unsigned companionMask{0u}; // PLAY-SOLO-1 (Phase 3): transient NPC companion slots (never scaled into boss HP, never serialized)
+ // AAA Slice 1.2 + 2.1: transient co-op combat math & kinesthetics (all 0/false by default -> HOST_BENCH_CHECKSUM=3329 untouched)
+ std::array<bool,12> reviveCoverActive{};
+ int teamSetupBonusPercent{0};
+ int teamSetupCreator{-1};
+ bool combatJuiceEnabled{false};
+ int hitStopTicks{0};
+ int bossHitFlashTicks{0};
+ std::array<int,12> grabArcTicks{};
+ std::array<float,12> grabArcVx{}, grabArcVz{};
  // The boss a lock-on aims at: the Golden Chicken in a combat arena, or the
  // regional boss the encounter publishes before each step.
  bool fightTargetValid{}; float fightTargetX{},fightTargetZ{};
@@ -423,7 +432,7 @@ struct Arena {
    const float nx=e.x+e.vx*kStep,nz=e.z+e.vz*kStep;
    const float nextHeight=e.heightAt(e.age+kStep);
    if(combat && boss.orbitBlocks(nx,nz)) { e.active=false; ++boss.telemetry.eggsBlocked; continue; } // Golden Egg Orbit intercepts the throw
-   if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},combat?boss.x:0,combat?boss.z:-2,combat?boss.height:0)) { targetHealth=std::max(0,targetHealth-(e.stacked?e.damage*3/2:e.damage)); /* charge-stack hit-time 1.5x (integer math, truncation); flat bonuses below stay unmultiplied */ if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-5); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-5); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?2:1; } }
+   if(targetHealth>0 && hitsChicken3D({e.x,e.heightAt(e.age),e.z},{nx,nextHeight,nz},combat?boss.x:0,combat?boss.z:-2,combat?boss.height:0)) { int hitDmg=(e.stacked?e.damage*3/2:e.damage); if(teamSetupBonusPercent>0 && e.owner!=teamSetupCreator) { hitDmg=hitDmg*(100+teamSetupBonusPercent)/100; teamSetupBonusPercent=0; teamSetupCreator=-1; } targetHealth=std::max(0,targetHealth-hitDmg); if(combatJuiceEnabled) { bossHitFlashTicks=6; if(e.fullCharge && hitStopTicks==0) hitStopTicks=3; } /* charge-stack hit-time 1.5x (integer math, truncation); flat bonuses below stay unmultiplied */ if(e.fullCharge && soy[static_cast<std::size_t>(e.owner)]==Soy::OpenBroth) targetHealth=std::max(0,targetHealth-5); const auto& ob=build[static_cast<std::size_t>(e.owner)]; if(combat) { if(ob.spicyMiso) { const float odx=players[static_cast<std::size_t>(e.owner)].x-boss.x,odz=players[static_cast<std::size_t>(e.owner)].z-boss.z; if(odx*odx+odz*odz<=9.f) targetHealth=std::max(0,targetHealth-5); } if(e.fullCharge && ob.thunderingShoyu) targetHealth=std::max(0,targetHealth-5); if(e.fullCharge && ob.garlicMark) { if(garlicMarkTicks>0) targetHealth=std::max(0,targetHealth-3); garlicMarkTicks=180; garlicMarkCutsDamage=ob.midnightTonkotsu; } if(ob.chiliBurn) { burnTicks=180; burnTick=0; burnDamage=ob.smokedInferno?2:1; } }
     // Mastery XP: a hit on a valid target (the boss) is a meaningful use.
     // Charged hits train Pressure Extraction and Tare Reduction; any hit
     // trains Chintan Clarification; a bounced hit trains Noodle Fold; a hit
@@ -463,7 +472,7 @@ struct Arena {
      // More players bring greater attack pressure, not another HP increase.
      // Latch the party size for this fight; losing a teammate does not lower it.
      bossDmg=std::min(80,bossDmg*damageScalePercent(encounterPartySize)/100);
-     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) { bossDmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; } p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
+     bossDmg=bossDmg*build[i].bossDamagePercent/100; if(garlicMarkTicks>0 && garlicMarkCutsDamage) bossDmg=bossDmg*90/100; if(p.charging && build[i].chargeShield) bossDmg=bossDmg*(100-build[i].chargeShieldPercent)/100; if(p.guarding) { bossDmg/=2; ++guardBlocks[static_cast<std::size_t>(i)]; } if(reviveCoverActive[static_cast<std::size_t>(i)]) bossDmg=std::max(1,bossDmg/2); p.health=std::max(0,p.health-bossDmg); p.events|=32; boss.hitMask|=1u<<i; if(p.charging && build[i].chargeShield) grantMastery(i,kTechBrothEmulsification); grantMastery(i,kTechChashuBraise);
      if(boss.attack==BossAttack::Cluck) p.events|=64;
      if(boss.attack==BossAttack::Scream) p.events|=512;
      if(boss.attack==BossAttack::Teleport) p.events|=1024;
@@ -471,8 +480,16 @@ struct Arena {
      if(boss.attack==BossAttack::Electric && soy[i]==Soy::Static) { p.chargeTicks=60; p.chargeTime=1.f; }
      if(boss.stuns() && p.health>0 && p.stunImmuneTicks==0) { p.stunTicks=(soy[i]==Soy::White?27:45)*build[i].stunPercent/100; p.stunImmuneTicks=soy[i]==Soy::Resonant?300:150; }
      if(boss.poisons() && (p.health>0 || boss.phase==3) && (p.poisonImmuneTicks==0 || boss.phase==3)) { p.poisonDoses=std::min(soy[i]==Soy::Antivenom?1:2,p.poisonDoses+1); p.events|=4096; }
-     if(boss.grabs() && p.health>0) { // thrown 4 units away; a contagious thrown player infects teammates on landing
-      const float grabThrow=soy[i]==Soy::Storm?2.f:4.f; p.x=std::clamp(p.x+boss.directionX*grabThrow,-playerHalfWidth(),playerHalfWidth()); p.z=std::clamp(p.z+boss.directionZ*grabThrow,-4.5f,5.f); p.events|=8192;
+     if(boss.grabs() && p.health>0) { // thrown 4 units away; smooth 14-tick arc when combatJuiceEnabled
+      const float grabThrow=soy[i]==Soy::Storm?2.f:4.f;
+      if(combatJuiceEnabled) {
+       grabArcTicks[static_cast<std::size_t>(i)]=14;
+       grabArcVx[static_cast<std::size_t>(i)]=boss.directionX*(grabThrow/14.f);
+       grabArcVz[static_cast<std::size_t>(i)]=boss.directionZ*(grabThrow/14.f);
+      } else {
+       p.x=std::clamp(p.x+boss.directionX*grabThrow,-playerHalfWidth(),playerHalfWidth()); p.z=std::clamp(p.z+boss.directionZ*grabThrow,-4.5f,5.f);
+      }
+      p.events|=8192;
       if(p.poisonDoses>=2) for(int j=0;j<12;j++) if(j!=i && players[j].connected && players[j].health>0 && players[j].poisonDoses==0) { float dx=players[j].x-p.x,dz=players[j].z-p.z; if(dx*dx+dz*dz<=1.f) { players[j].poisonDoses=1; players[j].events|=4096; } }
      }
     }
@@ -492,6 +509,7 @@ struct Arena {
     if(garlicMarkTicks>0 && garlicMarkCutsDamage) damage=damage*90/100;
     if(p.charging && build[i].chargeShield) damage=damage*(100-build[i].chargeShieldPercent)/100;
     if(p.guarding) { damage/=2; ++guardBlocks[static_cast<std::size_t>(i)]; }
+    if(reviveCoverActive[static_cast<std::size_t>(i)]) damage=std::max(1,damage/2);
     p.health=std::max(0,p.health-damage); p.events|=32; cancelActions(i); f.active=false; break;
    }
   }

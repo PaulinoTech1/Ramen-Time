@@ -136,6 +136,11 @@ final class CuePlayer {
  void playPropBlaze() { offer(CueMixer.Kind.PROP_BLAZE,0,0); } // lantern: swing, then fire
  void playPropLaunch() { offer(CueMixer.Kind.PROP_LAUNCH,0,0); } // debris: launch, crash
  void playPropLanding() { offer(CueMixer.Kind.PROP_LANDING,0,0); } // the Chicken's thrown prop lands
+ void playBossSignatureCue(int bossIndex) { offer(CueMixer.Kind.BOSS_CUE,bossIndex,0); }
+ void playPetChime() { offer(CueMixer.Kind.PET_CHIME,0,0); }
+ void playChefChime() { offer(CueMixer.Kind.CHEF_CHIME,0,0); }
+ void playScooterBell() { offer(CueMixer.Kind.SCOOTER_BELL,0,0); }
+ void playReviveChime() { offer(CueMixer.Kind.REVIVE_CHIME,0,0); }
  /** Caller-thread dispatch: throttle gate plus bounded-queue offer under
   * one short lock, then a Handler post. No synthesis and no AudioTrack
   * work runs here, so a cue can never stall the UI thread in audioserver. */

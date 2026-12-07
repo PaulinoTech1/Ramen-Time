@@ -46,7 +46,8 @@ final class CueMixer {
   GROUND_IMPACT(0,3), THROW(0,2), DODGE(0,2), GATE(0,2), RAIN(500,0),
   PICKUP(100,2), PICKUP_FULL(300,2), EMPTY_THROW(250,2), CLUCK(500,3),
   PROP_GRAB(80,2), PROP_SLAM(0,2), PROP_PIN(0,2), PROP_ROLL(0,2),
-  PROP_BLAZE(0,2), PROP_LAUNCH(0,2), PROP_LANDING(0,2);
+  PROP_BLAZE(0,2), PROP_LAUNCH(0,2), PROP_LANDING(0,2),
+  BOSS_CUE(450,2), PET_CHIME(300,1), CHEF_CHIME(350,1), SCOOTER_BELL(350,1), REVIVE_CHIME(300,3);
   final int throttleMs;
   final int priority;
   Kind(int throttleMs,int priority) { this.throttleMs=throttleMs; this.priority=priority; }
@@ -164,7 +165,36 @@ final class CueMixer {
    case PROP_BLAZE: return concat(sweep(380,1300,130),mix(noise(300,.45),sweep(240,120,300)));
    case PROP_LAUNCH: return concat(sweep(300,900,90),mix(noise(260,.65),sweep(200,45,240)));
    case PROP_LANDING: return mix(sweep(95,28,360),noise(300,.55));
+   case BOSS_CUE: return bossSignaturePcm(hz);
+   case PET_CHIME: return concat(sweep(720,1080,55),sweep(980,1240,45));
+   case CHEF_CHIME: return concat(tone(523,60),tone(659,80));
+   case SCOOTER_BELL: return concat(tone(1760,45),concat(silence(25),tone(2093,70)));
+   case REVIVE_CHIME: return concat(tone(440,55),concat(tone(554,55),tone(659,90)));
    default: return new short[0];
+  }
+ }
+ /** AAA Slice 1.4: 19 distinct zero-asset PCM signature cues matching boss_arenas.h signatureCueId order. */
+ static short[] bossSignaturePcm(int bossIndex) {
+  switch(bossIndex) {
+   case 0: return mix(noise(220,.45),sweep(640,320,180)); // KettleWarden: steam vent hiss
+   case 1: return concat(tone(880,45),tone(660,70)); // CensusHen: audit stamp bell
+   case 2: return mix(tone(1046,120),tone(1568,120)); // Glassbeak: prism chime
+   case 3: return concat(tone(587,90),tone(740,140)); // RailConductor: station whistle
+   case 4: return sweep(220,245,240); // BrineMatriarch: regatta horn
+   case 5: return concat(noise(40,.5),tone(1320,35)); // ChalkComb: chalk snap
+   case 6: return mix(tone(310,140),noise(110,.35)); // LatticeBantam: gantry clang
+   case 7: return mix(noise(260,.4),sweep(420,180,240)); // BlizzardBroody: wind gust
+   case 8: return mix(noise(160,.3),sweep(260,390,120)); // OrchardHen: root rustle
+   case 9: return mix(noise(200,.35),sweep(180,360,180)); // ChimneyRooster: flue draft
+   case 10: return mix(tone(440,260),tone(880,180)); // Bellringer: bell toll
+   case 11: return concat(noise(55,.25),concat(silence(45),tone(784,65))); // ArchivistChick: page echo
+   case 12: return concat(tone(1174,50),concat(silence(25),tone(1174,70))); // BrothBroker: market bell
+   case 13: return sweep(340,980,170); // LanternFowl: lantern flare
+   case 14: return concat(sweep(760,320,85),sweep(680,240,110)); // GoldenChicken: golden crow
+   case 15: return mix(noise(220,.42),sweep(150,95,180)); // ChashuEmperor: braise sizzle
+   case 16: return sweep(120,70,220); // TonkotsuTitan: vessel pulse
+   case 17: return concat(tone(988,65),tone(1318,95)); // TruffleTyrant: cloche lift
+   default: return mix(tone(220,280),mix(tone(330,240),sweep(440,880,260))); // SusanoChicken: susano resonance
   }
  }
  private static short[] noise(int ms,double level) {

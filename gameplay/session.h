@@ -467,18 +467,42 @@ struct Session {
  }
  void stepLiveCoopActions(Arena& targetArena,const std::array<Input,12>& in,unsigned effectivePresence) {
   if(!enableLiveCoopActions) return;
+  targetArena.combatJuiceEnabled=true;
+  if(targetArena.bossHitFlashTicks>0) --targetArena.bossHitFlashTicks;
+  for(unsigned i=0;i<12;i++) {
+   if(targetArena.grabArcTicks[i]>0) {
+    --targetArena.grabArcTicks[i];
+    targetArena.players[i].x=std::clamp(targetArena.players[i].x+targetArena.grabArcVx[i],-targetArena.playerHalfWidth(),targetArena.playerHalfWidth());
+    targetArena.players[i].z=std::clamp(targetArena.players[i].z+targetArena.grabArcVz[i],-4.5f,5.f);
+   }
+  }
   coop.tickTimers();
   for(unsigned i=0;i<12;i++) {
+   targetArena.reviveCoverActive[i]=coop.hasReviveCover(static_cast<int>(i));
    if((effectivePresence&(1u<<i))==0 || !in[i].connected || in[i].cancel) continue;
    const auto& p=targetArena.players[i];
    if(p.health<=0) continue;
-   coop.tryShareEgg(targetArena,effectivePresence,static_cast<int>(i),in[i].guard,in[i].interact);
+   const int sharedTo=coop.tryShareEgg(targetArena,effectivePresence,static_cast<int>(i),in[i].guard,in[i].interact);
+   if(sharedTo>=0) {
+    ambientText=playerLabel(i)+" shared an egg with "+playerLabel(static_cast<unsigned>(sharedTo))+"!";
+    ambientTextTicks=90;
+   }
    if(in[i].interact && coop.nearestDownedTeammate(targetArena,effectivePresence,static_cast<int>(i))>=0) {
     coop.applyReviveCover(targetArena,effectivePresence,static_cast<int>(i));
+    targetArena.reviveCoverActive[i]=true;
    }
    if((p.events&8u)!=0 && targetArena.boss.state==BossState::Telegraph) {
     coop.triggerSetupOpening(static_cast<int>(i));
+    ambientText="TEAM OPENING +25%!";
+    ambientTextTicks=90;
    }
+  }
+  if(coop.setupWindowTicks>0 && coop.setupCreator>=0) {
+   targetArena.teamSetupBonusPercent=kCoopSetupBonusPercent;
+   targetArena.teamSetupCreator=coop.setupCreator;
+  } else {
+   targetArena.teamSetupBonusPercent=0;
+   targetArena.teamSetupCreator=-1;
   }
  }
  // Picks an undefeated regional boss for an occasional open-gate ambush, or

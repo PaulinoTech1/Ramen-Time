@@ -1240,7 +1240,7 @@ void drawOpening(const ramen::MarketOpening& o,unsigned presence) {
   visual.directionX=0; visual.directionZ=1; visual.state=ramen::BossState::Flight;
   drawModel(ramen::buildChickenModel(visual,600,o.entranceTicks,0.f,false));
  }
- if(progress>.66f) { drawEggScatter((progress-.66f)/.34f); drawEggPiles((progress-.66f)/.34f); }
+ if(progress>.66f) { if(ramen::encounterUsesFloorEggScatter(ramen::EncounterKind::OpeningTutorial)) drawEggScatter((progress-.66f)/.34f); drawEggPiles((progress-.66f)/.34f); }
 }
 // Phase 9 ramen counter (KURU KURU RAMEN COUNTER): party at the counter, trays and fullness bars.
 void drawCustomer() {
@@ -2291,6 +2291,42 @@ void drawBossArenaVenue(ramen::BossId id) {
   box(st.x, st.y, st.z, st.hx, st.hy, st.hz, st.r, st.g, st.b);
  }
 }
+// AAA Slice 1.1: Practice Rooster visual arena — rattling silhouette, telegraph
+// oscillation, vulnerable recovery lean, overhead HP bar, glowing egg rack.
+void drawTutorialBoss(unsigned presence) {
+ const auto& tb = session.tutorialBoss;
+ drawMarketHall();
+ if (ramen::PracticeRoosterTutorial::usesFloorEggScatter()) drawEggScatter(1.f);
+ drawEggPiles(1.f, 8);
+ const float pulse = 0.78f + 0.22f * std::sin(static_cast<float>(tb.ticks) * 0.14f);
+ box(-3.0f, 0.22f, 1.4f, 0.55f, 0.22f, 0.35f, 0.96f * pulse, 0.84f * pulse, 0.28f);
+ const float rattleX = (tb.telegraphTicks > 0) ? std::sin(static_cast<float>(tb.ticks) * 1.4f) * 0.22f : 0.f;
+ const float leanZ = (tb.recoveryTicks > 0) ? 0.28f : 0.f;
+ const float rx = tb.bossX + rattleX, rz = tb.bossZ + leanZ;
+ contactShadow(rx, rz, 0.62f, 0.48f, 0.26f);
+ const float bodyR = (tb.telegraphTicks > 0) ? 0.98f : 0.86f;
+ const float bodyG = (tb.telegraphTicks > 0) ? 0.42f : 0.32f;
+ const float bodyB = (tb.telegraphTicks > 0) ? 0.14f : 0.18f;
+ box(rx, 0.65f, rz, 0.48f, 0.46f, 0.40f, bodyR, bodyG, bodyB);
+ box(rx, 1.24f, rz + 0.14f, 0.26f, 0.24f, 0.26f, 0.94f, 0.86f, 0.72f);
+ box(rx, 1.54f, rz + 0.14f, 0.10f, 0.14f, 0.22f, 0.92f, 0.16f, 0.14f);
+ box(rx, 1.20f, rz + 0.42f, 0.10f, 0.08f, 0.12f, 0.98f, 0.78f, 0.14f);
+ const float wingY = 0.72f + ((tb.telegraphTicks > 0) ? 0.18f * std::abs(std::sin(static_cast<float>(tb.ticks) * 0.9f)) : 0.f);
+ box(rx - 0.56f, wingY, rz, 0.12f, 0.24f, 0.30f, 0.74f, 0.24f, 0.14f);
+ box(rx + 0.56f, wingY, rz, 0.12f, 0.24f, 0.30f, 0.74f, 0.24f, 0.14f);
+ const float hpFrac = std::clamp(static_cast<float>(tb.bossHp) / static_cast<float>(ramen::kPracticeRoosterMaxHp), 0.f, 1.f);
+ box(rx, 1.92f, rz, 0.75f, 0.07f, 0.04f, 0.14f, 0.14f, 0.18f);
+ if (hpFrac > 0.f) box(rx - 0.75f * (1.f - hpFrac), 1.92f, rz + 0.02f, 0.75f * hpFrac, 0.055f, 0.04f, 0.98f, 0.62f, 0.16f);
+ if (tb.telegraphTicks > 0) {
+  box(rx, 0.03f, rz, 1.35f, 0.02f, 1.35f, 0.98f, 0.44f, 0.16f);
+ }
+ for (int i = 0; i < 12; ++i) {
+  if ((presence & (1u << i)) == 0) continue;
+  const auto& p = session.arena.players[static_cast<std::size_t>(i)];
+  contactShadow(p.x, p.z, 0.45f, 0.32f);
+  drawPlayer(i, p, static_cast<std::uint64_t>(tb.ticks), false);
+ }
+}
 void drawRegionalFight() {
  const auto& rf=*session.regional;
  const auto& ra=rf.arena();
@@ -2302,6 +2338,18 @@ void drawRegionalFight() {
  // per-player strips as the opening fight) instead of staying invisible.
  constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
  for(int i=0;i<12;++i) { const auto& c=colors[i]; box(ramen::Arena::pad(i),.03f,ramen::Arena::padZ(i),.85f,.035f,.8f,c[0]*.6f,c[1]*.6f,c[2]*.6f); }
+ // AAA Slice 1.2: visual co-op callouts (blue revive cover ring + golden setup halo)
+ if (session.enableLiveCoopActions) {
+  for (int i = 0; i < 12; ++i) {
+   if (session.coop.hasReviveCover(i)) {
+    const auto& cp = ra.players[static_cast<std::size_t>(i)];
+    box(cp.x, 0.05f, cp.z, 0.85f, 0.03f, 0.85f, 0.24f, 0.72f, 0.98f);
+   }
+  }
+  if (session.coop.setupWindowTicks > 0) {
+   box(rf.bossX(), 0.06f, rf.bossZ(), 1.45f, 0.04f, 1.45f, 0.98f, 0.84f, 0.22f);
+  }
+ }
  // Sprint item 4 (regional seat batching): the contact-shadow run the
  // Golden actorbatch order already uses. Every present player's blob,
  // then the boss blob at its flight height, queued adjacently between
@@ -2587,6 +2635,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    else if(graphicsProbeScene==4) {drawMarketHall();for(int i=0;i<4;i++) {const auto& p=arena.players[i];contactShadow(p.x,p.z,.48f,.32f);drawPlayer(i,p,arena.ticks,false);}}
    else if(graphicsProbeScene==10) drawMarketHall(); // egg scatter is Batch D
    else if(session.domainShowScene.active) drawDomainShow();
+   else if(session.tutorialBoss.active) drawTutorialBoss(drawMask);
    else if(session.regionalActive()) drawRegionalFight();
    else if(session.map.open) drawMap();
    else if(session.fortuneBlocking()) drawFortune();
@@ -2652,6 +2701,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  else if(graphicsProbeScene==4) {drawMarketHall();for(int i=0;i<4;i++) {const auto& p=arena.players[i];contactShadow(p.x,p.z,.48f,.32f);drawPlayer(i,p,arena.ticks,false);}}
  else if(graphicsProbeScene==10) {drawMarketHall();drawEggScatter(1);}
  else if(session.domainShowScene.active) drawDomainShow(); // the domain show is modal: the vision wins over every scene
+ else if(session.tutorialBoss.active) drawTutorialBoss(drawMask);
  else if(session.regionalActive()) drawRegionalFight(); // the regional fight draws its own arena (D3); it takes precedence over the map, fortune, and world
  else if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
  else if(session.fortuneBlocking()) drawFortune();
@@ -3932,6 +3982,20 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_Game
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameActivity_restoreNpcMemory(JNIEnv* env,jobject,jbyteArray data) {
  if(!data || env->GetArrayLength(data)>2048) return false; std::string text(static_cast<std::size_t>(env->GetArrayLength(data)),'\0'); env->GetByteArrayRegion(data,0,static_cast<jsize>(text.size()),reinterpret_cast<jbyte*>(text.data())); if(env->ExceptionCheck()) return false; std::lock_guard<std::mutex> lock(arenaMutex); return session.restoreNpcMemory(text);
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_activeBossArenaCue(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ if(session.regionalActive()) {
+  const int id=static_cast<int>(session.regional->id());
+  const int tel=(session.regional->bossState()==static_cast<int>(ramen::BossState::Telegraph))?1:0;
+  return (id<<1)|tel;
+ }
+ if(session.bossFightActive()) {
+  const int id=static_cast<int>(ramen::BossId::GoldenChicken);
+  const int tel=(session.arena.boss.state==ramen::BossState::Telegraph)?1:0;
+  return (id<<1)|tel;
+ }
+ return -1;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginTechnocopiaRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginTechnocopiaRestore(); }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveTechnocopia(JNIEnv* env,jobject) {
