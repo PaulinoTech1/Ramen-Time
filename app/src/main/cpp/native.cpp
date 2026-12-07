@@ -2879,7 +2879,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   flushBoxes(); submitLegacy(vertices.data(),mesh.size(),r,g,b);
  };
  if(arena.combat) drawArenaProps(arena,ring); // Living Arena: the Market's props, the prompts, the Chicken's marked throws, impacts
- if(boss.staggered() || arena.bossStaggerTicks>0) {
+ if(arena.bossStaggerTicks>0) {
   for(int s=0;s<3;++s) {
    const float a=static_cast<float>(arena.ticks)*0.16f+static_cast<float>(s)*2.0943951f;
    box(boss.x+std::cos(a)*0.78f,2.15f+boss.height,boss.z+std::sin(a)*0.78f,0.14f,0.14f,0.14f,0.99f,0.86f,0.24f);
