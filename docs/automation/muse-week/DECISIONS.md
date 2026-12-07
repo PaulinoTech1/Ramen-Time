@@ -3119,3 +3119,18 @@ Gates executed (MSVC Release, `C:\Users\dalex\ramen-lw2-build-host`):
 - `full_campaign_run_tests`: PASS (`seals=14/14`, `Districts: 12/12`, `issues=0`).
 - `overhaul_contract_tests` (106), `worcester_wave2_tests` (60), `party_text_sweep_tests` (611 + 1,422 strings), `companions_tests` (334), `boss_registry_tests` (139): all PASS.
 - `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (unchanged).
+
+
+---
+
+## 2026-12-07 — LIVING-WORCESTER-2 Phase 2: Coherent Level 1–50 XP Curve & Open-World Rematches (`lw2-phase-2-progression-and-rematches`)
+
+Base: `lw2-phase-1-completable-foundations` (`1214d08`). Zero save-format or JNI packet changes. `HOST_BENCH_CHECKSUM=3329` bit-identical.
+
+Files added/changed:
+- `gameplay/boss_xp.h`: tier-scaled culinary XP (`bossVictoryXp` scaling regional seals 250/450/700, pigs 600, Golden 500/800, Susano 1500, Kaedama Heat multipliers 100–250%, story quest 250 XP, district shop 100/25 XP) per Boss decision `D-LW2`.
+- `gameplay/session.h`: gated Progression V2 behind `progressionV2Enabled` (default OFF for benchmark/legacy test invariance), wired `Guard (L1) + Confirm` House Sparring Rematches (`rematchableBossAt`, `startOpenWorldRematch`) at all liberated regional, pig, and Susano venues per Boss decision `D-LW3`, tracked `openWorldBestTicks`, and surfaced dual-use shop + sparring prompts in `worldGuideText`.
+
+Gates executed (MSVC Release):
+- `worcester_wave2_tests`: PASS (60 checks).
+- `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (unchanged).

@@ -62,6 +62,7 @@
 #include "boss_progress.h"
 #include "boss_encounter.h"
 #include "boss_counterplay.h"
+#include "boss_xp.h"
 #include "boss_dialogue.h"
 #include "ramen_shops.h"
 #include "street_pets.h"
@@ -361,13 +362,39 @@ struct Session {
   const bool inLiveFight=regional.has_value() || bossFightActive();
   companions.syncSlots(lastPresenceMask,inLiveFight);
  }
- // Overhaul Phase 1-3 + LIVING-WORCESTER-2 Phase 1: Practice Rooster tutorial boss + live social co-op actions
+ // Overhaul Phase 1-3 + LIVING-WORCESTER-2 Phase 1-2: Practice Rooster, live co-op, Progression V2, and open-world rematches
  PracticeRoosterTutorial tutorialBoss{};
  CoopActionState coop{};
  // Flagged OFF by default in benchmark/legacy harnesses so HOST_BENCH_CHECKSUM=3329 stays bit-identical;
  // enabled in live play (GameActivity / campaign sessions) to activate Help Up & Cover, Share Egg, and Setup Opening.
  bool enableLiveCoopActions{false};
  void setLiveCoopActions(bool enabled) { enableLiveCoopActions=enabled; }
+ bool progressionV2Enabled{false};
+ void setProgressionV2(bool enabled) { progressionV2Enabled=enabled; }
+ int kaedamaTier{0};
+ unsigned districtShopsTastedMask{0u};
+ std::array<std::uint64_t,kBossCount> openWorldBestTicks{};
+ BossId rematchableBossAt(unsigned i) const {
+  if(i>=12 || world.nearGate(i)) return BossId::Count;
+  if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && bossProgress.susanoDefeated) return BossId::SusanoChicken;
+  const BossId spot=bossSpotAt(i);
+  if(spot==BossId::Count || spot==BossId::GoldenChicken) return BossId::Count;
+  return bossProgress.bosses[static_cast<std::size_t>(spot)].defeated?spot:BossId::Count;
+ }
+ bool startOpenWorldRematch(BossId id,unsigned presence) {
+  if(id==BossId::Count) return false;
+  const bool allowSpecial=(id==BossId::GoldenChicken || id==BossId::SusanoChicken);
+  if(!constructEncounter(id,presence,allowSpecial)) return false;
+  auto& r=bossProgress.bosses[static_cast<std::size_t>(id)];
+  r.discovered=true; r.encountered=true;
+  if(id==BossId::SusanoChicken) {
+   bossProgress.susanoAttemptCount=std::min(100000,bossProgress.susanoAttemptCount+1);
+   bossProgress.susanoDomainUsedThisAttempt=false;
+  }
+  ambientText=std::string("House Sparring Rematch! ")+bossIntroFor(id,partyView(presence));
+  ambientTextTicks=240;
+  return true;
+ }
  bool startPracticeRooster(unsigned presence) {
   if(regional.has_value() || tutorialBoss.active) return false;
   tutorialBoss.start();
@@ -2085,9 +2112,21 @@ struct Session {
   // liberated boss venues display their cozy neighborhood ramen shop prompt!
   for(unsigned i=0;i<12;i++) {
    if((presence&(1u<<i))==0 || world.nearGate(i) || bossChallengeAt(i)!=BossId::Count) continue;
+   const BossId rematchId=rematchableBossAt(i);
+   const auto rematchSuffix=[&](BossId id) -> std::string {
+    if(id==BossId::Count) return "";
+    std::string s="Hold Guard + Confirm to sparring-rematch "+bossShortName(id);
+    const std::uint64_t best=openWorldBestTicks[static_cast<std::size_t>(id)];
+    if(best>0) s+=" (Best: "+formatSuiteTime(best)+")";
+    return s+".";
+   };
    if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": "+districtShopPrompt(*shop);
+    if(rematchId!=BossId::Count) head+=" | "+rematchSuffix(rematchId);
+   } else if(rematchId!=BossId::Count) {
+    if(!head.empty()) head+="\n";
+    head+=playerLabel(i)+": "+rematchSuffix(rematchId);
    } else {
     const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
     if(petIdx>=0) {
@@ -2616,7 +2655,7 @@ struct Session {
   // authority). The bits persist in RTLOADOUT and RTPROGRESS.
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) grantAllItems(loadouts[i]);
   progress.grantAllSoy(presence);
-  awardVictoryXp(presence,repeat);
+  awardVictoryXp(presence,repeat,BossId::SusanoChicken,false);
   grantVictoryCredit(BossId::SusanoChicken,r.victoryCount,presence,false);
  }
  // Record the best Susano stage reached (a wipe or a victory): the
@@ -2659,7 +2698,7 @@ struct Session {
   // does not double-grant. Cooking stays optional for combat: the
   // preparation is a topping, not a combat stat.
   if(id==BossId::ChashuEmperor) for(auto& l:loadouts) grantIngredient(l,"emperor_chashu");
-  awardVictoryXp(presence,repeat);
+  awardVictoryXp(presence,repeat,id,false);
   grantVictoryCredit(id,r.victoryCount,presence,id==BossId::GoldenChicken);
  }
  // Record an opening / hungry-rematch victory against the Golden Chicken.
@@ -2674,7 +2713,7 @@ struct Session {
   const bool repeat=r.victoryCount>0;
   r.encountered=true;
   r.victoryCount=std::min(100000,r.victoryCount+1);
-  awardVictoryXp(presence,repeat);
+  awardVictoryXp(presence,repeat,BossId::GoldenChicken,true);
   grantVictoryCredit(BossId::GoldenChicken,r.victoryCount,presence,false);
  }
  // F10: the victory banner text for a regional-fight victory, pure over
@@ -2775,6 +2814,12 @@ struct Session {
   if(!suite.active) observeParticipationCredit(); // suite fights earn no campaign credit (S1 per-tick guard)
   if(regional->defeated()) {
    if(suite.active) { latchSuiteResult(true); regional.reset(); return; } // suite tail: latch before the reset (slot 121 falls back after it); suppress every record* call, the banner, and the gate re-arm
+   const std::uint64_t fightTicks=regional->arena().ticks;
+   const BossId wonId=regional->id();
+   if(wonId!=BossId::Count && fightTicks>0) {
+    auto& best=openWorldBestTicks[static_cast<std::size_t>(wonId)];
+    if(best==0 || fightTicks<best) best=fightTicks;
+   }
    // The secret-gate condition (Susano M10+): the Domain defeated the
    // final Golden Chicken. domainActive is only set when the party spent
    // its daily charge in this fight, so a Domain victory is exactly a
@@ -3175,13 +3220,14 @@ struct Session {
  // counters only, the repeat decision comes from the boss record.
  // The first-time win also grants the Reinforced Street Bowl. Called
  // exactly once per victory.
- void awardVictoryXp(unsigned presence,bool repeat) {
+ void awardVictoryXp(unsigned presence,bool repeat,BossId id=BossId::Count,bool isOpening=false) {
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    auto& c=levels[i];
    if(repeat) c.repeatWins=std::min(100000,c.repeatWins+1);
    else { c.bossWins=std::min(100000,c.bossWins+1); grantBowl(loadouts[i],"reinforced_street"); }
   }
-  awardXp(presence,100,repeat);
+  const int xp=progressionV2Enabled?bossVictoryXp(id,kaedamaTier,isOpening):100;
+  awardXp(presence,xp,repeat);
  }
  // Level-up rewards: every technique whose minLevel the player has reached
  // is learned (the "Learned from a chef" set plus the level-gated ones), and
@@ -4105,6 +4151,7 @@ struct Session {
   } else {
    grantStoryLoadoutRewards(quest);
   }
+  if(progressionV2Enabled) awardXp(presence,kStoryQuestCompletionXp,false);
   if(quest==21 && option==2) startHungryFight(presence);
  }
  // A fresh fight owns no cinematic: the def/QTE/target clear sits with
@@ -5696,6 +5743,15 @@ struct Session {
      ambientText=stuggle.currentText(); ambientTextTicks=240;
      world.requireRelease(); return;
     }
+    // LIVING-WORCESTER-2 Phase 2 (D-LW3): Hold Guard (L1) + Confirm at any
+    // defeated boss venue launches a House Sparring Rematch; plain Confirm
+    // eats at the liberated neighborhood ramen shop.
+    if(!world.nearGate(i) && in[i].guard) {
+     const BossId rematchId=rematchableBossAt(i);
+     if(rematchId!=BossId::Count && startOpenWorldRematch(rematchId,presence)) {
+      world.requireRelease(); return;
+     }
+    }
     // District Ramen Shops: order a signature Worcester bowl (heals party + grants XP treat, never locks movement).
     if(!world.nearGate(i)) {
      if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
@@ -5704,9 +5760,15 @@ struct Session {
        if((presence&(1u<<p))==0) continue;
        arena.players[p].health=std::min(100,arena.players[p].health+shop->healAmount);
       }
-      if(shopIdx>=0 && shopIdx<kDistrictShopCount && shopCooldownTicks[static_cast<std::size_t>(shopIdx)]==0) {
-       awardXp(presence,shop->bonusXp,false);
-       shopCooldownTicks[static_cast<std::size_t>(shopIdx)]=3600; // 1 min cooldown on bonus XP
+      if(shopIdx>=0 && shopIdx<kDistrictShopCount) {
+       const unsigned bit=1u<<static_cast<unsigned>(shopIdx);
+       const bool firstTaste=(districtShopsTastedMask&bit)==0u;
+       districtShopsTastedMask|=bit;
+       if(shopCooldownTicks[static_cast<std::size_t>(shopIdx)]==0) {
+        const int xp=progressionV2Enabled?(firstTaste?kDistrictShopFirstXp:kDistrictShopRepeatXp):shop->bonusXp;
+        awardXp(presence,xp,false);
+        shopCooldownTicks[static_cast<std::size_t>(shopIdx)]=3600; // 1 min cooldown on bonus XP
+       }
       }
       ambientText=std::string(shop->chefLine)+" (HP restored)";
       ambientTextTicks=240;
