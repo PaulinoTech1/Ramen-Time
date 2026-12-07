@@ -4943,7 +4943,14 @@ struct Session {
   // LIVING-WORCESTER-2 Phase 1: Practice Rooster warm-up tutorial boss
   if(tutorialBoss.active) {
    const unsigned eff=companions.effectivePresence(presence);
+   if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+   arena.setPresence(eff);
+   arena.fightTargetValid=true;
+   arena.fightTargetX=tutorialBoss.bossX;
+   arena.fightTargetZ=tutorialBoss.bossZ;
+   arena.step(in,profiler);
    if(tutorialBoss.tick(in,eff,arena)) {
+    arena.endFightTarget();
     ambientText=PracticeRoosterTutorial::outroLine();
     ambientTextTicks=240;
    } else if(tutorialBoss.lastHitTicks==90) {

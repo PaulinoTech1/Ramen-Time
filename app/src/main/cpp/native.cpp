@@ -2501,6 +2501,7 @@ void drawTutorialBoss(unsigned presence) {
   contactShadow(p.x, p.z, 0.45f, 0.32f);
   drawPlayer(i, p, static_cast<std::uint64_t>(tb.ticks), false);
  }
+ drawThrownEggs(session.arena);
 }
 void drawRegionalFight() {
  const auto& rf=*session.regional;
@@ -2798,7 +2799,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   applyScooterSpeedZoom(currentCameraFrame,static_cast<unsigned>(presence));
 #if defined(RAMEN_BUILD_VULKAN_V5)
   try {
-   marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active; // same derivation as the GLES branch (district NPC culling reads it)
+   marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active || session.tutorialBoss.active || session.targetChallenge.active; // same derivation as the GLES branch (district NPC culling reads it)
    ramen::npcMeshCacheBeginFrame(); // CPU cache frame tick, same as the GLES branch
    vkRenderer->begin(windowW,windowH);
    vkRenderer->camera(currentCameraFrame,aspect,viewHalfHeight(),!session.outdoors());
@@ -2847,7 +2848,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
  applyCameraPunch(currentCameraFrame); // Living Arena: a prop impact punches the camera (presentation only)
  applyScooterSpeedZoom(currentCameraFrame,static_cast<unsigned>(presence));
- marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active; // the tutorial frames the hall like the fight scene
+ marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active || session.tutorialBoss.active || session.targetChallenge.active; // the tutorial frames the hall like the fight scene
  gpuBoxes.camera=currentCameraFrame;gpuBoxes.aspect=aspect;gpuBoxes.half=viewHalfHeight();
  gpu.beginFrame();
  gpu.camera=currentCameraFrame; gpu.aspect=aspect; gpu.halfHeight=viewHalfHeight(); gpu.indoor=!session.outdoors(); gpu.draws=0; gpu.uploadBytes=0;
@@ -3185,7 +3186,18 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 }
 // Phase 8 opening persistence/HUD. A separate RTOPEN record keeps the RTARENA 2 fight checkpoint unchanged.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_openingText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const unsigned pm=session.lastPresenceMask; const unsigned cm=session.companions.mask; if(session.tutorial.active) text=ramen::tutorialText(session.tutorial,pm,session.companions.crewEnabled); else { text=ramen::openingText(opening,pm,cm); if(session.tutorialOfferDue()) text+=ramen::tutorialOfferLine(); } }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const unsigned pm=session.lastPresenceMask; const unsigned cm=session.companions.mask;
+  if(session.tutorialBoss.active) {
+   unsigned pCount=0; for(unsigned bi=0;bi<12;bi++) if((pm&(1u<<bi))!=0) ++pCount;
+   text="Worcester Public Market\n"+session.tutorialBoss.promptText(std::max(1u,pCount))+" (HP "+std::to_string(session.tutorialBoss.bossHp)+"/"+std::to_string(ramen::kPracticeRoosterMaxHp)+")";
+   if(!session.ambientText.empty() && session.ambientTextTicks>0) text+="\n"+session.ambientText;
+  } else if(session.tutorial.active) {
+   text=ramen::tutorialText(session.tutorial,pm,session.companions.crewEnabled);
+  } else {
+   text=ramen::openingText(opening,pm,cm);
+   if(session.tutorialOfferDue()) text+=ramen::tutorialOfferLine();
+  }
+ }
  return env->NewStringUTF(text.c_str());
 }
 // Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
