@@ -1838,6 +1838,7 @@ void vkDrawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallT
 }
 #endif
 }extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_MainActivity_initialize(JNIEnv*,jobject) {
+ { std::lock_guard<std::mutex> lock(arenaMutex); session.setProgressionV2(true); session.setLiveCoopActions(true); }
  ramen::glState.reset(graphicsMode>=2);
  ramen::glState.frameCache=ramen::glState.enabled && ramen::rendererSwitch("framecache",true); // R1; 0 = previous call sequence
  gpu.coalesce=ramen::rendererSwitch("coalesce",true); actorBatchOrder=ramen::rendererSwitch("actorbatch",false); // default OFF pending Boss screenshot; setprop debug.ramen.actorbatch=1 enables // R2

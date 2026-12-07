@@ -825,6 +825,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   return false;
  }
  private CharSequence lastHudSource="";
+ private android.graphics.drawable.GradientDrawable liquidGlassDialogueBg=null;
  private void showHud(CharSequence text) {
   lastHudSource=text;
   if(worldPause!=null)worldPause.setVisibility(inWorld && !paused?View.VISIBLE:View.GONE);
@@ -853,6 +854,16 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   // Remediation (51998551 partial Sheet 4): hidden text is fully hidden. While the toggle hides the panel, no touch/locked text is appended into the HUD, the published HUD text is cleared, and the HUD subtree leaves the accessibility tree; pause/map/menu states force visible above, so they restore publication and accessibility.
   boolean hudHidden=TextHidePolicy.hidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   if(hudHidden) hudScroll.setVisibility(View.GONE);
+  else if(!paused && !liveFight && text.length()>0) {
+   if(liquidGlassDialogueBg==null) {
+    float d=getResources().getDisplayMetrics().density;
+    liquidGlassDialogueBg=new android.graphics.drawable.GradientDrawable();
+    liquidGlassDialogueBg.setColor(LiquidGlassDialoguePolicy.activeFillArgb(false));
+    liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(LiquidGlassDialoguePolicy.DIALOGUE_STROKE_DP*d)),LiquidGlassDialoguePolicy.DIALOGUE_RIM_ARGB);
+    liquidGlassDialogueBg.setCornerRadius(LiquidGlassDialoguePolicy.DIALOGUE_CORNER_DP*d);
+   }
+   if(hudScroll.getBackground()!=liquidGlassDialogueBg) hudScroll.setBackground(liquidGlassDialogueBg);
+  }
   hud.setAccessibilityHidden(TextHidePolicy.accessibilityHidden(textHidden,paused,mapIsOpen,textMenuOpen,text.toString()));
   textToggleOffered=TextHidePolicy.offered(textHidden,paused,mapIsOpen,textMenuOpen,text.toString());
   refreshTextToggle();

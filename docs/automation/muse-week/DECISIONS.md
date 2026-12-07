@@ -3191,3 +3191,23 @@ Gates executed (MSVC Release):
 - `pedestrians_tests`: PASS (`784,866` checks).
 - `worcester_wave2_tests`: PASS (`60` checks).
 - `party_text_sweep_tests`: PASS (`611` + `1,422` strings, 0 violations, 0 token leaks).
+
+
+---
+
+## 2026-12-07 — LIVING-WORCESTER-2 Phase 6: 100% Worcester Ledger, Fifth Bowl Epilogue & Liquid-Glass HUD (`lw2-phase-6-hud-audio-finale`)
+
+Base: `lw2-phase-5-living-districts` (`520aa42`). Zero new save fields; `HOST_BENCH_CHECKSUM=3329` untouched.
+
+Files added/changed:
+- `gameplay/completion_ledger.h`: pure derived `0–100%` Worcester Field Ledger tracking all 10 pillars (Seals, Pigs, Endgame, 12 Districts, 24 Quests, 18 Soy Sauces, 6 Broths, 10 District Shops, 16 Heritage Plaques, 10 WooBoxes).
+- `gameplay/fifth_bowl_epilogue.h`: skippable 4-card Fifth Bowl Epilogue & Kuru Kuru Roll Call modal triggered on Susano victory (party-true via `PartyView`).
+- `gameplay/session.h`: wired `worcesterLedger`, `worcesterLedgerText`, `epilogue`, and appended the ledger to `campaignCompleteSummary`.
+- `app/src/main/cpp/native.cpp`: enabled `session.setProgressionV2(true)` and `session.setLiveCoopActions(true)` on live Android initialization (leaving host `profile_bench` default OFF).
+- `app/src/main/java/com/ramentime/game/controllers/GameActivity.java`: wired `LiquidGlassDialoguePolicy` translucent rounded surface styling on Android's UI thread in `showHud`.
+- `tests/completion_ledger_tests.cpp`, `tests/full_campaign_run_tests.cpp`, `CMakeLists.txt`: 10-check 0%→100% ledger & epilogue suite + modal dismissal in full-run bot.
+
+Gates executed (MSVC Release):
+- `completion_ledger_tests`: PASS (10 checks).
+- `secret_ending_tests`: PASS (44 checks).
+- `full_campaign_run_tests`: PASS (`seals=14/14`, `Districts: 12/12`, `issues=0`).

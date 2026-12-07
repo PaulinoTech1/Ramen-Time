@@ -205,6 +205,13 @@ struct CampaignCombatBot {
 };
 
 void clearBlockingModals(Session& s, int& totalTicks) {
+ if (s.epilogue.active) {
+  for (int et = 0; et < 30 && s.epilogue.active; ++et) {
+   Inputs ein = makeIdle(1u);
+   if (et == 5) ein[0].dodge = true;
+   s.step(ein, 1u); ++totalTicks;
+  }
+ }
  if (s.fortuneBlocking()) {
   for (int ft = 0; ft < 600 && s.fortuneBlocking(); ++ft) {
    Inputs fin = makeIdle(1u);

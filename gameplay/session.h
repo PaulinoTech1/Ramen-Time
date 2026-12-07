@@ -78,6 +78,8 @@
 #include "tutorial_boss.h"
 #include "coop_actions.h"
 #include "campaign.h"
+#include "completion_ledger.h"
+#include "fifth_bowl_epilogue.h"
 #include "convergence.h"
 #include "domain_show.h"
 #include "susano_choice.h"
@@ -364,7 +366,17 @@ struct Session {
  std::string campaignCompleteSummary(unsigned presence) const {
   if(!bossProgress.susanoDefeated) return "";
   const auto st=computeCampaignRunStats(bossProgress,world,clock,levels,quests,presence);
-  return formatCampaignCompleteSummary(st,partyView(presence));
+  return formatCampaignCompleteSummary(st,partyView(presence))+"\n"+worcesterLedgerText();
+ }
+ WorcesterLedger worcesterLedger() const {
+  return computeWorcesterLedger(bossProgress,world,quests,progress,static_cast<unsigned>(cooking.firstCookedMask),districtShopsTastedMask,easterEggs,wave3Lore,wooBoxes);
+ }
+ std::string worcesterLedgerText() const {
+  return formatWorcesterLedger(worcesterLedger(),kaedama);
+ }
+ FifthBowlEpilogue epilogue{};
+ std::string epilogueText(unsigned presence) const {
+  return epilogue.currentText(partyView(presence),worcesterLedger(),kaedama,customer.regularsServed);
  }
  void setSoloOptions(bool crew,bool secondWind) {
   companions.crewEnabled=crew;
@@ -2699,6 +2711,7 @@ struct Session {
   r.bestPhase=5;
   bossProgress.susanoDefeated=true; bossProgress.susanoRewardClaimed=true; bossProgress.susanoBestStage=5;
   quests.unlockAchievement(kAchievementFifthBowl);
+  epilogue.open();
   ambientText="THE FIFTH BOWL\nYOU HAVE DEFEATED THE CHICKEN THAT WAS NOT SUPPOSED TO LOSE.";
   ambientTextTicks=240;
   // The Susano reward (the crownless bowl): the victors carry every item
@@ -4785,6 +4798,12 @@ struct Session {
     ambientText=PracticeRoosterTutorial::outroLine();
     ambientTextTicks=240;
    }
+   return;
+  }
+  // LIVING-WORCESTER-2 Phase 6: Fifth Bowl Epilogue modal (skippable via Dodge or Confirm)
+  if(epilogue.active) {
+   if(ambientTextTicks>0 && --ambientTextTicks==0) ambientText.clear();
+   epilogue.step(in,presence);
    return;
   }
   // Pre-rendered video cutscene: while a video is pending, the step

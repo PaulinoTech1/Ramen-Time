@@ -1,0 +1,81 @@
+#pragma once
+#include <array>
+#include <string>
+#include "completion_ledger.h"
+#include "kaedama_cycle.h"
+#include "party_address.h"
+namespace ramen {
+// LIVING-WORCESTER-2 Phase 6: Skippable 4-card Fifth Bowl Epilogue & Kuru Kuru
+// Roll Call shown upon defeating Susano Chicken. Party-true at every party size
+// (1 solo, 1+crew, 2, 4, 12) and zero save-format impact (transient modal).
+struct FifthBowlEpilogue {
+ static constexpr int kCardCount = 4;
+ bool active{false};
+ int card{0};
+ std::array<bool, 12> confirmHeld{}, dodgeHeld{};
+
+ void open() {
+  active = true;
+  card = 0;
+  confirmHeld.fill(true);
+  dodgeHeld.fill(true);
+ }
+ void close() {
+  active = false;
+  card = 0;
+ }
+
+ bool step(const std::array<Input, 12>& in, unsigned presence) {
+  if (!active) return false;
+  bool confirm = false, dodge = false;
+  for (unsigned i = 0; i < 12; ++i) {
+   const bool ok = (presence & (1u << i)) != 0 && in[i].connected && !in[i].cancel;
+   const bool cDown = ok && (in[i].interact || in[i].fire);
+   const bool dDown = ok && in[i].dodge;
+   if (cDown && !confirmHeld[i]) confirm = true;
+   if (dDown && !dodgeHeld[i]) dodge = true;
+   confirmHeld[i] = cDown;
+   dodgeHeld[i] = dDown;
+  }
+  if (dodge) { close(); return true; }
+  if (confirm) {
+   if (++card >= kCardCount) { close(); return true; }
+  }
+  return false;
+ }
+
+ std::string cardText(int index, const PartyView& party, const WorcesterLedger& ledger, const KaedamaState& kaedama, int regularsServed) const {
+  if (index == 0) {
+   return "THE FIFTH BOWL — EPILOGUE (1/4)\n" +
+          namesOf(party) + (party.solo() ? " stood alone and defeated " : " stood together and defeated ") +
+          "the Susano Chicken — the chicken that was not supposed to lose.\n"
+          "Press Confirm: next | Dodge: return to Worcester";
+  }
+  if (index == 1) {
+   return "WOOSTAH ROLL CALL (2/4)\n"
+          "Seals: " + std::to_string(ledger.seals) + "/14 | Pigs: " + std::to_string(ledger.pigs) + "/3 | Districts: " +
+          std::to_string(ledger.districts) + "/12 | Worcester Ledger: " + std::to_string(ledger.completionPercent()) + "%\n"
+          "WooBoxes: " + std::to_string(ledger.wooBoxesFound) + "/10 | Counter Regulars Fed: " + std::to_string(regularsServed) +
+          " | Cycle: " + std::string(kaedamaHeatTitle(kaedama.tier)) + "\n"
+          "Press Confirm: next | Dodge: return to Worcester";
+  }
+  if (index == 2) {
+   return "FOR KURU KURU RAMEN & THE 508 (3/4)\n"
+          "From 160 Green Street to Elm Park's red bridges, from Kelley Square's peanut to Shrewsbury Street's mismatched 1916 griffins — "
+          "dedicated to the workers and owner of Kuru Kuru Ramen.\n"
+          "Press Confirm: next | Dodge: return to Worcester";
+  }
+  return "POST-GAME UNLOCKED (4/4)\n"
+         "- The Crownless Bowl: every bowl, ingredient, technique, and soy sauce unlocked.\n"
+         "- Open-World Sparring: hold Guard (L1) + Confirm at any liberated boss venue to rematch.\n"
+         "- Daily 508-555-RAMN Specials & Counter Regulars rotate every in-game day.\n"
+         "- Ready for a Second Helping? Order Kaedama (NG+) at the Kuru Kuru counter!\n"
+         "Press Confirm or Dodge to step back into Worcester.";
+ }
+
+ std::string currentText(const PartyView& party, const WorcesterLedger& ledger, const KaedamaState& kaedama, int regularsServed) const {
+  if (!active) return "";
+  return cardText(card, party, ledger, kaedama, regularsServed);
+ }
+};
+} // namespace ramen
