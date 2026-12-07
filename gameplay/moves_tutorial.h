@@ -69,10 +69,10 @@ struct MovesTutorial {
   }
   return accept;
  }
- void begin(unsigned presence,Arena& arena) {
+ void begin(unsigned presence,Arena& arena,bool movingTarget=true) {
   active=true; decided=true; lesson=TutorialLesson::Move; lessonTicks=0;
   arena=Arena(false); // the practice arena: target at (0,-2), pads, no boss
-  arena.targetMoves=true;
+  arena.targetMoves=movingTarget;
   arena.resetTargetStats();
   arena.setPresence(presence&4095u);
   arena.allowRevive=true; // the regional-encounter mechanism; the revive/cure block runs here

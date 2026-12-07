@@ -19,8 +19,8 @@ import java.util.*;
 public final class ControllerActivity extends Activity {
  private Controllers controllers;
  private LinearLayout root;
- private LinearLayout diagnostics;
- private TextView heading,inventory;
+ private LinearLayout diagnostics,partyDrawer,extrasDrawer;
+ private TextView heading,saveBanner,partyRosterText,inventory;
  private final TextView[] rows=new TextView[Assignments.LIMIT];
  private final Handler handler=new Handler(Looper.getMainLooper());
  private boolean pending=false,session=false;
@@ -89,9 +89,14 @@ public final class ControllerActivity extends Activity {
    } else { int[] pad=legacyLobbyPadding(insets); root.setPadding(pad[0],pad[1],pad[2],pad[3]); }
    return insets;
   });
-  root.setBackgroundColor(0xff191b22);
-  TextView gameTitle=text("Ramen Time"); gameTitle.setTextSize(32); gameTitle.setTextColor(0xffffd27d); gameTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
-  heading=text("Ready to play solo");
+  root.setBackgroundColor(0xff141720);
+  TextView gameTitle=text("Ramen Time"); gameTitle.setTextSize(34); gameTitle.setTextColor(0xffffd27d); gameTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD)); gameTitle.setPadding(0,4,0,2);
+  TextView subTitle=text("A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players"); subTitle.setTextSize(14); subTitle.setTextColor(0xffc9bfa8); subTitle.setPadding(0,0,0,8);
+  saveBanner=text(""); saveBanner.setTextSize(15); saveBanner.setTextColor(0xffeaa04c); saveBanner.setPadding(12,8,12,8);
+  android.graphics.drawable.GradientDrawable bannerBg=new android.graphics.drawable.GradientDrawable();
+  bannerBg.setColor(0xff1f2533); bannerBg.setCornerRadius(14*getResources().getDisplayMetrics().density); bannerBg.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density)),0x66e8dfc8);
+  saveBanner.setBackground(bannerBg);
+  heading=text("Ready to play solo"); heading.setTextSize(15); heading.setPadding(0,8,0,8);
   continueButton=button("Continue game",this::startArena);
   continueButton.post(()->continueButton.requestFocus());
   button("New game",this::showNewGameDialog);
@@ -101,7 +106,7 @@ public final class ControllerActivity extends Activity {
   crewToggle.setChecked(crewEnabled);
   crewToggle.setFocusable(true);
   crewToggle.setFocusableInTouchMode(true);
-  crewToggle.setOnCheckedChangeListener((b,on)->{ crewEnabled=on; });
+  crewToggle.setOnCheckedChangeListener((b,on)->{ crewEnabled=on; refresh(); });
   root.addView(crewToggle);
   CheckBox swToggle=new CheckBox(this);
   swToggle.setText("Second wind (solo self-revive once per fight)");
@@ -111,15 +116,23 @@ public final class ControllerActivity extends Activity {
   swToggle.setFocusableInTouchMode(true);
   swToggle.setOnCheckedChangeListener((b,on)->{ secondWindEnabled=on; });
   root.addView(swToggle);
-  button("RAMEN PARTY",this::showPartyPanel);
-  button("BOSS SUITE",this::startBossSuite);
-  text("Spoiler notice: the Boss Suite contains every boss, including late-game encounters.");
-  settingsButton=button("Controller settings",()->diagnostics.setVisibility(diagnostics.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+  LinearLayout mainMenu=root;
+  button("Co-op Party & Profiles",()->partyDrawer.setVisibility(partyDrawer.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+  partyDrawer=new LinearLayout(this); partyDrawer.setOrientation(LinearLayout.VERTICAL); partyDrawer.setVisibility(View.GONE); mainMenu.addView(partyDrawer); root=partyDrawer;
+  partyRosterText=text("");
   text("Character select");
   charSelect=new LinearLayout(this); charSelect.setOrientation(LinearLayout.VERTICAL); root.addView(charSelect);
   charStatus=text("");
   button("Create profile",this::showCreateDialog);
   button("Migrate legacy save",this::showMigrationDialog);
+  root=mainMenu;
+  button("Extras & Arcade",()->extrasDrawer.setVisibility(extrasDrawer.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+  extrasDrawer=new LinearLayout(this); extrasDrawer.setOrientation(LinearLayout.VERTICAL); extrasDrawer.setVisibility(View.GONE); mainMenu.addView(extrasDrawer); root=extrasDrawer;
+  button("RAMEN PARTY",this::showPartyPanel);
+  button("BOSS SUITE",this::startBossSuite);
+  text("Arcade note: Boss Suite lets you Spar directly against all 19 Worcester bosses.");
+  root=mainMenu;
+  settingsButton=button("Controller settings",()->diagnostics.setVisibility(diagnostics.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
   LinearLayout menu=root;
   diagnostics=new LinearLayout(this); diagnostics.setOrientation(LinearLayout.VERTICAL); diagnostics.setVisibility(View.GONE); menu.addView(diagnostics); root=diagnostics;
   button("EXPERIMENTAL L2/R2 TRIGGER TEST",()->startActivity(new Intent(this,TriggerActivity.class)));
@@ -256,16 +269,50 @@ public final class ControllerActivity extends Activity {
  private Button button(String value,Runnable action) { Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(20); b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); b.setTextColor(0xfffff5df); final int base=value.equals("Continue game")?0xff2e6b50:0xff33485f; b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(base)); b.setMinimumHeight(Math.round(56*getResources().getDisplayMetrics().density)); b.setFocusable(true); b.setFocusableInTouchMode(true); b.setOnFocusChangeListener((v,has)->v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(has?0xffb5892e:base))); b.setOnClickListener(v->action.run()); root.addView(b); return b; }
  private void buttonIn(LinearLayout parent,String value,Runnable action) { LinearLayout prev=root; root=parent; button(value,action); root=prev; }
  private void slider(int initial,java.util.function.IntConsumer change) { SeekBar s=new SeekBar(this); s.setMax(100); s.setProgress(initial); root.addView(s); s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b,int n,boolean user){ if(user) change.accept(n); } public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){} }); }
+ private String buildSaveSummary() {
+  SharedPreferences camp=getSharedPreferences("market-campaign",MODE_PRIVATE);
+  if(!camp.contains("opening") && !camp.contains("world") && !camp.contains("boss")) {
+   return "Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market";
+  }
+  int day=1;
+  byte[] clockBytes=readPrefsBytes("market-campaign","clock");
+  if(clockBytes!=null) {
+   try {
+    String[] lines=new String(clockBytes,java.nio.charset.StandardCharsets.UTF_8).trim().split("\\s+");
+    if(lines.length>=4 && "RTCLOCK".equals(lines[0])) day=Math.max(1,Integer.parseInt(lines[2]));
+   } catch(Exception ignored) {}
+  }
+  int defeated=0;
+  byte[] bossBytes=readPrefsBytes("market-campaign","boss");
+  if(bossBytes!=null) {
+   try {
+    String[] lines=new String(bossBytes,java.nio.charset.StandardCharsets.UTF_8).trim().split("\n");
+    for(int i=1;i<lines.length;i++) {
+     String[] tok=lines[i].trim().split("\\s+");
+     if(tok.length>=2 && "1".equals(tok[1])) defeated++;
+    }
+   } catch(Exception ignored) {}
+  }
+  String act=defeated==0?"Act I: Lunch Rush on Green St":(defeated<=3?"Act I: Downtown Footing":(defeated<=8?"Act II: Bridges, Rails & Lakefronts":(defeated<14?"Act III: The Seven Hills Boil Over":"Finale: The Fifth Bowl")));
+  return "Saved Campaign  ·  "+act+"  ·  Day "+day+"  ·  Bosses Defeated: "+defeated;
+ }
  private void refresh() {
   if(controllers==null || heading==null) return;
-  StringBuilder slots=new StringBuilder();
+  if(saveBanner!=null) saveBanner.setText(buildSaveSummary());
+  StringBuilder fullSlots=new StringBuilder();
+  StringBuilder activeSlots=new StringBuilder();
   int joined=0;
   for(int p=0;p<Assignments.LIMIT;p++) {
-   if(controllers.assignments.identities[p]!=null) joined++;
-   slots.append("\n").append(LobbyRows.slotLine(p,controllers.assignments.identities[p],controllers.assignments.devices[p]));
+   String line=LobbyRows.slotLine(p,controllers.assignments.identities[p],controllers.assignments.devices[p]);
+   fullSlots.append(p==0?"":"\n").append(line);
+   if(controllers.assignments.identities[p]!=null) {
+    joined++;
+    activeSlots.append("\n  · ").append(line);
+   }
   }
-  String title=joined<=1?"Solo play ready (press X on another controller to join)":"Your party ("+joined+" players)";
-  heading.setText(title+"\nD-pad: move · X: join/select · Options: continue\nCircle: close settings · D-pad left/right: change your character\n"+slots.toString());
+  if(partyRosterText!=null) partyRosterText.setText("12-Player Roster:\n"+fullSlots.toString());
+  String title=joined==0?(crewEnabled?"Solo + Crew Ready (June, Theo & Wren)":"Solo Play Ready"):(joined==1?(crewEnabled?"P1 Ready + Crew (Theo & Wren)":"Player 1 Ready"):"Co-op Party Ready ("+joined+" players)");
+  heading.setText(title+"  ·  Press X on any controller to join (up to 12)\nD-pad: navigate  ·  X: select  ·  Options: start"+activeSlots.toString());
   UsbManager usb=getSystemService(UsbManager.class);
   StringBuilder list=new StringBuilder(LobbyRows.inventoryHeader(controllers.connected.size(),controllers.registry.size(),ControllerRegistry.CAPACITY,Assignments.LIMIT)+"\n");
   for(InputDevice d:controllers.connected.values()) {
@@ -534,7 +581,11 @@ public final class ControllerActivity extends Activity {
   // take precedence; unassigned devices fall through to join handling.
   if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && controllers.assignments.slot(e.getDeviceId())>=0) {
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) { View focus=getCurrentFocus(); if(focus!=null && focus.isFocusable()) { controllers.key(e); focus.performClick(); return true; } }
-   else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode()) && diagnostics!=null && diagnostics.getVisibility()==View.VISIBLE) { controllers.key(e); diagnostics.setVisibility(View.GONE); if(settingsButton!=null) settingsButton.requestFocus(); return true; }
+   else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) {
+    if(diagnostics!=null && diagnostics.getVisibility()==View.VISIBLE) { controllers.key(e); diagnostics.setVisibility(View.GONE); if(settingsButton!=null) settingsButton.requestFocus(); return true; }
+    if(partyDrawer!=null && partyDrawer.getVisibility()==View.VISIBLE) { controllers.key(e); partyDrawer.setVisibility(View.GONE); if(continueButton!=null) continueButton.requestFocus(); return true; }
+    if(extrasDrawer!=null && extrasDrawer.getVisibility()==View.VISIBLE) { controllers.key(e); extrasDrawer.setVisibility(View.GONE); if(continueButton!=null) continueButton.requestFocus(); return true; }
+   }
   }
   // N-4 (G-065): an unassigned pad's Confirm on a focused reclaim button arms the reclaim WITHOUT joining, like the pause-panel pre-check in GameActivity: controllers.key(e) below would join it to a fresh slot first, and a device holding a slot can never answer the reclaim it just armed. The click arms via armReclaim (which refuses a held or never-reserved slot, so a stale click after a completed reclaim is a no-op); the press is consumed here so key() never sees it. Other buttons keep the join-then-click path: an unjoined pad joins with X on Continue.
   if(controllers!=null && controllers.reclaim<0 && controllers.binding==null && Controllers.gamepad(InputDevice.getDevice(e.getDeviceId())) && e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Confirm") && controllers.assignments.slot(e.getDeviceId())<0 && isReclaimButton(getCurrentFocus())) { getCurrentFocus().performClick(); return true; }
@@ -580,7 +631,7 @@ public final class ControllerActivity extends Activity {
   ArrayList<String> ambiguous=data.getStringArrayListExtra("ambiguous"); if(ambiguous!=null) controllers.ambiguous.addAll(ambiguous); controllers.clearInput();
   loadRoster(); refreshCharacterSelect();
  }
- @Override protected void onResume() { super.onResume(); controllers.reloadProfiles(); controllers.start(); }
+ @Override protected void onResume() { super.onResume(); controllers.reloadProfiles(); controllers.start(); refresh(); }
  @Override protected void onPause() { controllers.close(); handler.removeCallbacks(render); pending=false; super.onPause(); }
  @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); super.onDestroy(); }
  @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if(!focus && controllers!=null) { controllers.feedback.stopAll(); controllers.clearInput(); } }

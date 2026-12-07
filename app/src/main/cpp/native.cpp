@@ -1020,6 +1020,35 @@ void drawMarketHall() {
  const float wet=static_cast<float>(session.localWeather().wetness)/1000.f;
  const auto tileWet=marketTileWet();
  drawCachedMarketHall(wet,tileWet);
+ // Complete-Game Phase 3.2: Visible Home-Base Evolution inside Kuru Kuru Market
+ if (session.completeGameMode) {
+  const int seals = ramen::countDefeatedSeals(session.bossProgress);
+  if (seals >= 4) {
+   // Act II liberated district banners above the counter stalls
+   box(-3.6f, 2.55f, -4.7f, 0.38f, 0.28f, 0.04f, 0.92f, 0.26f, 0.22f);
+   box(-1.2f, 2.55f, -4.7f, 0.38f, 0.28f, 0.04f, 0.24f, 0.68f, 0.88f);
+   box( 1.2f, 2.55f, -4.7f, 0.38f, 0.28f, 0.04f, 0.96f, 0.74f, 0.22f);
+   box( 3.6f, 2.55f, -4.7f, 0.38f, 0.28f, 0.04f, 0.32f, 0.82f, 0.46f);
+  }
+  if (seals >= 9) {
+   // Act III warm glowing overhead market lanterns
+   for (int k = -2; k <= 2; ++k) {
+    box(static_cast<float>(k) * 1.9f, 2.85f, -3.2f, 0.16f, 0.22f, 0.16f, 1.00f, 0.78f, 0.32f);
+   }
+  }
+  if (seals >= 14) {
+   // Finale 14-Seal golden garland beam
+   box(0.f, 3.05f, -4.75f, 4.4f, 0.06f, 0.05f, 0.99f, 0.86f, 0.28f);
+  }
+  if ((session.districtShopsTastedMask & ((1u << ramen::kDistrictShopCount) - 1u)) == ((1u << ramen::kDistrictShopCount) - 1u)) {
+   // 508 Master Taster Golden Plaque behind counter
+   box(2.3f, 1.65f, -4.85f, 0.34f, 0.24f, 0.04f, 0.98f, 0.82f, 0.22f);
+  }
+  if (session.quests.hasAchievement(ramen::kAchievementFifthBowl)) {
+   // Crownless Bowl Golden Trophy on the honor shelf
+   box(-2.3f, 1.45f, -4.65f, 0.22f, 0.16f, 0.22f, 1.00f, 0.88f, 0.30f);
+  }
+ }
 }
 // Prefetch driver (transition residency): one chunk per frame,
 // destination current role first, then the Market hall, then stale
@@ -1810,9 +1839,40 @@ void drawDistrict(unsigned presence) {
     }
     // Players as full models in exploration (PR #3), using the re-haul
     // articulated model via drawPlayer.
+    if (session.completeGameMode) {
+      // Phase 4: Diegetic Ajitama Toss Carnival Booth (Market & Shrewsbury St)
+      if (ramen::areaHasAjitamaBooth(world.area)) {
+        const float bx = ramen::kAjitamaBoothX, bz = ramen::kAjitamaBoothZ;
+        box(bx, 0.42f, bz, 0.65f, 0.42f, 0.38f, 0.72f, 0.20f, 0.18f);
+        box(bx - 0.55f, 1.05f, bz, 0.06f, 0.65f, 0.06f, 0.46f, 0.30f, 0.18f);
+        box(bx + 0.55f, 1.05f, bz, 0.06f, 0.65f, 0.06f, 0.46f, 0.30f, 0.18f);
+        box(bx, 1.72f, bz, 0.72f, 0.12f, 0.44f, 0.96f, 0.76f, 0.22f);
+        box(bx, 1.12f, bz + 0.05f, 0.18f, 0.22f, 0.10f, 1.00f, 0.92f, 0.52f);
+      }
+      // Phase 4: Diegetic Practice Rooster Sparring Mat (Market)
+      if (ramen::areaHasSparringMat(world.area)) {
+        const float sx = ramen::kSparringMatX, sz = ramen::kSparringMatZ;
+        box(sx, 0.025f, sz, 0.95f, 0.02f, 0.95f, 0.76f, 0.64f, 0.36f);
+        box(sx, 0.55f, sz - 0.35f, 0.10f, 0.55f, 0.10f, 0.48f, 0.32f, 0.18f);
+        box(sx, 1.12f, sz - 0.35f, 0.24f, 0.22f, 0.20f, 0.90f, 0.34f, 0.18f);
+      }
+    }
     for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) {
       const auto& p = world.walkers[static_cast<std::size_t>(i)];
       drawWalker(i,p.x,p.z,npcTicks,world.walkCycles[static_cast<std::size_t>(i)]);
+      // Phase 4: Golden Winner Crown over Ajitama Challenge champion
+      if (session.targetChallengeCrownPlayer == i) {
+        box(p.x, 1.68f, p.z, 0.15f, 0.08f, 0.15f, 1.00f, 0.86f, 0.20f);
+      }
+      // Phase 4: Floating Co-op Emote Speech Diamond
+      const auto em = session.coopEmotes.active[static_cast<std::size_t>(i)];
+      if (em != ramen::CoopEmoteKind::None) {
+        const float eb = 0.06f * std::sin(static_cast<float>(npcTicks) * 0.24f);
+        const float er = (em == ramen::CoopEmoteKind::RamenTime) ? 0.98f : ((em == ramen::CoopEmoteKind::NeedEggs) ? 0.96f : 0.32f);
+        const float eg = (em == ramen::CoopEmoteKind::RamenTime) ? 0.80f : ((em == ramen::CoopEmoteKind::NeedEggs) ? 0.42f : 0.90f);
+        const float ebl= (em == ramen::CoopEmoteKind::RamenTime) ? 0.24f : ((em == ramen::CoopEmoteKind::NeedEggs) ? 0.32f : 0.96f);
+        box(p.x, 1.82f + eb, p.z, 0.13f, 0.13f, 0.13f, er, eg, ebl);
+      }
       if (session.streetPets.playerIsPetting(i)) {
         const float bob = 0.08f * std::sin(static_cast<float>(npcTicks) * 0.28f);
         box(p.x + 0.28f, 1.32f + bob, p.z, 0.14f, 0.14f, 0.14f, 1.00f, 0.45f, 0.58f);
@@ -1937,7 +1997,7 @@ void vkDrawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallT
 }
 #endif
 }extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_MainActivity_initialize(JNIEnv*,jobject) {
- { std::lock_guard<std::mutex> lock(arenaMutex); session.setProgressionV2(true); session.setLiveCoopActions(true); session.arena.combatJuiceEnabled=true; session.autoCrossOpenStreets=true; }
+ { std::lock_guard<std::mutex> lock(arenaMutex); session.setProgressionV2(true); session.setLiveCoopActions(true); session.arena.combatJuiceEnabled=true; session.autoCrossOpenStreets=true; session.setCompleteGameMode(true); }
  ramen::glState.reset(graphicsMode>=2);
  ramen::glState.frameCache=ramen::glState.enabled && ramen::rendererSwitch("framecache",true); // R1; 0 = previous call sequence
  gpu.coalesce=ramen::rendererSwitch("coalesce",true); actorBatchOrder=ramen::rendererSwitch("actorbatch",false); // default OFF pending Boss screenshot; setprop debug.ramen.actorbatch=1 enables // R2
@@ -3301,7 +3361,19 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
    else if(session.customer.open) text=ramen::customerText(session.customer);
    else if(session.festival.open()) text=session.festival.text();
    else {
-    text=ramen::restaurantText(meal,masked,session.progress.openingVictory)+"\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
+    text=ramen::restaurantText(meal,masked,session.progress.openingVictory);
+    if(session.completeGameMode) {
+     int leadCur=0;
+     for(unsigned pi=0;pi<12;pi++) if((masked&(1u<<pi))!=0) { leadCur=meal.diners[pi].cursor; break; }
+     text+="\n"+ramen::counterTabHeaderLine(leadCur);
+     text+="\n"+ramen::formatRamenPassport(session.districtShopsTastedMask);
+     if(session.activeShopBuff!=ramen::ShopBuffKind::None && session.activeShopBuffTicks>0) {
+      text+="  ·  Active Buff: "+std::string(ramen::shopBuffLabel(session.activeShopBuff));
+     }
+     const std::string ctip=session.contextualTips.takeCounterTip();
+     if(!ctip.empty()) text+="\n"+ctip;
+    }
+    text+="\n"+ramen::narrativeText(session.story)+"\n"+ramen::catText(session.cat,session.story,masked,session.catWeather());
     text+="\n"+ramen::hospitalText(session.hospital);
     text+=ramen::storyText(session.quests,session.story.visits,ramen::StoryTrigger::Counter,session.weather.raining(),session.storyQuests.selection,&session.storyQuests.debate,&session.storyQuests.restaurant,&session.storyQuests.competition,&session.storyQuests.lateNight,session.clock.minuteOfDay);
     // Batch E (R3): the arc-quest next-step lines ride the default
@@ -4152,6 +4224,10 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
  std::lock_guard<std::mutex> lock(arenaMutex);
  session.bossModifier=ramen::cycleBossModifier(session.bossModifier);
  return env->NewStringUTF(ramen::bossModifierLabel(session.bossModifier));
+}
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_startFieldManual(JNIEnv*,jobject,jint presence) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ session.startFieldManual(static_cast<unsigned>(presence)&ramen::kPresenceMask);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_beginTechnocopiaRestore(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); session.beginTechnocopiaRestore(); }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveTechnocopia(JNIEnv* env,jobject) {

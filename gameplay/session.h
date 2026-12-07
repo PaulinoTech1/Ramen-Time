@@ -80,6 +80,7 @@
 #include "target_challenge.h"
 #include "coop_emotes.h"
 #include "boss_modifiers.h"
+#include "complete_game_cohesion.h"
 #include "tutorial_boss.h"
 #include "coop_actions.h"
 #include "campaign.h"
@@ -414,6 +415,20 @@ struct Session {
  TargetChallenge targetChallenge{};
  CoopEmotes coopEmotes{};
  BossModifier bossModifier{BossModifier::Standard};
+ // Complete-Game Cohesion (Phases 1.2 - 5): default false in bare host Session{}
+ // so legacy unit tests & HOST_BENCH_CHECKSUM=3329 stay bit-identical; enabled in Android initialize().
+ bool completeGameMode{false};
+ ContextualTipsState contextualTips{};
+ int targetChallengeCrownPlayer{-1};
+ std::array<bool,12> rematchModHeld{};
+ void setCompleteGameMode(bool enabled) {
+  completeGameMode=enabled;
+  meal.tabNavEnabled=enabled;
+ }
+ void startFieldManual(unsigned presence) {
+  tutorialBoss.active=false;
+  tutorial.begin(presence,arena,completeGameMode);
+ }
  // AAA Slice 4: seamless open-street gate crossing & Hold-to-Mash accessibility
  // (both default false in host tests so HOST_BENCH_CHECKSUM=3329 and legacy gate tests stay bit-identical;
  // autoCrossOpenStreets is enabled on Android in native.cpp initialize()).
@@ -2268,6 +2283,7 @@ struct Session {
     std::string s="Hold Guard + Confirm to sparring-rematch "+bossShortName(id);
     const std::uint64_t best=openWorldBestTicks[static_cast<std::size_t>(id)];
     if(best>0) s+=" (Best: "+formatSuiteTime(best)+")";
+    if(completeGameMode) s+=" [R3: "+std::string(bossModifierLabel(bossModifier))+"]";
     return s+".";
    };
    if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
@@ -2286,6 +2302,12 @@ struct Session {
    } else if(const int w2=wave2Residents.nearest(world.area,world.walkers[i].x,world.walkers[i].z); w2>=0) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": Press Confirm to talk to "+std::string(kWave2Residents[static_cast<std::size_t>(w2)].name)+".";
+   } else if(completeGameMode && nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    if(!head.empty()) head+="\n";
+    head+=playerLabel(i)+": Press Confirm for the 30s Ajitama Toss Challenge (earn Noodle Tickets & Golden Crown!).";
+   } else if(completeGameMode && nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z)) {
+    if(!head.empty()) head+="\n";
+    head+=playerLabel(i)+": Press Confirm to spar with the Practice Rooster & test your Bowl Loadout.";
    } else {
     const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
     if(petIdx>=0) {
@@ -2374,7 +2396,8 @@ struct Session {
   if(line.empty()) line=areaArrivalLine(world.area,missRamen.sequenceComplete,discoveredBossMask());
   const auto ev=evaluateLivingEvent(world.area,clock.minuteOfDay);
   if(ev.active) line+=std::string("\n[")+ev.title+"] "+ev.description;
-  ambientText=std::string("Now entering ")+areaShortName(world.area)+".\n"+line;
+  const std::string actPrefix=completeGameMode?(std::string(campaignActTitle(campaignActFor(bossProgress)))+"  ·  "):"";
+  ambientText=actPrefix+"Now entering "+areaShortName(world.area)+".\n"+line;
   ambientTextTicks=240;
  }
  bool cinematicActive() const { return (cinematicDef!=nullptr && cinematic.active()) || transitionCutscene.active(); }
@@ -3000,12 +3023,23 @@ struct Session {
     const bool domainWon=regional->id()==BossId::GoldenChicken && regional->arena().domainActive;
     const bool gateWasOpen=susanoGateOpen(bossProgress,domain);
     const auto wonId=regional->id();
+    const bool wasDefeated=wonId!=BossId::Count && bossProgress.bosses[static_cast<std::size_t>(wonId)].defeated;
     recordRegionalVictory(wonId,presence);
+    if(completeGameMode) {
+     awardPartyTickets(meal,presence,wasDefeated?(bossModifier!=BossModifier::Standard?4:2):6);
+     if(wasDefeated && bossModifier!=BossModifier::Standard && progressionV2Enabled) {
+      awardXp(presence,bossVictoryXp(wonId,kaedama.tier,false)/4,true);
+     }
+    }
     if(domainWon) recordDomainOnFinalGolden(domain);
     const std::string banner=victoryBannerText(wonId,domainWon,domainWon && !gateWasOpen && susanoGateOpen(bossProgress,domain));
     const std::string outro=bossOutroFor(wonId,partyView(presence));
-    ambientText=!outro.empty()?(outro+"\n"+banner):banner;
-    ambientTextTicks=300;
+    std::string full=!outro.empty()?(outro+"\n"+banner):banner;
+    if(completeGameMode) {
+     full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,bossModifier);
+    }
+    ambientText=full;
+    ambientTextTicks=320;
    }
    regional.reset();
    // D3 (area-access audit): a fight ends back in live exploration
@@ -3908,7 +3942,12 @@ struct Session {
   if(progress.shopOpen) return false;
   if(builder.open) { builder.close(); meal.requireRelease(); return true; }
   if(fortuneBlocking() || !counterAllowed() || !meal.counterOpen || story.active || cat.menuOpen || customer.open || festival.open()) return false;
-  builder.openBuilder(); return true;
+  builder.openBuilder();
+  if(completeGameMode) {
+   const std::string tip=contextualTips.takeBuilderTip();
+   if(!tip.empty()) { ambientText=tip; ambientTextTicks=240; }
+  }
+  return true;
  }
  bool fortuneBlocking() const {
   unsigned visited=world.visited;int districts=0;for(;visited;visited>>=1) districts+=int(visited&1u);
@@ -4826,7 +4865,14 @@ struct Session {
   cooking.bowlsCooked=std::min(100000,cooking.bowlsCooked+1);
   cooking.bestScore=std::max(cooking.bestScore,cooking.evaluation.overall);
   progress.changed(); // Repeat bowls still change durable cooking statistics.
-  if(firstForBroth) awardXp(presence,kCookingFirstBowlXp,false);
+  if(firstForBroth) {
+   awardXp(presence,kCookingFirstBowlXp,false);
+   if(completeGameMode) {
+    const std::string msg=applyCookingBrothMilestone(cooking.firstCookedMask,presence,loadouts,meal);
+    applyBuilds();
+    if(!msg.empty()) { ambientText=msg; ambientTextTicks=240; }
+   }
+  }
   cooking.completedBroth=-1; cooking.completedTare=-1; cooking.completedWasHouseLesson=false;
  }
  void beginCookingRestore() { cooking=Cooking{}; }
@@ -4857,6 +4903,10 @@ struct Session {
   const bool firstSatisfied=verdict.satisfied && customer.orderState!=3;
   if(verdict.satisfied) customer.orderState=3;
   if(firstSatisfied) awardXp(presence,kCustomerFirstServiceXp,false);
+  if(verdict.satisfied && completeGameMode) {
+   awardPartyTickets(meal,presence,3);
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) meal.diners[i].fullness=std::min(kMaxFullness,meal.diners[i].fullness+15);
+  }
   customer.verdict=verdict.line; customer.showVerdict=true; customer.openTalk();
  }
  // The maximum player level (for the Stuggle Brother's high-level line and
@@ -5091,6 +5141,14 @@ struct Session {
    targetChallenge.step(arena,presence&4095u,reducedMotion);
    ambientText=targetChallenge.bannerText();
    ambientTextTicks=90;
+   if(targetChallenge.finished) {
+    targetChallengeCrownPlayer=targetChallenge.winnerPlayer();
+    if(completeGameMode && targetChallengeCrownPlayer>=0) {
+     awardPartyTickets(meal,presence,2);
+     ambientText+=" (+2 Noodle Tickets & Golden Crown!)";
+     ambientTextTicks=240;
+    }
+   }
    return;
   }
   if(tutorial.active) {
@@ -5104,7 +5162,23 @@ struct Session {
   }
   // The tutorial offer: a fresh Dodge edge on any arrival page accepts.
   // Confirm is never consumed here; it falls through to the opening.
-  if(tutorialOfferDue() && tutorial.offerStep(in,presence)) { tutorial.begin(presence,arena); return; }
+  if(tutorialOfferDue() && tutorial.offerStep(in,presence)) {
+   if(completeGameMode) {
+    // Phase 1.2: Snappy 60-second playable warm-up (Moving Target + Practice Rooster);
+    // full 20-lesson Field Manual remains available anytime from Pause -> Settings.
+    tutorial.decided=true;
+    arena=Arena(false);
+    arena.targetMoves=true;
+    arena.setPresence(presence&4095u);
+    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) arena.players[i].inventory=6;
+    tutorialBoss.start();
+    ambientText=PracticeRoosterTutorial::introLine();
+    ambientTextTicks=240;
+   } else {
+    tutorial.begin(presence,arena,false);
+   }
+   return;
+  }
   if(!opening.fightReady()) {
    // THE FOURTH EGG (Section 6): the opening entrance's interactive
    // cinematic. The entrance clock freezes while the QTE runs, so the
@@ -5261,6 +5335,17 @@ struct Session {
    streetPets.step(petPx,petPz,presence);
    coop.tickTimers();
    coopEmotes.tick();
+   if(completeGameMode) {
+    for(unsigned mi=0;mi<12;mi++) {
+     const bool down=(presence&(1u<<mi))!=0 && in[mi].connected && !in[mi].cancel && in[mi].lockToggle;
+     if(down && !rematchModHeld[mi] && rematchableBossAt(mi)!=BossId::Count) {
+      bossModifier=cycleBossModifier(bossModifier);
+      ambientText=std::string("CHEF'S SPECIAL ARMED: ")+bossModifierLabel(bossModifier)+" (+25% XP & +2 Bonus Tickets on Win!)";
+      ambientTextTicks=200;
+     }
+     rematchModHeld[mi]=down;
+    }
+   }
    for(unsigned ri=0;ri<12;ri++) {
     if((presence&(1u<<ri))!=0 && in[ri].connected && !in[ri].cancel && in[ri].guard && in[ri].dodge) {
      if(coop.regroupPartyToLeader(world,presence,static_cast<int>(ri))) {
@@ -5959,19 +6044,27 @@ struct Session {
        if((presence&(1u<<p))==0) continue;
        arena.players[p].health=std::min(100,arena.players[p].health+shop->healAmount);
       }
+      std::string unlockNote;
       if(shopIdx>=0 && shopIdx<kDistrictShopCount) {
        const unsigned bit=1u<<static_cast<unsigned>(shopIdx);
        const bool firstTaste=(districtShopsTastedMask&bit)==0u;
        districtShopsTastedMask|=bit;
        activeShopBuff=shopBuffFor(shopIdx);
        activeShopBuffTicks=kShopBuffDurationTicks;
+       if(firstTaste && completeGameMode) {
+        unlockNote=applyRegionalShopFirstTaste(shopIdx,districtShopsTastedMask,presence,loadouts,meal);
+        applyBuilds();
+        progress.changed();
+       }
        if(shopCooldownTicks[static_cast<std::size_t>(shopIdx)]==0) {
         const int xp=progressionV2Enabled?(firstTaste?kDistrictShopFirstXp:kDistrictShopRepeatXp):shop->bonusXp;
         awardXp(presence,xp,false);
         shopCooldownTicks[static_cast<std::size_t>(shopIdx)]=3600; // 1 min cooldown on bonus XP
        }
       }
+      coopEmotes.trigger(static_cast<int>(i),CoopEmoteKind::RamenTime);
       ambientText=chefMilestoneGreeting(shop->chefLine,quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" (HP restored | "+std::string(shopBuffLabel(activeShopBuff))+" | "+formatRamenPassport(districtShopsTastedMask)+")";
+      if(!unlockNote.empty()) ambientText+="\n"+unlockNote;
       ambientTextTicks=240;
       world.requireRelease(); return;
      }
@@ -6004,8 +6097,36 @@ struct Session {
       ambientTextTicks=300;
       if(newlyFound) {
        if(progressionV2Enabled) awardXp(presence,50,false);
+       if(completeGameMode) {
+        int found=0;
+        for(int b=0;b<10;b++) if((wooBoxes.foundMask&(1u<<static_cast<unsigned>(b)))!=0u) ++found;
+        const std::string ms=applyWooBoxMilestoneReward(found,presence,loadouts,meal);
+        if(!ms.empty()) { applyBuilds(); ambientText+="\n"+ms; }
+       }
        progress.changed();
       }
+      world.requireRelease(); return;
+     }
+    }
+    // Complete-Game Phase 4: Diegetic Ajitama Toss Booth & Practice Rooster Sparring Mat
+    if(completeGameMode && !world.nearGate(i)) {
+     if(nearAjitamaBooth(world.area,world.walkers[i].x,world.walkers[i].z)) {
+      arena=Arena(false);
+      arena.setPresence(presence&4095u);
+      for(unsigned p=0;p<12;p++) if((presence&(1u<<p))!=0) arena.players[p].inventory=12;
+      targetChallenge.start();
+      ambientText="AJITAMA TOSS CHALLENGE! Hit the moving target — Golden 3X rings pay triple points!";
+      ambientTextTicks=180;
+      world.requireRelease(); return;
+     }
+     if(nearSparringMat(world.area,world.walkers[i].x,world.walkers[i].z)) {
+      arena=Arena(false);
+      arena.targetMoves=true;
+      arena.setPresence(presence&4095u);
+      for(unsigned p=0;p<12;p++) if((presence&(1u<<p))!=0) arena.players[p].inventory=8;
+      tutorialBoss.start();
+      ambientText=PracticeRoosterTutorial::introLine();
+      ambientTextTicks=240;
       world.requireRelease(); return;
      }
     }

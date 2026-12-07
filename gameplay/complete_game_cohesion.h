@@ -1,0 +1,274 @@
+#pragma once
+#include "boss_modifiers.h"
+#include "boss_progress.h"
+#include "bowls.h"
+#include "ingredients.h"
+#include "loadouts.h"
+#include "ramen_shops.h"
+#include "restaurant.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <string>
+
+namespace ramen {
+
+// ============================================================================
+// Complete-Game Cohesion Layer (Phases 1.2 - 5):
+// Connects Worcester exploration, Kuru Kuru kitchen/counter, Bowl Builder
+// loadouts, diegetic Market/Shrewsbury stalls, and 4-Act campaign pacing into
+// one interlocking game loop without altering legacy save record formats or
+// HOST_BENCH_CHECKSUM=3329.
+// ============================================================================
+
+// --- Phase 1.2: One-time Just-In-Time Contextual Micro-Tips ---
+struct ContextualTipsState {
+ bool counterTipShown{false};
+ bool builderTipShown{false};
+ bool poisonTipShown{false};
+
+ std::string takeCounterTip() {
+  if (counterTipShown) return "";
+  counterTipShown = true;
+  return "COUNTER TIP: Spend Noodle Tickets to order & eat (higher Fullness = up to 16 starting Eggs!). Press Left/Right to jump between Counter Tabs.";
+ }
+ std::string takeBuilderTip() {
+  if (builderTipShown) return "";
+  builderTipShown = true;
+  return "BOWL BUILDER TIP: Slot regional Broths, Tares, Oils & Noodles tasted across Worcester to activate combat synergies!";
+ }
+ std::string takePoisonTip() {
+  if (poisonTipShown) return "";
+  poisonTipShown = true;
+  return "POISON TIP: Hold Guard (L1) + Confirm (X) to drink a carried Antidote, or stand near a teammate so they can cure you!";
+ }
+};
+
+// --- Phase 2: Unified Economy & Regional Culinary Unlocks ---
+struct RegionalShopUnlock {
+ const char* ingredientId;
+ const char* displayName;
+ int bonusTickets;
+};
+
+inline constexpr std::array<RegionalShopUnlock, kDistrictShopCount> kRegionalShopUnlocks{{
+ {"thin_alkaline_noodles", "Thin Alkaline Noodles", 2},   // 0: Shrewsbury Exchange
+ {"tonkotsu_broth",        "Tonkotsu Broth",        2},   // 1: Canal Pressure Kettle
+ {"menma",                 "Menma",                 2},   // 2: Union Express (Portland)
+ {"shio_tare",             "Shio Tare",             2},   // 3: Burnside Heritage (Common)
+ {"black_garlic_mayu",     "Black Garlic Mayu",     2},   // 4: Peanut Roundabout (Kelley Sq)
+ {"chili_oil",             "Chili Oil",             2},   // 5: Vernon Hill Wok-Hei (Southbridge)
+ {"sesame_oil",            "Sesame Oil",            2},   // 6: Dead City Midnight (Norwich)
+ {"high_hydration_noodles","High-Hydration Noodles",2},   // 7: Regatta Point Brine (Quinsigamond)
+ {"thick_wavy_noodles",    "Thick Wavy Noodles",    2},   // 8: Restaurant Row Tasting Hall
+ {"vegetable_broth",       "Vegetable Broth",       2},   // 9: Elm Park Bridge Noodle Cart
+}};
+
+inline void awardPartyTickets(Restaurant& meal, unsigned presence, int tickets) {
+ if (tickets <= 0) return;
+ for (unsigned i = 0; i < 12; ++i) {
+  if ((presence & (1u << i)) == 0) continue;
+  meal.diners[i].tickets = std::min(kMaxTickets, meal.diners[i].tickets + tickets);
+ }
+}
+
+// Grants a regional ingredient + bonus tickets across all loadouts on first taste;
+// completing all 10 Worcester shops awards Master Chef Bowl + Double Soup!
+inline std::string applyRegionalShopFirstTaste(
+ int shopIdx,
+ unsigned tastedMaskAfter,
+ unsigned presence,
+ std::array<PlayerLoadout, 12>& loadouts,
+ Restaurant& meal
+) {
+ if (shopIdx < 0 || shopIdx >= kDistrictShopCount) return "";
+ const auto& u = kRegionalShopUnlocks[static_cast<std::size_t>(shopIdx)];
+ for (auto& l : loadouts) grantIngredient(l, u.ingredientId);
+ awardPartyTickets(meal, presence, u.bonusTickets);
+ std::string msg = std::string("Unlocked ") + u.displayName + " for Bowl Builder + " + std::to_string(u.bonusTickets) + " Noodle Tickets!";
+ if ((tastedMaskAfter & ((1u << kDistrictShopCount) - 1u)) == ((1u << kDistrictShopCount) - 1u)) {
+  for (auto& l : loadouts) {
+   grantBowl(l, "master_chef");
+   grantIngredient(l, "double_soup");
+  }
+  awardPartyTickets(meal, presence, 5);
+  msg += " MASTER TASTER OF THE 508: Master Chef Bowl + Double Soup unlocked!";
+ }
+ return msg;
+}
+
+// WooBox milestone rewards (3 -> Ajitama + 3t, 6 -> Artisan Bowl + 4t, 10 -> Imperial Bowl + 6t).
+inline std::string applyWooBoxMilestoneReward(
+ int foundCount,
+ unsigned presence,
+ std::array<PlayerLoadout, 12>& loadouts,
+ Restaurant& meal
+) {
+ if (foundCount == 3) {
+  for (auto& l : loadouts) grantIngredient(l, "ajitama");
+  awardPartyTickets(meal, presence, 3);
+  return "WOOBOX MILESTONE (3/10): Unlocked Ajitama Topping + 3 Noodle Tickets!";
+ }
+ if (foundCount == 6) {
+  for (auto& l : loadouts) grantBowl(l, "artisan");
+  awardPartyTickets(meal, presence, 4);
+  return "WOOBOX MILESTONE (6/10): Unlocked Artisan Ramen Bowl + 4 Noodle Tickets!";
+ }
+ if (foundCount == 10) {
+  for (auto& l : loadouts) grantBowl(l, "imperial");
+  awardPartyTickets(meal, presence, 6);
+  return "ALL 10 WOOBOXES FOUND: Unlocked Imperial Ramen Bowl + 6 Noodle Tickets!";
+ }
+ return "";
+}
+
+// Cooking broth mastery rewards (first cook of any broth -> +2 tickets; 2 broths -> Paitan; 4 broths -> Chicken Broth).
+inline std::string applyCookingBrothMilestone(
+ int firstCookedMask,
+ unsigned presence,
+ std::array<PlayerLoadout, 12>& loadouts,
+ Restaurant& meal
+) {
+ awardPartyTickets(meal, presence, 2);
+ int count = 0;
+ for (int b = 0; b < 8; ++b) if ((firstCookedMask & (1 << b)) != 0) ++count;
+ if (count == 2) {
+  for (auto& l : loadouts) grantIngredient(l, "paitan_broth");
+  return "KITCHEN MILESTONE: Unlocked Paitan Broth for Bowl Builder (+2 Tickets)!";
+ }
+ if (count == 4) {
+  for (auto& l : loadouts) grantIngredient(l, "chicken_broth");
+  return "KITCHEN MILESTONE: Unlocked Chicken Broth for Bowl Builder (+2 Tickets)!";
+ }
+ return "+2 Noodle Tickets from fresh house broth!";
+}
+
+// --- Phase 3: 4-Category Counter Hub Tabs ---
+enum class CounterTab : int {
+ Order = 0,
+ EatAndTray = 1,
+ KitchenAndRegulars = 2,
+ HeadOutAndAction = 3,
+};
+
+inline CounterTab counterTabForCursor(int cursor) {
+ if (cursor < kFoodCount || cursor == kActionAntidote) return CounterTab::Order;
+ if (cursor >= kFoodCount && cursor < kActionFightAgain) return CounterTab::EatAndTray;
+ if (cursor == kActionCook || cursor == kActionTalk) return CounterTab::KitchenAndRegulars;
+ return CounterTab::HeadOutAndAction;
+}
+
+inline int firstCursorForTab(CounterTab tab) {
+ switch (tab) {
+  case CounterTab::Order:              return 0;
+  case CounterTab::EatAndTray:         return kFoodCount;
+  case CounterTab::KitchenAndRegulars: return kActionCook;
+  case CounterTab::HeadOutAndAction:   return kActionLeave;
+ }
+ return 0;
+}
+
+inline int stepCounterTabCursor(int currentCursor, int tabDelta) {
+ if (tabDelta == 0) return currentCursor;
+ const int cur = static_cast<int>(counterTabForCursor(currentCursor));
+ const int next = (cur + (tabDelta > 0 ? 1 : -1) + 4) % 4;
+ return firstCursorForTab(static_cast<CounterTab>(next));
+}
+
+inline std::string counterTabHeaderLine(int leadCursor) {
+ const auto active = counterTabForCursor(leadCursor);
+ static constexpr std::array<const char*, 4> kNames{{
+  "ORDER", "EAT & TRAY", "KITCHEN & REGULARS", "HEAD OUT & ACTION"
+ }};
+ std::string out = "TABS (Left/Right):";
+ for (int i = 0; i < 4; ++i) {
+  if (static_cast<int>(active) == i) out += std::string(" [") + kNames[static_cast<std::size_t>(i)] + "]";
+  else out += std::string("  ") + kNames[static_cast<std::size_t>(i)];
+ }
+ return out;
+}
+
+// --- Phase 4: Diegetic Market / Shrewsbury Stalls ---
+inline constexpr float kAjitamaBoothX = 4.6f;
+inline constexpr float kAjitamaBoothZ = -3.6f;
+inline constexpr float kSparringMatX  = -4.6f;
+inline constexpr float kSparringMatZ  = -3.6f;
+inline constexpr float kStallInteractRadiusSq = 2.25f; // 1.5 units
+
+inline bool areaHasAjitamaBooth(AreaId area) {
+ return area == AreaId::Market || area == AreaId::ShrewsburyStreet;
+}
+inline bool areaHasSparringMat(AreaId area) {
+ return area == AreaId::Market;
+}
+inline bool nearAjitamaBooth(AreaId area, float x, float z) {
+ if (!areaHasAjitamaBooth(area)) return false;
+ const float dx = x - kAjitamaBoothX, dz = z - kAjitamaBoothZ;
+ return dx * dx + dz * dz <= kStallInteractRadiusSq;
+}
+inline bool nearSparringMat(AreaId area, float x, float z) {
+ if (!areaHasSparringMat(area)) return false;
+ const float dx = x - kSparringMatX, dz = z - kSparringMatZ;
+ return dx * dx + dz * dz <= kStallInteractRadiusSq;
+}
+
+// --- Phase 5: Four-Act Campaign Pacing & Victory Summary Cards ---
+enum class CampaignAct : int {
+ Act1_GreenStreet = 1,
+ Act2_BridgesAndLakes = 2,
+ Act3_SevenHills = 3,
+ Finale_FifthBowl = 4,
+};
+
+inline int countDefeatedSeals(const BossProgress& bp) {
+ int seals = 0;
+ // Seals are BossIds 1..14 (KettleWarden..LanternFowl)
+ for (int b = 1; b <= 14 && b < kBossCount; ++b) {
+  if (bp.bosses[static_cast<std::size_t>(b)].defeated) ++seals;
+ }
+ return seals;
+}
+
+inline CampaignAct campaignActFor(const BossProgress& bp) {
+ const int seals = countDefeatedSeals(bp);
+ if (seals >= 14) return CampaignAct::Finale_FifthBowl;
+ if (seals >= 9)  return CampaignAct::Act3_SevenHills;
+ if (seals >= 4)  return CampaignAct::Act2_BridgesAndLakes;
+ return CampaignAct::Act1_GreenStreet;
+}
+
+inline const char* campaignActTitle(CampaignAct act) {
+ switch (act) {
+  case CampaignAct::Act1_GreenStreet:     return "ACT I: LUNCH RUSH ON GREEN STREET";
+  case CampaignAct::Act2_BridgesAndLakes: return "ACT II: BRIDGES, RAILS & LAKEFRONTS";
+  case CampaignAct::Act3_SevenHills:      return "ACT III: THE SEVEN HILLS BOIL OVER";
+  case CampaignAct::Finale_FifthBowl:     return "FINALE: THE FIFTH BOWL";
+ }
+ return "ACT I: LUNCH RUSH ON GREEN STREET";
+}
+
+inline std::string formatBossVictorySummary(
+ BossId wonId,
+ bool firstDefeat,
+ const BossProgress& bpAfter,
+ BossModifier modifier
+) {
+ const int seals = countDefeatedSeals(bpAfter);
+ const bool isSeal = (static_cast<int>(wonId) >= 1 && static_cast<int>(wonId) <= 14);
+ std::string out;
+ if (firstDefeat && isSeal) {
+  out = "SEAL " + std::to_string(seals) + "/14 CLAIMED — " + bossShortName(wonId) + " Defeated! District counter & gate liberated (+6 Tickets)!";
+  if (seals == 4)      out += "\nCHAPTER UNLOCKED — " + std::string(campaignActTitle(CampaignAct::Act2_BridgesAndLakes)) + "! Kuru Kuru Market hangs your first district banners!";
+  else if (seals == 9) out += "\nCHAPTER UNLOCKED — " + std::string(campaignActTitle(CampaignAct::Act3_SevenHills)) + "! Lanterns light up Kuru Kuru Market!";
+  else if (seals == 14) out += "\nCHAPTER UNLOCKED — " + std::string(campaignActTitle(CampaignAct::Finale_FifthBowl)) + "! All 14 Seals gathered — return to the Market!";
+ } else {
+  out = bossShortName(wonId) + " Defeated!";
+  if (modifier != BossModifier::Standard) {
+   out += " [" + std::string(bossModifierLabel(modifier)) + " BONUS: +25% XP & +2 Extra Tickets!]";
+  }
+ }
+ return out;
+}
+
+} // namespace ramen

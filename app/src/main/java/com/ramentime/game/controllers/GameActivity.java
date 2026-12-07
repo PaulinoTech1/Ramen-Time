@@ -441,6 +441,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native boolean staggerCueActive();
  private native void startTargetChallenge();
  private native String cycleBossModifier();
+ private native void startFieldManual(int presence);
  private boolean soloCrewEnabled=true,soloSecondWindEnabled=false;
  private native int knownPauseFeatures();
  private native String characterText();
@@ -888,8 +889,22 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     liquidGlassDialogueBg.setCornerRadius(LiquidGlassDialoguePolicy.DIALOGUE_CORNER_DP*d);
    }
    float d=getResources().getDisplayMetrics().density;
-   liquidGlassDialogueBg.setColor(LiquidGlassDialoguePolicy.activeFillArgb(highContrastUi));
-   liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(LiquidGlassDialoguePolicy.DIALOGUE_STROKE_DP*d)),speakerChanged && LiquidGlassDialoguePolicy.speakerPulseDurationMs(reducedMotionUi)>0?LiquidGlassDialoguePolicy.SPEAKER_TEXT_ARGB:LiquidGlassDialoguePolicy.DIALOGUE_RIM_ARGB);
+   // Complete-Game Phase 6: Three Distinct HUD Presentation Modes
+   // 1) Combat Mode (liveFight): compact obsidian tactical card + warm bronze/stagger-gold rim
+   // 2) Counter / Builder / Menu Hub Mode: warm Kuru Kuru Izakaya slate card + golden parchment border
+   // 3) Story & Exploration Dialogue Mode: translucent Liquid-Glass card + speaker shimmer / hit accent
+   boolean hubSurface=paused || inCounter || inBuilder || inCooking || inChallenge || inSoy;
+   boolean staggerNow=staggerCueActive();
+   if(liveFight) {
+    liquidGlassDialogueBg.setColor(highContrastUi?0xEE0E121A:0xBE10141E);
+    liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(1.5f*d)),staggerNow?0xFFFFD24C:0xCCA86A28);
+   } else if(hubSurface) {
+    liquidGlassDialogueBg.setColor(highContrastUi?0xF4121620:0xEA171C28);
+    liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(1.5f*d)),0xCCE8C87A);
+   } else {
+    liquidGlassDialogueBg.setColor(LiquidGlassDialoguePolicy.activeFillArgb(highContrastUi));
+    liquidGlassDialogueBg.setStroke(Math.max(1,Math.round(LiquidGlassDialoguePolicy.DIALOGUE_STROKE_DP*d)),speakerChanged && LiquidGlassDialoguePolicy.speakerPulseDurationMs(reducedMotionUi)>0?LiquidGlassDialoguePolicy.SPEAKER_TEXT_ARGB:LiquidGlassDialoguePolicy.DIALOGUE_RIM_ARGB);
+   }
    int hitCue=tutorialHitCue();
    if(hitCue>=0 && hitCue!=lastTutorialHitCue) {
     int pSlot=hitCue>>1;
@@ -900,7 +915,6 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     }
    }
    lastTutorialHitCue=hitCue;
-   boolean staggerNow=staggerCueActive();
    if(staggerNow && !lastStaggerCue && focused && !paused && !videoActive && cues!=null) cues.playStaggerChime();
    lastStaggerCue=staggerNow;
    if(hud.getBackground()!=liquidGlassDialogueBg) hud.setBackground(liquidGlassDialogueBg);
@@ -1077,7 +1091,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(direction==0) return;
   restartArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
-  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+9)%9;
+  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+10)%10;
   else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=(controllersSelection+direction+rows)%rows; }
   else if(pausePanel==5) qaLabSelection=(qaLabSelection+direction+4)%4;
   else if(pausePanel==2) { ensureJournalTargets(); journalCursor=JournalBridgePolicy.moveCursor(journalCursor,direction,journalTargets==null?0:journalTargets.size()); }
@@ -1206,6 +1220,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   s.append(settingsSelection==6?">> ":"   ").append("Character voices: ").append(voice!=null&&voice.characterVoicesEnabled()?"ON":"OFF").append('\n');
   s.append(settingsSelection==7?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
   s.append(settingsSelection==8?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
+  s.append(settingsSelection==9?">> ":"   ").append("20-Lesson Field Manual: replay full moves guide\n");
   if(settingsSelection==3) s.append("   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
   if(settingsSelection==5) s.append("   Picks the highest-quality local neural voice on this device.\n   Press X to cycle through installed natural voices.\n");
   if(settingsSelection==6) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
@@ -1418,7 +1433,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) {
      if(reclaimArmed && slotBefore<0 && pausePanel==4) { /* this press answered the armed reclaim in controllers.key(e): consume it, no menu action */ }
      else if(pausePanel==0) activatePauseEntry();
-     else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==6 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==7) toggleTelemetry(); else if(settingsSelection==8) { pausePanel=5; qaLabSelection=0; hudDirty=true; } }
+     else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==6 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==7) toggleTelemetry(); else if(settingsSelection==8) { pausePanel=5; qaLabSelection=0; hudDirty=true; } else if(settingsSelection==9) { final int pres; synchronized(inputLock) { pres=Math.max(1,presence); } queueRenderEvent(()->startFieldManual(pres)); togglePause(); } }
      else if(pausePanel==4) activateControllerPanel();
      else if(pausePanel==5) activateQaLabRow();
      else if(pausePanel==2) { ensureJournalTargets(); if(JournalBridgePolicy.cursorPickable(journalTargets,journalCursor)) toggleActiveQuest(JournalBridgePolicy.cursorQuest(journalTargets,journalCursor)); } // G-1 Ruling 1 (Boss, 2026-11-18): Confirm toggles the active quest (sets, or clears when the cursor entry is already picked) and stays in the journal; Dodge remains the exit path. The Map bridge still calls setActiveQuest, never the toggle.

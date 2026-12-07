@@ -108,8 +108,9 @@ struct Restaurant {
  bool counterOpen{},fightRewarded{};
  int openTicks{};
  int lastActor{-1}; // UI only, not persisted: slot of the player whose confirm fired the last counter action (Phase 2: the Cook opener becomes the cooking head cook)
- std::array<bool,12> confirmHeld{},navHeld{},dodgeHeld{};
- void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); dodgeHeld.fill(true); }
+ bool tabNavEnabled{false}; // Complete-Game Phase 3: Left/Right jumps across 4 Counter Hub Tabs (default false so restaurant_tests fuzz stays bit-identical)
+ std::array<bool,12> confirmHeld{},navHeld{},navXHeld{},dodgeHeld{};
+ void requireRelease() { confirmHeld.fill(true); navHeld.fill(true); navXHeld.fill(true); dodgeHeld.fill(true); }
  void open() { counterOpen=true; openTicks=0; lastActor=-1; requireRelease(); for(auto& d:diners) { d.cursor=0; d.last=MealResult::None; d.lastItem=-1; } }
  void beginFight() { counterOpen=false; fightRewarded=false; }
  // Called once per active-fight tick (fight not yet won or lost).
@@ -168,6 +169,17 @@ struct Restaurant {
    auto& d=diners[i];
    if(direction!=0 && !navHeld[i]) d.cursor=(d.cursor+direction+kCounterActions)%kCounterActions;
    navHeld[i]=std::abs(z)>.3f;
+   if(tabNavEnabled) {
+    const float x=active?Arena::safe(in[i].x):0.f;
+    const int xDir=x<-.5f?-1:(x>.5f?1:0);
+    if(xDir!=0 && !navXHeld[i] && std::abs(z)<=.3f) {
+     const int curTab=(d.cursor<kFoodCount || d.cursor==kActionAntidote)?0:((d.cursor<kActionFightAgain)?1:((d.cursor==kActionCook || d.cursor==kActionTalk)?2:3));
+     const int nextTab=(curTab+xDir+4)%4;
+     static constexpr std::array<int,4> kTabStarts{{0,kFoodCount,kActionCook,kActionLeave}};
+     d.cursor=kTabStarts[static_cast<std::size_t>(nextTab)];
+    }
+    navXHeld[i]=std::abs(x)>.3f;
+   }
    if(edge && openTicks>=kCounterMinTicks && result==CounterAction::None) { CounterAction a=CounterAction::None; act(static_cast<int>(i),d.cursor,a); result=a; lastActor=static_cast<int>(i); }
   }
   // Leave and Fight Again close the counter. Cook and Festival do not:
