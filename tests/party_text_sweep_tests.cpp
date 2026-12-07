@@ -1,14 +1,17 @@
-// Phase 0 (PLAY-SOLO-1): Comprehensive player-facing text sweep across
-// presence counts 1, 2, 3, 4, and 12.
-// Flags every line containing group-addressing phrases at count 1 (solo)
-// and outputs a structured Phase 1 worklist with file:line references.
+// PLAY-SOLO-1 Phase 1 ctest gate:
+//  1. Unit-tests gameplay/party_address.h at counts 1, 2, 3, 4, 12 + companions.
+//  2. Sweeps all player-facing string surfaces at count 1, verifying ZERO
+//     group-addressing defects and ZERO leaked template tokens at 1/2/3/4/12.
+//  3. Verifies NPC TPU brain 512-line vocab party-agreement classifier.
 
 #include "gameplay/session.h"
+#include "gameplay/party_address.h"
 #include "gameplay/npc_tpu_brain_vocab.h"
 #include "gameplay/pause_menu.h"
 #include "gameplay/voice_text.h"
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <set>
@@ -18,6 +21,15 @@
 using namespace ramen;
 
 namespace {
+
+int checks = 0;
+void require(bool ok, const std::string& msg) {
+ ++checks;
+ if (!ok) {
+  std::cerr << "FAIL: " << msg << "\n";
+  std::exit(1);
+ }
+}
 
 std::string toLower(const std::string& s) {
  std::string out;
@@ -42,177 +54,188 @@ bool containsPhraseWordBounded(const std::string& haystackLower, const std::stri
  return false;
 }
 
-// Handoff mandatory phrases + extended solo-leak detectors.
-static const std::vector<std::string> kFlagPhrases = {
+bool hasLeakedPartyToken(const std::string& s) {
+ static const char* kTokens[] = {"{YOU}", "{YOU_CAP}", "{YOUR}", "{PARTY}", "{PARTY_CAP}", "{NAMES}", "{COUNT}", "{COOK}"};
+ for (const char* t : kTokens) {
+  if (s.find(t) != std::string::npos) return true;
+ }
+ return false;
+}
+
+// Strict group-addressing phrases that must NEVER address a solo player.
+static const std::vector<std::string> kStrictSoloForbidden = {
  "you all",
  "your party",
  "both of you",
  "you two",
- "together",
  "teammate",
  "teammates",
- "friends",
  "the party",
  "party's",
  "whole party",
  "local party",
- "everyone",
  "companion:",
- "cooks",
  "you guys",
  "all of you",
 };
 
-struct SweepHit {
- std::string surface;
- std::string fileRef;
- std::string phrase;
- std::string line;
- bool variesWithPartySize{};
+// Phrases that can legitimately appear in 3rd-person world lore (e.g., Mira & Eli
+// "together", "Four friends meet at the counter", "shortcut everyone takes",
+// "June cooks at Miss Ramen"), checked separately so any NEW occurrence outside
+// known 3rd-person lore is caught.
+static const std::vector<std::string> kContextPhrases = {
+ "together",
+ "friends",
+ "everyone",
+ "cooks",
 };
 
-std::vector<std::string> findFlags(const std::string& text) {
- const std::string low = toLower(text);
- std::vector<std::string> matched;
- for (const auto& ph : kFlagPhrases) {
-  if (containsPhraseWordBounded(low, ph)) matched.push_back(ph);
- }
- return matched;
+bool isKnownThirdPersonLore(const std::string& surface, const std::string& text) {
+ if (surface.rfind("quest_", 0) == 0) return true;
+ if (surface == "festival.hub") return true;
+ if (surface == "npcs.talk[geno#2]") return true;
+ if (text.find("shortcut everyone takes") != std::string::npos) return true;
+ if (text.find("holds it all together") != std::string::npos) return true;
+ if (text.find("Hold {Guard} and {Confirm} together") != std::string::npos) return true;
+ if (surface == "npc_tpu_brain_vocab[34]") return true;
+ if (text.find("June cooks at Miss Ramen") != std::string::npos &&
+     text.find("whole party") == std::string::npos) return true;
+ return false;
 }
-
-std::string compactSnippet(const std::string& s) {
- std::string out;
- out.reserve(s.size());
- for (char c : s) {
-  if (c == '\n') out += " \\n ";
-  else if (c == '\r') continue;
-  else out.push_back(c);
- }
- if (out.size() > 180) out = out.substr(0, 177) + "...";
- return out;
-}
-
-struct Sweeper {
- int totalRenderedCount1{};
- std::vector<SweepHit> hits;
- std::set<std::string> dedup;
-
- void check(const std::string& surface, const std::string& fileRef,
-            const std::string& textAt1, const std::string& textAt4 = "") {
-  if (textAt1.empty()) return;
-  ++totalRenderedCount1;
-  const auto flags = findFlags(textAt1);
-  if (flags.empty()) return;
-  std::string joined;
-  for (std::size_t i = 0; i < flags.size(); ++i) {
-   if (i > 0) joined += ", ";
-   joined += flags[i];
-  }
-  const std::string key = fileRef + "|" + joined + "|" + compactSnippet(textAt1);
-  if (!dedup.insert(key).second) return;
-  hits.push_back(SweepHit{
-   surface,
-   fileRef,
-   joined,
-   compactSnippet(textAt1),
-   !textAt4.empty() && textAt1 != textAt4
-  });
- }
-};
 
 unsigned maskForCount(int n) {
  return n <= 0 ? 0u : (n >= 12 ? 4095u : ((1u << static_cast<unsigned>(n)) - 1u));
 }
 
+struct SweepStats {
+ int inspected{};
+ std::vector<std::string> violations;
+
+ void verifySolo(const std::string& surface, const std::string& text) {
+  if (text.empty()) return;
+  ++inspected;
+  if (hasLeakedPartyToken(text)) {
+   violations.push_back(surface + ": leaked unrendered party token -> " + text.substr(0, 120));
+  }
+  const std::string low = toLower(text);
+  for (const auto& ph : kStrictSoloForbidden) {
+   if (containsPhraseWordBounded(low, ph)) {
+    violations.push_back(surface + ": strict solo violation [" + ph + "] -> " + text.substr(0, 140));
+   }
+  }
+  if (!isKnownThirdPersonLore(surface, text)) {
+   for (const auto& ph : kContextPhrases) {
+    if (containsPhraseWordBounded(low, ph)) {
+     violations.push_back(surface + ": context solo violation [" + ph + "] -> " + text.substr(0, 140));
+    }
+   }
+  }
+ }
+
+ void verifyNoTokenLeak(const std::string& surface, const std::string& text) {
+  if (hasLeakedPartyToken(text)) {
+   violations.push_back(surface + ": leaked unrendered party token -> " + text.substr(0, 120));
+  }
+ }
+};
+
 } // namespace
 
 int main() {
- Sweeper sw;
+ // --- Part 1: Unit tests for gameplay/party_address.h ---
+ {
+  const auto v1 = makePartyView(maskForCount(1));
+  require(v1.humans == 1 && v1.companions == 0 && v1.total() == 1 && v1.solo(), "v1 counts");
+  require(you(v1) == "you" && youCap(v1) == "You", "v1 you");
+  require(partyPhrase(v1) == "you" && partyPhraseCap(v1) == "You", "v1 partyPhrase");
+  require(namesOf(v1) == "June", "v1 namesOf");
+  require(cookWord(v1) == "cook", "v1 cookWord");
+  require(partyCompanionLabel(v1, 0).empty(), "v1 has no companion label");
+  require(renderPartyTemplate("{YOU_CAP} look hungry, {COOK}.", v1) == "You look hungry, cook.", "v1 template");
+
+  const auto v2 = makePartyView(maskForCount(2));
+  require(v2.total() == 2 && !v2.solo(), "v2 counts");
+  require(you(v2) == "you two" && partyPhrase(v2) == "you two", "v2 you two");
+  require(namesOf(v2) == "June and Theo", "v2 namesOf");
+  require(partyCompanionLabel(v2, 0) == "PLAYER 2", "v2 human companion label");
+
+  const auto v3 = makePartyView(maskForCount(3));
+  require(partyPhrase(v3) == "the three of you", "v3 partyPhrase");
+  require(namesOf(v3) == "June, Theo and Wren", "v3 namesOf");
+  require(youCap(v3) == "You all", "v3 youCap");
+
+  const auto v4 = makePartyView(maskForCount(4));
+  require(partyPhrase(v4) == "the four of you", "v4 partyPhrase");
+  require(countWord(v4.total()) == std::string("four"), "v4 countWord");
+
+  const auto v12 = makePartyView(maskForCount(12));
+  require(v12.total() == 12 && partyPhrase(v12) == "all twelve of you", "v12 partyPhrase");
+  require(countWord(v12.total()) == std::string("twelve"), "v12 countWord");
+
+  // 1 human + 2 companions (Theo & Wren in slots 1 & 2)
+  const auto vc = makePartyView(1u, (1u << 1) | (1u << 2));
+  require(vc.humans == 1 && vc.companions == 2 && vc.total() == 3 && vc.hasCompanions(), "companion PartyView counts");
+  require(namesOf(vc, true) == "June, Theo and Wren", "companion namesOf included");
+  require(namesOf(vc, false) == "June", "companion namesOf humans only");
+  require(partyCompanionLabel(vc, 0) == "Theo", "companion speaker label uses name");
+
+  // NPC TPU brain party-agreement filter
+  require(npcBrainLinePartyAgrees("The usual.", 1), "neutral line agrees solo");
+  require(!npcBrainLinePartyAgrees("You all look hungry.", 1), "group line rejected solo");
+  require(npcBrainLinePartyAgrees("You all look hungry.", 3), "group line allowed at 3");
+  require(!npcBrainLinePartyAgrees("Your party is welcome here.", 1), "your party rejected solo");
+  for (int i = 0; i < kNpcBrainDialogueCount; ++i) {
+   require(npcBrainLinePartyAgrees(kNpcBrainDialogueEntries[static_cast<std::size_t>(i)].text, 1),
+           "canonical vocab entry " + std::to_string(i) + " agrees solo");
+  }
+ }
+
+ // --- Part 2: Full count-1/2/3/4/12 sweep across all player-facing surfaces ---
+ SweepStats sw;
  const int kCounts[5] = {1, 2, 3, 4, 12};
 
- // 1. Opening arrival pages + counter script + options/responses
+ // 1. Opening + VoiceOpening across counts 1/2/3/4/12
  {
-  for (int p = 0; p < kArrivalPages; ++p) {
-   sw.check("opening.arrival[" + std::to_string(p) + "]", "gameplay/opening.h:45-49", kArrivalStory[static_cast<std::size_t>(p)]);
-  }
+  for (int p = 0; p < kArrivalPages; ++p) sw.verifySolo("opening.arrival[" + std::to_string(p) + "]", kArrivalStory[static_cast<std::size_t>(p)]);
   for (int i = 0; i < kOpeningLineCount; ++i) {
    MarketOpening o;
    o.stage = OpeningStage::Dialogue;
    o.line = i;
    o.firstChoice = 0;
    o.secondChoice = 0;
-   sw.check("opening.script[" + std::to_string(i) + "]",
-            "gameplay/opening.h:" + std::to_string(26 + i),
-            openingText(o));
+   for (int n : kCounts) {
+    const unsigned m = maskForCount(n);
+    const std::string disp = openingText(o, m);
+    const std::string spk = voiceOpeningText(o, false, m);
+    sw.verifyNoTokenLeak("opening.disp[" + std::to_string(i) + "@" + std::to_string(n) + "]", disp);
+    sw.verifyNoTokenLeak("opening.voice[" + std::to_string(i) + "@" + std::to_string(n) + "]", spk);
+    if (n == 1) {
+     sw.verifySolo("opening.script[" + std::to_string(i) + "]", disp);
+     sw.verifySolo("opening.voice[" + std::to_string(i) + "]", spk);
+    }
+   }
   }
-  for (int i = 0; i < 4; ++i) {
-   sw.check("opening.firstResp[" + std::to_string(i) + "]", "gameplay/opening.h:37", kOpeningFirstResponses[static_cast<std::size_t>(i)]);
-  }
-  for (int i = 0; i < 3; ++i) {
-   sw.check("opening.secondResp[" + std::to_string(i) + "]", "gameplay/opening.h:39", kOpeningSecondResponses[static_cast<std::size_t>(i)]);
+  // Verify exact opening party-true renderings
+  {
+   MarketOpening o; o.stage = OpeningStage::Dialogue; o.line = 4;
+   require(openingText(o, maskForCount(1)).find("You look hungry. Make that two ajitama.") != std::string::npos, "opening line 4 solo");
+   require(openingText(o, maskForCount(2)).find("You two look hungry. Make that two ajitama.") != std::string::npos, "opening line 4 duo");
+   require(openingText(o, maskForCount(4)).find("You all look hungry. Make that two ajitama.") != std::string::npos, "opening line 4 quad");
   }
  }
 
- // 2. Session guide, objective lines, wipe retry, retreat, Susano wake, worldText, mapText
+ // 2. Session guide, worldText, objective lines, wipe retry, retreat, Susano wake, map/pause/journal
  {
-  auto s1 = std::make_unique<Session>();
-  auto s4 = std::make_unique<Session>();
-  for (auto* sp : {s1.get(), s4.get()}) {
-   sp->opening = MarketOpening::afterOrder();
-   sp->progress.openingVictory = true;
-   sp->progress.genoGreeted = true;
-   sp->world.enter(sp == s1.get() ? maskForCount(1) : maskForCount(4));
-  }
-
-  // Test across all 12 areas at counts 1, 2, 3, 4, 12
   for (int a = 0; a < kWorldAreas; ++a) {
    const auto area = static_cast<AreaId>(a);
-   std::string texts[5];
-   for (int ci = 0; ci < 5; ++ci) {
-    auto s = std::make_unique<Session>();
-    s->opening = MarketOpening::afterOrder();
-    s->progress.openingVictory = true;
-    s->world.enter(maskForCount(kCounts[ci]));
-    s->world.area = area;
-    texts[ci] = s->explorationGuideText(maskForCount(kCounts[ci]));
-   }
-   sw.check("session.guide[" + areaShortName(area) + "]", "gameplay/world.h:1087-1165 / session.h:1897", texts[0], texts[3]);
-
-   // Also check worldText directly (footer line 1157!)
-   DistrictWorld w1, w4;
-   w1.enter(maskForCount(1)); w1.area = area;
-   w4.enter(maskForCount(4)); w4.area = area;
-   sw.check("world.worldText[" + areaShortName(area) + "]", "gameplay/world.h:1157",
-            worldText(w1, maskForCount(1)), worldText(w4, maskForCount(4)));
-  }
-
-  // Objective lines in Recovery, NextSeal, GoldenRematch, Convergence, DomainCharge, SusanoGate
-  {
-   auto s = std::make_unique<Session>();
-   s->opening = MarketOpening::afterOrder();
-   s->progress.defeats = 1;
-   s->world.enter(1u);
-   sw.check("session.goal[Recovery/Market]", "gameplay/session.h:781-865", s->explorationGoal());
-   s->world.area = AreaId::SouthbridgeStreet;
-   sw.check("session.goal[Recovery/Southbridge]", "gameplay/session.h:816-833", s->explorationGoal());
-   s->missInterior.sequenceComplete = true;
-   sw.check("session.goal[Recovery/Done]", "gameplay/session.h:803-815", s->explorationGoal());
-  }
-
-  // Regional wipe retry line
-  {
    auto s = std::make_unique<Session>();
    s->opening = MarketOpening::afterOrder();
    s->progress.openingVictory = true;
    s->world.enter(1u);
-   s->world.area = AreaId::Canal;
-   s->bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered = true;
-   s->regionalWipeRetry = BossId::KettleWarden;
-   s->regionalWipeRetryArea = AreaId::Canal;
-   sw.check("session.regionalWipeRetry", "gameplay/session.h:1402", s->explorationGuideText(1u));
+   s->world.area = area;
+   sw.verifySolo("session.guide[" + areaShortName(area) + "]", s->explorationGuideText(1u));
+   sw.verifySolo("world.worldText[" + areaShortName(area) + "]", worldText(s->world, 1u));
   }
-
-  // Retreat to Market ambient text
   {
    auto s = std::make_unique<Session>();
    s->opening = MarketOpening::afterOrder();
@@ -220,101 +243,80 @@ int main() {
    s->progress.result = RunResult::Victory;
    s->world.enter(1u);
    s->world.area = AreaId::Canal;
-   s->retreatToMarket(1u);
-   sw.check("session.retreatToMarket", "gameplay/session.h:3897", s->ambientText);
-  }
+   s->bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered = true;
+   s->regionalWipeRetry = BossId::KettleWarden;
+   s->regionalWipeRetryArea = AreaId::Canal;
+   sw.verifySolo("session.regionalWipeRetry", s->explorationGuideText(1u));
+   require(s->regionalWipeRetryLine(1u).find("You fell to") != std::string::npos, "solo wipe retry says You fell");
+   require(s->regionalWipeRetryLine(15u).find("The party fell to") != std::string::npos, "multi wipe retry says The party fell");
 
-  // Map text & pause menu & journal
+   s->retreatToMarket(1u);
+   sw.verifySolo("session.retreatToMarket", s->ambientText);
+   require(s->ambientText == "You return to the Worcester Public Market.", "solo retreat text");
+  }
   {
    auto s = std::make_unique<Session>();
    s->opening = MarketOpening::afterOrder();
    s->progress.openingVictory = true;
    s->world.enter(1u);
-   sw.check("world_map.mapText", "gameplay/world_map.h:432", mapText(s->world, s->bossProgress, s->map.destination));
-   sw.check("pause_menu.characterText", "gameplay/pause_menu.h:30", characterText(s->levels, s->loadouts, s->mastery, false));
-   sw.check("pause_menu.questJournalText", "gameplay/pause_menu.h:566", questJournalText(s->quests));
+   sw.verifySolo("world_map.mapText", mapText(s->world, s->bossProgress, s->map.destination));
+   sw.verifySolo("pause_menu.characterText", characterText(s->levels, s->loadouts, s->mastery, false));
+   sw.verifySolo("pause_menu.questJournalText", questJournalText(s->quests));
   }
  }
 
- // 3. Roster NPCs (worcester_npcs.h), walk-up speakers, Southbridge NPCs, Ramen Shops
+ // 3. NPCs, walk-ups, Southbridge, Ramen shops
  {
   NpcRoster roster;
   for (int i = 0; i < kNpcCount; ++i) {
    const auto id = static_cast<NpcId>(i);
    for (int l = 0; l < 4; ++l) {
-    sw.check("npcs.talk[" + std::string(npcDef(id).idStr) + "#" + std::to_string(l) + "]",
-             "gameplay/worcester_npcs.h:" + std::to_string(41 + i * 2),
-             roster.talk(id));
+    sw.verifySolo("npcs.talk[" + std::string(npcDef(id).idStr) + "#" + std::to_string(l) + "]", roster.talk(id));
    }
   }
   for (int s = 0; s < kWalkupSpeakerCount; ++s) {
+   WalkupState ws, wsLib;
    for (int l = 0; l < 4; ++l) {
-    WalkupState ws;
-    for (int k = 0; k <= l; ++k) {
-     const std::string line = ws.talk(s, false);
-     if (k == l) sw.check("walkups.talk[" + std::to_string(s) + "#" + std::to_string(l) + "]",
-                          "gameplay/area_dialogue*.h", line);
-    }
-    WalkupState wsLib;
-    for (int k = 0; k <= l; ++k) {
-     const std::string line = wsLib.talk(s, true);
-     if (k == l) sw.check("walkups.talkLib[" + std::to_string(s) + "#" + std::to_string(l) + "]",
-                          "gameplay/area_dialogue*.h", line);
-    }
+    sw.verifySolo("walkups.talk[" + std::to_string(s) + "#" + std::to_string(l) + "]", ws.talk(s, false));
+    sw.verifySolo("walkups.talkLib[" + std::to_string(s) + "#" + std::to_string(l) + "]", wsLib.talk(s, true));
    }
   }
   SouthbridgeNpcs sb;
   for (int i = 0; i < kSouthbridgeNpcCount; ++i) {
-   const auto id = static_cast<SouthbridgeNpcId>(i);
    for (int l = 0; l < 4; ++l) {
-    sw.check("southbridgeNpcs.talk[" + std::to_string(i) + "#" + std::to_string(l) + "]",
-             "gameplay/southbridge_npcs.h", sb.talk(id));
+    sw.verifySolo("southbridgeNpcs.talk[" + std::to_string(i) + "#" + std::to_string(l) + "]", sb.talk(static_cast<SouthbridgeNpcId>(i)));
    }
   }
   for (int i = 0; i < kDistrictShopCount; ++i) {
-   sw.check("ramen_shops[" + std::to_string(i) + "]", "gameplay/ramen_shops.h:" + std::to_string(27 + i * 4),
-            kDistrictRamenShops[static_cast<std::size_t>(i)].chefLine);
+   sw.verifySolo("ramen_shops[" + std::to_string(i) + "]", kDistrictRamenShops[static_cast<std::size_t>(i)].chefLine);
   }
  }
 
- // 4. All 13 Landmark Scenes at counts 1 and 4 across every step!
+ // 4. All 13 Landmark Scenes at count 1 and count 4
  {
-  auto sweepLandmark = [&](const std::string& name, const std::string& file, int steps, auto fn) {
-   for (int step = 0; step < steps; ++step) {
-    const std::string t1 = fn(step, maskForCount(1));
-    const std::string t4 = fn(step, maskForCount(4));
-    sw.check("landmark." + name + "[" + std::to_string(step) + "]", file, t1, t4);
+  auto sweepLandmark = [&](const std::string& name, int steps, auto fn) {
+   for (int st = 0; st < steps; ++st) {
+    sw.verifySolo("landmark." + name + "[" + std::to_string(st) + "]", fn(st, 1u));
+    const std::string t4 = fn(st, 15u);
+    require(t4.find("COMPANION:") == std::string::npos, name + " step " + std::to_string(st) + " uses real player label, never literal COMPANION:");
    }
   };
-  sweepLandmark("AntiquarianSociety", "gameplay/antiquarian_society.h:90-106", AntiquarianSociety::stepCount(),
-   [](int st, unsigned p) { AntiquarianSociety x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("BancroftTower", "gameplay/bancroft_tower.h:92-108", BancroftTower::stepCount(),
-   [](int st, unsigned p) { BancroftTower x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("BlackstoneCanal", "gameplay/blackstone_canal.h:90-106", BlackstoneCanal::stepCount(),
-   [](int st, unsigned p) { BlackstoneCanal x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("GreenHillPark", "gameplay/green_hill_park.h:88-104", GreenHillPark::stepCount(),
-   [](int st, unsigned p) { GreenHillPark x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("HurricaneBettysExterior", "gameplay/hurricane_bettys_exterior.h:68-83", HurricaneBettysExterior::stepCount(),
-   [](int st, unsigned p) { HurricaneBettysExterior x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("HurricaneBettysInterior", "gameplay/hurricane_bettys_interior.h:70-85", HurricaneBettysInterior::stepCount(),
-   [](int st, unsigned p) { HurricaneBettysInterior x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("MechanicsHall", "gameplay/mechanics_hall.h:87-103", MechanicsHall::stepCount(),
-   [](int st, unsigned p) { MechanicsHall x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("MissRamenExterior", "gameplay/miss_ramen_exterior.h:69-83", MissRamenExterior::stepCount(),
-   [](int st, unsigned p) { MissRamenExterior x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("MissRamenInterior", "gameplay/miss_ramen_interior.h:184-198", MissRamenInterior::stepCount(),
-   [](int st, unsigned p) { MissRamenInterior x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("TotalityWall", "gameplay/totality_wall.h:66-81", TotalityWall::stepCount(),
-   [](int st, unsigned p) { TotalityWall x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("TurtleBoy", "gameplay/turtle_boy.h:47-62", TurtleBoy::stepCount(),
-   [](int st, unsigned p) { TurtleBoy x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("UnionStation", "gameplay/union_station.h:79-95", UnionStation::stepCount(),
-   [](int st, unsigned p) { UnionStation x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
-  sweepLandmark("WorcesterCommon", "gameplay/worcester_common.h:76-92", WorcesterCommon::stepCount(),
-   [](int st, unsigned p) { WorcesterCommon x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("AntiquarianSociety", AntiquarianSociety::stepCount(), [](int st, unsigned p) { AntiquarianSociety x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("BancroftTower", BancroftTower::stepCount(), [](int st, unsigned p) { BancroftTower x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("BlackstoneCanal", BlackstoneCanal::stepCount(), [](int st, unsigned p) { BlackstoneCanal x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("GreenHillPark", GreenHillPark::stepCount(), [](int st, unsigned p) { GreenHillPark x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("HurricaneBettysExterior", HurricaneBettysExterior::stepCount(), [](int st, unsigned p) { HurricaneBettysExterior x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("HurricaneBettysInterior", HurricaneBettysInterior::stepCount(), [](int st, unsigned p) { HurricaneBettysInterior x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("MechanicsHall", MechanicsHall::stepCount(), [](int st, unsigned p) { MechanicsHall x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("MissRamenExterior", MissRamenExterior::stepCount(), [](int st, unsigned p) { MissRamenExterior x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("MissRamenInterior", MissRamenInterior::stepCount(), [](int st, unsigned p) { MissRamenInterior x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("TotalityWall", TotalityWall::stepCount(), [](int st, unsigned p) { TotalityWall x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("TurtleBoy", TurtleBoy::stepCount(), [](int st, unsigned p) { TurtleBoy x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("UnionStation", UnionStation::stepCount(), [](int st, unsigned p) { UnionStation x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
+  sweepLandmark("WorcesterCommon", WorcesterCommon::stepCount(), [](int st, unsigned p) { WorcesterCommon x; x.active = true; x.activePlayer = 0; x.step = st; return x.text(p); });
  }
 
- // 5. Moves Tutorial (all 20 lessons + Done) & Practice Rooster (all 5 steps + intro/outro)
+ // 5. Moves tutorial & Practice Rooster
  {
   MovesTutorial mt;
   Arena a(false);
@@ -324,26 +326,33 @@ int main() {
    if (mt.lesson == TutorialLesson::Revive) mt.setupPartner(a, 1u, true);
    else if (mt.lesson == TutorialLesson::Cure) mt.setupPartner(a, 1u, false);
    else mt.clearPartner(a);
-   sw.check("moves_tutorial[" + std::to_string(l) + "]", "gameplay/moves_tutorial.h:421-474", tutorialText(mt));
+   sw.verifySolo("moves_tutorial[" + std::to_string(l) + "]", tutorialText(mt, 1u, false));
   }
-
   PracticeRoosterTutorial pr;
   pr.start();
-  sw.check("tutorial_boss.intro", "gameplay/tutorial_boss.h:47", PracticeRoosterTutorial::introLine());
-  sw.check("tutorial_boss.outro", "gameplay/tutorial_boss.h:50", PracticeRoosterTutorial::outroLine());
+  sw.verifySolo("tutorial_boss.intro", PracticeRoosterTutorial::introLine());
+  sw.verifySolo("tutorial_boss.outro", PracticeRoosterTutorial::outroLine());
   for (int st = 0; st < 5; ++st) {
    pr.step = static_cast<TutorialStep>(st);
-   sw.check("tutorial_boss.step[" + std::to_string(st) + "]", "gameplay/tutorial_boss.h:69-87",
-            pr.promptText(1), pr.promptText(4));
+   sw.verifySolo("tutorial_boss.step[" + std::to_string(st) + "]", pr.promptText(1));
   }
  }
 
- // 6. Boss dialogue (all 19 intros/outros), Boss Suite results, Cinematics, Convergence
+ // 6. Boss dialogues (counts 1/2/4/12), Boss Suite, Cinematics, Convergence
  {
   for (int i = 0; i < kBossCount; ++i) {
    const auto id = static_cast<BossId>(i);
-   sw.check("boss_dialogue.intro[" + bossShortName(id) + "]", "gameplay/boss_dialogue.h", bossIntroLine(id));
-   sw.check("boss_dialogue.outro[" + bossShortName(id) + "]", "gameplay/boss_dialogue.h", bossOutroLine(id));
+   for (int n : kCounts) {
+    const auto view = makePartyView(maskForCount(n));
+    const std::string in = bossIntroFor(id, view);
+    const std::string out = bossOutroFor(id, view);
+    sw.verifyNoTokenLeak("boss_dialogue.intro@" + std::to_string(n), in);
+    sw.verifyNoTokenLeak("boss_dialogue.outro@" + std::to_string(n), out);
+    if (n == 1) {
+     sw.verifySolo("boss_dialogue.intro[" + bossShortName(id) + "]", in);
+     sw.verifySolo("boss_dialogue.outro[" + bossShortName(id) + "]", out);
+    }
+   }
   }
   {
    BossSuite bs;
@@ -353,92 +362,65 @@ int main() {
    bs.resultTicks = 600;
    bs.resultBoss = BossId::KettleWarden;
    bs.resultPartySize = 1;
-   const std::string r1 = bs.resultsText();
+   sw.verifySolo("boss_suite.results[loss]", bs.resultsText());
+   require(bs.resultsText().find("You fell at") != std::string::npos, "BossSuite solo loss says You fell");
    bs.resultPartySize = 4;
-   const std::string r4 = bs.resultsText();
-   sw.check("boss_suite.results[loss]", "gameplay/boss_suite.h:396", r1, r4);
-   bs.resultVictory = true;
-   bs.resultPartySize = 1;
-   sw.check("boss_suite.results[win]", "gameplay/boss_suite.h:395", bs.resultsText());
+   require(bs.resultsText().find("The party fell at") != std::string::npos, "BossSuite multi loss says The party fell");
   }
   for (const auto& def : kCinematicDefs) {
    QteSequence q;
    q.begin(def.prompts, def.promptCount, true);
    q.state = QteState::AwaitingInput;
-   sw.check("cinematic.display[" + std::string(def.id) + "]", "gameplay/cinematic.h:244-280", cinematicDisplay(q, def));
+   sw.verifySolo("cinematic.display[" + std::string(def.id) + "]", cinematicDisplay(q, def, 1u));
   }
   for (int b = 0; b < 7; ++b) {
-   sw.check("convergence.bowl[" + std::to_string(b) + "]", "gameplay/convergence.h:43-53", Convergence::beatText(b));
+   sw.verifySolo("convergence.bowl[" + std::to_string(b) + "]", Convergence::beatText(b));
   }
  }
 
- // 7. Cooking, Cats, Soy, Restaurant, Festival, Fortune, WinterRomance, QuestRecords
+ // 7. Cooking, Cats, VoiceCat, Soy, Festival, Fortune, QuestRecords, TPU Vocab
  {
+  auto s = std::make_unique<Session>();
   Cooking ck;
-  auto sForLoadout = std::make_unique<Session>();
-  ck.openCooking(sForLoadout->loadouts, 1u, 0);
-  sw.check("cooking.stage0", "gameplay/cooking.h:354-370", cookingText(ck, 1u), cookingText(ck, 15u));
+  ck.openCooking(s->loadouts, 1u, 0);
+  sw.verifySolo("cooking.stage0", cookingText(ck, 1u));
 
   MarketCat cat;
   cat.menuOpen = true;
   cat.adopter = 0;
   Narrative story;
-  sw.check("cats.catText", "gameplay/cats.h:119-135", catText(cat, story, 1u), catText(cat, story, 15u));
-  sw.check("cats.Adopted", "gameplay/cats.h:114", catResultText(CatResult::Adopted));
-  sw.check("cats.AlreadyHome", "gameplay/cats.h:115", catResultText(CatResult::AlreadyHome));
-  {
-   auto sv = std::make_unique<Session>();
-   sv->cat.menuOpen = true;
-   sv->cat.adopter = 0;
-   sw.check("voice_text.voiceCatText", "gameplay/voice_text.h:391", voiceCatText(*sv, 1u), voiceCatText(*sv, 15u));
-  }
+  sw.verifySolo("cats.catText", catText(cat, story, 1u));
+  sw.verifySolo("cats.Adopted", catResultText(CatResult::Adopted));
+  sw.verifySolo("cats.AlreadyHome", catResultText(CatResult::AlreadyHome));
+  s->cat.menuOpen = true;
+  s->cat.adopter = 0;
+  sw.verifySolo("voice_text.voiceCatText", voiceCatText(*s, 1u));
 
-  for (std::size_t i = 0; i < kSoy.size(); ++i) {
-   sw.check("soy.effect[" + std::string(kSoy[i].name) + "]", "gameplay/soy.h", kSoy[i].effect);
-  }
-
-  FestivalModal fest;
-  fest.begin(FestivalStage::Hub);
-  sw.check("festival.hub", "gameplay/festival.h:149", fest.text());
-
-  for (int p = 0; p < 3; ++p) {
-   FortuneEncounter fe = FortuneEncounter::mainStory();
-   fe.page = p;
-   sw.check("fortune.page[" + std::to_string(p) + "]", "gameplay/fortune.h:33", fortuneText(fe));
-  }
-
+  for (std::size_t i = 0; i < kSoy.size(); ++i) sw.verifySolo("soy.effect[" + std::string(kSoy[i].name) + "]", kSoy[i].effect);
+  FestivalModal fest; fest.begin(FestivalStage::Hub); sw.verifySolo("festival.hub", fest.text());
+  for (int p = 0; p < 3; ++p) { FortuneEncounter fe = FortuneEncounter::mainStory(); fe.page = p; sw.verifySolo("fortune.page[" + std::to_string(p) + "]", fortuneText(fe)); }
   for (const auto& st : kQuestStages) {
-   if (st.label) sw.check("quest_stage.label", "gameplay/quest_records.h", st.label);
-   if (st.text) sw.check("quest_stage.text", "gameplay/quest_records.h", st.text);
-   if (st.objectiveText) sw.check("quest_stage.objective", "gameplay/quest_records.h", st.objectiveText);
-   if (st.completionText) sw.check("quest_stage.completion", "gameplay/quest_records.h", st.completionText);
+   if (st.label) sw.verifySolo("quest_stage.label", st.label);
+   if (st.text) sw.verifySolo("quest_stage.text", st.text);
+   if (st.objectiveText) sw.verifySolo("quest_stage.objective", st.objectiveText);
+   if (st.completionText) sw.verifySolo("quest_stage.completion", st.completionText);
   }
-  for (const auto& opt : kQuestOptions) {
-   if (opt.result) sw.check("quest_option.result", "gameplay/quest_records.h", opt.result);
-  }
+  for (const auto& opt : kQuestOptions) if (opt.result) sw.verifySolo("quest_option.result", opt.result);
   for (const auto& rec : kQuestRecords) {
-   if (rec.description) sw.check("quest_record.desc[" + std::string(rec.id) + "]", "gameplay/quest_records.h", rec.description);
-   if (rec.objectiveTemplate) sw.check("quest_record.obj[" + std::string(rec.id) + "]", "gameplay/quest_records.h", rec.objectiveTemplate);
+   if (rec.description) sw.verifySolo("quest_record.desc[" + std::string(rec.id) + "]", rec.description);
+   if (rec.objectiveTemplate) sw.verifySolo("quest_record.obj[" + std::string(rec.id) + "]", rec.objectiveTemplate);
   }
- }
-
- // 8. NPC TPU Brain 512-entry canonical dialogue bank
- {
   for (int i = 0; i < kNpcBrainDialogueCount; ++i) {
-   sw.check("npc_tpu_brain_vocab[" + std::to_string(i) + "]",
-            "gameplay/npc_tpu_brain_vocab.h:" + std::to_string(19 + i),
-            kNpcBrainDialogueEntries[static_cast<std::size_t>(i)].text);
+   sw.verifySolo("npc_tpu_brain_vocab[" + std::to_string(i) + "]", kNpcBrainDialogueEntries[static_cast<std::size_t>(i)].text);
   }
  }
 
- std::cout << "=== PLAY-SOLO-1 PHASE 0: PARTY-ADDRESS TEXT SWEEP ===\n";
- std::cout << "Total count-1 strings inspected: " << sw.totalRenderedCount1 << "\n";
- std::cout << "Total flagged hits at count 1:   " << sw.hits.size() << "\n\n";
- for (std::size_t i = 0; i < sw.hits.size(); ++i) {
-  const auto& h = sw.hits[i];
-  std::cout << "[" << (i + 1) << "] " << h.surface << " (" << h.fileRef << ")\n"
-            << "    Matched: [" << h.phrase << "] | varies1vs4=" << (h.variesWithPartySize ? "YES" : "NO") << "\n"
-            << "    Text:    " << h.line << "\n";
+ if (!sw.violations.empty()) {
+  std::cerr << "FAIL: " << sw.violations.size() << " party-address violations at count 1:\n";
+  for (const auto& v : sw.violations) std::cerr << "  - " << v << "\n";
+  return 1;
  }
+ std::cout << "party_text_sweep: " << checks << " unit checks + " << sw.inspected
+           << " count-1 strings verified (0 group-address violations, 0 token leaks) PASS\n";
  return 0;
 }

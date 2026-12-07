@@ -418,7 +418,9 @@ inline Model buildTutorialButtonModel(TutorialButton button,int ticks,float cx,f
 // The tutorial text for the opening-text surface. First line is the
 // title; {Action} tokens render through HudText.readable with the
 // player's real bindings. No " | " separators (readable rewrites them).
-inline std::string tutorialText(const MovesTutorial& t) {
+inline std::string tutorialText(const MovesTutorial& t,unsigned presence=1u,bool companionsOn=false) {
+ int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
+ const bool hasPartner=presentCount>1 || companionsOn;
  std::string out="MOVES PRACTICE\n";
  if(t.lesson==TutorialLesson::Done) {
   if(t.qteRan) out+=t.qteSucceeded?"Practice prompts: clean. Every prompt was answered.\n":"Practice prompts: a prompt was missed. In a real fight, a missed prompt means a hit.\n";
@@ -439,7 +441,10 @@ inline std::string tutorialText(const MovesTutorial& t) {
    out+=t.chargeReadySeen?"Charged! Release {Charge} to throw a charged egg toward the practice target ahead.":"Hold {Charge} until the charge is ready, then release to throw a charged egg toward the practice target ahead. A charged egg hits harder. (touch: charging has no touch button yet; hold INTERACT to skip this lesson)";
    if(t.chargeStuckSeen && !t.chargeReadySeen) out+="\nThat hold is not charging: release {Charge} and hold it again.";
    break;
-  case TutorialLesson::ChargeTogether: out+="Charge together\nAlone, a charged egg hits for its own damage. With friends, charge together for more: stand touching, start charging within half a second of each other, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack. (This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press {Confirm} to continue.)"; break;
+  case TutorialLesson::ChargeTogether:
+   if(hasPartner) out+="Charge together\nAlone, a charged egg hits for its own damage. With partners, charge together for more: stand touching, start charging within half a second of each other, and stand still while you charge. Up to three can stack, and each stacked egg hits 1.5 times as hard. Moving or dodging breaks the stack. (This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press {Confirm} to continue.)";
+   else out+="Charge stacking\nAlone, a charged egg hits for its own damage. Charging with a partner boosts each stacked egg to 1.5 times as hard (up to three can stack): stand touching, start charging within half a second, and stand still while you charge (moving or dodging breaks the stack). With crew companions on or in co-op, they will join your charge. (This one is words only: a stack needs a real fight and a second charger, and neither is in this practice space. Press {Confirm} to continue.)";
+   break;
   case TutorialLesson::Guard: out+="Guard\nHold {Guard} to brace. Guarding halves boss damage and blocks thrown eggs. Nothing in this practice space hits you; the target ahead does not attack. (touch: guarding has no touch button yet; hold INTERACT to skip this lesson)"; break;
   case TutorialLesson::Pickup: out+="Pick up eggs\nYou have no eggs yet. Your egg pile is the stack of eggs by your colored pad. Walk back to it and press {Collect} to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)"; break;
   case TutorialLesson::Revive:
@@ -451,8 +456,13 @@ inline std::string tutorialText(const MovesTutorial& t) {
    out+=t.partnerSlot>=0?"A training partner stands poisoned beside you. Stand next to them and hold {Confirm} to cure them. You must stand still. (touch: hold INTERACT)":"Cure: stand beside a poisoned teammate and hold {Confirm} to cure them. You must stand still. (With a full party there is no spare training partner, so this one is words only. Press {Confirm} to continue.)";
    break;
   case TutorialLesson::Poison: {
-   out+="Poison and antidote\nYou are poisoned. Poison drains 1 health per dose every half second, and at 2 doses it spreads to a teammate standing close to you. This poison is practice only and stays in this space.\nHold {Guard} and {Confirm} together to cure yourself. In a real fight that spends one antidote, so buy antidotes first: 2 noodle tickets each, up to 6. A teammate can also cure you the way you cured the training partner: stand close and hold {Confirm}.";
-   if(t.antidoteStuckSeen) out+="\nThat hold did not count: release {Guard} and {Confirm}, then hold them together again.";
+   if(hasPartner) {
+    out+="Poison and antidote\nYou are poisoned. Poison drains 1 health per dose every half second, and at 2 doses it spreads to a teammate standing close to you. This poison is practice only and stays in this space.\nHold {Guard} and {Confirm} together to cure yourself. In a real fight that spends one antidote, so buy antidotes first: 2 noodle tickets each, up to 6. A teammate can also cure you the way you cured the training partner: stand close and hold {Confirm}.";
+    if(t.antidoteStuckSeen) out+="\nThat hold did not count: release {Guard} and {Confirm}, then hold them together again.";
+   } else {
+    out+="Poison and antidote\nYou are poisoned. Poison drains 1 health per dose every half second, and stacks up to 2 doses. This poison is practice only and stays in this space.\nHold {Guard} and {Confirm} together to cure yourself. In a real fight that spends one antidote, so buy antidotes first: 2 noodle tickets each, up to 6.";
+    if(t.antidoteStuckSeen) out+="\nThat hold did not count: release {Guard} and {Confirm}, then hold them together again.";
+   }
    break;
   }
   case TutorialLesson::BossReading: out+="Read the boss\nEvery boss attack starts with a short wind-up. The floor shows where the hit lands: a marked shape is damage, so step out of it before it fires. No boss is here.\nAlone, the first Golden Chicken carries 600 health in each of its three phases, 1800 in all. A full-charge egg deals 30, so that is 60 full-charge hits alone. More players, a tougher bird. When the fight changes phase it says so, and every lock breaks.\nSome bosses mark the floor. Throw an egg across a marked panel to vent it before it bursts. Some pull loose eggs toward one point, then fire along a line: do not stand in the line. Some strike a vessel three times: it breaks on the third, so move clear before then.\nPress {Confirm} to continue."; break;

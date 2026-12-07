@@ -241,7 +241,7 @@ inline const CinematicDef* regionalIntroDef(BossId id) {
 // during AwaitingInput they count down; during ResultAnimation the third
 // line names the outcome instead. Empty when no cinematic prompt is
 // visible.
-inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def) {
+inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def,unsigned presence=15u) {
  if(!q.active() || !q.promptVisible()) return "";
  const char* title="THE GOLDEN CHICKEN IS ABOUT TO STRIKE";
  if(std::strcmp(def.id,"phoenix_awakening")==0) title="PHOENIX FLOWER";
@@ -268,7 +268,10 @@ inline std::string cinematicDisplay(const QteSequence& q,const CinematicDef& def
  // the wiring milestone renames it to "susano_chicken_intro" with the def.
  else if(std::strcmp(def.id,"susano_entrance")==0) title="THE SUSANO CHICKEN AWAKENS";
  else if(std::strcmp(def.id,"susano_oath_to_court")==0) title="THE ARMORED COURT RISES";
- else if(std::strcmp(def.id,"susano_court_to_examiner")==0) title="THE EXAMINER CITES THE PARTY";
+ else if(std::strcmp(def.id,"susano_court_to_examiner")==0) {
+  int n=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++n;
+  title=n<=1?"THE EXAMINER CITES YOU":"THE EXAMINER CITES THE PARTY";
+ }
  else if(std::strcmp(def.id,"susano_examiner_to_city")==0) title="THE CITY INSIDE THE ARMOR FOLDS";
  else if(std::strcmp(def.id,"susano_city_to_fifth")==0) title="THE UNBROKEN FIFTH";
  else if(std::strcmp(def.id,"susano_fifth_bowl")==0) title="THE FIFTH BOWL";

@@ -48,7 +48,7 @@ struct Convergence {
    case 3: return "The fourth bowl: The Lattice Bantam's Lattice Seal and The Blizzard Broody's Winter Seal -- a machine shop that holds, a snowfield that lets go. Eight seals rest now.";
    case 4: return "The fifth bowl: The Orchard Hen's Harvest Seal and The Chimney Rooster's Soot Seal -- Green Hill apples and Vernon Hill smoke. Ten seals rest now.";
    case 5: return "The sixth bowl: The Bellringer's Resonance Seal and The Archivist Chick's Archive Seal -- a tower that still rings, a library that still remembers. Twelve seals rest now.";
-   default: return "The seventh bowl: The Broth Broker's Broker Seal and The Lantern Fowl's Lantern Seal. Fourteen seals, one bowl, one city. LIMITLESS AJITAMA -- the Domain is awake. Eggs without limit, once a day, for the whole party.";
+   default: return "The seventh bowl: The Broth Broker's Broker Seal and The Lantern Fowl's Lantern Seal. Fourteen seals, one bowl, one city. LIMITLESS AJITAMA -- the Domain is awake. Eggs without limit, once a day.";
   }
  }
  bool nearCircle(const std::array<WorldWalker,12>& walkers,unsigned player) const {

@@ -193,7 +193,10 @@ struct MissRamenInterior {
     if(multiplayer) return p+": \"Stool's mine. Counter seat, best view of the grill.\"\n"+second+": \"Take the next one. The cook watches everybody from here.\"";
     return p+": \"Stool's mine. Counter seat, best view of the grill.\"\n(You take the middle stool. The cook nods like you have been coming here for years.)";
    case 3: return p+": \"One #812, please.\"\nThe cook slides the bowl across the counter without a word. Steam fogs the window. The first spoonful tastes like the car has been serving it for decades.";
-   default: return p+": \"Empty bowl. Clean spoon. That is the whole review.\"\nThe bowl is empty. The counter waits for the next visit.\nCOMPANION: \"Same stool next time. It is ours now.\"";
+   default: {
+    const std::string base=p+": \"Empty bowl. Clean spoon. That is the whole review.\"\nThe bowl is empty. The counter waits for the next visit.";
+    return multiplayer?base+"\n"+second+": \"Same stool next time. It is ours now.\"":base+"\n(Same stool next time. It is yours now.)";
+   }
   }
  }
 };

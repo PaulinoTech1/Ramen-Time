@@ -118,6 +118,11 @@ public final class VoicePolicyChecks {
   check(VoicePolicy.pauseSpeakable(qaLab,5).equals("Replay determinism: PASS\nRuns the golden replay twice on scratch state. Pass\nmeans the two runs agree."),"QA Lab speaks the selected row plus its footnote, skipping the other rows");
   String qaLabSummary=HEADING+"\nRAMEN QA LAB (D-pad: move | Press X: run | Circle: back)\n>> Replay determinism: PASS\n   Save-codec round-trip: Not run yet\n   Render probe (scene 1): Not run yet\n   Back: return to Settings\n   PASS: 2 runs agree (10 checkpoints, 10/10 golden match)\n";
   check(VoicePolicy.pauseSpeakable(qaLabSummary,5).equals("Replay determinism: PASS\nPASS: 2 runs agree (10 checkpoints, 10/10 golden match)"),"a QA Lab summary containing ': ' still speaks");
+  // PLAY-SOLO-1 Phase 1: TTS never speaks unrendered party-address templates.
+  check(VoicePolicy.hasUnrenderedPartyToken("{YOU_CAP} look hungry."),"detects unrendered {YOU_CAP}");
+  check(VoicePolicy.hasUnrenderedPartyToken("Well played, {COOK}!"),"detects unrendered {COOK}");
+  check(!VoicePolicy.hasUnrenderedPartyToken("You look hungry. Make that two ajitama."),"rendered solo line passes");
+  check(!VoicePolicy.hasUnrenderedPartyToken("Press {Confirm} now"),"button placeholder is not a party token");
   check(VoicePolicy.pauseSpeakable(HEADING+"\nRAMEN QA LAB (D-pad: move | Press X: run | Circle: back)\n   Replay determinism: Not run yet\n",5).equals(""),"QA Lab with no marker stays silent");
   // pauseSpeakable: malformed input never guesses.
   check(VoicePolicy.pauseSpeakable(null,0).equals(""),"null menu stays silent");

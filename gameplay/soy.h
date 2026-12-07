@@ -19,7 +19,7 @@ inline constexpr std::array<SoyInfo,18> kSoy{{
  {"Tamari","35% less electric-egg damage",6,""},
  {"White Shoyu","40% shorter scream stun",5,""},
  {"Aged Shoyu","Eggs deal 25% more damage",6,""},
- {"Black Garlic Shoyu","Poison hurts half as often; teammate infection remains possible",6,""},
+ {"Black Garlic Shoyu","Poison hurts half as often; close-range spread remains possible",6,""},
  {"Dialectic Shoyu","Stun recovery runs twice as fast",0,"The Great Ramen Debate"},
  {"Convection Shoyu","Charged egg throws need a third less preparation",0,"The Perfect Pressure"},
  {"Open Broth Shoyu","A fully charged egg splashes for +5 on impact",0,"The Stolen Broth"},

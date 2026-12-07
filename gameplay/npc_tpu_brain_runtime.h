@@ -12,6 +12,7 @@
 #include <string>
 #include "npc_tpu_brain.h"
 #include "npc_tpu_brain_vocab.h"
+#include "party_address.h"
 
 namespace ramen {
 
@@ -130,7 +131,10 @@ struct NpcTpuRuntime {
   // Called on actual NPC talk after authoritative memoryDialogue() and quest overrides
   // have already had first priority. Returns a canon-masked canonical Worcester line
   // belonging to speakerSlot if a fresh pre-warmed TPU decision is ready, else nullptr.
-  const char* consumeDialogueLine(int speakerSlot, bool areaLiberated, std::uint64_t nowMs) {
+  // Post-ranking party-size agreement filter (PLAY-SOLO-1): rejects lines that presume
+  // a group when partySize <= 1 so callers fall back cleanly to deterministic npcs.talk().
+  // Input feature partySize stays clamped 1..4 (4 = "4+"), preserving the model contract.
+  const char* consumeDialogueLine(int speakerSlot, bool areaLiberated, std::uint64_t nowMs, int partySize = 1) {
     if (!tpuAvailable || thermalStatus > budget.maxThermalStatus) return nullptr;
     if (!gov.hasCached || gov.cachedSpeakerSlot != speakerSlot || !gov.cachedDecision.valid) return nullptr;
     if (nowMs < gov.cachedAtMs || (nowMs - gov.cachedAtMs) > budget.cacheTtlMs) {
@@ -146,6 +150,11 @@ struct NpcTpuRuntime {
     if (entry.text == nullptr || !*entry.text) return nullptr;
     const char* body = npcBrainLineBody(entry.text);
     if (body == nullptr || !*body) return nullptr;
+    if (!npcBrainLinePartyAgrees(body, partySize)) {
+      gov.hasCached = false;
+      gov.cachedSpeakerSlot = -1;
+      return nullptr;
+    }
 
     recentDialogueIds[static_cast<std::size_t>(recentCursor % 4)] = id;
     recentCursor = (recentCursor + 1) % 4;

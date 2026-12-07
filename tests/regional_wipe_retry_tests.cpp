@@ -371,7 +371,7 @@ int main() {
   require(s.bossProgress.susanoBestStage>=1,"the wipe records the best stage reached");
   const std::string bossAfterWipe=saveBossProgress(s.bossProgress);
   const std::string guide=s.explorationGuideText(presence);
-  require(has(guide,"The party fell to The Susano Chicken"),"the Susano retry line names the boss");
+  require(has(guide,"You fell to The Susano Chicken"),"the Susano retry line names the boss");
   require(lacks(guide,"face the choice"),"the choice prompt is suppressed while the Susano retry is live");
   require(has(guide,"Convergence circle (east): the secret gate stands open where no gate was."),"the circle body line keeps its landmark description while the retry is live");
   releaseTick(s,presence);

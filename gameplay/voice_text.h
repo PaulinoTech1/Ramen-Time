@@ -187,7 +187,7 @@ inline std::string voiceGuideText(const Session& s,unsigned presence) {
 // the unselected options never speak, so moving the choice re-speaks
 // only the newly selected line (the queue delta). Response lines speak
 // the speaker line and the response.
-inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue) {
+inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue,unsigned presence=1u,unsigned companions=0u) {
  std::string out;
  if(o.arrivalActive()) {
   if(o.arrivalPage<0 || o.arrivalPage>=kArrivalPages) return "";
@@ -208,10 +208,8 @@ inline std::string voiceOpeningText(const MarketOpening& o,bool offerDue) {
  } else {
   if(o.line<0 || o.line>=kOpeningLineCount) return "";
   const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
-  out=std::string(l.speaker)+": ";
-  if(o.line==kOpeningFirstChoiceLine+1) out+=kOpeningFirstResponses[static_cast<std::size_t>(std::clamp(o.firstChoice,0,3))];
-  else if(o.line==kOpeningSecondChoiceLine+1) out+=kOpeningSecondResponses[static_cast<std::size_t>(std::clamp(o.secondChoice,0,2))];
-  else out+=l.text;
+  const PartyView view=makePartyView(presence,companions);
+  out=std::string(l.speaker)+": "+openingLineBody(o.line,o.firstChoice,o.secondChoice,view);
   if(l.choices>0) {
    const bool first=o.line==kOpeningFirstChoiceLine;
    const int count=first?4:3;
@@ -388,7 +386,8 @@ inline std::string voiceCatText(const Session& s,unsigned presence) {
  out+="\nFamiliar place: Kuru Kuru warm tile. Temperament: ";
  out+=cat.temperament==CatTemperament::Cautious?"cautious":"social";
  out+=" | Activity: "+std::string(activity);
- out+=cat.adopter>=0?"\nAdopted by P"+std::to_string(cat.adopter+1)+" / local party; remains a market companion.":"\nNot adopted; adoption waits until the customer's six encounters are complete.";
+ int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
+ out+=cat.adopter>=0?(presentCount<=1?"\nAdopted by P"+std::to_string(cat.adopter+1)+"; remains a market companion.":"\nAdopted by P"+std::to_string(cat.adopter+1)+" / local party; remains a market companion."):"\nNot adopted; adoption waits until the customer's six encounters are complete.";
  out+="\nOrdinary human ramen feeding is BLOCKED. A separate cat-safe bowl costs 1 noodle ticket; it never uses your tray.";
  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
   const std::string r=catResultText(cat.result[i]);
@@ -621,7 +620,7 @@ inline std::string speakableTextAllSurfaces(const Session& s,unsigned presence) 
   return voiceGuideText(s,presence);
  }
  if(s.meal.counterOpen) return voiceCounterText(s,presence);
- if(!s.opening.fightReady()) return voiceOpeningText(s.opening,s.tutorialOfferDue());
+ if(!s.opening.fightReady()) return voiceOpeningText(s.opening,s.tutorialOfferDue(),presence);
  return voiceFightText(s,presence);
 }
 } // namespace ramen

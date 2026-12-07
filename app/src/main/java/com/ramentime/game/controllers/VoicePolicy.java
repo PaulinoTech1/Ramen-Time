@@ -219,6 +219,15 @@ final class VoicePolicy {
   }
   return "";
  }
+ /** Rejects unrendered party-address template tokens ({YOU}, {YOU_CAP},
+  * {YOUR}, {PARTY}, {PARTY_CAP}, {NAMES}, {COUNT}, {COOK}) so TTS never
+  * speaks raw template syntax. */
+ static boolean hasUnrenderedPartyToken(String text) {
+  if(text==null || text.indexOf('{')<0) return false;
+  return text.contains("{YOU}") || text.contains("{YOU_CAP}") || text.contains("{YOUR}")
+      || text.contains("{PARTY}") || text.contains("{PARTY_CAP}") || text.contains("{NAMES}")
+      || text.contains("{COUNT}") || text.contains("{COOK}");
+ }
  private static boolean isQaLabRow(String trimmed) {
   for(String name:QaLabPolicy.NAMES) if(trimmed.startsWith(name+": ")) return true;
   return trimmed.startsWith("Back: ") || trimmed.startsWith("STOP: ");

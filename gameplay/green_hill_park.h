@@ -100,7 +100,10 @@ struct GreenHillPark {
     if(multiplayer) return p+": \"Andrew Green ran Central Park in New York. He came home and landscaped this place.\"\n"+second+": \"Commissioner of Central Park, 1857. He planted ornamental trees all over his own estate first.\"";
     return p+": \"Andrew Green ran Central Park in New York. He came home and landscaped this place.\"\nAndrew Green was given the family land in 1848 and enlarged it, turning a country farm into a landscaped estate with ornamental trees and a forty-two-room mansion. In 1857 he became Commissioner of Central Park in New York City, and his Worcester roots shaped his belief that parks improve city life.";
    case 3: return p+": \"Andrew died in 1903. The city bought it, and it became Green Hill Park on December 27, 1905.\"\nWhen Andrew Green died in 1903 he left the estate to five nieces and nephews, who sold the parkland to the City of Worcester for $104,900, contributing $50,000 of the price themselves. The land officially became Green Hill Park on December 27, 1905.";
-   default: return p+": \"Green Hill Pond, thirty acres, a dammed brook. And the shelter from 1910.\"\nGreen Hill Pond is a 30-acre artificial pond: Andrew's brother Martin Green, a civil engineer, dammed a brook that cut through the estate to make it. Near the pond stands the Green Hill Park Shelter, a historic picnic shelter designed by George H. Clemence and built in 1910-11.\nCOMPANION: \"Same park next time. It has stood here since 1905.\"";
+   default: {
+    const std::string base=p+": \"Green Hill Pond, thirty acres, a dammed brook. And the shelter from 1910.\"\nGreen Hill Pond is a 30-acre artificial pond: Andrew's brother Martin Green, a civil engineer, dammed a brook that cut through the estate to make it. Near the pond stands the Green Hill Park Shelter, a historic picnic shelter designed by George H. Clemence and built in 1910-11.";
+    return multiplayer?base+"\n"+second+": \"Same park next time. It has stood here since 1905.\"":base+"\n(The park has stood on this hill since 1905.)";
+   }
   }
  }
 };

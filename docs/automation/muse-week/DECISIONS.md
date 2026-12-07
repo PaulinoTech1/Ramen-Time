@@ -3006,3 +3006,28 @@ Invariants: zero gameplay headers modified; `HOST_BENCH_CHECKSUM` untouched; sav
 Owed:
 - Device baseline capture on Pixel 10 Pro XL (0.1.68-forgemorph, 1 virtual pad): solo lobby landscape screenshot, opening dialogue screenshots, and one opening-fight recording (pending Boss confirmation that phone is free).
 - Boss decisions D-1 through D-7 before Phase 2/3 implementation.
+
+---
+
+## 2026-12-06 — PLAY-SOLO-1 Phase 1: Party-True Address (`play-solo-phase-1`)
+
+Base: `play-solo-phase-0` (`aacd601`). Display-time text and UI/TTS only; checksum-neutral (`HOST_BENCH_CHECKSUM=3329`), no save-format or JNI packet changes.
+
+Files added/changed:
+- `gameplay/party_address.h`: pure `PartyView`, `makePartyView`, `countWord`, `you`/`youCap`/`your`/`partyPhrase`/`cookWord`/`namesOf`/`partyCompanionLabel`, display-time `renderPartyTemplate`, and `npcBrainLinePartyAgrees` post-ranking filter.
+- `gameplay/opening.h`, `gameplay/voice_text.h`: template-driven party-true opening lines (`"You step up..."` / `"You look hungry..."` solo, `"You two..."` duo, `"You all..."` 3+) mirrored identically in TTS.
+- `gameplay/boss_dialogue.h`, `gameplay/ramen_shops.h`: `bossIntroFor`/`bossOutroFor` address `"cook"` solo and `"cooks"` multi; Market shop line uses `"Worcester's finest"`.
+- All 13 landmark scenes (`antiquarian_society.h`, `bancroft_tower.h`, `blackstone_canal.h`, `green_hill_park.h`, `hurricane_bettys_exterior.h`, `hurricane_bettys_interior.h`, `mechanics_hall.h`, `miss_ramen_exterior.h`, `totality_wall.h`, `turtle_boy.h`, `union_station.h`, `worcester_common.h`): removed unconditional `COMPANION:` lines solo; use real `second` label in multi and solo closing reflections alone.
+- `gameplay/world.h`, `gameplay/session.h`, `gameplay/boss_suite.h`, `gameplay/cinematic.h`, `gameplay/convergence.h`, `gameplay/cooking.h`, `gameplay/cats.h`, `gameplay/moves_tutorial.h`, `gameplay/soy.h`: party-size-true solo phrasing across guides, wipe retries, Market retreat, Susano wake/title, Boss Suite results, cooking, Market Cat, and Moves Tutorial.
+- `gameplay/npc_tpu_brain_runtime.h`: post-ranking `npcBrainLinePartyAgrees` filter in `consumeDialogueLine` falling back to `npcs.talk()` on mismatch; 1..4 input clamp preserved (4 = "4+").
+- `app/src/main/cpp/native.cpp`: passes `session.lastPresenceMask` to `openingText`, `tutorialText`, `cinematicDisplay`.
+- `app/src/main/java/.../ControllerActivity.java`, `GameActivity.java`, `VoicePolicy.java`, `tests/java/VoicePolicyChecks.java`: dynamic solo/party lobby heading, solo-gated revive prompt, and TTS unrendered-token guard.
+- `tests/party_text_sweep_tests.cpp`, `CMakeLists.txt`: promoted `party_text_sweep` to ctest gate; updated `moves_tutorial_tests.cpp`, `voice_tests.cpp`, `regional_wipe_retry_tests.cpp`.
+
+Gates actually executed:
+- `party_text_sweep`: PASS (611 unit checks + 1,422 count-1 strings, 0 violations, 0 token leaks).
+- `opening`, `voice`, `moves_tutorial`, `regional_wipe_retry`, `susano_cinematics`, `convergence`, `npc_tpu_brain`, `companion_label`: all PASS.
+- `VoicePolicyChecks` (Android Studio JBR): PASS (86 checks).
+- `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (no simulation changes).
+
+Owed: Android NDK build + device before/after screenshots (completed with Phase 4 APK install).

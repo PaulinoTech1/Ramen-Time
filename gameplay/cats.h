@@ -112,7 +112,7 @@ inline const char* catResultText(CatResult result) {
   case CatResult::Unsafe:return "BLOCKED: ordinary human ramen must never be fed to cats.";
   case CatResult::NotReady:return "Adoption needs 60 trust and THE RIGHT RAMEN completed. Let the friendship grow.";
   case CatResult::Adopted:return "A shared market companion! The warm tile remains its home; the customer still has company.";
-  case CatResult::AlreadyHome:return "Already adopted by the local party. It keeps visiting its familiar warm tile.";
+  case CatResult::AlreadyHome:return "Already adopted here. It keeps visiting its familiar warm tile.";
   default:return "";
  }
 }
@@ -123,7 +123,8 @@ inline std::string catText(const MarketCat& cat,const Narrative& story,unsigned 
  std::string text="MARKET CAT | same stray from THE RIGHT RAMEN\nFamiliar place: Kuru Kuru warm tile. Temperament: ";
  text+=cat.temperament==CatTemperament::Cautious?"cautious":"social";
  text+=" | Activity: "+std::string(activity)+" | Hunger "+std::to_string(cat.hunger)+"/100";
- text+=cat.adopter>=0?"\nAdopted by P"+std::to_string(cat.adopter+1)+" / local party; remains a market companion.":"\nNot adopted; adoption waits until the customer's six encounters are complete.";
+ int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
+ text+=cat.adopter>=0?(presentCount<=1?"\nAdopted by P"+std::to_string(cat.adopter+1)+"; remains a market companion.":"\nAdopted by P"+std::to_string(cat.adopter+1)+" / local party; remains a market companion."):"\nNot adopted; adoption waits until the customer's six encounters are complete.";
  text+="\nOrdinary human ramen feeding is BLOCKED. A separate cat-safe bowl costs 1 noodle ticket; it never uses your tray.\n";
  text+=kCatSafetyNotice;
  constexpr const char* actions[]={"Pet gently","Feed separate cat-safe ramen (1 ticket)","Adopt as market companion (60 trust + completed quest)","Return to restaurant menu"};

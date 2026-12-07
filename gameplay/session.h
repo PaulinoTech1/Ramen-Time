@@ -336,6 +336,9 @@ struct Session {
  // cooldowns — purely transient, zero save-format changes.
  StreetPets streetPets{};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
+ // Transient presence mirror for display-only text renderers (never saved).
+ unsigned lastPresenceMask{1u};
+ PartyView partyView(unsigned presence) const { return makePartyView(presence,0u); }
  // Overhaul Phase 1-3: Practice Rooster tutorial boss + social co-op actions
  PracticeRoosterTutorial tutorialBoss{};
  CoopActionState coop{};
@@ -1394,12 +1397,12 @@ struct Session {
  // that). "Press Confirm" renders through GameActivity's binding
  // replace, like every other guide prompt. C2-safe: the wiped
  // boss was just fought, so it is discovered.
- std::string regionalWipeRetryLine() const {
+ std::string regionalWipeRetryLine(unsigned presence=1u) const {
   if(!regionalWipeRetry.has_value()) return {};
   const auto* def=bossDef(*regionalWipeRetry);
   const std::string name=def!=nullptr && def->displayName!=nullptr?def->displayName:"";
   if(regionalWipeRetryArmed) return std::string("Press Confirm again to retry the fight against ")+name+". No progress was lost.";
-  return std::string("The party fell to ")+name+". No progress was lost. Press Confirm to retry the fight.";
+  return std::string(partyView(presence).solo()?"You fell to ":"The party fell to ")+name+". No progress was lost. Press Confirm to retry the fight.";
  }
  // F16: one prompt line per present player standing at the convergence
  // circle while the ritual or the secret-gate choice is live, mirroring
@@ -1952,7 +1955,7 @@ struct Session {
   // offer is live. The wording scopes to the wiped boss's
   // trigger; an overlapping earlier trigger lens is a known edge
   // not covered here.
-  const auto wipeRetry=regionalWipeRetryLine();
+  const auto wipeRetry=regionalWipeRetryLine(presence);
   if(!wipeRetry.empty()) head=wipeRetry;
   const auto goal=explorationGoal();
   if(!goal.empty()) { if(!head.empty()) head+="\n"; head+=goal; }
@@ -2294,6 +2297,7 @@ struct Session {
   float nearestDist=1e9f;
   if(!inCombat) {
    presence&=4095u;
+  lastPresenceMask=presence;
    for(unsigned i=0;i<12;i++) {
     if((presence&(1u<<i))==0) continue;
     const float px=world.walkers[i].x,pz=world.walkers[i].z;
@@ -2403,8 +2407,8 @@ struct Session {
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
-  const char* intro=bossIntroLine(id);
-  if(intro!=nullptr && *intro!='\0') { ambientText=intro; ambientTextTicks=240; }
+  const std::string intro=bossIntroFor(id,partyView(presence));
+  if(!intro.empty()) { ambientText=intro; ambientTextTicks=240; }
   return true;
  }
  // Start the Kettle Warden fight from the Canal pressure house.
@@ -2424,8 +2428,8 @@ struct Session {
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
-  const char* intro=bossIntroLine(BossId::GoldenChicken);
-  if(intro!=nullptr && *intro!='\0') { ambientText=intro; ambientTextTicks=240; }
+  const std::string intro=bossIntroFor(BossId::GoldenChicken,partyView(presence));
+  if(!intro.empty()) { ambientText=intro; ambientTextTicks=240; }
   return true;
  }
  // Start the Susano Chicken fight from the hidden arena (Susano M11).
@@ -2689,8 +2693,8 @@ struct Session {
    // 5, the crownless bowl).
    if(regional->id()==BossId::SusanoChicken) {
     recordSusanoVictory(presence);
-    const char* outro=bossOutroLine(BossId::SusanoChicken);
-    if(outro!=nullptr && *outro!='\0') { ambientText=outro; ambientTextTicks=300; }
+    const std::string outro=bossOutroFor(BossId::SusanoChicken,partyView(presence));
+    if(!outro.empty()) { ambientText=outro; ambientTextTicks=300; }
    } else {
     const bool domainWon=regional->id()==BossId::GoldenChicken && regional->arena().domainActive;
     const bool gateWasOpen=susanoGateOpen(bossProgress,domain);
@@ -2698,8 +2702,8 @@ struct Session {
     recordRegionalVictory(wonId,presence);
     if(domainWon) recordDomainOnFinalGolden(domain);
     const std::string banner=victoryBannerText(wonId,domainWon,domainWon && !gateWasOpen && susanoGateOpen(bossProgress,domain));
-    const char* outro=bossOutroLine(wonId);
-    ambientText=(outro!=nullptr && *outro!='\0')?(std::string(outro)+"\n"+banner):banner;
+    const std::string outro=bossOutroFor(wonId,partyView(presence));
+    ambientText=!outro.empty()?(outro+"\n"+banner):banner;
     ambientTextTicks=300;
    }
    regional.reset();
@@ -3894,7 +3898,7 @@ struct Session {
   if(!world.retreatToMarket(presence)) return false;
   missInterior.endBeat(); // the retreat interrupts the tour beat
   retreatNeedsCollectRelease=true;
-  ambientText="The party returns to the Worcester Public Market.";
+  ambientText=partyView(presence).solo()?"You return to the Worcester Public Market.":"The party returns to the Worcester Public Market.";
   ambientTextTicks=240;
   return true;
  }
@@ -4548,6 +4552,7 @@ struct Session {
  void step(const std::array<Input,12>& in,unsigned presence,Profiler* profiler=nullptr) {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=4095u;
+  lastPresenceMask=presence;
   // Boss Suite (Batch S1): the suite consumes the frame before
   // the video scan, the clock, the weather, and every branch below,
   // so it costs zero world time.
@@ -5213,7 +5218,9 @@ struct Session {
      if(hostConfirms(static_cast<int>(i)) && startSusanoFight(presence)) {
       susanoChoice.confirm(static_cast<int>(i));
       bossProgress.susanoChallengeUnlocked=true;
-      ambientText="The Susano Chicken wakes in the hidden arena. Five stages stand between the party and the crownless bowl.";
+      ambientText=partyView(presence).solo()
+       ?"The Susano Chicken wakes in the hidden arena. Five stages stand between you and the crownless bowl."
+       :"The Susano Chicken wakes in the hidden arena. Five stages stand between the party and the crownless bowl.";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }
@@ -5508,7 +5515,7 @@ struct Session {
       ambientText=displayName+": "+genoLine; ambientTextTicks=240; world.requireRelease(); return;
      }
      const char* baseLine=npcs.talk(near);
-     const char* tpuLine=npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs);
+     const char* tpuLine=npcTpu.consumeDialogueLine(npcBrainSlotForRoster(near),areaLiberatedForBrain(world.area),npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
      ambientText=displayName+": "+(tpuLine!=nullptr?tpuLine:baseLine); ambientTextTicks=240;
      world.requireRelease(); return;
      }
@@ -5541,7 +5548,7 @@ struct Session {
      const bool areaLib=walkupAreaLiberated(walkupArea(speaker),defeatedMask,progress.openingVictory,technocopia.ramenExeStage);
      const bool firstLib=areaLib && !walkups.liberatedShown[static_cast<std::size_t>(speaker)];
      const char* baseLine=walkups.talk(speaker,areaLib);
-     const char* tpuLine=firstLib?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForWalkup(speaker),areaLib,npcTpu.lastPollMs);
+     const char* tpuLine=firstLib?nullptr:npcTpu.consumeDialogueLine(npcBrainSlotForWalkup(speaker),areaLib,npcTpu.lastPollMs,static_cast<int>(partyView(presence).total()));
      ambientText=std::string(walkupName(speaker))+": "+(tpuLine!=nullptr?tpuLine:baseLine); ambientTextTicks=240;
      world.requireRelease(); return;
     }

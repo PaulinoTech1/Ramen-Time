@@ -2115,7 +2115,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // displays (cineHud strips it).
    if(FightHudPolicy.isBeatSkipText(cine)) prompts.append(FightHudPolicy.skipLine(buttonLabel(controllers.keyCodeFor(-1,"Explore")))).append('\n');
    boolean down=false; for(int p=0;p<12;p++) if((mask&(1<<p))!=0 && snapshot[p*10+3]<=0) down=true;
-   if(down) prompts.append("Hold "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" near a downed teammate to revive.\n");
+   if(down && Integer.bitCount(mask)>1) prompts.append("Hold "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" near a downed teammate to revive.\n");
    if(paused) prompts.append("Move: left stick | Aim: right stick | "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" throw | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+" dodge | Hold/release "+buttonLabel(controllers.keyCodeFor(-1,"Charge"))+" charge | "+buttonLabel(controllers.keyCodeFor(-1,"Collect"))+" pickup at piles | "+buttonLabel(controllers.keyCodeFor(-1,"Guard"))+" guard | Hold "+buttonLabel(controllers.keyCodeFor(-1,"Guard"))+" + Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": Antidote | "+buttonLabel(controllers.keyCodeFor(-1,"Soy sauce"))+" soy sauces | "+buttonLabel(controllers.keyCodeFor(-1,"Explore"))+" explore\n");
    if(!regional && (snapshot[125]==1 || snapshot[125]==2)) prompts.append(buttonLabel(controllers.keyCodeFor(-1,"Explore"))+" (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
    // HUD reformat: a live fight shows one compact party line (P-number

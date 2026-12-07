@@ -77,7 +77,10 @@ struct TotalityWall {
     if(multiplayer) return p+": \"Two names on the plaque. Kai Griffiths and Ryan Gardell.\"\n"+second+": \"A wall with a byline. The city signs its murals.\"";
     return p+": \"Two names on the plaque. Kai Griffiths and Ryan Gardell.\"\n(The plaque is small, bolted low, easy to miss if you never stop walking.)";
    case 3: return p+": \"2017. Artifakt Studios.\"\nThe plaque dates the wall to 2017 and credits Artifakt Studios. Nine years on, and the wall is still here.";
-   default: return p+": \"158 Southbridge Street. George's Coney Island.\"\nThe wall belongs to the building: the side wall of George's Coney Island, in-game George's Coney Ramen. The mural is a landmark now, and the street walks past it every day.\nCOMPANION: \"Same wall next time. It is not going anywhere.\"";
+   default: {
+    const std::string base=p+": \"158 Southbridge Street. George's Coney Island.\"\nThe wall belongs to the building: the side wall of George's Coney Island, in-game George's Coney Ramen. The mural is a landmark now, and the street walks past it every day.";
+    return multiplayer?base+"\n"+second+": \"Same wall next time. It is not going anywhere.\"":base+"\n(The mural is not going anywhere.)";
+   }
   }
  }
 };

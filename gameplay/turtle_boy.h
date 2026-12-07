@@ -58,7 +58,9 @@ struct TurtleBoy {
    case 3:
     if(multiplayer) return p+": \"Yeah, but what does the turtle think?\"\n"+second+": \"Can we please go eat ramen?\"";
     return p+": \"Yeah, but what does the turtle think?\"\nPEDESTRIAN: \"Why do you keep asking about the turtle?\"";
-   default: return p+": \"I just think it's a really nice turtle.\"\nCOMPANION: \"We've been standing here talking about a turtle for five minutes.\"\n"+p+": \"Yeah its ramen time let's leave.\"";
+   default:
+    if(multiplayer) return p+": \"I just think it's a really nice turtle.\"\n"+second+": \"We've been standing here talking about a turtle for five minutes.\"\n"+p+": \"Yeah its ramen time let's leave.\"";
+    return p+": \"I just think it's a really nice turtle.\"\n(Five minutes admiring a bronze turtle is plenty.)\n"+p+": \"Yeah, it's ramen time.\"";
   }
  }
  // Ambient detail: nearby NPCs occasionally notice the statue. Pure flavor,

@@ -102,7 +102,10 @@ struct BlackstoneCanal {
     if(multiplayer) return p+": \"Thomas Street, downtown, Harding Street. Then Mill Brook.\"\n"+second+": \"And The Island, where Crompton Park is now.\"";
     return p+": \"Thomas Street, downtown, Harding Street. Then Mill Brook.\"\nIn Worcester the canal ran from Thomas Street through downtown, passed just west of what is now Union Station, then went down Harding Street. There it met Mill Brook and made an island near what is now Crompton Park, an area that became known as The Island.";
    case 3: return p+": \"Two days down, two days back. Seventy-two-foot barges.\"\nA canal boat took two days from Worcester to Providence and two days to return, carrying goods and passengers in 72-foot barges. The canal was built with picks, shovels, and wheelbarrows, mostly by Irish immigrant labor.";
-   default: return p+": \"Last toll 1848. Arched over in the 1890s. Still flowing under Harding Street.\"\nThe Providence and Worcester Railroad opened in 1847, and the canal collected its last toll in 1848. Neglected, then used as a sewer, the canal was arched over in the 1890s and new roads were built on the canal bed. A portion of it still flows beneath Harding Street today, but there is no open waterway here anymore.\nCOMPANION: \"Under our feet the whole time.\"";
+   default: {
+    const std::string base=p+": \"Last toll 1848. Arched over in the 1890s. Still flowing under Harding Street.\"\nThe Providence and Worcester Railroad opened in 1847, and the canal collected its last toll in 1848. Neglected, then used as a sewer, the canal was arched over in the 1890s and new roads were built on the canal bed. A portion of it still flows beneath Harding Street today, but there is no open waterway here anymore.";
+    return multiplayer?base+"\n"+second+": \"Under our feet the whole time.\"":base+"\n(Still running quietly beneath the street.)";
+   }
   }
  }
 };

@@ -78,7 +78,10 @@ struct MissRamenExterior {
     if(multiplayer) return p+": \"Striped awning, blue and white. It matches the pillar.\"\n"+second+": \"Somebody cared about this place.\"";
     return p+": \"Striped awning, blue and white. It matches the pillar.\"\n(A passerby nods at the awning like it is an old friend.)";
    case 3: return p+": \"The railroad runs right behind it, up on the embankment.\"\nElevated Providence & Worcester tracks. The lunch car watched the trains go by for decades.";
-   default: return p+": \"Showroom diner, once. The company showed this car to buyers across the street from its factory. National Register, 2003.\"\nThe door stands open. Inside, the counter and the stools wait.\nCOMPANION: \"Then let's eat. The outside has told us everything it can.\"";
+   default: {
+    const std::string base=p+": \"Showroom diner, once. The company showed this car to buyers across the street from its factory. National Register, 2003.\"\nThe door stands open. Inside, the counter and the stools wait.";
+    return multiplayer?base+"\n"+second+": \"Then let's eat. The outside has told us everything it can.\"":base+"\n(The outside has told you everything it can. Step inside for a bowl.)";
+   }
   }
  }
 };

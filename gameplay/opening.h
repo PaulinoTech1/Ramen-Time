@@ -10,6 +10,7 @@
 #include <sstream>
 #include <string>
 #include "arena.h"
+#include "party_address.h"
 namespace ramen {
 // Phase 8 opening: Worcester Public Market ramen counter -> forced four-ajitama order ->
 // Golden Chicken entrance -> the existing three-phase Arena fight. Rendering independent.
@@ -24,10 +25,10 @@ inline constexpr int kOpeningLineCount=9;
 inline constexpr int kOpeningFirstChoiceLine=2,kOpeningSecondChoiceLine=5;
 inline constexpr std::array<OpeningLine,kOpeningLineCount> kOpeningScript{{
  {"WORCESTER PUBLIC MARKET","Saturday lunch. Every storefront in the market is a ramen shop, and nobody here finds that strange.",0,0},
- {"WORCESTER PUBLIC MARKET","Your party lines up at a ramen counter inside the market. Steam, shoyu and sesame hang in the air.",0,0},
+ {"WORCESTER PUBLIC MARKET","{PARTY_CAP} line up at a ramen counter inside the market. Steam, shoyu and sesame hang in the air.",0,0},
  {"COUNTER COOK","Welcome in! What are we having today?",0,4},
  {"COUNTER COOK","",1,0}, // response to the first choice; every answer includes an ajitama
- {"COUNTER COOK","You all look hungry. Make that two ajitama.",2,0},
+ {"COUNTER COOK","{YOU_CAP} look hungry. Make that two ajitama.",2,0},
  {"COUNTER COOK","Anything else for you?",2,3},
  {"COUNTER COOK","",3,0}, // response to the second choice; every answer adds one
  {"COUNTER COOK","And one more for luck. FOUR AJITAMA!",4,0},
@@ -166,7 +167,18 @@ struct MarketOpening {
  float entranceProgress() const { return stage==OpeningStage::Dialogue?0.f:std::clamp(static_cast<float>(entranceTicks)/static_cast<float>(kOpeningEntranceTicks),0.f,1.f); }
 };
 
-inline std::string openingText(const MarketOpening& o) {
+inline std::string openingLineBody(int line,int firstChoice,int secondChoice,const PartyView& view) {
+ if(line<0 || line>=kOpeningLineCount) return "";
+ if(line==kOpeningFirstChoiceLine+1) return kOpeningFirstResponses[static_cast<std::size_t>(std::clamp(firstChoice,0,3))];
+ if(line==kOpeningSecondChoiceLine+1) return kOpeningSecondResponses[static_cast<std::size_t>(std::clamp(secondChoice,0,2))];
+ if(line==1) {
+  if(view.solo()) return "You step up to a ramen counter inside the market. Steam, shoyu and sesame hang in the air.";
+  if(view.total()==2) return "You two step up to a ramen counter inside the market. Steam, shoyu and sesame hang in the air.";
+  return renderPartyTemplate(kOpeningScript[1].text,view);
+ }
+ return renderPartyTemplate(kOpeningScript[static_cast<std::size_t>(line)].text,view);
+}
+inline std::string openingText(const MarketOpening& o,unsigned presence=1u,unsigned companions=0u) {
  if(o.arrivalActive()) {
   // A23: the page number and the read-gate state are visible, so the
   // wait reads as a wait instead of unresponsive input.
@@ -188,10 +200,8 @@ inline std::string openingText(const MarketOpening& o) {
   return "EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up. Fight!";
  }
  const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
- std::string text=std::string(l.speaker)+": ";
- if(o.line==kOpeningFirstChoiceLine+1) text+=kOpeningFirstResponses[static_cast<std::size_t>(std::clamp(o.firstChoice,0,3))];
- else if(o.line==kOpeningSecondChoiceLine+1) text+=kOpeningSecondResponses[static_cast<std::size_t>(std::clamp(o.secondChoice,0,2))];
- else text+=l.text;
+ const PartyView view=makePartyView(presence,companions);
+ std::string text=std::string(l.speaker)+": "+openingLineBody(o.line,o.firstChoice,o.secondChoice,view);
  for(int i=0;i<l.choices;i++) {
   text+=std::string("\n")+(i==o.selection?" > ":"   ");
   text+=o.line==kOpeningFirstChoiceLine?kOpeningFirstOptions[static_cast<std::size_t>(i)]:kOpeningSecondOptions[static_cast<std::size_t>(i)];

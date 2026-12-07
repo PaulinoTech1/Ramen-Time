@@ -79,7 +79,10 @@ struct HurricaneBettysExterior {
     if(multiplayer) return p+": \"Wide door. Wider than the diner's, and it opens outward.\"\n"+second+": \"A door that opens outward is a door that expects a crowd.\"";
     return p+": \"Wide door. Wider than the diner's, and it opens outward.\"\n(A passerby holds it for a friend, like it is the most ordinary door on the street.)";
    case 3: return p+": \"The chalkboard in the window says ONE BOWL. Nothing else.\"\nOne bowl. No list, no prices, no pictures. Whatever the bowl is, the house is sure about it.";
-   default: return p+": \"The door stands open. Inside, a counter and a chalkboard, and the smell of something that is not ramen.\"\nThe only non-ramen room in Worcester, and the door is open.\nCOMPANION: \"One bowl. Let's see what a bowl is when it is not ramen.\"";
+   default: {
+    const std::string base=p+": \"The door stands open. Inside, a counter and a chalkboard, and the smell of something that is not ramen.\"\nThe only non-ramen room in Worcester, and the door is open.";
+    return multiplayer?base+"\n"+second+": \"One bowl. Let's see what a bowl is when it is not ramen.\"":base+"\n(One bowl waits inside, no noodles required.)";
+   }
   }
  }
 };

@@ -104,7 +104,10 @@ struct BancroftTower {
     if(multiplayer) return p+": \"Fifty-six feet of granite and natural stone. A miniature castle.\"\n"+second+": \"Boulders, cobblestones, rock-faced granite. It looks like it wandered out of a storybook.\"";
     return p+": \"Fifty-six feet of granite and natural stone. A miniature castle.\"\nBancroft Tower stands 56 feet high, built of boulders, cobblestones, and rock-faced granite, trimmed with stone. It looks like a miniature feudal castle, a stone folly raised as a monument and nothing else.";
    case 3: return p+": \"Salisbury Park, atop Prospect Hill. One of three towers, the only one left.\"\nThe tower stands in Salisbury Park atop Prospect Hill, on the northwest end of the city, with some of the best views in Worcester. It was one of three stone observation towers built in the city's parks in the late 19th century, and it is the only one remaining.";
-   default: return p+": \"Worcester Art Museum, then the Parks Department in 1912. National Register, 1980.\"\nWhen Salisbury died the tower was bequeathed to the Worcester Art Museum, which deeded it to the Parks Department in 1912. It was listed on the National Register of Historic Places on March 5, 1980. Bancroft himself left a larger legacy: he was Secretary of the Navy and founded the U.S. Naval Academy at Annapolis.\nCOMPANION: \"Same tower next time. It has stood here since 1900.\"";
+   default: {
+    const std::string base=p+": \"Worcester Art Museum, then the Parks Department in 1912. National Register, 1980.\"\nWhen Salisbury died the tower was bequeathed to the Worcester Art Museum, which deeded it to the Parks Department in 1912. It was listed on the National Register of Historic Places on March 5, 1980. Bancroft himself left a larger legacy: he was Secretary of the Navy and founded the U.S. Naval Academy at Annapolis.";
+    return multiplayer?base+"\n"+second+": \"Same tower next time. It has stood here since 1900.\"":base+"\n(The tower has stood on this hill since 1900.)";
+   }
   }
  }
 };

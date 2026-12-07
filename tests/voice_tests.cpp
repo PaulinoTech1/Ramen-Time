@@ -186,7 +186,7 @@ static void testOpening() {
   } else if(line==kOpeningSecondChoiceLine+1) {
    require(speak==std::string(l.speaker)+": "+kOpeningSecondResponses[0],"opening: second response line speaks the chosen response");
   } else if(l.choices==0) {
-   require(speak==std::string(l.speaker)+": "+l.text,"opening: plain line speaks speaker plus text");
+   require(speak==std::string(l.speaker)+": "+openingLineBody(line,0,0,makePartyView(1u)),"opening: plain line speaks speaker plus text");
   }
  }
  // First choice: the speaker line plus the selected option only; the
@@ -988,7 +988,7 @@ static void testMap() {
  require(speakableTextAllSurfaces(s,15)==voiceGuideText(s,15),"map: closed map falls back to the guide");
  HEAP_SESSION(o);
  o.map.open=true; o.opening.stage=OpeningStage::Dialogue; o.opening.line=0; o.opening.arrivalPage=kArrivalPages;
- require(speakableTextAllSurfaces(o,15)==voiceOpeningText(o.opening,o.tutorialOfferDue()),"map: dialogue wins over the map when not exploring");
+ require(speakableTextAllSurfaces(o,15)==voiceOpeningText(o.opening,o.tutorialOfferDue(),15),"map: dialogue wins over the map when not exploring");
  HEAP_SESSION(m);
  exploreIn(m,AreaId::Market,15);
  m.map.open=true; m.challenge.open=true;

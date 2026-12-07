@@ -485,7 +485,7 @@ int main() {
  {
   require(kTutorialLessonCount==20,"teach: 20 lessons");
   // Order and titles, driven through tutorialText directly.
-  const char* titles[20]={"Walk","Pick up eggs","Aim","Lock-on","Throw","Hit the target","Dodge","Charge","Charge together","Guard","Revive","Cure poison","Poison and antidote","Read the boss","Eat before a fight","Strengthen your bowl","Cook a bowl","Soy sauces","The story runs on visits","Quick prompts"};
+  const char* titles[20]={"Walk","Pick up eggs","Aim","Lock-on","Throw","Hit the target","Dodge","Charge","Charge stacking","Guard","Revive","Cure poison","Poison and antidote","Read the boss","Eat before a fight","Strengthen your bowl","Cook a bowl","Soy sauces","The story runs on visits","Quick prompts"};
   const TutorialLesson order[20]={TutorialLesson::Move,TutorialLesson::Pickup,TutorialLesson::Aim,TutorialLesson::LockOn,TutorialLesson::Throw,TutorialLesson::HitTarget,TutorialLesson::Dodge,TutorialLesson::Charge,TutorialLesson::ChargeTogether,TutorialLesson::Guard,TutorialLesson::Revive,TutorialLesson::Cure,TutorialLesson::Poison,TutorialLesson::BossReading,TutorialLesson::Hunger,TutorialLesson::Builder,TutorialLesson::Cooking,TutorialLesson::SoyCard,TutorialLesson::VisitClock,TutorialLesson::Qte};
   std::string all;
   for(int i=0;i<20;i++) {

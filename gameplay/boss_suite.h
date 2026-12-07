@@ -393,7 +393,7 @@ struct BossSuite {
   std::string out="BOSS SUITE RESULTS\n";
   out+=def&&def->displayName?def->displayName:"";
   if(resultVictory) out+=" - Victory in "+formatSuiteTime(resultTicks)+"\n";
-  else out+=" - The party fell at "+formatSuiteTime(resultTicks)+"\n";
+  else out+=(resultPartySize<=1?" - You fell at ":" - The party fell at ")+formatSuiteTime(resultTicks)+"\n";
   if(resultBoss==BossId::GoldenChicken) out+=resultKind==SuiteFightKind::Opening?"Fight: Opening\n":"Fight: Rematch\n";
   if(resultPhase>=1) {
    out+=resultBoss==BossId::SusanoChicken?"Reached Stage ":"Reached Phase ";

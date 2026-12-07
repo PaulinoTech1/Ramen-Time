@@ -87,7 +87,7 @@ public final class ControllerActivity extends Activity {
   });
   root.setBackgroundColor(0xff191b22);
   TextView gameTitle=text("Ramen Time"); gameTitle.setTextSize(32); gameTitle.setTextColor(0xffffd27d); gameTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
-  heading=text("Gather your party");
+  heading=text("Ready to play solo");
   continueButton=button("Continue game",this::startArena);
   continueButton.post(()->continueButton.requestFocus());
   button("New game",this::showNewGameDialog);
@@ -237,8 +237,13 @@ public final class ControllerActivity extends Activity {
  private void refresh() {
   if(controllers==null || heading==null) return;
   StringBuilder slots=new StringBuilder();
-  for(int p=0;p<Assignments.LIMIT;p++) slots.append("\n").append(LobbyRows.slotLine(p,controllers.assignments.identities[p],controllers.assignments.devices[p]));
-  heading.setText("Gather your party\nD-pad: move · X: join/select · Options: continue\nCircle: close settings · D-pad left/right: change your character\n"+slots.toString());
+  int joined=0;
+  for(int p=0;p<Assignments.LIMIT;p++) {
+   if(controllers.assignments.identities[p]!=null) joined++;
+   slots.append("\n").append(LobbyRows.slotLine(p,controllers.assignments.identities[p],controllers.assignments.devices[p]));
+  }
+  String title=joined<=1?"Solo play ready (press X on another controller to join)":"Your party ("+joined+" players)";
+  heading.setText(title+"\nD-pad: move · X: join/select · Options: continue\nCircle: close settings · D-pad left/right: change your character\n"+slots.toString());
   UsbManager usb=getSystemService(UsbManager.class);
   StringBuilder list=new StringBuilder(LobbyRows.inventoryHeader(controllers.connected.size(),controllers.registry.size(),ControllerRegistry.CAPACITY,Assignments.LIMIT)+"\n");
   for(InputDevice d:controllers.connected.values()) {

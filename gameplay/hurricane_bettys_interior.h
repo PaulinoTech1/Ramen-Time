@@ -81,7 +81,10 @@ struct HurricaneBettysInterior {
     if(multiplayer) return p+": \"Stool's mine. Counter seat, best view of the kitchen.\"\n"+second+": \"Take the next one. The cook watches everybody from here.\"";
     return p+": \"Stool's mine. Counter seat, best view of the kitchen.\"\n(You take the middle stool. The cook nods like you have been coming here for years.)";
    case 3: return p+": \"One bowl, please. The one that isn't ramen.\"\nThe cook slides the bowl across the counter without a word. Steam fogs the window. The first spoonful tastes like a bowl that never heard of noodles, and never missed them.";
-   default: return p+": \"Empty bowl. Clean spoon. That is the whole review.\"\nThe bowl is empty. The counter waits for the next visit.\nCOMPANION: \"Same stool next time. One bowl, no noodles, no argument.\"";
+   default: {
+    const std::string base=p+": \"Empty bowl. Clean spoon. That is the whole review.\"\nThe bowl is empty. The counter waits for the next visit.";
+    return multiplayer?base+"\n"+second+": \"Same stool next time. One bowl, no noodles, no argument.\"":base+"\n(Same stool next time. One bowl, no noodles, no argument.)";
+   }
   }
  }
 };

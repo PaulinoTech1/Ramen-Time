@@ -88,7 +88,10 @@ struct WorcesterCommon {
     if(multiplayer) return p+": \"City Hall, cornerstone 1896. The meeting house stood here first.\"\n"+second+": \"1719, and the first town meeting in 1722. The Common was the town before the town had streets.\"";
     return p+": \"City Hall, cornerstone 1896. The meeting house stood here first.\"\nCity Hall stands on the western end of the Common, on the site of the meeting house built in 1719, where the first town meeting was held in 1722.";
    case 3: return p+": \"The Oval. 12,000 square feet of ice where the reflecting pool used to be.\"\nThe reflecting pool that stretched along the park's northern boundary was removed and replaced by the Worcester Common Oval. Residents laced up their skates there for the first time on November 30, 2012.";
-   default: return p+": \"Three war memorials on four acres. The most per acre of any Worcester park.\"\nThe Common holds the Soldiers' Memorial, the World War II Memorial, and the Southeast Asia War Memorial, and the Southwest Asia War Memorial designated in 1993 is the official State monument for the veterans of that war.\nCOMPANION: \"Same green next time. It has been here since 1669.\"";
+   default: {
+    const std::string base=p+": \"Three war memorials on four acres. The most per acre of any Worcester park.\"\nThe Common holds the Soldiers' Memorial, the World War II Memorial, and the Southeast Asia War Memorial, and the Southwest Asia War Memorial designated in 1993 is the official State monument for the veterans of that war.";
+    return multiplayer?base+"\n"+second+": \"Same green next time. It has been here since 1669.\"":base+"\n(The green has been here since 1669.)";
+   }
   }
  }
 };

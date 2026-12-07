@@ -99,7 +99,10 @@ struct MechanicsHall {
     if(multiplayer) return p+": \"The Hook Organ. 1864. Fifty-two stops, three thousand five hundred and four pipes.\"\n"+second+": \"Oldest unaltered four-keyboard organ in the Western Hemisphere, still where it was installed.\"";
     return p+": \"The Hook Organ. 1864. Fifty-two stops, three thousand five hundred and four pipes.\"\nThe Worcester Organ was built in 1864 by E. & G.G. Hook of Boston. It has 52 stops and 3,504 pipes, and it is the oldest unaltered four-keyboard organ in the Western Hemisphere still located at its installation site. It was the largest instrument the Hook company had made at the time.";
    case 3: return p+": \"Dickens spoke here. So did Susan B. Anthony. Caruso sang here.\"\nThe hall drew speakers from Charles Dickens to Susan B. Anthony, and its acoustics attracted performers from Enrico Caruso to Ella Fitzgerald, Yo-Yo Ma to Mel Torme. It has been home to the Worcester Music Festival since 1859, the oldest music festival in the nation.";
-   default: return p+": \"321 Main Street. Restored in 1977. National Register of Historic Places.\"\nMechanics Hall stands at 321 Main Street. It fell into disuse, was once reduced to a roller skating rink, and narrowly escaped demolition before the Worcester County Mechanics Association restored it; it reopened in its full glory on December 4, 1977, and is listed on the National Register of Historic Places.\nCOMPANION: \"Same hall next time. It has stood here since 1857.\"";
+   default: {
+    const std::string base=p+": \"321 Main Street. Restored in 1977. National Register of Historic Places.\"\nMechanics Hall stands at 321 Main Street. It fell into disuse, was once reduced to a roller skating rink, and narrowly escaped demolition before the Worcester County Mechanics Association restored it; it reopened in its full glory on December 4, 1977, and is listed on the National Register of Historic Places.";
+    return multiplayer?base+"\n"+second+": \"Same hall next time. It has stood here since 1857.\"":base+"\n(The hall has stood on Main Street since 1857.)";
+   }
   }
  }
 };

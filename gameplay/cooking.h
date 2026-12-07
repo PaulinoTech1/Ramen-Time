@@ -351,7 +351,8 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
  if(c.competitionEntry) text+="Competition entry for the Last Bowl.\n";
  if(c.festivalEntry) text+="Festival amateur competition entry.\n";
  if(c.lateNightEntry) text+="A bowl for the chef at 2:13 AM.\n";
- if(c.headCook>=0 && c.headCook<12) text+="Head cook: "+playerLabel(static_cast<unsigned>(c.headCook))+" drives the choices. Everyone present holds Confirm to heat the pot.\n";
+ int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
+ if(c.headCook>=0 && c.headCook<12) text+="Head cook: "+playerLabel(static_cast<unsigned>(c.headCook))+(presentCount<=1?" drives the choices. Hold Confirm to heat the pot.\n":" drives the choices. Everyone present holds Confirm to heat the pot.\n");
  if(c.notice==3 && c.headCook>=0 && c.headCook<12) text+="Handoff: "+playerLabel(static_cast<unsigned>(c.headCook))+" takes over the pot.\n";
  auto listLine=[&](const std::vector<int>& options,int cursorIndex,const char* noneLabel=nullptr) {
   std::string out;
@@ -365,7 +366,9 @@ inline std::string cookingText(const Cooking& c,unsigned presence) {
   return out;
  };
  if(c.stage==CookingStage::Broth) {
-  text+="STAGE 1 OF 5: BROTH | Up/Down: choose | Confirm: next | Circle: leave\nPick the broth foundation. The party's owned broths are listed";
+  text+=presentCount<=1
+   ?"STAGE 1 OF 5: BROTH | Up/Down: choose | Confirm: next | Circle: leave\nPick the broth foundation. Your owned broths are listed"
+   :"STAGE 1 OF 5: BROTH | Up/Down: choose | Confirm: next | Circle: leave\nPick the broth foundation. The party's owned broths are listed";
   text+=c.houseLesson?" (the cook offers a house Chintan lesson for your first bowl; finishing with it teaches you Chintan).":".";
   text+="\n"+listLine(c.brothOptions,c.cursor)+"\n";
  } else if(c.stage==CookingStage::Noodles) {

@@ -91,7 +91,10 @@ struct UnionStation {
     if(multiplayer) return p+": \"Twin towers, 175 feet. Taken down in 1926, rebuilt in the restoration.\"\n"+second+": \"Train vibration weakened them. The new ones are steel sheathed in fiberglass, not terra cotta.\"";
     return p+": \"Twin towers, 175 feet. Taken down in 1926, rebuilt in the restoration.\"\nThe station originally had a pair of 175-foot towers flanking the main entrance. They were removed in 1926 after vibration from the trains weakened them, and were rebuilt during the restoration in steel sheathed in molded fiberglass.";
    case 3: return p+": \"Empty for decades. National Register 1980, thirty-two million dollars, reopened July 2000.\"\nThe station was abandoned in the 1970s and listed on the National Register of Historic Places in 1980. The Worcester Redevelopment Authority restored it for $32 million, and it reopened to passengers in July 2000.";
-   default: return p+": \"The Grand Hall. Stained glass, marble, mahogany. The most beautiful building in Massachusetts.\"\nThe Grand Hall, the original waiting room, keeps its elliptical stained-glass ceiling, marble floor and columns, and mahogany wood trim. When the station was completed in 1911 it was called the most beautiful building in Massachusetts.\nCOMPANION: \"Same station next time. It has been here since 1911.\"";
+   default: {
+    const std::string base=p+": \"The Grand Hall. Stained glass, marble, mahogany. The most beautiful building in Massachusetts.\"\nThe Grand Hall, the original waiting room, keeps its elliptical stained-glass ceiling, marble floor and columns, and mahogany wood trim. When the station was completed in 1911 it was called the most beautiful building in Massachusetts.";
+    return multiplayer?base+"\n"+second+": \"Same station next time. It has been here since 1911.\"":base+"\n(The station has stood here since 1911.)";
+   }
   }
  }
 };
