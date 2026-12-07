@@ -3211,3 +3211,21 @@ Gates executed (MSVC Release):
 - `completion_ledger_tests`: PASS (10 checks).
 - `secret_ending_tests`: PASS (44 checks).
 - `full_campaign_run_tests`: PASS (`seals=14/14`, `Districts: 12/12`, `issues=0`).
+
+
+---
+
+## 2026-12-07 — LIVING-WORCESTER-2 Phase 7: Host, JVM & ARM64 Verification Proof (`lw2-phase-7-verification-and-proof`)
+
+Base: `lw2-phase-6-hud-audio-finale` (`c6ea040`). All 7 stacked phases complete; zero direct pushes to `main`; zero unauthorized physical device installs.
+
+Files added:
+- `docs/validation/living-worcester-2-report.md`: full numerical report of all 7 phases, executed gates, and invariants.
+- `docs/validation/boss-living-worcester-playtest-sheet.md`: 1-page DualSense playtest checklist for Boss.
+
+Gates executed:
+- Host C++ MSVC Release: `full_campaign_run_tests` (14/14 seals, 12/12 districts, `issues=0`), `restaurant_tests` (2,614,331 checks, hang fixed), `kaedama_and_dailies_tests` (86), `worcester_lore_audit_tests` (41), `completion_ledger_tests` (10), `solo_path_probe` (6/6 crew wins, 0 Wave 2 mismatches), `campaign_save_resume_tests` (40/40), `fourteen_seals_campaign_tests` (145/145), `secret_ending_tests` (44/44), `world_map_tests` (85/85), `golden_rematch_tests` (113/113), `companions_tests` (334/334), `party_text_sweep_tests` (611 + 1,422 count-1 strings, 0 violations), `walkup_speakers_tests` (9,905), `pedestrians_tests` (784,866), `historical_landmarks_tests` (85), `historical_easter_eggs_tests` (260), `customer_tests` (72), `boss_registry_tests` (139), `overhaul_contract_tests` (106), `worcester_wave2_tests` (60) — all PASS.
+- `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (bit-identical to `main` @ `41ddb52c`).
+- JVM (Android Studio JBR): `LiquidGlassDialogueChecks` (11/11 PASS).
+- Android ARM64 Gradle/NDK `-Wall -Wextra -Werror`: `assembleDebug` (`0.1.71-livingworcester`, `versionCode=71`) — BUILD SUCCESSFUL.
+- Physical Pixel 10 Pro XL device: NOT EXECUTED (pending Boss authorization).
