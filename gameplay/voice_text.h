@@ -533,14 +533,12 @@ inline bool voiceIsSpeakerLine(const std::string& text) {
  }
  return letter;
 }
-inline std::string voiceOpeningDialogue(const MarketOpening& o) {
+inline std::string voiceOpeningDialogue(const MarketOpening& o,unsigned presence=1u,unsigned companions=0u) {
  if(o.arrivalActive() || o.walking() || o.stage==OpeningStage::Entrance || o.stage==OpeningStage::Fight) return "";
  if(o.line<0 || o.line>=kOpeningLineCount) return "";
  const auto& l=kOpeningScript[static_cast<std::size_t>(o.line)];
- std::string out=std::string(l.speaker)+": ";
- if(o.line==kOpeningFirstChoiceLine+1) out+=kOpeningFirstResponses[static_cast<std::size_t>(std::clamp(o.firstChoice,0,3))];
- else if(o.line==kOpeningSecondChoiceLine+1) out+=kOpeningSecondResponses[static_cast<std::size_t>(std::clamp(o.secondChoice,0,2))];
- else out+=l.text;
+ const PartyView view=makePartyView(presence,companions);
+ std::string out=std::string(l.speaker)+": "+openingLineBody(o.line,o.firstChoice,o.secondChoice,view);
  return out; // choice options are menu items: silent
 }
 inline std::string voiceWinterDialogue(const WinterRomance& w,const DistrictWorld& world) {
@@ -582,7 +580,7 @@ inline std::string speakableText(const Session& s,unsigned presence) {
   return "";
  }
  if(s.meal.counterOpen) return voiceCounterDialogue(s,presence);
- if(!s.opening.fightReady()) return voiceOpeningDialogue(s.opening);
+ if(!s.opening.fightReady()) return voiceOpeningDialogue(s.opening,presence,s.companions.mask);
  return "";
 }
 inline std::string speakableTextAllSurfaces(const Session& s,unsigned presence) { // pre-2026-11-16 behaviour, kept for the correspondence tests
@@ -620,7 +618,7 @@ inline std::string speakableTextAllSurfaces(const Session& s,unsigned presence) 
   return voiceGuideText(s,presence);
  }
  if(s.meal.counterOpen) return voiceCounterText(s,presence);
- if(!s.opening.fightReady()) return voiceOpeningText(s.opening,s.tutorialOfferDue(),presence);
+ if(!s.opening.fightReady()) return voiceOpeningText(s.opening,s.tutorialOfferDue(),presence,s.companions.mask);
  return voiceFightText(s,presence);
 }
 } // namespace ramen

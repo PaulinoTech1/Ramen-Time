@@ -77,6 +77,7 @@
 #include "world_map.h"
 #include "cinematic.h"
 #include "boss_suite.h"
+#include "companions.h"
 #include <optional>
 #include <variant>
 namespace ramen {
@@ -344,7 +345,15 @@ struct Session {
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
  // Transient presence mirror for display-only text renderers (never saved).
  unsigned lastPresenceMask{1u};
- PartyView partyView(unsigned presence) const { return makePartyView(presence,0u); }
+ // PLAY-SOLO-1 (Phase 3): transient NPC companions ("the crew") and optional solo Second Wind (never saved).
+ CompanionState companions{};
+ PartyView partyView(unsigned presence) const { return makePartyView(presence,companions.mask); }
+ void setSoloOptions(bool crew,bool secondWind) {
+  companions.crewEnabled=crew;
+  companions.secondWindEnabled=secondWind;
+  const bool inLiveFight=regional.has_value() || bossFightActive();
+  companions.syncSlots(lastPresenceMask,inLiveFight);
+ }
  // Overhaul Phase 1-3: Practice Rooster tutorial boss + social co-op actions
  PracticeRoosterTutorial tutorialBoss{};
  CoopActionState coop{};
@@ -2306,7 +2315,7 @@ struct Session {
   float nearestDist=1e9f;
   if(!inCombat) {
    presence&=4095u;
-  lastPresenceMask=presence;
+   lastPresenceMask=presence;
    for(unsigned i=0;i<12;i++) {
     if((presence&(1u<<i))==0) continue;
     const float px=world.walkers[i].x,pz=world.walkers[i].z;
@@ -2376,30 +2385,34 @@ struct Session {
   regionalCinematicDoneThisFight=false; // re-arm the entrance cinematic where the boss has an intro def; Susano has no intro def, so startRegionalIntro starts nothing for Susano (the suite overrides after construction)
   domainUseHeld=true; // the Square press that challenged the boss must be released first
   applyBuilds();
-  if(id==BossId::KettleWarden) regional.emplace(KettleWardenEncounter{id,presence});
-  else if(id==BossId::CensusHen) regional.emplace(CensusHenEncounter{id,presence});
-  else if(id==BossId::Glassbeak) regional.emplace(GlassbeakEncounter{id,presence});
-  else if(id==BossId::RailConductor) regional.emplace(RailConductorEncounter{id,presence});
-  else if(id==BossId::BrineMatriarch) regional.emplace(BrineMatriarchEncounter{id,presence});
-  else if(id==BossId::ChalkComb) regional.emplace(ChalkCombEncounter{id,presence});
-  else if(id==BossId::LatticeBantam) regional.emplace(LatticeBantamEncounter{id,presence});
-  else if(id==BossId::BlizzardBroody) regional.emplace(BlizzardBroodyEncounter{id,presence});
-  else if(id==BossId::OrchardHen) regional.emplace(OrchardHenEncounter{id,presence});
-  else if(id==BossId::ChimneyRooster) regional.emplace(ChimneyRoosterEncounter{id,presence});
-  else if(id==BossId::Bellringer) regional.emplace(BellringerEncounter{id,presence});
-  else if(id==BossId::ArchivistChick) regional.emplace(ArchivistChickEncounter{id,presence});
-  else if(id==BossId::BrothBroker) regional.emplace(BrothBrokerEncounter{id,presence});
-  else if(id==BossId::LanternFowl) regional.emplace(LanternFowlEncounter{id,presence});
-  else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,presence});
-  else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,presence});
-  else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,presence});
-  else if(id==BossId::GoldenChicken && allowGoldenAndSusano) regional.emplace(GoldenChickenEncounter{id,presence});
-  else if(id==BossId::SusanoChicken && allowGoldenAndSusano) regional.emplace(SusanoChickenEncounter{id,presence});
+  companions.syncSlots(presence,false);
+  const unsigned cmask=companions.mask;
+  const unsigned effPresence=companions.effectivePresence(presence);
+  if(id==BossId::KettleWarden) regional.emplace(KettleWardenEncounter{id,presence,cmask});
+  else if(id==BossId::CensusHen) regional.emplace(CensusHenEncounter{id,presence,cmask});
+  else if(id==BossId::Glassbeak) regional.emplace(GlassbeakEncounter{id,presence,cmask});
+  else if(id==BossId::RailConductor) regional.emplace(RailConductorEncounter{id,presence,cmask});
+  else if(id==BossId::BrineMatriarch) regional.emplace(BrineMatriarchEncounter{id,presence,cmask});
+  else if(id==BossId::ChalkComb) regional.emplace(ChalkCombEncounter{id,presence,cmask});
+  else if(id==BossId::LatticeBantam) regional.emplace(LatticeBantamEncounter{id,presence,cmask});
+  else if(id==BossId::BlizzardBroody) regional.emplace(BlizzardBroodyEncounter{id,presence,cmask});
+  else if(id==BossId::OrchardHen) regional.emplace(OrchardHenEncounter{id,presence,cmask});
+  else if(id==BossId::ChimneyRooster) regional.emplace(ChimneyRoosterEncounter{id,presence,cmask});
+  else if(id==BossId::Bellringer) regional.emplace(BellringerEncounter{id,presence,cmask});
+  else if(id==BossId::ArchivistChick) regional.emplace(ArchivistChickEncounter{id,presence,cmask});
+  else if(id==BossId::BrothBroker) regional.emplace(BrothBrokerEncounter{id,presence,cmask});
+  else if(id==BossId::LanternFowl) regional.emplace(LanternFowlEncounter{id,presence,cmask});
+  else if(id==BossId::ChashuEmperor) regional.emplace(ChashuEmperorEncounter{id,presence,cmask});
+  else if(id==BossId::TonkotsuTitan) regional.emplace(TonkotsuTitanEncounter{id,presence,cmask});
+  else if(id==BossId::TruffleTyrant) regional.emplace(TruffleTyrantEncounter{id,presence,cmask});
+  else if(id==BossId::GoldenChicken && allowGoldenAndSusano) regional.emplace(GoldenChickenEncounter{id,presence,cmask});
+  else if(id==BossId::SusanoChicken && allowGoldenAndSusano) regional.emplace(SusanoChickenEncounter{id,presence,cmask});
   else return false;
   regional->applyBuilds(arena.build);
   std::array<Soy,12> soy; for(unsigned i=0;i<12;i++) soy[i]=progress.combatSoy(i);
   regional->applySoy(soy);
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i%4); p.z=3.f-1.5f*static_cast<float>(i/4); }
+  for(unsigned i=0;i<12;i++) if((effPresence&(1u<<i))!=0) { auto& p=regional->arena().players[i]; p.x=-1.5f+static_cast<float>(i%4); p.z=3.f-1.5f*static_cast<float>(i/4); }
+  companions.resetForFight(regional->bossMaxHealth());
   return true;
  }
  // Start a regional boss fight from its world trigger. The party spawns
@@ -2513,7 +2526,10 @@ struct Session {
   rearmPhaseCinematics();
   arena=makeOpeningFight();
   applyBuilds();
-  arena.setPresence(presence);
+  companions.syncSlots(presence,false);
+  arena.companionMask=companions.mask;
+  arena.setPresence(companions.effectivePresence(presence));
+  { const int h=std::max(1,CompanionState::countBits(presence)); companions.resetForFight(scalingHealthFor(goldenOpeningScaling(),h)*arena.finalPhase); }
   meal.beginFight();
   story.close();
   cat.close();
@@ -2565,7 +2581,7 @@ struct Session {
   bool tierUp=false;
   for(unsigned p=0;p<12;p++) for(int t=0;t<13;t++) {
    const int xp=regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
-   if(xp>0 && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
    regional->arena().masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
   }
   if(tierUp) { applyBuilds(); regional->applyBuilds(arena.build); }
@@ -2683,7 +2699,17 @@ struct Session {
   // Suite fights leave it false (the suite is a harness, not a live
   // fight; the suite opening path below likewise never sets it).
   regional->arena().stackEnabled=!suite.active;
-  regional->step(in);
+  if(companions.mask!=0u) {
+   auto effIn=in;
+   const auto bstate=static_cast<BossState>(regional->bossState());
+   companions.synthesizeCombatInputs(effIn,regional->arena(),presence,regional->bossX(),regional->bossZ(),bstate,false,true);
+   const int hpBefore=regional->bossHealth();
+   regional->step(effIn);
+   companions.stepSelfCure(regional->arena());
+   companions.observeBossDamage(regional->arena(),hpBefore,regional->bossHealth());
+  } else {
+   regional->step(in);
+  }
   if(suite.active) {
    // Suite per-tick guard (S1): bank nothing. Zero the arena
    // accumulators without granting, so tier builds never drift and
@@ -2734,9 +2760,11 @@ struct Session {
   // (same rule as fightOver and CampaignProgress::observe), and a wipe
   // needs an actual loss (D1: nobody down is a pause, not a wipe). This
   // tail runs after regional->step, so players[i].connected is fresh.
+  const bool secondWindHolding=companions.stepSecondWind(regional->arena(),presence);
+  const unsigned fightMask=companions.effectivePresence(presence);
   bool any=false,down=false,connectedAlive=false;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) { any=true; down=down||regional->arena().players[i].health<=0; connectedAlive=connectedAlive||(regional->arena().players[i].health>0 && regional->arena().players[i].connected); }
-  if(any && down && !connectedAlive) {
+  for(unsigned i=0;i<12;i++) if((fightMask&(1u<<i))!=0) { any=true; down=down||regional->arena().players[i].health<=0; connectedAlive=connectedAlive||(regional->arena().players[i].health>0 && regional->arena().players[i].connected); }
+  if(!secondWindHolding && any && down && !connectedAlive) {
    if(suite.active) { latchSuiteResult(false); regional.reset(); return; } // suite tail: latch the defeat; suppress the best-stage record and the gate re-arm
    // A wipe records the best stage reached, then resets to stage 1 for
    // the next attempt; no campaign progress is lost. The D3 re-arm
@@ -3062,7 +3090,7 @@ struct Session {
   bool tierUp=false;
   for(unsigned p=0;p<12;p++) for(int t=0;t<13;t++) {
    const int xp=arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)];
-   if(xp>0 && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
+   if(xp>0 && !companions.isCompanion(static_cast<int>(p)) && grantMasteryXp(mastery[p],t,xp)) tierUp=true;
    arena.masteryXp[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]=0;
   }
   if(tierUp) applyBuilds();
@@ -3528,6 +3556,7 @@ struct Session {
    lastCure[idx]=arena.cureCompletions[idx];
    lastGuard[idx]=arena.guardBlocks[idx];
    if(campaign.campaignId==0) continue;
+   if(companions.isCompanion(i)) continue;
    if(slotBindings.slot[idx]==kInvalidProfileId) continue;
    for(int k=0;k<revDelta;k++) grantActCredit(i,CreditKind::Revive);
    for(int k=0;k<cureDelta;k++) grantActCredit(i,CreditKind::Support);
@@ -3624,7 +3653,7 @@ struct Session {
  void beginHospitalRestore() { hospital=HospitalVisitor{}; }
  void beginChatRestore() { chats=NpcChats{}; chats.close(); }
  bool openNpcChat(unsigned presence) { if(fortuneBlocking() || !counterAllowed() || !world.exploring || winter.modalActive()) return false; const bool opened=chats.request(world,presence&4095u,winter.progress.stage>0,fortune.complete()); if(opened) applyChatMemory(); return opened; }
- bool encounterEnded() const { return fightOver(arena) || progress.result!=RunResult::Active; }
+ bool encounterEnded() const { return (fightOver(arena) && !companions.secondWindPending(arena,lastPresenceMask)) || progress.result!=RunResult::Active; }
  // A19: the map cannot open while a fight is running: drawMap takes
  // precedence over fight rendering while the sim runs, so an open map
  // would hide a live fight. The regional check covers boss fights (the
@@ -3650,7 +3679,7 @@ struct Session {
   if(suite.active) return suiteFightLive(); // S1/S2: priming makes the opening predicate below true on the select/results screens, and exploring stays false in the suite session, so the suite answers from the live fight alone: an encounter, or the Opening kind on the fight screen. Select and results read false.
   if(world.exploring) return false;
   if(regional.has_value()) return true;
-  return arena.combat && opening.fightReady() && progress.result==RunResult::Active && !fightOver(arena);
+  return arena.combat && opening.fightReady() && progress.result==RunResult::Active && (!fightOver(arena) || companions.secondWindPending(arena,lastPresenceMask));
  }
  bool counterAllowed() const { return !genoScene.active && !domainShowScene.active && opening.fightReady() && encounterEnded(); }
  // Feel Alive Batch E: the moves-tutorial offer is due on arrival
@@ -4029,7 +4058,7 @@ struct Session {
  // re-trigger). Found by the video-cutscene tests 2026-11-16; the
  // strand pre-exists video (beats strand identically) and is reachable
  // on device via pause-menu Restart, which has no cinematic guard.
- void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;rearmPhaseCinematics();transitionCutscene.reset();videoPending=0;cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
+ void startHungryFight(unsigned presence) { closeQteCooldown=300;blackHoleQteFired=false;bossCluckCountdown=360;rearmPhaseCinematics();transitionCutscene.reset();videoPending=0;cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; forceCloseMap(map); progress.beginRun(RunKind::Rematch); chats.close(); winter.progress.close(); winter.continuation.close(); world.returnMarket(); arena=makeOpeningFight(); applyBuilds(); companions.syncSlots(presence,false); arena.companionMask=companions.mask; arena.setPresence(companions.effectivePresence(presence)); { const int h=std::max(1,CompanionState::countBits(presence)); companions.resetForFight(scalingHealthFor(goldenOpeningScaling(),h)*arena.finalPhase); } meal.applyHunger(arena); meal.beginFight(); story.close(); cat.close(); }
  // RESTART FIGHT: resets only the fight (with current hunger). During the opening it only resets the hidden fight.
  void restartFight(unsigned presence) { if(fortuneBlocking() || genoScene.active || domainShowScene.active) return; if(!opening.fightReady()) { rearmPhaseCinematics();transitionCutscene.reset();videoPending=0;cinematicDef=nullptr;cinematic.reset();phaseCinematicTarget=-1;arena=makeOpeningFight(); meal.counterOpen=false; return; } startHungryFight(presence); }
  // REGIONAL RESTART (Batch S0, A7): rebuilds the active regional
@@ -4349,7 +4378,16 @@ struct Session {
    if(held && !antidoteHeld[i]) useAntidote(i);
    antidoteHeld[i]=held;arena.soy[i]=progress.combatSoy(i);
   }
-  arena.step(in);
+  if(companions.mask!=0u) {
+   auto effIn=in;
+   companions.synthesizeCombatInputs(effIn,arena,presence,arena.boss.x,arena.boss.z,arena.boss.state,true,true);
+   const int hpBefore=arena.targetHealth;
+   arena.step(effIn);
+   companions.stepSelfCure(arena);
+   companions.observeBossDamage(arena,hpBefore,arena.targetHealth);
+  } else {
+   arena.step(in);
+  }
   if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)
   // Suite per-tick guards (S2, mirroring S1's regional guards):
   // mastery XP banks nothing (zero the accumulators without
@@ -4367,7 +4405,9 @@ struct Session {
     for(auto& p:arena.players) if(p.connected) p.events|=65536u;
    }
   }
-  if(progress.observe(arena,presence)) {
+  const bool suiteSwHolding=companions.stepSecondWind(arena,presence);
+  const bool suiteWon=arena.poltriumphDefeated && arena.boss.phase==3 && arena.targetHealth==0;
+  if((!suiteSwHolding || suiteWon) && progress.observe(arena,companions.effectivePresence(presence))) {
    // Suite tail: latch boss, ticks, and phase on the resolving
    // tick, and suppress every campaign effect of the campaign
    // tail: no recordOpeningVictory, no beginDomainShow, no
@@ -4562,6 +4602,20 @@ struct Session {
   ProfileSpan simulation(profiler,ProfileMetric::CpuSimulation);
   presence&=4095u;
   lastPresenceMask=presence;
+  {
+   const bool inLiveFight=regional.has_value() || bossFightActive();
+   const unsigned prevMask=companions.mask;
+   companions.syncSlots(presence,inLiveFight);
+   if(companions.crewEnabled || companions.mask!=prevMask) {
+    if(regional.has_value()) {
+     regional->arena().companionMask=companions.mask;
+     regional->arena().setPresence(companions.effectivePresence(presence));
+    } else if(bossFightActive()) {
+     arena.companionMask=companions.mask;
+     arena.setPresence(companions.effectivePresence(presence));
+    }
+   }
+  }
   // Boss Suite (Batch S1): the suite consumes the frame before
   // the video scan, the clock, the weather, and every branch below,
   // so it costs zero world time.
@@ -4759,7 +4813,16 @@ struct Session {
     if(def!=nullptr) { cinematicDef=def; cinematic.begin(def->prompts,def->promptCount,true);cinematic.stopOnMiss=true; }
    }
    // The opening's own fight is the unmodified standard fight: hunger never changes it.
-   if(opening.step(in,presence)) { progress.beginRun(RunKind::Opening); rearmPhaseCinematics(); arena=makeOpeningFight(); applyBuilds(); arena.setPresence(presence); meal.beginFight(); story.close(); cat.close(); applyFourthEggOutcome(presence); }
+   if(opening.step(in,presence)) {
+    progress.beginRun(RunKind::Opening); rearmPhaseCinematics(); arena=makeOpeningFight(); applyBuilds();
+    companions.syncSlots(presence,false);
+    arena.companionMask=companions.mask;
+    arena.setPresence(companions.effectivePresence(presence));
+    { const int h=std::max(1,CompanionState::countBits(presence)); companions.resetForFight(scalingHealthFor(goldenOpeningScaling(),h)*arena.finalPhase); }
+    meal.beginFight(); story.close(); cat.close(); applyFourthEggOutcome(presence);
+   } else if(companions.mask!=0u && opening.walking()) {
+    companions.stepOpeningFormation(opening,presence);
+   }
    return;
   }
   if(world.exploring) {
@@ -5697,6 +5760,7 @@ struct Session {
     if(!gateBossStarted) {
      const auto areaBefore=world.area;
      world.step(in,presence,profiler,stayInAreaReason().empty());
+     if(companions.mask!=0u) companions.stepExplorationFormation(world,presence);
      if(world.area!=areaBefore) showArrivalBanner();
      if(world.crossedGate) progress.changed();
     }
@@ -5808,7 +5872,16 @@ struct Session {
   // predicate, so the opening walk, the counter, QTE/cinematic freezes
   // (early returns above), and the results screen all read false.
   arena.stackEnabled=bossFightActive();
-  { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in,profiler); }
+  if(companions.mask!=0u) {
+   auto effIn=in;
+   companions.synthesizeCombatInputs(effIn,arena,presence,arena.boss.x,arena.boss.z,arena.boss.state,true,true);
+   const int hpBefore=arena.targetHealth;
+   { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(effIn,profiler); }
+   companions.stepSelfCure(arena);
+   companions.observeBossDamage(arena,hpBefore,arena.targetHealth);
+  } else {
+   { ProfileSpan physics(profiler,ProfileMetric::Physics); arena.step(in,profiler); }
+  }
   if(arena.boss.ringImpact) camera.shake(20,0.3f); // the transition ring lands: a short camera shake (disabled under reduced motion)
   drainMasteryXp(); // Move the arena's accumulated mastery XP into the Session.
   observeParticipationCredit(); // Grant act credit for revive/cure/guard deltas.
@@ -5825,7 +5898,9 @@ struct Session {
    }
   }
   if(active) meal.hungerTick(presence);
-  if(progress.observe(arena,presence)) {
+  const bool secondWindHolding=companions.stepSecondWind(arena,presence);
+  const bool openingWon=arena.poltriumphDefeated && arena.boss.phase==3 && arena.targetHealth==0;
+  if((!secondWindHolding || openingWon) && progress.observe(arena,companions.effectivePresence(presence))) {
    if(progress.result==RunResult::Victory) {
     // The first opening victory (victoryCount 0->1) plays the domain
     // show; repeat victories show the normal results screen. The

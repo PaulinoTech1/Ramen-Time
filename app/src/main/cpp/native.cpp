@@ -2544,6 +2544,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    // Batch C: scene dispatch mirrors the GLES order below. The scene
    // functions compose the branched draw helpers, so derivations are
    // identical; rain and egg scatter stay Batch D (no Vulkan pipeline).
+   const unsigned drawMask=(static_cast<unsigned>(presence)&ramen::kPresenceMask)|session.companions.mask;
    if(graphicsProbeScene==2) drawMarketHall();
    else if(graphicsProbeScene==4) {drawMarketHall();for(int i=0;i<4;i++) {const auto& p=arena.players[i];contactShadow(p.x,p.z,.48f,.32f);drawPlayer(i,p,arena.ticks,false);}}
    else if(graphicsProbeScene==10) drawMarketHall(); // egg scatter is Batch D
@@ -2551,9 +2552,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
    else if(session.regionalActive()) drawRegionalFight();
    else if(session.map.open) drawMap();
    else if(session.fortuneBlocking()) drawFortune();
-   else if(session.world.exploring) drawDistrict(static_cast<unsigned>(presence)&ramen::kPresenceMask);
+   else if(session.world.exploring) drawDistrict(drawMask);
    else if(session.tutorial.active) drawTutorial();
-   else if(!opening.fightReady()) drawOpening(opening,static_cast<unsigned>(presence)&ramen::kPresenceMask);
+   else if(!opening.fightReady()) drawOpening(opening,drawMask);
    else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask);
    else vkDrawFightScene();
    vkRenderer->end();
@@ -2608,6 +2609,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   box(cx,-.25f,0,halfW+1.f,.05f,10.f,.10f,.11f,.14f);
   box(cx,4.f,-8.f,halfW+1.f,6.f,.1f,.14f,.18f,.26f);
  }
+ const unsigned drawMask=(static_cast<unsigned>(presence)&ramen::kPresenceMask)|session.companions.mask;
  if(graphicsProbeScene==2) drawMarketHall();
  else if(graphicsProbeScene==4) {drawMarketHall();for(int i=0;i<4;i++) {const auto& p=arena.players[i];contactShadow(p.x,p.z,.48f,.32f);drawPlayer(i,p,arena.ticks,false);}}
  else if(graphicsProbeScene==10) {drawMarketHall();drawEggScatter(1);}
@@ -2615,9 +2617,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  else if(session.regionalActive()) drawRegionalFight(); // the regional fight draws its own arena (D3); it takes precedence over the map, fortune, and world
  else if(session.map.open) drawMap(); // the world map schematic (M12) takes precedence when open
  else if(session.fortuneBlocking()) drawFortune();
- else if(session.world.exploring) drawDistrict(static_cast<unsigned>(presence)&ramen::kPresenceMask);
+ else if(session.world.exploring) drawDistrict(drawMask);
  else if(session.tutorial.active) drawTutorial(); // Feel Alive Batch E: the moves tutorial draws its practice arena, before the opening scene
- else if(!opening.fightReady()) drawOpening(opening,static_cast<unsigned>(presence)&ramen::kPresenceMask);
+ else if(!opening.fightReady()) drawOpening(opening,drawMask);
  else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask);
  else {
  drawMarketHall();
@@ -2865,7 +2867,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  snapshot[122]=inRegional?float(session.regional->bossState()):static_cast<float>(arena.boss.state); snapshot[123]=inRegional?0.f:static_cast<float>(arena.boss.attack); snapshot[124]=inRegional?float(session.regional->susanoStage()>0?session.regional->susanoStage():session.regional->bossPhase()):float(arena.boss.phase);
  snapshot[126]=static_cast<float>(opening.stage); snapshot[127]=float(opening.line); snapshot[128]=float(opening.selection); snapshot[129]=float(opening.ajitama);
  bool any=false,living=false; for(const auto& p:snapArena.players) if(p.present) { any=true; living=living||p.health>0; }
- snapshot[125]=inRegional?(any&&!living?2.f:0.f):session.world.exploring?3.f:!opening.fightReady()?0.f:session.progress.result==ramen::RunResult::Defeat?2.f:arena.targetHealth==0?1.f:any&&!living?2.f:0.f;
+ const bool swPending=session.companions.secondWindPending(snapArena,static_cast<unsigned>(presence)&ramen::kPresenceMask);
+ snapshot[125]=inRegional?(any&&!living&&!swPending?2.f:0.f):session.world.exploring?3.f:!opening.fightReady()?0.f:session.progress.result==ramen::RunResult::Defeat?2.f:arena.targetHealth==0?1.f:any&&!living&&!swPending?2.f:0.f;
  snapshot[130]=meal.counterOpen?1.f:0.f; for(int i=0;i<4;i++) snapshot[131+i]=float(meal.diners[static_cast<std::size_t>(i)].fullness); // Phase F (D9): the diner globals STAY 4. The 139-float snapshot is frozen (slots 135-138 hold the regional trial state) and no Java code reads 131-134; all 12 diners render through buildCounterModel, which reads the meal state directly. Growing these globals would change the JNI contract sizes, which Phase F must not do.
  // PIG-03: the Truffle Tyrant's presentation state, 0 for any other
  // fight (the boss attack slot [123] stays 0 for regionals). [135] the
@@ -2904,7 +2907,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 }
 // Phase 8 opening persistence/HUD. A separate RTOPEN record keeps the RTARENA 2 fight checkpoint unchanged.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_openingText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const unsigned pm=session.lastPresenceMask; if(session.tutorial.active) text=ramen::tutorialText(session.tutorial,pm); else { text=ramen::openingText(opening,pm); if(session.tutorialOfferDue()) text+=ramen::tutorialOfferLine(); } }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const unsigned pm=session.lastPresenceMask; const unsigned cm=session.companions.mask; if(session.tutorial.active) text=ramen::tutorialText(session.tutorial,pm,session.companions.crewEnabled); else { text=ramen::openingText(opening,pm,cm); if(session.tutorialOfferDue()) text+=ramen::tutorialOfferLine(); } }
  return env->NewStringUTF(text.c_str());
 }
 // Cinematic QTE prompt for the HUD (Section 4): TITLE / ACTION / SECONDS, or empty when no prompt is visible.
@@ -4057,4 +4060,13 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
   text=session.npcTpu.statusText();
  }
  return env->NewStringUTF(text.c_str());
+}
+// PLAY-SOLO-1 (Phase 3): additive solo companion & Second Wind JNIs (156/139 frame contract untouched).
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setSoloOptions(JNIEnv*,jobject,jboolean crew,jboolean secondWind) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ session.setSoloOptions(crew!=0,secondWind!=0);
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_companionMask(JNIEnv*,jobject) {
+ std::lock_guard<std::mutex> lock(arenaMutex);
+ return static_cast<jint>(session.companions.mask);
 }

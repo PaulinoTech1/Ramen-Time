@@ -3052,3 +3052,27 @@ Gates actually executed:
 - `sites_tests`: PASS (99 checks).
 - `party_text_sweep_tests`: PASS (611 unit checks + 1,422 count-1 strings, 0 violations).
 - `solo_path_probe`: PASS (0 soft-locks, 0 unprompted ambushes on Recovery & Seals 1–5, declinable ambush verified on Seal 4, 0 Wave 2 area mismatches, 5/9 NPCs present at 18:00).
+
+
+---
+
+## 2026-12-06 — PLAY-SOLO-1 Phase 3: Solo Combat Viability — NPC Companions ("The Crew") & Second Wind (`play-solo-phase-3`)
+
+Base: `play-solo-phase-2` (`46cf79a`). Applies Boss-approved decisions D-1, D-2, D-3. Zero save-format changes (100% transient), zero JNI frame-contract changes (156/139, snapshot 139, stride 13, `kMaxPlayers` 12 unchanged), `HOST_BENCH_CHECKSUM=3329` bit-identical with flags OFF.
+
+Files added/changed:
+- `gameplay/companions.h` (new): deterministic `CompanionState` ("the crew") drawn from unused player identities (Theo, Wren, ...) scaled by `clamp(3 - humans, 0, 2)` (D-3), with combat priority Revive -> Dodge -> Cure -> ChargeStack -> Refill -> Bounded Throw capped at `<= 35%` of `bossMaxHealth` (D-2), exploration/opening walk-in trailing formation (never drives tether, never triggers gates/NPCs/counters), transient self-antidote, and optional solo `Second Wind` (1 self-revive at 50 HP after 180 ticks downed, D-1).
+- `gameplay/arena.h`, `gameplay/boss_encounter.h`: added transient `companionMask`; Golden opening scaling latch and `RegionalBossEncounter` HP scaling count humans only (D-2: companions never inflate boss HP).
+- `gameplay/session.h`: wired transient `companions` across `partyView`, `setSoloOptions`, `constructEncounter`, `startHungryFight`, `startSuiteOpeningFight`, opening start, `stepRegionalFight`, opening step, `stepBossSuite`, exploration/opening formation, and blocked persistent leaks (`drainMasteryXp`, `drainRegionalMasteryXp`, `observeArenaParticipation`).
+- `gameplay/voice_text.h`: fixed `voiceOpeningDialogue` to expand `PartyView` tokens via `openingLineBody` and passed `s.companions.mask` from `speakableText` and `speakableTextAllSurfaces`.
+- `app/src/main/cpp/native.cpp`: added additive JNIs `setSoloOptions(boolean, boolean)` and `companionMask()`; included `session.companions.mask` in `drawMask` for `drawOpening` and `drawDistrict` (Vulkan & GLES) and guarded `snapshot[125]` during Second Wind countdown.
+- `app/src/main/java/.../ControllerActivity.java`, `GameActivity.java`: added Lobby toggles `Crew companions (Theo & Wren join solo)` (default ON per D-3) and `Second wind (solo self-revive once per fight)` (default OFF per D-1); fight HUD displays companion tokens with `(NPC)` tag and `"Your crew is coming to revive you!"` cue.
+- `tests/companions_tests.cpp`, `CMakeLists.txt`: 333-check unit suite covering D-3 slot counts, late-join collision handoff, D-2 boss HP invariance, revive priority, poison cure, charge-stack joining, <=35% damage cap, Second Wind, exploration hard rules, determinism, and PartyView/voice integration.
+
+Gates actually executed:
+- `companions_tests`: PASS (333 checks).
+- `party_text_sweep_tests`: PASS (611 unit checks + 1,422 count-1 strings, 0 violations, 0 token leaks).
+- `voice_tests`: PASS (6,417 checks).
+- `opening_tests`: PASS (511,044 checks).
+- `open_world_gate_boss_tests`: PASS (31 checks).
+- `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (bit-identical to `4d453df`).

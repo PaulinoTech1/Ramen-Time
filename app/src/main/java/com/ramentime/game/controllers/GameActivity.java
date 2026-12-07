@@ -434,6 +434,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native int videoRequest(); // Video cutscene: the pending video id (0 none, 1 Depths of Darkness, 2 Void); additive JNI, the 156/139 frame contract is untouched. Polled on the GL thread after frame().
  private native void videoEnded(int videoId,int reason); // Video cutscene: completion (0) / error (1); GL thread via queueEvent only; additive JNI, the 156/139 frame contract is untouched.
  private native void setVideoArmed(boolean armed); // Video cutscene: arm the video phase; direct on the GL thread (surface creation) or via queueEvent (resume); additive JNI, the 156/139 frame contract is untouched.
+ private native void setSoloOptions(boolean crew,boolean secondWind); // PLAY-SOLO-1 (Phase 3): additive JNI, 156/139 frame contract untouched.
+ private native int companionMask();
+ private boolean soloCrewEnabled=true,soloSecondWindEnabled=false;
  private native int knownPauseFeatures();
  private native String characterText();
  private native String questJournalText();
@@ -486,6 +489,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   try { System.loadLibrary("ramentime"); nativeLoaded=true; }
   catch(UnsatisfiedLinkError e) { TextView error=new TextView(this); error.setText("Native arena library is missing. Build the game APK with -IncludeNative. Diagnostics remain available via Back."); setContentView(error); return; }
   graphicsProbe=getIntent().getBooleanExtra("gfxProbe",false); bossSuite=getIntent().getBooleanExtra("bossSuite",false); power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
+  soloCrewEnabled=getIntent().getBooleanExtra("crewEnabled",!graphicsProbe);
+  soloSecondWindEnabled=getIntent().getBooleanExtra("secondWindEnabled",false);
   checkpointName=getIntent().getBooleanExtra("campaign",false)?"market-campaign":"arena-checkpoint";
   boolean fresh=!bossSuite && !graphicsProbe && saved==null && getIntent().getBooleanExtra("newGame",false); // BOSS SUITE NO-CLEAR GUARD (B6 Layer 1): suite entry must NEVER run the newGame prefs clear below; the !bossSuite term makes that structural, even for an Intent that carries both extras.
   if(fresh) {
@@ -493,6 +498,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    newCampaign();
   }
   if(bossSuite && saved==null) newCampaign(); // Suite entry runs a fresh session WITHOUT clearing prefs: the campaign file is never opened for writing, and the checkpoint below reads from the always-empty prefs. The profiles reads below still run (read-only): the lobby character bindings resolve through the restored roster record.
+  setSoloOptions(soloCrewEnabled && !graphicsProbe,soloSecondWindEnabled && !graphicsProbe);
   android.content.SharedPreferences checkpoint=getSharedPreferences(fresh||bossSuite?"new-game-empty":checkpointName,MODE_PRIVATE);
   restoredProgress=saved!=null?saved.getByteArray("progress"):null;
   if(restoredProgress==null) { try { String record=checkpoint.getString("progress",null); if(record!=null) restoredProgress=android.util.Base64.decode(record,android.util.Base64.NO_WRAP); } catch(IllegalArgumentException bad) { restoredProgress=null; } }
@@ -1574,6 +1580,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   setRenderQuality(renderQuality); applyUiScale(); // display settings (D8/D11)
   setUpscaleMode(upscaleMode); // Upscaler milestone 1: re-apply the mode after context recreation; the native mode also survives initialize().
   setVideoArmed(videoArmedComputed && !bossSuite); // Video cutscene: re-apply arming after context recreation (GL thread, direct call like the flags above). Batch S1: suite fights never arm videos.
+  setSoloOptions(soloCrewEnabled && !graphicsProbe,soloSecondWindEnabled && !graphicsProbe);
   if(glContext) uploadLogo(); // Kuru Kuru logo: re-upload after context recreation; initialize() reset the GL texture and the cached bytes make this cheap.
   if(resetRequested) {
    boolean restoreHadRecords=JournalBridgePolicy.anyRecordPresent(restoredFight!=null,restoredOpening!=null,restoredMeal!=null,restoredStory!=null,restoredCat!=null,restoredWeather!=null,restoredCooking!=null,restoredCustomer!=null,restoredWorld!=null,restoredWinter!=null,restoredFortune!=null,restoredChats!=null,restoredQuests!=null,restoredHospital!=null,restoredProgress!=null,restoredLevels!=null,restoredLoadouts!=null,restoredMastery!=null,restoredProfiles!=null,restoredCampaign!=null,restoredCreditLog!=null,restoredClock!=null,restoredStuggle!=null,restoredTurtle!=null,restoredMissRamen!=null,restoredMissInterior!=null,restoredTotalityWall!=null,restoredWorcesterCommon!=null,restoredUnionStation!=null,restoredMechanicsHall!=null,restoredHistoricalEasterEggs!=null,restoredHistoricalMap!=null,restoredBlackstoneCanal!=null,restoredBancroftTower!=null,restoredGreenHillPark!=null,restoredAntiquarianSociety!=null,restoredBettysExterior!=null,restoredBettysInterior!=null,restoredConvergence!=null,restoredSouthbridgeNpcs!=null,restoredHistoricalNpcs!=null,restoredBrothWalkers!=null,restoredNpcs!=null,restoredNpcMemory!=null,restoredTechnocopia!=null,restoredBoss!=null,restoredDomain!=null); // Batch C (R2): captured before the restore block consumes the fields; see the clear at the end of this block.
@@ -2114,8 +2121,15 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    // beats title rides the transient section below; the token never
    // displays (cineHud strips it).
    if(FightHudPolicy.isBeatSkipText(cine)) prompts.append(FightHudPolicy.skipLine(buttonLabel(controllers.keyCodeFor(-1,"Explore")))).append('\n');
-   boolean down=false; for(int p=0;p<12;p++) if((mask&(1<<p))!=0 && snapshot[p*10+3]<=0) down=true;
-   if(down && Integer.bitCount(mask)>1) prompts.append("Hold "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" near a downed teammate to revive.\n");
+   int crewMask=companionMask();
+   int displayMask=mask | crewMask;
+   boolean humanDown=false,anyDown=false;
+   for(int p=0;p<12;p++) {
+    if((displayMask&(1<<p))!=0 && snapshot[p*10+3]<=0) anyDown=true;
+    if((mask&(1<<p))!=0 && snapshot[p*10+3]<=0) humanDown=true;
+   }
+   if(humanDown && crewMask!=0) prompts.append("Your crew is coming to revive you!\n");
+   else if(anyDown && Integer.bitCount(displayMask)>1) prompts.append("Hold "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+" near a downed teammate to revive.\n");
    if(paused) prompts.append("Move: left stick | Aim: right stick | "+buttonLabel(controllers.keyCodeFor(-1,"Throw"))+" throw | "+buttonLabel(controllers.keyCodeFor(-1,"Dodge"))+" dodge | Hold/release "+buttonLabel(controllers.keyCodeFor(-1,"Charge"))+" charge | "+buttonLabel(controllers.keyCodeFor(-1,"Collect"))+" pickup at piles | "+buttonLabel(controllers.keyCodeFor(-1,"Guard"))+" guard | Hold "+buttonLabel(controllers.keyCodeFor(-1,"Guard"))+" + Press "+buttonLabel(controllers.keyCodeFor(-1,"Confirm"))+": Antidote | "+buttonLabel(controllers.keyCodeFor(-1,"Soy sauce"))+" soy sauces | "+buttonLabel(controllers.keyCodeFor(-1,"Explore"))+" explore\n");
    if(!regional && (snapshot[125]==1 || snapshot[125]==2)) prompts.append(buttonLabel(controllers.keyCodeFor(-1,"Explore"))+" (Explore binding) / EXPLORE DISTRICT: walk Market and Canal District.\n");
    // HUD reformat: a live fight shows one compact party line (P-number
@@ -2128,11 +2142,20 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(liveFightText) {
     String[] tokens=new String[12]; int tokenCount=0;
     int cap=eggCap();
-    for(int p=0;p<12;p++) if((mask&(1<<p))!=0) tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],HudFocus.disconnected(controllers.assignments.identities[p],controllers.assignments.devices[p]),pickupDelta(p),cap);
+    for(int p=0;p<12;p++) if((displayMask&(1<<p))!=0) {
+     boolean isComp=(crewMask&(1<<p))!=0;
+     if(isComp) {
+      int hp=(int)snapshot[p*10+3];
+      tokens[tokenCount++]=playerName(p)+"(NPC) "+(hp<=0?"DOWN":String.valueOf(hp));
+     } else {
+      tokens[tokenCount++]=FightHudPolicy.partyToken(p,(int)snapshot[p*10+3],(int)snapshot[p*10+2],HudFocus.disconnected(controllers.assignments.identities[p],controllers.assignments.devices[p]),pickupDelta(p),cap);
+     }
+    }
     if(tokenCount>0) party.append(FightHudPolicy.partyLine(tokens,tokenCount)).append('\n');
    } else {
-    for(int p=0;p<12;p++) if((mask&(1<<p))!=0) {
-     party.append("P").append(p+1).append(" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":HudFocus.disconnected(controllers.assignments.identities[p],controllers.assignments.devices[p])?" DISCONNECTED":"").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
+    for(int p=0;p<12;p++) if((displayMask&(1<<p))!=0) {
+     boolean isComp=(crewMask&(1<<p))!=0;
+     party.append(isComp?"NPC ":"P"+(p+1)+" ").append(playerName(p)).append(snapshot[p*10+3]<=0?" DOWN":(!isComp && HudFocus.disconnected(controllers.assignments.identities[p],controllers.assignments.devices[p]))?" DISCONNECTED":"").append(" | HP ").append((int)snapshot[p*10+3]).append(" | Eggs ").append((int)snapshot[p*10+2]);
      int pickup=pickupDelta(p); if(pickup>0) party.append(" +").append(pickup);
      if(snapshot[p*10+9]>0) party.append(" | Helping ").append((int)(snapshot[p*10+9]*100)).append('%');
      party.append('\n');

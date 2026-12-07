@@ -179,6 +179,7 @@ struct Arena {
  std::uint64_t ticks{};
  bool wideArena{};
  int encounterPartySize{1};
+ unsigned companionMask{0u}; // PLAY-SOLO-1 (Phase 3): transient NPC companion slots (never scaled into boss HP, never serialized)
  // The boss a lock-on aims at: the Golden Chicken in a combat arena, or the
  // regional boss the encounter publishes before each step.
  bool fightTargetValid{}; float fightTargetX{},fightTargetZ{};
@@ -226,7 +227,8 @@ struct Arena {
   ++ticks;
   if(combat && !scalingLatched) {
    scalingLatched=true;
-   int n=0; for(auto& p:players) if(p.present) ++n;
+   int n=0;
+   for(int i=0;i<12;++i) if(players[i].present && (companionMask&(1u<<static_cast<unsigned>(i)))==0) ++n;
    encounterPartySize=std::clamp(n,1,12);
    // Latch only a pristine fight (constructor HP 600). Fixtures and loaded
    // saves that preset targetHealth keep their value; the boss HP then stays

@@ -31,6 +31,8 @@ public final class ControllerActivity extends Activity {
  private final MenuNavigation lobbyNav=new MenuNavigation(); // F2: one shared nav instance for the lobby D-pad keys and hat/stick axis, so a hat press and its synthesized D-pad key step exactly once.
  private TextView charStatus;
  private boolean nativeReady=false;
+ private boolean crewEnabled=true; // PLAY-SOLO-1 (D-3): NPC crew companions on by default for solo play
+ private boolean secondWindEnabled=false; // PLAY-SOLO-1 (D-1): optional solo Second Wind accessibility toggle
  private native boolean profileRosterLoad(byte[] data);
  private native byte[] profileRosterSave();
  private native void profileRosterConfirm();
@@ -59,6 +61,8 @@ public final class ControllerActivity extends Activity {
   controllers=new Controllers(this,this::schedule);
   if(state!=null) {
    session=state.getBoolean("session");
+   crewEnabled=state.getBoolean("crewEnabled",true);
+   secondWindEnabled=state.getBoolean("secondWindEnabled",false);
    String[] identities=state.getStringArray("identities");
    int[] ids=state.getIntArray("devices");
    if(identities!=null && ids!=null && identities.length==Assignments.LIMIT && ids.length==Assignments.LIMIT) for(int p=0;p<Assignments.LIMIT;p++) {
@@ -91,6 +95,22 @@ public final class ControllerActivity extends Activity {
   continueButton=button("Continue game",this::startArena);
   continueButton.post(()->continueButton.requestFocus());
   button("New game",this::showNewGameDialog);
+  CheckBox crewToggle=new CheckBox(this);
+  crewToggle.setText("Crew companions (Theo & Wren join solo)");
+  crewToggle.setTextColor(0xfffff5df);
+  crewToggle.setChecked(crewEnabled);
+  crewToggle.setFocusable(true);
+  crewToggle.setFocusableInTouchMode(true);
+  crewToggle.setOnCheckedChangeListener((b,on)->{ crewEnabled=on; });
+  root.addView(crewToggle);
+  CheckBox swToggle=new CheckBox(this);
+  swToggle.setText("Second wind (solo self-revive once per fight)");
+  swToggle.setTextColor(0xfffff5df);
+  swToggle.setChecked(secondWindEnabled);
+  swToggle.setFocusable(true);
+  swToggle.setFocusableInTouchMode(true);
+  swToggle.setOnCheckedChangeListener((b,on)->{ secondWindEnabled=on; });
+  root.addView(swToggle);
   button("RAMEN PARTY",this::showPartyPanel);
   button("BOSS SUITE",this::startBossSuite);
   text("Spoiler notice: the Boss Suite contains every boss, including late-game encounters.");
@@ -192,6 +212,8 @@ public final class ControllerActivity extends Activity {
   intent.putExtra("intensity",controllers.feedback.intensity.clone());
   intent.putExtra("profileBindings",select.bindings());
   intent.putExtra("hostProfile",select.hostProfile());
+  intent.putExtra("crewEnabled",crewEnabled);
+  intent.putExtra("secondWindEnabled",secondWindEnabled);
   return intent;
  }
  private void startArena(boolean newGame) {
@@ -544,6 +566,8 @@ public final class ControllerActivity extends Activity {
   out.putIntArray("devices",controllers.assignments.devices.clone());
   out.putStringArrayList("ambiguous",new ArrayList<>(controllers.ambiguous));
   out.putBoolean("session",session);
+  out.putBoolean("crewEnabled",crewEnabled);
+  out.putBoolean("secondWindEnabled",secondWindEnabled);
   out.putLongArray("profileBindings",select.bindings());
   out.putLong("hostProfile",select.hostProfile());
  }

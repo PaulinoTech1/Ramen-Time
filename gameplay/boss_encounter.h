@@ -86,18 +86,21 @@ struct RegionalBossEncounter {
  // Table-driven construction (Phase G G2): HP comes from
  // encounterScaling(id), the single source of truth. All production call
  // sites use this overload.
- RegionalBossEncounter(BossId bossId,unsigned presenceMask=4095)
-  : RegionalBossEncounter(bossId,encounterScaling(bossId).baseHealth,encounterScaling(bossId).perPlayerHealth,presenceMask) {}
- // baseHealth is the solo HP; each extra present player adds perPlayer.
+ RegionalBossEncounter(BossId bossId,unsigned presenceMask=4095,unsigned companionMask=0u)
+  : RegionalBossEncounter(bossId,encounterScaling(bossId).baseHealth,encounterScaling(bossId).perPlayerHealth,presenceMask,companionMask) {}
+ // baseHealth is the solo HP; each extra present human player adds perPlayer (D-2: companions never inflate boss HP).
  // Kept for tests/fixtures; production uses the table overload above.
- RegionalBossEncounter(BossId bossId,int baseHealth,int perPlayer,unsigned presenceMask=4095) : id(bossId) {
+ RegionalBossEncounter(BossId bossId,int baseHealth,int perPlayer,unsigned presenceMask=4095,unsigned companionMask=0u) : id(bossId) {
   arena=Arena(false);
   arena.wideArena=bossId==BossId::GoldenChicken; // Same chicken geometry in its later rematch.
   arena.targetHealth=0; // disable the practice target: eggs must hit the boss
-  arena.setPresence(presenceMask);
+  const unsigned humanMask=(presenceMask&4095u)&~(companionMask&4095u);
+  const unsigned effectiveMask=(presenceMask&4095u)|(companionMask&4095u);
+  arena.companionMask=(companionMask&4095u)&~humanMask;
+  arena.setPresence(effectiveMask);
   arena.allowRevive=capabilities.allowRevive;
   arena.separateParty=true; // regional fights separate players like combat arenas (device finding 2026-11-24: without this, two players could share a spot and their overhead numbers overlapped exactly)
-  int n=0; for(unsigned i=0;i<12;i++) if((presenceMask&(1u<<i))!=0) ++n;
+  int n=0; for(unsigned i=0;i<12;i++) if((humanMask&(1u<<i))!=0) ++n;
   bossMaxHealth=baseHealth+perPlayer*std::max(0,n-1);
   bossHealth=bossMaxHealth;
   for(int p=0;p<12;p++) { arena.players[static_cast<std::size_t>(p)].inventory=12; arena.players[static_cast<std::size_t>(p)].health=100; }
