@@ -29,7 +29,7 @@ static const std::array<BossSpot,14> kSealOrder{{
  {BossId::CensusHen,AreaId::PortlandStreet,-5,2,"Census Hen"},
  {BossId::Glassbeak,AreaId::WorcesterCommon,5,2,"Glassbeak"},
  {BossId::RailConductor,AreaId::PortlandStreet,5,2,"Rail Conductor"},
- {BossId::BrineMatriarch,AreaId::QuinsigamondLake,5,2,"Brine Matriarch"},
+ {BossId::BrineMatriarch,AreaId::QuinsigamondLake,kLakeShallowsX,kLakeShallowsZ,"Brine Matriarch"},
  {BossId::ChalkComb,AreaId::WorcesterCommon,0,6.68f,"Chalk Comb"},
  {BossId::LatticeBantam,AreaId::NorwichStreet,3,3,"Lattice Bantam"},
  {BossId::BlizzardBroody,AreaId::WorcesterCommon,0,-3.5f,"Blizzard Broody"},

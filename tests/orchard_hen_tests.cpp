@@ -197,10 +197,10 @@ int main() {
   require(text.find("Orchard Hen keeps the ledger")!=std::string::npos,"Quinsigamond Lake names the orchard challenge");
   require(validCinematicRegistry(),"the cinematic registry validates with the orchard_hen_intro");
   require(cinematicDefById("orchard_hen_intro")!=nullptr,"the orchard_hen_intro cinematic exists");
-  // The lake shallows (5,2) still work: they sit 5.39 from the orchard trigger.
+  // The lake shallows (3.2,4.2) still work: they sit 7.20 from the orchard trigger.
   Session s2; exploreIn(s2,AreaId::QuinsigamondLake,1);
   s2.step(idle(),1);
-  s2.world.walkers[0].x=5; s2.world.walkers[0].z=2;
+  s2.world.walkers[0].x=kLakeShallowsX; s2.world.walkers[0].z=kLakeShallowsZ;
   auto press2=idle(); press2[0].interact=true;
   s2.step(press2,1);
   require(s2.regionalActive() && s2.regional->id()==BossId::BrineMatriarch,"Square at the lake shallows starts the Brine Matriarch fight, not the Orchard Hen");
