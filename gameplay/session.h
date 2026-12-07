@@ -63,6 +63,9 @@
 #include "boss_encounter.h"
 #include "boss_counterplay.h"
 #include "boss_xp.h"
+#include "kaedama_cycle.h"
+#include "counter_regulars.h"
+#include "daily_special.h"
 #include "boss_dialogue.h"
 #include "ramen_shops.h"
 #include "street_pets.h"
@@ -371,9 +374,44 @@ struct Session {
  void setLiveCoopActions(bool enabled) { enableLiveCoopActions=enabled; }
  bool progressionV2Enabled{false};
  void setProgressionV2(bool enabled) { progressionV2Enabled=enabled; }
- int kaedamaTier{0};
+ KaedamaState kaedama{};
  unsigned districtShopsTastedMask{0u};
  std::array<std::uint64_t,kBossCount> openWorldBestTicks{};
+ std::string dailyChalkboardText() const {
+  return formatDailyChalkboard(clock.day,bossProgress,kaedama);
+ }
+ bool startKaedamaCycle(unsigned presence) {
+  if(!beginKaedamaCycle(kaedama,bossProgress,quests,domain)) return false;
+  progress.changed();
+  ambientText="KAEDAMA CYCLE: "+std::string(kaedamaHeatTitle(kaedama.tier))+"! Your levels, mastery, bowls, soy sauces, and Field Guide carry over. Fourteen fresh seals await across Woostah!";
+  ambientTextTicks=300;
+  (void)presence;
+  return true;
+ }
+ RegularServeResult serveDailyCounterRegular(unsigned presence,int brothIdx,int tareIdx,int overall) {
+  auto res=evaluateDailyRegularServe(clock.day,brothIdx,tareIdx,overall);
+  if(res.satisfied && customer.lastRegularDay!=clock.day) {
+   customer.lastRegularDay=clock.day;
+   customer.regularsServed=std::min(100000,customer.regularsServed+1);
+   awardXp(presence,res.xpAwarded,false);
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+    meal.diners[i].tickets=std::min(kMaxTickets,meal.diners[i].tickets+res.ticketsAwarded);
+   }
+   progress.changed();
+  }
+  return res;
+ }
+ bool claimDaily508BountyIfMatched(BossId wonId,unsigned presence) {
+  const auto spec=computeDailySpecial(clock.day,bossProgress);
+  if(spec.bountyBoss==BossId::Count || spec.bountyBoss!=wonId || kaedama.lastBountyClaimedDay==clock.day) return false;
+  kaedama.lastBountyClaimedDay=clock.day;
+  awardXp(presence,bossVictoryXp(wonId,kaedama.tier,false),false);
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   meal.diners[i].tickets=std::min(kMaxTickets,meal.diners[i].tickets+3);
+  }
+  progress.changed();
+  return true;
+ }
  BossId rematchableBossAt(unsigned i) const {
   if(i>=12 || world.nearGate(i)) return BossId::Count;
   if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && bossProgress.susanoDefeated) return BossId::SusanoChicken;
@@ -2820,6 +2858,7 @@ struct Session {
     auto& best=openWorldBestTicks[static_cast<std::size_t>(wonId)];
     if(best==0 || fightTicks<best) best=fightTicks;
    }
+   claimDaily508BountyIfMatched(wonId,presence);
    // The secret-gate condition (Susano M10+): the Domain defeated the
    // final Golden Chicken. domainActive is only set when the party spent
    // its daily charge in this fight, so a Domain victory is exactly a
@@ -3226,7 +3265,7 @@ struct Session {
    if(repeat) c.repeatWins=std::min(100000,c.repeatWins+1);
    else { c.bossWins=std::min(100000,c.bossWins+1); grantBowl(loadouts[i],"reinforced_street"); }
   }
-  const int xp=progressionV2Enabled?bossVictoryXp(id,kaedamaTier,isOpening):100;
+  const int xp=progressionV2Enabled?bossVictoryXp(id,kaedama.tier,isOpening):100;
   awardXp(presence,xp,repeat);
  }
  // Level-up rewards: every technique whose minLevel the player has reached

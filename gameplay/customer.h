@@ -43,6 +43,8 @@ struct Customer {
  bool open{};
  int orderState{}; // 0 none, 1 vague, 2 clarified, 3 satisfied
  int served{}; // bowls served, cap 100000
+ int lastRegularDay{}; // LIVING-WORCESTER-2 Phase 3 (RTCUST 2): last in-game day a rotating regular was satisfied
+ int regularsServed{}; // LIVING-WORCESTER-2 Phase 3 (RTCUST 2): total rotating counter regulars satisfied (cap 100000)
  int selection{}; // talk choice 0/1 (only before the order is taken)
  std::string verdict{}; // transient verdict text shown once after serving (not persisted)
  bool showVerdict{};
@@ -107,23 +109,31 @@ inline std::string customerText(const Customer& c) {
 // (open, selection, verdict) is never persisted: only the order state and
 // the served count matter across sessions.
 inline bool validCustomer(const Customer& c) {
- return c.orderState>=0 && c.orderState<=3 && c.served>=0 && c.served<=100000;
+ return c.orderState>=0 && c.orderState<=3 && c.served>=0 && c.served<=100000 &&
+        c.lastRegularDay>=0 && c.lastRegularDay<=100000 && c.regularsServed>=0 && c.regularsServed<=100000;
 }
 inline std::string saveCustomer(const Customer& c) {
- const auto payload=std::to_string(c.orderState)+" "+std::to_string(c.served);
- return "RTCUST 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+ if(c.lastRegularDay==0 && c.regularsServed==0) {
+  const auto payload=std::to_string(c.orderState)+" "+std::to_string(c.served);
+  return "RTCUST 1 "+std::to_string(mealHash(payload))+"\n"+payload;
+ }
+ const auto payload=std::to_string(c.orderState)+" "+std::to_string(c.served)+" "+std::to_string(c.lastRegularDay)+" "+std::to_string(c.regularsServed);
+ return "RTCUST 2 "+std::to_string(mealHash(payload))+"\n"+payload;
 }
 inline bool loadCustomer(const std::string& text,Customer& destination) {
  if(text.size()>1024) return false;
  const auto newline=text.find('\n'); if(newline==std::string::npos) return false;
  std::istringstream h(text.substr(0,newline)); h.imbue(std::locale::classic());
  std::string magic; int version{}; std::uint32_t hash{};
- if(!(h>>magic>>version>>hash) || magic!="RTCUST" || version!=1) return false;
+ if(!(h>>magic>>version>>hash) || magic!="RTCUST" || (version!=1 && version!=2)) return false;
  h>>std::ws; if(!h.eof()) return false;
  const auto payload=text.substr(newline+1); if(mealHash(payload)!=hash) return false;
  std::istringstream s(payload); s.imbue(std::locale::classic());
  Customer c; int orderState{-1};
  if(!(s>>orderState>>c.served)) return false;
+ if(version==2) {
+  if(!(s>>c.lastRegularDay>>c.regularsServed)) return false;
+ }
  s>>std::ws; if(!s.eof()) return false;
  c.orderState=orderState;
  if(!validCustomer(c)) return false;

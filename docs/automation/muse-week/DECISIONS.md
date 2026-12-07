@@ -3134,3 +3134,22 @@ Files added/changed:
 Gates executed (MSVC Release):
 - `worcester_wave2_tests`: PASS (60 checks).
 - `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (unchanged).
+
+
+---
+
+## 2026-12-07 — LIVING-WORCESTER-2 Phase 3: Kaedama NG+, Daily 508 Specials & Rotating Regulars (`lw2-phase-3-kaedama-and-dailies`)
+
+Base: `lw2-phase-2-progression-and-rematches` (`2006491`). `HOST_BENCH_CHECKSUM=3329` bit-identical.
+
+Files added/changed:
+- `gameplay/kaedama_cycle.h`: "Second Helping" Kaedama NG+ state (`RTKAEDAMA 1`, transactional `mealHash`), carrying over levels, mastery, loadouts, soy sauces, achievements, and Field Guide lore while resetting seals, pigs, and quest branches at escalating Heat Tiers (`D-LW4`).
+- `gameplay/counter_regulars.h`, `gameplay/customer.h`: 8 deterministic daily Worcester counter regulars (`clock.day % 8`) after Mabel's first bowl; backwards-compatible `RTCUST 2` codec (emits `RTCUST 1` when no regulars served yet, loads both v1 and v2 cleanly) (`D-LW5`).
+- `gameplay/daily_special.h`: deterministic `508-555-RAMN` Daily Broth Special & District Sparring Bounty chalkboard.
+- `gameplay/session.h`: wired `kaedama`, `startKaedamaCycle`, `dailyChalkboardText`, `serveDailyCounterRegular`, and `claimDaily508BountyIfMatched`.
+- `tests/kaedama_and_dailies_tests.cpp`, `CMakeLists.txt`: 86-check suite covering `RTKAEDAMA 1`, `RTCUST 1->2`, Kaedama NG+, 30-day deterministic daily specials, rotating regulars, and `Guard+Confirm` open-world sparring rematches.
+
+Gates executed (MSVC Release):
+- `kaedama_and_dailies_tests`: PASS (86 checks).
+- `customer_tests`: PASS (72 checks).
+- `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (unchanged).

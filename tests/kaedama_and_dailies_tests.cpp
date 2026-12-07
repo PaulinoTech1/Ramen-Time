@@ -1,0 +1,145 @@
+#include "gameplay/session.h"
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+
+using namespace ramen;
+
+static int gChecks = 0;
+static void require(bool ok, const char* msg) {
+ ++gChecks;
+ if (!ok) {
+  std::fprintf(stderr, "FAIL: %s\n", msg);
+  std::exit(1);
+ }
+}
+
+int main() {
+ // 1. RTKAEDAMA 1 save/load roundtrip & transactional rejection
+ {
+  KaedamaState k{2, 3, 7, 5};
+  const std::string saved = saveKaedamaState(k);
+  require(saved.rfind("RTKAEDAMA 1 ", 0) == 0, "RTKAEDAMA 1 header");
+  KaedamaState loaded{};
+  require(loadKaedamaState(saved, loaded), "RTKAEDAMA 1 loads cleanly");
+  require(loaded.tier == 2 && loaded.completedCycles == 3 && loaded.lastBountyClaimedDay == 7 && loaded.lastDailyBrothDay == 5, "RTKAEDAMA 1 roundtrip exact");
+  std::string bad = saved;
+  bad.back() = (bad.back() == '5') ? '6' : '5';
+  KaedamaState untouched{1, 1, 1, 1};
+  require(!loadKaedamaState(bad, untouched) && untouched.tier == 1, "corrupt RTKAEDAMA rejected transactionally");
+ }
+
+ // 2. RTCUST 1 -> RTCUST 2 backwards-compatible migration
+ {
+  Customer c1{};
+  c1.orderState = 3;
+  c1.served = 2;
+  const std::string v1 = saveCustomer(c1);
+  require(v1.rfind("RTCUST 1 ", 0) == 0, "fresh customer without regulars emits RTCUST 1");
+  Customer loaded1{};
+  require(loadCustomer(v1, loaded1) && loaded1.orderState == 3 && loaded1.served == 2 && loaded1.regularsServed == 0, "RTCUST 1 migrates cleanly");
+
+  Customer c2 = c1;
+  c2.lastRegularDay = 4;
+  c2.regularsServed = 3;
+  const std::string v2 = saveCustomer(c2);
+  require(v2.rfind("RTCUST 2 ", 0) == 0, "customer with regulars emits RTCUST 2");
+  Customer loaded2{};
+  require(loadCustomer(v2, loaded2) && loaded2.lastRegularDay == 4 && loaded2.regularsServed == 3, "RTCUST 2 roundtrip exact");
+ }
+
+ // 3. Kaedama NG+ carryover & reset invariants (D-LW4)
+ {
+  auto s = std::make_unique<Session>();
+  s->setProgressionV2(true);
+  require(!s->startKaedamaCycle(1u), "Kaedama locked before Susano defeat");
+  for (int i = 0; i < kBossCount; ++i) {
+   s->bossProgress.bosses[static_cast<std::size_t>(i)].discovered = true;
+   s->bossProgress.bosses[static_cast<std::size_t>(i)].encountered = true;
+   s->bossProgress.bosses[static_cast<std::size_t>(i)].defeated = true;
+   s->bossProgress.bosses[static_cast<std::size_t>(i)].victoryCount = 1;
+  }
+  s->bossProgress.susanoDefeated = true;
+  s->domain.domainUnlocked = true;
+  s->domain.domainActivatedOnFinalGolden = true;
+  s->quests.unlockAchievement(kAchievementFifthBowl);
+  s->quests.stages[6] = 3;
+  s->quests.endings[6] = 1;
+  s->quests.choices[6] = 1;
+  s->levels[0].level = 22;
+  s->progress.grantAllSoy(1u);
+  grantAllItems(s->loadouts[0]);
+
+  require(s->startKaedamaCycle(1u), "Kaedama starts after Susano defeat");
+  require(s->kaedama.tier == 1 && s->kaedama.completedCycles == 1, "Kaedama tier incremented");
+  require(sealCount(s->bossProgress) == 0 && !s->bossProgress.susanoDefeated, "seals and Susano reset for new cycle");
+  require(s->bossProgress.bosses[0].victoryCount == 1 && s->bossProgress.bosses[0].discovered, "victoryCount and discovery preserved");
+  require(s->levels[0].level == 22, "player level preserved");
+  require(s->quests.hasAchievement(kAchievementFifthBowl), "Fifth Bowl achievement preserved");
+  require(s->quests.stages[6] == 0 && s->quests.choices[6] == 0, "story quest choices reset for alternate endings");
+  require(s->domain.domainUnlocked && !s->domain.domainActivatedOnFinalGolden, "Domain stays unlocked; final golden activation resets");
+ }
+
+ // 4. Deterministic 508 Daily Special & District Bounty across 30 days
+ {
+  BossProgress bp{};
+  bp.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated = true;
+  bp.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated = true;
+  bp.bosses[static_cast<std::size_t>(BossId::ChashuEmperor)].defeated = true;
+  KaedamaState k{};
+  int distinctBroths = 0;
+  unsigned brothMask = 0u;
+  for (int day = 1; day <= 30; ++day) {
+   const auto s1 = computeDailySpecial(day, bp);
+   const auto s2 = computeDailySpecial(day, bp);
+   require(s1.brothIndex == s2.brothIndex && s1.bountyBoss == s2.bountyBoss, "daily special is 100% deterministic");
+   require(s1.bountyBoss != BossId::Count, "bounty picks from defeated bosses");
+   brothMask |= (1u << static_cast<unsigned>(s1.brothIndex));
+  }
+  for (int b = 0; b < kCookingBrothCount; ++b) if (brothMask & (1u << static_cast<unsigned>(b))) ++distinctBroths;
+  require(distinctBroths >= 4, "daily special rotates across broths over 30 days");
+  const std::string board = formatDailyChalkboard(3, bp, k);
+  require(board.find("508-555-RAMN") != std::string::npos && board.find("Today's Broth Special") != std::string::npos, "chalkboard text formatted");
+ }
+
+ // 5. Rotating Worcester counter regulars & Open-World Guard+Confirm sparring rematch
+ {
+  auto s = std::make_unique<Session>();
+  s->setProgressionV2(true);
+  s->clock.day = 2; // Louisa (3rd-shift Belmont Hill ER nurse): Tonkotsu + Miso
+  const int tonkotsu = ingredientIndex("tonkotsu_broth");
+  const int miso = ingredientIndex("miso_tare");
+  const int ticketsBefore = s->meal.diners[0].tickets;
+  const int xpBefore = s->levels[0].xp;
+  const auto res = s->serveDailyCounterRegular(1u, tonkotsu, miso, 85);
+  require(res.satisfied && res.xpAwarded > 0 && res.ticketsAwarded > 0, "matching daily regular bowl satisfied");
+  require(s->customer.regularsServed == 1 && s->customer.lastRegularDay == 2, "regular serve recorded");
+  require(s->meal.diners[0].tickets == ticketsBefore + res.ticketsAwarded, "regular serve granted tickets");
+  require(s->levels[0].xp > xpBefore || s->levels[0].level > 1, "regular serve granted XP");
+
+  // Open-world sparring rematch at defeated Kettle Warden venue (Canal 5, -2)
+  s->opening.stage = OpeningStage::Fight;
+  s->progress.openingVictory = true;
+  s->world.enter(1u);
+  s->world.area = AreaId::Canal;
+  s->world.confirmHeld.fill(false);
+  s->world.gateCooldown = 0;
+  s->bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated = true;
+  s->bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered = true;
+  s->world.walkers[0] = {kPressureHouseX, kPressureHouseZ};
+  require(s->rematchableBossAt(0) == BossId::KettleWarden, "defeated Kettle Warden is rematchable at venue");
+  const std::string guide = s->explorationGuideText(1u);
+  require(guide.find("Harding Street Pressure Kettle") != std::string::npos && guide.find("Hold Guard + Confirm to sparring-rematch Kettle Warden") != std::string::npos,
+          "liberated venue shows both ramen shop and Guard+Confirm sparring prompt");
+  std::array<Input, 12> in{};
+  in[0].connected = true;
+  in[0].guard = true;
+  in[0].interact = true;
+  s->step(in, 1u);
+  require(s->regional.has_value() && s->regional->id() == BossId::KettleWarden, "Guard+Confirm launches open-world sparring rematch");
+ }
+
+ std::cout << "kaedama_and_dailies_tests: " << gChecks << " checks PASS\n";
+ return 0;
+}
