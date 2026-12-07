@@ -69,6 +69,8 @@
 #include "boss_dialogue.h"
 #include "ramen_shops.h"
 #include "street_pets.h"
+#include "wave2_residents.h"
+#include "living_chatter.h"
 #include "worcester_wave3_lore.h"
 #include "wooboxes.h"
 #include "egg_scatter_policy.h"
@@ -350,6 +352,7 @@ struct Session {
  // Street pets (neighborhood Worcester cats & dogs) and district ramen shop
  // cooldowns — purely transient, zero save-format changes.
  StreetPets streetPets{};
+ Wave2ResidentsState wave2Residents{};
  Wave3LoreState wave3Lore{};
  WooBoxState wooBoxes{};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
@@ -2175,6 +2178,9 @@ struct Session {
    } else if(const int wb=wooBoxes.nearestWooBox(world.area,world.walkers[i].x,world.walkers[i].z); wb>=0) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": Press Confirm to inspect WooBox \""+std::string(kWooBoxes[static_cast<std::size_t>(wb)].title)+"\".";
+   } else if(const int w2=wave2Residents.nearest(world.area,world.walkers[i].x,world.walkers[i].z); w2>=0) {
+    if(!head.empty()) head+="\n";
+    head+=playerLabel(i)+": Press Confirm to talk to "+std::string(kWave2Residents[static_cast<std::size_t>(w2)].name)+".";
    } else {
     const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
     if(petIdx>=0) {
@@ -5819,8 +5825,19 @@ struct Session {
         shopCooldownTicks[static_cast<std::size_t>(shopIdx)]=3600; // 1 min cooldown on bonus XP
        }
       }
-      ambientText=std::string(shop->chefLine)+" (HP restored)";
+      ambientText=chefMilestoneGreeting(shop->chefLine,quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" (HP restored)";
       ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // LIVING-WORCESTER-2 Phase 5: Wave 2 Elm Park & Shrewsbury Street walk-up residents
+    if(!world.nearGate(i)) {
+     const int w2=wave2Residents.nearest(world.area,world.walkers[i].x,world.walkers[i].z);
+     if(w2>=0) {
+      const bool liberated=(world.area==AreaId::ShrewsburyStreet && bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated) ||
+                           (world.area==AreaId::ElmPark && bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated);
+      ambientText=wave2Residents.talk(w2,liberated);
+      ambientTextTicks=260;
       world.requireRelease(); return;
      }
     }
@@ -5851,7 +5868,7 @@ struct Session {
     if(!world.nearGate(i)) {
      const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
      if(petIdx>=0) {
-      ambientText=streetPets.pet(petIdx,static_cast<int>(i));
+      ambientText=streetPets.pet(petIdx,static_cast<int>(i),weather.raining());
       ambientTextTicks=180;
       arena.players[i].health=std::min(100,arena.players[i].health+5);
       world.requireRelease(); return;

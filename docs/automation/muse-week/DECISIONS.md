@@ -3171,3 +3171,23 @@ Gates executed (MSVC Release):
 - `worcester_lore_audit_tests`: PASS (41 checks).
 - `historical_landmarks_tests`: PASS (85 checks).
 - `historical_easter_eggs_tests`: PASS (260 checks).
+
+
+---
+
+## 2026-12-07 — LIVING-WORCESTER-2 Phase 5: Living Districts, Wave 2 Residents & Weather Reactivity (`lw2-phase-5-living-districts`)
+
+Base: `lw2-phase-4-quirky-real-worcester` (`c785e82`). Zero save-format changes; `kWalkupSpeakerCount == 38` untouched.
+
+Files added/changed:
+- `gameplay/wave2_residents.h`: 8 authored walk-up residents for `ShrewsburyStreet` (Nonno Gianni, Valerie, Dante, Carmela) and `ElmPark` (Maeve, Arthur, Jules, Tessa), each with 3 rotating lines, 1 liberation line, and distinct articulated `NpcLook`.
+- `gameplay/living_chatter.h`: display-time time-of-day (`Morning Rush` / `Midday` / `Neon Shift` / `Late Night`), rain/weather remarks, and milestone chef greetings (Fifth Bowl, Kaedama Cycle, 508 Street Curator).
+- `gameplay/pedestrians.h`: added `ElmPark` and `ShrewsburyStreet` keep-outs (38 -> 46 entries) so ambient pedestrians never clip Wave 2 shops, bosses, plaques, or WooBoxes.
+- `gameplay/street_pets.h`: rainy-day dry-awning purr / wet-fur petting dialogue variants.
+- `gameplay/session.h`, `app/src/main/cpp/native.cpp`: wired Wave 2 resident rendering, talk prompts, interactions, milestone chef greetings, and rain-aware pet reactions.
+
+Gates executed (MSVC Release):
+- `walkup_speakers_tests`: PASS (`9,905` checks).
+- `pedestrians_tests`: PASS (`784,866` checks).
+- `worcester_wave2_tests`: PASS (`60` checks).
+- `party_text_sweep_tests`: PASS (`611` + `1,422` strings, 0 violations, 0 token leaks).

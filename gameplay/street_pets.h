@@ -124,7 +124,7 @@ struct StreetPets {
   }
   return best;
  }
- std::string pet(int index,int player) {
+ std::string pet(int index,int player,bool raining=false) {
   if(index<0 || index>=count) return "";
   auto& p=pets[static_cast<std::size_t>(index)];
   p.petAnimTicks=kPetAnimDurationTicks;
@@ -132,8 +132,12 @@ struct StreetPets {
   p.petCooldown=kPetInteractCooldown;
   p.vx=0.f; p.vz=0.f;
   if(p.kind==PetKind::Dog)
-   return std::string("You pet ")+p.name+" the "+p.breed+". Happy tail wagging at full speed!";
-  return std::string("You pet ")+p.name+" the "+p.breed+". Purring softly in the Worcester breeze!";
+   return raining
+    ? std::string("You pet ")+p.name+" the "+p.breed+". Wet fur, happy tail wagging right through the Worcester rain!"
+    : std::string("You pet ")+p.name+" the "+p.breed+". Happy tail wagging at full speed!";
+  return raining
+   ? std::string("You pet ")+p.name+" the "+p.breed+". Shakes rain off a whisker and purrs under the dry awning!"
+   : std::string("You pet ")+p.name+" the "+p.breed+". Purring softly in the Worcester breeze!";
  }
  bool playerIsPetting(int player) const {
   for(int i=0;i<count;i++) if(pets[static_cast<std::size_t>(i)].petAnimTicks>0 && pets[static_cast<std::size_t>(i)].pettingPlayer==player) return true;

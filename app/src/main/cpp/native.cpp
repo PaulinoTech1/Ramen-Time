@@ -1626,6 +1626,14 @@ void drawDistrict(unsigned presence) {
     // Feel Alive A11: walk-up speakers, always present (no schedule),
     // drawn from the same spot table the routing branch talks to.
     drawWalkups();
+    // LIVING-WORCESTER-2 Phase 5: Wave 2 Elm Park & Shrewsbury Street residents
+    for (int wi = 0; wi < ramen::kWave2ResidentCount; ++wi) {
+      const auto& r = ramen::kWave2Residents[static_cast<std::size_t>(wi)];
+      if (r.area != world.area) continue;
+      if (ramen::npcVisible(r.x, r.z, r.look.height, currentCameraFrame, aspect, marketProjection)) {
+        drawNpc(r.x, r.z, r.look, npcTicks);
+      }
+    }
     // LIVING-WORCESTER-2 Phase 4: Painted Worcester WooBoxes & verified 508 heritage plaques
     for (const auto& wb : ramen::kWooBoxes) {
       if (wb.area != world.area) continue;

@@ -82,7 +82,7 @@ inline int pedestrianCountForArea(AreaId area) {
 // too, so pedestrianClear checks them from the live spot table rather
 // than a second copied list: the two tables cannot drift apart.
 struct PedestrianKeepOut { AreaId area; float x; float z; };
-inline constexpr std::array<PedestrianKeepOut,38> kPedestrianKeepOuts{{
+inline constexpr std::array<PedestrianKeepOut,46> kPedestrianKeepOuts{{
  {AreaId::Market,-5.f,-2.f}, {AreaId::Market,5.f,3.f}, {AreaId::Market,2.f,0.f},
  {AreaId::Market,0.f,-2.f}, {AreaId::Market,3.f,-2.f}, {AreaId::Market,-4.f,2.f},
  {AreaId::Market,5.f,0.f}, {AreaId::Market,-3.f,4.f},
@@ -98,6 +98,11 @@ inline constexpr std::array<PedestrianKeepOut,38> kPedestrianKeepOuts{{
  {AreaId::SouthbridgeStreet,0.f,-2.f}, {AreaId::SouthbridgeStreet,0.f,3.f},
  {AreaId::NorwichStreet,3.f,3.f}, {AreaId::NorwichStreet,0.f,-2.f},
  {AreaId::QuinsigamondLake,5.f,2.f}, {AreaId::QuinsigamondLake,3.f,-3.f},
+ // LIVING-WORCESTER-2 Phase 5: Wave 2 ElmPark & ShrewsburyStreet keep-outs
+ {AreaId::ShrewsburyStreet,5.f,3.f}, {AreaId::ShrewsburyStreet,0.f,-2.5f},
+ {AreaId::ShrewsburyStreet,-4.2f,4.2f}, {AreaId::ShrewsburyStreet,4.2f,-4.8f},
+ {AreaId::ElmPark,0.f,-2.5f}, {AreaId::ElmPark,0.f,0.f},
+ {AreaId::ElmPark,-4.2f,4.2f}, {AreaId::ElmPark,4.2f,4.8f},
 }};
 // Whether a point is legal for a pedestrian to occupy in this area:
 // inside walk bounds, in a sidewalk band (the central 2.4 wide lane
