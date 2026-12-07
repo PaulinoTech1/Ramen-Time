@@ -130,10 +130,13 @@ Swept **1,424** rendered count-1 strings across opening, guide/objective, world 
 
 ---
 
-## 5. Device Baseline Capture Status (Owed)
+## 5. Device Baseline Capture (Pixel 10 Pro XL, `0.1.68-forgemorph`, 1 virtual HID pad)
 
-- **Not yet run on Boss's Pixel 10 Pro XL** (0.1.68-forgemorph is already installed; no install required).
-- **Owed upon Boss's go-ahead that the phone is free:**
-  - Landscape screenshot of the solo lobby (1 virtual pad).
-  - Screenshots of every opening dialogue page (`opening.h` lines 0..8) at 1 pad.
-  - One solo opening-fight attempt recorded on device.
+Captured on 2026-12-06 (app data backed up first to `ramen-device-backups/pre-play-solo-2026-12-06.tar`; focus guard active; returned to HOME afterward). Screenshots live in `docs/validation/hardware/2026-12-06-solo-baseline/`:
+
+- `01-lobby.png`: Solo lobby with 1 pad (`Player 1: Ready`, `Player 2..12: Press X to join`) displays `"Gather your party"`.
+- `02-arrival-0..2.png`, `03-inside-market.png`: Arrival pages and Market hall entry with June (P1) alone. Note: P1 spawns at `(-1.8, 3.5)` outside the Market, left of the center doorway (`|x| < 1.2`).
+- `04-opening-line-0..8.png`:
+  - `04-opening-line-1.png`: displays `"WORCESTER PUBLIC MARKET: Your party lines up at a ramen counter inside the market."` with only June standing at the counter.
+  - `04-opening-line-4.png`: displays `Cook: "You all look hungry. Make that two ajitama."` with only June present.
+- `05-opening-fight-start.png`, `06-opening-fight-mid.png`: Opening Golden Chicken fight (Phase I, 600 HP solo); the virtual pad fighter dropped to 10 HP within seconds and wiped without revive margin.
