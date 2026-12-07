@@ -69,6 +69,8 @@
 #include "boss_dialogue.h"
 #include "ramen_shops.h"
 #include "street_pets.h"
+#include "worcester_wave3_lore.h"
+#include "wooboxes.h"
 #include "egg_scatter_policy.h"
 #include "boss_arenas.h"
 #include "tutorial_boss.h"
@@ -348,6 +350,8 @@ struct Session {
  // Street pets (neighborhood Worcester cats & dogs) and district ramen shop
  // cooldowns — purely transient, zero save-format changes.
  StreetPets streetPets{};
+ Wave3LoreState wave3Lore{};
+ WooBoxState wooBoxes{};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
  // Transient presence mirror for display-only text renderers (never saved).
  unsigned lastPresenceMask{1u};
@@ -2165,6 +2169,12 @@ struct Session {
    } else if(rematchId!=BossId::Count) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": "+rematchSuffix(rematchId);
+   } else if(const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z); p3>=0) {
+    if(!head.empty()) head+="\n";
+    head+=playerLabel(i)+": Press Confirm to read "+std::string(kWave3Plaques[static_cast<std::size_t>(p3)].title)+".";
+   } else if(const int wb=wooBoxes.nearestWooBox(world.area,world.walkers[i].x,world.walkers[i].z); wb>=0) {
+    if(!head.empty()) head+="\n";
+    head+=playerLabel(i)+": Press Confirm to inspect WooBox \""+std::string(kWooBoxes[static_cast<std::size_t>(wb)].title)+"\".";
    } else {
     const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
     if(petIdx>=0) {
@@ -5811,6 +5821,28 @@ struct Session {
       }
       ambientText=std::string(shop->chefLine)+" (HP restored)";
       ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // LIVING-WORCESTER-2 Phase 4: Wave 3 verified Worcester plaques & painted WooBoxes
+    // (low priority: after gates, bosses, NPCs, and district ramen shops; before Street Pets).
+    if(!world.nearGate(i)) {
+     const int p3=wave3Lore.nearestPlaque(world.area,world.walkers[i].x,world.walkers[i].z);
+     if(p3>=0) {
+      ambientText=wave3Lore.examine(p3,partyView(presence));
+      ambientTextTicks=300;
+      progress.changed();
+      world.requireRelease(); return;
+     }
+     const int wb=wooBoxes.nearestWooBox(world.area,world.walkers[i].x,world.walkers[i].z);
+     if(wb>=0) {
+      bool newlyFound=false;
+      ambientText=wooBoxes.inspect(wb,newlyFound);
+      ambientTextTicks=300;
+      if(newlyFound) {
+       if(progressionV2Enabled) awardXp(presence,50,false);
+       progress.changed();
+      }
       world.requireRelease(); return;
      }
     }

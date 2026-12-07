@@ -1626,6 +1626,21 @@ void drawDistrict(unsigned presence) {
     // Feel Alive A11: walk-up speakers, always present (no schedule),
     // drawn from the same spot table the routing branch talks to.
     drawWalkups();
+    // LIVING-WORCESTER-2 Phase 4: Painted Worcester WooBoxes & verified 508 heritage plaques
+    for (const auto& wb : ramen::kWooBoxes) {
+      if (wb.area != world.area) continue;
+      const bool seen = (session.wooBoxes.foundMask & (1u << static_cast<unsigned>(wb.index))) != 0;
+      contactShadow(wb.x, wb.z, 0.34f, 0.34f, 0.22f);
+      box(wb.x, 0.08f, wb.z, 0.30f, 0.08f, 0.30f, 0.48f, 0.48f, 0.50f); // concrete base
+      box(wb.x, 0.52f, wb.z, 0.25f, 0.38f, 0.25f, wb.colorR, wb.colorG, wb.colorB); // painted cabinet
+      box(wb.x, 0.94f, wb.z, 0.27f, 0.04f, 0.27f, seen ? 0.96f : 0.72f, seen ? 0.82f : 0.74f, seen ? 0.24f : 0.78f); // cap
+    }
+    for (const auto& pq : ramen::kWave3Plaques) {
+      if (pq.area != world.area) continue;
+      contactShadow(pq.x, pq.z, 0.22f, 0.22f, 0.18f);
+      box(pq.x, 0.36f, pq.z, 0.07f, 0.36f, 0.07f, 0.24f, 0.22f, 0.20f); // bronze post
+      box(pq.x, 0.76f, pq.z, 0.24f, 0.14f, 0.05f, 0.82f, 0.68f, 0.36f); // heritage plaque
+    }
     // Neighborhood Worcester cats & dogs with walking paws, wagging tails, and petting hearts!
     for (int pi = 0; pi < session.streetPets.count; pi++) {
       const auto& p = session.streetPets.pets[static_cast<std::size_t>(pi)];

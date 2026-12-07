@@ -3153,3 +3153,21 @@ Gates executed (MSVC Release):
 - `kaedama_and_dailies_tests`: PASS (86 checks).
 - `customer_tests`: PASS (72 checks).
 - `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (unchanged).
+
+
+---
+
+## 2026-12-07 — LIVING-WORCESTER-2 Phase 4: Quirky & Real Worcester Landmarks, Plaques & WooBoxes (`lw2-phase-4-quirky-real-worcester`)
+
+Base: `lw2-phase-3-kaedama-and-dailies` (`4f1ee37`). Existing `RTHISTEGG 1` & `kHistoricalLandmarkCount == 16` preserved intact.
+
+Files added/changed:
+- `gameplay/worcester_wave3_lore.h`: 8 `SourceVerified` Worcester landmarks & plaques (`RTWORCESTER 1`, transactional `mealHash`): East Park's mismatched 1916 Union Station stone griffins (`ShrewsburyStreet`), Elm Park 1854/1909 Olmsted red bridges (`ElmPark`), Dr. Robert H. Goddard (`NorwichStreet`), Freud's 1909 Clark lectures (`WorcesterCommon`), Major Taylor Monument (`KelleySquare`), Loring Coes's 1841 screw-wrench (`Canal`), Henry Perky's 1895 Shredded Wheat / Oread Institute (`PortlandStreet`), and 1882 seltzer/polar bear skyline tradition (`Canal`), plus real Worcester ZIP codes (`01604/01608/01609/01610`), `"Paris of the Eighties"`, and snow-ban scooter space-saver lawn-chair lore (`D-LW6`).
+- `gameplay/wooboxes.h`: 10 `OriginalInspiredAsset` painted utility signal boxes (`ArtCategory::WooBox`, `RTWOOBOX 1`), 1 per outdoor district, unlocking `"508 Street Curator"` title when all 10 are inspected.
+- `gameplay/session.h`, `app/src/main/cpp/native.cpp`: wired low-priority examine routing, guide prompts, autosave triggers, and 3D painted WooBox + bronze heritage plaque rendering.
+- `tests/worcester_lore_audit_tests.cpp`, `CMakeLists.txt`: 41-check audit verifying `SourceVerified` honesty, gate clearance, save roundtrips, and live Shrewsbury Street interaction.
+
+Gates executed (MSVC Release):
+- `worcester_lore_audit_tests`: PASS (41 checks).
+- `historical_landmarks_tests`: PASS (85 checks).
+- `historical_easter_eggs_tests`: PASS (260 checks).
