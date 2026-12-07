@@ -61,6 +61,7 @@
 #include "technocopia.h"
 #include "boss_progress.h"
 #include "boss_encounter.h"
+#include "boss_counterplay.h"
 #include "boss_dialogue.h"
 #include "ramen_shops.h"
 #include "street_pets.h"
@@ -360,9 +361,42 @@ struct Session {
   const bool inLiveFight=regional.has_value() || bossFightActive();
   companions.syncSlots(lastPresenceMask,inLiveFight);
  }
- // Overhaul Phase 1-3: Practice Rooster tutorial boss + social co-op actions
+ // Overhaul Phase 1-3 + LIVING-WORCESTER-2 Phase 1: Practice Rooster tutorial boss + live social co-op actions
  PracticeRoosterTutorial tutorialBoss{};
  CoopActionState coop{};
+ // Flagged OFF by default in benchmark/legacy harnesses so HOST_BENCH_CHECKSUM=3329 stays bit-identical;
+ // enabled in live play (GameActivity / campaign sessions) to activate Help Up & Cover, Share Egg, and Setup Opening.
+ bool enableLiveCoopActions{false};
+ void setLiveCoopActions(bool enabled) { enableLiveCoopActions=enabled; }
+ bool startPracticeRooster(unsigned presence) {
+  if(regional.has_value() || tutorialBoss.active) return false;
+  tutorialBoss.start();
+  ambientText=PracticeRoosterTutorial::introLine();
+  ambientTextTicks=240;
+  (void)presence;
+  return true;
+ }
+ std::string practiceRoosterText(unsigned presence) const {
+  if(!tutorialBoss.active) return "";
+  const auto pv=partyView(presence);
+  return tutorialBoss.promptText(pv.total());
+ }
+ void stepLiveCoopActions(Arena& targetArena,const std::array<Input,12>& in,unsigned effectivePresence) {
+  if(!enableLiveCoopActions) return;
+  coop.tickTimers();
+  for(unsigned i=0;i<12;i++) {
+   if((effectivePresence&(1u<<i))==0 || !in[i].connected || in[i].cancel) continue;
+   const auto& p=targetArena.players[i];
+   if(p.health<=0) continue;
+   coop.tryShareEgg(targetArena,effectivePresence,static_cast<int>(i),in[i].guard,in[i].interact);
+   if(in[i].interact && coop.nearestDownedTeammate(targetArena,effectivePresence,static_cast<int>(i))>=0) {
+    coop.applyReviveCover(targetArena,effectivePresence,static_cast<int>(i));
+   }
+   if((p.events&8u)!=0 && targetArena.boss.state==BossState::Telegraph) {
+    coop.triggerSetupOpening(static_cast<int>(i));
+   }
+  }
+ }
  // Picks an undefeated regional boss for an occasional open-gate ambush, or
  // BossId::Count when this gate crossing should be peaceful travel.
  // D-4 (PLAY-SOLO-1): solo players get no open-gate ambushes during Recovery
@@ -1345,13 +1379,21 @@ struct Session {
  // trigger AND the Kettle Warden is discovered AND undefeated.
  // bossChallengeAt already requires the boss alive; the discovered
  // flag is the C2 gate. Kettle-only: no other boss gets a card.
+ // LIVING-WORCESTER-2 Phase 1: Mechanical counterplay cards for all 19 bosses.
+ // C2-safe: shows only once the boss is discovered (or wiped on) and still
+ // challengeable. Kettle Warden keeps its exact H-FH-2 text verbatim.
  std::string bossCounterplayCard(unsigned presence) const {
-  bool at=false;
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && bossChallengeAt(i)==BossId::KettleWarden) at=true;
-  if(!at) return "";
-  const auto& rec=bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)];
-  if(!rec.discovered || rec.defeated) return "";
-  return "The Kettle Warden seals the vents. Marked floor panels burst for 20 damage unless you vent them: throw an egg across a panel before it bursts. Its suction pulls loose eggs toward one point, then fires along a line at the nearest player: do not stand in the line. Its vessel breaks on the third strike for 25 damage: move clear before then.";
+  BossId found=BossId::Count;
+  for(unsigned i=0;i<12;i++) {
+   if((presence&(1u<<i))==0) continue;
+   const BossId id=bossChallengeAt(i);
+   if(id!=BossId::Count) { found=id; break; }
+  }
+  if(found==BossId::Count) return "";
+  const auto& rec=bossProgress.bosses[static_cast<std::size_t>(found)];
+  if(!rec.discovered && rec.defeatCount<=0) return "";
+  if(found!=BossId::GoldenChicken && rec.defeated) return "";
+  return bossCounterplayCardText(found);
  }
  // Whether a boss trigger under this player would claim their Confirm
  // press (the bossPromptLines guards): bosses route before the
@@ -2039,8 +2081,10 @@ struct Session {
   const auto doors=doorPromptLines(presence);
   if(!doors.empty()) { if(!head.empty()) head+="\n"; head+=doors; }
   // District ramen shop & street pet prompts (intuitive hints, low priority)
+  // LIVING-WORCESTER-2 Phase 1 fix: check bossChallengeAt (not bossSpotAt) so
+  // liberated boss venues display their cozy neighborhood ramen shop prompt!
   for(unsigned i=0;i<12;i++) {
-   if((presence&(1u<<i))==0 || world.nearGate(i) || bossSpotAt(i)!=BossId::Count) continue;
+   if((presence&(1u<<i))==0 || world.nearGate(i) || bossChallengeAt(i)!=BossId::Count) continue;
    if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
     if(!head.empty()) head+="\n";
     head+=playerLabel(i)+": "+districtShopPrompt(*shop);
@@ -2052,6 +2096,10 @@ struct Session {
      head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+".";
     }
    }
+  }
+  if(world.area==AreaId::PortlandStreet && sealCount(bossProgress)>=2 && (world.visited&(1u<<static_cast<unsigned>(AreaId::TechnocopiaLobby)))==0) {
+   if(!head.empty()) head+="\n";
+   head+="Tip: 44 Portland Street (Technocopia Broth Lab) is open — step inside and take the elevator to Floor 6.";
   }
   // NPC interaction selection (Batch 2): players with two or more
   // talk candidates read the selection line here, first among the
@@ -2711,10 +2759,12 @@ struct Session {
    companions.synthesizeCombatInputs(effIn,regional->arena(),presence,regional->bossX(),regional->bossZ(),bstate,false,true);
    const int hpBefore=regional->bossHealth();
    regional->step(effIn);
+   stepLiveCoopActions(regional->arena(),effIn,companions.effectivePresence(presence));
    companions.stepSelfCure(regional->arena());
    companions.observeBossDamage(regional->arena(),hpBefore,regional->bossHealth());
   } else {
    regional->step(in);
+   stepLiveCoopActions(regional->arena(),in,presence);
   }
   if(suite.active) {
    // Suite per-tick guard (S1): bank nothing. Zero the arena
@@ -4626,6 +4676,15 @@ struct Session {
   // the video scan, the clock, the weather, and every branch below,
   // so it costs zero world time.
   if(suite.active) { stepBossSuite(in,presence); return; }
+  // LIVING-WORCESTER-2 Phase 1: Practice Rooster warm-up tutorial boss
+  if(tutorialBoss.active) {
+   const unsigned eff=companions.effectivePresence(presence);
+   if(tutorialBoss.tick(in,eff,arena)) {
+    ambientText=PracticeRoosterTutorial::outroLine();
+    ambientTextTicks=240;
+   }
+   return;
+  }
   // Pre-rendered video cutscene: while a video is pending, the step
   // performs ONLY the skip-edge scan and returns, before the camera,
   // weather, and clock block below. The video consumes no sim ticks

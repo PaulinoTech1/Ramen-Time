@@ -77,7 +77,7 @@ struct PracticeRoosterTutorial {
     return "PRACTICE ROOSTER (Step 3/5): Watch the broad wind-up — press Dodge (Circle) when the Rooster rattles!";
    case TutorialStep::HelpOrRecover:
     return presenceCount > 1
-     ? "PRACTICE ROOSTER (Step 4/5): Stand by a teammate to help/cover or press Guard (L1) to brace together!"
+     ? "PRACTICE ROOSTER (Step 4/5): Stand close to cover a downed partner or press Guard (L1) to brace together!"
      : "PRACTICE ROOSTER (Step 4/5): Press Guard (L1) or Dodge (Circle) to practice self-recovery!";
    case TutorialStep::WinAndContinue:
     return "PRACTICE ROOSTER (Step 5/5): Land your throws during the opening to finish the Practice Rooster! (Hold R2 to skip)";

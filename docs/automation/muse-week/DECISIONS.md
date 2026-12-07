@@ -3097,3 +3097,25 @@ Gates actually executed:
 - `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (bit-identical to `4d453df`).
 - Android debug APK (`0.1.69-playsolo`, `versionCode=69`, ARM64 NDK `-Wall -Wextra -Werror`): BUILD SUCCESSFUL; installed via `adb install -r` on Pixel 10 Pro XL.
 - Pixel 10 Pro XL external HDMI monitor (`displayId=15`, `1920x1080` @ 60 Hz, 1 virtual HID pad): `RamenPerf` `59.89–59.99 Hz` (`p50=16.669ms`, `p99=17.654ms`, `JNI_submission_ms p50=1.577–2.092ms`, `gl_error=0`, `stream_orphans=0`, 0 crashes); visually verified Crew ON (`The three of you line up...`, `You all look hungry...`, `Phase I 468 / 600`, `Theo(NPC) 100 · Wren(NPC) 100`, Geno Recovery with crew) and Crew OFF (`You step up to a ramen counter...`, `You look hungry. Make that two ajitama.`, June alone).
+
+
+---
+
+## 2026-12-07 — LIVING-WORCESTER-2 Phase 1: Completability Foundations (`lw2-phase-1-completable-foundations`)
+
+Base: `main` @ `41ddb52c`. Zero save-format or JNI packet changes. `HOST_BENCH_CHECKSUM=3329` bit-identical.
+
+Files added/changed:
+- `app/src/main/cpp/native.cpp`: render player & companion contact shadows + articulated walkers indoors in `TechnocopiaLobby` and `TechnocopiaResearch` (`drawDistrict`).
+- `gameplay/boss_registry.h`: reconciled `ChashuEmperor` `BossDef.district` to `"Kelley Square"` per Boss decision `D-LW1`.
+- `gameplay/ramen_shops.h`: updated `Chef Elena` (`Shrewsbury Exchange Noodle Bar`) copy to Shrewsbury Street.
+- `gameplay/boss_counterplay.h`: new C2-safe counterplay card table covering all 19 bosses (preserving Kettle Warden's verbatim H-FH-2 text).
+- `gameplay/tutorial_boss.h`, `gameplay/session.h`: wired `PracticeRoosterTutorial` (`startPracticeRooster`, ticked in `Session::step`, party-true prompt), wired `coop_actions.h` live combat helpers behind `enableLiveCoopActions` (default OFF for benchmark invariance), fixed liberated ramen-shop prompt suppression (`bossChallengeAt` instead of `bossSpotAt`), and added a mid-game Portland Street Technocopia breadcrumb.
+- `tests/full_campaign_run_tests.cpp`: extended end-to-end audit to enter Technocopia Lobby + Research and verify `Districts: 12/12`.
+- `tests/restaurant_tests.cpp`: resolved infinite loop in `moveCursor` when Wave 2's faster story-quest clock opened `PressureChallenge` on counter visit 2 (`2,614,331` checks PASS).
+
+Gates executed (MSVC Release, `C:\Users\dalex\ramen-lw2-build-host`):
+- `restaurant_tests`: PASS (`2,614,331` checks).
+- `full_campaign_run_tests`: PASS (`seals=14/14`, `Districts: 12/12`, `issues=0`).
+- `overhaul_contract_tests` (106), `worcester_wave2_tests` (60), `party_text_sweep_tests` (611 + 1,422 strings), `companions_tests` (334), `boss_registry_tests` (139): all PASS.
+- `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (unchanged).

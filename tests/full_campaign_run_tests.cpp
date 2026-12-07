@@ -712,6 +712,22 @@ int main() {
              << " revives=" << rv << " crewDmg=" << cd << "\n";
    if (!won) issues.push_back("WIPED on optional Pig " + bossShortName(pid));
   }
+
+  // 6. Technocopia Lobby & Research Audit (12/12 districts reachable)
+  if (navigateToArea(*s, AreaId::PortlandStreet, totalTicks, issues)) {
+   for (int c = 0; c < 40 && s->world.gateCooldown > 0; ++c) { s->step(makeIdle(1u), 1u); ++totalTicks; }
+   walkWorldTo(*s, kTechnocopiaEntranceX, kTechnocopiaEntranceZ, 1.0f, 600, totalTicks);
+   pressConfirm(*s, totalTicks);
+   if (s->world.area == AreaId::TechnocopiaLobby) {
+    for (int c = 0; c < 40 && s->world.gateCooldown > 0; ++c) { s->step(makeIdle(1u), 1u); ++totalTicks; }
+    walkWorldTo(*s, kTechnocopiaElevatorX, kTechnocopiaElevatorZ, 0.7f, 600, totalTicks);
+    pressConfirm(*s, totalTicks);
+   }
+   const std::string fullSummary = s->campaignCompleteSummary(1u);
+   if (fullSummary.find("Districts: 12/12") == std::string::npos) {
+    issues.push_back("Expected 12/12 districts after visiting Technocopia Lobby & Research");
+   }
+  }
  }
 
  std::cout << "\n=== SUMMARY: seals=" << sealsWon << "/14, totalSimTime="

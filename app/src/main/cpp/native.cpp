@@ -1353,12 +1353,19 @@ void drawDistrict(unsigned presence) {
     // lobby / floor-6 shells provide their own floor
     // (technocopiaDetail::addInteriorShell: cementitious floor box).
     // drawRain already returns early indoors, so no rain change.
-    // Players, roster NPCs, and pedestrians are still not drawn
-    // indoors (a pre-existing gap, not Batch C scope); the speakers
-    // draw so the wired dialogue has visible speakers.
+    // LIVING-WORCESTER-2 Phase 1: draw players and crew companions indoors in
+    // Technocopia Lobby & Research (contact shadows + articulated walkers) so
+    // the player can see themselves navigating the elevator and Floor 6 lab.
     driveTransitionPrefetch(presence);
     drawAreaScene(presence);
     drawWalkups();
+    for(unsigned i=0;i<12;i++) if(presence&(1u<<i)) {
+      contactShadow(world.walkers[i].x,world.walkers[i].z,.31f,.24f,.22f);
+    }
+    for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) {
+      const auto& p = world.walkers[static_cast<std::size_t>(i)];
+      drawWalker(i,p.x,p.z,npcTicks,world.walkCycles[static_cast<std::size_t>(i)]);
+    }
   } else {
     // Seamless neighbours (Stream 2): the current area plus each loaded
     // adjacent area, tiled edge-to-edge at areaNeighborOffset so the

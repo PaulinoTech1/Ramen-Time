@@ -11,7 +11,7 @@ Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
 void tick(ramen::Session& s,const Inputs& in,unsigned presence=15) { s.arena.setPresence(presence); s.step(in,presence); }
 void press(ramen::Session& s,int p,unsigned presence=15) { auto in=idle(); in[static_cast<std::size_t>(p)].interact=true; tick(s,in,presence); tick(s,idle(),presence); }
 void nav(ramen::Session& s,int p,float z) { auto in=idle(); in[static_cast<std::size_t>(p)].z=z; tick(s,in); tick(s,idle()); }
-void moveCursor(ramen::Session& s,int p,int target) { while(s.meal.diners[static_cast<std::size_t>(p)].cursor!=target) nav(s,p,1.f); }
+void moveCursor(ramen::Session& s,int p,int target) { int guard=0; while(s.meal.diners[static_cast<std::size_t>(p)].cursor!=target && guard++<100) nav(s,p,1.f); if(s.meal.diners[static_cast<std::size_t>(p)].cursor!=target) std::cerr<<"[diag] p="<<p<<" target="<<target<<" cur="<<s.meal.diners[static_cast<std::size_t>(p)].cursor<<" open="<<s.meal.counterOpen<<" story="<<s.story.active<<" pending="<<ramen::storyPendingQuest(s.quests,s.story.visits,ramen::StoryTrigger::Counter)<<" geno="<<s.genoScene.active<<" dom="<<s.domainShowScene.active<<" fortune="<<s.fortuneBlocking()<<"\n"; require(s.meal.diners[static_cast<std::size_t>(p)].cursor==target,"moveCursor reached target"); }
 void finishOpening(ramen::Session& s) {
  int guard=0;
  while(!s.opening.fightReady() && guard++<100000) { auto in=idle(); for(int t=0;t<ramen::kOpeningMinLineTicks;t++) tick(s,in); in[0].interact=true; tick(s,in); tick(s,idle()); }
@@ -31,7 +31,7 @@ void acknowledgeGeno(ramen::Session& s,unsigned mask=15) {
   input[0].interact=true;s.step(input,mask);input[0].interact=false;s.step(input,mask);
  }
 }
-void openCounter(ramen::Session& s,int p=0) { acknowledgeGeno(s); auto in=idle(); in[static_cast<std::size_t>(p)].collect=true; tick(s,in); for(int t=0;t<ramen::kCounterMinTicks;t++) tick(s,idle()); }
+void openCounter(ramen::Session& s,int p=0) { acknowledgeGeno(s); auto in=idle(); in[static_cast<std::size_t>(p)].collect=true; tick(s,in); for(int t=0;t<ramen::kCounterMinTicks;t++) tick(s,idle()); int guard=0; while(s.meal.counterOpen && (s.story.active || ramen::storyPendingQuest(s.quests,s.story.visits,ramen::StoryTrigger::Counter)!=-1 || s.cooking.open || s.challenge.open) && guard++<40) { if(s.cooking.open || s.challenge.open) { auto d=idle(); d[0].dodge=true; tick(s,d); tick(s,idle()); } else if(s.story.active) press(s,0); else { nav(s,0,1.f); press(s,0); } } }
 }
 int main() {
  { // Menu is fictional and examinable; every item has a positive cost and fullness.
