@@ -92,8 +92,7 @@ struct CampaignCombatBot {
 
   if (p.health <= 0) return in;
 
-  if (wantDomainCharge && !domainPressed && !arena.domainActive && ticks > 15) {
-   domainPressed = true;
+  if (wantDomainCharge && !arena.domainActive && arena.ticks > 10 && (arena.ticks % 20) == 12) {
    in.interact = true;
    return in;
   }

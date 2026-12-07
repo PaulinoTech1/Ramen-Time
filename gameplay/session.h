@@ -1285,7 +1285,7 @@ struct Session {
   if(world.area==AreaId::KelleySquare && world.nearPorkHouse(player)) return BossId::ChashuEmperor;
   if(world.area==AreaId::Canal && world.nearBrothLab(player)) return BossId::TonkotsuTitan;
   if(world.area==AreaId::WorcesterCommon && world.nearTruffleHouse(player)) return BossId::TruffleTyrant;
-  if(world.area==AreaId::Market && world.nearGoldenRematch(player)) return BossId::GoldenChicken;
+  if(world.area==AreaId::Market && world.nearGoldenRematch(player) && !world.nearGate(player)) return BossId::GoldenChicken;
   return BossId::Count;
  }
  // Day 3 G11: one prompt line per present player standing at a
@@ -1398,7 +1398,7 @@ struct Session {
   if(world.area==AreaId::Canal && world.nearBrothLab(i) && alive(BossId::TonkotsuTitan)) return BossId::TonkotsuTitan;
   if(world.area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && alive(BossId::TruffleTyrant)) return BossId::TruffleTyrant;
   if(world.area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated && (!susanoChoice.active || hostConfirms(static_cast<int>(i)))) return BossId::SusanoChicken;
-  if(world.area==AreaId::Market && world.nearGoldenRematch(i) && goldenRematchAvailable(bossProgress)) return BossId::GoldenChicken;
+  if(world.area==AreaId::Market && world.nearGoldenRematch(i) && !world.nearGate(i) && goldenRematchAvailable(bossProgress)) return BossId::GoldenChicken;
   return BossId::Count;
  }
  // A8: whether the wiped boss could be challenged at all right now
@@ -1542,7 +1542,7 @@ struct Session {
   if(area==AreaId::WorcesterCommon && world.nearTruffleHouse(i) && !defeated(BossId::TruffleTyrant)) return true;
   if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && susanoGateOpen(bossProgress,domain) && !bossProgress.susanoDefeated && (!susanoChoice.active || hostConfirms(static_cast<int>(i)))) return true;
   if(area==AreaId::WorcesterCommon && world.nearConvergenceCircle(i) && convergenceEarned(bossProgress) && !convergence.complete && (!convergence.nextUnlocks() || hostConfirms(static_cast<int>(i)))) return true;
-  if(area==AreaId::Market && world.nearGoldenRematch(i) && goldenRematchAvailable(bossProgress)) return true;
+  if(area==AreaId::Market && world.nearGoldenRematch(i) && !world.nearGate(i) && goldenRematchAvailable(bossProgress)) return true;
   if(area==AreaId::Market && world.nearGreenHillPark(i) && !world.nearGate(i)) return true;
   if(area==AreaId::WorcesterCommon && turtle.nearStatue(world.walkers,i)) return true;
   if(area==AreaId::WorcesterCommon && worcesterCommon.nearCommon(world.walkers,i) && !world.nearGate(i)) return true;
@@ -5321,7 +5321,7 @@ struct Session {
     // rematch stays open after defeat (no defeated check here): the party
     // returns with the Domain after the Convergence to earn the secret
     // gate, and a rematch is always worth another bowl.
-    if(world.area==AreaId::Market && world.nearGoldenRematch(i) && goldenRematchAvailable(bossProgress)) {
+    if(world.area==AreaId::Market && world.nearGoldenRematch(i) && !world.nearGate(i) && goldenRematchAvailable(bossProgress)) {
      if(startGoldenRematch(presence)) {
       ambientText="The Golden Chicken has returned to the Market. Fourteen seals, one final rematch.";
       ambientTextTicks=240;

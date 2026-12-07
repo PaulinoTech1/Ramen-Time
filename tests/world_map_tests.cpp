@@ -80,19 +80,26 @@ int main() {
   require(nl.path.size()==4 && nl.path[1]==AreaId::Canal && nl.path[2]==AreaId::Market && nl.path.back()==AreaId::QuinsigamondLake,"Norwich reaches the lake via Canal and Market");
   require(near(nl.distance,39),"the Norwich-to-lake route is 39 units");
  }
- // --- Destination indices (Operation Big Screen D13): the native
- // no-destination sentinel is AreaId::Count (10), not 9. Index 9 is
- // Quinsigamond Lake, a real destination; clearing must never select it.
- // Java cycles destinations with modulo 10 and clears with 10.
+ // --- Destination indices (Operation Big Screen D13 + Wave 2 / FULL-RUN-1):
+ // 0..11 are the twelve areas (including Shrewsbury Street 10 and Elm Park 11),
+ // and 12 (AreaId::Count) is the no-destination clear sentinel.
+ // Java cycles destinations with modulo 12 and clears with 12.
  {
   for(int i=0;i<=static_cast<int>(AreaId::Count);i++)
-   require(mapDestinationIndexValid(i),"every area 0..10 (including Count, the clear sentinel) is a valid destination index");
+   require(mapDestinationIndexValid(i),"every area 0..12 (including Count, the clear sentinel) is a valid destination index");
   require(!mapDestinationIndexValid(-1),"index -1 is rejected, never cast to an area");
-  require(!mapDestinationIndexValid(static_cast<int>(AreaId::Count)+1),"index 11 is rejected, never cast to an area");
-  require(static_cast<int>(AreaId::Count)==10,"the area count is 10 (Market..Quinsigamond Lake); a new area must update the Java cycle, not a magic 9");
-  require(static_cast<int>(AreaId::QuinsigamondLake)==9,"Quinsigamond Lake is area 9, the index Java used to mean 'clear'");
-  MapState m; m.destination=AreaId::QuinsigamondLake;
-  require(m.destination==AreaId::QuinsigamondLake,"a destination of Quinsigamond Lake survives as a destination, not a clear");
+  require(!mapDestinationIndexValid(static_cast<int>(AreaId::Count)+1),"index 13 is rejected, never cast to an area");
+  require(static_cast<int>(AreaId::Count)==12,"the area count is 12 (Market..Elm Park); Java cycles modulo 12 and clears with 12");
+  require(static_cast<int>(AreaId::QuinsigamondLake)==9,"Quinsigamond Lake is area 9");
+  require(static_cast<int>(AreaId::ShrewsburyStreet)==10,"Shrewsbury Street is area 10");
+  require(static_cast<int>(AreaId::ElmPark)==11,"Elm Park is area 11");
+  float w2=0;
+  require(mapEdge(AreaId::WorcesterCommon,AreaId::ElmPark,w2) && near(w2,13),"Worcester Common connects north to Elm Park");
+  require(mapEdge(AreaId::NorwichStreet,AreaId::ElmPark,w2) && near(w2,13),"Norwich Street connects west to Elm Park");
+  require(mapEdge(AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,w2) && near(w2,13),"Quinsigamond Lake connects east to Shrewsbury Street");
+  require(mapEdge(AreaId::KelleySquare,AreaId::ShrewsburyStreet,w2) && near(w2,13),"Kelley Square connects south to Shrewsbury Street");
+  MapState m; m.destination=AreaId::ElmPark;
+  require(m.destination==AreaId::ElmPark,"a destination of Elm Park survives as a destination, not a clear");
   m.destination=AreaId::Count;
   require(m.destination==AreaId::Count,"Count is the cleared destination");
  }
