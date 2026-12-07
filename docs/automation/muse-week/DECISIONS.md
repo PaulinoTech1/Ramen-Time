@@ -2901,7 +2901,9 @@ Result: all three builds hold 60 Hz at 12 players, with 0 present
 intervals over 1.5 vsync and thermal status 0. Open regression: 0.1.67
 per-frame upload is 277-325 KiB against 102-118 KiB on 0.1.66, with
 roughly +65 % scene CPU. The cause is not verified (hypothesis:
-drawBossArenaVenue on the per-frame dynamic path). GPU busy and draws
+drawBossArenaVenue on the per-frame dynamic path; CORRECTED in the
+renderer R5 entry below: it was the Forge boss models, and 0.1.66 was
+built without them). GPU busy and draws
 improve because Boss Suite fights no longer draw the floor egg scatter.
 
 Host gate (MSVC Release, full ctest): main 32890c9 is already red in 40
@@ -2920,3 +2922,64 @@ Device evidence still owed: the overhaul feature screenshots once the
 tutorial and dialogue policy are wired in, and physical-controller
 acceptance (DEV-159). No device-backlog item is marked evidenced by these
 runs.
+
+## 2026-12-06 renderer R5 forgemorph: Forge bosses from GPU-resident keyframes
+
+Boss asked to fix the 0.1.67 upload regression. Root cause: not
+drawBossArenaVenue (7 boxes) but the Ramen Forge boss models (b5c6422).
+Each boss is a 7-10k-vertex baked keyframe blend that was decoded on the
+CPU and streamed every frame, ~296 KiB for the Kettle Warden. 0.1.65
+already paid it. 0.1.66 was the outlier: it drew the procedural Kettle
+Warden and was most likely built from the main-build worktree (Wave 2
+uncommitted on 662adf3, which predates b5c6422). This is inferred: no
+0.1.66 APK hash was kept.
+
+Boss chose GPU keyframe playback over unique-vertex upload or leaving it.
+Change (commit 99d6012):
+- gameplay/forge_morph.h: raw-data view, keyframe selection, packing,
+  and the CPU statement of the shader math.
+- Per-asset morph tables in the *_tu.cpp glue, written by
+  tools/forge-morph-glue.py. The generated Forge exports are untouched.
+- forgeBossFrame(): the same clip choice, timing and fail-closed rules
+  as forgeBossModel.
+- gfx.h: kKindForgeMorph; one buffer per keyframe, uploaded once on first
+  use (12 B/vertex, at most 12.5 MiB per asset); a FORGE_MORPH shader
+  variant in the colour and shadow-depth programs; a drain before an
+  asset switch re-specifies buffers.
+- native.cpp: drawRegionalFight uses R5 when ready and falls back to the
+  CPU model otherwise (debug.ramen.forgemorph=0, variant build failure,
+  or the Vulkan backend).
+
+Gates:
+- forge_morph: the GPU decomposition equals the CPU pose with error 0
+  for all 25 assets, every clip, and every boss state with placement and
+  hit flash.
+- forge_morph_gpu (fake GL): 0 B on resident frames, each keyframe once.
+  A mutation forcing per-frame re-upload fails it.
+- Full MSVC ctest: 39 failed of 307, all pre-existing on main, no new
+  failures.
+- NDK -Werror Android build passes.
+
+Device (Pixel 10 Pro XL, 0.1.68-forgemorph, APK sha256 bf720f70...64bc,
+PS5Killer key, install -r with the save kept and app data backed up):
+- Upload: 301 -> 8.7 KiB/frame (1 player, Kettle) and 325 -> 29 KiB/frame
+  (12 players).
+- Scene CPU: 2.6 -> 1.05-1.17 ms. pack_ms 0.63 -> 0. App CPU at 12
+  players 47 % -> 31 % of a core.
+- 60 Hz with 0 frames over 1.5 vsync. Steady-state GPU busy is unchanged
+  (2.66-2.70 ms late in fights). First-use keyframe uploads cause GPU p99
+  spikes of up to 6.9 ms during each clip's first pass.
+- The bosses render with the same Forge models and posed shadows (visual
+  check, not a pixel-diff A/B).
+
+Report: docs/validation/hardware/2026-12-06-boss-suite-pixel/ (Fix
+section, corrected finding 2 and the 0.1.66 provenance).
+
+Invariants: no save-format change; no JNI or snapshot stride change; no
+sim, collision or input change (visual path only). HOST_BENCH_CHECKSUM
+was not re-measured by this change; it touches no sim code.
+
+Owed: a pixel-diff A/B with debug.ramen.forgemorph 0/1 on a deterministic
+scene, if one is wanted; optional keyframe prefetch at fight start if the
+first-use GPU spikes matter; Vulkan backend parity (it keeps the CPU
+model).

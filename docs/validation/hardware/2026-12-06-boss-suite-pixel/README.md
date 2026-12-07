@@ -1,4 +1,4 @@
-# Pixel 10 Pro XL Boss Suite bench: 0.1.65 / 0.1.66 / 0.1.67 at 12 players, 0.1.67 at 1/4/8/12 players (2026-12-06)
+# Pixel 10 Pro XL Boss Suite bench: 0.1.65 / 0.1.66 / 0.1.67 at 12 players, 0.1.67 at 1/4/8/12 players, 0.1.68 upload fix (2026-12-06)
 
 Physical Pixel 10 Pro XL (serial 58270DLCQ004Q8, wireless adb, on battery,
 not charging). Three builds that landed on 2026-12-06 were run through the
@@ -20,11 +20,15 @@ same capture ([Player scaling](#player-scaling-0167-1--4--8--12-players)).
   presented frame ran past 1.5 vsync (0 of about 3,100 per fight), the worst
   p99 present interval was 16.93 ms, and thermal status stayed 0 (none) the
   whole time.
-- **0.1.67 (overhaul slice) brings back the CPU-side cost that 0.1.66 had
-  removed.** Per-frame upload goes from 102-118 KiB to 277-325 KiB (back to
-  the 0.1.65 level). Scene CPU mean rises from 1.50 to 2.40-2.60 ms, and app
-  CPU from 33-34 % to 45-47 % of one core. It still has plenty of headroom
-  inside the 16.7 ms budget. See finding 2.
+- **Corrected 2026-12-06 22:30: the 277-325 KiB/frame upload in 0.1.65 and
+  0.1.67 is the Ramen Forge boss models, not the overhaul slice, and it is
+  now fixed.** Each Forge boss was a 7-10k-vertex keyframe blend, decoded on
+  the CPU and streamed every frame (~296 KiB for the Kettle Warden). 0.1.66
+  only looked cheaper because its APK was most likely built without the
+  Forge models (finding 2). Renderer R5 ("forgemorph", 0.1.68) keeps the
+  keyframes on the GPU. It brings the boss upload to ~0 and per-frame upload
+  to 8.7 KiB (1 player) and 29 KiB (12 players), and halves scene CPU
+  ([Fix](#fix-renderer-r5-forgemorph-0168)).
 - **The GPU side improves in 0.1.67.** Busy time falls from 2.93/3.06 ms to
   2.69/2.71 ms mean, and draws from 13.1-13.4 to 10.2-10.4. This matches the
   floor egg scatter being removed from Boss Suite fights (finding 3).
@@ -36,7 +40,7 @@ same capture ([Player scaling](#player-scaling-0167-1--4--8--12-players)).
 | Build | versionCode | Source | Installed (device clock) | Provenance |
 |---|---|---|---|---|
 | 0.1.65-main.4607abd | 65 | `4607abd` (main) | 2026-12-06 18:29:44 | From versionName only. APK hash not recorded. |
-| 0.1.66-wave2 | 66 | Worcester Wave 2, landed as `32890c9` | 2026-12-06 18:58:07 | Installed 8 min before the `32890c9` commit. That tree equals the APK source is **unverified**. |
+| 0.1.66-wave2 | 66 | Worcester Wave 2 working tree, **most likely not `32890c9`** | 2026-12-06 18:58:07 | **Corrected.** It draws the procedural (kettle-shaped) Kettle Warden and does not pay the Forge per-frame cost (`pack_ms` 0.19 vs 0.62). The `Ramen-Time-main-build` worktree held Wave 2 uncommitted on `tensor-g5-live-pixel` (`662adf3`), which predates the Forge models (`b5c6422`); its CMakeLists has no Forge sources. So 0.1.66 measured a tree without Forge bosses. No APK hash was kept, so this is inferred, not hash-verified. |
 | 0.1.67-overhaul-slice | 67 | `f2ce0a5` | 2026-12-06 19:53:16 | **Verified.** The installed `base.apk` sha256 `164c9805258a49dde82033fbf376afc6baa6c7bdb4f5fbec152da9809e1c339e` equals the APK built in a clean `f2ce0a5` worktree. |
 
 ## Method
@@ -122,8 +126,8 @@ What this shows:
   at most 17.05 ms, and no frame ran 1.5 vsync late.
 - **The 0.1.67 upload and scene-CPU cost is fixed, not per-player.** At 1
   player the upload is already 253-301 KiB/frame and scene CPU 2.4-2.6 ms,
-  the same as at 12. That fits a per-arena cost (finding 2) rather than
-  per-actor work.
+  the same as at 12. It is one boss model per fight, not per-actor work
+  (finding 2).
 - **GPU is the part that scales with players:** +0.8 ms busy from 1 to 12
   players (about 0.07 ms per player), still under 3.5 ms at p99.
 - App CPU is 37-40 % of a core at 1-8 players and 45-47 % at 12. The
@@ -145,17 +149,21 @@ What this shows:
 
 1. **60 Hz at 12 players holds on all three builds** in both Boss Suite
    fights. No frame-pacing regression from Wave 2 or the overhaul slice.
-2. **0.1.67 CPU/upload regression compared with 0.1.66 (open).** Per-frame
-   upload is 2.7x higher (325 vs 118 KiB in Kettle, 277 vs 102 KiB in
-   Blizzard). Scene CPU is +60-73 % and app CPU +37 %.
-   - *Hypothesis, not verified:* the new `drawBossArenaVenue()`
-     (`app/src/main/cpp/native.cpp`, called every frame of every regional and
-     Golden fight) emits its floor, trim and structure boxes through the
-     per-frame dynamic path. That would defeat whatever let 0.1.66 skip most
-     of the upload.
-   - Suggested check: an A/B on the device with `drawBossArenaVenue` stubbed
-     out, or with the `debug.ramen.*` framecache/bossresident switches,
-     comparing `upload_bytes_mean`.
+2. **The upload difference is the Forge boss models (root cause found;
+   fixed in 0.1.68).** The original hypothesis here, `drawBossArenaVenue()`,
+   was wrong: that function adds 7 boxes, while the gap is ~6,600 vertices
+   per frame. What the evidence shows:
+   - Upload count (~1 per frame) and draw counts don't explain it. The CPU
+     split does: 0.1.65 and 0.1.67 spend 0.62 ms per frame packing
+     vertices, 0.1.66 0.19 ms.
+   - The Forge Kettle Warden (`b5c6422`) is 9,468 vertices × 32 B = 296 KiB,
+     decoded from two baked keyframes and streamed every frame
+     (`forge_boss_models.h`: "drawn through the dynamic GpuScene::model()
+     path"). That is almost all of the 301 KiB measured at 1 player.
+   - 0.1.66 drew the procedural Kettle Warden (finding 6). Its build tree
+     very likely lacked the Forge models (see Builds under test).
+   - So 0.1.67 matches 0.1.65 (325.0 vs 324.7 KiB), and 0.1.66 was the
+     outlier. Fixed by renderer R5 (below).
 3. **Floor egg scatter removed in Boss Suite fights (intended).** The
    0.1.65/0.1.66 screenshots show a field of a few hundred floor eggs. The
    0.1.67 screenshots show supply piles only (`screens/`). This matches
@@ -167,16 +175,60 @@ What this shows:
    in this state never lands a hit. So these numbers are a 12-actor render
    and simulation load, not a fight playthrough. No combat or balance
    conclusion should be drawn from them.
-6. **The Kettle Warden model differs between builds.** 0.1.66 draws a
-   kettle-shaped Kettle Warden; 0.1.65 and 0.1.67 draw a bird-shaped model
-   (compare the `screens/*-kettle-*` frames). The cause was not traced.
-   All three builds contain the Ramen Forge boss-model integration
-   (`b5c6422`), so the choice between the authored model and the procedural
-   fallback is the first place to look. Worth a look, since it is a visible
-   difference between consecutive builds.
 5. **The in-game PROFILE banner reads "diagnostic only / Pixel acceptance
    UNVERIFIED".** That is the perf-profile overlay's own label. This bench
    does not claim Pixel acceptance.
+6. **The Kettle Warden model differs between builds (explained).** 0.1.66
+   draws the procedural, kettle-shaped Kettle Warden. 0.1.65, 0.1.67 and
+   0.1.68 draw the bird-shaped Ramen Forge model. The earlier guess that all
+   three builds contained `b5c6422` was wrong for 0.1.66 (finding 2).
+
+## Fix: renderer R5 forgemorph (0.1.68)
+
+Commit `99d6012` (on top of `f516cc7`). Installed on the Pixel as
+0.1.68-forgemorph: APK sha256
+`bf720f708235aaab871a09cb6f4a97648e66e95bd5da3bf74e4c0ed402ab64bc`, PS5Killer
+key `6c323ad9…`, `install -r`. The save was kept and the app data backed up
+first.
+
+- **How it works:** the active Forge boss's keyframes stay on the GPU, one
+  buffer per keyframe. Each is uploaded once on first use, at 12 B per vertex
+  (raw int16 position, int8 normal), at most 12.5 MiB per asset. The vertex
+  shader (`FORGE_MORPH`, used by both the colour and shadow-depth programs)
+  runs the generated `decode()` on the same integers, in the same order.
+- **Fallback:** the CPU model still draws when R5 is unavailable: the
+  Vulkan backend, a failed shader variant, or `debug.ramen.forgemorph=0`.
+- **Exactness:** `forge_morph_tests` proves that the GPU decomposition
+  reproduces `forgeBossModel` with **error 0**. It covers all 25 assets,
+  every clip, and every boss state with placement and hit flash.
+- **Upload contract:** `forge_morph_gpu_tests` pins the uploads against fake
+  GL. A resident frame uploads 0 B for the boss, and each keyframe uploads
+  once.
+
+Same bench, same phone, 0.1.67 → 0.1.68:
+
+| Players | Fight | Upload KiB/frame | Scene CPU mean (ms) | Submit CPU mean (ms) | App CPU (% of 1 core) | GPU busy mean (ms) | Present p99 / >1.5 vsync |
+|---|---|---|---|---|---|---|---|
+| 1 | Kettle | 301 → **8.7** | 2.60 → **1.10** | 3.09 → **1.81** | 39.0 → **30.2** | 1.94 → 2.01 | 16.84 → 16.82 / 0 |
+| 1 | Blizzard | 253 → **8.5** | 2.41 → **1.17** | 2.87 → **1.86** | 39.4 → **30.7** | 1.91 → 1.98 | 16.84 → 16.87 / 0 |
+| 12 | Kettle | 325 → **29.3** | 2.60 → **1.05** | 3.32 → **2.00** | 46.9 → **31.4** | 2.69 → 2.88 | 16.93 → 16.81 / 0 |
+| 12 | Blizzard | 277 → **29.2** | 2.40 → **1.11** | 3.14 → **1.51** | 45.0 → **32.2** | 2.71 → 2.90 | 16.89 → 16.87 / 0 |
+
+- **CPU vertex packing (`pack_ms`) is now 0.00** (was 0.62-0.63). The
+  remaining upload is the players, eggs and contact shadows.
+- **GPU busy rises 0.07-0.2 ms on average, and all of the rise is
+  keyframe first use.** In the last third of each 12-player fight, busy time
+  is 2.66-2.70 ms, the same as 0.1.67 (2.58-2.78 ms). The earlier windows,
+  while each attack clip's keyframes upload once (~100-125 KiB each), show
+  GPU p99 spikes of up to 6.9 ms. Frame pacing is unaffected (0 frames over
+  1.5 vsync). If those spikes matter, a later step could prefetch an asset's
+  keyframes at fight start.
+- **Visual check:** the Kettle Warden and Blizzard Broody render with the
+  same Forge model, colours and posed shadow as on 0.1.67
+  (`screens/0.1.68-*`). This is a visual check, not a pixel-diff A/B. The
+  host test is the exactness proof.
+- **Thermal:** 0.1.68 ran at skin 31 °C at the start versus 28-36 °C for the
+  0.1.67 runs, with status 0 throughout.
 
 ## Host gate (Windows MSVC, Release, full `ctest`, 2026-12-06)
 
@@ -224,6 +276,10 @@ What this shows:
 - `bench-data.json`: per-build, per-fight extracted metrics for the
   12-player comparison.
 - `bench-data-player-scaling.json`: 0.1.67 at 1/4/8/12 players.
+- `bench-data-forgemorph.json`, `frames/0.1.68-{1,12}p-*-frames.log` and
+  `screens/0.1.68-1p-*.png`: the R5 fix runs
+  (`forgemorph-{1,12}pad-20261206-*`), with the matching 0.1.67 runs for
+  comparison.
 - `frames/0.1.67-{1,4,8}p-*-frames.log`, `screens/0.1.67-{1,4,8}p-kettle-t0105.png`
   and `screens/0.1.67-1p-blizzard-select-verified.png`: the player-scaling
   runs (raw captures in `overhaul-{1,4,8}pad-20261206-*`).
