@@ -193,10 +193,10 @@ int main() {
  }
  // --- The lake: Southbridge Street's east gate leads to Quinsigamond Lake ---
  {
-  require(kWorldAreas==10 && kAreas.size()==10,"ten named areas: the lake joins the chain");
+  require(kWorldAreas==12 && kAreas.size()==12,"twelve named areas: the lake joins the expanded chain");
   require(kAreas[static_cast<std::size_t>(AreaId::SouthbridgeStreet)].east==AreaId::QuinsigamondLake,"Southbridge Street's east gate goes to the lake");
-  require(kAreas[static_cast<std::size_t>(AreaId::QuinsigamondLake)].west==AreaId::SouthbridgeStreet && kAreas[static_cast<std::size_t>(AreaId::QuinsigamondLake)].east==AreaId::Count,"the lake is the east endpoint, reached from Southbridge Street");
-  require(validWorldDefinitions(),"the ten area definitions are valid and bidirectional");
+  require(kAreas[static_cast<std::size_t>(AreaId::QuinsigamondLake)].west==AreaId::SouthbridgeStreet && kAreas[static_cast<std::size_t>(AreaId::QuinsigamondLake)].east==AreaId::ShrewsburyStreet,"the lake connects Southbridge Street and Shrewsbury Street");
+  require(validWorldDefinitions(),"the area definitions are valid and bidirectional");
   DistrictWorld w; w.enter(15);
   w.area=AreaId::SouthbridgeStreet; w.visited|=(1u<<7); w.visits[7]=1;
   w.walkers[0]={6.5f,0.f}; w.gateCooldown=0;
@@ -211,8 +211,8 @@ int main() {
   w.walkers[0]={0.f,0.f}; require(!w.nearLakeShallows(0),"the lake center is not the shallows");
   w.walkers[0]={-6.5f,0.f}; require(!w.nearLakeShallows(0),"the west gate is not the shallows");
   const auto saved=saveWorld(w); DistrictWorld restored;
-  require(saved.rfind("RTWORLD 7 ",0)==0,"the world record is version 7");
-  require(loadWorld(saved,restored) && saveWorld(restored)==saved && restored.area==AreaId::QuinsigamondLake && restored.visits[9]==1,"RTWORLD 6 round-trips the lake visit");
+  require(saved.rfind("RTWORLD 8 ",0)==0,"the world record is version 8");
+  require(loadWorld(saved,restored) && saveWorld(restored)==saved && restored.area==AreaId::QuinsigamondLake && restored.visits[9]==1,"RTWORLD 8 round-trips the lake visit");
  }
  // --- World trigger: the shallows on Quinsigamond Lake start the fight ---
  {
@@ -231,7 +231,7 @@ int main() {
   const std::string text=s.explorationGuideText(1);
   require(text.find("Brine Matriarch tests every bowl's salinity")!=std::string::npos,"lake text names the shallows challenge");
   const std::string quiet=worldText(s.world,1,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,true);
-  require(quiet.find("quiet now")!=std::string::npos && quiet.find("broth is balanced")!=std::string::npos,"a beaten Matriarch leaves the shallows quiet");
+  require(quiet.find("open as Regatta Point Brine Shack")!=std::string::npos && quiet.find("Press Confirm to order")!=std::string::npos,"a beaten Matriarch opens the Regatta Point shop");
  }
  // --- Victory: defeat + liberation + the brine seal; the seal count grows ---
  {

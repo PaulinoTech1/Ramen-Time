@@ -156,7 +156,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private int mapHatDir=0; // last hat-X direction while the map is open (edge-triggered cycling, Stage C)
  private volatile boolean choiceModalCached=false; // last frame's choiceModalActive(), read by the input packer (GL thread write, UI thread read)
  private volatile boolean fightActiveCached=false; // last frame's bossFightActive(), for the join-drain edge (Phase E) and the live-fight HUD cap in showHud (volatile: written on the GL thread, read on the UI thread)
- private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice, 5 Voice style, 6 Passive telemetry, 7 RAMEN QA LAB
+ private int settingsSelection=0; // Settings panel row: 0 UI Scale, 1 Render Quality, 2 Reduced motion, 3 Cast Gameplay, 4 Reading voice, 5 Voice style, 6 Character voices, 7 Passive telemetry, 8 RAMEN QA LAB
  private int controllersSelection=0; // Controller Options panel row (D7): one per reclaimable reserved-disconnected slot, plus the final Open-controller-lobby row
  private int uiScale=1, renderQuality=1; // Display settings (0 Small/Performance, 1 Normal/Balanced, 2 Large/Automatic); persisted in the "display" prefs
  private volatile boolean focused=true,paused=false;
@@ -722,7 +722,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Button explore=new Button(this); explore.setText("EXPLORE DISTRICT"); explore.setFocusable(false); explore.setOnClickListener(v->{ if(!paused && focused) { exploreRequested=true; hudDirty=true; } }); actions.addView(explore);
   Button winter=new Button(this); winter.setText("CANAL MOMENT"); winter.setFocusable(false); winter.setOnClickListener(v->{ if(!paused && focused) { openWinterRequested=true; hudDirty=true; } }); actions.addView(winter);
   Button chat=new Button(this); chat.setText("NPC CHAT"); chat.setFocusable(false); chat.setOnClickListener(v->{ if(!paused && focused) { npcChatRequested=true; hudDirty=true; } }); actions.addView(chat);
-  Button map=new Button(this); map.setText("WORLD MAP"); map.setFocusable(false); map.setOnClickListener(v->{ if(!paused && focused) { if(mapToggle(0)) { mapDest=mapOpen()?objectiveArea():-1; mapDestination(10); hudDirty=true; } } }); actions.addView(map);
+  Button map=new Button(this); map.setText("WORLD MAP"); map.setFocusable(false); map.setOnClickListener(v->{ if(!paused && focused) { if(mapToggle(0)) { mapDest=mapOpen()?objectiveArea():-1; mapDestination(12); hudDirty=true; } } }); actions.addView(map);
   Button musicButton=new Button(this); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); musicButton.setFocusable(false);
   musicButton.setOnClickListener(v->{ if(music==null) return; music.toggleMute(); if(voice!=null) voice.setMuted(music.muted()); musicButton.setText(music==null?"MUSIC UNAVAILABLE":music.muted()?"MUSIC OFF":"MUSIC ON"); });
   musicButton.setOnLongClickListener(v->{ new android.app.AlertDialog.Builder(this).setTitle("Music credits (CC0)").setMessage(MusicController.CREDITS).setPositiveButton("OK",null).show(); return true; }); actions.addView(musicButton);
@@ -992,7 +992,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(!JournalBridgePolicy.cursorPickable(journalTargets,journalCursor)) return;
   if(!setActiveQuest(JournalBridgePolicy.cursorQuest(journalTargets,journalCursor))) return;
   if(!mapOpen() && !mapToggle(p)) return;
-  mapDestination(10);
+  mapDestination(12);
   togglePause();
   mapDest=effectiveMapArea();
   refreshPauseHud();
@@ -1010,7 +1010,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   if(direction==0) return;
   restartArmed=false;
   if(pausePanel==0) pauseSelection=PauseMenu.move(pauseSelection,direction,visiblePauseFeatures());
-  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+8)%8;
+  else if(pausePanel==3) settingsSelection=(settingsSelection+direction+9)%9;
   else if(pausePanel==4) { int rows=controllerReclaimSlots().length+1; controllersSelection=(controllersSelection+direction+rows)%rows; }
   else if(pausePanel==5) qaLabSelection=(qaLabSelection+direction+4)%4;
   else if(pausePanel==2) { ensureJournalTargets(); journalCursor=JournalBridgePolicy.moveCursor(journalCursor,direction,journalTargets==null?0:journalTargets.size()); }
@@ -1133,12 +1133,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   s.append(settingsSelection==3?">> ":"   ").append("Cast Gameplay: System screen mirroring\n");
   s.append(settingsSelection==4?">> ":"   ").append("Reading voice: ").append(voice!=null&&voice.enabled()?"ON":"OFF").append('\n');
   s.append(settingsSelection==5?">> ":"   ").append("Voice style: ").append(voice!=null?voice.currentVoiceLabel():"Unavailable").append('\n');
-  s.append(settingsSelection==6?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
-  s.append(settingsSelection==7?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
+  s.append(settingsSelection==6?">> ":"   ").append("Character voices: ").append(voice!=null&&voice.characterVoicesEnabled()?"ON":"OFF").append('\n');
+  s.append(settingsSelection==7?">> ":"   ").append("Passive telemetry: ").append(telemetryEnabled?"ON":"OFF").append('\n');
+  s.append(settingsSelection==8?">> ":"   ").append("RAMEN QA LAB: on-demand device checks\n");
   if(settingsSelection==3) s.append("   Use Android Quick Settings > Screen cast. It mirrors the\n   whole screen, not just the game, and shares notifications.\n   App-only casting (Ramen Time Cast) is not built yet.\n");
   if(settingsSelection==5) s.append("   Picks the highest-quality local neural voice on this device.\n   Press X to cycle through installed natural voices.\n");
-  if(settingsSelection==6) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
-  if(settingsSelection==7) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");
+  if(settingsSelection==6) s.append("   Gives NPCs, ramen chefs, and bosses their own distinct voices.\n");
+  if(settingsSelection==7) s.append("   Records frame and thermal summaries on this device only.\n   Nothing leaves the device.\n");
+  if(settingsSelection==8) s.append("   One-tap checks that run only when you tap them.\n   Nothing runs on its own; your save is never touched.\n");
   return s.toString();
  }
  // RAMEN QA LAB (validation P5): one-tap on-device checks. Every
@@ -1177,7 +1179,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  }
  private void activateQaLabRow() {
   if(qaLabRunner.isRunning()) { if(qaLabSelection==3) qaLabRunner.cancel(); return; } // only STOP acts while a check runs
-  if(qaLabSelection==3) { pausePanel=3; settingsSelection=7; controllers.reclaim=-1; return; } // Back returns to the Settings row that opened the Lab
+  if(qaLabSelection==3) { pausePanel=3; settingsSelection=8; controllers.reclaim=-1; return; } // Back returns to the Settings row that opened the Lab
   startQaCheck(QaLabPolicy.CHECKS[qaLabSelection]);
  }
  // Lint ThreadConstraint false positive: the worker below calls runRenderCheck, which only
@@ -1323,7 +1325,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   Map<Integer,Float> a=controllers.axes.getOrDefault(deviceId,Collections.emptyMap());
   float hat=a.getOrDefault(MotionEvent.AXIS_HAT_X,0f);
   int dir=hat>.5f?1:hat<-.5f?-1:0;
-  if(dir!=0 && dir!=mapHatDir) { mapDest=(mapDest+(dir>0?1:9))%10; mapDestination(mapDest); hudDirty=true; }
+  if(dir!=0 && dir!=mapHatDir) { mapDest=(mapDest+(dir>0?1:11))%12; mapDestination(mapDest); hudDirty=true; }
   mapHatDir=dir;
  }
  @Override public boolean dispatchKeyEvent(KeyEvent e) {
@@ -1346,7 +1348,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
     else if(key==controllers.keyCodeFor(e.getDeviceId(),"Confirm")) {
      if(reclaimArmed && slotBefore<0 && pausePanel==4) { /* this press answered the armed reclaim in controllers.key(e): consume it, no menu action */ }
      else if(pausePanel==0) activatePauseEntry();
-     else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==6) toggleTelemetry(); else if(settingsSelection==7) { pausePanel=5; qaLabSelection=0; hudDirty=true; } }
+     else if(pausePanel==3) { if(settingsSelection==0) cycleUiScale(); else if(settingsSelection==1) cycleRenderQuality(); else if(settingsSelection==2) toggleReducedMotion(); else if(settingsSelection==4 && voice!=null) voice.toggleEnabled(); else if(settingsSelection==5 && voice!=null) { voice.cycleVoice(); hudDirty=true; } else if(settingsSelection==6 && voice!=null) { voice.toggleCharacterVoices(); hudDirty=true; } else if(settingsSelection==7) toggleTelemetry(); else if(settingsSelection==8) { pausePanel=5; qaLabSelection=0; hudDirty=true; } }
      else if(pausePanel==4) activateControllerPanel();
      else if(pausePanel==5) activateQaLabRow();
      else if(pausePanel==2) { ensureJournalTargets(); if(JournalBridgePolicy.cursorPickable(journalTargets,journalCursor)) toggleActiveQuest(JournalBridgePolicy.cursorQuest(journalTargets,journalCursor)); } // G-1 Ruling 1 (Boss, 2026-11-18): Confirm toggles the active quest (sets, or clears when the cursor entry is already picked) and stays in the journal; Dodge remains the exit path. The Map bridge still calls setActiveQuest, never the toggle.
@@ -1386,14 +1388,14 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Guard")) { guardHeld[p]=down; publish(); } // L1 Guard is held, not one-shot (D6)
    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Explore")) { exploreKeyHeld[p]=down; publish(); } // L2 held: aim-hold in fights
    if(down && e.getRepeatCount()==0) {
-    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(10); } }
+    if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Pause")) { togglePause(); if(!paused) { mapDest=-1; mapDestination(12); } }
     else if(mapOpen()) { // the map is open: D-pad left/right cycles the destination, Dodge or Map closes it (owner only)
-     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT && p==mapOwner()) { mapDest=(mapDest+9)%10; mapDestination(mapDest); hudDirty=true; }
-     else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT && p==mapOwner()) { mapDest=(mapDest+1)%10; mapDestination(mapDest); hudDirty=true; }
-     else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
-     else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(10); hudDirty=true; } }
+     if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT && p==mapOwner()) { mapDest=(mapDest+11)%12; mapDestination(mapDest); hudDirty=true; }
+     else if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT && p==mapOwner()) { mapDest=(mapDest+1)%12; mapDestination(mapDest); hudDirty=true; }
+     else if(controllers.isBackKey(e.getDeviceId(),e.getKeyCode())) { if(mapToggle(p)) { mapDest=-1; mapDestination(12); hudDirty=true; } }
+     else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) { if(mapToggle(p)) { mapDest=-1; mapDestination(12); hudDirty=true; } }
     }
-    else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) { if(mapToggle(p)) { mapDest=objectiveArea(); mapDestination(10); hudDirty=true; } }
+    else if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Map")) { if(mapToggle(p)) { mapDest=objectiveArea(); mapDestination(12); hudDirty=true; } }
     else if(focused) synchronized(inputLock) {
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Soy sauce")) { openSoyRequested=true; hudDirty=true; }
      if(e.getKeyCode()==controllers.keyCodeFor(e.getDeviceId(),"Explore") && !inFight()) { exploreRequested=true; hudDirty=true; } // in a fight L2 aims instead

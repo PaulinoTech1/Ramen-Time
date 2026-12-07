@@ -670,6 +670,9 @@ inline Model buildAreaKitModel(AreaId area) {
   place(buildRowingBuoy(),6,0,6.98f);
   place(buildFloorPlate(),5,0,7.98f); // brine platform dressing
   break;
+ // Wave 2 uses districtLook marks and has no material-kit model.
+ case AreaId::ShrewsburyStreet:
+ case AreaId::ElmPark:
  case AreaId::Count:
   break;
  }

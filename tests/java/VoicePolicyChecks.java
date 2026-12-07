@@ -23,6 +23,11 @@ public final class VoicePolicyChecks {
   check(neuralLocal>networkOnly,"offline local neural voice outranks network voice");
   check(VoicePolicy.scoreVoice("en-us-x-tpf-local","en","US",500,false,true)==-1,"uninstalled voice is rejected");
   check(VoicePolicy.voiceDisplayName("en-us-x-tpf-local",0).equals("Natural 1 (US)"),"friendly voice label formats cleanly");
+  check(VoicePolicy.extractSpeaker("Chef Nino: Welcome to Shrewsbury Street!").equals("Chef Nino"),"extracts character speaker prefix");
+  check(VoicePolicy.extractSpeaker("The Kettle Warden: Step off the pressure line!").equals("The Kettle Warden"),"extracts boss speaker prefix");
+  check(VoicePolicy.extractSpeaker("Next: Take the east gate.").equals(""),"ignores HUD Next prefix");
+  check(VoicePolicy.stripSpeakerPrefix("Chef Nino: Welcome!").equals("Welcome!"),"strips speaker prefix for natural speech");
+  check(VoicePolicy.characterPitch("The Tonkotsu Titan")<VoicePolicy.characterPitch("Mara"),"heavy boss gets deeper pitch than bright NPC");
   // shouldSpeak: the full gating truth table in the meaningful cells.
   check(VoicePolicy.shouldSpeak(true,false,true,false),"speaks when enabled, unmuted, ready, open");
   check(!VoicePolicy.shouldSpeak(false,false,true,false),"toggle off silences");

@@ -211,7 +211,7 @@ int main() {
   w.enter(4095);
   w.walkers[11].x=3.25f; w.walkers[11].z=-1.5f; w.scooters[11].owned=false;
   const auto text=saveWorld(w);
-  require(text.rfind("RTWORLD 7 ",0)==0,"world saves at version 7");
+  require(text.rfind("RTWORLD 8 ",0)==0,"world saves at version 8");
   DistrictWorld back;
   require(loadWorld(text,back),"world v7 loads");
   require(back.walkers[11].x==3.25f && back.walkers[11].z==-1.5f && !back.scooters[11].owned,"slot 11 walker and scooter survive");

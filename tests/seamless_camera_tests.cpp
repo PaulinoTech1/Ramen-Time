@@ -151,7 +151,7 @@ int main() {
  {
   DistrictWorld w; w.enter(15);
   const auto marketSave=saveWorld(w);
-  require(marketSave.rfind("RTWORLD 7 ",0)==0,"the save format is unchanged (still RTWORLD 7, no version bump)");
+  require(marketSave.rfind("RTWORLD 8 ",0)==0,"the camera state writes the current world format");
   gatherAtEastGate(w); w.gateCooldown=0; require(w.travel(0,15),"Market -> Canal for the save test");
   require(w.visited==3u && w.visits[0]==1 && w.visits[1]==1,"the crossing recorded the Canal visit");
   const auto canalSave=saveWorld(w);

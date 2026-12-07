@@ -795,6 +795,9 @@ ramen::Model buildAreaSceneModel(ramen::AreaId area,float wet,bool highDetail) {
   case ramen::AreaId::QuinsigamondLake: return ramen::buildLakeSceneModel(wet);
   case ramen::AreaId::TechnocopiaLobby: return ramen::buildTechnocopiaLobbyModel();
   case ramen::AreaId::TechnocopiaResearch: return ramen::buildTechnocopiaFloor6Model(highDetail);
+  // Wave 2 districts draw their landmarks through districtLook.
+  case ramen::AreaId::ShrewsburyStreet:
+  case ramen::AreaId::ElmPark:
   case ramen::AreaId::Market: return ramen::Model{};
   case ramen::AreaId::Count: return ramen::Model{};
  }
@@ -1266,10 +1269,10 @@ void drawCounter(const ramen::Restaurant& r,unsigned presence) {
 namespace {
 void drawMap() { // the world map schematic (M12): a row of area boxes, west to east, plus the Technocopia interiors below
  const auto& world=session.world; const auto& progress=session.bossProgress;
- static constexpr ramen::AreaId order[10]={ramen::AreaId::NorwichStreet,ramen::AreaId::WorcesterCommon,ramen::AreaId::PortlandStreet,ramen::AreaId::Market,ramen::AreaId::Canal,ramen::AreaId::KelleySquare,ramen::AreaId::SouthbridgeStreet,ramen::AreaId::QuinsigamondLake,ramen::AreaId::TechnocopiaLobby,ramen::AreaId::TechnocopiaResearch};
- box(0,-.22f,0,8,.2f,6,.25f,.27f,.29f);
- for(int i=0;i<10;i++) {
-  const auto id=order[i]; const float x=-7.65f+1.7f*static_cast<float>(i); const float z=id==ramen::AreaId::TechnocopiaLobby||id==ramen::AreaId::TechnocopiaResearch?2.5f:-1.f;
+ static constexpr ramen::AreaId order[12]={ramen::AreaId::ElmPark,ramen::AreaId::NorwichStreet,ramen::AreaId::WorcesterCommon,ramen::AreaId::PortlandStreet,ramen::AreaId::Market,ramen::AreaId::Canal,ramen::AreaId::KelleySquare,ramen::AreaId::SouthbridgeStreet,ramen::AreaId::QuinsigamondLake,ramen::AreaId::ShrewsburyStreet,ramen::AreaId::TechnocopiaLobby,ramen::AreaId::TechnocopiaResearch};
+ box(0,-.22f,0,8.5f,.2f,6,.25f,.27f,.29f);
+ for(int i=0;i<12;i++) {
+  const auto id=order[i]; const float x=-7.7f+1.4f*static_cast<float>(i); const float z=id==ramen::AreaId::TechnocopiaLobby||id==ramen::AreaId::TechnocopiaResearch?2.5f:-1.f;
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0; const bool current=world.area==id; const bool dest=session.mapDestinationEffective()==id; // Day 3 G3: the gold marker plots the effective destination (manual pick, or the objective default when none is picked)
   box(x,current?.5f:.25f,z,1,.5f,1,visited?.2f:.08f,visited?.68f:.1f,visited?.95f:.12f); // visited areas are blue, unvisited are dark
   if(current) box(x,1.1f,z,.3f,.3f,.3f,1,1,1); // the player is a white marker above the current area
@@ -1607,6 +1610,50 @@ void drawDistrict(unsigned presence) {
     // Feel Alive A11: walk-up speakers, always present (no schedule),
     // drawn from the same spot table the routing branch talks to.
     drawWalkups();
+    // Neighborhood Worcester cats & dogs with walking paws, wagging tails, and petting hearts!
+    for (int pi = 0; pi < session.streetPets.count; pi++) {
+      const auto& p = session.streetPets.pets[static_cast<std::size_t>(pi)];
+      const bool isDog = (p.kind == ramen::PetKind::Dog);
+      const float stride = std::sin(p.walkPhase) * (p.petAnimTicks > 0 ? 0.03f : 0.06f);
+      const float bounce = p.petAnimTicks > 0 ? std::abs(std::sin(p.walkPhase)) * 0.07f : std::abs(stride) * 0.35f;
+      const float bodyY = (isDog ? 0.24f : 0.18f) + bounce;
+      const float bodyLen = isDog ? 0.24f : 0.19f;
+      const float bodyW = isDog ? 0.13f : 0.10f;
+      const float bodyH = isDog ? 0.11f : 0.09f;
+      const float facing = (p.dirX >= 0.f) ? 1.f : -1.f;
+      contactShadow(p.x, p.z, bodyLen * 1.1f, bodyW * 1.1f, .18f);
+      // Body & chest accent
+      box(p.x, bodyY, p.z, bodyLen, bodyH, bodyW, p.coatR, p.coatG, p.coatB);
+      box(p.x + facing * bodyLen * 0.45f, bodyY - 0.02f, p.z, bodyLen * 0.35f, bodyH * 0.7f, bodyW * 0.85f, p.accentR, p.accentG, p.accentB);
+      // Head + snout/ears
+      const float hx = p.x + facing * (bodyLen + 0.08f);
+      const float hy = bodyY + (isDog ? 0.11f : 0.09f);
+      box(hx, hy, p.z, isDog ? 0.11f : 0.09f, isDog ? 0.10f : 0.08f, isDog ? 0.10f : 0.08f, p.coatR, p.coatG, p.coatB);
+      if (isDog) {
+        box(hx + facing * 0.10f, hy - 0.02f, p.z, 0.06f, 0.05f, 0.06f, p.accentR, p.accentG, p.accentB); // dog snout
+        box(hx - facing * 0.02f, hy + 0.02f, p.z - 0.09f, 0.04f, 0.07f, 0.03f, p.coatR * 0.7f, p.coatG * 0.7f, p.coatB * 0.7f); // floppy ear L
+        box(hx - facing * 0.02f, hy + 0.02f, p.z + 0.09f, 0.04f, 0.07f, 0.03f, p.coatR * 0.7f, p.coatG * 0.7f, p.coatB * 0.7f); // floppy ear R
+      } else {
+        box(hx, hy + 0.09f, p.z - 0.05f, 0.03f, 0.05f, 0.025f, p.coatR, p.coatG, p.coatB); // pointed cat ear L
+        box(hx, hy + 0.09f, p.z + 0.05f, 0.03f, 0.05f, 0.025f, p.coatR, p.coatG, p.coatB); // pointed cat ear R
+      }
+      // Four animated paws
+      const float legH = isDog ? 0.12f : 0.09f;
+      box(p.x + bodyLen * 0.55f + stride, legH * 0.5f, p.z - bodyW * 0.65f, 0.035f, legH * 0.5f, 0.035f, p.accentR, p.accentG, p.accentB);
+      box(p.x + bodyLen * 0.55f - stride, legH * 0.5f, p.z + bodyW * 0.65f, 0.035f, legH * 0.5f, 0.035f, p.accentR, p.accentG, p.accentB);
+      box(p.x - bodyLen * 0.55f - stride, legH * 0.5f, p.z - bodyW * 0.65f, 0.035f, legH * 0.5f, 0.035f, p.accentR, p.accentG, p.accentB);
+      box(p.x - bodyLen * 0.55f + stride, legH * 0.5f, p.z + bodyW * 0.65f, 0.035f, legH * 0.5f, 0.035f, p.accentR, p.accentG, p.accentB);
+      // Animated tail (wags rapidly when petted!)
+      const float wag = std::sin(p.walkPhase * (p.petAnimTicks > 0 ? 2.4f : 1.0f)) * (p.petAnimTicks > 0 ? 0.12f : 0.05f);
+      box(p.x - facing * (bodyLen + 0.07f), bodyY + (isDog ? 0.09f : 0.15f), p.z + wag, 0.04f, isDog ? 0.08f : 0.13f, 0.035f, p.coatR, p.coatG, p.coatB);
+      // Petting animation: floating warm pink/gold hearts rising above the pet!
+      if (p.petAnimTicks > 0) {
+        const float prog = 1.f - static_cast<float>(p.petAnimTicks) / static_cast<float>(ramen::kPetAnimDurationTicks);
+        const float heartY = bodyY + 0.45f + prog * 0.75f;
+        box(p.x + std::sin(prog * 9.f) * 0.12f, heartY, p.z, 0.07f, 0.07f, 0.07f, 1.0f, 0.38f, 0.58f);
+        box(p.x - std::sin(prog * 9.f) * 0.14f, heartY + 0.18f, p.z, 0.05f, 0.05f, 0.05f, 1.0f, 0.78f, 0.30f);
+      }
+    }
     // Market NPCs (PR #3): the Market regular as a person, not boxes,
     // plus the cook and the fortune panel. The old npcX box actors are
     // gone; the residents above cover the roster NPCs.
@@ -2913,7 +2960,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivi
 // CHECK (native.cpp is not host-compiled): IMPLEMENTED_UNVERIFIED
 // until a PC/Android build compiles this call site.
 extern "C" JNIEXPORT jint JNICALL Java_com_ramentime_game_controllers_GameActivity_effectiveMapArea(JNIEnv*,jobject) { std::lock_guard<std::mutex> lock(arenaMutex); const auto a=session.mapDestinationEffective(); return a==ramen::AreaId::Count?-1:static_cast<jint>(a); }
-extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_mapDestination(JNIEnv*,jobject,jint area) { std::lock_guard<std::mutex> lock(arenaMutex); if(ramen::mapDestinationIndexValid(area) && (area==10 || (session.world.visited&(1u<<static_cast<unsigned>(area))))) session.map.destination=static_cast<ramen::AreaId>(area); // 0..9 are the areas, 10 is Count (clear); out-of-range is ignored
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_mapDestination(JNIEnv*,jobject,jint area) { std::lock_guard<std::mutex> lock(arenaMutex); if(ramen::mapDestinationIndexValid(area) && (area==static_cast<jint>(ramen::AreaId::Count) || (session.world.visited&(1u<<static_cast<unsigned>(area))))) session.map.destination=static_cast<ramen::AreaId>(area); // 0..11 are the areas, 12 is Count (clear); out-of-range is ignored
 }
 // Regional presentation (D3): whether a regional fight is active and
 // the active boss's display name, for the Java HUD header. The name

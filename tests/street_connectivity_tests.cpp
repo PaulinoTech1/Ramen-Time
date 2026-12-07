@@ -42,7 +42,7 @@ ramen::Session ready() { ramen::Session s; s.opening=ramen::MarketOpening::after
 } // namespace
 int main() {
  // --- The two links exist, are reciprocal, and are named ---
- require(validWorldDefinitions(),"the ten area definitions are valid with the cross-street links");
+ require(validWorldDefinitions(),"the area definitions are valid with the cross-street links");
  require(kAreas[static_cast<std::size_t>(AreaId::WorcesterCommon)].south==AreaId::KelleySquare,"the Common's south gate goes to Kelley Square");
  require(std::string(kAreas[static_cast<std::size_t>(AreaId::WorcesterCommon)].southStreet)=="Main Street","the Common-to-Kelley link is Main Street");
  require(kAreas[static_cast<std::size_t>(AreaId::KelleySquare)].north==AreaId::WorcesterCommon,"Kelley Square's north gate goes to the Common");
@@ -51,11 +51,10 @@ int main() {
  require(std::string(kAreas[static_cast<std::size_t>(AreaId::SouthbridgeStreet)].northStreet)=="Green Street and Franklin Street","the Southbridge-to-Portland link is Green Street and Franklin Street");
  require(kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)].south==AreaId::SouthbridgeStreet,"Portland Street's south gate goes to Southbridge Street");
  require(std::string(kAreas[static_cast<std::size_t>(AreaId::PortlandStreet)].southStreet)=="Green Street and Franklin Street","the Portland-to-Southbridge link is Green Street and Franklin Street");
- for(int i=0;i<10;i++) {
-  const auto& a=kAreas[static_cast<std::size_t>(i)];
-  if(a.id==AreaId::WorcesterCommon || a.id==AreaId::KelleySquare || a.id==AreaId::SouthbridgeStreet || a.id==AreaId::PortlandStreet) continue;
-  require(a.south==AreaId::Count && a.north==AreaId::Count,"only the four linked areas have cross-street gates");
- }
+ require(kAreas[static_cast<std::size_t>(AreaId::Market)].south==AreaId::QuinsigamondLake,"the Market connects to the lake");
+ require(kAreas[static_cast<std::size_t>(AreaId::Canal)].south==AreaId::NorwichStreet,"the Canal connects to Norwich Street");
+ require(kAreas[static_cast<std::size_t>(AreaId::KelleySquare)].south==AreaId::ShrewsburyStreet,"Kelley Square connects to Shrewsbury Street");
+ require(kAreas[static_cast<std::size_t>(AreaId::WorcesterCommon)].north==AreaId::ElmPark,"the Common connects to Elm Park");
  // --- gateSide: -2 south, +2 north, 0 where there is no cross gate ---
  {
   DistrictWorld w; w.enter(15); w.area=AreaId::SouthbridgeStreet;
@@ -65,7 +64,7 @@ int main() {
   w.area=AreaId::PortlandStreet; w.walkers[0]={0.f,9.28f}; require(w.gateSide(0)==-2 && w.nearGate(0),"the Portland south gate reads -2");
   w.area=AreaId::KelleySquare; w.walkers[0]={0.f,-9.28f}; require(w.gateSide(0)==2,"the Kelley north gate reads +2");
   w.area=AreaId::WorcesterCommon; w.walkers[0]={0.f,9.28f}; require(w.gateSide(0)==-2,"the Common south gate reads -2");
-  w.area=AreaId::Market; w.walkers[0]={0.f,-9.28f}; require(w.gateSide(0)==0,"the Market has no cross-street gate");
+  w.area=AreaId::Market; w.walkers[0]={0.f,-9.28f}; require(w.gateSide(0)==0,"the Market has no north gate");
   w.area=AreaId::TechnocopiaLobby; w.walkers[0]={0.f,-9.28f}; require(w.gateSide(0)==0,"the interiors have no gates at all");
  }
  // --- Walking the cross-streets: both links, both directions ---
@@ -102,7 +101,7 @@ int main() {
   require(w.area==AreaId::WorcesterCommon && (w.visited&8u)!=0 && w.visits[3]==1,"Kelley Square north to the Common via Main Street");
   walkToCrossGate(w,0,-2); cross(w);
   require(w.area==AreaId::KelleySquare && w.visits[2]==3,"the Common south returns to Kelley Square via Main Street");
-  require(saveWorld(w).rfind("RTWORLD 7 ",0)==0,"cross-street travel adds no save fields (RTWORLD 7 after the Phase D expansion)");
+  require(saveWorld(w).rfind("RTWORLD 8 ",0)==0,"cross-street travel writes the current world format");
   DistrictWorld restored; require(loadWorld(saveWorld(w),restored) && saveWorld(restored)==saveWorld(w),"cross-street world round-trips");
  }
  // --- Route planning uses the cross-streets ---
@@ -115,15 +114,15 @@ int main() {
   const auto s=mapRoute(AreaId::Market,AreaId::SouthbridgeStreet);
   require(s.path.size()==3 && s.path[0]==AreaId::Market && s.path[1]==AreaId::PortlandStreet && s.path[2]==AreaId::SouthbridgeStreet,"the Market-to-Southbridge route now goes via Portland Street, not the long way round");
   require(near(s.distance,26),"the Market-to-Southbridge route is 26 units via the cross-street");
-  require(near(s.walkSeconds,26/2.4f,0.01f),"walking 26 units takes 26/2.4 seconds");
-  require(near(s.scooterSeconds,26/4.8f,0.01f),"a scooter halves the Southbridge walk");
+  require(near(s.walkSeconds,26/(kWalkSpeedPerTick*60.f),0.01f),"the route ETA uses the configured walking speed");
+  require(near(s.scooterSeconds,s.walkSeconds/2,0.01f),"a scooter halves the Southbridge walk");
   const auto ns=mapRoute(AreaId::NorwichStreet,AreaId::SouthbridgeStreet);
-  require(ns.path.size()==4 && ns.path[1]==AreaId::WorcesterCommon && ns.path[2]==AreaId::KelleySquare && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route now goes via the Common and Kelley Square");
-  require(near(ns.distance,39),"the Norwich-to-Southbridge route is 39 units via Main Street");
+  require(ns.path.size()==4 && ns.path[1]==AreaId::Canal && ns.path[2]==AreaId::KelleySquare && ns.path[3]==AreaId::SouthbridgeStreet,"the Norwich-to-Southbridge route goes via the Canal and Kelley Square");
+  require(near(ns.distance,39),"the Norwich-to-Southbridge route is 39 units via Foster Street");
   const auto k=mapRoute(AreaId::Market,AreaId::KelleySquare);
   require(k.path.size()==3 && near(k.distance,26),"the Market-to-Kelley route is unchanged at 26 units via the Canal");
   const auto n=mapRoute(AreaId::Market,AreaId::NorwichStreet);
-  require(n.path.size()==4 && near(n.distance,39),"the Market-to-Norwich route is unchanged at 39 units");
+  require(n.path.size()==3 && n.path[1]==AreaId::Canal && near(n.distance,26),"the Market-to-Norwich route goes through the Canal in 26 units");
  }
  // --- The street text and the map name the cross-streets ---
  {
@@ -137,7 +136,7 @@ int main() {
   w.area=AreaId::PortlandStreet; const auto portlandText=worldText(w,15);
   require(portlandText.find("South gate (bottom, amber)")!=std::string::npos && portlandText.find("Franklin Street")!=std::string::npos,"Portland text names the Franklin Street south gate");
   w.area=AreaId::Market; const auto marketText=worldText(w,15);
-  require(marketText.find("North gate")==std::string::npos && marketText.find("South gate")==std::string::npos,"the Market has no cross-street gate to name");
+  require(marketText.find("North gate")==std::string::npos && marketText.find("South gate")!=std::string::npos && marketText.find("Shrewsbury Street")!=std::string::npos,"the Market names its south cross-street");
   require(marketText.find("Cross-streets: Main Street")!=std::string::npos,"the street header names both cross-streets");
   DistrictWorld m; m.enter(15); m.visited|=(1u<<static_cast<unsigned>(AreaId::KelleySquare))|(1u<<static_cast<unsigned>(AreaId::WorcesterCommon));
   BossProgress p; const auto map=mapText(m,p);
@@ -166,5 +165,5 @@ int main() {
   s.step(idle(),15); in=idle(); in[0].interact=true; s.step(in,15);
   require(s.world.area==AreaId::SouthbridgeStreet && s.totalityWall.interactionsThisVisit==1,"standing at the wall still examines it");
  }
- std::cout<<"street connectivity checks="<<checks<<" PASS; 2 cross-street links, 4 gates, no save-format change\n";
+ std::cout<<"street connectivity checks="<<checks<<" PASS\n";
 }

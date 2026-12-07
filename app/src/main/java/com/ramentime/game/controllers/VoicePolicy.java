@@ -41,6 +41,61 @@ final class VoicePolicy {
   String region=lower.contains("en-us")?"US":lower.contains("en-gb")?"UK":lower.contains("en-au")?"AU":"EN";
   return "Natural "+(index+1)+" ("+region+")";
  }
+ /** Extract a leading character/boss speaker prefix ("Mara: hello" -> "Mara"),
+  * or "" for narrator/HUD lines (skips system prefixes like "Next:", "Route to ...:",
+  * "West gate:", "Settings:"). */
+ static String extractSpeaker(String text) {
+  if(text==null) return "";
+  int colon=text.indexOf(':');
+  if(colon<=1 || colon>32) return "";
+  String candidate=text.substring(0,colon).trim();
+  if(candidate.isEmpty() || candidate.contains("\n")) return "";
+  String lower=candidate.toLowerCase(java.util.Locale.ROOT);
+  if(lower.equals("next") || lower.equals("details") || lower.equals("detail")
+     || lower.equals("seals") || lower.equals("plaques") || lower.equals("locals")
+     || lower.startsWith("route to") || lower.startsWith("guarded gate")
+     || lower.endsWith("gate") || lower.startsWith("player ")
+     || lower.startsWith("reading voice") || lower.startsWith("voice style")
+     || lower.startsWith("character voices") || lower.startsWith("ui scale")
+     || lower.startsWith("render quality")) return "";
+  return candidate;
+ }
+ /** Strip the "Speaker: " prefix when a character voice speaks the line directly. */
+ static String stripSpeakerPrefix(String text) {
+  String sp=extractSpeaker(text);
+  if(sp.isEmpty()) return text==null?"":text;
+  int colon=text.indexOf(':');
+  return colon>=0?text.substring(colon+1).trim():text;
+ }
+ /** Deterministic natural voice slot (0..voiceCount-1) for a named character so
+  * different NPCs, chefs, and bosses each speak with their own consistent voice. */
+ static int characterVoiceSlot(String speaker,int voiceCount) {
+  if(speaker==null || speaker.isEmpty() || voiceCount<=1) return 0;
+  int h=0x811c9dc5;
+  for(int i=0;i<speaker.length();i++) { h^=Character.toLowerCase(speaker.charAt(i)); h*=16777619; }
+  return Math.floorMod(h,voiceCount);
+ }
+ /** Subtle natural pitch multiplier per character (stays within human range 0.89..1.08). */
+ static float characterPitch(String speaker) {
+  if(speaker==null || speaker.isEmpty()) return 1.0f;
+  String lower=speaker.toLowerCase(java.util.Locale.ROOT);
+  // Deeper, resonant timbre for heavy bosses and titans.
+  if(lower.contains("titan") || lower.contains("emperor") || lower.contains("warden")
+     || lower.contains("rooster") || lower.contains("susano") || lower.contains("conductor")) return 0.90f;
+  // Slightly brighter timbre for upbeat/energetic characters.
+  if(lower.contains("chick") || lower.contains("bantam") || lower.contains("june")
+     || lower.contains("mara") || lower.contains("mei") || lower.contains("elena")) return 1.05f;
+  int h=characterVoiceSlot(speaker,5);
+  float[] offsets={0.93f,0.97f,1.00f,1.03f,1.06f};
+  return offsets[h];
+ }
+ /** Subtle natural cadence multiplier per character (0.96..1.05). */
+ static float characterRate(String speaker) {
+  if(speaker==null || speaker.isEmpty()) return 1.0f;
+  int h=characterVoiceSlot(speaker,4);
+  float[] offsets={0.96f,0.99f,1.02f,1.05f};
+  return offsets[h];
+ }
  static boolean shouldSpeak(boolean enabled,boolean muted,boolean ready,boolean closed) { return enabled && !muted && ready && !closed; }
  /** The packed native event is "<sequence>\n<stopSequence>\n<text>".
   * Malformed input yields -1 (sequence/stop) or "" (text): the poll

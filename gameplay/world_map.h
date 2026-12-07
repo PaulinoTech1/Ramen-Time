@@ -98,12 +98,12 @@ inline MapRoute mapRoute(AreaId from,AreaId to,unsigned knownAreas=(1u<<static_c
  MapRoute route;
  if(from==AreaId::Count || to==AreaId::Count) return route;
  if(from==to) { route.path.push_back(from); return route; }
- std::array<int,10> prev{}; prev.fill(-1);
- std::array<float,10> dist{}; dist.fill(0);
+ std::array<int,kWorldAreas> prev{}; prev.fill(-1);
+ std::array<float,kWorldAreas> dist{}; dist.fill(0);
  std::queue<AreaId> q; q.push(from); prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
  while(!q.empty()) {
   const auto cur=q.front(); q.pop();
-  for(int i=0;i<10;i++) {
+  for(int i=0;i<kWorldAreas;i++) {
    const auto next=static_cast<AreaId>(i);
    if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
    if(prev[static_cast<std::size_t>(next)]>=0) continue;
@@ -166,6 +166,8 @@ inline const char* guidanceAreaName(AreaId id) {
   case AreaId::SouthbridgeStreet: return "Southbridge Street";
   case AreaId::NorwichStreet: return "Norwich Street";
   case AreaId::QuinsigamondLake: return "Quinsigamond Lake";
+  case AreaId::ShrewsburyStreet: return "Shrewsbury Street";
+  case AreaId::ElmPark: return "Elm Park";
   default: return "Worcester";
  }
 }
@@ -184,6 +186,8 @@ inline const char* areaShortPhrase(AreaId id) {
   case AreaId::SouthbridgeStreet: return "on Southbridge Street";
   case AreaId::NorwichStreet: return "on Norwich Street";
   case AreaId::QuinsigamondLake: return "at Quinsigamond Lake";
+  case AreaId::ShrewsburyStreet: return "on Shrewsbury Street";
+  case AreaId::ElmPark: return "in Elm Park";
   default: return "in Worcester";
  }
 }
@@ -301,7 +305,7 @@ inline BossId livingGateGuard(AreaId area,int side,const BossProgress& progress)
 // Early-game ground arrow: visible from the start through the
 // post-first-loss errand and the first seal, then it turns off.
 // A single constant: hide once sealCount is at least this many.
-inline constexpr int kWayfindingArrowSealLimit=1;
+inline constexpr int kWayfindingArrowSealLimit=kSealCount; // Keep the 3D ground direction arrow active through all 14 seals for intuitive navigation
 // Hide only inside the radius-1 gate trigger: at 1.5 the arrow vanished
 // half a unit before the prompt zone, leaving the last stretch to a
 // gate unguided when text was hidden.
@@ -365,12 +369,12 @@ inline ObjectiveRoute objectiveRoute(AreaId from,AreaId to,const BossProgress& p
   route=ObjectiveRoute{};
   if(from==AreaId::Count || to==AreaId::Count) return false;
   if(from==to) { route.path.push_back(from); return true; }
-  std::array<int,10> prev{}; prev.fill(-1);
-  std::array<float,10> dist{}; dist.fill(0);
+  std::array<int,kWorldAreas> prev{}; prev.fill(-1);
+  std::array<float,kWorldAreas> dist{}; dist.fill(0);
   std::queue<AreaId> q; q.push(from); prev[static_cast<std::size_t>(from)]=static_cast<int>(from);
   while(!q.empty()) {
    const auto cur=q.front(); q.pop();
-   for(int i=0;i<10;i++) {
+   for(int i=0;i<kWorldAreas;i++) {
     const auto next=static_cast<AreaId>(i);
     if((knownAreas&(1u<<static_cast<unsigned>(i)))==0) continue;
     if(prev[static_cast<std::size_t>(next)]>=0) continue;
@@ -437,7 +441,7 @@ inline std::string mapText(const DistrictWorld& world,const BossProgress& progre
  if(!allSealsCollected(progress)) out+=". Defeat the seal holders to open the final Golden Chicken rematch";
  out+=".\n";
  // The outdoor chain west to east, then the Technocopia interiors.
- static constexpr AreaId order[10]={AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
+ static constexpr AreaId order[12]={AreaId::ElmPark,AreaId::NorwichStreet,AreaId::WorcesterCommon,AreaId::PortlandStreet,AreaId::Market,AreaId::Canal,AreaId::KelleySquare,AreaId::SouthbridgeStreet,AreaId::QuinsigamondLake,AreaId::ShrewsburyStreet,AreaId::TechnocopiaLobby,AreaId::TechnocopiaResearch};
  for(const auto id:order) {
   const auto& def=kAreas[static_cast<std::size_t>(id)];
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0;

@@ -61,6 +61,9 @@
 #include "technocopia.h"
 #include "boss_progress.h"
 #include "boss_encounter.h"
+#include "boss_dialogue.h"
+#include "ramen_shops.h"
+#include "street_pets.h"
 #include "campaign.h"
 #include "convergence.h"
 #include "domain_show.h"
@@ -325,11 +328,15 @@ struct Session {
  // spaced out so it never happens on the first crossing or back-to-back.
  unsigned gateInteractions{};
  unsigned lastGateAmbushAt{};
+ // Street pets (neighborhood Worcester cats & dogs) and district ramen shop
+ // cooldowns — purely transient, zero save-format changes.
+ StreetPets streetPets{};
+ std::array<int,kDistrictShopCount> shopCooldownTicks{};
  // Picks an undefeated regional boss for an occasional open-gate ambush, or
  // BossId::Count when this gate crossing should be peaceful travel.
  BossId gateAmbushBoss(AreaId from,int side,AreaId dest) const {
   if(dest==AreaId::Count || dest==AreaId::Market) return BossId::Count; // heading home to the Market is always safe
-  if(gateInteractions<1) return BossId::Count; // first gate crossing stays peaceful
+  if(gateInteractions<2) return BossId::Count; // first gate crossing stays peaceful
   if(lastGateAmbushAt>0 && (gateInteractions-lastGateAmbushAt)<3) return BossId::Count; // never back-to-back
   const unsigned h=(gateInteractions*2654435761u)^(static_cast<unsigned>(from)*31u)^(static_cast<unsigned>(dest)*17u)^static_cast<unsigned>(side+4);
   const bool roll=((h%4u)==0u) || ((gateInteractions-lastGateAmbushAt)>=4);
@@ -1997,6 +2004,21 @@ struct Session {
   // doors route before talk, so they read before the talk prompts.
   const auto doors=doorPromptLines(presence);
   if(!doors.empty()) { if(!head.empty()) head+="\n"; head+=doors; }
+  // District ramen shop & street pet prompts (intuitive hints, low priority)
+  for(unsigned i=0;i<12;i++) {
+   if((presence&(1u<<i))==0 || world.nearGate(i) || bossSpotAt(i)!=BossId::Count) continue;
+   if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
+    if(!head.empty()) head+="\n";
+    head+=playerLabel(i)+": "+districtShopPrompt(*shop);
+   } else {
+    const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
+    if(petIdx>=0) {
+     const auto& pet=streetPets.pets[static_cast<std::size_t>(petIdx)];
+     if(!head.empty()) head+="\n";
+     head+=playerLabel(i)+": Press Confirm to pet "+std::string(pet.name)+" the "+pet.breed+".";
+    }
+   }
+  }
   // NPC interaction selection (Batch 2): players with two or more
   // talk candidates read the selection line here, first among the
   // talk prompts; their individual chat/NPC/walk-up lines are
@@ -2374,6 +2396,8 @@ struct Session {
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
+  const char* intro=bossIntroLine(id);
+  if(intro!=nullptr && *intro!='\0') { ambientText=intro; ambientTextTicks=240; }
   return true;
  }
  // Start the Kettle Warden fight from the Canal pressure house.
@@ -2393,6 +2417,8 @@ struct Session {
   r.discovered=true; r.encountered=true;
   resetRegionalParticipationSeen();
   forceCloseMap(map); // A19: a fight starting closes the map, so the overlay never hides a live fight.
+  const char* intro=bossIntroLine(BossId::GoldenChicken);
+  if(intro!=nullptr && *intro!='\0') { ambientText=intro; ambientTextTicks=240; }
   return true;
  }
  // Start the Susano Chicken fight from the hidden arena (Susano M11).
@@ -2656,23 +2682,18 @@ struct Session {
    // 5, the crownless bowl).
    if(regional->id()==BossId::SusanoChicken) {
     recordSusanoVictory(presence);
+    const char* outro=bossOutroLine(BossId::SusanoChicken);
+    if(outro!=nullptr && *outro!='\0') { ambientText=outro; ambientTextTicks=300; }
    } else {
     const bool domainWon=regional->id()==BossId::GoldenChicken && regional->arena().domainActive;
     const bool gateWasOpen=susanoGateOpen(bossProgress,domain);
     const auto wonId=regional->id();
     recordRegionalVictory(wonId,presence);
     if(domainWon) recordDomainOnFinalGolden(domain);
-    // F10: the victory banner rides ambientText for 240 ticks, the
-    // same transient path as the arrival banner. It OVERWRITES any
-    // live ambient text: ambientTextTicks decays only in the exploring
-    // branch, so text set before or during the fight (the fight-start
-    // announcement, the LIMITLESS spend line) is still live at the
-    // victory tick, and yielding to it would suppress exactly the
-    // gate-opening announcement. Every other claim site overwrites;
-    // only the low-priority arrival banner yields. Transient only:
-    // never saved, decays on the exploring ticks after the fight.
-    ambientText=victoryBannerText(wonId,domainWon,domainWon && !gateWasOpen && susanoGateOpen(bossProgress,domain));
-    ambientTextTicks=240;
+    const std::string banner=victoryBannerText(wonId,domainWon,domainWon && !gateWasOpen && susanoGateOpen(bossProgress,domain));
+    const char* outro=bossOutroLine(wonId);
+    ambientText=(outro!=nullptr && *outro!='\0')?(std::string(outro)+"\n"+banner):banner;
+    ambientTextTicks=300;
    }
    regional.reset();
    // D3 (area-access audit): a fight ends back in live exploration
@@ -4842,6 +4863,9 @@ struct Session {
    // cycle the picks. Picks survive modal open/close because this
    // block runs only on free-exploration ticks and the stored
    // identities persist in the Session members.
+   if(streetPets.area!=world.area) streetPets.rebuildForArea(world.area,clock.day);
+   streetPets.step();
+   for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
    if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
    for(unsigned i=0;i<12;i++) if(npcCycleEdge[i]!=0) cycleTalkSelection(i,npcCycleEdge[i]);
    // Interaction routing (interact button, edge-triggered via the world's
@@ -5510,6 +5534,34 @@ struct Session {
      syncStuggleMemory();
      ambientText=stuggle.currentText(); ambientTextTicks=240;
      world.requireRelease(); return;
+    }
+    // District Ramen Shops: order a signature Worcester bowl (heals party + grants XP treat, never locks movement).
+    if(!world.nearGate(i)) {
+     if(const auto* shop=openShopAt(world.area,world.walkers[i].x,world.walkers[i].z,bossProgress)) {
+      const int shopIdx=static_cast<int>(shop-kDistrictRamenShops.data());
+      for(unsigned p=0;p<12;p++) {
+       if((presence&(1u<<p))==0) continue;
+       arena.players[p].health=std::min(100,arena.players[p].health+shop->healAmount);
+      }
+      if(shopIdx>=0 && shopIdx<kDistrictShopCount && shopCooldownTicks[static_cast<std::size_t>(shopIdx)]==0) {
+       awardXp(presence,shop->bonusXp,false);
+       shopCooldownTicks[static_cast<std::size_t>(shopIdx)]=3600; // 1 min cooldown on bonus XP
+      }
+      ambientText=std::string(shop->chefLine)+" (HP restored)";
+      ambientTextTicks=240;
+      world.requireRelease(); return;
+     }
+    }
+    // Street Pets (LOWEST priority — never steals a gate, boss, shop, landmark, or NPC press):
+    // plays a 1.5s non-blocking petting animation (tail wag / purr / rising hearts) and restores +5 HP.
+    if(!world.nearGate(i)) {
+     const int petIdx=streetPets.nearestPet(world.walkers[i].x,world.walkers[i].z);
+     if(petIdx>=0) {
+      ambientText=streetPets.pet(petIdx,static_cast<int>(i));
+      ambientTextTicks=180;
+      arena.players[i].health=std::min(100,arena.players[i].health+5);
+      world.requireRelease(); return;
+     }
     }
    }
    // C9-1 safe return: Collect (Square) while exploring outside the

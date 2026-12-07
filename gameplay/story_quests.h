@@ -54,7 +54,8 @@ inline int storyBranchClock(int quest) {
   const QuestStageDef* stage=questStage(*rec,s);
   if(stage!=nullptr && stage->advanceKind==StageAdvance::Visit && stage->advanceParam>last) last=stage->advanceParam;
  }
- return last+1;
+ // Quests progress twice as fast so players reach choices and stories without repetitive grinding.
+ return std::max(2,(last+2)/2);
 }
 // Option count: the branch stage's option range size. Zero when the
 // quest has no branch stage.

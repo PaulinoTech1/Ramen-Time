@@ -93,6 +93,22 @@ inline DistrictLook districtLook(AreaId area) {
    add({-2.2f,0.7f,0.f, 1.2f,0.7f,0.45f, 0.30f,0.40f,0.46f});
    add({2.2f,0.7f,1.2f, 1.2f,0.7f,0.45f, 0.30f,0.40f,0.46f});
    break;
+  case AreaId::ShrewsburyStreet:
+   // Worcester's Restaurant Row: warm brick facades, golden patio lantern strips, tasting counter.
+   look={0.31f,0.27f,0.25f, 0.56f,0.24f,0.18f, {}, 0};
+   add({0.f,0.65f,-2.5f, 1.8f,0.65f,0.55f, 0.72f,0.22f,0.16f}); // Tasting Hall counter
+   add({0.f,1.45f,-2.5f, 2.0f,0.08f,0.75f, 0.92f,0.72f,0.22f}); // Golden awning
+   add({-3.6f,0.42f,2.6f, 0.75f,0.42f,0.55f, 0.54f,0.36f,0.22f}); // Sidewalk patio table west
+   add({3.6f,0.42f,2.6f, 0.75f,0.42f,0.55f, 0.54f,0.36f,0.22f}); // Sidewalk patio table east
+   break;
+  case AreaId::ElmPark:
+   // America's oldest public park land (1854): lush green lawn, twin ponds, iconic arched red footbridge, ramen kiosk.
+   look={0.22f,0.44f,0.25f, 0.44f,0.46f,0.42f, {}, 0};
+   add({-3.2f,0.02f,1.8f, 1.9f,0.02f,1.4f, 0.22f,0.48f,0.68f}); // West Elm Park pond
+   add({3.2f,0.02f,1.8f, 1.9f,0.02f,1.4f, 0.22f,0.48f,0.68f}); // East Elm Park pond
+   add({0.f,0.38f,1.8f, 1.5f,0.12f,0.55f, 0.78f,0.18f,0.16f}); // Iconic red arched footbridge
+   add({0.f,0.65f,-2.5f, 1.5f,0.65f,0.5f, 0.52f,0.36f,0.24f}); // Highland Footbridge Ramen Kiosk
+   break;
   case AreaId::Count: break;
  }
  return look;

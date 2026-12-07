@@ -97,7 +97,7 @@ int main() {
   auto in=idle(); in[0].dodge=true; w.step(in,15);
   require(w.scooters[0].riding,"riding before save");
   const auto saved=saveWorld(w);
-  require(saved.rfind("RTWORLD 7 ",0)==0,"the world record is version 7");
+  require(saved.rfind("RTWORLD 8 ",0)==0,"the world record is version 8");
   DistrictWorld restored;
   require(loadWorld(saved,restored) && saveWorld(restored)==saved,"RTWORLD 6 roundtrip is exact");
   require(restored.scooters[0].owned && !restored.scooters[0].riding,"ownership persists, riding resets on load");

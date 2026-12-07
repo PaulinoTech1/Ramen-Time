@@ -146,7 +146,7 @@ int main() {
   // shipped suite pinned 2; that miscount was masked in the integrated
   // tree by the D2 helper timeout and fails in the stream1 tree too.)
   require(w.area==AreaId::KelleySquare && w.visits[2]==3,"the Common south returns to Kelley Square via Main Street, with Confirm");
-  require(saveWorld(w).rfind("RTWORLD 7 ",0)==0,"seamless travel needs no save-format change (still RTWORLD 7)");
+  require(saveWorld(w).rfind("RTWORLD 8 ",0)==0,"seamless travel writes the current world format");
  }
  // --- gateCooldown prevents an immediate bounce-back ---
  {

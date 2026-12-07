@@ -69,7 +69,7 @@ ramen::Narrative completed() { ramen::Narrative n; for(int i=0;i<6;i++) { n.emit
 }
 int main() {
  using namespace ramen;
- require(validWorldDefinitions() && kAreas.size()==10 && kAreas[0].east==AreaId::Canal && kAreas[1].west==AreaId::Market && kAreas[1].east==AreaId::KelleySquare && kAreas[2].west==AreaId::Canal && kAreas[2].east==AreaId::SouthbridgeStreet && kAreas[7].west==AreaId::KelleySquare && kAreas[7].east==AreaId::QuinsigamondLake && kAreas[9].west==AreaId::SouthbridgeStreet && kAreas[9].east==AreaId::Count && kAreas[4].west==AreaId::WorcesterCommon && kAreas[3].east==AreaId::PortlandStreet && kAreas[3].west==AreaId::NorwichStreet && kAreas[8].east==AreaId::WorcesterCommon && kAreas[8].west==AreaId::Count && kAreas[5].west==AreaId::Count && kAreas[6].east==AreaId::Count && kAreas[3].south==AreaId::KelleySquare && kAreas[2].north==AreaId::WorcesterCommon && kAreas[7].north==AreaId::PortlandStreet && kAreas[4].south==AreaId::SouthbridgeStreet,"ten named areas: the outdoor chain is bidirectional and the Technocopia interiors have no street gates");
+ require(validWorldDefinitions() && kAreas.size()==12 && kAreas[0].east==AreaId::Canal && kAreas[1].west==AreaId::Market && kAreas[1].east==AreaId::KelleySquare && kAreas[2].west==AreaId::Canal && kAreas[2].east==AreaId::SouthbridgeStreet && kAreas[7].west==AreaId::KelleySquare && kAreas[7].east==AreaId::QuinsigamondLake && kAreas[9].west==AreaId::SouthbridgeStreet && kAreas[9].east==AreaId::ShrewsburyStreet && kAreas[4].west==AreaId::WorcesterCommon && kAreas[3].east==AreaId::PortlandStreet && kAreas[3].west==AreaId::NorwichStreet && kAreas[8].east==AreaId::WorcesterCommon && kAreas[8].west==AreaId::ElmPark && kAreas[5].west==AreaId::Count && kAreas[6].east==AreaId::Count && kAreas[3].south==AreaId::KelleySquare && kAreas[2].north==AreaId::WorcesterCommon && kAreas[7].north==AreaId::PortlandStreet && kAreas[4].south==AreaId::SouthbridgeStreet,"twelve named areas: the outdoor chain is bidirectional and the Technocopia interiors have no street gates");
  for(const auto* name:kWorldShops) require(std::string(name).find("Ramen")!=std::string::npos,"all commercial storefronts fictional ramen shops");
  bool bayState=false; for(const auto* name:kWorldShops) if(std::string(name)=="Bay State Ramen and Soup Room") bayState=true;
  require(bayState,"Boss's example shop is on the street");
@@ -105,9 +105,9 @@ int main() {
  w.enter(15); cache(w); require(!w.travel(0,15),"no remote teleport without walking to gate");
  w.walkers[3]={1.8f,5.f}; // clear slot 2's lane: this pin measures pure walk speed, and walker separation legitimately nudges a walker who reaches a teammate (pinned separately below)
  const float x=w.walkers[2].x; auto in=idle(); in[2].x=1; for(int t=0;t<60;t++) w.step(in,15);
- require(std::abs(w.walkers[2].x-x-2.4f)<.001f && w.walkers[0].x== -1.8f,"per-slot 2.4 units/sec walking only");
+ require(std::abs(w.walkers[2].x-x-kWalkSpeedPerTick*60.f)<.001f && w.walkers[0].x== -1.8f,"per-slot walking uses the configured speed");
  const auto before=w.walkers[1]; in=idle(); in[1].x=1; in[1].z=1; for(int t=0;t<60;t++) w.step(in,15);
- const float dx=w.walkers[1].x-before.x,dz=w.walkers[1].z-before.z; require(std::abs(std::sqrt(dx*dx+dz*dz)-2.4f)<.001f,"normalized diagonal speed");
+ const float dx=w.walkers[1].x-before.x,dz=w.walkers[1].z-before.z; require(std::abs(std::sqrt(dx*dx+dz*dz)-kWalkSpeedPerTick*60.f)<.001f,"normalized diagonal speed");
  const auto stop=w.walkers[0]; in=idle(); in[0].x=1; in[0].connected=false; w.step(in,15); require(w.walkers[0].x==stop.x,"disconnect freezes walker");
  in[0].connected=true; w.step(in,14); require(w.walkers[0].x==stop.x,"absent slot cannot walk"); in[0].cancel=true; w.step(in,15); require(w.walkers[0].x==stop.x,"cancelled slot cannot walk");
  in=idle(); in[0].x=std::numeric_limits<float>::quiet_NaN(); in[0].z=std::numeric_limits<float>::infinity(); w.step(in,15); require(validWorld(w) && w.walkers[0].x==stop.x,"invalid input floats neutralized");
@@ -267,7 +267,7 @@ int main() {
   const auto v3="RTWORLD 3 "+std::to_string(mealHash(v3p.str()))+"\n"+v3p.str();
   DistrictWorld migrated; require(loadWorld(v3,migrated),"a v3 world record still loads");
   require(migrated.area==AreaId::Canal && migrated.visits[7]==0 && (migrated.visited&128u)==0 && migrated.visits[8]==0 && (migrated.visited&256u)==0 && migrated.visits[9]==0 && (migrated.visited&512u)==0,"v3 migration leaves Southbridge and Norwich Streets and Quinsigamond Lake unvisited");
-  require(saveWorld(migrated).rfind("RTWORLD 7 ",0)==0,"a migrated world re-saves as version 7");
+  require(saveWorld(migrated).rfind("RTWORLD 8 ",0)==0,"a migrated world re-saves as version 8");
  }
  // A v4 record (eight visit counts) migrates: Norwich Street starts unvisited.
  {
@@ -276,7 +276,7 @@ int main() {
   const auto v4="RTWORLD 4 "+std::to_string(mealHash(v4p.str()))+"\n"+v4p.str();
   DistrictWorld migrated; require(loadWorld(v4,migrated),"a v4 world record still loads");
   require(migrated.area==AreaId::Canal && migrated.visits[8]==0 && (migrated.visited&256u)==0 && migrated.visits[9]==0 && (migrated.visited&512u)==0,"v4 migration leaves Norwich Street and Quinsigamond Lake unvisited");
-  require(saveWorld(migrated).rfind("RTWORLD 7 ",0)==0,"a v4-migrated world re-saves as version 7");
+  require(saveWorld(migrated).rfind("RTWORLD 8 ",0)==0,"a v4-migrated world re-saves as version 8");
  }
  // A v5 record (nine visit counts) migrates: Quinsigamond Lake starts unvisited.
  {
@@ -285,7 +285,7 @@ int main() {
   const auto v5="RTWORLD 5 "+std::to_string(mealHash(v5p.str()))+"\n"+v5p.str();
   DistrictWorld migrated; require(loadWorld(v5,migrated),"a v5 world record still loads");
   require(migrated.area==AreaId::Canal && migrated.visits[9]==0 && (migrated.visited&512u)==0,"v5 migration leaves Quinsigamond Lake unvisited");
-  require(saveWorld(migrated).rfind("RTWORLD 7 ",0)==0,"a v5-migrated world re-saves as version 7");
+  require(saveWorld(migrated).rfind("RTWORLD 8 ",0)==0,"a v5-migrated world re-saves as version 8");
  }
  const auto saved=saveWorld(w); DistrictWorld restored; require(loadWorld(saved,restored) && saveWorld(restored)==saved,"area positions visits roundtrip"); cache(restored);
  const auto worldBefore=saveWorld(restored); restored.unload(); for(const auto& slot:restored.details) require(slot.chunk== -1 && slot.count==0,"detail payload actually evicted"); require(saveWorld(restored)==worldBefore,"eviction never deletes persistent records"); restored.refresh(15); cache(restored);
@@ -293,7 +293,7 @@ int main() {
  rejects(""); rejects(std::string(1025,'x')); rejects("RTWORLD 7 0\n0");
  for(const char* p:{"2 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","0 1 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 5 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 -1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 1 3 1 100001 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 8 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 4 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 nan 0 0 0 0 0 0 0 1 1 1 1","1 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 trailing","1 0 1 1 0 0 0"}) rejects(record(p));
  for(std::size_t i=0;i<saved.size();i++) { auto bad=saved; bad[i]=bad[i]=='8'?'7':'8'; rejects(bad); }
- auto future=saved; future[8]='8'; rejects(future);
+ auto future=saved; future[8]='9'; rejects(future);
  HEAP_SESSION(fresh); require(!fresh.beginExploration(15),"opening cannot be bypassed"); fresh.opening=MarketOpening::afterOrder(); require(!fresh.beginExploration(15),"live fight cannot be bypassed");
  HEAP_SESSION(s); readyInto(s); s.story=completed(); s.cat.relationships[1].trust=65; s.cat.customerShared=true; require(s.cat.adopt(1,s.story)==CatResult::Adopted,"adoption fixture"); s.meal.diners[2].tray[1]=1; s.weather.phase=WeatherPhase::Rain; s.weather.wetness=777;
  s.story.talk(); require(!s.beginExploration(15),"cannot drop active customer dialogue"); s.story.close(); s.cat.menuOpen=true; require(!s.beginExploration(15),"cannot drop active cat menu"); s.cat.close();
@@ -307,10 +307,9 @@ int main() {
  walkToGate(copy.world,0,-1); copy.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated=true; copy.refreshGateGuards(); // the Canal west return is guarded by the Tonkotsu Titan (gate-guard feature): the return leg defeats it first, so the restaurant-reconnect assertion keeps its meaning
  cross(copy.world); require(copy.world.area==AreaId::Market && copy.openCounter() && !copy.world.exploring,"return reconnects Market restaurant"); require(copy.cat.adopter==1 && copy.story.complete() && copy.weather.raining() && copy.catWeather()==CatWeather::Calm,"Market indoor cat sheltered while weather record and quest stay linked");
  require(copy.openCat() && catText(copy.cat,copy.story,15,copy.catWeather()).find(kCatSafetyNotice)!=std::string::npos,"exact feeding notice remains after reload"); copy.cat.close();
- // The restored counter visit activates story quests; a pending branch
- // (Perfect Pressure, the Debate, Topology of Rain at visit 7) holds the
- // counter until the player chooses, so resolve them before walking away.
- for(int drain=0; drain<5 && storyPendingQuest(copy.quests,copy.story.visits,StoryTrigger::Counter)!=-1; drain++) {
+ // A restored counter visit can make several story branches eligible.
+ // Resolve them through input before exercising travel again.
+ for(std::size_t drain=0; drain<kStoryQuestOrder.size() && storyPendingQuest(copy.quests,copy.story.visits,StoryTrigger::Counter)!=-1; drain++) {
   copy.step(idle(),15);
   auto choose=idle(); choose[0].interact=true; copy.step(choose,15);
  }
@@ -437,10 +436,11 @@ int main() {
    wnr.walkers[0]={0.f,0.f};
    require(wnr.gateSide(0)==0 && wnr.gateDestination(0)==AreaId::Count && wnr.gatePrompt(0).empty(),"away from a gate there is no destination or prompt");
    require(wnr.gateLine(0).find(" walking")!=std::string::npos && wnr.gateLine(0).find("AT GATE")==std::string::npos,"away from a gate the status line says walking");
-   // Boundary: the trigger is radius 1, so 1.0 inside counts, 1.01 out does not.
-   wnr.walkers[0]={-5.f,0.f};
-   require(wnr.gateDestination(0)==AreaId::PortlandStreet,"the trigger boundary counts as inside");
-   wnr.walkers[0]={-4.99f,0.f};
+   // Probe both sides of the trigger boundary without float rounding at equality.
+   const float west=kAreas[static_cast<std::size_t>(wnr.area)].westGateX;
+   wnr.walkers[0]={west+kGateTriggerRadius-.01f,0.f};
+   require(wnr.gateDestination(0)==AreaId::PortlandStreet,"just inside the trigger shows the destination");
+   wnr.walkers[0]={west+kGateTriggerRadius+.01f,0.f};
    require(wnr.gateDestination(0)==AreaId::Count,"one step outside the trigger clears the prompt");
    // Cross-street gates: Kelley Square north -> Common via Main Street.
    wnr.area=AreaId::KelleySquare; wnr.refresh(1);

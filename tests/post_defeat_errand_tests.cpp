@@ -104,7 +104,7 @@ int main() {
   s.world.area=AreaId::WorcesterCommon;
   require(has(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Common beat routes through the Collect retreat: the south gate is guarded");
   s.world.area=AreaId::NorwichStreet;
-  require(has(s.explorationGoal(),"Take the east gate") && lacks(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Norwich beat points east toward Southbridge; Collect is only used when the first hop is guarded");
+  require(has(s.explorationGoal(),"Take the north gate via Foster Street") && lacks(s.explorationGoal(),"Press Square (Collect) to return to the Market"),"the Norwich beat points through the Canal toward Southbridge; the first hop is unguarded");
   s.world.area=AreaId::TechnocopiaLobby;
   require(has(s.explorationGoal(),"Exit to Portland Street, then take the south gate"),"the Technocopia beat names the exit and the south gate");
   s.world.area=AreaId::Market;
@@ -169,7 +169,7 @@ int main() {
   const auto savedWorld=saveWorld(s.world);
   require(savedProgress.rfind("RTPROGRESS 4 ",0)==0,"the progress record keeps its version");
   require(savedMiss.rfind("RTMISSIN 1 ",0)==0,"the interior record keeps its version");
-  require(savedWorld.rfind("RTWORLD 7 ",0)==0,"the world record keeps its version");
+  require(savedWorld.rfind("RTWORLD 8 ",0)==0,"the errand writes the current world format");
   HEAP_SESSION(r);
   require(loadProgress(savedProgress,r.progress),"the progress record restores");
   require(loadMissRamenInterior(savedMiss,r.missInterior),"the interior record restores");
