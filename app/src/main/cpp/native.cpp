@@ -1269,18 +1269,25 @@ void drawCounter(const ramen::Restaurant& r,unsigned presence) {
 }
 }
 namespace {
-void drawMap() { // the world map schematic (M12): a row of area boxes, west to east, plus the Technocopia interiors below
+void drawMap() { // the world map schematic (M12 + FULL-RUN-1 12-area layout): 10 outdoor districts west-to-east without overlap, plus Technocopia below Portland Street
  const auto& world=session.world; const auto& progress=session.bossProgress;
  static constexpr ramen::AreaId order[12]={ramen::AreaId::ElmPark,ramen::AreaId::NorwichStreet,ramen::AreaId::WorcesterCommon,ramen::AreaId::PortlandStreet,ramen::AreaId::Market,ramen::AreaId::Canal,ramen::AreaId::KelleySquare,ramen::AreaId::SouthbridgeStreet,ramen::AreaId::QuinsigamondLake,ramen::AreaId::ShrewsburyStreet,ramen::AreaId::TechnocopiaLobby,ramen::AreaId::TechnocopiaResearch};
- box(0,-.22f,0,8.5f,.2f,6,.25f,.27f,.29f);
+ box(0,-.22f,.4f,9.2f,.2f,5.6f,.25f,.27f,.29f);
+ // Connecting rail linking the 10 outdoor districts west-to-east and the Technocopia spur beneath Portland Street (index 3, x=-2.4).
+ box(0,.02f,-1.2f,7.2f,.05f,.14f,.42f,.46f,.52f);
+ box(-2.4f,.02f,.95f,.12f,.05f,2.15f,.42f,.46f,.52f);
  for(int i=0;i<12;i++) {
-  const auto id=order[i]; const float x=-7.7f+1.4f*static_cast<float>(i); const float z=id==ramen::AreaId::TechnocopiaLobby||id==ramen::AreaId::TechnocopiaResearch?2.5f:-1.f;
+  const auto id=order[i];
+  const bool isLobby=(id==ramen::AreaId::TechnocopiaLobby);
+  const bool isResearch=(id==ramen::AreaId::TechnocopiaResearch);
+  const float x=(isLobby||isResearch)?-2.4f:(-7.2f+1.6f*static_cast<float>(i));
+  const float z=isLobby?1.35f:isResearch?3.1f:-1.2f;
   const bool visited=(world.visited&(1u<<static_cast<unsigned>(id)))!=0; const bool current=world.area==id; const bool dest=session.mapDestinationEffective()==id; // Day 3 G3: the gold marker plots the effective destination (manual pick, or the objective default when none is picked)
-  box(x,current?.5f:.25f,z,1,.5f,1,visited?.2f:.08f,visited?.68f:.1f,visited?.95f:.12f); // visited areas are blue, unvisited are dark
-  if(current) box(x,1.1f,z,.3f,.3f,.3f,1,1,1); // the player is a white marker above the current area
-  if(dest && visited) box(x,.9f,z,.5f,.15f,.5f,1,.8f,.2f); // H-F6: the destination is a gold marker, visited areas only (the text map withholds an unvisited destination's name)
-  for(int bidx=0;bidx<ramen::kBossCount;bidx++) { const auto bid=static_cast<ramen::BossId>(bidx); if(ramen::bossMapArea(bid)!=id) continue; const auto& rec=progress.bosses[static_cast<std::size_t>(bidx)]; if(!rec.discovered) continue; box(x+.6f,.6f,z,.2f,.2f,.2f,rec.defeated?.3f:.9f,rec.defeated?.9f:.17f,.3f); } // a discovered boss is a marker (green beaten, red challenge)
-  if(session.historicalMap.discoveredInArea(id)>0) box(x-.6f,.6f,z,.2f,.2f,.2f,1,.75f,.2f); // a discovered historical site is an amber marker (M15)
+  box(x,current?.5f:.25f,z,.68f,.45f,.72f,visited?.2f:.08f,visited?.68f:.1f,visited?.95f:.12f); // visited areas are blue, unvisited are dark; half-width 0.68 leaves crisp 0.24 gaps (no overlap)
+  if(current) box(x,1.05f,z,.28f,.28f,.28f,1,1,1); // the player is a white marker above the current area
+  if(dest && visited) box(x,.86f,z,.44f,.14f,.44f,1,.8f,.2f); // H-F6: the destination is a gold marker, visited areas only (the text map withholds an unvisited destination's name)
+  for(int bidx=0;bidx<ramen::kBossCount;bidx++) { const auto bid=static_cast<ramen::BossId>(bidx); if(ramen::bossMapArea(bid)!=id) continue; const auto& rec=progress.bosses[static_cast<std::size_t>(bidx)]; if(!rec.discovered) continue; box(x+.42f,.58f,z,.18f,.18f,.18f,rec.defeated?.3f:.9f,rec.defeated?.9f:.17f,.3f); } // a discovered boss is a marker (green beaten, red challenge)
+  if(session.historicalMap.discoveredInArea(id)>0) box(x-.42f,.58f,z,.18f,.18f,.18f,1,.75f,.2f); // a discovered historical site is an amber marker (M15)
  }
 }
 void drawWayfindingArrow(unsigned presence) {

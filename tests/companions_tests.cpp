@@ -118,6 +118,18 @@ int main() {
   // Persistent isolation: companion slots 1 & 2 earned 0 mastery XP and 0 tickets.
   CHECK(s->mastery[1].xp[0] == 0 && s->mastery[2].xp[0] == 0, "companions do not leak mastery XP");
   CHECK(s->meal.diners[1].tickets == t1Before && s->meal.diners[2].tickets == t2Before, "companions do not modify meal.diners");
+
+  // 3b. Crew-to-crew revive: when human is healthy and Wren is down, Theo revives Wren!
+  a.players[0].health = 100;
+  a.players[1].x = -1.0f; a.players[1].z = 3.5f; a.players[1].health = 100;
+  a.players[2].x = -2.0f; a.players[2].z = 3.5f; a.players[2].health = 0;
+  std::visit([](auto& e) { e.boss.x = 5.0f; e.boss.z = -3.0f; }, s->regional->enc);
+  bool crewRevived = false;
+  for (int t = 0; t < 240; ++t) {
+   s->step(in, 1u);
+   if (s->regional.has_value() && s->regional->arena().players[2].health > 0) { crewRevived = true; break; }
+  }
+  CHECK(crewRevived, "living companion revives downed fellow companion when human is safe");
  }
 
  // 4. Poison cure priority
