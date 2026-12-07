@@ -25,6 +25,8 @@ struct StreetPet {
  int petAnimTicks{}; // >0 while happily reacting to being petted (non-blocking)
  int pettingPlayer{-1};
  int petCooldown{};
+ int followPlayer{-1}; // AAA Slice 3.3: dogs trot happily alongside a player briefly after petting
+ int followTicks{};
  std::uint32_t rng{1u};
  std::uint32_t nextRand() { rng=rng*1664525u+1013904223u; return rng; }
  float rand01() { return static_cast<float>((nextRand()>>8)&0xFFFFu)/65535.f; }
@@ -84,7 +86,7 @@ struct StreetPets {
    pets[static_cast<std::size_t>(count++)]=p;
   }
  }
- void step() {
+ void step(const float* playerX=nullptr,const float* playerZ=nullptr,unsigned presence=0u) {
   for(int i=0;i<count;i++) {
    auto& p=pets[static_cast<std::size_t>(i)];
    if(p.petCooldown>0) --p.petCooldown;
@@ -93,6 +95,26 @@ struct StreetPets {
     p.walkPhase+=0.35f; // excited tail wag / purr bounce
     if(p.petAnimTicks==0) p.pettingPlayer=-1;
     continue;
+   }
+   if(p.kind==PetKind::Dog && p.followTicks>0) {
+    --p.followTicks;
+    if(p.followTicks==0) p.followPlayer=-1;
+    else if(playerX!=nullptr && playerZ!=nullptr && p.followPlayer>=0 && p.followPlayer<12 && ((presence&(1u<<static_cast<unsigned>(p.followPlayer)))!=0u)) {
+     const float dx=playerX[p.followPlayer]-p.x,dz=playerZ[p.followPlayer]-p.z;
+     const float dist=std::sqrt(dx*dx+dz*dz);
+     if(dist>1.25f && dist<7.5f) {
+      const float inv=1.f/dist;
+      const float stepSpd=0.036f;
+      const float nx=p.x+dx*inv*stepSpd,nz=p.z+dz*inv*stepSpd;
+      if(petSpotClear(area,nx,nz)) {
+       p.x=nx; p.z=nz;
+       p.dirX=dx*inv; p.dirZ=dz*inv;
+       p.walkPhase+=0.30f;
+       p.waitTicks=0;
+       continue;
+      }
+     }
+    }
    }
    if(p.waitTicks>0) {
     --p.waitTicks;
@@ -130,6 +152,7 @@ struct StreetPets {
   p.petAnimTicks=kPetAnimDurationTicks;
   p.pettingPlayer=player;
   p.petCooldown=kPetInteractCooldown;
+  if(p.kind==PetKind::Dog) { p.followPlayer=player; p.followTicks=240; }
   p.vx=0.f; p.vz=0.f;
   if(p.kind==PetKind::Dog)
    return raining

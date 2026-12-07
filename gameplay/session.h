@@ -373,7 +373,9 @@ struct Session {
   return computeWorcesterLedger(bossProgress,world,quests,progress,static_cast<unsigned>(cooking.firstCookedMask),districtShopsTastedMask,easterEggs,wave3Lore,wooBoxes);
  }
  std::string worcesterLedgerText() const {
-  return formatWorcesterLedger(worcesterLedger(),kaedama);
+  std::string out=formatWorcesterLedger(worcesterLedger(),kaedama)+"\n"+formatRamenPassport(districtShopsTastedMask);
+  if(activeShopBuff!=ShopBuffKind::None && activeShopBuffTicks>0) out+=" | Active Buff: "+std::string(shopBuffLabel(activeShopBuff));
+  return out;
  }
  FifthBowlEpilogue epilogue{};
  std::string epilogueText(unsigned presence) const {
@@ -396,6 +398,8 @@ struct Session {
  void setProgressionV2(bool enabled) { progressionV2Enabled=enabled; }
  KaedamaState kaedama{};
  unsigned districtShopsTastedMask{0u};
+ ShopBuffKind activeShopBuff{ShopBuffKind::None};
+ int activeShopBuffTicks{0};
  std::array<std::uint64_t,kBossCount> openWorldBestTicks{};
  std::string dailyChalkboardText() const {
   return formatDailyChalkboard(clock.day,bossProgress,kaedama);
@@ -3298,6 +3302,7 @@ struct Session {
  // minimum 1) for a repeat boss win. Amounts of 0 or less are a no-op.
  void awardXp(unsigned presence,int amount,bool isRepeat) {
   if(amount<=0) return;
+  if(activeShopBuff==ShopBuffKind::BonusXp && activeShopBuffTicks>0) amount=(amount*120+99)/100;
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    auto& c=levels[i];
    if(addXp(c,amount,isRepeat)) grantLevelRewards(i,c.level);
@@ -5160,8 +5165,14 @@ struct Session {
    // cycle the picks. Picks survive modal open/close because this
    // block runs only on free-exploration ticks and the stored
    // identities persist in the Session members.
+   if(activeShopBuffTicks>0) {
+    --activeShopBuffTicks;
+    if(activeShopBuffTicks==0) activeShopBuff=ShopBuffKind::None;
+   }
    if(streetPets.area!=world.area) streetPets.rebuildForArea(world.area,clock.day);
-   streetPets.step();
+   float petPx[12]{},petPz[12]{};
+   for(unsigned pi=0;pi<12;pi++) { petPx[pi]=world.walkers[pi].x; petPz[pi]=world.walkers[pi].z; }
+   streetPets.step(petPx,petPz,presence);
    coop.tickTimers();
    for(unsigned ri=0;ri<12;ri++) {
     if((presence&(1u<<ri))!=0 && in[ri].connected && !in[ri].cancel && in[ri].guard && in[ri].dodge) {
@@ -5865,13 +5876,15 @@ struct Session {
        const unsigned bit=1u<<static_cast<unsigned>(shopIdx);
        const bool firstTaste=(districtShopsTastedMask&bit)==0u;
        districtShopsTastedMask|=bit;
+       activeShopBuff=shopBuffFor(shopIdx);
+       activeShopBuffTicks=kShopBuffDurationTicks;
        if(shopCooldownTicks[static_cast<std::size_t>(shopIdx)]==0) {
         const int xp=progressionV2Enabled?(firstTaste?kDistrictShopFirstXp:kDistrictShopRepeatXp):shop->bonusXp;
         awardXp(presence,xp,false);
         shopCooldownTicks[static_cast<std::size_t>(shopIdx)]=3600; // 1 min cooldown on bonus XP
        }
       }
-      ambientText=chefMilestoneGreeting(shop->chefLine,quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" (HP restored)";
+      ambientText=chefMilestoneGreeting(shop->chefLine,quests.hasAchievement(kAchievementFifthBowl),kaedama.tier,wooBoxes.allFound(),weather.raining())+" (HP restored | "+std::string(shopBuffLabel(activeShopBuff))+" | "+formatRamenPassport(districtShopsTastedMask)+")";
       ambientTextTicks=240;
       world.requireRelease(); return;
      }

@@ -77,4 +77,33 @@ inline const DistrictRamenShop* openShopAt(AreaId area,float px,float pz,const B
 inline std::string districtShopPrompt(const DistrictRamenShop& shop) {
  return std::string("Press Confirm to eat at ")+shop.shopName+" ("+shop.signatureBowl+").";
 }
+// AAA Slice 3.2: Signature transient district buffs & Worcester Ramen Passport
+enum class ShopBuffKind : int { None=0, DodgeSnap=1, ChargedThrow=2, ReviveSpeed=3, BonusXp=4, GuardShield=5 };
+inline constexpr int kShopBuffDurationTicks = 18000; // 5 minutes at 60 Hz
+inline ShopBuffKind shopBuffFor(int shopIdx) {
+ switch (shopIdx) {
+  case 2: return ShopBuffKind::DodgeSnap;    // Union Express Shoyu: +15% dodge recovery & walk snap
+  case 4: return ShopBuffKind::ChargedThrow; // Kelley Square Garlic Chashu: +15% charged throw damage
+  case 9: return ShopBuffKind::ReviveSpeed;  // Elm Park Yuzu-Shio: +20% revive & self-recovery speed
+  case 8: return ShopBuffKind::BonusXp;      // Shrewsbury Truffle-Shoyu Flight: +20% XP gain
+  default: return ShopBuffKind::GuardShield; // Canal Miso-Tonkotsu & others: guard resilience
+ }
+}
+inline const char* shopBuffLabel(ShopBuffKind k) {
+ switch (k) {
+  case ShopBuffKind::DodgeSnap: return "+15% Dodge & Walk Snap";
+  case ShopBuffKind::ChargedThrow: return "+15% Charged Throw Damage";
+  case ShopBuffKind::ReviveSpeed: return "+20% Revive & Recovery Speed";
+  case ShopBuffKind::BonusXp: return "+20% XP Gain";
+  case ShopBuffKind::GuardShield: return "Broth Guard Resilience";
+  default: return "None";
+ }
+}
+inline std::string formatRamenPassport(unsigned tastedMask) {
+ int count = 0;
+ for (int i = 0; i < kDistrictShopCount; ++i) if ((tastedMask & (1u << static_cast<unsigned>(i))) != 0) ++count;
+ std::string out = "Worcester Ramen Passport: " + std::to_string(count) + "/" + std::to_string(kDistrictShopCount) + " shops sampled";
+ if (count == kDistrictShopCount) out += " [MASTER TASTER OF THE 508!]";
+ return out;
+}
 } // namespace ramen

@@ -1365,6 +1365,10 @@ void drawDistrict(unsigned presence) {
     for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) {
       const auto& p = world.walkers[static_cast<std::size_t>(i)];
       drawWalker(i,p.x,p.z,npcTicks,world.walkCycles[static_cast<std::size_t>(i)]);
+      if (session.streetPets.playerIsPetting(i)) {
+        const float bob = 0.08f * std::sin(static_cast<float>(npcTicks) * 0.28f);
+        box(p.x + 0.28f, 1.32f + bob, p.z, 0.14f, 0.14f, 0.14f, 1.00f, 0.45f, 0.58f);
+      }
     }
   } else {
     // Seamless neighbours (Stream 2): the current area plus each loaded
@@ -1634,6 +1638,41 @@ void drawDistrict(unsigned presence) {
         drawNpc(r.x, r.z, r.look, npcTicks);
       }
     }
+    // AAA Slice 3.1 + 3.2: Dusk glowing shop lanterns, diegetic street signs, waving ramen chefs & rising steam puffs
+    {
+      const int hr = session.clock.hour();
+      const bool dusk = (hr >= 17 || hr < 6);
+      if (dusk && (world.area == ramen::AreaId::Market || world.area == ramen::AreaId::Canal ||
+                   world.area == ramen::AreaId::KelleySquare || world.area == ramen::AreaId::ShrewsburyStreet)) {
+        const float glow = 0.85f + 0.15f * std::sin(static_cast<float>(npcTicks) * 0.08f);
+        for (int li = -2; li <= 2; ++li) {
+          const float lx = static_cast<float>(li) * 2.6f;
+          box(lx, 2.35f, -7.8f, 0.16f, 0.22f, 0.16f, 0.98f * glow, (li % 2 == 0 ? 0.26f : 0.72f) * glow, 0.16f);
+        }
+      }
+      // Diegetic street-sign posts at active cross-street links
+      const auto& ad = ramen::kAreas[static_cast<std::size_t>(world.area)];
+      if (ad.north != ramen::AreaId::Count) {
+        box(1.35f, 0.85f, -8.35f, 0.05f, 0.85f, 0.05f, 0.22f, 0.24f, 0.26f);
+        box(1.35f, 1.58f, -8.35f, 0.42f, 0.11f, 0.06f, 0.12f, 0.48f, 0.26f);
+      }
+      if (ad.south != ramen::AreaId::Count) {
+        box(-1.35f, 0.85f, 8.35f, 0.05f, 0.85f, 0.05f, 0.22f, 0.24f, 0.26f);
+        box(-1.35f, 1.58f, 8.35f, 0.42f, 0.11f, 0.06f, 0.12f, 0.48f, 0.26f);
+      }
+      // Lively open district ramen counters: waving chef + rising white steam puffs
+      for (const auto& sh : ramen::kDistrictRamenShops) {
+        if (sh.area != world.area) continue;
+        if (sh.requiredBoss != ramen::BossId::Count &&
+            !session.bossProgress.bosses[static_cast<std::size_t>(sh.requiredBoss)].defeated) continue;
+        const float wave = std::sin(static_cast<float>(npcTicks) * 0.14f) * 0.14f;
+        const float steamY = 1.25f + std::fmod(static_cast<float>(npcTicks) * 0.015f, 0.75f);
+        box(sh.x, 0.55f, sh.z - 0.55f, 0.22f, 0.36f, 0.18f, 0.94f, 0.94f, 0.96f); // chef apron
+        box(sh.x, 1.05f, sh.z - 0.55f, 0.16f, 0.16f, 0.16f, 0.90f, 0.76f, 0.64f); // chef head
+        box(sh.x + 0.30f, 0.85f + wave, sh.z - 0.55f, 0.08f, 0.20f, 0.08f, 0.94f, 0.94f, 0.96f); // waving arm
+        box(sh.x - 0.22f, steamY, sh.z - 0.25f, 0.12f, 0.12f, 0.12f, 0.94f, 0.96f, 0.98f); // rising steam puff
+      }
+    }
     // LIVING-WORCESTER-2 Phase 4: Painted Worcester WooBoxes & verified 508 heritage plaques
     for (const auto& wb : ramen::kWooBoxes) {
       if (wb.area != world.area) continue;
@@ -1742,6 +1781,10 @@ void drawDistrict(unsigned presence) {
     for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) {
       const auto& p = world.walkers[static_cast<std::size_t>(i)];
       drawWalker(i,p.x,p.z,npcTicks,world.walkCycles[static_cast<std::size_t>(i)]);
+      if (session.streetPets.playerIsPetting(i)) {
+        const float bob = 0.08f * std::sin(static_cast<float>(npcTicks) * 0.28f);
+        box(p.x + 0.28f, 1.32f + bob, p.z, 0.14f, 0.14f, 0.14f, 1.00f, 0.45f, 0.58f);
+      }
     }
   }
 }
