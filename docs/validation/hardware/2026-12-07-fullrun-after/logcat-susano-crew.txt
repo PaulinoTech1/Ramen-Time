@@ -1,0 +1,20 @@
+--------- beginning of main
+12-07 01:48:33.156 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:35.156 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:37.157 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:39.160 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:41.159 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:41.196 22089 22684 I RamenPerf: n=600 callbackHz=59.98 callback_ms p50=16.664 p95=17.281 p99=17.721 max=26.771 JNI_submission_ms p50=5.644 p95=7.255 p99=8.462 java_pre_ms p50=0.017 p95=0.030 max=0.070 java_post_ms p50=0.073 p95=0.517 max=9.344 alloc_bytes_per_frame=28570 gc_count=1 bossState=0 players=1
+12-07 01:48:43.159 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:45.160 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:47.160 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:49.161 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:51.173 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:51.207 22089 22684 I RamenPerf: n=600 callbackHz=59.98 callback_ms p50=16.688 p95=17.344 p99=23.184 max=23.906 JNI_submission_ms p50=5.771 p95=16.318 p99=16.924 java_pre_ms p50=0.017 p95=0.029 max=0.058 java_post_ms p50=0.075 p95=0.517 max=2.648 alloc_bytes_per_frame=27860 gc_count=1 bossState=1 players=1
+12-07 01:48:53.173 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:55.173 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:57.173 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:48:59.173 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:49:01.174 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 01:49:01.207 22089 22684 I RamenPerf: n=600 callbackHz=59.99 callback_ms p50=16.706 p95=24.216 p99=24.975 max=29.299 JNI_submission_ms p50=15.535 p95=16.817 p99=17.675 java_pre_ms p50=0.015 p95=0.023 max=0.053 java_post_ms p50=0.066 p95=0.395 max=3.341 alloc_bytes_per_frame=27928 gc_count=1 bossState=1 players=1
+12-07 01:49:03.173 22089 22684 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1758x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
