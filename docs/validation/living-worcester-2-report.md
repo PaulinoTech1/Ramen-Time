@@ -46,6 +46,17 @@
 ### Android ARM64 Build (NDK `-Wall -Wextra -Werror`)
 - `.\gradlew.bat assembleDebug "-PramenApplicationId=com.ramentime.game" "-PramenAppLabel=RT_2" "-PramenVersionCode=71" "-PramenVersionName=0.1.71-livingworcester"`: **BUILD SUCCESSFUL** (both `:app:assembleDebug` and `:controller-diagnostics:assembleDebug`).
 
-### Physical Pixel 10 Pro XL Device
-- **NOT EXECUTED** (by rule: awaiting Boss's explicit authorization to back up app data and install `0.1.71-livingworcester` onto the Pixel 10 Pro XL).
+### Physical Pixel 10 Pro XL Device (External 1080p HDMI Monitor, `displayId=20`, `phys=4639601891589404417`)
+- **Installed:** `com.ramentime.game` (`0.1.71-livingworcester`, `versionCode=71`) via wireless ADB (`adb-58270DLCQ004Q8-3o5lJj._adb-tls-connect._tcp`).
+- **Evidence:** `docs/validation/hardware/2026-12-07-living-worcester-2/` (`lw2_verify.py`, 20 PNG screenshots, `logcat-susano-crew.txt`, `logcat-map-pass.txt`). Input via virtual USB HID pad (`hid -`), not a human/DualSense.
+- **Pass 1 (`boss`, `perfProfile=true`, Crew ON):**
+  - `b01-boss-suite-select.png`: All 20 rows crisp; **`The Chashu Emperor - Kelley Square - 1 pool`** (`D-LW1`) verified on device.
+  - `b04-susano-crew-mid.png`: **Susano Chicken Stage 2 of 5** (`1549 / 2000` at `0:22.43`) with **`P1 72 E12 · Theo(NPC) 100 · Wren(NPC) 100`**.
+  - `RamenPerf` (4 × 600-frame windows): `callbackHz` **`59.93 / 59.99 / 59.99 / 59.99`**, `callback_ms p50 = 16.669–16.687 ms`, `p95 = 17.240–17.391 ms`, `p99 = 17.764–19.018 ms`, `cpu_simulation mean = 0.021 ms`, `gl_error = 0`, `stream_orphans = 0`, `0` `AndroidRuntime` errors.
+- **Pass 2 (`map`, Crew OFF, New Game -> Opening -> Geno -> Market -> 12-area World Map):**
+  - `m01-counter-liquid-glass.png`, `m05-market-exploring.png`: Zero `{TOKEN}` leaks; painted yellow Market **WooBox (`45 Dollars & Uneven Eyes`)** visibly rendered in 3D on the Market floor with concrete base, painted cabinet, cap, and shadow.
+  - `m06-world-map-open.png`: 12-area World Map schematic clean with zero overlap/z-fighting; destination cycling & close (`m07`–`m08`) verified.
+  - `RamenPerf` (8 × 600-frame windows): `callbackHz` **`59.40–59.99`**, `callback_ms p50 = 16.660–16.696 ms`, `0` `AndroidRuntime` errors.
+  - **Visual polish note (honest finding from screenshots):** Applying `liquidGlassDialogueBg` to `hudScroll` draws a rounded glass border around the full ScrollView height even when the inner `hud` card is shorter (visible as an empty translucent frame below short text in `m01`, `m05`, `m06`). Moving `liquidGlassDialogueBg` onto the inner `hud` view (or `wrap_content` height) will tighten the card cleanly in a follow-up pass.
+- Both displays were returned cleanly to `HOME` and `com.ramentime.game` was force-stopped at the end of the run.
 - Note: Legacy 35 pre-existing failing host suites from `main` (other than `restaurant_tests`, which is now fixed) were not modified in this pass; zero new regressions were introduced across all 22 executed gates.

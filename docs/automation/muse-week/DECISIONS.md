@@ -3228,4 +3228,4 @@ Gates executed:
 - `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (bit-identical to `main` @ `41ddb52c`).
 - JVM (Android Studio JBR): `LiquidGlassDialogueChecks` (11/11 PASS).
 - Android ARM64 Gradle/NDK `-Wall -Wextra -Werror`: `assembleDebug` (`0.1.71-livingworcester`, `versionCode=71`) — BUILD SUCCESSFUL.
-- Physical Pixel 10 Pro XL device: NOT EXECUTED (pending Boss authorization).
+- Physical Pixel 10 Pro XL device (external 1080p HDMI monitor `displayId=20`, `0.1.71-livingworcester`, wireless ADB, virtual USB HID pad): PASS — Boss Suite verified `The Chashu Emperor - Kelley Square - 1 pool` (`D-LW1`) and Susano Stage 2 + Crew ON at `59.93–59.99 Hz` (`p50=16.669–16.687 ms`, `gl_error=0`, `0` crashes); New Game/Map pass verified 3D Market painted WooBox rendering, 12-area World Map, and `59.40–59.99 Hz` (`p50=16.660–16.696 ms`). Evidence in `docs/validation/hardware/2026-12-07-living-worcester-2/`. Follow-up visual polish noted: move `liquidGlassDialogueBg` from `hudScroll` to inner `hud` so short text cards hug tightly.
