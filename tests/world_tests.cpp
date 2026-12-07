@@ -671,7 +671,7 @@ int main() {
    // guard waits here in this district, so the requirement is located,
    // not just named; the guard, the destination, and the block are
    // unchanged).
-   require(wnr.gatePrompt(0)=="The Kettle Warden guards the east gate to ???.","the guarded prompt names the guard and hides the unvisited destination");
+   require(wnr.gatePrompt(0)=="The Kettle Warden guards the east gate to ???. Press Confirm to challenge it.","the guarded prompt names the guard and hides the unvisited destination");
    require(wnr.gateLine(0).find("The Kettle Warden guards the east gate to ???")!=std::string::npos,"the status line carries the guard prompt too");
    wnr.gateBlockMask=0; wnr.gateGuardName[1]=nullptr; wnr.gateCooldown=0;
    require(wnr.gatePrompt(0)=="East gate: ???. Press Confirm to go.","the prompt returns to normal once the guard falls");
@@ -921,8 +921,8 @@ int main() {
   sepW.walkers[0]={0.f,0.f}; sepW.walkers[1]={0.f,0.f}; // exact stack
   auto east=idle(); east[0].x=1;
   sepW.step(east,3);
-  require(sepDist(sepW,0,1)>0.04f,"separation: a mover leaves a stack faster than walking alone (walk step plus bounded push)");
-  require(sepW.walkers[0].x<=0.04f+kWalkerSeparationMaxStep+1e-6f,"separation: one tick moves a walker at most the walk step plus the bounded push");
+  require(sepDist(sepW,0,1)>kWalkSpeedPerTick,"separation: a mover leaves a stack faster than walking alone (walk step plus bounded push)");
+  require(sepW.walkers[0].x<=kWalkSpeedPerTick+kWalkerSeparationMaxStep+1e-6f,"separation: one tick moves a walker at most the walk step plus the bounded push");
   require(sepW.walkers[1].x==0.f && sepW.walkers[1].z==0.f,"separation: the idle teammate is never displaced");
   for(int t=0;t<60;t++) sepW.step(east,3);
   require(sepDist(sepW,0,1)>=kWalkerSeparationDistance-0.02f,"separation: the mover ends clear of the stack");
@@ -948,13 +948,13 @@ int main() {
   DistrictWorld farW; farW.enter(3);
   farW.walkers[0]={-2.f,0.f}; farW.walkers[1]={2.f,0.f};
   farW.step(east,3);
-  require(std::abs(farW.walkers[0].x-(-2.f+0.04f))<1e-6f && farW.walkers[1].x==2.f,"separation: separated walkers get no push");
+  require(std::abs(farW.walkers[0].x-(-2.f+kWalkSpeedPerTick))<1e-6f && farW.walkers[1].x==2.f,"separation: separated walkers get no push");
   // Absent slots neither push nor are pushed: one present player
   // on an absent player's spot walks the plain walk step.
   DistrictWorld soloW; soloW.enter(1);
   soloW.walkers[0]={0.f,0.f}; soloW.walkers[1]={0.f,0.f};
   soloW.step(east,1);
-  require(std::abs(soloW.walkers[0].x-0.04f)<1e-6f && soloW.walkers[0].z==0.f,"separation: an absent slot does not push the present player");
+  require(std::abs(soloW.walkers[0].x-kWalkSpeedPerTick)<1e-6f && soloW.walkers[0].z==0.f,"separation: an absent slot does not push the present player");
   // Three-way moving stack spreads every pair.
   DistrictWorld trioW; trioW.enter(7);
   trioW.walkers[0]={1.f,1.f}; trioW.walkers[1]={1.f,1.f}; trioW.walkers[2]={1.f,1.f};

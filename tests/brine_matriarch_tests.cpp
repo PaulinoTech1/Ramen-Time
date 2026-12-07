@@ -207,7 +207,7 @@ int main() {
   const auto lakeText=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,lake);
   require(lakeText.find("Quinsigamond Lake")!=std::string::npos && lakeText.find("four miles")!=std::string::npos && lakeText.find("1857")!=std::string::npos,"lake text names the lake, the four miles, and the 1857 rowing");
   require(lakeText.find("Brine Matriarch tests every bowl's salinity")!=std::string::npos,"lake text names the shallows challenge");
-  w.walkers[0]={5.f,2.f}; require(w.nearLakeShallows(0),"the east side south is the shallows");
+  w.walkers[0]={kLakeShallowsX,kLakeShallowsZ}; require(w.nearLakeShallows(0),"the relocated interaction point is the shallows");
   w.walkers[0]={0.f,0.f}; require(!w.nearLakeShallows(0),"the lake center is not the shallows");
   w.walkers[0]={-6.5f,0.f}; require(!w.nearLakeShallows(0),"the west gate is not the shallows");
   const auto saved=saveWorld(w); DistrictWorld restored;
@@ -218,7 +218,7 @@ int main() {
  {
   Session s; exploreIn(s,AreaId::QuinsigamondLake,1);
   s.step(idle(),1); // clear the post-enter hold
-  s.world.walkers[0].x=5; s.world.walkers[0].z=2;
+  s.world.walkers[0].x=kLakeShallowsX; s.world.walkers[0].z=kLakeShallowsZ;
   auto press=idle(); press[0].interact=true;
   s.step(press,1);
   require(s.regionalActive() && s.regional->id()==BossId::BrineMatriarch,"Square at the shallows starts the Brine Matriarch fight");
@@ -256,7 +256,7 @@ int main() {
   Session s2; exploreIn(s2,AreaId::QuinsigamondLake,1);
   s2.bossProgress=s.bossProgress;
   s2.step(idle(),1);
-  s2.world.walkers[0].x=5; s2.world.walkers[0].z=2;
+  s2.world.walkers[0].x=kLakeShallowsX; s2.world.walkers[0].z=kLakeShallowsZ;
   auto press=idle(); press[0].interact=true;
   s2.step(press,1);
   require(!s2.regionalActive(),"a beaten Matriarch cannot be challenged again");

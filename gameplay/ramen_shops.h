@@ -52,7 +52,7 @@ inline constexpr std::array<DistrictRamenShop,kDistrictShopCount> kDistrictRamen
   "Dead City Midnight Broth Stand", "Chef Dev", "After-Hours Spicy Tantanmen",
   "Chef Dev: Quiet night on Norwich Street — nothing warms you up like toasted sesame and chili oil tantanmen!",
   40, 15},
- {AreaId::QuinsigamondLake, 5.f, 2.f, BossId::BrineMatriarch,
+ {AreaId::QuinsigamondLake, kLakeShallowsX, kLakeShallowsZ, BossId::BrineMatriarch,
   "Regatta Point Brine Shack", "Chef Lin", "2000m Rowing Shio-Brine",
   "Chef Lin: Fresh off Lake Quinsigamond! Perfectly balanced sea-salt broth and crisp scallions for the whole crew.",
   45, 20},

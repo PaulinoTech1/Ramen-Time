@@ -64,6 +64,10 @@
 #include "boss_dialogue.h"
 #include "ramen_shops.h"
 #include "street_pets.h"
+#include "egg_scatter_policy.h"
+#include "boss_arenas.h"
+#include "tutorial_boss.h"
+#include "coop_actions.h"
 #include "campaign.h"
 #include "convergence.h"
 #include "domain_show.h"
@@ -332,6 +336,9 @@ struct Session {
  // cooldowns — purely transient, zero save-format changes.
  StreetPets streetPets{};
  std::array<int,kDistrictShopCount> shopCooldownTicks{};
+ // Overhaul Phase 1-3: Practice Rooster tutorial boss + social co-op actions
+ PracticeRoosterTutorial tutorialBoss{};
+ CoopActionState coop{};
  // Picks an undefeated regional boss for an occasional open-gate ambush, or
  // BossId::Count when this gate crossing should be peaceful travel.
  BossId gateAmbushBoss(AreaId from,int side,AreaId dest) const {
@@ -4865,6 +4872,16 @@ struct Session {
    // identities persist in the Session members.
    if(streetPets.area!=world.area) streetPets.rebuildForArea(world.area,clock.day);
    streetPets.step();
+   coop.tickTimers();
+   for(unsigned ri=0;ri<12;ri++) {
+    if((presence&(1u<<ri))!=0 && in[ri].connected && !in[ri].cancel && in[ri].guard && in[ri].dodge) {
+     if(coop.regroupPartyToLeader(world,presence,static_cast<int>(ri))) {
+      ambientText=playerLabel(ri)+" called the party to regroup!";
+      ambientTextTicks=150;
+      break;
+     }
+    }
+   }
    for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
    if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
    for(unsigned i=0;i<12;i++) if(npcCycleEdge[i]!=0) cycleTalkSelection(i,npcCycleEdge[i]);

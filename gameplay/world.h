@@ -222,7 +222,7 @@ inline constexpr float kGreenHillParkX=2.f,kGreenHillParkZ=0.f;
 // Lake's east side south (5,2), the broth-testing platform. 11.18 from
 // the west gate (-6,0), so no gate conflict exists; the lake holds no
 // other landmark, egg, or fixed NPC. Square here challenges the Matriarch.
-inline constexpr float kLakeShallowsX=5.f,kLakeShallowsZ=2.f;
+inline constexpr float kLakeShallowsX=3.2f,kLakeShallowsZ=4.2f; // Moved clear of Lake east gate (6,0) to Shrewsbury Street (d2=25.48 > 9.6)
 // The Chalk Comb's geometry hall: Worcester Common south side (0,5.3),
 // toward Main Street and Clark University.
 inline constexpr float kGeometryHallX=0.f,kGeometryHallZ=8.48f;

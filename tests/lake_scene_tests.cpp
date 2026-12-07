@@ -63,17 +63,19 @@ int main() {
  require(modelVertexCount(clear)<kKitStaticCacheVertexLimit,"the lake kit fits the static cache vertex limit");
  // --- Frozen gameplay: trigger coordinates are unchanged, read from world.h ---
  require(near(lakeBrineX(),kLakeShallowsX) && near(lakeBrineZ(),kLakeShallowsZ),"the brine shallows accessor matches world.h");
- require(near(kLakeShallowsX,5.f) && near(kLakeShallowsZ,2.f),"the Brine Matriarch shallows are still (5,2)");
+ const float gateDx=kLakeShallowsX-kAreas[static_cast<std::size_t>(AreaId::QuinsigamondLake)].eastGateX;
+ const float clearance=2.f+kGateTriggerRadius;
+ require(gateDx*gateDx+kLakeShallowsZ*kLakeShallowsZ>clearance*clearance,"the Brine Matriarch interaction circle clears the east gate");
  require(near(lakeOrchardX(),kOrchardX) && near(lakeOrchardZ(),kOrchardZ),"the orchard accessor matches world.h");
  require(near(kOrchardX,3.f) && near(kOrchardZ,-3.f),"the Orchard Hen orchard is still (3,-3)");
  require(near(lakeWestGateX(),-6.f) && near(lakeWestGateZ(),0.f),"the west gate to Southbridge Street is still (-6,0)");
  require(kAreas[static_cast<std::size_t>(AreaId::QuinsigamondLake)].west==AreaId::SouthbridgeStreet,"the lake west gate still leads to Southbridge Street");
- require(kAreas[static_cast<std::size_t>(AreaId::QuinsigamondLake)].east==AreaId::Count,"the lake has no east gate");
+ require(kAreas[static_cast<std::size_t>(AreaId::QuinsigamondLake)].east==AreaId::ShrewsburyStreet,"the lake east gate leads to Shrewsbury Street");
  // A walker standing on each trigger is recognised by world.h, so the
  // scene did not move the gameplay: the triggers are where the world says.
  {
   DistrictWorld w; w.exploring=true; w.area=AreaId::QuinsigamondLake;
-  w.walkers[0]={kLakeShallowsX,kLakeShallowsZ}; require(w.nearLakeShallows(0),"standing at (5,2) is at the shallows");
+  w.walkers[0]={kLakeShallowsX,kLakeShallowsZ}; require(w.nearLakeShallows(0),"standing at the interaction point is at the shallows");
   w.walkers[0]={kOrchardX,kOrchardZ}; require(w.nearOrchard(0),"standing at (3,-3) is at the orchard");
   w.walkers[0]={-6.f,0.f}; require(w.gateSide(0)==-1,"standing at (-6,0) is at the west gate");
  }

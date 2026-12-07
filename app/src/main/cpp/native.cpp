@@ -60,6 +60,8 @@
 #include "gameplay/vistas.h"
 #include "gameplay/polish_kit.h"
 #include "gameplay/pedestrians.h"
+#include "gameplay/egg_scatter_policy.h"
+#include "gameplay/boss_arenas.h"
 #include "gameplay/walkup_speakers.h"
 #include "gameplay/pause_menu.h"
 #include "gameplay/quest_markers.h" // R1 M4: quest marker lines for the map text JNI below
@@ -1138,7 +1140,7 @@ void drawThrownEggs(const ramen::Arena& a) {
 // NEEDS ANDROID BUILD + DEVICE CHECK.
 void drawTutorial() {
  drawMarketHall();
- drawEggScatter(1);
+ if (ramen::encounterUsesFloorEggScatter(ramen::EncounterKind::OpeningTutorial)) drawEggScatter(1);
  drawEggPiles(1);
  constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
  for(int i=0;i<12;++i) {
@@ -2238,12 +2240,25 @@ void drawDomainShow() {
  if(timed) ramen::glStats.buildMs+=ramen::gfxNow()-buildStart;
  for(int i=0;i<ramen::kBossCount;i++) if(drew[static_cast<std::size_t>(i)]) drawModel(ramen::tipDomainShowModel(figures[static_cast<std::size_t>(i)],visual.bossFall[static_cast<std::size_t>(i)]));
 }
+void drawBossArenaVenue(ramen::BossId id) {
+ const auto& spec = ramen::bossArenaSpec(id);
+ // Distinct venue floor base & trim border
+ box(0.f, -.04f, 0.f, 8.2f, .04f, 6.2f, spec.floorR, spec.floorG, spec.floorB);
+ box(0.f, .01f, -5.9f, 8.2f, .03f, .16f, spec.trimR, spec.trimG, spec.trimB);
+ box(0.f, .01f,  5.9f, 8.2f, .03f, .16f, spec.trimR, spec.trimG, spec.trimB);
+ // Authored architectural landmarks & readable combat lanes
+ for (int si = 0; si < spec.structureCount; ++si) {
+  const auto& st = spec.structures[static_cast<std::size_t>(si)];
+  box(st.x, st.y, st.z, st.hx, st.hy, st.hz, st.r, st.g, st.b);
+ }
+}
 void drawRegionalFight() {
  const auto& rf=*session.regional;
  const auto& ra=rf.arena();
  drawArenaDressing(rf.id()); // Phase 2a: per-arena dressing under the fight.
- drawEggScatter(1);
- drawEggPiles(1,ra.wideArena?ramen::Arena::kSupplyCount:8); // Egg guarantee: draw only the piles that refill in this arena.
+ drawBossArenaVenue(rf.id()); // Unique architectural venue, lane markings & palette per boss.
+ if (ramen::encounterUsesFloorEggScatter(ramen::EncounterKind::RegionalBoss)) drawEggScatter(1);
+ drawEggPiles(1,ra.wideArena?ramen::Arena::kSupplyCount:8); // Readable themed supply racks (no floor egg scatter).
  // Egg guarantee: the spawn pads refill too, so they are drawn (same
  // per-player strips as the opening fight) instead of staying invisible.
  constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};
@@ -2594,8 +2609,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  else if(meal.counterOpen) drawCounter(meal,static_cast<unsigned>(presence)&ramen::kPresenceMask);
  else {
  drawMarketHall();
-
- drawEggScatter(1);
+ drawBossArenaVenue(ramen::BossId::GoldenChicken);
+ if (ramen::encounterUsesFloorEggScatter(ramen::EncounterKind::CampaignGolden)) drawEggScatter(1);
  drawEggPiles(1);
 
  constexpr float colors[12][3]={{.2f,.68f,.95f},{1,.52f,.18f},{.7f,.4f,.9f},{.3f,.82f,.5f},{.92f,.92f,.88f},{.05f,.55f,.55f},{.9f,.15f,.2f},{.12f,.42f,.28f},{.62f,.86f,1.f},{.9f,.3f,.6f},{.55f,.38f,.2f},{.6f,.9f,.25f}};

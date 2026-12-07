@@ -136,7 +136,7 @@ int main() {
  {
   HEAP_SESSION(s);
   exploreIn(s,AreaId::QuinsigamondLake,3);
-  s.world.walkers[0]={5.f,2.f};
+  s.world.walkers[0]={kLakeShallowsX,kLakeShallowsZ};
   s.world.walkers[1]={-6.5f,0.f};
   require(s.world.nearLakeShallows(0),"player 1 stands in the shallows");
   require(s.world.gateSide(1)==-1,"player 2 stands in the open west gate zone");

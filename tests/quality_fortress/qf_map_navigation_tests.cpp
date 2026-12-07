@@ -84,7 +84,7 @@ int main() {
   {
     Session s; exploreIn(s,AreaId::QuinsigamondLake,1);
     s.step(idle(),1); // clear the post-enter hold
-    s.world.walkers[0].x=5; s.world.walkers[0].z=2;
+    s.world.walkers[0].x=kLakeShallowsX; s.world.walkers[0].z=kLakeShallowsZ;
     require(s.world.nearLakeShallows(0),"the walker stands in the shallows");
     auto press=idle(); press[0].interact=true;
     s.step(press,1);
@@ -103,7 +103,7 @@ int main() {
     s.recordRegionalVictory(BossId::BrineMatriarch,1);
     require(sealCount(s.bossProgress)==1,"the Matriarch victory records the brine seal");
     s.step(idle(),1); // clear the post-enter hold
-    s.world.walkers[0].x=5; s.world.walkers[0].z=2;
+    s.world.walkers[0].x=kLakeShallowsX; s.world.walkers[0].z=kLakeShallowsZ;
     auto press=idle(); press[0].interact=true;
     s.step(press,1);
     require(!s.regionalActive(),"a beaten Matriarch cannot be challenged again from the shallows");
