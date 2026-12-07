@@ -1251,8 +1251,9 @@ struct Session {
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && arena.players[i].health>0 && arena.players[i].health<50) { lowHp=true; break; }
    if(lowHp) {
     for(int s=0;s<kDistrictShopCount;s++) {
-     const auto& sh=kDistrictShops[static_cast<std::size_t>(s)];
-     if(sh.area==world.area && shopIsOpen(sh,clock.minuteOfDay/60)) {
+     const auto& sh=kDistrictRamenShops[static_cast<std::size_t>(s)];
+     const bool open=(sh.requiredBoss==BossId::Count) || bossProgress.bosses[static_cast<std::size_t>(sh.requiredBoss)].defeated;
+     if(sh.area==world.area && open) {
       x=sh.x; z=sh.z; intent=WaypointIntent::NearestShop; return true;
      }
     }
