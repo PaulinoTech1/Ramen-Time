@@ -1,4 +1,4 @@
-# Pixel 10 Pro XL Boss Suite bench, 12 players: 0.1.65 / 0.1.66 / 0.1.67 (2026-12-06)
+# Pixel 10 Pro XL Boss Suite bench: 0.1.65 / 0.1.66 / 0.1.67 at 12 players, 0.1.67 at 1/4/8/12 players (2026-12-06)
 
 Physical Pixel 10 Pro XL (serial 58270DLCQ004Q8, wireless adb, on battery,
 not charging). Three builds that landed on 2026-12-06 were run through the
@@ -6,8 +6,15 @@ same 12-player Boss Suite capture: The Kettle Warden, then The Blizzard
 Broody, about 50 s of telemetry each. The 0.1.67 run's capture finished at
 19:56 EST but its summary was never written because the session that ran it
 ended. This report finishes that analysis and puts the data in the repo.
+At 21:38-21:48 EST, 0.1.67 was also run at 1, 4 and 8 players with the
+same capture ([Player scaling](#player-scaling-0167-1--4--8--12-players)).
 
 ## Verdict
+
+- **0.1.67 holds 60 Hz at 1, 4, 8 and 12 players in both fights**, with 0
+  presented frames past 1.5 vsync at any player count. The CPU cost and
+  per-frame upload are flat across player counts. GPU busy time grows from
+  1.9 ms (1 player) to 2.7 ms (12 players).
 
 - **All three builds hold 60 Hz at 12 players in both fights.** Not one
   presented frame ran past 1.5 vsync (0 of about 3,100 per fight), the worst
@@ -84,6 +91,56 @@ differ between builds (0.1.66 started warmest), so CPU-percent comparisons
 across builds carry some DVFS uncertainty. The upload and draw counts do
 not.
 
+## Player scaling (0.1.67: 1 / 4 / 8 / 12 players)
+
+The 1/4/8-player runs (`overhaul-{1,4,8}pad-20261206-*`) used
+`tools/ramen-npad-bench.py`. It has the same pad pattern, timing and
+sampling as the 12-player driver, plus a focus guard. The phone was on the
+launcher, unlocked, and nobody was using it. The second boss was confirmed
+by reading the selected Boss Suite row (`› The Blizzard Broody - Elm Park`)
+before each Blizzard capture. The 12-player row is the 19:53 run from the
+table above.
+
+| Players | Fight | Frames | Callback Hz (min) | Present p99 worst / max (ms) | >1.5 vsync | Scene CPU mean / p99 worst (ms) | Submit CPU mean (ms) | Upload KiB/frame | GPU busy mean / p99 worst (ms) | App CPU (% of 1 core) | Skin °C start → end |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Kettle | 3,120 | 59.97 | 16.84 / 17.27 | 0 | 2.60 / 8.74 | 3.09 | 301 | 1.94 / 2.77 | 39.0 | 28.3 → 29.4 |
+| 1 | Blizzard | 3,240 | 59.98 | 16.84 / 16.89 | 0 | 2.41 / 8.13 | 2.87 | 253 | 1.91 / 2.61 | 39.4 | 29.5 → 30.2 |
+| 4 | Kettle | 3,120 | 59.98 | 16.89 / 19.28 | 0 | 2.57 / 8.42 | 3.04 | 310 | 2.10 / 3.02 | 39.1 | 29.8 → 30.7 |
+| 4 | Blizzard | 3,240 | 59.98 | 17.05 / 17.85 | 0 | 2.36 / 8.53 | 2.85 | 262 | 2.14 / 3.24 | 37.2 | 30.6 → 31.1 |
+| 8 | Kettle | 3,120 | 59.98 | 16.88 / 17.15 | 0 | 2.56 / 8.10 | 3.03 | 317 | 2.42 / 3.06 | 39.7 | 30.6 → 31.5 |
+| 8 | Blizzard | 3,240 | 59.98 | 16.83 / 17.45 | 0 | 2.41 / 6.85 | 2.88 | 269 | 2.47 / 3.24 | 38.6 | 31.4 → 32.0 |
+| 12 | Kettle | 3,120 | 59.74 | 16.93 / 17.14 | 0 | 2.60 / 7.46 | 3.32 | 325 | 2.69 / 3.39 | 46.9 | 35.9 → 36.3 |
+| 12 | Blizzard | 3,120 | 59.88 | 16.89 / 17.05 | 0 | 2.40 / 8.41 | 3.14 | 277 | 2.71 / 3.47 | 45.0 | 36.2 → 36.4 |
+
+Thermal status was 0 in every sample. Draws are 10.2-10.4 at every player
+count. Simulation stays under 0.02 ms per tick.
+
+What this shows:
+
+- **Frame pacing does not depend on party size.** Callback rate is
+  59.97-59.98 Hz after the first window at every count. The present p99 is
+  at most 17.05 ms, and no frame ran 1.5 vsync late.
+- **The 0.1.67 upload and scene-CPU cost is fixed, not per-player.** At 1
+  player the upload is already 253-301 KiB/frame and scene CPU 2.4-2.6 ms,
+  the same as at 12. That fits a per-arena cost (finding 2) rather than
+  per-actor work.
+- **GPU is the part that scales with players:** +0.8 ms busy from 1 to 12
+  players (about 0.07 ms per player), still under 3.5 ms at p99.
+- App CPU is 37-40 % of a core at 1-8 players and 45-47 % at 12. The
+  12-player run was the earlier session and started about 5 °C warmer
+  (skin 35.9 vs 28.3-31.4 °C). Part of that gap may be DVFS rather than load.
+- **Solo fights restart during the capture.** At 1 player the lone fighter
+  is knocked out, and the bots' Cross pulse retries from the results screen.
+  The Kettle and Blizzard timers read 0:03.73 and 0:15.80 at the final
+  sample, so the 1-player windows include a few results/retry frames. 4, 8
+  and 12 players were not checked frame by frame for the same thing.
+- The driver's blind Boss Suite scroll (`down(7)`) dropped two presses on
+  the first 1-player attempt (21:34), which landed on The Chalk Comb. That
+  attempt's data is excluded (`overhaul-1pad-20261206-213457`). The driver
+  now steps one row at a time and reads the selected row. In landscape the
+  lobby also hides the BOSS SUITE button below the fold, so the driver now
+  scrolls to find it.
+
 ## Findings
 
 1. **60 Hz at 12 players holds on all three builds** in both Boss Suite
@@ -147,14 +204,10 @@ not.
 
 ## Not done in this session (owed)
 
-- **1- and 4-player runs of the same bench on 0.1.67.** The overhaul audit
-  (`docs/overhaul_audit_report.md`) asks for 1/4/12-player 60 FPS thermal
-  and frame-pacing metrics; only 12 players is covered here. The phone was
-  in use when this report was written (another app in the foreground). After
-  that it dropped off wireless adb, so no input was sent.
-  `tools/ramen-npad-bench.py PADS LABEL` is ready. It is the same capture,
-  takes a pad count, and refuses to start, or aborts with all pads neutral,
-  if anything other than Ramen Time has focus.
+- ~~1- and 4-player runs~~: **done** at 21:38-21:48 EST, with 8 players
+  added (see Player scaling). That covers the audit's 1/4/12-player frame
+  pacing and thermal request for Boss Suite fights. These are short runs,
+  not a sustained soak.
 - **Overhaul feature screenshots**: Practice Rooster tutorial, the 19 arena
   venues, regroup, and liquid-glass dialogue over snow. Per the audit, the
   tutorial is not started by the live tutorial path, and the dialogue policy
@@ -168,8 +221,12 @@ not.
 
 ## Files
 
-- `bench-data.json`: per-build, per-fight extracted metrics (all tables
-  above).
+- `bench-data.json`: per-build, per-fight extracted metrics for the
+  12-player comparison.
+- `bench-data-player-scaling.json`: 0.1.67 at 1/4/8/12 players.
+- `frames/0.1.67-{1,4,8}p-*-frames.log`, `screens/0.1.67-{1,4,8}p-kettle-t0105.png`
+  and `screens/0.1.67-1p-blizzard-select-verified.png`: the player-scaling
+  runs (raw captures in `overhaul-{1,4,8}pad-20261206-*`).
 - `frames/<build>-12p-<fight>-frames.log`: the raw `RamenFrame`, `RamenGpu`,
   `RamenPerf` and `RamenProfile` logcat lines from each capture.
 - `screens/<build>-12p-kettle-t0105.png`, `screens/<build>-12p-blizzard-t0140.png`:

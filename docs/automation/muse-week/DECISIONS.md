@@ -2910,8 +2910,13 @@ orchard_hen and fourteen_seals_integration because of stale (5,2) Brine
 shallows coordinates. Those are fixed test-only in the landing commit, so
 the overhaul adds no new failures and fixes lake_scene_tests.
 
-Device evidence owed: 1- and 4-player runs of the same bench
-(tools/ramen-npad-bench.py), the overhaul feature screenshots once the
+Player scaling (same evening, 21:38-21:48): 0.1.67 also ran at 1, 4 and
+8 players. Every count holds 60 Hz with 0 frames over 1.5 vsync. Upload
+(253-317 KiB) and scene CPU (2.4-2.6 ms) are already at the 12-player
+level with one player, so the 0.1.67 cost is per-arena, not per-actor.
+GPU busy scales from 1.9 to 2.7 ms between 1 and 12 players.
+
+Device evidence still owed: the overhaul feature screenshots once the
 tutorial and dialogue policy are wired in, and physical-controller
-acceptance (DEV-159). No device-backlog item is marked evidenced by this
-run.
+acceptance (DEV-159). No device-backlog item is marked evidenced by these
+runs.

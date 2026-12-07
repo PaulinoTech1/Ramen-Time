@@ -51,10 +51,21 @@ def ui(name):
     return ET.fromstring(save(name, "exec-out", "cat", "/data/local/tmp/rt-npad-ui.xml"))
 
 
-def tap(root, label):
-    node = next(n for n in root.iter("node") if n.get("text") == label)
-    x, y, xx, yy = map(int, re.findall(r"\d+", node.get("bounds")))
-    cmd("shell", "input", "tap", str((x + xx) // 2), str((y + yy) // 2))
+def tap(root, label, name="lobby-scroll"):
+    # In landscape the lobby ScrollView hides the lower buttons: scroll until
+    # the label is on screen (portrait shows them all at once).
+    for attempt in range(6):
+        node = next((n for n in root.iter("node") if n.get("text") == label), None)
+        if node is not None:
+            x, y, xx, yy = map(int, re.findall(r"\d+", node.get("bounds")))
+            cmd("shell", "input", "tap", str((x + xx) // 2), str((y + yy) // 2))
+            return
+        size = re.findall(r"\d+", next(root.iter("node")).get("bounds"))
+        w, h = int(size[2]), int(size[3])
+        cmd("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 4), "400")
+        time.sleep(.8)
+        root = ui(f"{name}-{attempt}.xml")
+    raise RuntimeError(f"{label!r} not found in the lobby")
 
 
 desc = [5,1,9,5,161,1,5,9,25,1,41,16,21,0,37,1,117,1,149,16,129,2,5,1,9,48,9,49,21,129,37,127,117,8,149,2,129,2,192]
@@ -158,7 +169,22 @@ with (out / "hid.log").open("wb") as log:
         down(4)
         press(1, 1)
         time.sleep(.7)
-        down(7)
+
+        # Step to The Blizzard Broody by reading the selected "›" row; blind
+        # counts drop presses (1-pad run 2026-12-06 21:34 landed on Chalk Comb).
+        def selected(tag):
+            text = "\n".join(n.get("text", "") for n in ui(f"select-{tag}.xml").iter("node"))
+            rows = [l.strip() for l in text.splitlines() if l.strip().startswith("›")]
+            return rows[0] if rows else ""
+        for step in range(16):
+            row = selected(step)
+            if "Blizzard Broody" in row:
+                break
+            if not row:
+                raise RuntimeError("Boss Suite selection row not readable")
+            down(1)
+        else:
+            raise RuntimeError(f"could not reach The Blizzard Broody (last row: {row!r})")
         save("blizzard-select.png", "exec-out", "screencap", "-p")
         run("blizzard")
     finally:

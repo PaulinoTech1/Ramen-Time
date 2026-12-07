@@ -1,0 +1,538 @@
+[
+ {
+  "run": "overhaul-1pad-20261206-213836",
+  "build": {
+   "versionCode": "67",
+   "versionName": "0.1.67-overhaul-slice",
+   "lastUpdateTime": "2026-12-06 19:53:16"
+  },
+  "fights": {
+   "kettle": {
+    "players": 1,
+    "frame_windows": 26,
+    "frames": 3120,
+    "callback_hz": [
+     60.08,
+     59.99,
+     59.99,
+     59.99,
+     59.99,
+     59.97
+    ],
+    "callback_ms_p99_worst": 22.555,
+    "callback_ms_max": 40.376,
+    "scene_cpu_ms": {
+     "mean": 2.603,
+     "p95_worst": 5.692,
+     "p99_worst": 8.741,
+     "max": 9.426
+    },
+    "submit_cpu_ms_mean": 3.088,
+    "sim_ms_mean": 0.0136,
+    "draws_mean": 10.25,
+    "upload_kib_mean": 301.3,
+    "render_size": [
+     "1869x900"
+    ],
+    "gpu_busy_ms": {
+     "mean": 1.942,
+     "p99_worst": 2.769,
+     "max": 5.245
+    },
+    "gpu_unresolved": 6,
+    "present_interval_ms": {
+     "n": 3094,
+     "p50_median": 16.6705,
+     "p99_worst": 16.835,
+     "max": 17.273,
+     "over_1_5_vsync": 0
+    },
+    "thermal_status_max": 0,
+    "thermal_c_start": {
+     "VIRTUAL-SKIN": 28.3,
+     "soc_therm": 29.7,
+     "battery": 26.3,
+     "LITTLE": 34.0,
+     "BIG_MID": 32.0,
+     "MID": 33.0,
+     "BIG": 34.0
+    },
+    "thermal_c_end": {
+     "VIRTUAL-SKIN": 29.4,
+     "soc_therm": 30.6,
+     "battery": 26.7,
+     "LITTLE": 34.0,
+     "BIG_MID": 33.0,
+     "MID": 33.0,
+     "BIG": 35.0
+    },
+    "device_cpu_pct": 27.0,
+    "app_cpu_pct_of_one_core": 39.0
+   },
+   "blizzard": {
+    "players": 1,
+    "frame_windows": 27,
+    "frames": 3240,
+    "callback_hz": [
+     59.99,
+     59.99,
+     59.98,
+     60.0,
+     59.99,
+     60.0
+    ],
+    "callback_ms_p99_worst": 18.269,
+    "callback_ms_max": 19.731,
+    "scene_cpu_ms": {
+     "mean": 2.407,
+     "p95_worst": 5.073,
+     "p99_worst": 8.126,
+     "max": 10.79
+    },
+    "submit_cpu_ms_mean": 2.865,
+    "sim_ms_mean": 0.0136,
+    "draws_mean": 10.44,
+    "upload_kib_mean": 252.9,
+    "render_size": [
+     "1869x900"
+    ],
+    "gpu_busy_ms": {
+     "mean": 1.906,
+     "p99_worst": 2.613,
+     "max": 2.719
+    },
+    "gpu_unresolved": 9,
+    "present_interval_ms": {
+     "n": 3213,
+     "p50_median": 16.669,
+     "p99_worst": 16.837,
+     "max": 16.885,
+     "over_1_5_vsync": 0
+    },
+    "thermal_status_max": 0,
+    "thermal_c_start": {
+     "VIRTUAL-SKIN": 29.5,
+     "soc_therm": 31.0,
+     "battery": 27.0,
+     "LITTLE": 34.0,
+     "BIG_MID": 33.0,
+     "MID": 33.0,
+     "BIG": 35.0
+    },
+    "thermal_c_end": {
+     "VIRTUAL-SKIN": 30.2,
+     "soc_therm": 31.4,
+     "battery": 27.3,
+     "LITTLE": 35.0,
+     "BIG_MID": 34.0,
+     "MID": 34.0,
+     "BIG": 36.0
+    },
+    "device_cpu_pct": 27.6,
+    "app_cpu_pct_of_one_core": 39.4
+   }
+  }
+ },
+ {
+  "run": "overhaul-4pad-20261206-214138",
+  "build": {
+   "versionCode": "67",
+   "versionName": "0.1.67-overhaul-slice",
+   "lastUpdateTime": "2026-12-06 19:53:16"
+  },
+  "fights": {
+   "kettle": {
+    "players": 4,
+    "frame_windows": 26,
+    "frames": 3120,
+    "callback_hz": [
+     60.05,
+     60.0,
+     59.99,
+     59.98,
+     59.98,
+     59.98
+    ],
+    "callback_ms_p99_worst": 19.861,
+    "callback_ms_max": 36.988,
+    "scene_cpu_ms": {
+     "mean": 2.565,
+     "p95_worst": 6.046,
+     "p99_worst": 8.423,
+     "max": 8.461
+    },
+    "submit_cpu_ms_mean": 3.036,
+    "sim_ms_mean": 0.0139,
+    "draws_mean": 10.15,
+    "upload_kib_mean": 309.9,
+    "render_size": [
+     "1869x900"
+    ],
+    "gpu_busy_ms": {
+     "mean": 2.103,
+     "p99_worst": 3.015,
+     "max": 3.15
+    },
+    "gpu_unresolved": 5,
+    "present_interval_ms": {
+     "n": 3094,
+     "p50_median": 16.672,
+     "p99_worst": 16.885,
+     "max": 19.281,
+     "over_1_5_vsync": 0
+    },
+    "thermal_status_max": 0,
+    "thermal_c_start": {
+     "VIRTUAL-SKIN": 29.8,
+     "soc_therm": 31.4,
+     "battery": 27.6,
+     "LITTLE": 36.0,
+     "BIG_MID": 36.0,
+     "MID": 36.0,
+     "BIG": 37.0
+    },
+    "thermal_c_end": {
+     "VIRTUAL-SKIN": 30.7,
+     "soc_therm": 32.1,
+     "battery": 27.9,
+     "LITTLE": 35.0,
+     "BIG_MID": 35.0,
+     "MID": 35.0,
+     "BIG": 37.0
+    },
+    "device_cpu_pct": 29.0,
+    "app_cpu_pct_of_one_core": 39.1
+   },
+   "blizzard": {
+    "players": 4,
+    "frame_windows": 27,
+    "frames": 3240,
+    "callback_hz": [
+     59.99,
+     60.0,
+     59.99,
+     59.98,
+     59.99,
+     59.98
+    ],
+    "callback_ms_p99_worst": 18.087,
+    "callback_ms_max": 22.15,
+    "scene_cpu_ms": {
+     "mean": 2.362,
+     "p95_worst": 5.008,
+     "p99_worst": 8.532,
+     "max": 9.282
+    },
+    "submit_cpu_ms_mean": 2.846,
+    "sim_ms_mean": 0.0135,
+    "draws_mean": 10.36,
+    "upload_kib_mean": 261.8,
+    "render_size": [
+     "1869x900"
+    ],
+    "gpu_busy_ms": {
+     "mean": 2.139,
+     "p99_worst": 3.236,
+     "max": 5.225
+    },
+    "gpu_unresolved": 1,
+    "present_interval_ms": {
+     "n": 3213,
+     "p50_median": 16.671,
+     "p99_worst": 17.052,
+     "max": 17.852,
+     "over_1_5_vsync": 0
+    },
+    "thermal_status_max": 0,
+    "thermal_c_start": {
+     "VIRTUAL-SKIN": 30.6,
+     "soc_therm": 32.8,
+     "battery": 28.2,
+     "LITTLE": 38.0,
+     "BIG_MID": 36.0,
+     "MID": 36.0,
+     "BIG": 38.0
+    },
+    "thermal_c_end": {
+     "VIRTUAL-SKIN": 31.1,
+     "soc_therm": 32.7,
+     "battery": 28.5,
+     "LITTLE": 36.0,
+     "BIG_MID": 35.0,
+     "MID": 35.0,
+     "BIG": 37.0
+    },
+    "device_cpu_pct": 29.3,
+    "app_cpu_pct_of_one_core": 37.2
+   }
+  }
+ },
+ {
+  "run": "overhaul-8pad-20261206-214433",
+  "build": {
+   "versionCode": "67",
+   "versionName": "0.1.67-overhaul-slice",
+   "lastUpdateTime": "2026-12-06 19:53:16"
+  },
+  "fights": {
+   "kettle": {
+    "players": 8,
+    "frame_windows": 26,
+    "frames": 3120,
+    "callback_hz": [
+     60.07,
+     59.98,
+     59.99,
+     59.98,
+     59.99,
+     59.99
+    ],
+    "callback_ms_p99_worst": 20.804,
+    "callback_ms_max": 37.524,
+    "scene_cpu_ms": {
+     "mean": 2.563,
+     "p95_worst": 6.109,
+     "p99_worst": 8.097,
+     "max": 9.812
+    },
+    "submit_cpu_ms_mean": 3.028,
+    "sim_ms_mean": 0.015,
+    "draws_mean": 10.15,
+    "upload_kib_mean": 317.3,
+    "render_size": [
+     "1869x900"
+    ],
+    "gpu_busy_ms": {
+     "mean": 2.415,
+     "p99_worst": 3.055,
+     "max": 3.22
+    },
+    "gpu_unresolved": 3,
+    "present_interval_ms": {
+     "n": 3094,
+     "p50_median": 16.67,
+     "p99_worst": 16.875,
+     "max": 17.152,
+     "over_1_5_vsync": 0
+    },
+    "thermal_status_max": 0,
+    "thermal_c_start": {
+     "VIRTUAL-SKIN": 30.6,
+     "soc_therm": 32.7,
+     "battery": 28.7,
+     "LITTLE": 37.0,
+     "BIG_MID": 36.0,
+     "MID": 37.0,
+     "BIG": 38.0
+    },
+    "thermal_c_end": {
+     "VIRTUAL-SKIN": 31.5,
+     "soc_therm": 33.2,
+     "battery": 28.9,
+     "LITTLE": 37.0,
+     "BIG_MID": 36.0,
+     "MID": 36.0,
+     "BIG": 38.0
+    },
+    "device_cpu_pct": 29.1,
+    "app_cpu_pct_of_one_core": 39.7
+   },
+   "blizzard": {
+    "players": 8,
+    "frame_windows": 27,
+    "frames": 3240,
+    "callback_hz": [
+     59.99,
+     59.99,
+     59.99,
+     59.98,
+     59.99,
+     59.99
+    ],
+    "callback_ms_p99_worst": 18.127,
+    "callback_ms_max": 32.916,
+    "scene_cpu_ms": {
+     "mean": 2.407,
+     "p95_worst": 3.49,
+     "p99_worst": 6.85,
+     "max": 8.453
+    },
+    "submit_cpu_ms_mean": 2.879,
+    "sim_ms_mean": 0.0147,
+    "draws_mean": 10.31,
+    "upload_kib_mean": 269.3,
+    "render_size": [
+     "1869x900"
+    ],
+    "gpu_busy_ms": {
+     "mean": 2.472,
+     "p99_worst": 3.241,
+     "max": 4.26
+    },
+    "gpu_unresolved": 0,
+    "present_interval_ms": {
+     "n": 3213,
+     "p50_median": 16.671,
+     "p99_worst": 16.83,
+     "max": 17.446,
+     "over_1_5_vsync": 0
+    },
+    "thermal_status_max": 0,
+    "thermal_c_start": {
+     "VIRTUAL-SKIN": 31.4,
+     "soc_therm": 33.3,
+     "battery": 29.1,
+     "LITTLE": 37.0,
+     "BIG_MID": 36.0,
+     "MID": 36.0,
+     "BIG": 38.0
+    },
+    "thermal_c_end": {
+     "VIRTUAL-SKIN": 32.0,
+     "soc_therm": 33.6,
+     "battery": 29.4,
+     "LITTLE": 37.0,
+     "BIG_MID": 36.0,
+     "MID": 37.0,
+     "BIG": 38.0
+    },
+    "device_cpu_pct": 29.2,
+    "app_cpu_pct_of_one_core": 38.6
+   }
+  }
+ },
+ {
+  "run": "overhaul-12pad-20261206-195326",
+  "build": {
+   "versionCode": "67",
+   "versionName": "0.1.67-overhaul-slice",
+   "lastUpdateTime": "2026-12-06 19:53:16"
+  },
+  "fights": {
+   "kettle": {
+    "players": 12,
+    "frame_windows": 26,
+    "frames": 3120,
+    "callback_hz": [
+     59.74,
+     59.99,
+     59.98,
+     59.98,
+     59.98,
+     59.99
+    ],
+    "callback_ms_p99_worst": 18.966,
+    "callback_ms_max": 47.562,
+    "scene_cpu_ms": {
+     "mean": 2.598,
+     "p95_worst": 3.448,
+     "p99_worst": 7.462,
+     "max": 9.172
+    },
+    "submit_cpu_ms_mean": 3.319,
+    "sim_ms_mean": 0.0193,
+    "draws_mean": 10.16,
+    "upload_kib_mean": 325.0,
+    "render_size": [
+     "1869x900"
+    ],
+    "gpu_busy_ms": {
+     "mean": 2.689,
+     "p99_worst": 3.39,
+     "max": 5.655
+    },
+    "gpu_unresolved": 3,
+    "present_interval_ms": {
+     "n": 3094,
+     "p50_median": 16.671,
+     "p99_worst": 16.933,
+     "max": 17.136,
+     "over_1_5_vsync": 0
+    },
+    "thermal_status_max": 0,
+    "thermal_c_start": {
+     "VIRTUAL-SKIN": 35.9,
+     "soc_therm": 38.3,
+     "battery": 33.7,
+     "LITTLE": 42.0,
+     "BIG_MID": 42.0,
+     "MID": 42.0,
+     "BIG": 43.0
+    },
+    "thermal_c_end": {
+     "VIRTUAL-SKIN": 36.3,
+     "soc_therm": 38.2,
+     "battery": 33.8,
+     "LITTLE": 42.0,
+     "BIG_MID": 41.0,
+     "MID": 41.0,
+     "BIG": 42.0
+    },
+    "device_cpu_pct": 34.0,
+    "app_cpu_pct_of_one_core": 46.9
+   },
+   "blizzard": {
+    "players": 12,
+    "frame_windows": 26,
+    "frames": 3120,
+    "callback_hz": [
+     59.88,
+     59.99,
+     60.0,
+     59.97,
+     59.99,
+     59.99
+    ],
+    "callback_ms_p99_worst": 18.885,
+    "callback_ms_max": 31.566,
+    "scene_cpu_ms": {
+     "mean": 2.402,
+     "p95_worst": 5.087,
+     "p99_worst": 8.409,
+     "max": 8.855
+    },
+    "submit_cpu_ms_mean": 3.142,
+    "sim_ms_mean": 0.0182,
+    "draws_mean": 10.4,
+    "upload_kib_mean": 276.9,
+    "render_size": [
+     "1869x900"
+    ],
+    "gpu_busy_ms": {
+     "mean": 2.708,
+     "p99_worst": 3.466,
+     "max": 4.299
+    },
+    "gpu_unresolved": 1,
+    "present_interval_ms": {
+     "n": 3094,
+     "p50_median": 16.6695,
+     "p99_worst": 16.889,
+     "max": 17.048,
+     "over_1_5_vsync": 0
+    },
+    "thermal_status_max": 0,
+    "thermal_c_start": {
+     "VIRTUAL-SKIN": 36.2,
+     "soc_therm": 37.8,
+     "battery": 33.8,
+     "LITTLE": 41.0,
+     "BIG_MID": 40.0,
+     "MID": 41.0,
+     "BIG": 42.0
+    },
+    "thermal_c_end": {
+     "VIRTUAL-SKIN": 36.4,
+     "soc_therm": 38.2,
+     "battery": 33.8,
+     "LITTLE": 42.0,
+     "BIG_MID": 41.0,
+     "MID": 41.0,
+     "BIG": 42.0
+    },
+    "device_cpu_pct": 33.8,
+    "app_cpu_pct_of_one_core": 45.0
+   }
+  }
+ }
+]
