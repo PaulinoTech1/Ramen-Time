@@ -78,6 +78,7 @@
 #include "cinematic.h"
 #include "boss_suite.h"
 #include "companions.h"
+#include "ending_summary.h"
 #include <optional>
 #include <variant>
 namespace ramen {
@@ -348,6 +349,11 @@ struct Session {
  // PLAY-SOLO-1 (Phase 3): transient NPC companions ("the crew") and optional solo Second Wind (never saved).
  CompanionState companions{};
  PartyView partyView(unsigned presence) const { return makePartyView(presence,companions.mask); }
+ std::string campaignCompleteSummary(unsigned presence) const {
+  if(!bossProgress.susanoDefeated) return "";
+  const auto st=computeCampaignRunStats(bossProgress,world,clock,levels,quests,presence);
+  return formatCampaignCompleteSummary(st,partyView(presence));
+ }
  void setSoloOptions(bool crew,bool secondWind) {
   companions.crewEnabled=crew;
   companions.secondWindEnabled=secondWind;
@@ -2729,7 +2735,7 @@ struct Session {
    if(regional->id()==BossId::SusanoChicken) {
     recordSusanoVictory(presence);
     const std::string outro=bossOutroFor(BossId::SusanoChicken,partyView(presence));
-    if(!outro.empty()) { ambientText=outro; ambientTextTicks=300; }
+    if(!outro.empty()) { ambientText=outro+"\n"+ambientText; } // FULL-RUN-1 (Batch D): preserve THE FIFTH BOWL banner and 240-tick fade pinned by secret_ending_tests
    } else {
     const bool domainWon=regional->id()==BossId::GoldenChicken && regional->arena().domainActive;
     const bool gateWasOpen=susanoGateOpen(bossProgress,domain);

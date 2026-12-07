@@ -2924,7 +2924,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameAct
 }
 // Pause menu panels (M11): the Character sheet and the Quest Journal, read from the Session.
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_characterText(JNIEnv* env,jobject) {
- std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::characterText(session.levels,session.loadouts,session.mastery,session.bowlBuilderKnown()); }
+ std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); const std::string summary=session.campaignCompleteSummary(session.lastPresenceMask); text=(summary.empty()?"":summary+"\n\n")+ramen::characterText(session.levels,session.loadouts,session.mastery,session.bowlBuilderKnown()); }
  return env->NewStringUTF(text.c_str());
 }
 extern "C" JNIEXPORT jstring JNICALL Java_com_ramentime_game_controllers_GameActivity_questJournalText(JNIEnv* env,jobject) {
