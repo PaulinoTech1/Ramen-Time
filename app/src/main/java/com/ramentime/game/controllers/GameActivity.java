@@ -454,6 +454,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private native int objectiveArea();
  private native int effectiveMapArea(); // Batch C (R2): the native effective map area for the bridge D-pad cursor; additive JNI, the 156/139 frame contract is untouched.
  private native void setReducedMotion(boolean reduced);
+ private native void setAccessibilityOptions(boolean reducedMotion,boolean autoCross,boolean holdToMash);
  private native boolean regionalActive();
  private native String regionalBossName();
  private native void setRenderQuality(int quality);
@@ -829,6 +830,8 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  private android.graphics.drawable.GradientDrawable liquidGlassDialogueBg=null;
  private boolean highContrastUi=false;
  private boolean reducedMotionUi=false;
+ private boolean autoCrossStreets=true;
+ private boolean holdToMash=false;
  private String lastDialogueSpeaker="";
  private int lastDialoguePriority=0;
  private String lastDialogueText="";
@@ -1119,7 +1122,7 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   else startActivity(new android.content.Intent(this,ControllerActivity.class));
   refreshPauseHud();
  }
- private void toggleReducedMotion() { controllers.reducedMotion=!controllers.reducedMotion; controllers.saveSettings(); setReducedMotion(controllers.reducedMotion); hudDirty=true; }
+ private void toggleReducedMotion() { controllers.reducedMotion=!controllers.reducedMotion; reducedMotionUi=controllers.reducedMotion; controllers.saveSettings(); setReducedMotion(controllers.reducedMotion); setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash); hudDirty=true; }
  // Display settings (Operation Big Screen D8/D11): UI scale and render
  // quality live in a "display" prefs file, not the fight checkpoint.
  // UI Scale changes the HUD text size (Small 14sp, Normal 16sp, Large
@@ -1130,8 +1133,11 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   android.content.SharedPreferences p=getSharedPreferences("display",MODE_PRIVATE);
   uiScale=Math.max(0,Math.min(2,p.getInt("uiScale",1)));
   renderQuality=Math.max(0,Math.min(2,p.getInt("renderQuality",1)));
+  highContrastUi=p.getBoolean("highContrastUi",false);
+  autoCrossStreets=p.getBoolean("autoCrossStreets",true);
+  holdToMash=p.getBoolean("holdToMash",false);
  }
- private void saveDisplaySettings() { getSharedPreferences("display",MODE_PRIVATE).edit().putInt("uiScale",uiScale).putInt("renderQuality",renderQuality).apply(); }
+ private void saveDisplaySettings() { getSharedPreferences("display",MODE_PRIVATE).edit().putInt("uiScale",uiScale).putInt("renderQuality",renderQuality).putBoolean("highContrastUi",highContrastUi).putBoolean("autoCrossStreets",autoCrossStreets).putBoolean("holdToMash",holdToMash).apply(); }
  // Passive telemetry (P4): opt-in, off by default, app-specific
  // storage only, nothing leaves the device. The opt-in persists in
  // its own prefs file; a New Game wipe never touches it.
@@ -1615,7 +1621,9 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
   framePacing.attach(android.os.Process.myTid(),renderBudget.fps());
   setGraphicsMode(renderFallback?0:graphicsProbe?getIntent().getIntExtra("gfxMode",2):2);
   ready=glContext?initialize():true; renderer=glContext?GLES30.glGetString(GLES30.GL_RENDERER):"Vulkan"; android.util.Log.i("RamenTime","Renderer: "+renderer); last=0; accumulator=0;
+  reducedMotionUi=controllers.reducedMotion;
   setReducedMotion(controllers.reducedMotion); // cinematic camera reduced motion (M5)
+  setAccessibilityOptions(controllers.reducedMotion,autoCrossStreets,holdToMash);
   setRenderQuality(renderQuality); applyUiScale(); // display settings (D8/D11)
   setUpscaleMode(upscaleMode); // Upscaler milestone 1: re-apply the mode after context recreation; the native mode also survives initialize().
   setVideoArmed(videoArmedComputed && !bossSuite); // Video cutscene: re-apply arming after context recreation (GL thread, direct call like the flags above). Batch S1: suite fights never arm videos.

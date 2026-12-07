@@ -1293,7 +1293,8 @@ void drawMap() { // the world map schematic (M12 + FULL-RUN-1 12-area layout): 1
 void drawWayfindingArrow(unsigned presence) {
  if(!session.wayfindingArrowVisible()) return;
  float tx=0,tz=0;
- if(!session.wayfindingWaypoint(tx,tz)) return;
+ ramen::Session::WaypointIntent intent=ramen::Session::WaypointIntent::MainObjective;
+ if(!session.wayfindingIntentWaypoint(presence,tx,tz,intent)) return;
  int lead=-1;
  for(int i=0;i<12;i++) if((presence&(1u<<static_cast<unsigned>(i)))!=0) { lead=i; break; }
  if(lead<0) return;
@@ -1302,13 +1303,11 @@ void drawWayfindingArrow(unsigned presence) {
  const float len=std::sqrt(dx*dx+dz*dz);
  if(len<ramen::kWayfindingArrowHideRange) return;
  const float rotY=std::atan2(dx,dz);
- // Chevron pointing +z, high-contrast cream fill with a dark outline
- // so the shape (not the hue) carries the meaning for colorblind play.
- // Canonical geometry built once instead of rebuilding 8 box meshes every frame.
- static const ramen::Model arrow=[]{
+ // AAA Slice 4.2: intent-colored 3D ground chevron with dark high-contrast outline
+ // (Gold = main objective, Cyan = secondary/free-roam, Warm Coral = nearest open ramen shop when HP < 50%).
+ auto buildArrow=[](const std::array<float,3>& fill){
   ramen::Model m;
   ramen::kitDetail::Adder add{m};
-  const std::array<float,3> fill{0.95f,0.93f,0.82f};
   const std::array<float,3> edge{0.08f,0.07f,0.06f};
   add.box(0,0.03f,0.18f,0.16f,0.025f,0.28f,edge);
   add.box(0,0.045f,0.18f,0.12f,0.02f,0.24f,fill);
@@ -1319,8 +1318,22 @@ void drawWayfindingArrow(unsigned presence) {
   add.box(-0.16f,0.045f,0.36f,0.07f,0.02f,0.09f,fill);
   add.box(0.16f,0.045f,0.36f,0.07f,0.02f,0.09f,fill);
   return m;
- }();
- drawModel(ramen::transformModel(arrow,p.x,0.f,p.z,rotY));
+ };
+ static const ramen::Model arrowMain=buildArrow({0.98f,0.84f,0.28f});
+ static const ramen::Model arrowSide=buildArrow({0.32f,0.88f,0.96f});
+ static const ramen::Model arrowShop=buildArrow({0.98f,0.48f,0.36f});
+ const ramen::Model& chosen=(intent==ramen::Session::WaypointIntent::NearestShop)?arrowShop:((intent==ramen::Session::WaypointIntent::SideQuest)?arrowSide:arrowMain);
+ drawModel(ramen::transformModel(chosen,p.x,0.f,p.z,rotY));
+}
+void applyScooterSpeedZoom(ramen::CameraFrame& frame,unsigned presence) {
+ static float scooterZoomFactor=1.0f;
+ bool anyRiding=false;
+ if(session.world.exploring && !session.world.inTechnocopia() && !session.reducedMotion) {
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && session.world.scooters[i].riding) { anyRiding=true; break; }
+ }
+ const float target=anyRiding?0.93f:1.0f;
+ scooterZoomFactor+=(target-scooterZoomFactor)*0.10f;
+ frame.zoom=std::clamp(frame.zoom*scooterZoomFactor,ramen::kCameraZoomMin,ramen::kCameraZoomMax);
 }
 void drawDistrict(unsigned presence) {
   const auto& world = session.world;
@@ -1785,6 +1798,30 @@ void drawDistrict(unsigned presence) {
         const float bob = 0.08f * std::sin(static_cast<float>(npcTicks) * 0.28f);
         box(p.x + 0.28f, 1.32f + bob, p.z, 0.14f, 0.14f, 0.14f, 1.00f, 0.45f, 0.58f);
       }
+      // AAA Slice 4.1: scooter wheel-kick dust puffs while riding
+      if (world.scooters[static_cast<std::size_t>(i)].riding) {
+        const float phase = std::fmod(static_cast<float>(npcTicks + i * 7) * 0.12f, 1.0f);
+        const float sz = 0.10f + 0.10f * (1.0f - phase);
+        box(p.x - 0.12f * phase, 0.08f + 0.16f * phase, p.z + 0.26f + 0.35f * phase, sz, sz * 0.6f, sz, 0.86f, 0.84f, 0.78f);
+      }
+    }
+    // AAA Slice 4.2: compact off-screen co-op teammate indicator pips around lead player
+    int leadPlayer = -1;
+    for (int i = 0; i < 12; i++) if ((presence & (1u << i)) != 0) { leadPlayer = i; break; }
+    if (leadPlayer >= 0) {
+      const auto& lp = world.walkers[static_cast<std::size_t>(leadPlayer)];
+      for (int i = 0; i < 12; i++) {
+        if (i == leadPlayer || (presence & (1u << i)) == 0) continue;
+        const auto& tp = world.walkers[static_cast<std::size_t>(i)];
+        const float dx = tp.x - lp.x, dz = tp.z - lp.z;
+        const float dist = std::sqrt(dx * dx + dz * dz);
+        if (dist > 5.5f) {
+          const float inv = 1.0f / dist;
+          const float px = lp.x + dx * inv * 1.45f;
+          const float pz = lp.z + dz * inv * 1.45f;
+          box(px, 0.16f, pz, 0.16f, 0.06f, 0.16f, 0.32f, 0.88f, 0.96f);
+        }
+      }
     }
   }
 }
@@ -1881,7 +1918,7 @@ void vkDrawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallT
 }
 #endif
 }extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_MainActivity_initialize(JNIEnv*,jobject) {
- { std::lock_guard<std::mutex> lock(arenaMutex); session.setProgressionV2(true); session.setLiveCoopActions(true); }
+ { std::lock_guard<std::mutex> lock(arenaMutex); session.setProgressionV2(true); session.setLiveCoopActions(true); session.arena.combatJuiceEnabled=true; session.autoCrossOpenStreets=true; }
  ramen::glState.reset(graphicsMode>=2);
  ramen::glState.frameCache=ramen::glState.enabled && ramen::rendererSwitch("framecache",true); // R1; 0 = previous call sequence
  gpu.coalesce=ramen::rendererSwitch("coalesce",true); actorBatchOrder=ramen::rendererSwitch("actorbatch",false); // default OFF pending Boss screenshot; setprop debug.ramen.actorbatch=1 enables // R2
@@ -2670,6 +2707,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
   // above and the snapshot below run unchanged on both backends.
   currentCameraFrame=session.camera.frame();
   applyCameraPunch(currentCameraFrame);
+  applyScooterSpeedZoom(currentCameraFrame,static_cast<unsigned>(presence));
 #if defined(RAMEN_BUILD_VULKAN_V5)
   try {
    marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active; // same derivation as the GLES branch (district NPC culling reads it)
@@ -2720,6 +2758,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivi
  if(graphicsMode>0) vertexStream.begin();
  currentCameraFrame=session.camera.frame(); // the cinematic camera for this rendered frame (M5)
  applyCameraPunch(currentCameraFrame); // Living Arena: a prop impact punches the camera (presentation only)
+ applyScooterSpeedZoom(currentCameraFrame,static_cast<unsigned>(presence));
  marketProjection=(!session.world.exploring && opening.stage!=ramen::OpeningStage::OutsideMarket) || session.tutorial.active; // the tutorial frames the hall like the fight scene
  gpuBoxes.camera=currentCameraFrame;gpuBoxes.aspect=aspect;gpuBoxes.half=viewHalfHeight();
  gpu.beginFrame();
@@ -3183,6 +3222,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_ramentime_game_controllers_GameAc
 // Reduced-motion setting for the cinematic camera (M5): when set, the
 // camera never leaves the gameplay frame and no shake is applied.
 extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setReducedMotion(JNIEnv* env,jobject,jboolean reduced) { (void)env; std::lock_guard<std::mutex> lock(arenaMutex); session.reducedMotion=reduced; }
+extern "C" JNIEXPORT void JNICALL Java_com_ramentime_game_controllers_GameActivity_setAccessibilityOptions(JNIEnv* env,jobject,jboolean reducedMotion,jboolean autoCross,jboolean holdToMash) { (void)env; std::lock_guard<std::mutex> lock(arenaMutex); session.reducedMotion=reducedMotion; session.autoCrossOpenStreets=autoCross; session.holdToMash=holdToMash; }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ramentime_game_controllers_GameActivity_saveOpening(JNIEnv* env,jobject) {
  std::string text; { std::lock_guard<std::mutex> lock(arenaMutex); text=ramen::saveOpeningState(opening); }
  auto result=env->NewByteArray(static_cast<jsize>(text.size()));

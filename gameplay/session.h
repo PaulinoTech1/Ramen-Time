@@ -400,6 +400,11 @@ struct Session {
  unsigned districtShopsTastedMask{0u};
  ShopBuffKind activeShopBuff{ShopBuffKind::None};
  int activeShopBuffTicks{0};
+ // AAA Slice 4: seamless open-street gate crossing & Hold-to-Mash accessibility
+ // (both default false in host tests so HOST_BENCH_CHECKSUM=3329 and legacy gate tests stay bit-identical;
+ // autoCrossOpenStreets is enabled on Android in native.cpp initialize()).
+ bool autoCrossOpenStreets{false};
+ bool holdToMash{false};
  std::array<std::uint64_t,kBossCount> openWorldBestTicks{};
  std::string dailyChalkboardText() const {
   return formatDailyChalkboard(clock.day,bossProgress,kaedama);
@@ -1235,6 +1240,29 @@ struct Session {
  // The next hop or in-area objective spot, in the current area
  // coordinates. False when there is no walkable hop (Collect retreat)
  // or no objective spot.
+ enum class WaypointIntent : std::uint8_t { MainObjective=0, SideQuest=1, NearestShop=2 };
+ // AAA Slice 4.2: intent-aware wayfinding target. When any present player is
+ // below 50% HP and the current district has an open ramen shop, gently steer
+ // toward that shop (Warm Coral); otherwise route main objectives (Gold) or
+ // secondary/free-roam spots (Cyan).
+ bool wayfindingIntentWaypoint(unsigned presence,float& x,float& z,WaypointIntent& intent) const {
+  if(!world.inTechnocopia()) {
+   bool lowHp=false;
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && arena.players[i].health>0 && arena.players[i].health<50) { lowHp=true; break; }
+   if(lowHp) {
+    for(int s=0;s<kDistrictShopCount;s++) {
+     const auto& sh=kDistrictShops[static_cast<std::size_t>(s)];
+     if(sh.area==world.area && shopIsOpen(sh,clock.minuteOfDay/60)) {
+      x=sh.x; z=sh.z; intent=WaypointIntent::NearestShop; return true;
+     }
+    }
+   }
+  }
+  if(!wayfindingWaypoint(x,z)) return false;
+  const auto o=objectiveState();
+  intent=(o.phase==ObjectivePhase::None || o.phase==ObjectivePhase::Complete)?WaypointIntent::SideQuest:WaypointIntent::MainObjective;
+  return true;
+ }
  bool wayfindingWaypoint(float& x,float& z) const {
   const auto o=objectiveState();
   if(o.phase==ObjectivePhase::None || o.phase==ObjectivePhase::Complete) {
@@ -2994,6 +3022,7 @@ struct Session {
  void stepCinematic(const std::array<Input,12>& in,unsigned presence) {
   if(cinematicDef==nullptr) return;
   cinematic.windowBonus=longerPrompts?30:0;
+  cinematic.holdToMashEnabled=holdToMash;
   // M-1 (Grok G-025/G-026): a downed AND disconnected player is not a
   // playable target. They cannot respond and the outcome is moot (0 HP),
   // but presence-only targeting suspends the shared deadline on them
@@ -6028,6 +6057,26 @@ struct Session {
         gateBossStarted=true;
         break;
        }
+      }
+     }
+    }
+    if(!gateBossStarted && autoCrossOpenStreets && world.gateCooldown==0 && stayInAreaReason().empty() && !pendingGateAmbush.has_value() && !world.inTechnocopia()) {
+     for(unsigned i=0;i<12;i++) {
+      if((presence&(1u<<i))==0 || !in[i].connected || in[i].cancel) continue;
+      const int side=world.gateSide(i);
+      if(side==0) continue;
+      const bool pushing=(side==-1 && in[i].x<-0.25f) || (side==1 && in[i].x>0.25f) || (side==-2 && in[i].z>0.25f) || (side==2 && in[i].z<-0.25f);
+      if(!pushing) continue;
+      const auto dest=world.gateDestination(i);
+      if(livingGateGuard(world.area,side,bossProgress)!=BossId::Count) continue;
+      if(gateAmbushBoss(world.area,side,dest,presence)!=BossId::Count) continue;
+      const auto areaBefore=world.area;
+      if(world.travel(i,presence,profiler)) {
+       if(world.area!=areaBefore) showArrivalBanner();
+       if(world.crossedGate) progress.changed();
+       world.requireRelease();
+       gateBossStarted=true;
+       break;
       }
      }
     }

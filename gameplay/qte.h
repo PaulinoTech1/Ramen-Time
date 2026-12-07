@@ -106,6 +106,9 @@ struct QteSequence {
  std::array<bool,12> holdArmed{}; // HoldRelease: the hold started after the prompt (no stale hold)
  std::array<int,12> holdTicksHeld{}; // HoldRelease: ticks held so far, per player
  std::array<int,12> mashCounts{}; // Mash: fresh dodge presses so far, per player (reset at each prompt)
+ // AAA Slice 4.3: Universal Accessibility — Hold-to-Mash fills mash prompts smoothly while holding Dodge or Confirm.
+ bool holdToMashEnabled{false};
+ std::array<int,12> mashHoldTicks{};
  // Fresh dodge presses counted for a player on the active mash prompt.
  int mashCount(int player) const { return player>=0 && player<12?mashCounts[static_cast<std::size_t>(player)]:0; }
  bool anyFailure{};
@@ -219,7 +222,7 @@ struct QteSequence {
      // old resolution-time freezeTargets was the identity function
      // (Grok G-037 verdict 4, 28000-run differential fuzz) and was
      // removed; the L-A4 exit membership tests are the safety net.
-     for(unsigned i=0;i<12;i++) { prev[i]={in[i].dodge,in[i].interact,in[i].x<-0.5f,in[i].x>0.5f,in[i].charge}; holdArmed[i]=!in[i].charge; holdTicksHeld[i]=0; mashCounts[i]=0; results[i]=QtePlayerResult{}; everDisconnected[i]=false; promptTargets[i]=isTarget(static_cast<int>(i),activePrompt(),presence); }
+     for(unsigned i=0;i<12;i++) { prev[i]={in[i].dodge,in[i].interact,in[i].x<-0.5f,in[i].x>0.5f,in[i].charge}; holdArmed[i]=!in[i].charge; holdTicksHeld[i]=0; mashCounts[i]=0; mashHoldTicks[i]=0; results[i]=QtePlayerResult{}; everDisconnected[i]=false; promptTargets[i]=isTarget(static_cast<int>(i),activePrompt(),presence); }
      ticksInPrompt=0; suspendTicks=0;
      state=QteState::AwaitingInput; stateTicks=0;
     }
@@ -372,9 +375,16 @@ struct QteSequence {
   auto& r=results[static_cast<std::size_t>(player)];
   if(pr.action==QteAction::Mash) {
    // Only fresh dodge edges count; wrong presses are ignored, never
-   // failures. The player resolves the moment the threshold is reached;
-   // the deadline path fails whoever is still below it.
-   if(dodgeEdge && ++mashCounts[static_cast<std::size_t>(player)]>=pr.mashThreshold) { r.responded=true; r.success=true; }
+   // failures. With holdToMashEnabled (accessibility), holding Dodge or
+   // Confirm also increments mash progress steadily every 12 ticks.
+   if(dodgeEdge && ++mashCounts[static_cast<std::size_t>(player)]>=pr.mashThreshold) { r.responded=true; r.success=true; return; }
+   if(holdToMashEnabled && (in.dodge || in.interact)) {
+    if(++mashHoldTicks[static_cast<std::size_t>(player)]%12==0) {
+     if(++mashCounts[static_cast<std::size_t>(player)]>=pr.mashThreshold) { r.responded=true; r.success=true; }
+    }
+   } else {
+    mashHoldTicks[static_cast<std::size_t>(player)]=0;
+   }
    return;
   }
   if(pr.action==QteAction::HoldRelease) {
