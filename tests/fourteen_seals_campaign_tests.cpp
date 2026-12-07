@@ -29,15 +29,15 @@ static const std::array<BossSpot,14> kSealOrder{{
  {BossId::CensusHen,AreaId::PortlandStreet,-5,2,"Census Hen"},
  {BossId::Glassbeak,AreaId::WorcesterCommon,5,2,"Glassbeak"},
  {BossId::RailConductor,AreaId::PortlandStreet,5,2,"Rail Conductor"},
- {BossId::BrineMatriarch,AreaId::QuinsigamondLake,5,2,"Brine Matriarch"},
+ {BossId::BrineMatriarch,AreaId::QuinsigamondLake,3.2f,4.2f,"Brine Matriarch"},
  {BossId::ChalkComb,AreaId::WorcesterCommon,0,6.68f,"Chalk Comb"},
  {BossId::LatticeBantam,AreaId::NorwichStreet,3,3,"Lattice Bantam"},
- {BossId::BlizzardBroody,AreaId::WorcesterCommon,0,-3.5f,"Blizzard Broody"},
+ {BossId::BlizzardBroody,AreaId::ElmPark,0,-3.5f,"Blizzard Broody"},
  {BossId::OrchardHen,AreaId::QuinsigamondLake,3,-3,"Orchard Hen"},
  {BossId::ChimneyRooster,AreaId::SouthbridgeStreet,0,3,"Chimney Rooster"},
  {BossId::Bellringer,AreaId::WorcesterCommon,-4,7.98f,"Bellringer"},
  {BossId::ArchivistChick,AreaId::KelleySquare,3,-3,"Archivist Chick"},
- {BossId::BrothBroker,AreaId::Market,5,3,"Broth Broker"},
+ {BossId::BrothBroker,AreaId::ShrewsburyStreet,5,3,"Broth Broker"},
  {BossId::LanternFowl,AreaId::PortlandStreet,-5,-2,"Lantern Fowl"},
 }};
 static void resolveIntro(Session& s,unsigned presence) {

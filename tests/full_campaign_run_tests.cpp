@@ -664,6 +664,14 @@ int main() {
       if (won && s->objectiveState().phase != Session::ObjectivePhase::Complete) {
        issues.push_back("Post-Susano objective phase is not ObjectivePhase::Complete");
       }
+      if (won) {
+       const std::string summary = s->campaignCompleteSummary(1u);
+       std::cout << "\n--- Campaign Complete Summary ---\n" << summary << "\n---------------------------------\n";
+       if (summary.find("THE FIFTH BOWL - CAMPAIGN COMPLETE") == std::string::npos ||
+           summary.find("Seals: 14/14") == std::string::npos) {
+        issues.push_back("CampaignCompleteSummary missing expected content");
+       }
+      }
      }
     }
    }
