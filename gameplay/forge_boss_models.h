@@ -19,6 +19,7 @@
 #include "boss_registry.h"
 #include "bosses/golden_chicken.h"
 #include "mesh.h"
+#include "forge_morph.h"
 namespace ramen {
 // Builds the Forge boss model for one frame. `attackOrdinal` is the
 // boss's current signature-attack index in registry order (Golden:
@@ -31,4 +32,16 @@ bool forgeBossModel(BossId id,int variant,int attackOrdinal,BossState state,int 
 int forgeBossClipCount(BossId id,int variant);
 // Asset index 0-24 behind (id,variant), or -1 when there is none.
 int forgeBossAssetIndex(BossId id,int variant);
+// Renderer R5 (forgemorph): the same boss frame as forgeBossModel, as the
+// GPU keyframe playback needs it (gameplay/forge_morph.h): the asset, the
+// two keyframes and weight the pose blends, the placement, and the
+// sanitized hit flash. No vertices are decoded. Same selection (clip from
+// state/attack, time from ticks) and the same fail-closed rules as
+// forgeBossModel; false leaves `out` untouched.
+struct ForgeBossFrame { int asset{-1}; const ForgeMorphAsset* data{}; int fa{},fb{}; float w{}; float x{},y{},z{}; float flash{}; };
+bool forgeBossFrame(BossId id,int variant,int attackOrdinal,BossState state,int ticks,float hitFlash,float x,float y,float z,ForgeBossFrame& out);
+// Morph data for asset 0-24 (nullptr otherwise).
+const ForgeMorphAsset* forgeMorphAsset(int assetIndex);
+// The generated pose of asset 0-24 (tests compare the GPU decomposition with it).
+bool forgeAssetPose(int assetIndex,int clip,float seconds,Model& out);
 } // namespace ramen

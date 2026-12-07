@@ -15,6 +15,7 @@
 #include "gameplay/shadow_map.h"
 #include "gameplay/render_cache.h"
 #include "gameplay/boss_resident.h" // renderer R4: the GPU-resident Golden Chicken
+#include "gameplay/forge_boss_models.h" // renderer R5: Forge boss GPU keyframe playback
 #include "renderer_v5/v5_gles3_shaders.h" // renderer V5: range-reduced grout + NaN-safe CVX-Bias hoist
 namespace ramen {
 #ifdef GL_COPY_READ_BUFFER
@@ -30,6 +31,9 @@ inline constexpr int kKindSeatBatch=kKindNpcLast+2;
 inline constexpr unsigned kBossCacheIndex=unsigned(kRenderCacheTotalSlots);
 inline constexpr int kKindBoss=kKindCacheBase+int(kBossCacheIndex);
 static_assert(kKindBoss==kKindNpcLast+1 && kKindBoss<kKindSeatBatch,"the boss kind sits between the NPC kinds and the seat batch");
+// Renderer R5 (forgemorph): a Forge boss drawn by GPU keyframe playback. Like
+// the seat batch it is not a cache kind (no slot behind it).
+inline constexpr int kKindForgeMorph=kKindSeatBatch+1;
 // ES 3.0 core only. No compute/NN dependency or screen-space pass.
 // One directional shadow map (AAA lighting, Phase 1A): a depth-only
 // replay of the queued stream commands; see gameplay/shadow_map.h.
@@ -66,6 +70,20 @@ struct GpuScene {
  BossLocations bossLocations[2]{}; // 0: lit, 1: depth
  std::array<BossPose,8> bossPoses{}; std::size_t bossPoseCount{};
  bool bossWanted() const { return bossResident && residentActors && stream; }
+ // Renderer R5 (forgemorph): a Forge boss (gameplay/forge_morph.h) drawn
+ // from GPU-resident keyframes blended by the vertex shader, instead of
+ // ~7-10k CPU-decoded vertices streamed every frame (~300 KiB/frame).
+ // Requested by native.cpp (debug.ramen.forgemorph); live only when
+ // morphReady. Each keyframe has its own buffer, specified whole with
+ // glBufferData on first use for the current asset, so no upload ever
+ // rewrites storage a queued or in-flight draw reads. The base buffer
+ // holds the frame-independent attributes (colour, uv, material).
+ bool forgeMorphWanted{},morphReady{};
+ struct MorphLocations { GLint a{-1},b{-1},scale{-1},center{-1}; };
+ MorphLocations morphLocations[2]{}; // 0: lit, 1: depth
+ GLuint morphVao{},morphBaseVbo{}; GLsizei morphCount{}; int morphAsset{-1}; const ForgeMorphAsset* morphData{}; bool morphQueued{};
+ std::vector<GLuint> morphKeys; std::vector<int> morphKeyAsset; std::vector<ForgeMorphKeyVertex> morphStaging;
+ bool morphWanted() const { return forgeMorphWanted && stream; }
  GLuint lit{},eggs{},vao{},vbo{},hallVao{},hallVbo{},eggVao{},eggMeshVbo{},eggInstances{},albedoAtlas{};bool hasAtlas{};GLuint logoTex{};bool hasLogo{};
  // Kuru Kuru logo texture (GL_TEXTURE2, uploadLogo): the Java side
  // uploads the decoded logo; hasLogo false renders the plaque in
@@ -126,7 +144,7 @@ struct GpuScene {
  // Also the start of the GL frame cache's frame (renderer R1, gl_stats.h
  // GlState::beginFrame): every GameActivity frame calls this before any
  // uniform, texture, blend or depth-mask call.
- void beginFrame() {frameArena.reset();for(auto& cache:caches) cache.queued=false;eggQueued=false;seatBatchCount=0;bossPoseCount=0;glState.beginFrame();}
+ void beginFrame() {frameArena.reset();for(auto& cache:caches) cache.queued=false;eggQueued=false;seatBatchCount=0;bossPoseCount=0;morphQueued=false;glState.beginFrame();}
  CameraFrame camera{}; float aspect{1},halfHeight{6.4f}; bool indoor{};
  using Compiler=GLuint(*)(GLenum,const char*);
  // CompactLitVertex attribute layout. Location 4 stays free for the egg
@@ -156,16 +174,17 @@ struct GpuScene {
  // the whole renderer (initialize() failing sends the game to the original GL
  // path). Drop the variants, log it, and let initialize() start over without them.
  bool dropVariants() {
-  if(!seatWanted()&&!bossWanted()&&!v5CvxBias&&!v5GroutRangeReduced) return false;
-  seatDraw=false; bossResident=false; v5CvxBias=false; v5GroutRangeReduced=false;
+  if(!seatWanted()&&!bossWanted()&&!morphWanted()&&!v5CvxBias&&!v5GroutRangeReduced) return false;
+  seatDraw=false; bossResident=false; forgeMorphWanted=false; v5CvxBias=false; v5GroutRangeReduced=false;
   if(lit) { glDeleteProgram(lit); lit=0; }
   if(eggs) { glDeleteProgram(eggs); eggs=0; }
-  __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","renderer R3/R4/V5 shader variants failed to build; continuing without them");
+  __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","renderer R3/R4/R5/V5 shader variants failed to build; continuing without them");
   return true;
  }
  bool initialize(Compiler shader) {
   // Handles are context-owned; a fresh context never reuses old numeric IDs.
   caches={}; resetHallUploadAccounting();
+  morphReady=false; morphVao=morphBaseVbo=0; morphCount=0; morphAsset=-1; morphData=nullptr; morphQueued=false; morphKeys.clear(); morphKeyAsset.clear();
   if(shadowFbo) { glDeleteFramebuffers(1,&shadowFbo); shadowFbo=0; }
   if(shadowTex) { glDeleteTextures(1,&shadowTex); shadowTex=0; }
   shadowReady=false; shadowFailed=false; depth=0;
@@ -181,6 +200,21 @@ layout(location=4) in vec3 instancePosition;
 layout(location=5) in float atlasTile;
 layout(location=6) in vec2 roughMetal;
 layout(location=7) in float poseFlags;
+#endif
+#ifdef FORGE_MORPH
+// Renderer R5 (forgemorph): the two keyframes of a Forge boss pose, raw
+// quantized position (GL_SHORT) and normal (GL_BYTE), not normalized
+// (gameplay/forge_morph.h ForgeMorphKeyVertex). Locations 8-11 are enabled
+// only in the morph VAO; morphB.x gates every use, so other draws never
+// read them.
+layout(location=8) in vec3 morphQA;
+layout(location=9) in vec3 morphNA;
+layout(location=10) in vec3 morphQB;
+layout(location=11) in vec3 morphNB;
+uniform vec4 morphA; // placement x, y, z; keyframe weight
+uniform vec2 morphB; // x: 1 for a Forge morph draw, 0 otherwise; y: hit flash (sanitized)
+uniform vec3 morphScale; // the asset's dequantization (kScale)
+uniform vec3 morphCenter; // and offset (kCenter)
 #endif
 highp vec3 decodeOctSnorm16(highp vec2 e) {
  highp vec3 n=vec3(e,1.-abs(e.x)-abs(e.y));
@@ -233,6 +267,19 @@ out float vCvxBias;
 void main() {
  vec3 pos=p, normal=decodeOctSnorm16(octN), albedo=baseShade.rgb;
  float materialShade=baseShade.a;
+#ifdef FORGE_MORPH
+ // The generated Forge decode() (and forgeMorphBlend) on the same integers,
+ // in the same order: blend, dequantize, place; blend the raw normals, then
+ // normalize with the same degenerate fallback; applyHitFlash on the colour.
+ if(morphB.x>.5) {
+  float morphOne=1.-morphA.w;
+  pos=(morphQA*morphOne+morphQB*morphA.w)*morphScale+morphCenter+morphA.xyz;
+  vec3 morphN=morphNA*morphOne+morphNB*morphA.w;
+  float morphLen=length(morphN);
+  normal=morphLen>1e-6?morphN/morphLen:vec3(0.,1.,0.);
+  albedo=min(vec3(1.),albedo+morphB.y*(1.-albedo)*.8);
+ }
+#endif
 #ifndef EGGS
  vec2 uv=uvPacked*4.;
  vec3 material=vec3(atlasTile,roughMetal);
@@ -441,7 +488,7 @@ void main() {
    ? ramen::v5::buildGles3LitFragmentShader(v5CvxBias,v5GroutRangeReduced)
    : ("#version 300 es\nprecision mediump float;\n"+shadowShaderDefines()+fsBody);
   for(int kind=0;kind<2;kind++) {
-   std::string vs="#version 300 es\n"; if(kind) vs+="#define EGGS\n"; if(residentActors) vs+="#define RESIDENT_ACTORS\n"; if(!kind&&seatWanted()) vs+="#define SEAT_BATCH\n"; if(!kind&&bossWanted()) vs+="#define RESIDENT_BOSS\n"; if(v5CvxBias) vs+="#define V5_CVX_BIAS_HOIST\n"; vs+=shadowShaderDefines(); vs+=body;
+   std::string vs="#version 300 es\n"; if(kind) vs+="#define EGGS\n"; if(residentActors) vs+="#define RESIDENT_ACTORS\n"; if(!kind&&seatWanted()) vs+="#define SEAT_BATCH\n"; if(!kind&&bossWanted()) vs+="#define RESIDENT_BOSS\n"; if(!kind&&morphWanted()) vs+="#define FORGE_MORPH\n"; if(v5CvxBias) vs+="#define V5_CVX_BIAS_HOIST\n"; vs+=shadowShaderDefines(); vs+=body;
    GLuint v=shader(GL_VERTEX_SHADER,vs.c_str()),f=shader(GL_FRAGMENT_SHADER,fs.c_str());
    if(!v || !f) { if(v) glDeleteShader(v); if(f) glDeleteShader(f); return dropVariants()&&initialize(shader); }
    GLuint prog=glCreateProgram(); glAttachShader(prog,v); glAttachShader(prog,f); glLinkProgram(prog); glDeleteShader(v); glDeleteShader(f);
@@ -450,6 +497,7 @@ void main() {
    if(kind) eggs=prog; else lit=prog;
    if(!kind) seatLocations[0]=seatWanted()?seatLocationsFor(prog):SeatLocations{};
    if(!kind) bossLocations[0]=bossWanted()?bossLocationsFor(prog):BossLocations{};
+   if(!kind) morphLocations[0]=morphWanted()?morphLocationsFor(prog):MorphLocations{};
    locations[kind]={glGetUniformLocation(prog,"cam"),glGetUniformLocation(prog,"projection"),glGetUniformLocation(prog,"indoor"),glGetUniformLocation(prog,"shadow"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing"),glGetUniformLocation(prog,"albedoAtlas"),glGetUniformLocation(prog,"texturesOn"),glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"shadowMap"),glGetUniformLocation(prog,"shadowOn"),glGetUniformLocation(prog,"logoTex"),glGetUniformLocation(prog,"logoOn"),glGetUniformLocation(prog,"bars"),glGetUniformLocation(prog,"breath")};
   }
   // Depth-only program: the same vertex body with SHADOW_DEPTH, so
@@ -457,13 +505,13 @@ void main() {
   // shadows only; the game keeps rendering without them.
   depth=0; depthLocations={};
   {
-   std::string dvs="#version 300 es\n#define SHADOW_DEPTH\n"; if(residentActors) dvs+="#define RESIDENT_ACTORS\n"; if(seatWanted()) dvs+="#define SEAT_BATCH\n"; if(bossWanted()) dvs+="#define RESIDENT_BOSS\n"; dvs+=shadowShaderDefines(); dvs+=body;
+   std::string dvs="#version 300 es\n#define SHADOW_DEPTH\n"; if(residentActors) dvs+="#define RESIDENT_ACTORS\n"; if(seatWanted()) dvs+="#define SEAT_BATCH\n"; if(bossWanted()) dvs+="#define RESIDENT_BOSS\n"; if(morphWanted()) dvs+="#define FORGE_MORPH\n"; dvs+=shadowShaderDefines(); dvs+=body;
    const char* dfs="#version 300 es\nprecision mediump float;\nvoid main(){}\n";
    GLuint v=shader(GL_VERTEX_SHADER,dvs.c_str()),f=shader(GL_FRAGMENT_SHADER,dfs);
    if(v && f) {
     GLuint prog=glCreateProgram(); glAttachShader(prog,v); glAttachShader(prog,f); glLinkProgram(prog); glDeleteShader(v); glDeleteShader(f);
     GLint ok=0; glGetProgramiv(prog,GL_LINK_STATUS,&ok);
-    if(ok) { depth=prog; depthLocations={glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing"),glGetUniformLocation(prog,"bars"),glGetUniformLocation(prog,"breath")}; seatLocations[1]=seatWanted()?seatLocationsFor(prog):SeatLocations{}; bossLocations[1]=bossWanted()?bossLocationsFor(prog):BossLocations{}; }
+    if(ok) { depth=prog; depthLocations={glGetUniformLocation(prog,"shadowMatrix"),glGetUniformLocation(prog,"actor"),glGetUniformLocation(prog,"facing"),glGetUniformLocation(prog,"bars"),glGetUniformLocation(prog,"breath")}; seatLocations[1]=seatWanted()?seatLocationsFor(prog):SeatLocations{}; bossLocations[1]=bossWanted()?bossLocationsFor(prog):BossLocations{}; morphLocations[1]=morphWanted()?morphLocationsFor(prog):MorphLocations{}; }
     else { char msg[1024]; glGetProgramInfoLog(prog,1024,nullptr,msg); __android_log_print(ANDROID_LOG_ERROR,"RamenGfx","%s",msg); glDeleteProgram(prog); }
    } else { if(v) glDeleteShader(v); if(f) glDeleteShader(f); }
    if(!depth&&dropVariants()) return initialize(shader); // a failed variant must not cost the shadows
@@ -510,6 +558,8 @@ void main() {
   // Renderer R4: any missing boss uniform keeps bossReady false (per-frame chicken).
   bossPoseCount=0;
   bossReady=bossWanted() && bossLocationsValid(bossLocations[0]) && (!depth||bossLocationsValid(bossLocations[1]));
+  // Renderer R5: any missing morph uniform keeps morphReady false (CPU-posed Forge boss).
+  morphReady=morphWanted() && morphLocationsValid(morphLocations[0]) && (!depth||morphLocationsValid(morphLocations[1]));
   // Some mobile drivers defer pipeline preparation until the first draw.
   // Warm all three paths before gameplay starts, on one backbuffer pixel.
   // This is the sole explicit finish; the live frame path never waits on it.
@@ -574,6 +624,7 @@ void main() {
   glUniform1f(loc.shadow,shadow?1.f:0.f);
   glUniform3f(loc.actor,0,0,0);glUniform2f(loc.facing,0,0); if(loc.bars>=0) glUniform3f(loc.bars,1,1,1); if(loc.breath>=0) glUniform1f(loc.breath,0.f);
   if(seatReady&&prog==lit) glUniform1f(seatLocations[0].batch,0.f);
+  if(morphReady&&prog==lit) glUniform2f(morphLocations[0].b,0.f,0.f); // R5: only a morph command turns the keyframe blend on
   if(loc.atlas>=0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,albedoAtlas); glUniform1i(loc.atlas,0); }
   if(loc.texturesOn>=0) glUniform1f(loc.texturesOn,hasAtlas?1.f:0.f);
   if(loc.shadowMatrix>=0) glUniformMatrix4fv(loc.shadowMatrix,1,GL_FALSE,shadowMatrix.m);
@@ -846,6 +897,78 @@ void main() {
   }
   if(runCount) glDrawArrays(GL_TRIANGLES,runStart,runCount);
  }
+ static MorphLocations morphLocationsFor(GLuint prog) {
+  return MorphLocations{glGetUniformLocation(prog,"morphA"),glGetUniformLocation(prog,"morphB"),glGetUniformLocation(prog,"morphScale"),glGetUniformLocation(prog,"morphCenter")};
+ }
+ static bool morphLocationsValid(const MorphLocations& m) { return m.a>=0&&m.b>=0&&m.scale>=0&&m.center>=0; }
+ // Renderer R5: queues one Forge boss frame (forgeBossFrame) for GPU keyframe
+ // playback. A new asset re-specifies the base buffer (draining any queued
+ // morph first); keyframes upload once each, on first use for that asset.
+ // False (nothing queued) when R5 is not ready or the frame is malformed:
+ // the caller then draws forgeBossModel as before.
+ bool forgeMorph(const ForgeBossFrame& f) {
+  if(!morphReady||!stream||!f.data||f.asset<0) return false;
+  const ForgeMorphAsset& a=*f.data;
+  if(f.fa<0||f.fa>=a.frames||f.fb<0||f.fb>=a.frames||a.engineVertices==0) return false;
+  if(morphAsset!=f.asset||morphData!=f.data) {
+   if(morphQueued) stream->drain();
+   morphQueued=false; morphAsset=-1; morphData=nullptr;
+   const Model base=forgeMorphBaseModel(a);
+   std::vector<GpuVertex> packed; packed.reserve(a.engineVertices);
+   for(const auto& part:base.parts) {
+    const float texSlot=static_cast<float>(part.textureSlot);
+    for(const auto& v:part.mesh.vertices) packed.push_back(compactOf(v,part.r,part.g,part.b,v.shade,texSlot,part.roughness,part.metalness));
+   }
+   if(!morphVao) { glGenVertexArrays(1,&morphVao); glGenBuffers(1,&morphBaseVbo); }
+   glBindVertexArray(morphVao); glBindBuffer(GL_ARRAY_BUFFER,morphBaseVbo);
+   glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(packed.size()*sizeof(GpuVertex)),packed.data(),GL_STATIC_DRAW); attributes();
+   for(GLuint loc=8;loc<12;loc++) { glEnableVertexAttribArray(loc); glVertexAttribDivisor(loc,0); }
+   if(glGetError()!=GL_NO_ERROR) return false;
+   uploadBytes+=packed.size()*sizeof(GpuVertex);
+   morphCount=static_cast<GLsizei>(packed.size()); morphAsset=f.asset; morphData=&a;
+   if(morphKeys.size()<static_cast<std::size_t>(a.frames)) {
+    const std::size_t had=morphKeys.size();
+    morphKeys.resize(static_cast<std::size_t>(a.frames)); morphKeyAsset.resize(static_cast<std::size_t>(a.frames),-1);
+    glGenBuffers(static_cast<GLsizei>(morphKeys.size()-had),morphKeys.data()+had);
+   }
+  }
+  if(!loadMorphKey(f.fa)||!loadMorphKey(f.fb)) return false;
+  glStats.group=Models;
+  stream->queue(issue,this,0,morphCount,kKindForgeMorph,f.x,f.y,f.z,f.w,f.flash,static_cast<float>(f.fa),static_cast<float>(f.fb),1.f,0.f);
+  morphQueued=true; ++draws;
+  return true;
+ }
+ // One keyframe of the current asset, uploaded whole into its own buffer the
+ // first time it is needed; a buffer still holding another asset's keyframe
+ // is re-specified (glBufferData orphans, so in-flight frames keep theirs).
+ bool loadMorphKey(int frame) {
+  const auto at=static_cast<std::size_t>(frame);
+  if(morphKeyAsset[at]==morphAsset) return true;
+  morphStaging.resize(morphData->engineVertices);
+  forgeMorphPackKeyframe(*morphData,frame,morphStaging.data());
+  const auto bytes=static_cast<GLsizeiptr>(morphStaging.size()*sizeof(ForgeMorphKeyVertex));
+  glBindBuffer(GL_ARRAY_BUFFER,morphKeys[at]);
+  glBufferData(GL_ARRAY_BUFFER,bytes,morphStaging.data(),GL_STATIC_DRAW);
+  if(glGetError()!=GL_NO_ERROR) { morphKeyAsset[at]=-1; return false; }
+  morphKeyAsset[at]=morphAsset; uploadBytes+=static_cast<std::size_t>(bytes);
+  return true;
+ }
+ static void bindMorphKey(GLuint loc,GLuint buffer) {
+  glBindBuffer(GL_ARRAY_BUFFER,buffer);
+  glVertexAttribPointer(loc,3,GL_SHORT,GL_FALSE,static_cast<GLsizei>(kForgeMorphKeyStride),nullptr);
+  glVertexAttribPointer(loc+1,3,GL_BYTE,GL_FALSE,static_cast<GLsizei>(kForgeMorphKeyStride),reinterpret_cast<const void*>(kForgeMorphNormalOffset));
+ }
+ // One morph command (colour or depth program already in use): payload is
+ // placement r/g/b, weight a, flash d, keyframes e/f (queued by forgeMorph).
+ void drawMorph(const VertexStream::Command& c,const MorphLocations& loc) {
+  glUniform4f(loc.a,c.r,c.g,c.b,c.a); glUniform2f(loc.b,1.f,c.d);
+  glUniform3f(loc.scale,morphData->scale[0],morphData->scale[1],morphData->scale[2]);
+  glUniform3f(loc.center,morphData->center[0],morphData->center[1],morphData->center[2]);
+  glBindVertexArray(morphVao);
+  bindMorphKey(8,morphKeys[static_cast<std::size_t>(c.e)]);
+  bindMorphKey(10,morphKeys[static_cast<std::size_t>(c.f)]);
+  glDrawArrays(GL_TRIANGLES,0,c.count);
+ }
  static BossLocations bossLocationsFor(GLuint prog) {
   BossLocations b{glGetUniformLocation(prog,"bossA"),glGetUniformLocation(prog,"bossB"),glGetUniformLocation(prog,"bossC"),{}};
   for(int f=0;f<6;f++) b.flame[size_t(f)]=glGetUniformLocation(prog,("bossFlame["+std::to_string(f)+"]").c_str());
@@ -922,6 +1045,7 @@ void main() {
   glUniformMatrix4fv(depthLocations.shadowMatrix,1,GL_FALSE,shadowMatrix.m);
   glUniform3f(depthLocations.actor,0,0,0); glUniform2f(depthLocations.facing,0,0); if(depthLocations.bars>=0) glUniform3f(depthLocations.bars,1,1,1); if(depthLocations.breath>=0) glUniform1f(depthLocations.breath,0.f);
   if(seatReady) glUniform1f(seatLocations[1].batch,0.f);
+  if(morphReady) glUniform2f(morphLocations[1].b,0.f,0.f);
  }
  // Depth-only twin of issue(): same bindings, depth program, no
  // textures, no blending. Contact blobs (kind 1) and eggs (kind 27)
@@ -934,6 +1058,7 @@ void main() {
   auto& g=*static_cast<GpuScene*>(owner);
   g.uniformsDepth();
   if(c.kind==kKindSeatBatch) {g.drawSeats(c,g.seatLocations[1]);return;}
+  if(c.kind==kKindForgeMorph) {g.drawMorph(c,g.morphLocations[1]);return;} // R5: posed Forge boss casts its posed shadow
   if(c.kind==kKindBoss) g.bossUniforms(c,g.bossLocations[1]);
   if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.depthLocations.actor,c.r,c.g,c.b);glUniform2f(g.depthLocations.facing,c.a,c.d); if(g.depthLocations.bars>=0) glUniform3f(g.depthLocations.bars,c.e,c.f,c.h); if(g.depthLocations.breath>=0) glUniform1f(g.depthLocations.breath,c.i);}
   if(c.kind==kKindDynamic) {
@@ -949,6 +1074,7 @@ void main() {
   if(c.kind==kKindEggs) {g.uniforms(g.eggs);glBindVertexArray(g.eggVao);glDrawArraysInstanced(GL_TRIANGLES,0,c.count,kDecorativeEggs);return;}
   g.uniforms(g.lit,c.kind==kKindShadowBlob);
   if(c.kind==kKindSeatBatch) {g.drawSeats(c,g.seatLocations[0]);return;}
+  if(c.kind==kKindForgeMorph) {g.drawMorph(c,g.morphLocations[0]);return;}
   if(c.kind==kKindBoss) g.bossUniforms(c,g.bossLocations[0]);
   if(isActorKind(c.kind)||isDistrictKind(c.kind)||isNpcKind(c.kind)) {glUniform3f(g.locations[0].actor,c.r,c.g,c.b);glUniform2f(g.locations[0].facing,c.a,c.d); if(g.locations[0].bars>=0) glUniform3f(g.locations[0].bars,c.e,c.f,c.h); if(g.locations[0].breath>=0) glUniform1f(g.locations[0].breath,c.i);}
   if(c.kind==kKindDynamic||c.kind==kKindShadowBlob) {

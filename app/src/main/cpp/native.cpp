@@ -1826,11 +1826,12 @@ void vkDrawCachedMarketHall(float wet,const std::array<float,ramen::kMarketHallT
  gpu.stream=vertexStream.enabled?&vertexStream:nullptr;gpu.residentActors=graphicsMode>=2;
  gpu.copyBuffer=&glCopyBufferSubData; gpu.seatDraw=ramen::rendererSwitch("seatdraw",true); // R3: one draw per run of seats
  gpu.bossResident=ramen::rendererSwitch("bossresident",true); // R4: the Golden Chicken posed on the GPU
+ gpu.forgeMorphWanted=ramen::rendererSwitch("forgemorph",true); // R5: Forge bosses from GPU-resident keyframes
  const auto v5sw=ramen::v5::RendererV5Switches::loadFromProps(); // V5: hardware-validated Rounds 1-5 upgrades
  gpu.v5CvxBias=v5sw.shadowCvxBias; gpu.v5GroutRangeReduced=v5sw.groutRangeReduced;
  gpuBoxes.v5CvxBias=v5sw.shadowCvxBias;
  if(!gpu.initialize(shader)) return false;
- __android_log_print(ANDROID_LOG_INFO,"RamenGfx","renderer switches: seatdraw=%d (ready=%d) bossresident=%d (ready=%d) v5_cvx=%d v5_grout=%d",gpu.seatDraw?1:0,gpu.seatReady?1:0,gpu.bossResident?1:0,gpu.bossReady?1:0,gpu.v5CvxBias?1:0,gpu.v5GroutRangeReduced?1:0);
+ __android_log_print(ANDROID_LOG_INFO,"RamenGfx","renderer switches: seatdraw=%d (ready=%d) bossresident=%d (ready=%d) forgemorph=%d (ready=%d) v5_cvx=%d v5_grout=%d",gpu.seatDraw?1:0,gpu.seatReady?1:0,gpu.bossResident?1:0,gpu.bossReady?1:0,gpu.forgeMorphWanted?1:0,gpu.morphReady?1:0,gpu.v5CvxBias?1:0,gpu.v5GroutRangeReduced?1:0);
  ramen::npcMeshCacheInvalidate(); // EGL context (re)created: the CPU-side NPC mesh cache restarts empty, matching the reset GPU state.
  if(graphicsMode>=2 && !gpuBoxes.initialize(shader,&vertexStream)) return false;
  gpuTimeline.initialize(); gpuClock.initialize(); frameStats={}; refreshFrameStatsSink(); // P4: initialize() resets FrameStats; re-arm the telemetry sink.
@@ -2337,8 +2338,19 @@ void drawRegionalFight() {
    int forgeAttack=std::visit([](const auto& e)->int{ if constexpr (std::is_same_v<std::decay_t<decltype(e)>,ramen::SusanoChickenEncounter>) return 0; else return static_cast<int>(e.boss.attack); },rf.enc);
    if(const auto* ge=std::get_if<ramen::GoldenChickenEncounter>(&rf.enc)) forgeVariant=ge->boss.phase;
    else if(const auto* se=std::get_if<ramen::SusanoChickenEncounter>(&rf.enc)) { forgeVariant=se->boss.stage; if(se->boss.attack!=nullptr) { const auto stageAttacks=ramen::SusanoChicken::stageAttacks(se->boss.stage); for(int i=0;i<4;i++) if(stageAttacks[static_cast<std::size_t>(i)]==se->boss.attack) forgeAttack=i; } }
+   // Renderer R5 (forgemorph): the same frame from GPU-resident keyframes
+   // (no per-frame vertex upload). Anything R5 cannot draw (switch off,
+   // variant not built, Vulkan backend) falls through to the CPU model.
+   bool forgeOnGpu=gpu.morphReady;
+#if defined(RAMEN_BUILD_VULKAN_V5)
+   if(vulkanBackendActive()) forgeOnGpu=false;
+#endif
+   ramen::ForgeBossFrame forgeFrame;
+   if(forgeOnGpu && ramen::forgeBossFrame(forgeId,forgeVariant,forgeAttack,static_cast<ramen::BossState>(state),bossTicks,hitFlash,bx,bh,bz,forgeFrame)) {
+    flushBoxes(); drewBossModel=gpu.forgeMorph(forgeFrame); legacyState();
+   }
    ramen::Model forgeModel;
-   if(ramen::forgeBossModel(forgeId,forgeVariant,forgeAttack,static_cast<ramen::BossState>(state),bossTicks,hitFlash,bx,bh,bz,forgeModel)) { drawModel(forgeModel); drewBossModel=true; }
+   if(!drewBossModel && ramen::forgeBossModel(forgeId,forgeVariant,forgeAttack,static_cast<ramen::BossState>(state),bossTicks,hitFlash,bx,bh,bz,forgeModel)) { drawModel(forgeModel); drewBossModel=true; }
   }
   if(drewBossModel) {}
   else if(const auto* e=std::get_if<ramen::KettleWardenEncounter>(&rf.enc)) { drawModel(ramen::buildKettleWardenModel(e->boss,bossTicks,hitFlash)); drewBossModel=true; }

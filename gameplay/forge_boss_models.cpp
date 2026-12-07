@@ -8,34 +8,35 @@ struct AssetEntry {
  bool (*pose)(int,float,Model&);
  int (*clipCount)();
  int (*findClip)(const char*);
+ const ForgeMorphAsset* (*morph)();
 };
 using namespace forge_bosses;
 const AssetEntry kAssets[25]={
- {pose_kettle_warden,clipCount_kettle_warden,findClip_kettle_warden},
- {pose_census_hen,clipCount_census_hen,findClip_census_hen},
- {pose_glassbeak,clipCount_glassbeak,findClip_glassbeak},
- {pose_rail_conductor,clipCount_rail_conductor,findClip_rail_conductor},
- {pose_brine_matriarch,clipCount_brine_matriarch,findClip_brine_matriarch},
- {pose_chalk_comb,clipCount_chalk_comb,findClip_chalk_comb},
- {pose_lattice_bantam,clipCount_lattice_bantam,findClip_lattice_bantam},
- {pose_blizzard_broody,clipCount_blizzard_broody,findClip_blizzard_broody},
- {pose_orchard_hen,clipCount_orchard_hen,findClip_orchard_hen},
- {pose_chimney_rooster,clipCount_chimney_rooster,findClip_chimney_rooster},
- {pose_bellringer,clipCount_bellringer,findClip_bellringer},
- {pose_archivist_chick,clipCount_archivist_chick,findClip_archivist_chick},
- {pose_broth_broker,clipCount_broth_broker,findClip_broth_broker},
- {pose_lantern_fowl,clipCount_lantern_fowl,findClip_lantern_fowl},
- {pose_golden_chicken_phase1,clipCount_golden_chicken_phase1,findClip_golden_chicken_phase1},
- {pose_golden_chicken_phase2,clipCount_golden_chicken_phase2,findClip_golden_chicken_phase2},
- {pose_golden_chicken_phase3,clipCount_golden_chicken_phase3,findClip_golden_chicken_phase3},
- {pose_chashu_emperor,clipCount_chashu_emperor,findClip_chashu_emperor},
- {pose_tonkotsu_titan,clipCount_tonkotsu_titan,findClip_tonkotsu_titan},
- {pose_truffle_tyrant,clipCount_truffle_tyrant,findClip_truffle_tyrant},
- {pose_susano_stage1,clipCount_susano_stage1,findClip_susano_stage1},
- {pose_susano_stage2,clipCount_susano_stage2,findClip_susano_stage2},
- {pose_susano_stage3,clipCount_susano_stage3,findClip_susano_stage3},
- {pose_susano_stage4,clipCount_susano_stage4,findClip_susano_stage4},
- {pose_susano_stage5,clipCount_susano_stage5,findClip_susano_stage5},
+ {pose_kettle_warden,clipCount_kettle_warden,findClip_kettle_warden,morph_kettle_warden},
+ {pose_census_hen,clipCount_census_hen,findClip_census_hen,morph_census_hen},
+ {pose_glassbeak,clipCount_glassbeak,findClip_glassbeak,morph_glassbeak},
+ {pose_rail_conductor,clipCount_rail_conductor,findClip_rail_conductor,morph_rail_conductor},
+ {pose_brine_matriarch,clipCount_brine_matriarch,findClip_brine_matriarch,morph_brine_matriarch},
+ {pose_chalk_comb,clipCount_chalk_comb,findClip_chalk_comb,morph_chalk_comb},
+ {pose_lattice_bantam,clipCount_lattice_bantam,findClip_lattice_bantam,morph_lattice_bantam},
+ {pose_blizzard_broody,clipCount_blizzard_broody,findClip_blizzard_broody,morph_blizzard_broody},
+ {pose_orchard_hen,clipCount_orchard_hen,findClip_orchard_hen,morph_orchard_hen},
+ {pose_chimney_rooster,clipCount_chimney_rooster,findClip_chimney_rooster,morph_chimney_rooster},
+ {pose_bellringer,clipCount_bellringer,findClip_bellringer,morph_bellringer},
+ {pose_archivist_chick,clipCount_archivist_chick,findClip_archivist_chick,morph_archivist_chick},
+ {pose_broth_broker,clipCount_broth_broker,findClip_broth_broker,morph_broth_broker},
+ {pose_lantern_fowl,clipCount_lantern_fowl,findClip_lantern_fowl,morph_lantern_fowl},
+ {pose_golden_chicken_phase1,clipCount_golden_chicken_phase1,findClip_golden_chicken_phase1,morph_golden_chicken_phase1},
+ {pose_golden_chicken_phase2,clipCount_golden_chicken_phase2,findClip_golden_chicken_phase2,morph_golden_chicken_phase2},
+ {pose_golden_chicken_phase3,clipCount_golden_chicken_phase3,findClip_golden_chicken_phase3,morph_golden_chicken_phase3},
+ {pose_chashu_emperor,clipCount_chashu_emperor,findClip_chashu_emperor,morph_chashu_emperor},
+ {pose_tonkotsu_titan,clipCount_tonkotsu_titan,findClip_tonkotsu_titan,morph_tonkotsu_titan},
+ {pose_truffle_tyrant,clipCount_truffle_tyrant,findClip_truffle_tyrant,morph_truffle_tyrant},
+ {pose_susano_stage1,clipCount_susano_stage1,findClip_susano_stage1,morph_susano_stage1},
+ {pose_susano_stage2,clipCount_susano_stage2,findClip_susano_stage2,morph_susano_stage2},
+ {pose_susano_stage3,clipCount_susano_stage3,findClip_susano_stage3,morph_susano_stage3},
+ {pose_susano_stage4,clipCount_susano_stage4,findClip_susano_stage4,morph_susano_stage4},
+ {pose_susano_stage5,clipCount_susano_stage5,findClip_susano_stage5,morph_susano_stage5},
 };
 bool modelValid(const Model& m) {
  if(m.parts.empty()) return false;
@@ -81,6 +82,35 @@ bool forgeBossModel(BossId id,int variant,int attackOrdinal,BossState state,int 
  m=transformModel(std::move(m),x,y,z,0.f);
  applyHitFlash(m,hitFlash);
  out=std::move(m);
+ return true;
+}
+const ForgeMorphAsset* forgeMorphAsset(int assetIndex) {
+ return (assetIndex>=0&&assetIndex<25)?kAssets[assetIndex].morph():nullptr;
+}
+bool forgeAssetPose(int assetIndex,int clip,float seconds,Model& out) {
+ return assetIndex>=0&&assetIndex<25&&kAssets[assetIndex].pose(clip,seconds,out);
+}
+bool forgeBossFrame(BossId id,int variant,int attackOrdinal,BossState state,int ticks,float hitFlash,float x,float y,float z,ForgeBossFrame& out) {
+ const int a=forgeBossAssetIndex(id,variant);
+ if(a<0) return false;
+ if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(z)) return false;
+ const AssetEntry& asset=kAssets[a];
+ const ForgeMorphAsset* data=asset.morph();
+ // forgeBossModel validates each posed model; the morph data is constant
+ // and quantized, so the asset is validated once: its rest pose must pass
+ // the same check and the morph tables must describe that pose.
+ static signed char validated[25]={}; // 0 untried, 1 usable, -1 refused
+ if(validated[a]==0) {
+  Model rest; bool ok=data!=nullptr&&asset.pose(0,0.f,rest)&&modelValid(rest)&&data->frames>0&&data->clipCount==asset.clipCount();
+  if(ok) { std::size_t n=0; for(const auto& p:rest.parts) n+=p.mesh.vertices.size(); ok=n==data->engineVertices&&rest.parts.size()==static_cast<std::size_t>(data->partCount); }
+  validated[a]=ok?1:-1;
+ }
+ if(validated[a]<0) return false;
+ ForgeBossFrame f;
+ f.asset=a; f.data=data;
+ forgeMorphKeyframes(*data,clipFor(asset,id,variant,attackOrdinal,state),static_cast<float>(ticks<0?0:ticks)/60.f,f.fa,f.fb,f.w);
+ f.x=x; f.y=y; f.z=z; f.flash=forgeMorphFlash(hitFlash);
+ out=f;
  return true;
 }
 } // namespace ramen
