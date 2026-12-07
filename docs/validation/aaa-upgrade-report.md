@@ -35,8 +35,7 @@
 | **`HOST_JVM`** | `VoicePolicyChecks` | **PASS** | `86 checks passed` |
 | **`HOST_JVM`** | `CueMixerChecks` | **PASS** | `344 checks passed` |
 | **`ARM64_BUILD`** | `:app:assembleDebug` (`arm64-v8a`, `-Wall -Wextra -Werror`) | **PASS** | `BUILD SUCCESSFUL in 2m 18s` (`com.ramentime.aaa`, `0.1.72-aaa`, `versionCode=72`) |
-| **`PIXEL_DEVICE`** | Pixel 10 Pro XL hardware validation | **PENDING** | Pixel 10 Pro XL wireless ADB was disconnected at validation time (`adb devices -l` showed only `emulator-5578`). Ready to install `app-debug.apk` side-by-side (`com.ramentime.aaa`) and capture `boss`/`world` screenshots + `RamenPerf` as soon as the Pixel reconnects. |
+| **`PIXEL_DEVICE`** | Pixel 10 Pro XL external 1080p HDMI (`displayId=21`, `V156F1` 1920x1080, PowerVR D-Series DXT-48-1536) | **PASS** | Side-by-side `com.ramentime.aaa` (`0.1.72-aaa`, `versionCode=72`) installed & driven live via virtual USB HID gamepad (`vid=4660, pid=16386, bus=usb`). **60 Hz locked:** `callbackHz=60.05` (`p50=16.670 ms`, `JNI p50=0.941 ms`) and `callbackHz=59.98` (`p50=16.662 ms`, `JNI p50=0.938 ms`, `alloc_bytes_per_frame=1372`, `gc_count=0`), **0 crashes / 0 `gl_error`**. Verified tightened Liquid-Glass `hud` card (dynamically hugs 3-line & 6-line dialogue with zero oversized empty glass box) and live Moves Practice progression (`Lesson 1 of 20: Walk` -> `Lesson 2 of 20: Pick up eggs`). |
 
 ## Next Action Required from Owner
-1. Reconnect Pixel 10 Pro XL wireless ADB (or USB) if you want `PIXEL_DEVICE` external-monitor screenshots & 60 Hz `RamenPerf` certification on `com.ramentime.aaa`.
-2. Confirm when ready to merge `feat/aaa-playability-living-world` into `main` and/or update the primary `com.ramentime.game` install.
+1. Confirm when ready to merge `feat/aaa-playability-living-world` into `main` and/or replace the primary `com.ramentime.game` install on Pixel 10 Pro XL.
