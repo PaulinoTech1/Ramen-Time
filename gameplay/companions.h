@@ -152,18 +152,22 @@ struct CompanionState {
   if (mask == 0u) return;
   humanMask &= 4095u;
 
-  // Locate nearest living human anchor + any downed/poisoned/charging human.
+  // Locate nearest living human anchor + any downed/poisoned/charging human + downed crew.
   int downedHuman = -1;
   int poisonedHuman = -1;
   int chargingHuman = -1;
   int leadHuman = -1;
+  int downedCompanion = -1;
   for (int i = 0; i < 12; ++i) {
-   if ((humanMask & (1u << static_cast<unsigned>(i))) == 0) continue;
    const auto& hp = arena.players[static_cast<std::size_t>(i)];
-   if (leadHuman < 0) leadHuman = i;
-   if (hp.health <= 0 && downedHuman < 0) downedHuman = i;
-   if (hp.health > 0 && hp.poisonDoses > 0 && poisonedHuman < 0) poisonedHuman = i;
-   if (hp.health > 0 && hp.charging && chargingHuman < 0) chargingHuman = i;
+   if ((humanMask & (1u << static_cast<unsigned>(i))) != 0) {
+    if (leadHuman < 0) leadHuman = i;
+    if (hp.health <= 0 && downedHuman < 0) downedHuman = i;
+    if (hp.health > 0 && hp.poisonDoses > 0 && poisonedHuman < 0) poisonedHuman = i;
+    if (hp.health > 0 && hp.charging && chargingHuman < 0) chargingHuman = i;
+   } else if (isCompanion(i) && hp.health <= 0 && downedCompanion < 0) {
+    downedCompanion = i;
+   }
   }
 
   int compOrd = 0;
@@ -182,7 +186,6 @@ struct CompanionState {
 
    // Self-antidote if poisoned (uses companion's transient 1-per-fight supply).
    if (me.poisonDoses > 0 && selfAntidotes[static_cast<std::size_t>(c)] > 0) {
-    // Handled via caller helper or cleared cleanly without touching meal.diners.
     in.guard = true;
    }
 
@@ -201,8 +204,65 @@ struct CompanionState {
     telegraphSeenTicks[static_cast<std::size_t>(c)] = 0;
    }
 
-   // Priority 1: Revive a downed human FIRST!
+   // Combat-arena environmental threats (Golden Chicken fireballs, BlackHole, ash/poison pools, Amaterasu flame).
+   bool envDanger = false;
+   bool envDodge = false;
+   float envX = 0.f, envZ = 0.f;
+   if (isCombatArena) {
+    if (arena.boss.blackHoleActive) {
+     const float bhx = me.x - arena.boss.blackHoleX;
+     const float bhz = me.z - arena.boss.blackHoleZ;
+     const float bhd = std::sqrt(bhx * bhx + bhz * bhz);
+     if (bhd < 4.5f) {
+      envDanger = true;
+      envDodge = (bhd < 2.6f);
+      envX = bhd > 0.01f ? bhx / bhd : ((myOrd % 2 == 0) ? 1.f : -1.f);
+      envZ = bhd > 0.01f ? bhz / bhd : 0.5f;
+     }
+    }
+    if (!envDanger) {
+     for (const auto& fb : arena.boss.fireballs) {
+      if (!fb.active) continue;
+      const float fx = me.x - fb.x, fz = me.z - fb.z;
+      if (std::sqrt(fx * fx + fz * fz) < 2.3f) {
+       const float fspd = std::sqrt(fb.vx * fb.vx + fb.vz * fb.vz);
+       envDanger = true;
+       envDodge = true;
+       if (fspd > 0.01f) { envX = -fb.vz / fspd; envZ = fb.vx / fspd; }
+       else { envX = (myOrd % 2 == 0) ? 1.f : -1.f; envZ = 0.f; }
+       break;
+      }
+     }
+    }
+    if (!envDanger) {
+     for (int h = 0; h < 4; ++h) {
+      if (!arena.boss.hazardActive[h]) continue;
+      const float hx = me.x - arena.boss.hazardX[h];
+      const float hz = me.z - arena.boss.hazardZ[h];
+      const float hd = std::sqrt(hx * hx + hz * hz);
+      if (hd < 1.55f) {
+       envDanger = true;
+       envX = hd > 0.01f ? hx / hd : ((myOrd % 2 == 0) ? 1.f : -1.f);
+       envZ = hd > 0.01f ? hz / hd : 0.5f;
+       break;
+      }
+     }
+    }
+    if (!envDanger && arena.boss.flameContact(me.x, me.z, arena.ticks)) {
+     envDanger = true;
+     envDodge = true;
+     envX = (myOrd % 2 == 0) ? 1.f : -1.f;
+     envZ = 0.6f;
+    }
+   }
+
+   // Priority 1a: Revive a downed human FIRST! (Step out of lethal fireball/flame if needed so revive succeeds.)
    if (downedHuman >= 0) {
+    if (envDodge && me.dodgeCooldown <= 0.f && me.dodgeTime <= 0.f) {
+     in.x = envX; in.z = envZ; in.dodge = true;
+     inputs[static_cast<std::size_t>(c)] = in;
+     continue;
+    }
     const auto& dh = arena.players[static_cast<std::size_t>(downedHuman)];
     const float dx = dh.x - me.x;
     const float dz = dh.z - me.z;
@@ -220,14 +280,14 @@ struct CompanionState {
     continue;
    }
 
-   // Priority 2: Dodge boss telegraph / close execute after fixed reaction delay.
+   // Priority 2: Evade immediate environmental hazards (fireballs, flame, black hole, pools) or boss telegraph/execute.
    const bool bossCloseThreat =
     (bstate == BossState::Telegraph && telegraphSeenTicks[static_cast<std::size_t>(c)] >= kCrewReactionDelayTicks && distB < 4.8f) ||
     (bstate == BossState::Execute && distB < 3.8f);
-   if (bossCloseThreat) {
+   if (envDanger || bossCloseThreat) {
     const float side = (myOrd % 2 == 0) ? 1.f : -1.f;
-    float mx = -dirBz * side * 0.8f - dirBx * 0.6f;
-    float mz = dirBx * side * 0.8f - dirBz * 0.6f;
+    float mx = envDanger ? envX : (-dirBz * side * 0.8f - dirBx * 0.6f);
+    float mz = envDanger ? envZ : (dirBx * side * 0.8f - dirBz * 0.6f);
     const float hw = arena.playerHalfWidth() - 1.f;
     if (me.x > hw && mx > 0) mx = -mx;
     if (me.x < -hw && mx < 0) mx = -mx;
@@ -235,7 +295,25 @@ struct CompanionState {
     if (me.z < -3.5f && mz < 0) mz = -mz;
     in.x = mx;
     in.z = mz;
-    if (me.dodgeCooldown <= 0.f && me.dodgeTime <= 0.f) in.dodge = true;
+    if ((bossCloseThreat || envDodge) && me.dodgeCooldown <= 0.f && me.dodgeTime <= 0.f) in.dodge = true;
+    inputs[static_cast<std::size_t>(c)] = in;
+    continue;
+   }
+
+   // Priority 1b: Revive a downed crew member when humans are safe and no immediate threat is active.
+   if (downedCompanion >= 0 && downedCompanion != c) {
+    const auto& dc = arena.players[static_cast<std::size_t>(downedCompanion)];
+    const float dx = dc.x - me.x;
+    const float dz = dc.z - me.z;
+    const float d = std::sqrt(dx * dx + dz * dz);
+    if (d > 1.25f) {
+     in.x = dx / d;
+     in.z = dz / d;
+    } else {
+     in.x = 0.f;
+     in.z = 0.f;
+     in.interact = true;
+    }
     inputs[static_cast<std::size_t>(c)] = in;
     continue;
    }
@@ -319,7 +397,7 @@ struct CompanionState {
    if (md > 0.5f) { in.x = mx / md; in.z = mz / md; }
 
    if (throwCooldownTicks[static_cast<std::size_t>(c)] > 0) --throwCooldownTicks[static_cast<std::size_t>(c)];
-   if (!damageCapReached() && me.inventory > 0 && me.throwCooldown <= 0.f &&
+   if (!damageCapReached() && (me.inventory > 0 || arena.domainActive) && me.throwCooldown <= 0.f &&
        throwCooldownTicks[static_cast<std::size_t>(c)] <= 0 &&
        bstate != BossState::Transition && distB < 8.f) {
     in.fire = true;

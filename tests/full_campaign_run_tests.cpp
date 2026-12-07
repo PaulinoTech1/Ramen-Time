@@ -668,6 +668,42 @@ int main() {
     }
    }
   }
+
+  // -------------------------------------------------------------------------
+  // 5. Optional Pigs Audit (Chashu Emperor, Tonkotsu Titan, Truffle Tyrant)
+  // -------------------------------------------------------------------------
+  std::cout << "\n## Optional Pigs Audit (All 3 Pigs Reachable & Winnable)\n";
+  const std::array<BossId, 3> pigs{BossId::ChashuEmperor, BossId::TonkotsuTitan, BossId::TruffleTyrant};
+  for (BossId pid : pigs) {
+   const AreaId parea = bossMapArea(pid);
+   std::cout << "Pig: " << std::left << std::setw(18) << bossShortName(pid)
+             << " @ " << std::setw(22) << areaShortName(parea) << " ... ";
+   if (!navigateToArea(*s, parea, totalTicks, issues)) {
+    std::cout << "UNREACHABLE!\n";
+    continue;
+   }
+   if (s->bossProgress.bosses[static_cast<std::size_t>(pid)].defeated) {
+    std::cout << "ALREADY DEFEATED\n";
+    continue;
+   }
+   float px = 0.f, pz = 0.f;
+   bossSpotPosition(pid, px, pz);
+   for (int c = 0; c < 40 && s->world.gateCooldown > 0; ++c) { s->step(makeIdle(1u), 1u); ++totalTicks; }
+   walkWorldTo(*s, px, pz, 0.7f, 600, totalTicks);
+   pressConfirm(*s, totalTicks);
+   if (!s->regional.has_value() || s->regional->id() != pid) {
+    issues.push_back("Failed to start optional Pig " + bossShortName(pid));
+    std::cout << "FAILED TO START!\n";
+    continue;
+   }
+   const int maxHp = s->regional->bossMaxHealth();
+   int ft = 0, rv = 0, cd = 0;
+   const bool won = fightRegionalActive(*s, totalTicks, false, ft, rv, cd);
+   std::cout << (won ? "WIN" : "WIPE") << " HP=" << maxHp
+             << " time=" << std::fixed << std::setprecision(1) << (ft / 60.0) << "s"
+             << " revives=" << rv << " crewDmg=" << cd << "\n";
+   if (!won) issues.push_back("WIPED on optional Pig " + bossShortName(pid));
+  }
  }
 
  std::cout << "\n=== SUMMARY: seals=" << sealsWon << "/14, totalSimTime="
