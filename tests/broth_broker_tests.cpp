@@ -176,9 +176,9 @@ int main() {
   for(int i=0;i<60 && !e.defeated;i++) e.step(idle());
   require(e.defeated && e.boss.state==BossState::Defeated,"the killing egg defeats the Broker");
  }
- // --- World trigger: the trading floor on the Market's south-east side starts the fight ---
+ // --- World trigger: the trading floor on Shrewsbury Street starts the fight (D-5) ---
  {
-  Session s; exploreIn(s,AreaId::Market,1);
+  Session s; exploreIn(s,AreaId::ShrewsburyStreet,1);
   s.step(idle(),1); // clear the post-enter hold
   s.world.walkers[0].x=5; s.world.walkers[0].z=3;
   auto press=idle(); press[0].interact=true;
@@ -186,12 +186,12 @@ int main() {
   require(s.regionalActive() && s.regional->id()==BossId::BrothBroker,"Square at the trading floor starts the Broth Broker fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].discovered,"the fight marks the Broker discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BrothBroker)].encountered,"the fight marks the Broker encountered");
-  require(bossMapArea(BossId::BrothBroker)==AreaId::Market,"the Broker maps to the Market");
+  require(bossMapArea(BossId::BrothBroker)==AreaId::ShrewsburyStreet,"the Broker maps to Shrewsbury Street");
   // C2: the guide carries the discovery mask from bossProgress (the
   // fight above marked this boss discovered), so the challenge line
   // shows through the real derivation, not a bare worldText call.
   const std::string text=s.explorationGuideText(1);
-  require(text.find("Broth Broker sells broth futures")!=std::string::npos,"the Market names the trading floor challenge");
+  require(text.find("Broth Broker sells broth futures")!=std::string::npos,"Shrewsbury Street names the trading floor challenge");
   require(validCinematicRegistry(),"the cinematic registry validates with the broth_broker_intro");
   require(cinematicDefById("broth_broker_intro")!=nullptr,"the broth_broker_intro cinematic exists");
   // The counter still works: it sits 9.60 from the trading floor trigger.
@@ -220,7 +220,7 @@ int main() {
   require(loaded.bosses[static_cast<std::size_t>(BossId::BrothBroker)].defeated,"the loaded record keeps the Broker defeated");
   require(sealCount(loaded)==1,"the loaded record keeps one seal");
   // A beaten Broker cannot be challenged again.
-  Session s2; exploreIn(s2,AreaId::Market,1);
+  Session s2; exploreIn(s2,AreaId::ShrewsburyStreet,1);
   s2.bossProgress=s.bossProgress;
   s2.step(idle(),1);
   s2.world.walkers[0].x=5; s2.world.walkers[0].z=3;

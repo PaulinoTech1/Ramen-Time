@@ -61,7 +61,7 @@ int main() {
   bool sawGeno=false;
   for(int i=0;i<5;i++) if(roster[static_cast<std::size_t>(i)]==NpcId::Geno) sawGeno=true;
   require(sawGeno,"Geno (Tenka Manmen no Hasha · Ajitama Musō no Shinsen) is present at hour 11");
-  require(benchmarkRosterIds(AreaId::Market,7,roster)==1,"only Abernathy is present in the Market at hour 7");
+  require(benchmarkRosterIds(AreaId::Market,7,roster)==2,"Abernathy and Geno are present in the Market at hour 7 (PLAY-SOLO-1 Phase 2)");
  }
  // --- Benchmark allocation: 25 NPCs, 20 ambient + 5 roster ---
  {

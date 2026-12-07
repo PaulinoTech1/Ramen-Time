@@ -50,7 +50,9 @@ int main() {
   require(r.present(NpcId::EstablishedCouple),"Ana and Ben are in Kelley Square at 13:00");
   require(!r.present(NpcId::KindEmployee),"Mara is not in Kelley Square");
   r.step(clockAt(20),AreaId::Market);
-  require(!r.present(NpcId::KindEmployee) && !r.present(NpcId::UnfriendlyChef),"nobody works at 20:00");
+  require(r.present(NpcId::KindEmployee) && r.present(NpcId::UnfriendlyChef),"Mara and Okafor keep evening hours at 20:00 (PLAY-SOLO-1 Phase 2)");
+  r.step(clockAt(23),AreaId::Market);
+  require(!r.present(NpcId::KindEmployee) && !r.present(NpcId::UnfriendlyChef),"Mara and Okafor are off shift at 23:00");
  }
  // --- Dialogue: rotating lines, familiarity grows, bounded ---
  {

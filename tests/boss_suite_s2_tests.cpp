@@ -398,7 +398,7 @@ int main() {
   require(w.suite.screen==SuiteScreen::Results && !w.suite.resultVictory,"the wipe resolves on the next step");
   require(w.suite.resultTicks==31,"the latch captures the resolving tick");
   require(w.suite.resultTicks==w.arena.ticks,"the latch equals the frozen arena ticks");
-  require(w.bossSuiteText().find("The party fell at "+formatSuiteTime(31))!=std::string::npos,"the card formats the latched ticks");
+  require(w.bossSuiteText().find("You fell at "+formatSuiteTime(31))!=std::string::npos,"the card formats the latched ticks");
  }
  // --- Phase transitions: beats run, QTEs run, videos never arm ---
  {
@@ -1030,7 +1030,7 @@ int main() {
   require(g.launchSuiteFight(SuiteFightKind::Opening,BossId::GoldenChicken,1),"the defeat text fight starts");
   forceOpeningWipe(g,1);
   text=g.bossSuiteText();
-  require(text.find(std::string(bossDef(BossId::GoldenChicken)->displayName)+" - The party fell at ")!=std::string::npos,"the defeat card names the fall time");
+  require(text.find(std::string(bossDef(BossId::GoldenChicken)->displayName)+" - You fell at ")!=std::string::npos,"the defeat card names the fall time");
   require(text.find("Fight: Opening")!=std::string::npos,"the defeat card names the Opening fight");
   require(text.find("Reached Phase 1 of 3")!=std::string::npos,"the defeat card names the reached phase");
   require(text.find("No victory yet this session")!=std::string::npos,"the defeat card names the empty best time");

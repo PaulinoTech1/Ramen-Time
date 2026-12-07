@@ -27,7 +27,7 @@ int main() {
  // --- The escalating sequence, solo ---
  {
   TurtleBoy t; auto w=walkersAt(0.5f,0.5f);
-  const char* expected[5]={"Wow, nice turtle.","Still a pretty nice turtle.","Do you think the turtle likes ramen?","Yeah, but what does the turtle think?","Yeah its ramen time let's leave."};
+  const char* expected[5]={"Wow, nice turtle.","Still a pretty nice turtle.","Do you think the turtle likes ramen?","Yeah, but what does the turtle think?","Yeah, it's ramen time."};
   for(int i=0;i<5;i++) {
    require(t.interact(0,1,1),"examine starts an interaction");
    const auto text=t.text(1);
@@ -40,13 +40,16 @@ int main() {
   }
   require(t.interactionsThisVisit==5 && t.totalInteractions==5,"five interactions counted this visit");
   require(t.sequenceComplete,"the full sequence is remembered as complete");
-  // The fifth step carries the companion's irritation and the exact exit line.
+  // The fifth step carries the companion's irritation in multiplayer and the solo exit line alone.
   TurtleBoy t2; auto w2=walkersAt(0.5f,0.5f);
   for(int i=0;i<4;i++) { t2.interact(0,1,1); for(int k=0;k<240;k++) t2.stepInteraction(); }
   t2.interact(0,1,1);
-  const auto last=t2.text(1);
-  require(last.find("We've been standing here talking about a turtle for five minutes.")!=std::string::npos,"the companion is visibly irritated at step five");
-  require(last.find("Yeah its ramen time let's leave.")!=std::string::npos,"the exact exit line is preserved");
+  const auto lastSolo=t2.text(1);
+  require(lastSolo.find("COMPANION") == std::string::npos,"solo fifth step has no phantom companion");
+  require(lastSolo.find("Yeah, it's ramen time.")!=std::string::npos,"the solo exit line is preserved");
+  const auto lastMulti=t2.text(3);
+  require(lastMulti.find("We've been standing here talking about a turtle for five minutes.")!=std::string::npos,"the companion is visibly irritated at step five in multiplayer");
+  require(lastMulti.find("Yeah its ramen time let's leave.")!=std::string::npos,"the exact exit line is preserved in multiplayer");
  }
  // --- A new visit resets the escalation (but the completion memory stays) ---
  {

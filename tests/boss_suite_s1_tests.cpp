@@ -851,7 +851,7 @@ int main() {
   require(g.launchSuiteFight(BossId::GoldenChicken,1),"the rematch starts");
   forceWipe(g,1);
   text=g.bossSuiteText();
-  require(text.find(std::string(bossDef(BossId::GoldenChicken)->displayName)+" - The party fell at ")!=std::string::npos,"the defeat card names the fall time");
+  require(text.find(std::string(bossDef(BossId::GoldenChicken)->displayName)+" - You fell at ")!=std::string::npos,"the defeat card names the fall time");
   require(text.find("Reached Phase 1 of 3")!=std::string::npos,"the defeat card names the reached phase");
   require(text.find("No victory yet this session")!=std::string::npos,"the defeat card names the empty best time");
   HEAP_SESSION(u);

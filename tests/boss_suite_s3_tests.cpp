@@ -537,7 +537,7 @@ int main() {
   forceWipe(d,1);
   const std::string defeatText=d.bossSuiteText();
   require(!hasDeltaLine(defeatText),"the defeat polish card carries no delta line");
-  const std::size_t dTitle=defeatText.find("BOSS SUITE RESULTS"),dOutcome=defeatText.find("The party fell at "),dTier=defeatText.find("Tier: Fresh"),dBest=defeatText.find("No victory yet this session"),dAttempts=defeatText.find("Attempts: 1"),dHints=defeatText.find("Press {Confirm}: retry"),dTrailer=defeatText.find("suite-result ");
+  const std::size_t dTitle=defeatText.find("BOSS SUITE RESULTS"),dOutcome=defeatText.find("You fell at "),dTier=defeatText.find("Tier: Fresh"),dBest=defeatText.find("No victory yet this session"),dAttempts=defeatText.find("Attempts: 1"),dHints=defeatText.find("Press {Confirm}: retry"),dTrailer=defeatText.find("suite-result ");
   require(dTitle<dOutcome && dOutcome<dTier && dTier<dBest && dBest<dAttempts && dAttempts<dHints && dHints<dTrailer,"the defeat lines order title, outcome, tier, best, attempts, hints, trailer");
   const std::vector<std::string> defeatLines=linesOf(defeatText);
   require(!defeatLines.empty() && defeatLines.back().rfind("suite-result ",0)==0,"the defeat trailer closes the card");

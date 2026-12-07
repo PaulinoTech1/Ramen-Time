@@ -159,7 +159,7 @@ int main() {
  // --- The guide body: every seal heading and mid-sentence venue. ---
  struct GuideCase { BossId boss; AreaId area; const char* direction; const char* mid; };
  static constexpr GuideCase kGuideCases[14]={
-  {BossId::BrothBroker,AreaId::Market,"south-east","on the "},
+  {BossId::BrothBroker,AreaId::ShrewsburyStreet,"south-east","on the "},
   {BossId::KettleWarden,AreaId::Canal,"east",""},
   {BossId::CensusHen,AreaId::PortlandStreet,"west",""},
   {BossId::RailConductor,AreaId::PortlandStreet,"east south",""},
@@ -167,7 +167,7 @@ int main() {
   {BossId::ArchivistChick,AreaId::KelleySquare,"north-east","in the "},
   {BossId::Glassbeak,AreaId::WorcesterCommon,"east",""},
   {BossId::ChalkComb,AreaId::WorcesterCommon,"south","in the "},
-  {BossId::BlizzardBroody,AreaId::WorcesterCommon,"north","in the "},
+  {BossId::BlizzardBroody,AreaId::ElmPark,"north","in the "},
   {BossId::Bellringer,AreaId::WorcesterCommon,"south-west","from the "},
   {BossId::ChimneyRooster,AreaId::SouthbridgeStreet,"south","in the "},
   {BossId::LatticeBantam,AreaId::NorwichStreet,"south-east","in the "},
@@ -210,7 +210,7 @@ int main() {
   require(has(quiet,bossVenueHeading(BossId::LanternFowl)+" (west): quiet now"),"a4 guide: Lantern quiet line derives its heading");
  }
  {
-  DistrictWorld w; w.exploring=true; w.area=AreaId::WorcesterCommon;
+  DistrictWorld w; w.exploring=true; w.area=AreaId::ElmPark;
   const std::string quiet=worldText(w,1,
    false,false,false,false,false,false,false,false,false,false,false,false,false,0,
    false,false,false,false,false,false,true);

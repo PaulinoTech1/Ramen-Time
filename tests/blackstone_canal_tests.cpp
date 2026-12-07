@@ -71,7 +71,8 @@ int main() {
  require(c.interact(0,1,1) && c.step==4,"the fifth press is beat 4");
  require(c.sequenceComplete,"the fifth press completes the sequence");
  require(contains(c.text(1),"1890s"),"beat 4 text names the 1890s arching-over");
- require(contains(c.text(1),"COMPANION"),"beat 4 text carries the companion line");
+ require(!contains(c.text(1),"COMPANION"),"beat 4 solo omits phantom companion line");
+ require(contains(c.text(3),"PLAYER 2"),"beat 4 multiplayer carries the second player line");
  require(contains(c.text(1),"no open waterway"),"beat 4 text says there is no open waterway anymore");
  for(int i=0;i<240;i++) c.stepInteraction();
  // A sixth press in the same visit stays on the final beat.

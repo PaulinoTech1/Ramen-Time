@@ -177,9 +177,9 @@ int main() {
   for(int i=0;i<60 && !e.defeated;i++) e.step(idle());
   require(e.defeated && e.boss.state==BossState::Defeated,"the killing egg defeats the Broody");
  }
- // --- World trigger: the Elm Park snowfield on Worcester Common's north side starts the fight ---
+ // --- World trigger: the Elm Park snowfield in AreaId::ElmPark starts the fight (D-5) ---
  {
-  Session s; exploreIn(s,AreaId::WorcesterCommon,1);
+  Session s; exploreIn(s,AreaId::ElmPark,1);
   s.step(idle(),1); // clear the post-enter hold
   s.world.walkers[0].x=0; s.world.walkers[0].z=-3.5f;
   auto press=idle(); press[0].interact=true;
@@ -187,12 +187,12 @@ int main() {
   require(s.regionalActive() && s.regional->id()==BossId::BlizzardBroody,"Square at the Elm Park snowfield starts the Blizzard Broody fight");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].discovered,"the fight marks the Broody discovered");
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].encountered,"the fight marks the Broody encountered");
-  require(bossMapArea(BossId::BlizzardBroody)==AreaId::WorcesterCommon,"the Broody maps to Worcester Common");
+  require(bossMapArea(BossId::BlizzardBroody)==AreaId::ElmPark,"the Broody maps to Elm Park");
   // C2: the guide carries the discovery mask from bossProgress (the
   // fight above marked this boss discovered), so the challenge line
   // shows through the real derivation, not a bare worldText call.
   const std::string text=s.explorationGuideText(1);
-  require(text.find("Blizzard Broody brings the whiteout")!=std::string::npos,"Worcester Common names the Elm Park snowfield challenge");
+  require(text.find("Blizzard Broody brings the whiteout")!=std::string::npos,"Elm Park names the Elm Park snowfield challenge");
   require(validCinematicRegistry(),"the cinematic registry validates with the blizzard_broody_intro");
   require(cinematicDefById("blizzard_broody_intro")!=nullptr,"the blizzard_broody_intro cinematic exists");
   // The 1850 convention marker (-2,-2) still reads: it sits 2.5 from
@@ -222,7 +222,7 @@ int main() {
   require(loaded.bosses[static_cast<std::size_t>(BossId::BlizzardBroody)].defeated,"the loaded record keeps the Broody defeated");
   require(sealCount(loaded)==1,"the loaded record keeps one seal");
   // A beaten Broody cannot be challenged again.
-  Session s2; exploreIn(s2,AreaId::WorcesterCommon,1);
+  Session s2; exploreIn(s2,AreaId::ElmPark,1);
   s2.bossProgress=s.bossProgress;
   s2.step(idle(),1);
   s2.world.walkers[0].x=0; s2.world.walkers[0].z=-3.5f;

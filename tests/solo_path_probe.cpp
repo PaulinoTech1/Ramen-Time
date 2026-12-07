@@ -258,22 +258,31 @@ struct FightBenchResult {
  int hitsLanded{};
  int hitsTaken{};
  int dodges{};
+ int humanRevives{};
+ int companionDamage{};
 };
 
-FightBenchResult runStandaloneOpeningFight(int maxTicks = 18000) {
+FightBenchResult runStandaloneOpeningFight(bool crewOn = false, bool secondWindOn = false, int maxTicks = 18000) {
  FightBenchResult res;
- res.name = "Golden Chicken (Opening 3-phase)";
+ res.name = crewOn ? "Golden Chicken (Opening 3-phase, Crew ON)"
+          : secondWindOn ? "Golden Chicken (Opening 3-phase, Second Wind)"
+                         : "Golden Chicken (Opening 3-phase, Pure Solo)";
  auto s = std::make_unique<Session>();
+ s->setSoloOptions(crewOn, secondWindOn);
  s->opening = MarketOpening::afterOrder();
  s->progress.beginRun(RunKind::Opening);
  s->rearmPhaseCinematics();
  s->arena = makeOpeningFight();
  s->applyBuilds();
- s->arena.setPresence(1u);
+ s->companions.syncSlots(1u, false);
+ s->arena.companionMask = s->companions.mask;
+ s->arena.setPresence(s->companions.effectivePresence(1u));
+ s->companions.resetForFight(600 * s->arena.finalPhase);
  s->meal.beginFight();
  res.soloMaxHp = 600; // per phase (3 phases = 1800 total)
 
  SoloCombatPolicy policy;
+ bool wasDown = false;
  for (int t = 0; t < maxTicks; ++t) {
   if (s->genoScene.active || s->world.exploring || s->progress.result != RunResult::Active) break;
   Inputs in = makeIdle(1u);
@@ -282,8 +291,10 @@ FightBenchResult runStandaloneOpeningFight(int maxTicks = 18000) {
                              s->meal.diners[0].antidotes, true, qte);
   s->arena.clearEvents();
   s->step(in, 1u);
+  if (s->arena.players[0].health <= 0) wasDown = true;
+  else if (wasDown) { ++res.humanRevives; wasDown = false; }
   res.ticks = t + 1;
-  if (s->progress.result != RunResult::Active || fightOver(s->arena)) break;
+  if (s->progress.result != RunResult::Active || (fightOver(s->arena) && !s->companions.secondWindPending(s->arena, 1u))) break;
  }
  res.bossHpLeft = s->arena.targetHealth;
  res.bossPhase = s->arena.boss.phase;
@@ -292,16 +303,18 @@ FightBenchResult runStandaloneOpeningFight(int maxTicks = 18000) {
  res.hitsLanded = policy.hitsLanded;
  res.hitsTaken = policy.hitsTaken;
  res.dodges = policy.dodges;
+ res.companionDamage = s->companions.companionDamageDealt;
  if (s->progress.result == RunResult::Victory || s->arena.targetHealth == 0) res.outcome = "WIN";
  else if (s->progress.result == RunResult::Defeat || s->arena.players[0].health <= 0) res.outcome = "WIPE";
  else res.outcome = "TIMEOUT";
  return res;
 }
 
-FightBenchResult runStandaloneRegionalFight(BossId id, int maxTicks = 18000) {
+FightBenchResult runStandaloneRegionalFight(BossId id, bool crewOn = false, bool secondWindOn = false, int maxTicks = 18000) {
  FightBenchResult res;
- res.name = bossShortName(id);
+ res.name = bossShortName(id) + (crewOn ? " (Crew ON)" : secondWindOn ? " (Second Wind)" : " (Pure Solo)");
  auto s = std::make_unique<Session>();
+ s->setSoloOptions(crewOn, secondWindOn);
  s->opening = MarketOpening::afterOrder();
  s->progress.openingVictory = true;
  s->progress.genoGreeted = true;
@@ -318,6 +331,7 @@ FightBenchResult runStandaloneRegionalFight(BossId id, int maxTicks = 18000) {
  SoloCombatPolicy policy;
  int lastHp = res.soloMaxHp;
  int lastPlayerHp = 100;
+ bool wasDown = false;
  for (int t = 0; t < maxTicks; ++t) {
   if (!s->regional.has_value()) break;
   lastHp = s->regional->bossHealth();
@@ -331,6 +345,8 @@ FightBenchResult runStandaloneRegionalFight(BossId id, int maxTicks = 18000) {
   s->step(in, 1u);
   res.ticks = t + 1;
   if (!s->regional.has_value()) break;
+  if (s->regional->arena().players[0].health <= 0) wasDown = true;
+  else if (wasDown) { ++res.humanRevives; wasDown = false; }
   lastHp = s->regional->bossHealth();
   lastPlayerHp = s->regional->arena().players[0].health;
  }
@@ -341,6 +357,7 @@ FightBenchResult runStandaloneRegionalFight(BossId id, int maxTicks = 18000) {
  res.hitsLanded = policy.hitsLanded;
  res.hitsTaken = policy.hitsTaken;
  res.dodges = policy.dodges;
+ res.companionDamage = s->companions.companionDamageDealt;
  if (s->bossProgress.bosses[static_cast<std::size_t>(id)].defeated) res.outcome = "WIN";
  else if (!s->regional.has_value()) res.outcome = "WIPE";
  else res.outcome = "TIMEOUT";
@@ -853,6 +870,7 @@ int main() {
  // ---------------------------------------------------------------------------
  // 4. Wave 2 Area/District Coherence & NPC Roster Hours Audit
  // ---------------------------------------------------------------------------
+ int wave2Mismatches = 0;
  std::cout << "\n## 4. All 14 Seals Area/District Coherence Check\n";
  for (int i = 0; i < kBossCount; ++i) {
   const auto id = static_cast<BossId>(i);
@@ -867,16 +885,72 @@ int main() {
             << " | registry.district=\"" << dist << "\""
             << " | bossMapArea=" << areaName
             << (mismatch ? "  <-- WAVE 2 MISMATCH!" : "") << "\n";
+  if (mismatch) ++wave2Mismatches;
  }
 
+ int npc18Count = 0;
  std::cout << "\n## 5. NPC Roster Window Audit (kNpcDefs, hours 0..23)\n";
  for (int h = 0; h < 24; ++h) {
   int count = 0;
   for (const auto& d : kNpcDefs) if (h >= d.startHour && h < d.endHour) ++count;
+  if (h == 18) npc18Count = count;
   if (count == 0 || h == 7 || h == 12 || h == 17 || h == 18) {
    std::cout << "  Hour " << std::setw(2) << h << ":00 -> " << count << "/9 roster NPCs present\n";
   }
  }
 
+ // ---------------------------------------------------------------------------
+ // 6. Phase 4 Solo Viability Comparison (Pure Solo vs Second Wind vs Crew ON)
+ // ---------------------------------------------------------------------------
+ std::cout << "\n## 6. Solo Combat Comparison (Crew ON vs Second Wind vs Pure Solo)\n";
+ int crewWins = 0;
+ const std::array<BossId, 5> firstFive{
+  BossId::KettleWarden, BossId::CensusHen, BossId::Glassbeak, BossId::RailConductor, BossId::BrineMatriarch
+ };
+ {
+  const auto gCrew = runStandaloneOpeningFight(true, false);
+  const auto gSw = runStandaloneOpeningFight(false, true);
+  std::cout << "  " << std::left << std::setw(44) << gCrew.name
+            << " | HP=" << std::setw(4) << gCrew.soloMaxHp
+            << " | " << std::setw(5) << gCrew.outcome
+            << " | " << std::fixed << std::setprecision(1) << (gCrew.ticks / 60.0) << "s"
+            << " | revives=" << gCrew.humanRevives << " | crewDmg=" << gCrew.companionDamage << "\n";
+  std::cout << "  " << std::left << std::setw(44) << gSw.name
+            << " | HP=" << std::setw(4) << gSw.soloMaxHp
+            << " | " << std::setw(5) << gSw.outcome
+            << " | " << std::fixed << std::setprecision(1) << (gSw.ticks / 60.0) << "s"
+            << " | revives=" << gSw.humanRevives << "\n";
+  if (gCrew.outcome == "WIN") ++crewWins;
+ }
+ for (BossId bid : firstFive) {
+  const auto rCrew = runStandaloneRegionalFight(bid, true, false);
+  const auto rSw = runStandaloneRegionalFight(bid, false, true);
+  std::cout << "  " << std::left << std::setw(44) << rCrew.name
+            << " | HP=" << std::setw(4) << rCrew.soloMaxHp
+            << " | " << std::setw(5) << rCrew.outcome
+            << " | " << std::fixed << std::setprecision(1) << (rCrew.ticks / 60.0) << "s"
+            << " | revives=" << rCrew.humanRevives << " | crewDmg=" << rCrew.companionDamage << "\n";
+  std::cout << "  " << std::left << std::setw(44) << rSw.name
+            << " | HP=" << std::setw(4) << rSw.soloMaxHp
+            << " | " << std::setw(5) << rSw.outcome
+            << " | " << std::fixed << std::setprecision(1) << (rSw.ticks / 60.0) << "s"
+            << " | revives=" << rSw.humanRevives << "\n";
+  if (rCrew.outcome == "WIN") ++crewWins;
+ }
+
+ // Strict ctest gate assertions (PLAY-SOLO-1 Phase 4)
+ if (wave2Mismatches != 0) {
+  std::cerr << "FAIL: wave2Mismatches=" << wave2Mismatches << "\n";
+  return 1;
+ }
+ if (npc18Count < 4) {
+  std::cerr << "FAIL: npc18Count=" << npc18Count << " (expected >= 4)\n";
+  return 1;
+ }
+ if (crewWins < 6) {
+  std::cerr << "FAIL: Crew ON solo bot won only " << crewWins << "/6 early campaign fights (expected 6/6)\n";
+  return 1;
+ }
+ std::cout << "\nsolo_path: PASS (wave2Mismatches=0, npc18Count=" << npc18Count << ", crewWins=" << crewWins << "/6)\n";
  return 0;
 }

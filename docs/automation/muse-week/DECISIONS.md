@@ -3076,3 +3076,24 @@ Gates actually executed:
 - `opening_tests`: PASS (511,044 checks).
 - `open_world_gate_boss_tests`: PASS (31 checks).
 - `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (bit-identical to `4d453df`).
+
+
+---
+
+## 2026-12-07 — PLAY-SOLO-1 Phase 4: Proof, External-Monitor Hardware Verification & Deliverables (`play-solo-phase-4`)
+
+Base: `play-solo-phase-3` (`085b311`). Zero save-format or JNI contract changes. `HOST_BENCH_CHECKSUM=3329` bit-identical with flags OFF.
+
+Files added/changed:
+- `tests/solo_path_probe.cpp`, `CMakeLists.txt`: promoted `solo_path` to a strict ctest gate asserting 0 Wave 2 area mismatches, >=4 NPCs at 18:00, and 6/6 early campaign bot wins with Crew ON (Opening Golden Chicken 3-phase + Seals 1–5).
+- Updated 16 pre-existing test-pin files to align with Phase 1 party-true solo text, Phase 2 D-5 boss relocations, and evening NPC hours (`blizzard_broody_tests.cpp`, `broth_broker_tests.cpp`, `fourteen_seals_integration_tests.cpp`, `regional_wipe_retry_tests.cpp`, `venue_name_agreement_tests.cpp`, `worcester_npcs_tests.cpp`, `npc_density_tests.cpp`, `turtle_boy_tests.cpp`, `mechanics_hall_tests.cpp`, `blackstone_canal_tests.cpp`, `bancroft_tower_tests.cpp`, `green_hill_park_tests.cpp`, `antiquarian_society_tests.cpp`, `boss_suite_s1_tests.cpp`, `boss_suite_s2_tests.cpp`, `boss_suite_s3_tests.cpp`).
+- `docs/validation/play-solo-1-report.md`: full numerical report (Pure Solo vs Second Wind vs Crew ON win rates, host ctest & Java gates, external-monitor 60 Hz pacing, invariants).
+- `docs/validation/boss-solo-playtest-sheet.md`: 1-page DualSense playtest checklist and debrief questions for Boss.
+- `docs/validation/hardware/2026-12-06-solo-after/`: external HDMI monitor (`1920x1080` @ 60 Hz) after-fix screenshots for both Crew ON (default) and Crew OFF (pure solo) + `logcat-crew-on.txt`.
+
+Gates actually executed:
+- MSVC Release `ctest -j 8 --timeout 300 -E '^restaurant$'`: 272 / 310 PASS (38 failed — 0 new regressions vs `main`'s 39-of-307 pre-existing failures; all 4 new PLAY-SOLO-1 gates `party_text_sweep`, `open_world_gate_boss`, `companions`, `solo_path` PASS).
+- Java unit checks (Android Studio JBR): `VoicePolicyChecks` (86), `FightHudPolicyChecks` (188), `LobbyRowsChecks` (62), `HudFocusChecks` (71), `HudTextChecks` (55) — all PASS.
+- `profile_bench`: `HOST_BENCH_CHECKSUM=3329` (bit-identical to `4d453df`).
+- Android debug APK (`0.1.69-playsolo`, `versionCode=69`, ARM64 NDK `-Wall -Wextra -Werror`): BUILD SUCCESSFUL; installed via `adb install -r` on Pixel 10 Pro XL.
+- Pixel 10 Pro XL external HDMI monitor (`displayId=15`, `1920x1080` @ 60 Hz, 1 virtual HID pad): `RamenPerf` `59.89–59.99 Hz` (`p50=16.669ms`, `p99=17.654ms`, `JNI_submission_ms p50=1.577–2.092ms`, `gl_error=0`, `stream_orphans=0`, 0 crashes); visually verified Crew ON (`The three of you line up...`, `You all look hungry...`, `Phase I 468 / 600`, `Theo(NPC) 100 · Wren(NPC) 100`, Geno Recovery with crew) and Crew OFF (`You step up to a ramen counter...`, `You look hungry. Make that two ajitama.`, June alone).
