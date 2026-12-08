@@ -1,0 +1,42 @@
+--------- beginning of main
+12-07 17:23:57.718 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:23:59.719 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:01.720 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:01.755 I/RamenPerf( 7854): n=600 callbackHz=59.99 callback_ms p50=16.674 p95=17.436 p99=17.838 max=18.381 JNI_submission_ms p50=1.666 p95=2.607 p99=3.088 java_pre_ms p50=0.012 p95=0.032 max=0.060 java_post_ms p50=0.048 p95=0.756 max=1.265 alloc_bytes_per_frame=7195 gc_count=1 bossState=1 players=2
+12-07 17:24:03.721 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:05.721 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:07.722 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:09.723 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:11.723 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:11.757 I/RamenPerf( 7854): n=600 callbackHz=59.98 callback_ms p50=16.673 p95=17.322 p99=17.804 max=21.590 JNI_submission_ms p50=1.624 p95=2.075 p99=2.549 java_pre_ms p50=0.011 p95=0.020 max=0.044 java_post_ms p50=0.044 p95=0.846 max=2.019 alloc_bytes_per_frame=8288 gc_count=0 bossState=1 players=2
+12-07 17:24:13.724 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:15.724 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:17.725 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:19.726 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:21.726 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:21.763 I/RamenPerf( 7854): n=600 callbackHz=59.98 callback_ms p50=16.656 p95=17.288 p99=17.736 max=18.917 JNI_submission_ms p50=1.633 p95=2.055 p99=2.208 java_pre_ms p50=0.011 p95=0.019 max=0.035 java_post_ms p50=0.044 p95=0.858 max=1.059 alloc_bytes_per_frame=8861 gc_count=1 bossState=1 players=2
+12-07 17:24:23.727 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:25.728 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:27.728 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:29.729 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:31.731 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:31.767 I/RamenPerf( 7854): n=600 callbackHz=59.98 callback_ms p50=16.657 p95=17.359 p99=18.198 max=20.544 JNI_submission_ms p50=1.611 p95=2.172 p99=2.931 java_pre_ms p50=0.011 p95=0.024 max=0.058 java_post_ms p50=0.045 p95=0.763 max=2.142 alloc_bytes_per_frame=8731 gc_count=1 bossState=1 players=2
+12-07 17:24:33.731 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:35.729 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:37.729 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:39.730 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:41.730 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:41.765 I/RamenPerf( 7854): n=600 callbackHz=60.00 callback_ms p50=16.648 p95=17.500 p99=18.371 max=22.528 JNI_submission_ms p50=1.617 p95=2.468 p99=3.029 java_pre_ms p50=0.012 p95=0.031 max=0.060 java_post_ms p50=0.046 p95=0.846 max=2.165 alloc_bytes_per_frame=8247 gc_count=0 bossState=1 players=2
+12-07 17:24:43.731 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:45.731 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:47.731 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:49.731 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:51.732 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:51.767 I/RamenPerf( 7854): n=600 callbackHz=59.99 callback_ms p50=16.643 p95=17.526 p99=18.035 max=19.938 JNI_submission_ms p50=1.660 p95=2.604 p99=3.048 java_pre_ms p50=0.012 p95=0.033 max=0.046 java_post_ms p50=0.047 p95=0.871 max=1.279 alloc_bytes_per_frame=7496 gc_count=1 bossState=1 players=2
+12-07 17:24:53.732 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:55.733 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:57.735 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:24:59.733 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:25:01.736 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 17:25:01.767 I/RamenPerf( 7854): n=600 callbackHz=60.00 callback_ms p50=16.650 p95=17.489 p99=17.992 max=18.409 JNI_submission_ms p50=1.652 p95=2.462 p99=2.977 java_pre_ms p50=0.012 p95=0.032 max=0.076 java_post_ms p50=0.046 p95=0.858 max=1.488 alloc_bytes_per_frame=7475 gc_count=0 bossState=1 players=2
+12-07 17:25:03.734 I/RamenGfx( 7854): scene_draws=19 dynamic_upload_bytes=15360 target=1600x900 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0

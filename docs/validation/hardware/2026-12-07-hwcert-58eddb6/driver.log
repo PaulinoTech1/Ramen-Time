@@ -1,0 +1,2850 @@
+16:40:28 daemon up: external displayId=24 phys=4639601891589404417
+16:43:56 daemon up: external displayId=24 phys=4639601891589404417
+16:44:01 launched com.ramentime.hwtest on display 24
+16:44:04 pads [1, 2]
+16:44:05 slept 1
+16:44:06 shot t1-00-title-fresh.png
+16:44:06 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.ControllerActivity']
+16:44:25 press p1 A
+16:44:26 slept 0.8
+16:44:27 shot t1-01-p1-join.png
+16:44:27 press p2 A
+16:44:28 slept 0.8
+16:44:28 shot t1-02-p2-join.png
+16:44:31 Ramen Time
+A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players
+Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market
+Co-op Party Ready (2 players)  ·  Press X on any controller to join (up to 12)&#10;D-pad: navigate  ·  X: select  ·  Options: start&#10;  · Player 1: Ready&#10;  · Player 2: Ready
+Continue game
+New game
+Crew companions (Theo &amp; Wren join solo)
+Second wind (solo self-revive once per fight)
+Co-op Party &amp; Profiles
+Extras &amp; Arcade
+Controller settings
+16:44:40 dpad p1 D x4
+16:44:41 shot t1-03-focus-coop.png
+16:44:41 press p1 A
+16:44:42 slept 0.8
+16:44:43 shot t1-04-coop-drawer-open.png
+16:44:45 Ramen Time
+A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players
+Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market
+Co-op Party Ready (2 players)  ·  Press X on any controller to join (up to 12)&#10;D-pad: navigate  ·  X: select  ·  Options: start&#10;  · Player 1: Ready&#10;  · Player 2: Ready
+Continue game
+New game
+Crew companions (Theo &amp; Wren join solo)
+Second wind (solo self-revive once per fight)
+Co-op Party &amp; Profiles
+12-Player Roster:&#10;Player 1: Ready&#10;Player 2: Ready&#10;Player 3: Press X to join&#10;Player 4: Press X to join&#10;Player 5: Press X to join&#10;Player 6: Press X to join&#10;Player 7: Press X to join&#10;Player 8: Press X to join&#10;Player 9: Press X to join&#10;Player 10: Press X to join&#10;Player 11: Press X to join&#10;Player 12: Press X to join
+16:44:52 press p1 B
+16:44:52 slept 0.8
+16:44:53 shot t1-05-coop-closed.png
+16:44:55 Ramen Time
+A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players
+Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market
+Co-op Party Ready (2 players)  ·  Press X on any controller to join (up to 12)&#10;D-pad: navigate  ·  X: select  ·  Options: start&#10;  · Player 1: Ready&#10;  · Player 2: Ready
+Continue game
+New game
+Crew companions (Theo &amp; Wren join solo)
+Second wind (solo self-revive once per fight)
+Co-op Party &amp; Profiles
+Extras &amp; Arcade
+Controller settings
+16:44:56 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.ControllerActivity']
+16:45:00 shot t1-05b-focus-after-close.png
+16:45:01 dpad p1 D x1
+16:45:01 press p1 A
+16:45:02 slept 0.8
+16:45:02 shot t1-06-extras-open.png
+16:45:05 Start a new game? Your saved campaign will be erased. This cannot be undone.
+CANCEL
+START NEW GAME
+16:45:10 press p1 B
+16:45:10 slept 0.6
+16:45:11 shot t1-06b-after-cancel.png
+16:45:13 Ramen Time
+A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players
+Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market
+Co-op Party Ready (2 players)  ·  Press X on any controller to join (up to 12)&#10;D-pad: navigate  ·  X: select  ·  Options: start&#10;  · Player 1: Ready&#10;  · Player 2: Ready
+Continue game
+New game
+Crew companions (Theo &amp; Wren join solo)
+Second wind (solo self-revive once per fight)
+Co-op Party &amp; Profiles
+Extras &amp; Arcade
+Controller settings
+16:45:22 dpad p1 D x5
+16:45:23 shot t1-06c-focus-extras.png
+16:45:23 press p1 A
+16:45:24 slept 0.8
+16:45:25 shot t1-06-extras-open.png
+16:45:27 Ramen Time
+A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players
+Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market
+Co-op Party Ready (2 players)  ·  Press X on any controller to join (up to 12)&#10;D-pad: navigate  ·  X: select  ·  Options: start&#10;  · Player 1: Ready&#10;  · Player 2: Ready
+Continue game
+New game
+Crew companions (Theo &amp; Wren join solo)
+Second wind (solo self-revive once per fight)
+Co-op Party &amp; Profiles
+Extras &amp; Arcade
+Controller settings
+EXPERIMENTAL L2/R2 TRIGGER TEST
+Detected gamepads: 3 (registered: 3/12, maximum assigned: 12)&#10;id=186 Telink Wireless Receiver Mouse VID/PID=9354/33288&#10;id=188 HWCertPad1 VID/PID=4660/16386&#10;id=189 HWCertPad2 VID/PID=4660/16387&#10;USB device count: 1; VID/PID correlation alone does not prove transport.&#10;Mappings (global): {Confirm=96, Dodge=97, Collect=99, Soy sauce=100, Throw=103, Guard=102, Explore=104, Pause=108, Map=188, Charge=105, Lock on=107}&#10;Right stick Z/RZ or RX/RY, triggers LTRIGGER/RTRIGGER or BRAKE/GAS: inspect reported ranges below; defaults UNVERIFIED. D-pad: HAT_X/Y and/or key events.
+16:45:37 press p1 B
+16:45:38 slept 0.7
+16:45:38 shot t1-07-ctrl-closed.png
+16:45:41 Ramen Time
+A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players
+Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market
+Co-op Party Ready (2 players)  ·  Press X on any controller to join (up to 12)&#10;D-pad: navigate  ·  X: select  ·  Options: start&#10;  · Player 1: Ready&#10;  · Player 2: Ready
+Continue game
+New game
+Crew companions (Theo &amp; Wren join solo)
+Second wind (solo self-revive once per fight)
+Co-op Party &amp; Profiles
+Extras &amp; Arcade
+Controller settings
+16:45:43 dpad p1 D x5
+16:45:44 shot t1-08-focus.png
+16:45:44 press p1 A
+16:45:45 slept 0.8
+16:45:45 shot t1-08-extras-open.png
+16:45:48 Ramen Time
+A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players
+Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market
+Co-op Party Ready (2 players)  ·  Press X on any controller to join (up to 12)&#10;D-pad: navigate  ·  X: select  ·  Options: start&#10;  · Player 1: Ready&#10;  · Player 2: Ready
+Continue game
+New game
+Crew companions (Theo &amp; Wren join solo)
+Second wind (solo self-revive once per fight)
+Co-op Party &amp; Profiles
+Extras &amp; Arcade
+Controller settings
+EXPERIMENTAL L2/R2 TRIGGER TEST
+Detected gamepads: 3 (registered: 3/12, maximum assigned: 12)&#10;id=186 Telink Wireless Receiver Mouse VID/PID=9354/33288&#10;id=188 HWCertPad1 VID/PID=4660/16386&#10;id=189 HWCertPad2 VID/PID=4660/16387&#10;USB device count: 1; VID/PID correlation alone does not prove transport.&#10;Mappings (global): {Confirm=96, Dodge=97, Collect=99, Soy sauce=100, Throw=103, Guard=102, Explore=104, Pause=108, Map=188, Charge=105, Lock on=107}&#10;Right stick Z/RZ or RX/RY, triggers LTRIGGER/RTRIGGER or BRAKE/GAS: inspect reported ranges below; defaults UNVERIFIED. D-pad: HAT_X/Y and/or key events.
+16:45:58 press p1 B
+16:45:59 slept 0.6
+16:45:59 dpad p1 U x1
+16:45:59 press p1 A
+16:46:00 slept 0.8
+16:46:01 shot t1-09-extras-open.png
+16:46:03 Ramen Time
+A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players
+Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market
+Co-op Party Ready (2 players)  ·  Press X on any controller to join (up to 12)&#10;D-pad: navigate  ·  X: select  ·  Options: start&#10;  · Player 1: Ready&#10;  · Player 2: Ready
+Continue game
+New game
+Crew companions (Theo &amp; Wren join solo)
+Second wind (solo self-revive once per fight)
+Co-op Party &amp; Profiles
+Extras &amp; Arcade
+RAMEN PARTY
+BOSS SUITE
+Arcade note: Boss Suite lets you Spar directly against all 19 Worcester bosses.
+Controller settings
+16:46:11 press p1 B
+16:46:12 slept 0.6
+16:46:12 shot t1-10-extras-closed.png
+16:46:13 dpad p1 U x1
+16:46:13 press p1 A
+16:46:14 slept 0.7
+16:46:14 press p1 B
+16:46:15 slept 0.7
+16:46:16 shot t1-11-coop-closed-again.png
+16:46:28 logcat logcat-t1-t2-first.txt 950 bytes
+16:46:32 launched com.ramentime.hwtest on display 24
+16:46:33 slept 1
+16:46:33 press p1 A
+16:46:34 press p2 A
+16:46:34 slept 0.6
+16:46:35 shot t1-12-title-after-session.png
+16:46:37 Ramen Time
+A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players
+Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market
+Co-op Party Ready (2 players)  ·  Press X on any controller to join (up to 12)&#10;D-pad: navigate  ·  X: select  ·  Options: start&#10;  · Player 1: Ready&#10;  · Player 2: Ready
+Continue game
+New game
+Crew companions (Theo &amp; Wren join solo)
+Second wind (solo self-revive once per fight)
+Co-op Party &amp; Profiles
+Extras &amp; Arcade
+Controller settings
+16:46:43 dpad p1 D x1
+16:46:44 press p1 A
+16:46:44 slept 0.7
+16:46:45 shot t2-00-newgame-dialog.png
+16:46:45 dpad p1 R x1
+16:46:46 shot t2-00b-dialog-focus.png
+16:46:52 dpad p1 R x1
+16:46:53 shot t2-00c-dialog-focus2.png
+16:46:53 press p1 A
+16:46:56 slept 2.5
+16:46:56 shot t2-01-arrival-page1.png
+16:46:56 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+16:47:04 press p1 B
+16:47:06 slept 1.5
+16:47:07 shot t2-02-after-circle.png
+16:47:07 (no matches)
+16:47:14 stick p1 70,-90
+16:47:14 slept 0.2
+16:47:15 shot t2-03-walk.png
+16:47:16 stick p1 40,-100
+16:47:17 slept 0.8
+16:47:17 shot t2-04-step-after-walk.png
+16:47:24 stick p1 100,20
+16:47:24 slept 0.2
+16:47:25 press p1 X
+16:47:25 slept 0.5
+16:47:26 shot t2-05-square.png
+16:47:32 stick p1 -80,80
+16:47:32 slept 0.2
+16:47:33 press p1 X
+16:47:33 slept 0.4
+16:47:34 shot t2-06-at-rack.png
+16:47:41 stick p1 110,-40
+16:47:41 press p1 R1
+16:47:42 shot t2-07-throw-a.png
+16:47:42 shot t2-07-throw-b.png
+16:47:43 slept 0.6
+16:47:44 shot t2-08-after-throw.png
+16:48:07 press p1 L1
+16:48:07 slept 0.4
+16:48:08 shot t2-09-step5.png
+16:48:09 stick p2 30,-110
+16:48:09 slept 0.1
+16:48:09 stick p2 -60,0
+16:48:09 press p2 X
+16:48:09 slept 0.2
+16:48:10 stick p2 60,-100
+16:48:10 press p2 R1
+16:48:11 shot t2-10-p2-throw-a.png
+16:48:11 slept 0.15
+16:48:11 shot t2-10-p2-throw-b.png
+16:48:35 press p1 X
+16:48:35 stick p1 60,-100
+16:48:36 press p1 R1
+16:48:36 slept 0.6
+16:48:36 press p2 X
+16:48:37 stick p2 -30,-110
+16:48:37 press p2 R1
+16:48:37 slept 0.6
+16:48:38 press p1 X
+16:48:38 stick p1 60,-100
+16:48:38 press p1 R1
+16:48:39 slept 0.6
+16:48:39 press p2 X
+16:48:39 stick p2 -30,-110
+16:48:39 press p2 R1
+16:48:40 slept 1.0
+16:48:41 shot t2-11-after-finish.png
+16:48:50 press p1 START
+16:48:50 slept 0.7
+16:48:51 shot t3-00-pause.png
+16:48:57 dpad p1 D x2
+16:48:57 press p1 A
+16:48:58 slept 0.6
+16:48:58 shot t3-01-settings.png
+16:49:07 dpad p1 D x9
+16:49:08 shot t3-02-fm-focus.png
+16:49:08 press p1 A
+16:49:09 slept 1.2
+16:49:10 shot t3-03-field-manual.png
+16:49:19 shot t3-04-target-a.png
+16:49:20 slept 1.0
+16:49:20 shot t3-04-target-b.png
+16:49:21 slept 1.0
+16:49:22 shot t3-04-target-c.png
+16:49:37 press p1 A
+16:49:37 slept 0.4
+16:49:39 press p1 A
+16:49:39 slept 0.4
+16:49:41 press p1 A
+16:49:41 slept 0.4
+16:49:43 press p1 A
+16:49:43 slept 0.4
+16:49:45 press p1 A
+16:49:45 slept 0.5
+16:49:46 shot t3-05-lesson.png
+16:50:00 press p1 A
+16:50:00 slept 0.5
+16:50:03 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 2 of 20: Pick up eggs&#10;You have no eggs yet. Your egg pile is the stack of eggs by your colored pad. Walk back to it and press Square to pick some up. In a fight, eggs run out, and the piles refill them. (touch: PICK UP EGGS)&#10;Hold X to skip this lesson&#10;Left stick: walk  ·  Confirm: interact
+Hide text
+16:50:06 press p1 A
+16:50:06 slept 0.5
+16:50:09 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 3 of 20: Aim&#10;Aim with the right stick. Your facing follows your aim, and eggs fly where you face. The practice target stands ahead of you. (touch: aiming has no touch button yet; hold INTERACT to skip this lesson)&#10;Hold X to skip this lesson&#10;Left stick: walk  ·  Confirm: interact
+Hide text
+16:50:12 press p1 A
+16:50:12 slept 0.5
+16:50:14 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 4 of 20: Lock-on&#10;Press R3 to lock on to the practice target ahead of you; its bar sits above it. Your aim follows it while the lock holds.&#10;A lock lasts about 3 seconds. Taking a hit, dodging, or aiming by hand for a while breaks it, and then you wait about 2 seconds before you can lock on again. Hold L2 to aim by hand without breaking the lock. (touch: lock-on has no touch button yet; hold INTERACT to skip this lesson)&#10;Hold X to skip this lesson&#10;Left stick: walk  ·  Confirm: interact
+Hide text
+16:50:17 press p1 A
+16:50:18 slept 0.5
+16:50:20 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 5 of 20: Throw&#10;Press R1 to throw an egg. Watch it cross the practice space toward where you face. (touch: tap the right side)&#10;Hold X to skip this lesson&#10;Left stick: walk  ·  Confirm: interact
+Hide text
+16:50:23 press p1 A
+16:50:24 slept 0.5
+16:50:26 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 6 of 20: Hit the target&#10;Throw an egg at the practice target ahead of you. The bar above it empties as eggs land. The target resets, so keep throwing until one lands.&#10;Hold X to skip this lesson&#10;Left stick: walk  ·  Confirm: interact
+Hide text
+16:50:35 stick p2 0,-100
+16:50:36 press p2 R3
+16:50:36 press p2 R1
+16:50:37 slept 0.7
+16:50:37 press p2 R1
+16:50:38 slept 0.7
+16:50:38 press p2 R1
+16:50:39 slept 0.5
+16:50:39 shot t3-06-p2-throws.png
+16:50:39 press p2 R1
+16:50:40 slept 0.7
+16:50:40 press p2 R1
+16:50:41 slept 0.6
+16:50:42 shot t3-07-p2-throws2.png
+16:50:44 Worcester Public Market
+Pause
+MOVES PRACTICE&#10;Lesson 7 of 20: Dodge&#10;Press Circle to dodge. The practice space is open floor, and a dodge carries you a short distance across it and avoids hits. (touch: DODGE / BACK)&#10;Hold X to skip this lesson&#10;Left stick: walk  ·  Confirm: interact
+Hide text
+16:51:42 press p2 R1
+16:51:43 slept 0.7
+16:51:43 press p2 R1
+16:51:44 slept 0.7
+16:51:44 press p2 R1
+16:51:45 slept 0.7
+16:51:45 press p1 R3
+16:51:45 press p1 R1
+16:51:46 slept 0.7
+16:51:46 press p1 R1
+16:51:47 slept 0.7
+16:51:47 press p1 R1
+16:51:48 slept 0.7
+16:51:48 press p2 R1
+16:51:49 slept 0.7
+16:51:49 press p2 R1
+16:51:50 slept 1
+16:52:40 stick p1 25,-110
+16:52:40 press p1 R1
+16:52:40 slept 0.5
+16:52:41 press p1 R1
+16:52:41 slept 0.5
+16:52:42 press p1 R1
+16:52:42 slept 0.5
+16:52:42 stick p1 50,-100
+16:52:42 press p1 R1
+16:52:43 slept 0.5
+16:52:43 press p1 R1
+16:52:44 slept 0.5
+16:52:44 press p1 R1
+16:52:44 slept 0.5
+16:52:45 stick p1 0,-110
+16:52:45 press p1 R1
+16:52:45 slept 0.5
+16:52:46 press p1 R1
+16:52:46 slept 0.5
+16:52:46 press p1 R1
+16:52:47 slept 0.8
+16:53:11 logcat logcat-t2-t3.txt 2223 bytes
+16:53:15 launched com.ramentime.hwtest on display 24
+16:53:15 press p1 A
+16:53:15 press p2 A
+16:53:16 slept 0.6
+16:53:18 Ramen Time
+A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players
+Fresh Campaign  ·  Start at 160 Green St, Worcester Public Market
+Co-op Party Ready (2 players)  ·  Press X on any controller to join (up to 12)&#10;D-pad: navigate  ·  X: select  ·  Options: start&#10;  · Player 1: Ready&#10;  · Player 2: Ready
+Continue game
+New game
+Crew companions (Theo &amp; Wren join solo)
+Second wind (solo self-revive once per fight)
+Co-op Party &amp; Profiles
+Extras &amp; Arcade
+Controller settings
+16:53:25 press p1 A
+16:53:28 slept 2.5
+16:53:28 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+16:53:28 press p1 A
+16:53:30 slept 1.8
+16:53:31 press p1 A
+16:53:32 slept 1.8
+16:53:33 press p1 A
+16:53:34 slept 1.5
+16:53:35 shot t4-01-after-arrival.png
+16:53:56 daemon up: external displayId=24 phys=4639601891589404417
+16:54:00 launched com.ramentime.hwtest on display 24
+16:54:03 pads [1, 2]
+16:54:04 press p1 A
+16:54:04 press p2 A
+16:54:04 slept 0.6
+16:54:05 shot t4-02-title-fullscreen.png
+16:54:05 press p1 A
+16:54:08 slept 2.5
+16:54:08 press p1 A
+16:54:10 slept 1.8
+16:54:10 press p1 A
+16:54:12 slept 1.8
+16:54:12 press p1 A
+16:54:14 slept 1.5
+16:54:15 shot t4-03-street.png
+16:54:26 stick p2 10,-110
+16:54:28 stick p1 40,-110
+16:54:28 stick p2 0,0
+16:54:30 slept 1.2
+16:54:32 shot t4-04-inside.png
+16:54:36 stick p2 20,-110
+16:54:38 stick p1 30,-110
+16:54:38 stick p2 0,0
+16:54:39 slept 1.5
+16:54:41 shot t4-05-hall.png
+16:54:47 stick p1 10,-110
+16:54:47 slept 0.3
+16:54:47 press p1 A
+16:54:48 slept 1.0
+16:54:49 shot t4-06-counter.png
+16:54:55 press p1 A
+16:54:56 slept 0.9
+16:54:58 Hide text
+Worcester Public Market
+Pause
+Touch: P1 June
+Up
+Select
+Down
+WORCESTER PUBLIC MARKET: The three of you line up at a ramen counter inside the market. Steam, shoyu and sesame hang in the air.&#10;Order so far: 0 ajitama&#10;Press X or R1 (touch: tap right side): continue  ·  Left stick up/down: choose
+16:54:59 press p1 A
+16:55:00 slept 0.9
+16:55:02 Hide text
+Worcester Public Market
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Cook&#10;“Welcome in! What are we having today?”&#10;&#10; &gt; Shoyu ramen&#10;   Miso ramen&#10;   Just water, thanks&#10;   Nothing, just looking&#10;Order so far: 0 ajitama&#10;Press X or R1 (touch: tap right side): continue  ·  Left stick up/down: choose
+16:55:03 press p1 A
+16:55:04 slept 0.9
+16:55:06 Hide text
+Worcester Public Market
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Cook&#10;“Shoyu ramen. That comes with an ajitama.”&#10;&#10;Order so far: 1 ajitama&#10;Press X or R1 (touch: tap right side): continue  ·  Left stick up/down: choose
+16:55:07 press p1 A
+16:55:08 slept 0.9
+16:55:10 Hide text
+Worcester Public Market
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Cook&#10;“Shoyu ramen. That comes with an ajitama.”&#10;&#10;Order so far: 1 ajitama&#10;Press X or R1 (touch: tap right side): continue  ·  Left stick up/down: choose
+16:55:11 press p1 A
+16:55:12 slept 0.9
+16:55:14 Hide text
+Worcester Public Market
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Cook&#10;“You all look hungry. Make that two ajitama.”&#10;&#10;Order so far: 2 ajitama&#10;Press X or R1 (touch: tap right side): continue  ·  Left stick up/down: choose
+16:55:14 press p1 A
+16:55:15 slept 0.9
+16:55:18 Hide text
+Worcester Public Market
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Cook&#10;“Anything else for you?”&#10;&#10; &gt; No eggs, please&#10;   That's everything&#10;   Can I cancel?&#10;Order so far: 2 ajitama&#10;Press X or R1 (touch: tap right side): continue  ·  Left stick up/down: choose
+16:55:18 press p1 A
+16:55:19 slept 0.9
+16:55:22 Hide text
+Worcester Public Market
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Cook&#10;“No eggs? I heard 'more eggs'. Three ajitama.”&#10;&#10;Order so far: 3 ajitama&#10;Press X or R1 (touch: tap right side): continue  ·  Left stick up/down: choose
+16:55:22 press p1 A
+16:55:23 slept 0.9
+16:55:25 Hide text
+Worcester Public Market
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Cook&#10;“And one more for luck. FOUR AJITAMA!”&#10;&#10;Order so far: 4 ajitama&#10;Press X or R1 (touch: tap right side): continue  ·  Left stick up/down: choose
+16:55:26 press p1 A
+16:55:27 slept 0.9
+16:55:29 Hide text
+Worcester Public Market
+Pause
+Touch: P1 June
+Up
+Select
+Down
+ORDER LOCKED: FOUR AJITAMA on ONE BOWL. There is no cancel button at a ramen counter.&#10;Order so far: 4 ajitama&#10;Press X or R1 (touch: tap right side): continue  ·  Left stick up/down: choose
+16:55:30 press p1 A
+16:55:31 slept 0.9
+16:55:37 Hide text
+Worcester Public Market
+Pause
+Touch: P1 June
+Up
+Select
+Down
+EGGS EVERYWHERE: Your four ajitama scatter, and hundreds more eggs spill across the market floor. Square picks them up. Fight!&#10;Hold R2 to skip the entrance (touch: hold SKIP ARRIVAL). Confirm still only advances dialogue.
+16:55:53 press p1 A
+16:55:55 slept 2.0
+16:55:55 shot t4-07-fight-start.png
+16:55:57 slept 2.0
+16:55:58 shot t4-08-fight.png
+16:56:05 12-07 16:55:27.294 D/AndroidRuntime( 4817): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-07 16:55:27.300 I/AndroidRuntime( 4817): Using default boot image
+12-07 16:55:27.300 I/AndroidRuntime( 4817): Leaving lock profiling enabled
+12-07 16:55:27.381 D/AndroidRuntime( 4817): Calling main entry com.android.commands.uiautomator.Launcher
+12-07 16:55:28.456 D/AndroidRuntime( 4817): Shutting down VM
+12-07 16:55:31.221 D/AndroidRuntime( 4871): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-07 16:55:31.226 I/AndroidRuntime( 4871): Using default boot image
+12-07 16:55:31.226 I/AndroidRuntime( 4871): Leaving lock profiling enabled
+12-07 16:55:31.302 D/AndroidRuntime( 4871): Calling main entry com.android.commands.uiautomator.Launcher
+12-07 16:55:32.388 D/AndroidRuntime( 4871): Shutting down VM
+12-07 16:55:35.003 D/AndroidRuntime( 4908): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-07 16:55:35.009 I/AndroidRuntime( 4908): Using default boot image
+12-07 16:55:35.009 I/AndroidRuntime( 4908): Leaving lock profiling enabled
+12-07 16:55:35.086 D/AndroidRuntime( 4908): Calling main entry com.android.commands.uiautomator.Launcher
+12-07 16:55:39.704 D/AndroidRuntime( 4908): Shutting down VM
+16:56:22 logcat logcat-t4-firstpass.txt 1905 bytes
+16:56:26 launched com.ramentime.hwtest on display 24
+16:56:26 press p1 A
+16:56:26 press p2 A
+16:56:27 slept 0.5
+16:56:27 shot t1-13-title-after-opening.png
+16:56:28 dpad p1 D x1
+16:56:28 press p1 A
+16:56:29 slept 0.7
+16:56:29 dpad p1 R x1
+16:56:30 press p1 A
+16:56:32 slept 2.5
+16:56:32 press p1 A
+16:56:34 slept 1.8
+16:56:35 press p1 A
+16:56:36 slept 1.8
+16:56:37 press p1 A
+16:56:38 slept 1.5
+16:56:38 stick p2 10,-110
+16:56:40 stick p1 40,-110
+16:56:40 stick p2 20,-110
+16:56:42 stick p1 30,-110
+16:56:42 stick p2 0,0
+16:56:43 slept 1.2
+16:56:44 stick p1 10,-110
+16:56:45 slept 0.3
+16:56:45 press p1 A
+16:56:46 slept 1.0
+16:56:47 shot t4-10-counter2.png
+16:56:57 press p1 A
+16:56:57 slept 0.6
+16:56:58 press p1 A
+16:56:58 slept 0.6
+16:56:59 press p1 A
+16:56:59 slept 0.6
+16:57:00 press p1 A
+16:57:00 slept 0.6
+16:57:00 press p1 A
+16:57:01 slept 0.6
+16:57:01 press p1 A
+16:57:02 slept 0.6
+16:57:02 press p1 A
+16:57:03 slept 0.6
+16:57:03 press p1 A
+16:57:04 slept 0.6
+16:57:04 press p1 A
+16:57:05 slept 0.6
+16:57:05 press p1 A
+16:57:06 slept 0.8
+16:57:07 shot t4-11-eggs-everywhere.png
+16:57:19 slept 3
+16:57:19 press p1 X
+16:57:19 press p2 X
+16:57:20 press p1 R3
+16:57:20 press p2 R3
+16:57:20 hold p1 R2=1
+16:57:20 hold p2 R2=1
+16:57:21 slept 1.15
+16:57:21 hold p1 R2=0
+16:57:21 hold p2 R2=0
+16:57:21 slept 0.35
+16:57:22 stick p1 -60,0
+16:57:22 stick p2 60,0
+16:57:22 press p1 X
+16:57:23 press p2 X
+16:57:23 press p1 R3
+16:57:23 press p2 R3
+16:57:23 hold p1 R2=1
+16:57:23 hold p2 R2=1
+16:57:24 slept 1.15
+16:57:24 hold p1 R2=0
+16:57:24 hold p2 R2=0
+16:57:25 slept 0.35
+16:57:25 stick p1 -60,0
+16:57:25 stick p2 60,0
+16:57:26 shot t4-12-fight-a.png
+16:57:26 press p1 X
+16:57:27 press p2 X
+16:57:27 press p1 R3
+16:57:27 press p2 R3
+16:57:27 hold p1 R2=1
+16:57:27 hold p2 R2=1
+16:57:29 slept 1.15
+16:57:29 hold p1 R2=0
+16:57:29 hold p2 R2=0
+16:57:29 slept 0.35
+16:57:29 stick p1 -60,0
+16:57:29 stick p2 60,0
+16:57:30 press p1 X
+16:57:30 press p2 X
+16:57:30 press p1 R3
+16:57:31 press p2 R3
+16:57:31 hold p1 R2=1
+16:57:31 hold p2 R2=1
+16:57:32 slept 1.15
+16:57:32 hold p1 R2=0
+16:57:32 hold p2 R2=0
+16:57:32 slept 0.35
+16:57:32 stick p1 -60,0
+16:57:33 stick p2 60,0
+16:57:33 shot t4-13-fight-b.png
+16:57:34 press p1 X
+16:57:34 press p2 X
+16:57:34 press p1 R3
+16:57:34 press p2 R3
+16:57:34 hold p1 R2=1
+16:57:34 hold p2 R2=1
+16:57:36 slept 1.15
+16:57:36 hold p1 R2=0
+16:57:36 hold p2 R2=0
+16:57:36 slept 0.35
+16:57:36 stick p1 -60,0
+16:57:36 stick p2 60,0
+16:57:37 press p1 X
+16:57:37 press p2 X
+16:57:37 press p1 R3
+16:57:38 press p2 R3
+16:57:38 hold p1 R2=1
+16:57:38 hold p2 R2=1
+16:57:39 slept 1.15
+16:57:39 hold p1 R2=0
+16:57:39 hold p2 R2=0
+16:57:39 slept 0.35
+16:57:40 stick p1 -60,0
+16:57:40 stick p2 60,0
+16:57:40 shot t4-14-fight-c.png
+16:57:41 press p1 X
+16:57:41 press p2 X
+16:57:41 press p1 R3
+16:57:42 press p2 R3
+16:57:42 hold p1 R2=1
+16:57:42 hold p2 R2=1
+16:57:43 slept 1.15
+16:57:43 hold p1 R2=0
+16:57:43 hold p2 R2=0
+16:57:43 slept 0.35
+16:57:43 stick p1 -60,0
+16:57:44 stick p2 60,0
+16:57:44 press p1 X
+16:57:44 press p2 X
+16:57:45 press p1 R3
+16:57:45 press p2 R3
+16:57:45 hold p1 R2=1
+16:57:45 hold p2 R2=1
+16:57:46 slept 1.15
+16:57:46 hold p1 R2=0
+16:57:46 hold p2 R2=0
+16:57:46 slept 0.35
+16:57:47 stick p1 -60,0
+16:57:47 stick p2 60,0
+16:57:47 shot t4-15-fight-d.png
+16:57:48 press p1 X
+16:57:48 press p2 X
+16:57:48 press p1 R3
+16:57:49 press p2 R3
+16:57:49 hold p1 R2=1
+16:57:49 hold p2 R2=1
+16:57:50 slept 1.15
+16:57:50 hold p1 R2=0
+16:57:50 hold p2 R2=0
+16:57:50 slept 0.35
+16:57:50 stick p1 -60,0
+16:57:51 stick p2 60,0
+16:57:51 shot t4-16-fight-e.png
+16:59:32 press p1 A
+16:59:33 slept 1.5
+16:59:34 shot t5-00-after-geno.png
+16:59:36 Yubico Authenticator
+Discord
+Provision
+Spotify
+Venmo
+Credit Karma
+Slack
+Webex
+Grok Bot
+Proton Drive
+Amazon Shopping
+Luma
+Muse
+Jimmy John's
+DeepSeek
+Foremost
+Grok
+Reddit
+LinkedIn
+textPlus
+Nighthawk
+SpotHero
+Instagram
+Cash App
+Phone
+Messages
+Firefox
+Camera
+16:59:42 neutral
+16:59:42 focus ['com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity']
+17:02:32 tap
+17:02:32 slept 0.5
+17:02:32 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:02:37 press p1 A
+17:02:38 slept 1.5
+17:02:38 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:02:39 shot t5-01-explore.png
+17:02:55 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:02:55 press p1 X
+17:02:57 slept 1.5
+17:02:58 shot t5-02-counter-hub.png
+17:03:00 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Order Ajitama (1 ticket)&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:03:11 dpad p1 R x1
+17:03:11 slept 0.4
+17:03:12 shot t5-03-tab-R1.png
+17:03:14 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Order Ajitama (1 ticket)&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:03:15 dpad p1 R x1
+17:03:15 slept 0.4
+17:03:16 shot t5-03-tab-R2.png
+17:03:19 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Order Ajitama (1 ticket)&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:03:19 dpad p1 R x1
+17:03:20 slept 0.4
+17:03:20 shot t5-03-tab-R3.png
+17:03:23 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Order Ajitama (1 ticket)&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:03:23 dpad p1 R x1
+17:03:24 slept 0.4
+17:03:25 shot t5-03-tab-R4.png
+17:03:27 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Order Ajitama (1 ticket)&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:03:28 dpad p1 L x1
+17:03:28 slept 0.4
+17:03:31 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Order Ajitama (1 ticket)&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:03:50 stick p1 120,0
+17:03:50 slept 0.5
+17:03:53 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Eat Ajitama (0 in tray)&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:03:53 key KEYCODE_DPAD_RIGHT x1
+17:03:54 slept 0.5
+17:03:56 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Eat Ajitama (0 in tray)&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:03:57 shot t5-04-after-right.png
+17:04:10 stick p1 120,0
+17:04:11 slept 0.5
+17:04:13 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:04:13 stick p1 120,0
+17:04:14 slept 0.5
+17:04:16 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Leave counter&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:04:17 stick p1 120,0
+17:04:17 slept 0.5
+17:04:20 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Order Ajitama (1 ticket)&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:04:20 stick p1 -120,0
+17:04:21 slept 0.5
+17:04:23 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Leave counter&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:04:24 shot t5-05-tabs-done.png
+17:04:33 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:04:33 stick p1 -120,0
+17:04:34 slept 0.4
+17:04:34 press p1 A
+17:04:35 slept 1.2
+17:04:36 shot t5-06-cook.png
+17:04:38 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 1 OF 5: BROTH  ·  Up/Down: choose  ·  Confirm: next  ·  Circle: leave&#10;Pick the broth foundation. The party's owned broths are listed (the cook offers a house Chintan lesson for your first bowl; finishing with it teaches you Chintan).&#10;› Chintan Broth  ·  +10% egg speed
+17:04:46 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:04:46 press p1 A
+17:04:47 slept 0.9
+17:04:49 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 2 OF 5: NOODLES  ·  Up/Down: noodle  ·  Left/Right: target texture  ·  Confirm: next  ·  Circle: leave&#10;The pantry stocks every noodle. Pick one, then pick how you want it cooked.&#10;Target texture: Standard&#10;› Thin Alkaline Noodles&#10;  Thick Wavy Noodles&#10;  High-Hydration Noodles&#10;  Firm Low-Hydration Noodles
+17:04:50 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:04:50 press p1 A
+17:04:51 slept 0.9
+17:04:55 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 3 OF 5: HEAT  ·  Hold Confirm to heat, release to cool  ·  Circle: leave&#10;Heat [--------------------] 0  ·  Band 80-95  ·  Doneness 21%  ·  Scorch 0%&#10;Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).
+17:04:55 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:04:56 press p1 A
+17:04:56 slept 0.9
+17:04:59 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 3 OF 5: HEAT  ·  Hold Confirm to heat, release to cool  ·  Circle: leave&#10;Heat [--------------------] 0  ·  Band 80-95  ·  Doneness 21%  ·  Scorch 0%&#10;Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).
+17:04:59 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:05:00 press p1 A
+17:05:01 slept 0.9
+17:05:03 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 3 OF 5: HEAT  ·  Hold Confirm to heat, release to cool  ·  Circle: leave&#10;Heat [--------------------] 0  ·  Band 80-95  ·  Doneness 21%  ·  Scorch 0%&#10;Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).
+17:05:04 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:05:04 press p1 A
+17:05:05 slept 0.9
+17:05:07 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 3 OF 5: HEAT  ·  Hold Confirm to heat, release to cool  ·  Circle: leave&#10;Heat [--------------------] 0  ·  Band 80-95  ·  Doneness 21%  ·  Scorch 0%&#10;Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).
+17:05:08 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:05:08 press p1 A
+17:05:09 slept 0.9
+17:05:11 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 3 OF 5: HEAT  ·  Hold Confirm to heat, release to cool  ·  Circle: leave&#10;Heat [--------------------] 0  ·  Band 80-95  ·  Doneness 21%  ·  Scorch 0%&#10;Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).
+17:05:12 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:05:12 press p1 A
+17:05:13 slept 0.9
+17:05:16 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 3 OF 5: HEAT  ·  Hold Confirm to heat, release to cool  ·  Circle: leave&#10;Heat [--------------------] 0  ·  Band 80-95  ·  Doneness 21%  ·  Scorch 0%&#10;Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).
+17:05:22 hold p1 A=1
+17:05:22 hold p2 A=1
+17:05:24 slept 2.0
+17:05:25 shot t5-07-heat.png
+17:05:26 slept 1.0
+17:05:26 hold p1 A=0
+17:05:26 hold p2 A=0
+17:05:26 slept 0.5
+17:05:31 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 3 OF 5: HEAT  ·  Hold Confirm to heat, release to cool  ·  Circle: leave&#10;Heat [--------------------] 0  ·  Band 80-95  ·  Doneness 85%  ·  Scorch 0%&#10;Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).
+17:05:43 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:05:43 hold p1 A=1
+17:05:43 hold p2 A=1
+17:05:45 slept 2.7
+17:05:45 hold p1 A=0
+17:05:45 hold p2 A=0
+17:05:45 hold p1 A=1
+17:05:45 hold p2 A=1
+17:05:46 slept 0.22
+17:05:46 hold p1 A=0
+17:05:46 hold p2 A=0
+17:05:46 slept 0.28
+17:05:46 hold p1 A=1
+17:05:46 hold p2 A=1
+17:05:46 slept 0.22
+17:05:46 hold p1 A=0
+17:05:46 hold p2 A=0
+17:05:46 slept 0.28
+17:05:46 hold p1 A=1
+17:05:46 hold p2 A=1
+17:05:47 slept 0.22
+17:05:47 hold p1 A=0
+17:05:47 hold p2 A=0
+17:05:47 slept 0.28
+17:05:47 hold p1 A=1
+17:05:47 hold p2 A=1
+17:05:47 slept 0.22
+17:05:47 hold p1 A=0
+17:05:47 hold p2 A=0
+17:05:47 slept 0.28
+17:05:47 hold p1 A=1
+17:05:47 hold p2 A=1
+17:05:48 slept 0.22
+17:05:48 hold p1 A=0
+17:05:48 hold p2 A=0
+17:05:48 slept 0.28
+17:05:48 hold p1 A=1
+17:05:48 hold p2 A=1
+17:05:48 slept 0.22
+17:05:48 hold p1 A=0
+17:05:48 hold p2 A=0
+17:05:48 slept 0.28
+17:05:48 hold p1 A=1
+17:05:48 hold p2 A=1
+17:05:49 slept 0.22
+17:05:49 hold p1 A=0
+17:05:49 hold p2 A=0
+17:05:49 slept 0.28
+17:05:49 hold p1 A=1
+17:05:49 hold p2 A=1
+17:05:49 slept 0.22
+17:05:49 hold p1 A=0
+17:05:49 hold p2 A=0
+17:05:49 slept 0.28
+17:05:49 hold p1 A=1
+17:05:49 hold p2 A=1
+17:05:50 slept 0.22
+17:05:50 hold p1 A=0
+17:05:50 hold p2 A=0
+17:05:50 slept 0.28
+17:05:50 hold p1 A=1
+17:05:50 hold p2 A=1
+17:05:50 slept 0.22
+17:05:50 hold p1 A=0
+17:05:50 hold p2 A=0
+17:05:50 slept 0.28
+17:05:55 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 3 OF 5: HEAT  ·  Hold Confirm to heat, release to cool  ·  Circle: leave&#10;Heat [--------------------] 0  ·  Band 80-95  ·  Doneness 63%  ·  Scorch 0%&#10;Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).
+17:06:02 hold p1 A=1
+17:06:02 hold p2 A=1
+17:06:05 slept 2.7
+17:06:05 hold p1 A=0
+17:06:05 hold p2 A=0
+17:06:05 hold p1 A=1
+17:06:05 hold p2 A=1
+17:06:05 slept 0.22
+17:06:05 hold p1 A=0
+17:06:05 hold p2 A=0
+17:06:05 slept 0.28
+17:06:05 hold p1 A=1
+17:06:05 hold p2 A=1
+17:06:05 slept 0.22
+17:06:05 hold p1 A=0
+17:06:05 hold p2 A=0
+17:06:06 slept 0.28
+17:06:06 hold p1 A=1
+17:06:06 hold p2 A=1
+17:06:06 slept 0.22
+17:06:06 hold p1 A=0
+17:06:06 hold p2 A=0
+17:06:06 slept 0.28
+17:06:06 hold p1 A=1
+17:06:06 hold p2 A=1
+17:06:06 slept 0.22
+17:06:06 hold p1 A=0
+17:06:06 hold p2 A=0
+17:06:07 slept 0.28
+17:06:07 hold p1 A=1
+17:06:07 hold p2 A=1
+17:06:07 slept 0.22
+17:06:07 hold p1 A=0
+17:06:07 hold p2 A=0
+17:06:07 slept 0.28
+17:06:07 hold p1 A=1
+17:06:07 hold p2 A=1
+17:06:07 slept 0.22
+17:06:07 hold p1 A=0
+17:06:07 hold p2 A=0
+17:06:08 slept 0.28
+17:06:08 hold p1 A=1
+17:06:08 hold p2 A=1
+17:06:08 slept 0.22
+17:06:08 hold p1 A=0
+17:06:08 hold p2 A=0
+17:06:08 slept 0.28
+17:06:08 hold p1 A=1
+17:06:08 hold p2 A=1
+17:06:08 slept 0.22
+17:06:08 hold p1 A=0
+17:06:08 hold p2 A=0
+17:06:09 slept 0.28
+17:06:09 hold p1 A=1
+17:06:09 hold p2 A=1
+17:06:09 slept 0.22
+17:06:09 hold p1 A=0
+17:06:09 hold p2 A=0
+17:06:09 slept 0.28
+17:06:09 hold p1 A=1
+17:06:09 hold p2 A=1
+17:06:09 slept 0.22
+17:06:09 hold p1 A=0
+17:06:09 hold p2 A=0
+17:06:10 slept 0.28
+17:06:10 hold p1 A=1
+17:06:10 hold p2 A=1
+17:06:10 slept 0.22
+17:06:10 hold p1 A=0
+17:06:10 hold p2 A=0
+17:06:10 slept 0.28
+17:06:10 hold p1 A=1
+17:06:10 hold p2 A=1
+17:06:10 slept 0.22
+17:06:10 hold p1 A=0
+17:06:10 hold p2 A=0
+17:06:11 slept 0.28
+17:06:11 hold p1 A=1
+17:06:11 hold p2 A=1
+17:06:11 slept 0.22
+17:06:11 hold p1 A=0
+17:06:11 hold p2 A=0
+17:06:11 slept 0.28
+17:06:11 hold p1 A=1
+17:06:11 hold p2 A=1
+17:06:11 slept 0.22
+17:06:11 hold p1 A=0
+17:06:11 hold p2 A=0
+17:06:12 slept 0.28
+17:06:16 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 3 OF 5: HEAT  ·  Hold Confirm to heat, release to cool  ·  Circle: leave&#10;Heat [--------------------] 0  ·  Band 80-95  ·  Doneness 69%  ·  Scorch 0%&#10;Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).
+17:06:22 hold p1 A=1
+17:06:22 hold p2 A=1
+17:06:25 slept 2.7
+17:06:25 hold p1 A=0
+17:06:25 hold p2 A=0
+17:06:25 hold p1 A=1
+17:06:25 hold p2 A=1
+17:06:25 slept 0.3
+17:06:25 hold p1 A=0
+17:06:25 hold p2 A=0
+17:06:25 slept 0.12
+17:06:25 hold p1 A=1
+17:06:25 hold p2 A=1
+17:06:25 slept 0.3
+17:06:25 hold p1 A=0
+17:06:25 hold p2 A=0
+17:06:26 slept 0.12
+17:06:26 hold p1 A=1
+17:06:26 hold p2 A=1
+17:06:26 slept 0.3
+17:06:26 hold p1 A=0
+17:06:26 hold p2 A=0
+17:06:26 slept 0.12
+17:06:26 hold p1 A=1
+17:06:26 hold p2 A=1
+17:06:26 slept 0.3
+17:06:26 hold p1 A=0
+17:06:26 hold p2 A=0
+17:06:26 slept 0.12
+17:06:26 hold p1 A=1
+17:06:26 hold p2 A=1
+17:06:27 slept 0.3
+17:06:27 hold p1 A=0
+17:06:27 hold p2 A=0
+17:06:27 slept 0.12
+17:06:27 hold p1 A=1
+17:06:27 hold p2 A=1
+17:06:27 slept 0.3
+17:06:27 hold p1 A=0
+17:06:27 hold p2 A=0
+17:06:27 slept 0.12
+17:06:27 hold p1 A=1
+17:06:27 hold p2 A=1
+17:06:28 slept 0.3
+17:06:28 hold p1 A=0
+17:06:28 hold p2 A=0
+17:06:28 slept 0.12
+17:06:28 hold p1 A=1
+17:06:28 hold p2 A=1
+17:06:28 slept 0.3
+17:06:28 hold p1 A=0
+17:06:28 hold p2 A=0
+17:06:28 slept 0.12
+17:06:28 hold p1 A=1
+17:06:28 hold p2 A=1
+17:06:28 slept 0.3
+17:06:28 hold p1 A=0
+17:06:28 hold p2 A=0
+17:06:28 slept 0.12
+17:06:28 hold p1 A=1
+17:06:28 hold p2 A=1
+17:06:29 slept 0.3
+17:06:29 hold p1 A=0
+17:06:29 hold p2 A=0
+17:06:29 slept 0.12
+17:06:29 hold p1 A=1
+17:06:29 hold p2 A=1
+17:06:29 slept 0.3
+17:06:29 hold p1 A=0
+17:06:29 hold p2 A=0
+17:06:29 slept 0.12
+17:06:29 hold p1 A=1
+17:06:29 hold p2 A=1
+17:06:30 slept 0.3
+17:06:30 hold p1 A=0
+17:06:30 hold p2 A=0
+17:06:30 slept 0.12
+17:06:30 hold p1 A=1
+17:06:30 hold p2 A=1
+17:06:30 slept 0.3
+17:06:30 hold p1 A=0
+17:06:30 hold p2 A=0
+17:06:30 slept 0.12
+17:06:30 hold p1 A=1
+17:06:30 hold p2 A=1
+17:06:30 slept 0.3
+17:06:30 hold p1 A=0
+17:06:30 hold p2 A=0
+17:06:31 slept 0.12
+17:06:31 hold p1 A=1
+17:06:31 hold p2 A=1
+17:06:31 slept 0.3
+17:06:31 hold p1 A=0
+17:06:31 hold p2 A=0
+17:06:31 slept 0.12
+17:06:31 hold p1 A=1
+17:06:31 hold p2 A=1
+17:06:31 slept 0.3
+17:06:31 hold p1 A=0
+17:06:31 hold p2 A=0
+17:06:31 slept 0.12
+17:06:32 shot t5-08-heat2.png
+17:06:37 Cooking
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+COOKING AT THE KURU KURU COUNTER  ·  The cook shows you the pot. No tickets, no ingredients spent; the pantry supplies the pot.&#10;Head cook: P1 (June) drives the choices. Everyone present holds Confirm to heat the pot.&#10;STAGE 3 OF 5: HEAT  ·  Hold Confirm to heat, release to cool  ·  Circle: leave&#10;Heat [--------------------] 0  ·  Band 80-95  ·  Doneness 67%  ·  Scorch 0%&#10;Keep the broth in the band while the noodles cook. Doneness rises only in the band; above the band the pot scorches (it recovers if you cool it down).
+17:06:52 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:06:53 press p1 B
+17:06:53 slept 0.8
+17:06:56 Ramen counter
+Pause
+Touch: P1 June
+Up
+Select
+Down
+Selected: Cook a bowl&#10;Order food to fill your tray. Fight option selects the chicken challenge.
+Choose food
+Fight option
+17:07:03 stick p1 120,0
+17:07:03 slept 0.4
+17:07:04 press p1 A
+17:07:05 slept 1.5
+17:07:06 shot t6-00-market.png
+17:07:08 Hide text
+PAUSE
+Worcester
+Pause
++2 Noodle Tickets from fresh house broth!
+17:07:20 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:07:21 press p1 B
+17:07:22 slept 0.6
+17:07:23 shot t6-01-scooter.png
+17:07:24 stick p1 -110,0
+17:07:24 shot t6-02-riding.png
+17:07:26 stick p1 -110,0
+17:07:28 slept 2.0
+17:07:29 shot t6-03-after-gate.png
+17:07:32 slept 3
+17:07:32 shot t6-04-arrival.png
+17:07:35 Hide text
+PAUSE
+Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate.
+Pause
+Story quest: The Perfect Pressure. The engineers have modeled the optimal ramen. Taste it and decide what the model is missing.&#10;[!] New at the Market: a new story is waiting.&#10;Tip: Press Button 1 to see the world map.&#10;Day 1, 13:55&#10;Stay together: the party travels as one.&#10;WALKING  ·  Worcester Public Ramen Market&#10;Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.&#10;Woostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.&#10;West gate (left, cyan): ???.&#10;East gate (right, cyan): ???.&#10;South gate (bottom, amber): ??? via Shrewsbury Street.&#10;Square / RAMEN COUNTER: return to restaurant.&#10;Green Hill Park (east): Worcester's largest park, almost 500 acres, Green family estate since 1754. Press X to examine it.&#10;Smiley plaque (center): a marker stands here. Press X to read it.&#10;Valentine plaque (east): a marker stands here. Press X to read it.&#10;Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.&#10;Dodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).&#10;Press Button 1 to see the world map (no fast travel; walk or scooter).&#10;Detail: two detail slots follow the two closest chunks; adjacent areas stay loaded.&#10;Nearest ramen shop: BirchTree Ramen Broth Company&#10;P1 (June) walking&#10;P2 (Theo) walking
+17:07:47 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:07:47 stick p2 -110,10
+17:07:50 stick p1 -110,-10
+17:07:50 stick p2 0,0
+17:07:52 slept 1.5
+17:07:52 shot t6-05-gate-both.png
+17:07:55 Hide text
+PAUSE
+Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate.
+Pause
+Story quest: The Perfect Pressure. The engineers have modeled the optimal ramen. Taste it and decide what the model is missing.&#10;[!] New at the Market: a new story is waiting.&#10;Tip: Press Button 1 to see the world map.&#10;Day 1, 14:15&#10;Stay together: the party travels as one.&#10;WALKING  ·  Worcester Public Ramen Market&#10;Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.&#10;Woostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.&#10;West gate (left, cyan): ???.&#10;East gate (right, cyan): ???.&#10;South gate (bottom, amber): ??? via Shrewsbury Street.&#10;Square / RAMEN COUNTER: return to restaurant.&#10;Green Hill Park (east): Worcester's largest park, almost 500 acres, Green family estate since 1754. Press X to examine it.&#10;Smiley plaque (center): a marker stands here. Press X to read it.&#10;Valentine plaque (east): a marker stands here. Press X to read it.&#10;Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.&#10;Dodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).&#10;Press Button 1 to see the world map (no fast travel; walk or scooter).&#10;Detail: two detail slots follow the two closest chunks; adjacent areas stay loaded.&#10;Nearest ramen shop: BirchTree Ramen Broth Company&#10;P1 (June) walking&#10;P2 (Theo) walking
+17:08:13 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:08:13 stick p1 -110,0
+17:08:14 press p1 A
+17:08:16 slept 2.5
+17:08:17 shot t6-06-confirm-gate.png
+17:08:20 Hide text
+PAUSE
+Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate.
+Pause
+Story quest: The Perfect Pressure. The engineers have modeled the optimal ramen. Taste it and decide what the model is missing.&#10;[!] New at the Market: a new story is waiting.&#10;Tip: Press Button 1 to see the world map.&#10;Day 1, 14:40&#10;Stay together: the party travels as one.&#10;WALKING  ·  Worcester Public Ramen Market&#10;Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.&#10;Woostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.&#10;West gate (left, cyan): ???.&#10;East gate (right, cyan): ???.&#10;South gate (bottom, amber): ??? via Shrewsbury Street.&#10;Square / RAMEN COUNTER: return to restaurant.&#10;Green Hill Park (east): Worcester's largest park, almost 500 acres, Green family estate since 1754. Press X to examine it.&#10;Smiley plaque (center): a marker stands here. Press X to read it.&#10;Valentine plaque (east): a marker stands here. Press X to read it.&#10;Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.&#10;Dodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).&#10;Press Button 1 to see the world map (no fast travel; walk or scooter).&#10;Detail: two detail slots follow the two closest chunks; adjacent areas stay loaded.&#10;Nearest ramen shop: BirchTree Ramen Broth Company&#10;P1 (June) walking&#10;P2 (Theo) walking
+17:08:28 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:08:28 stick p1 100,0
+17:08:29 stick p2 100,0
+17:08:29 slept 0.3
+17:08:29 shot t6-07-on-pad.png
+17:08:31 stick p1 -110,0
+17:08:33 slept 2.5
+17:08:34 shot t6-08-cross-try.png
+17:08:41 Hide text
+PAUSE
+Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate.
+Pause
+Story quest: The Perfect Pressure. The engineers have modeled the optimal ramen. Taste it and decide what the model is missing.&#10;[!] New at the Market: a new story is waiting.&#10;Tip: Press Button 1 to see the world map.&#10;Day 1, 15:01&#10;Stay together: the party travels as one.&#10;WALKING  ·  Worcester Public Ramen Market&#10;Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.&#10;Woostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.&#10;West gate (left, cyan): ???.&#10;East gate (right, cyan): ???.&#10;South gate (bottom, amber): ??? via Shrewsbury Street.&#10;Square / RAMEN COUNTER: return to restaurant.&#10;Green Hill Park (east): Worcester's largest park, almost 500 acres, Green family estate since 1754. Press X to examine it.&#10;Smiley plaque (center): a marker stands here. Press X to read it.&#10;Valentine plaque (east): a marker stands here. Press X to read it.&#10;Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.&#10;Dodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).&#10;Press Button 1 to see the world map (no fast travel; walk or scooter).&#10;Detail: two detail slots follow the two closest chunks; adjacent areas stay loaded.&#10;Nearest ramen shop: BirchTree Ramen Broth Company&#10;P1 (June) walking&#10;P2 (Theo) walking
+17:09:09 logcat logcat-t5-t6.txt 2849 bytes
+17:09:13 launched com.ramentime.hwtest on display 24
+17:09:13 press p1 A
+17:09:13 press p2 A
+17:09:14 slept 0.5
+17:09:14 shot t1-14-title-after-progress.png
+17:09:17 Ramen Time
+A Worcester, MA Culinary Co-op Adventure  ·  1–12 Players
+Saved Campaign  ·  Act I: Lunch Rush on Green St  ·  Day 1  ·  Bosses Defeated: 0
+Co-op Party Ready (2 players)  ·  Press X on any controller to join (up to 12)&#10;D-pad: navigate  ·  X: select  ·  Options: start&#10;  · Player 1: Ready&#10;  · Player 2: Ready
+Continue game
+New game
+Crew companions (Theo &amp; Wren join solo)
+Second wind (solo self-revive once per fight)
+Co-op Party &amp; Profiles
+Extras &amp; Arcade
+Controller settings
+17:09:17 press p1 A
+17:09:20 slept 3.0
+17:09:20 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:09:21 shot soak-start.png
+17:09:38 stick p1 -120,0
+17:09:39 slept 0.4
+17:09:39 press p1 A
+17:09:41 slept 1.5
+17:09:41 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:09:42 shot soak-start2.png
+17:09:49 press p1 L2
+17:09:51 slept 2.0
+17:09:52 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:09:54 Hide text
+PAUSE
+Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate.
+Pause
+Story quest: The Perfect Pressure. The engineers have modeled the optimal ramen. Taste it and decide what the model is missing.&#10;[!] New at the Market: a new story is waiting.&#10;Tip: Dodge mounts your scooter (2x walking speed).&#10;Tip: Press Button 1 to see the world map.&#10;Day 1, 13:23&#10;Stay together: the party travels as one.&#10;WALKING  ·  Worcester Public Ramen Market&#10;Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.&#10;Woostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.&#10;West gate (left, cyan): ???.&#10;East gate (right, cyan): ???.&#10;South gate (bottom, amber): ??? via Shrewsbury Street.&#10;Square / RAMEN COUNTER: return to restaurant.&#10;Green Hill Park (east): Worcester's largest park, almost 500 acres, Green family estate since 1754. Press X to examine it.&#10;Smiley plaque (center): a marker stands here. Press X to read it.&#10;Valentine plaque (east): a marker stands here. Press X to read it.&#10;Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.&#10;Dodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).&#10;Press Button 1 to see the world map (no fast travel; walk or scooter).&#10;Detail: two detail slots follow the two closest chunks; adjacent areas stay loaded.&#10;Nearest ramen shop: BirchTree Ramen Broth Company&#10;P1 (June) walking&#10;P2 (Theo) walking
+17:09:59 battery=65% batt_temp=27.9C thermal_status=0 skin=[('', '', '37.082207', 'VIRTUAL'), ('', '', '29.621063', 'VIRTUAL'), ('', '', '4798000', 'gpu')]
+17:09:59 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:01 stick p1 -100,0
+17:10:01 stick p1 0,-100
+17:10:03 stick p1 100,0
+17:10:03 stick p1 0,100
+17:10:04 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:04 press p1 B
+17:10:05 stick p1 90,-40
+17:10:05 press p1 R1
+17:10:06 stick p2 -90,-40
+17:10:07 press p2 R1
+17:10:07 press p1 B
+17:10:07 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:08 stick p2 100,30
+17:10:09 stick p2 -100,-30
+17:10:10 press p1 R1
+17:10:10 press p2 R1
+17:10:10 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:11 stick p1 -100,0
+17:10:12 stick p1 0,-100
+17:10:13 stick p1 100,0
+17:10:14 stick p1 0,100
+17:10:14 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:15 press p1 B
+17:10:16 stick p1 90,-40
+17:10:16 press p1 R1
+17:10:17 stick p2 -90,-40
+17:10:17 press p2 R1
+17:10:18 press p1 B
+17:10:18 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:19 stick p2 100,30
+17:10:20 stick p2 -100,-30
+17:10:20 press p1 R1
+17:10:20 press p2 R1
+17:10:21 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:22 stick p1 -100,0
+17:10:23 stick p1 0,-100
+17:10:24 stick p1 100,0
+17:10:25 stick p1 0,100
+17:10:25 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:25 press p1 B
+17:10:26 stick p1 90,-40
+17:10:27 press p1 R1
+17:10:28 stick p2 -90,-40
+17:10:28 press p2 R1
+17:10:28 press p1 B
+17:10:28 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:29 stick p2 100,30
+17:10:30 stick p2 -100,-30
+17:10:31 press p1 R1
+17:10:31 press p2 R1
+17:10:31 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:32 stick p1 -100,0
+17:10:33 stick p1 0,-100
+17:10:34 stick p1 100,0
+17:10:35 stick p1 0,100
+17:10:35 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:36 press p1 B
+17:10:37 stick p1 90,-40
+17:10:37 press p1 R1
+17:10:38 stick p2 -90,-40
+17:10:38 press p2 R1
+17:10:39 press p1 B
+17:10:39 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:40 stick p2 100,30
+17:10:41 stick p2 -100,-30
+17:10:41 press p1 R1
+17:10:42 press p2 R1
+17:10:42 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:43 stick p1 -100,0
+17:10:44 stick p1 0,-100
+17:10:45 stick p1 100,0
+17:10:46 stick p1 0,100
+17:10:46 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:46 press p1 B
+17:10:47 stick p1 90,-40
+17:10:48 press p1 R1
+17:10:49 stick p2 -90,-40
+17:10:49 press p2 R1
+17:10:49 press p1 B
+17:10:49 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:50 stick p2 100,30
+17:10:51 stick p2 -100,-30
+17:10:52 press p1 R1
+17:10:52 press p2 R1
+17:10:52 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:54 stick p1 -100,0
+17:10:54 stick p1 0,-100
+17:10:56 stick p1 100,0
+17:10:56 stick p1 0,100
+17:10:57 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:10:57 press p1 B
+17:10:58 stick p1 90,-40
+17:10:58 press p1 R1
+17:10:59 stick p2 -90,-40
+17:10:59 press p2 R1
+17:11:00 press p1 B
+17:11:00 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:01 stick p2 100,30
+17:11:02 stick p2 -100,-30
+17:11:02 press p1 R1
+17:11:03 press p2 R1
+17:11:03 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:04 stick p1 -100,0
+17:11:05 stick p1 0,-100
+17:11:06 stick p1 100,0
+17:11:07 stick p1 0,100
+17:11:07 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:07 press p1 B
+17:11:08 stick p1 90,-40
+17:11:09 press p1 R1
+17:11:10 stick p2 -90,-40
+17:11:10 press p2 R1
+17:11:10 press p1 B
+17:11:11 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:12 stick p2 100,30
+17:11:13 stick p2 -100,-30
+17:11:13 press p1 R1
+17:11:13 press p2 R1
+17:11:13 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:15 stick p1 -100,0
+17:11:15 stick p1 0,-100
+17:11:17 stick p1 100,0
+17:11:17 stick p1 0,100
+17:11:18 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:18 press p1 B
+17:11:19 stick p1 90,-40
+17:11:19 press p1 R1
+17:11:20 stick p2 -90,-40
+17:11:21 press p2 R1
+17:11:21 press p1 B
+17:11:21 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:22 stick p2 100,30
+17:11:23 stick p2 -100,-30
+17:11:23 press p1 R1
+17:11:24 press p2 R1
+17:11:24 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:25 stick p1 -100,0
+17:11:26 stick p1 0,-100
+17:11:27 stick p1 100,0
+17:11:28 stick p1 0,100
+17:11:28 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:28 press p1 B
+17:11:29 stick p1 90,-40
+17:11:30 press p1 R1
+17:11:31 stick p2 -90,-40
+17:11:31 press p2 R1
+17:11:31 press p1 B
+17:11:32 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:33 stick p2 100,30
+17:11:34 stick p2 -100,-30
+17:11:34 press p1 R1
+17:11:34 press p2 R1
+17:11:34 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:36 stick p1 -100,0
+17:11:36 stick p1 0,-100
+17:11:38 stick p1 100,0
+17:11:38 stick p1 0,100
+17:11:39 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:39 press p1 B
+17:11:40 stick p1 90,-40
+17:11:40 press p1 R1
+17:11:41 stick p2 -90,-40
+17:11:42 press p2 R1
+17:11:42 press p1 B
+17:11:42 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:43 stick p2 100,30
+17:11:44 stick p2 -100,-30
+17:11:44 press p1 R1
+17:11:45 press p2 R1
+17:11:45 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:46 stick p1 -100,0
+17:11:47 stick p1 0,-100
+17:11:48 stick p1 100,0
+17:11:49 stick p1 0,100
+17:11:49 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:49 press p1 B
+17:11:50 stick p1 90,-40
+17:11:51 press p1 R1
+17:11:52 stick p2 -90,-40
+17:11:52 press p2 R1
+17:11:52 press p1 B
+17:11:53 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:54 stick p2 100,30
+17:11:55 stick p2 -100,-30
+17:11:55 press p1 R1
+17:11:55 press p2 R1
+17:11:55 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:11:57 stick p1 -100,0
+17:11:57 stick p1 0,-100
+17:11:59 stick p1 100,0
+17:11:59 stick p1 0,100
+17:11:59 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:00 press p1 B
+17:12:01 stick p1 90,-40
+17:12:01 press p1 R1
+17:12:02 stick p2 -90,-40
+17:12:02 press p2 R1
+17:12:03 press p1 B
+17:12:03 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:04 stick p2 100,30
+17:12:05 stick p2 -100,-30
+17:12:05 press p1 R1
+17:12:06 press p2 R1
+17:12:06 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:07 stick p1 -100,0
+17:12:08 stick p1 0,-100
+17:12:09 stick p1 100,0
+17:12:10 stick p1 0,100
+17:12:10 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:10 press p1 B
+17:12:11 stick p1 90,-40
+17:12:12 press p1 R1
+17:12:13 stick p2 -90,-40
+17:12:13 press p2 R1
+17:12:13 press p1 B
+17:12:13 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:15 stick p2 100,30
+17:12:16 stick p2 -100,-30
+17:12:16 press p1 R1
+17:12:16 press p2 R1
+17:12:16 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:18 stick p1 -100,0
+17:12:18 stick p1 0,-100
+17:12:20 stick p1 100,0
+17:12:20 stick p1 0,100
+17:12:21 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:21 press p1 B
+17:12:22 stick p1 90,-40
+17:12:22 press p1 R1
+17:12:23 stick p2 -90,-40
+17:12:24 press p2 R1
+17:12:24 press p1 B
+17:12:24 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:25 stick p2 100,30
+17:12:26 stick p2 -100,-30
+17:12:26 press p1 R1
+17:12:27 press p2 R1
+17:12:27 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:28 stick p1 -100,0
+17:12:29 stick p1 0,-100
+17:12:30 stick p1 100,0
+17:12:31 stick p1 0,100
+17:12:31 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:31 press p1 B
+17:12:32 stick p1 90,-40
+17:12:33 press p1 R1
+17:12:34 stick p2 -90,-40
+17:12:34 press p2 R1
+17:12:34 press p1 B
+17:12:35 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:36 stick p2 100,30
+17:12:37 stick p2 -100,-30
+17:12:37 press p1 R1
+17:12:37 press p2 R1
+17:12:37 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:39 stick p1 -100,0
+17:12:39 stick p1 0,-100
+17:12:41 stick p1 100,0
+17:12:41 stick p1 0,100
+17:12:42 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:42 press p1 B
+17:12:43 stick p1 90,-40
+17:12:43 press p1 R1
+17:12:44 stick p2 -90,-40
+17:12:45 press p2 R1
+17:12:45 press p1 B
+17:12:45 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:46 stick p2 100,30
+17:12:47 stick p2 -100,-30
+17:12:47 press p1 R1
+17:12:48 press p2 R1
+17:12:48 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:49 stick p1 -100,0
+17:12:50 stick p1 0,-100
+17:12:51 stick p1 100,0
+17:12:52 stick p1 0,100
+17:12:52 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:52 press p1 B
+17:12:53 stick p1 90,-40
+17:12:54 press p1 R1
+17:12:55 stick p2 -90,-40
+17:12:55 press p2 R1
+17:12:55 press p1 B
+17:12:56 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:12:57 stick p2 100,30
+17:12:58 stick p2 -100,-30
+17:12:58 press p1 R1
+17:12:58 press p2 R1
+17:12:58 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:00 stick p1 -100,0
+17:13:01 stick p1 0,-100
+17:13:02 stick p1 100,0
+17:13:03 stick p1 0,100
+17:13:03 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:03 press p1 B
+17:13:04 stick p1 90,-40
+17:13:04 press p1 R1
+17:13:05 stick p2 -90,-40
+17:13:06 press p2 R1
+17:13:06 press p1 B
+17:13:06 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:07 stick p2 100,30
+17:13:08 stick p2 -100,-30
+17:13:08 press p1 R1
+17:13:09 press p2 R1
+17:13:09 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:10 stick p1 -100,0
+17:13:11 stick p1 0,-100
+17:13:12 stick p1 100,0
+17:13:13 stick p1 0,100
+17:13:13 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:14 press p1 B
+17:13:15 stick p1 90,-40
+17:13:15 press p1 R1
+17:13:16 stick p2 -90,-40
+17:13:16 press p2 R1
+17:13:17 press p1 B
+17:13:17 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:18 stick p2 100,30
+17:13:19 stick p2 -100,-30
+17:13:19 press p1 R1
+17:13:19 press p2 R1
+17:13:20 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:21 stick p1 -100,0
+17:13:22 stick p1 0,-100
+17:13:23 stick p1 100,0
+17:13:24 stick p1 0,100
+17:13:24 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:24 press p1 B
+17:13:25 stick p1 90,-40
+17:13:26 press p1 R1
+17:13:27 stick p2 -90,-40
+17:13:27 press p2 R1
+17:13:27 press p1 B
+17:13:27 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:28 stick p2 100,30
+17:13:29 stick p2 -100,-30
+17:13:30 press p1 R1
+17:13:30 press p2 R1
+17:13:30 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:31 stick p1 -100,0
+17:13:32 stick p1 0,-100
+17:13:33 stick p1 100,0
+17:13:34 stick p1 0,100
+17:13:34 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:35 press p1 B
+17:13:36 stick p1 90,-40
+17:13:36 press p1 R1
+17:13:37 stick p2 -90,-40
+17:13:37 press p2 R1
+17:13:38 press p1 B
+17:13:38 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:39 stick p2 100,30
+17:13:40 stick p2 -100,-30
+17:13:40 press p1 R1
+17:13:41 press p2 R1
+17:13:41 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:42 stick p1 -100,0
+17:13:43 stick p1 0,-100
+17:13:44 stick p1 100,0
+17:13:45 stick p1 0,100
+17:13:45 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:45 press p1 B
+17:13:46 stick p1 90,-40
+17:13:47 press p1 R1
+17:13:48 stick p2 -90,-40
+17:13:48 press p2 R1
+17:13:48 press p1 B
+17:13:49 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:50 stick p2 100,30
+17:13:51 stick p2 -100,-30
+17:13:51 press p1 R1
+17:13:51 press p2 R1
+17:13:51 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:53 stick p1 -100,0
+17:13:53 stick p1 0,-100
+17:13:55 stick p1 100,0
+17:13:55 stick p1 0,100
+17:13:56 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:13:56 press p1 B
+17:13:57 stick p1 90,-40
+17:13:57 press p1 R1
+17:13:58 stick p2 -90,-40
+17:13:59 press p2 R1
+17:13:59 press p1 B
+17:13:59 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:00 stick p2 100,30
+17:14:01 stick p2 -100,-30
+17:14:01 press p1 R1
+17:14:02 press p2 R1
+17:14:02 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:03 stick p1 -100,0
+17:14:04 stick p1 0,-100
+17:14:05 stick p1 100,0
+17:14:06 stick p1 0,100
+17:14:06 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:06 press p1 B
+17:14:07 stick p1 90,-40
+17:14:08 press p1 R1
+17:14:09 stick p2 -90,-40
+17:14:09 press p2 R1
+17:14:09 press p1 B
+17:14:10 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:11 stick p2 100,30
+17:14:12 stick p2 -100,-30
+17:14:12 press p1 R1
+17:14:12 press p2 R1
+17:14:12 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:14 stick p1 -100,0
+17:14:14 stick p1 0,-100
+17:14:16 stick p1 100,0
+17:14:17 stick p1 0,100
+17:14:17 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:17 press p1 B
+17:14:18 stick p1 90,-40
+17:14:18 press p1 R1
+17:14:19 stick p2 -90,-40
+17:14:20 press p2 R1
+17:14:20 press p1 B
+17:14:20 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:21 stick p2 100,30
+17:14:22 stick p2 -100,-30
+17:14:23 press p1 R1
+17:14:23 press p2 R1
+17:14:23 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:24 stick p1 -100,0
+17:14:25 stick p1 0,-100
+17:14:26 stick p1 100,0
+17:14:27 stick p1 0,100
+17:14:27 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:28 press p1 B
+17:14:29 stick p1 90,-40
+17:14:29 press p1 R1
+17:14:30 stick p2 -90,-40
+17:14:30 press p2 R1
+17:14:31 press p1 B
+17:14:31 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:32 stick p2 100,30
+17:14:33 stick p2 -100,-30
+17:14:33 press p1 R1
+17:14:33 press p2 R1
+17:14:34 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:35 stick p1 -100,0
+17:14:36 stick p1 0,-100
+17:14:37 stick p1 100,0
+17:14:38 stick p1 0,100
+17:14:38 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:38 press p1 B
+17:14:39 stick p1 90,-40
+17:14:39 press p1 R1
+17:14:40 stick p2 -90,-40
+17:14:41 press p2 R1
+17:14:41 press p1 B
+17:14:41 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:42 stick p2 100,30
+17:14:43 stick p2 -100,-30
+17:14:44 press p1 R1
+17:14:44 press p2 R1
+17:14:44 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:45 stick p1 -100,0
+17:14:46 stick p1 0,-100
+17:14:47 stick p1 100,0
+17:14:48 stick p1 0,100
+17:14:48 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:49 press p1 B
+17:14:50 stick p1 90,-40
+17:14:50 press p1 R1
+17:14:51 stick p2 -90,-40
+17:14:51 press p2 R1
+17:14:52 press p1 B
+17:14:52 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:53 stick p2 100,30
+17:14:54 stick p2 -100,-30
+17:14:54 press p1 R1
+17:14:55 press p2 R1
+17:14:55 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:56 stick p1 -100,0
+17:14:57 stick p1 0,-100
+17:14:58 stick p1 100,0
+17:14:59 stick p1 0,100
+17:14:59 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:14:59 press p1 B
+17:15:00 stick p1 90,-40
+17:15:01 press p1 R1
+17:15:02 stick p2 -90,-40
+17:15:02 press p2 R1
+17:15:02 press p1 B
+17:15:02 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:03 stick p2 100,30
+17:15:04 stick p2 -100,-30
+17:15:05 press p1 R1
+17:15:05 press p2 R1
+17:15:05 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:06 stick p1 -100,0
+17:15:07 stick p1 0,-100
+17:15:08 stick p1 100,0
+17:15:09 stick p1 0,100
+17:15:09 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:10 press p1 B
+17:15:11 stick p1 90,-40
+17:15:11 press p1 R1
+17:15:12 stick p2 -90,-40
+17:15:12 press p2 R1
+17:15:13 press p1 B
+17:15:13 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:14 stick p2 100,30
+17:15:15 stick p2 -100,-30
+17:15:15 press p1 R1
+17:15:16 press p2 R1
+17:15:16 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:17 stick p1 -100,0
+17:15:18 stick p1 0,-100
+17:15:19 stick p1 100,0
+17:15:20 stick p1 0,100
+17:15:20 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:20 press p1 B
+17:15:21 stick p1 90,-40
+17:15:22 press p1 R1
+17:15:23 stick p2 -90,-40
+17:15:23 press p2 R1
+17:15:23 press p1 B
+17:15:23 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:24 stick p2 100,30
+17:15:25 stick p2 -100,-30
+17:15:26 press p1 R1
+17:15:26 press p2 R1
+17:15:26 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:28 stick p1 -100,0
+17:15:28 stick p1 0,-100
+17:15:30 stick p1 100,0
+17:15:30 stick p1 0,100
+17:15:30 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:31 press p1 B
+17:15:32 stick p1 90,-40
+17:15:32 press p1 R1
+17:15:33 stick p2 -90,-40
+17:15:33 press p2 R1
+17:15:34 press p1 B
+17:15:34 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:35 stick p2 100,30
+17:15:36 stick p2 -100,-30
+17:15:36 press p1 R1
+17:15:37 press p2 R1
+17:15:37 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:38 stick p1 -100,0
+17:15:39 stick p1 0,-100
+17:15:40 stick p1 100,0
+17:15:41 stick p1 0,100
+17:15:41 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:41 press p1 B
+17:15:42 stick p1 90,-40
+17:15:43 press p1 R1
+17:15:44 stick p2 -90,-40
+17:15:44 press p2 R1
+17:15:44 press p1 B
+17:15:45 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:46 stick p2 100,30
+17:15:47 stick p2 -100,-30
+17:15:47 press p1 R1
+17:15:47 press p2 R1
+17:15:47 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:49 stick p1 -100,0
+17:15:49 stick p1 0,-100
+17:15:51 stick p1 100,0
+17:15:51 stick p1 0,100
+17:15:52 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:52 press p1 B
+17:15:53 stick p1 90,-40
+17:15:53 press p1 R1
+17:15:54 stick p2 -90,-40
+17:15:54 press p2 R1
+17:15:55 press p1 B
+17:15:55 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:56 stick p2 100,30
+17:15:57 stick p2 -100,-30
+17:15:57 press p1 R1
+17:15:58 press p2 R1
+17:15:58 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:15:59 stick p1 -100,0
+17:16:00 stick p1 0,-100
+17:16:01 stick p1 100,0
+17:16:02 stick p1 0,100
+17:16:02 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:02 press p1 B
+17:16:03 stick p1 90,-40
+17:16:04 press p1 R1
+17:16:05 stick p2 -90,-40
+17:16:05 press p2 R1
+17:16:05 press p1 B
+17:16:06 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:07 stick p2 100,30
+17:16:08 stick p2 -100,-30
+17:16:08 press p1 R1
+17:16:08 press p2 R1
+17:16:09 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:10 stick p1 -100,0
+17:16:11 stick p1 0,-100
+17:16:12 stick p1 100,0
+17:16:13 stick p1 0,100
+17:16:13 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:13 press p1 B
+17:16:14 stick p1 90,-40
+17:16:14 press p1 R1
+17:16:15 stick p2 -90,-40
+17:16:16 press p2 R1
+17:16:16 press p1 B
+17:16:16 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:17 stick p2 100,30
+17:16:18 stick p2 -100,-30
+17:16:18 press p1 R1
+17:16:19 press p2 R1
+17:16:19 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:20 stick p1 -100,0
+17:16:21 stick p1 0,-100
+17:16:22 stick p1 100,0
+17:16:23 stick p1 0,100
+17:16:23 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:24 press p1 B
+17:16:25 stick p1 90,-40
+17:16:25 press p1 R1
+17:16:26 stick p2 -90,-40
+17:16:26 press p2 R1
+17:16:27 press p1 B
+17:16:27 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:28 stick p2 100,30
+17:16:29 stick p2 -100,-30
+17:16:29 press p1 R1
+17:16:29 press p2 R1
+17:16:30 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:31 stick p1 -100,0
+17:16:32 stick p1 0,-100
+17:16:33 stick p1 100,0
+17:16:34 stick p1 0,100
+17:16:34 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:34 press p1 B
+17:16:35 stick p1 90,-40
+17:16:35 press p1 R1
+17:16:36 stick p2 -90,-40
+17:16:37 press p2 R1
+17:16:37 press p1 B
+17:16:37 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:38 stick p2 100,30
+17:16:39 stick p2 -100,-30
+17:16:40 press p1 R1
+17:16:40 press p2 R1
+17:16:40 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:41 stick p1 -100,0
+17:16:42 stick p1 0,-100
+17:16:43 stick p1 100,0
+17:16:44 stick p1 0,100
+17:16:44 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:45 press p1 B
+17:16:46 stick p1 90,-40
+17:16:46 press p1 R1
+17:16:47 stick p2 -90,-40
+17:16:47 press p2 R1
+17:16:48 press p1 B
+17:16:48 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:49 stick p2 100,30
+17:16:50 stick p2 -100,-30
+17:16:50 press p1 R1
+17:16:50 press p2 R1
+17:16:51 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:52 stick p1 -100,0
+17:16:53 stick p1 0,-100
+17:16:54 stick p1 100,0
+17:16:55 stick p1 0,100
+17:16:55 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:55 press p1 B
+17:16:56 stick p1 90,-40
+17:16:57 press p1 R1
+17:16:58 stick p2 -90,-40
+17:16:58 press p2 R1
+17:16:58 press p1 B
+17:16:58 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:16:59 stick p2 100,30
+17:17:00 stick p2 -100,-30
+17:17:01 press p1 R1
+17:17:01 press p2 R1
+17:17:01 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:02 stick p1 -100,0
+17:17:03 stick p1 0,-100
+17:17:04 stick p1 100,0
+17:17:05 stick p1 0,100
+17:17:05 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:06 press p1 B
+17:17:07 stick p1 90,-40
+17:17:07 press p1 R1
+17:17:08 stick p2 -90,-40
+17:17:08 press p2 R1
+17:17:09 press p1 B
+17:17:09 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:10 stick p2 100,30
+17:17:11 stick p2 -100,-30
+17:17:11 press p1 R1
+17:17:12 press p2 R1
+17:17:12 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:13 stick p1 -100,0
+17:17:14 stick p1 0,-100
+17:17:15 stick p1 100,0
+17:17:16 stick p1 0,100
+17:17:16 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:16 press p1 B
+17:17:17 stick p1 90,-40
+17:17:18 press p1 R1
+17:17:19 stick p2 -90,-40
+17:17:19 press p2 R1
+17:17:19 press p1 B
+17:17:20 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:21 stick p2 100,30
+17:17:22 stick p2 -100,-30
+17:17:22 press p1 R1
+17:17:22 press p2 R1
+17:17:22 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:24 stick p1 -100,0
+17:17:24 stick p1 0,-100
+17:17:26 stick p1 100,0
+17:17:26 stick p1 0,100
+17:17:27 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:27 press p1 B
+17:17:28 stick p1 90,-40
+17:17:28 press p1 R1
+17:17:29 stick p2 -90,-40
+17:17:30 press p2 R1
+17:17:30 press p1 B
+17:17:32 battery=62% batt_temp=28.8C thermal_status=0 skin=[('', '', '37.082207', 'VIRTUAL'), ('', '', '30.189138', 'VIRTUAL'), ('', '', '4798000', 'gpu')]
+17:17:32 shot soak-mid.png
+17:17:32 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:33 stick p2 100,30
+17:17:34 stick p2 -100,-30
+17:17:35 press p1 R1
+17:17:35 press p2 R1
+17:17:35 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:37 stick p1 -100,0
+17:17:37 stick p1 0,-100
+17:17:39 stick p1 100,0
+17:17:39 stick p1 0,100
+17:17:40 shot t7-user-kettle-warden-hud.png
+17:17:43 Hide text
+PAUSE
+The party fell to The Kettle Warden. No progress was lost. Press X to retry the fight.
+Pause
+Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Press Square (Collect) to return to the Market, then take the west gate to Portland Street and the south gate.&#10;The Kettle Warden seals the vents. Marked floor panels burst for 20 damage unless you vent them: throw an egg across a panel before it bursts. Its suction pulls loose eggs toward one point, then fires along a line at the nearest player: do not stand in the line. Its vessel breaks on the third strike for 25 damage: move clear before then.&#10;Tip: Press Button 1 to see the world map.&#10;Day 1, 21:12&#10;Stay together: the party travels as one.&#10;Press Square (Collect) to return to the Market.&#10;WALKING  ·  Canal Ramen District - Green / Harding link&#10;Hand-authored schematic: Green Street link, Harding Street buried Blackstone Canal trace, Kelley Square to the south, Southbridge Street farther south, Quinsigamond Lake to the east. Cross-streets: Main Street joins Kelley Square to the Common; Green Street and Franklin Street join Southbridge Street to Portland Street. Not a navigation map.&#10;Woostah, the city of 7 Bowls, MA 01610 - every storefront sells ramen. Daily special: call 508-555-RAMN.&#10;West gate (left, cyan): Worcester Public Ramen Market.&#10;East gate (right, cyan): ???.&#10;South gate (bottom, amber): ??? via Foster Street.&#10;Blue paving marks the BURIED canal, not an existing open waterway. Return to Market for food/customer/cat.&#10;Blackstone Canal trace (west): blue paving marks the buried canal, 1828-1848. Press X to examine it.&#10;Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Press X to challenge it.&#10;Broth lab (west): the Tonkotsu Titan stirs the underground laboratory here. Press X to challenge it.&#10;Blackstone Canal marker: a marker stands here. Press X to read it.&#10;Left stick / lower-left touch: walk. Stand at a gate and press Confirm to move the whole party.&#10;Dodge/Circle: mount or dismount your scooter (2x walking speed, outdoors only; no cars in Worcester).&#10;Press Button 1 to see the world map (no fast travel; walk or scooter).&#10;Detail: two detail slots follow the two closest chunks; adjacent areas stay loaded.&#10;Nearest ramen shop: Bay State Ramen and Soup Room&#10;P1 (June) walking&#10;P2 (Theo) walking
+17:17:43 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:43 press p1 B
+17:17:44 stick p1 90,-40
+17:17:45 press p1 R1
+17:17:46 stick p2 -90,-40
+17:17:46 press p2 R1
+17:17:46 press p1 B
+17:17:47 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:48 stick p2 100,30
+17:17:49 stick p2 -100,-30
+17:17:49 press p1 R1
+17:17:49 press p2 R1
+17:17:49 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:51 stick p1 -100,0
+17:17:51 stick p1 0,-100
+17:17:53 stick p1 100,0
+17:17:53 stick p1 0,100
+17:17:54 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:54 press p1 B
+17:17:55 stick p1 90,-40
+17:17:55 press p1 R1
+17:17:56 stick p2 -90,-40
+17:17:57 press p2 R1
+17:17:57 press p1 B
+17:17:57 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:17:58 stick p2 100,30
+17:17:59 stick p2 -100,-30
+17:17:59 press p1 R1
+17:18:00 press p2 R1
+17:18:00 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:01 stick p1 -100,0
+17:18:02 stick p1 0,-100
+17:18:03 stick p1 100,0
+17:18:04 stick p1 0,100
+17:18:04 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:04 press p1 B
+17:18:05 stick p1 90,-40
+17:18:06 press p1 R1
+17:18:07 stick p2 -90,-40
+17:18:07 press p2 R1
+17:18:07 press p1 B
+17:18:07 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:09 stick p2 100,30
+17:18:10 stick p2 -100,-30
+17:18:10 press p1 R1
+17:18:10 press p2 R1
+17:18:10 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:12 stick p1 -100,0
+17:18:12 stick p1 0,-100
+17:18:14 stick p1 100,0
+17:18:14 stick p1 0,100
+17:18:15 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:15 press p1 B
+17:18:16 stick p1 90,-40
+17:18:16 press p1 R1
+17:18:17 stick p2 -90,-40
+17:18:18 press p2 R1
+17:18:18 press p1 B
+17:18:18 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:19 stick p2 100,30
+17:18:20 stick p2 -100,-30
+17:18:20 press p1 R1
+17:18:21 press p2 R1
+17:18:21 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:22 stick p1 -100,0
+17:18:23 stick p1 0,-100
+17:18:24 stick p1 100,0
+17:18:25 stick p1 0,100
+17:18:25 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:25 press p1 B
+17:18:26 stick p1 90,-40
+17:18:27 press p1 R1
+17:18:28 stick p2 -90,-40
+17:18:28 press p2 R1
+17:18:28 press p1 B
+17:18:29 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:30 stick p2 100,30
+17:18:31 stick p2 -100,-30
+17:18:31 press p1 R1
+17:18:31 press p2 R1
+17:18:32 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:33 stick p1 -100,0
+17:18:34 stick p1 0,-100
+17:18:35 stick p1 100,0
+17:18:36 stick p1 0,100
+17:18:36 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:36 press p1 B
+17:18:37 stick p1 90,-40
+17:18:37 press p1 R1
+17:18:38 stick p2 -90,-40
+17:18:39 press p2 R1
+17:18:39 press p1 B
+17:18:39 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:40 stick p2 100,30
+17:18:41 stick p2 -100,-30
+17:18:42 press p1 R1
+17:18:42 press p2 R1
+17:18:42 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:43 stick p1 -100,0
+17:18:44 stick p1 0,-100
+17:18:45 stick p1 100,0
+17:18:46 stick p1 0,100
+17:18:46 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:47 press p1 B
+17:18:48 stick p1 90,-40
+17:18:48 press p1 R1
+17:18:49 stick p2 -90,-40
+17:18:49 press p2 R1
+17:18:50 press p1 B
+17:18:50 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:51 stick p2 100,30
+17:18:52 stick p2 -100,-30
+17:18:52 press p1 R1
+17:18:53 press p2 R1
+17:18:53 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:54 stick p1 -100,0
+17:18:55 stick p1 0,-100
+17:18:56 stick p1 100,0
+17:18:57 stick p1 0,100
+17:18:57 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:18:57 press p1 B
+17:18:58 stick p1 90,-40
+17:18:59 press p1 R1
+17:19:00 stick p2 -90,-40
+17:19:00 press p2 R1
+17:19:00 press p1 B
+17:19:00 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:01 stick p2 100,30
+17:19:02 stick p2 -100,-30
+17:19:03 press p1 R1
+17:19:03 press p2 R1
+17:19:03 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:05 stick p1 -100,0
+17:19:05 stick p1 0,-100
+17:19:07 stick p1 100,0
+17:19:07 stick p1 0,100
+17:19:07 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:08 press p1 B
+17:19:09 stick p1 90,-40
+17:19:09 press p1 R1
+17:19:10 stick p2 -90,-40
+17:19:10 press p2 R1
+17:19:11 press p1 B
+17:19:11 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:12 stick p2 100,30
+17:19:13 stick p2 -100,-30
+17:19:13 press p1 R1
+17:19:14 press p2 R1
+17:19:14 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:15 stick p1 -100,0
+17:19:16 stick p1 0,-100
+17:19:17 stick p1 100,0
+17:19:18 stick p1 0,100
+17:19:18 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:18 press p1 B
+17:19:19 stick p1 90,-40
+17:19:20 press p1 R1
+17:19:21 stick p2 -90,-40
+17:19:21 press p2 R1
+17:19:21 press p1 B
+17:19:22 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:23 stick p2 100,30
+17:19:24 stick p2 -100,-30
+17:19:24 press p1 R1
+17:19:24 press p2 R1
+17:19:25 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:26 stick p1 -100,0
+17:19:27 stick p1 0,-100
+17:19:28 stick p1 100,0
+17:19:29 stick p1 0,100
+17:19:29 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:29 press p1 B
+17:19:30 stick p1 90,-40
+17:19:30 press p1 R1
+17:19:31 stick p2 -90,-40
+17:19:32 press p2 R1
+17:19:32 press p1 B
+17:19:32 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:33 stick p2 100,30
+17:19:34 stick p2 -100,-30
+17:19:35 press p1 R1
+17:19:35 press p2 R1
+17:19:35 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:36 stick p1 -100,0
+17:19:37 stick p1 0,-100
+17:19:38 stick p1 100,0
+17:19:39 stick p1 0,100
+17:19:39 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:40 press p1 B
+17:19:41 stick p1 90,-40
+17:19:41 press p1 R1
+17:19:42 stick p2 -90,-40
+17:19:42 press p2 R1
+17:19:42 press p1 B
+17:19:43 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:44 stick p2 100,30
+17:19:45 stick p2 -100,-30
+17:19:45 press p1 R1
+17:19:45 press p2 R1
+17:19:46 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:47 stick p1 -100,0
+17:19:48 stick p1 0,-100
+17:19:49 stick p1 100,0
+17:19:50 stick p1 0,100
+17:19:50 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:50 press p1 B
+17:19:51 stick p1 90,-40
+17:19:51 press p1 R1
+17:19:52 stick p2 -90,-40
+17:19:53 press p2 R1
+17:19:53 press p1 B
+17:19:53 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:54 stick p2 100,30
+17:19:55 stick p2 -100,-30
+17:19:56 press p1 R1
+17:19:56 press p2 R1
+17:19:56 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:19:57 stick p1 -100,0
+17:19:58 stick p1 0,-100
+17:19:59 stick p1 100,0
+17:20:00 stick p1 0,100
+17:20:00 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:01 press p1 B
+17:20:02 stick p1 90,-40
+17:20:02 press p1 R1
+17:20:03 stick p2 -90,-40
+17:20:03 press p2 R1
+17:20:04 press p1 B
+17:20:04 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:05 stick p2 100,30
+17:20:06 stick p2 -100,-30
+17:20:06 press p1 R1
+17:20:06 press p2 R1
+17:20:07 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:08 stick p1 -100,0
+17:20:09 stick p1 0,-100
+17:20:10 stick p1 100,0
+17:20:11 stick p1 0,100
+17:20:11 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:11 press p1 B
+17:20:12 stick p1 90,-40
+17:20:13 press p1 R1
+17:20:14 stick p2 -90,-40
+17:20:14 press p2 R1
+17:20:14 press p1 B
+17:20:14 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:15 stick p2 100,30
+17:20:16 stick p2 -100,-30
+17:20:17 press p1 R1
+17:20:17 press p2 R1
+17:20:17 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:19 stick p1 -100,0
+17:20:19 stick p1 0,-100
+17:20:21 stick p1 100,0
+17:20:21 stick p1 0,100
+17:20:21 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:22 press p1 B
+17:20:23 stick p1 90,-40
+17:20:23 press p1 R1
+17:20:24 stick p2 -90,-40
+17:20:24 press p2 R1
+17:20:25 press p1 B
+17:20:25 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:26 stick p2 100,30
+17:20:27 stick p2 -100,-30
+17:20:27 press p1 R1
+17:20:28 press p2 R1
+17:20:28 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:29 stick p1 -100,0
+17:20:30 stick p1 0,-100
+17:20:31 stick p1 100,0
+17:20:32 stick p1 0,100
+17:20:32 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:32 press p1 B
+17:20:33 stick p1 90,-40
+17:20:34 press p1 R1
+17:20:35 stick p2 -90,-40
+17:20:35 press p2 R1
+17:20:35 press p1 B
+17:20:35 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:36 stick p2 100,30
+17:20:37 stick p2 -100,-30
+17:20:38 press p1 R1
+17:20:38 press p2 R1
+17:20:38 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:40 stick p1 -100,0
+17:20:40 stick p1 0,-100
+17:20:42 stick p1 100,0
+17:20:42 stick p1 0,100
+17:20:43 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:43 press p1 B
+17:20:44 stick p1 90,-40
+17:20:44 press p1 R1
+17:20:45 stick p2 -90,-40
+17:20:46 press p2 R1
+17:20:46 press p1 B
+17:20:46 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:47 stick p2 100,30
+17:20:48 stick p2 -100,-30
+17:20:48 press p1 R1
+17:20:49 press p2 R1
+17:20:49 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:50 stick p1 -100,0
+17:20:51 stick p1 0,-100
+17:20:52 stick p1 100,0
+17:20:53 stick p1 0,100
+17:20:53 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:53 press p1 B
+17:20:54 stick p1 90,-40
+17:20:55 press p1 R1
+17:20:56 stick p2 -90,-40
+17:20:56 press p2 R1
+17:20:56 press p1 B
+17:20:57 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:20:58 stick p2 100,30
+17:20:59 stick p2 -100,-30
+17:21:00 press p1 R1
+17:21:00 press p2 R1
+17:21:00 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:01 stick p1 -100,0
+17:21:02 stick p1 0,-100
+17:21:03 stick p1 100,0
+17:21:04 stick p1 0,100
+17:21:04 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:05 press p1 B
+17:21:06 stick p1 90,-40
+17:21:06 press p1 R1
+17:21:07 stick p2 -90,-40
+17:21:07 press p2 R1
+17:21:08 press p1 B
+17:21:08 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:09 stick p2 100,30
+17:21:10 stick p2 -100,-30
+17:21:10 press p1 R1
+17:21:10 press p2 R1
+17:21:11 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:12 stick p1 -100,0
+17:21:13 stick p1 0,-100
+17:21:14 stick p1 100,0
+17:21:15 stick p1 0,100
+17:21:15 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:15 press p1 B
+17:21:16 stick p1 90,-40
+17:21:16 press p1 R1
+17:21:17 stick p2 -90,-40
+17:21:18 press p2 R1
+17:21:18 press p1 B
+17:21:18 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:19 stick p2 100,30
+17:21:20 stick p2 -100,-30
+17:21:21 press p1 R1
+17:21:21 press p2 R1
+17:21:21 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:22 stick p1 -100,0
+17:21:23 stick p1 0,-100
+17:21:24 stick p1 100,0
+17:21:25 stick p1 0,100
+17:21:25 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:26 press p1 B
+17:21:27 stick p1 90,-40
+17:21:27 press p1 R1
+17:21:28 stick p2 -90,-40
+17:21:28 press p2 R1
+17:21:29 press p1 B
+17:21:29 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:30 stick p2 100,30
+17:21:31 stick p2 -100,-30
+17:21:31 press p1 R1
+17:21:31 press p2 R1
+17:21:32 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:33 stick p1 -100,0
+17:21:34 stick p1 0,-100
+17:21:35 stick p1 100,0
+17:21:36 stick p1 0,100
+17:21:36 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:36 press p1 B
+17:21:37 stick p1 90,-40
+17:21:37 press p1 R1
+17:21:38 stick p2 -90,-40
+17:21:39 press p2 R1
+17:21:39 press p1 B
+17:21:39 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:40 stick p2 100,30
+17:21:41 stick p2 -100,-30
+17:21:42 press p1 R1
+17:21:42 press p2 R1
+17:21:42 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:43 stick p1 -100,0
+17:21:44 stick p1 0,-100
+17:21:45 stick p1 100,0
+17:21:46 stick p1 0,100
+17:21:46 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:47 press p1 B
+17:21:48 stick p1 90,-40
+17:21:48 press p1 R1
+17:21:49 stick p2 -90,-40
+17:21:49 press p2 R1
+17:21:50 press p1 B
+17:21:50 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:51 stick p2 100,30
+17:21:52 stick p2 -100,-30
+17:21:52 press p1 R1
+17:21:53 press p2 R1
+17:21:53 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:54 stick p1 -100,0
+17:21:55 stick p1 0,-100
+17:21:56 stick p1 100,0
+17:21:57 stick p1 0,100
+17:21:57 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:21:57 press p1 B
+17:21:58 stick p1 90,-40
+17:21:59 press p1 R1
+17:22:00 stick p2 -90,-40
+17:22:00 press p2 R1
+17:22:00 press p1 B
+17:22:00 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:01 stick p2 100,30
+17:22:02 stick p2 -100,-30
+17:22:03 press p1 R1
+17:22:03 press p2 R1
+17:22:03 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:04 stick p1 -100,0
+17:22:05 stick p1 0,-100
+17:22:06 stick p1 100,0
+17:22:07 stick p1 0,100
+17:22:07 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:08 press p1 B
+17:22:09 stick p1 90,-40
+17:22:09 press p1 R1
+17:22:10 stick p2 -90,-40
+17:22:10 press p2 R1
+17:22:11 press p1 B
+17:22:11 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:12 stick p2 100,30
+17:22:13 stick p2 -100,-30
+17:22:13 press p1 R1
+17:22:14 press p2 R1
+17:22:14 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:15 stick p1 -100,0
+17:22:16 stick p1 0,-100
+17:22:17 stick p1 100,0
+17:22:18 stick p1 0,100
+17:22:18 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:18 press p1 B
+17:22:19 stick p1 90,-40
+17:22:20 press p1 R1
+17:22:21 stick p2 -90,-40
+17:22:21 press p2 R1
+17:22:21 press p1 B
+17:22:21 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:22 stick p2 100,30
+17:22:23 stick p2 -100,-30
+17:22:24 press p1 R1
+17:22:24 press p2 R1
+17:22:24 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:25 stick p1 -100,0
+17:22:26 stick p1 0,-100
+17:22:27 stick p1 100,0
+17:22:28 stick p1 0,100
+17:22:28 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:29 press p1 B
+17:22:30 stick p1 90,-40
+17:22:30 press p1 R1
+17:22:31 stick p2 -90,-40
+17:22:31 press p2 R1
+17:22:32 press p1 B
+17:22:32 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:33 stick p2 100,30
+17:22:34 stick p2 -100,-30
+17:22:34 press p1 R1
+17:22:35 press p2 R1
+17:22:35 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:36 stick p1 -100,0
+17:22:37 stick p1 0,-100
+17:22:38 stick p1 100,0
+17:22:39 stick p1 0,100
+17:22:39 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:39 press p1 B
+17:22:40 stick p1 90,-40
+17:22:41 press p1 R1
+17:22:42 stick p2 -90,-40
+17:22:42 press p2 R1
+17:22:42 press p1 B
+17:22:42 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:43 stick p2 100,30
+17:22:44 stick p2 -100,-30
+17:22:45 press p1 R1
+17:22:45 press p2 R1
+17:22:45 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:46 stick p1 -100,0
+17:22:47 stick p1 0,-100
+17:22:49 stick p1 100,0
+17:22:49 stick p1 0,100
+17:22:50 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:50 press p1 B
+17:22:51 stick p1 90,-40
+17:22:51 press p1 R1
+17:22:52 stick p2 -90,-40
+17:22:53 press p2 R1
+17:22:53 press p1 B
+17:22:53 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:54 stick p2 100,30
+17:22:55 stick p2 -100,-30
+17:22:55 press p1 R1
+17:22:56 press p2 R1
+17:22:56 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:22:57 stick p1 -100,0
+17:22:58 stick p1 0,-100
+17:22:59 stick p1 100,0
+17:23:00 stick p1 0,100
+17:23:00 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:00 press p1 B
+17:23:01 stick p1 90,-40
+17:23:02 press p1 R1
+17:23:03 stick p2 -90,-40
+17:23:03 press p2 R1
+17:23:03 press p1 B
+17:23:04 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:05 stick p2 100,30
+17:23:06 stick p2 -100,-30
+17:23:06 press p1 R1
+17:23:06 press p2 R1
+17:23:06 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:08 stick p1 -100,0
+17:23:08 stick p1 0,-100
+17:23:10 stick p1 100,0
+17:23:10 stick p1 0,100
+17:23:11 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:11 press p1 B
+17:23:12 stick p1 90,-40
+17:23:12 press p1 R1
+17:23:13 stick p2 -90,-40
+17:23:14 press p2 R1
+17:23:14 press p1 B
+17:23:14 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:15 stick p2 100,30
+17:23:16 stick p2 -100,-30
+17:23:17 press p1 R1
+17:23:17 press p2 R1
+17:23:17 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:18 stick p1 -100,0
+17:23:19 stick p1 0,-100
+17:23:20 stick p1 100,0
+17:23:21 stick p1 0,100
+17:23:21 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:22 press p1 B
+17:23:23 stick p1 90,-40
+17:23:23 press p1 R1
+17:23:24 stick p2 -90,-40
+17:23:24 press p2 R1
+17:23:25 press p1 B
+17:23:25 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:26 stick p2 100,30
+17:23:27 stick p2 -100,-30
+17:23:27 press p1 R1
+17:23:27 press p2 R1
+17:23:28 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:29 stick p1 -100,0
+17:23:30 stick p1 0,-100
+17:23:31 stick p1 100,0
+17:23:32 stick p1 0,100
+17:23:32 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:32 press p1 B
+17:23:33 stick p1 90,-40
+17:23:34 press p1 R1
+17:23:35 stick p2 -90,-40
+17:23:35 press p2 R1
+17:23:35 press p1 B
+17:23:35 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:36 stick p2 100,30
+17:23:37 stick p2 -100,-30
+17:23:38 press p1 R1
+17:23:38 press p2 R1
+17:23:38 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:40 stick p1 -100,0
+17:23:40 stick p1 0,-100
+17:23:42 stick p1 100,0
+17:23:42 stick p1 0,100
+17:23:43 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:43 press p1 B
+17:23:44 stick p1 90,-40
+17:23:44 press p1 R1
+17:23:45 stick p2 -90,-40
+17:23:46 press p2 R1
+17:23:46 press p1 B
+17:23:46 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:47 stick p2 100,30
+17:23:48 stick p2 -100,-30
+17:23:48 press p1 R1
+17:23:49 press p2 R1
+17:23:49 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:50 stick p1 -100,0
+17:23:51 stick p1 0,-100
+17:23:52 stick p1 100,0
+17:23:53 stick p1 0,100
+17:23:53 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:53 press p1 B
+17:23:54 stick p1 90,-40
+17:23:55 press p1 R1
+17:23:56 stick p2 -90,-40
+17:23:56 press p2 R1
+17:23:56 press p1 B
+17:23:57 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:23:58 stick p2 100,30
+17:23:59 stick p2 -100,-30
+17:23:59 press p1 R1
+17:23:59 press p2 R1
+17:24:00 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:01 stick p1 -100,0
+17:24:02 stick p1 0,-100
+17:24:03 stick p1 100,0
+17:24:04 stick p1 0,100
+17:24:04 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:04 press p1 B
+17:24:05 stick p1 90,-40
+17:24:05 press p1 R1
+17:24:06 stick p2 -90,-40
+17:24:07 press p2 R1
+17:24:07 press p1 B
+17:24:07 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:08 stick p2 100,30
+17:24:09 stick p2 -100,-30
+17:24:10 press p1 R1
+17:24:10 press p2 R1
+17:24:10 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:11 stick p1 -100,0
+17:24:12 stick p1 0,-100
+17:24:13 stick p1 100,0
+17:24:14 stick p1 0,100
+17:24:14 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:15 press p1 B
+17:24:16 stick p1 90,-40
+17:24:16 press p1 R1
+17:24:17 stick p2 -90,-40
+17:24:17 press p2 R1
+17:24:18 press p1 B
+17:24:18 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:19 stick p2 100,30
+17:24:20 stick p2 -100,-30
+17:24:20 press p1 R1
+17:24:20 press p2 R1
+17:24:21 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:22 stick p1 -100,0
+17:24:23 stick p1 0,-100
+17:24:24 stick p1 100,0
+17:24:25 stick p1 0,100
+17:24:25 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:25 press p1 B
+17:24:26 stick p1 90,-40
+17:24:27 press p1 R1
+17:24:28 stick p2 -90,-40
+17:24:28 press p2 R1
+17:24:28 press p1 B
+17:24:28 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:29 stick p2 100,30
+17:24:30 stick p2 -100,-30
+17:24:31 press p1 R1
+17:24:31 press p2 R1
+17:24:31 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:32 stick p1 -100,0
+17:24:33 stick p1 0,-100
+17:24:34 stick p1 100,0
+17:24:35 stick p1 0,100
+17:24:35 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:36 press p1 B
+17:24:37 stick p1 90,-40
+17:24:37 press p1 R1
+17:24:38 stick p2 -90,-40
+17:24:38 press p2 R1
+17:24:39 press p1 B
+17:24:39 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:40 stick p2 100,30
+17:24:41 stick p2 -100,-30
+17:24:41 press p1 R1
+17:24:41 press p2 R1
+17:24:42 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:43 stick p1 -100,0
+17:24:44 stick p1 0,-100
+17:24:45 stick p1 100,0
+17:24:46 stick p1 0,100
+17:24:46 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:46 press p1 B
+17:24:47 stick p1 90,-40
+17:24:48 press p1 R1
+17:24:49 stick p2 -90,-40
+17:24:49 press p2 R1
+17:24:49 press p1 B
+17:24:49 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:50 stick p2 100,30
+17:24:51 stick p2 -100,-30
+17:24:52 press p1 R1
+17:24:52 press p2 R1
+17:24:52 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:54 stick p1 -100,0
+17:24:54 stick p1 0,-100
+17:24:56 stick p1 100,0
+17:24:56 stick p1 0,100
+17:24:56 focus ['com.ramentime.hwtest/com.ramentime.game.controllers.GameActivity']
+17:24:57 press p1 B
+17:24:58 stick p1 90,-40
+17:24:58 press p1 R1
+17:24:59 stick p2 -90,-40
+17:24:59 press p2 R1
+17:25:00 press p1 B
+17:25:00 neutral
+17:25:00 battery=60% batt_temp=29.2C thermal_status=0 skin=[('', '', '37.082207', 'VIRTUAL'), ('', '', '30.586802', 'VIRTUAL'), ('', '', '4798000', 'gpu')]
+17:25:01 shot soak-end.png
+17:25:01 logcat logcat-soak.txt 8503 bytes
+17:25:27 neutral
+17:25:27 logcat logcat-final.txt 10295 bytes
