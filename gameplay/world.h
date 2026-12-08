@@ -316,6 +316,74 @@ inline bool validWorldDefinitions() {
 struct WorldWalker { float x{},z{1.5f}; };
 struct WorldProp { float x{},y{},z{},sx{},sy{},sz{},r{},g{},b{}; };
 struct ChunkDetail { int chunk{-1},count{}; WorldLod lod{WorldLod::Unloaded}; std::array<WorldProp,8> props{}; };
+// Solid exploration props (Boss playtest 2026-12-08: "Every object
+// here the player can walk through"). Exploration movement had no
+// prop collision at all outside the Market counter AABB: scene props
+// were visual only. This shared table registers the solid prop at
+// each boss/landmark trigger centre (the small house/hall/marker the
+// scene draws there), the Burnside Fountain basin, and the Common
+// trees, for every area. Radius is the prop footprint; the player
+// radius (0.32) is added at resolve time. Trigger discs are radius
+// 2, so a 0.45 prop never blocks reaching its own trigger. Flat
+// ground dressing, flat examine markers on the main paths (Green
+// Hill, Golden rematch, Bancroft miniature), gate plates, and
+// facade rows outside the walk bounds are deliberately not colliders.
+struct PropCollider { AreaId area; float x; float z; float r; const char* name; };
+inline constexpr std::array<PropCollider,28> kPropColliders{{
+ {AreaId::WorcesterCommon,0.f,0.f,1.25f,"Burnside Fountain basin"},
+ {AreaId::WorcesterCommon,-6.8f,3.4f,0.5f,"Common tree planter"},
+ {AreaId::WorcesterCommon,6.8f,3.4f,0.5f,"Common tree planter"},
+ {AreaId::WorcesterCommon,-6.8f,-3.4f,0.5f,"Common tree planter"},
+ {AreaId::WorcesterCommon,6.8f,-3.4f,0.5f,"Common tree planter"},
+ {AreaId::WorcesterCommon,-3.5f,-3.5f,0.5f,"Common tree planter"},
+ {AreaId::WorcesterCommon,3.5f,-3.5f,0.5f,"Common tree planter"},
+ {AreaId::WorcesterCommon,2.5f,3.5f,0.5f,"Common tree planter"},
+ {AreaId::WorcesterCommon,kGlassGardenX,kGlassGardenZ,0.45f,"glass garden"},
+ {AreaId::WorcesterCommon,kTruffleHouseX,kTruffleHouseZ,0.45f,"truffle house"},
+ {AreaId::WorcesterCommon,kGeometryHallX,kGeometryHallZ,0.45f,"geometry hall"},
+ {AreaId::WorcesterCommon,kMechanicsHallX,kMechanicsHallZ,0.45f,"Mechanics Hall marker"},
+ {AreaId::Canal,kPressureHouseX,kPressureHouseZ,0.45f,"pressure house"},
+ {AreaId::Canal,kBrothLabX,kBrothLabZ,0.45f,"broth lab"},
+ {AreaId::PortlandStreet,kLedgerOfficeX,kLedgerOfficeZ,0.45f,"ledger office"},
+ {AreaId::PortlandStreet,kLanternHouseX,kLanternHouseZ,0.45f,"lantern house"},
+ {AreaId::PortlandStreet,kRailPlatformX,kRailPlatformZ,0.45f,"rail platform marker"},
+ {AreaId::PortlandStreet,kUnionStationX,kUnionStationZ,0.45f,"Union Station marker"},
+ {AreaId::KelleySquare,kPorkHouseX,kPorkHouseZ,0.45f,"pork house"},
+ {AreaId::KelleySquare,kLibraryStacksX,kLibraryStacksZ,0.45f,"library stacks"},
+ {AreaId::SouthbridgeStreet,kMissRamenX,kMissRamenZ,0.45f,"Miss Ramen diner"},
+ {AreaId::SouthbridgeStreet,kHurricaneBettysX,kHurricaneBettysZ,0.45f,"Hurricane Betty's"},
+ {AreaId::SouthbridgeStreet,kTotalityWallX,kTotalityWallZ,0.45f,"Totality wall"},
+ {AreaId::SouthbridgeStreet,kChimneyworksX,kChimneyworksZ,0.45f,"chimneyworks"},
+ {AreaId::NorwichStreet,kMachineShopX,kMachineShopZ,0.45f,"machine shop"},
+ {AreaId::NorwichStreet,kAntiquarianX,kAntiquarianZ,0.45f,"Antiquarian Society marker"},
+ {AreaId::QuinsigamondLake,kOrchardX,kOrchardZ,0.45f,"orchard marker"},
+ {AreaId::ShrewsburyStreet,kTradingFloorX,kTradingFloorZ,0.45f,"trading floor"},
+}};
+// Push a walker out of every solid prop in the area. Returns true if
+// any push happened. A walker exactly at a prop centre is pushed
+// south, so the resolve never divides by zero or leaves them inside.
+inline bool resolvePropCollision(AreaId area,float& x,float& z,unsigned walker=0) {
+ bool pushed=false;
+ for(const auto& c:kPropColliders) {
+  if(c.area!=area) continue;
+  const float rr=c.r+0.32f;
+  float dx=x-c.x,dz=z-c.z;
+  const float d2=dx*dx+dz*dz;
+  if(d2>rr*rr+0.000001f) continue; // touching counts: the slide assist needs the contact
+  if(d2<0.0001f) { dx=0.f; dz=1.f; }
+  const float d=std::sqrt(dx*dx+dz*dz);
+  x=c.x+dx/d*rr; z=c.z+dz/d*rr; pushed=true;
+  // Slide assist: a walker pressing dead-centre into a prop has no
+  // tangential movement component and would stick forever (the
+  // fountain sits on the Common's east-west path). Nudge sideways,
+  // alternating by walker slot so a party splits around the prop
+  // instead of stacking on one side.
+  const float side=(walker%2==0)?1.f:-1.f;
+  if(std::abs(dz)<0.3f*d) z+=0.03f*side;
+  else if(std::abs(dx)<0.3f*d) x+=0.03f*side;
+ }
+ return pushed;
+}
 struct DistrictWorld {
  bool exploring{}; AreaId area{AreaId::Market}; unsigned visited{1};
  std::array<int,12> visits{{1,0,0,0,0,0,0,0,0,0,0,0}};
@@ -524,8 +592,8 @@ struct DistrictWorld {
   const int idx=gateSideIndex(side);
   const char* guard=idx>=0?gateGuardName[static_cast<std::size_t>(idx)]:nullptr;
   if(guard!=nullptr && *guard!='\0') {
-   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+destName+". Press Confirm to challenge it.";
-   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+destName+". Press Confirm to challenge it.";
+   if(std::strcmp(guard,"boss guarding this gate")==0) return std::string("A boss guards the ")+sideWord+" gate to "+destName+". Press Confirm twice to challenge it.";
+   return std::string("The ")+guard+" guards the "+sideWord+" gate to "+destName+". Press Confirm twice to challenge it.";
   }
   // Confirm to cross (Boss, playtest G-054): standing at a gate no
   // longer travels on walk-in; the prompt names the press.
@@ -914,6 +982,14 @@ struct DistrictWorld {
  // shared by exitTechnocopia and the transition prefetch simulation.
  static std::array<WorldWalker,12> portlandExitFormation() {
   std::array<WorldWalker,12> out{};
+  for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={0.6f+.8f*static_cast<float>(i/4),-8.6f+.4f*static_cast<float>(i%4)}; // at the Technocopia door stoop (2,-9.98), clear of the rail platform trigger
+  return out;
+ }
+ // The elevator spawn formation (east side, inside the elevator
+ // trigger): formerly shared with the Portland exit, split when the
+ // exit moved to the door stoop.
+ static std::array<WorldWalker,12> elevatorFormation() {
+  std::array<WorldWalker,12> out{};
   for(int i=0;i<12;i++) out[static_cast<std::size_t>(i)]={5.f-.8f*static_cast<float>(i/4),-.6f+.4f*static_cast<float>(i%4)};
   return out;
  }
@@ -955,7 +1031,7 @@ struct DistrictWorld {
   else if(area==AreaId::TechnocopiaResearch) area=AreaId::TechnocopiaLobby;
   else return false;
   const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
-  walkers=portlandExitFormation();
+  walkers=elevatorFormation();
   gateCooldown=30; requireRelease(); resetTetherParticipation(); refresh(presence,profiler); return true;
  }
  bool exitTechnocopia(unsigned presence,Profiler* profiler=nullptr) {
@@ -971,11 +1047,12 @@ struct DistrictWorld {
  // but is not a gate crossing: the arrival is the default Market
  // spawn formation, clear of every gate. It ignores the inbound
  // gate cooldown (a deliberate Collect press, not a gate crossing)
- // and sets the outbound one like travel does. Refuses the Market
- // itself and the Technocopia interiors (the lobby exit is the way
- // out of those).
+ // and sets the outbound one like travel does. Refuses only the
+ // Market itself: Collect is the recovery path from every other
+ // area, Technocopia interiors included.
  bool retreatToMarket(unsigned presence,Profiler* profiler=nullptr) {
-  if(!exploring || area==AreaId::Market || inTechnocopia()) return false;
+  if(!exploring || area==AreaId::Market) return false;
+  dismountAll(); // Collect is the always-available recovery, interiors included (Boss playtest 2026-12-08: Square must return him to the ramen shop from Technocopia too).
   area=AreaId::Market;
   const auto index=static_cast<std::size_t>(area); visited|=1u<<static_cast<unsigned>(area); visits[index]=std::min(100000,visits[index]+1);
   for(int i=0;i<12;i++) walkers[static_cast<std::size_t>(i)]={-1.8f+1.2f*static_cast<float>(i%4),1.5f-1.2f*static_cast<float>(i/4)};
@@ -1009,6 +1086,10 @@ struct DistrictWorld {
    scooters[i].step(x,z);
    float nx=std::clamp(walkers[i].x+scooters[i].displacementX(),-7.f,7.f),nz=std::clamp(walkers[i].z+scooters[i].displacementZ(),-9.28f,9.28f);
    if(area==AreaId::Market && std::abs(nx)<2.95f && nz< -8.38f) { if(walkers[i].z< -8.38f) nx=walkers[i].x; else nz=-8.38f; } // simple counter AABB; buildings are outside walk bounds
+   // Axis-separated prop resolve so a walker slides around a prop
+   // instead of sticking head-on.
+   { float tx=nx,oz=walkers[i].z; resolvePropCollision(area,tx,oz,i); nx=tx; }
+   resolvePropCollision(area,nx,nz,i);
    walkers[i].x=nx; walkers[i].z=nz;
    // Player tether (gameplay/tether.h): after movement, before the travel
    // check, so a lone player at a gate with the group far behind is
@@ -1049,6 +1130,9 @@ struct DistrictWorld {
     }
    }
   }
+  // Separation can push a walker into a prop; resolve again so no
+  // walker ends a tick inside solid geometry.
+  if(!travelled) for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) resolvePropCollision(area,walkers[i].x,walkers[i].z,i);
   if(!travelled) refresh(presence,profiler);
  }
 };
@@ -1124,8 +1208,8 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
   if(def.north!=AreaId::Count) text+=std::string("North gate (top, amber): ")+gateDestName(def.north)+" via "+def.northStreet+".\n";
   if(w.area==AreaId::Market) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; }
   if(w.area==AreaId::Market) {
-   if(goldenDefeated) text+="The Golden Chicken is beaten, but it returns for a rematch. Press Confirm to challenge it again.\n";
-   else if(goldenRematchAvailable) text+="The Golden Chicken has returned to the Market. All fourteen seals are collected. Press Confirm to challenge it for the final rematch.\n";
+   if(goldenDefeated) text+="The Golden Chicken is beaten, but it returns for a rematch. Press Confirm twice to challenge it again.\n";
+   else if(goldenRematchAvailable) text+="The Golden Chicken has returned to the Market. All fourteen seals are collected. Press Confirm twice to challenge it for the final rematch.\n";
    text+="Green Hill Park (east): Worcester's largest park, almost 500 acres, Green family estate since 1754. Press Confirm to examine it.\n";
    // Historical Easter eggs (M7): bitmask follows kHistoricalEasterEggs
    // order (see gameplay/historical_easter_eggs.h): bit 0 smiley, 1 valentines.
@@ -1140,19 +1224,19 @@ inline std::string worldText(const DistrictWorld& w,unsigned presence,bool canal
     if((eggsFound&2u)==0) text+="Valentine plaque (east): a marker stands here. Press Confirm to read it.\n";
    }
   }
-  if(w.area==AreaId::Canal) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="Blackstone Canal trace (west): blue paving marks the buried canal, 1828-1848. Press Confirm to examine it.\n"; text+=canalLiberated?bossVenueHeading(BossId::KettleWarden)+" (east): quiet now. The Kettle Warden is beaten and this restaurant is liberated.\n":discovered(BossId::KettleWarden)?bossVenueHeading(BossId::KettleWarden)+" (east): the Kettle Warden enforces the three-ajitama rule here. Press Confirm to challenge it.\n":""; text+=titanLiberated?"Broth lab (west): quiet now. The Tonkotsu Titan is beaten and this laboratory is liberated.\n":discovered(BossId::TonkotsuTitan)?"Broth lab (west): the Tonkotsu Titan stirs the underground laboratory here. Press Confirm to challenge it.\n":""; text+=((eggsFound&32u)!=0)?"Plaques: the canal marker is in the field guide.\n":"Blackstone Canal marker: a marker stands here. Press Confirm to read it.\n"; }
-  if(w.area==AreaId::PortlandStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="Union Station (east): opened 1911, Watson & Huckel. Press Confirm to examine it.\n"; text+="Dead City filmed on Portland and Franklin in 2024, and hordes returned in December 2025. Sometimes a hungry resident shuffles by here, asking for broth.\n"; text+=portlandLiberated?bossVenueHeading(BossId::CensusHen)+" (west): quiet now. The Census Hen is beaten and this restaurant is liberated.\n":discovered(BossId::CensusHen)?bossVenueHeading(BossId::CensusHen)+" (west): the Census Hen audits every bowl here. Press Confirm to challenge it.\n":""; text+=railLiberated?bossVenueHeading(BossId::RailConductor)+" (east south): quiet now. The Rail Conductor is beaten and this restaurant is liberated.\n":discovered(BossId::RailConductor)?bossVenueHeading(BossId::RailConductor)+" (east south): the Rail Conductor runs the timetable here. Press Confirm to challenge it.\n":""; text+=((eggsFound&16u)!=0)?"Plaques: the mansion marker is in the field guide.\n":"Salisbury Mansion marker: a marker stands here. Press Confirm to read it.\n"; text+=lanternLiberated?bossVenueHeading(BossId::LanternFowl)+" (west): quiet now. The Lantern Fowl is beaten and the lantern is dark.\n":discovered(BossId::LanternFowl)?bossVenueHeading(BossId::LanternFowl)+" (west): the Lantern Fowl opens its eye in the "+std::string(bossVenue(BossId::LanternFowl))+" here. Press Confirm to challenge it.\n":""; }
-  if(w.area==AreaId::KelleySquare) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+=kelleyLiberated?"Pork house (west): quiet now. The Chashu Emperor is beaten and this pork house is liberated.\n":discovered(BossId::ChashuEmperor)?"Pork house (west): the Chashu Emperor rules the pork house here. Press Confirm to challenge it.\n":""; text+=((eggsFound&64u)!=0)?"Plaques: the three-decker row is in the field guide.\n":"Three-decker row: a marker stands here. Press Confirm to read it.\n"; text+=archiveLiberated?bossVenueHeading(BossId::ArchivistChick)+" (north-east): quiet now. The Archivist Chick is beaten and the record is closed.\n":discovered(BossId::ArchivistChick)?bossVenueHeading(BossId::ArchivistChick)+" (north-east): the Archivist Chick reads the record in the "+std::string(bossVenue(BossId::ArchivistChick))+" here. Press Confirm to challenge it.\n":""; }
+  if(w.area==AreaId::Canal) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="Blackstone Canal trace (west): blue paving marks the buried canal, 1828-1848. Press Confirm to examine it.\n"; text+=canalLiberated?bossVenueHeading(BossId::KettleWarden)+" (east): quiet now. The Kettle Warden is beaten and this restaurant is liberated.\n":discovered(BossId::KettleWarden)?bossVenueHeading(BossId::KettleWarden)+" (east): the Kettle Warden enforces the three-ajitama rule here. Press Confirm twice to challenge it.\n":""; text+=titanLiberated?"Broth lab (west): quiet now. The Tonkotsu Titan is beaten and this laboratory is liberated.\n":discovered(BossId::TonkotsuTitan)?"Broth lab (west): the Tonkotsu Titan stirs the underground laboratory here. Press Confirm twice to challenge it.\n":""; text+=((eggsFound&32u)!=0)?"Plaques: the canal marker is in the field guide.\n":"Blackstone Canal marker: a marker stands here. Press Confirm to read it.\n"; }
+  if(w.area==AreaId::PortlandStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="Union Station (east): opened 1911, Watson & Huckel. Press Confirm to examine it.\n"; text+="Dead City filmed on Portland and Franklin in 2024, and hordes returned in December 2025. Sometimes a hungry resident shuffles by here, asking for broth.\n"; text+=portlandLiberated?bossVenueHeading(BossId::CensusHen)+" (west): quiet now. The Census Hen is beaten and this restaurant is liberated.\n":discovered(BossId::CensusHen)?bossVenueHeading(BossId::CensusHen)+" (west): the Census Hen audits every bowl here. Press Confirm twice to challenge it.\n":""; text+=railLiberated?bossVenueHeading(BossId::RailConductor)+" (east south): quiet now. The Rail Conductor is beaten and this restaurant is liberated.\n":discovered(BossId::RailConductor)?bossVenueHeading(BossId::RailConductor)+" (east south): the Rail Conductor runs the timetable here. Press Confirm twice to challenge it.\n":""; text+=((eggsFound&16u)!=0)?"Plaques: the mansion marker is in the field guide.\n":"Salisbury Mansion marker: a marker stands here. Press Confirm to read it.\n"; text+=lanternLiberated?bossVenueHeading(BossId::LanternFowl)+" (west): quiet now. The Lantern Fowl is beaten and the lantern is dark.\n":discovered(BossId::LanternFowl)?bossVenueHeading(BossId::LanternFowl)+" (west): the Lantern Fowl opens its eye in the "+std::string(bossVenue(BossId::LanternFowl))+" here. Press Confirm twice to challenge it.\n":""; }
+  if(w.area==AreaId::KelleySquare) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+=kelleyLiberated?"Pork house (west): quiet now. The Chashu Emperor is beaten and this pork house is liberated.\n":discovered(BossId::ChashuEmperor)?"Pork house (west): the Chashu Emperor rules the pork house here. Press Confirm twice to challenge it.\n":""; text+=((eggsFound&64u)!=0)?"Plaques: the three-decker row is in the field guide.\n":"Three-decker row: a marker stands here. Press Confirm to read it.\n"; text+=archiveLiberated?bossVenueHeading(BossId::ArchivistChick)+" (north-east): quiet now. The Archivist Chick is beaten and the record is closed.\n":discovered(BossId::ArchivistChick)?bossVenueHeading(BossId::ArchivistChick)+" (north-east): the Archivist Chick reads the record in the "+std::string(bossVenue(BossId::ArchivistChick))+" here. Press Confirm twice to challenge it.\n":""; }
  // A8: while the Susano wipe retry is live the circle line keeps
  // the landmark description but drops its press clause: the press
  // arms or fires the retry, it never faces the choice again, and
  // the retry line at the guide head is the press instruction.
-  if(w.area==AreaId::WorcesterCommon) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="City Hall steps (west): the Common has stood since 1669. Press Confirm to examine it.\n"; text+="Mechanics Hall (east): built 1857, home of the Hook Organ. Press Confirm to examine it.\n"; text+="Bancroft Tower (west): built 1900, a stone memorial to George Bancroft. Press Confirm to examine it.\n"; text+=commonLiberated?bossVenueHeading(BossId::Glassbeak)+" (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":discovered(BossId::Glassbeak)?bossVenueHeading(BossId::Glassbeak)+" (east): Glassbeak refracts the Common here. Press Confirm to challenge it.\n":""; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":discovered(BossId::TruffleTyrant)?"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Press Confirm to challenge it.\n":""; text+=chalkLiberated?bossVenueHeading(BossId::ChalkComb)+" (south): quiet now. The Chalk Comb is beaten and this lecture hall is liberated.\n":discovered(BossId::ChalkComb)?bossVenueHeading(BossId::ChalkComb)+" (south): the Chalk Comb divides by zero in the "+std::string(bossVenue(BossId::ChalkComb))+" here. Press Confirm to challenge it.\n":""; text+=bellLiberated?bossVenueHeading(BossId::Bellringer)+" (south-west): quiet now. The Bellringer is beaten and the echo is still.\n":discovered(BossId::Bellringer)?bossVenueHeading(BossId::Bellringer)+" (south-west): the Bellringer returns every echo from the "+std::string(bossVenue(BossId::Bellringer))+" here. Press Confirm to challenge it.\n":""; if(susanoDefeated) text+="Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed: every item in the game is yours to carry.\n"; else if(susanoGateOpen) text+=susanoRetryLive?"Convergence circle (east): the secret gate stands open where no gate was.\n":"Convergence circle (east): the secret gate stands open where no gate was. Press Confirm to face the choice.\n"; else if(convergenceComplete) text+="Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.\n"; else if(convergenceAvailable) text+="Convergence circle (east): fourteen seals, one bowl. Press Confirm to begin the Ramen Convergence.\n"; if((eggsFound&140u)==140u) text+="Plaques: every marker on the Common is in the field guide.\n"; else { if((eggsFound&4u)==0) text+="1850 convention marker: a marker stands here. Press Confirm to read it.\n"; if((eggsFound&8u)==0) text+="Burnside Fountain plaque: a marker stands here. Press Confirm to read it.\n"; if((eggsFound&128u)==0) text+="Elm Park marker: a marker stands here. Press Confirm to read it.\n"; } }
-  if(w.area==AreaId::SouthbridgeStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="Totality wall (center): geometric faces on the side wall of George's Coney Ramen. Press Confirm to examine the wall.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME."; text+=bettysEnterable?" The door stands open. Press Confirm to step inside.\n":" Press Confirm to examine it.\n"; text+="Locals: June cooks at Miss Ramen, Rosa and Tomas are here, Eddie holds court at Betty's. Press Confirm to talk.\n"; text+=chimneyLiberated?bossVenueHeading(BossId::ChimneyRooster)+" (south): quiet now. The Chimney Rooster is beaten and the flue is clear.\n":discovered(BossId::ChimneyRooster)?bossVenueHeading(BossId::ChimneyRooster)+" (south): the Chimney Rooster fans the soot in the "+std::string(bossVenue(BossId::ChimneyRooster))+" here. Press Confirm to challenge it.\n":""; }
-  if(w.area==AreaId::NorwichStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the nation's oldest historical society with a national focus. Press Confirm to examine it.\n"; text+=latticeLiberated?bossVenueHeading(BossId::LatticeBantam)+" (south-east): quiet now. The Lattice Bantam is beaten and this machine shop is liberated.\n":discovered(BossId::LatticeBantam)?bossVenueHeading(BossId::LatticeBantam)+" (south-east): the Lattice Bantam checks the load path in the "+std::string(bossVenue(BossId::LatticeBantam))+" here. Press Confirm to challenge it.\n":""; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Press Confirm to offer a bowl.\n"; }
-  if(w.area==AreaId::QuinsigamondLake) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+=brineLiberated?bossVenueHeading(BossId::BrineMatriarch)+" (east): open as Regatta Point Brine Shack. Press Confirm to order.\n":discovered(BossId::BrineMatriarch)?bossVenueHeading(BossId::BrineMatriarch)+" (east): the Brine Matriarch tests every bowl's salinity here. Press Confirm to challenge it.\n":""; text+=orchardLiberated?bossVenueHeading(BossId::OrchardHen)+" (north): quiet now. The Orchard Hen is beaten and the scallions are safe.\n":discovered(BossId::OrchardHen)?bossVenueHeading(BossId::OrchardHen)+" (north): the Orchard Hen keeps the ledger in the "+std::string(bossVenue(BossId::OrchardHen))+" here. Press Confirm to challenge it.\n":""; }
-  if(w.area==AreaId::ShrewsburyStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nRestaurant Row Tasting Hall (north-center): open for bowls and broth flights. Press Confirm to eat.\n"; text+=brokerLiberated?bossVenueHeading(BossId::BrothBroker)+" (south-east): quiet now. The Broth Broker is beaten and the chart is still.\n":discovered(BossId::BrothBroker)?bossVenueHeading(BossId::BrothBroker)+" (south-east): the Broth Broker sells broth futures on the "+std::string(bossVenue(BossId::BrothBroker))+" here. Press Confirm to challenge it.\n":""; }
-  if(w.area==AreaId::ElmPark) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nHighland Footbridge Ramen Kiosk (north-center): open for Yuzu-Shio bowls. Press Confirm to eat.\n"; text+=blizzardLiberated?bossVenueHeading(BossId::BlizzardBroody)+" (north): quiet now. The Blizzard Broody is beaten and this snowfield is liberated.\n":discovered(BossId::BlizzardBroody)?bossVenueHeading(BossId::BlizzardBroody)+" (north): the Blizzard Broody brings the whiteout in the "+std::string(bossVenue(BossId::BlizzardBroody))+" here. Press Confirm to challenge it.\n":""; }
+  if(w.area==AreaId::WorcesterCommon) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="City Hall steps (west): the Common has stood since 1669. Press Confirm to examine it.\n"; text+="Mechanics Hall (east): built 1857, home of the Hook Organ. Press Confirm to examine it.\n"; text+="Bancroft Tower (west): built 1900, a stone memorial to George Bancroft. Press Confirm to examine it.\n"; text+=commonLiberated?bossVenueHeading(BossId::Glassbeak)+" (east): quiet now. Glassbeak is beaten and this restaurant is liberated.\n":discovered(BossId::Glassbeak)?bossVenueHeading(BossId::Glassbeak)+" (east): Glassbeak refracts the Common here. Press Confirm twice to challenge it.\n":""; text+=truffleLiberated?"Truffle house (west): quiet now. The Truffle Tyrant is beaten and this truffle house is liberated.\n":discovered(BossId::TruffleTyrant)?"Truffle house (west): the Truffle Tyrant holds court in the truffle house here. Press Confirm twice to challenge it.\n":""; text+=chalkLiberated?bossVenueHeading(BossId::ChalkComb)+" (south): quiet now. The Chalk Comb is beaten and this lecture hall is liberated.\n":discovered(BossId::ChalkComb)?bossVenueHeading(BossId::ChalkComb)+" (south): the Chalk Comb divides by zero in the "+std::string(bossVenue(BossId::ChalkComb))+" here. Press Confirm twice to challenge it.\n":""; text+=bellLiberated?bossVenueHeading(BossId::Bellringer)+" (south-west): quiet now. The Bellringer is beaten and the echo is still.\n":discovered(BossId::Bellringer)?bossVenueHeading(BossId::Bellringer)+" (south-west): the Bellringer returns every echo from the "+std::string(bossVenue(BossId::Bellringer))+" here. Press Confirm twice to challenge it.\n":""; if(susanoDefeated) text+="Convergence circle (east): the Susano Chicken has fallen. The crownless bowl is claimed: every item in the game is yours to carry.\n"; else if(susanoGateOpen) text+=susanoRetryLive?"Convergence circle (east): the secret gate stands open where no gate was.\n":"Convergence circle (east): the secret gate stands open where no gate was. Press Confirm to face the choice.\n"; else if(convergenceComplete) text+="Convergence circle (east): fourteen seals rest here now. Limitless Ajitama is awake.\n"; else if(convergenceAvailable) text+="Convergence circle (east): fourteen seals, one bowl. Press Confirm to begin the Ramen Convergence.\n"; if((eggsFound&140u)==140u) text+="Plaques: every marker on the Common is in the field guide.\n"; else { if((eggsFound&4u)==0) text+="1850 convention marker: a marker stands here. Press Confirm to read it.\n"; if((eggsFound&8u)==0) text+="Burnside Fountain plaque: a marker stands here. Press Confirm to read it.\n"; if((eggsFound&128u)==0) text+="Elm Park marker: a marker stands here. Press Confirm to read it.\n"; } }
+  if(w.area==AreaId::SouthbridgeStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="Totality wall (center): geometric faces on the side wall of George's Coney Ramen. Press Confirm to examine the wall.\n"; text+="Hurricane Betty's (east): the only storefront that does not sell ramen. Its sign reads SAVING THE WORLD ONE BOWL AT A TIME."; text+=bettysEnterable?" The door stands open. Press Confirm to step inside.\n":" Press Confirm to examine it.\n"; text+="Locals: June cooks at Miss Ramen, Rosa and Tomas are here, Eddie holds court at Betty's. Press Confirm to talk.\n"; text+=chimneyLiberated?bossVenueHeading(BossId::ChimneyRooster)+" (south): quiet now. The Chimney Rooster is beaten and the flue is clear.\n":discovered(BossId::ChimneyRooster)?bossVenueHeading(BossId::ChimneyRooster)+" (south): the Chimney Rooster fans the soot in the "+std::string(bossVenue(BossId::ChimneyRooster))+" here. Press Confirm twice to challenge it.\n":""; }
+  if(w.area==AreaId::NorwichStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+="American Antiquarian Society (north): founded 1812 by Isaiah Thomas, the nation's oldest historical society with a national focus. Press Confirm to examine it.\n"; text+=latticeLiberated?bossVenueHeading(BossId::LatticeBantam)+" (south-east): quiet now. The Lattice Bantam is beaten and this machine shop is liberated.\n":discovered(BossId::LatticeBantam)?bossVenueHeading(BossId::LatticeBantam)+" (south-east): the Lattice Bantam checks the load path in the "+std::string(bossVenue(BossId::LatticeBantam))+" here. Press Confirm twice to challenge it.\n":""; if(brothWalkerActive) text+="A hungry resident shuffles nearby, arms raised. Press Confirm to offer a bowl.\n"; }
+  if(w.area==AreaId::QuinsigamondLake) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\n"; text+=brineLiberated?bossVenueHeading(BossId::BrineMatriarch)+" (east): open as Regatta Point Brine Shack. Press Confirm to order.\n":discovered(BossId::BrineMatriarch)?bossVenueHeading(BossId::BrineMatriarch)+" (east): the Brine Matriarch tests every bowl's salinity here. Press Confirm twice to challenge it.\n":""; text+=orchardLiberated?bossVenueHeading(BossId::OrchardHen)+" (north): quiet now. The Orchard Hen is beaten and the scallions are safe.\n":discovered(BossId::OrchardHen)?bossVenueHeading(BossId::OrchardHen)+" (north): the Orchard Hen keeps the ledger in the "+std::string(bossVenue(BossId::OrchardHen))+" here. Press Confirm twice to challenge it.\n":""; }
+  if(w.area==AreaId::ShrewsburyStreet) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nRestaurant Row Tasting Hall (north-center): open for bowls and broth flights. Press Confirm to eat.\n"; text+=brokerLiberated?bossVenueHeading(BossId::BrothBroker)+" (south-east): quiet now. The Broth Broker is beaten and the chart is still.\n":discovered(BossId::BrothBroker)?bossVenueHeading(BossId::BrothBroker)+" (south-east): the Broth Broker sells broth futures on the "+std::string(bossVenue(BossId::BrothBroker))+" here. Press Confirm twice to challenge it.\n":""; }
+  if(w.area==AreaId::ElmPark) { text+=areaArrivalLine(w.area,missRamenEnterable,bossDiscovered)+"\nHighland Footbridge Ramen Kiosk (north-center): open for Yuzu-Shio bowls. Press Confirm to eat.\n"; text+=blizzardLiberated?bossVenueHeading(BossId::BlizzardBroody)+" (north): quiet now. The Blizzard Broody is beaten and this snowfield is liberated.\n":discovered(BossId::BlizzardBroody)?bossVenueHeading(BossId::BlizzardBroody)+" (north): the Blizzard Broody brings the whiteout in the "+std::string(bossVenue(BossId::BlizzardBroody))+" here. Press Confirm twice to challenge it.\n":""; }
  }
  int presentCount=0; for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) ++presentCount;
  text+=presentCount<=1

@@ -28,7 +28,7 @@ static bool interactAt(Session& s,float x,float z,unsigned presence) {
  auto in=idle(); s.step(in,presence); // clear the post-enter hold
  s.world.walkers[0].x=x; s.world.walkers[0].z=z;
  auto press=idle(); press[0].interact=true;
- s.step(press,presence);
+ s.step(press,presence); s.step(idle(),presence); s.step(press,presence); // two-press deliberate challenge
  return s.regionalActive();
 }
 // Weaken the active boss to one egg and pin it in front of player 0.
@@ -81,39 +81,39 @@ int main() {
   const unsigned portland=(1u<<static_cast<unsigned>(BossId::CensusHen))|(1u<<static_cast<unsigned>(BossId::RailConductor))|(1u<<static_cast<unsigned>(BossId::LanternFowl)); // C2: discovered, so the challenge lines show
   const auto before=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,portland);
   require(before.find("Census Hen")!=std::string::npos,"Portland Street names the Census Hen challenge");
-  require(before.find("Press Confirm to challenge it")!=std::string::npos,"Portland Street tells the player how to challenge it");
+  require(before.find("Press Confirm twice to challenge it")!=std::string::npos,"Portland Street tells the player how to challenge it");
   const auto after=worldText(w,15,false,true,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,portland);
   require(after.find("liberated")!=std::string::npos,"a liberated Portland Street says so");
   // Liberating the Census Hen removes only the ledger challenge. Portland
   // Street also holds the Rail Conductor (Fourteen Seals M1, a separate
   // unliberated challenge), so the street still offers a challenge until
   // that is beaten too.
-  require(after.find("Census Hen audits every bowl here. Press Confirm to challenge it.")==std::string::npos,"a liberated Portland Street offers no ledger challenge");
-  require(after.find("Rail Conductor runs the timetable here. Press Confirm to challenge it.")!=std::string::npos,"the Rail Conductor challenge remains until it is liberated");
+  require(after.find("Census Hen audits every bowl here. Press Confirm twice to challenge it.")==std::string::npos,"a liberated Portland Street offers no ledger challenge");
+  require(after.find("Rail Conductor runs the timetable here. Press Confirm twice to challenge it.")!=std::string::npos,"the Rail Conductor challenge remains until it is liberated");
   // Both liberated: no challenge remains on Portland Street. (Positional:
   // canal, portland, common, titan, truffle, kelley, brothWalker,
   // missRamen, goldenRematch, goldenDefeated, convergenceAvailable,
   // convergenceComplete, bettys, eggsFound, susanoGate, susanoDefeated,
   // railLiberated.)
   const auto both=worldText(w,15,false,true,false,false,false,false,false,false,false,false,false,false,false,0,false,false,true,false,false,false,false,false,false,false,false,false,true);
-  require(both.find("Press Confirm to challenge it")==std::string::npos,"a fully liberated Portland Street offers no challenge");
+  require(both.find("Press Confirm twice to challenge it")==std::string::npos,"a fully liberated Portland Street offers no challenge");
   w.area=AreaId::WorcesterCommon;
   const unsigned common=(1u<<static_cast<unsigned>(BossId::Glassbeak))|(1u<<static_cast<unsigned>(BossId::TruffleTyrant))|(1u<<static_cast<unsigned>(BossId::ChalkComb))|(1u<<static_cast<unsigned>(BossId::BlizzardBroody))|(1u<<static_cast<unsigned>(BossId::Bellringer)); // C2: discovered, so the challenge lines show
   const auto cBefore=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,common);
   require(cBefore.find("Glassbeak")!=std::string::npos,"the Common names the Glassbeak challenge");
-  require(cBefore.find("Press Confirm to challenge it")!=std::string::npos,"the Common tells the player how to challenge it");
+  require(cBefore.find("Press Confirm twice to challenge it")!=std::string::npos,"the Common tells the player how to challenge it");
   const auto cAfter=worldText(w,15,false,false,true,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,common);
   require(cAfter.find("liberated")!=std::string::npos,"a liberated Common says so");
   // Liberating Glassbeak removes only the Glassbeak challenge. The Common
   // also holds the Truffle Tyrant (Susano M6, a separate unliberated
   // challenge), so the area still offers a challenge until that is beaten.
-  require(cAfter.find("Glassbeak refracts the Common here. Press Confirm to challenge it.")==std::string::npos,"a liberated Common offers no Glassbeak challenge");
-  require(cAfter.find("Truffle Tyrant holds court in the truffle house here. Press Confirm to challenge it.")!=std::string::npos,"the Truffle Tyrant challenge remains until it is liberated");
+  require(cAfter.find("Glassbeak refracts the Common here. Press Confirm twice to challenge it.")==std::string::npos,"a liberated Common offers no Glassbeak challenge");
+  require(cAfter.find("Truffle Tyrant holds court in the truffle house here. Press Confirm twice to challenge it.")!=std::string::npos,"the Truffle Tyrant challenge remains until it is liberated");
   // A fully liberated Common also has the Chalk Comb beaten (M3) and the
   // Blizzard Broody beaten (M5), or the geometry hall / snowfield still
   // offers its challenge.
   const auto cBoth=worldText(w,15,false,false,true,false,true,false,false,false,false,false,false,false,false,0,false,false,false,false,true,false,true,false,false,true);
-  require(cBoth.find("Press Confirm to challenge it")==std::string::npos,"a fully liberated Common offers no challenge");
+  require(cBoth.find("Press Confirm twice to challenge it")==std::string::npos,"a fully liberated Common offers no challenge");
  }
  // --- Interact at the ledger office starts the Census Hen fight (solo) ---
  {
@@ -200,9 +200,11 @@ int main() {
   require(census(s).encountered,"the wipe still counts as an encounter");
   // Batch P2, A8: the wipe return offers the two-press retry, so the
   // first press arms and the second rebuilds the fight.
-  require(!interactAt(s,-5.f,2.f,15),"the first press after a wipe arms the retry");
+  { auto in=idle(); s.step(in,15); s.world.walkers[0]={-5.f,2.f}; auto press=idle(); press[0].interact=true; s.step(press,15); }
+  require(!s.regionalActive(),"the first press after a wipe arms the retry");
   require(s.regionalWipeRetryArmed,"the retry is armed");
-  require(interactAt(s,-5.f,2.f,15),"the Hen can be challenged again after a wipe");
+  { auto press=idle(); press[0].interact=true; s.step(idle(),15); s.step(press,15); }
+  require(s.regionalActive(),"the Hen can be challenged again after a wipe");
  }
  std::cout<<"census-glassbeak-world tests: "<<checks<<" checks passed\n";
  return 0;

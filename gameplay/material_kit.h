@@ -213,6 +213,19 @@ inline Model buildFacadeImpl(float width,int stories,unsigned seed,const std::ar
  for(int s=0;s<stories;s++) for(int b=0;b<bays;b++) {
   const float x=-width/2+(static_cast<float>(b)+0.5f)*width/static_cast<float>(bays);
   const float y=(static_cast<float>(s)+0.5f)*storyH;
+  // Ground-floor centre bay is the door (Boss playtest 2026-12-08:
+  // "It is not clear there is a door here"). Every facade used to
+  // draw windows on the ground floor too, so the entrance read as
+  // just another window. The door is tall, reaches the ground, is
+  // wood rather than glass, and carries a push bar: shape, height,
+  // and material, never colour alone. Same three boxes as the
+  // window it replaces, so scene triangle budgets are unchanged.
+  if(s==0 && b==bays/2) {
+   add.box(x,0.85f,0.16f,0.42f,0.85f,0.03f,trim,kMatStone); // door frame, ground to lintel
+   add.box(x,0.8f,0.18f,0.32f,0.8f,0.03f,kKitMarketWood,kMatWood); // door slab
+   add.box(x,1.0f,0.23f,0.24f,0.035f,0.03f,kKitSteelSash,kMatSteel); // push bar
+   continue;
+  }
   add.box(x,y,0.16f,0.35f,0.45f,0.02f,trim,kMatSteel); // frame
   add.box(x,y,0.17f,0.28f,0.38f,0.02f,kKitGlassStorefront,kMatGlass); // glass
   add.box(x,y-0.48f,0.17f,0.4f,0.05f,0.06f,kKitGraniteCurb,kMatStone); // sill

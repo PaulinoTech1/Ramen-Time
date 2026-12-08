@@ -1583,6 +1583,16 @@ void drawDistrict(unsigned presence) {
       box(gate, .025f, 0, .8f, .025f, 1.4f, r, g, b);
       box(gate, .8f, -1.35f, .14f, .8f, .14f, r, g, b);
       box(gate, .8f, 1.35f, .14f, .8f, .14f, r, g, b);
+      // Passage shape (Boss playtest 2026-12-08: the gate read as a
+      // black wall): a lintel beam joining the posts makes an arch,
+      // a pale path strip continues through and beyond the gate, and
+      // three chevron steps point the way through. Shape and
+      // position, never colour alone. Same for every gate.
+      const float dir = gi == 0 ? -1.f : 1.f;
+      box(gate, 1.72f, 0, .16f, .14f, 1.5f, r, g, b); // lintel
+      box(gate + dir * 1.7f, .02f, 0, 1.7f, .02f, .65f, .78f, .74f, .66f); // path beyond
+      for (int c = 0; c < 3; c++)
+        box(gate + dir * (.55f + .45f * c), .045f, 0, .16f, .03f, .5f - .13f * c, .95f, .92f, .8f); // chevrons
       // A36 (Batch C): a guarded gate is visibly shut. The barrier is a
       // horizontal beam joining the posts, a center stile, and a low
       // threshold bar, in dark iron grey: the gateway reads filled
@@ -1604,6 +1614,10 @@ void drawDistrict(unsigned presence) {
       box(0, .025f, gate, 1.4f, .025f, .8f, r, g, b);
       box(-1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
       box(1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
+      box(0, 1.72f, gate, 1.5f, .14f, .16f, r, g, b); // lintel
+      box(0, .02f, gate + 1.7f, .65f, .02f, 1.7f, .78f, .74f, .66f); // path beyond
+      for (int c = 0; c < 3; c++)
+        box(0, .045f, gate + .55f + .45f * c, .5f - .13f * c, .03f, .16f, .95f, .92f, .8f); // chevrons
       // A36: the same barrier, rotated with the gate (see the west/east block).
       if (world.gateGuarded(-2)) {
         box(0, 1.f, gate, 1.3f, .12f, .12f, .25f, .25f, .28f);
@@ -1618,6 +1632,10 @@ void drawDistrict(unsigned presence) {
       box(0, .025f, gate, 1.4f, .025f, .8f, r, g, b);
       box(-1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
       box(1.35f, .8f, gate, .14f, .8f, .14f, r, g, b);
+      box(0, 1.72f, gate, 1.5f, .14f, .16f, r, g, b); // lintel
+      box(0, .02f, gate - 1.7f, .65f, .02f, 1.7f, .78f, .74f, .66f); // path beyond
+      for (int c = 0; c < 3; c++)
+        box(0, .045f, gate - .55f - .45f * c, .5f - .13f * c, .03f, .16f, .95f, .92f, .8f); // chevrons
       // A36: the same barrier, rotated with the gate (see the west/east block).
       if (world.gateGuarded(2)) {
         box(0, 1.f, gate, .9f, .12f, .12f, .25f, .25f, .28f);
@@ -2517,6 +2535,15 @@ void drawRegionalFight() {
  const auto& ra=rf.arena();
  drawArenaDressing(rf.id()); // Phase 2a: per-arena dressing under the fight.
  drawBossArenaVenue(rf.id()); // Unique architectural venue, lane markings & palette per boss.
+ // Arena boundary rails (Boss playtest 2026-12-08: the arena read as
+ // scattered blocks): the venue floor has trim on two sides only;
+ // low rails on all four sides close the rectangle so the fight
+ // space reads as one arena. The camera fix in session.h is the
+ // distortion fix; this is legibility.
+ box(-7.2f, .18f, 0.f, .12f, .18f, 5.9f, .92f, .9f, .82f);
+ box(7.2f, .18f, 0.f, .12f, .18f, 5.9f, .92f, .9f, .82f);
+ box(0.f, .18f, -5.9f, 7.2f, .18f, .12f, .92f, .9f, .82f);
+ box(0.f, .18f, 5.9f, 7.2f, .18f, .12f, .92f, .9f, .82f);
  if (ramen::encounterUsesFloorEggScatter(ramen::EncounterKind::RegionalBoss)) drawEggScatter(1);
  drawEggPiles(1,ra.wideArena?ramen::Arena::kSupplyCount:8); // Readable themed supply racks (no floor egg scatter).
  // Egg guarantee: the spawn pads refill too, so they are drawn (same

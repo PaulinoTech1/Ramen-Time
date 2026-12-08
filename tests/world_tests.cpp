@@ -47,20 +47,42 @@ void cache(const ramen::DistrictWorld& w) {
 void settle(ramen::DistrictWorld& w,int ticks=31) { for(int t=0;t<ticks;t++) w.step(idle(),15); }
 void walkToGate(ramen::DistrictWorld& w,unsigned player=0,int side=1) {
  const auto start=w.area;
- for(int t=0;t<500;t++) {
-  if(w.area!=start) return; // travel during the walk is unexpected after Confirm-to-cross
+ // Grid pathfinding around the solid props (the Common fountain and
+ // the boss houses are colliders now): a player steers around them,
+ // so the bot does too. BFS on a 0.5 grid, recomputed each tick for
+ // the lead walker; the rest of the party follows the lead.
+ auto blocked=[&](float x,float z) {
+  for(const auto& c:ramen::kPropColliders) { if(c.area!=w.area) continue; const float dx=x-c.x,dz=z-c.z,rr=c.r+0.45f; if(dx*dx+dz*dz<rr*rr) return true; }
+  return false;
+ };
+ for(int t=0;t<900;t++) {
+  if(w.area!=start) return;
   const auto& def=ramen::kAreas[static_cast<std::size_t>(w.area)];
   const float gx=side<0?def.westGateX:def.eastGateX;
-  const auto& p=w.walkers[player]; const float dx=gx-p.x;
-  if(w.gateSide(player)==side && w.gateCooldown==0) return; // in the gate trigger zone (travel's own rule): separated bodies cannot share the exact gate centre, and the zone is what Confirm-to-cross reads; a guard or cooldown may still block the crossing itself
+  if(w.gateSide(player)==side && w.gateCooldown==0) return;
+  const auto& lead=w.walkers[player];
+  // BFS from lead cell to gate cell.
+  constexpr int NX=29,NZ=37;
+  auto cellX=[](int i){ return -7.f+0.5f*static_cast<float>(i); };
+  auto cellZ=[](int j){ return -9.f+0.5f*static_cast<float>(j); };
+  auto nearest=[&](float v,float lo,int n){ return std::clamp(static_cast<int>(std::lround((v-lo)/0.5f)),0,n-1); };
+  const int sx=nearest(lead.x,-7.f,NX),sz=nearest(lead.z,-9.f,NZ);
+  const int tx=nearest(gx,-7.f,NX),tz=nearest(0.f,-9.f,NZ);
+  int prev[NX*NZ]; for(int i=0;i<NX*NZ;i++) prev[i]=-2;
+  int queue[NX*NZ]; int qh=0,qt=0;
+  prev[sz*NX+sx]=-1; queue[qt++]=sz*NX+sx;
+  const int dirs[4][2]={{1,0},{-1,0},{0,1},{0,-1}};
+  while(qh<qt) { const int cur=queue[qh++]; if(cur==tz*NX+tx) break; const int cx=cur%NX,cz=cur/NX;
+   for(const auto& d:dirs) { const int nx=cx+d[0],nz=cz+d[1]; if(nx<0||nx>=NX||nz<0||nz>=NZ) continue; const int ni=nz*NX+nx; if(prev[ni]!=-2) continue; if(blocked(cellX(nx),cellZ(nz)) && ni!=tz*NX+tx) continue; prev[ni]=cur; queue[qt++]=ni; } }
+  float wx=gx,wz=0.f;
+  if(prev[tz*NX+tx]!=-2) { int cur=tz*NX+tx; int steps=0; while(prev[cur]!=-1 && prev[cur]!=sz*NX+sx && steps<200) { cur=prev[cur]; steps++; } wx=cellX(cur%NX); wz=cellZ(cur/NX); }
   auto in=idle();
-  // The player tether (gameplay/tether.h) blocks a lone player from
-  // crossing while the group is far behind, so the whole present party
-  // walks to the gate together. The assertions below are about the
-  // crossing (areas, visits), not about solo walking.
-  for(unsigned i=0;i<12;i++) if((15u&(1u<<i))!=0) { const auto& q=w.walkers[i]; in[i].x=std::clamp((gx-q.x)/.04f,-1.f,1.f); in[i].z=std::clamp(-q.z/.04f,-1.f,1.f); }
+  for(unsigned i=0;i<12;i++) if((15u&(1u<<i))!=0) { const auto& q=w.walkers[i];
+   const float tx2=i==player?wx:lead.x, tz2=i==player?wz:lead.z;
+   in[i].x=std::clamp((tx2-q.x)/.04f,-1.f,1.f); in[i].z=std::clamp((tz2-q.z)/.04f,-1.f,1.f); }
   w.step(in,15);
  }
+ std::cerr<<"walkToGate stuck: area="<<static_cast<int>(w.area)<<" side="<<side<<" player="<<player<<" pos="<<w.walkers[player].x<<","<<w.walkers[player].z<<"\n";
  require(false,"gate reachable at walking speed");
 }
 void cross(ramen::DistrictWorld& w,unsigned player=0) { w.step(idle(),15); auto in=idle(); in[player].interact=true; w.step(in,15); w.step(idle(),15); }
@@ -333,7 +355,7 @@ int main() {
   require(snr.explorationGuideText(1)=="Next: Order at the counter. Press Confirm to continue.\n"+clockText(snr.clock)+"\n"+worldText(snr.world,1),"with both hints cleared the guide is the opening line plus the clock line plus the default world text");
   require(market.find("WALKING | Worcester Public Ramen Market")!=std::string::npos,"the guide names the area");
   require(market.find("East gate (right, cyan): ???.")!=std::string::npos,"D7-4: the guide names ??? for the unvisited east gate destination");
-  require(market.find("Press Confirm to challenge it")==std::string::npos,"a fresh guide names no undiscovered boss challenge (C2)");
+  require(market.find("Press Confirm twice to challenge it")==std::string::npos,"a fresh guide names no undiscovered boss challenge (C2)");
   require(market.find("Square to challenge")==std::string::npos && market.find("Square to examine")==std::string::npos && market.find("Square to read")==std::string::npos,"no guide challenge/examine/read line still names Square");
   require(market.find("Square / RAMEN COUNTER: return to restaurant.")!=std::string::npos,"the counter line keeps its correct Collect name");
   require(market.find("Smiley plaque (center)")!=std::string::npos && market.find("Valentine plaque (east)")!=std::string::npos,"the guide names both unread plaques");
@@ -348,7 +370,7 @@ int main() {
   const auto canal=snr.explorationGuideText(1);
   require(canal.find("Canal Ramen District")!=std::string::npos,"the guide follows the player to the Canal");
   require(canal.find("Broth Broker")==std::string::npos,"the Canal guide drops the Market-only Broker line");
-  require(canal.find("Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Press Confirm to challenge it.")!=std::string::npos,"the Canal guide offers the Warden challenge");
+  require(canal.find("Pressure house (east): the Kettle Warden enforces the three-ajitama rule here. Press Confirm twice to challenge it.")!=std::string::npos,"the Canal guide offers the Warden challenge");
   require(canal.find("Blackstone Canal marker")!=std::string::npos,"the Canal guide names the unread canal marker");
   snr.world.area=AreaId::ShrewsburyStreet; snr.world.refresh(1);
   require(snr.explorationGuideText(1).find("Broth Broker")!=std::string::npos,"entering Shrewsbury Street shows the Broker line");
@@ -357,10 +379,10 @@ int main() {
   snr.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
   const auto canalQuiet=snr.explorationGuideText(1);
   require(canalQuiet.find("Pressure house (east): quiet now. The Kettle Warden is beaten")!=std::string::npos,"a beaten Warden goes quiet");
-  require(canalQuiet.find("Kettle Warden enforces the three-ajitama rule here. Press Confirm to challenge it.")==std::string::npos,"a beaten Warden offers no challenge");
-  require(canalQuiet.find("Tonkotsu Titan stirs the underground laboratory here. Press Confirm to challenge it.")!=std::string::npos,"defeating one boss leaves the other challenge standing");
+  require(canalQuiet.find("Kettle Warden enforces the three-ajitama rule here. Press Confirm twice to challenge it.")==std::string::npos,"a beaten Warden offers no challenge");
+  require(canalQuiet.find("Tonkotsu Titan stirs the underground laboratory here. Press Confirm twice to challenge it.")!=std::string::npos,"defeating one boss leaves the other challenge standing");
   snr.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated=true;
-  require(snr.explorationGuideText(1).find("Press Confirm to challenge it")==std::string::npos,"a fully liberated Canal offers no challenge");
+  require(snr.explorationGuideText(1).find("Press Confirm twice to challenge it")==std::string::npos,"a fully liberated Canal offers no challenge");
   // Egg pickup flips only that plaque's line.
   HEAP_SESSION(e); e.world.enter(1);
   require(e.explorationGuideText(1).find("Smiley plaque (center)")!=std::string::npos,"the smiley plaque is named until found");
@@ -377,11 +399,11 @@ int main() {
   // Endgame progression: rematch, Convergence, secret gate, Susano, in order.
   HEAP_SESSION(g); g.world.enter(1);
   for(const auto& def:kBossDefs) if(std::string(def.tier)=="regional") g.bossProgress.bosses[static_cast<std::size_t>(def.id)].defeated=true;
-  require(g.explorationGuideText(1).find("All fourteen seals are collected. Press Confirm to challenge it for the final rematch.")!=std::string::npos,"fourteen seals open the final rematch in the guide");
+  require(g.explorationGuideText(1).find("All fourteen seals are collected. Press Confirm twice to challenge it for the final rematch.")!=std::string::npos,"fourteen seals open the final rematch in the guide");
   g.bossProgress.bosses[static_cast<std::size_t>(BossId::GoldenChicken)].defeated=true;
   const auto rematchDone=g.explorationGuideText(1);
-  require(rematchDone.find("The Golden Chicken is beaten, but it returns for a rematch. Press Confirm to challenge it again.")!=std::string::npos,"a beaten Golden Chicken still offers its rematch");
-  require(rematchDone.find("All fourteen seals are collected. Press Confirm to challenge it for the final rematch.")==std::string::npos,"the rematch line replaces the first-rematch line after defeat");
+  require(rematchDone.find("The Golden Chicken is beaten, but it returns for a rematch. Press Confirm twice to challenge it again.")!=std::string::npos,"a beaten Golden Chicken still offers its rematch");
+  require(rematchDone.find("All fourteen seals are collected. Press Confirm twice to challenge it for the final rematch.")==std::string::npos,"the rematch line replaces the first-rematch line after defeat");
   g.world.area=AreaId::WorcesterCommon; g.world.refresh(1);
   require(g.explorationGuideText(1).find("Convergence circle (east): fourteen seals, one bowl. Press Confirm to begin the Ramen Convergence.")!=std::string::npos,"the completed campaign offers the Convergence in the guide");
   g.convergence.complete=true;
@@ -671,7 +693,7 @@ int main() {
    // guard waits here in this district, so the requirement is located,
    // not just named; the guard, the destination, and the block are
    // unchanged).
-   require(wnr.gatePrompt(0)=="The Kettle Warden guards the east gate to ???. Press Confirm to challenge it.","the guarded prompt names the guard and hides the unvisited destination");
+   require(wnr.gatePrompt(0)=="The Kettle Warden guards the east gate to ???. Press Confirm twice to challenge it.","the guarded prompt names the guard and hides the unvisited destination");
    require(wnr.gateLine(0).find("The Kettle Warden guards the east gate to ???")!=std::string::npos,"the status line carries the guard prompt too");
    wnr.gateBlockMask=0; wnr.gateGuardName[1]=nullptr; wnr.gateCooldown=0;
    require(wnr.gatePrompt(0)=="East gate: ???. Press Confirm to go.","the prompt returns to normal once the guard falls");
@@ -739,11 +761,11 @@ int main() {
    require(validWorld(wnr),"the retreat arrival is valid saved state");
    require(!wnr.retreatToMarket(1),"a retreat from the Market is refused");
    require(wnr.area==AreaId::Market && wnr.visits[0]==visitsBefore+1,"the refused retreat changes nothing");
-   // The Technocopia interiors refuse: the lobby exit is the way out.
+   // The Technocopia interiors recover via Collect like everywhere else.
    DistrictWorld t; t.enter(1); t.area=AreaId::TechnocopiaLobby;
    t.visited|=(1u<<static_cast<unsigned>(AreaId::TechnocopiaLobby)); t.visits[static_cast<std::size_t>(AreaId::TechnocopiaLobby)]=1;
-   require(!t.retreatToMarket(1),"the retreat refuses the Technocopia lobby");
-   require(t.area==AreaId::TechnocopiaLobby,"the refused interior retreat changes nothing");
+   require(t.retreatToMarket(1),"the retreat recovers from the Technocopia lobby (playtest 2026-12-08)");
+   require(t.area==AreaId::Market,"the interior retreat lands in the Market");
    // Not exploring: a fresh world refuses.
    DistrictWorld f;
    require(!f.retreatToMarket(1),"the retreat refuses a world that is not exploring");

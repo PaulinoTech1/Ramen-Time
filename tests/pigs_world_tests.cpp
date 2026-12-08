@@ -30,7 +30,7 @@ static bool interactAt(Session& s,float x,float z,unsigned presence) {
  auto in=idle(); s.step(in,presence); // clear the post-enter hold
  s.world.walkers[0].x=x; s.world.walkers[0].z=z;
  auto press=idle(); press[0].interact=true;
- s.step(press,presence);
+ s.step(press,presence); s.step(idle(),presence); s.step(press,presence); // two-press deliberate challenge
  return s.regionalActive();
 }
 // Weaken the active boss to one egg and pin it in front of player 0.
@@ -95,10 +95,10 @@ int main() {
   const unsigned kelley=(1u<<static_cast<unsigned>(BossId::ChashuEmperor))|(1u<<static_cast<unsigned>(BossId::ArchivistChick)); // C2: discovered, so the challenge lines show
   const auto kBefore=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,kelley);
   require(kBefore.find("Chashu Emperor")!=std::string::npos,"Kelley Square names the Chashu Emperor challenge");
-  require(kBefore.find("Press Confirm to challenge it")!=std::string::npos,"Kelley Square tells the player how to challenge it");
+  require(kBefore.find("Press Confirm twice to challenge it")!=std::string::npos,"Kelley Square tells the player how to challenge it");
  const auto kAfter=worldText(w,15,false,false,false,false,false,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true);
   require(kAfter.find("liberated")!=std::string::npos,"a liberated Kelley Square says so");
-  require(kAfter.find("Press Confirm to challenge it")==std::string::npos,"a liberated Kelley Square offers no challenge");
+  require(kAfter.find("Press Confirm twice to challenge it")==std::string::npos,"a liberated Kelley Square offers no challenge");
   w.area=AreaId::Canal;
   const unsigned canal=(1u<<static_cast<unsigned>(BossId::KettleWarden))|(1u<<static_cast<unsigned>(BossId::TonkotsuTitan)); // C2: discovered, so the challenge lines show
   const auto cBefore=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,canal);
@@ -223,9 +223,11 @@ int main() {
   require(chashu(s).encountered,"the wipe still counts as an encounter");
   // Batch P2, A8: the wipe return offers the two-press retry, so the
   // first press arms and the second rebuilds the fight.
-  require(!interactAt(s,-5.f,-2.f,15),"the first press after a wipe arms the retry");
+  { auto in=idle(); s.step(in,15); s.world.walkers[0]={-5.f,-2.f}; auto press=idle(); press[0].interact=true; s.step(press,15); }
+  require(!s.regionalActive(),"the first press after a wipe arms the retry");
   require(s.regionalWipeRetryArmed,"the retry is armed");
-  require(interactAt(s,-5.f,-2.f,15),"the Emperor can be challenged again after a wipe");
+  { auto press=idle(); press[0].interact=true; s.step(idle(),15); s.step(press,15); }
+  require(s.regionalActive(),"the Emperor can be challenged again after a wipe");
  }
  std::cout<<"pigs-world tests: "<<checks<<" checks passed\n";
  return 0;

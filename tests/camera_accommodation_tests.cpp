@@ -181,7 +181,8 @@ int main() {
   const auto followed=s.camera.frame();
   // M-S4 composition: pan from the follow (the live centroid),
   // tilt/offset/zoom from the accommodated base.
-  require(near(followed.panX,0.f) && near(followed.panZ,3.f),"after a step the frame pans to the live centroid");
+  float cx=0.f,cz=0.f; for(int i=0;i<12;i++) { cx+=s.world.walkers[i].x; cz+=s.world.walkers[i].z; } cx/=12.f; cz/=12.f;
+  require(near(followed.panX,cx) && near(followed.panZ,cz),"after a step the frame pans to the live centroid");
   require(followed.tiltY==accommodated.tiltY && followed.tiltZ==accommodated.tiltZ && followed.offsetY==accommodated.offsetY && followed.zoom==accommodated.zoom,"after a step the frame keeps the accommodation's tilt, offset, and zoom");
  }
  std::cout<<"camera accommodation tests: "<<checks<<" checks passed\n";

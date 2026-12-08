@@ -73,7 +73,7 @@ int main() {
     s.world.walkers[0] = {6.0f, 0.0f}; // Canal east gate, guarded by KettleWarden
     s.refreshGateGuards();
     const auto prompt = s.world.gatePrompt(0);
-    require(prompt.find("Press Confirm to challenge it.") != std::string::npos, "guarded gate prompt invites Confirm to challenge");
+    require(prompt.find("Press Confirm twice to challenge it.") != std::string::npos, "guarded gate prompt invites Confirm to challenge");
     std::array<Input, 12> in{};
     in[0].connected = true;
     in[0].interact = true;
