@@ -2036,9 +2036,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  boolean fight=bossFightActive();
  if(fightActiveCached && !fight) runOnUiThread(()->{ if(controllers!=null) controllers.drainDeferredJoins(); });
  fightActiveCached=fight; controllers.fightActive=fight;
- // DualSense R2 resistance (USB-C): follows the assigned DualSense player's
- // throw charge (snapshot slot p*10+6) during a live fight; off elsewhere.
- { DualSenseTriggers t=triggers; if(t!=null) { if(++triggerSlotFrames>=60) { triggerSlotFrames=0; triggerSlot=dualSenseSlot(); } float triggerCharge=triggerSlot>=0?snapshot[triggerSlot*10+6]:0f; t.setRightForce(triggerSlot<0?0:TriggerFeelPolicy.rightForce(fight,paused||!focused,triggerCharge)); } }
+ // DualSense adaptive triggers (Bluetooth relay, else USB-C), live fights only:
+ // R2 follows the DualSense player's throw charge (snapshot p*10+6), L2 warns of
+ // the boss's telegraph/execute (snapshot 122). Off elsewhere.
+ { DualSenseTriggers t=triggers; if(t!=null) { if(++triggerSlotFrames>=60) { triggerSlotFrames=0; triggerSlot=dualSenseSlot(); } float triggerCharge=triggerSlot>=0?snapshot[triggerSlot*10+6]:0f; boolean idle=paused||!focused; t.setForces(triggerSlot<0?0:TriggerFeelPolicy.rightForce(fight,idle,triggerCharge),triggerSlot<0?0:TriggerFeelPolicy.leftForce(fight,idle,(int)snapshot[122])); } }
  choiceModalCached=choiceModalActive();
   inFortune=fortuneActive();
   int progress=progressStatus(); inSoy=(progress&4)!=0;

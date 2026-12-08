@@ -31,16 +31,34 @@ Run with adb shell privileges through `app_process`, the probe:
 
 `sendData` returned `true`, and the pad responded on both triggers.
 
-## Shipping options (not built yet)
+## In the game (0.1.78, built 2026-12-07, not yet tested in a fight)
 
-The game needs a helper with shell privileges to relay trigger commands:
+The game drives both triggers during live fights:
 
-- **Shizuku:** a user-started privileged service, set up over wireless debugging, that apps can bind to.
-- **A one-tap wireless-ADB start** of a small relay process.
+- **R2 (throw charge):** firm at rest, heavier as the charge builds, maximum at full charge.
+- **L2 (attack warning):** light brace in a fight, maximum while the boss telegraphs, heavy while the attack executes.
+- **Outside fights or when paused:** both off.
 
-USB-C (`DualSenseTriggers`, already in the game) stays the no-setup fallback.
+`DualSenseTriggers` picks a transport each tick:
 
-## Run
+1. **Bluetooth:** `BtTriggerLink` connects to `BtTriggerRelay` on the abstract socket `ramen_dualsense_triggers`. The relay runs with adb-shell identity and sends report 0x31 through the HID host's `sendData`, exactly as this probe does. It accepts only `com.ramentime.*` apps and turns both triggers off when the game disconnects.
+2. **USB-C:** output report 2, when no relay is reachable.
+
+The relay can be started two ways:
+
+- **Shizuku:** if Shizuku is installed and running, the game asks for its permission once and starts the relay itself (`BtTriggerUserService`). Untested so far.
+- **adb:** `tools/dualsense-bt/start-relay.sh [package]` (default `com.ramentime.game`; the hwtest build is `com.ramentime.hwtest`). Verified to start and reach the HID host on the Pixel 10 Pro XL.
+
+### Hardware test still to do
+
+1. Install the build, pair the DualSense over Bluetooth, unplug any USB cable.
+2. `tools/dualsense-bt/start-relay.sh com.ramentime.hwtest` and check for `relay up` and `HID host ready`.
+3. Launch the game, join with ✕, start a fight (Extras & Arcade → Boss Suite).
+4. `adb logcat -s RamenTrigger RamenBtRelay` should show `Bluetooth trigger relay connected` and `client uid …`.
+5. Feel R2 while charging and L2 on boss wind-ups. Leave the fight: both should go slack.
+6. Optional: install Shizuku, start it, `start-relay.sh stop`, relaunch the game, grant the prompt, repeat step 5.
+
+## Run the bench probe
 
 ```
 tools/dualsense-bt/run.sh 255 send R2   # full R2 resistance

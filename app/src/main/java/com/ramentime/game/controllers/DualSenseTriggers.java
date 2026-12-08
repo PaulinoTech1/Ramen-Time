@@ -7,22 +7,25 @@ import android.hardware.usb.*;
 import java.util.concurrent.*;
 
 /**
- * Gameplay R2 resistance for a DualSense on a USB-C cable (2026-12-07).
+ * Gameplay R2/L2 resistance for a DualSense (2026-12-07).
  *
- * Android exposes no trigger-effect path over Bluetooth (the HID link and
- * /dev/hidraw* are system-only), so effects go out as USB output report 2.
- * Bluetooth input keeps working while the cable is in; the USB HID interface
- * is claimed (forced only if the kernel holds it, the path proven on the
- * Pixel 10 Pro XL in TriggerActivity). All USB I/O runs on one worker
- * thread; setRightForce is a cheap volatile write safe to call every frame.
- * close() always sends an off report before releasing the interface.
+ * Two transports, tried in order every tick on one worker thread:
+ *  1. Bluetooth via BtTriggerLink: a shell-identity relay (Shizuku or adb)
+ *     forwards to the system HID host, since apps cannot reach the pad's
+ *     Bluetooth HID link themselves.
+ *  2. USB-C output report 2: the USB HID interface is claimed (forced only if
+ *     the kernel holds it); Bluetooth input keeps working while plugged in.
+ * setForces is a cheap volatile write safe to call every frame. stop() always
+ * turns both triggers off before releasing either transport.
  */
 final class DualSenseTriggers {
  private static final String PERMISSION_ACTION=".DUALSENSE_TRIGGER_USB_PERMISSION";
  private final Context context;
  private final UsbManager usb;
  private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(r->{ Thread t=new Thread(r,"RamenTriggers"); t.setDaemon(true); return t; });
- private volatile int wantedForce;
+ private volatile int wantedRight,wantedLeft;
+ private final BtTriggerLink bluetooth;
+ private int sentBt=-1;
  private volatile boolean running;
  private int sentForce=-1;
  private long nextScanMs;
@@ -34,35 +37,41 @@ final class DualSenseTriggers {
  private boolean claimed;
  private ScheduledFuture<?> loop;
 
- DualSenseTriggers(Context context) { this.context=context.getApplicationContext(); usb=this.context.getSystemService(UsbManager.class); }
+ DualSenseTriggers(Context context) { this.context=context.getApplicationContext(); usb=this.context.getSystemService(UsbManager.class); bluetooth=new BtTriggerLink(this.context); }
 
- /** Desired R2 force, 0 (off) to 255. Applied by the worker within ~33 ms. */
- void setRightForce(int force) { wantedForce=Math.max(0,Math.min(255,force)); }
+ /** Desired forces, 0 (off) to 255 each. Applied by the worker within ~33 ms. */
+ void setForces(int right,int left) { wantedRight=Math.max(0,Math.min(255,right)); wantedLeft=Math.max(0,Math.min(255,left)); }
 
  void start() {
-  if(usb==null || running) return;
-  running=true; sentForce=-1;
+  if(running) return;
+  running=true; sentForce=-1; sentBt=-1;
   loop=worker.scheduleWithFixedDelay(this::tick,0,33,TimeUnit.MILLISECONDS);
  }
 
  /** Stops the loop and resets R2 to normal; safe to call repeatedly. */
  void stop() {
   if(!running) return;
-  running=false; wantedForce=0;
+  running=false; wantedRight=0; wantedLeft=0;
   if(loop!=null) { loop.cancel(false); loop=null; }
-  worker.execute(this::closeDevice);
+  worker.execute(()->{ if(bluetooth.connected()) bluetooth.send(0,0); bluetooth.close(); sentBt=-1; closeDevice(); });
  }
 
- void shutdown() { stop(); worker.shutdown(); }
+ void shutdown() { stop(); worker.execute(bluetooth::unbind); worker.shutdown(); }
 
  private void tick() {
   if(!running) return;
   try {
-   if(connection==null && !open()) return;
-   int force=wantedForce;
-   if(force==sentForce) return;
-   if(send(TriggerReport.rightResistance(0,force))==48) sentForce=force;
-   else { android.util.Log.w("RamenTrigger","R2 report failed; dropping USB link until the next scan"); closeDevice(); }
+   int right=wantedRight,left=wantedLeft,pair=(right<<8)|left;
+   if(bluetooth.ensure()) {
+    if(pair!=sentBt && bluetooth.send(right,left)) sentBt=pair;
+    if(!bluetooth.connected()) sentBt=-1;
+    return; // Bluetooth relay owns the triggers while it is up
+   }
+   sentBt=-1;
+   if(usb==null || (connection==null && !open())) return;
+   if(pair==sentForce) return;
+   if(send(TriggerReport.usb(right,left))==48) sentForce=pair;
+   else { android.util.Log.w("RamenTrigger","trigger report failed; dropping USB link until the next scan"); closeDevice(); }
   } catch(RuntimeException e) { android.util.Log.w("RamenTrigger","trigger loop: "+e); closeDevice(); }
  }
 
@@ -88,13 +97,13 @@ final class DualSenseTriggers {
   UsbDeviceConnection c=usb.openDevice(found);
   if(c==null) return false;
   device=found; connection=c; hid=iface; out=null; claimed=false;
-  if(send(TriggerReport.rightResistance(0,0))!=48) {
+  if(send(TriggerReport.usb(0,0))!=48) {
    claimed=c.claimInterface(iface,false) || c.claimInterface(iface,true);
    if(claimed) for(int i=0;i<iface.getEndpointCount();i++) {
     UsbEndpoint ep=iface.getEndpoint(i);
     if(ep.getDirection()==UsbConstants.USB_DIR_OUT && ep.getType()==UsbConstants.USB_ENDPOINT_XFER_INT) { out=ep; break; }
    }
-   if(out==null || send(TriggerReport.rightResistance(0,0))!=48) { android.util.Log.w("RamenTrigger","USB trigger link blocked"); closeDevice(); return false; }
+   if(out==null || send(TriggerReport.usb(0,0))!=48) { android.util.Log.w("RamenTrigger","USB trigger link blocked"); closeDevice(); return false; }
   }
   sentForce=0;
   android.util.Log.i("RamenTrigger","R2 resistance live on "+found.getDeviceName()+(claimed?" (HID interface claimed)":""));
@@ -109,7 +118,7 @@ final class DualSenseTriggers {
 
  private void closeDevice() {
   if(connection==null) return;
-  try { send(TriggerReport.rightResistance(0,0)); } catch(RuntimeException ignored) { /* unplugged: the pad clears itself */ }
+  try { send(TriggerReport.usb(0,0)); } catch(RuntimeException ignored) { /* unplugged: the pad clears itself */ }
   finally {
    try { if(claimed) connection.releaseInterface(hid); } catch(RuntimeException ignored) { }
    connection.close(); connection=null; device=null; hid=null; out=null; claimed=false; sentForce=-1;

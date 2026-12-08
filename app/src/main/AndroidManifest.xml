@@ -10,6 +10,7 @@
   <activity android:name="com.ramentime.game.controllers.ControllerActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
   <activity android:name=".MainActivity" android:exported="false"/>
  <activity android:name="com.ramentime.game.controllers.TriggerActivity" android:exported="false"/>
+ <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="${applicationId}.shizuku" android:multiprocess="false" android:enabled="true" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
  <activity android:name="com.ramentime.game.controllers.GameActivity" android:screenOrientation="landscape" android:exported="false"/>
  <activity android:name="com.ramentime.game.controllers.CalibrationActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="false"/>
  <service android:name="com.ramentime.game.controllers.wireless.RamenPartyService" android:exported="false" android:foregroundServiceType="connectedDevice"/>

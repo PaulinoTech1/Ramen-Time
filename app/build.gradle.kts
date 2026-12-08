@@ -64,6 +64,10 @@ dependencies {
  implementation("org.java-websocket:Java-WebSocket:1.6.0")
  implementation("org.slf4j:slf4j-api:2.0.13")
  implementation("io.nayuki:qrcodegen:1.8.0")
+ // DualSense adaptive triggers over Bluetooth (2026-12-07): Shizuku hosts the
+ // shell-identity BtTriggerRelay; absent or stopped Shizuku falls back to USB-C.
+ implementation("dev.rikka.shizuku:api:13.1.5")
+ implementation("dev.rikka.shizuku:provider:13.1.5")
  // Option 1B Tensor G5 (buenos_b0) SRAM-resident NPC Social Brain runtime.
  // Fail-closed on non-Tensor devices via LiteRtNpcBackend -> deterministic fallback.
  implementation("com.google.ai.edge.litert:litert:2.3.2")

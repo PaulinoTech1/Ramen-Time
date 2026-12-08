@@ -18,6 +18,16 @@ final class TriggerFeelPolicy {
  static final int SONY=0x054c, DUALSENSE=0x0ce6, DUALSENSE_EDGE=0x0df2;
  /** USB/Bluetooth identity of a DualSense or DualSense Edge. */
  static boolean isDualSense(int vendor,int product) { return vendor==SONY && (product==DUALSENSE || product==DUALSENSE_EDGE); }
+ /** L2 "incoming attack" feel: a firm brace in fights, maximum while the boss
+  * telegraphs, heavy while the attack executes. bossState is snapshot slot 122
+  * (BossState: Approach 0, Telegraph 1, Execute 2, ...). */
+ static final int LEFT_IDLE=0x40, LEFT_EXECUTE=0xB0, BOSS_TELEGRAPH=1, BOSS_EXECUTE=2;
+ static int leftForce(boolean liveFight,boolean paused,int bossState) {
+  if(!liveFight || paused) return 0;
+  if(bossState==BOSS_TELEGRAPH) return MAX;
+  if(bossState==BOSS_EXECUTE) return LEFT_EXECUTE;
+  return LEFT_IDLE;
+ }
  static int rightForce(boolean liveFight,boolean paused,float charge) {
   if(!liveFight || paused) return 0;
   if(!(charge>0f)) return IDLE;
