@@ -29,12 +29,12 @@ inline constexpr std::array<const char*,kStuggleDialogueCount> kStuggleDialogue{
  "I tried to install Linux on my rice cooker. Now it only makes Debian.",
  "The government wants you to think that's a regular egg.",
  "Technocopia told me my ideas needed peer review. I told them my peers are pigeons.",
- "The ramen economy is held together with three eggs and municipal denial.",
+ "The Ramenomy is held together with three eggs and municipal denial.",
  "I don't believe in traffic circles. I believe in traffic negotiations.",
  // Rare-event lines (ids 20-24), chosen by context, not by random draw.
  "I predicted this weather using a microwave and a parking ticket.",
  "That's a federal employee.",
- "Four eggs? In this economy?",
+ "Four eggs? In this Ramenomy?",
  "Your power level got a mortgage.",
  "Yeah, you passed.",
  // The humanizing moment (ids 25-26): a pedestrian drops an item, he picks
