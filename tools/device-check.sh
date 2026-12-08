@@ -9,11 +9,12 @@
 #   results: -1 is Activity.RESULT_OK and appears even when tests fail, so it
 #   proves the runner finished, while the OK line with the exact count proves the
 #   tests passed. EXPECTED_TESTS must equal the @Test count across
-#   app/src/androidTest (SmokeLaunchTest: 1, ReplayDeterminismTest: 1). Update it
+#   app/src/androidTest (SmokeLaunchTest: 1, ReplayDeterminismTest: 1,
+#   NpcTpuBrainDeviceTest: 2). Update it
 #   when a test is added or removed; a mismatch fails the gate loudly.
 set -euo pipefail
 CODE="$1"; NAME="$2"
-EXPECTED_TESTS=2
+EXPECTED_TESTS=4
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 export MSYS_NO_PATHCONV=1
 ADB="${ADB:-$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe}"

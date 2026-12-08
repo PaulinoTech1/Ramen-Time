@@ -1,0 +1,16 @@
+22:32:02 external displayId=25 phys=1 version=0.1.73-main
+22:32:10   shot c00-lobby.png
+22:32:26   shot c01-outside-market.png
+22:32:37   shot c02-counter-line-0.png
+22:32:42   shot c02-counter-line-3.png
+22:32:53   shot c03-opening-fight-00.png
+22:33:00   shot c03-opening-fight-04.png
+22:33:07   shot c03-opening-fight-08.png
+22:33:13   shot c03-opening-fight-12.png
+22:33:19   shot c03-opening-fight-16.png
+22:33:26   shot c03-opening-fight-20.png
+22:33:33   shot c03-opening-fight-24.png
+22:33:40   shot c03-opening-fight-28.png
+22:33:46   shot c03-opening-fight-32.png
+22:33:50 logcat logcat-crew.txt: 3453 bytes
+22:33:50 DONE crew

@@ -1,0 +1,2 @@
+12-07 22:29:53.035 I/wm_set_resumed_activity( 1464): [0,com.ramentime.game/.controllers.GameActivity,positionChildTaskDisplayAreaAt]
+12-07 22:29:59.110 I/wm_set_resumed_activity( 1464): [0,com.ramentime.game/.controllers.GameActivity,positionChildTaskDisplayAreaAt]

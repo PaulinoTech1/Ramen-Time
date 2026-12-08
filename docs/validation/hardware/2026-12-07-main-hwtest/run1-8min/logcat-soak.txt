@@ -1,0 +1,11 @@
+--------- beginning of main
+12-07 22:15:22.992 25015 25143 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1382x744 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 22:15:24.992 25015 25143 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1382x744 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 22:15:26.994 25015 25143 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1382x744 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 22:15:28.992 25015 25143 I RamenGfx: scene_draws=8 dynamic_upload_bytes=139968 target=1382x744 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 22:15:30.994 25015 25143 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1382x744 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 22:15:31.029 25015 25143 I RamenPerf: n=600 callbackHz=59.98 callback_ms p50=16.649 p95=17.403 p99=18.076 max=19.108 JNI_submission_ms p50=5.824 p95=8.037 p99=10.122 java_pre_ms p50=0.012 p95=0.021 max=0.044 java_post_ms p50=0.055 p95=0.526 max=2.644 alloc_bytes_per_frame=22801 gc_count=1 bossState=3 players=1
+12-07 22:15:32.995 25015 25143 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1382x744 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 22:15:35.006 25015 25143 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1382x744 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 22:15:37.006 25015 25143 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1382x744 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
+12-07 22:15:39.005 25015 25143 I RamenGfx: scene_draws=8 dynamic_upload_bytes=7680 target=1382x744 gl_error=0 stream_orphans=0 stream_drains=0 timer_supported=0 disjoints=0 query_skips=0
