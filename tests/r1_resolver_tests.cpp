@@ -185,15 +185,26 @@ int main() {
    require(resolveQuestTarget(target(TargetKind::BossGate,0,static_cast<int>(BossId::SusanoChicken)),ctx).name=="The Susano Chicken","susano: the per-boss flag alone names the boss"); }
  { const QuestTargetContext ctx{&all,nullptr};
    require(resolveQuestTarget(target(TargetKind::BossGate,0,static_cast<int>(BossId::SusanoChicken)),ctx).name=="A boss","susano: no flag keeps the generic form"); }
- // The F2 dedup branch (district equals the guidance area name) is
- // unreachable with the shipped registry: every venue-less boss has
- // a district that differs from its guidance area name. Pin that
- // fact so a registry edit that makes the branch reachable breaks
- // loudly instead of silently changing a place clause.
- for(const auto& def:kBossDefs) {
-  if(bossVenue(def.id)==nullptr && bossMapArea(def.id)!=AreaId::Count)
-   require(std::string(def.district)!=guidanceAreaName(bossMapArea(def.id)),"boss gate: F2 dedup unreachable for every venue-less boss");
- }
+ // The F2 dedup branch (district equals the guidance area name). Since
+ // the pig bosses moved into the 12-area world, exactly one venue-less
+ // boss uses it: the Chashu Emperor, district "Kelley Square" in the
+ // Kelley Square area. Pin that set so a registry edit that changes it
+ // breaks loudly, and check the branch's output: the place clause is the
+ // area phrase alone, never "at Kelley Square, Kelley Square".
+ { int dedupBosses=0;
+   for(const auto& def:kBossDefs) {
+    if(bossVenue(def.id)!=nullptr || bossMapArea(def.id)==AreaId::Count) continue;
+    const bool same=std::string(def.district)==guidanceAreaName(bossMapArea(def.id));
+    BossProgress seen; seen.bosses[static_cast<std::size_t>(def.id)].discovered=true;
+    const auto r=resolveQuestTarget(target(TargetKind::BossGate,0,static_cast<int>(def.id)),QuestTargetContext{&all,&seen});
+    require(r.districtIsAreaName==same,"boss gate: the resolver's dedup verdict matches the registry");
+    if(same) {
+     ++dedupBosses;
+     require(def.id==BossId::ChashuEmperor,"boss gate: only the Chashu Emperor's district is its area name");
+     require(r.place==r.areaPhrase,"boss gate: a district that is the area name is not repeated in the place clause");
+    } else require(r.place==std::string("at ")+def.district+", "+r.areaPhrase,"boss gate: a distinct district leads the place clause");
+   }
+   require(dedupBosses==1,"boss gate: exactly one venue-less boss takes the F2 dedup branch"); }
  // Golden discovered in a visited Market: district fallback place
  // clause, rematch spot position.
  { BossProgress bp=bossesWith(static_cast<int>(BossId::GoldenChicken));

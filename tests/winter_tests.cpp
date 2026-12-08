@@ -150,7 +150,7 @@ int main() {
  Session resumed=ready(); require(resumed.restoreWorldState(saveWorld(travel.world)) && loadWinter(saveWinter(travel.winter),resumed.winter),"world and module restored alongside old records"); resumed.step(idle(),1); require(resumed.winter.progress.visits==1,"restored Canal serial does not advance season");
  travel.world.walkers[0]={-3,2.4f}; travel.step(idle(),1); travel.step(square,1); require(travel.winter.progress.active,"Session Square routes to Canal narrative"); travel.winter.progress.close();
  // Long profiled/unprofiled streaming replay keeps all eight records identical, including new module.
- Session a=ready(); a.beginExploration(15); a.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated=true; // gate guards: the soak oscillates Market/Canal through the Canal west gate, which the Titan guards; the soak measures record identity and winter visits, not gate blocks, so the guard is beaten in setup (the copy below inherits it)
+ Session a=ready(); a.beginExploration(15); a.bossProgress.bosses[static_cast<std::size_t>(BossId::TonkotsuTitan)].defeated=true; a.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true; // gate guards and ambushes: the soak oscillates Market/Canal through the Canal west gate, which the Titan guards, and open-gate ambushes pick the destination's undefeated boss (the Kettle Warden for the Canal). Its random input never confirms or dodges an ambush, so the Canal's bosses are beaten in setup: the soak measures record identity and winter visits, not gate blocks or ambushes (the copy below inherits it)
  Session b=a; Profiler profiler; profiler.enabled=true;
  std::uint32_t seed=531;
  for(int t=0;t<20000;t++) {

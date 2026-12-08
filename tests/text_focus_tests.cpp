@@ -92,13 +92,14 @@ int main() {
  }
  // --- Arrival banner shape: the ambient branch composes WORCESTER + banner ---
  {
-  for(int a=0;a<10;a++) {
+  for(int a=0;a<kWorldAreas;a++) {
    HEAP_SESSION(s); exploreIn(s,static_cast<AreaId>(a),15);
    s.ambientText.clear(); s.ambientTextTicks=0;
    s.showArrivalBanner();
    require(s.ambientTextTicks==240,"the arrival banner runs 240 ticks");
    const auto ls=linesOf(s.ambientText);
-   require(ls.size()==2,"the arrival banner is two lines");
+   // Two lines, plus the district micro-event line ("[Burnside Fountain Bell] ...") when the area has one today.
+   require(ls.size()==2 || (ls.size()==3 && ls[2].size()>2 && ls[2][0]=='[' && ls[2].find("] ")!=std::string::npos),"the arrival banner is two lines, plus an optional bracketed micro-event line");
    require(ls[0]==std::string("Now entering ")+areaShortName(static_cast<AreaId>(a))+".","the banner names the area first");
    require(!ls[1].empty(),"the banner carries an objective or arrival line");
   }
@@ -176,11 +177,11 @@ int main() {
  }
  {
   std::size_t ml=0,mc=0,mll=0;
-  for(int a=0;a<10;a++) for(unsigned visited:{1u,1023u}) for(int d=0;d<=10;d++) {
+  for(int a=0;a<kWorldAreas;a++) for(unsigned visited:{1u,(1u<<kWorldAreas)-1u}) for(int d=0;d<=kWorldAreas;d++) {
    HEAP_SESSION(s); exploreIn(s,static_cast<AreaId>(a),15);
    s.world.visited=visited;
    for(auto& b:s.bossProgress.bosses) { b.discovered=true; }
-   measureBounds(mapText(s.world,s.bossProgress,d==10?AreaId::Count:static_cast<AreaId>(d),&s.historicalMap),ml,mc,mll);
+   measureBounds(mapText(s.world,s.bossProgress,d==kWorldAreas?AreaId::Count:static_cast<AreaId>(d),&s.historicalMap),ml,mc,mll);
   }
   require(ml<=55,"the map stays within 55 lines (measured 50)");
   require(mc<=2600,"the map stays within 2600 chars (measured 2346)");
