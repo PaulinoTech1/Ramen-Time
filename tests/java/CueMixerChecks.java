@@ -129,6 +129,21 @@ public final class CueMixerChecks {
   check(CueMixer.synth(CueMixer.Kind.CHAT,440,100).length==2866,"chat is pop+100ms tone (2866 samples)");
   check(CueMixer.synth(CueMixer.Kind.PICKUP_FULL,0,0).length==2203,"pickup-full is tone+silence+tone (2203 samples)");
   check(CueMixer.synth(CueMixer.Kind.CLUCK,0,0).length==6834,"cluck is two chirps plus tail (6834 samples)");
+  // Hardened opening fight (Boss 2026-12-08): the Arena Cluck boom is
+  // the LOUD cluck: longer than the ambient cluck, peak amplitude well
+  // above it, unthrottled, combat priority, and routed only on the
+  // Execute frame of BossAttack 29.
+  short[] loud=CueMixer.synth(CueMixer.Kind.ARENA_CLUCK,0,0), quiet=CueMixer.synth(CueMixer.Kind.CLUCK,0,0);
+  int loudPeak=0,quietPeak=0; for(short v:loud) loudPeak=Math.max(loudPeak,Math.abs((int)v)); for(short v:quiet) quietPeak=Math.max(quietPeak,Math.abs((int)v));
+  check(loud.length>=quiet.length && loud.length==9261,"arena cluck is the 420ms thump under the clucks (9261 samples)");
+  check(loudPeak>=quietPeak*3/2,"arena cluck peaks at least 1.5x the ambient cluck ("+loudPeak+" vs "+quietPeak+")");
+  check(CueMixer.Kind.ARENA_CLUCK.throttleMs==0 && CueMixer.Kind.ARENA_CLUCK.priority==3,"arena cluck is unthrottled combat priority");
+  check(CueMixer.Kind.ARENA_CLUCK.ordinal()==CueMixer.Kind.values().length-1,"arena cluck was appended (existing kinds keep their ordinals)");
+  check(CueMixer.arenaCluckBoom(2,29),"Execute + ArenaCluck routes the loud cue");
+  check(!CueMixer.arenaCluckBoom(1,29) && !CueMixer.arenaCluckBoom(0,29) && !CueMixer.arenaCluckBoom(3,29) && !CueMixer.arenaCluckBoom(5,29),"the windup and idle states never route the loud cue");
+  check(!CueMixer.arenaCluckBoom(2,0) && !CueMixer.arenaCluckBoom(2,23) && !CueMixer.arenaCluckBoom(2,28),"other attacks keep the ambient cluck");
+  String activity=read("app/src/main/java/com/ramentime/game/controllers/GameActivity.java");
+  check(activity.contains("CueMixer.arenaCluckBoom((int)snapshot[122],(int)snapshot[123])") && activity.contains("cues.playArenaCluck()"),"GameActivity routes the boom frame to the loud cue");
   check(CueMixer.synth(CueMixer.Kind.PROP_LANDING,0,0).length==7938,"prop landing is the 360ms mix (7938 samples)");
   check(CueMixer.synth(CueMixer.Kind.RAIN,0,0).length==1102,"rain is the 50ms tone (1102 samples)");
   short[] damage=CueMixer.synth(CueMixer.Kind.DAMAGE,0,0);

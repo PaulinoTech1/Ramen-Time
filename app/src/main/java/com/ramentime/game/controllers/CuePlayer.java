@@ -127,6 +127,8 @@ final class CuePlayer {
   * This is the boss's idle-window SOUND, distinct from the Cluck attack,
   * the Cluck-attack damage haptic, and Feedback.Event.Cluck. */
  void playCluck() { offer(CueMixer.Kind.CLUCK,0,0); }
+ /** The Phase 3 Arena Cluck boom: the loud cluck (CueMixer.arenaCluckPcm). */
+ void playArenaCluck() { offer(CueMixer.Kind.ARENA_CLUCK,0,0); }
 
  // Living Arena prop moves: heavier, noisier cues than any egg sound, one per prop.
  void playPropGrab() { offer(CueMixer.Kind.PROP_GRAB,0,0); }

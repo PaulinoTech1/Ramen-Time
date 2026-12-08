@@ -48,7 +48,8 @@ final class CueMixer {
   PROP_GRAB(80,2), PROP_SLAM(0,2), PROP_PIN(0,2), PROP_ROLL(0,2),
   PROP_BLAZE(0,2), PROP_LAUNCH(0,2), PROP_LANDING(0,2),
   BOSS_CUE(450,2), PET_CHIME(300,1), CHEF_CHIME(350,1), SCOOTER_BELL(350,1), REVIVE_CHIME(300,3),
-  TARGET_HIT(40,3), STAGGER_CHIME(250,3);
+  TARGET_HIT(40,3), STAGGER_CHIME(250,3),
+  ARENA_CLUCK(0,3); // appended (Boss 2026-12-08): the Phase 3 boom; unthrottled, one per attack
   final int throttleMs;
   final int priority;
   Kind(int throttleMs,int priority) { this.throttleMs=throttleMs; this.priority=priority; }
@@ -159,6 +160,7 @@ final class CueMixer {
     short[] chirp=concat(sweep(700,200,70),silence(40));
     return concat(concat(chirp,chirp),sweep(650,180,90));
    }
+   case ARENA_CLUCK: return arenaCluckPcm();
    case PROP_GRAB: return mix(sweep(260,620,140),noise(140,.25));
    case PROP_SLAM: return concat(mix(mix(tone(523,260),tone(784,200)),sweep(130,40,260)),mix(noise(220,.6),sweep(90,40,220)));
    case PROP_PIN: return concat(noise(150,.7),mix(sweep(150,45,260),noise(200,.4)));
@@ -176,6 +178,23 @@ final class CueMixer {
    default: return new short[0];
   }
  }
+ /** The hardened opening fight's Phase 3 Arena Cluck (Boss 2026-12-08):
+  * the menacing cluck's chirps at double amplitude (mixed with
+  * themselves, clamped) over a long low thump, so it reads as the
+  * loud one. Played instead of the ambient cluck when the cluck bit
+  * arrives on the boom frame (see arenaCluckBoom). */
+ static short[] arenaCluckPcm() {
+  short[] chirp=concat(sweep(620,170,90),silence(30));
+  short[] clucks=concat(concat(chirp,chirp),sweep(560,140,160));
+  return mix(mix(clucks,clucks),sweep(110,38,420));
+ }
+ /** Boss state Execute (BossState ordinal 2) and attack ArenaCluck
+  * (BossAttack 29, appended 2026-12-08): snapshot[122] and [123]. */
+ static final int BOSS_STATE_EXECUTE=2, ATTACK_ARENA_CLUCK=29;
+ /** True when the cluck sound bit belongs to the Arena Cluck boom,
+  * not the idle-time ambient cluck (which only fires in Flight,
+  * Approach or Recovery, never Execute). */
+ static boolean arenaCluckBoom(int bossState,int bossAttack) { return bossState==BOSS_STATE_EXECUTE && bossAttack==ATTACK_ARENA_CLUCK; }
  /** AAA Slice 1.4: 19 distinct zero-asset PCM signature cues matching boss_arenas.h signatureCueId order. */
  static short[] bossSignaturePcm(int bossIndex) {
   switch(bossIndex) {

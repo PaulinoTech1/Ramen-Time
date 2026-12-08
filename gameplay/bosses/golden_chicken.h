@@ -18,7 +18,8 @@ struct CombatantView { float x{},z{}; bool active{}; bool evading{}; int health{
 enum class BossState { Approach,Telegraph,Execute,Recovery,Defeated,Flight,Transition };
 enum class BossAttack { Cluck,Fire,Electric,Dive,Teleport,Scream,BurntEgg,Peck,Grab,Charge,
   Orbit,Thunderclap,Scramble,RoyalPeck,Feint,FloorFrenzy,SpiralPeck,TerribleGeometry,PinballPeck,BlackHole,EmberRing,TripleVolley,
-  ScorchedEarth,EchoCluck,PhoenixDive,AshVolley,TriplePeck,VenomFrenzy };
+  ScorchedEarth,EchoCluck,PhoenixDive,AshVolley,TriplePeck,VenomFrenzy,
+  WingSweep,ArenaCluck }; // 28-29 appended for the hardened opening fight (Boss 2026-12-08)
 struct BossTelemetry {
  long attacksInitiated{},attacksHit{},damageDealt{},eggsBlocked{},dodgesSeen{};
  long transitions{},rebounds{},wallStuns{},selfStuns{},combos{},chains{};
@@ -78,6 +79,75 @@ struct GoldenChicken {
  // (3.0 units/sec at 60Hz). Walk speed is 4.0/sec, a dodge is 10/sec for
  // 0.18s, so walking alone only slowly escapes and dodging twice clears it.
  static constexpr float kBlackHoleRadius{3.f},kBlackHolePull{0.05f},kBlackHoleTicks{180.f};
+ // ---- Hardened opening fight (Boss 2026-12-08) ----------------------
+ // "The first boss fight is too easy, the companions help out too much."
+ // Three party-wide pressure attacks, live only while pressureAttacks is
+ // set. The Arena copies Arena::chickenPressureEnabled into it every
+ // tick; Session turns that on for the live main arena (the opening
+ // Golden Chicken fight) next to combatJuiceEnabled. Direct-Arena
+ // fixtures, the host bench and the regional rematch (its own
+ // GoldenChicken inside RegionalBossEncounter) leave it false, so
+ // their behavior and HOST_BENCH_CHECKSUM are unchanged by construction.
+ // All of this state is TRANSIENT: nothing below is serialized (RTARENA
+ // stays v7, same 43 records). A restore mid-attack drops the knockback
+ // and suck-back (the player is simply released), never strands anyone.
+ bool pressureAttacks{};
+ // Phase 1 Wing Sweep: the chicken strides in on its target (0.09/tick,
+ // stopping 2.0 away) and turns the wing with it through the windup, then
+ // stands and locks for the last kWingLockTicks (the drawn wedge moves
+ // with it, so the picture is always the hit), then
+ // strikes the front wedge (reach 3.6, about 78 degrees each side) on
+ // Execute tick 1 and flings whoever it hits; a shock ring then
+ // spreads from the boss at 0.25/tick to radius 6 and hits anyone in its
+ // 0.6-wide band once. From Execute tick 20 to 60 the extended wing
+ // sucks the struck players back toward its tip at 0.2/tick (12 u/s,
+ // well over the 4.0 u/s walk): walking alone cannot escape, a dodge
+ // breaks the hold outright. A player dragged all the way in is clamped
+ // (one more hit) and released.
+ static constexpr float kWingReach{3.6f},kWingTip{1.2f},kWingShockSpeed{.25f},kWingShockBand{.6f},kWingShockMax{6.f},kWingFlingSpeed{.36f},kWingFlingDecay{.9f},kWingSuckPull{.2f},kWingClampRadius{1.f},kWingBounceKeep{.7f},kWingWedgeCos{.2f},kWingStride{.09f},kWingCloseIn{2.f};
+ static constexpr int kWingStrikeDamage{24},kWingShockDamage{16},kWingClampDamage{16},kWingFlingTicks{18},kWingSuckStart{20},kWingSuckEnd{60},kWingLockTicks{15};
+ unsigned wingCaughtMask{}; // struck players the wing may still suck back
+ unsigned wingShockMask{};  // players the shock ring already hit this attack
+ float wingTipX() const { return x+directionX*kWingTip; }
+ float wingTipZ() const { return z+directionZ*kWingTip; }
+ bool wingStrikes(float px,float pz) const { // front wedge, reach 3.6
+  if(state!=BossState::Execute || attack!=BossAttack::WingSweep || elapsed!=1) return false;
+  const float dx=px-x,dz=pz-z,d2=dx*dx+dz*dz;
+  // The Wedge zone rule exactly (apex exclusion 0.5, cos half-angle 0.2,
+  // about 78 degrees each side): the drawn wedge is the hit.
+  return d2>.25f && d2<=kWingReach*kWingReach && dx*directionX+dz*directionZ>=kWingWedgeCos*std::sqrt(d2);
+ }
+ float wingShockRadius() const { return std::min(kWingShockMax,kWingShockSpeed*static_cast<float>(elapsed)); }
+ bool wingShockActive() const { return state==BossState::Execute && attack==BossAttack::WingSweep && elapsed>=1 && kWingShockSpeed*static_cast<float>(elapsed)<=kWingShockMax+kWingShockBand; }
+ bool wingShockHits(float px,float pz) const {
+  if(!wingShockActive()) return false;
+  const float r=wingShockRadius(),d=std::sqrt(distance2(px,pz,x,z)); return d<=r && d>=r-kWingShockBand;
+ }
+ bool wingSuckActive() const { return state==BossState::Execute && attack==BossAttack::WingSweep && elapsed>=kWingSuckStart && elapsed<=kWingSuckEnd; }
+ // Phase 2 Black Hole, hardened: radius 6 (most of the arena) and a pull
+ // that grows toward the core, 0.03/tick (1.8 u/s) at the rim to 0.08/tick
+ // (4.8 u/s) at the center. A 4.0 u/s walk escapes anywhere outside
+ // d=1.6; inside that a dodge (10 u/s, net of the pull) gets the player
+ // out. That same d<=1.6 core (the boss body blocks the inner 1.12)
+ // crushes for 6 every 45 ticks (on top of the Phase 2 flame aura there).
+ static constexpr float kHardBlackHoleRadius{6.f},kHardPullRim{.03f},kHardPullCore{.08f},kBlackHoleCoreRadius{1.6f};
+ static constexpr int kBlackHoleCoreDamage{6},kBlackHoleCoreInterval{45};
+ float blackHoleRadius() const { return pressureAttacks?kHardBlackHoleRadius:kBlackHoleRadius; }
+ float blackHolePullAt(float d) const {
+  if(!pressureAttacks) return kBlackHolePull;
+  const float t=std::clamp(1.f-d/kHardBlackHoleRadius,0.f,1.f); return kHardPullRim+(kHardPullCore-kHardPullRim)*t;
+ }
+ // Phase 3 Arena Cluck: every kArenaCluckInterval idle-or-approach ticks
+ // the next attack is forced to a loud cluck (no RNG drawn). A 50-tick
+ // windup, then the boom on Execute tick 1 shakes the whole arena: every
+ // connected player who is not mid-dodge takes 14 and staggers 30 ticks
+ // (stun immunity respected). Dodging through the boom avoids all of it.
+ static constexpr int kArenaCluckInterval{240},kArenaCluckDamage{14},kArenaCluckStagger{30},kArenaCluckShakeTicks{40};
+ static constexpr float kArenaCluckShake{.5f};
+ int arenaCluckCountdown{kArenaCluckInterval};
+ bool arenaCluckDone{};  // the boom already resolved this attack (a held boss can sit on Execute tick 1 twice)
+ bool pressureCallout{}; // a hardened attack just began its windup: Session shows its callout once and clears this
+ bool arenaCluckBoom() const { return state==BossState::Execute && attack==BossAttack::ArenaCluck && elapsed==1; }
  int timer{60},elapsed{},target{},orbLife{},phase{1}; unsigned hitMask{},ringDodgeMask{}; bool selfStunned{},ordinary{};
  std::uint32_t seed{0x52414d45u};
  // Phase transitions (explicit state, not an instant swap).
@@ -168,6 +238,8 @@ struct GoldenChicken {
    case BossAttack::TriplePeck: return 21;
    case BossAttack::VenomFrenzy: return 38;
    case BossAttack::BlackHole: return 45;
+   case BossAttack::WingSweep: return 40;
+   case BossAttack::ArenaCluck: return 50;
    default: return 46; // Cluck/Fire/Electric/BurntEgg/Orbit/Thunderclap/Scramble/Feint/EmberRing/TripleVolley/EchoCluck/AshVolley
   }
  }
@@ -189,6 +261,8 @@ struct GoldenChicken {
    case BossAttack::TerribleGeometry: return 150;
    case BossAttack::PinballPeck: return 90;
    case BossAttack::BlackHole: return 180; // the well pulls for 3s
+   case BossAttack::WingSweep: return 62; // strike, shock ring, then the suck-back window (20-60); combos into Royal Peck
+   case BossAttack::ArenaCluck: return 30; // the boom lands on tick 1; the rest is the shake
    case BossAttack::EmberRing: return 30; // the ring plants at Execute entry; the hazards persist 180 ticks
    case BossAttack::Fire: case BossAttack::Dive: case BossAttack::PhoenixDive: return 30;
    case BossAttack::ScorchedEarth: return 30;
@@ -239,6 +313,7 @@ struct GoldenChicken {
  bool danger(float px,float pz) const {
   if(ringImpact) return distance2(px,pz,x,z)<=9; // transition ring, radius 3.0
   if(state!=BossState::Execute) return false;
+  if(attack==BossAttack::WingSweep || attack==BossAttack::ArenaCluck) return false; // multi-hit: resolved by stepChickenPressure (arena.h), not the one-hit loop
   if(attack==BossAttack::Cluck) return impact && distance2(px,pz,x,z)<=9;
   if(attack==BossAttack::Thunderclap) return impact && distance2(px,pz,x,z)<=(elapsed>=30?20.25f:9.f);
   if(attack==BossAttack::EchoCluck) return impact && distance2(px,pz,x,z)<=(elapsed>=30?20.25f:9.f);
@@ -298,6 +373,11 @@ struct GoldenChicken {
    case BossAttack::VenomFrenzy: out.add({ZoneKind::Circle,false,frenzyX,frenzyZ,1.f}); break;
    case BossAttack::SpiralPeck: out.add({ZoneKind::Circle,false,spiralPX,spiralPZ,1.f}); break;
    case BossAttack::Fire: out.add({ZoneKind::Cone,false,x,z,5.f,directionX,directionZ,.68f}); break;
+   case BossAttack::WingSweep: // the wing's front half-circle, then the spreading shock ring (drawn at its outer edge)
+    if(state==BossState::Telegraph || elapsed<=1) out.add({ZoneKind::Wedge,false,x,z,kWingReach,directionX,directionZ,kWingWedgeCos});
+    if(state==BossState::Execute && wingShockActive()) out.add({ZoneKind::Circle,false,x,z,wingShockRadius()});
+    break;
+   case BossAttack::ArenaCluck: out.add({ZoneKind::Circle,false,x,z,24.f}); break; // the boom reaches the whole arena (|x|<=11, |z|<=6 from anywhere): only a dodge avoids it
    default: break;
   }
   return out;
@@ -331,6 +411,8 @@ struct GoldenChicken {
    case BossAttack::ScorchedEarth: return 0; // hazard standing damage only, via the hazard loop
    case BossAttack::TriplePeck: return 18; // per hit, Peck tier
    case BossAttack::VenomFrenzy: return 12; // per zone, plus poison
+   case BossAttack::WingSweep: return kWingStrikeDamage; // the strike; the ring and the clamp have their own numbers
+   case BossAttack::ArenaCluck: return kArenaCluckDamage;
    default: return 0; // Orbit/Feint deal no damage
   }
  }
@@ -370,8 +452,8 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,12>
  // Weighted, contextual selection. Never uniform random, never a repeat of the
  // immediately previous attack, never an attack the context forbids.
  struct Choice { BossAttack attack; int weight; };
- Choice pool[11]; int n = 0;
- auto add = [&](BossAttack a, int w) { if(w > 0 && n < 11) pool[n++] = {a, w}; };
+ Choice pool[12]; int n = 0;
+ auto add = [&](BossAttack a, int w) { if(w > 0 && n < 12) pool[n++] = {a, w}; };
  float td = std::sqrt(distance2(x, z, players[tgt].x, players[tgt].z));
  bool far = td > 6.f, near = td < 3.f;
  if(phase == 1) {
@@ -385,6 +467,7 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,12>
   add(BossAttack::RoyalPeck, closeTicks[tgt] >= 120 ? 3 : 0);
   add(BossAttack::TripleVolley, 3);
   add(BossAttack::ScorchedEarth, 1);
+  add(BossAttack::WingSweep, pressureAttacks ? (near ? 6 : 4) : 0); // hardened opening fight only; 0 adds nothing, so the unhardened pool and its RNG draws are unchanged
   add(BossAttack::EchoCluck, 3); // Phase 1 pool is now exactly full at 11 entries when RoyalPeck is available (grown from 9 for Scorched Earth + Echo Cluck, Boss 2026-11-19).
  } else if(phase == 2) {
   add(BossAttack::Fire, far ? 5 : 3);
@@ -425,7 +508,8 @@ inline BossAttack GoldenChicken::selectAttack(const std::array<CombatantView,12>
 }
 inline void GoldenChicken::startTelegraph(BossAttack a, const std::array<CombatantView,12>& players, int tgt) {
  clearVolley();
- attack = a; target = tgt; state = BossState::Telegraph; elapsed = 0; hitMask = 0;
+ attack = a; target = tgt; state = BossState::Telegraph; elapsed = 0; hitMask = 0; wingCaughtMask = 0; wingShockMask = 0; arenaCluckDone = false;
+ pressureCallout = pressureAttacks && (a == BossAttack::WingSweep || a == BossAttack::ArenaCluck || a == BossAttack::BlackHole);
  timer = telegraphTicks(a) + telegraphBonus; telegraphBonus = 0;
  rebounds = 0; wallCooldown = 0; // ricochet counts are per attack, never carried over
  ++telemetry.attacksInitiated;
@@ -483,13 +567,15 @@ inline void GoldenChicken::maybeArmCombo() {
  BossAttack follow = BossAttack::Cluck; bool has = false;
  if(phase == 1) {
   switch(attack) {
+   case BossAttack::Thunderclap: if(pressureAttacks) { follow = BossAttack::WingSweep; has = true; } break; // hardened only: the clap opens into a wing sweep
    case BossAttack::Fire: follow = BossAttack::Dive; has = true; break;
    case BossAttack::Cluck: follow = BossAttack::RoyalPeck; has = true; break;
    case BossAttack::Electric: follow = BossAttack::Dive; has = true; break;
-   case BossAttack::Dive: follow = BossAttack::Electric; has = true; break;
+   case BossAttack::Dive: follow = pressureAttacks ? BossAttack::WingSweep : BossAttack::Electric; has = true; break; // hardened: the landing becomes a wing sweep
    case BossAttack::Scramble: follow = BossAttack::Fire; has = true; break;
    case BossAttack::ScorchedEarth: follow = BossAttack::Fire; has = true; break;
    case BossAttack::EchoCluck: follow = BossAttack::RoyalPeck; has = true; break;
+   case BossAttack::WingSweep: follow = BossAttack::RoyalPeck; has = true; break; // the clamped player lands in front of the beak
    default: break;
   }
  } else if(phase == 2) {
@@ -517,7 +603,7 @@ inline void GoldenChicken::maybeArmCombo() {
 }
 inline void GoldenChicken::enterRecovery() {
  clearVolley();
- state = BossState::Recovery; timer = recoveryTicks(phase); height = 0; orbActive = false; impact = false; blackHoleActive = false;
+ state = BossState::Recovery; timer = recoveryTicks(phase); height = 0; orbActive = false; impact = false; blackHoleActive = false; wingCaughtMask = 0;
 }
 inline void GoldenChicken::ricochetMove(float speed, float steerX, float steerZ) {
  // Axis-aligned walls: v' = v - 2(v.n)n is exactly negating the hit component.
@@ -552,6 +638,7 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
   if(distance2(x, z, players[i].x, players[i].z) < 4.f) closeTicks[i] = std::min(1000, closeTicks[i] + 1); else closeTicks[i] = 0;
  }
  for(int i = 0; i < 4; ++i) { hazardFresh[i]=false; if(hazardActive[i] && --hazardTimer[i] <= 0) { hazardActive[i] = false; hazardPoison[i] = false; } }
+ if(pressureAttacks && phase == 3 && arenaCluckCountdown > 0 && state != BossState::Telegraph && state != BossState::Execute) --arenaCluckCountdown;
  if(state == BossState::Transition) {
   height = 0;
   if(--timer <= 0) { completeTransition(); ringImpact = true; }
@@ -582,8 +669,15 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
   }
   if(--timer <= 0) {
    int tgt = selectTarget(players, alive, count);
-   BossAttack chosen = selectAttack(players, alive, count, tgt);
-   startTelegraph(chosen, players, tgt);
+   if(pressureAttacks && phase == 3 && arenaCluckCountdown <= 0) {
+    // The loud cluck is on a clock, not the dice: no RNG is drawn, so the
+    // attack after it rolls exactly as it would have.
+    arenaCluckCountdown = kArenaCluckInterval; lastAttack = BossAttack::ArenaCluck;
+    startTelegraph(BossAttack::ArenaCluck, players, tgt);
+   } else {
+    BossAttack chosen = selectAttack(players, alive, count, tgt);
+    startTelegraph(chosen, players, tgt);
+   }
   }
  } else if(state == BossState::Telegraph) {
   // The fire cone visibly follows its target during windup, then locks
@@ -599,6 +693,11 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
   // A player observed dodging during the windup teaches the boss to vary timing.
   for(int i = 0; i < 12; ++i) if(players[i].active && players[i].evading) { dodgedLast[i] = true; ++telemetry.dodgesSeen; }
   if(attack == BossAttack::Dive || attack == BossAttack::PhoenixDive) height = 1.8f;
+  if(attack == BossAttack::WingSweep && timer > kWingLockTicks && players[target].active) { // the wing turns with its target, then locks: dodge or step out of the locked wedge
+   const float dx=players[target].x-x,dz=players[target].z-z,d=std::sqrt(dx*dx+dz*dz);
+   if(d>.001f) { directionX=dx/d; directionZ=dz/d; }
+   if(d>kWingCloseIn) { x=std::clamp(x+directionX*kWingStride,kMinX,kMaxX); z=std::clamp(z+directionZ*kWingStride,kMinZ,kMaxZ); } // it strides in on its target; it stands still for the locked part
+  }
   if(--timer <= 0) {
    state = BossState::Execute; elapsed = 0; timer = executeTicks(attack); poisonPoolPlanted=false;
    if(attack == BossAttack::BurntEgg) { orbActive = true; orbLife = 60; orbX = orbPreviousX = x; orbZ = orbPreviousZ = z; orbVX = directionX * kBurntStep; orbVZ = directionZ * kBurntStep; }
@@ -670,6 +769,7 @@ inline void GoldenChicken::step(const std::array<CombatantView,12>& players) {
  } else if(state == BossState::Execute) {
   ++elapsed;
   if(attack == BossAttack::Cluck || attack == BossAttack::Peck || attack == BossAttack::Grab || attack == BossAttack::RoyalPeck) impact = elapsed == 1;
+  if(attack == BossAttack::WingSweep || attack == BossAttack::ArenaCluck) impact = elapsed == 1;
   if(attack == BossAttack::Scream) {
    impact = elapsed == 1 || (screamSecond && elapsed == 30);
    if(screamSecond && elapsed == 30) hitMask = 0; // second pulse may hit again
