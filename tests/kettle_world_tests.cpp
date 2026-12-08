@@ -50,16 +50,16 @@ int main() {
   const auto before=worldText(w,15,false,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,kettleTitan);
   require(before.find("BURIED canal")!=std::string::npos,"the Canal keeps its buried-canal line");
   require(before.find("Kettle Warden")!=std::string::npos,"the Canal names the Kettle Warden challenge");
-  require(before.find("Press Confirm to challenge it")!=std::string::npos,"the Canal tells the player how to challenge it");
+  require(before.find("Press Confirm twice to challenge it")!=std::string::npos,"the Canal tells the player how to challenge it");
   const auto after=worldText(w,15,true,false,false,false,false,false,false,false,false,false,false,false,false,0,false,false,false,false,false,false,false,false,false,false,false,false,false,kettleTitan);
   require(after.find("liberated")!=std::string::npos,"a liberated Canal says so");
   // Liberating the Kettle Warden removes only its challenge. The Canal
   // also holds the Tonkotsu Titan (Susano M6, a separate unliberated
   // challenge), so the area still offers a challenge until that is beaten.
-  require(after.find("Kettle Warden enforces the three-ajitama rule here. Press Confirm to challenge it.")==std::string::npos,"a liberated Canal offers no Kettle Warden challenge");
-  require(after.find("Tonkotsu Titan stirs the underground laboratory here. Press Confirm to challenge it.")!=std::string::npos,"the Tonkotsu Titan challenge remains until it is liberated");
+  require(after.find("Kettle Warden enforces the three-ajitama rule here. Press Confirm twice to challenge it.")==std::string::npos,"a liberated Canal offers no Kettle Warden challenge");
+  require(after.find("Tonkotsu Titan stirs the underground laboratory here. Press Confirm twice to challenge it.")!=std::string::npos,"the Tonkotsu Titan challenge remains until it is liberated");
   const auto both=worldText(w,15,true,false,false,true);
-  require(both.find("Press Confirm to challenge it")==std::string::npos,"a fully liberated Canal offers no challenge");
+  require(both.find("Press Confirm twice to challenge it")==std::string::npos,"a fully liberated Canal offers no challenge");
  }
  // --- Interact at the pressure house starts the fight (solo) ---
  {
@@ -68,7 +68,7 @@ int main() {
   s.step(in,1); // clear the post-enter hold
   s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
   auto press=idle(); press[0].interact=true;
-  s.step(press,1);
+  s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge (playtest 2026-12-08)
   require(s.regionalActive(),"interact at the pressure house starts the Kettle Warden fight");
   require(s.regional->bossHealth()==400,"solo Kettle Warden has 400 HP");
   require(kettle(s).discovered && kettle(s).encountered,"the Warden is discovered and encountered on fight start");
@@ -83,7 +83,7 @@ int main() {
   s.step(in,1);
   s.world.walkers[0].x=0; s.world.walkers[0].z=0;
   auto press=idle(); press[0].interact=true;
-  s.step(press,1);
+  s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge (playtest 2026-12-08)
   require(!s.regionalActive(),"interact away from the pressure house starts no fight");
  }
  // --- Landing the killing egg records victory, liberation, and the seal ---
@@ -91,7 +91,7 @@ int main() {
   Session s; exploreIn(s,AreaId::Canal,1);
   auto in=idle(); s.step(in,1);
   s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.regionalActive(),"the fight starts");
   resolveIntro(s,1); // the entrance cinematic runs before combat: the killing egg must wait for it
   // Pin the boss in front of player 0 and weaken it to one egg.
@@ -121,7 +121,7 @@ int main() {
   r.discovered=true; r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true; r.bestPhase=1; r.victoryCount=1;
   auto in=idle(); s.step(in,1);
   s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(!s.regionalActive(),"a defeated Warden cannot be challenged again");
  }
  // --- A party wipe ends the fight with no progress lost ---
@@ -129,7 +129,7 @@ int main() {
   Session s; exploreIn(s,AreaId::Canal);
   auto in=idle(); s.step(in,15);
   s.world.walkers[0].x=5.f; s.world.walkers[0].z=-2.f;
-  auto press=idle(); press[0].interact=true; s.step(press,15);
+  auto press=idle(); press[0].interact=true; s.step(press,15); s.step(idle(),15); s.step(press,15); // two-press deliberate challenge
   require(s.regionalActive(),"the fight starts");
   resolveIntro(s,15); // the entrance cinematic runs before combat
   for(unsigned i=0;i<4;i++) s.regional->arena().players[i].health=0;

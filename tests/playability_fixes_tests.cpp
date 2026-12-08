@@ -1,0 +1,119 @@
+// Playability fixes from Boss's 2026-12-08 playtest (defects 1-9):
+// Technocopia recovery, deliberate boss challenge, facade door,
+// prop collision, regional arena camera, gate legibility.
+#include <cmath>
+#include <iostream>
+#include <memory>
+#include <string>
+#include "gameplay/material_kit.h"
+#include "gameplay/session.h"
+#define HEAP_SESSION(name) auto name##Storage=std::make_unique<Session>(); Session& name=*name##Storage
+static int checks{};
+static void require(bool ok,const char* what) { ++checks; if(!ok) { std::cerr<<"FAIL: "<<what<<"\n"; std::exit(1); } }
+using namespace ramen;
+using Inputs=std::array<Input,12>;
+static Inputs idle() { Inputs in{}; for(auto& i:in) i.connected=true; return in; }
+static bool has(const std::string& s,const char* f) { return s.find(f)!=std::string::npos; }
+static void exploreIn(Session& s,AreaId area,unsigned presence=1) {
+ s.opening.stage=OpeningStage::Fight;
+ s.progress.beginRun(RunKind::Opening);
+ s.arena=makeOpeningFight(); s.applyBuilds(); s.arena.setPresence(presence);
+ s.meal.beginFight();
+ s.progress.result=RunResult::Victory;
+ s.progress.openingVictory=true;
+ s.world.enter(presence);
+ s.world.area=area;
+ s.world.gateCooldown=0;
+ s.step(idle(),presence); // release the requireRelease latch
+}
+static void pressInteract(Session& s,unsigned presence=1) {
+ auto in=idle(); in[0].interact=true; s.step(in,presence);
+}
+static void releaseInteract(Session& s,unsigned presence=1) { s.step(idle(),presence); }
+int main() {
+ // 1. Technocopia: Collect retreat always recovers; exit spawns at the door.
+ {
+  DistrictWorld w; w.enter(1); w.area=AreaId::TechnocopiaLobby;
+  require(w.retreatToMarket(1),"Collect retreat works from the Technocopia lobby");
+  require(w.area==AreaId::Market,"retreat lands in the Market");
+  DistrictWorld w2; w2.enter(1); w2.area=AreaId::TechnocopiaResearch;
+  require(w2.retreatToMarket(1),"Collect retreat works from floor 6");
+  DistrictWorld w3; w3.enter(1); w3.area=AreaId::TechnocopiaLobby;
+  require(w3.exitTechnocopia(1),"lobby exit works");
+  const auto& p=w3.walkers[0];
+  require(std::abs(p.x-kTechnocopiaEntranceX)<3.f && p.z<0.f,"exit spawns by the Technocopia door, not the rail platform");
+  require(!w3.nearRailPlatform(0),"exit spawn is outside the Rail Conductor trigger");
+ }
+ // 2+5a. Boss challenge is deliberate: first Confirm warns, second starts.
+ // Rail Conductor (pet-the-cat accident) and Chalk Comb (too easy to start).
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::PortlandStreet);
+  s.world.walkers[0]={kRailPlatformX,kRailPlatformZ};
+  pressInteract(s);
+  require(!s.regionalActive(),"first Confirm at the rail platform does not start the fight");
+  require(has(s.ambientText,"again"),"first Confirm explains the second press");
+  releaseInteract(s); pressInteract(s);
+  require(s.regionalActive(),"second Confirm starts the Rail Conductor fight");
+ }
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
+  s.world.walkers[0]={kGeometryHallX,kGeometryHallZ};
+  pressInteract(s);
+  require(!s.regionalActive(),"first Confirm at the geometry hall does not start the Chalk Comb");
+  releaseInteract(s); pressInteract(s);
+  require(s.regionalActive(),"second Confirm starts the Chalk Comb fight");
+ }
+ // 3. Facade door reads as a door: a tall ground-level door slab at the
+ // centre bay, distinct from the window rhythm.
+ {
+  const Model m=buildBrickFacade(7,3,BrickVariant::AgeLight,163);
+  bool door=false;
+  for(const auto& part:m.parts) {
+   float minX=1e9f,maxX=-1e9f,minY=1e9f,maxY=-1e9f;
+   for(const auto& v:part.mesh.vertices) {
+    minX=std::min(minX,v.x); maxX=std::max(maxX,v.x);
+    minY=std::min(minY,v.y); maxY=std::max(maxY,v.y);
+   }
+   const float cx=(minX+maxX)/2.f;
+   if(std::abs(cx)<0.6f && minY<0.15f && (maxY-minY)>1.3f && (maxX-minX)<1.1f) door=true;
+  }
+  require(door,"brick facade centre bay is a ground-level door, not a window");
+ }
+ // 4. Prop collision: the Common fountain and a Canal boss house are solid.
+ {
+  DistrictWorld w; w.enter(1); w.area=AreaId::WorcesterCommon; w.gateCooldown=0;
+  w.walkers[0]={0.f,2.2f};
+  for(int t=0;t<120;t++) { auto in=idle(); in[0].z=-1.f; w.step(in,1); }
+  const float d=std::sqrt(w.walkers[0].x*w.walkers[0].x+w.walkers[0].z*w.walkers[0].z);
+  require(d>1.1f,"player cannot walk through the Burnside Fountain");
+ }
+ {
+  DistrictWorld w; w.enter(1); w.area=AreaId::Canal; w.gateCooldown=0;
+  w.walkers[0]={kPressureHouseX,kPressureHouseZ+2.2f};
+  for(int t=0;t<120;t++) { auto in=idle(); in[0].z=-1.f; w.step(in,1); }
+  const float dx=w.walkers[0].x-kPressureHouseX,dz=w.walkers[0].z-kPressureHouseZ;
+  require(std::sqrt(dx*dx+dz*dz)>0.55f,"player cannot walk through the Canal pressure house");
+ }
+ // 5b. Regional arena camera: exploration pan must not warp the arena.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::WorcesterCommon);
+  s.world.walkers[0]={kGlassGardenX,kGlassGardenZ};
+  for(int t=0;t<5;t++) s.step(idle(),1);
+  require(s.startRegionalFight(BossId::Glassbeak,1),"Glassbeak fight starts");
+  for(int t=0;t<5;t++) s.step(idle(),1);
+  const auto f=s.camera.frame();
+  require(std::abs(f.panX)<1.5f && std::abs(f.panZ)<1.5f,"regional arena camera is centred on the arena, not the exploration trigger");
+ }
+ // 6+7. Gate legibility: approaching a tour-locked gate explains the lock
+ // before the player is inside the trigger disc.
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::SouthbridgeStreet);
+  s.progress.defeats=1; s.progress.result=RunResult::Defeat; s.progress.openingVictory=false; s.progress.genoGreeted=true;
+  // West gate at x=-6; stand 2.2 east of it, outside the trigger disc.
+  s.world.walkers[0]={-3.8f,0.f};
+  const std::string lines=s.gatePromptLines(1);
+  require(has(lines,"tour"),"approaching the locked Southbridge gate explains the tour lock");
+ }
+ std::cout<<"playability_fixes: "<<checks<<" checks passed\n";
+ return 0;
+}

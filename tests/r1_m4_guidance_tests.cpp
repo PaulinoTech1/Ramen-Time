@@ -62,7 +62,7 @@ static std::string expectedInArea(BossId seal,bool discovered,int seals) {
  const std::string name=discovered&&bdef!=nullptr?bdef->displayName:"A seal holder";
  const char* venue=bossVenue(seal);
  const std::string sealsText="Seals "+std::to_string(seals)+"/"+std::to_string(kSealCount)+". ";
- if(venue==nullptr) return std::string("Next: ")+name+(discovered?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Press Confirm to challenge it.";
+ if(venue==nullptr) return std::string("Next: ")+name+(discovered?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Press Confirm twice to challenge it.";
  return std::string("Next: ")+name+(discovered?" holds a seal at the ":" waits at the ")+venue+", here "+areaShortPhrase(area)+". "+sealsText+"Walk to the "+venue+" and press Confirm to challenge it.";
 }
 static void requireNoBossName(const std::string& text,const char* what) {

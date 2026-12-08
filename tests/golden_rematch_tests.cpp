@@ -192,15 +192,15 @@ int main() {
   require(!s.world.nearGoldenRematch(0),"the rematch trigger is Market-only");
   DistrictWorld w; w.enter(15); w.area=AreaId::Market;
   require(worldText(w,15).find("Golden Chicken")==std::string::npos,"without the seals the Market names no rematch");
-  require(worldText(w,15,false,false,false,false,false,false,false,false,true,false).find("All fourteen seals are collected. Press Confirm to challenge it for the final rematch.")!=std::string::npos,"with fourteen seals the Market names the final rematch");
-  require(worldText(w,15,false,false,false,false,false,false,false,false,false,true).find("Press Confirm to challenge it again.")!=std::string::npos,"after the defeat the Market offers the rematch again");
+  require(worldText(w,15,false,false,false,false,false,false,false,false,true,false).find("All fourteen seals are collected. Press Confirm twice to challenge it for the final rematch.")!=std::string::npos,"with fourteen seals the Market names the final rematch");
+  require(worldText(w,15,false,false,false,false,false,false,false,false,false,true).find("Press Confirm twice to challenge it again.")!=std::string::npos,"after the defeat the Market offers the rematch again");
  }
  // --- Interact at the rematch spot starts the fight (solo, fourteen seals) ---
  {
   Session s; exploreIn(s,AreaId::Market,1); grantSeals(s,14);
   auto in=idle(); s.step(in,1); // clear the post-enter hold
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.regionalActive(),"interact at the rematch spot starts the final Golden Chicken fight");
   require(s.regional->id()==BossId::GoldenChicken,"the fight is the Golden Chicken");
   require(s.regional->bossHealth()==1200,"solo rematch has 1200 HP");
@@ -214,7 +214,7 @@ int main() {
   Session s; exploreIn(s,AreaId::Market,1); grantSeals(s,14);
   auto in=idle(); s.step(in,1);
   s.world.walkers[0].x=0; s.world.walkers[0].z=0;
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(!s.regionalActive(),"interact away from the rematch spot starts no fight");
  }
  // --- Landing the killing egg records the Golden defeat, phase 3, no seal ---
@@ -222,7 +222,7 @@ int main() {
   Session s; exploreIn(s,AreaId::Market,1); grantSeals(s,14);
   auto in=idle(); s.step(in,1);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.regionalActive(),"the fight starts");
   resolveIntro(s,1); // the entrance cinematic runs before combat: the killing egg must wait for it
   killWithEgg(s,1);
@@ -246,7 +246,7 @@ int main() {
   r.discovered=true; r.encountered=true; r.defeated=true; r.restaurantLiberated=true; r.rewardClaimed=true; r.bestPhase=3; r.victoryCount=1;
   auto in=idle(); s.step(in,1);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.regionalActive(),"a defeated Golden Chicken can be challenged again");
   require(s.regional->bossHealth()==1200,"the rematch resets to full HP");
   resolveIntro(s,1);
@@ -259,7 +259,7 @@ int main() {
   Session s; exploreIn(s,AreaId::Market); grantSeals(s,14);
   auto in=idle(); s.step(in,15);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
-  auto press=idle(); press[0].interact=true; s.step(press,15);
+  auto press=idle(); press[0].interact=true; s.step(press,15); s.step(idle(),15); s.step(press,15); // two-press deliberate challenge
   require(s.regionalActive(),"the fight starts");
   resolveIntro(s,15);
   for(unsigned i=0;i<4;i++) s.regional->arena().players[i].health=0;
@@ -283,7 +283,7 @@ int main() {
   require(unlockDomain(s.domain),"the Domain unlocks in the test session (the Convergence already happened)");
   auto in=idle(); s.step(in,1);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.regionalActive(),"the fight starts");
   resolveIntro(s,1);
   // A fresh press after a release spends the charge.
@@ -308,7 +308,7 @@ int main() {
   require(unlockDomain(s.domain),"the Domain unlocks in the test session");
   auto in=idle(); s.step(in,1);
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.regionalActive(),"the fight starts");
   resolveIntro(s,1);
   killWithEgg(s,1);

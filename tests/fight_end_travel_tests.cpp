@@ -83,10 +83,11 @@ static bool holdsWindowThenTravels(Session& s,unsigned presence,AreaId start,Are
   // still exactly 29 steps before the cooldown check below.
   if(t==14) s.step(gatePress(),presence);
   else s.step(idle(),presence);
-  if(s.world.area!=start) return false;
+  if(s.world.area!=start) { std::cerr<<"holdsWindow: travelled early at t="<<t<<" cooldown="<<s.world.gateCooldown<<"\n"; return false; }
  }
- if(s.world.gateCooldown!=1) return false;
+ if(s.world.gateCooldown!=1) { std::cerr<<"holdsWindow: cooldown="<<s.world.gateCooldown<<" pos="<<s.world.walkers[0].x<<","<<s.world.walkers[0].z<<" gateSide="<<s.world.gateSide(0)<<"\n"; return false; }
  s.step(gatePress(),presence);
+ if(!(s.world.area==dest && s.world.gateCooldown==30)) std::cerr<<"holdsWindow: final area="<<static_cast<int>(s.world.area)<<" cooldown="<<s.world.gateCooldown<<" pos="<<s.world.walkers[0].x<<","<<s.world.walkers[0].z<<" gateSide="<<s.world.gateSide(0)<<"\n";
  return s.world.area==dest && s.world.gateCooldown==30;
 }
 int main() {
@@ -97,7 +98,7 @@ int main() {
   s.step(idle(),1); // clear the post-enter hold
   s.world.walkers[0]={0.f,9.28f};
   require(s.world.nearGeometryHall(0) && s.world.nearGate(0),"the walker stands in the trigger and the gate zone at once");
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.regionalActive() && s.regional->id()==BossId::ChalkComb,"the press starts the Chalk Comb fight from the gate zone");
   winFight(s,1);
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::ChalkComb)].defeated,"victory records the Chalk Comb defeat");
@@ -112,7 +113,7 @@ int main() {
   s.step(idle(),1);
   s.world.walkers[0]={6.f,-0.8f};
   require(s.world.nearPressureHouse(0) && s.world.nearGate(0),"the walker stands in the trigger/gate lens");
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.regionalActive() && s.regional->id()==BossId::KettleWarden,"the press starts the Kettle fight from the lens");
   winFight(s,1);
   require(s.world.gateCooldown==30,"the lens victory re-arms the cooldown");
@@ -154,7 +155,7 @@ int main() {
   s.step(idle(),1);
   s.world.walkers[0]={-6.2f,-0.6f};
   require(s.world.nearGoldenRematch(0) && s.world.nearGate(0),"the walker stands in the rematch/gate lens");
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.regionalActive() && s.regional->id()==BossId::GoldenChicken,"the press starts the Golden rematch from the lens");
   require(s.regional->bossHealth()==1200,"solo rematch has 1200 HP");
   winFight(s,1);
@@ -204,7 +205,7 @@ int main() {
   s.step(idle(),1);
   s.world.walkers[0]={-6.2f,0.8f};
   require(s.world.nearLedgerOffice(0) && s.world.nearGate(0),"the walker stands in the Census/gate lens");
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.regionalActive() && s.regional->id()==BossId::CensusHen,"the press starts the Census Hen fight");
   winFight(s,1);
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::CensusHen)].defeated,"the Census Hen falls");
@@ -215,7 +216,7 @@ int main() {
   s.world.walkers[0]={-6.2f,-0.8f};
   require(s.world.nearLanternHouse(0) && s.world.nearGate(0),"the walker stands in the Lantern/gate lens");
   s.step(idle(),1);
-  press=idle(); press[0].interact=true; s.step(press,1);
+  press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.regionalActive() && s.regional->id()==BossId::LanternFowl,"the press starts the Lantern Fowl fight");
   winFight(s,1);
   require(s.bossProgress.bosses[static_cast<std::size_t>(BossId::LanternFowl)].defeated,"the Lantern Fowl falls");
@@ -331,7 +332,7 @@ int main() {
   require(s.world.gateCooldown==0,"the enter cooldown is drained");
   s.world.walkers[0]={5.f,-2.f};
   require(s.world.nearConvergenceCircle(0),"the walker stands at the convergence circle");
-  auto press=idle(); press[0].interact=true; s.step(press,1);
+  auto press=idle(); press[0].interact=true; s.step(press,1); s.step(idle(),1); s.step(press,1); // two-press deliberate challenge
   require(s.convergence.stepsDone==1,"the press offers the first Convergence bowl");
   require(s.world.gateCooldown==0 && s.world.area==AreaId::WorcesterCommon,"the Convergence touches neither the cooldown nor the area");
   require(!s.regionalActive(),"the Convergence starts no fight");

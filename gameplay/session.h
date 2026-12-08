@@ -345,6 +345,13 @@ struct Session {
  // zone and area checks at the top of the exploring branch).
  std::optional<BossId> regionalWipeRetry{};
  bool regionalWipeRetryArmed{false};
+ // Deliberate boss challenge (Boss playtest 2026-12-08: petting a cat
+ // started the Rail Conductor; the Chalk Comb was "too easy to
+ // start"). The first Confirm at a boss trigger arms the challenge
+ // and explains itself; a second Confirm within the window starts
+ // the fight. Transient, never saved.
+ std::optional<BossId> pendingBossChallenge{};
+ int pendingBossChallengeTicks{};
  AreaId regionalWipeRetryArea{AreaId::Market}; // latched at the wipe; travel clears the offer
  // Gate boss encounters (transient, never saved): tracks open-gate crossings so
  // interacting with a gate sometimes triggers a surprise regional boss ambush,
@@ -1175,7 +1182,7 @@ struct Session {
    const auto sealsText=std::string("Seals ")+std::to_string(sealCount(bossProgress))+"/"+std::to_string(kSealCount)+". ";
    // Defensive fallback (unreachable for regionals: every seal holder
    // has a venue): the old district-only in-area form.
-   if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Press Confirm to challenge it.";
+   if(o.area==world.area && !seal.hasVenue) return std::string("Next: ")+name+(sealKnown?" holds a seal in ":" waits in ")+district+". "+sealsText+"It is here in "+district+". Press Confirm twice to challenge it.";
    if(o.area==world.area) {
     // F15: the venue locates the trigger in-area. The venue names a
     // place, never a boss, so the undiscovered form stays C2-safe.
@@ -1199,7 +1206,7 @@ struct Session {
    return line;
   }
   if(o.phase==ObjectivePhase::GoldenRematch) {
-   if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Press Confirm to challenge it again.";
+   if(o.area==world.area) return "Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Press Confirm twice to challenge it again.";
    std::string line="Next: All fourteen seals are collected. Return to the Worcester Public Market for the final Golden Chicken rematch.";
    const auto clause=directionClause(o.area);
    if(!clause.empty()) line+=" "+clause;
@@ -1441,18 +1448,48 @@ struct Session {
  std::string gatePromptLines(unsigned presence) const {
   std::string out;
   const auto stay=stayInAreaReason();
-  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.nearGate(i)) {
+  // Approach legibility (Boss playtest 2026-12-08: "I can't get
+  // through this gate"): the lock reason used to appear only inside
+  // the trigger disc, so a player standing at the gate structure saw
+  // a shut gate with no explanation. A locked gate (tour stay or
+  // living guard) now explains itself on approach, within 3.2 units
+  // of the gate centre. Open gates keep the in-disc prompt only.
+  const auto approachSide=[this](unsigned i) {
+   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+   const auto& p=world.walkers[i];
+   int best=0; float bestD2=3.2f*3.2f;
+   const auto consider=[&](int side,AreaId dest,float gx,float gz) {
+    if(dest==AreaId::Count) return;
+    const float dx=p.x-gx,dz=p.z-gz,d2=dx*dx+dz*dz;
+    if(d2<bestD2) { bestD2=d2; best=side; }
+   };
+   consider(-1,def.west,def.westGateX,0.f);
+   consider(1,def.east,def.eastGateX,0.f);
+   consider(-2,def.south,0.f,def.southGateZ);
+   consider(2,def.north,0.f,def.northGateZ);
+   return best;
+  };
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   const int nearSide=world.gateSide(i);
+   const int side=nearSide!=0?nearSide:approachSide(i);
+   if(side==0) continue;
+   const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+   const auto dest=side==-1?def.west:side==1?def.east:side==-2?def.south:def.north;
+   if(dest==AreaId::Count) continue;
+   const auto guard0=livingGateGuard(world.area,side,bossProgress);
+   if(nearSide==0 && stay.empty() && guard0==BossId::Count) continue;
    if(!out.empty()) out+="\n";
-   const int side=world.gateSide(i);
-   const auto dest=world.gateDestination(i);
-   const auto guard=livingGateGuard(world.area,side,bossProgress);
+   const auto guard=guard0;
    std::string line;
    if(!stay.empty()) {
-    line=playerLabel(i)+" AT GATE - "+stay+" Press Square (Collect) to return to the Market if you need to leave.";
+    line=playerLabel(i)+" [LOCKED GATE] "+stay+" Finish the tour to open the gates. Press Square (Collect) to return to the Market if you need to leave.";
    } else if(dest==AreaId::Market && guard!=BossId::Count) {
     // The walk back is shut, but Collect is the intended way home.
     // Do not tell the player they must defeat the boss to reach the Market.
     line=playerLabel(i)+" AT GATE - A boss guards the "+std::string(gateSideWord(side))+" gate. Press Square (Collect) to return to the Market.";
+   } else if(guard!=BossId::Count && nearSide==0) {
+    const bool known=bossProgress.bosses[static_cast<std::size_t>(guard)].discovered;
+    line=playerLabel(i)+" [LOCKED GATE] Defeat the "+(known?bossShortName(guard):std::string("boss guarding this gate"))+" to open the "+gateSideWord(side)+" gate.";
    } else {
     line=world.gateLine(i);
     if(dest!=AreaId::Count && areaIsExitSealed(dest,bossProgress))
@@ -1610,7 +1647,7 @@ struct Session {
    std::string line;
    if(spot==BossId::GoldenChicken) {
     if(!goldenRematchAvailable(bossProgress)) continue;
-    line="Press Confirm to challenge the Golden Chicken again.";
+    line="Press Confirm twice to challenge the Golden Chicken again.";
     // F1: in the DomainCharge phase with a live charge, the rematch
     // prompt names the spend input too. When the charge is spent the
     // second sentence would lie (a press spends nothing), so the
@@ -1620,7 +1657,7 @@ struct Session {
     if(bossProgress.bosses[static_cast<std::size_t>(spot)].defeated) continue;
     // C2: an undiscovered boss shows no name; the prompt stays generic
     // so the interaction is discoverable without the spoiler.
-    line=bossProgress.bosses[static_cast<std::size_t>(spot)].discovered?std::string("Press Confirm to challenge the ")+bossShortName(spot)+".":"Press Confirm to challenge the boss here.";
+    line=bossProgress.bosses[static_cast<std::size_t>(spot)].discovered?std::string("Press Confirm twice to challenge the ")+bossShortName(spot)+".":"Press Confirm twice to challenge the boss here.";
    }
    if(!out.empty()) out+="\n";
    out+=playerLabel(i)+": "+line;
@@ -3881,7 +3918,9 @@ struct Session {
  void updatePartyCamera(unsigned presence) {
   if(viewAspect<=0.f || reducedMotion) return;
   CameraPoint points[12]; int count=0;
-  if(world.exploring) {
+  if(regional.has_value()) {
+   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={regional->arena().players[i].x,regional->arena().players[i].z};
+  } else if(world.exploring) {
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={world.walkers[i].x,world.walkers[i].z};
   } else {
    for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) points[count++]={arena.players[i].x,arena.players[i].z};
@@ -5190,7 +5229,7 @@ struct Session {
   // follow defers to a return blend or shake inside followExploration.
   // Reduced motion wins: the follow is gated off here, and update()
   // above already pinned the fixed gameplay frame.
-  if(world.exploring && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,presence);
+  if(world.exploring && !regional.has_value() && !cinematicActive() && arena.boss.state!=ramen::BossState::Transition && !reducedMotion) camera.followExploration(world,presence); // a regional fight draws arena coordinates: the exploration pan (the trigger spot) warped every Common arena (Boss playtest 2026-12-08)
   weather.step(); // One active fixed tick; opening/dialogue included, Android pause excluded.
   clock.step(); // The world clock advances with gameplay (1 in-game minute per 60 ticks).
   syncDomainDay(domain,clock); // The Domain day follows the WorldClock (Susano M8): a new day restores the charge when unlocked.
@@ -5515,6 +5554,7 @@ struct Session {
     }
    }
    for(auto& cd:shopCooldownTicks) if(cd>0) --cd;
+   if(pendingBossChallengeTicks>0 && --pendingBossChallengeTicks==0) pendingBossChallenge.reset();
    if(world.area!=npcSelectionArea) { npcSelections={}; npcSelectionArea=world.area; }
    for(unsigned i=0;i<12;i++) if(npcCycleEdge[i]!=0) cycleTalkSelection(i,npcCycleEdge[i]);
    // Interaction routing (interact button, edge-triggered via the world's
@@ -5536,6 +5576,27 @@ struct Session {
      if(!regionalWipeRetryArmed) { regionalWipeRetryArmed=true; world.requireRelease(); return; }
      retryRegionalWipeFight(presence);
      world.requireRelease(); return;
+    }
+    // Deliberate boss challenge: the first Confirm at a boss trigger
+    // only arms it. Boss triggers are radius-2 discs with no visible
+    // edge, and the same Confirm pets cats, talks, and examines, so a
+    // single press must never start a fight the player did not mean
+    // to start. The Susano choice keeps its own two-step offer.
+    {
+     const BossId challenge=bossChallengeAt(i);
+     if(challenge!=BossId::Count && challenge!=BossId::SusanoChicken) {
+      if(pendingBossChallenge.has_value() && *pendingBossChallenge==challenge && pendingBossChallengeTicks>0) {
+       pendingBossChallenge.reset(); pendingBossChallengeTicks=0;
+       // fall through: the routing branch below starts the fight
+      } else {
+       pendingBossChallenge=challenge; pendingBossChallengeTicks=300;
+       const bool known=bossProgress.bosses[static_cast<std::size_t>(challenge)].discovered;
+       ambientText=known?std::string("Challenge the ")+bossShortName(challenge)+"? Press Confirm again to start the fight, or walk away."
+                        :"A boss waits here. Press Confirm again to start the fight, or walk away.";
+       ambientTextTicks=300;
+       world.requireRelease(); return;
+      }
+     }
     }
     // NPC interaction selection (Batch 2): this press's talk
     // candidates, resolved once. The boss, door, landmark, and egg

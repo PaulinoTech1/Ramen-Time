@@ -128,9 +128,9 @@ int main() {
   s.world.walkers[0]={5.f,-2.f}; // pressure house
   require(s.bossSpotAt(0)==BossId::KettleWarden,"the spot is the Warden either way");
   const auto generic=s.explorationGuideText(1);
-  require(generic.find("Press Confirm to challenge the boss here.")!=std::string::npos && generic.find("Kettle Warden")==std::string::npos,"an undiscovered boss prompts generically");
+  require(generic.find("Press Confirm twice to challenge the boss here.")!=std::string::npos && generic.find("Kettle Warden")==std::string::npos,"an undiscovered boss prompts generically");
   discover(s,BossId::KettleWarden);
-  require(s.explorationGuideText(1).find("Press Confirm to challenge the Kettle Warden.")!=std::string::npos,"a discovered boss prompts by name");
+  require(s.explorationGuideText(1).find("Press Confirm twice to challenge the Kettle Warden.")!=std::string::npos,"a discovered boss prompts by name");
  }
  // --- C2: guard prompts stay generic until discovery. ---
  {
@@ -332,7 +332,7 @@ int main() {
   discover(s,BossId::BrothBroker);
   s.step(idle(),1);
   s.world.walkers[0]={5.f,2.f};
-  require(s.explorationGuideText(1).find("Press Confirm to challenge the Broth Broker.")!=std::string::npos,"the boss prompt wins at the trading floor while the Broker is unbeaten");
+  require(s.explorationGuideText(1).find("Press Confirm twice to challenge the Broth Broker.")!=std::string::npos,"the boss prompt wins at the trading floor while the Broker is unbeaten");
   require(s.explorationGuideText(1).find("chat with Tess")==std::string::npos,"no chat prompt where the fight wins the press");
   s.step(idle(),1); s.step(idle(),1);
   auto go=idle(); go[0].interact=true; s.step(go,1);

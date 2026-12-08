@@ -234,12 +234,12 @@ int main() {
   require(unlockDomain(s.domain),"domain unlocked for the prompt state");
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
   const auto charged=s.bossPromptLines(1);
-  require(has(charged,"Press Confirm to challenge the Golden Chicken again. Press Confirm during the fight to spend the Domain charge."),"DomainCharge prompt names the spend input");
+  require(has(charged,"Press Confirm twice to challenge the Golden Chicken again. Press Confirm during the fight to spend the Domain charge."),"DomainCharge prompt names the spend input");
   s.domain.domainChargeAvailable=false;
-  require(s.bossPromptLines(1)==playerLabel(0)+": Press Confirm to challenge the Golden Chicken again.","spent charge keeps the plain rematch prompt");
+  require(s.bossPromptLines(1)==playerLabel(0)+": Press Confirm twice to challenge the Golden Chicken again.","spent charge keeps the plain rematch prompt");
   HEAP_SESSION(g); exploreIn(g,AreaId::Market,1); g.progress.openingVictory=true; grantSeals(g,14);
   g.world.walkers[0].x=-5.f; g.world.walkers[0].z=-2.f;
-  require(g.bossPromptLines(1)==playerLabel(0)+": Press Confirm to challenge the Golden Chicken again.","GoldenRematch phase keeps the plain rematch prompt");
+  require(g.bossPromptLines(1)==playerLabel(0)+": Press Confirm twice to challenge the Golden Chicken again.","GoldenRematch phase keeps the plain rematch prompt");
  }
  // --- Convergence purpose (F7) + early-unlock invisibility. ---
  {

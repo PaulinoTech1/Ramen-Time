@@ -161,7 +161,7 @@ int main() {
   s.step(idle(),15);
   auto back=idle(); back[0].interact=true; s.step(back,15);
   require(s.world.area==AreaId::PortlandStreet,"a second press at the spawn exits to Portland Street");
-  require(s.world.walkers[0].x==5.f,"the exit spawns the party on Portland Street's east side");
+  require(s.world.walkers[0].z<-8.f && !s.world.nearRailPlatform(0),"the exit spawns the party at the Technocopia door stoop, clear of the Rail Conductor trigger (playtest 2026-12-08)");
   // Fire alone does not enter: the doorway is an interact (Confirm) spot.
   // The whole present party parks at the doorway: the tether would reel
   // in a lone walker parked this far from the east-side exit spawn.
@@ -183,7 +183,7 @@ int main() {
   s.step(idle(),15);
   auto up=idle(); up[0].interact=true; s.step(up,15);
   require(s.world.area==AreaId::TechnocopiaResearch,"the elevator rises to floor 6");
-  require(s.world.walkers[0].x==5.f,"the elevator spawns the party on the east side");
+  require(s.world.walkers[0].x>0.f,"the elevator spawns the party on the east side");
   s.step(idle(),15);
   require(s.technocopia.discovered,"reaching floor 6 discovers Technocopia");
   // Save and reload on floor 6, then ride down and exit: no trap.
@@ -331,7 +331,9 @@ int main() {
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=2.f;
   auto truffle=idle(); truffle[0].interact=true; s.step(truffle,15);
   require(s.worcesterCommon.interactionsThisVisit==2,"a press at the truffle house does not examine the Common");
-  require(s.regional.has_value(),"the truffle press starts the Tyrant fight");
+  require(!s.regional.has_value(),"the first truffle press only arms the challenge (playtest 2026-12-08)");
+  s.step(idle(),15); s.step(truffle,15);
+  require(s.regional.has_value(),"the second truffle press starts the Tyrant fight");
   // A press at the west gate travels west instead of examining the Common:
   // the gate (-6.5,0) sits 2.5 from the steps, inside the trigger's reach.
   // The Truffle Tyrant guards this gate, so it must fall first.
@@ -363,7 +365,9 @@ int main() {
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=2.f;
   auto ledger=idle(); ledger[0].interact=true; s.step(ledger,15);
   require(s.unionStation.interactionsThisVisit==2,"a press at the ledger office does not examine the station");
-  require(s.regional.has_value(),"the ledger press starts the Census Hen fight");
+  require(!s.regional.has_value(),"the first ledger press only arms the challenge");
+  s.step(idle(),15); s.step(ledger,15);
+  require(s.regional.has_value(),"the second ledger press starts the Census Hen fight");
   // A press at the east gate travels east instead of examining the station:
   // the gate (6.5,0) sits 2.5 from the station, inside the trigger's reach.
   // The Rail Conductor guards this gate, so it must fall first.
@@ -423,7 +427,9 @@ int main() {
   s.world.walkers[0].x=-5.f; s.world.walkers[0].z=-2.f;
   auto lab=idle(); lab[0].interact=true; s.step(lab,15);
   require(s.blackstoneCanal.interactionsThisVisit==2,"a press at the broth lab does not examine the canal");
-  require(s.regional.has_value(),"the broth-lab press starts the Tonkotsu Titan fight");
+  require(!s.regional.has_value(),"the first broth-lab press only arms the challenge");
+  s.step(idle(),15); s.step(lab,15);
+  require(s.regional.has_value(),"the second broth-lab press starts the Tonkotsu Titan fight");
   // A press at the west gate travels west instead of examining the canal:
   // the gate (-6.5,0) sits 2.5 from the trace, inside the trigger's reach.
   // The Tonkotsu Titan guards this gate, so it must fall first.
@@ -1080,7 +1086,7 @@ int main() {
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
   s.world.walkers[0]={5.f,-2.f}; // pressure house
   require(s.bossSpotAt(0)==BossId::KettleWarden,"the pressure house spot is the Kettle Warden");
-  require(s.explorationGuideText(1).find("P1 (June): Press Confirm to challenge the Kettle Warden.")!=std::string::npos,"the guide prompts the Kettle Warden at the trigger");
+  require(s.explorationGuideText(1).find("P1 (June): Press Confirm twice to challenge the Kettle Warden.")!=std::string::npos,"the guide prompts the Kettle Warden at the trigger");
   // Boundary: radius 2 counts, 2.01 does not.
   s.world.walkers[0]={7.f,-2.f};
   require(s.bossSpotAt(0)==BossId::KettleWarden,"the trigger boundary counts as inside");
@@ -1091,13 +1097,13 @@ int main() {
   s.world.walkers[0]={5.f,-2.f};
   s.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].defeated=true;
   require(s.bossSpotAt(0)==BossId::KettleWarden,"a defeated boss is still the spot");
-  require(s.explorationGuideText(1).find("Press Confirm to challenge the Kettle Warden.")==std::string::npos,"a defeated regional gets no challenge prompt");
+  require(s.explorationGuideText(1).find("Press Confirm twice to challenge the Kettle Warden.")==std::string::npos,"a defeated regional gets no challenge prompt");
   require(s.explorationGuideText(1).find("quiet now. The Kettle Warden is beaten")!=std::string::npos,"a defeated regional still shows its quiet line");
   // The press still works while undefeated: interact at the trigger starts the fight.
   HEAP_SESSION(f); exploreIn(f,AreaId::Canal,1);
   for(int t=0;t<25;t++) { auto i0=idle(); f.step(i0,1); }
   f.world.walkers[0]={5.f,-2.f};
-  auto go=idle(); go[0].interact=true; f.step(go,1);
+  auto go=idle(); go[0].interact=true; f.step(go,1); f.step(idle(),1); f.step(go,1); // two-press deliberate challenge
   require(f.regionalActive(),"interact at the prompted trigger starts the Kettle Warden fight");
   // No overlap: the Bell Tower and the Truffle House discs no longer
   // overlap (the walking-space layout pushed the bell tower to (-4,6.8),
@@ -1146,15 +1152,15 @@ int main() {
   p.bossProgress.bosses[static_cast<std::size_t>(BossId::KettleWarden)].discovered=true; // C2
   p.world.walkers[0]={5.f,-2.f}; p.world.walkers[1]={5.f,-2.f};
   const auto two=p.explorationGuideText(3);
-  require(two.find("P1 (June): Press Confirm to challenge the Kettle Warden.")!=std::string::npos && two.find("P2 (Theo): Press Confirm to challenge the Kettle Warden.")!=std::string::npos,"two present players at one trigger get one line each");
-  require(p.explorationGuideText(1).find("P1 (June): Press Confirm to challenge the Kettle Warden.")!=std::string::npos && p.explorationGuideText(1).find("P2 (Theo): Press Confirm to challenge the Kettle Warden.")==std::string::npos,"a player outside presence gets no boss line");
+  require(two.find("P1 (June): Press Confirm twice to challenge the Kettle Warden.")!=std::string::npos && two.find("P2 (Theo): Press Confirm twice to challenge the Kettle Warden.")!=std::string::npos,"two present players at one trigger get one line each");
+  require(p.explorationGuideText(1).find("P1 (June): Press Confirm twice to challenge the Kettle Warden.")!=std::string::npos && p.explorationGuideText(1).find("P2 (Theo): Press Confirm twice to challenge the Kettle Warden.")==std::string::npos,"a player outside presence gets no boss line");
   // The Golden rematch: no prompt before all fourteen seals, "again" after.
   HEAP_SESSION(m); exploreIn(m,AreaId::Market,1);
   m.world.walkers[0]={-5.f,-2.f}; // the rematch spot
   require(m.bossSpotAt(0)==BossId::GoldenChicken,"the rematch spot is the Golden Chicken");
   require(m.explorationGuideText(1).find("challenge the Golden Chicken again.")==std::string::npos,"no rematch prompt before all fourteen seals");
   for(int b=0;b<14;b++) m.bossProgress.bosses[static_cast<std::size_t>(b)].defeated=true;
-  require(m.explorationGuideText(1).find("P1 (June): Press Confirm to challenge the Golden Chicken again.")!=std::string::npos,"the rematch prompts again once all fourteen seals are collected");
+  require(m.explorationGuideText(1).find("P1 (June): Press Confirm twice to challenge the Golden Chicken again.")!=std::string::npos,"the rematch prompts again once all fourteen seals are collected");
   // The prompt is display-only: with a modal open, an interact press at
   // a boss trigger starts no fight and the modal stays open.
   HEAP_SESSION(d); exploreIn(d,AreaId::SouthbridgeStreet,15);
@@ -1559,7 +1565,7 @@ int main() {
    HEAP_SESSION(b); exploreIn(b,AreaId::Market,1);
    require(!b.retreatToMarket(1),"the retreat refuses the Market itself");
    HEAP_SESSION(c); exploreIn(c,AreaId::TechnocopiaResearch,1);
-   require(!c.retreatToMarket(1),"the retreat refuses the research floor");
+   require(c.retreatToMarket(1),"the retreat recovers from the research floor (playtest 2026-12-08: Collect always returns to the Market)");
    HEAP_SESSION(d); exploreIn(d,AreaId::SouthbridgeStreet,1); d.missInterior.active=true;
    require(d.retreatToMarket(1) && !d.missInterior.active && d.world.area==AreaId::Market,"the retreat interrupts the Miss Ramen tour beat");
    HEAP_SESSION(e); exploreIn(e,AreaId::SouthbridgeStreet,1); e.missInterior.ordering=true;
