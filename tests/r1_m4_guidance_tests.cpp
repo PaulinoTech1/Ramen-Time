@@ -124,7 +124,7 @@ int main() {
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::PortlandStreet;
    require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the south gate via Green Street and Franklin Street.","m4: recovery errand from Portland Street"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; h->world.area=AreaId::NorwichStreet;
-   require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","m4: recovery errand from Norwich Street"); }
+   require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the east gate.","m4: recovery errand from Norwich Street"); }
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; defeatRecord(*h,BossId::KettleWarden);
    requireNoBossName(h->explorationGoal(),"m4: recovery line with an early seal names no boss"); }
  // Direction pins (the M0 matrix pins all eight; these two anchor

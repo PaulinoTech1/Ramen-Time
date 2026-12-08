@@ -374,7 +374,7 @@ static void reloadIdentityTests() {
  require(b.winter.progress.complete() && b.winter.continuation.stage==3,"reload: driven winter reaches Year Two stage 3");
  require(validWinter(b.winter),"reload: driven winter is a valid save state");
  for(int a=0;a<static_cast<int>(AreaId::Count);a++) b.world.visits[static_cast<std::size_t>(a)]=a+1;
- b.world.visited=1023; b.world.exploring=true; // visited bits must match the visit counts exactly
+ b.world.visited=(1u<<static_cast<unsigned>(AreaId::Count))-1u; b.world.exploring=true; // visited bits must match the visit counts exactly (all 12 areas since Wave 2)
  b.world.area=AreaId::Market;
  const std::string before=b.journal();
  Bundle c;

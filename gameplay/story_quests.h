@@ -54,8 +54,11 @@ inline int storyBranchClock(int quest) {
   const QuestStageDef* stage=questStage(*rec,s);
   if(stage!=nullptr && stage->advanceKind==StageAdvance::Visit && stage->advanceParam>last) last=stage->advanceParam;
  }
- // Quests progress twice as fast so players reach choices and stories without repetitive grinding.
- return std::max(2,(last+2)/2);
+ // The branch opens on the visit after the last beat, so every beat is
+ // seen before the choice. Wave 2 (32890c9) halved this clock without
+ // moving the beats, which put the choice before beats 2-3 (and, for
+ // late-starting quests, before beat 1).
+ return last+1;
 }
 // Option count: the branch stage's option range size. Zero when the
 // quest has no branch stage.
@@ -191,15 +194,20 @@ inline StoryQuestState storyQuestState(const QuestLog& log,int quest,int clock) 
 // options with the selection marker and the victory suffix, and the nav
 // hint. One home for the block: the full renderer and the open-modal
 // entry both read it, so the branch looks the same wherever it shows.
-// Byte-identical to the block the full renderer built inline before.
+// Subject-verb agreement for the branch header: "The engineers ask", "The
+// student asks". Every plural quest NPC key ends in "s" and no singular
+// one does (story_tests checks all 20 records), so the last letter decides.
+inline const char* storyAskVerb(const std::string& npc) {
+ return !npc.empty() && npc.back()=='s'?"ask":"asks";
+}
 inline void storyBranchBlockText(const QuestLog& log,int quest,int clock,int selection,std::string& out) {
  const QuestRecord* rec=questRecord(quest);
  const std::string title=rec!=nullptr && rec->title!=nullptr?rec->title:"";
  const StoryQuestState st=storyQuestState(log,quest,clock);
  const int branch=rec!=nullptr?rec->dialogueHooks.branchStage:-1;
  const QuestStageDef* branchDef=branch>=0?questStage(*rec,branch):nullptr;
- const char* npc=rec!=nullptr && rec->defaultTarget.key!=nullptr?rec->defaultTarget.key:"";
- out="\n["+title+"] "+std::string(npc)+" asks. Choose what happens next:";
+ const std::string npc=rec!=nullptr && rec->defaultTarget.key!=nullptr?rec->defaultTarget.key:"";
+ out="\n["+title+"] "+npc+" "+storyAskVerb(npc)+". Choose what happens next:";
  if(quest==4) {
   const int predicted=std::max(0,clock-3),correct=st.marks;
   out+="\nPredicted rain "+std::to_string(predicted)+" times. It rained "+std::to_string(correct)+" times.";

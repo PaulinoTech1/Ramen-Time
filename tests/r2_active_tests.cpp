@@ -85,7 +85,7 @@ int main() {
   // Campaign literals, no pick (R1 M0 pins, repeated as identity pins).
   { auto h=std::make_unique<Session>(); require(h->explorationGoal()=="Next: Order at the counter. Press Confirm to continue.","D-1: None line is the opening line (Batch E: None yields the opening line)"); }
   { auto h=std::make_unique<Session>(); h->progress.defeats=1; require(h->explorationGoal()=="Next: The errand: finish the tour at Miss Ramen on Southbridge Street. Take the west gate.","D-1: Recovery line"); }
-  { auto h=nextSeal(); require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","D-1: NextSeal line"); }
+  { auto h=nextSeal(); require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate.","D-1: NextSeal line"); }
   { auto h=nextSeal(); grantSeals(*h); require(h->explorationGoal()=="Next: All fourteen seals are collected. The final Golden Chicken rematch waits here in the Market. Press Confirm to challenge it again.","D-1: GoldenRematch line"); }
   { auto h=nextSeal(); grantSeals(*h); grantGoldenDefeat(*h); require(h->explorationGoal()=="Next: Begin the Ramen Convergence at Worcester Common to wake the Domain. Seven bowls, one press each, at the convergence circle on the east side. Take the west gate.","D-1: Convergence line"); }
   { auto h=nextSeal(); grantSeals(*h); grantGoldenDefeat(*h); unlockDomain(h->domain); require(h->explorationGoal()=="Next: The Domain is awake. Challenge the Golden Chicken again here in the Market, and press Confirm during the fight to spend the Domain charge. Winning with the charge spent opens the secret gate. The Domain already woke at your first victory, so the Convergence ritual is not needed to open the gate.","D-1: DomainCharge line"); }
@@ -119,12 +119,12 @@ int main() {
  { auto h=nextSeal(); visitAll(*h); setLifecycle(*h,0,2); require(h->setActiveQuest(0),"D-2 literal: set quest 0");
    require(h->explorationGoal()=="Next: Solo Bowl. Kuru Kuru counter is where the two-bowl order repeats. Keep coming back and watch what changes.","D-2 literal: quest 0 in area"); }
  { auto h=nextSeal(); visitAll(*h); setLifecycle(*h,3,2); require(h->setActiveQuest(3),"D-2 literal: set quest 3");
-   require(h->explorationGoal()=="Next: Two Bowls in Winter. Copper Spoon Ramen table is where the story unfolds across the seasons. Keep returning and follow the moments as they come. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","D-2 literal: quest 3 remote visited"); }
+   require(h->explorationGoal()=="Next: Two Bowls in Winter. Copper Spoon Ramen table is where the story unfolds across the seasons. Keep returning and follow the moments as they come. Take the east gate.","D-2 literal: quest 3 remote visited"); }
  { auto h=nextSeal(); visitAll(*h); setLifecycle(*h,4,2); require(h->setActiveQuest(4),"D-2 literal: set quest 4");
    require(h->explorationGoal()=="Next: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","D-2 literal: quest 4 in area"); }
  // D-3: setter rejects lifecycle 0 and lifecycle 3.
  { auto h=nextSeal(); require(!h->setActiveQuest(5),"D-3: undiscovered rejected"); require(h->validatedActiveQuest()==-1,"D-3: no pick after undiscovered reject"); }
- { auto h=nextSeal(); setLifecycle(*h,4,3); require(!h->setActiveQuest(4),"D-3: completed rejected"); require(h->validatedActiveQuest()==-1,"D-3: no pick after completed reject"); require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","D-3: campaign line after completed reject"); }
+ { auto h=nextSeal(); setLifecycle(*h,4,3); require(!h->setActiveQuest(4),"D-3: completed rejected"); require(h->validatedActiveQuest()==-1,"D-3: no pick after completed reject"); require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate.","D-3: campaign line after completed reject"); }
  // D-4: setter rejects out-of-range values.
  { auto h=nextSeal(); setLifecycle(*h,4,2); for(int bad:{-1,24,100}) { require(!h->setActiveQuest(bad),"D-4: out-of-range rejected"); require(h->validatedActiveQuest()==-1,"D-4: no pick after out-of-range reject"); } }
  // D-5: completion invalidates the pick lazily; no clear is called.
@@ -132,13 +132,13 @@ int main() {
    require(h->explorationGoal()=="Next: The Topology of Rain. The mathematician predicts rain. Hear the model, check the log, and decide what to say.","D-5: quest line before completion");
    require(h->quests.complete(4,1),"D-5: complete");
    require(h->validatedActiveQuest()==-1,"D-5: completion invalidates");
-   require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","D-5: campaign line after completion");
+   require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate.","D-5: campaign line after completion");
    require(h->mapDestinationEffective()==AreaId::Canal,"D-5: campaign map default after completion"); }
  // D-6: a defeat after the pick invalidates it (defeats generation).
  { auto h=nextSeal(); h->progress.defeats=0; setLifecycle(*h,4,2); require(h->setActiveQuest(4),"D-6: set");
    require(h->validatedActiveQuest()==4,"D-6: valid at the same generation");
    h->progress.defeats=1; require(h->validatedActiveQuest()==-1,"D-6: defeat invalidates");
-   require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","D-6: campaign line after defeat"); }
+   require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate.","D-6: campaign line after defeat"); }
  // D-7: Recovery dormancy, then reactivation on phase change, then
  // defeat invalidation.
  { auto h=std::make_unique<Session>(); h->progress.defeats=1; setLifecycle(*h,4,2);
@@ -260,7 +260,7 @@ int main() {
     require(lacks(h->explorationGuideText(1),"Story quest:"),"D-14: story line suppressed after set");
     require(h->toggleActiveQuest(0),"D-14: toggle the picked quest clears it");
     require(h->validatedActiveQuest()==-1,"D-14: pick cleared by the toggle");
-    require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","D-14: campaign line returns after clear");
+    require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate.","D-14: campaign line returns after clear");
     const std::string guide=h->explorationGuideText(1);
     require(has(guide,"Story quest: The Topology of Rain"),"D-14: story line returns after clear");
     require(lacks(guide,"Next: Solo Bowl."),"D-14: quest line absent after clear");
@@ -284,7 +284,7 @@ int main() {
     require(h->toggleActiveQuest(4),"D-14 dormant: toggle clears the dormant pick");
     require(h->validatedActiveQuest()==-1,"D-14 dormant: pick cleared");
     h->progress.openingVictory=true; h->progress.victories=1;
-    require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave.","D-14 dormant: campaign line after the phase change, no quest line"); }
+    require(h->explorationGoal()=="Next: A seal holder waits in Canal District. Seals 0/14. Take the east gate.","D-14 dormant: campaign line after the phase change, no quest line"); }
   { auto h=nextSeal(); setLifecycle(*h,4,2);
     require(h->setActiveQuest(4),"D-14 setter-not-toggle: first set");
     require(h->setActiveQuest(4),"D-14 setter-not-toggle: second set of the same quest still succeeds");

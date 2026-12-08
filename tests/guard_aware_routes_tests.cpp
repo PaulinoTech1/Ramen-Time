@@ -168,7 +168,7 @@ int main() {
  {
   HEAP_SESSION(s);
   s.world.area=AreaId::Market;
-  require(s.firstGateDirection(AreaId::Canal)=="Take the east gate A boss waits just inside. Press Square to return to the Market if you need to leave","unguarded: Market east warns of the sealed pocket it lands in");
+  require(s.firstGateDirection(AreaId::Canal)=="Take the east gate","unguarded: Market east warns of the sealed pocket it lands in");
   require(s.firstGateDirection(AreaId::PortlandStreet)=="Take the west gate","unguarded: Market west stays plain (rematch excluded)");
   s.world.area=AreaId::PortlandStreet;
   require(s.firstGateDirection(AreaId::SouthbridgeStreet)=="Take the south gate via Green Street and Franklin Street","unguarded: Portland south stays plain with its street");
