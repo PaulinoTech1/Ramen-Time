@@ -31,32 +31,42 @@ Run with adb shell privileges through `app_process`, the probe:
 
 `sendData` returned `true`, and the pad responded on both triggers.
 
-## In the game (0.1.78, built 2026-12-07, not yet tested in a fight)
+## In the game (owner-approved feel, 2026-12-08)
 
-The game drives both triggers during live fights:
+Felt and approved by the owner on the Pixel 10 Pro XL (game 0.1.77 test build, DualSense over Bluetooth and USB). The game drives both triggers during live fights (`TriggerFeelPolicy`):
 
-- **R2 (throw charge), depth ramp since 2026-12-08:** resistance increases the further R2 is pushed down. This uses the pad's 10-zone position effect (mode `0x21`), so the pad applies it by trigger position with no round trip through the game. At rest in a fight, the ramp runs from strength 1 of 8 at the top to 4 at the bottom. While charging, the bottom is always 8 and the top rises with the charge, from 2 to 6 at full charge. Set in `TriggerFeelPolicy.rightFeel`; not yet felt on the pad.
-- **L2 (attack warning):** light brace in a fight, maximum while the boss telegraphs, heavy while the attack executes.
+- **R2 (throw charge):** slack until a charge starts. Then a uniform force climbs with the charge, from `0x20` at the first tick to `0xFF` at full charge, in steps of 8.
+- **L2 (depth, pulse and attack warning):**
+  - It gets stiffer the further it's pushed, using the pad's 10-zone position effect (mode `0x21`), which the pad applies by trigger position itself. The ramp runs from strength 1 of 8 at the top to 8 at the bottom.
+  - While held, it pulses: a 140 ms beat every 360 ms over a softer rest ramp (1 to 3).
+  - When the boss telegraphs, beats come every 200 ms (90 ms long) and start at strength 5. While the attack executes, they start at 3.
 - **Outside fights or when paused:** both off.
 
 `DualSenseTriggers` picks a transport each tick:
 
-1. **Bluetooth:** `BtTriggerLink` connects to `BtTriggerRelay` on the abstract socket `ramen_dualsense_triggers_v2` (relay protocol 2: 4-byte messages carrying two trigger feels; a relay left running from an older install listens on the old name and is never used, so rerun `start-relay.sh` after installing). The relay runs with adb-shell identity and sends report 0x31 through the HID host's `sendData`, exactly as this probe does. It accepts only `com.ramentime.*` apps and turns both triggers off when the game disconnects.
+1. **Bluetooth:** `BtTriggerLink` connects to `BtTriggerRelay` over loopback TCP, `127.0.0.1:47231`.
+   - The earlier abstract Unix socket never worked from the game. SELinux refuses `connectto` from `untrusted_app` to the `shell` domain (avc denials, 2026-12-08).
+   - The relay identifies the caller's uid from `/proc/net/tcp{,6}` and accepts only `com.ramentime.*` apps.
+   - Relay protocol 2: 4-byte messages carrying two trigger feels.
+   - The relay sends report 0x31 through the HID host's `sendData`, exactly as this probe does, and turns both triggers off when the game disconnects.
+   - Rerun `start-relay.sh` after installing a new build.
 2. **USB-C:** output report 2, when no relay is reachable.
 
 The relay can be started two ways:
 
 - **Shizuku:** if Shizuku is installed and running, the game asks for its permission once and starts the relay itself (`BtTriggerUserService`). Untested so far.
-- **adb:** `tools/dualsense-bt/start-relay.sh [package]` (default `com.ramentime.game`; the hwtest build is `com.ramentime.hwtest`). Verified to start and reach the HID host on the Pixel 10 Pro XL.
+- **adb:** `tools/dualsense-bt/start-relay.sh [package]` (default `com.ramentime.game`; the hwtest build is `com.ramentime.hwtest`). Verified on the Pixel 10 Pro XL: the game connects (`Bluetooth trigger relay connected`, `client uid …`).
 
-### Hardware test still to do
+### Hardware test (repeat after changes)
 
-1. Install the build, pair the DualSense over Bluetooth, unplug any USB cable.
-2. `tools/dualsense-bt/start-relay.sh com.ramentime.hwtest` and check for `relay up` and `HID host ready`.
-3. Launch the game, join with ✕, start a fight (Extras & Arcade → Boss Suite).
+1. Install the build and pair the DualSense over Bluetooth.
+2. Run `tools/dualsense-bt/start-relay.sh` and check for `relay up` and `HID host ready`.
+3. Launch the game, join with ✕, and start a fight (Extras & Arcade → Boss Suite).
 4. `adb logcat -s RamenTrigger RamenBtRelay` should show `Bluetooth trigger relay connected` and `client uid …`.
-5. Feel R2 while charging and L2 on boss wind-ups. Leave the fight: both should go slack.
-   - R2 depth ramp: in a fight, press R2 slowly. It should get stiffer the deeper it goes, light near the top and hardest at the bottom, and the whole pull should get heavier while a shot charges. If R2 feels uniform or slack instead, the pad is not taking mode `0x21`; report it so R2 can fall back to mode 1.
+5. Check the feel:
+   - R2 tightens as a throw charges.
+   - L2 stiffens with depth and pulses while held, faster on boss wind-ups.
+   - Leave the fight: both triggers go slack.
 6. Optional: install Shizuku, start it, `start-relay.sh stop`, relaunch the game, grant the prompt, repeat step 5.
 
 ## Run the bench probe

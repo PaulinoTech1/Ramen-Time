@@ -13,7 +13,8 @@ import java.lang.reflect.*;
  * Runs in a process with adb-shell identity (BLUETOOTH_PRIVILEGED), started
  * either by Shizuku (BtTriggerUserService) or over adb:
  *   CLASSPATH=$(pm path <pkg>) app_process / com.ramentime.game.controllers.BtTriggerRelay
- * It listens on the abstract local socket SOCKET, accepts only peers whose uid
+ * It listens on 127.0.0.1:TriggerReport.RELAY_PORT (TCP; see TriggerReport for
+ * why not a Unix socket), accepts only peers whose uid (from /proc/net/tcp)
  * owns a com.ramentime.* package, and turns each relay message (two
  * TriggerFeelPolicy feels, TriggerReport.relayMessage) into a DualSense
  * Bluetooth output report 0x31 sent through
@@ -21,7 +22,6 @@ import java.lang.reflect.*;
  * triggers are turned off. Method proven by tools/dualsense-bt/BtTrigger.
  */
 public final class BtTriggerRelay {
- static final String SOCKET=TriggerReport.RELAY_SOCKET;
  private static final String TAG="RamenBtRelay";
  private final Context context;
  private volatile BluetoothProfile hidHost;
@@ -56,10 +56,11 @@ public final class BtTriggerRelay {
  }
 
  private void serve() {
-  try(LocalServerSocket server=new LocalServerSocket(SOCKET)) {
+  try(java.net.ServerSocket server=new java.net.ServerSocket(TriggerReport.RELAY_PORT,2,java.net.InetAddress.getByName("127.0.0.1"))) {
    while(true) {
-    try(LocalSocket client=server.accept()) {
-     int uid=client.getPeerCredentials().getUid();
+    try(java.net.Socket client=server.accept()) {
+     client.setTcpNoDelay(true);
+     int uid=peerUid(client.getPort());
      if(!allowed(uid)) { log("rejected uid "+uid); continue; }
      log("client uid "+uid);
      InputStream in=client.getInputStream();
@@ -71,7 +72,17 @@ public final class BtTriggerRelay {
   } catch(IOException e) { log("server stopped: "+e); }
  }
 
+ /** uid of the loopback client on clientPort, from the kernel's TCP tables. */
+ private static int peerUid(int clientPort) {
+  for(String table:new String[]{"/proc/net/tcp","/proc/net/tcp6"}) {
+   try { int uid=TriggerReport.loopbackClientUid(new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(table))),clientPort,TriggerReport.RELAY_PORT); if(uid>=0) return uid; }
+   catch(IOException|RuntimeException e) { log("cannot read "+table+": "+e); }
+  }
+  return -1;
+ }
+
  private boolean allowed(int uid) {
+  if(uid<0) return false;
   if(uid==android.os.Process.myUid()) return true;
   try {
    String[] pkgs=context.getPackageManager().getPackagesForUid(uid);

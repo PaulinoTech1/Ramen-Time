@@ -12,19 +12,22 @@ package com.ramentime.game.controllers;
  *    bottom. The pad applies it by trigger position itself, so the deeper the
  *    pull the stiffer it gets, with no round trip through the game.
  *
- * R2 throw charge (owner request 2026-12-08: "the charge shot with R2 should
- * increase in resistance the more it is pushed down"):
- *  - no live fight, or paused: off, so menus and the world feel normal;
- *  - live fight, not charging: a light ramp (IDLE_LO..IDLE_HI);
- *  - charging: the bottom of travel is always the maximum (8) and the top
- *    rises with the charge, CHARGE_LO_MIN at the start to CHARGE_LO_FULL at
- *    full charge, so every press stiffens with depth and the whole pull gets
- *    heavier as the shot charges. Few distinct values, so writes stay rare.
+ * Owner feel pass 2026-12-08 (on the pad, USB):
+ *  - R2 builds with the THROW CHARGE: slack until a charge starts, then a
+ *    uniform force that climbs with the charge, CHARGE_START at the first
+ *    tick to MAX at full charge ("I want the feeling of that resistance
+ *    increase with the charge of the throw"; a stiff R2 "the whole time" was
+ *    rejected). Quantized to 8 levels per 64 to keep writes rare.
+ *  - L2 builds with DEPTH: a depth ramp light at the top to the maximum at the
+ *    bottom ("the L2 trigger should increase resistance as you push down").
+ *    The boss warning stays: the ramp starts heavier while the boss telegraphs
+ *    (and less so while the attack executes), still rising to the maximum.
+ *    It also pulses while held (see leftFeel).
+ *  - No live fight, or paused: both off, so menus and the world feel normal.
  */
 final class TriggerFeelPolicy {
  private TriggerFeelPolicy() {}
  static final int MAX=0xFF, RAMP=0x100, ZONES=10, STRENGTH_MAX=8;
- static final int IDLE_LO=1, IDLE_HI=4, CHARGE_LO_MIN=2, CHARGE_LO_FULL=6;
  static final int SONY=0x054c, DUALSENSE=0x0ce6, DUALSENSE_EDGE=0x0df2;
  /** USB/Bluetooth identity of a DualSense or DualSense Edge. */
  static boolean isDualSense(int vendor,int product) { return vendor==SONY && (product==DUALSENSE || product==DUALSENSE_EDGE); }
@@ -41,23 +44,33 @@ final class TriggerFeelPolicy {
   return lo+Math.round((hi-lo)*z/(float)(ZONES-1));
  }
 
- /** L2 "incoming attack" feel: a firm brace in fights, maximum while the boss
-  * telegraphs, heavy while the attack executes. bossState is snapshot slot 122
-  * (BossState: Approach 0, Telegraph 1, Execute 2, ...). */
- static final int LEFT_IDLE=0x40, LEFT_EXECUTE=0xB0, BOSS_TELEGRAPH=1, BOSS_EXECUTE=2;
- static int leftForce(boolean liveFight,boolean paused,int bossState) {
+ /** L2: depth ramp in fights that PULSES while held (owner 2026-12-08: "have
+  * the L2 button pulse while it is held down"). Each pulse period opens with a
+  * beat (the full ramp, its top rising with the boss threat) and rests on a
+  * softer ramp (LEFT_SOFT_HI at the bottom); both still stiffen with depth.
+  * Resistance is felt only while L2 is pressed, so the beat is felt exactly
+  * while it is held. Pulses quicken while the boss telegraphs.
+  * bossState is snapshot slot 122 (BossState: Approach 0, Telegraph 1, Execute 2, ...);
+  * nowMs is a monotonic clock (SystemClock.uptimeMillis). */
+ static final int LEFT_IDLE_LO=1, LEFT_EXECUTE_LO=3, LEFT_TELEGRAPH_LO=5, LEFT_SOFT_HI=3, BOSS_TELEGRAPH=1, BOSS_EXECUTE=2;
+ static final int PULSE_PERIOD_MS=360, PULSE_BEAT_MS=140, TELEGRAPH_PERIOD_MS=200, TELEGRAPH_BEAT_MS=90;
+ static int leftFeel(boolean liveFight,boolean paused,int bossState,long nowMs) {
   if(!liveFight || paused) return 0;
-  if(bossState==BOSS_TELEGRAPH) return MAX;
-  if(bossState==BOSS_EXECUTE) return LEFT_EXECUTE;
-  return LEFT_IDLE;
+  boolean telegraph=bossState==BOSS_TELEGRAPH;
+  int period=telegraph?TELEGRAPH_PERIOD_MS:PULSE_PERIOD_MS, beat=telegraph?TELEGRAPH_BEAT_MS:PULSE_BEAT_MS;
+  if(Math.floorMod(nowMs,(long)period)>=beat) return ramp(1,LEFT_SOFT_HI); // rest between beats
+  if(telegraph) return ramp(LEFT_TELEGRAPH_LO,STRENGTH_MAX);
+  if(bossState==BOSS_EXECUTE) return ramp(LEFT_EXECUTE_LO,STRENGTH_MAX);
+  return ramp(LEFT_IDLE_LO,STRENGTH_MAX);
  }
 
- /** R2 feel from the DualSense player's throw charge (snapshot slot p*10+6, 0..1). */
+ /** R2: slack until the DualSense player's throw charge (snapshot slot p*10+6,
+  * 0..1) starts, then a force climbing with the charge to MAX at full charge. */
+ static final int CHARGE_START=0x20;
  static int rightFeel(boolean liveFight,boolean paused,float charge) {
-  if(!liveFight || paused) return 0;
-  if(!(charge>0f)) return ramp(IDLE_LO,IDLE_HI);
-  float c=Math.min(1f,charge);
-  int lo=CHARGE_LO_MIN+(int)Math.floor(c*(CHARGE_LO_FULL-CHARGE_LO_MIN));
-  return ramp(lo,STRENGTH_MAX);
+  if(!liveFight || paused || !(charge>0f)) return 0;
+  if(charge>=1f) return MAX;
+  int f=CHARGE_START+Math.round(charge*(MAX-CHARGE_START));
+  return Math.max(CHARGE_START,Math.min(MAX,(f/8)*8));
  }
 }

@@ -5,35 +5,66 @@ public final class TriggerFeelChecks {
  private static int checks;
  private static void check(boolean ok,String what) { checks++; if(!ok) throw new AssertionError(what); }
  public static void main(String[] args) {
-  // R2 depth ramp (owner request 2026-12-08): off outside live fights and while paused.
+  // R2 builds with the throw charge (owner feel pass 2026-12-08): slack until a
+  // charge starts, then a uniform force climbing to the maximum at full charge.
   check(TriggerFeelPolicy.rightFeel(false,false,0.5f)==0,"no live fight is off");
   check(TriggerFeelPolicy.rightFeel(true,true,0.5f)==0,"paused is off");
   check(TriggerFeelPolicy.rightFeel(false,true,1f)==0,"paused without a fight is off");
-  // Idle in a fight: a light ramp, still stiffer at the bottom than the top.
-  int idle=TriggerFeelPolicy.rightFeel(true,false,0f);
-  check(TriggerFeelPolicy.isRamp(idle),"idle in a fight is a depth ramp");
-  check(TriggerFeelPolicy.zoneStrength(idle,0)==TriggerFeelPolicy.IDLE_LO && TriggerFeelPolicy.zoneStrength(idle,9)==TriggerFeelPolicy.IDLE_HI,"idle runs IDLE_LO at the top to IDLE_HI at the bottom");
-  check(TriggerFeelPolicy.rightFeel(true,false,Float.NaN)==idle,"NaN charge reads as idle");
-  check(TriggerFeelPolicy.rightFeel(true,false,-1f)==idle,"negative charge reads as idle");
-  check(TriggerFeelPolicy.rightFeel(true,false,2f)==TriggerFeelPolicy.rightFeel(true,false,1f),"over-full charge is full charge");
-  // Charging: resistance increases the more R2 is pushed down, at every charge level,
-  // and the whole pull gets heavier as the shot charges.
+  check(TriggerFeelPolicy.rightFeel(true,false,0f)==0,"not charging is slack, not stiff the whole time");
+  check(TriggerFeelPolicy.rightFeel(true,false,Float.NaN)==0,"NaN charge reads as not charging");
+  check(TriggerFeelPolicy.rightFeel(true,false,-1f)==0,"negative charge reads as not charging");
+  check(TriggerFeelPolicy.rightFeel(true,false,0.001f)==TriggerFeelPolicy.CHARGE_START,"a fresh charge starts light, at CHARGE_START");
+  check(TriggerFeelPolicy.CHARGE_START<=0x30,"the charge starts no firmer than the 0x30 bench feel");
+  check(TriggerFeelPolicy.rightFeel(true,false,1f)==255,"full charge is the maximum force");
+  check(TriggerFeelPolicy.rightFeel(true,false,2f)==255,"over-full charge stays at the maximum");
   java.util.Set<Integer> distinct=new java.util.HashSet<>();
-  int lastTop=0;
+  int last=0;
   for(int i=1;i<=100;i++) {
-   float c=i/100f; int f=TriggerFeelPolicy.rightFeel(true,false,c); distinct.add(f);
-   check(TriggerFeelPolicy.isRamp(f),"charging is a depth ramp ("+i+"%)");
-   for(int z=1;z<TriggerFeelPolicy.ZONES;z++) check(TriggerFeelPolicy.zoneStrength(f,z)>=TriggerFeelPolicy.zoneStrength(f,z-1),"deeper is never lighter ("+i+"%, zone "+z+")");
-   int top=TriggerFeelPolicy.zoneStrength(f,0), bottom=TriggerFeelPolicy.zoneStrength(f,9);
-   check(bottom==TriggerFeelPolicy.STRENGTH_MAX,"the bottom of a charging pull is the maximum ("+i+"%)");
-   check(top<bottom,"the bottom is stiffer than the top ("+i+"%)");
-   check(top>=lastTop,"the top never lightens as the charge grows ("+i+"%)");
-   for(int z=0;z<TriggerFeelPolicy.ZONES;z++) check(TriggerFeelPolicy.zoneStrength(f,z)>=TriggerFeelPolicy.zoneStrength(idle,z),"charging is never lighter than idle ("+i+"%, zone "+z+")");
-   lastTop=top;
+   int f=TriggerFeelPolicy.rightFeel(true,false,i/100f); distinct.add(f);
+   check(!TriggerFeelPolicy.isRamp(f),"R2 is a uniform force, not a depth ramp ("+i+"%)");
+   check(f>=last,"R2 never weakens as the charge grows ("+i+"%)");
+   check(f%8==0 || f==255,"forces are quantized to 8 ("+i+"%)");
+   last=f;
   }
-  check(TriggerFeelPolicy.zoneStrength(TriggerFeelPolicy.rightFeel(true,false,0.01f),0)==TriggerFeelPolicy.CHARGE_LO_MIN,"a fresh charge starts at CHARGE_LO_MIN at the top");
-  check(TriggerFeelPolicy.zoneStrength(TriggerFeelPolicy.rightFeel(true,false,1f),0)==TriggerFeelPolicy.CHARGE_LO_FULL,"full charge is CHARGE_LO_FULL at the top");
-  check(distinct.size()<=TriggerFeelPolicy.CHARGE_LO_FULL-TriggerFeelPolicy.CHARGE_LO_MIN+1,"few distinct charging feels keep trigger writes rare ("+distinct.size()+")");
+  check(TriggerFeelPolicy.rightFeel(true,false,0.5f)-TriggerFeelPolicy.rightFeel(true,false,0.01f)>=0x60,"half a charge is clearly heavier than its start");
+  check(TriggerFeelPolicy.rightFeel(true,false,0.99f)-TriggerFeelPolicy.rightFeel(true,false,0.5f)>=0x60,"a nearly full charge is clearly heavier than half");
+  check(distinct.size()>=20,"the climb has many steps, so it feels continuous ("+distinct.size()+")");
+  // L2 builds with depth: a ramp light at the top to the maximum at the bottom,
+  // its top heavier while the boss telegraphs or executes.
+  check(TriggerFeelPolicy.leftFeel(false,false,1,0L)==0,"L2 is off outside a live fight");
+  check(TriggerFeelPolicy.leftFeel(true,true,1,0L)==0,"L2 is off while paused");
+  for(int st=0;st<=6;st++) {
+   int f=TriggerFeelPolicy.leftFeel(true,false,st,0L);
+   check(TriggerFeelPolicy.isRamp(f),"L2 is a depth ramp in fights ("+st+")");
+   for(int z=1;z<TriggerFeelPolicy.ZONES;z++) check(TriggerFeelPolicy.zoneStrength(f,z)>=TriggerFeelPolicy.zoneStrength(f,z-1),"L2 never lightens deeper (state "+st+", zone "+z+")");
+   check(TriggerFeelPolicy.zoneStrength(f,9)==TriggerFeelPolicy.STRENGTH_MAX,"L2 bottoms out at the maximum ("+st+")");
+   check(TriggerFeelPolicy.zoneStrength(f,0)<TriggerFeelPolicy.zoneStrength(f,9),"L2 is stiffer at the bottom than the top ("+st+")");
+  }
+  int calm=TriggerFeelPolicy.leftFeel(true,false,0,0L), tele=TriggerFeelPolicy.leftFeel(true,false,1,0L), exec=TriggerFeelPolicy.leftFeel(true,false,2,0L);
+  check(TriggerFeelPolicy.zoneStrength(calm,0)==1,"calm L2 starts at the lightest strength");
+  for(int z=0;z<TriggerFeelPolicy.ZONES;z++) check(TriggerFeelPolicy.zoneStrength(tele,z)>=TriggerFeelPolicy.zoneStrength(exec,z) && TriggerFeelPolicy.zoneStrength(exec,z)>=TriggerFeelPolicy.zoneStrength(calm,z),"telegraph >= execute >= calm at every depth (zone "+z+")");
+  check(TriggerFeelPolicy.zoneStrength(tele,0)>TriggerFeelPolicy.zoneStrength(calm,0)+2,"a telegraph is clearly heavier at the top");
+  for(int st=3;st<=6;st++) check(TriggerFeelPolicy.leftFeel(true,false,st,0L)==calm,"other boss states are calm ("+st+")");
+  // L2 pulses while held: a beat (the ramp above) then a softer rest, repeating;
+  // both phases still stiffen with depth, and pulses quicken on a telegraph.
+  for(int st=0;st<=2;st++) {
+   int period=st==1?TriggerFeelPolicy.TELEGRAPH_PERIOD_MS:TriggerFeelPolicy.PULSE_PERIOD_MS, beat=st==1?TriggerFeelPolicy.TELEGRAPH_BEAT_MS:TriggerFeelPolicy.PULSE_BEAT_MS;
+   int strong=TriggerFeelPolicy.leftFeel(true,false,st,0L), soft=TriggerFeelPolicy.leftFeel(true,false,st,(long)beat);
+   check(strong!=soft,"L2 alternates between a beat and a rest ("+st+")");
+   check(TriggerFeelPolicy.isRamp(soft),"the rest is still a depth ramp ("+st+")");
+   for(int z=1;z<TriggerFeelPolicy.ZONES;z++) check(TriggerFeelPolicy.zoneStrength(soft,z)>=TriggerFeelPolicy.zoneStrength(soft,z-1),"the rest never lightens deeper ("+st+", zone "+z+")");
+   check(TriggerFeelPolicy.zoneStrength(soft,0)<TriggerFeelPolicy.zoneStrength(soft,9),"the rest still stiffens with depth ("+st+")");
+   for(int z=0;z<TriggerFeelPolicy.ZONES;z++) check(TriggerFeelPolicy.zoneStrength(strong,z)>=TriggerFeelPolicy.zoneStrength(soft,z),"a beat is never lighter than the rest ("+st+", zone "+z+")");
+   check(TriggerFeelPolicy.zoneStrength(strong,9)-TriggerFeelPolicy.zoneStrength(soft,9)>=4,"the beat is clearly felt at the bottom ("+st+")");
+   int beats=0, prev=-1;
+   for(long t=0;t<3L*period;t+=33) { int f=TriggerFeelPolicy.leftFeel(true,false,st,t); if(f==strong && prev!=strong) beats++; prev=f; } // the 33 ms trigger worker
+   check(beats==3,"one beat per period at the worker's 33 ms tick ("+st+": "+beats+")");
+   check(TriggerFeelPolicy.leftFeel(true,false,st,(long)period)==strong && TriggerFeelPolicy.leftFeel(true,false,st,(long)period+beat-1)==strong && TriggerFeelPolicy.leftFeel(true,false,st,(long)period+beat)==soft,"the beat repeats every period ("+st+")");
+   check(beat>=2*33,"every beat spans at least two worker ticks ("+st+")");
+  }
+  check(TriggerFeelPolicy.TELEGRAPH_PERIOD_MS<TriggerFeelPolicy.PULSE_PERIOD_MS,"pulses quicken on a telegraph");
+  check(TriggerFeelPolicy.leftFeel(true,false,0,-1L)==TriggerFeelPolicy.leftFeel(true,false,0,TriggerFeelPolicy.PULSE_PERIOD_MS-1L),"a negative clock wraps like any other time");
+  check(TriggerFeelPolicy.leftFeel(true,true,1,0L)==0 && TriggerFeelPolicy.leftFeel(false,false,0,0L)==0,"no pulse when paused or out of a fight");
   // Ramp helper: clamps, never inverts, never collides with a continuous force.
   check(TriggerFeelPolicy.ramp(0,99)==TriggerFeelPolicy.ramp(1,8),"ramp strengths clamp to 1..8");
   check(TriggerFeelPolicy.zoneStrength(TriggerFeelPolicy.ramp(6,2),9)==6,"a ramp never gets lighter with depth");
@@ -49,14 +80,6 @@ public final class TriggerFeelChecks {
   check((TriggerReport.rightResistance(-5,999)[13]&0xff)==255 && TriggerReport.rightResistance(-5,999)[12]==0,"start and force clamp to 0..255");
   check(TriggerFeelPolicy.isDualSense(0x054c,0x0ce6) && TriggerFeelPolicy.isDualSense(0x054c,0x0df2),"DualSense and DualSense Edge are recognized");
   check(!TriggerFeelPolicy.isDualSense(0x054c,0x09cc) && !TriggerFeelPolicy.isDualSense(0x1234,0x0ce6),"other pads are not");
-  // L2 incoming-attack feel.
-  check(TriggerFeelPolicy.leftForce(false,false,1)==0,"L2 is off outside a live fight");
-  check(TriggerFeelPolicy.leftForce(true,true,1)==0,"L2 is off while paused");
-  check(TriggerFeelPolicy.leftForce(true,false,0)==TriggerFeelPolicy.LEFT_IDLE,"L2 braces while the boss approaches");
-  check(TriggerFeelPolicy.leftForce(true,false,1)==255,"L2 slams to max on a telegraph");
-  check(TriggerFeelPolicy.leftForce(true,false,2)==TriggerFeelPolicy.LEFT_EXECUTE,"L2 stays heavy while the attack executes");
-  for(int st=3;st<=6;st++) check(TriggerFeelPolicy.leftForce(true,false,st)==TriggerFeelPolicy.LEFT_IDLE,"other boss states brace ("+st+")");
-  check(TriggerFeelPolicy.LEFT_IDLE<TriggerFeelPolicy.LEFT_EXECUTE && TriggerFeelPolicy.LEFT_EXECUTE<255,"telegraph > execute > brace");
   // USB, both triggers.
   byte[] both=TriggerReport.usb(200,100);
   check(both.length==48 && both[0]==2 && both[1]==12,"USB both-trigger report sets both valid flags");
@@ -98,15 +121,28 @@ public final class TriggerFeelChecks {
    for(int z=0;z<10;z++) check(((packed>>(3*z))&7)+1==TriggerFeelPolicy.zoneStrength(f,z),"zone "+z+" decodes to its strength");
   }
   // The ramp rides the Bluetooth report unchanged, under a valid CRC.
-  byte[] rampBt=TriggerReport.bluetooth(3,TriggerFeelPolicy.ramp(1,8),TriggerFeelPolicy.LEFT_IDLE);
+  byte[] rampBt=TriggerReport.bluetooth(3,TriggerFeelPolicy.ramp(1,8),0x40);
   for(int i=0;i<11;i++) check(rampBt[13+i]==rampUsb[11+i],"BT R2 ramp block equals the USB block ("+i+")");
-  check(rampBt[24]==1 && (rampBt[26]&0xff)==TriggerFeelPolicy.LEFT_IDLE,"BT L2 stays continuous beside an R2 ramp");
+  check(rampBt[24]==1 && (rampBt[26]&0xff)==0x40,"a continuous L2 beside a ramp keeps mode 1");
   long rampCrc=TriggerReport.bluetoothCrc(rampBt);
   check(((rampBt[74]&0xffL)|((rampBt[75]&0xffL)<<8)|((rampBt[76]&0xffL)<<16)|((rampBt[77]&0xffL)<<24))==rampCrc,"BT ramp report carries its CRC");
   // Relay protocol 2: 4-byte messages round-trip every feel; new socket name.
   check(TriggerReport.RELAY_MESSAGE_LENGTH==4 && TriggerReport.relayMessage(0,0).length==4,"relay messages are 4 bytes");
-  check(TriggerReport.RELAY_SOCKET.equals("ramen_dualsense_triggers_v2"),"protocol 2 uses its own socket, not the 2-byte one");
-  int[] feels={0,1,TriggerFeelPolicy.LEFT_IDLE,255,TriggerFeelPolicy.ramp(1,4),TriggerFeelPolicy.ramp(1,8),TriggerFeelPolicy.ramp(8,8)};
+  // Loopback TCP transport (SELinux refuses apps a shell-owned Unix socket):
+  // the relay finds the caller's uid from the client end of the connection.
+  check(TriggerReport.RELAY_PORT==0xB87F,"relay port 47231 (B87F in /proc/net)");
+  String tcp="  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+   +"   0: 00000000:1ED4 00000000:0000 0A 00000000:00000000 00:00000000 00000000 10642        0 3604158 1 0000000000000000 100 0 0 10 0\n"
+   +"   1: 0100007F:B87F 0100007F:B3A2 01 00000000:00000000 00:00000000 00000000  2000        0 9000001 1 0000000000000000 20 4 30 10 -1\n"
+   +"   2: 0100007F:B3A2 0100007F:B87F 01 00000000:00000000 00:00000000 00000000 10652        0 9000002 1 0000000000000000 20 4 30 10 -1\n";
+  check(TriggerReport.loopbackClientUid(tcp,0xB3A2,TriggerReport.RELAY_PORT)==10652,"the client end's uid, not the relay's own end (2000)");
+  check(TriggerReport.loopbackClientUid(tcp,0xB3A3,TriggerReport.RELAY_PORT)==-1,"an unknown client port is -1");
+  check(TriggerReport.loopbackClientUid(tcp,0x1ED4,0)==10642,"listening rows parse too");
+  String tcp6="  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+   +"   0: 0000000000000000FFFF00000100007F:C001 0000000000000000FFFF00000100007F:B87F 01 00000000:00000000 00:00000000 00000000 10652        0 9000003 1 0000000000000000 20 4 30 10 -1\n";
+  check(TriggerReport.loopbackClientUid(tcp6,0xC001,TriggerReport.RELAY_PORT)==10652,"IPv4-mapped tcp6 rows parse");
+  check(TriggerReport.loopbackClientUid(null,1,2)==-1 && TriggerReport.loopbackClientUid("",1,2)==-1 && TriggerReport.loopbackClientUid("garbage\n1: x y\n",1,2)==-1,"empty or malformed tables are -1");
+  int[] feels={0,1,0x40,255,TriggerFeelPolicy.ramp(1,4),TriggerFeelPolicy.ramp(1,8),TriggerFeelPolicy.ramp(8,8)};
   for(int r:feels) for(int l:feels) { byte[] m=TriggerReport.relayMessage(r,l); check(TriggerReport.relayRight(m)==r && TriggerReport.relayLeft(m)==l,"relay round trip "+r+"/"+l); }
   System.out.println("TriggerFeelChecks: "+checks+" checks passed");
  }

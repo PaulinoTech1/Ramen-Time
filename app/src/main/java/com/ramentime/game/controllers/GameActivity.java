@@ -2093,10 +2093,10 @@ public final class GameActivity extends Activity implements GLSurfaceView.Render
  if(fightActiveCached && !fight) runOnUiThread(()->{ if(controllers!=null) controllers.drainDeferredJoins(); });
  fightActiveCached=fight; controllers.fightActive=fight;
  // DualSense adaptive triggers (Bluetooth relay, else USB-C), live fights only:
- // R2 stiffens with trigger depth and with the DualSense player's throw charge
- // (snapshot p*10+6, TriggerFeelPolicy.rightFeel); L2 warns of
+ // R2 builds with the DualSense player's throw charge
+ // (snapshot p*10+6, TriggerFeelPolicy.rightFeel); L2 stiffens with depth, pulses while held, and warns of
  // the boss's telegraph/execute (snapshot 122). Off elsewhere.
- { DualSenseTriggers t=triggers; if(t!=null) { if(++triggerSlotFrames>=60) { triggerSlotFrames=0; triggerSlot=dualSenseSlot(); } float triggerCharge=triggerSlot>=0?snapshot[triggerSlot*10+6]:0f; boolean idle=paused||!focused; t.setFeels(triggerSlot<0?0:TriggerFeelPolicy.rightFeel(fight,idle,triggerCharge),triggerSlot<0?0:TriggerFeelPolicy.leftForce(fight,idle,(int)snapshot[122])); } }
+ { DualSenseTriggers t=triggers; if(t!=null) { if(++triggerSlotFrames>=60) { triggerSlotFrames=0; triggerSlot=dualSenseSlot(); } float triggerCharge=triggerSlot>=0?snapshot[triggerSlot*10+6]:0f; boolean idle=paused||!focused; t.setFeels(triggerSlot<0?0:TriggerFeelPolicy.rightFeel(fight,idle,triggerCharge),triggerSlot<0?0:TriggerFeelPolicy.leftFeel(fight,idle,(int)snapshot[122],android.os.SystemClock.uptimeMillis())); } }
  choiceModalCached=choiceModalActive();
   inFortune=fortuneActive();
   int progress=progressStatus(); inSoy=(progress&4)!=0;

@@ -64,9 +64,31 @@ public final class TriggerReport {
   * (2026-12-08) carries depth-ramp feels; the socket name and the Shizuku
   * service version follow it, so a relay left running from an older install is
   * never handed messages it would misread. A message is 4 bytes: [right feel
-  * high, right feel low, left feel high, left feel low]; feels are 0..0x1FF. */
- static final int RELAY_PROTOCOL=2, RELAY_MESSAGE_LENGTH=4;
- static final String RELAY_SOCKET="ramen_dualsense_triggers_v"+RELAY_PROTOCOL;
+  * high, right feel low, left feel high, left feel low]; feels are 0..0x1FF.
+  *
+  * Transport: TCP on 127.0.0.1:RELAY_PORT. An abstract Unix socket owned by the
+  * shell domain is refused to apps by SELinux (avc denied connectto
+  * untrusted_app -> shell, Pixel 10 Pro XL 2026-12-08), so loopback TCP is
+  * used; the relay checks the caller's uid through /proc/net/tcp{,6}. */
+ static final int RELAY_PROTOCOL=2, RELAY_MESSAGE_LENGTH=4, RELAY_PORT=47231;
+
+ /** The uid owning the client end of a loopback TCP connection to serverPort
+  * from clientPort, read from /proc/net/tcp or tcp6 text; -1 if absent. */
+ static int loopbackClientUid(String procNet,int clientPort,int serverPort) {
+  if(procNet==null) return -1;
+  for(String line:procNet.split("\n")) {
+   String[] f=line.trim().split("\\s+");
+   if(f.length<8 || !f[0].endsWith(":")) continue;
+   int local=port(f[1]), remote=port(f[2]);
+   if(local==clientPort && remote==serverPort) { try { return Integer.parseInt(f[7]); } catch(NumberFormatException e) { return -1; } }
+  }
+  return -1;
+ }
+ private static int port(String addressColonPort) {
+  int c=addressColonPort.lastIndexOf(':');
+  if(c<0) return -1;
+  try { return Integer.parseInt(addressColonPort.substring(c+1),16); } catch(NumberFormatException e) { return -1; }
+ }
  static byte[] relayMessage(int rightFeel,int leftFeel) { return new byte[]{(byte)((rightFeel>>8)&1),(byte)rightFeel,(byte)((leftFeel>>8)&1),(byte)leftFeel}; }
  static int relayRight(byte[] m) { return ((m[0]&1)<<8)|(m[1]&0xff); }
  static int relayLeft(byte[] m) { return ((m[2]&1)<<8)|(m[3]&0xff); }
