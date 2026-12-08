@@ -57,10 +57,10 @@ final class BtTriggerLink {
   }
  }
 
- /** Sends [right, left]; false (and disconnected) if the relay went away. */
+ /** Sends one relay message (TriggerReport.relayMessage); false (and disconnected) if the relay went away. */
  boolean send(int right,int left) {
   if(out==null) return false;
-  try { out.write(new byte[]{(byte)right,(byte)left}); out.flush(); return true; }
+  try { out.write(TriggerReport.relayMessage(right,left)); out.flush(); return true; }
   catch(IOException e) { close(); return false; }
  }
 
@@ -78,7 +78,7 @@ final class BtTriggerLink {
    }
    bound=true;
    Shizuku.UserServiceArgs args=new Shizuku.UserServiceArgs(new ComponentName(context.getPackageName(),BtTriggerUserService.class.getName()))
-    .daemon(false).processNameSuffix("triggers").debuggable(false).version(1);
+    .daemon(false).processNameSuffix("triggers").debuggable(false).version(TriggerReport.RELAY_PROTOCOL);
    main.post(()->{ try { Shizuku.bindUserService(args,connection); } catch(RuntimeException e) { bound=false; android.util.Log.w("RamenTrigger","Shizuku bind failed: "+e); } });
   } catch(RuntimeException e) { /* Shizuku absent or not running: adb relay or USB remain */ }
  }
@@ -88,7 +88,7 @@ final class BtTriggerLink {
   bound=false;
   try {
    Shizuku.UserServiceArgs args=new Shizuku.UserServiceArgs(new ComponentName(context.getPackageName(),BtTriggerUserService.class.getName()))
-    .daemon(false).processNameSuffix("triggers").debuggable(false).version(1);
+    .daemon(false).processNameSuffix("triggers").debuggable(false).version(TriggerReport.RELAY_PROTOCOL);
    main.post(()->{ try { Shizuku.unbindUserService(args,connection,true); } catch(RuntimeException ignored) { } });
   } catch(RuntimeException ignored) { }
  }

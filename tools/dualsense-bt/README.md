@@ -35,13 +35,13 @@ Run with adb shell privileges through `app_process`, the probe:
 
 The game drives both triggers during live fights:
 
-- **R2 (throw charge):** firm at rest, heavier as the charge builds, maximum at full charge.
+- **R2 (throw charge), depth ramp since 2026-12-08:** resistance increases the further R2 is pushed down. This uses the pad's 10-zone position effect (mode `0x21`), so the pad applies it by trigger position with no round trip through the game. At rest in a fight, the ramp runs from strength 1 of 8 at the top to 4 at the bottom. While charging, the bottom is always 8 and the top rises with the charge, from 2 to 6 at full charge. Set in `TriggerFeelPolicy.rightFeel`; not yet felt on the pad.
 - **L2 (attack warning):** light brace in a fight, maximum while the boss telegraphs, heavy while the attack executes.
 - **Outside fights or when paused:** both off.
 
 `DualSenseTriggers` picks a transport each tick:
 
-1. **Bluetooth:** `BtTriggerLink` connects to `BtTriggerRelay` on the abstract socket `ramen_dualsense_triggers`. The relay runs with adb-shell identity and sends report 0x31 through the HID host's `sendData`, exactly as this probe does. It accepts only `com.ramentime.*` apps and turns both triggers off when the game disconnects.
+1. **Bluetooth:** `BtTriggerLink` connects to `BtTriggerRelay` on the abstract socket `ramen_dualsense_triggers_v2` (relay protocol 2: 4-byte messages carrying two trigger feels; a relay left running from an older install listens on the old name and is never used, so rerun `start-relay.sh` after installing). The relay runs with adb-shell identity and sends report 0x31 through the HID host's `sendData`, exactly as this probe does. It accepts only `com.ramentime.*` apps and turns both triggers off when the game disconnects.
 2. **USB-C:** output report 2, when no relay is reachable.
 
 The relay can be started two ways:
@@ -56,6 +56,7 @@ The relay can be started two ways:
 3. Launch the game, join with ✕, start a fight (Extras & Arcade → Boss Suite).
 4. `adb logcat -s RamenTrigger RamenBtRelay` should show `Bluetooth trigger relay connected` and `client uid …`.
 5. Feel R2 while charging and L2 on boss wind-ups. Leave the fight: both should go slack.
+   - R2 depth ramp: in a fight, press R2 slowly. It should get stiffer the deeper it goes, light near the top and hardest at the bottom, and the whole pull should get heavier while a shot charges. If R2 feels uniform or slack instead, the pad is not taking mode `0x21`; report it so R2 can fall back to mode 1.
 6. Optional: install Shizuku, start it, `start-relay.sh stop`, relaunch the game, grant the prompt, repeat step 5.
 
 ## Run the bench probe

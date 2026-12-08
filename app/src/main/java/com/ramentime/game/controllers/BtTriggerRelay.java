@@ -14,13 +14,14 @@ import java.lang.reflect.*;
  * either by Shizuku (BtTriggerUserService) or over adb:
  *   CLASSPATH=$(pm path <pkg>) app_process / com.ramentime.game.controllers.BtTriggerRelay
  * It listens on the abstract local socket SOCKET, accepts only peers whose uid
- * owns a com.ramentime.* package, and turns each 2-byte message [right, left]
- * (forces 0..255) into a DualSense Bluetooth output report 0x31 sent through
+ * owns a com.ramentime.* package, and turns each relay message (two
+ * TriggerFeelPolicy feels, TriggerReport.relayMessage) into a DualSense
+ * Bluetooth output report 0x31 sent through
  * the system HID host's hidden sendData. When a client disconnects, both
  * triggers are turned off. Method proven by tools/dualsense-bt/BtTrigger.
  */
 public final class BtTriggerRelay {
- static final String SOCKET="ramen_dualsense_triggers";
+ static final String SOCKET=TriggerReport.RELAY_SOCKET;
  private static final String TAG="RamenBtRelay";
  private final Context context;
  private volatile BluetoothProfile hidHost;
@@ -62,8 +63,8 @@ public final class BtTriggerRelay {
      if(!allowed(uid)) { log("rejected uid "+uid); continue; }
      log("client uid "+uid);
      InputStream in=client.getInputStream();
-     byte[] msg=new byte[2];
-     while(readFully(in,msg)) send(msg[0]&0xff,msg[1]&0xff);
+     byte[] msg=new byte[TriggerReport.RELAY_MESSAGE_LENGTH];
+     while(readFully(in,msg)) send(TriggerReport.relayRight(msg),TriggerReport.relayLeft(msg));
     } catch(IOException e) { log("client: "+e); }
     finally { send(0,0); } // a vanished game never leaves the triggers stiff
    }
