@@ -15,7 +15,7 @@ import java.util.concurrent.*;
  *     Bluetooth HID link themselves.
  *  2. USB-C output report 2: the USB HID interface is claimed (forced only if
  *     the kernel holds it); Bluetooth input keeps working while plugged in.
- * setForces is a cheap volatile write safe to call every frame. stop() always
+ * setFeels is a cheap volatile write safe to call every frame. stop() always
  * turns both triggers off before releasing either transport.
  */
 final class DualSenseTriggers {
@@ -39,8 +39,10 @@ final class DualSenseTriggers {
 
  DualSenseTriggers(Context context) { this.context=context.getApplicationContext(); usb=this.context.getSystemService(UsbManager.class); bluetooth=new BtTriggerLink(this.context); }
 
- /** Desired forces, 0 (off) to 255 each. Applied by the worker within ~33 ms. */
- void setForces(int right,int left) { wantedRight=Math.max(0,Math.min(255,right)); wantedLeft=Math.max(0,Math.min(255,left)); }
+ /** Desired TriggerFeelPolicy feels (0 off, 1..255 continuous force, or a
+  * depth ramp), one per trigger. Applied by the worker within ~33 ms. */
+ void setFeels(int right,int left) { wantedRight=feel(right); wantedLeft=feel(left); }
+ private static int feel(int f) { return TriggerFeelPolicy.isRamp(f)?f&0x1FF:Math.max(0,Math.min(255,f)); }
 
  void start() {
   if(running) return;
@@ -61,7 +63,7 @@ final class DualSenseTriggers {
  private void tick() {
   if(!running) return;
   try {
-   int right=wantedRight,left=wantedLeft,pair=(right<<8)|left;
+   int right=wantedRight,left=wantedLeft,pair=(right<<9)|left; // feels fit in 9 bits
    if(bluetooth.ensure()) {
     if(pair!=sentBt && bluetooth.send(right,left)) sentBt=pair;
     if(!bluetooth.connected()) sentBt=-1;

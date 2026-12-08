@@ -15,4 +15,7 @@ dependencies {
  implementation("org.java-websocket:Java-WebSocket:1.6.0")
  implementation("org.slf4j:slf4j-api:2.0.13")
  implementation("io.nayuki:qrcodegen:1.8.0")
+ // BtTriggerLink (DualSense Bluetooth triggers, 2026-12-07) imports Shizuku.
+ implementation("dev.rikka.shizuku:api:13.1.5")
+ implementation("dev.rikka.shizuku:provider:13.1.5")
 }
