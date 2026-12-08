@@ -50,7 +50,9 @@ int main() {
  ringFight.boss.phase=2; ringFight.boss.state=ramen::BossState::Execute; ringFight.boss.attack=ramen::BossAttack::EmberRing;
  require(ramen::loadArenaState(ramen::saveArenaState(ringFight),b));
  require(b.boss.attack==ramen::BossAttack::EmberRing);
- ramen::Arena beyond(true); beyond.boss.attack=static_cast<ramen::BossAttack>(28);
+ // 28 WingSweep and 29 ArenaCluck were appended for the hardened opening fight (Boss 2026-12-08): they load; 30 is still out of range.
+ for(int v:{28,29}) { ramen::Arena appended(true); appended.boss.attack=static_cast<ramen::BossAttack>(v); require(ramen::loadArenaState(ramen::saveArenaState(appended),b) && static_cast<int>(b.boss.attack)==v); }
+ ramen::Arena beyond(true); beyond.boss.attack=static_cast<ramen::BossAttack>(30);
  require(!ramen::loadArenaState(ramen::saveArenaState(beyond),b));
  // The same cancellation used by JNI drops physical holds without changing encounter progress.
  for(int i=0;i<4;i++) { b.cancelActions(i); b.players[i].connected=false; }
