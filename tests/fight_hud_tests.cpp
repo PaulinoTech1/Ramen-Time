@@ -153,7 +153,7 @@ int main() {
  // --- Map text: a monster dump, and it never rides a live fight ---
  {
   DistrictWorld w;
-  w.visited=0x3FFu;
+  w.visited=(1u<<kWorldAreas)-1u; // all 12 areas
   w.area=AreaId::Market;
   BossProgress bp;
   for(auto& b:bp.bosses) { b.discovered=true; b.defeated=true; }

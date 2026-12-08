@@ -265,7 +265,7 @@ int main() {
   Session regionalExplore;
   require(regionalExplore.startRegionalFight(BossId::KettleWarden,1),"start regional 2");
   regionalExplore.world.enter(1);
-  require(!regionalExplore.bossFightActive(),"exploring beats regional holder");
+  require(regionalExplore.bossFightActive(),"a live regional fight beats exploring: gate guards and ambushes start fights from inside exploration (Pixel cert D7, e256d95); regional is reset on every victory, defeat and exit");
  }
  // 9. XP awards stay presence-gated under flapping presence.
  {
