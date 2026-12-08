@@ -1,0 +1,22 @@
+22:30:25 external displayId=25 phys=1 version=0.1.73-main
+22:30:27 === window action: minimize-restore
+22:30:57   shot w-minimize-restore-0-before.png
+22:31:07 stack minimized: ["* Hist  #1: ActivityRecord{130586999 u0 com.ramentime.game/.controllers.GameActivity t18036}", "* Hist  #0: ActivityRecord{4943571 u0 com.ramentime.game/.controllers.ControllerActivity t18036}"]
+22:31:08   shot w-minimize-restore-1-minimized.png
+22:31:12   shot w-minimize-restore-2-after.png
+22:31:12 pid 1866 -> 1866; stack after: ["topResumedActivity=ActivityRecord{130586999 u0 com.ramentime.game/.controllers.GameActivity t18036}", "* Hist  #1: ActivityRecord{130586999 u0 com.ramentime.game/.controllers.GameActivity t18036}", "* Hist  #0: ActivityRecord{4943571 u0 com.ramentime.game/.controllers.ControllerActivity t18036}"]
+22:31:12 events events-minimize-restore.txt: 8 lines
+22:31:12    12-07 22:30:58.942 I/wm_pause_activity( 1464): [0,130586999,com.ramentime.game/.controllers.GameActivity,userLeaving=false,makeInvisible]
+22:31:12    12-07 22:30:59.289 I/wm_stop_activity( 1464): [0,130586999,com.ramentime.game/.controllers.GameActivity]
+22:31:12    12-07 22:30:59.337 I/am_proc_start( 1464): [0,2677,10167,com.google.android.googlequicksearchbox:search,bound-service,{com.google.android.googlequicksearchbox/androidx.work.impl.background.systemjob.SystemJobService}]
+22:31:12    12-07 22:30:59.374 I/am_proc_bound( 1464): [0,2677,com.google.android.googlequicksearchbox:search]
+22:31:12    12-07 22:31:00.157 I/am_proc_start( 1464): [0,2870,10167,com.google.android.googlequicksearchbox:googleapp,bound-service,{com.google.android.googlequicksearchbox/com.google.android.libraries.search.integrations.tiktok.Re
+22:31:12    12-07 22:31:00.199 I/am_proc_bound( 1464): [0,2870,com.google.android.googlequicksearchbox:googleapp]
+22:31:12    12-07 22:31:10.052 I/wm_set_resumed_activity( 1464): [0,com.ramentime.game/.controllers.GameActivity,resumeTopActivity - onActivityStateChanged]
+22:31:12    12-07 22:31:10.052 I/wm_resume_activity( 1464): [0,130586999,18036,com.ramentime.game/.controllers.GameActivity]
+22:31:13 === window action: maximize
+22:31:43   shot w-maximize-0-before.png
+22:31:48   shot w-maximize-2-after.png
+22:31:48 pid 3219 -> 3219; stack after: ["topResumedActivity=ActivityRecord{267512901 u0 com.ramentime.game/.controllers.GameActivity t18037}", "* Hist  #1: ActivityRecord{267512901 u0 com.ramentime.game/.controllers.GameActivity t18037}", "* Hist  #0: ActivityRecord{258000604 u0 com.ramentime.game/.controllers.ControllerActivity t18037}"]
+22:31:48 events events-maximize.txt: 0 lines
+22:31:49 DONE window
