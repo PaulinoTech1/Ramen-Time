@@ -1,0 +1,139 @@
+{
+ "pid_fight": "28735",
+ "pid_after_home": "28735",
+ "pid_after_resume": "28735",
+ "samples": [
+  {
+   "thermal_status": 0,
+   "skin_c": [
+    37.1,
+    30.1
+   ],
+   "batt_c": 29.1,
+   "batt_level": 44,
+   "pss_kb": null,
+   "pid": "",
+   "t": 0
+  },
+  {
+   "thermal_status": 0,
+   "skin_c": [
+    37.1,
+    29.8
+   ],
+   "batt_c": 28.8,
+   "batt_level": 45,
+   "pss_kb": 184938,
+   "pid": "28735",
+   "t": 60
+  },
+  {
+   "thermal_status": 0,
+   "skin_c": [
+    37.1,
+    29.4
+   ],
+   "batt_c": 28.4,
+   "batt_level": 45,
+   "pss_kb": 208949,
+   "pid": "28735",
+   "t": 120
+  },
+  {
+   "thermal_status": 0,
+   "skin_c": [
+    37.1,
+    29.4
+   ],
+   "batt_c": 28.1,
+   "batt_level": 46,
+   "pss_kb": 205317,
+   "pid": "28735",
+   "t": 180
+  },
+  {
+   "thermal_status": 0,
+   "skin_c": [
+    37.1,
+    29.6
+   ],
+   "batt_c": 28.0,
+   "batt_level": 47,
+   "pss_kb": 202425,
+   "pid": "28735",
+   "t": 240
+  },
+  {
+   "thermal_status": 0,
+   "skin_c": [
+    37.1,
+    30.0
+   ],
+   "batt_c": 28.2,
+   "batt_level": 47,
+   "pss_kb": 213817,
+   "pid": "28735",
+   "t": 300
+  },
+  {
+   "thermal_status": 0,
+   "skin_c": [
+    37.1,
+    30.0
+   ],
+   "batt_c": 28.5,
+   "batt_level": 48,
+   "pss_kb": 206437,
+   "pid": "28735",
+   "t": 360
+  },
+  {
+   "thermal_status": 0,
+   "skin_c": [
+    37.1,
+    30.0
+   ],
+   "batt_c": 28.6,
+   "batt_level": 49,
+   "pss_kb": 203469,
+   "pid": "28735",
+   "t": 420
+  },
+  {
+   "thermal_status": 0,
+   "skin_c": [
+    37.1,
+    30.0
+   ],
+   "batt_c": 28.6,
+   "batt_level": 49,
+   "pss_kb": 208461,
+   "pid": "28735",
+   "t": 480
+  },
+  {
+   "thermal_status": 0,
+   "skin_c": [
+    37.1,
+    30.1
+   ],
+   "batt_c": 28.7,
+   "batt_level": 50,
+   "pss_kb": 202529,
+   "pid": "28735",
+   "t": 540
+  },
+  {
+   "thermal_status": 0,
+   "skin_c": [
+    37.1,
+    30.0
+   ],
+   "batt_c": 28.8,
+   "batt_level": 51,
+   "pss_kb": 195836,
+   "pid": "28735",
+   "t": "end"
+  }
+ ]
+}

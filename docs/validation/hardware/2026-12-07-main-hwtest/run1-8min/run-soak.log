@@ -1,0 +1,22 @@
+22:07:18 external displayId=25 phys=1 version=0.1.73-main
+22:07:21 health start {"thermal_status": 0, "skin_c": [37.1, 29.9], "batt_c": 28.4, "batt_level": 37, "pss_kb": null, "pid": ""}
+22:07:27   shot s00-lobby.png
+22:07:34   shot s01-susano-selected.png
+22:07:37   shot s02-fight-start.png
+22:08:38 health {"thermal_status": 0, "skin_c": [37.1, 30.1], "batt_c": 28.6, "batt_level": 38, "pss_kb": 215522, "pid": "25015", "t": 60}
+22:08:39   shot s03-soak-0060s.png
+22:09:38 health {"thermal_status": 0, "skin_c": [37.1, 30.1], "batt_c": 28.6, "batt_level": 39, "pss_kb": 204187, "pid": "25015", "t": 120}
+22:09:38   shot s03-soak-0120s.png
+22:10:38 health {"thermal_status": 0, "skin_c": [37.1, 30.2], "batt_c": 28.7, "batt_level": 39, "pss_kb": 218421, "pid": "25015", "t": 180}
+22:10:39   shot s03-soak-0180s.png
+22:11:38 health {"thermal_status": 0, "skin_c": [37.1, 30.2], "batt_c": 28.8, "batt_level": 40, "pss_kb": 207838, "pid": "25015", "t": 240}
+22:11:39   shot s03-soak-0240s.png
+22:12:38 health {"thermal_status": 0, "skin_c": [37.1, 30.4], "batt_c": 28.9, "batt_level": 41, "pss_kb": 214876, "pid": "25015", "t": 300}
+22:12:39   shot s03-soak-0300s.png
+22:13:38 health {"thermal_status": 0, "skin_c": [37.1, 30.5], "batt_c": 29.0, "batt_level": 42, "pss_kb": 213676, "pid": "25015", "t": 360}
+22:13:39   shot s03-soak-0360s.png
+22:14:38 health {"thermal_status": 0, "skin_c": [37.1, 30.5], "batt_c": 29.0, "batt_level": 42, "pss_kb": 210162, "pid": "25015", "t": 420}
+22:14:39   shot s03-soak-0420s.png
+22:15:38   shot s04-soak-end.png
+22:15:38 logcat logcat-soak.txt: 2042 bytes
+22:15:47 after HOME: pid='25015' (was 25015)

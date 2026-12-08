@@ -1,0 +1,24 @@
+22:28:36 external displayId=25 phys=1 version=0.1.73-main
+22:28:39 === resume via launcher-intent
+22:29:09   shot r-launcher-intent-0-before-home.png
+22:29:09 stack before: ["topResumedActivity=ActivityRecord{241968548 u0 com.ramentime.game/.controllers.GameActivity t18034}", "* Hist  #1: ActivityRecord{241968548 u0 com.ramentime.game/.controllers.GameActivity t18034}", "* Hist  #0: ActivityRecord{205450622 u0 com.ramentime.game/.controllers.ControllerActivity t18034}"]
+22:29:16 stack at home: ["topResumedActivity=ActivityRecord{241968548 u0 com.ramentime.game/.controllers.GameActivity t18034}", "* Hist  #1: ActivityRecord{241968548 u0 com.ramentime.game/.controllers.GameActivity t18034}", "* Hist  #0: ActivityRecord{205450622 u0 com.ramentime.game/.controllers.ControllerActivity t18034}"]
+22:29:20   shot r-launcher-intent-1-after-resume.png
+22:29:20 pid 453 -> 453; stack after: ["topResumedActivity=ActivityRecord{212194857 u0 com.ramentime.game/.controllers.ControllerActivity t18034}", "* Hist  #2: ActivityRecord{212194857 u0 com.ramentime.game/.controllers.ControllerActivity t18034}", "* Hist  #1: ActivityRecord{241968548 u0 com.ramentime.game/.controllers.GameActivity t18034}", "* Hist  #0: ActivityRecord{205450622 u0 com.ramentime.game/.controllers.ControllerActivity t18034}"]
+22:29:20 events events-launcher-intent.txt: 6 lines
+22:29:20    12-07 22:29:11.413 I/wm_set_resumed_activity( 1464): [0,com.ramentime.game/.controllers.GameActivity,positionChildTaskDisplayAreaAt]
+22:29:20    12-07 22:29:17.472 I/wm_create_activity( 1464): [0,212194857,18034,com.ramentime.game/.controllers.ControllerActivity,android.intent.action.MAIN,NULL,NULL,268435456]
+22:29:20    12-07 22:29:17.472 I/wm_pause_activity( 1464): [0,241968548,com.ramentime.game/.controllers.GameActivity,userLeaving=true,resumeTopActivity]
+22:29:20    12-07 22:29:17.486 I/wm_restart_activity( 1464): [0,212194857,18034,com.ramentime.game/.controllers.ControllerActivity]
+22:29:20    12-07 22:29:17.487 I/wm_set_resumed_activity( 1464): [0,com.ramentime.game/.controllers.ControllerActivity,realStartActivityLocked - onActivityStateChanged]
+22:29:20    12-07 22:29:18.002 I/wm_stop_activity( 1464): [0,241968548,com.ramentime.game/.controllers.GameActivity]
+22:29:21 === resume via taskbar-tap
+22:29:51   shot r-taskbar-tap-0-before-home.png
+22:29:51 stack before: ["topResumedActivity=ActivityRecord{256653725 u0 com.ramentime.game/.controllers.GameActivity t18035}", "* Hist  #1: ActivityRecord{256653725 u0 com.ramentime.game/.controllers.GameActivity t18035}", "* Hist  #0: ActivityRecord{83109945 u0 com.ramentime.game/.controllers.ControllerActivity t18035}"]
+22:29:57 stack at home: ["topResumedActivity=ActivityRecord{256653725 u0 com.ramentime.game/.controllers.GameActivity t18035}", "* Hist  #1: ActivityRecord{256653725 u0 com.ramentime.game/.controllers.GameActivity t18035}", "* Hist  #0: ActivityRecord{83109945 u0 com.ramentime.game/.controllers.ControllerActivity t18035}"]
+22:30:01   shot r-taskbar-tap-1-after-resume.png
+22:30:01 pid 1173 -> 1173; stack after: ["topResumedActivity=ActivityRecord{256653725 u0 com.ramentime.game/.controllers.GameActivity t18035}", "* Hist  #1: ActivityRecord{256653725 u0 com.ramentime.game/.controllers.GameActivity t18035}", "* Hist  #0: ActivityRecord{83109945 u0 com.ramentime.game/.controllers.ControllerActivity t18035}"]
+22:30:01 events events-taskbar-tap.txt: 2 lines
+22:30:01    12-07 22:29:53.035 I/wm_set_resumed_activity( 1464): [0,com.ramentime.game/.controllers.GameActivity,positionChildTaskDisplayAreaAt]
+22:30:01    12-07 22:29:59.110 I/wm_set_resumed_activity( 1464): [0,com.ramentime.game/.controllers.GameActivity,positionChildTaskDisplayAreaAt]
+22:30:03 DONE resume
