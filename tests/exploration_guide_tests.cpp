@@ -443,6 +443,31 @@ int main() {
   s.world.area=AreaId::TechnocopiaResearch; s.world.walkers[0]={3.f,0.f};
   require(s.explorationGuideText(1).find("Press Confirm to ride the elevator to the lobby.")!=std::string::npos,"the guide names the floor 6 elevator at its trigger");
  }
+ // --- Scooter points to the objective (Boss 2026-12-08). ---
+ {
+  HEAP_SESSION(s); exploreIn(s,AreaId::Market,1);
+  s.progress.openingVictory=true; // next seal: Kettle Warden, Canal (east)
+  require(s.scooterObjectiveLine(1).empty(),"no scooter line while parked");
+  require(s.explorationGuideText(1).find("Scooter ->")==std::string::npos,"the guide carries no scooter line while parked");
+  s.world.scooters[0].mount(true);
+  require(s.objectiveGateSide()==1,"the objective gate side from the Market is east");
+  const auto line=s.scooterObjectiveLine(1);
+  require(line.find("Scooter -> objective: EAST")!=std::string::npos,"the scooter points east toward the objective");
+  require(line.find("east gate")!=std::string::npos,"the scooter line names the gate to take");
+  require(s.explorationGuideText(1).find("Scooter -> objective: EAST")!=std::string::npos,"the guide carries the scooter line while riding");
+  s.world.area=AreaId::Canal;
+  require(s.objectiveGateSide()==0,"no gate side when the objective is here");
+  require(s.scooterObjectiveLine(1).find("objective is here")!=std::string::npos,"the scooter line says the objective is here");
+  s.world.scooters[0].dismount();
+  require(s.scooterObjectiveLine(1).empty(),"the scooter line clears on dismount");
+  // Southbound: the Geno errand from Portland Street to Miss Ramen
+  // on Southbridge Street takes the south gate.
+  HEAP_SESSION(w); exploreIn(w,AreaId::PortlandStreet,1);
+  w.progress.defeats=1; // Recovery: errand to Southbridge Street
+  w.world.scooters[0].mount(true);
+  require(w.objectiveGateSide()==-2,"the objective gate side from Portland to Southbridge is south");
+  require(w.scooterObjectiveLine(1).find("SOUTH")!=std::string::npos,"the scooter points south toward the objective");
+ }
  std::cout<<"exploration guide checks passed: "<<checks<<"\n";
  return 0;
 }

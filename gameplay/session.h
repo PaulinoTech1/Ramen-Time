@@ -893,6 +893,41 @@ struct Session {
    line="A boss guards the "+sideWord+" gate here in "+here+". Defeat it first, then "+take;
   return line+alternativeRouteClause(target,route)+pocketWarn;
  }
+ // Scooter objective pointer (Boss 2026-12-08): while any present
+ // player rides, the guide names the cardinal direction of the first
+ // gate toward the current objective, derived from the same
+ // objectiveState + objectiveRoute the objective line and the map
+ // read, so the scooter can never point somewhere the objective does
+ // not. Side codes match gateSideWord: -1 west, +1 east, -2 south,
+ // +2 north, 0 when the objective is here or there is none. The
+ // direction is carried by word, arrow shape, and the gate sentence,
+ // never by color alone.
+ int objectiveGateSide() const {
+  const auto o=objectiveState();
+  if(o.area==AreaId::Count || o.area==world.area) return 0;
+  const auto route=objectiveRoute(world.area,o.area,bossProgress);
+  if(route.path.size()<2) return 0;
+  const auto next=route.path[1];
+  const auto& def=kAreas[static_cast<std::size_t>(world.area)];
+  if(next==def.east) return 1;
+  if(next==def.west) return -1;
+  if(next==def.south) return -2;
+  if(next==def.north) return 2;
+  return 0;
+ }
+ std::string scooterObjectiveLine(unsigned presence) const {
+  bool riding=false;
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0 && world.scooters[i].riding) riding=true;
+  if(!riding) return "";
+  const auto o=objectiveState();
+  if(o.area==AreaId::Count) return "";
+  if(o.area==world.area) return "Scooter -> objective is here in "+std::string(areaShortName(world.area))+".";
+  const int side=objectiveGateSide();
+  if(side==0) return "";
+  const char* word=side==1?"EAST":side==-1?"WEST":side==-2?"SOUTH":"NORTH";
+  const char* arrow=side==1?">":side==-1?"<":side==-2?"v":"^";
+  return "Scooter -> objective: "+std::string(word)+" "+arrow+". "+firstGateDirection(o.area)+".";
+ }
  // Intuitiveness (F7): the whole route gate by gate, composed from
  // objectiveRoute's path and each hop's gate side, for lines that
  // name the full route (the Geno lesson). Derived, never restated:
@@ -2247,6 +2282,8 @@ struct Session {
   if(!wipeRetry.empty()) head=wipeRetry;
   const auto goal=explorationGoal();
   if(!goal.empty()) { if(!head.empty()) head+="\n"; head+=goal; }
+  const auto scooterLine=scooterObjectiveLine(presence);
+  if(!scooterLine.empty()) { if(!head.empty()) head+="\n"; head+=scooterLine; }
   // M4 Change 2 (design 3.3): the story-quest guidance line. One
   // line, directly after the campaign objective, naming the first
   // due story quest and its current stage objective. It rides the
@@ -3073,6 +3110,7 @@ struct Session {
     if(completeGameMode) {
      full+="\n"+formatBossVictorySummary(wonId,!wasDefeated,bossProgress,bossModifier);
     }
+    if(!lastVictoryXpText.empty()) full+="\n"+lastVictoryXpText;
     ambientText=full;
     ambientTextTicks=320;
    }
@@ -3391,6 +3429,11 @@ struct Session {
  std::array<bool,12> antidoteHeld{};
  std::string ambientText{};
  int ambientTextTicks{};
+ // Post-boss XP feedback (Boss 2026-12-08): the text awardVictoryXp
+ // derived for the most recent boss victory (XP gained, level-ups,
+ // unlocks). Transient, never saved. The regional banner appends it;
+ // the Susano and opening paths ride ambientText directly.
+ std::string lastVictoryXpText{};
  // The Perfect Pressure cooking-engineering challenge modal: opened when
  // the q7 engineers quest choice is made. It gates the Pressure Extraction
  // technique and Forged Iron Bowl rewards (the Convection Shoyu narrative
@@ -3436,6 +3479,15 @@ struct Session {
  // banks XP via addXp, grants level-up rewards on any level-up, and
  // re-applies builds once. `isRepeat` halves the amount (integer-halved,
  // minimum 1) for a repeat boss win. Amounts of 0 or less are a no-op.
+ // The amount an XP grant actually banks per present player after the
+ // Bonus XP shop buff and the repeat-win halving, mirroring addXp.
+ // Single derivation so the post-boss banner states the same number
+ // the grant banks.
+ int effectiveXpGrant(int amount,bool isRepeat) const {
+  if(amount<=0) return 0;
+  if(activeShopBuff==ShopBuffKind::BonusXp && activeShopBuffTicks>0) amount=(amount*120+99)/100;
+  return isRepeat?std::max(1,amount/2):amount;
+ }
  void awardXp(unsigned presence,int amount,bool isRepeat) {
   if(amount<=0) return;
   if(activeShopBuff==ShopBuffKind::BonusXp && activeShopBuffTicks>0) amount=(amount*120+99)/100;
@@ -3457,6 +3509,15 @@ struct Session {
  // The first-time win also grants the Reinforced Street Bowl. Called
  // exactly once per victory.
  void awardVictoryXp(unsigned presence,bool repeat,BossId id=BossId::Count,bool isOpening=false) {
+  // Post-boss XP feedback (Boss 2026-12-08): snapshot each present
+  // player's level and owned-unlock masks before the grant so the
+  // banner can state exactly what the victory gave: XP banked, any
+  // level-up with its attribute point, and every newly unlocked
+  // bowl, ingredient, and technique by name. Derived from the real
+  // grant, never restated numbers.
+  struct Before { int level; unsigned bowls,ingredients,techniques; };
+  std::array<Before,12> before{};
+  for(unsigned i=0;i<12;i++) before[i]={levels[i].level,loadouts[i].ownedBowls,loadouts[i].ownedIngredients,loadouts[i].ownedTechniques};
   for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
    auto& c=levels[i];
    if(repeat) c.repeatWins=std::min(100000,c.repeatWins+1);
@@ -3464,6 +3525,37 @@ struct Session {
   }
   const int xp=progressionV2Enabled?bossVictoryXp(id,kaedama.tier,isOpening):100;
   awardXp(presence,xp,repeat);
+  const int gained=effectiveXpGrant(xp,repeat);
+  std::string text="Victory: +"+std::to_string(gained)+" XP each";
+  if(repeat) text+=" (repeat win, half XP)";
+  text+=".";
+  for(unsigned i=0;i<12;i++) if((presence&(1u<<i))!=0) {
+   const auto& c=levels[i];
+   std::string line;
+   if(c.level>before[i].level) {
+    const int points=c.level-before[i].level;
+    line=playerLabel(i)+" reached level "+std::to_string(c.level)+" (+"+std::to_string(points)+" attribute point"+(points==1?"":"s")+" to spend in the Bowl Builder: Vitality +4 HP, Strength +2% egg damage, Agility +2% walk speed, Technique +2% charge, Endurance -2% stun, Precision +2% egg speed, Culinary Mastery +2% synergy).";
+   } else if(c.level<kMaxLevel) {
+    line=playerLabel(i)+": level "+std::to_string(c.level)+", "+std::to_string(c.xp)+"/"+std::to_string(xpForLevel(c.level))+" XP to level "+std::to_string(c.level+1)+".";
+   } else {
+    line=playerLabel(i)+": level "+std::to_string(c.level)+" (max).";
+   }
+   std::string unlocks;
+   const auto addUnlock=[&](const char* name){ if(!unlocks.empty()) unlocks+=", "; unlocks+=name; };
+   for(std::size_t b=0;b<kBowls.size();b++) if((loadouts[i].ownedBowls&(1u<<b))!=0 && (before[i].bowls&(1u<<b))==0) addUnlock(kBowls[b].name);
+   for(std::size_t g=0;g<kIngredients.size();g++) if((loadouts[i].ownedIngredients&(1u<<g))!=0 && (before[i].ingredients&(1u<<g))==0) addUnlock(kIngredients[g].name);
+   for(std::size_t t=0;t<kTechniques.size();t++) if((loadouts[i].ownedTechniques&(1u<<t))!=0 && (before[i].techniques&(1u<<t))==0) addUnlock(kTechniques[t].name);
+   if(!unlocks.empty()) line+=" Unlocked: "+unlocks+".";
+   text+="\n"+line;
+  }
+  lastVictoryXpText=text;
+  // Ride the ambient banner when one is already up (the Susano
+  // FIFTH BOWL line keeps its text and 240 ticks); otherwise put the
+  // XP text up for the regional banner's 320 ticks. The regional
+  // path overwrites ambientText with its full banner and appends
+  // lastVictoryXpText there, so nothing is lost either way.
+  if(!ambientText.empty() && ambientTextTicks>0) ambientText+="\n"+text;
+  else { ambientText=text; ambientTextTicks=320; }
  }
  // Level-up rewards: every technique whose minLevel the player has reached
  // is learned (the "Learned from a chef" set plus the level-gated ones), and
